@@ -4,6 +4,7 @@ version.workspace = true
 license.workspace = true
 description = "NTFS MFT + USN journal index for Glint: instant name search, folder sizes and disk-usage maps"
 edition.workspace = true
+rust-version.workspace = true
 publish.workspace = true
 
 [lints]

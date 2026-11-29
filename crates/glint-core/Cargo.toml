@@ -3,6 +3,7 @@ name = "glint-core"
 description = "Glint's engine: file system, search, archives, media, clouds, tools (the window is crates/glint-ui)"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
 

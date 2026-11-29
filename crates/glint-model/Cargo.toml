@@ -3,6 +3,7 @@ name = "glint-model"
 description = "Glint's pure logic: entries, sorting and grouping, search terms, paths, the saved state, words"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
 
