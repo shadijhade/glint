@@ -133,8 +133,6 @@ pub enum Run {
     AddRemote,
     /// Named workspaces: saving the layout, switching to one, renaming, deleting (`sidebar::workspaces`).
     Workspace(WorkspaceDo),
-    /// Folder rules, for one folder or none.
-    Rules(Option<String>),
     /// Windows' own Properties dialog for this path (`properties`).
     Properties(String),
     /// These text files rewritten as UTF-8, each read as detected, the originals recycled.
@@ -1143,28 +1141,6 @@ pub fn actions_with(inputs: &Inputs, labels: &[String]) -> Vec<Command> {
             push(true, command);
         }
     }
-    push(
-        true,
-        Command::new(
-            "rules",
-            t!("Folder rules: sort out what comes into a folder, and what they did"),
-            I::WandSparkles,
-            Kind::Action,
-            Run::Rules(None),
-        ),
-    );
-    push(
-        writable && !inputs.shut && !inputs.finding,
-        Command::new(
-            "rule-here",
-            t!("A rule for this folder: move, rename or clear out what comes in"),
-            I::WandSparkles,
-            Kind::Action,
-            Run::Menu(MenuEvent::Rule {
-                folder: inputs.path.clone(),
-            }),
-        ),
-    );
     // A command that is a menu row's twin has the row's habit weight (at most `MOST_HABIT_WEIGHT`).
     if !inputs.used.is_empty() {
         for command in &mut out {

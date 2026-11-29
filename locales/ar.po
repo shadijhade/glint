@@ -35,7 +35,7 @@ msgstr "النوع"
 #: crates/glint-ui/src/components/file_grid/mod.rs
 #: crates/glint-ui/src/components/menus/folder.rs
 #: crates/glint-ui/src/components/preview/details.rs
-#: crates/glint-ui/src/dialogs/convert.rs crates/glint-ui/src/dialogs/rules.rs
+#: crates/glint-ui/src/dialogs/convert.rs
 msgid "Size"
 msgstr "الحجم"
 
@@ -59,7 +59,6 @@ msgstr "الألبوم"
 #: crates/glint-ui/src/components/file_grid/mod.rs
 #: crates/glint-ui/src/components/menus/view.rs
 #: crates/glint-ui/src/components/preview/marks.rs
-#: crates/glint-ui/src/dialogs/rules.rs
 msgid "Label"
 msgstr "التصنيف"
 
@@ -519,8 +518,7 @@ msgstr "حذف نهائي"
 #: crates/glint-ui/src/dialogs/compare_files.rs
 #: crates/glint-ui/src/dialogs/compress_in_place.rs
 #: crates/glint-ui/src/dialogs/marks_import.rs
-#: crates/glint-ui/src/dialogs/rules.rs crates/glint-ui/src/dialogs/tags.rs
-#: crates/glint-ui/src/notices.rs
+#: crates/glint-ui/src/dialogs/tags.rs crates/glint-ui/src/notices.rs
 msgid "Undo"
 msgstr "تراجع"
 
@@ -1414,7 +1412,6 @@ msgstr "يعرضه Space بالحجم الكامل؛ وAlt+P في جزء الم�
 #: crates/glint-ui/src/components/file_list/header.rs
 #: crates/glint-ui/src/components/menus/head.rs
 #: crates/glint-ui/src/components/time_machine/mod.rs
-#: crates/glint-ui/src/dialogs/rules.rs
 msgid "Folder"
 msgstr "مجلد"
 
@@ -1581,10 +1578,6 @@ msgstr "تنظيف هذا المجلد…"
 #: crates/glint-ui/src/components/command_bar/menus.rs
 msgid "Convert the selected pictures…"
 msgstr "تحويل الصور المحددة…"
-
-#: crates/glint-ui/src/components/command_bar/menus.rs
-msgid "Folder rules: sort out what comes in…"
-msgstr "قواعد المجلدات: ترتيب ما يصل…"
 
 #: crates/glint-ui/src/components/command_bar/menus.rs
 #: crates/glint-ui/src/dialogs/share.rs
@@ -2207,8 +2200,8 @@ msgstr "{state}: {files}، {size}"
 #: crates/glint-ui/src/dialogs/backup.rs crates/glint-ui/src/dialogs/cleanup.rs
 #: crates/glint-ui/src/dialogs/compress_in_place.rs
 #: crates/glint-ui/src/dialogs/media.rs crates/glint-ui/src/dialogs/metadata.rs
-#: crates/glint-ui/src/dialogs/pdf.rs crates/glint-ui/src/dialogs/rules.rs
-#: crates/glint-ui/src/dialogs/share.rs crates/glint-ui/src/dialogs/shrink.rs
+#: crates/glint-ui/src/dialogs/pdf.rs crates/glint-ui/src/dialogs/share.rs
+#: crates/glint-ui/src/dialogs/shrink.rs
 #: crates/glint-ui/src/dialogs/timeline.rs crates/glint-ui/src/explorer/undo.rs
 #: crates/glint-ui/src/notices.rs
 msgid "{n} file"
@@ -2226,8 +2219,8 @@ msgstr "ملف واحد"
 #: crates/glint-ui/src/dialogs/backup.rs crates/glint-ui/src/dialogs/cleanup.rs
 #: crates/glint-ui/src/dialogs/compress_in_place.rs
 #: crates/glint-ui/src/dialogs/media.rs crates/glint-ui/src/dialogs/metadata.rs
-#: crates/glint-ui/src/dialogs/pdf.rs crates/glint-ui/src/dialogs/rules.rs
-#: crates/glint-ui/src/dialogs/share.rs crates/glint-ui/src/dialogs/shrink.rs
+#: crates/glint-ui/src/dialogs/pdf.rs crates/glint-ui/src/dialogs/share.rs
+#: crates/glint-ui/src/dialogs/shrink.rs
 #: crates/glint-ui/src/dialogs/timeline.rs crates/glint-ui/src/explorer/undo.rs
 #: crates/glint-ui/src/notices.rs
 msgid "{n} files"
@@ -2323,8 +2316,8 @@ msgstr "إيقاف مؤقت: ينتظر الملف المنسوخ جزئيًا �
 #: crates/glint-ui/src/dialogs/marks_export.rs
 #: crates/glint-ui/src/dialogs/marks_import.rs
 #: crates/glint-ui/src/dialogs/mod.rs crates/glint-ui/src/dialogs/password.rs
-#: crates/glint-ui/src/dialogs/remote.rs crates/glint-ui/src/dialogs/rules.rs
-#: crates/glint-ui/src/dialogs/tags.rs crates/glint-ui/src/dialogs/versions.rs
+#: crates/glint-ui/src/dialogs/remote.rs crates/glint-ui/src/dialogs/tags.rs
+#: crates/glint-ui/src/dialogs/versions.rs
 msgid "Cancel"
 msgstr "إلغاء"
 
@@ -2549,32 +2542,9 @@ msgstr "ما نما خلال آخر"
 msgid "1 day"
 msgstr "يوم واحد"
 
-#. a count other than one: {n} is the number
-#. and in this language 100 to 102, 200 to 202…, and any of the next 4 forms left empty
 #: crates/glint-ui/src/components/disk_usage/view.rs
-#: crates/glint-ui/src/dialogs/rules.rs
 msgid "{n} days"
 msgstr "{n} يوم"
-
-#. the count is 0: {n} may be left out
-msgctxt "zero"
-msgid "{n} days"
-msgstr "لا أيام"
-
-#. the count is 2: {n} may be left out
-msgctxt "two"
-msgid "{n} days"
-msgstr "يومان"
-
-#. the count is 3 to 10, or 103 to 110…
-msgctxt "few"
-msgid "{n} days"
-msgstr "{n} أيام"
-
-#. the count is 11 to 99, or 111 to 199…
-msgctxt "many"
-msgid "{n} days"
-msgstr "{n} يومًا"
 
 #: crates/glint-ui/src/components/disk_usage/view.rs
 msgid "The whole drive: {then} then, {now} now"
@@ -2909,7 +2879,6 @@ msgstr "التاريخ"
 #: crates/glint-ui/src/components/file_list/header.rs
 #: crates/glint-ui/src/components/menus/folder.rs
 #: crates/glint-ui/src/dialogs/pdf.rs crates/glint-ui/src/dialogs/remote.rs
-#: crates/glint-ui/src/dialogs/rules.rs
 msgid "Name"
 msgstr "الاسم"
 
@@ -2948,7 +2917,6 @@ msgstr "لا يمكن أن يحتوي الاسم على أي من هذه الأ�
 #: crates/glint-ui/src/components/file_list/rename.rs
 #: crates/glint-ui/src/components/sidebar/mod.rs
 #: crates/glint-ui/src/dialogs/batch_rename.rs
-#: crates/glint-ui/src/dialogs/rules.rs
 msgid "New name"
 msgstr "الاسم الجديد"
 
@@ -3064,7 +3032,6 @@ msgid "{lines} in {files}"
 msgstr "{lines} · {files}"
 
 #: crates/glint-ui/src/components/file_list/cells.rs
-#: crates/glint-ui/src/dialogs/rules.rs
 msgid "Names"
 msgstr "الأسماء"
 
@@ -4013,10 +3980,6 @@ msgstr "تنظيف ومشاركة"
 #: crates/glint-ui/src/components/menus/item.rs
 msgid "Clean up…"
 msgstr "تنظيف…"
-
-#: crates/glint-ui/src/components/menus/folder.rs
-msgid "A rule for this folder…"
-msgstr "قاعدة لهذا المجلد…"
 
 #: crates/glint-ui/src/components/menus/folder.rs
 #: crates/glint-ui/src/components/menus/item.rs
@@ -5124,14 +5087,6 @@ msgid "Delete workspace: {name}"
 msgstr "حذف مساحة العمل: {name}"
 
 #: crates/glint-ui/src/components/palette/commands.rs
-msgid "Folder rules: sort out what comes into a folder, and what they did"
-msgstr "قواعد المجلدات: ترتيب ما يصل إلى مجلد، وما فعلته القواعد"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "A rule for this folder: move, rename or clear out what comes in"
-msgstr "قاعدة لهذا المجلد: نقل ما يصل أو إعادة تسميته أو إزالته"
-
-#: crates/glint-ui/src/components/palette/commands.rs
 msgid "Share: send to phones and computers nearby (LocalSend), or receive"
 msgstr ""
 "مشاركة: إرسال إلى الهواتف وأجهزة الكمبيوتر القريبة (LocalSend)، أو استقبال"
@@ -5466,8 +5421,8 @@ msgstr "محفوظ"
 #: crates/glint-ui/src/components/sidebar/workspaces.rs
 #: crates/glint-ui/src/dialogs/comment.rs
 #: crates/glint-ui/src/dialogs/compare_files.rs
-#: crates/glint-ui/src/dialogs/remote.rs crates/glint-ui/src/dialogs/rules.rs
-#: crates/glint-ui/src/dialogs/song.rs crates/glint-ui/src/dialogs/tags.rs
+#: crates/glint-ui/src/dialogs/remote.rs crates/glint-ui/src/dialogs/song.rs
+#: crates/glint-ui/src/dialogs/tags.rs
 msgid "Save"
 msgstr "حفظ"
 
@@ -7027,7 +6982,7 @@ msgstr "(بلا عنوان)"
 
 #: crates/glint-ui/src/components/preview/small.rs
 #: crates/glint-ui/src/dialogs/backup.rs
-#: crates/glint-ui/src/dialogs/metadata.rs crates/glint-ui/src/dialogs/rules.rs
+#: crates/glint-ui/src/dialogs/metadata.rs
 msgid "When"
 msgstr "التوقيت"
 
@@ -7833,21 +7788,6 @@ msgstr "إزالتها من إعدادات rclone، مع بيانات تسجيل
 #: crates/glint-ui/src/components/settings/clouds.rs
 msgid "No clouds yet: Connect a cloud signs in to one."
 msgstr "لا توجد سحابات بعد: «ربط سحابة» يسجّل الدخول إلى إحداها."
-
-#: crates/glint-ui/src/components/settings/clouds.rs
-msgid "Keep a folder in sync"
-msgstr "مزامنة مجلد"
-
-#: crates/glint-ui/src/components/settings/clouds.rs
-msgid ""
-"A folder rule copies it to a cloud, mirrors it there, or syncs it both ways"
-msgstr "تنسخه قاعدة مجلد إلى سحابة، أو تعكسه هناك، أو تزامنه في الاتجاهين"
-
-#: crates/glint-ui/src/components/settings/clouds.rs
-#: crates/glint-ui/src/components/settings/transfer.rs
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Folder rules"
-msgstr "قواعد المجلدات"
 
 #: crates/glint-ui/src/components/settings/general.rs
 msgid "Binaries"
@@ -9179,10 +9119,6 @@ msgid "without their passwords and keys; a cloud only by its name in rclone"
 msgstr "دون كلمات المرور والمفاتيح؛ والسحابة باسمها في rclone فقط"
 
 #: crates/glint-ui/src/components/settings/transfer.rs
-msgid "they come turned off"
-msgstr "تُستورد متوقفة"
-
-#: crates/glint-ui/src/components/settings/transfer.rs
 msgid "their columns, sort and list or grid"
 msgstr "أعمدتها وفرزها وعرضها كقائمة أو شبكة"
 
@@ -9215,9 +9151,14 @@ msgid "Settings file"
 msgstr "ملف الإعدادات"
 
 #: crates/glint-ui/src/components/settings/transfer.rs
+#, fuzzy
+#| msgid ""
+#| "Settings, pinned folders, saved searches, connections and folder rules, "
+#| "to bring to another PC. Never a password: those stay with Windows and "
+#| "rclone."
 msgid ""
-"Settings, pinned folders, saved searches, connections and folder rules, to "
-"bring to another PC. Never a password: those stay with Windows and rclone."
+"Settings, pinned folders, saved searches and connections, to bring to "
+"another PC. Never a password: those stay with Windows and rclone."
 msgstr ""
 "الإعدادات والمجلدات المثبّتة وعمليات البحث المحفوظة والاتصالات وقواعد "
 "المجلدات، لنقلها إلى كمبيوتر آخر. ولا تُنقل كلمات المرور أبدًا: فهي تبقى لدى "
@@ -10759,7 +10700,7 @@ msgstr ""
 "لم تُضف أي سحابة بعد: أضف واحدة ضمن «الاتصالات البعيدة» في الشريط الجانبي، "
 "ثم عد إلى هنا."
 
-#: crates/glint-ui/src/dialogs/backup.rs crates/glint-ui/src/dialogs/rules.rs
+#: crates/glint-ui/src/dialogs/backup.rs
 msgid "Cloud"
 msgstr "السحابة"
 
@@ -11107,7 +11048,6 @@ msgid "Rename mode"
 msgstr "وضع إعادة التسمية"
 
 #: crates/glint-ui/src/dialogs/batch_rename.rs
-#: crates/glint-ui/src/dialogs/rules.rs
 msgid "Rules"
 msgstr "القواعد"
 
@@ -12814,7 +12754,7 @@ msgstr ""
 #: crates/glint-ui/src/dialogs/convert.rs
 #: crates/glint-ui/src/dialogs/data_tools.rs
 #: crates/glint-ui/src/dialogs/doc_convert.rs
-#: crates/glint-ui/src/dialogs/media.rs crates/glint-ui/src/dialogs/rules.rs
+#: crates/glint-ui/src/dialogs/media.rs
 msgid "Into"
 msgstr "إلى"
 
@@ -14016,7 +13956,7 @@ msgstr "المقطع"
 msgid "From"
 msgstr "من"
 
-#: crates/glint-ui/src/dialogs/media.rs crates/glint-ui/src/dialogs/rules.rs
+#: crates/glint-ui/src/dialogs/media.rs
 msgid "to"
 msgstr "إلى"
 
@@ -14292,7 +14232,7 @@ msgstr ""
 "المستخدمة، وسجل التحرير. تحتفظ الصور باتجاهها وألوانها؛ ولا يتغير شيء فيما "
 "تعرضه."
 
-#: crates/glint-ui/src/dialogs/metadata.rs crates/glint-ui/src/dialogs/rules.rs
+#: crates/glint-ui/src/dialogs/metadata.rs
 msgid "How"
 msgstr "الطريقة"
 
@@ -14764,7 +14704,7 @@ msgstr ""
 "الاتصال البعيد الذي يفتحه، في إعدادات rclone: يحتفظ rclone ببيانات تسجيل "
 "دخوله."
 
-#: crates/glint-ui/src/dialogs/remote.rs crates/glint-ui/src/dialogs/rules.rs
+#: crates/glint-ui/src/dialogs/remote.rs
 msgid "Folder on it"
 msgstr "المجلد عليه"
 
@@ -14978,463 +14918,6 @@ msgstr "تُفتح مجلداته للقراءة فقط؛ ويُنزَّل ما 
 #: crates/glint-ui/src/dialogs/remote.rs
 msgid "Open “{share}” read-only"
 msgstr "فتح «{share}» للقراءة فقط"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Keep it in sync with a cloud (rclone)"
-msgstr "مزامنته مع سحابة (rclone)"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Move it into a folder"
-msgstr "نقله إلى مجلد"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Rename it"
-msgstr "إعادة تسميته"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Give it a label"
-msgstr "وضع تصنيف"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Unblock it (take off Windows' downloaded-from-the-internet mark)"
-msgstr "إلغاء حظره (إزالة علامة Windows التي تشير إلى تنزيله من الإنترنت)"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Extract it (an archive) into a folder next to it"
-msgstr "استخراجه (أرشيف) إلى مجلد بجانبه"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Put it in the Recycle Bin"
-msgstr "نقله إلى سلة المحذوفات"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Copy there"
-msgstr "نسخ إلى هناك"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "What's new or changed here goes to the cloud. Nothing there is deleted."
-msgstr "يذهب الجديد أو المتغير هنا إلى السحابة. لا يُحذف شيء هناك."
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Mirror there"
-msgstr "نسخ مطابق إلى هناك"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid ""
-"The cloud's folder becomes what's here: what you delete here is deleted "
-"there too."
-msgstr "يصبح مجلد السحابة مطابقًا لما هنا: ما تحذفه هنا يُحذف هناك أيضًا."
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Both ways"
-msgstr "في الاتجاهين"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid ""
-"Changes on either side go to the other (rclone bisync). Where a file changed "
-"on both, the newer wins and the other is kept as name.conflict1."
-msgstr ""
-"تنتقل التغييرات من كل جانب إلى الآخر (rclone bisync). وإذا تغير ملف في "
-"الجانبين، يُعتمد الأحدث ويُحتفظ بالآخر باسم name.conflict1."
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Only when files here change"
-msgstr "فقط عند تغير الملفات هنا"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Also every 15 minutes"
-msgstr "وأيضًا كل 15 دقيقة"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Also every hour"
-msgstr "وأيضًا كل ساعة"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Also every 6 hours"
-msgstr "وأيضًا كل 6 ساعات"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Also once a day"
-msgstr "وأيضًا مرة يوميًا"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid " and below"
-msgstr " وما تحته"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "every file"
-msgstr "كل ملف"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "In {folder}"
-msgstr "في {folder}"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "sync"
-msgstr "مزامنة"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid " to {pattern}"
-msgstr " إلى {pattern}"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid ", unchanged {days}"
-msgstr "، لم يتغير منذ {days}"
-
-#. a count of one: {n} is 1
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "{n} day"
-msgstr "يوم واحد"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "the cloud"
-msgstr "السحابة"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "synced “{name}” with {to}"
-msgstr "تمت مزامنة «{name}» مع {to}"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "moved"
-msgstr "نُقل"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "renamed"
-msgstr "أُعيدت تسمية"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "labeled"
-msgstr "صُنف"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "put in the Recycle Bin"
-msgstr "نُقل إلى سلة المحذوفات"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "unblocked"
-msgstr "أُلغي حظر"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "extracted"
-msgstr "استُخرج"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "PDFs to Documents"
-msgstr "ملفات PDF إلى المستندات"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "C:\\Users\\you\\Downloads"
-msgstr "مثال: C:\\Users\\you\\Downloads"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "*.pdf; invoice*"
-msgstr "*.pdf; invoice*"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "at least"
-msgstr "الحد الأدنى"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "at most"
-msgstr "الحد الأقصى"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "0"
-msgstr "0"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "D:\\Documents\\Invoices\\{year}"
-msgstr "D:\\Documents\\Invoices\\{year}"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "{date} {name}{ext}"
-msgstr "{date} {name}{ext}"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "A rule"
-msgstr "قاعدة"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "It's syncing now; What they did shows what it does."
-msgstr "تجري المزامنة الآن؛ يعرض «ما فعلته» ما تفعله القاعدة."
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Rule “{name}” is on"
-msgstr "تم تشغيل القاعدة «{name}»"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "It did it to {files} there now; what comes later goes the same way."
-msgstr ""
-"طبقت القاعدة إجراءها على {files} هناك الآن؛ وما يأتي لاحقًا يُعامل بالطريقة "
-"نفسها."
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "What they did says why, for each."
-msgstr "يوضح «ما فعلته» السبب لكل منها."
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Rule “{name}” couldn't do it to {files}"
-msgstr "تعذر على القاعدة «{name}» تطبيق إجرائها على {files}"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Couldn't do it to what's there"
-msgstr "تعذر تطبيقها على الموجود هناك"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Choose the folder"
-msgstr "اختيار المجلد"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Choose where"
-msgstr "اختيار المكان"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid ""
-"Connect a cloud first: Add a connection, under Remote in the sidebar, signs "
-"in to Google Drive, OneDrive, Dropbox and 60 more."
-msgstr ""
-"اربط سحابة أولًا: يتيح «إضافة اتصال»، ضمن «الاتصالات البعيدة» في الشريط "
-"الجانبي، تسجيل الدخول إلى Google Drive وOneDrive وDropbox و60 غيرها."
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "With"
-msgstr "مع"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Choose a cloud…"
-msgstr "اختيار سحابة…"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Folder on the cloud"
-msgstr "المجلد على السحابة"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid ""
-"Half a minute after files here stop changing, a minute after Glint starts, "
-"and as often as asked here (changes on the cloud come in then)."
-msgstr ""
-"بعد نصف دقيقة من توقف تغير الملفات هنا، وبعد دقيقة من بدء Glint، وبالتكرار "
-"المطلوب هنا (تصل تغييرات السحابة حينها)."
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "There are no labels yet: Settings → Files → Labels makes them"
-msgstr "لا توجد تصنيفات بعد: يمكن إنشاؤها من الإعدادات → الملفات → التصنيفات"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Replace a label a file already has"
-msgstr "استبدال تصنيف موجود على الملف"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "The two are in sync already: it would wait for changes."
-msgstr "الجانبان متزامنان بالفعل: ستنتظر القاعدة حدوث تغييرات."
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Its first run would do this (the first 500):"
-msgstr "سيفعل تشغيلها الأول ما يلي (أول 500):"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Its first run would do this:"
-msgstr "سيفعل تشغيلها الأول ما يلي:"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Nothing there now that it takes: it would wait for what comes."
-msgstr "لا يوجد هناك الآن ما تنطبق عليه: ستنتظر ما يأتي."
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "{files} there now it would take (the first 500):"
-msgstr "ستنطبق على {files} هناك الآن (أول 500):"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "{files} there now it would take:"
-msgstr "ستنطبق على {files} هناك الآن:"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "What it would do"
-msgstr "ما ستفعله"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Turn it on and sync now"
-msgstr "تشغيلها والمزامنة الآن"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Turn it on: for what comes from now"
-msgstr "تشغيلها: لما يأتي من الآن فصاعدًا"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Turn it on, and do it to this one now"
-msgstr "تشغيلها، وتطبيقها على هذا العنصر الآن"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Turn it on, and do it to these {n} now"
-msgstr "تشغيلها، وتطبيقها على هذه العناصر ({n}) الآن"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid ""
-"It runs while Glint runs, through rclone. Each run that changes something is "
-"in What they did."
-msgstr ""
-"تعمل أثناء عمل Glint، عبر rclone. كل تشغيل يغير شيئًا يظهر في «ما فعلته»."
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid ""
-"It runs while Glint runs. All it does is in What they did, each with Undo."
-msgstr ""
-"تعمل أثناء عمل Glint. كل ما تفعله يظهر في «ما فعلته»، مع «تراجع» لكل منها."
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Then"
-msgstr "ثم"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "In MB; either can be empty."
-msgstr "بالميغابايت؛ يمكن ترك أي منهما فارغًا."
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "At least (MB)"
-msgstr "الحد الأدنى (MB)"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "At most (MB)"
-msgstr "الحد الأقصى (MB)"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Its subfolders too"
-msgstr "والمجلدات الفرعية أيضًا"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Patterns with * and ?, separated by ; (empty for every file)."
-msgstr "أنماط باستخدام * و?، يُفصل بينها بالرمز ; (اتركه فارغًا لكل ملف)."
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Unchanged for"
-msgstr "دون تغيير لمدة"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid ""
-"Days since it last changed (empty: as soon as it comes). Rules with an age "
-"are also checked every hour."
-msgstr ""
-"عدد الأيام منذ آخر تغيير (فارغ: فور وصوله). تُفحص القواعد التي لها عمر محدد "
-"كل ساعة أيضًا."
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Unchanged for (days)"
-msgstr "دون تغيير لمدة (أيام)"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid ""
-"{year}, {month} and {day} of the file's date can make folders. A name that's "
-"taken gets “(2)”: nothing's replaced."
-msgstr ""
-"يمكن أن تنشئ {year} و{month} و{day} من تاريخ الملف مجلدات. يُضاف «(2)» إلى "
-"الاسم المستخدم من قبل: لا يُستبدل شيء."
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid ""
-"Of {name}, {ext}, {date}, {time}, {year}, {month} and {day} (the file's "
-"date). A name that's taken gets “(2)”."
-msgstr ""
-"من {name} و{ext} و{date} و{time} و{year} و{month} و{day} (تاريخ الملف). "
-"يُضاف «(2)» إلى الاسم المستخدم من قبل."
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "What would it do?"
-msgstr "ماذا ستفعل؟"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Delete the rule"
-msgstr "حذف القاعدة"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Keep it as it is: on stays on, off stays off"
-msgstr "إبقاؤها كما هي: المشغلة تبقى مشغلة، والمتوقفة تبقى متوقفة"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Edit a rule"
-msgstr "تعديل قاعدة"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Took back: {what}"
-msgstr "تم التراجع: {what}"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Couldn't take it back"
-msgstr "تعذر التراجع"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid ""
-"A rule watches a folder, such as Downloads, and does something with the "
-"files that come into it: moves PDFs into Documents\\Invoices\\{year}, "
-"renames scans by their date, unblocks installers, extracts archives, or "
-"clears out what's been there a month. It's off until you turn it on, after a "
-"look at what it would do."
-msgstr ""
-"تراقب القاعدة مجلدًا، مثل التنزيلات، وتفعل شيئًا بالملفات التي تصل إليه: "
-"تنقل ملفات PDF إلى Documents\\Invoices\\{year}، أو تعيد تسمية المستندات "
-"الممسوحة ضوئيًا حسب تاريخها، أو تلغي حظر برامج التثبيت، أو تستخرج الأرشيفات، "
-"أو تزيل ما بقي هناك شهرًا. تبقى متوقفة حتى تشغلها، بعد إلقاء نظرة على ما "
-"ستفعله."
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Edit"
-msgstr "تعديل"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "New rule"
-msgstr "قاعدة جديدة"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Reading what the rules did…"
-msgstr "جارٍ قراءة ما فعلته القواعد…"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Rules haven't done anything yet."
-msgstr "لم تفعل القواعد أي شيء بعد."
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "What the rules did"
-msgstr "ما فعلته القواعد"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Clear this list"
-msgstr "مسح هذه القائمة"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid " (taken back)"
-msgstr " (تم التراجع عنه)"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid ""
-"Files that come into a folder, sorted out as they come, while Glint runs"
-msgstr "الملفات التي تصل إلى مجلد، تُرتب فور وصولها، أثناء عمل Glint"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Rules or what they did"
-msgstr "القواعد أو ما فعلته"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "What they did"
-msgstr "ما فعلته"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Rule “{rule}” couldn't do it: {name}"
-msgstr "تعذر على القاعدة «{rule}» التنفيذ: {name}"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Rule “{rule}”: {what}"
-msgstr "القاعدة «{rule}»: {what}"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Rule “{rule}”: {what} {files}"
-msgstr "القاعدة «{rule}»: {what} {files}"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "What they did lists each, with Undo."
-msgstr "يعرض «ما فعلته» كلًا منها، مع «تراجع»."
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Rule “{rule}” couldn't do it to {files}"
-msgstr "تعذر على القاعدة «{rule}» تطبيق إجرائها على {files}"
 
 #: crates/glint-ui/src/dialogs/share.rs
 msgid "Couldn't look for devices"
@@ -17496,6 +16979,396 @@ msgstr "لعنصر داخل أرشيف، يعرض جزء المعاينة (Alt+P
 #: crates/glint-ui/src/workspace.rs
 msgid "Properties are for files on disk"
 msgstr "الخصائص متاحة للملفات الموجودة على القرص"
+
+#~ msgid "Folder rules: sort out what comes in…"
+#~ msgstr "قواعد المجلدات: ترتيب ما يصل…"
+
+#~ msgid "A rule for this folder…"
+#~ msgstr "قاعدة لهذا المجلد…"
+
+#~ msgid "Folder rules: sort out what comes into a folder, and what they did"
+#~ msgstr "قواعد المجلدات: ترتيب ما يصل إلى مجلد، وما فعلته القواعد"
+
+#~ msgid "A rule for this folder: move, rename or clear out what comes in"
+#~ msgstr "قاعدة لهذا المجلد: نقل ما يصل أو إعادة تسميته أو إزالته"
+
+#~ msgid "Keep a folder in sync"
+#~ msgstr "مزامنة مجلد"
+
+#~ msgid ""
+#~ "A folder rule copies it to a cloud, mirrors it there, or syncs it both "
+#~ "ways"
+#~ msgstr "تنسخه قاعدة مجلد إلى سحابة، أو تعكسه هناك، أو تزامنه في الاتجاهين"
+
+#~ msgid "Folder rules"
+#~ msgstr "قواعد المجلدات"
+
+#~ msgid "they come turned off"
+#~ msgstr "تُستورد متوقفة"
+
+#~ msgid ""
+#~ "Settings, pinned folders, saved searches, connections and folder rules, "
+#~ "to bring to another PC. Never a password: those stay with Windows and "
+#~ "rclone."
+#~ msgstr ""
+#~ "الإعدادات والمجلدات المثبّتة وعمليات البحث المحفوظة والاتصالات وقواعد "
+#~ "المجلدات، لنقلها إلى كمبيوتر آخر. ولا تُنقل كلمات المرور أبدًا: فهي تبقى "
+#~ "لدى Windows وrclone."
+
+#~ msgid "Keep it in sync with a cloud (rclone)"
+#~ msgstr "مزامنته مع سحابة (rclone)"
+
+#~ msgid "Move it into a folder"
+#~ msgstr "نقله إلى مجلد"
+
+#~ msgid "Rename it"
+#~ msgstr "إعادة تسميته"
+
+#~ msgid "Give it a label"
+#~ msgstr "وضع تصنيف"
+
+#~ msgid "Unblock it (take off Windows' downloaded-from-the-internet mark)"
+#~ msgstr "إلغاء حظره (إزالة علامة Windows التي تشير إلى تنزيله من الإنترنت)"
+
+#~ msgid "Extract it (an archive) into a folder next to it"
+#~ msgstr "استخراجه (أرشيف) إلى مجلد بجانبه"
+
+#~ msgid "Put it in the Recycle Bin"
+#~ msgstr "نقله إلى سلة المحذوفات"
+
+#~ msgid "Copy there"
+#~ msgstr "نسخ إلى هناك"
+
+#~ msgid ""
+#~ "What's new or changed here goes to the cloud. Nothing there is deleted."
+#~ msgstr "يذهب الجديد أو المتغير هنا إلى السحابة. لا يُحذف شيء هناك."
+
+#~ msgid "Mirror there"
+#~ msgstr "نسخ مطابق إلى هناك"
+
+#~ msgid ""
+#~ "The cloud's folder becomes what's here: what you delete here is deleted "
+#~ "there too."
+#~ msgstr "يصبح مجلد السحابة مطابقًا لما هنا: ما تحذفه هنا يُحذف هناك أيضًا."
+
+#~ msgid "Both ways"
+#~ msgstr "في الاتجاهين"
+
+#~ msgid ""
+#~ "Changes on either side go to the other (rclone bisync). Where a file "
+#~ "changed on both, the newer wins and the other is kept as name.conflict1."
+#~ msgstr ""
+#~ "تنتقل التغييرات من كل جانب إلى الآخر (rclone bisync). وإذا تغير ملف في "
+#~ "الجانبين، يُعتمد الأحدث ويُحتفظ بالآخر باسم name.conflict1."
+
+#~ msgid "Only when files here change"
+#~ msgstr "فقط عند تغير الملفات هنا"
+
+#~ msgid "Also every 15 minutes"
+#~ msgstr "وأيضًا كل 15 دقيقة"
+
+#~ msgid "Also every hour"
+#~ msgstr "وأيضًا كل ساعة"
+
+#~ msgid "Also every 6 hours"
+#~ msgstr "وأيضًا كل 6 ساعات"
+
+#~ msgid "Also once a day"
+#~ msgstr "وأيضًا مرة يوميًا"
+
+#~ msgid " and below"
+#~ msgstr " وما تحته"
+
+#~ msgid "every file"
+#~ msgstr "كل ملف"
+
+#~ msgid "In {folder}"
+#~ msgstr "في {folder}"
+
+#~ msgid "sync"
+#~ msgstr "مزامنة"
+
+#~ msgid " to {pattern}"
+#~ msgstr " إلى {pattern}"
+
+#~ msgid ", unchanged {days}"
+#~ msgstr "، لم يتغير منذ {days}"
+
+#~ msgid "{n} day"
+#~ msgstr "يوم واحد"
+
+#~ msgid "the cloud"
+#~ msgstr "السحابة"
+
+#~ msgid "synced “{name}” with {to}"
+#~ msgstr "تمت مزامنة «{name}» مع {to}"
+
+#~ msgid "moved"
+#~ msgstr "نُقل"
+
+#~ msgid "renamed"
+#~ msgstr "أُعيدت تسمية"
+
+#~ msgid "labeled"
+#~ msgstr "صُنف"
+
+#~ msgid "put in the Recycle Bin"
+#~ msgstr "نُقل إلى سلة المحذوفات"
+
+#~ msgid "unblocked"
+#~ msgstr "أُلغي حظر"
+
+#~ msgid "extracted"
+#~ msgstr "استُخرج"
+
+#~ msgid "PDFs to Documents"
+#~ msgstr "ملفات PDF إلى المستندات"
+
+#~ msgid "C:\\Users\\you\\Downloads"
+#~ msgstr "مثال: C:\\Users\\you\\Downloads"
+
+#~ msgid "*.pdf; invoice*"
+#~ msgstr "*.pdf; invoice*"
+
+#~ msgid "at least"
+#~ msgstr "الحد الأدنى"
+
+#~ msgid "at most"
+#~ msgstr "الحد الأقصى"
+
+#~ msgid "0"
+#~ msgstr "0"
+
+#~ msgid "D:\\Documents\\Invoices\\{year}"
+#~ msgstr "D:\\Documents\\Invoices\\{year}"
+
+#~ msgid "{date} {name}{ext}"
+#~ msgstr "{date} {name}{ext}"
+
+#~ msgid "A rule"
+#~ msgstr "قاعدة"
+
+#~ msgid "It's syncing now; What they did shows what it does."
+#~ msgstr "تجري المزامنة الآن؛ يعرض «ما فعلته» ما تفعله القاعدة."
+
+#~ msgid "Rule “{name}” is on"
+#~ msgstr "تم تشغيل القاعدة «{name}»"
+
+#~ msgid "It did it to {files} there now; what comes later goes the same way."
+#~ msgstr ""
+#~ "طبقت القاعدة إجراءها على {files} هناك الآن؛ وما يأتي لاحقًا يُعامل "
+#~ "بالطريقة نفسها."
+
+#~ msgid "What they did says why, for each."
+#~ msgstr "يوضح «ما فعلته» السبب لكل منها."
+
+#~ msgid "Rule “{name}” couldn't do it to {files}"
+#~ msgstr "تعذر على القاعدة «{name}» تطبيق إجرائها على {files}"
+
+#~ msgid "Couldn't do it to what's there"
+#~ msgstr "تعذر تطبيقها على الموجود هناك"
+
+#~ msgid "Choose the folder"
+#~ msgstr "اختيار المجلد"
+
+#~ msgid "Choose where"
+#~ msgstr "اختيار المكان"
+
+#~ msgid ""
+#~ "Connect a cloud first: Add a connection, under Remote in the sidebar, "
+#~ "signs in to Google Drive, OneDrive, Dropbox and 60 more."
+#~ msgstr ""
+#~ "اربط سحابة أولًا: يتيح «إضافة اتصال»، ضمن «الاتصالات البعيدة» في الشريط "
+#~ "الجانبي، تسجيل الدخول إلى Google Drive وOneDrive وDropbox و60 غيرها."
+
+#~ msgid "With"
+#~ msgstr "مع"
+
+#~ msgid "Choose a cloud…"
+#~ msgstr "اختيار سحابة…"
+
+#~ msgid "Folder on the cloud"
+#~ msgstr "المجلد على السحابة"
+
+#~ msgid ""
+#~ "Half a minute after files here stop changing, a minute after Glint "
+#~ "starts, and as often as asked here (changes on the cloud come in then)."
+#~ msgstr ""
+#~ "بعد نصف دقيقة من توقف تغير الملفات هنا، وبعد دقيقة من بدء Glint، "
+#~ "وبالتكرار المطلوب هنا (تصل تغييرات السحابة حينها)."
+
+#~ msgid "There are no labels yet: Settings → Files → Labels makes them"
+#~ msgstr ""
+#~ "لا توجد تصنيفات بعد: يمكن إنشاؤها من الإعدادات → الملفات → التصنيفات"
+
+#~ msgid "Replace a label a file already has"
+#~ msgstr "استبدال تصنيف موجود على الملف"
+
+#~ msgid "The two are in sync already: it would wait for changes."
+#~ msgstr "الجانبان متزامنان بالفعل: ستنتظر القاعدة حدوث تغييرات."
+
+#~ msgid "Its first run would do this (the first 500):"
+#~ msgstr "سيفعل تشغيلها الأول ما يلي (أول 500):"
+
+#~ msgid "Its first run would do this:"
+#~ msgstr "سيفعل تشغيلها الأول ما يلي:"
+
+#~ msgid "Nothing there now that it takes: it would wait for what comes."
+#~ msgstr "لا يوجد هناك الآن ما تنطبق عليه: ستنتظر ما يأتي."
+
+#~ msgid "{files} there now it would take (the first 500):"
+#~ msgstr "ستنطبق على {files} هناك الآن (أول 500):"
+
+#~ msgid "{files} there now it would take:"
+#~ msgstr "ستنطبق على {files} هناك الآن:"
+
+#~ msgid "What it would do"
+#~ msgstr "ما ستفعله"
+
+#~ msgid "Turn it on and sync now"
+#~ msgstr "تشغيلها والمزامنة الآن"
+
+#~ msgid "Turn it on: for what comes from now"
+#~ msgstr "تشغيلها: لما يأتي من الآن فصاعدًا"
+
+#~ msgid "Turn it on, and do it to this one now"
+#~ msgstr "تشغيلها، وتطبيقها على هذا العنصر الآن"
+
+#~ msgid "Turn it on, and do it to these {n} now"
+#~ msgstr "تشغيلها، وتطبيقها على هذه العناصر ({n}) الآن"
+
+#~ msgid ""
+#~ "It runs while Glint runs, through rclone. Each run that changes something "
+#~ "is in What they did."
+#~ msgstr ""
+#~ "تعمل أثناء عمل Glint، عبر rclone. كل تشغيل يغير شيئًا يظهر في «ما فعلته»."
+
+#~ msgid ""
+#~ "It runs while Glint runs. All it does is in What they did, each with Undo."
+#~ msgstr ""
+#~ "تعمل أثناء عمل Glint. كل ما تفعله يظهر في «ما فعلته»، مع «تراجع» لكل منها."
+
+#~ msgid "Then"
+#~ msgstr "ثم"
+
+#~ msgid "In MB; either can be empty."
+#~ msgstr "بالميغابايت؛ يمكن ترك أي منهما فارغًا."
+
+#~ msgid "At least (MB)"
+#~ msgstr "الحد الأدنى (MB)"
+
+#~ msgid "At most (MB)"
+#~ msgstr "الحد الأقصى (MB)"
+
+#~ msgid "Its subfolders too"
+#~ msgstr "والمجلدات الفرعية أيضًا"
+
+#~ msgid "Patterns with * and ?, separated by ; (empty for every file)."
+#~ msgstr "أنماط باستخدام * و?، يُفصل بينها بالرمز ; (اتركه فارغًا لكل ملف)."
+
+#~ msgid "Unchanged for"
+#~ msgstr "دون تغيير لمدة"
+
+#~ msgid ""
+#~ "Days since it last changed (empty: as soon as it comes). Rules with an "
+#~ "age are also checked every hour."
+#~ msgstr ""
+#~ "عدد الأيام منذ آخر تغيير (فارغ: فور وصوله). تُفحص القواعد التي لها عمر "
+#~ "محدد كل ساعة أيضًا."
+
+#~ msgid "Unchanged for (days)"
+#~ msgstr "دون تغيير لمدة (أيام)"
+
+#~ msgid ""
+#~ "{year}, {month} and {day} of the file's date can make folders. A name "
+#~ "that's taken gets “(2)”: nothing's replaced."
+#~ msgstr ""
+#~ "يمكن أن تنشئ {year} و{month} و{day} من تاريخ الملف مجلدات. يُضاف «(2)» "
+#~ "إلى الاسم المستخدم من قبل: لا يُستبدل شيء."
+
+#~ msgid ""
+#~ "Of {name}, {ext}, {date}, {time}, {year}, {month} and {day} (the file's "
+#~ "date). A name that's taken gets “(2)”."
+#~ msgstr ""
+#~ "من {name} و{ext} و{date} و{time} و{year} و{month} و{day} (تاريخ الملف). "
+#~ "يُضاف «(2)» إلى الاسم المستخدم من قبل."
+
+#~ msgid "What would it do?"
+#~ msgstr "ماذا ستفعل؟"
+
+#~ msgid "Delete the rule"
+#~ msgstr "حذف القاعدة"
+
+#~ msgid "Keep it as it is: on stays on, off stays off"
+#~ msgstr "إبقاؤها كما هي: المشغلة تبقى مشغلة، والمتوقفة تبقى متوقفة"
+
+#~ msgid "Edit a rule"
+#~ msgstr "تعديل قاعدة"
+
+#~ msgid "Took back: {what}"
+#~ msgstr "تم التراجع: {what}"
+
+#~ msgid "Couldn't take it back"
+#~ msgstr "تعذر التراجع"
+
+#~ msgid ""
+#~ "A rule watches a folder, such as Downloads, and does something with the "
+#~ "files that come into it: moves PDFs into Documents\\Invoices\\{year}, "
+#~ "renames scans by their date, unblocks installers, extracts archives, or "
+#~ "clears out what's been there a month. It's off until you turn it on, "
+#~ "after a look at what it would do."
+#~ msgstr ""
+#~ "تراقب القاعدة مجلدًا، مثل التنزيلات، وتفعل شيئًا بالملفات التي تصل إليه: "
+#~ "تنقل ملفات PDF إلى Documents\\Invoices\\{year}، أو تعيد تسمية المستندات "
+#~ "الممسوحة ضوئيًا حسب تاريخها، أو تلغي حظر برامج التثبيت، أو تستخرج "
+#~ "الأرشيفات، أو تزيل ما بقي هناك شهرًا. تبقى متوقفة حتى تشغلها، بعد إلقاء "
+#~ "نظرة على ما ستفعله."
+
+#~ msgid "Edit"
+#~ msgstr "تعديل"
+
+#~ msgid "New rule"
+#~ msgstr "قاعدة جديدة"
+
+#~ msgid "Reading what the rules did…"
+#~ msgstr "جارٍ قراءة ما فعلته القواعد…"
+
+#~ msgid "Rules haven't done anything yet."
+#~ msgstr "لم تفعل القواعد أي شيء بعد."
+
+#~ msgid "What the rules did"
+#~ msgstr "ما فعلته القواعد"
+
+#~ msgid "Clear this list"
+#~ msgstr "مسح هذه القائمة"
+
+#~ msgid " (taken back)"
+#~ msgstr " (تم التراجع عنه)"
+
+#~ msgid ""
+#~ "Files that come into a folder, sorted out as they come, while Glint runs"
+#~ msgstr "الملفات التي تصل إلى مجلد، تُرتب فور وصولها، أثناء عمل Glint"
+
+#~ msgid "Rules or what they did"
+#~ msgstr "القواعد أو ما فعلته"
+
+#~ msgid "What they did"
+#~ msgstr "ما فعلته"
+
+#~ msgid "Rule “{rule}” couldn't do it: {name}"
+#~ msgstr "تعذر على القاعدة «{rule}» التنفيذ: {name}"
+
+#~ msgid "Rule “{rule}”: {what}"
+#~ msgstr "القاعدة «{rule}»: {what}"
+
+#~ msgid "Rule “{rule}”: {what} {files}"
+#~ msgstr "القاعدة «{rule}»: {what} {files}"
+
+#~ msgid "What they did lists each, with Undo."
+#~ msgstr "يعرض «ما فعلته» كلًا منها، مع «تراجع»."
+
+#~ msgid "Rule “{rule}” couldn't do it to {files}"
+#~ msgstr "تعذر على القاعدة «{rule}» تطبيق إجرائها على {files}"
 
 #~ msgid "Nothing to suggest: Glint is set up well here."
 #~ msgstr "لا اقتراحات: Glint معدّ جيدًا هنا."

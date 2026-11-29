@@ -258,7 +258,7 @@ pub(crate) fn agent_op(owner: isize, op: FileOp) -> Result<Performed, String> {
     imp::file_op(owner, op)
 }
 
-/// Puts items back from the Recycle Bin, with no window to ask from (a folder rule's Undo).
+/// Puts items back from the Recycle Bin, with no window to ask from.
 pub(crate) fn restore(items: Vec<Back>) -> Result<Performed, String> {
     imp::file_op(0, FileOp::Restore { items })
 }

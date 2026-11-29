@@ -60,7 +60,6 @@ pub mod recent;
 pub mod recycle;
 pub mod remote;
 pub mod retired;
-pub mod rules;
 pub mod sandbox;
 pub mod scripts;
 pub mod scrub;

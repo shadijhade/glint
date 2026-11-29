@@ -215,8 +215,6 @@ pub enum MenuEvent {
     // ---- Cleaning up and sharing ----
     /// "Clean up…".
     Cleanup { folder: String },
-    /// "A rule for this folder…".
-    Rule { folder: String },
     /// "Remove personal info…".
     RemovePersonalInfo { paths: Vec<String> },
     /// "Change when it was taken…".

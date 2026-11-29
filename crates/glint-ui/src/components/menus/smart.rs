@@ -193,7 +193,6 @@ fn event_key(event: &MenuEvent) -> Option<String> {
         MenuEvent::History { .. } => "do:history",
         MenuEvent::Defender { .. } => "do:defender",
         MenuEvent::Cleanup { .. } => "do:cleanup",
-        MenuEvent::Rule { .. } => "do:rule",
         MenuEvent::RemovePersonalInfo { .. } => "do:remove-personal-info",
         MenuEvent::ChangeDateTaken { .. } => "do:change-date-taken",
         MenuEvent::Share { .. } => "do:share",

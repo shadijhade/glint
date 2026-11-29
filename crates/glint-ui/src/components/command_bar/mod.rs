@@ -117,7 +117,7 @@ const SAME_PRESS: Duration = Duration::from_millis(300);
 pub enum CommandBarEvent {
     /// A menu row chose something a dialog or another part does: hand it to the window's `MenuEvent` handler
     /// (`Workspace::on_menu_event`), which already knows every one the bar sends: the Tools menu's dialogs
-    /// (`XRay`, `Timeline`, `History`, `Cleanup`, `ConvertPictures`, `Rule`, `Share`,
+    /// (`XRay`, `Timeline`, `History`, `Cleanup`, `ConvertPictures`, `Share`,
     /// `Defender`), the New menu's kinds (`NewTextDocument`,
     /// `NewOfKind`), `Compare`, `EmptyRecycleBin` and `InstallTool` (a project needs a tool Glint can fetch).
     Menu(MenuEvent),
@@ -682,8 +682,6 @@ impl CommandBar {
         match run {
             Run::Command(command) => self.dispatch(command.action(), window, cx),
             Run::Do(MenuTask::OpenTerminal(folder)) => self.open_terminal(folder, window, cx),
-            // "Folder rules" with no folder: the rules in general.
-            Run::Ask(MenuEvent::Rule { folder }) if folder.is_empty() => crate::dialogs::rules::open(window, cx, None),
             Run::Ask(event) => cx.emit(CommandBarEvent::Menu(event)),
             Run::Do(_) | Run::Nothing => {}
         }

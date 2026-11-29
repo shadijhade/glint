@@ -1,7 +1,7 @@
 //! Starting up and keeping the outside world in step: the first folders, the saved session, the watches on the folders
 //! on screen and the hints for the next start.
 //!
-//! **Not here** (they belong to the window or to other parts): the remotes and folder rules start, the instant-search
+//! **Not here** (they belong to the window or to other parts): the remotes start, the instant-search
 //! index check, the jump list and taskbar thumbnail buttons, the New menu's kinds and the copy queue. (The gallery's
 //! folders go to core from the model.) `init_explorer` takes the folders the app was started with as an argument; the
 //! launch module reads them.

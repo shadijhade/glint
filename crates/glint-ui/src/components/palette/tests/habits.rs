@@ -146,7 +146,7 @@ fn running_a_menu_command_counts_it_and_with_learning_off_counts_nothing(cx: &mu
     let counted = |w: &mut World| {
         w.cx.update(|_, cx| {
             persistence::app(cx)
-                .map(|app| app.habits.actions.values().any(|kept| kept.contains_key("do:rule")))
+                .map(|app| app.habits.actions.values().any(|kept| kept.contains_key("do:timeline")))
                 .unwrap_or(false)
         })
     };
@@ -161,7 +161,7 @@ fn running_a_menu_command_counts_it_and_with_learning_off_counts_nothing(cx: &mu
     let used = w.cx.update(|_, cx| super::super::read_inputs(cx).used);
     assert!(used.is_empty(), "learning off: nothing is read");
     w.open();
-    w.type_text("A rule for this folder");
+    w.type_text("Recent changes in this folder");
     w.press("enter");
     assert!(!counted(&mut w), "learning off: nothing is counted");
     // Learning on: running it counts its key.
@@ -169,7 +169,7 @@ fn running_a_menu_command_counts_it_and_with_learning_off_counts_nothing(cx: &mu
     let used = w.cx.update(|_, cx| super::super::read_inputs(cx).used);
     assert!(used.contains_key("do:something"), "what was counted is read");
     w.open();
-    w.type_text("A rule for this folder");
+    w.type_text("Recent changes in this folder");
     w.press("enter");
     assert!(counted(&mut w), "learning on: its key is counted");
     // And with suggestions off it is not read, though it is kept.

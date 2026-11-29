@@ -506,8 +506,8 @@ fn every_section_of_settings_has_every_control_named(cx: &mut TestAppContext) {
 
 // ---- The dialogs people open most ------------------------------------------------------------------------------
 
-use crate::dialogs::{self, batch_rename, cleanup, compare_files, history, metadata, rules};
-use crate::kit::prelude::{Context, IntoElement, Render, Styled as _, Window, WindowExt as _, div};
+use crate::dialogs::{self, batch_rename, cleanup, compare_files, history, metadata};
+use crate::kit::prelude::{Context, IntoElement, Render, Styled as _, Window, div};
 use std::sync::Arc;
 
 /// An empty window with the dialog layer, for a dialog to open over. English or Arabic from the start.
@@ -686,83 +686,6 @@ fn the_cleanup_dialog_has_every_control_named(cx: &mut TestAppContext) {
             cleanup::open_with(window, cx, "C:\\Work", Some(Kind::Junk), source);
         });
         sweep_dialog(&mut visual, "Clean up", rtl, &crate::t!("Recycle"));
-        testing::set_rtl(false);
-    }
-}
-
-/// A rules backend that knows nothing and does nothing.
-struct NoRules;
-
-impl rules::Backend for NoRules {
-    fn preview(&self, _: &glint_model::store::FolderRule) -> rules::Fut<Vec<glint_core::rules::Done>> {
-        Box::pin(async { Ok(Vec::new()) })
-    }
-    fn apply(&self, _: &glint_model::store::FolderRule) -> rules::Fut<(usize, usize)> {
-        Box::pin(async { Ok((0, 0)) })
-    }
-    fn log(&self) -> rules::Fut<Vec<glint_core::rules::Done>> {
-        Box::pin(async {
-            Ok(vec![glint_core::rules::Done {
-                id: 1,
-                at: 1_700_000_000_000,
-                rule: "PDFs".into(),
-                action: "move".into(),
-                from: "C:\\Downloads\\a.pdf".into(),
-                to: Some("D:\\Docs\\a.pdf".into()),
-                mark: None,
-                error: None,
-                undone: false,
-                summary: None,
-            }])
-        })
-    }
-    fn clear_log(&self) -> rules::Fut<()> {
-        Box::pin(async { Ok(()) })
-    }
-    fn undo(&self, _: u64) -> rules::Fut<()> {
-        Box::pin(async { Ok(()) })
-    }
-    fn set_rules(&self, _: Vec<glint_model::store::FolderRule>) -> rules::Fut<()> {
-        Box::pin(async { Ok(()) })
-    }
-    fn pick_folder(&self, _: String, _: Option<String>, _: isize) -> rules::Fut<Option<String>> {
-        Box::pin(async { Ok(None) })
-    }
-}
-
-/// The app's saved state in a temp file, holding a rule, so the rules dialog has something to list.
-fn saved_rules(cx: &mut VisualTestContext, tag: &str) {
-    let dir = std::env::temp_dir().join(format!("glint-a11y-{tag}-{}", std::process::id()));
-    let _ = std::fs::create_dir_all(&dir);
-    let file = dir.join("state.json");
-    let _ = std::fs::remove_file(&file);
-    cx.update(|_, cx| {
-        crate::persistence::init_at(cx, file);
-        crate::persistence::update_app(cx, |app| {
-            app.rules = vec![glint_model::store::FolderRule {
-                id: "r1".into(),
-                name: "PDFs".into(),
-                folder: "C:\\Downloads".into(),
-                names: "*.pdf".into(),
-                target: "D:\\Docs\\{year}".into(),
-                ..Default::default()
-            }];
-        });
-    });
-}
-
-#[gpui_kit::test]
-fn the_folder_rules_dialog_has_every_control_named(cx: &mut TestAppContext) {
-    let _guard = testing::lock();
-    for rtl in [false, true] {
-        let mut visual = dialog_window(cx, rtl);
-        saved_rules(&mut visual, "rules");
-        visual.update(|window, cx| rules::open_with(window, cx, Arc::new(NoRules), None));
-        sweep_dialog(&mut visual, "Folder rules", rtl, &crate::t!("Folder rules"));
-        // The list of rules, and a new rule's form.
-        visual.update(|window, cx| window.close_all_dialogs(cx));
-        visual.update(|window, cx| rules::open_with(window, cx, Arc::new(NoRules), Some("C:\\Downloads".to_string())));
-        sweep_dialog(&mut visual, "Folder rules, a new rule", rtl, &crate::t!("Folder rules"));
         testing::set_rtl(false);
     }
 }

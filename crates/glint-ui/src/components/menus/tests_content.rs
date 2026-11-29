@@ -503,7 +503,6 @@ fn the_folder_menu_keeps_the_rows_the_old_one_had_somewhere() {
         "do:history",
         "do:defender",
         "do:cleanup",
-        "do:rule",
         "do:share",
         "task:open-in-file-explorer",
         "task:open-terminal",

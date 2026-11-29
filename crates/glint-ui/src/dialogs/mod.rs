@@ -61,8 +61,6 @@ pub mod password;
 pub mod pdf;
 /// Adding and editing a remote connection.
 pub mod remote;
-/// Folder rules.
-pub mod rules;
 /// Sharing files: to phones and PCs nearby (LocalSend), and through Windows' own Share.
 pub mod share;
 /// The keyboard shortcuts sheet.

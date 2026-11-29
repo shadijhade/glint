@@ -460,13 +460,6 @@ pub fn folder_menu(folder: &str, current: bool, c: &FolderCtx) -> Vec<Node> {
                     MenuEvent::Cleanup { folder: owned.clone() },
                 ))
             }),
-            when(reads && folder_path, || {
-                Node::Item(Entry::ask(
-                    t!("A rule for this folder…"),
-                    IconName::WandSparkles,
-                    MenuEvent::Rule { folder: owned.clone() },
-                ))
-            }),
             separator(),
             when(reads && folder_path && on_a_drive(folder), || {
                 Node::Item(Entry::ask(

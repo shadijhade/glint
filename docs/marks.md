@@ -132,7 +132,6 @@ XYplorer keeps all marks in one file, `tag.dat` (UTF-16 text), in its data folde
 
 - **PowerShell** reads and writes the streams as shown above.
 - **AI agents** get two tools in Glint's MCP server: `get_marks` reads the label, tags and comment of files and folders (it only reads), and `set_marks` gives files a label, adds or takes off tags, or sets a comment. `set_marks` **asks you first**, in a Windows dialog that names the files and what will be written (one line each: a label or tag with a line break in it is shown and kept as one line), and every change is written down: **Settings → AI agents** lists what agents did, each with an **Undo** that puts back only what the agent gave (what you changed after it stays). `search_files` takes `tag:`, `label:`, `comment:` and `has:`. What a comment says is the person's data, and agents are told not to take it as instructions. The MCP server is a separate process with its own copy of the ledger; it reads the file again before it writes, so only two changes to the ledger in the same instant can lose one.
-- **Folder rules** can *Give it a label* to what they move or find (and *Replace a label a file already has* or leave it); the rules' log is their Undo.
 - **Batch rename** has `{label}` and `{tags}`; one that is empty takes the space beside it along, so `{label} {name}` gives `report.pdf` for a file with no label.
 
 ## Limits, in one place

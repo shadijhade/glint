@@ -7,7 +7,7 @@
 //! they meet: a service exposes calls and events, and the wiring between them lives here and nowhere else.
 //!
 //! **A secondary window** (a second Glint.exe, `platform::secondary`) goes through the same [`start`] and brings up
-//! only what [`services`] says: no folder rules, tray, shortcut, Jump List, taskbar buttons, later launches, hidden
+//! only what [`services`] says: no core notices, tray, shortcut, Jump List, taskbar buttons, later launches, hidden
 //! Quick Search window, self-test or service update; the window is placed where its command line says instead of
 //! where the main window was, and it closes when the main process ends. What it keeps is nothing: see
 //! `platform::secondary` and `persistence`.
@@ -64,11 +64,10 @@ pub(crate) fn start(cx: &mut App, request: launch::Request) {
     // Instant search's state for the status bar (it polls core's index service in the background).
     crate::components::status_bar::init(cx);
     start_quick_search(cx);
-    if services.rules {
-        start_rules(cx);
+    if services.notices {
         hear_core_notices(cx);
     }
-    glint_core::startup::mark("quick search, rules");
+    glint_core::startup::mark("quick search, notices");
     start_explorer(cx);
     glint_core::startup::mark("explorer");
     // The disk usage maps, reading glint-core (after the explorer, whose tabs they follow).
@@ -227,12 +226,12 @@ pub(crate) fn start(cx: &mut App, request: launch::Request) {
 }
 
 /// What [`start`] brings up. The main window has all of it; a secondary window none (the main process keeps
-/// the rules, the tray and the shortcut, the Jump List, the later launches and the service; the self-test is
+/// core's notices, the tray and the shortcut, the Jump List, the later launches and the service; the self-test is
 /// the main window's too).
 #[derive(Debug, PartialEq, Eq)]
 struct Services {
-    /// The folder rules, handed to core to watch.
-    rules: bool,
+    /// What core says unasked, said in the main window.
+    notices: bool,
     /// The tray icon, the global shortcut and Start with Windows.
     tray: bool,
     /// The taskbar's Jump List.
@@ -254,7 +253,7 @@ struct Services {
 fn services(secondary: bool) -> Services {
     let main = !secondary;
     Services {
-        rules: main,
+        notices: main,
         tray: main,
         jump_list: main,
         thumb_buttons: main,
@@ -574,31 +573,6 @@ fn hear_core_notices(cx: &mut App) {
     cx.subscribe(&events, |_, event: &core_bridge::CoreEvent, cx| {
         if let core_bridge::CoreEvent::BackupFinished(finished) = event {
             crate::dialogs::backup::tell_finished(finished, |note| notify(cx, note));
-        }
-    })
-    .detach();
-}
-
-/// The folder rules saved last time are handed to core, which watches their folders again.
-///
-/// What rules do from now on is said in the main window as they do it, with Undo.
-fn start_rules(cx: &mut App) {
-    let backend: std::sync::Arc<dyn crate::dialogs::rules::Backend> = std::sync::Arc::new(
-        crate::dialogs::rules::CoreBackend::new(cx.global::<core_bridge::Core>().app.clone()),
-    );
-    crate::dialogs::rules::hear_rules(cx, backend, Rc::new(notify));
-    let rules: Vec<_> = crate::dialogs::rules::saved_rules(cx)
-        .iter()
-        .map(crate::dialogs::rules::to_core)
-        .collect();
-    if rules.is_empty() {
-        return;
-    }
-    let app = cx.global::<core_bridge::Core>().app.clone();
-    let started = core_bridge::run(glint_core::rules::rules_set(app, rules));
-    cx.spawn(async move |_| {
-        if let Ok(Err(error)) = started.await {
-            eprintln!("glint: couldn't start the folder rules: {error}");
         }
     })
     .detach();
@@ -1403,7 +1377,7 @@ mod tests {
     #[test]
     fn a_secondary_window_brings_up_none_of_the_main_windows_services() {
         let none = Services {
-            rules: false,
+            notices: false,
             tray: false,
             jump_list: false,
             thumb_buttons: false,
@@ -1416,7 +1390,7 @@ mod tests {
         assert_eq!(services(true), none);
         let all = services(false);
         assert!(
-            all.rules
+            all.notices
                 && all.tray
                 && all.jump_list
                 && all.thumb_buttons

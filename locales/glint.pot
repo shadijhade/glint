@@ -34,7 +34,7 @@ msgstr ""
 #: crates/glint-ui/src/components/file_grid/mod.rs
 #: crates/glint-ui/src/components/menus/folder.rs
 #: crates/glint-ui/src/components/preview/details.rs
-#: crates/glint-ui/src/dialogs/convert.rs crates/glint-ui/src/dialogs/rules.rs
+#: crates/glint-ui/src/dialogs/convert.rs
 msgid "Size"
 msgstr ""
 
@@ -58,7 +58,6 @@ msgstr ""
 #: crates/glint-ui/src/components/file_grid/mod.rs
 #: crates/glint-ui/src/components/menus/view.rs
 #: crates/glint-ui/src/components/preview/marks.rs
-#: crates/glint-ui/src/dialogs/rules.rs
 msgid "Label"
 msgstr ""
 
@@ -518,8 +517,7 @@ msgstr ""
 #: crates/glint-ui/src/dialogs/compare_files.rs
 #: crates/glint-ui/src/dialogs/compress_in_place.rs
 #: crates/glint-ui/src/dialogs/marks_import.rs
-#: crates/glint-ui/src/dialogs/rules.rs crates/glint-ui/src/dialogs/tags.rs
-#: crates/glint-ui/src/notices.rs
+#: crates/glint-ui/src/dialogs/tags.rs crates/glint-ui/src/notices.rs
 msgid "Undo"
 msgstr ""
 
@@ -1381,7 +1379,6 @@ msgstr ""
 #: crates/glint-ui/src/components/file_list/header.rs
 #: crates/glint-ui/src/components/menus/head.rs
 #: crates/glint-ui/src/components/time_machine/mod.rs
-#: crates/glint-ui/src/dialogs/rules.rs
 msgid "Folder"
 msgstr ""
 
@@ -1547,10 +1544,6 @@ msgstr ""
 
 #: crates/glint-ui/src/components/command_bar/menus.rs
 msgid "Convert the selected pictures…"
-msgstr ""
-
-#: crates/glint-ui/src/components/command_bar/menus.rs
-msgid "Folder rules: sort out what comes in…"
 msgstr ""
 
 #: crates/glint-ui/src/components/command_bar/menus.rs
@@ -2150,8 +2143,8 @@ msgstr ""
 #: crates/glint-ui/src/dialogs/backup.rs crates/glint-ui/src/dialogs/cleanup.rs
 #: crates/glint-ui/src/dialogs/compress_in_place.rs
 #: crates/glint-ui/src/dialogs/media.rs crates/glint-ui/src/dialogs/metadata.rs
-#: crates/glint-ui/src/dialogs/pdf.rs crates/glint-ui/src/dialogs/rules.rs
-#: crates/glint-ui/src/dialogs/share.rs crates/glint-ui/src/dialogs/shrink.rs
+#: crates/glint-ui/src/dialogs/pdf.rs crates/glint-ui/src/dialogs/share.rs
+#: crates/glint-ui/src/dialogs/shrink.rs
 #: crates/glint-ui/src/dialogs/timeline.rs crates/glint-ui/src/explorer/undo.rs
 #: crates/glint-ui/src/notices.rs
 msgid "{n} file"
@@ -2168,8 +2161,8 @@ msgstr ""
 #: crates/glint-ui/src/dialogs/backup.rs crates/glint-ui/src/dialogs/cleanup.rs
 #: crates/glint-ui/src/dialogs/compress_in_place.rs
 #: crates/glint-ui/src/dialogs/media.rs crates/glint-ui/src/dialogs/metadata.rs
-#: crates/glint-ui/src/dialogs/pdf.rs crates/glint-ui/src/dialogs/rules.rs
-#: crates/glint-ui/src/dialogs/share.rs crates/glint-ui/src/dialogs/shrink.rs
+#: crates/glint-ui/src/dialogs/pdf.rs crates/glint-ui/src/dialogs/share.rs
+#: crates/glint-ui/src/dialogs/shrink.rs
 #: crates/glint-ui/src/dialogs/timeline.rs crates/glint-ui/src/explorer/undo.rs
 #: crates/glint-ui/src/notices.rs
 msgid "{n} files"
@@ -2245,8 +2238,8 @@ msgstr ""
 #: crates/glint-ui/src/dialogs/marks_export.rs
 #: crates/glint-ui/src/dialogs/marks_import.rs
 #: crates/glint-ui/src/dialogs/mod.rs crates/glint-ui/src/dialogs/password.rs
-#: crates/glint-ui/src/dialogs/remote.rs crates/glint-ui/src/dialogs/rules.rs
-#: crates/glint-ui/src/dialogs/tags.rs crates/glint-ui/src/dialogs/versions.rs
+#: crates/glint-ui/src/dialogs/remote.rs crates/glint-ui/src/dialogs/tags.rs
+#: crates/glint-ui/src/dialogs/versions.rs
 msgid "Cancel"
 msgstr ""
 
@@ -2462,9 +2455,7 @@ msgstr ""
 msgid "1 day"
 msgstr ""
 
-#. a count other than one: {n} is the number
 #: crates/glint-ui/src/components/disk_usage/view.rs
-#: crates/glint-ui/src/dialogs/rules.rs
 msgid "{n} days"
 msgstr ""
 
@@ -2788,7 +2779,6 @@ msgstr ""
 #: crates/glint-ui/src/components/file_list/header.rs
 #: crates/glint-ui/src/components/menus/folder.rs
 #: crates/glint-ui/src/dialogs/pdf.rs crates/glint-ui/src/dialogs/remote.rs
-#: crates/glint-ui/src/dialogs/rules.rs
 msgid "Name"
 msgstr ""
 
@@ -2827,7 +2817,6 @@ msgstr ""
 #: crates/glint-ui/src/components/file_list/rename.rs
 #: crates/glint-ui/src/components/sidebar/mod.rs
 #: crates/glint-ui/src/dialogs/batch_rename.rs
-#: crates/glint-ui/src/dialogs/rules.rs
 msgid "New name"
 msgstr ""
 
@@ -2943,7 +2932,6 @@ msgid "{lines} in {files}"
 msgstr ""
 
 #: crates/glint-ui/src/components/file_list/cells.rs
-#: crates/glint-ui/src/dialogs/rules.rs
 msgid "Names"
 msgstr ""
 
@@ -3845,10 +3833,6 @@ msgstr ""
 #: crates/glint-ui/src/components/menus/folder.rs
 #: crates/glint-ui/src/components/menus/item.rs
 msgid "Clean up…"
-msgstr ""
-
-#: crates/glint-ui/src/components/menus/folder.rs
-msgid "A rule for this folder…"
 msgstr ""
 
 #: crates/glint-ui/src/components/menus/folder.rs
@@ -4908,14 +4892,6 @@ msgid "Delete workspace: {name}"
 msgstr ""
 
 #: crates/glint-ui/src/components/palette/commands.rs
-msgid "Folder rules: sort out what comes into a folder, and what they did"
-msgstr ""
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "A rule for this folder: move, rename or clear out what comes in"
-msgstr ""
-
-#: crates/glint-ui/src/components/palette/commands.rs
 msgid "Share: send to phones and computers nearby (LocalSend), or receive"
 msgstr ""
 
@@ -5217,8 +5193,8 @@ msgstr ""
 #: crates/glint-ui/src/components/sidebar/workspaces.rs
 #: crates/glint-ui/src/dialogs/comment.rs
 #: crates/glint-ui/src/dialogs/compare_files.rs
-#: crates/glint-ui/src/dialogs/remote.rs crates/glint-ui/src/dialogs/rules.rs
-#: crates/glint-ui/src/dialogs/song.rs crates/glint-ui/src/dialogs/tags.rs
+#: crates/glint-ui/src/dialogs/remote.rs crates/glint-ui/src/dialogs/song.rs
+#: crates/glint-ui/src/dialogs/tags.rs
 msgid "Save"
 msgstr ""
 
@@ -6742,7 +6718,7 @@ msgstr ""
 
 #: crates/glint-ui/src/components/preview/small.rs
 #: crates/glint-ui/src/dialogs/backup.rs
-#: crates/glint-ui/src/dialogs/metadata.rs crates/glint-ui/src/dialogs/rules.rs
+#: crates/glint-ui/src/dialogs/metadata.rs
 msgid "When"
 msgstr ""
 
@@ -7519,21 +7495,6 @@ msgstr ""
 
 #: crates/glint-ui/src/components/settings/clouds.rs
 msgid "No clouds yet: Connect a cloud signs in to one."
-msgstr ""
-
-#: crates/glint-ui/src/components/settings/clouds.rs
-msgid "Keep a folder in sync"
-msgstr ""
-
-#: crates/glint-ui/src/components/settings/clouds.rs
-msgid ""
-"A folder rule copies it to a cloud, mirrors it there, or syncs it both ways"
-msgstr ""
-
-#: crates/glint-ui/src/components/settings/clouds.rs
-#: crates/glint-ui/src/components/settings/transfer.rs
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Folder rules"
 msgstr ""
 
 #: crates/glint-ui/src/components/settings/general.rs
@@ -8769,10 +8730,6 @@ msgid "without their passwords and keys; a cloud only by its name in rclone"
 msgstr ""
 
 #: crates/glint-ui/src/components/settings/transfer.rs
-msgid "they come turned off"
-msgstr ""
-
-#: crates/glint-ui/src/components/settings/transfer.rs
 msgid "their columns, sort and list or grid"
 msgstr ""
 
@@ -8806,8 +8763,8 @@ msgstr ""
 
 #: crates/glint-ui/src/components/settings/transfer.rs
 msgid ""
-"Settings, pinned folders, saved searches, connections and folder rules, to "
-"bring to another PC. Never a password: those stay with Windows and rclone."
+"Settings, pinned folders, saved searches and connections, to bring to "
+"another PC. Never a password: those stay with Windows and rclone."
 msgstr ""
 
 #: crates/glint-ui/src/components/settings/transfer.rs
@@ -10203,7 +10160,7 @@ msgid ""
 "back."
 msgstr ""
 
-#: crates/glint-ui/src/dialogs/backup.rs crates/glint-ui/src/dialogs/rules.rs
+#: crates/glint-ui/src/dialogs/backup.rs
 msgid "Cloud"
 msgstr ""
 
@@ -10520,7 +10477,6 @@ msgid "Rename mode"
 msgstr ""
 
 #: crates/glint-ui/src/dialogs/batch_rename.rs
-#: crates/glint-ui/src/dialogs/rules.rs
 msgid "Rules"
 msgstr ""
 
@@ -11977,7 +11933,7 @@ msgstr ""
 #: crates/glint-ui/src/dialogs/convert.rs
 #: crates/glint-ui/src/dialogs/data_tools.rs
 #: crates/glint-ui/src/dialogs/doc_convert.rs
-#: crates/glint-ui/src/dialogs/media.rs crates/glint-ui/src/dialogs/rules.rs
+#: crates/glint-ui/src/dialogs/media.rs
 msgid "Into"
 msgstr ""
 
@@ -12988,7 +12944,7 @@ msgstr ""
 msgid "From"
 msgstr ""
 
-#: crates/glint-ui/src/dialogs/media.rs crates/glint-ui/src/dialogs/rules.rs
+#: crates/glint-ui/src/dialogs/media.rs
 msgid "to"
 msgstr ""
 
@@ -13228,7 +13184,7 @@ msgid ""
 "colors; nothing in what they show changes."
 msgstr ""
 
-#: crates/glint-ui/src/dialogs/metadata.rs crates/glint-ui/src/dialogs/rules.rs
+#: crates/glint-ui/src/dialogs/metadata.rs
 msgid "How"
 msgstr ""
 
@@ -13661,7 +13617,7 @@ msgid ""
 "The remote it opens, in rclone's configuration: rclone keeps its sign-in."
 msgstr ""
 
-#: crates/glint-ui/src/dialogs/remote.rs crates/glint-ui/src/dialogs/rules.rs
+#: crates/glint-ui/src/dialogs/remote.rs
 msgid "Folder on it"
 msgstr ""
 
@@ -13848,442 +13804,6 @@ msgstr ""
 
 #: crates/glint-ui/src/dialogs/remote.rs
 msgid "Open “{share}” read-only"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Keep it in sync with a cloud (rclone)"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Move it into a folder"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Rename it"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Give it a label"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Unblock it (take off Windows' downloaded-from-the-internet mark)"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Extract it (an archive) into a folder next to it"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Put it in the Recycle Bin"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Copy there"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "What's new or changed here goes to the cloud. Nothing there is deleted."
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Mirror there"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid ""
-"The cloud's folder becomes what's here: what you delete here is deleted "
-"there too."
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Both ways"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid ""
-"Changes on either side go to the other (rclone bisync). Where a file changed "
-"on both, the newer wins and the other is kept as name.conflict1."
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Only when files here change"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Also every 15 minutes"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Also every hour"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Also every 6 hours"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Also once a day"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid " and below"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "every file"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "In {folder}"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "sync"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid " to {pattern}"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid ", unchanged {days}"
-msgstr ""
-
-#. a count of one: {n} is 1
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "{n} day"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "the cloud"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "synced “{name}” with {to}"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "moved"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "renamed"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "labeled"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "put in the Recycle Bin"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "unblocked"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "extracted"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "PDFs to Documents"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "C:\\Users\\you\\Downloads"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "*.pdf; invoice*"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "at least"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "at most"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "0"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "D:\\Documents\\Invoices\\{year}"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "{date} {name}{ext}"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "A rule"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "It's syncing now; What they did shows what it does."
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Rule “{name}” is on"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "It did it to {files} there now; what comes later goes the same way."
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "What they did says why, for each."
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Rule “{name}” couldn't do it to {files}"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Couldn't do it to what's there"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Choose the folder"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Choose where"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid ""
-"Connect a cloud first: Add a connection, under Remote in the sidebar, signs "
-"in to Google Drive, OneDrive, Dropbox and 60 more."
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "With"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Choose a cloud…"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Folder on the cloud"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid ""
-"Half a minute after files here stop changing, a minute after Glint starts, "
-"and as often as asked here (changes on the cloud come in then)."
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "There are no labels yet: Settings → Files → Labels makes them"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Replace a label a file already has"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "The two are in sync already: it would wait for changes."
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Its first run would do this (the first 500):"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Its first run would do this:"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Nothing there now that it takes: it would wait for what comes."
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "{files} there now it would take (the first 500):"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "{files} there now it would take:"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "What it would do"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Turn it on and sync now"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Turn it on: for what comes from now"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Turn it on, and do it to this one now"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Turn it on, and do it to these {n} now"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid ""
-"It runs while Glint runs, through rclone. Each run that changes something is "
-"in What they did."
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid ""
-"It runs while Glint runs. All it does is in What they did, each with Undo."
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Then"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "In MB; either can be empty."
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "At least (MB)"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "At most (MB)"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Its subfolders too"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Patterns with * and ?, separated by ; (empty for every file)."
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Unchanged for"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid ""
-"Days since it last changed (empty: as soon as it comes). Rules with an age "
-"are also checked every hour."
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Unchanged for (days)"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid ""
-"{year}, {month} and {day} of the file's date can make folders. A name that's "
-"taken gets “(2)”: nothing's replaced."
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid ""
-"Of {name}, {ext}, {date}, {time}, {year}, {month} and {day} (the file's "
-"date). A name that's taken gets “(2)”."
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "What would it do?"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Delete the rule"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Keep it as it is: on stays on, off stays off"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Edit a rule"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Took back: {what}"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Couldn't take it back"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid ""
-"A rule watches a folder, such as Downloads, and does something with the "
-"files that come into it: moves PDFs into Documents\\Invoices\\{year}, "
-"renames scans by their date, unblocks installers, extracts archives, or "
-"clears out what's been there a month. It's off until you turn it on, after a "
-"look at what it would do."
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Edit"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "New rule"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Reading what the rules did…"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Rules haven't done anything yet."
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "What the rules did"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Clear this list"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid " (taken back)"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid ""
-"Files that come into a folder, sorted out as they come, while Glint runs"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Rules or what they did"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "What they did"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Rule “{rule}” couldn't do it: {name}"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Rule “{rule}”: {what}"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Rule “{rule}”: {what} {files}"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "What they did lists each, with Undo."
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Rule “{rule}” couldn't do it to {files}"
 msgstr ""
 
 #: crates/glint-ui/src/dialogs/share.rs

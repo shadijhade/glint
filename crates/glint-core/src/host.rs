@@ -81,8 +81,6 @@ pub enum Event {
     Search(crate::SearchEvent),
     /// The copy queue's jobs as they are now (`queue.rs`).
     CopyQueue(Vec<crate::queue::JobView>),
-    /// A folder rule did something to a file (`rules.rs`).
-    RuleDid(crate::rules::Done),
     /// rclone has its sign-in page ready at this address (`rclone.rs`).
     RcloneSignIn(String),
     /// A file came from a nearby device (`localsend.rs`): who sent it, and where it was saved.

@@ -20,8 +20,7 @@
 //! **What a secondary window keeps to itself: nothing.** The main window keeps what is saved. A secondary:
 //!
 //! - doesn't take the single-instance name or hear later launches (File Explorer's opens still go to the main
-//!   instance), and has no tray, no hotkey, no Start with Windows, no updater, no service-update notice and no
-//!   folder rules (the main process runs them; two copies would act twice);
+//!   instance), and has no tray, no hotkey, no Start with Windows, no updater and no service-update notice;
 //! - doesn't restore or save the session, the window's place, the Jump List, the taskbar's buttons, history,
 //!   visits or any other memory, and never writes `state.json`;
 //! - reads the settings (and the pinned folders, saved searches… in the same file) at start and follows the

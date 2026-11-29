@@ -668,113 +668,6 @@ impl Default for RemoteConnection {
     }
 }
 
-/// What a folder rule does.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum RuleAction {
-    Move,
-    Rename,
-    Recycle,
-    Unblock,
-    Extract,
-    Sync,
-    /// Gives it a label (the rule's `target` names it).
-    Label,
-}
-
-impl RuleAction {
-    /// The word it's saved as ("move", "rename"…), which glint-core's rules take.
-    pub fn as_str(self) -> &'static str {
-        match self {
-            RuleAction::Move => "move",
-            RuleAction::Rename => "rename",
-            RuleAction::Recycle => "recycle",
-            RuleAction::Unblock => "unblock",
-            RuleAction::Extract => "extract",
-            RuleAction::Sync => "sync",
-            RuleAction::Label => "label",
-        }
-    }
-}
-
-/// How a sync rule keeps two places alike.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum SyncMode {
-    /// What's new or changed here goes there.
-    Copy,
-    /// There becomes what's here.
-    Mirror,
-    /// Both ways.
-    Both,
-}
-
-impl SyncMode {
-    /// The word it's saved as ("copy", "mirror", "both"), which glint-core's rules take.
-    pub fn as_str(self) -> &'static str {
-        match self {
-            SyncMode::Copy => "copy",
-            SyncMode::Mirror => "mirror",
-            SyncMode::Both => "both",
-        }
-    }
-}
-
-/// A folder rule (rules.rs): what it looks at (a folder, its subfolders if asked), what it takes (names,
-/// sizes, age), and what it does. Off until it's turned on, after a look at what it would do.
-#[derive(Debug, Clone, PartialEq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct FolderRule {
-    pub id: String,
-    pub name: String,
-    pub on: bool,
-    pub folder: String,
-    pub subfolders: bool,
-    /// Patterns with * and ?, separated by ";" or "," ("*.pdf; invoice*"): empty for any name.
-    pub names: String,
-    /// Bytes (0: no bound).
-    pub min_size: u64,
-    pub max_size: u64,
-    /// Last changed at least this many days ago (0: any).
-    pub older_than_days: u32,
-    pub action: RuleAction,
-    /// Move: where to ({year}, {month}, {day} of the file's date may be in it). Sync: the place on a remote
-    /// of rclone's ("gdrive:Backups"). Label: the label's name (one of Settings' labels).
-    pub target: String,
-    /// Rename: the new name, of {name}, {ext}, {date}, {time}, {year}, {month}, {day}.
-    pub pattern: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub sync: Option<SyncMode>,
-    /// Sync: also every this many minutes (0: when files change, and at start).
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub every: Option<u32>,
-    /// Label: also replaces a label a file already has (off: a file with a label keeps it).
-    #[serde(skip_serializing_if = "std::ops::Not::not")]
-    pub replace: bool,
-}
-
-impl Default for FolderRule {
-    fn default() -> Self {
-        FolderRule {
-            id: String::new(),
-            name: String::new(),
-            on: false,
-            folder: String::new(),
-            subfolders: false,
-            names: String::new(),
-            min_size: 0,
-            max_size: 0,
-            older_than_days: 0,
-            action: RuleAction::Move,
-            target: String::new(),
-            pattern: String::new(),
-            sync: None,
-            every: None,
-            replace: false,
-        }
-    }
-}
-
 /// A folder's own view, as last set there: its columns, its sort, list or grid, and when (the least lately
 /// set are forgotten first).
 #[derive(Debug, Clone, PartialEq, Serialize, Default)]
@@ -823,7 +716,6 @@ pub struct AppState {
     pub pin_names: BTreeMap<String, String>,
     pub saved_searches: Vec<SavedSearch>,
     pub remotes: Vec<RemoteConnection>,
-    pub rules: Vec<FolderRule>,
     pub last_folder: Option<String>,
     pub session: Option<Session>,
     /// Layouts kept under a name, in the order they were first saved. Not written while empty.
@@ -861,7 +753,6 @@ impl Default for AppState {
             pin_names: BTreeMap::new(),
             saved_searches: Vec::new(),
             remotes: Vec::new(),
-            rules: Vec::new(),
             last_folder: None,
             session: None,
             workspaces: Vec::new(),
@@ -1035,23 +926,6 @@ impl<'de> Deserialize<'de> for RemoteConnection {
         Ok(out)
     }
 }
-lenient_deserialize!(FolderRule {
-    "id" => id,
-    "name" => name,
-    "on" => on,
-    "folder" => folder,
-    "subfolders" => subfolders,
-    "names" => names,
-    "minSize" => min_size,
-    "maxSize" => max_size,
-    "olderThanDays" => older_than_days,
-    "action" => action,
-    "target" => target,
-    "pattern" => pattern,
-    "sync" => sync,
-    "every" => every,
-    "replace" => replace,
-});
 lenient_deserialize!(FolderView { "columns" => columns, "sort" => sort, "view" => view, "at" => at });
 lenient_deserialize!(SavedSearch { "query" => query, "folder" => folder });
 lenient_deserialize!(AppState {
@@ -1065,7 +939,6 @@ lenient_deserialize!(AppState {
     "pinNames" => pin_names,
     "savedSearches" => saved_searches,
     "remotes" => remotes,
-    "rules" => rules,
     "lastFolder" => last_folder,
     "session" => session,
     "workspaces" => workspaces,
@@ -1303,19 +1176,6 @@ impl AppState {
         self.remotes.retain(|r| r.id != id);
     }
 
-    /// Adds a rule, or changes the one with its id.
-    pub fn save_rule(&mut self, rule: FolderRule) {
-        match self.rules.iter_mut().find(|r| r.id == rule.id) {
-            Some(slot) => *slot = rule,
-            None => self.rules.push(rule),
-        }
-    }
-
-    /// Removes a rule.
-    pub fn remove_rule(&mut self, id: &str) {
-        self.rules.retain(|r| r.id != id);
-    }
-
     /// Changes a folder's own view (`None` for none: it's like other folders of its kind again). Past
     /// [`MAX_FOLDER_VIEWS`], the least lately set are forgotten. `now` is Unix milliseconds.
     pub fn set_folder_view(&mut self, path: &str, view: Option<FolderViewPatch>, now: i64) {
@@ -1386,20 +1246,6 @@ mod tests {
         ] {
             assert_eq!(serde_json::to_value(kind).unwrap(), kind.as_str());
         }
-        for action in [
-            RuleAction::Move,
-            RuleAction::Rename,
-            RuleAction::Recycle,
-            RuleAction::Unblock,
-            RuleAction::Extract,
-            RuleAction::Sync,
-            RuleAction::Label,
-        ] {
-            assert_eq!(serde_json::to_value(action).unwrap(), action.as_str());
-        }
-        for sync in [SyncMode::Copy, SyncMode::Mirror, SyncMode::Both] {
-            assert_eq!(serde_json::to_value(sync).unwrap(), sync.as_str());
-        }
     }
 
     const DEFAULT_EXCLUSIONS: &str = concat!(
@@ -1442,7 +1288,7 @@ mod tests {
                 r#"{{"state":{{"query":"","path":"","history":[],"#,
                 r#""options":{{"caseSensitive":false,"wholeWord":false,"regex":false,"#,
                 r#""documents":false,"ocr":false}},"settings":{},"mode":"files","pinned":[],"#,
-                r#""savedSearches":[],"remotes":[],"rules":[],"lastFolder":null,"session":null,"visits":{{}},"#,
+                r#""savedSearches":[],"remotes":[],"lastFolder":null,"session":null,"visits":{{}},"#,
                 r#""folderViews":{{}}}},"version":0}}"#
             ),
             settings
@@ -1509,7 +1355,7 @@ mod tests {
 
     #[test]
     fn persisted_json_missing_fields_gets_defaults() {
-        // An older file: few settings, no savedSearches, rules, remotes, folderViews or newer options.
+        // An older file: few settings, no savedSearches, remotes, folderViews or newer options.
         let text = r#"{"state":{"query":"abc","history":[{"query":"q","path":"C:\\","timestamp":5}],
             "options":{"regex":true},"settings":{"theme":"dark","showHidden":true,"maxResults":null},
             "pinned":["C:\\a"]},"version":0}"#;
@@ -1531,7 +1377,7 @@ mod tests {
         assert_eq!(s.settings.exclusions, Settings::default().exclusions);
         assert_eq!(s.settings.quick_shortcut.as_deref(), Some("Ctrl+Alt+F"));
         assert_eq!(s.pinned, vec!["C:\\a".to_string()]);
-        assert!(s.saved_searches.is_empty() && s.rules.is_empty() && s.visits.is_empty());
+        assert!(s.saved_searches.is_empty() && s.visits.is_empty());
         assert_eq!(s.mode, Mode::Files);
     }
 
@@ -1570,15 +1416,6 @@ mod tests {
         let json = serde_json::to_string(&remote).unwrap();
         assert!(json.contains(r#""kind":"sftp""#) && json.contains(r#""host":"box""#) && !json.contains("thumbnails"));
         assert_eq!(serde_json::from_str::<RemoteConnection>(&json).unwrap(), remote);
-        let rule = FolderRule {
-            id: "x".into(),
-            action: RuleAction::Sync,
-            sync: Some(SyncMode::Both),
-            ..Default::default()
-        };
-        let json = serde_json::to_string(&rule).unwrap();
-        assert!(json.contains(r#""olderThanDays":0"#) && json.contains(r#""sync":"both""#) && !json.contains("every"));
-        assert_eq!(serde_json::from_str::<FolderRule>(&json).unwrap(), rule);
         let mut state = AppState::default();
         state.settings.columns.size = Some(120.5);
         state.settings.start_folder = StartFolder::ThisPc;
@@ -1595,34 +1432,6 @@ mod tests {
         assert!(json.contains(r#""columns":{"size":120.5}"#) && json.contains(r#""startFolder":"thispc""#));
         assert!(json.contains(r#""session":{"dual":true,"activePane":1,"panes":[{"paths":["C:\\"],"active":0}]}"#));
         assert_eq!(load_persisted(&json), state);
-    }
-
-    #[test]
-    fn a_label_rule_is_saved_as_label_and_replace_is_left_out_while_false() {
-        let rule = FolderRule {
-            id: "x".into(),
-            action: RuleAction::Label,
-            target: "Red".into(),
-            ..Default::default()
-        };
-        let json = serde_json::to_string(&rule).unwrap();
-        assert!(json.contains(r#""action":"label""#) && !json.contains("replace"));
-        assert_eq!(serde_json::from_str::<FolderRule>(&json).unwrap(), rule);
-        let replacing = FolderRule { replace: true, ..rule };
-        let json = serde_json::to_string(&replacing).unwrap();
-        assert!(json.contains(r#""replace":true"#));
-        assert_eq!(serde_json::from_str::<FolderRule>(&json).unwrap(), replacing);
-    }
-
-    #[test]
-    fn a_rule_saved_by_0_16_1_reads_unchanged() {
-        let old = r#"{"id":"r","name":"N","on":true,"folder":"C:\\D","subfolders":false,"names":"*.pdf","minSize":0,"maxSize":0,"olderThanDays":0,"action":"move","target":"D:\\X","pattern":""}"#;
-        let rule: FolderRule = serde_json::from_str(old).unwrap();
-        assert_eq!(
-            (rule.action, rule.replace, rule.target.as_str(), rule.on),
-            (RuleAction::Move, false, "D:\\X", true)
-        );
-        assert!(!serde_json::to_string(&rule).unwrap().contains("replace"));
     }
 
     #[test]
@@ -1752,7 +1561,7 @@ mod tests {
     }
 
     #[test]
-    fn pins_saved_searches_remotes_and_rules_toggle_and_replace() {
+    fn pins_saved_searches_and_remotes_toggle_and_replace() {
         let mut s = AppState::default();
         s.toggle_pin("C:\\a");
         s.toggle_pin("C:\\b");
@@ -1795,19 +1604,6 @@ mod tests {
         assert_eq!(s.remotes[0].name, "renamed");
         s.remove_remote("a");
         assert_eq!(s.remotes.len(), 1);
-        s.save_rule(FolderRule {
-            id: "1".into(),
-            ..Default::default()
-        });
-        s.save_rule(FolderRule {
-            id: "1".into(),
-            on: true,
-            ..Default::default()
-        });
-        assert_eq!(s.rules.len(), 1);
-        assert!(s.rules[0].on);
-        s.remove_rule("1");
-        assert!(s.rules.is_empty());
     }
 
     #[test]

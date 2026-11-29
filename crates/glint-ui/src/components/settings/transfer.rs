@@ -20,7 +20,6 @@ pub fn part_label(part: Part) -> SharedString {
         Part::Pinned => t!("Pinned folders"),
         Part::SavedSearches => t!("Saved searches"),
         Part::Remotes => t!("Remote connections"),
-        Part::Rules => t!("Folder rules"),
         Part::History => t!("Search history"),
         Part::Visits => t!("Folders Ctrl+K ranks"),
         Part::FolderViews => t!("Folders' own views"),
@@ -35,7 +34,6 @@ pub fn part_note(part: Part) -> Option<SharedString> {
         Part::Remotes => Some(t!(
             "without their passwords and keys; a cloud only by its name in rclone"
         )),
-        Part::Rules => Some(t!("they come turned off")),
         Part::FolderViews => Some(t!("their columns, sort and list or grid")),
         Part::Labels => Some(t!("with the tags used lately")),
         Part::Pinned | Part::SavedSearches | Part::History | Part::Visits => None,
@@ -49,7 +47,6 @@ fn slot(part: Part) -> &'static str {
         Part::Pinned => "pinned",
         Part::SavedSearches => "saved-searches",
         Part::Remotes => "remotes",
-        Part::Rules => "rules",
         Part::History => "history",
         Part::Visits => "visits",
         Part::FolderViews => "folder-views",
@@ -234,7 +231,7 @@ impl Render for Transfer {
         let language = crate::i18n::language();
         let mut block = col().child(widgets::setting_row(
             t!("Settings file"),
-            Some(t!("Settings, pinned folders, saved searches, connections and folder rules, to bring to another PC. Never a password: those stay with Windows and rclone.")),
+            Some(t!("Settings, pinned folders, saved searches and connections, to bring to another PC. Never a password: those stay with Windows and rclone.")),
             vec![
                 widgets::button("transfer-export", t!("Export…"), Some(IconName::FileDown))
                     .on_click(cx.listener(|this, _, window, cx| this.export(window, cx)))

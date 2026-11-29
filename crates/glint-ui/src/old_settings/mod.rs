@@ -735,12 +735,11 @@ mod tests {
                 println!("store: {} bytes", data.store.as_deref().map_or(0, str::len));
                 if let Some(state) = state {
                     println!(
-                        "pinned {}, history {}, saved searches {}, remotes {}, rules {}, visits {}, folder views {}",
+                        "pinned {}, history {}, saved searches {}, remotes {}, visits {}, folder views {}",
                         state.pinned.len(),
                         state.history.len(),
                         state.saved_searches.len(),
                         state.remotes.len(),
-                        state.rules.len(),
                         state.visits.len(),
                         state.folder_views.len()
                     );

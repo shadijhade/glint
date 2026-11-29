@@ -527,19 +527,6 @@ pub fn tools_menu(f: &Facts, selected: &[FileEntry], fold: usize, sizing: bool) 
         },
         !pictures.is_empty(),
     ));
-    // An empty folder asks for the rules in general, not for this folder.
-    nodes.extend(ask(
-        t!("Folder rules: sort out what comes in…"),
-        IconName::WandSparkles,
-        MenuEvent::Rule {
-            folder: if in_folder && !read_only {
-                folder.clone()
-            } else {
-                String::new()
-            },
-        },
-        true,
-    ));
     nodes.push(Node::Heading(t!("Share")));
     nodes.extend(ask(
         if paths.is_empty() {

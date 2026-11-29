@@ -871,13 +871,7 @@ fn the_folder_shown_has_paste_undo_new_and_the_folders_tools() {
     assert_eq!(find(&menu, "Undo the copy").map(|e| e.disabled), Some(false));
     assert_eq!(
         labels(submenu(&menu, "Clean up & share")),
-        [
-            "Clean up…",
-            "A rule for this folder…",
-            "-",
-            "Copy permalink",
-            "Share this folder…",
-        ]
+        ["Clean up…", "-", "Copy permalink", "Share this folder…",]
     );
     assert_eq!(
         labels(submenu(&menu, "Inspect & check")),

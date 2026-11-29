@@ -1489,8 +1489,7 @@ pub async fn archive_extract_here(
 }
 
 /// Extract here's work: the archive at `path` (on disk) into a new folder next to it, or a single
-/// compressed file as the file itself; `folder` of what comes back is what was made. Folder rules
-/// extract with it too.
+/// compressed file as the file itself; `folder` of what comes back is what was made.
 pub(crate) fn extract_beside(
     path: &str,
     cancel: &AtomicBool,

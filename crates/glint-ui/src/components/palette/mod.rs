@@ -648,7 +648,6 @@ fn carry_out(run: Run, shape: Shape, window: &mut Window, cx: &mut App) {
         Run::ToUtf8(paths) => window.defer(cx, move |window, cx| {
             crate::components::preview::text::convert_to_utf8(paths, None, window, cx).detach();
         }),
-        Run::Rules(folder) => window.defer(cx, move |window, cx| crate::dialogs::rules::open(window, cx, folder)),
     }
 }
 

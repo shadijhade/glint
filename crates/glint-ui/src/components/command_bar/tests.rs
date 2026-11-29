@@ -753,7 +753,6 @@ fn the_tools_menu_grows_as_the_bar_folds_and_is_greyed_for_what_cant_be_done() {
             "Moved and deleted: where did a file go?",
             "# Clean up",
             "Clean up this folder…",
-            "Folder rules: sort out what comes in…",
             "# Share",
             "Share this folder…",
             "# Check",
@@ -839,19 +838,6 @@ fn the_tools_are_greyed_in_a_read_only_place_and_a_remote_has_no_clean_up() {
             "{off} is left out of a read-only place"
         );
     }
-    // The rules in general still open (an empty folder asks for them all).
-    assert_eq!(
-        entry(&nodes, "Folder rules: sort out what comes in…").run,
-        Run::Ask(MenuEvent::Rule { folder: String::new() })
-    );
-    f.read_only = false;
-    let nodes = menus::tools_menu(&f, &[], 0, false);
-    assert_eq!(
-        entry(&nodes, "Folder rules: sort out what comes in…").run,
-        Run::Ask(MenuEvent::Rule {
-            folder: "C:\\Work".into()
-        })
-    );
 }
 
 /// The View menu's row for the flat view.
@@ -1093,7 +1079,6 @@ fn a_tools_row_hands_its_dialog_to_the_window_as_a_menu_event(cx: &mut TestAppCo
             folder: r"C:\Work".into()
         })]
     );
-    // Folder rules with no folder is the window's dialog, not an event: the bar opens it itself.
     rig.clear();
     assert!(!rig.bar.read_with(&rig.cx, |bar, _| bar.menu_open()));
     testing::set_rtl(false);

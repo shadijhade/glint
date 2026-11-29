@@ -199,13 +199,9 @@ fn fly_step(step: &str, cx: &mut App) {
     }
     // The marks' dialogs and keys: `import:<file>`, `export` (of the folder shown), `settings:<section>`,
     // `key:<keystroke>` (made up, as the pointer is: `key:enter`, `key:escape`).
-    // Also: `rename:<pattern>` (Batch rename over the folder's files, with that pattern) and `rule-label` (a new
-    // folder rule for the folder shown, its action Label).
+    // Also: `rename:<pattern>` (Batch rename over the folder's files, with that pattern).
     let head: (&str, &str) = step.split_once(':').unwrap_or((step, ""));
-    if matches!(
-        head.0,
-        "import" | "export" | "settings" | "key" | "rename" | "rule-label"
-    ) {
+    if matches!(head.0, "import" | "export" | "settings" | "key" | "rename") {
         let Some(main) = startup::main_window(cx) else {
             return;
         };
@@ -224,17 +220,6 @@ fn fly_step(step: &str, cx: &mut App) {
                 model.update(cx, |m, cx| m.update_rules(|r| r.pattern = pattern, cx));
                 let view = cx.new(|cx| BatchRenameDialog::new(model, window, cx));
                 crate::dialogs::show(window, cx, "Rename".into(), px(896.), view);
-            }
-            ("rule-label", _) => {
-                let backend = crate::dialogs::rules::backend(cx);
-                let view =
-                    cx.new(|cx| crate::dialogs::rules::RulesDialog::new(backend, Some(folder.clone()), window, cx));
-                crate::dialogs::show(window, cx, "Folder rules".into(), px(672.), view.clone());
-                if let Some(editor) = view.read(cx).editor().cloned() {
-                    editor.update(cx, |e, cx| {
-                        e.choose_action(glint_model::store::RuleAction::Label, window, cx)
-                    });
-                }
             }
             ("import", file) => crate::dialogs::marks_import::open(window, cx, Some(file.to_string())),
             ("export", _) => crate::dialogs::marks_export::open(window, cx, folder),

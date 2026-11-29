@@ -24,7 +24,7 @@
 use glint_model::marks::{Label, MAX_LABELS, label_of};
 use glint_model::rank::Visit;
 use glint_model::store::{
-    AppState, FolderRule, FolderView, HistoryItem, OrderedMap, RemoteConnection, SavedSearch, Settings, load_persisted,
+    AppState, FolderView, HistoryItem, OrderedMap, RemoteConnection, SavedSearch, Settings, load_persisted,
     persisted_json,
 };
 use gpui_kit::{App, Global};
@@ -714,7 +714,6 @@ pub enum Part {
     Pinned,
     SavedSearches,
     Remotes,
-    Rules,
     History,
     Visits,
     FolderViews,
@@ -723,12 +722,11 @@ pub enum Part {
 }
 
 /// Every part, in order.
-pub const ALL_PARTS: [Part; 9] = [
+pub const ALL_PARTS: [Part; 8] = [
     Part::Settings,
     Part::Pinned,
     Part::SavedSearches,
     Part::Remotes,
-    Part::Rules,
     Part::History,
     Part::Visits,
     Part::FolderViews,
@@ -736,7 +734,7 @@ pub const ALL_PARTS: [Part; 9] = [
 ];
 
 /// What a part is called in the dialog and what is to know about it (`PARTS`): `(part, label, note)`.
-pub const PARTS: [(Part, &str, Option<&str>); 9] = [
+pub const PARTS: [(Part, &str, Option<&str>); 8] = [
     (Part::Settings, "Settings", Some("every option here")),
     (Part::Pinned, "Pinned folders", None),
     (Part::SavedSearches, "Saved searches", None),
@@ -745,7 +743,6 @@ pub const PARTS: [(Part, &str, Option<&str>); 9] = [
         "Remote connections",
         Some("without their passwords and keys; a cloud only by its name in rclone"),
     ),
-    (Part::Rules, "Folder rules", Some("they come turned off")),
     (Part::History, "Search history", None),
     (Part::Visits, "Folders Ctrl+K ranks", None),
     (
@@ -784,8 +781,6 @@ pub struct SettingsFileOut<'a> {
     pub saved_searches: Option<&'a Vec<SavedSearch>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub remotes: Option<&'a Vec<RemoteConnection>>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub rules: Option<&'a Vec<FolderRule>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub history: Option<&'a Vec<HistoryItem>>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -851,7 +846,6 @@ pub fn export_settings(state: &AppState, parts: &[Part], now_ms: i64) -> Result<
         pin_names: (has(Part::Pinned) && !state.pin_names.is_empty()).then_some(&state.pin_names),
         saved_searches: has(Part::SavedSearches).then_some(&state.saved_searches),
         remotes: has(Part::Remotes).then_some(&state.remotes),
-        rules: has(Part::Rules).then_some(&state.rules),
         history: has(Part::History).then_some(&state.history),
         visits: has(Part::Visits).then_some(&state.visits),
         folder_views: has(Part::FolderViews).then_some(&state.folder_views),
@@ -914,7 +908,6 @@ impl SettingsFile {
             Part::Pinned => "pinned",
             Part::SavedSearches => "savedSearches",
             Part::Remotes => "remotes",
-            Part::Rules => "rules",
             Part::History => "history",
             Part::Visits => "visits",
             Part::FolderViews => "folderViews",
@@ -1051,8 +1044,7 @@ fn merged<T: Clone>(existing: &[T], replace: bool, incoming: &[T], is_new: impl 
 }
 
 /// Takes `parts` of a settings file: each added to what's in `state` (what's there kept where both have it), or
-/// replacing it. Folder rules always come turned off: their folders may not be on this PC. Returns what it did, in a
-/// few words each.
+/// replacing it. Returns what it did, in a few words each.
 pub fn import_settings(state: &mut AppState, file: &SettingsFile, parts: &[Part], replace: bool) -> Vec<String> {
     let has = |p: Part| parts.contains(&p);
     let mut did = Vec::new();
@@ -1171,21 +1163,6 @@ pub fn import_settings(state: &mut AppState, file: &SettingsFile, parts: &[Part]
         });
         did.push(format!("{} connections", remotes.len()));
     }
-    if has(Part::Rules) {
-        let rules: Vec<FolderRule> = list::<FolderRule>(file.part_value(Part::Rules), |v| {
-            is_str(v, "id") && is_str(v, "folder") && is_str(v, "action")
-        })
-        .into_iter()
-        .map(|mut r| {
-            r.on = false;
-            r
-        })
-        .collect();
-        state.rules = merged(&state.rules, replace, &rules, |kept, n| {
-            !kept.iter().any(|k| k.id == n.id)
-        });
-        did.push(format!("{} rules, off", rules.len()));
-    }
     if has(Part::History) {
         let history: Vec<HistoryItem> = list(file.part_value(Part::History), |v| {
             is_str(v, "query") && is_str(v, "path") && v.get("timestamp").is_some_and(Value::is_number)
@@ -1261,7 +1238,7 @@ pub fn import_settings(state: &mut AppState, file: &SettingsFile, parts: &[Part]
 #[cfg(test)]
 mod tests {
     use super::*;
-    use glint_model::store::{RemoteKind, RuleAction, Theme};
+    use glint_model::store::{RemoteKind, Theme};
 
     /// A fresh folder per test.
     fn temp_dir(name: &str) -> PathBuf {
@@ -1283,14 +1260,6 @@ mod tests {
             id: "s3-a".into(),
             name: "A".into(),
             kind: RemoteKind::S3,
-            ..Default::default()
-        }];
-        s.rules = vec![FolderRule {
-            id: "r1".into(),
-            name: "Old".into(),
-            on: true,
-            folder: "C:\\Downloads".into(),
-            action: RuleAction::Recycle,
             ..Default::default()
         }];
         s.history = vec![HistoryItem {
@@ -1683,7 +1652,6 @@ mod tests {
             "pinned",
             "savedSearches",
             "remotes",
-            "rules",
             "history",
             "visits",
             "folderViews",
@@ -1700,7 +1668,7 @@ mod tests {
         // The header comes first, then parts in order, indented by two spaces like JSON.stringify(.., null, 2).
         assert!(text.starts_with("{\n  \"glint\": \"settings\",\n  \"version\": 1,\n  \"exported\""));
         let at = |k: &str| text.find(&format!("\n  \"{k}\"")).unwrap_or(usize::MAX);
-        assert!(at("settings") < at("pinned") && at("pinned") < at("savedSearches") && at("rules") < at("history"));
+        assert!(at("settings") < at("pinned") && at("pinned") < at("savedSearches") && at("remotes") < at("history"));
         // Only the chosen parts are written.
         let some = export_settings(&state, &[Part::Pinned], 0).expect("exports");
         let some: Value = serde_json::from_str(&some).expect("json");
@@ -1750,15 +1718,13 @@ mod tests {
         );
         let mut target = AppState::default();
         let did = import_settings(&mut target, &file, &ALL_PARTS, true);
-        assert_eq!(did.len(), 9);
+        assert_eq!(did.len(), 8);
         assert_eq!(target.settings, state.settings);
         assert_eq!(target.pinned, state.pinned);
         assert_eq!(target.saved_searches, state.saved_searches);
         assert_eq!(target.remotes, state.remotes);
         assert_eq!(target.history, state.history);
         assert_eq!(target.visits, state.visits);
-        assert_eq!(target.rules.len(), 1);
-        assert!(target.rules.iter().all(|r| !r.on), "rules come turned off");
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -1770,7 +1736,6 @@ mod tests {
                 "pinned":["c:\\work","D:\\new",7],
                 "savedSearches":[{"query":"*.rs","folder":"c:\\CODE"},{"query":"x","folder":"E:\\"},{"query":1}],
                 "remotes":[{"id":"s3-a","name":"Other","kind":"s3"},{"id":"w","name":"W","kind":"webdav"}],
-                "rules":[{"id":"r1","folder":"C:\\a","action":"move","on":true},{"id":"r2","folder":"C:\\b","action":"move","on":true}],
                 "history":[{"query":"a","path":"C:\\","timestamp":900},{"query":"b","path":"C:\\","timestamp":500}],
                 "visits":{"C:\\Work":{"count":9,"last":10},"C:\\New":{"count":1,"last":2},"bad":{"count":"x"}},
                 "folderViews":{"C:\\Pics":{"at":5,"view":"grid"},"C:\\NoAt":{"view":"grid"}}}"#,
@@ -1787,7 +1752,6 @@ mod tests {
             Part::Settings,
             Part::SavedSearches,
             Part::Remotes,
-            Part::Rules,
             Part::History,
             Part::Visits,
             Part::FolderViews,
@@ -1805,12 +1769,6 @@ mod tests {
         assert_eq!(did[1], "2 saved searches");
         assert_eq!(state.remotes.len(), 2);
         assert_eq!(state.remotes[0].name, "A", "what's here is kept where both have it");
-        assert_eq!(state.rules.len(), 2);
-        assert!(state.rules.iter().find(|r| r.id == "r2").is_some_and(|r| !r.on));
-        assert!(
-            state.rules.iter().find(|r| r.id == "r1").is_some_and(|r| r.on),
-            "a rule already here is untouched"
-        );
         let times: Vec<i64> = state.history.iter().map(|h| h.timestamp).collect();
         assert_eq!(
             times,

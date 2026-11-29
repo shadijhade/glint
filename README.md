@@ -306,7 +306,6 @@ A tour of what Glint does. **Every feature, in detail: [docs/features.md](docs/f
 -   **Backups.** A folder backed up with restic, encrypted, every day or week; your backups and Windows' restore points show in **Previous versions**.
 -   **Time Machine** (`Ctrl+Shift+H`): a folder's past on one timeline, from shadow copies, Git commits, restic backups and the drive's change journal, with what was deleted, changed or added since, and **Restore**.
 -   **Live portals.** An archive, a saved search, a Git commit or a restic snapshot as a real folder in your user folder, through Windows' Cloud Files API: any app opens what's in it, read from the source only when needed.
--   **Folder rules** sort out what lands in Downloads, or keep a folder in sync with a cloud, with Undo.
 -   **A copy queue** with pause and resume, where each copy is read back and compared with its original.
 
 [More about remotes, sending and backups →](docs/features.md#files-in-other-places)
@@ -513,7 +512,6 @@ Glint is Rust from end to end. [GPUI](https://www.gpui.rs/), the UI framework of
 -   **Git**: [gitoxide](https://github.com/GitoxideLabs/gitoxide) reads the repository inside Glint: status for the folder on screen and below it, stopped at 4 s, cached per folder and refreshed by one watcher per repository. Nothing is written to it, and a repository whose settings would run programs for status waits until you trust it.
 -   **Previews of its own**: Markdown through [comrak](https://github.com/kivikakk/comrak), with the HTML in it cut down to what GitHub allows and never added to the page as HTML; JSON, YAML and TOML read with [jaq](https://github.com/01mf02/jaq)'s readers by a worker process of Glint's own, and jq filters run in jaq, both held to 1 GB and 10 seconds; workbooks through [calamine](https://github.com/tafia/calamine) and Parquet through the [parquet](https://github.com/apache/arrow-rs) crate; Query through DuckDB: a table file read where it is, a SQLite database attached read-only, a workbook's sheets copied to CSV for the length of the query.
 -   **Remote folders**: Glint's own S3 (signed requests) and WebDAV clients, over HTTPS whose certificates Windows checks; SFTP through Windows' own OpenSSH `sftp.exe`, a password handed over by Glint itself when it asks (never on a command line), and host keys checked against `~/.ssh/known_hosts` and a list of Glint's. Clouds through [rclone](https://rclone.org): one `rclone rcd` (its remote control) on 127.0.0.1, on a port and with a password of its own at each start, in a Windows job that ends it with Glint; sign-ins are rclone's own (`rclone authorize`, its page opened by Glint), kept in rclone's configuration. Listings reach the list the same way as a folder's. See [docs/remote.md](docs/remote.md).
--   **Folder rules**: notify watches each rule's folder; every 500 ms Glint looks again at the files that came in, and acts on one once its size has held for two seconds and it opens for reading. Rules that wait on age look again every hour, and every step goes to a log kept with Glint's data, which Undo works from. A sync rule runs `rclone copy`, `sync` or `bisync` with its filters, reading rclone's JSON log for what it did.
 -   **Previews from Windows**: the file type's preview handler (`IPreviewHandler`), the one File Explorer uses, created out of process (Office's run in Word, Excel and PowerPoint; others in `prevhost.exe`) and drawing in a window over the preview pane. A thread of Glint's with its own COM apartment owns that window and talks to the handler, so the UI never waits on one, and a watchdog cancels a call that hangs. GPUI's window is a DirectComposition window that a handler's child window can't draw over, so the handler is hosted in an owned pop-up kept over the pane's rectangle, and Glint hides it while a menu, dialog or toast covers the pane.
 -   **Comparing folders**: Rust walks both trees side by side and answers with each top-level item's status and what Sync copies each way; files compare by date and size, or byte for byte when asked, reading both until they differ.
 -   **Quick search**: `RegisterHotKey` on a thread of its own, and a second, borderless window of the app that searches as Files does.
@@ -595,7 +593,6 @@ npm run test:signing
 -   [x] Searching inside PDFs and Office documents
 -   [x] Clean up, and duplicates cloned on ReFS and Dev Drives
 -   [x] Sending files to another PC, sharing a folder with a phone, and S3, WebDAV and SFTP folders
--   [x] Folder rules
 -   [x] Windows 11's Mica and your accent color, Windows' own context menu, marquee selection
 -   [x] Plain words read as filters, and name searches ranked across every drive
 -   [x] An MCP server, so AI agents can use Glint's instant search

@@ -35,7 +35,7 @@ msgstr "类型"
 #: crates/glint-ui/src/components/file_grid/mod.rs
 #: crates/glint-ui/src/components/menus/folder.rs
 #: crates/glint-ui/src/components/preview/details.rs
-#: crates/glint-ui/src/dialogs/convert.rs crates/glint-ui/src/dialogs/rules.rs
+#: crates/glint-ui/src/dialogs/convert.rs
 msgid "Size"
 msgstr "大小"
 
@@ -59,7 +59,6 @@ msgstr "专辑"
 #: crates/glint-ui/src/components/file_grid/mod.rs
 #: crates/glint-ui/src/components/menus/view.rs
 #: crates/glint-ui/src/components/preview/marks.rs
-#: crates/glint-ui/src/dialogs/rules.rs
 msgid "Label"
 msgstr "颜色标签"
 
@@ -519,8 +518,7 @@ msgstr "彻底删除"
 #: crates/glint-ui/src/dialogs/compare_files.rs
 #: crates/glint-ui/src/dialogs/compress_in_place.rs
 #: crates/glint-ui/src/dialogs/marks_import.rs
-#: crates/glint-ui/src/dialogs/rules.rs crates/glint-ui/src/dialogs/tags.rs
-#: crates/glint-ui/src/notices.rs
+#: crates/glint-ui/src/dialogs/tags.rs crates/glint-ui/src/notices.rs
 msgid "Undo"
 msgstr "撤销"
 
@@ -1382,7 +1380,6 @@ msgstr "空格全屏显示；Alt+P 打开预览窗格。"
 #: crates/glint-ui/src/components/file_list/header.rs
 #: crates/glint-ui/src/components/menus/head.rs
 #: crates/glint-ui/src/components/time_machine/mod.rs
-#: crates/glint-ui/src/dialogs/rules.rs
 msgid "Folder"
 msgstr "文件夹"
 
@@ -1549,10 +1546,6 @@ msgstr "清理此文件夹…"
 #: crates/glint-ui/src/components/command_bar/menus.rs
 msgid "Convert the selected pictures…"
 msgstr "转换选中的图片…"
-
-#: crates/glint-ui/src/components/command_bar/menus.rs
-msgid "Folder rules: sort out what comes in…"
-msgstr "文件夹规则：整理新进入的内容…"
 
 #: crates/glint-ui/src/components/command_bar/menus.rs
 #: crates/glint-ui/src/dialogs/share.rs
@@ -2153,8 +2146,8 @@ msgstr "{state}：{files}（{size}）"
 #: crates/glint-ui/src/dialogs/backup.rs crates/glint-ui/src/dialogs/cleanup.rs
 #: crates/glint-ui/src/dialogs/compress_in_place.rs
 #: crates/glint-ui/src/dialogs/media.rs crates/glint-ui/src/dialogs/metadata.rs
-#: crates/glint-ui/src/dialogs/pdf.rs crates/glint-ui/src/dialogs/rules.rs
-#: crates/glint-ui/src/dialogs/share.rs crates/glint-ui/src/dialogs/shrink.rs
+#: crates/glint-ui/src/dialogs/pdf.rs crates/glint-ui/src/dialogs/share.rs
+#: crates/glint-ui/src/dialogs/shrink.rs
 #: crates/glint-ui/src/dialogs/timeline.rs crates/glint-ui/src/explorer/undo.rs
 #: crates/glint-ui/src/notices.rs
 msgid "{n} file"
@@ -2171,8 +2164,8 @@ msgstr "{n} 个文件"
 #: crates/glint-ui/src/dialogs/backup.rs crates/glint-ui/src/dialogs/cleanup.rs
 #: crates/glint-ui/src/dialogs/compress_in_place.rs
 #: crates/glint-ui/src/dialogs/media.rs crates/glint-ui/src/dialogs/metadata.rs
-#: crates/glint-ui/src/dialogs/pdf.rs crates/glint-ui/src/dialogs/rules.rs
-#: crates/glint-ui/src/dialogs/share.rs crates/glint-ui/src/dialogs/shrink.rs
+#: crates/glint-ui/src/dialogs/pdf.rs crates/glint-ui/src/dialogs/share.rs
+#: crates/glint-ui/src/dialogs/shrink.rs
 #: crates/glint-ui/src/dialogs/timeline.rs crates/glint-ui/src/explorer/undo.rs
 #: crates/glint-ui/src/notices.rs
 msgid "{n} files"
@@ -2248,8 +2241,8 @@ msgstr "暂停：复制到一半的文件在原处等待"
 #: crates/glint-ui/src/dialogs/marks_export.rs
 #: crates/glint-ui/src/dialogs/marks_import.rs
 #: crates/glint-ui/src/dialogs/mod.rs crates/glint-ui/src/dialogs/password.rs
-#: crates/glint-ui/src/dialogs/remote.rs crates/glint-ui/src/dialogs/rules.rs
-#: crates/glint-ui/src/dialogs/tags.rs crates/glint-ui/src/dialogs/versions.rs
+#: crates/glint-ui/src/dialogs/remote.rs crates/glint-ui/src/dialogs/tags.rs
+#: crates/glint-ui/src/dialogs/versions.rs
 msgid "Cancel"
 msgstr "取消"
 
@@ -2465,9 +2458,7 @@ msgstr "最近的增长"
 msgid "1 day"
 msgstr "1 天"
 
-#. a count other than one: {n} is the number
 #: crates/glint-ui/src/components/disk_usage/view.rs
-#: crates/glint-ui/src/dialogs/rules.rs
 msgid "{n} days"
 msgstr "{n} 天"
 
@@ -2794,7 +2785,6 @@ msgstr "日期"
 #: crates/glint-ui/src/components/file_list/header.rs
 #: crates/glint-ui/src/components/menus/folder.rs
 #: crates/glint-ui/src/dialogs/pdf.rs crates/glint-ui/src/dialogs/remote.rs
-#: crates/glint-ui/src/dialogs/rules.rs
 msgid "Name"
 msgstr "名称"
 
@@ -2833,7 +2823,6 @@ msgstr "名称不能包含以下任何字符：\\ / : * ? \" < > |"
 #: crates/glint-ui/src/components/file_list/rename.rs
 #: crates/glint-ui/src/components/sidebar/mod.rs
 #: crates/glint-ui/src/dialogs/batch_rename.rs
-#: crates/glint-ui/src/dialogs/rules.rs
 msgid "New name"
 msgstr "新名称"
 
@@ -2949,7 +2938,6 @@ msgid "{lines} in {files}"
 msgstr "{files} 中的 {lines}"
 
 #: crates/glint-ui/src/components/file_list/cells.rs
-#: crates/glint-ui/src/dialogs/rules.rs
 msgid "Names"
 msgstr "名称"
 
@@ -3864,10 +3852,6 @@ msgstr "清理与分享"
 #: crates/glint-ui/src/components/menus/item.rs
 msgid "Clean up…"
 msgstr "清理…"
-
-#: crates/glint-ui/src/components/menus/folder.rs
-msgid "A rule for this folder…"
-msgstr "为此文件夹创建规则…"
 
 #: crates/glint-ui/src/components/menus/folder.rs
 #: crates/glint-ui/src/components/menus/item.rs
@@ -4927,14 +4911,6 @@ msgid "Delete workspace: {name}"
 msgstr "删除工作区：{name}"
 
 #: crates/glint-ui/src/components/palette/commands.rs
-msgid "Folder rules: sort out what comes into a folder, and what they did"
-msgstr "文件夹规则：整理进入文件夹的内容，以及它们的操作"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "A rule for this folder: move, rename or clear out what comes in"
-msgstr "为此文件夹创建规则：移动、重命名或清理进入的内容"
-
-#: crates/glint-ui/src/components/palette/commands.rs
 msgid "Share: send to phones and computers nearby (LocalSend), or receive"
 msgstr "分享：发送到附近的手机和电脑（LocalSend），或接收"
 
@@ -5236,8 +5212,8 @@ msgstr "已保存"
 #: crates/glint-ui/src/components/sidebar/workspaces.rs
 #: crates/glint-ui/src/dialogs/comment.rs
 #: crates/glint-ui/src/dialogs/compare_files.rs
-#: crates/glint-ui/src/dialogs/remote.rs crates/glint-ui/src/dialogs/rules.rs
-#: crates/glint-ui/src/dialogs/song.rs crates/glint-ui/src/dialogs/tags.rs
+#: crates/glint-ui/src/dialogs/remote.rs crates/glint-ui/src/dialogs/song.rs
+#: crates/glint-ui/src/dialogs/tags.rs
 msgid "Save"
 msgstr "保存"
 
@@ -6761,7 +6737,7 @@ msgstr "（无标题）"
 
 #: crates/glint-ui/src/components/preview/small.rs
 #: crates/glint-ui/src/dialogs/backup.rs
-#: crates/glint-ui/src/dialogs/metadata.rs crates/glint-ui/src/dialogs/rules.rs
+#: crates/glint-ui/src/dialogs/metadata.rs
 msgid "When"
 msgstr "时间"
 
@@ -7551,21 +7527,6 @@ msgstr "连同其登录信息一起从 rclone 的配置中移除"
 #: crates/glint-ui/src/components/settings/clouds.rs
 msgid "No clouds yet: Connect a cloud signs in to one."
 msgstr "还没有云盘：连接云盘以登录一个。"
-
-#: crates/glint-ui/src/components/settings/clouds.rs
-msgid "Keep a folder in sync"
-msgstr "保持文件夹同步"
-
-#: crates/glint-ui/src/components/settings/clouds.rs
-msgid ""
-"A folder rule copies it to a cloud, mirrors it there, or syncs it both ways"
-msgstr "文件夹规则可将其复制到云盘、镜像到云盘，或双向同步"
-
-#: crates/glint-ui/src/components/settings/clouds.rs
-#: crates/glint-ui/src/components/settings/transfer.rs
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Folder rules"
-msgstr "文件夹规则"
 
 #: crates/glint-ui/src/components/settings/general.rs
 msgid "Binaries"
@@ -8809,10 +8770,6 @@ msgid "without their passwords and keys; a cloud only by its name in rclone"
 msgstr "不含其密码和密钥；云盘仅按 rclone 中的名称"
 
 #: crates/glint-ui/src/components/settings/transfer.rs
-msgid "they come turned off"
-msgstr "它们默认关闭"
-
-#: crates/glint-ui/src/components/settings/transfer.rs
 msgid "their columns, sort and list or grid"
 msgstr "其列、排序和列表或网格"
 
@@ -8845,9 +8802,14 @@ msgid "Settings file"
 msgstr "设置文件"
 
 #: crates/glint-ui/src/components/settings/transfer.rs
+#, fuzzy
+#| msgid ""
+#| "Settings, pinned folders, saved searches, connections and folder rules, "
+#| "to bring to another PC. Never a password: those stay with Windows and "
+#| "rclone."
 msgid ""
-"Settings, pinned folders, saved searches, connections and folder rules, to "
-"bring to another PC. Never a password: those stay with Windows and rclone."
+"Settings, pinned folders, saved searches and connections, to bring to "
+"another PC. Never a password: those stay with Windows and rclone."
 msgstr "设置、固定文件夹、保存的搜索、连接和文件夹规则，用于带到另一台电脑。绝不含密码：密码保留在 Windows 和 rclone 中。"
 
 #: crates/glint-ui/src/components/settings/transfer.rs
@@ -10250,7 +10212,7 @@ msgid ""
 "back."
 msgstr "尚未添加云盘：先在侧边栏的“远程”下添加一个，然后再回来。"
 
-#: crates/glint-ui/src/dialogs/backup.rs crates/glint-ui/src/dialogs/rules.rs
+#: crates/glint-ui/src/dialogs/backup.rs
 msgid "Cloud"
 msgstr "云盘"
 
@@ -10569,7 +10531,6 @@ msgid "Rename mode"
 msgstr "重命名模式"
 
 #: crates/glint-ui/src/dialogs/batch_rename.rs
-#: crates/glint-ui/src/dialogs/rules.rs
 msgid "Rules"
 msgstr "规则"
 
@@ -12030,7 +11991,7 @@ msgstr "rimage 用最优秀的编码器转换图片：MozJPEG、OxiPNG、WebP �
 #: crates/glint-ui/src/dialogs/convert.rs
 #: crates/glint-ui/src/dialogs/data_tools.rs
 #: crates/glint-ui/src/dialogs/doc_convert.rs
-#: crates/glint-ui/src/dialogs/media.rs crates/glint-ui/src/dialogs/rules.rs
+#: crates/glint-ui/src/dialogs/media.rs
 msgid "Into"
 msgstr "转换为"
 
@@ -13041,7 +13002,7 @@ msgstr "部分"
 msgid "From"
 msgstr "从"
 
-#: crates/glint-ui/src/dialogs/media.rs crates/glint-ui/src/dialogs/rules.rs
+#: crates/glint-ui/src/dialogs/media.rs
 msgid "to"
 msgstr "到"
 
@@ -13281,7 +13242,7 @@ msgid ""
 "colors; nothing in what they show changes."
 msgstr "去除照片拍摄地点、相机及其序列号、名称、所用应用和编辑历史。图片保持方向和颜色；其所显示内容无任何变化。"
 
-#: crates/glint-ui/src/dialogs/metadata.rs crates/glint-ui/src/dialogs/rules.rs
+#: crates/glint-ui/src/dialogs/metadata.rs
 msgid "How"
 msgstr "如何"
 
@@ -13714,7 +13675,7 @@ msgid ""
 "The remote it opens, in rclone's configuration: rclone keeps its sign-in."
 msgstr "它打开的远程，在 rclone 的配置中：rclone 保留其登录信息。"
 
-#: crates/glint-ui/src/dialogs/remote.rs crates/glint-ui/src/dialogs/rules.rs
+#: crates/glint-ui/src/dialogs/remote.rs
 msgid "Folder on it"
 msgstr "其上的文件夹"
 
@@ -13912,444 +13873,6 @@ msgstr "其文件夹以只读方式打开；你打开或复制的内容会被下
 #: crates/glint-ui/src/dialogs/remote.rs
 msgid "Open “{share}” read-only"
 msgstr "以只读方式打开“{share}”"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Keep it in sync with a cloud (rclone)"
-msgstr "与云盘保持同步（rclone）"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Move it into a folder"
-msgstr "移入文件夹"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Rename it"
-msgstr "重命名"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Give it a label"
-msgstr "加上颜色标签"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Unblock it (take off Windows' downloaded-from-the-internet mark)"
-msgstr "解除阻止（去掉 Windows 的“来自互联网”标记）"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Extract it (an archive) into a folder next to it"
-msgstr "解压（压缩包）到旁边的文件夹"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Put it in the Recycle Bin"
-msgstr "放入回收站"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Copy there"
-msgstr "复制到那里"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "What's new or changed here goes to the cloud. Nothing there is deleted."
-msgstr "此处新增或更改的内容会传到云盘。那里的内容不会被删除。"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Mirror there"
-msgstr "镜像到那里"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid ""
-"The cloud's folder becomes what's here: what you delete here is deleted "
-"there too."
-msgstr "云盘文件夹变成此处内容：你在此删除的内容也会在那里删除。"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Both ways"
-msgstr "双向"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid ""
-"Changes on either side go to the other (rclone bisync). Where a file changed "
-"on both, the newer wins and the other is kept as name.conflict1."
-msgstr "任一侧的更改都会传到另一侧（rclone bisync）。文件两侧都更改时，较新的胜出，另一个保留为 name.conflict1。"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Only when files here change"
-msgstr "仅当此处文件更改时"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Also every 15 minutes"
-msgstr "也每 15 分钟"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Also every hour"
-msgstr "也每小时"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Also every 6 hours"
-msgstr "也每 6 小时"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Also once a day"
-msgstr "也每天一次"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid " and below"
-msgstr " 及以下"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "every file"
-msgstr "每个文件"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "In {folder}"
-msgstr "在 {folder}"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "sync"
-msgstr "同步"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid " to {pattern}"
-msgstr " 到 {pattern}"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid ", unchanged {days}"
-msgstr "，未更改 {days}"
-
-#. a count of one: {n} is 1
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "{n} day"
-msgstr "{n} 天"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "the cloud"
-msgstr "云盘"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "synced “{name}” with {to}"
-msgstr "已将“{name}”与 {to} 同步"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "moved"
-msgstr "已移动"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "renamed"
-msgstr "已重命名"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "labeled"
-msgstr "已加颜色标签"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "put in the Recycle Bin"
-msgstr "已放入回收站"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "unblocked"
-msgstr "已解除阻止"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "extracted"
-msgstr "已解压"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "PDFs to Documents"
-msgstr "PDF 到“文档”"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "C:\\Users\\you\\Downloads"
-msgstr "C:\\Users\\you\\Downloads"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "*.pdf; invoice*"
-msgstr "*.pdf; invoice*"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "at least"
-msgstr "至少"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "at most"
-msgstr "至多"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "0"
-msgstr "0"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "D:\\Documents\\Invoices\\{year}"
-msgstr "D:\\Documents\\Invoices\\{year}"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "{date} {name}{ext}"
-msgstr "{date} {name}{ext}"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "A rule"
-msgstr "规则"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "It's syncing now; What they did shows what it does."
-msgstr "它正在同步；“它们做了什么”显示其操作。"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Rule “{name}” is on"
-msgstr "规则“{name}”已开启"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "It did it to {files} there now; what comes later goes the same way."
-msgstr "它已对那里的 {files} 执行；后续到来的会以相同方式处理。"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "What they did says why, for each."
-msgstr "“它们做了什么”说明了每项的原因。"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Rule “{name}” couldn't do it to {files}"
-msgstr "规则“{name}”无法对 {files} 执行"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Couldn't do it to what's there"
-msgstr "无法对那里的内容执行"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Choose the folder"
-msgstr "选择文件夹"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Choose where"
-msgstr "选择位置"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid ""
-"Connect a cloud first: Add a connection, under Remote in the sidebar, signs "
-"in to Google Drive, OneDrive, Dropbox and 60 more."
-msgstr "先连接云盘：在侧边栏“远程”下“添加连接”，登录 Google Drive、OneDrive、Dropbox 等 60 余种。"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "With"
-msgstr "用"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Choose a cloud…"
-msgstr "选择云盘…"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Folder on the cloud"
-msgstr "云盘上的文件夹"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid ""
-"Half a minute after files here stop changing, a minute after Glint starts, "
-"and as often as asked here (changes on the cloud come in then)."
-msgstr "此处文件停止更改半分钟后、Glint 启动一分钟后，以及按此处要求的频率（云盘上的更改届时进入）。"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "There are no labels yet: Settings → Files → Labels makes them"
-msgstr "还没有颜色标签：设置 → 文件 → 颜色标签 可创建"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Replace a label a file already has"
-msgstr "替换文件已有的颜色标签"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "The two are in sync already: it would wait for changes."
-msgstr "两者已同步：它会等待更改。"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Its first run would do this (the first 500):"
-msgstr "其首次运行会执行（前 500 个）："
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Its first run would do this:"
-msgstr "其首次运行会执行："
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Nothing there now that it takes: it would wait for what comes."
-msgstr "那里现在没有它要处理的：它会等待新内容。"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "{files} there now it would take (the first 500):"
-msgstr "它要处理的现有 {files}（前 500 个）："
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "{files} there now it would take:"
-msgstr "它要处理的现有 {files}："
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "What it would do"
-msgstr "它会做什么"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Turn it on and sync now"
-msgstr "开启并立即同步"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Turn it on: for what comes from now"
-msgstr "开启：处理从现在起到来的内容"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Turn it on, and do it to this one now"
-msgstr "开启，并立即对此执行"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Turn it on, and do it to these {n} now"
-msgstr "开启，并立即对这 {n} 个执行"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid ""
-"It runs while Glint runs, through rclone. Each run that changes something is "
-"in What they did."
-msgstr "它在 Glint 运行时通过 rclone 运行。每次更改了内容的运行都记录在“它们做了什么”。"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid ""
-"It runs while Glint runs. All it does is in What they did, each with Undo."
-msgstr "它在 Glint 运行时运行。其所有操作都在“它们做了什么”中，每项都可撤销。"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Then"
-msgstr "然后"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "In MB; either can be empty."
-msgstr "以 MB 计；两者都可为空。"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "At least (MB)"
-msgstr "至少（MB）"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "At most (MB)"
-msgstr "至多（MB）"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Its subfolders too"
-msgstr "也含其子文件夹"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Patterns with * and ?, separated by ; (empty for every file)."
-msgstr "带 * 和 ? 的模式，以 ; 分隔（空表示每个文件）。"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Unchanged for"
-msgstr "未更改达"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid ""
-"Days since it last changed (empty: as soon as it comes). Rules with an age "
-"are also checked every hour."
-msgstr "自上次更改以来的天数（空：一到来即处理）。带时长的规则也每小时检查一次。"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Unchanged for (days)"
-msgstr "未更改达（天）"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid ""
-"{year}, {month} and {day} of the file's date can make folders. A name that's "
-"taken gets “(2)”: nothing's replaced."
-msgstr "文件日期的 {year}、{month} 和 {day} 可组成文件夹。重名会加“(2)”：不会替换任何内容。"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid ""
-"Of {name}, {ext}, {date}, {time}, {year}, {month} and {day} (the file's "
-"date). A name that's taken gets “(2)”."
-msgstr "由 {name}、{ext}、{date}、{time}、{year}、{month} 和 {day}（文件日期）组成。重名会加“(2)”。"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "What would it do?"
-msgstr "它会做什么？"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Delete the rule"
-msgstr "删除规则"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Keep it as it is: on stays on, off stays off"
-msgstr "保持原样：开启的保持开启，关闭的保持关闭"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Edit a rule"
-msgstr "编辑规则"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Took back: {what}"
-msgstr "已撤回：{what}"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Couldn't take it back"
-msgstr "无法撤回"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid ""
-"A rule watches a folder, such as Downloads, and does something with the "
-"files that come into it: moves PDFs into Documents\\Invoices\\{year}, "
-"renames scans by their date, unblocks installers, extracts archives, or "
-"clears out what's been there a month. It's off until you turn it on, after a "
-"look at what it would do."
-msgstr ""
-"规则监视某个文件夹（如“下载”），并对进入其中的文件执行操作：将 PDF 移到 "
-"Documents\\Invoices\\{year}、按日期重命名扫描件、解除阻止安装程序、解压压缩包，或清理存放满一个月的内容。查看其将执行的操作后开启，之前保持关闭。"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Edit"
-msgstr "编辑"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "New rule"
-msgstr "新建规则"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Reading what the rules did…"
-msgstr "正在读取规则的操作…"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Rules haven't done anything yet."
-msgstr "规则尚未执行任何操作。"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "What the rules did"
-msgstr "规则做了什么"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Clear this list"
-msgstr "清除此列表"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid " (taken back)"
-msgstr " （已撤回）"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid ""
-"Files that come into a folder, sorted out as they come, while Glint runs"
-msgstr "进入文件夹的文件，在 Glint 运行时即时整理"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Rules or what they did"
-msgstr "规则或其操作"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "What they did"
-msgstr "它们做了什么"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Rule “{rule}” couldn't do it: {name}"
-msgstr "规则“{rule}”无法执行：{name}"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Rule “{rule}”: {what}"
-msgstr "规则“{rule}”：{what}"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Rule “{rule}”: {what} {files}"
-msgstr "规则“{rule}”：{what} {files}"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "What they did lists each, with Undo."
-msgstr "“它们做了什么”列出每项，可撤销。"
-
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "Rule “{rule}” couldn't do it to {files}"
-msgstr "规则“{rule}”无法对 {files} 执行"
 
 #: crates/glint-ui/src/dialogs/share.rs
 msgid "Couldn't look for devices"
@@ -16305,6 +15828,374 @@ msgstr "对于压缩包内的内容，预览窗格（Alt+P）显示其详情。"
 #: crates/glint-ui/src/workspace.rs
 msgid "Properties are for files on disk"
 msgstr "属性适用于磁盘上的文件"
+
+#~ msgid "Folder rules: sort out what comes in…"
+#~ msgstr "文件夹规则：整理新进入的内容…"
+
+#~ msgid "A rule for this folder…"
+#~ msgstr "为此文件夹创建规则…"
+
+#~ msgid "Folder rules: sort out what comes into a folder, and what they did"
+#~ msgstr "文件夹规则：整理进入文件夹的内容，以及它们的操作"
+
+#~ msgid "A rule for this folder: move, rename or clear out what comes in"
+#~ msgstr "为此文件夹创建规则：移动、重命名或清理进入的内容"
+
+#~ msgid "Keep a folder in sync"
+#~ msgstr "保持文件夹同步"
+
+#~ msgid ""
+#~ "A folder rule copies it to a cloud, mirrors it there, or syncs it both "
+#~ "ways"
+#~ msgstr "文件夹规则可将其复制到云盘、镜像到云盘，或双向同步"
+
+#~ msgid "Folder rules"
+#~ msgstr "文件夹规则"
+
+#~ msgid "they come turned off"
+#~ msgstr "它们默认关闭"
+
+#~ msgid ""
+#~ "Settings, pinned folders, saved searches, connections and folder rules, "
+#~ "to bring to another PC. Never a password: those stay with Windows and "
+#~ "rclone."
+#~ msgstr "设置、固定文件夹、保存的搜索、连接和文件夹规则，用于带到另一台电脑。绝不含密码：密码保留在 Windows 和 rclone 中。"
+
+#~ msgid "Keep it in sync with a cloud (rclone)"
+#~ msgstr "与云盘保持同步（rclone）"
+
+#~ msgid "Move it into a folder"
+#~ msgstr "移入文件夹"
+
+#~ msgid "Rename it"
+#~ msgstr "重命名"
+
+#~ msgid "Give it a label"
+#~ msgstr "加上颜色标签"
+
+#~ msgid "Unblock it (take off Windows' downloaded-from-the-internet mark)"
+#~ msgstr "解除阻止（去掉 Windows 的“来自互联网”标记）"
+
+#~ msgid "Extract it (an archive) into a folder next to it"
+#~ msgstr "解压（压缩包）到旁边的文件夹"
+
+#~ msgid "Put it in the Recycle Bin"
+#~ msgstr "放入回收站"
+
+#~ msgid "Copy there"
+#~ msgstr "复制到那里"
+
+#~ msgid ""
+#~ "What's new or changed here goes to the cloud. Nothing there is deleted."
+#~ msgstr "此处新增或更改的内容会传到云盘。那里的内容不会被删除。"
+
+#~ msgid "Mirror there"
+#~ msgstr "镜像到那里"
+
+#~ msgid ""
+#~ "The cloud's folder becomes what's here: what you delete here is deleted "
+#~ "there too."
+#~ msgstr "云盘文件夹变成此处内容：你在此删除的内容也会在那里删除。"
+
+#~ msgid "Both ways"
+#~ msgstr "双向"
+
+#~ msgid ""
+#~ "Changes on either side go to the other (rclone bisync). Where a file "
+#~ "changed on both, the newer wins and the other is kept as name.conflict1."
+#~ msgstr "任一侧的更改都会传到另一侧（rclone bisync）。文件两侧都更改时，较新的胜出，另一个保留为 name.conflict1。"
+
+#~ msgid "Only when files here change"
+#~ msgstr "仅当此处文件更改时"
+
+#~ msgid "Also every 15 minutes"
+#~ msgstr "也每 15 分钟"
+
+#~ msgid "Also every hour"
+#~ msgstr "也每小时"
+
+#~ msgid "Also every 6 hours"
+#~ msgstr "也每 6 小时"
+
+#~ msgid "Also once a day"
+#~ msgstr "也每天一次"
+
+#~ msgid " and below"
+#~ msgstr " 及以下"
+
+#~ msgid "every file"
+#~ msgstr "每个文件"
+
+#~ msgid "In {folder}"
+#~ msgstr "在 {folder}"
+
+#~ msgid "sync"
+#~ msgstr "同步"
+
+#~ msgid " to {pattern}"
+#~ msgstr " 到 {pattern}"
+
+#~ msgid ", unchanged {days}"
+#~ msgstr "，未更改 {days}"
+
+#~ msgid "{n} day"
+#~ msgstr "{n} 天"
+
+#~ msgid "the cloud"
+#~ msgstr "云盘"
+
+#~ msgid "synced “{name}” with {to}"
+#~ msgstr "已将“{name}”与 {to} 同步"
+
+#~ msgid "moved"
+#~ msgstr "已移动"
+
+#~ msgid "renamed"
+#~ msgstr "已重命名"
+
+#~ msgid "labeled"
+#~ msgstr "已加颜色标签"
+
+#~ msgid "put in the Recycle Bin"
+#~ msgstr "已放入回收站"
+
+#~ msgid "unblocked"
+#~ msgstr "已解除阻止"
+
+#~ msgid "extracted"
+#~ msgstr "已解压"
+
+#~ msgid "PDFs to Documents"
+#~ msgstr "PDF 到“文档”"
+
+#~ msgid "C:\\Users\\you\\Downloads"
+#~ msgstr "C:\\Users\\you\\Downloads"
+
+#~ msgid "*.pdf; invoice*"
+#~ msgstr "*.pdf; invoice*"
+
+#~ msgid "at least"
+#~ msgstr "至少"
+
+#~ msgid "at most"
+#~ msgstr "至多"
+
+#~ msgid "0"
+#~ msgstr "0"
+
+#~ msgid "D:\\Documents\\Invoices\\{year}"
+#~ msgstr "D:\\Documents\\Invoices\\{year}"
+
+#~ msgid "{date} {name}{ext}"
+#~ msgstr "{date} {name}{ext}"
+
+#~ msgid "A rule"
+#~ msgstr "规则"
+
+#~ msgid "It's syncing now; What they did shows what it does."
+#~ msgstr "它正在同步；“它们做了什么”显示其操作。"
+
+#~ msgid "Rule “{name}” is on"
+#~ msgstr "规则“{name}”已开启"
+
+#~ msgid "It did it to {files} there now; what comes later goes the same way."
+#~ msgstr "它已对那里的 {files} 执行；后续到来的会以相同方式处理。"
+
+#~ msgid "What they did says why, for each."
+#~ msgstr "“它们做了什么”说明了每项的原因。"
+
+#~ msgid "Rule “{name}” couldn't do it to {files}"
+#~ msgstr "规则“{name}”无法对 {files} 执行"
+
+#~ msgid "Couldn't do it to what's there"
+#~ msgstr "无法对那里的内容执行"
+
+#~ msgid "Choose the folder"
+#~ msgstr "选择文件夹"
+
+#~ msgid "Choose where"
+#~ msgstr "选择位置"
+
+#~ msgid ""
+#~ "Connect a cloud first: Add a connection, under Remote in the sidebar, "
+#~ "signs in to Google Drive, OneDrive, Dropbox and 60 more."
+#~ msgstr "先连接云盘：在侧边栏“远程”下“添加连接”，登录 Google Drive、OneDrive、Dropbox 等 60 余种。"
+
+#~ msgid "With"
+#~ msgstr "用"
+
+#~ msgid "Choose a cloud…"
+#~ msgstr "选择云盘…"
+
+#~ msgid "Folder on the cloud"
+#~ msgstr "云盘上的文件夹"
+
+#~ msgid ""
+#~ "Half a minute after files here stop changing, a minute after Glint "
+#~ "starts, and as often as asked here (changes on the cloud come in then)."
+#~ msgstr "此处文件停止更改半分钟后、Glint 启动一分钟后，以及按此处要求的频率（云盘上的更改届时进入）。"
+
+#~ msgid "There are no labels yet: Settings → Files → Labels makes them"
+#~ msgstr "还没有颜色标签：设置 → 文件 → 颜色标签 可创建"
+
+#~ msgid "Replace a label a file already has"
+#~ msgstr "替换文件已有的颜色标签"
+
+#~ msgid "The two are in sync already: it would wait for changes."
+#~ msgstr "两者已同步：它会等待更改。"
+
+#~ msgid "Its first run would do this (the first 500):"
+#~ msgstr "其首次运行会执行（前 500 个）："
+
+#~ msgid "Its first run would do this:"
+#~ msgstr "其首次运行会执行："
+
+#~ msgid "Nothing there now that it takes: it would wait for what comes."
+#~ msgstr "那里现在没有它要处理的：它会等待新内容。"
+
+#~ msgid "{files} there now it would take (the first 500):"
+#~ msgstr "它要处理的现有 {files}（前 500 个）："
+
+#~ msgid "{files} there now it would take:"
+#~ msgstr "它要处理的现有 {files}："
+
+#~ msgid "What it would do"
+#~ msgstr "它会做什么"
+
+#~ msgid "Turn it on and sync now"
+#~ msgstr "开启并立即同步"
+
+#~ msgid "Turn it on: for what comes from now"
+#~ msgstr "开启：处理从现在起到来的内容"
+
+#~ msgid "Turn it on, and do it to this one now"
+#~ msgstr "开启，并立即对此执行"
+
+#~ msgid "Turn it on, and do it to these {n} now"
+#~ msgstr "开启，并立即对这 {n} 个执行"
+
+#~ msgid ""
+#~ "It runs while Glint runs, through rclone. Each run that changes something "
+#~ "is in What they did."
+#~ msgstr "它在 Glint 运行时通过 rclone 运行。每次更改了内容的运行都记录在“它们做了什么”。"
+
+#~ msgid ""
+#~ "It runs while Glint runs. All it does is in What they did, each with Undo."
+#~ msgstr "它在 Glint 运行时运行。其所有操作都在“它们做了什么”中，每项都可撤销。"
+
+#~ msgid "Then"
+#~ msgstr "然后"
+
+#~ msgid "In MB; either can be empty."
+#~ msgstr "以 MB 计；两者都可为空。"
+
+#~ msgid "At least (MB)"
+#~ msgstr "至少（MB）"
+
+#~ msgid "At most (MB)"
+#~ msgstr "至多（MB）"
+
+#~ msgid "Its subfolders too"
+#~ msgstr "也含其子文件夹"
+
+#~ msgid "Patterns with * and ?, separated by ; (empty for every file)."
+#~ msgstr "带 * 和 ? 的模式，以 ; 分隔（空表示每个文件）。"
+
+#~ msgid "Unchanged for"
+#~ msgstr "未更改达"
+
+#~ msgid ""
+#~ "Days since it last changed (empty: as soon as it comes). Rules with an "
+#~ "age are also checked every hour."
+#~ msgstr "自上次更改以来的天数（空：一到来即处理）。带时长的规则也每小时检查一次。"
+
+#~ msgid "Unchanged for (days)"
+#~ msgstr "未更改达（天）"
+
+#~ msgid ""
+#~ "{year}, {month} and {day} of the file's date can make folders. A name "
+#~ "that's taken gets “(2)”: nothing's replaced."
+#~ msgstr "文件日期的 {year}、{month} 和 {day} 可组成文件夹。重名会加“(2)”：不会替换任何内容。"
+
+#~ msgid ""
+#~ "Of {name}, {ext}, {date}, {time}, {year}, {month} and {day} (the file's "
+#~ "date). A name that's taken gets “(2)”."
+#~ msgstr ""
+#~ "由 {name}、{ext}、{date}、{time}、{year}、{month} 和 {day}（文件日期）组成。重名会加“(2)”。"
+
+#~ msgid "What would it do?"
+#~ msgstr "它会做什么？"
+
+#~ msgid "Delete the rule"
+#~ msgstr "删除规则"
+
+#~ msgid "Keep it as it is: on stays on, off stays off"
+#~ msgstr "保持原样：开启的保持开启，关闭的保持关闭"
+
+#~ msgid "Edit a rule"
+#~ msgstr "编辑规则"
+
+#~ msgid "Took back: {what}"
+#~ msgstr "已撤回：{what}"
+
+#~ msgid "Couldn't take it back"
+#~ msgstr "无法撤回"
+
+#~ msgid ""
+#~ "A rule watches a folder, such as Downloads, and does something with the "
+#~ "files that come into it: moves PDFs into Documents\\Invoices\\{year}, "
+#~ "renames scans by their date, unblocks installers, extracts archives, or "
+#~ "clears out what's been there a month. It's off until you turn it on, "
+#~ "after a look at what it would do."
+#~ msgstr ""
+#~ "规则监视某个文件夹（如“下载”），并对进入其中的文件执行操作：将 PDF 移到 "
+#~ "Documents\\Invoices\\{year}、按日期重命名扫描件、解除阻止安装程序、解压压缩包，或清理存放满一个月的内容。查看其将执行的操作后开启，之前保持关闭。"
+
+#~ msgid "Edit"
+#~ msgstr "编辑"
+
+#~ msgid "New rule"
+#~ msgstr "新建规则"
+
+#~ msgid "Reading what the rules did…"
+#~ msgstr "正在读取规则的操作…"
+
+#~ msgid "Rules haven't done anything yet."
+#~ msgstr "规则尚未执行任何操作。"
+
+#~ msgid "What the rules did"
+#~ msgstr "规则做了什么"
+
+#~ msgid "Clear this list"
+#~ msgstr "清除此列表"
+
+#~ msgid " (taken back)"
+#~ msgstr " （已撤回）"
+
+#~ msgid ""
+#~ "Files that come into a folder, sorted out as they come, while Glint runs"
+#~ msgstr "进入文件夹的文件，在 Glint 运行时即时整理"
+
+#~ msgid "Rules or what they did"
+#~ msgstr "规则或其操作"
+
+#~ msgid "What they did"
+#~ msgstr "它们做了什么"
+
+#~ msgid "Rule “{rule}” couldn't do it: {name}"
+#~ msgstr "规则“{rule}”无法执行：{name}"
+
+#~ msgid "Rule “{rule}”: {what}"
+#~ msgstr "规则“{rule}”：{what}"
+
+#~ msgid "Rule “{rule}”: {what} {files}"
+#~ msgstr "规则“{rule}”：{what} {files}"
+
+#~ msgid "What they did lists each, with Undo."
+#~ msgstr "“它们做了什么”列出每项，可撤销。"
+
+#~ msgid "Rule “{rule}” couldn't do it to {files}"
+#~ msgstr "规则“{rule}”无法对 {files} 执行"
 
 #~ msgid "Nothing to suggest: Glint is set up well here."
 #~ msgstr "无可建议：Glint 在此已设置完善。"

@@ -329,7 +329,7 @@ fn a_closed_folder_a_search_and_an_archive_take_the_tools_away() {
     let mut shut = tools_inputs();
     shut.shut = true;
     let commands = actions(&shut);
-    for id in ["terminal", "open-in-vscode", "timeline", "cleanup", "rule-here"] {
+    for id in ["terminal", "open-in-vscode", "timeline", "cleanup"] {
         assert!(find(&commands, id).is_none(), "{id} in a closed folder");
     }
     assert!(find(&commands, "scripts-folder").is_some() && find(&commands, "history").is_some());
@@ -377,7 +377,6 @@ fn the_folders_own_tools_ask_about_the_folder() {
     let folder_event = |id: &str| menu_event(find(&commands, id).unwrap_or_else(|| panic!("{id} is listed")));
     assert_eq!(folder_event("timeline"), MenuEvent::Timeline { folder: HERE.into() });
     assert_eq!(folder_event("cleanup"), MenuEvent::Cleanup { folder: HERE.into() });
-    assert_eq!(folder_event("rule-here"), MenuEvent::Rule { folder: HERE.into() });
     assert_eq!(
         folder_event("paste-queued"),
         MenuEvent::PasteQueued { folder: HERE.into() }
@@ -436,10 +435,9 @@ fn scans_name_the_selection_and_remote_places_get_none() {
 }
 
 #[test]
-fn connections_and_rules_are_always_there_and_share_follows_the_selection() {
+fn connections_are_always_there_and_share_follows_the_selection() {
     let commands = actions(&Inputs::default());
     assert!(matches!(&find(&commands, "add-remote").unwrap().run, Run::AddRemote));
-    assert!(matches!(&find(&commands, "rules").unwrap().run, Run::Rules(None)));
     assert_eq!(
         find(&commands, "share").unwrap().label.as_ref(),
         "Share: send to phones and computers nearby (LocalSend), or receive"

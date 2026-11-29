@@ -1505,7 +1505,6 @@ impl Workspace {
             MenuEvent::XRay { path } => dialogs::xray::open(window, cx, path.clone()),
             MenuEvent::CheckSums { path } => dialogs::check_sums::open(window, cx, path.clone()),
             MenuEvent::Defender { paths } => dialogs::check::open(window, cx, paths.clone()),
-            MenuEvent::Rule { folder } => dialogs::rules::open(window, cx, Some(folder.clone())),
             MenuEvent::CompressInPlace { paths } => dialogs::compress_in_place::open(window, cx, paths.clone()),
             MenuEvent::Restore { paths } => Self::explorer(cx, |e, cx| {
                 let entries: Vec<_> = e
@@ -2005,7 +2004,7 @@ impl Workspace {
         window.push_notification(Notification::success(message), cx);
     }
 
-    /// Settings, with what it hands back (connecting a cloud, folder rules) answered here.
+    /// Settings, with what it hands back (connecting a cloud) answered here.
     fn open_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.open_settings_at(None, window, cx)
     }
@@ -2021,7 +2020,6 @@ impl Workspace {
             Some(
                 cx.subscribe_in(&view, window, |_, _, event: &SettingsEvent, window, cx| match event {
                     SettingsEvent::ConnectCloud => dialogs::cloud_setup::open(window, cx),
-                    SettingsEvent::FolderRules => dialogs::rules::open(window, cx, None),
                 }),
             );
     }

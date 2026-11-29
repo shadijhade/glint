@@ -15,8 +15,6 @@ use std::sync::Arc;
 pub enum Request {
     /// Open the dialog that connects a cloud.
     Connect,
-    /// Open the folder rules.
-    Rules,
 }
 
 /// A service's name: "Google Drive" for "drive". Types without a plainer name show as rclone calls them. A new
@@ -431,21 +429,6 @@ impl Render for Clouds {
                     .into_any_element(),
             );
         }
-        rows.push(
-            widgets::setting_row(
-                t!("Keep a folder in sync"),
-                Some(t!(
-                    "A folder rule copies it to a cloud, mirrors it there, or syncs it both ways"
-                )),
-                vec![
-                    widgets::button("clouds-rules", t!("Folder rules"), Some(IconName::WandSparkles))
-                        .on_click(cx.listener(|_, _, _, cx| cx.emit(Request::Rules)))
-                        .into_any_element(),
-                ],
-                &t,
-            )
-            .into_any_element(),
-        );
         if !self.error.is_empty() {
             rows.push(
                 div()

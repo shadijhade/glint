@@ -82,8 +82,6 @@ const SECTION_HELD: Duration = Duration::from_millis(600);
 pub enum SettingsEvent {
     /// Clouds → Connect a cloud: the dialog that connects one.
     ConnectCloud,
-    /// Clouds → Folder rules: the folder rules dialog.
-    FolderRules,
 }
 
 /// The open Settings, so a second request doesn't stack another on it.
@@ -260,7 +258,6 @@ impl SettingsView {
                 window.close_dialog(cx);
                 cx.emit(match request {
                     clouds::Request::Connect => SettingsEvent::ConnectCloud,
-                    clouds::Request::Rules => SettingsEvent::FolderRules,
                 });
             }),
         ];
