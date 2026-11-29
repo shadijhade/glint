@@ -833,7 +833,7 @@ fn same_container(codec: &str) -> Option<&'static str> {
 
 #[expect(
     clippy::too_many_arguments,
-    reason = "one conversion's settings, each a different thing, passed straight from its caller"
+    reason = "independent settings of one conversion, passed through from the caller"
 )]
 fn gif(
     file: &Path,

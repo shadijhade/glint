@@ -841,7 +841,7 @@ impl TabStrip {
 
     #[expect(
         clippy::too_many_arguments,
-        reason = "what one tab is: its pane and place, what it shows and the states it is drawn in"
+        reason = "independent properties of one tab: pane, position, content and state flags"
     )]
     fn tab(
         &self,

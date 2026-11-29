@@ -58,13 +58,13 @@ jobs:
       HAS_STORE: ${{ secrets.PARTNER_CENTER_TENANT_ID != '' && secrets.PARTNER_CENTER_CLIENT_ID != '' && secrets.PARTNER_CENTER_CLIENT_SECRET != '' }}
       PACKS: ${{ inputs.mode == 'look' || inputs.mode == 'submit' || inputs.mode == 'draft' }}
     steps:
-      - name: The version is a version
+      - name: Validate the version input
         shell: pwsh
         run: if ($env:VERSION -notmatch '^\d+\.\d+\.\d+$') { throw "version must be x.y.z, not '$env:VERSION'" }
 
       # The release's own commit: its scripts, its listing words (crates/glint/msix/listing.json) and its version.
       # Actions are pinned to commits: this job holds the Partner Center application's key.
-      - name: Checkout the release's commit
+      - name: Check out the release tag
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: v${{ inputs.version }}
@@ -75,7 +75,7 @@ jobs:
         with:
           node-version: "22"
 
-      - name: Pack the Store's package from the released setup program
+      - name: Build the MSIX package from the released installer
         if: env.PACKS == 'true'
         shell: pwsh
         env:
@@ -98,7 +98,7 @@ jobs:
             "{0}: {1:n0} bytes, SHA-256 {2}" -f $_.Name, $_.Length, (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower()
           }
 
-      - name: Keep the package
+      - name: Upload the MSIX package artifact
         if: env.PACKS == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -106,7 +106,7 @@ jobs:
           path: ${{ runner.temp }}/store/msix/*.msix
           if-no-files-found: error
 
-      - name: Without the Partner Center application, the package waits for a person
+      - name: Stop when Partner Center credentials are not set
         if: env.HAS_STORE != 'true'
         shell: pwsh
         run: |
@@ -114,7 +114,7 @@ jobs:
           # Asked to send, and couldn't.
           if ($env:MODE -ne "look") { exit 1 }
 
-      - name: The Microsoft Store
+      - name: Run the Store submission script
         if: env.HAS_STORE == 'true'
         shell: pwsh
         env:

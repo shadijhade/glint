@@ -984,7 +984,7 @@ impl XRayDialog {
 
     #[expect(
         clippy::too_many_arguments,
-        reason = "what one row is: the stream, its place and the two states it is drawn in"
+        reason = "independent properties of one row: stream, position and two state flags"
     )]
     fn stream_row(
         &self,

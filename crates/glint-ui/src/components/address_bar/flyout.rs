@@ -410,7 +410,7 @@ impl AddressBar {
     /// A chevron, with the menu under it when it's the one open.
     #[expect(
         clippy::too_many_arguments,
-        reason = "what one chevron is: where it hangs, what it opens, how it looks"
+        reason = "independent properties of one chevron: position, target and style"
     )]
     pub(super) fn chevron<I: Into<ElementId>>(
         &mut self,

@@ -155,7 +155,7 @@ type Made = (usize, Result<Vec<PathBuf>, String>);
 /// Stops (leaving the files as they were) once `stop` is set.
 #[expect(
     clippy::too_many_arguments,
-    reason = "one run's inputs, each its own: the jobs, the output's place, the stop flag and two callbacks"
+    reason = "independent inputs of one run: jobs, output directory, stop flag and two callbacks"
 )]
 pub fn run<F>(
     owner: isize,

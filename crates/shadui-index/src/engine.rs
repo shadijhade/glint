@@ -1648,7 +1648,7 @@ fn now_at(tree: &Tree, file: u64, letter: char, dirs: &mut HashMap<u32, String>)
 /// Gives up (a broken-pipe error) once `gone` says the client has gone, between drives and before ranking.
 #[expect(
     clippy::too_many_arguments,
-    reason = "one ranked search's parts, each its own: where to look, what to match, the filters and where the hits go"
+    reason = "independent inputs of one ranked search: scope, pattern, filters and output"
 )]
 fn send_ranked(
     targets: &[(Arc<Slot>, u32)],

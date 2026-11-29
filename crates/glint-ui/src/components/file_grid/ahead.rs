@@ -39,7 +39,7 @@ impl ScrollAhead {
     /// grid has moved, and drops what was asked for when the direction reverses or `context` changed.
     #[expect(
         clippy::too_many_arguments,
-        reason = "the grid's place this frame, one value each, read where they are passed"
+        reason = "the grid's layout values for the current frame, one argument each"
     )]
     pub fn follow(
         &mut self,

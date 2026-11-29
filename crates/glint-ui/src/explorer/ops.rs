@@ -565,7 +565,7 @@ impl Explorer {
 /// again after a move. The common half of [`Explorer::copy_to_other_pane`] and [`Explorer::copy_staged`].
 #[expect(
     clippy::too_many_arguments,
-    reason = "the operation's own parts, passed through from the two callers"
+    reason = "inputs of one file operation, passed through from two callers"
 )]
 async fn copy_into(
     this: &WeakEntity<Explorer>,

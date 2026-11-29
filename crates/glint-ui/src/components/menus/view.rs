@@ -1169,7 +1169,7 @@ impl MenuView {
     /// A submenu's row: its name and an arrow toward where its flyout opens.
     #[expect(
         clippy::too_many_arguments,
-        reason = "what one part of a menu is drawn from: its place, what it holds and the states it shows"
+        reason = "inputs for rendering one part of a menu: position, content and state flags"
     )]
     fn render_menu_row(
         &self,
@@ -1254,7 +1254,7 @@ impl MenuView {
     /// same presses, drawn as dots in each label's own color.
     #[expect(
         clippy::too_many_arguments,
-        reason = "what one part of a menu is drawn from: its place, what it holds and the states it shows"
+        reason = "inputs for rendering one part of a menu: position, content and state flags"
     )]
     fn render_strip(
         &self,
@@ -1494,7 +1494,7 @@ impl MenuView {
     /// Column `lv`'s frame: its head and strips, its rows, and the notes of where it is.
     #[expect(
         clippy::too_many_arguments,
-        reason = "what one part of a menu is drawn from: its place, what it holds and the states it shows"
+        reason = "inputs for rendering one part of a menu: position, content and state flags"
     )]
     fn render_column(
         &self,

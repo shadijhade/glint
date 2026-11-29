@@ -29,7 +29,7 @@ jobs:
         with:
           node-version: "22"
 
-      - name: Can GitHub sign updates and reach the Microsoft Store?
+      - name: Check the update signing key and the Partner Center sign-in
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}

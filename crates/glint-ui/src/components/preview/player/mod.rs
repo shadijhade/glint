@@ -1150,7 +1150,7 @@ impl PlayerView {
 /// records where the track is drawn in `measure`.
 #[expect(
     clippy::too_many_arguments,
-    reason = "every one is a different thing about the one slider; a struct would only rename them"
+    reason = "independent properties of one slider; a struct would only rename them"
 )]
 fn slider(
     id: &'static str,

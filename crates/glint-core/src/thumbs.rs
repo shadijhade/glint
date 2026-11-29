@@ -558,10 +558,7 @@ fn work(shared: &Shared, makes: bool) {
 /// `modified` and `bytes` are the file's, from its listing, so a file
 /// that changed isn't answered from memory. Waits in `lane` (the tab asking) as request `seq`, until
 /// it's answered or dropped ("cancelled").
-#[expect(
-    clippy::too_many_arguments,
-    reason = "a thumbnail request's fields, one argument each, as the window sends them"
-)]
+#[expect(clippy::too_many_arguments, reason = "one argument per field of a thumbnail request")]
 pub async fn thumbnail(
     state: State<'_, Thumbs>,
     path: String,
@@ -579,10 +576,7 @@ pub async fn thumbnail(
 /// request, is made on a few threads only, becomes a real request when the same thumbnail is asked for
 /// with [`thumbnail`], and goes with [`cancel_prefetches`]. A file in an archive or on a remote, which
 /// would cost a copy or a download, is left for when it is really shown (the answer is "none yet").
-#[expect(
-    clippy::too_many_arguments,
-    reason = "a thumbnail request's fields, one argument each, as the window sends them"
-)]
+#[expect(clippy::too_many_arguments, reason = "one argument per field of a thumbnail request")]
 pub async fn thumbnail_ahead(
     state: State<'_, Thumbs>,
     path: String,
@@ -596,10 +590,7 @@ pub async fn thumbnail_ahead(
     request(state, path, size, modified, bytes, cached_only, lane, seq, true).await
 }
 
-#[expect(
-    clippy::too_many_arguments,
-    reason = "a thumbnail request's fields, one argument each, as the window sends them"
-)]
+#[expect(clippy::too_many_arguments, reason = "one argument per field of a thumbnail request")]
 async fn request(
     state: State<'_, Thumbs>,
     path: String,

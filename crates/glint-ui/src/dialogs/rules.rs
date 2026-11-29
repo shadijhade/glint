@@ -450,7 +450,7 @@ fn radio<V: 'static>(
 /// that it is chosen shows as for every radio, never in the dot's color.
 #[expect(
     clippy::too_many_arguments,
-    reason = "radio's own arguments and the dot: a struct would only be this list again"
+    reason = "the radio control's arguments plus the indicator; a struct would repeat this list"
 )]
 fn radio_dot<V: 'static>(
     id: impl Into<ElementId>,

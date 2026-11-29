@@ -321,7 +321,7 @@ fn crf_text(crf: f64) -> String {
 /// container can't hold it), subtitles kept where the container can; MP4, or MKV for MKV and WebM.
 #[expect(
     clippy::too_many_arguments,
-    reason = "one encode's settings, each a different thing, passed straight from its caller"
+    reason = "independent settings of one encode, passed through from the caller"
 )]
 fn encode(
     file: &Path,

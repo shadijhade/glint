@@ -101,7 +101,7 @@ jobs:
             Add-Content $env:GITHUB_PATH "$tools\$name"
           }
 
-      - name: The crates' checks
+      - name: Check dependencies and license notices
         shell: pwsh
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
@@ -118,7 +118,7 @@ jobs:
           choco install nsis --no-progress -y
           if (-not (Test-Path "${env:ProgramFiles(x86)}\NSIS\makensis.exe")) { throw "makensis.exe isn't where NSIS installs it" }
 
-      - name: Check version consistency and run checks
+      - name: Check versions, run clippy and tests
         shell: pwsh
         run: |
           # Any failing command fails the step, not just the last one.
@@ -210,7 +210,7 @@ jobs:
       # The Microsoft Store's package, from the same binaries and the same service signature. The Store signs it,
       # so it is an artifact of the run (npm run ship sends it), never a file of the release. A failure here
       # doesn't hold the release: npm run ship packs it from the released setup program instead.
-      - name: Pack the Microsoft Store's package
+      - name: Build the MSIX package
         id: msix
         continue-on-error: true
         shell: pwsh
@@ -218,7 +218,7 @@ jobs:
           $PSNativeCommandUseErrorActionPreference = $true
           node scripts/msix.mjs --from "$env:RUNNER_TEMP\pack" --out "$env:RUNNER_TEMP\msix"
 
-      - name: Upload the Microsoft Store's package artifact
+      - name: Upload the MSIX package artifact
         if: steps.msix.outcome == 'success'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

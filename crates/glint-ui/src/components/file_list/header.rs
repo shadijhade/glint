@@ -104,7 +104,7 @@ impl FileList {
     /// resizes the column when it is one.
     #[expect(
         clippy::too_many_arguments,
-        reason = "what one header cell is: its key, its name, the sort, its column and its width"
+        reason = "independent properties of one header cell: key, label, sort state, column and width"
     )]
     fn sort_cell(
         &self,

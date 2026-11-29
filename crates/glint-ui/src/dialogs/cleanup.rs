@@ -1536,7 +1536,7 @@ enum Pick {
 /// passes through the group in one stop.
 #[expect(
     clippy::too_many_arguments,
-    reason = "each is a different thing a control is made of; a struct would only rename them"
+    reason = "independent properties of one control; a struct would only rename them"
 )]
 fn pick_item(
     id: impl Into<ElementId>,

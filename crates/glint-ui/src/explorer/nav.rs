@@ -421,7 +421,7 @@ impl Explorer {
     /// The listing is in (or failed): applies it to the tab, if this is still the newest navigation.
     #[expect(
         clippy::too_many_arguments,
-        reason = "the navigation's own parts, passed through from one function"
+        reason = "inputs of one navigation, passed through from a single caller"
     )]
     fn finish_navigation(
         &mut self,
