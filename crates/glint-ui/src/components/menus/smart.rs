@@ -277,9 +277,10 @@ pub fn keys(nodes: &[Node]) -> Vec<String> {
     let mut all: Vec<String> = Vec::new();
     walk(nodes, &mut Vec::new(), &mut |_, entry| {
         if let Some(key) = entry.run.key()
-            && !all.contains(&key) {
-                all.push(key);
-            }
+            && !all.contains(&key)
+        {
+            all.push(key);
+        }
         true
     });
     all

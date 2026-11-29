@@ -24,7 +24,7 @@
 
 use crate::kit::prelude::*;
 use crate::{t, theme};
-use glint_core::virtual_drag::{transformed_filename, transforms_for, DragSwitch, DragTransform};
+use glint_core::virtual_drag::{DragSwitch, DragTransform, transformed_filename, transforms_for};
 use glint_model::paths::{base_name, is_remote_path};
 use std::sync::Arc;
 
@@ -312,11 +312,7 @@ impl Render for TransformStrip {
                         // From the edge it sits on, ten pixels at most, readable from the first frame.
                         let away = px(10. * (1. - delta));
                         let card = card.opacity(0.4 + 0.6 * delta);
-                        if rtl {
-                            card.right(away)
-                        } else {
-                            card.left(away)
-                        }
+                        if rtl { card.right(away) } else { card.left(away) }
                     },
                 )
                 .into_any_element()

@@ -10,7 +10,7 @@ use crate::components::file_grid::thumbnail::ThumbRun;
 use crate::explorer::{Engine, Rows, Selection, SizeRun, Tab, TabId};
 use crate::t;
 use glint_model::entries::FileEntry;
-use glint_model::file_types::{group_filter, type_group, TypeGroup, TYPE_GROUPS};
+use glint_model::file_types::{TYPE_GROUPS, TypeGroup, group_filter, type_group};
 use glint_model::format::{format_count, plural};
 
 /// A size as the status bar says it: in its reading order inside an Arabic line too ([`crate::kit::ltr_unit`]).
@@ -317,9 +317,11 @@ pub struct SelectedCount(Option<(Rows, Selection, (usize, usize, u64))>);
 impl SelectedCount {
     fn of(&mut self, tab: &Tab) -> (usize, usize, u64) {
         if let Some((rows, selection, counted)) = &self.0
-            && rows.same_lists(&tab.rows) && selection.same_paths(&tab.selection) {
-                return *counted;
-            }
+            && rows.same_lists(&tab.rows)
+            && selection.same_paths(&tab.selection)
+        {
+            return *counted;
+        }
         let counted = selected_of(tab);
         self.0 = Some((tab.rows.clone(), tab.selection.clone(), counted));
         counted
@@ -357,9 +359,7 @@ pub fn spectrum_of_shown(entries: &Arc<[FileEntry]>, sizes: Option<&SizeRun>, sk
         let mut kept = kept.borrow_mut();
         kept.retain(|(listing, _, _, _)| listing.strong_count() > 0);
         if let Some(at) = kept.iter().position(|(listing, hidden, by, _)| {
-            *hidden == skip_hidden
-                && std::ptr::addr_eq(std::sync::Weak::as_ptr(listing), entries_ptr)
-                && same_sizes(by)
+            *hidden == skip_hidden && std::ptr::addr_eq(std::sync::Weak::as_ptr(listing), entries_ptr) && same_sizes(by)
         }) {
             let hit = kept.remove(at);
             let spectrum = hit.3.clone();
@@ -744,7 +744,7 @@ pub fn chip_active(category: &Category, filter: &str) -> bool {
 mod tests {
     use super::*;
     use crate::explorer::fake::{file, folder, hidden};
-    use crate::explorer::{build_rows, Listed, RowSpec, Selection};
+    use crate::explorer::{Listed, RowSpec, Selection, build_rows};
     use crate::testing;
     use glint_model::store::ViewMode;
     use std::sync::Arc;

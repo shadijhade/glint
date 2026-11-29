@@ -11,7 +11,7 @@
 use super::model::{ClosedTab, Explorer};
 use super::tab::Tab;
 use super::types::*;
-use glint_model::paths::{same_path, THIS_PC};
+use glint_model::paths::{THIS_PC, same_path};
 use gpui_kit::{Context, Task};
 use std::time::Instant;
 
@@ -388,10 +388,11 @@ impl Explorer {
         let mut next = None;
         if leaving
             && let Some(source) = self.panes.get_mut(from)
-                && let Some(active) = neighbour(&source.tabs, at) {
-                    source.active = active;
-                    next = Some(active);
-                }
+            && let Some(active) = neighbour(&source.tabs, at)
+        {
+            source.active = active;
+            next = Some(active);
+        }
         if let Some(next) = next {
             self.show_tab(next, cx);
         }

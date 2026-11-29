@@ -2,14 +2,14 @@
 //! what the end notices about the folder, and the bar drawing both. A fake disk stands behind the explorer, a
 //! fake probe behind Aware, and a fake index behind the bar.
 
-use super::chips::{insight, Insight};
+use super::chips::{Insight, insight};
 use super::index::{Index, Source, State};
-use super::sentence::{counts_deep, deep, deep_with, Deep, MOST};
-use super::summary::{counts, Summary};
+use super::sentence::{Deep, MOST, counts_deep, deep, deep_with};
+use super::summary::{Summary, counts};
 use super::{StatusBar, StatusBarEvent};
 use crate::aware::{self, Sources};
 use crate::core_bridge::{self, CoreEvent};
-use crate::explorer::fake::{file, folder, FakeDisk};
+use crate::explorer::fake::{FakeDisk, file, folder};
 use crate::explorer::{self, Drive, DriveKind, Explorer, NavOptions};
 use crate::kit::prelude::*;
 use crate::testing;
@@ -36,11 +36,7 @@ fn a_folder(name: &str) -> FileEntry {
 
 fn media(width: u32, height: u32, seconds: f64) -> Probed {
     Probed {
-        media: Some(Media {
-            width,
-            height,
-            seconds,
-        }),
+        media: Some(Media { width, height, seconds }),
         ..Probed::default()
     }
 }
@@ -112,27 +108,47 @@ const GB: u64 = 1 << 30;
 
 #[test]
 fn one_file_is_said_to_match_a_copied_checksum_after_what_else_is_known_of_it_and_never_to_differ() {
-    use glint_model::aware::{copied_hash, Sums};
+    use glint_model::aware::{Sums, copied_hash};
     let _guard = testing::lock();
     let sha = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
     let copied = copied_hash(sha).expect("a checksum");
     let made = |sha256: &str, blake3: &str, more: Probed| Probed {
-        sums: Some(Sums { sha256: Some(sha256.into()), blake3: Some(blake3.into()), ..Sums::default() }),
+        sums: Some(Sums {
+            sha256: Some(sha256.into()),
+            blake3: Some(blake3.into()),
+            ..Sums::default()
+        }),
         ..more
     };
     let one = [a_file("setup.exe")];
     let said = |answer: Option<Probed>, copied: Option<&glint_model::aware::CopiedHash>| {
-        deep_with(&one, &|_| answer.clone(), copied).detail.map(|d| d.to_string())
+        deep_with(&one, &|_| answer.clone(), copied)
+            .detail
+            .map(|d| d.to_string())
     };
     let zero = "0".repeat(64);
-    assert_eq!(said(Some(made(sha, &zero, Probed::default())), Some(&copied)).as_deref(), Some("Matches copied SHA-256"));
-    assert_eq!(said(Some(made(&zero, &zero, Probed::default())), Some(&copied)), None, "a mismatch is not said in the dock");
+    assert_eq!(
+        said(Some(made(sha, &zero, Probed::default())), Some(&copied)).as_deref(),
+        Some("Matches copied SHA-256")
+    );
+    assert_eq!(
+        said(Some(made(&zero, &zero, Probed::default())), Some(&copied)),
+        None,
+        "a mismatch is not said in the dock"
+    );
     // After the lines it holds, and nothing before it is known.
     let with_lines = made(sha, &zero, lines(1230, false));
-    assert_eq!(said(Some(with_lines), Some(&copied)).as_deref(), Some("1,230 lines · Matches copied SHA-256"));
+    assert_eq!(
+        said(Some(with_lines), Some(&copied)).as_deref(),
+        Some("1,230 lines · Matches copied SHA-256")
+    );
     assert_eq!(said(Some(Probed::default()), Some(&copied)), None, "not compared yet");
     assert_eq!(said(None, Some(&copied)), None);
-    assert_eq!(said(Some(made(sha, &zero, Probed::default())), None).as_deref(), None, "nothing copied");
+    assert_eq!(
+        said(Some(made(sha, &zero, Probed::default())), None).as_deref(),
+        None,
+        "nothing copied"
+    );
     // Two files, or a folder, are not compared with it.
     let two = [a_file("a.exe"), a_file("b.exe")];
     let both = |_: &FileEntry| Some(made(sha, &zero, Probed::default()));
@@ -226,7 +242,10 @@ fn pdfs_add_up_their_pages_and_one_page_is_singular() {
     let pdfs = [a_file("a.pdf"), a_file("b.pdf"), a_file("c.pdf")];
     let found = deep_of(&pdfs, vec![Some(pages(10)), Some(pages(20)), Some(pages(18))]);
     assert_eq!(found.detail.as_deref(), Some("48 pages"));
-    assert_eq!(deep_of(&pdfs[..1], vec![Some(pages(1))]).detail.as_deref(), Some("1 page"));
+    assert_eq!(
+        deep_of(&pdfs[..1], vec![Some(pages(1))]).detail.as_deref(),
+        Some("1 page")
+    );
     let one_missing = deep_of(&pdfs, vec![Some(pages(10)), None, Some(pages(18))]);
     assert_eq!(one_missing.detail, None);
 }
@@ -312,7 +331,11 @@ fn a_drive_is_nearly_full_only_when_both_the_share_and_the_room_are_small() {
     let network = drive("Z:\\", DriveKind::Network, 100 * GB, GB);
     assert_eq!(insight("Z:\\a", false, None, &[network]), None, "never a network drive");
     let other = drive("D:\\", DriveKind::Fixed, 100 * GB, GB);
-    assert_eq!(insight("C:\\a", false, None, &[other]), None, "another drive's space says nothing");
+    assert_eq!(
+        insight("C:\\a", false, None, &[other]),
+        None,
+        "another drive's space says nothing"
+    );
     let unknown_size = drive("C:\\", DriveKind::Fixed, 0, 0);
     assert_eq!(insight("C:\\a", false, None, &[unknown_size]), None);
 }
@@ -389,7 +412,9 @@ fn window(cx: &mut TestAppContext) -> Win {
     );
     disk.folder(
         "C:\\big",
-        (0..100).map(|n| file("C:\\big", &format!("f{n:03}.txt"), 10, 5)).collect(),
+        (0..100)
+            .map(|n| file("C:\\big", &format!("f{n:03}.txt"), 10, 5))
+            .collect(),
     );
     disk.set_drives(vec![drive("C:\\", DriveKind::Fixed, 500 * GB, 200 * GB)]);
     let senders: Senders = Rc::default();
@@ -419,8 +444,10 @@ fn window(cx: &mut TestAppContext) -> Win {
     let events: Rc<RefCell<Vec<StatusBarEvent>>> = Rc::default();
     let heard = events.clone();
     visual.update(|_, cx| {
-        cx.subscribe(&bar, move |_, event: &StatusBarEvent, _| heard.borrow_mut().push(event.clone()))
-            .detach();
+        cx.subscribe(&bar, move |_, event: &StatusBarEvent, _| {
+            heard.borrow_mut().push(event.clone())
+        })
+        .detach();
     });
     Win {
         visual,
@@ -462,12 +489,14 @@ fn has(win: &mut Win, label: &str) -> bool {
 
 fn answer(win: &mut Win, call: usize, path: &str, part: Part) {
     let sender = win.senders.borrow()[call].clone();
-    assert!(sender
-        .try_send(Answer {
-            path: path.into(),
-            part,
-        })
-        .is_ok());
+    assert!(
+        sender
+            .try_send(Answer {
+                path: path.into(),
+                part,
+            })
+            .is_ok()
+    );
     wait(win, 50);
 }
 
@@ -477,7 +506,10 @@ fn a_selected_folders_inside_is_said_in_the_dock_once_it_is_known_and_again_when
     let mut win = window(cx);
     go(&mut win, "C:\\a");
     with_explorer(&mut win, |e, cx| e.select_only(Some("C:\\a\\sub"), cx));
-    assert!(has(&mut win, "3 items · 1 selected"), "nothing is said that isn't known");
+    assert!(
+        has(&mut win, "3 items · 1 selected"),
+        "nothing is said that isn't known"
+    );
     // The selection settles, and Aware asks about the folder.
     wait(&mut win, 200);
     assert_eq!(win.senders.borrow().len(), 1, "one look at the one selected folder");
@@ -500,7 +532,10 @@ fn a_selection_of_a_hundred_files_is_not_looked_into_by_the_bar(cx: &mut TestApp
         .unwrap_or_default();
     with_explorer(&mut win, |e, cx| e.select_all(&rows, cx));
     assert!(has(&mut win, "100 items · 100 selected · 1000 B"));
-    assert!(win.bar.read_with(&win.visual, |bar, _| bar.selected.is_empty()), "the bar keeps none to look at");
+    assert!(
+        win.bar.read_with(&win.visual, |bar, _| bar.selected.is_empty()),
+        "the bar keeps none to look at"
+    );
     with_explorer(&mut win, |e, cx| e.select_only(Some("C:\\big\\f001.txt"), cx));
     assert_eq!(win.bar.read_with(&win.visual, |bar, _| bar.selected.len()), 1);
 }
@@ -512,14 +547,17 @@ fn the_chip_says_changing_now_when_the_folder_is_written_to_and_pressing_it_tell
     go(&mut win, "C:\\a");
     assert!(!has(&mut win, "Changing now"), "nothing is changing");
     for _ in 0..3 {
-        win.visual.update(|_, cx| core_bridge::emit(cx, CoreEvent::DirChanged("C:\\a".into())));
+        win.visual
+            .update(|_, cx| core_bridge::emit(cx, CoreEvent::DirChanged("C:\\a".into())));
     }
     win.visual.run_until_parked();
     assert!(has(&mut win, "Changing now"));
     assert_eq!(
         win.visual.update(|window, cx| {
             window.render_frame(cx);
-            window.try_find_by_label("Changing now").and_then(|element| element.role())
+            window
+                .try_find_by_label("Changing now")
+                .and_then(|element| element.role())
         }),
         Some(Role::Button)
     );
@@ -529,7 +567,10 @@ fn the_chip_says_changing_now_when_the_folder_is_written_to_and_pressing_it_tell
     });
     win.visual.run_until_parked();
     assert!(has(&mut win, "Files being written") || has(&mut win, "Nothing is being written right now"));
-    assert!(win.events.borrow().is_empty(), "pressing the chip opens the list, it doesn't leave the folder");
+    assert!(
+        win.events.borrow().is_empty(),
+        "pressing the chip opens the list, it doesn't leave the folder"
+    );
     // The popover's own button is the way to the window's Recent changes.
     win.visual.update(|window, cx| {
         window.render_frame(cx);
@@ -541,7 +582,10 @@ fn the_chip_says_changing_now_when_the_folder_is_written_to_and_pressing_it_tell
         matches!(events.as_slice(), [StatusBarEvent::Insight(Insight::Changing(_))]),
         "{events:?}"
     );
-    assert!(!has(&mut win, "Nothing is being written right now"), "the popover closed");
+    assert!(
+        !has(&mut win, "Nothing is being written right now"),
+        "the popover closed"
+    );
 }
 
 #[gpui_kit::test]
@@ -551,7 +595,8 @@ fn the_chip_and_the_words_still_draw_mirrored(cx: &mut TestAppContext) {
     go(&mut win, "C:\\a");
     testing::set_rtl(true);
     for _ in 0..3 {
-        win.visual.update(|_, cx| core_bridge::emit(cx, CoreEvent::DirChanged("C:\\a".into())));
+        win.visual
+            .update(|_, cx| core_bridge::emit(cx, CoreEvent::DirChanged("C:\\a".into())));
     }
     win.visual.run_until_parked();
     with_explorer(&mut win, |e, cx| e.select_only(Some("C:\\a\\one.txt"), cx));
@@ -615,7 +660,8 @@ fn beside_the_island_the_words_fold_to_two_lines_then_to_none_and_the_chip_to_it
     go(&mut win, "C:\\a");
     with_explorer(&mut win, |e, cx| e.select_only(Some("C:\\a\\one.txt"), cx));
     for _ in 0..3 {
-        win.visual.update(|_, cx| core_bridge::emit(cx, CoreEvent::DirChanged("C:\\a".into())));
+        win.visual
+            .update(|_, cx| core_bridge::emit(cx, CoreEvent::DirChanged("C:\\a".into())));
     }
     win.visual.run_until_parked();
 
@@ -669,8 +715,9 @@ fn press_chip(win: &mut Win) {
 }
 
 fn listed(win: &mut Win) -> Vec<(String, u64)> {
-    win.bar
-        .read_with(&win.visual, |bar, _| bar.feed.items.iter().map(|w| (w.name.clone(), w.size)).collect())
+    win.bar.read_with(&win.visual, |bar, _| {
+        bar.feed.items.iter().map(|w| (w.name.clone(), w.size)).collect()
+    })
 }
 
 #[gpui_kit::test]
@@ -680,7 +727,10 @@ fn the_popover_lists_the_files_written_now_newest_first_with_their_size_and_how_
     go(&mut win, "C:\\busy");
     change(&mut win, "C:\\busy");
     assert!(has(&mut win, "Changing now"));
-    assert!(win.bar.read_with(&win.visual, |bar, _| !bar.feed.open), "closed until it is pressed");
+    assert!(
+        win.bar.read_with(&win.visual, |bar, _| !bar.feed.open),
+        "closed until it is pressed"
+    );
     press_chip(&mut win);
     assert!(win.bar.read_with(&win.visual, |bar, _| bar.feed.open));
     assert_eq!(
@@ -693,10 +743,16 @@ fn the_popover_lists_the_files_written_now_newest_first_with_their_size_and_how_
         "newest first; a folder and a file written a minute ago are not being written"
     );
     assert!(has(&mut win, "3 files being written"));
-    assert!(has(&mut win, &format!("build.bin: {}, 5 s ago", format_size(2_000))) || has(&mut win, &format!("build.bin: {}, 6 s ago", format_size(2_000))));
+    assert!(
+        has(&mut win, &format!("build.bin: {}, 5 s ago", format_size(2_000)))
+            || has(&mut win, &format!("build.bin: {}, 6 s ago", format_size(2_000)))
+    );
     // Pressing the chip again, or Escape, closes it.
     press(&mut win, "escape");
-    assert!(win.bar.read_with(&win.visual, |bar, _| !bar.feed.open), "Escape closes it");
+    assert!(
+        win.bar.read_with(&win.visual, |bar, _| !bar.feed.open),
+        "Escape closes it"
+    );
     assert!(!has(&mut win, "Files being written"));
 }
 
@@ -722,7 +778,11 @@ fn the_popover_looks_again_while_it_is_open_and_shows_what_windows_says_of_a_gro
     press_chip(&mut win);
     assert_eq!(listed(&mut win)[0], ("log.txt".to_string(), 500));
     wait(&mut win, 500);
-    assert_eq!(listed(&mut win)[0], ("log.txt".to_string(), 8_000), "the size as it grows");
+    assert_eq!(
+        listed(&mut win)[0],
+        ("log.txt".to_string(), 8_000),
+        "the size as it grows"
+    );
     assert!(win.bar.read_with(&win.visual, |bar, _| bar.feed.items[0].growing));
     assert!(has(&mut win, &format!("log.txt: {}, just now", format_size(8_000))));
     // Closed, nothing looks any more.
@@ -802,7 +862,11 @@ fn the_switch_in_the_popover_freezes_the_folders_order_and_a_chip_says_so_until_
             .unwrap_or_default()
     });
     assert_eq!(names.first().map(String::as_str), Some("sub"), "folders first");
-    assert_eq!(names.get(1).map(String::as_str), Some("aaa-new.txt"), "sorted by name again: {names:?}");
+    assert_eq!(
+        names.get(1).map(String::as_str),
+        Some("aaa-new.txt"),
+        "sorted by name again: {names:?}"
+    );
 }
 
 #[gpui_kit::test]
@@ -815,9 +879,9 @@ fn the_frozen_chip_and_the_popover_draw_mirrored_with_arabic_names(cx: &mut Test
     testing::set_rtl(true);
     press_chip(&mut win);
     let drawn = has(&mut win, "Order frozen")
-        && win
-            .bar
-            .read_with(&win.visual, |bar, _| bar.feed.items.iter().any(|w| w.name == "تقرير.pdf"));
+        && win.bar.read_with(&win.visual, |bar, _| {
+            bar.feed.items.iter().any(|w| w.name == "تقرير.pdf")
+        });
     testing::set_rtl(false);
     assert!(drawn);
 }

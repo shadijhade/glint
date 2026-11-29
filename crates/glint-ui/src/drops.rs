@@ -14,7 +14,7 @@
 //!   reaches a view: a refused drop isn't handed over.
 
 use crate::platform::dragdrop::{Answer, DropAnswers, DropEffect, DropEvent};
-use gpui_kit::{point, px, App, ExternalPaths, FileDropEvent, Global, PlatformInput, Window};
+use gpui_kit::{App, ExternalPaths, FileDropEvent, Global, PlatformInput, Window, point, px};
 
 /// The drag in progress over a window: what a drop would do, and where the views' answers go.
 struct Drops {

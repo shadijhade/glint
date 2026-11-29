@@ -2,11 +2,11 @@
 //! presses and keys change the explorer as the TypeScript did, an Arabic name, and the Arabic interface.
 
 use super::*;
-use crate::explorer::fake::{file, folder, hidden, inside_event, inside_match, FakeDisk};
 use crate::explorer::NavOptions;
+use crate::explorer::fake::{FakeDisk, file, folder, hidden, inside_event, inside_match};
 use crate::testing;
 use glint_model::columns::ColumnId;
-use glint_model::entries::{attr, with_details, RawEntry, SortKey};
+use glint_model::entries::{RawEntry, SortKey, attr, with_details};
 use glint_model::groups::GroupBy;
 use gpui_kit::test::{TestEventExt as _, TestQueryExt as _, TestWindowExt as _};
 use gpui_kit::{InputEvent as _, Modifiers, TestAppContext, VisualTestContext};
@@ -850,9 +850,10 @@ fn a_narrow_list_leaves_columns_out_as_the_web_did(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut ui = open(cx, &small_disk(), "C:\\x");
     // 1000 px is wide: date, type and size.
-    assert!(ui
-        .visual
-        .update(|window, _| window.try_find("file-list-sort-Type").is_some()));
+    assert!(
+        ui.visual
+            .update(|window, _| window.try_find("file-list-sort-Type").is_some())
+    );
     ui.visual.simulate_resize(size(px(400.), px(700.)));
     ui.frame();
     ui.frame();
@@ -1147,9 +1148,10 @@ fn the_headers_menu_is_a_menu_view_that_closes_after_a_choice(cx: &mut TestAppCo
     assert!(nodes.len() <= 15, "{} rows", nodes.len());
     ui.visual.update(|window, cx| window.click(("menu-row", 1usize), cx));
     ui.frame();
-    assert!(ui
-        .list
-        .read_with(&ui.visual, |list, _| list.header_menu_view().is_none()));
+    assert!(
+        ui.list
+            .read_with(&ui.visual, |list, _| list.header_menu_view().is_none())
+    );
 }
 
 #[gpui_kit::test]
@@ -1187,8 +1189,8 @@ fn the_headers_menu_chooses_columns_group_by_and_what_to_sort_by(cx: &mut TestAp
 
 #[test]
 fn every_icon_the_list_draws_is_in_the_embedded_assets() {
-    use gpui_kit::assets::AllAssets;
     use gpui_kit::AssetSource as _;
+    use gpui_kit::assets::AllAssets;
     // A missing icon draws nothing and says nothing (kit.rs lists the shared ones; these are the list's own).
     for name in [
         IconName::Cloud,
@@ -1999,7 +2001,7 @@ fn the_menu_key_follows_the_focused_row_when_the_list_is_scrolled(cx: &mut TestA
 
 // ---- Git marks, folder sizes ----------------------------------------------------------------------------------
 
-use super::fake_git::{repo_view, FakeGit};
+use super::fake_git::{FakeGit, repo_view};
 use glint_model::entries::GitMark;
 
 /// `C:\x` of a repository: a folder, files (one named in Arabic) and one `.gitignore` leaves out.
@@ -2697,9 +2699,10 @@ fn a_tab_rename_that_fails_leaves_the_box_where_it_is(cx: &mut TestAppContext) {
         })
     )));
     ui.settle_rename(Some("C:\\x\\alpha.txt"));
-    assert!(!ui
-        .explorer
-        .read_with(&ui.visual, |e, _| e.rename_busy(e.active_tab_id())));
+    assert!(
+        !ui.explorer
+            .read_with(&ui.visual, |e, _| e.rename_busy(e.active_tab_id()))
+    );
     assert_eq!(ui.role_of("New name"), Some(Role::TextInput));
     // The box is not stuck: Enter says what is typed.
     ui.press("enter");

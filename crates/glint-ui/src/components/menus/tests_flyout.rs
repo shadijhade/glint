@@ -2,8 +2,8 @@
 //! `tests_view.rs` has the rig they use.
 
 use super::spec::{Node, Run, Tone};
-use super::tests_view::{badge, chose, head, item, menu_with, rig, Rig};
-use super::view::{inside_triangle, MenuView, MenuViewEvent, GRACE, OPEN_AFTER};
+use super::tests_view::{Rig, badge, chose, head, item, menu_with, rig};
+use super::view::{GRACE, MenuView, MenuViewEvent, OPEN_AFTER, inside_triangle};
 use crate::kit::prelude::*;
 use crate::testing;
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};

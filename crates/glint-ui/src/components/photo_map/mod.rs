@@ -12,16 +12,16 @@ mod pictures;
 mod pins;
 mod scrubber;
 
-use crate::components::file_grid::thumbnail::{thumbnails, Thumbnails};
-use crate::components::panel_header::{panel_header, tool_button, Header};
-use crate::explorer::{explorer, Explorer, ExplorerEvent, TabId};
+use crate::components::file_grid::thumbnail::{Thumbnails, thumbnails};
+use crate::components::panel_header::{Header, panel_header, tool_button};
+use crate::explorer::{Explorer, ExplorerEvent, TabId, explorer};
 use crate::kit::prelude::*;
 use crate::{t, theme};
 use frame::{ClusterCache, Frame};
 use glint_model::paths::{is_folder_path, is_gallery, same_path};
 use glint_model::places::gazetteer;
 use glint_model::world_map::{
-    project, travel_stops, GeoPhoto, GeoSet, MapCamera, PinCluster, Stop, Timeline, LAND_POLYGONS,
+    GeoPhoto, GeoSet, LAND_POLYGONS, MapCamera, PinCluster, Stop, Timeline, project, travel_stops,
 };
 use pictures::Leads;
 use pins::{Colors, Ink};
@@ -174,9 +174,10 @@ impl PhotoMapModel {
                 // interval, so a fast scan doesn't redraw it a hundred times a second.
                 if !done
                     && let Some(wait) = last.map(|at| SHOW_EVERY.saturating_sub(at.elapsed()))
-                        && !wait.is_zero() {
-                            cx.background_executor().timer(wait).await;
-                        }
+                    && !wait.is_zero()
+                {
+                    cx.background_executor().timer(wait).await;
+                }
                 while let Ok(more) = receiver.try_recv() {
                     found.extend(more);
                 }
@@ -1006,11 +1007,11 @@ impl Render for PhotoMapView {
 mod tests {
     use super::*;
     use crate::components::file_grid::thumbnail::{Ask, Fut, Origin, ThumbSource, Thumbnail};
-    use crate::explorer::fake::{file, FakeDisk};
     use crate::explorer::NavOptions;
+    use crate::explorer::fake::{FakeDisk, file};
     use crate::testing;
-    use gpui_kit::test::{ClickOptions, TestQueryExt as _, TestWindowExt as _};
     use gpui_kit::VisualTestContext;
+    use gpui_kit::test::{ClickOptions, TestQueryExt as _, TestWindowExt as _};
     use std::cell::RefCell;
 
     #[gpui_kit::test]

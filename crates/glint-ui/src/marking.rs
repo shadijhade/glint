@@ -10,7 +10,7 @@ use crate::dialogs::{comment, tags};
 use crate::explorer;
 use crate::kit::prelude::*;
 use crate::{state, t};
-use glint_model::marks::{clip_marks, clip_text, label_of, shown, Change, Label, Marks};
+use glint_model::marks::{Change, Label, Marks, clip_marks, clip_text, label_of, shown};
 use glint_model::paths::base_name;
 
 /// The active tab's selection, in the order the rows show it (as `Workspace::selection`).
@@ -90,7 +90,11 @@ pub fn set_label(paths: Vec<String>, label: Option<String>, window: &mut Window,
     let labels = labels(cx);
     let marks = marks_of(&paths, cx);
     match label {
-        Some(name) if !marks.iter().all(|m| shown(&labels, m).label.as_deref() == Some(name.as_str())) => {
+        Some(name)
+            if !marks
+                .iter()
+                .all(|m| shown(&labels, m).label.as_deref() == Some(name.as_str())) =>
+        {
             tags::set_marks(window, cx, paths, Change::Label(Some(name)));
         }
         _ => take_label_off(paths, &marks, &labels, window, cx),
@@ -99,13 +103,7 @@ pub fn set_label(paths: Vec<String>, label: Option<String>, window: &mut Window,
 
 /// Takes the label off `paths`. An item whose "label" is a 0.16 color tag has no label stream: `Label(None)` would
 /// change nothing, so that tag goes instead (one change for each such tag).
-pub(crate) fn take_label_off(
-    paths: Vec<String>,
-    marks: &[Marks],
-    labels: &[Label],
-    window: &mut Window,
-    cx: &mut App,
-) {
+pub(crate) fn take_label_off(paths: Vec<String>, marks: &[Marks], labels: &[Label], window: &mut Window, cx: &mut App) {
     let mut plain = Vec::new();
     let mut by_tag: Vec<(String, Vec<String>)> = Vec::new();
     for (path, marks) in paths.into_iter().zip(marks) {
@@ -115,7 +113,10 @@ pub(crate) fn take_label_off(
         };
         match tag {
             None => plain.push(path),
-            Some(tag) => match by_tag.iter_mut().find(|(known, _)| known.to_lowercase() == tag.to_lowercase()) {
+            Some(tag) => match by_tag
+                .iter_mut()
+                .find(|(known, _)| known.to_lowercase() == tag.to_lowercase())
+            {
                 Some((_, group)) => group.push(path),
                 None => by_tag.push((tag.clone(), vec![path])),
             },
@@ -125,7 +126,15 @@ pub(crate) fn take_label_off(
         tags::set_marks(window, cx, plain, Change::Label(None));
     }
     for (tag, group) in by_tag {
-        tags::set_marks(window, cx, group, Change::Tags { add: Vec::new(), remove: vec![tag] });
+        tags::set_marks(
+            window,
+            cx,
+            group,
+            Change::Tags {
+                add: Vec::new(),
+                remove: vec![tag],
+            },
+        );
     }
 }
 
@@ -172,10 +181,10 @@ pub fn clear_marks(paths: Vec<String>, window: &mut Window, cx: &mut App) {
 mod tests {
     use super::*;
     use crate::dialogs::tags::{Backend, Fut};
-    use crate::explorer::fake::{file, folder, FakeDisk};
     use crate::explorer::NavOptions;
+    use crate::explorer::fake::{FakeDisk, file, folder};
     use crate::testing;
-    use glint_model::marks::{default_labels, Home, Outcome};
+    use glint_model::marks::{Home, Outcome, default_labels};
     use std::collections::HashMap;
     use std::sync::{Arc, Mutex};
     use std::time::Duration;
@@ -191,7 +200,11 @@ mod tests {
     }
 
     fn marked(label: Option<&str>, tags: &[&str], comment: Option<&str>) -> Marks {
-        Marks { label: label.map(String::from), tags: strings(tags), comment: comment.map(String::from) }
+        Marks {
+            label: label.map(String::from),
+            tags: strings(tags),
+            comment: comment.map(String::from),
+        }
     }
 
     /// A backend that holds marks by path, applies each change, and writes down what it was asked.
@@ -220,7 +233,12 @@ mod tests {
     impl Backend for Fake {
         fn read(&self, paths: Vec<String>) -> Fut<Vec<Vec<String>>> {
             let held = self.held.lock().map(|m| m.clone()).unwrap_or_default();
-            Box::pin(async move { Ok(paths.iter().map(|p| held.get(p).map(|m| m.tags.clone()).unwrap_or_default()).collect()) })
+            Box::pin(async move {
+                Ok(paths
+                    .iter()
+                    .map(|p| held.get(p).map(|m| m.tags.clone()).unwrap_or_default())
+                    .collect())
+            })
         }
 
         fn set(&self, _: Vec<String>, _: Vec<String>, _: Vec<String>) -> Fut<Vec<(String, String)>> {
@@ -240,12 +258,20 @@ mod tests {
             let outcomes = paths
                 .into_iter()
                 .map(|path| {
-                    let before = held.as_ref().ok().and_then(|m| m.get(&path).cloned()).unwrap_or_default();
+                    let before = held
+                        .as_ref()
+                        .ok()
+                        .and_then(|m| m.get(&path).cloned())
+                        .unwrap_or_default();
                     let now = change.apply(&before);
                     if let Ok(held) = held.as_mut() {
                         held.insert(path.clone(), now.clone());
                     }
-                    Outcome { path, before, after: Ok((now, Home::Stream)) }
+                    Outcome {
+                        path,
+                        before,
+                        after: Ok((now, Home::Stream)),
+                    }
                 })
                 .collect();
             Box::pin(async move { Ok(outcomes) })
@@ -269,7 +295,10 @@ mod tests {
         disk.folder("C:\\", vec![folder("C:\\", "a")]);
         disk.folder(
             DIR,
-            ["a.txt", "b.txt", "c.txt", "ملف.txt"].iter().map(|n| file(DIR, n, 1, 1)).collect(),
+            ["a.txt", "b.txt", "c.txt", "ملف.txt"]
+                .iter()
+                .map(|n| file(DIR, n, 1, 1))
+                .collect(),
         );
         if with_explorer {
             cx.update(|cx| explorer::init_with(cx, disk.source()));
@@ -293,7 +322,9 @@ mod tests {
     impl Rig {
         fn select(&mut self, paths: &[&str]) {
             let explorer = self.visual.update(|_, cx| explorer::explorer(cx));
-            explorer.update(&mut self.visual, |e, cx| e.set_selection(paths.iter().copied(), None, None, cx));
+            explorer.update(&mut self.visual, |e, cx| {
+                e.set_selection(paths.iter().copied(), None, None, cx)
+            });
         }
 
         /// Reads the marks of `paths` into the rows' facts and waits until `done` holds of them.
@@ -301,10 +332,14 @@ mod tests {
             let paths = strings(paths);
             let facts = self.visual.update(|_, cx| row_facts::shared(cx));
             for _ in 0..400 {
-                facts.update(&mut self.visual, |f, cx| f.ask_tags_of(DIR, paths.iter().map(String::as_str), cx));
+                facts.update(&mut self.visual, |f, cx| {
+                    f.ask_tags_of(DIR, paths.iter().map(String::as_str), cx)
+                });
                 self.visual.run_until_parked();
                 let now = self.visual.update(|_, cx| marks_of(&paths, cx));
-                let known = facts.read_with(&self.visual, |f, _| f.marks_among(paths.iter().map(String::as_str)).len());
+                let known = facts.read_with(&self.visual, |f, _| {
+                    f.marks_among(paths.iter().map(String::as_str)).len()
+                });
                 if known == paths.len() && done(&now) {
                     return;
                 }
@@ -327,7 +362,8 @@ mod tests {
         }
 
         fn clipboard(&mut self) -> Option<String> {
-            self.visual.update(|_, cx| cx.read_from_clipboard().and_then(|i| i.text()))
+            self.visual
+                .update(|_, cx| cx.read_from_clipboard().and_then(|i| i.text()))
         }
     }
 
@@ -367,7 +403,8 @@ mod tests {
         let _guard = testing::lock();
         let fake = Fake::with(&[]);
         let mut rig = rig(cx, fake.clone(), true);
-        rig.visual.update(|_, cx| state::update(cx, |s| s.labels[0].name = "Important".into()));
+        rig.visual
+            .update(|_, cx| state::update(cx, |s| s.labels[0].name = "Important".into()));
         rig.select(&[A]);
         rig.read(&[A]);
         rig.press(|w, cx| label_selection(0, w, cx));
@@ -388,9 +425,18 @@ mod tests {
         rig.press(|w, cx| label_selection(0, w, cx));
         assert_eq!(
             fake.asked(),
-            [(strings(&[A]), Change::Tags { add: Vec::new(), remove: strings(&["Red"]) })]
+            [(
+                strings(&[A]),
+                Change::Tags {
+                    add: Vec::new(),
+                    remove: strings(&["Red"])
+                }
+            )]
         );
-        assert_eq!(fake.held.lock().map(|m| m[A].tags.clone()).unwrap_or_default(), ["Work"]);
+        assert_eq!(
+            fake.held.lock().map(|m| m[A].tags.clone()).unwrap_or_default(),
+            ["Work"]
+        );
     }
 
     #[gpui_kit::test]
@@ -419,7 +465,8 @@ mod tests {
         let text = rig.clipboard().unwrap_or_default();
         assert!(text.starts_with(r#"{"name":"a.txt","label":"Red""#), "{text}");
         assert_eq!(rig.notices(), 0);
-        rig.visual.update(|_, cx| cx.write_to_clipboard(ClipboardItem::new_string("before".into())));
+        rig.visual
+            .update(|_, cx| cx.write_to_clipboard(ClipboardItem::new_string("before".into())));
         rig.press(|w, cx| copy_marks(B, w, cx));
         assert_eq!(rig.clipboard().as_deref(), Some("before"));
         assert_eq!(rig.notices(), 1);
@@ -431,12 +478,20 @@ mod tests {
         let marks = marked(Some("Red"), &["Work"], Some("hi"));
         let fake = Fake::with(&[]);
         let mut rig = rig(cx, fake.clone(), true);
-        rig.visual.update(|_, cx| cx.write_to_clipboard(ClipboardItem::new_string(clip_text("x.txt", &marks))));
+        rig.visual
+            .update(|_, cx| cx.write_to_clipboard(ClipboardItem::new_string(clip_text("x.txt", &marks))));
         rig.press(|w, cx| paste_marks(strings(&[A, B]), w, cx));
-        assert_eq!(fake.asked(), [(strings(&[A, B]), Change::Paste(marks.clone()))], "one change, one Undo step");
+        assert_eq!(
+            fake.asked(),
+            [(strings(&[A, B]), Change::Paste(marks.clone()))],
+            "one change, one Undo step"
+        );
         // Marks with only tags paste only tags.
         rig.visual.update(|_, cx| {
-            cx.write_to_clipboard(ClipboardItem::new_string(clip_text("x.txt", &marked(None, &["Only"], None))))
+            cx.write_to_clipboard(ClipboardItem::new_string(clip_text(
+                "x.txt",
+                &marked(None, &["Only"], None),
+            )))
         });
         rig.press(|w, cx| paste_marks(strings(&[A]), w, cx));
         assert_eq!(fake.asked().len(), 2);
@@ -448,7 +503,8 @@ mod tests {
         let _guard = testing::lock();
         let fake = Fake::with(&[]);
         let mut rig = rig(cx, fake.clone(), true);
-        rig.visual.update(|_, cx| cx.write_to_clipboard(ClipboardItem::new_string("just words".into())));
+        rig.visual
+            .update(|_, cx| cx.write_to_clipboard(ClipboardItem::new_string("just words".into())));
         rig.press(|w, cx| paste_marks(strings(&[A]), w, cx));
         assert_eq!(fake.asked(), []);
         assert_eq!(rig.notices(), 1);
@@ -479,6 +535,10 @@ mod tests {
         let text = rig.clipboard().unwrap_or_default();
         assert!(text.contains("ملف.txt"), "{text}");
         rig.press(|w, cx| paste_marks(strings(&[A]), w, cx));
-        assert_eq!(fake.asked(), [(strings(&[A]), Change::Paste(marks))], "the marks as they were copied");
+        assert_eq!(
+            fake.asked(),
+            [(strings(&[A]), Change::Paste(marks))],
+            "the marks as they were copied"
+        );
     }
 }

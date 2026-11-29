@@ -28,7 +28,7 @@
 //! - `attachment:` pictures in Markdown cells (the TypeScript didn't draw them either).
 //! - HTML outputs and widgets: the TypeScript showed their `text/plain` too.
 
-use super::markdown::{base64_decode, link_action, picture_source, LinkAction};
+use super::markdown::{LinkAction, base64_decode, link_action, picture_source};
 use super::text::LANGUAGE_NAMES;
 use super::text::{big_icon, editor_language, language_for, name_of, note_centered, redraw_after_delay, waiting};
 use crate::kit::prelude::*;
@@ -37,7 +37,7 @@ use crate::{actions, core_bridge, t, theme};
 use glint_core::fsx::TextPreview as TextRead;
 use glint_model::paths::{parent_path, volume_of};
 use gpui_kit::{
-    img, list, Image, ImageFormat, ImageSource, ListAlignment, ListState, ObjectFit, StyledImage as _, Task,
+    Image, ImageFormat, ImageSource, ListAlignment, ListState, ObjectFit, StyledImage as _, Task, img, list,
 };
 use std::collections::HashMap;
 use std::future::Future;
@@ -248,13 +248,14 @@ fn picture_of(data: &serde_json::Map<String, serde_json::Value>) -> Option<Pictu
         ("image/gif", ImageFormat::Gif),
     ] {
         if let Some(text) = present(mime)
-            && let Some(bytes) = base64_decode(&text).filter(|b| !b.is_empty()) {
-                let size = picture_size(format, &bytes);
-                return Some(Picture {
-                    image: Arc::new(Image::from_bytes(format, bytes)),
-                    size,
-                });
-            }
+            && let Some(bytes) = base64_decode(&text).filter(|b| !b.is_empty())
+        {
+            let size = picture_size(format, &bytes);
+            return Some(Picture {
+                image: Arc::new(Image::from_bytes(format, bytes)),
+                size,
+            });
+        }
     }
     let svg = present("image/svg+xml")?;
     let bytes = svg.into_bytes();

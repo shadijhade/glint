@@ -8,7 +8,7 @@
 //! for one item, and [`taken`] and [`given`] for what is made in the place of another (read before the
 //! original goes, written to what takes its place).
 
-use super::{beside, caps, find, ledger, sidecar, split, streams, work, Change, Marks, Sidecars, World};
+use super::{Change, Marks, Sidecars, World, beside, caps, find, ledger, sidecar, split, streams, work};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -23,10 +23,15 @@ fn streams_here(path: &str) -> bool {
         return caps::has_streams(path);
     };
     let key = folder.to_string_lossy().to_lowercase();
-    if let Some(&(answer, at)) = KNOWN.lock().unwrap_or_else(|e| e.into_inner()).as_ref().and_then(|m| m.get(&key))
-        && at.elapsed() < Duration::from_secs(10) {
-            return answer;
-        }
+    if let Some(&(answer, at)) = KNOWN
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .as_ref()
+        .and_then(|m| m.get(&key))
+        && at.elapsed() < Duration::from_secs(10)
+    {
+        return answer;
+    }
     let answer = caps::has_streams(path);
     let mut known = KNOWN.lock().unwrap_or_else(|e| e.into_inner());
     let known = known.get_or_insert_with(HashMap::new);
@@ -44,7 +49,12 @@ fn real<R>(f: impl FnOnce(&World) -> R) -> R {
         .ok()
         .and_then(|d| i64::try_from(d.as_secs()).ok())
         .unwrap_or(0);
-    f(&World { streams: &streams_here, ledger: ledger::shared(), empty: Some(ledger::shared_empty()), now })
+    f(&World {
+        streams: &streams_here,
+        ledger: ledger::shared(),
+        empty: Some(ledger::shared_empty()),
+        now,
+    })
 }
 
 /// After Glint copied (`moved` false) or moved or renamed (`moved` true) each `(source, destination)` pair: a
@@ -125,7 +135,11 @@ fn carry_in(pairs: &[(String, String)], moved: bool, folders: bool, w: &World) {
     let wrote: HashSet<String> = if puts.is_empty() {
         HashSet::new()
     } else {
-        work(puts, w).into_iter().filter(|o| o.after.is_ok()).map(|o| o.path).collect()
+        work(puts, w)
+            .into_iter()
+            .filter(|o| o.after.is_ok())
+            .map(|o| o.path)
+            .collect()
     };
 
     // A move: the source's line goes from its folder's sidecar (one write a folder) and from the ledger.
@@ -137,8 +151,17 @@ fn carry_in(pairs: &[(String, String)], moved: bool, folders: bool, w: &World) {
         }
         if let Some((folder, name)) = split(source) {
             let side = sidecar(&sidecars, &folder);
-            if side.get().and_then(Option::as_ref).and_then(|b| b.line(&name)).is_some() {
-                lines.entry(folder.to_string_lossy().to_lowercase()).or_insert_with(|| (folder, Vec::new())).1.push((name, Marks::default()));
+            if side
+                .get()
+                .and_then(Option::as_ref)
+                .and_then(|b| b.line(&name))
+                .is_some()
+            {
+                lines
+                    .entry(folder.to_string_lossy().to_lowercase())
+                    .or_insert_with(|| (folder, Vec::new()))
+                    .1
+                    .push((name, Marks::default()));
             }
         }
         ledger_gone.push(source);
@@ -159,15 +182,19 @@ fn carry_in(pairs: &[(String, String)], moved: bool, folders: bool, w: &World) {
 mod tests {
     use super::*;
     use crate::marks::ledger::Ledger;
-    use crate::marks::{caps, Home};
+    use crate::marks::{Home, caps};
     use std::path::Path;
-    use std::sync::atomic::{AtomicUsize, Ordering};
     use std::sync::Mutex;
+    use std::sync::atomic::{AtomicUsize, Ordering};
 
     /// A folder of the test's own, empty.
     fn folder() -> PathBuf {
         static N: AtomicUsize = AtomicUsize::new(0);
-        let d = std::env::temp_dir().join(format!("glint-carry-{}-{}", std::process::id(), N.fetch_add(1, Ordering::Relaxed)));
+        let d = std::env::temp_dir().join(format!(
+            "glint-carry-{}-{}",
+            std::process::id(),
+            N.fetch_add(1, Ordering::Relaxed)
+        ));
         let _ = std::fs::remove_dir_all(&d);
         let _ = std::fs::create_dir_all(&d);
         d
@@ -178,7 +205,12 @@ mod tests {
     }
 
     fn world<'a>(ledger: &'a Mutex<Ledger>, streams: &'a (dyn Fn(&str) -> bool + Sync)) -> World<'a> {
-        World { streams, ledger, empty: None, now: 1_000 }
+        World {
+            streams,
+            ledger,
+            empty: None,
+            now: 1_000,
+        }
     }
 
     fn file(dir: &Path, name: &str) -> String {
@@ -188,7 +220,10 @@ mod tests {
     }
 
     fn marked(name: &str) -> Marks {
-        Marks { label: Some(name.into()), ..Marks::default() }
+        Marks {
+            label: Some(name.into()),
+            ..Marks::default()
+        }
     }
 
     fn pair(a: &str, b: &str) -> (String, String) {
@@ -241,12 +276,21 @@ mod tests {
         streams::write(&a, &marked("Blue")).unwrap();
         carry_in(&[pair(&from, &to), pair(&a, &copy)], false, true, &world(&l, &|_| true));
         assert_eq!(streams::read(&to), Some(marked("Red")));
-        assert_eq!(streams::read(&from), Some(marked("Red")), "a copy leaves the original its marks");
+        assert_eq!(
+            streams::read(&from),
+            Some(marked("Red")),
+            "a copy leaves the original its marks"
+        );
         assert_eq!(streams::read(&copy), None);
         // The queue's files are not looked at.
         let to2 = dst.join("album2");
         std::fs::create_dir(&to2).unwrap();
-        carry_in(&[pair(&from, &to2.to_string_lossy())], false, false, &world(&l, &|_| true));
+        carry_in(
+            &[pair(&from, &to2.to_string_lossy())],
+            false,
+            false,
+            &world(&l, &|_| true),
+        );
         assert_eq!(streams::read(&to2.to_string_lossy()), None);
         let _ = std::fs::remove_dir_all(&src);
         let _ = std::fs::remove_dir_all(&dst);
@@ -265,7 +309,11 @@ mod tests {
         let from = format!("{}{}", src.display(), std::path::MAIN_SEPARATOR);
         carry_in(&[pair(&a, &copy)], false, true, &world(&l, &|p| !p.starts_with(&from)));
         assert_eq!(streams::read(&copy), Some(marked("Red")));
-        assert_eq!(beside_label(&src, "a.txt").as_deref(), Some("Red"), "the source keeps its line");
+        assert_eq!(
+            beside_label(&src, "a.txt").as_deref(),
+            Some("Red"),
+            "the source keeps its line"
+        );
         let _ = std::fs::remove_dir_all(&src);
         let _ = std::fs::remove_dir_all(&dst);
     }
@@ -310,7 +358,10 @@ mod tests {
     fn a_rename_in_a_folder_without_streams_renames_the_line_and_keeps_the_others_and_unknown_keys() {
         let dir = folder();
         let l = ledger_in(&dir);
-        let fixture = format!("{}/../../tests/fixtures/marks/later-version.glint-marks", env!("CARGO_MANIFEST_DIR"));
+        let fixture = format!(
+            "{}/../../tests/fixtures/marks/later-version.glint-marks",
+            env!("CARGO_MANIFEST_DIR")
+        );
         std::fs::copy(fixture, dir.join(".glint-marks")).unwrap();
         let (_a, b) = (file(&dir, "a.txt"), file(&dir, "b.txt"));
         let c = dir.join("c.txt").to_string_lossy().into_owned();
@@ -319,10 +370,16 @@ mod tests {
         let text = sidecar_text(&dir);
         assert_eq!(text.lines().next(), Some("{\"glint-marks\":2}"), "{text}");
         let side = beside::read(&dir).unwrap();
-        assert_eq!(beside::line(&side, "c.txt").map(|l| l.marks.tags.clone()), Some(vec!["y".to_string()]));
+        assert_eq!(
+            beside::line(&side, "c.txt").map(|l| l.marks.tags.clone()),
+            Some(vec!["y".to_string()])
+        );
         assert!(beside::line(&side, "b.txt").is_none());
         let a_line = text.lines().find(|l| l.contains("a.txt")).unwrap_or("");
-        assert!(a_line.contains("\"rating\":4") && a_line.contains("\"color\":\"#ff8800\""), "{a_line}");
+        assert!(
+            a_line.contains("\"rating\":4") && a_line.contains("\"color\":\"#ff8800\""),
+            "{a_line}"
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -334,7 +391,9 @@ mod tests {
         let l = ledger_in(&src);
         let a = file(&src, "a.txt");
         let copy = file(&dst, "a.txt");
-        l.lock().unwrap().put(&a, &marked("Red"), glint_model::marks::Why::Shut, 1);
+        l.lock()
+            .unwrap()
+            .put(&a, &marked("Red"), glint_model::marks::Why::Shut, 1);
         carry_in(&[pair(&a, &copy)], true, true, &world(&l, &no));
         let ledger = l.lock().unwrap();
         assert_eq!(ledger.get(&copy).map(|line| line.marks.clone()), Some(marked("Red")));
@@ -359,9 +418,10 @@ mod tests {
                 let mut seen = Vec::new();
                 while !stop.load(Ordering::Relaxed) {
                     if let Ok(t) = std::fs::metadata(&watched).and_then(|m| m.modified())
-                        && seen.last() != Some(&t) {
-                            seen.push(t);
-                        }
+                        && seen.last() != Some(&t)
+                    {
+                        seen.push(t);
+                    }
                     std::thread::yield_now();
                 }
                 seen
@@ -435,17 +495,30 @@ mod tests {
         let l = seeded(&dir, &[&deep, &top]);
         std::fs::rename(&old, &new).unwrap();
         // A copy first (the source is gone, but its lines are what is carried): both stay.
-        carry_in(&[pair(&old.to_string_lossy(), &new.to_string_lossy())], false, true, &world(&l, &no));
+        carry_in(
+            &[pair(&old.to_string_lossy(), &new.to_string_lossy())],
+            false,
+            true,
+            &world(&l, &no),
+        );
         let moved_deep = new.join("a").join("b").join("X.txt").to_string_lossy().into_owned();
         {
             let g = l.lock().unwrap();
             assert!(g.get(&deep).is_some() && g.get(&moved_deep).is_some());
         }
-        carry_in(&[pair(&old.to_string_lossy(), &new.to_string_lossy())], true, true, &world(&l, &no));
+        carry_in(
+            &[pair(&old.to_string_lossy(), &new.to_string_lossy())],
+            true,
+            true,
+            &world(&l, &no),
+        );
         let g = l.lock().unwrap();
         assert!(g.get(&deep).is_none() && g.get(&top).is_none());
         let line = g.get(&moved_deep).unwrap();
-        assert_eq!((line.at, line.why, line.marks.clone()), (77, Some(glint_model::marks::Why::Away), marked("Red")));
+        assert_eq!(
+            (line.at, line.why, line.marks.clone()),
+            (77, Some(glint_model::marks::Why::Away), marked("Red"))
+        );
         assert_eq!(line.name, moved_deep, "the name keeps its case below the folder");
         assert_eq!(line.rest["future"]["n"], 3);
         assert!(g.waits_in(&new.join("a").join("b").to_string_lossy()));
@@ -463,9 +536,17 @@ mod tests {
         std::fs::create_dir_all(&b).unwrap();
         std::fs::create_dir_all(&bc).unwrap();
         std::fs::create_dir_all(&to).unwrap();
-        let (inb, inbc) = (b.join("x.txt").to_string_lossy().into_owned(), bc.join("y.txt").to_string_lossy().into_owned());
+        let (inb, inbc) = (
+            b.join("x.txt").to_string_lossy().into_owned(),
+            bc.join("y.txt").to_string_lossy().into_owned(),
+        );
         let l = seeded(&dir, &[&inb, &inbc]);
-        carry_in(&[pair(&b.to_string_lossy(), &to.to_string_lossy())], true, true, &world(&l, &no));
+        carry_in(
+            &[pair(&b.to_string_lossy(), &to.to_string_lossy())],
+            true,
+            true,
+            &world(&l, &no),
+        );
         let g = l.lock().unwrap();
         assert!(g.get(&inb).is_none());
         assert!(g.get(&to.join("x.txt").to_string_lossy()).is_some());
@@ -480,7 +561,11 @@ mod tests {
         let l = ledger_in(&dir);
         let w = world(&l, &no);
         let original = file(&dir, "a.png");
-        let all = Marks { label: Some("Important".into()), tags: vec!["Work".into(), "Red".into()], comment: Some("mode 4".into()) };
+        let all = Marks {
+            label: Some("Important".into()),
+            tags: vec!["Work".into(), "Red".into()],
+            comment: Some("mode 4".into()),
+        };
         work(vec![(original.clone(), Change::Put(all.clone()))], &w);
         let marks = find(&original, &w, &Sidecars::default()).0;
         assert_eq!(marks, all);

@@ -10,7 +10,7 @@ use super::model::{self, Counts, Fut, Git, GitEvent, Source, View};
 use super::words::{self, Tone};
 use super::{mark_of, marks, row, shared, status_line};
 use crate::dialogs::compare_files::{OnClose, Side};
-use crate::explorer::fake::{file, folder, FakeDisk};
+use crate::explorer::fake::{FakeDisk, file, folder};
 use crate::explorer::{self, Explorer, NavOptions, TabId};
 use crate::kit::prelude::*;
 use crate::testing;
@@ -1148,8 +1148,8 @@ fn the_changes_view_follows_the_file_it_is_given(cx: &mut TestAppContext) {
 
 #[test]
 fn every_icon_git_draws_is_in_the_embedded_assets() {
-    use gpui_kit::assets::AllAssets;
     use gpui_kit::AssetSource as _;
+    use gpui_kit::assets::AllAssets;
     for name in [
         IconName::GitBranch,
         IconName::ArrowUp,

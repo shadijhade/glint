@@ -34,8 +34,8 @@ use std::future::Future;
 use std::ops::Range;
 use std::pin::Pin;
 use std::rc::Rc;
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
 /// A boxed core call.
@@ -225,7 +225,9 @@ pub fn sync_modes() -> [(SyncMode, SharedString, SharedString); 3] {
         (
             SyncMode::Both,
             t!("Both ways"),
-            t!("Changes on either side go to the other (rclone bisync). Where a file changed on both, the newer wins and the other is kept as name.conflict1."),
+            t!(
+                "Changes on either side go to the other (rclone bisync). Where a file changed on both, the newer wins and the other is kept as name.conflict1."
+            ),
         ),
     ]
 }
@@ -780,9 +782,10 @@ impl RuleEditor {
                 let remotes = persistence::app(cx).map(|a| a.remotes.clone()).unwrap_or_default();
                 let (clouds, cloud, below) = cloud_of(&self.target, &remotes);
                 if let Some(cloud) = cloud.and_then(|ix| clouds.get(ix))
-                    && text != below {
-                        self.target = target_of(cloud, &text);
-                    }
+                    && text != below
+                {
+                    self.target = target_of(cloud, &text);
+                }
             }
             _ => {}
         }
@@ -852,7 +855,9 @@ impl RuleEditor {
 
     /// The labels of Settings, which a label rule chooses from.
     fn labels(cx: &App) -> Vec<glint_model::marks::Label> {
-        crate::state::try_settings(cx).map(|s| s.labels.clone()).unwrap_or_default()
+        crate::state::try_settings(cx)
+            .map(|s| s.labels.clone())
+            .unwrap_or_default()
     }
 
     /// Chooses the label a label rule gives.
@@ -927,11 +932,13 @@ impl RuleEditor {
                     ]
                 }
                 Ok((did, failed)) => {
-                    let mut notes = vec![Notification::success(t!(
-                        "It did it to {files} there now; what comes later goes the same way.",
-                        files = plural(did, "file")
-                    ))
-                    .title(t!("Rule “{name}” is on", name = rule.name))];
+                    let mut notes = vec![
+                        Notification::success(t!(
+                            "It did it to {files} there now; what comes later goes the same way.",
+                            files = plural(did, "file")
+                        ))
+                        .title(t!("Rule “{name}” is on", name = rule.name)),
+                    ];
                     if failed > 0 {
                         notes.push(Notification::error(t!("What they did says why, for each.")).title(t!(
                             "Rule “{name}” couldn't do it to {files}",
@@ -1009,7 +1016,9 @@ impl RuleEditor {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         if clouds.is_empty() {
-            let line = t!("Connect a cloud first: Add a connection, under Remote in the sidebar, signs in to Google Drive, OneDrive, Dropbox and 60 more.");
+            let line = t!(
+                "Connect a cloud first: Add a connection, under Remote in the sidebar, signs in to Google Drive, OneDrive, Dropbox and 60 more."
+            );
             return align_row(2.)
                 .id("rules-no-cloud")
                 .role(Role::Status)
@@ -1101,7 +1110,9 @@ impl RuleEditor {
         let every = self.every.unwrap_or(60);
         let when = field(
             t!("When"),
-            Some(t!("Half a minute after files here stop changing, a minute after Glint starts, and as often as asked here (changes on the cloud come in then).")),
+            Some(t!(
+                "Half a minute after files here stop changing, a minute after Glint starts, and as often as asked here (changes on the cloud come in then)."
+            )),
             row_start()
                 .id("rules-when")
                 .role(Role::RadioGroup)
@@ -2425,8 +2436,8 @@ mod tests {
 
     #[test]
     fn the_icons_this_file_draws_are_embedded() {
-        use gpui_kit::assets::AllAssets;
         use gpui_kit::AssetSource as _;
+        use gpui_kit::assets::AllAssets;
         for name in [
             IconName::Plus,
             IconName::FolderOpen,
@@ -3116,7 +3127,11 @@ mod tests {
     // ---- A rule that labels
 
     fn label(name: &str, color: u32) -> glint_model::marks::Label {
-        glint_model::marks::Label { name: name.into(), color, was: Vec::new() }
+        glint_model::marks::Label {
+            name: name.into(),
+            color,
+            was: Vec::new(),
+        }
     }
 
     /// Chooses Label as the rule's action (its button is below the fold of the scrolling fields).
@@ -3141,11 +3156,20 @@ mod tests {
         };
         assert_eq!(summary(&rule), "In Downloads, *.pdf: give it a label Important");
         assert_eq!(
-            did_what(&done(1, "n", "label", "C:\\Users\\me\\Downloads\\a.pdf", Some("C:\\Users\\me\\Downloads\\a.pdf"))),
+            did_what(&done(
+                1,
+                "n",
+                "label",
+                "C:\\Users\\me\\Downloads\\a.pdf",
+                Some("C:\\Users\\me\\Downloads\\a.pdf")
+            )),
             "labeled “a.pdf”"
         );
         let core = to_core(&rule);
-        assert_eq!((core.action.as_str(), core.target.as_str(), core.replace), ("label", "Important", true));
+        assert_eq!(
+            (core.action.as_str(), core.target.as_str(), core.replace),
+            ("label", "Important", true)
+        );
         assert!(!to_core(&FolderRule { replace: false, ..rule }).replace);
     }
 
@@ -3153,7 +3177,10 @@ mod tests {
     fn choosing_label_shows_settings_labels_and_the_switch_and_choosing_one_sets_the_target(cx: &mut TestAppContext) {
         let _guard = testing::lock();
         let (mut visual, fake) = window(cx, Vec::new(), Vec::new());
-        set_labels(&mut visual, vec![label("Important", 0xE5484D), label("Later", 0x3E63DD)]);
+        set_labels(
+            &mut visual,
+            vec![label("Important", 0xE5484D), label("Later", 0x3E63DD)],
+        );
         let view = open_view(&mut visual, &fake, Some("C:\\Photos"));
         let editor = editor_of(&mut visual, &view);
         assert!(!has_id(&mut visual, "rules-label"));
@@ -3195,7 +3222,10 @@ mod tests {
         assert!(!has_id(&mut visual, "rules-label"));
         editor.update(&mut visual, |e, cx| e.look(cx));
         visual.run_until_parked();
-        assert!(fake.calls().is_empty(), "a rule with no label to give is never looked at, so never turned on");
+        assert!(
+            fake.calls().is_empty(),
+            "a rule with no label to give is never looked at, so never turned on"
+        );
         assert!(!has_id(&mut visual, "rules-turn-on"));
     }
 

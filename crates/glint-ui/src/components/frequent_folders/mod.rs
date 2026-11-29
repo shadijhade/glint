@@ -32,7 +32,7 @@
 mod tests;
 
 use crate::components::tab_strip::drop_words;
-use crate::explorer::{explorer, NavOptions, Tab};
+use crate::explorer::{NavOptions, Tab, explorer};
 use crate::kit::prelude::*;
 use crate::platform::dragdrop::{Answer, DropEffect};
 use crate::{drops, theme};
@@ -40,7 +40,7 @@ use crate::{i18n, t};
 use glint_model::paths::{
     base_name, droppable, in_archive_path, is_folder_path, is_recent, is_remote_path, parent_path,
 };
-use glint_model::rank::{frecency, Visit};
+use glint_model::rank::{Visit, frecency};
 use glint_model::store::OrderedMap;
 use std::cell::Cell;
 use std::rc::Rc;

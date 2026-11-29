@@ -4,10 +4,10 @@
 //! Windows, Cyrillic on a Russian one), and encoding_rs decodes. Convert to UTF-8 rewrites such files.
 
 use crate::actions::{self, Job, Output, Progress, Report};
+use crate::host::ipc::Channel;
 use encoding_rs::Encoding;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
-use crate::host::ipc::Channel;
 
 /// Text, and what it was read as.
 pub struct Decoded {
@@ -28,23 +28,48 @@ const LOOK: usize = 256 * 1024;
 pub fn decode(bytes: &[u8], truncated: bool) -> Decoded {
     if let Some((encoding, bom)) = Encoding::for_bom(bytes) {
         let (text, _) = encoding.decode_without_bom_handling(&bytes[bom..]);
-        return Decoded { text: text.into_owned(), encoding: encoding.name(), guessed: false, binary: false };
+        return Decoded {
+            text: text.into_owned(),
+            encoding: encoding.name(),
+            guessed: false,
+            binary: false,
+        };
     }
     let head = &bytes[..bytes.len().min(8000)];
     if head.contains(&0) {
         // UTF-16 without a mark: most of one byte of each pair is zero in Latin text.
         if let Some(encoding) = utf16_without_bom(head) {
             let (text, _) = encoding.decode_without_bom_handling(bytes);
-            return Decoded { text: text.into_owned(), encoding: encoding.name(), guessed: true, binary: false };
+            return Decoded {
+                text: text.into_owned(),
+                encoding: encoding.name(),
+                guessed: true,
+                binary: false,
+            };
         }
-        return Decoded { text: String::new(), encoding: "", guessed: false, binary: true };
+        return Decoded {
+            text: String::new(),
+            encoding: "",
+            guessed: false,
+            binary: true,
+        };
     }
     if utf8_valid(bytes, truncated) {
-        return Decoded { text: String::from_utf8_lossy(bytes).into_owned(), encoding: "UTF-8", guessed: false, binary: false };
+        return Decoded {
+            text: String::from_utf8_lossy(bytes).into_owned(),
+            encoding: "UTF-8",
+            guessed: false,
+            binary: false,
+        };
     }
     let encoding = guess(bytes, truncated);
     let (text, _) = encoding.decode_without_bom_handling(bytes);
-    Decoded { text: text.into_owned(), encoding: encoding.name(), guessed: true, binary: false }
+    Decoded {
+        text: text.into_owned(),
+        encoding: encoding.name(),
+        guessed: true,
+        binary: false,
+    }
 }
 
 /// Decodes `bytes` as `label` says (an encoding's name), for choosing another than the guess.
@@ -115,50 +140,70 @@ fn region_hint() -> Option<&'static [u8]> {
 
 static STOP: AtomicBool = AtomicBool::new(false);
 
-
 /// Convert to UTF-8: each file read as `encoding` (or as guessed, when None) and written as UTF-8,
 /// with a byte order mark for CSV and TSV files (Excel reads UTF-8 by it). Line endings and the date stay.
-pub async fn text_to_utf8(window: crate::host::Window, files: Vec<String>, encoding: Option<String>, output: Output, on_progress: Channel<Progress>) -> Result<Report, String> {
+pub async fn text_to_utf8(
+    window: crate::host::Window,
+    files: Vec<String>,
+    encoding: Option<String>,
+    output: Output,
+    on_progress: Channel<Progress>,
+) -> Result<Report, String> {
     STOP.store(false, Ordering::SeqCst);
     let owner = crate::shell::owner(&window);
     crate::fsx::blocking(move || {
         let jobs: Vec<Job> = files.iter().map(Job::one).collect();
-        actions::run(owner, "utf8", &jobs, &output, 4, &STOP, &|p| {
-            let _ = on_progress.send(p);
-        }, |job, _part, work| {
-            let path = &job.inputs[0];
-            let bytes = std::fs::read(path).map_err(crate::fsx::file_error)?;
-            let text = match &encoding {
-                Some(label) => decode_as(&bytes, label).ok_or_else(|| format!("Glint doesn't know the encoding “{label}”"))?,
-                None => {
-                    let decoded = decode(&bytes, false);
-                    if decoded.binary {
-                        return Err("It isn't a text file".into());
+        actions::run(
+            owner,
+            "utf8",
+            &jobs,
+            &output,
+            4,
+            &STOP,
+            &|p| {
+                let _ = on_progress.send(p);
+            },
+            |job, _part, work| {
+                let path = &job.inputs[0];
+                let bytes = std::fs::read(path).map_err(crate::fsx::file_error)?;
+                let text = match &encoding {
+                    Some(label) => {
+                        decode_as(&bytes, label).ok_or_else(|| format!("Glint doesn't know the encoding “{label}”"))?
                     }
-                    if decoded.encoding == "UTF-8" {
-                        return Err("It's UTF-8 already".into());
+                    None => {
+                        let decoded = decode(&bytes, false);
+                        if decoded.binary {
+                            return Err("It isn't a text file".into());
+                        }
+                        if decoded.encoding == "UTF-8" {
+                            return Err("It's UTF-8 already".into());
+                        }
+                        decoded.text
                     }
-                    decoded.text
+                };
+                let made = work.join(path.file_name().ok_or("No name")?);
+                let mut out = Vec::with_capacity(text.len() + 3);
+                if bom_wanted(path) {
+                    out.extend_from_slice(&[0xEF, 0xBB, 0xBF]);
                 }
-            };
-            let made = work.join(path.file_name().ok_or("No name")?);
-            let mut out = Vec::with_capacity(text.len() + 3);
-            if bom_wanted(path) {
-                out.extend_from_slice(&[0xEF, 0xBB, 0xBF]);
-            }
-            out.extend_from_slice(text.as_bytes());
-            std::fs::write(&made, out).map_err(crate::fsx::file_error)?;
-            if let Ok(modified) = std::fs::metadata(path).and_then(|m| m.modified()) {
-                let _ = std::fs::File::options().write(true).open(&made).and_then(|f| f.set_modified(modified));
-            }
-            Ok(vec![made])
-        })
+                out.extend_from_slice(text.as_bytes());
+                std::fs::write(&made, out).map_err(crate::fsx::file_error)?;
+                if let Ok(modified) = std::fs::metadata(path).and_then(|m| m.modified()) {
+                    let _ = std::fs::File::options()
+                        .write(true)
+                        .open(&made)
+                        .and_then(|f| f.set_modified(modified));
+                }
+                Ok(vec![made])
+            },
+        )
     })
     .await
 }
 
 fn bom_wanted(path: &Path) -> bool {
-    path.extension().is_some_and(|e| e.eq_ignore_ascii_case("csv") || e.eq_ignore_ascii_case("tsv"))
+    path.extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("csv") || e.eq_ignore_ascii_case("tsv"))
 }
 
 #[cfg(test)]
@@ -171,7 +216,10 @@ mod tests {
         let arabic = "مرحبا بالعالم، هذا ملف نصي قديم كتب بترميز ويندوز العربي.\r\nالسطر الثاني من الملف.";
         let (bytes, _, _) = encoding_rs::WINDOWS_1256.encode(arabic);
         let decoded = decode(&bytes, false);
-        assert_eq!((decoded.encoding, decoded.guessed, decoded.binary), ("windows-1256", true, false));
+        assert_eq!(
+            (decoded.encoding, decoded.guessed, decoded.binary),
+            ("windows-1256", true, false)
+        );
         assert_eq!(decoded.text, arabic);
 
         // UTF-8, with and without its mark; UTF-16 with and without.
@@ -180,9 +228,15 @@ mod tests {
         let mut marked = vec![0xEF, 0xBB, 0xBF];
         marked.extend_from_slice("abc".as_bytes());
         assert_eq!(decode(&marked, false).text, "abc");
-        let utf16: Vec<u8> = "Hello, plain old text in UTF-16".encode_utf16().flat_map(|u| u.to_le_bytes()).collect();
+        let utf16: Vec<u8> = "Hello, plain old text in UTF-16"
+            .encode_utf16()
+            .flat_map(|u| u.to_le_bytes())
+            .collect();
         let d = decode(&utf16, false);
-        assert_eq!((d.encoding, d.text.as_str()), ("UTF-16LE", "Hello, plain old text in UTF-16"));
+        assert_eq!(
+            (d.encoding, d.text.as_str()),
+            ("UTF-16LE", "Hello, plain old text in UTF-16")
+        );
         let mut bom16 = vec![0xFF, 0xFE];
         bom16.extend_from_slice(&utf16);
         assert_eq!(decode(&bom16, false).encoding, "UTF-16LE");

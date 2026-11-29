@@ -2,11 +2,11 @@
 //! change the explorer as the TypeScript did, thumbnails asked for and cancelled, an Arabic name, and the Arabic
 //! interface mirroring.
 
-use super::thumbnail::tests::{answer, Fake};
 use super::thumbnail::Origin;
+use super::thumbnail::tests::{Fake, answer};
 use super::thumbnail::{self, ThumbSource, Thumbnails};
 use super::*;
-use crate::explorer::fake::{file, folder, FakeDisk};
+use crate::explorer::fake::{FakeDisk, file, folder};
 use crate::explorer::{FileOp, NavOptions, ViewMode};
 use crate::platform::dragdrop::{DropAnswers, DropEvent};
 use crate::testing;
@@ -211,7 +211,16 @@ fn the_header_names_the_sorts_and_a_click_sorts_by_it(cx: &mut TestAppContext) {
     let mut env = env(cx, &disk(0), plain());
     env.frame();
     env.visual.update(|window, _| {
-        for name in ["Name", "Date modified", "Date taken", "Type", "Label", "Tags", "Comment", "Size"] {
+        for name in [
+            "Name",
+            "Date modified",
+            "Date taken",
+            "Type",
+            "Label",
+            "Tags",
+            "Comment",
+            "Size",
+        ] {
             assert_eq!(window.find_by_label(name).role(), Some(Role::Button), "{name}");
         }
         assert_eq!(window.find_by_label("Sort by").role(), Some(Role::Toolbar));
@@ -251,7 +260,9 @@ fn the_header_offers_the_marks_sorts_in_a_folder_and_not_in_the_gallery_and_labe
     }
     env.visual
         .update(|window, cx| window.click(("file-grid-sort", 4_usize), cx));
-    let key = env.explorer.read_with(&env.visual, |e, _| e.pane_tab(0).map(|t| t.sort.key));
+    let key = env
+        .explorer
+        .read_with(&env.visual, |e, _| e.pane_tab(0).map(|t| t.sort.key));
     assert_eq!(key, Some(SortKey::Label));
     env.go(glint_model::paths::GALLERY);
     env.frame();
@@ -282,10 +293,16 @@ fn a_narrow_pane_keeps_the_sort_in_force_in_view_on_the_bar(cx: &mut TestAppCont
     };
     env.visual.simulate_resize(size(px(1000.), px(700.)));
     sort_by(&mut env, SortKey::Comment);
-    assert!(in_view(&mut env, "Name") && in_view(&mut env, "Size"), "every sort fits a wide pane");
+    assert!(
+        in_view(&mut env, "Name") && in_view(&mut env, "Size"),
+        "every sort fits a wide pane"
+    );
 
     env.visual.simulate_resize(size(px(330.), px(700.)));
-    assert!(in_view(&mut env, "Comment"), "the sort in force, once the pane narrowed");
+    assert!(
+        in_view(&mut env, "Comment"),
+        "the sort in force, once the pane narrowed"
+    );
     assert!(!in_view(&mut env, "Name"), "the bar scrolled to get there");
 
     sort_by(&mut env, SortKey::Name);
@@ -523,11 +540,12 @@ fn thumbnails_are_asked_for_files_only_at_the_tile_size_and_drawn_when_they_arri
     env.click(0);
     env.act(GridLarger);
     env.frame();
-    assert!(fake
-        .asked
-        .borrow()
-        .iter()
-        .any(|a| a.path.ends_with("a.jpg") && a.size == step(128.0)));
+    assert!(
+        fake.asked
+            .borrow()
+            .iter()
+            .any(|a| a.path.ends_with("a.jpg") && a.size == step(128.0))
+    );
     env.service.read_with(&env.visual, |t, _| {
         assert!(matches!(t.look(&a, 128.0, scale), thumbnail::Look::StandIn(_)));
     });
@@ -558,9 +576,11 @@ fn empty_folders_say_so_and_a_filter_that_matches_nothing_says_that(cx: &mut Tes
         .update(&mut env.visual, |e, cx| e.set_filter("zzz", None, cx));
     env.frame();
     env.visual.update(|window, _| {
-        assert!(window
-            .try_find_by_label("Nothing in this folder matches “zzz”.")
-            .is_some());
+        assert!(
+            window
+                .try_find_by_label("Nothing in this folder matches “zzz”.")
+                .is_some()
+        );
     });
 }
 
@@ -740,9 +760,10 @@ fn a_marquee_selects_the_tiles_it_covers_and_ctrl_adds_to_what_was_selected(cx: 
         window.pointer_move(below_second + point(px(1.), px(-2.)), Some(MouseButton::Left), cx);
     });
     assert!(!marquee_shown(&env));
-    assert!(env
-        .visual
-        .update(|window, _| window.try_find("file-grid-marquee").is_none()));
+    assert!(
+        env.visual
+            .update(|window, _| window.try_find("file-grid-marquee").is_none())
+    );
     env.visual.update(|window, cx| {
         window.pointer_move(third, Some(MouseButton::Left), cx);
     });
@@ -1227,8 +1248,8 @@ fn only_svg_files_the_grid_can_read_are_drawn_by_it() {
 
 #[test]
 fn every_icon_the_grid_draws_is_in_the_embedded_assets() {
-    use gpui_kit::assets::AllAssets;
     use gpui_kit::AssetSource as _;
+    use gpui_kit::assets::AllAssets;
     for name in [
         IconName::StickyNote,
         IconName::ChevronUp,
@@ -1251,7 +1272,7 @@ fn every_icon_the_grid_draws_is_in_the_embedded_assets() {
 
 mod scrubbing {
     use super::*;
-    use crate::components::preview::player::{init_with, PlayerSources};
+    use crate::components::preview::player::{PlayerSources, init_with};
     use std::cell::Cell;
 
     /// Player sources that open nothing and answer every frame request with nothing, counting the requests.
@@ -1353,7 +1374,7 @@ mod scrubbing {
     /// is looked at ahead, one it only crosses is not, and a video still gets its scrub.
     #[gpui_kit::test]
     fn the_pointer_resting_on_any_file_tile_looks_at_it_ahead_and_a_video_still_scrubs(cx: &mut TestAppContext) {
-        use crate::aware::{init_with as aware_with, Sources, RESTS_FOR};
+        use crate::aware::{RESTS_FOR, Sources, init_with as aware_with};
         let _guard = testing::lock();
         let sources = quiet_sources(Rc::new(Cell::new(0)));
         let disk = videos();
@@ -1643,8 +1664,8 @@ mod marked_tiles {
         env.settle(|env| pill_of(env, 1).is_some());
         assert_eq!(pill_of(&mut env, 2), None, "no label, no pill");
         assert_eq!(pill_of(&mut env, 0), None);
-        use gpui_kit::assets::AllAssets;
         use gpui_kit::AssetSource as _;
+        use gpui_kit::assets::AllAssets;
         let path = IconName::StickyNote.path();
         assert!(matches!(AllAssets.load(&path), Ok(Some(_))), "{path} is not embedded");
     }
@@ -1716,8 +1737,14 @@ mod marked_tiles {
     #[gpui_kit::test]
     fn a_tile_with_a_comment_has_the_note_named_comment_with_the_comment_as_its_words(cx: &mut TestAppContext) {
         let _guard = testing::lock();
-        let mut env = marked_env(cx, &[("C:\\x\\b.txt", marks(None, &[], Some("see the totals\nand the notes")))]);
-        env.settle(|env| env.visual.update(|window, _| window.try_find(("file-grid-note", 2usize)).is_some()));
+        let mut env = marked_env(
+            cx,
+            &[("C:\\x\\b.txt", marks(None, &[], Some("see the totals\nand the notes")))],
+        );
+        env.settle(|env| {
+            env.visual
+                .update(|window, _| window.try_find(("file-grid-note", 2usize)).is_some())
+        });
         env.visual.update(|window, _| {
             // (The header has a Comment sort too: ask for the tile's note by its id.)
             let note = window.try_find(("file-grid-note", 2usize)).expect("the note");
@@ -1732,7 +1759,10 @@ mod marked_tiles {
         let _guard = testing::lock();
         let mut env = marked_env(
             cx,
-            &[("C:\\x\\b.txt", marks(Some("Red"), &["Work", "Q3"], Some("see the totals\nand the notes")))],
+            &[(
+                "C:\\x\\b.txt",
+                marks(Some("Red"), &["Work", "Q3"], Some("see the totals\nand the notes")),
+            )],
         );
         env.settle(|env| env.tile_names().iter().any(|name| name.starts_with("b.txt,")));
         let names = env.tile_names();
@@ -1762,12 +1792,19 @@ mod marked_tiles {
             let note = window.find(("file-grid-note", 3usize)).bounds();
             let dots = window.find(("file-grid-tags", 3usize)).bounds();
             assert!(pill.top() >= picture.bottom() - px(1.), "{pill:?} under {picture:?}");
-            assert!(tile.contains(&pill.origin) && tile.contains(&pill.bottom_right()), "{pill:?} in {tile:?}");
+            assert!(
+                tile.contains(&pill.origin) && tile.contains(&pill.bottom_right()),
+                "{pill:?} in {tile:?}"
+            );
             assert!(!pill.intersects(&note) && !pill.intersects(&dots) && !note.intersects(&dots));
             assert!(dots.left() > note.left() || dots.right() < note.right(), "side by side");
             let name = window.find(("file-grid-tile", 3usize));
             assert_eq!(name.role(), Some(Role::ListBoxOption));
-            assert!(name.label().is_some_and(|l| l.starts_with(ARABIC)), "{:?}", name.label());
+            assert!(
+                name.label().is_some_and(|l| l.starts_with(ARABIC)),
+                "{:?}",
+                name.label()
+            );
         });
         testing::set_rtl(false);
     }

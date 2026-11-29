@@ -2,7 +2,7 @@
 //! empty state of "diff only".
 
 use super::*;
-use crate::components::file_list::fake_git::{repo_view, FakeGit};
+use crate::components::file_list::fake_git::{FakeGit, repo_view};
 use glint_model::entries::GitMark;
 
 const ARABIC: &str = "تقرير الربع.pdf";

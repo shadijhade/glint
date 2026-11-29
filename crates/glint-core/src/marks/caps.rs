@@ -19,11 +19,21 @@ pub fn has_streams(path: &str) -> bool {
     // The item itself, or its folder when it isn't there (being made, or just moved away), opened for its
     // attributes alone: a handle is on the volume the path really leads to, through a mounted folder or a link
     // too, and asking it costs one open where walking the path for its volume's root costs one a folder.
-    let open = |p: &std::path::Path| std::fs::OpenOptions::new().access_mode(FILE_READ_ATTRIBUTES).custom_flags(FILE_FLAG_BACKUP_SEMANTICS).open(p).ok();
-    let Some(file) = path.ancestors().take(2).find_map(open) else { return false };
+    let open = |p: &std::path::Path| {
+        std::fs::OpenOptions::new()
+            .access_mode(FILE_READ_ATTRIBUTES)
+            .custom_flags(FILE_FLAG_BACKUP_SEMANTICS)
+            .open(p)
+            .ok()
+    };
+    let Some(file) = path.ancestors().take(2).find_map(open) else {
+        return false;
+    };
     let mut flags = 0u32;
     // SAFETY: the handle is open for the call and the flags are a live local.
-    let asked = unsafe { GetVolumeInformationByHandleW(HANDLE(file.as_raw_handle()), None, None, None, Some(&mut flags), None) };
+    let asked = unsafe {
+        GetVolumeInformationByHandleW(HANDLE(file.as_raw_handle()), None, None, None, Some(&mut flags), None)
+    };
     asked.is_ok() && flags & FILE_NAMED_STREAMS != 0
 }
 
@@ -49,7 +59,10 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         assert!(!has_streams(""));
         assert!(!has_streams("notes\\a.txt"));
-        if let Some(letter) = ('D'..='Z').rev().find(|l| !std::path::Path::new(&format!("{l}:\\")).exists()) {
+        if let Some(letter) = ('D'..='Z')
+            .rev()
+            .find(|l| !std::path::Path::new(&format!("{l}:\\")).exists())
+        {
             assert!(!has_streams(&format!("{letter}:\\")));
         }
     }

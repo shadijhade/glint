@@ -29,12 +29,12 @@ mod tests;
 
 use crate::kit::prelude::*;
 use crate::{i18n, t, theme};
-use gpui_kit::{canvas, Global, SharedString, Subscription, WindowId};
+use gpui_kit::{Global, SharedString, Subscription, WindowId, canvas};
 use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-pub use hints::{generate as generate_hints, type_into, Typed, ALPHABET};
+pub use hints::{ALPHABET, Typed, generate as generate_hints, type_into};
 
 /// Whether hop mode is collecting or showing: the one thing a view reads to decide whether to mark anything.
 static ON: AtomicBool = AtomicBool::new(false);
@@ -266,11 +266,7 @@ fn ordered(mut spots: Vec<Spot>, rtl: bool) -> Vec<Spot> {
     spots.sort_by(|a, b| {
         let across = |spot: &Spot| {
             let x = edge.get(&spot.mark.group).copied().unwrap_or(0.);
-            if rtl {
-                -x
-            } else {
-                x
-            }
+            if rtl { -x } else { x }
         };
         let (ax, bx) = (f32::from(a.bounds.origin.x), f32::from(b.bounds.origin.x));
         let (ay, by) = (f32::from(a.bounds.origin.y), f32::from(b.bounds.origin.y));
@@ -391,10 +387,12 @@ impl HopOverlay {
         ON.store(false, Ordering::Relaxed);
         cx.update_global::<Hop, _>(|hop, _| *hop = Hop::new());
         let before = self.before.take();
-        if restore && self.focus.is_focused(window)
-            && let Some(handle) = before {
-                handle.focus(window, cx);
-            }
+        if restore
+            && self.focus.is_focused(window)
+            && let Some(handle) = before
+        {
+            handle.focus(window, cx);
+        }
         window.refresh();
         cx.notify();
     }

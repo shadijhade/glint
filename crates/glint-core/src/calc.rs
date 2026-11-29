@@ -43,6 +43,9 @@ mod tests {
         assert!(answer("1 GiB / (3 MB/s) to s").unwrap().starts_with("approx. 357.91"));
         assert!(answer("1/0").is_err());
         assert!(answer("100 USD to EUR").is_err(), "no exchange rates fetched");
-        assert!(answer("10^10^10^10").is_err() || answer("10^10^10^10").unwrap().chars().count() <= MAX_ANSWER + 1, "given up on, or cut");
+        assert!(
+            answer("10^10^10^10").is_err() || answer("10^10^10^10").unwrap().chars().count() <= MAX_ANSWER + 1,
+            "given up on, or cut"
+        );
     }
 }

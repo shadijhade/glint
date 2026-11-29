@@ -2,7 +2,7 @@
 //! archive's own sizes, sorting and grouping by them, and closing a tab. They run on the fake disk behind the same
 //! `Source` the app uses for glint-core, with an Arabic folder name where a name is shown.
 
-use super::actions_tests::{harness, Harness};
+use super::actions_tests::{Harness, harness};
 use super::fake::*;
 use super::*;
 use crate::testing;

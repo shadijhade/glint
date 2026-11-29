@@ -12,7 +12,7 @@ use std::ffi::OsStr;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{mpsc, Mutex};
+use std::sync::{Mutex, mpsc};
 use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
@@ -56,7 +56,11 @@ pub fn worker() -> Option<i32> {
         return None;
     }
     let mut line = String::new();
-    let ask = std::io::stdin().lock().read_line(&mut line).map_err(|e| e.to_string()).and_then(|_| serde_json::from_str::<Ask>(&line).map_err(|e| e.to_string()));
+    let ask = std::io::stdin()
+        .lock()
+        .read_line(&mut line)
+        .map_err(|e| e.to_string())
+        .and_then(|_| serde_json::from_str::<Ask>(&line).map_err(|e| e.to_string()));
     let mut out = std::io::BufWriter::new(std::io::stdout().lock());
     let read = ask.and_then(|ask| read_values(&ask, &mut out));
     let _ = out.flush();
@@ -72,11 +76,24 @@ pub fn worker() -> Option<i32> {
 /// A file's text: UTF-8 without its byte order mark, or UTF-16 by its mark.
 fn decode(bytes: Vec<u8>) -> Result<String, String> {
     let utf16 = |bytes: &[u8], le: bool| {
-        let units: Vec<u16> = bytes.as_chunks::<2>().0.iter().map(|&pair| if le { u16::from_le_bytes(pair) } else { u16::from_be_bytes(pair) }).collect();
+        let units: Vec<u16> = bytes
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .map(|&pair| {
+                if le {
+                    u16::from_le_bytes(pair)
+                } else {
+                    u16::from_be_bytes(pair)
+                }
+            })
+            .collect();
         String::from_utf16(&units).map_err(|_| "This file isn't valid UTF-16 text.".to_string())
     };
     match bytes.as_slice() {
-        [0xEF, 0xBB, 0xBF, rest @ ..] => String::from_utf8(rest.to_vec()).map_err(|_| "This file isn't valid UTF-8 text.".into()),
+        [0xEF, 0xBB, 0xBF, rest @ ..] => {
+            String::from_utf8(rest.to_vec()).map_err(|_| "This file isn't valid UTF-8 text.".into())
+        }
         [0xFF, 0xFE, rest @ ..] => utf16(rest, true),
         [0xFE, 0xFF, rest @ ..] => utf16(rest, false),
         _ => String::from_utf8(bytes).map_err(|_| "This file isn't valid UTF-8 text.".into()),
@@ -86,9 +103,14 @@ fn decode(bytes: Vec<u8>) -> Result<String, String> {
 fn read_text(path: &str) -> Result<String, String> {
     let file = std::fs::File::open(path).map_err(|e| e.to_string())?;
     let mut bytes = Vec::new();
-    file.take(MAX_INPUT + 1).read_to_end(&mut bytes).map_err(|e| e.to_string())?;
+    file.take(MAX_INPUT + 1)
+        .read_to_end(&mut bytes)
+        .map_err(|e| e.to_string())?;
     if bytes.len() as u64 > MAX_INPUT {
-        return Err(format!("This file is over {} MB, too big for the tree.", MAX_INPUT >> 20));
+        return Err(format!(
+            "This file is over {} MB, too big for the tree.",
+            MAX_INPUT >> 20
+        ));
     }
     decode(bytes)
 }
@@ -99,13 +121,20 @@ fn read_values(ask: &Ask, out: &mut impl Write) -> Result<(), String> {
     use jaq_json::Val;
     let text = read_text(&ask.path)?;
     let pp = jaq_json::write::Pp::default();
-    let unreadable = |e: &dyn std::fmt::Display| format!("This file can't be read as {}: {e}", ask.format.to_uppercase());
+    let unreadable =
+        |e: &dyn std::fmt::Display| format!("This file can't be read as {}: {e}", ask.format.to_uppercase());
     let mut write = |value: Val| -> Result<(), String> {
-        jaq_json::write::write(out, &pp, 0, &value).and_then(|_| out.write_all(b"\n")).map_err(|e| e.to_string())
+        jaq_json::write::write(out, &pp, 0, &value)
+            .and_then(|_| out.write_all(b"\n"))
+            .map_err(|e| e.to_string())
     };
     match ask.format.as_str() {
-        "json" => jaq_json::read::parse_many(text.as_bytes()).try_for_each(|value| write(value.map_err(|e| unreadable(&e))?)),
-        "yaml" => jaq_fmts::read::yaml::parse_many(&text).try_for_each(|value| write(value.map_err(|e| unreadable(&e))?)),
+        "json" => {
+            jaq_json::read::parse_many(text.as_bytes()).try_for_each(|value| write(value.map_err(|e| unreadable(&e))?))
+        }
+        "yaml" => {
+            jaq_fmts::read::yaml::parse_many(&text).try_for_each(|value| write(value.map_err(|e| unreadable(&e))?))
+        }
         "toml" => write(jaq_fmts::read::toml::parse(&text).map_err(|e| unreadable(&e))?),
         other => Err(format!("Not a format a tree is shown for: {other}")),
     }
@@ -157,7 +186,11 @@ struct Printed {
 fn values_of(pipe: impl Read + Send + 'static) -> mpsc::Receiver<Printed> {
     let (tx, rx) = mpsc::channel();
     std::thread::spawn(move || {
-        let mut printed = Printed { values: b"[".to_vec(), count: 0, truncated: false };
+        let mut printed = Printed {
+            values: b"[".to_vec(),
+            count: 0,
+            truncated: false,
+        };
         for line in BufReader::new(pipe).split(b'\n').map_while(Result::ok) {
             let line = String::from_utf8_lossy(&line);
             let line = line.trim();
@@ -202,7 +235,10 @@ fn query(path: String, format: String, filter: String) -> Result<Queried, String
     }
     let size = std::fs::metadata(&path).map_err(|e| e.to_string())?.len();
     if size > MAX_INPUT {
-        return Err(format!("This file is over {} MB, too big for the tree.", MAX_INPUT >> 20));
+        return Err(format!(
+            "This file is over {} MB, too big for the tree.",
+            MAX_INPUT >> 20
+        ));
     }
     // The file as it is: Glint's worker reads it. A filter: jaq runs it over the file, given on its
     // standard input, so neither starts on anything before it's in its job.
@@ -214,7 +250,14 @@ fn query(path: String, format: String, filter: String) -> Result<Queried, String
         worker
     } else {
         let mut jaq = crate::tools::command("jaq")?;
-        jaq.args(["--from", &format, "--compact-output", "--monochrome-output", "--", filter]);
+        jaq.args([
+            "--from",
+            &format,
+            "--compact-output",
+            "--monochrome-output",
+            "--",
+            filter,
+        ]);
         jaq
     };
     let mut child = command
@@ -240,10 +283,12 @@ fn query(path: String, format: String, filter: String) -> Result<Queried, String
     std::thread::spawn(move || {
         // Either way the pipe closes after, so the run sees the end of its input.
         let _ = if as_is {
-            serde_json::to_vec(&Ask { path, format }).map_err(std::io::Error::other).and_then(|mut line| {
-                line.push(b'\n');
-                stdin.write_all(&line)
-            })
+            serde_json::to_vec(&Ask { path, format })
+                .map_err(std::io::Error::other)
+                .and_then(|mut line| {
+                    line.push(b'\n');
+                    stdin.write_all(&line)
+                })
         } else {
             std::fs::File::open(&path).and_then(|file| std::io::copy(&mut file.take(MAX_INPUT), &mut stdin).map(|_| ()))
         };
@@ -272,15 +317,24 @@ fn query(path: String, format: String, filter: String) -> Result<Queried, String
         // An exit code of its own, with why on its standard error ("Error: cannot index…").
         Some(code) if (1..256).contains(&code) => Some(message.strip_prefix("Error: ").unwrap_or(&message).to_string()),
         // Ended by its job (out of memory), or a stack overflow.
-        _ if as_is => return Err("This file needs more memory than a preview has (1 GB), or is nested too deep.".into()),
+        _ if as_is => {
+            return Err("This file needs more memory than a preview has (1 GB), or is nested too deep.".into());
+        }
         _ => return Err("The filter needed more memory than a preview has (1 GB), or went too deep.".into()),
     };
-    Ok(Queried { truncated: printed.truncated, error, elapsed: started.elapsed().as_secs_f64() * 1000.0, values: printed.values })
+    Ok(Queried {
+        truncated: printed.truncated,
+        error,
+        elapsed: started.elapsed().as_secs_f64() * 1000.0,
+        values: printed.values,
+    })
 }
 
 /// A JSON, YAML or TOML file's documents through a jq filter ("." for the file as it is).
 pub async fn jq_query(path: String, format: String, filter: String) -> Result<Queried, String> {
-    crate::host::async_runtime::spawn_blocking(move || query(path, format, filter)).await.map_err(|e| e.to_string())?
+    crate::host::async_runtime::spawn_blocking(move || query(path, format, filter))
+        .await
+        .map_err(|e| e.to_string())?
 }
 
 /// Stops the query running, if any (its answer is "stopped").
@@ -293,12 +347,22 @@ mod tests {
     use super::*;
 
     fn read(text: &[u8], format: &str) -> Result<String, (String, String)> {
-        let dir = std::env::temp_dir().join(format!("glint-jq-{}-{}", std::process::id(), QUERIES.fetch_add(1, Ordering::Relaxed)));
+        let dir = std::env::temp_dir().join(format!(
+            "glint-jq-{}-{}",
+            std::process::id(),
+            QUERIES.fetch_add(1, Ordering::Relaxed)
+        ));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("doc");
         std::fs::write(&path, text).unwrap();
         let mut out = Vec::new();
-        let read = read_values(&Ask { path: path.to_string_lossy().into(), format: format.into() }, &mut out);
+        let read = read_values(
+            &Ask {
+                path: path.to_string_lossy().into(),
+                format: format.into(),
+            },
+            &mut out,
+        );
         let _ = std::fs::remove_dir_all(&dir);
         let out = String::from_utf8(out).unwrap();
         read.map(|_| out.clone()).map_err(|e| (out, e))
@@ -306,12 +370,32 @@ mod tests {
 
     #[test]
     fn reads_json_yaml_and_toml_as_lines_of_json() {
-        assert_eq!(read(b"{\"a\": [1, 2, {\"b\": null}], \"big\": 123456789012345678901234567890}", "json").unwrap(), "{\"a\":[1,2,{\"b\":null}],\"big\":123456789012345678901234567890}\n");
+        assert_eq!(
+            read(
+                b"{\"a\": [1, 2, {\"b\": null}], \"big\": 123456789012345678901234567890}",
+                "json"
+            )
+            .unwrap(),
+            "{\"a\":[1,2,{\"b\":null}],\"big\":123456789012345678901234567890}\n"
+        );
         assert_eq!(read(b"\xEF\xBB\xBF{\"a\": 1} [2]", "json").unwrap(), "{\"a\":1}\n[2]\n");
-        assert_eq!(read(b"name: glint\ntools: [fd, rg]\nbase: &b {x: 1}\nuse: *b\n---\nname: second\n", "yaml").unwrap(), "{\"name\":\"glint\",\"tools\":[\"fd\",\"rg\"],\"base\":{\"x\":1},\"use\":{\"x\":1}}\n{\"name\":\"second\"}\n");
-        assert_eq!(read(b"[package]\nname = \"glint\"\nversion = \"0.6.0\"\n", "toml").unwrap(), "{\"package\":{\"name\":\"glint\",\"version\":\"0.6.0\"}}\n");
+        assert_eq!(
+            read(
+                b"name: glint\ntools: [fd, rg]\nbase: &b {x: 1}\nuse: *b\n---\nname: second\n",
+                "yaml"
+            )
+            .unwrap(),
+            "{\"name\":\"glint\",\"tools\":[\"fd\",\"rg\"],\"base\":{\"x\":1},\"use\":{\"x\":1}}\n{\"name\":\"second\"}\n"
+        );
+        assert_eq!(
+            read(b"[package]\nname = \"glint\"\nversion = \"0.6.0\"\n", "toml").unwrap(),
+            "{\"package\":{\"name\":\"glint\",\"version\":\"0.6.0\"}}\n"
+        );
         // UTF-16, as some Windows tools write JSON.
-        let utf16: Vec<u8> = [0xFF, 0xFE].into_iter().chain("[\"é\"]".encode_utf16().flat_map(|u| u.to_le_bytes())).collect();
+        let utf16: Vec<u8> = [0xFF, 0xFE]
+            .into_iter()
+            .chain("[\"é\"]".encode_utf16().flat_map(|u| u.to_le_bytes()))
+            .collect();
         assert_eq!(read(&utf16, "json").unwrap(), "[\"é\"]\n");
     }
 
@@ -328,7 +412,10 @@ mod tests {
     #[test]
     fn makes_jaqs_nan_and_infinity_json() {
         assert_eq!(json_safe("[NaN,Infinity,-Infinity,1]"), "[null,null,null,1]");
-        assert_eq!(json_safe(r#"{"NaN":"Infinity \" NaN","x":NaN}"#), r#"{"NaN":"Infinity \" NaN","x":null}"#);
+        assert_eq!(
+            json_safe(r#"{"NaN":"Infinity \" NaN","x":NaN}"#),
+            r#"{"NaN":"Infinity \" NaN","x":null}"#
+        );
         assert_eq!(json_safe(r#""a\\""#), r#""a\\""#);
         assert_eq!(json_safe("123"), "123");
     }

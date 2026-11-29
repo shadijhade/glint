@@ -719,7 +719,13 @@ impl VersionsDialog {
             .child(actions)
     }
 
-    fn backup_row(&self, ix: usize, b: &BackupVersion, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+    fn backup_row(
+        &self,
+        ix: usize,
+        b: &BackupVersion,
+        t: &theme::Tokens,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement + use<> {
         let id = 1000 + ix;
         let when = SharedString::from(format_full_date(b.time));
         let place = t!("Backed up to {place}", place = place_of(&b.repository));

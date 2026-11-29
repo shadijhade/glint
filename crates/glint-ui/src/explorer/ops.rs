@@ -110,7 +110,10 @@ pub(super) async fn run_op(this: &WeakEntity<Explorer>, cx: &mut AsyncApp, op: F
         };
         if let Some((kind, sources, dest)) = queued {
             let moved = kind == QueueKind::Move;
-            this.update(cx, |this, cx| this.note_place(sources.iter().map(String::as_str), &dest, moved, cx)).ok();
+            this.update(cx, |this, cx| {
+                this.note_place(sources.iter().map(String::as_str), &dest, moved, cx)
+            })
+            .ok();
             super::queue::queue_in(this, cx, kind, sources, dest).await;
             return Ok(true);
         }
@@ -139,13 +142,19 @@ impl Explorer {
         let mut came_from: Option<String> = None;
         for from in sources.take(KINDS_FROM) {
             came_from.get_or_insert_with(|| glint_model::paths::parent_path(from));
-            let shown = self.tabs.values().find_map(|tab| tab.rows.iter().find(|entry| entry.path == from));
+            let shown = self
+                .tabs
+                .values()
+                .find_map(|tab| tab.rows.iter().find(|entry| entry.path == from));
             let kind = match shown {
                 Some(entry) if entry.dir => String::new(),
                 Some(entry) => entry.ext().to_string(),
                 None => {
                     let name = base_name(from);
-                    let ext = name.rfind('.').filter(|dot| *dot > 0).and_then(|dot| name.get(dot + 1..));
+                    let ext = name
+                        .rfind('.')
+                        .filter(|dot| *dot > 0)
+                        .and_then(|dot| name.get(dot + 1..));
                     ext.unwrap_or("").to_lowercase()
                 }
             };

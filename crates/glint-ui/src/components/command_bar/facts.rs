@@ -183,9 +183,11 @@ fn has_folders(tab: &crate::explorer::Tab) -> bool {
     HAS_FOLDERS.with(|kept| {
         let mut kept = kept.borrow_mut();
         if let Some((seen, has)) = kept.as_ref()
-            && seen.strong_count() > 0 && std::ptr::addr_eq(std::sync::Weak::as_ptr(seen), std::sync::Arc::as_ptr(entries)) {
-                return *has;
-            }
+            && seen.strong_count() > 0
+            && std::ptr::addr_eq(std::sync::Weak::as_ptr(seen), std::sync::Arc::as_ptr(entries))
+        {
+            return *has;
+        }
         let has = entries.iter().any(|e| e.dir);
         *kept = Some((std::sync::Arc::downgrade(entries), has));
         has
@@ -230,9 +232,10 @@ fn compare_pair(explorer: &Explorer) -> Option<Pair> {
     };
     let own = files_chosen(tab);
     if let [a, b] = own.as_slice()
-        && tab.selection.len() == 2 {
-            return Some(pair(a, b));
-        }
+        && tab.selection.len() == 2
+    {
+        return Some(pair(a, b));
+    }
     let [one] = own.as_slice() else { return None };
     if !explorer.is_dual() {
         return None;
@@ -240,9 +243,10 @@ fn compare_pair(explorer: &Explorer) -> Option<Pair> {
     let other = explorer.pane_tab(1 - here)?;
     let ordered = |a: &FileEntry, b: &FileEntry| if here == 0 { pair(a, b) } else { pair(b, a) };
     if let [theirs] = files_chosen(other).as_slice()
-        && !same_path(&one.path, &theirs.path) {
-            return Some(ordered(one, theirs));
-        }
+        && !same_path(&one.path, &theirs.path)
+    {
+        return Some(ordered(one, theirs));
+    }
     if other.archive().is_some() || same_path(&tab.path, &other.path) {
         return None;
     }
@@ -295,9 +299,12 @@ impl Folding {
             self.needs = [0.; MOST];
         }
         if let Some((drawn_with, fold, need)) = measured
-            && drawn_with == signature && fold < MOST && need > 0. {
-                self.needs[fold] = need;
-            }
+            && drawn_with == signature
+            && fold < MOST
+            && need > 0.
+        {
+            self.needs[fold] = need;
+        }
         if width > 0. {
             // Half a pixel of slack, so a width that is exactly the need fits.
             self.fold = self.needs.iter().position(|&need| width + 0.5 >= need).unwrap_or(MOST);

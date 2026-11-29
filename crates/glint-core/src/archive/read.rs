@@ -1,16 +1,16 @@
 //! Reading archives: their list of entries (the zip central directory, the 7z header; tars and
 //! compressed files in `stream.rs`), and the data of the entries asked for, streamed out one at a time.
 
+use super::Failure;
 use super::cab::{self, Cabinet, FolderReader};
 use super::codec::{Codec, Crc32Checked, Fused, Zstd};
 use super::msi::{self, MsiSource};
 use super::rar::{self, RarSource};
 use super::stream::{self, Kind, Scan, StreamSource};
-use super::tree::{Item, ENCRYPTED, UNREADABLE};
-use super::Failure;
-use sevenz_rust2::{Archive as SevenZ, ArchiveEntry, Block, BlockDecoder, EncoderMethod, Password};
+use super::tree::{ENCRYPTED, Item, UNREADABLE};
 use lzma_rust2::filter::bcj::BcjReader;
 use lzma_rust2::filter::delta::DeltaReader;
+use sevenz_rust2::{Archive as SevenZ, ArchiveEntry, Block, BlockDecoder, EncoderMethod, Password};
 use std::collections::BTreeMap;
 use std::fs::File;
 use std::io::{self, BufReader, Read, Seek, SeekFrom};
@@ -51,8 +51,42 @@ pub enum Claim {
 /// NuGet packages, VSIX extensions, Python wheels, EPUBs, MSIX and AppX packages, Firefox add-ons,
 /// KMZ and 3MF. Enter opens them in their app; "Open as archive" looks inside.
 const ZIP_INSIDE: [&str; 36] = [
-    "docx", "docm", "dotx", "dotm", "xlsx", "xlsm", "xltx", "xltm", "pptx", "pptm", "potx", "potm", "odt", "ods", "odp", "odg", "ott", "ots", "otp", "jar", "war", "ear", "apk", "aab", "nupkg", "vsix",
-    "whl", "epub", "msix", "msixbundle", "appx", "appxbundle", "xpi", "kmz", "3mf", "ipa",
+    "docx",
+    "docm",
+    "dotx",
+    "dotm",
+    "xlsx",
+    "xlsm",
+    "xltx",
+    "xltm",
+    "pptx",
+    "pptm",
+    "potx",
+    "potm",
+    "odt",
+    "ods",
+    "odp",
+    "odg",
+    "ott",
+    "ots",
+    "otp",
+    "jar",
+    "war",
+    "ear",
+    "apk",
+    "aab",
+    "nupkg",
+    "vsix",
+    "whl",
+    "epub",
+    "msix",
+    "msixbundle",
+    "appx",
+    "appxbundle",
+    "xpi",
+    "kmz",
+    "3mf",
+    "ipa",
 ];
 
 impl Format {
@@ -104,7 +138,9 @@ impl Format {
 
     /// What Enter opens like a folder, by the name.
     pub fn of(name: &str) -> Option<Format> {
-        Format::claimed(name).filter(|&(_, claim)| claim == Claim::Browse).map(|(format, _)| format)
+        Format::claimed(name)
+            .filter(|&(_, claim)| claim == Claim::Browse)
+            .map(|(format, _)| format)
     }
 
     /// What a file is, by its first bytes, whatever it's called. A compressed stream is taken for a
@@ -203,13 +239,20 @@ impl Source {
     /// Stop through `scan`). The format comes back corrected by the file's first bytes: a ".zip" that's
     /// a 7z, a ".gz" that holds a tar. With `password`, password-protected entries (and a 7z's or RAR's
     /// encrypted list of entries) are read with it, and aren't marked as locked.
-    pub fn open(path: &Path, format: Format, scan: &Scan, password: Option<&str>) -> Result<(Source, Vec<Item>, Format), Failure> {
+    pub fn open(
+        path: &Path,
+        format: Format,
+        scan: &Scan,
+        password: Option<&str>,
+    ) -> Result<(Source, Vec<Item>, Format), Failure> {
         let format = match File::open(path).and_then(|f| {
             let mut head = Vec::with_capacity(4096);
             f.take(4096).read_to_end(&mut head).map(|_| head)
         }) {
             Ok(head) => match Format::detect(&head) {
-                Some(found @ (Format::Zip | Format::SevenZ | Format::Cab | Format::Rar)) if format == Format::Image => found,
+                Some(found @ (Format::Zip | Format::SevenZ | Format::Cab | Format::Rar)) if format == Format::Image => {
+                    found
+                }
                 // What 7-Zip was asked to read stays its own: a disc's or a program's first bytes say little.
                 _ if format == Format::Image => format,
                 Some(found @ (Format::Zip | Format::SevenZ | Format::Cab | Format::Msi | Format::Rar)) => found,
@@ -223,10 +266,16 @@ impl Source {
             Format::SevenZ => open_7z(path, password).map(|(s, items)| (s, items, format)),
             Format::Cab => open_cab(path).map(|(s, items)| (s, items, format)),
             Format::Msi => msi::open(path, MAX_ENTRIES).map(|(s, items)| (Source::Msi(Box::new(s)), items, format)),
-            Format::Rar => rar::open(path, MAX_ENTRIES, password).map(|(s, items)| (Source::Rar(Box::new(s)), items, format)),
-            Format::Image => super::image::open(path, MAX_ENTRIES).map(|(s, items)| (Source::Image(Box::new(s)), items, format)),
+            Format::Rar => {
+                rar::open(path, MAX_ENTRIES, password).map(|(s, items)| (Source::Rar(Box::new(s)), items, format))
+            }
+            Format::Image => {
+                super::image::open(path, MAX_ENTRIES).map(|(s, items)| (Source::Image(Box::new(s)), items, format))
+            }
             Format::Tar(_) | Format::Single(_) => {
-                let kind = stream::kind_of(path).ok_or_else(|| Failure::Damaged("it isn't a tar archive or a compressed file Glint reads".into()))?;
+                let kind = stream::kind_of(path).ok_or_else(|| {
+                    Failure::Damaged("it isn't a tar archive or a compressed file Glint reads".into())
+                })?;
                 let (source, items) = StreamSource::open(path, kind, scan, MAX_ENTRIES)?;
                 let format = match kind {
                     Kind::Tar(codec) => Format::Tar(codec),
@@ -242,9 +291,18 @@ impl Source {
     pub fn cost(&self, item: ItemIndex, size: u64) -> u64 {
         match self {
             Source::Zip(_) => size,
-            Source::SevenZ(s) => s.place.get(item).copied().flatten().map_or(size, |(_, before)| before.saturating_add(size)),
+            Source::SevenZ(s) => s
+                .place
+                .get(item)
+                .copied()
+                .flatten()
+                .map_or(size, |(_, before)| before.saturating_add(size)),
             Source::Stream(s) => s.cost(item, size),
-            Source::Cab(c) => c.cabinet.files.get(item).map_or(size, |f| f.offset.saturating_add(size)),
+            Source::Cab(c) => c
+                .cabinet
+                .files
+                .get(item)
+                .map_or(size, |f| f.offset.saturating_add(size)),
             Source::Msi(m) => m.cost(item, size),
             Source::Rar(r) => r.cost(item, size),
             Source::Image(i) => i.cost(item, size),
@@ -275,7 +333,12 @@ impl Source {
                 None => 1,
             },
             Source::Stream(s) => s.ratio(),
-            Source::Cab(c) => c.cabinet.files.get(item).and_then(|f| c.cabinet.folders.get(f.folder)).map_or(1, |f| f.unpacked / f.packed.max(1)),
+            Source::Cab(c) => c
+                .cabinet
+                .files
+                .get(item)
+                .and_then(|f| c.cabinet.folders.get(f.folder))
+                .map_or(1, |f| f.unpacked / f.packed.max(1)),
             Source::Msi(m) => m.ratio(item),
             Source::Rar(r) => r.ratio(),
             Source::Image(_) => 1,
@@ -286,7 +349,12 @@ impl Source {
     pub fn encrypted(&self, item: ItemIndex) -> bool {
         match self {
             Source::Zip(z) => z.meta.entry(item).is_ok_and(|e| e.encrypted()),
-            Source::SevenZ(s) => s.place.get(item).copied().flatten().is_some_and(|(block, _)| s.blocks[block].encrypted),
+            Source::SevenZ(s) => s
+                .place
+                .get(item)
+                .copied()
+                .flatten()
+                .is_some_and(|(block, _)| s.blocks[block].encrypted),
             Source::Rar(r) => r.encrypted(item),
             _ => false,
         }
@@ -297,7 +365,12 @@ impl Source {
     pub fn problem(&self, item: ItemIndex) -> Option<Failure> {
         match self {
             Source::Zip(z) => z.problem(item),
-            Source::SevenZ(s) => s.place.get(item).copied().flatten().and_then(|(block, _)| s.block_problem(block)),
+            Source::SevenZ(s) => s
+                .place
+                .get(item)
+                .copied()
+                .flatten()
+                .and_then(|(block, _)| s.block_problem(block)),
             Source::Stream(s) => s.problem(item),
             Source::Cab(c) => c.cabinet.files.get(item).and_then(|f| f.problem.clone()),
             Source::Msi(m) => m.problem(item),
@@ -311,7 +384,13 @@ impl Source {
     /// block has to be read through). `each` gets each one's reader, which yields its bytes and
     /// fails at the end if they don't match the archive's checksum; returning false stops. Returns
     /// a failure for each item `each` didn't get to (or that failed before it could be read).
-    pub fn read_each(&self, file: &Path, items: &[ItemIndex], each: &mut dyn FnMut(ItemIndex, &mut dyn Read) -> bool, skipped: &mut dyn FnMut(u64) -> bool) -> Vec<(ItemIndex, Failure)> {
+    pub fn read_each(
+        &self,
+        file: &Path,
+        items: &[ItemIndex],
+        each: &mut dyn FnMut(ItemIndex, &mut dyn Read) -> bool,
+        skipped: &mut dyn FnMut(u64) -> bool,
+    ) -> Vec<(ItemIndex, Failure)> {
         match self {
             Source::Zip(z) => z.read_each(file, items, each),
             Source::SevenZ(s) => s.read_each(file, items, each, skipped),
@@ -356,7 +435,13 @@ impl ZipTail {
             more.extend_from_slice(&tail);
             tail = more;
         }
-        Ok(ZipTail { file, len, start: len - want, tail, pos: 0 })
+        Ok(ZipTail {
+            file,
+            len,
+            start: len - want,
+            tail,
+            pos: 0,
+        })
     }
 
     /// The bytes of the file from `at`, if they're in memory.
@@ -464,7 +549,9 @@ fn open_zip(path: &Path, password: Option<&str>) -> Result<(Source, Vec<Item>), 
             let extra_len = u16::from_le_bytes([header[30], header[31]]) as usize;
             tail.bytes_at(data.central_header_start + 46 + name_len as u64, extra_len)
         });
-        let modified = extra.and_then(precise_time).unwrap_or_else(|| entry.last_modified().map_or(0, |t| zone.unix_ms(&t)));
+        let modified = extra
+            .and_then(precise_time)
+            .unwrap_or_else(|| entry.last_modified().map_or(0, |t| zone.unix_ms(&t)));
         let mut attrs = match entry.system() {
             // DOS attributes in the low byte, as Windows and most zip tools write them.
             zip::System::Dos => entry.external_attributes() & 0xFF,
@@ -472,18 +559,38 @@ fn open_zip(path: &Path, password: Option<&str>) -> Result<(Source, Vec<Item>), 
         };
         if entry.encrypted() && password.is_none() {
             attrs |= ENCRYPTED;
-        } else if zip_problem(false, entry.compression()).is_some() || (entry.encrypted() && is_zstd(entry.compression())) {
+        } else if zip_problem(false, entry.compression()).is_some()
+            || (entry.encrypted() && is_zstd(entry.compression()))
+        {
             attrs |= UNREADABLE;
         }
         let dir = entry.is_dir();
         if !dir && entry.compressed_size() > 0 {
-            spans.push((data.header_start, data.header_start.saturating_add(30 + entry.name_raw().len() as u64).saturating_add(entry.compressed_size())));
+            spans.push((
+                data.header_start,
+                data.header_start
+                    .saturating_add(30 + entry.name_raw().len() as u64)
+                    .saturating_add(entry.compressed_size()),
+            ));
         }
-        items.push(Item { path: name, dir, size: if dir { 0 } else { entry.size() }, modified, attrs });
+        items.push(Item {
+            path: name,
+            dir,
+            size: if dir { 0 } else { entry.size() },
+            modified,
+            attrs,
+        });
     }
     spans.sort_unstable();
     let overlapping = spans.windows(2).any(|w| w[1].0 < w[0].1);
-    Ok((Source::Zip(ZipSource { meta, overlapping, password: password.map(str::to_string) }), items))
+    Ok((
+        Source::Zip(ZipSource {
+            meta,
+            overlapping,
+            password: password.map(str::to_string),
+        }),
+        items,
+    ))
 }
 
 fn zip_failure(e: zip::result::ZipError) -> Failure {
@@ -491,12 +598,16 @@ fn zip_failure(e: zip::result::ZipError) -> Failure {
     match e {
         ZipError::Io(e) => Failure::from(e),
         ZipError::CompressionMethodNotSupported(n) => Failure::Unsupported(zip_method_name(n)),
-        ZipError::UnsupportedArchive(what) if what.contains("multi-disk") => Failure::Unreadable("it's split into several files (a multi-volume zip)".into()),
+        ZipError::UnsupportedArchive(what) if what.contains("multi-disk") => {
+            Failure::Unreadable("it's split into several files (a multi-volume zip)".into())
+        }
         ZipError::UnsupportedArchive(what) if what == ZipError::PASSWORD_REQUIRED => Failure::Encrypted,
         ZipError::UnsupportedArchive(what) => Failure::Unreadable(what.to_string()),
         ZipError::InvalidPassword => Failure::WrongPassword(String::new()),
         // No end-of-directory record: cut short, or not a zip at all.
-        ZipError::InvalidArchive(what) if what.contains("EOCD") => Failure::Damaged("its list of files, at the end of the file, is missing (is it complete, and is it a zip file?)".into()),
+        ZipError::InvalidArchive(what) if what.contains("EOCD") => Failure::Damaged(
+            "its list of files, at the end of the file, is missing (is it complete, and is it a zip file?)".into(),
+        ),
         other => Failure::Damaged(other.to_string()),
     }
 }
@@ -516,7 +627,7 @@ pub(super) fn zip_name(raw: &[u8], utf8: bool) -> String {
 
 #[cfg(windows)]
 fn oem_name(raw: &[u8]) -> String {
-    use windows::Win32::Globalization::{MultiByteToWideChar, CP_OEMCP, MULTI_BYTE_TO_WIDE_CHAR_FLAGS};
+    use windows::Win32::Globalization::{CP_OEMCP, MULTI_BYTE_TO_WIDE_CHAR_FLAGS, MultiByteToWideChar};
     let flags = MULTI_BYTE_TO_WIDE_CHAR_FLAGS(0);
     let len = unsafe { MultiByteToWideChar(CP_OEMCP, flags, raw, None) };
     if len <= 0 {
@@ -608,10 +719,20 @@ fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
 fn local_offset_ms(t: &zip::DateTime) -> i64 {
     use windows::Win32::Foundation::{FILETIME, SYSTEMTIME};
     use windows::Win32::System::Time::{SystemTimeToFileTime, TzSpecificLocalTimeToSystemTime};
-    let local = SYSTEMTIME { wYear: t.year(), wMonth: t.month() as u16, wDay: t.day() as u16, wHour: t.hour() as u16, ..Default::default() };
+    let local = SYSTEMTIME {
+        wYear: t.year(),
+        wMonth: t.month() as u16,
+        wDay: t.day() as u16,
+        wHour: t.hour() as u16,
+        ..Default::default()
+    };
     let mut utc = SYSTEMTIME::default();
     let (mut a, mut b) = (FILETIME::default(), FILETIME::default());
-    let converted = unsafe { TzSpecificLocalTimeToSystemTime(None, &local, &mut utc).is_ok() && SystemTimeToFileTime(&local, &mut a).is_ok() && SystemTimeToFileTime(&utc, &mut b).is_ok() };
+    let converted = unsafe {
+        TzSpecificLocalTimeToSystemTime(None, &local, &mut utc).is_ok()
+            && SystemTimeToFileTime(&local, &mut a).is_ok()
+            && SystemTimeToFileTime(&utc, &mut b).is_ok()
+    };
     if !converted {
         return 0;
     }
@@ -637,7 +758,12 @@ impl ZipSource {
         zip_problem(entry.encrypted() && self.password.is_none(), entry.compression())
     }
 
-    fn read_each(&self, file: &Path, items: &[ItemIndex], each: &mut dyn FnMut(ItemIndex, &mut dyn Read) -> bool) -> Vec<(ItemIndex, Failure)> {
+    fn read_each(
+        &self,
+        file: &Path,
+        items: &[ItemIndex],
+        each: &mut dyn FnMut(ItemIndex, &mut dyn Read) -> bool,
+    ) -> Vec<(ItemIndex, Failure)> {
         let mut failed = Vec::new();
         let reader = match File::open(file) {
             Ok(f) => BufReader::with_capacity(256 << 10, f),
@@ -660,7 +786,10 @@ impl ZipSource {
                 continue;
             }
             let zstd = self.meta.entry(item).is_ok_and(|e| is_zstd(e.compression()));
-            let password = self.password.as_deref().filter(|_| self.meta.entry(item).is_ok_and(|e| e.encrypted()));
+            let password = self
+                .password
+                .as_deref()
+                .filter(|_| self.meta.entry(item).is_ok_and(|e| e.encrypted()));
             let read = if zstd {
                 // The stored bytes, decoded here, then checked against the entry's CRC32.
                 zip.by_index_raw(item).map(|raw| {
@@ -668,7 +797,8 @@ impl ZipSource {
                     stopped = !each(item, &mut Crc32Checked::new(Zstd::new(BufReader::new(raw)), crc));
                 })
             } else if let Some(password) = password {
-                zip.by_index_decrypt(item, password.as_bytes()).map(|mut entry| stopped = !each(item, &mut entry))
+                zip.by_index_decrypt(item, password.as_bytes())
+                    .map(|mut entry| stopped = !each(item, &mut entry))
             } else {
                 zip.by_index(item).map(|mut entry| stopped = !each(item, &mut entry))
             };
@@ -742,7 +872,11 @@ fn open_7z(path: &Path, password: Option<&str>) -> Result<(Source, Vec<Item>), F
     reader.seek(SeekFrom::Start(0))?;
     let archive = SevenZ::read(&mut reader, &password.map_or_else(Password::empty, Password::from)).map_err(|e| {
         // A wrong password unpacks the list of entries to noise, which fails however it fails.
-        if encrypted_list { Failure::WrongPassword(String::new()) } else { sevenz_failure(e) }
+        if encrypted_list {
+            Failure::WrongPassword(String::new())
+        } else {
+            sevenz_failure(e)
+        }
     })?;
     if archive.files.len() > MAX_ENTRIES {
         return Err(Failure::TooManyEntries(archive.files.len()));
@@ -756,9 +890,16 @@ fn open_7z(path: &Path, password: Option<&str>) -> Result<(Source, Vec<Item>), F
         .enumerate()
         .map(|(b, block)| {
             let start = firsts.get(b).and_then(|&p| offsets.get(p)).copied().unwrap_or(0);
-            let end = firsts.get(b + 1).and_then(|&p| offsets.get(p)).copied().unwrap_or(packed_total);
+            let end = firsts
+                .get(b + 1)
+                .and_then(|&p| offsets.get(p))
+                .copied()
+                .unwrap_or(packed_total);
             let here = decoded_here(block);
-            let encrypted = block.coders.iter().any(|c| c.encoder_method_id() == EncoderMethod::ID_AES256_SHA256);
+            let encrypted = block
+                .coders
+                .iter()
+                .any(|c| c.encoder_method_id() == EncoderMethod::ID_AES256_SHA256);
             let problem = if here {
                 None
             } else {
@@ -769,7 +910,13 @@ fn open_7z(path: &Path, password: Option<&str>) -> Result<(Source, Vec<Item>), F
                     .find(|&id| id != EncoderMethod::ID_AES256_SHA256 && !sevenz_supported(id))
                     .map(|id| Failure::Unsupported(sevenz_method_name(id)))
             };
-            BlockInfo { unpacked: block.get_unpack_size(), packed: end.saturating_sub(start), encrypted, problem, here }
+            BlockInfo {
+                unpacked: block.get_unpack_size(),
+                packed: end.saturating_sub(start),
+                encrypted,
+                problem,
+                here,
+            }
         })
         .collect();
     // Where each entry sits in its block: everything before it there is decompressed to reach it.
@@ -790,7 +937,11 @@ fn open_7z(path: &Path, password: Option<&str>) -> Result<(Source, Vec<Item>), F
         .iter()
         .enumerate()
         .map(|(i, f)| {
-            let mut attrs = if f.has_windows_attributes { f.windows_attributes & 0xFF } else { 0 };
+            let mut attrs = if f.has_windows_attributes {
+                f.windows_attributes & 0xFF
+            } else {
+                0
+            };
             if let Some((b, _)) = place[i] {
                 if blocks[b].encrypted && password.is_none() {
                     attrs |= ENCRYPTED;
@@ -798,12 +949,30 @@ fn open_7z(path: &Path, password: Option<&str>) -> Result<(Source, Vec<Item>), F
                     attrs |= UNREADABLE;
                 }
             }
-            let modified = if f.has_last_modified_date { filetime_ms(u64::from(f.last_modified_date)).unwrap_or(0) } else { 0 };
+            let modified = if f.has_last_modified_date {
+                filetime_ms(u64::from(f.last_modified_date)).unwrap_or(0)
+            } else {
+                0
+            };
             let path = if f.is_anti_item { String::new() } else { f.name.clone() };
-            Item { path, dir: f.is_directory, size: if f.is_directory { 0 } else { f.size }, modified, attrs }
+            Item {
+                path,
+                dir: f.is_directory,
+                size: if f.is_directory { 0 } else { f.size },
+                modified,
+                attrs,
+            }
         })
         .collect();
-    Ok((Source::SevenZ(Box::new(SevenZSource { archive, place, blocks, password: password.map(str::to_string) })), items))
+    Ok((
+        Source::SevenZ(Box::new(SevenZSource {
+            archive,
+            place,
+            blocks,
+            password: password.map(str::to_string),
+        })),
+        items,
+    ))
 }
 
 fn sevenz_failure(e: sevenz_rust2::Error) -> Failure {
@@ -816,7 +985,9 @@ fn sevenz_failure(e: sevenz_rust2::Error) -> Failure {
         Error::ChecksumVerificationFailed => Failure::Damaged("a checksum doesn't match".into()),
         Error::NextHeaderCrcMismatch => Failure::Damaged("the list of files doesn't match its checksum".into()),
         Error::BadSignature(_) => Failure::Damaged("it isn't a 7z archive".into()),
-        Error::UnsupportedVersion { major, minor } => Failure::Unreadable(format!("it's a 7z in format version {major}.{minor}")),
+        Error::UnsupportedVersion { major, minor } => {
+            Failure::Unreadable(format!("it's a 7z in format version {major}.{minor}"))
+        }
         Error::MaxMemLimited { .. } => Failure::Bomb("it needs more memory to unpack than allowed".into()),
         other => Failure::Damaged(other.to_string()),
     }
@@ -830,7 +1001,9 @@ fn check_7z_header(reader: &mut (impl Read + Seek), password: bool) -> Result<bo
     let len = reader.seek(SeekFrom::End(0))?;
     reader.seek(SeekFrom::Start(0))?;
     let mut start = [0u8; 32];
-    reader.read_exact(&mut start).map_err(|_| Failure::Damaged("it ends before its header".into()))?;
+    reader
+        .read_exact(&mut start)
+        .map_err(|_| Failure::Damaged("it ends before its header".into()))?;
     if &start[..6] != b"7z\xBC\xAF\x27\x1C" {
         return Err(Failure::Damaged("it isn't a 7z archive".into()));
     }
@@ -840,8 +1013,14 @@ fn check_7z_header(reader: &mut (impl Read + Seek), password: bool) -> Result<bo
         // An empty archive, or one still being written: sevenz-rust2 looks for the header itself.
         return Ok(false);
     }
-    let at = offset.checked_add(32).filter(|&at| at.checked_add(size).is_some_and(|end| end <= len));
-    let Some(at) = at else { return Err(Failure::Damaged("it ends before its list of files (is it complete?)".into())) };
+    let at = offset
+        .checked_add(32)
+        .filter(|&at| at.checked_add(size).is_some_and(|end| end <= len));
+    let Some(at) = at else {
+        return Err(Failure::Damaged(
+            "it ends before its list of files (is it complete?)".into(),
+        ));
+    };
     if size > MAX_7Z_HEADER {
         return Err(Failure::Bomb(format!("its list of files is {size} bytes")));
     }
@@ -852,12 +1031,16 @@ fn check_7z_header(reader: &mut (impl Read + Seek), password: bool) -> Result<bo
     if header.first() != Some(&0x17) {
         return Ok(false);
     }
-    let info = encoded_header_info(&header[1..]).ok_or_else(|| Failure::Damaged("its list of files can't be read".into()))?;
+    let info =
+        encoded_header_info(&header[1..]).ok_or_else(|| Failure::Damaged("its list of files can't be read".into()))?;
     if info.encrypted && !password {
         return Err(Failure::EncryptedList(String::new()));
     }
     if info.largest > MAX_7Z_HEADER {
-        return Err(Failure::Bomb(format!("its list of files unpacks to {} bytes", info.largest)));
+        return Err(Failure::Bomb(format!(
+            "its list of files unpacks to {} bytes",
+            info.largest
+        )));
     }
     Ok(info.encrypted)
 }
@@ -871,7 +1054,10 @@ struct EncodedHeader {
 /// and whether it's encrypted. None if it's malformed.
 fn encoded_header_info(bytes: &[u8]) -> Option<EncodedHeader> {
     let mut r = Bytes { bytes, at: 0 };
-    let mut info = EncodedHeader { largest: 0, encrypted: false };
+    let mut info = EncodedHeader {
+        largest: 0,
+        encrypted: false,
+    };
     let mut outs_per_folder = Vec::new();
     loop {
         match r.number()? {
@@ -913,7 +1099,11 @@ fn encoded_header_info(bytes: &[u8]) -> Option<EncodedHeader> {
                         if id == EncoderMethod::ID_AES256_SHA256 {
                             info.encrypted = true;
                         }
-                        let (i, o) = if main & 0x10 != 0 { (r.count()?, r.count()?) } else { (1, 1) };
+                        let (i, o) = if main & 0x10 != 0 {
+                            (r.count()?, r.count()?)
+                        } else {
+                            (1, 1)
+                        };
                         ins = ins.checked_add(i)?;
                         outs = outs.checked_add(o)?;
                         if main & 0x20 != 0 {
@@ -1014,10 +1204,20 @@ impl SevenZSource {
     /// What keeps `block` from being read: its encryption, with no password, or a method.
     fn block_problem(&self, block: usize) -> Option<Failure> {
         let b = &self.blocks[block];
-        if b.encrypted && self.password.is_none() { Some(Failure::Encrypted) } else { b.problem.clone() }
+        if b.encrypted && self.password.is_none() {
+            Some(Failure::Encrypted)
+        } else {
+            b.problem.clone()
+        }
     }
 
-    fn read_each(&self, file: &Path, items: &[ItemIndex], each: &mut dyn FnMut(ItemIndex, &mut dyn Read) -> bool, skipped: &mut dyn FnMut(u64) -> bool) -> Vec<(ItemIndex, Failure)> {
+    fn read_each(
+        &self,
+        file: &Path,
+        items: &[ItemIndex],
+        each: &mut dyn FnMut(ItemIndex, &mut dyn Read) -> bool,
+        skipped: &mut dyn FnMut(u64) -> bool,
+    ) -> Vec<(ItemIndex, Failure)> {
         let mut failed = Vec::new();
         let mut by_block: BTreeMap<usize, Vec<ItemIndex>> = BTreeMap::new();
         for &item in items {
@@ -1070,7 +1270,10 @@ impl SevenZSource {
                     }
                 } else {
                     // Read through what's not wanted: what comes after it in the block depends on it.
-                    let mut sink = Counted { skipped: &mut *skipped, stop: false };
+                    let mut sink = Counted {
+                        skipped: &mut *skipped,
+                        stop: false,
+                    };
                     io::copy(&mut reader.take(entry.size), &mut sink)?;
                     if sink.stop {
                         stopped = true;
@@ -1086,10 +1289,24 @@ impl SevenZSource {
             };
             if let Err(e) = decoded {
                 // A wrong password decrypts to noise, which fails however it fails.
-                let failure = if self.blocks[block].encrypted { Failure::WrongPassword(String::new()) } else { sevenz_failure(e) };
-                failed.extend(wanted.iter().filter(|i| !done.contains(i)).map(|&i| (i, failure.clone())));
+                let failure = if self.blocks[block].encrypted {
+                    Failure::WrongPassword(String::new())
+                } else {
+                    sevenz_failure(e)
+                };
+                failed.extend(
+                    wanted
+                        .iter()
+                        .filter(|i| !done.contains(i))
+                        .map(|&i| (i, failure.clone())),
+                );
             } else {
-                failed.extend(wanted.iter().filter(|i| !done.contains(i)).map(|&i| (i, Failure::Cancelled)));
+                failed.extend(
+                    wanted
+                        .iter()
+                        .filter(|i| !done.contains(i))
+                        .map(|&i| (i, Failure::Cancelled)),
+                );
             }
         }
         failed
@@ -1100,11 +1317,30 @@ impl SevenZSource {
 /// sevenz-rust2's `for_each_entries` does: the packed stream goes through each coder in turn (none
 /// past the size the archive gives its output), and each entry is cut to its size and checked against
 /// its CRC32 once read to its end.
-fn block_entries_here<R: Read + Seek>(archive: &SevenZ, block: usize, source: &mut R, each: &mut dyn FnMut(&ArchiveEntry, &mut dyn Read) -> Result<bool, sevenz_rust2::Error>) -> Result<bool, sevenz_rust2::Error> {
+fn block_entries_here<R: Read + Seek>(
+    archive: &SevenZ,
+    block: usize,
+    source: &mut R,
+    each: &mut dyn FnMut(&ArchiveEntry, &mut dyn Read) -> Result<bool, sevenz_rust2::Error>,
+) -> Result<bool, sevenz_rust2::Error> {
     let b = &archive.blocks[block];
     let pack = archive.stream_map.block_first_pack_stream_index().get(block).copied();
-    let at = pack.and_then(|p| Some((archive.stream_map.pack_stream_offsets().get(p)?, archive.pack_sizes().get(p)?)));
-    let (offset, size) = at.and_then(|(&offset, &size)| Some((sevenz_rust2::SIGNATURE_HEADER_SIZE.checked_add(archive.pack_pos())?.checked_add(offset)?, size))).ok_or_else(|| sevenz_rust2::Error::Other("block offset out of range".into()))?;
+    let at = pack.and_then(|p| {
+        Some((
+            archive.stream_map.pack_stream_offsets().get(p)?,
+            archive.pack_sizes().get(p)?,
+        ))
+    });
+    let (offset, size) = at
+        .and_then(|(&offset, &size)| {
+            Some((
+                sevenz_rust2::SIGNATURE_HEADER_SIZE
+                    .checked_add(archive.pack_pos())?
+                    .checked_add(offset)?,
+                size,
+            ))
+        })
+        .ok_or_else(|| sevenz_rust2::Error::Other("block offset out of range".into()))?;
     source.seek(SeekFrom::Start(offset))?;
     let mut reader: Box<dyn Read + '_> = Box::new(source.by_ref().take(size));
     for (index, coder) in b.ordered_coder_iter() {
@@ -1113,7 +1349,10 @@ fn block_entries_here<R: Read + Seek>(archive: &SevenZ, block: usize, source: &m
             Box::new(Fused::new(Zstd::new(BufReader::new(reader))))
         } else if id == EncoderMethod::ID_DELTA {
             // A distance of 1 to 256, stored less one.
-            Box::new(DeltaReader::new(reader, coder.properties().first().map_or(1, |&d| d as usize + 1)))
+            Box::new(DeltaReader::new(
+                reader,
+                coder.properties().first().map_or(1, |&d| d as usize + 1),
+            ))
         } else if id == EncoderMethod::ID_BCJ_X86 {
             Box::new(BcjReader::new_x86(reader, 0))
         } else if id == EncoderMethod::ID_BCJ_ARM {
@@ -1135,9 +1374,17 @@ fn block_entries_here<R: Read + Seek>(archive: &SevenZ, block: usize, source: &m
         };
         reader = Box::new(reader.take(b.get_unpack_size_at_index(index)));
     }
-    let first = archive.stream_map.block_first_file_index.get(block).copied().unwrap_or(0);
+    let first = archive
+        .stream_map
+        .block_first_file_index
+        .get(block)
+        .copied()
+        .unwrap_or(0);
     let count = BlockDecoder::new(1, block, archive, &Password::empty(), &mut io::Cursor::new([0u8; 0])).entry_count();
-    let files = archive.files.get(first..first.saturating_add(count)).ok_or_else(|| sevenz_rust2::Error::Other("block entries out of range".into()))?;
+    let files = archive
+        .files
+        .get(first..first.saturating_add(count))
+        .ok_or_else(|| sevenz_rust2::Error::Other("block entries out of range".into()))?;
     for file in files {
         if !(file.has_stream && file.size > 0) {
             if !each(file, &mut io::empty())? {
@@ -1146,7 +1393,11 @@ fn block_entries_here<R: Read + Seek>(archive: &SevenZ, block: usize, source: &m
             continue;
         }
         // A block of one file may keep that file's CRC as the block's own.
-        let crc = if file.has_crc { Some(file.crc) } else { (b.has_crc && count == 1).then_some(b.crc) };
+        let crc = if file.has_crc {
+            Some(file.crc)
+        } else {
+            (b.has_crc && count == 1).then_some(b.crc)
+        };
         let mut entry = (&mut reader).take(file.size);
         let go = match crc {
             Some(crc) => each(file, &mut Crc32Checked::new(&mut entry, crc as u32))?,
@@ -1175,7 +1426,13 @@ fn open_cab(path: &Path) -> Result<(Source, Vec<Item>), Failure> {
 
 impl CabSource {
     /// Folder by folder, each read once from its start for what's wanted from it, in order.
-    fn read_each(&self, file: &Path, items: &[ItemIndex], each: &mut dyn FnMut(ItemIndex, &mut dyn Read) -> bool, skipped: &mut dyn FnMut(u64) -> bool) -> Vec<(ItemIndex, Failure)> {
+    fn read_each(
+        &self,
+        file: &Path,
+        items: &[ItemIndex],
+        each: &mut dyn FnMut(ItemIndex, &mut dyn Read) -> bool,
+        skipped: &mut dyn FnMut(u64) -> bool,
+    ) -> Vec<(ItemIndex, Failure)> {
         let mut failed = Vec::new();
         let mut by_folder: BTreeMap<usize, Vec<(u64, u64, ItemIndex)>> = BTreeMap::new();
         for &item in items {
@@ -1189,7 +1446,10 @@ impl CabSource {
                             failed.push((item, Failure::Cancelled));
                         }
                     }
-                    None => by_folder.entry(f.folder).or_default().push((f.offset, f.item.size, item)),
+                    None => by_folder
+                        .entry(f.folder)
+                        .or_default()
+                        .push((f.offset, f.item.size, item)),
                 },
             }
         }
@@ -1197,7 +1457,8 @@ impl CabSource {
         for (folder, mut wanted) in by_folder {
             wanted.sort_unstable();
             while !wanted.is_empty() && !stopped {
-                let opened = File::open(file).and_then(|mut f| f.seek(SeekFrom::Start(self.cabinet.data_at(folder))).map(|_| f));
+                let opened =
+                    File::open(file).and_then(|mut f| f.seek(SeekFrom::Start(self.cabinet.data_at(folder))).map(|_| f));
                 let source = match opened {
                     Ok(f) => BufReader::with_capacity(256 << 10, f),
                     Err(e) => {
@@ -1244,7 +1505,10 @@ mod tests {
 
     #[test]
     fn reads_7z_numbers() {
-        let mut r = Bytes { bytes: &[0x05, 0x80, 0xFF, 0xC1, 0x02, 0x03, 0xFF, 1, 2, 3, 4, 5, 6, 7, 8], at: 0 };
+        let mut r = Bytes {
+            bytes: &[0x05, 0x80, 0xFF, 0xC1, 0x02, 0x03, 0xFF, 1, 2, 3, 4, 5, 6, 7, 8],
+            at: 0,
+        };
         assert_eq!(r.number(), Some(5));
         assert_eq!(r.number(), Some(0xFF));
         assert_eq!(r.number(), Some(0x01_0302));
@@ -1256,20 +1520,26 @@ mod tests {
     fn finds_how_big_an_encoded_header_unpacks() {
         // Pack info (pos 0, 1 stream, size 10), one folder with LZMA, unpacked size 300, CRC.
         let mut header = vec![0x06, 0x00, 0x01, 0x09, 0x0A, 0x00];
-        header.extend([0x07, 0x0B, 0x01, 0x00, 0x01, 0x23, 0x03, 0x01, 0x01, 0x05, 0x5D, 0x00, 0x10, 0x00, 0x00]);
+        header.extend([
+            0x07, 0x0B, 0x01, 0x00, 0x01, 0x23, 0x03, 0x01, 0x01, 0x05, 0x5D, 0x00, 0x10, 0x00, 0x00,
+        ]);
         header.extend([0x0C, 0x81, 0x2C, 0x0A, 0x01, 0xAA, 0xBB, 0xCC, 0xDD, 0x00, 0x00]);
         let info = encoded_header_info(&header).unwrap();
         assert_eq!((info.largest, info.encrypted), (300, false));
         // The same with AES in front of LZMA (two coders, one bind pair).
         let mut aes = vec![0x06, 0x00, 0x01, 0x09, 0x0A, 0x00];
-        aes.extend([0x07, 0x0B, 0x01, 0x00, 0x02, 0x24, 0x06, 0xF1, 0x07, 0x01, 0x01, 0x00, 0x23, 0x03, 0x01, 0x01, 0x05, 0x5D, 0x00, 0x10, 0x00, 0x00, 0x01, 0x00]);
+        aes.extend([
+            0x07, 0x0B, 0x01, 0x00, 0x02, 0x24, 0x06, 0xF1, 0x07, 0x01, 0x01, 0x00, 0x23, 0x03, 0x01, 0x01, 0x05, 0x5D,
+            0x00, 0x10, 0x00, 0x00, 0x01, 0x00,
+        ]);
         aes.extend([0x0C, 0x20, 0x81, 0x2C, 0x00, 0x00]);
         let info = encoded_header_info(&aes).unwrap();
         assert_eq!((info.largest, info.encrypted), (300, true));
         // As sevenz-rust2 writes it: substreams info (a CRC) after the sizes.
         let written = [
-            0x06, 0x1d, 0x01, 0x09, 0x69, 0x0a, 0x01, 0xe6, 0x3d, 0xc5, 0x79, 0x00, 0x07, 0x0b, 0x01, 0x00, 0x01, 0x23, 0x03, 0x01, 0x01, 0x05, 0x5d, 0x00, 0x00, 0x80, 0x00, 0x0c, 0x80, 0x9c, 0x00, 0x08, 0x0a, 0x01,
-            0xda, 0x88, 0xa1, 0x05, 0x00, 0x00,
+            0x06, 0x1d, 0x01, 0x09, 0x69, 0x0a, 0x01, 0xe6, 0x3d, 0xc5, 0x79, 0x00, 0x07, 0x0b, 0x01, 0x00, 0x01, 0x23,
+            0x03, 0x01, 0x01, 0x05, 0x5d, 0x00, 0x00, 0x80, 0x00, 0x0c, 0x80, 0x9c, 0x00, 0x08, 0x0a, 0x01, 0xda, 0x88,
+            0xa1, 0x05, 0x00, 0x00,
         ];
         let info = encoded_header_info(&written).unwrap();
         assert_eq!((info.largest, info.encrypted), (156, false));
@@ -1305,10 +1575,21 @@ mod tests {
     #[test]
     #[allow(deprecated)]
     fn names_unreadable_methods() {
-        assert!(matches!(zip_problem(true, CompressionMethod::Stored), Some(Failure::Encrypted)));
-        assert!(zip_problem(false, CompressionMethod::ZSTD).is_none(), "Glint decodes Zstandard itself");
-        assert!(matches!(zip_problem(false, CompressionMethod::Unsupported(94)), Some(Failure::Unsupported(m)) if m == "MP3"));
-        assert!(matches!(zip_problem(false, CompressionMethod::AES), Some(Failure::Encrypted)));
+        assert!(matches!(
+            zip_problem(true, CompressionMethod::Stored),
+            Some(Failure::Encrypted)
+        ));
+        assert!(
+            zip_problem(false, CompressionMethod::ZSTD).is_none(),
+            "Glint decodes Zstandard itself"
+        );
+        assert!(
+            matches!(zip_problem(false, CompressionMethod::Unsupported(94)), Some(Failure::Unsupported(m)) if m == "MP3")
+        );
+        assert!(matches!(
+            zip_problem(false, CompressionMethod::AES),
+            Some(Failure::Encrypted)
+        ));
         assert!(zip_problem(false, CompressionMethod::LZMA).is_none());
         assert!(zip_problem(false, CompressionMethod::Deflated).is_none());
         assert!(zip_problem(false, CompressionMethod::Bzip2).is_none());

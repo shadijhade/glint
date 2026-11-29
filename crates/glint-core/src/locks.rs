@@ -48,12 +48,12 @@ mod imp {
     use std::path::{Path, PathBuf};
     use std::ptr;
     use std::time::Instant;
-    use windows::core::PWSTR;
     use windows::Win32::Foundation::{CloseHandle, ERROR_MORE_DATA, ERROR_SUCCESS, FILETIME};
     use windows::Win32::System::Threading::{
-        GetProcessTimes, OpenProcess, QueryFullProcessImageNameW, TerminateProcess, PROCESS_NAME_WIN32,
-        PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_TERMINATE,
+        GetProcessTimes, OpenProcess, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_TERMINATE,
+        QueryFullProcessImageNameW, TerminateProcess,
     };
+    use windows::core::PWSTR;
 
     const CCH_RM_SESSION_KEY: usize = 32;
     const CCH_RM_MAX_APP_NAME: usize = 255;
@@ -304,7 +304,11 @@ mod imp {
                     session.0,
                     &mut needed,
                     &mut count,
-                    if infos.is_empty() { ptr::null_mut() } else { infos.as_mut_ptr() },
+                    if infos.is_empty() {
+                        ptr::null_mut()
+                    } else {
+                        infos.as_mut_ptr()
+                    },
                     &mut reasons,
                 )
             };
@@ -395,7 +399,8 @@ mod imp {
                 }
             }
 
-            let result = TerminateProcess(handle, 1).map_err(|e| format!("Couldn't stop process {pid}: {}", e.message()));
+            let result =
+                TerminateProcess(handle, 1).map_err(|e| format!("Couldn't stop process {pid}: {}", e.message()));
             let _ = CloseHandle(handle);
             result
         }
@@ -448,7 +453,10 @@ mod imp {
                 let _ = child.kill();
                 let _ = child.wait();
                 let _ = fs::remove_dir_all(&dir);
-                assert!(found, "Restart Manager should detect child PID {child_pid} holding locked.txt");
+                assert!(
+                    found,
+                    "Restart Manager should detect child PID {child_pid} holding locked.txt"
+                );
             } else {
                 let _ = fs::remove_dir_all(&dir);
             }

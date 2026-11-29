@@ -349,9 +349,10 @@ fn picture_or_video_from<R: std::io::Read + std::io::Seek>(source: MediaSource<R
             }
             if let Some(g) = exif.gps_info()
                 && let (Some(lat), Some(lon)) = (g.latitude_decimal(), g.longitude_decimal())
-                    && (lat != 0.0 || lon != 0.0) {
-                        out.place = Some([lat, lon]);
-                    }
+                && (lat != 0.0 || lon != 0.0)
+            {
+                out.place = Some([lat, lon]);
+            }
             // Its size as its EXIF says it (the header's is preferred, in `details`), turned as it shows.
             out.turned = get(ExifTag::Orientation)
                 .and_then(|v| v.try_as_integer())
@@ -411,9 +412,10 @@ fn picture_or_video_from<R: std::io::Read + std::io::Seek>(source: MediaSource<R
                 out.rows.push(["Camera".into(), camera.clone()]);
             }
             if let Some(g) = track.gps_info()
-                && let (Some(lat), Some(lon)) = (g.latitude_decimal(), g.longitude_decimal()) {
-                    out.place = Some([lat, lon]);
-                }
+                && let (Some(lat), Some(lon)) = (g.latitude_decimal(), g.longitude_decimal())
+            {
+                out.place = Some([lat, lon]);
+            }
         }
     }
     if let Some([lat, lon]) = out.place {
@@ -465,12 +467,12 @@ fn song(path: &str, cover: bool) -> Option<MediaDetails> {
         }
         if cover
             && let Some(picture) = tag.pictures().iter().find(|p| p.data().len() <= MAX_COVER)
-                && picture
-                    .mime_type()
-                    .is_none_or(|mime| mime.as_str().starts_with("image/"))
-                {
-                    out.cover = Some(picture.data().to_vec());
-                }
+            && picture
+                .mime_type()
+                .is_none_or(|mime| mime.as_str().starts_with("image/"))
+        {
+            out.cover = Some(picture.data().to_vec());
+        }
     }
     let props = file.properties();
     if props.duration().as_secs_f64() > 0.0 {

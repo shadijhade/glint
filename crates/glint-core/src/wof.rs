@@ -6,13 +6,13 @@
 //! file and compressed with each algorithm, so the estimate is the real algorithm's. Undo takes the
 //! compression off the files that were compressed.
 
+use crate::host::ipc::Channel;
 use serde::Serialize;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{LazyLock, Mutex};
 use std::time::Instant;
-use crate::host::ipc::Channel;
 
 static STOP: AtomicBool = AtomicBool::new(false);
 /// What each run compressed, for its Undo (by the id its report gives).
@@ -29,8 +29,11 @@ const SAMPLE_MAX: usize = 6 << 20;
 /// Kinds already compressed inside (media, archives, Office's zips, PDFs) and disk images (big, and
 /// rewritten in place while mounted): WOF would gain nothing, or undo itself.
 const PACKED: &[&str] = &[
-    "jpg", "jpeg", "jpe", "jfif", "png", "gif", "webp", "avif", "heic", "heif", "jxl", "mp4", "m4v", "mov", "mkv", "webm", "avi", "wmv", "flv", "mts", "m2ts", "3gp", "mp3", "m4a", "aac", "ogg", "opus", "flac", "wma", "zip", "7z", "rar", "gz", "tgz",
-    "bz2", "xz", "zst", "lz4", "lzma", "cab", "msi", "msix", "appx", "apk", "jar", "nupkg", "whl", "docx", "docm", "xlsx", "xlsm", "pptx", "pptm", "odt", "ods", "odp", "epub", "cbz", "cbr", "pdf", "vhd", "vhdx", "vmdk", "vdi", "qcow2", "pst", "ost",
+    "jpg", "jpeg", "jpe", "jfif", "png", "gif", "webp", "avif", "heic", "heif", "jxl", "mp4", "m4v", "mov", "mkv",
+    "webm", "avi", "wmv", "flv", "mts", "m2ts", "3gp", "mp3", "m4a", "aac", "ogg", "opus", "flac", "wma", "zip", "7z",
+    "rar", "gz", "tgz", "bz2", "xz", "zst", "lz4", "lzma", "cab", "msi", "msix", "appx", "apk", "jar", "nupkg", "whl",
+    "docx", "docm", "xlsx", "xlsm", "pptx", "pptm", "odt", "ods", "odp", "epub", "cbz", "cbr", "pdf", "vhd", "vhdx",
+    "vmdk", "vdi", "qcow2", "pst", "ost",
 ];
 
 /// WOF's algorithms, lightest first.
@@ -43,7 +46,12 @@ pub enum Algorithm {
 }
 
 impl Algorithm {
-    const ALL: [Algorithm; 4] = [Algorithm::Xpress4k, Algorithm::Xpress8k, Algorithm::Xpress16k, Algorithm::Lzx];
+    const ALL: [Algorithm; 4] = [
+        Algorithm::Xpress4k,
+        Algorithm::Xpress8k,
+        Algorithm::Xpress16k,
+        Algorithm::Lzx,
+    ];
 
     fn name(self) -> &'static str {
         match self {
@@ -132,7 +140,11 @@ pub async fn wof_measure(paths: Vec<String>) -> Result<Measure, String> {
 }
 
 /// Compresses what `paths` hold with `algorithm`, a few files at a time.
-pub async fn wof_compress(paths: Vec<String>, algorithm: Algorithm, on_progress: Channel<Progress>) -> Result<Report, String> {
+pub async fn wof_compress(
+    paths: Vec<String>,
+    algorithm: Algorithm,
+    on_progress: Channel<Progress>,
+) -> Result<Report, String> {
     STOP.store(false, Ordering::SeqCst);
     crate::fsx::blocking(move || {
         let walk = walk(&paths, &STOP, false);
@@ -162,7 +174,11 @@ pub async fn wof_decompress(paths: Vec<String>, on_progress: Channel<Progress>) 
 /// Undoes a run of `wof_compress`: its files decompressed (the ones still there).
 pub async fn wof_undo(id: u64, on_progress: Channel<Progress>) -> Result<Report, String> {
     STOP.store(false, Ordering::SeqCst);
-    let paths = UNDO.lock().unwrap_or_else(|e| e.into_inner()).remove(&id).ok_or("That's been undone already")?;
+    let paths = UNDO
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .remove(&id)
+        .ok_or("That's been undone already")?;
     crate::fsx::blocking(move || {
         let files: Vec<(PathBuf, u64)> = paths.into_iter().map(|p| (p, 0)).collect();
         Ok(apply(&files, None, &STOP, &|p| {
@@ -197,7 +213,9 @@ const ATTR_RECALL_ON_OPEN: u32 = 0x40000;
 const ATTR_RECALL_ON_DATA_ACCESS: u32 = 0x400000;
 
 fn packed(path: &Path) -> bool {
-    path.extension().map(|e| e.to_string_lossy().to_ascii_lowercase()).is_some_and(|e| PACKED.contains(&e.as_str()))
+    path.extension()
+        .map(|e| e.to_string_lossy().to_ascii_lowercase())
+        .is_some_and(|e| PACKED.contains(&e.as_str()))
 }
 
 /// Walks `paths`: the files to compress, and the ones compressed already. WOF hides its reparse point
@@ -207,7 +225,10 @@ fn packed(path: &Path) -> bool {
 fn walk(paths: &[String], stop: &AtomicBool, all: bool) -> Walk {
     use rayon::prelude::*;
     use std::os::windows::fs::MetadataExt;
-    let mut found = Walk { ntfs: !paths.is_empty(), ..Walk::default() };
+    let mut found = Walk {
+        ntfs: !paths.is_empty(),
+        ..Walk::default()
+    };
     let mut volumes: HashMap<String, bool> = HashMap::new();
     let mut stack: Vec<(PathBuf, std::fs::Metadata)> = Vec::new();
     for path in paths {
@@ -254,7 +275,16 @@ fn walk(paths: &[String], stop: &AtomicBool, all: bool) -> Walk {
             continue;
         }
         // Links, cloud placeholders, sparse, encrypted and tiny files are left alone.
-        if attrs & (ATTR_REPARSE | ATTR_SPARSE | ATTR_OFFLINE | ATTR_ENCRYPTED | ATTR_RECALL_ON_OPEN | ATTR_RECALL_ON_DATA_ACCESS) != 0 || size < SMALLEST {
+        if attrs
+            & (ATTR_REPARSE
+                | ATTR_SPARSE
+                | ATTR_OFFLINE
+                | ATTR_ENCRYPTED
+                | ATTR_RECALL_ON_OPEN
+                | ATTR_RECALL_ON_DATA_ACCESS)
+            != 0
+            || size < SMALLEST
+        {
             found.skipped += 1;
             continue;
         }
@@ -265,7 +295,13 @@ fn walk(paths: &[String], stop: &AtomicBool, all: bool) -> Walk {
             found.skipped += 1;
         }
     }
-    let asked: Vec<(PathBuf, u64, bool, bool)> = ask.into_par_iter().map(|(path, size, worth)| { let wof = wof_compressed(&path); (path, size, worth, wof) }).collect();
+    let asked: Vec<(PathBuf, u64, bool, bool)> = ask
+        .into_par_iter()
+        .map(|(path, size, worth)| {
+            let wof = wof_compressed(&path);
+            (path, size, worth, wof)
+        })
+        .collect();
     for (path, size, worth, wof) in asked {
         if wof {
             found.already += 1;
@@ -301,10 +337,20 @@ fn measure(paths: &[String], stop: &AtomicBool) -> Measure {
         estimates: Vec::new(),
         stopped: walk.stopped,
     };
-    if walk.ntfs && !walk.stopped && bytes > 0
-        && let Some(ratios) = sample_ratios(paths, &walk.candidates) {
-            measure.estimates = Algorithm::ALL.iter().zip(ratios).map(|(a, ratio)| Estimate { algorithm: a.name(), after: (bytes as f64 * ratio).round() as u64 }).collect();
-        }
+    if walk.ntfs
+        && !walk.stopped
+        && bytes > 0
+        && let Some(ratios) = sample_ratios(paths, &walk.candidates)
+    {
+        measure.estimates = Algorithm::ALL
+            .iter()
+            .zip(ratios)
+            .map(|(a, ratio)| Estimate {
+                algorithm: a.name(),
+                after: (bytes as f64 * ratio).round() as u64,
+            })
+            .collect();
+    }
     measure
 }
 
@@ -326,7 +372,9 @@ fn sample(files: &[(PathBuf, u64)]) -> Vec<u8> {
             continue;
         }
         next = running + step;
-        let Ok(mut file) = std::fs::File::open(path) else { continue };
+        let Ok(mut file) = std::fs::File::open(path) else {
+            continue;
+        };
         let last = size.saturating_sub(SLICE as u64) & !0x7FFF;
         let mut offsets = vec![0, (size / 2) & !0x7FFF, last];
         offsets.dedup();
@@ -419,7 +467,12 @@ enum Outcome {
 }
 
 /// Compresses `files` with `algorithm`, or decompresses them (None), a few at a time.
-fn apply(files: &[(PathBuf, u64)], algorithm: Option<Algorithm>, stop: &AtomicBool, progress: &(dyn Fn(Progress) + Sync)) -> Report {
+fn apply(
+    files: &[(PathBuf, u64)],
+    algorithm: Option<Algorithm>,
+    stop: &AtomicBool,
+    progress: &(dyn Fn(Progress) + Sync),
+) -> Report {
     let started = Instant::now();
     let next = AtomicUsize::new(0);
     let done = AtomicUsize::new(0);
@@ -427,42 +480,59 @@ fn apply(files: &[(PathBuf, u64)], algorithm: Option<Algorithm>, stop: &AtomicBo
     let last_sent = AtomicU64::new(0);
     let report = Mutex::new(Report::default());
     let changed: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
-    let workers = std::thread::available_parallelism().map_or(2, |n| n.get()).clamp(1, 6).min(files.len().max(1));
+    let workers = std::thread::available_parallelism()
+        .map_or(2, |n| n.get())
+        .clamp(1, 6)
+        .min(files.len().max(1));
     std::thread::scope(|scope| {
         for _ in 0..workers {
-            scope.spawn(|| loop {
-                let i = next.fetch_add(1, Ordering::SeqCst);
-                let Some((path, _)) = files.get(i) else { break };
-                if stop.load(Ordering::SeqCst) {
-                    break;
-                }
-                let outcome = compress_one(path, algorithm);
-                {
-                    let mut r = report.lock().unwrap_or_else(|e| e.into_inner());
-                    match outcome {
-                        Ok(Outcome::Changed { before, after }) => {
-                            r.done += 1;
-                            r.before += before;
-                            r.after += after;
-                            saved.fetch_add(before.abs_diff(after), Ordering::Relaxed);
-                            changed.lock().unwrap_or_else(|e| e.into_inner()).push(path.clone());
-                        }
-                        Ok(Outcome::Unchanged) => r.unchanged += 1,
-                        Err(why) => {
-                            r.failed_count += 1;
-                            if r.failed.len() < 50 {
-                                r.failed.push((path.to_string_lossy().into_owned(), why));
+            scope.spawn(|| {
+                loop {
+                    let i = next.fetch_add(1, Ordering::SeqCst);
+                    let Some((path, _)) = files.get(i) else { break };
+                    if stop.load(Ordering::SeqCst) {
+                        break;
+                    }
+                    let outcome = compress_one(path, algorithm);
+                    {
+                        let mut r = report.lock().unwrap_or_else(|e| e.into_inner());
+                        match outcome {
+                            Ok(Outcome::Changed { before, after }) => {
+                                r.done += 1;
+                                r.before += before;
+                                r.after += after;
+                                saved.fetch_add(before.abs_diff(after), Ordering::Relaxed);
+                                changed.lock().unwrap_or_else(|e| e.into_inner()).push(path.clone());
+                            }
+                            Ok(Outcome::Unchanged) => r.unchanged += 1,
+                            Err(why) => {
+                                r.failed_count += 1;
+                                if r.failed.len() < 50 {
+                                    r.failed.push((path.to_string_lossy().into_owned(), why));
+                                }
                             }
                         }
                     }
-                }
-                let n = done.fetch_add(1, Ordering::SeqCst) + 1;
-                // A few updates a second, not one per file.
-                let now = started.elapsed().as_millis() as u64;
-                let then = last_sent.load(Ordering::Relaxed);
-                if (now >= then + 100 || n == files.len()) && last_sent.compare_exchange(then, now, Ordering::Relaxed, Ordering::Relaxed).is_ok() {
-                    let current = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-                    progress(Progress { done: n, total: files.len(), current, saved: saved.load(Ordering::Relaxed) });
+                    let n = done.fetch_add(1, Ordering::SeqCst) + 1;
+                    // A few updates a second, not one per file.
+                    let now = started.elapsed().as_millis() as u64;
+                    let then = last_sent.load(Ordering::Relaxed);
+                    if (now >= then + 100 || n == files.len())
+                        && last_sent
+                            .compare_exchange(then, now, Ordering::Relaxed, Ordering::Relaxed)
+                            .is_ok()
+                    {
+                        let current = path
+                            .file_name()
+                            .map(|n| n.to_string_lossy().into_owned())
+                            .unwrap_or_default();
+                        progress(Progress {
+                            done: n,
+                            total: files.len(),
+                            current,
+                            saved: saved.load(Ordering::Relaxed),
+                        });
+                    }
                 }
             });
         }
@@ -483,18 +553,42 @@ fn apply(files: &[(PathBuf, u64)], algorithm: Option<Algorithm>, stop: &AtomicBo
 /// Its dates stay as they were.
 #[cfg(windows)]
 fn compress_one(path: &Path, algorithm: Option<Algorithm>) -> Result<Outcome, String> {
-    use windows::core::HSTRING;
     use windows::Win32::Foundation::{CloseHandle, GENERIC_READ};
-    use windows::Win32::Storage::FileSystem::{CreateFileW, WofSetFileDataLocation, FILE_FLAGS_AND_ATTRIBUTES, FILE_SHARE_READ, OPEN_EXISTING, WOF_FILE_COMPRESSION_INFO_V1, WOF_PROVIDER_FILE};
+    use windows::Win32::Storage::FileSystem::{
+        CreateFileW, FILE_FLAGS_AND_ATTRIBUTES, FILE_SHARE_READ, OPEN_EXISTING, WOF_FILE_COMPRESSION_INFO_V1,
+        WOF_PROVIDER_FILE, WofSetFileDataLocation,
+    };
     use windows::Win32::System::IO::DeviceIoControl;
+    use windows::core::HSTRING;
     const FSCTL_DELETE_EXTERNAL_BACKING: u32 = 0x0009_0314;
 
     let before = on_disk(path).ok_or_else(|| "It's gone".to_string())?;
-    let handle = unsafe { CreateFileW(&HSTRING::from(path.as_os_str()), GENERIC_READ.0, FILE_SHARE_READ, None, OPEN_EXISTING, FILE_FLAGS_AND_ATTRIBUTES(0), None) }.map_err(|e| why(&e))?;
+    let handle = unsafe {
+        CreateFileW(
+            &HSTRING::from(path.as_os_str()),
+            GENERIC_READ.0,
+            FILE_SHARE_READ,
+            None,
+            OPEN_EXISTING,
+            FILE_FLAGS_AND_ATTRIBUTES(0),
+            None,
+        )
+    }
+    .map_err(|e| why(&e))?;
     let done = match algorithm {
         Some(algorithm) => {
-            let info = WOF_FILE_COMPRESSION_INFO_V1 { Algorithm: algorithm.code(), Flags: 0 };
-            unsafe { WofSetFileDataLocation(handle, WOF_PROVIDER_FILE, &info as *const _ as *const core::ffi::c_void, size_of::<WOF_FILE_COMPRESSION_INFO_V1>() as u32) }
+            let info = WOF_FILE_COMPRESSION_INFO_V1 {
+                Algorithm: algorithm.code(),
+                Flags: 0,
+            };
+            unsafe {
+                WofSetFileDataLocation(
+                    handle,
+                    WOF_PROVIDER_FILE,
+                    &info as *const _ as *const core::ffi::c_void,
+                    size_of::<WOF_FILE_COMPRESSION_INFO_V1>() as u32,
+                )
+            }
         }
         None => unsafe { DeviceIoControl(handle, FSCTL_DELETE_EXTERNAL_BACKING, None, 0, None, 0, None, None) },
     };
@@ -533,9 +627,9 @@ fn why(e: &windows::core::Error) -> String {
 /// What `path` takes on its drive (compressed size for compressed files).
 #[cfg(windows)]
 fn on_disk(path: &Path) -> Option<u64> {
-    use windows::core::HSTRING;
+    use windows::Win32::Foundation::{GetLastError, NO_ERROR, SetLastError};
     use windows::Win32::Storage::FileSystem::GetCompressedFileSizeW;
-    use windows::Win32::Foundation::{GetLastError, SetLastError, NO_ERROR};
+    use windows::core::HSTRING;
     let mut high = 0u32;
     let low = unsafe {
         SetLastError(NO_ERROR);
@@ -555,11 +649,22 @@ fn on_disk(path: &Path) -> Option<u64> {
 /// Whether WOF compressed `path` (rather than it being some other reparse point).
 #[cfg(windows)]
 fn wof_compressed(path: &Path) -> bool {
-    use windows::core::{HSTRING, BOOL};
-    use windows::Win32::Storage::FileSystem::{WofIsExternalFile, WOF_PROVIDER_FILE};
+    use windows::Win32::Storage::FileSystem::{WOF_PROVIDER_FILE, WofIsExternalFile};
+    use windows::core::{BOOL, HSTRING};
     let mut external = BOOL(0);
     let mut provider = 0u32;
-    unsafe { WofIsExternalFile(&HSTRING::from(path.as_os_str()), Some(&mut external), Some(&mut provider), None, None) }.is_ok() && external.as_bool() && provider == WOF_PROVIDER_FILE
+    unsafe {
+        WofIsExternalFile(
+            &HSTRING::from(path.as_os_str()),
+            Some(&mut external),
+            Some(&mut provider),
+            None,
+            None,
+        )
+    }
+    .is_ok()
+        && external.as_bool()
+        && provider == WOF_PROVIDER_FILE
 }
 
 #[cfg(not(windows))]
@@ -570,14 +675,17 @@ fn wof_compressed(_: &Path) -> bool {
 /// The root of the drive or mount `path` is on, e.g. "C:\".
 #[cfg(windows)]
 fn volume_of(path: &Path) -> String {
-    use windows::core::HSTRING;
     use windows::Win32::Storage::FileSystem::GetVolumePathNameW;
+    use windows::core::HSTRING;
     let mut buf = [0u16; 512];
     if unsafe { GetVolumePathNameW(&HSTRING::from(path.as_os_str()), &mut buf) }.is_ok() {
         let end = buf.iter().position(|&c| c == 0).unwrap_or(buf.len());
         return String::from_utf16_lossy(&buf[..end]);
     }
-    path.components().next().map(|c| format!("{}\\", c.as_os_str().to_string_lossy())).unwrap_or_default()
+    path.components()
+        .next()
+        .map(|c| format!("{}\\", c.as_os_str().to_string_lossy()))
+        .unwrap_or_default()
 }
 
 #[cfg(not(windows))]
@@ -587,10 +695,11 @@ fn volume_of(_: &Path) -> String {
 
 #[cfg(windows)]
 fn is_ntfs(root: &str) -> bool {
-    use windows::core::HSTRING;
     use windows::Win32::Storage::FileSystem::GetVolumeInformationW;
+    use windows::core::HSTRING;
     let mut fs = [0u16; 64];
-    unsafe { GetVolumeInformationW(&HSTRING::from(root), None, None, None, None, Some(&mut fs)) }.is_ok() && String::from_utf16_lossy(&fs[..fs.iter().position(|&c| c == 0).unwrap_or(fs.len())]) == "NTFS"
+    unsafe { GetVolumeInformationW(&HSTRING::from(root), None, None, None, None, Some(&mut fs)) }.is_ok()
+        && String::from_utf16_lossy(&fs[..fs.iter().position(|&c| c == 0).unwrap_or(fs.len())]) == "NTFS"
 }
 
 #[cfg(not(windows))]
@@ -643,19 +752,37 @@ mod tests {
         assert!(std::fs::metadata(&locked).unwrap().file_attributes() & ATTR_READONLY != 0);
         // Still reads as before, and keeps its date.
         assert_eq!(std::fs::read_to_string(dir.join("notes.txt")).unwrap(), text);
-        assert_eq!(std::fs::metadata(dir.join("notes.txt")).unwrap().modified().unwrap(), modified);
+        assert_eq!(
+            std::fs::metadata(dir.join("notes.txt")).unwrap().modified().unwrap(),
+            modified
+        );
 
         let again = measure(&paths, &stop);
         assert_eq!((again.files, again.already, again.wof), (0, 3, 3), "{again:?}");
 
         let id = report.undo.unwrap();
-        let files: Vec<(PathBuf, u64)> = UNDO.lock().unwrap().remove(&id).unwrap().into_iter().map(|p| (p, 0)).collect();
+        let files: Vec<(PathBuf, u64)> = UNDO
+            .lock()
+            .unwrap()
+            .remove(&id)
+            .unwrap()
+            .into_iter()
+            .map(|p| (p, 0))
+            .collect();
         let back = apply(&files, None, &stop, &|_| {});
         assert_eq!((back.done, back.failed_count), (3, 0), "{back:?}");
         assert!(!wof_compressed(&dir.join("notes.txt")));
         assert_eq!(std::fs::read_to_string(dir.join("sub").join("more.log")).unwrap(), text);
-        assert_eq!(std::fs::metadata(dir.join("notes.txt")).unwrap().modified().unwrap(), modified);
-        assert!(!std::fs::read_dir(&dir).unwrap().flatten().any(|e| e.file_name().to_string_lossy().starts_with(".glint-")));
+        assert_eq!(
+            std::fs::metadata(dir.join("notes.txt")).unwrap().modified().unwrap(),
+            modified
+        );
+        assert!(
+            !std::fs::read_dir(&dir)
+                .unwrap()
+                .flatten()
+                .any(|e| e.file_name().to_string_lossy().starts_with(".glint-"))
+        );
 
         let mut perms = std::fs::metadata(&locked).unwrap().permissions();
         #[allow(clippy::permissions_set_readonly_false)]

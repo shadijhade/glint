@@ -23,15 +23,15 @@
 //! show). A folder that is gone is skipped: Back says so and goes on to the place before it.
 
 use super::model::Explorer;
-use super::nav::{failure_notice, match_selection, Landed};
+use super::nav::{Landed, failure_notice, match_selection};
 use super::tab::{ScrollMemo, Selection, Tab};
 use super::types::*;
 use glint_model::entries::FileEntry;
-use glint_model::paths::{in_archive_path, is_folder_path, same_path, THIS_PC};
+use glint_model::paths::{THIS_PC, in_archive_path, is_folder_path, same_path};
 use gpui_kit::{Context, Task};
 use std::collections::HashSet;
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 /// Back history keeps this many places.
 pub(super) const HISTORY_MOST: usize = 100;
@@ -582,7 +582,7 @@ impl Explorer {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use glint_model::entries::{with_details, RawEntry};
+    use glint_model::entries::{RawEntry, with_details};
 
     fn folder(path: &str) -> Visit {
         Visit {

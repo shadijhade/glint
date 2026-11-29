@@ -10,7 +10,7 @@
 use super::codec::Codec;
 use super::tar::{self, Data};
 use super::tree::Item;
-use super::{Failure, RATIO_FLOOR, MAX_RATIO};
+use super::{Failure, MAX_RATIO, RATIO_FLOOR};
 use std::fs::File;
 use std::io::{self, BufReader, Read, Seek, SeekFrom};
 use std::path::Path;
@@ -29,7 +29,12 @@ pub struct Scan {
 
 impl Scan {
     pub fn new(total: u64) -> Scan {
-        Scan { done: AtomicU64::new(0), total, stop: AtomicBool::new(false), unreadable: AtomicBool::new(false) }
+        Scan {
+            done: AtomicU64::new(0),
+            total,
+            stop: AtomicBool::new(false),
+            unreadable: AtomicBool::new(false),
+        }
     }
 }
 
@@ -51,7 +56,10 @@ impl<R: Read> Read for Counted<'_, R> {
         if self.scan.stop.load(Ordering::Relaxed) {
             return Err(stopped());
         }
-        let n = self.inner.read(buf).inspect_err(|_| self.scan.unreadable.store(true, Ordering::Relaxed))?;
+        let n = self
+            .inner
+            .read(buf)
+            .inspect_err(|_| self.scan.unreadable.store(true, Ordering::Relaxed))?;
         self.scan.done.fetch_add(n as u64, Ordering::Relaxed);
         Ok(n)
     }
@@ -89,7 +97,9 @@ pub fn scan_failure(e: Failure, scan: &Scan) -> Failure {
     match e {
         _ if scan.stop.load(Ordering::Relaxed) => Failure::Cancelled,
         Failure::Io(text) | Failure::Damaged(text) if text.contains(BOMB) => Failure::Bomb(BOMB.into()),
-        Failure::Io(text) if !scan.unreadable.load(Ordering::Relaxed) => Failure::Damaged(format!("it can't be decompressed ({text})")),
+        Failure::Io(text) if !scan.unreadable.load(Ordering::Relaxed) => {
+            Failure::Damaged(format!("it can't be decompressed ({text})"))
+        }
         other => other,
     }
 }
@@ -98,7 +108,10 @@ pub fn scan_failure(e: Failure, scan: &Scan) -> Failure {
 fn io_failure(e: io::Error) -> Failure {
     if e.to_string() == CANCELLED {
         Failure::Cancelled
-    } else if matches!(e.kind(), io::ErrorKind::UnexpectedEof | io::ErrorKind::InvalidData | io::ErrorKind::InvalidInput | io::ErrorKind::Other) {
+    } else if matches!(
+        e.kind(),
+        io::ErrorKind::UnexpectedEof | io::ErrorKind::InvalidData | io::ErrorKind::InvalidInput | io::ErrorKind::Other
+    ) {
         Failure::Damaged(format!("it can't be decompressed ({e})"))
     } else {
         Failure::from(e)
@@ -145,28 +158,49 @@ impl StreamSource {
     /// Reads the archive's entries: a tar's headers (for a compressed one, the whole stream, with
     /// progress and Stop through `scan`), or a single file's size. `name` is what the single file is
     /// called inside (the archive's name without its codec's extension).
-    pub fn open(path: &Path, kind: Kind, scan: &Scan, max_entries: usize) -> Result<(StreamSource, Vec<Item>), Failure> {
+    pub fn open(
+        path: &Path,
+        kind: Kind,
+        scan: &Scan,
+        max_entries: usize,
+    ) -> Result<(StreamSource, Vec<Item>), Failure> {
         let mut file = File::open(path)?;
         let meta = file.metadata()?;
         let packed = meta.len();
-        let modified = meta.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0, |d| d.as_millis() as i64);
+        let modified = meta
+            .modified()
+            .ok()
+            .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+            .map_or(0, |d| d.as_millis() as i64);
         match kind {
             Kind::Tar(Codec::Plain) => {
                 // Uncompressed: the headers are read with a seek over each entry's data.
                 let mut reader = BufReader::with_capacity(64 << 10, file);
-                let mut entries = tar::walk(&mut reader, max_entries, &mut |r: &mut BufReader<File>, n| r.seek_relative(n as i64).map(|_| n))?;
+                let mut entries = tar::walk(&mut reader, max_entries, &mut |r: &mut BufReader<File>, n| {
+                    r.seek_relative(n as i64).map(|_| n)
+                })?;
                 // A seek goes past the end without failing: data that would be there is missing.
                 for entry in &mut entries {
                     if matches!(entry.data, Data::At { offset, size } if offset.saturating_add(size) > packed) {
-                        entry.problem = Some(Failure::Damaged("it ends before this file's data (is it complete?)".into()));
+                        entry.problem = Some(Failure::Damaged(
+                            "it ends before this file's data (is it complete?)".into(),
+                        ));
                     }
                 }
                 Ok(Self::from_tar(Codec::Plain, entries, packed, packed))
             }
             Kind::Tar(codec) => {
-                let counted = Counted { inner: BufReader::with_capacity(256 << 10, file), scan };
-                let mut guarded = Guarded { inner: codec.decoder(BufReader::with_capacity(256 << 10, counted)), scan, decoded: 0 };
-                let entries = tar::walk(&mut guarded, max_entries, &mut tar::read_through).map_err(|e| scan_failure(e, scan))?;
+                let counted = Counted {
+                    inner: BufReader::with_capacity(256 << 10, file),
+                    scan,
+                };
+                let mut guarded = Guarded {
+                    inner: codec.decoder(BufReader::with_capacity(256 << 10, counted)),
+                    scan,
+                    decoded: 0,
+                };
+                let entries =
+                    tar::walk(&mut guarded, max_entries, &mut tar::read_through).map_err(|e| scan_failure(e, scan))?;
                 // On past the tar's end (padding, as a rule) to the stream's: its checksum is there, and
                 // covers every entry, which a tar doesn't check on its own.
                 io::copy(&mut guarded, &mut io::sink()).map_err(|e| scan_failure(e.into(), scan))?;
@@ -178,15 +212,38 @@ impl StreamSource {
                     Some(size) => size,
                     // Only reading it all tells: gzip keeps its size modulo 4 GB, bzip2 none at all.
                     None => {
-                        let counted = Counted { inner: BufReader::with_capacity(256 << 10, file), scan };
-                        let mut guarded = Guarded { inner: codec.decoder(BufReader::with_capacity(256 << 10, counted)), scan, decoded: 0 };
+                        let counted = Counted {
+                            inner: BufReader::with_capacity(256 << 10, file),
+                            scan,
+                        };
+                        let mut guarded = Guarded {
+                            inner: codec.decoder(BufReader::with_capacity(256 << 10, counted)),
+                            scan,
+                            decoded: 0,
+                        };
                         io::copy(&mut guarded, &mut io::sink()).map_err(|e| scan_failure(e.into(), scan))?;
                         guarded.decoded
                     }
                 };
                 let name = single_name(path, codec);
-                let item = Item { path: name, dir: false, size: total, modified, attrs: 0 };
-                Ok((StreamSource { codec, single: true, data: vec![Data::At { offset: 0, size: total }], problems: vec![None], total, packed }, vec![item]))
+                let item = Item {
+                    path: name,
+                    dir: false,
+                    size: total,
+                    modified,
+                    attrs: 0,
+                };
+                Ok((
+                    StreamSource {
+                        codec,
+                        single: true,
+                        data: vec![Data::At { offset: 0, size: total }],
+                        problems: vec![None],
+                        total,
+                        packed,
+                    },
+                    vec![item],
+                ))
             }
         }
     }
@@ -200,7 +257,17 @@ impl StreamSource {
             problems.push(entry.problem);
             items.push(entry.item);
         }
-        (StreamSource { codec, single: false, data, problems, total, packed }, items)
+        (
+            StreamSource {
+                codec,
+                single: false,
+                data,
+                problems,
+                total,
+                packed,
+            },
+            items,
+        )
     }
 
     fn compressed(&self) -> bool {
@@ -216,7 +283,9 @@ impl StreamSource {
 
     /// A compressed stream is one solid block; a plain tar has none.
     pub fn block_of(&self, item: usize) -> Option<usize> {
-        matches!(self.data.get(item), Some(Data::At { .. })).then_some(0).filter(|_| self.compressed())
+        matches!(self.data.get(item), Some(Data::At { .. }))
+            .then_some(0)
+            .filter(|_| self.compressed())
     }
 
     pub fn ratio(&self) -> u64 {
@@ -233,7 +302,13 @@ impl StreamSource {
 
     /// Streams the entries in `items` out: links' targets from memory, the rest in the order they're
     /// stored, in one pass (two when hard links share data with an entry already passed).
-    pub fn read_each(&self, file: &Path, items: &[usize], each: &mut dyn FnMut(usize, &mut dyn Read) -> bool, skipped: &mut dyn FnMut(u64) -> bool) -> Vec<(usize, Failure)> {
+    pub fn read_each(
+        &self,
+        file: &Path,
+        items: &[usize],
+        each: &mut dyn FnMut(usize, &mut dyn Read) -> bool,
+        skipped: &mut dyn FnMut(u64) -> bool,
+    ) -> Vec<(usize, Failure)> {
         let mut failed = Vec::new();
         let mut at_offsets = Vec::new();
         for &item in items {
@@ -268,7 +343,14 @@ impl StreamSource {
     /// the entries it didn't serve: on a stop, every one left; otherwise those whose data is shared
     /// with one already passed (a hard link's), for another pass.
     #[allow(clippy::type_complexity)]
-    fn pass(&self, file: &Path, wanted: &[(u64, u64, usize)], each: &mut dyn FnMut(usize, &mut dyn Read) -> bool, skipped: &mut dyn FnMut(u64) -> bool, failed: &mut Vec<(usize, Failure)>) -> (bool, Vec<(u64, u64, usize)>) {
+    fn pass(
+        &self,
+        file: &Path,
+        wanted: &[(u64, u64, usize)],
+        each: &mut dyn FnMut(usize, &mut dyn Read) -> bool,
+        skipped: &mut dyn FnMut(u64) -> bool,
+        failed: &mut Vec<(usize, Failure)>,
+    ) -> (bool, Vec<(u64, u64, usize)>) {
         let source = match File::open(file) {
             Ok(f) => BufReader::with_capacity(256 << 10, f),
             Err(e) => {
@@ -291,7 +373,14 @@ impl StreamSource {
         }
         // A single file's entry is the stream to its end, where its checksum is (and where it would
         // turn out bigger or smaller than its header said). A tar's was checked when it was listed.
-        serve_in_order(&mut self.codec.decoder(source), wanted, self.single, each, skipped, failed)
+        serve_in_order(
+            &mut self.codec.decoder(source),
+            wanted,
+            self.single,
+            each,
+            skipped,
+            failed,
+        )
     }
 }
 
@@ -301,7 +390,14 @@ impl StreamSource {
 /// on, and the entries not served: on a stop, every one left; otherwise those whose data comes before
 /// what was already passed (entries sharing bytes, as a tar's hard links do), for another pass.
 #[allow(clippy::type_complexity)]
-pub fn serve_in_order(stream: &mut dyn Read, wanted: &[(u64, u64, usize)], to_end: bool, each: &mut dyn FnMut(usize, &mut dyn Read) -> bool, skipped: &mut dyn FnMut(u64) -> bool, failed: &mut Vec<(usize, Failure)>) -> (bool, Vec<(u64, u64, usize)>) {
+pub fn serve_in_order(
+    stream: &mut dyn Read,
+    wanted: &[(u64, u64, usize)],
+    to_end: bool,
+    each: &mut dyn FnMut(usize, &mut dyn Read) -> bool,
+    skipped: &mut dyn FnMut(u64) -> bool,
+    failed: &mut Vec<(usize, Failure)>,
+) -> (bool, Vec<(u64, u64, usize)>) {
     let mut again = Vec::new();
     let mut pos = 0u64;
     for (k, &(offset, size, item)) in wanted.iter().enumerate() {
@@ -310,7 +406,10 @@ pub fn serve_in_order(stream: &mut dyn Read, wanted: &[(u64, u64, usize)], to_en
             continue;
         }
         // Read through what isn't wanted: everything after it depends on it.
-        let mut sink = Progress { skipped: &mut *skipped, stop: false };
+        let mut sink = Progress {
+            skipped: &mut *skipped,
+            stop: false,
+        };
         match io::copy(&mut Read::take(&mut *stream, offset - pos), &mut sink) {
             Ok(n) if n == offset - pos => {}
             _ if sink.stop => {
@@ -318,7 +417,11 @@ pub fn serve_in_order(stream: &mut dyn Read, wanted: &[(u64, u64, usize)], to_en
                 return (false, again);
             }
             Ok(_) => {
-                failed.extend(wanted[k..].iter().map(|&(_, _, i)| (i, Failure::Damaged("it ends too early (is it complete?)".into()))));
+                failed.extend(
+                    wanted[k..]
+                        .iter()
+                        .map(|&(_, _, i)| (i, Failure::Damaged("it ends too early (is it complete?)".into()))),
+                );
                 return (true, again);
             }
             Err(e) => {
@@ -327,14 +430,20 @@ pub fn serve_in_order(stream: &mut dyn Read, wanted: &[(u64, u64, usize)], to_en
                 return (true, again);
             }
         }
-        let mut entry = CountedTake { inner: Read::take(&mut *stream, if to_end { u64::MAX } else { size }), read: 0 };
+        let mut entry = CountedTake {
+            inner: Read::take(&mut *stream, if to_end { u64::MAX } else { size }),
+            read: 0,
+        };
         if !each(item, &mut entry) {
             again.extend_from_slice(&wanted[k + 1..]);
             return (false, again);
         }
         // Whatever the reader left of the entry is passed over too.
         let rest = size.saturating_sub(entry.read);
-        let mut sink = Progress { skipped: &mut *skipped, stop: false };
+        let mut sink = Progress {
+            skipped: &mut *skipped,
+            stop: false,
+        };
         if rest > 0 && io::copy(&mut Read::take(&mut *stream, rest), &mut sink).is_err() && sink.stop {
             again.extend_from_slice(&wanted[k + 1..]);
             return (false, again);
@@ -380,7 +489,10 @@ impl io::Write for Progress<'_> {
 /// What a single compressed file is called inside: its name without the codec's extension
 /// ("notes.txt" for notes.txt.gz), or the name with "~" when it doesn't end in one.
 fn single_name(path: &Path, codec: Codec) -> String {
-    let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let name = path
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
     let ext = codec.ext();
     match name.rsplit_once('.') {
         Some((stem, e)) if e.eq_ignore_ascii_case(ext) && !stem.is_empty() => stem.to_string(),

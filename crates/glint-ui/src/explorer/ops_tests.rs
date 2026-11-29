@@ -401,7 +401,9 @@ fn the_basket_gathers_items_from_any_folder_once_and_leaves_out_what_cannot_be_m
     let _guard = testing::lock();
     let h = harness(cx);
     assert!(h.read(cx, |e| e.basket().is_empty()));
-    h.run(cx, |e, cx| e.add_to_basket(vec!["C:\\a\\one.txt".into(), "C:\\a\\two.txt".into()], cx));
+    h.run(cx, |e, cx| {
+        e.add_to_basket(vec!["C:\\a\\one.txt".into(), "C:\\a\\two.txt".into()], cx)
+    });
     assert!(h.said().contains(&OpNotice::Basketed { added: 2, total: 2 }));
     // The folder is left; what was gathered stays. The same item again, in other letters, is not added twice;
     // an archive's, a remote's and the Recycle Bin's items cannot be gathered.
@@ -417,7 +419,10 @@ fn the_basket_gathers_items_from_any_folder_once_and_leaves_out_what_cannot_be_m
             cx,
         )
     });
-    assert_eq!(h.read(cx, |e| e.basket().to_vec()), ["C:\\a\\one.txt", "C:\\a\\two.txt", "C:\\b\\b1.txt"]);
+    assert_eq!(
+        h.read(cx, |e| e.basket().to_vec()),
+        ["C:\\a\\one.txt", "C:\\a\\two.txt", "C:\\b\\b1.txt"]
+    );
     assert_eq!(h.said().last(), Some(&OpNotice::Basketed { added: 1, total: 3 }));
     h.run(cx, |e, cx| e.add_to_basket(vec!["C:\\b\\b1.txt".into()], cx));
     assert_eq!(h.said().last(), Some(&OpNotice::Basketed { added: 0, total: 3 }));
@@ -455,12 +460,20 @@ fn move_here_queues_the_basket_into_the_folder_shown_and_empties_it_and_copy_her
         h.disk.queued(),
         [(
             QueueKind::Copy,
-            vec!["C:\\a\\one.txt".to_string(), "C:\\a\\two.txt".to_string(), "C:\\b\\b1.txt".to_string()],
+            vec![
+                "C:\\a\\one.txt".to_string(),
+                "C:\\a\\two.txt".to_string(),
+                "C:\\b\\b1.txt".to_string()
+            ],
             "C:\\c".to_string(),
             true
         )]
     );
-    assert_eq!(h.read(cx, |e| e.basket().len()), 3, "a copy keeps the basket for the next folder");
+    assert_eq!(
+        h.read(cx, |e| e.basket().len()),
+        3,
+        "a copy keeps the basket for the next folder"
+    );
 
     // Into C:, what is already there is not moved onto itself.
     assert!(h.go(cx, "C:\\b"));
@@ -468,9 +481,16 @@ fn move_here_queues_the_basket_into_the_folder_shown_and_empties_it_and_copy_her
     let queued = h.disk.queued();
     assert_eq!(queued.len(), 2);
     assert_eq!(queued[1].0, QueueKind::Move);
-    assert_eq!(queued[1].1, ["C:\\a\\one.txt".to_string(), "C:\\a\\two.txt".to_string()]);
+    assert_eq!(
+        queued[1].1,
+        ["C:\\a\\one.txt".to_string(), "C:\\a\\two.txt".to_string()]
+    );
     assert_eq!(queued[1].2, "C:\\b");
-    assert_eq!(h.read(cx, |e| e.basket().len()), 1, "only what was moved leaves the basket");
+    assert_eq!(
+        h.read(cx, |e| e.basket().len()),
+        1,
+        "only what was moved leaves the basket"
+    );
 }
 
 #[gpui_kit::test]
@@ -483,9 +503,10 @@ fn the_baskets_batch_rename_opens_with_what_it_holds_and_an_empty_basket_opens_n
         e.add_to_basket(vec!["C:\\a\\one.txt".into(), "C:\\b\\b1.txt".into()], cx)
     });
     h.task(cx, |e, cx| e.basket_batch_rename(cx));
-    assert!(h
-        .events()
-        .contains(&ExplorerEvent::BatchRename(vec!["C:\\a\\one.txt".into(), "C:\\b\\b1.txt".into()])));
+    assert!(h.events().contains(&ExplorerEvent::BatchRename(vec![
+        "C:\\a\\one.txt".into(),
+        "C:\\b\\b1.txt".into()
+    ])));
 }
 
 // ---- Paste as link ---------------------------------------------------------------------------------------------
@@ -505,10 +526,20 @@ fn paste_as_link_links_what_is_on_the_clipboard_and_each_link_is_its_own_undo_st
     h.task(cx, |e, cx| e.paste_as_links(None, cx));
     assert_eq!(
         h.disk.linked(),
-        [(vec!["C:\\a\\one.txt".to_string(), "C:\\a\\two.txt".to_string()], "C:\\b".to_string())]
+        [(
+            vec!["C:\\a\\one.txt".to_string(), "C:\\a\\two.txt".to_string()],
+            "C:\\b".to_string()
+        )]
     );
     // Two links, no Undo button on the toast (it could only take one back), and the clipboard is as it was.
-    assert!(h.said().iter().any(|n| matches!(n, OpNotice::Linked { count: 2, undo: None, .. })));
+    assert!(h.said().iter().any(|n| matches!(
+        n,
+        OpNotice::Linked {
+            count: 2,
+            undo: None,
+            ..
+        }
+    )));
     assert!(h.disk.clipboard().is_some());
     assert_eq!(h.selected(cx), ["one.txt", "two.txt"]);
 
@@ -518,7 +549,10 @@ fn paste_as_link_links_what_is_on_the_clipboard_and_each_link_is_its_own_undo_st
     h.task(cx, |e, cx| e.undo(None, cx));
     assert_eq!(runner.links_removed().len(), 2);
     assert_eq!(runner.links_removed()[1], ["C:\\b\\one.txt".to_string()]);
-    assert!(h.disk.ops().iter().all(|op| !matches!(op, FileOp::Delete { .. })), "nothing was recycled");
+    assert!(
+        h.disk.ops().iter().all(|op| !matches!(op, FileOp::Delete { .. })),
+        "nothing was recycled"
+    );
     assert_eq!(h.next_undo(cx), None);
 }
 
@@ -535,7 +569,11 @@ fn a_clone_pasted_as_link_goes_back_to_the_recycle_bin_on_undo(cx: &mut TestAppC
     assert!(h.said().iter().any(|n| matches!(n, OpNotice::Linked { count: 1, .. })));
     h.task(cx, |e, cx| e.undo(None, cx));
     assert!(runner.links_removed().is_empty(), "a clone isn't removed as a link");
-    assert!(matches!(&h.disk.ops()[..], [FileOp::Delete { .. }]), "it is recycled: {:?}", h.disk.ops());
+    assert!(
+        matches!(&h.disk.ops()[..], [FileOp::Delete { .. }]),
+        "it is recycled: {:?}",
+        h.disk.ops()
+    );
 }
 
 #[gpui_kit::test]
@@ -763,10 +801,11 @@ fn deleting_recycles_selects_the_next_item_and_undo_restores(cx: &mut TestAppCon
             ..
         }]
     ));
-    assert!(h
-        .said()
-        .iter()
-        .any(|n| matches!(n, OpNotice::Recycled { count: 1, .. })));
+    assert!(
+        h.said()
+            .iter()
+            .any(|n| matches!(n, OpNotice::Recycled { count: 1, .. }))
+    );
     assert_eq!(h.next_undo(cx).map(|(_, l)| l).as_deref(), Some("deletion of 1 item"));
 
     h.task(cx, |e, cx| e.undo(None, cx));
@@ -964,10 +1003,11 @@ fn a_drop_on_another_folder_says_it_copied_and_a_drop_on_the_recycle_bin_recycle
     });
     assert!(!h.disk.exists("C:\\a\\two.txt"));
     assert_eq!(h.disk.bin_names(), ["two.txt"]);
-    assert!(h
-        .said()
-        .iter()
-        .any(|n| matches!(n, OpNotice::Recycled { count: 1, .. })));
+    assert!(
+        h.said()
+            .iter()
+            .any(|n| matches!(n, OpNotice::Recycled { count: 1, .. }))
+    );
     // A failure there is told by its count.
     h.disk.fail_next("Access is denied");
     h.task(cx, |e, cx| {
@@ -1448,10 +1488,11 @@ fn restore_puts_items_back_where_they_were_even_into_a_folder_made_again(cx: &mu
     assert!(h.disk.exists("C:\\a\\sub\\deep.txt"));
     assert_eq!(h.disk.bin_names(), Vec::<String>::new());
     assert_eq!(h.names(cx), Vec::<String>::new(), "the bin on screen is read again");
-    assert!(h
-        .said()
-        .iter()
-        .any(|n| matches!(n, OpNotice::Restored { count: 2, .. })));
+    assert!(
+        h.said()
+            .iter()
+            .any(|n| matches!(n, OpNotice::Restored { count: 2, .. }))
+    );
     // Taking the restore back recycles them again.
     assert_eq!(h.next_undo(cx).map(|(_, l)| l).as_deref(), Some("restore of 2 items"));
     h.task(cx, |e, cx| e.undo(None, cx));
@@ -1666,9 +1707,11 @@ fn quick_work_never_shows_a_toast(cx: &mut TestAppContext) {
     cx.executor().advance_clock(Duration::from_millis(900));
     cx.run_until_parked();
     let events = h.events();
-    assert!(!events
-        .iter()
-        .any(|e| matches!(e, ExplorerEvent::Busy(BusyEvent::Shown { .. }))));
+    assert!(
+        !events
+            .iter()
+            .any(|e| matches!(e, ExplorerEvent::Busy(BusyEvent::Shown { .. })))
+    );
     assert!(events.iter().any(|e| matches!(
         e,
         ExplorerEvent::Busy(BusyEvent::Ended {
@@ -1752,10 +1795,11 @@ fn the_marquee_selects_exactly_what_it_covers(cx: &mut TestAppContext) {
     assert_eq!(h.selected(cx), ["one.txt"]);
     h.run(cx, |e, cx| e.set_selection(Vec::<String>::new(), None, None, cx));
     assert_eq!(h.selected(cx), Vec::<String>::new());
-    assert!(h
-        .events()
-        .iter()
-        .any(|e| matches!(e, ExplorerEvent::SelectionChanged(_))));
+    assert!(
+        h.events()
+            .iter()
+            .any(|e| matches!(e, ExplorerEvent::SelectionChanged(_)))
+    );
 }
 
 #[gpui_kit::test]

@@ -239,7 +239,9 @@ impl About {
         let hint = if policy == Some(Policy::Scoop) {
             t!("Scoop updates Glint when you quit it, or when it starts with Windows")
         } else {
-            t!("New versions download in the background and install when you quit Glint, or when it starts with Windows")
+            t!(
+                "New versions download in the background and install when you quit Glint, or when it starts with Windows"
+            )
         };
         Some(
             widgets::switch_row(
@@ -357,9 +359,11 @@ impl Render for About {
             widgets::setting_row(
                 t!("Keyboard shortcuts"),
                 Some(t!("Every one on a sheet: F1 or Ctrl+/ anywhere")),
-                vec![widgets::button("about-shortcuts", t!("Show"), Some(IconName::Keyboard))
-                    .on_click(|_, window, cx| Self::show_shortcuts(window, cx))
-                    .into_any_element()],
+                vec![
+                    widgets::button("about-shortcuts", t!("Show"), Some(IconName::Keyboard))
+                        .on_click(|_, window, cx| Self::show_shortcuts(window, cx))
+                        .into_any_element(),
+                ],
                 &t,
             )
             .into_any_element(),
@@ -385,18 +389,20 @@ impl Render for About {
             widgets::setting_row(
                 t!("Reset settings"),
                 Some(t!("Restore every option above to its default")),
-                vec![widgets::button("about-reset", t!("Reset"), Some(IconName::RotateCcw))
-                    .on_click(|_, window, cx| {
-                        widgets::confirm(
-                            window,
-                            cx,
-                            t!("Reset settings"),
-                            t!("Reset all settings to their defaults? Your search history is kept."),
-                            t!("Reset"),
-                            |_, cx| state::update(cx, |settings| *settings = Settings::default()),
-                        )
-                    })
-                    .into_any_element()],
+                vec![
+                    widgets::button("about-reset", t!("Reset"), Some(IconName::RotateCcw))
+                        .on_click(|_, window, cx| {
+                            widgets::confirm(
+                                window,
+                                cx,
+                                t!("Reset settings"),
+                                t!("Reset all settings to their defaults? Your search history is kept."),
+                                t!("Reset"),
+                                |_, cx| state::update(cx, |settings| *settings = Settings::default()),
+                            )
+                        })
+                        .into_any_element(),
+                ],
                 &t,
             )
             .into_any_element(),

@@ -5,27 +5,27 @@
 use crate::engine::Engine;
 use crate::proto::{self, Message, Request};
 use crate::update::{self, Updater};
-use crate::win::{self, os_error, wide, Handle, SecurityDescriptor};
+use crate::win::{self, Handle, SecurityDescriptor, os_error, wide};
 use std::collections::VecDeque;
 use std::io::{self, Read, Write};
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
-use windows::core::PCWSTR;
 use windows::Win32::Foundation::{
     ERROR_BROKEN_PIPE, ERROR_IO_PENDING, ERROR_NO_DATA, ERROR_PIPE_CONNECTED, ERROR_PIPE_NOT_CONNECTED, HANDLE,
     INVALID_HANDLE_VALUE, WAIT_OBJECT_0, WAIT_TIMEOUT,
 };
 use windows::Win32::Storage::FileSystem::{
-    ReadFile, WriteFile, FILE_FLAG_FIRST_PIPE_INSTANCE, FILE_FLAG_OVERLAPPED, PIPE_ACCESS_DUPLEX,
+    FILE_FLAG_FIRST_PIPE_INSTANCE, FILE_FLAG_OVERLAPPED, PIPE_ACCESS_DUPLEX, ReadFile, WriteFile,
 };
-use windows::Win32::System::Pipes::{
-    ConnectNamedPipe, CreateNamedPipeW, PeekNamedPipe, PIPE_READMODE_BYTE, PIPE_REJECT_REMOTE_CLIENTS, PIPE_TYPE_BYTE,
-    PIPE_UNLIMITED_INSTANCES, PIPE_WAIT,
-};
-use windows::Win32::System::Threading::{CreateEventW, ResetEvent, SetEvent, WaitForMultipleObjects, INFINITE};
 use windows::Win32::System::IO::{CancelIoEx, GetOverlappedResult, OVERLAPPED};
+use windows::Win32::System::Pipes::{
+    ConnectNamedPipe, CreateNamedPipeW, PIPE_READMODE_BYTE, PIPE_REJECT_REMOTE_CLIENTS, PIPE_TYPE_BYTE,
+    PIPE_UNLIMITED_INSTANCES, PIPE_WAIT, PeekNamedPipe,
+};
+use windows::Win32::System::Threading::{CreateEventW, INFINITE, ResetEvent, SetEvent, WaitForMultipleObjects};
+use windows::core::PCWSTR;
 
 /// Read and write (FILE_GENERIC_READ | FILE_GENERIC_WRITE) without FILE_CREATE_PIPE_INSTANCE (0x4).
 const USER_ACCESS: u32 = (0x0012_0089 | 0x0012_0116) & !0x4;
@@ -51,7 +51,7 @@ impl Read for PipeIo<'_> {
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
         let mut read = 0;
         let len = buf.len().min(u32::MAX as usize);
-        match unsafe { ReadFile(self.0 .0, Some(&mut buf[..len]), Some(&mut read), None) } {
+        match unsafe { ReadFile(self.0.0, Some(&mut buf[..len]), Some(&mut read), None) } {
             Ok(()) => Ok(read as usize),
             Err(e) if is_pipe_eof(&e) => Ok(0),
             Err(e) => Err(os_error(e)),
@@ -63,7 +63,7 @@ impl Write for PipeIo<'_> {
     fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
         let mut written = 0;
         let len = buf.len().min(1 << 30);
-        unsafe { WriteFile(self.0 .0, Some(&buf[..len]), Some(&mut written), None) }.map_err(os_error)?;
+        unsafe { WriteFile(self.0.0, Some(&buf[..len]), Some(&mut written), None) }.map_err(os_error)?;
         Ok(written as usize)
     }
 
@@ -569,7 +569,7 @@ impl ClientGone {
 
     fn new(pipe: &Handle) -> Self {
         ClientGone {
-            pipe: pipe.0 .0 as isize,
+            pipe: pipe.0.0 as isize,
             began: Instant::now(),
             asked: AtomicU64::new(0),
             gone: AtomicBool::new(false),
@@ -729,9 +729,9 @@ fn answer_connection(
 mod tests {
     use super::*;
     use crate::client::{self, Error, Event};
-    use crate::proto::{HistoryRequest, Kind, SearchRequest, UsageRequest, NO_PARENT};
-    use crate::tree::{make_ref, RecordState, Tree, ROOT};
-    use crate::usn::{UsnRecord, REASON_CLOSE, REASON_FILE_DELETE, REASON_RENAME_NEW_NAME, REASON_RENAME_OLD_NAME};
+    use crate::proto::{HistoryRequest, Kind, NO_PARENT, SearchRequest, UsageRequest};
+    use crate::tree::{ROOT, RecordState, Tree, make_ref};
+    use crate::usn::{REASON_CLOSE, REASON_FILE_DELETE, REASON_RENAME_NEW_NAME, REASON_RENAME_OLD_NAME, UsnRecord};
 
     /// T:\Users\me\{report.pdf 1000 B, notes.txt 24 B}
     fn sample() -> Tree {

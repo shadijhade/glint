@@ -19,7 +19,7 @@ use crate::components::status_bar::summary::spectrum_sized;
 use crate::explorer::{Explorer, KnownId, Listed};
 use crate::kit::prelude::*;
 use crate::{i18n, state, theme};
-use glint_model::entries::{is_hidden, FileEntry};
+use glint_model::entries::{FileEntry, is_hidden};
 use glint_model::paths::same_path;
 use std::time::Duration;
 
@@ -349,7 +349,7 @@ impl Render for PeekHost {
         let folder_art = match shown.known {
             Some(id) => crate::art::known_folder(id, px(20.), cx),
             None => {
-                use glint_model::entries::{with_details, RawEntry};
+                use glint_model::entries::{RawEntry, with_details};
                 use glint_model::file_types::kind_of;
                 let entry = with_details(
                     RawEntry {

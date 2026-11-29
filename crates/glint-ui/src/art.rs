@@ -19,7 +19,7 @@ use crate::kit::IconName;
 use crate::theme;
 use glint_model::file_types::{Icon as KindIcon, Kind};
 use gpui_kit::prelude::*;
-use gpui_kit::{div, img, px, size, App, DevicePixels, Div, Hsla, ObjectFit, Pixels, RenderImage, Rgba, SvgSize};
+use gpui_kit::{App, DevicePixels, Div, Hsla, ObjectFit, Pixels, RenderImage, Rgba, SvgSize, div, img, px, size};
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::sync::Arc;

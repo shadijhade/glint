@@ -19,7 +19,7 @@
 //! `pair`): two files selected, or one against the other pane's. It is read when the selection moves.
 
 use super::cards::{ArchiveCard, FolderCard, LockedCard, Plain, PlainCard};
-use super::choose::{choose, effective_view, views, Body, Fallback, View};
+use super::choose::{Body, Fallback, View, choose, effective_view, views};
 use super::data::DataPreview;
 use super::details::{has_details, map_link, rows};
 use super::docx::{DocxEvent, DocxView};
@@ -28,29 +28,29 @@ use super::marks::{self, MarksBlock};
 use super::more::{self, OpenMore};
 use super::notebook::NotebookView;
 use super::pdf::PdfView;
-use super::picture::{release_retired, PictureView};
+use super::picture::{PictureView, release_retired};
 use super::player::PlayerView;
 use super::probe::{As, TextProbe};
 use super::program::ProgramPreview;
 use super::sheet::SheetPreview;
-use super::shell::{ShellHost, PANE, QUICK_LOOK};
+use super::shell::{PANE, QUICK_LOOK, ShellHost};
 use super::signature::SignatureChip;
 use super::small::SmallPreview;
-use super::sources::{sources, Media, Sources};
+use super::sources::{Media, Sources, sources};
 use super::sqlite::{SqliteEvent, SqlitePreview};
 use crate::components::command_bar::{Facts, Pair};
 use crate::components::git::{self, ChangesView};
 use crate::components::menus::Node;
-use crate::dialogs::action_run::{tools_model, Tooling};
-use crate::dialogs::data_tools::{core_backend, ProfileView, QueryView};
-use crate::dialogs::password::{unlocks, Unlocks};
+use crate::dialogs::action_run::{Tooling, tools_model};
+use crate::dialogs::data_tools::{ProfileView, QueryView, core_backend};
+use crate::dialogs::password::{Unlocks, unlocks};
 use crate::dialogs::{compare_files, xray};
 use crate::explorer::{self, ExplorerEvent};
 use crate::kit::prelude::*;
 use crate::{state, t, theme};
-use glint_model::entries::{is_archived, is_closed, is_recycled, is_remote, FileEntry};
+use glint_model::entries::{FileEntry, is_archived, is_closed, is_recycled, is_remote};
 use glint_model::paths::same_path;
-use gpui_kit::{canvas, ScrollHandle, Subscription, Task};
+use gpui_kit::{ScrollHandle, Subscription, Task, canvas};
 
 thread_local! {
     /// How tall the details of a photo, video or song were last drawn with everything read: the next one keeps

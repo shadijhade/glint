@@ -65,7 +65,10 @@ impl Habits {
     /// Counts `folder` as where a file with extension `ext` went today.
     pub fn note_place(&mut self, ext: &str, folder: &str, today: u32) {
         // A drive's root ("C:\") keeps its backslash: without it the path means the drive's current folder.
-        let trimmed = folder.strip_suffix('\\').filter(|rest| !rest.ends_with(':')).unwrap_or(folder);
+        let trimmed = folder
+            .strip_suffix('\\')
+            .filter(|rest| !rest.ends_with(':'))
+            .unwrap_or(folder);
         if trimmed.is_empty() {
             return;
         }
@@ -91,12 +94,19 @@ impl Habits {
 
     /// How many times `action` was chosen for `shape`.
     pub fn action_uses(&self, shape: Shape, action: &str) -> u32 {
-        self.actions.get(shape.key()).and_then(|kept| kept.get(action)).map_or(0, |used| used.n)
+        self.actions
+            .get(shape.key())
+            .and_then(|kept| kept.get(action))
+            .map_or(0, |used| used.n)
     }
 
     /// How much `action` weighs today over every shape (the command palette's order).
     pub fn overall_weight(&self, action: &str, today: u32) -> f64 {
-        self.actions.values().filter_map(|kept| kept.get(action)).map(|used| weight(*used, today)).sum()
+        self.actions
+            .values()
+            .filter_map(|kept| kept.get(action))
+            .map(|used| weight(*used, today))
+            .sum()
     }
 
     /// The folders files with extension `ext` have gone to, heaviest first.
@@ -107,7 +117,12 @@ impl Habits {
         let mut rows: Vec<(Place, u32)> = kept
             .iter()
             .map(|(folder, used)| {
-                let place = Place { folder: folder.clone(), uses: used.n, weight: weight(*used, today), share: 0. };
+                let place = Place {
+                    folder: folder.clone(),
+                    uses: used.n,
+                    weight: weight(*used, today),
+                    share: 0.,
+                };
                 (place, used.day)
             })
             .collect();
@@ -116,7 +131,10 @@ impl Habits {
             place.share = if total > 0. { place.weight / total } else { 0. };
         }
         rows.sort_by(|(a, a_day), (b, b_day)| {
-            b.weight.total_cmp(&a.weight).then(b_day.cmp(a_day)).then_with(|| a.folder.cmp(&b.folder))
+            b.weight
+                .total_cmp(&a.weight)
+                .then(b_day.cmp(a_day))
+                .then_with(|| a.folder.cmp(&b.folder))
         });
         rows.into_iter().map(|(place, _)| place).collect()
     }
@@ -141,7 +159,11 @@ fn trim(kept: &mut BTreeMap<String, Use>, newest: &str, most: usize, today: u32)
         let lightest = kept
             .iter()
             .filter(|(key, _)| key.as_str() != newest)
-            .min_by(|(ka, a), (kb, b)| weight(**a, today).total_cmp(&weight(**b, today)).then_with(|| kb.cmp(ka)))
+            .min_by(|(ka, a), (kb, b)| {
+                weight(**a, today)
+                    .total_cmp(&weight(**b, today))
+                    .then_with(|| kb.cmp(ka))
+            })
             .map(|(key, _)| key.clone());
         match lightest {
             Some(key) => kept.remove(&key),

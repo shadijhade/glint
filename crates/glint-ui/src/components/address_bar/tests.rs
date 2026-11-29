@@ -2,8 +2,8 @@
 //! real window, real clicks and keys.
 
 use super::*;
-use crate::components::file_list::fake_git::{repo_view, FakeGit};
-use crate::explorer::fake::{file, folder, hidden, FakeDisk};
+use crate::components::file_list::fake_git::{FakeGit, repo_view};
+use crate::explorer::fake::{FakeDisk, file, folder, hidden};
 use crate::explorer::{Drive, DriveKind};
 use crate::testing;
 use gpui_kit::test::{TestEventExt as _, TestQueryExt as _, TestWindowExt as _};
@@ -608,9 +608,10 @@ fn the_search_box_filters_as_you_type_and_tells_the_find_part_the_rest(cx: &mut 
     assert!(rig.disk.finds().is_empty());
     // Enter searches the subfolders too.
     rig.press("enter");
-    assert!(rig
-        .events()
-        .contains(&AddressBarEvent::RunFind { query: "read".into() }));
+    assert!(
+        rig.events()
+            .contains(&AddressBarEvent::RunFind { query: "read".into() })
+    );
     // The clear button empties the filter and says so.
     assert_eq!(rig.role("Clear search"), Some(Role::Button));
     rig.click("address-search-clear");
@@ -630,7 +631,11 @@ fn a_filter_typed_on_a_chinese_keyboard_means_what_it_would_in_ascii_and_the_box
         let search = rig.bar.read_with(&rig.visual, |bar, _| bar.search.clone());
         search.read_with(&rig.visual, |input, _| input.value().to_string())
     };
-    assert_eq!(typed(&mut rig), "ext：txt；md", "and the box still holds what was typed");
+    assert_eq!(
+        typed(&mut rig),
+        "ext：txt；md",
+        "and the box still holds what was typed"
+    );
     // Enter searches for what it means too.
     rig.press("enter");
     assert!(rig.events().contains(&AddressBarEvent::RunFind {
@@ -731,8 +736,8 @@ fn dual_pane_view_shows_which_pane_the_bar_follows(cx: &mut TestAppContext) {
 
 #[gpui_kit::test]
 fn the_icons_the_bar_draws_are_embedded(_cx: &mut TestAppContext) {
-    use gpui_kit::assets::AllAssets;
     use gpui_kit::AssetSource as _;
+    use gpui_kit::assets::AllAssets;
     // A missing icon draws nothing and says nothing, so each is checked here, beside kit.rs's own
     // list.
     for name in [
@@ -1210,15 +1215,17 @@ fn current_hints(rig: &mut Rig) -> Vec<String> {
         let mut found = Vec::new();
         for i in 0..8_usize {
             if let Some(item) = window.try_find(("address-recent", i))
-                && item.selected() == Some(true) {
-                    found.push(item.label().unwrap_or_default().to_string());
-                }
+                && item.selected() == Some(true)
+            {
+                found.push(item.label().unwrap_or_default().to_string());
+            }
         }
         for i in 0..20_usize {
             if let Some(item) = window.try_find(("address-offer", i))
-                && item.selected() == Some(true) {
-                    found.push(item.label().unwrap_or_default().to_string());
-                }
+                && item.selected() == Some(true)
+            {
+                found.push(item.label().unwrap_or_default().to_string());
+            }
         }
         found
     })

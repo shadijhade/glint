@@ -60,14 +60,14 @@
 //!   the header) hands the PDF to the app Windows has for it.
 //! - Tiles for very high zooms (see above) and a zoom about the pointer: the zoom keeps the top of the box.
 
-use super::sources::{sources, Ask};
-use super::states::{big_icon, centered, sentence, Waiting};
+use super::sources::{Ask, sources};
+use super::states::{Waiting, big_icon, centered, sentence};
 use crate::kit::prelude::*;
 use crate::{actions, t, theme};
-use glint_model::entries::{is_archived, FileEntry};
+use glint_model::entries::{FileEntry, is_archived};
 use gpui_kit::{
-    canvas, img, point, size, Bounds, ClipboardItem, FocusHandle, Focusable, KeyDownEvent, MouseButton, ObjectFit,
-    RenderImage, ScrollEvent, StyledImage as _, Task,
+    Bounds, ClipboardItem, FocusHandle, Focusable, KeyDownEvent, MouseButton, ObjectFit, RenderImage, ScrollEvent,
+    StyledImage as _, Task, canvas, img, point, size,
 };
 use std::cell::Cell;
 use std::collections::{HashMap, VecDeque};
@@ -203,10 +203,10 @@ const WRONG_PASSWORD: i32 = 0x8007_052B_u32 as i32;
 
 impl PdfEngine for WindowsPdf {
     fn open(&self, path: &str, password: Option<&str>) -> Result<Box<dyn Document>, OpenError> {
-        use windows::core::HSTRING;
         use windows::Data::Pdf::PdfDocument;
         use windows::Storage::StorageFile;
-        use windows::Win32::System::Com::{CoInitializeEx, COINIT_MULTITHREADED};
+        use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx};
+        use windows::core::HSTRING;
         // SAFETY: a plain COM call on this thread; it fails harmlessly when the thread is already initialized.
         unsafe {
             let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
@@ -1033,9 +1033,10 @@ impl PdfView {
             Reply::Sizes { from, sizes } => {
                 let anchor = self.anchor();
                 if let Some(layout) = self.layout.as_mut()
-                    && layout.set_sizes(from, &sizes) {
-                        self.relayout(anchor);
-                    }
+                    && layout.set_sizes(from, &sizes)
+                {
+                    self.relayout(anchor);
+                }
             }
             Reply::Page { want, image } => match image {
                 Ok(image) => {
@@ -1098,16 +1099,17 @@ impl PdfView {
         };
         let content = self.layout.as_ref().map(|l| (l.width(vw), l.height()));
         if let Some(content) = content
-            && (moved || self.scroll.get().content != content) {
-                self.scroll.edit(|s| s.content = content);
-                if moved {
-                    self.relayout(anchor);
-                } else {
-                    // Only the box changed: keep the scroll inside the column.
-                    let s = self.scroll.get();
-                    self.scroll.set(s.x, s.y);
-                }
+            && (moved || self.scroll.get().content != content)
+        {
+            self.scroll.edit(|s| s.content = content);
+            if moved {
+                self.relayout(anchor);
+            } else {
+                // Only the box changed: keep the scroll inside the column.
+                let s = self.scroll.get();
+                self.scroll.set(s.x, s.y);
             }
+        }
         let Some(layout) = self.layout.as_ref() else { return };
         let top = self.scroll.get().y;
         let scale = window.scale_factor();
@@ -2143,8 +2145,8 @@ mod tests {
 
     #[test]
     fn the_icons_the_toolbar_draws_are_embedded() {
-        use gpui_kit::assets::AllAssets;
         use gpui_kit::AssetSource as _;
+        use gpui_kit::assets::AllAssets;
         for name in [
             IconName::ChevronUp,
             IconName::ChevronDown,

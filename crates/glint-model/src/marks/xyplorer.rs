@@ -84,7 +84,13 @@ fn decode(bytes: &[u8]) -> String {
             .as_chunks::<2>()
             .0
             .iter()
-            .map(|&c| if le { u16::from_le_bytes(c) } else { u16::from_be_bytes(c) })
+            .map(|&c| {
+                if le {
+                    u16::from_le_bytes(c)
+                } else {
+                    u16::from_be_bytes(c)
+                }
+            })
             .collect();
         String::from_utf16_lossy(&units)
     };
@@ -131,14 +137,26 @@ fn item_of(line: &str, extras: usize) -> Option<XyItem> {
     }
     let label = parts.next().and_then(|s| s.trim().parse().ok()).unwrap_or(0);
     let mut tags: Vec<String> = Vec::new();
-    for t in parts.next().unwrap_or("").split(',').map(str::trim).filter(|t| !t.is_empty()) {
+    for t in parts
+        .next()
+        .unwrap_or("")
+        .split(',')
+        .map(str::trim)
+        .filter(|t| !t.is_empty())
+    {
         if !tags.iter().any(|k| k.to_lowercase() == t.to_lowercase()) {
             tags.push(t.to_string());
         }
     }
     let extras: Vec<String> = (0..extras).map(|_| parts.next().unwrap_or("").to_string()).collect();
     let comment = parts.next().unwrap_or("").to_string();
-    Some(XyItem { path: path.to_string(), label, tags, extras, comment })
+    Some(XyItem {
+        path: path.to_string(),
+        label,
+        tags,
+        extras,
+        comment,
+    })
 }
 
 /// A `tag.dat` from its bytes: with or without a byte-order mark, `\r\n` or `\n`. Err when it isn't one.
@@ -153,7 +171,10 @@ pub fn read(bytes: &[u8]) -> Result<XyFile, String> {
     let rest = first.strip_prefix("XYplorer File Tags v").ok_or(NOT)?;
     let digits = rest.bytes().take_while(u8::is_ascii_digit).count();
     let version = rest.get(..digits).and_then(|d| d.parse().ok()).ok_or(NOT)?;
-    let mut file = XyFile { version, ..XyFile::default() };
+    let mut file = XyFile {
+        version,
+        ..XyFile::default()
+    };
 
     #[derive(PartialEq)]
     enum In {
@@ -195,7 +216,10 @@ pub fn read(bytes: &[u8]) -> Result<XyFile, String> {
             } else {
                 let mut f = line.split('|');
                 let caption = f.next().unwrap_or("").to_string();
-                file.extras.push(XyExtra { caption, kind: kind_of(f.next().unwrap_or("")) });
+                file.extras.push(XyExtra {
+                    caption,
+                    kind: kind_of(f.next().unwrap_or("")),
+                });
             }
         }
     }
@@ -258,7 +282,11 @@ pub fn marks_of(file: &XyFile, item: &XyItem, extras: bool) -> Marks {
             if value.is_empty() {
                 continue;
             }
-            let caption = if def.caption.trim().is_empty() { format!("Extra {}", n + 1) } else { def.caption.clone() };
+            let caption = if def.caption.trim().is_empty() {
+                format!("Extra {}", n + 1)
+            } else {
+                def.caption.clone()
+            };
             let tag = match def.kind {
                 XyKind::Checkbox => Some(caption.clone()),
                 XyKind::Rating | XyKind::List => Some(format!("{caption}: {value}")),
@@ -278,7 +306,11 @@ pub fn marks_of(file: &XyFile, item: &XyItem, extras: bool) -> Marks {
             comment.push_str(&lines.join("\n"));
         }
     }
-    Marks { label, tags, comment: (!comment.is_empty()).then_some(comment) }
+    Marks {
+        label,
+        tags,
+        comment: (!comment.is_empty()).then_some(comment),
+    }
 }
 
 #[cfg(test)]
@@ -288,7 +320,11 @@ mod tests {
 
     macro_rules! fixture {
         ($f:literal) => {
-            include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../tests/fixtures/marks/", $f))
+            include_bytes!(concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/../../tests/fixtures/marks/",
+                $f
+            ))
         };
     }
 
@@ -311,38 +347,97 @@ mod tests {
     #[test]
     fn a_tag_dat_that_xyplorer_wrote_reads_as_it_is() {
         let f = read(fixture!("real-v5-zh.dat")).unwrap();
-        assert_eq!((f.version, f.storage, f.labels.len(), f.extras.len(), f.items.len()), (5, 0, 7, 16, 2));
-        assert_eq!(f.labels[0], XyLabel { name: "红色".into(), text: 0xFFFF00, back: 0xFC7268 });
-        assert_eq!(f.labels[1], XyLabel { name: "橙色".into(), text: 0x000000, back: 0xF6AB46 });
-        assert_eq!(f.labels[6], XyLabel { name: "天蓝色".into(), text: 0x0969DA, back: 0xDDF4FF });
+        assert_eq!(
+            (f.version, f.storage, f.labels.len(), f.extras.len(), f.items.len()),
+            (5, 0, 7, 16, 2)
+        );
+        assert_eq!(
+            f.labels[0],
+            XyLabel {
+                name: "红色".into(),
+                text: 0xFFFF00,
+                back: 0xFC7268
+            }
+        );
+        assert_eq!(
+            f.labels[1],
+            XyLabel {
+                name: "橙色".into(),
+                text: 0x000000,
+                back: 0xF6AB46
+            }
+        );
+        assert_eq!(
+            f.labels[6],
+            XyLabel {
+                name: "天蓝色".into(),
+                text: 0x0969DA,
+                back: 0xDDF4FF
+            }
+        );
         // Sixteen extra fields nobody named: they bring nothing.
         assert!(f.extras.iter().all(|e| e.caption.is_empty() && e.kind == XyKind::Text));
         let (bin, other) = (&f.items[0], &f.items[1]);
-        assert_eq!((bin.path.as_str(), bin.label, bin.comment.as_str()), ("C:\\$Recycle.Bin", 1, "comment1¶lala"));
+        assert_eq!(
+            (bin.path.as_str(), bin.label, bin.comment.as_str()),
+            ("C:\\$Recycle.Bin", 1, "comment1¶lala")
+        );
         assert_eq!(
             marks_of(&f, bin, true),
-            Marks { label: Some("红色".into()), tags: vec!["tag1".into()], comment: Some("comment1\nlala".into()) }
+            Marks {
+                label: Some("红色".into()),
+                tags: vec!["tag1".into()],
+                comment: Some("comment1\nlala".into())
+            }
         );
         // The last line has no line end after it.
         assert_eq!((other.path.as_str(), other.label), ("C:\\Documents and Settings", 0));
-        assert_eq!(marks_of(&f, other, true), Marks { label: None, tags: vec!["tag2".into()], comment: None });
+        assert_eq!(
+            marks_of(&f, other, true),
+            Marks {
+                label: None,
+                tags: vec!["tag2".into()],
+                comment: None
+            }
+        );
     }
 
     #[test]
     fn the_first_fixture_reads_as_the_readme_says() {
         let f = first();
-        assert_eq!((f.version, f.storage, f.labels.len(), f.extras.len(), f.items.len()), (5, 0, 7, 16, 7));
-        assert_eq!(f.labels[0], XyLabel { name: "Red".into(), text: 0x000000, back: 0xFC7268 });
+        assert_eq!(
+            (f.version, f.storage, f.labels.len(), f.extras.len(), f.items.len()),
+            (5, 0, 7, 16, 7)
+        );
+        assert_eq!(
+            f.labels[0],
+            XyLabel {
+                name: "Red".into(),
+                text: 0x000000,
+                back: 0xFC7268
+            }
+        );
         let kinds: Vec<_> = f.extras[..4].iter().map(|e| (e.caption.as_str(), e.kind)).collect();
         assert_eq!(
             kinds,
-            [("Status", XyKind::List), ("Stars", XyKind::Rating), ("Reviewed", XyKind::Checkbox), ("Due", XyKind::Date)]
+            [
+                ("Status", XyKind::List),
+                ("Stars", XyKind::Rating),
+                ("Reviewed", XyKind::Checkbox),
+                ("Due", XyKind::Date)
+            ]
         );
         let bond = item(&f, "bond0.conf");
-        assert_eq!((bond.label, bond.tags.as_slice(), bond.comment.as_str()), (1, &["bond".into(), "netplan".into()][..], "mode 4¶LACP rate fast"));
+        assert_eq!(
+            (bond.label, bond.tags.as_slice(), bond.comment.as_str()),
+            (1, &["bond".into(), "netplan".into()][..], "mode 4¶LACP rate fast")
+        );
         assert_eq!(bond.extras.len(), 16);
         let pipes = item(&f, "pipes.txt");
-        assert_eq!((pipes.label, pipes.tags.clone(), pipes.comment.as_str()), (0, vec!["a".to_string(), "b".into()], "left | right || end"));
+        assert_eq!(
+            (pipes.label, pipes.tags.clone(), pipes.comment.as_str()),
+            (0, vec!["a".to_string(), "b".into()], "left | right || end")
+        );
         let review = item(&f, "review.docx");
         assert_eq!(review.label, 5);
         assert_eq!(&review.extras[..4], ["In review", "4", "1", "2026-11-30"]);
@@ -370,7 +465,10 @@ mod tests {
         assert_eq!(with.tags, ["Status: In review", "Stars: 4", "Reviewed"]);
         assert_eq!(with.comment.as_deref(), Some("Due: 2026-11-30"));
         let without = marks_of(&f, item(&f, "review.docx"), false);
-        assert_eq!((without.label.as_deref(), without.tags.len(), without.comment), (Some("Blue"), 0, None));
+        assert_eq!(
+            (without.label.as_deref(), without.tags.len(), without.comment),
+            (Some("Blue"), 0, None)
+        );
     }
 
     #[test]
@@ -389,17 +487,32 @@ mod tests {
     fn the_other_storage_modes_keep_their_paths_as_written() {
         let f = read(fixture!("v5-storage2.dat")).unwrap();
         assert_eq!(f.storage, 2);
-        assert_eq!((f.items[0].path.as_str(), f.items[0].label), ("..\\..\\ops\\bond0.conf", 1));
-        assert_eq!((f.items[1].path.as_str(), f.items[1].tags.clone()), ("..\\data\\notes.md", vec!["notes".to_string()]));
+        assert_eq!(
+            (f.items[0].path.as_str(), f.items[0].label),
+            ("..\\..\\ops\\bond0.conf", 1)
+        );
+        assert_eq!(
+            (f.items[1].path.as_str(), f.items[1].tags.clone()),
+            ("..\\data\\notes.md", vec!["notes".to_string()])
+        );
         let f = read(fixture!("XYplorerTag-storage3.dat")).unwrap();
         assert_eq!(f.storage, 3);
         assert_eq!((f.items[0].path.as_str(), f.items[0].label), ("bond0.conf", 4));
-        assert_eq!(marks_of(&f, &f.items[1], false).comment.as_deref(), Some("first\nsecond"));
+        assert_eq!(
+            marks_of(&f, &f.items[1], false).comment.as_deref(),
+            Some("first\nsecond")
+        );
         assert_eq!(f.items[1].path, "sub\\notes.md");
         let f = read(fixture!("v5-storage4.dat")).unwrap();
         assert_eq!(f.storage, 4);
-        assert_eq!((f.items[0].path.as_str(), f.items[0].label), ("B2D60DFE:\\ops\\bond0.conf", 6));
-        assert_eq!((f.items[1].path.as_str(), f.items[1].tags.clone()), ("0000ABCD:\\x.txt", vec!["elsewhere".to_string()]));
+        assert_eq!(
+            (f.items[0].path.as_str(), f.items[0].label),
+            ("B2D60DFE:\\ops\\bond0.conf", 6)
+        );
+        assert_eq!(
+            (f.items[1].path.as_str(), f.items[1].tags.clone()),
+            ("0000ABCD:\\x.txt", vec!["elsewhere".to_string()])
+        );
     }
 
     #[test]
@@ -407,18 +520,28 @@ mod tests {
         let f = read(fixture!("v3-storage0.dat")).unwrap();
         assert_eq!((f.version, f.labels.len(), f.extras.len()), (3, 9, 5));
         let old = item(&f, "old.txt");
-        assert_eq!((old.label, old.tags.clone(), old.extras[0].as_str()), (8, vec!["legacy".to_string(), "v3".into()], "netplan"));
+        assert_eq!(
+            (old.label, old.tags.clone(), old.extras[0].as_str()),
+            (8, vec!["legacy".to_string(), "v3".into()], "netplan")
+        );
         let m = marks_of(&f, old, true);
         assert_eq!(m.label.as_deref(), Some("Work"));
         assert_eq!(m.comment.as_deref(), Some("kept\nsince v3\n\nTopic: netplan"));
-        assert_eq!(marks_of(&f, item(&f, "plain.txt"), true).comment.as_deref(), Some("a | b"));
+        assert_eq!(
+            marks_of(&f, item(&f, "plain.txt"), true).comment.as_deref(),
+            Some("a | b")
+        );
     }
 
     fn some_labels() -> Vec<Label> {
         ["Red", "Orange"]
             .iter()
             .zip([0xEF4444, 0xF97316])
-            .map(|(n, c)| Label { name: n.to_string(), color: c, was: Vec::new() })
+            .map(|(n, c)| Label {
+                name: n.to_string(),
+                color: c,
+                was: Vec::new(),
+            })
             .collect()
     }
 
@@ -434,7 +557,11 @@ mod tests {
 
     #[test]
     fn what_is_written_reads_back_sorted_by_path() {
-        let items = [it("b.txt", 2, &["x"], "two¶lines"), it("a.txt", 1, &["bond", "netplan"], "mode 4"), it("c.txt", 9, &[], "")];
+        let items = [
+            it("b.txt", 2, &["x"], "two¶lines"),
+            it("a.txt", 1, &["bond", "netplan"], "mode 4"),
+            it("c.txt", 9, &[], ""),
+        ];
         let bytes = write(&items, &some_labels());
         assert_eq!(&bytes[..2], [0xFF, 0xFE]);
         let text = decode(&bytes);
@@ -444,7 +571,11 @@ mod tests {
         assert_eq!((f.version, f.storage, f.extras.len()), (5, 3, 16));
         let labels: Vec<_> = f.labels.iter().map(|l| (l.name.as_str(), l.back)).collect();
         assert_eq!(labels, [("Red", 0xEF4444), ("Orange", 0xF97316)]);
-        let got: Vec<_> = f.items.iter().map(|i| (i.path.as_str(), i.label, i.tags.join("+"), i.comment.as_str())).collect();
+        let got: Vec<_> = f
+            .items
+            .iter()
+            .map(|i| (i.path.as_str(), i.label, i.tags.join("+"), i.comment.as_str()))
+            .collect();
         assert_eq!(
             got,
             [
@@ -457,7 +588,11 @@ mod tests {
 
     #[test]
     fn writing_protects_the_format() {
-        let labels = [Label { name: "a|b;c".into(), color: 1, was: Vec::new() }];
+        let labels = [Label {
+            name: "a|b;c".into(),
+            color: 1,
+            was: Vec::new(),
+        }];
         let f = read(&write(&[it("p", 1, &["x,y|z"], "one\ntwo | three")], &labels)).unwrap();
         assert_eq!(f.labels[0].name, "a b c");
         assert_eq!(f.items[0].tags, ["x y z"]);
@@ -470,7 +605,10 @@ mod tests {
         assert!(read(b"hello").is_err());
         assert!(read(b"{\"version\":1}\nkey=value\n").is_err());
         assert!(read(b"XYplorer File Tags v\nData:\na|1\n").is_err());
-        assert_eq!(read(&vec![0; XY_MAX_BYTES + 1]).unwrap_err(), "This file is too big to be a tag database");
+        assert_eq!(
+            read(&vec![0; XY_MAX_BYTES + 1]).unwrap_err(),
+            "This file is too big to be a tag database"
+        );
     }
 
     #[test]

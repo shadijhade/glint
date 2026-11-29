@@ -5,9 +5,9 @@
 
 use crate::fsx::{self, blocking};
 use crate::host::Window;
-use glint_model::entries::{with_details, FileEntry, RawEntry};
+use glint_model::entries::{FileEntry, RawEntry, with_details};
 use glint_model::paths::join_path;
-use glint_model::time_machine::{diff_entries, merge_moments, Moment, MomentSource, RestoreSource, TimeEntry};
+use glint_model::time_machine::{Moment, MomentSource, RestoreSource, TimeEntry, diff_entries, merge_moments};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -171,33 +171,34 @@ pub async fn folder_moments(folder: String) -> Result<Vec<Moment>, String> {
 fn vss_moments(folder: &str) -> Vec<Moment> {
     let mut moments = Vec::new();
     if let Ok(norm) = fsx::normalize(folder)
-        && let Some(drive) = norm.get(..2).filter(|d| d.ends_with(':')) {
-            let rest = norm[2..].trim_start_matches('\\');
-            for snap in crate::versions::snapshots()
-                .into_iter()
-                .filter(|s| s.drive.eq_ignore_ascii_case(drive))
-            {
-                let at = format!("{}{rest}", snap.root);
-                if fsx::stat(&at).is_some_and(|s| s.dir) {
-                    moments.push(Moment {
-                        id: format!("vss-{}", snap.root),
-                        timestamp_ms: snap.created,
-                        label: if snap.exact {
-                            "Restore point".to_string()
-                        } else {
-                            "Shadow copy".to_string()
-                        },
-                        detail: snap.drive,
-                        source: MomentSource::VssShadow,
-                        shadow_path: Some(at),
-                        commit_oid: None,
-                        repo_root: None,
-                        plan_id: None,
-                        snapshot_id: None,
-                    });
-                }
+        && let Some(drive) = norm.get(..2).filter(|d| d.ends_with(':'))
+    {
+        let rest = norm[2..].trim_start_matches('\\');
+        for snap in crate::versions::snapshots()
+            .into_iter()
+            .filter(|s| s.drive.eq_ignore_ascii_case(drive))
+        {
+            let at = format!("{}{rest}", snap.root);
+            if fsx::stat(&at).is_some_and(|s| s.dir) {
+                moments.push(Moment {
+                    id: format!("vss-{}", snap.root),
+                    timestamp_ms: snap.created,
+                    label: if snap.exact {
+                        "Restore point".to_string()
+                    } else {
+                        "Shadow copy".to_string()
+                    },
+                    detail: snap.drive,
+                    source: MomentSource::VssShadow,
+                    shadow_path: Some(at),
+                    commit_oid: None,
+                    repo_root: None,
+                    plan_id: None,
+                    snapshot_id: None,
+                });
             }
         }
+    }
     moments
 }
 

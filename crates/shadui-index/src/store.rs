@@ -34,8 +34,13 @@ pub fn split(family: &str) -> Option<(&str, &str)> {
 /// installed, or on its way, has one, `Name_Version_Architecture_ResourceId_PublisherId`. A family it
 /// can't read counts as there.
 pub fn installed_in(apps: &Path, family: &str) -> io::Result<bool> {
-    let Some((name, publisher)) = split(family) else { return Ok(true) };
-    let (start, end) = (format!("{name}_").to_ascii_lowercase(), format!("_{publisher}").to_ascii_lowercase());
+    let Some((name, publisher)) = split(family) else {
+        return Ok(true);
+    };
+    let (start, end) = (
+        format!("{name}_").to_ascii_lowercase(),
+        format!("_{publisher}").to_ascii_lowercase(),
+    );
     for entry in fs::read_dir(apps)? {
         let entry = entry?;
         let folder = entry.file_name().to_string_lossy().to_ascii_lowercase();
@@ -60,7 +65,12 @@ pub fn present(registered: Option<bool>, folder: Option<bool>) -> Option<bool> {
 /// Watches for the package to go: `present` says whether it's there (None when it can't tell, which
 /// counts as there), `sleep` waits, and says whether the service is stopping meanwhile. True once it's
 /// been gone twice in a row, `again` apart: the service then removes itself.
-pub fn watch(present: impl Fn() -> Option<bool>, sleep: impl Fn(Duration) -> bool, every: Duration, again: Duration) -> bool {
+pub fn watch(
+    present: impl Fn() -> Option<bool>,
+    sleep: impl Fn(Duration) -> bool,
+    every: Duration,
+    again: Duration,
+) -> bool {
     loop {
         if present() == Some(false) {
             if sleep(again) {
@@ -85,8 +95,18 @@ mod tests {
     fn reads_package_families() {
         assert_eq!(split("Glint.Test_4cqh9yg7jc6m4"), Some(("Glint.Test", "4cqh9yg7jc6m4")));
         // The Store's own.
-        assert_eq!(split("shadi.Glint-FileExplorer_hbph6h7hvqyst"), Some(("shadi.Glint-FileExplorer", "hbph6h7hvqyst")));
-        for bad in ["", "Glint", "_4cqh9yg7jc6m4", "Glint_short", "Gl int_4cqh9yg7jc6m4", r"..\x_4cqh9yg7jc6m4"] {
+        assert_eq!(
+            split("shadi.Glint-FileExplorer_hbph6h7hvqyst"),
+            Some(("shadi.Glint-FileExplorer", "hbph6h7hvqyst"))
+        );
+        for bad in [
+            "",
+            "Glint",
+            "_4cqh9yg7jc6m4",
+            "Glint_short",
+            "Gl int_4cqh9yg7jc6m4",
+            r"..\x_4cqh9yg7jc6m4",
+        ] {
             assert_eq!(split(bad), None, "{bad}");
         }
     }

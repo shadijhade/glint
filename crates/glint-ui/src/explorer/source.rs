@@ -997,12 +997,12 @@ fn core_op(op: FileOp) -> glint_core::shell::FileOp {
 /// (what Tauri's path API asked for), those that exist, without a trailing separator.
 #[cfg(windows)]
 fn known_folders() -> Vec<KnownFolder> {
-    use windows::core::GUID;
     use windows::Win32::System::Com::CoTaskMemFree;
     use windows::Win32::UI::Shell::{
         FOLDERID_Desktop, FOLDERID_Documents, FOLDERID_Downloads, FOLDERID_Music, FOLDERID_Pictures, FOLDERID_Profile,
-        FOLDERID_Videos, SHGetKnownFolderPath, KF_FLAG_DEFAULT,
+        FOLDERID_Videos, KF_FLAG_DEFAULT, SHGetKnownFolderPath,
     };
+    use windows::core::GUID;
     let ask = |id: &GUID| -> Option<String> {
         // SAFETY: `id` is a valid known-folder id; on success the shell returns a NUL-terminated string it
         // allocated, which is read once and then freed with `CoTaskMemFree` as the API requires.
@@ -1131,11 +1131,13 @@ mod tests {
         });
         assert_eq!(shaped.entries.len(), count);
         assert!(shaped.from_index);
-        assert!(shaped
-            .entries
-            .iter()
-            .enumerate()
-            .all(|(i, row)| row.size == i as u64 && row.name == format!("file{i:05}.txt")));
+        assert!(
+            shaped
+                .entries
+                .iter()
+                .enumerate()
+                .all(|(i, row)| row.size == i as u64 && row.name == format!("file{i:05}.txt"))
+        );
     }
 
     #[test]

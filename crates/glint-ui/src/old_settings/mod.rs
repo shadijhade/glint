@@ -39,12 +39,12 @@
 pub mod leveldb;
 pub mod snappy;
 
-use glint_model::store::{load_persisted, PERSIST_VERSION, STORAGE_KEY};
+use glint_model::store::{PERSIST_VERSION, STORAGE_KEY, load_persisted};
 use serde_json::Value;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::OnceLock;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 /// The recent tags (`RECENT_KEY` in tags.ts).
 const RECENT_TAGS_KEY: &str = "glint-recent-tags";
@@ -404,7 +404,7 @@ fn first_start_at(old_dir: Option<&Path>, state_file: &Path) -> Result<Option<Im
 
 #[cfg(test)]
 mod tests {
-    use super::leveldb::build::{batch, log, table, Op};
+    use super::leveldb::build::{Op, batch, log, table};
     use super::*;
 
     /// A folder per test, removed at the end.
@@ -493,13 +493,7 @@ mod tests {
         std::fs::write(
             folder.path("000004.log"),
             log(&[
-                batch(
-                    10,
-                    &[
-                        Op::Put(&k_state, &v_new),
-                        Op::Put(&k_tags, &v_tags),
-                    ],
-                ),
+                batch(10, &[Op::Put(&k_state, &v_new), Op::Put(&k_tags, &v_tags)]),
                 batch(
                     20,
                     &[
@@ -709,10 +703,7 @@ mod tests {
         let _secondary = crate::platform::secondary::as_secondary(crate::platform::secondary::window_on("C:\\Work"));
         let old = old_folder("secondary");
         let new = Folder::new("secondary-new");
-        assert_eq!(
-            first_start_at(Some(&old.0), &new.path("state.json")),
-            Ok(None)
-        );
+        assert_eq!(first_start_at(Some(&old.0), &new.path("state.json")), Ok(None));
         assert!(contents(&new.0).is_empty());
     }
 
@@ -754,10 +745,7 @@ mod tests {
                     );
                     println!("theme {:?}", state.settings.theme);
                 }
-                println!(
-                    "tags {:?}, last-version {:?}",
-                    data.recent_tags, data.last_version
-                );
+                println!("tags {:?}, last-version {:?}", data.recent_tags, data.last_version);
                 println!("notices {:?}", data.notices);
                 println!("problems {:?}", data.problems);
             }

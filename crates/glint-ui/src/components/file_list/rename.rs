@@ -183,16 +183,16 @@ impl FileList {
                 let typed = event.keystroke.key_char.as_deref().unwrap_or("");
                 let mut chars = typed.chars();
                 if let (Some(c), None) = (chars.next(), chars.next())
-                    && INVALID_NAME_CHARS.contains(&c) && !event.keystroke.modifiers.control {
-                        cx.stop_propagation();
-                        window.push_notification(
-                            Notification::error(t!(
-                                "A name can't contain any of these characters: \\ / : * ? \" < > |"
-                            ))
+                    && INVALID_NAME_CHARS.contains(&c)
+                    && !event.keystroke.modifiers.control
+                {
+                    cx.stop_propagation();
+                    window.push_notification(
+                        Notification::error(t!("A name can't contain any of these characters: \\ / : * ? \" < > |"))
                             .id::<InvalidName>(),
-                            cx,
-                        );
-                    }
+                        cx,
+                    );
+                }
             }))
             .child(
                 Input::new(&rename.state)

@@ -18,8 +18,8 @@
 //! file list reads the tags itself (`glint_core::tags::tags_read`, a batch of the rows on screen) and
 //! subscribes to the [`TagsChanged`] event of [`hub`] to read the changed paths again (`forgetTags`).
 
-use crate::kit::prelude::*;
 use crate::explorer::{self, UndoAction, UndoId};
+use crate::kit::prelude::*;
 use crate::{core_bridge, t, theme};
 use glint_model::format::plural;
 use glint_model::marks::{Change, Home, Marks, Outcome};
@@ -450,7 +450,7 @@ pub fn set_marks(window: &mut Window, cx: &mut App, paths: Vec<String>, change: 
                         offer_undo(said, step, window, cx);
                     }
                     // A mark was made: what it may suggest (your own label names, finding it again).
-                    use crate::suggestions::moments::{noticed, Moment};
+                    use crate::suggestions::moments::{Moment, noticed};
                     match &change {
                         Change::Label(Some(_)) => noticed(Moment::Labeled, window, cx),
                         Change::Tags { add, .. } => {
@@ -458,7 +458,9 @@ pub fn set_marks(window: &mut Window, cx: &mut App, paths: Vec<String>, change: 
                                 noticed(Moment::Tagged { tag: tag.clone() }, window, cx);
                             }
                         }
-                        Change::Comment(Some(text)) if !text.trim().is_empty() => noticed(Moment::Commented, window, cx),
+                        Change::Comment(Some(text)) if !text.trim().is_empty() => {
+                            noticed(Moment::Commented, window, cx)
+                        }
                         _ => {}
                     }
                 }
@@ -938,45 +940,47 @@ impl Render for TagsDialog {
                 )
             })
             // No tag used lately, no row: an empty one would be a gap between the box and the buttons.
-            .when(!chips.is_empty(), |this| this.child(
-                row_start()
-                    .id("tags-chips")
-                    .role(Role::Group)
-                    .aria_label(t!("Tags to add or take off"))
-                    .test_support()
-                    .flex_wrap()
-                    .gap(space(1.5))
-                    .children(chips.into_iter().enumerate().map(|(ix, tag)| {
-                        let on = has_tag(&typed, &tag);
-                        let label = SharedString::from(tag.clone());
-                        Button::new(("tags-chip", ix))
-                            .custom(
-                                ButtonCustomVariant::new(cx)
-                                    .color(if on {
-                                        t.primary.opacity(0.1)
-                                    } else {
-                                        t.background.opacity(0.)
-                                    })
-                                    .foreground(t.foreground)
-                                    .hover(t.accent)
-                                    .active(t.accent),
-                            )
-                            .compact()
-                            .rounded_full()
-                            .border_1()
-                            .border_color(if on { t.primary } else { t.border })
-                            .role(Role::Button)
-                            .toggled(on)
-                            .accessibility_label(label.clone())
-                            .on_click(cx.listener(move |this, _, window, cx| this.toggle(&tag, window, cx)))
-                            .child(
-                                align_row(1.5)
-                                    .text_size(theme::size::XS)
-                                    .child(div().size(space(2.)).rounded_full().bg(tag_color(&label)))
-                                    .child(isolate(label)),
-                            )
-                    })),
-            ))
+            .when(!chips.is_empty(), |this| {
+                this.child(
+                    row_start()
+                        .id("tags-chips")
+                        .role(Role::Group)
+                        .aria_label(t!("Tags to add or take off"))
+                        .test_support()
+                        .flex_wrap()
+                        .gap(space(1.5))
+                        .children(chips.into_iter().enumerate().map(|(ix, tag)| {
+                            let on = has_tag(&typed, &tag);
+                            let label = SharedString::from(tag.clone());
+                            Button::new(("tags-chip", ix))
+                                .custom(
+                                    ButtonCustomVariant::new(cx)
+                                        .color(if on {
+                                            t.primary.opacity(0.1)
+                                        } else {
+                                            t.background.opacity(0.)
+                                        })
+                                        .foreground(t.foreground)
+                                        .hover(t.accent)
+                                        .active(t.accent),
+                                )
+                                .compact()
+                                .rounded_full()
+                                .border_1()
+                                .border_color(if on { t.primary } else { t.border })
+                                .role(Role::Button)
+                                .toggled(on)
+                                .accessibility_label(label.clone())
+                                .on_click(cx.listener(move |this, _, window, cx| this.toggle(&tag, window, cx)))
+                                .child(
+                                    align_row(1.5)
+                                        .text_size(theme::size::XS)
+                                        .child(div().size(space(2.)).rounded_full().bg(tag_color(&label)))
+                                        .child(isolate(label)),
+                                )
+                        })),
+                )
+            })
             .child(
                 row_start()
                     .justify_end()
@@ -1221,7 +1225,10 @@ mod tests {
         assert_eq!(offer.len(), 16);
         assert_eq!(&offer[..2], ["t0", "t1"]);
         assert!(!offered(&strings(&["green"]), &labels).contains(&"green".to_string()));
-        assert_eq!(offered(&strings(&["work", "Red", "netplan"]), &labels), ["work", "netplan"]);
+        assert_eq!(
+            offered(&strings(&["work", "Red", "netplan"]), &labels),
+            ["work", "netplan"]
+        );
         assert!(offered(&[], &labels).is_empty());
         let renamed = vec![glint_model::marks::Label {
             name: "Urgent".into(),
@@ -1448,12 +1455,7 @@ mod tests {
     }
 
     /// [`open`] with a fake source for the tags in use (or its failure), and `here` the tags this folder uses.
-    fn open_suggesting(
-        cx: &mut VisualTestContext,
-        paths: Vec<String>,
-        answer: Result<Known, String>,
-        here: &[&str],
-    ) {
+    fn open_suggesting(cx: &mut VisualTestContext, paths: Vec<String>, answer: Result<Known, String>, here: &[&str]) {
         cx.update(|window, cx| {
             let tags = hub(cx);
             let backend = tags.read(cx).backend.clone();
@@ -1475,7 +1477,9 @@ mod tests {
     fn suggested(cx: &mut VisualTestContext) -> Vec<String> {
         cx.update(|window, cx| {
             window.render_frame(cx);
-            let view = DIALOG.with(|d| d.borrow().clone()).expect("the dialog was opened by a test helper");
+            let view = DIALOG
+                .with(|d| d.borrow().clone())
+                .expect("the dialog was opened by a test helper");
             view.read(cx).suggestions(cx)
         })
     }
@@ -1568,14 +1572,19 @@ mod tests {
         press(&mut visual, "down");
         press(&mut visual, "enter");
         assert_eq!(box_text(&mut visual), "network, ");
-        assert!(fake.set_calls.lock().map(|c| c.is_empty()).unwrap_or(false), "Enter chose, it didn't save");
+        assert!(
+            fake.set_calls.lock().map(|c| c.is_empty()).unwrap_or(false),
+            "Enter chose, it didn't save"
+        );
         type_into(&mut visual, "ne");
         press(&mut visual, "tab");
         assert_eq!(box_text(&mut visual), "netplan, ");
         // With nothing suggested, Enter saves as it did.
         type_into(&mut visual, "zzz");
         press(&mut visual, "enter");
-        settle(&mut visual, |_| !fake.set_calls.lock().map(|c| c.is_empty()).unwrap_or(true));
+        settle(&mut visual, |_| {
+            !fake.set_calls.lock().map(|c| c.is_empty()).unwrap_or(true)
+        });
     }
 
     #[gpui_kit::test]
@@ -1587,7 +1596,12 @@ mod tests {
         let mut visual = window(cx, &fake);
         let tags = visual.update(|_, cx| hub(cx));
         tags.update(&mut visual, |tags, _| tags.remember(&strings(&["netflix", "work"])));
-        open_suggesting(&mut visual, strings(&["C:\\a\\one.txt"]), Err("instant search is off".into()), &[]);
+        open_suggesting(
+            &mut visual,
+            strings(&["C:\\a\\one.txt"]),
+            Err("instant search is off".into()),
+            &[],
+        );
         wait_for(&mut visual, "net", &["netflix"]);
         // Nothing typed: no suggestions, and the chips are what they were (the color tags, then the recent ones).
         press(&mut visual, "ctrl-a");
@@ -1655,7 +1669,7 @@ mod tests {
 
     // ---- Marks: the hub's set_marks, on a backend that knows them ------------------------------------------------
 
-    use crate::explorer::fake::{folder, FakeDisk};
+    use crate::explorer::fake::{FakeDisk, folder};
     use crate::explorer::{Explorer, FakeUndoRunner, NavOptions};
     use gpui_kit::AppContext as _;
     use std::collections::HashMap;
@@ -1726,7 +1740,12 @@ mod tests {
 
         fn read_marks(&self, paths: Vec<String>) -> Fut<Vec<Marks>> {
             let known = self.marks.lock().map(|m| m.clone()).unwrap_or_default();
-            Box::pin(async move { Ok(paths.iter().map(|p| known.get(p).cloned().unwrap_or_default()).collect()) })
+            Box::pin(async move {
+                Ok(paths
+                    .iter()
+                    .map(|p| known.get(p).cloned().unwrap_or_default())
+                    .collect())
+            })
         }
 
         fn set_marks(&self, paths: Vec<String>, change: Change) -> Fut<Vec<Outcome>> {
@@ -1741,7 +1760,11 @@ mod tests {
             let outcomes = paths
                 .into_iter()
                 .map(|path| {
-                    let before = held.as_ref().ok().and_then(|m| m.get(&path).cloned()).unwrap_or_default();
+                    let before = held
+                        .as_ref()
+                        .ok()
+                        .and_then(|m| m.get(&path).cloned())
+                        .unwrap_or_default();
                     let after = match failing.iter().find(|(bad, _)| *bad == path) {
                         Some((_, why)) => Err(why.clone()),
                         None => {
@@ -1790,7 +1813,9 @@ mod tests {
         let heard = changed.clone();
         let subscription = visual.update(|_, cx| {
             let tags = hub(cx);
-            cx.subscribe(&tags, move |_, event: &TagsChanged, _| heard.borrow_mut().push(event.clone()))
+            cx.subscribe(&tags, move |_, event: &TagsChanged, _| {
+                heard.borrow_mut().push(event.clone())
+            })
         });
         Rig {
             visual,
@@ -1813,7 +1838,9 @@ mod tests {
 
         fn next(&mut self) -> Option<(UndoId, String)> {
             let explorer = self.explorer.clone()?;
-            explorer.read_with(&self.visual, |e, _| e.next_undo().map(|(id, label)| (id, label.to_string())))
+            explorer.read_with(&self.visual, |e, _| {
+                e.next_undo().map(|(id, label)| (id, label.to_string()))
+            })
         }
 
         fn notices(&mut self) -> usize {
@@ -1840,7 +1867,12 @@ mod tests {
         assert_eq!(rig.next(), None);
         rig.set(&[A, B, C], Change::Label(Some("Red".into())), 1);
         assert_eq!(fake.asked(), [(strings(&[A, B, C]), Change::Label(Some("Red".into())))]);
-        assert_eq!(rig.changed.borrow().as_slice(), [TagsChanged { paths: strings(&[A, B, C]) }]);
+        assert_eq!(
+            rig.changed.borrow().as_slice(),
+            [TagsChanged {
+                paths: strings(&[A, B, C])
+            }]
+        );
         assert_eq!(rig.next().map(|(_, label)| label).as_deref(), Some("label of 3 items"));
         // The step, taken back, puts the three as they were.
         let put = rig.undo();
@@ -1874,7 +1906,10 @@ mod tests {
         let put = rig.undo();
         assert_eq!(
             put,
-            [vec![(B.to_string(), Marks::default()), (C.to_string(), Marks::default())]]
+            [vec![
+                (B.to_string(), Marks::default()),
+                (C.to_string(), Marks::default())
+            ]]
         );
     }
 
@@ -1918,11 +1953,24 @@ mod tests {
     fn a_failure_has_a_title_for_one_item_for_several_and_for_the_call_and_the_first_reason() {
         let _guard = testing::lock();
         let one = vec![outcome(A, Ok(())), outcome(B, Err("This drive keeps no marks"))];
-        let two = vec![outcome(A, Err("Access is denied")), outcome(B, Err("Other")), outcome(C, Ok(()))];
+        let two = vec![
+            outcome(A, Err("Access is denied")),
+            outcome(B, Err("Other")),
+            outcome(C, Ok(())),
+        ];
         let pair = |a: &str, b: &str| Some((a.to_string(), b.to_string()));
-        assert_eq!(said(false, one.clone()), pair("Couldn't mark “b.txt”", "This drive keeps no marks"));
-        assert_eq!(said(false, two.clone()), pair("Couldn't mark 2 items", "Access is denied"));
-        assert_eq!(said(true, one), pair("Couldn't tag “b.txt”", "This drive keeps no marks"));
+        assert_eq!(
+            said(false, one.clone()),
+            pair("Couldn't mark “b.txt”", "This drive keeps no marks")
+        );
+        assert_eq!(
+            said(false, two.clone()),
+            pair("Couldn't mark 2 items", "Access is denied")
+        );
+        assert_eq!(
+            said(true, one),
+            pair("Couldn't tag “b.txt”", "This drive keeps no marks")
+        );
         assert_eq!(said(true, two), pair("Couldn't tag 2 items", "Access is denied"));
         assert_eq!(said(false, vec![outcome(A, Ok(()))]), None);
         let gone = Err("The service is gone".to_string());
@@ -1939,7 +1987,11 @@ mod tests {
         let mut rig = rig(cx, fake.clone(), true);
         rig.set(&[A, B, C], Change::Label(Some("Red".into())), 1);
         assert_eq!(rig.notices(), 2, "the Undo offer and the failure");
-        assert_eq!(rig.next().map(|(_, l)| l).as_deref(), Some("label of 2 items"), "the two that worked");
+        assert_eq!(
+            rig.next().map(|(_, l)| l).as_deref(),
+            Some("label of 2 items"),
+            "the two that worked"
+        );
         // Two failing.
         fake.fail_path(C, "Access is denied");
         rig.set(&[A, B, C], Change::Label(Some("Blue".into())), 2);
@@ -1949,7 +2001,11 @@ mod tests {
             *fails = Some("The service is gone".into());
         }
         rig.set(&[A], Change::Comment(Some("x".into())), 3);
-        assert_eq!(rig.notices(), 5, "the call failing says so, and there is nothing to undo");
+        assert_eq!(
+            rig.notices(),
+            5,
+            "the call failing says so, and there is nothing to undo"
+        );
         // Tags keep their own words.
         let tags = Change::Tags {
             add: strings(&["t"]),
@@ -1980,7 +2036,10 @@ mod tests {
         );
         assert_eq!(*fake.tag_sets.lock().unwrap(), 0, "never the tags-only call");
         let tags = rig.visual.update(|_, cx| hub(cx));
-        assert_eq!(tags.read_with(&rig.visual, |t, _| t.recent().to_vec()), ["Work", "Blue"]);
+        assert_eq!(
+            tags.read_with(&rig.visual, |t, _| t.recent().to_vec()),
+            ["Work", "Blue"]
+        );
         assert_eq!(rig.next().map(|(_, l)| l).as_deref(), Some("tags of 1 item"));
     }
 
@@ -2009,8 +2068,14 @@ mod tests {
         }
         let read = wait(cx, backend.read_marks(strings(&[A, B])));
         assert_eq!(read, Ok(vec![marked(None, &["Work"], None), Marks::default()]));
-        assert_eq!(wait(cx, backend.set_marks(strings(&[A]), Change::Label(Some("Red".into())))), Ok(Vec::new()));
-        assert_eq!(wait(cx, backend.put_marks(vec![(A.to_string(), Marks::default())])), Ok(Vec::new()));
+        assert_eq!(
+            wait(cx, backend.set_marks(strings(&[A]), Change::Label(Some("Red".into())))),
+            Ok(Vec::new())
+        );
+        assert_eq!(
+            wait(cx, backend.put_marks(vec![(A.to_string(), Marks::default())])),
+            Ok(Vec::new())
+        );
         // A tags change is done through `set`, and the answer has nothing before and nothing after.
         let tags = Change::Tags {
             add: strings(&["t"]),

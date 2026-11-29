@@ -438,23 +438,25 @@ impl TerminalView {
         if self.exited.is_some() || cx.reduce_motion() {
             return;
         }
-        self.blink = Some(cx.spawn(async move |this, cx| loop {
-            cx.background_executor().timer(BLINK).await;
-            let more = this.update(cx, |this, cx| {
-                this.quiet += BLINK;
-                if this.quiet >= BLINK_FOR {
-                    // Rests with the cursor shown, and the timer is over.
-                    this.cursor_on = true;
-                    this.blink = None;
+        self.blink = Some(cx.spawn(async move |this, cx| {
+            loop {
+                cx.background_executor().timer(BLINK).await;
+                let more = this.update(cx, |this, cx| {
+                    this.quiet += BLINK;
+                    if this.quiet >= BLINK_FOR {
+                        // Rests with the cursor shown, and the timer is over.
+                        this.cursor_on = true;
+                        this.blink = None;
+                        cx.notify();
+                        return false;
+                    }
+                    this.cursor_on = !this.cursor_on;
                     cx.notify();
-                    return false;
+                    true
+                });
+                if !more.unwrap_or(false) {
+                    break;
                 }
-                this.cursor_on = !this.cursor_on;
-                cx.notify();
-                true
-            });
-            if !more.unwrap_or(false) {
-                break;
             }
         }));
     }
@@ -649,23 +651,26 @@ impl TerminalView {
         // The scrollbar.
         if event.button == MouseButton::Left
             && let (Some(track), Some(thumb)) = (geometry.track, geometry.thumb)
-                && track.contains(&event.position) {
-                    let grab = if thumb.contains(&event.position) {
-                        f32::from(event.position.y - thumb.origin.y)
-                    } else {
-                        f32::from(thumb.size.height) / 2.
-                    };
-                    self.drag = Drag::Scrollbar(grab);
-                    self.drag_scrollbar(event.position, &geometry, cx);
-                    return;
-                }
+            && track.contains(&event.position)
+        {
+            let grab = if thumb.contains(&event.position) {
+                f32::from(event.position.y - thumb.origin.y)
+            } else {
+                f32::from(thumb.size.height) / 2.
+            };
+            self.drag = Drag::Scrollbar(grab);
+            self.drag_scrollbar(event.position, &geometry, cx);
+            return;
+        }
         let (col, row, right) = geometry.cell_at(event.position);
         // Ctrl+click opens the link under the pointer.
-        if event.button == MouseButton::Left && event.modifiers.control
-            && let Some(link) = self.screen.with(|emu| emu.link_at(row, col)) {
-                self.open_link(link.target, cx);
-                return;
-            }
+        if event.button == MouseButton::Left
+            && event.modifiers.control
+            && let Some(link) = self.screen.with(|emu| emu.link_at(row, col))
+        {
+            self.open_link(link.target, cx);
+            return;
+        }
         let reporting = self.mode().intersects(TermMode::MOUSE_MODE) && !event.modifiers.shift;
         if reporting {
             if let Some(button) = Self::button_of(event.button) {

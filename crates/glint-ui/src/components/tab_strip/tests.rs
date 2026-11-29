@@ -1,7 +1,7 @@
 //! Headless tests of the tabs (a list in the rail, one tab under the other), on a fake disk behind the explorer.
 
 use super::*;
-use crate::explorer::fake::{file, folder, FakeDisk};
+use crate::explorer::fake::{FakeDisk, file, folder};
 use crate::testing;
 use gpui_kit::test::{ClickOptions, TestQueryExt as _, TestWindowExt as _};
 use gpui_kit::{TestAppContext, VisualTestContext};

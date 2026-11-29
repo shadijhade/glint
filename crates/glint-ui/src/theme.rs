@@ -42,15 +42,12 @@
 
 use glint_model::store::{Accent, Backdrop, FontSize, Theme as ThemeSetting};
 use gpui_kit::component::{Theme, ThemeMode};
-use gpui_kit::{
-    hsla, px, rgb, App, Global, Hsla, Pixels, SharedString, WindowAppearance,
-    WindowBackgroundAppearance,
-};
+use gpui_kit::{App, Global, Hsla, Pixels, SharedString, WindowAppearance, WindowBackgroundAppearance, hsla, px, rgb};
 
 /// The type scale (Tailwind's, in rems so the text-size setting scales it, as it scaled `<html>`'s font size
 /// in the web UI: 14, 16 or 18 px per rem) and the radii (fixed pixels).
 pub mod size {
-    use gpui_kit::{px, rems, Pixels, Rems};
+    use gpui_kit::{Pixels, Rems, px, rems};
 
     /// `text-[0.6875rem]`: the smallest text (badges). 11 px at the usual size.
     pub const XXS: Rems = rems(0.6875);
@@ -153,7 +150,7 @@ pub mod motion {
     /// Windows can't say.
     pub fn windows_animations_on() -> bool {
         use windows::Win32::UI::WindowsAndMessaging::{
-            SystemParametersInfoW, SPI_GETCLIENTAREAANIMATION, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS,
+            SPI_GETCLIENTAREAANIMATION, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SystemParametersInfoW,
         };
         let mut on = windows::core::BOOL(1);
         // SAFETY: SPI_GETCLIENTAREAANIMATION writes one BOOL through the pointer, which points at `on`.
@@ -265,7 +262,7 @@ pub mod motion {
 /// Shadows for what sits above the sheet. GPUI draws them outside the element, so a parent that clips cuts them.
 pub mod elevation {
     use super::tokens;
-    use gpui_kit::{hsla, point, px, App, BoxShadow};
+    use gpui_kit::{App, BoxShadow, hsla, point, px};
 
     fn shadow(y: f32, blur: f32, spread: f32, alpha: f32) -> BoxShadow {
         BoxShadow {
@@ -513,11 +510,7 @@ impl Tokens {
 /// `--windows-accent-*-text` were.
 fn text_on([r, g, b]: [u8; 3]) -> Hsla {
     let white = glint_model::color::text_on(&format!("#{r:02x}{g:02x}{b:02x}")).starts_with("0 0% 100%");
-    if white {
-        hsl(0., 0., 100.)
-    } else {
-        hsl(0., 0., 7.)
-    }
+    if white { hsl(0., 0., 100.) } else { hsl(0., 0., 7.) }
 }
 
 /// Windows' accent color and its shades, as sRGB: the base, then lighter (1–3) and darker (1–3).
@@ -554,8 +547,8 @@ fn read_accent_from(settings: &windows::UI::ViewManagement::UISettings) -> Resul
 /// Reads Windows' accent color (Settings → Personalization → Colors). Blocking and COM-initialising: call it
 /// from a background thread, as [`init`] does. Ported from appearance.rs's `imp::accent`.
 pub fn read_windows_accent() -> Result<WindowsAccent, String> {
-    use windows::Win32::System::Com::{CoInitializeEx, COINIT_MULTITHREADED};
     use windows::UI::ViewManagement::UISettings;
+    use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx};
     // WinRT on a thread of the pool: in the process's multithreaded apartment. It may already be initialised
     // in another mode on this thread; either way WinRT works, so the result is ignored.
     // SAFETY: plain COM initialisation of the calling thread, balanced by the thread ending.
@@ -570,8 +563,8 @@ pub fn read_windows_accent() -> Result<WindowsAccent, String> {
 fn watch_windows_accent(changed: async_channel::Sender<WindowsAccent>) {
     std::thread::spawn(move || {
         use windows::Foundation::TypedEventHandler;
-        use windows::Win32::System::Com::{CoInitializeEx, COINIT_MULTITHREADED};
         use windows::UI::ViewManagement::UISettings;
+        use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx};
         // SAFETY: plain COM initialisation of this thread.
         let _ = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
         let Ok(settings) = UISettings::new() else { return };

@@ -4,14 +4,14 @@
 //! what's in it shows without the password. File Explorer's own Compress to can't encrypt.
 
 use super::Skipped;
+use glint_model::marks::BESIDE_NAME;
+use glint_model::marks::lines::{Beside, Line, write_beside};
+use std::collections::BTreeMap;
 use std::fs::{self, File};
 use std::io::{BufWriter, Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Instant, SystemTime};
-use glint_model::marks::lines::{write_beside, Beside, Line};
-use glint_model::marks::BESIDE_NAME;
-use std::collections::BTreeMap;
 use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, ZipWriter};
 
@@ -37,7 +37,12 @@ struct Item {
 fn gather(path: &Path, name: String, out: &mut Vec<Item>, skipped: &mut Vec<Skipped>) {
     let meta = match fs::symlink_metadata(path) {
         Ok(meta) => meta,
-        Err(e) => return skipped.push(Skipped { path: path.to_string_lossy().into_owned(), reason: e.to_string() }),
+        Err(e) => {
+            return skipped.push(Skipped {
+                path: path.to_string_lossy().into_owned(),
+                reason: e.to_string(),
+            });
+        }
     };
     #[cfg(windows)]
     let link = std::os::windows::fs::MetadataExt::file_attributes(&meta) & 0x400 != 0; // FILE_ATTRIBUTE_REPARSE_POINT
@@ -47,18 +52,36 @@ fn gather(path: &Path, name: String, out: &mut Vec<Item>, skipped: &mut Vec<Skip
         if link {
             return;
         }
-        out.push(Item { path: path.into(), name: format!("{name}/"), dir: true, size: 0 });
+        out.push(Item {
+            path: path.into(),
+            name: format!("{name}/"),
+            dir: true,
+            size: 0,
+        });
         match fs::read_dir(path) {
             Ok(entries) => {
                 for entry in entries.flatten() {
-                    gather(&entry.path(), format!("{name}/{}", entry.file_name().to_string_lossy()), out, skipped);
+                    gather(
+                        &entry.path(),
+                        format!("{name}/{}", entry.file_name().to_string_lossy()),
+                        out,
+                        skipped,
+                    );
                 }
             }
-            Err(e) => skipped.push(Skipped { path: path.to_string_lossy().into_owned(), reason: e.to_string() }),
+            Err(e) => skipped.push(Skipped {
+                path: path.to_string_lossy().into_owned(),
+                reason: e.to_string(),
+            }),
         }
     } else {
         let size = fs::metadata(path).map_or(0, |m| m.len());
-        out.push(Item { path: path.into(), name, dir: false, size });
+        out.push(Item {
+            path: path.into(),
+            name,
+            dir: false,
+            size,
+        });
     }
 }
 
@@ -68,14 +91,26 @@ fn zip_time(modified: SystemTime) -> Option<zip::DateTime> {
     {
         use windows::Win32::Foundation::{FILETIME, SYSTEMTIME};
         use windows::Win32::System::Time::{FileTimeToSystemTime, SystemTimeToTzSpecificLocalTime};
-        let ticks = modified.duration_since(SystemTime::UNIX_EPOCH).ok()?.as_nanos() as u64 / 100 + 116_444_736_000_000_000;
-        let filetime = FILETIME { dwLowDateTime: ticks as u32, dwHighDateTime: (ticks >> 32) as u32 };
+        let ticks =
+            modified.duration_since(SystemTime::UNIX_EPOCH).ok()?.as_nanos() as u64 / 100 + 116_444_736_000_000_000;
+        let filetime = FILETIME {
+            dwLowDateTime: ticks as u32,
+            dwHighDateTime: (ticks >> 32) as u32,
+        };
         let (mut utc, mut local) = (SYSTEMTIME::default(), SYSTEMTIME::default());
         unsafe {
             FileTimeToSystemTime(&filetime, &mut utc).ok()?;
             SystemTimeToTzSpecificLocalTime(None, &utc, &mut local).ok()?;
         }
-        zip::DateTime::from_date_and_time(local.wYear, local.wMonth as u8, local.wDay as u8, local.wHour as u8, local.wMinute as u8, local.wSecond as u8).ok()
+        zip::DateTime::from_date_and_time(
+            local.wYear,
+            local.wMonth as u8,
+            local.wDay as u8,
+            local.wHour as u8,
+            local.wMinute as u8,
+            local.wSecond as u8,
+        )
+        .ok()
     }
     #[cfg(not(windows))]
     {
@@ -97,14 +132,30 @@ fn marks_entries(items: &[Item]) -> Vec<(String, Vec<u8>)> {
         if !marks.is_empty() {
             let name = item.name.trim_end_matches('/');
             let (folder, leaf) = name.rsplit_once('/').unwrap_or(("", name));
-            folders.entry(folder).or_default().push(Line { name: leaf.into(), marks, ..Default::default() });
+            folders.entry(folder).or_default().push(Line {
+                name: leaf.into(),
+                marks,
+                ..Default::default()
+            });
         }
     }
     folders
         .into_iter()
         .map(|(folder, lines)| {
-            let name = if folder.is_empty() { BESIDE_NAME.to_string() } else { format!("{folder}/{BESIDE_NAME}") };
-            (name, write_beside(&Beside { version: 1, lines, ..Default::default() }).into_bytes())
+            let name = if folder.is_empty() {
+                BESIDE_NAME.to_string()
+            } else {
+                format!("{folder}/{BESIDE_NAME}")
+            };
+            (
+                name,
+                write_beside(&Beside {
+                    version: 1,
+                    lines,
+                    ..Default::default()
+                })
+                .into_bytes(),
+            )
         })
         .collect()
 }
@@ -116,21 +167,43 @@ const HIDDEN_ENTRY: u32 = 0x22;
 /// (bytes read, bytes in all) as it goes; stops when `cancel` is set. Files that can't be read (in use,
 /// no permission) are left out and reported; fails when nothing could be read.
 #[cfg(test)]
-pub fn compress(paths: &[String], dest: &Path, cancel: &AtomicBool, progress: &mut dyn FnMut(u64, u64)) -> Result<(u64, Vec<Skipped>), String> {
+pub fn compress(
+    paths: &[String],
+    dest: &Path,
+    cancel: &AtomicBool,
+    progress: &mut dyn FnMut(u64, u64),
+) -> Result<(u64, Vec<Skipped>), String> {
     compress_as(paths, dest, Format::Zip, None, cancel, progress)
 }
 
 /// `compress`, into `format`, encrypted with `password` (a zip or a 7z) when one is given.
-pub fn compress_as(paths: &[String], dest: &Path, format: Format, password: Option<&str>, cancel: &AtomicBool, progress: &mut dyn FnMut(u64, u64)) -> Result<(u64, Vec<Skipped>), String> {
+pub fn compress_as(
+    paths: &[String],
+    dest: &Path,
+    format: Format,
+    password: Option<&str>,
+    cancel: &AtomicBool,
+    progress: &mut dyn FnMut(u64, u64),
+) -> Result<(u64, Vec<Skipped>), String> {
     let mut items = Vec::new();
     let mut skipped = Vec::new();
     for path in paths {
         let path = Path::new(path);
-        let name = path.file_name().map_or_else(|| path.to_string_lossy().into_owned(), |n| n.to_string_lossy().into_owned());
+        let name = path.file_name().map_or_else(
+            || path.to_string_lossy().into_owned(),
+            |n| n.to_string_lossy().into_owned(),
+        );
         gather(path, name, &mut items, &mut skipped);
     }
     // A .glint-marks on disk is not copied: the archive's own is made from the items that are there.
-    items.retain(|i| i.dir || !i.name.rsplit('/').next().is_some_and(|n| n.eq_ignore_ascii_case(BESIDE_NAME)));
+    items.retain(|i| {
+        i.dir
+            || !i
+                .name
+                .rsplit('/')
+                .next()
+                .is_some_and(|n| n.eq_ignore_ascii_case(BESIDE_NAME))
+    });
     let total: u64 = items.iter().map(|i| i.size).sum();
     let password = password.filter(|p| !p.is_empty());
     match format {
@@ -142,21 +215,31 @@ pub fn compress_as(paths: &[String], dest: &Path, format: Format, password: Opti
     let (mut done, mut written, mut reported) = (0u64, 0usize, Instant::now());
     let mut buf = vec![0u8; 1 << 20];
     for item in &items {
-        let mut options = SimpleFileOptions::default().compression_method(CompressionMethod::Deflated).large_file(item.size >= u32::MAX as u64);
+        let mut options = SimpleFileOptions::default()
+            .compression_method(CompressionMethod::Deflated)
+            .large_file(item.size >= u32::MAX as u64);
         if let Some(password) = password {
             options = options.with_aes_encryption(zip::AesMode::Aes256, password);
         }
-        if let Some(time) = fs::metadata(&item.path).and_then(|m| m.modified()).ok().and_then(zip_time) {
+        if let Some(time) = fs::metadata(&item.path)
+            .and_then(|m| m.modified())
+            .ok()
+            .and_then(zip_time)
+        {
             options = options.last_modified_time(time);
         }
         if item.dir {
-            zip.add_directory(item.name.as_str(), options).map_err(|e| e.to_string())?;
+            zip.add_directory(item.name.as_str(), options)
+                .map_err(|e| e.to_string())?;
             continue;
         }
         let mut file = match File::open(&item.path) {
             Ok(file) => file,
             Err(e) => {
-                skipped.push(Skipped { path: item.path.to_string_lossy().into_owned(), reason: e.to_string() });
+                skipped.push(Skipped {
+                    path: item.path.to_string_lossy().into_owned(),
+                    reason: e.to_string(),
+                });
                 continue;
             }
         };
@@ -181,10 +264,16 @@ pub fn compress_as(paths: &[String], dest: &Path, format: Format, password: Opti
         written += 1;
     }
     if written == 0 && items.iter().any(|i| !i.dir) {
-        return Err(skipped.first().map_or_else(|| "Nothing could be read".into(), |s| format!("{}: {}", s.path, s.reason)));
+        return Err(skipped.first().map_or_else(
+            || "Nothing could be read".into(),
+            |s| format!("{}: {}", s.path, s.reason),
+        ));
     }
     for (name, bytes) in marks_entries(&items) {
-        let mut options = SimpleFileOptions::default().compression_method(CompressionMethod::Deflated).system(zip::System::Dos).external_attributes(HIDDEN_ENTRY);
+        let mut options = SimpleFileOptions::default()
+            .compression_method(CompressionMethod::Deflated)
+            .system(zip::System::Dos)
+            .external_attributes(HIDDEN_ENTRY);
         if let Some(password) = password {
             options = options.with_aes_encryption(zip::AesMode::Aes256, password);
         }
@@ -194,7 +283,12 @@ pub fn compress_as(paths: &[String], dest: &Path, format: Format, password: Opti
         zip.start_file(name.as_str(), options).map_err(|e| e.to_string())?;
         zip.write_all(&bytes).map_err(|e| e.to_string())?;
     }
-    zip.finish().map_err(|e| e.to_string())?.into_inner().map_err(|e| e.to_string())?.sync_all().map_err(|e| e.to_string())?;
+    zip.finish()
+        .map_err(|e| e.to_string())?
+        .into_inner()
+        .map_err(|e| e.to_string())?
+        .sync_all()
+        .map_err(|e| e.to_string())?;
     progress(total, total);
     Ok((total, skipped))
 }
@@ -233,40 +327,80 @@ fn cancelled_or(e: impl std::fmt::Display, cancel: &AtomicBool) -> String {
 }
 
 /// A 7z (LZMA2), its contents and its list of files encrypted with AES-256 when there's a password.
-fn seven_z(items: &[Item], mut skipped: Vec<Skipped>, total: u64, dest: &Path, password: Option<&str>, cancel: &AtomicBool, progress: &mut dyn FnMut(u64, u64)) -> Result<(u64, Vec<Skipped>), String> {
+fn seven_z(
+    items: &[Item],
+    mut skipped: Vec<Skipped>,
+    total: u64,
+    dest: &Path,
+    password: Option<&str>,
+    cancel: &AtomicBool,
+    progress: &mut dyn FnMut(u64, u64),
+) -> Result<(u64, Vec<Skipped>), String> {
     use sevenz_rust2::encoder_options::AesEncoderOptions;
     use sevenz_rust2::{ArchiveEntry, ArchiveWriter, EncoderMethod};
-    let mut archive = ArchiveWriter::new(BufWriter::new(File::create(dest).map_err(|e| e.to_string())?)).map_err(|e| e.to_string())?;
+    let mut archive = ArchiveWriter::new(BufWriter::new(File::create(dest).map_err(|e| e.to_string())?))
+        .map_err(|e| e.to_string())?;
     if let Some(password) = password {
-        archive.set_content_methods(vec![AesEncoderOptions::new(password.into()).into(), EncoderMethod::LZMA2.into()]);
+        archive.set_content_methods(vec![
+            AesEncoderOptions::new(password.into()).into(),
+            EncoderMethod::LZMA2.into(),
+        ]);
         archive.set_encrypt_header(true);
     }
     let (mut done, mut reported, mut written) = (0u64, Instant::now(), 0usize);
     for item in items {
         if item.dir {
-            archive.push_archive_entry::<File>(ArchiveEntry::from_path(&item.path, item.name.trim_end_matches('/').to_string()), None).map_err(|e| e.to_string())?;
+            archive
+                .push_archive_entry::<File>(
+                    ArchiveEntry::from_path(&item.path, item.name.trim_end_matches('/').to_string()),
+                    None,
+                )
+                .map_err(|e| e.to_string())?;
             continue;
         }
         let file = match File::open(&item.path) {
             Ok(file) => file,
             Err(e) => {
-                skipped.push(Skipped { path: item.path.to_string_lossy().into_owned(), reason: e.to_string() });
+                skipped.push(Skipped {
+                    path: item.path.to_string_lossy().into_owned(),
+                    reason: e.to_string(),
+                });
                 continue;
             }
         };
-        let reader = Counted { inner: file, done: &mut done, total, cancel, reported: &mut reported, progress: &mut *progress };
-        archive.push_archive_entry(ArchiveEntry::from_path(&item.path, item.name.clone()), Some(reader)).map_err(|e| cancelled_or(e, cancel))?;
+        let reader = Counted {
+            inner: file,
+            done: &mut done,
+            total,
+            cancel,
+            reported: &mut reported,
+            progress: &mut *progress,
+        };
+        archive
+            .push_archive_entry(ArchiveEntry::from_path(&item.path, item.name.clone()), Some(reader))
+            .map_err(|e| cancelled_or(e, cancel))?;
         written += 1;
     }
     if written == 0 && items.iter().any(|i| !i.dir) {
-        return Err(skipped.first().map_or_else(|| "Nothing could be read".into(), |s| format!("{}: {}", s.path, s.reason)));
+        return Err(skipped.first().map_or_else(
+            || "Nothing could be read".into(),
+            |s| format!("{}: {}", s.path, s.reason),
+        ));
     }
     for (name, bytes) in marks_entries(items) {
         let mut entry = ArchiveEntry::new_file(&name);
         (entry.has_windows_attributes, entry.windows_attributes) = (true, HIDDEN_ENTRY);
-        archive.push_archive_entry(entry, Some(std::io::Cursor::new(bytes))).map_err(|e| e.to_string())?;
+        archive
+            .push_archive_entry(entry, Some(std::io::Cursor::new(bytes)))
+            .map_err(|e| e.to_string())?;
     }
-    archive.finish().map_err(|e| e.to_string())?.into_inner().map_err(|e| e.to_string())?.sync_all().map_err(|e| e.to_string())?;
+    archive
+        .finish()
+        .map_err(|e| e.to_string())?
+        .into_inner()
+        .map_err(|e| e.to_string())?
+        .sync_all()
+        .map_err(|e| e.to_string())?;
     progress(total, total);
     Ok((total, skipped))
 }
@@ -276,7 +410,9 @@ struct Pipe(std::sync::mpsc::SyncSender<Vec<u8>>);
 
 impl Write for Pipe {
     fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
-        self.0.send(buf.to_vec()).map_err(|_| std::io::Error::new(std::io::ErrorKind::BrokenPipe, "the compressor stopped"))?;
+        self.0
+            .send(buf.to_vec())
+            .map_err(|_| std::io::Error::new(std::io::ErrorKind::BrokenPipe, "the compressor stopped"))?;
         Ok(buf.len())
     }
     fn flush(&mut self) -> std::io::Result<()> {
@@ -306,15 +442,33 @@ impl Read for Drain {
 }
 
 /// A tar compressed with Zstandard (its fastest level, about zstd's 1), written as it's made.
-fn tar_zst(items: &[Item], mut skipped: Vec<Skipped>, total: u64, dest: &Path, cancel: &AtomicBool, progress: &mut dyn FnMut(u64, u64)) -> Result<(u64, Vec<Skipped>), String> {
+fn tar_zst(
+    items: &[Item],
+    mut skipped: Vec<Skipped>,
+    total: u64,
+    dest: &Path,
+    cancel: &AtomicBool,
+    progress: &mut dyn FnMut(u64, u64),
+) -> Result<(u64, Vec<Skipped>), String> {
     let out = File::create(dest).map_err(|e| e.to_string())?;
     let (tx, rx) = std::sync::mpsc::sync_channel::<Vec<u8>>(16);
     let (mut done, mut reported, mut written) = (0u64, Instant::now(), 0usize);
     let built: Result<(), String> = std::thread::scope(|scope| {
         let compressor = scope.spawn(move || {
             let mut out = BufWriter::new(out);
-            ruzstd::encoding::compress(Drain { rx, chunk: Vec::new(), at: 0 }, &mut out, ruzstd::encoding::CompressionLevel::Fastest);
-            out.into_inner().map_err(|e| e.to_string())?.sync_all().map_err(|e| e.to_string())
+            ruzstd::encoding::compress(
+                Drain {
+                    rx,
+                    chunk: Vec::new(),
+                    at: 0,
+                },
+                &mut out,
+                ruzstd::encoding::CompressionLevel::Fastest,
+            );
+            out.into_inner()
+                .map_err(|e| e.to_string())?
+                .sync_all()
+                .map_err(|e| e.to_string())
         });
         let mut tar = tar::Builder::new(Pipe(tx));
         tar.mode(tar::HeaderMode::Deterministic);
@@ -328,7 +482,10 @@ fn tar_zst(items: &[Item], mut skipped: Vec<Skipped>, total: u64, dest: &Path, c
                 let file = match File::open(&item.path) {
                     Ok(file) => file,
                     Err(e) => {
-                        skipped.push(Skipped { path: item.path.to_string_lossy().into_owned(), reason: e.to_string() });
+                        skipped.push(Skipped {
+                            path: item.path.to_string_lossy().into_owned(),
+                            reason: e.to_string(),
+                        });
                         continue;
                     }
                 };
@@ -337,18 +494,35 @@ fn tar_zst(items: &[Item], mut skipped: Vec<Skipped>, total: u64, dest: &Path, c
                 header.set_metadata_in_mode(&meta, tar::HeaderMode::Deterministic);
                 header.set_size(meta.len());
                 if let Ok(modified) = meta.modified() {
-                    header.set_mtime(modified.duration_since(SystemTime::UNIX_EPOCH).map_or(0, |d| d.as_secs()));
+                    header.set_mtime(
+                        modified
+                            .duration_since(SystemTime::UNIX_EPOCH)
+                            .map_or(0, |d| d.as_secs()),
+                    );
                 }
-                let reader = Counted { inner: file, done: &mut done, total, cancel, reported: &mut reported, progress: &mut *progress };
-                tar.append_data(&mut header, name, reader).map_err(|e| cancelled_or(e, cancel))?;
+                let reader = Counted {
+                    inner: file,
+                    done: &mut done,
+                    total,
+                    cancel,
+                    reported: &mut reported,
+                    progress: &mut *progress,
+                };
+                tar.append_data(&mut header, name, reader)
+                    .map_err(|e| cancelled_or(e, cancel))?;
                 written += 1;
             }
             for (name, bytes) in marks_entries(items) {
                 let mut header = tar::Header::new_gnu();
                 header.set_size(bytes.len() as u64);
                 header.set_mode(0o644);
-                header.set_mtime(SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).map_or(0, |d| d.as_secs()));
-                tar.append_data(&mut header, &name, bytes.as_slice()).map_err(|e| e.to_string())?;
+                header.set_mtime(
+                    SystemTime::now()
+                        .duration_since(SystemTime::UNIX_EPOCH)
+                        .map_or(0, |d| d.as_secs()),
+                );
+                tar.append_data(&mut header, &name, bytes.as_slice())
+                    .map_err(|e| e.to_string())?;
             }
             tar.finish().map_err(|e| e.to_string())
         })();
@@ -359,7 +533,10 @@ fn tar_zst(items: &[Item], mut skipped: Vec<Skipped>, total: u64, dest: &Path, c
     });
     built?;
     if written == 0 && items.iter().any(|i| !i.dir) {
-        return Err(skipped.first().map_or_else(|| "Nothing could be read".into(), |s| format!("{}: {}", s.path, s.reason)));
+        return Err(skipped.first().map_or_else(
+            || "Nothing could be read".into(),
+            |s| format!("{}: {}", s.path, s.reason),
+        ));
     }
     progress(total, total);
     Ok((total, skipped))
@@ -369,8 +546,8 @@ fn tar_zst(items: &[Item], mut skipped: Vec<Skipped>, total: u64, dest: &Path, c
 mod tests {
     use super::*;
 
-    use glint_model::marks::lines::read_beside;
     use glint_model::marks::Marks;
+    use glint_model::marks::lines::read_beside;
 
     /// Set only by the ignored measurement, to time a zip without the marks' step.
     pub(super) static SKIP_MARKS: AtomicBool = AtomicBool::new(false);
@@ -383,8 +560,15 @@ mod tests {
     }
 
     fn mark(path: &Path, label: Option<&str>, tags: &[&str], comment: Option<&str>) {
-        let marks = Marks { label: label.map(Into::into), tags: tags.iter().map(|t| t.to_string()).collect(), comment: comment.map(Into::into) };
-        crate::marks::set_many(vec![(path.to_string_lossy().into_owned(), glint_model::marks::Change::Put(marks))]);
+        let marks = Marks {
+            label: label.map(Into::into),
+            tags: tags.iter().map(|t| t.to_string()).collect(),
+            comment: comment.map(Into::into),
+        };
+        crate::marks::set_many(vec![(
+            path.to_string_lossy().into_owned(),
+            glint_model::marks::Change::Put(marks),
+        )]);
     }
 
     fn zip_text(zip: &Path, entry: &str) -> Option<String> {
@@ -424,18 +608,32 @@ mod tests {
         let dest = dir.join("out.zip");
         assert_eq!(zip_of(&[&folder], &dest), (12, 0), "the marks file counts nothing");
         let lines = lines_of(&zip_text(&dest, "folder/.glint-marks").unwrap());
-        assert_eq!(lines.iter().map(|(n, _)| n.as_str()).collect::<Vec<_>>(), ["a.txt", "b.txt"]);
+        assert_eq!(
+            lines.iter().map(|(n, _)| n.as_str()).collect::<Vec<_>>(),
+            ["a.txt", "b.txt"]
+        );
         assert_eq!(lines[0].1.label.as_deref(), Some("Red"));
         assert_eq!(lines[1].1.tags, ["x", "y"]);
-        assert!(zip_text(&dest, "folder/.glint-marks").unwrap().starts_with("{\"glint-marks\":1}\n"));
-        assert!(zip_text(&dest, ".glint-marks").is_none(), "nothing at the top: no item there is marked");
+        assert!(
+            zip_text(&dest, "folder/.glint-marks")
+                .unwrap()
+                .starts_with("{\"glint-marks\":1}\n")
+        );
+        assert!(
+            zip_text(&dest, ".glint-marks").is_none(),
+            "nothing at the top: no item there is marked"
+        );
         // It is hidden, and the zip's own date is not 1980.
         let mut zip = zip::ZipArchive::new(File::open(&dest).unwrap()).unwrap();
         let entry = zip.by_name("folder/.glint-marks").unwrap();
         assert_eq!(entry.external_attributes() & 0x02, 0x02, "MS-DOS hidden");
         assert_eq!(entry.system(), zip::System::Dos);
         drop(entry);
-        assert_eq!(zip.by_name("folder/a.txt").unwrap().external_attributes() & 0x02, 0, "files are not hidden");
+        assert_eq!(
+            zip.by_name("folder/a.txt").unwrap().external_attributes() & 0x02,
+            0,
+            "files are not hidden"
+        );
         fs::remove_dir_all(&dir).unwrap();
     }
 
@@ -451,9 +649,15 @@ mod tests {
         let dest = dir.join("out.zip");
         zip_of(&[&photos, &notes], &dest);
         let top = lines_of(&zip_text(&dest, ".glint-marks").unwrap());
-        assert_eq!(top.iter().map(|(n, _)| n.as_str()).collect::<Vec<_>>(), ["notes.txt", "photos"]);
+        assert_eq!(
+            top.iter().map(|(n, _)| n.as_str()).collect::<Vec<_>>(),
+            ["notes.txt", "photos"]
+        );
         assert_eq!(top[1].1.label.as_deref(), Some("Blue"));
-        assert!(zip_text(&dest, "photos/.glint-marks").is_none(), "nothing in photos itself is marked");
+        assert!(
+            zip_text(&dest, "photos/.glint-marks").is_none(),
+            "nothing in photos itself is marked"
+        );
         fs::remove_dir_all(&dir).unwrap();
     }
 
@@ -494,11 +698,19 @@ mod tests {
         mark(&folder.join("a.txt"), Some("Red"), &[], None);
         // Whatever the folder's file says now, a line for an item that is gone stays out of the zip's.
         let beside = fs::read_to_string(folder.join(".glint-marks")).unwrap_or_default();
-        fs::write(folder.join(".glint-marks"), format!("{beside}{{\"name\":\"gone.txt\",\"tags\":[\"ghost\"]}}\n")).unwrap();
+        fs::write(
+            folder.join(".glint-marks"),
+            format!("{beside}{{\"name\":\"gone.txt\",\"tags\":[\"ghost\"]}}\n"),
+        )
+        .unwrap();
         let dest = dir.join("out.zip");
         assert_eq!(zip_of(&[&folder], &dest), (2, 0));
         let names = zip_names(&dest);
-        assert_eq!(names.iter().filter(|n| n.ends_with(".glint-marks")).count(), 1, "{names:?}");
+        assert_eq!(
+            names.iter().filter(|n| n.ends_with(".glint-marks")).count(),
+            1,
+            "{names:?}"
+        );
         let text = zip_text(&dest, "f/.glint-marks").unwrap();
         assert!(!text.contains("gone.txt") && !text.contains("ghost"), "{text}");
         assert!(text.contains("a.txt"));
@@ -509,7 +721,12 @@ mod tests {
     fn a_comment_with_a_line_break_and_an_arabic_tag_come_out_as_they_went_in() {
         let dir = scratch("text");
         fs::write(dir.join("a.txt"), "a").unwrap();
-        mark(&dir.join("a.txt"), None, &["\u{645}\u{631}\u{62d}\u{628}\u{627}"], Some("one\ntwo \"quoted\""));
+        mark(
+            &dir.join("a.txt"),
+            None,
+            &["\u{645}\u{631}\u{62d}\u{628}\u{627}"],
+            Some("one\ntwo \"quoted\""),
+        );
         let dest = dir.join("out.zip");
         zip_of(&[&dir.join("a.txt")], &dest);
         let lines = lines_of(&zip_text(&dest, ".glint-marks").unwrap());
@@ -526,11 +743,22 @@ mod tests {
         mark(&dir.join("a.txt"), Some("Red"), &[], None);
         let dest = dir.join("out.zip");
         let paths = [dir.join("a.txt").to_string_lossy().into_owned()];
-        compress_as(&paths, &dest, Format::Zip, Some("pw"), &AtomicBool::new(false), &mut |_, _| {}).unwrap();
+        compress_as(
+            &paths,
+            &dest,
+            Format::Zip,
+            Some("pw"),
+            &AtomicBool::new(false),
+            &mut |_, _| {},
+        )
+        .unwrap();
         let mut zip = zip::ZipArchive::new(File::open(&dest).unwrap()).unwrap();
         assert!(zip.by_name(".glint-marks").is_err(), "no password, no reading");
         let mut text = String::new();
-        zip.by_name_decrypt(".glint-marks", b"pw").unwrap().read_to_string(&mut text).unwrap();
+        zip.by_name_decrypt(".glint-marks", b"pw")
+            .unwrap()
+            .read_to_string(&mut text)
+            .unwrap();
         assert_eq!(lines_of(&text).len(), 1);
         fs::remove_dir_all(&dir).unwrap();
     }
@@ -545,14 +773,31 @@ mod tests {
         mark(&folder.join("a.txt"), Some("Red"), &["t"], None);
         let paths = [folder.to_string_lossy().into_owned()];
         for (format, name) in [(Format::SevenZ, "o.7z"), (Format::TarZst, "o.tar.zst")] {
-            let (bytes, skipped) = compress_as(&paths, &dir.join(name), format, None, &AtomicBool::new(false), &mut |_, _| {}).unwrap();
+            let (bytes, skipped) = compress_as(
+                &paths,
+                &dir.join(name),
+                format,
+                None,
+                &AtomicBool::new(false),
+                &mut |_, _| {},
+            )
+            .unwrap();
             assert_eq!((bytes, skipped.len()), (2, 0), "{name}");
         }
         let mut seven = sevenz_rust2::ArchiveReader::open(dir.join("o.7z"), sevenz_rust2::Password::empty()).unwrap();
         let text = String::from_utf8(seven.read_file("f/.glint-marks").unwrap()).unwrap();
-        assert_eq!(lines_of(&text).iter().map(|(n, m)| (n.as_str(), m.label.as_deref())).collect::<Vec<_>>(), [("a.txt", Some("Red"))]);
+        assert_eq!(
+            lines_of(&text)
+                .iter()
+                .map(|(n, m)| (n.as_str(), m.label.as_deref()))
+                .collect::<Vec<_>>(),
+            [("a.txt", Some("Red"))]
+        );
         let mut tar_bytes = Vec::new();
-        ruzstd::decoding::StreamingDecoder::new(File::open(dir.join("o.tar.zst")).unwrap()).unwrap().read_to_end(&mut tar_bytes).unwrap();
+        ruzstd::decoding::StreamingDecoder::new(File::open(dir.join("o.tar.zst")).unwrap())
+            .unwrap()
+            .read_to_end(&mut tar_bytes)
+            .unwrap();
         let mut found = None;
         for entry in tar::Archive::new(tar_bytes.as_slice()).entries().unwrap() {
             let mut entry = entry.unwrap();
@@ -592,7 +837,10 @@ mod tests {
         SKIP_MARKS.store(false, Ordering::Relaxed);
         before.sort();
         after.sort();
-        println!("before (marks' step skipped) {before:?} ms, median {}; after {after:?} ms, median {}", before[2], after[2]);
+        println!(
+            "before (marks' step skipped) {before:?} ms, median {}; after {after:?} ms, median {}",
+            before[2], after[2]
+        );
         fs::remove_dir_all(&dir).unwrap();
     }
 
@@ -605,7 +853,12 @@ mod tests {
         fs::write(dir.join("photos/2024/b.bin"), vec![7u8; 100_000]).unwrap();
         let paths = vec![dir.join("photos").to_string_lossy().into_owned()];
         let cancel = AtomicBool::new(false);
-        for (format, password, name) in [(Format::SevenZ, None, "plain.7z"), (Format::SevenZ, Some("s3cret"), "locked.7z"), (Format::TarZst, None, "t.tar.zst"), (Format::Zip, Some("s3cret"), "locked.zip")] {
+        for (format, password, name) in [
+            (Format::SevenZ, None, "plain.7z"),
+            (Format::SevenZ, Some("s3cret"), "locked.7z"),
+            (Format::TarZst, None, "t.tar.zst"),
+            (Format::Zip, Some("s3cret"), "locked.zip"),
+        ] {
             let dest = dir.join(name);
             let (bytes, skipped) = compress_as(&paths, &dest, format, password, &cancel, &mut |_, _| {}).unwrap();
             assert_eq!((bytes, skipped.len()), (100_005, 0), "{name}");
@@ -614,19 +867,30 @@ mod tests {
         // The 7z reads back with its password, and not without it.
         let plain = sevenz_rust2::ArchiveReader::open(dir.join("plain.7z"), sevenz_rust2::Password::empty()).unwrap();
         assert!(plain.archive().files.iter().any(|f| f.name().ends_with("b.bin")));
-        assert!(sevenz_rust2::ArchiveReader::open(dir.join("locked.7z"), sevenz_rust2::Password::empty()).is_err(), "its list of files is encrypted");
+        assert!(
+            sevenz_rust2::ArchiveReader::open(dir.join("locked.7z"), sevenz_rust2::Password::empty()).is_err(),
+            "its list of files is encrypted"
+        );
         let locked = sevenz_rust2::ArchiveReader::open(dir.join("locked.7z"), "s3cret".into()).unwrap();
         assert!(locked.archive().files.iter().any(|f| f.name().ends_with("a.txt")));
         // The tar.zst decompresses to a tar holding both files.
         let tar_bytes = {
-            let mut decoder = ruzstd::decoding::StreamingDecoder::new(File::open(dir.join("t.tar.zst")).unwrap()).unwrap();
+            let mut decoder =
+                ruzstd::decoding::StreamingDecoder::new(File::open(dir.join("t.tar.zst")).unwrap()).unwrap();
             let mut out = Vec::new();
             decoder.read_to_end(&mut out).unwrap();
             out
         };
         let mut archive = tar::Archive::new(tar_bytes.as_slice());
-        let names: Vec<String> = archive.entries().unwrap().map(|e| e.unwrap().path().unwrap().to_string_lossy().replace('\\', "/")).collect();
-        assert!(names.iter().any(|n| n == "photos/2024/b.bin") && names.iter().any(|n| n == "photos/a.txt"), "{names:?}");
+        let names: Vec<String> = archive
+            .entries()
+            .unwrap()
+            .map(|e| e.unwrap().path().unwrap().to_string_lossy().replace('\\', "/"))
+            .collect();
+        assert!(
+            names.iter().any(|n| n == "photos/2024/b.bin") && names.iter().any(|n| n == "photos/a.txt"),
+            "{names:?}"
+        );
         let _ = fs::remove_dir_all(&dir);
     }
 
@@ -646,9 +910,15 @@ mod tests {
         names.sort();
         assert_eq!(names, ["notes é.txt", "photos/", "photos/2026/", "photos/2026/a.txt"]);
         let mut text = String::new();
-        zip.by_name("photos/2026/a.txt").unwrap().read_to_string(&mut text).unwrap();
+        zip.by_name("photos/2026/a.txt")
+            .unwrap()
+            .read_to_string(&mut text)
+            .unwrap();
         assert_eq!(text, "hello hello hello");
-        assert!(compress(&paths, &dest, &AtomicBool::new(true), &mut |_, _| {}).is_err(), "a cancelled one fails");
+        assert!(
+            compress(&paths, &dest, &AtomicBool::new(true), &mut |_, _| {}).is_err(),
+            "a cancelled one fails"
+        );
         fs::remove_dir_all(&dir).unwrap();
     }
 }

@@ -10,7 +10,7 @@
 use super::model::Explorer;
 use super::tab::{ScrollMemo, Tab};
 use super::types::*;
-use glint_model::paths::{same_path, THIS_PC};
+use glint_model::paths::{THIS_PC, same_path};
 use glint_model::store::{Session, SessionPane, TabScroll, Workspace};
 use gpui_kit::Context;
 use std::collections::HashSet;

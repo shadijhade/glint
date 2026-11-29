@@ -7,20 +7,8 @@
 pub fn is_js_space(c: char) -> bool {
     matches!(
         c,
-        '\t' | '\n'
-            | '\u{b}'
-            | '\u{c}'
-            | '\r'
-            | ' '
-            | '\u{a0}'
-            | '\u{1680}'
-            | '\u{2000}'..='\u{200a}'
-            | '\u{2028}'
-            | '\u{2029}'
-            | '\u{202f}'
-            | '\u{205f}'
-            | '\u{3000}'
-            | '\u{feff}'
+        '\t' | '\n' | '\u{b}' | '\u{c}' | '\r' | ' ' | '\u{a0}' | '\u{1680}' | '\u{2000}'
+            ..='\u{200a}' | '\u{2028}' | '\u{2029}' | '\u{202f}' | '\u{205f}' | '\u{3000}' | '\u{feff}'
     )
 }
 
@@ -32,11 +20,7 @@ pub fn js_trim(text: &str) -> &str {
 /// `Math.round`: halves go toward +infinity, so 2.5 is 3 and -2.5 is -2 (Rust's `round` gives -3). A
 /// whole number comes back as it is: adding 0.5 would round 2^53 - 1 up to 2^53.
 pub fn js_round(x: f64) -> f64 {
-    if x.fract() == 0.0 {
-        x
-    } else {
-        (x + 0.5).floor()
-    }
+    if x.fract() == 0.0 { x } else { (x + 0.5).floor() }
 }
 
 /// `text.length`: the length in UTF-16 code units, as JavaScript counts it.
@@ -51,20 +35,12 @@ pub fn js_round_f32(x: f32) -> f32 {
 
 /// `Math.min`: any NaN makes the result NaN, where `f64::min` would ignore it.
 pub fn js_min(a: f64, b: f64) -> f64 {
-    if a.is_nan() || b.is_nan() {
-        f64::NAN
-    } else {
-        a.min(b)
-    }
+    if a.is_nan() || b.is_nan() { f64::NAN } else { a.min(b) }
 }
 
 /// `Math.max`: any NaN makes the result NaN, where `f64::max` would ignore it.
 pub fn js_max(a: f64, b: f64) -> f64 {
-    if a.is_nan() || b.is_nan() {
-        f64::NAN
-    } else {
-        a.max(b)
-    }
+    if a.is_nan() || b.is_nan() { f64::NAN } else { a.max(b) }
 }
 
 /// `String(x)` for a number: the shortest digits that read back as `x`, in plain notation from 1e-7 up

@@ -37,7 +37,9 @@ pub fn update_key() -> Option<String> {
 }
 
 fn base64_text(value: &str, what: &str) -> Result<String, String> {
-    let bytes = base64::engine::general_purpose::STANDARD.decode(value.trim()).map_err(|_| format!("{what} isn't base64"))?;
+    let bytes = base64::engine::general_purpose::STANDARD
+        .decode(value.trim())
+        .map_err(|_| format!("{what} isn't base64"))?;
     String::from_utf8(bytes).map_err(|_| format!("{what} isn't text"))
 }
 
@@ -51,11 +53,23 @@ pub struct Signed {
 /// Checks `data` against `signature` with `key` (as a .sig file and tauri.conf.json hold them); what the
 /// signature says, once it holds.
 pub fn check(data: &[u8], signature: &str, key: &str) -> Result<Signed, String> {
-    let key = PublicKey::decode(&base64_text(key, "the update key")?).map_err(|e| format!("the update key can't be read: {e}"))?;
-    let signature = Signature::decode(&base64_text(signature, "the signature")?).map_err(|e| format!("the signature can't be read: {e}"))?;
-    key.verify(data, &signature, false).map_err(|e| format!("the signature doesn't hold: {e}"))?;
-    let field = |name: &str| signature.trusted_comment().split('\t').find_map(|f| f.strip_prefix(name)?.strip_prefix(':')).map(str::to_string);
-    Ok(Signed { file: field("file").unwrap_or_default(), version: field("version") })
+    let key = PublicKey::decode(&base64_text(key, "the update key")?)
+        .map_err(|e| format!("the update key can't be read: {e}"))?;
+    let signature = Signature::decode(&base64_text(signature, "the signature")?)
+        .map_err(|e| format!("the signature can't be read: {e}"))?;
+    key.verify(data, &signature, false)
+        .map_err(|e| format!("the signature doesn't hold: {e}"))?;
+    let field = |name: &str| {
+        signature
+            .trusted_comment()
+            .split('\t')
+            .find_map(|f| f.strip_prefix(name)?.strip_prefix(':'))
+            .map(str::to_string)
+    };
+    Ok(Signed {
+        file: field("file").unwrap_or_default(),
+        version: field("version"),
+    })
 }
 
 /// A version's three numbers (`0.10.0`); None for anything else.
@@ -63,7 +77,9 @@ fn numbers(version: &str) -> Option<[u64; 3]> {
     let mut parts = version.split('.');
     let mut out = [0; 3];
     for n in &mut out {
-        let part = parts.next().filter(|p| !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit()))?;
+        let part = parts
+            .next()
+            .filter(|p| !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit()))?;
         *n = part.parse().ok()?;
     }
     parts.next().is_none().then_some(out)
@@ -79,7 +95,11 @@ pub fn newer(version: &str, than: &str) -> bool {
 pub fn verify(exe: &[u8], signature: &str, key: &str, running: &str) -> Result<String, String> {
     let signed = check(exe, signature, key)?;
     if signed.file != crate::SERVICE_EXE {
-        return Err(format!("its signature is for \"{}\", not {}", signed.file, crate::SERVICE_EXE));
+        return Err(format!(
+            "its signature is for \"{}\", not {}",
+            signed.file,
+            crate::SERVICE_EXE
+        ));
     }
     let version = signed.version.ok_or("its signature doesn't say which version it is")?;
     if !newer(&version, running) {
@@ -89,7 +109,7 @@ pub fn verify(exe: &[u8], signature: &str, key: &str, running: &str) -> Result<S
 }
 
 #[cfg(windows)]
-pub use installing::{finish, Updater};
+pub use installing::{Updater, finish};
 
 #[cfg(windows)]
 mod installing {
@@ -98,12 +118,14 @@ mod installing {
     use std::fs;
     use std::io::{self, Write};
     use std::path::{Path, PathBuf};
-    use std::sync::atomic::{AtomicBool, Ordering};
     use std::sync::Arc;
+    use std::sync::atomic::{AtomicBool, Ordering};
     use std::thread;
     use std::time::Duration;
+    use windows::Win32::Storage::FileSystem::{
+        MOVEFILE_DELAY_UNTIL_REBOOT, MOVEFILE_REPLACE_EXISTING, MOVEFILE_WRITE_THROUGH, MoveFileExW,
+    };
     use windows::core::PCWSTR;
-    use windows::Win32::Storage::FileSystem::{MoveFileExW, MOVEFILE_DELAY_UNTIL_REBOOT, MOVEFILE_REPLACE_EXISTING, MOVEFILE_WRITE_THROUGH};
 
     /// What the installed service needs to update itself: the key it trusts, its folder, how it starts
     /// `finish-update`, and how it stops.
@@ -118,19 +140,34 @@ mod installing {
     impl Updater {
         /// For the service installed in `dir`, trusting the update key it was built with.
         pub fn new(dir: PathBuf, stop: Arc<Stop>) -> Updater {
-            Updater { key: super::update_key(), dir, finisher: start_finisher, stop, under_way: AtomicBool::new(false) }
+            Updater {
+                key: super::update_key(),
+                dir,
+                finisher: start_finisher,
+                stop,
+                under_way: AtomicBool::new(false),
+            }
         }
 
         /// One that trusts `key` and calls `finisher` in place of starting `finish-update`: for tests.
         #[cfg(test)]
         pub(crate) fn for_test(key: &str, dir: PathBuf, finisher: fn(&Path) -> io::Result<()>) -> Updater {
-            Updater { key: Some(key.into()), dir, finisher, stop: Arc::default(), under_way: AtomicBool::new(false) }
+            Updater {
+                key: Some(key.into()),
+                dir,
+                finisher,
+                stop: Arc::default(),
+                under_way: AtomicBool::new(false),
+            }
         }
 
         /// Checks `exe` and, when it's a later service signed with the update key, puts it in place of
         /// the running one and starts `finish-update`: this service must stop then. Its version if so.
         pub fn take(&self, exe: &[u8], signature: &str) -> Result<String, String> {
-            let key = self.key.as_deref().ok_or("this build of the service has no update key")?;
+            let key = self
+                .key
+                .as_deref()
+                .ok_or("this build of the service has no update key")?;
             let version = super::verify(exe, signature, key, crate::VERSION)?;
             if self.under_way.swap(true, Ordering::SeqCst) {
                 return Err("an update is already under way".into());
@@ -148,7 +185,14 @@ mod installing {
     }
 
     fn rename(from: &Path, to: &Path) -> io::Result<()> {
-        unsafe { MoveFileExW(PCWSTR(wide(from).as_ptr()), PCWSTR(wide(to).as_ptr()), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) }.map_err(os_error)
+        unsafe {
+            MoveFileExW(
+                PCWSTR(wide(from).as_ptr()),
+                PCWSTR(wide(to).as_ptr()),
+                MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH,
+            )
+        }
+        .map_err(os_error)
     }
 
     /// Writes `exe` next to the installed executable in `dir` and swaps the two, keeping the running
@@ -213,13 +257,20 @@ mod installing {
     /// Once the old service has stopped: `first` starts the service from the new executable. If that
     /// fails, the old executable goes back in place (the new one kept as .failed, to look at) and `again`
     /// starts it. Err when the new one didn't take.
-    pub(crate) fn finish_in(dir: &Path, first: impl FnOnce() -> io::Result<()>, again: impl FnOnce() -> io::Result<()>, note: &dyn Fn(&str)) -> io::Result<()> {
+    pub(crate) fn finish_in(
+        dir: &Path,
+        first: impl FnOnce() -> io::Result<()>,
+        again: impl FnOnce() -> io::Result<()>,
+        note: &dyn Fn(&str),
+    ) -> io::Result<()> {
         let (installed, old) = (dir.join(crate::SERVICE_EXE), sibling(dir, ".old"));
         let Err(e) = first() else {
             remove_soon(&old);
             return Ok(());
         };
-        note(&format!("the updated service didn't start ({e}): going back to the one before"));
+        note(&format!(
+            "the updated service didn't start ({e}): going back to the one before"
+        ));
         if old.exists() {
             rename(&installed, &sibling(dir, ".failed"))?;
             rename(&old, &installed)?;
@@ -232,14 +283,26 @@ mod installing {
     /// starts the service again once that has stopped, or the one before if the new one doesn't come up.
     /// 0 when the new one runs.
     pub fn finish(pid: u32) -> i32 {
-        let log = crate::win::data_dir().ok().map(|dir| Log::open(&dir.join("service.log"), false));
+        let log = crate::win::data_dir()
+            .ok()
+            .map(|dir| Log::open(&dir.join("service.log"), false));
         let note = |text: &str| {
             if let Some(log) = &log {
                 log.line(text);
             }
         };
-        let Some(dir) = std::env::current_exe().ok().and_then(|exe| exe.parent().map(Path::to_path_buf)) else { return 1 };
-        match finish_in(&dir, || crate::install::start_after(pid), crate::install::start_again, &note) {
+        let Some(dir) = std::env::current_exe()
+            .ok()
+            .and_then(|exe| exe.parent().map(Path::to_path_buf))
+        else {
+            return 1;
+        };
+        match finish_in(
+            &dir,
+            || crate::install::start_after(pid),
+            crate::install::start_again,
+            &note,
+        ) {
             Ok(()) => {
                 note(&format!("updated: {} {} runs", crate::SERVICE_NAME, crate::VERSION));
                 0
@@ -267,7 +330,12 @@ mod installing {
         #[test]
         fn swaps_the_executable_and_puts_the_old_one_back_when_needed() {
             let dir = scratch("swap");
-            let (installed, new, old, failed) = (dir.join(crate::SERVICE_EXE), sibling(&dir, ".new"), sibling(&dir, ".old"), sibling(&dir, ".failed"));
+            let (installed, new, old, failed) = (
+                dir.join(crate::SERVICE_EXE),
+                sibling(&dir, ".new"),
+                sibling(&dir, ".old"),
+                sibling(&dir, ".failed"),
+            );
             fs::write(&installed, b"0.9").unwrap();
 
             // finish-update couldn't start: everything as it was.
@@ -282,7 +350,10 @@ mod installing {
                 Ok(())
             })
             .unwrap();
-            assert_eq!((fs::read(&installed).unwrap(), fs::read(&old).unwrap()), (b"1.0".to_vec(), b"0.9".to_vec()));
+            assert_eq!(
+                (fs::read(&installed).unwrap(), fs::read(&old).unwrap()),
+                (b"1.0".to_vec(), b"0.9".to_vec())
+            );
             assert_eq!(started.as_ref(), Some(&installed));
             assert!(!new.exists());
 
@@ -297,9 +368,14 @@ mod installing {
                 again.set(again.get() + 1);
                 Ok(())
             };
-            let result = finish_in(&dir, || Err(io::Error::other("crashed")), start_again, &|_| notes.set(notes.get() + 1));
+            let result = finish_in(&dir, || Err(io::Error::other("crashed")), start_again, &|_| {
+                notes.set(notes.get() + 1)
+            });
             assert!(result.is_err());
-            assert_eq!((fs::read(&installed).unwrap(), fs::read(&failed).unwrap()), (b"1.0".to_vec(), b"1.1".to_vec()));
+            assert_eq!(
+                (fs::read(&installed).unwrap(), fs::read(&failed).unwrap()),
+                (b"1.0".to_vec(), b"1.1".to_vec())
+            );
             assert_eq!((again.get(), notes.get()), (1, 1));
             assert!(!old.exists());
             let _ = fs::remove_dir_all(&dir);
@@ -313,7 +389,12 @@ mod installing {
             let installed = dir.join(crate::SERVICE_EXE);
             let system = std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".into());
             fs::copy(Path::new(&system).join(r"System32\PING.EXE"), &installed).unwrap();
-            let mut running = Command::new(&installed).args(["-n", "30", "127.0.0.1"]).stdout(Stdio::null()).stderr(Stdio::null()).spawn().unwrap();
+            let mut running = Command::new(&installed)
+                .args(["-n", "30", "127.0.0.1"])
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .spawn()
+                .unwrap();
             let result = install(b"new", &dir, |_| Ok(()));
             let _ = running.kill();
             let _ = running.wait();
@@ -341,14 +422,21 @@ pub(crate) mod tests {
 
     #[test]
     fn takes_a_later_service_signed_with_the_key() {
-        assert_eq!(check(EXE, SIGNED, KEY), Ok(Signed { file: "shadui-index.exe".into(), version: Some("999.0.0".into()) }));
+        assert_eq!(
+            check(EXE, SIGNED, KEY),
+            Ok(Signed {
+                file: "shadui-index.exe".into(),
+                version: Some("999.0.0".into())
+            })
+        );
         assert_eq!(verify(EXE, SIGNED, KEY, "0.9.0"), Ok("999.0.0".into()));
         assert_eq!(verify(EXE, SIGNED, KEY, "998.99.99"), Ok("999.0.0".into()));
     }
 
     #[test]
     fn refuses_anything_else() {
-        let refused = |exe: &[u8], signature: &str, key: &str, running: &str| verify(exe, signature, key, running).unwrap_err();
+        let refused =
+            |exe: &[u8], signature: &str, key: &str, running: &str| verify(exe, signature, key, running).unwrap_err();
         assert!(refused(EXE, SIGNED, KEY, "999.0.0").contains("not later than 999.0.0"));
         assert!(refused(EXE, SIGNED, KEY, "1000.0.0").contains("not later than"));
         let mut changed = EXE.to_vec();
@@ -371,7 +459,18 @@ pub(crate) mod tests {
         assert!(newer("0.9.1", "0.9.0"));
         assert!(!newer("0.9.0", "0.9.0"));
         assert!(!newer("0.8.9", "0.9.0"));
-        for odd in ["", "1", "1.2", "1.2.3.4", "1.2.x", "1.2.+3", "1..2", "-1.0.0", "0.10.0-beta", " 1.0.0"] {
+        for odd in [
+            "",
+            "1",
+            "1.2",
+            "1.2.3.4",
+            "1.2.x",
+            "1.2.+3",
+            "1..2",
+            "-1.0.0",
+            "0.10.0-beta",
+            " 1.0.0",
+        ] {
             assert!(!newer(odd, "0.0.1"), "{odd}");
             assert!(!newer("9.9.9", odd), "{odd}");
         }

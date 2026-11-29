@@ -11,7 +11,7 @@
 //! row's first word is on its right; and the hit testing (`index_for_position`,
 //! `closest_index_for_position`, `position_for_index`) agrees with what is drawn.
 
-use gpui_kit::{point, px, Font, FontWeight, Hsla, SharedString, TextRun, WindowTextSystem};
+use gpui_kit::{Font, FontWeight, Hsla, SharedString, TextRun, WindowTextSystem, point, px};
 use std::sync::OnceLock;
 
 const LINE_HEIGHT: f32 = 20.;

@@ -44,7 +44,7 @@
 use crate::explorer::{self, ExplorerEvent};
 use crate::kit::prelude::*;
 use crate::theme;
-use glint_model::entries::{is_archived, is_locked, is_online_only, FileEntry};
+use glint_model::entries::{FileEntry, is_archived, is_locked, is_online_only};
 use glint_model::file_types::Kind;
 use glint_model::grid::thumb_step;
 use std::collections::{BTreeMap, HashMap, HashSet};

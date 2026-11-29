@@ -20,7 +20,7 @@ use super::model::Explorer;
 use super::ops_types::*;
 use super::source::{CompressRequest, Fut, Source};
 use super::types::*;
-use glint_model::entries::{is_archived, is_closed, is_remote, FileEntry};
+use glint_model::entries::{FileEntry, is_archived, is_closed, is_remote};
 use glint_model::paths::{base_name, is_remote_path, parent_path, same_path};
 use gpui_kit::{AsyncApp, Context, Task, WeakEntity};
 use std::collections::HashMap;
@@ -525,9 +525,10 @@ impl Explorer {
         let source = self.source.clone();
         cx.spawn(async move |this, cx| {
             if let Some(copies) = ready
-                && source.all_exist(copies.clone()).await {
-                    return Ok(copies);
-                }
+                && source.all_exist(copies.clone()).await
+            {
+                return Ok(copies);
+            }
             extracting(&this, cx, paths, StagePurpose::Out)
                 .await
                 .map(|staged| staged.paths)

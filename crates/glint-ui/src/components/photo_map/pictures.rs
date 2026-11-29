@@ -7,7 +7,7 @@ use super::frame::Frame;
 use super::pins::PinPicture;
 use super::*;
 use crate::components::file_grid::thumbnail::{Look, Want};
-use glint_model::entries::{with_details, FileEntry, RawEntry};
+use glint_model::entries::{FileEntry, RawEntry, with_details};
 use std::hash::{DefaultHasher, Hash, Hasher};
 
 /// The square the service is asked for, in CSS pixels: a pin's circle and a drawer's tile are both cut from it.

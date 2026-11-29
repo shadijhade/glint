@@ -3,7 +3,7 @@
 
 use super::sources::Media;
 use crate::t;
-use glint_model::entries::{is_recycled, FileEntry};
+use glint_model::entries::{FileEntry, is_recycled};
 use glint_model::file_types::type_label;
 use glint_model::format::{format_count, format_full_date, format_size};
 use glint_model::paths::parent_path;

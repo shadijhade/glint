@@ -8,7 +8,7 @@ use super::event::MenuEvent;
 use super::spec::{Entry, Node};
 use crate::kit::prelude::*;
 use crate::t;
-use glint_model::aware::{usual_place, Place};
+use glint_model::aware::{Place, usual_place};
 use glint_model::paths::{base_name, is_root, parent_path, same_path};
 
 /// The most places listed under each heading.

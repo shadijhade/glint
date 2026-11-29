@@ -3,8 +3,8 @@
 //! rather than with the tar crate, which reads a GNU long name or a PAX header into memory however
 //! big it says it is.
 
-use super::tree::{Item, UNREADABLE};
 use super::Failure;
+use super::tree::{Item, UNREADABLE};
 use std::io::{self, Read};
 
 /// The longest name a GNU long-name entry may give (Windows' paths stop well before).
@@ -42,9 +42,25 @@ pub fn is_header(block: &[u8]) -> bool {
 }
 
 fn checksum_ok(block: &[u8]) -> bool {
-    let Some(stored) = number(&block[148..156]) else { return false };
-    let unsigned: u64 = block.iter().enumerate().map(|(i, &b)| if (148..156).contains(&i) { b' ' as u64 } else { b as u64 }).sum();
-    let signed: i64 = block.iter().enumerate().map(|(i, &b)| if (148..156).contains(&i) { b' ' as i64 } else { b as i8 as i64 }).sum();
+    let Some(stored) = number(&block[148..156]) else {
+        return false;
+    };
+    let unsigned: u64 = block
+        .iter()
+        .enumerate()
+        .map(|(i, &b)| if (148..156).contains(&i) { b' ' as u64 } else { b as u64 })
+        .sum();
+    let signed: i64 = block
+        .iter()
+        .enumerate()
+        .map(|(i, &b)| {
+            if (148..156).contains(&i) {
+                b' ' as i64
+            } else {
+                b as i8 as i64
+            }
+        })
+        .sum();
     stored == unsigned || stored as i64 == signed
 }
 
@@ -58,7 +74,11 @@ fn number(field: &[u8]) -> Option<u64> {
         }
         return Some(value);
     }
-    let digits = field.iter().copied().skip_while(|&b| b == b' ' || b == 0).take_while(|&b| (b'0'..=b'7').contains(&b));
+    let digits = field
+        .iter()
+        .copied()
+        .skip_while(|&b| b == b' ' || b == 0)
+        .take_while(|&b| (b'0'..=b'7').contains(&b));
     let mut value = 0u64;
     let mut any = false;
     for d in digits {
@@ -121,7 +141,12 @@ struct Pax {
 fn parse_pax(bytes: &[u8], into: &mut Pax) {
     let mut rest = bytes;
     while let Some(space) = rest.iter().position(|&b| b == b' ') {
-        let Some(len) = std::str::from_utf8(&rest[..space]).ok().and_then(|l| l.parse::<usize>().ok()) else { return };
+        let Some(len) = std::str::from_utf8(&rest[..space])
+            .ok()
+            .and_then(|l| l.parse::<usize>().ok())
+        else {
+            return;
+        };
         if len <= space || len > rest.len() {
             return;
         }
@@ -133,7 +158,12 @@ fn parse_pax(bytes: &[u8], into: &mut Pax) {
                 b"path" => into.path = Some(name(value)),
                 b"linkpath" => into.link = Some(name(value)),
                 b"size" => into.size = std::str::from_utf8(value).ok().and_then(|v| v.parse().ok()),
-                b"mtime" => into.mtime = std::str::from_utf8(value).ok().and_then(|v| v.parse::<f64>().ok()).map(|s| (s * 1000.0) as i64),
+                b"mtime" => {
+                    into.mtime = std::str::from_utf8(value)
+                        .ok()
+                        .and_then(|v| v.parse::<f64>().ok())
+                        .map(|s| (s * 1000.0) as i64)
+                }
                 _ => {}
             }
         }
@@ -163,7 +193,9 @@ pub fn walk<R: Read>(reader: &mut R, max_entries: usize, skip_by: Skip<'_, R>) -
             return Err(Failure::Damaged("a tar header's checksum doesn't match".into()));
         }
         let kind = block[156];
-        let size = number(&block[124..136]).filter(|&s| s <= MAX_SIZE).ok_or_else(|| Failure::Damaged("a tar header has no size".into()))?;
+        let size = number(&block[124..136])
+            .filter(|&s| s <= MAX_SIZE)
+            .ok_or_else(|| Failure::Damaged("a tar header has no size".into()))?;
         match kind {
             // GNU long name and link name: the next header's, in this entry's data.
             b'L' | b'K' => {
@@ -211,9 +243,17 @@ pub fn walk<R: Read>(reader: &mut R, max_entries: usize, skip_by: Skip<'_, R>) -
                 format!("{}/{}", name(prefix), name(own))
             }
         });
-        let link = pax.link.take().or(long_link.take()).unwrap_or_else(|| name(text(&block[157..257])));
+        let link = pax
+            .link
+            .take()
+            .or(long_link.take())
+            .unwrap_or_else(|| name(text(&block[157..257])));
         let size = pax.size.take().unwrap_or(size);
-        let modified = pax.mtime.take().or(global_mtime).unwrap_or_else(|| number(&block[136..148]).unwrap_or(0) as i64 * 1000);
+        let modified = pax
+            .mtime
+            .take()
+            .or(global_mtime)
+            .unwrap_or_else(|| number(&block[136..148]).unwrap_or(0) as i64 * 1000);
         // Only what Windows has: read-only when nobody may write it.
         let mode = number(&block[100..108]).unwrap_or(0o644);
         let attrs = if mode & 0o222 == 0 { 0x1 } else { 0 };
@@ -225,20 +265,50 @@ pub fn walk<R: Read>(reader: &mut R, max_entries: usize, skip_by: Skip<'_, R>) -
         };
         skip(reader, padded(stored), skip_by)?;
         at += padded(stored);
-        let item = |dir: bool, size: u64, attrs: u32| Item { path: path.clone(), dir, size, modified, attrs };
+        let item = |dir: bool, size: u64, attrs: u32| Item {
+            path: path.clone(),
+            dir,
+            size,
+            modified,
+            attrs,
+        };
         let entry = match kind {
-            b'5' | b'D' => Entry { item: item(true, 0, attrs), data: Data::None, problem: None },
+            b'5' | b'D' => Entry {
+                item: item(true, 0, attrs),
+                data: Data::None,
+                problem: None,
+            },
             // A symlink: a small file holding where it points.
-            b'2' => Entry { item: item(false, link.len() as u64, attrs), data: Data::Inline(link.clone().into_bytes().into_boxed_slice()), problem: None },
-            b'1' => Entry { item: item(false, 0, attrs), data: Data::LinkTo(link), problem: None },
+            b'2' => Entry {
+                item: item(false, link.len() as u64, attrs),
+                data: Data::Inline(link.clone().into_bytes().into_boxed_slice()),
+                problem: None,
+            },
+            b'1' => Entry {
+                item: item(false, 0, attrs),
+                data: Data::LinkTo(link),
+                problem: None,
+            },
             // Devices and FIFOs have no data worth a file; a volume label isn't an entry.
             b'3' | b'4' | b'6' | b'V' => continue,
             b'S' | b'M' => {
-                let what = if kind == b'S' { "it's a sparse file (GNU tar's --sparse)" } else { "it's split across several tar volumes" };
-                Entry { item: item(false, size, attrs | UNREADABLE), data: Data::None, problem: Some(Failure::Unreadable(what.into())) }
+                let what = if kind == b'S' {
+                    "it's a sparse file (GNU tar's --sparse)"
+                } else {
+                    "it's split across several tar volumes"
+                };
+                Entry {
+                    item: item(false, size, attrs | UNREADABLE),
+                    data: Data::None,
+                    problem: Some(Failure::Unreadable(what.into())),
+                }
             }
             // Regular files, contiguous files, and (as POSIX says to) any type not known.
-            _ => Entry { item: item(false, size, attrs), data: Data::At { offset: data_at, size }, problem: None },
+            _ => Entry {
+                item: item(false, size, attrs),
+                data: Data::At { offset: data_at, size },
+                problem: None,
+            },
         };
         if entries.len() >= max_entries {
             return Err(Failure::TooManyEntries(entries.len() + 1));
@@ -263,7 +333,9 @@ fn read_block(reader: &mut impl Read, block: &mut [u8; 512]) -> Result<bool, Fai
     match got {
         0 => Ok(false),
         512 => Ok(true),
-        _ => Err(Failure::Damaged("it ends in the middle of a tar header (is it complete?)".into())),
+        _ => Err(Failure::Damaged(
+            "it ends in the middle of a tar header (is it complete?)".into(),
+        )),
     }
 }
 
@@ -274,7 +346,10 @@ fn resolve_links(entries: &mut [Entry]) {
     let mut by_path: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
     for i in 0..entries.len() {
         if let Data::LinkTo(target) = entries[i].data.clone() {
-            match by_path.get(&clean(&target)).map(|&t| (entries[t].data.clone(), entries[t].item.size)) {
+            match by_path
+                .get(&clean(&target))
+                .map(|&t| (entries[t].data.clone(), entries[t].item.size))
+            {
                 Some((Data::At { offset, size }, _)) => {
                     entries[i].data = Data::At { offset, size };
                     entries[i].item.size = size;
@@ -286,7 +361,9 @@ fn resolve_links(entries: &mut [Entry]) {
                 _ => {
                     entries[i].data = Data::None;
                     entries[i].item.attrs |= UNREADABLE;
-                    entries[i].problem = Some(Failure::Damaged(format!("it's a link to “{target}”, which isn't in the archive")));
+                    entries[i].problem = Some(Failure::Damaged(format!(
+                        "it's a link to “{target}”, which isn't in the archive"
+                    )));
                 }
             }
         }
@@ -348,7 +425,10 @@ mod tests {
         let tar = tar_of(&[
             (&header("docs/", b'5', 0, ""), b""),
             (&header("docs/a.txt", b'0', 5, ""), b"hello"),
-            (&header("././@LongLink", b'L', long.len() as u64 + 1, ""), format!("{long}\0").as_bytes()),
+            (
+                &header("././@LongLink", b'L', long.len() as u64 + 1, ""),
+                format!("{long}\0").as_bytes(),
+            ),
             (&header("short", b'0', 3, ""), b"abc"),
             (&header("pax", b'x', pax.len() as u64, ""), pax.as_bytes()),
             (&header("ignored.txt", b'0', 2, ""), b"hi"),
@@ -358,11 +438,25 @@ mod tests {
         ]);
         let entries = walk(&mut tar.as_slice(), 100, &mut read_through).unwrap();
         let paths: Vec<&str> = entries.iter().map(|e| e.item.path.as_str()).collect();
-        assert_eq!(paths, ["docs/", "docs/a.txt", long.as_str(), "pax-named.txt", "docs/link", "docs/hard.txt"]);
+        assert_eq!(
+            paths,
+            [
+                "docs/",
+                "docs/a.txt",
+                long.as_str(),
+                "pax-named.txt",
+                "docs/link",
+                "docs/hard.txt"
+            ]
+        );
         assert!(entries[0].item.dir);
         assert_eq!(entries[1].data, Data::At { offset: 1024, size: 5 });
         assert_eq!(entries[4].data, Data::Inline(b"a.txt".to_vec().into_boxed_slice()));
-        assert_eq!((entries[5].data.clone(), entries[5].item.size), (Data::At { offset: 1024, size: 5 }, 5), "a hard link reads its target");
+        assert_eq!(
+            (entries[5].data.clone(), entries[5].item.size),
+            (Data::At { offset: 1024, size: 5 }, 5),
+            "a hard link reads its target"
+        );
         assert_eq!(entries[1].item.modified, 0o14727123000 * 1000);
     }
 
@@ -370,21 +464,40 @@ mod tests {
     fn refuses_what_a_crafted_tar_could_do() {
         // A long name claiming gigabytes, a PAX header too, a bad checksum, data cut short.
         let huge = tar_of(&[(&header("././@LongLink", b'L', 4 << 30, ""), b"")]);
-        assert!(matches!(walk(&mut huge.as_slice(), 100, &mut read_through), Err(Failure::Bomb(_))));
+        assert!(matches!(
+            walk(&mut huge.as_slice(), 100, &mut read_through),
+            Err(Failure::Bomb(_))
+        ));
         let pax = tar_of(&[(&header("pax", b'x', 2 << 20, ""), b"")]);
-        assert!(matches!(walk(&mut pax.as_slice(), 100, &mut read_through), Err(Failure::Bomb(_))));
+        assert!(matches!(
+            walk(&mut pax.as_slice(), 100, &mut read_through),
+            Err(Failure::Bomb(_))
+        ));
         let mut bad = header("a.txt", b'0', 1, "");
         bad[0] = b'b';
-        assert!(matches!(walk(&mut tar_of(&[(&bad, b"x")]).as_slice(), 100, &mut read_through), Err(Failure::Damaged(_))));
+        assert!(matches!(
+            walk(&mut tar_of(&[(&bad, b"x")]).as_slice(), 100, &mut read_through),
+            Err(Failure::Damaged(_))
+        ));
         let cut = &tar_of(&[(&header("a.txt", b'0', 5000, ""), &[1; 5000])])[..2000];
         assert!(walk(&mut &cut[..], 100, &mut read_through).is_err());
         let many: Vec<_> = (0..5).map(|i| header(&format!("{i}.txt"), b'0', 0, "")).collect();
         let parts: Vec<(&[u8; 512], &[u8])> = many.iter().map(|h| (h, &b""[..])).collect();
-        assert!(matches!(walk(&mut tar_of(&parts).as_slice(), 3, &mut read_through), Err(Failure::TooManyEntries(_))));
+        assert!(matches!(
+            walk(&mut tar_of(&parts).as_slice(), 3, &mut read_through),
+            Err(Failure::TooManyEntries(_))
+        ));
         // A hard link to nothing can't be extracted; sparse files say so.
-        let tar = tar_of(&[(&header("lost", b'1', 0, "nowhere"), b""), (&header("sparse", b'S', 10, ""), &[0; 10])]);
+        let tar = tar_of(&[
+            (&header("lost", b'1', 0, "nowhere"), b""),
+            (&header("sparse", b'S', 10, ""), &[0; 10]),
+        ]);
         let entries = walk(&mut tar.as_slice(), 100, &mut read_through).unwrap();
-        assert!(entries.iter().all(|e| e.problem.is_some() && e.item.attrs & UNREADABLE != 0));
+        assert!(
+            entries
+                .iter()
+                .all(|e| e.problem.is_some() && e.item.attrs & UNREADABLE != 0)
+        );
         assert!(is_header(&header("x", b'0', 0, "")) && !is_header(&[0u8; 512]) && !is_header(b"hello"));
     }
 }

@@ -2,7 +2,7 @@
 //! FileGrid.tsx). Everything a tile needs for a frame is gathered once in a [`Frame`] when the grid renders, so the
 //! list callback that draws the visible rows only reads it.
 
-use super::thumbnail::{thumbnail_square, Thumbnails, Want};
+use super::thumbnail::{Thumbnails, Want, thumbnail_square};
 use crate::components::row_facts::{Media, RowFacts, Want as FactsWant};
 use crate::components::{file_list::diff, git};
 use crate::dialogs::tags::{tag_color, tag_dots};
@@ -10,12 +10,12 @@ use crate::explorer::Comparison;
 use crate::kit::prelude::*;
 use crate::{i18n, t, theme};
 use glint_model::entries::{
-    cloud_state, is_hidden, is_locked, is_recycled, CloudState, DiffStatus, FileEntry, GitMarks,
+    CloudState, DiffStatus, FileEntry, GitMarks, cloud_state, is_hidden, is_locked, is_recycled,
 };
 use glint_model::file_types::{kind_of, type_label};
 use glint_model::format::{format_full_date, format_size};
 use glint_model::grid::GridTile;
-use glint_model::marks::{shown, Shown};
+use glint_model::marks::{Shown, shown};
 use glint_model::paths::parent_path;
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
@@ -400,7 +400,9 @@ fn tile(frame: &Rc<Frame>, i: usize, entry: &FileEntry, cx: &App) -> AnyElement 
     // Marks not read yet draw nothing; a label is the pill under the name, a comment the note beside the dots.
     let marks = frame.facts.read(cx).marks_of(&frame.facts_key, &entry.path);
     let seen = marks.map(|marks| shown(&crate::state::settings(cx).labels, marks));
-    let comment = marks.and_then(|marks| marks.comment.as_deref()).filter(|c| !c.trim().is_empty());
+    let comment = marks
+        .and_then(|marks| marks.comment.as_deref())
+        .filter(|c| !c.trim().is_empty());
     let dots = seen
         .as_ref()
         .and_then(|seen| tag_dots(("file-grid-tags", i), &seen.tags, cx));
@@ -424,9 +426,10 @@ fn tile(frame: &Rc<Frame>, i: usize, entry: &FileEntry, cx: &App) -> AnyElement 
     // While the Color Wheel is open, a photo's dominant colors from the palettes already known: dots that show under
     // the pointer, and that set the wheel on their exact color.
     if let Some(dots) = frame.dots.as_ref().filter(|_| !entry.dir)
-        && let Some(row) = palette_dots(i, dots, entry, shown_focus, t) {
-            square = square.child(row);
-        }
+        && let Some(row) = palette_dots(i, dots, entry, shown_focus, t)
+    {
+        square = square.child(row);
+    }
 
     if let Some((_, over)) = frame.scrub.as_ref().filter(|(path, _)| *path == entry.path) {
         square = square.child(over.clone());
@@ -434,9 +437,13 @@ fn tile(frame: &Rc<Frame>, i: usize, entry: &FileEntry, cx: &App) -> AnyElement 
     // File Lego: the ring filling while the pointer dwells on this tile, then the pill saying what the drop does.
     // Over the picture's bottom edge, so it never moves a name.
     let badge = match (&frame.lego_arming, &frame.drop_pill) {
-        (Some((path, turn)), _) if *path == entry.path => {
-            Some(crate::components::file_list::lego::badge(("file-grid-lego-pill", i), *turn, None, t, cx))
-        }
+        (Some((path, turn)), _) if *path == entry.path => Some(crate::components::file_list::lego::badge(
+            ("file-grid-lego-pill", i),
+            *turn,
+            None,
+            t,
+            cx,
+        )),
         (_, Some((path, words))) if *path == entry.path => Some(crate::components::file_list::lego::badge(
             ("file-grid-lego-pill", i),
             0,
@@ -690,7 +697,9 @@ fn marked_name(name: &str, seen: Option<&Shown>, comment: Option<&str>) -> Strin
 /// color its name gets as a tag, at the same strength.
 pub(super) fn pill_wash(seen: &Shown, cx: &App) -> Option<Hsla> {
     let name = seen.label.as_deref()?;
-    let own = seen.place.and_then(|place| crate::state::settings(cx).labels.get(place));
+    let own = seen
+        .place
+        .and_then(|place| crate::state::settings(cx).labels.get(place));
     Some(match own {
         Some(label) => theme::label_wash(label.color, cx),
         None => Hsla {
@@ -711,7 +720,11 @@ fn note_mark(i: usize, comment: &str, t: &theme::Tokens) -> impl IntoElement {
         .test_support()
         .flex_none()
         .tooltip(move |window, cx| crate::kit::tooltip(tip.clone(), window, cx))
-        .child(icon(IconName::StickyNote).size(rems(0.75)).text_color(t.muted_foreground))
+        .child(
+            icon(IconName::StickyNote)
+                .size(rems(0.75))
+                .text_color(t.muted_foreground),
+        )
 }
 
 /// The palette dots of a photo's tile: its dominant colors (the ones that are more than a sliver of it), small
@@ -1030,9 +1043,9 @@ mod tests {
     #[gpui_kit::test]
     fn a_photos_dots_name_their_colors_and_press_one_to_set_the_wheel_on_it(cx: &mut gpui_kit::TestAppContext) {
         use crate::components::color_wheel::{self, Dots};
-        use crate::explorer::{explorer, NavOptions};
+        use crate::explorer::{NavOptions, explorer};
         use crate::testing;
-        use glint_model::oklab::{oklab_to_srgb, srgb_to_oklab, ColorFilter, Palette3};
+        use glint_model::oklab::{ColorFilter, Palette3, oklab_to_srgb, srgb_to_oklab};
         use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
         let _guard = testing::lock();
         let disk = crate::explorer::fake::FakeDisk::new();

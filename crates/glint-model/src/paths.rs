@@ -256,11 +256,7 @@ pub fn base_name(path: &str) -> &str {
     let name = trimmed
         .rfind(is_separator)
         .map_or(trimmed, |cut| trimmed.get(cut + 1..).unwrap_or(""));
-    if name.is_empty() {
-        path
-    } else {
-        name
-    }
+    if name.is_empty() { path } else { name }
 }
 
 /// `\\server\share` (with an optional closing backslash) gives `\\server`.
@@ -313,9 +309,11 @@ pub fn volume_of(path: &str) -> &str {
     if let Some(rest) = path.strip_prefix("\\\\") {
         let mut parts = rest.splitn(3, '\\');
         if let (Some(server), Some(share)) = (parts.next(), parts.next())
-            && !server.is_empty() && !share.is_empty() {
-                return path.get(..2 + server.len() + 1 + share.len()).unwrap_or("");
-            }
+            && !server.is_empty()
+            && !share.is_empty()
+        {
+            return path.get(..2 + server.len() + 1 + share.len()).unwrap_or("");
+        }
     }
     ""
 }
@@ -581,9 +579,11 @@ pub fn extension_start(name: &str, dir: bool) -> Option<usize> {
     if ends_a_tar {
         // ".tar" right before it, with a name in front of that.
         if let Some(tar) = name[..dot].len().checked_sub(4).filter(|&tar| tar > 0)
-            && name.is_char_boundary(tar) && name[tar..dot].eq_ignore_ascii_case(".tar") {
-                return Some(tar);
-            }
+            && name.is_char_boundary(tar)
+            && name[tar..dot].eq_ignore_ascii_case(".tar")
+        {
+            return Some(tar);
+        }
     }
     Some(dot)
 }

@@ -25,7 +25,7 @@
 //!   drive's root is used.
 
 use super::hex::HexPreview;
-use super::text::{big_icon, core_text_source, name_of, note_centered, redraw_after_delay, waiting, TextSource};
+use super::text::{TextSource, big_icon, core_text_source, name_of, note_centered, redraw_after_delay, waiting};
 use crate::kit::prelude::*;
 use crate::kit::{TextView, TextViewState};
 use crate::{actions, core_bridge, t, theme};
@@ -149,11 +149,10 @@ pub fn headings(source: &str) -> Vec<Heading> {
             let underline = !body.is_empty()
                 && (body.chars().all(|c| c == '=') || body.chars().all(|c| c == '-'))
                 && trimmed_end.trim_end() == trimmed_end.trim_end_matches([' ', '\t']);
-            if underline
-                && let Some((range, text)) = previous.take() {
-                    found.push((slug_of(text.trim()), range));
-                    continue;
-                }
+            if underline && let Some((range, text)) = previous.take() {
+                found.push((slug_of(text.trim()), range));
+                continue;
+            }
         }
         previous = if body.is_empty() || indent > 3 || body.starts_with(['>', '-', '*', '+', '|']) {
             None
@@ -762,7 +761,9 @@ mod tests {
         let (view, mut visual) = open(
             cx,
             "C:\\docs\\README.md",
-            fake(read_of("# Title\n\nSome **bold** text and a [link](https://example.com).\n\n```rust\nfn main() {}\n```\n\n```mermaid\ngraph TD;\n```\n")),
+            fake(read_of(
+                "# Title\n\nSome **bold** text and a [link](https://example.com).\n\n```rust\nfn main() {}\n```\n\n```mermaid\ngraph TD;\n```\n",
+            )),
         );
         assert!(has(&mut visual, "Loading…"));
         settle(&mut visual, |cx| {
@@ -863,7 +864,7 @@ mod tests {
     mod direction {
         use super::*;
         use gpui_kit::base::text::{RangeHighlight, TextViewDefaults, TextViewStyle};
-        use gpui_kit::{point, px, red, Background, Bounds, Pixels, StyleRefinement, Styled as _};
+        use gpui_kit::{Background, Bounds, Pixels, StyleRefinement, Styled as _, point, px, red};
 
         /// The slack of comparing positions the layout rounded.
         const SLACK: f32 = 1.5;

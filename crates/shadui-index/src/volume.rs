@@ -5,25 +5,26 @@
 
 use crate::record::{self, Geometry, Parsed, Run};
 use crate::refs;
-use std::path::Path;
-use crate::tree::{split_ref, Builder, RecordState, Tree};
-use crate::win::{os_error, wide, Handle};
+use crate::tree::{Builder, RecordState, Tree, split_ref};
+use crate::win::{Handle, os_error, wide};
 use rayon::prelude::*;
-use std::alloc::{alloc_zeroed, dealloc, Layout};
+use std::alloc::{Layout, alloc_zeroed, dealloc};
 use std::io;
 use std::ops::{Deref, DerefMut};
+use std::path::Path;
 use std::sync::mpsc;
-use windows::core::PCWSTR;
 use windows::Win32::Foundation::{GENERIC_READ, GENERIC_WRITE, MAX_PATH};
 use windows::Win32::Storage::FileSystem::{
-    CreateFileW, GetDriveTypeW, GetLogicalDrives, GetVolumeInformationW, ReadFile, FILE_FLAG_NO_BUFFERING, FILE_SHARE_DELETE,
-    FILE_SHARE_READ, FILE_SHARE_WRITE, OPEN_EXISTING,
-};
-use windows::Win32::System::Ioctl::{
-    CREATE_USN_JOURNAL_DATA, FSCTL_CREATE_USN_JOURNAL, FSCTL_GET_NTFS_FILE_RECORD, FSCTL_GET_NTFS_VOLUME_DATA, FSCTL_QUERY_USN_JOURNAL,
-    FSCTL_READ_USN_JOURNAL, NTFS_FILE_RECORD_INPUT_BUFFER, NTFS_VOLUME_DATA_BUFFER, READ_USN_JOURNAL_DATA_V1, USN_JOURNAL_DATA_V0,
+    CreateFileW, FILE_FLAG_NO_BUFFERING, FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE, GetDriveTypeW,
+    GetLogicalDrives, GetVolumeInformationW, OPEN_EXISTING, ReadFile,
 };
 use windows::Win32::System::IO::{CancelIoEx, DeviceIoControl, OVERLAPPED};
+use windows::Win32::System::Ioctl::{
+    CREATE_USN_JOURNAL_DATA, FSCTL_CREATE_USN_JOURNAL, FSCTL_GET_NTFS_FILE_RECORD, FSCTL_GET_NTFS_VOLUME_DATA,
+    FSCTL_QUERY_USN_JOURNAL, FSCTL_READ_USN_JOURNAL, NTFS_FILE_RECORD_INPUT_BUFFER, NTFS_VOLUME_DATA_BUFFER,
+    READ_USN_JOURNAL_DATA_V1, USN_JOURNAL_DATA_V0,
+};
+use windows::core::PCWSTR;
 
 /// Bytes per sequential read of the $MFT.
 const CHUNK: u64 = 8 << 20;
@@ -145,9 +146,23 @@ impl Volume {
             }
             let root = wide(format!(r"{letter}:\"));
             let mut serial = 0u32;
-            unsafe { GetVolumeInformationW(PCWSTR(root.as_ptr()), None, Some(&mut serial), None, None, None) }.map_err(os_error)?;
-            let geometry = Geometry { bytes_per_sector: 0, bytes_per_cluster: 0, record_size: 0, mft_lcn: 0, total_sectors: 0 };
-            return Ok(Volume { handle, letter, geometry, serial: serial as u64, mft_valid: 0, refs: Some(std::sync::Mutex::new(refs::Ids::default())) });
+            unsafe { GetVolumeInformationW(PCWSTR(root.as_ptr()), None, Some(&mut serial), None, None, None) }
+                .map_err(os_error)?;
+            let geometry = Geometry {
+                bytes_per_sector: 0,
+                bytes_per_cluster: 0,
+                record_size: 0,
+                mft_lcn: 0,
+                total_sectors: 0,
+            };
+            return Ok(Volume {
+                handle,
+                letter,
+                geometry,
+                serial: serial as u64,
+                mft_valid: 0,
+                refs: Some(std::sync::Mutex::new(refs::Ids::default())),
+            });
         }
         let geometry = Geometry {
             bytes_per_sector: data.BytesPerSector,
@@ -159,7 +174,14 @@ impl Volume {
         if geometry.record_size < 1024 || !geometry.record_size.is_power_of_two() || geometry.bytes_per_cluster == 0 {
             return Err(io::Error::other(format!("unexpected NTFS geometry {geometry:?}")));
         }
-        Ok(Volume { handle, letter, geometry, serial: data.VolumeSerialNumber as u64, mft_valid: data.MftValidDataLength as u64, refs: None })
+        Ok(Volume {
+            handle,
+            letter,
+            geometry,
+            serial: data.VolumeSerialNumber as u64,
+            mft_valid: data.MftValidDataLength as u64,
+            refs: None,
+        })
     }
 
     /// Whether it's a ReFS volume (read by refs.rs).
@@ -196,7 +218,10 @@ impl Volume {
         let mut read = 0;
         unsafe { ReadFile(self.handle.0, Some(buf), Some(&mut read), Some(&mut overlapped)) }.map_err(os_error)?;
         if read as usize != buf.len() {
-            return Err(io::Error::new(io::ErrorKind::UnexpectedEof, "short read from the volume"));
+            return Err(io::Error::new(
+                io::ErrorKind::UnexpectedEof,
+                "short read from the volume",
+            ));
         }
         Ok(())
     }
@@ -246,12 +271,13 @@ impl Volume {
                 // the base $DATA extent itself was moved into an extension record (e.g. record 15).
                 pending.retain(|&number| {
                     if let Ok(Some(mut ext)) = self.file_record(number)
-                        && record::apply_fixups(&mut ext, false) {
-                            if extends_mft(&ext) {
-                                extents.extend(record::data_extents(&ext));
-                            }
-                            return false;
+                        && record::apply_fixups(&mut ext, false)
+                    {
+                        if extends_mft(&ext) {
+                            extents.extend(record::data_extents(&ext));
                         }
+                        return false;
+                    }
                     true
                 });
                 // Fallback for records not returned by the driver: resolve iteratively as extents grow.
@@ -268,7 +294,9 @@ impl Volume {
                         let Some(offset) = disk_offset else { return true };
                         let unit = self.cluster().max(4096);
                         let aligned = offset - offset % unit;
-                        let Ok(buf) = self.read_clusters(aligned, (offset - aligned) + record_size as u64) else { return true };
+                        let Ok(buf) = self.read_clusters(aligned, (offset - aligned) + record_size as u64) else {
+                            return true;
+                        };
                         let mut ext = buf[(offset - aligned) as usize..][..record_size].to_vec();
                         if record::apply_fixups(&mut ext, true) && extends_mft(&ext) {
                             extents.extend(record::data_extents(&ext));
@@ -283,7 +311,10 @@ impl Volume {
         }
         extents.sort_by_key(|e| e.0);
         let bytes = self.byte_extents(&extents);
-        let size = extents.iter().find_map(|e| e.1).ok_or_else(|| io::Error::other("the $MFT has no size"))?;
+        let size = extents
+            .iter()
+            .find_map(|e| e.1)
+            .ok_or_else(|| io::Error::other("the $MFT has no size"))?;
         // Every record must be mapped: a hole would leave its records out of the index without a word.
         let wanted = size.min(if self.mft_valid > 0 { self.mft_valid } else { size });
         let mut mapped = 0;
@@ -318,7 +349,10 @@ impl Volume {
     /// Fills `buf` with the $MFT's bytes from `start`, whichever extents they're in.
     fn read_mft(&self, layout: &[Extent], start: u64, buf: &mut [u8]) -> io::Result<()> {
         let end = start + buf.len() as u64;
-        let covered: u64 = layout.iter().map(|&(at, _, len)| (at + len).min(end).saturating_sub(at.max(start))).sum();
+        let covered: u64 = layout
+            .iter()
+            .map(|&(at, _, len)| (at + len).min(end).saturating_sub(at.max(start)))
+            .sum();
         if covered < buf.len() as u64 {
             buf.fill(0); // holes must not keep the last chunk's records
         }
@@ -328,7 +362,8 @@ impl Volume {
                 let offset = disk + (from - at);
                 let dst = &mut buf[(from - start) as usize..(to - start) as usize];
                 // Unbuffered reads on 4Kn drives require 4096-byte buffer, offset, and length alignment.
-                if (from - start).is_multiple_of(4096) && dst.len().is_multiple_of(4096) && offset.is_multiple_of(4096) {
+                if (from - start).is_multiple_of(4096) && dst.len().is_multiple_of(4096) && offset.is_multiple_of(4096)
+                {
                     self.read_at(offset, dst)?;
                 } else {
                     let unit = self.cluster().max(4096);
@@ -356,7 +391,9 @@ impl Volume {
         let end = total * record_size;
         let unit = self.cluster().max(record_size).max(4096);
         let piece = (CHUNK / unit).max(1) * unit;
-        let pieces: Vec<(u64, u64)> = (0..end.div_ceil(piece)).map(|i| (i * piece, (end - i * piece).min(piece))).collect();
+        let pieces: Vec<(u64, u64)> = (0..end.div_ceil(piece))
+            .map(|i| (i * piece, (end - i * piece).min(piece)))
+            .collect();
         let mut builder = Builder::new(total as usize);
         // Records with the FILE signature that didn't parse (torn mid-write on a busy drive), reread
         // through the file system once the pass is done.
@@ -373,7 +410,9 @@ impl Volume {
                 for (start, len) in pieces {
                     let Ok(mut buf) = free_rx.recv() else { return };
                     let read = len.div_ceil(unit) * unit;
-                    let result = self.read_mft(layout, start, &mut buf[..read as usize]).map(|()| (start, buf, len as usize));
+                    let result = self
+                        .read_mft(layout, start, &mut buf[..read as usize])
+                        .map(|()| (start, buf, len as usize));
                     let failed = result.is_err();
                     if full_tx.send(result).is_err() || failed {
                         return;
@@ -383,7 +422,10 @@ impl Volume {
             for item in full_rx {
                 let (start, mut buf, len) = item?;
                 let first = start / record_size;
-                let parsed: Vec<Option<Parsed>> = buf[..len].par_chunks_mut(record_size as usize).map(|r| record::parse(r, true)).collect();
+                let parsed: Vec<Option<Parsed>> = buf[..len]
+                    .par_chunks_mut(record_size as usize)
+                    .map(|r| record::parse(r, true))
+                    .collect();
                 for (i, parsed) in parsed.into_iter().enumerate() {
                     let number = first + i as u64;
                     if let Some(parsed) = parsed {
@@ -401,7 +443,12 @@ impl Volume {
         })?;
         // ponytail: a damaged $MFT can have many; past 10,000 the rest stay out (each costs a read).
         for number in torn.into_iter().take(10_000) {
-            if let Some(parsed) = self.file_record(number).ok().flatten().and_then(|mut clean| record::parse(&mut clean, false)) {
+            if let Some(parsed) = self
+                .file_record(number)
+                .ok()
+                .flatten()
+                .and_then(|mut clean| record::parse(&mut clean, false))
+            {
                 merge(&mut builder, number, parsed);
             }
         }
@@ -411,7 +458,9 @@ impl Volume {
     /// A record as the file system has it now (not the possibly older copy on disk). None when it
     /// isn't in use.
     fn file_record(&self, number: u64) -> io::Result<Option<Vec<u8>>> {
-        let input = NTFS_FILE_RECORD_INPUT_BUFFER { FileReferenceNumber: number as i64 };
+        let input = NTFS_FILE_RECORD_INPUT_BUFFER {
+            FileReferenceNumber: number as i64,
+        };
         // The output header is 12 bytes; Windows wants room for its padded size plus a record.
         let mut out = vec![0u8; 16 + self.geometry.record_size as usize];
         let len = ioctl(&self.handle, FSCTL_GET_NTFS_FILE_RECORD, as_bytes(&input), &mut out)?;
@@ -429,8 +478,12 @@ impl Volume {
         if let Some(ids) = &self.refs {
             return refs::record_state(&self.handle, self.letter, &mut ids.lock().unwrap(), number);
         }
-        let Some(mut bytes) = self.file_record(number as u64)? else { return Ok(None) };
-        let Some(parsed) = record::parse(&mut bytes, false).filter(|p| p.in_use && p.base == 0) else { return Ok(None) };
+        let Some(mut bytes) = self.file_record(number as u64)? else {
+            return Ok(None);
+        };
+        let Some(parsed) = record::parse(&mut bytes, false).filter(|p| p.in_use && p.base == 0) else {
+            return Ok(None);
+        };
         let mut state = RecordState {
             seq: parsed.seq,
             dir: parsed.dir,
@@ -450,9 +503,16 @@ impl Volume {
             Some(record::AttributeList::NonResident { runs, size }) => Some(self.read_runs(&runs, size)?),
             None => None,
         };
-        for ext in list.map(|l| record::extension_records(&l, number as u64)).unwrap_or_default() {
-            let Some(mut bytes) = self.file_record(ext)? else { continue };
-            let Some(parsed) = record::parse(&mut bytes, false) else { continue };
+        for ext in list
+            .map(|l| record::extension_records(&l, number as u64))
+            .unwrap_or_default()
+        {
+            let Some(mut bytes) = self.file_record(ext)? else {
+                continue;
+            };
+            let Some(parsed) = record::parse(&mut bytes, false) else {
+                continue;
+            };
             if !parsed.in_use || split_ref(parsed.base).0 != number as u64 {
                 continue;
             }
@@ -493,8 +553,19 @@ impl Volume {
     pub fn journal(&self) -> io::Result<Option<Journal>> {
         let mut data = USN_JOURNAL_DATA_V0::default();
         match ioctl(&self.handle, FSCTL_QUERY_USN_JOURNAL, &[], as_bytes_mut(&mut data)) {
-            Ok(_) => Ok(Some(Journal { id: data.UsnJournalID, first_usn: data.FirstUsn, next_usn: data.NextUsn })),
-            Err(e) if matches!(e.raw_os_error(), Some(ERROR_JOURNAL_NOT_ACTIVE | ERROR_JOURNAL_DELETE_IN_PROGRESS)) => Ok(None),
+            Ok(_) => Ok(Some(Journal {
+                id: data.UsnJournalID,
+                first_usn: data.FirstUsn,
+                next_usn: data.NextUsn,
+            })),
+            Err(e)
+                if matches!(
+                    e.raw_os_error(),
+                    Some(ERROR_JOURNAL_NOT_ACTIVE | ERROR_JOURNAL_DELETE_IN_PROGRESS)
+                ) =>
+            {
+                Ok(None)
+            }
             Err(e) => Err(e),
         }
     }
@@ -515,7 +586,10 @@ impl Volume {
             )
         }
         .map_err(os_error)?;
-        let input = CREATE_USN_JOURNAL_DATA { MaximumSize: 32 << 20, AllocationDelta: 8 << 20 };
+        let input = CREATE_USN_JOURNAL_DATA {
+            MaximumSize: 32 << 20,
+            AllocationDelta: 8 << 20,
+        };
         ioctl(&Handle(handle), FSCTL_CREATE_USN_JOURNAL, as_bytes(&input), &mut []).map(|_| ())
     }
 
@@ -551,12 +625,16 @@ impl Volume {
             MinMajorVersion: 2,
             MaxMajorVersion: 3,
         };
-        let len = ioctl(&self.handle, FSCTL_READ_USN_JOURNAL, as_bytes(&input), buf).map_err(|e| match e.raw_os_error() {
-            Some(ERROR_JOURNAL_ENTRY_DELETED | ERROR_JOURNAL_DELETE_IN_PROGRESS | ERROR_JOURNAL_NOT_ACTIVE | ERROR_INVALID_PARAMETER) => {
-                JournalError::Lost
-            }
-            _ => JournalError::Io(e),
-        })?;
+        let len =
+            ioctl(&self.handle, FSCTL_READ_USN_JOURNAL, as_bytes(&input), buf).map_err(|e| match e.raw_os_error() {
+                Some(
+                    ERROR_JOURNAL_ENTRY_DELETED
+                    | ERROR_JOURNAL_DELETE_IN_PROGRESS
+                    | ERROR_JOURNAL_NOT_ACTIVE
+                    | ERROR_INVALID_PARAMETER,
+                ) => JournalError::Lost,
+                _ => JournalError::Io(e),
+            })?;
         // ReFS writes 128-bit ids (USN_RECORD_V3): the index reads them as its own record numbers.
         Ok(match &self.refs {
             Some(ids) => refs::translate_page(buf, len, &mut ids.lock().unwrap()),
@@ -613,7 +691,13 @@ fn merge(builder: &mut Builder, number: u64, parsed: Parsed) {
     }
     let owner = if parsed.base == 0 {
         let number = number as u32;
-        builder.record(number, parsed.seq, parsed.dir, parsed.attrs, parsed.modified.unwrap_or(0));
+        builder.record(
+            number,
+            parsed.seq,
+            parsed.dir,
+            parsed.attrs,
+            parsed.modified.unwrap_or(0),
+        );
         number
     } else {
         match split_ref(parsed.base).0 {

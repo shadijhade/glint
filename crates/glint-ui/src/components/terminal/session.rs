@@ -20,9 +20,9 @@ use gpui_kit::{App, Global};
 use std::future::Future;
 use std::pin::Pin;
 use std::rc::Rc;
+use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc;
-use std::sync::Arc;
 
 /// A future the view awaits on the UI thread.
 pub type Fut<T> = Pin<Box<dyn Future<Output = T>>>;

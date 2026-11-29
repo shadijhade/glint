@@ -10,7 +10,7 @@ use super::ops::{notify_failed, run_op_busy};
 use super::ops_types::*;
 use super::queue::queue_in;
 use super::types::*;
-use glint_model::paths::{base_name, is_folder_path, is_remote_path, join_path, same_path, THIS_PC};
+use glint_model::paths::{THIS_PC, base_name, is_folder_path, is_remote_path, join_path, same_path};
 use gpui_kit::{AsyncApp, Context, Task, WeakEntity};
 use std::collections::HashSet;
 use std::sync::Arc;
@@ -272,11 +272,18 @@ impl Explorer {
                     }
                     if !report.failed.is_empty() {
                         // Up to three reasons, as the copy queue's errors do.
-                        let detail = report.failed.iter().take(3).map(|(_, why)| why.as_str()).collect::<Vec<_>>();
+                        let detail = report
+                            .failed
+                            .iter()
+                            .take(3)
+                            .map(|(_, why)| why.as_str())
+                            .collect::<Vec<_>>();
                         cx.emit(ExplorerEvent::Operation(OpNotice::Failed {
                             what: Failing::Link,
-                            message: detail.join("
-"),
+                            message: detail.join(
+                                "
+",
+                            ),
                         }));
                     }
                     let shows = this

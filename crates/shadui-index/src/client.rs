@@ -3,16 +3,15 @@
 
 use crate::pipe::PipeIo;
 use crate::proto::{
-    self, HistoryAnswer, HistoryRequest, Hit, Message, Request, SearchRequest, Sizes, Status, UsageMap, UsageRequest,
-    FRAME_GROWTH, FRAME_HITS, FRAME_JSON, FRAME_USAGE, MAX_FRAME,
+    self, FRAME_GROWTH, FRAME_HITS, FRAME_JSON, FRAME_USAGE, HistoryAnswer, HistoryRequest, Hit, MAX_FRAME, Message,
+    Request, SearchRequest, Sizes, Status, UsageMap, UsageRequest,
 };
-use crate::win::{self, os_error, wide, Handle};
+use crate::win::{self, Handle, os_error, wide};
 use std::fmt;
 use std::io;
 use std::path::Path;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
-use windows::core::PCWSTR;
 use windows::Win32::Foundation::{
     CloseHandle, ERROR_ACCESS_DENIED, ERROR_CANCELLED, ERROR_FILE_NOT_FOUND, ERROR_PIPE_BUSY, GENERIC_READ,
     GENERIC_WRITE, HANDLE, HWND,
@@ -20,16 +19,17 @@ use windows::Win32::Foundation::{
 use windows::Win32::Storage::FileSystem::{
     CreateFileW, FILE_SHARE_NONE, OPEN_EXISTING, SECURITY_IDENTIFICATION, SECURITY_SQOS_PRESENT,
 };
+use windows::Win32::System::IO::CancelSynchronousIo;
 use windows::Win32::System::Pipes::WaitNamedPipeW;
 use windows::Win32::System::Services::{
     CloseServiceHandle, OpenSCManagerW, OpenServiceW, SC_MANAGER_CONNECT, SERVICE_QUERY_STATUS,
 };
 use windows::Win32::System::Threading::{
-    GetCurrentThreadId, GetExitCodeProcess, OpenThread, WaitForSingleObject, INFINITE, THREAD_TERMINATE,
+    GetCurrentThreadId, GetExitCodeProcess, INFINITE, OpenThread, THREAD_TERMINATE, WaitForSingleObject,
 };
-use windows::Win32::System::IO::CancelSynchronousIo;
-use windows::Win32::UI::Shell::{ShellExecuteExW, SEE_MASK_NOASYNC, SEE_MASK_NOCLOSEPROCESS, SHELLEXECUTEINFOW};
+use windows::Win32::UI::Shell::{SEE_MASK_NOASYNC, SEE_MASK_NOCLOSEPROCESS, SHELLEXECUTEINFOW, ShellExecuteExW};
 use windows::Win32::UI::WindowsAndMessaging::SW_HIDE;
+use windows::core::PCWSTR;
 
 const SYSTEM: &str = "S-1-5-18";
 const ADMINISTRATORS: &str = "S-1-5-32-544";
@@ -438,12 +438,12 @@ pub fn snapshots() -> Result<Vec<crate::shadow::Snapshot>, Error> {
 
 /// Resolves `(volume_serial, frn)` through the running index service, returning None when not indexed.
 pub fn resolve_id(volume_serial: u32, frn: u64) -> Result<Option<String>, Error> {
-    call_pooled(|pipe| {
-        match answer_ref(pipe, &Request::ResolveId { volume_serial, frn })? {
+    call_pooled(
+        |pipe| match answer_ref(pipe, &Request::ResolveId { volume_serial, frn })? {
             Message::Resolved { path } => Ok(path),
             _ => Err(unexpected()),
-        }
-    })
+        },
+    )
 }
 
 /// Hands the running service a later build of itself: `exe`, the service executable that ships with the
@@ -748,12 +748,24 @@ mod tests {
     }
 
     fn served(tag: &str) -> (String, crate::pipe::Server) {
-        use crate::tree::{make_ref, RecordState, ROOT};
+        use crate::tree::{ROOT, RecordState, make_ref};
         let mut tree = crate::tree::Tree::default();
-        tree.set_record(ROOT, &RecordState { seq: 5, dir: true, ..Default::default() });
+        tree.set_record(
+            ROOT,
+            &RecordState {
+                seq: 5,
+                dir: true,
+                ..Default::default()
+            },
+        );
         tree.set_record(
             20,
-            &RecordState { seq: 1, dir: true, names: vec![(make_ref(ROOT, 5), "Users".into())], ..Default::default() },
+            &RecordState {
+                seq: 1,
+                dir: true,
+                names: vec![(make_ref(ROOT, 5), "Users".into())],
+                ..Default::default()
+            },
         );
         let name = format!(r"\\.\pipe\shadui-index-test-client-{tag}-{}", std::process::id());
         let me = win::current_user_sid().unwrap();

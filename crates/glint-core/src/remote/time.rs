@@ -35,7 +35,11 @@ pub fn amz_date(t: SystemTime) -> String {
 }
 
 fn ms(year: i64, month: i64, day: i64, hour: i64, minute: i64, second: i64, millis: i64) -> Option<i64> {
-    let ok = (1..=12).contains(&month) && (1..=31).contains(&day) && (0..24).contains(&hour) && (0..60).contains(&minute) && (0..=60).contains(&second);
+    let ok = (1..=12).contains(&month)
+        && (1..=31).contains(&day)
+        && (0..24).contains(&hour)
+        && (0..60).contains(&minute)
+        && (0..=60).contains(&second);
     ok.then(|| (((days(year, month, day) * 24 + hour) * 60 + minute) * 60 + second) * 1000 + millis)
 }
 
@@ -57,11 +61,19 @@ pub fn iso_date(text: &str) -> Option<i64> {
 
 /// "Wed, 23 Oct 2024 10:00:00 GMT" (RFC 7231's, which S3 and WebDAV send).
 pub fn http_date(text: &str) -> Option<i64> {
-    const MONTHS: [&str; 12] = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+    const MONTHS: [&str; 12] = [
+        "jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec",
+    ];
     let mut words = text.split_whitespace();
     let _weekday = words.next()?;
     let day: i64 = words.next()?.parse().ok()?;
-    let month = MONTHS.iter().position(|m| words.clone().next().is_some_and(|w| w.to_ascii_lowercase().starts_with(m)))? as i64 + 1;
+    let month = MONTHS.iter().position(|m| {
+        words
+            .clone()
+            .next()
+            .is_some_and(|w| w.to_ascii_lowercase().starts_with(m))
+    })? as i64
+        + 1;
     words.next();
     let year: i64 = words.next()?.parse().ok()?;
     let mut clock = words.next()?.split(':').map(|p| p.parse::<i64>().ok());
@@ -76,8 +88,14 @@ mod tests {
 
     #[test]
     fn reads_and_writes_dates() {
-        assert_eq!(amz_date(UNIX_EPOCH + Duration::from_secs(1_369_353_600)), "20130524T000000Z");
-        assert_eq!(amz_date(UNIX_EPOCH + Duration::from_secs(951_782_400 + 3661)), "20000229T010101Z");
+        assert_eq!(
+            amz_date(UNIX_EPOCH + Duration::from_secs(1_369_353_600)),
+            "20130524T000000Z"
+        );
+        assert_eq!(
+            amz_date(UNIX_EPOCH + Duration::from_secs(951_782_400 + 3661)),
+            "20000229T010101Z"
+        );
         assert_eq!(iso_date("2024-07-14T10:30:05.250Z"), Some(1_720_953_005_250));
         assert_eq!(iso_date("2024-07-14T10:30:05Z"), Some(1_720_953_005_000));
         assert_eq!(iso_date("1970-01-01T00:00:00.5Z"), Some(500));

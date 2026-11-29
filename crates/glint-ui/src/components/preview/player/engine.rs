@@ -154,11 +154,7 @@ pub fn across(x: f32, left: f32, width: f32, rtl: bool) -> f64 {
         return 0.;
     }
     let fraction = f64::from(((x - left) / width).clamp(0., 1.));
-    if rtl {
-        1. - fraction
-    } else {
-        fraction
-    }
+    if rtl { 1. - fraction } else { fraction }
 }
 
 /// The size a video of `native` pixels is copied out at to fill `area` (device pixels) without going past it or

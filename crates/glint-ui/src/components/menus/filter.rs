@@ -107,7 +107,11 @@ mod tests {
 
     /// A row that does something of its own: `which` makes its `run` differ from the others'.
     fn row(label: &str, which: &str) -> Entry {
-        Entry::task(label.to_string().into(), IconName::File, Task::Navigate(which.to_string()))
+        Entry::task(
+            label.to_string().into(),
+            IconName::File,
+            Task::Navigate(which.to_string()),
+        )
     }
 
     fn item(label: &str, which: &str) -> Node {
@@ -159,7 +163,11 @@ mod tests {
 
     #[test]
     fn a_row_two_submenus_deep_has_both_names_in_its_path() {
-        let nodes = vec![submenu("A", false, vec![submenu("B", false, vec![item("Deep row", "d")])])];
+        let nodes = vec![submenu(
+            "A",
+            false,
+            vec![submenu("B", false, vec![item("Deep row", "d")])],
+        )];
         let found = matches(&nodes, "deep");
         assert_eq!(found[0].path.as_deref(), Some("A › B"));
     }
@@ -190,7 +198,11 @@ mod tests {
             Node::Item(row("Zip off", "a").disabled(true)),
             Node::Item(Entry::note("Zip note".into(), IconName::File)),
             submenu("Zip menu", true, vec![item("Zip inside", "b")]),
-            submenu("Other", false, vec![Node::Item(row("Zip nested off", "c").disabled(true))]),
+            submenu(
+                "Other",
+                false,
+                vec![Node::Item(row("Zip nested off", "c").disabled(true))],
+            ),
             item("Zip on", "d"),
         ];
         assert_eq!(labels(&matches(&nodes, "zip")), ["Zip on"]);
@@ -220,7 +232,9 @@ mod tests {
 
     #[test]
     fn fifteen_matches_give_twelve_best_first_and_equal_scores_keep_the_menus_order() {
-        let mut nodes: Vec<Node> = ('a'..='o').map(|c| item(&format!("Item {c}"), &c.to_string())).collect();
+        let mut nodes: Vec<Node> = ('a'..='o')
+            .map(|c| item(&format!("Item {c}"), &c.to_string()))
+            .collect();
         let found = matches(&nodes, "item");
         assert_eq!(found.len(), MOST);
         let expected: Vec<String> = ('a'..='l').map(|c| format!("Item {c}")).collect();

@@ -130,7 +130,7 @@ fn on_network(path: &str) -> bool {
 /// run: filter drivers (`filter.<name>.clean` or `.process`) or `core.fsmonitor`.
 fn runs_programs(repo: &gix::Repository) -> bool {
     let config = repo.config_snapshot();
-    
+
     config.plumbing().sections().any(|section| {
         let own = matches!(
             section.meta().source,
@@ -449,13 +449,14 @@ pub async fn git_view(
         }
         drop(runs);
         if let (Ok(Some(view)), Some(generation)) = (&found, generation)
-            && !view.partial {
-                let mut cache = CACHE.lock().unwrap_or_else(|e| e.into_inner());
-                if cache.len() > 256 {
-                    cache.clear();
-                }
-                cache.insert((key(&view.root), key(&folder)), (generation, view.clone()));
+            && !view.partial
+        {
+            let mut cache = CACHE.lock().unwrap_or_else(|e| e.into_inner());
+            if cache.len() > 256 {
+                cache.clear();
             }
+            cache.insert((key(&view.root), key(&folder)), (generation, view.clone()));
+        }
         found
     })
     .await

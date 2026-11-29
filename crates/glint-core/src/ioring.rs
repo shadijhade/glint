@@ -37,9 +37,10 @@ pub fn read_many_opts(asks: &[Ask], want_id: bool) -> Option<Vec<Option<Got>>> {
     use std::cell::RefCell;
     use windows::Win32::Foundation::{CloseHandle, GENERIC_READ, HANDLE, S_OK};
     use windows::Win32::Storage::FileSystem::{
-        CreateFileW, GetFileInformationByHandle, BY_HANDLE_FILE_INFORMATION, FILE_FLAG_OVERLAPPED, FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE, HIORING, IORING_BUFFER_REF,
-        IORING_BUFFER_REF_0, IORING_CQE, IORING_CREATE_ADVISORY_FLAGS_NONE, IORING_CREATE_FLAGS, IORING_CREATE_REQUIRED_FLAGS_NONE, IORING_HANDLE_REF, IORING_HANDLE_REF_0,
-        IORING_REF_RAW, IORING_VERSION_3, IOSQE_FLAGS_NONE, OPEN_EXISTING,
+        BY_HANDLE_FILE_INFORMATION, CreateFileW, FILE_FLAG_OVERLAPPED, FILE_SHARE_DELETE, FILE_SHARE_READ,
+        FILE_SHARE_WRITE, GetFileInformationByHandle, HIORING, IORING_BUFFER_REF, IORING_BUFFER_REF_0, IORING_CQE,
+        IORING_CREATE_ADVISORY_FLAGS_NONE, IORING_CREATE_FLAGS, IORING_CREATE_REQUIRED_FLAGS_NONE, IORING_HANDLE_REF,
+        IORING_HANDLE_REF_0, IORING_REF_RAW, IORING_VERSION_3, IOSQE_FLAGS_NONE, OPEN_EXISTING,
     };
     use windows::core::PCWSTR;
 
@@ -70,7 +71,11 @@ pub fn read_many_opts(asks: &[Ask], want_id: bool) -> Option<Vec<Option<Got>>> {
         if unsafe { (api.create)(IORING_VERSION_3, flags, queue, queue * 2, &mut ring) }.is_err() {
             return None;
         }
-        Some(CachedRing { ring, queue, close: api.close })
+        Some(CachedRing {
+            ring,
+            queue,
+            close: api.close,
+        })
     })?;
 
     let ring = cached.ring;
@@ -83,17 +88,39 @@ pub fn read_many_opts(asks: &[Ask], want_id: bool) -> Option<Vec<Option<Got>>> {
             .iter()
             .map(|ask| {
                 let wide: Vec<u16> = Path::new(ask.path).as_os_str().encode_wide_null();
-                unsafe { CreateFileW(PCWSTR(wide.as_ptr()), GENERIC_READ.0, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, None, OPEN_EXISTING, FILE_FLAG_OVERLAPPED, None) }.ok()
+                unsafe {
+                    CreateFileW(
+                        PCWSTR(wide.as_ptr()),
+                        GENERIC_READ.0,
+                        FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                        None,
+                        OPEN_EXISTING,
+                        FILE_FLAG_OVERLAPPED,
+                        None,
+                    )
+                }
+                .ok()
             })
             .collect();
-        let mut buffers: Vec<Vec<Vec<u8>>> = batch.iter().map(|ask| ask.slices.iter().map(|&(_, len)| vec![0u8; len as usize]).collect()).collect();
+        let mut buffers: Vec<Vec<Vec<u8>>> = batch
+            .iter()
+            .map(|ask| ask.slices.iter().map(|&(_, len)| vec![0u8; len as usize]).collect())
+            .collect();
         let mut queued = 0u32;
         let mut failed = vec![false; batch.len()];
         for (f, ask) in batch.iter().enumerate() {
             let Some(handle) = handles[f] else { continue };
             for (s, &(offset, len)) in ask.slices.iter().enumerate() {
-                let file = IORING_HANDLE_REF { Kind: IORING_REF_RAW, Handle: IORING_HANDLE_REF_0 { Handle: handle } };
-                let data = IORING_BUFFER_REF { Kind: IORING_REF_RAW, Buffer: IORING_BUFFER_REF_0 { Address: buffers[f][s].as_mut_ptr().cast() } };
+                let file = IORING_HANDLE_REF {
+                    Kind: IORING_REF_RAW,
+                    Handle: IORING_HANDLE_REF_0 { Handle: handle },
+                };
+                let data = IORING_BUFFER_REF {
+                    Kind: IORING_REF_RAW,
+                    Buffer: IORING_BUFFER_REF_0 {
+                        Address: buffers[f][s].as_mut_ptr().cast(),
+                    },
+                };
                 // Which file and slice, packed in the entry's user data.
                 let tag = (f << 8) | s;
                 if unsafe { (api.build_read)(ring, file, data, len, offset, tag, IOSQE_FLAGS_NONE) }.is_err() {
@@ -121,12 +148,20 @@ pub fn read_many_opts(asks: &[Ask], want_id: bool) -> Option<Vec<Option<Got>>> {
                     let mut info = BY_HANDLE_FILE_INFORMATION::default();
                     unsafe { GetFileInformationByHandle(handle, &mut info) }
                         .ok()
-                        .map(|_| (info.dwVolumeSerialNumber, (info.nFileIndexHigh as u64) << 32 | info.nFileIndexLow as u64))
+                        .map(|_| {
+                            (
+                                info.dwVolumeSerialNumber,
+                                (info.nFileIndexHigh as u64) << 32 | info.nFileIndexLow as u64,
+                            )
+                        })
                         .filter(|&(_, index)| index != 0)
                 } else {
                     None
                 };
-                Got { id, slices: std::mem::take(&mut buffers[f]) }
+                Got {
+                    id,
+                    slices: std::mem::take(&mut buffers[f]),
+                }
             });
             if let Some(handle) = handle {
                 unsafe {
@@ -162,10 +197,21 @@ pub fn read_many_opts(asks: &[Ask], want_id: bool) -> Option<Vec<Option<Got>>> {
 /// The I/O ring's functions (Windows 11 and later), as ioringapi.h declares them.
 #[cfg(windows)]
 mod ring_fns {
+    use windows::Win32::Storage::FileSystem::{
+        HIORING, IORING_BUFFER_REF, IORING_CQE, IORING_CREATE_FLAGS, IORING_HANDLE_REF, IORING_SQE_FLAGS,
+        IORING_VERSION,
+    };
     use windows::core::HRESULT;
-    use windows::Win32::Storage::FileSystem::{HIORING, IORING_BUFFER_REF, IORING_CQE, IORING_CREATE_FLAGS, IORING_HANDLE_REF, IORING_SQE_FLAGS, IORING_VERSION};
     pub type Create = unsafe extern "system" fn(IORING_VERSION, IORING_CREATE_FLAGS, u32, u32, *mut HIORING) -> HRESULT;
-    pub type BuildRead = unsafe extern "system" fn(HIORING, IORING_HANDLE_REF, IORING_BUFFER_REF, u32, u64, usize, IORING_SQE_FLAGS) -> HRESULT;
+    pub type BuildRead = unsafe extern "system" fn(
+        HIORING,
+        IORING_HANDLE_REF,
+        IORING_BUFFER_REF,
+        u32,
+        u64,
+        usize,
+        IORING_SQE_FLAGS,
+    ) -> HRESULT;
     pub type Submit = unsafe extern "system" fn(HIORING, u32, u32, *mut u32) -> HRESULT;
     pub type Pop = unsafe extern "system" fn(HIORING, *mut IORING_CQE) -> HRESULT;
     pub type Close = unsafe extern "system" fn(HIORING) -> HRESULT;
@@ -187,9 +233,14 @@ fn ring_api() -> Option<&'static RingApi> {
     static API: std::sync::LazyLock<Option<RingApi>> = std::sync::LazyLock::new(|| unsafe {
         use ring_fns::*;
         use std::mem::transmute;
+        use windows::Win32::System::LibraryLoader::{GetProcAddress, LOAD_LIBRARY_SEARCH_SYSTEM32, LoadLibraryExW};
         use windows::core::{s, w};
-        use windows::Win32::System::LibraryLoader::{GetProcAddress, LoadLibraryExW, LOAD_LIBRARY_SEARCH_SYSTEM32};
-        let dll = LoadLibraryExW(w!("api-ms-win-core-ioring-l1-1-0.dll"), None, LOAD_LIBRARY_SEARCH_SYSTEM32).ok()?;
+        let dll = LoadLibraryExW(
+            w!("api-ms-win-core-ioring-l1-1-0.dll"),
+            None,
+            LOAD_LIBRARY_SEARCH_SYSTEM32,
+        )
+        .ok()?;
         Some(RingApi {
             create: transmute::<Found, Create>(GetProcAddress(dll, s!("CreateIoRing"))?),
             build_read: transmute::<Found, BuildRead>(GetProcAddress(dll, s!("BuildIoRingReadFile"))?),
@@ -234,12 +285,31 @@ mod tests {
             std::fs::write(&path, &bytes).unwrap();
             paths.push((path.to_string_lossy().into_owned(), bytes));
         }
-        let asks: Vec<Ask> = paths.iter().map(|(p, _)| Ask { path: p, slices: vec![(0, 4096), (10_000 - 4096, 4096), (9_990, 4096)] }).collect();
-        let mut missing = asks.iter().map(|a| Ask { path: a.path, slices: a.slices.clone() }).collect::<Vec<_>>();
-        missing.push(Ask { path: r"C:\nowhere\at\all.bin", slices: vec![(0, 16)] });
+        let asks: Vec<Ask> = paths
+            .iter()
+            .map(|(p, _)| Ask {
+                path: p,
+                slices: vec![(0, 4096), (10_000 - 4096, 4096), (9_990, 4096)],
+            })
+            .collect();
+        let mut missing = asks
+            .iter()
+            .map(|a| Ask {
+                path: a.path,
+                slices: a.slices.clone(),
+            })
+            .collect::<Vec<_>>();
+        missing.push(Ask {
+            path: r"C:\nowhere\at\all.bin",
+            slices: vec![(0, 16)],
+        });
         // Windows 11 (build 22000) brought I/O rings: there, finding none means the lookup is broken.
         let Some(got) = read_many(&missing) else {
-            assert!(windows_build() < 22_000, "Windows build {} has I/O rings, but none was found", windows_build());
+            assert!(
+                windows_build() < 22_000,
+                "Windows build {} has I/O rings, but none was found",
+                windows_build()
+            );
             return;
         };
         for ((_, bytes), got) in paths.iter().zip(&got) {
@@ -255,9 +325,16 @@ mod tests {
 
     /// This Windows' build number, from `ver` ("Microsoft Windows [Version 10.0.26100.1]").
     fn windows_build() -> u32 {
-        let out = std::process::Command::new("cmd").args(["/c", "ver"]).output().expect("ver");
+        let out = std::process::Command::new("cmd")
+            .args(["/c", "ver"])
+            .output()
+            .expect("ver");
         let text = String::from_utf8_lossy(&out.stdout);
         let version = text.rsplit("Version ").next().unwrap_or_default();
-        version.split('.').nth(2).and_then(|b| b.trim_end_matches(|c: char| !c.is_ascii_digit()).parse().ok()).expect("a build number")
+        version
+            .split('.')
+            .nth(2)
+            .and_then(|b| b.trim_end_matches(|c: char| !c.is_ascii_digit()).parse().ok())
+            .expect("a build number")
     }
 }

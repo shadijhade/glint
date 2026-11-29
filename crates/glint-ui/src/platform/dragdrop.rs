@@ -22,28 +22,28 @@
 use crate::core_bridge;
 use gpui_kit::App;
 use std::cell::{Cell, RefCell};
-use std::mem::{size_of, ManuallyDrop};
+use std::mem::{ManuallyDrop, size_of};
 use std::sync::{Arc, Mutex};
-use windows::core::{implement, Ref, PCWSTR};
 use windows::Win32::Foundation::{GlobalFree, HWND, POINT, POINTL};
 use windows::Win32::Graphics::Gdi::ScreenToClient;
 use windows::Win32::System::Com::{
-    CoCreateInstance, IDataObject, CLSCTX_INPROC_SERVER, DVASPECT_CONTENT, FORMATETC, STGMEDIUM, STGMEDIUM_0,
+    CLSCTX_INPROC_SERVER, CoCreateInstance, DVASPECT_CONTENT, FORMATETC, IDataObject, STGMEDIUM, STGMEDIUM_0,
     TYMED_HGLOBAL,
 };
 use windows::Win32::System::DataExchange::RegisterClipboardFormatW;
-use windows::Win32::System::Memory::{GlobalAlloc, GlobalLock, GlobalUnlock, GMEM_MOVEABLE};
+use windows::Win32::System::Memory::{GMEM_MOVEABLE, GlobalAlloc, GlobalLock, GlobalUnlock};
 use windows::Win32::System::Ole::{
-    IDropTarget, IDropTarget_Impl, RegisterDragDrop, ReleaseStgMedium, RevokeDragDrop, CF_HDROP, DROPEFFECT,
-    DROPEFFECT_COPY, DROPEFFECT_LINK, DROPEFFECT_MOVE, DROPEFFECT_NONE,
+    CF_HDROP, DROPEFFECT, DROPEFFECT_COPY, DROPEFFECT_LINK, DROPEFFECT_MOVE, DROPEFFECT_NONE, IDropTarget,
+    IDropTarget_Impl, RegisterDragDrop, ReleaseStgMedium, RevokeDragDrop,
 };
 use windows::Win32::System::SystemServices::MODIFIERKEYS_FLAGS;
 use windows::Win32::UI::HiDpi::GetDpiForWindow;
 use windows::Win32::UI::Shell::{
-    CLSID_DragDropHelper, DragQueryFileW, IDropTargetHelper, CFSTR_DROPDESCRIPTION, CFSTR_LOGICALPERFORMEDDROPEFFECT,
-    CFSTR_PERFORMEDDROPEFFECT, DROPDESCRIPTION, DROPIMAGETYPE, DROPIMAGE_COPY, DROPIMAGE_INVALID, DROPIMAGE_LINK,
-    DROPIMAGE_MOVE, DROPIMAGE_NONE, HDROP,
+    CFSTR_DROPDESCRIPTION, CFSTR_LOGICALPERFORMEDDROPEFFECT, CFSTR_PERFORMEDDROPEFFECT, CLSID_DragDropHelper,
+    DROPDESCRIPTION, DROPIMAGE_COPY, DROPIMAGE_INVALID, DROPIMAGE_LINK, DROPIMAGE_MOVE, DROPIMAGE_NONE, DROPIMAGETYPE,
+    DragQueryFileW, HDROP, IDropTargetHelper,
 };
+use windows::core::{PCWSTR, Ref, implement};
 
 /// Modifier-key bits in the key state OLE passes (the windows crate leaves `MK_ALT` out).
 const MK_SHIFT: u32 = 0x04;
@@ -462,27 +462,27 @@ impl IDropTarget_Impl for Target_Impl {
 unsafe fn files(data: &IDataObject) -> Vec<String> {
     // SAFETY: `data` is a live data object (this function's contract); the medium it hands out is released here.
     unsafe {
-    let format = FORMATETC {
-        cfFormat: CF_HDROP.0,
-        ptd: std::ptr::null_mut(),
-        dwAspect: DVASPECT_CONTENT.0,
-        lindex: -1,
-        tymed: TYMED_HGLOBAL.0 as u32,
-    };
-    let Ok(mut medium) = data.GetData(&format) else {
-        return Vec::new();
-    };
-    let drop = HDROP(medium.u.hGlobal.0);
-    let count = DragQueryFileW(drop, u32::MAX, None);
-    let mut paths = Vec::new();
-    for i in 0..count {
-        let len = DragQueryFileW(drop, i, None) as usize;
-        let mut buf = vec![0u16; len + 1];
-        DragQueryFileW(drop, i, Some(&mut buf));
-        paths.push(String::from_utf16_lossy(&buf[..len]));
-    }
-    ReleaseStgMedium(&mut medium);
-    paths
+        let format = FORMATETC {
+            cfFormat: CF_HDROP.0,
+            ptd: std::ptr::null_mut(),
+            dwAspect: DVASPECT_CONTENT.0,
+            lindex: -1,
+            tymed: TYMED_HGLOBAL.0 as u32,
+        };
+        let Ok(mut medium) = data.GetData(&format) else {
+            return Vec::new();
+        };
+        let drop = HDROP(medium.u.hGlobal.0);
+        let count = DragQueryFileW(drop, u32::MAX, None);
+        let mut paths = Vec::new();
+        for i in 0..count {
+            let len = DragQueryFileW(drop, i, None) as usize;
+            let mut buf = vec![0u16; len + 1];
+            DragQueryFileW(drop, i, Some(&mut buf));
+            paths.push(String::from_utf16_lossy(&buf[..len]));
+        }
+        ReleaseStgMedium(&mut medium);
+        paths
     }
 }
 
@@ -494,42 +494,42 @@ unsafe fn set(data: &IDataObject, format: PCWSTR, bytes: &[u8]) {
     // SAFETY: `data` is a live data object (this function's contract); the block is allocated here with room for
     // `bytes` and freed here unless the data object takes it.
     unsafe {
-    let cf = RegisterClipboardFormatW(format);
-    if cf == 0 {
-        return;
-    }
-    let Ok(global) = GlobalAlloc(GMEM_MOVEABLE, bytes.len()) else {
-        return;
-    };
-    let at = GlobalLock(global);
-    if at.is_null() {
-        let _ = GlobalFree(Some(global));
-        return;
-    }
-    std::ptr::copy_nonoverlapping(bytes.as_ptr(), at as *mut u8, bytes.len());
-    let _ = GlobalUnlock(global);
-    let format = FORMATETC {
-        cfFormat: cf as u16,
-        ptd: std::ptr::null_mut(),
-        dwAspect: DVASPECT_CONTENT.0,
-        lindex: -1,
-        tymed: TYMED_HGLOBAL.0 as u32,
-    };
-    let medium = STGMEDIUM {
-        tymed: TYMED_HGLOBAL.0 as u32,
-        u: STGMEDIUM_0 { hGlobal: global },
-        pUnkForRelease: ManuallyDrop::new(None),
-    };
-    if data.SetData(&format, &medium, true).is_err() {
-        let _ = GlobalFree(Some(global));
-    }
+        let cf = RegisterClipboardFormatW(format);
+        if cf == 0 {
+            return;
+        }
+        let Ok(global) = GlobalAlloc(GMEM_MOVEABLE, bytes.len()) else {
+            return;
+        };
+        let at = GlobalLock(global);
+        if at.is_null() {
+            let _ = GlobalFree(Some(global));
+            return;
+        }
+        std::ptr::copy_nonoverlapping(bytes.as_ptr(), at as *mut u8, bytes.len());
+        let _ = GlobalUnlock(global);
+        let format = FORMATETC {
+            cfFormat: cf as u16,
+            ptd: std::ptr::null_mut(),
+            dwAspect: DVASPECT_CONTENT.0,
+            lindex: -1,
+            tymed: TYMED_HGLOBAL.0 as u32,
+        };
+        let medium = STGMEDIUM {
+            tymed: TYMED_HGLOBAL.0 as u32,
+            u: STGMEDIUM_0 { hGlobal: global },
+            pUnkForRelease: ManuallyDrop::new(None),
+        };
+        if data.SetData(&format, &medium, true).is_err() {
+            let _ = GlobalFree(Some(global));
+        }
     }
 }
 
 unsafe fn set_dword(data: &IDataObject, format: PCWSTR, value: u32) {
     // SAFETY: `data` is a live data object, as `set` asks.
     unsafe {
-    set(data, format, &value.to_ne_bytes());
+        set(data, format, &value.to_ne_bytes());
     }
 }
 
@@ -537,24 +537,24 @@ unsafe fn set_dword(data: &IDataObject, format: PCWSTR, value: u32) {
 unsafe fn words(data: &IDataObject, kind: DROPIMAGETYPE, message: &str, insert: &str) {
     // SAFETY: `data` is a live data object, as `set` asks; the description is a plain struct read as its own bytes.
     unsafe {
-    // The struct is packed: its text is made apart, then put in whole.
-    let text = |text: &str| {
-        let mut out = [0u16; 260];
-        for (slot, unit) in out.iter_mut().zip(text.encode_utf16().take(259)) {
-            *slot = unit;
-        }
-        out
-    };
-    let description = DROPDESCRIPTION {
-        r#type: kind,
-        szMessage: text(message),
-        szInsert: text(insert),
-    };
-    let bytes = std::slice::from_raw_parts(
-        &description as *const DROPDESCRIPTION as *const u8,
-        size_of::<DROPDESCRIPTION>(),
-    );
-    set(data, CFSTR_DROPDESCRIPTION, bytes);
+        // The struct is packed: its text is made apart, then put in whole.
+        let text = |text: &str| {
+            let mut out = [0u16; 260];
+            for (slot, unit) in out.iter_mut().zip(text.encode_utf16().take(259)) {
+                *slot = unit;
+            }
+            out
+        };
+        let description = DROPDESCRIPTION {
+            r#type: kind,
+            szMessage: text(message),
+            szInsert: text(insert),
+        };
+        let bytes = std::slice::from_raw_parts(
+            &description as *const DROPDESCRIPTION as *const u8,
+            size_of::<DROPDESCRIPTION>(),
+        );
+        set(data, CFSTR_DROPDESCRIPTION, bytes);
     }
 }
 
@@ -618,7 +618,6 @@ pub fn drag_transformed(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use windows::core::{w, Interface, HSTRING};
     use windows::Win32::System::Com::IBindCtx;
     use windows::Win32::System::Ole::OleInitialize;
     use windows::Win32::UI::Shell::Common::ITEMIDLIST;
@@ -626,6 +625,7 @@ mod tests {
     use windows::Win32::UI::WindowsAndMessaging::{
         CreateWindowExW, DestroyWindow, HWND_MESSAGE, WINDOW_EX_STYLE, WINDOW_STYLE,
     };
+    use windows::core::{HSTRING, Interface, w};
 
     const ALL: u32 = DROPEFFECT_COPY.0 | DROPEFFECT_MOVE.0 | DROPEFFECT_LINK.0;
 
@@ -765,9 +765,11 @@ mod tests {
             // Back to "not said": Shift moves, and the drop tells the source not to delete.
             answers.set(Answer::Unknown);
             effect = DROPEFFECT(ALL);
-            assert!(target
-                .Drop(&data, MODIFIERKEYS_FLAGS(MK_SHIFT), pt, &mut effect)
-                .is_ok());
+            assert!(
+                target
+                    .Drop(&data, MODIFIERKEYS_FLAGS(MK_SHIFT), pt, &mut effect)
+                    .is_ok()
+            );
             assert_eq!(effect, DROPEFFECT_NONE);
         }
 
@@ -776,15 +778,20 @@ mod tests {
             heard.push(event);
         }
         let same = |a: &str, b: &str| a.eq_ignore_ascii_case(b);
-        let [DropEvent::Enter {
-            paths: entered,
-            effect: first,
-            ..
-        }, DropEvent::Over { effect: second, .. }, DropEvent::Over { effect: third, .. }, DropEvent::Drop {
-            paths: dropped,
-            effect: last,
-            ..
-        }] = heard.as_slice()
+        let [
+            DropEvent::Enter {
+                paths: entered,
+                effect: first,
+                ..
+            },
+            DropEvent::Over { effect: second, .. },
+            DropEvent::Over { effect: third, .. },
+            DropEvent::Drop {
+                paths: dropped,
+                effect: last,
+                ..
+            },
+        ] = heard.as_slice()
         else {
             panic!("unexpected events: {heard:?}");
         };
@@ -826,9 +833,11 @@ mod tests {
         // SAFETY: no data object at all, which OLE may pass: refused, no event.
         unsafe {
             effect = DROPEFFECT(ALL);
-            assert!(target
-                .DragEnter(None::<&IDataObject>, MODIFIERKEYS_FLAGS(0), pt, &mut effect)
-                .is_ok());
+            assert!(
+                target
+                    .DragEnter(None::<&IDataObject>, MODIFIERKEYS_FLAGS(0), pt, &mut effect)
+                    .is_ok()
+            );
         }
         assert_eq!(effect, DROPEFFECT_NONE);
         assert!(events.try_recv().is_err());

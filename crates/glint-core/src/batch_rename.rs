@@ -42,8 +42,8 @@ pub async fn batch_rename(ops: Vec<RenamePair>) -> Result<BatchRenameResult, Str
 #[cfg(windows)]
 pub(crate) fn move_no_replace(from: &Path, to: &Path) -> io::Result<()> {
     use crate::fsx::wide;
+    use windows::Win32::Storage::FileSystem::{MOVE_FILE_FLAGS, MoveFileExW};
     use windows::core::PCWSTR;
-    use windows::Win32::Storage::FileSystem::{MoveFileExW, MOVE_FILE_FLAGS};
     let (from, to) = (wide(from), wide(to));
     // As a Win32 error, so a name that's taken is AlreadyExists.
     unsafe { MoveFileExW(PCWSTR(from.as_ptr()), PCWSTR(to.as_ptr()), MOVE_FILE_FLAGS(0)) }.map_err(crate::fsx::io_error)
@@ -92,8 +92,13 @@ fn validate_filename(name: &str) -> Result<(), String> {
     if name.ends_with(' ') || name.ends_with('.') {
         return Err(format!("“{name}” cannot end with a space or period on Windows."));
     }
-    if name.chars().any(|c| matches!(c, '<' | '>' | ':' | '"' | '/' | '\\' | '|' | '?' | '*') || (c as u32) < 32) {
-        return Err(format!("“{name}” contains characters not allowed in Windows file names."));
+    if name
+        .chars()
+        .any(|c| matches!(c, '<' | '>' | ':' | '"' | '/' | '\\' | '|' | '?' | '*') || (c as u32) < 32)
+    {
+        return Err(format!(
+            "“{name}” contains characters not allowed in Windows file names."
+        ));
     }
     let stem = name.split('.').next().unwrap_or(name);
     if is_reserved_dos_name(stem) {

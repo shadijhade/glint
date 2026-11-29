@@ -31,7 +31,7 @@ use super::text::{big_icon, is_archived_path, note_centered, page_list, redraw_a
 use crate::kit::prelude::*;
 use crate::{actions, core_bridge, t, theme};
 use glint_model::format::{format_count, format_size};
-use glint_model::hex::{byte_char, byte_class, hex, parse_offset, ByteClass};
+use glint_model::hex::{ByteClass, byte_char, byte_class, hex, parse_offset};
 use gpui_kit::{HighlightStyle, ScrollStrategy, StyledText, TextLayout, UniformListScrollHandle};
 use std::cell::Cell;
 use std::collections::HashMap;
@@ -719,7 +719,7 @@ impl Render for HexPreview {
             }));
         match &self.readable {
             Readable::Pending => {
-                return root.child(waiting(self.started, Some(t!("Extracting from the archive…")), cx))
+                return root.child(waiting(self.started, Some(t!("Extracting from the archive…")), cx));
             }
             Readable::Failed(reason) => return root.child(big_icon(&self.path, Some(reason.clone()), cx)),
             Readable::Ready(_) => {}
@@ -1405,8 +1405,8 @@ mod tests {
 
     #[test]
     fn every_icon_the_hex_views_draw_is_embedded() {
-        use gpui_kit::assets::AllAssets;
         use gpui_kit::AssetSource as _;
+        use gpui_kit::assets::AllAssets;
         for name in [
             IconName::ChevronLeft,
             IconName::ChevronRight,

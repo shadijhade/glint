@@ -526,8 +526,8 @@ fn local_day(ms: i64) -> i64 {
 
 /// Windows' own picture of a date (`long`) or of a time without seconds, for a locale (`None` is the user's).
 fn windows_text(st: &windows::Win32::Foundation::SYSTEMTIME, locale: Option<&str>, long: bool) -> Option<String> {
+    use windows::Win32::Globalization::{DATE_LONGDATE, GetDateFormatEx, GetTimeFormatEx, TIME_NOSECONDS};
     use windows::core::PCWSTR;
-    use windows::Win32::Globalization::{GetDateFormatEx, GetTimeFormatEx, DATE_LONGDATE, TIME_NOSECONDS};
     let name: Option<Vec<u16>> = locale.map(|l| l.encode_utf16().chain(std::iter::once(0)).collect());
     let name = name.as_ref().map_or(PCWSTR::null(), |n| PCWSTR(n.as_ptr()));
     let ask = |buf: Option<&mut [u16]>| -> i32 {
@@ -1185,8 +1185,8 @@ mod tests {
     use crate::testing;
     use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
     use gpui_kit::{TestAppContext, VisualTestContext};
-    use std::sync::atomic::{AtomicUsize, Ordering};
     use std::sync::Mutex;
+    use std::sync::atomic::{AtomicUsize, Ordering};
 
     /// A source whose answer the test can change, which records what it was asked and counts enables.
     #[derive(Clone)]

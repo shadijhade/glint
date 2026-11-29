@@ -26,7 +26,7 @@
 //! [`BINDINGS`] is data on purpose: the keyboard-shortcuts dialog, tooltips and the palette read the same
 //! table, so what is shown is what is bound.
 
-use gpui_kit::{actions, Action, App, KeyBinding, KeyBindingContextPredicate};
+use gpui_kit::{Action, App, KeyBinding, KeyBindingContextPredicate, actions};
 use std::rc::Rc;
 
 actions!(

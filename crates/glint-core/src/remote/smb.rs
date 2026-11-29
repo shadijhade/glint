@@ -25,12 +25,12 @@
 //!   later doesn't answer, Glint says so at once ([`asleep`]) rather than after Windows' half-minute wait, can wake
 //!   it with a Wake-on-LAN packet ([`wake`]), and the folder opens when it answers ([`answers`]).
 
-use super::{secrets, state, Connection};
+use super::{Connection, secrets, state};
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 use std::hash::{Hash, Hasher};
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr, TcpStream, ToSocketAddrs, UdpSocket};
-use std::sync::{mpsc, LazyLock, Mutex, MutexGuard};
+use std::sync::{LazyLock, Mutex, MutexGuard, mpsc};
 use std::time::{Duration, Instant};
 
 /// The kind connections of a Windows share have.
@@ -296,9 +296,10 @@ pub fn ensure(path: &str) -> Result<Option<String>, Refusal> {
     let password = secrets::read(&connection.id).unwrap_or_default();
     let tried = fingerprint(&connection.user, &password);
     if let Some((_, was, refusal)) = lock(&REFUSED).get(&key)
-        && *was == tried {
-            return Err(refusal.clone());
-        }
+        && *was == tried
+    {
+        return Err(refusal.clone());
+    }
     let kept = !connection.user.trim().is_empty() || !password.is_empty();
     match connect(&share, &connection.user, &password) {
         Ok(reached) => {
@@ -342,9 +343,10 @@ pub fn ensure_all<'a>(paths: impl IntoIterator<Item = &'a str>) -> Result<(), St
     let mut seen = HashSet::new();
     for path in paths {
         if let Some(share) = share_of(path)
-            && seen.insert(share.to_lowercase()) {
-                ensure(path).map_err(|r| r.message)?;
-            }
+            && seen.insert(share.to_lowercase())
+        {
+            ensure(path).map_err(|r| r.message)?;
+        }
     }
     Ok(())
 }
@@ -442,7 +444,9 @@ pub fn refusal(share: &str, code: u32) -> Refusal {
         Some(Trouble::OtherAccount) => format!(
             "Windows is already signed in to {server} as someone else (in File Explorer, or a mapped drive), and lets this PC use one account per server"
         ),
-        Some(Trouble::GuestOnly) => format!("{server} lets in guests only, and Windows here doesn't sign in as a guest"),
+        Some(Trouble::GuestOnly) => {
+            format!("{server} lets in guests only, and Windows here doesn't sign in as a guest")
+        }
         Some(Trouble::Unsigned) => format!("{server} doesn't sign what it sends, which Windows here requires"),
         Some(Trouble::Asleep { .. }) | None => match code {
             67 => format!("{server} has no share named “{name}”"),
@@ -455,7 +459,7 @@ pub fn refusal(share: &str, code: u32) -> Refusal {
                     ),
                     Knock::Unknown => Refusal::of(None, format!("Glint can't find {server} on this network")),
                     Knock::Answered => Refusal::of(None, format!("Glint can't reach {server}: {}", message_of(code))),
-                }
+                };
             }
             code => format!("Windows couldn't open {share}: {}", message_of(code)),
         },
@@ -530,10 +534,10 @@ pub fn connect(_share: &str, _user: &str, _password: &str) -> Result<String, Ref
 /// `WNetAddConnection2` for `share`, deviceless and not remembered: Windows' answer.
 #[cfg(windows)]
 fn add(share: &str, user: &str, password: &str, own: bool) -> u32 {
-    use windows::core::{HSTRING, PCWSTR, PWSTR};
     use windows::Win32::NetworkManagement::WNet::{
-        WNetAddConnection2W, CONNECT_TEMPORARY, NETRESOURCEW, RESOURCETYPE_DISK,
+        CONNECT_TEMPORARY, NETRESOURCEW, RESOURCETYPE_DISK, WNetAddConnection2W,
     };
+    use windows::core::{HSTRING, PCWSTR, PWSTR};
     let remote = HSTRING::from(share);
     let resource = NETRESOURCEW {
         dwType: RESOURCETYPE_DISK,
@@ -560,7 +564,7 @@ fn add(share: &str, user: &str, password: &str, own: bool) -> u32 {
 /// anything open there (Windows then keeps the connection until it's closed).
 #[cfg(windows)]
 pub fn disconnect(share: &str) {
-    use windows::Win32::NetworkManagement::WNet::{WNetCancelConnection2W, NET_CONNECT_FLAGS};
+    use windows::Win32::NetworkManagement::WNet::{NET_CONNECT_FLAGS, WNetCancelConnection2W};
     // Safety: the string lives through the call.
     let _ = unsafe { WNetCancelConnection2W(&windows::core::HSTRING::from(share), NET_CONNECT_FLAGS(0), false) };
 }
@@ -584,9 +588,10 @@ const RESOLVED_FOR: Duration = Duration::from_secs(120);
 fn resolve(server: &str) -> Vec<SocketAddr> {
     let key = server.to_lowercase();
     if let Some((at, found)) = lock(&RESOLVED).get(&key)
-        && at.elapsed() < RESOLVED_FOR {
-            return found.clone();
-        }
+        && at.elapsed() < RESOLVED_FOR
+    {
+        return found.clone();
+    }
     let (tx, rx) = mpsc::channel();
     let name = server.to_string();
     std::thread::spawn(move || {
@@ -770,9 +775,10 @@ fn targets(server: &str) -> (Vec<IpAddr>, Option<Noted>) {
     let seen = noted(server);
     let mut found = addresses(server);
     if let Some(ip) = seen.as_ref().and_then(|s| s.ip.parse::<IpAddr>().ok())
-        && !found.contains(&ip) {
-            found.push(ip);
-        }
+        && !found.contains(&ip)
+    {
+        found.push(ip);
+    }
     (found, seen)
 }
 

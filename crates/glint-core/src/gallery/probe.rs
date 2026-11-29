@@ -3,7 +3,7 @@
 //! again) in small steps.
 
 use super::meta::{self, Job};
-use super::{keep, lower, with_records, F_GEO};
+use super::{F_GEO, keep, lower, with_records};
 
 /// How many of `files` (path, size, modified) have a place. Reads only what the cache doesn't know.
 pub fn geo_count(files: &[(String, u64, i64)]) -> usize {

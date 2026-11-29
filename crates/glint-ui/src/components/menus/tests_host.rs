@@ -5,19 +5,19 @@
 
 use super::tests::*;
 use super::*;
-use crate::components::file_list::fake_git::{repo_view, FakeGit};
-use crate::explorer::fake::{file, FakeDisk};
+use crate::components::file_list::fake_git::{FakeGit, repo_view};
+use crate::explorer::fake::{FakeDisk, file};
 use crate::explorer::{Drive, DriveKind, NavOptions};
 use glint_core::aware::{Answer, Ask, Lane};
 use glint_model::aware::{Clip, Origin, Part, Why};
 use glint_model::entries::attr;
-use gpui_kit::test::TestQueryExt as _;
 use gpui_kit::TestAppContext;
+use gpui_kit::test::TestQueryExt as _;
 use std::cell::RefCell;
 use std::path::PathBuf;
 use std::rc::Rc;
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 // ---- The fakes and the rig -----------------------------------------------------------------------------------
 
@@ -70,7 +70,14 @@ impl Fake {
 
     fn send(&self, call: usize, path: &str, part: Part) {
         let sender = self.senders.borrow()[call].clone();
-        assert!(sender.try_send(Answer { path: path.into(), part }).is_ok());
+        assert!(
+            sender
+                .try_send(Answer {
+                    path: path.into(),
+                    part
+                })
+                .is_ok()
+        );
     }
 }
 
@@ -101,9 +108,7 @@ fn drive(path: &str) -> Drive {
 /// `tests.rs`'s disk, and a folder of 201 files.
 fn host_disk() -> FakeDisk {
     let disk = disk();
-    let many = (0..201)
-        .map(|i| file("C:\\many", &format!("f{i}.txt"), 1, 0))
-        .collect();
+    let many = (0..201).map(|i| file("C:\\many", &format!("f{i}.txt"), 1, 0)).collect();
     disk.folder("C:\\many", many);
     disk.folder("C:\\apps", vec![file("C:\\apps", "setup.exe", 4_000_000, 0)]);
     disk
@@ -142,7 +147,10 @@ impl Rig {
     /// Chooses the row with this label, as the view says it was chosen.
     fn choose(&mut self, label: &str) {
         let nodes = self.ui.nodes();
-        let run = find(&nodes, label).unwrap_or_else(|| panic!("no {label:?}")).run.clone();
+        let run = find(&nodes, label)
+            .unwrap_or_else(|| panic!("no {label:?}"))
+            .run
+            .clone();
         let view = self.ui.view();
         self.ui.visual.update(|_, cx| {
             view.update(cx, |_, cx| cx.emit(MenuViewEvent::Chose(run)));
@@ -173,7 +181,9 @@ const PACK: &str = "C:\\x\\pack.zip";
 const BETA: &str = "C:\\x\\beta.md";
 
 fn heading(nodes: &[Node]) -> Option<usize> {
-    nodes.iter().position(|node| matches!(node, Node::Heading(h) if h == "Suggested"))
+    nodes
+        .iter()
+        .position(|node| matches!(node, Node::Heading(h) if h == "Suggested"))
 }
 
 // ---- The host dresses the menus ------------------------------------------------------------------------------
@@ -184,7 +194,11 @@ fn a_files_menu_starts_with_a_head_named_for_it_and_then_the_strip(cx: &mut Test
     let mut rig = rig(cx, "C:\\x");
     rig.opened_on(ALPHA);
     let nodes = rig.ui.nodes();
-    assert!(matches!(&nodes[0], Node::Head(head) if head.title == "alpha.txt"), "{:?}", labels(&nodes));
+    assert!(
+        matches!(&nodes[0], Node::Head(head) if head.title == "alpha.txt"),
+        "{:?}",
+        labels(&nodes)
+    );
     assert!(matches!(&nodes[1], Node::Strip(_)), "{:?}", labels(&nodes));
 }
 
@@ -222,7 +236,11 @@ fn an_archive_that_was_extracted_suggests_its_folder_first_and_says_so_in_its_he
     rig.fake.send(call, PACK, Part::Extracted(Some("C:\\x\\pack".into())));
     rig.ui.frame();
     rig.opened_on(PACK);
-    assert!(rig.head().badges.iter().any(|b| b.label == "Already extracted"), "{:?}", rig.head());
+    assert!(
+        rig.head().badges.iter().any(|b| b.label == "Already extracted"),
+        "{:?}",
+        rig.head()
+    );
     let nodes = rig.ui.nodes();
     // Its folder and Extract here lead the menu, so they are not suggested a second time.
     assert!(heading(&nodes).is_none(), "{:?}", labels(&nodes));
@@ -234,7 +252,12 @@ fn an_archive_that_was_extracted_suggests_its_folder_first_and_says_so_in_its_he
         })
         .take(3)
         .collect();
-    assert_eq!(rows, ["Open", "Open extracted folder", "Extract here"], "{:?}", labels(&nodes));
+    assert_eq!(
+        rows,
+        ["Open", "Open extracted folder", "Extract here"],
+        "{:?}",
+        labels(&nodes)
+    );
 }
 
 #[gpui_kit::test]
@@ -244,10 +267,15 @@ fn a_file_is_said_to_match_or_not_match_the_checksum_copied_and_the_head_follows
     rig.ui.visual.update(|window, _| window.activate_window());
     let sha = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
     // The page's checksum is copied; the file the person is on is looked at for it.
-    rig.ui.visual.update(|_, cx| cx.write_to_clipboard(ClipboardItem::new_string(sha.to_string())));
+    rig.ui
+        .visual
+        .update(|_, cx| cx.write_to_clipboard(ClipboardItem::new_string(sha.to_string())));
     *rig.fake.clip.borrow_mut() = Clip::Text;
     rig.fake.seq.set(1);
-    rig.ui.visual.executor().advance_clock(std::time::Duration::from_millis(800));
+    rig.ui
+        .visual
+        .executor()
+        .advance_clock(std::time::Duration::from_millis(800));
     rig.ui.frame();
     let entry = file("C:\\x", "alpha.txt", 100, 0);
     rig.ui.visual.update(|_, cx| {
@@ -264,8 +292,18 @@ fn a_file_is_said_to_match_or_not_match_the_checksum_copied_and_the_head_follows
     rig.fake.send(call, ALPHA, made(sha));
     rig.ui.frame();
     rig.opened_on(ALPHA);
-    let labels_of = |rig: &mut Rig| rig.head().badges.iter().map(|b| (b.label.to_string(), b.tone)).collect::<Vec<_>>();
-    assert!(labels_of(&mut rig).contains(&("Matches copied SHA-256".to_string(), Tone::Good)), "{:?}", rig.head());
+    let labels_of = |rig: &mut Rig| {
+        rig.head()
+            .badges
+            .iter()
+            .map(|b| (b.label.to_string(), b.tone))
+            .collect::<Vec<_>>()
+    };
+    assert!(
+        labels_of(&mut rig).contains(&("Matches copied SHA-256".to_string(), Tone::Good)),
+        "{:?}",
+        rig.head()
+    );
     rig.ui.press("escape");
 
     // Another file, whose checksums are other ones.
@@ -277,26 +315,49 @@ fn a_file_is_said_to_match_or_not_match_the_checksum_copied_and_the_head_follows
     rig.fake.send(call, BETA, made(&"1".repeat(64)));
     rig.ui.frame();
     rig.opened_on(BETA);
-    assert!(labels_of(&mut rig).contains(&("Doesn't match the copied SHA-256".to_string(), Tone::Warn)), "{:?}", rig.head());
+    assert!(
+        labels_of(&mut rig).contains(&("Doesn't match the copied SHA-256".to_string(), Tone::Warn)),
+        "{:?}",
+        rig.head()
+    );
 }
 
 #[gpui_kit::test]
 fn a_checksum_file_suggests_checking_the_files_it_lists_and_choosing_it_asks_for_the_check(cx: &mut TestAppContext) {
     let _guard = english();
     let disk = host_disk();
-    disk.folder("C:\\sums", vec![file("C:\\sums", "pack.sha256", 200, 0), file("C:\\sums", "pack.md5", 100, 0)]);
+    disk.folder(
+        "C:\\sums",
+        vec![
+            file("C:\\sums", "pack.sha256", 200, 0),
+            file("C:\\sums", "pack.md5", 100, 0),
+        ],
+    );
     disk.set_drives(vec![drive("C:\\")]);
     let mut rig = rig_on(cx, disk, "C:\\sums");
     rig.opened_on("C:\\sums\\pack.sha256");
     let nodes = rig.ui.nodes();
     let at_top = heading(&nodes).expect("a Suggested section");
-    assert!(matches!(&nodes[at_top + 1], Node::Item(e) if e.label == "Check files in this folder" && e.smart), "{:?}", labels(&nodes));
+    assert!(
+        matches!(&nodes[at_top + 1], Node::Item(e) if e.label == "Check files in this folder" && e.smart),
+        "{:?}",
+        labels(&nodes)
+    );
     let run = find(&nodes, "Check files in this folder").expect("the row").run.clone();
-    assert_eq!(run, Run::Ask(MenuEvent::CheckSums { path: "C:\\sums\\pack.sha256".into() }));
+    assert_eq!(
+        run,
+        Run::Ask(MenuEvent::CheckSums {
+            path: "C:\\sums\\pack.sha256".into()
+        })
+    );
     rig.ui.press("escape");
     // An MD5 file is checked too (Windows makes the sums).
     rig.opened_on("C:\\sums\\pack.md5");
-    assert!(find(&rig.ui.nodes(), "Check files in this folder").is_some(), "{:?}", labels(&rig.ui.nodes()));
+    assert!(
+        find(&rig.ui.nodes(), "Check files in this folder").is_some(),
+        "{:?}",
+        labels(&rig.ui.nodes())
+    );
 }
 
 #[gpui_kit::test]
@@ -307,13 +368,21 @@ fn a_zips_menu_leads_with_extract_here_and_leaves_its_own_rows_as_they_were(cx: 
     let nodes = rig.ui.nodes();
     assert!(matches!(&nodes[1], Node::Strip(_)));
     assert!(matches!(&nodes[2], Node::Swatches(_)), "{:?}", labels(&nodes));
-    assert!(matches!(&nodes[3], Node::Item(e) if e.label == "Open"), "{:?}", labels(&nodes));
+    assert!(
+        matches!(&nodes[3], Node::Item(e) if e.label == "Open"),
+        "{:?}",
+        labels(&nodes)
+    );
     assert!(
         matches!(&nodes[4], Node::Item(e) if e.label == "Extract here" && !e.smart),
         "{:?}",
         labels(&nodes)
     );
-    assert!(heading(&nodes).is_none(), "Extract here is not suggested again: {:?}", labels(&nodes));
+    assert!(
+        heading(&nodes).is_none(),
+        "Extract here is not suggested again: {:?}",
+        labels(&nodes)
+    );
     // What follows the head is the menu as `item_menu` makes it.
     let plain = {
         let menus = rig.ui.menus.clone();
@@ -333,7 +402,9 @@ fn a_zips_menu_leads_with_extract_here_and_leaves_its_own_rows_as_they_were(cx: 
 fn with_suggestions_off_there_is_no_suggested_but_the_head_stays(cx: &mut TestAppContext) {
     let _guard = english();
     let mut rig = rig(cx, "C:\\x");
-    rig.ui.visual.update(|_, cx| state::update(cx, |settings| settings.suggest = false));
+    rig.ui
+        .visual
+        .update(|_, cx| state::update(cx, |settings| settings.suggest = false));
     rig.opened_on(PACK);
     let nodes = rig.ui.nodes();
     assert!(heading(&nodes).is_none(), "{:?}", labels(&nodes));
@@ -370,7 +441,10 @@ fn opening_a_menu_for_one_file_asks_at_once_and_closing_it_stops_asking(cx: &mut
     assert!(!rig.fake.calls.borrow()[call].stop.load(Ordering::SeqCst));
     rig.ui.press("escape");
     assert!(!rig.ui.is_open());
-    assert!(rig.fake.calls.borrow()[call].stop.load(Ordering::SeqCst), "the run was ended");
+    assert!(
+        rig.fake.calls.borrow()[call].stop.load(Ordering::SeqCst),
+        "the run was ended"
+    );
 }
 
 // ---- What choosing counts ------------------------------------------------------------------------------------
@@ -386,14 +460,23 @@ fn choosing_extract_here_is_counted_under_archives_and_copy_is_not_counted(cx: &
     rig.opened_on(PACK);
     rig.choose("Copy");
     assert_eq!(rig.habits().action_uses(Shape::Archive, "cmd:copy"), 0);
-    assert_eq!(rig.habits().actions.values().map(|actions| actions.len()).sum::<usize>(), 1);
+    assert_eq!(
+        rig.habits()
+            .actions
+            .values()
+            .map(|actions| actions.len())
+            .sum::<usize>(),
+        1
+    );
 }
 
 #[gpui_kit::test]
 fn with_learning_off_nothing_is_counted(cx: &mut TestAppContext) {
     let _guard = english();
     let mut rig = rig(cx, "C:\\x");
-    rig.ui.visual.update(|_, cx| state::update(cx, |settings| settings.learn = false));
+    rig.ui
+        .visual
+        .update(|_, cx| state::update(cx, |settings| settings.learn = false));
     rig.opened_on(PACK);
     rig.choose("Extract here");
     assert!(rig.habits().is_empty());
@@ -446,7 +529,12 @@ fn a_file_the_internet_marked_has_unblock_and_one_with_no_answer_hasnt(cx: &mut 
     rig.opened_on(ALPHA);
     let nodes = rig.ui.nodes();
     let unblock = find(&nodes, "Unblock").unwrap_or_else(|| panic!("{:?}", labels(&nodes)));
-    assert_eq!(unblock.run, Run::Ask(MenuEvent::Unblock { paths: vec![ALPHA.into()] }));
+    assert_eq!(
+        unblock.run,
+        Run::Ask(MenuEvent::Unblock {
+            paths: vec![ALPHA.into()]
+        })
+    );
 }
 
 fn blocked_ctx() -> ItemCtx {
@@ -466,13 +554,19 @@ fn unblock_comes_right_after_the_sandbox_and_only_for_a_blocked_file_that_can_ch
     let _guard = english();
     let menu = item_menu(&[text("setup.exe")], &blocked_ctx());
     let all = labels(&menu);
-    let sandbox = all.iter().position(|l| l == "Run in Windows Sandbox").expect("the sandbox row");
+    let sandbox = all
+        .iter()
+        .position(|l| l == "Run in Windows Sandbox")
+        .expect("the sandbox row");
     assert_eq!(all[sandbox + 1], "Unblock");
     assert!(find(&item_menu(&[text("setup.exe")], &ctx()), "Unblock").is_none());
     let mut c = blocked_ctx();
     c.archive = Some(an_archive());
     let inside = with_attrs(text("setup.exe"), attr::IN_ARCHIVE);
-    assert!(find(&item_menu(&[inside], &c), "Unblock").is_none(), "nothing changes inside an archive");
+    assert!(
+        find(&item_menu(&[inside], &c), "Unblock").is_none(),
+        "nothing changes inside an archive"
+    );
     let two = item_menu(&[text("a.exe"), text("b.exe")], &blocked_ctx());
     assert!(find(&two, "Unblock").is_none(), "one file at a time");
 }
@@ -489,16 +583,28 @@ fn a_picture_on_disk_can_have_its_text_copied_and_other_things_cannot() {
         }))
     );
     for name in ["a.jpg", "a.JPEG", "a.webp", "a.tif", "a.bmp", "a.gif"] {
-        assert!(find(&item_menu(&[text(name)], &ctx()), "Copy the text in it").is_some(), "{name}");
+        assert!(
+            find(&item_menu(&[text(name)], &ctx()), "Copy the text in it").is_some(),
+            "{name}"
+        );
     }
     assert!(find(&item_menu(&[text("notes.txt")], &ctx()), "Copy the text in it").is_none());
-    assert!(find(&item_menu(&[text("a.png"), text("b.png")], &ctx()), "Copy the text in it").is_none());
+    assert!(
+        find(
+            &item_menu(&[text("a.png"), text("b.png")], &ctx()),
+            "Copy the text in it"
+        )
+        .is_none()
+    );
     let mut c = ctx();
     c.archive = Some(an_archive());
     let inside = with_attrs(text("a.png"), attr::IN_ARCHIVE);
     assert!(find(&item_menu(&[inside], &c), "Copy the text in it").is_none());
     let online = with_attrs(text("a.png"), attr::CLOUD | attr::OFFLINE);
-    assert!(find(&item_menu(&[online], &ctx()), "Copy the text in it").is_none(), "it isn't on the disk");
+    assert!(
+        find(&item_menu(&[online], &ctx()), "Copy the text in it").is_none(),
+        "it isn't on the disk"
+    );
 }
 
 // ---- Why a row is greyed out ---------------------------------------------------------------------------------
@@ -511,9 +617,17 @@ fn a_greyed_row_says_why() {
     let inside = item_menu(&[with_attrs(text("a.txt"), attr::IN_ARCHIVE)], &c);
     for label in ["Cut", "Rename", "Delete"] {
         let row = find(&inside, label).unwrap_or_else(|| panic!("{label}"));
-        assert_eq!(row.why_not.as_deref(), Some("Nothing changes inside an archive"), "{label}");
+        assert_eq!(
+            row.why_not.as_deref(),
+            Some("Nothing changes inside an archive"),
+            "{label}"
+        );
     }
-    assert_eq!(find(&inside, "Copy").map(|e| e.why_not.clone()), Some(None), "what works says nothing");
+    assert_eq!(
+        find(&inside, "Copy").map(|e| e.why_not.clone()),
+        Some(None),
+        "what works says nothing"
+    );
     let there = item_menu(&[with_attrs(text("a.txt"), attr::REMOTE)], &ctx());
     assert_eq!(
         find(&there, "Cut").and_then(|e| e.why_not.as_deref()),
@@ -525,7 +639,10 @@ fn a_greyed_row_says_why() {
         Some("Windows keeps this folder closed")
     );
     // Nothing became enabled or disabled by saying why.
-    assert_eq!(find(&item_menu(&[text("a.txt")], &ctx()), "Cut").map(|e| (e.disabled, e.why_not.clone())), Some((false, None)));
+    assert_eq!(
+        find(&item_menu(&[text("a.txt")], &ctx()), "Cut").map(|e| (e.disabled, e.why_not.clone())),
+        Some((false, None))
+    );
 }
 
 #[test]
@@ -535,20 +652,32 @@ fn a_dual_panes_rows_say_what_the_other_pane_cannot_do() {
     c.dual = true;
     let menu = item_menu(&[text("a.txt")], &c);
     let copy = find(&menu, "Copy to the other pane").expect("the row");
-    assert_eq!(copy.why_not.as_deref(), Some("The other pane shows nothing that can take items"));
+    assert_eq!(
+        copy.why_not.as_deref(),
+        Some("The other pane shows nothing that can take items")
+    );
     let mv = find(&menu, "Move to the other pane").expect("the row");
-    assert_eq!(mv.why_not.as_deref(), Some("The other pane shows nothing that can take items"));
+    assert_eq!(
+        mv.why_not.as_deref(),
+        Some("The other pane shows nothing that can take items")
+    );
 }
 
 #[test]
 fn a_folder_that_cannot_undo_says_so() {
     let _guard = english();
     let menu = folder_menu("C:\\x", true, &FolderCtx::default());
-    assert_eq!(find(&menu, "Undo").and_then(|e| e.why_not.as_deref()), Some("Nothing to undo"));
+    assert_eq!(
+        find(&menu, "Undo").and_then(|e| e.why_not.as_deref()),
+        Some("Nothing to undo")
+    );
     let mut c = FolderCtx::default();
     c.data.undo = Some("copy of 2 items".into());
     let menu = folder_menu("C:\\x", true, &c);
-    assert_eq!(find(&menu, "Undo the copy of 2 items").map(|e| (e.disabled, e.why_not.clone())), Some((false, None)));
+    assert_eq!(
+        find(&menu, "Undo the copy of 2 items").map(|e| (e.disabled, e.why_not.clone())),
+        Some((false, None))
+    );
 }
 
 #[test]
@@ -591,7 +720,9 @@ fn suggestions_for_one_zip_are_extract_here_and_for_nothing_or_too_many_are_none
     assert_eq!(got[0].shape, Shape::Archive);
     assert_eq!(got[0].entry.label, "Extract here");
     let explorer = rig.ui.explorer.clone();
-    rig.ui.visual.update(|_, cx| explorer.update(cx, |e, cx| e.select_only(None, cx)));
+    rig.ui
+        .visual
+        .update(|_, cx| explorer.update(cx, |e, cx| e.select_only(None, cx)));
     let got = rig.ui.visual.update(|_, cx| menus.read(cx).suggestions(0, 3, cx));
     assert!(got.is_empty(), "nothing is selected");
 }
@@ -640,7 +771,10 @@ fn the_folders_own_menu_names_its_git_branch(cx: &mut TestAppContext) {
     cx.update(|cx| git.install(cx));
     // The folder is opened again so Git reads it.
     for path in ["C:\\x\\docs", "C:\\x"] {
-        let task = rig.ui.explorer.update(cx, |e, cx| e.navigate_task(path, NavOptions::default(), cx));
+        let task = rig
+            .ui
+            .explorer
+            .update(cx, |e, cx| e.navigate_task(path, NavOptions::default(), cx));
         cx.foreground_executor().block_test(task);
         for _ in 0..8 {
             rig.ui.frame();
@@ -674,7 +808,9 @@ fn a_menu_waits_a_breath_for_what_is_being_found_out_and_suggests_from_it(cx: &m
     // Nothing is known about the program yet: the menu asks at once, and isn't there in the same instant.
     let menus = rig.ui.menus.clone();
     rig.ui.visual.update(|window, cx| {
-        menus.update(cx, |m, cx| m.open_list_menu(0, Some(SETUP), Some(at(100., 10.)), false, window, cx));
+        menus.update(cx, |m, cx| {
+            m.open_list_menu(0, Some(SETUP), Some(at(100., 10.)), false, window, cx)
+        });
     });
     rig.ui.frame();
     assert!(!rig.ui.is_open(), "it waits a breath for what is being found out");
@@ -697,21 +833,40 @@ fn a_menu_waits_a_breath_for_what_is_being_found_out_and_suggests_from_it(cx: &m
             blocked: true,
         }),
     );
-    rig.fake.send(call, SETUP, Part::Signer(glint_model::aware::Signer::Unsigned));
+    rig.fake
+        .send(call, SETUP, Part::Signer(glint_model::aware::Signer::Unsigned));
     rig.ui.frame();
-    rig.ui.visual.executor().advance_clock(std::time::Duration::from_millis(60));
+    rig.ui
+        .visual
+        .executor()
+        .advance_clock(std::time::Duration::from_millis(60));
     rig.ui.frame();
     assert!(rig.ui.is_open());
     let nodes = rig.ui.nodes();
     in_order(
         &labels(&nodes),
-        &["Open", "# Suggested", "Scan with Microsoft Defender", "Run in Windows Sandbox", "# Program"],
+        &[
+            "Open",
+            "# Suggested",
+            "Scan with Microsoft Defender",
+            "Run in Windows Sandbox",
+            "# Program",
+        ],
     );
     let reason = |label: &str| find(&nodes, label).and_then(|entry| entry.reason.clone());
-    assert_eq!(reason("Scan with Microsoft Defender").as_deref(), Some("It came from github.com"));
+    assert_eq!(
+        reason("Scan with Microsoft Defender").as_deref(),
+        Some("It came from github.com")
+    );
     assert_eq!(reason("Run in Windows Sandbox").as_deref(), Some("It isn't signed"));
-    assert!(find(&nodes, "Unblock").is_some(), "a file marked as downloaded can be unblocked");
-    assert!(!rig.fake.calls.borrow()[call].stop.load(Ordering::SeqCst), "and its run goes on while the menu is open");
+    assert!(
+        find(&nodes, "Unblock").is_some(),
+        "a file marked as downloaded can be unblocked"
+    );
+    assert!(
+        !rig.fake.calls.borrow()[call].stop.load(Ordering::SeqCst),
+        "and its run goes on while the menu is open"
+    );
     assert!(!rig.ui.visual.update(plain), "nor while it is open");
     rig.ui.visual.update(|_, cx| menus.update(cx, |m, cx| m.close(cx)));
     rig.ui.frame();
@@ -733,7 +888,9 @@ fn a_right_click_on_what_the_pointer_was_resting_on_asks_what_is_left_for_now_an
     assert_eq!(rig.fake.calls.borrow()[0].lane, Lane::Quiet);
     let menus = rig.ui.menus.clone();
     rig.ui.visual.update(|window, cx| {
-        menus.update(cx, |m, cx| m.open_list_menu(0, Some(SETUP), Some(at(100., 10.)), false, window, cx));
+        menus.update(cx, |m, cx| {
+            m.open_list_menu(0, Some(SETUP), Some(at(100., 10.)), false, window, cx)
+        });
     });
     rig.ui.frame();
     // The questions are asked again where they go first, and the menu waits for them.
@@ -748,7 +905,9 @@ fn right_click_setup(rig: &mut Rig) {
     rig.ui.select(&[SETUP]);
     let menus = rig.ui.menus.clone();
     rig.ui.visual.update(|window, cx| {
-        menus.update(cx, |m, cx| m.open_list_menu(0, Some(SETUP), Some(at(100., 10.)), false, window, cx));
+        menus.update(cx, |m, cx| {
+            m.open_list_menu(0, Some(SETUP), Some(at(100., 10.)), false, window, cx)
+        });
     });
     rig.ui.frame();
     assert!(!rig.ui.is_open(), "it waits for what is being found out");
@@ -760,7 +919,10 @@ fn a_menu_opens_the_moment_everything_it_waits_for_is_known_not_when_the_breath_
     let mut rig = rig(cx, "C:\\apps");
     right_click_setup(&mut rig);
     let call = rig.fake.call_of(SETUP);
-    let origin = Part::Origin(glint_model::aware::Origin { host: "github.com".into(), blocked: true });
+    let origin = Part::Origin(glint_model::aware::Origin {
+        host: "github.com".into(),
+        blocked: true,
+    });
     let known = [
         origin,
         Part::LockedBy(Vec::new()),
@@ -792,7 +954,10 @@ fn a_menu_opens_when_the_run_ends_with_parts_that_cannot_be_known(cx: &mut TestA
     assert!(!rig.ui.is_open());
     rig.fake.senders.borrow_mut().clear();
     rig.ui.frame();
-    assert!(rig.ui.is_open(), "nothing more will come, so the menu doesn't wait out the breath");
+    assert!(
+        rig.ui.is_open(),
+        "nothing more will come, so the menu doesn't wait out the breath"
+    );
 }
 
 #[gpui_kit::test]
@@ -800,10 +965,16 @@ fn a_menu_whose_answers_never_come_opens_when_the_breath_is_over_and_not_before(
     let _guard = english();
     let mut rig = rig(cx, "C:\\apps");
     right_click_setup(&mut rig);
-    rig.ui.visual.executor().advance_clock(LOOK_FIRST - std::time::Duration::from_millis(1));
+    rig.ui
+        .visual
+        .executor()
+        .advance_clock(LOOK_FIRST - std::time::Duration::from_millis(1));
     rig.ui.frame();
     assert!(!rig.ui.is_open());
-    rig.ui.visual.executor().advance_clock(std::time::Duration::from_millis(2));
+    rig.ui
+        .visual
+        .executor()
+        .advance_clock(std::time::Duration::from_millis(2));
     rig.ui.frame();
     assert!(rig.ui.is_open());
 }
@@ -817,17 +988,34 @@ fn the_open_project_folders_menu_waits_for_its_size_and_suggests_cleaning_up_its
         menus.update(cx, |m, cx| m.open_background_menu(0, Some(at(100., 10.)), window, cx));
     });
     rig.ui.frame();
-    assert!(!rig.ui.is_open(), "the folder is being asked about, and the menu waits for it");
+    assert!(
+        !rig.ui.is_open(),
+        "the folder is being asked about, and the menu waits for it"
+    );
     let call = rig.fake.call_of("C:\\x");
     assert_eq!(rig.fake.calls.borrow()[call].lane, Lane::Now);
     // The index answers at once: 3 GB, 2 GB of it what a build left.
     let gb = 1024 * 1024 * 1024;
-    let inside = glint_model::aware::Inside { files: 900, folders: 40, bytes: 3 * gb, junk: 2 * gb, done: true, from_index: true };
+    let inside = glint_model::aware::Inside {
+        files: 900,
+        folders: 40,
+        bytes: 3 * gb,
+        junk: 2 * gb,
+        done: true,
+        from_index: true,
+    };
     rig.fake.send(call, "C:\\x", Part::Inside(inside));
     rig.ui.frame();
-    assert!(rig.ui.is_open(), "everything it waited for is known, with the breath not over");
+    assert!(
+        rig.ui.is_open(),
+        "everything it waited for is known, with the breath not over"
+    );
     let head = rig.head();
-    assert!(head.line.contains("3.0 GB"), "the folder's size is in its head: {:?}", head.line);
+    assert!(
+        head.line.contains("3.0 GB"),
+        "the folder's size is in its head: {:?}",
+        head.line
+    );
     let nodes = rig.ui.nodes();
     let at_top = heading(&nodes).expect("a Suggested section");
     let row = match &nodes[at_top + 1] {
@@ -846,16 +1034,29 @@ fn what_comes_in_after_the_folders_menu_is_open_goes_into_its_head(cx: &mut Test
     rig.ui.visual.update(|window, cx| {
         menus.update(cx, |m, cx| m.open_background_menu(0, Some(at(100., 10.)), window, cx));
     });
-    rig.ui.visual.executor().advance_clock(LOOK_FIRST + std::time::Duration::from_millis(5));
+    rig.ui
+        .visual
+        .executor()
+        .advance_clock(LOOK_FIRST + std::time::Duration::from_millis(5));
     rig.ui.frame();
     assert!(rig.ui.is_open(), "the breath is over");
     assert!(!rig.head().line.contains("MB"));
     let call = rig.fake.call_of("C:\\x");
-    let inside = glint_model::aware::Inside { files: 4, folders: 1, bytes: 5 * 1024 * 1024, junk: 0, done: true, from_index: false };
+    let inside = glint_model::aware::Inside {
+        files: 4,
+        folders: 1,
+        bytes: 5 * 1024 * 1024,
+        junk: 0,
+        done: true,
+        from_index: false,
+    };
     rig.fake.send(call, "C:\\x", Part::Inside(inside));
     rig.ui.frame();
     assert!(rig.head().line.contains("5.0 MB"), "{:?}", rig.head().line);
-    assert!(heading(&rig.ui.nodes()).is_none(), "the rows don't move once the menu is open");
+    assert!(
+        heading(&rig.ui.nodes()).is_none(),
+        "the rows don't move once the menu is open"
+    );
 }
 
 #[gpui_kit::test]
@@ -866,14 +1067,22 @@ fn a_menu_asked_for_while_another_waits_is_the_one_that_opens(cx: &mut TestAppCo
     // A right-click on a file (which waits a breath), then at once one on the empty part of the list.
     rig.ui.select(&[ALPHA]);
     rig.ui.visual.update(|window, cx| {
-        menus.update(cx, |m, cx| m.open_list_menu(0, Some(ALPHA), Some(at(100., 10.)), false, window, cx));
+        menus.update(cx, |m, cx| {
+            m.open_list_menu(0, Some(ALPHA), Some(at(100., 10.)), false, window, cx)
+        });
     });
     rig.ui.select(&[]);
     rig.ui.open_background(at(300., 10.));
-    rig.ui.visual.executor().advance_clock(std::time::Duration::from_millis(60));
+    rig.ui
+        .visual
+        .executor()
+        .advance_clock(std::time::Duration::from_millis(60));
     rig.ui.frame();
     assert!(rig.ui.is_open());
-    assert!(find(&rig.ui.nodes(), "New folder").is_some(), "the folder's menu, not the file's");
+    assert!(
+        find(&rig.ui.nodes(), "New folder").is_some(),
+        "the folder's menu, not the file's"
+    );
 }
 
 #[gpui_kit::test]

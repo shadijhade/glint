@@ -24,8 +24,9 @@ use super::action_run;
 use crate::kit::prelude::*;
 use crate::{core_bridge, t, theme};
 use action_run::{
+    ActionRun, Choice, FooterSpec, Fut, NumberField, ResultWords, Run, Tooling, Where, WhereChooser, WhereKind,
     choices, error_view, field, footer, on_core, progress_text, progress_view, result_view, section_title, shell,
-    whole, ActionRun, Choice, FooterSpec, Fut, NumberField, ResultWords, Run, Tooling, Where, WhereChooser, WhereKind,
+    whole,
 };
 use glint_core::actions::{Progress, Recycled, Report};
 use glint_core::convert::{ConvertOptions, ConvertProgress, ConvertReport, Format, Output as ConvertOutput, Resize};
@@ -746,8 +747,8 @@ mod tests {
 
     #[test]
     fn the_icons_this_file_draws_are_embedded() {
-        use gpui_kit::assets::AllAssets;
         use gpui_kit::AssetSource as _;
+        use gpui_kit::assets::AllAssets;
         for name in [
             IconName::ImageDown,
             IconName::Minus,
@@ -855,10 +856,12 @@ mod tests {
         assert_eq!(role_of(&mut visual, "Converted 2 pictures"), Some(Role::Status));
         // The sizes line is there, whatever way the locale writes the numbers.
         visual.update(|window, _| {
-            assert!(window
-                .find_all_by_role(Role::Status)
-                .iter()
-                .any(|e| e.label().is_some_and(|l| l.contains("(\u{2212}60%)"))));
+            assert!(
+                window
+                    .find_all_by_role(Role::Status)
+                    .iter()
+                    .any(|e| e.label().is_some_and(|l| l.contains("(\u{2212}60%)")))
+            );
         });
         let calls = fake.calls.lock().map(|c| c.clone()).unwrap_or_default();
         assert_eq!(calls.len(), 1);

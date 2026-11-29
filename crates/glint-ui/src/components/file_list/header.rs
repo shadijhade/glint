@@ -2,17 +2,17 @@
 //! on a right-click (`Header`, `ColumnEdge` and `ResizeHandle` in FileList.tsx and ResizeHandle.tsx, the
 //! header's menu `onHeaderMenu` in Explorer.tsx).
 
-use super::{layout, FileList, FileListEvent, Frame, Resize, TabView, Track};
-use crate::components::menus::{visible_items, Entry, MenuView, MenuViewEvent, Node, Run, Task};
+use super::{FileList, FileListEvent, Frame, Resize, TabView, Track, layout};
+use crate::components::menus::{Entry, MenuView, MenuViewEvent, Node, Run, Task, visible_items};
 use crate::components::preview;
 use crate::kit::prelude::*;
 use crate::theme::{self, Tokens};
 use crate::{i18n, state, t};
-use glint_model::columns::{ColumnId, COLUMN_ORDER, DESCENDING};
+use glint_model::columns::{COLUMN_ORDER, ColumnId, DESCENDING};
 use glint_model::entries::{Sort, SortKey};
-use glint_model::groups::{GroupBy, GROUP_BYS};
+use glint_model::groups::{GROUP_BYS, GroupBy};
 use glint_model::store::Column;
-use gpui_kit::{anchored, deferred, Anchor};
+use gpui_kit::{Anchor, anchored, deferred};
 use std::time::{Duration, Instant};
 
 /// A press on the header that closed its menu is the same press as the click that would open it again.
@@ -207,9 +207,10 @@ impl FileList {
     /// A column's width now: being dragged, else as dragged before, else the usual one.
     pub(super) fn column_width(&self, name: Column, window: &Window, cx: &App) -> Pixels {
         if let Some(resize) = self.resizing.as_ref().filter(|r| r.name == name)
-            && let Some(now) = resize.now {
-                return px(now);
-            }
+            && let Some(now) = resize.now
+        {
+            return px(now);
+        }
         match layout::saved_width(&state::settings(cx).columns, name) {
             Some(width) => px(width as f32),
             None => rems(layout::default_rems(name)).to_pixels(window.rem_size()),

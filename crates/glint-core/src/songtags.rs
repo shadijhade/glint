@@ -5,6 +5,8 @@
 
 use crate::actions::{self, Job, Output, Progress, Report};
 use crate::fsx::blocking;
+use crate::host::Window;
+use crate::host::ipc::Channel;
 use lofty::config::WriteOptions;
 use lofty::picture::{Picture, PictureType};
 use lofty::prelude::*;
@@ -12,16 +14,17 @@ use lofty::tag::{ItemKey, Tag};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
-use crate::host::ipc::Channel;
-use crate::host::Window;
 
 static STOP: AtomicBool = AtomicBool::new(false);
 
 /// What lofty reads and writes tags in.
-pub const SONGS: &[&str] = &["mp3", "flac", "m4a", "m4b", "aac", "ogg", "oga", "opus", "wav", "aif", "aiff", "ape", "wv", "mpc", "spx"];
+pub const SONGS: &[&str] = &[
+    "mp3", "flac", "m4a", "m4b", "aac", "ogg", "oga", "opus", "wav", "aif", "aiff", "ape", "wv", "mpc", "spx",
+];
 
 pub fn is_song(path: &Path) -> bool {
-    path.extension().is_some_and(|e| SONGS.contains(&e.to_string_lossy().to_ascii_lowercase().as_str()))
+    path.extension()
+        .is_some_and(|e| SONGS.contains(&e.to_string_lossy().to_ascii_lowercase().as_str()))
 }
 
 /// A song's details as they are.
@@ -46,7 +49,10 @@ pub async fn song_tags(paths: Vec<String>) -> Result<Vec<SongTags>, String> {
 }
 
 fn read(path: &Path) -> SongTags {
-    let mut out = SongTags { path: path.to_string_lossy().into_owned(), ..SongTags::default() };
+    let mut out = SongTags {
+        path: path.to_string_lossy().into_owned(),
+        ..SongTags::default()
+    };
     let file = match lofty::read_from_path(path) {
         Ok(file) => file,
         Err(e) => {
@@ -59,7 +65,11 @@ fn read(path: &Path) -> SongTags {
         out.title = text(tag.title());
         out.artist = text(tag.artist());
         out.album = text(tag.album());
-        out.album_artist = tag.get_string(ItemKey::AlbumArtist).unwrap_or_default().trim().to_string();
+        out.album_artist = tag
+            .get_string(ItemKey::AlbumArtist)
+            .unwrap_or_default()
+            .trim()
+            .to_string();
         out.track = tag.track();
         out.track_total = tag.track_total();
         out.year = tag.date().map(|d| d.year);
@@ -90,16 +100,32 @@ pub fn song_cancel() {
 }
 
 /// Writes each song's new details, four songs at a time.
-pub async fn song_write(window: Window, edits: Vec<SongEdit>, on_progress: Channel<Progress>) -> Result<Report, String> {
+pub async fn song_write(
+    window: Window,
+    edits: Vec<SongEdit>,
+    on_progress: Channel<Progress>,
+) -> Result<Report, String> {
     let owner = crate::shell::owner(&window);
     STOP.store(false, Ordering::SeqCst);
     blocking(move || {
         let edits: Vec<SongEdit> = edits.into_iter().filter(|e| is_song(Path::new(&e.path))).collect();
         let jobs: Vec<Job> = edits.iter().map(|e| Job::one(&e.path)).collect();
-        actions::run(owner, "tags", &jobs, &Output::Replace, 4, &STOP, &|p| drop(on_progress.send(p)), |job, _, work| {
-            let edit = edits.iter().find(|e| Path::new(&e.path) == job.inputs[0]).ok_or("No details for it")?;
-            write(&job.inputs[0], edit, work).map(|f| vec![f])
-        })
+        actions::run(
+            owner,
+            "tags",
+            &jobs,
+            &Output::Replace,
+            4,
+            &STOP,
+            &|p| drop(on_progress.send(p)),
+            |job, _, work| {
+                let edit = edits
+                    .iter()
+                    .find(|e| Path::new(&e.path) == job.inputs[0])
+                    .ok_or("No details for it")?;
+                write(&job.inputs[0], edit, work).map(|f| vec![f])
+            },
+        )
     })
     .await
 }
@@ -116,7 +142,8 @@ fn write(song: &Path, edit: &SongEdit, work: &Path) -> Result<PathBuf, String> {
     }
     let tag = file.primary_tag_mut().ok_or("Its kind of file takes no details")?;
     apply(tag, edit)?;
-    file.save_to_path(&copy, WriteOptions::default()).map_err(|e| e.to_string())?;
+    file.save_to_path(&copy, WriteOptions::default())
+        .map_err(|e| e.to_string())?;
     Ok(copy)
 }
 
@@ -157,7 +184,10 @@ fn apply(tag: &mut Tag, edit: &SongEdit) -> Result<(), String> {
     }
     if let Some(year) = &edit.year {
         match number(year)? {
-            Some(y) if (1000..=9999).contains(&y) => tag.set_date(lofty::tag::items::Timestamp { year: y as u16, ..Default::default() }),
+            Some(y) if (1000..=9999).contains(&y) => tag.set_date(lofty::tag::items::Timestamp {
+                year: y as u16,
+                ..Default::default()
+            }),
             Some(_) => return Err(format!("“{year}” isn't a year")),
             None => tag.remove_date(),
         }
@@ -166,7 +196,8 @@ fn apply(tag: &mut Tag, edit: &SongEdit) -> Result<(), String> {
         tag.remove_picture_type(PictureType::CoverFront);
         if !cover.is_empty() {
             let mut file = fs::File::open(cover).map_err(|e| format!("The cover: {e}"))?;
-            let mut picture = Picture::from_reader(&mut file).map_err(|_| "The cover isn't a JPEG, PNG, GIF, BMP or TIFF picture".to_string())?;
+            let mut picture = Picture::from_reader(&mut file)
+                .map_err(|_| "The cover isn't a JPEG, PNG, GIF, BMP or TIFF picture".to_string())?;
             picture.set_pic_type(PictureType::CoverFront);
             tag.push_picture(picture);
         } else {
@@ -193,7 +224,9 @@ mod tests {
 
     #[test]
     fn knows_songs() {
-        assert!(is_song(Path::new(r"C:\m\Track 01.MP3")) && is_song(Path::new("a.flac")) && !is_song(Path::new("a.mp4")));
+        assert!(
+            is_song(Path::new(r"C:\m\Track 01.MP3")) && is_song(Path::new("a.flac")) && !is_song(Path::new("a.mp4"))
+        );
     }
 
     #[test]
@@ -225,12 +258,28 @@ mod tests {
         };
         let made = write(&song, &edit, &dir.join("work")).unwrap();
         let tags = read(&made);
-        assert_eq!((tags.title.as_str(), tags.artist.as_str(), tags.album.as_str(), tags.genre.as_str()), ("Morning", "فيروز", "Live", "Folk"));
+        assert_eq!(
+            (
+                tags.title.as_str(),
+                tags.artist.as_str(),
+                tags.album.as_str(),
+                tags.genre.as_str()
+            ),
+            ("Morning", "فيروز", "Live", "Folk")
+        );
         assert_eq!((tags.track, tags.year), (Some(3), Some(1971)));
-        let cleared = SongEdit { path: made.to_string_lossy().into_owned(), title: Some(String::new()), year: Some(String::new()), ..SongEdit::default() };
+        let cleared = SongEdit {
+            path: made.to_string_lossy().into_owned(),
+            title: Some(String::new()),
+            year: Some(String::new()),
+            ..SongEdit::default()
+        };
         fs::create_dir_all(dir.join("work2")).unwrap();
         let again = read(&write(&made, &cleared, &dir.join("work2")).unwrap());
-        assert_eq!((again.title.as_str(), again.year, again.artist.as_str()), ("", None, "فيروز"));
+        assert_eq!(
+            (again.title.as_str(), again.year, again.artist.as_str()),
+            ("", None, "فيروز")
+        );
         let _ = fs::remove_dir_all(&dir);
     }
 

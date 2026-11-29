@@ -8,7 +8,7 @@ use super::spec::{Badge, Head, HeadPicture, Run, Task, Tone};
 use crate::kit::prelude::*;
 use crate::{i18n, t};
 use glint_model::aware::{Probed, Signer, Verdict};
-use glint_model::entries::{attr, cloud_state, is_hidden, CloudState, FileEntry};
+use glint_model::entries::{CloudState, FileEntry, attr, cloud_state, is_hidden};
 use glint_model::file_types::{kind_of, type_label};
 use glint_model::format::{format_count, format_date, format_size};
 use glint_model::paths::base_name;
@@ -54,9 +54,16 @@ pub fn folder_head_with(
         Some(n) => t!("{n} items", n = format_count(n)),
         None => SharedString::default(),
     };
-    if let Some(inside) = probed.and_then(|probed| probed.inside).filter(|inside| inside.done && inside.bytes > 0) {
+    if let Some(inside) = probed
+        .and_then(|probed| probed.inside)
+        .filter(|inside| inside.done && inside.bytes > 0)
+    {
         let size = format_size(inside.bytes);
-        line = if line.is_empty() { size.into() } else { format!("{line} · {size}").into() };
+        line = if line.is_empty() {
+            size.into()
+        } else {
+            format!("{line} · {size}").into()
+        };
     }
     let badges = branch
         .map(|branch| Badge {
@@ -212,103 +219,124 @@ fn badges(entry: &FileEntry, probed: Option<&Probed>, extras: &Extras) -> Vec<Ba
     let path = &entry.path;
     let mut all: Vec<Badge> = Vec::new();
     if !entry.dir
-        && let Some(probed) = probed {
-            if let Some(first) = probed.locked_by.as_ref().and_then(|names| names.first()) {
-                let names = probed.locked_by.iter().flatten().cloned().collect::<Vec<_>>().join(", ");
+        && let Some(probed) = probed
+    {
+        if let Some(first) = probed.locked_by.as_ref().and_then(|names| names.first()) {
+            let names = probed
+                .locked_by
+                .iter()
+                .flatten()
+                .cloned()
+                .collect::<Vec<_>>()
+                .join(", ");
+            all.push(badge(
+                t!("In use by {app}", app = first),
+                IconName::Lock,
+                Tone::Warn,
+                Some(names.into()),
+                Run::Ask(MenuEvent::Locks {
+                    paths: vec![path.clone()],
+                }),
+            ));
+        }
+        let x_ray = || Run::Ask(MenuEvent::XRay { path: path.clone() });
+        if let Some(origin) = probed.origin.as_ref().filter(|origin| origin.blocked) {
+            let label = if origin.host.is_empty() {
+                t!("From the internet")
+            } else {
+                t!("From {host}", host = origin.host)
+            };
+            all.push(badge(
+                label,
+                IconName::Download,
+                Tone::Warn,
+                Some(t!("Windows marked it as downloaded")),
+                x_ray(),
+            ));
+        }
+        match &probed.signer {
+            Some(Signer::Unsigned) => {
                 all.push(badge(
-                    t!("In use by {app}", app = first),
-                    IconName::Lock,
+                    t!("Not signed"),
+                    IconName::ShieldAlert,
                     Tone::Warn,
-                    Some(names.into()),
-                    Run::Ask(MenuEvent::Locks {
-                        paths: vec![path.clone()],
-                    }),
-                ));
-            }
-            let x_ray = || Run::Ask(MenuEvent::XRay { path: path.clone() });
-            if let Some(origin) = probed.origin.as_ref().filter(|origin| origin.blocked) {
-                let label = if origin.host.is_empty() {
-                    t!("From the internet")
-                } else {
-                    t!("From {host}", host = origin.host)
-                };
-                all.push(badge(
-                    label,
-                    IconName::Download,
-                    Tone::Warn,
-                    Some(t!("Windows marked it as downloaded")),
+                    None,
                     x_ray(),
                 ));
             }
-            match &probed.signer {
-                Some(Signer::Unsigned) => {
-                    all.push(badge(t!("Not signed"), IconName::ShieldAlert, Tone::Warn, None, x_ray()));
-                }
-                Some(Signer::Signed(name)) => {
-                    all.push(badge(
-                        t!("Signed by {name}", name = name),
-                        IconName::ShieldCheck,
-                        Tone::Good,
-                        None,
-                        x_ray(),
-                    ));
-                }
-                None => {}
-            }
-            match extras.checksum {
-                Some(Verdict::Match(algo)) => all.push(badge(
-                    t!("Matches copied {algo}", algo = algo.name()),
+            Some(Signer::Signed(name)) => {
+                all.push(badge(
+                    t!("Signed by {name}", name = name),
                     IconName::ShieldCheck,
                     Tone::Good,
-                    Some(t!("Its checksum is the one on the clipboard")),
-                    Run::Nothing,
-                )),
-                // Said only here, in the menu of one file the person asked about: a checksum on the clipboard
-                // doesn't flag every file passed over.
-                Some(Verdict::Mismatch(algo)) => all.push(badge(
-                    t!("Doesn't match the copied {algo}", algo = algo.name()),
-                    IconName::ShieldAlert,
-                    Tone::Warn,
-                    Some(t!("Its checksum is not the one on the clipboard: the file may be damaged or not the one it names")),
-                    Run::Nothing,
-                )),
-                None => {}
-            }
-            if let Some(folder) = probed.extracted.as_ref().and_then(Option::as_ref) {
-                all.push(badge(
-                    t!("Already extracted"),
-                    IconName::FolderOpen,
-                    Tone::Good,
-                    Some(folder.clone().into()),
-                    Run::Do(Task::OpenExtracted(folder.clone())),
+                    None,
+                    x_ray(),
                 ));
             }
-            if let Some(first) = probed.twins.as_ref().and_then(|twins| twins.first()) {
-                let count = probed.twins.as_ref().map_or(0, Vec::len);
-                let tip = probed
-                    .twins
-                    .iter()
-                    .flatten()
-                    .take(TWINS_IN_TIP)
-                    .cloned()
-                    .collect::<Vec<_>>()
-                    .join("\n");
-                let label = match count {
-                    1 => t!("1 identical copy"),
-                    n => t!("{n} identical copies", n = format_count(n)),
-                };
-                all.push(badge(
-                    label,
-                    IconName::Files,
-                    Tone::Plain,
-                    Some(tip.into()),
-                    Run::Ask(MenuEvent::OpenFileLocation { path: first.clone() }),
-                ));
-            }
+            None => {}
         }
+        match extras.checksum {
+            Some(Verdict::Match(algo)) => all.push(badge(
+                t!("Matches copied {algo}", algo = algo.name()),
+                IconName::ShieldCheck,
+                Tone::Good,
+                Some(t!("Its checksum is the one on the clipboard")),
+                Run::Nothing,
+            )),
+            // Said only here, in the menu of one file the person asked about: a checksum on the clipboard
+            // doesn't flag every file passed over.
+            Some(Verdict::Mismatch(algo)) => all.push(badge(
+                t!("Doesn't match the copied {algo}", algo = algo.name()),
+                IconName::ShieldAlert,
+                Tone::Warn,
+                Some(t!(
+                    "Its checksum is not the one on the clipboard: the file may be damaged or not the one it names"
+                )),
+                Run::Nothing,
+            )),
+            None => {}
+        }
+        if let Some(folder) = probed.extracted.as_ref().and_then(Option::as_ref) {
+            all.push(badge(
+                t!("Already extracted"),
+                IconName::FolderOpen,
+                Tone::Good,
+                Some(folder.clone().into()),
+                Run::Do(Task::OpenExtracted(folder.clone())),
+            ));
+        }
+        if let Some(first) = probed.twins.as_ref().and_then(|twins| twins.first()) {
+            let count = probed.twins.as_ref().map_or(0, Vec::len);
+            let tip = probed
+                .twins
+                .iter()
+                .flatten()
+                .take(TWINS_IN_TIP)
+                .cloned()
+                .collect::<Vec<_>>()
+                .join("\n");
+            let label = match count {
+                1 => t!("1 identical copy"),
+                n => t!("{n} identical copies", n = format_count(n)),
+            };
+            all.push(badge(
+                label,
+                IconName::Files,
+                Tone::Plain,
+                Some(tip.into()),
+                Run::Ask(MenuEvent::OpenFileLocation { path: first.clone() }),
+            ));
+        }
+    }
     match cloud_state(entry) {
         Some(CloudState::Online) => {
-            all.push(badge(t!("Online only"), IconName::CloudOff, Tone::Plain, None, Run::Nothing));
+            all.push(badge(
+                t!("Online only"),
+                IconName::CloudOff,
+                Tone::Plain,
+                None,
+                Run::Nothing,
+            ));
         }
         Some(CloudState::Kept) => {
             all.push(badge(
@@ -322,23 +350,36 @@ fn badges(entry: &FileEntry, probed: Option<&Probed>, extras: &Extras) -> Vec<Ba
         _ => {}
     }
     if !entry.dir && entry.attrs & attr::READONLY != 0 {
-        all.push(badge(t!("Read-only"), IconName::PencilOff, Tone::Plain, None, Run::Nothing));
+        all.push(badge(
+            t!("Read-only"),
+            IconName::PencilOff,
+            Tone::Plain,
+            None,
+            Run::Nothing,
+        ));
     }
     if is_hidden(entry) {
         all.push(badge(t!("Hidden"), IconName::EyeOff, Tone::Plain, None, Run::Nothing));
     }
     if !entry.dir
-        && let Some(target) = probed.and_then(|probed| probed.target.as_ref()) {
-            all.push(badge(
-                t!("Points to {name}", name = base_name(target)),
-                IconName::ExternalLink,
-                Tone::Plain,
-                Some(target.clone().into()),
-                Run::Ask(MenuEvent::OpenFileLocation { path: target.clone() }),
-            ));
-        }
+        && let Some(target) = probed.and_then(|probed| probed.target.as_ref())
+    {
+        all.push(badge(
+            t!("Points to {name}", name = base_name(target)),
+            IconName::ExternalLink,
+            Tone::Plain,
+            Some(target.clone().into()),
+            Run::Ask(MenuEvent::OpenFileLocation { path: target.clone() }),
+        ));
+    }
     if let Some(word) = &extras.git {
-        all.push(badge(word.clone(), IconName::GitBranch, Tone::Plain, None, Run::Nothing));
+        all.push(badge(
+            word.clone(),
+            IconName::GitBranch,
+            Tone::Plain,
+            None,
+            Run::Nothing,
+        ));
     }
     all
 }

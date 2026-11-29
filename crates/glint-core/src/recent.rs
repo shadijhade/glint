@@ -21,7 +21,10 @@ pub fn is_place(path: &str) -> bool {
 
 /// Windows' "Show recently opened items in Start, Jump Lists and File Explorer".
 fn kept() -> bool {
-    let value = crate::verbs::reg::get(r"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", "Start_TrackDocs");
+    let value = crate::verbs::reg::get(
+        r"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced",
+        "Start_TrackDocs",
+    );
     !value.is_some_and(|v| v.data.get(..4) == Some(&[0, 0, 0, 0][..]))
 }
 
@@ -62,8 +65,17 @@ pub fn link_target(shortcut: &std::path::Path) -> Option<String> {
 
 /// Recent as a listing: each item at its own path, newest first.
 pub fn listing(started: Instant) -> Result<fsx::Listing, String> {
-    let entries = if kept() { crate::shell::in_sta(|| Ok(imp::items(&shortcuts())))? } else { Vec::new() };
-    Ok(fsx::Listing::Items { location: PLACE.into(), entries, origins: Vec::new(), elapsed: fsx::ms_since(started) })
+    let entries = if kept() {
+        crate::shell::in_sta(|| Ok(imp::items(&shortcuts())))?
+    } else {
+        Vec::new()
+    };
+    Ok(fsx::Listing::Items {
+        location: PLACE.into(),
+        entries,
+        origins: Vec::new(),
+        elapsed: fsx::ms_since(started),
+    })
 }
 
 /// Takes items out of Recent (their shortcuts deleted, as File Explorer's Remove from Recent does): the
@@ -84,21 +96,23 @@ mod imp {
     use super::{Entry, MOST};
     use std::collections::HashSet;
     use std::path::{Path, PathBuf};
-    use windows::core::{Interface, HSTRING};
-    use windows::Win32::System::Com::{CoCreateInstance, IPersistFile, CLSCTX_INPROC_SERVER, STGM_READ};
-    use windows::Win32::UI::Shell::{IShellLinkW, ShellLink, SLGP_RAWPATH};
+    use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance, IPersistFile, STGM_READ};
+    use windows::Win32::UI::Shell::{IShellLinkW, SLGP_RAWPATH, ShellLink};
+    use windows::core::{HSTRING, Interface};
 
     unsafe fn target_with(link: &IShellLinkW, persist: &IPersistFile, shortcut: &Path) -> Option<String> {
         // SAFETY: COM calls on interfaces the caller made on this thread; `path` is a local buffer and GetPath is
         // given its length.
         unsafe {
-        persist.Load(&HSTRING::from(shortcut), STGM_READ).ok()?;
-        let mut path = [0u16; 1024];
-        link.GetPath(&mut path, std::ptr::null_mut(), SLGP_RAWPATH.0 as u32).ok()?;
-        let len = path.iter().position(|&c| c == 0).unwrap_or(0);
-        let text = String::from_utf16_lossy(&path[..len]);
-        let expanded = super::expand(&text);
-        (expanded.len() > 3 && (expanded.as_bytes().get(1) == Some(&b':') || expanded.starts_with(r"\\"))).then_some(expanded)
+            persist.Load(&HSTRING::from(shortcut), STGM_READ).ok()?;
+            let mut path = [0u16; 1024];
+            link.GetPath(&mut path, std::ptr::null_mut(), SLGP_RAWPATH.0 as u32)
+                .ok()?;
+            let len = path.iter().position(|&c| c == 0).unwrap_or(0);
+            let text = String::from_utf16_lossy(&path[..len]);
+            let expanded = super::expand(&text);
+            (expanded.len() > 3 && (expanded.as_bytes().get(1) == Some(&b':') || expanded.starts_with(r"\\")))
+                .then_some(expanded)
         }
     }
 
@@ -117,8 +131,12 @@ mod imp {
             return;
         }
         unsafe {
-            let Ok(link) = CoCreateInstance::<_, IShellLinkW>(&ShellLink, None, CLSCTX_INPROC_SERVER) else { return };
-            let Ok(persist) = link.cast::<IPersistFile>() else { return };
+            let Ok(link) = CoCreateInstance::<_, IShellLinkW>(&ShellLink, None, CLSCTX_INPROC_SERVER) else {
+                return;
+            };
+            let Ok(persist) = link.cast::<IPersistFile>() else {
+                return;
+            };
             for (shortcut, _) in shortcuts {
                 if target_with(&link, &persist, shortcut).is_some_and(|t| wanted.contains(&t.to_lowercase())) {
                     let _ = std::fs::remove_file(shortcut);
@@ -145,7 +163,9 @@ mod imp {
             if items.len() >= MOST {
                 break;
             }
-            let Some(path) = (unsafe { target_with(&link, &persist, shortcut) }) else { continue };
+            let Some(path) = (unsafe { target_with(&link, &persist, shortcut) }) else {
+                continue;
+            };
             if !seen.insert(path.to_lowercase()) {
                 continue;
             }
@@ -162,8 +182,17 @@ mod imp {
                 continue;
             }
             let Some(found) = crate::fsx::stat(&path) else { continue };
-            let name = Path::new(&path).file_name().map_or_else(|| path.clone(), |n| n.to_string_lossy().into_owned());
-            items.push(Entry { name, path: Some(path), dir: found.dir, size: found.size, modified: *opened, attrs: found.attrs });
+            let name = Path::new(&path)
+                .file_name()
+                .map_or_else(|| path.clone(), |n| n.to_string_lossy().into_owned());
+            items.push(Entry {
+                name,
+                path: Some(path),
+                dir: found.dir,
+                size: found.size,
+                modified: *opened,
+                attrs: found.attrs,
+            });
         }
         items
     }
@@ -236,6 +265,10 @@ mod tests {
         for item in items.iter().take(10) {
             println!("{} {} {}", item.modified, item.dir, item.path.as_deref().unwrap_or(""));
         }
-        assert!(items.iter().all(|i| i.path.as_ref().is_some_and(|p| Path::new(p).exists())));
+        assert!(
+            items
+                .iter()
+                .all(|i| i.path.as_ref().is_some_and(|p| Path::new(p).exists()))
+        );
     }
 }

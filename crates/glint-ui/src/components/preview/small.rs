@@ -29,10 +29,10 @@ use crate::kit::prelude::*;
 use crate::{t, theme};
 use glint_model::entries::FileEntry;
 use glint_model::format::{format_date, format_full_date};
+use glint_model::small_kinds::SmallKind;
 #[cfg(test)]
 use glint_model::small_kinds::small_kind_of;
-use glint_model::small_kinds::SmallKind;
-use gpui_kit::{list, Image, ImageFormat, ImageSource, ListAlignment, ListState, ObjectFit, StyledImage as _, Task};
+use gpui_kit::{Image, ImageFormat, ImageSource, ListAlignment, ListState, ObjectFit, StyledImage as _, Task, list};
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -300,17 +300,18 @@ impl When {
         };
         let year = i64::from(year);
         if value.as_bytes().get(8) == Some(&b'T')
-            && let (Some(hour), Some(minute), Some(second)) = (digits(9..11), digits(11..13), digits(13..15)) {
-                return When::Moment {
-                    year,
-                    month,
-                    day,
-                    hour,
-                    minute,
-                    second,
-                    utc: value.as_bytes().get(15) == Some(&b'Z'),
-                };
-            }
+            && let (Some(hour), Some(minute), Some(second)) = (digits(9..11), digits(11..13), digits(13..15))
+        {
+            return When::Moment {
+                year,
+                month,
+                day,
+                hour,
+                minute,
+                second,
+                utc: value.as_bytes().get(15) == Some(&b'Z'),
+            };
+        }
         When::Day { year, month, day }
     }
 
@@ -643,10 +644,11 @@ impl SmallPreview {
                 let mut found = None;
                 for name in DESIGN_PICTURES {
                     if let Ok(path) = extract(&format!("{}\\{name}", entry.path)).await
-                        && std::path::Path::new(&path).is_file() {
-                            found = Some(PathBuf::from(path));
-                            break;
-                        }
+                        && std::path::Path::new(&path).is_file()
+                    {
+                        found = Some(PathBuf::from(path));
+                        break;
+                    }
                 }
                 found.map(Loaded::Picture).ok_or(Problem::NoPicture)
             } else {
@@ -656,8 +658,7 @@ impl SmallPreview {
                     .spawn(async move { read_small(kind, &path, size) })
                     .await
             };
-            this.update_in(cx, |this, _window, cx| this.loaded(result, cx))
-                .ok();
+            this.update_in(cx, |this, _window, cx| this.loaded(result, cx)).ok();
         }));
     }
 
@@ -973,7 +974,7 @@ impl Render for SmallPreview {
 mod tests {
     use super::*;
     use crate::components::preview::sources;
-    use crate::components::preview::tests::{bmp, Fake};
+    use crate::components::preview::tests::{Fake, bmp};
     use crate::explorer::fake::file;
     use crate::testing;
     use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
@@ -1026,10 +1027,12 @@ mod tests {
                 (Label::Note, "سطر أول\nسطر ثانمتابعة".to_string()),
             ]
         );
-        assert!(first
-            .photo
-            .as_ref()
-            .is_some_and(|p| p.starts_with(&[0x89, b'P', b'N', b'G'])));
+        assert!(
+            first
+                .photo
+                .as_ref()
+                .is_some_and(|p| p.starts_with(&[0x89, b'P', b'N', b'G']))
+        );
         assert_eq!(cards[1].name, "Second Person");
         assert_eq!(cards[1].rows[0], (Label::Website, "https://example.com".to_string()));
         assert_eq!(cards[1].rows[1], (Label::Birthday, "19900101".to_string()));

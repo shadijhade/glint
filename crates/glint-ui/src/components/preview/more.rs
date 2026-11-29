@@ -4,10 +4,10 @@
 //! the id they carry ([`pick`]): the owner that opened the menu is the one that hears the choice, so nothing
 //! here goes through the menus' host.
 
-use crate::components::menus::{visible_items, Entry, MenuView, MenuViewEvent, Node, Run, Task};
+use crate::components::menus::{Entry, MenuView, MenuViewEvent, Node, Run, Task, visible_items};
 use crate::components::preview::cover;
 use crate::kit::prelude::*;
-use gpui_kit::{anchored, deferred, Anchor, Subscription};
+use gpui_kit::{Anchor, Subscription, anchored, deferred};
 
 /// The opener of the rows made here: no host matches on it, the owner of the menu reads the id.
 const OWNER: &str = "preview";

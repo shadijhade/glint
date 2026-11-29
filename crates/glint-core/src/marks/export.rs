@@ -1,15 +1,15 @@
 //! Export marks…: everything marked below a folder into one file, Glint's JSON Lines or an
 //! `XYplorerTag.dat` that XYplorer's `tagload` merges.
 
-use super::{find, real, Sidecars, World};
+use super::{Sidecars, World, find, real};
 use crate::fsx::blocking;
-use glint_model::marks::lines::{write_export, Export, Line};
+use glint_model::marks::lines::{Export, Line, write_export};
 use glint_model::marks::xyplorer::{self, XyItem};
-use glint_model::marks::{default_labels, label_of, Label, Marks, BESIDE_NAME, MAX_LABELS};
+use glint_model::marks::{BESIDE_NAME, Label, MAX_LABELS, Marks, default_labels, label_of};
 use rayon::prelude::*;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 /// The format an export is written in.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -51,7 +51,11 @@ pub fn rest_under(folder: &str, path: &str) -> Option<String> {
             return None;
         }
     }
-    Some(rest.map(|c| c.as_os_str().to_string_lossy().into_owned()).collect::<Vec<_>>().join("\\"))
+    Some(
+        rest.map(|c| c.as_os_str().to_string_lossy().into_owned())
+            .collect::<Vec<_>>()
+            .join("\\"),
+    )
 }
 
 /// `rest` written from a folder `lead` above the one exported.
@@ -110,11 +114,17 @@ fn export_in(
 ) -> Result<u64, String> {
     let name = Path::new(to).file_name().map(|n| n.to_string_lossy().to_lowercase());
     if name.as_deref() == Some("tag.dat") {
-        return Err("Glint never writes XYplorer's own tag.dat: choose another name, and load it there with tagload".into());
+        return Err(
+            "Glint never writes XYplorer's own tag.dat: choose another name, and load it there with tagload".into(),
+        );
     }
     // A drive's root keeps its separator: `C:` alone is the drive's current folder.
     let trimmed = root.trim_end_matches(['\\', '/']);
-    let root = if trimmed.ends_with(':') { format!("{trimmed}\\") } else { trimmed.to_string() };
+    let root = if trimmed.ends_with(':') {
+        format!("{trimmed}\\")
+    } else {
+        trimmed.to_string()
+    };
     // The paths are written from the folder the file is in (as XYplorer's storage 3 is, and as Import marks… reads
     // them back): the file goes in the folder exported, or in one above it.
     let lead = Path::new(to)
@@ -122,8 +132,12 @@ fn export_in(
         .filter(|base| !base.as_os_str().is_empty())
         .and_then(|base| rest_under(&base.to_string_lossy(), &root));
     let Some(lead) = lead else {
-        let name = Path::new(&root).file_name().map_or_else(|| root.clone(), |n| n.to_string_lossy().into_owned());
-        return Err(format!("Keep the file in “{name}” or a folder above it: the paths in it are written from where it is"));
+        let name = Path::new(&root)
+            .file_name()
+            .map_or_else(|| root.clone(), |n| n.to_string_lossy().into_owned());
+        return Err(format!(
+            "Keep the file in “{name}” or a folder above it: the paths in it are written from where it is"
+        ));
     };
     let stopped = || stop.load(Ordering::Relaxed);
     if stopped() {
@@ -139,7 +153,12 @@ fn export_in(
             if stopped() {
                 return None;
             }
-            let rel = p.strip_prefix(&root).ok()?.components().map(|c| c.as_os_str().to_string_lossy()).collect::<Vec<_>>();
+            let rel = p
+                .strip_prefix(&root)
+                .ok()?
+                .components()
+                .map(|c| c.as_os_str().to_string_lossy())
+                .collect::<Vec<_>>();
             let marks = find(&p.to_string_lossy(), w, &sidecars).0;
             (!marks.is_empty()).then(|| (with_lead(&lead, &rel.join("\\")), marks))
         })
@@ -152,7 +171,9 @@ fn export_in(
     if !w.ledger_empty() {
         for line in w.ledger().lines() {
             let path = line.name.replace('/', "\\");
-            let Some(rest) = rest_under(&root, &path).filter(|rest| !rest.is_empty()) else { continue };
+            let Some(rest) = rest_under(&root, &path).filter(|rest| !rest.is_empty()) else {
+                continue;
+            };
             if !line.marks.is_empty() && std::fs::symlink_metadata(&path).is_err() {
                 found.push((with_lead(&lead, &rest), glint_model::marks::tidy(&line.marks)));
             }
@@ -166,8 +187,19 @@ fn export_in(
 
     let bytes = match format {
         Format::Glint => {
-            let lines = found.into_iter().map(|(name, marks)| Line { name, marks, ..Line::default() }).collect();
-            write_export(&Export { labels: labels.to_vec(), lines }).into_bytes()
+            let lines = found
+                .into_iter()
+                .map(|(name, marks)| Line {
+                    name,
+                    marks,
+                    ..Line::default()
+                })
+                .collect();
+            write_export(&Export {
+                labels: labels.to_vec(),
+                lines,
+            })
+            .into_bytes()
         }
         Format::Xyplorer => {
             // A label the list lacks is added at its end, gray, up to MAX_LABELS (32): what Glint's own readers
@@ -179,7 +211,11 @@ fn export_in(
                     let label = marks.label.as_deref().map_or(0, |name| match label_of(&list, name) {
                         Some((i, _)) => i + 1,
                         None if list.len() < MAX_LABELS && !name.trim().is_empty() => {
-                            list.push(Label { name: name.trim().to_string(), color: XY_GRAY, was: Vec::new() });
+                            list.push(Label {
+                                name: name.trim().to_string(),
+                                color: XY_GRAY,
+                                was: Vec::new(),
+                            });
                             list.len()
                         }
                         None => 0,
@@ -203,7 +239,10 @@ fn export_in(
 /// Writes `bytes` whole or not at all: to a temporary file beside `to` that then takes its name.
 fn put(to: &str, bytes: &[u8], stop: &AtomicBool) -> Result<(), String> {
     let to = Path::new(to);
-    let tmp = to.with_file_name(format!("{}.glint-tmp", to.file_name().unwrap_or_default().to_string_lossy()));
+    let tmp = to.with_file_name(format!(
+        "{}.glint-tmp",
+        to.file_name().unwrap_or_default().to_string_lossy()
+    ));
     let done = std::fs::write(&tmp, bytes).map_err(|e| e.to_string()).and_then(|()| {
         if stop.load(Ordering::Relaxed) {
             return Err("Stopped".to_string());
@@ -223,12 +262,16 @@ mod tests {
     use crate::marks::{caps, streams, work};
     use glint_model::marks::lines::read_export;
     use glint_model::marks::{Change, Why};
-    use std::sync::atomic::AtomicUsize;
     use std::sync::Mutex;
+    use std::sync::atomic::AtomicUsize;
 
     fn folder() -> PathBuf {
         static N: AtomicUsize = AtomicUsize::new(0);
-        let d = std::env::temp_dir().join(format!("glint-export-{}-{}", std::process::id(), N.fetch_add(1, Ordering::Relaxed)));
+        let d = std::env::temp_dir().join(format!(
+            "glint-export-{}-{}",
+            std::process::id(),
+            N.fetch_add(1, Ordering::Relaxed)
+        ));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
         d
@@ -243,7 +286,12 @@ mod tests {
     }
 
     fn world<'a>(ledger: &'a Mutex<Ledger>) -> World<'a> {
-        World { streams: &none, ledger, empty: None, now: 1_000 }
+        World {
+            streams: &none,
+            ledger,
+            empty: None,
+            now: 1_000,
+        }
     }
 
     fn file(dir: &Path, rel: &str) -> String {
@@ -273,11 +321,21 @@ mod tests {
     }
 
     fn run(root: &Path, to: &Path, format: Format, labels: &[Label], w: &World) -> Result<u64, String> {
-        export_in(&root.to_string_lossy(), &to.to_string_lossy(), format, labels, &AtomicBool::new(false), w)
+        export_in(
+            &root.to_string_lossy(),
+            &to.to_string_lossy(),
+            format,
+            labels,
+            &AtomicBool::new(false),
+            w,
+        )
     }
 
     fn two_labels() -> Vec<Label> {
-        default_labels().into_iter().filter(|l| l.name == "Red" || l.name == "Blue").collect()
+        default_labels()
+            .into_iter()
+            .filter(|l| l.name == "Red" || l.name == "Blue")
+            .collect()
     }
 
     #[test]
@@ -292,7 +350,11 @@ mod tests {
             ("sub\\deep\\c.txt", marks("", &[], Some("just words"))),
         ];
         for (rel, m) in &items {
-            let path = if *rel == "sub" { dir(&root, rel) } else { file(&root, rel) };
+            let path = if *rel == "sub" {
+                dir(&root, rel)
+            } else {
+                file(&root, rel)
+            };
             mark(&w, &path, m.clone());
         }
         file(&root, "unmarked.txt");
@@ -376,7 +438,10 @@ mod tests {
             let to = root.join("e.jsonl");
             assert_eq!(run(&root, &to, Format::Glint, &two_labels(), &w), Ok(1));
             let read = read_export(&std::fs::read_to_string(&to).unwrap()).unwrap();
-            assert_eq!(read.lines.iter().map(|l| l.name.as_str()).collect::<Vec<_>>(), ["inside.txt"]);
+            assert_eq!(
+                read.lines.iter().map(|l| l.name.as_str()).collect::<Vec<_>>(),
+                ["inside.txt"]
+            );
             // A junction is removed as a folder, which leaves its target alone.
             let _ = std::fs::remove_dir(&link);
         }
@@ -393,7 +458,14 @@ mod tests {
         mark(&w, &file(&root, "a.txt"), marks("Red", &[], None));
         let stop = AtomicBool::new(true);
         let to = root.join("e.jsonl");
-        let got = export_in(&root.to_string_lossy(), &to.to_string_lossy(), Format::Glint, &[], &stop, &w);
+        let got = export_in(
+            &root.to_string_lossy(),
+            &to.to_string_lossy(),
+            Format::Glint,
+            &[],
+            &stop,
+            &w,
+        );
         assert_eq!(got, Err("Stopped".to_string()));
         assert!(!to.exists() && !root.join("e.jsonl.glint-tmp").exists());
         assert_eq!(std::fs::read_dir(&out).unwrap().flatten().count(), 0);
@@ -411,7 +483,10 @@ mod tests {
         let got = run(&root, &to, Format::Xyplorer, &two_labels(), &w);
         assert_eq!(
             got,
-            Err("Glint never writes XYplorer's own tag.dat: choose another name, and load it there with tagload".to_string())
+            Err(
+                "Glint never writes XYplorer's own tag.dat: choose another name, and load it there with tagload"
+                    .to_string()
+            )
         );
         assert_eq!(std::fs::read_dir(&out).unwrap().flatten().count(), 0);
         let _ = std::fs::remove_dir_all(&root);
@@ -430,7 +505,10 @@ mod tests {
         let to = top.join("e.jsonl");
         assert_eq!(run(&root, &to, Format::Glint, &two_labels(), &w), Ok(2));
         let read = read_export(&std::fs::read_to_string(&to).unwrap()).unwrap();
-        assert_eq!(read.lines.iter().map(|l| l.name.as_str()).collect::<Vec<_>>(), ["Photos\\d\\a.txt", "Photos\\gone.txt"]);
+        assert_eq!(
+            read.lines.iter().map(|l| l.name.as_str()).collect::<Vec<_>>(),
+            ["Photos\\d\\a.txt", "Photos\\gone.txt"]
+        );
         // Beside the folder, not above it: refused, in words that name the folder, and nothing written.
         let beside = out.join("e.jsonl");
         let got = run(&root, &beside, Format::Xyplorer, &two_labels(), &w);
@@ -469,12 +547,18 @@ mod tests {
         let to = root.join("e.jsonl");
         assert_eq!(run(&root, &to, Format::Glint, &two_labels(), &w), Ok(1));
         let read = read_export(&std::fs::read_to_string(&to).unwrap()).unwrap();
-        assert_eq!((read.lines[0].name.as_str(), &read.lines[0].marks), ("ملفات\\تقرير.txt", &m));
+        assert_eq!(
+            (read.lines[0].name.as_str(), &read.lines[0].marks),
+            ("ملفات\\تقرير.txt", &m)
+        );
         let to = root.join("XYplorerTag.dat");
         assert_eq!(run(&root, &to, Format::Xyplorer, &two_labels(), &w), Ok(1));
         let xy = xyplorer::read(&std::fs::read(&to).unwrap()).unwrap();
         let item = &xy.items[0];
-        assert_eq!((item.path.as_str(), item.label, item.tags.clone()), ("ملفات\\تقرير.txt", 1, vec!["وسم".to_string()]));
+        assert_eq!(
+            (item.path.as_str(), item.label, item.tags.clone()),
+            ("ملفات\\تقرير.txt", 1, vec!["وسم".to_string()])
+        );
         assert_eq!(item.comment, "تعليق¶سطر ثان");
         let _ = std::fs::remove_dir_all(&root);
         let _ = std::fs::remove_dir_all(&out);
@@ -488,7 +572,12 @@ mod tests {
         let w = world(&l);
         for d in 0..100 {
             let items: Vec<(String, Change)> = (0..100)
-                .map(|f| (file(&root, &format!("d{d}\\f{f}.txt")), Change::Put(marks("Red", &["t"], Some("c")))))
+                .map(|f| {
+                    (
+                        file(&root, &format!("d{d}\\f{f}.txt")),
+                        Change::Put(marks("Red", &["t"], Some("c"))),
+                    )
+                })
                 .collect();
             work(items, &w);
         }

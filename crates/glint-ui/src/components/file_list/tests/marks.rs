@@ -2,12 +2,12 @@
 
 use super::super::cells::{chips_fit, describe_marked, first_line, row_marks};
 use super::*;
-use crate::components::row_facts::{self, fake, MediaCells};
+use crate::components::row_facts::{self, MediaCells, fake};
 use crate::dialogs::tags::{self};
 use crate::{state, theme};
 use glint_model::marks::Marks;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 /// A marks backend that answers once it is let: until then every row's marks are unread.
 struct Gate {
@@ -102,7 +102,10 @@ fn a_labeled_row_has_a_wash_and_an_unlabeled_or_unread_one_has_none(cx: &mut Tes
         cx,
         &small_disk(),
         "C:\\x",
-        &[(ALPHA, marks(Some("Red"), &[], None)), (BETA, marks(None, &["Work"], None))],
+        &[
+            (ALPHA, marks(Some("Red"), &[], None)),
+            (BETA, marks(None, &["Work"], None)),
+        ],
     );
     // Nothing is read yet: no row has a wash, not even a faint one.
     ui.frame();
@@ -164,16 +167,28 @@ fn a_row_with_a_comment_has_the_note_mark_named_comment_and_the_comment_is_what_
     ui.visual.update(|window, _| {
         let note = window.find(("file-list-note", 1usize));
         assert_eq!(note.label(), Some("Comment"));
-        assert_eq!(note.description(), Some("first\nsecond"), "the whole comment, lines kept");
+        assert_eq!(
+            note.description(),
+            Some("first\nsecond"),
+            "the whole comment, lines kept"
+        );
     });
     assert!(!has(&mut ui, ("file-list-note", 2usize)));
-    assert!(!has(&mut ui, ("file-row-wash", 1usize)), "a comment alone washes nothing");
+    assert!(
+        !has(&mut ui, ("file-row-wash", 1usize)),
+        "a comment alone washes nothing"
+    );
 }
 
 #[gpui_kit::test]
 fn a_016_file_with_the_tags_work_and_red_is_washed_as_red_and_draws_one_dot(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let (mut ui, gate) = open_marked(cx, &small_disk(), "C:\\x", &[(ALPHA, marks(None, &["Work", "Red"], None))]);
+    let (mut ui, gate) = open_marked(
+        cx,
+        &small_disk(),
+        "C:\\x",
+        &[(ALPHA, marks(None, &["Work", "Red"], None))],
+    );
     gate.store(true, Ordering::SeqCst);
     until(&mut ui, "the wash", |ui| has(ui, ("file-row-wash", 1usize)));
     ui.visual.update(|window, _| {
@@ -206,9 +221,16 @@ fn the_label_tags_and_comment_columns_say_the_label_the_chips_that_fit_and_the_f
         let comment = window.find(("file-list-comment", 1usize));
         assert_eq!(comment.label(), Some("first"));
         assert_eq!(comment.description(), Some("first\nsecond\nthird"));
-        assert!(window.try_find(("file-list-label", 2usize)).is_none(), "no label, an empty cell");
+        assert!(
+            window.try_find(("file-list-label", 2usize)).is_none(),
+            "no label, an empty cell"
+        );
         // Three short tags are three chips and nothing more.
-        let chips = |row: usize| (0..16).filter(|&n| window.try_find(("file-list-tag-chip", row * 16 + n)).is_some()).count();
+        let chips = |row: usize| {
+            (0..16)
+                .filter(|&n| window.try_find(("file-list-tag-chip", row * 16 + n)).is_some())
+                .count()
+        };
         assert_eq!(chips(3), 3);
         assert!(window.try_find(("file-list-tag-more", 3usize)).is_none());
         // Twelve are as many as fit, then "+N" for the rest.
@@ -219,7 +241,10 @@ fn the_label_tags_and_comment_columns_say_the_label_the_chips_that_fit_and_the_f
         let more = format!("+{}", 12 - fit);
         assert_eq!(window.find(("file-list-tag-more", 2usize)).label(), Some(more.as_str()));
         let tags = window.find(("file-list-tags-cell", 2usize));
-        assert!(tags.label().is_some_and(|label| label.starts_with("Tags: tag01, tag02")));
+        assert!(
+            tags.label()
+                .is_some_and(|label| label.starts_with("Tags: tag01, tag02"))
+        );
     });
 }
 
@@ -264,10 +289,21 @@ fn a_row_is_described_with_its_label_tags_and_comment_and_nothing_more_without_t
     gate.store(true, Ordering::SeqCst);
     until(&mut ui, "the wash", |ui| has(ui, ("file-row-wash", 1usize)));
     ui.visual.update(|window, _| {
-        let said = window.find(("file-row", 1usize)).description().unwrap_or_default().to_string();
+        let said = window
+            .find(("file-row", 1usize))
+            .description()
+            .unwrap_or_default()
+            .to_string();
         assert!(said.ends_with(", label Red, tags Work, Home, comment: first"), "{said}");
-        let plain = window.find(("file-row", 2usize)).description().unwrap_or_default().to_string();
-        assert!(!plain.contains("label") && !plain.contains("tags") && !plain.contains("comment"), "{plain}");
+        let plain = window
+            .find(("file-row", 2usize))
+            .description()
+            .unwrap_or_default()
+            .to_string();
+        assert!(
+            !plain.contains("label") && !plain.contains("tags") && !plain.contains("comment"),
+            "{plain}"
+        );
     });
     let txt = file("C:\\x", "a.txt", 1, 0);
     let words = ui.visual.update(|_, cx| {

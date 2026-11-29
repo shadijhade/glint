@@ -2,9 +2,9 @@
 //! number, every name (hard links included) as a link from a record to its parent folder, and the
 //! total size below every folder, kept current as changes come in.
 
-use crate::growth::{Growth, RecordHasher, ABSENT};
+use crate::growth::{ABSENT, Growth, RecordHasher};
 use crate::proto::{HIT_BY_COMMENT, HIT_BY_TAG};
-use crate::query::{fold, is_hidden, Excludes, Filters, NameMatcher};
+use crate::query::{Excludes, Filters, NameMatcher, fold, is_hidden};
 use rayon::prelude::*;
 use std::cmp::Reverse;
 use std::collections::{BinaryHeap, HashMap, HashSet};
@@ -185,9 +185,10 @@ pub fn parents_first(batch: Vec<(u32, Option<RecordState>)>) -> Vec<(u32, Option
             stack.push((i, true));
             for (parent, _) in batch[i].1.iter().flat_map(|s| s.names.iter()) {
                 if let Some(&j) = u32::try_from(split_ref(*parent).0).ok().and_then(|n| at.get(&n))
-                    && mark[j] == NEW {
-                        stack.push((j, false));
-                    }
+                    && mark[j] == NEW
+                {
+                    stack.push((j, false));
+                }
             }
         }
     }
@@ -573,9 +574,11 @@ impl Tree {
             let rec = self.recs.get(dir as usize).copied();
             // A record not in use yet may be a folder still to come; it keeps what's below it.
             if let Some(r) = rec
-                && r.used() && !r.dir() {
-                    return;
-                }
+                && r.used()
+                && !r.dir()
+            {
+                return;
+            }
             let (f, d) = self.desc_counts.get(&dir).copied().unwrap_or((0, 0));
             let nf = (f as i64 + d_files).clamp(0, u32::MAX as i64) as u32;
             let nd = (d as i64 + d_folders).clamp(0, u32::MAX as i64) as u32;
@@ -743,9 +746,12 @@ impl Tree {
     /// Whether record `n` has, for each group, one of its tags (any case).
     pub fn tagged(&self, n: u32, wanted: &[Vec<String>]) -> bool {
         let Some(marked) = self.marks.get(&n) else { return false };
-        wanted
-            .iter()
-            .all(|any| marked.tags.lines().any(|t| any.iter().any(|w| t.eq_ignore_ascii_case(w))))
+        wanted.iter().all(|any| {
+            marked
+                .tags
+                .lines()
+                .any(|t| any.iter().any(|w| t.eq_ignore_ascii_case(w)))
+        })
     }
 
     /// Every label in the index with how many items have it, most used first.
@@ -755,7 +761,10 @@ impl Tree {
 
     /// How many items have a comment.
     pub fn comments(&self) -> u64 {
-        self.marks.iter().filter(|&(&n, m)| !m.comment.is_empty() && self.in_use(n)).count() as u64
+        self.marks
+            .iter()
+            .filter(|&(&n, m)| !m.comment.is_empty() && self.in_use(n))
+            .count() as u64
     }
 
     fn in_use(&self, n: u32) -> bool {
@@ -807,14 +816,15 @@ impl Tree {
                 continue;
             }
             if let Some(parent) = self.recs.get_mut(link.parent as usize)
-                && parent.dir() {
-                    if rec.size() != 0 {
-                        parent.set_size(parent.size() + rec.size());
-                    }
-                    if link.rec >= FIRST_USER_RECORD {
-                        self.desc_counts.entry(link.parent).or_default().0 += 1;
-                    }
+                && parent.dir()
+            {
+                if rec.size() != 0 {
+                    parent.set_size(parent.size() + rec.size());
                 }
+                if link.rec >= FIRST_USER_RECORD {
+                    self.desc_counts.entry(link.parent).or_default().0 += 1;
+                }
+            }
         }
         // …then hands its total and counts to its parent, deepest folders first.
         let depths = self.depths();
@@ -917,7 +927,11 @@ impl Tree {
     }
 
     /// Path of folder `dir` below the root ("" for the root), if it hangs off the root.
-    pub fn dir_path<'c, S: std::hash::BuildHasher>(&self, dir: u32, cache: &'c mut HashMap<u32, String, S>) -> Option<&'c str> {
+    pub fn dir_path<'c, S: std::hash::BuildHasher>(
+        &self,
+        dir: u32,
+        cache: &'c mut HashMap<u32, String, S>,
+    ) -> Option<&'c str> {
         if !cache.contains_key(&dir) {
             let mut chain = Vec::new();
             let mut at = dir;
@@ -1276,7 +1290,10 @@ impl Tree {
     /// a newer key press): each chunk of names asks first, so a scan of millions of names ends within a chunk's
     /// time. What's found then is incomplete and goes unused.
     pub fn search_until(&self, search: &Search, gone: &(dyn Fn() -> bool + Sync)) -> Vec<u32> {
-        self.search_until_edits(search, gone).into_iter().map(|(id, _)| id).collect()
+        self.search_until_edits(search, gone)
+            .into_iter()
+            .map(|(id, _)| id)
+            .collect()
     }
 
     /// Like [`Tree::search_until`], returning `(link_id, edits)` so ranked search does not re-run fuzzy distance.
@@ -1303,7 +1320,10 @@ impl Tree {
                 if seen & 1023 == 0 && gone() {
                     return Vec::new();
                 }
-                if n < FIRST_USER_RECORD || !self.in_use(n) || !marks.accepts(&marked.label, &marked.tags, &marked.comment) {
+                if n < FIRST_USER_RECORD
+                    || !self.in_use(n)
+                    || !marks.accepts(&marked.label, &marked.tags, &marked.comment)
+                {
                     continue;
                 }
                 let rec = &self.recs[n as usize];
@@ -1356,7 +1376,9 @@ impl Tree {
                             chain.clear();
                             let mut at = link.parent;
                             while at != ROOT {
-                                let Some(up_rec) = self.recs.get(at as usize) else { break };
+                                let Some(up_rec) = self.recs.get(at as usize) else {
+                                    break;
+                                };
                                 if !up_rec.used() || up_rec.first_link == NONE || chain.len() >= MAX_DEPTH {
                                     break;
                                 }
@@ -1431,7 +1453,10 @@ impl Tree {
                             continue;
                         }
                         if has_marks
-                            && !self.marks.get(&link.rec).map_or(unmarked, |m| marks.accepts(&m.label, &m.tags, &m.comment))
+                            && !self
+                                .marks
+                                .get(&link.rec)
+                                .map_or(unmarked, |m| marks.accepts(&m.label, &m.tags, &m.comment))
                         {
                             continue;
                         }
@@ -1527,7 +1552,10 @@ impl Tree {
             let tags: Vec<String> = marked.label.lines().chain(marked.tags.lines()).map(fold).collect();
             let mut by = 0;
             let all = words.iter().all(|word| {
-                let (in_comment, in_tag) = (comment.contains(word.as_str()), tags.iter().any(|t| t.contains(word.as_str())));
+                let (in_comment, in_tag) = (
+                    comment.contains(word.as_str()),
+                    tags.iter().any(|t| t.contains(word.as_str())),
+                );
                 by |= if in_comment { HIT_BY_COMMENT } else { 0 } | if in_tag { HIT_BY_TAG } else { 0 };
                 in_comment || in_tag
             });
@@ -1535,7 +1563,9 @@ impl Tree {
                 continue;
             }
             for id in self.links_of(n) {
-                let Some(link) = self.links.get(id as usize).filter(|l| l.flags & LINK_USED != 0) else { continue };
+                let Some(link) = self.links.get(id as usize).filter(|l| l.flags & LINK_USED != 0) else {
+                    continue;
+                };
                 let name = &self.names[link.name as usize..link.name as usize + link.len as usize];
                 let folded = Tree::folded_in(&self.names, link);
                 if search.matcher.distance(name, folded).is_some() {
@@ -1543,8 +1573,13 @@ impl Tree {
                 }
                 if has_filters {
                     let rec = &self.recs[link.rec as usize];
-                    if !search.filters.accepts(name, folded, rec.dir(), rec.size(), (search.now - rec.modified) / 10_000_000)
-                        || !marks.accepts(&marked.label, &marked.tags, &marked.comment)
+                    if !search.filters.accepts(
+                        name,
+                        folded,
+                        rec.dir(),
+                        rec.size(),
+                        (search.now - rec.modified) / 10_000_000,
+                    ) || !marks.accepts(&marked.label, &marked.tags, &marked.comment)
                     {
                         continue;
                     }
@@ -1638,9 +1673,8 @@ impl Tree {
                         3
                     } else {
                         // A close match, not containing what was typed: behind every name that does.
-                        4 + known_edits.unwrap_or_else(|| {
-                            search.and_then(|s| s.matcher.distance(name, folded)).unwrap_or(3)
-                        })
+                        4 + known_edits
+                            .unwrap_or_else(|| search.and_then(|s| s.matcher.distance(name, folded)).unwrap_or(3))
                     };
                     // Cache (dir_path_len, in_system_folder) per parent folder: siblings share the exact same ancestor walk.
                     let (dir_len, is_system) = if link.parent == last_parent {
@@ -2173,14 +2207,26 @@ mod tests {
 
     fn marked_file(label: &str, tags: &str, comment: &str) -> RecordState {
         let opt = |s: &str| (!s.is_empty()).then(|| s.to_string());
-        RecordState { label: opt(label), tags: opt(tags), comment: opt(comment), ..file(1, &[(ROOT, "m.txt")]) }
+        RecordState {
+            label: opt(label),
+            tags: opt(tags),
+            comment: opt(comment),
+            ..file(1, &[(ROOT, "m.txt")])
+        }
     }
 
     #[test]
     fn a_records_marks_come_and_go_with_it() {
         let mut tree = sample();
         tree.set_record(50, &marked_file("Red", "a", ""));
-        assert_eq!(tree.marked(50), Some(&Marked { label: "Red".into(), tags: "a".into(), comment: "".into() }));
+        assert_eq!(
+            tree.marked(50),
+            Some(&Marked {
+                label: "Red".into(),
+                tags: "a".into(),
+                comment: "".into()
+            })
+        );
         tree.set_record(50, &marked_file("", "", ""));
         assert_eq!(tree.marked(50), None);
         tree.set_record(50, &marked_file("Red", "", "c"));
@@ -2198,8 +2244,14 @@ mod tests {
         assert!(tree.tagged(50, &[vec!["WORK".into()]]));
         assert!(tree.tagged(50, &[vec!["x".into(), "Home".into()], vec!["work".into()]]));
         assert!(!tree.tagged(51, &[vec!["home".into()]]) && !tree.tagged(22, &[vec!["work".into()]]));
-        assert_eq!(low(tree.tag_counts()), [("work".to_string(), 4), ("home".to_string(), 1)]);
-        assert_eq!(low(tree.label_counts()), [("red".to_string(), 2), ("blue".to_string(), 1)]);
+        assert_eq!(
+            low(tree.tag_counts()),
+            [("work".to_string(), 4), ("home".to_string(), 1)]
+        );
+        assert_eq!(
+            low(tree.label_counts()),
+            [("red".to_string(), 2), ("blue".to_string(), 1)]
+        );
         assert_eq!(tree.comments(), 2);
         // Alike in any case is one, shown as first met (within one record, in its order).
         tree.remove_record(51);
@@ -2214,19 +2266,51 @@ mod tests {
     #[test]
     fn a_far_record_keeps_what_was_read_for_it() {
         let mut tree = sample();
-        tree.set_marks(50, Marked { label: "L".into(), tags: "old".into(), comment: "read".into() });
-        tree.set_record(50, &RecordState { far: true, ..marked_file("", "new", "") });
-        assert_eq!(tree.marked(50), Some(&Marked { label: "L".into(), tags: "new".into(), comment: "read".into() }));
+        tree.set_marks(
+            50,
+            Marked {
+                label: "L".into(),
+                tags: "old".into(),
+                comment: "read".into(),
+            },
+        );
+        tree.set_record(
+            50,
+            &RecordState {
+                far: true,
+                ..marked_file("", "new", "")
+            },
+        );
+        assert_eq!(
+            tree.marked(50),
+            Some(&Marked {
+                label: "L".into(),
+                tags: "new".into(),
+                comment: "read".into()
+            })
+        );
         assert!(tree.far.contains(&50));
         tree.set_record(50, &marked_file("", "new", ""));
-        assert_eq!(tree.marked(50), Some(&Marked { tags: "new".into(), ..Default::default() }));
+        assert_eq!(
+            tree.marked(50),
+            Some(&Marked {
+                tags: "new".into(),
+                ..Default::default()
+            })
+        );
         assert!(!tree.far.contains(&50));
     }
 
     #[test]
     fn set_marks_with_nothing_removes_the_marks_and_the_far() {
         let mut tree = sample();
-        tree.set_record(50, &RecordState { far: true, ..marked_file("", "t", "") });
+        tree.set_record(
+            50,
+            &RecordState {
+                far: true,
+                ..marked_file("", "t", "")
+            },
+        );
         assert!(tree.far.contains(&50));
         tree.set_marks(50, Marked::default());
         assert_eq!(tree.marked(50), None);
@@ -2241,7 +2325,14 @@ mod tests {
         builder.comment(50, "note".into());
         builder.far(50);
         let tree = builder.tree;
-        assert_eq!(tree.marked(50), Some(&Marked { label: "".into(), tags: "a".into(), comment: "note".into() }));
+        assert_eq!(
+            tree.marked(50),
+            Some(&Marked {
+                label: "".into(),
+                tags: "a".into(),
+                comment: "note".into()
+            })
+        );
         assert!(tree.far.contains(&50));
     }
 
@@ -2439,22 +2530,38 @@ mod tests {
         // a.txt is labeled and tagged, b.pdf has a comment, and nothing else is marked.
         tree.set_record(
             22,
-            &RecordState { label: Some("Red".into()), tags: Some("work\nold".into()), ..file(KB, &[(21, "a.txt")]) },
+            &RecordState {
+                label: Some("Red".into()),
+                tags: Some("work\nold".into()),
+                ..file(KB, &[(21, "a.txt")])
+            },
         );
-        tree.set_record(24, &RecordState { comment: Some("LACP rate fast".into()), ..file(10 * KB, &[(23, "b.pdf")]) });
+        tree.set_record(
+            24,
+            &RecordState {
+                comment: Some("LACP rate fast".into()),
+                ..file(10 * KB, &[(23, "b.pdf")])
+            },
+        );
         let none = Vec::<String>::new();
         assert_eq!(find(&tree, "label:red", ROOT, false, &[]), [r"Users\me\a.txt"]);
         assert_eq!(find(&tree, "tag:WORK", ROOT, false, &[]), [r"Users\me\a.txt"]);
         // A label answers to tag: too, so tag:red finds what it found in 0.16.
         assert_eq!(find(&tree, "tag:red", ROOT, false, &[]), [r"Users\me\a.txt"]);
         assert_eq!(find(&tree, "comment:lacp", ROOT, false, &[]), [r"Users\me\docs\b.pdf"]);
-        assert_eq!(find(&tree, "has:mark", ROOT, false, &[]), [r"Users\me\a.txt", r"Users\me\docs\b.pdf"]);
+        assert_eq!(
+            find(&tree, "has:mark", ROOT, false, &[]),
+            [r"Users\me\a.txt", r"Users\me\docs\b.pdf"]
+        );
         assert_eq!(find(&tree, "label:blue", ROOT, false, &[]), none);
         // Not: what has no marks at all is wanted too.
         assert_eq!(find(&tree, "!has:mark file:", ROOT, false, &[]), [r"Data\big.bin"]);
         assert_eq!(find(&tree, "!tag:old pdf", ROOT, false, &[]), [r"Users\me\docs\b.pdf"]);
         // Beside a name and another filter.
-        assert_eq!(find(&tree, "a label:red ext:txt", ROOT, false, &[]), [r"Users\me\a.txt"]);
+        assert_eq!(
+            find(&tree, "a label:red ext:txt", ROOT, false, &[]),
+            [r"Users\me\a.txt"]
+        );
         assert_eq!(find(&tree, "b label:red", ROOT, false, &[]), none);
         // Marks that go take the item out of the answer.
         tree.set_record(22, &file(KB, &[(21, "a.txt")]));
@@ -3304,7 +3411,9 @@ mod tests {
                 differ += usize::from(with != without);
                 past += usize::from(near.passes_checks(name.as_bytes(), folded));
             }
-            println!("{query:>16}: as typed {exact} in {exact_ms:.1} ms, close {close} in {close_ms:.1} ms ({kept} kept, {differ} differ, {past} past the checks)");
+            println!(
+                "{query:>16}: as typed {exact} in {exact_ms:.1} ms, close {close} in {close_ms:.1} ms ({kept} kept, {differ} differ, {past} past the checks)"
+            );
             assert_eq!(differ, 0);
         }
     }
@@ -3323,9 +3432,9 @@ mod tests {
         use std::fmt::Write as _;
         use windows::Win32::Foundation::FILETIME;
         use windows::Win32::System::Threading::{
-            GetCurrentProcess, GetProcessTimes, ProcessPowerThrottling, SetProcessAffinityMask, SetProcessInformation,
-            PROCESS_POWER_THROTTLING_CURRENT_VERSION, PROCESS_POWER_THROTTLING_EXECUTION_SPEED,
-            PROCESS_POWER_THROTTLING_STATE,
+            GetCurrentProcess, GetProcessTimes, PROCESS_POWER_THROTTLING_CURRENT_VERSION,
+            PROCESS_POWER_THROTTLING_EXECUTION_SPEED, PROCESS_POWER_THROTTLING_STATE, ProcessPowerThrottling,
+            SetProcessAffinityMask, SetProcessInformation,
         };
         let Ok(file) = std::env::var("NAMES") else { return };
         let env = |key: &str| std::env::var(key).ok().filter(|v| !v.is_empty());
@@ -3669,12 +3778,26 @@ mod tests {
     }
 
     /// What `search_marks` finds for `query`'s names and filters and these `words`: each path with how it was found.
-    fn found_by_marks(tree: &Tree, query: &str, words: &[&str], scope: u32, hidden: bool, excl: &[&str]) -> Vec<(String, u8)> {
+    fn found_by_marks(
+        tree: &Tree,
+        query: &str,
+        words: &[&str],
+        scope: u32,
+        hidden: bool,
+        excl: &[&str],
+    ) -> Vec<(String, u8)> {
         let (names, filters) = crate::query::parse(query).unwrap();
         let matcher = NameMatcher::from_terms(names);
         let excludes = Excludes::new(&excl.iter().map(|e| e.to_string()).collect::<Vec<_>>());
         let words: Vec<String> = words.iter().map(|w| fold(w)).collect();
-        let search = Search { matcher: &matcher, filters: &filters, now: 134_116_992_000_000_000, scope, hidden, excludes: &excludes };
+        let search = Search {
+            matcher: &matcher,
+            filters: &filters,
+            now: 134_116_992_000_000_000,
+            scope,
+            hidden,
+            excludes: &excludes,
+        };
         let mut cache = HashMap::new();
         tree.search_marks(&search, &words, &|| false)
             .into_iter()
@@ -3683,7 +3806,11 @@ mod tests {
     }
 
     fn marks_of(label: &str, tags: &str, comment: &str) -> Marked {
-        Marked { label: label.into(), tags: tags.into(), comment: comment.into() }
+        Marked {
+            label: label.into(),
+            tags: tags.into(),
+            comment: comment.into(),
+        }
     }
 
     #[test]
@@ -3699,10 +3826,16 @@ mod tests {
         assert_eq!(find(&["ACP", "FAST"]), one(r"Users\me\a.txt", HIT_BY_COMMENT));
         assert_eq!(find(&["work"]), one(r"Users\me\docs\b.pdf", HIT_BY_TAG));
         assert_eq!(find(&["plan"]), one(r"Data\big.bin", HIT_BY_TAG));
-        assert_eq!(find(&["net", "slow"]), one(r"Users\me\docs\b.pdf", HIT_BY_COMMENT | HIT_BY_TAG));
+        assert_eq!(
+            find(&["net", "slow"]),
+            one(r"Users\me\docs\b.pdf", HIT_BY_COMMENT | HIT_BY_TAG)
+        );
         assert_eq!(find(&["lacp", "work"]), vec![]);
         assert_eq!(find(&["nothing"]), vec![]);
-        assert_eq!(find(&["شبكة"]), one(r"Users\me\docs\.hidden\c.pdf", HIT_BY_COMMENT | HIT_BY_TAG));
+        assert_eq!(
+            find(&["شبكة"]),
+            one(r"Users\me\docs\.hidden\c.pdf", HIT_BY_COMMENT | HIT_BY_TAG)
+        );
         assert_eq!(find(&["منزل"]), one(r"Users\me\docs\.hidden\c.pdf", HIT_BY_TAG));
     }
 
@@ -3712,9 +3845,17 @@ mod tests {
         tree.set_marks(22, marks_of("", "", "a note"));
         tree.set_marks(24, marks_of("", "", "a note"));
         let by_a = found_by_marks(&tree, "a", &["a"], ROOT, true, &[]);
-        assert_eq!(by_a, vec![(r"Users\me\docs\b.pdf".to_string(), HIT_BY_COMMENT)], "a.txt is the name search's");
+        assert_eq!(
+            by_a,
+            vec![(r"Users\me\docs\b.pdf".to_string(), HIT_BY_COMMENT)],
+            "a.txt is the name search's"
+        );
         let both = found_by_marks(&tree, "pdf", &["note"], ROOT, true, &[]);
-        assert_eq!(both, vec![(r"Users\me\a.txt".to_string(), HIT_BY_COMMENT)], "b.pdf is the name search's");
+        assert_eq!(
+            both,
+            vec![(r"Users\me\a.txt".to_string(), HIT_BY_COMMENT)],
+            "b.pdf is the name search's"
+        );
         assert_eq!(found_by_marks(&tree, "a", &[], ROOT, true, &[]), vec![]);
     }
 
@@ -3725,22 +3866,48 @@ mod tests {
         tree.set_marks(24, marks_of("Blue", "", "kw"));
         tree.set_marks(26, marks_of("Red", "", "kw"));
         fn paths(tree: &Tree, query: &str, scope: u32, hidden: bool, excl: &[&str]) -> Vec<String> {
-            found_by_marks(tree, query, &["kw"], scope, hidden, excl).into_iter().map(|(p, _)| p).collect()
+            found_by_marks(tree, query, &["kw"], scope, hidden, excl)
+                .into_iter()
+                .map(|(p, _)| p)
+                .collect()
         }
         assert_eq!(paths(&tree, "zzq", ROOT, true, &[]).len(), 3);
-        assert_eq!(paths(&tree, "zzq", 23, true, &[]), [r"Users\me\docs\b.pdf", r"Users\me\docs\.hidden\c.pdf"]);
-        assert_eq!(paths(&tree, "zzq", ROOT, false, &[]), [r"Users\me\a.txt", r"Users\me\docs\b.pdf"]);
+        assert_eq!(
+            paths(&tree, "zzq", 23, true, &[]),
+            [r"Users\me\docs\b.pdf", r"Users\me\docs\.hidden\c.pdf"]
+        );
+        assert_eq!(
+            paths(&tree, "zzq", ROOT, false, &[]),
+            [r"Users\me\a.txt", r"Users\me\docs\b.pdf"]
+        );
         assert_eq!(paths(&tree, "zzq", ROOT, true, &["docs"]), [r"Users\me\a.txt"]);
-        assert_eq!(paths(&tree, "zzq ext:pdf", ROOT, true, &[]), [r"Users\me\docs\b.pdf", r"Users\me\docs\.hidden\c.pdf"]);
-        assert_eq!(paths(&tree, "zzq label:red", ROOT, true, &[]), [r"Users\me\a.txt", r"Users\me\docs\.hidden\c.pdf"]);
+        assert_eq!(
+            paths(&tree, "zzq ext:pdf", ROOT, true, &[]),
+            [r"Users\me\docs\b.pdf", r"Users\me\docs\.hidden\c.pdf"]
+        );
+        assert_eq!(
+            paths(&tree, "zzq label:red", ROOT, true, &[]),
+            [r"Users\me\a.txt", r"Users\me\docs\.hidden\c.pdf"]
+        );
         tree.remove_record(22);
         assert_eq!(paths(&tree, "zzq", ROOT, true, &[]).len(), 2);
         // Two names (hard links): found by each in scope.
-        let twice = RecordState { comment: Some("kw".into()), ..file(1, &[(21, "x1.txt"), (23, "x2.txt")]) };
+        let twice = RecordState {
+            comment: Some("kw".into()),
+            ..file(1, &[(21, "x1.txt"), (23, "x2.txt")])
+        };
         tree.set_record(50, &twice);
         assert_eq!(paths(&tree, "zzq", ROOT, true, &[]).len(), 4);
-        assert_eq!(paths(&tree, "x1", ROOT, true, &[]).len(), 3, "x1.txt is the name search's");
+        assert_eq!(
+            paths(&tree, "x1", ROOT, true, &[]).len(),
+            3,
+            "x1.txt is the name search's"
+        );
         assert_eq!(paths(&tree, "zzq", 23, true, &[]).len(), 3);
-        assert_eq!(paths(&tree, "zzq", 21, true, &[]).len(), 4, "21 is me: both names are below it");
+        assert_eq!(
+            paths(&tree, "zzq", 21, true, &[]).len(),
+            4,
+            "21 is me: both names are below it"
+        );
     }
 }

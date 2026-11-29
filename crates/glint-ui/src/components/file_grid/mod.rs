@@ -81,10 +81,10 @@ use crate::kit::prelude::*;
 use crate::platform::dragdrop::{Answer, DropEffect, Under};
 use crate::{drops, i18n, state, t, theme};
 use glint_model::columns::DESCENDING;
-use glint_model::entries::{is_archive_file, is_archived, is_recycled, FileEntry, Sort, SortKey};
+use glint_model::entries::{FileEntry, Sort, SortKey, is_archive_file, is_archived, is_recycled};
 use glint_model::grid::{
-    grid_columns, grid_move, keep_place, marquee_hits, place_of, tile_layout, top_of, zoom_tiles, GridLayout,
-    Point as ContentPoint,
+    GridLayout, Point as ContentPoint, grid_columns, grid_move, keep_place, marquee_hits, place_of, tile_layout,
+    top_of, zoom_tiles,
 };
 use glint_model::paths::{droppable, is_gallery, is_recent, is_recycle_bin, is_remote_path};
 use std::cell::{Cell, RefCell};
@@ -708,10 +708,12 @@ impl FileGrid {
             last: None,
         });
         // Held near the top or bottom, the body scrolls, and what comes into view is covered too.
-        self.marquee_scroll = Some(cx.spawn(async move |this, cx| loop {
-            cx.background_executor().timer(MARQUEE_TICK).await;
-            if this.update(cx, |this, cx| this.marquee_scroll_tick(cx)).is_err() {
-                break;
+        self.marquee_scroll = Some(cx.spawn(async move |this, cx| {
+            loop {
+                cx.background_executor().timer(MARQUEE_TICK).await;
+                if this.update(cx, |this, cx| this.marquee_scroll_tick(cx)).is_err() {
+                    break;
+                }
             }
         }));
         self.sync_busy();
@@ -954,32 +956,33 @@ impl FileGrid {
 
         // The arrows, the pages, Home and End.
         if !modifiers.alt
-            && let Some(key) = keys::move_key(&keystroke.key, i18n::is_rtl()) {
-                let layout = self.layout_now();
-                let at = Self::focus_index(&rows, &selection);
-                let rows_on_screen = (f32::from(self.body.get().size.height) / layout.row_height.max(1.0)).floor();
-                // One row of tiles less than the screen holds (at least one).
-                let page = (rows_on_screen as usize).saturating_sub(1).max(1);
-                if let Some(to) = grid_move(key, at, rows.len(), layout.cols, page) {
-                    cx.stop_propagation();
-                    let Some(path) = rows.get(to).map(|entry| entry.path.clone()) else {
-                        return;
-                    };
-                    // Arrows select; with Shift they extend from the anchor; with Ctrl they only move the cursor.
-                    if modifiers.shift {
-                        self.explorer
-                            .update(cx, |explorer, cx| explorer.select_range(&rows, to, ctrl, cx));
-                    } else if ctrl {
-                        // Only the cursor moves (`updateTab({ focus })`); the view follows it when it is drawn.
-                        self.explorer
-                            .update(cx, |explorer, cx| explorer.set_focus(Some(&path), None, cx));
-                    } else {
-                        self.explorer
-                            .update(cx, |explorer, cx| explorer.select_only(Some(&path), cx));
-                    }
+            && let Some(key) = keys::move_key(&keystroke.key, i18n::is_rtl())
+        {
+            let layout = self.layout_now();
+            let at = Self::focus_index(&rows, &selection);
+            let rows_on_screen = (f32::from(self.body.get().size.height) / layout.row_height.max(1.0)).floor();
+            // One row of tiles less than the screen holds (at least one).
+            let page = (rows_on_screen as usize).saturating_sub(1).max(1);
+            if let Some(to) = grid_move(key, at, rows.len(), layout.cols, page) {
+                cx.stop_propagation();
+                let Some(path) = rows.get(to).map(|entry| entry.path.clone()) else {
+                    return;
+                };
+                // Arrows select; with Shift they extend from the anchor; with Ctrl they only move the cursor.
+                if modifiers.shift {
+                    self.explorer
+                        .update(cx, |explorer, cx| explorer.select_range(&rows, to, ctrl, cx));
+                } else if ctrl {
+                    // Only the cursor moves (`updateTab({ focus })`); the view follows it when it is drawn.
+                    self.explorer
+                        .update(cx, |explorer, cx| explorer.set_focus(Some(&path), None, cx));
+                } else {
+                    self.explorer
+                        .update(cx, |explorer, cx| explorer.select_only(Some(&path), cx));
                 }
-                return;
             }
+            return;
+        }
 
         match (keystroke.key.as_str(), ctrl, modifiers.alt) {
             // Ctrl+Space: the focused item in or out of the selection.
@@ -1017,10 +1020,11 @@ impl FileGrid {
                         .is_some() =>
             {
                 if let Some((path, scrub)) = self.scrub.current()
-                    && let Some(seconds) = scrub.read(cx).current_seconds() {
-                        cx.stop_propagation();
-                        cx.emit(FileGridEvent::CopyVideoFrame { path, seconds });
-                    }
+                    && let Some(seconds) = scrub.read(cx).current_seconds()
+                {
+                    cx.stop_propagation();
+                    cx.emit(FileGridEvent::CopyVideoFrame { path, seconds });
+                }
             }
             // Type-ahead: jump to the next name starting with what was typed; one letter repeated cycles.
             _ if !ctrl && !modifiers.alt => {
@@ -1306,10 +1310,11 @@ impl FileGrid {
                             .lego_hover
                             .as_mut()
                             .filter(|h| h.path.eq_ignore_ascii_case(&lookup_path))
-                            && hover.output != name {
-                                hover.output = name;
-                                cx.notify();
-                            }
+                            && hover.output != name
+                        {
+                            hover.output = name;
+                            cx.notify();
+                        }
                     });
                     self.lego_hover = Some(GridLegoHover {
                         path: target_path,
@@ -1384,10 +1389,11 @@ impl FileGrid {
             };
             if let Some(entry) = entry
                 && entry.path.eq_ignore_ascii_case(&lego_path)
-                    && let Some(fresh) = glint_model::file_lego::classify_drop(&paths, &entry.path, entry.dir) {
-                        cx.emit(FileGridEvent::FileLego(fresh));
-                        return;
-                    }
+                && let Some(fresh) = glint_model::file_lego::classify_drop(&paths, &entry.path, entry.dir)
+            {
+                cx.emit(FileGridEvent::FileLego(fresh));
+                return;
+            }
         }
         let Some((dest, _)) = self.drop_under(at, &paths, cx) else {
             return;
@@ -1677,18 +1683,19 @@ impl Render for FileGrid {
         // goes under the pointer, where the list had it (the first one the list showed, with no pointer: to the
         // top), as near as the grid's ends allow.
         if let Some((path, under)) = self.landing.take()
-            && let Some(at) = rows.position_of(&path) {
-                let row_top = (at / cols) as f32 * layout.row_height;
-                let shown_at = row_top - self.scroll_top();
-                if shown_at < 0.0 || shown_at + layout.row_height > body_height {
-                    let top = under.map_or(row_top, |y| row_top + layout.row_height / 2.0 - y);
-                    self.set_scroll_top(wanted_top(top));
-                }
-                // The zoom keeps what the pointer is on in view, not what the keyboard is on.
-                if under.is_some() {
-                    self.scrolled_to = focus.clone();
-                }
+            && let Some(at) = rows.position_of(&path)
+        {
+            let row_top = (at / cols) as f32 * layout.row_height;
+            let shown_at = row_top - self.scroll_top();
+            if shown_at < 0.0 || shown_at + layout.row_height > body_height {
+                let top = under.map_or(row_top, |y| row_top + layout.row_height / 2.0 - y);
+                self.set_scroll_top(wanted_top(top));
             }
+            // The zoom keeps what the pointer is on in view, not what the keyboard is on.
+            if under.is_some() {
+                self.scrolled_to = focus.clone();
+            }
+        }
         if focus != self.scrolled_to {
             if let Ok(row) = usize::try_from(focus_row()) {
                 self.scroll_to_row(row / cols);
@@ -1769,7 +1776,9 @@ impl Render for FileGrid {
                 _ => None,
             },
             drop_pill: match &drop_over {
-                Some(DropOver::Lego { path, recipe }) => Some((path.clone(), self.lego_words(path, recipe).to_string())),
+                Some(DropOver::Lego { path, recipe }) => {
+                    Some((path.clone(), self.lego_words(path, recipe).to_string()))
+                }
                 _ => None,
             },
             lego_arming: self

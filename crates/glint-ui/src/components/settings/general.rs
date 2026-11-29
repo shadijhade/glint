@@ -2,15 +2,15 @@
 //! files by name, Quick search, Search text, Text search skips, Terminal, Check and History. Each control reads
 //! `state::settings` and writes through `state::update`, as the TypeScript's `set({..})` did.
 
+use super::SettingsView;
 use super::labels;
 use super::shortcut;
-use super::widgets::{self, named, setting_row, Named};
-use super::SettingsView;
+use super::widgets::{self, Named, named, setting_row};
 use crate::kit::prelude::*;
 use crate::persistence;
 use crate::{core_bridge, state, t, theme};
-use glint_model::grid::TileSize;
 use glint_model::grid::TILE_SIZES;
+use glint_model::grid::TileSize;
 use glint_model::paths::same_path;
 use glint_model::store::{Accent, Backdrop, FontSize, OrderedMap, Settings, StartFolder, Theme};
 
@@ -244,7 +244,11 @@ impl SettingsView {
             self.choice(
                 named("theme", t!("Theme"), None),
                 s.theme,
-                vec![(Theme::Light, t!("Light")), (Theme::Dark, t!("Dark")), (Theme::System, t!("System"))],
+                vec![
+                    (Theme::Light, t!("Light")),
+                    (Theme::Dark, t!("Dark")),
+                    (Theme::System, t!("System")),
+                ],
                 |s, v| s.theme = v,
                 t,
                 cx,
@@ -266,7 +270,13 @@ impl SettingsView {
                 cx,
             ),
             self.choice(
-                named("accent", t!("Accent color"), Some(t!("Glint's pink, or the color chosen in Windows' Settings → Personalization → Colors"))),
+                named(
+                    "accent",
+                    t!("Accent color"),
+                    Some(t!(
+                        "Glint's pink, or the color chosen in Windows' Settings → Personalization → Colors"
+                    )),
+                ),
                 s.accent,
                 vec![(Accent::Glint, t!("Glint")), (Accent::Windows, t!("Windows"))],
                 |s, v| s.accent = v,
@@ -296,7 +306,9 @@ impl SettingsView {
             self.flag(
                 "haptics",
                 t!("Touchpad haptics"),
-                Some(t!("Subtle tactile feedback on haptic touchpads for zoom detents, boundary bumps, and checksum matches")),
+                Some(t!(
+                    "Subtle tactile feedback on haptic touchpads for zoom detents, boundary bumps, and checksum matches"
+                )),
                 s.haptics,
                 |s, v| s.haptics = v,
                 t,
@@ -675,10 +687,12 @@ impl SettingsView {
                 cx,
             )]
         };
-        let mut editor_controls = vec![div()
-            .w(space(52.))
-            .child(Input::new(&self.editor_path).aria_label(t!("Open files with")))
-            .into_any_element()];
+        let mut editor_controls = vec![
+            div()
+                .w(space(52.))
+                .child(Input::new(&self.editor_path).aria_label(t!("Open files with")))
+                .into_any_element(),
+        ];
         editor_controls.extend(editor_picker);
         let rows = vec![
             self.choice(

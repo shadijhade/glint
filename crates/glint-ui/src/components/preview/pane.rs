@@ -21,10 +21,10 @@ use crate::dialogs::{batch_rename, compare_files};
 use crate::explorer::{self, CompressFormat, Explorer, ExplorerEvent, Rows, Selection, Tab};
 use crate::kit::prelude::*;
 use crate::{state, t, theme};
-use glint_model::entries::{is_archived, is_closed, is_recycled, is_remote, FileEntry};
+use glint_model::entries::{FileEntry, is_archived, is_closed, is_recycled, is_remote};
 use glint_model::file_types::kind_of;
 use glint_model::format::{format_count, format_date, format_size, plural};
-use glint_model::paths::{base_name, is_gallery, is_recent, is_recycle_bin, THIS_PC};
+use glint_model::paths::{THIS_PC, base_name, is_gallery, is_recent, is_recycle_bin};
 use gpui_kit::{Subscription, Task};
 use std::sync::Arc;
 use std::time::Duration;
@@ -380,8 +380,8 @@ impl PreviewPane {
                 }
                 // The Marks block of all of them (not for items in an archive, the Recycle Bin, a remote), up to
                 // `MARKS_FOR`: the block reads the marks of every item it is about.
-                let want = (many.writable && many.count <= MARKS_FOR && !many.paths.is_empty())
-                    .then(|| many.paths.clone());
+                let want =
+                    (many.writable && many.count <= MARKS_FOR && !many.paths.is_empty()).then(|| many.paths.clone());
                 if self.marks.as_ref().map(|(paths, _)| paths) != want.as_ref() {
                     self.marks = want.map(|paths| {
                         let block = cx.new(|cx| MarksBlock::new(paths.clone(), "preview-many", window, cx));
@@ -663,7 +663,11 @@ impl PreviewPane {
                     })),
             )
             .children(buttons)
-            .children(self.marks.as_ref().map(|(_, block)| div().w_full().child(block.clone())))
+            .children(
+                self.marks
+                    .as_ref()
+                    .map(|(_, block)| div().w_full().child(block.clone())),
+            )
             .into_any_element()
     }
 

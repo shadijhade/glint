@@ -36,7 +36,11 @@ pub async fn inspect_sheet(path: String, sheet: Option<usize>) -> Result<SheetPr
     blocking(move || {
         let started = Instant::now();
         let ext = extension(&path);
-        let mut preview = if ext == "parquet" { parquet_preview(&path)? } else { workbook_preview(&path, &ext, sheet)? };
+        let mut preview = if ext == "parquet" {
+            parquet_preview(&path)?
+        } else {
+            workbook_preview(&path, &ext, sheet)?
+        };
         preview.table.elapsed_ms = started.elapsed().as_secs_f64() * 1000.0;
         Ok(preview)
     })
@@ -44,7 +48,11 @@ pub async fn inspect_sheet(path: String, sheet: Option<usize>) -> Result<SheetPr
 }
 
 pub(crate) fn extension(path: &str) -> String {
-    Path::new(path).extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase()
+    Path::new(path)
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or("")
+        .to_ascii_lowercase()
 }
 
 /// A cell as calamine hands it over, either way.
@@ -115,7 +123,11 @@ impl Cell {
             Value::Text("") => Cell::Empty,
             Value::Text(s) => Cell::Text(cut(s)),
             // 2026-01-02T00:00:00 as 2026-01-02, a time after the date with a space.
-            Value::Iso(s) => Cell::Text(s.strip_suffix("T00:00:00").map(str::to_string).unwrap_or_else(|| s.replacen('T', " ", 1))),
+            Value::Iso(s) => Cell::Text(
+                s.strip_suffix("T00:00:00")
+                    .map(str::to_string)
+                    .unwrap_or_else(|| s.replacen('T', " ", 1)),
+            ),
             Value::Int(i) => Cell::Int(i),
             Value::Float(f) => Cell::Float(f),
             Value::Bool(b) => Cell::Bool(b),
@@ -196,11 +208,14 @@ fn letters(mut col: u32) -> String {
 
 /// The kind of a column's cells: numbers, booleans, or (mixed, or text) text.
 pub(crate) fn kind_of<'a>(cells: impl Iterator<Item = &'a Cell>) -> Kind {
-    cells.map(Cell::kind).filter(|k| *k != Kind::Empty).fold(Kind::Empty, |seen, k| match seen {
-        Kind::Empty => k,
-        s if s == k => s,
-        _ => Kind::Text,
-    })
+    cells
+        .map(Cell::kind)
+        .filter(|k| *k != Kind::Empty)
+        .fold(Kind::Empty, |seen, k| match seen {
+            Kind::Empty => k,
+            s if s == k => s,
+            _ => Kind::Text,
+        })
 }
 
 /// A table read whole for SQL: its name, columns and typed rows.
@@ -224,12 +239,19 @@ struct Grid {
 
 impl Grid {
     fn new(start: (u32, u32), limit: usize) -> Self {
-        Grid { start, limit, rows: Vec::new() }
+        Grid {
+            start,
+            limit,
+            rows: Vec::new(),
+        }
     }
 
     /// Takes a cell; false once it's past the rows kept (cells come row by row).
     fn put(&mut self, (row, col): (u32, u32), value: Value) -> bool {
-        let (r, c) = ((row.saturating_sub(self.start.0)) as usize, (col.saturating_sub(self.start.1)) as usize);
+        let (r, c) = (
+            (row.saturating_sub(self.start.0)) as usize,
+            (col.saturating_sub(self.start.1)) as usize,
+        );
         if r > self.limit {
             return false;
         }
@@ -251,10 +273,21 @@ impl Grid {
     /// named A, B, C… Every row is as wide as the widest.
     fn split(self) -> (Vec<String>, Vec<Vec<Cell>>, bool) {
         let width = self.rows.iter().map(Vec::len).max().unwrap_or(0);
-        let header = self.rows.first().is_some_and(|first| first.iter().any(|c| c.kind() == Kind::Text) && first.iter().all(|c| matches!(c.kind(), Kind::Text | Kind::Empty)));
+        let header = self.rows.first().is_some_and(|first| {
+            first.iter().any(|c| c.kind() == Kind::Text)
+                && first.iter().all(|c| matches!(c.kind(), Kind::Text | Kind::Empty))
+        });
         let mut rows = self.rows.into_iter();
         let names = match header.then(|| rows.next()).flatten() {
-            Some(first) => (0..width).map(|c| first.get(c).map(Cell::display).filter(|t| !t.is_empty()).unwrap_or_else(|| letters(self.start.1 + c as u32))).collect(),
+            Some(first) => (0..width)
+                .map(|c| {
+                    first
+                        .get(c)
+                        .map(Cell::display)
+                        .filter(|t| !t.is_empty())
+                        .unwrap_or_else(|| letters(self.start.1 + c as u32))
+                })
+                .collect(),
             None => (0..width).map(|c| letters(self.start.1 + c as u32)).collect(),
         };
         let rows = rows
@@ -273,7 +306,10 @@ impl Grid {
         let columns = names
             .into_iter()
             .enumerate()
-            .map(|(c, name)| TableColumn { name, kind: kind_name(kind_of(rows.iter().map(|r| &r[c]))).into() })
+            .map(|(c, name)| TableColumn {
+                name,
+                kind: kind_name(kind_of(rows.iter().map(|r| &r[c]))).into(),
+            })
             .collect();
         let shown = rows.len();
         let data_rows = total_rows.saturating_sub(header as u64);
@@ -323,7 +359,10 @@ impl Book {
         // .xls and .ods are read whole.
         let small = || -> Result<(), String> {
             match std::fs::metadata(path) {
-                Ok(m) if m.len() > MAX_WHOLE => Err(format!("This workbook is over {} MB, too big to preview: open it to read it.", MAX_WHOLE >> 20)),
+                Ok(m) if m.len() > MAX_WHOLE => Err(format!(
+                    "This workbook is over {} MB, too big to preview: open it to read it.",
+                    MAX_WHOLE >> 20
+                )),
                 _ => Ok(()),
             }
         };
@@ -359,7 +398,11 @@ impl Book {
             Book::Xls(b) => b.sheets_metadata(),
             Book::Ods(b) => b.sheets_metadata(),
         };
-        metadata.iter().filter(|s| s.visible == SheetVisible::Visible).map(|s| s.name.clone()).collect()
+        metadata
+            .iter()
+            .filter(|s| s.visible == SheetVisible::Visible)
+            .map(|s| s.name.clone())
+            .collect()
     }
 
     /// A sheet's first `limit` rows (and a header), and its rows and columns in all.
@@ -385,7 +428,10 @@ impl Book {
                 let mut grid = Grid::new(range.start().unwrap_or((0, 0)), limit);
                 'cells: for (r, row) in range.rows().enumerate() {
                     for (c, value) in row.iter().enumerate() {
-                        if !grid.put((grid.start.0 + r as u32, grid.start.1 + c as u32), Value::from(value)) {
+                        if !grid.put(
+                            (grid.start.0 + r as u32, grid.start.1 + c as u32),
+                            Value::from(value),
+                        ) {
                             break 'cells;
                         }
                     }
@@ -409,7 +455,14 @@ fn workbook_preview(path: &str, ext: &str, sheet: Option<usize>) -> Result<Sheet
     let name = sheets.get(at).cloned().ok_or("This workbook has no sheet to show.")?;
     let (grid, rows, cols) = book.grid(&name, MAX_ROWS)?;
     let (table, total_rows) = grid.table(book.format(), rows);
-    Ok(SheetPreview { table, sheets, sheet: at, types: Vec::new(), total_rows, total_cols: cols })
+    Ok(SheetPreview {
+        table,
+        sheets,
+        sheet: at,
+        types: Vec::new(),
+        total_rows,
+        total_cols: cols,
+    })
 }
 
 /// Every sheet one can see, whole (up to `limit` rows each), for SQL.
@@ -420,7 +473,13 @@ pub(crate) fn load_workbook(path: &str, limit: usize) -> Result<Vec<Loaded>, Str
         let (grid, _, _) = book.grid(&name, limit)?;
         let top = grid.start.0 + 1;
         let (columns, rows, header) = grid.split();
-        tables.push(Loaded { name, columns, rows, first: top + header as u32, header });
+        tables.push(Loaded {
+            name,
+            columns,
+            rows,
+            first: top + header as u32,
+            header,
+        });
     }
     Ok(tables)
 }
@@ -437,7 +496,11 @@ fn type_name(t: &parquet::schema::types::Type) -> String {
     }
     let physical = format!("{:?}", t.get_physical_type());
     match t.get_basic_info().logical_type_ref() {
-        Some(logical) => format!("{physical} · {logical:?}").split(" {").next().unwrap_or(&physical).to_string(),
+        Some(logical) => format!("{physical} · {logical:?}")
+            .split(" {")
+            .next()
+            .unwrap_or(&physical)
+            .to_string(),
         None => match t.get_basic_info().converted_type() {
             ConvertedType::NONE => physical,
             // Older writers mark text UTF8, newer ones String: shown alike.
@@ -464,7 +527,14 @@ fn read_parquet(path: &str, limit: usize) -> Result<ParquetRead, String> {
     let reader = SerializedFileReader::new(File::open(path).map_err(|e| e.to_string())?).map_err(friendly)?;
     let meta = reader.metadata().file_metadata();
     let total_rows = meta.num_rows().max(0) as u64;
-    let fields: Vec<_> = meta.schema_descr().root_schema().get_fields().iter().take(MAX_COLS).cloned().collect();
+    let fields: Vec<_> = meta
+        .schema_descr()
+        .root_schema()
+        .get_fields()
+        .iter()
+        .take(MAX_COLS)
+        .cloned()
+        .collect();
     let cell = |field: &Field| -> Cell {
         match field {
             Field::Null => Cell::Empty,
@@ -482,7 +552,10 @@ fn read_parquet(path: &str, limit: usize) -> Result<ParquetRead, String> {
             Field::Str(s) => Cell::Text(cut(s)),
             Field::Bytes(b) => Cell::Text(match std::str::from_utf8(b.data()) {
                 Ok(s) => cut(s),
-                Err(_) => b.data().iter().take(64).map(|x| format!("{x:02x}")).collect::<String>() + if b.data().len() > 64 { "…" } else { "" },
+                Err(_) => {
+                    b.data().iter().take(64).map(|x| format!("{x:02x}")).collect::<String>()
+                        + if b.data().len() > 64 { "…" } else { "" }
+                }
             }),
             other => Cell::Text(cut(&other.to_string())),
         }
@@ -490,9 +563,19 @@ fn read_parquet(path: &str, limit: usize) -> Result<ParquetRead, String> {
     let mut rows = Vec::new();
     for row in reader.get_row_iter(None).map_err(friendly)?.take(limit) {
         let row = row.map_err(friendly)?;
-        rows.push(row.get_column_iter().take(MAX_COLS).map(|(_, field)| cell(field)).collect::<Vec<_>>());
+        rows.push(
+            row.get_column_iter()
+                .take(MAX_COLS)
+                .map(|(_, field)| cell(field))
+                .collect::<Vec<_>>(),
+        );
     }
-    Ok((fields.iter().map(|f| f.name().to_string()).collect(), fields, rows, total_rows))
+    Ok((
+        fields.iter().map(|f| f.name().to_string()).collect(),
+        fields,
+        rows,
+        total_rows,
+    ))
 }
 
 fn parquet_preview(path: &str) -> Result<SheetPreview, String> {
@@ -502,13 +585,17 @@ fn parquet_preview(path: &str) -> Result<SheetPreview, String> {
         .into_iter()
         .zip(&fields)
         .map(|(name, f)| {
-            let plain = f.get_basic_info().logical_type_ref().is_none() && f.get_basic_info().converted_type() == parquet::basic::ConvertedType::NONE;
+            let plain = f.get_basic_info().logical_type_ref().is_none()
+                && f.get_basic_info().converted_type() == parquet::basic::ConvertedType::NONE;
             let kind = match (f.is_primitive().then(|| f.get_physical_type()), plain) {
                 (Some(Physical::BOOLEAN), _) => "boolean",
                 (Some(Physical::INT32 | Physical::INT64 | Physical::FLOAT | Physical::DOUBLE), true) => "number",
                 _ => "text",
             };
-            TableColumn { name, kind: kind.into() }
+            TableColumn {
+                name,
+                kind: kind.into(),
+            }
         })
         .collect();
     let shown = rows.len();
@@ -549,22 +636,45 @@ mod tests {
         assert_eq!(letters(702), "AAA");
         use calamine::ExcelDateTimeType::{DateTime, TimeDelta};
         assert_eq!(date(&ExcelDateTime::new(45943.0, DateTime, false)), "2025-10-13");
-        assert_eq!(date(&ExcelDateTime::new(45943.5, DateTime, false)), "2025-10-13 12:00:00");
+        assert_eq!(
+            date(&ExcelDateTime::new(45943.5, DateTime, false)),
+            "2025-10-13 12:00:00"
+        );
         assert_eq!(date(&ExcelDateTime::new(0.25, DateTime, false)), "06:00:00");
         assert_eq!(date(&ExcelDateTime::new(1.5, TimeDelta, false)), "36:00:00");
-        assert_eq!(Cell::of(Value::Iso("2026-01-02T00:00:00")), Cell::Text("2026-01-02".into()));
-        assert_eq!(Cell::of(Value::Iso("2026-01-02T08:30:00")), Cell::Text("2026-01-02 08:30:00".into()));
+        assert_eq!(
+            Cell::of(Value::Iso("2026-01-02T00:00:00")),
+            Cell::Text("2026-01-02".into())
+        );
+        assert_eq!(
+            Cell::of(Value::Iso("2026-01-02T08:30:00")),
+            Cell::Text("2026-01-02 08:30:00".into())
+        );
     }
 
     #[test]
     fn makes_a_header_of_a_first_row_of_text() {
         let mut grid = Grid::new((0, 0), MAX_ROWS);
-        for (pos, value) in [((0, 0), Value::Text("Name")), ((0, 1), Value::Text("Size")), ((1, 0), Value::Text("a.txt")), ((1, 1), Value::Int(12)), ((2, 0), Value::Text("b.png")), ((2, 1), Value::Float(3.5))] {
+        for (pos, value) in [
+            ((0, 0), Value::Text("Name")),
+            ((0, 1), Value::Text("Size")),
+            ((1, 0), Value::Text("a.txt")),
+            ((1, 1), Value::Int(12)),
+            ((2, 0), Value::Text("b.png")),
+            ((2, 1), Value::Float(3.5)),
+        ] {
             assert!(grid.put(pos, value));
         }
         let (table, total) = grid.table("Excel", 3);
         assert_eq!(total, 2, "the rows of data, without the header");
-        assert_eq!(table.columns.iter().map(|c| (c.name.as_str(), c.kind.as_str())).collect::<Vec<_>>(), [("Name", "text"), ("Size", "number")]);
+        assert_eq!(
+            table
+                .columns
+                .iter()
+                .map(|c| (c.name.as_str(), c.kind.as_str()))
+                .collect::<Vec<_>>(),
+            [("Name", "text"), ("Size", "number")]
+        );
         assert_eq!(table.rows, [["a.txt", "12"], ["b.png", "3.5"]]);
         assert!(!table.truncated);
 
@@ -573,7 +683,11 @@ mod tests {
         grid.put((5, 3), Value::Bool(true));
         let (table, total) = grid.table("Excel", 900);
         assert_eq!(total, 900);
-        assert_eq!(table.columns.iter().map(|c| c.name.as_str()).collect::<Vec<_>>(), ["C", "D"], "no header: the columns' letters");
+        assert_eq!(
+            table.columns.iter().map(|c| c.name.as_str()).collect::<Vec<_>>(),
+            ["C", "D"],
+            "no header: the columns' letters"
+        );
         assert_eq!(table.rows, [["1", ""], ["", "TRUE"]]);
         assert!(table.truncated);
     }
@@ -587,25 +701,41 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("glint-sheet-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("t.parquet");
-        let schema = Arc::new(parquet::schema::parser::parse_message_type("message t { REQUIRED BYTE_ARRAY name (UTF8); REQUIRED DOUBLE amount; REQUIRED INT32 day (DATE); }").unwrap());
-        let props = Arc::new(WriterProperties::builder().set_compression(parquet::basic::Compression::SNAPPY).build());
+        let schema = Arc::new(
+            parquet::schema::parser::parse_message_type(
+                "message t { REQUIRED BYTE_ARRAY name (UTF8); REQUIRED DOUBLE amount; REQUIRED INT32 day (DATE); }",
+            )
+            .unwrap(),
+        );
+        let props = Arc::new(
+            WriterProperties::builder()
+                .set_compression(parquet::basic::Compression::SNAPPY)
+                .build(),
+        );
         let mut writer = SerializedFileWriter::new(File::create(&path).unwrap(), schema, props).unwrap();
         let mut group = writer.next_row_group().unwrap();
         let mut col = group.next_column().unwrap().unwrap();
-        col.typed::<ByteArrayType>().write_batch(&[ByteArray::from("a"), ByteArray::from("b")], None, None).unwrap();
+        col.typed::<ByteArrayType>()
+            .write_batch(&[ByteArray::from("a"), ByteArray::from("b")], None, None)
+            .unwrap();
         col.close().unwrap();
         let mut col = group.next_column().unwrap().unwrap();
         col.typed::<DoubleType>().write_batch(&[0.0, 12.5], None, None).unwrap();
         col.close().unwrap();
         let mut col = group.next_column().unwrap().unwrap();
-        col.typed::<Int32Type>().write_batch(&[20454, 20455], None, None).unwrap();
+        col.typed::<Int32Type>()
+            .write_batch(&[20454, 20455], None, None)
+            .unwrap();
         col.close().unwrap();
         group.close().unwrap();
         writer.close().unwrap();
         let read = parquet_preview(path.to_str().unwrap()).unwrap();
         let _ = std::fs::remove_dir_all(&dir);
         assert_eq!(read.types, ["BYTE_ARRAY · String", "DOUBLE", "INT32 · Date"]);
-        assert_eq!(read.table.columns.iter().map(|c| c.kind.as_str()).collect::<Vec<_>>(), ["text", "number", "text"]);
+        assert_eq!(
+            read.table.columns.iter().map(|c| c.kind.as_str()).collect::<Vec<_>>(),
+            ["text", "number", "text"]
+        );
         assert_eq!(read.table.rows, [["a", "0", "2026-01-01"], ["b", "12.5", "2026-01-02"]]);
         assert_eq!((read.total_rows, read.table.truncated), (2, false));
     }
@@ -613,8 +743,13 @@ mod tests {
     #[test]
     fn stops_after_the_rows_it_keeps() {
         let mut grid = Grid::new((0, 0), MAX_ROWS);
-        let kept = (0..5000u32).take_while(|&r| grid.put((r, 0), Value::Int(r as i64))).count();
+        let kept = (0..5000u32)
+            .take_while(|&r| grid.put((r, 0), Value::Int(r as i64)))
+            .count();
         assert_eq!(kept, MAX_ROWS + 1);
-        assert!(grid.put((0, MAX_COLS as u32 + 5), Value::Int(1)), "columns past the cap are skipped, not the end");
+        assert!(
+            grid.put((0, MAX_COLS as u32 + 5), Value::Int(1)),
+            "columns past the cap are skipped, not the end"
+        );
     }
 }

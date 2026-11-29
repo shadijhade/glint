@@ -3,17 +3,17 @@
 //! Renders an interactive perceptual OKLab chroma wheel and lightness/tolerance controls above the
 //! pane when toggled open, re-ranking matching photos in real time without touching disk or AI.
 
-use crate::components::panel_header::{header_row, tool_button, Header};
-use crate::explorer::{explorer, Explorer, ExplorerEvent, TabId};
+use crate::components::panel_header::{Header, header_row, tool_button};
+use crate::explorer::{Explorer, ExplorerEvent, TabId, explorer};
 use crate::kit::prelude::*;
 use crate::{i18n, t, theme};
 use glint_model::oklab::Palette3;
 use glint_model::oklab::{
-    oklab_to_srgb, wheel_point_to_oklab, wheel_raster_bgra, ChordMode, ColorFilter, Oklab, WHEEL_MAX_CHROMA,
+    ChordMode, ColorFilter, Oklab, WHEEL_MAX_CHROMA, oklab_to_srgb, wheel_point_to_oklab, wheel_raster_bgra,
 };
 use glint_model::paths::same_path;
 use gpui_kit::{
-    linear_color_stop, linear_gradient, Background, DispatchPhase, KeyDownEvent, RenderImage, ScrollDelta, ScrollEvent,
+    Background, DispatchPhase, KeyDownEvent, RenderImage, ScrollDelta, ScrollEvent, linear_color_stop, linear_gradient,
 };
 use std::cell::Cell;
 use std::collections::{HashMap, HashSet};
@@ -241,11 +241,7 @@ fn wheel_lines(delta: &ScrollDelta) -> f32 {
         ScrollDelta::Lines(lines) => (lines.x, lines.y),
         ScrollDelta::Pixels(pixels) => (f32::from(pixels.x) / 20.0, f32::from(pixels.y) / 20.0),
     };
-    if y.abs() >= x.abs() {
-        y
-    } else {
-        x
-    }
+    if y.abs() >= x.abs() { y } else { x }
 }
 
 /// What the bar tells the window.
@@ -725,12 +721,13 @@ impl Render for ColorWheelBar {
         let side = disk_side(window.scale_factor());
         let step = disk_step(active_lightness);
         if self.disk.as_ref().is_none_or(|d| d.side != side || d.step != step)
-            && let Some(image) = rasterize_disk(side, step) {
-                self.rasters += 1;
-                if let Some(old) = self.disk.replace(Disk { side, step, image }) {
-                    let _ = window.drop_image(old.image);
-                }
+            && let Some(image) = rasterize_disk(side, step)
+        {
+            self.rasters += 1;
+            if let Some(old) = self.disk.replace(Disk { side, step, image }) {
+                let _ = window.drop_image(old.image);
             }
+        }
         let disk = self.disk.as_ref().map(|d| d.image.clone());
 
         // Window-level listeners that follow a drag outside the control it began on; they do nothing otherwise.
@@ -1101,8 +1098,8 @@ impl Render for ColorWheelBar {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::explorer::fake::{file, FakeDisk};
     use crate::explorer::NavOptions;
+    use crate::explorer::fake::{FakeDisk, file};
     use crate::testing;
     use glint_model::oklab::srgb_to_oklab;
     use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};

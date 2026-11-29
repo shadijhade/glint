@@ -68,11 +68,17 @@ fn with_no_places_each_heading_has_only_choose_a_folder() {
     );
     assert_eq!(
         section(&items, 0)[0].run,
-        Run::Ask(MenuEvent::ChooseSendTo { paths: paths(), moving: true })
+        Run::Ask(MenuEvent::ChooseSendTo {
+            paths: paths(),
+            moving: true
+        })
     );
     assert_eq!(
         section(&items, 1)[0].run,
-        Run::Ask(MenuEvent::ChooseSendTo { paths: paths(), moving: false })
+        Run::Ask(MenuEvent::ChooseSendTo {
+            paths: paths(),
+            moving: false
+        })
     );
 }
 
@@ -109,7 +115,11 @@ fn seven_places_list_five_and_the_folder_the_items_are_in_is_left_out() {
     let _guard = english();
     let places: Vec<Place> = (0..7).map(|i| place(&format!(r"D:\f{i}"), 1, 0.1)).collect();
     let items = menu_items(&places, r"C:\x");
-    assert_eq!(section(&items, 0).len(), send_to::MOST + 1, "five places and Choose a folder…");
+    assert_eq!(
+        section(&items, 0).len(),
+        send_to::MOST + 1,
+        "five places and Choose a folder…"
+    );
     assert_eq!(section(&items, 1).len(), send_to::MOST + 1);
     // The folder they are in is not offered, in any case, and the next place takes its turn.
     let items = menu_items(&places, r"d:\F0");
@@ -166,7 +176,10 @@ fn a_place_that_is_not_clearly_the_usual_one_or_is_where_they_are_is_not_offered
     let half = [place(INVOICES, 4, 0.5)];
     assert_eq!(send_to::usual_row(&paths(), &half, Some("pdf"), false, r"C:\x"), None);
     let clear = [place(INVOICES, 4, 0.8)];
-    assert_eq!(send_to::usual_row(&paths(), &clear, Some("pdf"), false, r"d:\papers\invoices"), None);
+    assert_eq!(
+        send_to::usual_row(&paths(), &clear, Some("pdf"), false, r"d:\papers\invoices"),
+        None
+    );
     assert_eq!(send_to::usual_row(&paths(), &[], Some("pdf"), false, r"C:\x"), None);
 }
 
@@ -280,7 +293,9 @@ fn with_learning_off_there_is_no_usual_place_and_the_submenu_keeps_its_choose_ro
     let _guard = english();
     let mut rig = rig(cx);
     rig.learn();
-    rig.ui.visual.update(|_, cx| state::update(cx, |settings| settings.learn = false));
+    rig.ui
+        .visual
+        .update(|_, cx| state::update(cx, |settings| settings.learn = false));
     let nodes = rig.open_pdf();
     assert!(find(&nodes, "Move to “Invoices”").is_none(), "{:?}", labels(&nodes));
     let sub = submenu(&nodes, "Move or copy to");

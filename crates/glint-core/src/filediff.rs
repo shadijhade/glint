@@ -79,7 +79,10 @@ fn text_of(bytes: &[u8]) -> Option<String> {
 
 /// The UTF-16 offset of byte `at` in `line` (Difftastic counts bytes; the page, UTF-16 units).
 fn utf16_at(line: &str, at: usize) -> u32 {
-    let at = (0..=at.min(line.len())).rev().find(|&i| line.is_char_boundary(i)).unwrap_or(0);
+    let at = (0..=at.min(line.len()))
+        .rev()
+        .find(|&i| line.is_char_boundary(i))
+        .unwrap_or(0);
     line[..at].encode_utf16().count() as u32
 }
 
@@ -136,7 +139,10 @@ fn chars_eq(a: char, b: char, ignore_case: bool) -> bool {
 }
 
 fn tokens_eq(a: &str, b: &str, options: CompareOptions) -> bool {
-    if options.ignore_whitespace == IgnoreWhitespace::All && a.chars().all(char::is_whitespace) && b.chars().all(char::is_whitespace) {
+    if options.ignore_whitespace == IgnoreWhitespace::All
+        && a.chars().all(char::is_whitespace)
+        && b.chars().all(char::is_whitespace)
+    {
         return true;
     }
     if !options.ignore_case {
@@ -151,7 +157,13 @@ type Span = (usize, usize);
 
 /// Refines a paired unmatched byte range `(ls..le)` and `(rs..re)` by trimming shared prefix/suffix
 /// characters when the two slices are closely related (e.g. a single-character edit inside an identifier).
-fn refine_pair(left: &str, right: &str, (ls, le): Span, (rs, re): Span, ignore_case: bool) -> (Option<Span>, Option<Span>, bool) {
+fn refine_pair(
+    left: &str,
+    right: &str,
+    (ls, le): Span,
+    (rs, re): Span,
+    ignore_case: bool,
+) -> (Option<Span>, Option<Span>, bool) {
     let (lt, rt) = (&left[ls..le], &right[rs..re]);
     let mut p_chars = 0usize;
     let mut p_l = 0usize;
@@ -297,8 +309,16 @@ fn by_lines(left: &str, right: &str, options: CompareOptions, compare: &mut Text
     let (a_str, b_str) = if options.ignore_whitespace == IgnoreWhitespace::None && !options.ignore_case {
         (left, right)
     } else {
-        norm_a = compare.left.iter().map(|l| format!("{}\n", normalize_line(l, options))).collect();
-        norm_b = compare.right.iter().map(|r| format!("{}\n", normalize_line(r, options))).collect();
+        norm_a = compare
+            .left
+            .iter()
+            .map(|l| format!("{}\n", normalize_line(l, options)))
+            .collect();
+        norm_b = compare
+            .right
+            .iter()
+            .map(|r| format!("{}\n", normalize_line(r, options)))
+            .collect();
         (norm_a.as_str(), norm_b.as_str())
     };
     let input = InternedInput::new(a_str, b_str);
@@ -312,7 +332,10 @@ fn by_lines(left: &str, right: &str, options: CompareOptions, compare: &mut Text
         }
         let (removed, added) = (hunk.before.len() as u32, hunk.after.len() as u32);
         for k in 0..removed.max(added) {
-            let (l, r) = ((k < removed).then_some(hunk.before.start + k), (k < added).then_some(hunk.after.start + k));
+            let (l, r) = (
+                (k < removed).then_some(hunk.before.start + k),
+                (k < added).then_some(hunk.after.start + k),
+            );
             let (l_spans, r_spans) = match (l, r) {
                 (Some(li), Some(ri)) => match (compare.left.get(li as usize), compare.right.get(ri as usize)) {
                     (Some(lt), Some(rt)) => line_spans(lt, rt, options),
@@ -340,8 +363,17 @@ fn by_lines(left: &str, right: &str, options: CompareOptions, compare: &mut Text
 /// Difftastic's answer, read into rows and changes: its `aligned_lines` pair lines up, its `chunks`
 /// say what changed in each. False when it's not there, took too long, or said something else.
 fn by_difftastic(left: &str, right: &str, compare: &mut TextCompare) -> bool {
-    let Ok(mut command) = crate::tools::command("difftastic") else { return false };
-    command.args(["--display", "json", "--color", "never"]).arg(left).arg(right).env("DFT_UNSTABLE", "yes").stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null());
+    let Ok(mut command) = crate::tools::command("difftastic") else {
+        return false;
+    };
+    command
+        .args(["--display", "json", "--color", "never"])
+        .arg(left)
+        .arg(right)
+        .env("DFT_UNSTABLE", "yes")
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null());
     let Ok(mut child) = command.spawn() else { return false };
     let mut stdout = child.stdout.take();
     let reader = std::thread::spawn(move || {
@@ -367,8 +399,12 @@ fn by_difftastic(left: &str, right: &str, compare: &mut TextCompare) -> bool {
     if !finished || out.len() > DIFFTASTIC_OUTPUT {
         return false;
     }
-    let Ok(answer) = serde_json::from_slice::<serde_json::Value>(&out) else { return false };
-    let Some(aligned) = answer.get("aligned_lines").and_then(|a| a.as_array()) else { return false };
+    let Ok(answer) = serde_json::from_slice::<serde_json::Value>(&out) else {
+        return false;
+    };
+    let Some(aligned) = answer.get("aligned_lines").and_then(|a| a.as_array()) else {
+        return false;
+    };
     let (lefts, rights) = (compare.left.len() as u64, compare.right.len() as u64);
     let side = |v: &serde_json::Value, count: u64| v.as_u64().filter(|&n| n < count).map(|n| n as u32);
     for pair in aligned {
@@ -379,10 +415,26 @@ fn by_difftastic(left: &str, right: &str, compare: &mut TextCompare) -> bool {
     }
     // Only what its chunks list changed: a line one side has alone that they don't (the same code laid
     // out on more lines) shows as it is, across from nothing.
-    for line in answer.get("chunks").and_then(|c| c.as_array()).into_iter().flatten().filter_map(|c| c.as_array()).flatten() {
-        for (key, lines, changes) in [("lhs", &compare.left, &mut compare.left_changes), ("rhs", &compare.right, &mut compare.right_changes)] {
+    for line in answer
+        .get("chunks")
+        .and_then(|c| c.as_array())
+        .into_iter()
+        .flatten()
+        .filter_map(|c| c.as_array())
+        .flatten()
+    {
+        for (key, lines, changes) in [
+            ("lhs", &compare.left, &mut compare.left_changes),
+            ("rhs", &compare.right, &mut compare.right_changes),
+        ] {
             let Some(side) = line.get(key) else { continue };
-            let Some(number) = side.get("line_number").and_then(|n| n.as_u64()).filter(|&n| n < lines.len() as u64) else { continue };
+            let Some(number) = side
+                .get("line_number")
+                .and_then(|n| n.as_u64())
+                .filter(|&n| n < lines.len() as u64)
+            else {
+                continue;
+            };
             let text = &lines[number as usize];
             let spans = changes.entry(number as u32).or_default();
             for change in side.get("changes").and_then(|c| c.as_array()).into_iter().flatten() {
@@ -403,11 +455,19 @@ fn read_capped(path: &str) -> Result<(Vec<u8>, bool), String> {
         return Ok((Vec::new(), true));
     }
     let mut bytes = Vec::with_capacity(size as usize);
-    file.take(TEXT_BYTES).read_to_end(&mut bytes).map_err(|e| e.to_string())?;
+    file.take(TEXT_BYTES)
+        .read_to_end(&mut bytes)
+        .map_err(|e| e.to_string())?;
     Ok((bytes, false))
 }
 
-fn compare_text(left: &str, right: &str, options: CompareOptions, left_override: Option<String>, right_override: Option<String>) -> Result<TextCompare, String> {
+fn compare_text(
+    left: &str,
+    right: &str,
+    options: CompareOptions,
+    left_override: Option<String>,
+    right_override: Option<String>,
+) -> Result<TextCompare, String> {
     let started = Instant::now();
     let mut compare = TextCompare::default();
     let has_override = left_override.is_some() || right_override.is_some();
@@ -442,7 +502,10 @@ fn compare_text(left: &str, right: &str, options: CompareOptions, left_override:
     }
     compare.left = left_text.lines().map(str::to_string).collect();
     compare.right = right_text.lines().map(str::to_string).collect();
-    let use_difftastic = !has_override && !options.line_mode && options.ignore_whitespace == IgnoreWhitespace::None && !options.ignore_case;
+    let use_difftastic = !has_override
+        && !options.line_mode
+        && options.ignore_whitespace == IgnoreWhitespace::None
+        && !options.ignore_case;
     if !use_difftastic || !by_difftastic(left, right, &mut compare) {
         (compare.rows, compare.left_changes, compare.right_changes) = Default::default();
         by_lines(&left_text, &right_text, options, &mut compare);
@@ -459,15 +522,27 @@ pub async fn compare_text_files(
     left_override: Option<String>,
     right_override: Option<String>,
 ) -> Result<TextCompare, String> {
-    blocking(move || compare_text(&left, &right, options.unwrap_or_default(), left_override, right_override)).await
+    blocking(move || {
+        compare_text(
+            &left,
+            &right,
+            options.unwrap_or_default(),
+            left_override,
+            right_override,
+        )
+    })
+    .await
 }
 
 fn read_at(path: &str, offset: u64, len: usize) -> Result<(u64, Vec<u8>), String> {
     let mut file = File::open(path).map_err(|e| format!("Couldn't open {path}: {e}"))?;
     let size = file.metadata().map_err(|e| e.to_string())?.len();
-    file.seek(SeekFrom::Start(offset.min(size))).map_err(|e| e.to_string())?;
+    file.seek(SeekFrom::Start(offset.min(size)))
+        .map_err(|e| e.to_string())?;
     let mut bytes = Vec::with_capacity(len);
-    file.take(len as u64).read_to_end(&mut bytes).map_err(|e| e.to_string())?;
+    file.take(len as u64)
+        .read_to_end(&mut bytes)
+        .map_err(|e| e.to_string())?;
     Ok((size, bytes))
 }
 
@@ -485,7 +560,12 @@ pub async fn compare_bytes(left: String, right: String, offset: u64, len: u32) -
     blocking(move || {
         let len = len.min(1 << 20) as usize;
         let ((left_size, left), (right_size, right)) = (read_at(&left, offset, len)?, read_at(&right, offset, len)?);
-        Ok(BytesWindow { left_size, right_size, left, right })
+        Ok(BytesWindow {
+            left_size,
+            right_size,
+            left,
+            right,
+        })
     })
     .await
 }
@@ -540,7 +620,10 @@ fn prev_difference(left: &str, right: &str, before: u64) -> Result<Option<u64>, 
     }
     let mut a = File::open(left).map_err(|e| format!("Couldn't open {left}: {e}"))?;
     let mut b = File::open(right).map_err(|e| format!("Couldn't open {right}: {e}"))?;
-    let (size_a, size_b) = (a.metadata().map_err(|e| e.to_string())?.len(), b.metadata().map_err(|e| e.to_string())?.len());
+    let (size_a, size_b) = (
+        a.metadata().map_err(|e| e.to_string())?.len(),
+        b.metadata().map_err(|e| e.to_string())?.len(),
+    );
     let max_size = size_a.max(size_b);
     let mut end = before.min(max_size);
     if end == 0 {
@@ -566,11 +649,19 @@ fn prev_difference(left: &str, right: &str, before: u64) -> Result<Option<u64>, 
     while end > 0 {
         let start = end.saturating_sub(chunk_size as u64) & !15;
         let len = (end - start) as usize;
-        let (n, m) = (fill(&mut a, size_a, start, len, &mut x)?, fill(&mut b, size_b, start, len, &mut y)?);
+        let (n, m) = (
+            fill(&mut a, size_a, start, len, &mut x)?,
+            fill(&mut b, size_b, start, len, &mut y)?,
+        );
         let limit = len.min(n.max(m));
-        if let Some(i) = (0..limit).rev().find(|&i| x.get(i).filter(|_| i < n) != y.get(i).filter(|_| i < m)) {
+        if let Some(i) = (0..limit)
+            .rev()
+            .find(|&i| x.get(i).filter(|_| i < n) != y.get(i).filter(|_| i < m))
+        {
             let row_start = i & !15;
-            let first_in_row = (row_start..=i).find(|&k| x.get(k).filter(|_| k < n) != y.get(k).filter(|_| k < m)).unwrap_or(i);
+            let first_in_row = (row_start..=i)
+                .find(|&k| x.get(k).filter(|_| k < n) != y.get(k).filter(|_| k < m))
+                .unwrap_or(i);
             return Ok(Some(start + first_in_row as u64));
         }
         end = start;
@@ -594,8 +685,22 @@ mod tests {
     #[test]
     fn lines_up_two_texts_by_their_lines() {
         let mut compare = TextCompare::default();
-        by_lines("a\nb\nc\nd\n", "a\nB\nc\nd\ne\n", CompareOptions::default(), &mut compare);
-        assert_eq!(compare.rows, [[Some(0), Some(0)], [Some(1), Some(1)], [Some(2), Some(2)], [Some(3), Some(3)], [None, Some(4)]]);
+        by_lines(
+            "a\nb\nc\nd\n",
+            "a\nB\nc\nd\ne\n",
+            CompareOptions::default(),
+            &mut compare,
+        );
+        assert_eq!(
+            compare.rows,
+            [
+                [Some(0), Some(0)],
+                [Some(1), Some(1)],
+                [Some(2), Some(2)],
+                [Some(3), Some(3)],
+                [None, Some(4)]
+            ]
+        );
         assert_eq!(compare.left_changes.keys().copied().collect::<Vec<_>>(), [1]);
         let mut right: Vec<u32> = compare.right_changes.keys().copied().collect();
         right.sort();
@@ -675,15 +780,36 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("glint-difftastic-{}", std::process::id()));
         fs::create_dir_all(&dir).unwrap();
         let (a, b) = (dir.join("a.rs"), dir.join("b.rs"));
-        fs::write(&a, "fn main() {\n    let name = \"world\";\n    for i in 0..3 {\n        println!(\"{i}\");\n    }\n}\n").unwrap();
-        fs::write(&b, "fn main() {\n    let name = \"Glint\";\n    for i in 0..3 { println!(\"{i}\"); }\n}\n").unwrap();
-        let compare = compare_text(&a.to_string_lossy(), &b.to_string_lossy(), CompareOptions::default(), None, None).unwrap();
-        assert_eq!((compare.engine.as_str(), compare.language.as_deref()), ("difftastic", Some("Rust")));
+        fs::write(
+            &a,
+            "fn main() {\n    let name = \"world\";\n    for i in 0..3 {\n        println!(\"{i}\");\n    }\n}\n",
+        )
+        .unwrap();
+        fs::write(
+            &b,
+            "fn main() {\n    let name = \"Glint\";\n    for i in 0..3 { println!(\"{i}\"); }\n}\n",
+        )
+        .unwrap();
+        let compare = compare_text(
+            &a.to_string_lossy(),
+            &b.to_string_lossy(),
+            CompareOptions::default(),
+            None,
+            None,
+        )
+        .unwrap();
+        assert_eq!(
+            (compare.engine.as_str(), compare.language.as_deref()),
+            ("difftastic", Some("Rust"))
+        );
         // Only the string changed; the loop on one line is the same code.
         assert_eq!(compare.left_changes.get(&1), Some(&vec![[15, 22]]));
         assert_eq!(compare.right_changes.get(&1), Some(&vec![[15, 22]]));
         assert!(!compare.left_changes.contains_key(&2) && !compare.right_changes.contains_key(&2));
-        assert!(!compare.left_changes.contains_key(&3), "the loop's body, on a line of its own on the left, is the same code");
+        assert!(
+            !compare.left_changes.contains_key(&3),
+            "the loop's body, on a line of its own on the left, is the same code"
+        );
         let _ = fs::remove_dir_all(&dir);
     }
 }

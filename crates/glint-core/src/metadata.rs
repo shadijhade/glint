@@ -8,17 +8,18 @@
 
 use crate::actions::{self, Job, Output, Progress, Report};
 use crate::fsx::blocking;
+use crate::host::Window;
+use crate::host::ipc::Channel;
 use std::fs::{self, File};
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::atomic::{AtomicBool, Ordering};
-use crate::host::ipc::Channel;
-use crate::host::Window;
 
 /// What ExifTool writes (of what people share).
 pub const EXIFTOOL_WRITES: &[&str] = &[
-    "jpg", "jpeg", "jpe", "png", "tif", "tiff", "webp", "heic", "heif", "avif", "jxl", "gif", "dng", "cr2", "cr3", "nef", "arw", "orf", "rw2", "raf", "psd", "mp4", "m4v", "mov", "3gp", "m4a", "pdf",
+    "jpg", "jpeg", "jpe", "png", "tif", "tiff", "webp", "heic", "heif", "avif", "jxl", "gif", "dng", "cr2", "cr3",
+    "nef", "arw", "orf", "rw2", "raf", "psd", "mp4", "m4v", "mov", "3gp", "m4a", "pdf",
 ];
 /// Office's files, cleaned here.
 pub const OFFICE: &[&str] = &["docx", "docm", "xlsx", "xlsm", "pptx", "pptm"];
@@ -30,7 +31,9 @@ pub fn meta_cancel() {
 }
 
 fn ext(path: &Path) -> String {
-    path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default()
+    path.extension()
+        .map(|e| e.to_string_lossy().to_lowercase())
+        .unwrap_or_default()
 }
 
 fn exiftool() -> Result<Command, String> {
@@ -51,13 +54,50 @@ pub struct Tag {
 fn kind_of(group: &str, name: &str) -> &'static str {
     let n = name.to_ascii_lowercase();
     let g = group.to_ascii_lowercase();
-    if g.starts_with("gps") || n.contains("gps") || n.contains("location") || n.contains("city") || n.contains("country") || n.contains("sublocation") {
+    if g.starts_with("gps")
+        || n.contains("gps")
+        || n.contains("location")
+        || n.contains("city")
+        || n.contains("country")
+        || n.contains("sublocation")
+    {
         "place"
-    } else if n.contains("serial") || n == "make" || n == "model" || n.contains("lens") || n.contains("camera") || n.contains("hostcomputer") || n.contains("software") || n.contains("creatortool") {
+    } else if n.contains("serial")
+        || n == "make"
+        || n == "model"
+        || n.contains("lens")
+        || n.contains("camera")
+        || n.contains("hostcomputer")
+        || n.contains("software")
+        || n.contains("creatortool")
+    {
         "device"
-    } else if ["artist", "author", "creator", "byline", "owner", "copyright", "lastmodifiedby", "company", "manager", "rights", "credit", "contact"].iter().any(|k| n.contains(k)) {
+    } else if [
+        "artist",
+        "author",
+        "creator",
+        "byline",
+        "owner",
+        "copyright",
+        "lastmodifiedby",
+        "company",
+        "manager",
+        "rights",
+        "credit",
+        "contact",
+    ]
+    .iter()
+    .any(|k| n.contains(k))
+    {
         "people"
-    } else if g.contains("xmpmm") || n.contains("history") || n.contains("documentid") || n.contains("instanceid") || n.contains("revision") || n.contains("derivedfrom") || n.contains("totaledittime") {
+    } else if g.contains("xmpmm")
+        || n.contains("history")
+        || n.contains("documentid")
+        || n.contains("instanceid")
+        || n.contains("revision")
+        || n.contains("derivedfrom")
+        || n.contains("totaledittime")
+    {
         "history"
     } else if n.contains("date") || n.contains("time") {
         "dates"
@@ -74,7 +114,9 @@ pub async fn meta_read(path: String) -> Result<Vec<Tag>, String> {
             return office_tags(path);
         }
         let mut command = exiftool()?;
-        command.args(["-j", "-G1", "-s", "-a", "-charset", "filename=utf8", "--"]).arg(path);
+        command
+            .args(["-j", "-G1", "-s", "-a", "-charset", "filename=utf8", "--"])
+            .arg(path);
         let said = actions::run_tool(command, "ExifTool", &AtomicBool::new(false), |_| {})?;
         Ok(read_tags(&said.stdout))
     })
@@ -85,7 +127,9 @@ pub async fn meta_read(path: String) -> Result<Vec<Tag>, String> {
 /// what ExifTool works out).
 fn read_tags(json: &str) -> Vec<Tag> {
     let value: serde_json::Value = serde_json::from_str(json).unwrap_or_default();
-    let Some(object) = value.get(0).and_then(|v| v.as_object()) else { return Vec::new() };
+    let Some(object) = value.get(0).and_then(|v| v.as_object()) else {
+        return Vec::new();
+    };
     let skip = ["System", "File", "Composite", "ExifTool"];
     let mut tags: Vec<Tag> = object
         .iter()
@@ -101,10 +145,20 @@ fn read_tags(json: &str) -> Vec<Tag> {
             if value.starts_with("(Binary data") && !name.contains("Thumbnail") {
                 return None;
             }
-            Some(Tag { kind: kind_of(group, name), group: group.to_string(), name: name.to_string(), value: value.chars().take(200).collect() })
+            Some(Tag {
+                kind: kind_of(group, name),
+                group: group.to_string(),
+                name: name.to_string(),
+                value: value.chars().take(200).collect(),
+            })
         })
         .collect();
-    let order = |k: &str| ["place", "people", "device", "history", "dates", "other"].iter().position(|x| *x == k).unwrap_or(9);
+    let order = |k: &str| {
+        ["place", "people", "device", "history", "dates", "other"]
+            .iter()
+            .position(|x| *x == k)
+            .unwrap_or(9)
+    };
     tags.sort_by_key(|t| order(t.kind));
     tags
 }
@@ -119,16 +173,32 @@ pub enum MetaTask {
     ShiftDate { minutes: i64 },
 }
 
-pub async fn meta_run(window: Window, files: Vec<String>, task: MetaTask, output: Output, on_progress: Channel<Progress>) -> Result<Report, String> {
+pub async fn meta_run(
+    window: Window,
+    files: Vec<String>,
+    task: MetaTask,
+    output: Output,
+    on_progress: Channel<Progress>,
+) -> Result<Report, String> {
     let owner = crate::shell::owner(&window);
     STOP.store(false, Ordering::SeqCst);
     blocking(move || {
         if let MetaTask::SetDate { when } = &task
-            && !valid_date(when) {
-                return Err(format!("“{when}” isn't a date and time"));
-            }
+            && !valid_date(when)
+        {
+            return Err(format!("“{when}” isn't a date and time"));
+        }
         let jobs: Vec<Job> = files.iter().map(Job::one).collect();
-        actions::run(owner, "meta", &jobs, &output, 3, &STOP, &|p| drop(on_progress.send(p)), |job, _, work| make(&task, &job.inputs[0], work).map(|f| vec![f]))
+        actions::run(
+            owner,
+            "meta",
+            &jobs,
+            &output,
+            3,
+            &STOP,
+            &|p| drop(on_progress.send(p)),
+            |job, _, work| make(&task, &job.inputs[0], work).map(|f| vec![f]),
+        )
     })
     .await
 }
@@ -136,12 +206,13 @@ pub async fn meta_run(window: Window, files: Vec<String>, task: MetaTask, output
 /// "2024:06:01 12:00:00".
 fn valid_date(when: &str) -> bool {
     let b = when.as_bytes();
-    b.len() == 19 && b.iter().enumerate().all(|(i, c)| match i {
-        4 | 7 => *c == b':',
-        10 => *c == b' ',
-        13 | 16 => *c == b':',
-        _ => c.is_ascii_digit(),
-    })
+    b.len() == 19
+        && b.iter().enumerate().all(|(i, c)| match i {
+            4 | 7 => *c == b':',
+            10 => *c == b' ',
+            13 | 16 => *c == b':',
+            _ => c.is_ascii_digit(),
+        })
 }
 
 fn make(task: &MetaTask, file: &Path, work: &Path) -> Result<PathBuf, String> {
@@ -179,28 +250,47 @@ fn make(task: &MetaTask, file: &Path, work: &Path) -> Result<PathBuf, String> {
         return Err("ExifTool made nothing (the file may have nothing to change)".into());
     }
     // A PDF keeps what ExifTool took out in an earlier revision inside it: pdfcpu rewrites it without.
-    if kind == "pdf" && *task == MetaTask::Scrub
-        && let Ok(mut pdfcpu) = crate::tools::command("pdfcpu") {
-            let rewritten = work.join("rewritten.pdf");
-            pdfcpu.args(["-c", "disable", "--offline", "optimize", "--"]).arg(&out).arg(&rewritten);
-            if actions::run_tool(pdfcpu, "pdfcpu", &STOP, |_| {}).is_ok() && rewritten.is_file() {
-                fs::rename(&rewritten, &out).map_err(|e| e.to_string())?;
-            }
+    if kind == "pdf"
+        && *task == MetaTask::Scrub
+        && let Ok(mut pdfcpu) = crate::tools::command("pdfcpu")
+    {
+        let rewritten = work.join("rewritten.pdf");
+        pdfcpu
+            .args(["-c", "disable", "--offline", "optimize", "--"])
+            .arg(&out)
+            .arg(&rewritten);
+        if actions::run_tool(pdfcpu, "pdfcpu", &STOP, |_| {}).is_ok() && rewritten.is_file() {
+            fs::rename(&rewritten, &out).map_err(|e| e.to_string())?;
         }
+    }
     Ok(out)
 }
 
 /// The document properties of an Office file: core.xml's and app.xml's.
 fn office_tags(path: &Path) -> Result<Vec<Tag>, String> {
-    let mut archive = zip::ZipArchive::new(File::open(path).map_err(|e| e.to_string())?).map_err(|_| "It isn't an Office file Glint can read".to_string())?;
+    let mut archive = zip::ZipArchive::new(File::open(path).map_err(|e| e.to_string())?)
+        .map_err(|_| "It isn't an Office file Glint can read".to_string())?;
     let mut tags = Vec::new();
-    for (part, group) in [("docProps/core.xml", "Core"), ("docProps/app.xml", "App"), ("docProps/custom.xml", "Custom")] {
+    for (part, group) in [
+        ("docProps/core.xml", "Core"),
+        ("docProps/app.xml", "App"),
+        ("docProps/custom.xml", "Custom"),
+    ] {
         let Ok(mut entry) = archive.by_name(part) else { continue };
         let mut xml = String::new();
-        entry.by_ref().take(4 << 20).read_to_string(&mut xml).map_err(|e| e.to_string())?;
+        entry
+            .by_ref()
+            .take(4 << 20)
+            .read_to_string(&mut xml)
+            .map_err(|e| e.to_string())?;
         for (name, value) in elements(&xml) {
             if !value.trim().is_empty() {
-                tags.push(Tag { kind: kind_of(group, &name), group: group.into(), name, value: value.chars().take(200).collect() });
+                tags.push(Tag {
+                    kind: kind_of(group, &name),
+                    group: group.into(),
+                    name,
+                    value: value.chars().take(200).collect(),
+                });
             }
         }
     }
@@ -237,7 +327,11 @@ fn elements(xml: &str) -> Vec<(String, String)> {
 }
 
 fn unescape(text: &str) -> String {
-    text.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&apos;", "'").replace("&amp;", "&")
+    text.replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&quot;", "\"")
+        .replace("&apos;", "'")
+        .replace("&amp;", "&")
 }
 
 /// `xml` with each element named in `names` (qualified, "dc:creator") emptied.
@@ -254,12 +348,16 @@ fn blank(xml: &str, names: &[&str]) -> String {
                 from = at + open.len();
                 continue;
             }
-            let Some(gt) = out[at..].find('>').map(|i| i + at) else { break };
+            let Some(gt) = out[at..].find('>').map(|i| i + at) else {
+                break;
+            };
             if out[..gt].ends_with('/') {
                 from = gt;
                 continue;
             }
-            let Some(end) = out[gt..].find(&close).map(|i| i + gt) else { break };
+            let Some(end) = out[gt..].find(&close).map(|i| i + gt) else {
+                break;
+            };
             out.replace_range(gt + 1..end, "");
             from = gt + 1;
         }
@@ -281,7 +379,8 @@ fn scrub_part(name: &str, xml: &str) -> Option<String> {
 
 /// An Office file rewritten into `out`: its properties cleaned, every other part copied as it's stored.
 fn scrub_office(file: &Path, out: &Path) -> Result<(), String> {
-    let mut archive = zip::ZipArchive::new(File::open(file).map_err(|e| e.to_string())?).map_err(|_| "It isn't an Office file Glint can read".to_string())?;
+    let mut archive = zip::ZipArchive::new(File::open(file).map_err(|e| e.to_string())?)
+        .map_err(|_| "It isn't an Office file Glint can read".to_string())?;
     let mut writer = zip::ZipWriter::new(File::create(out).map_err(|e| e.to_string())?);
     for i in 0..archive.len() {
         let entry = archive.by_index_raw(i).map_err(|e| e.to_string())?;
@@ -290,11 +389,16 @@ fn scrub_office(file: &Path, out: &Path) -> Result<(), String> {
             drop(entry);
             let mut whole = archive.by_index(i).map_err(|e| e.to_string())?;
             let mut xml = String::new();
-            whole.by_ref().take(16 << 20).read_to_string(&mut xml).map_err(|e| e.to_string())?;
+            whole
+                .by_ref()
+                .take(16 << 20)
+                .read_to_string(&mut xml)
+                .map_err(|e| e.to_string())?;
             drop(whole);
             match scrub_part(&name, &xml) {
                 Some(clean) => {
-                    let options = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
+                    let options =
+                        zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
                     writer.start_file(name.as_str(), options).map_err(|e| e.to_string())?;
                     writer.write_all(clean.as_bytes()).map_err(|e| e.to_string())?;
                     true
@@ -324,8 +428,21 @@ mod tests {
         let tags = read_tags(json);
         let kinds: Vec<(&str, &str)> = tags.iter().map(|t| (t.name.as_str(), t.kind)).collect();
         // By what they tell; within a kind, in ExifTool's order.
-        assert_eq!(kinds, [("GPSLatitude", "place"), ("Artist", "people"), ("Make", "device"), ("SerialNumber", "device"), ("DocumentID", "history"), ("DateTimeOriginal", "dates"), ("Orientation", "other")]);
-        assert!(valid_date("2024:06:01 12:00:00") && !valid_date("2024-06-01 12:00") && !valid_date("2024:06:01T12:00:00"));
+        assert_eq!(
+            kinds,
+            [
+                ("GPSLatitude", "place"),
+                ("Artist", "people"),
+                ("Make", "device"),
+                ("SerialNumber", "device"),
+                ("DocumentID", "history"),
+                ("DateTimeOriginal", "dates"),
+                ("Orientation", "other")
+            ]
+        );
+        assert!(
+            valid_date("2024:06:01 12:00:00") && !valid_date("2024-06-01 12:00") && !valid_date("2024:06:01T12:00:00")
+        );
     }
 
     #[test]
@@ -341,18 +458,33 @@ mod tests {
         zip.start_file("docProps/core.xml", options).unwrap();
         zip.write_all(br#"<cp:coreProperties><dc:title>Plan</dc:title><dc:creator>Ada Lovelace</dc:creator><cp:lastModifiedBy>Charles</cp:lastModifiedBy><cp:revision>12</cp:revision></cp:coreProperties>"#).unwrap();
         zip.start_file("docProps/app.xml", options).unwrap();
-        zip.write_all(br#"<Properties><Company>Analytical Engines Ltd</Company><Pages>3</Pages><Template/></Properties>"#).unwrap();
+        zip.write_all(
+            br#"<Properties><Company>Analytical Engines Ltd</Company><Pages>3</Pages><Template/></Properties>"#,
+        )
+        .unwrap();
         zip.finish().unwrap();
         let tags = office_tags(&doc).unwrap();
-        assert!(tags.iter().any(|t| t.name == "creator" && t.value == "Ada Lovelace" && t.kind == "people"));
+        assert!(
+            tags.iter()
+                .any(|t| t.name == "creator" && t.value == "Ada Lovelace" && t.kind == "people")
+        );
         let out = dir.join("clean.docx");
         scrub_office(&doc, &out).unwrap();
         let clean = office_tags(&out).unwrap();
-        assert!(!clean.iter().any(|t| t.value.contains("Ada") || t.value.contains("Charles") || t.value.contains("Analytical")), "{clean:?}");
+        assert!(
+            !clean
+                .iter()
+                .any(|t| t.value.contains("Ada") || t.value.contains("Charles") || t.value.contains("Analytical")),
+            "{clean:?}"
+        );
         assert!(clean.iter().any(|t| t.name == "title" && t.value == "Plan"));
         let mut archive = zip::ZipArchive::new(File::open(&out).unwrap()).unwrap();
         let mut body = String::new();
-        archive.by_name("word/document.xml").unwrap().read_to_string(&mut body).unwrap();
+        archive
+            .by_name("word/document.xml")
+            .unwrap()
+            .read_to_string(&mut body)
+            .unwrap();
         assert_eq!(body, "<w:document>Hello</w:document>");
         let _ = fs::remove_dir_all(&dir);
     }
@@ -360,6 +492,9 @@ mod tests {
     #[test]
     fn blanks_only_the_elements_named() {
         let xml = "<a><dc:creator>X</dc:creator><dc:creatorTool>Y</dc:creatorTool><dc:creator/></a>";
-        assert_eq!(blank(xml, &["dc:creator"]), "<a><dc:creator></dc:creator><dc:creatorTool>Y</dc:creatorTool><dc:creator/></a>");
+        assert_eq!(
+            blank(xml, &["dc:creator"]),
+            "<a><dc:creator></dc:creator><dc:creatorTool>Y</dc:creatorTool><dc:creator/></a>"
+        );
     }
 }

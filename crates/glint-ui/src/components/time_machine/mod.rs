@@ -21,9 +21,9 @@ mod rail;
 #[cfg(test)]
 mod tests;
 
-use crate::components::panel_header::{panel_header, tool_button, Header};
+use crate::components::panel_header::{Header, panel_header, tool_button};
 use crate::core_bridge;
-use crate::explorer::{explorer, ExplorerEvent, TabId};
+use crate::explorer::{ExplorerEvent, TabId, explorer};
 use crate::kit::prelude::*;
 use crate::platform::haptics::{self, HapticCue};
 use crate::{i18n, state, t, theme};
@@ -32,12 +32,12 @@ use glint_core::host::Manager as _;
 use glint_model::format::{format_count, format_date, format_size};
 use glint_model::paths::{is_folder_path, join_path, same_path};
 use glint_model::time_machine::{
-    merge_moments, summarize_entries, EntryDelta, Moment, MomentSource, RestoreSource, TimeEntry,
+    EntryDelta, Moment, MomentSource, RestoreSource, TimeEntry, merge_moments, summarize_entries,
 };
 use gpui_kit::{
-    canvas, relative, uniform_list, App, AppContext as _, Bounds, Context, Entity, EventEmitter, FocusHandle,
-    Focusable, Global, KeyDownEvent, MouseButton, MouseDownEvent, MouseMoveEvent, Pixels, Render, Subscription,
-    UniformListScrollHandle, Window,
+    App, AppContext as _, Bounds, Context, Entity, EventEmitter, FocusHandle, Focusable, Global, KeyDownEvent,
+    MouseButton, MouseDownEvent, MouseMoveEvent, Pixels, Render, Subscription, UniformListScrollHandle, Window, canvas,
+    relative, uniform_list,
 };
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
@@ -382,9 +382,10 @@ impl TimeMachineModel {
         merged.reverse();
         state.moments = Arc::new(merged);
         if let Some((source, id)) = kept
-            && let Some(at) = state.moments.iter().position(|m| m.source == source && m.id == id) {
-                state.selected = at;
-            }
+            && let Some(at) = state.moments.iter().position(|m| m.source == source && m.id == id)
+        {
+            state.selected = at;
+        }
         let first = if state.started {
             None
         } else {
@@ -470,11 +471,12 @@ impl TimeMachineModel {
 
     fn set_filter(&mut self, tab: TabId, filter: FilterKind, cx: &mut Context<Self>) {
         if let Some(state) = self.tabs.get_mut(&tab)
-            && state.filter != filter {
-                state.filter = filter;
-                state.row = None;
-                cx.notify();
-            }
+            && state.filter != filter
+        {
+            state.filter = filter;
+            state.row = None;
+            cx.notify();
+        }
     }
 
     /// Shows only `source`'s stops (or all of them). When the stop on screen isn't one of them, the nearest
@@ -523,10 +525,11 @@ impl TimeMachineModel {
 
     fn pick_row(&mut self, tab: TabId, row: usize, cx: &mut Context<Self>) {
         if let Some(state) = self.tabs.get_mut(&tab)
-            && state.row != Some(row) {
-                state.row = Some(row);
-                cx.notify();
-            }
+            && state.row != Some(row)
+        {
+            state.row = Some(row);
+            cx.notify();
+        }
     }
 
     fn load_entries(

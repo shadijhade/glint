@@ -4,7 +4,7 @@
 //! 25 ms rate limit so rapid zooming or scrolling never blocks the UI thread or floods the touchpad.
 //! Silently no-ops on non-haptic hardware and in unit tests (`cfg!(test)`).
 
-use std::sync::{mpsc, Mutex, OnceLock};
+use std::sync::{Mutex, OnceLock, mpsc};
 use std::time::{Duration, Instant};
 
 const MIN_INTERVAL: Duration = Duration::from_millis(25);
@@ -83,13 +83,13 @@ pub fn trigger(cue: HapticCue, enabled: bool) {
 
 #[cfg(windows)]
 mod win {
-    use super::{cue_profile, HapticCue, WaveformKind};
+    use super::{HapticCue, WaveformKind, cue_profile};
     use std::sync::mpsc::Receiver;
     use windows::Devices::Haptics::{
         KnownSimpleHapticsControllerWaveforms, SimpleHapticsController, SimpleHapticsControllerFeedback,
         VibrationDevice,
     };
-    use windows::Win32::System::Com::{CoInitializeEx, COINIT_MULTITHREADED};
+    use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx};
 
     fn resolve_waveform_id(kind: WaveformKind) -> Option<u16> {
         match kind {
@@ -105,17 +105,19 @@ mod win {
     fn probe_controller() -> Option<SimpleHapticsController> {
         if let Ok(op) = VibrationDevice::GetDefaultAsync()
             && let Ok(dev) = op.join()
-                && let Ok(ctrl) = dev.SimpleHapticsController() {
+            && let Ok(ctrl) = dev.SimpleHapticsController()
+        {
+            return Some(ctrl);
+        }
+        if let Ok(op) = VibrationDevice::FindAllAsync()
+            && let Ok(list) = op.join()
+        {
+            for dev in list {
+                if let Ok(ctrl) = dev.SimpleHapticsController() {
                     return Some(ctrl);
                 }
-        if let Ok(op) = VibrationDevice::FindAllAsync()
-            && let Ok(list) = op.join() {
-                for dev in list {
-                    if let Ok(ctrl) = dev.SimpleHapticsController() {
-                        return Some(ctrl);
-                    }
-                }
             }
+        }
         None
     }
 

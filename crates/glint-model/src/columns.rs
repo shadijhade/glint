@@ -8,7 +8,7 @@
 //! it, so the original assertions stay meaningful.
 
 use crate::entries::{FileEntry, Sort, SortKey};
-use crate::file_types::{type_group, TYPE_GROUPS};
+use crate::file_types::{TYPE_GROUPS, type_group};
 use crate::js::{js_round, number_to_string};
 use crate::store::{Column, ViewMode};
 
@@ -579,7 +579,7 @@ pub fn clock_time(seconds: f64) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::entries::{with_details, RawEntry};
+    use crate::entries::{RawEntry, with_details};
 
     /// `named(...)` of the check file: files of size 1 in "D:/music".
     fn named(names: &[&str]) -> Vec<FileEntry> {

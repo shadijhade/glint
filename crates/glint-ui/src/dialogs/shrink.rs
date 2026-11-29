@@ -23,8 +23,8 @@ use super::action_run;
 use crate::kit::prelude::*;
 use crate::{core_bridge, explorer, t, theme};
 use action_run::{
-    choices, error_view, footer, help, on_core, progress_text, progress_view, result_view, section_title, shell, whole,
-    ActionRun, Choice, FooterSpec, Fut, ResultWords, Run, Tooling, WhereChooser,
+    ActionRun, Choice, FooterSpec, Fut, ResultWords, Run, Tooling, WhereChooser, choices, error_view, footer, help,
+    on_core, progress_text, progress_view, result_view, section_title, shell, whole,
 };
 use glint_core::actions::{Output, Progress, Report};
 use glint_core::shrink::{Engines, Kind, ShrinkChoices, VideoCodec};
@@ -867,8 +867,8 @@ mod tests {
 
     #[test]
     fn the_icons_this_file_draws_are_embedded() {
-        use gpui_kit::assets::AllAssets;
         use gpui_kit::AssetSource as _;
+        use gpui_kit::assets::AllAssets;
         for name in [
             IconName::Minimize2,
             IconName::Shrink,
@@ -944,14 +944,7 @@ mod tests {
         });
         visual.run_until_parked();
 
-        let view = open_view(
-            &mut visual,
-            &["C:\\v\\a.mp4"],
-            &[],
-            &fake,
-            &["ffmpeg"],
-            no_compress(),
-        );
+        let view = open_view(&mut visual, &["C:\\v\\a.mp4"], &[], &fake, &["ffmpeg"], no_compress());
         settle(&mut visual, |cx| view.read_with(cx, |v, _| v.engines().is_some()));
         assert_eq!(role_of(&mut visual, "Video format"), Some(Role::RadioGroup));
         assert!(!disabled(&mut visual, "shrink-start"));
@@ -973,10 +966,12 @@ mod tests {
         );
         // The sizes before and after, and by how much.
         visual.update(|window, _| {
-            assert!(window
-                .find_all_by_role(Role::Status)
-                .iter()
-                .any(|e| e.label().is_some_and(|l| l.contains("(\u{2212}60%)"))));
+            assert!(
+                window
+                    .find_all_by_role(Role::Status)
+                    .iter()
+                    .any(|e| e.label().is_some_and(|l| l.contains("(\u{2212}60%)")))
+            );
         });
         click(&mut visual, "shrink-close");
         visual.update(|window, cx| assert!(!window.has_active_dialog(cx)));
@@ -992,14 +987,7 @@ mod tests {
             av1: false,
         };
         let fake = Fake::new(engines, report(&[], 0, 0));
-        let view = open_view(
-            &mut visual,
-            &["C:\\v\\a.mp4"],
-            &[],
-            &fake,
-            &["ffmpeg"],
-            no_compress(),
-        );
+        let view = open_view(&mut visual, &["C:\\v\\a.mp4"], &[], &fake, &["ffmpeg"], no_compress());
         settle(&mut visual, |cx| view.read_with(cx, |v, _| v.engines().is_some()));
         // H.264 isn't there, so HEVC is the one chosen; AV1 says why it can't be.
         assert_eq!(view.read_with(&visual, |v, _| v.video()), VideoCodec::Hevc);
@@ -1100,4 +1088,3 @@ mod tests {
         testing::set_rtl(false);
     }
 }
-

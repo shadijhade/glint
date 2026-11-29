@@ -8,7 +8,7 @@ use crate::platform::pickers::{self, Options};
 use crate::theme::Tokens;
 use crate::{core_bridge, state, t, theme};
 use glint_core::remote::smb::Trouble;
-use glint_model::paths::{base_name, is_gallery, same_path, THIS_PC};
+use glint_model::paths::{THIS_PC, base_name, is_gallery, same_path};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -94,7 +94,15 @@ impl FileList {
                                 .icon(IconName::RotateCw)
                                 .label(t!("Try again"))
                                 .on_click(cx.listener(move |this, _, _, cx| {
-                                    this.search_again(tab, &query, Wider { flat, ..Wider::in_scope(scope.clone()) }, cx)
+                                    this.search_again(
+                                        tab,
+                                        &query,
+                                        Wider {
+                                            flat,
+                                            ..Wider::in_scope(scope.clone())
+                                        },
+                                        cx,
+                                    )
                                 })),
                         )
                         .test_support()
@@ -145,7 +153,15 @@ impl FileList {
                                         .label(t!("Include hidden files"))
                                         .on_click(cx.listener(move |this, _, _, cx| {
                                             state::update(cx, |settings| settings.show_hidden = true);
-                                            this.search_again(tab, &query, Wider { flat, ..Wider::in_scope(scope.clone()) }, cx)
+                                            this.search_again(
+                                                tab,
+                                                &query,
+                                                Wider {
+                                                    flat,
+                                                    ..Wider::in_scope(scope.clone())
+                                                },
+                                                cx,
+                                            )
                                         }))
                                 }))
                                 .children((!find.skipped.is_empty()).then(|| {
@@ -157,7 +173,11 @@ impl FileList {
                                         .icon(IconName::FolderSearch)
                                         .label(t!("Search skipped folders too"))
                                         .on_click(cx.listener(move |this, _, _, cx| {
-                                            let wider = Wider { flat, ..Wider::in_scope(scope.clone()) }.skipping_nothing();
+                                            let wider = Wider {
+                                                flat,
+                                                ..Wider::in_scope(scope.clone())
+                                            }
+                                            .skipping_nothing();
                                             this.search_again(tab, &query, wider, cx)
                                         }))
                                 }))
@@ -369,7 +389,9 @@ impl FileList {
                 t!("Nothing opened lately")
             };
             let note = if off {
-                t!("It's set not to, in Settings → Personalization → Start: Show recently opened items in Start, Jump Lists and File Explorer. Turned on, the files you open in any app come here.")
+                t!(
+                    "It's set not to, in Settings → Personalization → Start: Show recently opened items in Start, Jump Lists and File Explorer. Turned on, the files you open in any app come here."
+                )
             } else {
                 t!("The files and folders you open, here or in any app, come here, newest first.")
             };
@@ -612,7 +634,8 @@ impl FileList {
                 .into_any_element()
         };
         let strict = glint_core::remote::smb::strict_windows();
-        let (icon_name, heading, text, actions): (IconName, SharedString, SharedString, Vec<AnyElement>) = match trouble {
+        let (icon_name, heading, text, actions): (IconName, SharedString, SharedString, Vec<AnyElement>) = match trouble
+        {
             Trouble::SignIn => (
                 IconName::KeyRound,
                 t!("Sign in to {server}", server = server),
@@ -663,7 +686,10 @@ impl FileList {
             Trouble::Expired => (
                 IconName::Lock,
                 t!("The account's password has expired"),
-                t!("Set a new password on {server}, then sign in here with it.", server = server),
+                t!(
+                    "Set a new password on {server}, then sign in here with it.",
+                    server = server
+                ),
                 vec![sign_in(t!("Sign in…"), true, cx)],
             ),
             Trouble::OtherAccount => (

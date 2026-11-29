@@ -6,12 +6,12 @@
 //! copied (and checked). Glint's own engine (CopyFileEx), for what Windows' copy dialog doesn't do;
 //! Windows' own stays for every other copy.
 
+use crate::host::{AppHandle, Event};
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, LazyLock, Mutex, MutexGuard};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
-use crate::host::{AppHandle, Event};
 
 /// What went wrong with one file.
 #[derive(Clone, Debug, PartialEq)]
@@ -96,7 +96,11 @@ impl Job {
         }
         let mut woken = self.woken.lock().unwrap_or_else(|e| e.into_inner());
         while self.paused.load(Ordering::SeqCst) && !self.cancelled.load(Ordering::SeqCst) {
-            woken = self.wake.wait_timeout(woken, Duration::from_millis(250)).unwrap_or_else(|e| e.into_inner()).0;
+            woken = self
+                .wake
+                .wait_timeout(woken, Duration::from_millis(250))
+                .unwrap_or_else(|e| e.into_inner())
+                .0;
         }
         !self.cancelled.load(Ordering::SeqCst)
     }
@@ -123,7 +127,9 @@ fn queue() -> MutexGuard<'static, Queue> {
 }
 
 fn now_ms() -> i64 {
-    SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_millis() as i64)
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |d| d.as_millis() as i64)
 }
 
 /// Tells the app how the jobs are (every 150 ms at most while bytes flow; at once when `now`).
@@ -178,12 +184,23 @@ fn told(job: &Job) -> JobView {
 }
 
 fn job(id: u64) -> Result<Arc<Job>, String> {
-    queue().jobs.iter().find(|j| j.view().id == id).cloned().ok_or_else(|| "That job isn't in the queue any more".to_string())
+    queue()
+        .jobs
+        .iter()
+        .find(|j| j.view().id == id)
+        .cloned()
+        .ok_or_else(|| "That job isn't in the queue any more".to_string())
 }
 
 /// Adds a copy or a move of `sources` into `dest`: its id. It starts when the ones before it are done.
 /// Off the UI thread: a sleeping network share can take seconds to say it's a folder.
-pub async fn queue_add(app: AppHandle, kind: String, sources: Vec<String>, dest: String, verify: bool) -> Result<u64, String> {
+pub async fn queue_add(
+    app: AppHandle,
+    kind: String,
+    sources: Vec<String>,
+    dest: String,
+    verify: bool,
+) -> Result<u64, String> {
     crate::fsx::blocking(move || add(app, kind, sources, dest, verify)).await
 }
 
@@ -207,7 +224,15 @@ fn add(app: AppHandle, kind: String, sources: Vec<String>, dest: String, verify:
         q.app = Some(app);
         q.next += 1;
         let id = q.next;
-        let view = JobView { id, kind, sources, dest, verify, state: "waiting".into(), ..Default::default() };
+        let view = JobView {
+            id,
+            kind,
+            sources,
+            dest,
+            verify,
+            state: "waiting".into(),
+            ..Default::default()
+        };
         q.jobs.push(Arc::new(Job {
             view: Mutex::new(view),
             made_told: AtomicBool::new(false),
@@ -247,7 +272,11 @@ pub fn queue_resume(id: u64) -> Result<(), String> {
     job.paused.store(false, Ordering::SeqCst);
     job.set(|v| {
         if v.state == "paused" {
-            v.state = if v.started.is_some() { "copying".into() } else { "waiting".into() };
+            v.state = if v.started.is_some() {
+                "copying".into()
+            } else {
+                "waiting".into()
+            };
         }
     });
     job.wake.notify_all();
@@ -297,7 +326,9 @@ pub fn queue_jobs() -> Vec<JobView> {
 
 /// Takes the finished jobs off the list.
 pub fn queue_clear() {
-    queue().jobs.retain(|j| !matches!(j.view().state.as_str(), "done" | "cancelled" | "failed"));
+    queue()
+        .jobs
+        .retain(|j| !matches!(j.view().state.as_str(), "done" | "cancelled" | "failed"));
     tell(true);
 }
 
@@ -349,21 +380,40 @@ fn plan(sources: &[String], dest: &Path, failures: &mut Vec<Failure>) -> (Vec<St
                                 let (a, b) = (dir.join(&e.name), into.join(&e.name));
                                 if e.dir && e.attrs & 0x400 != 0 {
                                     // A link to another folder: what it points to isn't copied here.
-                                    failures.push(Failure { path: a.to_string_lossy().into_owned(), error: "A link to another folder: left out".into() });
+                                    failures.push(Failure {
+                                        path: a.to_string_lossy().into_owned(),
+                                        error: "A link to another folder: left out".into(),
+                                    });
                                 } else if e.dir {
                                     folders.push((a.clone(), b.clone()));
                                     stack.push((a, b));
                                 } else {
-                                    steps.push(Step { from: a, to: b, size: e.size, item });
+                                    steps.push(Step {
+                                        from: a,
+                                        to: b,
+                                        size: e.size,
+                                        item,
+                                    });
                                 }
                             }
                         }
-                        Err(e) => failures.push(Failure { path: dir.to_string_lossy().into_owned(), error: e.to_string() }),
+                        Err(e) => failures.push(Failure {
+                            path: dir.to_string_lossy().into_owned(),
+                            error: e.to_string(),
+                        }),
                     }
                 }
             }
-            Some(e) => steps.push(Step { from, to, size: e.size, item }),
-            None => failures.push(Failure { path: source.clone(), error: "It isn't there any more".into() }),
+            Some(e) => steps.push(Step {
+                from,
+                to,
+                size: e.size,
+                item,
+            }),
+            None => failures.push(Failure {
+                path: source.clone(),
+                error: "It isn't there any more".into(),
+            }),
         }
     }
     (steps, folders)
@@ -386,7 +436,9 @@ fn run(job: &Job) {
     if kind == "move" {
         let mut left = Vec::new();
         for source in sources {
-            let Some(name) = Path::new(&source).file_name() else { continue };
+            let Some(name) = Path::new(&source).file_name() else {
+                continue;
+            };
             let to = dest.join(name);
             if to.exists() {
                 left.push(source);
@@ -395,7 +447,12 @@ fn run(job: &Job) {
             match rename(Path::new(&source), &to) {
                 Ok(()) => {
                     crate::marks::carry::carry_one(&source, &to.to_string_lossy(), true);
-                    job.set(|v| v.made.push(Made { from: source.clone(), to: to.to_string_lossy().into_owned() }))
+                    job.set(|v| {
+                        v.made.push(Made {
+                            from: source.clone(),
+                            to: to.to_string_lossy().into_owned(),
+                        })
+                    })
                 }
                 Err(_) => left.push(source),
             }
@@ -415,7 +472,16 @@ fn run(job: &Job) {
         // Where Windows clones blocks (ReFS, a Dev Drive) a copy within the volume takes no room: it isn't
         // refused for the room it would take, and what truly can't be made fails file by file.
         if free < total && !clones_blocks(&sources, &dest) {
-            job.set(|v| v.errors.push(Failure { path: dest.to_string_lossy().into_owned(), error: format!("Not enough space there: it needs {}, and has {}", size_text(total), size_text(free)) }));
+            job.set(|v| {
+                v.errors.push(Failure {
+                    path: dest.to_string_lossy().into_owned(),
+                    error: format!(
+                        "Not enough space there: it needs {}, and has {}",
+                        size_text(total),
+                        size_text(free)
+                    ),
+                })
+            });
             return finish(job, "failed");
         }
     }
@@ -425,7 +491,9 @@ fn run(job: &Job) {
     // Skip per-file `to.exists()` checks for items going into a newly created destination root when all roots are distinct.
     let distinct_roots = {
         let mut seen = std::collections::HashSet::with_capacity(sources.len());
-        sources.iter().all(|s| seen.insert(item_root(&dest, s).to_string_lossy().to_lowercase()))
+        sources
+            .iter()
+            .all(|s| seen.insert(item_root(&dest, s).to_string_lossy().to_lowercase()))
     };
     let created: Vec<Vec<(PathBuf, PathBuf)>> = vec![Vec::new(); sources.len()];
     // The originals copied (and checked) whole, with their copies: a move's to delete.
@@ -468,7 +536,13 @@ fn run(job: &Job) {
     let stopped = AtomicBool::new(false);
     let started = Instant::now();
     let next = std::sync::atomic::AtomicUsize::new(0);
-    let workers = if small.len() >= 16 { std::thread::available_parallelism().map_or(4, |n| n.get()).clamp(2, SMALL_WORKERS) } else { 1 };
+    let workers = if small.len() >= 16 {
+        std::thread::available_parallelism()
+            .map_or(4, |n| n.get())
+            .clamp(2, SMALL_WORKERS)
+    } else {
+        1
+    };
     #[cfg(test)]
     let workers = match FORCE_WORKERS.load(Ordering::Relaxed) {
         0 => workers,
@@ -481,7 +555,10 @@ fn run(job: &Job) {
     let last_tell = AtomicU64::new(0);
     let tell_view = |current: Option<&Path>| {
         let mut reported = reported.lock().unwrap_or_else(|e| e.into_inner());
-        let (files, checked) = (small_done.load(Ordering::Relaxed), small_checked.load(Ordering::Relaxed));
+        let (files, checked) = (
+            small_done.load(Ordering::Relaxed),
+            small_checked.load(Ordering::Relaxed),
+        );
         let (new_files, new_checked) = (files - reported.0, checked - reported.1);
         *reported = (files, checked);
         let bytes = done.load(Ordering::Relaxed);
@@ -592,12 +669,23 @@ fn run(job: &Job) {
                             true
                         }
                         Ok(false) => {
-                            job.set(|v| v.errors.push(Failure { path: to.to_string_lossy().into_owned(), error: "It differs from its original after copying: the copy is kept, to look at".into() }));
+                            job.set(|v| {
+                                v.errors.push(Failure {
+                                    path: to.to_string_lossy().into_owned(),
+                                    error: "It differs from its original after copying: the copy is kept, to look at"
+                                        .into(),
+                                })
+                            });
                             false
                         }
                         Err(e) if e == "cancelled" => return finish(job, "cancelled"),
                         Err(e) => {
-                            job.set(|v| v.errors.push(Failure { path: to.to_string_lossy().into_owned(), error: format!("Couldn't check it: {e}") }));
+                            job.set(|v| {
+                                v.errors.push(Failure {
+                                    path: to.to_string_lossy().into_owned(),
+                                    error: format!("Couldn't check it: {e}"),
+                                })
+                            });
                             false
                         }
                     }
@@ -612,7 +700,12 @@ fn run(job: &Job) {
             Err(e) if e == "cancelled" => return finish(job, "cancelled"),
             Err(e) => {
                 done.store(base + step.size, Ordering::Relaxed);
-                job.set(|v| v.errors.push(Failure { path: step.from.to_string_lossy().into_owned(), error: e }));
+                job.set(|v| {
+                    v.errors.push(Failure {
+                        path: step.from.to_string_lossy().into_owned(),
+                        error: e,
+                    })
+                });
             }
         }
         // Speed over the last few seconds.
@@ -630,15 +723,27 @@ fn run(job: &Job) {
     }
     // A folder's own marks: no copy takes a folder's streams, so they are read and written (marks::carry), before
     // a move takes the originals away.
-    let made_folders: Vec<(String, String)> = folders.iter().map(|(from, to)| (from.to_string_lossy().into_owned(), to.to_string_lossy().into_owned())).collect();
+    let made_folders: Vec<(String, String)> = folders
+        .iter()
+        .map(|(from, to)| (from.to_string_lossy().into_owned(), to.to_string_lossy().into_owned()))
+        .collect();
     crate::marks::carry::carry(&made_folders, false);
     // Undo's list: a new folder whole, else each file made (with where it came from).
     for (i, source) in sources.iter().enumerate() {
         let root = item_root(&dest, source);
         let made: Vec<Made> = if fresh[i] && Path::new(source).is_dir() && root.exists() {
-            vec![Made { from: source.clone(), to: root.to_string_lossy().into_owned() }]
+            vec![Made {
+                from: source.clone(),
+                to: root.to_string_lossy().into_owned(),
+            }]
         } else {
-            created[i].iter().map(|(from, to)| Made { from: from.to_string_lossy().into_owned(), to: to.to_string_lossy().into_owned() }).collect()
+            created[i]
+                .iter()
+                .map(|(from, to)| Made {
+                    from: from.to_string_lossy().into_owned(),
+                    to: to.to_string_lossy().into_owned(),
+                })
+                .collect()
         };
         job.set(|v| v.made.extend(made));
         // A move: the originals that were copied (and checked) go, file by file, then the folders left
@@ -652,7 +757,12 @@ fn run(job: &Job) {
             for (from, to) in &copied_from[i] {
                 match std::fs::remove_file(from) {
                     Ok(()) => gone.push((from.to_string_lossy().into_owned(), to.to_string_lossy().into_owned())),
-                    Err(e) => job.set(|v| v.errors.push(Failure { path: from.to_string_lossy().into_owned(), error: format!("Copied, but the original couldn't go: {e}") })),
+                    Err(e) => job.set(|v| {
+                        v.errors.push(Failure {
+                            path: from.to_string_lossy().into_owned(),
+                            error: format!("Copied, but the original couldn't go: {e}"),
+                        })
+                    }),
                 }
             }
             crate::marks::carry::carry_files(&gone, true);
@@ -663,7 +773,11 @@ fn run(job: &Job) {
     }
     // Before the job says it is done, so what shows the copies next shows their marks.
     copies.carry();
-    let state = if job.view().errors.is_empty() || job.view().files_done > 0 { "done" } else { "failed" };
+    let state = if job.view().errors.is_empty() || job.view().files_done > 0 {
+        "done"
+    } else {
+        "failed"
+    };
     finish(job, state);
 }
 
@@ -704,9 +818,10 @@ impl Drop for Copies {
 /// so nothing turns that off), and a clone shares the original's space.
 fn clones_blocks(sources: &[String], dest: &Path) -> bool {
     !sources.is_empty()
-        && sources
-            .iter()
-            .all(|s| reflink_copy::check_reflink_support(s, dest).is_ok_and(|support| support == reflink_copy::ReflinkSupport::Supported))
+        && sources.iter().all(|s| {
+            reflink_copy::check_reflink_support(s, dest)
+                .is_ok_and(|support| support == reflink_copy::ReflinkSupport::Supported)
+        })
 }
 
 /// "1.5 GB", "320 KB": a size in words.
@@ -754,9 +869,14 @@ fn item_root(dest: &Path, source: &str) -> PathBuf {
 
 /// "name (2).ext" and on: the first that isn't taken.
 pub(crate) fn free_name(path: &Path) -> PathBuf {
-    let (Some(parent), Some(name)) = (path.parent(), path.file_name()) else { return path.to_path_buf() };
+    let (Some(parent), Some(name)) = (path.parent(), path.file_name()) else {
+        return path.to_path_buf();
+    };
     let name = name.to_string_lossy();
-    (2..10_000).map(|n| parent.join(crate::fsx::numbered(&name, false, n))).find(|p| !p.exists()).unwrap_or_else(|| path.to_path_buf())
+    (2..10_000)
+        .map(|n| parent.join(crate::fsx::numbered(&name, false, n)))
+        .find(|p| !p.exists())
+        .unwrap_or_else(|| path.to_path_buf())
 }
 
 pub(crate) fn clear_read_only(path: &Path) {
@@ -794,14 +914,18 @@ fn ask(job: &Job, path: &Path) -> Option<Answer> {
             });
             return Some(answer);
         }
-        woken = job.wake.wait_timeout(woken, Duration::from_millis(250)).unwrap_or_else(|e| e.into_inner()).0;
+        woken = job
+            .wake
+            .wait_timeout(woken, Duration::from_millis(250))
+            .unwrap_or_else(|e| e.into_inner())
+            .0;
     }
 }
 
 #[cfg(windows)]
 fn rename(from: &Path, to: &Path) -> std::io::Result<()> {
+    use windows::Win32::Storage::FileSystem::{MOVE_FILE_FLAGS, MoveFileExW};
     use windows::core::PCWSTR;
-    use windows::Win32::Storage::FileSystem::{MoveFileExW, MOVE_FILE_FLAGS};
     let (a, b) = (crate::fsx::wide(from), crate::fsx::wide(to));
     // Not MOVEFILE_COPY_ALLOWED: across drives it fails, and the queue copies instead.
     unsafe { MoveFileExW(PCWSTR(a.as_ptr()), PCWSTR(b.as_ptr()), MOVE_FILE_FLAGS(0)) }.map_err(crate::fsx::io_error)
@@ -826,18 +950,37 @@ static FORCE_WORKERS: std::sync::atomic::AtomicUsize = std::sync::atomic::Atomic
 /// go too; a link is copied as the link).
 #[cfg(windows)]
 fn copy_plain(from: &Path, to: &Path) -> Result<(), String> {
-    use windows::core::PCWSTR;
     use windows::Win32::Foundation::ERROR_PATH_NOT_FOUND;
-    use windows::Win32::Storage::FileSystem::{CopyFileExW, COPY_FILE_COPY_SYMLINK};
+    use windows::Win32::Storage::FileSystem::{COPY_FILE_COPY_SYMLINK, CopyFileExW};
+    use windows::core::PCWSTR;
     let (a, b) = (crate::fsx::wide(from), crate::fsx::wide(to));
-    let mut res = unsafe { CopyFileExW(PCWSTR(a.as_ptr()), PCWSTR(b.as_ptr()), None, None, None, COPY_FILE_COPY_SYMLINK) };
+    let mut res = unsafe {
+        CopyFileExW(
+            PCWSTR(a.as_ptr()),
+            PCWSTR(b.as_ptr()),
+            None,
+            None,
+            None,
+            COPY_FILE_COPY_SYMLINK,
+        )
+    };
     if let Err(ref e) = res
-        && e.code() == ERROR_PATH_NOT_FOUND.to_hresult() {
-            if let Some(parent) = to.parent() {
-                let _ = std::fs::create_dir_all(parent);
-            }
-            res = unsafe { CopyFileExW(PCWSTR(a.as_ptr()), PCWSTR(b.as_ptr()), None, None, None, COPY_FILE_COPY_SYMLINK) };
+        && e.code() == ERROR_PATH_NOT_FOUND.to_hresult()
+    {
+        if let Some(parent) = to.parent() {
+            let _ = std::fs::create_dir_all(parent);
         }
+        res = unsafe {
+            CopyFileExW(
+                PCWSTR(a.as_ptr()),
+                PCWSTR(b.as_ptr()),
+                None,
+                None,
+                None,
+                COPY_FILE_COPY_SYMLINK,
+            )
+        };
+    }
     res.map_err(|e| crate::fsx::file_error(crate::fsx::io_error(e)))
 }
 
@@ -868,22 +1011,22 @@ unsafe extern "system" fn progress(
     // SAFETY: CopyFileExW calls this with the `data` it was given: a `Progress` its caller keeps on the stack until
     // the copy returns.
     unsafe {
-    use windows::Win32::Storage::FileSystem::{PROGRESS_CANCEL, PROGRESS_CONTINUE};
-    let p = &*(data as *const Progress);
-    p.done.store(p.base + transferred.max(0) as u64, Ordering::Relaxed);
-    p.job.set(|v| v.bytes_done = p.done.load(Ordering::Relaxed));
-    // Paused: the copy waits here, its files open, until it's resumed.
-    if p.job.paused.load(Ordering::SeqCst) {
-        p.job.set(|v| v.state = "paused".into());
-        if p.job.hold() {
-            p.job.set(|v| v.state = "copying".into());
+        use windows::Win32::Storage::FileSystem::{PROGRESS_CANCEL, PROGRESS_CONTINUE};
+        let p = &*(data as *const Progress);
+        p.done.store(p.base + transferred.max(0) as u64, Ordering::Relaxed);
+        p.job.set(|v| v.bytes_done = p.done.load(Ordering::Relaxed));
+        // Paused: the copy waits here, its files open, until it's resumed.
+        if p.job.paused.load(Ordering::SeqCst) {
+            p.job.set(|v| v.state = "paused".into());
+            if p.job.hold() {
+                p.job.set(|v| v.state = "copying".into());
+            }
         }
-    }
-    if p.job.stop() {
-        PROGRESS_CANCEL
-    } else {
-        PROGRESS_CONTINUE
-    }
+        if p.job.stop() {
+            PROGRESS_CANCEL
+        } else {
+            PROGRESS_CONTINUE
+        }
     }
 }
 
@@ -891,19 +1034,39 @@ unsafe extern "system" fn progress(
 /// as the link). "cancelled" when the job is.
 #[cfg(windows)]
 fn copy_file(from: &Path, to: &Path, job: &Job, done: &AtomicU64, base: u64) -> Result<(), String> {
-    use windows::core::PCWSTR;
     use windows::Win32::Foundation::ERROR_PATH_NOT_FOUND;
-    use windows::Win32::Storage::FileSystem::{CopyFileExW, COPY_FILE_COPY_SYMLINK};
+    use windows::Win32::Storage::FileSystem::{COPY_FILE_COPY_SYMLINK, CopyFileExW};
+    use windows::core::PCWSTR;
     let (a, b) = (crate::fsx::wide(from), crate::fsx::wide(to));
     let context = Progress { job, done, base };
-    let mut result = unsafe { CopyFileExW(PCWSTR(a.as_ptr()), PCWSTR(b.as_ptr()), Some(progress), Some(&context as *const _ as *const _), None, COPY_FILE_COPY_SYMLINK) };
+    let mut result = unsafe {
+        CopyFileExW(
+            PCWSTR(a.as_ptr()),
+            PCWSTR(b.as_ptr()),
+            Some(progress),
+            Some(&context as *const _ as *const _),
+            None,
+            COPY_FILE_COPY_SYMLINK,
+        )
+    };
     if let Err(ref e) = result
-        && !job.stop() && e.code() == ERROR_PATH_NOT_FOUND.to_hresult() {
-            if let Some(parent) = to.parent() {
-                let _ = std::fs::create_dir_all(parent);
-            }
-            result = unsafe { CopyFileExW(PCWSTR(a.as_ptr()), PCWSTR(b.as_ptr()), Some(progress), Some(&context as *const _ as *const _), None, COPY_FILE_COPY_SYMLINK) };
+        && !job.stop()
+        && e.code() == ERROR_PATH_NOT_FOUND.to_hresult()
+    {
+        if let Some(parent) = to.parent() {
+            let _ = std::fs::create_dir_all(parent);
         }
+        result = unsafe {
+            CopyFileExW(
+                PCWSTR(a.as_ptr()),
+                PCWSTR(b.as_ptr()),
+                Some(progress),
+                Some(&context as *const _ as *const _),
+                None,
+                COPY_FILE_COPY_SYMLINK,
+            )
+        };
+    }
     match result {
         Ok(()) => Ok(()),
         Err(_) if job.stop() => Err("cancelled".into()),
@@ -1016,7 +1179,10 @@ mod tests {
         let job = quiet();
         job.set(|view| {
             view.state = "copying".into();
-            view.made = vec![Made { from: "C:\\a".into(), to: "D:\\a".into() }];
+            view.made = vec![Made {
+                from: "C:\\a".into(),
+                to: "D:\\a".into(),
+            }];
         });
         assert!(told(&job).made.is_empty(), "not while it copies");
         job.set(|view| view.state = "done".into());
@@ -1035,7 +1201,10 @@ mod tests {
         std::fs::write(dir.join("from").join("sub").join("b.bin"), vec![7u8; 300_000]).unwrap();
         std::fs::write(dir.join("one.txt"), "one").unwrap();
         let mut failures = Vec::new();
-        let sources = [dir.join("from").to_string_lossy().into_owned(), dir.join("one.txt").to_string_lossy().into_owned()];
+        let sources = [
+            dir.join("from").to_string_lossy().into_owned(),
+            dir.join("one.txt").to_string_lossy().into_owned(),
+        ];
         let (steps, folders) = plan(&sources, &dir.join("to"), &mut failures);
         assert!(failures.is_empty());
         assert_eq!(steps.len(), 3);
@@ -1048,11 +1217,18 @@ mod tests {
         }
         for step in &steps {
             copy_file(&step.from, &step.to, &job, &done, 0).unwrap();
-            assert!(same(&step.from, &step.to, &job).unwrap(), "{} reads the same", step.to.display());
+            assert!(
+                same(&step.from, &step.to, &job).unwrap(),
+                "{} reads the same",
+                step.to.display()
+            );
         }
         std::fs::write(dir.join("to").join("one.txt"), "changed").unwrap();
         assert!(!same(&dir.join("one.txt"), &dir.join("to").join("one.txt"), &job).unwrap());
-        assert_eq!(free_name(&dir.join("to").join("one.txt")), dir.join("to").join("one (2).txt"));
+        assert_eq!(
+            free_name(&dir.join("to").join("one.txt")),
+            dir.join("to").join("one (2).txt")
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -1068,7 +1244,12 @@ mod tests {
         }
         let data = vec![5u8; 4096];
         for i in 0..count {
-            std::fs::write(from.join(format!("d{}", i % (count / 500).max(1))).join(format!("f{i}.bin")), &data).unwrap();
+            std::fs::write(
+                from.join(format!("d{}", i % (count / 500).max(1)))
+                    .join(format!("f{i}.bin")),
+                &data,
+            )
+            .unwrap();
         }
         let job = quiet();
         job.set(|v| {
@@ -1091,7 +1272,16 @@ mod tests {
 
     fn walk_count(dir: &Path) -> usize {
         std::fs::read_dir(dir).map_or(0, |entries| {
-            entries.flatten().map(|e| if e.file_type().is_ok_and(|t| t.is_dir()) { walk_count(&e.path()) } else { 1 }).sum()
+            entries
+                .flatten()
+                .map(|e| {
+                    if e.file_type().is_ok_and(|t| t.is_dir()) {
+                        walk_count(&e.path())
+                    } else {
+                        1
+                    }
+                })
+                .sum()
         })
     }
 
@@ -1099,10 +1289,17 @@ mod tests {
     /// for the big one) and checks what the job says at the end.
     #[test]
     fn small_files_cost_little_through_the_queue() {
-        let count = std::env::var("GLINT_BENCH_COPY").ok().and_then(|n| n.parse().ok()).unwrap_or(2000);
+        let count = std::env::var("GLINT_BENCH_COPY")
+            .ok()
+            .and_then(|n| n.parse().ok())
+            .unwrap_or(2000);
         for workers in [1, 16] {
             let (seconds, view) = timed_copy(count, workers, false);
-            println!("queue copy of {count} small files, {workers} worker(s): {:.0} ms ({:.0} files/s)", seconds * 1000.0, count as f64 / seconds);
+            println!(
+                "queue copy of {count} small files, {workers} worker(s): {:.0} ms ({:.0} files/s)",
+                seconds * 1000.0,
+                count as f64 / seconds
+            );
             assert_eq!(view.state, "done");
             assert_eq!(view.files, count as u64);
             assert_eq!(view.files_done, count as u64);
@@ -1127,9 +1324,14 @@ mod tests {
         std::fs::write(dir.join("a.txt"), "a").unwrap();
         let source = dir.join("a.txt").to_string_lossy().into_owned();
         assert!(!clones_blocks(&[], &dir), "nothing to copy");
-        assert!(!clones_blocks(&[r"Z:\no\such\file".into()], &dir), "a source that isn't there");
+        assert!(
+            !clones_blocks(&[r"Z:\no\such\file".into()], &dir),
+            "a source that isn't there"
+        );
         // The temp folder is NTFS on this PC: no block cloning, so a copy that doesn't fit is still refused.
-        if reflink_copy::check_reflink_support(&source, &dir).is_ok_and(|s| s == reflink_copy::ReflinkSupport::Supported) {
+        if reflink_copy::check_reflink_support(&source, &dir)
+            .is_ok_and(|s| s == reflink_copy::ReflinkSupport::Supported)
+        {
             assert!(clones_blocks(&[source], &dir));
         } else {
             assert!(!clones_blocks(&[source], &dir));

@@ -52,11 +52,7 @@ pub fn type_into(hints: &[String], typed: &str) -> Typed {
         }
         live |= hint.starts_with(&typed);
     }
-    if live {
-        Typed::More
-    } else {
-        Typed::Nothing
-    }
+    if live { Typed::More } else { Typed::Nothing }
 }
 
 /// Whether `hint` still begins with what has been typed.
@@ -100,9 +96,11 @@ mod tests {
         assert!(hints[..9].iter().all(|hint| hint.len() == 1));
         let doubles: Vec<_> = hints.iter().filter(|hint| hint.len() == 2).collect();
         assert!(!doubles.is_empty());
-        assert!(doubles
-            .iter()
-            .all(|hint| hint.starts_with('m') || hint.starts_with('n')));
+        assert!(
+            doubles
+                .iter()
+                .all(|hint| hint.starts_with('m') || hint.starts_with('n'))
+        );
         // The order is stable: asking for more only appends or regroups the tail, never moves the first letters.
         assert_eq!(generate(15)[..15], hints[..15]);
     }

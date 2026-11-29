@@ -14,8 +14,11 @@
 
 use std::ffi::c_void;
 use std::sync::LazyLock;
-use windows::core::{Error, Param, Result, Type, HRESULT, PCWSTR};
-use windows::Win32::Media::MediaFoundation::{IMFAttributes, IMFByteStream, IMFDXGIDeviceManager, IMFMediaType, IMFSourceReader, MF_FILE_ACCESSMODE, MF_FILE_FLAGS, MF_FILE_OPENMODE};
+use windows::Win32::Media::MediaFoundation::{
+    IMFAttributes, IMFByteStream, IMFDXGIDeviceManager, IMFMediaType, IMFSourceReader, MF_FILE_ACCESSMODE,
+    MF_FILE_FLAGS, MF_FILE_OPENMODE,
+};
+use windows::core::{Error, HRESULT, PCWSTR, Param, Result, Type};
 
 type Raw = *mut c_void;
 
@@ -24,7 +27,8 @@ type Startup = unsafe extern "system" fn(u32, u32) -> HRESULT;
 type Shutdown = unsafe extern "system" fn() -> HRESULT;
 type CreateAttributes = unsafe extern "system" fn(*mut Raw, u32) -> HRESULT;
 type CreateMediaType = unsafe extern "system" fn(*mut Raw) -> HRESULT;
-type CreateFile = unsafe extern "system" fn(MF_FILE_ACCESSMODE, MF_FILE_OPENMODE, MF_FILE_FLAGS, PCWSTR, *mut Raw) -> HRESULT;
+type CreateFile =
+    unsafe extern "system" fn(MF_FILE_ACCESSMODE, MF_FILE_OPENMODE, MF_FILE_FLAGS, PCWSTR, *mut Raw) -> HRESULT;
 type CreateDxgiDeviceManager = unsafe extern "system" fn(*mut u32, *mut Raw) -> HRESULT;
 type CreateSourceReaderFromUrl = unsafe extern "system" fn(PCWSTR, Raw, *mut Raw) -> HRESULT;
 type Found = unsafe extern "system" fn() -> isize;
@@ -41,8 +45,8 @@ struct Api {
 
 static API: LazyLock<Option<Api>> = LazyLock::new(|| unsafe {
     use std::mem::transmute;
+    use windows::Win32::System::LibraryLoader::{GetProcAddress, LOAD_LIBRARY_SEARCH_SYSTEM32, LoadLibraryExW};
     use windows::core::{s, w};
-    use windows::Win32::System::LibraryLoader::{GetProcAddress, LoadLibraryExW, LOAD_LIBRARY_SEARCH_SYSTEM32};
     let plat = LoadLibraryExW(w!("mfplat.dll"), None, LOAD_LIBRARY_SEARCH_SYSTEM32).ok()?;
     let readwrite = LoadLibraryExW(w!("mfreadwrite.dll"), None, LOAD_LIBRARY_SEARCH_SYSTEM32).ok()?;
     Some(Api {
@@ -51,8 +55,14 @@ static API: LazyLock<Option<Api>> = LazyLock::new(|| unsafe {
         create_attributes: transmute::<Found, CreateAttributes>(GetProcAddress(plat, s!("MFCreateAttributes"))?),
         create_media_type: transmute::<Found, CreateMediaType>(GetProcAddress(plat, s!("MFCreateMediaType"))?),
         create_file: transmute::<Found, CreateFile>(GetProcAddress(plat, s!("MFCreateFile"))?),
-        create_dxgi_device_manager: transmute::<Found, CreateDxgiDeviceManager>(GetProcAddress(plat, s!("MFCreateDXGIDeviceManager"))?),
-        create_source_reader_from_url: transmute::<Found, CreateSourceReaderFromUrl>(GetProcAddress(readwrite, s!("MFCreateSourceReaderFromURL"))?),
+        create_dxgi_device_manager: transmute::<Found, CreateDxgiDeviceManager>(GetProcAddress(
+            plat,
+            s!("MFCreateDXGIDeviceManager"),
+        )?),
+        create_source_reader_from_url: transmute::<Found, CreateSourceReaderFromUrl>(GetProcAddress(
+            readwrite,
+            s!("MFCreateSourceReaderFromURL"),
+        )?),
     })
 });
 
@@ -64,7 +74,10 @@ pub fn available() -> bool {
 fn api() -> Result<&'static Api> {
     API.as_ref().ok_or_else(|| {
         // ERROR_MOD_NOT_FOUND, as Windows itself would say.
-        Error::new(HRESULT::from_win32(126), "Windows has no Media Foundation here (on an N edition of Windows, the Media Feature Pack adds it)")
+        Error::new(
+            HRESULT::from_win32(126),
+            "Windows has no Media Foundation here (on an N edition of Windows, the Media Feature Pack adds it)",
+        )
     })
 }
 
@@ -72,7 +85,7 @@ fn api() -> Result<&'static Api> {
 /// pairs its own `MFStartup` with `MFShutdown`; with this reference held those are counts, not a start and a
 /// stop of the platform's work queues each time (a scrubbed video tile, a video's frame, one after another).
 pub fn keep_started() {
-    use windows::Win32::Media::MediaFoundation::{MFSTARTUP_FULL, MF_VERSION};
+    use windows::Win32::Media::MediaFoundation::{MF_VERSION, MFSTARTUP_FULL};
     static KEPT: std::sync::Once = std::sync::Once::new();
     // SAFETY: a plain start of the platform, never shut down: the process's end tears it down.
     KEPT.call_once(|| unsafe {
@@ -101,7 +114,12 @@ pub unsafe fn MFCreateMediaType() -> Result<IMFMediaType> {
     }
 }
 
-pub unsafe fn MFCreateFile<P3>(access: MF_FILE_ACCESSMODE, open: MF_FILE_OPENMODE, flags: MF_FILE_FLAGS, url: P3) -> Result<IMFByteStream>
+pub unsafe fn MFCreateFile<P3>(
+    access: MF_FILE_ACCESSMODE,
+    open: MF_FILE_OPENMODE,
+    flags: MF_FILE_FLAGS,
+    url: P3,
+) -> Result<IMFByteStream>
 where
     P3: Param<PCWSTR>,
 {
@@ -112,7 +130,10 @@ where
     }
 }
 
-pub unsafe fn MFCreateDXGIDeviceManager(reset_token: *mut u32, manager: *mut Option<IMFDXGIDeviceManager>) -> Result<()> {
+pub unsafe fn MFCreateDXGIDeviceManager(
+    reset_token: *mut u32,
+    manager: *mut Option<IMFDXGIDeviceManager>,
+) -> Result<()> {
     unsafe { (api()?.create_dxgi_device_manager)(reset_token, manager.cast()).ok() }
 }
 
@@ -124,19 +145,25 @@ where
     let api = api()?;
     unsafe {
         let mut raw: Raw = std::ptr::null_mut();
-        (api.create_source_reader_from_url)(url.param().abi(), attributes.param().abi(), &mut raw).and_then(|| Type::from_abi(raw))
+        (api.create_source_reader_from_url)(url.param().abi(), attributes.param().abi(), &mut raw)
+            .and_then(|| Type::from_abi(raw))
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use windows::Win32::Media::MediaFoundation::{IMFAttributes, MFSTARTUP_LITE, MF_MT_MAJOR_TYPE, MF_VERSION, MFMediaType_Video};
+    use windows::Win32::Media::MediaFoundation::{
+        IMFAttributes, MF_MT_MAJOR_TYPE, MF_VERSION, MFMediaType_Video, MFSTARTUP_LITE,
+    };
 
     #[test]
     fn finds_media_foundation_and_makes_its_objects() {
         // Every Windows this is built and tested on has Media Foundation (it isn't an N edition).
-        assert!(available(), "mfplat.dll or mfreadwrite.dll, or one of their functions, wasn't found");
+        assert!(
+            available(),
+            "mfplat.dll or mfreadwrite.dll, or one of their functions, wasn't found"
+        );
         unsafe {
             MFStartup(MF_VERSION, MFSTARTUP_LITE).unwrap();
             let mut attributes: Option<IMFAttributes> = None;

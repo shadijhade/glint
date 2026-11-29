@@ -42,12 +42,27 @@ fn invocation(script: &Path, find: &dyn Fn(&str) -> Option<String>) -> Option<(S
     let needs = |id: &str, exe: &str| (exe.to_string(), Vec::<String>::new(), Some(id.to_string()));
     Some(match ext.as_str() {
         "ps1" => {
-            let host = find("pwsh").or_else(|| find("powershell")).unwrap_or_else(|| "powershell".into());
-            (host, vec!["-NoProfile".into(), "-ExecutionPolicy".into(), "Bypass".into(), "-File".into(), path], None)
+            let host = find("pwsh")
+                .or_else(|| find("powershell"))
+                .unwrap_or_else(|| "powershell".into());
+            (
+                host,
+                vec![
+                    "-NoProfile".into(),
+                    "-ExecutionPolicy".into(),
+                    "Bypass".into(),
+                    "-File".into(),
+                    path,
+                ],
+                None,
+            )
         }
         // uv keeps a script's `# /// script` dependencies apart; Windows' python.exe placeholder (an
         // alias that opens the Store) isn't Python.
-        "py" => match (find("uv"), find("python").filter(|p| !p.to_ascii_lowercase().contains(r"\microsoft\windowsapps\"))) {
+        "py" => match (
+            find("uv"),
+            find("python").filter(|p| !p.to_ascii_lowercase().contains(r"\microsoft\windowsapps\")),
+        ) {
             (Some(uv), _) => (uv, vec!["run".into(), "--no-project".into(), path], None),
             (None, Some(python)) => (python, vec![path], None),
             (None, None) => needs("uv", "uv"),
@@ -81,11 +96,20 @@ pub async fn scripts_list() -> Result<Scripts, String> {
             .filter_map(|e| {
                 let path = e.path();
                 let (program, args, missing) = invocation(&path, &|exe| program(exe))?;
-                Some(Script { name: path.file_stem()?.to_string_lossy().into_owned(), path: path.to_string_lossy().into_owned(), program, args, missing })
+                Some(Script {
+                    name: path.file_stem()?.to_string_lossy().into_owned(),
+                    path: path.to_string_lossy().into_owned(),
+                    program,
+                    args,
+                    missing,
+                })
             })
             .collect();
         scripts.sort_by_key(|s| s.name.to_lowercase());
-        Ok(Scripts { folder: dir.to_string_lossy().into_owned(), scripts })
+        Ok(Scripts {
+            folder: dir.to_string_lossy().into_owned(),
+            scripts,
+        })
     })
     .await
 }
@@ -144,10 +168,34 @@ mod tests {
 
     #[test]
     fn runs_each_kind_with_its_program() {
-        let found = |exe: &str| ["pwsh", "uv", "node"].contains(&exe).then(|| format!(r"C:\bin\{exe}.exe"));
+        let found = |exe: &str| {
+            ["pwsh", "uv", "node"]
+                .contains(&exe)
+                .then(|| format!(r"C:\bin\{exe}.exe"))
+        };
         let run = |name: &str| invocation(Path::new(&format!(r"C:\Scripts\{name}")), &found);
-        assert_eq!(run("tidy.ps1"), Some((r"C:\bin\pwsh.exe".into(), vec!["-NoProfile".into(), "-ExecutionPolicy".into(), "Bypass".into(), "-File".into(), r"C:\Scripts\tidy.ps1".into()], None)));
-        assert_eq!(run("rename.py"), Some((r"C:\bin\uv.exe".into(), vec!["run".into(), "--no-project".into(), r"C:\Scripts\rename.py".into()], None)));
+        assert_eq!(
+            run("tidy.ps1"),
+            Some((
+                r"C:\bin\pwsh.exe".into(),
+                vec![
+                    "-NoProfile".into(),
+                    "-ExecutionPolicy".into(),
+                    "Bypass".into(),
+                    "-File".into(),
+                    r"C:\Scripts\tidy.ps1".into()
+                ],
+                None
+            ))
+        );
+        assert_eq!(
+            run("rename.py"),
+            Some((
+                r"C:\bin\uv.exe".into(),
+                vec!["run".into(), "--no-project".into(), r"C:\Scripts\rename.py".into()],
+                None
+            ))
+        );
         // JavaScript with Node when there's no Bun; TypeScript waits for Bun.
         assert_eq!(run("list.js").map(|r| r.0), Some(r"C:\bin\node.exe".into()));
         assert_eq!(run("list.ts").and_then(|r| r.2), Some("bun".into()));
@@ -158,8 +206,18 @@ mod tests {
 
     #[test]
     fn python_without_uv_but_not_the_stores_placeholder() {
-        let run = |python: &'static str| invocation(Path::new(r"C:\Scripts\a.py"), &move |exe: &str| (exe == "python").then(|| python.to_string()));
-        assert_eq!(run(r"C:\Python313\python.exe"), Some((r"C:\Python313\python.exe".into(), vec![r"C:\Scripts\a.py".into()], None)));
-        assert_eq!(run(r"C:\Users\a\AppData\Local\Microsoft\WindowsApps\python.exe").and_then(|r| r.2), Some("uv".into()));
+        let run = |python: &'static str| {
+            invocation(Path::new(r"C:\Scripts\a.py"), &move |exe: &str| {
+                (exe == "python").then(|| python.to_string())
+            })
+        };
+        assert_eq!(
+            run(r"C:\Python313\python.exe"),
+            Some((r"C:\Python313\python.exe".into(), vec![r"C:\Scripts\a.py".into()], None))
+        );
+        assert_eq!(
+            run(r"C:\Users\a\AppData\Local\Microsoft\WindowsApps\python.exe").and_then(|r| r.2),
+            Some("uv".into())
+        );
     }
 }

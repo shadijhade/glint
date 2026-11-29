@@ -4,7 +4,7 @@
 
 use super::session::fake::{self, Log};
 use super::*;
-use crate::explorer::fake::{file, folder, FakeDisk};
+use crate::explorer::fake::{FakeDisk, file, folder};
 use crate::testing;
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
 use gpui_kit::{ClipboardItem, TestAppContext, VisualTestContext};
@@ -525,9 +525,10 @@ fn the_pane_is_named_for_screen_readers_and_keyboard_only_use_works(cx: &mut Tes
     assert_eq!(tab, Some((Some(Role::Tab), Some(true))));
     // The terminal holds the keyboard after it opens.
     let view = env.view();
-    assert!(env
-        .cx
-        .update(|window, cx| view.read(cx).focus_handle().is_focused(window)));
+    assert!(
+        env.cx
+            .update(|window, cx| view.read(cx).focus_handle().is_focused(window))
+    );
 }
 
 #[gpui_kit::test]
@@ -553,9 +554,10 @@ fn the_shell_picker_is_a_menu_view_that_opens_the_shell_chosen_and_hands_the_key
     settle(&mut env.cx, move |_| log.spawned.lock().unwrap().len() == 2);
     assert!(env.cx.update(|_, cx| pane.read(cx).menu.is_none()));
     let view = env.view();
-    assert!(env
-        .cx
-        .update(|window, cx| view.read(cx).focus_handle().is_focused(window)));
+    assert!(
+        env.cx
+            .update(|window, cx| view.read(cx).focus_handle().is_focused(window))
+    );
     // Escape closes the menu without starting anything, and the keyboard goes back as well.
     env.cx.update(|window, cx| {
         pane.update(cx, |pane, cx| {
@@ -676,10 +678,11 @@ fn an_input_method_composes_at_the_cursor_and_commits_text(cx: &mut TestAppConte
         view.update(cx, |view, cx| view.replace_text_in_range(None, "你好", window, cx));
     });
     env.wait_written("你好");
-    assert!(env
-        .cx
-        .update(|window, cx| view.update(cx, |view, cx| view.marked_text_range(window, cx)))
-        .is_none());
+    assert!(
+        env.cx
+            .update(|window, cx| view.update(cx, |view, cx| view.marked_text_range(window, cx)))
+            .is_none()
+    );
 }
 
 #[gpui_kit::test]
@@ -851,8 +854,8 @@ fn the_palette_comes_from_the_themes_tokens(cx: &mut TestAppContext) {
 
 #[test]
 fn the_icons_the_pane_draws_are_embedded() {
-    use gpui_kit::assets::AllAssets;
     use gpui_kit::AssetSource as _;
+    use gpui_kit::assets::AllAssets;
     for name in [
         IconName::SquareTerminal,
         IconName::Plus,

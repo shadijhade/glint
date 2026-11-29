@@ -3,7 +3,7 @@
 //! Unifies snapshots from Windows Shadow Copies (VSS), Git commits, restic backups, and the
 //! NTFS USN journal into a single timeline of [`Moment`]s and [`TimeEntry`] diffs.
 
-use crate::entries::{natural_compare, FileEntry};
+use crate::entries::{FileEntry, natural_compare};
 use std::collections::{HashMap, HashSet};
 
 /// Which history provider produced a [`Moment`].
@@ -169,7 +169,7 @@ pub fn merge_moments(mut moments: Vec<Moment>) -> Vec<Moment> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::entries::{with_details, RawEntry};
+    use crate::entries::{RawEntry, with_details};
 
     fn entry(name: &str, dir: bool, size: u64, modified: i64) -> FileEntry {
         with_details(

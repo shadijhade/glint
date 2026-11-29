@@ -1426,9 +1426,11 @@ mod tests {
             1,
             "one encoding is the one it was read as"
         );
-        assert!(labels
-            .iter()
-            .any(|(label, check)| label == "Arabic (Windows-1256)" && *check == Some(true)));
+        assert!(
+            labels
+                .iter()
+                .any(|(label, check)| label == "Arabic (Windows-1256)" && *check == Some(true))
+        );
         // Choosing "Arabic (ISO-8859-6)" reads it again as that, and the menu is gone.
         let index = view.read_with(&visual, |v, cx| {
             v.menu
@@ -1544,8 +1546,8 @@ mod tests {
 
     #[test]
     fn every_icon_the_previewer_draws_is_embedded() {
-        use gpui_kit::assets::AllAssets;
         use gpui_kit::AssetSource as _;
+        use gpui_kit::assets::AllAssets;
         let used = [
             IconName::Languages,
             IconName::TextWrap,

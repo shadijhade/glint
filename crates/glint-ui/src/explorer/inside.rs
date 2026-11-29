@@ -28,8 +28,8 @@
 use super::find_types::*;
 use super::model::{Explorer, Prefs};
 use super::types::*;
-use glint_model::entries::{matcher, terms, FileEntry};
-use glint_model::paths::{in_archive_path, is_folder_path, is_recycle_bin, is_remote_path, is_root, THIS_PC};
+use glint_model::entries::{FileEntry, matcher, terms};
+use glint_model::paths::{THIS_PC, in_archive_path, is_folder_path, is_recycle_bin, is_remote_path, is_root};
 use glint_model::store::SearchOptions;
 use glint_model::text::{self, RgMatch, Submatch};
 use gpui_kit::{Context, Task};
@@ -73,7 +73,9 @@ fn is_word(term: &str) -> bool {
     }
     match term.split_once(':') {
         // A marks term (`label:red`, `!tag:old`, `has:comment`) is never text to look for.
-        Some((key, _)) if glint_model::marks::KEYS.contains(&key.trim_start_matches('!').to_ascii_lowercase().as_str()) => {
+        Some((key, _))
+            if glint_model::marks::KEYS.contains(&key.trim_start_matches('!').to_ascii_lowercase().as_str()) =>
+        {
             false
         }
         Some((key, _)) => !matches!(
@@ -339,9 +341,10 @@ impl Explorer {
         }
         self.ensure_inside_pump(cx);
         if let Some(events) = &self.searching.inside_events
-            && events.try_send(event.clone()).is_ok() {
-                self.searching.inside_waiting += 1;
-            }
+            && events.try_send(event.clone()).is_ok()
+        {
+            self.searching.inside_waiting += 1;
+        }
     }
 
     /// Whether every event handed over has been applied (tests wait for it).
@@ -574,7 +577,15 @@ mod tests {
 
     #[test]
     fn a_marks_term_is_never_text_to_look_for_inside_files() {
-        for term in ["label:red", "LBL:red", "!tag:old", "tag:work", "has:comment", "cmt:x", "comment:lacp"] {
+        for term in [
+            "label:red",
+            "LBL:red",
+            "!tag:old",
+            "tag:work",
+            "has:comment",
+            "cmt:x",
+            "comment:lacp",
+        ] {
             assert_eq!(inside_words(&format!("{term} budget")), "budget", "{term}");
             assert_eq!(inside_filters(term), "", "{term}");
         }

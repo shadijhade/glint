@@ -3,8 +3,8 @@
 //! Pure: nothing here reads the disk or the clock.
 
 use super::probed::Want;
-use crate::entries::{is_archive_file, is_archived, is_closed, is_online_only, is_recycled, is_remote, FileEntry};
-use crate::file_types::{type_group, TYPE_GROUPS};
+use crate::entries::{FileEntry, is_archive_file, is_archived, is_closed, is_online_only, is_recycled, is_remote};
+use crate::file_types::{TYPE_GROUPS, type_group};
 
 /// What a menu's targets (or the selection) are: what the suggestions and the habits are kept under.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -103,7 +103,11 @@ impl Shape {
         };
         let folders = targets.iter().filter(|e| e.dir).count();
         if folders == targets.len() {
-            return if targets.len() == 1 { Shape::Folder } else { Shape::Folders };
+            return if targets.len() == 1 {
+                Shape::Folder
+            } else {
+                Shape::Folders
+            };
         }
         if folders > 0 {
             return Shape::Mixed;
@@ -215,7 +219,10 @@ pub fn want_for(entry: &FileEntry) -> Want {
         return Want::default();
     }
     if entry.dir {
-        return Want { inside: true, ..Want::default() };
+        return Want {
+            inside: true,
+            ..Want::default()
+        };
     }
     let class = class_of(entry);
     let small_enough = entry.size <= 64 * 1024 * 1024;
@@ -256,7 +263,12 @@ mod tests {
     }
 
     fn folder(name: &str) -> FileEntry {
-        FileEntry { dir: true, attrs: attr::DIRECTORY, ext_at: crate::entries::NO_EXT, ..file(name, 0) }
+        FileEntry {
+            dir: true,
+            attrs: attr::DIRECTORY,
+            ext_at: crate::entries::NO_EXT,
+            ..file(name, 0)
+        }
     }
 
     fn shape_of_name(name: &str) -> Shape {
@@ -352,7 +364,10 @@ mod tests {
 
     #[test]
     fn shared_ext_wants_every_target_to_have_the_same_one() {
-        assert_eq!(shared_ext(&[file("a.png", 1), file("b.PNG", 1)]), Some("png".to_string()));
+        assert_eq!(
+            shared_ext(&[file("a.png", 1), file("b.PNG", 1)]),
+            Some("png".to_string())
+        );
         assert_eq!(shared_ext(&[file("a.png", 1), file("b.jpg", 1)]), None);
         assert_eq!(shared_ext(&[file("a.png", 1), folder("d")]), None);
         assert_eq!(shared_ext(&[]), None);
@@ -362,7 +377,13 @@ mod tests {
     #[test]
     fn want_for_asks_what_suits_the_kind() {
         let dir = want_for(&folder("d"));
-        assert_eq!(dir, Want { inside: true, ..Want::default() });
+        assert_eq!(
+            dir,
+            Want {
+                inside: true,
+                ..Want::default()
+            }
+        );
         assert!(want_for(&file("a.exe", 5000)).signer);
         let png = want_for(&file("a.png", 5000));
         assert!(png.media && !png.text);
@@ -380,7 +401,13 @@ mod tests {
 
     #[test]
     fn want_for_asks_nothing_for_what_is_not_a_plain_file_on_a_drive() {
-        for bits in [attr::IN_ARCHIVE, attr::REMOTE, attr::RECYCLED, attr::CLOSED, attr::OFFLINE] {
+        for bits in [
+            attr::IN_ARCHIVE,
+            attr::REMOTE,
+            attr::RECYCLED,
+            attr::CLOSED,
+            attr::OFFLINE,
+        ] {
             let mut e = file("a.txt", 5000);
             e.attrs = bits;
             assert_eq!(want_for(&e), Want::default(), "attrs {bits:#x}");

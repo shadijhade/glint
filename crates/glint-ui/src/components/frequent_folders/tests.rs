@@ -3,7 +3,7 @@
 //! explorer's `Source`.
 
 use super::*;
-use crate::explorer::fake::{file, FakeDisk};
+use crate::explorer::fake::{FakeDisk, file};
 use crate::explorer::{Explorer, Memory};
 use crate::state;
 use crate::testing;

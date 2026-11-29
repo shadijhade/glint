@@ -4,26 +4,28 @@ use std::ffi::OsStr;
 use std::io;
 use std::os::windows::ffi::OsStrExt;
 use std::path::PathBuf;
-use windows::core::{GUID, PCWSTR, PWSTR};
-use windows::Win32::Foundation::{CloseHandle, LocalFree, ERROR_SUCCESS, HANDLE, HLOCAL};
+use windows::Win32::Foundation::{CloseHandle, ERROR_SUCCESS, HANDLE, HLOCAL, LocalFree};
 use windows::Win32::Security::Authorization::{
-    ConvertSidToStringSidW, ConvertStringSecurityDescriptorToSecurityDescriptorW, ConvertStringSidToSidW, GetSecurityInfo,
-    SDDL_REVISION_1, SE_KERNEL_OBJECT,
+    ConvertSidToStringSidW, ConvertStringSecurityDescriptorToSecurityDescriptorW, ConvertStringSidToSidW,
+    GetSecurityInfo, SDDL_REVISION_1, SE_KERNEL_OBJECT,
 };
 use windows::Win32::Security::{
-    GetTokenInformation, TokenElevation, TokenUser, OWNER_SECURITY_INFORMATION, PSECURITY_DESCRIPTOR, PSID, SECURITY_ATTRIBUTES,
-    TOKEN_ELEVATION, TOKEN_QUERY, TOKEN_USER,
+    GetTokenInformation, OWNER_SECURITY_INFORMATION, PSECURITY_DESCRIPTOR, PSID, SECURITY_ATTRIBUTES, TOKEN_ELEVATION,
+    TOKEN_QUERY, TOKEN_USER, TokenElevation, TokenUser,
 };
 use windows::Win32::System::Com::CoTaskMemFree;
 use windows::Win32::System::Registry::{
-    RegCloseKey, RegCreateKeyExW, RegDeleteValueW, RegGetValueW, RegSetValueExW, HKEY, HKEY_LOCAL_MACHINE, KEY_READ, KEY_WRITE,
-    REG_MULTI_SZ, REG_OPTION_NON_VOLATILE, REG_SZ, REG_VALUE_TYPE, RRF_RT_REG_EXPAND_SZ, RRF_RT_REG_MULTI_SZ, RRF_RT_REG_SZ,
+    HKEY, HKEY_LOCAL_MACHINE, KEY_READ, KEY_WRITE, REG_MULTI_SZ, REG_OPTION_NON_VOLATILE, REG_SZ, REG_VALUE_TYPE,
+    RRF_RT_REG_EXPAND_SZ, RRF_RT_REG_MULTI_SZ, RRF_RT_REG_SZ, RegCloseKey, RegCreateKeyExW, RegDeleteValueW,
+    RegGetValueW, RegSetValueExW,
 };
 use windows::Win32::System::Threading::{
-    GetCurrentProcess, GetCurrentThread, OpenProcessToken, SetThreadInformation, ThreadPowerThrottling, THREAD_POWER_THROTTLING_CURRENT_VERSION,
-    THREAD_POWER_THROTTLING_EXECUTION_SPEED, THREAD_POWER_THROTTLING_STATE,
+    GetCurrentProcess, GetCurrentThread, OpenProcessToken, SetThreadInformation,
+    THREAD_POWER_THROTTLING_CURRENT_VERSION, THREAD_POWER_THROTTLING_EXECUTION_SPEED, THREAD_POWER_THROTTLING_STATE,
+    ThreadPowerThrottling,
 };
-use windows::Win32::UI::Shell::{SHGetKnownFolderPath, KF_FLAG_DEFAULT};
+use windows::Win32::UI::Shell::{KF_FLAG_DEFAULT, SHGetKnownFolderPath};
+use windows::core::{GUID, PCWSTR, PWSTR};
 
 /// Asks Windows to run the calling thread at high quality of service, as it runs a focused app's. A
 /// service's threads are utility ones otherwise, which Windows keeps to a hybrid processor's efficient
@@ -34,9 +36,20 @@ use windows::Win32::UI::Shell::{SHGetKnownFolderPath, KF_FLAG_DEFAULT};
 /// 10 version 1709 has no such thing and says no, which changes nothing.
 pub fn high_qos() {
     // Execution speed is what's asked about, and it's not to be throttled.
-    let state = THREAD_POWER_THROTTLING_STATE { Version: THREAD_POWER_THROTTLING_CURRENT_VERSION, ControlMask: THREAD_POWER_THROTTLING_EXECUTION_SPEED, StateMask: 0 };
+    let state = THREAD_POWER_THROTTLING_STATE {
+        Version: THREAD_POWER_THROTTLING_CURRENT_VERSION,
+        ControlMask: THREAD_POWER_THROTTLING_EXECUTION_SPEED,
+        StateMask: 0,
+    };
     let size = size_of::<THREAD_POWER_THROTTLING_STATE>() as u32;
-    let _ = unsafe { SetThreadInformation(GetCurrentThread(), ThreadPowerThrottling, (&raw const state).cast(), size) };
+    let _ = unsafe {
+        SetThreadInformation(
+            GetCurrentThread(),
+            ThreadPowerThrottling,
+            (&raw const state).cast(),
+            size,
+        )
+    };
 }
 
 /// A NUL-terminated UTF-16 copy of `text`.
@@ -83,7 +96,13 @@ pub fn is_elevated() -> bool {
     let mut elevation = TOKEN_ELEVATION::default();
     let mut len = 0;
     let ok = unsafe {
-        GetTokenInformation(token.0, TokenElevation, Some(&mut elevation as *mut _ as *mut _), size_of::<TOKEN_ELEVATION>() as u32, &mut len)
+        GetTokenInformation(
+            token.0,
+            TokenElevation,
+            Some(&mut elevation as *mut _ as *mut _),
+            size_of::<TOKEN_ELEVATION>() as u32,
+            &mut len,
+        )
     };
     ok.is_ok() && elevation.TokenIsElevated != 0
 }
@@ -102,7 +121,8 @@ pub fn current_user_sid() -> io::Result<String> {
     let mut len = 0;
     let _ = unsafe { GetTokenInformation(token.0, TokenUser, None, 0, &mut len) };
     let mut buf = vec![0u64; (len as usize).div_ceil(8)];
-    unsafe { GetTokenInformation(token.0, TokenUser, Some(buf.as_mut_ptr() as *mut _), len, &mut len) }.map_err(os_error)?;
+    unsafe { GetTokenInformation(token.0, TokenUser, Some(buf.as_mut_ptr() as *mut _), len, &mut len) }
+        .map_err(os_error)?;
     let user = unsafe { &*(buf.as_ptr() as *const TOKEN_USER) };
     sid_string(user.User.Sid)
 }
@@ -129,20 +149,31 @@ unsafe impl Sync for SecurityDescriptor {}
 impl SecurityDescriptor {
     pub fn from_sddl(sddl: &str) -> io::Result<Self> {
         let mut sd = PSECURITY_DESCRIPTOR::default();
-        unsafe { ConvertStringSecurityDescriptorToSecurityDescriptorW(PCWSTR(wide(sddl).as_ptr()), SDDL_REVISION_1, &mut sd, None) }
-            .map_err(os_error)?;
+        unsafe {
+            ConvertStringSecurityDescriptorToSecurityDescriptorW(
+                PCWSTR(wide(sddl).as_ptr()),
+                SDDL_REVISION_1,
+                &mut sd,
+                None,
+            )
+        }
+        .map_err(os_error)?;
         Ok(SecurityDescriptor(sd))
     }
 
     /// Valid while `self` lives.
     pub fn attributes(&self) -> SECURITY_ATTRIBUTES {
-        SECURITY_ATTRIBUTES { nLength: size_of::<SECURITY_ATTRIBUTES>() as u32, lpSecurityDescriptor: self.0 .0, bInheritHandle: false.into() }
+        SECURITY_ATTRIBUTES {
+            nLength: size_of::<SECURITY_ATTRIBUTES>() as u32,
+            lpSecurityDescriptor: self.0.0,
+            bInheritHandle: false.into(),
+        }
     }
 }
 
 impl Drop for SecurityDescriptor {
     fn drop(&mut self) {
-        unsafe { LocalFree(Some(HLOCAL(self.0 .0))) };
+        unsafe { LocalFree(Some(HLOCAL(self.0.0))) };
     }
 }
 
@@ -150,7 +181,18 @@ impl Drop for SecurityDescriptor {
 pub fn owner_of(handle: HANDLE) -> io::Result<String> {
     let mut owner = PSID::default();
     let mut sd = PSECURITY_DESCRIPTOR::default();
-    let err = unsafe { GetSecurityInfo(handle, SE_KERNEL_OBJECT, OWNER_SECURITY_INFORMATION, Some(&mut owner), None, None, None, Some(&mut sd)) };
+    let err = unsafe {
+        GetSecurityInfo(
+            handle,
+            SE_KERNEL_OBJECT,
+            OWNER_SECURITY_INFORMATION,
+            Some(&mut owner),
+            None,
+            None,
+            None,
+            Some(&mut sd),
+        )
+    };
     if err != ERROR_SUCCESS {
         return Err(io::Error::from_raw_os_error(err.0 as i32));
     }
@@ -161,7 +203,9 @@ pub fn owner_of(handle: HANDLE) -> io::Result<String> {
 
 pub fn known_folder(id: &GUID) -> io::Result<PathBuf> {
     let path = unsafe { SHGetKnownFolderPath(id, KF_FLAG_DEFAULT, None) }.map_err(os_error)?;
-    let result = unsafe { path.to_string() }.map(PathBuf::from).map_err(|_| io::Error::other("unreadable folder path"));
+    let result = unsafe { path.to_string() }
+        .map(PathBuf::from)
+        .map_err(|_| io::Error::other("unreadable folder path"));
     unsafe { CoTaskMemFree(Some(path.0 as *const _)) };
     result
 }
@@ -191,7 +235,17 @@ impl Key {
         let mut key = HKEY::default();
         let access = if write { KEY_READ | KEY_WRITE } else { KEY_READ };
         reg(unsafe {
-            RegCreateKeyExW(HKEY_LOCAL_MACHINE, PCWSTR(wide(path).as_ptr()), None, None, REG_OPTION_NON_VOLATILE, access, None, &mut key, None)
+            RegCreateKeyExW(
+                HKEY_LOCAL_MACHINE,
+                PCWSTR(wide(path).as_ptr()),
+                None,
+                None,
+                REG_OPTION_NON_VOLATILE,
+                access,
+                None,
+                &mut key,
+                None,
+            )
         })?;
         Ok(Key(key))
     }
@@ -200,9 +254,29 @@ impl Key {
         let name = wide(name);
         let mut len = 0u32;
         let mut kind = REG_VALUE_TYPE::default();
-        reg(unsafe { RegGetValueW(self.0, None, PCWSTR(name.as_ptr()), flags, Some(&mut kind), None, Some(&mut len)) })?;
+        reg(unsafe {
+            RegGetValueW(
+                self.0,
+                None,
+                PCWSTR(name.as_ptr()),
+                flags,
+                Some(&mut kind),
+                None,
+                Some(&mut len),
+            )
+        })?;
         let mut buf = vec![0u16; (len as usize).div_ceil(2)];
-        reg(unsafe { RegGetValueW(self.0, None, PCWSTR(name.as_ptr()), flags, Some(&mut kind), Some(buf.as_mut_ptr() as *mut _), Some(&mut len)) })?;
+        reg(unsafe {
+            RegGetValueW(
+                self.0,
+                None,
+                PCWSTR(name.as_ptr()),
+                flags,
+                Some(&mut kind),
+                Some(buf.as_mut_ptr() as *mut _),
+                Some(&mut len),
+            )
+        })?;
         buf.truncate(len as usize / 2);
         Ok(buf)
     }
@@ -215,7 +289,11 @@ impl Key {
 
     pub fn strings(&self, name: &str) -> io::Result<Vec<String>> {
         let buf = self.get(name, RRF_RT_REG_MULTI_SZ)?;
-        Ok(buf.split(|&u| u == 0).filter(|s| !s.is_empty()).map(String::from_utf16_lossy).collect())
+        Ok(buf
+            .split(|&u| u == 0)
+            .filter(|s| !s.is_empty())
+            .map(String::from_utf16_lossy)
+            .collect())
     }
 
     pub fn set_string(&self, name: &str, value: &str) -> io::Result<()> {
@@ -247,21 +325,36 @@ impl Key {
 /// Where the service keeps its snapshots and log: LocalSystem's own local app data, which only
 /// SYSTEM and administrators can open (the snapshots list every file name on the drives).
 pub fn data_dir() -> io::Result<PathBuf> {
-    let profiles = Key::create(r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList\S-1-5-18", false)?;
+    let profiles = Key::create(
+        r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList\S-1-5-18",
+        false,
+    )?;
     let profile = profiles.string("ProfileImagePath")?;
     let profile = expand(&profile);
-    Ok(PathBuf::from(profile).join("AppData").join("Local").join("ShadUI Ripgrep").join("Index"))
+    Ok(PathBuf::from(profile)
+        .join("AppData")
+        .join("Local")
+        .join("ShadUI Ripgrep")
+        .join("Index"))
 }
 
 /// From the registry: GetVersionEx answers for compatibility, and ProductName still says
 /// "Windows 10" on Windows 11.
 pub fn windows_version() -> String {
-    let Ok(key) = Key::create(r"SOFTWARE\Microsoft\Windows NT\CurrentVersion", false) else { return "Windows".into() };
+    let Ok(key) = Key::create(r"SOFTWARE\Microsoft\Windows NT\CurrentVersion", false) else {
+        return "Windows".into();
+    };
     let get = |name: &str| key.string(name).unwrap_or_default();
     let build = get("CurrentBuild");
-    let release = if build.parse::<u32>().is_ok_and(|b| b >= 22000) { "11" } else { "10" };
+    let release = if build.parse::<u32>().is_ok_and(|b| b >= 22000) {
+        "11"
+    } else {
+        "10"
+    };
     let product = get("ProductName");
-    let edition = product.trim_start_matches("Windows 10 ").trim_start_matches("Windows 11 ");
+    let edition = product
+        .trim_start_matches("Windows 10 ")
+        .trim_start_matches("Windows 11 ");
     format!("Windows {release} {edition} {} (build {build})", get("DisplayVersion"))
 }
 
@@ -300,6 +393,12 @@ mod tests {
     #[test]
     fn finds_the_system_profile() {
         let dir = data_dir().unwrap();
-        assert!(dir.to_string_lossy().to_lowercase().contains(r"system32\config\systemprofile"), "{}", dir.display());
+        assert!(
+            dir.to_string_lossy()
+                .to_lowercase()
+                .contains(r"system32\config\systemprofile"),
+            "{}",
+            dir.display()
+        );
     }
 }

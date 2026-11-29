@@ -30,7 +30,7 @@ use super::spec::{Badge, Entry, Head, HeadPicture, Node, Run, Tone};
 use crate::kit::prelude::*;
 use crate::kit::{menu_max_height, rtl_line};
 use crate::{art, i18n, t, theme};
-use gpui_kit::{anchored, deferred, rems, Anchor};
+use gpui_kit::{Anchor, anchored, deferred, rems};
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -345,9 +345,10 @@ impl MenuView {
     #[cfg(test)]
     pub(super) fn reveal(&mut self, lv: usize, i: usize) {
         if let (Some(level), Some(scroll)) = (self.levels.get(lv), self.scrolls.get(lv))
-            && let Some(child) = i.checked_sub(level.first_scrolled()) {
-                scroll.scroll_to_item(child);
-            }
+            && let Some(child) = i.checked_sub(level.first_scrolled())
+        {
+            scroll.scroll_to_item(child);
+        }
     }
 
     /// The name of the flyout the keyboard is in, for tests.
@@ -488,9 +489,10 @@ impl MenuView {
     fn enter(&mut self, lv: usize, i: usize, cx: &mut Context<Self>) {
         self.cancel_timers();
         if let Some(level) = self.levels.get_mut(lv)
-            && let Some(at) = level.stops().iter().position(|s| *s == Stop::Row(i)) {
-                level.at = Some(at);
-            }
+            && let Some(at) = level.stops().iter().position(|s| *s == Stop::Row(i))
+        {
+            level.at = Some(at);
+        }
         let open = self.levels.get(lv + 1).is_some_and(|l| l.from == i);
         if !open {
             self.open_flyout(lv, i, cx);
@@ -545,9 +547,10 @@ impl MenuView {
             },
             Some(Stop::Button(i, j)) => {
                 if let Some(Node::Strip(entries) | Node::Swatches(entries)) = level.nodes.get(i)
-                    && let Some(entry) = entries.get(j) {
-                        self.choose(entry.clone(), cx);
-                    }
+                    && let Some(entry) = entries.get(j)
+                {
+                    self.choose(entry.clone(), cx);
+                }
             }
             None => {}
         }
@@ -703,11 +706,12 @@ impl MenuView {
     fn set_at(&mut self, lv: usize, stop: Stop, cx: &mut Context<Self>) {
         let Some(level) = self.levels.get_mut(lv) else { return };
         if let Some(at) = level.stops().iter().position(|s| *s == stop)
-            && (level.at != Some(at) || self.by_keys) {
-                level.at = Some(at);
-                self.by_keys = false;
-                cx.notify();
-            }
+            && (level.at != Some(at) || self.by_keys)
+        {
+            level.at = Some(at);
+            self.by_keys = false;
+            cx.notify();
+        }
     }
 
     /// The pointer is over `spot`: the keyboard follows it, a submenu's row opens its flyout after a moment,
@@ -1389,7 +1393,11 @@ impl MenuView {
                         .into_any_element(),
                     Node::Heading(text) => {
                         // The strip and the head have their own hairline: no second line right under them.
-                        let first = i == 0 || matches!(nodes.get(i - 1), Some(Node::Strip(_) | Node::Swatches(_) | Node::Head(_)));
+                        let first = i == 0
+                            || matches!(
+                                nodes.get(i - 1),
+                                Some(Node::Strip(_) | Node::Swatches(_) | Node::Head(_))
+                            );
                         div()
                             .px(space(2.))
                             .pb(space(1.))
@@ -1526,7 +1534,13 @@ impl MenuView {
         } else {
             nodes[..first]
                 .iter()
-                .map(|node| if matches!(node, Node::Swatches(_)) { SWATCH_ROOM } else { STRIP_ROOM })
+                .map(|node| {
+                    if matches!(node, Node::Swatches(_)) {
+                        SWATCH_ROOM
+                    } else {
+                        STRIP_ROOM
+                    }
+                })
                 .sum::<f32>()
         };
         let reserved = FRAME_ROOM
@@ -1543,18 +1557,20 @@ impl MenuView {
             // What typing shows in place of the rows: a line saying what is typed, and what matches it.
             let found = if self.found.is_empty() {
                 let none = t!("Nothing in this menu matches");
-                vec![div()
-                    .id("menu-nothing")
-                    .role(Role::Label)
-                    .aria_label(none.clone())
-                    .test_support()
-                    .px(space(2.))
-                    .py(space(2.))
-                    .text_size(theme::size::SM)
-                    .text_color(t.muted_foreground)
-                    .text_start()
-                    .child(none)
-                    .into_any_element()]
+                vec![
+                    div()
+                        .id("menu-nothing")
+                        .role(Role::Label)
+                        .aria_label(none.clone())
+                        .test_support()
+                        .px(space(2.))
+                        .py(space(2.))
+                        .text_size(theme::size::SM)
+                        .text_color(t.muted_foreground)
+                        .text_start()
+                        .child(none)
+                        .into_any_element(),
+                ]
             } else {
                 self.found
                     .iter()

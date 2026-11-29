@@ -170,7 +170,9 @@ pub struct PathResolver;
 
 impl PathResolver {
     fn known(var: &str) -> Result<PathBuf> {
-        std::env::var_os(var).map(PathBuf::from).ok_or_else(|| Error(format!("{var} isn't set")))
+        std::env::var_os(var)
+            .map(PathBuf::from)
+            .ok_or_else(|| Error(format!("{var} isn't set")))
     }
     /// %APPDATA%\com.shado.shadui-ripgrep
     pub fn app_data_dir(&self) -> Result<PathBuf> {
@@ -197,7 +199,9 @@ pub trait Manager {
 
     /// Registers `value` for `state::<T>()`; false if one was already there (as Tauri did).
     fn manage<T: Send + Sync + 'static>(&self, value: T) -> bool {
-        let Ok(mut states) = self.app_handle().0.states.write() else { return false };
+        let Ok(mut states) = self.app_handle().0.states.write() else {
+            return false;
+        };
         if states.contains_key(&TypeId::of::<T>()) {
             return false;
         }
@@ -208,7 +212,10 @@ pub trait Manager {
     fn try_state<T: Send + Sync + 'static>(&self) -> Option<State<'_, T>> {
         let states = self.app_handle().0.states.read().ok()?;
         let value = states.get(&TypeId::of::<T>())?.clone();
-        value.downcast::<T>().ok().map(|value| State(value, std::marker::PhantomData))
+        value
+            .downcast::<T>()
+            .ok()
+            .map(|value| State(value, std::marker::PhantomData))
     }
 
     /// The registered `T`. Like Tauri, a missing state is a programming error: register every state
@@ -224,7 +231,12 @@ pub trait Manager {
     }
 
     fn windows(&self) -> HashMap<String, Window> {
-        self.app_handle().0.windows.read().map(|w| w.clone()).unwrap_or_default()
+        self.app_handle()
+            .0
+            .windows
+            .read()
+            .map(|w| w.clone())
+            .unwrap_or_default()
     }
 
     fn path(&self) -> PathResolver {
@@ -232,7 +244,10 @@ pub trait Manager {
     }
 
     fn package_info(&self) -> PackageInfo {
-        PackageInfo { name: "Glint".into(), version: env!("CARGO_PKG_VERSION").into() }
+        PackageInfo {
+            name: "Glint".into(),
+            version: env!("CARGO_PKG_VERSION").into(),
+        }
     }
 
     fn run_on_main_thread(&self, run: impl FnOnce() + Send + 'static) -> Result<()> {
@@ -312,7 +327,6 @@ impl Window {
     pub fn hwnd(&self) -> Result<windows::Win32::Foundation::HWND> {
         Ok(windows::Win32::Foundation::HWND(self.hwnd as *mut _))
     }
-
 
     pub fn show(&self) -> Result<()> {
         (self.show)();
@@ -417,7 +431,7 @@ pub mod async_runtime {
     });
 
     /// Tauri re-exported tokio's channels here.
-    pub use tokio::sync::mpsc::{channel, Receiver, Sender};
+    pub use tokio::sync::mpsc::{Receiver, Sender, channel};
 
     /// Every task runs on tokio as one of two types, a boxed future or a boxed closure, and hands its answer
     /// back through a one-shot channel: tokio's task code is then compiled twice, not once for each of the
@@ -531,5 +545,4 @@ pub mod async_runtime {
             assert_eq!(block_on(handle).ok(), Some(true));
         }
     }
-
 }

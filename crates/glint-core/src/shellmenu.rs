@@ -16,20 +16,22 @@ pub async fn shell_menu(window: Window, paths: Vec<String>, x: f64, y: f64) -> R
 #[cfg(windows)]
 mod imp {
     use std::cell::RefCell;
-    use windows::core::{Interface, HSTRING, PCSTR, PCWSTR, PSTR};
     use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, WPARAM};
     use windows::Win32::Graphics::Gdi::ClientToScreen;
     use windows::Win32::System::Com::IBindCtx;
     use windows::Win32::UI::Input::KeyboardAndMouse::{GetKeyState, VK_CONTROL, VK_SHIFT};
     use windows::Win32::UI::Shell::Common::ITEMIDLIST;
     use windows::Win32::UI::Shell::{
-        DefSubclassProc, IContextMenu, IContextMenu2, IContextMenu3, ILCreateFromPathW, ILFree, RemoveWindowSubclass, SHCreateShellItemArrayFromIDLists, SetWindowSubclass,
-        BHID_SFUIObject, CMF_CANRENAME, CMF_EXTENDEDVERBS, CMF_NORMAL, CMIC_MASK_CONTROL_DOWN, CMIC_MASK_PTINVOKE, CMIC_MASK_SHIFT_DOWN, CMINVOKECOMMANDINFO,
-        CMINVOKECOMMANDINFOEX, GCS_VERBW,
+        BHID_SFUIObject, CMF_CANRENAME, CMF_EXTENDEDVERBS, CMF_NORMAL, CMIC_MASK_CONTROL_DOWN, CMIC_MASK_PTINVOKE,
+        CMIC_MASK_SHIFT_DOWN, CMINVOKECOMMANDINFO, CMINVOKECOMMANDINFOEX, DefSubclassProc, GCS_VERBW, IContextMenu,
+        IContextMenu2, IContextMenu3, ILCreateFromPathW, ILFree, RemoveWindowSubclass,
+        SHCreateShellItemArrayFromIDLists, SetWindowSubclass,
     };
     use windows::Win32::UI::WindowsAndMessaging::{
-        CreatePopupMenu, DestroyMenu, TrackPopupMenuEx, SW_SHOWNORMAL, TPM_RETURNCMD, TPM_RIGHTBUTTON, WM_DRAWITEM, WM_INITMENUPOPUP, WM_MEASUREITEM, WM_MENUCHAR,
+        CreatePopupMenu, DestroyMenu, SW_SHOWNORMAL, TPM_RETURNCMD, TPM_RIGHTBUTTON, TrackPopupMenuEx, WM_DRAWITEM,
+        WM_INITMENUPOPUP, WM_MEASUREITEM, WM_MENUCHAR,
     };
+    use windows::core::{HSTRING, Interface, PCSTR, PCWSTR, PSTR};
 
     /// The command ids the shell may give its items.
     const FIRST: u32 = 1;
@@ -46,15 +48,28 @@ mod imp {
 
     /// The window's messages while the menu is open: a submenu that fills itself in (Send to, Open with, an
     /// app's own, with icons) does so from these.
-    unsafe extern "system" fn forward(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM, _: usize, _: usize) -> LRESULT {
+    unsafe extern "system" fn forward(
+        hwnd: HWND,
+        msg: u32,
+        wparam: WPARAM,
+        lparam: LPARAM,
+        _: usize,
+        _: usize,
+    ) -> LRESULT {
         if matches!(msg, WM_INITMENUPOPUP | WM_DRAWITEM | WM_MEASUREITEM | WM_MENUCHAR) {
             let handled = OPEN.with_borrow(|open| {
                 let (third, second) = open.as_ref()?;
                 if let Some(menu) = third {
                     let mut result = LRESULT(0);
-                    return unsafe { menu.HandleMenuMsg2(msg, wparam, lparam, Some(&mut result)) }.ok().map(|_| result);
+                    return unsafe { menu.HandleMenuMsg2(msg, wparam, lparam, Some(&mut result)) }
+                        .ok()
+                        .map(|_| result);
                 }
-                second.as_ref().and_then(|menu| unsafe { menu.HandleMenuMsg(msg, wparam, lparam) }.ok().map(|_| LRESULT(0)))
+                second.as_ref().and_then(|menu| {
+                    unsafe { menu.HandleMenuMsg(msg, wparam, lparam) }
+                        .ok()
+                        .map(|_| LRESULT(0))
+                })
             });
             if let Some(result) = handled {
                 return result;
@@ -67,7 +82,10 @@ mod imp {
     pub fn show(owner: isize, paths: &[String], x: i32, y: i32) -> Result<String, String> {
         let hwnd = HWND(owner as *mut _);
         unsafe {
-            let pidls: Vec<*mut ITEMIDLIST> = paths.iter().map(|p| ILCreateFromPathW(&HSTRING::from(p.as_str()))).collect();
+            let pidls: Vec<*mut ITEMIDLIST> = paths
+                .iter()
+                .map(|p| ILCreateFromPathW(&HSTRING::from(p.as_str())))
+                .collect();
             let shown = (|| -> Result<String, String> {
                 if pidls.is_empty() || pidls.iter().any(|p| p.is_null()) {
                     return Err("Some of these items no longer exist".into());
@@ -81,16 +99,22 @@ mod imp {
                 // Rename as File Explorer has it (it comes back for Glint's own), and with Shift held, Windows'
                 // extended verbs too (Copy as path, Open in Terminal…).
                 let flags = CMF_NORMAL | CMF_CANRENAME | if shift { CMF_EXTENDEDVERBS } else { 0 };
-                let chosen = menu.QueryContextMenu(popup, 0, FIRST, LAST, flags).ok().map_err(|e| e.message()).map(|_| {
-                    let mut at = POINT { x, y };
-                    let _ = ClientToScreen(hwnd, &mut at);
-                    OPEN.set(Some((menu.cast().ok(), menu.cast().ok())));
-                    let _ = SetWindowSubclass(hwnd, Some(forward), SUBCLASS, 0);
-                    let chosen = TrackPopupMenuEx(popup, (TPM_RETURNCMD | TPM_RIGHTBUTTON).0, at.x, at.y, hwnd, None).0 as u32;
-                    let _ = RemoveWindowSubclass(hwnd, Some(forward), SUBCLASS);
-                    OPEN.set(None);
-                    (chosen, at)
-                });
+                let chosen = menu
+                    .QueryContextMenu(popup, 0, FIRST, LAST, flags)
+                    .ok()
+                    .map_err(|e| e.message())
+                    .map(|_| {
+                        let mut at = POINT { x, y };
+                        let _ = ClientToScreen(hwnd, &mut at);
+                        OPEN.set(Some((menu.cast().ok(), menu.cast().ok())));
+                        let _ = SetWindowSubclass(hwnd, Some(forward), SUBCLASS, 0);
+                        let chosen =
+                            TrackPopupMenuEx(popup, (TPM_RETURNCMD | TPM_RIGHTBUTTON).0, at.x, at.y, hwnd, None).0
+                                as u32;
+                        let _ = RemoveWindowSubclass(hwnd, Some(forward), SUBCLASS);
+                        OPEN.set(None);
+                        (chosen, at)
+                    });
                 let ran = chosen.and_then(|(chosen, at)| {
                     if chosen < FIRST {
                         return Ok("none".to_string());
@@ -118,7 +142,8 @@ mod imp {
                         ptInvoke: at,
                         ..Default::default()
                     };
-                    menu.InvokeCommand(&info as *const CMINVOKECOMMANDINFOEX as *const CMINVOKECOMMANDINFO).map_err(|e| e.message())?;
+                    menu.InvokeCommand(&info as *const CMINVOKECOMMANDINFOEX as *const CMINVOKECOMMANDINFO)
+                        .map_err(|e| e.message())?;
                     Ok(verb.unwrap_or_else(|| "other".into()))
                 });
                 let _ = DestroyMenu(popup);
@@ -134,7 +159,16 @@ mod imp {
     /// An item's verb, the same in every language ("rename", "delete", "properties"…), when it has one.
     unsafe fn verb_of(menu: &IContextMenu, offset: usize) -> Option<String> {
         let mut name = [0u16; 128];
-        unsafe { menu.GetCommandString(offset, GCS_VERBW, None, PSTR(name.as_mut_ptr() as *mut u8), name.len() as u32) }.ok()?;
+        unsafe {
+            menu.GetCommandString(
+                offset,
+                GCS_VERBW,
+                None,
+                PSTR(name.as_mut_ptr() as *mut u8),
+                name.len() as u32,
+            )
+        }
+        .ok()?;
         let len = name.iter().position(|&c| c == 0)?;
         (len > 0).then(|| String::from_utf16_lossy(&name[..len]).to_ascii_lowercase())
     }

@@ -51,14 +51,14 @@ pub mod duplicates;
 pub mod history;
 /// What holds a file open, and stopping it (LocksDialog.tsx).
 pub mod locks;
-/// Media files: convert, trim, extract, subtitles (MediaDialog.tsx).
-pub mod media;
-/// Media tools for several files (MediaTools.tsx).
-pub mod media_tools;
 /// Export marks…
 pub mod marks_export;
 /// Import marks…
 pub mod marks_import;
+/// Media files: convert, trim, extract, subtitles (MediaDialog.tsx).
+pub mod media;
+/// Media tools for several files (MediaTools.tsx).
+pub mod media_tools;
 /// A file's metadata, read and cleaned (MetadataDialog.tsx).
 pub mod metadata;
 /// A password asked for or set (PasswordDialog.tsx).
@@ -347,11 +347,7 @@ mod tests {
     /// The window, how often the main action ran, whether it is enabled, and the dialog's view.
     type Opened = (VisualTestContext, Rc<Cell<usize>>, Rc<Cell<bool>>, Entity<Probe>);
 
-    fn open(
-        cx: &mut TestAppContext,
-        rows: usize,
-        enabled: bool,
-    ) -> Opened {
+    fn open(cx: &mut TestAppContext, rows: usize, enabled: bool) -> Opened {
         cx.update(testing::init);
         let mut visual = testing::open_window(cx, |_, cx| cx.new(|_| Host)).0;
         let (main, flag) = (Rc::new(Cell::new(0)), Rc::new(Cell::new(enabled)));
@@ -441,9 +437,15 @@ mod tests {
         let ran = Rc::new(Cell::new(0));
         let counted = ran.clone();
         visual.update(|window, cx| {
-            confirm(window, cx, "Sure?".into(), "It goes.".into(), "Do it".into(), danger, move |_, _| {
-                counted.set(counted.get() + 1)
-            })
+            confirm(
+                window,
+                cx,
+                "Sure?".into(),
+                "It goes.".into(),
+                "Do it".into(),
+                danger,
+                move |_, _| counted.set(counted.get() + 1),
+            )
         });
         visual.run_until_parked();
         visual.update(|window, cx| window.render_frame(cx));

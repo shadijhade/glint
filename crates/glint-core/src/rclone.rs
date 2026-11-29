@@ -10,13 +10,13 @@
 //! too, and the other way round; their secrets (tokens, passwords) never leave rclone.
 
 use crate::fsx::blocking;
+use crate::host::Window;
 use crate::proc;
-use serde_json::{json, Map, Value};
+use serde_json::{Map, Value, json};
 use std::io::{BufRead, BufReader};
 use std::process::{Child, Stdio};
 use std::sync::{Arc, LazyLock, Mutex, MutexGuard};
 use std::time::Duration;
-use crate::host::Window;
 
 /// The remote control's user name (its password is made at each start).
 const USER: &str = "glint";
@@ -85,15 +85,23 @@ fn last_said() -> String {
 fn random_hex(bytes: usize) -> Result<String, String> {
     #[cfg(windows)]
     {
-        use windows::Win32::Security::Cryptography::{BCryptGenRandom, BCRYPT_USE_SYSTEM_PREFERRED_RNG};
+        use windows::Win32::Security::Cryptography::{BCRYPT_USE_SYSTEM_PREFERRED_RNG, BCryptGenRandom};
         let mut buffer = vec![0u8; bytes];
-        unsafe { BCryptGenRandom(None, &mut buffer, BCRYPT_USE_SYSTEM_PREFERRED_RNG) }.ok().map_err(|e| e.message())?;
+        unsafe { BCryptGenRandom(None, &mut buffer, BCRYPT_USE_SYSTEM_PREFERRED_RNG) }
+            .ok()
+            .map_err(|e| e.message())?;
         Ok(buffer.iter().map(|b| format!("{b:02x}")).collect())
     }
     #[cfg(not(windows))]
     {
-        let seed = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_nanos());
-        Ok(format!("{:0width$x}", seed ^ std::process::id() as u128, width = bytes * 2))
+        let seed = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_nanos());
+        Ok(format!(
+            "{:0width$x}",
+            seed ^ std::process::id() as u128,
+            width = bytes * 2
+        ))
     }
 }
 
@@ -109,7 +117,15 @@ fn start() -> Result<Daemon, String> {
     let password = random_hex(24)?;
     let mut command = crate::tools::command("rclone")?;
     command
-        .args(["rcd", "--rc-addr", "127.0.0.1:0", "--rc-serve", "--ask-password=false", "--rc-job-expire-duration", "1h"])
+        .args([
+            "rcd",
+            "--rc-addr",
+            "127.0.0.1:0",
+            "--rc-serve",
+            "--ask-password=false",
+            "--rc-job-expire-duration",
+            "1h",
+        ])
         .env("RCLONE_RC_USER", USER)
         .env("RCLONE_RC_PASS", &password)
         .stdin(Stdio::null())
@@ -132,7 +148,12 @@ fn start() -> Result<Daemon, String> {
         }
     });
     match port.recv_timeout(Duration::from_secs(20)) {
-        Ok(port) => Ok(Daemon { port, password, child: Mutex::new(child), _job: Mutex::new(job) }),
+        Ok(port) => Ok(Daemon {
+            port,
+            password,
+            child: Mutex::new(child),
+            _job: Mutex::new(job),
+        }),
         Err(_) => {
             let _ = child.kill();
             Err(format!("rclone didn't start{}", last_said()))
@@ -159,7 +180,11 @@ fn stop() {
 static CLIENT: LazyLock<Result<reqwest::Client, String>> = LazyLock::new(|| {
     // reqwest's TLS (unused on 127.0.0.1, but made with every client) needs its crypto chosen first.
     let _ = rustls::crypto::ring::default_provider().install_default();
-    reqwest::Client::builder().no_proxy().connect_timeout(Duration::from_secs(5)).build().map_err(|e| e.to_string())
+    reqwest::Client::builder()
+        .no_proxy()
+        .connect_timeout(Duration::from_secs(5))
+        .build()
+        .map_err(|e| e.to_string())
 });
 
 fn client() -> Result<&'static reqwest::Client, String> {
@@ -169,11 +194,16 @@ fn client() -> Result<&'static reqwest::Client, String> {
 /// An error as rclone gave it, said plainly: its encrypted configuration's as LOCKED.
 fn said(error: &str) -> String {
     let error = error.trim();
-    if error.contains("unable to decrypt configuration") || error.contains("not allowed to ask for password") || error.contains("RCLONE_CONFIG_PASS") {
+    if error.contains("unable to decrypt configuration")
+        || error.contains("not allowed to ask for password")
+        || error.contains("RCLONE_CONFIG_PASS")
+    {
         return LOCKED.into();
     }
     let mut chars = error.chars();
-    chars.next().map_or_else(String::new, |first| first.to_uppercase().chain(chars).collect())
+    chars
+        .next()
+        .map_or_else(String::new, |first| first.to_uppercase().chain(chars).collect())
 }
 
 /// Calls the remote control: `method` with `input`, its answer.
@@ -223,8 +253,17 @@ pub fn fs(remote: &str, root: &str) -> String {
 /// A file's bytes from the remote control's `--rc-serve`: all of them, or the `first` ones (a range).
 pub async fn serve(fs: &str, path: &str, first: Option<u64>) -> Result<reqwest::Response, String> {
     let daemon = blocking(daemon).await?;
-    let path: Vec<String> = path.split('/').filter(|p| !p.is_empty()).map(|p| percent_encoding::utf8_percent_encode(p, IN_URL).to_string()).collect();
-    let url = format!("http://127.0.0.1:{}/[{}]/{}", daemon.port, percent_encoding::utf8_percent_encode(fs, IN_URL), path.join("/"));
+    let path: Vec<String> = path
+        .split('/')
+        .filter(|p| !p.is_empty())
+        .map(|p| percent_encoding::utf8_percent_encode(p, IN_URL).to_string())
+        .collect();
+    let url = format!(
+        "http://127.0.0.1:{}/[{}]/{}",
+        daemon.port,
+        percent_encoding::utf8_percent_encode(fs, IN_URL),
+        path.join("/")
+    );
     let mut request = client()?.get(url).basic_auth(USER, Some(&daemon.password));
     if let Some(n) = first {
         request = request.header("range", format!("bytes=0-{}", n.saturating_sub(1)));
@@ -254,7 +293,11 @@ pub fn item_of(value: &Value) -> Option<(String, bool, u64, i64)> {
     let dir = value.get("IsDir").and_then(Value::as_bool).unwrap_or(false);
     // Google's documents have no size until they're exported (-1).
     let size = value.get("Size").and_then(Value::as_i64).unwrap_or(0).max(0) as u64;
-    let modified = value.get("ModTime").and_then(Value::as_str).and_then(|t| chrono::DateTime::parse_from_rfc3339(t).ok()).map_or(0, |t| t.timestamp_millis().max(0));
+    let modified = value
+        .get("ModTime")
+        .and_then(Value::as_str)
+        .and_then(|t| chrono::DateTime::parse_from_rfc3339(t).ok())
+        .map_or(0, |t| t.timestamp_millis().max(0));
     // A folder whose service gives it no date has 2000-01-01 from rclone: none.
     let modified = if dir && modified == UNDATED { 0 } else { modified };
     Some((name, dir, size, modified))
@@ -306,7 +349,15 @@ fn question(option: &Value) -> Question {
         default,
         examples: field("Examples")
             .and_then(Value::as_array)
-            .map(|all| all.iter().map(|e| Example { value: text_of(e.get("Value")), help: text_of(e.get("Help")), provider: text_of(e.get("Provider")) }).collect())
+            .map(|all| {
+                all.iter()
+                    .map(|e| Example {
+                        value: text_of(e.get("Value")),
+                        help: text_of(e.get("Help")),
+                        provider: text_of(e.get("Provider")),
+                    })
+                    .collect()
+            })
             .unwrap_or_default(),
         exclusive: flag("Exclusive"),
         required: flag("Required"),
@@ -340,14 +391,23 @@ pub async fn rclone_providers() -> Result<Vec<Provider>, String> {
         .map(|all| {
             all.iter()
                 .map(|p| {
-                    let options: Vec<&Value> = p.get("Options").and_then(Value::as_array).map(|o| o.iter().collect()).unwrap_or_default();
+                    let options: Vec<&Value> = p
+                        .get("Options")
+                        .and_then(Value::as_array)
+                        .map(|o| o.iter().collect())
+                        .unwrap_or_default();
                     Provider {
                         name: text_of(p.get("Name")),
                         description: text_of(p.get("Description")),
-                        oauth: options.iter().any(|o| o.get("Name").and_then(Value::as_str) == Some("token")),
+                        oauth: options
+                            .iter()
+                            .any(|o| o.get("Name").and_then(Value::as_str) == Some("token")),
                         options: options
                             .iter()
-                            .filter(|o| !o.get("Advanced").and_then(Value::as_bool).unwrap_or(false) && o.get("Hide").and_then(Value::as_i64).unwrap_or(0) == 0)
+                            .filter(|o| {
+                                !o.get("Advanced").and_then(Value::as_bool).unwrap_or(false)
+                                    && o.get("Hide").and_then(Value::as_i64).unwrap_or(0) == 0
+                            })
                             .map(|o| question(o))
                             .collect(),
                     }
@@ -413,7 +473,13 @@ pub async fn rclone_authorize(window: Window, help: String) -> Result<String, St
     let args = authorize_args(&help).ok_or("rclone didn't say how to sign in")?;
     blocking(move || {
         let mut command = crate::tools::command("rclone")?;
-        command.arg("authorize").args(&args).arg("--auth-no-open-browser").stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
+        command
+            .arg("authorize")
+            .args(&args)
+            .arg("--auth-no-open-browser")
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
         let mut child = command.spawn().map_err(|e| format!("rclone didn't start: {e}"))?;
         let job = proc::Job::ending()?;
         job.assign(&child)?;
@@ -422,28 +488,30 @@ pub async fn rclone_authorize(window: Window, help: String) -> Result<String, St
             drop(old);
         }
         let (send, lines) = std::sync::mpsc::channel::<String>();
-        let readers: Vec<_> = [stdout.map(|s| Box::new(s) as Box<dyn std::io::Read + Send>), stderr.map(|s| Box::new(s) as Box<dyn std::io::Read + Send>)]
-            .into_iter()
-            .flatten()
-            .map(|stream| {
-                let send = send.clone();
-                std::thread::spawn(move || {
-                    for line in BufReader::new(stream).lines().map_while(Result::ok) {
-                        let _ = send.send(line);
-                    }
-                })
+        let readers: Vec<_> = [
+            stdout.map(|s| Box::new(s) as Box<dyn std::io::Read + Send>),
+            stderr.map(|s| Box::new(s) as Box<dyn std::io::Read + Send>),
+        ]
+        .into_iter()
+        .flatten()
+        .map(|stream| {
+            let send = send.clone();
+            std::thread::spawn(move || {
+                for line in BufReader::new(stream).lines().map_while(Result::ok) {
+                    let _ = send.send(line);
+                }
             })
-            .collect();
+        })
+        .collect();
         drop(send);
         let mut output = String::new();
         let mut opened = false;
         for line in lines {
-            if !opened
-                && let Some(at) = line.find("http://127.0.0.1:") {
-                    let url: String = line[at..].chars().take_while(|c| !c.is_whitespace()).collect();
-                    window.emit(crate::host::Event::RcloneSignIn(url));
-                    opened = true;
-                }
+            if !opened && let Some(at) = line.find("http://127.0.0.1:") {
+                let url: String = line[at..].chars().take_while(|c| !c.is_whitespace()).collect();
+                window.emit(crate::host::Event::RcloneSignIn(url));
+                opened = true;
+            }
             output.push_str(&line);
             output.push('\n');
         }
@@ -458,8 +526,17 @@ pub async fn rclone_authorize(window: Window, help: String) -> Result<String, St
         if ended.is_none() {
             return Err("cancelled".into());
         }
-        let reason = output.lines().rev().find(|l| !l.trim().is_empty()).map(|l| l.split_once(" : ").map_or(l, |(_, said)| said).trim().to_string()).unwrap_or_default();
-        Err(if reason.is_empty() { "The sign-in didn't finish".into() } else { format!("The sign-in didn't finish: {reason}") })
+        let reason = output
+            .lines()
+            .rev()
+            .find(|l| !l.trim().is_empty())
+            .map(|l| l.split_once(" : ").map_or(l, |(_, said)| said).trim().to_string())
+            .unwrap_or_default();
+        Err(if reason.is_empty() {
+            "The sign-in didn't finish".into()
+        } else {
+            format!("The sign-in didn't finish: {reason}")
+        })
     })
     .await
 }
@@ -485,7 +562,15 @@ pub async fn rclone_remotes() -> Result<Vec<Remote>, String> {
     let dump = rc("config/dump", json!({})).await?;
     let mut remotes: Vec<Remote> = dump
         .as_object()
-        .map(|all| all.iter().map(|(name, settings)| Remote { name: name.clone(), kind: text_of(settings.get("type")), provider: text_of(settings.get("provider")) }).collect())
+        .map(|all| {
+            all.iter()
+                .map(|(name, settings)| Remote {
+                    name: name.clone(),
+                    kind: text_of(settings.get("type")),
+                    provider: text_of(settings.get("provider")),
+                })
+                .collect()
+        })
         .unwrap_or_default();
     remotes.sort_by_key(|r| r.name.to_lowercase());
     Ok(remotes)
@@ -508,7 +593,11 @@ pub async fn rclone_about(remote: String, root: String) -> Result<Option<Space>,
     match rc("operations/about", json!({ "fs": fs(&remote, &root) })).await {
         Ok(answer) => {
             let n = |key: &str| answer.get(key).and_then(Value::as_u64);
-            Ok(Some(Space { total: n("total"), used: n("used"), free: n("free") }))
+            Ok(Some(Space {
+                total: n("total"),
+                used: n("used"),
+                free: n("free"),
+            }))
         }
         // Not every service tells.
         Err(e) if e.contains("doesn't support about") || e.contains("not supported") => Ok(None),
@@ -530,10 +619,22 @@ pub async fn rclone_status() -> Result<Status, String> {
     if proc::locate("rclone").is_none() {
         return Ok(Status::default());
     }
-    let version = rc("core/version", json!({})).await?.get("version").and_then(Value::as_str).map(|v| v.trim_start_matches('v').to_string());
-    let config = rc("config/paths", json!({})).await.ok().and_then(|p| p.get("config").and_then(Value::as_str).map(str::to_string));
+    let version = rc("core/version", json!({}))
+        .await?
+        .get("version")
+        .and_then(Value::as_str)
+        .map(|v| v.trim_start_matches('v').to_string());
+    let config = rc("config/paths", json!({}))
+        .await
+        .ok()
+        .and_then(|p| p.get("config").and_then(Value::as_str).map(str::to_string));
     let locked = matches!(rc("config/listremotes", json!({})).await, Err(e) if e == LOCKED);
-    Ok(Status { installed: true, version, config, locked })
+    Ok(Status {
+        installed: true,
+        version,
+        config,
+        locked,
+    })
 }
 
 /// Unlocks an encrypted configuration with its password, for this run of Glint.
@@ -586,11 +687,16 @@ pub struct Synced {
 impl Synced {
     /// In a few words: "3 up, 1 down, 2 deleted there"; "Nothing to do".
     pub fn summary(&self) -> String {
-        let parts: Vec<String> = [(self.up, "up"), (self.down, "down"), (self.deleted_there, "deleted there"), (self.deleted_here, "deleted here")]
-            .iter()
-            .filter(|(n, _)| *n > 0)
-            .map(|(n, what)| format!("{n} {what}"))
-            .collect();
+        let parts: Vec<String> = [
+            (self.up, "up"),
+            (self.down, "down"),
+            (self.deleted_there, "deleted there"),
+            (self.deleted_here, "deleted here"),
+        ]
+        .iter()
+        .filter(|(n, _)| *n > 0)
+        .map(|(n, what)| format!("{n} {what}"))
+        .collect();
         if parts.is_empty() {
             "Nothing to do".into()
         } else {
@@ -608,13 +714,19 @@ enum Side {
 
 /// One line of rclone's JSON log, counted into `synced`.
 fn read_line(line: &str, synced: &mut Synced, side: &mut Side) {
-    let Ok(entry) = serde_json::from_str::<Value>(line) else { return };
+    let Ok(entry) = serde_json::from_str::<Value>(line) else {
+        return;
+    };
     let message = entry.get("msg").and_then(Value::as_str).unwrap_or("").trim();
     let object = entry.get("object").and_then(Value::as_str).unwrap_or("").to_string();
     let skipped = entry.get("skipped").and_then(Value::as_str).unwrap_or("");
     // bisync says where it goes before it does it: "- Path2  Do queued copies to  - Path1".
     if let Some(at) = message.find("Do queued ") {
-        *side = if message[at..].contains("Path1") { Side::Here } else { Side::There };
+        *side = if message[at..].contains("Path1") {
+            Side::Here
+        } else {
+            Side::There
+        };
         return;
     }
     let copied = message.starts_with("Copied") || skipped == "copy";
@@ -640,8 +752,12 @@ fn read_line(line: &str, synced: &mut Synced, side: &mut Side) {
             synced.deleted_there += 1;
             note("Delete there");
         }
-    } else if matches!(entry.get("level").and_then(Value::as_str), Some("error" | "critical")) && synced.errors.len() < 5 {
-        synced.errors.push(message.split('\n').next().unwrap_or(message).trim().to_string());
+    } else if matches!(entry.get("level").and_then(Value::as_str), Some("error" | "critical"))
+        && synced.errors.len() < 5
+    {
+        synced
+            .errors
+            .push(message.split('\n').next().unwrap_or(message).trim().to_string());
     }
 }
 
@@ -651,11 +767,36 @@ fn sync_args(sync: &Sync, resync: bool) -> Vec<String> {
         "both" => "bisync",
         _ => "copy",
     };
-    let mut args: Vec<String> = [verb, sync.folder, sync.target, "--use-json-log", "-v", "--stats", "0", "--color", "NEVER", "--ask-password=false"].map(String::from).to_vec();
+    let mut args: Vec<String> = [
+        verb,
+        sync.folder,
+        sync.target,
+        "--use-json-log",
+        "-v",
+        "--stats",
+        "0",
+        "--color",
+        "NEVER",
+        "--ask-password=false",
+    ]
+    .map(String::from)
+    .to_vec();
     if sync.mode == "both" {
         // The newer of a file changed on both sides wins, the other kept as "name.conflict1"; a run that
         // stopped half-way picks up where it was.
-        args.extend(["--conflict-resolve", "newer", "--conflict-loser", "num", "--resilient", "--recover", "--max-lock", "2m"].map(String::from));
+        args.extend(
+            [
+                "--conflict-resolve",
+                "newer",
+                "--conflict-loser",
+                "num",
+                "--resilient",
+                "--recover",
+                "--max-lock",
+                "2m",
+            ]
+            .map(String::from),
+        );
         if resync {
             args.extend(["--resync", "--resync-mode", "newer"].map(String::from));
         }
@@ -671,7 +812,11 @@ fn sync_args(sync: &Sync, resync: bool) -> Vec<String> {
 /// file goes where it's missing, the newer of two winning.
 pub fn sync(sync: &Sync) -> Result<Synced, String> {
     let first = run_sync(sync, false)?;
-    let needs_resync = sync.mode == "both" && first.errors.iter().any(|e| e.contains("cannot find prior") || e.contains("--resync"));
+    let needs_resync = sync.mode == "both"
+        && first
+            .errors
+            .iter()
+            .any(|e| e.contains("cannot find prior") || e.contains("--resync"));
     if needs_resync {
         return run_sync(sync, true);
     }
@@ -680,7 +825,11 @@ pub fn sync(sync: &Sync) -> Result<Synced, String> {
 
 fn run_sync(sync: &Sync, resync: bool) -> Result<Synced, String> {
     let mut command = crate::tools::command("rclone")?;
-    command.args(sync_args(sync, resync)).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::piped());
+    command
+        .args(sync_args(sync, resync))
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped());
     if let Some(pass) = lock(&CONFIG_PASS).clone() {
         command.env("RCLONE_CONFIG_PASS", pass);
     }
@@ -696,7 +845,9 @@ fn run_sync(sync: &Sync, resync: bool) -> Result<Synced, String> {
     }
     let status = child.wait().map_err(|e| e.to_string())?;
     if !status.success() && synced.errors.is_empty() {
-        synced.errors.push(format!("rclone stopped with code {}", status.code().unwrap_or(-1)));
+        synced
+            .errors
+            .push(format!("rclone stopped with code {}", status.code().unwrap_or(-1)));
     }
     Ok(synced)
 }
@@ -707,22 +858,50 @@ mod tests {
 
     #[test]
     fn reads_what_rclone_says() {
-        assert_eq!(served_on("2026/10/30 11:19:46 NOTICE: Serving remote control on http://127.0.0.1:55917/"), Some(55917));
+        assert_eq!(
+            served_on("2026/10/30 11:19:46 NOTICE: Serving remote control on http://127.0.0.1:55917/"),
+            Some(55917)
+        );
         assert_eq!(served_on("2026/10/30 11:19:46 INFO  : Using --user glint"), None);
         let help = "Execute the following on the machine with the web browser (same rclone\nversion recommended):\n\n\trclone authorize \"drive\" \"eyJzY29wZSI6ImRyaXZlIn0\"\n\nThen paste the result.\n";
-        assert_eq!(authorize_args(help), Some(vec!["drive".to_string(), "eyJzY29wZSI6ImRyaXZlIn0".to_string()]));
-        assert_eq!(authorize_args("\trclone authorize \"onedrive\"\n"), Some(vec!["onedrive".to_string()]));
+        assert_eq!(
+            authorize_args(help),
+            Some(vec!["drive".to_string(), "eyJzY29wZSI6ImRyaXZlIn0".to_string()])
+        );
+        assert_eq!(
+            authorize_args("\trclone authorize \"onedrive\"\n"),
+            Some(vec!["onedrive".to_string()])
+        );
         assert_eq!(authorize_args("nothing to run"), None);
         let output = "2026/10/30 NOTICE: Got code\nPaste the following into your remote machine --->\n{\"access_token\":\"x\"}\n<---End paste\n";
         assert_eq!(token_in(output).as_deref(), Some("{\"access_token\":\"x\"}"));
-        assert_eq!(said("unable to decrypt configuration and not allowed to ask for password: set RCLONE_CONFIG_PASS"), LOCKED);
-        assert_eq!(said("failed to configure: empty token"), "Failed to configure: empty token");
+        assert_eq!(
+            said("unable to decrypt configuration and not allowed to ask for password: set RCLONE_CONFIG_PASS"),
+            LOCKED
+        );
+        assert_eq!(
+            said("failed to configure: empty token"),
+            "Failed to configure: empty token"
+        );
         assert_eq!(fs("gdrive", r"\Photos\2024\"), "gdrive:Photos/2024");
         assert_eq!(fs("gdrive", ""), "gdrive:");
-        let item = item_of(&json!({ "Name": "a.txt", "Size": 30, "ModTime": "2026-10-30T11:21:35.2305299+03:00", "IsDir": false })).unwrap();
+        let item = item_of(
+            &json!({ "Name": "a.txt", "Size": 30, "ModTime": "2026-10-30T11:21:35.2305299+03:00", "IsDir": false }),
+        )
+        .unwrap();
         assert_eq!(item, ("a.txt".to_string(), false, 30, 1_793_348_495_230));
-        assert_eq!(item_of(&json!({ "Name": "Doc.docx", "Size": -1, "IsDir": false })).unwrap().2, 0);
-        assert_eq!(item_of(&json!({ "Name": "v1.0", "Size": -1, "ModTime": "2000-01-01T00:00:00Z", "IsDir": true })).unwrap().3, 0);
+        assert_eq!(
+            item_of(&json!({ "Name": "Doc.docx", "Size": -1, "IsDir": false }))
+                .unwrap()
+                .2,
+            0
+        );
+        assert_eq!(
+            item_of(&json!({ "Name": "v1.0", "Size": -1, "ModTime": "2000-01-01T00:00:00Z", "IsDir": true }))
+                .unwrap()
+                .3,
+            0
+        );
     }
 
     #[test]
@@ -741,16 +920,41 @@ mod tests {
         ] {
             read_line(line, &mut synced, &mut side);
         }
-        assert_eq!((synced.up, synced.down, synced.deleted_there, synced.deleted_here), (2, 1, 1, 0));
+        assert_eq!(
+            (synced.up, synced.down, synced.deleted_there, synced.deleted_here),
+            (2, 1, 1, 0)
+        );
         assert_eq!(synced.summary(), "2 up, 1 down, 1 deleted there");
         assert_eq!(synced.items[2], ("Copy down".to_string(), "there.txt".to_string()));
-        assert_eq!(synced.errors, vec!["Bisync critical error: cannot find prior Path1 or Path2 listings".to_string()]);
+        assert_eq!(
+            synced.errors,
+            vec!["Bisync critical error: cannot find prior Path1 or Path2 listings".to_string()]
+        );
         assert_eq!(Synced::default().summary(), "Nothing to do");
-        let two_way = Sync { folder: r"C:\Docs", target: "gd:Docs", mode: "both", filters: vec!["--max-depth".into(), "1".into()], dry: true };
+        let two_way = Sync {
+            folder: r"C:\Docs",
+            target: "gd:Docs",
+            mode: "both",
+            filters: vec!["--max-depth".into(), "1".into()],
+            dry: true,
+        };
         let args = sync_args(&two_way, true);
         assert_eq!(&args[..3], ["bisync", r"C:\Docs", "gd:Docs"]);
-        assert!(args.contains(&"--resync".to_string()) && args.ends_with(&["--max-depth".to_string(), "1".to_string(), "--dry-run".to_string()]));
-        assert_eq!(sync_args(&Sync { mode: "mirror", dry: false, ..two_way }, false)[0], "sync");
+        assert!(
+            args.contains(&"--resync".to_string())
+                && args.ends_with(&["--max-depth".to_string(), "1".to_string(), "--dry-run".to_string()])
+        );
+        assert_eq!(
+            sync_args(
+                &Sync {
+                    mode: "mirror",
+                    dry: false,
+                    ..two_way
+                },
+                false
+            )[0],
+            "sync"
+        );
     }
 
     #[test]
@@ -759,7 +963,16 @@ mod tests {
             "Name": "config_is_local", "Help": "Use web browser?", "Type": "bool", "Default": true, "DefaultStr": "true",
             "Examples": [{ "Value": "true", "Help": "Yes" }, { "Value": "false", "Help": "No" }], "Exclusive": true, "Required": false, "IsPassword": false
         }));
-        assert_eq!((q.name.as_str(), q.kind.as_str(), q.default.as_str(), q.examples.len(), q.exclusive), ("config_is_local", "bool", "true", 2, true));
+        assert_eq!(
+            (
+                q.name.as_str(),
+                q.kind.as_str(),
+                q.default.as_str(),
+                q.examples.len(),
+                q.exclusive
+            ),
+            ("config_is_local", "bool", "true", 2, true)
+        );
         let done = step(json!({ "State": "", "Option": null, "Error": "", "Result": "" }));
         assert!(done.state.is_empty() && done.question.is_none());
     }

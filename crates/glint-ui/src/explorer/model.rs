@@ -9,17 +9,17 @@
 
 use super::memory::Memory;
 use super::ops_state::OpsState;
-use super::rows::{build_rows, build_rows_while, reads_git, RowFileMarks, RowMarks, RowSpec, Rows};
+use super::rows::{RowFileMarks, RowMarks, RowSpec, Rows, build_rows, build_rows_while, reads_git};
 use super::source::Source;
 use super::tab::Tab;
 use super::types::*;
 use crate::core_bridge::{self, CoreEvent};
 use crate::state::UiState;
-use glint_model::columns::{folder_kind_of, in_order, ColumnId, FolderKind, FolderPlace};
+use glint_model::columns::{ColumnId, FolderKind, FolderPlace, folder_kind_of, in_order};
 use glint_model::entries::{FileEntry, Sort};
 use glint_model::grid::zoom_tiles;
 use glint_model::groups::GroupBy;
-use glint_model::paths::{base_name, is_gallery, is_recent, is_recycle_bin, same_path, THIS_PC};
+use glint_model::paths::{THIS_PC, base_name, is_gallery, is_recent, is_recycle_bin, same_path};
 use glint_model::store::{FolderViewPatch, Settings, StartFolder};
 use gpui_kit::{App, AppContext as _, Context, EventEmitter, Subscription, Task};
 use std::collections::{HashMap, HashSet};
@@ -389,9 +389,10 @@ impl Explorer {
     /// sidebar gives it, as File Explorer does ("桌面" in Chinese); Home keeps the user's own name.
     pub fn tab_name(&self, path: &str) -> String {
         if let Some(id) = self.known_id_of(path).filter(|id| *id != KnownId::Home)
-            && base_name(path).eq_ignore_ascii_case(id.name()) {
-                return crate::t!(id.name()).to_string();
-            }
+            && base_name(path).eq_ignore_ascii_case(id.name())
+        {
+            return crate::t!(id.name()).to_string();
+        }
         tab_name(path, &self.drives, &|p| {
             let id = remote_id(p);
             self.remote_names.get(&id.to_lowercase()).cloned().unwrap_or(id)
@@ -908,9 +909,17 @@ impl Explorer {
         let Some(tab) = self.tabs.get(&id) else {
             return false;
         };
-        let group = if tab.view == ViewMode::List { tab.group } else { GroupBy::None };
+        let group = if tab.view == ViewMode::List {
+            tab.group
+        } else {
+            GroupBy::None
+        };
         let held = self.freezes.holds(id) && tab.find.is_none();
-        let key = if held { glint_model::entries::SortKey::Name } else { tab.sort.key };
+        let key = if held {
+            glint_model::entries::SortKey::Name
+        } else {
+            tab.sort.key
+        };
         super::rows::reads_marks(&tab.filter, Sort { key, desc: false }, group)
     }
 

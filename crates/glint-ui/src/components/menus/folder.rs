@@ -10,13 +10,13 @@ use super::data::MenuData;
 use super::event::MenuEvent;
 use super::item::{closed_note, open_in_menu, read_only_note, remote_note, scripts_menu};
 use super::kinds::on_a_drive;
-use super::spec::{is_this_pc, separator, visible_items, when, Command, Entry, Node, Task};
+use super::spec::{Command, Entry, Node, Task, is_this_pc, separator, visible_items, when};
 use crate::explorer::{NoAccess, TabId};
 use crate::kit::prelude::*;
 use crate::{i18n, t};
 use glint_model::entries::{InArchive, Sort, SortKey};
-use glint_model::grid::{TileSize, TILE_SIZES};
-use glint_model::groups::{GroupBy, GROUP_BYS};
+use glint_model::grid::{TILE_SIZES, TileSize};
+use glint_model::groups::{GROUP_BYS, GroupBy};
 use glint_model::paths::{in_archive_path, is_folder_path, is_recycle_bin, is_remote_path};
 use glint_model::store::ViewMode;
 
@@ -104,9 +104,11 @@ pub fn folder_menu(folder: &str, current: bool, c: &FolderCtx) -> Vec<Node> {
     let owned = folder.to_string();
     let view = c.view.as_ref().filter(|_| current);
     if is_this_pc(folder) {
-        return vec![Entry::task(t!("Refresh"), IconName::RotateCw, Task::RefreshDrives)
-            .hint_of(Command::Refresh)
-            .node()]
+        return vec![
+            Entry::task(t!("Refresh"), IconName::RotateCw, Task::RefreshDrives)
+                .hint_of(Command::Refresh)
+                .node(),
+        ]
         .into_iter()
         .flatten()
         .collect();

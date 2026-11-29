@@ -14,7 +14,7 @@
 //! only the dozen on screen are built. A line is one row of the list: one longer than [`MAX_SHOWN`] characters is
 //! cut when drawn (the TypeScript wrapped it).
 
-use super::model::{shared, Source};
+use super::model::{Source, shared};
 use super::words::{self, Tone};
 use crate::components::preview::states::centered;
 use crate::dialogs::compare_files::{self, OnClose, Side};
@@ -23,7 +23,7 @@ use crate::{core_bridge, t, theme};
 use glint_core::git::{FileDiff, LineKind};
 use glint_model::entries::FileEntry;
 use glint_model::format::{format_duration, format_size};
-use gpui_kit::{uniform_list, Task, UniformListScrollHandle};
+use gpui_kit::{Task, UniformListScrollHandle, uniform_list};
 use std::ops::Range;
 use std::rc::Rc;
 

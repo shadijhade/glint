@@ -48,7 +48,12 @@ pub fn cli() -> Option<i32> {
     if args.next().as_deref() != Some("bench") {
         return None;
     }
-    let mut options = Options { out: None, runs: 7, copy: 0, folders: Vec::new() };
+    let mut options = Options {
+        out: None,
+        runs: 7,
+        copy: 0,
+        folders: Vec::new(),
+    };
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--out" => options.out = args.next().map(PathBuf::from),
@@ -58,11 +63,18 @@ pub fn cli() -> Option<i32> {
         }
     }
     if options.folders.is_empty() {
-        options.folders.push(std::env::var("SystemRoot").map(|r| format!(r"{r}\System32")).unwrap_or_else(|_| r"C:\Windows\System32".into()));
+        options.folders.push(
+            std::env::var("SystemRoot")
+                .map(|r| format!(r"{r}\System32"))
+                .unwrap_or_else(|_| r"C:\Windows\System32".into()),
+        );
     }
     let report = run(&options);
     for m in &report.measures {
-        say(&format!("{:<44} {:>10.2} ms  (best {:>9.2})  {:>9} items", m.name, m.median_ms, m.best_ms, m.items));
+        say(&format!(
+            "{:<44} {:>10.2} ms  (best {:>9.2})  {:>9} items",
+            m.name, m.median_ms, m.best_ms, m.items
+        ));
     }
     let json = serde_json::to_string_pretty(&report).unwrap_or_default();
     match &options.out {
@@ -101,14 +113,26 @@ fn time(runs: usize, mut work: impl FnMut() -> u64) -> (f64, f64, u64) {
 
 fn run(options: &Options) -> Report {
     let mut measures = Vec::new();
-    let mut add = |name: String, (median_ms, best_ms, items): (f64, f64, u64)| measures.push(Measure { name, median_ms, best_ms, items });
+    let mut add = |name: String, (median_ms, best_ms, items): (f64, f64, u64)| {
+        measures.push(Measure {
+            name,
+            median_ms,
+            best_ms,
+            items,
+        })
+    };
     for folder in &options.folders {
         let label = short(folder);
         let Ok(entries) = crate::fsx::read_dir(folder) else {
             say(&format!("Couldn't list {folder}"));
             continue;
         };
-        add(format!("list {label}: enumerate"), time(options.runs, || crate::fsx::read_dir(folder).map_or(0, |e| e.len() as u64)));
+        add(
+            format!("list {label}: enumerate"),
+            time(options.runs, || {
+                crate::fsx::read_dir(folder).map_or(0, |e| e.len() as u64)
+            }),
+        );
         add(
             format!("list {label}: sort"),
             time(options.runs, || {
@@ -120,7 +144,9 @@ fn run(options: &Options) -> Report {
         add(
             format!("list {label}: all"),
             time(options.runs, || {
-                let Ok(mut entries) = crate::fsx::read_dir(folder) else { return 0 };
+                let Ok(mut entries) = crate::fsx::read_dir(folder) else {
+                    return 0;
+                };
                 crate::fsx::sort_entries(&mut entries);
                 entries.len() as u64
             }),
@@ -132,7 +158,9 @@ fn run(options: &Options) -> Report {
     }
     Report {
         version: env!("CARGO_PKG_VERSION"),
-        when: std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis() as i64),
+        when: std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_millis() as i64),
         cpu: std::env::var("PROCESSOR_IDENTIFIER").unwrap_or_default(),
         threads: std::thread::available_parallelism().map_or(1, |n| n.get()),
         runs: options.runs,
@@ -157,7 +185,17 @@ fn index(runs: usize, add: &mut impl FnMut(String, (f64, f64, u64))) {
     }
     let roots = fixed_drives();
     let search = |query: &str, fuzzy: bool| {
-        let request = shadui_index::proto::SearchRequest { query: query.into(), roots: roots.clone(), hidden: false, exclude: Vec::new(), max_results: Some(1000), fuzzy, rank: true, marks: false, count_only: false };
+        let request = shadui_index::proto::SearchRequest {
+            query: query.into(),
+            roots: roots.clone(),
+            hidden: false,
+            exclude: Vec::new(),
+            max_results: Some(1000),
+            fuzzy,
+            rank: true,
+            marks: false,
+            count_only: false,
+        };
         let mut count = 0;
         let _ = client::search(&request, |event| {
             if let Event::Hits(hits) = event {
@@ -167,10 +205,19 @@ fn index(runs: usize, add: &mut impl FnMut(String, (f64, f64, u64))) {
         });
         count
     };
-    add(format!("index search kernel32.dll ({} drives)", roots.len()), time(runs, || search("kernel32.dll", false)));
-    add(format!("index typo search kernal32 ({} drives)", roots.len()), time(runs, || search("kernal32", true)));
+    add(
+        format!("index search kernel32.dll ({} drives)", roots.len()),
+        time(runs, || search("kernel32.dll", false)),
+    );
+    add(
+        format!("index typo search kernal32 ({} drives)", roots.len()),
+        time(runs, || search("kernal32", true)),
+    );
     let windows = std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".into());
-    add(format!("index sizes {}", short(&windows)), time(runs, || client::sizes(&windows).map_or(0, |s| s.sizes.len() as u64)));
+    add(
+        format!("index sizes {}", short(&windows)),
+        time(runs, || client::sizes(&windows).map_or(0, |s| s.sizes.len() as u64)),
+    );
 }
 
 #[cfg(not(windows))]
@@ -178,8 +225,8 @@ fn index(_: usize, _: &mut impl FnMut(String, (f64, f64, u64))) {}
 
 #[cfg(windows)]
 fn fixed_drives() -> Vec<String> {
-    use windows::core::HSTRING;
     use windows::Win32::Storage::FileSystem::{GetDriveTypeW, GetLogicalDrives};
+    use windows::core::HSTRING;
     const DRIVE_FIXED: u32 = 3;
     let mask = unsafe { GetLogicalDrives() };
     (0..26u8)
@@ -227,12 +274,14 @@ fn copy_all(files: &[PathBuf], to: &Path, threads: usize) -> u64 {
     let copied = std::sync::atomic::AtomicU64::new(0);
     std::thread::scope(|scope| {
         for _ in 0..threads {
-            scope.spawn(|| loop {
-                let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                let Some(file) = files.get(i) else { break };
-                let target = to.join(file.file_name().unwrap_or_default());
-                if copy_file(file, &target) {
-                    copied.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            scope.spawn(|| {
+                loop {
+                    let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                    let Some(file) = files.get(i) else { break };
+                    let target = to.join(file.file_name().unwrap_or_default());
+                    if copy_file(file, &target) {
+                        copied.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                    }
                 }
             });
         }
@@ -242,9 +291,19 @@ fn copy_all(files: &[PathBuf], to: &Path, threads: usize) -> u64 {
 
 #[cfg(windows)]
 fn copy_file(from: &Path, to: &Path) -> bool {
+    use windows::Win32::Storage::FileSystem::{COPY_FILE_COPY_SYMLINK, CopyFileExW};
     use windows::core::HSTRING;
-    use windows::Win32::Storage::FileSystem::{CopyFileExW, COPY_FILE_COPY_SYMLINK};
-    unsafe { CopyFileExW(&HSTRING::from(from.as_os_str()), &HSTRING::from(to.as_os_str()), None, None, None, COPY_FILE_COPY_SYMLINK) }.is_ok()
+    unsafe {
+        CopyFileExW(
+            &HSTRING::from(from.as_os_str()),
+            &HSTRING::from(to.as_os_str()),
+            None,
+            None,
+            None,
+            COPY_FILE_COPY_SYMLINK,
+        )
+    }
+    .is_ok()
 }
 
 #[cfg(not(windows))]

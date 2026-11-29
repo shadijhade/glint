@@ -8,7 +8,7 @@ use glint_model::js::is_js_space;
 use glint_model::paths::is_folder_path;
 use glint_model::plain::plain_query_with;
 use glint_model::store::{SavedSearch, SearchOptionKey, SearchOptions};
-use search::{has_git_filter, ready_query, starts_with_drive, Offer, FILTERS, GIT_FILTER, PROP_FILTERS};
+use search::{FILTERS, GIT_FILTER, Offer, PROP_FILTERS, has_git_filter, ready_query, starts_with_drive};
 
 /// How many of the last searches the empty box offers.
 const RECENT_SHOWN: usize = 5;
@@ -66,11 +66,7 @@ impl AddressBar {
     /// The settings' labels are its names too ("important pdfs" is `label:important ext:pdf`): read from the
     /// settings in place, no disk and no copy of them but a list of borrowed names.
     fn read_plain(&self, text: &str, cx: &App) -> Option<glint_model::plain::Plain> {
-        if self.find_focused {
-            plain_for(text, cx)
-        } else {
-            None
-        }
+        if self.find_focused { plain_for(text, cx) } else { None }
     }
 
     pub(super) fn on_search_event(
@@ -369,10 +365,11 @@ impl AddressBar {
             rem * 2. + px(2.)
         };
         if let Some((was_open, prev_w)) = self.find_was_open
-            && was_open != open {
-                self.find_prev_width = prev_w;
-                self.find_width_turn += 1;
-            }
+            && was_open != open
+        {
+            self.find_prev_width = prev_w;
+            self.find_width_turn += 1;
+        }
         self.find_was_open = Some((open, width));
         let rtl = i18n::is_rtl();
         let name = SharedString::from(seen.folder_name.clone());
@@ -781,7 +778,10 @@ mod tests {
         cx.update(testing::init);
         // Red is the first label, as it starts.
         cx.update(|cx| state::update(cx, |s| s.labels[0].name = "Important".into()));
-        assert_eq!(query_of(cx, "important pdfs").as_deref(), Some("label:important ext:pdf"));
+        assert_eq!(
+            query_of(cx, "important pdfs").as_deref(),
+            Some("label:important ext:pdf")
+        );
         cx.update(|cx| state::update(cx, |s| s.labels.retain(|l| l.name != "Important")));
         assert_eq!(query_of(cx, "important pdfs").as_deref(), Some("important ext:pdf"));
         assert_eq!(query_of(cx, "tagged netplan").as_deref(), Some("tag:netplan"));

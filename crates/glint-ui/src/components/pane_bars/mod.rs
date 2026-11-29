@@ -36,13 +36,13 @@ mod tests;
 
 use crate::components::git::Tone;
 use crate::components::pane_head::pill::pill;
-use crate::explorer::{explorer, Explorer, Tab, TabId, Wider};
+use crate::explorer::{Explorer, Tab, TabId, Wider, explorer};
 use crate::kit::prelude::*;
 use crate::persistence::{self, Persistence};
 use crate::state::UiState;
 use crate::{i18n, t, theme};
 use glint_model::format::format_count;
-use glint_model::paths::{base_name, THIS_PC};
+use glint_model::paths::{THIS_PC, base_name};
 use glint_model::store::SavedSearch;
 use gpui_kit::{HighlightStyle, StyledText};
 use std::ops::Range;

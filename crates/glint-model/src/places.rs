@@ -7,7 +7,7 @@
 //! so a cluster header ("42 photos near Tokyo") costs a handful of cells, not the whole table, and the map
 //! asks once per cluster per camera change, never per frame.
 
-use crate::world_map::{project, MapCamera};
+use crate::world_map::{MapCamera, project};
 use std::sync::LazyLock;
 
 /// One city.

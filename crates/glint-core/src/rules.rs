@@ -10,13 +10,13 @@
 //! copy there, a mirror, or both ways. It runs a minute after Glint starts, half a minute after files
 //! in the folder stop changing, and every so many minutes if asked; each run is logged with what it did.
 
+use crate::host::{AppHandle, Event};
 use notify::{RecommendedWatcher, RecursiveMode, Watcher};
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{LazyLock, Mutex, MutexGuard, Once};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
-use crate::host::{AppHandle, Event};
 
 /// A rule, as the app's settings keep it.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -114,7 +114,9 @@ const SYNC_QUIET: Duration = Duration::from_secs(30);
 const SYNC_FIRST: Duration = Duration::from_secs(60);
 
 fn now_ms() -> i64 {
-    SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_millis() as i64)
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |d| d.as_millis() as i64)
 }
 
 fn log_file() -> Option<PathBuf> {
@@ -142,21 +144,39 @@ fn wild(pattern: &[char], name: &[char]) -> bool {
 /// for): such a file isn't renamed again, so a rule can't keep adding to its own names.
 fn renamed_already(pattern: &str, name: &str) -> bool {
     let mut shape = regex::escape(pattern.trim());
-    for (token, stands) in [("{name}", ".+"), ("{ext}", r"(\.[^.]*)?"), ("{date}", r"\d{4}-\d{2}-\d{2}"), ("{time}", r"\d{2}\.\d{2}"), ("{year}", r"\d{4}"), ("{month}", r"\d{2}"), ("{day}", r"\d{2}")] {
+    for (token, stands) in [
+        ("{name}", ".+"),
+        ("{ext}", r"(\.[^.]*)?"),
+        ("{date}", r"\d{4}-\d{2}-\d{2}"),
+        ("{time}", r"\d{2}\.\d{2}"),
+        ("{year}", r"\d{4}"),
+        ("{month}", r"\d{2}"),
+        ("{day}", r"\d{2}"),
+    ] {
         shape = shape.replace(&regex::escape(token), stands);
     }
-    regex::RegexBuilder::new(&format!("^{shape}$")).case_insensitive(true).build().is_ok_and(|r| r.is_match(name))
+    regex::RegexBuilder::new(&format!("^{shape}$"))
+        .case_insensitive(true)
+        .build()
+        .is_ok_and(|r| r.is_match(name))
 }
 
 fn takes_name(rule: &Rule, name: &str) -> bool {
     let name: Vec<char> = name.chars().collect();
-    let patterns: Vec<&str> = rule.names.split([';', ',']).map(str::trim).filter(|p| !p.is_empty()).collect();
+    let patterns: Vec<&str> = rule
+        .names
+        .split([';', ','])
+        .map(str::trim)
+        .filter(|p| !p.is_empty())
+        .collect();
     patterns.is_empty() || patterns.iter().any(|p| wild(&p.chars().collect::<Vec<_>>(), &name))
 }
 
 /// Whether `rule` takes the file at `path` (its size and date as given): its name, size and age.
 fn takes(rule: &Rule, path: &Path, size: u64, modified: i64, now: i64) -> bool {
-    let Some(name) = path.file_name().map(|n| n.to_string_lossy()) else { return false };
+    let Some(name) = path.file_name().map(|n| n.to_string_lossy()) else {
+        return false;
+    };
     takes_name(rule, &name)
         && !(rule.action == "label" && name.eq_ignore_ascii_case(glint_model::marks::BESIDE_NAME))
         && !(rule.action == "rename" && renamed_already(&rule.pattern, &name))
@@ -167,7 +187,9 @@ fn takes(rule: &Rule, path: &Path, size: u64, modified: i64, now: i64) -> bool {
 
 /// Whether `path` is where `rule` looks: in its folder, or below it when it looks in subfolders.
 fn covers(rule: &Rule, path: &Path) -> bool {
-    let (Some(parent), folder) = (path.parent(), Path::new(&rule.folder)) else { return false };
+    let (Some(parent), folder) = (path.parent(), Path::new(&rule.folder)) else {
+        return false;
+    };
     let lower = |p: &Path| p.to_string_lossy().trim_end_matches('\\').to_lowercase();
     let (parent, folder) = (lower(parent), lower(folder));
     parent == folder || (rule.subfolders && parent.starts_with(&format!("{folder}\\")))
@@ -178,7 +200,10 @@ fn local(ms: i64) -> (u16, u16, u16, u16, u16) {
     use windows::Win32::Foundation::{FILETIME, SYSTEMTIME};
     use windows::Win32::System::Time::{FileTimeToSystemTime, SystemTimeToTzSpecificLocalTime};
     let ticks = ((ms.max(0) as u64) + 11_644_473_600_000) * 10_000;
-    let file = FILETIME { dwLowDateTime: ticks as u32, dwHighDateTime: (ticks >> 32) as u32 };
+    let file = FILETIME {
+        dwLowDateTime: ticks as u32,
+        dwHighDateTime: (ticks >> 32) as u32,
+    };
     let (mut utc, mut here) = (SYSTEMTIME::default(), SYSTEMTIME::default());
     unsafe {
         let _ = FileTimeToSystemTime(&file, &mut utc);
@@ -190,8 +215,14 @@ fn local(ms: i64) -> (u16, u16, u16, u16, u16) {
 /// `text` with the file's tokens filled in.
 fn fill(text: &str, path: &Path, modified: i64) -> String {
     let (year, month, day, hour, minute) = local(modified);
-    let stem = path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
-    let ext = path.extension().map(|e| format!(".{}", e.to_string_lossy())).unwrap_or_default();
+    let stem = path
+        .file_stem()
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let ext = path
+        .extension()
+        .map(|e| format!(".{}", e.to_string_lossy()))
+        .unwrap_or_default();
     text.replace("{name}", &stem)
         .replace("{ext}", &ext)
         .replace("{date}", &format!("{year:04}-{month:02}-{day:02}"))
@@ -203,7 +234,10 @@ fn fill(text: &str, path: &Path, modified: i64) -> String {
 
 /// What `rule` would do with the file: in words, and where it'd end up (None when it wouldn't move).
 fn plan(rule: &Rule, path: &Path, modified: i64) -> Result<(String, Option<PathBuf>), String> {
-    let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let name = path
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
     match rule.action.as_str() {
         "move" => {
             let folder = PathBuf::from(fill(rule.target.trim(), path, modified));
@@ -214,13 +248,19 @@ fn plan(rule: &Rule, path: &Path, modified: i64) -> Result<(String, Option<PathB
         }
         "rename" => {
             let new = fill(rule.pattern.trim(), path, modified);
-            if new.is_empty() || new.contains(['\\', '/', ':', '*', '?', '"', '<', '>', '|']) || new.ends_with(['.', ' ']) {
+            if new.is_empty()
+                || new.contains(['\\', '/', ':', '*', '?', '"', '<', '>', '|'])
+                || new.ends_with(['.', ' '])
+            {
                 return Err(format!("“{new}” can't be a file's name"));
             }
             Ok((format!("Rename to {new}"), Some(path.with_file_name(new))))
         }
         "recycle" => Ok(("Move to the Recycle Bin".into(), None)),
-        "unblock" => Ok(("Unblock: take off Windows' downloaded-from-the-internet mark".into(), None)),
+        "unblock" => Ok((
+            "Unblock: take off Windows' downloaded-from-the-internet mark".into(),
+            None,
+        )),
         "extract" => Ok(("Extract into a folder next to it".into(), None)),
         "sync" => Ok((format!("Sync with {}", rule.target.trim()), None)),
         "label" => match rule.target.trim() {
@@ -236,7 +276,12 @@ fn plan(rule: &Rule, path: &Path, modified: i64) -> Result<(String, Option<PathB
 /// folder alone unless it looks in subfolders.
 fn sync_filters(rule: &Rule) -> Vec<String> {
     let mut filters = Vec::new();
-    let names: Vec<&str> = rule.names.split([';', ',']).map(str::trim).filter(|p| !p.is_empty()).collect();
+    let names: Vec<&str> = rule
+        .names
+        .split([';', ','])
+        .map(str::trim)
+        .filter(|p| !p.is_empty())
+        .collect();
     if !names.is_empty() {
         filters.push("--ignore-case".to_string());
         for name in names {
@@ -259,8 +304,17 @@ fn sync_filters(rule: &Rule) -> Vec<String> {
 }
 
 fn sync_of(rule: &Rule, dry: bool) -> crate::rclone::Synced {
-    let sync = crate::rclone::Sync { folder: rule.folder.trim(), target: rule.target.trim(), mode: &rule.sync, filters: sync_filters(rule), dry };
-    crate::rclone::sync(&sync).unwrap_or_else(|e| crate::rclone::Synced { errors: vec![e], ..Default::default() })
+    let sync = crate::rclone::Sync {
+        folder: rule.folder.trim(),
+        target: rule.target.trim(),
+        mode: &rule.sync,
+        filters: sync_filters(rule),
+        dry,
+    };
+    crate::rclone::sync(&sync).unwrap_or_else(|e| crate::rclone::Synced {
+        errors: vec![e],
+        ..Default::default()
+    })
 }
 
 /// Runs a sync rule now, and logs what it did.
@@ -298,7 +352,12 @@ fn sync_tick(started: Instant) {
     let now = Instant::now();
     let due: Vec<Rule> = {
         let mut engine = engine();
-        let rules: Vec<Rule> = engine.rules.iter().filter(|r| r.on && r.action == "sync").cloned().collect();
+        let rules: Vec<Rule> = engine
+            .rules
+            .iter()
+            .filter(|r| r.on && r.action == "sync")
+            .cloned()
+            .collect();
         let mut due = Vec::new();
         for rule in rules {
             let state = engine.syncs.entry(rule.id.clone()).or_default();
@@ -306,7 +365,10 @@ fn sync_tick(started: Instant) {
                 continue;
             }
             let settled = state.changed.is_some_and(|t| now.duration_since(t) >= SYNC_QUIET);
-            let timed = rule.every > 0 && state.last.is_some_and(|t| now.duration_since(t) >= Duration::from_secs(u64::from(rule.every) * 60));
+            let timed = rule.every > 0
+                && state
+                    .last
+                    .is_some_and(|t| now.duration_since(t) >= Duration::from_secs(u64::from(rule.every) * 60));
             let first = state.last.is_none() && now.duration_since(started) >= SYNC_FIRST;
             if settled || timed || first {
                 state.running = true;
@@ -324,15 +386,19 @@ fn sync_tick(started: Instant) {
 /// Moves `from` to `to`, or to "name (2)" and on when that's taken, across drives too: nothing's
 /// replaced. Where it went.
 fn move_anywhere(from: &Path, to: &Path) -> Result<PathBuf, String> {
+    use windows::Win32::Storage::FileSystem::{MOVEFILE_COPY_ALLOWED, MoveFileExW};
     use windows::core::PCWSTR;
-    use windows::Win32::Storage::FileSystem::{MoveFileExW, MOVEFILE_COPY_ALLOWED};
-    let (Some(parent), Some(name)) = (to.parent(), to.file_name()) else { return Err("Where to?".into()) };
+    let (Some(parent), Some(name)) = (to.parent(), to.file_name()) else {
+        return Err("Where to?".into());
+    };
     std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
     let name = name.to_string_lossy();
     for n in 1..10_000 {
         let candidate = parent.join(crate::fsx::numbered(&name, false, n));
         let (a, b) = (crate::fsx::wide(from), crate::fsx::wide(&candidate));
-        match unsafe { MoveFileExW(PCWSTR(a.as_ptr()), PCWSTR(b.as_ptr()), MOVEFILE_COPY_ALLOWED) }.map_err(crate::fsx::io_error) {
+        match unsafe { MoveFileExW(PCWSTR(a.as_ptr()), PCWSTR(b.as_ptr()), MOVEFILE_COPY_ALLOWED) }
+            .map_err(crate::fsx::io_error)
+        {
             Ok(()) => return Ok(candidate),
             Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
             Err(e) => return Err(crate::fsx::file_error(e)),
@@ -343,7 +409,18 @@ fn move_anywhere(from: &Path, to: &Path) -> Result<PathBuf, String> {
 
 /// Does what `rule` says to the file at `path`: what became of it.
 fn act(rule: &Rule, path: &Path, modified: i64) -> Done {
-    let mut done = Done { id: 0, at: now_ms(), rule: rule.name.clone(), action: rule.action.clone(), from: path.to_string_lossy().into_owned(), to: None, mark: None, error: None, undone: false, summary: None };
+    let mut done = Done {
+        id: 0,
+        at: now_ms(),
+        rule: rule.name.clone(),
+        action: rule.action.clone(),
+        from: path.to_string_lossy().into_owned(),
+        to: None,
+        mark: None,
+        error: None,
+        undone: false,
+        summary: None,
+    };
     let result: Result<Option<String>, String> = (|| match rule.action.as_str() {
         "move" | "rename" => {
             let (_, to) = plan(rule, path, modified)?;
@@ -366,7 +443,8 @@ fn act(rule: &Rule, path: &Path, modified: i64) -> Done {
         }
         "extract" => {
             let quiet = crate::host::ipc::Channel::new(|_| Ok(()));
-            crate::archive::extract_beside(&done.from, &std::sync::atomic::AtomicBool::new(false), &quiet).map(|staged| Some(staged.folder))
+            crate::archive::extract_beside(&done.from, &std::sync::atomic::AtomicBool::new(false), &quiet)
+                .map(|staged| Some(staged.folder))
         }
         other => Err(format!("Rules don't know “{other}”")),
     })();
@@ -379,7 +457,11 @@ fn act(rule: &Rule, path: &Path, modified: i64) -> Done {
 
 /// The files of `files` a label rule would change, with the label each has now: those with none (or any, when
 /// the rule replaces) that isn't already the rule's. One `read` of the whole batch.
-fn label_wants(rule: &Rule, files: &[String], read: &dyn Fn(&[String]) -> Vec<glint_model::marks::Marks>) -> Vec<(String, Option<String>)> {
+fn label_wants(
+    rule: &Rule,
+    files: &[String],
+    read: &dyn Fn(&[String]) -> Vec<glint_model::marks::Marks>,
+) -> Vec<(String, Option<String>)> {
     let target = rule.target.trim();
     let marks = read(files);
     files
@@ -425,7 +507,10 @@ fn label_with(
     }
     let wants = label_wants(rule, &paths, read);
     let label = rule.target.trim().to_string();
-    let outcomes = set(wants.iter().map(|(p, _)| (p.clone(), glint_model::marks::Change::Label(Some(label.clone())))).collect());
+    let outcomes = set(wants
+        .iter()
+        .map(|(p, _)| (p.clone(), glint_model::marks::Change::Label(Some(label.clone()))))
+        .collect());
     wants
         .into_iter()
         .enumerate()
@@ -502,7 +587,12 @@ fn check(rule: &Rule) -> Result<(), String> {
     }
     if rule.action == "sync" {
         // "gdrive:Backups", not a folder on this PC ("D:\…").
-        let remote = rule.target.trim().split_once(':').map(|(name, _)| name).filter(|name| name.len() > 1 && !name.contains(['\\', '/']));
+        let remote = rule
+            .target
+            .trim()
+            .split_once(':')
+            .map(|(name, _)| name)
+            .filter(|name| name.len() > 1 && !name.contains(['\\', '/']));
         if remote.is_none() {
             return Err("Sync with which cloud? Choose one of rclone's".into());
         }
@@ -528,9 +618,17 @@ fn check(rule: &Rule) -> Result<(), String> {
 fn seen(paths: Vec<PathBuf>) {
     let mut engine = engine();
     // A sync rule's folder changing: it runs once that stops (not while its own run is changing it).
-    let syncing: Vec<(String, String)> = engine.rules.iter().filter(|r| r.on && r.action == "sync").map(|r| (r.id.clone(), r.folder.trim().trim_end_matches('\\').to_lowercase())).collect();
+    let syncing: Vec<(String, String)> = engine
+        .rules
+        .iter()
+        .filter(|r| r.on && r.action == "sync")
+        .map(|r| (r.id.clone(), r.folder.trim().trim_end_matches('\\').to_lowercase()))
+        .collect();
     for (id, folder) in syncing {
-        if paths.iter().any(|p| p.to_string_lossy().to_lowercase().starts_with(&format!("{folder}\\"))) {
+        if paths
+            .iter()
+            .any(|p| p.to_string_lossy().to_lowercase().starts_with(&format!("{folder}\\")))
+        {
             let state = engine.syncs.entry(id).or_default();
             if !state.running {
                 state.changed = Some(Instant::now());
@@ -566,7 +664,11 @@ fn tick() {
     let waiting: Vec<(String, u64, Instant)> = {
         let mut engine = engine();
         engine.made.retain(|_, t| t.elapsed() < MADE);
-        engine.pending.iter().map(|(path, (size, since))| (path.clone(), *size, *since)).collect()
+        engine
+            .pending
+            .iter()
+            .map(|(path, (size, since))| (path.clone(), *size, *since))
+            .collect()
     };
     let mut ready = Vec::new();
     let mut moved = Vec::new();
@@ -600,13 +702,25 @@ fn tick() {
         }
         engine().pending.remove(&path);
         // What a rule made just now (its event can come before the rule says so) is left alone.
-        if engine().made.get(&path.to_lowercase()).is_some_and(|t| t.elapsed() < MADE) {
+        if engine()
+            .made
+            .get(&path.to_lowercase())
+            .is_some_and(|t| t.elapsed() < MADE)
+        {
             continue;
         }
         let Ok(meta) = std::fs::metadata(&path) else { continue };
-        let modified = meta.modified().ok().and_then(|t| t.duration_since(UNIX_EPOCH).ok()).map_or(0, |d| d.as_millis() as i64);
+        let modified = meta
+            .modified()
+            .ok()
+            .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+            .map_or(0, |d| d.as_millis() as i64);
         let file = Path::new(&path);
-        let rule = engine().rules.iter().find(|r| r.on && r.action != "sync" && covers(r, file) && takes(r, file, meta.len(), modified, now_ms())).cloned();
+        let rule = engine()
+            .rules
+            .iter()
+            .find(|r| r.on && r.action != "sync" && covers(r, file) && takes(r, file, meta.len(), modified, now_ms()))
+            .cloned();
         if let Some(rule) = rule {
             if rule.action == "label" {
                 match to_label.iter_mut().find(|(r, _)| r.id == rule.id) {
@@ -632,7 +746,12 @@ fn tick() {
 
 /// Every hour: what's grown old enough for the rules that wait on age.
 fn sweep() {
-    let rules: Vec<Rule> = engine().rules.iter().filter(|r| r.on && r.older_than_days > 0 && r.action != "sync").cloned().collect();
+    let rules: Vec<Rule> = engine()
+        .rules
+        .iter()
+        .filter(|r| r.on && r.older_than_days > 0 && r.action != "sync")
+        .cloned()
+        .collect();
     for rule in rules {
         let found = matching(&rule, 10_000);
         if rule.action == "label" {
@@ -683,7 +802,9 @@ fn start_timers() {
                 // Told and ended under the engine's lock, which set_rules holds to store the rules it then starts
                 // the timers for: a rule turned on as this ends always finds the thread to start again.
                 let engine = engine();
-                let idle = !engine.rules.iter().any(|r| r.on) && engine.pending.is_empty() && !engine.syncs.values().any(|s| s.running);
+                let idle = !engine.rules.iter().any(|r| r.on)
+                    && engine.pending.is_empty()
+                    && !engine.syncs.values().any(|s| s.running);
                 if idle {
                     TIMERS.store(false, Ordering::SeqCst);
                     return;
@@ -728,12 +849,17 @@ fn set_rules(app: &AppHandle, rules: Vec<Rule>, latest: impl Fn() -> bool) {
         }
         let watcher = notify::recommended_watcher(|event: notify::Result<notify::Event>| {
             if let Ok(event) = event
-                && !matches!(event.kind, notify::EventKind::Remove(_) | notify::EventKind::Access(_)) {
-                    seen(event.paths);
-                }
+                && !matches!(event.kind, notify::EventKind::Remove(_) | notify::EventKind::Access(_))
+            {
+                seen(event.paths);
+            }
         });
         if let Ok(mut watcher) = watcher {
-            let mode = if rule.subfolders { RecursiveMode::Recursive } else { RecursiveMode::NonRecursive };
+            let mode = if rule.subfolders {
+                RecursiveMode::Recursive
+            } else {
+                RecursiveMode::NonRecursive
+            };
             if watcher.watch(Path::new(&rule.folder), mode).is_ok() {
                 watchers.push(watcher);
             }
@@ -764,7 +890,18 @@ pub async fn rules_preview(rule: Rule) -> Result<Vec<Done>, String> {
             return Ok(synced
                 .items
                 .into_iter()
-                .map(|(what, path)| Done { id: 0, at: 0, rule: rule.name.clone(), action: what, from: path, to: None, mark: None, error: None, undone: false, summary: None })
+                .map(|(what, path)| Done {
+                    id: 0,
+                    at: 0,
+                    rule: rule.name.clone(),
+                    action: what,
+                    from: path,
+                    to: None,
+                    mark: None,
+                    error: None,
+                    undone: false,
+                    summary: None,
+                })
                 .collect());
         }
         let found = matching(&rule, 500);
@@ -773,14 +910,36 @@ pub async fn rules_preview(rule: Rule) -> Result<Vec<Done>, String> {
             let (what, _) = plan(&rule, Path::new("x"), 0)?;
             return Ok(label_wants(&rule, &paths, &crate::marks::read_many)
                 .into_iter()
-                .map(|(path, _)| Done { id: 0, at: 0, rule: rule.name.clone(), action: what.clone(), from: path, to: None, mark: None, error: None, undone: false, summary: None })
+                .map(|(path, _)| Done {
+                    id: 0,
+                    at: 0,
+                    rule: rule.name.clone(),
+                    action: what.clone(),
+                    from: path,
+                    to: None,
+                    mark: None,
+                    error: None,
+                    undone: false,
+                    summary: None,
+                })
                 .collect());
         }
         Ok(found
             .into_iter()
             .map(|(path, _, modified)| {
                 let (what, to) = plan(&rule, &path, modified).unwrap_or_else(|e| (e, None));
-                Done { id: 0, at: 0, rule: rule.name.clone(), action: what, from: path.to_string_lossy().into_owned(), to: to.map(|p| p.to_string_lossy().into_owned()), mark: None, error: None, undone: false, summary: None }
+                Done {
+                    id: 0,
+                    at: 0,
+                    rule: rule.name.clone(),
+                    action: what,
+                    from: path.to_string_lossy().into_owned(),
+                    to: to.map(|p| p.to_string_lossy().into_owned()),
+                    mark: None,
+                    error: None,
+                    undone: false,
+                    summary: None,
+                }
             })
             .collect())
     })
@@ -809,7 +968,10 @@ pub async fn rules_apply(rule: Rule) -> Result<(usize, usize), String> {
             let files: Vec<PathBuf> = found.into_iter().map(|(path, _, _)| path).collect();
             label_all(&rule, &files).into_iter().map(|d| note(d, false)).collect()
         } else {
-            found.into_iter().map(|(path, _, modified)| note(act(&rule, &path, modified), false)).collect()
+            found
+                .into_iter()
+                .map(|(path, _, modified)| note(act(&rule, &path, modified), false))
+                .collect()
         };
         save_log(&engine().log);
         let failed = done.iter().filter(|d| d.error.is_some()).count();
@@ -832,7 +994,12 @@ pub fn rules_clear_log() {
 /// what was extracted put in the Recycle Bin, or the label a file had put back (if it still has the rule's).
 pub async fn rules_undo(id: u64) -> Result<(), String> {
     crate::fsx::blocking(move || {
-        let done = engine().log.iter().find(|d| d.id == id).cloned().ok_or("That's not in the log any more")?;
+        let done = engine()
+            .log
+            .iter()
+            .find(|d| d.id == id)
+            .cloned()
+            .ok_or("That's not in the log any more")?;
         if done.undone || done.error.is_some() {
             return Err("There's nothing to take back".into());
         }
@@ -848,9 +1015,15 @@ pub async fn rules_undo(id: u64) -> Result<(), String> {
             }
             "recycle" => {
                 let from = Path::new(&done.from);
-                let (Some(folder), Some(name)) = (from.parent(), from.file_name()) else { return Err("Where it was isn't known".into()) };
+                let (Some(folder), Some(name)) = (from.parent(), from.file_name()) else {
+                    return Err("Where it was isn't known".into());
+                };
                 engine().made.insert(done.from.to_lowercase(), Instant::now());
-                crate::shell::restore(vec![crate::shell::Back { path: to, folder: folder.to_string_lossy().into_owned(), name: name.to_string_lossy().into_owned() }])?;
+                crate::shell::restore(vec![crate::shell::Back {
+                    path: to,
+                    folder: folder.to_string_lossy().into_owned(),
+                    name: name.to_string_lossy().into_owned(),
+                }])?;
             }
             "unblock" => {
                 let mark = done.mark.clone().ok_or("The mark that was taken off isn't known")?;
@@ -861,12 +1034,18 @@ pub async fn rules_undo(id: u64) -> Result<(), String> {
             }
             "label" => {
                 let given = done.summary.clone().ok_or("The label that was given isn't known")?;
-                let now = crate::marks::read_many(std::slice::from_ref(&done.from)).into_iter().next().and_then(|m| m.label);
+                let now = crate::marks::read_many(std::slice::from_ref(&done.from))
+                    .into_iter()
+                    .next()
+                    .and_then(|m| m.label);
                 if !now.is_some_and(|l| l.trim().eq_ignore_ascii_case(&given)) {
                     return Err("Its label has changed since".into());
                 }
                 engine().made.insert(done.from.to_lowercase(), Instant::now());
-                let outcomes = crate::marks::set_many(vec![(done.from.clone(), glint_model::marks::Change::Label(done.mark.clone()))]);
+                let outcomes = crate::marks::set_many(vec![(
+                    done.from.clone(),
+                    glint_model::marks::Change::Label(done.mark.clone()),
+                )]);
                 if let Some(why) = outcomes.into_iter().next().and_then(|o| o.after.err()) {
                     return Err(why);
                 }
@@ -889,20 +1068,66 @@ mod tests {
 
     #[test]
     fn syncs_what_it_takes() {
-        let r = Rule { action: "sync".into(), target: "gd:Backups".into(), sync: "copy".into(), names: "*.pdf; scan*".into(), min_size: 1024, older_than_days: 2, ..rule("") };
-        assert_eq!(sync_filters(&r), ["--ignore-case", "--include", "*.pdf", "--include", "scan*", "--min-size", "1024B", "--min-age", "2d", "--max-depth", "1"]);
-        assert!(sync_filters(&Rule { subfolders: true, names: String::new(), min_size: 0, older_than_days: 0, ..r.clone() }).is_empty());
-        let mut checked = Rule { folder: std::env::temp_dir().to_string_lossy().into(), ..r.clone() };
+        let r = Rule {
+            action: "sync".into(),
+            target: "gd:Backups".into(),
+            sync: "copy".into(),
+            names: "*.pdf; scan*".into(),
+            min_size: 1024,
+            older_than_days: 2,
+            ..rule("")
+        };
+        assert_eq!(
+            sync_filters(&r),
+            [
+                "--ignore-case",
+                "--include",
+                "*.pdf",
+                "--include",
+                "scan*",
+                "--min-size",
+                "1024B",
+                "--min-age",
+                "2d",
+                "--max-depth",
+                "1"
+            ]
+        );
+        assert!(
+            sync_filters(&Rule {
+                subfolders: true,
+                names: String::new(),
+                min_size: 0,
+                older_than_days: 0,
+                ..r.clone()
+            })
+            .is_empty()
+        );
+        let mut checked = Rule {
+            folder: std::env::temp_dir().to_string_lossy().into(),
+            ..r.clone()
+        };
         checked.target = r"D:\Backups".into();
         assert!(check(&checked).unwrap_err().starts_with("Sync with which cloud"));
         checked.target = "gd:Backups".into();
         checked.sync = "sideways".into();
         assert!(check(&checked).unwrap_err().starts_with("Sync how"));
-        assert_eq!(plan(&r, Path::new(r"C:\Downloads\a.pdf"), 0).unwrap().0, "Sync with gd:Backups");
+        assert_eq!(
+            plan(&r, Path::new(r"C:\Downloads\a.pdf"), 0).unwrap().0,
+            "Sync with gd:Backups"
+        );
     }
 
     fn rule(names: &str) -> Rule {
-        Rule { id: "r".into(), name: "R".into(), folder: r"C:\Downloads".into(), names: names.into(), action: "move".into(), target: r"D:\Docs\{year}".into(), ..Default::default() }
+        Rule {
+            id: "r".into(),
+            name: "R".into(),
+            folder: r"C:\Downloads".into(),
+            names: names.into(),
+            action: "move".into(),
+            target: r"D:\Docs\{year}".into(),
+            ..Default::default()
+        }
     }
 
     #[test]
@@ -913,20 +1138,60 @@ mod tests {
         assert!(takes(&r, Path::new(r"C:\Downloads\invoice 12.txt"), 10, now, now));
         assert!(!takes(&r, Path::new(r"C:\Downloads\photo.jpg"), 10, now, now));
         assert!(takes(&rule(""), Path::new(r"C:\Downloads\anything"), 10, now, now));
-        let sized = Rule { min_size: 100, max_size: 1000, ..rule("") };
-        assert!(!takes(&sized, Path::new(r"C:\Downloads\a"), 99, now, now) && takes(&sized, Path::new(r"C:\Downloads\a"), 100, now, now) && !takes(&sized, Path::new(r"C:\Downloads\a"), 1001, now, now));
-        let old = Rule { older_than_days: 30, ..rule("") };
-        assert!(!takes(&old, Path::new(r"C:\Downloads\a"), 1, now - 29 * 86_400_000, now) && takes(&old, Path::new(r"C:\Downloads\a"), 1, now - 31 * 86_400_000, now));
+        let sized = Rule {
+            min_size: 100,
+            max_size: 1000,
+            ..rule("")
+        };
+        assert!(
+            !takes(&sized, Path::new(r"C:\Downloads\a"), 99, now, now)
+                && takes(&sized, Path::new(r"C:\Downloads\a"), 100, now, now)
+                && !takes(&sized, Path::new(r"C:\Downloads\a"), 1001, now, now)
+        );
+        let old = Rule {
+            older_than_days: 30,
+            ..rule("")
+        };
+        assert!(
+            !takes(&old, Path::new(r"C:\Downloads\a"), 1, now - 29 * 86_400_000, now)
+                && takes(&old, Path::new(r"C:\Downloads\a"), 1, now - 31 * 86_400_000, now)
+        );
         assert!(covers(&r, Path::new(r"c:\downloads\a.pdf")) && !covers(&r, Path::new(r"C:\Downloads\sub\a.pdf")));
-        assert!(covers(&Rule { subfolders: true, ..r.clone() }, Path::new(r"C:\Downloads\sub\a.pdf")));
-        assert!(!covers(&Rule { subfolders: true, ..r }, Path::new(r"C:\Downloads2\a.pdf")));
-        assert!(wild(&"a?c*".chars().collect::<Vec<_>>(), &"abcdef".chars().collect::<Vec<_>>()));
+        assert!(covers(
+            &Rule {
+                subfolders: true,
+                ..r.clone()
+            },
+            Path::new(r"C:\Downloads\sub\a.pdf")
+        ));
+        assert!(!covers(
+            &Rule { subfolders: true, ..r },
+            Path::new(r"C:\Downloads2\a.pdf")
+        ));
+        assert!(wild(
+            &"a?c*".chars().collect::<Vec<_>>(),
+            &"abcdef".chars().collect::<Vec<_>>()
+        ));
         // A rename doesn't take its own work again.
-        let dated = Rule { action: "rename".into(), names: "*.txt".into(), pattern: "{date} {name}{ext}".into(), ..rule("") };
+        let dated = Rule {
+            action: "rename".into(),
+            names: "*.txt".into(),
+            pattern: "{date} {name}{ext}".into(),
+            ..rule("")
+        };
         assert!(takes(&dated, Path::new(r"C:\Downloads\memo.txt"), 1, now, now));
-        assert!(!takes(&dated, Path::new(r"C:\Downloads\2026-10-24 memo.txt"), 1, now, now));
+        assert!(!takes(
+            &dated,
+            Path::new(r"C:\Downloads\2026-10-24 memo.txt"),
+            1,
+            now,
+            now
+        ));
         assert!(renamed_already("{name}-old{ext}", "x-old.txt") && !renamed_already("{name}-old{ext}", "x.txt"));
-        assert!(renamed_already("archive (1).zip", "ARCHIVE (1).zip") && !renamed_already("archive (1).zip", "archive 1.zip"));
+        assert!(
+            renamed_already("archive (1).zip", "ARCHIVE (1).zip")
+                && !renamed_already("archive (1).zip", "archive 1.zip")
+        );
     }
 
     #[test]
@@ -937,10 +1202,40 @@ mod tests {
         let (what, to) = plan(&r, Path::new(r"C:\Downloads\a.pdf"), modified).unwrap();
         assert_eq!(to.unwrap(), PathBuf::from(format!(r"D:\Docs\{year:04}\a.pdf")));
         assert!(what.starts_with("Move into D:\\Docs\\"));
-        let renamed = Rule { action: "rename".into(), pattern: "{date} {name}{ext}".into(), ..r.clone() };
-        assert_eq!(plan(&renamed, Path::new(r"C:\Downloads\scan.pdf"), modified).unwrap().1.unwrap(), PathBuf::from(format!(r"C:\Downloads\{year:04}-{month:02}-{day:02} scan.pdf")));
-        assert!(plan(&Rule { pattern: "a/b".into(), ..renamed }, Path::new(r"C:\Downloads\x"), modified).is_err());
-        assert!(plan(&Rule { target: "relative".into(), ..r }, Path::new(r"C:\Downloads\x"), modified).is_err());
+        let renamed = Rule {
+            action: "rename".into(),
+            pattern: "{date} {name}{ext}".into(),
+            ..r.clone()
+        };
+        assert_eq!(
+            plan(&renamed, Path::new(r"C:\Downloads\scan.pdf"), modified)
+                .unwrap()
+                .1
+                .unwrap(),
+            PathBuf::from(format!(r"C:\Downloads\{year:04}-{month:02}-{day:02} scan.pdf"))
+        );
+        assert!(
+            plan(
+                &Rule {
+                    pattern: "a/b".into(),
+                    ..renamed
+                },
+                Path::new(r"C:\Downloads\x"),
+                modified
+            )
+            .is_err()
+        );
+        assert!(
+            plan(
+                &Rule {
+                    target: "relative".into(),
+                    ..r
+                },
+                Path::new(r"C:\Downloads\x"),
+                modified
+            )
+            .is_err()
+        );
     }
 
     #[test]
@@ -951,14 +1246,30 @@ mod tests {
         std::fs::write(dir.join("in").join("a.pdf"), "pdf").unwrap();
         std::fs::create_dir_all(dir.join("out")).unwrap();
         std::fs::write(dir.join("out").join("a.pdf"), "already there").unwrap();
-        let r = Rule { folder: dir.join("in").to_string_lossy().into(), target: dir.join("out").to_string_lossy().into(), ..rule("*.pdf") };
+        let r = Rule {
+            folder: dir.join("in").to_string_lossy().into(),
+            target: dir.join("out").to_string_lossy().into(),
+            ..rule("*.pdf")
+        };
         assert!(check(&r).is_ok());
-        assert!(check(&Rule { target: dir.join("in").to_string_lossy().into(), ..r.clone() }).is_err());
+        assert!(
+            check(&Rule {
+                target: dir.join("in").to_string_lossy().into(),
+                ..r.clone()
+            })
+            .is_err()
+        );
         assert_eq!(matching(&r, 10).len(), 1);
         let done = act(&r, &dir.join("in").join("a.pdf"), 0);
         // Nothing's replaced: it's "a (2).pdf" there.
-        assert_eq!(done.to.as_deref(), Some(&*dir.join("out").join("a (2).pdf").to_string_lossy()));
-        assert_eq!(std::fs::read_to_string(dir.join("out").join("a.pdf")).unwrap(), "already there");
+        assert_eq!(
+            done.to.as_deref(),
+            Some(&*dir.join("out").join("a (2).pdf").to_string_lossy())
+        );
+        assert_eq!(
+            std::fs::read_to_string(dir.join("out").join("a.pdf")).unwrap(),
+            "already there"
+        );
         let done = record(done);
         crate::host::async_runtime::block_on(rules_undo(done.id)).unwrap();
         assert_eq!(std::fs::read_to_string(dir.join("in").join("a.pdf")).unwrap(), "pdf");
@@ -976,7 +1287,10 @@ mod tests {
         for (name, label) in files {
             std::fs::write(dir.join(name), "x").unwrap();
             if let Some(label) = label {
-                set.push((dir.join(name).to_string_lossy().into_owned(), glint_model::marks::Change::Label(Some(label.to_string()))));
+                set.push((
+                    dir.join(name).to_string_lossy().into_owned(),
+                    glint_model::marks::Change::Label(Some(label.to_string())),
+                ));
             }
         }
         assert!(crate::marks::set_many(set).iter().all(|o| o.after.is_ok()));
@@ -984,11 +1298,21 @@ mod tests {
     }
 
     fn label_rule(name: &str, dir: &Path, label: &str, replace: bool) -> Rule {
-        Rule { id: name.into(), name: name.into(), folder: dir.to_string_lossy().into(), action: "label".into(), target: label.into(), replace, ..Default::default() }
+        Rule {
+            id: name.into(),
+            name: name.into(),
+            folder: dir.to_string_lossy().into(),
+            action: "label".into(),
+            target: label.into(),
+            replace,
+            ..Default::default()
+        }
     }
 
     fn label_of(dir: &Path, name: &str) -> Option<String> {
-        crate::marks::read_many(&[dir.join(name).to_string_lossy().into_owned()]).remove(0).label
+        crate::marks::read_many(&[dir.join(name).to_string_lossy().into_owned()])
+            .remove(0)
+            .label
     }
 
     fn logged(rule: &str) -> Vec<Done> {
@@ -999,24 +1323,59 @@ mod tests {
     fn a_label_rule_is_worded_and_one_without_a_label_is_refused() {
         let r = label_rule("L", Path::new(r"C:\Downloads"), "Red", false);
         assert_eq!(plan(&r, Path::new(r"C:\Downloads\a.pdf"), 0).unwrap().0, "Label it Red");
-        let replacing = Rule { replace: true, ..r.clone() };
-        assert_eq!(plan(&replacing, Path::new(r"C:\Downloads\a.pdf"), 0).unwrap().0, "Label it Red, in place of a label it has");
-        let none = Rule { target: "  ".into(), folder: std::env::temp_dir().to_string_lossy().into(), ..r };
-        assert_eq!(plan(&none, Path::new(r"C:\Downloads\a.pdf"), 0).unwrap_err(), "Which label? Choose one in the rule");
+        let replacing = Rule {
+            replace: true,
+            ..r.clone()
+        };
+        assert_eq!(
+            plan(&replacing, Path::new(r"C:\Downloads\a.pdf"), 0).unwrap().0,
+            "Label it Red, in place of a label it has"
+        );
+        let none = Rule {
+            target: "  ".into(),
+            folder: std::env::temp_dir().to_string_lossy().into(),
+            ..r
+        };
+        assert_eq!(
+            plan(&none, Path::new(r"C:\Downloads\a.pdf"), 0).unwrap_err(),
+            "Which label? Choose one in the rule"
+        );
         assert_eq!(check(&none).unwrap_err(), "Which label? Choose one in the rule");
     }
 
     #[test]
     fn a_label_rule_fills_what_is_empty_and_run_again_changes_nothing() {
-        let files = [("a.txt", None), ("b.txt", Some("Blue")), ("c.txt", None), ("d.txt", Some("Green")), ("e.txt", None)];
+        let files = [
+            ("a.txt", None),
+            ("b.txt", Some("Blue")),
+            ("c.txt", None),
+            ("d.txt", Some("Green")),
+            ("e.txt", None),
+        ];
         let dir = labeled_folder("fill", &files);
         let r = label_rule("label-fill", &dir, "Red", false);
-        assert_eq!(crate::host::async_runtime::block_on(rules_apply(r.clone())).unwrap(), (3, 0));
+        assert_eq!(
+            crate::host::async_runtime::block_on(rules_apply(r.clone())).unwrap(),
+            (3, 0)
+        );
         let got: Vec<_> = files.iter().map(|(n, _)| label_of(&dir, n)).collect();
-        assert_eq!(got, [Some("Red".into()), Some("Blue".into()), Some("Red".into()), Some("Green".into()), Some("Red".into())]);
+        assert_eq!(
+            got,
+            [
+                Some("Red".into()),
+                Some("Blue".into()),
+                Some("Red".into()),
+                Some("Green".into()),
+                Some("Red".into())
+            ]
+        );
         let first = logged("label-fill");
         assert_eq!(first.len(), 3);
-        assert!(first.iter().all(|d| d.action == "label" && d.mark.is_none() && d.to.as_deref() == Some(&*d.from)));
+        assert!(
+            first
+                .iter()
+                .all(|d| d.action == "label" && d.mark.is_none() && d.to.as_deref() == Some(&*d.from))
+        );
         // Again: nothing is written, nothing is logged.
         assert_eq!(crate::host::async_runtime::block_on(rules_apply(r)).unwrap(), (0, 0));
         assert_eq!(logged("label-fill").len(), 3);
@@ -1025,10 +1384,19 @@ mod tests {
 
     #[test]
     fn a_replacing_label_rule_labels_all_five_and_keeps_what_it_had_in_the_log() {
-        let files = [("a.txt", None), ("b.txt", Some("Blue")), ("c.txt", None), ("d.txt", Some("Green")), ("e.txt", None)];
+        let files = [
+            ("a.txt", None),
+            ("b.txt", Some("Blue")),
+            ("c.txt", None),
+            ("d.txt", Some("Green")),
+            ("e.txt", None),
+        ];
         let dir = labeled_folder("replace", &files);
         let r = label_rule("label-replace", &dir, "Red", true);
-        assert_eq!(crate::host::async_runtime::block_on(rules_apply(r.clone())).unwrap(), (5, 0));
+        assert_eq!(
+            crate::host::async_runtime::block_on(rules_apply(r.clone())).unwrap(),
+            (5, 0)
+        );
         assert!(files.iter().all(|(n, _)| label_of(&dir, n).as_deref() == Some("Red")));
         let had: Vec<_> = logged("label-replace").into_iter().filter_map(|d| d.mark).collect();
         assert_eq!(had, ["Blue", "Green"]);
@@ -1072,7 +1440,10 @@ mod tests {
         crate::marks::set_many(vec![(c, glint_model::marks::Change::Label(Some("Green".into())))]);
         crate::host::async_runtime::block_on(rules_undo(id_of("a.txt"))).unwrap();
         crate::host::async_runtime::block_on(rules_undo(id_of("b.txt"))).unwrap();
-        assert_eq!((label_of(&dir, "a.txt"), label_of(&dir, "b.txt")), (None, Some("Blue".into())));
+        assert_eq!(
+            (label_of(&dir, "a.txt"), label_of(&dir, "b.txt")),
+            (None, Some("Blue".into()))
+        );
         let refused = crate::host::async_runtime::block_on(rules_undo(id_of("c.txt"))).unwrap_err();
         assert_eq!(refused, "Its label has changed since");
         assert_eq!(label_of(&dir, "c.txt").as_deref(), Some("Green"));

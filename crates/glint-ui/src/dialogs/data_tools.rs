@@ -34,8 +34,8 @@ use crate::kit::prelude::*;
 use crate::kit::{Textarea, TextareaState};
 use crate::{core_bridge, t, theme};
 use action_run::{
-    choices, error_view, footer, on_core, progress_text, progress_view, result_view, section_title, shell, whole,
-    ActionRun, Choice, FooterSpec, Fut, ResultWords, Run, Tooling, WhereChooser,
+    ActionRun, Choice, FooterSpec, Fut, ResultWords, Run, Tooling, WhereChooser, choices, error_view, footer, on_core,
+    progress_text, progress_view, result_view, section_title, shell, whole,
 };
 use glint_core::actions::{Output, Progress, Report};
 use glint_core::data_lens::TablePreview;
@@ -51,7 +51,9 @@ pub const DUCK_READS: &[&str] = glint_core::duck::READS;
 
 /// Why DuckDB is needed (`DUCK_WHY`).
 fn duck_why() -> SharedString {
-    t!("DuckDB reads data files of any size where they are, in seconds, and describes every column. Nothing is uploaded.")
+    t!(
+        "DuckDB reads data files of any size where they are, in seconds, and describes every column. Nothing is uploaded."
+    )
 }
 
 /// Whether the file called `path` is a data file DuckDB reads, by its extension (`isDataFile` minus the entry's
@@ -1807,8 +1809,8 @@ mod tests {
 
     #[test]
     fn the_icons_this_file_draws_are_embedded() {
-        use gpui_kit::assets::AllAssets;
         use gpui_kit::AssetSource as _;
+        use gpui_kit::assets::AllAssets;
         for name in [
             IconName::Play,
             IconName::Database,
@@ -1891,10 +1893,7 @@ mod tests {
             ),
             Some(Role::Status)
         );
-        assert!(has(
-            &mut visual,
-            "DuckDB. DuckDB runs the query, reading only"
-        ));
+        assert!(has(&mut visual, "DuckDB. DuckDB runs the query, reading only"));
         // Another table: its first rows, quoted because its name isn't a plain word.
         click(&mut visual, ("query-table", 1_usize));
         settle(&mut visual, |_| fake.queries().len() == 2);
@@ -1969,7 +1968,9 @@ mod tests {
             cx.new(|cx| QueryView::new(strings(&[r"C:\d\a.csv"]), None, backend, Tooling::with(&[]), window, cx))
         });
         // Loading shows first; then the reason, as an alert, and nothing was run.
-        settle(&mut visual, |cx| has(cx, "DuckDB isn't installed. Settings → Tools installs it."));
+        settle(&mut visual, |cx| {
+            has(cx, "DuckDB isn't installed. Settings → Tools installs it.")
+        });
         assert_eq!(
             role_of(&mut visual, "DuckDB isn't installed. Settings → Tools installs it."),
             Some(Role::Alert)
@@ -2029,10 +2030,12 @@ mod tests {
         assert_eq!(converts[0].1, DataFormat::Jsonl);
         assert_eq!(converts[0].2, Output::Beside { suffix: String::new() });
         visual.update(|window, _| {
-            assert!(window
-                .find_all_by_role(Role::Status)
-                .iter()
-                .any(|e| e.label().is_some_and(|l| l.contains("(\u{2212}75%)"))));
+            assert!(
+                window
+                    .find_all_by_role(Role::Status)
+                    .iter()
+                    .any(|e| e.label().is_some_and(|l| l.contains("(\u{2212}75%)")))
+            );
         });
         click(&mut visual, "data-convert-close");
         visual.update(|window, cx| assert!(!window.has_active_dialog(cx)));

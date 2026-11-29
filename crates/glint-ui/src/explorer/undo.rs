@@ -6,7 +6,7 @@
 //! [`OpNotice`] that carries the step's [`UndoId`]: its **Undo** button calls [`Explorer::undo`] with it.
 
 use super::model::Explorer;
-use super::ops_state::{UndoStep, UNDO_MOST};
+use super::ops_state::{UNDO_MOST, UndoStep};
 use super::ops_types::*;
 use super::types::*;
 use crate::{core_bridge, t};
@@ -45,7 +45,10 @@ impl UndoRunner for CoreRunner {
         Box::pin(async move {
             let outcomes = call.await.and_then(|inner| inner)?;
             // The first item that couldn't be put back, with its words.
-            match outcomes.iter().find_map(|o| o.after.as_ref().err().map(|why| (&o.path, why))) {
+            match outcomes
+                .iter()
+                .find_map(|o| o.after.as_ref().err().map(|why| (&o.path, why)))
+            {
                 Some((path, why)) => Err(format!("“{}”: {why}", base_name(path))),
                 None => Ok(()),
             }
@@ -172,12 +175,11 @@ impl Explorer {
                     UndoRun::RemoveLinks(paths) => runner.remove_links(paths).await,
                     UndoRun::Marks(items) => runner.put_marks(items).await,
                     // Settings are the interface's: no file, no runner.
-                    UndoRun::Labels { before, made } => {
-                        this.update(cx, |_, cx| {
+                    UndoRun::Labels { before, made } => this
+                        .update(cx, |_, cx| {
                             crate::dialogs::marks_import::put_labels_back(cx, &before, &made);
                         })
-                        .map_err(|e| e.to_string())
-                    }
+                        .map_err(|e| e.to_string()),
                 };
                 if let Err(message) = done {
                     result = Err(message);
@@ -606,7 +608,14 @@ mod tests {
         let before = glint_model::marks::default_labels();
         let mut made = before.clone();
         made[0].name = "مهم".into();
-        (UndoAction::Labels { before: before.clone(), made: made.clone() }, before, made)
+        (
+            UndoAction::Labels {
+                before: before.clone(),
+                made: made.clone(),
+            },
+            before,
+            made,
+        )
     }
 
     #[test]

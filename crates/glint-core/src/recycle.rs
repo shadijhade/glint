@@ -33,7 +33,13 @@ fn read_info(bytes: &[u8]) -> Option<(u64, i64, String)> {
         }
         _ => return None,
     };
-    let wide: Vec<u16> = units.as_chunks::<2>().0.iter().map(|&pair| u16::from_le_bytes(pair)).take_while(|&u| u != 0).collect();
+    let wide: Vec<u16> = units
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|&pair| u16::from_le_bytes(pair))
+        .take_while(|&u| u != 0)
+        .collect();
     let path = String::from_utf16(&wide).ok()?;
     // A FILETIME: 100 ns since 1601.
     let ms = (deleted as i64).saturating_sub(116_444_736_000_000_000) / 10_000;
@@ -66,7 +72,12 @@ pub fn listing(started: Instant) -> Result<fsx::Listing, String> {
     let mut items: Vec<(Entry, String)> = imp::recycled()?.iter().filter_map(|path| item(path)).collect();
     items.sort_by_cached_key(|(e, _)| (!e.dir, fsx::natural_key(&e.name.to_lowercase()), e.name.clone()));
     let (entries, origins): (Vec<Entry>, Vec<String>) = items.into_iter().unzip();
-    Ok(fsx::Listing::Items { location: PLACE.into(), entries, origins, elapsed: fsx::ms_since(started) })
+    Ok(fsx::Listing::Items {
+        location: PLACE.into(),
+        entries,
+        origins,
+        elapsed: fsx::ms_since(started),
+    })
 }
 
 /// Empties the Recycle Bin, every drive's, as File Explorer does: Windows asks first, then shows its
@@ -78,13 +89,13 @@ pub async fn recycle_empty(window: crate::host::Window) -> Result<bool, String> 
 
 #[cfg(windows)]
 mod imp {
-    use windows::core::{HRESULT, PCWSTR};
-    use windows::Win32::Foundation::{ERROR_CANCELLED, E_ABORT, HWND};
+    use windows::Win32::Foundation::{E_ABORT, ERROR_CANCELLED, HWND};
     use windows::Win32::System::Com::{CoTaskMemFree, IBindCtx};
     use windows::Win32::UI::Shell::{
-        BHID_EnumItems, FOLDERID_RecycleBinFolder, IEnumShellItems, IShellItem, SHEmptyRecycleBinW, SHGetKnownFolderItem, SHQueryRecycleBinW, KF_FLAG_DEFAULT,
-        SHQUERYRBINFO, SIGDN_FILESYSPATH,
+        BHID_EnumItems, FOLDERID_RecycleBinFolder, IEnumShellItems, IShellItem, KF_FLAG_DEFAULT, SHEmptyRecycleBinW,
+        SHGetKnownFolderItem, SHQUERYRBINFO, SHQueryRecycleBinW, SIGDN_FILESYSPATH,
     };
+    use windows::core::{HRESULT, PCWSTR};
 
     /// "Cancelled" from the copy engine, which empties the bin.
     const COPYENGINE_E_USER_CANCELLED: HRESULT = HRESULT(0x8027_0000_u32 as i32);
@@ -93,8 +104,11 @@ mod imp {
     /// a folder like Documents is kept elsewhere.
     pub fn recycled() -> Result<Vec<String>, String> {
         crate::shell::in_sta(|| unsafe {
-            let bin: IShellItem = SHGetKnownFolderItem(&FOLDERID_RecycleBinFolder, KF_FLAG_DEFAULT, None).map_err(|e| e.message())?;
-            let items: IEnumShellItems = bin.BindToHandler(None::<&IBindCtx>, &BHID_EnumItems).map_err(|e| e.message())?;
+            let bin: IShellItem =
+                SHGetKnownFolderItem(&FOLDERID_RecycleBinFolder, KF_FLAG_DEFAULT, None).map_err(|e| e.message())?;
+            let items: IEnumShellItems = bin
+                .BindToHandler(None::<&IBindCtx>, &BHID_EnumItems)
+                .map_err(|e| e.message())?;
             let mut paths = Vec::new();
             loop {
                 let mut batch: [Option<IShellItem>; 32] = Default::default();
@@ -118,12 +132,15 @@ mod imp {
     unsafe fn count() -> i64 {
         // SAFETY: `info` is a live local with its size set, as SHQueryRecycleBinW asks.
         unsafe {
-        let mut info = SHQUERYRBINFO { cbSize: size_of::<SHQUERYRBINFO>() as u32, ..Default::default() };
-        if SHQueryRecycleBinW(PCWSTR::null(), &mut info).is_ok() {
-            info.i64NumItems
-        } else {
-            -1
-        }
+            let mut info = SHQUERYRBINFO {
+                cbSize: size_of::<SHQUERYRBINFO>() as u32,
+                ..Default::default()
+            };
+            if SHQueryRecycleBinW(PCWSTR::null(), &mut info).is_ok() {
+                info.i64NumItems
+            } else {
+                -1
+            }
         }
     }
 
@@ -135,7 +152,9 @@ mod imp {
             match emptied {
                 _ if left == 0 => Ok(true),
                 Ok(()) => Ok(false),
-                Err(e) if [ERROR_CANCELLED.to_hresult(), E_ABORT, COPYENGINE_E_USER_CANCELLED].contains(&e.code()) => Ok(false),
+                Err(e) if [ERROR_CANCELLED.to_hresult(), E_ABORT, COPYENGINE_E_USER_CANCELLED].contains(&e.code()) => {
+                    Ok(false)
+                }
                 Err(e) => Err(e.message()),
             }
         })
@@ -160,7 +179,10 @@ mod tests {
     /// A `$I` record as Windows writes it: version 1 with 260 characters for the path, version 2 with
     /// its length (NUL included) first.
     fn info(version: u64, size: u64, filetime: u64, path: &str) -> Vec<u8> {
-        let mut bytes = [version, size, filetime].iter().flat_map(|n| n.to_le_bytes()).collect::<Vec<u8>>();
+        let mut bytes = [version, size, filetime]
+            .iter()
+            .flat_map(|n| n.to_le_bytes())
+            .collect::<Vec<u8>>();
         let mut wide: Vec<u16> = path.encode_utf16().chain(Some(0)).collect();
         if version == 1 {
             wide.resize(260, 0);
@@ -176,7 +198,10 @@ mod tests {
         // 2024-06-01 12:00 UTC as a FILETIME.
         let noon = 133_617_168_000_000_000;
         let ms = 1_717_243_200_000;
-        assert_eq!(read_info(&info(2, 22, noon, r"C:\Users\me\Desktop\notes 😀.txt")), Some((22, ms, r"C:\Users\me\Desktop\notes 😀.txt".into())));
+        assert_eq!(
+            read_info(&info(2, 22, noon, r"C:\Users\me\Desktop\notes 😀.txt")),
+            Some((22, ms, r"C:\Users\me\Desktop\notes 😀.txt".into()))
+        );
         let v1 = info(1, 1 << 33, noon, r"D:\Old\folder");
         assert_eq!(v1.len(), 544);
         assert_eq!(read_info(&v1), Some((1 << 33, ms, r"D:\Old\folder".into())));
@@ -196,18 +221,44 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("glint-recycle-{}", std::process::id()));
         std::fs::create_dir_all(dir.join("$RFOLDER")).unwrap();
         std::fs::write(dir.join("$RAB12CD.txt"), "hello").unwrap();
-        std::fs::write(dir.join("$IAB12CD.txt"), info(2, 5, 133_617_168_000_000_000, r"C:\Users\me\Desktop\notes.txt")).unwrap();
-        std::fs::write(dir.join("$IFOLDER"), info(2, 4096, 133_617_168_000_000_000, r"C:\Projects\old")).unwrap();
+        std::fs::write(
+            dir.join("$IAB12CD.txt"),
+            info(2, 5, 133_617_168_000_000_000, r"C:\Users\me\Desktop\notes.txt"),
+        )
+        .unwrap();
+        std::fs::write(
+            dir.join("$IFOLDER"),
+            info(2, 4096, 133_617_168_000_000_000, r"C:\Projects\old"),
+        )
+        .unwrap();
         std::fs::write(dir.join("$RLONELY.txt"), "no record").unwrap();
         let at = |name: &str| dir.join(name).to_string_lossy().into_owned();
 
         let (file, from) = item(&at("$RAB12CD.txt")).unwrap();
-        assert_eq!((file.name.as_str(), file.path.as_deref(), file.dir, file.size, file.modified), ("notes.txt", Some(at("$RAB12CD.txt").as_str()), false, 5, 1_717_243_200_000));
+        assert_eq!(
+            (
+                file.name.as_str(),
+                file.path.as_deref(),
+                file.dir,
+                file.size,
+                file.modified
+            ),
+            (
+                "notes.txt",
+                Some(at("$RAB12CD.txt").as_str()),
+                false,
+                5,
+                1_717_243_200_000
+            )
+        );
         assert!(file.attrs & RECYCLED != 0);
         assert_eq!(from, r"C:\Users\me\Desktop");
         // A folder's size is its record's: everything in it.
         let (folder, from) = item(&at("$RFOLDER")).unwrap();
-        assert_eq!((folder.name.as_str(), folder.dir, folder.size, from.as_str()), ("old", true, 4096, r"C:\Projects"));
+        assert_eq!(
+            (folder.name.as_str(), folder.dir, folder.size, from.as_str()),
+            ("old", true, 4096, r"C:\Projects")
+        );
         // Without its record, or not a `$R` name: not an item.
         assert!(item(&at("$RLONELY.txt")).is_none());
         assert!(item(&at("$IAB12CD.txt")).is_none());

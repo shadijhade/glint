@@ -4,7 +4,7 @@
 //! is "junk" (what a build leaves, that can be made again). The instant search index answers at once when it
 //! covers the folder; otherwise a walk on every core of the lane counts it, reporting as it grows.
 
-use super::{pool, Inside, Lane};
+use super::{Inside, Lane, pool};
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::{Duration, Instant};
@@ -86,13 +86,25 @@ fn is_junk(folder: &Path, name: &str) -> bool {
 #[cfg(windows)]
 fn from_index(path: &str) -> Option<Inside> {
     let sizes = shadui_index::client::sizes_counted(path).ok()?;
-    let junk = sizes.sizes.iter().filter(|(name, _)| is_junk(Path::new(path), name)).map(|(_, bytes)| *bytes).sum();
+    let junk = sizes
+        .sizes
+        .iter()
+        .filter(|(name, _)| is_junk(Path::new(path), name))
+        .map(|(_, bytes)| *bytes)
+        .sum();
     let (files, folders) = match (sizes.files, sizes.folders) {
         (Some(files), Some(folders)) => (files, folders),
         // A service from before counts nothing: its files by a search, as before it updates itself.
         _ => (files_by_search(path)?, 0),
     };
-    Some(Inside { files, folders, bytes: sizes.total, junk, done: true, from_index: true })
+    Some(Inside {
+        files,
+        folders,
+        bytes: sizes.total,
+        junk,
+        done: true,
+        from_index: true,
+    })
 }
 
 /// The files below `path` by a search of the index, for a service from before `Sizes` counted them: None when
@@ -266,12 +278,16 @@ fn walk(path: &str, lane: Lane, stop: &AtomicBool, on: &mut dyn FnMut(Inside)) {
     std::thread::scope(|threads| {
         threads.spawn(|| {
             let _notify = NotifyOnDrop(&done);
-            pool::install(lane, || rayon::scope(|scope| visit(scope, root.to_path_buf(), &counts, false, true)));
+            pool::install(lane, || {
+                rayon::scope(|scope| visit(scope, root.to_path_buf(), &counts, false, true))
+            });
         });
         let mut last = Instant::now();
         let mut guard = done.0.lock().unwrap_or_else(|e| e.into_inner());
         while !*guard {
-            let wait = REPORT_EVERY.saturating_sub(last.elapsed()).min(Duration::from_millis(50));
+            let wait = REPORT_EVERY
+                .saturating_sub(last.elapsed())
+                .min(Duration::from_millis(50));
             let (next, _) = done.1.wait_timeout(guard, wait).unwrap_or_else(|e| e.into_inner());
             guard = next;
             if *guard {
@@ -341,7 +357,9 @@ mod tests {
 
     fn walked(path: &Path, stop: &AtomicBool) -> Vec<Inside> {
         let mut reports = Vec::new();
-        walk(&path.to_string_lossy(), Lane::Now, stop, &mut |inside| reports.push(inside));
+        walk(&path.to_string_lossy(), Lane::Now, stop, &mut |inside| {
+            reports.push(inside)
+        });
         reports
     }
 
@@ -372,7 +390,14 @@ mod tests {
         let last = reports.last().copied();
         assert_eq!(
             last,
-            Some(Inside { files: 6, folders: 2, bytes: 1000, junk: 200, done: true, from_index: false })
+            Some(Inside {
+                files: 6,
+                folders: 2,
+                bytes: 1000,
+                junk: 200,
+                done: true,
+                from_index: false
+            })
         );
     }
 
@@ -422,7 +447,14 @@ mod tests {
         let _ = fs::remove_dir(&link);
         assert_eq!(
             reports.last().copied(),
-            Some(Inside { files: 6, folders: 2, bytes: 1000, junk: 200, done: true, from_index: false })
+            Some(Inside {
+                files: 6,
+                folders: 2,
+                bytes: 1000,
+                junk: 200,
+                done: true,
+                from_index: false
+            })
         );
     }
 }

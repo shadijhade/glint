@@ -25,8 +25,8 @@
 
 use crate::kit::prelude::*;
 use crate::{core_bridge, explorer, t, theme};
-use glint_core::host::ipc::Channel;
 use glint_core::host::Manager as _;
+use glint_core::host::ipc::Channel;
 use glint_core::localsend::Peer;
 use glint_model::format::{format_size, plural};
 use glint_model::paths::{base_name, parent_path};
@@ -216,9 +216,10 @@ impl Nearby {
     pub fn new(backend: Arc<dyn Backend>, paths: Vec<String>, cx: &mut Context<Self>) -> Self {
         let events = core_bridge::subscribe(cx, |this: &mut Nearby, event, cx| {
             if let core_bridge::CoreEvent::NearbyReceived { from, path } = event
-                && !path.is_empty() {
-                    this.on_received(from.clone(), path.clone(), cx);
-                }
+                && !path.is_empty()
+            {
+                this.on_received(from.clone(), path.clone(), cx);
+            }
         });
         let mut this = Self {
             backend,
@@ -309,10 +310,11 @@ impl Nearby {
             while let Ok(report) = reports.recv().await {
                 let updated = this.update(cx, |this, cx| {
                     if this.generation == generation
-                        && let Some(outgoing) = this.sending.as_mut() {
-                            outgoing.progress = Some(report.into());
-                            cx.notify();
-                        }
+                        && let Some(outgoing) = this.sending.as_mut()
+                    {
+                        outgoing.progress = Some(report.into());
+                        cx.notify();
+                    }
                 });
                 if updated.is_err() {
                     break;
@@ -820,8 +822,8 @@ mod tests {
     use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
     use gpui_kit::{TestAppContext, VisualTestContext};
     use std::cell::RefCell;
-    use std::sync::atomic::{AtomicUsize, Ordering};
     use std::sync::Mutex;
+    use std::sync::atomic::{AtomicUsize, Ordering};
 
     fn peer(alias: &str, fingerprint: &str, model: Option<&str>, kind: Option<&str>, ip: &str) -> Peer {
         Peer {
@@ -986,8 +988,8 @@ mod tests {
 
     #[test]
     fn the_icons_this_file_draws_are_embedded() {
-        use gpui_kit::assets::AllAssets;
         use gpui_kit::AssetSource as _;
+        use gpui_kit::assets::AllAssets;
         for icon in [
             IconName::Radar,
             IconName::RefreshCw,

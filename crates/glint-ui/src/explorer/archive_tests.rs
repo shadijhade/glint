@@ -5,7 +5,7 @@
 use super::fake::*;
 use super::*;
 use crate::testing;
-use glint_model::entries::{attr, with_details, RawEntry};
+use glint_model::entries::{RawEntry, attr, with_details};
 use gpui_kit::{AppContext as _, Entity, TestAppContext};
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -875,9 +875,11 @@ fn a_drag_that_cannot_extract_returns_the_reason_and_a_failed_drag_is_told(cx: &
         e.drag_from_archive(vec![format!("{ARCHIVE_DIR}\\inner.txt")], cx)
     });
     assert_eq!(result, Err("cancelled".to_string()));
-    assert!(!h.said()[before..]
-        .iter()
-        .any(|n| matches!(n, ArchiveNotice::Failed { .. })));
+    assert!(
+        !h.said()[before..]
+            .iter()
+            .any(|n| matches!(n, ArchiveNotice::Failed { .. }))
+    );
 }
 
 // ---- Opening ---------------------------------------------------------------------------------------------------------

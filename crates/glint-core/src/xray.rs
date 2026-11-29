@@ -78,7 +78,9 @@ pub async fn remove_ntfs_stream(path: String, stream_name: String) -> Result<(),
 }
 
 fn clean_stream_name(name: &str) -> &str {
-    name.trim_start_matches(':').trim_end_matches(":$DATA").trim_end_matches(":$data")
+    name.trim_start_matches(':')
+        .trim_end_matches(":$DATA")
+        .trim_end_matches(":$data")
 }
 
 /// Deletes one named stream, and only one the file really has: a name that NTFS would read as the
@@ -88,7 +90,10 @@ fn delete_ads(path: &str, stream_name: &str) -> Result<(), String> {
     if clean.is_empty() || clean.contains([':', '\\', '/']) || clean.eq_ignore_ascii_case("$DATA") {
         return Err("Invalid NTFS stream name.".into());
     }
-    if !list_streams(path).iter().any(|s| s.clean_name.eq_ignore_ascii_case(clean)) {
+    if !list_streams(path)
+        .iter()
+        .any(|s| s.clean_name.eq_ignore_ascii_case(clean))
+    {
         return Err(format!("This file has no “:{clean}” stream."));
     }
     let full_stream_path = format!("{path}:{clean}");
@@ -104,14 +109,17 @@ fn inspect_ntfs_metadata(path: &str, logical_size: u64) -> (u64, u32, String, St
     use std::os::windows::ffi::OsStrExt;
     use std::os::windows::fs::OpenOptionsExt;
     use std::os::windows::io::AsRawHandle;
-    use windows::core::PCWSTR;
     use windows::Win32::Foundation::HANDLE;
     use windows::Win32::Storage::FileSystem::{
-        GetCompressedFileSizeW, GetFileInformationByHandle, BY_HANDLE_FILE_INFORMATION, FILE_FLAG_BACKUP_SEMANTICS,
-        FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE,
+        BY_HANDLE_FILE_INFORMATION, FILE_FLAG_BACKUP_SEMANTICS, FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE,
+        GetCompressedFileSizeW, GetFileInformationByHandle,
     };
+    use windows::core::PCWSTR;
 
-    let wide: Vec<u16> = std::ffi::OsStr::new(path).encode_wide().chain(std::iter::once(0)).collect();
+    let wide: Vec<u16> = std::ffi::OsStr::new(path)
+        .encode_wide()
+        .chain(std::iter::once(0))
+        .collect();
 
     // 1. Physical allocated size on disk via GetCompressedFileSizeW
     let mut high: u32 = 0;
@@ -164,17 +172,29 @@ fn inspect_ntfs_metadata(path: &str, logical_size: u64) -> (u64, u32, String, St
         }
     }
 
-    (allocated_size, hardlink_count, file_index, volume_serial, attributes, list_streams(path))
+    (
+        allocated_size,
+        hardlink_count,
+        file_index,
+        volume_serial,
+        attributes,
+        list_streams(path),
+    )
 }
 
 /// The file's named streams (Alternate Data Streams) via FindFirstStreamW / FindNextStreamW.
 #[cfg(windows)]
 pub(crate) fn list_streams(path: &str) -> Vec<NtfsStream> {
     use std::os::windows::ffi::OsStrExt;
+    use windows::Win32::Storage::FileSystem::{
+        FindClose, FindFirstStreamW, FindNextStreamW, FindStreamInfoStandard, WIN32_FIND_STREAM_DATA,
+    };
     use windows::core::PCWSTR;
-    use windows::Win32::Storage::FileSystem::{FindClose, FindFirstStreamW, FindNextStreamW, FindStreamInfoStandard, WIN32_FIND_STREAM_DATA};
 
-    let wide: Vec<u16> = std::ffi::OsStr::new(path).encode_wide().chain(std::iter::once(0)).collect();
+    let wide: Vec<u16> = std::ffi::OsStr::new(path)
+        .encode_wide()
+        .chain(std::iter::once(0))
+        .collect();
     let mut streams = Vec::new();
     let mut stream_data = WIN32_FIND_STREAM_DATA::default();
     if let Ok(handle) = unsafe {
@@ -186,7 +206,11 @@ pub(crate) fn list_streams(path: &str) -> Vec<NtfsStream> {
         )
     } {
         loop {
-            let len = stream_data.cStreamName.iter().position(|&c| c == 0).unwrap_or(stream_data.cStreamName.len());
+            let len = stream_data
+                .cStreamName
+                .iter()
+                .position(|&c| c == 0)
+                .unwrap_or(stream_data.cStreamName.len());
             let name = String::from_utf16_lossy(&stream_data.cStreamName[..len]);
             // Skip the default unnamed data stream "::$"
             if !name.eq_ignore_ascii_case("::$DATA") && !name.is_empty() {
@@ -218,7 +242,14 @@ pub(crate) fn list_streams(path: &str) -> Vec<NtfsStream> {
 
 #[cfg(not(windows))]
 fn inspect_ntfs_metadata(_path: &str, logical_size: u64) -> (u64, u32, String, String, Vec<String>, Vec<NtfsStream>) {
-    (logical_size, 1, String::from("—"), String::from("—"), Vec::new(), Vec::new())
+    (
+        logical_size,
+        1,
+        String::from("—"),
+        String::from("—"),
+        Vec::new(),
+        Vec::new(),
+    )
 }
 
 #[cfg(not(windows))]
@@ -299,33 +330,35 @@ pub fn analyze_file(path: &str, full: bool, cancel: &AtomicBool) -> Result<FileX
     let mut entropy_sampled = 0usize;
     let mut bytes_hashed = 0u64;
 
-    if !meta.is_dir() && logical_size > 0
-        && let Ok(mut file) = File::open(Path::new(path)) {
-            let mut buf = vec![0u8; 64 * 1024];
-            while bytes_hashed < limit {
-                if cancel.load(Ordering::Relaxed) {
-                    return Err("cancelled".into());
-                }
-                let n = match file.read(&mut buf) {
-                    Ok(0) => break,
-                    Ok(n) => n,
-                    Err(_) => break,
-                };
-                let slice = &buf[..n];
-                sha256.update(slice);
-                blake3.update(slice);
-                crc32.update(slice);
-                bytes_hashed += n as u64;
+    if !meta.is_dir()
+        && logical_size > 0
+        && let Ok(mut file) = File::open(Path::new(path))
+    {
+        let mut buf = vec![0u8; 64 * 1024];
+        while bytes_hashed < limit {
+            if cancel.load(Ordering::Relaxed) {
+                return Err("cancelled".into());
+            }
+            let n = match file.read(&mut buf) {
+                Ok(0) => break,
+                Ok(n) => n,
+                Err(_) => break,
+            };
+            let slice = &buf[..n];
+            sha256.update(slice);
+            blake3.update(slice);
+            crc32.update(slice);
+            bytes_hashed += n as u64;
 
-                if entropy_sampled < MAX_ENTROPY_BYTES {
-                    let take = (MAX_ENTROPY_BYTES - entropy_sampled).min(n);
-                    for &b in &slice[..take] {
-                        counts[b as usize] += 1;
-                    }
-                    entropy_sampled += take;
+            if entropy_sampled < MAX_ENTROPY_BYTES {
+                let take = (MAX_ENTROPY_BYTES - entropy_sampled).min(n);
+                for &b in &slice[..take] {
+                    counts[b as usize] += 1;
                 }
+                entropy_sampled += take;
             }
         }
+    }
 
     let mut entropy = 0.0f64;
     let mut byte_spectrum = [0.0f64; 16];
@@ -404,13 +437,24 @@ mod tests {
         let abc = dir.join("abc.txt");
         fs::write(&abc, b"abc").unwrap();
         let report = analyze_file(&abc.to_string_lossy(), false, &AtomicBool::new(false)).unwrap();
-        assert_eq!(report.sha256, "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+        assert_eq!(
+            report.sha256,
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        );
         // BLAKE3's own reference value for "abc".
-        assert_eq!(report.blake3, "6437b3ac38465133ffb63b75273a8db548c558465d79db03fd359c6cd5bd9d85");
+        assert_eq!(
+            report.blake3,
+            "6437b3ac38465133ffb63b75273a8db548c558465d79db03fd359c6cd5bd9d85"
+        );
         assert!(report.hashes_complete);
         let digits = dir.join("digits.txt");
         fs::write(&digits, b"123456789").unwrap();
-        assert_eq!(analyze_file(&digits.to_string_lossy(), false, &AtomicBool::new(false)).unwrap().crc32, "cbf43926");
+        assert_eq!(
+            analyze_file(&digits.to_string_lossy(), false, &AtomicBool::new(false))
+                .unwrap()
+                .crc32,
+            "cbf43926"
+        );
         let _ = fs::remove_dir_all(&dir);
     }
 
@@ -440,7 +484,11 @@ mod tests {
 
         // Write a simulated Zone.Identifier NTFS Alternate Data Stream
         let ads_path = format!("{}:Zone.Identifier", file_path.display());
-        let ads_written = fs::write(&ads_path, "[ZoneTransfer]\r\nZoneId=3\r\nHostUrl=https://example.com/file.zip\r\n").is_ok();
+        let ads_written = fs::write(
+            &ads_path,
+            "[ZoneTransfer]\r\nZoneId=3\r\nHostUrl=https://example.com/file.zip\r\n",
+        )
+        .is_ok();
 
         let report = analyze_file(&file_path.to_string_lossy(), false, &AtomicBool::new(false)).unwrap();
         assert_eq!(report.logical_size, 23);

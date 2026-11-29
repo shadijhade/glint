@@ -31,7 +31,7 @@ use crate::components::settings::{Backend as SettingsBackend, CoreBackend as Set
 use crate::kit::prelude::*;
 use crate::{core_bridge, explorer, persistence, t, theme};
 use glint_core::host::Manager as _;
-use glint_core::rclone::{Example, Provider, Question, Remote, Status, Step, LOCKED};
+use glint_core::rclone::{Example, LOCKED, Provider, Question, Remote, Status, Step};
 use glint_model::collate::compare_base_numeric;
 use glint_model::store::RemoteConnection;
 use gpui_kit::UniformListScrollHandle;
@@ -2353,8 +2353,8 @@ mod tests {
 
     #[test]
     fn the_icons_this_file_draws_are_embedded() {
-        use gpui_kit::assets::AllAssets;
         use gpui_kit::AssetSource as _;
+        use gpui_kit::assets::AllAssets;
         for name in [
             IconName::Cloud,
             IconName::Server,

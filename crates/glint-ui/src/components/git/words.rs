@@ -8,7 +8,7 @@
 use super::model::{Counts, View};
 use crate::kit::prelude::*;
 use crate::t;
-use glint_model::entries::{is_locked, is_online_only, FileEntry, GitMark};
+use glint_model::entries::{FileEntry, GitMark, is_locked, is_online_only};
 use glint_model::format::{format_count, format_duration};
 
 // ---- Colors -------------------------------------------------------------------------------------------------
@@ -405,10 +405,13 @@ pub fn readme_of(entries: &[FileEntry]) -> Option<&FileEntry> {
             README_NAMES.iter().position(|name| *name == entry.lower)
         };
         if let Some(at) = at
-            && at < rank && !is_online_only(entry) && !is_locked(entry) {
-                best = Some(entry);
-                rank = at;
-            }
+            && at < rank
+            && !is_online_only(entry)
+            && !is_locked(entry)
+        {
+            best = Some(entry);
+            rank = at;
+        }
     }
     best
 }
@@ -416,7 +419,7 @@ pub fn readme_of(entries: &[FileEntry]) -> Option<&FileEntry> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use glint_model::entries::{attr, with_details, RawEntry};
+    use glint_model::entries::{RawEntry, attr, with_details};
 
     fn entry(name: &str, dir: bool, attrs: u32) -> FileEntry {
         with_details(
@@ -575,9 +578,11 @@ mod tests {
             ..view()
         };
         assert_eq!(status_line(&partial).said, "git · 12 ms · partial");
-        assert!(status_line(&partial)
-            .title
-            .contains("stopped at 4 s: what's shown is what it found by then"));
+        assert!(
+            status_line(&partial)
+                .title
+                .contains("stopped at 4 s: what's shown is what it found by then")
+        );
         let clean = View {
             counts: Counts::default(),
             branch: None,

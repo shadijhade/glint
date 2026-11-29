@@ -3,8 +3,8 @@
 //! the moving is a thread's of its own.
 
 use super::ledger::{self, Ledger};
-use super::{caps, read_all, work, World};
-use glint_model::marks::{meet, Change, Marks, Meet};
+use super::{World, caps, read_all, work};
+use glint_model::marks::{Change, Marks, Meet, meet};
 use std::collections::HashSet;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Mutex, MutexGuard};
@@ -88,13 +88,25 @@ fn wake_in(folder: &str, ledger: &Mutex<Ledger>, streams: fn(&str) -> bool) -> u
         .ok()
         .and_then(|d| i64::try_from(d.as_secs()).ok())
         .unwrap_or(0);
-    let w = World { streams: &streams, ledger, empty: None, now };
+    let w = World {
+        streams: &streams,
+        ledger,
+        empty: None,
+        now,
+    };
     // Taken out first: the homes read the ledger last, and a line left in it would be what "has" says.
     let waiting: Vec<(String, Marks)> = {
         let mut l = w.ledger();
-        let there: Vec<String> =
-            l.away_in(folder).into_iter().map(|x| x.name).filter(|p| std::fs::symlink_metadata(p).is_ok()).collect();
-        there.into_iter().filter_map(|p| l.take(&p).map(|line| (p, line.marks))).collect()
+        let there: Vec<String> = l
+            .away_in(folder)
+            .into_iter()
+            .map(|x| x.name)
+            .filter(|p| std::fs::symlink_metadata(p).is_ok())
+            .collect();
+        there
+            .into_iter()
+            .filter_map(|p| l.take(&p).map(|line| (p, line.marks)))
+            .collect()
     };
     if waiting.is_empty() {
         return 0;
@@ -110,7 +122,11 @@ fn wake_in(folder: &str, ledger: &Mutex<Ledger>, streams: fn(&str) -> bool) -> u
     let mut woke = 0;
     {
         let mut l = w.ledger();
-        let failed: HashSet<&str> = outcomes.iter().filter(|o| o.after.is_err()).map(|o| o.path.as_str()).collect();
+        let failed: HashSet<&str> = outcomes
+            .iter()
+            .filter(|o| o.after.is_err())
+            .map(|o| o.path.as_str())
+            .collect();
         for (p, marks) in &waiting {
             if failed.contains(p.as_str()) {
                 // It couldn't be written: it waits on, as it did.
@@ -142,7 +158,11 @@ mod tests {
     }
 
     fn red() -> Marks {
-        Marks { label: Some("Red".into()), tags: vec!["x".into()], comment: None }
+        Marks {
+            label: Some("Red".into()),
+            tags: vec!["x".into()],
+            comment: None,
+        }
     }
 
     fn leaked(dir: &std::path::Path) -> (&'static Mutex<Ledger>, &'static AtomicUsize) {
@@ -173,7 +193,10 @@ mod tests {
         let d = folder("wake");
         let there = d.join("there.txt");
         std::fs::write(&there, b"x").unwrap();
-        let (here, other) = (there.to_string_lossy().into_owned(), d.join("sub").join("o.txt").to_string_lossy().into_owned());
+        let (here, other) = (
+            there.to_string_lossy().into_owned(),
+            d.join("sub").join("o.txt").to_string_lossy().into_owned(),
+        );
         let missing = d.join("missing.txt").to_string_lossy().into_owned();
         let (l, count) = leaked(&d);
         {
@@ -206,7 +229,12 @@ mod tests {
         std::fs::write(&a, b"x").unwrap();
         let a = a.to_string_lossy().into_owned();
         let (l, _) = leaked(&d);
-        let w = World { streams: &none, ledger: l, empty: None, now: 5 };
+        let w = World {
+            streams: &none,
+            ledger: l,
+            empty: None,
+            now: 5,
+        };
         work(vec![(a.clone(), Change::Label(Some("Mine".into())))], &w);
         // The marks beside the file are the file's own now; the waiting line adds what it has that the file lacks.
         l.lock().unwrap().put(&a, &red(), Why::Away, 1);

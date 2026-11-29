@@ -541,7 +541,7 @@ impl Source for HttpSource {
 fn metered_connection() -> bool {
     std::thread::spawn(|| {
         use windows::Networking::Connectivity::{NetworkCostType, NetworkInformation};
-        use windows::Win32::System::WinRT::{RoInitialize, RO_INIT_MULTITHREADED};
+        use windows::Win32::System::WinRT::{RO_INIT_MULTITHREADED, RoInitialize};
         // SAFETY: initialises the Windows Runtime for this short-lived thread only.
         let _ = unsafe { RoInitialize(RO_INIT_MULTITHREADED) };
         let Ok(profile) = NetworkInformation::GetInternetConnectionProfile() else {
@@ -821,9 +821,9 @@ impl Launcher for Windows {
     /// Starts the setup program with `ShellExecuteW`, as the plugin did.
     fn launch(&self, installer: &Path, parameters: &[u16]) -> Result<(), String> {
         use std::os::windows::ffi::OsStrExt;
-        use windows::core::{w, PCWSTR};
         use windows::Win32::UI::Shell::ShellExecuteW;
         use windows::Win32::UI::WindowsAndMessaging::SW_SHOW;
+        use windows::core::{PCWSTR, w};
         let file: Vec<u16> = installer.as_os_str().encode_wide().chain(Some(0)).collect();
         let parameters: Vec<u16> = parameters.iter().copied().chain(Some(0)).collect();
         // SAFETY: both strings are NUL-terminated and outlive the call; ShellExecuteW copies what it needs.
@@ -887,7 +887,7 @@ impl Launcher for Windows {
 fn other_glints() -> bool {
     use windows::Win32::Foundation::CloseHandle;
     use windows::Win32::System::Diagnostics::ToolHelp::{
-        CreateToolhelp32Snapshot, Process32FirstW, Process32NextW, PROCESSENTRY32W, TH32CS_SNAPPROCESS,
+        CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW, TH32CS_SNAPPROCESS,
     };
     let Ok(exe) = std::env::current_exe() else {
         return false;
@@ -926,11 +926,11 @@ fn other_glints() -> bool {
 
 /// Whether process `pid` runs the program at `exe`.
 fn runs(pid: u32, exe: &Path) -> bool {
-    use windows::core::PWSTR;
     use windows::Win32::Foundation::CloseHandle;
     use windows::Win32::System::Threading::{
-        OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION,
+        OpenProcess, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW,
     };
+    use windows::core::PWSTR;
     let mut buffer = [0u16; 1024];
     let mut len = buffer.len() as u32;
     // SAFETY: the handle is opened and closed here; the buffer and its length outlive the call.
@@ -1808,9 +1808,10 @@ impl Updater {
             if let Err(reason) = downloaded {
                 // What came is kept, to be picked up from there; a file over the size limit isn't.
                 if reason.contains(TOO_BIG)
-                    && let Some(part) = &part {
-                        remove_download(part);
-                    }
+                    && let Some(part) = &part
+                {
+                    remove_download(part);
+                }
                 let _ = this.update(cx, |this, cx| this.failed(format!("The download failed: {reason}"), cx));
                 return;
             }
@@ -2743,8 +2744,8 @@ pub fn update_button(cx: &App) -> Option<AnyElement> {
 pub(crate) mod tests {
     use super::*;
     use crate::testing;
-    use gpui_kit::test::TestWindowExt as _;
     use gpui_kit::TestAppContext;
+    use gpui_kit::test::TestWindowExt as _;
     use std::sync::atomic::{AtomicUsize, Ordering as AtomicOrdering};
 
     // Fixtures made with a throwaway key (node's crypto, minisign's format): PUBKEY is its public key; the
@@ -2862,9 +2863,10 @@ pub(crate) mod tests {
                 let size = rest.len().div_ceil(4).max(1);
                 for (i, piece) in rest.chunks(size).enumerate() {
                     if i == 3
-                        && let Some(error) = error {
-                            return Err(error);
-                        }
+                        && let Some(error) = error
+                    {
+                        return Err(error);
+                    }
                     sink(Piece::Bytes(piece))?;
                 }
                 Ok(())
@@ -3230,10 +3232,12 @@ pub(crate) mod tests {
             verify_file(&file, SIG_OTHER_KEY, PUBKEY, "0.99.0"),
             Err(Refusal::WrongKey)
         );
-        assert!(verify_file(&file, SIG_OLD_VERSION, PUBKEY, "0.99.0")
-            .unwrap_err()
-            .to_string()
-            .contains("0.98.0"));
+        assert!(
+            verify_file(&file, SIG_OLD_VERSION, PUBKEY, "0.99.0")
+                .unwrap_err()
+                .to_string()
+                .contains("0.98.0")
+        );
         std::fs::write(&file, b"MZ something else").expect("write");
         assert_eq!(verify_file(&file, SIG_GOOD, PUBKEY, "0.99.0"), Err(Refusal::Mismatch));
         assert!(matches!(

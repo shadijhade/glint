@@ -42,8 +42,8 @@ use crate::columns::ColumnId;
 use crate::entries::{Sort, SortKey};
 use crate::grid::TileSize;
 use crate::groups::GroupBy;
-use crate::marks::{default_labels, Label};
-use crate::rank::{frecency, Visit};
+use crate::marks::{Label, default_labels};
+use crate::rank::{Visit, frecency};
 
 /// A map from text to values that keeps the order keys were first added in, as a JS object does (for the
 /// keys this state uses). The order shows in the saved JSON and decides which entries are forgotten first
@@ -1616,7 +1616,12 @@ mod tests {
 
     #[test]
     fn a_label_rule_is_saved_as_label_and_replace_is_left_out_while_false() {
-        let rule = FolderRule { id: "x".into(), action: RuleAction::Label, target: "Red".into(), ..Default::default() };
+        let rule = FolderRule {
+            id: "x".into(),
+            action: RuleAction::Label,
+            target: "Red".into(),
+            ..Default::default()
+        };
         let json = serde_json::to_string(&rule).unwrap();
         assert!(json.contains(r#""action":"label""#) && !json.contains("replace"));
         assert_eq!(serde_json::from_str::<FolderRule>(&json).unwrap(), rule);
@@ -1630,7 +1635,10 @@ mod tests {
     fn a_rule_saved_by_0_16_1_reads_unchanged() {
         let old = r#"{"id":"r","name":"N","on":true,"folder":"C:\\D","subfolders":false,"names":"*.pdf","minSize":0,"maxSize":0,"olderThanDays":0,"action":"move","target":"D:\\X","pattern":""}"#;
         let rule: FolderRule = serde_json::from_str(old).unwrap();
-        assert_eq!((rule.action, rule.replace, rule.target.as_str(), rule.on), (RuleAction::Move, false, "D:\\X", true));
+        assert_eq!(
+            (rule.action, rule.replace, rule.target.as_str(), rule.on),
+            (RuleAction::Move, false, "D:\\X", true)
+        );
         assert!(!serde_json::to_string(&rule).unwrap().contains("replace"));
     }
 

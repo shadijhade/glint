@@ -3,21 +3,21 @@
 //! doesn't index, .gitignore rules). Results stream in either way, each with its size, date and
 //! attributes.
 
-use crate::fsx::{entry_for_path, ms_since, Entry};
-use crate::proc::Slot;
 use crate::AppState;
-use glint_model::marks::{tidy, Beside, Line, Marks, Wanted};
-use shadui_index::query::{parse, without_marks, without_props, Filters, Kind, NameMatcher};
-use std::io::{BufRead, BufReader, Read};
-use std::process::Stdio;
+use crate::fsx::{Entry, entry_for_path, ms_since};
+use crate::host::State;
+use crate::host::ipc::Channel;
+use crate::proc::Slot;
+use glint_model::marks::{Beside, Line, Marks, Wanted, tidy};
+use shadui_index::query::{Filters, Kind, NameMatcher, parse, without_marks, without_props};
 use std::collections::{HashMap, HashSet};
+use std::io::{BufRead, BufReader, Read};
 use std::path::Path;
+use std::process::Stdio;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::{mpsc, Arc, Mutex, MutexGuard, OnceLock};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, mpsc};
 use std::thread;
 use std::time::{Duration, Instant};
-use crate::host::ipc::Channel;
-use crate::host::State;
 
 #[derive(Clone)]
 pub struct FindOptions {
@@ -43,7 +43,9 @@ pub struct FindOptions {
 #[derive(Clone, Debug)]
 pub enum FindEvent {
     /// Who answers: "index", "fd", or "index + fd" when the index covers only some of the folders.
-    Started { engine: &'static str },
+    Started {
+        engine: &'static str,
+    },
     Found(Vec<Entry>),
     /// The paths of a batch found by a comment or a tag, with their bits ([`HIT_BY_COMMENT`], [`HIT_BY_TAG`]), sent
     /// right before the `Found` batch that holds them (with property filters, before the checked ones follow).
@@ -52,9 +54,16 @@ pub enum FindEvent {
     /// [`HIT_BY_COMMENT`]: shadui_index::proto::HIT_BY_COMMENT
     /// [`HIT_BY_TAG`]: shadui_index::proto::HIT_BY_TAG
     Marked(Vec<(String, u8)>),
-    Error { message: String },
+    Error {
+        message: String,
+    },
     /// `fuzzy`: nothing matched as typed, and the index found these close matches.
-    Finished { count: usize, elapsed: f64, limited: bool, fuzzy: bool },
+    Finished {
+        count: usize,
+        elapsed: f64,
+        limited: bool,
+        fuzzy: bool,
+    },
 }
 
 fn tell(channel: &Channel<FindEvent>, event: FindEvent) {
@@ -125,7 +134,10 @@ impl Finds {
     /// Forgets `run` once it's done, unless a newer search in the lane replaced it.
     fn finished(&self, lane: &str, run: &Run) {
         let mut runs = self.lock();
-        if runs.get(lane).is_some_and(|current| Arc::ptr_eq(&current.stop, &run.stop)) {
+        if runs
+            .get(lane)
+            .is_some_and(|current| Arc::ptr_eq(&current.stop, &run.stop))
+        {
             runs.remove(lane);
         }
     }
@@ -151,7 +163,9 @@ pub(crate) fn fd_args(query: &str, roots: &[String], options: &FindOptions) -> R
         }
     });
 
-    let mut args: Vec<String> = ["--color=never", "--absolute-path", "--ignore-case"].map(String::from).into();
+    let mut args: Vec<String> = ["--color=never", "--absolute-path", "--ignore-case"]
+        .map(String::from)
+        .into();
     // Over full paths, fd's globs don't reach across `\`: its patterns are regular expressions there.
     if full_path {
         args.push("--full-path".into());
@@ -239,7 +253,12 @@ struct MarkedBy {
 
 impl MarkedBy {
     fn new(wanted: Wanted) -> Self {
-        let lines = crate::marks::ledger::shared().lock().unwrap_or_else(|e| e.into_inner()).lines().cloned().collect();
+        let lines = crate::marks::ledger::shared()
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .lines()
+            .cloned()
+            .collect();
         Self::with(wanted, lines)
     }
 
@@ -257,7 +276,13 @@ impl MarkedBy {
     /// The folder's sidecar: read by whichever thread asks first, while the others asking for it wait.
     fn sidecar(&self, folder: &Path) -> Arc<OnceLock<Option<Beside>>> {
         let key = folder.to_string_lossy().to_lowercase();
-        let cell = self.folders.lock().unwrap_or_else(|e| e.into_inner()).entry(key).or_default().clone();
+        let cell = self
+            .folders
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .entry(key)
+            .or_default()
+            .clone();
         cell.get_or_init(|| {
             #[cfg(test)]
             self.sidecar_reads.fetch_add(1, Ordering::SeqCst);
@@ -275,11 +300,20 @@ impl MarkedBy {
         if let (Some(folder), Some(name)) = (item.parent().filter(|f| !f.as_os_str().is_empty()), item.file_name()) {
             let side = self.sidecar(folder);
             let name = name.to_string_lossy();
-            if let Some(line) = side.get().and_then(Option::as_ref).and_then(|b| crate::marks::beside::line(b, &name)).filter(|l| !l.marks.is_empty()) {
+            if let Some(line) = side
+                .get()
+                .and_then(Option::as_ref)
+                .and_then(|b| crate::marks::beside::line(b, &name))
+                .filter(|l| !l.marks.is_empty())
+            {
                 return tidy(&line.marks);
             }
         }
-        self.ledger.get(&key_of(path)).filter(|l| !l.marks.is_empty()).map(|l| tidy(&l.marks)).unwrap_or_default()
+        self.ledger
+            .get(&key_of(path))
+            .filter(|l| !l.marks.is_empty())
+            .map(|l| tidy(&l.marks))
+            .unwrap_or_default()
     }
 
     fn accepts(&self, path: &str) -> bool {
@@ -293,13 +327,17 @@ impl MarkedBy {
         let roots: Vec<String> = roots.iter().map(|r| key_of(r)).collect();
         let mut found: Vec<Entry> = Vec::new();
         for (key, line) in &self.ledger {
-            let under = roots.iter().any(|r| key.len() > r.len() && key.starts_with(r.as_str()) && key[r.len()..].starts_with(['\\', '/']));
+            let under = roots
+                .iter()
+                .any(|r| key.len() > r.len() && key.starts_with(r.as_str()) && key[r.len()..].starts_with(['\\', '/']));
             let marks = tidy(&line.marks);
             if !under || seen.contains(key) || marks.is_empty() || !self.wanted.accepts(&marks) {
                 continue;
             }
             let path = line.name.trim_end_matches(['\\', '/']);
-            let name = Path::new(path).file_name().map_or_else(|| path.to_string(), |n| n.to_string_lossy().into_owned());
+            let name = Path::new(path)
+                .file_name()
+                .map_or_else(|| path.to_string(), |n| n.to_string_lossy().into_owned());
             let lower = name.to_lowercase();
             let folded = (!name.is_ascii()).then_some(lower.as_bytes());
             if matcher.matches_in(name.as_bytes(), folded, key.as_bytes()) {
@@ -331,7 +369,16 @@ struct Out<'a> {
 
 impl<'a> Out<'a> {
     fn new(channel: &'a Channel<FindEvent>, check: Option<mpsc::SyncSender<(Entry, bool)>>) -> Self {
-        Out { channel, batch: Vec::new(), sent: Instant::now(), count: 0, started: false, check, marks: false, marked: Vec::new() }
+        Out {
+            channel,
+            batch: Vec::new(),
+            sent: Instant::now(),
+            count: 0,
+            started: false,
+            check,
+            marks: false,
+            marked: Vec::new(),
+        }
     }
 
     /// An entry the index found, with how (0: by its name).
@@ -389,7 +436,14 @@ struct Answered {
 
 /// Asks the index service. None when it isn't running, isn't allowed, or covers none of `roots`.
 #[cfg(windows)]
-fn search_index(roots: &[String], query: &str, options: &FindOptions, stop: &AtomicBool, cancel: &IndexCancel, out: &mut Out) -> Option<Answered> {
+fn search_index(
+    roots: &[String],
+    query: &str,
+    options: &FindOptions,
+    stop: &AtomicBool,
+    cancel: &IndexCancel,
+    out: &mut Out,
+) -> Option<Answered> {
     use shadui_index::client::{self, Event};
     let request = index_request(roots, query, options, options.marks && same_service());
     let mut answered = None;
@@ -404,7 +458,11 @@ fn search_index(roots: &[String], query: &str, options: &FindOptions, stop: &Ato
                     return false;
                 }
                 out.started(if skipped.is_empty() { "index" } else { "index + fd" });
-                answered = Some(Answered { skipped, limited: false, fuzzy: false });
+                answered = Some(Answered {
+                    skipped,
+                    limited: false,
+                    fuzzy: false,
+                });
             }
             Event::Hits(hits) => add_hits(hits, out),
             Event::Done { limited, fuzzy, .. } => {
@@ -420,7 +478,12 @@ fn search_index(roots: &[String], query: &str, options: &FindOptions, stop: &Ato
 
 /// The request for the index. `marks` is whether the service is known to read it.
 #[cfg(windows)]
-fn index_request(roots: &[String], query: &str, options: &FindOptions, marks: bool) -> shadui_index::proto::SearchRequest {
+fn index_request(
+    roots: &[String],
+    query: &str,
+    options: &FindOptions,
+    marks: bool,
+) -> shadui_index::proto::SearchRequest {
     shadui_index::proto::SearchRequest {
         query: query.to_string(),
         roots: roots.to_vec(),
@@ -440,7 +503,17 @@ fn add_hits(hits: Vec<shadui_index::proto::Hit>, out: &mut Out) {
     for hit in hits {
         let name = hit.path.rsplit('\\').next().unwrap_or(&hit.path).to_string();
         let by = hit.by;
-        out.push_hit(Entry { name, path: Some(hit.path), dir: hit.dir, size: hit.size, modified: hit.modified, attrs: hit.attrs }, by);
+        out.push_hit(
+            Entry {
+                name,
+                path: Some(hit.path),
+                dir: hit.dir,
+                size: hit.size,
+                modified: hit.modified,
+                attrs: hit.attrs,
+            },
+            by,
+        );
     }
 }
 
@@ -452,10 +525,13 @@ pub(crate) fn same_service() -> bool {
     static KNOWN: std::sync::Mutex<Option<(bool, std::time::Instant)>> = std::sync::Mutex::new(None);
     const KNOWN_FOR: std::time::Duration = std::time::Duration::from_secs(60);
     if let Some((same, at)) = *KNOWN.lock().unwrap_or_else(|e| e.into_inner())
-        && at.elapsed() < KNOWN_FOR {
-            return same;
-        }
-    let Ok(status) = shadui_index::client::status() else { return false };
+        && at.elapsed() < KNOWN_FOR
+    {
+        return same;
+    }
+    let Ok(status) = shadui_index::client::status() else {
+        return false;
+    };
     let same = status.version == shadui_index::VERSION;
     *KNOWN.lock().unwrap_or_else(|e| e.into_inner()) = Some((same, std::time::Instant::now()));
     same
@@ -479,7 +555,14 @@ fn any_service_reads(terms: &[String], filters: &Filters) -> bool {
 }
 
 #[cfg(not(windows))]
-fn search_index(_: &[String], _: &str, _: &FindOptions, _: &AtomicBool, _: &IndexCancel, _: &mut Out) -> Option<Answered> {
+fn search_index(
+    _: &[String],
+    _: &str,
+    _: &FindOptions,
+    _: &AtomicBool,
+    _: &IndexCancel,
+    _: &mut Out,
+) -> Option<Answered> {
     None
 }
 
@@ -542,7 +625,12 @@ pub async fn find_files(
     // index and fd get the query without it, narrowed to the files that can say it.
     let props = filters.props.clone();
     // Whether the marks (and the names) are all a query asks: only then can what only this PC knows of be judged.
-    let marks_only = Filters { marks: Default::default(), tags: Vec::new(), props: Vec::new(), ..filters.clone() } == Filters::default();
+    let marks_only = Filters {
+        marks: Default::default(),
+        tags: Vec::new(),
+        props: Vec::new(),
+        ..filters.clone()
+    } == Filters::default();
     let (query, filters) = if props.is_empty() {
         (query, filters)
     } else {
@@ -576,7 +664,14 @@ pub async fn find_files(
         let marked = (!wanted_marks.is_empty()).then(|| MarkedBy::new(wanted_marks));
         let threaded = checking || marked.is_some();
         let seen: Mutex<HashSet<String>> = Mutex::new(HashSet::new());
-        let options = if threaded { FindOptions { max_results: None, ..options } } else { options };
+        let options = if threaded {
+            FindOptions {
+                max_results: None,
+                ..options
+            }
+        } else {
+            options
+        };
         let (to_check, checks) = mpsc::sync_channel::<(Entry, bool)>(1024);
         let checks = Mutex::new(checks);
         let held = AtomicUsize::new(0);
@@ -595,17 +690,18 @@ pub async fn find_files(
                             continue;
                         }
                         let path = entry.path.as_deref();
-                        if !props.is_empty() && !path.is_some_and(|path| crate::media::matches(path, entry.size, entry.modified, props)) {
+                        if !props.is_empty()
+                            && !path.is_some_and(|path| crate::media::matches(path, entry.size, entry.modified, props))
+                        {
                             continue;
                         }
                         if let Some(marked) = marked {
                             if marks_too && !path.is_some_and(|path| marked.accepts(path)) {
                                 continue;
                             }
-                            if marks_only
-                                && let Some(path) = path {
-                                    seen.lock().unwrap_or_else(|e| e.into_inner()).insert(key_of(path));
-                                }
+                            if marks_only && let Some(path) = path {
+                                seen.lock().unwrap_or_else(|e| e.into_inner()).insert(key_of(path));
+                            }
                         }
                         if wanted.is_some_and(|w| held.fetch_add(1, Ordering::SeqCst) >= w) {
                             // The limit: the index and fd stop too.
@@ -627,11 +723,19 @@ pub async fn find_files(
             let (mut limited, mut fuzzy) = (false, false);
             // A folder in an archive: searched in the archive's own list of entries.
             if let [root] = roots.as_slice() {
-                let searched = crate::archive::search(root, &query, options.hidden, &options.exclude, options.max_results, stop, &mut |entry| {
-                    if !checking {
-                        out.push(entry)
-                    }
-                });
+                let searched = crate::archive::search(
+                    root,
+                    &query,
+                    options.hidden,
+                    &options.exclude,
+                    options.max_results,
+                    stop,
+                    &mut |entry| {
+                        if !checking {
+                            out.push(entry)
+                        }
+                    },
+                );
                 if let Some(searched) = searched {
                     match searched {
                         Ok(_) if checking => tell(&on_event, FindEvent::Error { message: "Photo, video and music filters don't look inside archives: they read files on disk.".into() }),
@@ -649,17 +753,25 @@ pub async fn find_files(
                 }
             }
             // .gitignore rules are fd's alone; anything else goes to the index first.
-            if !options.respect_ignore && index_reads
-                && let Some(answered) = search_index(&roots, &query, &options, stop, &run.index, &mut out) {
-                    (fd_roots, limited, fuzzy) = (answered.skipped, answered.limited, answered.fuzzy);
-                }
-            let left = options.max_results.filter(|&m| m > 0).map(|m| m.saturating_sub(out.count));
+            if !options.respect_ignore
+                && index_reads
+                && let Some(answered) = search_index(&roots, &query, &options, stop, &run.index, &mut out)
+            {
+                (fd_roots, limited, fuzzy) = (answered.skipped, answered.limited, answered.fuzzy);
+            }
+            let left = options
+                .max_results
+                .filter(|&m| m > 0)
+                .map(|m| m.saturating_sub(out.count));
             if !fd_roots.is_empty() && !stop.load(Ordering::SeqCst) && left != Some(0) {
                 out.started("fd");
                 // fd doesn't read marks: it gets the rest of the query, and what it finds is checked.
                 let (fd_query, _) = fd_side(&query);
                 out.marks = marked.is_some();
-                let options = FindOptions { max_results: left, ..options };
+                let options = FindOptions {
+                    max_results: left,
+                    ..options
+                };
                 match search_fd(slot, &fd_roots, &fd_query, &options, &mut out) {
                     Ok(hit_limit) => limited |= hit_limit,
                     Err(message) => {
@@ -681,10 +793,18 @@ pub async fn find_files(
             (count, limited)
         };
         // What only this PC knows of (marks in the ledger: inside an archive, on a remote) joins what was found.
-        if let Some(marked) = marked.as_ref().filter(|_| marks_only && !run.stop.load(Ordering::SeqCst)) {
+        if let Some(marked) = marked
+            .as_ref()
+            .filter(|_| marks_only && !run.stop.load(Ordering::SeqCst))
+        {
             let seen = seen.into_inner().unwrap_or_else(|e| e.into_inner());
             let mut more: Vec<Entry> = marked.ledger_adds(&roots, &terms, &seen);
-            more.retain(|e| props.is_empty() || e.path.as_deref().is_some_and(|p| crate::media::matches(p, e.size, e.modified, &props)));
+            more.retain(|e| {
+                props.is_empty()
+                    || e.path
+                        .as_deref()
+                        .is_some_and(|p| crate::media::matches(p, e.size, e.modified, &props))
+            });
             let room = wanted.map_or(usize::MAX, |w| w.saturating_sub(count));
             limited |= more.len() > room;
             more.truncate(room);
@@ -693,7 +813,15 @@ pub async fn find_files(
                 tell(&on_event, FindEvent::Found(more));
             }
         }
-        tell(&on_event, FindEvent::Finished { count, elapsed: ms_since(started), limited, fuzzy });
+        tell(
+            &on_event,
+            FindEvent::Finished {
+                count,
+                elapsed: ms_since(started),
+                limited,
+                fuzzy,
+            },
+        );
         finds.finished(&lane, &run);
     });
     Ok(())
@@ -709,7 +837,15 @@ mod tests {
     use super::*;
 
     fn options() -> FindOptions {
-        FindOptions { hidden: false, respect_ignore: false, exclude: vec!["node_modules".into(), " ".into()], max_results: Some(100), fuzzy: false, rank: false, marks: false }
+        FindOptions {
+            hidden: false,
+            respect_ignore: false,
+            exclude: vec!["node_modules".into(), " ".into()],
+            max_results: Some(100),
+            fuzzy: false,
+            rank: false,
+            marks: false,
+        }
     }
 
     #[test]
@@ -728,18 +864,42 @@ mod tests {
         assert!(fd_args("  ", &roots, &options()).is_err());
 
         let args = fd_args("ext:pdf size:>1kb dm:7d", &roots, &options()).unwrap();
-        for flag in ["--glob", "--extension=pdf", "--size=+1025b", "--changed-within=604800s", "--type=file"] {
+        for flag in [
+            "--glob",
+            "--extension=pdf",
+            "--size=+1025b",
+            "--changed-within=604800s",
+            "--type=file",
+        ] {
             assert!(args.contains(&flag.into()), "{flag}");
         }
         assert!(args.ends_with(&["--".into(), "*".into(), r"C:\Users".into()]));
-        assert!(fd_args("report folder: dm:>1y", &roots, &options()).unwrap().contains(&"--type=directory".into()));
+        assert!(
+            fd_args("report folder: dm:>1y", &roots, &options())
+                .unwrap()
+                .contains(&"--type=directory".into())
+        );
         assert!(fd_args("size:huge", &roots, &options()).is_err());
 
         // A path term matches the full path, and the names in its last part, by regular expressions.
         let args = fd_args("src/lib util *.ts", &roots, &options()).unwrap();
-        assert!(args.contains(&"--full-path".into()) && !args.contains(&"--glob".into()) && !args.contains(&"--fixed-strings".into()));
-        assert!(args.ends_with(&[r"--and=util[^\\/]*$".into(), r"--and=(?:^|[\\/])[^\\/]*\.ts$".into(), "--".into(), r"src\\lib".into(), r"C:\Users".into()]));
-        assert!(fd_args(r"path:docs\*.md", &roots, &options()).unwrap().ends_with(&["--".into(), r"docs\\.*\.md".into(), r"C:\Users".into()]));
+        assert!(
+            args.contains(&"--full-path".into())
+                && !args.contains(&"--glob".into())
+                && !args.contains(&"--fixed-strings".into())
+        );
+        assert!(args.ends_with(&[
+            r"--and=util[^\\/]*$".into(),
+            r"--and=(?:^|[\\/])[^\\/]*\.ts$".into(),
+            "--".into(),
+            r"src\\lib".into(),
+            r"C:\Users".into()
+        ]));
+        assert!(fd_args(r"path:docs\*.md", &roots, &options()).unwrap().ends_with(&[
+            "--".into(),
+            r"docs\\.*\.md".into(),
+            r"C:\Users".into()
+        ]));
     }
 
     #[test]
@@ -749,7 +909,14 @@ mod tests {
             any_service_reads(&terms, &filters)
         };
         assert!(reads("budget 2026") && reads("*.pdf -draft"));
-        for query in ["ext:pdf", "report folder:", r"src\lib main", "src/lib", "path:docs", r"D:\photos"] {
+        for query in [
+            "ext:pdf",
+            "report folder:",
+            r"src\lib main",
+            "src/lib",
+            "path:docs",
+            r"D:\photos",
+        ] {
             assert!(!reads(query), "{query}");
         }
     }
@@ -774,7 +941,14 @@ mod tests {
     }
 
     fn line(path: &str, label: &str) -> Line {
-        Line { name: path.into(), marks: Marks { label: Some(label.into()), ..Marks::default() }, ..Line::default() }
+        Line {
+            name: path.into(),
+            marks: Marks {
+                label: Some(label.into()),
+                ..Marks::default()
+            },
+            ..Line::default()
+        }
     }
 
     #[test]
@@ -797,7 +971,10 @@ mod tests {
         let roots = vec![r"C:\".to_string()];
         let plain = index_request(&roots, "lacp", &options(), false);
         assert!(!plain.marks);
-        assert_eq!((plain.query.as_str(), plain.fuzzy, plain.rank, plain.max_results), ("lacp", false, false, Some(100)));
+        assert_eq!(
+            (plain.query.as_str(), plain.fuzzy, plain.rank, plain.max_results),
+            ("lacp", false, false, Some(100))
+        );
         assert!(index_request(&roots, "lacp", &options(), true).marks);
     }
 
@@ -812,26 +989,48 @@ mod tests {
         let mut out = Out::new(&channel, None);
         add_hits(hits, &mut out);
         out.flush();
-        
+
         events.lock().unwrap_or_else(|e| e.into_inner()).clone()
     }
 
     #[cfg(windows)]
     fn hit(path: &str, by: u8) -> shadui_index::proto::Hit {
-        shadui_index::proto::Hit { path: path.into(), dir: false, size: 1, modified: 0, attrs: 0, by }
+        shadui_index::proto::Hit {
+            path: path.into(),
+            dir: false,
+            size: 1,
+            modified: 0,
+            attrs: 0,
+            by,
+        }
     }
 
     #[cfg(windows)]
     #[test]
     fn a_batch_with_a_hit_by_comment_says_so_before_it_is_found_and_one_without_only_found() {
         use shadui_index::proto::{HIT_BY_COMMENT, HIT_BY_TAG};
-        let events = sent(vec![hit(r"C:\a\notes.txt", 0), hit(r"C:\a\bond0.conf", HIT_BY_COMMENT), hit(r"C:\a\x.md", HIT_BY_COMMENT | HIT_BY_TAG)]);
-        let [FindEvent::Marked(marked), FindEvent::Found(found)] = events.as_slice() else { panic!("{events:?}") };
-        assert_eq!(marked, &[(r"C:\a\bond0.conf".to_string(), HIT_BY_COMMENT), (r"C:\a\x.md".to_string(), HIT_BY_COMMENT | HIT_BY_TAG)]);
+        let events = sent(vec![
+            hit(r"C:\a\notes.txt", 0),
+            hit(r"C:\a\bond0.conf", HIT_BY_COMMENT),
+            hit(r"C:\a\x.md", HIT_BY_COMMENT | HIT_BY_TAG),
+        ]);
+        let [FindEvent::Marked(marked), FindEvent::Found(found)] = events.as_slice() else {
+            panic!("{events:?}")
+        };
+        assert_eq!(
+            marked,
+            &[
+                (r"C:\a\bond0.conf".to_string(), HIT_BY_COMMENT),
+                (r"C:\a\x.md".to_string(), HIT_BY_COMMENT | HIT_BY_TAG)
+            ]
+        );
         assert_eq!(found.len(), 3);
 
         let events = sent(vec![hit(r"C:\a\notes.txt", 0)]);
-        assert!(matches!(events.as_slice(), [FindEvent::Found(found)] if found.len() == 1), "{events:?}");
+        assert!(
+            matches!(events.as_slice(), [FindEvent::Found(found)] if found.len() == 1),
+            "{events:?}"
+        );
     }
 
     #[test]
@@ -840,15 +1039,30 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let (wanted, _) = Wanted::parse(&["label:red".to_string()]);
-        crate::marks::beside::change(&dir, &[("f7.txt".to_string(), Marks { label: Some("Red".into()), ..Marks::default() })], 1).unwrap_or_default();
+        crate::marks::beside::change(
+            &dir,
+            &[(
+                "f7.txt".to_string(),
+                Marks {
+                    label: Some("Red".into()),
+                    ..Marks::default()
+                },
+            )],
+            1,
+        )
+        .unwrap_or_default();
         let marked = MarkedBy::with(wanted, Vec::new());
-        let paths: Vec<String> = (0..200).map(|i| dir.join(format!("f{i}.txt")).to_string_lossy().into_owned()).collect();
+        let paths: Vec<String> = (0..200)
+            .map(|i| dir.join(format!("f{i}.txt")).to_string_lossy().into_owned())
+            .collect();
         std::thread::scope(|scope| {
             for chunk in paths.chunks(50) {
                 let marked = &marked;
-                scope.spawn(move || chunk.iter().for_each(|p| {
-                    let _ = marked.accepts(p);
-                }));
+                scope.spawn(move || {
+                    chunk.iter().for_each(|p| {
+                        let _ = marked.accepts(p);
+                    })
+                });
             }
         });
         assert_eq!(marked.sidecar_reads.load(Ordering::SeqCst), 1);
@@ -870,9 +1084,15 @@ mod tests {
         let roots = vec![r"Z:\gone".to_string()];
         let seen: HashSet<String> = [key_of(r"Z:\gone\seen.txt")].into();
         let paths = |found: Vec<Entry>| found.into_iter().filter_map(|e| e.path).collect::<Vec<_>>();
-        assert_eq!(paths(marked.ledger_adds(&roots, &[], &seen)), [r"Z:\gone\inside.zip\other.txt", r"Z:\gone\inside.zip\report.txt"]);
+        assert_eq!(
+            paths(marked.ledger_adds(&roots, &[], &seen)),
+            [r"Z:\gone\inside.zip\other.txt", r"Z:\gone\inside.zip\report.txt"]
+        );
         // With name terms the name must hold them.
-        assert_eq!(paths(marked.ledger_adds(&roots, &["report".to_string()], &seen)), [r"Z:\gone\inside.zip\report.txt"]);
+        assert_eq!(
+            paths(marked.ledger_adds(&roots, &["report".to_string()], &seen)),
+            [r"Z:\gone\inside.zip\report.txt"]
+        );
         assert!(marked.ledger_adds(&[r"Z:\nowhere".to_string()], &[], &seen).is_empty());
     }
 }

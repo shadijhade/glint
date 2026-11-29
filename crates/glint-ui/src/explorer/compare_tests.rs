@@ -1,8 +1,8 @@
 //! Tests of compare panes: the pure comparison, then the explorer with two panes on a fake disk: the answer for
 //! each pane, "diff only", and everything that makes them go away. Arabic names where a name is shown.
 
-use super::actions_tests::{harness, Harness};
-use super::compare::{compare_listings, DeepAnswer, DeepCore, DeepRequest};
+use super::actions_tests::{Harness, harness};
+use super::compare::{DeepAnswer, DeepCore, DeepRequest, compare_listings};
 use super::fake::*;
 use super::*;
 use crate::testing;
@@ -741,9 +741,11 @@ fn sync_deeper_copies_what_core_said_into_the_folders_it_goes_in_and_reads_both_
         Some(FileOp::CopyInto { items }) => assert_eq!(items.len(), 2),
         other => panic!("{other:?}"),
     }
-    assert!(operations(&h)
-        .iter()
-        .any(|n| matches!(n, OpNotice::Synced { count: 2, .. })));
+    assert!(
+        operations(&h)
+            .iter()
+            .any(|n| matches!(n, OpNotice::Synced { count: 2, .. }))
+    );
     assert!(
         h.listed(L) > listed.0 && h.listed(R) > listed.1,
         "both panes are read again"

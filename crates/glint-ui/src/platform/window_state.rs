@@ -523,37 +523,37 @@ pub fn set_thumb_buttons_hwnd(hwnd: windows::Win32::Foundation::HWND, back: bool
 
 mod imp {
     use super::{
-        clicked_button, folder_links, progress_value, system32, task_links, thumb_channel, LinkSpec, Placement,
-        ProgressState, Rect, RestorePlan, BUTTONS, FIRST_ID,
+        BUTTONS, FIRST_ID, LinkSpec, Placement, ProgressState, Rect, RestorePlan, clicked_button, folder_links,
+        progress_value, system32, task_links, thumb_channel,
     };
     use std::path::Path;
-    use windows::core::{w, Interface, BOOL, GUID, HSTRING, PCWSTR};
     use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, LRESULT, PROPERTYKEY, RECT, WPARAM};
     use windows::Win32::Graphics::Gdi::{
-        CreateBitmap, CreateCompatibleDC, CreateDIBSection, CreateFontW, DeleteDC, DeleteObject, DrawTextW,
-        EnumDisplayMonitors, GdiFlush, GetMonitorInfoW, GetTextFaceW, MonitorFromWindow, SelectObject, SetBkMode,
-        SetTextColor, ANTIALIASED_QUALITY, BITMAPINFO, BITMAPINFOHEADER, BI_RGB, CLIP_DEFAULT_PRECIS, DEFAULT_CHARSET,
-        DEFAULT_PITCH, DIB_RGB_COLORS, DT_CENTER, DT_NOPREFIX, DT_SINGLELINE, DT_VCENTER, FW_NORMAL, HDC, HGDIOBJ,
-        HMONITOR, MONITORINFO, MONITOR_DEFAULTTONEAREST, OUT_DEFAULT_PRECIS, TRANSPARENT,
+        ANTIALIASED_QUALITY, BI_RGB, BITMAPINFO, BITMAPINFOHEADER, CLIP_DEFAULT_PRECIS, CreateBitmap,
+        CreateCompatibleDC, CreateDIBSection, CreateFontW, DEFAULT_CHARSET, DEFAULT_PITCH, DIB_RGB_COLORS, DT_CENTER,
+        DT_NOPREFIX, DT_SINGLELINE, DT_VCENTER, DeleteDC, DeleteObject, DrawTextW, EnumDisplayMonitors, FW_NORMAL,
+        GdiFlush, GetMonitorInfoW, GetTextFaceW, HDC, HGDIOBJ, HMONITOR, MONITOR_DEFAULTTONEAREST, MONITORINFO,
+        MonitorFromWindow, OUT_DEFAULT_PRECIS, SelectObject, SetBkMode, SetTextColor, TRANSPARENT,
     };
     use windows::Win32::System::Com::StructuredStorage::PROPVARIANT;
-    use windows::Win32::System::Com::{CoCreateInstance, CLSCTX_INPROC_SERVER};
-    use windows::Win32::System::Registry::{RegGetValueW, HKEY_CURRENT_USER, RRF_RT_REG_DWORD};
+    use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance};
+    use windows::Win32::System::Registry::{HKEY_CURRENT_USER, RRF_RT_REG_DWORD, RegGetValueW};
     use windows::Win32::UI::HiDpi::GetDpiForWindow;
     use windows::Win32::UI::Shell::Common::{IObjectArray, IObjectCollection};
     use windows::Win32::UI::Shell::PropertiesSystem::IPropertyStore;
     use windows::Win32::UI::Shell::{
         DefSubclassProc, DestinationList, EnumerableObjectCollection, ICustomDestinationList, IShellLinkW,
-        ITaskbarList3, RemoveWindowSubclass, SetWindowSubclass, ShellLink, TaskbarList, TBPF_ERROR, TBPF_INDETERMINATE,
-        TBPF_NOPROGRESS, TBPF_NORMAL, TBPF_PAUSED, THBF_DISABLED, THBF_ENABLED, THB_FLAGS, THB_ICON, THB_TOOLTIP,
-        THUMBBUTTON,
+        ITaskbarList3, RemoveWindowSubclass, SetWindowSubclass, ShellLink, TBPF_ERROR, TBPF_INDETERMINATE,
+        TBPF_NOPROGRESS, TBPF_NORMAL, TBPF_PAUSED, THB_FLAGS, THB_ICON, THB_TOOLTIP, THBF_DISABLED, THBF_ENABLED,
+        THUMBBUTTON, TaskbarList,
     };
     use windows::Win32::UI::WindowsAndMessaging::{
-        CreateIconIndirect, DestroyIcon, GetWindowPlacement, GetWindowRect, IsWindowVisible, RegisterWindowMessageW,
-        SetWindowPlacement, SetWindowPos, ShowWindow, HICON, ICONINFO, SWP_NOACTIVATE, SWP_NOZORDER, SW_HIDE, SW_SHOW,
-        SW_SHOWMAXIMIZED, SW_SHOWMINIMIZED, SW_SHOWNORMAL, WINDOWPLACEMENT, WM_COMMAND, WM_NCDESTROY, WM_SETTINGCHANGE,
-        WPF_RESTORETOMAXIMIZED,
+        CreateIconIndirect, DestroyIcon, GetWindowPlacement, GetWindowRect, HICON, ICONINFO, IsWindowVisible,
+        RegisterWindowMessageW, SW_HIDE, SW_SHOW, SW_SHOWMAXIMIZED, SW_SHOWMINIMIZED, SW_SHOWNORMAL, SWP_NOACTIVATE,
+        SWP_NOZORDER, SetWindowPlacement, SetWindowPos, ShowWindow, WINDOWPLACEMENT, WM_COMMAND, WM_NCDESTROY,
+        WM_SETTINGCHANGE, WPF_RESTORETOMAXIMIZED,
     };
+    use windows::core::{BOOL, GUID, HSTRING, Interface, PCWSTR, w};
 
     /// MONITORINFO.dwFlags bit for the primary monitor (MONITORINFOF_PRIMARY, which the crate does not export).
     const MONITOR_PRIMARY: u32 = 1;
@@ -874,10 +874,9 @@ mod imp {
                             any = true;
                         }
                     }
-                    if any
-                        && let Ok(array) = places.cast::<IObjectArray>() {
-                            let _ = list.AppendCategory(w!("Folders"), &array);
-                        }
+                    if any && let Ok(array) = places.cast::<IObjectArray>() {
+                        let _ = list.AppendCategory(w!("Folders"), &array);
+                    }
                 }
                 list.CommitList().map_err(|e| e.message())
             }

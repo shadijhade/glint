@@ -48,7 +48,7 @@ use crate::{i18n, state, t, theme};
 use completion::{Ask, Look, Suggestion, Typed};
 use glint_model::entries::FileEntry;
 use glint_model::paths::{
-    crumbs, in_archive_path, is_gallery, is_recent, is_recycle_bin, is_remote_path, same_path, THIS_PC,
+    THIS_PC, crumbs, in_archive_path, is_gallery, is_recent, is_recycle_bin, is_remote_path, same_path,
 };
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -1127,7 +1127,12 @@ impl Render for AddressBar {
 
 impl AddressBar {
     /// The start of the bar's field: the crumbs, or the path being typed.
-    fn address_field(&mut self, t: &theme::Tokens, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+    fn address_field(
+        &mut self,
+        t: &theme::Tokens,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement + use<> {
         let seen = self.seen.clone();
         let editing = seen.editing && self.editing;
         let inner = if editing {
@@ -1175,7 +1180,12 @@ impl AddressBar {
     }
 
     /// The path being typed, with the suggestions under it.
-    fn edit_area(&mut self, t: &theme::Tokens, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+    fn edit_area(
+        &mut self,
+        t: &theme::Tokens,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement + use<> {
         let _ = window;
         let list = (!self.suggestions.is_empty()).then(|| self.suggestion_list(t, cx));
         div()
@@ -1439,11 +1449,7 @@ impl AddressBar {
             // Where each cell is laid out, before it was moved: clipped at the start edge (left in English,
             // right in Arabic) means it doesn't fit.
             let start_of = |cell: &Bounds<Pixels>| {
-                if rtl {
-                    cell.right() - shift
-                } else {
-                    cell.left() + shift
-                }
+                if rtl { cell.right() - shift } else { cell.left() + shift }
             };
             let outside = |cell: &Bounds<Pixels>| {
                 if rtl {
@@ -1596,11 +1602,7 @@ impl AddressBar {
                 .focus_visible(|s| s.opacity(1.).border_color(t.ring))
                 .hover(|s| {
                     let s = s.bg(t.accent);
-                    if copied {
-                        s
-                    } else {
-                        s.text_color(t.foreground)
-                    }
+                    if copied { s } else { s.text_color(t.foreground) }
                 })
                 .active(|s| s.bg(t.pressed))
                 .tooltip(tip(t!("Copy folder path (Ctrl+Shift+C)")))
@@ -1846,7 +1848,7 @@ fn crumb_takes_files(crumb: &CrumbView) -> bool {
 
 /// A folder or an archive as a sample entry, which the kinds' colors are taken from.
 fn sample(name: &str, dir: bool) -> FileEntry {
-    use glint_model::entries::{attr, with_details, RawEntry};
+    use glint_model::entries::{RawEntry, attr, with_details};
     with_details(
         RawEntry {
             name: name.to_string(),

@@ -112,15 +112,25 @@ fn parse_schema_leaf_page(page: &[u8], hdr_off: usize, out: &mut Vec<SqliteObjec
     if page.get(hdr_off).copied() != Some(0x0d) {
         return;
     }
-    let Some(cell_count) = u16_be(page, hdr_off + 3) else { return };
+    let Some(cell_count) = u16_be(page, hdr_off + 3) else {
+        return;
+    };
     let ptr_base = hdr_off + 8;
 
     for i in 0..(cell_count as usize).min(512) {
-        let Some(cell_off) = u16_be(page, ptr_base + i * 2).map(|v| v as usize) else { continue };
-        let Some((_, n1)) = read_varint(page, cell_off) else { continue };
-        let Some((_, n2)) = read_varint(page, cell_off + n1) else { continue };
+        let Some(cell_off) = u16_be(page, ptr_base + i * 2).map(|v| v as usize) else {
+            continue;
+        };
+        let Some((_, n1)) = read_varint(page, cell_off) else {
+            continue;
+        };
+        let Some((_, n2)) = read_varint(page, cell_off + n1) else {
+            continue;
+        };
         let rec_off = cell_off + n1 + n2;
-        let Some((hdr_len, nh)) = read_varint(page, rec_off) else { continue };
+        let Some((hdr_len, nh)) = read_varint(page, rec_off) else {
+            continue;
+        };
         let hdr_end = rec_off.saturating_add(hdr_len as usize);
         if hdr_end > page.len() {
             continue;
@@ -181,14 +191,24 @@ pub fn parse_sqlite_file(path: &str) -> Result<SqliteInfo, String> {
     let start = Instant::now();
     let mut file = File::open(path).map_err(crate::fsx::file_error)?;
     let mut hdr = [0u8; 100];
-    file.read_exact(&mut hdr).map_err(|_| "Not a valid SQLite 3 database".to_string())?;
+    file.read_exact(&mut hdr)
+        .map_err(|_| "Not a valid SQLite 3 database".to_string())?;
     if &hdr[0..16] != b"SQLite format 3\0" {
         return Err("Missing SQLite 3 header signature".into());
     }
 
     let raw_page_size = u16_be(&hdr, 16).unwrap_or(4096);
-    let page_size = if raw_page_size == 1 { 65536 } else { (raw_page_size as u32).clamp(512, 65536) };
-    let journal_mode = if hdr[18] == 2 { "WAL (Write-Ahead Log)" } else { "Rollback Journal" }.to_string();
+    let page_size = if raw_page_size == 1 {
+        65536
+    } else {
+        (raw_page_size as u32).clamp(512, 65536)
+    };
+    let journal_mode = if hdr[18] == 2 {
+        "WAL (Write-Ahead Log)"
+    } else {
+        "Rollback Journal"
+    }
+    .to_string();
     let page_count = u32_be(&hdr, 28).unwrap_or(0);
     let freelist_pages = u32_be(&hdr, 36).unwrap_or(0);
     let encoding = match u32_be(&hdr, 56).unwrap_or(1) {
@@ -201,7 +221,12 @@ pub fn parse_sqlite_file(path: &str) -> Result<SqliteInfo, String> {
     let application_id = u32_be(&hdr, 68).unwrap_or(0);
     let ver_num = u32_be(&hdr, 96).unwrap_or(0);
     let sqlite_version = if ver_num > 0 {
-        format!("{}.{}.{}", ver_num / 1_000_000, (ver_num / 1_000) % 1000, ver_num % 1000)
+        format!(
+            "{}.{}.{}",
+            ver_num / 1_000_000,
+            (ver_num / 1_000) % 1000,
+            ver_num % 1000
+        )
     } else {
         "3.x".into()
     };
@@ -222,9 +247,10 @@ pub fn parse_sqlite_file(path: &str) -> Result<SqliteInfo, String> {
                 let mut child_pages = Vec::new();
                 for i in 0..cell_count.min(64) {
                     if let Some(off) = u16_be(&page1, 112 + i * 2)
-                        && let Some(pg) = u32_be(&page1, off as usize) {
-                            child_pages.push(pg);
-                        }
+                        && let Some(pg) = u32_be(&page1, off as usize)
+                    {
+                        child_pages.push(pg);
+                    }
                 }
                 if right_child > 1 {
                     child_pages.push(right_child);
@@ -236,9 +262,10 @@ pub fn parse_sqlite_file(path: &str) -> Result<SqliteInfo, String> {
                     }
                     let offset = (pg as u64 - 1) * (page_size as u64);
                     if file.seek(SeekFrom::Start(offset)).is_ok()
-                        && let Ok(rn) = file.read(&mut buf) {
-                            parse_schema_leaf_page(&buf[..rn], 0, &mut objects);
-                        }
+                        && let Ok(rn) = file.read(&mut buf)
+                    {
+                        parse_schema_leaf_page(&buf[..rn], 0, &mut objects);
+                    }
                 }
             }
             _ => {}
@@ -323,7 +350,9 @@ pub fn parse_tabular_file(path: &str, max_bytes: usize) -> Result<TablePreview, 
     let limit = max_bytes.clamp(16 * 1024, 1024 * 1024);
     let file = File::open(path).map_err(crate::fsx::file_error)?;
     let mut bytes = Vec::new();
-    file.take(limit as u64 + 1).read_to_end(&mut bytes).map_err(|e| e.to_string())?;
+    file.take(limit as u64 + 1)
+        .read_to_end(&mut bytes)
+        .map_err(|e| e.to_string())?;
     let truncated = bytes.len() > limit;
     bytes.truncate(limit);
 
@@ -406,7 +435,11 @@ pub fn parse_tabular_file(path: &str, max_bytes: usize) -> Result<TablePreview, 
 
     let raw_headers = parse_dsv_line(first, delim);
     let col_count = raw_headers.len().clamp(1, 64);
-    let body_lines = if truncated && lines.len() > 2 { &lines[1..lines.len() - 1] } else { &lines[1..] };
+    let body_lines = if truncated && lines.len() > 2 {
+        &lines[1..lines.len() - 1]
+    } else {
+        &lines[1..]
+    };
     let rows: Vec<Vec<String>> = body_lines
         .iter()
         .take(400)
@@ -422,7 +455,11 @@ pub fn parse_tabular_file(path: &str, max_bytes: usize) -> Result<TablePreview, 
         .take(col_count)
         .enumerate()
         .map(|(i, name)| TableColumn {
-            name: if name.is_empty() { format!("col_{}", i + 1) } else { name },
+            name: if name.is_empty() {
+                format!("col_{}", i + 1)
+            } else {
+                name
+            },
             kind: infer_column_kind(&rows, i),
         })
         .collect();

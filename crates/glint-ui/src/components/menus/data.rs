@@ -50,8 +50,14 @@ impl MenuData {
         self.marks = row_facts::try_shared(cx)
             .map(|facts| facts.read(cx).marks_among(paths))
             .unwrap_or_default();
-        self.tags = self.marks.iter().map(|(path, marks)| (path.clone(), marks.tags.clone())).collect();
-        self.labels = crate::state::try_settings(cx).map(|s| s.labels.clone()).unwrap_or_default();
+        self.tags = self
+            .marks
+            .iter()
+            .map(|(path, marks)| (path.clone(), marks.tags.clone()))
+            .collect();
+        self.labels = crate::state::try_settings(cx)
+            .map(|s| s.labels.clone())
+            .unwrap_or_default();
     }
 }
 

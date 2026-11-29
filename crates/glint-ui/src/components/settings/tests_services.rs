@@ -324,8 +324,8 @@ fn about_copies_diagnostics_and_closes_itself_for_the_shortcuts_sheet(cx: &mut T
 
 #[gpui_kit::test]
 fn the_icons_settings_draws_are_in_the_embedded_assets(_cx: &mut TestAppContext) {
-    use gpui_kit::assets::AllAssets;
     use gpui_kit::AssetSource as _;
+    use gpui_kit::assets::AllAssets;
     for name in [
         IconName::Archive,
         IconName::Binary,

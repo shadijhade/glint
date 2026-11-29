@@ -141,11 +141,7 @@ pub(super) fn paint_pin(
 impl Colors {
     /// The badge's color: the pin's, or the selection's.
     fn selected_or(&self, selected: bool) -> Hsla {
-        if selected {
-            self.selected
-        } else {
-            self.pin
-        }
+        if selected { self.selected } else { self.pin }
     }
 }
 
@@ -219,8 +215,7 @@ pub(super) fn paint_arcs(window: &mut Window, bounds: Bounds<Pixels>, cam: &MapC
             break;
         }
     }
-    if any
-        && let Ok(path) = pb.build() {
-            window.paint_path(path, color);
-        }
+    if any && let Ok(path) = pb.build() {
+        window.paint_path(path, color);
+    }
 }

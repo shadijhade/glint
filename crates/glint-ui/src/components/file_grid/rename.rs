@@ -11,10 +11,10 @@
 //! the grid reflows), but the box and its text stay, and each frame's tile for the item draws the same box.
 
 use super::tile::Handler;
-use super::{keys, FileGrid};
+use super::{FileGrid, keys};
 use crate::actions::{OpenInNewTab, OpenItem, Properties, Rename};
 use crate::components::file_list::{
-    ensure_rename_keys_bound, selection_end, RenameNext, RenamePrevious, RENAME_CONTEXT,
+    RENAME_CONTEXT, RenameNext, RenamePrevious, ensure_rename_keys_bound, selection_end,
 };
 use crate::kit::prelude::*;
 use crate::kit::{Textarea, TextareaState};

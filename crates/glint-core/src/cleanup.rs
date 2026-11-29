@@ -50,33 +50,139 @@ struct Rule {
 }
 
 const RULES: &[Rule] = &[
-    Rule { names: &["node_modules", ".next", ".nuxt", ".svelte-kit", ".turbo", ".parcel-cache", ".angular", ".expo"], marker: Marker::Beside(&["package.json"]), what: "Node.js packages and builds" },
-    Rule { names: &["target"], marker: Marker::Beside(&["Cargo.toml"]), what: "Rust builds" },
-    Rule { names: &["target"], marker: Marker::Beside(&["pom.xml", "build.sbt"]), what: "Maven and sbt builds" },
-    Rule { names: &[".gradle", "build"], marker: Marker::Beside(&["build.gradle", "build.gradle.kts", "settings.gradle", "settings.gradle.kts"]), what: "Gradle builds" },
-    Rule { names: &[".cxx", ".externalNativeBuild"], marker: Marker::Beside(&["build.gradle", "build.gradle.kts"]), what: "Android native builds" },
+    Rule {
+        names: &[
+            "node_modules",
+            ".next",
+            ".nuxt",
+            ".svelte-kit",
+            ".turbo",
+            ".parcel-cache",
+            ".angular",
+            ".expo",
+        ],
+        marker: Marker::Beside(&["package.json"]),
+        what: "Node.js packages and builds",
+    },
+    Rule {
+        names: &["target"],
+        marker: Marker::Beside(&["Cargo.toml"]),
+        what: "Rust builds",
+    },
+    Rule {
+        names: &["target"],
+        marker: Marker::Beside(&["pom.xml", "build.sbt"]),
+        what: "Maven and sbt builds",
+    },
+    Rule {
+        names: &[".gradle", "build"],
+        marker: Marker::Beside(&[
+            "build.gradle",
+            "build.gradle.kts",
+            "settings.gradle",
+            "settings.gradle.kts",
+        ]),
+        what: "Gradle builds",
+    },
+    Rule {
+        names: &[".cxx", ".externalNativeBuild"],
+        marker: Marker::Beside(&["build.gradle", "build.gradle.kts"]),
+        what: "Android native builds",
+    },
     // Before .NET's: a Unity project has .csproj files beside its Obj too.
-    Rule { names: &["Library", "Temp", "Obj", "Logs", "MemoryCaptures"], marker: Marker::BesideDirs(&["Assets", "ProjectSettings"]), what: "Unity caches" },
-    Rule { names: &["bin", "obj"], marker: Marker::BesideExt(&["csproj", "fsproj", "vbproj"]), what: ".NET builds" },
-    Rule { names: &[".venv", "venv"], marker: Marker::Inside(&["pyvenv.cfg"]), what: "Python virtual environments" },
-    Rule { names: &["__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache", ".hypothesis", ".nox", ".ipynb_checkpoints"], marker: Marker::Anywhere, what: "Python and Jupyter caches" },
-    Rule { names: &[".tox"], marker: Marker::Beside(&["tox.ini", "pyproject.toml", "setup.cfg"]), what: "Python and Jupyter caches" },
-    Rule { names: &["Binaries", "Intermediate", "Saved", "DerivedDataCache"], marker: Marker::BesideExt(&["uproject"]), what: "Unreal Engine caches" },
-    Rule { names: &["build", "out", "cmake-build-debug", "cmake-build-release"], marker: Marker::Inside(&["CMakeCache.txt"]), what: "CMake builds" },
-    Rule { names: &[".terraform"], marker: Marker::BesideExt(&["tf"]), what: "Terraform providers" },
-    Rule { names: &[".dart_tool", "build"], marker: Marker::Beside(&["pubspec.yaml"]), what: "Dart and Flutter builds" },
-    Rule { names: &[".build", ".swiftpm"], marker: Marker::Beside(&["Package.swift"]), what: "Swift builds" },
-    Rule { names: &["_build", ".elixir_ls"], marker: Marker::Beside(&["mix.exs"]), what: "Elixir builds" },
-    Rule { names: &[".stack-work"], marker: Marker::Beside(&["stack.yaml"]), what: "Haskell Stack builds" },
-    Rule { names: &[".zig-cache", "zig-cache", "zig-out"], marker: Marker::Beside(&["build.zig"]), what: "Zig caches and builds" },
-    Rule { names: &[".godot"], marker: Marker::Beside(&["project.godot"]), what: "Godot caches" },
-    Rule { names: &["elm-stuff"], marker: Marker::Beside(&["elm.json"]), what: "Elm packages" },
+    Rule {
+        names: &["Library", "Temp", "Obj", "Logs", "MemoryCaptures"],
+        marker: Marker::BesideDirs(&["Assets", "ProjectSettings"]),
+        what: "Unity caches",
+    },
+    Rule {
+        names: &["bin", "obj"],
+        marker: Marker::BesideExt(&["csproj", "fsproj", "vbproj"]),
+        what: ".NET builds",
+    },
+    Rule {
+        names: &[".venv", "venv"],
+        marker: Marker::Inside(&["pyvenv.cfg"]),
+        what: "Python virtual environments",
+    },
+    Rule {
+        names: &[
+            "__pycache__",
+            ".pytest_cache",
+            ".mypy_cache",
+            ".ruff_cache",
+            ".hypothesis",
+            ".nox",
+            ".ipynb_checkpoints",
+        ],
+        marker: Marker::Anywhere,
+        what: "Python and Jupyter caches",
+    },
+    Rule {
+        names: &[".tox"],
+        marker: Marker::Beside(&["tox.ini", "pyproject.toml", "setup.cfg"]),
+        what: "Python and Jupyter caches",
+    },
+    Rule {
+        names: &["Binaries", "Intermediate", "Saved", "DerivedDataCache"],
+        marker: Marker::BesideExt(&["uproject"]),
+        what: "Unreal Engine caches",
+    },
+    Rule {
+        names: &["build", "out", "cmake-build-debug", "cmake-build-release"],
+        marker: Marker::Inside(&["CMakeCache.txt"]),
+        what: "CMake builds",
+    },
+    Rule {
+        names: &[".terraform"],
+        marker: Marker::BesideExt(&["tf"]),
+        what: "Terraform providers",
+    },
+    Rule {
+        names: &[".dart_tool", "build"],
+        marker: Marker::Beside(&["pubspec.yaml"]),
+        what: "Dart and Flutter builds",
+    },
+    Rule {
+        names: &[".build", ".swiftpm"],
+        marker: Marker::Beside(&["Package.swift"]),
+        what: "Swift builds",
+    },
+    Rule {
+        names: &["_build", ".elixir_ls"],
+        marker: Marker::Beside(&["mix.exs"]),
+        what: "Elixir builds",
+    },
+    Rule {
+        names: &[".stack-work"],
+        marker: Marker::Beside(&["stack.yaml"]),
+        what: "Haskell Stack builds",
+    },
+    Rule {
+        names: &[".zig-cache", "zig-cache", "zig-out"],
+        marker: Marker::Beside(&["build.zig"]),
+        what: "Zig caches and builds",
+    },
+    Rule {
+        names: &[".godot"],
+        marker: Marker::Beside(&["project.godot"]),
+        what: "Godot caches",
+    },
+    Rule {
+        names: &["elm-stuff"],
+        marker: Marker::Beside(&["elm.json"]),
+        what: "Elm packages",
+    },
 ];
 
 /// Every folder name a rule looks for, each once.
 fn names() -> Vec<&'static str> {
     let mut seen = HashSet::new();
-    RULES.iter().flat_map(|r| r.names.iter().copied()).filter(|n| seen.insert(n.to_ascii_lowercase())).collect()
+    RULES
+        .iter()
+        .flat_map(|r| r.names.iter().copied())
+        .filter(|n| seen.insert(n.to_ascii_lowercase()))
+        .collect()
 }
 
 /// Whether `marker` holds for the folder `dir` (named for a rule): the files beside or in it.
@@ -88,7 +194,12 @@ fn holds(marker: Marker, dir: &Path) -> bool {
         Marker::Inside(files) => files.iter().any(|f| dir.join(f).is_file()),
         Marker::BesideDirs(dirs) => parent.is_some_and(|p| dirs.iter().all(|d| p.join(d).is_dir())),
         Marker::BesideExt(exts) => parent.and_then(|p| std::fs::read_dir(p).ok()).is_some_and(|entries| {
-            entries.flatten().any(|e| e.path().extension().is_some_and(|x| exts.iter().any(|ext| x.eq_ignore_ascii_case(ext))) && e.file_type().is_ok_and(|t| t.is_file()))
+            entries.flatten().any(|e| {
+                e.path()
+                    .extension()
+                    .is_some_and(|x| exts.iter().any(|ext| x.eq_ignore_ascii_case(ext)))
+                    && e.file_type().is_ok_and(|t| t.is_file())
+            })
         }),
     }
 }
@@ -96,7 +207,9 @@ fn holds(marker: Marker, dir: &Path) -> bool {
 /// The rule a folder at `path` falls under, if any: its name, then what's beside it.
 fn rule_for(path: &Path) -> Option<&'static Rule> {
     let name = path.file_name()?.to_string_lossy();
-    RULES.iter().find(|r| r.names.iter().any(|n| n.eq_ignore_ascii_case(&name)) && holds(r.marker, path))
+    RULES
+        .iter()
+        .find(|r| r.names.iter().any(|n| n.eq_ignore_ascii_case(&name)) && holds(r.marker, path))
 }
 
 /// A name programs give what they leave behind.
@@ -125,10 +238,14 @@ impl Name {
     /// Whether a lowercase name is one.
     fn fits(self, name: &str) -> bool {
         match self {
-            Name::Ext(ext) => name.len() > ext.len() + 1 && name.ends_with(ext) && name.as_bytes()[name.len() - ext.len() - 1] == b'.',
+            Name::Ext(ext) => {
+                name.len() > ext.len() + 1 && name.ends_with(ext) && name.as_bytes()[name.len() - ext.len() - 1] == b'.'
+            }
             Name::Prefix(start) => name.len() > start.len() && name.starts_with(start),
             Name::Exact(exact) => name == exact,
-            Name::Around(start, end) => name.len() > start.len() + end.len() && name.starts_with(start) && name.ends_with(end),
+            Name::Around(start, end) => {
+                name.len() > start.len() + end.len() && name.starts_with(start) && name.ends_with(end)
+            }
         }
     }
 }
@@ -203,7 +320,13 @@ pub struct Found {
 
 impl Found {
     fn new(path: String, size: u64, date: i64, kind: &str) -> Found {
-        Found { path, size, date, kind: kind.to_string(), ..Default::default() }
+        Found {
+            path,
+            size,
+            date,
+            kind: kind.to_string(),
+            ..Default::default()
+        }
     }
 }
 
@@ -234,7 +357,12 @@ struct Engines {
 
 impl Engines {
     fn name(&self) -> String {
-        [(self.index, "index"), (self.fd, "fd"), (self.pdu, "pdu")].iter().filter(|(on, _)| *on).map(|(_, name)| *name).collect::<Vec<_>>().join(" + ")
+        [(self.index, "index"), (self.fd, "fd"), (self.pdu, "pdu")]
+            .iter()
+            .filter(|(on, _)| *on)
+            .map(|(_, name)| *name)
+            .collect::<Vec<_>>()
+            .join(" + ")
     }
 }
 
@@ -248,19 +376,36 @@ fn report(mut items: Vec<Found>, by_path: bool, engines: Engines, held: usize, s
     let more = items.len().saturating_sub(MAX_LISTED);
     items.truncate(MAX_LISTED);
     let total = items.iter().map(|f| f.size).sum();
-    Report { items, total, engine: engines.name(), elapsed: ms_since(started), more, held }
+    Report {
+        items,
+        total,
+        engine: engines.name(),
+        elapsed: ms_since(started),
+        more,
+        held,
+    }
 }
 
 /// Folders never looked into, wherever they are.
 const OFF_LIMITS: &[&str] = &["$Recycle.Bin", "System Volume Information"];
 
 /// Windows' own folder, lowercase: `c:\windows`.
-static WINDOWS: LazyLock<String> = LazyLock::new(|| std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".into()).trim_end_matches('\\').to_lowercase());
+static WINDOWS: LazyLock<String> = LazyLock::new(|| {
+    std::env::var("SystemRoot")
+        .unwrap_or_else(|_| r"C:\Windows".into())
+        .trim_end_matches('\\')
+        .to_lowercase()
+});
 
 /// Whether `path` is where Clean up never looks: Windows' own folder, or one of [`OFF_LIMITS`].
 fn off_limits(path: &str) -> bool {
     let lower = path.to_lowercase();
-    lower.strip_prefix(WINDOWS.as_str()).is_some_and(|rest| rest.is_empty() || rest.starts_with('\\')) || lower.split('\\').any(|part| OFF_LIMITS.iter().any(|o| part.eq_ignore_ascii_case(o)))
+    lower
+        .strip_prefix(WINDOWS.as_str())
+        .is_some_and(|rest| rest.is_empty() || rest.starts_with('\\'))
+        || lower
+            .split('\\')
+            .any(|part| OFF_LIMITS.iter().any(|o| part.eq_ignore_ascii_case(o)))
 }
 
 /// A folder as [`below`] takes it: lowercase, without a trailing `\` unless it's a drive's (`c:\`).
@@ -279,7 +424,10 @@ fn below(top: &str, path: &str) -> bool {
 }
 
 fn ms_of(meta: &std::fs::Metadata) -> i64 {
-    meta.modified().ok().and_then(|t| t.duration_since(UNIX_EPOCH).ok()).map_or(0, |d| d.as_millis() as i64)
+    meta.modified()
+        .ok()
+        .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+        .map_or(0, |d| d.as_millis() as i64)
 }
 
 /// A file's size, date and attributes, for what fd found.
@@ -316,7 +464,11 @@ static RUNS: LazyLock<Mutex<HashMap<String, Run>>> = LazyLock::new(Default::defa
 
 fn start(lane: &str) -> Run {
     let run = Run::default();
-    if let Some(old) = RUNS.lock().unwrap_or_else(|e| e.into_inner()).insert(lane.to_string(), run.clone()) {
+    if let Some(old) = RUNS
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .insert(lane.to_string(), run.clone())
+    {
         old.stop.store(true, Ordering::SeqCst);
         old.child.kill();
     }
@@ -334,7 +486,14 @@ pub fn cancel_cleanup(lane: String) {
 /// can't answer for (for fd), or None when the service isn't this version (an older one reads
 /// "folder:" as part of a name) or answers for none of it.
 #[cfg(windows)]
-fn index_search(root: &str, queries: &[String], hidden: bool, skip: &[&str], stop: &AtomicBool, mut each: impl FnMut(shadui_index::proto::Hit)) -> Option<Vec<String>> {
+fn index_search(
+    root: &str,
+    queries: &[String],
+    hidden: bool,
+    skip: &[&str],
+    stop: &AtomicBool,
+    mut each: impl FnMut(shadui_index::proto::Hit),
+) -> Option<Vec<String>> {
     use shadui_index::client::{self, Event};
     if !crate::find::same_service() {
         return None;
@@ -345,7 +504,17 @@ fn index_search(root: &str, queries: &[String], hidden: bool, skip: &[&str], sto
         if stop.load(Ordering::Relaxed) {
             return None;
         }
-        let request = shadui_index::proto::SearchRequest { query: query.clone(), roots: vec![root.to_string()], hidden, exclude: exclude.clone(), max_results: None, fuzzy: false, rank: false, marks: false, count_only: false };
+        let request = shadui_index::proto::SearchRequest {
+            query: query.clone(),
+            roots: vec![root.to_string()],
+            hidden,
+            exclude: exclude.clone(),
+            max_results: None,
+            fuzzy: false,
+            rank: false,
+            marks: false,
+            count_only: false,
+        };
         let mut answered = false;
         let ran = client::search(&request, |event| {
             match event {
@@ -367,24 +536,47 @@ fn index_search(root: &str, queries: &[String], hidden: bool, skip: &[&str], sto
 }
 
 #[cfg(not(windows))]
-fn index_search(_: &str, _: &[String], _: bool, _: &[&str], _: &AtomicBool, _: impl FnMut(shadui_index::proto::Hit)) -> Option<Vec<String>> {
+fn index_search(
+    _: &str,
+    _: &[String],
+    _: bool,
+    _: &[&str],
+    _: &AtomicBool,
+    _: impl FnMut(shadui_index::proto::Hit),
+) -> Option<Vec<String>> {
     None
 }
 
 /// What fd prints for `flags` (and `pattern`) below `roots`, in one run, not looking into
 /// [`OFF_LIMITS`] or folders named as in `skip`.
-fn fd_paths(flags: &[&str], pattern: Option<&str>, roots: &[String], skip: &[&str], run: &Run) -> Result<Vec<String>, String> {
+fn fd_paths(
+    flags: &[&str],
+    pattern: Option<&str>,
+    roots: &[String],
+    skip: &[&str],
+    run: &Run,
+) -> Result<Vec<String>, String> {
     let mut command = crate::proc::tool("fd")?;
-    command.args(["--color=never", "--absolute-path", "--no-ignore"]).args(flags);
+    command
+        .args(["--color=never", "--absolute-path", "--no-ignore"])
+        .args(flags);
     for name in OFF_LIMITS.iter().chain(skip) {
         // As NTFS and FAT spell it: $Recycle.Bin, $RECYCLE.BIN.
-        command.arg(format!("--exclude={name}")).arg(format!("--exclude={}", name.to_uppercase()));
+        command
+            .arg(format!("--exclude={name}"))
+            .arg(format!("--exclude={}", name.to_uppercase()));
     }
     match pattern {
         Some(pattern) => command.arg("--").arg(pattern).args(roots),
-        None => roots.iter().fold(&mut command, |c, root| c.arg("--search-path").arg(root)),
+        None => roots
+            .iter()
+            .fold(&mut command, |c, root| c.arg("--search-path").arg(root)),
     };
-    command.env_remove("MSYSTEM").stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null());
+    command
+        .env_remove("MSYSTEM")
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null());
     let mut child = crate::proc::spawn_tool(&mut command).map_err(|e| format!("Failed to start fd: {e}"))?;
     let stdout = child.stdout.take().ok_or("Failed to open fd's output")?;
     let pid = run.child.replace(child);
@@ -416,7 +608,11 @@ fn sizes(paths: &[String], run: &Run) -> Result<HashMap<String, u64>, String> {
         run.stopped()?;
         let tree = crate::sizes::parse_tree(&json)?;
         // Several paths are children of a "(total)", each by its path as asked; one is the tree itself.
-        let nodes = if tree.name == "(total)" && chunk.len() > 1 { tree.children } else { vec![tree] };
+        let nodes = if tree.name == "(total)" && chunk.len() > 1 {
+            tree.children
+        } else {
+            vec![tree]
+        };
         for node in nodes {
             sizes.insert(node.name.to_lowercase(), node.size);
         }
@@ -439,7 +635,10 @@ fn keep_junk(mut candidates: Vec<Candidate>) -> Vec<(Candidate, &'static str)> {
     let mut kept = Vec::new();
     for candidate in candidates {
         let lower = candidate.path.to_lowercase();
-        let inside = Path::new(&lower).ancestors().skip(1).any(|a| taken.contains(a.to_string_lossy().as_ref()));
+        let inside = Path::new(&lower)
+            .ancestors()
+            .skip(1)
+            .any(|a| taken.contains(a.to_string_lossy().as_ref()));
         // A link (a worktree's node_modules, a junction to the main checkout's) frees nothing, and
         // what it points at is found on its own.
         if inside || std::fs::symlink_metadata(&candidate.path).is_ok_and(|m| m.file_type().is_symlink()) {
@@ -462,7 +661,9 @@ const WALK_LIMIT: usize = 50_000;
 /// be read, so a big project is never taken for one left alone.
 fn last_changed(project: &Path, skip: &HashSet<String>, stop: &AtomicBool) -> i64 {
     let Ok(top) = std::fs::metadata(project) else { return 0 };
-    let now = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_millis() as i64);
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |d| d.as_millis() as i64);
     let mut newest = ms_of(&top);
     let mut pending = vec![project.to_path_buf()];
     let mut seen = 0;
@@ -479,7 +680,9 @@ fn last_changed(project: &Path, skip: &HashSet<String>, stop: &AtomicBool) -> i6
             }
             if kind.is_dir() {
                 let path = entry.path();
-                if entry.file_name().eq_ignore_ascii_case(".git") || skip.contains(&path.to_string_lossy().to_lowercase()) {
+                if entry.file_name().eq_ignore_ascii_case(".git")
+                    || skip.contains(&path.to_string_lossy().to_lowercase())
+                {
                     continue;
                 }
                 pending.push(path);
@@ -499,13 +702,18 @@ fn last_changed(project: &Path, skip: &HashSet<String>, stop: &AtomicBool) -> i6
 fn projects_changed(projects: &[PathBuf], skip: &HashSet<String>, stop: &AtomicBool) -> Vec<i64> {
     let next = AtomicUsize::new(0);
     let dates: Vec<AtomicI64> = projects.iter().map(|_| AtomicI64::new(0)).collect();
-    let workers = std::thread::available_parallelism().map_or(4, |n| n.get()).clamp(2, 8).min(projects.len());
+    let workers = std::thread::available_parallelism()
+        .map_or(4, |n| n.get())
+        .clamp(2, 8)
+        .min(projects.len());
     std::thread::scope(|scope| {
         for _ in 0..workers {
-            scope.spawn(|| loop {
-                let at = next.fetch_add(1, Ordering::Relaxed);
-                let Some(project) = projects.get(at) else { break };
-                dates[at].store(last_changed(project, skip, stop), Ordering::Relaxed);
+            scope.spawn(|| {
+                loop {
+                    let at = next.fetch_add(1, Ordering::Relaxed);
+                    let Some(project) = projects.get(at) else { break };
+                    dates[at].store(last_changed(project, skip, stop), Ordering::Relaxed);
+                }
             });
         }
     });
@@ -520,8 +728,26 @@ fn find_junk(root: &str, run: &Run, use_index: bool) -> Result<Report, String> {
     let mut candidates = Vec::new();
     let queries: Vec<String> = names.iter().map(|name| format!("folder: \"{name}*\"")).collect();
     // A whole-name glob finds "build*" too: the exact name is kept.
-    let named = |hit: &shadui_index::proto::Hit| hit.dir && hit.path.rsplit('\\').next().is_some_and(|n| names.iter().any(|name| n.eq_ignore_ascii_case(name)));
-    let indexed = if use_index { index_search(root, &queries, true, &[], &run.stop, |hit| if named(&hit) { candidates.push(Candidate { path: hit.path, size: Some(hit.size) }) }) } else { None };
+    let named = |hit: &shadui_index::proto::Hit| {
+        hit.dir
+            && hit
+                .path
+                .rsplit('\\')
+                .next()
+                .is_some_and(|n| names.iter().any(|name| n.eq_ignore_ascii_case(name)))
+    };
+    let indexed = if use_index {
+        index_search(root, &queries, true, &[], &run.stop, |hit| {
+            if named(&hit) {
+                candidates.push(Candidate {
+                    path: hit.path,
+                    size: Some(hit.size),
+                })
+            }
+        })
+    } else {
+        None
+    };
     run.stopped()?;
     engines.index = indexed.is_some();
     let mut roots = indexed.unwrap_or_else(|| vec![root.to_string()]);
@@ -529,15 +755,33 @@ fn find_junk(root: &str, run: &Run, use_index: bool) -> Result<Report, String> {
     let pattern = format!("{{{}}}", names.join(","));
     while !roots.is_empty() {
         // Not going into what it finds: what's inside junk is junk too.
-        let found = fd_paths(&["--hidden", "--ignore-case", "--type=directory", "--prune", "--glob"], Some(&pattern), &roots, &[], run)?;
+        let found = fd_paths(
+            &["--hidden", "--ignore-case", "--type=directory", "--prune", "--glob"],
+            Some(&pattern),
+            &roots,
+            &[],
+            run,
+        )?;
         // A folder that only has junk's name (a "build" of one's own) is looked into next.
-        roots = found.iter().filter(|path| rule_for(Path::new(path)).is_none()).cloned().collect();
+        roots = found
+            .iter()
+            .filter(|path| rule_for(Path::new(path)).is_none())
+            .cloned()
+            .collect();
         candidates.extend(found.into_iter().map(|path| Candidate { path, size: None }));
     }
     let kept = keep_junk(candidates);
-    let to_measure: Vec<String> = kept.iter().filter(|(c, _)| c.size.is_none()).map(|(c, _)| c.path.clone()).collect();
+    let to_measure: Vec<String> = kept
+        .iter()
+        .filter(|(c, _)| c.size.is_none())
+        .map(|(c, _)| c.path.clone())
+        .collect();
     engines.pdu = !to_measure.is_empty();
-    let measured = if to_measure.is_empty() { HashMap::new() } else { sizes(&to_measure, run)? };
+    let measured = if to_measure.is_empty() {
+        HashMap::new()
+    } else {
+        sizes(&to_measure, run)?
+    };
     // Each project once (its node_modules and .next share one), dated by what's in it.
     let skip: HashSet<String> = kept.iter().map(|(c, _)| c.path.to_lowercase()).collect();
     let project_of = |path: &str| Path::new(path).parent().map(Path::to_path_buf);
@@ -546,12 +790,21 @@ fn find_junk(root: &str, run: &Run, use_index: bool) -> Result<Report, String> {
     projects.dedup_by(|a, b| a.to_string_lossy().eq_ignore_ascii_case(&b.to_string_lossy()));
     let dates = projects_changed(&projects, &skip, &run.stop);
     run.stopped()?;
-    let changed: HashMap<String, i64> = projects.iter().map(|p| p.to_string_lossy().to_lowercase()).zip(dates).collect();
+    let changed: HashMap<String, i64> = projects
+        .iter()
+        .map(|p| p.to_string_lossy().to_lowercase())
+        .zip(dates)
+        .collect();
     let items = kept
         .into_iter()
         .map(|(c, kind)| {
-            let size = c.size.or_else(|| measured.get(&c.path.to_lowercase()).copied()).unwrap_or(0);
-            let date = project_of(&c.path).and_then(|p| changed.get(&p.to_string_lossy().to_lowercase()).copied()).unwrap_or(0);
+            let size = c
+                .size
+                .or_else(|| measured.get(&c.path.to_lowercase()).copied())
+                .unwrap_or(0);
+            let date = project_of(&c.path)
+                .and_then(|p| changed.get(&p.to_string_lossy().to_lowercase()).copied())
+                .unwrap_or(0);
             Found::new(c.path, size, date, kind)
         })
         .collect();
@@ -568,7 +821,9 @@ fn holds_nothing(dir: &Path) -> bool {
     let mut pending = vec![dir.to_path_buf()];
     let mut seen = 0;
     while let Some(dir) = pending.pop() {
-        let Ok(entries) = std::fs::read_dir(&dir) else { return false };
+        let Ok(entries) = std::fs::read_dir(&dir) else {
+            return false;
+        };
         for entry in entries {
             let Ok(entry) = entry else { return false };
             seen += 1;
@@ -616,7 +871,11 @@ fn empty_from_fd(roots: &[String], run: &Run) -> Result<Vec<Dated>, String> {
     let mut found = leaves.clone();
     let mut level = leaves;
     while !level.is_empty() {
-        let mut parents: Vec<String> = level.iter().filter_map(|p| Path::new(p).parent().map(|p| p.to_string_lossy().into_owned())).filter(|p| tops.iter().any(|top| below(top, &p.to_lowercase()))).collect();
+        let mut parents: Vec<String> = level
+            .iter()
+            .filter_map(|p| Path::new(p).parent().map(|p| p.to_string_lossy().into_owned()))
+            .filter(|p| tops.iter().any(|top| below(top, &p.to_lowercase())))
+            .collect();
         parents.sort_by_cached_key(|p| p.to_lowercase());
         parents.dedup_by(|a, b| a.eq_ignore_ascii_case(b));
         level = Vec::new();
@@ -626,8 +885,15 @@ fn empty_from_fd(roots: &[String], run: &Run) -> Result<Vec<Dated>, String> {
             if empty.contains(&lower) {
                 continue;
             }
-            let Ok(entries) = std::fs::read_dir(&parent) else { continue };
-            let only_empty = entries.into_iter().all(|e| e.is_ok_and(|e| e.file_type().is_ok_and(|k| k.is_dir() && !k.is_symlink()) && empty.contains(&e.path().to_string_lossy().to_lowercase())));
+            let Ok(entries) = std::fs::read_dir(&parent) else {
+                continue;
+            };
+            let only_empty = entries.into_iter().all(|e| {
+                e.is_ok_and(|e| {
+                    e.file_type().is_ok_and(|k| k.is_dir() && !k.is_symlink())
+                        && empty.contains(&e.path().to_string_lossy().to_lowercase())
+                })
+            });
             if only_empty {
                 empty.insert(lower);
                 level.push(parent);
@@ -668,11 +934,20 @@ fn find_empty(root: &str, run: &Run, use_index: bool) -> Result<Report, String> 
     let mut items = Vec::new();
     for (path, modified) in found {
         let lower = path.to_lowercase();
-        if Path::new(&lower).ancestors().skip(1).any(|a| taken.contains(a.to_string_lossy().as_ref())) || !holds_nothing(Path::new(&path)) {
+        if Path::new(&lower)
+            .ancestors()
+            .skip(1)
+            .any(|a| taken.contains(a.to_string_lossy().as_ref()))
+            || !holds_nothing(Path::new(&path))
+        {
             continue;
         }
         run.stopped()?;
-        let date = if modified > 0 { modified } else { std::fs::metadata(&path).map_or(0, |m| ms_of(&m)) };
+        let date = if modified > 0 {
+            modified
+        } else {
+            std::fs::metadata(&path).map_or(0, |m| ms_of(&m))
+        };
         taken.insert(lower);
         items.push(Found::new(path, 0, date, ""));
     }
@@ -688,7 +963,12 @@ fn held(path: &str) -> bool {
     const DELETE: u32 = 0x0001_0000;
     const SHARE_ALL: u32 = 0x7;
     const FILE_FLAG_OPEN_REPARSE_POINT: u32 = 0x0020_0000;
-    std::fs::OpenOptions::new().access_mode(DELETE).share_mode(SHARE_ALL).custom_flags(FILE_FLAG_OPEN_REPARSE_POINT).open(path).is_err()
+    std::fs::OpenOptions::new()
+        .access_mode(DELETE)
+        .share_mode(SHARE_ALL)
+        .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT)
+        .open(path)
+        .is_err()
 }
 
 #[cfg(not(windows))]
@@ -707,15 +987,39 @@ fn find_leftovers(root: &str, run: &Run, use_index: bool) -> Result<Report, Stri
             found.insert(path.to_lowercase(), Found::new(path, size, date, kind));
         }
     };
-    let queries: Vec<String> = LEFTOVERS.iter().map(|(name, _)| format!("file: \"{}\"", name.glob())).collect();
-    let indexed = if use_index { index_search(root, &queries, true, &[], &run.stop, |hit| if !hit.dir { keep(hit.path, hit.size, hit.modified) }) } else { None };
+    let queries: Vec<String> = LEFTOVERS
+        .iter()
+        .map(|(name, _)| format!("file: \"{}\"", name.glob()))
+        .collect();
+    let indexed = if use_index {
+        index_search(root, &queries, true, &[], &run.stop, |hit| {
+            if !hit.dir {
+                keep(hit.path, hit.size, hit.modified)
+            }
+        })
+    } else {
+        None
+    };
     run.stopped()?;
     engines.index = indexed.is_some();
     let rest = indexed.unwrap_or_else(|| vec![root.to_string()]);
     if !rest.is_empty() {
         engines.fd = true;
-        let pattern = format!("{{{}}}", LEFTOVERS.iter().map(|(name, _)| name.glob()).collect::<Vec<_>>().join(","));
-        for path in fd_paths(&["--hidden", "--ignore-case", "--type=file", "--glob"], Some(&pattern), &rest, &[], run)? {
+        let pattern = format!(
+            "{{{}}}",
+            LEFTOVERS
+                .iter()
+                .map(|(name, _)| name.glob())
+                .collect::<Vec<_>>()
+                .join(",")
+        );
+        for path in fd_paths(
+            &["--hidden", "--ignore-case", "--type=file", "--glob"],
+            Some(&pattern),
+            &rest,
+            &[],
+            run,
+        )? {
             if let Some((size, date, _)) = stat_file(&path) {
                 keep(path, size, date);
             }
@@ -748,19 +1052,37 @@ fn find_big(root: &str, at_least: u64, run: &Run, use_index: bool) -> Result<Rep
     // Below `root` only: looking in a folder that's in AppData itself was asked for.
     let from = root.trim_end_matches('\\').len();
     let mut keep = |path: String, size: u64, date: i64, attrs: u32| {
-        let programs = path.get(from..).unwrap_or_default().split('\\').any(|part| NOT_FOR_BIG.iter().any(|n| part.eq_ignore_ascii_case(n)));
+        let programs = path
+            .get(from..)
+            .unwrap_or_default()
+            .split('\\')
+            .any(|part| NOT_FOR_BIG.iter().any(|n| part.eq_ignore_ascii_case(n)));
         if size >= at_least && attrs & SYSTEM == 0 && !programs && !off_limits(&path) {
             items.push(Found::new(path, size, date, ""));
         }
     };
     let query = format!("file: size:>={at_least}");
-    let indexed = if use_index { index_search(root, &[query], false, NOT_FOR_BIG, &run.stop, |hit| if !hit.dir { keep(hit.path, hit.size, hit.modified, hit.attrs) }) } else { None };
+    let indexed = if use_index {
+        index_search(root, &[query], false, NOT_FOR_BIG, &run.stop, |hit| {
+            if !hit.dir {
+                keep(hit.path, hit.size, hit.modified, hit.attrs)
+            }
+        })
+    } else {
+        None
+    };
     run.stopped()?;
     engines.index = indexed.is_some();
     let rest = indexed.unwrap_or_else(|| vec![root.to_string()]);
     if !rest.is_empty() {
         engines.fd = true;
-        for path in fd_paths(&["--type=file", &format!("--size=+{at_least}b")], None, &rest, NOT_FOR_BIG, run)? {
+        for path in fd_paths(
+            &["--type=file", &format!("--size=+{at_least}b")],
+            None,
+            &rest,
+            NOT_FOR_BIG,
+            run,
+        )? {
             if let Some((size, date, attrs)) = stat_file(&path) {
                 keep(path, size, date, attrs);
             }
@@ -779,7 +1101,11 @@ struct Spelling {
 
 impl Spelling {
     fn new(root: &str) -> Spelling {
-        Spelling { root: root.trim_end_matches('\\').to_string(), key: folder_key(root), folders: HashMap::new() }
+        Spelling {
+            root: root.trim_end_matches('\\').to_string(),
+            key: folder_key(root),
+            folders: HashMap::new(),
+        }
     }
 
     fn of(&mut self, path: &str) -> String {
@@ -792,8 +1118,18 @@ impl Spelling {
             let folder = spelled.to_lowercase();
             if !self.folders.contains_key(&folder) {
                 // "C:" alone is the current folder on C:, not its root.
-                let listed = std::fs::read_dir(if spelled.ends_with(':') { format!("{spelled}\\") } else { spelled.clone() });
-                let names = listed.into_iter().flatten().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).map(|n| (n.to_lowercase(), n)).collect();
+                let listed = std::fs::read_dir(if spelled.ends_with(':') {
+                    format!("{spelled}\\")
+                } else {
+                    spelled.clone()
+                });
+                let names = listed
+                    .into_iter()
+                    .flatten()
+                    .flatten()
+                    .map(|e| e.file_name().to_string_lossy().into_owned())
+                    .map(|n| (n.to_lowercase(), n))
+                    .collect();
                 self.folders.insert(folder.clone(), names);
             }
             spelled.push('\\');
@@ -813,7 +1149,13 @@ const NOT_FOR_CZKAWKA: &[&str] = &["appdata", "node_modules", "system volume inf
 fn in_dot_folder(root: &str, path: &str) -> bool {
     let key = folder_key(root);
     let lower = path.to_lowercase();
-    below(&key, &lower) && lower[key.len()..].split('\\').filter(|p| !p.is_empty()).rev().skip(1).any(|p| p.starts_with('.'))
+    below(&key, &lower)
+        && lower[key.len()..]
+            .split('\\')
+            .filter(|p| !p.is_empty())
+            .rev()
+            .skip(1)
+            .any(|p| p.starts_with('.'))
 }
 
 /// Runs Czkawka's `tool` on `root` with `args`, and reads the compact JSON it saves. FFmpeg's folder
@@ -821,13 +1163,29 @@ fn in_dot_folder(root: &str, path: &str) -> bool {
 fn czkawka(tool: &str, root: &str, args: &[String], run: &Run) -> Result<serde_json::Value, String> {
     static NEXT: AtomicUsize = AtomicUsize::new(0);
     let mut command = crate::tools::command("czkawka")?;
-    let saved = std::env::temp_dir().join(format!("glint-czkawka-{}-{}.json", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed)));
+    let saved = std::env::temp_dir().join(format!(
+        "glint-czkawka-{}-{}.json",
+        std::process::id(),
+        NEXT.fetch_add(1, Ordering::Relaxed)
+    ));
     // Czkawka matches what to pass over against whole paths, and only patterns that start with a
     // wildcard (*\appdata\*): one for a folder `root` is in would pass over everything, so it's left
     // out, and looking in a folder in AppData itself still works.
     let parts: Vec<String> = root.to_lowercase().split('\\').map(str::to_string).collect();
-    let within = |name: &str| parts.iter().any(|p| if name == ".*" { p.starts_with('.') } else { p == name });
-    command.arg(tool).arg("-d").arg(root).arg("-C").arg(&saved).args(["-N", "-W", "-e"]).arg(&*WINDOWS).args(["-E", "$TRASH"]);
+    let within = |name: &str| {
+        parts
+            .iter()
+            .any(|p| if name == ".*" { p.starts_with('.') } else { p == name })
+    };
+    command
+        .arg(tool)
+        .arg("-d")
+        .arg(root)
+        .arg("-C")
+        .arg(&saved)
+        .args(["-N", "-W", "-e"])
+        .arg(&*WINDOWS)
+        .args(["-E", "$TRASH"]);
     for name in NOT_FOR_CZKAWKA.iter().filter(|name| !within(name)) {
         // One pattern to an -E.
         command.arg("-E").arg(format!("*\\{name}\\*"));
@@ -835,9 +1193,15 @@ fn czkawka(tool: &str, root: &str, args: &[String], run: &Run) -> Result<serde_j
     command.args(args);
     if let Some(dir) = crate::proc::locate("ffmpeg").and_then(|(exe, _)| exe.parent().map(Path::to_path_buf)) {
         let path = std::env::var_os("PATH").unwrap_or_default();
-        command.env("PATH", std::env::join_paths(std::iter::once(dir).chain(std::env::split_paths(&path))).unwrap_or(path));
+        command.env(
+            "PATH",
+            std::env::join_paths(std::iter::once(dir).chain(std::env::split_paths(&path))).unwrap_or(path),
+        );
     }
-    command.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::piped());
+    command
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped());
     let mut child = command.spawn().map_err(|e| format!("Failed to start Czkawka: {e}"))?;
     let stderr = child.stderr.take();
     let pid = run.child.replace(child);
@@ -850,8 +1214,14 @@ fn czkawka(tool: &str, root: &str, args: &[String], run: &Run) -> Result<serde_j
     let _ = std::fs::remove_file(&saved);
     run.stopped()?;
     match ended {
-        Some(status) if status.success() => serde_json::from_str(&json.map_err(|e| format!("Czkawka saved nothing to read: {e}"))?).map_err(|e| format!("Czkawka's results don't read: {e}")),
-        Some(status) => Err(format!("Czkawka stopped with {status}: {}", said.trim().lines().last().unwrap_or("it didn't say why"))),
+        Some(status) if status.success() => {
+            serde_json::from_str(&json.map_err(|e| format!("Czkawka saved nothing to read: {e}"))?)
+                .map_err(|e| format!("Czkawka's results don't read: {e}"))
+        }
+        Some(status) => Err(format!(
+            "Czkawka stopped with {status}: {}",
+            said.trim().lines().last().unwrap_or("it didn't say why")
+        )),
         None => Err("cancelled".into()),
     }
 }
@@ -891,20 +1261,47 @@ fn found_in(mode: Mode, entry: &serde_json::Value, spelling: &mut Spelling) -> O
         Mode::Images { .. } => {
             let (width, height) = (number("width"), number("height"));
             found.pixels = width * height;
-            found.note = if found.pixels > 0 { format!("{width} × {height}") } else { String::new() };
+            found.note = if found.pixels > 0 {
+                format!("{width} × {height}")
+            } else {
+                String::new()
+            };
         }
         Mode::Videos { .. } => {
-            let ms = entry.get("signature").and_then(|s| s.get("duration_ms")).and_then(Value::as_u64).unwrap_or(0);
+            let ms = entry
+                .get("signature")
+                .and_then(|s| s.get("duration_ms"))
+                .and_then(Value::as_u64)
+                .unwrap_or(0);
             found.note = if ms > 0 { duration(ms / 1000) } else { String::new() };
         }
         Mode::Music { .. } => {
-            let tags = [text("track_title"), text("track_artist")].into_iter().filter(|t| !t.is_empty()).collect::<Vec<_>>().join(" — ");
+            let tags = [text("track_title"), text("track_artist")]
+                .into_iter()
+                .filter(|t| !t.is_empty())
+                .collect::<Vec<_>>()
+                .join(" — ");
             let bitrate = number("bitrate");
             let length = number("length");
-            found.note = [tags, if bitrate > 0 { format!("{bitrate} kbps") } else { String::new() }, if length > 0 { duration(length) } else { String::new() }].into_iter().filter(|t| !t.is_empty()).collect::<Vec<_>>().join(" · ");
+            found.note = [
+                tags,
+                if bitrate > 0 {
+                    format!("{bitrate} kbps")
+                } else {
+                    String::new()
+                },
+                if length > 0 { duration(length) } else { String::new() },
+            ]
+            .into_iter()
+            .filter(|t| !t.is_empty())
+            .collect::<Vec<_>>()
+            .join(" · ");
         }
         Mode::Broken => {
-            let (checked, why) = entry.get("errors").and_then(Value::as_object).and_then(|e| e.iter().next())?;
+            let (checked, why) = entry
+                .get("errors")
+                .and_then(Value::as_object)
+                .and_then(|e| e.iter().next())?;
             found.kind = broken_kind(checked).to_string();
             found.note = why.as_str().map_or_else(|| why.to_string(), str::to_string);
         }
@@ -927,14 +1324,24 @@ fn found_in(mode: Mode, entry: &serde_json::Value, spelling: &mut Spelling) -> O
 fn find_with_czkawka(root: &str, mode: Mode, run: &Run) -> Result<Report, String> {
     let started = Instant::now();
     let (tool, args): (&str, Vec<String>) = match mode {
-        Mode::Images { alike } => ("image", vec!["-s".into(), alike.min(40).to_string(), "-z".into(), "Lanczos3".into()]),
+        Mode::Images { alike } => (
+            "image",
+            vec!["-s".into(), alike.min(40).to_string(), "-z".into(), "Lanczos3".into()],
+        ),
         Mode::Videos { alike } => {
             if crate::proc::locate("ffmpeg").is_none() {
                 return Err("Looking for look-alike videos needs FFmpeg, which reads them.".into());
             }
             ("video", vec!["-t".into(), alike.min(20).to_string()])
         }
-        Mode::Music { by_sound } => ("music", if by_sound { vec!["-s".into(), "CONTENT".into()] } else { Vec::new() }),
+        Mode::Music { by_sound } => (
+            "music",
+            if by_sound {
+                vec!["-s".into(), "CONTENT".into()]
+            } else {
+                Vec::new()
+            },
+        ),
         Mode::Broken => ("broken", Vec::new()),
         Mode::Misnamed => ("ext", Vec::new()),
         _ => return Err("Czkawka doesn't look for that".into()),
@@ -951,7 +1358,12 @@ fn czkawka_report(root: &str, mode: Mode, answer: &serde_json::Value, started: I
     let mut items = Vec::new();
     let grouped = matches!(mode, Mode::Images { .. } | Mode::Videos { .. } | Mode::Music { .. });
     if !grouped {
-        items.extend(entries.iter().filter_map(|e| found_in(mode, e, &mut spelling)).filter(wanted));
+        items.extend(
+            entries
+                .iter()
+                .filter_map(|e| found_in(mode, e, &mut spelling))
+                .filter(wanted),
+        );
         let mut report = report(items, false, Engines::default(), 0, started);
         report.engine = "czkawka".into();
         return report;
@@ -960,7 +1372,11 @@ fn czkawka_report(root: &str, mode: Mode, answer: &serde_json::Value, started: I
         .iter()
         .filter_map(|group| group.as_array())
         .map(|group| {
-            let mut group: Vec<Found> = group.iter().filter_map(|e| found_in(mode, e, &mut spelling)).filter(wanted).collect();
+            let mut group: Vec<Found> = group
+                .iter()
+                .filter_map(|e| found_in(mode, e, &mut spelling))
+                .filter(wanted)
+                .collect();
             group.sort_by_key(|f| Reverse((f.pixels, f.size)));
             group
         })
@@ -973,10 +1389,20 @@ fn czkawka_report(root: &str, mode: Mode, answer: &serde_json::Value, started: I
             more += group.len();
             continue;
         }
-        items.extend(group.into_iter().map(|f| Found { group: n as u32 + 1, ..f }));
+        items.extend(group.into_iter().map(|f| Found {
+            group: n as u32 + 1,
+            ..f
+        }));
     }
     let total = items.iter().map(|f| f.size).sum();
-    Report { items, total, engine: "czkawka".into(), elapsed: ms_since(started), more, held: 0 }
+    Report {
+        items,
+        total,
+        engine: "czkawka".into(),
+        elapsed: ms_since(started),
+        more,
+        held: 0,
+    }
 }
 
 fn scan(root: &str, mode: Mode, run: &Run, use_index: bool) -> Result<Report, String> {
@@ -985,7 +1411,9 @@ fn scan(root: &str, mode: Mode, run: &Run, use_index: bool) -> Result<Report, St
         Mode::Empty => find_empty(root, run, use_index),
         Mode::Temporary => find_leftovers(root, run, use_index),
         Mode::Big { at_least } => find_big(root, at_least.max(1), run, use_index),
-        Mode::Images { .. } | Mode::Videos { .. } | Mode::Music { .. } | Mode::Broken | Mode::Misnamed => find_with_czkawka(root, mode, run),
+        Mode::Images { .. } | Mode::Videos { .. } | Mode::Music { .. } | Mode::Broken | Mode::Misnamed => {
+            find_with_czkawka(root, mode, run)
+        }
     }
 }
 
@@ -1037,7 +1465,17 @@ mod tests {
         /// What `report` listed, from this folder, with forward slashes.
         fn listed(&self, report: &Report) -> Vec<String> {
             let root = self.root();
-            report.items.iter().map(|f| f.path.strip_prefix(&root).unwrap().trim_start_matches('\\').replace('\\', "/")).collect()
+            report
+                .items
+                .iter()
+                .map(|f| {
+                    f.path
+                        .strip_prefix(&root)
+                        .unwrap()
+                        .trim_start_matches('\\')
+                        .replace('\\', "/")
+                })
+                .collect()
         }
     }
 
@@ -1080,11 +1518,52 @@ mod tests {
         dir.mk("game/ProjectSettings");
         // A worktree whose node_modules is a junction to the main checkout's.
         dir.put("worktree/package.json", 1);
-        let linked = std::process::Command::new("cmd").arg("/C").arg("mklink").arg("/J").arg(dir.0.join("worktree\\node_modules")).arg(dir.0.join("web\\node_modules")).output().unwrap();
-        assert!(linked.status.success(), "mklink /J: {}", String::from_utf8_lossy(&linked.stderr));
-        let found = |path: &str| Candidate { path: dir.0.join(path).to_string_lossy().into_owned(), size: None };
-        let candidates = ["web/node_modules", "web/node_modules/left-pad/node_modules", "rust/target", "photos/target", "app/bin", "app/obj", "py/.venv", "py/src/__pycache__", "native/build", "native/out", "game/Library", "game/Assets", "worktree/node_modules"].map(found);
-        let kept: Vec<(String, &str)> = keep_junk(candidates.into()).into_iter().map(|(c, what)| (c.path.strip_prefix(&*dir.root()).unwrap().trim_start_matches('\\').replace('\\', "/"), what)).collect();
+        let linked = std::process::Command::new("cmd")
+            .arg("/C")
+            .arg("mklink")
+            .arg("/J")
+            .arg(dir.0.join("worktree\\node_modules"))
+            .arg(dir.0.join("web\\node_modules"))
+            .output()
+            .unwrap();
+        assert!(
+            linked.status.success(),
+            "mklink /J: {}",
+            String::from_utf8_lossy(&linked.stderr)
+        );
+        let found = |path: &str| Candidate {
+            path: dir.0.join(path).to_string_lossy().into_owned(),
+            size: None,
+        };
+        let candidates = [
+            "web/node_modules",
+            "web/node_modules/left-pad/node_modules",
+            "rust/target",
+            "photos/target",
+            "app/bin",
+            "app/obj",
+            "py/.venv",
+            "py/src/__pycache__",
+            "native/build",
+            "native/out",
+            "game/Library",
+            "game/Assets",
+            "worktree/node_modules",
+        ]
+        .map(found);
+        let kept: Vec<(String, &str)> = keep_junk(candidates.into())
+            .into_iter()
+            .map(|(c, what)| {
+                (
+                    c.path
+                        .strip_prefix(&*dir.root())
+                        .unwrap()
+                        .trim_start_matches('\\')
+                        .replace('\\', "/"),
+                    what,
+                )
+            })
+            .collect();
         assert_eq!(
             kept,
             [
@@ -1113,7 +1592,15 @@ mod tests {
         }
         let days_ago = |days: u64| SystemTime::now() - Duration::from_secs(days * 86_400);
         // Folders too (FILE_WRITE_ATTRIBUTES, FILE_FLAG_BACKUP_SEMANTICS): theirs change as what's in them comes and goes.
-        let set = |p: &str, when: SystemTime| fs::OpenOptions::new().access_mode(0x100).custom_flags(0x0200_0000).open(dir.0.join(p)).unwrap().set_modified(when).unwrap();
+        let set = |p: &str, when: SystemTime| {
+            fs::OpenOptions::new()
+                .access_mode(0x100)
+                .custom_flags(0x0200_0000)
+                .open(dir.0.join(p))
+                .unwrap()
+                .set_modified(when)
+                .unwrap()
+        };
         set("Cargo.toml", days_ago(90));
         set("src/main.rs", days_ago(60));
         set("src", days_ago(70));
@@ -1144,10 +1631,22 @@ mod tests {
         assert_eq!(leftover(".DS_Store"), Some("macOS folder settings"));
         assert_eq!(leftover("._IMG_0001.JPG"), Some("macOS resource forks"));
         // Only the name: not a file called just that, nor one that only contains it.
-        for name in [".tmp", "tmp", "~$", "._", ".~lock.#", "notes.txt", "thumbs.db.bak", "my.tmp.txt"] {
+        for name in [
+            ".tmp",
+            "tmp",
+            "~$",
+            "._",
+            ".~lock.#",
+            "notes.txt",
+            "thumbs.db.bak",
+            "my.tmp.txt",
+        ] {
             assert_eq!(leftover(name), None, "{name}");
         }
-        assert_eq!(LEFTOVERS.iter().map(|(n, _)| n.glob()).take(4).collect::<Vec<_>>(), ["*.tmp", "*.temp", "~$*", ".~lock.*#"]);
+        assert_eq!(
+            LEFTOVERS.iter().map(|(n, _)| n.glob()).take(4).collect::<Vec<_>>(),
+            ["*.tmp", "*.temp", "~$*", ".~lock.*#"]
+        );
     }
 
     #[test]
@@ -1159,7 +1658,12 @@ mod tests {
         assert!(off_limits(r"D:\$RECYCLE.BIN\S-1-5-21\$R1.tmp"));
         assert!(off_limits(r"E:\System Volume Information\x"));
         assert!(!off_limits(r"C:\Users\me\Recycle Bin notes\a.tmp"));
-        assert!(below(r"c:\", r"c:\repos") && below(r"c:\repos", r"c:\repos\a") && !below(r"c:\repos", r"c:\repos2\a") && !below(r"c:\repos", r"c:\repos"));
+        assert!(
+            below(r"c:\", r"c:\repos")
+                && below(r"c:\repos", r"c:\repos\a")
+                && !below(r"c:\repos", r"c:\repos2\a")
+                && !below(r"c:\repos", r"c:\repos")
+        );
     }
 
     #[cfg(windows)]
@@ -1171,7 +1675,11 @@ mod tests {
         let path = dir.0.join("~$letter.docx").to_string_lossy().into_owned();
         assert!(!held(&path));
         // As Word holds it: open, sharing reads and writes but not deleting.
-        let open = fs::OpenOptions::new().read(true).share_mode(0x1 | 0x2).open(&path).unwrap();
+        let open = fs::OpenOptions::new()
+            .read(true)
+            .share_mode(0x1 | 0x2)
+            .open(&path)
+            .unwrap();
         assert!(held(&path));
         drop(open);
         assert!(!held(&path));
@@ -1200,8 +1708,14 @@ mod tests {
         dir.put("f/setup.tmp", 1000);
         dir.put("f/keep.tmp.txt", 1000);
         let report = find_leftovers(&dir.root(), &Run::default(), false).unwrap();
-        assert_eq!(dir.listed(&report), ["f/g2/Thumbs.db", "f/setup.tmp", "f/~$letter.docx"]);
-        assert_eq!(report.items.iter().map(|f| f.kind.as_str()).collect::<Vec<_>>(), ["Thumbnail caches", "Temporary files", "Office owner files"]);
+        assert_eq!(
+            dir.listed(&report),
+            ["f/g2/Thumbs.db", "f/setup.tmp", "f/~$letter.docx"]
+        );
+        assert_eq!(
+            report.items.iter().map(|f| f.kind.as_str()).collect::<Vec<_>>(),
+            ["Thumbnail caches", "Temporary files", "Office owner files"]
+        );
         assert_eq!(report.total, 4096 + 1000 + 162);
 
         dir.put("big.bin", 3 << 20);
@@ -1240,8 +1754,19 @@ mod tests {
         ]);
         let report = czkawka_report(&dir.root(), Mode::Images { alike: 6 }, &images, Instant::now());
         // The biggest picture first, each spelled as it is on disk; a group of one isn't one.
-        assert_eq!(dir.listed(&report), ["Photos/IMG_0001.JPG", "Photos/Copies/IMG_0001 Small.PNG"]);
-        assert_eq!((report.items[0].group, report.items[0].note.as_str(), report.items[0].pixels, report.items[0].date), (1, "1920 × 1080", 1920 * 1080, 1_700_000_000_000));
+        assert_eq!(
+            dir.listed(&report),
+            ["Photos/IMG_0001.JPG", "Photos/Copies/IMG_0001 Small.PNG"]
+        );
+        assert_eq!(
+            (
+                report.items[0].group,
+                report.items[0].note.as_str(),
+                report.items[0].pixels,
+                report.items[0].date
+            ),
+            (1, "1920 × 1080", 1920 * 1080, 1_700_000_000_000)
+        );
         assert_eq!(report.total, 4000);
 
         let music = serde_json::json!([[
@@ -1254,12 +1779,18 @@ mod tests {
 
         let broken = serde_json::json!([{ "path": at("Docs/Report.PDF"), "size": 700, "modified_date": 1, "errors": { "Pdf": "invalid file header" } }]);
         let report = czkawka_report(&dir.root(), Mode::Broken, &broken, Instant::now());
-        assert_eq!((report.items[0].kind.as_str(), report.items[0].note.as_str()), ("PDFs that don't open", "invalid file header"));
+        assert_eq!(
+            (report.items[0].kind.as_str(), report.items[0].note.as_str()),
+            ("PDFs that don't open", "invalid file header")
+        );
 
         let misnamed = serde_json::json!([{ "path": at("Photos/IMG_0001.JPG"), "size": 3000, "current_extension": "jpg", "proper_extensions_group": "(png) - png,pnz", "proper_extension": "png" }]);
         let report = czkawka_report(&dir.root(), Mode::Misnamed, &misnamed, Instant::now());
         let item = &report.items[0];
-        assert_eq!((item.kind.as_str(), item.note.as_str(), item.fix.as_str()), ("PNG files with another extension", "named .jpg, really .png", "png"));
+        assert_eq!(
+            (item.kind.as_str(), item.note.as_str(), item.fix.as_str()),
+            ("PNG files with another extension", "named .jpg, really .png", "png")
+        );
         assert_eq!(dir.listed(&report), ["Photos/IMG_0001.JPG"]);
     }
 
@@ -1270,8 +1801,14 @@ mod tests {
         // A file whose own name starts with a dot isn't in a hidden folder.
         assert!(!in_dot_folder(r"C:\Users\me", r"C:\Users\me\photos\.hidden.jpg"));
         // Looking in a hidden folder itself was asked for.
-        assert!(!in_dot_folder(r"C:\Users\me\.cache\proj", r"C:\Users\me\.cache\proj\a\b.jpg"));
-        assert_eq!((duration(5), duration(245), duration(3723)), ("0:05".to_string(), "4:05".to_string(), "1:02:03".to_string()));
+        assert!(!in_dot_folder(
+            r"C:\Users\me\.cache\proj",
+            r"C:\Users\me\.cache\proj\a\b.jpg"
+        ));
+        assert_eq!(
+            (duration(5), duration(245), duration(3723)),
+            ("0:05".to_string(), "4:05".to_string(), "1:02:03".to_string())
+        );
     }
 
     /// A 24-bit BMP of `width` × `height`, each pixel coloured by `shade(x, y)`.
@@ -1323,8 +1860,21 @@ mod tests {
         fs::write(dir.0.join("Pics/Gradient A.BMP"), &picture).unwrap();
         fs::write(dir.0.join("Pics/gradient small.bmp"), bmp(96, 96, waves(128.0 / 96.0))).unwrap();
         fs::write(dir.0.join("Pics/.cache/gradient.bmp"), &picture).unwrap();
-        fs::write(dir.0.join("Pics/Stripes.bmp"), bmp(128, 128, |x, _| if x / 8 % 2 == 0 { [0, 0, 0] } else { [255, 255, 255] })).unwrap();
-        let report = find_with_czkawka(&dir.0.join("Pics").to_string_lossy(), Mode::Images { alike: 6 }, &Run::default()).unwrap();
+        fs::write(
+            dir.0.join("Pics/Stripes.bmp"),
+            bmp(
+                128,
+                128,
+                |x, _| if x / 8 % 2 == 0 { [0, 0, 0] } else { [255, 255, 255] },
+            ),
+        )
+        .unwrap();
+        let report = find_with_czkawka(
+            &dir.0.join("Pics").to_string_lossy(),
+            Mode::Images { alike: 6 },
+            &Run::default(),
+        )
+        .unwrap();
         assert_eq!(dir.listed(&report), ["Pics/Gradient A.BMP", "Pics/gradient small.bmp"]);
         assert_eq!(report.items.iter().map(|f| f.group).collect::<Vec<_>>(), [1, 1]);
         assert_eq!(report.engine, "czkawka");
@@ -1333,10 +1883,21 @@ mod tests {
         fs::create_dir_all(dir.0.join("Named")).unwrap();
         fs::write(dir.0.join("Named/Holiday.jpg"), &picture).unwrap();
         fs::write(dir.0.join("Named/Notes.pdf"), "%PDF-1.7 not really ".repeat(1000)).unwrap();
-        let report = find_with_czkawka(&dir.0.join("Named").to_string_lossy(), Mode::Misnamed, &Run::default()).unwrap();
-        assert_eq!((dir.listed(&report), report.items[0].fix.as_str()), (vec!["Named/Holiday.jpg".to_string()], "bmp"));
+        let report =
+            find_with_czkawka(&dir.0.join("Named").to_string_lossy(), Mode::Misnamed, &Run::default()).unwrap();
+        assert_eq!(
+            (dir.listed(&report), report.items[0].fix.as_str()),
+            (vec!["Named/Holiday.jpg".to_string()], "bmp")
+        );
         let report = find_with_czkawka(&dir.0.join("Named").to_string_lossy(), Mode::Broken, &Run::default()).unwrap();
-        assert!(report.items.iter().any(|f| f.path.ends_with("Notes.pdf") && f.kind == "PDFs that don't open"), "{:?}", report.items);
+        assert!(
+            report
+                .items
+                .iter()
+                .any(|f| f.path.ends_with("Notes.pdf") && f.kind == "PDFs that don't open"),
+            "{:?}",
+            report.items
+        );
     }
 
     /// `GLINT_CLEAN_ROOT=C:\Repos cargo test --release -- --ignored --nocapture cleans_up_a_real_folder`:
@@ -1346,7 +1907,9 @@ mod tests {
     #[test]
     #[ignore]
     fn cleans_up_a_real_folder() {
-        let Ok(root) = std::env::var("GLINT_CLEAN_ROOT") else { return };
+        let Ok(root) = std::env::var("GLINT_CLEAN_ROOT") else {
+            return;
+        };
         let mode = match std::env::var("GLINT_CLEAN_MODE").as_deref() {
             Ok("empty") => Mode::Empty,
             Ok("temp") => Mode::Temporary,
@@ -1354,12 +1917,37 @@ mod tests {
             _ => Mode::Junk,
         };
         let report = scan(&root, mode, &Run::default(), std::env::var("GLINT_CLEAN_FD").is_err()).unwrap();
-        println!("{} items (+{} more, {} held), {:.1} GB, by {} in {:.0} ms", report.items.len(), report.more, report.held, report.total as f64 / (1u64 << 30) as f64, report.engine, report.elapsed);
+        println!(
+            "{} items (+{} more, {} held), {:.1} GB, by {} in {:.0} ms",
+            report.items.len(),
+            report.more,
+            report.held,
+            report.total as f64 / (1u64 << 30) as f64,
+            report.engine,
+            report.elapsed
+        );
         let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_millis() as i64;
-        for item in report.items.iter().take(if std::env::var("GLINT_CLEAN_ALL").is_ok() { usize::MAX } else { 15 }) {
-            let days = if item.date > 0 { format!("{} days", (now - item.date) / 86_400_000) } else { "?".into() };
-            println!("{:>10.1} MB  {}  ({}, {days} ago)", item.size as f64 / (1 << 20) as f64, item.path, item.kind);
+        for item in report.items.iter().take(if std::env::var("GLINT_CLEAN_ALL").is_ok() {
+            usize::MAX
+        } else {
+            15
+        }) {
+            let days = if item.date > 0 {
+                format!("{} days", (now - item.date) / 86_400_000)
+            } else {
+                "?".into()
+            };
+            println!(
+                "{:>10.1} MB  {}  ({}, {days} ago)",
+                item.size as f64 / (1 << 20) as f64,
+                item.path,
+                item.kind
+            );
         }
-        println!("{} of {} with no date", report.items.iter().filter(|i| i.date == 0).count(), report.items.len());
+        println!(
+            "{} of {} with no date",
+            report.items.iter().filter(|i| i.date == 0).count(),
+            report.items.len()
+        );
     }
 }

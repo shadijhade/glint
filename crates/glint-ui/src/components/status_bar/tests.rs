@@ -3,10 +3,10 @@
 
 use super::index::{Index, Source, State, Volume};
 use super::summary::Thumbs;
-use super::{summary, StatusBar};
+use super::{StatusBar, summary};
 use crate::components::file_grid::thumbnail::{self, Ask, Fut, ThumbSource, Want};
-use crate::components::file_list::fake_git::{repo_view, FakeGit};
-use crate::explorer::fake::{file, folder, hidden, FakeDisk};
+use crate::components::file_list::fake_git::{FakeGit, repo_view};
+use crate::explorer::fake::{FakeDisk, file, folder, hidden};
 use crate::explorer::{self, Drive, DriveKind, Explorer, NavOptions};
 use crate::kit::prelude::*;
 use crate::testing;

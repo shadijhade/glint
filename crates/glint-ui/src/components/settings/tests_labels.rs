@@ -1,13 +1,13 @@
 //! Tests of Settings → Files → Labels and Marks: the section's rows, the edits through
 //! the page, the switch, taking back the last import through a fake source, search, the keyboard and Arabic.
 
-use super::labels::{self, Source, PALETTE};
+use super::labels::{self, PALETTE, Source};
 use super::tests::*;
 use super::*;
 use crate::dialogs::tags::{self, TagsChanged};
 use crate::testing;
 use glint_core::marks::LastImport;
-use glint_model::marks::{default_labels, Label, MAX_LABELS};
+use glint_model::marks::{Label, MAX_LABELS, default_labels};
 use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{TestAppContext, VisualTestContext};
 use std::sync::{Arc, Mutex};
@@ -80,7 +80,11 @@ fn names_now(cx: &mut VisualTestContext) -> Vec<String> {
 }
 
 fn name_box(cx: &mut VisualTestContext, i: usize) -> Entity<InputState> {
-    cx.update(|_, cx| labels::open_panels(cx).and_then(|(rows, _)| rows.read(cx).input(i)).expect("a name box"))
+    cx.update(|_, cx| {
+        labels::open_panels(cx)
+            .and_then(|(rows, _)| rows.read(cx).input(i))
+            .expect("a name box")
+    })
 }
 
 fn press(cx: &mut VisualTestContext, key: &str) {
@@ -118,11 +122,16 @@ fn leave(cx: &mut VisualTestContext, view: &Entity<SettingsView>) {
 fn the_section_draws_a_row_a_label_in_order_each_with_its_name(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let (mut visual, view, _) = open_files(cx, None);
-    assert_eq!(visual.update(|_, cx| view.read(cx).sections().to_vec()), ["files", "labels", "marks"]);
+    assert_eq!(
+        visual.update(|_, cx| view.read(cx).sections().to_vec()),
+        ["files", "labels", "marks"]
+    );
     for (i, label) in default_labels().iter().enumerate() {
         let row = visual.update(|window, cx| {
             window.render_frame(cx);
-            window.try_find(format!("settings-labelrow-{i}")).map(|e| (e.role(), e.label().map(str::to_string)))
+            window
+                .try_find(format!("settings-labelrow-{i}"))
+                .map(|e| (e.role(), e.label().map(str::to_string)))
         });
         assert_eq!(row, Some((Some(Role::Group), Some(label.name.clone()))), "row {i}");
         let input = name_box(&mut visual, i);
@@ -140,7 +149,10 @@ fn a_name_typed_in_the_box_renames_on_enter_and_on_leaving_it(cx: &mut TestAppCo
     type_into(&mut visual, &first, "Important");
     press(&mut visual, "enter");
     let labels = labels_now(&mut visual);
-    assert_eq!((labels[0].name.as_str(), labels[0].was.clone()), ("Important", vec!["Red".to_string()]));
+    assert_eq!(
+        (labels[0].name.as_str(), labels[0].was.clone()),
+        ("Important", vec!["Red".to_string()])
+    );
     reveal(&mut visual, &view, "settings-labelrow-1");
     let second = name_box(&mut visual, 1);
     type_into(&mut visual, &second, "Urgent");
@@ -150,9 +162,7 @@ fn a_name_typed_in_the_box_renames_on_enter_and_on_leaving_it(cx: &mut TestAppCo
 }
 
 #[gpui_kit::test]
-fn a_refusal_shows_its_words_under_the_box_and_changes_nothing_and_escape_puts_the_name_back(
-    cx: &mut TestAppContext,
-) {
+fn a_refusal_shows_its_words_under_the_box_and_changes_nothing_and_escape_puts_the_name_back(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let (mut visual, view, _) = open_files(cx, None);
     reveal(&mut visual, &view, "settings-labelrow-1");
@@ -193,7 +203,11 @@ fn a_color_pressed_in_the_popup_recolors_that_label_alone(cx: &mut TestAppContex
             let e = window.find(id.clone());
             (e.role(), e.label().map(str::to_string))
         });
-        assert_eq!((role, label), (Some(Role::Button), Some(labels::color_name(*color).to_string())), "{id}");
+        assert_eq!(
+            (role, label),
+            (Some(Role::Button), Some(labels::color_name(*color).to_string())),
+            "{id}"
+        );
     }
     click(&mut visual, "settings-label-color-0-9");
     let now = labels_now(&mut visual);
@@ -217,7 +231,10 @@ fn move_down_remove_and_undo_change_the_list_and_put_it_back(cx: &mut TestAppCon
     visual.update(|_, cx| labels::restore(cx, default_labels()));
     assert_eq!(labels_now(&mut visual), default_labels());
     click(&mut visual, "settings-button-label-remove-2");
-    assert_eq!(names_now(&mut visual), ["Red", "Orange", "Green", "Blue", "Purple", "Gray"]);
+    assert_eq!(
+        names_now(&mut visual),
+        ["Red", "Orange", "Green", "Blue", "Purple", "Gray"]
+    );
     assert!(has(&mut visual, "Undo"));
 }
 
@@ -232,7 +249,11 @@ fn add_a_label_adds_one_is_off_at_32_and_back_to_the_seven_colors_resets(cx: &mu
     visual.update(|_, cx| {
         state::update(cx, |s| {
             s.labels = (0..MAX_LABELS)
-                .map(|i| Label { name: format!("L{i}"), color: PALETTE[i % 12], was: Vec::new() })
+                .map(|i| Label {
+                    name: format!("L{i}"),
+                    color: PALETTE[i % 12],
+                    was: Vec::new(),
+                })
                 .collect()
         })
     });
@@ -257,29 +278,34 @@ fn the_switch_turns_following_xyplorer_on_and_off(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn the_last_import_row_says_its_numbers_and_take_back_asks_the_source_once_with_its_journal(
-    cx: &mut TestAppContext,
-) {
+fn the_last_import_row_says_its_numbers_and_take_back_asks_the_source_once_with_its_journal(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let (mut visual, _, source) = open_files(cx, Some(an_import()));
     settle(&mut visual, |cx| {
         cx.update(|_, cx| labels::open_panels(cx).is_some_and(|(_, m)| m.read(cx).said().is_some()))
     });
-    let said = visual.update(|_, cx| labels::open_panels(cx).and_then(|(_, m)| m.read(cx).said())).unwrap();
+    let said = visual
+        .update(|_, cx| labels::open_panels(cx).and_then(|(_, m)| m.read(cx).said()))
+        .unwrap();
     assert!(said.starts_with("3 from tag.dat, "), "{said}");
     assert_eq!(disabled(&mut visual, "settings-button-take-back-import"), Some(false));
     let told: Arc<Mutex<Vec<Vec<String>>>> = Default::default();
     let log = told.clone();
     visual.update(|_, cx| {
         let hub = tags::hub(cx);
-        cx.subscribe(&hub, move |_, event: &TagsChanged, _| lock(&log).push(event.paths.clone())).detach();
+        cx.subscribe(&hub, move |_, event: &TagsChanged, _| {
+            lock(&log).push(event.paths.clone())
+        })
+        .detach();
     });
     click(&mut visual, "settings-button-take-back-import");
     settle(&mut visual, |_| !lock(&told).is_empty());
     assert_eq!(*lock(&source.taken), ["j1"]);
     assert_eq!(*lock(&told), std::slice::from_ref(&source.paths));
     // Asked again afterwards: nothing is left to take back.
-    settle(&mut visual, |cx| disabled(cx, "settings-button-take-back-import") == Some(true));
+    settle(&mut visual, |cx| {
+        disabled(cx, "settings-button-take-back-import") == Some(true)
+    });
     assert_eq!(*lock(&source.asked), 2);
 }
 
@@ -307,7 +333,12 @@ fn both_sections_are_found_by_search_and_the_keyboard_reaches_the_controls(cx: &
         ("xyplorer", "Keep following XYplorer"),
         ("take back", "Take back the last import"),
     ] {
-        assert!(pages::find(words).iter().any(|e| e.label == label && e.page == Page::Files), "{words}");
+        assert!(
+            pages::find(words)
+                .iter()
+                .any(|e| e.label == label && e.page == Page::Files),
+            "{words}"
+        );
     }
     // Tab leaves the first name box for the next control (Move up is off on the first row): Move down; Space
     // presses it (Enter does not reach a button under the headless keyboard; the dialog's own Enter is the main button).
@@ -316,7 +347,11 @@ fn both_sections_are_found_by_search_and_the_keyboard_reaches_the_controls(cx: &
     visual.update(|window, cx| first.update(cx, |input, cx| input.focus(window, cx)));
     press(&mut visual, "tab");
     press(&mut visual, "space");
-    assert_eq!(names_now(&mut visual)[..2], ["Orange", "Red"], "Tab then Space moved the label down");
+    assert_eq!(
+        names_now(&mut visual)[..2],
+        ["Orange", "Red"],
+        "Tab then Space moved the label down"
+    );
 }
 
 #[gpui_kit::test]
@@ -337,9 +372,18 @@ fn a_label_with_an_arabic_name_mirrors_and_nothing_overlaps(cx: &mut TestAppCont
             window.find("settings-button-label-down-0").bounds(),
         )
     });
-    assert!(dot.left() > remove.left(), "the dot starts on the right when mirrored: {dot:?} {remove:?}");
-    assert!(dot.left() >= remove.right() && down.left() >= remove.right(), "buttons don't overlap: {dot:?} {down:?} {remove:?}");
-    assert!(remove.left() >= row.left() && dot.right() <= row.right(), "inside the row");
+    assert!(
+        dot.left() > remove.left(),
+        "the dot starts on the right when mirrored: {dot:?} {remove:?}"
+    );
+    assert!(
+        dot.left() >= remove.right() && down.left() >= remove.right(),
+        "buttons don't overlap: {dot:?} {down:?} {remove:?}"
+    );
+    assert!(
+        remove.left() >= row.left() && dot.right() <= row.right(),
+        "inside the row"
+    );
     testing::set_rtl(false);
 }
 
@@ -348,22 +392,32 @@ fn an_import_that_renamed_the_first_label(name: &str) -> (LastImport, Vec<Label>
     let before = default_labels();
     let mut made = before.clone();
     made[0].name = name.into();
-    (LastImport { labels: Some(before.clone()), made: Some(made.clone()), ..an_import() }, before, made)
+    (
+        LastImport {
+            labels: Some(before.clone()),
+            made: Some(made.clone()),
+            ..an_import()
+        },
+        before,
+        made,
+    )
 }
 
 #[gpui_kit::test]
-fn take_back_puts_the_labels_back_after_the_marks_only_while_they_are_what_the_import_made(
-    cx: &mut TestAppContext,
-) {
+fn take_back_puts_the_labels_back_after_the_marks_only_while_they_are_what_the_import_made(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     // The labels are still what it made (an Arabic name, mirrored by nothing here: only kept whole): back they go.
     let (last, before, made) = an_import_that_renamed_the_first_label("مهم");
     let (mut visual, _, source) = open_files(cx, Some(last.clone()));
     visual.update(|_, cx| state::update(cx, |s| s.labels = made.clone()));
-    settle(&mut visual, |cx| disabled(cx, "settings-button-take-back-import") == Some(false));
+    settle(&mut visual, |cx| {
+        disabled(cx, "settings-button-take-back-import") == Some(false)
+    });
     click(&mut visual, "settings-button-take-back-import");
     settle(&mut visual, |_| !lock(&source.taken).is_empty());
-    settle(&mut visual, |cx| disabled(cx, "settings-button-take-back-import") == Some(true));
+    settle(&mut visual, |cx| {
+        disabled(cx, "settings-button-take-back-import") == Some(true)
+    });
     assert_eq!(*lock(&source.taken), ["j1"], "the marks went back through the source");
     assert_eq!(labels_now(&mut visual), before);
 }
@@ -378,9 +432,13 @@ fn take_back_leaves_labels_changed_since_and_a_journal_without_labels_puts_back_
     let mut theirs = made;
     theirs[2].name = "Mine".into();
     visual.update(|_, cx| state::update(cx, |s| s.labels = theirs.clone()));
-    settle(&mut visual, |cx| disabled(cx, "settings-button-take-back-import") == Some(false));
+    settle(&mut visual, |cx| {
+        disabled(cx, "settings-button-take-back-import") == Some(false)
+    });
     click(&mut visual, "settings-button-take-back-import");
-    settle(&mut visual, |cx| disabled(cx, "settings-button-take-back-import") == Some(true));
+    settle(&mut visual, |cx| {
+        disabled(cx, "settings-button-take-back-import") == Some(true)
+    });
     assert_eq!(lock(&source.taken).len(), 1, "the marks went back");
     assert_eq!(labels_now(&mut visual), theirs, "their labels stay");
 
@@ -389,9 +447,13 @@ fn take_back_leaves_labels_changed_since_and_a_journal_without_labels_puts_back_
     let mut now = default_labels();
     now[0].name = "Renamed".into();
     visual.update(|_, cx| state::update(cx, |s| s.labels = now.clone()));
-    settle(&mut visual, |cx| disabled(cx, "settings-button-take-back-import") == Some(false));
+    settle(&mut visual, |cx| {
+        disabled(cx, "settings-button-take-back-import") == Some(false)
+    });
     click(&mut visual, "settings-button-take-back-import");
-    settle(&mut visual, |cx| disabled(cx, "settings-button-take-back-import") == Some(true));
+    settle(&mut visual, |cx| {
+        disabled(cx, "settings-button-take-back-import") == Some(true)
+    });
     assert_eq!(lock(&source.taken).len(), 1);
     assert_eq!(labels_now(&mut visual), now);
 }

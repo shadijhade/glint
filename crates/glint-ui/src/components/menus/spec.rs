@@ -356,12 +356,13 @@ pub fn key_text(keys: &str) -> String {
         let mut found = false;
         for (prefix, word) in [("ctrl-", "Ctrl"), ("alt-", "Alt"), ("shift-", "Shift"), ("cmd-", "Win")] {
             if let Some(after) = rest.strip_prefix(prefix)
-                && !after.is_empty() {
-                    parts.push(word.to_string());
-                    rest = after;
-                    found = true;
-                    break;
-                }
+                && !after.is_empty()
+            {
+                parts.push(word.to_string());
+                rest = after;
+                found = true;
+                break;
+            }
         }
         if !found {
             break;

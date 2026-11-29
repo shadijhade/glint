@@ -8,11 +8,11 @@
 //! view ([`mark_range`]) is in UTF-8 bytes on character boundaries, what GPUI's text runs take.
 
 use crate::t;
-use glint_model::entries::{is_hidden, FileEntry};
+use glint_model::entries::{FileEntry, is_hidden};
 use glint_model::format::{format_count, format_duration};
 use glint_model::js::is_js_space;
 use glint_model::paths::base_name;
-use glint_model::rank::{frecency, typo_distance, Visit};
+use glint_model::rank::{Visit, frecency, typo_distance};
 use gpui_kit::SharedString;
 use std::collections::HashMap;
 use std::ops::Range;
@@ -284,7 +284,7 @@ pub fn folder_entry(path: &str) -> FileEntry {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use glint_model::entries::{attr, with_details, RawEntry};
+    use glint_model::entries::{RawEntry, attr, with_details};
 
     fn entry(path: &str) -> FileEntry {
         let name = path.rsplit('\\').next().unwrap_or(path).to_string();

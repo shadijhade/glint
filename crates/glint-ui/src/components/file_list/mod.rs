@@ -35,8 +35,8 @@
 //! a marquee that selects the rows it crosses. `incoming.rs`: files dropped onto the list. `thumbs.rs`: pictures
 //! in the icon cell.
 
-mod cells;
 pub(crate) mod calm;
+mod cells;
 pub mod diff;
 #[cfg(test)]
 pub(crate) mod fake_git;
@@ -52,11 +52,11 @@ mod tests;
 mod thumbs;
 mod typeahead;
 
-pub use cells::{drop_path, lock_reason, size_of, ROW_HEIGHT};
+pub use cells::{ROW_HEIGHT, drop_path, lock_reason, size_of};
 pub use layout::relative_to;
 pub use rename::{
-    ensure_bound as ensure_rename_keys_bound, selection_end, RenameNext, RenamePrevious, BOX_CONTEXT as RENAME_CONTEXT,
-    INVALID_NAME_CHARS,
+    BOX_CONTEXT as RENAME_CONTEXT, INVALID_NAME_CHARS, RenameNext, RenamePrevious,
+    ensure_bound as ensure_rename_keys_bound, selection_end,
 };
 
 use crate::actions;
@@ -71,13 +71,13 @@ use crate::kit::prelude::*;
 use crate::theme::{self, Tokens};
 use crate::{state, t};
 use glint_model::columns::{ColumnId, FolderKind, GridTrack};
-use glint_model::entries::{is_archive_file, is_recycled, FileEntry, GitMarks, Sort};
+use glint_model::entries::{FileEntry, GitMarks, Sort, is_archive_file, is_recycled};
 use glint_model::grid::grid_move;
 use glint_model::groups::GroupBy;
-use glint_model::paths::{in_archive_path, is_gallery, is_recent, same_path, THIS_PC};
+use glint_model::paths::{THIS_PC, in_archive_path, is_gallery, is_recent, same_path};
 use glint_model::store::Column;
 use incoming::DropAt;
-use pointer::{layout_rows, Marquee};
+use pointer::{Marquee, layout_rows};
 use rename::RenameBox;
 use std::cell::Cell;
 use std::collections::{HashMap, HashSet};
@@ -882,28 +882,28 @@ impl FileList {
         // under the pointer, where the grid had it (the first one the grid showed, with no pointer: to the top),
         // as near as the list's ends allow, which the list sees to.
         if let Some((path, under)) = self.landing.take()
-            && let Some(index) = view.rows.position_of(&path) {
-                let row = f32::from(ROW_HEIGHT.to_pixels(window.rem_size()));
-                let line = layout_rows::line_of_row(&view.rows, index) as f32;
-                let scrolled = -f32::from(self.scroll.0.borrow().base_handle.offset().y);
-                let shown_at = line * row - scrolled;
-                if shown_at < 0. || shown_at + row > f32::from(self.area.get().size.height) {
-                    let top = under.map_or(line * row, |y| (line + 0.5) * row - y).max(0.);
-                    self.scroll.0.borrow().base_handle.set_offset(point(px(0.), px(-top)));
-                }
-                // The zoom keeps what the pointer is on in view, not what the keyboard is on.
-                self.restoring |= under.is_some();
+            && let Some(index) = view.rows.position_of(&path)
+        {
+            let row = f32::from(ROW_HEIGHT.to_pixels(window.rem_size()));
+            let line = layout_rows::line_of_row(&view.rows, index) as f32;
+            let scrolled = -f32::from(self.scroll.0.borrow().base_handle.offset().y);
+            let shown_at = line * row - scrolled;
+            if shown_at < 0. || shown_at + row > f32::from(self.area.get().size.height) {
+                let top = under.map_or(line * row, |y| (line + 0.5) * row - y).max(0.);
+                self.scroll.0.borrow().base_handle.set_offset(point(px(0.), px(-top)));
             }
+            // The zoom keeps what the pointer is on in view, not what the keyboard is on.
+            self.restoring |= under.is_some();
+        }
 
         // Scrolls the focused row into view when it moves; on the frame the scroll was restored, it stays
         // where it was left (the web's `restoring`, which only the first effect after mounting honoured).
         let restoring = std::mem::take(&mut self.restoring);
         if self.shown.scrolled_to != focus_index {
-            if !restoring
-                && let Some(index) = focus_index {
-                    let line = layout_rows::line_of_row(&view.rows, index);
-                    self.scroll.scroll_to_item(line, ScrollStrategy::Nearest);
-                }
+            if !restoring && let Some(index) = focus_index {
+                let line = layout_rows::line_of_row(&view.rows, index);
+                self.scroll.scroll_to_item(line, ScrollStrategy::Nearest);
+            }
             self.shown.scrolled_to = focus_index;
             // The arrow keys landing on a folder read it ahead: Enter is likely next.
             self.prefetch = focus_index
@@ -1053,11 +1053,12 @@ impl FileList {
         if ctrl {
             // Ctrl+Space adds the focused item to the selection, or takes it out.
             if key == "space"
-                && let Some(path) = at.and_then(|i| rows.get(i)).map(|entry| entry.path.clone()) {
-                    self.explorer
-                        .update(cx, |explorer, cx| explorer.toggle_selected(&path, cx));
-                    cx.stop_propagation();
-                }
+                && let Some(path) = at.and_then(|i| rows.get(i)).map(|entry| entry.path.clone())
+            {
+                self.explorer
+                    .update(cx, |explorer, cx| explorer.toggle_selected(&path, cx));
+                cx.stop_propagation();
+            }
             return;
         }
         if key == "escape" {
@@ -1285,12 +1286,13 @@ impl FileList {
             .is_some_and(|at| at.elapsed() < Duration::from_millis(600));
         if let (MouseButton::Left, true, false, Some((path, line))) =
             (event.button, event.click_count >= 2, after_expanding, spot)
-            && !in_archive_path(path) {
-                cx.stop_propagation();
-                self.take_focus(window, cx);
-                self.open_at_line(path, *line, cx);
-                return;
-            }
+            && !in_archive_path(path)
+        {
+            cx.stop_propagation();
+            self.take_focus(window, cx);
+            self.open_at_line(path, *line, cx);
+            return;
+        }
         self.row_down(row, event, window, cx);
         if event.button != MouseButton::Left {
             return;
@@ -1424,7 +1426,9 @@ impl FileList {
         let frame = self.frame.clone();
         self.show_thumbnails(&frame, &range, window, cx);
         self.ask_facts(&frame, &range, cx);
-        range.map(|line| self.line_element(&frame, &frame.tokens, line, cx)).collect()
+        range
+            .map(|line| self.line_element(&frame, &frame.tokens, line, cx))
+            .collect()
     }
 
     /// Asks for the tags (and, while a column of them is shown, the media facts) of the lines about to be drawn and

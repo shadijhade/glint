@@ -4,7 +4,7 @@
 //! typed, counts when it is run, and all of it stops when learning is off.
 
 use super::super::commands::{self, Command, Inputs, Kind, Run};
-use super::{world, World};
+use super::{World, world};
 use crate::components::menus::{CompressFormat, MenuEvent};
 use crate::explorer::fake::file;
 use crate::{persistence, state, testing};
@@ -132,7 +132,10 @@ fn with_something_typed_a_used_command_outranks_an_unused_one_that_matches_equal
     let mut used = plain.clone();
     used.id = "used".into();
     used.weight = 4.0;
-    assert_eq!(ids(&commands::rank(&[plain.clone(), used.clone()], "compress"))[0], "used");
+    assert_eq!(
+        ids(&commands::rank(&[plain.clone(), used.clone()], "compress"))[0],
+        "used"
+    );
     assert_eq!(ids(&commands::rank(&[used, plain], "compress"))[0], "used");
 }
 

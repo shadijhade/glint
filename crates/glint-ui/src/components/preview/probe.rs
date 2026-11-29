@@ -8,13 +8,13 @@
 use super::hex::HexPreview;
 use super::markdown::MarkdownPreview;
 use super::shell::ShellHost;
-use super::sources::{sources, Probe};
-use super::states::{big_icon, empty, Waiting};
+use super::sources::{Probe, sources};
+use super::states::{Waiting, big_icon, empty};
 use super::text::TextPreview;
 use crate::dialogs::password::PasswordForm;
 use crate::kit::prelude::*;
 use glint_model::archives::needs_password;
-use glint_model::entries::{is_archived, FileEntry};
+use glint_model::entries::{FileEntry, is_archived};
 use gpui_kit::Task;
 
 /// What the file is read to be shown as.

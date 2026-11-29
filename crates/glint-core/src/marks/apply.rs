@@ -12,11 +12,11 @@
 //! marks before (a line with `"none":true` where it had none).
 
 use super::import::{At, ImportOptions, ImportPlan, ImportReport, LabelPlan, Planned, Progress};
-use super::{read_all, real, work, World};
+use super::{World, read_all, real, work};
 use crate::fsx::blocking;
 use crate::host::ipc::Channel;
 use glint_model::marks::{
-    label_of, meet, read_ledger, tidy, write_ledger, Change, Label, Line, Marks, Meet, Outcome, Why, MAX_LABELS,
+    Change, Label, Line, MAX_LABELS, Marks, Meet, Outcome, Why, label_of, meet, read_ledger, tidy, write_ledger,
 };
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashSet};
@@ -141,13 +141,19 @@ fn stamp(meta: &std::fs::Metadata) -> i64 {
 
 fn read_capped(path: &Path) -> Option<String> {
     let mut bytes = Vec::new();
-    std::fs::File::open(path).ok()?.take(MAX_READ).read_to_end(&mut bytes).ok()?;
+    std::fs::File::open(path)
+        .ok()?
+        .take(MAX_READ)
+        .read_to_end(&mut bytes)
+        .ok()?;
     Some(String::from_utf8_lossy(&bytes).into_owned())
 }
 
 /// `xyplorer.json`; a damaged one reads as empty.
 fn load(data: &Path) -> Memory {
-    read_capped(&data.join("xyplorer.json")).and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default()
+    read_capped(&data.join("xyplorer.json"))
+        .and_then(|t| serde_json::from_str(&t).ok())
+        .unwrap_or_default()
 }
 
 fn save(data: &Path, memory: &Memory) {
@@ -167,7 +173,13 @@ fn remember(memory: &mut Memory, plan: &ImportPlan, applied: BTreeMap<String, It
     s.at = now_ms();
     s.xy = plan.version > 0;
     let o = &plan.options;
-    s.options = Opts { meet: o.meet, extras: o.extras, labels: o.labels.clone(), base: o.base.clone(), have: o.have.clone() };
+    s.options = Opts {
+        meet: o.meet,
+        extras: o.extras,
+        labels: o.labels.clone(),
+        base: o.base.clone(),
+        have: o.have.clone(),
+    };
     for k in forget {
         s.items.remove(k);
     }
@@ -181,7 +193,9 @@ impl Quiet {
     fn begin() -> Quiet {
         #[cfg(windows)]
         {
-            use windows::Win32::System::Threading::{GetCurrentThread, SetThreadPriority, THREAD_MODE_BACKGROUND_BEGIN};
+            use windows::Win32::System::Threading::{
+                GetCurrentThread, SetThreadPriority, THREAD_MODE_BACKGROUND_BEGIN,
+            };
             // SAFETY: the handle is this thread's own pseudo-handle.
             Quiet(unsafe { SetThreadPriority(GetCurrentThread(), THREAD_MODE_BACKGROUND_BEGIN) }.is_ok())
         }
@@ -276,7 +290,13 @@ fn journal_line(path: &str, before: &Marks, at: i64) -> Line {
         // A line with no marks and nothing else would not be read back; this says "had none".
         rest.insert("none".into(), serde_json::Value::Bool(true));
     }
-    Line { name: path.to_string(), marks: before.clone(), at, why: None, rest }
+    Line {
+        name: path.to_string(),
+        marks: before.clone(),
+        at,
+        why: None,
+        rest,
+    }
 }
 
 /// The settings' labels after an import: a new label of the plan is added (never past 32), and Glint's label that
@@ -288,7 +308,11 @@ pub fn apply_labels(labels: &mut Vec<Label>, plan: &[LabelPlan]) {
         }
         if label.new {
             if labels.len() < MAX_LABELS && label_of(labels, &label.name).is_none() {
-                labels.push(Label { name: label.name.clone(), color: label.color, was: Vec::new() });
+                labels.push(Label {
+                    name: label.name.clone(),
+                    color: label.color,
+                    was: Vec::new(),
+                });
             }
         } else if label.takes_name {
             let Some((at, _)) = label_of(labels, &label.to) else {
@@ -299,23 +323,31 @@ pub fn apply_labels(labels: &mut Vec<Label>, plan: &[LabelPlan]) {
                 continue;
             }
             if let Some(own) = labels.get_mut(at)
-                && own.name != label.name {
-                    let old = std::mem::replace(&mut own.name, label.name.clone());
-                    if !own.was.contains(&old) {
-                        own.was.push(old);
-                    }
+                && own.name != label.name
+            {
+                let old = std::mem::replace(&mut own.name, label.name.clone());
+                if !own.was.contains(&old) {
+                    own.was.push(old);
                 }
+            }
         }
     }
 }
 
 /// Journals older than 30 days are removed.
 fn clean_journals(data: &Path) {
-    let Ok(read) = std::fs::read_dir(data.join("imports")) else { return };
+    let Ok(read) = std::fs::read_dir(data.join("imports")) else {
+        return;
+    };
     let old = std::time::Duration::from_secs(KEEP_DAYS * 24 * 3600);
     for e in read.flatten() {
         let p = e.path();
-        let aged = e.metadata().ok().and_then(|m| m.modified().ok()).and_then(|t| t.elapsed().ok()).is_some_and(|a| a > old);
+        let aged = e
+            .metadata()
+            .ok()
+            .and_then(|m| m.modified().ok())
+            .and_then(|t| t.elapsed().ok())
+            .is_some_and(|a| a > old);
         if aged && p.extension().is_some_and(|x| x == "jsonl") {
             let _ = std::fs::remove_file(p);
         }
@@ -358,7 +390,11 @@ fn apply_in(
         clean_journals(d);
     }
     let mut journal = Journal::new(data, plan);
-    let mut done = Done { report: ImportReport::default(), applied: BTreeMap::new(), gone: 0 };
+    let mut done = Done {
+        report: ImportReport::default(),
+        applied: BTreeMap::new(),
+        gone: 0,
+    };
     let total = (plan.items.len() + gone.len()) as u64;
     let mut count = 0u64;
     let say = |count: u64| {
@@ -400,7 +436,13 @@ fn apply_in(
 
 /// One batch: what each item gets, written once a folder (the homes') and once in the ledger; the journal lines
 /// of what changed.
-fn batch(plan: &ImportPlan, items: &[Planned], known: &BTreeMap<String, Item>, w: &World, done: &mut Done) -> Vec<Line> {
+fn batch(
+    plan: &ImportPlan,
+    items: &[Planned],
+    known: &BTreeMap<String, Item>,
+    w: &World,
+    done: &mut Done,
+) -> Vec<Line> {
     const ALREADY: &str = "Already had these marks";
     const KEPT: &str = "Kept its own comment";
     let mut words: Vec<String> = vec![String::new(); items.len()];
@@ -423,7 +465,13 @@ fn batch(plan: &ImportPlan, items: &[Planned], known: &BTreeMap<String, Item>, w
         let it = &items[i];
         let hash = hash_of(&it.gets);
         let same = known.get(&lower(&it.path)).is_some_and(|k| k.hash == hash);
-        done.applied.insert(lower(&it.path), Item { hash, at: path.to_string() });
+        done.applied.insert(
+            lower(&it.path),
+            Item {
+                hash,
+                at: path.to_string(),
+            },
+        );
         if same && has == tidy(&it.gets) {
             words[i] = ALREADY.into();
             continue;
@@ -469,7 +517,13 @@ fn batch(plan: &ImportPlan, items: &[Planned], known: &BTreeMap<String, Item>, w
             let has = ledger.get(&it.path).map(|l| tidy(&l.marks)).unwrap_or_default();
             let hash = hash_of(&it.gets);
             let same = known.get(&lower(&it.path)).is_some_and(|k| k.hash == hash);
-            done.applied.insert(lower(&it.path), Item { hash, at: it.path.clone() });
+            done.applied.insert(
+                lower(&it.path),
+                Item {
+                    hash,
+                    at: it.path.clone(),
+                },
+            );
             let (after, was_kept) = meet(&has, &it.gets, plan.options.meet);
             if was_kept && !(same && has == tidy(&it.gets)) {
                 done.report.kept_comments += 1;
@@ -494,7 +548,9 @@ fn batch(plan: &ImportPlan, items: &[Planned], known: &BTreeMap<String, Item>, w
             }
         }
     }
-    done.report.items.extend(items.iter().map(|it| it.path.clone()).zip(words));
+    done.report
+        .items
+        .extend(items.iter().map(|it| it.path.clone()).zip(words));
     lines
 }
 
@@ -511,7 +567,11 @@ fn import_in(
     w: &World,
 ) -> Result<ImportReport, String> {
     let mut memory = data.map(load).unwrap_or_default();
-    let known = memory.sources.get(&lower(&plan.source)).map(|s| s.items.clone()).unwrap_or_default();
+    let known = memory
+        .sources
+        .get(&lower(&plan.source))
+        .map(|s| s.items.clone())
+        .unwrap_or_default();
     let done = apply_in(plan, progress, data, w, &known, &[])?;
     if let Some(d) = data {
         remember(&mut memory, plan, done.applied, &[]);
@@ -531,12 +591,28 @@ fn last_import_in(data: &Path) -> Option<LastImport> {
         .max_by_key(|(ms, _)| *ms)?;
     let text = read_capped(&newest.1).unwrap_or_default();
     let mut lines = text.lines().filter(|l| !l.trim().is_empty());
-    let head = lines.next().and_then(|l| serde_json::from_str::<serde_json::Value>(l).ok());
-    let source = head.as_ref().and_then(|h| h["source"].as_str()).unwrap_or("").to_string();
+    let head = lines
+        .next()
+        .and_then(|l| serde_json::from_str::<serde_json::Value>(l).ok());
+    let source = head
+        .as_ref()
+        .and_then(|h| h["source"].as_str())
+        .unwrap_or("")
+        .to_string();
     let at = head.as_ref().and_then(|h| h["at"].as_i64()).unwrap_or(newest.0);
-    let labels_of = |key: &str| head.as_ref().and_then(|h| serde_json::from_value::<Vec<Label>>(h[key].clone()).ok());
+    let labels_of = |key: &str| {
+        head.as_ref()
+            .and_then(|h| serde_json::from_value::<Vec<Label>>(h[key].clone()).ok())
+    };
     let (labels, made) = (labels_of("labels"), labels_of("made"));
-    Some(LastImport { journal: newest.1.to_string_lossy().into_owned(), source, at, items: lines.count() as u64, labels, made })
+    Some(LastImport {
+        journal: newest.1.to_string_lossy().into_owned(),
+        source,
+        at,
+        items: lines.count() as u64,
+        labels,
+        made,
+    })
 }
 
 /// The last import whose journal is still kept (30 days), if any.
@@ -564,13 +640,20 @@ fn take_back_in(journal: &str, data: Option<&Path>, w: &World) -> Result<Vec<Out
     let text = read_capped(path).ok_or("The journal can't be read")?;
     // The first line is the journal's own header, which a line reader leaves out; a line cut short is left out too.
     let lines = read_ledger(&text);
-    let outcomes = put_all(lines.iter().map(|l| (l.name.clone(), Change::Put(l.marks.clone()))).collect(), w);
+    let outcomes = put_all(
+        lines
+            .iter()
+            .map(|l| (l.name.clone(), Change::Put(l.marks.clone())))
+            .collect(),
+        w,
+    );
 
     let back: HashSet<String> = lines.iter().map(|l| lower(&l.name)).collect();
     let mut memory = load(data);
     for s in memory.sources.values_mut() {
         let before = s.items.len();
-        s.items.retain(|k, it| !back.contains(k) && !back.contains(&lower(&it.at)));
+        s.items
+            .retain(|k, it| !back.contains(k) && !back.contains(&lower(&it.at)));
         if s.items.len() < before && s.items.is_empty() {
             s.path.clear();
         }
@@ -596,8 +679,13 @@ fn changed_source(data: &Path) -> Option<(String, ImportOptions)> {
         return None;
     }
     let o = &s.options;
-    let options =
-        ImportOptions { meet: o.meet, extras: o.extras, labels: o.labels.clone(), base: o.base.clone(), have: o.have.clone() };
+    let options = ImportOptions {
+        meet: o.meet,
+        extras: o.extras,
+        labels: o.labels.clone(),
+        base: o.base.clone(),
+        have: o.have.clone(),
+    };
     Some((s.path.clone(), options))
 }
 
@@ -615,9 +703,13 @@ pub async fn follow_with(have: Vec<Label>) -> Result<Option<Followed>, String> {
 }
 
 async fn follow_in(have: Option<Vec<Label>>) -> Result<Option<Followed>, String> {
-    let Some(data) = crate::tools::data_dir() else { return Ok(None) };
+    let Some(data) = crate::tools::data_dir() else {
+        return Ok(None);
+    };
     let d = data.clone();
-    let Some((source, mut options)) = blocking(move || Ok(changed_source(&d))).await? else { return Ok(None) };
+    let Some((source, mut options)) = blocking(move || Ok(changed_source(&d))).await? else {
+        return Ok(None);
+    };
     if let Some(have) = have {
         options.have = have;
     }
@@ -629,7 +721,11 @@ async fn follow_in(have: Option<Vec<Label>>) -> Result<Option<Followed>, String>
 /// and what is remembered whose line is gone loses its marks where they are still what the source gave.
 fn follow_plan(plan: &ImportPlan, data: &Path, w: &World) -> Result<Option<Followed>, String> {
     let mut memory = load(data);
-    let known = memory.sources.get(&lower(&plan.source)).map(|s| s.items.clone()).unwrap_or_default();
+    let known = memory
+        .sources
+        .get(&lower(&plan.source))
+        .map(|s| s.items.clone())
+        .unwrap_or_default();
     let present: HashSet<String> = plan.items.iter().map(|it| lower(&it.path)).collect();
     let fresh = ImportPlan {
         items: plan
@@ -640,7 +736,11 @@ fn follow_plan(plan: &ImportPlan, data: &Path, w: &World) -> Result<Option<Follo
             .collect(),
         ..plan.clone()
     };
-    let gone: Vec<(String, Item)> = known.iter().filter(|(k, _)| !present.contains(*k)).map(|(k, v)| (k.clone(), v.clone())).collect();
+    let gone: Vec<(String, Item)> = known
+        .iter()
+        .filter(|(k, _)| !present.contains(*k))
+        .map(|(k, v)| (k.clone(), v.clone()))
+        .collect();
     let done = apply_in(&fresh, None, Some(data), w, &known, &gone)?;
     let forget: Vec<String> = gone.into_iter().map(|(k, _)| k).collect();
     remember(&mut memory, plan, done.applied, &forget);
@@ -650,7 +750,13 @@ fn follow_plan(plan: &ImportPlan, data: &Path, w: &World) -> Result<Option<Follo
         return Ok(None);
     }
     let paths = done.report.befores.into_iter().map(|(p, _)| p).collect();
-    Ok(Some(Followed { source: plan.source.clone(), came, gone, paths, labels: plan.labels.clone() }))
+    Ok(Some(Followed {
+        source: plan.source.clone(),
+        came,
+        gone,
+        paths,
+        labels: plan.labels.clone(),
+    }))
 }
 
 #[cfg(test)]
@@ -680,11 +786,21 @@ mod tests {
             std::fs::create_dir_all(&files).unwrap();
             std::fs::create_dir_all(&data).unwrap();
             let ledger = Mutex::new(Ledger::open(Some(root.join("ledger").join("marks.jsonl"))));
-            Rig { root, data, files, ledger }
+            Rig {
+                root,
+                data,
+                files,
+                ledger,
+            }
         }
 
         fn w(&self) -> World<'_> {
-            World { streams: &none, ledger: &self.ledger, empty: None, now: 1_000 }
+            World {
+                streams: &none,
+                ledger: &self.ledger,
+                empty: None,
+                now: 1_000,
+            }
         }
 
         fn file(&self, name: &str) -> String {
@@ -719,15 +835,27 @@ mod tests {
     }
 
     fn label(name: &str) -> Marks {
-        Marks { label: Some(name.into()), ..Marks::default() }
+        Marks {
+            label: Some(name.into()),
+            ..Marks::default()
+        }
     }
 
     fn full(label: &str, tag: &str, comment: &str) -> Marks {
-        Marks { label: Some(label.into()), tags: vec![tag.into()], comment: Some(comment.into()) }
+        Marks {
+            label: Some(label.into()),
+            tags: vec![tag.into()],
+            comment: Some(comment.into()),
+        }
     }
 
     fn at(path: &str, at: At, gets: Marks) -> Planned {
-        Planned { path: path.into(), at, gets, has: None }
+        Planned {
+            path: path.into(),
+            at,
+            gets,
+            has: None,
+        }
     }
 
     fn here(path: &str, gets: Marks) -> Planned {
@@ -735,11 +863,20 @@ mod tests {
     }
 
     fn plan(source: &str, items: Vec<Planned>) -> ImportPlan {
-        ImportPlan { source: source.into(), version: 5, items, ..ImportPlan::default() }
+        ImportPlan {
+            source: source.into(),
+            version: 5,
+            items,
+            ..ImportPlan::default()
+        }
     }
 
     fn lines_of(path: &Path) -> Vec<String> {
-        std::fs::read_to_string(path).unwrap().lines().map(String::from).collect()
+        std::fs::read_to_string(path)
+            .unwrap()
+            .lines()
+            .map(String::from)
+            .collect()
     }
 
     /// The whole of an import, as the dialog runs it: planned from a file XYplorer wrote (issue 8's, in Chinese,
@@ -749,8 +886,17 @@ mod tests {
         let r = Rig::new("whole");
         std::fs::create_dir_all(r.files.join("sub")).unwrap();
         let (a, b) = (r.file("a.txt"), r.file("sub\\b.txt"));
-        let real = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/../../tests/fixtures/marks/real-v5-zh.dat")).unwrap();
-        let units: Vec<u16> = real[2..].as_chunks::<2>().0.iter().map(|&c| u16::from_le_bytes(c)).collect();
+        let real = std::fs::read(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../tests/fixtures/marks/real-v5-zh.dat"
+        ))
+        .unwrap();
+        let units: Vec<u16> = real[2..]
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .map(|&c| u16::from_le_bytes(c))
+            .collect();
         let text = String::from_utf16(&units)
             .unwrap()
             .replace("Storage: 0 (Absolute paths)", "Storage: 3 (Relative to tags database)")
@@ -760,18 +906,36 @@ mod tests {
         bytes.extend(text.encode_utf16().flat_map(u16::to_le_bytes));
         let source = r.files.join("tag.dat");
         std::fs::write(&source, bytes).unwrap();
-        let options = ImportOptions { have: glint_model::marks::default_labels(), ..ImportOptions::default() };
+        let options = ImportOptions {
+            have: glint_model::marks::default_labels(),
+            ..ImportOptions::default()
+        };
 
         let plan = super::super::import::plan_here(&source, options.clone()).unwrap();
         assert_eq!((plan.version, plan.items.len()), (5, 2));
         assert!(plan.items.iter().all(|i| i.at == At::Here), "{:?}", plan.items);
         let red = &plan.labels[0];
-        assert_eq!((red.name.as_str(), red.to.as_str(), red.new, red.takes_name), ("红色", "Red", false, true));
+        assert_eq!(
+            (red.name.as_str(), red.to.as_str(), red.new, red.takes_name),
+            ("红色", "Red", false, true)
+        );
 
         let report = r.import(&plan);
-        assert_eq!((report.marked, report.waiting, report.missing), (2, 0, 0), "{:?}", report.items);
-        let want_a = Marks { label: Some("Red".into()), tags: vec!["tag1".into()], comment: Some("comment1\nlala".into()) };
-        let want_b = Marks { tags: vec!["tag2".into()], ..Marks::default() };
+        assert_eq!(
+            (report.marked, report.waiting, report.missing),
+            (2, 0, 0),
+            "{:?}",
+            report.items
+        );
+        let want_a = Marks {
+            label: Some("Red".into()),
+            tags: vec!["tag1".into()],
+            comment: Some("comment1\nlala".into()),
+        };
+        let want_b = Marks {
+            tags: vec!["tag2".into()],
+            ..Marks::default()
+        };
         assert_eq!(r.read(&[&a, &b]), vec![want_a, want_b]);
 
         let again = r.import(&super::super::import::plan_here(&source, options).unwrap());
@@ -793,7 +957,10 @@ mod tests {
             Ok(())
         });
         let report = import_in(&p, Some(&channel), Some(&r.data), &r.w()).unwrap();
-        assert_eq!((report.marked, report.waiting, report.missing, report.kept_comments), (3, 0, 0, 0));
+        assert_eq!(
+            (report.marked, report.waiting, report.missing, report.kept_comments),
+            (3, 0, 0, 0)
+        );
         assert_eq!(report.befores.len(), 3);
         assert!(report.befores.iter().all(|(_, m)| m.is_empty()));
         assert_eq!(report.items.len(), 3);
@@ -804,9 +971,15 @@ mod tests {
         let lines = lines_of(Path::new(&journal));
         assert_eq!(lines.len(), 4, "{lines:?}");
         let head: serde_json::Value = serde_json::from_str(&lines[0]).unwrap();
-        assert_eq!((head["glint-import"].as_i64(), head["source"].as_str()), (Some(1), Some("C:\\xy\\tag.dat")));
+        assert_eq!(
+            (head["glint-import"].as_i64(), head["source"].as_str()),
+            (Some(1), Some("C:\\xy\\tag.dat"))
+        );
         assert!(lines[1..].iter().all(|l| l.contains("\"none\":true")), "{lines:?}");
-        assert_eq!(seen.lock().unwrap().last().copied(), Some(Progress { done: 3, total: 3 }));
+        assert_eq!(
+            seen.lock().unwrap().last().copied(),
+            Some(Progress { done: 3, total: 3 })
+        );
     }
 
     #[test]
@@ -816,8 +989,14 @@ mod tests {
         for replace in [false, true] {
             let r = Rig::new(if replace { "replace" } else { "fill" });
             let paths: Vec<String> = ["a.txt", "b.txt", "c.txt"].iter().map(|n| r.file(n)).collect();
-            work(paths.iter().map(|p| (p.clone(), Change::Put(mine.clone()))).collect(), &r.w());
-            let mut p = plan("C:\\xy\\tag.dat", paths.iter().map(|p| here(p, theirs.clone())).collect());
+            work(
+                paths.iter().map(|p| (p.clone(), Change::Put(mine.clone()))).collect(),
+                &r.w(),
+            );
+            let mut p = plan(
+                "C:\\xy\\tag.dat",
+                paths.iter().map(|p| here(p, theirs.clone())).collect(),
+            );
             p.options.meet = if replace { Meet::Replace } else { Meet::Fill };
             let report = r.import(&p);
             let now = r.read(&[&paths[0], &paths[1], &paths[2]]);
@@ -827,7 +1006,11 @@ mod tests {
             } else {
                 assert_eq!((report.marked, report.kept_comments), (3, 3));
                 assert_eq!(now, vec![full("Old", "a", "mine").tap_tags(&["a", "b"]); 3]);
-                assert!(report.items.iter().all(|(_, w)| w == "Kept its own comment"), "{:?}", report.items);
+                assert!(
+                    report.items.iter().all(|(_, w)| w == "Kept its own comment"),
+                    "{:?}",
+                    report.items
+                );
             }
         }
     }
@@ -878,7 +1061,10 @@ mod tests {
         let p = plan("C:\\xy\\tag.dat", items);
         assert_eq!(r.import(&p).marked, 3);
         let side = r.files.join(".glint-marks");
-        let (m_side, m_file) = (std::fs::metadata(&side).unwrap().modified().unwrap(), std::fs::metadata(&paths[0]).unwrap().modified().unwrap());
+        let (m_side, m_file) = (
+            std::fs::metadata(&side).unwrap().modified().unwrap(),
+            std::fs::metadata(&paths[0]).unwrap().modified().unwrap(),
+        );
         let journals = r.journals();
         assert_eq!(journals.len(), 1);
         let before = lines_of(&journals[0]);
@@ -890,13 +1076,19 @@ mod tests {
         assert_eq!(std::fs::metadata(&paths[0]).unwrap().modified().unwrap(), m_file);
         assert_eq!(r.journals(), journals);
         assert_eq!(lines_of(&journals[0]), before);
-        assert!(again.items.iter().take(3).all(|(_, w)| w == "Already had these marks"), "{:?}", again.items);
+        assert!(
+            again.items.iter().take(3).all(|(_, w)| w == "Already had these marks"),
+            "{:?}",
+            again.items
+        );
     }
 
     #[test]
     fn four_hundred_and_fifty_items_in_one_folder_write_the_sidecar_three_times() {
         let r = Rig::new("batches");
-        let items: Vec<Planned> = (0..450).map(|i| here(&r.file(&format!("f{i:03}.txt")), label("Red"))).collect();
+        let items: Vec<Planned> = (0..450)
+            .map(|i| here(&r.file(&format!("f{i:03}.txt")), label("Red")))
+            .collect();
         let p = plan("C:\\xy\\tag.dat", items);
         WORKS.with(|n| n.set(0));
         let report = r.import(&p);
@@ -913,7 +1105,11 @@ mod tests {
         work(vec![(a.clone(), Change::Put(label("Had")))], &r.w());
         let mut p = plan(
             "C:\\xy\\tag.dat",
-            vec![here(&a, label("Imp")), here(&b, label("Imp")), at(&away, At::Away, label("Imp"))],
+            vec![
+                here(&a, label("Imp")),
+                here(&b, label("Imp")),
+                at(&away, At::Away, label("Imp")),
+            ],
         );
         p.options.meet = Meet::Replace;
         let report = r.import(&p);
@@ -943,7 +1139,10 @@ mod tests {
     fn a_journal_cut_mid_line_gives_back_the_lines_before_the_cut() {
         let r = Rig::new("cut");
         let paths: Vec<String> = ["x.txt", "y.txt", "z.txt"].iter().map(|n| r.file(n)).collect();
-        let report = r.import(&plan("C:\\xy\\tag.dat", paths.iter().map(|p| here(p, label("Imp"))).collect()));
+        let report = r.import(&plan(
+            "C:\\xy\\tag.dat",
+            paths.iter().map(|p| here(p, label("Imp"))).collect(),
+        ));
         let text = std::fs::read_to_string(report.journal.unwrap()).unwrap();
         let ends: Vec<usize> = text.match_indices('\n').map(|(i, _)| i + 1).collect();
         // The header, the first item whole, and half of the second.
@@ -952,7 +1151,10 @@ mod tests {
         std::fs::write(&path, cut).unwrap();
         let outcomes = take_back_in(&path.to_string_lossy(), Some(&r.data), &r.w()).unwrap();
         assert_eq!(outcomes.len(), 1);
-        assert_eq!(r.read(&[&paths[0], &paths[1], &paths[2]]), vec![Marks::default(), label("Imp"), label("Imp")]);
+        assert_eq!(
+            r.read(&[&paths[0], &paths[1], &paths[2]]),
+            vec![Marks::default(), label("Imp"), label("Imp")]
+        );
     }
 
     #[test]
@@ -969,8 +1171,19 @@ mod tests {
             let b = r.file("b.txt");
             let modified = std::fs::metadata(&b).unwrap().modified().unwrap();
             std::thread::sleep(std::time::Duration::from_millis(30));
-            let w = World { streams: &caps::has_streams, ledger: &r.ledger, empty: None, now: 1_000 };
-            let report = import_in(&plan("C:\\xy\\other.dat", vec![here(&b, label("Blue"))]), None, Some(&r.data), &w).unwrap();
+            let w = World {
+                streams: &caps::has_streams,
+                ledger: &r.ledger,
+                empty: None,
+                now: 1_000,
+            };
+            let report = import_in(
+                &plan("C:\\xy\\other.dat", vec![here(&b, label("Blue"))]),
+                None,
+                Some(&r.data),
+                &w,
+            )
+            .unwrap();
             assert_eq!(report.marked, 1);
             assert_eq!(streams::read(&b), Some(label("Blue")));
             assert_eq!(std::fs::metadata(&b).unwrap().modified().unwrap(), modified);
@@ -991,7 +1204,18 @@ mod tests {
 
         // Nothing changed in the source: nothing to read, one stat.
         assert!(changed_source(&r.data).is_none());
-        assert_eq!(follow_plan(&ImportPlan { items: first.items.clone(), ..first.clone() }, &r.data, &r.w()).unwrap(), None);
+        assert_eq!(
+            follow_plan(
+                &ImportPlan {
+                    items: first.items.clone(),
+                    ..first.clone()
+                },
+                &r.data,
+                &r.w()
+            )
+            .unwrap(),
+            None
+        );
 
         // The person marked d themselves since.
         work(vec![(d.clone(), Change::Put(label("Mine")))], &r.w());
@@ -1001,7 +1225,10 @@ mod tests {
         assert_eq!(found, src);
         assert_eq!(options.meet, Meet::Replace);
 
-        let mut second = plan(&src, vec![here(&a, label("One")), here(&b, label("Two")), here(&e, label("New"))]);
+        let mut second = plan(
+            &src,
+            vec![here(&a, label("One")), here(&b, label("Two")), here(&e, label("New"))],
+        );
         second.options.meet = Meet::Replace;
         let followed = follow_plan(&second, &r.data, &r.w()).unwrap().expect("something came");
         assert_eq!((followed.came, followed.gone), (2, 1));
@@ -1010,12 +1237,23 @@ mod tests {
         assert_eq!(paths, [b.clone(), c.clone(), e.clone()]);
         assert_eq!(
             r.read(&[&a, &b, &c, &d, &e]),
-            vec![label("One"), label("Two"), Marks::default(), label("Mine"), label("New")]
+            vec![
+                label("One"),
+                label("Two"),
+                Marks::default(),
+                label("Mine"),
+                label("New")
+            ]
         );
         // What was followed is the new state: the source is as it is now, and a second look finds nothing.
         assert!(changed_source(&r.data).is_none());
         assert_eq!(follow_plan(&second, &r.data, &r.w()).unwrap(), None);
-        assert!(!load(&r.data).sources.values().any(|s| s.items.contains_key(&lower(&c)) || s.items.contains_key(&lower(&d))));
+        assert!(
+            !load(&r.data)
+                .sources
+                .values()
+                .any(|s| s.items.contains_key(&lower(&c)) || s.items.contains_key(&lower(&d)))
+        );
         // It wrote a journal of its own, so the last import can be taken back.
         assert!(last_import_in(&r.data).is_some());
     }
@@ -1025,8 +1263,17 @@ mod tests {
         r.file("a.txt");
         std::fs::create_dir_all(r.files.join("sub")).unwrap();
         r.file("sub\\b.txt");
-        let real = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/../../tests/fixtures/marks/real-v5-zh.dat")).unwrap();
-        let units: Vec<u16> = real[2..].as_chunks::<2>().0.iter().map(|&c| u16::from_le_bytes(c)).collect();
+        let real = std::fs::read(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../tests/fixtures/marks/real-v5-zh.dat"
+        ))
+        .unwrap();
+        let units: Vec<u16> = real[2..]
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .map(|&c| u16::from_le_bytes(c))
+            .collect();
         let text = String::from_utf16(&units)
             .unwrap()
             .replace("Storage: 0 (Absolute paths)", "Storage: 3 (Relative to tags database)")
@@ -1040,7 +1287,11 @@ mod tests {
     }
 
     fn with_have(have: Vec<Label>) -> ImportOptions {
-        ImportOptions { have, meet: Meet::Replace, ..ImportOptions::default() }
+        ImportOptions {
+            have,
+            meet: Meet::Replace,
+            ..ImportOptions::default()
+        }
     }
 
     #[test]
@@ -1048,7 +1299,13 @@ mod tests {
         let r = Rig::new("journal-labels");
         let a = r.file("a.txt");
         let before = glint_model::marks::default_labels();
-        let new = LabelPlan { name: "天蓝色".into(), color: 0x0ea5e9, to: "天蓝色".into(), new: true, takes_name: false };
+        let new = LabelPlan {
+            name: "天蓝色".into(),
+            color: 0x0ea5e9,
+            to: "天蓝色".into(),
+            new: true,
+            takes_name: false,
+        };
         let mut p = plan("C:\\xy\\tag.dat", vec![here(&a, label("天蓝色"))]);
         p.options = with_have(before.clone());
         p.labels = vec![new];
@@ -1057,12 +1314,18 @@ mod tests {
         assert_eq!(Some(last.journal.clone()), report.journal);
         assert_eq!(last.labels.as_ref(), Some(&before));
         let made = last.made.clone().expect("the labels it made");
-        assert_eq!((made.len(), made.last().map(|l| l.name.as_str())), (before.len() + 1, Some("天蓝色")));
+        assert_eq!(
+            (made.len(), made.last().map(|l| l.name.as_str())),
+            (before.len() + 1, Some("天蓝色"))
+        );
 
         // A journal written before the labels were kept: the same lines with a bare first line.
         let text = std::fs::read_to_string(&last.journal).unwrap();
         let body = text.split_once('\n').unwrap().1;
-        let old = format!("{{\"glint-import\":1,\"source\":\"C:\\\\xy\\\\tag.dat\",\"at\":{}}}\n{body}", last.at);
+        let old = format!(
+            "{{\"glint-import\":1,\"source\":\"C:\\\\xy\\\\tag.dat\",\"at\":{}}}\n{body}",
+            last.at
+        );
         std::fs::write(&last.journal, old).unwrap();
         let again = last_import_in(&r.data).expect("still a last import");
         assert_eq!((again.labels, again.made, again.items), (None, None, 1));
@@ -1074,7 +1337,11 @@ mod tests {
         let source = xyplorer_file(&r);
         let mut have = glint_model::marks::default_labels();
         let first = super::super::import::plan_here(&source, with_have(have.clone())).unwrap();
-        assert!(first.labels.iter().any(|l| l.name == "天蓝色" && l.new), "{:?}", first.labels);
+        assert!(
+            first.labels.iter().any(|l| l.name == "天蓝色" && l.new),
+            "{:?}",
+            first.labels
+        );
         r.import(&first);
 
         // Since then Red was renamed in Glint (keeping its old name), and the file's marks changed.
@@ -1083,10 +1350,17 @@ mod tests {
         let mut second = super::super::import::plan_here(&source, with_have(have.clone())).unwrap();
         second.items[0].gets = label("天蓝色");
         let red = &second.labels[0];
-        assert_eq!((red.name.as_str(), red.to.as_str(), red.new, red.takes_name), ("红色", "红色", false, false));
+        assert_eq!(
+            (red.name.as_str(), red.to.as_str(), red.new, red.takes_name),
+            ("红色", "红色", false, false)
+        );
         let followed = follow_plan(&second, &r.data, &r.w()).unwrap().expect("something came");
         assert_eq!(followed.labels, second.labels);
-        let sky = followed.labels.iter().find(|l| l.name == "天蓝色").expect("the label XYplorer gained");
+        let sky = followed
+            .labels
+            .iter()
+            .find(|l| l.name == "天蓝色")
+            .expect("the label XYplorer gained");
         assert!(sky.new && sky.to == "天蓝色");
         // Its own journal keeps the labels it was planned with.
         assert_eq!(last_import_in(&r.data).and_then(|l| l.labels), Some(have));
@@ -1126,7 +1400,11 @@ mod tests {
             };
             let started = std::time::Instant::now();
             let report = import_in(&p, None, Some(&r.data), &w).unwrap();
-            println!("10,000 items, streams {streams}: {} ms, marked {}", started.elapsed().as_millis(), report.marked);
+            println!(
+                "10,000 items, streams {streams}: {} ms, marked {}",
+                started.elapsed().as_millis(),
+                report.marked
+            );
             assert_eq!(report.marked, 10_000);
         }
     }

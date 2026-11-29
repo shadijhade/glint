@@ -15,7 +15,11 @@ use std::rc::Rc;
 
 /// A row that does something of its own (so no two rows are the same thing), named `label`.
 pub(super) fn entry(label: &str) -> Entry {
-    Entry::task(label.to_string().into(), IconName::File, Task::OpenTerminal(label.to_string()))
+    Entry::task(
+        label.to_string().into(),
+        IconName::File,
+        Task::OpenTerminal(label.to_string()),
+    )
 }
 
 pub(super) fn item(label: &str) -> Node {
@@ -76,8 +80,10 @@ pub(super) fn rig(cx: &mut TestAppContext, nodes: Vec<Node>) -> Rig {
     let sink = events.clone();
     visual.update(|window, cx| {
         window.activate_window();
-        cx.subscribe(&view, move |_, event: &MenuViewEvent, _| sink.borrow_mut().push(event.clone()))
-            .detach();
+        cx.subscribe(&view, move |_, event: &MenuViewEvent, _| {
+            sink.borrow_mut().push(event.clone())
+        })
+        .detach();
     });
     let mut rig = Rig { visual, view, events };
     rig.frame();
@@ -124,8 +130,9 @@ impl Rig {
     }
 
     pub(super) fn found(&mut self) -> Vec<String> {
-        self.view
-            .read_with(&self.visual, |v, _| v.found_labels().iter().map(|l| l.to_string()).collect())
+        self.view.read_with(&self.visual, |v, _| {
+            v.found_labels().iter().map(|l| l.to_string()).collect()
+        })
     }
 
     pub(super) fn drawn(&mut self, label: &str) -> bool {
@@ -182,7 +189,10 @@ fn the_head_is_not_a_stop_for_the_arrow_keys(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn a_new_head_changes_what_is_drawn_and_leaves_the_keyboard_where_it_was(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut rig = rig(cx, menu_with(head(vec![badge("In use by Word", Tone::Warn, Run::Nothing)])));
+    let mut rig = rig(
+        cx,
+        menu_with(head(vec![badge("In use by Word", Tone::Warn, Run::Nothing)])),
+    );
     rig.press("down");
     assert_eq!(rig.selected().as_deref(), Some("Rename"));
     assert!(rig.drawn("In use by Word"));
@@ -257,8 +267,19 @@ fn a_suggested_row_with_a_reason_is_found_by_its_label_and_says_why(cx: &mut Tes
     why.reason = Some("It came from github.com".into());
     let mut plain = entry("Extract here");
     plain.smart = true;
-    let mut rig = rig(cx, vec![Node::Heading("Suggested".into()), Node::Item(why), Node::Item(plain), item("Open")]);
-    assert_eq!(rig.description("Scan with Defender").as_deref(), Some("It came from github.com"));
+    let mut rig = rig(
+        cx,
+        vec![
+            Node::Heading("Suggested".into()),
+            Node::Item(why),
+            Node::Item(plain),
+            item("Open"),
+        ],
+    );
+    assert_eq!(
+        rig.description("Scan with Defender").as_deref(),
+        Some("It came from github.com")
+    );
     assert_eq!(rig.description("Extract here"), None);
     assert!(rig.drawn("Open"));
     // It is a row like any: chosen with Enter.
@@ -507,7 +528,10 @@ fn the_head_keeps_its_height_when_what_it_says_changes(cx: &mut TestAppContext) 
     let mut empty = head(vec![]);
     empty.changed = None;
     let mut rig = rig(cx, menu_with(empty));
-    let height = |rig: &mut Rig| rig.visual.update(|window, _| window.find_by_label("setup.exe").bounds().size.height);
+    let height = |rig: &mut Rig| {
+        rig.visual
+            .update(|window, _| window.find_by_label("setup.exe").bounds().size.height)
+    };
     let before = height(&mut rig);
     let full = head(vec![badge("Hidden", Tone::Plain, Run::Nothing)]);
     rig.view.update(&mut rig.visual, |view, cx| view.set_head(full, cx));
@@ -591,9 +615,15 @@ fn with_the_interface_mirrored_and_a_label_named_in_arabic_the_dots_run_from_the
     testing::set_rtl(true);
     rig.frame();
     assert!(rig.drawn("أحمر"));
-    let x = |rig: &mut Rig, name: &str| rig.visual.update(|window, _| f32::from(window.find_by_label(name).bounds().origin.x));
+    let x = |rig: &mut Rig, name: &str| {
+        rig.visual
+            .update(|window, _| f32::from(window.find_by_label(name).bounds().origin.x))
+    };
     let (first, last) = (x(&mut rig, "أحمر"), x(&mut rig, "No label"));
-    assert!(first > last, "the first dot is at the right, the start edge: {first} {last}");
+    assert!(
+        first > last,
+        "the first dot is at the right, the start edge: {first} {last}"
+    );
     // Toward the end of the line is Left.
     rig.press("home");
     rig.press("down");

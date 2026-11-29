@@ -36,7 +36,12 @@ pub async fn explorer_integration(app: AppHandle) -> Result<Integration, String>
 
 /// Turns the menu entries, opening folders by default, and Win+E takeover on or off; folders open
 /// here by default only with the menu entries on (the default action is the folder's entry).
-pub async fn set_explorer_integration(app: AppHandle, menu: bool, by_default: bool, win_e: Option<bool>) -> Result<Integration, String> {
+pub async fn set_explorer_integration(
+    app: AppHandle,
+    menu: bool,
+    by_default: bool,
+    win_e: Option<bool>,
+) -> Result<Integration, String> {
     blocking(move || {
         imp::set(&app, menu, by_default, win_e)?;
         Ok(imp::status(&app))
@@ -51,19 +56,19 @@ pub fn repair(app: &AppHandle) {
     imp::repair(app);
 }
 
+#[cfg(windows)]
+pub(crate) use imp::reg;
 /// The current user's registry and the exe its entries run, for the Run key too (Start with Windows), the Jump
 /// List and the tray's File Explorer entries.
 #[cfg(windows)]
 pub use imp::{installed_exe, launch_exe};
-#[cfg(windows)]
-pub(crate) use imp::reg;
 
 #[cfg(windows)]
 mod imp {
     use super::Integration;
+    use crate::host::AppHandle;
     use std::io;
     use std::path::{Path, PathBuf};
-    use crate::host::AppHandle;
 
     /// Folders, the empty space in a folder, and drives.
     const PLACES: [&str; 3] = [r"Directory\shell", r"Directory\Background\shell", r"Drive\shell"];
@@ -71,7 +76,14 @@ mod imp {
     /// This PC, the Recycle Bin, libraries and other virtual folders are Folder, not Directory.
     const FOLDERS: &str = r"Directory\shell";
     /// The keys above the verbs, children first, removed once nothing is left in them.
-    const PARENTS: [&str; 6] = [r"Directory\Background\shell", r"Directory\Background", r"Directory\shell", "Directory", r"Drive\shell", "Drive"];
+    const PARENTS: [&str; 6] = [
+        r"Directory\Background\shell",
+        r"Directory\Background",
+        r"Directory\shell",
+        "Directory",
+        r"Drive\shell",
+        "Drive",
+    ];
     /// Kept in the folder verb while folders open here: the default it replaced, to put back.
     const PREVIOUS: &str = "PreviousDefault";
     const CLASSES: &str = r"Software\Classes";
@@ -93,7 +105,12 @@ mod imp {
         fn for_app(app: &AppHandle) -> Option<Verbs> {
             let name = app.package_info().name.clone();
             let exe = installed_exe().or_else(|| std::env::current_exe().ok())?;
-            Some(Verbs { classes: CLASSES.into(), label: format!("Open in {name}"), name, exe })
+            Some(Verbs {
+                classes: CLASSES.into(),
+                label: format!("Open in {name}"),
+                name,
+                exe,
+            })
         }
 
         fn key(&self, place: &str) -> String {
@@ -203,11 +220,15 @@ mod imp {
             let command = reg::get_string(&self.win_e_command_key(), "")?;
             let exe = command.strip_prefix('"')?.split('"').next()?.to_string();
             let name = self.exe.file_name()?.to_string_lossy().into_owned();
-            Path::new(&exe).file_name().is_some_and(|n| n.to_string_lossy().eq_ignore_ascii_case(&name)).then_some(exe)
+            Path::new(&exe)
+                .file_name()
+                .is_some_and(|n| n.to_string_lossy().eq_ignore_ascii_case(&name))
+                .then_some(exe)
         }
 
         pub fn is_win_e(&self) -> bool {
-            self.win_e_exe().is_some_and(|exe| exe.eq_ignore_ascii_case(&self.exe.to_string_lossy()))
+            self.win_e_exe()
+                .is_some_and(|exe| exe.eq_ignore_ascii_case(&self.exe.to_string_lossy()))
         }
 
         pub fn set_win_e(&self, enabled: bool) -> io::Result<()> {
@@ -234,7 +255,13 @@ mod imp {
         };
         let (menu, by_default) = verbs.status();
         let win_e = verbs.is_win_e();
-        Integration { available: installed_exe().is_some(), menu, by_default, win_e, store: crate::packaged() }
+        Integration {
+            available: installed_exe().is_some(),
+            menu,
+            by_default,
+            win_e,
+            store: crate::packaged(),
+        }
     }
 
     pub fn set(app: &AppHandle, menu: bool, by_default: bool, win_e: Option<bool>) -> Result<(), String> {
@@ -282,14 +309,19 @@ mod imp {
     /// Microsoft Store copy's alias, which stays put as updates come (its own exe's folder is named
     /// after its version), or this one.
     pub fn launch_exe() -> Option<PathBuf> {
-        installed_exe().or_else(store_alias).or_else(|| std::env::current_exe().ok())
+        installed_exe()
+            .or_else(store_alias)
+            .or_else(|| std::env::current_exe().ok())
     }
 
     /// The Microsoft Store copy's `glint.exe` alias (its manifest's windows.appExecutionAlias), in the
     /// package's own folder of aliases, where no other app's can take its name.
     fn store_alias() -> Option<PathBuf> {
         let family = crate::package_family()?;
-        let alias = PathBuf::from(std::env::var_os("LOCALAPPDATA")?).join(r"Microsoft\WindowsApps").join(family).join("glint.exe");
+        let alias = PathBuf::from(std::env::var_os("LOCALAPPDATA")?)
+            .join(r"Microsoft\WindowsApps")
+            .join(family)
+            .join("glint.exe");
         // An alias is a link Windows resolves itself, so it's looked at, not through.
         alias.symlink_metadata().is_ok().then_some(alias)
     }
@@ -317,20 +349,20 @@ mod imp {
 
     /// Tells File Explorer the associations changed.
     fn notify() {
-        use windows::Win32::UI::Shell::{SHChangeNotify, SHCNE_ASSOCCHANGED, SHCNF_IDLIST};
+        use windows::Win32::UI::Shell::{SHCNE_ASSOCCHANGED, SHCNF_IDLIST, SHChangeNotify};
         unsafe { SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, None, None) };
     }
 
     /// The registry under HKEY_CURRENT_USER, by path.
     pub(crate) mod reg {
         use std::io;
-        use windows::core::{HSTRING, PCWSTR};
         use windows::Win32::Foundation::{ERROR_FILE_NOT_FOUND, WIN32_ERROR};
         use windows::Win32::System::Registry::{
-            RegCloseKey, RegCreateKeyExW, RegDeleteKeyValueW, RegDeleteKeyW, RegDeleteTreeW, RegGetValueW, RegOpenKeyExW, RegQueryInfoKeyW,
-            RegSetValueExW, HKEY, HKEY_CURRENT_USER, KEY_QUERY_VALUE, KEY_SET_VALUE, REG_OPTION_NON_VOLATILE, REG_SZ, REG_VALUE_TYPE,
-            RRF_NOEXPAND, RRF_RT_ANY,
+            HKEY, HKEY_CURRENT_USER, KEY_QUERY_VALUE, KEY_SET_VALUE, REG_OPTION_NON_VOLATILE, REG_SZ, REG_VALUE_TYPE,
+            RRF_NOEXPAND, RRF_RT_ANY, RegCloseKey, RegCreateKeyExW, RegDeleteKeyValueW, RegDeleteKeyW, RegDeleteTreeW,
+            RegGetValueW, RegOpenKeyExW, RegQueryInfoKeyW, RegSetValueExW,
         };
+        use windows::core::{HSTRING, PCWSTR};
 
         /// A value as stored: its type and bytes.
         #[derive(Clone, Debug, PartialEq)]
@@ -379,16 +411,46 @@ mod imp {
             let mut kind = REG_VALUE_TYPE::default();
             let mut size = 0u32;
             let flags = RRF_RT_ANY | RRF_NOEXPAND;
-            unsafe { RegGetValueW(HKEY_CURRENT_USER, &path, &name, flags, Some(&mut kind as *mut _), None, Some(&mut size as *mut _)) }.ok().ok()?;
+            unsafe {
+                RegGetValueW(
+                    HKEY_CURRENT_USER,
+                    &path,
+                    &name,
+                    flags,
+                    Some(&mut kind as *mut _),
+                    None,
+                    Some(&mut size as *mut _),
+                )
+            }
+            .ok()
+            .ok()?;
             let mut data = vec![0u8; size as usize];
-            unsafe { RegGetValueW(HKEY_CURRENT_USER, &path, &name, flags, Some(&mut kind as *mut _), Some(data.as_mut_ptr().cast()), Some(&mut size as *mut _)) }.ok().ok()?;
+            unsafe {
+                RegGetValueW(
+                    HKEY_CURRENT_USER,
+                    &path,
+                    &name,
+                    flags,
+                    Some(&mut kind as *mut _),
+                    Some(data.as_mut_ptr().cast()),
+                    Some(&mut size as *mut _),
+                )
+            }
+            .ok()
+            .ok()?;
             data.truncate(size as usize);
             Some(Value { kind, data })
         }
 
         pub fn get_string(path: &str, name: &str) -> Option<String> {
             let value = get(path, name)?;
-            let units: Vec<u16> = value.data.as_chunks::<2>().0.iter().map(|b| u16::from_le_bytes(*b)).collect();
+            let units: Vec<u16> = value
+                .data
+                .as_chunks::<2>()
+                .0
+                .iter()
+                .map(|b| u16::from_le_bytes(*b))
+                .collect();
             let end = units.iter().position(|&u| u == 0).unwrap_or(units.len());
             Some(String::from_utf16_lossy(&units[..end]))
         }
@@ -397,7 +459,17 @@ mod imp {
         pub fn create(path: &str) -> io::Result<Key> {
             let mut key = HKEY::default();
             check(unsafe {
-                RegCreateKeyExW(HKEY_CURRENT_USER, &HSTRING::from(path), None, PCWSTR::null(), REG_OPTION_NON_VOLATILE, KEY_SET_VALUE, None, &mut key, None)
+                RegCreateKeyExW(
+                    HKEY_CURRENT_USER,
+                    &HSTRING::from(path),
+                    None,
+                    PCWSTR::null(),
+                    REG_OPTION_NON_VOLATILE,
+                    KEY_SET_VALUE,
+                    None,
+                    &mut key,
+                    None,
+                )
             })?;
             Ok(Key(key))
         }
@@ -428,7 +500,22 @@ mod imp {
                 Err(e) => return Err(e),
             };
             let (mut subkeys, mut values) = (0u32, 0u32);
-            check(unsafe { RegQueryInfoKeyW(key.0, None, None, None, Some(&mut subkeys as *mut _), None, None, Some(&mut values as *mut _), None, None, None, None) })?;
+            check(unsafe {
+                RegQueryInfoKeyW(
+                    key.0,
+                    None,
+                    None,
+                    None,
+                    Some(&mut subkeys as *mut _),
+                    None,
+                    None,
+                    Some(&mut values as *mut _),
+                    None,
+                    None,
+                    None,
+                    None,
+                )
+            })?;
             drop(key);
             if subkeys == 0 && values == 0 {
                 gone(unsafe { RegDeleteKeyW(HKEY_CURRENT_USER, &HSTRING::from(path)) })?;
@@ -442,7 +529,7 @@ mod imp {
         #[cfg(test)]
         mod test_only {
             use super::*;
-            use windows::Win32::System::Registry::{RegEnumKeyExW, RegEnumValueW, KEY_READ};
+            use windows::Win32::System::Registry::{KEY_READ, RegEnumKeyExW, RegEnumValueW};
 
             /// Everything under `path` (keys and values, sorted), to compare before and after.
             pub fn dump(path: &str) -> Vec<String> {
@@ -459,7 +546,20 @@ mod imp {
                 for i in 0.. {
                     let mut name = [0u16; 16384];
                     let mut len = name.len() as u32;
-                    if unsafe { RegEnumValueW(key.0, i, Some(windows::core::PWSTR(name.as_mut_ptr())), &mut len, None, None, None, None) }.is_err() {
+                    if unsafe {
+                        RegEnumValueW(
+                            key.0,
+                            i,
+                            Some(windows::core::PWSTR(name.as_mut_ptr())),
+                            &mut len,
+                            None,
+                            None,
+                            None,
+                            None,
+                        )
+                    }
+                    .is_err()
+                    {
                         break;
                     }
                     let name = String::from_utf16_lossy(&name[..len as usize]);
@@ -470,7 +570,20 @@ mod imp {
                 for i in 0.. {
                     let mut name = [0u16; 256];
                     let mut len = name.len() as u32;
-                    if unsafe { RegEnumKeyExW(key.0, i, Some(windows::core::PWSTR(name.as_mut_ptr())), &mut len, None, None, None, None) }.is_err() {
+                    if unsafe {
+                        RegEnumKeyExW(
+                            key.0,
+                            i,
+                            Some(windows::core::PWSTR(name.as_mut_ptr())),
+                            &mut len,
+                            None,
+                            None,
+                            None,
+                            None,
+                        )
+                    }
+                    .is_err()
+                    {
                         break;
                     }
                     children.push(String::from_utf16_lossy(&name[..len as usize]));
@@ -506,7 +619,12 @@ mod imp {
             }
 
             fn verbs(&self) -> Verbs {
-                Verbs { classes: format!(r"{}\Classes", self.0), name: "GlintTest".into(), label: "Open in GlintTest".into(), exe: PathBuf::from(r"C:\Apps\Glint Test\Glint.exe") }
+                Verbs {
+                    classes: format!(r"{}\Classes", self.0),
+                    name: "GlintTest".into(),
+                    label: "Open in GlintTest".into(),
+                    exe: PathBuf::from(r"C:\Apps\Glint Test\Glint.exe"),
+                }
             }
         }
 
@@ -532,8 +650,14 @@ mod imp {
             for place in PLACES {
                 let key = verbs.key(place);
                 assert_eq!(reg::get_string(&key, "").as_deref(), Some("Open in GlintTest"));
-                assert_eq!(reg::get_string(&key, "Icon").as_deref(), Some(r"C:\Apps\Glint Test\Glint.exe,0"));
-                assert_eq!(reg::get_string(&format!(r"{key}\command"), "").as_deref(), Some(r#""C:\Apps\Glint Test\Glint.exe" "%V""#));
+                assert_eq!(
+                    reg::get_string(&key, "Icon").as_deref(),
+                    Some(r"C:\Apps\Glint Test\Glint.exe,0")
+                );
+                assert_eq!(
+                    reg::get_string(&format!(r"{key}\command"), "").as_deref(),
+                    Some(r#""C:\Apps\Glint Test\Glint.exe" "%V""#)
+                );
             }
             assert_eq!(verbs.exes(), [r"C:\Apps\Glint Test\Glint.exe"; 3]);
             // On twice changes nothing.
@@ -550,8 +674,18 @@ mod imp {
         fn verbs_with_neighbours(scratch: &Scratch) -> Verbs {
             let verbs = scratch.verbs();
             let classes = &verbs.classes;
-            reg::set_string(&format!(r"{classes}\Directory\background\ShellEx\ContextMenuHandlers\PowerRenameExt"), "", "{0440049F}").unwrap();
-            reg::set_string(&format!(r"{classes}\Drive\ShellEx\ContextMenuHandlers\FileLocksmithExt"), "", "{84D68575}").unwrap();
+            reg::set_string(
+                &format!(r"{classes}\Directory\background\ShellEx\ContextMenuHandlers\PowerRenameExt"),
+                "",
+                "{0440049F}",
+            )
+            .unwrap();
+            reg::set_string(
+                &format!(r"{classes}\Drive\ShellEx\ContextMenuHandlers\FileLocksmithExt"),
+                "",
+                "{84D68575}",
+            )
+            .unwrap();
             reg::set_string(&format!(r"{classes}\Directory"), "AlwaysShowExt", "").unwrap();
             verbs
         }
@@ -574,7 +708,10 @@ mod imp {
             assert_eq!(reg::dump(&scratch.0), before);
 
             // Another default (with another app's verb, and an odd type): back as it was, type and all.
-            let other = reg::Value { kind: REG_EXPAND_SZ, data: "OtherApp\0".encode_utf16().flat_map(u16::to_le_bytes).collect() };
+            let other = reg::Value {
+                kind: REG_EXPAND_SZ,
+                data: "OtherApp\0".encode_utf16().flat_map(u16::to_le_bytes).collect(),
+            };
             reg::set(&folders, "", &other).unwrap();
             reg::set_string(&format!(r"{folders}\OtherApp\command"), "", r#""C:\Other.exe" "%1""#).unwrap();
             let before = reg::dump(&scratch.0);
@@ -601,7 +738,12 @@ mod imp {
             let scratch = Scratch::new("status");
             let verbs = scratch.verbs();
             assert_eq!(verbs.status(), (false, false));
-            reg::set_string(&format!(r"{}\command", verbs.key(r"Drive\shell")), "", r#""C:\Gone\Glint.exe" "%V""#).unwrap();
+            reg::set_string(
+                &format!(r"{}\command", verbs.key(r"Drive\shell")),
+                "",
+                r#""C:\Gone\Glint.exe" "%V""#,
+            )
+            .unwrap();
             assert_eq!(verbs.status(), (true, false));
             assert_eq!(verbs.exes(), [r"C:\Gone\Glint.exe"]);
             verbs.set(false, false).unwrap();
@@ -621,7 +763,10 @@ mod imp {
                 reg::get_string(&verbs.win_e_command_key(), "").as_deref(),
                 Some(r#""C:\Apps\Glint Test\Glint.exe" "this-pc:""#)
             );
-            assert_eq!(reg::get_string(&verbs.win_e_command_key(), "DelegateExecute").as_deref(), Some(""));
+            assert_eq!(
+                reg::get_string(&verbs.win_e_command_key(), "DelegateExecute").as_deref(),
+                Some("")
+            );
             verbs.set_win_e(false).unwrap();
             assert!(!verbs.is_win_e());
             assert_eq!(reg::dump(&scratch.0), before);
@@ -665,7 +810,12 @@ mod imp {
                 std::fs::write(app.join(version).join("Glint.exe"), "").unwrap();
                 std::fs::write(app.join(version).join("scoop-install.json"), "{}").unwrap();
             }
-            let link = std::process::Command::new("cmd").args(["/C", "mklink", "/J"]).arg(app.join("current")).arg(app.join("1.1.0")).output().unwrap();
+            let link = std::process::Command::new("cmd")
+                .args(["/C", "mklink", "/J"])
+                .arg(app.join("current"))
+                .arg(app.join("1.1.0"))
+                .output()
+                .unwrap();
             assert!(link.status.success(), "{link:?}");
             let current = app.join(r"current\Glint.exe");
 
@@ -690,21 +840,50 @@ mod imp {
         /// The Scoop manifest's uninstaller (scripts/package-manifests.mjs), run as Scoop runs it.
         #[test]
         fn scoop_uninstall_takes_out_what_turning_them_on_added() {
-            let manifests = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), r"\..\..\scripts\package-manifests.mjs")).unwrap();
-            let block = manifests.split("const removeExplorerVerbs = String.raw`").nth(1).unwrap().split('`').next().unwrap();
+            let manifests = std::fs::read_to_string(concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                r"\..\..\scripts\package-manifests.mjs"
+            ))
+            .unwrap();
+            let block = manifests
+                .split("const removeExplorerVerbs = String.raw`")
+                .nth(1)
+                .unwrap()
+                .split('`')
+                .next()
+                .unwrap();
             let scratch = Scratch::new("scoop");
-            let verbs = Verbs { exe: PathBuf::from(r"C:\Users\Someone\scoop\apps\glint\current\Glint.exe"), ..verbs_with_neighbours(&scratch) };
-            let block = block.replace(r"'Software\Classes'", &format!("'{}'", verbs.classes)).replace("$verb = 'Glint'", "$verb = 'GlintTest'");
+            let verbs = Verbs {
+                exe: PathBuf::from(r"C:\Users\Someone\scoop\apps\glint\current\Glint.exe"),
+                ..verbs_with_neighbours(&scratch)
+            };
+            let block = block
+                .replace(r"'Software\Classes'", &format!("'{}'", verbs.classes))
+                .replace("$verb = 'Glint'", "$verb = 'GlintTest'");
             let scoop = |cmd: &str| {
                 // Progress (loading modules) would go to stderr.
-                let script = format!(r"$ProgressPreference = 'SilentlyContinue'; $cmd = '{cmd}'; $dir = 'C:\Users\Someone\scoop\apps\glint\1.2.3'; Invoke-Command ([scriptblock]::Create($env:GLINT_UNINSTALLER))");
-                let run = std::process::Command::new("powershell").args(["-NoProfile", "-NonInteractive", "-Command", &script]).env("GLINT_UNINSTALLER", &block).output().unwrap();
+                let script = format!(
+                    r"$ProgressPreference = 'SilentlyContinue'; $cmd = '{cmd}'; $dir = 'C:\Users\Someone\scoop\apps\glint\1.2.3'; Invoke-Command ([scriptblock]::Create($env:GLINT_UNINSTALLER))"
+                );
+                let run = std::process::Command::new("powershell")
+                    .args(["-NoProfile", "-NonInteractive", "-Command", &script])
+                    .env("GLINT_UNINSTALLER", &block)
+                    .output()
+                    .unwrap();
                 assert!(run.status.success() && run.stderr.is_empty(), "{run:?}");
             };
 
             // With another default, which goes back as it was.
             let folders = verbs.folders();
-            reg::set(&folders, "", &reg::Value { kind: REG_EXPAND_SZ, data: "OtherApp\0".encode_utf16().flat_map(u16::to_le_bytes).collect() }).unwrap();
+            reg::set(
+                &folders,
+                "",
+                &reg::Value {
+                    kind: REG_EXPAND_SZ,
+                    data: "OtherApp\0".encode_utf16().flat_map(u16::to_le_bytes).collect(),
+                },
+            )
+            .unwrap();
             reg::set_string(&format!(r"{folders}\OtherApp\command"), "", r#""C:\Other.exe" "%1""#).unwrap();
             let before = reg::dump(&scratch.0);
             verbs.set(true, true).unwrap();
@@ -717,7 +896,10 @@ mod imp {
             assert_eq!(reg::dump(&scratch.0), before);
 
             // Entries that run another copy stay.
-            let setup = Verbs { exe: PathBuf::from(r"C:\Users\Someone\AppData\Local\Glint\Glint.exe"), ..scratch.verbs() };
+            let setup = Verbs {
+                exe: PathBuf::from(r"C:\Users\Someone\AppData\Local\Glint\Glint.exe"),
+                ..scratch.verbs()
+            };
             setup.set(true, true).unwrap();
             crate::permalinks::claim_protocol_in(&setup.classes, Some(&setup.exe)).unwrap();
             let on = reg::dump(&scratch.0);

@@ -83,11 +83,7 @@ fn array_index(key: &str) -> Option<u32> {
         return None;
     }
     let n: u64 = key.parse().ok()?;
-    if n < u32::MAX as u64 {
-        Some(n as u32)
-    } else {
-        None
-    }
+    if n < u32::MAX as u64 { Some(n as u32) } else { None }
 }
 
 /// Puts an object's pairs in `Object.keys` order: a repeated key keeps its first place and its last value.
@@ -645,11 +641,7 @@ pub fn preview(value: &JsonValue, room: usize) -> String {
                 parts.push(text);
             }
             let rest = if size_of(value) > parts.len() {
-                if parts.is_empty() {
-                    "…"
-                } else {
-                    ", …"
-                }
+                if parts.is_empty() { "…" } else { ", …" }
             } else {
                 ""
             };

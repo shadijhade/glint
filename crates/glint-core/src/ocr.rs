@@ -3,17 +3,21 @@
 //! read in its workers (doctext.rs). On a thread of the multithreaded apartment, where its async calls
 //! are waited for, as thumbs.rs reads PDFs.
 
-use windows::core::HSTRING;
 use windows::Win32::Foundation::E_FAIL;
-use windows::Win32::System::Com::{CoInitializeEx, COINIT_MULTITHREADED};
+use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx};
+use windows::core::HSTRING;
 
 /// The pictures OCR reads: what Windows decodes (WebP, HEIC and AVIF with Microsoft's extensions for them).
-pub const PICTURES: &[&str] = &["png", "jpg", "jpeg", "jpe", "jfif", "bmp", "gif", "tif", "tiff", "webp", "heic", "heif", "avif", "jxr"];
+pub const PICTURES: &[&str] = &[
+    "png", "jpg", "jpeg", "jpe", "jfif", "bmp", "gif", "tif", "tiff", "webp", "heic", "heif", "avif", "jxr",
+];
 
 /// The lines of text in a picture, as Windows reads them (turned as its EXIF says, made smaller first if
 /// it's bigger than OCR takes).
 pub fn lines(path: &str) -> Result<Vec<String>, String> {
-    use windows::Graphics::Imaging::{BitmapAlphaMode, BitmapDecoder, BitmapPixelFormat, BitmapTransform, ColorManagementMode, ExifOrientationMode};
+    use windows::Graphics::Imaging::{
+        BitmapAlphaMode, BitmapDecoder, BitmapPixelFormat, BitmapTransform, ColorManagementMode, ExifOrientationMode,
+    };
     use windows::Media::Ocr::OcrEngine;
     use windows::Storage::{FileAccessMode, StorageFile};
     let path = HSTRING::from(path);
@@ -23,7 +27,9 @@ pub fn lines(path: &str) -> Result<Vec<String>, String> {
                 unsafe {
                     let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
                 }
-                let Ok(engine) = OcrEngine::TryCreateFromUserProfileLanguages() else { return Ok(None) };
+                let Ok(engine) = OcrEngine::TryCreateFromUserProfileLanguages() else {
+                    return Ok(None);
+                };
                 let file = StorageFile::GetFileFromPathAsync(&path)?.join()?;
                 let stream = file.OpenAsync(FileAccessMode::Read)?.join()?;
                 let decoder = BitmapDecoder::CreateAsync(&stream)?.join()?;
@@ -36,17 +42,34 @@ pub fn lines(path: &str) -> Result<Vec<String>, String> {
                     transform.SetScaledHeight(((height as f64 * scale) as u32).max(1))?;
                 }
                 let bitmap = decoder
-                    .GetSoftwareBitmapTransformedAsync(BitmapPixelFormat::Bgra8, BitmapAlphaMode::Premultiplied, &transform, ExifOrientationMode::RespectExifOrientation, ColorManagementMode::DoNotColorManage)?
+                    .GetSoftwareBitmapTransformedAsync(
+                        BitmapPixelFormat::Bgra8,
+                        BitmapAlphaMode::Premultiplied,
+                        &transform,
+                        ExifOrientationMode::RespectExifOrientation,
+                        ColorManagementMode::DoNotColorManage,
+                    )?
                     .join()?;
                 let result = engine.RecognizeAsync(&bitmap)?.join()?;
-                Ok(Some(result.Lines()?.into_iter().filter_map(|line| line.Text().ok()).map(|text| text.to_string()).filter(|text| !text.trim().is_empty()).collect()))
+                Ok(Some(
+                    result
+                        .Lines()?
+                        .into_iter()
+                        .filter_map(|line| line.Text().ok())
+                        .map(|text| text.to_string())
+                        .filter(|text| !text.trim().is_empty())
+                        .collect(),
+                ))
             })
             .join()
             .unwrap_or_else(|_| Err(E_FAIL.into()))
     });
     match read {
         Ok(Some(lines)) => Ok(lines),
-        Ok(None) => Err("Windows has no OCR language installed: Settings → Time & language → Language adds one with a language".into()),
+        Ok(None) => Err(
+            "Windows has no OCR language installed: Settings → Time & language → Language adds one with a language"
+                .into(),
+        ),
         Err(e) => Err(format!("Windows couldn't read this picture: {}", e.message())),
     }
 }
@@ -73,7 +96,9 @@ mod tests {
              $g.DrawString('Invoice 2026-10-24', (New-Object System.Drawing.Font 'Segoe UI', 40), [System.Drawing.Brushes]::Black, 20, 110); $b.Save('{}')",
             png.display()
         );
-        let made = std::process::Command::new("powershell").args(["-NoProfile", "-Command", &script]).status();
+        let made = std::process::Command::new("powershell")
+            .args(["-NoProfile", "-Command", &script])
+            .status();
         if !made.is_ok_and(|s| s.success()) {
             return;
         }

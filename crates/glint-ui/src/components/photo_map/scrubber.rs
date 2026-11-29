@@ -3,7 +3,7 @@
 //! camera flies to what is left); pressing it again goes back out. The "Arcs" switch at its end draws the trip.
 
 use super::*;
-use glint_model::world_map::{month_range, year_range, Timeline};
+use glint_model::world_map::{Timeline, month_range, year_range};
 
 /// What time the map shows.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

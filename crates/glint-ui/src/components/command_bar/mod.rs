@@ -66,14 +66,14 @@ mod tests;
 #[cfg(test)]
 mod tests_smart;
 
-pub use facts::{Facts, Folding, Pair, MOST};
-pub use menus::{keyed, keyed_with, keys_of, Pick};
+pub use facts::{Facts, Folding, MOST, Pair};
+pub use menus::{Pick, keyed, keyed_with, keys_of};
 
 use crate::actions;
 use crate::components::basket_drawer::{BasketDrawer, BasketDrawerEvent};
 use crate::components::disk_usage;
 use crate::components::menus::{
-    visible_items, MenuEvent, MenuView, MenuViewEvent, Node, Run, Suggested, Task as MenuTask,
+    MenuEvent, MenuView, MenuViewEvent, Node, Run, Suggested, Task as MenuTask, visible_items,
 };
 use crate::components::preview;
 use crate::components::viz;
@@ -86,9 +86,9 @@ use crate::{aware, i18n, state, t};
 use glint_core::projects::TaskGroup;
 use glint_model::aware::Clip;
 use glint_model::format::plural;
-use glint_model::grid::{zoom_tiles, TileSize};
+use glint_model::grid::{TileSize, zoom_tiles};
 use glint_model::store::ViewMode;
-use gpui_kit::{anchored, deferred, Anchor, Stateful};
+use gpui_kit::{Anchor, Stateful, anchored, deferred};
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::future::Future;
@@ -948,10 +948,11 @@ impl Ease {
             self.going = Some((cur, n, now));
         }
         if let Some((_, to, at)) = self.going
-            && now.saturating_duration_since(at) >= EASE {
-                self.going = None;
-                self.shown = Some(to);
-            }
+            && now.saturating_duration_since(at) >= EASE
+        {
+            self.going = None;
+            self.shown = Some(to);
+        }
         self.current(now)
     }
 
@@ -1107,7 +1108,9 @@ impl CommandBar {
                         cx,
                         t,
                         "new-menu",
-                        t!("New: a folder, a text document, or a kind of file your apps make (a Word document, a zip…)"),
+                        t!(
+                            "New: a folder, a text document, or a kind of file your apps make (a Word document, a zip…)"
+                        ),
                     )
                     .disabled(f.read_only)
                     // Tucked against New folder, as the TypeScript's -ms-1.
@@ -1121,8 +1124,8 @@ impl CommandBar {
         if fold < MOST {
             clusters.push(self.edit_buttons(fold, t, cx));
         } else if !menus::edits_menu(f).is_empty() {
-            clusters.push(vec![self
-                .anchored(
+            clusters.push(vec![
+                self.anchored(
                     "edits",
                     tool(
                         cx,
@@ -1134,7 +1137,8 @@ impl CommandBar {
                     )
                     .on_click(cx.listener(|this, _, window, cx| this.show_edits(window, cx))),
                 )
-                .into_any_element()]);
+                .into_any_element(),
+            ]);
         }
         let mut tools = Vec::new();
         // In an archive, or a folder Windows keeps closed, where the tools would be (they're for folders on disk
@@ -1597,13 +1601,17 @@ impl CommandBar {
             (
                 IconName::FolderLock,
                 t!("No access"),
-                t!("Windows keeps this folder closed to your account: nothing in it can be opened or changed here. Get access from the folder itself, or its right-click menu."),
+                t!(
+                    "Windows keeps this folder closed to your account: nothing in it can be opened or changed here. Get access from the folder itself, or its right-click menu."
+                ),
             )
         } else {
             (
                 IconName::PencilOff,
                 t!("Read-only archive"),
-                t!("Glint opens archives read-only. Copy (Ctrl+C), copy to the other pane or drag items to get them out; to change what's in the archive, copy it out first."),
+                t!(
+                    "Glint opens archives read-only. Copy (Ctrl+C), copy to the other pane or drag items to get them out; to change what's in the archive, copy it out first."
+                ),
             )
         };
         let name = words.clone();

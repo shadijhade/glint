@@ -26,8 +26,8 @@ use crate::components::menus::PdfTool;
 use crate::kit::prelude::*;
 use crate::{core_bridge, t, theme};
 use action_run::{
-    choices, error_view, field, footer, help, on_core, progress_text, progress_view, result_view, shell, whole,
-    ActionRun, Choice, FooterSpec, Fut, NumberField, ResultWords, Run, Tooling, WhereChooser, WhereKind,
+    ActionRun, Choice, FooterSpec, Fut, NumberField, ResultWords, Run, Tooling, WhereChooser, WhereKind, choices,
+    error_view, field, footer, help, on_core, progress_text, progress_view, result_view, shell, whole,
 };
 use glint_core::actions::{Output, Progress, Report};
 use glint_core::pdf_tools::{PdfInfo, PdfTask};
@@ -1183,8 +1183,8 @@ mod tests {
 
     #[test]
     fn the_icons_this_file_draws_are_embedded() {
-        use gpui_kit::assets::AllAssets;
         use gpui_kit::AssetSource as _;
+        use gpui_kit::assets::AllAssets;
         for name in [
             IconName::FileStack,
             IconName::Scissors,

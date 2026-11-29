@@ -36,14 +36,14 @@ use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use std::cell::RefCell;
 use std::future::Future;
 use std::sync::atomic::{AtomicI32, AtomicIsize, Ordering};
-use windows::core::w;
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::HiDpi::GetDpiForWindow;
 use windows::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DefWindowProcW, IsWindow, PostMessageW, RegisterClassW, SetForegroundWindow, ShowWindow, HWND_MESSAGE,
-    SW_SHOW, WINDOW_EX_STYLE, WINDOW_STYLE, WM_APP, WNDCLASSW,
+    CreateWindowExW, DefWindowProcW, HWND_MESSAGE, IsWindow, PostMessageW, RegisterClassW, SW_SHOW,
+    SetForegroundWindow, ShowWindow, WINDOW_EX_STYLE, WINDOW_STYLE, WM_APP, WNDCLASSW,
 };
+use windows::core::w;
 
 /// A closure to run on the UI thread.
 type Job = Box<dyn FnOnce() + Send>;
@@ -364,7 +364,7 @@ pub fn file_entry(
     folder: &str,
     origin: Option<String>,
 ) -> glint_model::entries::FileEntry {
-    use glint_model::entries::{attr, with_details, RawEntry};
+    use glint_model::entries::{RawEntry, attr, with_details};
     let attrs = entry.attrs | if entry.dir { attr::DIRECTORY } else { 0 };
     with_details(
         RawEntry {
@@ -407,7 +407,7 @@ pub fn subscribe<V: 'static>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use windows::Win32::UI::WindowsAndMessaging::{DispatchMessageW, PeekMessageW, MSG, PM_REMOVE};
+    use windows::Win32::UI::WindowsAndMessaging::{DispatchMessageW, MSG, PM_REMOVE, PeekMessageW};
 
     /// Pumps this thread's messages until `done`, like the app's message loop does (and a modal loop would).
     fn pump_until(done: impl Fn() -> bool) -> bool {
@@ -431,8 +431,8 @@ mod tests {
 
     #[test]
     fn jobs_posted_from_any_thread_run_on_the_ui_thread_from_the_message_pump() {
-        use std::sync::atomic::AtomicBool;
         use std::sync::Arc;
+        use std::sync::atomic::AtomicBool;
         let _turn = MESSAGE_WINDOW_TESTS.lock().unwrap_or_else(|e| e.into_inner());
         assert!(create_message_window().is_some());
         let ui_thread = std::thread::current().id();
@@ -456,8 +456,8 @@ mod tests {
 
     #[test]
     fn a_panicking_job_does_not_take_the_ui_down() {
-        use std::sync::atomic::AtomicBool;
         use std::sync::Arc;
+        use std::sync::atomic::AtomicBool;
         let _turn = MESSAGE_WINDOW_TESTS.lock().unwrap_or_else(|e| e.into_inner());
         assert!(create_message_window().is_some());
         let after = Arc::new(AtomicBool::new(false));

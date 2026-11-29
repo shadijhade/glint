@@ -209,11 +209,7 @@ impl MediaMode {
 
     /// What "Next to each file" adds to a name to begin with.
     fn suffix(self) -> &'static str {
-        if self == MediaMode::Convert {
-            " (converted)"
-        } else {
-            ""
-        }
+        if self == MediaMode::Convert { " (converted)" } else { "" }
     }
 }
 
@@ -906,11 +902,7 @@ impl MediaDialog {
                                             this.mb.update(cx, |input, cx| input.set_value(mb_text(mb), window, cx));
                                             this.choose(|p| p.mb = mb, cx);
                                         }));
-                                    if on {
-                                        button.primary()
-                                    } else {
-                                        button.outline()
-                                    }
+                                    if on { button.primary() } else { button.outline() }
                                 }))
                                 .child(
                                     div()
@@ -1505,8 +1497,8 @@ mod tests {
 
     #[test]
     fn the_icons_this_file_draws_are_embedded() {
-        use gpui_kit::assets::AllAssets;
         use gpui_kit::AssetSource as _;
+        use gpui_kit::assets::AllAssets;
         for name in [
             IconName::Film,
             IconName::AudioLines,

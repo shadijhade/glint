@@ -22,7 +22,7 @@
 //! - The TypeScript's Quick Look row for the four arrows says "The next item in the folder" for all of them.
 //!   Left and up go back, so the sheet has two rows there, as the bindings do.
 
-use crate::actions::{Binding, BINDINGS};
+use crate::actions::{BINDINGS, Binding};
 use crate::kit::prelude::*;
 use crate::{i18n, state, t, theme};
 
@@ -263,14 +263,15 @@ pub fn sheet(quick_shortcut: Option<&str>) -> Vec<(Group, Vec<Row>)> {
                 }
             }
             if group == Group::Anywhere
-                && let Some(keys) = quick_shortcut {
-                    insert_before(
-                        &mut rows,
-                        "Settings",
-                        vec![keys.to_string()],
-                        glint_model::english!("Quick search, from any app"),
-                    );
-                }
+                && let Some(keys) = quick_shortcut
+            {
+                insert_before(
+                    &mut rows,
+                    "Settings",
+                    vec![keys.to_string()],
+                    glint_model::english!("Quick search, from any app"),
+                );
+            }
             for &(_, keys, what, before) in DOCUMENTED.iter().filter(|(in_group, ..)| *in_group == group) {
                 insert_before(&mut rows, before, vec![keys.to_string()], what);
             }
@@ -513,9 +514,11 @@ mod tests {
         assert!(of("Close the tab") < at.unwrap_or(usize::MAX));
         assert!(at.unwrap_or(usize::MAX) < of("Reopen the last closed tab"));
         // It is no longer among the folder's keys.
-        assert!(!rows_of(None, Group::Files)
-            .iter()
-            .any(|row| row.what == "New window on the folder shown"));
+        assert!(
+            !rows_of(None, Group::Files)
+                .iter()
+                .any(|row| row.what == "New window on the folder shown")
+        );
     }
 
     #[test]
@@ -559,9 +562,11 @@ mod tests {
             .expect("the quick search row");
         assert_eq!(anywhere[quick].keys, "Ctrl+Alt+F");
         assert_eq!(anywhere[quick + 1].what, "Settings");
-        assert!(!rows_of(None, Group::Anywhere)
-            .iter()
-            .any(|row| row.what == "Quick search, from any app"));
+        assert!(
+            !rows_of(None, Group::Anywhere)
+                .iter()
+                .any(|row| row.what == "Quick search, from any app")
+        );
     }
 
     #[test]

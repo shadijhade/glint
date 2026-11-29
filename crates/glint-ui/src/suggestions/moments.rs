@@ -8,7 +8,7 @@
 //! question that needs the PC (where photos are that the Gallery doesn't show) is asked off the UI thread, once
 //! a run.
 
-use super::{folder_name, photos_of, About, Kind, Suggestion};
+use super::{About, Kind, Suggestion, folder_name, photos_of};
 use crate::explorer::{self, BusyEvent, ExplorerEvent, OpNotice, Working};
 use crate::kit::prelude::*;
 use crate::{persistence, state, t};
@@ -379,9 +379,10 @@ pub fn noticed(moment: Moment, window: &mut Window, cx: &mut App) {
     }
     // A folder is offered to the Gallery once: the next time it is another folder, or nothing.
     if let Moment::PhotoFolder { folder, .. } | Moment::PhotosElsewhere { folder, .. } = &moment
-        && was_offered(cx, folder) {
-            return;
-        }
+        && was_offered(cx, folder)
+    {
+        return;
+    }
     let dual = explorer::try_explorer(cx).is_some_and(|explorer| explorer.read(cx).is_dual());
     let mut seen = if cx.has_global::<Seen>() {
         cx.remove_global::<Seen>()
@@ -396,9 +397,10 @@ pub fn noticed(moment: Moment, window: &mut Window, cx: &mut App) {
         _ => None,
     };
     if super::raise(suggestion, window, cx)
-        && let Some(folder) = offered {
-            note_offered(cx, &folder);
-        }
+        && let Some(folder) = offered
+    {
+        note_offered(cx, &folder);
+    }
 }
 
 /// [`noticed`], from where there is no window at hand (the marks' change, Quick search): the main window's.

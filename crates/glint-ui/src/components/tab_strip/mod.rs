@@ -38,7 +38,7 @@ use crate::platform::secondary;
 use crate::theme::Tokens;
 use crate::{i18n, state, t, theme};
 use glint_model::paths::{
-    in_archive_path, is_gallery, is_recent, is_recycle_bin, is_remote_path, is_root, is_shadow_path, same_path, THIS_PC,
+    THIS_PC, in_archive_path, is_gallery, is_recent, is_recycle_bin, is_remote_path, is_root, is_shadow_path, same_path,
 };
 use std::cell::Cell;
 use std::collections::HashMap;
@@ -423,11 +423,7 @@ impl RenderOnce for PaneDropZone {
                     if split {
                         // The far half: the right in English, the left in Arabic.
                         let d = d.w_1_2();
-                        if rtl {
-                            d.left_0()
-                        } else {
-                            d.right_0()
-                        }
+                        if rtl { d.left_0() } else { d.right_0() }
                     } else {
                         d.left_0().right_0()
                     }

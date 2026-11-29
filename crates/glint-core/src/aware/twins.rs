@@ -32,7 +32,10 @@ pub fn twins(path: &str, size: u64, stop: &AtomicBool) -> Option<Vec<String>> {
         let Sampled::Sample(mine_edges) = sample_edges(Path::new(path), size, stop) else {
             return None;
         };
-        let checked: Vec<Sampled> = candidates.par_iter().map(|c| sample_edges(Path::new(c), size, stop)).collect();
+        let checked: Vec<Sampled> = candidates
+            .par_iter()
+            .map(|c| sample_edges(Path::new(c), size, stop))
+            .collect();
         if checked.iter().any(|s| matches!(s, Sampled::Stopped)) {
             return None;
         }
@@ -52,7 +55,10 @@ pub fn twins(path: &str, size: u64, stop: &AtomicBool) -> Option<Vec<String>> {
     let Hashed::Hash(mine) = hash_file(Path::new(path), size, stop) else {
         return None;
     };
-    let theirs: Vec<Hashed> = candidates.par_iter().map(|c| hash_file(Path::new(c), size, stop)).collect();
+    let theirs: Vec<Hashed> = candidates
+        .par_iter()
+        .map(|c| hash_file(Path::new(c), size, stop))
+        .collect();
     if theirs.iter().any(|h| matches!(h, Hashed::Stopped)) {
         return None;
     }
@@ -86,9 +92,10 @@ fn roots_cached(
     {
         let held = known.lock().unwrap_or_else(|e| e.into_inner());
         if let Some((at, roots)) = held.as_ref()
-            && now.saturating_duration_since(*at) < ROOTS_FRESH {
-                return Some(roots.clone());
-            }
+            && now.saturating_duration_since(*at) < ROOTS_FRESH
+        {
+            return Some(roots.clone());
+        }
     }
     let roots = read()?;
     *known.lock().unwrap_or_else(|e| e.into_inner()) = Some((now, roots.clone()));
@@ -136,9 +143,11 @@ fn same_size(path: &str, size: u64) -> Option<Vec<String>> {
     let mut done = false;
     let asked = client::search(&request, |event| {
         match event {
-            Event::Hits(hits) => {
-                found.extend(hits.into_iter().filter(|hit| !hit.dir && !hit.path.eq_ignore_ascii_case(path)).map(|hit| hit.path))
-            }
+            Event::Hits(hits) => found.extend(
+                hits.into_iter()
+                    .filter(|hit| !hit.dir && !hit.path.eq_ignore_ascii_case(path))
+                    .map(|hit| hit.path),
+            ),
             Event::Done { limited: more, .. } => {
                 limited = more;
                 done = true;
@@ -170,7 +179,9 @@ fn sample_edges(path: &Path, size: u64, stop: &AtomicBool) -> Sampled {
     if stop.load(Ordering::Relaxed) {
         return Sampled::Stopped;
     }
-    let Ok(mut file) = std::fs::File::open(path) else { return Sampled::Unreadable };
+    let Ok(mut file) = std::fs::File::open(path) else {
+        return Sampled::Unreadable;
+    };
     if file.metadata().map_or(true, |meta| meta.len() != size) {
         return Sampled::Unreadable;
     }
@@ -206,7 +217,9 @@ fn hash_file(path: &Path, size: u64, stop: &AtomicBool) -> Hashed {
     thread_local! {
         static BUF: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
     }
-    let Ok(mut file) = std::fs::File::open(path) else { return Hashed::Unreadable };
+    let Ok(mut file) = std::fs::File::open(path) else {
+        return Hashed::Unreadable;
+    };
     if file.metadata().map_or(true, |meta| meta.len() != size) {
         return Hashed::Unreadable;
     }
@@ -221,11 +234,15 @@ fn hash_file(path: &Path, size: u64, stop: &AtomicBool) -> Hashed {
             if stop.load(Ordering::Relaxed) {
                 return Hashed::Stopped;
             }
-            let Ok(read) = file.read(&mut buffer) else { return Hashed::Unreadable };
+            let Ok(read) = file.read(&mut buffer) else {
+                return Hashed::Unreadable;
+            };
             if read == 0 {
                 break;
             }
-            let Some(piece) = buffer.get(..read) else { return Hashed::Unreadable };
+            let Some(piece) = buffer.get(..read) else {
+                return Hashed::Unreadable;
+            };
             hasher.update(piece);
             total = total.saturating_add(read as u64);
         }

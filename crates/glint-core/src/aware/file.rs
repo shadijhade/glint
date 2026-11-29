@@ -39,7 +39,10 @@ pub fn origin(path: &str) -> Option<Origin> {
         .and_then(host_of)
         .or_else(|| zone.referrer_url.as_deref().and_then(host_of))
         .unwrap_or_default();
-    Some(Origin { host, blocked: zone.zone_id >= 3 })
+    Some(Origin {
+        host,
+        blocked: zone.zone_id >= 3,
+    })
 }
 
 /// The host of an address, without a leading "www.".
@@ -73,8 +76,14 @@ pub fn sums(path: &str, want: SumsWant, most: u64, stop: &AtomicBool) -> Option<
 pub fn extracted(path: &str) -> Option<Option<String>> {
     let archive = Path::new(path);
     let (parent, stem) = (archive.parent()?, archive.file_stem()?.to_string_lossy());
-    let stem = match stem.len().checked_sub(4).and_then(|cut| stem.get(cut..).map(|tail| (cut, tail))) {
-        Some((cut, tail)) if tail.eq_ignore_ascii_case(".tar") && cut > 0 => stem.get(..cut).unwrap_or(&stem).to_string(),
+    let stem = match stem
+        .len()
+        .checked_sub(4)
+        .and_then(|cut| stem.get(cut..).map(|tail| (cut, tail)))
+    {
+        Some((cut, tail)) if tail.eq_ignore_ascii_case(".tar") && cut > 0 => {
+            stem.get(..cut).unwrap_or(&stem).to_string()
+        }
         _ => stem.to_string(),
     };
     let folder = parent.join(stem);
@@ -89,7 +98,11 @@ pub fn media(path: &str) -> Option<Media> {
         return None;
     }
     let seconds = details.duration.filter(|s| s.is_finite() && *s > 0.0).unwrap_or(0.0);
-    Some(Media { width: details.width.unwrap_or(0), height: details.height.unwrap_or(0), seconds })
+    Some(Media {
+        width: details.width.unwrap_or(0),
+        height: details.height.unwrap_or(0),
+        seconds,
+    })
 }
 
 /// How much of a text file is read at a time.
@@ -158,8 +171,8 @@ pub fn text(path: &str, stop: &AtomicBool) -> Option<Text> {
 /// lane that couldn't be made, a test) gets a scoped thread of its own, as ocr.rs does.
 #[cfg(windows)]
 pub fn pages(path: &str) -> Option<u32> {
+    use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx};
     use windows::core::HSTRING;
-    use windows::Win32::System::Com::{CoInitializeEx, COINIT_MULTITHREADED};
 
     let path = HSTRING::from(path);
     let count = if super::pool::in_mta() {
@@ -218,21 +231,31 @@ pub fn opens_with(path: &str) -> Option<String> {
         return known.clone();
     }
     let name = friendly_name(&ext);
-    OPENS_WITH.lock().unwrap_or_else(|e| e.into_inner()).insert(ext, name.clone());
+    OPENS_WITH
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .insert(ext, name.clone());
     name
 }
 
 #[cfg(windows)]
 fn friendly_name(ext: &str) -> Option<String> {
+    use windows::Win32::UI::Shell::{ASSOCF_NONE, ASSOCSTR_FRIENDLYAPPNAME, AssocQueryStringW};
     use windows::core::{HSTRING, PCWSTR, PWSTR};
-    use windows::Win32::UI::Shell::{AssocQueryStringW, ASSOCF_NONE, ASSOCSTR_FRIENDLYAPPNAME};
 
     let dotted = HSTRING::from(format!(".{ext}"));
     let mut buf = [0u16; 260];
     let mut len = buf.len() as u32;
     // SAFETY: `buf` holds `len` characters and outlives the call; the extension is a valid wide string.
     let asked = unsafe {
-        AssocQueryStringW(ASSOCF_NONE, ASSOCSTR_FRIENDLYAPPNAME, &dotted, PCWSTR::null(), Some(PWSTR(buf.as_mut_ptr())), &mut len)
+        AssocQueryStringW(
+            ASSOCF_NONE,
+            ASSOCSTR_FRIENDLYAPPNAME,
+            &dotted,
+            PCWSTR::null(),
+            Some(PWSTR(buf.as_mut_ptr())),
+            &mut len,
+        )
     };
     if asked.is_err() {
         return None;
@@ -289,9 +312,27 @@ mod tests {
 
     #[test]
     fn a_text_file_has_a_line_for_each_end_of_line_and_one_more_for_an_unended_last_line() {
-        assert_eq!(lines_of(b"a\nb\n"), Some(Text { lines: 2, binary: false }));
-        assert_eq!(lines_of(b"a\nb"), Some(Text { lines: 2, binary: false }));
-        assert_eq!(lines_of(b""), Some(Text { lines: 0, binary: false }));
+        assert_eq!(
+            lines_of(b"a\nb\n"),
+            Some(Text {
+                lines: 2,
+                binary: false
+            })
+        );
+        assert_eq!(
+            lines_of(b"a\nb"),
+            Some(Text {
+                lines: 2,
+                binary: false
+            })
+        );
+        assert_eq!(
+            lines_of(b""),
+            Some(Text {
+                lines: 0,
+                binary: false
+            })
+        );
     }
 
     #[test]
@@ -300,7 +341,13 @@ mod tests {
         line.push(b'\n');
         let big: Vec<u8> = line.iter().copied().cycle().take(100 * 30_000).collect();
         assert!(big.len() > 2 * PIECE);
-        assert_eq!(lines_of(&big), Some(Text { lines: 30_000, binary: false }));
+        assert_eq!(
+            lines_of(&big),
+            Some(Text {
+                lines: 30_000,
+                binary: false
+            })
+        );
     }
 
     #[test]
@@ -315,7 +362,10 @@ mod tests {
         let dir = Scratch::new();
         let path = dir.write("t.txt", b"a\nb\n");
         assert_eq!(text(&path, &AtomicBool::new(true)), None);
-        assert_eq!(text(&dir.0.join("missing.txt").to_string_lossy(), &AtomicBool::new(false)), None);
+        assert_eq!(
+            text(&dir.0.join("missing.txt").to_string_lossy(), &AtomicBool::new(false)),
+            None
+        );
     }
 
     /// A one-page PDF Windows' reader accepts (its cross-reference table is written out properly).
@@ -325,31 +375,44 @@ mod tests {
             "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
             "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 100] >>",
         ];
-        let mut pdf = String::from("%PDF-1.4
-");
+        let mut pdf = String::from(
+            "%PDF-1.4
+",
+        );
         let mut offsets = Vec::new();
         for (n, body) in objects.iter().enumerate() {
             offsets.push(pdf.len());
-            pdf.push_str(&format!("{} 0 obj
+            pdf.push_str(&format!(
+                "{} 0 obj
 {body}
 endobj
-", n + 1));
+",
+                n + 1
+            ));
         }
         let table = pdf.len();
-        pdf.push_str(&format!("xref
+        pdf.push_str(&format!(
+            "xref
 0 {}
 0000000000 65535 f 
-", objects.len() + 1));
+",
+            objects.len() + 1
+        ));
         for offset in offsets {
-            pdf.push_str(&format!("{offset:010} 00000 n 
-"));
+            pdf.push_str(&format!(
+                "{offset:010} 00000 n 
+"
+            ));
         }
-        pdf.push_str(&format!("trailer
+        pdf.push_str(&format!(
+            "trailer
 << /Size {} /Root 1 0 R >>
 startxref
 {table}
 %%EOF
-", objects.len() + 1));
+",
+            objects.len() + 1
+        ));
         pdf.into_bytes()
     }
 
@@ -381,9 +444,23 @@ startxref
         let dir = Scratch::new();
         let zone = "[ZoneTransfer]\r\nZoneId=3\r\nHostUrl=https://www.example.com/a/file.zip\r\n";
         let Some(path) = mark(&dir, "a.zip", zone) else { return };
-        assert_eq!(origin(&path), Some(Origin { host: "example.com".into(), blocked: true }));
-        let Some(path) = mark(&dir, "b.zip", "[ZoneTransfer]\r\nZoneId=1\r\n") else { return };
-        assert_eq!(origin(&path), Some(Origin { host: String::new(), blocked: false }));
+        assert_eq!(
+            origin(&path),
+            Some(Origin {
+                host: "example.com".into(),
+                blocked: true
+            })
+        );
+        let Some(path) = mark(&dir, "b.zip", "[ZoneTransfer]\r\nZoneId=1\r\n") else {
+            return;
+        };
+        assert_eq!(
+            origin(&path),
+            Some(Origin {
+                host: String::new(),
+                blocked: false
+            })
+        );
     }
 
     #[test]
@@ -391,7 +468,13 @@ startxref
         let dir = Scratch::new();
         let zone = "[ZoneTransfer]\r\nZoneId=3\r\nReferrerUrl=https://github.com/x/y/releases\r\n";
         let Some(path) = mark(&dir, "a.zip", zone) else { return };
-        assert_eq!(origin(&path), Some(Origin { host: "github.com".into(), blocked: true }));
+        assert_eq!(
+            origin(&path),
+            Some(Origin {
+                host: "github.com".into(),
+                blocked: true
+            })
+        );
     }
 
     #[test]
@@ -433,7 +516,10 @@ startxref
         let zip = dir.write("pack.zip", b"PK");
         assert_eq!(extracted(&zip), Some(None), "no folder yet");
         let _ = std::fs::create_dir_all(dir.0.join("pack"));
-        assert_eq!(extracted(&zip), Some(Some(dir.0.join("pack").to_string_lossy().into_owned())));
+        assert_eq!(
+            extracted(&zip),
+            Some(Some(dir.0.join("pack").to_string_lossy().into_owned()))
+        );
         // A file with the folder's name is not an extraction.
         let other = dir.write("other.zip", b"PK");
         dir.write("other", b"x");
@@ -447,8 +533,15 @@ startxref
         let bare = dir.write(".tar", b"x");
         assert_eq!(extracted(&tgz), Some(None));
         let _ = std::fs::create_dir_all(dir.0.join("src"));
-        assert_eq!(extracted(&tgz), Some(Some(dir.0.join("src").to_string_lossy().into_owned())));
-        assert_eq!(extracted(&bare), Some(None), "a name that is only an extension has no stem to strip");
+        assert_eq!(
+            extracted(&tgz),
+            Some(Some(dir.0.join("src").to_string_lossy().into_owned()))
+        );
+        assert_eq!(
+            extracted(&bare),
+            Some(None),
+            "a name that is only an extension has no stem to strip"
+        );
         assert_eq!(extracted(""), None);
     }
 

@@ -10,8 +10,8 @@
 use crate::dialogs::tags::{self, TagsChanged};
 use crate::kit::prelude::*;
 use crate::{core_bridge, state, t};
-use glint_core::marks::apply::apply_labels;
 use glint_core::marks::Followed;
+use glint_core::marks::apply::apply_labels;
 use glint_model::format::plural;
 use glint_model::marks::Label;
 use gpui_kit::gpui::{AnyWindowHandle, App, Context, Global};
@@ -50,7 +50,11 @@ pub fn init(cx: &mut App) {
     init_with(
         cx,
         Rc::new(|have| {
-            Box::pin(async { core_bridge::run(glint_core::marks::apply::follow_with(have)).await.and_then(|answer| answer) })
+            Box::pin(async {
+                core_bridge::run(glint_core::marks::apply::follow_with(have))
+                    .await
+                    .and_then(|answer| answer)
+            })
         }),
     );
 }
@@ -103,7 +107,11 @@ fn ask(cx: &mut App) {
     }
     let follow = cx.global_mut::<Follow>();
     let now = (follow.clock)();
-    if follow.asking || follow.last_answer.is_some_and(|last| now.saturating_duration_since(last) < QUIET) {
+    if follow.asking
+        || follow
+            .last_answer
+            .is_some_and(|last| now.saturating_duration_since(last) < QUIET)
+    {
         return;
     }
     follow.asking = true;
@@ -144,7 +152,9 @@ fn answered(cx: &mut App, answer: Result<Option<Followed>, String>) {
     tags::hub(cx).update(cx, |_, cx| cx.emit(TagsChanged { paths: followed.paths }));
     if let Some(window) = window {
         window
-            .update(cx, |_, window, cx| window.push_notification(Notification::info(line(marks)), cx))
+            .update(cx, |_, window, cx| {
+                window.push_notification(Notification::info(line(marks)), cx)
+            })
             .ok();
     }
 }
@@ -191,7 +201,11 @@ mod tests {
         let source: Source = Rc::new(move |have| {
             asked.set(asked.get() + 1);
             handed.borrow_mut().push(have);
-            let next = if queue.borrow().is_empty() { Ok(None) } else { queue.borrow_mut().remove(0) };
+            let next = if queue.borrow().is_empty() {
+                Ok(None)
+            } else {
+                queue.borrow_mut().remove(0)
+            };
             if hang {
                 Box::pin(std::future::pending())
             } else {
@@ -255,13 +269,21 @@ mod tests {
             paths: vec!["C:\\a.txt".into(), "C:\\b.txt".into()],
             labels: Vec::new(),
         };
-        let answers = vec![Ok(Some(followed)), Ok(None), Err("tag.dat is locked".into()), Ok(Some(Followed::default()))];
+        let answers = vec![
+            Ok(Some(followed)),
+            Ok(None),
+            Err("tag.dat is locked".into()),
+            Ok(Some(Followed::default())),
+        ];
         let (mut visual, fake) = start(cx, false, false, answers);
         let heard: Rc<RefCell<Vec<TagsChanged>>> = Rc::default();
         let sink = heard.clone();
         visual.update(|_, cx| {
             let hub = tags::hub(cx);
-            cx.subscribe(&hub, move |_, event: &TagsChanged, _| sink.borrow_mut().push(event.clone())).detach();
+            cx.subscribe(&hub, move |_, event: &TagsChanged, _| {
+                sink.borrow_mut().push(event.clone())
+            })
+            .detach();
         });
         // Turned on: asked, and the first answer is two that came and one that went.
         visual.update(|_, cx| state::update(cx, |s| s.follow_xyplorer = true));
@@ -297,7 +319,12 @@ mod tests {
             new: true,
             takes_name: false,
         };
-        let followed = Followed { came: 1, paths: vec!["C:\\a.txt".into()], labels: vec![sky.clone()], ..Followed::default() };
+        let followed = Followed {
+            came: 1,
+            paths: vec!["C:\\a.txt".into()],
+            labels: vec![sky.clone()],
+            ..Followed::default()
+        };
         let (mut visual, fake) = start(cx, false, false, vec![Ok(Some(followed))]);
         // Renamed in Glint after the import: the question carries the list as it is now.
         visual.update(|_, cx| state::update(cx, |s| s.labels[0].name = "红色".into()));

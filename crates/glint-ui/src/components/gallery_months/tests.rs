@@ -2,7 +2,7 @@
 //! Arabic names, in both directions, what a click selects, and when it draws nothing.
 
 use super::*;
-use crate::explorer::fake::{file, folder, FakeDisk};
+use crate::explorer::fake::{FakeDisk, file, folder};
 use crate::explorer::{Explorer, NavOptions, Rows};
 use crate::state;
 use crate::testing;

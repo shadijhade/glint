@@ -482,11 +482,7 @@ impl TimelineDialog {
             .map(|folder| {
                 let name = {
                     let base = base_name(folder);
-                    if base.is_empty() {
-                        folder.as_str()
-                    } else {
-                        base
-                    }
+                    if base.is_empty() { folder.as_str() } else { base }
                 };
                 let label = t!("In: {name}", name = name);
                 Button::new("timeline-clear-folder")
@@ -1254,8 +1250,8 @@ mod tests {
     use crate::testing;
     use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
     use gpui_kit::{TestAppContext, VisualTestContext};
-    use std::sync::atomic::{AtomicI64, AtomicUsize, Ordering};
     use std::sync::Mutex;
+    use std::sync::atomic::{AtomicI64, AtomicUsize, Ordering};
     use std::time::Duration;
 
     fn entry(folder: &str, name: &str, size: u64, modified: i64) -> TimelineEntry {

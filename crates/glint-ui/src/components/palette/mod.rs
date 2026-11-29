@@ -39,7 +39,7 @@ mod tests;
 use self::commands::{Command, Inputs, Kind, Run};
 use self::keys::{PaletteAccept, PaletteCancel, PaletteDown, PaletteKeep, PaletteUp};
 use crate::components::command_bar::Facts;
-use crate::explorer::{explorer, NavOptions};
+use crate::explorer::{NavOptions, explorer};
 use crate::kit::prelude::*;
 use crate::{core_bridge, persistence, state, t, theme};
 use glint_model::aware::Shape;

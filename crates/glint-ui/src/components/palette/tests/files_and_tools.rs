@@ -1,7 +1,7 @@
 //! The commands that do things to files, the tools, and the saved searches: each is listed exactly when it
 //! applies, and choosing it gives the run its menu item would.
 
-use super::super::commands::{actions, all, Command, Inputs, Run};
+use super::super::commands::{Command, Inputs, Run, actions, all};
 use crate::actions as keys;
 use crate::components::menus::{CompressFormat, MediaTool, MenuEvent, PdfTool};
 use crate::explorer::fake::{file, folder};
@@ -93,13 +93,7 @@ fn a_video_is_offered_the_media_tools_and_a_pdf_is_not() {
             tool: MediaTool::Convert
         }
     );
-    for id in [
-        "media-gif",
-        "media-audio",
-        "media-subtitles",
-        "media-volume",
-        "shrink",
-    ] {
+    for id in ["media-gif", "media-audio", "media-subtitles", "media-volume", "shrink"] {
         assert!(find(&commands, id).is_some(), "{id} applies to a video");
     }
     assert_eq!(
@@ -109,13 +103,7 @@ fn a_video_is_offered_the_media_tools_and_a_pdf_is_not() {
             format: CompressFormat::Zip
         }
     );
-    for id in [
-        "pdf-tools",
-        "pdf-merge",
-        "convert",
-        "convert-data",
-        "song-details",
-    ] {
+    for id in ["pdf-tools", "pdf-merge", "convert", "convert-data", "song-details"] {
         assert!(find(&commands, id).is_none(), "{id} does not apply to a video");
     }
 }
@@ -469,12 +457,7 @@ fn locks_and_scans_name_the_selection_and_remote_places_get_none() {
         ..with_selected(&["a.txt"])
     };
     let commands = actions(&remote);
-    for id in [
-        "who-locks",
-        "defender",
-        "compress",
-        "terminal",
-    ] {
+    for id in ["who-locks", "defender", "compress", "terminal"] {
         assert!(find(&commands, id).is_none(), "{id} on a remote");
     }
 }

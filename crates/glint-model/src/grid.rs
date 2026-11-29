@@ -291,21 +291,13 @@ pub fn grid_move(key: &str, at: i64, count: usize, cols: usize, page: usize) -> 
             if at.saturating_add(cols) <= last {
                 return to(at + cols);
             }
-            if row(at) < row(last) {
-                to(last)
-            } else {
-                to(at)
-            }
+            if row(at) < row(last) { to(last) } else { to(at) }
         }
         "ArrowUp" => {
             if at < 0 {
                 return Some(0);
             }
-            if at - cols >= 0 {
-                to(at - cols)
-            } else {
-                to(at)
-            }
+            if at - cols >= 0 { to(at - cols) } else { to(at) }
         }
         "PageDown" => to(at.saturating_add(page.saturating_mul(cols)).max(0).min(last)),
         "PageUp" => to(at.saturating_sub(page.saturating_mul(cols)).max(0)),
@@ -563,7 +555,10 @@ mod tests {
             (pt(0.0, -40.0), pt(0.0, 30.0), 10),
             (pt(0.0, 0.0), pt(0.0, 0.0), 0),
         ] {
-            let lines: Vec<usize> = marquee_lines(a, b, count, 28.0).into_iter().flat_map(|(first, last)| first..=last).collect();
+            let lines: Vec<usize> = marquee_lines(a, b, count, 28.0)
+                .into_iter()
+                .flat_map(|(first, last)| first..=last)
+                .collect();
             assert_eq!(lines, hit(a, b, count));
         }
         assert_eq!(marquee_lines(pt(0.0, 0.0), pt(0.0, 50.0), 10, 0.0), None);

@@ -117,12 +117,11 @@ pub fn find_links(text: &[char]) -> Vec<Found> {
     let mut i = 0;
     while i < text.len() {
         let before_ok = i == 0 || !is_word(text[i - 1]);
-        if before_ok
-            && let Some(link) = address_at(text, i).or_else(|| path_at(text, i)) {
-                i = link.end.max(i + 1);
-                found.push(link);
-                continue;
-            }
+        if before_ok && let Some(link) = address_at(text, i).or_else(|| path_at(text, i)) {
+            i = link.end.max(i + 1);
+            found.push(link);
+            continue;
+        }
         i += 1;
     }
     found

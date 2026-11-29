@@ -120,11 +120,7 @@ pub fn to_reg_exp(query: &str, options: &SearchOptions) -> Result<Regex, regex::
     let multi_line = query.contains('\n');
     let mut source = if options.regex {
         // The regex crate's `.` skips only `\n`, so a single-line pattern gets JavaScript's exclusions.
-        if multi_line {
-            query.to_string()
-        } else {
-            js_dot(query)
-        }
+        if multi_line { query.to_string() } else { js_dot(query) }
     } else {
         // A multi-line literal also matches CRLF files, as rg does.
         escape_regex(query).replace('\n', "\\r?\\n")
@@ -327,11 +323,7 @@ fn decode_piece(bytes: &[u8]) -> String {
 fn sub(bytes: &[u8], from: usize, to: usize) -> &[u8] {
     let from = from.min(bytes.len());
     let to = to.min(bytes.len());
-    if from >= to {
-        &[]
-    } else {
-        &bytes[from..to]
-    }
+    if from >= to { &[] } else { &bytes[from..to] }
 }
 
 /// Splits a match line into plain and hit parts, using rg's UTF-8 byte offsets. Only the first 2000 UTF-16

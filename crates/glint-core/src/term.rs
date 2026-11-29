@@ -3,13 +3,13 @@
 //! (OSC 7 or OSC 9;9; Glint sets the prompt up to say it for PowerShell, cmd and Git Bash, and Nushell
 //! says it on its own).
 
-use portable_pty::{native_pty_system, ChildKiller, CommandBuilder, MasterPty, PtySize};
+use crate::host::ipc::Channel;
+use portable_pty::{ChildKiller, CommandBuilder, MasterPty, PtySize, native_pty_system};
 use std::collections::HashMap;
 use std::io::{Read, Write};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, LazyLock, Mutex};
-use crate::host::ipc::Channel;
 
 /// A shell the pane can run.
 #[derive(Clone, Debug)]
@@ -21,7 +21,9 @@ pub struct Shell {
 }
 
 fn env_path(var: &str, rest: &str) -> Option<PathBuf> {
-    std::env::var_os(var).map(|v| PathBuf::from(v).join(rest)).filter(|p| p.is_file())
+    std::env::var_os(var)
+        .map(|v| PathBuf::from(v).join(rest))
+        .filter(|p| p.is_file())
 }
 
 /// The shells on this PC, in the order the pane prefers them.
@@ -29,18 +31,34 @@ pub fn shells() -> Vec<Shell> {
     let mut found = Vec::new();
     let mut add = |id, name, path: Option<PathBuf>| {
         if let Some(path) = path {
-            found.push(Shell { id, name, path: path.to_string_lossy().into_owned() });
+            found.push(Shell {
+                id,
+                name,
+                path: path.to_string_lossy().into_owned(),
+            });
         }
     };
     add(
         "pwsh",
         "PowerShell",
-        crate::proc::locate("pwsh").map(|(p, _)| p).or_else(|| env_path("ProgramFiles", r"PowerShell\7\pwsh.exe")).or_else(|| env_path("LOCALAPPDATA", r"Microsoft\WindowsApps\pwsh.exe")),
+        crate::proc::locate("pwsh")
+            .map(|(p, _)| p)
+            .or_else(|| env_path("ProgramFiles", r"PowerShell\7\pwsh.exe"))
+            .or_else(|| env_path("LOCALAPPDATA", r"Microsoft\WindowsApps\pwsh.exe")),
     );
-    add("powershell", "Windows PowerShell", env_path("SystemRoot", r"System32\WindowsPowerShell\v1.0\powershell.exe"));
+    add(
+        "powershell",
+        "Windows PowerShell",
+        env_path("SystemRoot", r"System32\WindowsPowerShell\v1.0\powershell.exe"),
+    );
     add("cmd", "Command Prompt", env_path("SystemRoot", r"System32\cmd.exe"));
     add("nu", "Nushell", crate::proc::locate("nu").map(|(p, _)| p));
-    add("bash", "Git Bash", env_path("ProgramFiles", r"Git\bin\bash.exe").or_else(|| env_path("LOCALAPPDATA", r"Programs\Git\bin\bash.exe")));
+    add(
+        "bash",
+        "Git Bash",
+        env_path("ProgramFiles", r"Git\bin\bash.exe")
+            .or_else(|| env_path("LOCALAPPDATA", r"Programs\Git\bin\bash.exe")),
+    );
     add("wsl", "WSL", env_path("SystemRoot", r"System32\wsl.exe"));
     found
 }
@@ -140,8 +158,13 @@ fn windows_path(path: &str) -> Option<String> {
         return Some(rest.replace('/', "\\"));
     }
     let (drive, rest) = path.strip_prefix("/mnt/")?.split_at_checked(1)?;
-    (drive.as_bytes()[0].is_ascii_alphabetic() && (rest.is_empty() || rest.starts_with('/')))
-        .then(|| format!("{}:\\{}", drive.to_ascii_uppercase(), rest.trim_start_matches('/').replace('/', "\\")))
+    (drive.as_bytes()[0].is_ascii_alphabetic() && (rest.is_empty() || rest.starts_with('/'))).then(|| {
+        format!(
+            "{}:\\{}",
+            drive.to_ascii_uppercase(),
+            rest.trim_start_matches('/').replace('/', "\\")
+        )
+    })
 }
 
 fn percent_decode(text: &str) -> String {
@@ -149,7 +172,11 @@ fn percent_decode(text: &str) -> String {
     let mut out = Vec::with_capacity(bytes.len());
     let mut i = 0;
     while i < bytes.len() {
-        if let Some(byte) = (bytes[i] == b'%').then(|| text.get(i + 1..i + 3)).flatten().and_then(|hex| u8::from_str_radix(hex, 16).ok()) {
+        if let Some(byte) = (bytes[i] == b'%')
+            .then(|| text.get(i + 1..i + 3))
+            .flatten()
+            .and_then(|hex| u8::from_str_radix(hex, 16).ok())
+        {
             out.push(byte);
             i += 3;
             continue;
@@ -197,25 +224,53 @@ static SESSIONS: LazyLock<Mutex<HashMap<u32, Arc<Session>>>> = LazyLock::new(Def
 static NEXT: AtomicU32 = AtomicU32::new(1);
 
 fn session(id: u32) -> Result<Arc<Session>, String> {
-    SESSIONS.lock().unwrap_or_else(|e| e.into_inner()).get(&id).cloned().ok_or_else(|| "That terminal has closed".into())
+    SESSIONS
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .get(&id)
+        .cloned()
+        .ok_or_else(|| "That terminal has closed".into())
 }
 
 /// Starts `shell` (an id from [`shells`]) in `cwd`, `cols` × `rows`; its output, folder reports and
 /// end come on `on_output`. Returns the session's id. Opening a pseudo console and starting a shell
 /// takes a while, so it's done off the UI thread.
-pub async fn term_spawn(shell: String, cwd: String, cols: u16, rows: u16, on_output: Channel<TermOutput>) -> Result<u32, String> {
+pub async fn term_spawn(
+    shell: String,
+    cwd: String,
+    cols: u16,
+    rows: u16,
+    on_output: Channel<TermOutput>,
+) -> Result<u32, String> {
     crate::fsx::blocking(move || spawn(shell, cwd, cols, rows, on_output)).await
 }
 
 fn spawn(shell: String, cwd: String, cols: u16, rows: u16, on_output: Channel<TermOutput>) -> Result<u32, String> {
-    let shell = shells().into_iter().find(|s| s.id == shell).ok_or_else(|| format!("{shell} isn't installed"))?;
-    let pty = native_pty_system().openpty(PtySize { rows: rows.max(2), cols: cols.max(10), pixel_width: 0, pixel_height: 0 }).map_err(|e| e.to_string())?;
-    let mut child = pty.slave.spawn_command(command_for(&shell, &cwd)).map_err(|e| format!("Couldn't start {}: {e}", shell.name))?;
+    let shell = shells()
+        .into_iter()
+        .find(|s| s.id == shell)
+        .ok_or_else(|| format!("{shell} isn't installed"))?;
+    let pty = native_pty_system()
+        .openpty(PtySize {
+            rows: rows.max(2),
+            cols: cols.max(10),
+            pixel_width: 0,
+            pixel_height: 0,
+        })
+        .map_err(|e| e.to_string())?;
+    let mut child = pty
+        .slave
+        .spawn_command(command_for(&shell, &cwd))
+        .map_err(|e| format!("Couldn't start {}: {e}", shell.name))?;
     drop(pty.slave);
     let mut reader = pty.master.try_clone_reader().map_err(|e| e.to_string())?;
     let writer = pty.master.take_writer().map_err(|e| e.to_string())?;
     let id = NEXT.fetch_add(1, Ordering::Relaxed);
-    let opened = Arc::new(Session { writer: Mutex::new(writer), master: Mutex::new(pty.master), killer: Mutex::new(child.clone_killer()) });
+    let opened = Arc::new(Session {
+        writer: Mutex::new(writer),
+        master: Mutex::new(pty.master),
+        killer: Mutex::new(child.clone_killer()),
+    });
     SESSIONS.lock().unwrap_or_else(|e| e.into_inner()).insert(id, opened);
 
     let output = on_output.clone();
@@ -228,7 +283,11 @@ fn spawn(shell: String, cwd: String, cols: u16, rows: u16, on_output: Channel<Te
                 Ok(0) | Err(_) => break,
                 Ok(n) => {
                     let data = match session(id) {
-                        Ok(session) => answer_opening(first, &buf[..n], &mut **session.writer.lock().unwrap_or_else(|e| e.into_inner())),
+                        Ok(session) => answer_opening(
+                            first,
+                            &buf[..n],
+                            &mut **session.writer.lock().unwrap_or_else(|e| e.into_inner()),
+                        ),
                         Err(_) => &buf[..n],
                     };
                     first = false;
@@ -255,13 +314,23 @@ fn spawn(shell: String, cwd: String, cols: u16, rows: u16, on_output: Channel<Te
 pub fn term_write(id: u32, data: String) -> Result<(), String> {
     let session = session(id)?;
     let mut writer = session.writer.lock().unwrap_or_else(|e| e.into_inner());
-    writer.write_all(data.as_bytes()).and_then(|_| writer.flush()).map_err(|e| e.to_string())
+    writer
+        .write_all(data.as_bytes())
+        .and_then(|_| writer.flush())
+        .map_err(|e| e.to_string())
 }
 
 pub fn term_resize(id: u32, cols: u16, rows: u16) -> Result<(), String> {
     let session = session(id)?;
     let master = session.master.lock().unwrap_or_else(|e| e.into_inner());
-    master.resize(PtySize { rows: rows.max(2), cols: cols.max(10), pixel_width: 0, pixel_height: 0 }).map_err(|e| e.to_string())
+    master
+        .resize(PtySize {
+            rows: rows.max(2),
+            cols: cols.max(10),
+            pixel_width: 0,
+            pixel_height: 0,
+        })
+        .map_err(|e| e.to_string())
 }
 
 /// Ends a session's shell (and what it runs).
@@ -273,7 +342,12 @@ pub fn term_close(id: u32) {
 
 /// Ends every session: as the app closes.
 pub fn close_all() {
-    let sessions: Vec<_> = SESSIONS.lock().unwrap_or_else(|e| e.into_inner()).drain().map(|(_, s)| s).collect();
+    let sessions: Vec<_> = SESSIONS
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .drain()
+        .map(|(_, s)| s)
+        .collect();
     for session in sessions {
         let _ = session.killer.lock().unwrap_or_else(|e| e.into_inner()).kill();
     }
@@ -287,13 +361,20 @@ mod tests {
     fn reads_where_a_prompt_says_it_is() {
         let mut scanner = CwdScanner::default();
         // Windows Terminal's OSC 9;9 with BEL, from PowerShell; cmd's ends with ESC \.
-        assert_eq!(scanner.feed(b"before\x1b]9;9;\"C:\\Users\\me\"\x07PS C:\\Users\\me> "), ["C:\\Users\\me"]);
+        assert_eq!(
+            scanner.feed(b"before\x1b]9;9;\"C:\\Users\\me\"\x07PS C:\\Users\\me> "),
+            ["C:\\Users\\me"]
+        );
         assert_eq!(scanner.feed(b"\x1b]9;9;D:\\Work\x1b\\D:\\Work>"), ["D:\\Work"]);
         // OSC 7, as Nushell says it, split across two reads, with an escaped space.
         assert!(scanner.feed(b"\x1b]7;file://PC/C:/My%20Files").is_empty());
         assert_eq!(scanner.feed(b"/x\x1b\\"), ["C:\\My Files\\x"]);
         // A title (OSC 0) and colors aren't folders.
-        assert!(scanner.feed(b"\x1b]0;Windows PowerShell\x07\x1b[32mgreen\x1b[0m").is_empty());
+        assert!(
+            scanner
+                .feed(b"\x1b]0;Windows PowerShell\x07\x1b[32mgreen\x1b[0m")
+                .is_empty()
+        );
         assert_eq!(cwd_of(b"7;file:///C:/a/b"), Some("C:\\a\\b".into()));
         // WSL's: the drives it mounts are Windows folders; its own aren't.
         assert_eq!(cwd_of(b"7;file://ubuntu/mnt/c/Users/me"), Some("C:\\Users\\me".into()));
@@ -313,8 +394,18 @@ mod tests {
     fn runs_a_shell_in_a_pseudo_console() {
         let cmd = shells().into_iter().find(|s| s.id == "cmd").unwrap();
         let dir = std::env::temp_dir();
-        let pty = native_pty_system().openpty(PtySize { rows: 24, cols: 80, pixel_width: 0, pixel_height: 0 }).unwrap();
-        let mut child = pty.slave.spawn_command(command_for(&cmd, &dir.to_string_lossy())).unwrap();
+        let pty = native_pty_system()
+            .openpty(PtySize {
+                rows: 24,
+                cols: 80,
+                pixel_width: 0,
+                pixel_height: 0,
+            })
+            .unwrap();
+        let mut child = pty
+            .slave
+            .spawn_command(command_for(&cmd, &dir.to_string_lossy()))
+            .unwrap();
         drop(pty.slave);
         let mut reader = pty.master.try_clone_reader().unwrap();
         let mut writer = pty.master.take_writer().unwrap();
@@ -332,7 +423,11 @@ mod tests {
         let (mut all, mut first, mut typed) = (Vec::new(), true, false);
         while !String::from_utf8_lossy(&all).contains("glint-works") {
             let Ok(chunk) = rx.recv_timeout(std::time::Duration::from_millis(100)) else {
-                assert!(std::time::Instant::now() < deadline, "cmd didn't answer in 20 s: {:?}", String::from_utf8_lossy(&all));
+                assert!(
+                    std::time::Instant::now() < deadline,
+                    "cmd didn't answer in 20 s: {:?}",
+                    String::from_utf8_lossy(&all)
+                );
                 continue;
             };
             all.extend_from_slice(answer_opening(first, &chunk, &mut writer));
@@ -349,6 +444,11 @@ mod tests {
         // Its prompt said where it is.
         let mut scanner = CwdScanner::default();
         let said = scanner.feed(&all);
-        assert!(said.iter().any(|p| p.trim_end_matches('\\').eq_ignore_ascii_case(dir.to_string_lossy().trim_end_matches('\\'))), "{said:?} in {text}");
+        assert!(
+            said.iter().any(|p| p
+                .trim_end_matches('\\')
+                .eq_ignore_ascii_case(dir.to_string_lossy().trim_end_matches('\\'))),
+            "{said:?} in {text}"
+        );
     }
 }

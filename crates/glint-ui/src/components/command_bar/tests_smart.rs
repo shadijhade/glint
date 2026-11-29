@@ -5,8 +5,8 @@
 
 use super::*;
 use crate::components::menus::{MenuHost, Sources as MenuSources};
-use crate::explorer::fake::{file, FakeDisk};
 use crate::explorer::NavOptions;
+use crate::explorer::fake::{FakeDisk, file};
 use crate::testing;
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
 use gpui_kit::{TestAppContext, VisualTestContext};

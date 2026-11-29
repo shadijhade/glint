@@ -19,14 +19,14 @@ pub use sftp::UNKNOWN_HOST_START;
 pub mod smb;
 mod time;
 
-use crate::archive::{extract, Skipped, StageProgress, Staged};
+use crate::archive::{Skipped, StageProgress, Staged, extract};
 use crate::fsx::{Entry, Resolved};
+use crate::host::ipc::Channel;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, LazyLock, Mutex, MutexGuard, OnceLock};
 use std::time::{Duration, Instant, UNIX_EPOCH};
-use crate::host::ipc::Channel;
 
 /// In Glint's paths: `remote:<id>\folder\…`.
 pub const PREFIX: &str = "remote:";
@@ -45,7 +45,9 @@ pub(crate) const UNSATISFIABLE: &str = "The part asked for isn't there";
 pub(crate) const NOT_THERE: &str = s3::NOT_FOUND;
 
 /// The pictures a thumbnail is made of (downloaded, where the connection allows), up to 16 MB.
-const PICTURES: &[&str] = &["jpg", "jpeg", "png", "gif", "webp", "bmp", "tif", "tiff", "heic", "avif"];
+const PICTURES: &[&str] = &[
+    "jpg", "jpeg", "png", "gif", "webp", "bmp", "tif", "tiff", "heic", "avif",
+];
 const THUMBNAIL_MOST: u64 = 16 << 20;
 
 pub fn is_remote(path: &str) -> bool {
@@ -180,15 +182,30 @@ fn make(connection: &Connection, secret: &str) -> Result<Backend, String> {
                 endpoint => with_scheme(endpoint),
             };
             let endpoint = url::Url::parse(&endpoint).map_err(|_| format!("“{endpoint}” isn't an address"))?;
-            Ok(Backend::S3(s3::Bucket { client: client()?, endpoint, bucket: bucket.into(), region: region.into(), access_key: connection.user.trim().into(), secret: secret.into(), root }))
+            Ok(Backend::S3(s3::Bucket {
+                client: client()?,
+                endpoint,
+                bucket: bucket.into(),
+                region: region.into(),
+                access_key: connection.user.trim().into(),
+                secret: secret.into(),
+                root,
+            }))
         }
         "webdav" => {
             let address = with_scheme(connection.endpoint.trim());
-            let mut base = url::Url::parse(&address).map_err(|_| format!("“{}” isn't an address", connection.endpoint.trim()))?;
+            let mut base =
+                url::Url::parse(&address).map_err(|_| format!("“{}” isn't an address", connection.endpoint.trim()))?;
             if !base.path().ends_with('/') {
                 base.set_path(&format!("{}/", base.path()));
             }
-            Ok(Backend::Dav(dav::Server { client: client()?, base, user: connection.user.trim().into(), password: secret.into(), root }))
+            Ok(Backend::Dav(dav::Server {
+                client: client()?,
+                base,
+                user: connection.user.trim().into(),
+                password: secret.into(),
+                root,
+            }))
         }
         "sftp" => {
             let host = connection.host.trim();
@@ -197,7 +214,11 @@ fn make(connection: &Connection, secret: &str) -> Result<Backend, String> {
             }
             // From / when it starts with one; else below the folder the server signs in to.
             let root = connection.root.trim().replace('\\', "/");
-            let root = if root == "/" { root } else { root.trim_end_matches('/').to_string() };
+            let root = if root == "/" {
+                root
+            } else {
+                root.trim_end_matches('/').to_string()
+            };
             Ok(Backend::Sftp(sftp::Server {
                 host: host.into(),
                 port: connection.port,
@@ -215,9 +236,10 @@ fn make(connection: &Connection, secret: &str) -> Result<Backend, String> {
             Ok(Backend::Rclone(rclone::Remote::configured(name.into(), root)))
         }
         // Read through rclone's own SMB client, the password obscured by rclone on first use (smb.rs).
-        smb::KIND if connection.via_rclone => {
-            Ok(Backend::Rclone(rclone::Remote::share(smb::Rclone::of(connection)?, secret.into())))
-        }
+        smb::KIND if connection.via_rclone => Ok(Backend::Rclone(rclone::Remote::share(
+            smb::Rclone::of(connection)?,
+            secret.into(),
+        ))),
         smb::KIND => Err(r"A Windows share opens at its own path (\\server\share), not as a remote".into()),
         other => Err(format!("Glint doesn't know connections of the kind “{other}”")),
     }
@@ -227,7 +249,11 @@ fn make(connection: &Connection, secret: &str) -> Result<Backend, String> {
 /// a refused sign-in): the folder view then offers to sign in again, as it does for one opened through Windows.
 pub fn refused(path: &str, message: &str) -> Option<smb::Refusal> {
     let (id, _) = parts(path)?;
-    let connection = state().connections.iter().find(|c| c.id.eq_ignore_ascii_case(id)).cloned()?;
+    let connection = state()
+        .connections
+        .iter()
+        .find(|c| c.id.eq_ignore_ascii_case(id))
+        .cloned()?;
     if connection.kind != smb::KIND || !connection.via_rclone {
         return None;
     }
@@ -236,18 +262,28 @@ pub fn refused(path: &str, message: &str) -> Option<smb::Refusal> {
     if !account.iter().any(|word| said.contains(word)) {
         return None;
     }
-    let server = smb::address(&connection.endpoint).map(|a| smb::server_of(&a).to_string()).unwrap_or_default();
+    let server = smb::address(&connection.endpoint)
+        .map(|a| smb::server_of(&a).to_string())
+        .unwrap_or_default();
     let trouble = match connection.user.trim().is_empty() {
         true => smb::Trouble::SignIn,
         false => smb::Trouble::WrongPassword,
     };
-    Some(smb::Refusal { trouble: Some(trouble), message: format!("{server} didn't take that user name and password") })
+    Some(smb::Refusal {
+        trouble: Some(trouble),
+        message: format!("{server} didn't take that user name and password"),
+    })
 }
 
 /// The connection `id` and its client.
 fn backend(id: &str) -> Result<(Connection, Arc<Backend>), String> {
     let mut state = state();
-    let connection = state.connections.iter().find(|c| c.id.eq_ignore_ascii_case(id)).cloned().ok_or("That connection isn't there any more: add it again in the sidebar's Remote section")?;
+    let connection = state
+        .connections
+        .iter()
+        .find(|c| c.id.eq_ignore_ascii_case(id))
+        .cloned()
+        .ok_or("That connection isn't there any more: add it again in the sidebar's Remote section")?;
     if let Some(made) = state.made.get(&connection.id) {
         return Ok((connection, made.clone()));
     }
@@ -265,7 +301,10 @@ fn parts(path: &str) -> Option<(&str, Vec<&str>)> {
 
 /// Glint's path for the names `shown` below the connection `id`.
 fn shown_path(id: &str, shown: &[&str]) -> String {
-    std::iter::once(format!("{PREFIX}{id}")).chain(shown.iter().map(|s| s.to_string())).collect::<Vec<_>>().join("\\")
+    std::iter::once(format!("{PREFIX}{id}"))
+        .chain(shown.iter().map(|s| s.to_string()))
+        .collect::<Vec<_>>()
+        .join("\\")
 }
 
 /// The remote's own path ("a/b/c") for names as they're shown.
@@ -274,7 +313,11 @@ fn raw(id: &str, shown: &[&str]) -> String {
     let mut folder = id.to_lowercase();
     let mut out = Vec::new();
     for name in shown {
-        let own = state.names.get(&folder).and_then(|m| m.get(&name.to_lowercase())).cloned();
+        let own = state
+            .names
+            .get(&folder)
+            .and_then(|m| m.get(&name.to_lowercase()))
+            .cloned();
         out.push(own.unwrap_or_else(|| name.to_string()));
         folder.push('\\');
         folder.push_str(&name.to_lowercase());
@@ -289,7 +332,9 @@ fn entries_of(items: Vec<Item>) -> (Vec<Entry>, HashMap<String, String>) {
     let mut renamed = HashMap::new();
     let mut entries = Vec::new();
     for item in items {
-        let Some(clean) = crate::archive::tree::clean_name(&item.name) else { continue };
+        let Some(clean) = crate::archive::tree::clean_name(&item.name) else {
+            continue;
+        };
         let mut shown = clean.clone();
         let mut n = 2;
         while !seen.insert(shown.to_lowercase()) {
@@ -299,7 +344,14 @@ fn entries_of(items: Vec<Item>) -> (Vec<Entry>, HashMap<String, String>) {
         if shown != item.name {
             renamed.insert(shown.to_lowercase(), item.name.clone());
         }
-        entries.push(Entry { name: shown, path: None, dir: item.dir, size: item.size, modified: item.modified, attrs: ATTRS });
+        entries.push(Entry {
+            name: shown,
+            path: None,
+            dir: item.dir,
+            size: item.size,
+            modified: item.modified,
+            attrs: ATTRS,
+        });
     }
     crate::fsx::sort_entries(&mut entries);
     (entries, renamed)
@@ -322,7 +374,14 @@ pub async fn listing(path: &str, started: Instant) -> Result<crate::fsx::Listing
         }
     }
     let elapsed = started.elapsed().as_secs_f64() * 1000.0;
-    Ok(crate::fsx::Listing::Folder { path: location, entries, elapsed, from_index: false, remote: true, archive: None })
+    Ok(crate::fsx::Listing::Folder {
+        path: location,
+        entries,
+        elapsed,
+        from_index: false,
+        remote: true,
+        archive: None,
+    })
 }
 
 /// Whether a path on a remote is a folder or a file (fsx::resolve_path's answer).
@@ -331,10 +390,16 @@ pub async fn resolve(path: &str) -> Result<Resolved, String> {
     let (connection, backend) = backend(id)?;
     let location = shown_path(&connection.id, &shown);
     if shown.is_empty() {
-        return Ok(Resolved { path: location, dir: true });
+        return Ok(Resolved {
+            path: location,
+            dir: true,
+        });
     }
     match backend.stat(&raw(id, &shown)).await? {
-        Some(item) => Ok(Resolved { path: location, dir: item.dir }),
+        Some(item) => Ok(Resolved {
+            path: location,
+            dir: item.dir,
+        }),
         None => Err(format!("Can't find “{}” on {}", shown.join("\\"), connection.name)),
     }
 }
@@ -342,7 +407,15 @@ pub async fn resolve(path: &str) -> Result<Resolved, String> {
 /// Downloads `raw` to a new file at `dest`, never more than the `expected` size and failing if fewer
 /// come; `tick` gets the bytes as they come and stops it by returning false ("cancelled"). The file
 /// gets `modified` as its date, and is made read-only for opening. On any failure it's deleted.
-async fn download(backend: &Backend, raw: &str, dest: &Path, expected: Option<u64>, modified: i64, read_only: bool, tick: &mut (dyn FnMut(u64) -> bool + Send)) -> Result<u64, String> {
+async fn download(
+    backend: &Backend,
+    raw: &str,
+    dest: &Path,
+    expected: Option<u64>,
+    modified: i64,
+    read_only: bool,
+    tick: &mut (dyn FnMut(u64) -> bool + Send),
+) -> Result<u64, String> {
     let result = async {
         if let Some(parent) = dest.parent() {
             std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
@@ -364,7 +437,10 @@ async fn download(backend: &Backend, raw: &str, dest: &Path, expected: Option<u6
 /// A download's date, and read-only for opening.
 fn finish(dest: &Path, modified: i64, read_only: bool) -> Result<(), String> {
     if modified > 0 {
-        let _ = std::fs::File::options().write(true).open(dest).and_then(|f| f.set_modified(UNIX_EPOCH + Duration::from_millis(modified as u64)));
+        let _ = std::fs::File::options()
+            .write(true)
+            .open(dest)
+            .and_then(|f| f.set_modified(UNIX_EPOCH + Duration::from_millis(modified as u64)));
     }
     if read_only {
         let mut permissions = std::fs::metadata(dest).map_err(|e| e.to_string())?.permissions();
@@ -375,7 +451,13 @@ fn finish(dest: &Path, modified: i64, read_only: bool) -> Result<(), String> {
 }
 
 /// An HTTP download (S3's, WebDAV's), streamed to `dest`.
-async fn http_fetch(backend: &Backend, raw: &str, dest: &Path, expected: Option<u64>, tick: &mut (dyn FnMut(u64) -> bool + Send)) -> Result<u64, String> {
+async fn http_fetch(
+    backend: &Backend,
+    raw: &str,
+    dest: &Path,
+    expected: Option<u64>,
+    tick: &mut (dyn FnMut(u64) -> bool + Send),
+) -> Result<u64, String> {
     use std::io::Write;
     {
         let mut response = backend.get(raw, None).await?;
@@ -399,7 +481,13 @@ async fn http_fetch(backend: &Backend, raw: &str, dest: &Path, expected: Option<
 }
 
 /// An SFTP download, sftp running on a thread of its own, how far it is told to `tick` as it goes.
-async fn sftp_fetch(server: &sftp::Server, raw: &str, dest: &Path, size: u64, tick: &mut (dyn FnMut(u64) -> bool + Send)) -> Result<u64, String> {
+async fn sftp_fetch(
+    server: &sftp::Server,
+    raw: &str,
+    dest: &Path,
+    size: u64,
+    tick: &mut (dyn FnMut(u64) -> bool + Send),
+) -> Result<u64, String> {
     let (server, files) = (server.settings(), vec![(raw.to_string(), dest.to_path_buf(), size)]);
     let done = Arc::new(AtomicU64::new(0));
     let stop = Arc::new(AtomicBool::new(false));
@@ -422,7 +510,10 @@ async fn sftp_fetch(server: &sftp::Server, raw: &str, dest: &Path, size: u64, ti
         }
     }
     let outcome = handle.await.map_err(|e| e.to_string())??;
-    outcome.into_iter().next().unwrap_or_else(|| Err("It didn't come".into()))
+    outcome
+        .into_iter()
+        .next()
+        .unwrap_or_else(|| Err("It didn't come".into()))
 }
 
 /// A file on a remote downloaded for a preview (within its budget, kept while Glint runs) or to open
@@ -437,7 +528,10 @@ pub async fn copy_of(path: &str, purpose: &str) -> Result<String, String> {
     }
     let preview = purpose != "open";
     if preview && item.size > PREVIEW_MOST {
-        return Err(format!("At {} MB it's too big to preview from a remote: copy it out to open it", item.size >> 20));
+        return Err(format!(
+            "At {} MB it's too big to preview from a remote: copy it out to open it",
+            item.size >> 20
+        ));
     }
     let key = (path.to_lowercase(), item.size, item.modified);
     if let Some(copy) = state().copies.get(&key).filter(|p| p.is_file()) {
@@ -445,7 +539,16 @@ pub async fn copy_of(path: &str, purpose: &str) -> Result<String, String> {
     }
     let folder = extract::new_folder(if preview { "preview" } else { "open" }).map_err(|e| e.message())?;
     let dest = extract::inside(&folder, &[shown.last().copied().unwrap_or("file")]).map_err(|e| e.message())?;
-    download(&backend, &raw, &dest, Some(item.size), item.modified, !preview, &mut |_| true).await?;
+    download(
+        &backend,
+        &raw,
+        &dest,
+        Some(item.size),
+        item.modified,
+        !preview,
+        &mut |_| true,
+    )
+    .await?;
     if preview {
         state().copies.insert(key, dest.clone());
     }
@@ -488,7 +591,9 @@ async fn sftp_prefix(server: &sftp::Server, raw: &str, limit: usize) -> Result<(
     let dest = folder.join("start");
     let want = (limit as u64 + 1).min(item.size);
     let (server, files) = (server.settings(), vec![(raw.to_string(), dest.clone(), item.size)]);
-    let ran = crate::host::async_runtime::spawn_blocking(move || server.download(&files, &|n| n < want)).await.map_err(|e| e.to_string())?;
+    let ran = crate::host::async_runtime::spawn_blocking(move || server.download(&files, &|n| n < want))
+        .await
+        .map_err(|e| e.to_string())?;
     let mut bytes = Vec::new();
     let read = std::fs::File::open(&dest).and_then(|f| f.take(limit as u64 + 1).read_to_end(&mut bytes));
     extract::remove_tree(&folder);
@@ -497,7 +602,10 @@ async fn sftp_prefix(server: &sftp::Server, raw: &str, limit: usize) -> Result<(
         Err(e) if e == "cancelled" => {}
         Err(e) => return Err(e),
         Ok(outcome) => {
-            outcome.into_iter().next().unwrap_or_else(|| Err("It didn't come".into()))?;
+            outcome
+                .into_iter()
+                .next()
+                .unwrap_or_else(|| Err("It didn't come".into()))?;
         }
     }
     read.map_err(|e| e.to_string())?;
@@ -508,7 +616,12 @@ async fn sftp_prefix(server: &sftp::Server, raw: &str, limit: usize) -> Result<(
 
 /// Whether the connection a path is on gives its pictures thumbnails (a download each).
 pub fn thumbnails_allowed(path: &str) -> bool {
-    parts(path).is_some_and(|(id, _)| state().connections.iter().any(|c| c.id.eq_ignore_ascii_case(id) && c.thumbnails))
+    parts(path).is_some_and(|(id, _)| {
+        state()
+            .connections
+            .iter()
+            .any(|c| c.id.eq_ignore_ascii_case(id) && c.thumbnails)
+    })
 }
 
 /// A picture on a remote (up to 16 MB) downloaded for its thumbnail: what thumbs.rs makes it of. None
@@ -534,7 +647,12 @@ struct Job {
 /// Downloads `paths` (files and folders, with all that's in them) for Windows' file engine to copy
 /// ("copy"), to hand to another app ("out"), or to open, read-only ("open"): archive_stage's answer
 /// for a remote's paths.
-pub async fn stage(paths: &[String], purpose: &str, cancel: &AtomicBool, progress: &Channel<StageProgress>) -> Result<Staged, String> {
+pub async fn stage(
+    paths: &[String],
+    purpose: &str,
+    cancel: &AtomicBool,
+    progress: &Channel<StageProgress>,
+) -> Result<Staged, String> {
     let out = purpose != "copy";
     if out {
         extract::sweep_out(&crate::shell::clipboard_paths(), Duration::from_secs(3600));
@@ -545,12 +663,22 @@ pub async fn stage(paths: &[String], purpose: &str, cancel: &AtomicBool, progres
         extract::remove_tree(&folder);
     }
     match result {
-        Ok(staged) if staged.paths.is_empty() => Err(staged.skipped.into_iter().next().map_or_else(|| s3::NOT_FOUND.to_string(), |s| s.reason)),
+        Ok(staged) if staged.paths.is_empty() => Err(staged
+            .skipped
+            .into_iter()
+            .next()
+            .map_or_else(|| s3::NOT_FOUND.to_string(), |s| s.reason)),
         other => other,
     }
 }
 
-async fn stage_into(folder: &Path, paths: &[String], read_only: bool, cancel: &AtomicBool, progress: &Channel<StageProgress>) -> Result<Staged, String> {
+async fn stage_into(
+    folder: &Path,
+    paths: &[String],
+    read_only: bool,
+    cancel: &AtomicBool,
+    progress: &Channel<StageProgress>,
+) -> Result<Staged, String> {
     let failure = |e: crate::archive::Failure| e.message();
     let mut jobs = Vec::new();
     let mut tops = Vec::new();
@@ -559,13 +687,27 @@ async fn stage_into(folder: &Path, paths: &[String], read_only: bool, cancel: &A
     for (k, path) in paths.iter().enumerate() {
         let (id, shown) = parts(path).ok_or("That isn't on a remote")?;
         let (_, backend) = backend(id)?;
-        let top = *shown.last().ok_or("A remote's top can't be copied as a whole: open it and choose what's in it")?;
+        let top = *shown
+            .last()
+            .ok_or("A remote's top can't be copied as a whole: open it and choose what's in it")?;
         let raw = raw(id, &shown);
         // Two of the same name (from different folders) each go in a folder of their own.
-        let dest = if names.insert(top.to_lowercase()) { extract::inside(folder, &[top]) } else { extract::inside(folder, &[&k.to_string(), top]) }.map_err(failure)?;
+        let dest = if names.insert(top.to_lowercase()) {
+            extract::inside(folder, &[top])
+        } else {
+            extract::inside(folder, &[&k.to_string(), top])
+        }
+        .map_err(failure)?;
         let item = backend.stat(&raw).await?.ok_or(s3::NOT_FOUND)?;
         if !item.dir {
-            jobs.push(Job { backend: backend.clone(), raw, shown: path.clone(), dest: dest.clone(), size: item.size, modified: item.modified });
+            jobs.push(Job {
+                backend: backend.clone(),
+                raw,
+                shown: path.clone(),
+                dest: dest.clone(),
+                size: item.size,
+                modified: item.modified,
+            });
             tops.push(dest);
             continue;
         }
@@ -577,16 +719,35 @@ async fn stage_into(folder: &Path, paths: &[String], read_only: bool, cancel: &A
             }
             let (entries, renamed) = entries_of(backend.list(&raw).await?);
             for entry in entries {
-                let own = renamed.get(&entry.name.to_lowercase()).cloned().unwrap_or_else(|| entry.name.clone());
-                let (raw, shown, dest) = (format!("{}/{own}", raw.trim_end_matches('/')).trim_start_matches('/').to_string(), format!("{shown}\\{}", entry.name), dest.join(&entry.name));
+                let own = renamed
+                    .get(&entry.name.to_lowercase())
+                    .cloned()
+                    .unwrap_or_else(|| entry.name.clone());
+                let (raw, shown, dest) = (
+                    format!("{}/{own}", raw.trim_end_matches('/'))
+                        .trim_start_matches('/')
+                        .to_string(),
+                    format!("{shown}\\{}", entry.name),
+                    dest.join(&entry.name),
+                );
                 if entry.dir {
                     if let Err(e) = std::fs::create_dir_all(&dest) {
-                        skipped.push(Skipped { path: shown, reason: e.to_string() });
+                        skipped.push(Skipped {
+                            path: shown,
+                            reason: e.to_string(),
+                        });
                         continue;
                     }
                     stack.push((raw, shown, dest));
                 } else {
-                    jobs.push(Job { backend: backend.clone(), raw, shown, dest, size: entry.size, modified: entry.modified });
+                    jobs.push(Job {
+                        backend: backend.clone(),
+                        raw,
+                        shown,
+                        dest,
+                        size: entry.size,
+                        modified: entry.modified,
+                    });
                 }
             }
         }
@@ -618,7 +779,10 @@ async fn stage_into(folder: &Path, paths: &[String], read_only: bool, cancel: &A
         for (job, outcome) in list.into_iter().zip(outcomes) {
             match outcome.and_then(|n| finish(&job.dest, job.modified, read_only).map(|_| n)) {
                 Ok(n) => done += n,
-                Err(reason) => skipped.push(Skipped { path: job.shown, reason }),
+                Err(reason) => skipped.push(Skipped {
+                    path: job.shown,
+                    reason,
+                }),
             }
         }
     }
@@ -631,15 +795,33 @@ async fn stage_into(folder: &Path, paths: &[String], read_only: bool, cancel: &A
             }
             !cancel.load(Ordering::Relaxed)
         };
-        match download(&job.backend, &job.raw, &job.dest, Some(job.size), job.modified, read_only, &mut tick).await {
+        match download(
+            &job.backend,
+            &job.raw,
+            &job.dest,
+            Some(job.size),
+            job.modified,
+            read_only,
+            &mut tick,
+        )
+        .await
+        {
             Ok(_) => {}
             Err(e) if e == "cancelled" => return Err(e),
-            Err(reason) => skipped.push(Skipped { path: job.shown, reason }),
+            Err(reason) => skipped.push(Skipped {
+                path: job.shown,
+                reason,
+            }),
         }
     }
     let _ = progress.send(StageProgress { done: total, total });
     tops.retain(|p| p.exists());
-    Ok(Staged { folder: folder.to_string_lossy().into_owned(), paths: tops.iter().map(|p| p.to_string_lossy().into_owned()).collect(), skipped, bytes: total })
+    Ok(Staged {
+        folder: folder.to_string_lossy().into_owned(),
+        paths: tops.iter().map(|p| p.to_string_lossy().into_owned()).collect(),
+        skipped,
+        bytes: total,
+    })
 }
 
 /// Why a request didn't get an answer, in words.
@@ -647,7 +829,10 @@ pub(crate) fn reach_failure(e: &reqwest::Error) -> String {
     if e.is_timeout() {
         "It didn't answer in time".into()
     } else if e.is_connect() {
-        format!("Couldn't connect to it ({})", std::error::Error::source(e).map_or_else(|| e.to_string(), |s| s.to_string()))
+        format!(
+            "Couldn't connect to it ({})",
+            std::error::Error::source(e).map_or_else(|| e.to_string(), |s| s.to_string())
+        )
     } else {
         e.to_string()
     }
@@ -710,7 +895,10 @@ pub(crate) fn xml_items(xml: &str, item: &str, fields: &[&str]) -> Vec<Fields> {
                 }
             }
             Ok(Event::Empty(e)) => {
-                if let (Some((values, _)), Some(i)) = (&mut current, fields.iter().position(|f| *f == e.local_name().into_inner())) {
+                if let (Some((values, _)), Some(i)) = (
+                    &mut current,
+                    fields.iter().position(|f| *f == e.local_name().into_inner()),
+                ) {
                     values[i].get_or_insert_with(String::new);
                 }
             }
@@ -765,7 +953,11 @@ pub fn is_configured(id: &str) -> bool {
 pub fn remote_configure(connections: Vec<Connection>) {
     let gone = {
         let mut state = state();
-        let kept: Vec<String> = connections.iter().filter(|c| state.connections.contains(c)).map(|c| c.id.clone()).collect();
+        let kept: Vec<String> = connections
+            .iter()
+            .filter(|c| state.connections.contains(c))
+            .map(|c| c.id.clone())
+            .collect();
         state.made.retain(|id, _| kept.contains(id));
         let gone = smb::changed(&state.connections, &connections);
         state.connections = connections;
@@ -778,7 +970,12 @@ pub fn remote_configure(connections: Vec<Connection>) {
 
 /// The connections of the kind "smb" with this id, for a change of its password.
 fn smb_with_id(id: &str) -> Vec<Connection> {
-    state().connections.iter().filter(|c| c.kind == smb::KIND && c.id.eq_ignore_ascii_case(id)).cloned().collect()
+    state()
+        .connections
+        .iter()
+        .filter(|c| c.kind == smb::KIND && c.id.eq_ignore_ascii_case(id))
+        .cloned()
+        .collect()
 }
 
 /// Keeps a connection's secret (an S3 secret access key, a WebDAV password) in Credential Manager.
@@ -809,7 +1006,13 @@ pub async fn list_raw(id: &str, raw: &str) -> Result<Vec<Item>, String> {
 }
 
 /// A file by its own path, downloaded to `dest` for Files On-Demand, which hands it to Windows from there.
-pub async fn download_raw(id: &str, raw: &str, dest: &Path, size: u64, tick: &mut (dyn FnMut(u64) -> bool + Send)) -> Result<u64, String> {
+pub async fn download_raw(
+    id: &str,
+    raw: &str,
+    dest: &Path,
+    size: u64,
+    tick: &mut (dyn FnMut(u64) -> bool + Send),
+) -> Result<u64, String> {
     let (_, backend) = backend(id)?;
     download(&backend, raw, dest, Some(size), 0, false, tick).await
 }
@@ -871,8 +1074,10 @@ pub fn init(app: &str) {
 
 /// Connections' secrets, in Windows Credential Manager as generic credentials "<app>/remote/<id>".
 pub(crate) mod secrets {
+    use windows::Win32::Security::Credentials::{
+        CRED_PERSIST_LOCAL_MACHINE, CRED_TYPE_GENERIC, CREDENTIALW, CredDeleteW, CredFree, CredReadW, CredWriteW,
+    };
     use windows::core::{HSTRING, PWSTR};
-    use windows::Win32::Security::Credentials::{CredDeleteW, CredFree, CredReadW, CredWriteW, CREDENTIALW, CRED_PERSIST_LOCAL_MACHINE, CRED_TYPE_GENERIC};
 
     /// A connection's credential's name.
     pub fn target(id: &str) -> String {
@@ -911,7 +1116,9 @@ pub(crate) mod secrets {
         let mut found: *mut CREDENTIALW = std::ptr::null_mut();
         unsafe { CredReadW(&HSTRING::from(target), CRED_TYPE_GENERIC, None, &mut found) }.ok()?;
         let credential = unsafe { &*found };
-        let bytes = unsafe { std::slice::from_raw_parts(credential.CredentialBlob, credential.CredentialBlobSize as usize) }.to_vec();
+        let bytes =
+            unsafe { std::slice::from_raw_parts(credential.CredentialBlob, credential.CredentialBlobSize as usize) }
+                .to_vec();
         unsafe { CredFree(found as *const std::ffi::c_void) };
         String::from_utf8(bytes).ok()
     }
@@ -935,22 +1142,43 @@ mod tests {
             via_rclone: true,
             ..Default::default()
         };
-        let cloud = Connection { id: "test-refused-cloud".into(), kind: "rclone".into(), rclone: "drive".into(), ..Default::default() };
+        let cloud = Connection {
+            id: "test-refused-cloud".into(),
+            kind: "rclone".into(),
+            rclone: "drive".into(),
+            ..Default::default()
+        };
         state().connections.extend([share.clone(), cloud]);
         // rclone's own words for a refused sign-in (its SMB client, against this PC's admin share).
         let said = "couldn't connect SMB: response error: The attempted logon is invalid. This is either due to a bad username or authentication information.";
         let answer = refused(r"remote:test-refused-share\a", said).expect("a refused account");
         assert_eq!(answer.trouble, Some(smb::Trouble::WrongPassword));
         assert_eq!(answer.message, "127.0.0.1 didn't take that user name and password");
-        assert_eq!(refused("remote:test-refused-share", "dial tcp 127.0.0.1:445: i/o timeout"), None, "not the account");
-        assert_eq!(refused("remote:test-refused-cloud", said), None, "only a share's connection");
+        assert_eq!(
+            refused("remote:test-refused-share", "dial tcp 127.0.0.1:445: i/o timeout"),
+            None,
+            "not the account"
+        );
+        assert_eq!(
+            refused("remote:test-refused-cloud", said),
+            None,
+            "only a share's connection"
+        );
         state().connections.retain(|c| !c.id.starts_with("test-refused-"));
     }
 
     #[test]
     fn reads_its_paths() {
-        assert!(is_remote("remote:photos") && is_remote(r"REMOTE:photos\2024") && !is_remote(r"C:\remote:x") && !is_remote("rem"));
-        assert_eq!(parts(r"remote:photos\2024\beach.jpg"), Some(("photos", vec!["2024", "beach.jpg"])));
+        assert!(
+            is_remote("remote:photos")
+                && is_remote(r"REMOTE:photos\2024")
+                && !is_remote(r"C:\remote:x")
+                && !is_remote("rem")
+        );
+        assert_eq!(
+            parts(r"remote:photos\2024\beach.jpg"),
+            Some(("photos", vec!["2024", "beach.jpg"]))
+        );
         assert_eq!(parts("remote:photos"), Some(("photos", vec![])));
         assert_eq!(parts("remote:"), None);
         assert_eq!(shown_path("photos", &["2024", "a.jpg"]), r"remote:photos\2024\a.jpg");
@@ -959,17 +1187,45 @@ mod tests {
     #[test]
     fn shows_names_windows_takes_and_finds_them_again() {
         let items = vec![
-            Item { name: "logs".into(), dir: true, size: 0, modified: 0 },
-            Item { name: "2024-07-14T10:30:05.log".into(), dir: false, size: 3, modified: 0 },
-            Item { name: "Notes.txt".into(), dir: false, size: 1, modified: 0 },
-            Item { name: "notes.txt".into(), dir: false, size: 2, modified: 0 },
-            Item { name: "..".into(), dir: true, size: 0, modified: 0 },
+            Item {
+                name: "logs".into(),
+                dir: true,
+                size: 0,
+                modified: 0,
+            },
+            Item {
+                name: "2024-07-14T10:30:05.log".into(),
+                dir: false,
+                size: 3,
+                modified: 0,
+            },
+            Item {
+                name: "Notes.txt".into(),
+                dir: false,
+                size: 1,
+                modified: 0,
+            },
+            Item {
+                name: "notes.txt".into(),
+                dir: false,
+                size: 2,
+                modified: 0,
+            },
+            Item {
+                name: "..".into(),
+                dir: true,
+                size: 0,
+                modified: 0,
+            },
         ];
         let (entries, renamed) = entries_of(items);
         let names: Vec<&str> = entries.iter().map(|e| e.name.as_str()).collect();
         assert_eq!(names, ["logs", "2024-07-14T10_30_05.log", "notes (2).txt", "Notes.txt"]);
         assert!(entries.iter().all(|e| e.attrs == ATTRS));
-        assert_eq!(renamed.get("2024-07-14t10_30_05.log").map(String::as_str), Some("2024-07-14T10:30:05.log"));
+        assert_eq!(
+            renamed.get("2024-07-14t10_30_05.log").map(String::as_str),
+            Some("2024-07-14T10:30:05.log")
+        );
         assert_eq!(renamed.get("notes (2).txt").map(String::as_str), Some("notes.txt"));
         state().names.insert("test-names\\logs".into(), renamed);
         assert_eq!(raw("test-names", &["logs", "notes (2).txt"]), "logs/notes.txt");
@@ -978,12 +1234,42 @@ mod tests {
 
     #[test]
     fn makes_clients_from_what_is_typed() {
-        let s3 = Connection { id: "b".into(), name: "B".into(), kind: "s3".into(), bucket: "photos".into(), region: "eu-west-1".into(), ..Default::default() };
-        let Ok(Backend::S3(bucket)) = make(&s3, "x") else { panic!() };
+        let s3 = Connection {
+            id: "b".into(),
+            name: "B".into(),
+            kind: "s3".into(),
+            bucket: "photos".into(),
+            region: "eu-west-1".into(),
+            ..Default::default()
+        };
+        let Ok(Backend::S3(bucket)) = make(&s3, "x") else {
+            panic!()
+        };
         assert_eq!(bucket.endpoint.as_str(), "https://s3.eu-west-1.amazonaws.com/");
-        assert!(make(&Connection { bucket: String::new(), ..s3.clone() }, "").is_err());
-        let dav = Connection { id: "d".into(), name: "D".into(), kind: "webdav".into(), endpoint: "nas.local:5006/dav".into(), root: r"\photos\".into(), ..Default::default() };
-        let Ok(Backend::Dav(server)) = make(&dav, "pw") else { panic!() };
-        assert_eq!((server.base.as_str(), server.root.as_str()), ("https://nas.local:5006/dav/", "photos"));
+        assert!(
+            make(
+                &Connection {
+                    bucket: String::new(),
+                    ..s3.clone()
+                },
+                ""
+            )
+            .is_err()
+        );
+        let dav = Connection {
+            id: "d".into(),
+            name: "D".into(),
+            kind: "webdav".into(),
+            endpoint: "nas.local:5006/dav".into(),
+            root: r"\photos\".into(),
+            ..Default::default()
+        };
+        let Ok(Backend::Dav(server)) = make(&dav, "pw") else {
+            panic!()
+        };
+        assert_eq!(
+            (server.base.as_str(), server.root.as_str()),
+            ("https://nas.local:5006/dav/", "photos")
+        );
     }
 }

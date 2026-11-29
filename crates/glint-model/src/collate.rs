@@ -4,11 +4,11 @@
 //! here: they use `entries`' natural order, which matches the core's.
 
 use std::cmp::Ordering;
-use windows::core::PCWSTR;
 use windows::Win32::Globalization::{
-    CompareStringEx, COMPARE_STRING_FLAGS, CSTR_EQUAL, CSTR_GREATER_THAN, CSTR_LESS_THAN, LINGUISTIC_IGNORECASE,
+    COMPARE_STRING_FLAGS, CSTR_EQUAL, CSTR_GREATER_THAN, CSTR_LESS_THAN, CompareStringEx, LINGUISTIC_IGNORECASE,
     LINGUISTIC_IGNOREDIACRITIC, SORT_DIGITSASNUMBERS,
 };
+use windows::core::PCWSTR;
 
 /// `a.localeCompare(b, undefined, { sensitivity: "base", numeric: true })` in the user's own locale.
 pub fn compare_base_numeric(a: &str, b: &str) -> Ordering {
@@ -55,7 +55,11 @@ pub fn sort_key(text: &str) -> Vec<u8> {
                 flags,
                 wide.as_ptr(),
                 len,
-                if dest.is_empty() { std::ptr::null_mut() } else { dest.as_mut_ptr() },
+                if dest.is_empty() {
+                    std::ptr::null_mut()
+                } else {
+                    dest.as_mut_ptr()
+                },
                 i32::try_from(dest.len()).unwrap_or(0),
                 std::ptr::null(),
                 std::ptr::null(),
@@ -112,12 +116,38 @@ mod tests {
     #[test]
     fn sort_keys_order_texts_as_comparing_them_does() {
         let texts = [
-            "", "a", "b", "abba", "ABBA", "Abba", "Beyoncé", "Beyonce", "beyond", "Track 9", "Track 10", "track 2", "9",
-            "10", "a b", "a-b", "Über", "uber", "أحمد", "محمد", "work, urgent", "Work", "日本", "z",
+            "",
+            "a",
+            "b",
+            "abba",
+            "ABBA",
+            "Abba",
+            "Beyoncé",
+            "Beyonce",
+            "beyond",
+            "Track 9",
+            "Track 10",
+            "track 2",
+            "9",
+            "10",
+            "a b",
+            "a-b",
+            "Über",
+            "uber",
+            "أحمد",
+            "محمد",
+            "work, urgent",
+            "Work",
+            "日本",
+            "z",
         ];
         for a in texts {
             for b in texts {
-                assert_eq!(sort_key(a).cmp(&sort_key(b)), compare_base_numeric(a, b), "{a:?} and {b:?}");
+                assert_eq!(
+                    sort_key(a).cmp(&sort_key(b)),
+                    compare_base_numeric(a, b),
+                    "{a:?} and {b:?}"
+                );
             }
         }
     }

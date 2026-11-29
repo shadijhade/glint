@@ -107,7 +107,16 @@ impl Growth {
     fn mark_within(&mut self, at: i64, total: u64, max_notes: usize) {
         let epoch = match self.marks.last() {
             Some(last) => {
-                let mut ended: Vec<Note> = self.current.drain().map(|(rec, (seq, before))| Note { rec, seq, epoch: last.epoch, before }).collect();
+                let mut ended: Vec<Note> = self
+                    .current
+                    .drain()
+                    .map(|(rec, (seq, before))| Note {
+                        rec,
+                        seq,
+                        epoch: last.epoch,
+                        before,
+                    })
+                    .collect();
                 ended.sort_unstable_by_key(|n| n.rec);
                 self.notes = merge(std::mem::take(&mut self.notes), ended);
                 last.epoch.wrapping_add(1)
@@ -122,7 +131,9 @@ impl Growth {
             self.marks.drain(..self.marks.len() - MAX_MARKS);
         }
         // Folders compare with the last FOLDER_MARKS marks, fewer if their notes run over.
-        let mut horizon = self.horizon.max(self.marks[self.marks.len().saturating_sub(FOLDER_MARKS + 1)].epoch);
+        let mut horizon = self
+            .horizon
+            .max(self.marks[self.marks.len().saturating_sub(FOLDER_MARKS + 1)].epoch);
         let mut per_epoch: HashMap<u16, usize> = HashMap::new();
         for note in &self.notes {
             *per_epoch.entry(note.epoch).or_default() += 1;
@@ -148,7 +159,11 @@ impl Growth {
     /// The mark folders can be compared with that's closest to `since` (Unix ms); the earlier of two
     /// as close.
     pub fn closest(&self, since: i64) -> Option<Mark> {
-        self.marks.iter().filter(|m| m.epoch >= self.horizon).min_by_key(|m| m.at.abs_diff(since)).copied()
+        self.marks
+            .iter()
+            .filter(|m| m.epoch >= self.horizon)
+            .min_by_key(|m| m.at.abs_diff(since))
+            .copied()
     }
 
     /// The oldest mark folders can be compared with.
@@ -177,7 +192,16 @@ impl Growth {
     pub(crate) fn parts(&self) -> (u16, &[Mark], Vec<Note>) {
         let mut notes = self.notes.clone();
         if let Some(last) = self.marks.last() {
-            let mut current: Vec<Note> = self.current.iter().map(|(&rec, &(seq, before))| Note { rec, seq, epoch: last.epoch, before }).collect();
+            let mut current: Vec<Note> = self
+                .current
+                .iter()
+                .map(|(&rec, &(seq, before))| Note {
+                    rec,
+                    seq,
+                    epoch: last.epoch,
+                    before,
+                })
+                .collect();
             current.sort_unstable_by_key(|n| n.rec);
             notes = merge(notes, current);
         }
@@ -190,16 +214,25 @@ impl Growth {
             return notes.is_empty().then(Growth::default);
         };
         let ordered = marks.windows(2).all(|w| w[0].epoch < w[1].epoch) && marks.len() <= MAX_MARKS && horizon <= last;
-        let sorted = notes.windows(2).all(|w| (w[0].rec, w[0].epoch) < (w[1].rec, w[1].epoch));
+        let sorted = notes
+            .windows(2)
+            .all(|w| (w[0].rec, w[0].epoch) < (w[1].rec, w[1].epoch));
         if !ordered || !sorted || notes.iter().any(|n| n.epoch < horizon || n.epoch > last) {
             return None;
         }
         let (current, notes): (Vec<Note>, Vec<Note>) = notes.into_iter().partition(|n| n.epoch == last);
-        Some(Growth { marks, horizon, notes, current: current.into_iter().map(|n| (n.rec, (n.seq, n.before))).collect() })
+        Some(Growth {
+            marks,
+            horizon,
+            notes,
+            current: current.into_iter().map(|n| (n.rec, (n.seq, n.before))).collect(),
+        })
     }
 
     pub fn memory(&self) -> u64 {
-        (self.notes.capacity() * size_of::<Note>() + self.current.capacity() * 20 + self.marks.capacity() * size_of::<Mark>()) as u64
+        (self.notes.capacity() * size_of::<Note>()
+            + self.current.capacity() * 20
+            + self.marks.capacity() * size_of::<Mark>()) as u64
     }
 }
 
@@ -312,7 +345,10 @@ mod tests {
         growth.note(20, 1, 100);
         growth.mark(DAY, 600);
         growth.restart(DAY + 10, 700);
-        assert_eq!(growth.marks().iter().map(|m| m.total).collect::<Vec<_>>(), [500, 600, 700]);
+        assert_eq!(
+            growth.marks().iter().map(|m| m.total).collect::<Vec<_>>(),
+            [500, 600, 700]
+        );
         assert_eq!(growth.oldest().unwrap().epoch, 2);
         assert_eq!(growth.then(20, 1, 2, 120), Some(120));
         assert_eq!(growth.closest(0).unwrap().at, DAY + 10);
@@ -328,7 +364,10 @@ mod tests {
         growth.note(5, 2, ABSENT);
         growth.note(3, 1, 31);
         let (horizon, marks, notes) = growth.parts();
-        assert_eq!(notes.iter().map(|n| (n.rec, n.epoch)).collect::<Vec<_>>(), [(3, 0), (3, 1), (5, 1), (7, 0)]);
+        assert_eq!(
+            notes.iter().map(|n| (n.rec, n.epoch)).collect::<Vec<_>>(),
+            [(3, 0), (3, 1), (5, 1), (7, 0)]
+        );
         let back = Growth::from_parts(horizon, marks.to_vec(), notes.clone()).unwrap();
         assert_eq!(back.then(3, 1, 0, 40), Some(30));
         assert_eq!(back.then(3, 1, 1, 40), Some(31));

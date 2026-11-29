@@ -4,7 +4,7 @@
 
 use super::*;
 use crate::components::menus::{Entry, Task};
-use crate::explorer::fake::{file, folder, FakeDisk};
+use crate::explorer::fake::{FakeDisk, file, folder};
 use crate::explorer::{NavOptions, TabId};
 use crate::testing;
 use glint_core::projects::{Task as ProjectTask, TaskGroup};
@@ -883,9 +883,11 @@ fn the_view_menu_has_the_toggles_and_the_views_only_when_the_bar_is_that_narrow(
     let mut shown = f.clone();
     shown.flat = true;
     assert_eq!(entry(&menus::view_menu(&shown, 3), FLAT).check, Some(true));
-    assert!(!labels(&menus::view_menu(&Facts::none(), 3))
-        .iter()
-        .any(|row| row == FLAT));
+    assert!(
+        !labels(&menus::view_menu(&Facts::none(), 3))
+            .iter()
+            .any(|row| row == FLAT)
+    );
     assert_eq!(entry(&narrow, "Show hidden items").check, Some(true));
     assert_eq!(entry(&narrow, "Show hidden items").hint.as_deref(), Some("Ctrl+H"));
     assert_eq!(entry(&narrow, "Preview pane").hint.as_deref(), Some("Alt+P"));
@@ -1515,8 +1517,8 @@ fn the_buttons_are_reached_with_tab_and_pressed_with_enter(cx: &mut TestAppConte
 
 #[test]
 fn every_icon_the_bar_draws_is_in_the_embedded_assets() {
-    use gpui_kit::assets::AllAssets;
     use gpui_kit::AssetSource as _;
+    use gpui_kit::assets::AllAssets;
     // A missing icon draws nothing and says nothing, so each one the bar uses is checked here, beside kit.rs's own
     // list.
     for name in [

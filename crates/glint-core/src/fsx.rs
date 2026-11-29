@@ -26,7 +26,9 @@ where
     T: Send + 'static,
     F: FnOnce() -> Result<T, String> + Send + 'static,
 {
-    crate::host::async_runtime::spawn_blocking(f).await.map_err(|e| e.to_string())?
+    crate::host::async_runtime::spawn_blocking(f)
+        .await
+        .map_err(|e| e.to_string())?
 }
 
 pub fn ms_since(start: Instant) -> f64 {
@@ -47,7 +49,12 @@ pub struct ListError {
 
 impl ListError {
     fn other(path: &str, message: String) -> ListError {
-        ListError { kind: "other", message, path: path.to_string(), remote: false }
+        ListError {
+            kind: "other",
+            message,
+            path: path.to_string(),
+            remote: false,
+        }
     }
 }
 
@@ -96,9 +103,11 @@ where
     let asked = path.clone();
     if crate::remote::is_remote(path.trim()) {
         // A share opened through rclone that refuses its account says so as one opened through Windows would.
-        let listing = crate::remote::listing(path.trim(), Instant::now()).await.map_err(|e| match crate::remote::refused(path.trim(), &e) {
-            Some(refusal) => share_error(path.trim(), refusal),
-            None => ListError::other(path.trim(), e),
+        let listing = crate::remote::listing(path.trim(), Instant::now()).await.map_err(|e| {
+            match crate::remote::refused(path.trim(), &e) {
+                Some(refusal) => share_error(path.trim(), refusal),
+                None => ListError::other(path.trim(), e),
+            }
         })?;
         return crate::host::async_runtime::spawn_blocking(move || shape(listing))
             .await
@@ -146,18 +155,32 @@ fn read_listing(path: String) -> Result<Listing, ListError> {
     if let Some(server) = server_of(&path) {
         let mut entries = shares(server).map_err(|e| match refused_share(&path, &e) {
             Some(refused) => refused,
-            None => ListError { kind: "other", message: format!("Glint couldn't list the shares on {server}: {e}"), path: path.clone(), remote: true },
+            None => ListError {
+                kind: "other",
+                message: format!("Glint couldn't list the shares on {server}: {e}"),
+                path: path.clone(),
+                remote: true,
+            },
         })?;
         sort_entries(&mut entries);
         crate::remote::smb::opened(&path);
-        return Ok(Listing::Folder { path, entries, elapsed: ms_since(started), from_index: false, remote: false, archive: None });
+        return Ok(Listing::Folder {
+            path,
+            entries,
+            elapsed: ms_since(started),
+            from_index: false,
+            remote: false,
+            archive: None,
+        });
     }
     let mut from_index = false;
     let (path, mut entries) = match read_dir(&path) {
         Ok(entries) => (path, entries),
         Err(e) if e.kind() == io::ErrorKind::PermissionDenied => {
             let remote = on_other_computer(&path);
-            if let Some((entries, target)) = link_target(&path).and_then(|target| Some((read_dir(&target).ok()?, target))) {
+            if let Some((entries, target)) =
+                link_target(&path).and_then(|target| Some((read_dir(&target).ok()?, target)))
+            {
                 (target, entries)
             } else if let Some(entries) = (!remote).then(|| crate::index::listing(&path)).flatten() {
                 from_index = true;
@@ -166,12 +189,20 @@ fn read_listing(path: String) -> Result<Listing, ListError> {
                 // A share that doesn't let this account in: the folder view offers signing in as someone else.
                 return Err(refused);
             } else {
-                return Err(ListError { kind: "denied", message: describe(&e), remote, path });
+                return Err(ListError {
+                    kind: "denied",
+                    message: describe(&e),
+                    remote,
+                    path,
+                });
             }
         }
         // A path into (or to) an archive not named like one: a renamed zip, or one opened with
         // "Open as archive". Its first bytes say so, and it's remembered from then on.
-        Err(e) => match crate::archive::sniff(&path).then(|| crate::archive::list(&path, started)).flatten() {
+        Err(e) => match crate::archive::sniff(&path)
+            .then(|| crate::archive::list(&path, started))
+            .flatten()
+        {
             Some(listing) => return listing.map_err(|e| ListError::other(&path, e)),
             // A share Windows wouldn't open: why, in words the folder view can act on (a sign-in, a guest-only
             // server, one that's asleep…).
@@ -184,12 +215,24 @@ fn read_listing(path: String) -> Result<Listing, ListError> {
     sort_entries(&mut entries);
     // Marks that waited for an item of this folder move into it now: nothing while none waits.
     crate::marks::wake::listed(&path);
-    Ok(Listing::Folder { path, entries, elapsed: ms_since(started), from_index, remote: false, archive: None })
+    Ok(Listing::Folder {
+        path,
+        entries,
+        elapsed: ms_since(started),
+        from_index,
+        remote: false,
+        archive: None,
+    })
 }
 
 /// A share's (or a server's) refusal as a listing's error: the trouble's word for the folder view, and why.
 fn share_error(path: &str, refusal: crate::remote::smb::Refusal) -> ListError {
-    ListError { kind: refusal.trouble.map_or("other", |t| t.kind()), message: refusal.message, path: path.to_string(), remote: true }
+    ListError {
+        kind: refusal.trouble.map_or("other", |t| t.kind()),
+        message: refusal.message,
+        path: path.to_string(),
+        remote: true,
+    }
 }
 
 /// Windows' error `e` for a path on a share (or a server) as a listing's error, when it's one the folder view can
@@ -202,8 +245,12 @@ fn refused_share(path: &str, e: &io::Error) -> Option<ListError> {
 /// A folder's own last-write time, in ms: every add, delete and rename in it changes it. Prefetched
 /// listings are used only while it's as it was when they were read.
 pub fn folder_stamp(path: String) -> Result<f64, String> {
-    let modified = std::fs::metadata(normalize(&path)?).and_then(|m| m.modified()).map_err(|e| e.to_string())?;
-    Ok(modified.duration_since(std::time::UNIX_EPOCH).map_or(0.0, |d| d.as_secs_f64() * 1000.0))
+    let modified = std::fs::metadata(normalize(&path)?)
+        .and_then(|m| m.modified())
+        .map_err(|e| e.to_string())?;
+    Ok(modified
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0.0, |d| d.as_secs_f64() * 1000.0))
 }
 
 /// What a folder holds, counted: its folders, its files and their bytes.
@@ -230,7 +277,9 @@ impl DirCounts {
 /// one Windows keeps closed), which the caller lists and counts.
 pub async fn count_dir(path: String) -> Result<Option<DirCounts>, String> {
     blocking(move || {
-        let Ok(dir) = normalize(path.trim()) else { return Ok(None) };
+        let Ok(dir) = normalize(path.trim()) else {
+            return Ok(None);
+        };
         #[cfg(windows)]
         {
             Ok(win::count_dir_raw(&dir).ok())
@@ -262,7 +311,9 @@ pub async fn list_subfolders(path: String, hidden: bool) -> Result<Vec<Subfolder
     blocking(move || {
         let path = normalize(&path)?;
         // On a share reached by another name of its server, its folders are read there (the names are the same).
-        let path = crate::remote::smb::ensure(&path).map_err(|r| r.message)?.unwrap_or(path);
+        let path = crate::remote::smb::ensure(&path)
+            .map_err(|r| r.message)?
+            .unwrap_or(path);
         #[cfg(windows)]
         let mut entries = win::read_subdirs(&path, hidden).map_err(|e| describe(&e))?;
         #[cfg(not(windows))]
@@ -276,7 +327,9 @@ pub async fn list_subfolders(path: String, hidden: bool) -> Result<Vec<Subfolder
         Ok(entries
             .into_iter()
             .map(|e| {
-                let children = (Instant::now() < until).then(|| has_subfolder(&Path::new(&path).join(&e.name).to_string_lossy(), hidden)).flatten();
+                let children = (Instant::now() < until)
+                    .then(|| has_subfolder(&Path::new(&path).join(&e.name).to_string_lossy(), hidden))
+                    .flatten();
                 Subfolder { name: e.name, children }
             })
             .collect())
@@ -301,13 +354,14 @@ fn link_target(path: &str) -> Option<String> {
 /// On a network share or a mapped network drive: that computer decides who may open what.
 #[cfg(windows)]
 pub fn on_other_computer(path: &str) -> bool {
-    use windows::core::PCWSTR;
     use windows::Win32::Storage::FileSystem::GetDriveTypeW;
+    use windows::core::PCWSTR;
     const DRIVE_REMOTE: u32 = 4;
     if path.starts_with(r"\\") {
         return !path.starts_with(r"\\?\") || path.starts_with(r"\\?\UNC\");
     }
-    path.get(..3).is_some_and(|root| unsafe { GetDriveTypeW(PCWSTR(win::wide_str(root).as_ptr())) } == DRIVE_REMOTE)
+    path.get(..3)
+        .is_some_and(|root| unsafe { GetDriveTypeW(PCWSTR(win::wide_str(root).as_ptr())) } == DRIVE_REMOTE)
 }
 
 #[cfg(not(windows))]
@@ -326,25 +380,46 @@ fn server_of(path: &str) -> Option<&str> {
 /// marked hidden, and show with hidden files.
 #[cfg(windows)]
 fn shares(server: &str) -> io::Result<Vec<Entry>> {
-    use windows::core::PCWSTR;
-    use windows::Win32::NetworkManagement::NetManagement::{NetApiBufferFree, MAX_PREFERRED_LENGTH, NERR_Success};
+    use windows::Win32::NetworkManagement::NetManagement::{MAX_PREFERRED_LENGTH, NERR_Success, NetApiBufferFree};
     use windows::Win32::Storage::FileSystem::{NetShareEnum, SHARE_INFO_1, STYPE_DISKTREE, STYPE_MASK, STYPE_SPECIAL};
+    use windows::core::PCWSTR;
     const ERROR_MORE_DATA: u32 = 234;
     let name = win::wide_str(&format!(r"\\{server}"));
     let mut buffer: *mut u8 = std::ptr::null_mut();
     let (mut read, mut total) = (0u32, 0u32);
     // Safety: the out-parameters live through the call; what it fills in is freed below.
-    let status = unsafe { NetShareEnum(PCWSTR(name.as_ptr()), 1, &mut buffer, MAX_PREFERRED_LENGTH, &mut read, &mut total, None) };
+    let status = unsafe {
+        NetShareEnum(
+            PCWSTR(name.as_ptr()),
+            1,
+            &mut buffer,
+            MAX_PREFERRED_LENGTH,
+            &mut read,
+            &mut total,
+            None,
+        )
+    };
     let entries = if status == NERR_Success || status == ERROR_MORE_DATA {
         // Safety: on success the buffer holds `read` SHARE_INFO_1 records, their names in it too.
-        let infos = if buffer.is_null() { &[][..] } else { unsafe { std::slice::from_raw_parts(buffer as *const SHARE_INFO_1, read as usize) } };
+        let infos = if buffer.is_null() {
+            &[][..]
+        } else {
+            unsafe { std::slice::from_raw_parts(buffer as *const SHARE_INFO_1, read as usize) }
+        };
         Ok(infos
             .iter()
             .filter(|s| s.shi1_type.0 & STYPE_MASK.0 == STYPE_DISKTREE.0)
             .map(|s| {
                 let name = unsafe { s.shi1_netname.to_string() }.unwrap_or_default();
                 let admin = s.shi1_type.0 & STYPE_SPECIAL.0 != 0 || name.ends_with('$');
-                Entry { name, path: None, dir: true, size: 0, modified: 0, attrs: if admin { 0x2 } else { 0 } }
+                Entry {
+                    name,
+                    path: None,
+                    dir: true,
+                    size: 0,
+                    modified: 0,
+                    attrs: if admin { 0x2 } else { 0 },
+                }
             })
             .collect())
     } else {
@@ -393,7 +468,10 @@ pub async fn resolve_path(path: String) -> Result<Resolved, String> {
     }
     blocking(move || {
         if crate::recycle::is_place(path.trim()) {
-            return Ok(Resolved { path: crate::recycle::PLACE.into(), dir: true });
+            return Ok(Resolved {
+                path: crate::recycle::PLACE.into(),
+                dir: true,
+            });
         }
         let path = normalize(&path)?;
         // On a server Glint noted before that doesn't answer now: a folder at once, which says it's asleep and can wake
@@ -402,13 +480,24 @@ pub async fn resolve_path(path: String) -> Result<Resolved, String> {
             return Ok(Resolved { path, dir: true });
         }
         // A first read stopped (a big .tar.gz) is "cancelled" as it is: there's nothing to report.
-        let archive_error = |e: String| if e == "cancelled" { e } else { format!("Can't open “{path}”. {e}") };
+        let archive_error = |e: String| {
+            if e == "cancelled" {
+                e
+            } else {
+                format!("Can't open “{path}”. {e}")
+            }
+        };
         if let Some(found) = crate::archive::resolve(&path) {
             return found.map_err(archive_error);
         }
         match std::fs::metadata(&path) {
-            Ok(meta) => Ok(Resolved { dir: meta.is_dir(), path }),
-            Err(_) if crate::archive::sniff(&path) => crate::archive::resolve(&path).unwrap_or_else(|| Err(format!("Can't find “{path}”."))).map_err(archive_error),
+            Ok(meta) => Ok(Resolved {
+                dir: meta.is_dir(),
+                path,
+            }),
+            Err(_) if crate::archive::sniff(&path) => crate::archive::resolve(&path)
+                .unwrap_or_else(|| Err(format!("Can't find “{path}”.")))
+                .map_err(archive_error),
             Err(e) => match stat(&path) {
                 // Seen from its folder, but its own permissions keep this user out (C:\PerfLogs): it
                 // opens, and says so.
@@ -428,7 +517,9 @@ pub(crate) fn file_error(e: io::Error) -> String {
         io::ErrorKind::NotFound => "This file doesn't exist (anymore).".into(),
         io::ErrorKind::PermissionDenied => "You don't have permission to read this file.".into(),
         // ERROR_SHARING_VIOLATION, ERROR_LOCK_VIOLATION.
-        _ if matches!(e.raw_os_error(), Some(32 | 33)) => "Another app is using this file, so it can't be read right now.".into(),
+        _ if matches!(e.raw_os_error(), Some(32 | 33)) => {
+            "Another app is using this file, so it can't be read right now.".into()
+        }
         _ => e.to_string(),
     }
 }
@@ -454,9 +545,10 @@ pub fn normalize(input: &str) -> Result<String, String> {
     }
     let mut text = expand_vars(trimmed);
     if (text == "~" || text.starts_with("~/") || text.starts_with("~\\"))
-        && let Some(home) = std::env::var_os("USERPROFILE").or_else(|| std::env::var_os("HOME")) {
-            text = format!("{}{}", home.to_string_lossy(), &text[1..]);
-        }
+        && let Some(home) = std::env::var_os("USERPROFILE").or_else(|| std::env::var_os("HOME"))
+    {
+        text = format!("{}{}", home.to_string_lossy(), &text[1..]);
+    }
     if cfg!(windows) {
         text = text.replace('/', "\\");
         // "C:" alone means "the current folder on C:", but people mean the drive.
@@ -468,7 +560,10 @@ pub fn normalize(input: &str) -> Result<String, String> {
     if crate::versions::is_shadow_root(&text) {
         return Ok(format!("{}\\", text.trim_end_matches('\\')));
     }
-    let mut path = std::path::absolute(&text).map_err(|e| e.to_string())?.to_string_lossy().into_owned();
+    let mut path = std::path::absolute(&text)
+        .map_err(|e| e.to_string())?
+        .to_string_lossy()
+        .into_owned();
     while path.len() > 1 && path.ends_with(['\\', '/']) && !is_drive_root(&path) {
         path.pop();
     }
@@ -537,14 +632,29 @@ pub fn sort_entries(entries: &mut Vec<Entry>) {
             }
             let key = &keys[start..];
             let index = (block * BLOCK + i) as u32;
-            items.push(Item { head: head(key), block: block as u32, start: start as u32, end: keys.len() as u32, index, dir: e.dir });
+            items.push(Item {
+                head: head(key),
+                block: block as u32,
+                start: start as u32,
+                end: keys.len() as u32,
+                index,
+                dir: e.dir,
+            });
         }
         (keys, items)
     };
     let blocks: Vec<(Vec<u8>, Vec<Item>)> = if entries.len() >= BIG {
-        entries.par_chunks(BLOCK).enumerate().map(|(n, names)| keyed(n, names)).collect()
+        entries
+            .par_chunks(BLOCK)
+            .enumerate()
+            .map(|(n, names)| keyed(n, names))
+            .collect()
     } else {
-        entries.chunks(BLOCK).enumerate().map(|(n, names)| keyed(n, names)).collect()
+        entries
+            .chunks(BLOCK)
+            .enumerate()
+            .map(|(n, names)| keyed(n, names))
+            .collect()
     };
     let mut items: Vec<Item> = Vec::with_capacity(entries.len());
     let mut keys: Vec<Vec<u8>> = Vec::with_capacity(blocks.len());
@@ -612,19 +722,28 @@ fn trim_zeros(digits: &[u8]) -> &[u8] {
 
 /// Builds a search result from a path, with metadata when it can still be read.
 pub fn entry_for_path(path: &str, dir_hint: bool) -> Entry {
-    let name = Path::new(path).file_name().map_or_else(|| path.to_string(), |n| n.to_string_lossy().into_owned());
-    let mut entry = stat(path).unwrap_or(Entry { name: String::new(), path: None, dir: dir_hint, size: 0, modified: 0, attrs: 0 });
+    let name = Path::new(path)
+        .file_name()
+        .map_or_else(|| path.to_string(), |n| n.to_string_lossy().into_owned());
+    let mut entry = stat(path).unwrap_or(Entry {
+        name: String::new(),
+        path: None,
+        dir: dir_hint,
+        size: 0,
+        modified: 0,
+        attrs: 0,
+    });
     entry.name = name;
     entry.path = Some(path.to_string());
     entry
 }
 
+#[cfg(all(windows, test))]
+use win::name_of;
 #[cfg(windows)]
 pub use win::{has_subfolder, probe, read_dir, stat, stat_sized};
 #[cfg(windows)]
 pub(crate) use win::{io_error, wide};
-#[cfg(all(windows, test))]
-use win::name_of;
 
 #[cfg(windows)]
 mod win {
@@ -633,13 +752,13 @@ mod win {
     use std::io;
     use std::os::windows::ffi::OsStrExt;
     use std::path::{Path, PathBuf};
-    use windows::core::PCWSTR;
     use windows::Win32::Foundation::{ERROR_FILE_NOT_FOUND, ERROR_NO_MORE_FILES, FILETIME};
     use windows::Win32::Storage::FileSystem::{
-        FindClose, FindExInfoBasic, FindExSearchNameMatch, FindFirstFileExW, FindNextFileW, GetFileAttributesExW,
-        GetFileExInfoStandard, FILE_ATTRIBUTE_DIRECTORY, FIND_FIRST_EX_LARGE_FETCH, WIN32_FILE_ATTRIBUTE_DATA,
+        FILE_ATTRIBUTE_DIRECTORY, FIND_FIRST_EX_LARGE_FETCH, FindClose, FindExInfoBasic, FindExSearchNameMatch,
+        FindFirstFileExW, FindNextFileW, GetFileAttributesExW, GetFileExInfoStandard, WIN32_FILE_ATTRIBUTE_DATA,
         WIN32_FIND_DATAW,
     };
+    use windows::core::PCWSTR;
 
     pub fn wide(path: &Path) -> Vec<u16> {
         long_path(path).as_os_str().encode_wide().chain(Some(0)).collect()
@@ -681,8 +800,19 @@ mod win {
 
     fn entry(name: String, attrs: u32, size_high: u32, size_low: u32, modified: FILETIME) -> Entry {
         let dir = attrs & FILE_ATTRIBUTE_DIRECTORY.0 != 0;
-        let size = if dir { 0 } else { ((size_high as u64) << 32) | size_low as u64 };
-        Entry { name, path: None, dir, size, modified: unix_ms(modified), attrs }
+        let size = if dir {
+            0
+        } else {
+            ((size_high as u64) << 32) | size_low as u64
+        };
+        Entry {
+            name,
+            path: None,
+            dir,
+            size,
+            modified: unix_ms(modified),
+            attrs,
+        }
     }
 
     /// Glint's attributes for cloud files (OneDrive's, Dropbox's…), in bits Windows doesn't use: one that's
@@ -701,10 +831,18 @@ mod win {
     type Found = unsafe extern "system" fn() -> isize;
 
     static PLACEHOLDERS: std::sync::LazyLock<Option<Placeholders>> = std::sync::LazyLock::new(|| unsafe {
+        use windows::Win32::System::LibraryLoader::{
+            GetModuleHandleW, GetProcAddress, LOAD_LIBRARY_SEARCH_SYSTEM32, LoadLibraryExW,
+        };
         use windows::core::{s, w};
-        use windows::Win32::System::LibraryLoader::{GetModuleHandleW, GetProcAddress, LoadLibraryExW, LOAD_LIBRARY_SEARCH_SYSTEM32};
-        let set_mode = GetProcAddress(GetModuleHandleW(w!("ntdll.dll")).ok()?, s!("RtlSetThreadPlaceholderCompatibilityMode"))?;
-        let state = GetProcAddress(LoadLibraryExW(w!("cldapi.dll"), None, LOAD_LIBRARY_SEARCH_SYSTEM32).ok()?, s!("CfGetPlaceholderStateFromAttributeTag"))?;
+        let set_mode = GetProcAddress(
+            GetModuleHandleW(w!("ntdll.dll")).ok()?,
+            s!("RtlSetThreadPlaceholderCompatibilityMode"),
+        )?;
+        let state = GetProcAddress(
+            LoadLibraryExW(w!("cldapi.dll"), None, LOAD_LIBRARY_SEARCH_SYSTEM32).ok()?,
+            s!("CfGetPlaceholderStateFromAttributeTag"),
+        )?;
         Some(Placeholders {
             set_mode: std::mem::transmute::<Found, unsafe extern "system" fn(i8) -> i8>(set_mode),
             state: std::mem::transmute::<Found, unsafe extern "system" fn(u32, u32) -> u32>(state),
@@ -718,7 +856,12 @@ mod win {
     impl Exposed {
         fn new() -> Self {
             const PHCM_EXPOSE_PLACEHOLDERS: i8 = 2;
-            Exposed(PLACEHOLDERS.as_ref().map(|p| unsafe { (p.set_mode)(PHCM_EXPOSE_PLACEHOLDERS) }).filter(|&before| before >= 0))
+            Exposed(
+                PLACEHOLDERS
+                    .as_ref()
+                    .map(|p| unsafe { (p.set_mode)(PHCM_EXPOSE_PLACEHOLDERS) })
+                    .filter(|&before| before >= 0),
+            )
         }
     }
 
@@ -739,7 +882,10 @@ mod win {
         // IO_REPARSE_TAG_CLOUD, and _1 to _F in its 0xF000 bits.
         const CLOUD_TAG: u32 = 0x9000_001A;
         const IN_SYNC: u32 = 0x8;
-        let Some(p) = PLACEHOLDERS.as_ref().filter(|_| attrs & REPARSE_POINT != 0 && tag & 0xFFFF_0FFF == CLOUD_TAG) else {
+        let Some(p) = PLACEHOLDERS
+            .as_ref()
+            .filter(|_| attrs & REPARSE_POINT != 0 && tag & 0xFFFF_0FFF == CLOUD_TAG)
+        else {
             return attrs;
         };
         let state = unsafe { (p.state)(attrs, tag) };
@@ -800,13 +946,27 @@ mod win {
         };
         let mut entries = Vec::new();
         let result = loop {
-            let len = data.cFileName.iter().position(|&c| c == 0).unwrap_or(data.cFileName.len());
+            let len = data
+                .cFileName
+                .iter()
+                .position(|&c| c == 0)
+                .unwrap_or(data.cFileName.len());
             let name = name_of(&data.cFileName[..len]);
             if name != "." && name != ".." {
-                entries.push(entry(name, shown(data.dwFileAttributes, data.dwReserved0), data.nFileSizeHigh, data.nFileSizeLow, data.ftLastWriteTime));
+                entries.push(entry(
+                    name,
+                    shown(data.dwFileAttributes, data.dwReserved0),
+                    data.nFileSizeHigh,
+                    data.nFileSizeLow,
+                    data.ftLastWriteTime,
+                ));
             }
             if let Err(e) = unsafe { FindNextFileW(handle, &mut data) } {
-                break if e.code() == ERROR_NO_MORE_FILES.to_hresult() { Ok(()) } else { Err(io_error(e)) };
+                break if e.code() == ERROR_NO_MORE_FILES.to_hresult() {
+                    Ok(())
+                } else {
+                    Err(io_error(e))
+                };
             }
         };
         unsafe {
@@ -845,11 +1005,19 @@ mod win {
                 || (c0 == b'.' as u16 && data.cFileName[1] == b'.' as u16 && data.cFileName[2] == 0);
             if !dot {
                 let is_dir = data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY.0 != 0;
-                let size = if is_dir { 0 } else { ((data.nFileSizeHigh as u64) << 32) | data.nFileSizeLow as u64 };
+                let size = if is_dir {
+                    0
+                } else {
+                    ((data.nFileSizeHigh as u64) << 32) | data.nFileSizeLow as u64
+                };
                 counts.add(is_dir, size);
             }
             if let Err(e) = unsafe { FindNextFileW(handle, &mut data) } {
-                break if e.code() == ERROR_NO_MORE_FILES.to_hresult() { Ok(()) } else { Err(io_error(e)) };
+                break if e.code() == ERROR_NO_MORE_FILES.to_hresult() {
+                    Ok(())
+                } else {
+                    Err(io_error(e))
+                };
             }
         };
         unsafe {
@@ -886,13 +1054,21 @@ mod win {
                 let dot = (c0 == b'.' as u16 && data.cFileName[1] == 0)
                     || (c0 == b'.' as u16 && data.cFileName[1] == b'.' as u16 && data.cFileName[2] == 0);
                 if !dot {
-                    let len = data.cFileName.iter().position(|&c| c == 0).unwrap_or(data.cFileName.len());
+                    let len = data
+                        .cFileName
+                        .iter()
+                        .position(|&c| c == 0)
+                        .unwrap_or(data.cFileName.len());
                     let name = name_of(&data.cFileName[..len]);
                     entries.push(entry(name, attrs, 0, 0, data.ftLastWriteTime));
                 }
             }
             if let Err(e) = unsafe { FindNextFileW(handle, &mut data) } {
-                break if e.code() == ERROR_NO_MORE_FILES.to_hresult() { Ok(()) } else { Err(io_error(e)) };
+                break if e.code() == ERROR_NO_MORE_FILES.to_hresult() {
+                    Ok(())
+                } else {
+                    Err(io_error(e))
+                };
             }
         };
         unsafe {
@@ -907,7 +1083,16 @@ mod win {
         use windows::Win32::Storage::FileSystem::FindExSearchLimitToDirectories;
         let pattern = wide(&Path::new(dir).join("*"));
         let mut data = WIN32_FIND_DATAW::default();
-        let handle = unsafe { FindFirstFileExW(PCWSTR(pattern.as_ptr()), FindExInfoBasic, &mut data as *mut _ as *mut _, FindExSearchLimitToDirectories, None, FIND_FIRST_EX_LARGE_FETCH) };
+        let handle = unsafe {
+            FindFirstFileExW(
+                PCWSTR(pattern.as_ptr()),
+                FindExInfoBasic,
+                &mut data as *mut _ as *mut _,
+                FindExSearchLimitToDirectories,
+                None,
+                FIND_FIRST_EX_LARGE_FETCH,
+            )
+        };
         let handle = match handle {
             Ok(handle) => handle,
             Err(e) if e.code() == ERROR_FILE_NOT_FOUND.to_hresult() => return Some(false),
@@ -915,10 +1100,17 @@ mod win {
         };
         let mut found = None;
         for _ in 0..512 {
-            let len = data.cFileName.iter().position(|&c| c == 0).unwrap_or(data.cFileName.len());
+            let len = data
+                .cFileName
+                .iter()
+                .position(|&c| c == 0)
+                .unwrap_or(data.cFileName.len());
             let name = &data.cFileName[..len];
             let dot = name == [b'.' as u16] || name == [b'.' as u16, b'.' as u16];
-            if !dot && data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY.0 != 0 && (hidden || data.dwFileAttributes & 0x6 == 0) {
+            if !dot
+                && data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY.0 != 0
+                && (hidden || data.dwFileAttributes & 0x6 == 0)
+            {
                 found = Some(true);
                 break;
             }
@@ -937,7 +1129,16 @@ mod win {
     pub fn probe(dir: &str) -> io::Result<()> {
         let pattern = wide(&Path::new(dir).join("*"));
         let mut data = WIN32_FIND_DATAW::default();
-        let found = unsafe { FindFirstFileExW(PCWSTR(pattern.as_ptr()), FindExInfoBasic, &mut data as *mut _ as *mut _, FindExSearchNameMatch, None, Default::default()) };
+        let found = unsafe {
+            FindFirstFileExW(
+                PCWSTR(pattern.as_ptr()),
+                FindExInfoBasic,
+                &mut data as *mut _ as *mut _,
+                FindExSearchNameMatch,
+                None,
+                Default::default(),
+            )
+        };
         match found {
             Ok(handle) => {
                 unsafe {
@@ -960,16 +1161,34 @@ mod win {
     pub fn stat_sized(path: &str) -> Option<(Entry, u64)> {
         let mut data = WIN32_FILE_ATTRIBUTE_DATA::default();
         let wide = wide(Path::new(path));
-        unsafe { GetFileAttributesExW(PCWSTR(wide.as_ptr()), GetFileExInfoStandard, &mut data as *mut _ as *mut _) }.ok()?;
+        unsafe {
+            GetFileAttributesExW(
+                PCWSTR(wide.as_ptr()),
+                GetFileExInfoStandard,
+                &mut data as *mut _ as *mut _,
+            )
+        }
+        .ok()?;
         let size = ((data.nFileSizeHigh as u64) << 32) | data.nFileSizeLow as u64;
-        Some((entry(String::new(), data.dwFileAttributes, data.nFileSizeHigh, data.nFileSizeLow, data.ftLastWriteTime), size))
+        Some((
+            entry(
+                String::new(),
+                data.dwFileAttributes,
+                data.nFileSizeHigh,
+                data.nFileSizeLow,
+                data.ftLastWriteTime,
+            ),
+            size,
+        ))
     }
 }
 
 #[cfg(not(windows))]
 pub fn has_subfolder(dir: &str, hidden: bool) -> Option<bool> {
     let entries = std::fs::read_dir(dir).ok()?;
-    Some(entries.flatten().any(|e| e.file_type().is_ok_and(|t| t.is_dir()) && (hidden || !e.file_name().to_string_lossy().starts_with('.'))))
+    Some(entries.flatten().any(|e| {
+        e.file_type().is_ok_and(|t| t.is_dir()) && (hidden || !e.file_name().to_string_lossy().starts_with('.'))
+    }))
 }
 
 #[cfg(not(windows))]
@@ -1009,7 +1228,14 @@ fn portable_entry(name: String, meta: Option<&std::fs::Metadata>) -> Entry {
     // Dotfiles get Windows' hidden bit, so "show hidden items" works the same everywhere.
     let attrs = if name.starts_with('.') { 0x2 } else { 0 };
     let dir = meta.is_some_and(|m| m.is_dir());
-    Entry { name, path: None, dir, size: if dir { 0 } else { meta.map_or(0, |m| m.len()) }, modified, attrs }
+    Entry {
+        name,
+        path: None,
+        dir,
+        size: if dir { 0 } else { meta.map_or(0, |m| m.len()) },
+        modified,
+        attrs,
+    }
 }
 
 pub struct Drive {
@@ -1034,7 +1260,10 @@ pub(crate) fn drives() -> Vec<Drive> {
     use windows::Win32::Storage::FileSystem::GetLogicalDrives;
 
     let mask = unsafe { GetLogicalDrives() };
-    let letters: Vec<char> = (0..26u8).filter(|i| mask & (1 << i) != 0).map(|i| (b'A' + i) as char).collect();
+    let letters: Vec<char> = (0..26u8)
+        .filter(|i| mask & (1 << i) != 0)
+        .map(|i| (b'A' + i) as char)
+        .collect();
     // Each drive is asked on its own thread: a sleeping network share or an empty card reader
     // can take seconds to answer, and shouldn't hold up the others.
     let (tx, rx) = mpsc::channel();
@@ -1072,8 +1301,10 @@ pub(crate) fn drives() -> Vec<Drive> {
 /// sub-millisecond time without waking the WSL2 VM.
 #[cfg(windows)]
 fn wsl_distros() -> Vec<Drive> {
+    use windows::Win32::System::Registry::{
+        HKEY, HKEY_CURRENT_USER, KEY_READ, RegCloseKey, RegEnumKeyExW, RegOpenKeyExW,
+    };
     use windows::core::{HSTRING, PWSTR};
-    use windows::Win32::System::Registry::{RegCloseKey, RegEnumKeyExW, RegOpenKeyExW, HKEY, HKEY_CURRENT_USER, KEY_READ};
 
     let lxss = r"Software\Microsoft\Windows\CurrentVersion\Lxss";
     let mut root = HKEY::default();
@@ -1112,10 +1343,10 @@ fn wsl_distros() -> Vec<Drive> {
 
 #[cfg(windows)]
 fn drive_info(letter: char) -> Drive {
-    use windows::core::{PCWSTR, PWSTR};
     use windows::Win32::NetworkManagement::WNet::WNetGetConnectionW;
     use windows::Win32::Storage::FileSystem::{GetDiskFreeSpaceExW, GetDriveTypeW, GetVolumeInformationW};
-    use windows::Win32::System::Diagnostics::Debug::{SetThreadErrorMode, SEM_FAILCRITICALERRORS};
+    use windows::Win32::System::Diagnostics::Debug::{SEM_FAILCRITICALERRORS, SetThreadErrorMode};
+    use windows::core::{PCWSTR, PWSTR};
 
     let path = format!("{letter}:\\");
     let root = win::wide_str(&path);
@@ -1134,7 +1365,12 @@ fn drive_info(letter: char) -> Drive {
             _ => "unknown",
         };
         let _ = GetVolumeInformationW(PCWSTR(root.as_ptr()), Some(&mut label), None, None, None, Some(&mut fs));
-        let _ = GetDiskFreeSpaceExW(PCWSTR(root.as_ptr()), Some(&mut free as *mut u64), Some(&mut total as *mut u64), None);
+        let _ = GetDiskFreeSpaceExW(
+            PCWSTR(root.as_ptr()),
+            Some(&mut free as *mut u64),
+            Some(&mut total as *mut u64),
+            None,
+        );
         kind
     };
     let text = |buf: &[u16]| String::from_utf16_lossy(&buf[..buf.iter().position(|&c| c == 0).unwrap_or(buf.len())]);
@@ -1148,12 +1384,26 @@ fn drive_info(letter: char) -> Drive {
             label = text(&remote);
         }
     }
-    Drive { path, label, kind, fs: text(&fs), total, free }
+    Drive {
+        path,
+        label,
+        kind,
+        fs: text(&fs),
+        total,
+        free,
+    }
 }
 
 #[cfg(not(windows))]
 fn drives() -> Vec<Drive> {
-    vec![Drive { path: "/".into(), label: "Root".into(), kind: "fixed", fs: String::new(), total: 0, free: 0 }]
+    vec![Drive {
+        path: "/".into(),
+        label: "Root".into(),
+        kind: "fixed",
+        fs: String::new(),
+        total: 0,
+        free: 0,
+    }]
 }
 
 pub struct TextPreview {
@@ -1168,7 +1418,11 @@ pub struct TextPreview {
 
 /// The start of a file as text for the preview pane: in its own encoding (detected, or `encoding` when
 /// one's chosen), and binary files are detected, not decoded.
-pub async fn read_text_preview(path: String, max_bytes: usize, encoding: Option<String>) -> Result<TextPreview, String> {
+pub async fn read_text_preview(
+    path: String,
+    max_bytes: usize,
+    encoding: Option<String>,
+) -> Result<TextPreview, String> {
     // A remote's file: its first bytes, asked for as a range.
     if crate::remote::is_remote(&path) {
         let (bytes, truncated) = crate::remote::read_prefix(&path, max_bytes.clamp(1024, 4 << 20)).await?;
@@ -1182,7 +1436,9 @@ pub async fn read_text_preview(path: String, max_bytes: usize, encoding: Option<
         }
         let file = std::fs::File::open(&path).map_err(file_error)?;
         let mut bytes = Vec::new();
-        file.take(limit as u64 + 1).read_to_end(&mut bytes).map_err(file_error)?;
+        file.take(limit as u64 + 1)
+            .read_to_end(&mut bytes)
+            .map_err(file_error)?;
         let truncated = bytes.len() > limit;
         bytes.truncate(limit);
         Ok(decode_text_as(&bytes, truncated, encoding.as_deref()))
@@ -1198,12 +1454,25 @@ pub fn decode_text(bytes: &[u8], truncated: bool) -> TextPreview {
 /// [`decode_text`], read as `encoding` when one's given (and known).
 fn decode_text_as(bytes: &[u8], truncated: bool, encoding: Option<&str>) -> TextPreview {
     if let Some(label) = encoding
-        && let Some(text) = crate::textenc::decode_as(bytes, label) {
-            return TextPreview { text, truncated, binary: false, encoding: Some(label.to_string()), guessed: false };
-        }
+        && let Some(text) = crate::textenc::decode_as(bytes, label)
+    {
+        return TextPreview {
+            text,
+            truncated,
+            binary: false,
+            encoding: Some(label.to_string()),
+            guessed: false,
+        };
+    }
     let decoded = crate::textenc::decode(bytes, truncated);
     let shown = (decoded.encoding != "UTF-8" && !decoded.binary).then(|| decoded.encoding.to_string());
-    TextPreview { text: decoded.text, truncated, binary: decoded.binary, encoding: shown, guessed: decoded.guessed }
+    TextPreview {
+        text: decoded.text,
+        truncated,
+        binary: decoded.binary,
+        encoding: shown,
+        guessed: decoded.guessed,
+    }
 }
 
 /// Creates a folder or an empty file in `parent`, numbering the name like Explorer ("New folder (2)") if it's taken.
@@ -1224,7 +1493,11 @@ pub fn create_numbered(parent: &str, name: &str, dir: bool) -> Result<String, St
         let created = if dir {
             std::fs::create_dir(&path)
         } else {
-            std::fs::OpenOptions::new().write(true).create_new(true).open(&path).map(|_| ())
+            std::fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(&path)
+                .map(|_| ())
         };
         match created {
             Ok(()) => return Ok(path.to_string_lossy().into_owned()),
@@ -1267,7 +1540,14 @@ mod tests {
     fn names(list: &[&str]) -> Vec<String> {
         let mut entries: Vec<Entry> = list
             .iter()
-            .map(|n| Entry { name: n.trim_end_matches('/').into(), path: None, dir: n.ends_with('/'), size: 0, modified: 0, attrs: 0 })
+            .map(|n| Entry {
+                name: n.trim_end_matches('/').into(),
+                path: None,
+                dir: n.ends_with('/'),
+                size: 0,
+                modified: 0,
+                attrs: 0,
+            })
             .collect();
         sort_entries(&mut entries);
         entries.into_iter().map(|e| e.name).collect()
@@ -1276,7 +1556,17 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn names_from_units_are_the_lossy_ones() {
-        let samples = ["", "a", "Report_2026.PDF", ".gitignore", "a b (2).txt", "é", "日本語.txt", "😀 x", "mixed é ascii"];
+        let samples = [
+            "",
+            "a",
+            "Report_2026.PDF",
+            ".gitignore",
+            "a b (2).txt",
+            "é",
+            "日本語.txt",
+            "😀 x",
+            "mixed é ascii",
+        ];
         for sample in samples {
             let units: Vec<u16> = sample.encode_utf16().collect();
             assert_eq!(name_of(&units), String::from_utf16_lossy(&units), "{sample:?}");
@@ -1290,7 +1580,9 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn names_from_units_cost_little() {
-        let names: Vec<Vec<u16>> = (0..100_000).map(|i| format!("IMG_{i:06}_holiday.JPG").encode_utf16().collect()).collect();
+        let names: Vec<Vec<u16>> = (0..100_000)
+            .map(|i| format!("IMG_{i:06}_holiday.JPG").encode_utf16().collect())
+            .collect();
         let time = |convert: &dyn Fn(&[u16]) -> String| {
             let mut best = f64::MAX;
             for _ in 0..9 {
@@ -1311,7 +1603,12 @@ mod tests {
     #[test]
     #[ignore]
     fn read_dir_speed_on_real_folders() {
-        let mut folders: Vec<String> = std::env::var("FOLDERS").unwrap_or_default().split(';').filter(|f| !f.is_empty()).map(String::from).collect();
+        let mut folders: Vec<String> = std::env::var("FOLDERS")
+            .unwrap_or_default()
+            .split(';')
+            .filter(|f| !f.is_empty())
+            .map(String::from)
+            .collect();
         let made = std::env::temp_dir().join(format!("glint-100k-{}", std::process::id()));
         if std::env::var("MAKE").is_ok() {
             std::fs::create_dir_all(&made).unwrap();
@@ -1350,7 +1647,14 @@ mod tests {
         std::fs::write(dir.join("a.txt"), "12345").unwrap();
         std::fs::write(dir.join("b.bin"), vec![0u8; 100]).unwrap();
         let counted = crate::host::async_runtime::block_on(count_dir(dir.to_string_lossy().into_owned())).unwrap();
-        assert_eq!(counted, Some(DirCounts { folders: 2, files: 2, bytes: 105 }));
+        assert_eq!(
+            counted,
+            Some(DirCounts {
+                folders: 2,
+                files: 2,
+                bytes: 105
+            })
+        );
         let missing = dir.join("nope").to_string_lossy().into_owned();
         assert_eq!(crate::host::async_runtime::block_on(count_dir(missing)).unwrap(), None);
         std::fs::remove_dir_all(&dir).unwrap();
@@ -1366,14 +1670,32 @@ mod tests {
 
     /// The sort as it was: whole entries moved, each with its own key.
     fn sort_by_whole_keys(entries: &mut Vec<Entry>) {
-        let key = |name: &str| if name.is_ascii() { natural_key(name) } else { natural_key(&name.to_lowercase()) };
+        let key = |name: &str| {
+            if name.is_ascii() {
+                natural_key(name)
+            } else {
+                natural_key(&name.to_lowercase())
+            }
+        };
         let mut keyed: Vec<(Vec<u8>, Entry)> = entries.drain(..).map(|e| (key(&e.name), e)).collect();
-        keyed.sort_unstable_by(|(ka, a), (kb, b)| b.dir.cmp(&a.dir).then_with(|| ka.cmp(kb)).then_with(|| a.name.cmp(&b.name)));
+        keyed.sort_unstable_by(|(ka, a), (kb, b)| {
+            b.dir
+                .cmp(&a.dir)
+                .then_with(|| ka.cmp(kb))
+                .then_with(|| a.name.cmp(&b.name))
+        });
         entries.extend(keyed.into_iter().map(|(_, e)| e));
     }
 
     fn entry(name: String, dir: bool) -> Entry {
-        Entry { name, path: None, dir, size: 0, modified: 0, attrs: 0 }
+        Entry {
+            name,
+            path: None,
+            dir,
+            size: 0,
+            modified: 0,
+            attrs: 0,
+        }
     }
 
     /// Small and big (several threads) lists of names that differ only late, by digits, case or
@@ -1387,11 +1709,30 @@ mod tests {
             seed ^= seed << 17;
             seed
         };
-        let parts = ["amd64_microsoft-windows-", "file", "File", "IMG_", "é", "z", "0", "007", "10", "9", ".", " ", "-", "a", "ß", "日本"];
+        let parts = [
+            "amd64_microsoft-windows-",
+            "file",
+            "File",
+            "IMG_",
+            "é",
+            "z",
+            "0",
+            "007",
+            "10",
+            "9",
+            ".",
+            " ",
+            "-",
+            "a",
+            "ß",
+            "日本",
+        ];
         for count in [0, 1, 7, 500, 25_000] {
             let names: Vec<Entry> = (0..count)
                 .map(|_| {
-                    let name: String = (0..1 + next() % 6).map(|_| parts[(next() % parts.len() as u64) as usize]).collect();
+                    let name: String = (0..1 + next() % 6)
+                        .map(|_| parts[(next() % parts.len() as u64) as usize])
+                        .collect();
                     entry(name, next() % 5 == 0)
                 })
                 .collect();
@@ -1430,7 +1771,12 @@ mod tests {
                 let mut slots: Vec<Option<Entry>> = list.drain(..).map(Some).collect();
                 list.extend(slots.iter_mut().rev().filter_map(Option::take));
             });
-            println!("{folder} ({} items): as it was {:.2} ms, now {:.2} ms (keys {keys:.2} ms, moving entries {moves:.2} ms)", entries.len(), time(&sort_by_whole_keys), time(&sort_entries));
+            println!(
+                "{folder} ({} items): as it was {:.2} ms, now {:.2} ms (keys {keys:.2} ms, moving entries {moves:.2} ms)",
+                entries.len(),
+                time(&sort_by_whole_keys),
+                time(&sort_entries)
+            );
         }
     }
 
@@ -1439,15 +1785,19 @@ mod tests {
         assert_eq!(natural_cmp("img9", "img10"), Ordering::Less);
         assert_eq!(natural_cmp("v1.10", "v1.9"), Ordering::Greater);
         assert_eq!(natural_cmp("a", "a1"), Ordering::Less);
-        assert_eq!(natural_cmp("99999999999999999999999", "100000000000000000000000"), Ordering::Less);
+        assert_eq!(
+            natural_cmp("99999999999999999999999", "100000000000000000000000"),
+            Ordering::Less
+        );
         assert_eq!(natural_cmp("é", "z"), Ordering::Greater);
     }
 
     #[test]
     fn sort_keys_order_like_natural_cmp() {
         let samples = [
-            "", "a", "a1", "a01", "a1b", "a12", "a2", "a/", "a:", "a 1", "a-1", "a.1", "a_1", "file9", "file10", "file010",
-            "v1.9", "v1.10", "0", "00", "000x", "9", "10", "1a", "x99y", "x100y", "é", "z", "~", "ab", "a1.txt", "a1-copy",
+            "", "a", "a1", "a01", "a1b", "a12", "a2", "a/", "a:", "a 1", "a-1", "a.1", "a_1", "file9", "file10",
+            "file010", "v1.9", "v1.10", "0", "00", "000x", "9", "10", "1a", "x99y", "x100y", "é", "z", "~", "ab",
+            "a1.txt", "a1-copy",
         ];
         for a in samples {
             for b in samples {
@@ -1477,19 +1827,36 @@ mod tests {
         let shadow = r"\\?\GLOBALROOT\Device\HarddiskVolumeShadowCopy3\";
         assert_eq!(normalize(shadow).unwrap(), shadow);
         assert_eq!(normalize(shadow.trim_end_matches('\\')).unwrap(), shadow);
-        assert_eq!(normalize(&format!("{shadow}Users\\")).unwrap(), format!("{shadow}Users"));
+        assert_eq!(
+            normalize(&format!("{shadow}Users\\")).unwrap(),
+            format!("{shadow}Users")
+        );
     }
 
     #[test]
     fn knows_a_server_from_its_shares() {
         assert_eq!(server_of(r"\\nas"), Some("nas"));
         assert_eq!(server_of(r"\\nas\"), Some("nas"));
-        for not in [r"\\nas\media", r"\\nas\media\films", r"\\?\C:\Windows", r"\\.\pipe", r"\\", r"C:\", "remote:x"] {
+        for not in [
+            r"\\nas\media",
+            r"\\nas\media\films",
+            r"\\?\C:\Windows",
+            r"\\.\pipe",
+            r"\\",
+            r"C:\",
+            "remote:x",
+        ] {
             assert_eq!(server_of(not), None, "{not}");
         }
         // This PC's own shares (where its Server service runs): folders, the administrative ones hidden.
         if let Ok(shares) = shares("localhost") {
-            assert!(shares.iter().all(|s| s.dir && (s.attrs & 0x2 != 0) == s.name.ends_with('$')), "{:?}", shares.iter().map(|s| &s.name).collect::<Vec<_>>());
+            assert!(
+                shares
+                    .iter()
+                    .all(|s| s.dir && (s.attrs & 0x2 != 0) == s.name.ends_with('$')),
+                "{:?}",
+                shares.iter().map(|s| &s.name).collect::<Vec<_>>()
+            );
         }
     }
 
@@ -1510,9 +1877,18 @@ mod tests {
         std::fs::create_dir_all(dir.join("9")).unwrap();
         std::fs::write(dir.join("file.txt"), "x").unwrap();
         std::fs::write(dir.join("a").join("only a file.txt"), "x").unwrap();
-        let listed = crate::host::async_runtime::block_on(list_subfolders(dir.to_string_lossy().into_owned(), false)).unwrap();
+        let listed =
+            crate::host::async_runtime::block_on(list_subfolders(dir.to_string_lossy().into_owned(), false)).unwrap();
         let names: Vec<(&str, Option<bool>)> = listed.iter().map(|s| (s.name.as_str(), s.children)).collect();
-        assert_eq!(names, [("9", Some(false)), ("10", Some(false)), ("a", Some(false)), ("b", Some(true))]);
+        assert_eq!(
+            names,
+            [
+                ("9", Some(false)),
+                ("10", Some(false)),
+                ("a", Some(false)),
+                ("b", Some(true))
+            ]
+        );
         assert_eq!(has_subfolder(&dir.join("missing").to_string_lossy(), false), None);
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -1524,7 +1900,13 @@ mod tests {
         std::fs::write(dir.join("a.txt"), b"hello").unwrap();
         let mut entries = read_dir(dir.to_str().unwrap()).unwrap();
         sort_entries(&mut entries);
-        assert_eq!(entries.iter().map(|e| (e.name.as_str(), e.dir, e.size)).collect::<Vec<_>>(), [("sub", true, 0), ("a.txt", false, 5)]);
+        assert_eq!(
+            entries
+                .iter()
+                .map(|e| (e.name.as_str(), e.dir, e.size))
+                .collect::<Vec<_>>(),
+            [("sub", true, 0), ("a.txt", false, 5)]
+        );
         assert!(entries[1].modified > 1_600_000_000_000);
         let file = entry_for_path(dir.join("a.txt").to_str().unwrap(), false);
         assert_eq!((file.name.as_str(), file.size, file.dir), ("a.txt", 5, false));
@@ -1539,13 +1921,24 @@ mod tests {
         std::fs::write(dir.join("a10.txt"), b"x").unwrap();
         std::fs::write(dir.join("a2.txt"), b"xy").unwrap();
         let path = dir.to_str().unwrap().to_string();
-        let Ok(Listing::Folder { path: listed, entries, from_index, remote, archive, .. }) = read_listing(path.clone()) else {
+        let Ok(Listing::Folder {
+            path: listed,
+            entries,
+            from_index,
+            remote,
+            archive,
+            ..
+        }) = read_listing(path.clone())
+        else {
             panic!("a folder on disk comes as its entries");
         };
         assert_eq!(listed, normalize(&path).unwrap());
         assert!(!from_index && !remote && archive.is_none());
         // Sorted as the list shows them: folders first, then natural order.
-        assert_eq!(entries.iter().map(|e| e.name.as_str()).collect::<Vec<_>>(), ["sub", "a2.txt", "a10.txt", "b.txt"]);
+        assert_eq!(
+            entries.iter().map(|e| e.name.as_str()).collect::<Vec<_>>(),
+            ["sub", "a2.txt", "a10.txt", "b.txt"]
+        );
         // A folder that isn't there is an error that says so.
         let missing = read_listing(dir.join("missing").to_string_lossy().into_owned());
         assert!(matches!(missing, Err(ref e) if e.kind == "other" && !e.message.is_empty()));

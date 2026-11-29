@@ -508,13 +508,13 @@ fn watch_folder(
     changed: &dyn Fn(),
     ready: std::sync::mpsc::Sender<bool>,
 ) {
-    use windows::core::HSTRING;
     use windows::Win32::Foundation::{WAIT_OBJECT_0, WAIT_TIMEOUT};
     use windows::Win32::Storage::FileSystem::{
-        FindCloseChangeNotification, FindFirstChangeNotificationW, FindNextChangeNotification,
         FILE_NOTIFY_CHANGE_FILE_NAME, FILE_NOTIFY_CHANGE_LAST_WRITE, FILE_NOTIFY_CHANGE_SIZE,
+        FindCloseChangeNotification, FindFirstChangeNotificationW, FindNextChangeNotification,
     };
     use windows::Win32::System::Threading::WaitForSingleObject;
+    use windows::core::HSTRING;
 
     let path = HSTRING::from(folder.to_string_lossy().as_ref());
     // SAFETY: a plain change-notification request for a folder name that outlives the call; the handle is used
@@ -578,7 +578,7 @@ impl Drop for ProcessWatch {
 /// no such process now.
 pub fn watch_process(pid: u32, gone: impl FnOnce() + Send + 'static) -> Result<ProcessWatch, WatchError> {
     use windows::Win32::Foundation::{CloseHandle, ERROR_INVALID_PARAMETER, WAIT_OBJECT_0, WAIT_TIMEOUT};
-    use windows::Win32::System::Threading::{OpenProcess, WaitForSingleObject, PROCESS_SYNCHRONIZE};
+    use windows::Win32::System::Threading::{OpenProcess, PROCESS_SYNCHRONIZE, WaitForSingleObject};
 
     // SAFETY: opens a handle that can only be waited on; closed by the thread below.
     let handle = unsafe { OpenProcess(PROCESS_SYNCHRONIZE, false, pid) }.map_err(|e| {

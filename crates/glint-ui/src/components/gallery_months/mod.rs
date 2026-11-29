@@ -30,7 +30,7 @@
 #[cfg(test)]
 mod tests;
 
-use crate::explorer::{explorer, ExplorerEvent, Rows};
+use crate::explorer::{ExplorerEvent, Rows, explorer};
 use crate::kit::prelude::*;
 use crate::{t, theme};
 use glint_model::format::format_count;

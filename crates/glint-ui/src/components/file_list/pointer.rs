@@ -11,8 +11,8 @@ use super::{DragFromArchive, FileList, FileListEvent, Press, ROW_HEIGHT};
 use crate::explorer::Rows;
 use crate::kit::prelude::*;
 use crate::t;
-use glint_model::entries::{is_archived, is_recycled, FileEntry};
-use glint_model::grid::{marquee_lines, Point as ContentPoint};
+use glint_model::entries::{FileEntry, is_archived, is_recycled};
+use glint_model::grid::{Point as ContentPoint, marquee_lines};
 use std::cell::Cell;
 use std::collections::HashSet;
 use std::future::Future;
@@ -313,13 +313,15 @@ impl FileList {
         };
         if newly_drawn {
             // Held beyond the top or bottom, the list scrolls, and what comes into view is covered too.
-            let scroller = cx.spawn_in(window, async move |this, cx| loop {
-                cx.background_executor().timer(SCROLL_EVERY).await;
-                if !matches!(
-                    this.update_in(cx, |this, window, cx| this.scroll_tick(window, cx)),
-                    Ok(true)
-                ) {
-                    break;
+            let scroller = cx.spawn_in(window, async move |this, cx| {
+                loop {
+                    cx.background_executor().timer(SCROLL_EVERY).await;
+                    if !matches!(
+                        this.update_in(cx, |this, window, cx| this.scroll_tick(window, cx)),
+                        Ok(true)
+                    ) {
+                        break;
+                    }
                 }
             });
             if let Some(marquee) = self.marquee.as_mut() {

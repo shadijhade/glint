@@ -885,7 +885,6 @@ fn a_slow_search_does_not_offer_instant_search_when_it_is_already_on(cx: &mut Te
     assert!(r.found_events().is_empty());
 }
 
-
 // ---- In comments: a plain word also finds what has it in its comment or tags -------------------------------------
 
 mod in_comments {
@@ -929,7 +928,12 @@ mod in_comments {
         }
 
         fn calls(&self) -> Vec<Vec<String>> {
-            self.reads.lock().expect("lock").iter().map(|(paths, _)| paths.clone()).collect()
+            self.reads
+                .lock()
+                .expect("lock")
+                .iter()
+                .map(|(paths, _)| paths.clone())
+                .collect()
         }
     }
 
@@ -946,7 +950,10 @@ mod in_comments {
             let (marks, reads, open) = (self.marks.clone(), self.reads.clone(), self.open.clone());
             Box::pin(async move {
                 // Runs where core runs it: never the thread of the window.
-                reads.lock().expect("lock").push((paths.clone(), std::thread::current().id()));
+                reads
+                    .lock()
+                    .expect("lock")
+                    .push((paths.clone(), std::thread::current().id()));
                 for _ in 0..3000 {
                     if open.load(Ordering::SeqCst) {
                         break;
@@ -954,13 +961,19 @@ mod in_comments {
                     std::thread::sleep(Duration::from_millis(1));
                 }
                 let known = marks.lock().expect("lock").clone();
-                Ok(paths.iter().map(|p| known.get(&p.to_lowercase()).cloned().unwrap_or_default()).collect())
+                Ok(paths
+                    .iter()
+                    .map(|p| known.get(&p.to_lowercase()).cloned().unwrap_or_default())
+                    .collect())
             })
         }
     }
 
     fn comment(text: &str) -> Marks {
-        Marks { comment: Some(text.to_string()), ..Marks::default() }
+        Marks {
+            comment: Some(text.to_string()),
+            ..Marks::default()
+        }
     }
 
     /// `C:\ops` with a note named for the word, a file found by its comment, one found inside, and one nothing finds.
@@ -1056,7 +1069,9 @@ mod in_comments {
     }
 
     #[gpui_kit::test]
-    fn a_file_found_by_its_comment_is_listed_after_the_names_with_the_line_that_holds_the_word(cx: &mut TestAppContext) {
+    fn a_file_found_by_its_comment_is_listed_after_the_names_with_the_line_that_holds_the_word(
+        cx: &mut TestAppContext,
+    ) {
         let _guard = testing::lock();
         let (r, fake) = marked(cx, &[(BOND, comment("bond over two NICs\nLACP rate fast\nend"))]);
         let (live, waiting) = search(&r, cx, "lacp");
@@ -1068,7 +1083,13 @@ mod in_comments {
         settle(cx, |cx| r.lines(cx).len() == 5);
         assert_eq!(
             r.lines(cx),
-            ["# Names (1)", "lacp-notes.txt", "# In comments (1)", "bond0.conf", "  LACP rate fast"],
+            [
+                "# Names (1)",
+                "lacp-notes.txt",
+                "# In comments (1)",
+                "bond0.conf",
+                "  LACP rate fast"
+            ],
             "the second line of the comment, not the first"
         );
         // The service was asked for marks as the words were typed.
@@ -1080,7 +1101,10 @@ mod in_comments {
     #[gpui_kit::test]
     fn a_file_found_by_a_tag_alone_says_its_tags(cx: &mut TestAppContext) {
         let _guard = testing::lock();
-        let tagged = Marks { tags: vec!["bond".into(), "lacp".into()], ..Marks::default() };
+        let tagged = Marks {
+            tags: vec!["bond".into(), "lacp".into()],
+            ..Marks::default()
+        };
         let (r, _fake) = marked(cx, &[(BOND, tagged)]);
         let (live, waiting) = search(&r, cx, "lacp");
         for event in batch(&[(BOND, 4)], &[BOND]) {
@@ -1089,7 +1113,10 @@ mod in_comments {
         live.try_send(finished(1)).expect("open");
         cx.foreground_executor().block_test(waiting);
         settle(cx, |cx| r.lines(cx).len() == 3);
-        assert_eq!(r.lines(cx), ["# In comments (1)", "bond0.conf", "  tags: bond, lacp"].map(String::from));
+        assert_eq!(
+            r.lines(cx),
+            ["# In comments (1)", "bond0.conf", "  tags: bond, lacp"].map(String::from)
+        );
     }
 
     #[gpui_kit::test]
@@ -1108,7 +1135,12 @@ mod in_comments {
         }
         live.try_send(finished(2)).expect("open");
         cx.foreground_executor().block_test(waiting);
-        let id = r.disk.inside_searches().last().map(|(_, request)| request.id.clone()).expect("a content search");
+        let id = r
+            .disk
+            .inside_searches()
+            .last()
+            .map(|(_, request)| request.id.clone())
+            .expect("a content search");
         let heard = inside_event(
             &id,
             glint_core::TextSaid::Matches(vec![inside_match("C:\\ops\\run.sh", "start lacp\n", 3, 6, 10)]),
@@ -1132,7 +1164,9 @@ mod in_comments {
     }
 
     #[gpui_kit::test]
-    fn the_row_has_no_line_until_its_marks_are_read_and_none_when_they_no_longer_hold_the_word(cx: &mut TestAppContext) {
+    fn the_row_has_no_line_until_its_marks_are_read_and_none_when_they_no_longer_hold_the_word(
+        cx: &mut TestAppContext,
+    ) {
         let _guard = testing::lock();
         let (r, fake) = marked(cx, &[(BOND, comment("LACP rate fast"))]);
         fake.open.store(false, Ordering::SeqCst);
@@ -1144,7 +1178,11 @@ mod in_comments {
         cx.foreground_executor().block_test(waiting);
         settle(cx, |_| !fake.calls().is_empty());
         idle(cx);
-        assert_eq!(r.lines(cx), ["# In comments (1)", "bond0.conf"].map(String::from), "no line, no placeholder");
+        assert_eq!(
+            r.lines(cx),
+            ["# In comments (1)", "bond0.conf"].map(String::from),
+            "no line, no placeholder"
+        );
         fake.open.store(true, Ordering::SeqCst);
         settle(cx, |cx| r.lines(cx).len() == 3);
         assert_eq!(r.lines(cx)[2], "  LACP rate fast");
@@ -1168,7 +1206,8 @@ mod in_comments {
         let (r, fake) = marked(cx, &[(BOND, comment("LACP")), (NOTES, comment("LACP again"))]);
         // No hit flagged: nothing is read.
         let (live, waiting) = search(&r, cx, "lacp");
-        live.try_send(Found::Entries(vec![file("C:\\ops", "lacp-notes.txt", 1, 1)])).expect("open");
+        live.try_send(Found::Entries(vec![file("C:\\ops", "lacp-notes.txt", 1, 1)]))
+            .expect("open");
         live.try_send(finished(1)).expect("open");
         cx.foreground_executor().block_test(waiting);
         idle(cx);
@@ -1189,7 +1228,14 @@ mod in_comments {
         settle(cx, |_| fake.calls().len() == 2);
         assert_eq!(fake.calls(), [vec![BOND.to_string()], vec![NOTES.to_string()]]);
         let here = std::thread::current().id();
-        assert!(fake.reads.lock().expect("lock").iter().all(|(_, thread)| *thread != here), "never the UI thread");
+        assert!(
+            fake.reads
+                .lock()
+                .expect("lock")
+                .iter()
+                .all(|(_, thread)| *thread != here),
+            "never the UI thread"
+        );
     }
 
     #[gpui_kit::test]
@@ -1206,8 +1252,16 @@ mod in_comments {
         r.explorer.update(cx, |e, cx| e.set_group(GroupBy::Type, cx));
         cx.run_until_parked();
         let lines = r.lines(cx);
-        assert!(lines.iter().all(|line| !line.starts_with("# Names") && !line.starts_with("# In comments")), "{lines:?}");
-        let at = lines.iter().position(|line| line == "bond0.conf").expect("the file is a row");
+        assert!(
+            lines
+                .iter()
+                .all(|line| !line.starts_with("# Names") && !line.starts_with("# In comments")),
+            "{lines:?}"
+        );
+        let at = lines
+            .iter()
+            .position(|line| line == "bond0.conf")
+            .expect("the file is a row");
         assert_eq!(lines[at + 1], "  LACP rate fast");
     }
 
@@ -1215,7 +1269,10 @@ mod in_comments {
     fn a_comment_in_arabic_matches_and_its_line_is_shown(cx: &mut TestAppContext) {
         let _guard = testing::lock();
         testing::set_rtl(true);
-        let (r, _fake) = marked(cx, &[(BOND, comment("إعداد الشبكة\nتجميع الروابط بالبروتوكول lacp\nنهاية"))]);
+        let (r, _fake) = marked(
+            cx,
+            &[(BOND, comment("إعداد الشبكة\nتجميع الروابط بالبروتوكول lacp\nنهاية"))],
+        );
         let (live, waiting) = search(&r, cx, "الروابط");
         for event in batch(&[(BOND, 2)], &[BOND]) {
             live.try_send(event).expect("open");
@@ -1223,7 +1280,10 @@ mod in_comments {
         live.try_send(finished(1)).expect("open");
         cx.foreground_executor().block_test(waiting);
         settle(cx, |cx| r.lines(cx).len() == 3);
-        assert_eq!(r.lines(cx), ["# In comments (1)", "bond0.conf", "  تجميع الروابط بالبروتوكول lacp"].map(String::from));
+        assert_eq!(
+            r.lines(cx),
+            ["# In comments (1)", "bond0.conf", "  تجميع الروابط بالبروتوكول lacp"].map(String::from)
+        );
         testing::set_rtl(false);
     }
 }

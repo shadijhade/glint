@@ -83,16 +83,16 @@ pub mod sources;
 /// SQLite databases: their tables and SQL (SqlitePreview in FilePreview.tsx).
 pub mod sqlite;
 pub mod states;
-/// What Word documents read their zip and XML with.
-pub mod zipxml;
 #[cfg(test)]
 mod tests;
+/// What Word documents read their zip and XML with.
+pub mod zipxml;
 
-pub use choose::{choose, effective_view, views, Body, Fallback, View};
-pub use frame::{chosen, Chosen, EntryEvent, EntryView, Place};
-pub use pane::{resolve, should_show, toggle as toggle_pane, Many, PreviewPane, Shown, Summary};
+pub use choose::{Body, Fallback, View, choose, effective_view, views};
+pub use frame::{Chosen, EntryEvent, EntryView, Place, chosen};
+pub use pane::{Many, PreviewPane, Shown, Summary, resolve, should_show, toggle as toggle_pane};
 pub use shell::{cover, uncover};
-pub use sources::{init_with, sources, Native, Sources};
+pub use sources::{Native, Sources, init_with, sources};
 
 /// A line of a file to show in its preview: a search's matching line that was pressed in the list. The text
 /// previewer showing that file scrolls to the line and selects it, once.

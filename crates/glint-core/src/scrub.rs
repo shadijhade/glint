@@ -20,12 +20,12 @@ pub async fn video_frames(path: String, count: u32, width: u32) -> Result<VideoF
 
 #[cfg(windows)]
 fn frames(path: &str, count: u32, width: u32) -> Result<VideoFrames, String> {
-    use windows::core::{GUID, PCWSTR};
     use windows::Win32::Media::MediaFoundation::*;
+    use windows::core::{GUID, PCWSTR};
     // Looked up, not linked (mfapi.rs): Windows' N editions have no Media Foundation.
     use crate::mfapi::{MFCreateAttributes, MFCreateMediaType, MFCreateSourceReaderFromURL, MFShutdown, MFStartup};
     use windows::Win32::System::Com::StructuredStorage::PROPVARIANT;
-    use windows::Win32::System::Com::{CoInitializeEx, CoUninitialize, COINIT_MULTITHREADED};
+    use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx, CoUninitialize};
 
     let failed = |what: &'static str| move |e: windows::core::Error| format!("{what}: {}", e.message());
     unsafe {
@@ -269,10 +269,10 @@ pub async fn frame_bgra_at(path: String, at_seconds: f64, max_width: u32) -> Res
 #[cfg(windows)]
 fn frame_at_sync(path: &str, at_seconds: f64, max_width: u32) -> Result<(u32, u32, Vec<u8>), String> {
     use crate::mfapi::{MFCreateAttributes, MFCreateMediaType, MFCreateSourceReaderFromURL, MFShutdown, MFStartup};
-    use windows::core::{GUID, PCWSTR};
     use windows::Win32::Media::MediaFoundation::*;
     use windows::Win32::System::Com::StructuredStorage::PROPVARIANT;
-    use windows::Win32::System::Com::{CoInitializeEx, CoUninitialize, COINIT_MULTITHREADED};
+    use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx, CoUninitialize};
+    use windows::core::{GUID, PCWSTR};
 
     let wide: Vec<u16> = path.encode_utf16().chain(Some(0)).collect();
     // SAFETY: COM & dynamically loaded MF APIs are initialized on this worker thread and torn down before return.
@@ -383,7 +383,7 @@ pub async fn copy_frame_to_clipboard(window: crate::host::Window, path: String, 
 fn copy_frame_sync(owner: isize, path: &str, at_seconds: f64) -> Result<(), String> {
     use windows::Win32::Foundation::{GlobalFree, HANDLE, HGLOBAL, HWND};
     use windows::Win32::System::DataExchange::{CloseClipboard, EmptyClipboard, OpenClipboard, SetClipboardData};
-    use windows::Win32::System::Memory::{GlobalAlloc, GlobalLock, GlobalUnlock, GMEM_MOVEABLE};
+    use windows::Win32::System::Memory::{GMEM_MOVEABLE, GlobalAlloc, GlobalLock, GlobalUnlock};
     use windows::Win32::System::Ole::CF_DIB;
 
     let (w, h, bgra) = frame_at_sync(path, at_seconds, 0)?;

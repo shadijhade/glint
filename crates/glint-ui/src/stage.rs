@@ -680,7 +680,7 @@ impl Notches {
 /// The step from `above` toward `below`: the folder in `above` that `below` is, or is in. None unless `below`
 /// is under `above` (This PC is above every drive and share).
 pub fn step_toward(above: &str, below: &str) -> Option<String> {
-    use glint_model::paths::{parent_path, same_path, THIS_PC};
+    use glint_model::paths::{THIS_PC, parent_path, same_path};
     if below == THIS_PC || same_path(above, below) {
         return None;
     }

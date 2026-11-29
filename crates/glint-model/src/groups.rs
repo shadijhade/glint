@@ -13,8 +13,8 @@ use std::collections::HashMap;
 use chrono::{Datelike, Local, TimeZone};
 
 use crate::entries::{FileEntry, GitMark, MarkReads};
-use crate::file_types::{kind_of, type_label, TYPE_GROUPS};
-use crate::marks::{shown, Marks};
+use crate::file_types::{TYPE_GROUPS, kind_of, type_label};
+use crate::marks::{Marks, shown};
 
 /// What a folder's (or a search's) items are grouped by, as File Explorer's Group by: headers over the rows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
@@ -589,7 +589,7 @@ pub fn group_order_marked<E: std::borrow::Borrow<FileEntry>>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::entries::{with_details, RawEntry};
+    use crate::entries::{RawEntry, with_details};
 
     const HOUR: i64 = 3_600_000;
 
@@ -707,7 +707,15 @@ mod tests {
         let labels: Vec<&str> = GROUP_BYS.iter().map(|g| g.label).collect();
         assert_eq!(
             labels,
-            vec!["Nothing", "Kind", "Date modified", "Size", "Type", "Git status", "Label"]
+            vec![
+                "Nothing",
+                "Kind",
+                "Date modified",
+                "Size",
+                "Type",
+                "Git status",
+                "Label"
+            ]
         );
         assert_eq!(GROUP_BYS[0].by, GroupBy::None);
         assert_eq!(GROUP_BYS[5].by, GroupBy::Git);
@@ -891,7 +899,15 @@ mod tests {
         let map = rows
             .iter()
             .filter_map(|(n, l)| {
-                l.map(|l| (n.to_string(), Marks { label: Some(l.to_string()), ..Marks::default() }))
+                l.map(|l| {
+                    (
+                        n.to_string(),
+                        Marks {
+                            label: Some(l.to_string()),
+                            ..Marks::default()
+                        },
+                    )
+                })
             })
             .collect();
         (list, map)
@@ -913,10 +929,22 @@ mod tests {
             ("unread", None),
         ]);
         let of = |e: &FileEntry| map.get(&e.name);
-        let reads = MarkReads { of: &of, labels: &labels };
+        let reads = MarkReads {
+            of: &of,
+            labels: &labels,
+        };
         let g = group_order_marked(&rows, GroupBy::Label, now(), None, None, Some(reads));
         let heads: Vec<(&str, usize)> = g.headers.iter().map(|h| (h.label.as_str(), h.count)).collect();
-        assert_eq!(heads, [("Important", 2), ("Blue", 2), ("Alpha", 1), ("Zeta", 1), ("No label", 2)]);
+        assert_eq!(
+            heads,
+            [
+                ("Important", 2),
+                ("Blue", 2),
+                ("Alpha", 1),
+                ("Zeta", 1),
+                ("No label", 2)
+            ]
+        );
         assert_eq!(g.order, [2, 6, 0, 5, 4, 1, 3, 7]);
     }
 
@@ -926,10 +954,21 @@ mod tests {
         let g = group_order(&rows, GroupBy::Label, now(), None, None);
         assert_eq!(g.headers.len(), 1);
         assert_eq!(g.headers[0].label, "");
-        for by in [GroupBy::None, GroupBy::Kind, GroupBy::Type, GroupBy::Date, GroupBy::Size, GroupBy::Git, GroupBy::Label] {
+        for by in [
+            GroupBy::None,
+            GroupBy::Kind,
+            GroupBy::Type,
+            GroupBy::Date,
+            GroupBy::Size,
+            GroupBy::Git,
+            GroupBy::Label,
+        ] {
             let a = group_order(&rows, by, now(), None, None);
             let b = group_order_marked(&rows, by, now(), None, None, None);
-            assert_eq!((a.order, a.lines, a.line_of, a.headers), (b.order, b.lines, b.line_of, b.headers));
+            assert_eq!(
+                (a.order, a.lines, a.line_of, a.headers),
+                (b.order, b.lines, b.line_of, b.headers)
+            );
         }
     }
 }

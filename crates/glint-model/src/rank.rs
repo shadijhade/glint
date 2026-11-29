@@ -241,9 +241,14 @@ pub fn fuzzy_score(query: &str, text: &str, tight: bool) -> Option<f64> {
         } else {
             let limit = 3 * q.len() + 2;
             let mut pos = 0;
-            while let Some(rel) = orig.get(pos..).and_then(|s| s.iter().position(|b| b.to_ascii_lowercase() == head)) {
+            while let Some(rel) = orig
+                .get(pos..)
+                .and_then(|s| s.iter().position(|b| b.to_ascii_lowercase() == head))
+            {
                 let start = pos + rel;
-                let Some((score, end)) = run_score_ascii(orig, q, start) else { break };
+                let Some((score, end)) = run_score_ascii(orig, q, start) else {
+                    break;
+                };
                 if end - start <= limit && best.is_none_or(|b| score > b) {
                     best = Some(score);
                 }
@@ -268,7 +273,9 @@ pub fn fuzzy_score(query: &str, text: &str, tight: bool) -> Option<f64> {
         let limit = 3 * q.iter().map(|c| c.len_utf16()).sum::<usize>() + 2;
         let mut next = folded.index_of(head, 0);
         while let Some(start) = next {
-            let Some((score, end)) = run_score(&folded, &q, start) else { break };
+            let Some((score, end)) = run_score(&folded, &q, start) else {
+                break;
+            };
             if end - start <= limit && best.is_none_or(|b| score > b) {
                 best = Some(score);
             }

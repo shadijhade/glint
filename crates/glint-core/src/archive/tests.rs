@@ -1,8 +1,8 @@
 use super::*;
 use codec::Codec;
-use tree::{ENCRYPTED, IN_ARCHIVE, UNREADABLE};
 use std::fs;
 use std::io::Write;
+use tree::{ENCRYPTED, IN_ARCHIVE, UNREADABLE};
 use zip::write::SimpleFileOptions;
 
 /// A tar of `files` (a name ending in "/" is a folder), as GNU tar writes one: long names too.
@@ -64,7 +64,9 @@ fn text(path: &Path) -> String {
 /// Writes a zip of `files` (a name ending in "/" is a folder).
 fn write_zip(path: &Path, files: &[(&str, &[u8])], method: zip::CompressionMethod) {
     let mut zip = zip::ZipWriter::new(fs::File::create(path).unwrap());
-    let options = SimpleFileOptions::default().compression_method(method).last_modified_time(zip::DateTime::from_date_and_time(2024, 6, 1, 12, 30, 0).unwrap());
+    let options = SimpleFileOptions::default()
+        .compression_method(method)
+        .last_modified_time(zip::DateTime::from_date_and_time(2024, 6, 1, 12, 30, 0).unwrap());
     for (name, data) in files {
         if name.ends_with('/') {
             zip.add_directory(*name, options).unwrap();
@@ -89,7 +91,13 @@ struct Decoded {
 }
 
 fn decode(listing: &crate::fsx::Listing) -> Decoded {
-    let crate::fsx::Listing::Folder { path, entries, archive: Some(archive), .. } = listing else {
+    let crate::fsx::Listing::Folder {
+        path,
+        entries,
+        archive: Some(archive),
+        ..
+    } = listing
+    else {
         panic!("a folder in an archive: {listing:?}");
     };
     Decoded {
@@ -98,7 +106,10 @@ fn decode(listing: &crate::fsx::Listing) -> Decoded {
         outer: archive.outer.clone(),
         entries: archive.entries,
         cached: archive.cached,
-        items: entries.iter().map(|e| (e.name.clone(), e.dir, e.size, e.attrs)).collect(),
+        items: entries
+            .iter()
+            .map(|e| (e.name.clone(), e.dir, e.size, e.attrs))
+            .collect(),
     }
 }
 
@@ -121,7 +132,11 @@ fn stage_all(paths: &[String]) -> Result<Staged, Failure> {
 }
 
 fn fixture(name: &str, dir: &Path) -> String {
-    let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("src").join("archive").join("fixtures").join(name);
+    let source = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("src")
+        .join("archive")
+        .join("fixtures")
+        .join(name);
     let dest = dir.join(name);
     fs::copy(source, &dest).unwrap();
     text(&dest)
@@ -135,7 +150,13 @@ fn finds_where_a_path_goes_into_an_archive() {
     // A folder named like an archive is a folder.
     fs::create_dir_all(dir.join("folder.zip").join("inner")).unwrap();
     let z = text(&zip);
-    let at = |outer: &str, inner: &str| Some(Located { outer: outer.into(), inner: inner.into(), format: Format::Zip });
+    let at = |outer: &str, inner: &str| {
+        Some(Located {
+            outer: outer.into(),
+            inner: inner.into(),
+            format: Format::Zip,
+        })
+    };
     assert_eq!(locate(&z), at(&z, ""));
     assert_eq!(locate(&format!("{z}\\2024\\summer\\")), at(&z, "2024\\summer"));
     assert_eq!(locate(&format!("{z}/2024/x.jpg")), at(&z, "2024\\x.jpg"));
@@ -152,7 +173,14 @@ fn opens_zips_by_other_names_on_request_and_by_their_bytes() {
     let dir = scratch("claims");
     // A .docx is a zip: Enter opens it in Word, but a path into it goes into it.
     let docx = dir.join("report.docx");
-    write_zip(&docx, &[("word/document.xml", b"<w:document/>"), ("[Content_Types].xml", b"<Types/>")], zip::CompressionMethod::Deflated);
+    write_zip(
+        &docx,
+        &[
+            ("word/document.xml", b"<w:document/>"),
+            ("[Content_Types].xml", b"<Types/>"),
+        ],
+        zip::CompressionMethod::Deflated,
+    );
     let d = text(&docx);
     assert!(!is_archive_name(&d) && Format::claimed("report.DOCX") == Some((Format::Zip, read::Claim::OnRequest)));
     assert_eq!(names(&listing(&d)), ["word", "[Content_Types].xml"]);
@@ -163,7 +191,10 @@ fn opens_zips_by_other_names_on_request_and_by_their_bytes() {
     let b = text(&bin);
     assert_eq!(locate(&format!("{b}\\inside.txt")), None, "not before it's sniffed");
     assert!(sniff(&format!("{b}\\inside.txt")));
-    assert_eq!(locate(&format!("{b}\\inside.txt")).map(|l| (l.inner, l.format)), Some(("inside.txt".into(), Format::Zip)));
+    assert_eq!(
+        locate(&format!("{b}\\inside.txt")).map(|l| (l.inner, l.format)),
+        Some(("inside.txt".into(), Format::Zip))
+    );
     assert_eq!(names(&listing(&b)), ["inside.txt"]);
     // Nothing else is sniffed into an archive: a text file, a folder, a missing path.
     fs::write(dir.join("notes.txt"), "PK? no").unwrap();
@@ -199,7 +230,10 @@ fn lists_a_zip_like_a_folder() {
     let z = text(&zip);
     let top = listing(&z);
     assert_eq!(names(&top), ["docs", "empty", "photos", "é😀", "top.bin"]);
-    assert_eq!((top.path.as_str(), top.archive.as_str(), top.outer.as_str(), top.entries), (z.as_str(), z.as_str(), z.as_str(), 11));
+    assert_eq!(
+        (top.path.as_str(), top.archive.as_str(), top.outer.as_str(), top.entries),
+        (z.as_str(), z.as_str(), z.as_str(), 11)
+    );
     // Folders carry their totals; everything is marked as being in an archive.
     assert_eq!(top.items.iter().map(|i| i.2).collect::<Vec<_>>(), [5, 0, 500, 10, 7]);
     assert!(top.items.iter().all(|i| i.3 & IN_ARCHIVE != 0));
@@ -208,7 +242,10 @@ fn lists_a_zip_like_a_folder() {
     assert!(summer.cached, "read once, then from memory");
     assert_eq!(names(&listing(&format!("{z}\\é😀"))), ["日本.txt"]);
     assert!(list(&format!("{z}\\nothing"), Instant::now()).unwrap().is_err());
-    assert!(list(&format!("{z}\\top.bin"), Instant::now()).unwrap().is_err(), "a file isn't a folder");
+    assert!(
+        list(&format!("{z}\\top.bin"), Instant::now()).unwrap().is_err(),
+        "a file isn't a folder"
+    );
     assert!(resolve(&format!("{z}\\photos")).unwrap().unwrap().dir);
     assert!(!resolve(&format!("{z}\\top.bin")).unwrap().unwrap().dir);
     assert!(resolve(&z).unwrap().unwrap().dir);
@@ -225,9 +262,17 @@ fn lists_a_zip_like_a_folder() {
 fn opens_archives_inside_archives() {
     let dir = scratch("nested");
     let inner = dir.join("inner.zip");
-    write_zip(&inner, &[("deep/x.txt", b"deep inside")], zip::CompressionMethod::Deflated);
+    write_zip(
+        &inner,
+        &[("deep/x.txt", b"deep inside")],
+        zip::CompressionMethod::Deflated,
+    );
     let outer = dir.join("outer.zip");
-    write_zip(&outer, &[("folder/inner.zip", &fs::read(&inner).unwrap())], zip::CompressionMethod::Stored);
+    write_zip(
+        &outer,
+        &[("folder/inner.zip", &fs::read(&inner).unwrap())],
+        zip::CompressionMethod::Stored,
+    );
     let o = text(&outer);
     let at = format!("{o}\\folder\\inner.zip");
     let root = listing(&at);
@@ -244,21 +289,41 @@ fn opens_archives_inside_archives() {
 fn extracts_one_file_for_previews_once() {
     let dir = scratch("copy");
     let zip = dir.join("a.zip");
-    write_zip(&zip, &[("sub/note.txt", b"a note"), ("big.bin", &[0; 1000])], zip::CompressionMethod::Deflated);
+    write_zip(
+        &zip,
+        &[("sub/note.txt", b"a note"), ("big.bin", &[0; 1000])],
+        zip::CompressionMethod::Deflated,
+    );
     let z = text(&zip);
     let first = copy(&format!("{z}\\sub\\note.txt"), Purpose::Preview).unwrap();
     assert_eq!(fs::read_to_string(&first).unwrap(), "a note");
     assert_eq!(first.file_name().unwrap(), "note.txt");
-    assert!(fs::metadata(&first).unwrap().permissions().readonly(), "changes can't go back into the archive");
+    assert!(
+        fs::metadata(&first).unwrap().permissions().readonly(),
+        "changes can't go back into the archive"
+    );
     let modified = fs::metadata(&first).unwrap().modified().unwrap();
     assert!(modified > std::time::UNIX_EPOCH + Duration::from_secs(1_700_000_000));
-    assert_eq!(copy(&format!("{z}\\SUB\\note.txt"), Purpose::Thumbnail).unwrap(), first, "made once");
-    assert!(matches!(copy(&format!("{z}\\sub"), Purpose::Preview), Err(Failure::NotAFolder)));
+    assert_eq!(
+        copy(&format!("{z}\\SUB\\note.txt"), Purpose::Thumbnail).unwrap(),
+        first,
+        "made once"
+    );
+    assert!(matches!(
+        copy(&format!("{z}\\sub"), Purpose::Preview),
+        Err(Failure::NotAFolder)
+    ));
     let (start, more) = read_prefix(&format!("{z}\\big.bin"), 10).unwrap().unwrap();
     assert_eq!((start.len(), more), (10, true));
-    assert_eq!(read_prefix(&format!("{z}\\sub\\note.txt"), 1024).unwrap().unwrap(), (b"a note".to_vec(), false));
+    assert_eq!(
+        read_prefix(&format!("{z}\\sub\\note.txt"), 1024).unwrap().unwrap(),
+        (b"a note".to_vec(), false)
+    );
     assert!(read_prefix(&z, 10).is_none(), "the archive itself is a file on disk");
-    assert_eq!(thumbnail_source(&format!("{z}\\sub\\note.txt")).unwrap().unwrap(), text(&first));
+    assert_eq!(
+        thumbnail_source(&format!("{z}\\sub\\note.txt")).unwrap().unwrap(),
+        text(&first)
+    );
     assert!(thumbnail_source(&z).is_none());
 }
 
@@ -266,21 +331,42 @@ fn extracts_one_file_for_previews_once() {
 fn copies_a_selection_out_with_its_folders() {
     let dir = scratch("stage");
     let zip = dir.join("a.zip");
-    write_zip(&zip, &[("docs/a.txt", b"A"), ("docs/sub/b.txt", b"BB"), ("docs/empty/", b""), ("c.txt", b"CCC"), ("other/c.txt", b"other")], zip::CompressionMethod::Deflated);
+    write_zip(
+        &zip,
+        &[
+            ("docs/a.txt", b"A"),
+            ("docs/sub/b.txt", b"BB"),
+            ("docs/empty/", b""),
+            ("c.txt", b"CCC"),
+            ("other/c.txt", b"other"),
+        ],
+        zip::CompressionMethod::Deflated,
+    );
     let z = text(&zip);
-    let staged = stage_all(&[format!("{z}\\docs"), format!("{z}\\c.txt"), format!("{z}\\other\\c.txt")]).unwrap();
+    let staged = stage_all(&[
+        format!("{z}\\docs"),
+        format!("{z}\\c.txt"),
+        format!("{z}\\other\\c.txt"),
+    ])
+    .unwrap();
     let folder = PathBuf::from(&staged.folder);
     assert!(extract::is_ours(&folder));
     assert_eq!(staged.paths.len(), 3);
     assert_eq!(fs::read_to_string(folder.join("docs").join("a.txt")).unwrap(), "A");
-    assert_eq!(fs::read_to_string(folder.join("docs").join("sub").join("b.txt")).unwrap(), "BB");
+    assert_eq!(
+        fs::read_to_string(folder.join("docs").join("sub").join("b.txt")).unwrap(),
+        "BB"
+    );
     assert!(folder.join("docs").join("empty").is_dir());
     assert_eq!(fs::read_to_string(folder.join("c.txt")).unwrap(), "CCC");
     // Two of the same name each keep theirs.
     assert_eq!(fs::read_to_string(&staged.paths[2]).unwrap(), "other");
     assert!(staged.skipped.is_empty());
     assert_eq!(staged.bytes, 11);
-    assert!(!fs::metadata(folder.join("c.txt")).unwrap().permissions().readonly(), "copies out are ordinary files");
+    assert!(
+        !fs::metadata(folder.join("c.txt")).unwrap().permissions().readonly(),
+        "copies out are ordinary files"
+    );
     extract::remove_tree(&folder);
     assert!(!folder.exists());
 }
@@ -289,7 +375,18 @@ fn copies_a_selection_out_with_its_folders() {
 fn keeps_every_entry_inside_where_it_is_extracted() {
     let dir = scratch("slip");
     let zip = dir.join("evil.zip");
-    write_zip(&zip, &[("../../evil.txt", b"1"), ("/abs/evil2.txt", b"2"), ("C:\\Windows\\evil3.txt", b"3"), ("a/../../evil4.txt", b"4"), ("con.txt", b"5"), ("what?.txt", b"6")], zip::CompressionMethod::Stored);
+    write_zip(
+        &zip,
+        &[
+            ("../../evil.txt", b"1"),
+            ("/abs/evil2.txt", b"2"),
+            ("C:\\Windows\\evil3.txt", b"3"),
+            ("a/../../evil4.txt", b"4"),
+            ("con.txt", b"5"),
+            ("what?.txt", b"6"),
+        ],
+        zip::CompressionMethod::Stored,
+    );
     let z = text(&zip);
     let top = listing(&z);
     assert_eq!(names(&top), ["a", "abs", "C_", "_con.txt", "evil.txt", "what_.txt"]);
@@ -353,14 +450,28 @@ fn refuses_zip_bombs() {
     let dir = scratch("bomb");
     // An entry claiming to unpack a thousand times over, to a gigabyte.
     let ratio = dir.join("ratio.zip");
-    write_zip(&ratio, &[("zeros.bin", &[0; 100_000]), ("fine.txt", b"fine")], zip::CompressionMethod::Deflated);
+    write_zip(
+        &ratio,
+        &[("zeros.bin", &[0; 100_000]), ("fine.txt", b"fine")],
+        zip::CompressionMethod::Deflated,
+    );
     patch_zip(&ratio, "zeros.bin", None, Some(1 << 30));
     let r = text(&ratio);
-    assert!(matches!(copy(&format!("{r}\\zeros.bin"), Purpose::Open), Err(Failure::Bomb(_))));
+    assert!(matches!(
+        copy(&format!("{r}\\zeros.bin"), Purpose::Open),
+        Err(Failure::Bomb(_))
+    ));
     let staged = stage_all(&[format!("{r}\\zeros.bin"), format!("{r}\\fine.txt")]).unwrap();
     assert_eq!(staged.skipped.len(), 1);
-    assert!(staged.skipped[0].reason.contains("zip bomb"), "{}", staged.skipped[0].reason);
-    assert_eq!((count_text(17_543_859), count_text(999), count_text(1000)), ("17,543,859".into(), "999".into(), "1,000".into()));
+    assert!(
+        staged.skipped[0].reason.contains("zip bomb"),
+        "{}",
+        staged.skipped[0].reason
+    );
+    assert_eq!(
+        (count_text(17_543_859), count_text(999), count_text(1000)),
+        ("17,543,859".into(), "999".into(), "1,000".into())
+    );
     assert_eq!(staged.paths.len(), 1);
     // Many entries sharing one compressed stream: the overlapping kind of bomb.
     let overlap = dir.join("overlap.zip");
@@ -375,7 +486,10 @@ fn refuses_zip_bombs() {
     }
     let o = text(&overlap);
     assert_eq!(listing(&o).items.len(), 21, "it still lists");
-    assert!(matches!(copy(&format!("{o}\\copy3.bin"), Purpose::Preview), Err(Failure::Bomb(_))));
+    assert!(matches!(
+        copy(&format!("{o}\\copy3.bin"), Purpose::Preview),
+        Err(Failure::Bomb(_))
+    ));
     assert!(stage_all(&[format!("{o}\\a.bin")]).is_err());
     // An entry that holds more than it says: it's cut off where it said it ends, and fails.
     let lying = dir.join("lying.zip");
@@ -389,14 +503,21 @@ fn refuses_zip_bombs() {
 fn names_what_it_cannot_read() {
     let dir = scratch("unreadable");
     let zip = dir.join("mp3.zip");
-    write_zip(&zip, &[("song.bin", b"pretend mp3"), ("ok.txt", b"ok")], zip::CompressionMethod::Stored);
+    write_zip(
+        &zip,
+        &[("song.bin", b"pretend mp3"), ("ok.txt", b"ok")],
+        zip::CompressionMethod::Stored,
+    );
     patch_zip(&zip, "song.bin", Some(94), None);
     let z = text(&zip);
     let top = listing(&z);
     assert!(top.items.iter().find(|i| i.0 == "song.bin").unwrap().3 & UNREADABLE != 0);
     let error = copy(&format!("{z}\\song.bin"), Purpose::Preview).unwrap_err().message();
     assert!(error.contains("MP3"), "{error}");
-    assert_eq!(fs::read_to_string(copy(&format!("{z}\\ok.txt"), Purpose::Preview).unwrap()).unwrap(), "ok");
+    assert_eq!(
+        fs::read_to_string(copy(&format!("{z}\\ok.txt"), Purpose::Preview).unwrap()).unwrap(),
+        "ok"
+    );
 }
 
 #[test]
@@ -404,35 +525,78 @@ fn reads_tars_with_every_codec() {
     let dir = scratch("tars");
     let folder = "very-long-folder-name".repeat(8);
     let long = format!("{folder}/deep.txt");
-    let files: &[(&str, &[u8])] = &[("docs/", b""), ("docs/readme.txt", b"hello tar"), ("photos/a.jpg", &[7; 3000]), (&long, b"deep"), ("top.bin", &[1; 1500])];
+    let files: &[(&str, &[u8])] = &[
+        ("docs/", b""),
+        ("docs/readme.txt", b"hello tar"),
+        ("photos/a.jpg", &[7; 3000]),
+        (&long, b"deep"),
+        ("top.bin", &[1; 1500]),
+    ];
     let tar = write_tar(files);
     for codec in Codec::ALL {
-        let name = if codec == Codec::Plain { "photos.tar".to_string() } else { format!("photos.tar.{}", codec.ext()) };
+        let name = if codec == Codec::Plain {
+            "photos.tar".to_string()
+        } else {
+            format!("photos.tar.{}", codec.ext())
+        };
         let path = dir.join(&name);
         fs::write(&path, compressed(&tar, codec)).unwrap();
         let p = text(&path);
         let top = listing(&p);
         assert_eq!(names(&top), ["docs", "photos", folder.as_str(), "top.bin"], "{name}");
-        assert_eq!(top.items.iter().map(|i| i.2).collect::<Vec<_>>(), [9, 3000, 4, 1500], "{name}: folder totals");
-        assert_eq!(names(&listing(&format!("{p}\\{folder}"))), ["deep.txt"], "{name}: a GNU long name");
-        assert_eq!(fs::read(copy(&format!("{p}\\docs\\readme.txt"), Purpose::Preview).unwrap()).unwrap(), b"hello tar", "{name}");
-        assert_eq!(read_prefix(&format!("{p}\\docs\\readme.txt"), 5).unwrap().unwrap().0, b"hello", "{name}");
+        assert_eq!(
+            top.items.iter().map(|i| i.2).collect::<Vec<_>>(),
+            [9, 3000, 4, 1500],
+            "{name}: folder totals"
+        );
+        assert_eq!(
+            names(&listing(&format!("{p}\\{folder}"))),
+            ["deep.txt"],
+            "{name}: a GNU long name"
+        );
+        assert_eq!(
+            fs::read(copy(&format!("{p}\\docs\\readme.txt"), Purpose::Preview).unwrap()).unwrap(),
+            b"hello tar",
+            "{name}"
+        );
+        assert_eq!(
+            read_prefix(&format!("{p}\\docs\\readme.txt"), 5).unwrap().unwrap().0,
+            b"hello",
+            "{name}"
+        );
         // A selection from across the stream, in one pass.
         let staged = stage_all(&[format!("{p}\\photos"), format!("{p}\\top.bin")]).unwrap();
         assert!(staged.skipped.is_empty(), "{name}: {:?}", staged.skipped);
         assert_eq!(fs::read(Path::new(&staged.paths[1])).unwrap(), [1; 1500], "{name}");
-        assert_eq!(fs::read(Path::new(&staged.paths[0]).join("a.jpg")).unwrap(), [7; 3000], "{name}");
+        assert_eq!(
+            fs::read(Path::new(&staged.paths[0]).join("a.jpg")).unwrap(),
+            [7; 3000],
+            "{name}"
+        );
         extract::remove_tree(Path::new(&staged.folder));
         let label = spot(&p).unwrap().unwrap().archive.format.label();
-        assert_eq!(label, if codec == Codec::Plain { "tar".to_string() } else { format!("tar.{}", codec.ext()) });
+        assert_eq!(
+            label,
+            if codec == Codec::Plain {
+                "tar".to_string()
+            } else {
+                format!("tar.{}", codec.ext())
+            }
+        );
     }
     // What a file is comes from its bytes: a tar.gz called .gz is a tar, a plain tar called .tar.gz too.
     let renamed = dir.join("backup.gz");
     fs::write(&renamed, compressed(&tar, Codec::Gz)).unwrap();
-    assert_eq!(names(&listing(&text(&renamed))), ["docs", "photos", folder.as_str(), "top.bin"]);
+    assert_eq!(
+        names(&listing(&text(&renamed))),
+        ["docs", "photos", folder.as_str(), "top.bin"]
+    );
     let plain = dir.join("plain.tar.gz");
     fs::write(&plain, &tar).unwrap();
-    assert_eq!(spot(&text(&plain)).unwrap().unwrap().archive.format, Format::Tar(Codec::Plain));
+    assert_eq!(
+        spot(&text(&plain)).unwrap().unwrap().archive.format,
+        Format::Tar(Codec::Plain)
+    );
 }
 
 #[test]
@@ -443,7 +607,10 @@ fn serves_links_in_tars() {
     header.set_size(5);
     header.set_mode(0o644);
     builder.append_data(&mut header, "a.txt", &b"hello"[..]).unwrap();
-    for (kind, name) in [(::tar::EntryType::Link, "hard.txt"), (::tar::EntryType::Symlink, "soft.txt")] {
+    for (kind, name) in [
+        (::tar::EntryType::Link, "hard.txt"),
+        (::tar::EntryType::Symlink, "soft.txt"),
+    ] {
         let mut link = ::tar::Header::new_gnu();
         link.set_entry_type(kind);
         link.set_size(0);
@@ -454,9 +621,17 @@ fn serves_links_in_tars() {
     let p = text(&path);
     // A hard link reads its target's bytes (in a second pass, as they were passed already); a
     // symlink is a small file holding where it points.
-    let staged = stage_all(&[format!("{p}\\a.txt"), format!("{p}\\hard.txt"), format!("{p}\\soft.txt")]).unwrap();
+    let staged = stage_all(&[
+        format!("{p}\\a.txt"),
+        format!("{p}\\hard.txt"),
+        format!("{p}\\soft.txt"),
+    ])
+    .unwrap();
     let read = |i: usize| fs::read(Path::new(&staged.paths[i])).unwrap();
-    assert_eq!((read(0), read(1), read(2)), (b"hello".to_vec(), b"hello".to_vec(), b"a.txt".to_vec()));
+    assert_eq!(
+        (read(0), read(1), read(2)),
+        (b"hello".to_vec(), b"hello".to_vec(), b"a.txt".to_vec())
+    );
     extract::remove_tree(Path::new(&staged.folder));
 }
 
@@ -471,29 +646,52 @@ fn opens_single_compressed_files_as_a_folder_of_one() {
         let top = listing(&p);
         assert_eq!(names(&top), ["app.log"], "{codec:?}");
         assert_eq!(top.items[0].2, log.len() as u64, "{codec:?}: its exact size");
-        assert_eq!(fs::read_to_string(copy(&format!("{p}\\app.log"), Purpose::Preview).unwrap()).unwrap(), log, "{codec:?}");
+        assert_eq!(
+            fs::read_to_string(copy(&format!("{p}\\app.log"), Purpose::Preview).unwrap()).unwrap(),
+            log,
+            "{codec:?}"
+        );
     }
     // An xz file says how big it unpacks to in its index: nothing is decompressed to find out.
     let xz = dir.join("app.log.xz");
-    assert_eq!(Codec::Xz.stated_size(&mut fs::File::open(&xz).unwrap()), Some(log.len() as u64));
-    assert_eq!(Codec::Gz.stated_size(&mut fs::File::open(dir.join("app.log.gz")).unwrap()), None, "gzip's size is modulo 4 GB");
+    assert_eq!(
+        Codec::Xz.stated_size(&mut fs::File::open(&xz).unwrap()),
+        Some(log.len() as u64)
+    );
+    assert_eq!(
+        Codec::Gz.stated_size(&mut fs::File::open(dir.join("app.log.gz")).unwrap()),
+        None,
+        "gzip's size is modulo 4 GB"
+    );
     // Two gzip members one after another (what `cat a.gz b.gz` makes) are one file.
     let mut two = compressed(b"first, ", Codec::Gz);
     two.extend(compressed(b"second", Codec::Gz));
     let path = dir.join("two.txt.gz");
     fs::write(&path, two).unwrap();
-    assert_eq!(fs::read_to_string(copy(&format!("{}\\two.txt", text(&path)), Purpose::Preview).unwrap()).unwrap(), "first, second");
+    assert_eq!(
+        fs::read_to_string(copy(&format!("{}\\two.txt", text(&path)), Purpose::Preview).unwrap()).unwrap(),
+        "first, second"
+    );
 }
 
 #[test]
 fn extracts_here_next_to_the_archive() {
     let dir = scratch("here");
-    let here = |path: &Path| crate::host::async_runtime::block_on(archive_extract_here(text(path), "here".into(), Channel::new(|_| Ok(()))));
+    let here = |path: &Path| {
+        crate::host::async_runtime::block_on(archive_extract_here(
+            text(path),
+            "here".into(),
+            Channel::new(|_| Ok(())),
+        ))
+    };
     // A single compressed file comes out as the file, next to it, numbered when its name is taken.
     let gz = dir.join("notes.txt.gz");
     fs::write(&gz, compressed(b"some notes", Codec::Gz)).unwrap();
     let first = here(&gz).unwrap();
-    assert_eq!((Path::new(&first.folder), fs::read(&first.folder).unwrap()), (dir.join("notes.txt").as_path(), b"some notes".to_vec()));
+    assert_eq!(
+        (Path::new(&first.folder), fs::read(&first.folder).unwrap()),
+        (dir.join("notes.txt").as_path(), b"some notes".to_vec())
+    );
     assert_eq!(Path::new(&here(&gz).unwrap().folder), dir.join("notes (2).txt"));
     // A compressed tar goes into a folder named without its ".tar".
     let tgz = dir.join("photos.tar.gz");
@@ -535,7 +733,9 @@ fn zstd_bomb() -> Vec<u8> {
     // Single segment, with an 8-byte content size: the header, the zeros, and the end of the tar.
     frame.push(0xE0);
     frame.extend((512u64 + (128 << 20) + 1024).to_le_bytes());
-    let block = |frame: &mut Vec<u8>, kind: u32, size: u32, last: bool| frame.extend(&((size << 3) | (kind << 1) | last as u32).to_le_bytes()[..3]);
+    let block = |frame: &mut Vec<u8>, kind: u32, size: u32, last: bool| {
+        frame.extend(&((size << 3) | (kind << 1) | last as u32).to_le_bytes()[..3])
+    };
     block(&mut frame, 0, 512, false);
     frame.extend(header);
     for i in 0..1024 {
@@ -559,7 +759,11 @@ fn refuses_stream_bombs_and_stops_when_asked() {
     assert!(error.contains("zip bomb"), "{error}");
     // A first read stopped: it says so, and nothing is kept.
     let gz = dir.join("big.tar.gz");
-    fs::write(&gz, compressed(&write_tar(&[("a.bin", &vec![9u8; 4 << 20])]), Codec::Gz)).unwrap();
+    fs::write(
+        &gz,
+        compressed(&write_tar(&[("a.bin", &vec![9u8; 4 << 20])]), Codec::Gz),
+    )
+    .unwrap();
     let scan = stream::Scan::new(0);
     scan.stop.store(true, Ordering::SeqCst);
     let stopped = Source::open(&gz, Format::Tar(Codec::Gz), &scan, None);
@@ -570,7 +774,11 @@ fn refuses_stream_bombs_and_stops_when_asked() {
 fn peeks_at_big_streams_without_reading_them() {
     let dir = scratch("peek");
     let small = dir.join("small.tar.gz");
-    fs::write(&small, compressed(&write_tar(&[("a.txt", b"abc"), ("b/c.txt", b"defg")]), Codec::Gz)).unwrap();
+    fs::write(
+        &small,
+        compressed(&write_tar(&[("a.txt", b"abc"), ("b/c.txt", b"defg")]), Codec::Gz),
+    )
+    .unwrap();
     let peek = crate::host::async_runtime::block_on(archive_peek(text(&small))).unwrap();
     assert_eq!((peek.format, peek.entries, peek.unpacked), ("tar.gz", Some(3), Some(7)));
     // Past 64 MB, a compressed stream isn't read just because it's selected.
@@ -593,16 +801,36 @@ fn reads_zstandard_entries() {
     // Stored entries holding Zstandard data, then marked as method 93 (and 20, its old number), with
     // the size and CRC32 of what they unpack to.
     let zip = dir.join("zstd.zip");
-    write_zip(&zip, &[("z.txt", &packed), ("old.txt", &packed), ("bad.txt", &packed)], zip::CompressionMethod::Stored);
-    for (name, method, crc) in [("z.txt", 93, crc32fast::hash(text_data.as_bytes())), ("old.txt", 20, crc32fast::hash(text_data.as_bytes())), ("bad.txt", 93, 12345)] {
+    write_zip(
+        &zip,
+        &[("z.txt", &packed), ("old.txt", &packed), ("bad.txt", &packed)],
+        zip::CompressionMethod::Stored,
+    );
+    for (name, method, crc) in [
+        ("z.txt", 93, crc32fast::hash(text_data.as_bytes())),
+        ("old.txt", 20, crc32fast::hash(text_data.as_bytes())),
+        ("bad.txt", 93, 12345),
+    ] {
         patch_zip_crc(&zip, name, Some(method), Some(text_data.len() as u32), Some(crc));
     }
     let z = text(&zip);
     let top = listing(&z);
-    assert!(top.items.iter().all(|i| i.3 & UNREADABLE == 0), "Zstandard is readable now");
-    assert_eq!(top.items.iter().find(|i| i.0 == "z.txt").unwrap().2, text_data.len() as u64);
-    assert_eq!(fs::read_to_string(copy(&format!("{z}\\z.txt"), Purpose::Preview).unwrap()).unwrap(), text_data);
-    assert_eq!(fs::read_to_string(copy(&format!("{z}\\old.txt"), Purpose::Preview).unwrap()).unwrap(), text_data);
+    assert!(
+        top.items.iter().all(|i| i.3 & UNREADABLE == 0),
+        "Zstandard is readable now"
+    );
+    assert_eq!(
+        top.items.iter().find(|i| i.0 == "z.txt").unwrap().2,
+        text_data.len() as u64
+    );
+    assert_eq!(
+        fs::read_to_string(copy(&format!("{z}\\z.txt"), Purpose::Preview).unwrap()).unwrap(),
+        text_data
+    );
+    assert_eq!(
+        fs::read_to_string(copy(&format!("{z}\\old.txt"), Purpose::Preview).unwrap()).unwrap(),
+        text_data
+    );
     assert_eq!(read_prefix(&format!("{z}\\z.txt"), 9).unwrap().unwrap().0, b"Zstandard");
     // A CRC that doesn't match what comes out: damaged, and nothing is left behind.
     let error = copy(&format!("{z}\\bad.txt"), Purpose::Preview).unwrap_err();
@@ -615,12 +843,20 @@ fn write_7z(path: &Path, methods: Vec<sevenz_rust2::EncoderConfiguration>, files
     let mut writer = sevenz_rust2::ArchiveWriter::create(path).unwrap();
     writer.set_content_methods(methods);
     if solid {
-        let entries = files.iter().map(|(name, _)| sevenz_rust2::ArchiveEntry::new_file(name)).collect();
-        let readers = files.iter().map(|(_, data)| sevenz_rust2::SourceReader::new(*data)).collect();
+        let entries = files
+            .iter()
+            .map(|(name, _)| sevenz_rust2::ArchiveEntry::new_file(name))
+            .collect();
+        let readers = files
+            .iter()
+            .map(|(_, data)| sevenz_rust2::SourceReader::new(*data))
+            .collect();
         writer.push_archive_entries(entries, readers).unwrap();
     } else {
         for (name, data) in files {
-            writer.push_archive_entry(sevenz_rust2::ArchiveEntry::new_file(name), Some(*data)).unwrap();
+            writer
+                .push_archive_entry(sevenz_rust2::ArchiveEntry::new_file(name), Some(*data))
+                .unwrap();
         }
     }
     writer.finish().unwrap();
@@ -628,18 +864,30 @@ fn write_7z(path: &Path, methods: Vec<sevenz_rust2::EncoderConfiguration>, files
 
 #[test]
 fn reads_7z_blocks_in_zstandard_and_lz4() {
-    use sevenz_rust2::encoder_options::DeltaOptions;
     use sevenz_rust2::EncoderMethod;
+    use sevenz_rust2::encoder_options::DeltaOptions;
     let dir = scratch("7zextra");
     // Calls for BCJ to rewrite, text, and 16-bit samples for Delta.
-    let code: Vec<u8> = (0..20_000u32).flat_map(|i| [0xE8, i as u8, (i >> 8) as u8, 0, 0, 0x90]).collect();
+    let code: Vec<u8> = (0..20_000u32)
+        .flat_map(|i| [0xE8, i as u8, (i >> 8) as u8, 0, 0, 0x90])
+        .collect();
     let words = "Zstandard in a 7z, as 7-Zip ZS and NanaZip write it. ".repeat(400);
     let samples: Vec<u8> = (0..30_000u32).flat_map(|i| ((i * 7) as u16).to_le_bytes()).collect();
-    let files: &[(&str, &[u8])] = &[("bin/app.exe", &code), ("docs/readme.txt", words.as_bytes()), ("data/samples.raw", &samples)];
+    let files: &[(&str, &[u8])] = &[
+        ("bin/app.exe", &code),
+        ("docs/readme.txt", words.as_bytes()),
+        ("data/samples.raw", &samples),
+    ];
     let chains: Vec<(&str, Vec<sevenz_rust2::EncoderConfiguration>)> = vec![
         ("zstd", vec![EncoderMethod::ZSTD.into()]),
-        ("bcj-zstd", vec![EncoderMethod::ZSTD.into(), EncoderMethod::BCJ_X86_FILTER.into()]),
-        ("delta-zstd", vec![EncoderMethod::ZSTD.into(), DeltaOptions::from_distance(2).into()]),
+        (
+            "bcj-zstd",
+            vec![EncoderMethod::ZSTD.into(), EncoderMethod::BCJ_X86_FILTER.into()],
+        ),
+        (
+            "delta-zstd",
+            vec![EncoderMethod::ZSTD.into(), DeltaOptions::from_distance(2).into()],
+        ),
         ("lz4", vec![EncoderMethod::LZ4.into()]),
     ];
     for (name, methods) in chains {
@@ -656,17 +904,40 @@ fn reads_7z_blocks_in_zstandard_and_lz4() {
             // All of it in one pass, then one file at a time, and the start of one.
             let staged = stage_all(&[format!("{p}\\bin"), format!("{p}\\docs"), format!("{p}\\data")]).unwrap();
             assert!(staged.skipped.is_empty(), "{name}: {:?}", staged.skipped);
-            assert_eq!(fs::read(Path::new(&staged.paths[0]).join("app.exe")).unwrap(), code, "{name}");
-            assert_eq!(fs::read(Path::new(&staged.paths[2]).join("samples.raw")).unwrap(), samples, "{name}");
+            assert_eq!(
+                fs::read(Path::new(&staged.paths[0]).join("app.exe")).unwrap(),
+                code,
+                "{name}"
+            );
+            assert_eq!(
+                fs::read(Path::new(&staged.paths[2]).join("samples.raw")).unwrap(),
+                samples,
+                "{name}"
+            );
             extract::remove_tree(Path::new(&staged.folder));
-            assert_eq!(fs::read_to_string(copy(&format!("{p}\\docs\\readme.txt"), Purpose::Preview).unwrap()).unwrap(), words, "{name}");
-            assert_eq!(read_prefix(&format!("{p}\\data\\samples.raw"), 4).unwrap().unwrap().0, samples[..4], "{name}");
+            assert_eq!(
+                fs::read_to_string(copy(&format!("{p}\\docs\\readme.txt"), Purpose::Preview).unwrap()).unwrap(),
+                words,
+                "{name}"
+            );
+            assert_eq!(
+                read_prefix(&format!("{p}\\data\\samples.raw"), 4).unwrap().unwrap().0,
+                samples[..4],
+                "{name}"
+            );
         }
     }
     // Damaged in the middle of its Zstandard data: an error (a checksum, or the decoder's), not wrong bytes.
     let path = dir.join("bad-zstd.7z");
-    write_7z(&path, vec![EncoderMethod::ZSTD.into()], &[("docs/readme.txt", words.as_bytes())], true);
-    let packed = sevenz_rust2::Archive::read(&mut fs::File::open(&path).unwrap(), &sevenz_rust2::Password::empty()).unwrap().pack_sizes()[0];
+    write_7z(
+        &path,
+        vec![EncoderMethod::ZSTD.into()],
+        &[("docs/readme.txt", words.as_bytes())],
+        true,
+    );
+    let packed = sevenz_rust2::Archive::read(&mut fs::File::open(&path).unwrap(), &sevenz_rust2::Password::empty())
+        .unwrap()
+        .pack_sizes()[0];
     let mut bytes = fs::read(&path).unwrap();
     bytes[32 + packed as usize / 2] ^= 0x5A;
     fs::write(&path, bytes).unwrap();
@@ -698,15 +969,34 @@ fn write_cab(path: &Path, folders: &[CabFolder]) {
 fn reads_cabinets() {
     let dir = scratch("cabs");
     // 300 files in one MSZIP folder (an MSI's cabinet holds thousands), and a stored folder.
-    let files: Vec<(String, Vec<u8>)> = (0..300).map(|i| (format!("dir{}\\file{i:03}.txt", i % 7), format!("file {i} ").repeat(50 + i).into_bytes())).collect();
+    let files: Vec<(String, Vec<u8>)> = (0..300)
+        .map(|i| {
+            (
+                format!("dir{}\\file{i:03}.txt", i % 7),
+                format!("file {i} ").repeat(50 + i).into_bytes(),
+            )
+        })
+        .collect();
     let refs: Vec<(&str, &[u8])> = files.iter().map(|(n, d)| (n.as_str(), d.as_slice())).collect();
     let stored = vec![9u8; 70_000];
     let path = dir.join("big.cab");
-    write_cab(&path, &[(::cab::CompressionType::MsZip, &refs), (::cab::CompressionType::None, &[("stored.bin", &stored)])]);
+    write_cab(
+        &path,
+        &[
+            (::cab::CompressionType::MsZip, &refs),
+            (::cab::CompressionType::None, &[("stored.bin", &stored)]),
+        ],
+    );
     let p = text(&path);
     let top = listing(&p);
-    assert_eq!(names(&top), ["dir0", "dir1", "dir2", "dir3", "dir4", "dir5", "dir6", "stored.bin"]);
-    assert_eq!(top.items.iter().map(|i| i.2).sum::<u64>(), files.iter().map(|(_, d)| d.len() as u64).sum::<u64>() + 70_000);
+    assert_eq!(
+        names(&top),
+        ["dir0", "dir1", "dir2", "dir3", "dir4", "dir5", "dir6", "stored.bin"]
+    );
+    assert_eq!(
+        top.items.iter().map(|i| i.2).sum::<u64>(),
+        files.iter().map(|(_, d)| d.len() as u64).sum::<u64>() + 70_000
+    );
     // All of it, each folder read once, front to back.
     let staged = stage_all(&top.items.iter().map(|(n, ..)| format!("{p}\\{n}")).collect::<Vec<_>>()).unwrap();
     assert!(staged.skipped.is_empty(), "{:?}", staged.skipped);
@@ -716,8 +1006,14 @@ fn reads_cabinets() {
     assert_eq!(fs::read(Path::new(&staged.folder).join("stored.bin")).unwrap(), stored);
     extract::remove_tree(Path::new(&staged.folder));
     // One from the middle of the folder (MSZIP's history carried through the blocks before it), and a start.
-    assert_eq!(fs::read(copy(&format!("{p}\\dir3\\file150.txt"), Purpose::Preview).unwrap()).unwrap(), files[150].1);
-    assert_eq!(read_prefix(&format!("{p}\\dir6\\file286.txt"), 9).unwrap().unwrap().0, b"file 286 ");
+    assert_eq!(
+        fs::read(copy(&format!("{p}\\dir3\\file150.txt"), Purpose::Preview).unwrap()).unwrap(),
+        files[150].1
+    );
+    assert_eq!(
+        read_prefix(&format!("{p}\\dir6\\file286.txt"), 9).unwrap().unwrap().0,
+        b"file 286 "
+    );
     // A data block's checksum gives damage away.
     let mut bytes = fs::read(&path).unwrap();
     let stored_at = u32::from_le_bytes(bytes[44..48].try_into().unwrap()) as usize;
@@ -732,10 +1028,21 @@ fn reads_cabinets() {
     let quantum = dir.join("quantum.cab");
     fs::write(&quantum, &bytes).unwrap();
     let q = text(&quantum);
-    assert!(listing(&format!("{q}\\dir0")).items.iter().all(|i| i.3 & UNREADABLE != 0));
-    let error = copy(&format!("{q}\\dir0\\file000.txt"), Purpose::Preview).unwrap_err().message();
+    assert!(
+        listing(&format!("{q}\\dir0"))
+            .items
+            .iter()
+            .all(|i| i.3 & UNREADABLE != 0)
+    );
+    let error = copy(&format!("{q}\\dir0\\file000.txt"), Purpose::Preview)
+        .unwrap_err()
+        .message();
     assert!(error.contains("Quantum"), "{error}");
-    assert_eq!(fs::read(copy(&format!("{q}\\stored.bin"), Purpose::Preview).unwrap()).unwrap(), stored, "the other folder reads");
+    assert_eq!(
+        fs::read(copy(&format!("{q}\\stored.bin"), Purpose::Preview).unwrap()).unwrap(),
+        stored,
+        "the other folder reads"
+    );
 }
 
 #[test]
@@ -744,20 +1051,49 @@ fn reads_what_makecab_made() {
     // LZX with a 2 MB window, as Windows' own cabinets are.
     let lzx = fixture("cab-lzx.cab", &dir);
     assert_eq!(names(&listing(&lzx)), ["docs", "config.ini"]);
-    let readme = (1..=60).map(|i| format!("Line {i} of the readme, in an LZX cabinet made by makecab.")).collect::<Vec<_>>().join("\r\n");
-    let config = (1..=40).map(|i| format!("setting{i}=value{}", i * 7)).collect::<Vec<_>>().join("\r\n");
-    assert_eq!(fs::read_to_string(copy(&format!("{lzx}\\docs\\readme.txt"), Purpose::Preview).unwrap()).unwrap(), readme);
-    assert_eq!(fs::read_to_string(copy(&format!("{lzx}\\config.ini"), Purpose::Preview).unwrap()).unwrap(), config);
+    let readme = (1..=60)
+        .map(|i| format!("Line {i} of the readme, in an LZX cabinet made by makecab."))
+        .collect::<Vec<_>>()
+        .join("\r\n");
+    let config = (1..=40)
+        .map(|i| format!("setting{i}=value{}", i * 7))
+        .collect::<Vec<_>>()
+        .join("\r\n");
+    assert_eq!(
+        fs::read_to_string(copy(&format!("{lzx}\\docs\\readme.txt"), Purpose::Preview).unwrap()).unwrap(),
+        readme
+    );
+    assert_eq!(
+        fs::read_to_string(copy(&format!("{lzx}\\config.ini"), Purpose::Preview).unwrap()).unwrap(),
+        config
+    );
     // A set split across two cabinets: what's whole in the first reads; what goes on into the second,
     // or comes from the first, says why it can't.
     let first = fixture("cab-split1.cab", &dir);
-    let whole = (1..=2000).map(|i| format!("Whole line {i} of a file that fills one block exactly.")).collect::<Vec<_>>().join("\r\n")[..32768].to_string();
-    assert_eq!(fs::read_to_string(copy(&format!("{first}\\whole.txt"), Purpose::Preview).unwrap()).unwrap(), whole);
+    let whole = (1..=2000)
+        .map(|i| format!("Whole line {i} of a file that fills one block exactly."))
+        .collect::<Vec<_>>()
+        .join("\r\n")[..32768]
+        .to_string();
+    assert_eq!(
+        fs::read_to_string(copy(&format!("{first}\\whole.txt"), Purpose::Preview).unwrap()).unwrap(),
+        whole
+    );
     let second = fixture("cab-split2.cab", &dir);
-    for (cabinet, name) in [(&first, "noise.bin"), (&first, "config.ini"), (&second, "noise.bin"), (&second, "config.ini")] {
+    for (cabinet, name) in [
+        (&first, "noise.bin"),
+        (&first, "config.ini"),
+        (&second, "noise.bin"),
+        (&second, "config.ini"),
+    ] {
         let listed = listing(cabinet);
-        assert!(listed.items.iter().find(|i| i.0 == name).unwrap().3 & UNREADABLE != 0, "{cabinet} {name}");
-        let error = copy(&format!("{cabinet}\\{name}"), Purpose::Preview).unwrap_err().message();
+        assert!(
+            listed.items.iter().find(|i| i.0 == name).unwrap().3 & UNREADABLE != 0,
+            "{cabinet} {name}"
+        );
+        let error = copy(&format!("{cabinet}\\{name}"), Purpose::Preview)
+            .unwrap_err()
+            .message();
         assert!(error.contains("split across several cabinet files"), "{error}");
     }
 }
@@ -775,34 +1111,97 @@ struct TestMsi<'a> {
 
 fn write_msi(path: &Path, spec: &TestMsi) {
     use ::msi::{Column, Insert, Value};
-    let file = fs::OpenOptions::new().read(true).write(true).create(true).truncate(true).open(path).unwrap();
+    let file = fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .create(true)
+        .truncate(true)
+        .open(path)
+        .unwrap();
     let mut package = ::msi::Package::create(spec.kind, file).unwrap();
     package.summary_info_mut().set_word_count(spec.word_count);
     let create = |package: &mut ::msi::Package<fs::File>, name: &str, columns: Vec<Column>, rows: Vec<Vec<Value>>| {
         package.create_table(name, columns).unwrap();
         if !rows.is_empty() {
-            package.insert_rows(rows.into_iter().fold(Insert::into(name), |q, r| q.row(r))).unwrap();
+            package
+                .insert_rows(rows.into_iter().fold(Insert::into(name), |q, r| q.row(r)))
+                .unwrap();
         }
     };
     let id = |name: &str| Column::build(name).id_string(72);
-    let dirs = spec.dirs.iter().map(|(k, p, d)| vec![Value::from(*k), p.map_or(Value::Null, Value::from), Value::from(*d)]).collect();
-    create(&mut package, "Directory", vec![Column::build("Directory").primary_key().id_string(72), Column::build("Directory_Parent").nullable().id_string(72), Column::build("DefaultDir").text_string(255)], dirs);
+    let dirs = spec
+        .dirs
+        .iter()
+        .map(|(k, p, d)| vec![Value::from(*k), p.map_or(Value::Null, Value::from), Value::from(*d)])
+        .collect();
+    create(
+        &mut package,
+        "Directory",
+        vec![
+            Column::build("Directory").primary_key().id_string(72),
+            Column::build("Directory_Parent").nullable().id_string(72),
+            Column::build("DefaultDir").text_string(255),
+        ],
+        dirs,
+    );
     // A component per folder used.
     let mut used: Vec<&str> = spec.files.iter().map(|f| f.1).collect();
     used.sort_unstable();
     used.dedup();
-    let components = used.iter().map(|d| vec![Value::from(format!("C_{d}")), Value::from(*d)]).collect();
-    create(&mut package, "Component", vec![Column::build("Component").primary_key().id_string(72), id("Directory_")], components);
-    let files = spec.files.iter().enumerate().map(|(i, (k, d, n, data))| vec![Value::from(*k), Value::from(format!("C_{d}")), Value::from(*n), Value::Int(data.len() as i32), Value::Int(0), Value::Int(i as i32 + 1)]).collect();
+    let components = used
+        .iter()
+        .map(|d| vec![Value::from(format!("C_{d}")), Value::from(*d)])
+        .collect();
+    create(
+        &mut package,
+        "Component",
+        vec![Column::build("Component").primary_key().id_string(72), id("Directory_")],
+        components,
+    );
+    let files = spec
+        .files
+        .iter()
+        .enumerate()
+        .map(|(i, (k, d, n, data))| {
+            vec![
+                Value::from(*k),
+                Value::from(format!("C_{d}")),
+                Value::from(*n),
+                Value::Int(data.len() as i32),
+                Value::Int(0),
+                Value::Int(i as i32 + 1),
+            ]
+        })
+        .collect();
     create(
         &mut package,
         "File",
-        vec![Column::build("File").primary_key().id_string(72), id("Component_"), Column::build("FileName").text_string(255), Column::build("FileSize").int32(), Column::build("Attributes").nullable().int16(), Column::build("Sequence").int32()],
+        vec![
+            Column::build("File").primary_key().id_string(72),
+            id("Component_"),
+            Column::build("FileName").text_string(255),
+            Column::build("FileSize").int32(),
+            Column::build("Attributes").nullable().int16(),
+            Column::build("Sequence").int32(),
+        ],
         files,
     );
     if spec.cabinet != Some(MERGE_MODULE) {
-        let media = vec![vec![Value::Int(1), Value::Int(spec.files.len() as i32), spec.cabinet.map_or(Value::Null, Value::from)]];
-        create(&mut package, "Media", vec![Column::build("DiskId").primary_key().int16(), Column::build("LastSequence").int32(), Column::build("Cabinet").nullable().string(255)], media);
+        let media = vec![vec![
+            Value::Int(1),
+            Value::Int(spec.files.len() as i32),
+            spec.cabinet.map_or(Value::Null, Value::from),
+        ]];
+        create(
+            &mut package,
+            "Media",
+            vec![
+                Column::build("DiskId").primary_key().int16(),
+                Column::build("LastSequence").int32(),
+                Column::build("Cabinet").nullable().string(255),
+            ],
+            media,
+        );
     }
     // The cabinet holds each file by its key, as a package's cabinets do.
     let by_key: Vec<(&str, &[u8])> = spec.files.iter().map(|(k, _, _, data)| (*k, *data)).collect();
@@ -811,7 +1210,11 @@ fn write_msi(path: &Path, spec: &TestMsi) {
     let bytes = fs::read(&cab_path).unwrap();
     fs::remove_file(&cab_path).unwrap();
     match spec.cabinet {
-        Some(MERGE_MODULE) => package.write_stream("MergeModule.CABinet").unwrap().write_all(&bytes).unwrap(),
+        Some(MERGE_MODULE) => package
+            .write_stream("MergeModule.CABinet")
+            .unwrap()
+            .write_all(&bytes)
+            .unwrap(),
         Some(name) if name.starts_with('#') => package.write_stream(&name[1..]).unwrap().write_all(&bytes).unwrap(),
         Some(name) if name != "missing.cab" => fs::write(path.parent().unwrap().join(name), &bytes).unwrap(),
         _ => {}
@@ -843,51 +1246,143 @@ fn opens_installer_packages_as_what_they_install() {
         ("helper.dll", "System64Folder", "helper.dll", b"a helper"),
         ("looped.txt", "LOOP1", "looped.txt", b"in a loop"),
     ];
-    let spec = |cabinet| TestMsi { dirs, files, cabinet, kind: ::msi::PackageType::Installer, word_count: 2 };
+    let spec = |cabinet| TestMsi {
+        dirs,
+        files,
+        cabinet,
+        kind: ::msi::PackageType::Installer,
+        word_count: 2,
+    };
     // The cabinet in the package, as a stream.
     let msi = dir.join("setup.msi");
     write_msi(&msi, &spec(Some("#app.cab")));
     let m = text(&msi);
-    assert_eq!(Format::claimed("SETUP.MSI"), Some((Format::Msi, read::Claim::OnRequest)), "Enter runs the installer");
+    assert_eq!(
+        Format::claimed("SETUP.MSI"),
+        Some((Format::Msi, read::Claim::OnRequest)),
+        "Enter runs the installer"
+    );
     assert_eq!(names(&listing(&m)), ["b", "Program Files (x86)", "Windows"]);
-    assert_eq!(names(&listing(&format!("{m}\\Program Files (x86)\\Contoso App"))), ["bin", "readme.txt"]);
-    assert_eq!(names(&listing(&format!("{m}\\Program Files (x86)\\Contoso App\\bin"))), ["app.exe", "tool.dll"]);
-    for (path, data) in [("Program Files (x86)\\Contoso App\\readme.txt", &b"read me"[..]), ("Program Files (x86)\\Contoso App\\bin\\app.exe", &exe), ("Program Files (x86)\\Contoso App\\bin\\tool.dll", b"a tool"), ("Windows\\System32\\helper.dll", b"a helper"), ("b\\a\\looped.txt", b"in a loop")] {
-        assert_eq!(fs::read(copy(&format!("{m}\\{path}"), Purpose::Preview).unwrap()).unwrap(), data, "{path}");
+    assert_eq!(
+        names(&listing(&format!("{m}\\Program Files (x86)\\Contoso App"))),
+        ["bin", "readme.txt"]
+    );
+    assert_eq!(
+        names(&listing(&format!("{m}\\Program Files (x86)\\Contoso App\\bin"))),
+        ["app.exe", "tool.dll"]
+    );
+    for (path, data) in [
+        ("Program Files (x86)\\Contoso App\\readme.txt", &b"read me"[..]),
+        ("Program Files (x86)\\Contoso App\\bin\\app.exe", &exe),
+        ("Program Files (x86)\\Contoso App\\bin\\tool.dll", b"a tool"),
+        ("Windows\\System32\\helper.dll", b"a helper"),
+        ("b\\a\\looped.txt", b"in a loop"),
+    ] {
+        assert_eq!(
+            fs::read(copy(&format!("{m}\\{path}"), Purpose::Preview).unwrap()).unwrap(),
+            data,
+            "{path}"
+        );
     }
     let staged = stage_all(&[format!("{m}\\Program Files (x86)")]).unwrap();
     assert!(staged.skipped.is_empty(), "{:?}", staged.skipped);
-    assert_eq!(fs::read(Path::new(&staged.folder).join("Program Files (x86)").join("Contoso App").join("bin").join("app.exe")).unwrap(), exe);
+    assert_eq!(
+        fs::read(
+            Path::new(&staged.folder)
+                .join("Program Files (x86)")
+                .join("Contoso App")
+                .join("bin")
+                .join("app.exe")
+        )
+        .unwrap(),
+        exe
+    );
     extract::remove_tree(Path::new(&staged.folder));
     // A cabinet next to it; one that isn't there.
     let external = dir.join("external");
     fs::create_dir_all(&external).unwrap();
     write_msi(&external.join("setup.msi"), &spec(Some("data1.cab")));
     let e = text(&external.join("setup.msi"));
-    assert_eq!(fs::read(copy(&format!("{e}\\Windows\\System32\\helper.dll"), Purpose::Preview).unwrap()).unwrap(), b"a helper");
+    assert_eq!(
+        fs::read(copy(&format!("{e}\\Windows\\System32\\helper.dll"), Purpose::Preview).unwrap()).unwrap(),
+        b"a helper"
+    );
     let missing = dir.join("missing");
     fs::create_dir_all(&missing).unwrap();
     write_msi(&missing.join("setup.msi"), &spec(Some("missing.cab")));
     let x = text(&missing.join("setup.msi"));
-    assert!(listing(&format!("{x}\\Windows\\System32")).items.iter().all(|i| i.3 & UNREADABLE != 0));
-    let error = copy(&format!("{x}\\Windows\\System32\\helper.dll"), Purpose::Preview).unwrap_err().message();
-    assert!(error.contains("missing.cab") && error.contains("isn't next to the package"), "{error}");
+    assert!(
+        listing(&format!("{x}\\Windows\\System32"))
+            .items
+            .iter()
+            .all(|i| i.3 & UNREADABLE != 0)
+    );
+    let error = copy(&format!("{x}\\Windows\\System32\\helper.dll"), Purpose::Preview)
+        .unwrap_err()
+        .message();
+    assert!(
+        error.contains("missing.cab") && error.contains("isn't next to the package"),
+        "{error}"
+    );
     // Uncompressed: the files are next to it, in its source tree (long names, as the word count says).
     let loose = dir.join("loose");
     fs::create_dir_all(loose.join("PFiles").join("Contoso App").join("bin")).unwrap();
-    write_msi(&loose.join("setup.msi"), &TestMsi { word_count: 0, ..spec(None) });
+    write_msi(
+        &loose.join("setup.msi"),
+        &TestMsi {
+            word_count: 0,
+            ..spec(None)
+        },
+    );
     fs::write(loose.join("PFiles").join("Contoso App").join("readme.txt"), b"read me").unwrap();
-    fs::write(loose.join("PFiles").join("Contoso App").join("bin").join("app.exe"), b"the wrong size").unwrap();
+    fs::write(
+        loose.join("PFiles").join("Contoso App").join("bin").join("app.exe"),
+        b"the wrong size",
+    )
+    .unwrap();
     let l = text(&loose.join("setup.msi"));
-    assert_eq!(fs::read(copy(&format!("{l}\\Program Files (x86)\\Contoso App\\readme.txt"), Purpose::Preview).unwrap()).unwrap(), b"read me");
-    let error = copy(&format!("{l}\\Program Files (x86)\\Contoso App\\bin\\app.exe"), Purpose::Preview).unwrap_err().message();
+    assert_eq!(
+        fs::read(
+            copy(
+                &format!("{l}\\Program Files (x86)\\Contoso App\\readme.txt"),
+                Purpose::Preview
+            )
+            .unwrap()
+        )
+        .unwrap(),
+        b"read me"
+    );
+    let error = copy(
+        &format!("{l}\\Program Files (x86)\\Contoso App\\bin\\app.exe"),
+        Purpose::Preview,
+    )
+    .unwrap_err()
+    .message();
     assert!(error.contains("isn't the size"), "{error}");
-    let error = copy(&format!("{l}\\Program Files (x86)\\Contoso App\\bin\\tool.dll"), Purpose::Preview).unwrap_err().message();
-    assert!(error.contains("PFiles\\Contoso App\\bin\\tool.dll") && error.contains("isn't there"), "{error}");
+    let error = copy(
+        &format!("{l}\\Program Files (x86)\\Contoso App\\bin\\tool.dll"),
+        Purpose::Preview,
+    )
+    .unwrap_err()
+    .message();
+    assert!(
+        error.contains("PFiles\\Contoso App\\bin\\tool.dll") && error.contains("isn't there"),
+        "{error}"
+    );
     // A merge module keeps its files in one cabinet stream, with no Media table.
     let msm = dir.join("module.msm");
     write_msi(&msm, &spec(Some(MERGE_MODULE)));
-    assert_eq!(fs::read(copy(&format!("{}\\Program Files (x86)\\Contoso App\\readme.txt", text(&msm)), Purpose::Preview).unwrap()).unwrap(), b"read me");
+    assert_eq!(
+        fs::read(
+            copy(
+                &format!("{}\\Program Files (x86)\\Contoso App\\readme.txt", text(&msm)),
+                Purpose::Preview
+            )
+            .unwrap()
+        )
+        .unwrap(),
+        b"read me"
+    );
     // Found by its bytes under another name; a patch isn't a folder of files.
     let renamed = dir.join("installer.bin");
     fs::copy(&msi, &renamed).unwrap();
@@ -895,7 +1390,13 @@ fn opens_installer_packages_as_what_they_install() {
     assert!(sniff(&r));
     assert_eq!(names(&listing(&r)), ["System32"]);
     let patch = dir.join("fix.msi");
-    write_msi(&patch, &TestMsi { kind: ::msi::PackageType::Patch, ..spec(Some("#app.cab")) });
+    write_msi(
+        &patch,
+        &TestMsi {
+            kind: ::msi::PackageType::Patch,
+            ..spec(Some("#app.cab"))
+        },
+    );
     let error = list(&text(&patch), Instant::now()).unwrap().unwrap_err();
     assert!(error.contains("patch"), "{error}");
     // Nor is a patch, or another compound file, found by its bytes.
@@ -917,28 +1418,62 @@ fn reads_rar_archives() {
     let read = |path: &str| fs::read(copy(path, Purpose::Preview).unwrap()).unwrap();
     // RAR 4: files, folders, an empty one, and a link.
     let rar4 = fixture("rar4.rar", &dir);
-    assert_eq!(names(&listing(&rar4)), ["testdir", "testemptydir", "test.txt", "testlink"]);
+    assert_eq!(
+        names(&listing(&rar4)),
+        ["testdir", "testemptydir", "test.txt", "testlink"]
+    );
     assert_eq!(read(&format!("{rar4}\\testdir\\test.txt")), b"test text document\r\n");
     // Its link's target is its data, which UnRAR passes on only to make the link itself.
-    let error = copy(&format!("{rar4}\\testlink"), Purpose::Preview).unwrap_err().message();
+    let error = copy(&format!("{rar4}\\testlink"), Purpose::Preview)
+        .unwrap_err()
+        .message();
     assert!(error.contains("symbolic link"), "{error}");
     // RAR 5, and a solid one: all of it in one pass, the last file alone, and the start of one.
     let rar5 = fixture("rar5.rar", &dir);
-    assert_eq!(sha256(&read(&format!("{rar5}\\test.bin"))), "588870a2dade35c2650fbb7898c9a9c7f21fce7c281198604e8d0c9737f2c375");
+    assert_eq!(
+        sha256(&read(&format!("{rar5}\\test.bin"))),
+        "588870a2dade35c2650fbb7898c9a9c7f21fce7c281198604e8d0c9737f2c375"
+    );
     let solid = fixture("rar5-solid.rar", &dir);
     let staged = stage_all(&(1..=4).map(|n| format!("{solid}\\test{n}.bin")).collect::<Vec<_>>()).unwrap();
     assert!(staged.skipped.is_empty(), "{:?}", staged.skipped);
-    assert_eq!(sha256(&fs::read(Path::new(&staged.folder).join("test1.bin")).unwrap()), "7d89f86f9f69d744ffff3fc043e15bf89fc3ffc134ffcbb31d164a99bb8b67b0");
+    assert_eq!(
+        sha256(&fs::read(Path::new(&staged.folder).join("test1.bin")).unwrap()),
+        "7d89f86f9f69d744ffff3fc043e15bf89fc3ffc134ffcbb31d164a99bb8b67b0"
+    );
     extract::remove_tree(Path::new(&staged.folder));
-    assert_eq!(sha256(&read(&format!("{solid}\\test4.bin"))), "2627f40180217252956edb9a426e8d3e344adaf89019d3bccbe04f6c3416dcdd");
-    assert_eq!(read_prefix(&format!("{solid}\\test4.bin"), 100).unwrap().unwrap().0.len(), 100);
+    assert_eq!(
+        sha256(&read(&format!("{solid}\\test4.bin"))),
+        "2627f40180217252956edb9a426e8d3e344adaf89019d3bccbe04f6c3416dcdd"
+    );
+    assert_eq!(
+        read_prefix(&format!("{solid}\\test4.bin"), 100)
+            .unwrap()
+            .unwrap()
+            .0
+            .len(),
+        100
+    );
     // Password-protected files say so, and the others read; with the names encrypted too, the archive says so.
     for name in ["rar4-encrypted.rar", "rar5-encrypted.rar"] {
         let archive = fixture(name, &dir);
         let top = listing(&archive);
-        assert_eq!(top.items.iter().map(|i| (i.0.as_str(), i.3 & ENCRYPTED != 0)).collect::<Vec<_>>(), [("a.txt", false), ("b.txt", true), ("c.txt", false), ("d.txt", true)], "{name}");
+        assert_eq!(
+            top.items
+                .iter()
+                .map(|i| (i.0.as_str(), i.3 & ENCRYPTED != 0))
+                .collect::<Vec<_>>(),
+            [("a.txt", false), ("b.txt", true), ("c.txt", false), ("d.txt", true)],
+            "{name}"
+        );
         assert_eq!(read(&format!("{archive}\\c.txt")), b"This is from c.txt", "{name}");
-        assert!(matches!(copy(&format!("{archive}\\b.txt"), Purpose::Preview), Err(Failure::Encrypted)), "{name}");
+        assert!(
+            matches!(
+                copy(&format!("{archive}\\b.txt"), Purpose::Preview),
+                Err(Failure::Encrypted)
+            ),
+            "{name}"
+        );
     }
     for name in ["rar4-encrypted-names.rar", "rar5-encrypted-names.rar"] {
         let error = list(&fixture(name, &dir), Instant::now()).unwrap().unwrap_err();
@@ -950,9 +1485,15 @@ fn reads_rar_archives() {
     assert_eq!(read(&format!("{links}\\file.txt")), b"1234\n");
     // A set of volumes: opened from its first, or from a later one; without its last, it says so.
     let html = "ee16390e87152d7dec632ae2b37566da6135966e46b5166e6f40a1c827fa61ad";
-    let parts: Vec<String> = (1..=3).map(|n| fixture(&format!("rar4-volumes.part{n}.rar"), &dir)).collect();
+    let parts: Vec<String> = (1..=3)
+        .map(|n| fixture(&format!("rar4-volumes.part{n}.rar"), &dir))
+        .collect();
     assert_eq!(sha256(&read(&format!("{}\\LibarchiveAddingTest.html", parts[0]))), html);
-    assert_eq!(names(&listing(&parts[1])), ["LibarchiveAddingTest.html"], "a later volume lists the set");
+    assert_eq!(
+        names(&listing(&parts[1])),
+        ["LibarchiveAddingTest.html"],
+        "a later volume lists the set"
+    );
     let short = dir.join("short");
     fs::create_dir_all(&short).unwrap();
     for n in 1..=2 {
@@ -960,8 +1501,13 @@ fn reads_rar_archives() {
     }
     let first = text(&short.join("rar4-volumes.part1.rar"));
     assert!(listing(&first).items[0].3 & UNREADABLE != 0);
-    let error = copy(&format!("{first}\\LibarchiveAddingTest.html"), Purpose::Preview).unwrap_err().message();
-    assert!(error.contains("rar4-volumes.part3.rar") && error.contains("isn't there"), "{error}");
+    let error = copy(&format!("{first}\\LibarchiveAddingTest.html"), Purpose::Preview)
+        .unwrap_err()
+        .message();
+    assert!(
+        error.contains("rar4-volumes.part3.rar") && error.contains("isn't there"),
+        "{error}"
+    );
 }
 
 #[test]
@@ -975,7 +1521,12 @@ fn says_when_entries_are_password_protected() {
         let error = copy(&format!("{archive}\\docs\\readme.txt"), Purpose::Preview).unwrap_err();
         assert!(matches!(error, Failure::Encrypted), "{name}: {error:?}");
         assert!(error.message().contains("password-protected"));
-        assert!(stage_all(&[format!("{archive}\\docs")]).unwrap_err().message().contains("password-protected"));
+        assert!(
+            stage_all(&[format!("{archive}\\docs")])
+                .unwrap_err()
+                .message()
+                .contains("password-protected")
+        );
     }
     // A 7z whose list of files is encrypted too can't even be listed.
     let hidden = fixture("encrypted-list.7z", &dir);
@@ -991,8 +1542,14 @@ fn opens_password_protected_entries_with_their_password() {
     for name in ["aes.zip", "zipcrypto.zip", "encrypted.7z"] {
         let archive = fixture(name, &dir);
         let readme = format!("{archive}\\docs\\readme.txt");
-        assert!(matches!(unlock(&readme, "wrong"), Err(Failure::WrongPassword(_))), "{name}");
-        assert!(matches!(copy(&readme, Purpose::Preview), Err(Failure::Encrypted)), "{name}: still locked");
+        assert!(
+            matches!(unlock(&readme, "wrong"), Err(Failure::WrongPassword(_))),
+            "{name}"
+        );
+        assert!(
+            matches!(copy(&readme, Purpose::Preview), Err(Failure::Encrypted)),
+            "{name}: still locked"
+        );
         unlock(&readme, "secret").unwrap();
         assert!(read(&readme).starts_with(b"hello from 7-Zip"), "{name}");
         assert_eq!(listing(&format!("{archive}\\docs")).items[0].3 & ENCRYPTED, 0, "{name}");
@@ -1000,7 +1557,13 @@ fn opens_password_protected_entries_with_their_password() {
     // A 7z whose list of files is encrypted: unlocked at the archive, which then lists.
     let hidden = fixture("encrypted-list.7z", &dir);
     assert!(unlock(&hidden, "wrong").is_err());
-    assert!(list(&hidden, Instant::now()).unwrap().unwrap_err().contains("password-protected"), "still locked");
+    assert!(
+        list(&hidden, Instant::now())
+            .unwrap()
+            .unwrap_err()
+            .contains("password-protected"),
+        "still locked"
+    );
     unlock(&hidden, "secret").unwrap();
     assert!(read(&format!("{hidden}\\docs\\readme.txt")).starts_with(b"hello from 7-Zip"));
     // RAR: files under passwords of their own, the one given last kept; names encrypted too.
@@ -1008,7 +1571,13 @@ fn opens_password_protected_entries_with_their_password() {
         let archive = fixture(name, &dir);
         unlock(&format!("{archive}\\b.txt"), "password").unwrap();
         assert_eq!(read(&format!("{archive}\\b.txt")), b"This is from b.txt", "{name}");
-        assert!(matches!(copy(&format!("{archive}\\d.txt"), Purpose::Preview), Err(Failure::WrongPassword(_))), "{name}: d.txt has its own");
+        assert!(
+            matches!(
+                copy(&format!("{archive}\\d.txt"), Purpose::Preview),
+                Err(Failure::WrongPassword(_))
+            ),
+            "{name}: d.txt has its own"
+        );
         unlock(&format!("{archive}\\d.txt"), "password2").unwrap();
         assert_eq!(read(&format!("{archive}\\d.txt")), b"This is from d.txt", "{name}");
     }
@@ -1016,7 +1585,11 @@ fn opens_password_protected_entries_with_their_password() {
         let archive = fixture(name, &dir);
         assert!(unlock(&archive, "wrong").is_err(), "{name}");
         unlock(&archive, "password").unwrap();
-        assert_eq!(names(&listing(&archive)), ["a.txt", "b.txt", "c.txt", "d.txt"], "{name}");
+        assert_eq!(
+            names(&listing(&archive)),
+            ["a.txt", "b.txt", "c.txt", "d.txt"],
+            "{name}"
+        );
         assert_eq!(read(&format!("{archive}\\c.txt")), b"This is from c.txt", "{name}");
     }
 }
@@ -1034,14 +1607,37 @@ fn reads_what_7zip_made() {
         let pic = copy(&format!("{ete}\\pic.txt"), Purpose::Preview).unwrap();
         // (Written on Windows: CRLF line ends.)
         assert_eq!(fs::read_to_string(pic).unwrap(), "not really a picture\r\n".repeat(20));
-        assert_eq!(fs::read_to_string(copy(&format!("{archive}\\日本語.txt"), Purpose::Open).unwrap()).unwrap(), "こんにちは\r\n");
+        assert_eq!(
+            fs::read_to_string(copy(&format!("{archive}\\日本語.txt"), Purpose::Open).unwrap()).unwrap(),
+            "こんにちは\r\n"
+        );
         let mut found = Vec::new();
-        let (engine, limited) = search(&archive, "PIC", false, &[], None, &AtomicBool::new(false), &mut |e| found.push(e)).unwrap().unwrap();
-        assert_eq!((engine, limited), (if name.ends_with("7z") { "7z" } else { "zip" }, false));
-        assert_eq!(found.iter().map(|e| e.path.clone().unwrap()).collect::<Vec<_>>(), [format!("{ete}\\pic.txt")]);
+        let (engine, limited) = search(&archive, "PIC", false, &[], None, &AtomicBool::new(false), &mut |e| {
+            found.push(e)
+        })
+        .unwrap()
+        .unwrap();
+        assert_eq!(
+            (engine, limited),
+            (if name.ends_with("7z") { "7z" } else { "zip" }, false)
+        );
+        assert_eq!(
+            found.iter().map(|e| e.path.clone().unwrap()).collect::<Vec<_>>(),
+            [format!("{ete}\\pic.txt")]
+        );
         // Search works like fd's: globs over whole names, every word must match, excluded folders skipped.
         let mut globbed = Vec::new();
-        search(&archive, "*.txt", false, &["photos".into()], Some(2), &AtomicBool::new(false), &mut |e| globbed.push(e.name)).unwrap().unwrap();
+        search(
+            &archive,
+            "*.txt",
+            false,
+            &["photos".into()],
+            Some(2),
+            &AtomicBool::new(false),
+            &mut |e| globbed.push(e.name),
+        )
+        .unwrap()
+        .unwrap();
         assert_eq!(globbed.len(), 2);
         assert!(!globbed.contains(&"pic.txt".to_string()));
     }
@@ -1053,8 +1649,14 @@ fn reads_solid_7z_blocks_once_for_thumbnails() {
     let path = dir.join("pics.7z");
     {
         let mut writer = sevenz_rust2::ArchiveWriter::create(&path).unwrap();
-        let entries: Vec<sevenz_rust2::ArchiveEntry> = ["a.jpg", "b.jpg", "notes.txt", "c.jpg"].iter().map(|n| sevenz_rust2::ArchiveEntry::new_file(&format!("pics/{n}"))).collect();
-        let readers: Vec<_> = [&b"aaaa"[..], &b"bbbbbb"[..], &b"some notes"[..], &b"cccccccc"[..]].into_iter().map(sevenz_rust2::SourceReader::new).collect();
+        let entries: Vec<sevenz_rust2::ArchiveEntry> = ["a.jpg", "b.jpg", "notes.txt", "c.jpg"]
+            .iter()
+            .map(|n| sevenz_rust2::ArchiveEntry::new_file(&format!("pics/{n}")))
+            .collect();
+        let readers: Vec<_> = [&b"aaaa"[..], &b"bbbbbb"[..], &b"some notes"[..], &b"cccccccc"[..]]
+            .into_iter()
+            .map(sevenz_rust2::SourceReader::new)
+            .collect();
         writer.push_archive_entries(entries, readers).unwrap();
         writer.finish().unwrap();
     }
@@ -1067,7 +1669,13 @@ fn reads_solid_7z_blocks_once_for_thumbnails() {
     // The pictures read through on the way are kept: no second read for them.
     let key = |name: &str| {
         let spot = spot(&format!("{p}\\pics\\{name}")).unwrap().unwrap();
-        format!("{}|{}|{}|{}", spot.archive.path.to_lowercase(), spot.archive.tree.path_of(spot.node).to_lowercase(), spot.archive.stamp.0, spot.archive.stamp.1)
+        format!(
+            "{}|{}|{}|{}",
+            spot.archive.path.to_lowercase(),
+            spot.archive.tree.path_of(spot.node).to_lowercase(),
+            spot.archive.stamp.0,
+            spot.archive.stamp.1
+        )
     };
     let (a, b, notes) = (key("a.jpg"), key("b.jpg"), key("notes.txt"));
     {
@@ -1075,9 +1683,15 @@ fn reads_solid_7z_blocks_once_for_thumbnails() {
         assert!(state.copies.contains_key(&a) && state.copies.contains_key(&b));
         assert!(!state.copies.contains_key(&notes));
     }
-    assert_eq!(fs::read(copy(&format!("{p}\\pics\\a.jpg"), Purpose::Thumbnail).unwrap()).unwrap(), b"aaaa");
+    assert_eq!(
+        fs::read(copy(&format!("{p}\\pics\\a.jpg"), Purpose::Thumbnail).unwrap()).unwrap(),
+        b"aaaa"
+    );
     let staged = stage_all(&[format!("{p}\\pics")]).unwrap();
-    assert_eq!(fs::read_to_string(Path::new(&staged.folder).join("pics").join("notes.txt")).unwrap(), "some notes");
+    assert_eq!(
+        fs::read_to_string(Path::new(&staged.folder).join("pics").join("notes.txt")).unwrap(),
+        "some notes"
+    );
 }
 
 #[test]
@@ -1100,14 +1714,34 @@ fn never_falls_over_on_damaged_archives() {
         archives.push(compressed(&tar, codec));
     }
     // 7z blocks Glint decodes itself (Zstandard, after BCJ), and LZ4 ones.
-    for (n, methods) in [vec![sevenz_rust2::EncoderMethod::ZSTD.into(), sevenz_rust2::EncoderMethod::BCJ_X86_FILTER.into()], vec![sevenz_rust2::EncoderMethod::LZ4.into()]].into_iter().enumerate() {
+    for (n, methods) in [
+        vec![
+            sevenz_rust2::EncoderMethod::ZSTD.into(),
+            sevenz_rust2::EncoderMethod::BCJ_X86_FILTER.into(),
+        ],
+        vec![sevenz_rust2::EncoderMethod::LZ4.into()],
+    ]
+    .into_iter()
+    .enumerate()
+    {
         let path = dir.join(format!("codec-{n}.7z"));
-        write_7z(&path, methods, &[("docs/a.txt", &[b'a'; 3000]), ("b.bin", &[7; 1000])], true);
+        write_7z(
+            &path,
+            methods,
+            &[("docs/a.txt", &[b'a'; 3000]), ("b.bin", &[7; 1000])],
+            true,
+        );
         archives.push(fs::read(&path).unwrap());
     }
     // Cabinets: MSZIP and stored folders, and LZX.
     let path = dir.join("codec.cab");
-    write_cab(&path, &[(::cab::CompressionType::MsZip, &[("docs\\a.txt", &[b'a'; 40_000])]), (::cab::CompressionType::None, &[("b.bin", &[7; 1000])])]);
+    write_cab(
+        &path,
+        &[
+            (::cab::CompressionType::MsZip, &[("docs\\a.txt", &[b'a'; 40_000])]),
+            (::cab::CompressionType::None, &[("b.bin", &[7; 1000])]),
+        ],
+    );
     archives.push(fs::read(&path).unwrap());
     archives.push(fs::read(fixture("cab-lzx.cab", &dir)).unwrap());
     // RAR 4 and 5, solid too: UnRAR is C++, and a crash in it would take the tests with it.
@@ -1116,8 +1750,21 @@ fn never_falls_over_on_damaged_archives() {
     }
     // An installer package with its cabinet inside.
     let path = dir.join("codec.msi");
-    let dirs: &[(&str, Option<&str>, &str)] = &[("TARGETDIR", None, "SourceDir"), ("ProgramFilesFolder", Some("TARGETDIR"), "PFiles"), ("APPDIR", Some("ProgramFilesFolder"), "App")];
-    write_msi(&path, &TestMsi { dirs, files: &[("a.txt", "APPDIR", "a.txt", &[b'a'; 3000])], cabinet: Some("#a.cab"), kind: ::msi::PackageType::Installer, word_count: 2 });
+    let dirs: &[(&str, Option<&str>, &str)] = &[
+        ("TARGETDIR", None, "SourceDir"),
+        ("ProgramFilesFolder", Some("TARGETDIR"), "PFiles"),
+        ("APPDIR", Some("ProgramFilesFolder"), "App"),
+    ];
+    write_msi(
+        &path,
+        &TestMsi {
+            dirs,
+            files: &[("a.txt", "APPDIR", "a.txt", &[b'a'; 3000])],
+            cabinet: Some("#a.cab"),
+            kind: ::msi::PackageType::Installer,
+            word_count: 2,
+        },
+    );
     archives.push(fs::read(&path).unwrap());
     for (n, original) in archives.iter().enumerate() {
         // By its first bytes, as Glint itself tells them apart.
@@ -1133,12 +1780,14 @@ fn never_falls_over_on_damaged_archives() {
         // Every byte flipped in turn, and every length cut off: an error at worst, never a panic.
         let step = (original.len() / 120).max(1);
         for at in (0..original.len()).step_by(step) {
-            for damaged in [{
-                let mut b = original.clone();
-                b[at] ^= 0x5A;
-                b
-            }, original[..at].to_vec()]
-            {
+            for damaged in [
+                {
+                    let mut b = original.clone();
+                    b[at] ^= 0x5A;
+                    b
+                },
+                original[..at].to_vec(),
+            ] {
                 let path = dir.join(format!("d{n}-{at}-{}.{ext}", damaged.len()));
                 fs::write(&path, &damaged).unwrap();
                 let p = text(&path);
@@ -1157,7 +1806,10 @@ fn never_falls_over_on_damaged_archives() {
     let fake = dir.join("fake.zip");
     fs::write(&fake, b"this is not a zip file at all").unwrap();
     let error = list(&text(&fake), Instant::now()).unwrap().unwrap_err();
-    assert!(error.contains("list of files, at the end of the file, is missing"), "{error}");
+    assert!(
+        error.contains("list of files, at the end of the file, is missing"),
+        "{error}"
+    );
     let fake = dir.join("fake.7z");
     fs::write(&fake, b"7z\xBC\xAF\x27\x1C but then nothing").unwrap();
     assert!(list(&text(&fake), Instant::now()).unwrap().is_err());
@@ -1175,16 +1827,31 @@ fn never_falls_over_on_damaged_archives() {
 fn maps_what_fills_an_archive() {
     let dir = scratch("usage");
     let zip = dir.join("a.zip");
-    write_zip(&zip, &[("big/one.bin", &[1; 500]), ("big/deep/two.bin", &[2; 300]), ("small.txt", &[3; 10]), ("empty/", b"")], zip::CompressionMethod::Deflated);
+    write_zip(
+        &zip,
+        &[
+            ("big/one.bin", &[1; 500]),
+            ("big/deep/two.bin", &[2; 300]),
+            ("small.txt", &[3; 10]),
+            ("empty/", b""),
+        ],
+        zip::CompressionMethod::Deflated,
+    );
     let z = text(&zip);
     let (nodes, limited, format) = usage(&z, 6, 100).unwrap().unwrap();
     let names: Vec<&str> = nodes.iter().map(|n| n.name.as_str()).collect();
     // The folder, then what's in it biggest first (empty ones left out), then what's in those.
     assert_eq!(names, ["", "big", "small.txt", "one.bin", "deep", "two.bin"]);
-    assert_eq!(nodes.iter().map(|n| n.parent).collect::<Vec<_>>(), [NO_PARENT, 0, 0, 1, 1, 4]);
+    assert_eq!(
+        nodes.iter().map(|n| n.parent).collect::<Vec<_>>(),
+        [NO_PARENT, 0, 0, 1, 1, 4]
+    );
     assert_eq!((nodes[0].size, limited, format), (810, false, Format::Zip));
     let (nodes, limited, _) = usage(&z, 1, 1).unwrap().unwrap();
-    assert_eq!((nodes.iter().map(|n| n.name.as_str()).collect::<Vec<_>>(), limited), (vec!["", "big"], true));
+    assert_eq!(
+        (nodes.iter().map(|n| n.name.as_str()).collect::<Vec<_>>(), limited),
+        (vec!["", "big"], true)
+    );
 }
 
 /// Names from old Windows zip tools are in the PC's OEM code page, as File Explorer reads them.
@@ -1211,7 +1878,9 @@ fn lists_50000_entries_in_milliseconds() {
         let mut writer = zip::ZipWriter::new(std::io::BufWriter::new(fs::File::create(&zip).unwrap()));
         let options = SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
         // Folder by folder, as zip tools write them.
-        let mut names: Vec<String> = (0..50_000).map(|i| format!("data/{:03}/sub{}/file-{i:06}-résumé.txt", i % 500, i % 7)).collect();
+        let mut names: Vec<String> = (0..50_000)
+            .map(|i| format!("data/{:03}/sub{}/file-{i:06}-résumé.txt", i % 500, i % 7))
+            .collect();
         names.sort();
         for (i, name) in names.iter().enumerate() {
             writer.start_file(name, options).unwrap();
@@ -1226,7 +1895,11 @@ fn lists_50000_entries_in_milliseconds() {
         let read = ms_since(started);
         let started = Instant::now();
         let tree = Tree::build(&items);
-        println!("parts: read {read:.1} ms, tree {:.1} ms ({} nodes)", ms_since(started), tree.len());
+        println!(
+            "parts: read {read:.1} ms, tree {:.1} ms ({} nodes)",
+            ms_since(started),
+            tree.len()
+        );
     }
     for round in 0..5 {
         // Forget it, so each round reads the archive again.
@@ -1237,7 +1910,11 @@ fn lists_50000_entries_in_milliseconds() {
         let started = Instant::now();
         let folder = listing(&format!("{z}\\data\\123\\sub4"));
         let next = ms_since(started);
-        println!("round {round}: top in {first:.1} ms ({} entries), a folder after that in {next:.2} ms ({} items)", top.entries, folder.items.len());
+        println!(
+            "round {round}: top in {first:.1} ms ({} entries), a folder after that in {next:.2} ms ({} items)",
+            top.entries,
+            folder.items.len()
+        );
         assert_eq!(top.entries, 50_000 + 1 + 500 + 3500);
     }
 }
@@ -1246,7 +1923,10 @@ fn lists_50000_entries_in_milliseconds() {
 fn only_a_path_named_like_it_could_be_in_an_archive_asks_the_disk() {
     // By name (what other tests sniffed would make `maybe_inside` say yes to anything).
     assert!(!named_inside(r"C:\Photos\beach.jpg"));
-    assert!(!named_inside(r"C:\Downloads\release.zip"), "an archive itself isn't in one");
+    assert!(
+        !named_inside(r"C:\Downloads\release.zip"),
+        "an archive itself isn't in one"
+    );
     assert!(named_inside(r"C:\Downloads\release.zip\docs\a.png"));
     assert!(named_inside("D:/backups/old.tar.gz/etc/hosts"));
     assert!(maybe_inside(r"C:\Downloads\release.zip\docs\a.png"));

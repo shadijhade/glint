@@ -72,7 +72,9 @@ impl Render for FileExplorerRows {
         let store = self.state.as_ref().is_some_and(|s| s.store);
         let disabled = !available || self.working;
         let unavailable = if store {
-            t!("Windows doesn't let apps from the Microsoft Store change File Explorer's settings. Glint's setup program, from glint.rafd.tech, can")
+            t!(
+                "Windows doesn't let apps from the Microsoft Store change File Explorer's settings. Glint's setup program, from glint.rafd.tech, can"
+            )
         } else {
             t!("Needs Glint installed with its setup program or Scoop")
         };
@@ -81,7 +83,9 @@ impl Render for FileExplorerRows {
             widgets::switch_row(
                 "file-explorer-menu",
                 t!("Open in Glint from File Explorer"),
-                hint(t!("On the right-click menu of folders, drives and empty space in a folder (Show more options on Windows 11)")),
+                hint(t!(
+                    "On the right-click menu of folders, drives and empty space in a folder (Show more options on Windows 11)"
+                )),
                 menu,
                 disabled,
                 widgets::toggler(cx, move |this, on, window, cx| {
@@ -92,7 +96,9 @@ impl Render for FileExplorerRows {
             widgets::switch_row(
                 "file-explorer-default",
                 t!("Open folders in Glint by default"),
-                hint(t!("Double-clicking a folder in File Explorer or on the desktop opens it here. Drives, This PC, the Recycle Bin and libraries stay in File Explorer.")),
+                hint(t!(
+                    "Double-clicking a folder in File Explorer or on the desktop opens it here. Drives, This PC, the Recycle Bin and libraries stay in File Explorer."
+                )),
                 by_default,
                 disabled,
                 widgets::toggler(cx, move |this, on, window, cx| {
@@ -103,7 +109,9 @@ impl Render for FileExplorerRows {
             widgets::switch_row(
                 "file-explorer-win-e",
                 t!("Win+E opens Glint"),
-                hint(t!("Win+E opens This PC here instead of File Explorer. Turning it off, or uninstalling Glint, gives Win+E back to File Explorer.")),
+                hint(t!(
+                    "Win+E opens This PC here instead of File Explorer. Turning it off, or uninstalling Glint, gives Win+E back to File Explorer."
+                )),
                 win_e,
                 disabled,
                 widgets::toggler(cx, move |this, on, window, cx| {

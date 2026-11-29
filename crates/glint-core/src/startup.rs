@@ -30,10 +30,14 @@ pub fn begin() {
     let Some(file) = hint_file() else { return };
     std::thread::spawn(move || {
         let Ok(bytes) = std::fs::read(file) else { return };
-        let Ok(paths) = serde_json::from_slice::<Vec<String>>(&bytes) else { return };
+        let Ok(paths) = serde_json::from_slice::<Vec<String>>(&bytes) else {
+            return;
+        };
         for path in paths.into_iter().take(MOST) {
             if let Some(warm) = read(&path) {
-                WARM.lock().unwrap_or_else(|e| e.into_inner()).insert(path.to_lowercase(), warm);
+                WARM.lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .insert(path.to_lowercase(), warm);
             }
         }
         // A listing of a tab that was never opened isn't kept for the rest of the run.
@@ -45,7 +49,11 @@ pub fn begin() {
 /// A plain folder's listing, and its stamp; None for anything that isn't one (archives, remotes, the Recycle
 /// Bin…: those are read when asked).
 fn read(path: &str) -> Option<Warm> {
-    if crate::remote::is_remote(path) || crate::recycle::is_place(path) || crate::recent::is_place(path) || crate::gallery::is_place(path) {
+    if crate::remote::is_remote(path)
+        || crate::recycle::is_place(path)
+        || crate::recent::is_place(path)
+        || crate::gallery::is_place(path)
+    {
         return None;
     }
     let stamp = crate::fsx::folder_stamp(path.to_string()).ok()?;
@@ -53,12 +61,25 @@ fn read(path: &str) -> Option<Warm> {
     let mut entries = crate::fsx::read_dir(path).ok()?;
     crate::fsx::sort_entries(&mut entries);
     let elapsed = crate::fsx::ms_since(started);
-    Some((crate::fsx::Listing::Folder { path: path.to_string(), entries, elapsed, from_index: false, remote: false, archive: None }, stamp))
+    Some((
+        crate::fsx::Listing::Folder {
+            path: path.to_string(),
+            entries,
+            elapsed,
+            from_index: false,
+            remote: false,
+            archive: None,
+        },
+        stamp,
+    ))
 }
 
 /// The listing read at start for `path`, if it's still as the folder is (taken: it's used once).
 pub fn take(path: &str) -> Option<crate::fsx::Listing> {
-    let (listing, stamp) = WARM.lock().unwrap_or_else(|e| e.into_inner()).remove(&path.to_lowercase())?;
+    let (listing, stamp) = WARM
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .remove(&path.to_lowercase())?;
     let now = crate::fsx::folder_stamp(path.to_string()).ok()?;
     (now == stamp).then_some(listing)
 }
@@ -78,7 +99,9 @@ pub fn startup_hint(paths: Vec<String>) {
 /// cold start).
 pub fn bench_first_folder(app: crate::host::AppHandle) {
     mark("first folder painted");
-    let Some(file) = std::env::var_os("GLINT_BENCH_START") else { return };
+    let Some(file) = std::env::var_os("GLINT_BENCH_START") else {
+        return;
+    };
     let (total, marks) = marks();
     let mut text = format!("{total:.1}\n");
     for (name, at) in marks {
@@ -94,7 +117,10 @@ static MARKS: Mutex<Vec<(&'static str, Instant)>> = Mutex::new(Vec::new());
 /// Notes that the start has reached `name`: where a slow start spends its time is read from these
 /// (`GLINT_BENCH_START`). A handful of calls, each a clock read and a push.
 pub fn mark(name: &'static str) {
-    MARKS.lock().unwrap_or_else(|e| e.into_inner()).push((name, Instant::now()));
+    MARKS
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .push((name, Instant::now()));
 }
 
 /// How long ago Windows made this process, in ms, and each mark's moment counted from then: the time before
@@ -103,7 +129,13 @@ pub fn marks() -> (f64, Vec<(&'static str, f64)>) {
     let now = Instant::now();
     let age = process_age_ms().unwrap_or_else(|| STARTED.get().map_or(0.0, |s| ms_between(*s, now)));
     let marks = MARKS.lock().unwrap_or_else(|e| e.into_inner());
-    (age, marks.iter().map(|(name, at)| (*name, age - ms_between(*at, now))).collect())
+    (
+        age,
+        marks
+            .iter()
+            .map(|(name, at)| (*name, age - ms_between(*at, now)))
+            .collect(),
+    )
 }
 
 fn ms_between(from: Instant, to: Instant) -> f64 {
@@ -117,7 +149,12 @@ fn process_age_ms() -> Option<f64> {
     use windows::Win32::System::SystemInformation::GetSystemTimePreciseAsFileTime;
     use windows::Win32::System::Threading::{GetCurrentProcess, GetProcessTimes};
     let ticks = |t: FILETIME| (u64::from(t.dwHighDateTime) << 32) | u64::from(t.dwLowDateTime);
-    let (mut made, mut exited, mut kernel, mut user) = (FILETIME::default(), FILETIME::default(), FILETIME::default(), FILETIME::default());
+    let (mut made, mut exited, mut kernel, mut user) = (
+        FILETIME::default(),
+        FILETIME::default(),
+        FILETIME::default(),
+        FILETIME::default(),
+    );
     // Safety: the out-parameters live through the call; the pseudo-handle needs no closing.
     unsafe { GetProcessTimes(GetCurrentProcess(), &mut made, &mut exited, &mut kernel, &mut user) }.ok()?;
     let now = unsafe { GetSystemTimePreciseAsFileTime() };
@@ -140,7 +177,13 @@ mod tests {
         std::thread::sleep(std::time::Duration::from_millis(3));
         mark("test: two");
         let (age, marks) = marks();
-        let at = |name: &str| marks.iter().find(|(marked, _)| *marked == name).map(|(_, at)| *at).expect("it was marked");
+        let at = |name: &str| {
+            marks
+                .iter()
+                .find(|(marked, _)| *marked == name)
+                .map(|(_, at)| *at)
+                .expect("it was marked")
+        };
         // The process is older than its marks, and a later mark is later.
         assert!(age > 0.0);
         assert!(at("test: one") >= 0.0, "{}", at("test: one"));

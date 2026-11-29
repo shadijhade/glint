@@ -92,11 +92,7 @@ fn parse_int_hex(text: &str) -> f64 {
             None => break,
         }
     }
-    if any {
-        sign * value
-    } else {
-        f64::NAN
-    }
+    if any { sign * value } else { f64::NAN }
 }
 
 #[cfg(test)]

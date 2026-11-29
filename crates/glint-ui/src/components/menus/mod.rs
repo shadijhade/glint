@@ -86,21 +86,21 @@ mod view;
 
 pub use data::{MenuData, Sources};
 pub use event::{CloudPin, CompressFormat, MediaTool, MenuEvent, PdfTool};
-pub use folder::{folder_menu, undo_label, Connection, FolderCtx, FolderView};
-pub use item::{item_menu, open_in_menu, scripts_menu, shell_menu_fits, ItemCtx};
+pub use folder::{Connection, FolderCtx, FolderView, folder_menu, undo_label};
+pub use item::{ItemCtx, item_menu, open_in_menu, scripts_menu, shell_menu_fits};
 pub use kinds::on_disk;
-pub use spec::{key_text, visible_items, Badge, Command, Entry, Head, HeadPicture, Node, Run, Task, Tone};
+pub use spec::{Badge, Command, Entry, Head, HeadPicture, Node, Run, Task, Tone, key_text, visible_items};
 pub use view::{MenuView, MenuViewEvent};
 
 use crate::components::git;
 use crate::core_bridge::{self, main_window};
-use crate::explorer::{try_explorer, NavOptions};
+use crate::explorer::{NavOptions, try_explorer};
 use crate::kit::prelude::*;
 use crate::{aware, i18n, persistence, state, t};
 use glint_model::aware::{Facts, Pick, Probed, Shape};
-use glint_model::entries::{is_archived, is_closed, is_recycled, is_remote, FileEntry, GitMark};
+use glint_model::entries::{FileEntry, GitMark, is_archived, is_closed, is_recycled, is_remote};
 use glint_model::paths::{base_name, is_folder_path, is_remote_path, is_root, remote_id_of};
-use gpui_kit::{anchored, deferred, Anchor};
+use gpui_kit::{Anchor, anchored, deferred};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 /// How long the lists read from glint-core are reused: a menu opened sooner doesn't read them again.
@@ -342,7 +342,9 @@ impl MenuHost {
 
     /// What the head needs besides the items and the answers: the time, and Git's word for the one item.
     fn extras(one: Option<&FileEntry>, cx: &App) -> head::Extras {
-        let now = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_millis());
+        let now = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map_or(0, |d| d.as_millis());
         let git_word = one.and_then(|entry| match git::mark_of(cx, &entry.path) {
             Some(GitMark::Untracked) => Some(t!("New")),
             _ if git::has_changes_view(cx, entry) => Some(t!("Changed")),
@@ -373,7 +375,9 @@ impl MenuHost {
         let paths: Vec<String> = chosen.iter().map(|e| e.path.clone()).collect();
         let ext = glint_model::aware::shared_ext(chosen);
         let folders_only = chosen.iter().all(|e| e.dir);
-        let movable = !chosen.iter().any(|e| is_archived(e) || is_closed(e) || is_remote(e) || is_recycled(e));
+        let movable = !chosen
+            .iter()
+            .any(|e| is_archived(e) || is_closed(e) || is_remote(e) || is_recycled(e));
         ctx.places = match (&ext, folders_only && movable) {
             (Some(ext), _) if movable => aware::places_for(cx, ext),
             (None, true) => aware::places_for(cx, ""),
@@ -393,7 +397,10 @@ impl MenuHost {
             _ => None,
         };
         let head = || head::head_of(chosen, probed.as_ref(), &Self::extras(one, cx));
-        (Self::dressed(nodes, head, &facts, probed.as_ref(), usual, cx), facts.shape)
+        (
+            Self::dressed(nodes, head, &facts, probed.as_ref(), usual, cx),
+            facts.shape,
+        )
     }
 
     /// The folder's own menu, dressed: its name, how many items it shows and its branch in the head.
@@ -429,8 +436,12 @@ impl MenuHost {
         let Some(open) = &self.open else { return };
         if let Some(folder) = &open.folder {
             let probed = aware::try_shared(cx).and_then(|aware| aware.read(cx).probed(&folder.entry).cloned());
-            let head =
-                head::folder_head_with(folder.title.clone(), folder.items, folder.branch.clone(), probed.as_ref());
+            let head = head::folder_head_with(
+                folder.title.clone(),
+                folder.items,
+                folder.branch.clone(),
+                probed.as_ref(),
+            );
             open.view.update(cx, |view, cx| view.set_head(head, cx));
             return;
         }
@@ -567,7 +578,8 @@ impl MenuHost {
                 });
                 cx.spawn_in(window, async move |this, cx| {
                     cx.background_executor().timer(LOOK_FIRST).await;
-                    this.update_in(cx, |this, window, cx| this.open_waiting(turn, window, cx)).ok();
+                    this.update_in(cx, |this, window, cx| this.open_waiting(turn, window, cx))
+                        .ok();
                 })
                 .detach();
                 return;
@@ -593,10 +605,20 @@ impl MenuHost {
             return;
         }
         match self.waiting.take() {
-            Some(Waiting { pane, what: Awaited::Items(chosen), at, .. }) => {
+            Some(Waiting {
+                pane,
+                what: Awaited::Items(chosen),
+                at,
+                ..
+            }) => {
                 self.open_items(pane, chosen, at, window, cx);
             }
-            Some(Waiting { pane, what: Awaited::Folder(_), at, .. }) => self.show_background(pane, at, window, cx),
+            Some(Waiting {
+                pane,
+                what: Awaited::Folder(_),
+                at,
+                ..
+            }) => self.show_background(pane, at, window, cx),
             None => {}
         }
     }
@@ -693,7 +715,8 @@ impl MenuHost {
                 });
                 cx.spawn_in(window, async move |this, cx| {
                     cx.background_executor().timer(LOOK_FIRST).await;
-                    this.update_in(cx, |this, window, cx| this.open_waiting(turn, window, cx)).ok();
+                    this.update_in(cx, |this, window, cx| this.open_waiting(turn, window, cx))
+                        .ok();
                 })
                 .detach();
                 return;
@@ -757,7 +780,9 @@ impl MenuHost {
         let mut ctx = self.folder_ctx(&folder, cx);
         ctx.view = Some(view);
         let nodes = folder_menu(&folder, true, &ctx);
-        let branch = git::view_of(cx, tab_id).and_then(|view| view.branch.clone()).map(SharedString::from);
+        let branch = git::view_of(cx, tab_id)
+            .and_then(|view| view.branch.clone())
+            .map(SharedString::from);
         let entry = Self::folder_shown(pane, cx);
         let probed = entry
             .as_ref()
@@ -877,9 +902,10 @@ impl MenuHost {
             tab.rows.chosen(&tab.selection).into_iter().cloned().collect()
         };
         if let Some(path) = target
-            && !chosen.iter().any(|e| e.path == path) {
-                chosen = tab.rows.iter().find(|e| e.path == path).cloned().into_iter().collect();
-            }
+            && !chosen.iter().any(|e| e.path == path)
+        {
+            chosen = tab.rows.iter().find(|e| e.path == path).cloned().into_iter().collect();
+        }
         chosen
     }
 
@@ -1141,7 +1167,9 @@ impl MenuHost {
             Task::SortBy(key) => {
                 if let Some(explorer) = explorer {
                     explorer.update(cx, |e, cx| {
-                        let Some(current) = e.active_tab().map(|tab| tab.sort) else { return };
+                        let Some(current) = e.active_tab().map(|tab| tab.sort) else {
+                            return;
+                        };
                         if current.key != key {
                             let desc = glint_model::columns::DESCENDING.contains(&key);
                             e.set_sort(glint_model::entries::Sort { key, desc }, cx);
@@ -1152,7 +1180,9 @@ impl MenuHost {
             Task::SortOrder { desc } => {
                 if let Some(explorer) = explorer {
                     explorer.update(cx, |e, cx| {
-                        let Some(current) = e.active_tab().map(|tab| tab.sort) else { return };
+                        let Some(current) = e.active_tab().map(|tab| tab.sort) else {
+                            return;
+                        };
                         if current.desc != desc {
                             e.set_sort(glint_model::entries::Sort { key: current.key, desc }, cx);
                         }

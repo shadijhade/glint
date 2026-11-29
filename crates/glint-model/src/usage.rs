@@ -11,7 +11,7 @@ use std::collections::HashSet;
 use std::fmt;
 use std::ops::Range;
 
-use crate::entries::{attr, with_details, FileEntry, RawEntry};
+use crate::entries::{FileEntry, RawEntry, attr, with_details};
 use crate::js::{js_max, js_min};
 use crate::paths::join_path;
 

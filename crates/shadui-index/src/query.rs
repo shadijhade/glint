@@ -132,7 +132,9 @@ fn glob(pattern: &[Token<char>], text: &[u8]) -> bool {
 
 /// Whether `hay` contains `needle` (lowercase ASCII), ignoring ASCII case.
 fn contains_ascii(hay: &[u8], needle: &[u8]) -> bool {
-    let Some((&first, rest)) = needle.split_first() else { return true };
+    let Some((&first, rest)) = needle.split_first() else {
+        return true;
+    };
     if needle.len() > hay.len() {
         return false;
     }
@@ -141,8 +143,14 @@ fn contains_ascii(hay: &[u8], needle: &[u8]) -> bool {
     let mut from = 0;
     while from <= last {
         let window = &hay[from..=last];
-        let found = if upper == first { memchr::memchr(first, window) } else { memchr::memchr2(first, upper, window) };
-        let Some(at) = found.map(|i| from + i) else { return false };
+        let found = if upper == first {
+            memchr::memchr(first, window)
+        } else {
+            memchr::memchr2(first, upper, window)
+        };
+        let Some(at) = found.map(|i| from + i) else {
+            return false;
+        };
         if hay[at + 1..at + needle.len()].eq_ignore_ascii_case(rest) {
             return true;
         }
@@ -179,7 +187,11 @@ struct Words {
 impl Words {
     /// None for a name that isn't UTF-8 (the index's names are).
     fn of(name: &[u8], folded: Option<&[u8]>) -> Option<Self> {
-        let mut words = Words { chars: ['\0'; MAX_NAME], starts: [false; MAX_NAME], len: 0 };
+        let mut words = Words {
+            chars: ['\0'; MAX_NAME],
+            starts: [false; MAX_NAME],
+            len: 0,
+        };
         let mut previous: Option<char> = None;
         let mut push = |words: &mut Words, original: char, lower: char| {
             if words.len == MAX_NAME {
@@ -187,7 +199,12 @@ impl Words {
             }
             let start = match previous {
                 None => true,
-                Some(p) => !p.is_alphanumeric() || (p.is_alphabetic() && original.is_numeric()) || (p.is_numeric() && original.is_alphabetic()) || (p.is_lowercase() && original.is_uppercase()),
+                Some(p) => {
+                    !p.is_alphanumeric()
+                        || (p.is_alphabetic() && original.is_numeric())
+                        || (p.is_numeric() && original.is_alphabetic())
+                        || (p.is_lowercase() && original.is_uppercase())
+                }
             };
             words.chars[words.len] = lower;
             words.starts[words.len] = start;
@@ -195,9 +212,14 @@ impl Words {
             previous = Some(original);
         };
         match folded {
-            None => name.iter().for_each(|&b| push(&mut words, b as char, b.to_ascii_lowercase() as char)),
+            None => name
+                .iter()
+                .for_each(|&b| push(&mut words, b as char, b.to_ascii_lowercase() as char)),
             // A name with other characters: its lowercase copy, so no capitals to start words at.
-            Some(folded) => std::str::from_utf8(folded).ok()?.chars().for_each(|c| push(&mut words, c, c)),
+            Some(folded) => std::str::from_utf8(folded)
+                .ok()?
+                .chars()
+                .for_each(|c| push(&mut words, c, c)),
         }
         Some(words)
     }
@@ -257,17 +279,31 @@ impl ByteTable {
 }
 
 static BYTES: std::sync::LazyLock<ByteTable> = std::sync::LazyLock::new(|| {
-    let mut table = ByteTable { bit: [0; 256], class: [0; 256], starts: [false; 32 * 32] };
+    let mut table = ByteTable {
+        bit: [0; 256],
+        class: [0; 256],
+        starts: [false; 32 * 32],
+    };
     for b in 0..=255u8 {
         let c = b as char;
-        table.bit[b as usize] = if b.is_ascii() { char_bit(b.to_ascii_lowercase() as char) } else { OTHER_CHARACTERS };
+        table.bit[b as usize] = if b.is_ascii() {
+            char_bit(b.to_ascii_lowercase() as char)
+        } else {
+            OTHER_CHARACTERS
+        };
         let flag = |yes: bool, flag: u8| if yes { flag } else { 0 };
-        table.class[b as usize] = flag(c.is_alphanumeric(), ALNUM) | flag(c.is_alphabetic(), ALPHA) | flag(c.is_numeric(), NUMERIC) | flag(c.is_lowercase(), LOWER) | flag(c.is_uppercase(), UPPER);
+        table.class[b as usize] = flag(c.is_alphanumeric(), ALNUM)
+            | flag(c.is_alphabetic(), ALPHA)
+            | flag(c.is_numeric(), NUMERIC)
+            | flag(c.is_lowercase(), LOWER)
+            | flag(c.is_uppercase(), UPPER);
     }
     for p in 0..32u8 {
         for class in 0..32u8 {
-            table.starts[usize::from(p) << 5 | usize::from(class)] =
-                p & ALNUM == 0 || (p & ALPHA != 0 && class & NUMERIC != 0) || (p & NUMERIC != 0 && class & ALPHA != 0) || (p & LOWER != 0 && class & UPPER != 0);
+            table.starts[usize::from(p) << 5 | usize::from(class)] = p & ALNUM == 0
+                || (p & ALPHA != 0 && class & NUMERIC != 0)
+                || (p & NUMERIC != 0 && class & ALPHA != 0)
+                || (p & LOWER != 0 && class & UPPER != 0);
         }
     }
     table
@@ -329,7 +365,11 @@ impl Near {
         let table = &*BYTES;
         let class = |i: usize| table.class[name[i] as usize];
         let starts = |i: usize| i == 0 || table.starts_word(class(i - 1), class(i));
-        self.distance_in(name.len().min(MAX_NAME), |i| name[i].to_ascii_lowercase() as char, starts)
+        self.distance_in(
+            name.len().min(MAX_NAME),
+            |i| name[i].to_ascii_lowercase() as char,
+            starts,
+        )
     }
 
     /// The fewest edits from the word to the start of one of a name's words, if at most `k`: the name's
@@ -397,7 +437,10 @@ fn prefix_distance(word: &[char], len: usize, at: impl Fn(usize) -> char, k: u8)
 #[derive(Debug, Clone)]
 enum Term {
     /// Anywhere in the name; lowercase.
-    Contains { folded: String, ascii: bool },
+    Contains {
+        folded: String,
+        ascii: bool,
+    },
     Glob(Glob),
     /// Close to the start of a word of the name, with a typo or two.
     Near(Near),
@@ -421,7 +464,11 @@ pub fn clean_term(term: &str) -> String {
     if !is_path_term(term) {
         return term.to_string();
     }
-    let rest = if term.get(..5).is_some_and(|p| p.eq_ignore_ascii_case("path:")) { &term[5..] } else { term };
+    let rest = if term.get(..5).is_some_and(|p| p.eq_ignore_ascii_case("path:")) {
+        &term[5..]
+    } else {
+        term
+    };
     let rest = rest.strip_prefix(r"\\?\").unwrap_or(rest);
     let mut out = String::with_capacity(rest.len());
     let mut prev_slash = false;
@@ -453,7 +500,10 @@ pub fn split_drive_term(term: &str) -> Option<(char, &str)> {
     if !(rest.is_empty() || rest.starts_with(['\\', '/'])) {
         return None;
     }
-    Some((bytes[0].to_ascii_uppercase() as char, rest.trim_start_matches(['\\', '/'])))
+    Some((
+        bytes[0].to_ascii_uppercase() as char,
+        rest.trim_start_matches(['\\', '/']),
+    ))
 }
 
 /// A parsed query: every term must match.
@@ -485,22 +535,36 @@ impl NameMatcher {
                 let term = if rest.is_empty() {
                     Term::Glob(Glob::new("*"))
                 } else if rest.contains(['*', '?']) {
-                    let pat = if rest.starts_with('*') { rest.to_string() } else { format!("*{rest}") };
+                    let pat = if rest.starts_with('*') {
+                        rest.to_string()
+                    } else {
+                        format!("*{rest}")
+                    };
                     let pat = if pat.ends_with('*') { pat } else { format!("{pat}*") };
                     Term::Glob(Glob::new(&pat))
                 } else {
                     let folded = fold(rest);
-                    Term::Contains { ascii: folded.is_ascii(), folded }
+                    Term::Contains {
+                        ascii: folded.is_ascii(),
+                        folded,
+                    }
                 };
                 paths.push(PathTerm { drive, term });
             } else if raw.contains(['*', '?']) {
                 terms.push(Term::Glob(Glob::new(&raw)));
             } else {
                 let folded = fold(&raw);
-                terms.push(Term::Contains { ascii: folded.is_ascii(), folded });
+                terms.push(Term::Contains {
+                    ascii: folded.is_ascii(),
+                    folded,
+                });
             }
         }
-        NameMatcher { terms, paths, near: false }
+        NameMatcher {
+            terms,
+            paths,
+            near: false,
+        }
     }
 
     /// The same terms with typos allowed: each word of 4 letters or more may be an edit or two from
@@ -524,7 +588,11 @@ impl NameMatcher {
             near = true;
             terms.push(Term::Near(Near::new(word, k)));
         }
-        near.then_some(NameMatcher { terms, paths, near: true })
+        near.then_some(NameMatcher {
+            terms,
+            paths,
+            near: true,
+        })
     }
 
     /// Whether this looks for close matches rather than the terms as typed.
@@ -784,7 +852,9 @@ fn nearest_names(name: &str, known: &[String]) -> Vec<String> {
         if allowed == 0 || a.len().abs_diff(b.len()) > allowed || a.len() > MAX_NEAR || b.len() > MAX_NEAR {
             continue;
         }
-        let Some(d) = name_distance(&a, &b).filter(|&d| d <= allowed) else { continue };
+        let Some(d) = name_distance(&a, &b).filter(|&d| d <= allowed) else {
+            continue;
+        };
         if d < best {
             best = d;
             found.clear();
@@ -898,7 +968,11 @@ impl Filters {
             return false;
         }
         let name = folded.unwrap_or(name);
-        let ext = |ext: &String| name.len() > ext.len() && name[name.len() - ext.len() - 1] == b'.' && name[name.len() - ext.len()..].eq_ignore_ascii_case(ext.as_bytes());
+        let ext = |ext: &String| {
+            name.len() > ext.len()
+                && name[name.len() - ext.len() - 1] == b'.'
+                && name[name.len() - ext.len()..].eq_ignore_ascii_case(ext.as_bytes())
+        };
         (self.exts.is_empty() || self.exts.iter().any(ext))
             && self.min_size.is_none_or(|min| size >= min)
             && self.max_size.is_none_or(|max| size <= max)
@@ -924,24 +998,46 @@ pub fn parse(query: &str) -> Result<(Vec<String>, Filters), String> {
         };
         let mark_key = mark_key.to_ascii_lowercase();
         if MARK_KEYS.contains(&mark_key.as_str()) {
-            let side = if not { &mut filters.marks.no } else { &mut filters.marks.yes };
+            let side = if not {
+                &mut filters.marks.no
+            } else {
+                &mut filters.marks.yes
+            };
             match mark_key.as_str() {
                 "label" | "lbl" => {
-                    let any: Vec<String> = value.split(';').map(|l| fold(l.trim().trim_matches('"').trim())).filter(|l| !l.is_empty()).collect();
+                    let any: Vec<String> = value
+                        .split(';')
+                        .map(|l| fold(l.trim().trim_matches('"').trim()))
+                        .filter(|l| !l.is_empty())
+                        .collect();
                     if any.is_empty() {
                         return Err("“label:”: give a label, like label:important or label:red;orange".into());
                     }
                     side.labels.push(any);
                 }
                 "tag" | "tags" => {
-                    let any: Vec<String> = value.split([';', ',']).map(|t| fold(t.trim().trim_matches('"'))).filter(|t| !t.is_empty()).collect();
+                    let any: Vec<String> = value
+                        .split([';', ','])
+                        .map(|t| fold(t.trim().trim_matches('"')))
+                        .filter(|t| !t.is_empty())
+                        .collect();
                     if any.is_empty() {
                         return Err("“tag:”: give a tag, like tag:work or tag:red;blue".into());
                     }
                     if !not {
-                        filters.tags.push(value.split([';', ',']).map(|t| t.trim().trim_matches('"').to_string()).filter(|t| !t.is_empty()).collect());
+                        filters.tags.push(
+                            value
+                                .split([';', ','])
+                                .map(|t| t.trim().trim_matches('"').to_string())
+                                .filter(|t| !t.is_empty())
+                                .collect(),
+                        );
                     }
-                    let side = if not { &mut filters.marks.no } else { &mut filters.marks.yes };
+                    let side = if not {
+                        &mut filters.marks.no
+                    } else {
+                        &mut filters.marks.yes
+                    };
                     side.tags.push(any);
                 }
                 "comment" | "cmt" => {
@@ -962,10 +1058,16 @@ pub fn parse(query: &str) -> Result<(Vec<String>, Filters), String> {
             continue;
         }
         match key.to_ascii_lowercase().as_str() {
-            "ext" => filters.exts.extend(value.split([';', ',']).map(|e| e.trim().trim_start_matches('.').to_lowercase()).filter(|e| !e.is_empty())),
+            "ext" => filters.exts.extend(
+                value
+                    .split([';', ','])
+                    .map(|e| e.trim().trim_start_matches('.').to_lowercase())
+                    .filter(|e| !e.is_empty()),
+            ),
             "size" => {
                 let (op, amount) = split_op(value);
-                let bytes = size(amount).ok_or_else(|| format!("“{term}”: a size goes like size:>10mb or size:<=1gb"))?;
+                let bytes =
+                    size(amount).ok_or_else(|| format!("“{term}”: a size goes like size:>10mb or size:<=1gb"))?;
                 match op {
                     ">" => filters.min_size = Some(bytes.saturating_add(1)),
                     ">=" => filters.min_size = Some(bytes),
@@ -976,7 +1078,9 @@ pub fn parse(query: &str) -> Result<(Vec<String>, Filters), String> {
             }
             "dm" => {
                 let (op, amount) = split_op(value);
-                let secs = duration(amount).ok_or_else(|| format!("“{term}”: a time goes like dm:7d (the last 7 days) or dm:>1y (before that)"))?;
+                let secs = duration(amount).ok_or_else(|| {
+                    format!("“{term}”: a time goes like dm:7d (the last 7 days) or dm:>1y (before that)")
+                })?;
                 if op.starts_with('>') {
                     filters.older_than = Some(secs);
                 } else {
@@ -984,7 +1088,11 @@ pub fn parse(query: &str) -> Result<(Vec<String>, Filters), String> {
                 }
             }
             "tag" | "tags" => {
-                let any: Vec<String> = value.split([';', ',']).map(|t| t.trim().trim_matches('"').to_string()).filter(|t| !t.is_empty()).collect();
+                let any: Vec<String> = value
+                    .split([';', ','])
+                    .map(|t| t.trim().trim_matches('"').to_string())
+                    .filter(|t| !t.is_empty())
+                    .collect();
                 if any.is_empty() {
                     return Err("“tag:”: give a tag, like tag:work or tag:red;blue".into());
                 }
@@ -999,7 +1107,9 @@ pub fn parse(query: &str) -> Result<(Vec<String>, Filters), String> {
                 }
                 names.push(format!("path:{v}"));
             }
-            key if PROPS.contains(&key) => filters.props.push(prop(key, value).ok_or_else(|| format!("“{term}”: {}", prop_help(key)))?),
+            key if PROPS.contains(&key) => filters
+                .props
+                .push(prop(key, value).ok_or_else(|| format!("“{term}”: {}", prop_help(key)))?),
             _ => names.push(term),
         }
     }
@@ -1036,11 +1146,26 @@ fn range(value: &str, number: impl Fn(&str) -> Option<u64>) -> Option<Range> {
     let (op, amount) = split_op(value);
     let n = number(amount)?;
     Some(match op {
-        ">" => Range { min: Some(n.saturating_add(1)), max: None },
-        ">=" => Range { min: Some(n), max: None },
-        "<" => Range { min: None, max: Some(n.checked_sub(1)?) },
-        "<=" => Range { min: None, max: Some(n) },
-        "" | "=" => Range { min: Some(n), max: Some(n) },
+        ">" => Range {
+            min: Some(n.saturating_add(1)),
+            max: None,
+        },
+        ">=" => Range {
+            min: Some(n),
+            max: None,
+        },
+        "<" => Range {
+            min: None,
+            max: Some(n.checked_sub(1)?),
+        },
+        "<=" => Range {
+            min: None,
+            max: Some(n),
+        },
+        "" | "=" => Range {
+            min: Some(n),
+            max: Some(n),
+        },
         _ => return None,
     })
 }
@@ -1048,9 +1173,16 @@ fn range(value: &str, number: impl Fn(&str) -> Option<u64>) -> Option<Range> {
 /// "90" or "90s", "5m", "1.5h", "1:30" or "1:02:03", in seconds.
 fn seconds(text: &str) -> Option<u64> {
     if text.contains(':') {
-        return text.split(':').try_fold(0u64, |total, part| (part.len() <= 2 || total == 0).then(|| part.parse::<u64>().ok()).flatten().map(|n| total * 60 + n));
+        return text.split(':').try_fold(0u64, |total, part| {
+            (part.len() <= 2 || total == 0)
+                .then(|| part.parse::<u64>().ok())
+                .flatten()
+                .map(|n| total * 60 + n)
+        });
     }
-    let at = text.find(|c: char| !(c.is_ascii_digit() || c == '.')).unwrap_or(text.len());
+    let at = text
+        .find(|c: char| !(c.is_ascii_digit() || c == '.'))
+        .unwrap_or(text.len());
     let number: f64 = text[..at].parse().ok()?;
     let unit = match text[at..].to_ascii_lowercase().as_str() {
         "" | "s" | "sec" => 1.0,
@@ -1073,13 +1205,24 @@ fn days_in(year: i32, month: u32) -> u32 {
 /// `2024`, `2024-06` or `2024-06-15`: the first day of that year, month or day, and the first day after.
 fn period(text: &str) -> Option<(Day, Day)> {
     let parts: Vec<&str> = text.split('-').collect();
-    let number = |part: &str, digits: usize| (part.len() == digits && part.bytes().all(|b| b.is_ascii_digit())).then(|| part.parse::<u32>().ok()).flatten();
+    let number = |part: &str, digits: usize| {
+        (part.len() == digits && part.bytes().all(|b| b.is_ascii_digit()))
+            .then(|| part.parse::<u32>().ok())
+            .flatten()
+    };
     let year = number(parts.first()?, 4)? as i32;
     Some(match parts[1..] {
         [] => ((year, 1, 1), (year + 1, 1, 1)),
         [month] => {
             let month = number(month, 2).filter(|m| (1..=12).contains(m))?;
-            ((year, month, 1), if month == 12 { (year + 1, 1, 1) } else { (year, month + 1, 1) })
+            (
+                (year, month, 1),
+                if month == 12 {
+                    (year + 1, 1, 1)
+                } else {
+                    (year, month + 1, 1)
+                },
+            )
         }
         [month, day] => {
             let month = number(month, 2).filter(|m| (1..=12).contains(m))?;
@@ -1102,7 +1245,11 @@ fn period(text: &str) -> Option<(Day, Day)> {
 fn taken(value: &str) -> Option<Taken> {
     let (op, amount) = split_op(value);
     if let Some(secs) = duration(amount) {
-        return Some(if op.starts_with('>') { Taken::Before(secs) } else { Taken::Within(secs) });
+        return Some(if op.starts_with('>') {
+            Taken::Before(secs)
+        } else {
+            Taken::Within(secs)
+        });
     }
     let (start, end) = period(amount)?;
     let (from, to) = match op {
@@ -1120,8 +1267,17 @@ fn taken(value: &str) -> Option<Taken> {
 pub fn without_props(query: &str) -> String {
     terms(query)
         .into_iter()
-        .filter(|t| !t.split_once(':').is_some_and(|(key, _)| PROPS.contains(&key.to_ascii_lowercase().as_str())))
-        .map(|t| if t.contains(char::is_whitespace) { format!("\"{t}\"") } else { t })
+        .filter(|t| {
+            !t.split_once(':')
+                .is_some_and(|(key, _)| PROPS.contains(&key.to_ascii_lowercase().as_str()))
+        })
+        .map(|t| {
+            if t.contains(char::is_whitespace) {
+                format!("\"{t}\"")
+            } else {
+                t
+            }
+        })
         .collect::<Vec<_>>()
         .join(" ")
 }
@@ -1130,8 +1286,17 @@ pub fn without_props(query: &str) -> String {
 pub fn without_tags(query: &str) -> String {
     terms(query)
         .into_iter()
-        .filter(|t| !t.split_once(':').is_some_and(|(key, _)| matches!(key.to_ascii_lowercase().as_str(), "tag" | "tags")))
-        .map(|t| if t.contains(char::is_whitespace) { format!("\"{t}\"") } else { t })
+        .filter(|t| {
+            !t.split_once(':')
+                .is_some_and(|(key, _)| matches!(key.to_ascii_lowercase().as_str(), "tag" | "tags"))
+        })
+        .map(|t| {
+            if t.contains(char::is_whitespace) {
+                format!("\"{t}\"")
+            } else {
+                t
+            }
+        })
         .collect::<Vec<_>>()
         .join(" ")
 }
@@ -1141,20 +1306,36 @@ pub fn without_tags(query: &str) -> String {
 pub fn without_marks(query: &str) -> String {
     terms(query)
         .into_iter()
-        .filter(|t| !t.split_once(':').is_some_and(|(key, _)| MARK_KEYS.contains(&key.strip_prefix('!').unwrap_or(key).to_ascii_lowercase().as_str())))
-        .map(|t| if t.contains(char::is_whitespace) { format!("\"{t}\"") } else { t })
+        .filter(|t| {
+            !t.split_once(':').is_some_and(|(key, _)| {
+                MARK_KEYS.contains(&key.strip_prefix('!').unwrap_or(key).to_ascii_lowercase().as_str())
+            })
+        })
+        .map(|t| {
+            if t.contains(char::is_whitespace) {
+                format!("\"{t}\"")
+            } else {
+                t
+            }
+        })
         .collect::<Vec<_>>()
         .join(" ")
 }
 
 /// `>=10mb` → (">=", "10mb").
 fn split_op(value: &str) -> (&str, &str) {
-    value.split_at(value.find(|c: char| !matches!(c, '<' | '>' | '=')).unwrap_or(value.len()))
+    value.split_at(
+        value
+            .find(|c: char| !matches!(c, '<' | '>' | '='))
+            .unwrap_or(value.len()),
+    )
 }
 
 /// "10mb", "1.5gb" or "300" (bytes), in bytes.
 fn size(text: &str) -> Option<u64> {
-    let at = text.find(|c: char| !(c.is_ascii_digit() || c == '.')).unwrap_or(text.len());
+    let at = text
+        .find(|c: char| !(c.is_ascii_digit() || c == '.'))
+        .unwrap_or(text.len());
     let number: f64 = text[..at].parse().ok()?;
     let unit: u64 = match text[at..].to_ascii_lowercase().as_str() {
         "" | "b" => 1,
@@ -1216,7 +1397,9 @@ impl Excludes {
     /// `relative` is a path below the searched folder, with `\` separators.
     pub fn path(&self, relative: &str) -> bool {
         let folded = (!relative.is_ascii()).then(|| fold(relative));
-        self.paths.iter().any(|g| g.matches(relative.as_bytes(), folded.as_deref().map(str::as_bytes)))
+        self.paths
+            .iter()
+            .any(|g| g.matches(relative.as_bytes(), folded.as_deref().map(str::as_bytes)))
     }
 }
 
@@ -1231,7 +1414,9 @@ mod tests {
 
     fn matches(query: &str, name: &str) -> bool {
         let folded = (!name.is_ascii()).then(|| fold(name));
-        NameMatcher::new(query).unwrap().matches(name.as_bytes(), folded.as_deref().map(str::as_bytes))
+        NameMatcher::new(query)
+            .unwrap()
+            .matches(name.as_bytes(), folded.as_deref().map(str::as_bytes))
     }
 
     #[test]
@@ -1239,55 +1424,126 @@ mod tests {
         let (names, f) = parse("report ext:PDF;.docx size:>10mb dm:7d").unwrap();
         assert_eq!(names, ["report"]);
         assert_eq!(f.exts, ["pdf", "docx"]);
-        assert_eq!((f.min_size, f.max_size, f.newer_than), (Some((10 << 20) + 1), None, Some(7 * 86_400)));
+        assert_eq!(
+            (f.min_size, f.max_size, f.newer_than),
+            (Some((10 << 20) + 1), None, Some(7 * 86_400))
+        );
         assert!(f.accepts(b"Q3.PDF", None, false, 11 << 20, 3600));
-        assert!(!f.accepts(b"Q3.pdf", None, false, 10 << 20, 3600), "not bigger than 10 MB");
+        assert!(
+            !f.accepts(b"Q3.pdf", None, false, 10 << 20, 3600),
+            "not bigger than 10 MB"
+        );
         assert!(!f.accepts(b"Q3.pdf", None, false, 11 << 20, 8 * 86_400), "too old");
         assert!(!f.accepts(b"Q3.pdf", None, true, 11 << 20, 3600), "a size means files");
         assert!(!f.accepts(b"Q3.pdfx", None, false, 11 << 20, 3600));
         let (names, f) = parse("folder: dm:>1y size:<=1.5gb").unwrap();
         assert!(names.is_empty());
-        assert_eq!((f.kind, f.older_than, f.max_size), (Some(Kind::Folders), Some(365 * 86_400), Some(3 << 29)));
+        assert_eq!(
+            (f.kind, f.older_than, f.max_size),
+            (Some(Kind::Folders), Some(365 * 86_400), Some(3 << 29))
+        );
         // A size makes it files only, so folder: and size: together match nothing.
         assert!(!f.accepts(b"old", None, true, 0, 400 * 86_400));
         assert_eq!(parse("C:x \"a:b\"").unwrap().0, ["C:x", "a:b"], "not filters: names");
         assert!(parse("size:big").is_err() && parse("dm:7").is_err() && parse("size:").is_err());
-        assert!(parse("ext: file:").unwrap().1 == Filters { kind: Some(Kind::Files), ..Default::default() });
+        assert!(
+            parse("ext: file:").unwrap().1
+                == Filters {
+                    kind: Some(Kind::Files),
+                    ..Default::default()
+                }
+        );
     }
 
     #[test]
     fn reads_what_photos_videos_and_songs_say() {
         let props = |query: &str| parse(query).unwrap().1.props;
         let range = |min, max| Range { min, max };
-        assert_eq!(props("width:>1920 height:<=1080"), [Prop::Width(range(Some(1921), None)), Prop::Height(range(None, Some(1080)))]);
+        assert_eq!(
+            props("width:>1920 height:<=1080"),
+            [
+                Prop::Width(range(Some(1921), None)),
+                Prop::Height(range(None, Some(1080)))
+            ]
+        );
         assert_eq!(props("width:4000"), [Prop::Width(range(Some(4000), Some(4000)))]);
-        assert_eq!(props("duration:>5m duration:<=1:30 duration:<1.5h duration:90"), [
-            Prop::Duration(range(Some(301), None)),
-            Prop::Duration(range(None, Some(90))),
-            Prop::Duration(range(None, Some(5399))),
-            Prop::Duration(range(Some(90), Some(90))),
-        ]);
+        assert_eq!(
+            props("duration:>5m duration:<=1:30 duration:<1.5h duration:90"),
+            [
+                Prop::Duration(range(Some(301), None)),
+                Prop::Duration(range(None, Some(90))),
+                Prop::Duration(range(None, Some(5399))),
+                Prop::Duration(range(Some(90), Some(90))),
+            ]
+        );
         let days = |from, to| Prop::Taken(Taken::Days { from, to });
         assert_eq!(props("taken:2024"), [days(Some((2024, 1, 1)), Some((2025, 1, 1)))]);
         assert_eq!(props("taken:2024-12"), [days(Some((2024, 12, 1)), Some((2025, 1, 1)))]);
-        assert_eq!(props("taken:2024-02-29"), [days(Some((2024, 2, 29)), Some((2024, 3, 1)))], "a leap day");
-        assert_eq!(props("taken:2023-12-31"), [days(Some((2023, 12, 31)), Some((2024, 1, 1)))]);
-        assert_eq!(props("taken:>2023-06 taken:<=2024"), [days(Some((2023, 7, 1)), None), days(None, Some((2025, 1, 1)))]);
-        assert_eq!(props("taken:>=2024-06-15 taken:<2020"), [days(Some((2024, 6, 15)), None), days(None, Some((2020, 1, 1)))]);
-        assert_eq!(props("taken:7d taken:>1y"), [Prop::Taken(Taken::Within(7 * 86_400)), Prop::Taken(Taken::Before(365 * 86_400))]);
-        assert_eq!(props(r#"Camera:"EOS R5" artist:Beatles album:"#), [Prop::Camera("eos r5".into()), Prop::Artist("beatles".into()), Prop::Album(String::new())]);
-        for bad in ["width:wide", "width:<0", "height:>", "duration:5x", "duration:1:300", "taken:2023-02-29", "taken:2024-13", "taken:24", "taken:yesterday"] {
+        assert_eq!(
+            props("taken:2024-02-29"),
+            [days(Some((2024, 2, 29)), Some((2024, 3, 1)))],
+            "a leap day"
+        );
+        assert_eq!(
+            props("taken:2023-12-31"),
+            [days(Some((2023, 12, 31)), Some((2024, 1, 1)))]
+        );
+        assert_eq!(
+            props("taken:>2023-06 taken:<=2024"),
+            [days(Some((2023, 7, 1)), None), days(None, Some((2025, 1, 1)))]
+        );
+        assert_eq!(
+            props("taken:>=2024-06-15 taken:<2020"),
+            [days(Some((2024, 6, 15)), None), days(None, Some((2020, 1, 1)))]
+        );
+        assert_eq!(
+            props("taken:7d taken:>1y"),
+            [
+                Prop::Taken(Taken::Within(7 * 86_400)),
+                Prop::Taken(Taken::Before(365 * 86_400))
+            ]
+        );
+        assert_eq!(
+            props(r#"Camera:"EOS R5" artist:Beatles album:"#),
+            [
+                Prop::Camera("eos r5".into()),
+                Prop::Artist("beatles".into()),
+                Prop::Album(String::new())
+            ]
+        );
+        for bad in [
+            "width:wide",
+            "width:<0",
+            "height:>",
+            "duration:5x",
+            "duration:1:300",
+            "taken:2023-02-29",
+            "taken:2024-13",
+            "taken:24",
+            "taken:yesterday",
+        ] {
             assert!(parse(bad).is_err(), "{bad}");
         }
         let (names, filters) = parse("holiday width:>1000 ext:jpg").unwrap();
-        assert_eq!((names, filters.exts.clone(), filters.files_only()), (vec!["holiday".to_string()], vec!["jpg".to_string()], true));
-        assert_eq!(without_props(r#"holiday "q3 final" width:>1000 ext:jpg Taken:2024 "camera:eos r5""#), r#"holiday "q3 final" ext:jpg"#);
+        assert_eq!(
+            (names, filters.exts.clone(), filters.files_only()),
+            (vec!["holiday".to_string()], vec!["jpg".to_string()], true)
+        );
+        assert_eq!(
+            without_props(r#"holiday "q3 final" width:>1000 ext:jpg Taken:2024 "camera:eos r5""#),
+            r#"holiday "q3 final" ext:jpg"#
+        );
         assert_eq!(without_props("artist:x"), "");
     }
 
     #[test]
     fn path_terms_match_where_items_are() {
-        assert!(is_path_term(r"src\lib") && is_path_term("src/lib") && is_path_term("PATH:docs") && !is_path_term("report.pdf"));
+        assert!(
+            is_path_term(r"src\lib")
+                && is_path_term("src/lib")
+                && is_path_term("PATH:docs")
+                && !is_path_term("report.pdf")
+        );
         assert_eq!(clean_term("path:C://Users//me/"), r"C:\Users\me");
         assert_eq!(clean_term(r"\\?\C:\"), r"C:\", "a root keeps its backslash");
         assert_eq!(clean_term("report"), "report", "names are left alone");
@@ -1354,7 +1610,12 @@ mod tests {
 
     #[test]
     fn excludes_names_and_paths() {
-        let excludes = Excludes::new(&["node_modules".into(), " *.TMP ".into(), "build/cache".into(), "  ".into()]);
+        let excludes = Excludes::new(&[
+            "node_modules".into(),
+            " *.TMP ".into(),
+            "build/cache".into(),
+            "  ".into(),
+        ]);
         assert!(excludes.name(b"node_modules", None));
         assert!(excludes.name(b"Node_Modules", None));
         assert!(!excludes.name(b"node_modules_old", None));
@@ -1379,13 +1640,25 @@ mod tests {
 
     #[test]
     fn close_matches_allow_a_typo_or_two_at_a_word_start() {
-        assert_eq!(near("reprot", "Q3 Report.pdf"), Some(1), "two letters swapped are one edit");
+        assert_eq!(
+            near("reprot", "Q3 Report.pdf"),
+            Some(1),
+            "two letters swapped are one edit"
+        );
         assert_eq!(near("dowloads", "Downloads"), Some(1), "a letter missing");
         assert_eq!(near("donwloads", "Downloads"), Some(1));
         assert_eq!(near("downlaods", "my-downloads-old"), Some(1));
-        assert_eq!(near("invoise", "Invoices 2026"), Some(1), "a letter changed, and the name's word goes on");
+        assert_eq!(
+            near("invoise", "Invoices 2026"),
+            Some(1),
+            "a letter changed, and the name's word goes on"
+        );
         assert_eq!(near("buget", "budget.xlsx"), Some(1));
-        assert_eq!(near("reprot", "MyReportFinal.docx"), Some(1), "a word starting at a capital");
+        assert_eq!(
+            near("reprot", "MyReportFinal.docx"),
+            Some(1),
+            "a word starting at a capital"
+        );
         assert_eq!(near("reprot", "report2026.docx"), Some(1), "letters then digits");
         assert_eq!(near("photgraphs", "Photographs"), Some(1));
         assert_eq!(near("phtograhps", "Photographs"), Some(2), "two edits from 8 letters");
@@ -1396,13 +1669,22 @@ mod tests {
         assert_eq!(near("report", "the report"), Some(0), "a word as typed is no edit");
         assert_eq!(near("reprot", "freport.txt"), None, "only at a word's start");
         assert_eq!(near("reprot", "Replay.mp4"), None, "too far");
-        assert_eq!(near("bdget 2026", "budget-2025.xlsx"), None, "a number must be there as typed");
+        assert_eq!(
+            near("bdget 2026", "budget-2025.xlsx"),
+            None,
+            "a number must be there as typed"
+        );
         assert_eq!(near("bdget cat", "budget dog.xlsx"), None, "and a short word");
         assert_eq!(near("bdget 2026", "budget-2026.xlsx"), Some(1));
         assert_eq!(near("résumé", "Mon résume.pdf"), Some(1), "non-ASCII names");
         assert_eq!(near("café", "CAFÉ menu"), Some(0));
-        assert!(NameMatcher::near(terms("cat *.pdf")).is_none(), "no word long enough to look for typos in");
-        assert!(NameMatcher::near(terms("reprot")).unwrap().is_near() && !NameMatcher::new("reprot").unwrap().is_near());
+        assert!(
+            NameMatcher::near(terms("cat *.pdf")).is_none(),
+            "no word long enough to look for typos in"
+        );
+        assert!(
+            NameMatcher::near(terms("reprot")).unwrap().is_near() && !NameMatcher::new("reprot").unwrap().is_near()
+        );
     }
 
     /// The edit table, filled whole: the reference `prefix_distance` is checked against.
@@ -1417,7 +1699,9 @@ mod tests {
         }
         for i in 1..=m {
             for j in 1..=n {
-                let mut v = (d[i - 1][j] + 1).min(d[i][j - 1] + 1).min(d[i - 1][j - 1] + u8::from(word[i - 1] != text[j - 1]));
+                let mut v = (d[i - 1][j] + 1)
+                    .min(d[i][j - 1] + 1)
+                    .min(d[i - 1][j - 1] + u8::from(word[i - 1] != text[j - 1]));
                 if i > 1 && j > 1 && word[i - 1] == text[j - 2] && word[i - 2] == text[j - 1] {
                     v = v.min(d[i - 2][j - 2] + 1);
                 }
@@ -1438,11 +1722,17 @@ mod tests {
             seed
         };
         for _ in 0..20_000 {
-            let word: Vec<char> = (0..1 + next() % 8).map(|_| (b'a' + (next() % 3) as u8) as char).collect();
+            let word: Vec<char> = (0..1 + next() % 8)
+                .map(|_| (b'a' + (next() % 3) as u8) as char)
+                .collect();
             let text: Vec<char> = (0..next() % 12).map(|_| (b'a' + (next() % 3) as u8) as char).collect();
             let expected = table_distance(&word, &text);
             for k in 0..3 {
-                assert_eq!(prefix_distance(&word, text.len(), |j| text[j], k), (expected <= k).then_some(expected), "{word:?} in {text:?}");
+                assert_eq!(
+                    prefix_distance(&word, text.len(), |j| text[j], k),
+                    (expected <= k).then_some(expected),
+                    "{word:?} in {text:?}"
+                );
             }
         }
     }
@@ -1462,11 +1752,20 @@ mod tests {
         const NAME: &[u8] = b"abeRPA1 -._";
         let mut found = 0;
         for _ in 0..200_000 {
-            let word: Vec<char> = (0..4 + next() % 6).map(|_| WORD[(next() % WORD.len() as u64) as usize] as char).collect();
-            let name: Vec<u8> = (0..next() % 20).map(|_| NAME[(next() % NAME.len() as u64) as usize]).collect();
+            let word: Vec<char> = (0..4 + next() % 6)
+                .map(|_| WORD[(next() % WORD.len() as u64) as usize] as char)
+                .collect();
+            let name: Vec<u8> = (0..next() % 20)
+                .map(|_| NAME[(next() % NAME.len() as u64) as usize])
+                .collect();
             let near = Near::new(word.clone(), edits(word.len()));
             let laid_out = Words::of(&name, None).map(|words| near.distance(&words));
-            assert_eq!(Some(near.distance_ascii(&name)), laid_out, "{word:?} in {:?}", String::from_utf8_lossy(&name));
+            assert_eq!(
+                Some(near.distance_ascii(&name)),
+                laid_out,
+                "{word:?} in {:?}",
+                String::from_utf8_lossy(&name)
+            );
             found += usize::from(near.distance_ascii(&name).is_some());
         }
         assert!(found > 1000, "{found}");
@@ -1487,12 +1786,21 @@ mod tests {
         const ALPHABET: [&str; 10] = ["a", "b", "c", "R", "e", "1", " ", "é", "Ä", "ß"];
         let mut checked = 0;
         for _ in 0..200_000 {
-            let word: String = (0..4 + next() % 6).map(|_| ALPHABET[(next() % 8) as usize]).collect::<String>().replace(' ', "");
+            let word: String = (0..4 + next() % 6)
+                .map(|_| ALPHABET[(next() % 8) as usize])
+                .collect::<String>()
+                .replace(' ', "");
             let name: String = (0..next() % 16).map(|_| ALPHABET[(next() % 10) as usize]).collect();
-            let Some(matcher) = NameMatcher::near(vec![word.clone()]) else { continue };
+            let Some(matcher) = NameMatcher::near(vec![word.clone()]) else {
+                continue;
+            };
             let folded = fold(&name);
             let folded = (!name.is_ascii()).then_some(folded.as_bytes());
-            assert_eq!(matcher.distance(name.as_bytes(), folded), matcher.distance_unfiltered(name.as_bytes(), folded), "{word:?} in {name:?}");
+            assert_eq!(
+                matcher.distance(name.as_bytes(), folded),
+                matcher.distance_unfiltered(name.as_bytes(), folded),
+                "{word:?} in {name:?}"
+            );
             checked += 1;
         }
         assert!(checked > 100_000);
@@ -1512,7 +1820,10 @@ mod tests {
         assert!(!contains_ascii(b"ba", b"ab"));
     }
 
-    const MARKS_FIXTURE: &str = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../tests/fixtures/marks-filter.txt"));
+    const MARKS_FIXTURE: &str = include_str!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../tests/fixtures/marks-filter.txt"
+    ));
 
     fn marks(query: &str) -> MarksFilter {
         let (names, filters) = parse(query).unwrap();
@@ -1533,7 +1844,12 @@ mod tests {
             let (names, filters) = parse(f[0]).unwrap_or_else(|e| panic!("line {}: {e}", n + 1));
             assert!(names.is_empty(), "line {}", n + 1);
             let (tags, comment) = (f[2].replace(',', "\n"), f[3].replace("\\n", "\n"));
-            assert_eq!(filters.marks.accepts(f[1], &tags, &comment), f[4] == "yes", "line {}: {line}", n + 1);
+            assert_eq!(
+                filters.marks.accepts(f[1], &tags, &comment),
+                f[4] == "yes",
+                "line {}: {line}",
+                n + 1
+            );
             ran += 1;
         }
         assert!(ran >= 60, "only {ran} cases ran");
@@ -1557,7 +1873,10 @@ mod tests {
 
     #[test]
     fn without_marks_keeps_the_rest_in_order() {
-        assert_eq!(without_marks("report label:red !tag:old \"my file\" has:comment ext:pdf"), "report \"my file\" ext:pdf");
+        assert_eq!(
+            without_marks("report label:red !tag:old \"my file\" has:comment ext:pdf"),
+            "report \"my file\" ext:pdf"
+        );
         assert_eq!(without_marks("a \"b c\" ext:pdf"), "a \"b c\" ext:pdf");
     }
 
@@ -1567,8 +1886,14 @@ mod tests {
         let near = |q: &str| marks(q).nearest(&labels, &tags);
         assert_eq!(near("tag:wrok").unwrap().yes.tags, vec![vec!["work".to_string()]]);
         assert_eq!(near("tag:netpaln").unwrap().yes.tags, vec![vec!["netplan".to_string()]]);
-        assert_eq!(near("label:importnat").unwrap().yes.labels, vec![vec!["important".to_string()]]);
-        assert_eq!(near("tag:importnat").unwrap().yes.tags, vec![vec!["important".to_string()]]);
+        assert_eq!(
+            near("label:importnat").unwrap().yes.labels,
+            vec![vec!["important".to_string()]]
+        );
+        assert_eq!(
+            near("tag:importnat").unwrap().yes.tags,
+            vec![vec!["important".to_string()]]
+        );
         for q in ["tag:work", "tag:abc", "tag:xyzw", "!tag:wrok", "tag:wrok;netplan"] {
             assert_eq!(near(q), None, "{q}");
         }
@@ -1581,8 +1906,11 @@ mod tests {
         assert!(none.accepts("Red", "a\nb", "x"));
         let f = marks("label:red tag:work comment:x has:mark !tag:\u{0645}\u{0647}\u{0645}");
         assert!(!f.accepts("", "", ""));
-        assert!(!f.accepts("\u{0645}\u{0647}\u{0645}", "\u{0645}\u{0647}\u{0645}", &"x".repeat(4096)));
+        assert!(!f.accepts(
+            "\u{0645}\u{0647}\u{0645}",
+            "\u{0645}\u{0647}\u{0645}",
+            &"x".repeat(4096)
+        ));
         assert!(marks("comment:x").accepts("", "", &"x".repeat(4096)));
     }
-
 }

@@ -103,7 +103,7 @@ pub fn describe(signature: &Signature) -> Described {
                 text: t!("Not signed"),
                 tone: Tone::Plain,
                 details: vec![t!("No digital signature, in the file or in a Windows catalog")],
-            }
+            };
         }
         State::Invalid => (
             match &signer {
@@ -161,9 +161,10 @@ pub fn describe(signature: &Signature) -> Described {
         details.push(t!("Signed {date}", date = format_full_date(at)));
     }
     if signature.state != State::Valid
-        && let Some(detail) = signature.detail.clone().filter(|d| !d.is_empty()) {
-            details.push(detail.into());
-        }
+        && let Some(detail) = signature.detail.clone().filter(|d| !d.is_empty())
+    {
+        details.push(detail.into());
+    }
     details.push(t!("Checked offline: certificates aren't looked up as revoked"));
     Described { text, tone, details }
 }
@@ -311,8 +312,8 @@ impl Render for SignatureChip {
 mod tests {
     use super::*;
     use crate::testing;
-    use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
     use gpui_kit::TestAppContext;
+    use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
     use std::time::Duration;
 
     fn signed(state: State) -> Signature {

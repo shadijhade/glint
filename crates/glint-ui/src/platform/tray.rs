@@ -27,26 +27,26 @@
 use crate::t;
 use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
-use windows::core::{w, HSTRING, PCWSTR};
 use windows::Win32::Foundation::{ERROR_FILE_NOT_FOUND, ERROR_PATH_NOT_FOUND, HWND, LPARAM, LRESULT, POINT, WPARAM};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
-use windows::Win32::System::Registry::{RegDeleteKeyValueW, RegSetKeyValueW, HKEY_CURRENT_USER, REG_SZ};
+use windows::Win32::System::Registry::{HKEY_CURRENT_USER, REG_SZ, RegDeleteKeyValueW, RegSetKeyValueW};
 #[cfg(test)]
-use windows::Win32::System::Registry::{RegGetValueW, RRF_RT_REG_SZ};
+use windows::Win32::System::Registry::{RRF_RT_REG_SZ, RegGetValueW};
 use windows::Win32::System::Threading::GetCurrentThreadId;
-use windows::Win32::UI::Input::KeyboardAndMouse::{RegisterHotKey, UnregisterHotKey, HOT_KEY_MODIFIERS, MOD_NOREPEAT};
+use windows::Win32::UI::Input::KeyboardAndMouse::{HOT_KEY_MODIFIERS, MOD_NOREPEAT, RegisterHotKey, UnregisterHotKey};
 use windows::Win32::UI::Shell::{
-    Shell_NotifyIconW, NIF_ICON, NIF_MESSAGE, NIF_TIP, NIM_ADD, NIM_DELETE, NIM_SETVERSION, NOTIFYICONDATAW,
-    NOTIFYICON_VERSION_4,
+    NIF_ICON, NIF_MESSAGE, NIF_TIP, NIM_ADD, NIM_DELETE, NIM_SETVERSION, NOTIFYICON_VERSION_4, NOTIFYICONDATAW,
+    Shell_NotifyIconW,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     AppendMenuW, CreatePopupMenu, CreateWindowExW, DefWindowProcW, DestroyMenu, DestroyWindow, GetCursorPos,
-    GetMessageW, GetSystemMetrics, LoadIconW, LoadImageW, PeekMessageW, PostMessageW, PostThreadMessageW,
-    RegisterClassW, RegisterWindowMessageW, SetForegroundWindow, TrackPopupMenu, HICON, IDI_APPLICATION, IMAGE_ICON,
-    LR_DEFAULTCOLOR, LR_SHARED, MF_STRING, MSG, PM_NOREMOVE, SM_CXSMICON, SM_CYSMICON, TPM_LAYOUTRTL, TPM_NONOTIFY,
-    TPM_RETURNCMD, TPM_RIGHTBUTTON, WINDOW_EX_STYLE, WM_APP, WM_CONTEXTMENU, WM_HOTKEY, WM_LBUTTONUP, WM_NULL, WM_QUIT,
-    WM_RBUTTONUP, WM_USER, WNDCLASSW, WS_POPUP,
+    GetMessageW, GetSystemMetrics, HICON, IDI_APPLICATION, IMAGE_ICON, LR_DEFAULTCOLOR, LR_SHARED, LoadIconW,
+    LoadImageW, MF_STRING, MSG, PM_NOREMOVE, PeekMessageW, PostMessageW, PostThreadMessageW, RegisterClassW,
+    RegisterWindowMessageW, SM_CXSMICON, SM_CYSMICON, SetForegroundWindow, TPM_LAYOUTRTL, TPM_NONOTIFY, TPM_RETURNCMD,
+    TPM_RIGHTBUTTON, TrackPopupMenu, WINDOW_EX_STYLE, WM_APP, WM_CONTEXTMENU, WM_HOTKEY, WM_LBUTTONUP, WM_NULL,
+    WM_QUIT, WM_RBUTTONUP, WM_USER, WNDCLASSW, WS_POPUP,
 };
+use windows::core::{HSTRING, PCWSTR, w};
 
 // ---- What start-up wires ------------------------------------------------------------------------------
 
@@ -75,9 +75,10 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 fn call(pick: impl Fn(&Callbacks) -> Arc<dyn Fn() + Send + Sync>) {
     let callback = lock(&CALLBACKS).as_ref().map(pick);
     if let Some(callback) = callback
-        && std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| callback())).is_err() {
-            eprintln!("glint: a tray callback panicked");
-        }
+        && std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| callback())).is_err()
+    {
+        eprintln!("glint: a tray callback panicked");
+    }
 }
 
 // ---- The hidden window ------------------------------------------------------------------------------------
@@ -416,9 +417,10 @@ fn listen(modifiers: u32, key: u32) -> Option<Listener> {
             // Until stop() posts WM_QUIT.
             while GetMessageW(&mut message, None, 0, 0).0 > 0 {
                 if message.message == WM_HOTKEY
-                    && let Some(window) = window() {
-                        let _ = PostMessageW(Some(window), WM_SHORTCUT, WPARAM(0), LPARAM(0));
-                    }
+                    && let Some(window) = window()
+                {
+                    let _ = PostMessageW(Some(window), WM_SHORTCUT, WPARAM(0), LPARAM(0));
+                }
             }
             let _ = UnregisterHotKey(None, 1);
         }
@@ -742,7 +744,7 @@ mod tests {
     #[test]
     #[ignore = "adds a real icon to this PC's tray for a moment; run with --ignored"]
     fn explorer_restarting_brings_the_icon_back() {
-        use windows::Win32::UI::WindowsAndMessaging::{GetAncestor, SendMessageW, GA_PARENT, HWND_MESSAGE};
+        use windows::Win32::UI::WindowsAndMessaging::{GA_PARENT, GetAncestor, HWND_MESSAGE, SendMessageW};
         let _guard = crate::testing::lock();
         let nothing: Arc<dyn Fn() + Send + Sync> = Arc::new(|| {});
         assert!(super::init(Callbacks {

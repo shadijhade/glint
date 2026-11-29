@@ -28,13 +28,67 @@ pub struct Opener {
 /// What Glint looks for: an id, a name, whether it's a terminal, where installers put its program
 /// (below %LOCALAPPDATA% or %ProgramFiles%), and its file name on the PATH ("" for none).
 const KNOWN: &[(&str, &str, bool, &[&str], &str)] = &[
-    ("vscode", "VS Code", false, &[r"%LOCALAPPDATA%\Programs\Microsoft VS Code\Code.exe", r"%ProgramFiles%\Microsoft VS Code\Code.exe"], ""),
-    ("cursor", "Cursor", false, &[r"%LOCALAPPDATA%\Programs\cursor\Cursor.exe", r"%ProgramFiles%\Cursor\Cursor.exe"], ""),
-    ("zed", "Zed", false, &[r"%LOCALAPPDATA%\Programs\Zed\Zed.exe", r"%ProgramFiles%\Zed\Zed.exe"], "zed.exe"),
-    ("antigravity", "Antigravity", false, &[r"%LOCALAPPDATA%\Programs\Antigravity IDE\Antigravity IDE.exe", r"%LOCALAPPDATA%\Programs\antigravity\Antigravity.exe"], ""),
-    ("wt", "Windows Terminal", true, &[r"%LOCALAPPDATA%\Microsoft\WindowsApps\wt.exe"], "wt.exe"),
-    ("wezterm", "WezTerm", true, &[r"%ProgramFiles%\WezTerm\wezterm-gui.exe", r"%LOCALAPPDATA%\Programs\WezTerm\wezterm-gui.exe"], "wezterm-gui.exe"),
-    ("yazi", "yazi", true, &[r"%LOCALAPPDATA%\Microsoft\WinGet\Links\yazi.exe"], "yazi.exe"),
+    (
+        "vscode",
+        "VS Code",
+        false,
+        &[
+            r"%LOCALAPPDATA%\Programs\Microsoft VS Code\Code.exe",
+            r"%ProgramFiles%\Microsoft VS Code\Code.exe",
+        ],
+        "",
+    ),
+    (
+        "cursor",
+        "Cursor",
+        false,
+        &[
+            r"%LOCALAPPDATA%\Programs\cursor\Cursor.exe",
+            r"%ProgramFiles%\Cursor\Cursor.exe",
+        ],
+        "",
+    ),
+    (
+        "zed",
+        "Zed",
+        false,
+        &[r"%LOCALAPPDATA%\Programs\Zed\Zed.exe", r"%ProgramFiles%\Zed\Zed.exe"],
+        "zed.exe",
+    ),
+    (
+        "antigravity",
+        "Antigravity",
+        false,
+        &[
+            r"%LOCALAPPDATA%\Programs\Antigravity IDE\Antigravity IDE.exe",
+            r"%LOCALAPPDATA%\Programs\antigravity\Antigravity.exe",
+        ],
+        "",
+    ),
+    (
+        "wt",
+        "Windows Terminal",
+        true,
+        &[r"%LOCALAPPDATA%\Microsoft\WindowsApps\wt.exe"],
+        "wt.exe",
+    ),
+    (
+        "wezterm",
+        "WezTerm",
+        true,
+        &[
+            r"%ProgramFiles%\WezTerm\wezterm-gui.exe",
+            r"%LOCALAPPDATA%\Programs\WezTerm\wezterm-gui.exe",
+        ],
+        "wezterm-gui.exe",
+    ),
+    (
+        "yazi",
+        "yazi",
+        true,
+        &[r"%LOCALAPPDATA%\Microsoft\WinGet\Links\yazi.exe"],
+        "yazi.exe",
+    ),
 ];
 
 /// `%NAME%` in `path` as this account has it, or None when it isn't set.
@@ -66,9 +120,10 @@ fn find(places: &[&str], exe: &str) -> Option<PathBuf> {
 /// The editors and terminals on this PC (cached briefly so repeated menu / palette opens avoid rescanning PATH).
 pub async fn openers() -> Result<Vec<Opener>, String> {
     if let Some((at, list)) = CACHED.lock().unwrap_or_else(|e| e.into_inner()).as_ref()
-        && at.elapsed() < CACHE_FOR {
-            return Ok(list.clone());
-        }
+        && at.elapsed() < CACHE_FOR
+    {
+        return Ok(list.clone());
+    }
     blocking(|| {
         let path = std::env::var_os("PATH").unwrap_or_default();
         let path_dirs: Vec<PathBuf> = std::env::split_paths(&path).collect();
@@ -92,12 +147,26 @@ pub async fn openers() -> Result<Vec<Opener>, String> {
 /// How `opener` (at `exe`) opens `path` (a folder when `dir`): the program and its arguments. A
 /// terminal opens a file's folder; yazi runs in Windows Terminal when there is one.
 fn command_for(id: &str, exe: &Path, path: &str, dir: bool, terminal_at: Option<&Path>) -> (PathBuf, Vec<String>) {
-    let folder = if dir { path.to_string() } else { Path::new(path).parent().map_or_else(|| path.to_string(), |p| p.to_string_lossy().into_owned()) };
+    let folder = if dir {
+        path.to_string()
+    } else {
+        Path::new(path)
+            .parent()
+            .map_or_else(|| path.to_string(), |p| p.to_string_lossy().into_owned())
+    };
     match id {
         "wt" => (exe.into(), vec!["-d".into(), folder]),
         "wezterm" => (exe.into(), vec!["start".into(), "--cwd".into(), folder]),
         "yazi" => match terminal_at {
-            Some(wt) => (wt.into(), vec!["-d".into(), folder, exe.to_string_lossy().into_owned(), path.to_string()]),
+            Some(wt) => (
+                wt.into(),
+                vec![
+                    "-d".into(),
+                    folder,
+                    exe.to_string_lossy().into_owned(),
+                    path.to_string(),
+                ],
+            ),
             None => (exe.into(), vec![path.to_string()]),
         },
         _ => (exe.into(), vec![path.to_string()]),
@@ -111,7 +180,10 @@ pub async fn open_in(id: String, path: String) -> Result<(), String> {
         let at = find(places, exe).ok_or_else(|| format!("{name} isn't installed anymore"))?;
         let dir = Path::new(&path).is_dir();
         let wt = if id == "yazi" {
-            KNOWN.iter().find(|k| k.0 == "wt").and_then(|&(_, _, _, places, exe)| find(places, exe))
+            KNOWN
+                .iter()
+                .find(|k| k.0 == "wt")
+                .and_then(|&(_, _, _, places, exe)| find(places, exe))
         } else {
             None
         };
@@ -124,7 +196,10 @@ pub async fn open_in(id: String, path: String) -> Result<(), String> {
             use std::os::windows::process::CommandExt;
             command.creation_flags(0x10);
         }
-        command.spawn().map(drop).map_err(|e| format!("Couldn't start {name}: {e}"))
+        command
+            .spawn()
+            .map(drop)
+            .map_err(|e| format!("Couldn't start {name}: {e}"))
     })
     .await
 }
@@ -135,23 +210,58 @@ mod tests {
 
     #[test]
     fn opens_each_the_way_it_takes_it() {
-        let (wt, yazi, code) = (Path::new(r"C:\wt.exe"), Path::new(r"C:\yazi.exe"), Path::new(r"C:\Code.exe"));
-        let args = |id: &str, exe: &Path, path: &str, dir: bool, terminal: Option<&Path>| command_for(id, exe, path, dir, terminal).1;
-        assert_eq!(args("vscode", code, r"C:\Projects\app", true, None), [r"C:\Projects\app"]);
-        assert_eq!(args("vscode", code, r"C:\Projects\app\main.rs", false, None), [r"C:\Projects\app\main.rs"]);
+        let (wt, yazi, code) = (
+            Path::new(r"C:\wt.exe"),
+            Path::new(r"C:\yazi.exe"),
+            Path::new(r"C:\Code.exe"),
+        );
+        let args = |id: &str, exe: &Path, path: &str, dir: bool, terminal: Option<&Path>| {
+            command_for(id, exe, path, dir, terminal).1
+        };
+        assert_eq!(
+            args("vscode", code, r"C:\Projects\app", true, None),
+            [r"C:\Projects\app"]
+        );
+        assert_eq!(
+            args("vscode", code, r"C:\Projects\app\main.rs", false, None),
+            [r"C:\Projects\app\main.rs"]
+        );
         // A terminal opens a file's folder.
-        assert_eq!(args("wt", wt, r"C:\Projects\app\main.rs", false, None), ["-d", r"C:\Projects\app"]);
-        assert_eq!(args("wezterm", Path::new(r"C:\w.exe"), r"C:\Projects", true, None), ["start", "--cwd", r"C:\Projects"]);
+        assert_eq!(
+            args("wt", wt, r"C:\Projects\app\main.rs", false, None),
+            ["-d", r"C:\Projects\app"]
+        );
+        assert_eq!(
+            args("wezterm", Path::new(r"C:\w.exe"), r"C:\Projects", true, None),
+            ["start", "--cwd", r"C:\Projects"]
+        );
         // yazi in Windows Terminal when there is one, with the item it opens on.
-        assert_eq!(command_for("yazi", yazi, r"C:\Projects\a.txt", false, Some(wt)), (PathBuf::from(r"C:\wt.exe"), vec!["-d".to_string(), r"C:\Projects".into(), r"C:\yazi.exe".into(), r"C:\Projects\a.txt".into()]));
-        assert_eq!(command_for("yazi", yazi, r"C:\Projects", true, None).0, PathBuf::from(r"C:\yazi.exe"));
+        assert_eq!(
+            command_for("yazi", yazi, r"C:\Projects\a.txt", false, Some(wt)),
+            (
+                PathBuf::from(r"C:\wt.exe"),
+                vec![
+                    "-d".to_string(),
+                    r"C:\Projects".into(),
+                    r"C:\yazi.exe".into(),
+                    r"C:\Projects\a.txt".into()
+                ]
+            )
+        );
+        assert_eq!(
+            command_for("yazi", yazi, r"C:\Projects", true, None).0,
+            PathBuf::from(r"C:\yazi.exe")
+        );
     }
 
     #[test]
     fn finds_programs_where_installers_put_them() {
         assert_eq!(expand(r"%NO_SUCH_VARIABLE_HERE%\x"), None);
         let windir = std::env::var("SystemRoot").unwrap();
-        assert_eq!(expand(r"%SystemRoot%\System32"), Some(PathBuf::from(&windir).join("System32")));
+        assert_eq!(
+            expand(r"%SystemRoot%\System32"),
+            Some(PathBuf::from(&windir).join("System32"))
+        );
         assert!(find(&[r"%SystemRoot%\notepad.exe"], "").is_some());
         assert!(find(&[r"%SystemRoot%\no-such-program-here.exe"], "").is_none());
         // On the PATH, by its file name.

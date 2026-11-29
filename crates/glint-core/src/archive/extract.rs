@@ -14,8 +14,8 @@ use super::Failure;
 use std::fs::{self, File};
 use std::io::{self, Read, Write};
 use std::path::{Component, Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::OnceLock;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, SystemTime};
 
 /// Disk space left free on the drive an extraction writes to.
@@ -49,13 +49,21 @@ fn session() -> Result<&'static Path, Failure> {
         let lock = lock_file(&path.join("lock")).map_err(|e| e.to_string())?;
         Ok(Session { path, _lock: lock })
     });
-    session.as_ref().map(|s| s.path.as_path()).map_err(|e| Failure::Io(e.clone()))
+    session
+        .as_ref()
+        .map(|s| s.path.as_path())
+        .map_err(|e| Failure::Io(e.clone()))
 }
 
 #[cfg(all(windows, not(test)))]
 fn lock_file(path: &Path) -> io::Result<File> {
     use std::os::windows::fs::OpenOptionsExt;
-    fs::OpenOptions::new().write(true).create(true).truncate(true).share_mode(0).open(path)
+    fs::OpenOptions::new()
+        .write(true)
+        .create(true)
+        .truncate(true)
+        .share_mode(0)
+        .open(path)
 }
 
 /// Tests delete their whole temp folder when they're done, lock included.
@@ -65,14 +73,20 @@ fn lock_file(path: &Path) -> io::Result<File> {
 }
 
 fn now_ms() -> u128 {
-    SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).map_or(0, |d| d.as_millis())
+    SystemTime::now()
+        .duration_since(SystemTime::UNIX_EPOCH)
+        .map_or(0, |d| d.as_millis())
 }
 
 /// A new empty folder for one extraction: in this run's folder under `kind` (see the module's
 /// comment), or under `out` for copies handed to other apps.
 pub fn new_folder(kind: &str) -> Result<PathBuf, Failure> {
     let n = SEQ.fetch_add(1, Ordering::Relaxed);
-    let path = if kind == "out" { root().join("out").join(format!("{}-{n}", now_ms())) } else { session()?.join(kind).join(n.to_string()) };
+    let path = if kind == "out" {
+        root().join("out").join(format!("{}-{n}", now_ms()))
+    } else {
+        session()?.join(kind).join(n.to_string())
+    };
     fs::create_dir_all(&path)?;
     Ok(path)
 }
@@ -130,11 +144,16 @@ pub fn sweep(on_clipboard: &[String]) {
 
 /// Deletes copies handed to other apps that are older than `age` and not on the clipboard.
 pub fn sweep_out(on_clipboard: &[String], age: Duration) {
-    let Ok(entries) = fs::read_dir(root().join("out")) else { return };
+    let Ok(entries) = fs::read_dir(root().join("out")) else {
+        return;
+    };
     let now = SystemTime::now();
     for entry in entries.flatten() {
         let path = entry.path();
-        let old = entry.metadata().and_then(|m| m.modified()).map_or(true, |t| now.duration_since(t).unwrap_or_default() >= age);
+        let old = entry
+            .metadata()
+            .and_then(|m| m.modified())
+            .map_or(true, |t| now.duration_since(t).unwrap_or_default() >= age);
         let wanted = on_clipboard.iter().any(|p| Path::new(p).starts_with(&path));
         if old && !wanted {
             remove_tree(&path);
@@ -158,8 +177,8 @@ pub fn finish() {
 #[cfg(windows)]
 pub fn free_space(dir: &Path) -> Option<u64> {
     use std::os::windows::ffi::OsStrExt;
-    use windows::core::PCWSTR;
     use windows::Win32::Storage::FileSystem::GetDiskFreeSpaceExW;
+    use windows::core::PCWSTR;
     let wide: Vec<u16> = dir.as_os_str().encode_wide().chain(Some(0)).collect();
     let mut free = 0u64;
     unsafe { GetDiskFreeSpaceExW(PCWSTR(wide.as_ptr()), Some(&mut free), None, None) }.ok()?;
@@ -184,7 +203,14 @@ pub fn check_space(dir: &Path, bytes: u64) -> Result<(), Failure> {
 /// gives fewer. `progress` gets the bytes as they're written and stops the copy by returning false.
 /// The file gets the entry's date, and is made read-only when it's a copy for opening. On any
 /// failure, the partial file is deleted.
-pub fn write_entry(reader: &mut dyn Read, dest: &Path, declared: u64, modified: i64, read_only: bool, progress: &mut dyn FnMut(u64) -> bool) -> Result<(), Failure> {
+pub fn write_entry(
+    reader: &mut dyn Read,
+    dest: &Path,
+    declared: u64,
+    modified: i64,
+    read_only: bool,
+    progress: &mut dyn FnMut(u64) -> bool,
+) -> Result<(), Failure> {
     let result = (|| {
         if let Some(parent) = dest.parent() {
             fs::create_dir_all(parent)?;
@@ -209,7 +235,9 @@ pub fn write_entry(reader: &mut dyn Read, dest: &Path, declared: u64, modified: 
             }
         }
         if written != declared {
-            return Err(Failure::Damaged(format!("it ends after {written} of its {declared} bytes")));
+            return Err(Failure::Damaged(format!(
+                "it ends after {written} of its {declared} bytes"
+            )));
         }
         if modified > 0 {
             let _ = file.set_modified(SystemTime::UNIX_EPOCH + Duration::from_millis(modified as u64));
@@ -238,7 +266,10 @@ fn read_failure(e: io::Error) -> Failure {
         Failure::WrongPassword(String::new())
     } else if lower.contains("password") {
         Failure::Encrypted
-    } else if matches!(e.kind(), io::ErrorKind::InvalidData | io::ErrorKind::InvalidInput | io::ErrorKind::UnexpectedEof | io::ErrorKind::Other) {
+    } else if matches!(
+        e.kind(),
+        io::ErrorKind::InvalidData | io::ErrorKind::InvalidInput | io::ErrorKind::UnexpectedEof | io::ErrorKind::Other
+    ) {
         // A decompressor's complaint ("corrupt deflate stream"), kept in brackets for whoever needs it.
         Failure::Damaged(format!("this file's data can't be decompressed ({text})"))
     } else {
@@ -321,14 +352,29 @@ mod tests {
         .unwrap();
         assert_eq!((fs::read(&dest).unwrap(), seen), (b"hello".to_vec(), 5));
         assert!(fs::metadata(&dest).unwrap().permissions().readonly());
-        let modified = fs::metadata(&dest).unwrap().modified().unwrap().duration_since(SystemTime::UNIX_EPOCH).unwrap().as_millis();
+        let modified = fs::metadata(&dest)
+            .unwrap()
+            .modified()
+            .unwrap()
+            .duration_since(SystemTime::UNIX_EPOCH)
+            .unwrap()
+            .as_millis();
         assert_eq!(modified, 1_700_000_000_000);
         // More than declared: a bomb's trick. Fewer: damaged. Either way nothing's left behind.
         let more = dir.join("more.bin");
-        assert!(matches!(write_entry(&mut &[0u8; 10][..], &more, 4, 0, false, &mut |_| true), Err(Failure::Bomb(_))));
+        assert!(matches!(
+            write_entry(&mut &[0u8; 10][..], &more, 4, 0, false, &mut |_| true),
+            Err(Failure::Bomb(_))
+        ));
         assert!(!more.exists());
-        assert!(matches!(write_entry(&mut &[0u8; 3][..], &more, 4, 0, false, &mut |_| true), Err(Failure::Damaged(_))));
-        assert!(matches!(write_entry(&mut &[0u8; 4][..], &more, 4, 0, false, &mut |_| false), Err(Failure::Cancelled)));
+        assert!(matches!(
+            write_entry(&mut &[0u8; 3][..], &more, 4, 0, false, &mut |_| true),
+            Err(Failure::Damaged(_))
+        ));
+        assert!(matches!(
+            write_entry(&mut &[0u8; 4][..], &more, 4, 0, false, &mut |_| false),
+            Err(Failure::Cancelled)
+        ));
         assert!(!more.exists());
         remove_tree(&dir);
         assert!(!dir.exists(), "read-only copies are deleted too");

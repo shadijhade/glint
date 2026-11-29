@@ -11,17 +11,17 @@
 //! pan. The frame is the size of the fitted picture and clips what is zoomed past it, as the TypeScript's did.
 
 use super::more::{self, OpenMore};
-use super::sources::{sources, Sources};
-use super::states::{big_icon, Waiting};
+use super::sources::{Sources, sources};
+use super::states::{Waiting, big_icon};
 use crate::components::file_grid::thumbnail::Thumbnail;
 use crate::components::menus::Node;
 use crate::explorer;
 use crate::kit::prelude::*;
 use crate::{t, theme};
-use glint_model::entries::{is_archived, is_closed, is_recycled, is_remote, FileEntry};
+use glint_model::entries::{FileEntry, is_archived, is_closed, is_recycled, is_remote};
 use gpui_kit::{
-    anchored, canvas, deferred, fill, img, point, size, Bounds, ClipboardItem, Image, ImageFormat, MouseButton,
-    ObjectFit, RenderImage, ScrollEvent, Size, StyledImage as _, Task,
+    Bounds, ClipboardItem, Image, ImageFormat, MouseButton, ObjectFit, RenderImage, ScrollEvent, Size,
+    StyledImage as _, Task, anchored, canvas, deferred, fill, img, point, size,
 };
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -78,9 +78,10 @@ fn checker_tile(checks: Hsla) -> Arc<RenderImage> {
     TILE_CACHE.with(|slot| {
         let mut slot = slot.borrow_mut();
         if let Some((key, img)) = slot.as_ref()
-            && *key == on {
-                return img.clone();
-            }
+            && *key == on
+        {
+            return img.clone();
+        }
         let mut buf = vec![0u8; (TILE * TILE * 4) as usize];
         for y in 0..TILE {
             let row = y / CELL_PX;

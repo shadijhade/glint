@@ -1,8 +1,8 @@
 //! The head of a pane: what it says of a folder, and that a chip narrows the list to its kind and back.
 
 use super::*;
-use crate::explorer::fake::{file, folder, FakeDisk};
 use crate::explorer::NavOptions;
+use crate::explorer::fake::{FakeDisk, file, folder};
 use crate::testing;
 use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{TestAppContext, VisualTestContext};
@@ -78,7 +78,12 @@ fn hidden_items_the_list_leaves_out_are_not_counted(cx: &mut TestAppContext) {
     let said = visual.update(|_, cx| head.update(cx, |head, cx| head.head(cx).cloned()));
     let said = said.expect("a folder has a head");
     assert_eq!(said.facts.as_ref(), "1 file · 10 B");
-    assert_eq!(said.kinds.iter().map(|kind| kind.count).sum::<usize>(), 1, "{:?}", said.kinds);
+    assert_eq!(
+        said.kinds.iter().map(|kind| kind.count).sum::<usize>(),
+        1,
+        "{:?}",
+        said.kinds
+    );
 }
 
 #[gpui_kit::test]
@@ -485,7 +490,10 @@ impl World {
         Probes {
             marks_in: Arc::new(move |_| {
                 asks.fetch_add(1, Ordering::SeqCst);
-                let (answer, silent) = (index.lock().map(|i| i.clone()).unwrap_or_default(), silent.lock().is_ok_and(|s| *s));
+                let (answer, silent) = (
+                    index.lock().map(|i| i.clone()).unwrap_or_default(),
+                    silent.lock().is_ok_and(|s| *s),
+                );
                 Box::pin(async move {
                     if silent {
                         std::future::pending::<()>().await;
@@ -517,7 +525,9 @@ fn open_marks(
     let disk = FakeDisk::new();
     disk.folder(
         "C:\\Work",
-        (0..n).map(|i| file("C:\\Work", &format!("f{i:04}.txt"), 10, 0)).collect(),
+        (0..n)
+            .map(|i| file("C:\\Work", &format!("f{i:04}.txt"), 10, 0))
+            .collect(),
     );
     let backend = facts_fake::MarksBackend::with(marks);
     cx.executor().allow_parking();
@@ -581,7 +591,10 @@ fn the_index_s_answer_gives_a_chip_a_label_in_the_settings_order_after_the_kinds
         .collect();
     *world.index.lock().unwrap() = Some(items);
     let (head, mut visual, backend) = open_marks(cx, 3, &[], &world);
-    set_labels(&mut visual, vec![label("Important", 0x3b82f6, &[]), label("Pending", 0xeab308, &[])]);
+    set_labels(
+        &mut visual,
+        vec![label("Important", 0x3b82f6, &[]), label("Pending", 0xeab308, &[])],
+    );
     wait_for_chips(&head, &mut visual, &[("Important", 4), ("Pending", 2)]);
     let (said, label0, kind0) = visual.update(|window, cx| {
         window.render_frame(cx);
@@ -604,7 +617,11 @@ fn without_the_index_a_small_folder_is_counted_from_its_rows_and_a_big_one_is_no
     let (head, mut visual, backend) = open_marks(
         cx,
         100,
-        &[("C:\\Work\\f0001.txt", red.clone()), ("C:\\Work\\f0002.txt", red.clone()), ("C:\\Work\\f0003.txt", marked(None, &["Blue"]))],
+        &[
+            ("C:\\Work\\f0001.txt", red.clone()),
+            ("C:\\Work\\f0002.txt", red.clone()),
+            ("C:\\Work\\f0003.txt", marked(None, &["Blue"])),
+        ],
         &world,
     );
     wait_for_chips(&head, &mut visual, &[("Red", 2), ("Blue", 1)]);
@@ -640,18 +657,25 @@ fn until_an_answer_is_in_no_label_chip_is_drawn(cx: &mut TestAppContext) {
 #[test]
 fn a_color_tag_counts_under_its_label_and_a_renamed_label_under_its_name_now() {
     let labels = [label("Red", 0xef4444, &[]), label("Important", 0x3b82f6, &["Pending"])];
-    let items = [marked(None, &["Red"]), marked(Some("Red"), &[]), marked(Some("pending"), &[]), marked(Some("Lost"), &[])];
+    let items = [
+        marked(None, &["Red"]),
+        marked(Some("Red"), &[]),
+        marked(Some("pending"), &[]),
+        marked(Some("Lost"), &[]),
+    ];
     let chips = label_chips(&labels, &items);
     let said: Vec<(&str, usize)> = chips.iter().map(|c| (c.name.as_str(), c.count)).collect();
     assert_eq!(said, [("Red", 2), ("Important", 1), ("Lost", 1)]);
-    assert_eq!(chips[0].color, theme::label_tone(0xef4444), "the label's own color is the dot's");
+    assert_eq!(
+        chips[0].color,
+        theme::label_tone(0xef4444),
+        "the label's own color is the dot's"
+    );
     assert!(label_chips(&labels, &[marked(None, &["x"])]).is_empty());
 }
 
 #[gpui_kit::test]
-fn pressing_a_label_chip_puts_its_filter_in_the_box_again_takes_it_out_and_a_kind_still_works(
-    cx: &mut TestAppContext,
-) {
+fn pressing_a_label_chip_puts_its_filter_in_the_box_again_takes_it_out_and_a_kind_still_works(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let world = World::default();
     *world.index.lock().unwrap() = Some(vec![item("f0000.txt", Some("Important"), &[])]);
@@ -660,7 +684,11 @@ fn pressing_a_label_chip_puts_its_filter_in_the_box_again_takes_it_out_and_a_kin
     wait_for_chips(&head, &mut visual, &[("Important", 1)]);
     let filter = |visual: &mut VisualTestContext| {
         visual.update(|_, cx| {
-            explorer::explorer(cx).read(cx).active_tab().map(|t| t.filter.clone()).unwrap_or_default()
+            explorer::explorer(cx)
+                .read(cx)
+                .active_tab()
+                .map(|t| t.filter.clone())
+                .unwrap_or_default()
         })
     };
     let press = |visual: &mut VisualTestContext, id: &'static str| {
@@ -688,13 +716,24 @@ fn marks_changed_in_the_folder_ask_again_and_the_count_changes(cx: &mut TestAppC
     let (head, mut visual, _) = open_marks(cx, 3, &[], &world);
     wait_for_chips(&head, &mut visual, &[("Red", 1)]);
     let before = world.index_asks.load(Ordering::SeqCst);
-    *world.index.lock().unwrap() = Some(vec![item("f0000.txt", Some("Red"), &[]), item("f0001.txt", Some("Red"), &[])]);
+    *world.index.lock().unwrap() = Some(vec![
+        item("f0000.txt", Some("Red"), &[]),
+        item("f0001.txt", Some("Red"), &[]),
+    ]);
     // A mark elsewhere asks nothing; one in the folder does.
     let hub = visual.update(|_, cx| tags_hub::hub(cx));
-    hub.update(&mut visual, |_, cx| cx.emit(TagsChanged { paths: vec!["C:\\Other\\x.txt".into()] }));
+    hub.update(&mut visual, |_, cx| {
+        cx.emit(TagsChanged {
+            paths: vec!["C:\\Other\\x.txt".into()],
+        })
+    });
     quiet_for(&mut visual);
     assert_eq!(world.index_asks.load(Ordering::SeqCst), before);
-    hub.update(&mut visual, |_, cx| cx.emit(TagsChanged { paths: vec!["C:\\Work\\f0001.txt".into()] }));
+    hub.update(&mut visual, |_, cx| {
+        cx.emit(TagsChanged {
+            paths: vec!["C:\\Work\\f0001.txt".into()],
+        })
+    });
     wait_for_chips(&head, &mut visual, &[("Red", 2)]);
     assert_eq!(world.index_asks.load(Ordering::SeqCst), before + 1);
 }
@@ -710,7 +749,11 @@ fn in_a_narrow_pane_the_kinds_keep_their_chips_and_the_labels_take_what_is_left(
     let kinds = [kind("Folders", 6), kind("Images", 2)];
     let labels: Vec<LabelChip> = ["Important", "Pending", "Red"]
         .iter()
-        .map(|n| LabelChip { name: n.to_string(), color: theme::label_tone(0xff0000), count: 3 })
+        .map(|n| LabelChip {
+            name: n.to_string(),
+            color: theme::label_tone(0xff0000),
+            count: 3,
+        })
         .collect();
     assert_eq!(split_room(&kinds, &labels, 5_000., 16.), (2, 3));
     assert_eq!(split_room(&kinds, &labels, 0., 16.), (0, 0));
@@ -762,7 +805,11 @@ fn marks_beside_the_files_show_a_line_and_a_button_that_moves_them_once(cx: &mut
         std::thread::sleep(std::time::Duration::from_millis(5));
     }
     assert_eq!(world.moved.load(Ordering::SeqCst), 1);
-    assert_eq!(world.changed.load(Ordering::SeqCst), 1, "TagsChanged for the folder's items");
+    assert_eq!(
+        world.changed.load(Ordering::SeqCst),
+        1,
+        "TagsChanged for the folder's items"
+    );
     assert_eq!(visual.update(|window, cx| window.notifications(cx).len()), 1);
     quiet_for(&mut visual);
     assert!(!drawn(&mut visual, "pane-head-beside"), "nothing is beside any more");
@@ -808,7 +855,12 @@ fn five_thousand_items_with_five_hundred_marked_through_has_all(cx: &mut TestApp
     let _guard = testing::lock();
     let world = World::default();
     let marks: Vec<(String, Marks)> = (0..500)
-        .map(|i| (format!("C:\\Work\\f{i:04}.txt"), marked(Some(if i % 2 == 0 { "Red" } else { "Blue" }), &["t"])))
+        .map(|i| {
+            (
+                format!("C:\\Work\\f{i:04}.txt"),
+                marked(Some(if i % 2 == 0 { "Red" } else { "Blue" }), &["t"]),
+            )
+        })
         .collect();
     let marks: Vec<(&str, Marks)> = marks.iter().map(|(p, m)| (p.as_str(), m.clone())).collect();
     let (head, mut visual, _) = open_marks(cx, 5_000, &marks, &world);

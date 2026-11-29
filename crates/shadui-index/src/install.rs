@@ -4,26 +4,29 @@
 
 use crate::service::{allowed_users, parameters_key};
 use crate::store;
-use crate::win::{self, known_folder, os_error, wide, Key};
+use crate::win::{self, Key, known_folder, os_error, wide};
 use std::fmt;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::thread;
 use std::time::{Duration, Instant};
-use windows::core::{PCWSTR, PWSTR};
-use windows::Win32::Foundation::{ERROR_SERVICE_ALREADY_RUNNING, ERROR_SERVICE_DOES_NOT_EXIST, ERROR_SERVICE_NOT_ACTIVE};
-use windows::Win32::System::Services::{
-    ChangeServiceConfig2W, ChangeServiceConfigW, CloseServiceHandle, ControlService, CreateServiceW, DeleteService, OpenSCManagerW,
-    OpenServiceW, QueryServiceStatus, StartServiceW, SC_ACTION, SC_ACTION_NONE, SC_ACTION_RESTART, SC_HANDLE, SC_MANAGER_ALL_ACCESS,
-    SERVICE_ALL_ACCESS, SERVICE_AUTO_START, SERVICE_CONFIG_DELAYED_AUTO_START_INFO, SERVICE_CONFIG_DESCRIPTION,
-    SERVICE_CONFIG_FAILURE_ACTIONS, SERVICE_CONFIG_REQUIRED_PRIVILEGES_INFO, SERVICE_CONTROL_STOP, SERVICE_DELAYED_AUTO_START_INFO,
-    SERVICE_DESCRIPTIONW, SERVICE_ERROR_NORMAL, SERVICE_FAILURE_ACTIONSW, SERVICE_REQUIRED_PRIVILEGES_INFOW, SERVICE_RUNNING,
-    SERVICE_STATUS, SERVICE_STATUS_CURRENT_STATE, SERVICE_STOPPED, SERVICE_WIN32_OWN_PROCESS,
+use windows::Win32::Foundation::{
+    ERROR_SERVICE_ALREADY_RUNNING, ERROR_SERVICE_DOES_NOT_EXIST, ERROR_SERVICE_NOT_ACTIVE,
 };
-use windows::Win32::Storage::FileSystem::{MoveFileExW, MOVEFILE_DELAY_UNTIL_REBOOT, MOVEFILE_REPLACE_EXISTING};
-use windows::Win32::System::Threading::{OpenProcess, WaitForSingleObject, PROCESS_SYNCHRONIZE};
+use windows::Win32::Storage::FileSystem::{MOVEFILE_DELAY_UNTIL_REBOOT, MOVEFILE_REPLACE_EXISTING, MoveFileExW};
+use windows::Win32::System::Services::{
+    ChangeServiceConfig2W, ChangeServiceConfigW, CloseServiceHandle, ControlService, CreateServiceW, DeleteService,
+    OpenSCManagerW, OpenServiceW, QueryServiceStatus, SC_ACTION, SC_ACTION_NONE, SC_ACTION_RESTART, SC_HANDLE,
+    SC_MANAGER_ALL_ACCESS, SERVICE_ALL_ACCESS, SERVICE_AUTO_START, SERVICE_CONFIG_DELAYED_AUTO_START_INFO,
+    SERVICE_CONFIG_DESCRIPTION, SERVICE_CONFIG_FAILURE_ACTIONS, SERVICE_CONFIG_REQUIRED_PRIVILEGES_INFO,
+    SERVICE_CONTROL_STOP, SERVICE_DELAYED_AUTO_START_INFO, SERVICE_DESCRIPTIONW, SERVICE_ERROR_NORMAL,
+    SERVICE_FAILURE_ACTIONSW, SERVICE_REQUIRED_PRIVILEGES_INFOW, SERVICE_RUNNING, SERVICE_STATUS,
+    SERVICE_STATUS_CURRENT_STATE, SERVICE_STOPPED, SERVICE_WIN32_OWN_PROCESS, StartServiceW,
+};
+use windows::Win32::System::Threading::{OpenProcess, PROCESS_SYNCHRONIZE, WaitForSingleObject};
 use windows::Win32::UI::Shell::FOLDERID_ProgramFiles;
+use windows::core::{PCWSTR, PWSTR};
 
 const DESCRIPTION: &str = "Keeps the names and sizes of the files on your NTFS drives in memory so Glint can search them \
                            and size folders instantly. Turn it off in Glint's settings.";
@@ -76,11 +79,20 @@ impl Drop for Sc {
 }
 
 fn open_manager() -> io::Result<Sc> {
-    Ok(Sc(unsafe { OpenSCManagerW(PCWSTR::null(), PCWSTR::null(), SC_MANAGER_ALL_ACCESS) }.map_err(os_error)?))
+    Ok(Sc(unsafe {
+        OpenSCManagerW(PCWSTR::null(), PCWSTR::null(), SC_MANAGER_ALL_ACCESS)
+    }
+    .map_err(os_error)?))
 }
 
 fn open_service(manager: &Sc) -> io::Result<Option<Sc>> {
-    match unsafe { OpenServiceW(manager.0, PCWSTR(wide(crate::SERVICE_NAME).as_ptr()), SERVICE_ALL_ACCESS) } {
+    match unsafe {
+        OpenServiceW(
+            manager.0,
+            PCWSTR(wide(crate::SERVICE_NAME).as_ptr()),
+            SERVICE_ALL_ACCESS,
+        )
+    } {
         Ok(service) => Ok(Some(Sc(service))),
         Err(e) if e.code() == ERROR_SERVICE_DOES_NOT_EXIST.to_hresult() => Ok(None),
         Err(e) => Err(os_error(e)),
@@ -97,7 +109,10 @@ fn wait_for(service: &Sc, wanted: SERVICE_STATUS_CURRENT_STATE, timeout: Duratio
     let started = Instant::now();
     while state(service)? != wanted {
         if started.elapsed() > timeout {
-            return Err(io::Error::new(io::ErrorKind::TimedOut, "the service didn't respond in time"));
+            return Err(io::Error::new(
+                io::ErrorKind::TimedOut,
+                "the service didn't respond in time",
+            ));
         }
         thread::sleep(Duration::from_millis(100));
     }
@@ -216,7 +231,9 @@ pub fn install(allow: &[String], package: Option<&str>) -> Result<(), Failure> {
         }
     }
     let parameters = Key::create(&parameters_key(), true).map_err(fail(Step::Register))?;
-    parameters.set_strings("AllowedUsers", &users).map_err(fail(Step::Register))?;
+    parameters
+        .set_strings("AllowedUsers", &users)
+        .map_err(fail(Step::Register))?;
     match package.filter(|family| store::split(family).is_some()) {
         Some(family) => parameters.set_string(store::VALUE, family),
         None => parameters.delete(store::VALUE).map(drop),
@@ -245,7 +262,9 @@ fn installed_service() -> io::Result<Sc> {
 /// service again, from the executable now in place.
 pub(crate) fn start_after(pid: u32) -> io::Result<()> {
     let service = installed_service()?;
-    let process = unsafe { OpenProcess(PROCESS_SYNCHRONIZE, false, pid) }.ok().map(win::Handle);
+    let process = unsafe { OpenProcess(PROCESS_SYNCHRONIZE, false, pid) }
+        .ok()
+        .map(win::Handle);
     // Stopping saves the snapshots, which takes a while on big drives.
     let started = Instant::now();
     while state(&service)? != SERVICE_STOPPED {
@@ -271,32 +290,82 @@ pub(crate) fn start_again() -> io::Result<()> {
 /// the privileges it uses.
 fn configure(service: &Sc) -> io::Result<()> {
     let mut description = wide(DESCRIPTION);
-    let info = SERVICE_DESCRIPTIONW { lpDescription: PWSTR(description.as_mut_ptr()) };
-    unsafe { ChangeServiceConfig2W(service.0, SERVICE_CONFIG_DESCRIPTION, Some(&info as *const _ as *const _)) }.map_err(os_error)?;
+    let info = SERVICE_DESCRIPTIONW {
+        lpDescription: PWSTR(description.as_mut_ptr()),
+    };
+    unsafe {
+        ChangeServiceConfig2W(
+            service.0,
+            SERVICE_CONFIG_DESCRIPTION,
+            Some(&info as *const _ as *const _),
+        )
+    }
+    .map_err(os_error)?;
 
-    let delayed = SERVICE_DELAYED_AUTO_START_INFO { fDelayedAutostart: true.into() };
-    unsafe { ChangeServiceConfig2W(service.0, SERVICE_CONFIG_DELAYED_AUTO_START_INFO, Some(&delayed as *const _ as *const _)) }
-        .map_err(os_error)?;
+    let delayed = SERVICE_DELAYED_AUTO_START_INFO {
+        fDelayedAutostart: true.into(),
+    };
+    unsafe {
+        ChangeServiceConfig2W(
+            service.0,
+            SERVICE_CONFIG_DELAYED_AUTO_START_INFO,
+            Some(&delayed as *const _ as *const _),
+        )
+    }
+    .map_err(os_error)?;
 
     let mut actions = [
-        SC_ACTION { Type: SC_ACTION_RESTART, Delay: 5_000 },
-        SC_ACTION { Type: SC_ACTION_RESTART, Delay: 60_000 },
-        SC_ACTION { Type: SC_ACTION_NONE, Delay: 0 },
+        SC_ACTION {
+            Type: SC_ACTION_RESTART,
+            Delay: 5_000,
+        },
+        SC_ACTION {
+            Type: SC_ACTION_RESTART,
+            Delay: 60_000,
+        },
+        SC_ACTION {
+            Type: SC_ACTION_NONE,
+            Delay: 0,
+        },
     ];
-    let failure = SERVICE_FAILURE_ACTIONSW { dwResetPeriod: 86_400, cActions: actions.len() as u32, lpsaActions: actions.as_mut_ptr(), ..Default::default() };
-    unsafe { ChangeServiceConfig2W(service.0, SERVICE_CONFIG_FAILURE_ACTIONS, Some(&failure as *const _ as *const _)) }.map_err(os_error)?;
+    let failure = SERVICE_FAILURE_ACTIONSW {
+        dwResetPeriod: 86_400,
+        cActions: actions.len() as u32,
+        lpsaActions: actions.as_mut_ptr(),
+        ..Default::default()
+    };
+    unsafe {
+        ChangeServiceConfig2W(
+            service.0,
+            SERVICE_CONFIG_FAILURE_ACTIONS,
+            Some(&failure as *const _ as *const _),
+        )
+    }
+    .map_err(os_error)?;
 
     // Opening a volume takes membership in Administrators (LocalSystem has it), not a privilege.
     // Everything else LocalSystem holds (debug, impersonate, load driver, act as the OS…) is dropped.
     let mut privileges: Vec<u16> = Vec::new();
-    for privilege in ["SeChangeNotifyPrivilege", "SeBackupPrivilege", "SeManageVolumePrivilege"] {
+    for privilege in [
+        "SeChangeNotifyPrivilege",
+        "SeBackupPrivilege",
+        "SeManageVolumePrivilege",
+    ] {
         privileges.extend(privilege.encode_utf16());
         privileges.push(0);
     }
     privileges.push(0);
-    let required = SERVICE_REQUIRED_PRIVILEGES_INFOW { pmszRequiredPrivileges: PWSTR(privileges.as_mut_ptr()) };
-    unsafe { ChangeServiceConfig2W(service.0, SERVICE_CONFIG_REQUIRED_PRIVILEGES_INFO, Some(&required as *const _ as *const _)) }
-        .map_err(os_error)
+    let required = SERVICE_REQUIRED_PRIVILEGES_INFOW {
+        pmszRequiredPrivileges: PWSTR(privileges.as_mut_ptr()),
+    };
+    unsafe {
+        ChangeServiceConfig2W(
+            service.0,
+            SERVICE_CONFIG_REQUIRED_PRIVILEGES_INFO,
+            Some(&required as *const _ as *const _),
+        )
+    }
+    .map_err(os_error)
 }
 
 /// Stops and removes the service, its snapshots and the installed executable.
@@ -354,7 +423,12 @@ pub fn remove_self() -> io::Result<()> {
     let removed = dir.join(format!("{}.removed", crate::SERVICE_EXE));
     let (exe, removed_w, dir_w) = (wide(dir.join(crate::SERVICE_EXE)), wide(&removed), wide(&dir));
     unsafe {
-        MoveFileExW(PCWSTR(exe.as_ptr()), PCWSTR(removed_w.as_ptr()), MOVEFILE_REPLACE_EXISTING).map_err(os_error)?;
+        MoveFileExW(
+            PCWSTR(exe.as_ptr()),
+            PCWSTR(removed_w.as_ptr()),
+            MOVEFILE_REPLACE_EXISTING,
+        )
+        .map_err(os_error)?;
         MoveFileExW(PCWSTR(removed_w.as_ptr()), PCWSTR::null(), MOVEFILE_DELAY_UNTIL_REBOOT).map_err(os_error)?;
         let _ = MoveFileExW(PCWSTR(dir_w.as_ptr()), PCWSTR::null(), MOVEFILE_DELAY_UNTIL_REBOOT);
     }
@@ -369,7 +443,11 @@ mod tests {
     fn exit_codes_carry_the_step_and_the_error() {
         let failure = Failure(Step::Copy, io::Error::from_raw_os_error(5));
         assert_eq!(failure.exit_code(), 0x0003_0005);
-        assert!(failure.to_string().starts_with("Couldn't copy the service to Program Files"));
+        assert!(
+            failure
+                .to_string()
+                .starts_with("Couldn't copy the service to Program Files")
+        );
         assert_eq!(describe(4), "Couldn't register the service");
     }
 }

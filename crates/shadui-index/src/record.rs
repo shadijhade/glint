@@ -59,7 +59,11 @@ pub fn parse_boot_sector(b: &[u8]) -> Result<Geometry, String> {
     let bytes_per_sector = u16_at(b, 0x0B).unwrap_or(0) as u32;
     // Above 0x80 the count is a negative power of two (clusters past 64 KiB).
     let spc = b[0x0D] as u32;
-    let sectors_per_cluster = if spc <= 0x80 { spc } else { 1u32.checked_shl(256 - spc).unwrap_or(0) };
+    let sectors_per_cluster = if spc <= 0x80 {
+        spc
+    } else {
+        1u32.checked_shl(256 - spc).unwrap_or(0)
+    };
     let bytes_per_cluster = bytes_per_sector * sectors_per_cluster;
     let clusters_per_record = b[0x40] as i8;
     let record_size = if clusters_per_record > 0 {
@@ -121,13 +125,19 @@ pub fn parse_runs(mapping: &[u8]) -> Result<Vec<Run>, String> {
         };
         let clusters = field(len_size, false);
         let run = if off_size == 0 {
-            Run { lcn: None, clusters: clusters as u64 }
+            Run {
+                lcn: None,
+                clusters: clusters as u64,
+            }
         } else {
             lcn += field(off_size, true);
             if lcn < 0 {
                 return Err("data run before the volume start".into());
             }
-            Run { lcn: Some(lcn as u64), clusters: clusters as u64 }
+            Run {
+                lcn: Some(lcn as u64),
+                clusters: clusters as u64,
+            }
         };
         if clusters <= 0 {
             return Err("empty data run".into());
@@ -143,7 +153,9 @@ pub fn parse_runs(mapping: &[u8]) -> Result<Vec<Run>, String> {
 /// means a torn or corrupt record and fails the whole record; otherwise such sectors are taken as
 /// already fixed up, which is what records read through the file system can look like.
 pub fn apply_fixups(record: &mut [u8], strict: bool) -> bool {
-    let (Some(offset), Some(count)) = (u16_at(record, 4), u16_at(record, 6)) else { return false };
+    let (Some(offset), Some(count)) = (u16_at(record, 4), u16_at(record, 6)) else {
+        return false;
+    };
     let (offset, count) = (offset as usize, count as usize);
     if count < 2 || offset + 2 * count > record.len() || (count - 1) * FIXUP_STRIDE > record.len() {
         return false;
@@ -235,7 +247,11 @@ pub fn tags_text(value: &[u8]) -> Option<String> {
 #[derive(Debug, Clone, Copy)]
 pub enum Body<'a> {
     Resident(&'a [u8]),
-    NonResident { lowest_vcn: u64, data_size: u64, runs: &'a [u8] },
+    NonResident {
+        lowest_vcn: u64,
+        data_size: u64,
+        runs: &'a [u8],
+    },
 }
 
 /// The fixed part of a file record.
@@ -294,9 +310,18 @@ pub fn attributes<'a>(record: &'a [u8], header: &Header) -> impl Iterator<Item =
             Body::Resident(attr.get(offset..offset.checked_add(size)?)?)
         } else {
             let runs = u16_at(attr, 0x20)? as usize;
-            Body::NonResident { lowest_vcn: u64_at(attr, 0x10)?, data_size: u64_at(attr, 0x30)?, runs: attr.get(runs..)? }
+            Body::NonResident {
+                lowest_vcn: u64_at(attr, 0x10)?,
+                data_size: u64_at(attr, 0x30)?,
+                runs: attr.get(runs..)?,
+            }
         };
-        Some(Attribute { kind, name_len, name, body })
+        Some(Attribute {
+            kind,
+            name_len,
+            name,
+            body,
+        })
     })
 }
 
@@ -326,7 +351,11 @@ pub fn file_name(value: &[u8]) -> Option<FileName> {
     // One allocation, sized for an all-ASCII name (the usual one); unpaired surrogates become U+FFFD.
     let mut name = String::with_capacity(len);
     name.extend(char::decode_utf16(units[..len].iter().copied()).map(|c| c.unwrap_or(char::REPLACEMENT_CHARACTER)));
-    Some(FileName { parent: u64_at(value, 0)?, namespace, name })
+    Some(FileName {
+        parent: u64_at(value, 0)?,
+        namespace,
+        name,
+    })
 }
 
 /// Where a non-resident attribute list's bytes are, when they don't fit in the base record.
@@ -369,7 +398,13 @@ pub fn parse(record: &mut [u8], strict: bool) -> Option<Parsed> {
         return None;
     }
     let header = header(record)?;
-    let mut parsed = Parsed { seq: header.seq, in_use: header.in_use(), dir: header.dir(), base: header.base, ..Default::default() };
+    let mut parsed = Parsed {
+        seq: header.seq,
+        in_use: header.in_use(),
+        dir: header.dir(),
+        base: header.base,
+        ..Default::default()
+    };
     if !parsed.in_use {
         return Some(parsed);
     }
@@ -386,21 +421,35 @@ pub fn parse(record: &mut [u8], strict: bool) -> Option<Parsed> {
             }
             (ATTR_DATA, body) if attr.name_len == 0 => match body {
                 Body::Resident(value) => parsed.size = Some(value.len() as u64),
-                Body::NonResident { lowest_vcn: 0, data_size, .. } => parsed.size = Some(data_size),
+                Body::NonResident {
+                    lowest_vcn: 0,
+                    data_size,
+                    ..
+                } => parsed.size = Some(data_size),
                 Body::NonResident { .. } => {}
             },
             (ATTR_DATA, Body::Resident(value)) if is_stream(attr.name, TAGS_STREAM) => parsed.tags = tags_text(value),
-            (ATTR_DATA, Body::Resident(value)) if is_stream(attr.name, LABEL_STREAM) => parsed.label = label_text(value),
-            (ATTR_DATA, Body::Resident(value)) if is_stream(attr.name, COMMENT_STREAM) => parsed.comment = comment_text(value),
+            (ATTR_DATA, Body::Resident(value)) if is_stream(attr.name, LABEL_STREAM) => {
+                parsed.label = label_text(value)
+            }
+            (ATTR_DATA, Body::Resident(value)) if is_stream(attr.name, COMMENT_STREAM) => {
+                parsed.comment = comment_text(value)
+            }
             (ATTR_DATA, Body::NonResident { .. })
-                if [TAGS_STREAM, LABEL_STREAM, COMMENT_STREAM].iter().any(|s| is_stream(attr.name, s)) =>
+                if [TAGS_STREAM, LABEL_STREAM, COMMENT_STREAM]
+                    .iter()
+                    .any(|s| is_stream(attr.name, s)) =>
             {
                 parsed.far = true;
             }
-            (ATTR_ATTRIBUTE_LIST, Body::Resident(value)) => parsed.attribute_list = Some(AttributeList::Resident(value.to_vec())),
+            (ATTR_ATTRIBUTE_LIST, Body::Resident(value)) => {
+                parsed.attribute_list = Some(AttributeList::Resident(value.to_vec()))
+            }
             (ATTR_ATTRIBUTE_LIST, Body::NonResident { data_size, runs, .. }) => {
                 parsed.far = true;
-                parsed.attribute_list = parse_runs(runs).ok().map(|runs| AttributeList::NonResident { runs, size: data_size });
+                parsed.attribute_list = parse_runs(runs)
+                    .ok()
+                    .map(|runs| AttributeList::NonResident { runs, size: data_size });
             }
             _ => {}
         }
@@ -430,13 +479,21 @@ pub fn extension_records(list: &[u8], base: u64) -> Vec<u64> {
 /// The unnamed $DATA extents of a record as (first VCN, data size when it's the first extent, runs):
 /// how the $MFT finds itself.
 pub fn data_extents(record: &[u8]) -> Vec<(u64, Option<u64>, Vec<Run>)> {
-    let Some(header) = header(record) else { return Vec::new() };
+    let Some(header) = header(record) else {
+        return Vec::new();
+    };
     attributes(record, &header)
         .filter(|a| a.kind == ATTR_DATA && a.name_len == 0)
         .filter_map(|a| match a.body {
-            Body::NonResident { lowest_vcn, data_size, runs } => {
-                Some((lowest_vcn, (lowest_vcn == 0).then_some(data_size), parse_runs(runs).ok()?))
-            }
+            Body::NonResident {
+                lowest_vcn,
+                data_size,
+                runs,
+            } => Some((
+                lowest_vcn,
+                (lowest_vcn == 0).then_some(data_size),
+                parse_runs(runs).ok()?,
+            )),
             Body::Resident(_) => None,
         })
         .collect()
@@ -468,7 +525,13 @@ pub(crate) mod tests {
             RecordBuilder { bytes, at: attrs }
         }
 
-        fn attribute(&mut self, kind: u32, name: &[u16], resident: Option<&[u8]>, non_resident: Option<(u64, u64, &[u8])>) -> &mut Self {
+        fn attribute(
+            &mut self,
+            kind: u32,
+            name: &[u16],
+            resident: Option<&[u8]>,
+            non_resident: Option<(u64, u64, &[u8])>,
+        ) -> &mut Self {
             let header = if resident.is_some() { 0x18 } else { 0x40 };
             let name_at = header;
             let value_at = (name_at + 2 * name.len() + 7) & !7;
@@ -581,7 +644,9 @@ pub(crate) mod tests {
     #[test]
     fn a_record_with_the_three_streams_resident_says_its_marks_and_is_not_far() {
         let p = marked_record(|b| {
-            b.stream("glint.label", b"Important\n").stream("glint.tags", b"a\nb\n").stream("glint.comment", b"Hi\r\nthere\r\n");
+            b.stream("glint.label", b"Important\n")
+                .stream("glint.tags", b"a\nb\n")
+                .stream("glint.comment", b"Hi\r\nthere\r\n");
         });
         assert_eq!(p.label.as_deref(), Some("Important"));
         assert_eq!(p.tags.as_deref(), Some("a\nb"));
@@ -633,7 +698,8 @@ pub(crate) mod tests {
     #[test]
     fn other_streams_are_not_marks() {
         let p = marked_record(|b| {
-            b.stream("Zone.Identifier", b"[ZoneTransfer]").stream("glint.other", b"x");
+            b.stream("Zone.Identifier", b"[ZoneTransfer]")
+                .stream("glint.other", b"x");
         });
         assert_eq!((p.label, p.tags, p.comment, p.far), (None, None, None, false));
     }
@@ -651,10 +717,19 @@ pub(crate) mod tests {
         // The last name spans the first 512-byte fixup boundary: it decodes because fixups go first.
         let parsed = parse(&mut record, true).unwrap();
         assert!(parsed.in_use && !parsed.dir);
-        assert_eq!((parsed.seq, parsed.base, parsed.attrs, parsed.size), (7, 0, 0x0040_0022, Some(5)));
+        assert_eq!(
+            (parsed.seq, parsed.base, parsed.attrs, parsed.size),
+            (7, 0, 0x0040_0022, Some(5))
+        );
         assert_eq!(parsed.modified, Some(133_000_000_000_000_000));
         let names: Vec<(u64, &str)> = parsed.names.iter().map(|n| (n.parent, n.name.as_str())).collect();
-        assert_eq!(names, [(5 | 5 << 48, "Long file name.txt"), (40 | 2 << 48, "a much longer hard link name.txt")]);
+        assert_eq!(
+            names,
+            [
+                (5 | 5 << 48, "Long file name.txt"),
+                (40 | 2 << 48, "a much longer hard link name.txt")
+            ]
+        );
     }
 
     /// Counts this thread's heap allocations, so a test can say a path allocates nothing.
@@ -743,14 +818,18 @@ pub(crate) mod tests {
             .build();
         assert_eq!(parse(&mut record, true).unwrap().size, Some(4_700_000_000));
         // A later extent (in an extension record) says nothing about the size.
-        let mut extension = RecordBuilder::new(1024, 3, RECORD_IN_USE, 77 | 1 << 48).data_runs("", 16, 0, &runs).build();
+        let mut extension = RecordBuilder::new(1024, 3, RECORD_IN_USE, 77 | 1 << 48)
+            .data_runs("", 16, 0, &runs)
+            .build();
         let parsed = parse(&mut extension, true).unwrap();
         assert_eq!((parsed.base, parsed.size, parsed.modified), (77 | 1 << 48, None, None));
     }
 
     #[test]
     fn directories_free_records_and_garbage() {
-        let mut dir = RecordBuilder::new(4096, 2, RECORD_IN_USE | RECORD_IS_DIRECTORY, 0).file_name(5, 1, "Users").build();
+        let mut dir = RecordBuilder::new(4096, 2, RECORD_IN_USE | RECORD_IS_DIRECTORY, 0)
+            .file_name(5, 1, "Users")
+            .build();
         let parsed = parse(&mut dir, true).unwrap();
         assert!(parsed.dir && parsed.size.is_none());
         let mut free = RecordBuilder::new(1024, 9, 0, 0).file_name(5, 1, "deleted.txt").build();
@@ -764,11 +843,15 @@ pub(crate) mod tests {
 
     #[test]
     fn torn_records_fail_only_strict_parsing() {
-        let mut record = RecordBuilder::new(1024, 1, RECORD_IN_USE, 0).file_name(5, 1, "a.txt").build();
+        let mut record = RecordBuilder::new(1024, 1, RECORD_IN_USE, 0)
+            .file_name(5, 1, "a.txt")
+            .build();
         record[1022] ^= 0xFF;
         assert!(parse(&mut record.clone(), true).is_none());
         // Records the file system hands out may come with fixups already applied.
-        let mut fixed = RecordBuilder::new(1024, 1, RECORD_IN_USE, 0).file_name(5, 1, "a.txt").build();
+        let mut fixed = RecordBuilder::new(1024, 1, RECORD_IN_USE, 0)
+            .file_name(5, 1, "a.txt")
+            .build();
         assert!(apply_fixups(&mut fixed, true));
         assert_eq!(parse(&mut fixed.clone(), false).unwrap().names[0].name, "a.txt");
     }
@@ -777,31 +860,63 @@ pub(crate) mod tests {
     fn attribute_lists_point_to_extension_records() {
         let mut record = RecordBuilder::new(1024, 1, RECORD_IN_USE, 0)
             .std_info(1, 0)
-            .attribute_list(&[(ATTR_STANDARD_INFORMATION, 50), (ATTR_FILE_NAME, 61 | 1 << 48), (ATTR_DATA, 62), (ATTR_DATA, 62), (ATTR_FILE_NAME, 50)])
+            .attribute_list(&[
+                (ATTR_STANDARD_INFORMATION, 50),
+                (ATTR_FILE_NAME, 61 | 1 << 48),
+                (ATTR_DATA, 62),
+                (ATTR_DATA, 62),
+                (ATTR_FILE_NAME, 50),
+            ])
             .build();
         let parsed = parse(&mut record, true).unwrap();
-        let Some(AttributeList::Resident(list)) = parsed.attribute_list else { panic!("no list") };
+        let Some(AttributeList::Resident(list)) = parsed.attribute_list else {
+            panic!("no list")
+        };
         assert_eq!(extension_records(&list, 50), [61, 62]);
     }
 
     #[test]
     fn decodes_data_runs() {
         // 0x10 clusters at 0x100, then 0x20 at 0x100 - 0x80 = 0x80, a sparse run, then 1 at +0x10.
-        let runs = parse_runs(&[0x21, 0x10, 0x00, 0x01, 0x11, 0x20, 0x80, 0x01, 0x05, 0x11, 0x01, 0x10, 0x00]).unwrap();
+        let runs = parse_runs(&[
+            0x21, 0x10, 0x00, 0x01, 0x11, 0x20, 0x80, 0x01, 0x05, 0x11, 0x01, 0x10, 0x00,
+        ])
+        .unwrap();
         assert_eq!(
             runs,
             [
-                Run { lcn: Some(0x100), clusters: 0x10 },
-                Run { lcn: Some(0x80), clusters: 0x20 },
+                Run {
+                    lcn: Some(0x100),
+                    clusters: 0x10
+                },
+                Run {
+                    lcn: Some(0x80),
+                    clusters: 0x20
+                },
                 Run { lcn: None, clusters: 5 },
-                Run { lcn: Some(0x90), clusters: 1 }
+                Run {
+                    lcn: Some(0x90),
+                    clusters: 1
+                }
             ]
         );
         assert!(parse_runs(&[0x21, 0x10]).is_err());
         assert!(parse_runs(&[0x11, 0x01, 0xF0, 0x00]).is_err());
-        let mut record = RecordBuilder::new(1024, 1, RECORD_IN_USE, 0).data_runs("", 0, 0x4000, &[0x21, 0x10, 0x00, 0x01, 0x00]).build();
+        let mut record = RecordBuilder::new(1024, 1, RECORD_IN_USE, 0)
+            .data_runs("", 0, 0x4000, &[0x21, 0x10, 0x00, 0x01, 0x00])
+            .build();
         apply_fixups(&mut record, true);
-        assert_eq!(data_extents(&record), [(0, Some(0x4000), vec![Run { lcn: Some(0x100), clusters: 0x10 }])]);
+        assert_eq!(
+            data_extents(&record),
+            [(
+                0,
+                Some(0x4000),
+                vec![Run {
+                    lcn: Some(0x100),
+                    clusters: 0x10
+                }]
+            )]
+        );
     }
 
     #[test]
@@ -833,7 +948,11 @@ pub(crate) mod tests {
             .map(|i| {
                 RecordBuilder::new(1024, 1, RECORD_IN_USE, 0)
                     .std_info(133_000_000_000_000_000, 0x20)
-                    .file_name(5 | 5 << 48, NAMESPACE_WIN32, &format!("A fairly long file name number {i}.txt"))
+                    .file_name(
+                        5 | 5 << 48,
+                        NAMESPACE_WIN32,
+                        &format!("A fairly long file name number {i}.txt"),
+                    )
                     .file_name(5 | 5 << 48, NAMESPACE_DOS, &format!("AFAIRL~{i}.TXT"))
                     .data(b"hello")
                     .build()
@@ -851,6 +970,9 @@ pub(crate) mod tests {
             assert_eq!(names, RECORDS);
             best = best.min(start.elapsed());
         }
-        println!("parse of {RECORDS} records (one kept name, one DOS alias each): {best:?}, {:.0} ns each", best.as_nanos() as f64 / RECORDS as f64);
+        println!(
+            "parse of {RECORDS} records (one kept name, one DOS alias each): {best:?}, {:.0} ns each",
+            best.as_nanos() as f64 / RECORDS as f64
+        );
     }
 }

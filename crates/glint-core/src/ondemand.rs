@@ -22,7 +22,10 @@ fn saved_path() -> Option<PathBuf> {
 }
 
 fn saved() -> Vec<Mount> {
-    saved_path().and_then(|p| std::fs::read(p).ok()).and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
+    saved_path()
+        .and_then(|p| std::fs::read(p).ok())
+        .and_then(|b| serde_json::from_slice(&b).ok())
+        .unwrap_or_default()
 }
 
 fn save(mounts: &[Mount]) {
@@ -39,14 +42,19 @@ pub fn ondemand_list() -> Vec<Mount> {
 /// Shows a remote in File Explorer, on demand: its folder there.
 pub async fn ondemand_mount(id: String, name: String) -> Result<String, String> {
     crate::fsx::blocking(move || {
-        let home = std::env::var_os("USERPROFILE").map(PathBuf::from).ok_or("No user folder")?;
+        let home = std::env::var_os("USERPROFILE")
+            .map(PathBuf::from)
+            .ok_or("No user folder")?;
         let clean = crate::archive::tree::clean_name(name.trim()).unwrap_or_else(|| id.clone());
         let folder = home.join(ROOT_DIR).join(clean);
         imp::mount(&id, &folder)?;
         let folder = folder.to_string_lossy().into_owned();
         let mut mounts = saved();
         mounts.retain(|m| m.id != id);
-        mounts.push(Mount { id, folder: folder.clone() });
+        mounts.push(Mount {
+            id,
+            folder: folder.clone(),
+        });
         save(&mounts);
         Ok(folder)
     })
@@ -91,7 +99,8 @@ pub fn start() {
         return;
     }
     std::thread::spawn(move || {
-        let (kept, gone): (Vec<Mount>, Vec<Mount>) = mounts.into_iter().partition(|m| crate::remote::is_configured(&m.id));
+        let (kept, gone): (Vec<Mount>, Vec<Mount>) =
+            mounts.into_iter().partition(|m| crate::remote::is_configured(&m.id));
         for mount in &gone {
             let _ = imp::unmount(&mount.id, &PathBuf::from(&mount.folder));
         }
@@ -128,16 +137,16 @@ mod imp {
 
 #[cfg(windows)]
 mod imp {
-    use super::{Connected, CONNECTED};
+    use super::{CONNECTED, Connected};
     use std::os::windows::ffi::OsStrExt;
     use std::path::Path;
-    use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
     use std::sync::Arc;
+    use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
     use std::time::Duration;
-    use windows::core::{GUID, PCWSTR};
     use windows::Win32::Foundation::NTSTATUS;
     use windows::Win32::Storage::CloudFilters::*;
     use windows::Win32::Storage::FileSystem::{FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_NORMAL, FILE_BASIC_INFO};
+    use windows::core::{GUID, PCWSTR};
 
     /// Glint's provider id for the Cloud Files API.
     const PROVIDER_ID: GUID = GUID::from_u128(0x6f1d_8a0e_5b2c_4e4b_9f3a_1c7d_2e8b_4a60);
@@ -156,7 +165,12 @@ mod imp {
     }
 
     pub fn mount(id: &str, folder: &Path) -> Result<(), String> {
-        if CONNECTED.lock().unwrap_or_else(|e| e.into_inner()).iter().any(|c| c.id == id) {
+        if CONNECTED
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .iter()
+            .any(|c| c.id == id)
+        {
             return Ok(());
         }
         std::fs::create_dir_all(folder).map_err(|e| e.to_string())?;
@@ -175,29 +189,62 @@ mod imp {
         };
         let policies = CF_SYNC_POLICIES {
             StructSize: std::mem::size_of::<CF_SYNC_POLICIES>() as u32,
-            Hydration: CF_HYDRATION_POLICY { Primary: CF_HYDRATION_POLICY_FULL, Modifier: CF_HYDRATION_POLICY_MODIFIER(0) },
-            Population: CF_POPULATION_POLICY { Primary: CF_POPULATION_POLICY_FULL, Modifier: CF_POPULATION_POLICY_MODIFIER(0) },
+            Hydration: CF_HYDRATION_POLICY {
+                Primary: CF_HYDRATION_POLICY_FULL,
+                Modifier: CF_HYDRATION_POLICY_MODIFIER(0),
+            },
+            Population: CF_POPULATION_POLICY {
+                Primary: CF_POPULATION_POLICY_FULL,
+                Modifier: CF_POPULATION_POLICY_MODIFIER(0),
+            },
             InSync: CF_INSYNC_POLICY_TRACK_ALL,
             HardLink: CF_HARDLINK_POLICY_NONE,
             PlaceholderManagement: CF_PLACEHOLDER_MANAGEMENT_POLICY_DEFAULT,
         };
-        unsafe { CfRegisterSyncRoot(PCWSTR(path.as_ptr()), &registration, &policies, CF_REGISTER_FLAG_UPDATE) }.map_err(|e| format!("Windows didn't take it as a cloud folder: {}", e2s(e)))?;
+        unsafe { CfRegisterSyncRoot(PCWSTR(path.as_ptr()), &registration, &policies, CF_REGISTER_FLAG_UPDATE) }
+            .map_err(|e| format!("Windows didn't take it as a cloud folder: {}", e2s(e)))?;
         let callbacks = [
-            CF_CALLBACK_REGISTRATION { Type: CF_CALLBACK_TYPE_FETCH_PLACEHOLDERS, Callback: Some(on_fetch_placeholders) },
-            CF_CALLBACK_REGISTRATION { Type: CF_CALLBACK_TYPE_FETCH_DATA, Callback: Some(on_fetch_data) },
-            CF_CALLBACK_REGISTRATION { Type: CF_CALLBACK_TYPE_NOTIFY_DELETE, Callback: Some(on_delete) },
-            CF_CALLBACK_REGISTRATION { Type: CF_CALLBACK_TYPE_NOTIFY_RENAME, Callback: Some(on_rename) },
-            CF_CALLBACK_REGISTRATION { Type: CF_CALLBACK_TYPE_NONE, Callback: None },
+            CF_CALLBACK_REGISTRATION {
+                Type: CF_CALLBACK_TYPE_FETCH_PLACEHOLDERS,
+                Callback: Some(on_fetch_placeholders),
+            },
+            CF_CALLBACK_REGISTRATION {
+                Type: CF_CALLBACK_TYPE_FETCH_DATA,
+                Callback: Some(on_fetch_data),
+            },
+            CF_CALLBACK_REGISTRATION {
+                Type: CF_CALLBACK_TYPE_NOTIFY_DELETE,
+                Callback: Some(on_delete),
+            },
+            CF_CALLBACK_REGISTRATION {
+                Type: CF_CALLBACK_TYPE_NOTIFY_RENAME,
+                Callback: Some(on_rename),
+            },
+            CF_CALLBACK_REGISTRATION {
+                Type: CF_CALLBACK_TYPE_NONE,
+                Callback: None,
+            },
         ];
         let context = Box::into_raw(Box::new(id.to_string()));
-        let key = match unsafe { CfConnectSyncRoot(PCWSTR(path.as_ptr()), callbacks.as_ptr(), Some(context as *const _), CF_CONNECT_FLAG_REQUIRE_FULL_FILE_PATH) } {
+        let key = match unsafe {
+            CfConnectSyncRoot(
+                PCWSTR(path.as_ptr()),
+                callbacks.as_ptr(),
+                Some(context as *const _),
+                CF_CONNECT_FLAG_REQUIRE_FULL_FILE_PATH,
+            )
+        } {
             Ok(key) => key,
             Err(e) => {
                 drop(unsafe { Box::from_raw(context) });
                 return Err(format!("Couldn't connect it: {}", e2s(e)));
             }
         };
-        CONNECTED.lock().unwrap_or_else(|e| e.into_inner()).push(Connected { id: id.to_string(), key: key.0, context });
+        CONNECTED.lock().unwrap_or_else(|e| e.into_inner()).push(Connected {
+            id: id.to_string(),
+            key: key.0,
+            context,
+        });
         // The top's names, made now (deeper folders fill in as they're opened).
         let items = crate::host::async_runtime::block_on(crate::remote::list_raw(id, ""))?;
         let mut made = placeholders(&items, "");
@@ -233,26 +280,49 @@ mod imp {
         let mut identities = Vec::new();
         let mut seen = std::collections::HashSet::new();
         for item in items {
-            let Some(mut shown) = crate::archive::tree::clean_name(&item.name) else { continue };
+            let Some(mut shown) = crate::archive::tree::clean_name(&item.name) else {
+                continue;
+            };
             // Two names Windows can't tell apart: the second gets a number.
             let mut n = 2;
             while !seen.insert(shown.to_lowercase()) {
-                shown = format!("{} ({n})", crate::archive::tree::clean_name(&item.name).unwrap_or_default());
+                shown = format!(
+                    "{} ({n})",
+                    crate::archive::tree::clean_name(&item.name).unwrap_or_default()
+                );
                 n += 1;
             }
             names.push(shown.encode_utf16().chain([0]).collect::<Vec<u16>>());
-            let raw = if folder_raw.is_empty() { item.name.clone() } else { format!("{folder_raw}/{}", item.name) };
+            let raw = if folder_raw.is_empty() {
+                item.name.clone()
+            } else {
+                format!("{folder_raw}/{}", item.name)
+            };
             identities.push(raw.into_bytes());
         }
         let infos = items
             .iter()
             .zip(names.iter().zip(&identities))
             .map(|(item, (name, identity))| {
-                let time = if item.modified > 0 { item.modified * 10_000 + 116_444_736_000_000_000 } else { 0 };
+                let time = if item.modified > 0 {
+                    item.modified * 10_000 + 116_444_736_000_000_000
+                } else {
+                    0
+                };
                 CF_PLACEHOLDER_CREATE_INFO {
                     RelativeFileName: PCWSTR(name.as_ptr()),
                     FsMetadata: CF_FS_METADATA {
-                        BasicInfo: FILE_BASIC_INFO { CreationTime: time, LastAccessTime: time, LastWriteTime: time, ChangeTime: time, FileAttributes: if item.dir { FILE_ATTRIBUTE_DIRECTORY.0 } else { FILE_ATTRIBUTE_NORMAL.0 } },
+                        BasicInfo: FILE_BASIC_INFO {
+                            CreationTime: time,
+                            LastAccessTime: time,
+                            LastWriteTime: time,
+                            ChangeTime: time,
+                            FileAttributes: if item.dir {
+                                FILE_ATTRIBUTE_DIRECTORY.0
+                            } else {
+                                FILE_ATTRIBUTE_NORMAL.0
+                            },
+                        },
                         FileSize: if item.dir { 0 } else { item.size as i64 },
                     },
                     FileIdentity: identity.as_ptr().cast(),
@@ -263,14 +333,21 @@ mod imp {
                 }
             })
             .collect();
-        Made { infos, _names: names, _identities: identities }
+        Made {
+            infos,
+            _names: names,
+            _identities: identities,
+        }
     }
 
     unsafe fn identity(info: &CF_CALLBACK_INFO) -> String {
         if info.FileIdentity.is_null() || info.FileIdentityLength == 0 {
             return String::new();
         }
-        String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(info.FileIdentity.cast::<u8>(), info.FileIdentityLength as usize) }).into_owned()
+        String::from_utf8_lossy(unsafe {
+            std::slice::from_raw_parts(info.FileIdentity.cast::<u8>(), info.FileIdentityLength as usize)
+        })
+        .into_owned()
     }
 
     unsafe fn connection_id(info: &CF_CALLBACK_INFO) -> String {
@@ -281,7 +358,15 @@ mod imp {
     }
 
     fn operation(info: &CF_CALLBACK_INFO, kind: CF_OPERATION_TYPE) -> CF_OPERATION_INFO {
-        CF_OPERATION_INFO { StructSize: std::mem::size_of::<CF_OPERATION_INFO>() as u32, Type: kind, ConnectionKey: info.ConnectionKey, TransferKey: info.TransferKey, CorrelationVector: std::ptr::null(), SyncStatus: std::ptr::null(), RequestKey: info.RequestKey }
+        CF_OPERATION_INFO {
+            StructSize: std::mem::size_of::<CF_OPERATION_INFO>() as u32,
+            Type: kind,
+            ConnectionKey: info.ConnectionKey,
+            TransferKey: info.TransferKey,
+            CorrelationVector: std::ptr::null(),
+            SyncStatus: std::ptr::null(),
+            RequestKey: info.RequestKey,
+        }
     }
 
     fn param_size<T>() -> u32 {
@@ -300,9 +385,17 @@ mod imp {
             Anonymous: CF_OPERATION_PARAMETERS_0 {
                 TransferPlaceholders: CF_OPERATION_PARAMETERS_0_4 {
                     Flags: CF_OPERATION_TRANSFER_PLACEHOLDERS_FLAG_DISABLE_ON_DEMAND_POPULATION,
-                    CompletionStatus: if listed.is_ok() { STATUS_SUCCESS } else { STATUS_UNSUCCESSFUL },
+                    CompletionStatus: if listed.is_ok() {
+                        STATUS_SUCCESS
+                    } else {
+                        STATUS_UNSUCCESSFUL
+                    },
                     PlaceholderTotalCount: made.infos.len() as i64,
-                    PlaceholderArray: if made.infos.is_empty() { std::ptr::null_mut() } else { made.infos.as_mut_ptr() },
+                    PlaceholderArray: if made.infos.is_empty() {
+                        std::ptr::null_mut()
+                    } else {
+                        made.infos.as_mut_ptr()
+                    },
                     PlaceholderCount: made.infos.len() as u32,
                     EntriesProcessed: 0,
                 },
@@ -316,7 +409,17 @@ mod imp {
         let mut params = CF_OPERATION_PARAMETERS {
             ParamSize: param_size::<CF_OPERATION_PARAMETERS_0_0>(),
             Anonymous: CF_OPERATION_PARAMETERS_0 {
-                TransferData: CF_OPERATION_PARAMETERS_0_0 { Flags: CF_OPERATION_TRANSFER_DATA_FLAG_NONE, CompletionStatus: status, Buffer: if buffer.is_empty() { std::ptr::null() } else { buffer.as_ptr().cast() }, Offset: offset as i64, Length: length as i64 },
+                TransferData: CF_OPERATION_PARAMETERS_0_0 {
+                    Flags: CF_OPERATION_TRANSFER_DATA_FLAG_NONE,
+                    CompletionStatus: status,
+                    Buffer: if buffer.is_empty() {
+                        std::ptr::null()
+                    } else {
+                        buffer.as_ptr().cast()
+                    },
+                    Offset: offset as i64,
+                    Length: length as i64,
+                },
             },
         };
         unsafe { CfExecute(&op, &mut params) }.is_ok()
@@ -330,9 +433,17 @@ mod imp {
         let (id, raw) = unsafe { (connection_id(info), identity(info)) };
         let size = info.FileSize.max(0) as u64;
         let fail = || {
-            transfer(info, STATUS_UNSUCCESSFUL, &[], fetch.RequiredFileOffset as u64, fetch.RequiredLength as u64);
+            transfer(
+                info,
+                STATUS_UNSUCCESSFUL,
+                &[],
+                fetch.RequiredFileOffset as u64,
+                fetch.RequiredLength as u64,
+            );
         };
-        let Ok(dir) = crate::archive::extract::new_folder("ondemand").map_err(|e| e.message()) else { return fail() };
+        let Ok(dir) = crate::archive::extract::new_folder("ondemand").map_err(|e| e.message()) else {
+            return fail();
+        };
         let temp = dir.join("file");
         // The download runs on Glint's runtime; this thread hands over what's come.
         let came = Arc::new(AtomicU64::new(0));
@@ -360,7 +471,9 @@ mod imp {
                     file = std::fs::File::open(&temp).ok();
                 }
                 let Some(f) = file.as_mut() else { break };
-                if f.seek(std::io::SeekFrom::Start(sent)).is_err() || f.read_exact(&mut buffer[..length as usize]).is_err() {
+                if f.seek(std::io::SeekFrom::Start(sent)).is_err()
+                    || f.read_exact(&mut buffer[..length as usize]).is_err()
+                {
                     break;
                 }
                 if !transfer(info, STATUS_SUCCESS, &buffer[..length as usize], sent, length) {
@@ -375,7 +488,10 @@ mod imp {
             }
             std::thread::sleep(Duration::from_millis(100));
         }
-        let ok = crate::host::async_runtime::block_on(download).ok().and_then(Result::ok).is_some();
+        let ok = crate::host::async_runtime::block_on(download)
+            .ok()
+            .and_then(Result::ok)
+            .is_some();
         drop(file);
         let _ = std::fs::remove_dir_all(&dir);
         if !ok || sent < size {
@@ -387,14 +503,30 @@ mod imp {
     unsafe extern "system" fn on_delete(info: *const CF_CALLBACK_INFO, _: *const CF_CALLBACK_PARAMETERS) {
         let info = unsafe { &*info };
         let op = operation(info, CF_OPERATION_TYPE_ACK_DELETE);
-        let mut params = CF_OPERATION_PARAMETERS { ParamSize: param_size::<CF_OPERATION_PARAMETERS_0_7>(), Anonymous: CF_OPERATION_PARAMETERS_0 { AckDelete: CF_OPERATION_PARAMETERS_0_7 { Flags: CF_OPERATION_ACK_DELETE_FLAG_NONE, CompletionStatus: STATUS_ACCESS_DENIED } } };
+        let mut params = CF_OPERATION_PARAMETERS {
+            ParamSize: param_size::<CF_OPERATION_PARAMETERS_0_7>(),
+            Anonymous: CF_OPERATION_PARAMETERS_0 {
+                AckDelete: CF_OPERATION_PARAMETERS_0_7 {
+                    Flags: CF_OPERATION_ACK_DELETE_FLAG_NONE,
+                    CompletionStatus: STATUS_ACCESS_DENIED,
+                },
+            },
+        };
         let _ = unsafe { CfExecute(&op, &mut params) };
     }
 
     unsafe extern "system" fn on_rename(info: *const CF_CALLBACK_INFO, _: *const CF_CALLBACK_PARAMETERS) {
         let info = unsafe { &*info };
         let op = operation(info, CF_OPERATION_TYPE_ACK_RENAME);
-        let mut params = CF_OPERATION_PARAMETERS { ParamSize: param_size::<CF_OPERATION_PARAMETERS_0_6>(), Anonymous: CF_OPERATION_PARAMETERS_0 { AckRename: CF_OPERATION_PARAMETERS_0_6 { Flags: CF_OPERATION_ACK_RENAME_FLAG_NONE, CompletionStatus: STATUS_ACCESS_DENIED } } };
+        let mut params = CF_OPERATION_PARAMETERS {
+            ParamSize: param_size::<CF_OPERATION_PARAMETERS_0_6>(),
+            Anonymous: CF_OPERATION_PARAMETERS_0 {
+                AckRename: CF_OPERATION_PARAMETERS_0_6 {
+                    Flags: CF_OPERATION_ACK_RENAME_FLAG_NONE,
+                    CompletionStatus: STATUS_ACCESS_DENIED,
+                },
+            },
+        };
         let _ = unsafe { CfExecute(&op, &mut params) };
     }
 }

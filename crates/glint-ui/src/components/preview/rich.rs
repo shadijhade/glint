@@ -34,13 +34,13 @@
 //! - Justified text is aligned at the start edge (GPUI has no justification).
 
 use super::notebook::picture_size;
-use crate::kit::prelude::*;
 use crate::kit::ScrollableElement as _;
+use crate::kit::prelude::*;
 use crate::{t, theme};
 use gpui_kit::{
-    img, list, FontStyle, FontWeight, HighlightStyle, Hsla, Image, ImageFormat, ImageSource, InteractiveText,
-    ListAlignment, ListOffset, ListState, ObjectFit, StrikethroughStyle, StyledImage as _, StyledText, UnderlineStyle,
-    WeakEntity,
+    FontStyle, FontWeight, HighlightStyle, Hsla, Image, ImageFormat, ImageSource, InteractiveText, ListAlignment,
+    ListOffset, ListState, ObjectFit, StrikethroughStyle, StyledImage as _, StyledText, UnderlineStyle, WeakEntity,
+    img, list,
 };
 use std::collections::HashMap;
 use std::ops::Range;
@@ -139,10 +139,11 @@ impl Text {
             return;
         }
         if let Some(last) = self.spans.last_mut()
-            && &last.style == style {
-                last.text.push_str(text);
-                return;
-            }
+            && &last.style == style
+        {
+            last.text.push_str(text);
+            return;
+        }
         self.spans.push(Span {
             text: text.to_string(),
             style: style.clone(),
@@ -508,11 +509,7 @@ pub struct Laid {
 fn visible_color(rgb: u32, dark: bool) -> bool {
     let (r, g, b) = ((rgb >> 16) & 0xff, (rgb >> 8) & 0xff, rgb & 0xff);
     let light = (0.299 * r as f32 + 0.587 * g as f32 + 0.114 * b as f32) / 255.;
-    if dark {
-        light > 0.3
-    } else {
-        light < 0.8
-    }
+    if dark { light > 0.3 } else { light < 0.8 }
 }
 
 /// Lays `text` out for drawing as a paragraph running `rtl`.
@@ -668,20 +665,12 @@ impl Ctx<'_> {
 /// A row whose children run in the paragraph's own direction.
 fn dir_row(rtl: bool) -> Div {
     let row = row().items_start();
-    if rtl {
-        row.flex_row_reverse()
-    } else {
-        row
-    }
+    if rtl { row.flex_row_reverse() } else { row }
 }
 
 /// Padding at the start edge of a paragraph running `rtl`.
 fn pad_start(element: Div, rtl: bool, amount: gpui_kit::Rems) -> Div {
-    if rtl {
-        element.pr(amount)
-    } else {
-        element.pl(amount)
-    }
+    if rtl { element.pr(amount) } else { element.pl(amount) }
 }
 
 /// A document's blocks, drawn, in a list that lays out only what is on screen.
@@ -1181,11 +1170,7 @@ fn bar_clone(t: &theme::Tokens) -> Div {
 fn visible_fill(rgb: u32, dark: bool) -> bool {
     let (r, g, b) = ((rgb >> 16) & 0xff, (rgb >> 8) & 0xff, rgb & 0xff);
     let light = (0.299 * r as f32 + 0.587 * g as f32 + 0.114 * b as f32) / 255.;
-    if dark {
-        light < 0.45
-    } else {
-        light > 0.35
-    }
+    if dark { light < 0.45 } else { light > 0.35 }
 }
 
 impl Render for RichView {

@@ -7,8 +7,8 @@
 //! the tile size changing drops what was asked for ahead (real asks are never touched), and a prefetch is only
 //! ever made when no real thumbnail waits.
 
-use super::thumbnail::{is_eligible, Thumbnails, Want};
 use super::GridLayout;
+use super::thumbnail::{Thumbnails, Want, is_eligible};
 use crate::explorer::Rows;
 use crate::kit::prelude::*;
 use std::hash::{Hash, Hasher};

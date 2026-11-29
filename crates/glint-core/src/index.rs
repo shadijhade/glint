@@ -24,7 +24,10 @@ pub(crate) fn info() -> IndexInfo {
     // A copy that isn't the Microsoft Store's says once that it uses the service, so it stays when the
     // Store's copy that installed it goes; a service from before closes the pipe on that.
     static CLAIMED: AtomicBool = AtomicBool::new(false);
-    let mut info = IndexInfo { app_version: shadui_index::VERSION, ..Default::default() };
+    let mut info = IndexInfo {
+        app_version: shadui_index::VERSION,
+        ..Default::default()
+    };
     let status = if crate::store_package().is_none() && !CLAIMED.load(Ordering::SeqCst) {
         match client::claim() {
             Ok(Some(status)) => {
@@ -64,7 +67,11 @@ pub(crate) fn info() -> IndexInfo {
 
 #[cfg(not(windows))]
 pub(crate) fn info() -> IndexInfo {
-    IndexInfo { state: "unsupported", app_version: shadui_index::VERSION, ..Default::default() }
+    IndexInfo {
+        state: "unsupported",
+        app_version: shadui_index::VERSION,
+        ..Default::default()
+    }
 }
 
 pub async fn index_status() -> Result<IndexInfo, String> {
@@ -78,7 +85,17 @@ pub async fn index_count(query: String, roots: Vec<String>, max: usize) -> Resul
     {
         blocking(move || {
             use shadui_index::client::{self, Event};
-            let request = shadui_index::proto::SearchRequest { query, roots, hidden: false, exclude: Vec::new(), max_results: Some(max.clamp(1, 100_000)), fuzzy: false, rank: false, marks: false, count_only: true };
+            let request = shadui_index::proto::SearchRequest {
+                query,
+                roots,
+                hidden: false,
+                exclude: Vec::new(),
+                max_results: Some(max.clamp(1, 100_000)),
+                fuzzy: false,
+                rank: false,
+                marks: false,
+                count_only: true,
+            };
             let mut answer = None;
             let mut covered = false;
             let _ = client::search(&request, |event| {
@@ -112,13 +129,19 @@ pub use shadui_index::proto::{HistoryAnswer, HistoryEvent, Kind as HistoryKind};
 pub async fn index_history(query: String, since: f64, max: u32) -> Result<HistoryAnswer, String> {
     #[cfg(windows)]
     {
-        use shadui_index::client::{history, Error};
+        use shadui_index::client::{Error, history};
         use shadui_index::proto::HistoryRequest;
-        blocking(move || match history(&HistoryRequest { query, since: since as i64, max }) {
-            Ok(answer) => Ok(answer),
-            Err(Error::Io(e)) if e.kind() == std::io::ErrorKind::UnexpectedEof => Err("tooOld".into()),
-            Err(Error::NotRunning) => Err("off".into()),
-            Err(e) => Err(e.to_string()),
+        blocking(move || {
+            match history(&HistoryRequest {
+                query,
+                since: since as i64,
+                max,
+            }) {
+                Ok(answer) => Ok(answer),
+                Err(Error::Io(e)) if e.kind() == std::io::ErrorKind::UnexpectedEof => Err("tooOld".into()),
+                Err(Error::NotRunning) => Err("off".into()),
+                Err(e) => Err(e.to_string()),
+            }
         })
         .await
     }
@@ -142,7 +165,14 @@ pub(crate) fn listing(path: &str) -> Option<Vec<crate::fsx::Entry>> {
     let entries = hits.into_iter().map(|hit| {
         let name = hit.path.rsplit('\\').next().unwrap_or_default().to_string();
         // As a folder's own listing has them: a folder's size is measured apart.
-        crate::fsx::Entry { name, path: None, dir: hit.dir, size: if hit.dir { 0 } else { hit.size }, modified: hit.modified, attrs: hit.attrs | CLOSED }
+        crate::fsx::Entry {
+            name,
+            path: None,
+            dir: hit.dir,
+            size: if hit.dir { 0 } else { hit.size },
+            modified: hit.modified,
+            attrs: hit.attrs | CLOSED,
+        }
     });
     Some(entries.collect())
 }
@@ -163,10 +193,17 @@ pub(crate) fn bundled() -> Result<std::path::PathBuf, String> {
         return Ok(service);
     }
     if cfg!(debug_assertions)
-        && let Some(other) = ["..\\release", "..\\debug"].iter().map(|rel| exe.with_file_name(rel).join(shadui_index::SERVICE_EXE)).find(|p| p.exists()) {
-            return Ok(other);
-        }
-    Err(format!("{} is missing next to the app; reinstall the app", shadui_index::SERVICE_EXE))
+        && let Some(other) = ["..\\release", "..\\debug"]
+            .iter()
+            .map(|rel| exe.with_file_name(rel).join(shadui_index::SERVICE_EXE))
+            .find(|p| p.exists())
+    {
+        return Ok(other);
+    }
+    Err(format!(
+        "{} is missing next to the app; reinstall the app",
+        shadui_index::SERVICE_EXE
+    ))
 }
 
 /// Updates a running service older than the app to the one that ships with it, without administrator
@@ -178,13 +215,19 @@ fn update_quietly() -> Result<(), String> {
     use shadui_index::{client, update};
     let running = client::status().map_err(|e| e.to_string())?.version;
     if !update::newer(shadui_index::VERSION, &running) {
-        return Err(format!("the service runs {running}, which this app ({}) doesn't update", shadui_index::VERSION));
+        return Err(format!(
+            "the service runs {running}, which this app ({}) doesn't update",
+            shadui_index::VERSION
+        ));
     }
     let exe = bundled()?;
-    let signature = std::fs::read_to_string(exe.with_file_name(update::SIGNATURE_FILE)).map_err(|_| "this build has no signature for its service".to_string())?;
+    let signature = std::fs::read_to_string(exe.with_file_name(update::SIGNATURE_FILE))
+        .map_err(|_| "this build has no signature for its service".to_string())?;
     let bytes = std::fs::read(&exe).map_err(|e| e.to_string())?;
     match client::update(&bytes, &signature).map_err(|e| e.to_string())? {
-        Some(version) => client::wait_for_version(&version, std::time::Duration::from_secs(120)).map(drop).map_err(|e| e.to_string()),
+        Some(version) => client::wait_for_version(&version, std::time::Duration::from_secs(120))
+            .map(drop)
+            .map_err(|e| e.to_string()),
         None => Err(format!("the service ({running}) is from before it could update itself")),
     }
 }

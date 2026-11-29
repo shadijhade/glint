@@ -8,10 +8,10 @@
 
 use super::model::Explorer;
 use super::types::*;
-use glint_model::entries::{is_archive_file, is_archived, is_closed, is_recycled, is_remote, FileEntry};
+use glint_model::entries::{FileEntry, is_archive_file, is_archived, is_closed, is_recycled, is_remote};
 use glint_model::paths::{
-    is_gallery, is_recent, is_recycle_bin, is_shadow_path, parent_path, same_path, GALLERY, RECENT, RECYCLE_BIN,
-    THIS_PC,
+    GALLERY, RECENT, RECYCLE_BIN, THIS_PC, is_gallery, is_recent, is_recycle_bin, is_shadow_path, parent_path,
+    same_path,
 };
 use gpui_kit::{Context, Task};
 

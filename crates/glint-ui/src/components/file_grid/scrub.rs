@@ -9,7 +9,7 @@
 
 use crate::components::preview::player::{Scrub, ScrubEvent};
 use crate::kit::prelude::*;
-use glint_model::entries::{is_archived, is_locked, FileEntry};
+use glint_model::entries::{FileEntry, is_archived, is_locked};
 use glint_model::file_types::is_video_entry;
 use gpui_kit::Subscription;
 

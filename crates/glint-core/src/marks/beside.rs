@@ -2,7 +2,7 @@
 //! Written whole through `replace_contents`; read on any drive, capped.
 
 use glint_model::marks::lines::BESIDE_MAX_BYTES;
-use glint_model::marks::{read_beside, write_beside, Beside, Line, Marks, BESIDE_NAME};
+use glint_model::marks::{BESIDE_NAME, Beside, Line, Marks, read_beside, write_beside};
 use std::collections::{HashMap, HashSet};
 use std::io::Read;
 use std::path::Path;
@@ -98,7 +98,12 @@ pub fn change(folder: &Path, changes: &[(String, Marks)], at: i64) -> Result<(),
                 (None, true) => {}
                 (None, false) => {
                     let i = now.lines.len();
-                    now.lines.push(Line { name: name.clone(), marks: marks.clone(), at, ..Line::default() });
+                    now.lines.push(Line {
+                        name: name.clone(),
+                        marks: marks.clone(),
+                        at,
+                        ..Line::default()
+                    });
                     removed.push(false);
                     by_name.insert(key, i);
                 }
@@ -122,7 +127,12 @@ pub fn change(folder: &Path, changes: &[(String, Marks)], at: i64) -> Result<(),
                     now.lines[i].at = at;
                 }
                 (None, true) => {}
-                (None, false) => now.lines.push(Line { name: name.clone(), marks: marks.clone(), at, ..Line::default() }),
+                (None, false) => now.lines.push(Line {
+                    name: name.clone(),
+                    marks: marks.clone(),
+                    at,
+                    ..Line::default()
+                }),
             }
         }
     }
@@ -131,10 +141,12 @@ pub fn change(folder: &Path, changes: &[(String, Marks)], at: i64) -> Result<(),
             let present: HashSet<String> = entries.into_iter().map(|e| e.name.to_lowercase()).collect();
             now.lines.retain(|l| present.contains(&l.name.to_lowercase()));
         } else {
-            now.lines.retain(|l| std::fs::symlink_metadata(folder.join(&l.name)).is_ok());
+            now.lines
+                .retain(|l| std::fs::symlink_metadata(folder.join(&l.name)).is_ok());
         }
     } else {
-        now.lines.retain(|l| std::fs::symlink_metadata(folder.join(&l.name)).is_ok());
+        now.lines
+            .retain(|l| std::fs::symlink_metadata(folder.join(&l.name)).is_ok());
     }
     if now == was {
         return Ok(());
@@ -205,14 +217,22 @@ mod tests {
 
     fn folder() -> std::path::PathBuf {
         static N: AtomicUsize = AtomicUsize::new(0);
-        let d = std::env::temp_dir().join(format!("glint-beside-{}-{}", std::process::id(), N.fetch_add(1, Ordering::Relaxed)));
+        let d = std::env::temp_dir().join(format!(
+            "glint-beside-{}-{}",
+            std::process::id(),
+            N.fetch_add(1, Ordering::Relaxed)
+        ));
         let _ = std::fs::remove_dir_all(&d);
         let _ = std::fs::create_dir_all(&d);
         d
     }
 
     fn marks(label: &str) -> Marks {
-        Marks { label: Some(label.into()), tags: vec!["x".into(), "y".into()], comment: Some("note".into()) }
+        Marks {
+            label: Some(label.into()),
+            tags: vec!["x".into(), "y".into()],
+            comment: Some("note".into()),
+        }
     }
 
     fn path(dir: &Path, name: &str) -> String {
@@ -224,14 +244,19 @@ mod tests {
         for n in ["a.txt", "b.txt", "gone.txt"] {
             std::fs::write(dir.join(n), b"hello").unwrap();
         }
-        let all: Vec<(String, Marks)> = ["a.txt", "b.txt", "gone.txt"].iter().map(|n| (n.to_string(), marks(n))).collect();
+        let all: Vec<(String, Marks)> = ["a.txt", "b.txt", "gone.txt"]
+            .iter()
+            .map(|n| (n.to_string(), marks(n)))
+            .collect();
         change(dir, &all, 5).unwrap();
         streams::write(&path(dir, "b.txt"), &marks("Own")).unwrap();
         std::fs::remove_file(dir.join("gone.txt")).unwrap();
     }
 
     fn names(dir: &Path) -> Vec<String> {
-        read(dir).map(|b| b.lines.into_iter().map(|l| l.name).collect()).unwrap_or_default()
+        read(dir)
+            .map(|b| b.lines.into_iter().map(|l| l.name).collect())
+            .unwrap_or_default()
     }
 
     #[test]
@@ -259,7 +284,11 @@ mod tests {
         assert_eq!(std::fs::metadata(&a).unwrap().modified().unwrap(), before);
         assert_eq!(std::fs::read(&a).unwrap(), b"hello");
         assert_eq!(streams::read(&path(&dir, "b.txt")), Some(marks("Own")));
-        assert_eq!(names(&dir), vec!["b.txt".to_string()], "the stale line stays, the gone one goes with change");
+        assert_eq!(
+            names(&dir),
+            vec!["b.txt".to_string()],
+            "the stale line stays, the gone one goes with change"
+        );
         assert_eq!(waiting_in(&dir.to_string_lossy()), 0);
         let _ = std::fs::remove_dir_all(&dir);
     }

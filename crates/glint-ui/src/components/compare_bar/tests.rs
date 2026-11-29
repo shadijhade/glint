@@ -4,7 +4,7 @@
 //! folders that don't exist (to see its error) and against real ones (see `explorer/compare_tests.rs`).
 
 use super::*;
-use crate::explorer::fake::{file, folder, FakeDisk};
+use crate::explorer::fake::{FakeDisk, file, folder};
 use crate::explorer::{Explorer, NavOptions};
 use crate::testing;
 use glint_model::store::StartFolder;
@@ -289,9 +289,11 @@ fn each_bar_counts_what_differs_in_its_own_pane(cx: &mut TestAppContext) {
     assert!(left.contains(&"1 only here".to_string()), "{left:?}");
     assert!(left.contains(&"1 newer".to_string()), "{left:?}");
     assert!(left.contains(&"1 same".to_string()), "{left:?}");
-    assert!(!left
-        .iter()
-        .any(|l| l.ends_with("older") || l.ends_with("different") || l == "All match"));
+    assert!(
+        !left
+            .iter()
+            .any(|l| l.ends_with("older") || l.ends_with("different") || l == "All match")
+    );
     // Right: extra.txt is only here, newer.txt is older.
     let right = rig.labels(1);
     assert!(right.contains(&"1 only here".to_string()), "{right:?}");
@@ -549,11 +551,13 @@ fn the_menu_says_nothing_of_skipping_when_nothing_is_skipped_and_marks_what_is_o
     );
     assert_eq!(Pick::of(&Run::Nothing), None);
     assert!(!Options::default().comparing_more());
-    assert!(Options {
-        diff_only: true,
-        ..Options::default()
-    }
-    .comparing_more());
+    assert!(
+        Options {
+            diff_only: true,
+            ..Options::default()
+        }
+        .comparing_more()
+    );
 }
 
 #[gpui_kit::test]

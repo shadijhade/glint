@@ -42,11 +42,24 @@ pub fn cancel_compare() {
     LATEST.fetch_add(1, Ordering::Relaxed);
 }
 
-pub async fn compare_folders(left: String, right: String, subfolders: bool, contents: bool, hidden: bool, exclude: Vec<String>) -> Result<FolderDiff, String> {
+pub async fn compare_folders(
+    left: String,
+    right: String,
+    subfolders: bool,
+    contents: bool,
+    hidden: bool,
+    exclude: Vec<String>,
+) -> Result<FolderDiff, String> {
     let mine = LATEST.fetch_add(1, Ordering::Relaxed) + 1;
     blocking(move || {
         let stop = move || LATEST.load(Ordering::Relaxed) != mine;
-        let options = Options { subfolders, contents, hidden, exclude: exclude.iter().map(|e| e.to_lowercase()).collect(), stop: &stop };
+        let options = Options {
+            subfolders,
+            contents,
+            hidden,
+            exclude: exclude.iter().map(|e| e.to_lowercase()).collect(),
+            stop: &stop,
+        };
         compare(&left, &right, &options)
     })
     .await
@@ -80,7 +93,13 @@ struct Top {
 
 /// Compares two folders' items; true when they hold the same things. At the top (`top`), it says how
 /// each item compares, for the panes' rows.
-fn compare_dirs(left: &str, right: &str, options: &Options, diff: &mut FolderDiff, mut top: Option<&mut Top>) -> Result<bool, String> {
+fn compare_dirs(
+    left: &str,
+    right: &str,
+    options: &Options,
+    diff: &mut FolderDiff,
+    mut top: Option<&mut Top>,
+) -> Result<bool, String> {
     let list = |dir: &str| -> Result<HashMap<String, fsx::Entry>, String> {
         let entries = fsx::read_dir(dir).map_err(|e| format!("{dir}: {e}"))?;
         Ok(entries
@@ -99,7 +118,10 @@ fn compare_dirs(left: &str, right: &str, options: &Options, diff: &mut FolderDif
         }
         let Some(b) = theirs.get(key) else {
             same = false;
-            diff.to_right.push(Copy { path: join(left, &a.name), folder: right.into() });
+            diff.to_right.push(Copy {
+                path: join(left, &a.name),
+                folder: right.into(),
+            });
             if let Some(top) = top.as_deref_mut() {
                 top.left.insert(key.clone(), "unique");
             }
@@ -127,9 +149,15 @@ fn compare_dirs(left: &str, right: &str, options: &Options, diff: &mut FolderDif
             compare_files(&join(left, &a.name), a, &join(right, &b.name), b, options.contents)
         };
         if status == "newer" {
-            diff.to_right.push(Copy { path: join(left, &a.name), folder: right.into() });
+            diff.to_right.push(Copy {
+                path: join(left, &a.name),
+                folder: right.into(),
+            });
         } else if status == "older" {
-            diff.to_left.push(Copy { path: join(right, &b.name), folder: left.into() });
+            diff.to_left.push(Copy {
+                path: join(right, &b.name),
+                folder: left.into(),
+            });
         }
         same &= status == "same";
         if let Some(top) = top.as_deref_mut() {
@@ -140,7 +168,10 @@ fn compare_dirs(left: &str, right: &str, options: &Options, diff: &mut FolderDif
     for (key, b) in &theirs {
         if !ours.contains_key(key) {
             same = false;
-            diff.to_left.push(Copy { path: join(right, &b.name), folder: left.into() });
+            diff.to_left.push(Copy {
+                path: join(right, &b.name),
+                folder: left.into(),
+            });
             if let Some(top) = top.as_deref_mut() {
                 top.right.insert(key.clone(), "unique");
             }
@@ -151,13 +182,23 @@ fn compare_dirs(left: &str, right: &str, options: &Options, diff: &mut FolderDif
 
 /// How the left file compares with the right one, and the right with the left: by date first (the
 /// newer one is synced), unless the contents are the same.
-fn compare_files(left: &str, a: &fsx::Entry, right: &str, b: &fsx::Entry, contents: bool) -> (&'static str, &'static str) {
+fn compare_files(
+    left: &str,
+    a: &fsx::Entry,
+    right: &str,
+    b: &fsx::Entry,
+    contents: bool,
+) -> (&'static str, &'static str) {
     let same_bytes = || a.size == b.size && same_contents(left, right).unwrap_or(false);
     if a.modified > 0 && b.modified > 0 && (a.modified - b.modified).abs() > SAME_TIME_MS {
         if contents && same_bytes() {
             return ("same", "same");
         }
-        return if a.modified > b.modified { ("newer", "older") } else { ("older", "newer") };
+        return if a.modified > b.modified {
+            ("newer", "older")
+        } else {
+            ("older", "newer")
+        };
     }
     if a.size != b.size || (contents && !same_bytes()) {
         return ("differ", "differ");
@@ -216,17 +257,32 @@ mod tests {
         write(&l.join("twin.txt"), "aaaa");
         write(&r.join("twin.txt"), "bbbb");
         let when = std::fs::metadata(l.join("twin.txt")).unwrap().modified().unwrap();
-        File::options().write(true).open(r.join("twin.txt")).unwrap().set_modified(when).unwrap();
+        File::options()
+            .write(true)
+            .open(r.join("twin.txt"))
+            .unwrap()
+            .set_modified(when)
+            .unwrap();
 
         let (l, r) = (l.to_string_lossy().into_owned(), r.to_string_lossy().into_owned());
-        let options = |contents| Options { subfolders: true, contents, hidden: true, exclude: Vec::new(), stop: &|| false };
+        let options = |contents| Options {
+            subfolders: true,
+            contents,
+            hidden: true,
+            exclude: Vec::new(),
+            stop: &|| false,
+        };
         let diff = compare(&l, &r, &options(false)).unwrap();
         assert_eq!(diff.left["only-left.txt"], "unique");
         assert_eq!(diff.right["only-right.txt"], "unique");
         assert_eq!(diff.left["same"], "same");
         assert_eq!(diff.left["sub"], "differ");
         assert_eq!(diff.left["twin.txt"], "same");
-        let copied: Vec<&str> = diff.to_right.iter().map(|c| c.path.rsplit('\\').next().unwrap()).collect();
+        let copied: Vec<&str> = diff
+            .to_right
+            .iter()
+            .map(|c| c.path.rsplit('\\').next().unwrap())
+            .collect();
         assert!(copied.contains(&"only-left.txt") && copied.contains(&"new.txt") && !copied.contains(&"sub"));
         let new = diff.to_right.iter().find(|c| c.path.ends_with("new.txt")).unwrap();
         assert!(new.folder.ends_with(r"right\sub\deep"));
@@ -234,7 +290,15 @@ mod tests {
 
         assert_eq!(compare(&l, &r, &options(true)).unwrap().left["twin.txt"], "differ");
         // Without subfolders, folders are left to the panes.
-        let shallow = compare(&l, &r, &Options { subfolders: false, ..options(false) }).unwrap();
+        let shallow = compare(
+            &l,
+            &r,
+            &Options {
+                subfolders: false,
+                ..options(false)
+            },
+        )
+        .unwrap();
         assert!(!shallow.left.contains_key("sub") && shallow.to_right.len() == 1);
         let _ = std::fs::remove_dir_all(&root);
     }

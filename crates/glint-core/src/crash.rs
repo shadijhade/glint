@@ -35,7 +35,12 @@ fn write(info: &std::panic::PanicHookInfo) -> std::io::Result<()> {
     let mut file = std::fs::OpenOptions::new().create(true).append(true).open(path)?;
     let when = chrono::Local::now().format("%Y-%m-%d %H:%M:%S");
     let thread = std::thread::current();
-    writeln!(file, "--- {when} · Glint {} · thread {}\n{info}", env!("CARGO_PKG_VERSION"), thread.name().unwrap_or("unnamed"))
+    writeln!(
+        file,
+        "--- {when} · Glint {} · thread {}\n{info}",
+        env!("CARGO_PKG_VERSION"),
+        thread.name().unwrap_or("unnamed")
+    )
 }
 
 /// The last panic written, for diagnostics; None when there's none.
@@ -54,10 +59,17 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("glint-panics-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         install(&dir);
-        let _ = std::thread::Builder::new().name("crasher".into()).spawn(|| panic!("on purpose")).unwrap().join();
+        let _ = std::thread::Builder::new()
+            .name("crasher".into())
+            .spawn(|| panic!("on purpose"))
+            .unwrap()
+            .join();
         // Other tests' panics may land in it too: the whole log is looked at.
         let log = std::fs::read_to_string(dir.join("panics.log")).unwrap();
-        assert!(log.contains("thread crasher") && log.contains("on purpose") && log.contains("crash.rs"), "{log}");
+        assert!(
+            log.contains("thread crasher") && log.contains("on purpose") && log.contains("crash.rs"),
+            "{log}"
+        );
         assert!(last().is_some());
         let _ = std::fs::remove_dir_all(&dir);
     }

@@ -423,10 +423,15 @@ fn scroll_into_view(cx: &mut VisualTestContext, id: &str) {
     for _ in 0..60 {
         let below = cx.update(|window, cx| {
             window.render_frame(cx);
-            let Some(body) = window.try_find("settings-body").map(|b| b.bounds()) else { return false };
+            let Some(body) = window.try_find("settings-body").map(|b| b.bounds()) else {
+                return false;
+            };
             window.try_find(id.clone()).is_some_and(|e| {
                 let b = e.bounds();
-                b.left() >= body.left() && b.right() <= body.right() && b.top() >= body.top() && b.bottom() > body.bottom() - px(24.)
+                b.left() >= body.left()
+                    && b.right() <= body.right()
+                    && b.top() >= body.top()
+                    && b.bottom() > body.bottom() - px(24.)
             })
         });
         if !below {
@@ -498,7 +503,10 @@ fn open_at_a_section_after_a_pages_first_scrolls_to_it(cx: &mut TestAppContext) 
         frame(&mut visual);
         visual.run_until_parked();
     }
-    assert_eq!(view.read_with(&visual, |v, _| v.sections().last().copied()), Some("marks"));
+    assert_eq!(
+        view.read_with(&visual, |v, _| v.sections().last().copied()),
+        Some("marks")
+    );
     let offset = view.read_with(&visual, |v, _| v.scroll_offset());
     assert_ne!(offset.y, px(0.), "the last section is shown, not the page's top");
 }

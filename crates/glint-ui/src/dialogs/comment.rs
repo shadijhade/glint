@@ -9,7 +9,7 @@ use crate::kit::prelude::*;
 use crate::kit::{Textarea, TextareaState};
 use crate::{core_bridge, t, theme};
 use glint_model::format::{format_size, plural};
-use glint_model::marks::{Change, COMMENT_CAP};
+use glint_model::marks::{COMMENT_CAP, Change};
 use glint_model::paths::base_name;
 
 /// From this many bytes on, the box says how much of the 64 KB is used.
@@ -48,7 +48,11 @@ impl CommentEdit {
                     Ok(marks) => {
                         let first = marks.first().and_then(|m| m.comment.clone());
                         this.differ = marks.iter().any(|m| m.comment != first);
-                        this.shared = if this.differ { String::new() } else { first.unwrap_or_default() };
+                        this.shared = if this.differ {
+                            String::new()
+                        } else {
+                            first.unwrap_or_default()
+                        };
                         this.state = State::Ready;
                     }
                     Err(reason) => this.state = State::Failed(reason.into()),
@@ -92,12 +96,7 @@ pub struct CommentDialog {
 
 impl CommentDialog {
     /// A dialog titled `title` for the items `model` reads.
-    pub fn new(
-        model: Entity<CommentEdit>,
-        title: SharedString,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> Self {
+    pub fn new(model: Entity<CommentEdit>, title: SharedString, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let comment = cx.new(|cx| TextareaState::new(window, cx).auto_grow(6, 12));
         let subscriptions = vec![
             cx.observe_in(&model, window, |this, _, window, cx| {
@@ -401,11 +400,7 @@ mod tests {
     }
 
     /// A window with the dialog layer and the hub on `fake`, the dialog open on `paths` and read.
-    fn opened(
-        cx: &mut TestAppContext,
-        fake: &Arc<Fake>,
-        paths: &[&str],
-    ) -> (VisualTestContext, Entity<CommentDialog>) {
+    fn opened(cx: &mut TestAppContext, fake: &Arc<Fake>, paths: &[&str]) -> (VisualTestContext, Entity<CommentDialog>) {
         cx.update(testing::init);
         let backend: Arc<dyn Backend> = fake.clone();
         cx.update(|cx| tags::init_with(cx, backend));
@@ -471,7 +466,10 @@ mod tests {
         type_text(&mut visual, "new words");
         press(&mut visual, "ctrl-enter");
         settle(&mut visual, |_| !fake.asked().is_empty());
-        assert_eq!(fake.asked(), [(strings(&[A]), Change::Comment(Some("new words".into())))]);
+        assert_eq!(
+            fake.asked(),
+            [(strings(&[A]), Change::Comment(Some("new words".into())))]
+        );
         assert!(!is_open(&mut visual), "Save closes the dialog");
     }
 
@@ -521,7 +519,10 @@ mod tests {
         let fake = Fake::new(&[(A, Some("x")), (B, Some("y")), (C, None)], false);
         let (mut visual, view) = opened(cx, &fake, &[A, B, C]);
         assert_eq!(text(&mut visual, &view), "");
-        assert!(view.read_with(&visual, |view, _| view.several), "the placeholder says Several comments");
+        assert!(
+            view.read_with(&visual, |view, _| view.several),
+            "the placeholder says Several comments"
+        );
         press(&mut visual, "ctrl-enter");
         assert!(!is_open(&mut visual), "an untouched save just closes");
         std::thread::sleep(Duration::from_millis(20));
@@ -537,7 +538,10 @@ mod tests {
         type_text(&mut visual, "for all");
         press(&mut visual, "ctrl-enter");
         settle(&mut visual, |_| !fake.asked().is_empty());
-        assert_eq!(fake.asked(), [(strings(&[A, B, C]), Change::Comment(Some("for all".into())))]);
+        assert_eq!(
+            fake.asked(),
+            [(strings(&[A, B, C]), Change::Comment(Some("for all".into())))]
+        );
     }
 
     #[gpui_kit::test]
@@ -593,7 +597,10 @@ mod tests {
         assert_eq!(title(&strings(&[path])), shown);
         visual.update(|window, cx| {
             window.render_frame(cx);
-            assert_eq!(window.try_find_by_label("Comment").and_then(|e| e.role()), Some(Role::MultilineTextInput));
+            assert_eq!(
+                window.try_find_by_label("Comment").and_then(|e| e.role()),
+                Some(Role::MultilineTextInput)
+            );
             assert!(window.try_find_by_label(shown).is_some());
             // Both buttons are there (find panics for one that isn't).
             let _ = window.find("comment-save");

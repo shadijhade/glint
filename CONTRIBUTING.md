@@ -91,7 +91,7 @@ Five crates make a workspace (`Cargo.toml`): `crates/glint` is `Glint.exe` (a th
 
 ## Code style
 
--   **Formatting and lints.** `rustfmt.toml` at the root sets the width (120). Clippy is clean with `-D warnings`; an `#[allow]` needs a comment next to it saying why the lint is wrong for the case.
+-   **Formatting and lints.** `cargo fmt --all` formats everything (`rustfmt.toml` at the root sets the width, 120). Clippy is clean with `-D warnings`; an `#[allow]` needs a comment next to it saying why the lint is wrong for the case.
 -   **Never panic on input.** No `unwrap()`, `expect()`, indexing that can go out of bounds, or `as` cast that can truncate, on anything that comes from outside: what a person typed, file names, file contents, settings files, the index service. Return `Option` or `Result`, or clamp. `expect("…")` is for an invariant that is local and obvious, with a message saying why it holds.
 -   **`unsafe` is for Win32 calls**, and every `unsafe` block gets a `// SAFETY:` line.
 -   **Where code goes.** `glint-model` is pure logic: no GPUI, no window, no I/O beyond reading what it's given, so it builds and tests fast. `glint-core` is the engine and has no window. `glint-ui` is the views. The service in `shadui-index` runs as LocalSystem and keeps few dependencies.
@@ -122,6 +122,7 @@ Five crates make a workspace (`Cargo.toml`): `crates/glint` is `Glint.exe` (a th
 Run these before you commit or open a pull request:
 
 ```bash
+cargo fmt --all -- --check
 cargo test --workspace
 cargo clippy --workspace --all-targets -- -D warnings
 npm run test:signing                       # if you touched scripts/lib/minisign.mjs

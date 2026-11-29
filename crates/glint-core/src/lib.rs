@@ -147,8 +147,8 @@ pub fn replace_contents(path: &std::path::Path, content: &[u8]) -> std::io::Resu
     drop(file);
     #[cfg(windows)]
     let written = written.and_then(|()| {
+        use windows::Win32::Storage::FileSystem::{REPLACEFILE_IGNORE_MERGE_ERRORS, ReplaceFileW};
         use windows::core::{HSTRING, PCWSTR};
-        use windows::Win32::Storage::FileSystem::{ReplaceFileW, REPLACEFILE_IGNORE_MERGE_ERRORS};
         // A new file: there's nothing to replace (ReplaceFileW would fail), so the copy takes its name.
         if !path.exists() {
             return fs::rename(&temp, path);

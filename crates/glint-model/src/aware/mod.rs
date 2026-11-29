@@ -18,7 +18,7 @@ pub mod shape;
 
 pub use facts::{Clip, Facts};
 pub use habits::{Habits, Place, Use};
-pub use hash::{copied_hash, verdict, Algo, CopiedHash, Sums, SumsWant, Verdict, HASH_CAP};
+pub use hash::{Algo, CopiedHash, HASH_CAP, Sums, SumsWant, Verdict, copied_hash, verdict};
 pub use probed::{Inside, Media, Origin, Part, Probed, Signer, Text, Want};
-pub use rank::{is_basic, suggest, usual_place, Pick, Why};
-pub use shape::{shared_ext, want_for, Shape};
+pub use rank::{Pick, Why, is_basic, suggest, usual_place};
+pub use shape::{Shape, shared_ext, want_for};

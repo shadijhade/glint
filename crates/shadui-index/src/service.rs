@@ -8,15 +8,15 @@ use crate::{pipe, store};
 use std::io;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
-use windows::core::{PCWSTR, PWSTR};
 use windows::Win32::Foundation::{ERROR_CALL_NOT_IMPLEMENTED, NO_ERROR};
 use windows::Win32::System::Services::{
-    RegisterServiceCtrlHandlerExW, SetServiceStatus, StartServiceCtrlDispatcherW, SERVICE_ACCEPT_SHUTDOWN, SERVICE_ACCEPT_STOP,
-    SERVICE_CONTROL_INTERROGATE, SERVICE_CONTROL_SHUTDOWN, SERVICE_CONTROL_STOP, SERVICE_RUNNING, SERVICE_START_PENDING, SERVICE_STATUS,
-    SERVICE_STATUS_CURRENT_STATE, SERVICE_STATUS_HANDLE, SERVICE_STOPPED, SERVICE_STOP_PENDING, SERVICE_TABLE_ENTRYW,
-    SERVICE_WIN32_OWN_PROCESS,
+    RegisterServiceCtrlHandlerExW, SERVICE_ACCEPT_SHUTDOWN, SERVICE_ACCEPT_STOP, SERVICE_CONTROL_INTERROGATE,
+    SERVICE_CONTROL_SHUTDOWN, SERVICE_CONTROL_STOP, SERVICE_RUNNING, SERVICE_START_PENDING, SERVICE_STATUS,
+    SERVICE_STATUS_CURRENT_STATE, SERVICE_STATUS_HANDLE, SERVICE_STOP_PENDING, SERVICE_STOPPED, SERVICE_TABLE_ENTRYW,
+    SERVICE_WIN32_OWN_PROCESS, SetServiceStatus, StartServiceCtrlDispatcherW,
 };
 use windows::Win32::UI::Shell::FOLDERID_ProgramFiles;
+use windows::core::{PCWSTR, PWSTR};
 
 /// The registry key under which the installer records the users allowed to use the index.
 pub fn parameters_key() -> String {
@@ -25,12 +25,17 @@ pub fn parameters_key() -> String {
 
 /// The users (SIDs) the installer allowed.
 pub fn allowed_users() -> Vec<String> {
-    win::Key::create(&parameters_key(), false).and_then(|key| key.strings("AllowedUsers")).unwrap_or_default()
+    win::Key::create(&parameters_key(), false)
+        .and_then(|key| key.strings("AllowedUsers"))
+        .unwrap_or_default()
 }
 
 /// The Microsoft Store package that installed the service, if the Store's Glint did (store.rs).
 pub fn store_package() -> Option<String> {
-    win::Key::create(&parameters_key(), false).and_then(|key| key.string(store::VALUE)).ok().filter(|family| !family.is_empty())
+    win::Key::create(&parameters_key(), false)
+        .and_then(|key| key.string(store::VALUE))
+        .ok()
+        .filter(|family| !family.is_empty())
 }
 
 /// A copy of Glint that isn't the Store's uses the service: it stays when the Store's copy goes. True
@@ -43,14 +48,19 @@ pub fn claim() -> io::Result<bool> {
 /// LocalSystem, may ask); None when it can't tell.
 fn registered(family: &str) -> Option<bool> {
     use windows::Management::Deployment::PackageManager;
-    let packages = PackageManager::new().ok()?.FindPackagesByPackageFamilyName(&family.into()).ok()?;
+    let packages = PackageManager::new()
+        .ok()?
+        .FindPackagesByPackageFamilyName(&family.into())
+        .ok()?;
     packages.First().ok()?.HasCurrent().ok()
 }
 
 /// Once the Microsoft Store package that installed the service is gone for every account (looked for
 /// now and then, store.rs), sets `remove` and stops the service.
 fn watch_package(stop: Arc<Stop>, remove: Arc<AtomicBool>) {
-    let Ok(apps) = win::known_folder(&FOLDERID_ProgramFiles).map(|dir| dir.join("WindowsApps")) else { return };
+    let Ok(apps) = win::known_folder(&FOLDERID_ProgramFiles).map(|dir| dir.join("WindowsApps")) else {
+        return;
+    };
     std::thread::spawn(move || {
         let present = || match store_package() {
             Some(family) => store::present(registered(&family), store::installed_in(&apps, &family).ok()),
@@ -76,15 +86,33 @@ fn updater(stop: &Arc<Stop>) -> Option<Arc<Updater>> {
 /// Runs the index until `stop` is set: answers on the pipe once it's listening (the drives fill
 /// in as they're read), then stops the workers, which save their snapshots. `installed` when it's the
 /// Windows service, which can update itself.
-pub fn run(stop: &Arc<Stop>, allowed: &[String], only: Option<Vec<char>>, echo: bool, installed: bool, ready: impl FnOnce()) -> io::Result<()> {
+pub fn run(
+    stop: &Arc<Stop>,
+    allowed: &[String],
+    only: Option<Vec<char>>,
+    echo: bool,
+    installed: bool,
+    ready: impl FnOnce(),
+) -> io::Result<()> {
     // The pool's threads go through every name for each search: at high quality of service, so Windows
     // lets them use every core (win::high_qos). Built before anything uses it.
-    let _ = rayon::ThreadPoolBuilder::new().start_handler(|_| win::high_qos()).build_global();
+    let _ = rayon::ThreadPoolBuilder::new()
+        .start_handler(|_| win::high_qos())
+        .build_global();
     let engine = Engine::start(win::data_dir()?, only, echo);
-    engine.log.line(&format!("allowed users: {}", if allowed.is_empty() { "administrators only".to_string() } else { allowed.join(", ") }));
+    engine.log.line(&format!(
+        "allowed users: {}",
+        if allowed.is_empty() {
+            "administrators only".to_string()
+        } else {
+            allowed.join(", ")
+        }
+    ));
     let updater = if installed { updater(stop) } else { None };
     if installed && updater.is_none() {
-        engine.log.line("not running from Program Files: it won't update itself");
+        engine
+            .log
+            .line("not running from Program Files: it won't update itself");
     }
     let server = match pipe::serve(engine.clone(), allowed, updater) {
         Ok(server) => server,
@@ -112,7 +140,11 @@ unsafe impl Send for Control {}
 static CONTROL: OnceLock<Mutex<Control>> = OnceLock::new();
 
 fn report(status: SERVICE_STATUS_HANDLE, state: SERVICE_STATUS_CURRENT_STATE, exit: u32, wait_hint: u32) {
-    let accepted = if state == SERVICE_RUNNING { SERVICE_ACCEPT_STOP | SERVICE_ACCEPT_SHUTDOWN } else { 0 };
+    let accepted = if state == SERVICE_RUNNING {
+        SERVICE_ACCEPT_STOP | SERVICE_ACCEPT_SHUTDOWN
+    } else {
+        0
+    };
     let status_info = SERVICE_STATUS {
         dwServiceType: SERVICE_WIN32_OWN_PROCESS,
         dwCurrentState: state,
@@ -131,7 +163,10 @@ fn report(status: SERVICE_STATUS_HANDLE, state: SERVICE_STATUS_CURRENT_STATE, ex
 pub fn dispatch() -> io::Result<()> {
     let mut name = wide(crate::SERVICE_NAME);
     let table = [
-        SERVICE_TABLE_ENTRYW { lpServiceName: PWSTR(name.as_mut_ptr()), lpServiceProc: Some(service_main) },
+        SERVICE_TABLE_ENTRYW {
+            lpServiceName: PWSTR(name.as_mut_ptr()),
+            lpServiceProc: Some(service_main),
+        },
         SERVICE_TABLE_ENTRYW::default(),
     ];
     unsafe { StartServiceCtrlDispatcherW(table.as_ptr()) }.map_err(os_error)
@@ -139,13 +174,20 @@ pub fn dispatch() -> io::Result<()> {
 
 unsafe extern "system" fn service_main(_argc: u32, _argv: *mut PWSTR) {
     let name = wide(crate::SERVICE_NAME);
-    let Ok(status) = (unsafe { RegisterServiceCtrlHandlerExW(PCWSTR(name.as_ptr()), Some(control), None) }) else { return };
+    let Ok(status) = (unsafe { RegisterServiceCtrlHandlerExW(PCWSTR(name.as_ptr()), Some(control), None) }) else {
+        return;
+    };
     let stop = Arc::new(Stop::default());
-    let _ = CONTROL.set(Mutex::new(Control { status, stop: stop.clone() }));
+    let _ = CONTROL.set(Mutex::new(Control {
+        status,
+        stop: stop.clone(),
+    }));
     report(status, SERVICE_START_PENDING, 0, 10_000);
     let remove = Arc::new(AtomicBool::new(false));
     watch_package(stop.clone(), remove.clone());
-    let result = run(&stop, &allowed_users(), None, false, true, || report(status, SERVICE_RUNNING, 0, 0));
+    let result = run(&stop, &allowed_users(), None, false, true, || {
+        report(status, SERVICE_RUNNING, 0, 0)
+    });
     let exit = match result {
         Ok(()) => 0,
         Err(e) => e.raw_os_error().unwrap_or(1) as u32,
@@ -157,7 +199,12 @@ unsafe extern "system" fn service_main(_argc: u32, _argv: *mut PWSTR) {
     report(status, SERVICE_STOPPED, exit, 0);
 }
 
-unsafe extern "system" fn control(code: u32, _kind: u32, _data: *mut core::ffi::c_void, _context: *mut core::ffi::c_void) -> u32 {
+unsafe extern "system" fn control(
+    code: u32,
+    _kind: u32,
+    _data: *mut core::ffi::c_void,
+    _context: *mut core::ffi::c_void,
+) -> u32 {
     match code {
         SERVICE_CONTROL_STOP | SERVICE_CONTROL_SHUTDOWN => {
             if let Some(control) = CONTROL.get() {

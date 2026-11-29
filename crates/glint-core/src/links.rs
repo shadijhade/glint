@@ -139,11 +139,7 @@ fn make_link(source: &str, dest: &str) -> Result<Made, String> {
 /// What a file on the same drive becomes when that drive keeps no hardlinks: a block clone where the volume clones
 /// blocks (`clones`: ReFS, a Dev Drive), else a shortcut.
 fn without_hardlinks(clones: bool) -> Kind {
-    if clones {
-        Kind::Clone
-    } else {
-        Kind::Shortcut
-    }
+    if clones { Kind::Clone } else { Kind::Shortcut }
 }
 
 /// The file system doesn't do hardlinks (`ERROR_INVALID_FUNCTION` or `ERROR_NOT_SUPPORTED`).
@@ -180,9 +176,9 @@ fn junction(target: &str, link: &Path) -> Result<(), String> {
 
 /// Writes a `.lnk` at `link` that points at `target`.
 fn shortcut(target: &str, link: &Path) -> Result<(), String> {
-    use windows::core::{Interface, HSTRING};
-    use windows::Win32::System::Com::{CoCreateInstance, IPersistFile, CLSCTX_INPROC_SERVER};
+    use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance, IPersistFile};
     use windows::Win32::UI::Shell::{IShellLinkW, ShellLink};
+    use windows::core::{HSTRING, Interface};
     let (target, link) = (target.to_string(), link.to_path_buf());
     crate::shell::in_sta(move || unsafe {
         let shell_link: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER)

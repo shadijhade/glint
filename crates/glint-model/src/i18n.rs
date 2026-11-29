@@ -177,9 +177,10 @@ pub fn translate(language: Language, text: &str) -> &str {
 /// The catalog `language` reads: a file given at start, else the one built in.
 fn catalog(language: Language) -> &'static [(&'static str, &'static str)] {
     if let Some((from_file, table)) = FROM_FILE.get()
-        && *from_file == language {
-            return table;
-        }
+        && *from_file == language
+    {
+        return table;
+    }
     match language {
         Language::En | Language::Pseudo => &[],
         Language::ZhHans => catalogs::ZH_CN,
@@ -271,22 +272,23 @@ pub fn t<'a>(language: Language, text: &'a str, vars: &[(&str, &str)]) -> Cow<'a
         let mut last = 0;
         while i < bytes.len() {
             if bytes[i] == b'{'
-                && let Some(rel_end) = out[i + 1..].find(['}', '{']) {
-                    let end = i + 1 + rel_end;
-                    if bytes[end] == b'}' {
-                        let key = &out[i + 1..end];
-                        if let Some((_, value)) = vars.iter().find(|(name, _)| *name == key) {
-                            filled.push_str(&out[last..i]);
-                            filled.push_str(value);
-                            i = end + 1;
-                            last = i;
-                            continue;
-                        }
-                    } else {
-                        i = end;
+                && let Some(rel_end) = out[i + 1..].find(['}', '{'])
+            {
+                let end = i + 1 + rel_end;
+                if bytes[end] == b'}' {
+                    let key = &out[i + 1..end];
+                    if let Some((_, value)) = vars.iter().find(|(name, _)| *name == key) {
+                        filled.push_str(&out[last..i]);
+                        filled.push_str(value);
+                        i = end + 1;
+                        last = i;
                         continue;
                     }
+                } else {
+                    i = end;
+                    continue;
                 }
+            }
             i += 1;
         }
         filled.push_str(&out[last..]);

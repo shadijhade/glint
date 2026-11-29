@@ -7,10 +7,10 @@ use super::xy_find;
 use crate::host::ipc::Channel;
 use glint_model::marks::lines::read_export;
 use glint_model::marks::xyplorer::{self, XY_MAX_BYTES};
-use glint_model::marks::{default_labels, label_of, tidy, Label, Marks, Meet, XyExtra, MAX_LABELS};
+use glint_model::marks::{Label, MAX_LABELS, Marks, Meet, XyExtra, default_labels, label_of, tidy};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
-use std::sync::{mpsc, Arc};
+use std::sync::{Arc, mpsc};
 use std::time::{Duration, Instant};
 
 /// What the person chose in the preview.
@@ -116,7 +116,12 @@ pub struct ImportReport {
 pub async fn import_plan(source: String, options: ImportOptions) -> Result<ImportPlan, String> {
     crate::fsx::blocking(move || {
         let history = real_history();
-        let env = Env { cap: XY_MAX_BYTES, base_of: &xy_find::base_of, serial_root: &serial_root, history: &history };
+        let env = Env {
+            cap: XY_MAX_BYTES,
+            base_of: &xy_find::base_of,
+            serial_root: &serial_root,
+            history: &history,
+        };
         plan(&source, options, &env)
     })
     .await
@@ -189,8 +194,17 @@ fn plan_labels(source: &[SrcLabel], options: &ImportOptions) -> Vec<LabelPlan> {
     let mut made: Vec<String> = Vec::new();
     let mut out: Vec<LabelPlan> = Vec::with_capacity(source.len());
     for (name, back, text, by_color) in source {
-        let mut plan = LabelPlan { name: name.clone(), color: *back, to: String::new(), new: false, takes_name: false };
-        let pointed = options.labels.iter().find(|(s, _)| !fold(s).is_empty() && fold(s) == fold(name));
+        let mut plan = LabelPlan {
+            name: name.clone(),
+            color: *back,
+            to: String::new(),
+            new: false,
+            takes_name: false,
+        };
+        let pointed = options
+            .labels
+            .iter()
+            .find(|(s, _)| !fold(s).is_empty() && fold(s) == fold(name));
         // A label of Glint's by this name, else a new one of this name while there is room, else a tag.
         let mut by_name = |plan: &mut LabelPlan, glint: &str| {
             if let Some((_, l)) = label_of(have, glint) {
@@ -280,12 +294,17 @@ fn whole(raw: &str, c: &Ctx) -> Made {
     let strip = |s: &str| s.trim_start_matches(['\\', '/']).to_string();
     match c.storage {
         3 => match &c.folder {
-            Some(folder) if stays_inside(raw) => Made::Path(folder.join(raw.replace('/', "\\")).to_string_lossy().into_owned()),
+            Some(folder) if stays_inside(raw) => {
+                Made::Path(folder.join(raw.replace('/', "\\")).to_string_lossy().into_owned())
+            }
             _ => Made::Missing(raw.to_string()),
         },
         4 => match raw.split_once(':') {
             Some((serial, rest)) if !serial.is_empty() && serial.len() <= 8 => {
-                match u32::from_str_radix(serial, 16).ok().and_then(|s| (c.env.serial_root)(s)) {
+                match u32::from_str_radix(serial, 16)
+                    .ok()
+                    .and_then(|s| (c.env.serial_root)(s))
+                {
                     Some(root) => Made::Path(format!("{}\\{}", root.trim_end_matches(['\\', '/']), strip(rest))),
                     None if u32::from_str_radix(serial, 16).is_ok() => Made::Away(raw.to_string()),
                     None => Made::Missing(raw.to_string()),
@@ -297,11 +316,19 @@ fn whole(raw: &str, c: &Ctx) -> Made {
         1 => match raw.strip_prefix("?:") {
             Some(rest) => {
                 let rest = strip(rest);
-                let drive = c.base.as_ref().and_then(|b| b.to_string_lossy().chars().next()).filter(char::is_ascii_alphabetic);
+                let drive = c
+                    .base
+                    .as_ref()
+                    .and_then(|b| b.to_string_lossy().chars().next())
+                    .filter(char::is_ascii_alphabetic);
                 if let Some(d) = drive {
                     return Made::Path(format!("{d}:\\{rest}"));
                 }
-                let there: Vec<&char> = c.drives.iter().filter(|d| std::fs::symlink_metadata(format!("{d}:\\{rest}")).is_ok()).collect();
+                let there: Vec<&char> = c
+                    .drives
+                    .iter()
+                    .filter(|d| std::fs::symlink_metadata(format!("{d}:\\{rest}")).is_ok())
+                    .collect();
                 match there.as_slice() {
                     [d] => Made::Path(format!("{d}:\\{rest}")),
                     _ => Made::Unresolved(raw.to_string()),
@@ -321,8 +348,8 @@ fn whole(raw: &str, c: &Ctx) -> Made {
 /// The local drives' letters (fixed, removable, RAM): where a `?:` path is looked for.
 #[cfg(windows)]
 fn local_drives() -> Vec<char> {
-    use windows::core::PCWSTR;
     use windows::Win32::Storage::FileSystem::{GetDriveTypeW, GetLogicalDrives};
+    use windows::core::PCWSTR;
     // SAFETY: reads the bitmask of logical drives.
     let mask = unsafe { GetLogicalDrives() };
     (0..26u32)
@@ -381,7 +408,9 @@ fn roots_up(roots: &[String], check: Arc<dyn Fn(&str) -> bool + Send + Sync>, wa
     let deadline = Instant::now() + wait;
     let mut up = HashSet::new();
     for _ in 0..asked {
-        let Some(left) = deadline.checked_duration_since(Instant::now()) else { break };
+        let Some(left) = deadline.checked_duration_since(Instant::now()) else {
+            break;
+        };
         match rx.recv_timeout(left) {
             Ok((root, true)) => {
                 up.insert(root.to_lowercase());
@@ -397,7 +426,7 @@ fn roots_up(roots: &[String], check: Arc<dyn Fn(&str) -> bool + Send + Sync>, wa
 fn root_answers(root: &str) -> bool {
     #[cfg(windows)]
     {
-        use windows::Win32::System::Diagnostics::Debug::{SetThreadErrorMode, SEM_FAILCRITICALERRORS};
+        use windows::Win32::System::Diagnostics::Debug::{SEM_FAILCRITICALERRORS, SetThreadErrorMode};
         // SAFETY: sets this thread's error mode and nothing else.
         let _ = unsafe { SetThreadErrorMode(SEM_FAILCRITICALERRORS, None) };
     }
@@ -428,7 +457,11 @@ fn real_history() -> impl Fn(&str) -> Option<String> {
                 .and_then(|d| i64::try_from(d.as_millis()).ok())
                 .unwrap_or(0);
             let ask = |query: &str, into: &mut HashMap<String, String>| -> Option<bool> {
-                let request = HistoryRequest { query: query.to_string(), since: now_ms - 30 * 86_400_000, max: 10_000 };
+                let request = HistoryRequest {
+                    query: query.to_string(),
+                    since: now_ms - 30 * 86_400_000,
+                    max: 10_000,
+                };
                 let answer = shadui_index::client::history(&request).ok()?;
                 // Newest first: the first event for a path says where it went last.
                 for e in answer.events {
@@ -470,7 +503,10 @@ fn real_history() -> impl Fn(&str) -> Option<String> {
 
 /// Whether a file's bytes are a Glint export (its first line is `{"glint-export":…`), with or without a UTF-8 mark.
 fn is_glint_export(bytes: &[u8]) -> bool {
-    bytes.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(bytes).starts_with(b"{\"glint-export\"")
+    bytes
+        .strip_prefix(&[0xEF, 0xBB, 0xBF])
+        .unwrap_or(bytes)
+        .starts_with(b"{\"glint-export\"")
 }
 
 /// Reads `source` and plans what importing it would do. Reads only.
@@ -480,20 +516,33 @@ fn plan(source: &str, options: ImportOptions, env: &Env) -> Result<ImportPlan, S
     if bytes.len() > env.cap {
         return Err("This file is too big to be a tag database (64 MB at most)".into());
     }
-    let mut plan = ImportPlan { source: source.to_string(), changed: xy_find::modified_ms(path), ..ImportPlan::default() };
+    let mut plan = ImportPlan {
+        source: source.to_string(),
+        changed: xy_find::modified_ms(path),
+        ..ImportPlan::default()
+    };
 
     // 1. Read: the source's labels, its items as written, how its paths are written.
     let (labels, items, storage): (Vec<SrcLabel>, Vec<Src>, u32) = if is_glint_export(&bytes) {
         let text = String::from_utf8_lossy(bytes.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(&bytes)).into_owned();
         let export = read_export(&text)?;
-        let labels = export.labels.iter().map(|l| (l.name.clone(), l.color, l.color, false)).collect();
+        let labels = export
+            .labels
+            .iter()
+            .map(|l| (l.name.clone(), l.color, l.color, false))
+            .collect();
         let items = export
             .lines
             .iter()
             .map(|line| Src {
                 path: line.name.clone(),
                 marks: line.marks.clone(),
-                label: line.marks.label.as_deref().and_then(|n| label_of(&export.labels, n)).map(|(i, _)| i),
+                label: line
+                    .marks
+                    .label
+                    .as_deref()
+                    .and_then(|n| label_of(&export.labels, n))
+                    .map(|(i, _)| i),
             })
             .collect();
         (labels, items, 3)
@@ -501,7 +550,11 @@ fn plan(source: &str, options: ImportOptions, env: &Env) -> Result<ImportPlan, S
         let file = xyplorer::read(&bytes)?;
         plan.version = file.version;
         plan.extras = file.extras.clone();
-        let labels = file.labels.iter().map(|l| (l.name.clone(), l.back, l.text, true)).collect();
+        let labels = file
+            .labels
+            .iter()
+            .map(|l| (l.name.clone(), l.back, l.text, true))
+            .collect();
         let items = file
             .items
             .iter()
@@ -520,11 +573,22 @@ fn plan(source: &str, options: ImportOptions, env: &Env) -> Result<ImportPlan, S
     // 3. Each path made whole.
     let base = (storage == 1 || storage == 2)
         .then(|| {
-            let given = options.base.as_deref().map(str::trim).filter(|b| !b.is_empty()).map(PathBuf::from);
+            let given = options
+                .base
+                .as_deref()
+                .map(str::trim)
+                .filter(|b| !b.is_empty())
+                .map(PathBuf::from);
             given.or_else(|| (env.base_of)(path))
         })
         .flatten();
-    let ctx = Ctx { storage, folder: path.parent().map(Path::to_path_buf), base, drives: local_drives(), env };
+    let ctx = Ctx {
+        storage,
+        folder: path.parent().map(Path::to_path_buf),
+        base,
+        drives: local_drives(),
+        env,
+    };
     let made: Vec<Made> = items.iter().map(|i| whole(&i.path, &ctx)).collect();
     plan.needs_base = made.iter().any(|m| matches!(m, Made::Unresolved(_)));
 
@@ -579,10 +643,20 @@ fn plan(source: &str, options: ImportOptions, env: &Env) -> Result<ImportPlan, S
             }
             Some(l) => Some(l.to.clone()),
             // An export's label that its first line does not list: Glint's by that name, else as written.
-            None => marks.label.map(|n| label_of(&options.have, &n).map_or(n, |(_, l)| l.name.clone())),
+            None => marks
+                .label
+                .map(|n| label_of(&options.have, &n).map_or(n, |(_, l)| l.name.clone())),
         };
-        let now_has = matches!(at, At::Here | At::Moved { .. }).then(|| has.next()).flatten().filter(|m| !m.is_empty());
-        plan.items.push(Planned { path, at, gets: tidy(&marks), has: now_has });
+        let now_has = matches!(at, At::Here | At::Moved { .. })
+            .then(|| has.next())
+            .flatten()
+            .filter(|m| !m.is_empty());
+        plan.items.push(Planned {
+            path,
+            at,
+            gets: tidy(&marks),
+            has: now_has,
+        });
     }
     plan.options = options;
     Ok(plan)
@@ -591,7 +665,12 @@ fn plan(source: &str, options: ImportOptions, env: &Env) -> Result<ImportPlan, S
 /// [`import_plan`]'s work for another module's test: no index history, no XYplorer folder, no drive by serial.
 #[cfg(test)]
 pub(super) fn plan_here(source: &Path, options: ImportOptions) -> Result<ImportPlan, String> {
-    let env = Env { cap: XY_MAX_BYTES, base_of: &|_| None, serial_root: &|_| None, history: &|_| None };
+    let env = Env {
+        cap: XY_MAX_BYTES,
+        base_of: &|_| None,
+        serial_root: &|_| None,
+        history: &|_| None,
+    };
     plan(&source.to_string_lossy(), options, &env)
 }
 
@@ -603,18 +682,26 @@ pub async fn import_apply(plan: ImportPlan, progress: Channel<Progress>) -> Resu
 #[cfg(test)]
 mod tests {
     use super::*;
-    use glint_model::marks::lines::{write_export, Line};
     use glint_model::marks::Export;
+    use glint_model::marks::lines::{Line, write_export};
     use std::sync::atomic::{AtomicUsize, Ordering};
 
     fn fixture(name: &str) -> Vec<u8> {
-        std::fs::read(format!("{}/../../tests/fixtures/marks/{name}", env!("CARGO_MANIFEST_DIR"))).unwrap_or_default()
+        std::fs::read(format!(
+            "{}/../../tests/fixtures/marks/{name}",
+            env!("CARGO_MANIFEST_DIR")
+        ))
+        .unwrap_or_default()
     }
 
     /// A folder of the test's own, empty.
     fn folder() -> PathBuf {
         static N: AtomicUsize = AtomicUsize::new(0);
-        let d = std::env::temp_dir().join(format!("glint-import-{}-{}", std::process::id(), N.fetch_add(1, Ordering::Relaxed)));
+        let d = std::env::temp_dir().join(format!(
+            "glint-import-{}-{}",
+            std::process::id(),
+            N.fetch_add(1, Ordering::Relaxed)
+        ));
         let _ = std::fs::remove_dir_all(&d);
         let _ = std::fs::create_dir_all(&d);
         d
@@ -636,8 +723,18 @@ mod tests {
     }
 
     /// The plan with no XYplorer known, no drive with a serial, and the history this test gives.
-    fn plan_with(source: &Path, options: ImportOptions, cap: usize, history: &dyn Fn(&str) -> Option<String>) -> Result<ImportPlan, String> {
-        let env = Env { cap, base_of: &|_| None, serial_root: &|_| None, history };
+    fn plan_with(
+        source: &Path,
+        options: ImportOptions,
+        cap: usize,
+        history: &dyn Fn(&str) -> Option<String>,
+    ) -> Result<ImportPlan, String> {
+        let env = Env {
+            cap,
+            base_of: &|_| None,
+            serial_root: &|_| None,
+            history,
+        };
         plan(&text(source), options, &env)
     }
 
@@ -646,7 +743,10 @@ mod tests {
     }
 
     fn with_have(have: Vec<Label>) -> ImportOptions {
-        ImportOptions { have, ..ImportOptions::default() }
+        ImportOptions {
+            have,
+            ..ImportOptions::default()
+        }
     }
 
     fn defaults() -> ImportOptions {
@@ -656,7 +756,10 @@ mod tests {
     /// A version 5 file with these labels (name, color) and items (path, label, tags), storage 0.
     fn tag_file(dir: &Path, labels: &[(&str, u32)], items: &[(&str, u32, &str)]) -> PathBuf {
         let names: Vec<String> = labels.iter().map(|(n, c)| format!("{n}|000000|{c:06X}")).collect();
-        let mut out = format!("XYplorer File Tags v5\n\nLabels:\n{}\n\nExtra Tags:\n\nStorage: 0\n\nData:\n", names.join(";"));
+        let mut out = format!(
+            "XYplorer File Tags v5\n\nLabels:\n{}\n\nExtra Tags:\n\nStorage: 0\n\nData:\n",
+            names.join(";")
+        );
         for (path, label, tags) in items {
             out += &format!("{path}|{label}|{tags}|\n");
         }
@@ -670,7 +773,15 @@ mod tests {
     #[test]
     fn every_fixture_plans_and_storage_0_is_taken_as_written() {
         let dir = folder();
-        for name in ["v5-storage0-bom-crlf.dat", "real-v5-zh.dat", "v3-storage0.dat", "v5-storage1-nobom-lf.dat", "v5-storage2.dat", "v5-storage4.dat", "XYplorerTag-storage3.dat"] {
+        for name in [
+            "v5-storage0-bom-crlf.dat",
+            "real-v5-zh.dat",
+            "v3-storage0.dat",
+            "v5-storage1-nobom-lf.dat",
+            "v5-storage2.dat",
+            "v5-storage4.dat",
+            "XYplorerTag-storage3.dat",
+        ] {
             let file = put(&dir, name, &fixture(name));
             assert!(plan_of(&file, defaults()).is_ok(), "{name}");
         }
@@ -706,7 +817,12 @@ mod tests {
         assert_eq!(p.items[0].path, "B2D60DFE:\\ops\\bond0.conf");
         let drive = text(&dir).chars().next().unwrap_or('C');
         let root = format!("{drive}:\\");
-        let env = Env { cap: XY_MAX_BYTES, base_of: &|_| None, serial_root: &|s| (s == 0xB2D60DFE).then(|| root.clone()), history: &no_history };
+        let env = Env {
+            cap: XY_MAX_BYTES,
+            base_of: &|_| None,
+            serial_root: &|s| (s == 0xB2D60DFE).then(|| root.clone()),
+            history: &no_history,
+        };
         let p = plan(&text(&file), defaults(), &env).unwrap();
         assert_eq!(p.items[0].path, format!("{drive}:\\ops\\bond0.conf"));
         assert_eq!(p.items[1].at, At::Away);
@@ -725,14 +841,20 @@ mod tests {
         let base = dir.join("a").join("b");
         put(&dir, "ops/bond0.conf", b"x");
         put(&dir, "a/data/notes.md", b"y");
-        let options = ImportOptions { base: Some(text(&base)), ..defaults() };
+        let options = ImportOptions {
+            base: Some(text(&base)),
+            ..defaults()
+        };
         let p = plan_of(&dir.join("v5-storage2.dat"), options).unwrap();
         assert!(!p.needs_base);
         assert!(p.items.iter().all(|i| i.at == At::Here), "{:?}", p.items);
         assert_eq!(Path::new(&p.items[0].path), dir.join("ops").join("bond0.conf"));
         // Storage 1: XYplorer's drive.
         let drive = text(&dir).chars().next().unwrap_or('C');
-        let options = ImportOptions { base: Some(text(&dir)), ..defaults() };
+        let options = ImportOptions {
+            base: Some(text(&dir)),
+            ..defaults()
+        };
         let p = plan_of(&dir.join("v5-storage1-nobom-lf.dat"), options).unwrap();
         assert!(!p.needs_base);
         assert_eq!(p.items[0].path, format!("{drive}:\\ops\\bond0.conf"));
@@ -745,15 +867,38 @@ mod tests {
         let file = put(&dir, "tag.dat", &fixture("real-v5-zh.dat"));
         let p = plan_of(&file, defaults()).unwrap();
         let first_six: Vec<(&str, bool)> = p.labels[..6].iter().map(|l| (l.to.as_str(), l.takes_name)).collect();
-        assert_eq!(first_six, [("Red", true), ("Orange", true), ("Yellow", true), ("Green", true), ("Blue", true), ("Purple", true)]);
-        assert_eq!((p.labels[0].name.as_str(), p.labels[0].new, p.labels[0].color), ("红色", false, 0xFC7268));
+        assert_eq!(
+            first_six,
+            [
+                ("Red", true),
+                ("Orange", true),
+                ("Yellow", true),
+                ("Green", true),
+                ("Blue", true),
+                ("Purple", true)
+            ]
+        );
+        assert_eq!(
+            (p.labels[0].name.as_str(), p.labels[0].new, p.labels[0].color),
+            ("红色", false, 0xFC7268)
+        );
         let sky = &p.labels[6];
-        assert_eq!((sky.name.as_str(), sky.to.as_str(), sky.new, sky.takes_name, sky.color), ("天蓝色", "天蓝色", true, false, 0x0969DA));
+        assert_eq!(
+            (sky.name.as_str(), sky.to.as_str(), sky.new, sky.takes_name, sky.color),
+            ("天蓝色", "天蓝色", true, false, 0x0969DA)
+        );
         assert_eq!(by_path(&p, "$Recycle.Bin").gets.label.as_deref(), Some("Red"));
-        assert_eq!(by_path(&p, "$Recycle.Bin").gets.comment.as_deref(), Some("comment1\nlala"));
+        assert_eq!(
+            by_path(&p, "$Recycle.Bin").gets.comment.as_deref(),
+            Some("comment1\nlala")
+        );
         // Red renamed: its old name is in was, and the person's word stays.
         let mut have = default_labels();
-        have[0] = Label { name: "Important".into(), color: have[0].color, was: vec!["Red".into()] };
+        have[0] = Label {
+            name: "Important".into(),
+            color: have[0].color,
+            was: vec!["Red".into()],
+        };
         let p = plan_of(&file, with_have(have)).unwrap();
         assert_eq!((p.labels[0].to.as_str(), p.labels[0].takes_name), ("Important", false));
         assert_eq!(by_path(&p, "$Recycle.Bin").gets.label.as_deref(), Some("Important"));
@@ -763,17 +908,34 @@ mod tests {
     #[test]
     fn labels_go_by_name_in_any_case_with_grey_for_gray_and_old_names() {
         let dir = folder();
-        let file = tag_file(&dir, &[("Grey", 0x123456), ("rEd", 0x654321), ("Mine", 0x111111)], &[("C:\\a", 1, ""), ("C:\\b", 2, ""), ("C:\\c", 3, "")]);
+        let file = tag_file(
+            &dir,
+            &[("Grey", 0x123456), ("rEd", 0x654321), ("Mine", 0x111111)],
+            &[("C:\\a", 1, ""), ("C:\\b", 2, ""), ("C:\\c", 3, "")],
+        );
         let p = plan_of(&file, defaults()).unwrap();
-        assert_eq!((p.labels[0].to.as_str(), p.labels[0].new, p.labels[0].takes_name), ("Gray", false, false));
+        assert_eq!(
+            (p.labels[0].to.as_str(), p.labels[0].new, p.labels[0].takes_name),
+            ("Gray", false, false)
+        );
         assert_eq!(p.labels[1].to, "Red");
-        assert_eq!((p.labels[2].to.as_str(), p.labels[2].new, p.labels[2].color), ("Mine", true, 0x111111));
+        assert_eq!(
+            (p.labels[2].to.as_str(), p.labels[2].new, p.labels[2].color),
+            ("Mine", true, 0x111111)
+        );
         let mut have = default_labels();
-        have[0] = Label { name: "Important".into(), color: 0xef4444, was: vec!["Red".into()] };
+        have[0] = Label {
+            name: "Important".into(),
+            color: 0xef4444,
+            was: vec!["Red".into()],
+        };
         let p = plan_of(&file, with_have(have.clone())).unwrap();
         assert_eq!(p.labels[1].to, "Important");
         // A pointing by the person wins over the name.
-        let options = ImportOptions { labels: vec![("rEd".into(), "Blue".into()), ("Mine".into(), "Orange".into())], ..with_have(have) };
+        let options = ImportOptions {
+            labels: vec![("rEd".into(), "Blue".into()), ("Mine".into(), "Orange".into())],
+            ..with_have(have)
+        };
         let p = plan_of(&file, options).unwrap();
         assert_eq!((p.labels[1].to.as_str(), p.labels[1].new), ("Blue", false));
         assert_eq!((p.labels[2].to.as_str(), p.labels[2].new), ("Orange", false));
@@ -784,18 +946,39 @@ mod tests {
     fn a_label_pointed_at_none_becomes_a_tag_and_so_does_one_past_32() {
         let dir = folder();
         let file = tag_file(&dir, &[("Mine", 0x111111)], &[("C:\\a", 1, "x")]);
-        let options = ImportOptions { labels: vec![("Mine".into(), String::new())], ..defaults() };
+        let options = ImportOptions {
+            labels: vec![("Mine".into(), String::new())],
+            ..defaults()
+        };
         let p = plan_of(&file, options).unwrap();
         assert_eq!((p.labels[0].to.as_str(), p.labels[0].new), ("", false));
-        assert_eq!((p.items[0].gets.label.clone(), p.items[0].gets.tags.clone()), (None, vec!["x".to_string(), "Mine".to_string()]));
-        let full: Vec<Label> = (0..32).map(|i| Label { name: format!("L{i}"), color: 0x808080, was: Vec::new() }).collect();
+        assert_eq!(
+            (p.items[0].gets.label.clone(), p.items[0].gets.tags.clone()),
+            (None, vec!["x".to_string(), "Mine".to_string()])
+        );
+        let full: Vec<Label> = (0..32)
+            .map(|i| Label {
+                name: format!("L{i}"),
+                color: 0x808080,
+                was: Vec::new(),
+            })
+            .collect();
         let p = plan_of(&file, with_have(full)).unwrap();
         assert_eq!((p.labels[0].to.as_str(), p.labels[0].new), ("", false));
         assert_eq!(p.items[0].gets.tags, ["x", "Mine"]);
-        let some: Vec<Label> = (0..31).map(|i| Label { name: format!("L{i}"), color: 0x808080, was: Vec::new() }).collect();
+        let some: Vec<Label> = (0..31)
+            .map(|i| Label {
+                name: format!("L{i}"),
+                color: 0x808080,
+                was: Vec::new(),
+            })
+            .collect();
         let two = tag_file(&dir, &[("One", 0x111111), ("Two", 0x222222)], &[("C:\\a", 2, "")]);
         let p = plan_of(&two, with_have(some)).unwrap();
-        assert_eq!((p.labels[0].new, p.labels[1].new, p.labels[1].to.as_str()), (true, false, ""));
+        assert_eq!(
+            (p.labels[0].new, p.labels[1].new, p.labels[1].to.as_str()),
+            (true, false, "")
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -814,10 +997,27 @@ mod tests {
         let a = put(&dir, "a.txt", b"x");
         put(&dir, "new/b.txt", b"y");
         let (old_b, gone) = (text(&dir.join("old").join("b.txt")), text(&dir.join("nowhere.txt")));
-        let file = tag_file(&dir, &[("Red", 0xFC7268)], &[(&text(&a), 1, "t"), (&old_b, 0, "m"), (&gone, 0, "n"), ("Z:\\no\\drive.txt", 0, "d")]);
-        crate::host::async_runtime::block_on(super::super::marks_set(vec![text(&a)], glint_model::marks::Change::Label(Some("Blue".into())))).unwrap();
+        let file = tag_file(
+            &dir,
+            &[("Red", 0xFC7268)],
+            &[
+                (&text(&a), 1, "t"),
+                (&old_b, 0, "m"),
+                (&gone, 0, "n"),
+                ("Z:\\no\\drive.txt", 0, "d"),
+            ],
+        );
+        crate::host::async_runtime::block_on(super::super::marks_set(
+            vec![text(&a)],
+            glint_model::marks::Change::Label(Some("Blue".into())),
+        ))
+        .unwrap();
         let new_b = text(&dir.join("new").join("b.txt"));
-        let history = |p: &str| (p == old_b).then(|| new_b.clone()).or_else(|| (p == gone).then(|| text(&dir.join("still-nowhere"))));
+        let history = |p: &str| {
+            (p == old_b)
+                .then(|| new_b.clone())
+                .or_else(|| (p == gone).then(|| text(&dir.join("still-nowhere"))))
+        };
         let p = plan_with(&file, defaults(), XY_MAX_BYTES, &history).unwrap();
         assert_eq!(p.items[0].at, At::Here);
         assert_eq!(p.items[0].has.as_ref().and_then(|m| m.label.as_deref()), Some("Blue"));
@@ -857,23 +1057,54 @@ mod tests {
         put(&dir, "sub/b.txt", b"y");
         let line = |name: &str, label: &str, tag: &str| Line {
             name: name.into(),
-            marks: Marks { label: Some(label.into()), tags: vec![tag.into()], comment: None },
+            marks: Marks {
+                label: Some(label.into()),
+                tags: vec![tag.into()],
+                comment: None,
+            },
             ..Line::default()
         };
         let export = Export {
-            labels: vec![Label { name: "Red".into(), color: 0xff0000, was: Vec::new() }, Label { name: "Mine".into(), color: 0x112233, was: Vec::new() }],
-            lines: vec![line("a.txt", "Mine", "one"), line("sub\\b.txt", "red", "two"), line("c.txt", "Unlisted", "three")],
+            labels: vec![
+                Label {
+                    name: "Red".into(),
+                    color: 0xff0000,
+                    was: Vec::new(),
+                },
+                Label {
+                    name: "Mine".into(),
+                    color: 0x112233,
+                    was: Vec::new(),
+                },
+            ],
+            lines: vec![
+                line("a.txt", "Mine", "one"),
+                line("sub\\b.txt", "red", "two"),
+                line("c.txt", "Unlisted", "three"),
+            ],
         };
         let file = put(&dir, "all.glint-marks", write_export(&export).as_bytes());
         let p = plan_of(&file, defaults()).unwrap();
         assert_eq!((p.version, p.labels.len()), (0, 2));
         assert_eq!((p.labels[0].to.as_str(), p.labels[0].new), ("Red", false));
-        assert_eq!((p.labels[1].to.as_str(), p.labels[1].new, p.labels[1].color), ("Mine", true, 0x112233));
+        assert_eq!(
+            (p.labels[1].to.as_str(), p.labels[1].new, p.labels[1].color),
+            ("Mine", true, 0x112233)
+        );
         // An export's lines are in name order.
         assert_eq!(Path::new(&p.items[0].path), dir.join("a.txt"));
-        assert_eq!((p.items[0].at.clone(), p.items[0].gets.label.as_deref()), (At::Here, Some("Mine")));
-        assert_eq!((p.items[1].at.clone(), p.items[1].gets.label.as_deref()), (At::Missing, Some("Unlisted")));
-        assert_eq!((p.items[2].at.clone(), p.items[2].gets.label.as_deref()), (At::Here, Some("Red")));
+        assert_eq!(
+            (p.items[0].at.clone(), p.items[0].gets.label.as_deref()),
+            (At::Here, Some("Mine"))
+        );
+        assert_eq!(
+            (p.items[1].at.clone(), p.items[1].gets.label.as_deref()),
+            (At::Missing, Some("Unlisted"))
+        );
+        assert_eq!(
+            (p.items[2].at.clone(), p.items[2].gets.label.as_deref()),
+            (At::Here, Some("Red"))
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -881,7 +1112,14 @@ mod tests {
     fn extra_columns_come_in_only_when_asked_for() {
         let dir = folder();
         let file = put(&dir, "t.dat", &fixture("v5-storage0-bom-crlf.dat"));
-        let p = plan_of(&file, ImportOptions { extras: true, ..defaults() }).unwrap();
+        let p = plan_of(
+            &file,
+            ImportOptions {
+                extras: true,
+                ..defaults()
+            },
+        )
+        .unwrap();
         let review = by_path(&p, "review.docx");
         assert_eq!(review.gets.tags, ["Status: In review", "Stars: 4", "Reviewed"]);
         assert_eq!(review.gets.comment.as_deref(), Some("Due: 2026-11-30"));
@@ -904,9 +1142,15 @@ mod tests {
             ("one byte", vec![b'X']),
             ("cut line", format!("{head}C:\\a|1|t|c\nC:\\b|9").into_bytes()),
             ("bars", format!("{head}{bars}\nC:\\a|1{bars}\n").into_bytes()),
-            ("huge label number", format!("{head}C:\\a|4294967295|t|c\nC:\\b|99999999999999999999|t|c\n").into_bytes()),
+            (
+                "huge label number",
+                format!("{head}C:\\a|4294967295|t|c\nC:\\b|99999999999999999999|t|c\n").into_bytes(),
+            ),
             ("nul in a path", format!("{head}C:\\a\0b|1||\n").into_bytes()),
-            ("long path", format!("{head}C:\\{}|1||\n", "a".repeat(100_000)).into_bytes()),
+            (
+                "long path",
+                format!("{head}C:\\{}|1||\n", "a".repeat(100_000)).into_bytes(),
+            ),
             ("garbage", (0..=255u8).cycle().take(5000).collect()),
         ];
         for (what, bytes) in cases {
@@ -936,7 +1180,9 @@ mod tests {
             }
             !root.starts_with("\\\\down")
         });
-        let roots: Vec<String> = ["C:\\", "\\\\slow\\share\\", "\\\\down\\share\\", "D:\\"].map(String::from).to_vec();
+        let roots: Vec<String> = ["C:\\", "\\\\slow\\share\\", "\\\\down\\share\\", "D:\\"]
+            .map(String::from)
+            .to_vec();
         let started = Instant::now();
         let up = roots_up(&roots, check, Duration::from_millis(300));
         assert!(started.elapsed() < Duration::from_secs(2), "{:?}", started.elapsed());
@@ -947,7 +1193,10 @@ mod tests {
     fn a_path_names_its_drive_or_its_servers_share() {
         assert_eq!(root_of("c:\\a\\b").as_deref(), Some("C:\\"));
         assert_eq!(root_of("\\\\?\\D:\\x").as_deref(), Some("D:\\"));
-        assert_eq!(root_of("\\\\nas\\media\\films\\a.mkv").as_deref(), Some("\\\\nas\\media\\"));
+        assert_eq!(
+            root_of("\\\\nas\\media\\films\\a.mkv").as_deref(),
+            Some("\\\\nas\\media\\")
+        );
         for no in ["relative\\x", "\\\\nas", "", "C", "..\\x"] {
             assert_eq!(root_of(no), None, "{no:?}");
         }
@@ -958,13 +1207,18 @@ mod tests {
     #[ignore]
     fn ten_thousand_lines_over_ten_thousand_files_cost() {
         let dir = folder();
-        let mut body = String::from("XYplorer File Tags v5\r\n\r\nLabels:\r\nRed|000000|FC7268;Blue|000000|5DA4FE\r\n\r\nExtra Tags:\r\n\r\nStorage: 0\r\n\r\nData:\r\n");
+        let mut body = String::from(
+            "XYplorer File Tags v5\r\n\r\nLabels:\r\nRed|000000|FC7268;Blue|000000|5DA4FE\r\n\r\nExtra Tags:\r\n\r\nStorage: 0\r\n\r\nData:\r\n",
+        );
         for i in 0..10_000 {
             let path = dir.join("files").join(format!("f{i}.txt"));
             put(&dir, &format!("files/f{i}.txt"), b"x");
             body += &format!("{}|{}|tag{}, shared|comment {i}\r\n", text(&path), 1 + i % 2, i % 7);
         }
-        let bytes: Vec<u8> = [0xFF, 0xFE].into_iter().chain(body.encode_utf16().flat_map(u16::to_le_bytes)).collect();
+        let bytes: Vec<u8> = [0xFF, 0xFE]
+            .into_iter()
+            .chain(body.encode_utf16().flat_map(u16::to_le_bytes))
+            .collect();
         let file = put(&dir, "tag.dat", &bytes);
         let started = Instant::now();
         let read = xyplorer::read(&std::fs::read(&file).unwrap()).unwrap();
@@ -972,7 +1226,10 @@ mod tests {
         let started = Instant::now();
         let p = plan_of(&file, defaults()).unwrap();
         let planning = started.elapsed().as_secs_f64() * 1000.0;
-        println!("{} lines: reading {reading:.1} ms; the whole plan (reading, finding each, what each has) {planning:.1} ms", read.items.len());
+        println!(
+            "{} lines: reading {reading:.1} ms; the whole plan (reading, finding each, what each has) {planning:.1} ms",
+            read.items.len()
+        );
         assert_eq!(p.items.iter().filter(|i| i.at == At::Here).count(), 10_000);
         let _ = std::fs::remove_dir_all(&dir);
     }

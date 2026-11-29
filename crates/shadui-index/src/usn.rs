@@ -2,7 +2,7 @@
 //! of them touched. The index doesn't replay what the records say happened: it rereads each touched
 //! record as it is now, which gives the same result however often or late a change is seen.
 
-use crate::tree::{split_ref, FIRST_USER_RECORD, ROOT};
+use crate::tree::{FIRST_USER_RECORD, ROOT, split_ref};
 
 pub const REASON_FILE_CREATE: u32 = 0x0000_0100;
 pub const REASON_FILE_DELETE: u32 = 0x0000_0200;
@@ -12,7 +12,8 @@ pub const REASON_HARD_LINK_CHANGE: u32 = 0x0001_0000;
 pub const REASON_CLOSE: u32 = 0x8000_0000;
 
 /// Changes that add or remove a name in a folder, and so change the folder too.
-const NAME_CHANGES: u32 = REASON_FILE_CREATE | REASON_FILE_DELETE | REASON_RENAME_OLD_NAME | REASON_RENAME_NEW_NAME | REASON_HARD_LINK_CHANGE;
+const NAME_CHANGES: u32 =
+    REASON_FILE_CREATE | REASON_FILE_DELETE | REASON_RENAME_OLD_NAME | REASON_RENAME_NEW_NAME | REASON_HARD_LINK_CHANGE;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct UsnRecord {
@@ -48,7 +49,13 @@ fn parse_record(r: &[u8]) -> Option<UsnRecord> {
         _ => return None,
     };
     let (len, offset) = (u16_at(r, rest + 32)? as usize, u16_at(r, rest + 34)? as usize);
-    let units: Vec<u16> = r.get(offset..offset + len)?.as_chunks::<2>().0.iter().map(|c| u16::from_le_bytes(*c)).collect();
+    let units: Vec<u16> = r
+        .get(offset..offset + len)?
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|c| u16::from_le_bytes(*c))
+        .collect();
     Some(UsnRecord {
         usn: u64_at(r, rest)? as i64,
         time: u64_at(r, rest + 8)? as i64,
@@ -130,8 +137,20 @@ mod tests {
     #[test]
     fn parses_a_page_and_lists_touched_records() {
         let mut page = 9000i64.to_le_bytes().to_vec();
-        page.extend(record(100, 200 | 1 << 48, 30 | 1 << 48, REASON_FILE_CREATE, "new folder"));
-        page.extend(record(110, 201 | 1 << 48, 200 | 1 << 48, REASON_FILE_CREATE | REASON_CLOSE, "notes.txt"));
+        page.extend(record(
+            100,
+            200 | 1 << 48,
+            30 | 1 << 48,
+            REASON_FILE_CREATE,
+            "new folder",
+        ));
+        page.extend(record(
+            110,
+            201 | 1 << 48,
+            200 | 1 << 48,
+            REASON_FILE_CREATE | REASON_CLOSE,
+            "notes.txt",
+        ));
         page.extend(record(120, 201 | 1 << 48, 200 | 1 << 48, 0x2, "notes.txt")); // data extended
         page.extend(record(130, 7, 5, 0x2, "$Bitmap")); // NTFS metadata
         page.extend(record(140, 202 | 3 << 48, 31, REASON_RENAME_OLD_NAME, "été.txt"));
@@ -139,7 +158,10 @@ mod tests {
         let (next, records) = parse_page(&page).unwrap();
         assert_eq!(next, 9000);
         assert_eq!(records.len(), 5);
-        assert_eq!((records[1].usn, records[1].file, records[1].name.as_str()), (110, 201 | 1 << 48, "notes.txt"));
+        assert_eq!(
+            (records[1].usn, records[1].file, records[1].name.as_str()),
+            (110, 201 | 1 << 48, "notes.txt")
+        );
         assert_eq!((records[0].attrs, records[1].attrs), (0x10, 0x20));
         assert_eq!(records[4].name, "été.txt");
         assert_eq!(touched(&records, None), [200, 30, 201, 202, 31]);

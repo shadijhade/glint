@@ -549,9 +549,11 @@ mod tests {
         let mut wire = Vec::new();
         write_request(&mut wire, &request).unwrap();
         assert_eq!(read_request(&mut wire.as_slice()).unwrap(), request);
-        assert!(serde_json::to_string(&Request::Status)
-            .unwrap()
-            .contains(r#""op":"status""#));
+        assert!(
+            serde_json::to_string(&Request::Status)
+                .unwrap()
+                .contains(r#""op":"status""#)
+        );
         assert_eq!(serde_json::to_string(&Request::Claim).unwrap(), r#"{"op":"claim"}"#);
         let update = Request::Update {
             signature: "c2ln".into(),
@@ -573,9 +575,11 @@ mod tests {
         );
         // Without close matches asked for, a request is as a service from before them reads it; with
         // them, an older service reads it too (it ignores what it doesn't know).
-        assert!(serde_json::to_string(&request)
-            .unwrap()
-            .ends_with(r#""maxResults":50000}"#));
+        assert!(
+            serde_json::to_string(&request)
+                .unwrap()
+                .ends_with(r#""maxResults":50000}"#)
+        );
         let Request::Search(search) = &request else {
             unreachable!()
         };
@@ -588,9 +592,11 @@ mod tests {
             ..search.clone()
         });
         assert!(serde_json::to_string(&ranked).unwrap().contains(r#""rank":true"#));
-        assert!(serde_json::to_string(&fuzzy)
-            .unwrap()
-            .ends_with(r#""maxResults":50000,"fuzzy":true}"#));
+        assert!(
+            serde_json::to_string(&fuzzy)
+                .unwrap()
+                .ends_with(r#""maxResults":50000,"fuzzy":true}"#)
+        );
         let newer = r#"{"op":"search","query":"a","roots":[],"hidden":false,"exclude":[],"maxResults":null,"fuzzy":true,"fromLater":1}"#;
         assert!(
             matches!(
@@ -671,9 +677,11 @@ mod tests {
         write_request(&mut wire, &request).unwrap();
         assert_eq!(read_request(&mut wire.as_slice()).unwrap(), request);
         // As a service from before growth reads it, with `since` or without.
-        assert!(serde_json::to_string(&request)
-            .unwrap()
-            .ends_with(r#""op":"usage","path":"C:\\","depth":4,"maxItems":20000}"#));
+        assert!(
+            serde_json::to_string(&request)
+                .unwrap()
+                .ends_with(r#""op":"usage","path":"C:\\","depth":4,"maxItems":20000}"#)
+        );
         let asked = Request::Usage(UsageRequest {
             path: r"C:\".into(),
             depth: 4,
@@ -892,8 +900,20 @@ mod tests {
 
     #[test]
     fn a_hit_says_how_it_was_found_in_its_first_byte_beside_its_dir_bit() {
-        let hit = |dir, by| Hit { path: "C:\\a".into(), dir, size: 7, modified: 9, attrs: 0x20, by };
-        let hits = [hit(false, HIT_BY_COMMENT), hit(true, HIT_BY_TAG), hit(false, HIT_BY_COMMENT | HIT_BY_TAG), hit(true, 0)];
+        let hit = |dir, by| Hit {
+            path: "C:\\a".into(),
+            dir,
+            size: 7,
+            modified: 9,
+            attrs: 0x20,
+            by,
+        };
+        let hits = [
+            hit(false, HIT_BY_COMMENT),
+            hit(true, HIT_BY_TAG),
+            hit(false, HIT_BY_COMMENT | HIT_BY_TAG),
+            hit(true, 0),
+        ];
         let mut bytes = Vec::new();
         hits.iter().for_each(|h| encode_hit(&mut bytes, h));
         assert_eq!(decode_hits(&bytes).unwrap(), hits);

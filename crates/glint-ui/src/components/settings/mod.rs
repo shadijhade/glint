@@ -37,9 +37,9 @@ mod backend;
 pub mod clouds;
 mod general;
 pub mod instant;
+pub mod integration;
 /// The labels and the marks' two rows.
 mod labels;
-pub mod integration;
 mod overview;
 pub mod pages;
 pub mod pattern;
@@ -337,7 +337,8 @@ impl SettingsView {
     fn sync_inputs(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let now = state::settings(cx).editor_path.clone();
         if self.editor_path.read(cx).value().as_ref() != now.as_str() {
-            self.editor_path.update(cx, |input, cx| input.set_value(now, window, cx));
+            self.editor_path
+                .update(cx, |input, cx| input.set_value(now, window, cx));
         }
     }
 
@@ -416,7 +417,10 @@ impl SettingsView {
 
     /// Every section of every page, in the side list's order.
     pub fn all_sections() -> Vec<&'static str> {
-        Page::ALL.iter().flat_map(|page| page.sections().iter().copied()).collect()
+        Page::ALL
+            .iter()
+            .flat_map(|page| page.sections().iter().copied())
+            .collect()
     }
 
     /// Shows `page` from its top; a search under way is put away.
@@ -530,7 +534,9 @@ impl SettingsView {
         }
         let max = self.scroll.max_offset().y;
         let mut offset = self.scroll.offset();
-        offset.y = (offset.y - (row.top() - body.top() - body.size.height / 3.)).max(-max).min(px(0.));
+        offset.y = (offset.y - (row.top() - body.top() - body.size.height / 3.))
+            .max(-max)
+            .min(px(0.));
         self.scroll.set_offset(offset);
         cx.notify();
     }
@@ -540,18 +546,20 @@ impl SettingsView {
         let rtl = crate::i18n::is_rtl();
         let searching = !self.search.read(cx).value().is_empty();
         let updates = self.tools.read(cx).counts().updates;
-        let mut items: Vec<AnyElement> = vec![div()
-            .id("settings-search")
-            .flex_none()
-            .pb(space(2.))
-            .child(
-                Input::new(&self.search)
-                    .small()
-                    .prefix(icon(IconName::Search).size_3p5().text_color(t.muted_foreground))
-                    .cleanable(true)
-                    .aria_label(t!("Search settings")),
-            )
-            .into_any_element()];
+        let mut items: Vec<AnyElement> = vec![
+            div()
+                .id("settings-search")
+                .flex_none()
+                .pb(space(2.))
+                .child(
+                    Input::new(&self.search)
+                        .small()
+                        .prefix(icon(IconName::Search).size_3p5().text_color(t.muted_foreground))
+                        .cleanable(true)
+                        .aria_label(t!("Search settings")),
+                )
+                .into_any_element(),
+        ];
         let mut last_group = None;
         for page in Page::ALL {
             let group = page.group();
@@ -682,16 +690,18 @@ impl SettingsView {
     fn results(&self, query: &str, t: &theme::Tokens, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let found = pages::find(query);
         if found.is_empty() {
-            return vec![div()
-                .id("settings-nothing-found")
-                .role(Role::Status)
-                .aria_label(t!("No setting matches “{words}”", words = query))
-                .test_support()
-                .py(space(10.))
-                .text_center()
-                .text_color(t.muted_foreground)
-                .child(t!("No setting matches “{words}”", words = query))
-                .into_any_element()];
+            return vec![
+                div()
+                    .id("settings-nothing-found")
+                    .role(Role::Status)
+                    .aria_label(t!("No setting matches “{words}”", words = query))
+                    .test_support()
+                    .py(space(10.))
+                    .text_center()
+                    .text_color(t.muted_foreground)
+                    .child(t!("No setting matches “{words}”", words = query))
+                    .into_any_element(),
+            ];
         }
         let rows: Vec<AnyElement> = found
             .into_iter()
@@ -701,7 +711,11 @@ impl SettingsView {
                 row_start()
                     .id(widgets::id(&["settings-found", &i.to_string()]))
                     .role(Role::Button)
-                    .aria_label(SharedString::from(format!("{} › {}", entry.page.name(), crate::i18n::translate(entry.label))))
+                    .aria_label(SharedString::from(format!(
+                        "{} › {}",
+                        entry.page.name(),
+                        crate::i18n::translate(entry.label)
+                    )))
                     .test_support()
                     .tab_index(0)
                     .w_full()
@@ -719,7 +733,11 @@ impl SettingsView {
                         col()
                             .flex_1()
                             .min_w_0()
-                            .child(div().text_size(theme::size::SM).child(crate::i18n::translate(entry.label)))
+                            .child(
+                                div()
+                                    .text_size(theme::size::SM)
+                                    .child(crate::i18n::translate(entry.label)),
+                            )
                             .child(
                                 div()
                                     .text_size(theme::size::XS)
@@ -727,7 +745,12 @@ impl SettingsView {
                                     .child(entry.page.name()),
                             ),
                     )
-                    .child(icon(IconName::ChevronRight).size_4().flex_none().text_color(t.muted_foreground))
+                    .child(
+                        icon(IconName::ChevronRight)
+                            .size_4()
+                            .flex_none()
+                            .text_color(t.muted_foreground),
+                    )
                     .into_any_element()
             })
             .collect();
@@ -875,12 +898,13 @@ pub fn open_with(
     section: Option<&str>,
 ) -> Entity<SettingsView> {
     if let Some(open) = cx.try_global::<Open>().and_then(|open| open.0.upgrade())
-        && window.has_active_dialog(cx) {
-            if let Some(section) = section {
-                open.update(cx, |view, cx| view.scroll_to(section, cx));
-            }
-            return open;
+        && window.has_active_dialog(cx)
+    {
+        if let Some(section) = section {
+            open.update(cx, |view, cx| view.scroll_to(section, cx));
         }
+        return open;
+    }
     let view = cx.new(|cx| SettingsView::new(backend, store, section, window, cx));
     cx.set_global(Open(view.downgrade()));
     // 54 rem wide, but never wider than 92% of the window (`w-[min(92vw,54rem)]`).
@@ -893,7 +917,7 @@ pub fn open_with(
 
 #[cfg(test)]
 mod quick_taken_tests {
-    use super::tests::{open_settings, Fake};
+    use super::tests::{Fake, open_settings};
     use super::*;
     use crate::testing;
     use gpui_kit::TestAppContext;

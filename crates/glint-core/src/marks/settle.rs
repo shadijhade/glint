@@ -62,7 +62,10 @@ fn load(file: &Path) -> Marker {
         .ok()
         .and_then(|t| serde_json::from_str::<Marker>(&t).ok())
         .filter(|m| m.version == VERSION)
-        .unwrap_or(Marker { version: VERSION, drives: BTreeMap::new() })
+        .unwrap_or(Marker {
+            version: VERSION,
+            drives: BTreeMap::new(),
+        })
 }
 
 /// The marker is only a hint that saves work: a write that fails costs a second look at some files.
@@ -86,14 +89,22 @@ struct Seam<'a> {
 /// of its own. `stop` is asked between batches.
 pub fn run(stop: &dyn Fn() -> bool) {
     let Some(data) = crate::tools::data_dir() else { return };
-    let seam = Seam { drives: &index_drives, list: &index_list, set: &super::set_many };
+    let seam = Seam {
+        drives: &index_drives,
+        list: &index_list,
+        set: &super::set_many,
+    };
     run_with(&seam, &super::labels(), &data.join("marks-settled.json"), stop);
 }
 
 /// The names a 0.16 color tag may have: the default seven, and this PC's labels' names and old names.
 fn names(labels: &[Label]) -> Vec<String> {
     let mut found: Vec<String> = Vec::new();
-    for name in default_labels().iter().chain(labels).flat_map(|l| std::iter::once(&l.name).chain(&l.was)) {
+    for name in default_labels()
+        .iter()
+        .chain(labels)
+        .flat_map(|l| std::iter::once(&l.name).chain(&l.was))
+    {
         // A name the filter couldn't carry whole would match something else.
         let plain = !name.is_empty() && !name.contains(|c: char| c.is_whitespace() || c == ';' || c == '"');
         if plain && !found.iter().any(|f| f.to_lowercase() == name.to_lowercase()) {
@@ -111,7 +122,9 @@ fn run_with(seam: &Seam, labels: &[Label], file: &Path, stop: &dyn Fn() -> bool)
         if marker.drives.get(&drive).is_some_and(|d| d.done) {
             continue;
         }
-        let Some(mut paths) = (seam.list)(&drive, &names) else { continue };
+        let Some(mut paths) = (seam.list)(&drive, &names) else {
+            continue;
+        };
         paths.sort_by_cached_key(|p| p.to_lowercase());
         let last = marker.drives.get(&drive).map(|d| d.last.clone()).unwrap_or_default();
         paths.retain(|p| p.to_lowercase() > last);
@@ -122,7 +135,10 @@ fn run_with(seam: &Seam, labels: &[Label], file: &Path, stop: &dyn Fn() -> bool)
             // No change but the one every write makes: `work` settles what it writes and writes nothing already
             // settled (a file with a label keeps it, so most need nothing). Each file is read as it is written,
             // so a mark set meanwhile is never put back.
-            let nothing = || Change::Tags { add: Vec::new(), remove: Vec::new() };
+            let nothing = || Change::Tags {
+                add: Vec::new(),
+                remove: Vec::new(),
+            };
             (seam.set)(batch.iter().map(|p| (p.clone(), nothing())).collect());
             let done = marker.drives.entry(drive.clone()).or_default();
             done.last = batch.last().map(|p| p.to_lowercase()).unwrap_or_default();
@@ -140,7 +156,14 @@ fn index_drives() -> Option<Vec<String>> {
         return None;
     }
     let status = shadui_index::client::status().ok()?;
-    Some(status.volumes.into_iter().filter(|v| v.state == "ready").map(|v| v.volume).collect())
+    Some(
+        status
+            .volumes
+            .into_iter()
+            .filter(|v| v.state == "ready")
+            .map(|v| v.volume)
+            .collect(),
+    )
 }
 
 /// What the index lists on `drive` tagged with one of `names`. None when it didn't answer for the drive.
@@ -185,7 +208,7 @@ fn index_list(_: &str, _: &[String]) -> Option<Vec<String>> {
 
 #[cfg(test)]
 mod tests {
-    use super::super::{caps, ledger::Ledger, read_all, work_with, Marks, World};
+    use super::super::{Marks, World, caps, ledger::Ledger, read_all, work_with};
     use super::*;
     use std::cell::{Cell, RefCell};
     use std::path::PathBuf;
@@ -199,7 +222,11 @@ mod tests {
     }
 
     fn marks(label: Option<&str>, tags: &[&str]) -> Marks {
-        Marks { label: label.map(String::from), tags: tags.iter().map(|t| t.to_string()).collect(), comment: None }
+        Marks {
+            label: label.map(String::from),
+            tags: tags.iter().map(|t| t.to_string()).collect(),
+            comment: None,
+        }
     }
 
     /// Files in `dir` written as 0.16 wrote them: tagged Red (and one tagged Red with a label already, one with
@@ -219,9 +246,16 @@ mod tests {
     fn the_batches_settle_each_once_write_nothing_for_a_file_that_needs_nothing_stop_when_told_and_never_run_twice() {
         let dir = folder("batches");
         let l = Mutex::new(Ledger::open(Some(dir.join("marks.jsonl"))));
-        let w = World { streams: &caps::has_streams, ledger: &l, empty: None, now: 1_000 };
+        let w = World {
+            streams: &caps::has_streams,
+            ledger: &l,
+            empty: None,
+            now: 1_000,
+        };
         let labels = default_labels();
-        let mut how: Vec<(String, Marks)> = (0..450).map(|i| (format!("red-{i:03}.txt"), marks(None, &["Red", "work"]))).collect();
+        let mut how: Vec<(String, Marks)> = (0..450)
+            .map(|i| (format!("red-{i:03}.txt"), marks(None, &["Red", "work"])))
+            .collect();
         how.push(("labeled.txt".into(), marks(Some("Blue"), &["Red"])));
         how.push(("plain.txt".into(), marks(None, &["work"])));
         let how: Vec<(&str, Marks)> = how.iter().map(|(n, m)| (n.as_str(), m.clone())).collect();
@@ -238,10 +272,18 @@ mod tests {
         // How many files each batch wrote.
         let set = |items: Vec<(String, Change)>| {
             let out = work_with(items, &w, &labels);
-            sets.borrow_mut().push(out.iter().filter(|o| o.after.as_ref().is_ok_and(|(m, _)| *m != o.before)).count());
+            sets.borrow_mut().push(
+                out.iter()
+                    .filter(|o| o.after.as_ref().is_ok_and(|(m, _)| *m != o.before))
+                    .count(),
+            );
             out
         };
-        let seam = Seam { drives: &drives, list: &list, set: &set };
+        let seam = Seam {
+            drives: &drives,
+            list: &list,
+            set: &set,
+        };
 
         // Told to stop after the first batch: it has done 200 files and the marker says where.
         let asked = Cell::new(0);
@@ -278,10 +320,28 @@ mod tests {
         };
         let none_drives = || None;
         let list = |_: &str, _: &[String]| Some(Vec::new());
-        run_with(&Seam { drives: &none_drives, list: &list, set: &set }, &default_labels(), &marker, &|| false);
+        run_with(
+            &Seam {
+                drives: &none_drives,
+                list: &list,
+                set: &set,
+            },
+            &default_labels(),
+            &marker,
+            &|| false,
+        );
         let one = || Some(vec!["D:".to_string()]);
         let no_answer = |_: &str, _: &[String]| None;
-        run_with(&Seam { drives: &one, list: &no_answer, set: &set }, &default_labels(), &marker, &|| false);
+        run_with(
+            &Seam {
+                drives: &one,
+                list: &no_answer,
+                set: &set,
+            },
+            &default_labels(),
+            &marker,
+            &|| false,
+        );
         assert!(!touched.get() && !marker.exists());
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -290,13 +350,30 @@ mod tests {
     fn a_settled_file_keeps_its_dates_and_its_tags_stream_is_the_old_format_without_the_color() {
         let dir = folder("dates");
         let l = Mutex::new(Ledger::open(Some(dir.join("marks.jsonl"))));
-        let w = World { streams: &caps::has_streams, ledger: &l, empty: None, now: 1_000 };
+        let w = World {
+            streams: &caps::has_streams,
+            ledger: &l,
+            empty: None,
+            now: 1_000,
+        };
         let paths = make(&dir, &w, &[("a.txt", marks(None, &["Red", "work"]))]);
         let modified = std::fs::metadata(&paths[0]).unwrap().modified().unwrap();
         std::thread::sleep(std::time::Duration::from_millis(30));
-        let (drives, list) = (|| Some(vec!["C:".to_string()]), |_: &str, _: &[String]| Some(paths.clone()));
+        let (drives, list) = (
+            || Some(vec!["C:".to_string()]),
+            |_: &str, _: &[String]| Some(paths.clone()),
+        );
         let set = |i: Vec<(String, Change)>| work_with(i, &w, &default_labels());
-        run_with(&Seam { drives: &drives, list: &list, set: &set }, &default_labels(), &dir.join("m.json"), &|| false);
+        run_with(
+            &Seam {
+                drives: &drives,
+                list: &list,
+                set: &set,
+            },
+            &default_labels(),
+            &dir.join("m.json"),
+            &|| false,
+        );
         assert_eq!(std::fs::metadata(&paths[0]).unwrap().modified().unwrap(), modified);
         assert_eq!(std::fs::read(&paths[0]).unwrap(), b"hello");
         assert_eq!(read_all(&paths, &w), vec![marks(Some("Red"), &["work"])]);

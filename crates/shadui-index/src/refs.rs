@@ -8,21 +8,22 @@
 //! A file read since a change gets its size and date from the file itself (opened by its id), and its
 //! name and folder from the journal's latest record of it.
 
-use crate::tree::{make_ref, Builder, RecordState, Tree, FIRST_USER_RECORD, ROOT};
-use crate::win::{os_error, wide, Handle};
+use crate::tree::{Builder, FIRST_USER_RECORD, ROOT, RecordState, Tree, make_ref};
+use crate::win::{Handle, os_error, wide};
 use std::collections::{HashMap, VecDeque};
 use std::fs;
 use std::io::{self, Read, Write};
 use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{mpsc, Condvar, Mutex};
-use windows::core::PCWSTR;
+use std::sync::{Condvar, Mutex, mpsc};
 use windows::Win32::Foundation::{ERROR_NO_MORE_FILES, HANDLE};
 use windows::Win32::Storage::FileSystem::{
-    CreateFileW, FileBasicInfo, FileIdExtdDirectoryInfo, FileIdExtdDirectoryRestartInfo, FileIdInfo, FileNameInfo, FileStandardInfo, GetFileInformationByHandleEx,
-    OpenFileById, ExtendedFileIdType, FILE_BASIC_INFO, FILE_FLAG_BACKUP_SEMANTICS, FILE_ID_128, FILE_ID_DESCRIPTOR, FILE_ID_DESCRIPTOR_0, FILE_ID_INFO,
-    FILE_LIST_DIRECTORY, FILE_READ_ATTRIBUTES, FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE, FILE_STANDARD_INFO, OPEN_EXISTING, SYNCHRONIZE,
+    CreateFileW, ExtendedFileIdType, FILE_BASIC_INFO, FILE_FLAG_BACKUP_SEMANTICS, FILE_ID_128, FILE_ID_DESCRIPTOR,
+    FILE_ID_DESCRIPTOR_0, FILE_ID_INFO, FILE_LIST_DIRECTORY, FILE_READ_ATTRIBUTES, FILE_SHARE_DELETE, FILE_SHARE_READ,
+    FILE_SHARE_WRITE, FILE_STANDARD_INFO, FileBasicInfo, FileIdExtdDirectoryInfo, FileIdExtdDirectoryRestartInfo,
+    FileIdInfo, FileNameInfo, FileStandardInfo, GetFileInformationByHandleEx, OPEN_EXISTING, OpenFileById, SYNCHRONIZE,
 };
+use windows::core::PCWSTR;
 
 const FILE_ATTRIBUTE_DIRECTORY: u32 = 0x10;
 const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x400;
@@ -43,7 +44,10 @@ pub struct Ids {
 
 impl Ids {
     fn with_root(root: u128) -> Ids {
-        Ids { root, ..Default::default() }
+        Ids {
+            root,
+            ..Default::default()
+        }
     }
 
     /// The record number for `id`, given one if it has none yet.
@@ -113,7 +117,10 @@ fn file_id(id: &FILE_ID_128) -> u128 {
 
 /// SeBackupPrivilege, which the service holds, switched on: folders open whoever they belong to.
 fn enable_backup_privilege() {
-    use windows::Win32::Security::{AdjustTokenPrivileges, LookupPrivilegeValueW, SE_PRIVILEGE_ENABLED, TOKEN_ADJUST_PRIVILEGES, TOKEN_PRIVILEGES, TOKEN_QUERY};
+    use windows::Win32::Security::{
+        AdjustTokenPrivileges, LookupPrivilegeValueW, SE_PRIVILEGE_ENABLED, TOKEN_ADJUST_PRIVILEGES, TOKEN_PRIVILEGES,
+        TOKEN_QUERY,
+    };
     use windows::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
     unsafe {
         let mut token = HANDLE::default();
@@ -121,9 +128,18 @@ fn enable_backup_privilege() {
             return;
         }
         let token = Handle(token);
-        let mut privileges = TOKEN_PRIVILEGES { PrivilegeCount: 1, ..Default::default() };
+        let mut privileges = TOKEN_PRIVILEGES {
+            PrivilegeCount: 1,
+            ..Default::default()
+        };
         let name = wide("SeBackupPrivilege");
-        if LookupPrivilegeValueW(PCWSTR::null(), PCWSTR(name.as_ptr()), &mut privileges.Privileges[0].Luid).is_ok() {
+        if LookupPrivilegeValueW(
+            PCWSTR::null(),
+            PCWSTR(name.as_ptr()),
+            &mut privileges.Privileges[0].Luid,
+        )
+        .is_ok()
+        {
             privileges.Privileges[0].Attributes = SE_PRIVILEGE_ENABLED;
             let _ = AdjustTokenPrivileges(token.0, false, Some(&privileges), 0, None, None);
         }
@@ -164,7 +180,8 @@ fn list(path: &str, parent: u128, out: &mut Vec<Found>, subfolders: &mut Vec<(St
     let mut class = FileIdExtdDirectoryRestartInfo;
     loop {
         let bytes = buf.len() * 8;
-        if let Err(e) = unsafe { GetFileInformationByHandleEx(handle.0, class, buf.as_mut_ptr().cast(), bytes as u32) } {
+        if let Err(e) = unsafe { GetFileInformationByHandleEx(handle.0, class, buf.as_mut_ptr().cast(), bytes as u32) }
+        {
             if e.code() == ERROR_NO_MORE_FILES.to_hresult() {
                 return Ok(());
             }
@@ -177,7 +194,12 @@ fn list(path: &str, parent: u128, out: &mut Vec<Found>, subfolders: &mut Vec<(St
             let entry = &raw[at..];
             let next = u32::from_le_bytes(entry[0..4].try_into().unwrap()) as usize;
             let name_len = u32::from_le_bytes(entry[60..64].try_into().unwrap()) as usize;
-            let units: Vec<u16> = entry[88..88 + name_len].as_chunks::<2>().0.iter().map(|c| u16::from_le_bytes(*c)).collect();
+            let units: Vec<u16> = entry[88..88 + name_len]
+                .as_chunks::<2>()
+                .0
+                .iter()
+                .map(|c| u16::from_le_bytes(*c))
+                .collect();
             let name = String::from_utf16_lossy(&units);
             if name != "." && name != ".." {
                 let attrs = u32::from_le_bytes(entry[56..60].try_into().unwrap());
@@ -190,7 +212,11 @@ fn list(path: &str, parent: u128, out: &mut Vec<Found>, subfolders: &mut Vec<(St
                     parent,
                     id,
                     attrs,
-                    size: if dir { 0 } else { i64::from_le_bytes(entry[40..48].try_into().unwrap()).max(0) as u64 },
+                    size: if dir {
+                        0
+                    } else {
+                        i64::from_le_bytes(entry[40..48].try_into().unwrap()).max(0) as u64
+                    },
                     modified: i64::from_le_bytes(entry[24..32].try_into().unwrap()),
                     name,
                 });
@@ -211,7 +237,15 @@ pub fn scan(letter: char, progress: &(dyn Fn(u64, u64) -> bool + Sync)) -> io::R
     let root = {
         let handle = open_dir(&root_path)?;
         let mut info = FILE_ID_INFO::default();
-        unsafe { GetFileInformationByHandleEx(handle.0, FileIdInfo, (&mut info as *mut FILE_ID_INFO).cast(), size_of::<FILE_ID_INFO>() as u32) }.map_err(os_error)?;
+        unsafe {
+            GetFileInformationByHandleEx(
+                handle.0,
+                FileIdInfo,
+                (&mut info as *mut FILE_ID_INFO).cast(),
+                size_of::<FILE_ID_INFO>() as u32,
+            )
+        }
+        .map_err(os_error)?;
         file_id(&info.FileId)
     };
     // Folders wait in one queue for the threads; each sends what it found to the collector here.
@@ -220,7 +254,11 @@ pub fn scan(letter: char, progress: &(dyn Fn(u64, u64) -> bool + Sync)) -> io::R
         busy: usize,
         stopped: bool,
     }
-    let queue = Mutex::new(Queue { folders: VecDeque::from([(root_path, root)]), busy: 0, stopped: false });
+    let queue = Mutex::new(Queue {
+        folders: VecDeque::from([(root_path, root)]),
+        busy: 0,
+        stopped: false,
+    });
     let wake = Condvar::new();
     let found = AtomicU64::new(0);
     let interrupted = std::sync::atomic::AtomicBool::new(false);
@@ -230,34 +268,36 @@ pub fn scan(letter: char, progress: &(dyn Fn(u64, u64) -> bool + Sync)) -> io::R
         let (tx, rx) = mpsc::channel::<Vec<Found>>();
         for _ in 0..threads {
             let (tx, queue, wake, found) = (tx.clone(), &queue, &wake, &found);
-            scope.spawn(move || loop {
-                let (path, id) = {
+            scope.spawn(move || {
+                loop {
+                    let (path, id) = {
+                        let mut q = queue.lock().unwrap();
+                        loop {
+                            if q.stopped {
+                                return;
+                            }
+                            if let Some(next) = q.folders.pop_front() {
+                                q.busy += 1;
+                                break next;
+                            }
+                            if q.busy == 0 {
+                                q.stopped = true;
+                                wake.notify_all();
+                                return;
+                            }
+                            q = wake.wait(q).unwrap();
+                        }
+                    };
+                    let (mut out, mut subfolders) = (Vec::new(), Vec::new());
+                    // A folder that can't be listed (in use, gone since) is left out, as fd leaves it.
+                    let _ = list(&path, id, &mut out, &mut subfolders);
+                    found.fetch_add(out.len() as u64, Ordering::Relaxed);
+                    let _ = tx.send(out);
                     let mut q = queue.lock().unwrap();
-                    loop {
-                        if q.stopped {
-                            return;
-                        }
-                        if let Some(next) = q.folders.pop_front() {
-                            q.busy += 1;
-                            break next;
-                        }
-                        if q.busy == 0 {
-                            q.stopped = true;
-                            wake.notify_all();
-                            return;
-                        }
-                        q = wake.wait(q).unwrap();
-                    }
-                };
-                let (mut out, mut subfolders) = (Vec::new(), Vec::new());
-                // A folder that can't be listed (in use, gone since) is left out, as fd leaves it.
-                let _ = list(&path, id, &mut out, &mut subfolders);
-                found.fetch_add(out.len() as u64, Ordering::Relaxed);
-                let _ = tx.send(out);
-                let mut q = queue.lock().unwrap();
-                q.folders.extend(subfolders);
-                q.busy -= 1;
-                wake.notify_all();
+                    q.folders.extend(subfolders);
+                    q.busy -= 1;
+                    wake.notify_all();
+                }
             });
         }
         drop(tx);
@@ -315,14 +355,25 @@ pub fn translate_page(page: &mut [u8], len: usize, ids: &mut Ids) -> usize {
         let file = u128::from_le_bytes(r[8..24].try_into().unwrap());
         let parent = u128::from_le_bytes(r[24..40].try_into().unwrap());
         let reason = u32_at(56);
-        let (name_len, name_off) = (u16::from_le_bytes(r[72..74].try_into().unwrap()) as usize, u16::from_le_bytes(r[74..76].try_into().unwrap()) as usize);
+        let (name_len, name_off) = (
+            u16::from_le_bytes(r[72..74].try_into().unwrap()) as usize,
+            u16::from_le_bytes(r[74..76].try_into().unwrap()) as usize,
+        );
         let Some(name_bytes) = r.get(name_off..name_off + name_len) else {
             read += rec_len;
             continue;
         };
         let (file_ref, parent_ref) = (ids.reference(file), ids.reference(parent));
-        let (n, parent_n) = (crate::tree::split_ref(file_ref).0 as u32, crate::tree::split_ref(parent_ref).0 as u32);
-        let units: Vec<u16> = name_bytes.as_chunks::<2>().0.iter().map(|c| u16::from_le_bytes(*c)).collect();
+        let (n, parent_n) = (
+            crate::tree::split_ref(file_ref).0 as u32,
+            crate::tree::split_ref(parent_ref).0 as u32,
+        );
+        let units: Vec<u16> = name_bytes
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .map(|c| u16::from_le_bytes(*c))
+            .collect();
         if reason & crate::usn::REASON_FILE_DELETE != 0 {
             ids.names.remove(&n);
         } else if reason & crate::usn::REASON_RENAME_OLD_NAME == 0 {
@@ -353,9 +404,22 @@ pub fn record_state(volume: &Handle, letter: char, ids: &mut Ids, number: u32) -
     let descriptor = FILE_ID_DESCRIPTOR {
         dwSize: size_of::<FILE_ID_DESCRIPTOR>() as u32,
         Type: ExtendedFileIdType,
-        Anonymous: FILE_ID_DESCRIPTOR_0 { ExtendedFileId: FILE_ID_128 { Identifier: id.to_le_bytes() } },
+        Anonymous: FILE_ID_DESCRIPTOR_0 {
+            ExtendedFileId: FILE_ID_128 {
+                Identifier: id.to_le_bytes(),
+            },
+        },
     };
-    let file = match unsafe { OpenFileById(volume.0, &descriptor, FILE_READ_ATTRIBUTES.0, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, None, FILE_FLAG_BACKUP_SEMANTICS) } {
+    let file = match unsafe {
+        OpenFileById(
+            volume.0,
+            &descriptor,
+            FILE_READ_ATTRIBUTES.0,
+            FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+            None,
+            FILE_FLAG_BACKUP_SEMANTICS,
+        )
+    } {
         Ok(handle) => Handle(handle),
         // Deleted (or never there): out of the index.
         Err(e) if matches!(e.code().0 as u32 & 0xFFFF, 2 | 3 | 87 | 1168) => return Ok(None),
@@ -364,15 +428,29 @@ pub fn record_state(volume: &Handle, letter: char, ids: &mut Ids, number: u32) -
     let mut basic = FILE_BASIC_INFO::default();
     let mut standard = FILE_STANDARD_INFO::default();
     unsafe {
-        GetFileInformationByHandleEx(file.0, FileBasicInfo, (&mut basic as *mut FILE_BASIC_INFO).cast(), size_of::<FILE_BASIC_INFO>() as u32).map_err(os_error)?;
-        GetFileInformationByHandleEx(file.0, FileStandardInfo, (&mut standard as *mut FILE_STANDARD_INFO).cast(), size_of::<FILE_STANDARD_INFO>() as u32).map_err(os_error)?;
+        GetFileInformationByHandleEx(
+            file.0,
+            FileBasicInfo,
+            (&mut basic as *mut FILE_BASIC_INFO).cast(),
+            size_of::<FILE_BASIC_INFO>() as u32,
+        )
+        .map_err(os_error)?;
+        GetFileInformationByHandleEx(
+            file.0,
+            FileStandardInfo,
+            (&mut standard as *mut FILE_STANDARD_INFO).cast(),
+            size_of::<FILE_STANDARD_INFO>() as u32,
+        )
+        .map_err(os_error)?;
     }
     let dir = standard.Directory;
     let named = match ids.names.get(&number).cloned() {
         Some(named) => Some(named),
         None => name_from_path(&file, letter, ids),
     };
-    let names = named.map(|(parent, name)| vec![(make_ref(parent, if parent == ROOT { ROOT_SEQ } else { 1 }), name)]).unwrap_or_default();
+    let names = named
+        .map(|(parent, name)| vec![(make_ref(parent, if parent == ROOT { ROOT_SEQ } else { 1 }), name)])
+        .unwrap_or_default();
     Ok(Some(RecordState {
         seq: if number == ROOT { ROOT_SEQ } else { 1 },
         dir,
@@ -387,14 +465,23 @@ pub fn record_state(volume: &Handle, letter: char, ids: &mut Ids, number: u32) -
 /// A file's name and folder from its own path, when the journal didn't say.
 fn name_from_path(file: &Handle, letter: char, ids: &mut Ids) -> Option<(u32, String)> {
     let mut buf = vec![0u32; 2048];
-    unsafe { GetFileInformationByHandleEx(file.0, FileNameInfo, buf.as_mut_ptr().cast(), (buf.len() * 4) as u32) }.ok()?;
+    unsafe { GetFileInformationByHandleEx(file.0, FileNameInfo, buf.as_mut_ptr().cast(), (buf.len() * 4) as u32) }
+        .ok()?;
     let len = buf[0] as usize / 2;
     let units = unsafe { std::slice::from_raw_parts(buf.as_ptr().add(1).cast::<u16>(), len.min(4094)) };
     let path = String::from_utf16_lossy(units);
     let (folder, name) = path.rsplit_once('\\')?;
     let folder = open_dir(&format!(r"\\?\{letter}:{}\", folder)).ok()?;
     let mut info = FILE_ID_INFO::default();
-    unsafe { GetFileInformationByHandleEx(folder.0, FileIdInfo, (&mut info as *mut FILE_ID_INFO).cast(), size_of::<FILE_ID_INFO>() as u32) }.ok()?;
+    unsafe {
+        GetFileInformationByHandleEx(
+            folder.0,
+            FileIdInfo,
+            (&mut info as *mut FILE_ID_INFO).cast(),
+            size_of::<FILE_ID_INFO>() as u32,
+        )
+    }
+    .ok()?;
     Some((ids.number(file_id(&info.FileId)), name.to_string()))
 }
 
@@ -427,21 +514,52 @@ mod tests {
         let file = 0x9999_0000_0000_0000_0000_0000_0000_0002u128;
         let mut page = 777i64.to_le_bytes().to_vec();
         page.extend(v3(10, folder, root, crate::usn::REASON_FILE_CREATE, "src"));
-        page.extend(v3(11, file, folder, crate::usn::REASON_FILE_CREATE | crate::usn::REASON_CLOSE, "main.rs"));
+        page.extend(v3(
+            11,
+            file,
+            folder,
+            crate::usn::REASON_FILE_CREATE | crate::usn::REASON_CLOSE,
+            "main.rs",
+        ));
         page.extend(v3(12, file, folder, crate::usn::REASON_RENAME_OLD_NAME, "main.rs"));
         page.extend(v3(13, file, folder, crate::usn::REASON_RENAME_NEW_NAME, "lib.rs"));
         let len = page.len();
         let new_len = translate_page(&mut page, len, &mut ids);
         let (next, records) = crate::usn::parse_page(&page[..new_len]).unwrap();
         assert_eq!(next, 777);
-        let refs: Vec<_> = records.iter().map(|r| (crate::tree::split_ref(r.file), crate::tree::split_ref(r.parent), r.name.as_str(), r.usn)).collect();
-        assert_eq!(refs, [((16, 1), (ROOT as u64, ROOT_SEQ), "src", 10), ((17, 1), (16, 1), "main.rs", 11), ((17, 1), (16, 1), "main.rs", 12), ((17, 1), (16, 1), "lib.rs", 13)]);
-        assert_eq!(ids.names.get(&17), Some(&(16, "lib.rs".to_string())), "the latest name, not the old one");
+        let refs: Vec<_> = records
+            .iter()
+            .map(|r| {
+                (
+                    crate::tree::split_ref(r.file),
+                    crate::tree::split_ref(r.parent),
+                    r.name.as_str(),
+                    r.usn,
+                )
+            })
+            .collect();
+        assert_eq!(
+            refs,
+            [
+                ((16, 1), (ROOT as u64, ROOT_SEQ), "src", 10),
+                ((17, 1), (16, 1), "main.rs", 11),
+                ((17, 1), (16, 1), "main.rs", 12),
+                ((17, 1), (16, 1), "lib.rs", 13)
+            ]
+        );
+        assert_eq!(
+            ids.names.get(&17),
+            Some(&(16, "lib.rs".to_string())),
+            "the latest name, not the old one"
+        );
         // Saved and read back, the numbers stay.
         let path = std::env::temp_dir().join(format!("glint-refs-ids-{}.ids", std::process::id()));
         ids.save(&path).unwrap();
         let mut back = Ids::load(&path).unwrap();
-        assert_eq!((back.number(folder), back.number(file), back.number(root)), (16, 17, ROOT));
+        assert_eq!(
+            (back.number(folder), back.number(file), back.number(root)),
+            (16, 17, ROOT)
+        );
         let _ = fs::remove_file(&path);
     }
 }

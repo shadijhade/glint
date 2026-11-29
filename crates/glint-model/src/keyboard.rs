@@ -198,11 +198,7 @@ pub fn label_names<'a>(query: &'a str, labels: &[&str]) -> Cow<'a, str> {
         }
     }
     flush(&mut term, &mut out);
-    if changed {
-        Cow::Owned(out)
-    } else {
-        Cow::Borrowed(query)
-    }
+    if changed { Cow::Owned(out) } else { Cow::Borrowed(query) }
 }
 
 /// What `query` means as typed on any keyboard: [`ascii_syntax`], then [`label_names`].

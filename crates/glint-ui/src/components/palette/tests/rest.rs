@@ -3,7 +3,7 @@
 //! properties, and the Sending / Shared rows. Each is listed exactly when it applies and yields what its menu item
 //! or button does.
 
-use super::super::commands::{actions, ArchiveTop, Change, Command, Inputs, Run};
+use super::super::commands::{ArchiveTop, Change, Command, Inputs, Run, actions};
 use crate::actions as keys;
 use crate::components::menus::MenuEvent;
 use crate::explorer::TabId;

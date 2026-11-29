@@ -20,7 +20,7 @@
 //! shared map ([`GitMarks`], lowercase name to mark), which is exactly what `matcher` and `group_rows` take.
 
 use crate::core_bridge;
-use crate::explorer::{try_explorer, ExplorerEvent, TabId};
+use crate::explorer::{ExplorerEvent, TabId, try_explorer};
 use crate::state;
 use glint_core::git::{FileDiff, GitView as CoreView, Mark};
 use glint_model::entries::GitMark;
@@ -425,9 +425,10 @@ impl Git {
         cx.notify();
         cx.emit(GitEvent::Changed(tab));
         if let Some(next) = self.again.remove(&tab)
-            && self.runs.get(&tab).is_some_and(|run| same_path(&run.folder, &next)) {
-                self.refresh(tab, &next, false, cx);
-            }
+            && self.runs.get(&tab).is_some_and(|run| same_path(&run.folder, &next))
+        {
+            self.refresh(tab, &next, false, cx);
+        }
     }
 
     /// Takes Git off a tab (it closed, or shows something that isn't a folder on disk) (`forget`).

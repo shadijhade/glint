@@ -4,13 +4,13 @@
 use crate::growth::Growth;
 use crate::history::{self, History, Paths};
 use crate::proto::{
-    self, unix_ms, GrowthSummary, HistoryAnswer, HistoryEvent, HistoryRequest, Message, SearchRequest, Sizes,
-    Status, UsageNode, UsageRequest, UsageSummary, VolumeStatus, FRAME_GROWTH, FRAME_HITS, FRAME_USAGE, NEW, NO_PARENT,
-    WRITTEN,
+    self, FRAME_GROWTH, FRAME_HITS, FRAME_USAGE, GrowthSummary, HistoryAnswer, HistoryEvent, HistoryRequest, Message,
+    NEW, NO_PARENT, SearchRequest, Sizes, Status, UsageNode, UsageRequest, UsageSummary, VolumeStatus, WRITTEN,
+    unix_ms,
 };
 use crate::query::{self, Excludes, Filters, NameMatcher};
 use crate::snapshot::{self, Meta};
-use crate::tree::{self, Marked, Rank, Search, Tree, NONE, ROOT};
+use crate::tree::{self, Marked, NONE, ROOT, Rank, Search, Tree};
 use crate::usn;
 use crate::volume::{self, Journal, JournalError, Volume};
 use rayon::prelude::*;
@@ -103,7 +103,11 @@ impl StopShared {
     /// Sleeps up to `time`; true if it was stopped meanwhile.
     pub fn sleep(&self, time: Duration) -> bool {
         let state = self.state.lock().unwrap();
-        self.wake.wait_timeout_while(state, time, |s| !s.stopped).unwrap().0.stopped
+        self.wake
+            .wait_timeout_while(state, time, |s| !s.stopped)
+            .unwrap()
+            .0
+            .stopped
     }
 
     pub fn wait(&self) {
@@ -125,7 +129,11 @@ impl StopShared {
     /// drive's poke doesn't end it: the wait is only for its own bit.
     fn wait_poke(&self, bit: u32, time: Duration) -> Woken {
         let state = self.state.lock().unwrap();
-        let mut state = self.wake.wait_timeout_while(state, time, |s| !s.stopped && s.pokes & bit == 0).unwrap().0;
+        let mut state = self
+            .wake
+            .wait_timeout_while(state, time, |s| !s.stopped && s.pokes & bit == 0)
+            .unwrap()
+            .0;
         if state.stopped {
             Woken::Stopped
         } else if state.pokes & bit != 0 {
@@ -221,7 +229,11 @@ impl Watch {
             return None;
         }
         stop.clear_poke(bit);
-        let inner = Arc::new(WatchInner { source, state: Mutex::default(), cv: Condvar::new() });
+        let inner = Arc::new(WatchInner {
+            source,
+            state: Mutex::default(),
+            cv: Condvar::new(),
+        });
         let (shared, poke) = (inner.clone(), stop.clone());
         let thread = thread::Builder::new()
             .name(format!("journal-watch-{letter}"))
@@ -250,7 +262,13 @@ impl Watch {
                 shared.cv.notify_all();
             })
             .ok()?;
-        Some(Watch { inner, stop, bit, armed: false, thread: Some(thread) })
+        Some(Watch {
+            inner,
+            stop,
+            bit,
+            armed: false,
+            thread: Some(thread),
+        })
     }
 
     /// Waits for the journal to have something past `cursor`, for the stop, or for `time` to pass.
@@ -435,9 +453,10 @@ impl Slot {
     fn counts(&self) -> crate::tree::TreeStats {
         let mut counted = self.counted.lock().unwrap();
         if let Some((at, stats)) = *counted
-            && at.elapsed() < COUNTED_FOR {
-                return stats;
-            }
+            && at.elapsed() < COUNTED_FOR
+        {
+            return stats;
+        }
         let stats = self.tree.read().unwrap().stats();
         *counted = Some((Instant::now(), stats));
         stats
@@ -896,7 +915,18 @@ impl Engine {
             load_marks(&marks)
         } else {
             let old = load_tags(&path.with_extension("tags"));
-            let marks = old.into_iter().map(|(n, tags)| (n, Marked { tags, ..Default::default() })).collect();
+            let marks = old
+                .into_iter()
+                .map(|(n, tags)| {
+                    (
+                        n,
+                        Marked {
+                            tags,
+                            ..Default::default()
+                        },
+                    )
+                })
+                .collect();
             (marks, HashSet::new())
         };
         self.log
@@ -1086,12 +1116,20 @@ impl Engine {
     /// Every tag on the ready drives, with how many items have it, most used first.
     pub fn tags(&self) -> Vec<(String, u64)> {
         let _req = self.begin_request();
-        merged(self.ready_slots().iter().flat_map(|s| s.tree.read().unwrap().tag_counts()))
+        merged(
+            self.ready_slots()
+                .iter()
+                .flat_map(|s| s.tree.read().unwrap().tag_counts()),
+        )
     }
 
     fn ready_slots(&self) -> Vec<Arc<Slot>> {
         let slots = self.slots.read().unwrap();
-        slots.iter().filter(|s| s.ready.load(Ordering::SeqCst)).cloned().collect()
+        slots
+            .iter()
+            .filter(|s| s.ready.load(Ordering::SeqCst))
+            .cloned()
+            .collect()
     }
 
     /// Every label and tag on the ready drives with how many items have it, most used first, and how many items
@@ -1227,10 +1265,9 @@ impl Engine {
             })
             .unwrap_or_default();
         // Plain words only: a wildcard or a path looks at names alone.
-        let words: Option<Vec<String>> = (request.marks
-            && !names.is_empty()
-            && names.iter().all(|t| !t.contains(['*', '?', '\\', '/', ':'])))
-        .then(|| names.iter().map(|t| query::fold(t)).collect());
+        let words: Option<Vec<String>> =
+            (request.marks && !names.is_empty() && names.iter().all(|t| !t.contains(['*', '?', '\\', '/', ':'])))
+                .then(|| names.iter().map(|t| query::fold(t)).collect());
         let mut send = |matcher: &NameMatcher, filters: &Filters, by_marks: bool| -> io::Result<(usize, bool)> {
             // A count needs no order, so it is never ranked.
             let (mut count, mut limited) = if request.rank && !request.count_only {
@@ -1299,7 +1336,10 @@ impl Engine {
                         let taken = &found[..found.len().min(max - count)];
                         let drive = format!("{}:\\", slot.letter);
                         let taken = if request.count_only { &[][..] } else { taken };
-                        let frames: Vec<Vec<u8>> = taken.chunks(BATCH).map(|c| encode_hits_by(&tree, c, &drive, true)).collect();
+                        let frames: Vec<Vec<u8>> = taken
+                            .chunks(BATCH)
+                            .map(|c| encode_hits_by(&tree, c, &drive, true))
+                            .collect();
                         (frames, found.len())
                     };
                     check()?;
@@ -1323,10 +1363,16 @@ impl Engine {
                 labels.extend(tree.label_counts().into_iter().map(|(n, _)| n));
                 tags.extend(tree.tag_counts().into_iter().map(|(n, _)| n));
             }
-            let (labels, tags): (Vec<&str>, Vec<&str>) = (labels.iter().map(String::as_str).collect(), tags.iter().map(String::as_str).collect());
+            let (labels, tags): (Vec<&str>, Vec<&str>) = (
+                labels.iter().map(String::as_str).collect(),
+                tags.iter().map(String::as_str).collect(),
+            );
             if let Some(marks) = filters.marks.nearest(&labels, &tags) {
                 check()?;
-                let swapped = Filters { marks, ..filters.clone() };
+                let swapped = Filters {
+                    marks,
+                    ..filters.clone()
+                };
                 (count, limited) = send(&matcher, &swapped, true)?;
                 nearer = Some(swapped);
             }
@@ -1888,7 +1934,10 @@ fn save_marks(path: &Path, marks: &HashMap<u32, Marked>, far: &HashSet<u32>) -> 
 
 /// What `save_marks` wrote; no marks at all for a file that is missing or damaged in any way.
 fn load_marks(path: &Path) -> (HashMap<u32, Marked>, HashSet<u32>) {
-    fs::read(path).ok().and_then(|bytes| read_marks(&bytes)).unwrap_or_default()
+    fs::read(path)
+        .ok()
+        .and_then(|bytes| read_marks(&bytes))
+        .unwrap_or_default()
 }
 
 fn read_marks(bytes: &[u8]) -> Option<(HashMap<u32, Marked>, HashSet<u32>)> {
@@ -1986,7 +2035,7 @@ mod tests {
 
     #[test]
     fn maps_what_grew_since_a_mark() {
-        use crate::tree::{make_ref, RecordState};
+        use crate::tree::{RecordState, make_ref};
         let dir = |parent: u32, name: &str| RecordState {
             seq: 1,
             dir: true,
@@ -2077,9 +2126,19 @@ mod tests {
         let mut marks = HashMap::new();
         marks.insert(
             40,
-            Marked { label: "مهم".into(), tags: "a\nb".into(), comment: "سطر أول\nسطر ثان\nthird".into() },
+            Marked {
+                label: "مهم".into(),
+                tags: "a\nb".into(),
+                comment: "سطر أول\nسطر ثان\nthird".into(),
+            },
         );
-        marks.insert(41, Marked { tags: "only".into(), ..Default::default() });
+        marks.insert(
+            41,
+            Marked {
+                tags: "only".into(),
+                ..Default::default()
+            },
+        );
         (marks, HashSet::from([41, 77]))
     }
 
@@ -2108,8 +2167,25 @@ mod tests {
         let old = load_tags(&dir.join("C.tags"));
         assert_eq!(old.get(&7).map(|t| &**t), Some("a\nb"));
         assert!(!dir.join("C.marks").exists());
-        let marks: HashMap<u32, Marked> = old.into_iter().map(|(n, tags)| (n, Marked { tags, ..Default::default() })).collect();
-        assert_eq!(marks[&7], Marked { tags: "a\nb".into(), ..Default::default() });
+        let marks: HashMap<u32, Marked> = old
+            .into_iter()
+            .map(|(n, tags)| {
+                (
+                    n,
+                    Marked {
+                        tags,
+                        ..Default::default()
+                    },
+                )
+            })
+            .collect();
+        assert_eq!(
+            marks[&7],
+            Marked {
+                tags: "a\nb".into(),
+                ..Default::default()
+            }
+        );
         save_marks(&dir.join("C.marks"), &marks, &HashSet::new()).unwrap();
         assert!(!dir.join("C.tags").exists());
         assert_eq!(load_marks(&dir.join("C.marks")).0, marks);
@@ -2213,7 +2289,11 @@ mod tests {
         let started = Instant::now();
         assert_eq!(watch.wait(0, 1, Duration::from_millis(1000)), Idle::TimedOut);
         assert!(started.elapsed() >= Duration::from_millis(990));
-        assert_eq!(journal.waits.load(Ordering::SeqCst), 1, "one blocking read for the whole idle second (was 4)");
+        assert_eq!(
+            journal.waits.load(Ordering::SeqCst),
+            1,
+            "one blocking read for the whole idle second (was 4)"
+        );
         // A change from another thread: the wait ends within a few milliseconds of it.
         let mut worst = Duration::ZERO;
         for cursor in 0..20 {
@@ -2231,7 +2311,9 @@ mod tests {
             let latency = seen.duration_since(appended.lock().unwrap().unwrap());
             worst = worst.max(latency);
         }
-        println!("journal change to the index's thread awake: worst of 20 = {worst:?} (the poll made it up to 250 ms, 125 ms on average)");
+        println!(
+            "journal change to the index's thread awake: worst of 20 = {worst:?} (the poll made it up to 250 ms, 125 ms on average)"
+        );
         assert!(worst < Duration::from_millis(50), "{worst:?}");
     }
 
@@ -2281,13 +2363,17 @@ mod tests {
         let started = Instant::now();
         assert_eq!(stop.wait_poke(poke_bit('C'), Duration::from_secs(10)), Woken::Poked);
         assert!(started.elapsed() >= Duration::from_millis(35), "D's poke didn't count");
-        assert_eq!(stop.wait_poke(poke_bit('C'), Duration::from_millis(10)), Woken::TimedOut, "taken once");
+        assert_eq!(
+            stop.wait_poke(poke_bit('C'), Duration::from_millis(10)),
+            Woken::TimedOut,
+            "taken once"
+        );
         poker.join().unwrap();
         assert_eq!(poke_bit('1'), 0);
     }
 
-    use crate::proto::{Hit, MarkedChild, HIT_BY_COMMENT, HIT_BY_TAG};
-    use crate::tree::{make_ref, RecordState};
+    use crate::proto::{HIT_BY_COMMENT, HIT_BY_TAG, Hit, MarkedChild};
+    use crate::tree::{RecordState, make_ref};
 
     /// T:\{docs\{lacp.txt, rates.txt (comment), plan.yaml (tags, label), note.txt}, src\net.cfg (tag), loose.txt}.
     fn marked_engine() -> Arc<Engine> {
@@ -2301,16 +2387,47 @@ mod tests {
             ..Default::default()
         };
         let mut tree = Tree::default();
-        tree.set_record(ROOT, &RecordState { seq: 5, dir: true, names: vec![(make_ref(ROOT, 5), ".".into())], ..Default::default() });
+        tree.set_record(
+            ROOT,
+            &RecordState {
+                seq: 5,
+                dir: true,
+                names: vec![(make_ref(ROOT, 5), ".".into())],
+                ..Default::default()
+            },
+        );
         tree.set_record(20, &entry(true, ROOT, "docs"));
         tree.set_record(21, &entry(false, 20, "lacp.txt"));
-        tree.set_record(22, &RecordState { comment: Some("LACP rate fast".into()), ..entry(false, 20, "rates.txt") });
-        let plan = RecordState { label: Some("Red".into()), tags: Some("netplan\nWork".into()), ..entry(false, 20, "plan.yaml") };
+        tree.set_record(
+            22,
+            &RecordState {
+                comment: Some("LACP rate fast".into()),
+                ..entry(false, 20, "rates.txt")
+            },
+        );
+        let plan = RecordState {
+            label: Some("Red".into()),
+            tags: Some("netplan\nWork".into()),
+            ..entry(false, 20, "plan.yaml")
+        };
         tree.set_record(23, &plan);
         tree.set_record(24, &entry(false, 20, "note.txt"));
         tree.set_record(25, &entry(true, ROOT, "src"));
-        tree.set_record(26, &RecordState { tags: Some("Netplan".into()), ..entry(false, 25, "net.cfg") });
-        tree.set_record(27, &RecordState { tags: Some("work".into()), comment: Some("x".into()), ..entry(false, ROOT, "loose.txt") });
+        tree.set_record(
+            26,
+            &RecordState {
+                tags: Some("Netplan".into()),
+                ..entry(false, 25, "net.cfg")
+            },
+        );
+        tree.set_record(
+            27,
+            &RecordState {
+                tags: Some("work".into()),
+                comment: Some("x".into()),
+                ..entry(false, ROOT, "loose.txt")
+            },
+        );
         Engine::with_tree('T', tree)
     }
 
@@ -2323,7 +2440,10 @@ mod tests {
         while let Some((kind, payload)) = proto::read_frame(&mut reader, proto::MAX_FRAME).unwrap() {
             if kind == FRAME_HITS {
                 hits.extend(proto::decode_hits(&payload).unwrap());
-            } else if let Ok(Message::Done { count, limited, fuzzy, .. }) = serde_json::from_slice(&payload) {
+            } else if let Ok(Message::Done {
+                count, limited, fuzzy, ..
+            }) = serde_json::from_slice(&payload)
+            {
                 done = (count, limited, fuzzy);
             }
         }
@@ -2345,7 +2465,9 @@ mod tests {
     }
 
     fn by(hits: &[Hit]) -> Vec<(String, u8)> {
-        hits.iter().map(|h| (h.path.rsplit('\\').next().unwrap_or("").to_string(), h.by)).collect()
+        hits.iter()
+            .map(|h| (h.path.rsplit('\\').next().unwrap_or("").to_string(), h.by))
+            .collect()
     }
 
     #[test]
@@ -2368,19 +2490,41 @@ mod tests {
             tags: tags.iter().map(|t| t.to_string()).collect(),
             comment,
         };
-        assert_eq!(docs, [child("plan.yaml", "Red", &["netplan", "Work"], false), child("rates.txt", "", &[], true)]);
-        assert_eq!(engine.marks_in(r"T:\src").unwrap(), [child("net.cfg", "", &["Netplan"], false)]);
+        assert_eq!(
+            docs,
+            [
+                child("plan.yaml", "Red", &["netplan", "Work"], false),
+                child("rates.txt", "", &[], true)
+            ]
+        );
+        assert_eq!(
+            engine.marks_in(r"T:\src").unwrap(),
+            [child("net.cfg", "", &["Netplan"], false)]
+        );
         assert!(!format!("{docs:?}").contains("LACP"));
-        assert_eq!(engine.marks_in(r"T:\").unwrap().len(), 1, "only loose.txt: folders aren't marked");
-        assert_eq!(engine.marks_in(r"T:\docs\nope").unwrap_err(), engine.sizes(r"T:\docs\nope", false).unwrap_err());
-        assert_eq!(engine.marks_in(r"Q:\docs").unwrap_err(), engine.sizes(r"Q:\docs", false).unwrap_err());
+        assert_eq!(
+            engine.marks_in(r"T:\").unwrap().len(),
+            1,
+            "only loose.txt: folders aren't marked"
+        );
+        assert_eq!(
+            engine.marks_in(r"T:\docs\nope").unwrap_err(),
+            engine.sizes(r"T:\docs\nope", false).unwrap_err()
+        );
+        assert_eq!(
+            engine.marks_in(r"Q:\docs").unwrap_err(),
+            engine.sizes(r"Q:\docs", false).unwrap_err()
+        );
     }
 
     #[test]
     fn marks_in_a_folder_with_an_item_still_to_be_read_far_is_no_answer() {
         let engine = marked_engine();
         engine.slots.read().unwrap()[0].tree.write().unwrap().far.insert(24);
-        assert!(engine.marks_in(r"T:\docs").is_err(), "note.txt's marks aren't known yet");
+        assert!(
+            engine.marks_in(r"T:\docs").is_err(),
+            "note.txt's marks aren't known yet"
+        );
         assert_eq!(engine.marks_in(r"T:\src").unwrap().len(), 1, "another folder answers");
     }
 
@@ -2388,26 +2532,44 @@ mod tests {
     fn a_search_with_marks_sends_what_is_named_and_what_is_marked_each_once() {
         let engine = marked_engine();
         let (hits, done) = ask(&engine, &search("lacp", true));
-        assert_eq!(by(&hits), [("lacp.txt".to_string(), 0), ("rates.txt".to_string(), HIT_BY_COMMENT)]);
+        assert_eq!(
+            by(&hits),
+            [("lacp.txt".to_string(), 0), ("rates.txt".to_string(), HIT_BY_COMMENT)]
+        );
         assert_eq!(done, (2, false, false));
         let (hits, done) = ask(&engine, &search("lacp", false));
-        assert_eq!((by(&hits), done), (vec![("lacp.txt".to_string(), 0)], (1, false, false)));
+        assert_eq!(
+            (by(&hits), done),
+            (vec![("lacp.txt".to_string(), 0)], (1, false, false))
+        );
         let mut ranked = search("lacp", true);
         ranked.rank = true;
         let (hits, done) = ask(&engine, &ranked);
-        assert_eq!(by(&hits), [("lacp.txt".to_string(), 0), ("rates.txt".to_string(), HIT_BY_COMMENT)]);
+        assert_eq!(
+            by(&hits),
+            [("lacp.txt".to_string(), 0), ("rates.txt".to_string(), HIT_BY_COMMENT)]
+        );
         assert_eq!(done.0, 2);
         // A tag finds by tag, and a name and a mark together need every word.
-        assert!(ask(&engine, &search("netplan yaml", true)).0.is_empty(), "every word must be in the marks");
+        assert!(
+            ask(&engine, &search("netplan yaml", true)).0.is_empty(),
+            "every word must be in the marks"
+        );
         let (hits, _) = ask(&engine, &search("plan", true));
-        assert_eq!(by(&hits), [("plan.yaml".to_string(), 0), ("net.cfg".to_string(), HIT_BY_TAG)]);
+        assert_eq!(
+            by(&hits),
+            [("plan.yaml".to_string(), 0), ("net.cfg".to_string(), HIT_BY_TAG)]
+        );
     }
 
     #[test]
     fn wildcards_and_paths_look_at_names_only_and_max_results_limits_marks_too() {
         let engine = marked_engine();
         assert_eq!(by(&ask(&engine, &search("net*", true)).0), [("net.cfg".to_string(), 0)]);
-        assert_eq!(by(&ask(&engine, &search(r"src\net", true)).0), [("net.cfg".to_string(), 0)]);
+        assert_eq!(
+            by(&ask(&engine, &search(r"src\net", true)).0),
+            [("net.cfg".to_string(), 0)]
+        );
         assert!(ask(&engine, &search("netpl*", true)).0.is_empty());
         let mut one = search("lacp", true);
         one.max_results = Some(1);
@@ -2421,13 +2583,23 @@ mod tests {
     #[test]
     fn a_count_only_search_says_how_many_and_sends_no_hit() {
         let engine = marked_engine();
-        for (query, marks) in [("lacp", true), ("lacp", false), ("file:", false), ("tag:netplan", false), ("nothing-here", true)] {
+        for (query, marks) in [
+            ("lacp", true),
+            ("lacp", false),
+            ("file:", false),
+            ("tag:netplan", false),
+            ("nothing-here", true),
+        ] {
             let mut request = search(query, marks);
             let (hits, done) = ask(&engine, &request);
             request.count_only = true;
             let (none, counted) = ask(&engine, &request);
             assert!(none.is_empty(), "{query}: no hit is sent");
-            assert_eq!((counted, counted.0), (done, hits.len() as u64), "{query}: the same count as the hits'");
+            assert_eq!(
+                (counted, counted.0),
+                (done, hits.len() as u64),
+                "{query}: the same count as the hits'"
+            );
             // Ranked or not, a count is the same, and its limit is said the same way.
             request.rank = true;
             assert_eq!(ask(&engine, &request), (Vec::new(), done), "{query}");
@@ -2451,7 +2623,15 @@ mod tests {
             ..Default::default()
         };
         let mut tree = Tree::default();
-        tree.set_record(ROOT, &RecordState { seq: 5, dir: true, names: vec![(make_ref(ROOT, 5), ".".into())], ..Default::default() });
+        tree.set_record(
+            ROOT,
+            &RecordState {
+                seq: 5,
+                dir: true,
+                names: vec![(make_ref(ROOT, 5), ".".into())],
+                ..Default::default()
+            },
+        );
         tree.set_record(20, &entry(true, make_ref(ROOT, 5), "photos".into()));
         for n in 0..100_000u32 {
             tree.set_record(100 + n, &entry(false, make_ref(20, 1), format!("holiday-{n:06}.jpg")));
@@ -2467,7 +2647,11 @@ mod tests {
                 wire.clear();
                 engine.search_until(&request, &mut wire, &|| false).unwrap();
             }
-            eprintln!("count_only={count_only}: {:?} a search, {} bytes to send", started.elapsed() / 10, wire.len());
+            eprintln!(
+                "count_only={count_only}: {:?} a search, {} bytes to send",
+                started.elapsed() / 10,
+                wire.len()
+            );
         }
     }
 

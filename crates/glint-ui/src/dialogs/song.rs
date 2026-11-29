@@ -1000,8 +1000,8 @@ mod tests {
 
     #[test]
     fn the_icons_this_file_draws_are_embedded() {
-        use gpui_kit::assets::AllAssets;
         use gpui_kit::AssetSource as _;
+        use gpui_kit::assets::AllAssets;
         for name in [
             IconName::Music,
             IconName::WandSparkles,
@@ -1173,9 +1173,11 @@ mod tests {
         assert_eq!(titles, ["One", "Two", "Ten"]);
         let tracks: Vec<_> = edits.iter().map(|e| e.track.clone().unwrap_or_default()).collect();
         assert_eq!(tracks, ["1", "2", "3"], "numbering wins over the numbers in the names");
-        assert!(edits
-            .iter()
-            .all(|e| e.track_total.as_deref() == Some("3") && e.artist.is_none()));
+        assert!(
+            edits
+                .iter()
+                .all(|e| e.track_total.as_deref() == Some("3") && e.artist.is_none())
+        );
     }
 
     #[gpui_kit::test]

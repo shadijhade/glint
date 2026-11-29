@@ -172,10 +172,11 @@ impl Render for ReadmeCard {
         let open = state::settings(cx).readme_open;
         // The document is made the first time it is opened.
         if let (true, Load::Shown { read, view, .. }) = (open, &mut self.load)
-            && view.is_none() {
-                let (path, source) = (self.entry.path.clone(), once_read(read));
-                *view = Some(cx.new(|cx| MarkdownPreview::with_source(path, source, window, cx)));
-            }
+            && view.is_none()
+        {
+            let (path, source) = (self.entry.path.clone(), once_read(read));
+            *view = Some(cx.new(|cx| MarkdownPreview::with_source(path, source, window, cx)));
+        }
         let title = self.title().filter(|title| !title.is_empty()).map(str::to_string);
         let name = self.entry.name.clone();
         let tip = if open {

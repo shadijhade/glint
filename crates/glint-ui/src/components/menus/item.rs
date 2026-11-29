@@ -13,15 +13,15 @@ use super::data::MenuData;
 use super::event::{CloudPin, CompressFormat, MediaTool, MenuEvent, PdfTool};
 use super::kinds::*; // includes `on_a_drive`
 use super::send_to;
-use super::spec::{separator, visible_items, when, Command, Entry, Node, Task};
+use super::spec::{Command, Entry, Node, Task, separator, visible_items, when};
 use crate::explorer::is_disk_image;
 use crate::kit::prelude::*;
 use crate::t;
-use glint_model::marks::shown;
 use glint_model::entries::{
-    attr, cloud_state, is_archive_file, is_archived, is_browsable, is_closed, is_cloud_file, is_online_only,
-    is_recycled, is_remote, CloudState, FileEntry, InArchive,
+    CloudState, FileEntry, InArchive, attr, cloud_state, is_archive_file, is_archived, is_browsable, is_closed,
+    is_cloud_file, is_online_only, is_recycled, is_remote,
 };
+use glint_model::marks::shown;
 use glint_model::paths::{is_folder_path, is_gallery, is_recent, is_recycle_bin, parent_path, same_path};
 
 /// The pictures Windows' text recognition reads.
@@ -1398,7 +1398,12 @@ fn marks_menu(paths: &[String], data: &MenuData) -> Node {
         .any(|p| data.marks.get(&p.to_lowercase()).is_some_and(|marks| !marks.is_empty()));
     let why = Some(t!("Nothing here is marked"));
     let items = vec![
-        Entry::ask(t!("Tags…"), IconName::Tag, MenuEvent::EditTags { paths: paths.to_vec() }).node(),
+        Entry::ask(
+            t!("Tags…"),
+            IconName::Tag,
+            MenuEvent::EditTags { paths: paths.to_vec() },
+        )
+        .node(),
         Entry::ask(
             t!("Comment…"),
             IconName::MessageSquare,

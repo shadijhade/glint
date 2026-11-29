@@ -8,23 +8,23 @@
 
 use crate::actions::{self, Binding};
 use crate::components::menus::kinds::*;
-use crate::components::menus::{smart, CompressFormat, MediaTool, MenuEvent, PdfTool};
+use crate::components::menus::{CompressFormat, MediaTool, MenuEvent, PdfTool, smart};
 use crate::explorer::{Drive, KnownId, TabId};
 use crate::kit::prelude::*;
 use crate::{i18n, t};
 use glint_core::openers::Opener;
 use glint_core::projects::TaskGroup;
 use glint_core::scripts::Script;
-use glint_model::entries::{is_archive_file, is_archived, is_closed, FileEntry};
+use glint_model::entries::{FileEntry, is_archive_file, is_archived, is_closed};
 use glint_model::file_types::PreviewKind;
 use glint_model::format::{format_count, format_size, plural};
-use glint_model::grid::{zoom_tiles, TileSize, TILE_SIZES};
-use glint_model::groups::{GroupBy, GROUP_BYS};
+use glint_model::grid::{TILE_SIZES, TileSize, zoom_tiles};
+use glint_model::groups::{GROUP_BYS, GroupBy};
 use glint_model::paths::{
-    base_name, is_folder_path, is_gallery, is_recent, is_recycle_bin, is_remote_path, parent_path, GALLERY, RECENT,
-    RECYCLE_BIN, THIS_PC,
+    GALLERY, RECENT, RECYCLE_BIN, THIS_PC, base_name, is_folder_path, is_gallery, is_recent, is_recycle_bin,
+    is_remote_path, parent_path,
 };
-use glint_model::rank::{frecency, fuzzy_indices, fuzzy_score, Visit};
+use glint_model::rank::{Visit, frecency, fuzzy_indices, fuzzy_score};
 use glint_model::store::{RemoteConnection, RemoteKind, SavedSearch, Theme};
 use std::collections::{HashMap, HashSet};
 use std::ops::Range;
@@ -1099,7 +1099,9 @@ pub fn actions_with(inputs: &Inputs, labels: &[String]) -> Vec<Command> {
         true,
         Command::new(
             "add-remote",
-            t!("Add a remote connection: a cloud (Google Drive, OneDrive, Dropbox and 60 more), an S3 bucket, a WebDAV or an SFTP server"),
+            t!(
+                "Add a remote connection: a cloud (Google Drive, OneDrive, Dropbox and 60 more), an S3 bucket, a WebDAV or an SFTP server"
+            ),
             I::PlugZap,
             Kind::Action,
             Run::AddRemote,
@@ -1535,7 +1537,12 @@ fn marks(inputs: &Inputs, place: &Place, labels: &[String]) -> Vec<Command> {
     ));
     // The item the keyboard is on, else the first selected.
     if let Some(path) = inputs.focus_path.clone().or_else(|| paths.first().cloned()) {
-        out.push(menu("copy-marks", t!("Copy marks"), I::Copy, MenuEvent::CopyMarks { path }));
+        out.push(menu(
+            "copy-marks",
+            t!("Copy marks"),
+            I::Copy,
+            MenuEvent::CopyMarks { path },
+        ));
     }
     out.push(menu(
         "paste-marks",
@@ -1564,7 +1571,12 @@ fn marks_files(inputs: &Inputs, place: &Place) -> Vec<Command> {
         }
         _ => None,
     };
-    let mut import = menu("import-marks", t!("Import marks…"), I::FileUp, MenuEvent::ImportMarks { source });
+    let mut import = menu(
+        "import-marks",
+        t!("Import marks…"),
+        I::FileUp,
+        MenuEvent::ImportMarks { source },
+    );
     import.detail = Some(t!("From XYplorer's tag.dat or a Glint marks file"));
     let mut out = vec![import];
     if place.in_folder && !inputs.in_archive && !place.remote && !place.bin && !inputs.finding {
@@ -1572,7 +1584,12 @@ fn marks_files(inputs: &Inputs, place: &Place) -> Vec<Command> {
             [only] if only.dir && !is_archived(only) => only.path.clone(),
             _ => inputs.path.clone(),
         };
-        let mut export = menu("export-marks", t!("Export marks…"), I::FileDown, MenuEvent::ExportMarks { folder });
+        let mut export = menu(
+            "export-marks",
+            t!("Export marks…"),
+            I::FileDown,
+            MenuEvent::ExportMarks { folder },
+        );
         export.detail = Some(t!("Labels, tags and comments into one file, for XYplorer too"));
         out.push(export);
     }

@@ -6,8 +6,8 @@
 //! neither. Each thing asked is one sftp run (Windows' OpenSSH can't share a connection between runs),
 //! a batch of downloads one run for all of them.
 
-use super::s3::NOT_FOUND;
 use super::Item;
+use super::s3::NOT_FOUND;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -35,12 +35,18 @@ pub struct Server {
 }
 
 fn openssh(exe: &str) -> Result<PathBuf, String> {
-    let windows = std::env::var_os("SystemRoot").or_else(|| std::env::var_os("WINDIR")).map(PathBuf::from).unwrap_or_else(|| PathBuf::from(r"C:\Windows"));
+    let windows = std::env::var_os("SystemRoot")
+        .or_else(|| std::env::var_os("WINDIR"))
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from(r"C:\Windows"));
     let path = windows.join(r"System32\OpenSSH").join(exe);
     if path.is_file() {
         Ok(path)
     } else {
-        Err("Windows' OpenSSH client isn't installed: add OpenSSH Client in Settings → System → Optional features".into())
+        Err(
+            "Windows' OpenSSH client isn't installed: add OpenSSH Client in Settings → System → Optional features"
+                .into(),
+        )
     }
 }
 
@@ -72,7 +78,11 @@ impl Server {
     /// The server's path for `path` (below the folder it starts at).
     fn full(&self, path: &str) -> String {
         let path = path.trim_matches('/');
-        let root = if self.root == "/" { "/" } else { self.root.trim_end_matches('/') };
+        let root = if self.root == "/" {
+            "/"
+        } else {
+            self.root.trim_end_matches('/')
+        };
         match (root, path) {
             ("", "") => ".".into(),
             ("", path) => path.into(),
@@ -97,7 +107,20 @@ impl Server {
         if let Some(own) = known_hosts() {
             hosts.push_str(&format!(" \"{}\"", own.to_string_lossy().replace('\\', "/")));
         }
-        command.args(["-o", "LogLevel=ERROR", "-o", "StrictHostKeyChecking=yes", "-o", "UpdateHostKeys=no", "-o", "ConnectTimeout=15", "-o", "ServerAliveInterval=15", "-o", "NumberOfPasswordPrompts=1"]);
+        command.args([
+            "-o",
+            "LogLevel=ERROR",
+            "-o",
+            "StrictHostKeyChecking=yes",
+            "-o",
+            "UpdateHostKeys=no",
+            "-o",
+            "ConnectTimeout=15",
+            "-o",
+            "ServerAliveInterval=15",
+            "-o",
+            "NumberOfPasswordPrompts=1",
+        ]);
         command.arg("-o").arg(format!("UserKnownHostsFile={hosts}"));
         if self.port != 0 && self.port != 22 {
             command.arg("-P").arg(self.port.to_string());
@@ -108,28 +131,48 @@ impl Server {
         match (&self.askpass, std::env::current_exe()) {
             // ssh asks Glint itself for the password, which reads it from Credential Manager.
             (Some(target), Ok(glint)) => {
-                command.args(["-o", "BatchMode=no"]).env("SSH_ASKPASS", glint).env("SSH_ASKPASS_REQUIRE", "force").env("DISPLAY", "glint").env(ASKPASS, target);
+                command
+                    .args(["-o", "BatchMode=no"])
+                    .env("SSH_ASKPASS", glint)
+                    .env("SSH_ASKPASS_REQUIRE", "force")
+                    .env("DISPLAY", "glint")
+                    .env(ASKPASS, target);
             }
             _ => {
                 command.args(["-o", "BatchMode=yes"]);
             }
         }
         command.args(["-b", "-"]).arg(self.destination());
-        command.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
+        command
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
         Ok(command)
     }
 
     /// Runs `script` (sftp's commands, a line each) in one sftp run, ended after `limit` (or when
     /// `stop` says so): its output's lines (the commands it echoes left out), and its error lines.
-    fn run(&self, script: &str, limit: Duration, stop: &dyn Fn() -> bool) -> Result<(i32, Vec<String>, Vec<String>), String> {
+    fn run(
+        &self,
+        script: &str,
+        limit: Duration,
+        stop: &dyn Fn() -> bool,
+    ) -> Result<(i32, Vec<String>, Vec<String>), String> {
         let job = crate::proc::Job::ending()?;
-        let mut child = self.command()?.spawn().map_err(|e| format!("Couldn't start sftp: {e}"))?;
+        let mut child = self
+            .command()?
+            .spawn()
+            .map_err(|e| format!("Couldn't start sftp: {e}"))?;
         let _ = job.assign(&child);
         if let Some(mut stdin) = child.stdin.take() {
             let _ = stdin.write_all(script.as_bytes());
         }
         let lines = |stream: Option<Box<dyn Read + Send>>| {
-            std::thread::spawn(move || stream.map_or_else(Vec::new, |s| BufReader::new(s).lines().map_while(Result::ok).collect::<Vec<String>>()))
+            std::thread::spawn(move || {
+                stream.map_or_else(Vec::new, |s| {
+                    BufReader::new(s).lines().map_while(Result::ok).collect::<Vec<String>>()
+                })
+            })
         };
         let out = lines(child.stdout.take().map(|s| Box::new(s) as Box<dyn Read + Send>));
         let err = lines(child.stderr.take().map(|s| Box::new(s) as Box<dyn Read + Send>));
@@ -149,8 +192,18 @@ impl Server {
                 Err(e) => return Err(e.to_string()),
             }
         };
-        let out: Vec<String> = out.join().unwrap_or_default().into_iter().filter(|l| !l.starts_with("sftp> ")).collect();
-        let err = err.join().unwrap_or_default().into_iter().filter(|l| !l.trim().is_empty()).collect();
+        let out: Vec<String> = out
+            .join()
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|l| !l.starts_with("sftp> "))
+            .collect();
+        let err = err
+            .join()
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|l| !l.trim().is_empty())
+            .collect();
         Ok((code, out, err))
     }
 
@@ -170,14 +223,24 @@ impl Server {
 
     /// A copy, to take to a thread of its own.
     pub fn settings(&self) -> Server {
-        Server { host: self.host.clone(), port: self.port, user: self.user.clone(), root: self.root.clone(), key: self.key.clone(), askpass: self.askpass.clone() }
+        Server {
+            host: self.host.clone(),
+            port: self.port,
+            user: self.user.clone(),
+            root: self.root.clone(),
+            key: self.key.clone(),
+            askpass: self.askpass.clone(),
+        }
     }
 
     /// What's in the folder `path` ("" for the folder it starts at).
     pub async fn list(&self, path: &str) -> Result<Vec<Item>, String> {
         let full = self.full(path);
         let out = self.ask(format!("ls -lan {}\n", remote_arg(&full)), LIST_TIME).await?;
-        Ok(entries(&out, &full).into_iter().filter(|i| i.name != "." && i.name != "..").collect())
+        Ok(entries(&out, &full)
+            .into_iter()
+            .filter(|i| i.name != "." && i.name != "..")
+            .collect())
     }
 
     /// The file or folder at `path`; None when there's nothing there.
@@ -185,7 +248,12 @@ impl Server {
         let full = self.full(path);
         let name = path.rsplit('/').next().unwrap_or(path).to_string();
         if path.trim_matches('/').is_empty() {
-            return Ok(Some(Item { name, dir: true, size: 0, modified: 0 }));
+            return Ok(Some(Item {
+                name,
+                dir: true,
+                size: 0,
+                modified: 0,
+            }));
         }
         let out = match self.ask(format!("ls -lan {}\n", remote_arg(&full)), LIST_TIME).await {
             Err(e) if e == NOT_FOUND => return Ok(None),
@@ -194,22 +262,42 @@ impl Server {
         let found = entries(&out, &full);
         // A folder lists its own "." (ls -a); a file lists itself, by its own path.
         if found.iter().any(|i| i.name == ".") {
-            return Ok(Some(Item { name, dir: true, size: 0, modified: 0 }));
+            return Ok(Some(Item {
+                name,
+                dir: true,
+                size: 0,
+                modified: 0,
+            }));
         }
-        Ok(found.into_iter().find(|i| i.name.is_empty()).map(|i| Item { name, ..i }))
+        Ok(found
+            .into_iter()
+            .find(|i| i.name.is_empty())
+            .map(|i| Item { name, ..i }))
     }
 
     /// Downloads each (server path, file on this PC, its size) in one sftp run, telling `on_progress`
     /// how many bytes have come in all (now and then; it stops them by returning false, "cancelled"):
     /// each one's outcome.
-    pub fn download(&self, files: &[(String, PathBuf, u64)], on_progress: &dyn Fn(u64) -> bool) -> Result<Vec<Result<u64, String>>, String> {
+    pub fn download(
+        &self,
+        files: &[(String, PathBuf, u64)],
+        on_progress: &dyn Fn(u64) -> bool,
+    ) -> Result<Vec<Result<u64, String>>, String> {
         for (_, dest, _) in files {
             if let Some(parent) = dest.parent() {
                 std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
             }
         }
-        let script: String = files.iter().map(|(from, to, _)| format!("-get {} {}\n", remote_arg(&self.full(from)), local_arg(to))).collect();
-        let sizes = || files.iter().map(|(_, to, _)| std::fs::metadata(to).map_or(0, |m| m.len())).sum::<u64>();
+        let script: String = files
+            .iter()
+            .map(|(from, to, _)| format!("-get {} {}\n", remote_arg(&self.full(from)), local_arg(to)))
+            .collect();
+        let sizes = || {
+            files
+                .iter()
+                .map(|(_, to, _)| std::fs::metadata(to).map_or(0, |m| m.len()))
+                .sum::<u64>()
+        };
         let last = std::cell::Cell::new(Instant::now());
         let going = std::cell::Cell::new(true);
         let stop = || {
@@ -232,7 +320,13 @@ impl Server {
                     let _ = std::fs::remove_file(to);
                     Err(format!("It ended after {} of its {size} bytes", m.len()))
                 }
-                Err(_) => Err(err.iter().find(|l| l.contains(from.rsplit('/').next().unwrap_or(from))).map_or_else(|| "It didn't come".to_string(), |l| failure(std::slice::from_ref(l), &self.host))),
+                Err(_) => Err(err
+                    .iter()
+                    .find(|l| l.contains(from.rsplit('/').next().unwrap_or(from)))
+                    .map_or_else(
+                        || "It didn't come".to_string(),
+                        |l| failure(std::slice::from_ref(l), &self.host),
+                    )),
             })
             .collect())
     }
@@ -258,7 +352,11 @@ fn failure(err: &[String], host: &str) -> String {
     } else if said.contains("subsystem request failed") {
         "That server doesn't offer SFTP".into()
     } else {
-        err.iter().rev().find(|l| !l.contains("Connection closed")).cloned().unwrap_or_else(|| "sftp ended without saying why".into())
+        err.iter()
+            .rev()
+            .find(|l| !l.contains("Connection closed"))
+            .cloned()
+            .unwrap_or_else(|| "sftp ended without saying why".into())
     }
 }
 
@@ -278,16 +376,28 @@ fn entries(lines: &[String], folder: &str) -> Vec<Item> {
                 rest = &rest[end..];
             }
             let path = rest.strip_prefix(' ')?;
-            let name = if path == folder { "" } else { path.strip_prefix(&base).unwrap_or_else(|| path.rsplit('/').next().unwrap_or(path)) };
+            let name = if path == folder {
+                ""
+            } else {
+                path.strip_prefix(&base)
+                    .unwrap_or_else(|| path.rsplit('/').next().unwrap_or(path))
+            };
             let dir = fields[0].starts_with('d');
-            Some(Item { name: name.to_string(), dir, size: if dir { 0 } else { fields[4].parse().unwrap_or(0) }, modified: date(fields[5], fields[6], fields[7]).unwrap_or(0) })
+            Some(Item {
+                name: name.to_string(),
+                dir,
+                size: if dir { 0 } else { fields[4].parse().unwrap_or(0) },
+                modified: date(fields[5], fields[6], fields[7]).unwrap_or(0),
+            })
         })
         .collect()
 }
 
 /// ls's date ("Oct 24 04:23" this year, "Oct 24  2023" further back), in this PC's time, as ms since 1970.
 fn date(month: &str, day: &str, time_or_year: &str) -> Option<i64> {
-    const MONTHS: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    const MONTHS: [&str; 12] = [
+        "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+    ];
     let month = MONTHS.iter().position(|m| m.eq_ignore_ascii_case(month))? as u16 + 1;
     let day: u16 = day.parse().ok()?;
     let now = local_now();
@@ -305,7 +415,9 @@ fn date(month: &str, day: &str, time_or_year: &str) -> Option<i64> {
 }
 
 fn utc_now() -> i64 {
-    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis() as i64)
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_millis() as i64)
 }
 
 /// This PC's local year.
@@ -318,7 +430,14 @@ fn local_now() -> (u16,) {
 fn local_to_utc(year: u16, month: u16, day: u16, hour: u16, minute: u16) -> Option<i64> {
     use windows::Win32::Foundation::{FILETIME, SYSTEMTIME};
     use windows::Win32::System::Time::{SystemTimeToFileTime, TzSpecificLocalTimeToSystemTime};
-    let local = SYSTEMTIME { wYear: year, wMonth: month, wDay: day, wHour: hour, wMinute: minute, ..Default::default() };
+    let local = SYSTEMTIME {
+        wYear: year,
+        wMonth: month,
+        wDay: day,
+        wHour: hour,
+        wMinute: minute,
+        ..Default::default()
+    };
     let mut utc = SYSTEMTIME::default();
     let mut file = FILETIME::default();
     unsafe {
@@ -360,15 +479,36 @@ pub async fn host_keys(host: String, port: u16) -> Result<HostKeys, String> {
     crate::fsx::blocking(move || {
         let mut scan = Command::new(openssh("ssh-keyscan.exe")?);
         crate::proc::no_window(&mut scan);
-        scan.args(["-T", "10", "-t", "ed25519,ecdsa,rsa", "-p", &(if port == 0 { 22 } else { port }).to_string(), "--", &host]);
+        scan.args([
+            "-T",
+            "10",
+            "-t",
+            "ed25519,ecdsa,rsa",
+            "-p",
+            &(if port == 0 { 22 } else { port }).to_string(),
+            "--",
+            &host,
+        ]);
         let out = scan.stderr(Stdio::null()).output().map_err(|e| e.to_string())?;
-        let keys: String = String::from_utf8_lossy(&out.stdout).lines().filter(|l| !l.starts_with('#') && !l.trim().is_empty()).map(|l| format!("{l}\n")).collect();
+        let keys: String = String::from_utf8_lossy(&out.stdout)
+            .lines()
+            .filter(|l| !l.starts_with('#') && !l.trim().is_empty())
+            .map(|l| format!("{l}\n"))
+            .collect();
         if keys.is_empty() {
-            return Err(format!("Couldn't read {host}'s host keys: is it an SSH server, and on that port?"));
+            return Err(format!(
+                "Couldn't read {host}'s host keys: is it an SSH server, and on that port?"
+            ));
         }
         let mut keygen = Command::new(openssh("ssh-keygen.exe")?);
         crate::proc::no_window(&mut keygen);
-        let mut child = keygen.args(["-lf", "-"]).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().map_err(|e| e.to_string())?;
+        let mut child = keygen
+            .args(["-lf", "-"])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()
+            .map_err(|e| e.to_string())?;
         let _ = child.stdin.take().map(|mut s| s.write_all(keys.as_bytes()));
         let listed = child.wait_with_output().map_err(|e| e.to_string())?;
         // "256 SHA256:LFy7… [127.0.0.1]:52222 (ED25519)" → "SHA256:LFy7… (ED25519)".
@@ -390,7 +530,12 @@ pub fn trust(keys: &str) -> Result<(), String> {
     let lines: Vec<&str> = keys.lines().filter(|l| !l.trim().is_empty()).collect();
     let plain = |l: &&str| {
         let fields: Vec<&str> = l.split_whitespace().collect();
-        fields.len() == 3 && !l.starts_with('@') && (fields[1].starts_with("ssh-") || fields[1].starts_with("ecdsa-")) && fields[2].bytes().all(|b| b.is_ascii_alphanumeric() || b"+/=".contains(&b))
+        fields.len() == 3
+            && !l.starts_with('@')
+            && (fields[1].starts_with("ssh-") || fields[1].starts_with("ecdsa-"))
+            && fields[2]
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b"+/=".contains(&b))
     };
     if lines.is_empty() || !lines.iter().all(plain) {
         return Err("Those aren't host keys".into());
@@ -399,7 +544,11 @@ pub fn trust(keys: &str) -> Result<(), String> {
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
     }
-    let mut file = std::fs::OpenOptions::new().create(true).append(true).open(&path).map_err(|e| e.to_string())?;
+    let mut file = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(&path)
+        .map_err(|e| e.to_string())?;
     for line in lines {
         writeln!(file, "{line}").map_err(|e| e.to_string())?;
     }
@@ -423,27 +572,70 @@ mod tests {
         .to_vec();
         let found = entries(&out, "/srv/files");
         let names: Vec<(&str, bool, u64)> = found.iter().map(|i| (i.name.as_str(), i.dir, i.size)).collect();
-        assert_eq!(names, [(".", true, 0), ("..", true, 0), ("empty dir", true, 0), ("with spaces & 'quotes'.txt", false, 20480), ("link", false, 7)]);
+        assert_eq!(
+            names,
+            [
+                (".", true, 0),
+                ("..", true, 0),
+                ("empty dir", true, 0),
+                ("with spaces & 'quotes'.txt", false, 20480),
+                ("link", false, 7)
+            ]
+        );
         assert!(found[2].modified > 0 && found[3].modified > 0);
         // A file listed by its own path.
-        assert_eq!(entries(&["-rw-r--r--    1 0 0 15 Oct 24 04:23 notes.txt".to_string()], "notes.txt")[0].name, "");
+        assert_eq!(
+            entries(
+                &["-rw-r--r--    1 0 0 15 Oct 24 04:23 notes.txt".to_string()],
+                "notes.txt"
+            )[0]
+            .name,
+            ""
+        );
         assert_eq!(remote_arg(r#"a "b" [1]*?\c"#), r#""a \"b\" \[1\]\*\?\\c""#);
         assert_eq!(local_arg(Path::new(r"C:\Temp\a b.txt")), "\"C:/Temp/a b.txt\"");
-        let server = Server { host: "h".into(), port: 22, user: String::new(), root: String::new(), key: String::new(), askpass: None };
-        assert_eq!((server.full(""), server.full("a/b")), (".".to_string(), "a/b".to_string()));
-        let server = Server { root: "/srv/files".into(), ..server };
-        assert_eq!((server.full(""), server.full("/a/")), ("/srv/files".to_string(), "/srv/files/a".to_string()));
+        let server = Server {
+            host: "h".into(),
+            port: 22,
+            user: String::new(),
+            root: String::new(),
+            key: String::new(),
+            askpass: None,
+        };
+        assert_eq!(
+            (server.full(""), server.full("a/b")),
+            (".".to_string(), "a/b".to_string())
+        );
+        let server = Server {
+            root: "/srv/files".into(),
+            ..server
+        };
+        assert_eq!(
+            (server.full(""), server.full("/a/")),
+            ("/srv/files".to_string(), "/srv/files/a".to_string())
+        );
     }
 
     #[test]
     fn says_why_it_failed() {
         let say = |l: &str| failure(&[l.to_string(), "Connection closed".to_string()], "nas");
-        assert_eq!(say("No ED25519 host key is known for [127.0.0.1]:52222 and you have requested strict checking."), UNKNOWN_HOST);
+        assert_eq!(
+            say("No ED25519 host key is known for [127.0.0.1]:52222 and you have requested strict checking."),
+            UNKNOWN_HOST
+        );
         assert!(UNKNOWN_HOST.starts_with(UNKNOWN_HOST_START));
-        assert_eq!(say("glint@127.0.0.1: Permission denied (publickey,password)."), "The server didn't take the key or the password");
-        assert_eq!(say("ssh: Could not resolve hostname nas: No such host is known."), "There's no server called “nas”");
+        assert_eq!(
+            say("glint@127.0.0.1: Permission denied (publickey,password)."),
+            "The server didn't take the key or the password"
+        );
+        assert_eq!(
+            say("ssh: Could not resolve hostname nas: No such host is known."),
+            "There's no server called “nas”"
+        );
         assert_eq!(say("Can't ls: \"/nope\" not found"), NOT_FOUND);
-        assert!(trust("[127.0.0.1]:52222 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFuN\n").is_ok() || known_hosts().is_none());
+        assert!(
+            trust("[127.0.0.1]:52222 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFuN\n").is_ok() || known_hosts().is_none()
+        );
         assert!(trust("@cert-authority * ssh-ed25519 AAAA").is_err());
         assert!(trust("not a key").is_err());
     }

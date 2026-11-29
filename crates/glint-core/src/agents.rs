@@ -46,7 +46,10 @@ pub(crate) fn actions_in_for_test(path: &Path) -> Vec<Action> {
 }
 
 fn actions_at(path: &Path) -> Vec<Action> {
-    std::fs::read(path).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
+    std::fs::read(path)
+        .ok()
+        .and_then(|b| serde_json::from_slice(&b).ok())
+        .unwrap_or_default()
 }
 
 fn save_at(path: &Path, actions: &[Action]) {
@@ -73,7 +76,10 @@ pub fn record_marks(summary: String, changes: Vec<(String, Marks, Marks)>) {
 
 /// [`record_marks`] in a log of the caller's (a test's).
 pub fn record_marks_at(log: &Path, summary: String, changes: Vec<(String, Marks, Marks)>) {
-    let items = changes.iter().map(|(path, _, _)| (path.clone(), Some(path.clone()))).collect();
+    let items = changes
+        .iter()
+        .map(|(path, _, _)| (path.clone(), Some(path.clone())))
+        .collect();
     let afters = changes.iter().map(|(_, _, after)| after.clone()).collect();
     let befores = changes.into_iter().map(|(path, before, _)| (path, before)).collect();
     record_at(log, "marks", summary, items, befores, afters);
@@ -88,8 +94,19 @@ fn record_at(
     marks_after: Vec<Marks>,
 ) {
     let mut all = actions_at(log);
-    let at = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis() as i64);
-    all.push(Action { id: at as u64, at, kind: kind.into(), summary, items, undone: false, marks, marks_after });
+    let at = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_millis() as i64);
+    all.push(Action {
+        id: at as u64,
+        at,
+        kind: kind.into(),
+        summary,
+        items,
+        undone: false,
+        marks,
+        marks_after,
+    });
     let excess = all.len().saturating_sub(200);
     all.drain(..excess);
     save_at(log, &all);
@@ -99,11 +116,21 @@ fn record_at(
 pub fn confirm(what: &str) -> bool {
     #[cfg(windows)]
     unsafe {
+        use windows::Win32::UI::WindowsAndMessaging::{
+            IDYES, MB_DEFBUTTON2, MB_ICONQUESTION, MB_SETFOREGROUND, MB_TOPMOST, MB_YESNO, MessageBoxW,
+        };
         use windows::core::PCWSTR;
-        use windows::Win32::UI::WindowsAndMessaging::{MessageBoxW, IDYES, MB_DEFBUTTON2, MB_ICONQUESTION, MB_SETFOREGROUND, MB_TOPMOST, MB_YESNO};
-        let text: Vec<u16> = format!("An AI agent asks Glint to {what}\n\nAllow it?").encode_utf16().chain([0]).collect();
+        let text: Vec<u16> = format!("An AI agent asks Glint to {what}\n\nAllow it?")
+            .encode_utf16()
+            .chain([0])
+            .collect();
         let title: Vec<u16> = "Glint: an AI agent asks".encode_utf16().chain([0]).collect();
-        MessageBoxW(None, PCWSTR(text.as_ptr()), PCWSTR(title.as_ptr()), MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2 | MB_TOPMOST | MB_SETFOREGROUND) == IDYES
+        MessageBoxW(
+            None,
+            PCWSTR(text.as_ptr()),
+            PCWSTR(title.as_ptr()),
+            MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2 | MB_TOPMOST | MB_SETFOREGROUND,
+        ) == IDYES
     }
     #[cfg(not(windows))]
     {
@@ -133,21 +160,39 @@ pub async fn agent_undo(window: crate::host::Window, id: u64) -> Result<(), Stri
 fn undo_at(log: &Path, owner: isize, id: u64) -> Result<(), String> {
     {
         let mut all = actions_at(log);
-        let action = all.iter_mut().find(|a| a.id == id).ok_or("That's no longer in the list")?;
+        let action = all
+            .iter_mut()
+            .find(|a| a.id == id)
+            .ok_or("That's no longer in the list")?;
         if action.undone {
             return Ok(());
         }
         let back = |from: &str, to: &str| crate::shell::Back {
             path: to.to_string(),
-            folder: std::path::Path::new(from).parent().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default(),
-            name: std::path::Path::new(from).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(),
+            folder: std::path::Path::new(from)
+                .parent()
+                .map(|p| p.to_string_lossy().into_owned())
+                .unwrap_or_default(),
+            name: std::path::Path::new(from)
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_default(),
         };
-        let items: Vec<crate::shell::Back> = action.items.iter().filter_map(|(from, to)| to.as_deref().map(|to| back(from, to))).collect();
+        let items: Vec<crate::shell::Back> = action
+            .items
+            .iter()
+            .filter_map(|(from, to)| to.as_deref().map(|to| back(from, to)))
+            .collect();
         match action.kind.as_str() {
             "move" | "rename" => crate::shell::agent_op(owner, crate::shell::FileOp::MoveBack { items }).map(drop)?,
             "recycle" => crate::shell::restore(items).map(drop)?,
             "folder" => {
-                let folders: Vec<String> = action.items.iter().map(|(from, _)| from.clone()).filter(|f| std::fs::read_dir(f).is_ok_and(|mut d| d.next().is_none())).collect();
+                let folders: Vec<String> = action
+                    .items
+                    .iter()
+                    .map(|(from, _)| from.clone())
+                    .filter(|f| std::fs::read_dir(f).is_ok_and(|mut d| d.next().is_none()))
+                    .collect();
                 if !folders.is_empty() {
                     crate::shell::recycle(owner, folders).map(drop)?;
                 }
@@ -167,7 +212,9 @@ fn undo_at(log: &Path, owner: isize, id: u64) -> Result<(), String> {
                     .collect();
                 for outcome in crate::marks::set_many(puts) {
                     if let Err(why) = outcome.after {
-                        let name = Path::new(&outcome.path).file_name().map_or_else(|| outcome.path.clone(), |n| n.to_string_lossy().into_owned());
+                        let name = Path::new(&outcome.path)
+                            .file_name()
+                            .map_or_else(|| outcome.path.clone(), |n| n.to_string_lossy().into_owned());
                         return Err(format!("“{name}”: {why}"));
                     }
                 }
@@ -182,7 +229,9 @@ fn undo_at(log: &Path, owner: isize, id: u64) -> Result<(), String> {
 
 /// Windows' agent registry tool, where Windows has it.
 fn odr() -> Option<PathBuf> {
-    let system = std::env::var_os("SystemRoot").map(PathBuf::from).unwrap_or_else(|| PathBuf::from(r"C:\Windows"));
+    let system = std::env::var_os("SystemRoot")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from(r"C:\Windows"));
     let exe = system.join(r"System32\odr.exe");
     exe.exists().then_some(exe)
 }
@@ -242,7 +291,9 @@ mod tests {
 
     /// A folder of the test's own under the temp folder, with its log's path.
     fn scratch(name: &str) -> (PathBuf, PathBuf) {
-        let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_nanos());
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_nanos());
         let dir = std::env::temp_dir().join(format!("glint-agents-{name}-{}-{nanos}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let log = dir.join("agent-actions.json");
@@ -250,7 +301,11 @@ mod tests {
     }
 
     fn marked(label: &str) -> Marks {
-        Marks { label: Some(label.into()), tags: vec!["a".into()], comment: Some("hi".into()) }
+        Marks {
+            label: Some(label.into()),
+            tags: vec!["a".into()],
+            comment: Some("hi".into()),
+        }
     }
 
     #[test]
@@ -272,14 +327,25 @@ mod tests {
         let file = dir.join("f.txt").to_string_lossy().into_owned();
         std::fs::write(&file, "x").unwrap();
         let before = marked("Important");
-        assert!(crate::marks::set_many(vec![(file.clone(), Change::Put(before.clone()))])[0].after.is_ok());
+        assert!(
+            crate::marks::set_many(vec![(file.clone(), Change::Put(before.clone()))])[0]
+                .after
+                .is_ok()
+        );
         let after = crate::marks::set_many(vec![(file.clone(), Change::Clear)]);
         assert!(after[0].after.is_ok());
         assert!(crate::marks::read_many(std::slice::from_ref(&file))[0].is_empty());
 
-        record_marks_at(&log, "Changed the marks of 1 item".into(), vec![(file.clone(), before.clone(), Marks::default())]);
+        record_marks_at(
+            &log,
+            "Changed the marks of 1 item".into(),
+            vec![(file.clone(), before.clone(), Marks::default())],
+        );
         let all = actions_at(&log);
-        assert_eq!((all[0].kind.as_str(), all[0].items.len(), all[0].marks.len()), ("marks", 1, 1));
+        assert_eq!(
+            (all[0].kind.as_str(), all[0].items.len(), all[0].marks.len()),
+            ("marks", 1, 1)
+        );
         undo_at(&log, 0, all[0].id).unwrap();
         assert_eq!(crate::marks::read_many(std::slice::from_ref(&file))[0], before);
         assert!(actions_at(&log)[0].undone);
@@ -299,16 +365,28 @@ mod tests {
     #[test]
     fn undo_leaves_an_item_the_person_marked_since() {
         let (dir, log) = scratch("since");
-        let (a, b) = (dir.join("a.txt").to_string_lossy().into_owned(), dir.join("b.txt").to_string_lossy().into_owned());
+        let (a, b) = (
+            dir.join("a.txt").to_string_lossy().into_owned(),
+            dir.join("b.txt").to_string_lossy().into_owned(),
+        );
         for file in [&a, &b] {
             std::fs::write(file, "x").unwrap();
         }
         let given = marked("Done");
-        crate::marks::set_many(vec![(a.clone(), Change::Put(given.clone())), (b.clone(), Change::Put(given.clone()))]);
-        let changes = vec![(a.clone(), Marks::default(), given.clone()), (b.clone(), Marks::default(), given.clone())];
+        crate::marks::set_many(vec![
+            (a.clone(), Change::Put(given.clone())),
+            (b.clone(), Change::Put(given.clone())),
+        ]);
+        let changes = vec![
+            (a.clone(), Marks::default(), given.clone()),
+            (b.clone(), Marks::default(), given.clone()),
+        ];
         record_marks_at(&log, "Labeled 2 items “Done”".into(), changes);
         // The person comments on b afterwards: Undo takes the agent's marks off a, and leaves b as the person left it.
-        let mine = Marks { comment: Some("mine".into()), ..given };
+        let mine = Marks {
+            comment: Some("mine".into()),
+            ..given
+        };
         crate::marks::set_many(vec![(b.clone(), Change::Put(mine.clone()))]);
         undo_at(&log, 0, actions_at(&log)[0].id).unwrap();
         assert_eq!(crate::marks::read_many(&[a, b]), vec![Marks::default(), mine]);

@@ -5,7 +5,7 @@
 //! hand, and its Get access button on a denied folder with the bar forced.
 
 use super::*;
-use crate::explorer::fake::{file, folder, FakeDisk};
+use crate::explorer::fake::{FakeDisk, file, folder};
 use crate::explorer::{Found, Listed, LoadState, NavOptions, NoAccess};
 use crate::state;
 use crate::testing;
@@ -540,9 +540,10 @@ fn closed_rig(cx: &mut TestAppContext, name: &str, rtl: bool, refused: bool, can
 fn the_closed_bar_says_why_and_get_access_opens_the_folder(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut rig = closed_rig(cx, "closed", false, false, true);
-    assert!(rig
-        .explorer
-        .read_with(&rig.visual, |e, _| e.active_tab().is_some_and(|t| t.is_closed())));
+    assert!(
+        rig.explorer
+            .read_with(&rig.visual, |e, _| e.active_tab().is_some_and(|t| t.is_closed()))
+    );
     assert_eq!(
         rig.label_of(("pane-closed-text", 0)).as_deref(),
         Some("Windows keeps this folder closed to you: shown read-only from instant search.")
@@ -552,9 +553,10 @@ fn the_closed_bar_says_why_and_get_access_opens_the_folder(cx: &mut TestAppConte
     rig.disk
         .folder("C:\\locked", vec![file("C:\\locked", "inside.txt", 1, 0)]);
     rig.click(("pane-closed-get-access", 0));
-    assert!(rig
-        .explorer
-        .read_with(&rig.visual, |e, _| e.active_tab().is_some_and(|t| !t.is_closed())));
+    assert!(
+        rig.explorer
+            .read_with(&rig.visual, |e, _| e.active_tab().is_some_and(|t| !t.is_closed()))
+    );
     let working = rig.view(0).read_with(&rig.visual, |bars, _| bars.working());
     assert!(!working, "the button is ready again once Windows has answered");
 }
@@ -581,10 +583,11 @@ fn a_folder_the_index_lists_gets_the_closed_bar_and_get_access_opens_it_for_real
     rig.explorer.read_with(&rig.visual, |e, _| {
         let tab = e.active_tab().expect("a tab");
         assert!(tab.is_closed());
-        assert!(tab
-            .listing
-            .as_ref()
-            .is_some_and(|l| l.from_index && l.entries.len() == 1));
+        assert!(
+            tab.listing
+                .as_ref()
+                .is_some_and(|l| l.from_index && l.entries.len() == 1)
+        );
     });
     assert!(matches!(
         rig.bar(0),

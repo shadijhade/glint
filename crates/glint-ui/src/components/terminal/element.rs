@@ -26,11 +26,11 @@ use super::view::TerminalView;
 use crate::i18n;
 use alacritty_terminal::vte::ansi::CursorShape;
 use gpui_kit::{
-    fill, point, px, quad, relative, rgb, size, App, BorderStyle, Bounds, ContentMask, CursorStyle, DispatchPhase,
-    Edges, Element, ElementId, ElementInputHandler, Entity, FocusHandle, Font, FontStyle, FontWeight, GlobalElementId,
-    Hitbox, HitboxBehavior, Hsla, InspectorElementId, IntoElement, LayoutId, MouseDownEvent, MouseMoveEvent,
-    MouseUpEvent, Pixels, Point, ScrollEvent, SharedString, Size, StrikethroughStyle, Style, TextAlign, TextRun,
-    UnderlineStyle, Window,
+    App, BorderStyle, Bounds, ContentMask, CursorStyle, DispatchPhase, Edges, Element, ElementId, ElementInputHandler,
+    Entity, FocusHandle, Font, FontStyle, FontWeight, GlobalElementId, Hitbox, HitboxBehavior, Hsla,
+    InspectorElementId, IntoElement, LayoutId, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point,
+    ScrollEvent, SharedString, Size, StrikethroughStyle, Style, TextAlign, TextRun, UnderlineStyle, Window, fill,
+    point, px, quad, relative, rgb, size,
 };
 use std::cell::Cell;
 use std::rc::Rc;
@@ -230,12 +230,13 @@ impl Element for TerminalElement {
             (emu.snapshot(), size)
         });
         if previous != Some((cols, rows))
-            && let Some(report) = &self.on_size {
-                report(
-                    cols.min(usize::from(u16::MAX)) as u16,
-                    rows.min(usize::from(u16::MAX)) as u16,
-                );
-            }
+            && let Some(report) = &self.on_size
+        {
+            report(
+                cols.min(usize::from(u16::MAX)) as u16,
+                rows.min(usize::from(u16::MAX)) as u16,
+            );
+        }
         let origin = bounds.origin + point(pad_x, pad_y);
         // The scrollbar: a track down the end edge, a thumb for the view.
         let (track, thumb) = scrollbar_boxes(&snapshot, bounds, rows);

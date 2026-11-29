@@ -30,7 +30,7 @@
 //!   Undo button and the dialog's "Undo last batch" run that same step, and the explorer runs it through core's
 //!   all-or-nothing renamer, says how it went and reads the folders again.
 
-use crate::explorer::{try_explorer, BatchPair, UndoAction, UndoId};
+use crate::explorer::{BatchPair, UndoAction, UndoId, try_explorer};
 use crate::kit::prelude::*;
 use crate::{core_bridge, t, theme};
 use glint_core::batch_rename::{BatchRenameResult, RenamePair};
@@ -573,7 +573,10 @@ pub fn simulate(
         // empty one takes a space beside it along: `{label} {name}` is `report.pdf`, not ` report.pdf`.
         for (token, value) in [("{label}", label), ("{tags}", tags)] {
             built = if value.is_empty() {
-                built.replace(&format!("{token} "), "").replace(&format!(" {token}"), "").replace(token, "")
+                built
+                    .replace(&format!("{token} "), "")
+                    .replace(&format!(" {token}"), "")
+                    .replace(token, "")
             } else {
                 built.replace(token, value)
             };
@@ -773,9 +776,11 @@ impl DiffCache {
     fn get(&mut self, old: &str, new: &str) -> Arc<CharDiff> {
         let key = Self::key(old, new);
         if let Some((o, n, diff)) = self.diffs.get(&key)
-            && o == old && n == new {
-                return diff.clone();
-            }
+            && o == old
+            && n == new
+        {
+            return diff.clone();
+        }
         if self.diffs.len() >= Self::CAP {
             self.diffs.clear();
         }
@@ -1085,7 +1090,10 @@ impl BatchRename {
     fn read_marks(&mut self, cx: &mut Context<Self>) {
         self.marks = MarksRead::Reading;
         let paths: Vec<String> = self.items.iter().map(|i| i.path.clone()).collect();
-        let reading = crate::dialogs::tags::hub(cx).read(cx).backend().read_marks(paths.clone());
+        let reading = crate::dialogs::tags::hub(cx)
+            .read(cx)
+            .backend()
+            .read_marks(paths.clone());
         self._reading_marks = Some(cx.spawn(async move |this, cx| {
             let found = core_bridge::run(reading)
                 .await
@@ -2404,7 +2412,7 @@ pub fn open_with(
 mod tests {
     use super::*;
     use crate::explorer;
-    use crate::explorer::fake::{file, folder, FakeDisk};
+    use crate::explorer::fake::{FakeDisk, file, folder};
     use crate::testing;
     use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
     use gpui_kit::{TestAppContext, VisualTestContext};
@@ -2626,7 +2634,13 @@ mod tests {
         assert_eq!(names(&sim), ["Green report.pdf", "plain.pdf"]);
         let sim = simulate(&items, &HashSet::new(), &rules("{name} {tags}"), None, Some(&map));
         assert_eq!(names(&sim), ["report work q3.pdf", "plain.pdf"]);
-        let sim = simulate(&items, &HashSet::new(), &rules("{label} {tags} {name}"), None, Some(&map));
+        let sim = simulate(
+            &items,
+            &HashSet::new(),
+            &rules("{label} {tags} {name}"),
+            None,
+            Some(&map),
+        );
         assert_eq!(names(&sim), ["Green work q3 report.pdf", "plain.pdf"]);
         // Without a map (not read yet) both are empty.
         assert_eq!(run(&items, &rules("[{label}{tags}]")).rows[0].new_name, "[].pdf");
@@ -2647,7 +2661,10 @@ mod tests {
             tags: vec!["work".into()],
             comment: None,
         };
-        assert_eq!(mark_text(&labels, &marks), ("Important".to_string(), "work".to_string()));
+        assert_eq!(
+            mark_text(&labels, &marks),
+            ("Important".to_string(), "work".to_string())
+        );
     }
 
     #[test]
@@ -2666,7 +2683,13 @@ mod tests {
     fn arabic_label_and_tags_fill_the_pattern() {
         let items = [item("C:\\w", "تقرير.pdf")];
         let map = marked(&[(&items[0], "مهم", &["عمل", "تقرير"])]);
-        let sim = simulate(&items, &HashSet::new(), &rules("{label} {name} {tags}"), None, Some(&map));
+        let sim = simulate(
+            &items,
+            &HashSet::new(),
+            &rules("{label} {name} {tags}"),
+            None,
+            Some(&map),
+        );
         assert_eq!(names(&sim), ["مهم تقرير عمل تقرير.pdf"]);
     }
 
@@ -2840,8 +2863,8 @@ mod tests {
 
     #[test]
     fn every_icon_the_dialog_draws_is_in_the_embedded_assets() {
-        use gpui_kit::assets::AllAssets;
         use gpui_kit::AssetSource as _;
+        use gpui_kit::assets::AllAssets;
         for name in [
             IconName::Regex,
             IconName::RotateCcw,
@@ -3493,7 +3516,12 @@ mod tests {
             Box::pin(async move { Ok(paths.iter().map(|_| Vec::new()).collect()) })
         }
 
-        fn set(&self, _: Vec<String>, _: Vec<String>, _: Vec<String>) -> crate::dialogs::tags::Fut<Vec<(String, String)>> {
+        fn set(
+            &self,
+            _: Vec<String>,
+            _: Vec<String>,
+            _: Vec<String>,
+        ) -> crate::dialogs::tags::Fut<Vec<(String, String)>> {
             Box::pin(async { Ok(Vec::new()) })
         }
 
@@ -3505,7 +3533,10 @@ mod tests {
                 if let Some(wait) = wait {
                     let _ = wait.recv().await;
                 }
-                Ok(paths.iter().map(|p| known.get(p).cloned().unwrap_or_default()).collect())
+                Ok(paths
+                    .iter()
+                    .map(|p| known.get(p).cloned().unwrap_or_default())
+                    .collect())
             })
         }
     }
@@ -3524,8 +3555,16 @@ mod tests {
         let mut visual = window(cx);
         let backend = FakeMarks::default();
         let docs = vec![item("C:\\Docs", "a.pdf"), item("C:\\Docs", "b.pdf")];
-        backend.known.lock().unwrap().insert(docs[0].path.clone(), marks_of(None, &["Red", "work"]));
-        backend.known.lock().unwrap().insert(docs[1].path.clone(), marks_of(Some("Important"), &["q3"]));
+        backend
+            .known
+            .lock()
+            .unwrap()
+            .insert(docs[0].path.clone(), marks_of(None, &["Red", "work"]));
+        backend
+            .known
+            .lock()
+            .unwrap()
+            .insert(docs[1].path.clone(), marks_of(Some("Important"), &["q3"]));
         let (open_gate, gate) = async_channel::bounded::<()>(1);
         *backend.gate.lock().unwrap() = Some(gate);
         let shared = backend.clone();
@@ -3538,7 +3577,10 @@ mod tests {
         visual.update(|window, cx| pattern.update(cx, |p, cx| p.set_value("", window, cx)));
         type_into(&mut visual, &pattern, "{label}-{tags}");
         // Asked once, with every path; Rename waits.
-        assert_eq!(*backend.asked.lock().unwrap(), [vec![docs[0].path.clone(), docs[1].path.clone()]]);
+        assert_eq!(
+            *backend.asked.lock().unwrap(),
+            [vec![docs[0].path.clone(), docs[1].path.clone()]]
+        );
         assert!(model.read_with(&visual, |m, _| m.reading()));
         assert!(disabled(&mut visual, "batch-rename-apply"));
         open_gate.try_send(()).unwrap();
@@ -3556,7 +3598,11 @@ mod tests {
         let mut visual = window(cx);
         let backend = FakeMarks::default();
         let docs = vec![item("C:\\Docs", "a.pdf")];
-        backend.known.lock().unwrap().insert(docs[0].path.clone(), marks_of(None, &["a/b"]));
+        backend
+            .known
+            .lock()
+            .unwrap()
+            .insert(docs[0].path.clone(), marks_of(None, &["a/b"]));
         visual.update(|_, cx| crate::dialogs::tags::init_with(cx, Arc::new(backend)));
         let view = open_items(&mut visual, &Fake::default(), docs, &[]);
         let (pattern, model) = view.read_with(&visual, |v, _| (v.pattern.clone(), v.model.clone()));
@@ -3575,7 +3621,11 @@ mod tests {
         testing::set_rtl(true);
         let backend = FakeMarks::default();
         let docs = vec![item("C:\\مستندات", "تقرير.pdf")];
-        backend.known.lock().unwrap().insert(docs[0].path.clone(), marks_of(Some("مهم"), &["عمل"]));
+        backend
+            .known
+            .lock()
+            .unwrap()
+            .insert(docs[0].path.clone(), marks_of(Some("مهم"), &["عمل"]));
         visual.update(|_, cx| crate::dialogs::tags::init_with(cx, Arc::new(backend)));
         let view = open_items(&mut visual, &Fake::default(), docs, &[]);
         let (pattern, model) = view.read_with(&visual, |v, _| (v.pattern.clone(), v.model.clone()));
@@ -3583,7 +3633,10 @@ mod tests {
         type_into(&mut visual, &pattern, "{label} {name} {tags}");
         settle(&mut visual, "the marks", |cx| !model.read_with(cx, |m, _| m.reading()));
         assert_eq!(new_names(&mut visual, &model), ["مهم تقرير عمل.pdf"]);
-        assert_eq!(role_of(&mut visual, "تقرير.pdf → مهم تقرير عمل.pdf"), Some(Role::ListItem));
+        assert_eq!(
+            role_of(&mut visual, "تقرير.pdf → مهم تقرير عمل.pdf"),
+            Some(Role::ListItem)
+        );
         testing::set_rtl(false);
     }
 
@@ -3835,10 +3888,11 @@ mod tests {
         );
         let diff = glint_model::chardiff::diff("صورة_1.jpg", "صورة_جديدة_1.jpg");
         assert_eq!(diff.new_text(), "صورة_جديدة_1.jpg");
-        assert!(diff
-            .new
-            .iter()
-            .any(|p| p.edit == Edit::Inserted && p.text.contains("جديدة")));
+        assert!(
+            diff.new
+                .iter()
+                .any(|p| p.edit == Edit::Inserted && p.text.contains("جديدة"))
+        );
         // The runs line up with the text that is drawn, isolate mark and all: each one is exactly an inserted piece.
         let (shown, runs) = edit_runs(&diff.new, |edit| (edit == Edit::Inserted).then(HighlightStyle::default));
         assert!(shown.starts_with('\u{2067}'), "an Arabic name is isolated");

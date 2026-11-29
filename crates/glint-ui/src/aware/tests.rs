@@ -1,13 +1,13 @@
 //! Tests of the Aware entity: what it asks, what it keeps, what it tells the views, what it counts. Nothing
 //! here touches the engine, the clipboard, the disk or the index: the sources are fakes built in each test.
 
-use super::model::{Cache, Roots, INSIDE_FRESH, MOST_KEPT};
-use super::pulse::{buckets, Pulses};
+use super::model::{Cache, INSIDE_FRESH, MOST_KEPT, Roots};
+use super::pulse::{Pulses, buckets};
 use super::*;
-use crate::explorer::fake::{file, folder, FakeDisk};
+use crate::explorer::fake::{FakeDisk, file, folder};
 use crate::explorer::{Drive, NavOptions};
 use crate::testing;
-use glint_model::aware::{verdict, Algo, Origin, Part, Sums, Verdict};
+use glint_model::aware::{Algo, Origin, Part, Sums, Verdict, verdict};
 use glint_model::entries::attr;
 use gpui_kit::{TestAppContext, VisualTestContext};
 use std::cell::{Cell, RefCell};
@@ -49,7 +49,12 @@ impl Fake {
         Sources {
             probe: Rc::new(move |asks, lane, stop| {
                 let wants = asks.iter().map(|a| a.want).collect();
-                calls.borrow_mut().push(Call { paths: asks.into_iter().map(|a| a.path).collect(), wants, lane, stop });
+                calls.borrow_mut().push(Call {
+                    paths: asks.into_iter().map(|a| a.path).collect(),
+                    wants,
+                    lane,
+                    stop,
+                });
                 let (sender, receiver) = async_channel::unbounded();
                 senders.borrow_mut().push(sender);
                 receiver
@@ -73,12 +78,26 @@ impl Fake {
 
     fn send(&self, call: usize, path: &str, part: Part) {
         let sender = self.senders.borrow()[call].clone();
-        assert!(sender.try_send(Answer { path: path.into(), part }).is_ok());
+        assert!(
+            sender
+                .try_send(Answer {
+                    path: path.into(),
+                    part
+                })
+                .is_ok()
+        );
     }
 }
 
 fn drive(path: &str, kind: DriveKind) -> Drive {
-    Drive { path: path.into(), label: String::new(), kind, fs: "NTFS".into(), total: 100, free: 50 }
+    Drive {
+        path: path.into(),
+        label: String::new(),
+        kind,
+        fs: "NTFS".into(),
+        total: 100,
+        free: 50,
+    }
 }
 
 fn the_drives() -> Vec<Drive> {
@@ -193,16 +212,38 @@ fn a_look_for_now_takes_over_what_the_quiet_lane_has_not_answered_yet(cx: &mut T
     let asked_quietly = fake.calls.borrow()[0].wants[0];
     assert!(asked_quietly.origin && asked_quietly.locked_by);
     // The origin comes in; the rest is still on its way when the right-click arrives.
-    fake.send(0, "C:\\x\\a.bin", Part::Origin(Origin { host: "github.com".into(), blocked: true }));
+    fake.send(
+        0,
+        "C:\\x\\a.bin",
+        Part::Origin(Origin {
+            host: "github.com".into(),
+            blocked: true,
+        }),
+    );
     cx.run_until_parked();
-    assert!(look_now(cx, &world, std::slice::from_ref(&entry)), "something is being asked for now, so the menu waits");
+    assert!(
+        look_now(cx, &world, std::slice::from_ref(&entry)),
+        "something is being asked for now, so the menu waits"
+    );
     assert_eq!(fake.asked(), 2);
     let calls = fake.calls.borrow();
     assert_eq!(calls[1].lane, Lane::Now);
     let promoted = calls[1].wants[0];
     assert!(!promoted.origin, "what came in is not asked again");
-    assert_eq!(promoted, asked_quietly.minus(&Probed { origin: Some(Origin { host: String::new(), blocked: true }), ..Probed::default() }));
-    assert!(calls[0].stop.load(Ordering::SeqCst), "the quiet run was only about this file: it ends, nothing is asked twice");
+    assert_eq!(
+        promoted,
+        asked_quietly.minus(&Probed {
+            origin: Some(Origin {
+                host: String::new(),
+                blocked: true
+            }),
+            ..Probed::default()
+        })
+    );
+    assert!(
+        calls[0].stop.load(Ordering::SeqCst),
+        "the quiet run was only about this file: it ends, nothing is asked twice"
+    );
     assert!(!calls[1].stop.load(Ordering::SeqCst));
 }
 
@@ -230,7 +271,10 @@ fn a_quiet_run_that_is_about_other_files_too_goes_on_when_one_of_them_is_taken_o
     look_ahead(cx, &world, &[one.clone(), two.clone()]);
     assert!(look_now(cx, &world, std::slice::from_ref(&one)));
     assert_eq!(fake.calls.borrow()[1].paths, vec!["C:\\x\\one.bin".to_string()]);
-    assert!(!fake.stopped(0), "the selection's other file is still being found out quietly");
+    assert!(
+        !fake.stopped(0),
+        "the selection's other file is still being found out quietly"
+    );
 }
 
 #[gpui_kit::test]
@@ -253,7 +297,8 @@ fn count_answers(cx: &mut TestAppContext, aware: &Entity<Aware>) -> Rc<Cell<u32>
     let seen = Rc::new(Cell::new(0));
     let counter = seen.clone();
     cx.update(|cx| {
-        cx.subscribe(aware, move |_, _: &Answered, _| counter.set(counter.get() + 1)).detach();
+        cx.subscribe(aware, move |_, _: &Answered, _| counter.set(counter.get() + 1))
+            .detach();
     });
     seen
 }
@@ -267,14 +312,28 @@ fn an_answer_is_kept_and_announced_at_once_and_only_the_redraw_waits_for_the_fra
     look_ahead(cx, &world, std::slice::from_ref(&entry));
     let (heard, answers) = (count_notices(cx, &world.aware), count_answers(cx, &world.aware));
     // A fast first answer is told to the views with no wait before it.
-    fake.send(0, "C:\\x\\a.bin", Part::Origin(Origin { host: "github.com".into(), blocked: true }));
+    fake.send(
+        0,
+        "C:\\x\\a.bin",
+        Part::Origin(Origin {
+            host: "github.com".into(),
+            blocked: true,
+        }),
+    );
     cx.run_until_parked();
     assert_eq!((heard.get(), answers.get()), (1, 1));
     // The next, a moment later, is kept at once and announced at once; the redraw is due at the frame's end.
     fake.send(0, "C:\\x\\a.bin", Part::OpensWith("Notepad".into()));
     cx.run_until_parked();
-    let known = world.aware.read_with(cx, |aware, _| aware.probed(&entry).cloned()).expect("kept");
-    assert_eq!(known.opens_with.as_deref(), Some("Notepad"), "kept without waiting a frame");
+    let known = world
+        .aware
+        .read_with(cx, |aware, _| aware.probed(&entry).cloned())
+        .expect("kept");
+    assert_eq!(
+        known.opens_with.as_deref(),
+        Some("Notepad"),
+        "kept without waiting a frame"
+    );
     assert_eq!((heard.get(), answers.get()), (1, 2));
     // Answers within the same frame add nothing to what is owed.
     fake.send(0, "C:\\x\\a.bin", Part::Pages(2));
@@ -282,7 +341,11 @@ fn an_answer_is_kept_and_announced_at_once_and_only_the_redraw_waits_for_the_fra
     assert_eq!((heard.get(), answers.get()), (1, 3));
     cx.executor().advance_clock(FRAME);
     cx.run_until_parked();
-    assert_eq!(heard.get(), 2, "one notice for everything that came in during the frame");
+    assert_eq!(
+        heard.get(),
+        2,
+        "one notice for everything that came in during the frame"
+    );
     // After a quiet while the next answer is told at once again.
     cx.executor().advance_clock(Duration::from_millis(100));
     std::thread::sleep(FRAME);
@@ -303,12 +366,22 @@ fn what_was_asked_is_answered_when_every_part_came_in_or_the_run_ended(cx: &mut 
     assert!(!answered(cx));
     let asked = fake.calls.borrow()[0].wants[0];
     let all = [
-        (asked.origin, Part::Origin(Origin { host: String::new(), blocked: false })),
+        (
+            asked.origin,
+            Part::Origin(Origin {
+                host: String::new(),
+                blocked: false,
+            }),
+        ),
         (asked.locked_by, Part::LockedBy(Vec::new())),
         (asked.opens_with, Part::OpensWith("Notepad".into())),
         (asked.twins, Part::Twins(Vec::new())),
     ];
-    let parts: Vec<Part> = all.into_iter().filter(|(wanted, _)| *wanted).map(|(_, part)| part).collect();
+    let parts: Vec<Part> = all
+        .into_iter()
+        .filter(|(wanted, _)| *wanted)
+        .map(|(_, part)| part)
+        .collect();
     let last = parts.len() - 1;
     for (n, part) in parts.into_iter().enumerate() {
         assert!(!answered(cx), "part {n} is still to come");
@@ -334,10 +407,22 @@ fn a_folders_inside_is_answered_only_when_it_has_been_counted(cx: &mut TestAppCo
     let world = world(cx, &fake, &disk, "C:\\x");
     let dir = folder("C:\\x", "d");
     look_ahead(cx, &world, std::slice::from_ref(&dir));
-    let inside = |done| Part::Inside(glint_model::aware::Inside { files: 1, folders: 0, bytes: 5, junk: 0, done, from_index: false });
+    let inside = |done| {
+        Part::Inside(glint_model::aware::Inside {
+            files: 1,
+            folders: 0,
+            bytes: 5,
+            junk: 0,
+            done,
+            from_index: false,
+        })
+    };
     fake.send(0, "C:\\x\\d", inside(false));
     cx.run_until_parked();
-    assert!(!world.aware.read_with(cx, |aware, _| aware.answered(&dir)), "still counting");
+    assert!(
+        !world.aware.read_with(cx, |aware, _| aware.answered(&dir)),
+        "still counting"
+    );
     fake.send(0, "C:\\x\\d", inside(true));
     cx.run_until_parked();
     assert!(world.aware.read_with(cx, |aware, _| aware.answered(&dir)));
@@ -352,10 +437,20 @@ fn answers_sent_together_are_kept_and_the_views_hear_of_them_once(cx: &mut TestA
     look_ahead(cx, &world, std::slice::from_ref(&entry));
     let heard = count_notices(cx, &world.aware);
     fake.send(0, "C:\\x\\a.bin", Part::LockedBy(vec!["Word".into()]));
-    fake.send(0, "C:\\X\\A.BIN", Part::Origin(Origin { host: "github.com".into(), blocked: true }));
+    fake.send(
+        0,
+        "C:\\X\\A.BIN",
+        Part::Origin(Origin {
+            host: "github.com".into(),
+            blocked: true,
+        }),
+    );
     fake.send(0, "C:\\x\\a.bin", Part::OpensWith("Notepad".into()));
     cx.run_until_parked();
-    let known = world.aware.read_with(cx, |aware, _| aware.probed(&entry).cloned()).expect("kept");
+    let known = world
+        .aware
+        .read_with(cx, |aware, _| aware.probed(&entry).cloned())
+        .expect("kept");
     assert_eq!(known.locked_by, Some(vec!["Word".to_string()]));
     assert_eq!(known.origin.as_ref().map(|o| o.host.as_str()), Some("github.com"));
     assert_eq!(known.opens_with.as_deref(), Some("Notepad"));
@@ -371,12 +466,21 @@ fn a_file_that_changed_is_asked_about_again_and_the_old_answer_is_gone(cx: &mut 
     look_ahead(cx, &world, std::slice::from_ref(&entry));
     fake.send(0, "C:\\x\\a.bin", Part::Pages(3));
     cx.run_until_parked();
-    assert_eq!(world.aware.read_with(cx, |a, _| a.probed(&entry).and_then(|p| p.pages)), Some(3));
+    assert_eq!(
+        world.aware.read_with(cx, |a, _| a.probed(&entry).and_then(|p| p.pages)),
+        Some(3)
+    );
     let grown = file("C:\\x", "a.bin", 6000, 0);
-    assert!(world.aware.read_with(cx, |a, _| a.probed(&grown).is_none()), "not the file that was asked about");
+    assert!(
+        world.aware.read_with(cx, |a, _| a.probed(&grown).is_none()),
+        "not the file that was asked about"
+    );
     look_ahead(cx, &world, std::slice::from_ref(&grown));
     assert_eq!(fake.asked(), 2);
-    assert_eq!(world.aware.read_with(cx, |a, _| a.probed(&grown).and_then(|p| p.pages)), None);
+    assert_eq!(
+        world.aware.read_with(cx, |a, _| a.probed(&grown).and_then(|p| p.pages)),
+        None
+    );
     assert!(world.aware.read_with(cx, |a, _| a.probed(&entry).is_none()));
     let touched = file("C:\\x", "a.bin", 6000, 99);
     look_ahead(cx, &world, std::slice::from_ref(&touched));
@@ -393,7 +497,10 @@ fn looking_ahead_again_stops_the_quiet_run_but_not_the_one_for_now_and_rest_stop
     assert_eq!((fake.stopped(0), fake.stopped(1)), (false, false));
     assert_eq!(fake.calls.borrow()[1].lane, Lane::Now);
     look_ahead(cx, &world, &[a_file("three.bin")]);
-    assert_eq!((fake.stopped(0), fake.stopped(1), fake.stopped(2)), (true, false, false));
+    assert_eq!(
+        (fake.stopped(0), fake.stopped(1), fake.stopped(2)),
+        (true, false, false)
+    );
     world.aware.update(cx, |aware, _| aware.rest());
     assert_eq!((fake.stopped(1), fake.stopped(2)), (true, true));
 }
@@ -426,7 +533,11 @@ fn entries_off_the_fixed_drives_are_never_asked_about_and_only_two_hundred_are(c
     let _guard = testing::lock();
     let fake = Fake::new();
     let world = world(cx, &fake, &empty_disk(), "C:\\x");
-    look_ahead(cx, &world, &[file("Z:\\n", "a.bin", 5000, 0), file("Q:\\n", "b.bin", 5000, 0)]);
+    look_ahead(
+        cx,
+        &world,
+        &[file("Z:\\n", "a.bin", 5000, 0), file("Q:\\n", "b.bin", 5000, 0)],
+    );
     assert_eq!(fake.asked(), 0, "a network drive and a drive nobody knows");
     let many: Vec<FileEntry> = (0..201).map(|n| a_file(&format!("f{n}.bin"))).collect();
     look_now(cx, &world, &many);
@@ -477,7 +588,12 @@ fn a_selection_is_looked_at_after_it_settles_and_a_huge_one_is_not(cx: &mut Test
     assert_eq!(fake.asked(), 0, "opening a folder selects nothing");
 
     world.explorer.update(cx, |e, cx| {
-        e.set_selection(["C:\\x\\one.txt", "C:\\x\\two.txt"], Some("C:\\x\\one.txt"), Some("C:\\x\\two.txt"), cx)
+        e.set_selection(
+            ["C:\\x\\one.txt", "C:\\x\\two.txt"],
+            Some("C:\\x\\one.txt"),
+            Some("C:\\x\\two.txt"),
+            cx,
+        )
     });
     cx.run_until_parked();
     assert_eq!(fake.asked(), 0, "not before the selection has settled");
@@ -489,9 +605,9 @@ fn a_selection_is_looked_at_after_it_settles_and_a_huge_one_is_not(cx: &mut Test
     assert_eq!(asked, vec!["C:\\x\\one.txt".to_string(), "C:\\x\\two.txt".to_string()]);
     assert_eq!(fake.calls.borrow()[0].lane, Lane::Quiet);
 
-    world
-        .explorer
-        .update(cx, |e, cx| e.set_selection(bulk.iter(), Some("C:\\x\\bulk0.bin"), Some("C:\\x\\bulk1.bin"), cx));
+    world.explorer.update(cx, |e, cx| {
+        e.set_selection(bulk.iter(), Some("C:\\x\\bulk0.bin"), Some("C:\\x\\bulk1.bin"), cx)
+    });
     cx.executor().advance_clock(Duration::from_millis(400));
     cx.run_until_parked();
     assert_eq!(fake.asked(), 1, "three hundred selected: nothing is asked");
@@ -508,8 +624,16 @@ fn a_folders_inside_is_asked_again_only_once_its_answer_is_old() {
     assert!(first.inside);
     cache.asking(&docs, first, start);
     assert!(cache.take("C:\\x\\docs", Part::Pages(1)));
-    assert!(!cache.plan(&docs, start + Duration::from_secs(5), SumsWant::default()).inside, "asked a moment ago");
-    assert!(cache.plan(&docs, start + INSIDE_FRESH, SumsWant::default()).inside, "old enough to ask again");
+    assert!(
+        !cache
+            .plan(&docs, start + Duration::from_secs(5), SumsWant::default())
+            .inside,
+        "asked a moment ago"
+    );
+    assert!(
+        cache.plan(&docs, start + INSIDE_FRESH, SumsWant::default()).inside,
+        "old enough to ask again"
+    );
     assert!(cache.probed(&docs).is_some(), "the old answer stays meanwhile");
 }
 
@@ -525,14 +649,21 @@ fn only_the_most_recently_asked_paths_are_kept_and_forgetting_is_not_case_sensit
     assert!(cache.len() <= MOST_KEPT);
     let newest = file("C:\\x", &format!("f{}.bin", MOST_KEPT + 99), 5000, 0);
     assert!(cache.probed(&newest).is_some(), "the newest survives");
-    assert!(cache.probed(&file("C:\\x", "f0.bin", 5000, 0)).is_none(), "the oldest went");
+    assert!(
+        cache.probed(&file("C:\\x", "f0.bin", 5000, 0)).is_none(),
+        "the oldest went"
+    );
     cache.forget("C:\\X\\F500.BIN");
     assert!(cache.probed(&file("C:\\x", "f500.bin", 5000, 0)).is_none());
 }
 
 #[test]
 fn the_longest_drive_root_decides_whether_a_path_is_on_a_fixed_disk() {
-    let roots = Roots(vec![("c:\\".into(), true), ("c:\\share\\".into(), false), ("z:\\".into(), false)]);
+    let roots = Roots(vec![
+        ("c:\\".into(), true),
+        ("c:\\share\\".into(), false),
+        ("z:\\".into(), false),
+    ]);
     assert!(roots.fixed("C:\\Users\\a.txt"));
     assert!(!roots.fixed("C:\\Share\\a.txt"));
     assert!(!roots.fixed("Z:\\a.txt"));
@@ -567,7 +698,11 @@ fn buckets_are_two_seconds_wide_with_the_newest_last_and_stop_at_255() {
     assert_eq!((old[0], old.iter().map(|n| u32::from(*n)).sum::<u32>()), (1, 1));
     assert_eq!(buckets(&secs(&[60, 400])), [0; 30], "a minute old is gone");
     let two_apart = buckets(&secs(&[1, 2, 3]));
-    assert_eq!((two_apart[29], two_apart[28]), (1, 2), "0-1 s and 2-3 s are two buckets");
+    assert_eq!(
+        (two_apart[29], two_apart[28]),
+        (1, 2),
+        "0-1 s and 2-3 s are two buckets"
+    );
     let crowd = buckets(&vec![Duration::from_secs(1); 300]);
     assert_eq!(crowd[29], 255);
 }
@@ -582,8 +717,14 @@ fn a_folder_is_changing_with_three_beats_in_ten_seconds_and_not_with_fewer_or_ol
     assert!(!pulses.changing("C:\\x", now), "two beats are not enough");
     pulses.beat("C:\\x", start + Duration::from_secs(2));
     assert!(pulses.changing("C:\\x", now));
-    assert!(!pulses.changing("C:\\x", start + Duration::from_secs(20)), "the beats are old");
-    assert!(pulses.pulse("C:\\x", start + Duration::from_secs(20)).is_some(), "but still in the minute");
+    assert!(
+        !pulses.changing("C:\\x", start + Duration::from_secs(20)),
+        "the beats are old"
+    );
+    assert!(
+        pulses.pulse("C:\\x", start + Duration::from_secs(20)).is_some(),
+        "but still in the minute"
+    );
     assert!(pulses.pulse("C:\\x", start + Duration::from_secs(90)).is_none());
     assert!(pulses.pulse("C:\\other", now).is_none());
 }
@@ -616,7 +757,9 @@ fn a_change_in_the_shown_folder_tells_the_views_and_one_elsewhere_does_not(cx: &
     }
     cx.run_until_parked();
     assert!(heard.get() >= 1);
-    let (changing, pulse) = world.aware.read_with(cx, |a, _| (a.changing("C:\\x"), a.pulse("C:\\x")));
+    let (changing, pulse) = world
+        .aware
+        .read_with(cx, |a, _| (a.changing("C:\\x"), a.pulse("C:\\x")));
     assert!(changing);
     assert_eq!(pulse.map(|p| p[29]), Some(3));
     let before = heard.get();
@@ -638,11 +781,26 @@ fn the_clipboard_is_read_when_its_count_moves_and_not_otherwise(cx: &mut TestApp
     assert_eq!(world.aware.read_with(&visual, |a, _| a.clip().clone()), Clip::Empty);
 
     fake.seq.set(7);
-    *fake.clip.borrow_mut() = Clip::Files { count: 3, cut: true, from: Some("C:\\x".into()), names: vec!["a".into()] };
+    *fake.clip.borrow_mut() = Clip::Files {
+        count: 3,
+        cut: true,
+        from: Some("C:\\x".into()),
+        names: vec!["a".into()],
+    };
     visual.executor().advance_clock(Duration::from_millis(800));
     visual.run_until_parked();
     let now = world.aware.read_with(&visual, |a, _| a.clip().clone());
-    assert!(matches!(now, Clip::Files { count: 3, cut: true, .. }), "{now:?}");
+    assert!(
+        matches!(
+            now,
+            Clip::Files {
+                count: 3,
+                cut: true,
+                ..
+            }
+        ),
+        "{now:?}"
+    );
     assert_eq!((heard.get(), fake.clip_reads.get()), (1, 1));
 
     visual.executor().advance_clock(Duration::from_millis(800));
@@ -675,11 +833,21 @@ fn a_checksum_on_the_clipboard_has_the_one_selected_file_checked_on_the_quiet_la
     let (mut visual, _) = testing::open_window(cx, |_, cx| cx.new(|_| Blank));
     visual.update(|window, _| window.activate_window());
     let entry = a_file("a.bin");
-    world.explorer.update(&mut visual, |e, cx| e.select_only(Some("C:\\x\\a.bin"), cx));
-    visual.executor().advance_clock(SELECTION_SETTLES + Duration::from_millis(10));
+    world
+        .explorer
+        .update(&mut visual, |e, cx| e.select_only(Some("C:\\x\\a.bin"), cx));
+    visual
+        .executor()
+        .advance_clock(SELECTION_SETTLES + Duration::from_millis(10));
     visual.run_until_parked();
     let first = fake.asked();
-    assert!(fake.calls.borrow().iter().all(|call| call.wants.iter().all(|w| w.sums.is_empty())), "nothing to compare with");
+    assert!(
+        fake.calls
+            .borrow()
+            .iter()
+            .all(|call| call.wants.iter().all(|w| w.sums.is_empty())),
+        "nothing to compare with"
+    );
 
     // The person copies the checksum from the download page: the selected file is looked at again for it.
     copy_text(&mut visual, &fake, &format!("  {}\r\n", SHA256_ABC.to_uppercase()));
@@ -695,11 +863,19 @@ fn a_checksum_on_the_clipboard_has_the_one_selected_file_checked_on_the_quiet_la
     }
     // Its checksums come in, and the file agrees.
     let call = fake.asked() - 1;
-    fake.send(call, "C:\\x\\a.bin", Part::Sums(Sums { sha256: Some(SHA256_ABC.into()), blake3: Some("0".repeat(64)), ..Sums::default() }));
+    fake.send(
+        call,
+        "C:\\x\\a.bin",
+        Part::Sums(Sums {
+            sha256: Some(SHA256_ABC.into()),
+            blake3: Some("0".repeat(64)),
+            ..Sums::default()
+        }),
+    );
     visual.run_until_parked();
-    let said = world.aware.read_with(&visual, |a, _| {
-        verdict(a.probed(&entry)?.sums.as_ref()?, a.copied()?)
-    });
+    let said = world
+        .aware
+        .read_with(&visual, |a, _| verdict(a.probed(&entry)?.sums.as_ref()?, a.copied()?));
     assert_eq!(said, Some(Verdict::Match(Algo::Sha256)));
 
     // Text that is not a checksum takes the comparison away.
@@ -716,7 +892,14 @@ fn only_one_file_of_a_size_worth_reading_is_checked_against_a_copied_checksum(cx
     visual.update(|window, _| window.activate_window());
     copy_text(&mut visual, &fake, SHA256_ABC);
     assert!(world.aware.read_with(&visual, |a, _| a.copied().is_some()));
-    let sums_asked = |fake: &Fake| fake.calls.borrow().iter().flat_map(|c| c.wants.iter()).filter(|w| !w.sums.is_empty()).count();
+    let sums_asked = |fake: &Fake| {
+        fake.calls
+            .borrow()
+            .iter()
+            .flat_map(|c| c.wants.iter())
+            .filter(|w| !w.sums.is_empty())
+            .count()
+    };
     // Many files, folders and a file past the cap ask nothing for it.
     let many: Vec<FileEntry> = (0..5).map(|n| a_file(&format!("m{n}.bin"))).collect();
     look_ahead(cx, &world, &many);
@@ -749,10 +932,22 @@ fn a_copied_md5_or_sha1_has_the_file_read_for_that_one_checksum(cx: &mut TestApp
     let sums_of_last = |fake: &Fake| fake.calls.borrow().last().expect("a call").wants[0].sums;
     copy_text(&mut visual, &fake, "d41d8cd98f00b204e9800998ecf8427e");
     look_ahead(cx, &world, &[a_file("m.bin")]);
-    assert_eq!(sums_of_last(&fake), SumsWant { md5: true, ..SumsWant::default() });
+    assert_eq!(
+        sums_of_last(&fake),
+        SumsWant {
+            md5: true,
+            ..SumsWant::default()
+        }
+    );
     copy_text(&mut visual, &fake, "da39a3ee5e6b4b0d3255bfef95601890afd80709");
     look_ahead(cx, &world, &[a_file("n.bin")]);
-    assert_eq!(sums_of_last(&fake), SumsWant { sha1: true, ..SumsWant::default() });
+    assert_eq!(
+        sums_of_last(&fake),
+        SumsWant {
+            sha1: true,
+            ..SumsWant::default()
+        }
+    );
 }
 
 #[gpui_kit::test]
@@ -769,7 +964,14 @@ fn a_menu_does_not_wait_for_a_file_that_is_being_read_for_its_checksums(cx: &mut
     // Everything but the checksums comes in.
     let call = fake.asked() - 1;
     if wants.origin {
-        fake.send(call, "C:\\x\\a.bin", Part::Origin(Origin { host: String::new(), blocked: false }));
+        fake.send(
+            call,
+            "C:\\x\\a.bin",
+            Part::Origin(Origin {
+                host: String::new(),
+                blocked: false,
+            }),
+        );
     }
     if wants.locked_by {
         fake.send(call, "C:\\x\\a.bin", Part::LockedBy(Vec::new()));
@@ -781,15 +983,26 @@ fn a_menu_does_not_wait_for_a_file_that_is_being_read_for_its_checksums(cx: &mut
         fake.send(call, "C:\\x\\a.bin", Part::Twins(Vec::new()));
     }
     visual.run_until_parked();
-    assert!(world.aware.read_with(&visual, |a, _| a.settling(&entry)), "still reading it");
-    assert!(world.aware.read_with(&visual, |a, _| a.answered(&entry)), "but nothing a menu shows waits for that");
+    assert!(
+        world.aware.read_with(&visual, |a, _| a.settling(&entry)),
+        "still reading it"
+    );
+    assert!(
+        world.aware.read_with(&visual, |a, _| a.answered(&entry)),
+        "but nothing a menu shows waits for that"
+    );
 }
 
 #[test]
 fn files_on_the_clipboard_say_how_many_the_first_names_and_the_folder_they_share() {
     let paths: Vec<String> = (0..7).map(|n| format!("C:\\docs\\f{n}.txt")).collect();
     match super::clip::files_clip(&paths, false) {
-        Some(Clip::Files { count, cut, from, names }) => {
+        Some(Clip::Files {
+            count,
+            cut,
+            from,
+            names,
+        }) => {
             assert_eq!((count, cut), (7, false));
             assert_eq!(from.as_deref(), Some("C:\\docs"));
             assert_eq!(names.len(), 5);
@@ -798,7 +1011,14 @@ fn files_on_the_clipboard_say_how_many_the_first_names_and_the_folder_they_share
         other => panic!("{other:?}"),
     }
     let mixed = vec!["C:\\a\\x.txt".to_string(), "C:\\b\\y.txt".to_string()];
-    assert!(matches!(super::clip::files_clip(&mixed, true), Some(Clip::Files { from: None, cut: true, .. })));
+    assert!(matches!(
+        super::clip::files_clip(&mixed, true),
+        Some(Clip::Files {
+            from: None,
+            cut: true,
+            ..
+        })
+    ));
     assert!(super::clip::files_clip(&[], false).is_none());
     let arabic = vec!["C:\\وثائق\\تقرير الربع 1.pdf".to_string()];
     assert!(matches!(
@@ -821,7 +1041,11 @@ fn saved_state(cx: &mut TestAppContext, tag: &str) {
 }
 
 fn pictures() -> Facts {
-    Facts { shape: Shape::Pictures, count: 2, ..Facts::default() }
+    Facts {
+        shape: Shape::Pictures,
+        count: 2,
+        ..Facts::default()
+    }
 }
 
 #[gpui_kit::test]
@@ -842,13 +1066,19 @@ fn a_habit_is_used_only_while_learning_and_suggesting_are_on(cx: &mut TestAppCon
         assert_eq!(picks[0].key, "do:a-row-with-no-rule");
 
         state::update(cx, |s| s.learn = false);
-        assert!(suggest(cx, &pictures(), None, &keys, 3).is_empty(), "a habit adds nothing with learning off");
+        assert!(
+            suggest(cx, &pictures(), None, &keys, 3).is_empty(),
+            "a habit adds nothing with learning off"
+        );
 
         state::update(cx, |s| {
             s.learn = true;
             s.suggest = false;
         });
-        assert!(suggest(cx, &pictures(), None, &keys, 3).is_empty(), "nothing is suggested with suggesting off");
+        assert!(
+            suggest(cx, &pictures(), None, &keys, 3).is_empty(),
+            "nothing is suggested with suggesting off"
+        );
     });
 }
 
@@ -857,15 +1087,18 @@ fn counting_is_off_with_learning_off_and_never_counts_a_basic_row(cx: &mut TestA
     let _guard = testing::lock();
     saved_state(cx, "count");
     cx.update(|cx| {
-        let uses = |cx: &App, key: &str| {
-            persistence::app(cx).map_or(0, |app| app.habits.action_uses(Shape::Picture, key))
-        };
+        let uses =
+            |cx: &App, key: &str| persistence::app(cx).map_or(0, |app| app.habits.action_uses(Shape::Picture, key));
         note_action(cx, Shape::Picture, "do:x-ray");
         note_action(cx, Shape::Picture, "cmd:copy");
         note_action(cx, Shape::Picture, "task:toggle-pin");
         note_action(cx, Shape::Picture, "");
         assert_eq!(uses(cx, "do:x-ray"), 1);
-        assert_eq!(uses(cx, "cmd:copy") + uses(cx, "task:toggle-pin") + uses(cx, ""), 0, "basic rows are not counted");
+        assert_eq!(
+            uses(cx, "cmd:copy") + uses(cx, "task:toggle-pin") + uses(cx, ""),
+            0,
+            "basic rows are not counted"
+        );
 
         state::update(cx, |s| s.learn = false);
         note_action(cx, Shape::Picture, "do:x-ray");
@@ -877,8 +1110,14 @@ fn counting_is_off_with_learning_off_and_never_counts_a_basic_row(cx: &mut TestA
         state::update(cx, |s| s.learn = true);
         note_place(cx, &["png".into(), "jpg".into()], "C:\\Pictures");
         note_place(cx, &[], "C:\\Somewhere");
-        assert_eq!(places_for(cx, "png").first().map(|p| p.folder.as_str()), Some("C:\\Pictures"));
-        assert_eq!(places_for(cx, "").first().map(|p| p.folder.as_str()), Some("C:\\Somewhere"));
+        assert_eq!(
+            places_for(cx, "png").first().map(|p| p.folder.as_str()),
+            Some("C:\\Pictures")
+        );
+        assert_eq!(
+            places_for(cx, "").first().map(|p| p.folder.as_str()),
+            Some("C:\\Somewhere")
+        );
         state::update(cx, |s| s.suggest = false);
         assert!(places_for(cx, "png").is_empty(), "no usual place with suggesting off");
 
@@ -912,7 +1151,10 @@ fn the_facts_of_two_pictures_and_of_something_in_an_archive(cx: &mut TestAppCont
         assert_eq!(facts.ext, None);
 
         let none = super::facts(cx, &[]);
-        assert_eq!((none.shape, none.count, none.first_name.as_str()), (Shape::Nothing, 0, ""));
+        assert_eq!(
+            (none.shape, none.count, none.first_name.as_str()),
+            (Shape::Nothing, 0, "")
+        );
     });
 }
 

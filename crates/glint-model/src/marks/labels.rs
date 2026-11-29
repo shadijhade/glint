@@ -128,10 +128,18 @@ pub fn shown(labels: &[Label], marks: &Marks) -> Shown {
         if let Some((i, label)) = label_of(labels, tag) {
             let mut tags = marks.tags.clone();
             tags.remove(n);
-            return Shown { label: Some(label.name.clone()), place: Some(i), tags };
+            return Shown {
+                label: Some(label.name.clone()),
+                place: Some(i),
+                tags,
+            };
         }
     }
-    Shown { label: None, place: None, tags: marks.tags.clone() }
+    Shown {
+        label: None,
+        place: None,
+        tags: marks.tags.clone(),
+    }
 }
 
 /// What a file's marks are written as the next time they are written: tidy, a 0.16 color tag made
@@ -148,9 +156,10 @@ pub fn settled(labels: &[Label], marks: &Marks) -> Marks {
         }
         Some(l) => {
             if let Some((_, label)) = label_of(labels, &l)
-                && !same_label(&label.name, &l) {
-                    m.label = Some(label.name.clone());
-                }
+                && !same_label(&label.name, &l)
+            {
+                m.label = Some(label.name.clone());
+            }
         }
     }
     m
@@ -161,7 +170,11 @@ mod tests {
     use super::*;
 
     fn m(label: Option<&str>, tags: &[&str]) -> Marks {
-        Marks { label: label.map(String::from), tags: tags.iter().map(|t| t.to_string()).collect(), comment: None }
+        Marks {
+            label: label.map(String::from),
+            tags: tags.iter().map(|t| t.to_string()).collect(),
+            comment: None,
+        }
     }
 
     fn renamed() -> Vec<Label> {
@@ -186,7 +199,10 @@ mod tests {
     #[test]
     fn a_label_is_found_by_its_name_in_any_case_and_padding() {
         let l = default_labels();
-        assert_eq!((place(&l, "red"), place(&l, " RED "), place(&l, "Red")), (Some(0), Some(0), Some(0)));
+        assert_eq!(
+            (place(&l, "red"), place(&l, " RED "), place(&l, "Red")),
+            (Some(0), Some(0), Some(0))
+        );
     }
 
     #[test]
@@ -205,14 +221,21 @@ mod tests {
     fn a_renamed_label_is_found_by_both_names_and_a_new_one_wins_the_old_name() {
         let mut l = renamed();
         assert_eq!((place(&l, "red"), place(&l, "important")), (Some(0), Some(0)));
-        l.push(Label { name: "Red".into(), color: 1, was: vec![] });
+        l.push(Label {
+            name: "Red".into(),
+            color: 1,
+            was: vec![],
+        });
         assert_eq!(place(&l, "red"), Some(7));
     }
 
     #[test]
     fn a_label_this_pc_has_is_drawn_by_its_name_now_with_its_place() {
         let s = shown(&renamed(), &m(Some("red"), &["x"]));
-        assert_eq!((s.label.as_deref(), s.place, s.tags), (Some("Important"), Some(0), vec!["x".to_string()]));
+        assert_eq!(
+            (s.label.as_deref(), s.place, s.tags),
+            (Some("Important"), Some(0), vec!["x".to_string()])
+        );
     }
 
     #[test]
@@ -236,7 +259,10 @@ mod tests {
 
     #[test]
     fn settling_makes_a_color_tag_the_label() {
-        assert_eq!(settled(&default_labels(), &m(None, &["Work", "red"])), m(Some("Red"), &["Work"]));
+        assert_eq!(
+            settled(&default_labels(), &m(None, &["Work", "red"])),
+            m(Some("Red"), &["Work"])
+        );
     }
 
     #[test]
@@ -254,11 +280,28 @@ mod tests {
 
     #[test]
     fn a_label_is_saved_as_json_with_was_only_when_it_has_some() {
-        let mut l = Label { name: "Red".into(), color: 15680580, was: vec![] };
-        assert_eq!(serde_json::to_string(&l).unwrap_or_default(), r#"{"name":"Red","color":15680580}"#);
+        let mut l = Label {
+            name: "Red".into(),
+            color: 15680580,
+            was: vec![],
+        };
+        assert_eq!(
+            serde_json::to_string(&l).unwrap_or_default(),
+            r#"{"name":"Red","color":15680580}"#
+        );
         l.was = vec!["Red".into()];
-        assert_eq!(serde_json::to_string(&l).unwrap_or_default(), r#"{"name":"Red","color":15680580,"was":["Red"]}"#);
+        assert_eq!(
+            serde_json::to_string(&l).unwrap_or_default(),
+            r#"{"name":"Red","color":15680580,"was":["Red"]}"#
+        );
         let back: Option<Label> = serde_json::from_str(r#"{"name":"X","color":1}"#).ok();
-        assert_eq!(back, Some(Label { name: "X".into(), color: 1, was: vec![] }));
+        assert_eq!(
+            back,
+            Some(Label {
+                name: "X".into(),
+                color: 1,
+                was: vec![]
+            })
+        );
     }
 }

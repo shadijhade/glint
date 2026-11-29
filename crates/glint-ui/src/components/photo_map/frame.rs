@@ -1,8 +1,8 @@
 //! What one camera's view of the photos costs, paid once: the clusters, kept until the camera, the size of the
 //! map or the photos change, and shared with the paint closure as one `Arc`.
 
-use glint_model::places::{gazetteer, Label};
-use glint_model::world_map::{cluster_set, Clusters, GeoSet, MapCamera};
+use glint_model::places::{Label, gazetteer};
+use glint_model::world_map::{Clusters, GeoSet, MapCamera, cluster_set};
 use std::sync::Arc;
 
 /// How big a cluster's square of screen is, in pixels.
@@ -70,9 +70,10 @@ impl ClusterCache {
             size: [width.to_bits(), height.to_bits()],
         };
         if let Some((last, frame)) = &self.last
-            && *last == key {
-                return frame.clone();
-            }
+            && *last == key
+        {
+            return frame.clone();
+        }
         let frame = Arc::new(Frame::of(set, camera, width, height));
         self.last = Some((key, frame.clone()));
         frame

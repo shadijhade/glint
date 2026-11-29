@@ -15,25 +15,28 @@
 //! 2. only an item that has one is opened again, for reading, and walked with `BackupRead`: only the three
 //!    `glint.*` streams are read, each to its cap, everything else (the file's own data first) is sought over.
 
-use crate::record::{comment_text, label_text, tags_text, COMMENT_KEPT};
-use crate::tree::{make_ref, Marked, Tree};
+use crate::record::{COMMENT_KEPT, comment_text, label_text, tags_text};
+use crate::tree::{Marked, Tree, make_ref};
 use crate::win::Handle;
 use std::ffi::c_void;
 use std::os::windows::fs::OpenOptionsExt;
 use std::os::windows::io::IntoRawHandle;
 use std::sync::RwLock;
-use windows::core::PWSTR;
 use windows::Wdk::Foundation::OBJECT_ATTRIBUTES;
 use windows::Wdk::Storage::FileSystem::{
-    NtCreateFile, FILE_COMPLETE_IF_OPLOCKED, FILE_OPEN, FILE_OPEN_BY_FILE_ID, FILE_OPEN_FOR_BACKUP_INTENT, FILE_OPEN_NO_RECALL,
-    FILE_OPEN_REPARSE_POINT, FILE_SYNCHRONOUS_IO_NONALERT,
+    FILE_COMPLETE_IF_OPLOCKED, FILE_OPEN, FILE_OPEN_BY_FILE_ID, FILE_OPEN_FOR_BACKUP_INTENT, FILE_OPEN_NO_RECALL,
+    FILE_OPEN_REPARSE_POINT, FILE_SYNCHRONOUS_IO_NONALERT, NtCreateFile,
 };
-use windows::Win32::Foundation::{ERROR_HANDLE_EOF, ERROR_MORE_DATA, HANDLE, OBJECT_ATTRIBUTE_FLAGS, STATUS_OPLOCK_BREAK_IN_PROGRESS, UNICODE_STRING};
+use windows::Win32::Foundation::{
+    ERROR_HANDLE_EOF, ERROR_MORE_DATA, HANDLE, OBJECT_ATTRIBUTE_FLAGS, STATUS_OPLOCK_BREAK_IN_PROGRESS, UNICODE_STRING,
+};
 use windows::Win32::Storage::FileSystem::{
-    BackupRead, BackupSeek, FileStreamInfo, GetFileInformationByHandleEx, FILE_ACCESS_RIGHTS, FILE_FLAGS_AND_ATTRIBUTES,
-    FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT, FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE,
+    BackupRead, BackupSeek, FILE_ACCESS_RIGHTS, FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT,
+    FILE_FLAGS_AND_ATTRIBUTES, FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE, FileStreamInfo,
+    GetFileInformationByHandleEx,
 };
 use windows::Win32::System::IO::IO_STATUS_BLOCK;
+use windows::core::PWSTR;
 
 /// The most records one pass of [`drain`] takes.
 pub const BATCH: usize = 256;
@@ -45,7 +48,11 @@ const SYNCHRONIZE: u32 = 0x10_0000;
 const LABEL_READ: u64 = 256;
 const TAGS_READ: u64 = 4096;
 /// The streams that are marks, with their cap, in the order label, tags, comment.
-const MARKS: [(&str, u64); 3] = [(":glint.label:$DATA", LABEL_READ), (":glint.tags:$DATA", TAGS_READ), (":glint.comment:$DATA", COMMENT_KEPT as u64)];
+const MARKS: [(&str, u64); 3] = [
+    (":glint.label:$DATA", LABEL_READ),
+    (":glint.tags:$DATA", TAGS_READ),
+    (":glint.comment:$DATA", COMMENT_KEPT as u64),
+];
 
 /// The root of drive `letter` (`X:\`) itself, opened for its attributes alone with every share mode.
 fn root_handle(letter: char) -> Option<Handle> {
@@ -84,7 +91,11 @@ fn open_ref(root: &Handle, reference: u64, access: u32) -> Opened {
     OPENS.with(|o| o.borrow_mut().push(access));
     // The reference's 8 bytes are the name, as `FILE_OPEN_BY_FILE_ID` wants.
     let mut id = reference;
-    let name = UNICODE_STRING { Length: 8, MaximumLength: 8, Buffer: PWSTR((&mut id as *mut u64).cast()) };
+    let name = UNICODE_STRING {
+        Length: 8,
+        MaximumLength: 8,
+        Buffer: PWSTR((&mut id as *mut u64).cast()),
+    };
     let attributes = OBJECT_ATTRIBUTES {
         Length: size_of::<OBJECT_ATTRIBUTES>() as u32,
         RootDirectory: root.0,
@@ -151,7 +162,11 @@ fn listing(file: &Handle) -> Option<[bool; 3]> {
 }
 
 fn le32(bytes: &[u8], at: usize) -> Option<u32> {
-    bytes.get(at..at.checked_add(4)?)?.try_into().ok().map(u32::from_le_bytes)
+    bytes
+        .get(at..at.checked_add(4)?)?
+        .try_into()
+        .ok()
+        .map(u32::from_le_bytes)
 }
 
 /// The name of a stream from its UTF-16LE bytes (a stray byte or a lone surrogate is a replacement character).
@@ -179,7 +194,11 @@ fn walk_listing(bytes: &[u8]) -> [bool; 3] {
             found[i] = true;
         }
         // An entry that doesn't move on ends the walk, so a lying offset can't loop it.
-        match usize::try_from(next).ok().filter(|&n| n > 0).and_then(|n| off.checked_add(n)) {
+        match usize::try_from(next)
+            .ok()
+            .filter(|&n| n > 0)
+            .and_then(|n| off.checked_add(n))
+        {
             Some(n) => off = n,
             None => break,
         }
@@ -210,7 +229,11 @@ fn header(bytes: &[u8]) -> Option<Header> {
     let id = le32(bytes, 0)?;
     let size = i64::from_le_bytes(bytes.get(8..16)?.try_into().ok()?);
     let name = usize::try_from(le32(bytes, 16)?).ok().filter(|&n| n <= NAME_MAX)?;
-    Some(Header { id, size: u64::try_from(size).ok()?, name })
+    Some(Header {
+        id,
+        size: u64::try_from(size).ok()?,
+        name,
+    })
 }
 
 /// Where a walk reads a file's streams from: `BackupRead` and `BackupSeek`, or a fake.
@@ -249,7 +272,10 @@ fn collect(src: &mut dyn Backup) -> Marked {
             break;
         }
         let mut left = h.size;
-        if let Some(i) = Some(h.id).filter(|&id| id == ALTERNATE_DATA).and_then(|_| mark_of(&stream_name(&name))) {
+        if let Some(i) = Some(h.id)
+            .filter(|&id| id == ALTERNATE_DATA)
+            .and_then(|_| mark_of(&stream_name(&name)))
+        {
             let want = usize::try_from(left.min(MARKS[i].1)).unwrap_or(0);
             let mut data = vec![0u8; want];
             let got = fill(src, &mut data);
@@ -269,7 +295,11 @@ fn collect(src: &mut dyn Backup) -> Marked {
         }
     }
     let field = |text: Option<String>| text.unwrap_or_default().into_boxed_str();
-    Marked { label: field(label_text(&bytes[0])), tags: field(tags_text(&bytes[1])), comment: field(comment_text(&bytes[2])) }
+    Marked {
+        label: field(label_text(&bytes[0])),
+        tags: field(tags_text(&bytes[1])),
+        comment: field(comment_text(&bytes[2])),
+    }
 }
 
 /// An item opened for reading, walked by `BackupRead`. Dropping it frees the read's context.
@@ -328,13 +358,18 @@ fn read_outcome(root: &Handle, reference: u64) -> Result<Option<Marked>, Busy> {
         Opened::Gone => return Ok(None),
     };
     // Nearly every far record ends here, and nothing was held that another program could trip over.
-    let Some(streams) = listing(&probe) else { return Ok(None) };
+    let Some(streams) = listing(&probe) else {
+        return Ok(None);
+    };
     if streams == [false; 3] {
         return Ok(Some(Marked::default()));
     }
     drop(probe);
     match open_ref(root, reference, GENERIC_READ) {
-        Opened::File(file) => Ok(Some(collect(&mut Reading { file, context: std::ptr::null_mut() }))),
+        Opened::File(file) => Ok(Some(collect(&mut Reading {
+            file,
+            context: std::ptr::null_mut(),
+        }))),
         Opened::Busy => Err(Busy),
         Opened::Gone => Ok(None),
     }
@@ -365,7 +400,11 @@ fn drain_with(tree: &RwLock<Tree>, stop: &(dyn Fn() -> bool + Sync), read: &dyn 
     drain_busy(tree, stop, &|reference| Ok(read(reference)))
 }
 
-fn drain_busy(tree: &RwLock<Tree>, stop: &(dyn Fn() -> bool + Sync), read: &dyn Fn(u64) -> Result<Option<Marked>, Busy>) -> usize {
+fn drain_busy(
+    tree: &RwLock<Tree>,
+    stop: &(dyn Fn() -> bool + Sync),
+    read: &dyn Fn(u64) -> Result<Option<Marked>, Busy>,
+) -> usize {
     let write = || tree.write().unwrap_or_else(|e| e.into_inner());
     let (taken, jobs) = {
         let mut tree = write();
@@ -402,7 +441,10 @@ fn drain_busy(tree: &RwLock<Tree>, stop: &(dyn Fn() -> bool + Sync), read: &dyn 
         let mut tree = write();
         for (n, reference, marks) in done {
             // Gone, or its number is another file's by now: what was read is not this record's.
-            if tree.rec(n).is_none_or(|r| !r.used() || make_ref(n, r.seq()) != reference) {
+            if tree
+                .rec(n)
+                .is_none_or(|r| !r.used() || make_ref(n, r.seq()) != reference)
+            {
                 continue;
             }
             let again = tree.far.contains(&n);
@@ -419,27 +461,33 @@ fn drain_busy(tree: &RwLock<Tree>, stop: &(dyn Fn() -> bool + Sync), read: &dyn 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::tree::{RecordState, ROOT};
+    use crate::tree::{ROOT, RecordState};
     use std::os::windows::io::AsRawHandle;
     use std::path::PathBuf;
-    use std::sync::atomic::{AtomicU32, Ordering};
     use std::sync::Mutex;
+    use std::sync::atomic::{AtomicU32, Ordering};
     use std::time::Instant;
     use windows::Win32::Foundation::ERROR_IO_PENDING;
-    use windows::Win32::Storage::FileSystem::{GetFileInformationByHandle, BY_HANDLE_FILE_INFORMATION, FILE_FLAG_OVERLAPPED};
+    use windows::Win32::Storage::FileSystem::{
+        BY_HANDLE_FILE_INFORMATION, FILE_FLAG_OVERLAPPED, GetFileInformationByHandle,
+    };
+    use windows::Win32::System::IO::{DeviceIoControl, OVERLAPPED};
     use windows::Win32::System::Ioctl::{
-        FSCTL_REQUEST_OPLOCK, OPLOCK_LEVEL_CACHE_HANDLE, OPLOCK_LEVEL_CACHE_READ, OPLOCK_LEVEL_CACHE_WRITE, REQUEST_OPLOCK_INPUT_BUFFER,
-        REQUEST_OPLOCK_INPUT_FLAG_REQUEST, REQUEST_OPLOCK_OUTPUT_BUFFER,
+        FSCTL_REQUEST_OPLOCK, OPLOCK_LEVEL_CACHE_HANDLE, OPLOCK_LEVEL_CACHE_READ, OPLOCK_LEVEL_CACHE_WRITE,
+        REQUEST_OPLOCK_INPUT_BUFFER, REQUEST_OPLOCK_INPUT_FLAG_REQUEST, REQUEST_OPLOCK_OUTPUT_BUFFER,
     };
     use windows::Win32::System::Threading::{CreateEventW, WaitForSingleObject};
-    use windows::Win32::System::IO::{DeviceIoControl, OVERLAPPED};
 
     /// A folder of its own under the temp folder, removed when dropped.
     struct Dir(PathBuf);
     impl Dir {
         fn new() -> Dir {
             static N: AtomicU32 = AtomicU32::new(0);
-            let dir = std::env::temp_dir().join(format!("shadui-far-{}-{}", std::process::id(), N.fetch_add(1, Ordering::SeqCst)));
+            let dir = std::env::temp_dir().join(format!(
+                "shadui-far-{}-{}",
+                std::process::id(),
+                N.fetch_add(1, Ordering::SeqCst)
+            ));
             std::fs::create_dir_all(&dir).unwrap();
             Dir(dir)
         }
@@ -458,7 +506,11 @@ mod tests {
     }
 
     fn marks(label: &str, tags: &str, comment: &str) -> Marked {
-        Marked { label: label.into(), tags: tags.into(), comment: comment.into() }
+        Marked {
+            label: label.into(),
+            tags: tags.into(),
+            comment: comment.into(),
+        }
     }
 
     /// The root of the drive the temp folder is on.
@@ -528,7 +580,10 @@ mod tests {
             let file = Handle(HANDLE(file.into_raw_handle()));
             // SAFETY: a plain event, closed by its `Handle`.
             let event = Handle(unsafe { CreateEventW(None, true, false, windows::core::PCWSTR::null()) }.ok()?);
-            let mut over = Box::new(OVERLAPPED { hEvent: event.0, ..Default::default() });
+            let mut over = Box::new(OVERLAPPED {
+                hEvent: event.0,
+                ..Default::default()
+            });
             let mut input = Box::new(REQUEST_OPLOCK_INPUT_BUFFER {
                 StructureVersion: 1,
                 StructureLength: size_of::<REQUEST_OPLOCK_INPUT_BUFFER>() as u16,
@@ -555,7 +610,13 @@ mod tests {
             };
             // A granted oplock leaves the request pending; anything else means none is held.
             let pending = sent.is_err_and(|e| e.code() == ERROR_IO_PENDING.to_hresult());
-            let held = Oplock { file: Some(file), event, _over: over, _input: input, _output: output };
+            let held = Oplock {
+                file: Some(file),
+                event,
+                _over: over,
+                _input: input,
+                _output: output,
+            };
             pending.then_some(held)
         }
     }
@@ -586,7 +647,11 @@ mod tests {
         let start = Instant::now();
         assert!(read_outcome(&root, reference).is_err(), "busy");
         assert_eq!(read_ref(&root, reference), None);
-        assert!(start.elapsed() < std::time::Duration::from_secs(1), "{:?}", start.elapsed());
+        assert!(
+            start.elapsed() < std::time::Duration::from_secs(1),
+            "{:?}",
+            start.elapsed()
+        );
         drop(held);
         assert_eq!(read_ref(&root, reference), Some(marks("Red", "", "")));
     }
@@ -619,7 +684,13 @@ mod tests {
     #[test]
     fn a_file_found_busy_stays_far_for_the_next_round_and_the_round_does_not_count_it() {
         let tree = RwLock::new(far_tree(2));
-        let reader = |reference: u64| if reference == make_ref(30, 1) { Err(Busy) } else { Ok(Some(marks("L", "", ""))) };
+        let reader = |reference: u64| {
+            if reference == make_ref(30, 1) {
+                Err(Busy)
+            } else {
+                Ok(Some(marks("L", "", "")))
+            }
+        };
         assert_eq!(drain_busy(&tree, &never, &reader), 1);
         {
             let tree = tree.read().unwrap();
@@ -735,7 +806,12 @@ mod tests {
     /// A stream as `BackupRead` gives it: header, name, data.
     fn piece(id: u32, name: &str, size: i64, data: &[u8]) -> Vec<u8> {
         let name: Vec<u8> = name.encode_utf16().flat_map(u16::to_le_bytes).collect();
-        let mut out = [id.to_le_bytes().to_vec(), 0u32.to_le_bytes().to_vec(), size.to_le_bytes().to_vec()].concat();
+        let mut out = [
+            id.to_le_bytes().to_vec(),
+            0u32.to_le_bytes().to_vec(),
+            size.to_le_bytes().to_vec(),
+        ]
+        .concat();
         out.extend((name.len() as u32).to_le_bytes());
         out.extend(name);
         out.extend(data);
@@ -778,7 +854,12 @@ mod tests {
         assert_eq!(walked(lie), marks("Red", "", ""));
         // A stream size of u64::MAX (as the i64 it is read as, a negative one, and the largest positive one).
         for size in [-1i64, i64::MAX] {
-            let lie = [good.clone(), piece(ALTERNATE_DATA, ":x:$DATA", size, b"zz"), glint("glint.tags", b"t")].concat();
+            let lie = [
+                good.clone(),
+                piece(ALTERNATE_DATA, ":x:$DATA", size, b"zz"),
+                glint("glint.tags", b"t"),
+            ]
+            .concat();
             assert_eq!(walked(lie), marks("Red", "", ""), "{size}");
         }
         // A glint stream that claims more than there is: what is there stands.
@@ -792,7 +873,14 @@ mod tests {
     #[test]
     fn the_header_walker_refuses_what_cannot_be_true() {
         let ok = piece(4, ":a:$DATA", 10, b"");
-        assert_eq!(header(&ok), Some(Header { id: 4, size: 10, name: 16 }));
+        assert_eq!(
+            header(&ok),
+            Some(Header {
+                id: 4,
+                size: 10,
+                name: 16
+            })
+        );
         assert_eq!(header(&ok[..19]), None);
         assert_eq!(header(&piece(4, "a", -5, b"")), None);
         let mut long = piece(4, "a", 1, b"");
@@ -831,7 +919,9 @@ mod tests {
         std::fs::create_dir(&folder).unwrap();
         three(&folder);
         let junction = dir.path("junction");
-        let made = std::process::Command::new("cmd").args(["/C", "mklink", "/J", &junction, &folder]).output();
+        let made = std::process::Command::new("cmd")
+            .args(["/C", "mklink", "/J", &junction, &folder])
+            .output();
         if made.is_ok_and(|o| o.status.success()) {
             assert_eq!(read(&junction), Some(Marked::default()));
             ran = true;
@@ -863,10 +953,33 @@ mod tests {
     /// X:\dir\{name}, records 30 and up.
     fn far_tree(count: u32) -> Tree {
         let mut tree = Tree::default();
-        tree.set_record(ROOT, &RecordState { seq: 5, dir: true, ..Default::default() });
-        tree.set_record(20, &RecordState { seq: 1, dir: true, names: vec![(make_ref(ROOT, 5), "dir".into())], ..Default::default() });
+        tree.set_record(
+            ROOT,
+            &RecordState {
+                seq: 5,
+                dir: true,
+                ..Default::default()
+            },
+        );
+        tree.set_record(
+            20,
+            &RecordState {
+                seq: 1,
+                dir: true,
+                names: vec![(make_ref(ROOT, 5), "dir".into())],
+                ..Default::default()
+            },
+        );
         for n in 30..30 + count {
-            tree.set_record(n, &RecordState { seq: 1, far: true, names: vec![(make_ref(20, 1), format!("name{n}"))], ..Default::default() });
+            tree.set_record(
+                n,
+                &RecordState {
+                    seq: 1,
+                    far: true,
+                    names: vec![(make_ref(20, 1), format!("name{n}"))],
+                    ..Default::default()
+                },
+            );
         }
         tree
     }
@@ -898,7 +1011,15 @@ mod tests {
         let tree = RwLock::new(far_tree(1));
         let reader = |_: u64| {
             let mut tree = tree.write().unwrap();
-            tree.set_record(30, &RecordState { seq: 1, far: true, names: vec![(make_ref(20, 1), "name30".into())], ..Default::default() });
+            tree.set_record(
+                30,
+                &RecordState {
+                    seq: 1,
+                    far: true,
+                    names: vec![(make_ref(20, 1), "name30".into())],
+                    ..Default::default()
+                },
+            );
             Some(marks("Read", "", ""))
         };
         assert_eq!(drain_with(&tree, &never, &reader), 1);
@@ -932,7 +1053,11 @@ mod tests {
     fn a_record_that_became_another_file_while_it_was_read_gets_nothing() {
         let tree = RwLock::new(far_tree(1));
         let reader = |_: u64| {
-            let other = RecordState { seq: 2, names: vec![(make_ref(20, 1), "other".into())], ..Default::default() };
+            let other = RecordState {
+                seq: 2,
+                names: vec![(make_ref(20, 1), "other".into())],
+                ..Default::default()
+            };
             tree.write().unwrap().set_record(30, &other);
             Some(marks("Old", "", ""))
         };

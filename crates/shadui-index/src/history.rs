@@ -10,8 +10,10 @@
 
 use crate::proto::unix_ms;
 use crate::snapshot::Checksum;
-use crate::tree::{make_ref, split_ref, Tree, NONE, ROOT};
-use crate::usn::{UsnRecord, REASON_CLOSE, REASON_FILE_CREATE, REASON_FILE_DELETE, REASON_RENAME_NEW_NAME, REASON_RENAME_OLD_NAME};
+use crate::tree::{NONE, ROOT, Tree, make_ref, split_ref};
+use crate::usn::{
+    REASON_CLOSE, REASON_FILE_CREATE, REASON_FILE_DELETE, REASON_RENAME_NEW_NAME, REASON_RENAME_OLD_NAME, UsnRecord,
+};
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, VecDeque};
 use std::fs;
@@ -55,7 +57,14 @@ pub enum Kind {
     Emptied,
 }
 
-const KINDS: [Kind; 6] = [Kind::Renamed, Kind::Moved, Kind::Deleted, Kind::Recycled, Kind::Restored, Kind::Emptied];
+const KINDS: [Kind; 6] = [
+    Kind::Renamed,
+    Kind::Moved,
+    Kind::Deleted,
+    Kind::Recycled,
+    Kind::Restored,
+    Kind::Emptied,
+];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Event {
@@ -167,7 +176,10 @@ impl<'a> Paths<'a> {
                 continue;
             }
             // The index's, if the record still holds that folder.
-            let rec = self.tree.rec(u32::try_from(number).ok()?).filter(|r| r.used() && r.dir() && (seq == 0 || r.seq() == seq))?;
+            let rec = self
+                .tree
+                .rec(u32::try_from(number).ok()?)
+                .filter(|r| r.used() && r.dir() && (seq == 0 || r.seq() == seq))?;
             if rec.first_link == NONE {
                 return None;
             }
@@ -209,13 +221,16 @@ fn name_of(path: &str) -> &str {
 }
 
 fn in_bin(path: &str) -> bool {
-    path.split('\\').nth(1).is_some_and(|top| top.eq_ignore_ascii_case("$Recycle.Bin"))
+    path.split('\\')
+        .nth(1)
+        .is_some_and(|top| top.eq_ignore_ascii_case("$Recycle.Bin"))
 }
 
 /// Where NTFS moves what's deleted while it's still open, until the last handle closes.
 fn set_aside(path: &str) -> bool {
     let mut parts = path.split('\\').skip(1);
-    parts.next().is_some_and(|p| p.eq_ignore_ascii_case("$Extend")) && parts.next().is_some_and(|p| p.eq_ignore_ascii_case("$Deleted"))
+    parts.next().is_some_and(|p| p.eq_ignore_ascii_case("$Extend"))
+        && parts.next().is_some_and(|p| p.eq_ignore_ascii_case("$Deleted"))
 }
 
 /// The Recycle Bin's own files right in a user's bin: the `$I…` record beside each item, and its
@@ -225,17 +240,53 @@ fn bin_record(path: &str) -> bool {
         return false;
     }
     let name = name_of(path);
-    (name.len() >= 2 && name.as_bytes()[..2].eq_ignore_ascii_case(b"$i"))
-        || name.eq_ignore_ascii_case("desktop.ini")
+    (name.len() >= 2 && name.as_bytes()[..2].eq_ignore_ascii_case(b"$i")) || name.eq_ignore_ascii_case("desktop.ini")
 }
 
 /// Top folders programs keep for themselves.
-const ROOT_NOISE: &[&str] = &["windows", "programdata", "$extend", "system volume information", "$winreagent", "$windows.~bt", "$windows.~ws", "config.msi", "recovery"];
+const ROOT_NOISE: &[&str] = &[
+    "windows",
+    "programdata",
+    "$extend",
+    "system volume information",
+    "$winreagent",
+    "$windows.~bt",
+    "$windows.~ws",
+    "config.msi",
+    "recovery",
+];
 /// Folders anywhere that hold programs' and tools' own files.
 const NOISE: &[&str] = &[
-    "temp", "tmp", "cache", "caches", "cache2", "code cache", "gpucache", "shadercache", "inetcache", "crashpad", "crashdumps", ".cache", ".git", ".svn", ".hg",
-    "node_modules", "__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache", ".venv", ".gradle", ".next", ".nuxt", ".svelte-kit", ".turbo", ".parcel-cache",
-    ".terraform", ".vs", ".idea",
+    "temp",
+    "tmp",
+    "cache",
+    "caches",
+    "cache2",
+    "code cache",
+    "gpucache",
+    "shadercache",
+    "inetcache",
+    "crashpad",
+    "crashdumps",
+    ".cache",
+    ".git",
+    ".svn",
+    ".hg",
+    "node_modules",
+    "__pycache__",
+    ".pytest_cache",
+    ".mypy_cache",
+    ".ruff_cache",
+    ".venv",
+    ".gradle",
+    ".next",
+    ".nuxt",
+    ".svelte-kit",
+    ".turbo",
+    ".parcel-cache",
+    ".terraform",
+    ".vs",
+    ".idea",
 ];
 
 /// Whether `path` is in a folder programs keep for themselves: Windows', ProgramData, a user's
@@ -265,13 +316,24 @@ fn noise(path: &str) -> bool {
 /// Names programs give scratch files: Office's `~$…` and `~WRL….tmp`, `.tmp`, a download still
 /// coming in, an editor's swap file.
 fn scratch_name(name: &str) -> bool {
-    const EXTS: &[&str] = &[".tmp", ".temp", ".crdownload", ".part", ".partial", ".download", ".swp", ".swx"];
+    const EXTS: &[&str] = &[
+        ".tmp",
+        ".temp",
+        ".crdownload",
+        ".part",
+        ".partial",
+        ".download",
+        ".swp",
+        ".swx",
+    ];
     let b = name.as_bytes();
     name.starts_with('~')
         || name.starts_with(".~")
         || name.starts_with(".#")
         || name.ends_with('~')
-        || EXTS.iter().any(|ext| b.len() >= ext.len() && b[b.len() - ext.len()..].eq_ignore_ascii_case(ext.as_bytes()))
+        || EXTS
+            .iter()
+            .any(|ext| b.len() >= ext.len() && b[b.len() - ext.len()..].eq_ignore_ascii_case(ext.as_bytes()))
 }
 
 #[derive(Default)]
@@ -315,28 +377,34 @@ impl History {
         }
         // A rename is two records: the old name first, then the new one (and the reason stays on
         // the file's next records, until it's closed).
-        let (old, new) = (r.reason & REASON_RENAME_OLD_NAME != 0, r.reason & REASON_RENAME_NEW_NAME != 0);
+        let (old, new) = (
+            r.reason & REASON_RENAME_OLD_NAME != 0,
+            r.reason & REASON_RENAME_NEW_NAME != 0,
+        );
         if old && !new {
             if let Some(path) = path() {
                 self.renaming.insert(r.file, (path, time));
             }
         } else if new
             && let Some((from, _)) = self.renaming.remove(&r.file)
-                && let Some(to) = path() {
-                    if set_aside(&to) {
-                        // Deleted while something had it open: NTFS moves it aside first, and its
-                        // delete there later is NTFS's own.
-                        let name = name_of(&from).to_string();
-                        self.deleted(r.file, &name, r.attrs, from, time, dir);
-                    } else {
-                        self.saved_over(&to, time);
-                        self.moved(r, from, to, time, dir);
-                    }
-                }
-        if r.reason & REASON_FILE_DELETE != 0 && r.reason & REASON_CLOSE != 0
-            && let Some(path) = path() {
-                self.deleted(r.file, &r.name, r.attrs, path, time, dir);
+            && let Some(to) = path()
+        {
+            if set_aside(&to) {
+                // Deleted while something had it open: NTFS moves it aside first, and its
+                // delete there later is NTFS's own.
+                let name = name_of(&from).to_string();
+                self.deleted(r.file, &name, r.attrs, from, time, dir);
+            } else {
+                self.saved_over(&to, time);
+                self.moved(r, from, to, time, dir);
             }
+        }
+        if r.reason & REASON_FILE_DELETE != 0
+            && r.reason & REASON_CLOSE != 0
+            && let Some(path) = path()
+        {
+            self.deleted(r.file, &r.name, r.attrs, path, time, dir);
+        }
     }
 
     /// Forgets what's past: what was made over SCRATCH_MS ago, renames that never got a second
@@ -418,8 +486,22 @@ impl History {
         if skip || (kind == Kind::Renamed && self.made_lately(r.file, time)) {
             return;
         }
-        let was = if kind == Kind::Restored { self.recycled_from(r.file) } else { None };
-        self.push(Event { time, kind, dir, path: from, to: Some(to), was, file: r.file, items: 0, burst: false });
+        let was = if kind == Kind::Restored {
+            self.recycled_from(r.file)
+        } else {
+            None
+        };
+        self.push(Event {
+            time,
+            kind,
+            dir,
+            path: from,
+            to: Some(to),
+            was,
+            file: r.file,
+            items: 0,
+            burst: false,
+        });
     }
 
     /// Record `file`, named `name` with `attrs`, was deleted from `path`.
@@ -436,23 +518,56 @@ impl History {
         let items = if dir { self.fold(&path, time) } else { 0 };
         // A burst of deletes in one folder: past its first ones, they're counted.
         let folder = parent_of(&path).to_string();
-        let (last, count, counted) = self.bursts.get(&folder.to_lowercase()).copied().unwrap_or((time, 0, None));
-        let (count, counted) = if time - last > BURST_GAP_MS { (1, None) } else { (count + 1, counted) };
+        let (last, count, counted) = self
+            .bursts
+            .get(&folder.to_lowercase())
+            .copied()
+            .unwrap_or((time, 0, None));
+        let (count, counted) = if time - last > BURST_GAP_MS {
+            (1, None)
+        } else {
+            (count + 1, counted)
+        };
         let counted = if count > if bin { BIN_BURST } else { BURST } {
             match counted {
                 Some(at) => {
-                    if let Some(e) = self.events.iter_mut().rev().find(|e| e.burst && e.time == at && e.path == folder) {
+                    if let Some(e) = self
+                        .events
+                        .iter_mut()
+                        .rev()
+                        .find(|e| e.burst && e.time == at && e.path == folder)
+                    {
                         e.items += 1 + items;
                     }
                     Some(at)
                 }
                 None => {
-                    self.push(Event { time, kind, dir: true, path: folder.clone(), to: None, was: None, file: 0, items: 1 + items, burst: true });
+                    self.push(Event {
+                        time,
+                        kind,
+                        dir: true,
+                        path: folder.clone(),
+                        to: None,
+                        was: None,
+                        file: 0,
+                        items: 1 + items,
+                        burst: true,
+                    });
                     Some(time)
                 }
             }
         } else {
-            self.push(Event { time, kind, dir, path, to: None, was, file, items, burst: false });
+            self.push(Event {
+                time,
+                kind,
+                dir,
+                path,
+                to: None,
+                was,
+                file,
+                items,
+                burst: false,
+            });
             counted
         };
         self.bursts.insert(folder.to_lowercase(), (time, count, counted));
@@ -467,7 +582,11 @@ impl History {
         while self.events.back().is_some_and(|e| now - e.time <= FOLD_MS) {
             let e = self.events.pop_back().unwrap();
             // A burst's count is of what was in its folder: the one deleted, or one inside it.
-            let at = if e.burst { format!("{}\\", e.path.to_lowercase()) } else { e.path.to_lowercase() };
+            let at = if e.burst {
+                format!("{}\\", e.path.to_lowercase())
+            } else {
+                e.path.to_lowercase()
+            };
             if matches!(e.kind, Kind::Deleted | Kind::Emptied) && at.starts_with(&inside) {
                 self.bytes -= e.bytes();
                 items += if e.burst { e.items } else { 1 + e.items };
@@ -481,14 +600,21 @@ impl History {
 
     /// Where the file put in the Recycle Bin as `file` came from.
     fn recycled_from(&self, file: u64) -> Option<String> {
-        self.events.iter().rev().find(|e| e.kind == Kind::Recycled && e.file == file).map(|e| e.path.clone())
+        self.events
+            .iter()
+            .rev()
+            .find(|e| e.kind == Kind::Recycled && e.file == file)
+            .map(|e| e.path.clone())
     }
 
     fn push(&mut self, event: Event) {
         let newest = event.time;
         self.bytes += event.bytes();
         self.events.push_back(event);
-        while self.events.len() > MAX_EVENTS || self.bytes > MAX_BYTES || self.events.front().is_some_and(|e| newest - e.time > KEEP_MS) {
+        while self.events.len() > MAX_EVENTS
+            || self.bytes > MAX_BYTES
+            || self.events.front().is_some_and(|e| newest - e.time > KEEP_MS)
+        {
             let gone = self.events.pop_front().unwrap();
             self.bytes -= gone.bytes();
         }
@@ -499,7 +625,12 @@ impl History {
     pub fn find(&self, query: &str, since: i64, max: usize) -> (Vec<&Event>, bool) {
         let query = query.trim().to_lowercase();
         let matches = |e: &&Event| {
-            e.time >= since && (query.is_empty() || [Some(&e.path), e.to.as_ref(), e.was.as_ref()].into_iter().flatten().any(|p| p.to_lowercase().contains(&query)))
+            e.time >= since
+                && (query.is_empty()
+                    || [Some(&e.path), e.to.as_ref(), e.was.as_ref()]
+                        .into_iter()
+                        .flatten()
+                        .any(|p| p.to_lowercase().contains(&query)))
         };
         let mut found: Vec<&Event> = self.events.iter().rev().filter(matches).take(max + 1).collect();
         let limited = found.len() > max;
@@ -539,7 +670,12 @@ pub fn encode(history: &History) -> Vec<u8> {
     out.extend_from_slice(&(history.events.len() as u64).to_le_bytes());
     for e in &history.events {
         out.extend_from_slice(&e.time.to_le_bytes());
-        out.extend_from_slice(&[KINDS.iter().position(|k| *k == e.kind).unwrap_or(0) as u8, e.dir as u8, e.burst as u8, 0]);
+        out.extend_from_slice(&[
+            KINDS.iter().position(|k| *k == e.kind).unwrap_or(0) as u8,
+            e.dir as u8,
+            e.burst as u8,
+            0,
+        ]);
         out.extend_from_slice(&e.items.to_le_bytes());
         out.extend_from_slice(&e.file.to_le_bytes());
         for text in [Some(&e.path), e.to.as_ref(), e.was.as_ref()] {
@@ -599,7 +735,11 @@ fn decode(bytes: &[u8]) -> Result<History, String> {
     };
     let u32_of = |b: &[u8]| u32::from_le_bytes(b.try_into().unwrap());
     let u64_of = |b: &[u8]| u64::from_le_bytes(b.try_into().unwrap());
-    let mut history = History { journal: u64_of(take(8)?), next_usn: u64_of(take(8)?) as i64, ..Default::default() };
+    let mut history = History {
+        journal: u64_of(take(8)?),
+        next_usn: u64_of(take(8)?) as i64,
+        ..Default::default()
+    };
     let count = u64_of(take(8)?);
     if count > MAX_EVENTS as u64 {
         return Err(bad());
@@ -612,11 +752,25 @@ fn decode(bytes: &[u8]) -> Result<History, String> {
         let mut texts = Vec::with_capacity(3);
         for _ in 0..3 {
             let len = u32_of(take(4)?);
-            texts.push(if len == u32::MAX { None } else { Some(String::from_utf8(take(len as usize)?.to_vec()).map_err(|_| bad())?) });
+            texts.push(if len == u32::MAX {
+                None
+            } else {
+                Some(String::from_utf8(take(len as usize)?.to_vec()).map_err(|_| bad())?)
+            });
         }
         let kind = *KINDS.get(flags[0] as usize).ok_or_else(bad)?;
         let path = texts[0].take().ok_or_else(bad)?;
-        let event = Event { time, kind, dir: flags[1] != 0, path, to: texts[1].take(), was: texts[2].take(), file, items, burst: flags[2] != 0 };
+        let event = Event {
+            time,
+            kind,
+            dir: flags[1] != 0,
+            path,
+            to: texts[1].take(),
+            was: texts[2].take(),
+            file,
+            items,
+            burst: flags[2] != 0,
+        };
         history.bytes += event.bytes();
         history.events.push_back(event);
     }
@@ -642,14 +796,34 @@ mod tests {
     /// A journal record of record `file` (sequence number 1) in folder `parent`, at `ms`.
     fn r(ms: i64, file: u32, parent: u32, reason: u32, attrs: u32, name: &str) -> UsnRecord {
         let reference = |n: u32| make_ref(n, if n == ROOT { 5 } else { 1 });
-        UsnRecord { usn: ms, file: reference(file), parent: reference(parent), time: ms * 10_000 + 116_444_736_000_000_000, reason, attrs, name: name.into() }
+        UsnRecord {
+            usn: ms,
+            file: reference(file),
+            parent: reference(parent),
+            time: ms * 10_000 + 116_444_736_000_000_000,
+            reason,
+            attrs,
+            name: name.into(),
+        }
     }
 
     /// C:\Users\me\{Documents, Downloads}, C:\$Recycle.Bin\S-1-5-21-7
     fn tree() -> Tree {
         let mut tree = Tree::default();
-        tree.set_record(ROOT, &RecordState { seq: 5, dir: true, ..Default::default() });
-        let dir = |parent: u32, name: &str| RecordState { seq: 1, dir: true, names: vec![(make_ref(parent, if parent == ROOT { 5 } else { 1 }), name.into())], ..Default::default() };
+        tree.set_record(
+            ROOT,
+            &RecordState {
+                seq: 5,
+                dir: true,
+                ..Default::default()
+            },
+        );
+        let dir = |parent: u32, name: &str| RecordState {
+            seq: 1,
+            dir: true,
+            names: vec![(make_ref(parent, if parent == ROOT { 5 } else { 1 }), name.into())],
+            ..Default::default()
+        };
         tree.set_record(20, &dir(ROOT, "Users"));
         tree.set_record(21, &dir(20, "me"));
         tree.set_record(22, &dir(21, "Documents"));
@@ -725,7 +899,10 @@ mod tests {
                 format!(r"Emptied {bin}\$RCD34.txt (was C:\Users\me\Downloads\e.txt)"),
             ]
         );
-        assert_eq!((history.events[0].file, history.events[0].time), (make_ref(100, 1), 1_001));
+        assert_eq!(
+            (history.events[0].file, history.events[0].time),
+            (make_ref(100, 1), 1_001)
+        );
     }
 
     #[test]
@@ -758,13 +935,29 @@ mod tests {
                 r(8_002, 160, 22, NEW | CLOSE, DIR, "Photos"),
             ],
         );
-        assert_eq!(told(&history), [r"Deleted C:\Users\me\Documents\old.log", r"Deleted C:\Users\me\Documents\Project +2"]);
+        assert_eq!(
+            told(&history),
+            [
+                r"Deleted C:\Users\me\Documents\old.log",
+                r"Deleted C:\Users\me\Documents\Project +2"
+            ]
+        );
         assert!(history.events[1].dir);
         // AppData, Windows', caches, packages and Git's: left out; a folder of one's own named Temp isn't.
-        for path in [r"C:\Users\me\AppData\Local\x.dat", r"C:\Windows\Temp\a.etl", r"C:\Users\me\Documents\node_modules\a.js", r"C:\src\.git\objects\ab\cd", r"C:\x\Cache\f_0001"] {
+        for path in [
+            r"C:\Users\me\AppData\Local\x.dat",
+            r"C:\Windows\Temp\a.etl",
+            r"C:\Users\me\Documents\node_modules\a.js",
+            r"C:\src\.git\objects\ab\cd",
+            r"C:\x\Cache\f_0001",
+        ] {
             assert!(noise(path), "{path}");
         }
-        for path in [r"C:\Users\me\Documents\Temp", r"C:\Users\me\Desktop\notes.txt", r"D:\Photos\cache.jpg"] {
+        for path in [
+            r"C:\Users\me\Documents\Temp",
+            r"C:\Users\me\Desktop\notes.txt",
+            r"D:\Photos\cache.jpg",
+        ] {
             assert!(!noise(path), "{path}");
         }
     }
@@ -774,7 +967,12 @@ mod tests {
         // As a real journal tells PowerShell's Remove-Item -Recurse: what's in a folder is deleted,
         // then the folder (still open) is moved into $Extend\$Deleted, and deleted there once closed.
         let mut tree = tree();
-        let dir = |parent: u32, name: &str| RecordState { seq: 1, dir: true, names: vec![(make_ref(parent, 1), name.into())], ..Default::default() };
+        let dir = |parent: u32, name: &str| RecordState {
+            seq: 1,
+            dir: true,
+            names: vec![(make_ref(parent, 1), name.into())],
+            ..Default::default()
+        };
         tree.set_record(29, &dir(EXTEND as u32, "$Deleted"));
         tree.set_record(40, &dir(22, "Proj"));
         tree.set_record(41, &dir(40, "src"));
@@ -810,10 +1008,22 @@ mod tests {
             r(1_003, 171, 22, DELETE, FILE, "b.txt"),
         ];
         feed(&mut history, &tree, &records);
-        let expected = [r"Deleted C:\Users\me\Documents\a.txt", r"Renamed C:\Users\me\Documents → C:\Users\me\Docs", r"Deleted C:\Users\me\Docs\b.txt"];
+        let expected = [
+            r"Deleted C:\Users\me\Documents\a.txt",
+            r"Renamed C:\Users\me\Documents → C:\Users\me\Docs",
+            r"Deleted C:\Users\me\Docs\b.txt",
+        ];
         assert_eq!(told(&history), expected);
         // Read later, when the index already has the new name: the records still tell the old one.
-        tree.set_record(22, &RecordState { seq: 1, dir: true, names: vec![(make_ref(21, 1), "Docs".into())], ..Default::default() });
+        tree.set_record(
+            22,
+            &RecordState {
+                seq: 1,
+                dir: true,
+                names: vec![(make_ref(21, 1), "Docs".into())],
+                ..Default::default()
+            },
+        );
         let mut later = History::default();
         feed(&mut later, &tree, &records);
         assert_eq!(told(&later), expected);
@@ -827,14 +1037,19 @@ mod tests {
     fn counts_a_burst_of_deletes_past_its_first() {
         let tree = tree();
         let mut history = History::default();
-        let records: Vec<UsnRecord> = (0..60).map(|i| r(1_000 + i * 100, 200 + i as u32, 23, DELETE, FILE, &format!("f{i}.bin"))).collect();
+        let records: Vec<UsnRecord> = (0..60)
+            .map(|i| r(1_000 + i * 100, 200 + i as u32, 23, DELETE, FILE, &format!("f{i}.bin")))
+            .collect();
         feed(&mut history, &tree, &records);
         assert_eq!(history.len(), 51);
         assert_eq!(told(&history).last().unwrap(), r"Deleted C:\Users\me\Downloads +10");
         assert!(history.events[50].burst);
         // Half a minute later, a new burst: listed again.
         feed(&mut history, &tree, &[r(100_000, 300, 23, DELETE, FILE, "later.bin")]);
-        assert_eq!(told(&history).last().unwrap(), r"Deleted C:\Users\me\Downloads\later.bin");
+        assert_eq!(
+            told(&history).last().unwrap(),
+            r"Deleted C:\Users\me\Downloads\later.bin"
+        );
         // The folder deleted after all: everything in it folds into it.
         feed(&mut history, &tree, &[r(101_000, 23, 21, DELETE, DIR, "Downloads")]);
         assert_eq!(told(&history), [r"Deleted C:\Users\me\Downloads +61"]);
@@ -843,7 +1058,11 @@ mod tests {
     #[test]
     fn finds_keeps_and_saves() {
         let tree = tree();
-        let mut history = History { journal: 7, next_usn: 99, ..Default::default() };
+        let mut history = History {
+            journal: 7,
+            next_usn: 99,
+            ..Default::default()
+        };
         feed(
             &mut history,
             &tree,
@@ -854,19 +1073,42 @@ mod tests {
                 r(3_000, 102, 23, DELETE, FILE, "setup.exe"),
             ],
         );
-        let paths = |(found, limited): (Vec<&Event>, bool)| (found.iter().map(|e| name_of(&e.path).to_string()).collect::<Vec<_>>(), limited);
-        assert_eq!(paths(history.find("", 0, 10)), (vec!["setup.exe".to_string(), "report.pdf".into(), "Été.txt".into()], false));
+        let paths = |(found, limited): (Vec<&Event>, bool)| {
+            (
+                found.iter().map(|e| name_of(&e.path).to_string()).collect::<Vec<_>>(),
+                limited,
+            )
+        };
+        assert_eq!(
+            paths(history.find("", 0, 10)),
+            (
+                vec!["setup.exe".to_string(), "report.pdf".into(), "Été.txt".into()],
+                false
+            )
+        );
         assert_eq!(paths(history.find("été", 0, 10)), (vec!["Été.txt".to_string()], false));
-        assert_eq!(paths(history.find("SUMMER", 0, 10)), (vec!["Été.txt".to_string()], false));
-        assert_eq!(paths(history.find("documents", 0, 1)), (vec!["report.pdf".to_string()], true));
-        assert_eq!(paths(history.find("", 2_500, 10)), (vec!["setup.exe".to_string()], false));
+        assert_eq!(
+            paths(history.find("SUMMER", 0, 10)),
+            (vec!["Été.txt".to_string()], false)
+        );
+        assert_eq!(
+            paths(history.find("documents", 0, 1)),
+            (vec!["report.pdf".to_string()], true)
+        );
+        assert_eq!(
+            paths(history.find("", 2_500, 10)),
+            (vec!["setup.exe".to_string()], false)
+        );
 
         let dir = std::env::temp_dir().join(format!("shadui-index-history-{}", std::process::id()));
         fs::create_dir_all(&dir).unwrap();
         let file = dir.join("C.hist");
         save(&file, &history).unwrap();
         let back = load(&file).unwrap();
-        assert_eq!((back.journal, back.next_usn, back.events.clone(), back.bytes), (7, 99, history.events.clone(), history.bytes));
+        assert_eq!(
+            (back.journal, back.next_usn, back.events.clone(), back.bytes),
+            (7, 99, history.events.clone(), history.bytes)
+        );
         let mut bytes = fs::read(&file).unwrap();
         bytes[60] ^= 1;
         assert!(decode(&bytes).err().unwrap().contains("checksum"));
@@ -874,7 +1116,11 @@ mod tests {
         fs::remove_dir_all(&dir).unwrap();
 
         // Kept 30 days.
-        feed(&mut history, &tree, &[r(KEEP_MS + 2_500, 103, 22, DELETE, FILE, "new.txt")]);
+        feed(
+            &mut history,
+            &tree,
+            &[r(KEEP_MS + 2_500, 103, 22, DELETE, FILE, "new.txt")],
+        );
         assert_eq!(paths(history.find("", 0, 10)).0, ["new.txt", "setup.exe"]);
     }
 }

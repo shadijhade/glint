@@ -27,7 +27,7 @@ use glint_core::host::ipc::Channel;
 use glint_core::marks::apply::apply_labels;
 use glint_core::marks::{At, ImportOptions, ImportPlan, ImportReport, LabelPlan, Progress};
 use glint_model::format::{format_count, format_date, plural};
-use glint_model::marks::{meet, tidy, Label, Meet, XyExtra, XyKind, MAX_LABELS};
+use glint_model::marks::{Label, MAX_LABELS, Meet, XyExtra, XyKind, meet, tidy};
 use glint_model::paths::base_name;
 use gpui_kit::UniformListScrollHandle;
 use std::cell::Cell;
@@ -343,7 +343,12 @@ impl ImportDialog {
                 match result {
                     Ok(plan) => {
                         // A column with no caption is one XYplorer keeps unused (`|0|0|0|||||`): not listed.
-                        let named: Vec<XyExtra> = plan.extras.iter().filter(|e| !e.caption.trim().is_empty()).cloned().collect();
+                        let named: Vec<XyExtra> = plan
+                            .extras
+                            .iter()
+                            .filter(|e| !e.caption.trim().is_empty())
+                            .cloned()
+                            .collect();
                         if !named.is_empty() {
                             this.extras = named;
                         }
@@ -576,11 +581,10 @@ fn finish(window: &mut Window, cx: &mut App, plan: &ImportPlan, follow: bool, re
     let paths: Vec<String> = report.befores.iter().map(|(path, _)| path.clone()).collect();
     let hub = tags::hub(cx);
     hub.update(cx, |_, cx| cx.emit(tags::TagsChanged { paths }));
-    let step = undo_step(&report, labels_before, state::settings(cx).labels.clone())
-        .and_then(|(what, action)| {
-            explorer::try_explorer(cx)
-                .map(|explorer| explorer.update(cx, |explorer, cx| explorer.remember_undo(what, action, cx)))
-        });
+    let step = undo_step(&report, labels_before, state::settings(cx).labels.clone()).and_then(|(what, action)| {
+        explorer::try_explorer(cx)
+            .map(|explorer| explorer.update(cx, |explorer, cx| explorer.remember_undo(what, action, cx)))
+    });
     let key = step.map_or(0, |step| step.0 as usize);
     let items = Arc::new(report.items.clone());
     let nothing_listed = items.is_empty();
@@ -1200,7 +1204,9 @@ pub fn bring_in(window: &mut Window, cx: &mut App, source: String, follow: bool)
 
 /// [bring_in] on `backend`, for tests.
 pub fn bring_in_with(window: &mut Window, cx: &mut App, source: String, follow: bool, backend: Arc<dyn Backend>) {
-    let have = state::try_settings(cx).map(|settings| settings.labels.clone()).unwrap_or_default();
+    let have = state::try_settings(cx)
+        .map(|settings| settings.labels.clone())
+        .unwrap_or_default();
     let options = ImportOptions {
         extras: true,
         have,
@@ -1225,7 +1231,7 @@ pub fn bring_in_with(window: &mut Window, cx: &mut App, source: String, follow: 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::explorer::fake::{folder, FakeDisk};
+    use crate::explorer::fake::{FakeDisk, folder};
     use crate::explorer::{Explorer, FakeUndoRunner, NavOptions};
     use crate::testing;
     use glint_core::marks::Planned;
@@ -2033,15 +2039,24 @@ mod tests {
         let mut teal = label("天蓝色", "天蓝色");
         teal.new = true;
         p.labels = vec![chinese, teal];
-        let befores = vec![(A.to_string(), Marks::default()), (B.to_string(), marked(Some("Red"), &[], None))];
+        let befores = vec![
+            (A.to_string(), Marks::default()),
+            (B.to_string(), marked(Some("Red"), &[], None)),
+        ];
         let fake = Fake::of(p);
         if let Ok(mut r) = fake.report.lock() {
-            *r = Ok(ImportReport { marked: 2, befores: befores.clone(), ..ImportReport::default() });
+            *r = Ok(ImportReport {
+                marked: 2,
+                befores: befores.clone(),
+                ..ImportReport::default()
+            });
         }
         let mut rig = rig(cx, &fake, "C:\\x\\tag.dat", true);
         let before = rig.visual.update(|_, cx| state::settings(cx).labels.clone());
         rig.click("marks-import-apply");
-        settle(&mut rig.visual, |cx| cx.update(|_, cx| state::settings(cx).labels.len() == before.len() + 1));
+        settle(&mut rig.visual, |cx| {
+            cx.update(|_, cx| state::settings(cx).labels.len() == before.len() + 1)
+        });
         rig.visual.run_until_parked();
         (rig, before, befores)
     }
@@ -2054,12 +2069,14 @@ mod tests {
     }
 
     #[gpui_kit::test]
-    fn undo_of_an_import_that_renamed_and_added_labels_puts_marks_and_labels_back_in_one_step(
-        cx: &mut TestAppContext,
-    ) {
+    fn undo_of_an_import_that_renamed_and_added_labels_puts_marks_and_labels_back_in_one_step(cx: &mut TestAppContext) {
         let _guard = testing::lock();
         let (mut rig, before, befores) = labelled_import(cx);
-        assert_eq!(rig.next_undo().as_deref(), Some("import of 2 items"), "one step, one label");
+        assert_eq!(
+            rig.next_undo().as_deref(),
+            Some("import of 2 items"),
+            "one step, one label"
+        );
         let made = rig.visual.update(|_, cx| state::settings(cx).labels.clone());
         assert!(made.iter().any(|l| l.name == "红色" && l.was == ["Red"]) && made.iter().any(|l| l.name == "天蓝色"));
         undo_it(&mut rig);
@@ -2070,18 +2087,24 @@ mod tests {
     }
 
     #[gpui_kit::test]
-    fn undo_leaves_labels_the_person_changed_since_the_import_and_still_puts_the_marks_back(
-        cx: &mut TestAppContext,
-    ) {
+    fn undo_leaves_labels_the_person_changed_since_the_import_and_still_puts_the_marks_back(cx: &mut TestAppContext) {
         let _guard = testing::lock();
         let (mut rig, _, befores) = labelled_import(cx);
-        rig.visual.update(|_, cx| state::update(cx, |s| s.labels[1].name = "مهم".into()));
+        rig.visual
+            .update(|_, cx| state::update(cx, |s| s.labels[1].name = "مهم".into()));
         let theirs = rig.visual.update(|_, cx| state::settings(cx).labels.clone());
         undo_it(&mut rig);
         let runner = rig.runner.clone().expect("a runner");
         assert_eq!(runner.marks_put(), [befores], "the marks come back");
-        assert_eq!(rig.visual.update(|_, cx| state::settings(cx).labels.clone()), theirs, "their labels stay");
-        assert!(theirs.iter().any(|l| l.name == "مهم"), "an Arabic name goes through untouched");
+        assert_eq!(
+            rig.visual.update(|_, cx| state::settings(cx).labels.clone()),
+            theirs,
+            "their labels stay"
+        );
+        assert!(
+            theirs.iter().any(|l| l.name == "مهم"),
+            "an Arabic name goes through untouched"
+        );
     }
 
     #[test]
@@ -2104,9 +2127,18 @@ mod tests {
     #[test]
     fn an_import_that_changed_no_label_makes_a_marks_step_as_before_and_one_that_changed_nothing_makes_none() {
         let labels = glint_model::marks::default_labels();
-        let report = ImportReport { befores: vec![(A.to_string(), Marks::default())], ..ImportReport::default() };
+        let report = ImportReport {
+            befores: vec![(A.to_string(), Marks::default())],
+            ..ImportReport::default()
+        };
         let step = undo_step(&report, labels.clone(), labels.clone());
-        assert_eq!(step, Some(("import of 1 item".to_string(), UndoAction::Marks(report.befores.clone()))));
+        assert_eq!(
+            step,
+            Some((
+                "import of 1 item".to_string(),
+                UndoAction::Marks(report.befores.clone())
+            ))
+        );
         assert_eq!(undo_step(&ImportReport::default(), labels.clone(), labels), None);
     }
 }

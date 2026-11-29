@@ -8,7 +8,7 @@ use glint_model::entries::FileEntry;
 use glint_model::file_types::type_label;
 use glint_model::format::{format_count, format_date, format_size};
 use glint_model::i18n::translate;
-use glint_model::usage::{is_folder, UsageMap, WAS_NOT_THERE, WRITTEN_SINCE};
+use glint_model::usage::{UsageMap, WAS_NOT_THERE, WRITTEN_SINCE, is_folder};
 use gpui_kit::SharedString;
 
 /// An item's share of the whole, as people read it: "42%", "3.1%", "<0.1%" (`share`).
@@ -172,10 +172,9 @@ pub fn tooltip_lines(map: &UsageMap, entry: Option<&FileEntry>, node: usize, res
         line(Style::Muted, path),
         line(Style::Plain, sizes),
     ];
-    if growing
-        && let Some(growth) = growth_line(map, node) {
-            lines.push(line(Style::Plain, growth));
-        }
+    if growing && let Some(growth) = growth_line(map, node) {
+        lines.push(line(Style::Plain, growth));
+    }
     if let Some(e) = entry.filter(|e| e.modified > 0) {
         let when = format_date(e.modified, None, i18n::language());
         lines.push(line(Style::Muted, t!("Modified {when}", when = when)));

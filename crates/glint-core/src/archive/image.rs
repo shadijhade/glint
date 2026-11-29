@@ -5,15 +5,18 @@
 //! `7z e -so`, several are extracted together (`7z x` with a list) into a folder of the run's own and read
 //! from there. 7-Zip runs without a console window, ended with Glint.
 
-use super::read::ItemIndex;
-use super::tree::{Item, ENCRYPTED};
 use super::Failure;
+use super::read::ItemIndex;
+use super::tree::{ENCRYPTED, Item};
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 /// Extensions 7-Zip opens that Enter browses (Windows can't mount these).
-pub const BROWSED: &[&str] = &["dmg", "wim", "esd", "swm", "vmdk", "qcow2", "qcow", "vdi", "squashfs", "sfs", "deb", "rpm", "cpio", "chm", "xar", "apfs", "hfs", "hfsx", "ext2", "ext3", "ext4", "lzh", "lha", "arj", "cramfs"];
+pub const BROWSED: &[&str] = &[
+    "dmg", "wim", "esd", "swm", "vmdk", "qcow2", "qcow", "vdi", "squashfs", "sfs", "deb", "rpm", "cpio", "chm", "xar",
+    "apfs", "hfs", "hfsx", "ext2", "ext3", "ext4", "lzh", "lha", "arj", "cramfs",
+];
 /// Extensions 7-Zip opens that Enter does something else with (Windows mounts discs and disks, runs
 /// programs): "Open as archive" looks inside.
 pub const ON_REQUEST: &[&str] = &["iso", "img", "vhd", "vhdx", "exe"];
@@ -25,7 +28,11 @@ pub struct ImageSource {
 }
 
 fn seven_zip() -> Result<Command, Failure> {
-    crate::tools::command("7zip").map_err(|_| Failure::Unreadable("7-Zip isn't installed: Settings → Tools installs it with one click, then this opens".into()))
+    crate::tools::command("7zip").map_err(|_| {
+        Failure::Unreadable(
+            "7-Zip isn't installed: Settings → Tools installs it with one click, then this opens".into(),
+        )
+    })
 }
 
 /// 7-Zip's local date, "2024-01-02 03:04:05[.fraction]", as Unix ms (taken as UTC: close enough for a listing).
@@ -35,7 +42,11 @@ fn parse_time(text: &str) -> i64 {
         return 0;
     }
     let num = |a: usize, b: usize| t.get(a..b).and_then(|s| s.parse::<i64>().ok());
-    let (Some(y), Some(mo), Some(d), Some(h), Some(mi), Some(s)) = (num(0, 4), num(5, 7), num(8, 10), num(11, 13), num(14, 16), num(17, 19)) else { return 0 };
+    let (Some(y), Some(mo), Some(d), Some(h), Some(mi), Some(s)) =
+        (num(0, 4), num(5, 7), num(8, 10), num(11, 13), num(14, 16), num(17, 19))
+    else {
+        return 0;
+    };
     // Days from the civil date (Howard Hinnant's algorithm).
     let (y2, m2) = if mo <= 2 { (y - 1, mo + 9) } else { (y, mo - 3) };
     let era = y2.div_euclid(400);
@@ -54,7 +65,12 @@ fn parse_listing(text: &str, max_entries: usize) -> Result<(Vec<Item>, Vec<Strin
         let mut item = Item::default();
         let mut name = None;
         for line in block.lines() {
-            let Some((key, value)) = line.split_once(" = ").or_else(|| line.strip_suffix(" =").map(|k| (k, ""))) else { continue };
+            let Some((key, value)) = line
+                .split_once(" = ")
+                .or_else(|| line.strip_suffix(" =").map(|k| (k, "")))
+            else {
+                continue;
+            };
             match key.trim() {
                 "Path" => name = Some(value.to_string()),
                 "Folder" => item.dir = value.trim() == "+",
@@ -68,7 +84,9 @@ fn parse_listing(text: &str, max_entries: usize) -> Result<(Vec<Item>, Vec<Strin
                         item.dir = true;
                     }
                     if !flags.starts_with('-') {
-                        item.attrs |= u32::from(flags.contains('R')) | (u32::from(flags.contains('H')) << 1) | (u32::from(flags.contains('S')) << 2);
+                        item.attrs |= u32::from(flags.contains('R'))
+                            | (u32::from(flags.contains('H')) << 1)
+                            | (u32::from(flags.contains('S')) << 2);
                     }
                 }
                 _ => {}
@@ -78,7 +96,9 @@ fn parse_listing(text: &str, max_entries: usize) -> Result<(Vec<Item>, Vec<Strin
         if block.lines().any(|l| l.starts_with("Type = ")) && !block.lines().any(|l| l.starts_with("Folder = ")) {
             continue;
         }
-        let Some(name) = name.filter(|n| !n.is_empty()) else { continue };
+        let Some(name) = name.filter(|n| !n.is_empty()) else {
+            continue;
+        };
         item.path = name.replace('\\', "/");
         items.push(item);
         names.push(name);
@@ -91,20 +111,36 @@ fn parse_listing(text: &str, max_entries: usize) -> Result<(Vec<Item>, Vec<Strin
 
 pub fn open(path: &Path, max_entries: usize) -> Result<(ImageSource, Vec<Item>), Failure> {
     let mut command = seven_zip()?;
-    command.args(["l", "-slt", "-ba", "-sccUTF-8", "-p-", "--"]).arg(path).stdin(Stdio::null());
+    command
+        .args(["l", "-slt", "-ba", "-sccUTF-8", "-p-", "--"])
+        .arg(path)
+        .stdin(Stdio::null());
     let done = command.output().map_err(|e| Failure::Io(e.to_string()))?;
     let text = String::from_utf8_lossy(&done.stdout).replace("\r\n", "\n");
     if !done.status.success() && text.trim().is_empty() {
         let said = String::from_utf8_lossy(&done.stderr);
-        let why = said.lines().map(str::trim).rfind(|l| !l.is_empty() && !l.starts_with("7-Zip")).unwrap_or("7-Zip can't open it").to_string();
-        return Err(if why.contains("Can not open the file as archive") || why.contains("Cannot open the file as archive") {
-            Failure::Unreadable("7-Zip doesn't read what's in it".into())
-        } else {
-            Failure::Damaged(why)
-        });
+        let why = said
+            .lines()
+            .map(str::trim)
+            .rfind(|l| !l.is_empty() && !l.starts_with("7-Zip"))
+            .unwrap_or("7-Zip can't open it")
+            .to_string();
+        return Err(
+            if why.contains("Can not open the file as archive") || why.contains("Cannot open the file as archive") {
+                Failure::Unreadable("7-Zip doesn't read what's in it".into())
+            } else {
+                Failure::Damaged(why)
+            },
+        );
     }
     let (items, names) = parse_listing(&text, max_entries)?;
-    Ok((ImageSource { path: path.to_path_buf(), names }, items))
+    Ok((
+        ImageSource {
+            path: path.to_path_buf(),
+            names,
+        },
+        items,
+    ))
 }
 
 impl ImageSource {
@@ -117,11 +153,22 @@ impl ImageSource {
     }
 
     /// One entry streams out of 7-Zip; several are extracted together into a folder of their own, then read.
-    pub fn read_each(&self, items: &[ItemIndex], each: &mut dyn FnMut(ItemIndex, &mut dyn Read) -> bool, skipped: &mut dyn FnMut(u64) -> bool) -> Vec<(ItemIndex, Failure)> {
+    pub fn read_each(
+        &self,
+        items: &[ItemIndex],
+        each: &mut dyn FnMut(ItemIndex, &mut dyn Read) -> bool,
+        skipped: &mut dyn FnMut(u64) -> bool,
+    ) -> Vec<(ItemIndex, Failure)> {
         let _ = skipped;
         let mut failed = Vec::new();
         let wanted: Vec<ItemIndex> = items.iter().copied().filter(|&i| i < self.names.len()).collect();
-        failed.extend(items.iter().copied().filter(|&i| i >= self.names.len()).map(|i| (i, Failure::NotFound)));
+        failed.extend(
+            items
+                .iter()
+                .copied()
+                .filter(|&i| i >= self.names.len())
+                .map(|i| (i, Failure::NotFound)),
+        );
         if wanted.len() <= 4 {
             for item in wanted {
                 match self.stream(item, each) {
@@ -132,14 +179,21 @@ impl ImageSource {
             }
             return failed;
         }
-        let out = std::env::temp_dir().join("Glint").join(format!("7z-{}-{}", std::process::id(), unique()));
+        let out = std::env::temp_dir()
+            .join("Glint")
+            .join(format!("7z-{}-{}", std::process::id(), unique()));
         let list = out.with_extension("txt");
         let result = (|| -> Result<(), Failure> {
             std::fs::create_dir_all(&out).map_err(|e| Failure::Io(e.to_string()))?;
             let names: Vec<&str> = wanted.iter().map(|&i| self.names[i].as_str()).collect();
             std::fs::write(&list, names.join("\n")).map_err(|e| Failure::Io(e.to_string()))?;
             let mut command = seven_zip()?;
-            command.args(["x", "-y", "-spd", "-scsUTF-8", "-sccUTF-8", "-p-"]).arg(format!("-o{}", out.display())).arg(format!("-i@{}", list.display())).arg("--").arg(&self.path);
+            command
+                .args(["x", "-y", "-spd", "-scsUTF-8", "-sccUTF-8", "-p-"])
+                .arg(format!("-o{}", out.display()))
+                .arg(format!("-i@{}", list.display()))
+                .arg("--")
+                .arg(&self.path);
             command.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
             command.status().map_err(|e| Failure::Io(e.to_string()))?;
             Ok(())
@@ -174,8 +228,14 @@ impl ImageSource {
     /// `item` straight out of 7-Zip's standard output.
     fn stream(&self, item: ItemIndex, each: &mut dyn FnMut(ItemIndex, &mut dyn Read) -> bool) -> Result<bool, Failure> {
         let mut command = seven_zip()?;
-        command.args(["e", "-so", "-spd", "-sccUTF-8", "-p-", "--"]).arg(&self.path).arg(&self.names[item]);
-        command.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null());
+        command
+            .args(["e", "-so", "-spd", "-sccUTF-8", "-p-", "--"])
+            .arg(&self.path)
+            .arg(&self.names[item]);
+        command
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null());
         let mut child = command.spawn().map_err(|e| Failure::Io(e.to_string()))?;
         #[cfg(windows)]
         let job = crate::proc::Job::ending().ok();

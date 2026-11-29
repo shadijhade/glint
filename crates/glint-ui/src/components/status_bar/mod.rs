@@ -59,8 +59,8 @@ use index::{Index, IndexModel, Source, Volume};
 use std::cell::Cell;
 use std::rc::Rc;
 use summary::{
-    chip_active, chip_title, drives, items, segment_title, stages, thumbs_line, thumbs_stage, thumbs_title, Category,
-    Stage, Summary, Thumbs, Work,
+    Category, Stage, Summary, Thumbs, Work, chip_active, chip_title, drives, items, segment_title, stages, thumbs_line,
+    thumbs_stage, thumbs_title,
 };
 
 /// The bar's height: the dock's, at the foot of the sheet (the commands' island sits over its middle).
@@ -189,12 +189,15 @@ impl StatusBar {
                 cx.notify();
             }),
             // Recording the nav timing emits `ShownTimed` rather than notifying every Explorer observer.
-            cx.subscribe(&explorer, |this: &mut Self, _, event: &crate::explorer::ExplorerEvent, cx| {
-                if matches!(event, crate::explorer::ExplorerEvent::ShownTimed(_)) {
-                    this.dirty = true;
-                    cx.notify();
-                }
-            }),
+            cx.subscribe(
+                &explorer,
+                |this: &mut Self, _, event: &crate::explorer::ExplorerEvent, cx| {
+                    if matches!(event, crate::explorer::ExplorerEvent::ShownTimed(_)) {
+                        this.dirty = true;
+                        cx.notify();
+                    }
+                },
+            ),
             // The map's measuring and its time, for the work line while a tab shows it.
             cx.observe(&usage, |_, _, cx| cx.notify()),
             cx.observe(&model, |this: &mut Self, model, cx| {
@@ -864,11 +867,13 @@ impl StatusBar {
         // Where the start is tight, what is selected is a line of its own and the numbers roll under it.
         let mut head: Option<AnyElement> = None;
         for (i, piece) in sentence::pieces_in(s, deep, brief).into_iter().enumerate() {
-            if brief && i == 0
-                && let sentence::Piece::Text(text) = piece {
-                    head = Some(div().child(text).into_any_element());
-                    continue;
-                }
+            if brief
+                && i == 0
+                && let sentence::Piece::Text(text) = piece
+            {
+                head = Some(div().child(text).into_any_element());
+                continue;
+            }
             if i > usize::from(head.is_some()) {
                 row = row.child(div().child("·"));
             }

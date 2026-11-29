@@ -941,8 +941,8 @@ mod tests {
 
     #[test]
     fn every_icon_the_sheet_view_draws_is_embedded() {
-        use gpui_kit::assets::AllAssets;
         use gpui_kit::AssetSource as _;
+        use gpui_kit::assets::AllAssets;
         for name in [
             IconName::Table2,
             IconName::Hash,

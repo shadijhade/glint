@@ -43,19 +43,19 @@ mod tests;
 use crate::components::file_grid::thumbnail::{self, Thumbnails};
 use crate::components::file_list::calm;
 use crate::components::file_list::drop_path;
-use crate::components::file_list::pointer::{start_drag, DRAG_AFTER};
-use crate::components::menus::head::{head_of, Extras};
+use crate::components::file_list::pointer::{DRAG_AFTER, start_drag};
+use crate::components::menus::head::{Extras, head_of};
 use crate::components::menus::{self, Tone};
-use crate::explorer::{explorer, CoreSource, Explorer, Fut, ListFailure, Listed, NavOptions, Source, Tab, ViewMode};
+use crate::explorer::{CoreSource, Explorer, Fut, ListFailure, Listed, NavOptions, Source, Tab, ViewMode, explorer};
 use crate::kit::prelude::*;
 use crate::platform::dragdrop::{Answer, DropEffect, Under};
 use crate::{aware, drops, i18n, state, t, theme};
-use glint_model::entries::{is_archive_file, is_archived, is_hidden, is_recycled, FileEntry};
+use glint_model::entries::{FileEntry, is_archive_file, is_archived, is_hidden, is_recycled};
 use glint_model::file_types::kind_of;
 use glint_model::format::format_count;
 use glint_model::paths::{
-    base_name, droppable, in_archive_path, is_folder_path, is_recycle_bin, is_remote_path, is_root, parent_path,
-    same_path, THIS_PC,
+    THIS_PC, base_name, droppable, in_archive_path, is_folder_path, is_recycle_bin, is_remote_path, is_root,
+    parent_path, same_path,
 };
 use gpui_kit::{ScrollStrategy, UniformListScrollHandle};
 use std::cell::Cell;
@@ -379,7 +379,8 @@ impl ColumnsView {
             }
         }
         if self._inspector_watch.len() < 2 {
-            self._inspector_watch.push(cx.observe(&self.thumbs, |_, _, cx| cx.notify()));
+            self._inspector_watch
+                .push(cx.observe(&self.thumbs, |_, _, cx| cx.notify()));
         }
     }
 
@@ -401,9 +402,12 @@ impl ColumnsView {
         if self.thumb_of.as_ref() == Some(&key) {
             return;
         }
-        let wants: Vec<_> = thumbnail::Want::for_entry(&entry, THUMB, window.scale_factor()).into_iter().collect();
+        let wants: Vec<_> = thumbnail::Want::for_entry(&entry, THUMB, window.scale_factor())
+            .into_iter()
+            .collect();
         let viewer = cx.entity_id();
-        self.thumbs.update(cx, |thumbs, cx| thumbs.show(viewer, "columns-inspector", wants, cx));
+        self.thumbs
+            .update(cx, |thumbs, cx| thumbs.show(viewer, "columns-inspector", wants, cx));
         self.thumb_of = Some(key);
     }
 
@@ -485,10 +489,9 @@ impl ColumnsView {
     /// menu opens knowing it. Leaving before the wait is over asks nothing.
     fn rest_on_row(&mut self, which: Which, index: usize, hovered: bool, cx: &mut Context<Self>) {
         self.resting = None;
-        if hovered
-            && let Some(entry) = self.side(which).entry(index).cloned() {
-                self.resting = aware::rest_on(entry, cx);
-            }
+        if hovered && let Some(entry) = self.side(which).entry(index).cloned() {
+            self.resting = aware::rest_on(entry, cx);
+        }
     }
 
     /// The right button on a row: the item's menu, the way the disk usage map asks for the menu of an item the
@@ -505,7 +508,9 @@ impl ColumnsView {
             return;
         };
         explorer(cx).update(cx, |explorer, cx| explorer.focus_pane(pane, cx));
-        host.update(cx, |menus, cx| menus.open_entries_menu(pane, vec![entry], at, window, cx));
+        host.update(cx, |menus, cx| {
+            menus.open_entries_menu(pane, vec![entry], at, window, cx)
+        });
     }
 
     /// The right button on the empty part of a column: the menu of the folder it lists.
@@ -550,7 +555,10 @@ impl ColumnsView {
             self.pointer_released();
             return;
         }
-        let (dx, dy) = (f32::from(event.position.x - press.at.x), f32::from(event.position.y - press.at.y));
+        let (dx, dy) = (
+            f32::from(event.position.x - press.at.x),
+            f32::from(event.position.y - press.at.y),
+        );
         if dx.hypot(dy) < DRAG_AFTER {
             return;
         }
@@ -635,7 +643,13 @@ impl ColumnsView {
 
     /// Files are dragged over the window (every listener hears every move): when the pointer is over this column's
     /// list, says what a drop there would do, and lights the place.
-    fn files_over(&mut self, which: Which, event: &DragMoveEvent<ExternalPaths>, window: &Window, cx: &mut Context<Self>) {
+    fn files_over(
+        &mut self,
+        which: Which,
+        event: &DragMoveEvent<ExternalPaths>,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) {
         self.side_mut(which).list_at = event.bounds;
         let found = if event.bounds.contains(&event.event.position) {
             let dragged = drops::paths(event.drag(cx));
@@ -657,13 +671,7 @@ impl ColumnsView {
 
     /// Files were dropped on a column: copied into the folder under the pointer, or moved with Shift (as the drag's
     /// picture said); on the Recycle Bin, recycled.
-    fn files_dropped(
-        &mut self,
-        which: Which,
-        dropped: &ExternalPaths,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
+    fn files_dropped(&mut self, which: Which, dropped: &ExternalPaths, window: &mut Window, cx: &mut Context<Self>) {
         self.drop_over = None;
         cx.notify();
         let moves = match drops::effect(cx) {
@@ -820,9 +828,11 @@ impl ColumnsView {
                             MouseButton::Middle,
                             cx.listener(move |this, _: &MouseDownEvent, _, cx| this.row_in_new_tab(which, index, cx)),
                         )
-                        .on_hover(cx.listener(move |this, hovered: &bool, _, cx| {
-                            this.rest_on_row(which, index, *hovered, cx)
-                        }))
+                        .on_hover(
+                            cx.listener(move |this, hovered: &bool, _, cx| {
+                                this.rest_on_row(which, index, *hovered, cx)
+                            }),
+                        )
                         .child(glyph)
                         .child(div().min_w_0().flex_1().truncate().child(isolate(name)))
                         .when(entry.dir, |row| {
@@ -870,9 +880,9 @@ impl ColumnsView {
             .id(drop_id)
             .test_support()
             .size_full()
-            .on_drag_move::<ExternalPaths>(cx.listener(move |this, event: &DragMoveEvent<ExternalPaths>, window, cx| {
-                this.files_over(which, event, window, cx)
-            }))
+            .on_drag_move::<ExternalPaths>(cx.listener(
+                move |this, event: &DragMoveEvent<ExternalPaths>, window, cx| this.files_over(which, event, window, cx),
+            ))
             .on_drop::<ExternalPaths>(cx.listener(move |this, dropped: &ExternalPaths, window, cx| {
                 this.files_dropped(which, dropped, window, cx)
             }))
@@ -1035,7 +1045,15 @@ impl ColumnsView {
             .duration_since(std::time::UNIX_EPOCH)
             .map_or(0, |since| i64::try_from(since.as_millis()).unwrap_or(i64::MAX));
         // No checksum verdict: a mismatch is said only in the right-click menu's head, never in passing.
-        let head = head_of(std::slice::from_ref(&entry), probed.as_ref(), &Extras { now, git: None, checksum: None });
+        let head = head_of(
+            std::slice::from_ref(&entry),
+            probed.as_ref(),
+            &Extras {
+                now,
+                git: None,
+                checksum: None,
+            },
+        );
         let badges = head.badges.iter().take(3).enumerate().map(|(ix, badge)| {
             let (fg, bg) = match badge.tone {
                 Tone::Plain => (t.foreground, t.accent),

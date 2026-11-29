@@ -31,17 +31,17 @@
 use crate::core_bridge;
 use std::future::Future;
 use std::pin::Pin;
-use windows::core::{Interface as _, HSTRING, PCWSTR};
 use windows::Win32::Foundation::{ERROR_CANCELLED, HWND};
 use windows::Win32::System::Com::{
-    CoCreateInstance, CoInitializeEx, CoTaskMemFree, CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED,
+    CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, CoCreateInstance, CoInitializeEx, CoTaskMemFree,
 };
 use windows::Win32::UI::Shell::Common::COMDLG_FILTERSPEC;
 use windows::Win32::UI::Shell::{
-    FileOpenDialog, FileSaveDialog, IFileDialog, IFileOpenDialog, IFileSaveDialog, IShellItem,
-    SHCreateItemFromParsingName, FOS_ALLOWMULTISELECT, FOS_FILEMUSTEXIST, FOS_FORCEFILESYSTEM, FOS_OVERWRITEPROMPT,
-    FOS_PATHMUSTEXIST, FOS_PICKFOLDERS, SIGDN_FILESYSPATH,
+    FOS_ALLOWMULTISELECT, FOS_FILEMUSTEXIST, FOS_FORCEFILESYSTEM, FOS_OVERWRITEPROMPT, FOS_PATHMUSTEXIST,
+    FOS_PICKFOLDERS, FileOpenDialog, FileSaveDialog, IFileDialog, IFileOpenDialog, IFileSaveDialog, IShellItem,
+    SHCreateItemFromParsingName, SIGDN_FILESYSPATH,
 };
+use windows::core::{HSTRING, Interface as _, PCWSTR};
 
 /// A future of the choice. It holds only the channel the posted picker answers on, so it is `Send`: callers
 /// whose futures must be (Settings' backend) take it as it is.
@@ -243,86 +243,88 @@ unsafe fn run(request: &Request) -> windows::core::Result<Vec<String>> {
     // SAFETY: COM on the UI thread, in the apartment `show` entered (this function's contract); every interface is
     // made here.
     unsafe {
-    let Request { kind, options } = request;
-    // The open dialog is kept as it is when several results are wanted: only it has `GetResults`.
-    let open: Option<IFileOpenDialog> = match kind {
-        Kind::Save { .. } => None,
-        _ => Some(CoCreateInstance(&FileOpenDialog, None, CLSCTX_INPROC_SERVER)?),
-    };
-    let dialog: IFileDialog = match &open {
-        Some(open) => open.cast()?,
-        None => CoCreateInstance::<_, IFileSaveDialog>(&FileSaveDialog, None, CLSCTX_INPROC_SERVER)?.cast()?,
-    };
-    if let Some(title) = options.title.as_deref().filter(|t| !t.is_empty()) {
-        dialog.SetTitle(&HSTRING::from(title))?;
-    }
-    let mut flags = dialog.GetOptions()? | FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST;
-    match kind {
-        Kind::OpenFiles { multiple } => {
-            flags |= FOS_FILEMUSTEXIST;
-            if *multiple {
-                flags |= FOS_ALLOWMULTISELECT;
-            }
+        let Request { kind, options } = request;
+        // The open dialog is kept as it is when several results are wanted: only it has `GetResults`.
+        let open: Option<IFileOpenDialog> = match kind {
+            Kind::Save { .. } => None,
+            _ => Some(CoCreateInstance(&FileOpenDialog, None, CLSCTX_INPROC_SERVER)?),
+        };
+        let dialog: IFileDialog = match &open {
+            Some(open) => open.cast()?,
+            None => CoCreateInstance::<_, IFileSaveDialog>(&FileSaveDialog, None, CLSCTX_INPROC_SERVER)?.cast()?,
+        };
+        if let Some(title) = options.title.as_deref().filter(|t| !t.is_empty()) {
+            dialog.SetTitle(&HSTRING::from(title))?;
         }
-        Kind::Folders { multiple } => {
-            flags |= FOS_PICKFOLDERS;
-            if *multiple {
-                flags |= FOS_ALLOWMULTISELECT;
+        let mut flags = dialog.GetOptions()? | FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST;
+        match kind {
+            Kind::OpenFiles { multiple } => {
+                flags |= FOS_FILEMUSTEXIST;
+                if *multiple {
+                    flags |= FOS_ALLOWMULTISELECT;
+                }
             }
+            Kind::Folders { multiple } => {
+                flags |= FOS_PICKFOLDERS;
+                if *multiple {
+                    flags |= FOS_ALLOWMULTISELECT;
+                }
+            }
+            Kind::Save { .. } => flags |= FOS_OVERWRITEPROMPT,
         }
-        Kind::Save { .. } => flags |= FOS_OVERWRITEPROMPT,
-    }
-    dialog.SetOptions(flags)?;
+        dialog.SetOptions(flags)?;
 
-    // The strings must outlive the call that reads them.
-    let filters: Vec<(HSTRING, HSTRING)> = match kind {
-        Kind::Folders { .. } => Vec::new(),
-        _ => options
-            .filters
-            .iter()
-            .map(|f| (HSTRING::from(f.name.as_str()), HSTRING::from(f.spec())))
-            .collect(),
-    };
-    if !filters.is_empty() {
-        let specs: Vec<COMDLG_FILTERSPEC> = filters
-            .iter()
-            .map(|(name, spec)| COMDLG_FILTERSPEC {
-                pszName: PCWSTR(name.as_ptr()),
-                pszSpec: PCWSTR(spec.as_ptr()),
-            })
-            .collect();
-        dialog.SetFileTypes(&specs)?;
-        dialog.SetFileTypeIndex(1)?;
-        if let (Kind::Save { .. }, Some(extension)) = (kind, default_extension(&options.filters)) {
-            dialog.SetDefaultExtension(&HSTRING::from(extension))?;
-        }
-    }
-    if let Kind::Save { file_name } = kind {
-        dialog.SetFileName(&HSTRING::from(file_name.as_str()))?;
-    }
-    if let Some(folder) = options.start.as_deref().filter(|s| !s.trim().is_empty()) {
-        // A folder that's gone just leaves the dialog where Windows would put it.
-        if let Ok(item) = SHCreateItemFromParsingName::<_, _, IShellItem>(&HSTRING::from(folder), None) {
-            let _ = dialog.SetFolder(&item);
-        }
-    }
-
-    match dialog.Show(Some(HWND(options.owner as *mut _))) {
-        Ok(()) => {}
-        Err(error) if error.code() == windows::core::HRESULT::from_win32(ERROR_CANCELLED.0) => return Ok(Vec::new()),
-        Err(error) => return Err(error),
-    }
-    let mut chosen = Vec::new();
-    match (&open, kind) {
-        (Some(open), Kind::OpenFiles { multiple: true } | Kind::Folders { multiple: true }) => {
-            let items = open.GetResults()?;
-            for at in 0..items.GetCount()? {
-                chosen.extend(path_of(&items.GetItemAt(at)?));
+        // The strings must outlive the call that reads them.
+        let filters: Vec<(HSTRING, HSTRING)> = match kind {
+            Kind::Folders { .. } => Vec::new(),
+            _ => options
+                .filters
+                .iter()
+                .map(|f| (HSTRING::from(f.name.as_str()), HSTRING::from(f.spec())))
+                .collect(),
+        };
+        if !filters.is_empty() {
+            let specs: Vec<COMDLG_FILTERSPEC> = filters
+                .iter()
+                .map(|(name, spec)| COMDLG_FILTERSPEC {
+                    pszName: PCWSTR(name.as_ptr()),
+                    pszSpec: PCWSTR(spec.as_ptr()),
+                })
+                .collect();
+            dialog.SetFileTypes(&specs)?;
+            dialog.SetFileTypeIndex(1)?;
+            if let (Kind::Save { .. }, Some(extension)) = (kind, default_extension(&options.filters)) {
+                dialog.SetDefaultExtension(&HSTRING::from(extension))?;
             }
         }
-        _ => chosen.extend(path_of(&dialog.GetResult()?)),
-    }
-    Ok(chosen)
+        if let Kind::Save { file_name } = kind {
+            dialog.SetFileName(&HSTRING::from(file_name.as_str()))?;
+        }
+        if let Some(folder) = options.start.as_deref().filter(|s| !s.trim().is_empty()) {
+            // A folder that's gone just leaves the dialog where Windows would put it.
+            if let Ok(item) = SHCreateItemFromParsingName::<_, _, IShellItem>(&HSTRING::from(folder), None) {
+                let _ = dialog.SetFolder(&item);
+            }
+        }
+
+        match dialog.Show(Some(HWND(options.owner as *mut _))) {
+            Ok(()) => {}
+            Err(error) if error.code() == windows::core::HRESULT::from_win32(ERROR_CANCELLED.0) => {
+                return Ok(Vec::new());
+            }
+            Err(error) => return Err(error),
+        }
+        let mut chosen = Vec::new();
+        match (&open, kind) {
+            (Some(open), Kind::OpenFiles { multiple: true } | Kind::Folders { multiple: true }) => {
+                let items = open.GetResults()?;
+                for at in 0..items.GetCount()? {
+                    chosen.extend(path_of(&items.GetItemAt(at)?));
+                }
+            }
+            _ => chosen.extend(path_of(&dialog.GetResult()?)),
+        }
+        Ok(chosen)
     }
 }
 
@@ -333,10 +335,10 @@ unsafe fn run(request: &Request) -> windows::core::Result<Vec<String>> {
 unsafe fn path_of(item: &IShellItem) -> Option<String> {
     // SAFETY: COM on the UI thread (this function's contract); the name COM allocated is freed once it is copied.
     unsafe {
-    let name = item.GetDisplayName(SIGDN_FILESYSPATH).ok()?;
-    let path = name.to_string().ok();
-    CoTaskMemFree(Some(name.0 as *const _));
-    path
+        let name = item.GetDisplayName(SIGDN_FILESYSPATH).ok()?;
+        let path = name.to_string().ok();
+        CoTaskMemFree(Some(name.0 as *const _));
+        path
     }
 }
 

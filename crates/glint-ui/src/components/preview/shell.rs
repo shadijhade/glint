@@ -15,12 +15,12 @@
 //! as administrator), `fallback` stays: the file's icon, or its bytes. Underneath the pop-up it is just covered.
 //! The host's reason for not previewing is shown under it unless `quiet`.
 
-use super::sources::{sources, Native};
+use super::sources::{Native, sources};
 use crate::kit::prelude::*;
 use crate::platform::preview_host::Event;
 use crate::theme;
 use glint_model::entries::FileEntry;
-use gpui_kit::{canvas, Bounds, Task};
+use gpui_kit::{Bounds, Task, canvas};
 use std::cell::Cell;
 
 /// The pane's claim on the preview host (`preview_host::show`'s claimant).

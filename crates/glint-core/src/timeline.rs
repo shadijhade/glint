@@ -60,7 +60,8 @@ pub struct TimelineReport {
     pub elapsed_ms: f64,
 }
 
-static FLIGHT_RECORDER: LazyLock<Mutex<VecDeque<LiveFsEvent>>> = LazyLock::new(|| Mutex::new(VecDeque::with_capacity(MAX_LIVE_EVENTS)));
+static FLIGHT_RECORDER: LazyLock<Mutex<VecDeque<LiveFsEvent>>> =
+    LazyLock::new(|| Mutex::new(VecDeque::with_capacity(MAX_LIVE_EVENTS)));
 
 fn now_ms() -> i64 {
     SystemTime::now()
@@ -87,14 +88,19 @@ pub fn record_notify_event(event: &notify::Event) {
         let path_str = p.to_string_lossy().into_owned();
         // Coalesce consecutive identical events on the same path within 500 ms.
         if let Some(front) = log.front_mut()
-            && front.path.eq_ignore_ascii_case(&path_str) && front.kind == kind && (ts - front.timestamp_ms).abs() < 500 {
-                front.timestamp_ms = ts;
-                continue;
-            }
+            && front.path.eq_ignore_ascii_case(&path_str)
+            && front.kind == kind
+            && (ts - front.timestamp_ms).abs() < 500
+        {
+            front.timestamp_ms = ts;
+            continue;
+        }
         if log.len() >= MAX_LIVE_EVENTS {
             log.pop_back();
         }
-        let name = p.file_name().map_or_else(|| path_str.clone(), |n| n.to_string_lossy().into_owned());
+        let name = p
+            .file_name()
+            .map_or_else(|| path_str.clone(), |n| n.to_string_lossy().into_owned());
         log.push_front(LiveFsEvent {
             path: path_str,
             name,
@@ -204,7 +210,11 @@ pub fn build_timeline(root: &str, window_ms: i64, cancel: &AtomicBool) -> Result
             }
         })
         .collect();
-    hot_folders.sort_by(|a, b| b.bytes_changed.cmp(&a.bytes_changed).then_with(|| b.files_changed.cmp(&a.files_changed)));
+    hot_folders.sort_by(|a, b| {
+        b.bytes_changed
+            .cmp(&a.bytes_changed)
+            .then_with(|| b.files_changed.cmp(&a.files_changed))
+    });
     hot_folders.truncate(8);
 
     let mut live_events: Vec<LiveFsEvent> = FLIGHT_RECORDER
@@ -214,7 +224,8 @@ pub fn build_timeline(root: &str, window_ms: i64, cancel: &AtomicBool) -> Result
         .filter(|ev| {
             // In the folder or below it: C:\foo, not C:\foobar.
             let path = ev.path.to_lowercase();
-            path.strip_prefix(&root_lower).is_some_and(|rest| rest.is_empty() || rest.starts_with(['\\', '/']))
+            path.strip_prefix(&root_lower)
+                .is_some_and(|rest| rest.is_empty() || rest.starts_with(['\\', '/']))
         })
         .take(100)
         .cloned()

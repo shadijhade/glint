@@ -29,19 +29,19 @@
 //! - NOTE(port): the kit's `DataTable` cycles a column's sort descending, ascending, off; the TypeScript went
 //!   ascending, descending, off.
 
-use super::hex::{core_hex_source, CopySource};
+use super::hex::{CopySource, core_hex_source};
 use super::text::{
-    big_icon, entry_of, is_archived_path, name_of, note_centered, page_list, redraw_after_delay, waiting, TextPreview,
+    TextPreview, big_icon, entry_of, is_archived_path, name_of, note_centered, page_list, redraw_after_delay, waiting,
 };
-use crate::components::settings::tools::{needed, Tools};
+use crate::components::settings::tools::{Tools, needed};
 use crate::dialogs::action_run::tools_model;
 use crate::kit::prelude::*;
 use crate::{actions, core_bridge, t, theme};
 use glint_core::data_lens::TablePreview;
-use glint_model::file_types::{data_format, DataFormat};
+use glint_model::file_types::{DataFormat, data_format};
 use glint_model::format::format_count;
 use glint_model::json_tree::{
-    initially_open, is_container, jq_path, parse_json, preview, size_of, tree_rows, JsonValue, RowKey, PAGE,
+    JsonValue, PAGE, RowKey, initially_open, is_container, jq_path, parse_json, preview, size_of, tree_rows,
 };
 use gpui_kit::{ClipboardItem, ScrollStrategy, Task, UniformListScrollHandle};
 use std::collections::HashMap;
@@ -446,7 +446,9 @@ impl DataTree {
         needed(
             tools,
             "jaq",
-            t!("Filters run in jaq, jq rewritten in Rust: a 5 MB program from its GitHub release, checked before it's used."),
+            t!(
+                "Filters run in jaq, jq rewritten in Rust: a 5 MB program from its GitHub release, checked before it's used."
+            ),
             IconName::Braces,
             cx,
         )
@@ -1213,11 +1215,7 @@ pub fn shown_rows(table: &TablePreview, query: &str, sort: Option<(usize, bool)>
                 (true, Some(x), Some(y)) => x.partial_cmp(&y).unwrap_or(std::cmp::Ordering::Equal),
                 _ => glint_model::collate::compare_base_numeric(cell(a), cell(b)),
             };
-            if descending {
-                ordering.reverse()
-            } else {
-                ordering
-            }
+            if descending { ordering.reverse() } else { ordering }
         });
     }
     rows
@@ -1849,8 +1847,8 @@ mod tests {
     use glint_core::data_lens::TableColumn;
     use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
     use gpui_kit::{TestAppContext, VisualTestContext};
-    use std::sync::atomic::{AtomicUsize, Ordering};
     use std::sync::Mutex;
+    use std::sync::atomic::{AtomicUsize, Ordering};
     use std::time::Duration;
 
     fn object(pairs: Vec<(&str, JsonValue)>) -> JsonValue {
@@ -2086,7 +2084,10 @@ mod tests {
         assert_eq!(rows[5].steps, [1, 2]);
         assert_eq!(rows[7].steps, [3]);
         // Copy gives JSON as JSON.stringify(value, null, 2) writes it.
-        assert_eq!(pretty_json(&values[0]), "{\n  \"name\": \"glint\",\n  \"tags\": [\n    \"fast\",\n    2,\n    null\n  ],\n  \"empty\": [],\n  \"ok\": true\n}");
+        assert_eq!(
+            pretty_json(&values[0]),
+            "{\n  \"name\": \"glint\",\n  \"tags\": [\n    \"fast\",\n    2,\n    null\n  ],\n  \"empty\": [],\n  \"ok\": true\n}"
+        );
         assert_eq!(pretty_json(&JsonValue::Object(vec![])), "{}");
         assert_eq!(
             pretty_json(&JsonValue::Big(glint_model::json_tree::JsonNumber::new("1.50"))),
@@ -2430,8 +2431,8 @@ mod tests {
 
     #[test]
     fn every_icon_the_data_views_draw_is_embedded() {
-        use gpui_kit::assets::AllAssets;
         use gpui_kit::AssetSource as _;
+        use gpui_kit::assets::AllAssets;
         for name in [
             IconName::ChevronDown,
             IconName::ChevronRight,

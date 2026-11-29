@@ -137,7 +137,9 @@ pub fn parse_pe_file(path: &str) -> Result<PeInfo, String> {
     let is_dll = (characteristics & 0x2000) != 0;
     // Reproducible builds (Windows' own binaries among them) put a hash where the build time would be,
     // which often reads as a date in the future: only a time that has passed is a real one.
-    let now_s = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
+    let now_s = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs());
     let timestamp_ms = if timestamp > 0 && u64::from(timestamp) <= now_s {
         Some(timestamp as i64 * 1000)
     } else {
@@ -327,9 +329,15 @@ fn parse_imports(file: &mut File, import_rva: u32, is_64: bool, sections: &[PeSe
         if ilt_rva == 0 && name_rva == 0 && iat_rva == 0 {
             break;
         }
-        let Some(name_off) = rva_to_offset(name_rva, sections) else { continue };
-        let Some(n) = read_at(file, name_off, &mut scratch[..256]) else { continue };
-        let Some(module) = read_cstr(&scratch[..n], 0, 256) else { continue };
+        let Some(name_off) = rva_to_offset(name_rva, sections) else {
+            continue;
+        };
+        let Some(n) = read_at(file, name_off, &mut scratch[..256]) else {
+            continue;
+        };
+        let Some(module) = read_cstr(&scratch[..n], 0, 256) else {
+            continue;
+        };
 
         let thunk_rva = if ilt_rva != 0 { ilt_rva } else { iat_rva };
         let mut symbols = Vec::new();
@@ -351,15 +359,22 @@ fn parse_imports(file: &mut File, import_rva: u32, is_64: bool, sections: &[PeSe
                     if symbols.len() >= 64 {
                         continue;
                     }
-                    let by_ordinal = if is_64 { (val & (1u64 << 63)) != 0 } else { (val & (1u64 << 31)) != 0 };
+                    let by_ordinal = if is_64 {
+                        (val & (1u64 << 63)) != 0
+                    } else {
+                        (val & (1u64 << 31)) != 0
+                    };
                     if by_ordinal {
                         symbols.push(format!("#{}", val & 0xffff));
                     } else if let Some(hint_off) = rva_to_offset((val & 0x7fff_ffff) as u32, sections) {
                         let mut name_buf = [0u8; 128];
-                        if let Some(hn) = hint_off.checked_add(2).and_then(|off| read_at(file, off, &mut name_buf))
-                            && let Some(sym) = read_cstr(&name_buf[..hn], 0, 128) {
-                                symbols.push(sym);
-                            }
+                        if let Some(hn) = hint_off
+                            .checked_add(2)
+                            .and_then(|off| read_at(file, off, &mut name_buf))
+                            && let Some(sym) = read_cstr(&name_buf[..hn], 0, 128)
+                        {
+                            symbols.push(sym);
+                        }
                     }
                 }
             }
@@ -400,7 +415,8 @@ fn parse_exports(file: &mut File, export_rva: u32, export_size: u32, sections: &
         return (total, Vec::new());
     }
 
-    let (Some(names_off), Some(ords_off)) = (rva_to_offset(names_rva, sections), rva_to_offset(ords_rva, sections)) else {
+    let (Some(names_off), Some(ords_off)) = (rva_to_offset(names_rva, sections), rva_to_offset(ords_rva, sections))
+    else {
         return (total, Vec::new());
     };
     let funcs_off = rva_to_offset(funcs_rva, sections);
@@ -419,10 +435,20 @@ fn parse_exports(file: &mut File, export_rva: u32, export_size: u32, sections: &
     for i in 0..cap {
         let Some(nrva) = u32_le(&name_rvas, i * 4) else { break };
         let ord_idx = u16_le(&ord_indices, i * 2).unwrap_or(i as u16) as usize;
-        let rva = if has_funcs { u32_le(&func_rvas, ord_idx * 4).unwrap_or(0) } else { 0 };
-        let Some(noff) = rva_to_offset(nrva, sections) else { continue };
-        let Some(nn) = read_at(file, noff, &mut name_buf) else { continue };
-        let Some(name) = read_cstr(&name_buf[..nn], 0, 160) else { continue };
+        let rva = if has_funcs {
+            u32_le(&func_rvas, ord_idx * 4).unwrap_or(0)
+        } else {
+            0
+        };
+        let Some(noff) = rva_to_offset(nrva, sections) else {
+            continue;
+        };
+        let Some(nn) = read_at(file, noff, &mut name_buf) else {
+            continue;
+        };
+        let Some(name) = read_cstr(&name_buf[..nn], 0, 160) else {
+            continue;
+        };
         exports.push(PeExport {
             ordinal: ordinal_base.wrapping_add(ord_idx as u32),
             name,
@@ -445,7 +471,11 @@ mod tests {
         let info = parse_pe_file(&path).expect("should parse kernel32.dll");
         assert!(info.is_dll);
         assert!(!info.sections.is_empty());
-        assert!(info.export_count > 500, "kernel32.dll should have >500 exports, got {}", info.export_count);
+        assert!(
+            info.export_count > 500,
+            "kernel32.dll should have >500 exports, got {}",
+            info.export_count
+        );
         assert!(info.exports.iter().any(|e| e.name == "CreateFileW"));
     }
 }

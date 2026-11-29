@@ -38,8 +38,8 @@ use super::find_types::*;
 use super::model::{Explorer, Prefs};
 use super::tab::Selection;
 use super::types::*;
-use glint_model::entries::{terms, FileEntry};
-use glint_model::paths::{is_folder_path, is_recycle_bin, THIS_PC};
+use glint_model::entries::{FileEntry, terms};
+use glint_model::paths::{THIS_PC, is_folder_path, is_recycle_bin};
 use glint_model::store::SavedSearch;
 use gpui_kit::{App, Context, Task};
 use std::collections::HashMap;
@@ -232,7 +232,8 @@ impl Explorer {
             let running = this
                 .update(cx, |this, cx| {
                     let same = this.tabs.get(&tab).is_some_and(|t| t.path == path && t.filter == query);
-                    (same && this.finds_as_typed(&query, &path, cx)).then(|| this.run_find_in(tab, &query, Wider::default().names_only(), cx))
+                    (same && this.finds_as_typed(&query, &path, cx))
+                        .then(|| this.run_find_in(tab, &query, Wider::default().names_only(), cx))
                 })
                 .ok()
                 .flatten();
@@ -459,15 +460,18 @@ impl Explorer {
 
     /// Whether the tab shows the flat view.
     pub fn is_flat(&self, tab: TabId) -> bool {
-        self.tabs.get(&tab).and_then(|t| t.find.as_ref()).is_some_and(|f| f.flat)
+        self.tabs
+            .get(&tab)
+            .and_then(|t| t.find.as_ref())
+            .is_some_and(|f| f.flat)
     }
 
     /// Whether the tab can show the flat view of its folder: a folder that has finished listing, not This PC (every
     /// file of every drive), the Recycle Bin, Recent, the Gallery, another computer's or the inside of an archive.
     pub fn can_flatten(&self, tab: TabId) -> bool {
-        self.tabs.get(&tab).is_some_and(|t| {
-            t.ready && is_folder_path(&t.path) && t.archive().is_none()
-        })
+        self.tabs
+            .get(&tab)
+            .is_some_and(|t| t.ready && is_folder_path(&t.path) && t.archive().is_none())
     }
 
     /// Ctrl+B, in the active tab: every file of the folder and its subfolders as one list, or, when that is
@@ -628,7 +632,11 @@ impl Explorer {
             return false;
         }
         let failed = !run.error.is_empty();
-        let words = if failed { String::new() } else { super::inside::inside_words(&run.query) };
+        let words = if failed {
+            String::new()
+        } else {
+            super::inside::inside_words(&run.query)
+        };
         self.update_tab(tab, |t| t.find = Some(run));
         self.read_flagged(tab, id, words, to_read, cx);
         if failed {

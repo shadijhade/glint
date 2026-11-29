@@ -194,7 +194,12 @@ mod tests {
     fn marks(label: &str, tags: &str, comment: &str) -> Marks {
         Marks {
             label: (!label.is_empty()).then(|| label.to_string()),
-            tags: tags.split(',').map(str::trim).filter(|t| !t.is_empty()).map(String::from).collect(),
+            tags: tags
+                .split(',')
+                .map(str::trim)
+                .filter(|t| !t.is_empty())
+                .map(String::from)
+                .collect(),
             comment: (!comment.is_empty()).then(|| comment.replace("\\n", "\n")),
         }
     }
@@ -205,7 +210,10 @@ mod tests {
 
     #[test]
     fn the_fixture_is_answered_as_the_service_answers_it() {
-        let text = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../tests/fixtures/marks-filter.txt"));
+        let text = include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../tests/fixtures/marks-filter.txt"
+        ));
         let mut ran = 0;
         for (n, line) in text.lines().enumerate() {
             let line = line.trim();
@@ -216,7 +224,12 @@ mod tests {
             assert_eq!(f.len(), 5, "line {}: five fields", n + 1);
             let (wanted, rest) = parse(f[0]);
             assert!(rest.is_empty(), "line {}: left {rest:?}", n + 1);
-            assert_eq!(wanted.accepts(&marks(f[1], f[2], f[3])), f[4] == "yes", "line {}: {line}", n + 1);
+            assert_eq!(
+                wanted.accepts(&marks(f[1], f[2], f[3])),
+                f[4] == "yes",
+                "line {}: {line}",
+                n + 1
+            );
             ran += 1;
         }
         assert!(ran >= 60, "only {ran} cases ran");
@@ -239,7 +252,10 @@ mod tests {
         for q in ["label:", "!comment:", "has:size", "tag:;"] {
             let (w, rest) = parse(q);
             assert!(rest.is_empty() && !w.is_empty(), "{q}");
-            assert!(!w.accepts(&marks("Red", "a", "b")) && !w.accepts(&Marks::default()), "{q}");
+            assert!(
+                !w.accepts(&marks("Red", "a", "b")) && !w.accepts(&Marks::default()),
+                "{q}"
+            );
         }
     }
 
@@ -252,7 +268,12 @@ mod tests {
     #[test]
     fn an_empty_filter_accepts_everything_and_odd_text_does_not_panic() {
         let big = "x".repeat(70_000);
-        for m in [Marks::default(), marks("", "", &big), marks("مهم", "وسم", "تعليق"), marks(" ", " , ", " ")] {
+        for m in [
+            Marks::default(),
+            marks("", "", &big),
+            marks("مهم", "وسم", "تعليق"),
+            marks(" ", " , ", " "),
+        ] {
             assert!(Wanted::default().accepts(&m));
             let (w, _) = parse("label:مهم tag:x comment:y has:mark !has:tag");
             let _ = w.accepts(&m);

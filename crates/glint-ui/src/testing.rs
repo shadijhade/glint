@@ -7,7 +7,7 @@ use crate::{actions, core_bridge, dialogs, i18n, state, theme};
 use glint_model::store::Backdrop;
 use gpui_kit::base::Root;
 use gpui_kit::{
-    px, size, App, Bounds, Entity, Render, TestAppContext, VisualTestContext, Window, WindowBounds, WindowOptions,
+    App, Bounds, Entity, Render, TestAppContext, VisualTestContext, Window, WindowBounds, WindowOptions, px, size,
 };
 use std::sync::{Mutex, MutexGuard};
 

@@ -53,18 +53,18 @@ pub mod wave;
 
 pub use engine::{Command, Engine, Event, Facts, Frame, Kind, Opened};
 pub use scrub::{Scrub, ScrubEvent};
-pub use sources::{init_with, player_sources, PlayerSources};
+pub use sources::{PlayerSources, init_with, player_sources};
 
-use super::states::{centered, Waiting};
+use super::states::{Waiting, centered};
 use crate::dialogs::media_tools::{self, CantPlay, CantPlayEvent, TrimBar, TrimEvent};
 use crate::kit::prelude::*;
 use crate::{i18n, t, theme};
 use engine::{across, clock, next_speed, speed_label};
-use glint_model::entries::{is_archived, is_remote, FileEntry};
+use glint_model::entries::{FileEntry, is_archived, is_remote};
 use glint_model::file_types::{kind_of, type_label};
 use gpui_kit::{
-    actions, canvas, img, ClickEvent, KeyBinding, MouseButton, MouseMoveEvent, MouseUpEvent, ObjectFit, Pixels,
-    RenderImage, Size, StyledImage as _, Task,
+    ClickEvent, KeyBinding, MouseButton, MouseMoveEvent, MouseUpEvent, ObjectFit, Pixels, RenderImage, Size,
+    StyledImage as _, Task, actions, canvas, img,
 };
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -478,9 +478,11 @@ impl PlayerView {
                 // The Trim bar's part ends here (`stopAtEnd`); the engine pauses at the very moment, this keeps
                 // the TypeScript's rule when the engine is a different one.
                 if let Some(end) = self.stop_sent
-                    && self.playing && seconds >= end {
-                        self.send(Command::Pause);
-                    }
+                    && self.playing
+                    && seconds >= end
+                {
+                    self.send(Command::Pause);
+                }
             }
             Event::Playing(playing) => {
                 self.playing = playing;
@@ -495,9 +497,10 @@ impl PlayerView {
             Event::Waiting(waiting) => self.waiting = waiting,
             Event::Frame => {
                 if let Some(frame) = self.engine.as_ref().and_then(|engine| engine.take_frame())
-                    && let Some(old) = self.frame.replace(frame) {
-                        retire(old.image);
-                    }
+                    && let Some(old) = self.frame.replace(frame)
+                {
+                    retire(old.image);
+                }
             }
             Event::Failed(why) => self.failed(why, window, cx),
         }

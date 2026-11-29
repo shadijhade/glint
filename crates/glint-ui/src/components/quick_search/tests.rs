@@ -4,7 +4,7 @@
 use super::search::Collector;
 use super::*;
 use crate::testing;
-use glint_model::entries::{with_details, RawEntry};
+use glint_model::entries::{RawEntry, with_details};
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
 use gpui_kit::{TestAppContext, VisualTestContext};
 use std::cell::RefCell;

@@ -2,7 +2,7 @@
 //! takes the keyboard.
 
 use super::*;
-use crate::explorer::fake::{file, folder, FakeDisk};
+use crate::explorer::fake::{FakeDisk, file, folder};
 use crate::explorer::{self, NavOptions};
 use crate::testing;
 use gpui_kit::test::TestWindowExt as _;
@@ -236,7 +236,7 @@ fn an_arabic_folder_has_a_card_too_and_the_card_never_takes_the_keyboard(cx: &mu
 
 #[test]
 fn hidden_items_are_excluded_when_show_hidden_is_false() {
-    use glint_model::entries::{attr, with_details, RawEntry};
+    use glint_model::entries::{RawEntry, attr, with_details};
     let shown = with_details(
         RawEntry {
             name: "visible.txt".into(),

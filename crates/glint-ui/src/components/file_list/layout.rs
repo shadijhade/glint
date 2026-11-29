@@ -5,7 +5,7 @@
 //! CSS grid; GPUI has no grid, so a row is a flex row whose cells have these widths (the name takes what's left).
 //! Everything here is pure, so it is easy to test.
 
-use glint_model::columns::{grid_tracks, ColumnId, GridTrack};
+use glint_model::columns::{ColumnId, GridTrack, grid_tracks};
 use glint_model::paths::parent_path;
 use glint_model::store::{Column, ColumnWidths};
 
@@ -96,10 +96,23 @@ pub const NAME_ROOM: f32 = 14.;
 pub fn leave_room(tracks: &mut Vec<GridTrack>, width_of: impl Fn(ColumnId) -> f32, total: f32, room: f32) {
     use glint_model::columns::DropAt;
     let fixed = |tracks: &[GridTrack]| -> f32 {
-        tracks.iter().map(|t| if let GridTrack::Column(id) = t { width_of(*id) } else { 0. }).sum()
+        tracks
+            .iter()
+            .map(|t| {
+                if let GridTrack::Column(id) = t {
+                    width_of(*id)
+                } else {
+                    0.
+                }
+            })
+            .sum()
     };
     while total - fixed(tracks) < room {
-        let last = |at: DropAt| tracks.iter().rposition(|t| matches!(t, GridTrack::Column(id) if id.def().drop == Some(at)));
+        let last = |at: DropAt| {
+            tracks
+                .iter()
+                .rposition(|t| matches!(t, GridTrack::Column(id) if id.def().drop == Some(at)))
+        };
         match last(DropAt::Md).or_else(|| last(DropAt::Sm)) {
             Some(at) => {
                 tracks.remove(at);
@@ -158,15 +171,27 @@ mod tests {
 
     #[test]
     fn the_name_keeps_its_room_and_the_widest_optional_columns_go_last_first() {
-        let columns = [ColumnId::Modified, ColumnId::Label, ColumnId::Tags, ColumnId::Comment, ColumnId::Size];
+        let columns = [
+            ColumnId::Modified,
+            ColumnId::Label,
+            ColumnId::Tags,
+            ColumnId::Comment,
+            ColumnId::Size,
+        ];
         let width_of = |id: ColumnId| default_rems(id.def().width);
         let left = |total: f32| {
             let mut tracks = tracks_for(&columns, false, total);
             leave_room(&mut tracks, width_of, total, NAME_ROOM);
-            tracks.into_iter().filter_map(|t| if let GridTrack::Column(id) = t { Some(id) } else { None }).collect::<Vec<_>>()
+            tracks
+                .into_iter()
+                .filter_map(|t| if let GridTrack::Column(id) = t { Some(id) } else { None })
+                .collect::<Vec<_>>()
         };
         // 45 rems of columns in a list of 52: the comment goes (a narrow list's columns go first, the last first).
-        assert_eq!(left(52.), [ColumnId::Modified, ColumnId::Label, ColumnId::Tags, ColumnId::Size]);
+        assert_eq!(
+            left(52.),
+            [ColumnId::Modified, ColumnId::Label, ColumnId::Tags, ColumnId::Size]
+        );
         // Wide enough for all of them.
         assert_eq!(left(60.), columns);
         // Narrower: the tags go too. In a narrow list the marks' columns are out already, and the date goes once

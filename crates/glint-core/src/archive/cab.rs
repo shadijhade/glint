@@ -6,9 +6,9 @@
 //! file it reads: quadratic for the thousands of files in an MSI's cabinet. Here a folder is read
 //! once, front to back, for everything wanted from it, like a solid 7z block.
 
-use super::read::{zip_name, LocalTime};
-use super::tree::{Item, UNREADABLE};
 use super::Failure;
+use super::read::{LocalTime, zip_name};
+use super::tree::{Item, UNREADABLE};
 use std::io::{self, Read, Seek, SeekFrom};
 
 /// What a data block holds at most, decompressed.
@@ -107,7 +107,8 @@ fn read_name(r: &mut impl Read) -> Result<Vec<u8>, Failure> {
     let mut name = Vec::new();
     let mut byte = [0u8; 1];
     loop {
-        r.read_exact(&mut byte).map_err(|_| damaged("it ends in the middle of its list of files (is it complete?)"))?;
+        r.read_exact(&mut byte)
+            .map_err(|_| damaged("it ends in the middle of its list of files (is it complete?)"))?;
         match byte[0] {
             0 => return Ok(name),
             b if name.len() < MAX_NAME => name.push(b),
@@ -121,13 +122,16 @@ pub fn read(r: &mut (impl Read + Seek), max_entries: usize) -> Result<Cabinet, F
     let len = r.seek(SeekFrom::End(0))?;
     r.seek(SeekFrom::Start(0))?;
     let mut head = [0u8; 36];
-    r.read_exact(&mut head).map_err(|_| damaged("it ends before its header"))?;
+    r.read_exact(&mut head)
+        .map_err(|_| damaged("it ends before its header"))?;
     if !is_cabinet(&head) {
         return Err(damaged("it isn't a cabinet file"));
     }
     let (minor, major) = (head[24], head[25]);
     if major != 1 {
-        return Err(Failure::Unreadable(format!("it's a cabinet in format version {major}.{minor}")));
+        return Err(Failure::Unreadable(format!(
+            "it's a cabinet in format version {major}.{minor}"
+        )));
     }
     let files_at = le32(&head, 16) as u64;
     let (folder_count, file_count, flags) = (le16(&head, 26) as usize, le16(&head, 28) as usize, le16(&head, 30));
@@ -150,7 +154,8 @@ pub fn read(r: &mut (impl Read + Seek), max_entries: usize) -> Result<Cabinet, F
     let mut spans = Vec::with_capacity(folder_count);
     for _ in 0..folder_count {
         let mut f = [0u8; 8];
-        r.read_exact(&mut f).map_err(|_| damaged("it ends in its list of folders"))?;
+        r.read_exact(&mut f)
+            .map_err(|_| damaged("it ends in its list of folders"))?;
         r.seek(SeekFrom::Current(folder_reserve as i64))?;
         spans.push((le32(&f, 0) as u64, le16(&f, 4), Method::of(le16(&f, 6))));
     }
@@ -162,8 +167,16 @@ pub fn read(r: &mut (impl Read + Seek), max_entries: usize) -> Result<Cabinet, F
     let mut files = Vec::with_capacity(file_count);
     for _ in 0..file_count {
         let mut f = [0u8; 16];
-        r.read_exact(&mut f).map_err(|_| damaged("it ends in its list of files (is it complete?)"))?;
-        let (size, offset, folder, date, time, attribs) = (le32(&f, 0) as u64, le32(&f, 4) as u64, le16(&f, 8), le16(&f, 10), le16(&f, 12), le16(&f, 14));
+        r.read_exact(&mut f)
+            .map_err(|_| damaged("it ends in its list of files (is it complete?)"))?;
+        let (size, offset, folder, date, time, attribs) = (
+            le32(&f, 0) as u64,
+            le32(&f, 4) as u64,
+            le16(&f, 8),
+            le16(&f, 10),
+            le16(&f, 12),
+            le16(&f, 14),
+        );
         let name = zip_name(&read_name(r)?, attribs & NAME_IS_UTF8 != 0);
         let modified = zip::DateTime::try_from_msdos(date, time).map_or(0, |t| local.unix_ms(&t));
         // Only what Windows has: read-only, hidden, system and archive.
@@ -175,16 +188,43 @@ pub fn read(r: &mut (impl Read + Seek), max_entries: usize) -> Result<Cabinet, F
             n if n as usize >= folder_count => (0, Some(damaged("a file's folder isn't in the cabinet"))),
             n => (n as usize, None),
         };
-        files.push(CabFile { item: Item { path: name, dir: false, size, modified, attrs }, folder, offset, problem });
+        files.push(CabFile {
+            item: Item {
+                path: name,
+                dir: false,
+                size,
+                modified,
+                attrs,
+            },
+            folder,
+            offset,
+            problem,
+        });
     }
     let folders: Vec<Folder> = spans
         .iter()
         .enumerate()
         .map(|(i, &(data_at, blocks, method))| {
             // Up to the next folder's data (they're in order, as a rule), or the end of the cabinet.
-            let end = spans.iter().map(|s| s.0).filter(|&at| at > data_at).min().unwrap_or(len);
-            let unpacked = files.iter().filter(|f| f.folder == i).map(|f| f.offset.saturating_add(f.item.size)).max().unwrap_or(0);
-            Folder { data_at, blocks, method, packed: end.saturating_sub(data_at), unpacked }
+            let end = spans
+                .iter()
+                .map(|s| s.0)
+                .filter(|&at| at > data_at)
+                .min()
+                .unwrap_or(len);
+            let unpacked = files
+                .iter()
+                .filter(|f| f.folder == i)
+                .map(|f| f.offset.saturating_add(f.item.size))
+                .max()
+                .unwrap_or(0);
+            Folder {
+                data_at,
+                blocks,
+                method,
+                packed: end.saturating_sub(data_at),
+                unpacked,
+            }
         })
         .collect();
     for file in &mut files {
@@ -201,7 +241,11 @@ pub fn read(r: &mut (impl Read + Seek), max_entries: usize) -> Result<Cabinet, F
             file.item.attrs |= UNREADABLE;
         }
     }
-    Ok(Cabinet { folders, files, block_reserve })
+    Ok(Cabinet {
+        folders,
+        files,
+        block_reserve,
+    })
 }
 
 impl Cabinet {
@@ -244,24 +288,36 @@ struct MsZip {
 
 impl MsZip {
     fn new() -> MsZip {
-        MsZip { inflate: flate2::Decompress::new(false), history: Vec::with_capacity(MSZIP_HISTORY) }
+        MsZip {
+            inflate: flate2::Decompress::new(false),
+            history: Vec::with_capacity(MSZIP_HISTORY),
+        }
     }
 
     fn decode(&mut self, data: &[u8], size: usize, out: &mut Vec<u8>) -> io::Result<()> {
-        let deflated = data.strip_prefix(b"CK").ok_or_else(|| invalid("an MSZIP block doesn't start with its signature"))?;
+        let deflated = data
+            .strip_prefix(b"CK")
+            .ok_or_else(|| invalid("an MSZIP block doesn't start with its signature"))?;
         self.inflate.reset(false);
         if !self.history.is_empty() {
-            self.inflate.set_dictionary(&self.history).map_err(|e| invalid(format!("an MSZIP block can't be decompressed ({e})")))?;
+            self.inflate
+                .set_dictionary(&self.history)
+                .map_err(|e| invalid(format!("an MSZIP block can't be decompressed ({e})")))?;
         }
         out.clear();
         out.reserve(size + 1);
-        self.inflate.decompress_vec(deflated, out, flate2::FlushDecompress::Finish).map_err(|e| invalid(format!("an MSZIP block can't be decompressed ({e})")))?;
+        self.inflate
+            .decompress_vec(deflated, out, flate2::FlushDecompress::Finish)
+            .map_err(|e| invalid(format!("an MSZIP block can't be decompressed ({e})")))?;
         if out.len() != size {
             return Err(invalid("an MSZIP block holds more or less than it says"));
         }
-        let keep = (self.history.len() + out.len()).saturating_sub(MSZIP_HISTORY).min(self.history.len());
+        let keep = (self.history.len() + out.len())
+            .saturating_sub(MSZIP_HISTORY)
+            .min(self.history.len());
         self.history.drain(..keep);
-        self.history.extend_from_slice(&out[out.len().saturating_sub(MSZIP_HISTORY)..]);
+        self.history
+            .extend_from_slice(&out[out.len().saturating_sub(MSZIP_HISTORY)..]);
         Ok(())
     }
 }
@@ -283,7 +339,17 @@ pub struct FolderReader<R> {
 impl<R: Read> FolderReader<R> {
     pub fn new(source: R, cabinet: &Cabinet, folder: usize) -> FolderReader<R> {
         let f = &cabinet.folders[folder];
-        FolderReader { source, method: f.method, blocks_left: f.blocks, reserve: vec![0; cabinet.block_reserve as usize], data: Vec::new(), block: Vec::new(), at: 0, mszip: None, lzx: None }
+        FolderReader {
+            source,
+            method: f.method,
+            blocks_left: f.blocks,
+            reserve: vec![0; cabinet.block_reserve as usize],
+            data: Vec::new(),
+            block: Vec::new(),
+            at: 0,
+            mszip: None,
+            lzx: None,
+        }
     }
 
     /// Decompresses the next data block; false after the last.
@@ -314,7 +380,10 @@ impl<R: Read> FolderReader<R> {
                 self.block.extend_from_slice(&self.data);
             }
             Method::Stored => return Err(invalid("a stored data block holds more or less than it says")),
-            Method::MsZip => self.mszip.get_or_insert_with(MsZip::new).decode(&self.data, unpacked, &mut self.block)?,
+            Method::MsZip => self
+                .mszip
+                .get_or_insert_with(MsZip::new)
+                .decode(&self.data, unpacked, &mut self.block)?,
             Method::Lzx(bits) => {
                 let window = match bits {
                     15 => lzxd::WindowSize::KB32,
@@ -327,7 +396,9 @@ impl<R: Read> FolderReader<R> {
                     _ => return Err(invalid(format!("LZX with a {bits}-bit window"))),
                 };
                 let lzx = self.lzx.get_or_insert_with(|| Box::new(lzxd::Lzxd::new(window)));
-                let out = lzx.decompress_next(&self.data, unpacked).map_err(|e| invalid(format!("an LZX block can't be decompressed ({e})")))?;
+                let out = lzx
+                    .decompress_next(&self.data, unpacked)
+                    .map_err(|e| invalid(format!("an LZX block can't be decompressed ({e})")))?;
                 if out.len() != unpacked {
                     return Err(invalid("an LZX block holds more or less than it says"));
                 }
@@ -365,7 +436,10 @@ mod tests {
     fn checksums_like_the_cabinet_spec() {
         // The cab crate's vectors: the two size fields, then the data.
         assert_eq!(checksum(&[b"\x0e\0\x0e\0Hello, world!\n"]), 0x7f2e1a4c);
-        assert_eq!(checksum(&[b"\x1d\0\x1d\0Hello, world!\n", b"See you later!\n"]), 0x3509541a);
+        assert_eq!(
+            checksum(&[b"\x1d\0\x1d\0Hello, world!\n", b"See you later!\n"]),
+            0x3509541a
+        );
         assert_eq!(checksum(&[b""]), 0);
     }
 
@@ -374,7 +448,10 @@ mod tests {
         assert_eq!(Method::of(0x1503), Method::Lzx(21));
         assert_eq!(Method::of(1), Method::MsZip);
         assert!(Method::of(2).problem().is_some_and(|p| p.message().contains("Quantum")));
-        assert!(Method::of(0x1603).problem().is_some(), "a 22-bit LZX window is past what cabinets use");
+        assert!(
+            Method::of(0x1603).problem().is_some(),
+            "a 22-bit LZX window is past what cabinets use"
+        );
         assert!(Method::of(0x0F03).problem().is_none());
     }
 }

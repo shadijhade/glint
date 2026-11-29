@@ -29,8 +29,7 @@ enum Media {
 const PHOTOS: &str = "jpg;jpeg;png;gif;webp;heic;heif;bmp;tif;tiff;avif;jxl;raw;cr2;nef;arw;dng";
 const VIDEOS: &str = "mp4;mkv;mov;avi;wmv;webm;m4v;mpg;mpeg;3gp;m2ts";
 const MUSIC: &str = "mp3;flac;wav;m4a;aac;ogg;opus;wma;aiff";
-const OTHER_EXTS: &str =
-    "pdf;doc;docx;odt;rtf;txt;md;xls;xlsx;csv;ppt;pptx;zip;7z;rar;tar;gz;exe;msi;iso;vhd;vhdx;epub;json;log;svg;psd;dll;lnk;ttf;otf";
+const OTHER_EXTS: &str = "pdf;doc;docx;odt;rtf;txt;md;xls;xlsx;csv;ppt;pptx;zip;7z;rar;tar;gz;exe;msi;iso;vhd;vhdx;epub;json;log;svg;psd;dll;lnk;ttf;otf";
 
 /// One kind of file: the words for it, its extensions, how the chip names it, and the media it implies.
 struct Kind {
@@ -296,7 +295,16 @@ pub fn plain_query_with(text: &str, labels: &[&str]) -> Option<Plain> {
     let known: Vec<(Vec<String>, &str)> = labels
         .iter()
         .filter(|l| !l.contains(['"', ';', ':']))
-        .map(|l| (l.to_lowercase().split(is_js_space).filter(|w| !w.is_empty()).map(String::from).collect(), *l))
+        .map(|l| {
+            (
+                l.to_lowercase()
+                    .split(is_js_space)
+                    .filter(|w| !w.is_empty())
+                    .map(String::from)
+                    .collect(),
+                *l,
+            )
+        })
         .filter(|(w, _): &(Vec<String>, &str)| !w.is_empty())
         .collect();
     // The longest known label whose words are the ones at `from`: how many, and its name.
@@ -387,14 +395,15 @@ pub fn plain_query_with(text: &str, labels: &[&str]) -> Option<Plain> {
             }
             let count = number_at(next);
             if matches!(w, "last" | "past")
-                && let (Some((num, "")), Some((unit, times, span))) = (count, after.and_then(age_unit)) {
-                    let n = js_round(num.parse::<f64>().unwrap_or(0.0) * times);
-                    found.add(
-                        &format!("dm:{}{unit}", number_to_string(n)),
-                        &format!("changed in the last {num} {span}"),
-                    );
-                    break 'step 2;
-                }
+                && let (Some((num, "")), Some((unit, times, span))) = (count, after.and_then(age_unit))
+            {
+                let n = js_round(num.parse::<f64>().unwrap_or(0.0) * times);
+                found.add(
+                    &format!("dm:{}{unit}", number_to_string(n)),
+                    &format!("changed in the last {num} {span}"),
+                );
+                break 'step 2;
+            }
             if w == "older" && next == Some("than") {
                 let n = number_at(after);
                 // The unit is stuck to the number ("2y" style words) or the word after it.
@@ -488,18 +497,20 @@ pub fn plain_query_with(text: &str, labels: &[&str]) -> Option<Plain> {
                 _ => {}
             }
             // Who made it: songs by an artist, photos taken with (or shot on) a camera.
-            if w == "by" && media == Some(Media::Music)
-                && let Some(next_word) = next {
-                    let who = if next_word == "the" && after.is_some() {
-                        i + 2
-                    } else {
-                        i + 1
-                    };
-                    if let (Some(name), Some(shown)) = (at(who), words.get(who)) {
-                        found.add(&format!("artist:{name}"), &format!("by {shown}"));
-                        break 'step who - i;
-                    }
+            if w == "by"
+                && media == Some(Media::Music)
+                && let Some(next_word) = next
+            {
+                let who = if next_word == "the" && after.is_some() {
+                    i + 2
+                } else {
+                    i + 1
+                };
+                if let (Some(name), Some(shown)) = (at(who), words.get(who)) {
+                    found.add(&format!("artist:{name}"), &format!("by {shown}"));
+                    break 'step who - i;
                 }
+            }
             // Marks: tagged work, labeled red, with a comment.
             if matches!(w, "tagged" | "labeled" | "labelled") && next.is_some() {
                 if w == "tagged" {
@@ -536,11 +547,12 @@ pub fn plain_query_with(text: &str, labels: &[&str]) -> Option<Plain> {
             }
             if (w == "with" || w == "on")
                 && let Some(next_word) = next
-                    && !is_filler(next_word) && (matches!(prev, Some("taken" | "shot")) || media == Some(Media::Photo))
-                    {
-                        found.add(&format!("camera:{next_word}"), &format!("taken with {}", words[i + 1]));
-                        break 'step 1;
-                    }
+                && !is_filler(next_word)
+                && (matches!(prev, Some("taken" | "shot")) || media == Some(Media::Photo))
+            {
+                found.add(&format!("camera:{next_word}"), &format!("taken with {}", words[i + 1]));
+                break 'step 1;
+            }
             // "named budget", "called budget": what follows is the name.
             if (w == "named" || w == "called") && next.is_some() {
                 names.push(words[i + 1]);
@@ -625,9 +637,11 @@ mod tests {
         );
         // A year, for files without a date taken, is part of the name.
         assert_eq!(plain("pdfs from 2024").as_deref(), Some("2024 ext:pdf"));
-        assert!(plain("videos longer than 10 minutes")
-            .unwrap()
-            .ends_with(" duration:>10m"));
+        assert!(
+            plain("videos longer than 10 minutes")
+                .unwrap()
+                .ends_with(" duration:>10m")
+        );
         assert!(plain("songs by the beatles").unwrap().ends_with(" artist:beatles"));
         assert!(plain("photos with pixel").unwrap().ends_with(" camera:pixel"));
         assert!(plain("pictures wider than 1920").unwrap().ends_with(" width:>1920"));
@@ -714,7 +728,10 @@ mod tests {
         assert_eq!(q("with comments").as_deref(), Some("has:comment"));
         assert_eq!(q("with a comment").as_deref(), Some("has:comment"));
         assert_eq!(q("commented").as_deref(), Some("has:comment"));
-        assert_eq!(q("labeled pending from last week").as_deref(), Some("label:pending dm:7d"));
+        assert_eq!(
+            q("labeled pending from last week").as_deref(),
+            Some("label:pending dm:7d")
+        );
         assert_eq!(q("labeled in review").as_deref(), Some("label:\"in review\""));
         assert_eq!(q("in review pdfs").as_deref(), Some("label:\"in review\" ext:pdf"));
         assert_eq!(q("labeled mauve").as_deref(), Some("label:mauve"));
@@ -728,14 +745,24 @@ mod tests {
     #[test]
     fn without_labels_plain_words_read_as_they_did() {
         assert_eq!(plain("important pdfs").as_deref(), Some("important ext:pdf"));
-        assert_eq!(plain_query_with("pdfs from last week over 5 mb", &[]), plain_query("pdfs from last week over 5 mb"));
+        assert_eq!(
+            plain_query_with("pdfs from last week over 5 mb", &[]),
+            plain_query("pdfs from last week over 5 mb")
+        );
         assert_eq!(plain_query_with("big zip files", &[]), plain_query("big zip files"));
         assert!(plain("photos with pixel").unwrap().ends_with(" camera:pixel"));
     }
 
     #[test]
     fn the_marks_words_at_the_end_or_an_empty_label_do_not_panic() {
-        for t in ["tagged", "labeled", "with", "pdfs labelled", "pdfs with a", "photos with a tag"] {
+        for t in [
+            "tagged",
+            "labeled",
+            "with",
+            "pdfs labelled",
+            "pdfs with a",
+            "photos with a tag",
+        ] {
             let _ = with(t);
         }
         let _ = plain_query_with("labeled important", &["", "  ", "x\"y"]);

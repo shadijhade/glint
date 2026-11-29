@@ -329,9 +329,10 @@ fn a_folder_gone_from_the_disk_is_skipped_saying_so(cx: &mut TestAppContext) {
     r.disk.folder("C:\\", vec![folder("C:\\", "a"), folder("C:\\", "c")]);
     assert!(r.back(cx));
     assert_eq!(r.path(cx), "C:\\a", "on to the place before it");
-    assert!(r
-        .notices()
-        .contains(&Notice::NoLongerAvailable { path: "C:\\b".into() }));
+    assert!(
+        r.notices()
+            .contains(&Notice::NoLongerAvailable { path: "C:\\b".into() })
+    );
     assert!(!r.notices().iter().any(|n| matches!(n, Notice::CannotOpen { .. })));
     assert_eq!(r.history(cx), (vec![], strings(&["C:\\c"])));
 }

@@ -2,15 +2,15 @@
 //! WizTree or WinDirStat draw. From the instant search index when it has the folder (one request,
 //! milliseconds), otherwise measured with the bundled pdu (parallel-disk-usage).
 
-use crate::fsx::{blocking, ms_since, stat_sized};
-use crate::sizes::{self, Node};
 use crate::AppState;
-pub use shadui_index::proto::{GrowthSummary, UsageNode, NEW, NO_PARENT, WRITTEN};
+use crate::fsx::{blocking, ms_since, stat_sized};
+use crate::host::State;
+use crate::sizes::{self, Node};
+pub use shadui_index::proto::{GrowthSummary, NEW, NO_PARENT, UsageNode, WRITTEN};
 use std::collections::VecDeque;
 use std::io::Read;
 use std::path::Path;
 use std::time::Instant;
-use crate::host::State;
 
 /// A folder mapped: its biggest items a few levels down, who measured them, and how.
 #[derive(Debug)]
@@ -48,10 +48,17 @@ enum Indexed {
 /// folder by its real path.
 #[cfg(windows)]
 fn index_usage(path: &str, depth: u32, max_items: u32, since: Option<i64>) -> Indexed {
-    use shadui_index::client::{usage, Error};
+    use shadui_index::client::{Error, usage};
     use shadui_index::proto::UsageRequest;
-    let Ok(real) = std::fs::canonicalize(path) else { return Indexed::No };
-    match usage(&UsageRequest { path: real.to_string_lossy().into_owned(), depth, max_items, since }) {
+    let Ok(real) = std::fs::canonicalize(path) else {
+        return Indexed::No;
+    };
+    match usage(&UsageRequest {
+        path: real.to_string_lossy().into_owned(),
+        depth,
+        max_items,
+        since,
+    }) {
         Ok(map) => Indexed::Map(map.nodes, map.summary.limited, map.previous.zip(map.summary.growth)),
         Err(Error::Io(e)) if e.kind() == std::io::ErrorKind::UnexpectedEof => Indexed::TooOld,
         Err(_) => Indexed::No,
@@ -67,7 +74,14 @@ fn index_usage(_: &str, _: u32, _: u32, _: Option<i64>) -> Indexed {
 /// each item held at the index's daily mark closest to then comes along. Each tab maps in its own `lane`, so one
 /// pane's pdu run doesn't stop the other's. Rejects with "cancelled" when a newer map in the lane, or Stop, ended
 /// its pdu run.
-pub async fn disk_usage(state: State<'_, AppState>, path: String, depth: u32, max_items: u32, lane: String, since: Option<f64>) -> Result<Measured, String> {
+pub async fn disk_usage(
+    state: State<'_, AppState>,
+    path: String,
+    depth: u32,
+    max_items: u32,
+    lane: String,
+    since: Option<f64>,
+) -> Result<Measured, String> {
     let started = Instant::now();
     let (depth, max_items) = (depth.clamp(1, 32), max_items.clamp(1, 500_000));
     let since = since.map(|s| s as i64);
@@ -77,7 +91,16 @@ pub async fn disk_usage(state: State<'_, AppState>, path: String, depth: u32, ma
         slot.kill();
         let (nodes, limited, format) = found?;
         let elapsed = ms_since(started);
-        return Ok(Measured { path, nodes, elapsed, engine: format.label(), limited, service_too_old: false, growth_too_old: false, growth: None });
+        return Ok(Measured {
+            path,
+            nodes,
+            elapsed,
+            engine: format.label(),
+            limited,
+            service_too_old: false,
+            growth_too_old: false,
+            growth: None,
+        });
     }
     let asked = path.clone();
     let too_old = match blocking(move || Ok(index_usage(&asked, depth, max_items, since))).await? {
@@ -86,14 +109,27 @@ pub async fn disk_usage(state: State<'_, AppState>, path: String, depth: u32, ma
             slot.kill();
             let growth_too_old = since.is_some() && growth.is_none();
             let elapsed = ms_since(started);
-            return Ok(Measured { path, nodes, elapsed, engine: "index", limited, service_too_old: false, growth_too_old, growth });
+            return Ok(Measured {
+                path,
+                nodes,
+                elapsed,
+                engine: "index",
+                limited,
+                service_too_old: false,
+                growth_too_old,
+                growth,
+            });
         }
         Indexed::TooOld => true,
         Indexed::No => false,
     };
     // Files and folders, `depth` levels below, apparent sizes in bytes; what's under a fifth of
     // `max_items`' share of the whole is left out by the worker, the rest cut to the biggest `max_items` here.
-    let ratio = if max_items == 0 { 0.0 } else { 1.0 / (max_items as f32 * 5.0) };
+    let ratio = if max_items == 0 {
+        0.0
+    } else {
+        1.0 / (max_items as f32 * 5.0)
+    };
     let mut command = sizes::worker_command(depth + 1, ratio, &[&path])?;
     let mut child = command.spawn().map_err(|e| format!("Couldn't start measuring: {e}"))?;
     let mut stdout = child.stdout.take().ok_or("Couldn't read the sizes")?;
@@ -108,7 +144,16 @@ pub async fn disk_usage(state: State<'_, AppState>, path: String, depth: u32, ma
         let own = fill_in(&mut nodes);
         let (nodes, limited) = without_folder_entries(nodes.into_iter().map(|(node, _)| node).collect(), &own, depth);
         let elapsed = ms_since(started);
-        Ok(Measured { path, nodes, elapsed, engine: "pdu", limited, service_too_old: too_old, growth_too_old: false, growth: None })
+        Ok(Measured {
+            path,
+            nodes,
+            elapsed,
+            engine: "pdu",
+            limited,
+            service_too_old: too_old,
+            growth_too_old: false,
+            growth: None,
+        })
     })
     .await
 }
@@ -129,14 +174,28 @@ fn pdu_nodes(root: Node, top: &str) -> Vec<(UsageNode, String)> {
         let mut children = std::mem::take(&mut node.children);
         children.retain(|c| c.size > 0);
         children.sort_by(|a, b| b.size.cmp(&a.size).then_with(|| a.name.cmp(&b.name)));
-        let name = if parent == NO_PARENT { String::new() } else { node.name.clone() };
+        let name = if parent == NO_PARENT {
+            String::new()
+        } else {
+            node.name.clone()
+        };
         let dir = parent == NO_PARENT || !children.is_empty();
         let at = nodes.len() as u32;
         queue.extend(children.into_iter().map(|c| {
             let below = Path::new(&path).join(&c.name).to_string_lossy().into_owned();
             (c, at, below)
         }));
-        nodes.push((UsageNode { parent, name, dir, size: node.size, modified: 0, attrs: 0 }, path));
+        nodes.push((
+            UsageNode {
+                parent,
+                name,
+                dir,
+                size: node.size,
+                modified: 0,
+                attrs: 0,
+            },
+            path,
+        ));
     }
     nodes
 }
@@ -245,7 +304,10 @@ mod tests {
             {"name":"big","size":800,"children":[{"name":"deep","size":500,"children":[]},{"name":"b.bin","size":300,"children":[]}]},
             {"name":"c.log","size":100,"children":[]}]}}"#;
         let nodes = pdu_nodes(sizes::parse_tree(json).unwrap(), r"C:\x");
-        let shape: Vec<_> = nodes.iter().map(|(n, path)| (n.parent, n.name.as_str(), n.dir, n.size, path.as_str())).collect();
+        let shape: Vec<_> = nodes
+            .iter()
+            .map(|(n, path)| (n.parent, n.name.as_str(), n.dir, n.size, path.as_str()))
+            .collect();
         assert_eq!(
             shape,
             [
@@ -271,7 +333,14 @@ mod tests {
 
     #[test]
     fn leaves_out_folder_entries() {
-        let node = |parent, name: &str, dir, size| UsageNode { parent, name: name.into(), dir, size, modified: 0, attrs: 0 };
+        let node = |parent, name: &str, dir, size| UsageNode {
+            parent,
+            name: name.into(),
+            dir,
+            size,
+            modified: 0,
+            attrs: 0,
+        };
         // Two levels of C:\x as pdu counts them, with each folder's own 4 KB entry: sub (its entry and
         // a.txt), deep (its entry and inner, which is at the depth limit: its entry and 4 bytes below),
         // empty (only its entry) and b.bin.
@@ -288,14 +357,30 @@ mod tests {
         let (fixed, left_out) = without_folder_entries(nodes.clone(), &own, 2);
         let shape: Vec<_> = fixed.iter().map(|n| (n.parent, n.name.as_str(), n.size)).collect();
         // Folders above the limit are what's in them; inner keeps its count, as nothing below it is known.
-        let expected = vec![(NO_PARENT, "", 4400), (0, "sub", 100), (0, "deep", 4100), (0, "b.bin", 200), (1, "a.txt", 100), (2, "inner", 4100)];
+        let expected = vec![
+            (NO_PARENT, "", 4400),
+            (0, "sub", 100),
+            (0, "deep", 4100),
+            (0, "b.bin", 200),
+            (1, "a.txt", 100),
+            (2, "inner", 4100),
+        ];
         assert_eq!((shape, left_out), (expected, false));
         // 50 bytes in sub that pdu left out (under its cut) are sub's smaller items, and count above it.
         let mut short = nodes;
         short[0].size += 50;
         short[1].size += 50;
         let (fixed, left_out) = without_folder_entries(short, &own, 2);
-        assert_eq!((fixed[0].size, fixed[1].size, fixed[4].name.as_str(), fixed[4].size, left_out), (4450, 150, "a.txt", 100, true));
+        assert_eq!(
+            (
+                fixed[0].size,
+                fixed[1].size,
+                fixed[4].name.as_str(),
+                fixed[4].size,
+                left_out
+            ),
+            (4450, 150, "a.txt", 100, true)
+        );
     }
 
     #[test]
@@ -304,16 +389,35 @@ mod tests {
         std::fs::create_dir_all(dir.join("sub")).unwrap();
         std::fs::write(dir.join("a.txt"), b"hello").unwrap();
         let path = |name: &str| dir.join(name).to_string_lossy().into_owned();
-        let node = |parent, dir| UsageNode { parent, name: String::new(), dir, size: 5, modified: 0, attrs: 0 };
+        let node = |parent, dir| UsageNode {
+            parent,
+            name: String::new(),
+            dir,
+            size: 5,
+            modified: 0,
+            attrs: 0,
+        };
         // pdu shows a folder at its depth limit with no children: only reading it says it's a folder.
-        let mut nodes = vec![(node(NO_PARENT, true), path("")), (node(0, false), path("sub")), (node(0, false), path("a.txt")), (node(0, false), path("gone"))];
+        let mut nodes = vec![
+            (node(NO_PARENT, true), path("")),
+            (node(0, false), path("sub")),
+            (node(0, false), path("a.txt")),
+            (node(0, false), path("gone")),
+        ];
         let own = fill_in(&mut nodes);
-        assert_eq!(nodes.iter().map(|(n, _)| n.dir).collect::<Vec<_>>(), [true, true, false, false]);
+        assert_eq!(
+            nodes.iter().map(|(n, _)| n.dir).collect::<Vec<_>>(),
+            [true, true, false, false]
+        );
         assert!(nodes[2].0.modified > 1_600_000_000_000);
         assert_eq!((nodes[3].0.modified, own[2], own[3]), (0, 0, 0));
         // A folder's own entry, as pdu reads it (on NTFS 96 KB for these 300 names, none for a few).
         for i in 0..300 {
-            std::fs::write(dir.join("sub").join(format!("a file with a longish name {i}.txt")), b"x").unwrap();
+            std::fs::write(
+                dir.join("sub").join(format!("a file with a longish name {i}.txt")),
+                b"x",
+            )
+            .unwrap();
         }
         let own = fill_in(&mut nodes);
         assert_eq!(own[1], std::fs::symlink_metadata(dir.join("sub")).unwrap().len());

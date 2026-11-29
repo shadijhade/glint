@@ -6,8 +6,8 @@
 
 use glint_model::entries::{FileEntry, InArchive};
 use glint_model::paths::{
-    base_name, is_gallery, is_recent, is_recycle_bin, is_remote_path, is_root, is_shadow_path, remote_id_of, same_path,
-    shadow_name, THIS_PC,
+    THIS_PC, base_name, is_gallery, is_recent, is_recycle_bin, is_remote_path, is_root, is_shadow_path, remote_id_of,
+    same_path, shadow_name,
 };
 use std::fmt;
 use std::sync::Arc;

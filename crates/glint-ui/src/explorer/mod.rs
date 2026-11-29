@@ -142,9 +142,9 @@ pub(crate) mod fake;
 #[cfg(test)]
 mod find_tests;
 #[cfg(test)]
-mod freeze_tests;
-#[cfg(test)]
 mod flat_tests;
+#[cfg(test)]
+mod freeze_tests;
 #[cfg(test)]
 mod history_tests;
 #[cfg(test)]
@@ -158,21 +158,21 @@ mod tests;
 
 pub use actions_types::*;
 pub use archive_types::*;
-pub use compare::{compare_listings, Comparison, RowDiffs};
+pub use compare::{Comparison, RowDiffs, compare_listings};
 pub use find_types::{FindNotice, FindOptions, Found, SearchIndex, Wider};
 pub use freeze::FrozenInfo;
 pub use history::{SearchVisit, Visit};
-pub use inside::{can_search_inside, inside_filters, inside_unasked, inside_words, InsideEngine, InsideRequest};
+pub use inside::{InsideEngine, InsideRequest, can_search_inside, inside_filters, inside_unasked, inside_words};
 pub use memory::Memory;
-pub(crate) use model::let_go;
 pub use model::Explorer;
+pub(crate) use model::let_go;
 pub use nav::Refresh;
 pub use open::is_disk_image;
 pub use ops_types::*;
 pub use recycle::purge_what;
-pub use rename::{clean_name, INVALID_NAME_CHARS, INVALID_NAME_HINT};
+pub use rename::{INVALID_NAME_CHARS, INVALID_NAME_HINT, clean_name};
 pub(crate) use rows::palette_key;
-pub use rows::{build_rows, GroupLayout, HitLine, Line, RowColor, RowFileMarks, RowInside, RowSizes, RowSpec, Rows};
+pub use rows::{GroupLayout, HitLine, Line, RowColor, RowFileMarks, RowInside, RowSizes, RowSpec, Rows, build_rows};
 pub use source::{Access, CompressRequest, CoreSource, Effect, Fut, Resolved, Source};
 pub use tab::{PathSet, Selection, Tab};
 pub use types::*;

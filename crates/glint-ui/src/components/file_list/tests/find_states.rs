@@ -3,8 +3,8 @@
 
 use super::*;
 use crate::components::file_list::states::set_services;
-use crate::explorer::fake::FindCall;
 use crate::explorer::Wider;
+use crate::explorer::fake::FindCall;
 use crate::state;
 use glint_model::paths::{GALLERY, RECENT, RECYCLE_BIN, THIS_PC};
 use std::sync::Arc;
@@ -267,7 +267,7 @@ fn the_flat_view_has_a_folder_column_and_rows_from_every_level(cx: &mut TestAppC
     let _guard = testing::lock();
     let disk = small_disk();
     let mut ui = open(cx, &disk, "C:\\x");
-    assert!(!ui.has("file-list-where"),"a folder has no Folder column");
+    assert!(!ui.has("file-list-where"), "a folder has no Folder column");
     let explorer = ui.explorer.clone();
     ui.visual
         .update(|_, cx| explorer.update(cx, |e, cx| e.toggle_flat_view(cx).detach()));

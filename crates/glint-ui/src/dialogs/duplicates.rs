@@ -73,8 +73,12 @@ impl Method {
     /// The button's tooltip.
     fn hint(self) -> SharedString {
         match self {
-            Self::HardLink => t!("Replace the other copies with hard links to the one you keep: the paths stay, the space is freed, and they become one file"),
-            Self::Clone => t!("Replace the other copies with block clones of the one you keep: the paths stay and the space is freed, and each stays a file of its own"),
+            Self::HardLink => t!(
+                "Replace the other copies with hard links to the one you keep: the paths stay, the space is freed, and they become one file"
+            ),
+            Self::Clone => t!(
+                "Replace the other copies with block clones of the one you keep: the paths stay and the space is freed, and each stays a file of its own"
+            ),
         }
     }
 
@@ -1254,8 +1258,8 @@ mod tests {
     use crate::testing;
     use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
     use gpui_kit::{TestAppContext, VisualTestContext};
-    use std::sync::atomic::{AtomicUsize, Ordering};
     use std::sync::Mutex;
+    use std::sync::atomic::{AtomicUsize, Ordering};
     use std::time::Duration;
 
     fn file(path: &str, modified: i64) -> DuplicateFile {

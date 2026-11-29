@@ -594,7 +594,9 @@ fn read_tags_fills_tags_marks_and_labels_from_what_the_rows_hold_and_reads_nothi
     });
     facts.update(cx, |f, cx| f.ask_tags_of("dir:C:\\x", ["C:\\x\\f0000.jpg"], cx));
     fake::settle(cx, |_| backend.paths_read() == 1);
-    fake::settle(cx, |cx| facts.read_with(cx, |f, _| f.marks_of("dir:C:\\x", "C:\\x\\f0000.jpg").is_some()));
+    fake::settle(cx, |cx| {
+        facts.read_with(cx, |f, _| f.marks_of("dir:C:\\x", "C:\\x\\f0000.jpg").is_some())
+    });
     let reads = backend.calls();
     let mut data = MenuData::default();
     cx.update(|cx| data.read_tags(cx, ["C:\\x\\f0000.jpg", "C:\\x\\f0001.jpg"]));

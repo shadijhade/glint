@@ -18,12 +18,12 @@ const PIECE: usize = 1024 * 1024;
 /// MD5 and SHA-1 by Windows' CNG, a piece at a time. Every failure is a `None`, never a panic.
 #[cfg(windows)]
 mod cng {
-    use windows::core::PCWSTR;
     use windows::Win32::Security::Cryptography::{
-        BCryptCloseAlgorithmProvider, BCryptCreateHash, BCryptDestroyHash, BCryptFinishHash, BCryptHashData,
-        BCryptOpenAlgorithmProvider, BCRYPT_ALG_HANDLE, BCRYPT_HASH_HANDLE, BCRYPT_MD5_ALGORITHM,
-        BCRYPT_OPEN_ALGORITHM_PROVIDER_FLAGS, BCRYPT_SHA1_ALGORITHM,
+        BCRYPT_ALG_HANDLE, BCRYPT_HASH_HANDLE, BCRYPT_MD5_ALGORITHM, BCRYPT_OPEN_ALGORITHM_PROVIDER_FLAGS,
+        BCRYPT_SHA1_ALGORITHM, BCryptCloseAlgorithmProvider, BCryptCreateHash, BCryptDestroyHash, BCryptFinishHash,
+        BCryptHashData, BCryptOpenAlgorithmProvider,
     };
+    use windows::core::PCWSTR;
 
     /// One hash being made, and the provider it comes from; both are given back when it is dropped.
     pub struct Hasher {

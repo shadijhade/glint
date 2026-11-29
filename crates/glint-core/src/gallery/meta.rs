@@ -285,27 +285,29 @@ pub fn schedule_save(dir: Option<PathBuf>, snapshot: impl Fn() -> Option<Records
         return;
     }
     *SNAPSHOT.lock().unwrap_or_else(|e| e.into_inner()) = Some(Box::new(snapshot));
-    std::thread::spawn(move || loop {
-        std::thread::sleep(DEBOUNCE);
-        SAVE_WANTED.store(false, Ordering::SeqCst);
-        let records = SNAPSHOT
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .as_ref()
-            .and_then(|s| s());
-        if let Some(records) = records {
-            let _ = std::fs::create_dir_all(&dir);
-            if save_to(&file_in(&dir), &records).is_ok() {
-                remove_old(&dir);
+    std::thread::spawn(move || {
+        loop {
+            std::thread::sleep(DEBOUNCE);
+            SAVE_WANTED.store(false, Ordering::SeqCst);
+            let records = SNAPSHOT
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .as_ref()
+                .and_then(|s| s());
+            if let Some(records) = records {
+                let _ = std::fs::create_dir_all(&dir);
+                if save_to(&file_in(&dir), &records).is_ok() {
+                    remove_old(&dir);
+                }
             }
-        }
-        if !SAVE_WANTED.load(Ordering::SeqCst) {
-            SAVER_RUNNING.store(false, Ordering::SeqCst);
-            // A change that came between the check and the store would otherwise wait for the next one.
-            if SAVE_WANTED.load(Ordering::SeqCst) && !SAVER_RUNNING.swap(true, Ordering::SeqCst) {
-                continue;
+            if !SAVE_WANTED.load(Ordering::SeqCst) {
+                SAVER_RUNNING.store(false, Ordering::SeqCst);
+                // A change that came between the check and the store would otherwise wait for the next one.
+                if SAVE_WANTED.load(Ordering::SeqCst) && !SAVER_RUNNING.swap(true, Ordering::SeqCst) {
+                    continue;
+                }
+                break;
             }
-            break;
         }
     });
 }
@@ -361,9 +363,10 @@ pub fn parse_header(bytes: Vec<u8>, whole: bool) -> Option<Parsed> {
         .find_map(|t| get(t).and_then(date_of));
     if let Some(g) = exif.gps_info()
         && let (Some(lat), Some(lon)) = (g.latitude_decimal(), g.longitude_decimal())
-            && (lat != 0.0 || lon != 0.0) {
-                out.place = Some([lat, lon]);
-            }
+        && (lat != 0.0 || lon != 0.0)
+    {
+        out.place = Some([lat, lon]);
+    }
     let turned = get(ExifTag::Orientation)
         .and_then(|v| v.try_as_integer())
         .is_some_and(|o| (5..=8).contains(&o));
@@ -450,47 +453,49 @@ pub fn scan(jobs: &[Job], flush: &(dyn Fn(Vec<(usize, Meta)>) + Sync)) {
     let ring = AtomicBool::new(true);
     std::thread::scope(|scope| {
         for _ in 0..WORKERS {
-            scope.spawn(|| loop {
-                let base = next.fetch_add(BATCH, Ordering::Relaxed);
-                let Some(chunk) = jobs.get(base..(base + BATCH).min(jobs.len())).filter(|c| !c.is_empty()) else {
-                    break;
-                };
-                let mut headers: Vec<Option<Vec<u8>>> = (0..chunk.len()).map(|_| None).collect();
-                let jpegs: Vec<usize> = (0..chunk.len()).filter(|&k| is_jpeg(&chunk[k].path)).collect();
-                if !jpegs.is_empty() && ring.load(Ordering::Relaxed) {
-                    let asks: Vec<crate::ioring::Ask> = jpegs
-                        .iter()
-                        .map(|&k| crate::ioring::Ask {
-                            path: &chunk[k].path,
-                            slices: vec![(0, HEADER)],
-                        })
-                        .collect();
-                    match crate::ioring::read_many(&asks) {
-                        Some(got) => {
-                            for (&k, got) in jpegs.iter().zip(got) {
-                                headers[k] = got.and_then(|g| g.slices.into_iter().next());
+            scope.spawn(|| {
+                loop {
+                    let base = next.fetch_add(BATCH, Ordering::Relaxed);
+                    let Some(chunk) = jobs.get(base..(base + BATCH).min(jobs.len())).filter(|c| !c.is_empty()) else {
+                        break;
+                    };
+                    let mut headers: Vec<Option<Vec<u8>>> = (0..chunk.len()).map(|_| None).collect();
+                    let jpegs: Vec<usize> = (0..chunk.len()).filter(|&k| is_jpeg(&chunk[k].path)).collect();
+                    if !jpegs.is_empty() && ring.load(Ordering::Relaxed) {
+                        let asks: Vec<crate::ioring::Ask> = jpegs
+                            .iter()
+                            .map(|&k| crate::ioring::Ask {
+                                path: &chunk[k].path,
+                                slices: vec![(0, HEADER)],
+                            })
+                            .collect();
+                        match crate::ioring::read_many(&asks) {
+                            Some(got) => {
+                                for (&k, got) in jpegs.iter().zip(got) {
+                                    headers[k] = got.and_then(|g| g.slices.into_iter().next());
+                                }
                             }
+                            // No ring here (Windows 10), or it failed: the files are opened the usual way.
+                            None => ring.store(false, Ordering::Relaxed),
                         }
-                        // No ring here (Windows 10), or it failed: the files are opened the usual way.
-                        None => ring.store(false, Ordering::Relaxed),
                     }
-                }
-                let rows: Vec<(usize, Meta)> = chunk
-                    .iter()
-                    .zip(headers)
-                    .enumerate()
-                    .map(|(k, (job, header))| (base + k, read_one(job, header)))
-                    .collect();
-                let due = {
-                    let mut p = pending.lock().unwrap_or_else(|e| e.into_inner());
-                    p.0.extend(rows);
-                    (p.1.elapsed() >= FLUSH_EVERY).then(|| {
-                        p.1 = Instant::now();
-                        std::mem::take(&mut p.0)
-                    })
-                };
-                if let Some(rows) = due {
-                    flush(rows);
+                    let rows: Vec<(usize, Meta)> = chunk
+                        .iter()
+                        .zip(headers)
+                        .enumerate()
+                        .map(|(k, (job, header))| (base + k, read_one(job, header)))
+                        .collect();
+                    let due = {
+                        let mut p = pending.lock().unwrap_or_else(|e| e.into_inner());
+                        p.0.extend(rows);
+                        (p.1.elapsed() >= FLUSH_EVERY).then(|| {
+                            p.1 = Instant::now();
+                            std::mem::take(&mut p.0)
+                        })
+                    };
+                    if let Some(rows) = due {
+                        flush(rows);
+                    }
                 }
             });
         }

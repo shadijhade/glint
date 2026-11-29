@@ -3,11 +3,11 @@
 
 use super::super::commands::{self, Command, Inputs, Run};
 use super::super::{Current, Palette, Sources};
-use super::{world, World};
+use super::{World, world};
 use crate::components::menus::MenuEvent;
 use crate::explorer::fake::file;
-use crate::testing;
 use crate::kit::prelude::*;
+use crate::testing;
 use gpui_kit::TestAppContext;
 
 const HERE: &str = r"C:\work";
@@ -18,7 +18,10 @@ fn names(labels: &[&str]) -> Vec<String> {
 
 /// Inputs for a writable folder with two files selected, and the labels Glint starts with.
 fn red_to_gray() -> Vec<String> {
-    glint_model::marks::default_labels().into_iter().map(|l| l.name).collect()
+    glint_model::marks::default_labels()
+        .into_iter()
+        .map(|l| l.name)
+        .collect()
 }
 
 fn inputs() -> Inputs {
@@ -34,7 +37,10 @@ fn inputs() -> Inputs {
 }
 
 fn find<'a>(commands: &'a [Command], id: &str) -> &'a Command {
-    commands.iter().find(|c| c.id == id).unwrap_or_else(|| panic!("{id} is listed"))
+    commands
+        .iter()
+        .find(|c| c.id == id)
+        .unwrap_or_else(|| panic!("{id} is listed"))
 }
 
 fn event(command: &Command) -> MenuEvent {
@@ -45,7 +51,14 @@ fn event(command: &Command) -> MenuEvent {
 }
 
 fn marks_labels(commands: &[Command]) -> Vec<String> {
-    let ids = ["edit-tags", "edit-comment", "copy-marks", "paste-marks", "clear-marks", "label-none"];
+    let ids = [
+        "edit-tags",
+        "edit-comment",
+        "copy-marks",
+        "paste-marks",
+        "clear-marks",
+        "label-none",
+    ];
     commands
         .iter()
         .filter(|c| c.id.starts_with("label-") || ids.contains(&c.id.as_str()))
@@ -142,7 +155,13 @@ fn each_command_runs_what_it_names_on_the_selected_paths() {
         event(find(&all, "copy-marks")),
         MenuEvent::CopyMarks { path } if path.ends_with("b.txt")
     ));
-    let unfocused = commands::actions_with(&Inputs { focus_path: None, ..inputs }, &red_to_gray());
+    let unfocused = commands::actions_with(
+        &Inputs {
+            focus_path: None,
+            ..inputs
+        },
+        &red_to_gray(),
+    );
     assert!(matches!(
         event(find(&unfocused, "copy-marks")),
         MenuEvent::CopyMarks { path } if path.ends_with("a.txt")
@@ -221,8 +240,17 @@ fn import_marks_is_always_listed_and_carries_the_file_only_when_one_marks_file_i
     assert_eq!(import_source(&nothing), None);
     let dat = selected_in(HERE, vec![file(HERE, "tag.dat", 10, 0)]);
     assert_eq!(import_source(&dat).as_deref(), Some(r"C:\work\tag.dat"));
-    assert_eq!(import_source(&selected_in(HERE, vec![file(HERE, "notes.txt", 10, 0)])), None);
-    assert_eq!(import_source(&selected_in(HERE, vec![file(HERE, "tag.dat", 1, 0), file(HERE, "b.txt", 1, 0)])), None);
+    assert_eq!(
+        import_source(&selected_in(HERE, vec![file(HERE, "notes.txt", 10, 0)])),
+        None
+    );
+    assert_eq!(
+        import_source(&selected_in(
+            HERE,
+            vec![file(HERE, "tag.dat", 1, 0), file(HERE, "b.txt", 1, 0)]
+        )),
+        None
+    );
     assert!(import_source(&selected_in(HERE, vec![file(HERE, "تقرير.glint-marks.jsonl", 1, 0)])).is_some());
     let all = commands::actions_with(&dat, &[]);
     assert_eq!(find(&all, "import-marks").label.as_ref(), "Import marks…");
@@ -240,9 +268,19 @@ fn export_marks_takes_the_tabs_folder_or_the_one_selected_folder_and_not_where_m
     assert_eq!(folder_of(&selected_in(HERE, vec![file(HERE, "a.txt", 1, 0)])), HERE);
     let sub = crate::explorer::fake::folder(HERE, "مشروع");
     assert_eq!(folder_of(&selected_in(HERE, vec![sub.clone()])), sub.path);
-    let missing = |inputs: Inputs| !commands::actions_with(&inputs, &[]).iter().any(|c| c.id == "export-marks");
-    assert!(missing(Inputs { in_archive: true, ..selected_in(HERE, Vec::new()) }));
-    assert!(missing(Inputs { finding: true, ..selected_in(HERE, Vec::new()) }));
+    let missing = |inputs: Inputs| {
+        !commands::actions_with(&inputs, &[])
+            .iter()
+            .any(|c| c.id == "export-marks")
+    };
+    assert!(missing(Inputs {
+        in_archive: true,
+        ..selected_in(HERE, Vec::new())
+    }));
+    assert!(missing(Inputs {
+        finding: true,
+        ..selected_in(HERE, Vec::new())
+    }));
     assert!(missing(selected_in(r"remote:abc\x", Vec::new())));
     assert!(missing(selected_in("", Vec::new())));
 }
@@ -251,8 +289,14 @@ fn export_marks_takes_the_tabs_folder_or_the_one_selected_folder_and_not_where_m
 fn xyplorer_finds_both_commands() {
     let _guard = testing::lock();
     let all = commands::all(&selected_in(HERE, Vec::new()));
-    let found: Vec<String> = commands::rank(&all, "xyplorer").iter().map(|c| c.label.to_string()).collect();
-    assert!(found.contains(&"Import marks…".to_string()) && found.contains(&"Export marks…".to_string()), "{found:?}");
+    let found: Vec<String> = commands::rank(&all, "xyplorer")
+        .iter()
+        .map(|c| c.label.to_string())
+        .collect();
+    assert!(
+        found.contains(&"Import marks…".to_string()) && found.contains(&"Export marks…".to_string()),
+        "{found:?}"
+    );
     let found = commands::rank(&all, "tag.dat");
     assert!(found.iter().any(|c| c.id == "import-marks"));
 }

@@ -16,13 +16,13 @@
 
 use super::facts::{Facts, Pair};
 use crate::actions::BINDINGS;
-use crate::components::menus::{key_text, Command, Entry, MenuEvent, Node, Run, Task};
+use crate::components::menus::{Command, Entry, MenuEvent, Node, Run, Task, key_text};
 use crate::explorer::NewKind;
 use crate::kit::prelude::*;
 use crate::{i18n, t};
 use glint_core::projects::TaskGroup;
 use glint_model::entries::FileEntry;
-use glint_model::grid::{zoom_tiles, TileSize, TILE_SIZES};
+use glint_model::grid::{TILE_SIZES, TileSize, zoom_tiles};
 use glint_model::paths::base_name;
 use glint_model::store::ViewMode;
 

@@ -22,14 +22,14 @@ use crate::{persistence, state};
 use glint_core::aware::{Answer, Ask, Lane};
 use glint_model::aware::habits::day_of;
 use glint_model::aware::{
-    rank, shared_ext, Clip, CopiedHash, Facts, Habits, Pick, Place, Probed, Shape, SumsWant, Want, HASH_CAP,
+    Clip, CopiedHash, Facts, HASH_CAP, Habits, Pick, Place, Probed, Shape, SumsWant, Want, rank, shared_ext,
 };
-use glint_model::entries::{is_archived, is_closed, is_recycled, is_remote, FileEntry};
+use glint_model::entries::{FileEntry, is_archived, is_closed, is_recycled, is_remote};
 use model::{Cache, Roots};
 use pulse::Pulses;
 use std::rc::Rc;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 /// The most entries one look asks about: a bigger selection costs the dock nothing.
@@ -474,9 +474,10 @@ impl Aware {
                             && matches!(
                                 glint_model::aware::verdict(sums, copied),
                                 Some(glint_model::aware::Verdict::Match(_))
-                            ) {
-                                matched_sum = true;
-                            }
+                            )
+                        {
+                            matched_sum = true;
+                        }
                         any |= this.cache.take(&answer.path, answer.part);
                     }
                     if matched_sum {

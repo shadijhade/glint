@@ -8,11 +8,11 @@
 //! only when an input changed and keeps the rows that did not.
 
 use super::tree::{Kids, Tree};
-use crate::explorer::{drive_name, Drive, DriveKind, KnownFolder, KnownId};
-use glint_model::marks::{label_of, Label as MarkLabel};
+use crate::explorer::{Drive, DriveKind, KnownFolder, KnownId, drive_name};
+use glint_model::marks::{Label as MarkLabel, label_of};
 use glint_model::paths::{
-    base_name, in_archive_path, is_gallery, is_network_path, is_recent, is_remote_path, join_path, same_path,
-    share_root, GALLERY, RECENT, RECYCLE_BIN, REMOTE, THIS_PC,
+    GALLERY, RECENT, RECYCLE_BIN, REMOTE, THIS_PC, base_name, in_archive_path, is_gallery, is_network_path, is_recent,
+    is_remote_path, join_path, same_path, share_root,
 };
 use glint_model::store::{RemoteConnection, RemoteKind, SavedSearch};
 use gpui_kit::SharedString;
@@ -178,7 +178,11 @@ pub struct LabelRow {
 
 /// The labels to show: every one of Settings, in its order. Its count is its own, the counts of its `was` names, and
 /// a tag of its name (a 0.16 color tag is that label); `labels` and `tags` are what `marks_all` counted.
-pub fn shown_labels(labels: &[MarkLabel], counted_labels: &[(String, u64)], counted_tags: &[(String, u64)]) -> Vec<LabelRow> {
+pub fn shown_labels(
+    labels: &[MarkLabel],
+    counted_labels: &[(String, u64)],
+    counted_tags: &[(String, u64)],
+) -> Vec<LabelRow> {
     labels
         .iter()
         .map(|label| {
@@ -741,9 +745,17 @@ pub enum Line {
     /// Two tiles side by side; a last odd one has the line's first half to itself.
     Pair(usize, Option<usize>),
     /// The labels' title and their dots: rows `from..to`.
-    Dots { heading: usize, from: usize, to: usize },
+    Dots {
+        heading: usize,
+        from: usize,
+        to: usize,
+    },
     /// The tags' title and their chips: rows `from..to`.
-    Chips { heading: usize, from: usize, to: usize },
+    Chips {
+        heading: usize,
+        from: usize,
+        to: usize,
+    },
 }
 
 impl Line {
@@ -1269,11 +1281,19 @@ mod tests {
 
     #[test]
     fn labels_come_above_tags_in_the_settings_order_with_their_counts_and_a_renamed_one_keeps_its_old_names_count() {
-        let labels = [mark("Important", 0xef4444, &["Red"]), mark("Later", 0x3b82f6, &[]), mark("ضريبة", 1, &[])];
+        let labels = [
+            mark("Important", 0xef4444, &["Red"]),
+            mark("Later", 0x3b82f6, &[]),
+            mark("ضريبة", 1, &[]),
+        ];
         // Important's own 3, Red's 5 (what it was), and a tag of its name (a 0.16 color tag) 2; Later has nothing.
         let shown = shown_labels(
             &labels,
-            &[("Important".to_string(), 3), ("red".to_string(), 5), ("ضريبة".to_string(), 4)],
+            &[
+                ("Important".to_string(), 3),
+                ("red".to_string(), 5),
+                ("ضريبة".to_string(), 4),
+            ],
             &[("Red".to_string(), 2), ("Work".to_string(), 9)],
         );
         let counted: Vec<_> = shown.iter().map(|l| (l.name.as_str(), l.count)).collect();
@@ -1287,7 +1307,10 @@ mod tests {
         world.tags = shown_tags(&[("Work".to_string(), 9)], &[]);
         let text = describe(&world.rows("", true));
         let at = |what: &str| text.iter().position(|t| t == what).unwrap();
-        assert_eq!(&text[at("# Labels")..at("# Labels") + 4], ["# Labels", "~ Important", "~ Later", "~ ضريبة"]);
+        assert_eq!(
+            &text[at("# Labels")..at("# Labels") + 4],
+            ["# Labels", "~ Important", "~ Later", "~ ضريبة"]
+        );
         assert!(at("# Pinned") < at("# Labels") && at("# Labels") < at("# Tags") && at("# Tags") < at("# Searches"));
         // No labels in Settings: no section.
         world.labels.clear();
@@ -1369,9 +1392,10 @@ mod tests {
         )));
         // The Recycle Bin is its own place.
         let rows = world.rows(RECYCLE_BIN, true);
-        assert!(rows
-            .iter()
-            .any(|r| matches!(r, Row::Place(p) if p.glyph == Glyph::RecycleBin && p.active)));
+        assert!(
+            rows.iter()
+                .any(|r| matches!(r, Row::Place(p) if p.glyph == Glyph::RecycleBin && p.active))
+        );
     }
 
     #[test]
@@ -1449,9 +1473,10 @@ mod tests {
         // Without the setting there is no tree at all.
         let flat = world.rows("C:\\Users\\me", false);
         assert!(flat.iter().all(|r| !matches!(r, Row::Folder(_))));
-        assert!(flat
-            .iter()
-            .all(|r| !matches!(r, Row::Place(p) if p.tree.is_some() || p.gutter)));
+        assert!(
+            flat.iter()
+                .all(|r| !matches!(r, Row::Place(p) if p.tree.is_some() || p.gutter))
+        );
     }
 
     #[test]
@@ -1568,11 +1593,20 @@ mod tests {
         assert_eq!(tiles.len(), 4);
         assert!(tiles.iter().all(|p| p.tree.is_none() && !p.gutter));
         assert!(!describe(&rows).contains(&"> Music".to_string()));
-        assert!(matches!(&rows[0], Row::Heading { tiles: Some(true), .. }), "its title has the switch");
+        assert!(
+            matches!(&rows[0], Row::Heading { tiles: Some(true), .. }),
+            "its title has the switch"
+        );
         // The pinned folder and the drives are rows as ever, with their trees.
-        assert!(rows.iter().any(|r| matches!(r, Row::Place(p) if !p.tile && p.tree.is_some())));
+        assert!(
+            rows.iter()
+                .any(|r| matches!(r, Row::Place(p) if !p.tile && p.tree.is_some()))
+        );
         // Two to a line; a fifth has the first half of its line.
-        assert_eq!(&lines(&rows)[..3], [Line::One(0), Line::Pair(1, Some(2)), Line::Pair(3, Some(4))]);
+        assert_eq!(
+            &lines(&rows)[..3],
+            [Line::One(0), Line::Pair(1, Some(2)), Line::Pair(3, Some(4))]
+        );
         world.known.push(known(KnownId::Pictures, "C:\\Users\\me\\Pictures"));
         assert_eq!(lines(&world.rows("", true))[3], Line::Pair(5, None));
         // As a list every row has a line of its own, and Home's folder is back.
@@ -1610,7 +1644,10 @@ mod tests {
             let text = describe(&rows);
             let at = text.iter().position(|t| *t == format!("# {title}")).expect(title);
             assert!(matches!(&rows[at], Row::Heading { folded: Some(true), .. }), "{title}");
-            assert!(all.contains(&own.to_string()) && !text.contains(&own.to_string()), "{title}");
+            assert!(
+                all.contains(&own.to_string()) && !text.contains(&own.to_string()),
+                "{title}"
+            );
             // Every title is still there, and the way to add a connection.
             assert_eq!(
                 text.iter().filter(|t| t.starts_with("# ") && *t != "# work").count(),
@@ -1623,7 +1660,14 @@ mod tests {
         world.folded = vec!["Labels".into(), "Nothing".into()];
         let rows = world.rows("", true);
         assert_eq!(describe(&rows), all);
-        assert!(rows.iter().any(|r| matches!(r, Row::Heading { title: "Labels", folded: None, .. })));
+        assert!(rows.iter().any(|r| matches!(
+            r,
+            Row::Heading {
+                title: "Labels",
+                folded: None,
+                ..
+            }
+        )));
     }
 
     #[test]
@@ -1633,7 +1677,11 @@ mod tests {
         world.remotes.clear();
         let text = describe(&world.rows("", true));
         assert!(!text.contains(&"# Remote".to_string()));
-        assert_eq!(text.last().map(String::as_str), Some("+ add"), "the way to add one is always there");
+        assert_eq!(
+            text.last().map(String::as_str),
+            Some("+ add"),
+            "the way to add one is always there"
+        );
     }
 
     #[test]
@@ -1668,7 +1716,11 @@ mod tests {
         // Every row is drawn in one line, and in order.
         let drawn: Vec<usize> = laid.iter().flat_map(Line::rows).collect();
         assert_eq!(drawn, (0..rows.len()).collect::<Vec<_>>());
-        assert!(laid.iter().enumerate().all(|(n, line)| line.rows().iter().all(|ix| laid[n].holds(*ix))));
+        assert!(
+            laid.iter()
+                .enumerate()
+                .all(|(n, line)| line.rows().iter().all(|ix| laid[n].holds(*ix)))
+        );
         // Folded, the tags' title is a line of its own.
         world.folded = vec!["Tags".into()];
         let rows = world.rows("", true);
@@ -1696,11 +1748,15 @@ mod tests {
         }];
         let rows = world.rows("", true);
         assert!(rows[0].focusable(), "a title that folds its section");
-        let labels = rows.iter().find(|r| matches!(r, Row::Heading { title: "Labels", .. })).unwrap();
-        assert!(!labels.focusable(), "a plain title: the labels are one line already");
-        assert!(rows
+        let labels = rows
             .iter()
-            .any(|r| matches!(r, Row::Heading { link: Some(_), .. } if r.focusable())));
+            .find(|r| matches!(r, Row::Heading { title: "Labels", .. }))
+            .unwrap();
+        assert!(!labels.focusable(), "a plain title: the labels are one line already");
+        assert!(
+            rows.iter()
+                .any(|r| matches!(r, Row::Heading { link: Some(_), .. } if r.focusable()))
+        );
         let home = rows.iter().find(|r| r.tree_path() == Some("C:\\Users\\me")).unwrap();
         assert!(home.is_open() && !home.is_leaf());
         let empty = rows

@@ -4,7 +4,7 @@
 use super::{FileList, Frame, InsideInfo, Track};
 use crate::components::file_grid::thumbnail::thumbnail_square;
 use crate::components::git;
-use crate::components::row_facts::{media_cells, Media, MediaCells};
+use crate::components::row_facts::{Media, MediaCells, media_cells};
 use crate::dialogs::tags::{tag_color, tag_dots};
 use crate::explorer::{HitLine, Line};
 use crate::kit::prelude::*;
@@ -12,12 +12,12 @@ use crate::theme::{self, Tokens};
 use crate::{i18n, t};
 use glint_model::columns::ColumnId;
 use glint_model::entries::{
-    attr, cloud_state, is_archived, is_closed, is_hidden, is_locked, is_recycled, CloudState, FileEntry,
+    CloudState, FileEntry, attr, cloud_state, is_archived, is_closed, is_hidden, is_locked, is_recycled,
 };
 use glint_model::file_types::{kind_of, push_type_label, type_label};
 use glint_model::format::{format_count, format_date_shared, format_full_date, format_size};
 use glint_model::groups::GroupHeader;
-use glint_model::marks::{comment_brief, shown, Label, Marks};
+use glint_model::marks::{Label, Marks, comment_brief, shown};
 use glint_model::paths::parent_path;
 use gpui_kit::{HighlightStyle, StyledText};
 use std::collections::HashMap;
@@ -235,11 +235,7 @@ impl FileList {
         // The line that ties a file's lines to its row, under the middle of its icon.
         let guide = div().absolute().top_0().bottom_0().w(px(1.)).bg(t.stroke).map(|guide| {
             let at = INSET + px(6.) + rems(0.5).to_pixels(px(frame.box_px));
-            if rtl {
-                guide.right(at)
-            } else {
-                guide.left(at)
-            }
+            if rtl { guide.right(at) } else { guide.left(at) }
         });
         div()
             .id(("file-hit", line))
@@ -287,7 +283,10 @@ impl FileList {
         } else {
             t!("{n} items", n = format_count(header.count))
         };
-        let in_comments = frame.rows.sections().is_some_and(|sections| sections.comments == Some(index));
+        let in_comments = frame
+            .rows
+            .sections()
+            .is_some_and(|sections| sections.comments == Some(index));
         let (glyph, name, counted): (IconName, SharedString, SharedString) = if in_comments {
             (IconName::MessageSquare, t!("In comments"), items)
         } else if inside {
@@ -672,18 +671,24 @@ impl FileList {
             // The label's wash: a rounded fill inside the line, as the highlight is, and drawn before it, so the
             // pointer's fill lies over it. A selected row and the folder dropped on show their one fill alone:
             // their tints are fainter than a wash, which would read as the state (a label is not a state).
-            .children(marked.as_ref().and_then(|marked| marked.label.as_ref()).filter(|_| !selected && !dropping).map(|label| {
-                div()
-                    .id(("file-row-wash", i))
-                    .absolute()
-                    .top(px(1.))
-                    .bottom(px(1.))
-                    .left(INSET)
-                    .right(INSET)
-                    .rounded(theme::size::RADIUS_ROW)
-                    .bg(label.wash)
-                    .test_support()
-            }))
+            .children(
+                marked
+                    .as_ref()
+                    .and_then(|marked| marked.label.as_ref())
+                    .filter(|_| !selected && !dropping)
+                    .map(|label| {
+                        div()
+                            .id(("file-row-wash", i))
+                            .absolute()
+                            .top(px(1.))
+                            .bottom(px(1.))
+                            .left(INSET)
+                            .right(INSET)
+                            .rounded(theme::size::RADIUS_ROW)
+                            .bg(label.wash)
+                            .test_support()
+                    }),
+            )
             .child(fill);
         if let Some(opacity) = dimness(dim, dragged) {
             line = line.opacity(opacity);
@@ -874,7 +879,12 @@ pub(super) fn describe_marked(
         if !marked.tags.is_empty() {
             say(t!("tags {list}", list = marked.tags.join(", ")));
         }
-        if let Some(first) = marked.comment.as_deref().map(first_line).filter(|first| !first.is_empty()) {
+        if let Some(first) = marked
+            .comment
+            .as_deref()
+            .map(first_line)
+            .filter(|first| !first.is_empty())
+        {
             say(t!("comment: {first}", first = first));
         }
     }
@@ -979,7 +989,11 @@ fn note_mark(i: usize, comment: SharedString, t: &Tokens) -> impl IntoElement {
         .min_w_0()
         .flex_shrink(1000.)
         .overflow_hidden()
-        .child(icon(IconName::StickyNote).size(rems(0.875)).text_color(t.muted_foreground))
+        .child(
+            icon(IconName::StickyNote)
+                .size(rems(0.875))
+                .text_color(t.muted_foreground),
+        )
         .tooltip(move |window, cx| tooltip_under(tip.clone(), window, cx))
         .test_support()
 }
@@ -1286,11 +1300,7 @@ fn size_cell(width: Pixels, text: String, percent: u32, t: &Tokens) -> AnyElemen
             // A meter, not a mark: the hover's own gray, so the accent stays for what is selected.
             .bg(t.accent);
         // The bar grows from the end edge.
-        if i18n::is_rtl() {
-            bar.left_0()
-        } else {
-            bar.right_0()
-        }
+        if i18n::is_rtl() { bar.left_0() } else { bar.right_0() }
     });
     row_start()
         .relative()

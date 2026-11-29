@@ -218,7 +218,13 @@ mod tests {
             target: true,
             opens_with: true,
             extracted: true,
-            sums: SumsWant { md5: true, sha1: true, sha256: true, sha512: true, blake3: true },
+            sums: SumsWant {
+                md5: true,
+                sha1: true,
+                sha256: true,
+                sha512: true,
+                blake3: true,
+            },
         }
     }
 
@@ -227,7 +233,14 @@ mod tests {
         let mut probed = Probed::default();
         probed.take(Part::LockedBy(vec!["Word".into()]));
         probed.take(Part::Pages(3));
-        let inside = |files, done| Inside { files, folders: 1, bytes: 10, junk: 0, done, from_index: false };
+        let inside = |files, done| Inside {
+            files,
+            folders: 1,
+            bytes: 10,
+            junk: 0,
+            done,
+            from_index: false,
+        };
         probed.take(Part::Inside(inside(5, false)));
         probed.take(Part::Inside(inside(9, true)));
         assert_eq!(probed.locked_by.as_deref(), Some(&["Word".to_string()][..]));
@@ -249,10 +262,23 @@ mod tests {
 
     #[test]
     fn wants_add_up_and_take_away() {
-        let media = Want { media: true, ..Want::default() };
-        let text = Want { text: true, ..Want::default() };
+        let media = Want {
+            media: true,
+            ..Want::default()
+        };
+        let text = Want {
+            text: true,
+            ..Want::default()
+        };
         assert!(Want::default().is_empty() && !media.is_empty());
-        assert_eq!(media.and(text), Want { media: true, text: true, ..Want::default() });
+        assert_eq!(
+            media.and(text),
+            Want {
+                media: true,
+                text: true,
+                ..Want::default()
+            }
+        );
         assert_eq!(media.and(text).without(media), text);
         assert!(media.without(media).is_empty());
     }

@@ -4,12 +4,12 @@
 //! that it's a loose file next to the package. Bytes come out of those cabinets through Glint's own
 //! cabinet reader, a folder at a time.
 
+use super::Failure;
 use super::cab::{self, Cabinet, FolderReader};
 use super::codec::Fused;
 use super::read::ItemIndex;
 use super::stream;
 use super::tree::{Item, UNREADABLE};
-use super::Failure;
 use msi::{Package, PackageType, Row, Select};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs::File;
@@ -113,7 +113,9 @@ fn rows(package: &mut Package<File>, table: &str) -> Result<Vec<Row>, Failure> {
 
 fn failure(e: io::Error) -> Failure {
     match e.kind() {
-        io::ErrorKind::InvalidData | io::ErrorKind::UnexpectedEof => Failure::Damaged(format!("its tables can't be read ({e})")),
+        io::ErrorKind::InvalidData | io::ErrorKind::UnexpectedEof => {
+            Failure::Damaged(format!("its tables can't be read ({e})"))
+        }
         _ => Failure::from(e),
     }
 }
@@ -144,20 +146,21 @@ fn path_of(key: &str, dirs: &HashMap<String, Dir>, standard: bool, name: impl Fn
     let mut seen = HashSet::new();
     let mut at = Some(key);
     while let Some(k) = at {
-        if standard
-            && let Some(&(_, path)) = STANDARD_FOLDERS.iter().find(|(property, _)| *property == k) {
-                if !path.is_empty() {
-                    parts.push(path);
-                }
-                break;
+        if standard && let Some(&(_, path)) = STANDARD_FOLDERS.iter().find(|(property, _)| *property == k) {
+            if !path.is_empty() {
+                parts.push(path);
             }
+            break;
+        }
         // A loop in the parents: what was walked hangs from the top.
         if !seen.insert(k) {
             break;
         }
         let Some(dir) = dirs.get(k) else { break };
         // The top (TARGETDIR, named "SourceDir"): its name isn't a folder.
-        let Some(parent) = dir.parent.as_deref().filter(|&p| p != k) else { break };
+        let Some(parent) = dir.parent.as_deref().filter(|&p| p != k) else {
+            break;
+        };
         if let Some(own) = name(dir) {
             parts.push(own);
         }
@@ -183,11 +186,23 @@ pub fn open(path: &Path, max_entries: usize) -> Result<(MsiSource, Vec<Item>), F
     })?;
     match package.package_type() {
         PackageType::Installer => {}
-        PackageType::Patch => return Err(Failure::Unreadable("it's a Windows Installer patch, which holds changes to a package rather than its files".into())),
-        PackageType::Transform => return Err(Failure::Unreadable("it's a Windows Installer transform, which holds changes to a package rather than its files".into())),
+        PackageType::Patch => {
+            return Err(Failure::Unreadable(
+                "it's a Windows Installer patch, which holds changes to a package rather than its files".into(),
+            ));
+        }
+        PackageType::Transform => {
+            return Err(Failure::Unreadable(
+                "it's a Windows Installer transform, which holds changes to a package rather than its files".into(),
+            ));
+        }
     }
     let word_count = package.summary_info().word_count().unwrap_or(0);
-    let modified = package.summary_info().creation_time().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0, |d| d.as_millis() as i64);
+    let modified = package
+        .summary_info()
+        .creation_time()
+        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+        .map_or(0, |d| d.as_millis() as i64);
     let short_source = word_count & SHORT_SOURCE_NAMES != 0;
     let dirs: HashMap<String, Dir> = rows(&mut package, "Directory")?
         .iter()
@@ -195,16 +210,39 @@ pub fn open(path: &Path, max_entries: usize) -> Result<(MsiSource, Vec<Item>), F
             let key = text(row, "Directory")?.to_string();
             let default = text(row, "DefaultDir").unwrap_or(".");
             let (target, source) = default.split_once(':').unwrap_or((default, default));
-            Some((key, Dir { parent: text(row, "Directory_Parent").map(str::to_string), target: pick(target, false), source: pick(source, short_source) }))
+            Some((
+                key,
+                Dir {
+                    parent: text(row, "Directory_Parent").map(str::to_string),
+                    target: pick(target, false),
+                    source: pick(source, short_source),
+                },
+            ))
         })
         .collect();
-    let components: HashMap<String, String> = rows(&mut package, "Component")?.iter().filter_map(|row| Some((text(row, "Component")?.to_string(), text(row, "Directory_")?.to_string()))).collect();
+    let components: HashMap<String, String> = rows(&mut package, "Component")?
+        .iter()
+        .filter_map(|row| {
+            Some((
+                text(row, "Component")?.to_string(),
+                text(row, "Directory_")?.to_string(),
+            ))
+        })
+        .collect();
     let files = rows(&mut package, "File")?;
     if files.len() > max_entries {
         return Err(Failure::TooManyEntries(files.len()));
     }
     // Media rows by last sequence number: a file is on the first whose last is at or after its own.
-    let mut media: Vec<(i32, Option<String>)> = rows(&mut package, "Media")?.iter().map(|row| (int(row, "LastSequence").unwrap_or(0), text(row, "Cabinet").filter(|c| !c.is_empty()).map(str::to_string))).collect();
+    let mut media: Vec<(i32, Option<String>)> = rows(&mut package, "Media")?
+        .iter()
+        .map(|row| {
+            (
+                int(row, "LastSequence").unwrap_or(0),
+                text(row, "Cabinet").filter(|c| !c.is_empty()).map(str::to_string),
+            )
+        })
+        .collect();
     media.sort_by_key(|m| m.0);
     if media.is_empty() && package.has_stream(MERGE_MODULE_CABINET) {
         media.push((i32::MAX, Some(format!("#{MERGE_MODULE_CABINET}"))));
@@ -218,17 +256,27 @@ pub fn open(path: &Path, max_entries: usize) -> Result<(MsiSource, Vec<Item>), F
             continue;
         }
         let read = match name.strip_prefix('#') {
-            Some(stream) => package.read_stream(stream).map_err(|e| Failure::Damaged(format!("its cabinet “{stream}” can't be read ({e})"))).and_then(|mut s| Ok((Origin::Stream(stream.to_string()), cab::read(&mut s, max_entries)?))),
+            Some(stream) => package
+                .read_stream(stream)
+                .map_err(|e| Failure::Damaged(format!("its cabinet “{stream}” can't be read ({e})")))
+                .and_then(|mut s| Ok((Origin::Stream(stream.to_string()), cab::read(&mut s, max_entries)?))),
             None => {
                 let at = folder.join(&name);
                 match File::open(&at) {
                     Ok(f) => cab::read(&mut BufReader::new(f), max_entries).map(|c| (Origin::File(at), c)),
-                    Err(_) => Err(Failure::Unreadable(format!("it's in the cabinet “{name}”, which isn't next to the package"))),
+                    Err(_) => Err(Failure::Unreadable(format!(
+                        "it's in the cabinet “{name}”, which isn't next to the package"
+                    ))),
                 }
             }
         };
         let entry = read.map(|(origin, cabinet)| {
-            let names = cabinet.files.iter().enumerate().map(|(i, f)| (f.item.path.clone(), i)).collect();
+            let names = cabinet
+                .files
+                .iter()
+                .enumerate()
+                .map(|(i, f)| (f.item.path.clone(), i))
+                .collect();
             cabinets.push(Cab { origin, cabinet });
             (cabinets.len() - 1, names)
         });
@@ -240,16 +288,28 @@ pub fn open(path: &Path, max_entries: usize) -> Result<(MsiSource, Vec<Item>), F
         let key = text(row, "File").unwrap_or_default();
         let file_name = text(row, "FileName").unwrap_or(key);
         let long = pick(file_name, false).unwrap_or_else(|| key.to_string());
-        let dir = text(row, "Component_").and_then(|c| components.get(c)).map(String::as_str).unwrap_or("TARGETDIR");
+        let dir = text(row, "Component_")
+            .and_then(|c| components.get(c))
+            .map(String::as_str)
+            .unwrap_or("TARGETDIR");
         let attributes = int(row, "Attributes").unwrap_or(0);
         let sequence = int(row, "Sequence").unwrap_or(0);
         let size = int(row, "FileSize").map_or(0, |s| s as u32 as u64);
-        let compressed = attributes & FILE_COMPRESSED != 0 || (word_count & COMPRESSED != 0 && attributes & FILE_NONCOMPRESSED == 0);
+        let compressed =
+            attributes & FILE_COMPRESSED != 0 || (word_count & COMPRESSED != 0 && attributes & FILE_NONCOMPRESSED == 0);
         let cabinet = media.iter().find(|m| m.0 >= sequence).and_then(|m| m.1.as_ref());
         let place = match cabinet.map(|name| (name, &by_name[name])) {
-            Some((_, Ok((cabinet, names)))) if compressed || names.contains_key(key) => match names.get(key).or_else(|| names.iter().find(|(n, _)| n.eq_ignore_ascii_case(key)).map(|(_, i)| i)) {
-                Some(&file) => Place::Cab { cabinet: *cabinet, file },
-                None => Place::Missing(Failure::Damaged("it isn't in the cabinet the package says holds it".into())),
+            Some((_, Ok((cabinet, names)))) if compressed || names.contains_key(key) => match names
+                .get(key)
+                .or_else(|| names.iter().find(|(n, _)| n.eq_ignore_ascii_case(key)).map(|(_, i)| i))
+            {
+                Some(&file) => Place::Cab {
+                    cabinet: *cabinet,
+                    file,
+                },
+                None => Place::Missing(Failure::Damaged(
+                    "it isn't in the cabinet the package says holds it".into(),
+                )),
             },
             Some((_, Err(why))) if compressed => Place::Missing(why.clone()),
             _ => {
@@ -260,8 +320,12 @@ pub fn open(path: &Path, max_entries: usize) -> Result<(MsiSource, Vec<Item>), F
                 let shown = join(&source_dir, &source_name);
                 match at.metadata() {
                     Ok(meta) if meta.is_file() && meta.len() == size => Place::Loose(at),
-                    Ok(meta) if meta.is_file() => Place::Missing(Failure::Unreadable(format!("the file it's installed from, next to the package (“{shown}”), isn't the size the package says"))),
-                    _ => Place::Missing(Failure::Unreadable(format!("it's installed from a file next to the package (“{shown}”), which isn't there"))),
+                    Ok(meta) if meta.is_file() => Place::Missing(Failure::Unreadable(format!(
+                        "the file it's installed from, next to the package (“{shown}”), isn't the size the package says"
+                    ))),
+                    _ => Place::Missing(Failure::Unreadable(format!(
+                        "it's installed from a file next to the package (“{shown}”), which isn't there"
+                    ))),
                 }
             }
         };
@@ -274,7 +338,13 @@ pub fn open(path: &Path, max_entries: usize) -> Result<(MsiSource, Vec<Item>), F
         if problem.is_some() {
             attrs |= UNREADABLE;
         }
-        items.push(Item { path: join(&path_of(dir, &dirs, true, |d| d.target.as_ref()), &long), dir: false, size, modified, attrs });
+        items.push(Item {
+            path: join(&path_of(dir, &dirs, true, |d| d.target.as_ref()), &long),
+            dir: false,
+            size,
+            modified,
+            attrs,
+        });
         places.push(place);
     }
     Ok((MsiSource { places, cabinets }, items))
@@ -292,7 +362,8 @@ impl MsiSource {
     }
 
     pub fn cost(&self, item: ItemIndex, size: u64) -> u64 {
-        self.in_cabinet(item).map_or(size, |(_, f)| f.offset.saturating_add(size))
+        self.in_cabinet(item)
+            .map_or(size, |(_, f)| f.offset.saturating_add(size))
     }
 
     /// A cabinet's folder is a solid block; a loose file is in none.
@@ -304,7 +375,9 @@ impl MsiSource {
     }
 
     pub fn ratio(&self, item: ItemIndex) -> u64 {
-        self.in_cabinet(item).and_then(|(c, f)| c.cabinet.folders.get(f.folder)).map_or(1, |f| f.unpacked / f.packed.max(1))
+        self.in_cabinet(item)
+            .and_then(|(c, f)| c.cabinet.folders.get(f.folder))
+            .map_or(1, |f| f.unpacked / f.packed.max(1))
     }
 
     pub fn problem(&self, item: ItemIndex) -> Option<Failure> {
@@ -316,7 +389,13 @@ impl MsiSource {
     }
 
     /// Loose files as they are; the rest a cabinet folder at a time, each read once from its start.
-    pub fn read_each(&self, package: &Path, items: &[ItemIndex], each: &mut dyn FnMut(ItemIndex, &mut dyn Read) -> bool, skipped: &mut dyn FnMut(u64) -> bool) -> Vec<(ItemIndex, Failure)> {
+    pub fn read_each(
+        &self,
+        package: &Path,
+        items: &[ItemIndex],
+        each: &mut dyn FnMut(ItemIndex, &mut dyn Read) -> bool,
+        skipped: &mut dyn FnMut(u64) -> bool,
+    ) -> Vec<(ItemIndex, Failure)> {
         let mut failed = Vec::new();
         let mut by_folder: BTreeMap<(usize, usize), Wanted> = BTreeMap::new();
         let mut stopped = false;
@@ -336,7 +415,10 @@ impl MsiSource {
                     if f.item.size == 0 {
                         stopped = !each(item, &mut io::empty());
                     } else {
-                        by_folder.entry((cabinet, f.folder)).or_default().push((f.offset, f.item.size, item));
+                        by_folder
+                            .entry((cabinet, f.folder))
+                            .or_default()
+                            .push((f.offset, f.item.size, item));
                     }
                 }
                 _ => failed.push((item, Failure::NotFound)),
@@ -348,15 +430,32 @@ impl MsiSource {
                 let cab = &self.cabinets[cabinet];
                 let at = cab.cabinet.data_at(folder);
                 let served = match &cab.origin {
-                    Origin::File(path) => File::open(path).and_then(|mut f| f.seek(SeekFrom::Start(at)).map(|_| f)).map(|f| {
-                        let mut reader = Fused::new(FolderReader::new(BufReader::with_capacity(256 << 10, f), &cab.cabinet, folder));
-                        stream::serve_in_order(&mut reader, &wanted, false, each, skipped, &mut failed)
-                    }),
+                    Origin::File(path) => File::open(path)
+                        .and_then(|mut f| f.seek(SeekFrom::Start(at)).map(|_| f))
+                        .map(|f| {
+                            let mut reader = Fused::new(FolderReader::new(
+                                BufReader::with_capacity(256 << 10, f),
+                                &cab.cabinet,
+                                folder,
+                            ));
+                            stream::serve_in_order(&mut reader, &wanted, false, each, skipped, &mut failed)
+                        }),
                     Origin::Stream(name) => msi::open(package).and_then(|mut p| {
                         let mut s = p.read_stream(name)?;
                         s.seek(SeekFrom::Start(at))?;
-                        let mut reader = Fused::new(FolderReader::new(BufReader::with_capacity(256 << 10, s), &cab.cabinet, folder));
-                        Ok(stream::serve_in_order(&mut reader, &wanted, false, each, skipped, &mut failed))
+                        let mut reader = Fused::new(FolderReader::new(
+                            BufReader::with_capacity(256 << 10, s),
+                            &cab.cabinet,
+                            folder,
+                        ));
+                        Ok(stream::serve_in_order(
+                            &mut reader,
+                            &wanted,
+                            false,
+                            each,
+                            skipped,
+                            &mut failed,
+                        ))
                     }),
                 };
                 match served {
@@ -390,7 +489,11 @@ mod tests {
 
     #[test]
     fn walks_folders_up_to_the_top_or_a_standard_one() {
-        let dir = |parent: Option<&str>, target: Option<&str>| Dir { parent: parent.map(str::to_string), target: target.map(str::to_string), source: target.map(str::to_string) };
+        let dir = |parent: Option<&str>, target: Option<&str>| Dir {
+            parent: parent.map(str::to_string),
+            target: target.map(str::to_string),
+            source: target.map(str::to_string),
+        };
         let dirs: HashMap<String, Dir> = [
             ("TARGETDIR", dir(None, Some("SourceDir"))),
             ("ProgramFilesFolder", dir(Some("TARGETDIR"), Some("PFiles"))),
@@ -406,9 +509,17 @@ mod tests {
         .collect();
         let target = |k: &str| path_of(k, &dirs, true, |d| d.target.as_ref());
         assert_eq!(target("BIN"), "Program Files (x86)\\Contoso\\bin");
-        assert_eq!(target("SAME"), "Program Files (x86)\\Contoso\\bin", "\".\" is its parent");
+        assert_eq!(
+            target("SAME"),
+            "Program Files (x86)\\Contoso\\bin",
+            "\".\" is its parent"
+        );
         assert_eq!(target("TARGETDIR"), "");
-        assert_eq!(path_of("BIN", &dirs, false, |d| d.source.as_ref()), "PFiles\\Contoso\\bin", "the source tree keeps the package's own names");
+        assert_eq!(
+            path_of("BIN", &dirs, false, |d| d.source.as_ref()),
+            "PFiles\\Contoso\\bin",
+            "the source tree keeps the package's own names"
+        );
         assert_eq!(target("LOOP1"), "b\\a", "a loop stops where it comes back");
         assert_eq!(target("ORPHAN"), "orphan");
     }

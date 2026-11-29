@@ -12,11 +12,11 @@
 
 use crate::actions::{self, Job, Output, Progress, Report};
 use crate::fsx::blocking;
+use crate::host::Window;
+use crate::host::ipc::Channel;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
-use crate::host::ipc::Channel;
-use crate::host::Window;
 
 static STOP: AtomicBool = AtomicBool::new(false);
 
@@ -87,17 +87,29 @@ impl Target {
 
     /// A text format: its pictures go into a folder beside it.
     fn text(self) -> bool {
-        matches!(self, Target::Markdown | Target::Latex | Target::Rst | Target::Org | Target::Typst | Target::Text)
+        matches!(
+            self,
+            Target::Markdown | Target::Latex | Target::Rst | Target::Org | Target::Typst | Target::Text
+        )
     }
 
     /// A format that reads right to left when its document does.
     fn directed(self) -> bool {
-        matches!(self, Target::Pdf | Target::Docx | Target::Odt | Target::Html | Target::Epub | Target::Pptx)
+        matches!(
+            self,
+            Target::Pdf | Target::Docx | Target::Odt | Target::Html | Target::Epub | Target::Pptx
+        )
     }
 }
 
 /// Converts `files` into `target`, three at a time.
-pub async fn doc_convert(window: Window, files: Vec<String>, target: Target, output: Output, on_progress: Channel<Progress>) -> Result<Report, String> {
+pub async fn doc_convert(
+    window: Window,
+    files: Vec<String>,
+    target: Target,
+    output: Output,
+    on_progress: Channel<Progress>,
+) -> Result<Report, String> {
     let owner = crate::shell::owner(&window);
     STOP.store(false, Ordering::SeqCst);
     blocking(move || {
@@ -105,11 +117,24 @@ pub async fn doc_convert(window: Window, files: Vec<String>, target: Target, out
         if target == Target::Pdf {
             crate::tools::command("typst")?;
         }
-        let jobs: Vec<Job> = files.iter().filter(|f| reader(Path::new(f)).is_some()).map(Job::one).collect();
+        let jobs: Vec<Job> = files
+            .iter()
+            .filter(|f| reader(Path::new(f)).is_some())
+            .map(Job::one)
+            .collect();
         if jobs.is_empty() {
             return Err("None of them is a document pandoc reads".into());
         }
-        actions::run(owner, "convert-doc", &jobs, &output, 3, &STOP, &|p| drop(on_progress.send(p)), |job, part, work| convert(&job.inputs[0], target, part, work))
+        actions::run(
+            owner,
+            "convert-doc",
+            &jobs,
+            &output,
+            3,
+            &STOP,
+            &|p| drop(on_progress.send(p)),
+            |job, part, work| convert(&job.inputs[0], target, part, work),
+        )
     })
     .await
 }
@@ -118,7 +143,10 @@ pub async fn doc_convert(window: Window, files: Vec<String>, target: Target, out
 fn convert(file: &Path, target: Target, part: &(dyn Fn(f32) + Sync), work: &Path) -> Result<Vec<PathBuf>, String> {
     let from = reader(file).ok_or("pandoc doesn't read this kind of file")?;
     let (writer, ext) = target.writer();
-    let own_ext = file.extension().map(|e| e.to_string_lossy().to_ascii_lowercase()).unwrap_or_default();
+    let own_ext = file
+        .extension()
+        .map(|e| e.to_string_lossy().to_ascii_lowercase())
+        .unwrap_or_default();
     if own_ext == ext || (from == "markdown" && target == Target::Markdown) {
         return Err(format!("It's already a .{own_ext} file"));
     }
@@ -128,8 +156,15 @@ fn convert(file: &Path, target: Target, part: &(dyn Fn(f32) + Sync), work: &Path
         compile_typst(file, file.parent().unwrap_or(Path::new(".")), &out)?;
         return Ok(vec![out]);
     }
-    let stem = file.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_else(|| "document".into());
-    let language = if target.directed() { right_to_left(file, from, work) } else { None };
+    let stem = file
+        .file_stem()
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_else(|| "document".into());
+    let language = if target.directed() {
+        right_to_left(file, from, work)
+    } else {
+        None
+    };
     part(0.2);
     let mut pandoc = pandoc(file, from, work)?;
     pandoc.args(["-t", writer]);
@@ -209,7 +244,11 @@ fn direction_of(text: &str) -> Option<&'static str> {
     let (mut arabic, mut hebrew, mut latin) = (0usize, 0usize, 0usize);
     for c in text.chars() {
         match c {
-            '\u{0600}'..='\u{06FF}' | '\u{0750}'..='\u{077F}' | '\u{08A0}'..='\u{08FF}' | '\u{FB50}'..='\u{FDFF}' | '\u{FE70}'..='\u{FEFF}' => arabic += 1,
+            '\u{0600}'..='\u{06FF}'
+            | '\u{0750}'..='\u{077F}'
+            | '\u{08A0}'..='\u{08FF}'
+            | '\u{FB50}'..='\u{FDFF}'
+            | '\u{FE70}'..='\u{FEFF}' => arabic += 1,
             '\u{0590}'..='\u{05FF}' => hebrew += 1,
             c if c.is_ascii_alphabetic() => latin += 1,
             _ => {}
@@ -266,13 +305,29 @@ mod tests {
         crate::tools::set_dir(PathBuf::from(std::env::var("TOOLS_DIR").expect("TOOLS_DIR")));
         let samples = PathBuf::from(std::env::var("SAMPLES").expect("SAMPLES"));
         let mut failed = Vec::new();
-        for file in fs::read_dir(&samples).unwrap().flatten().map(|e| e.path()).filter(|p| p.is_file() && reader(p).is_some()) {
+        for file in fs::read_dir(&samples)
+            .unwrap()
+            .flatten()
+            .map(|e| e.path())
+            .filter(|p| p.is_file() && reader(p).is_some())
+        {
             for target in [Target::Pdf, Target::Docx, Target::Markdown, Target::Html, Target::Epub] {
-                let work = std::env::temp_dir().join(format!("glint-doc-{}", std::process::id())).join(format!("{target:?}"));
+                let work = std::env::temp_dir()
+                    .join(format!("glint-doc-{}", std::process::id()))
+                    .join(format!("{target:?}"));
                 let _ = fs::remove_dir_all(&work);
                 fs::create_dir_all(&work).unwrap();
                 match convert(&file, target, &|_| {}, &work) {
-                    Ok(made) => println!("{} → {target:?}: {:?}", file.display(), made.iter().map(|m| (m.file_name().unwrap().to_owned(), fs::metadata(m).map_or(0, |x| x.len()))).collect::<Vec<_>>()),
+                    Ok(made) => println!(
+                        "{} → {target:?}: {:?}",
+                        file.display(),
+                        made.iter()
+                            .map(|m| (
+                                m.file_name().unwrap().to_owned(),
+                                fs::metadata(m).map_or(0, |x| x.len())
+                            ))
+                            .collect::<Vec<_>>()
+                    ),
                     Err(why) if why.starts_with("It's already") => {}
                     Err(why) => failed.push(format!("{} → {target:?}: {why}", file.display())),
                 }

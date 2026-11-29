@@ -9,9 +9,8 @@
 
 use crate::components::settings::{Backend as _, CoreBackend, Fut as SettingsFut, IndexInfo};
 use crate::explorer::{
-    self, ActionFailure, ActionNotice, ArchiveFailure, ArchiveNotice, Ask, BusyEvent, Doing, Failing,
-    FindNotice, OpNotice, OtherPane, PinState, QueueKind, SkippedVerb, Subject, UndoId,
-    Working,
+    self, ActionFailure, ActionNotice, ArchiveFailure, ArchiveNotice, Ask, BusyEvent, Doing, Failing, FindNotice,
+    OpNotice, OtherPane, PinState, QueueKind, SkippedVerb, Subject, UndoId, Working,
 };
 use crate::kit::prelude::*;
 use crate::platform::window_state::{self, ProgressState};
@@ -75,7 +74,7 @@ pub fn show(notice: &OpNotice, window: &mut Window, cx: &mut App) {
                 *undo,
                 window,
                 cx,
-            )
+            );
         }
         OpNotice::Moved { count, dest, undo } => {
             let message = t!("Moved {what} to “{dest}”", what = items(*count), dest = name_of(dest));

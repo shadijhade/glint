@@ -357,19 +357,21 @@ impl Render for Clouds {
                 widgets::setting_row(
                     t!("Its configuration is encrypted"),
                     Some(t!("Its password unlocks it until Glint closes")),
-                    vec![row_start()
-                        .gap(space(1.5))
-                        .child(
-                            div()
-                                .w(space(40.))
-                                .child(Input::new(&self.password).aria_label(t!("rclone's configuration password"))),
-                        )
-                        .child(
-                            widgets::button("clouds-unlock", t!("Unlock"), Some(IconName::LockOpen))
-                                .disabled(!has_password)
-                                .on_click(cx.listener(|this, _, window, cx| this.unlock(window, cx))),
-                        )
-                        .into_any_element()],
+                    vec![
+                        row_start()
+                            .gap(space(1.5))
+                            .child(
+                                div().w(space(40.)).child(
+                                    Input::new(&self.password).aria_label(t!("rclone's configuration password")),
+                                ),
+                            )
+                            .child(
+                                widgets::button("clouds-unlock", t!("Unlock"), Some(IconName::LockOpen))
+                                    .disabled(!has_password)
+                                    .on_click(cx.listener(|this, _, window, cx| this.unlock(window, cx))),
+                            )
+                            .into_any_element(),
+                    ],
                     &t,
                 )
                 .into_any_element(),

@@ -35,15 +35,14 @@ use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 use std::sync::mpsc::channel;
 use std::sync::{Mutex, Once};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
-use windows::core::{implement, w, ComObject, Interface, Result as WinResult, GUID, HSTRING, PCWSTR, PWSTR};
 use windows::Win32::Foundation::{
     COLORREF, HWND, LPARAM, LRESULT, POINT, RECT, RPC_E_CALL_CANCELED, RPC_E_DISCONNECTED, S_FALSE, WPARAM,
 };
 use windows::Win32::Graphics::Gdi::{ClientToScreen, CreateSolidBrush, DeleteObject, FillRect, HDC};
 use windows::Win32::Storage::FileSystem::FILE_ATTRIBUTE_NORMAL;
 use windows::Win32::System::Com::{
-    CoCancelCall, CoCreateInstance, CoEnableCallCancellation, CoInitializeEx, IBindCtx, IStream, CLSCTX_LOCAL_SERVER,
-    COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, COINIT_MULTITHREADED, STGM_READ, STGM_SHARE_DENY_NONE,
+    CLSCTX_LOCAL_SERVER, COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, COINIT_MULTITHREADED, CoCancelCall,
+    CoCreateInstance, CoEnableCallCancellation, CoInitializeEx, IBindCtx, IStream, STGM_READ, STGM_SHARE_DENY_NONE,
 };
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::Ole::IObjectWithSite;
@@ -52,18 +51,19 @@ use windows::Win32::UI::HiDpi::GetDpiForWindow;
 use windows::Win32::UI::Input::KeyboardAndMouse::SetFocus;
 use windows::Win32::UI::Shell::PropertiesSystem::{IInitializeWithFile, IInitializeWithStream};
 use windows::Win32::UI::Shell::{
-    AssocQueryStringW, DefSubclassProc, IInitializeWithItem, IPreviewHandler, IPreviewHandlerFrame,
-    IPreviewHandlerFrame_Impl, IPreviewHandlerVisuals, IShellItem, IsUserAnAdmin, RemoveWindowSubclass,
-    SHCreateItemFromParsingName, SHCreateStreamOnFileEx, SetWindowSubclass, ASSOCF_NONE, ASSOCSTR_SHELLEXTENSION,
-    PREVIEWHANDLERFRAMEINFO,
+    ASSOCF_NONE, ASSOCSTR_SHELLEXTENSION, AssocQueryStringW, DefSubclassProc, IInitializeWithItem, IPreviewHandler,
+    IPreviewHandlerFrame, IPreviewHandlerFrame_Impl, IPreviewHandlerVisuals, IShellItem, IsUserAnAdmin,
+    PREVIEWHANDLERFRAMEINFO, RemoveWindowSubclass, SHCreateItemFromParsingName, SHCreateStreamOnFileEx,
+    SetWindowSubclass,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DefWindowProcW, DestroyWindow, GetClientRect, GetWindowLongPtrW, IsIconic, IsWindow,
-    IsWindowVisible, LoadCursorW, RegisterClassW, SetWindowLongPtrW, SetWindowPos, ShowWindow, GWLP_USERDATA,
-    IDC_ARROW, MA_NOACTIVATE, SWP_NOACTIVATE, SWP_NOSIZE, SWP_NOZORDER, SWP_SHOWWINDOW, SW_HIDE, WM_DPICHANGED,
+    CreateWindowExW, DefWindowProcW, DestroyWindow, GWLP_USERDATA, GetClientRect, GetWindowLongPtrW, IDC_ARROW,
+    IsIconic, IsWindow, IsWindowVisible, LoadCursorW, MA_NOACTIVATE, RegisterClassW, SW_HIDE, SWP_NOACTIVATE,
+    SWP_NOSIZE, SWP_NOZORDER, SWP_SHOWWINDOW, SetWindowLongPtrW, SetWindowPos, ShowWindow, WM_DPICHANGED,
     WM_ERASEBKGND, WM_MOUSEACTIVATE, WM_MOVE, WM_NCDESTROY, WM_SHOWWINDOW, WM_SIZE, WM_WINDOWPOSCHANGED, WNDCLASSW,
     WS_CLIPCHILDREN, WS_CLIPSIBLINGS, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_POPUP,
 };
+use windows::core::{ComObject, GUID, HSTRING, Interface, PCWSTR, PWSTR, Result as WinResult, implement, w};
 
 /// The shellex key a file type's preview handler is registered under (IPreviewHandler's IID).
 const PREVIEW_HANDLER: &str = "{8895b1c6-b41f-4c1c-a562-0d564250836f}";
@@ -963,8 +963,8 @@ unsafe fn preview(clsid: &GUID, path: &str, host: HWND, inside: RECT, dark: bool
 mod tests {
     use super::*;
     use windows::Win32::UI::WindowsAndMessaging::{
-        DispatchMessageW, GetWindowRect, PeekMessageW, SetWindowPos as MoveWindow, TranslateMessage, MSG, PM_REMOVE,
-        SWP_NOACTIVATE as NOACTIVATE, SWP_NOZORDER as NOZORDER, WS_OVERLAPPEDWINDOW, WS_VISIBLE,
+        DispatchMessageW, GetWindowRect, MSG, PM_REMOVE, PeekMessageW, SWP_NOACTIVATE as NOACTIVATE,
+        SWP_NOZORDER as NOZORDER, SetWindowPos as MoveWindow, TranslateMessage, WS_OVERLAPPEDWINDOW, WS_VISIBLE,
     };
 
     /// Runs the messages queued for this thread, as GPUI's loop would.

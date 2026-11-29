@@ -13,7 +13,7 @@ use crate::kit::prelude::*;
 use crate::{core_bridge, i18n, state, t, theme};
 use glint_core::marks::LastImport;
 use glint_model::format::{format_count, format_date};
-use glint_model::marks::{default_labels, label_of, Label, MAX_LABELS};
+use glint_model::marks::{Label, MAX_LABELS, default_labels, label_of};
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -80,8 +80,15 @@ pub fn rename(labels: &[Label], at: usize, name: &str) -> Result<Vec<Label>, Sha
     if name.chars().count() > MAX_NAME || name.contains(['\n', '\r']) {
         return Err(t!("A label's name is one line of 64 characters at most"));
     }
-    let Some(old) = labels.get(at) else { return Ok(labels.to_vec()) };
-    let others: Vec<Label> = labels.iter().enumerate().filter(|(i, _)| *i != at).map(|(_, l)| l.clone()).collect();
+    let Some(old) = labels.get(at) else {
+        return Ok(labels.to_vec());
+    };
+    let others: Vec<Label> = labels
+        .iter()
+        .enumerate()
+        .filter(|(i, _)| *i != at)
+        .map(|(_, l)| l.clone())
+        .collect();
     if label_of(&others, name).is_some() {
         return Err(t!("Another label is or was called that"));
     }
@@ -131,7 +138,11 @@ pub fn add(labels: &[Label]) -> Result<Vec<Label>, SharedString> {
         .find(|c| !labels.iter().any(|l| l.color == *c))
         .unwrap_or(PALETTE[labels.len() % PALETTE.len()]);
     let mut next = labels.to_vec();
-    next.push(Label { name, color, was: Vec::new() });
+    next.push(Label {
+        name,
+        color,
+        was: Vec::new(),
+    });
     Ok(next)
 }
 
@@ -176,8 +187,14 @@ impl Source for CoreSource {
 
     fn take_back(&self, journal: String) -> Fut<Vec<String>> {
         Box::pin(async move {
-            let outcomes = core_bridge::run(glint_core::marks::import_take_back(journal)).await.and_then(|r| r)?;
-            Ok(outcomes.into_iter().filter(|o| o.after.is_ok()).map(|o| o.path).collect())
+            let outcomes = core_bridge::run(glint_core::marks::import_take_back(journal))
+                .await
+                .and_then(|r| r)?;
+            Ok(outcomes
+                .into_iter()
+                .filter(|o| o.after.is_ok())
+                .map(|o| o.path)
+                .collect())
         })
     }
 }
@@ -193,7 +210,8 @@ pub fn set_source(cx: &mut App, source: Arc<dyn Source>) {
 }
 
 fn source(cx: &App) -> Arc<dyn Source> {
-    cx.try_global::<Sourced>().map_or_else(|| Arc::new(CoreSource) as Arc<dyn Source>, |s| s.0.clone())
+    cx.try_global::<Sourced>()
+        .map_or_else(|| Arc::new(CoreSource) as Arc<dyn Source>, |s| s.0.clone())
 }
 
 // ---- The two sections --------------------------------------------------------------------------------------
@@ -304,7 +322,9 @@ impl LabelRows {
 
     /// The name typed in a box becomes the label's name, or its refusal shows under it.
     fn commit(&mut self, input: EntityId, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(at) = self.boxes.iter().position(|(b, _, _)| b.entity_id() == input) else { return };
+        let Some(at) = self.boxes.iter().position(|(b, _, _)| b.entity_id() == input) else {
+            return;
+        };
         let before = state::settings(cx).labels.clone();
         let typed = self.boxes[at].0.read(cx).value().to_string();
         if before.get(at).is_none_or(|l| l.name == typed) {
@@ -315,9 +335,10 @@ impl LabelRows {
                 self.error = None;
                 // What was typed is the name now: the box stays (and keeps the keyboard).
                 if let (Some(label), Some(slot)) = (after.get(at), self.boxes.get_mut(at))
-                    && label.name == typed {
-                        slot.2 = typed;
-                    }
+                    && label.name == typed
+                {
+                    slot.2 = typed;
+                }
                 if after != before {
                     apply(window, cx, before, after);
                 }
@@ -330,14 +351,19 @@ impl LabelRows {
     /// Escape in a box puts its name back, and closes the colors when they are open. True when it did something.
     fn escape(&mut self, at: usize, window: &mut Window, cx: &mut Context<Self>) -> bool {
         let name = state::settings(cx).labels.get(at).map(|l| l.name.clone());
-        let typing = self.boxes.get(at).map(|(b, _, _)| b.clone()).filter(|b| b.read(cx).focus_handle(cx).is_focused(window));
+        let typing = self
+            .boxes
+            .get(at)
+            .map(|(b, _, _)| b.clone())
+            .filter(|b| b.read(cx).focus_handle(cx).is_focused(window));
         let mut did = false;
         if let (Some(input), Some(name)) = (typing, name)
-            && (input.read(cx).value().as_ref() != name.as_str() || self.error.is_some()) {
-                input.update(cx, |input, cx| input.set_value(name, window, cx));
-                self.error = None;
-                did = true;
-            }
+            && (input.read(cx).value().as_ref() != name.as_str() || self.error.is_some())
+        {
+            input.update(cx, |input, cx| input.set_value(name, window, cx));
+            self.error = None;
+            did = true;
+        }
         if self.picking.take().is_some() {
             did = true;
         }
@@ -534,7 +560,12 @@ impl MarksRows {
             (Some(last), _) => {
                 let source = glint_model::paths::base_name(&last.source).to_string();
                 let when = format_date(last.at, None, i18n::language());
-                Some(t!("{n} from {name}, {when}", n = format_count(last.items as usize), name = source, when = when))
+                Some(t!(
+                    "{n} from {name}, {when}",
+                    n = format_count(last.items as usize),
+                    name = source,
+                    when = when
+                ))
             }
             (None, true) => Some(t!("Nothing was imported in the last 30 days")),
             (None, false) => None,
@@ -542,7 +573,11 @@ impl MarksRows {
     }
 
     fn new(cx: &mut Context<Self>) -> Self {
-        let this = Self { last: None, known: false, busy: false };
+        let this = Self {
+            last: None,
+            known: false,
+            busy: false,
+        };
         this.ask(cx);
         this
     }
@@ -563,7 +598,9 @@ impl MarksRows {
     }
 
     fn take_back(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(last) = self.last.clone().filter(|_| !self.busy) else { return };
+        let Some(last) = self.last.clone().filter(|_| !self.busy) else {
+            return;
+        };
         self.busy = true;
         let labels = last.labels.zip(last.made);
         let done = source(cx).take_back(last.journal);
@@ -609,14 +646,21 @@ impl Render for MarksRows {
             widgets::switch_row(
                 "follow-xyplorer",
                 t!("Keep following XYplorer"),
-                Some(t!("When its tag.dat changes, what is new in it comes in as Glint starts or comes to the front")),
+                Some(t!(
+                    "When its tag.dat changes, what is new in it comes in as Glint starts or comes to the front"
+                )),
                 follow,
                 false,
                 |on, _, cx| state::update(cx, |s| s.follow_xyplorer = on),
                 &t,
             )
             .into_any_element(),
-            widgets::setting_row(t!("Take back the last import"), said, vec![button.into_any_element()], &t),
+            widgets::setting_row(
+                t!("Take back the last import"),
+                said,
+                vec![button.into_any_element()],
+                &t,
+            ),
         ];
         widgets::section("marks", t!("Marks"), None, rows, &t)
     }
@@ -634,7 +678,10 @@ mod tests {
     fn renaming_red_to_important_remembers_red_and_going_back_forgets_it() {
         let seven = default_labels();
         let renamed = rename(&seven, 0, "Important").unwrap();
-        assert_eq!((renamed[0].name.as_str(), renamed[0].was.clone()), ("Important", vec!["Red".to_string()]));
+        assert_eq!(
+            (renamed[0].name.as_str(), renamed[0].was.clone()),
+            ("Important", vec!["Red".to_string()])
+        );
         let back = rename(&renamed, 0, "Red").unwrap();
         assert_eq!((back[0].name.as_str(), back[0].was.is_empty()), ("Red", true));
         // Only the case: still the one label, and nothing to remember.
@@ -664,7 +711,11 @@ mod tests {
     #[test]
     fn a_ninth_label_has_a_name_and_a_color_no_other_has_and_the_33rd_is_refused() {
         let mut labels = default_labels();
-        labels.push(Label { name: "Eighth".into(), color: PALETTE[7], was: Vec::new() });
+        labels.push(Label {
+            name: "Eighth".into(),
+            color: PALETTE[7],
+            was: Vec::new(),
+        });
         let nine = add(&labels).unwrap();
         assert_eq!(nine[8].name, "New label");
         assert!(labels.iter().all(|l| l.color != nine[8].color));
@@ -685,7 +736,10 @@ mod tests {
         assert_eq!(move_by(&seven, 6, 1), seven);
         assert_eq!(move_by(&seven, 99, 1), seven);
         assert_eq!(names(&move_by(&seven, 0, 1))[..2], ["Orange", "Red"]);
-        assert_eq!(names(&remove(&seven, 2)), ["Red", "Orange", "Green", "Blue", "Purple", "Gray"]);
+        assert_eq!(
+            names(&remove(&seven, 2)),
+            ["Red", "Orange", "Green", "Blue", "Purple", "Gray"]
+        );
         assert_eq!(remove(&seven, 9), seven);
         assert_eq!(recolor(&seven, 1, PALETTE[9])[1].color, PALETTE[9]);
         assert_eq!(recolor(&seven, 1, PALETTE[9])[0], seven[0]);

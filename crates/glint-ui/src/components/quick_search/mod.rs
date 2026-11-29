@@ -40,9 +40,9 @@ use glint_model::entries::FileEntry;
 use glint_model::file_types::kind_of;
 use glint_model::format::format_size;
 use glint_model::paths::parent_path;
-use glint_model::plain::{plain_query_with, Plain};
+use glint_model::plain::{Plain, plain_query_with};
 use glint_model::rank::Visit;
-use search::{folder_entry, mark_range, used_folders, words_of, USED_FOLDERS};
+use search::{USED_FOLDERS, folder_entry, mark_range, used_folders, words_of};
 use std::ops::Range;
 use std::rc::Rc;
 use std::time::Duration;
@@ -55,7 +55,7 @@ mod window;
 mod tests;
 
 pub use source::{CoreSource, Found, Fut, Options, Source};
-pub use window::{close, hide, init, is_quick_window, is_shown, prepare, summon, toggle, warm, QuickSearchHub, LABEL};
+pub use window::{LABEL, QuickSearchHub, close, hide, init, is_quick_window, is_shown, prepare, summon, toggle, warm};
 
 /// How long after the last key a search starts when files have to be walked for it (the TypeScript's 120 ms
 /// timer): a walk is worth starting only once the typing rests.

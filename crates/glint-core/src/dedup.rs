@@ -87,7 +87,8 @@ pub async fn clone_duplicates(keep: String, duplicates: Vec<String>) -> Result<H
 /// Whether `path`'s volume clones blocks (ReFS, a Dev Drive): a file's clone shares its space until
 /// either changes.
 pub fn clones_supported(path: &str) -> bool {
-    reflink_copy::check_reflink_support(path, path).is_ok_and(|support| support == reflink_copy::ReflinkSupport::Supported)
+    reflink_copy::check_reflink_support(path, path)
+        .is_ok_and(|support| support == reflink_copy::ReflinkSupport::Supported)
 }
 
 #[derive(Clone, Debug)]
@@ -107,7 +108,7 @@ type CandidateGroups = HashMap<DigestKey, Vec<Candidate>>;
 fn file_identity(file: &File) -> Option<FileId> {
     use std::os::windows::io::AsRawHandle;
     use windows::Win32::Foundation::HANDLE;
-    use windows::Win32::Storage::FileSystem::{GetFileInformationByHandle, BY_HANDLE_FILE_INFORMATION};
+    use windows::Win32::Storage::FileSystem::{BY_HANDLE_FILE_INFORMATION, GetFileInformationByHandle};
 
     let mut info = BY_HANDLE_FILE_INFORMATION::default();
     unsafe {
@@ -150,9 +151,10 @@ fn edge_digest(path: &str, size: u64) -> Option<(Option<FileId>, [u8; 32])> {
     if size > EDGE_BYTES {
         let tail_pos = size.saturating_sub(EDGE_BYTES);
         if file.seek(SeekFrom::Start(tail_pos)).is_ok()
-            && let Ok(tn) = file.read(&mut buf) {
-                hasher.update(&buf[..tn]);
-            }
+            && let Ok(tn) = file.read(&mut buf)
+        {
+            hasher.update(&buf[..tn]);
+        }
     }
     Some((id, *hasher.finalize().as_bytes()))
 }
@@ -207,7 +209,11 @@ pub fn scan_duplicates(root: &str, min_bytes: u64, cancel: &AtomicBool) -> Resul
             };
             if entry.dir {
                 let lower = entry.name.to_ascii_lowercase();
-                if lower != ".git" && lower != "node_modules" && lower != "$recycle.bin" && lower != "system volume information" {
+                if lower != ".git"
+                    && lower != "node_modules"
+                    && lower != "$recycle.bin"
+                    && lower != "system volume information"
+                {
                     queue.push_back(full_path);
                 }
             } else if entry.size >= min_size {
@@ -242,7 +248,11 @@ pub fn scan_duplicates(root: &str, min_bytes: u64, cancel: &AtomicBool) -> Resul
                 .iter()
                 .map(|c| crate::ioring::Ask {
                     path: &c.path,
-                    slices: if c.size > EDGE_BYTES { vec![(0, EDGE_BYTES as u32), (c.size - EDGE_BYTES, EDGE_BYTES as u32)] } else { vec![(0, EDGE_BYTES as u32)] },
+                    slices: if c.size > EDGE_BYTES {
+                        vec![(0, EDGE_BYTES as u32), (c.size - EDGE_BYTES, EDGE_BYTES as u32)]
+                    } else {
+                        vec![(0, EDGE_BYTES as u32)]
+                    },
                 })
                 .collect();
             crate::ioring::read_many(&asks)
@@ -267,10 +277,11 @@ pub fn scan_duplicates(root: &str, min_bytes: u64, cancel: &AtomicBool) -> Resul
             continue;
         };
         if let Some(id) = phys_id
-            && !seen_ids.insert(id) {
-                hardlinks_skipped += 1;
-                continue;
-            }
+            && !seen_ids.insert(id)
+        {
+            hardlinks_skipped += 1;
+            continue;
+        }
         by_edge.entry((cand.size, digest)).or_default().push(cand);
     }
 
@@ -283,7 +294,9 @@ pub fn scan_duplicates(root: &str, min_bytes: u64, cancel: &AtomicBool) -> Resul
 
     // Stage 3: a full BLAKE3 digest of each candidate's content, in parallel (files of 8 KB or less were
     // all hashed in stage 2 already, and hash the same again here).
-    let workers = std::thread::available_parallelism().map(|n| n.get().clamp(2, 8)).unwrap_or(4);
+    let workers = std::thread::available_parallelism()
+        .map(|n| n.get().clamp(2, 8))
+        .unwrap_or(4);
     let work = Arc::new(Mutex::new(edge_matches.into_iter()));
     let by_full: Arc<Mutex<CandidateGroups>> = Arc::new(Mutex::new(HashMap::new()));
 
@@ -291,14 +304,23 @@ pub fn scan_duplicates(root: &str, min_bytes: u64, cancel: &AtomicBool) -> Resul
         for _ in 0..workers {
             let work = Arc::clone(&work);
             let by_full = Arc::clone(&by_full);
-            s.spawn(move || loop {
-                if cancel.load(Ordering::Relaxed) {
-                    break;
+            s.spawn(move || {
+                loop {
+                    if cancel.load(Ordering::Relaxed) {
+                        break;
+                    }
+                    let next = work.lock().unwrap().next();
+                    let Some(cand) = next else { break };
+                    let Some(digest) = full_digest(&cand.path) else {
+                        continue;
+                    };
+                    by_full
+                        .lock()
+                        .unwrap()
+                        .entry((cand.size, digest))
+                        .or_default()
+                        .push(cand);
                 }
-                let next = work.lock().unwrap().next();
-                let Some(cand) = next else { break };
-                let Some(digest) = full_digest(&cand.path) else { continue };
-                by_full.lock().unwrap().entry((cand.size, digest)).or_default().push(cand);
             });
         }
     });
@@ -357,7 +379,9 @@ fn plain_file(path: &str, meta: &fs::Metadata) -> Result<(), String> {
     use std::os::windows::fs::MetadataExt;
     const REPARSE_POINT: u32 = 0x0400;
     if meta.file_attributes() & (REPARSE_POINT | ONLINE_ONLY_ATTRS) != 0 {
-        return Err(format!("“{path}” is a cloud or linked file, which can't be replaced by a hard link"));
+        return Err(format!(
+            "“{path}” is a cloud or linked file, which can't be replaced by a hard link"
+        ));
     }
     Ok(())
 }
@@ -424,11 +448,14 @@ pub fn link_group(keep: &str, duplicates: &[String]) -> Result<HardlinkResult, S
             return Err(format!("“{dup}” changed size; aborting hardlink"));
         }
         if let (Some(k_id), Some(d_id)) = (keep_id, File::open(dup).ok().and_then(|f| file_identity(&f)))
-            && k_id == d_id {
-                continue;
-            }
+            && k_id == d_id
+        {
+            continue;
+        }
         if !same_content(keep, dup)? {
-            return Err(format!("“{dup}” no longer has the same content as “{keep}”, so it was left as it is"));
+            return Err(format!(
+                "“{dup}” no longer has the same content as “{keep}”, so it was left as it is"
+            ));
         }
 
         let dup_path = Path::new(dup);
@@ -452,7 +479,9 @@ pub fn link_group(keep: &str, duplicates: &[String]) -> Result<HardlinkResult, S
             }
             Err(e) => {
                 let _ = fs::rename(&tmp_path, dup_path);
-                return Err(format!("Couldn't create hardlink for “{dup}” (must be on the same NTFS volume): {e}"));
+                return Err(format!(
+                    "Couldn't create hardlink for “{dup}” (must be on the same NTFS volume): {e}"
+                ));
             }
         }
     }
@@ -497,7 +526,9 @@ pub fn clone_group(keep: &str, duplicates: &[String]) -> Result<HardlinkResult, 
             continue;
         }
         if !same_content(keep, dup)? {
-            return Err(format!("“{dup}” no longer has the same content as “{keep}”, so it was left as it is"));
+            return Err(format!(
+                "“{dup}” no longer has the same content as “{keep}”, so it was left as it is"
+            ));
         }
         let clone = Path::new(dup).with_extension(format!("glint-clone-tmp-{}", std::process::id()));
         reflink_copy::reflink(keep, &clone).map_err(|e| format!("Couldn't clone “{keep}” beside “{dup}”: {e}"))?;
@@ -505,7 +536,9 @@ pub fn clone_group(keep: &str, duplicates: &[String]) -> Result<HardlinkResult, 
         let checked = same_content(&clone.to_string_lossy(), dup);
         if !matches!(checked, Ok(true)) {
             let _ = fs::remove_file(&clone);
-            return Err(checked.err().unwrap_or_else(|| format!("The clone of “{keep}” didn't match “{dup}”, so it was left as it is")));
+            return Err(checked
+                .err()
+                .unwrap_or_else(|| format!("The clone of “{keep}” didn't match “{dup}”, so it was left as it is")));
         }
         if let Err(e) = swap_in(&clone, Path::new(dup), &dup_meta) {
             let _ = fs::remove_file(&clone);
@@ -536,10 +569,16 @@ fn make_writable(path: &Path) -> io::Result<()> {
 #[cfg(windows)]
 fn set_attributes(path: &Path, was: &fs::Metadata) -> io::Result<()> {
     use std::os::windows::fs::MetadataExt;
+    use windows::Win32::Storage::FileSystem::{FILE_FLAGS_AND_ATTRIBUTES, SetFileAttributesW};
     use windows::core::HSTRING;
-    use windows::Win32::Storage::FileSystem::{SetFileAttributesW, FILE_FLAGS_AND_ATTRIBUTES};
     const KEPT: u32 = 0x1 | 0x2 | 0x4 | 0x20 | 0x2000;
-    unsafe { SetFileAttributesW(&HSTRING::from(path.as_os_str()), FILE_FLAGS_AND_ATTRIBUTES(was.file_attributes() & KEPT)) }.map_err(io::Error::from)
+    unsafe {
+        SetFileAttributesW(
+            &HSTRING::from(path.as_os_str()),
+            FILE_FLAGS_AND_ATTRIBUTES(was.file_attributes() & KEPT),
+        )
+    }
+    .map_err(io::Error::from)
 }
 
 #[cfg(not(windows))]
@@ -551,7 +590,9 @@ fn set_attributes(path: &Path, was: &fs::Metadata) -> io::Result<()> {
 fn swap_in(replacement: &Path, file: &Path, was: &fs::Metadata) -> io::Result<()> {
     // Writable for its dates to be set, and the file it replaces too, which a rename can't replace otherwise.
     make_writable(replacement)?;
-    let times = fs::FileTimes::new().set_accessed(was.accessed()?).set_modified(was.modified()?);
+    let times = fs::FileTimes::new()
+        .set_accessed(was.accessed()?)
+        .set_modified(was.modified()?);
     #[cfg(windows)]
     let times = std::os::windows::fs::FileTimesExt::set_created(times, was.created()?);
     fs::OpenOptions::new().write(true).open(replacement)?.set_times(times)?;
@@ -667,12 +708,21 @@ mod tests {
         let (file, replacement) = (dir.join("report.txt"), dir.join("report.glint-clone-tmp"));
         fs::write(&file, "the old one").unwrap();
         let old = std::time::SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(1_600_000_000);
-        File::options().write(true).open(&file).unwrap().set_times(fs::FileTimes::new().set_modified(old).set_accessed(old)).unwrap();
+        File::options()
+            .write(true)
+            .open(&file)
+            .unwrap()
+            .set_times(fs::FileTimes::new().set_modified(old).set_accessed(old))
+            .unwrap();
         // Read-only and hidden, which a rename couldn't replace as it is.
         #[cfg(windows)]
         unsafe {
-            use windows::Win32::Storage::FileSystem::{SetFileAttributesW, FILE_FLAGS_AND_ATTRIBUTES};
-            SetFileAttributesW(&windows::core::HSTRING::from(file.as_os_str()), FILE_FLAGS_AND_ATTRIBUTES(0x1 | 0x2)).unwrap();
+            use windows::Win32::Storage::FileSystem::{FILE_FLAGS_AND_ATTRIBUTES, SetFileAttributesW};
+            SetFileAttributesW(
+                &windows::core::HSTRING::from(file.as_os_str()),
+                FILE_FLAGS_AND_ATTRIBUTES(0x1 | 0x2),
+            )
+            .unwrap();
         }
         fs::write(&replacement, "the new one").unwrap();
         let was = fs::metadata(&file).unwrap();
@@ -684,7 +734,10 @@ mod tests {
         assert_eq!(now.modified().unwrap(), old);
         assert!(now.permissions().readonly());
         #[cfg(windows)]
-        assert!(std::os::windows::fs::MetadataExt::file_attributes(&now) & 0x2 != 0, "hidden still");
+        assert!(
+            std::os::windows::fs::MetadataExt::file_attributes(&now) & 0x2 != 0,
+            "hidden still"
+        );
         make_writable(&file).unwrap();
         let _ = fs::remove_dir_all(&dir);
     }

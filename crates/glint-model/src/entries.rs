@@ -8,8 +8,8 @@
 //!
 //! NOTE(port): the TypeScript comparators returned a number; the Rust ones return `Ordering`.
 
-use std::cmp::Ordering;
 use std::cell::RefCell;
+use std::cmp::Ordering;
 use std::collections::HashMap;
 use std::rc::Rc;
 
@@ -20,7 +20,7 @@ use serde::{Deserialize, Serialize};
 use crate::archives::{is_browsed_ext, is_on_request_ext};
 use crate::collate::{compare_base_numeric, sort_key};
 use crate::js::{is_js_space, js_round, js_trim};
-use crate::marks::{shown, Label, Marks, Wanted};
+use crate::marks::{Label, Marks, Wanted, shown};
 use crate::paths::join_path;
 
 /// Windows FILE_ATTRIBUTE_* bits the explorer cares about, and some of Glint's own (Windows doesn't use them).
@@ -692,11 +692,7 @@ fn all_digits(text: &str) -> bool {
 }
 
 fn whole(text: &str) -> Option<f64> {
-    if all_digits(text) {
-        text.parse().ok()
-    } else {
-        None
-    }
+    if all_digits(text) { text.parse().ok() } else { None }
 }
 
 /// "90" or "90s", "5m", "1.5h", "1:30" or "1:02:03", in seconds.
@@ -738,11 +734,7 @@ fn seconds(text: &str) -> Option<f64> {
 
 /// JavaScript's `new Date(year, ...)` reads years 0 to 99 as 1900 to 1999.
 fn js_year(year: i32) -> i32 {
-    if (0..=99).contains(&year) {
-        1900 + year
-    } else {
-        year
-    }
+    if (0..=99).contains(&year) { 1900 + year } else { year }
 }
 
 /// Midnight here, in ms since the epoch, of `month0` (0 to 12, rolling into the next year) and `day` (1 or more,
@@ -1117,38 +1109,34 @@ pub fn matcher_marks<'a, 'f: 'a>(
         let none = Marks::default();
         tests.push(Box::new(move |e| wanted.accepts(marks(e).unwrap_or(&none))));
     }
-    tests.extend(
-        parts
-            .into_iter()
-        .map(|term| -> EntryTest<'a> {
-            if let Some(filter) = filter_test(&term, git, facts, now) {
-                return filter;
+    tests.extend(parts.into_iter().map(|term| -> EntryTest<'a> {
+        if let Some(filter) = filter_test(&term, git, facts, now) {
+            return filter;
+        }
+        if term.contains(['\\', '/']) || term.starts_with("path:") {
+            let clean = path_pattern(&term);
+            if clean.is_empty() {
+                return Box::new(|_| true);
             }
-            if term.contains(['\\', '/']) || term.starts_with("path:") {
-                let clean = path_pattern(&term);
-                if clean.is_empty() {
-                    return Box::new(|_| true);
-                }
-                let slashed = |e: &FileEntry| e.path.to_lowercase().replace('/', "\\");
-                if !clean.contains(['*', '?']) {
-                    return Box::new(move |e| slashed(e).contains(&clean));
-                }
-                let front = if clean.starts_with('*') { "" } else { "*" };
-                let back = if clean.ends_with('*') { "" } else { "*" };
-                return match glob_to_regex(&format!("{front}{clean}{back}")) {
-                    Some(re) => Box::new(move |e| re.is_match(&slashed(e))),
-                    None => Box::new(|_| false),
-                };
+            let slashed = |e: &FileEntry| e.path.to_lowercase().replace('/', "\\");
+            if !clean.contains(['*', '?']) {
+                return Box::new(move |e| slashed(e).contains(&clean));
             }
-            if !term.contains(['*', '?']) {
-                return Box::new(move |e| e.lower.contains(&term));
-            }
-            match glob_to_regex(&term) {
-                Some(re) => Box::new(move |e| re.is_match(&e.lower)),
+            let front = if clean.starts_with('*') { "" } else { "*" };
+            let back = if clean.ends_with('*') { "" } else { "*" };
+            return match glob_to_regex(&format!("{front}{clean}{back}")) {
+                Some(re) => Box::new(move |e| re.is_match(&slashed(e))),
                 None => Box::new(|_| false),
-            }
-        }),
-    );
+            };
+        }
+        if !term.contains(['*', '?']) {
+            return Box::new(move |e| e.lower.contains(&term));
+        }
+        match glob_to_regex(&term) {
+            Some(re) => Box::new(move |e| re.is_match(&e.lower)),
+            None => Box::new(|_| false),
+        }
+    }));
     Some(Box::new(move |e| tests.iter().all(|test| test(e))))
 }
 
@@ -1398,13 +1386,17 @@ mod tests {
         let raws = |n: usize| -> Vec<RawEntry> {
             (0..n)
                 .map(|i| RawEntry {
-                    name: if i % 10 == 0 { format!("Folder {i}") } else { format!("Report_{i}.PDF") },
+                    name: if i % 10 == 0 {
+                        format!("Folder {i}")
+                    } else {
+                        format!("Report_{i}.PDF")
+                    },
                     dir: i % 10 == 0,
                     ..Default::default()
                 })
                 .collect()
         };
-                let (mut old_best, mut new_best) = (f64::MAX, f64::MAX);
+        let (mut old_best, mut new_best) = (f64::MAX, f64::MAX);
         let (mut old_allocs, mut new_allocs) = (0, 0);
         for _ in 0..5 {
             let input = raws(100_000);
@@ -1423,7 +1415,10 @@ mod tests {
                 })
                 .collect();
             old_best = old_best.min(start.elapsed().as_secs_f64() * 1000.0);
-            old_allocs = old.iter().map(|(e, x)| 2 + usize::from(!x.is_empty()) + usize::from(e.origin.is_some())).sum::<usize>();
+            old_allocs = old
+                .iter()
+                .map(|(e, x)| 2 + usize::from(!x.is_empty()) + usize::from(e.origin.is_some()))
+                .sum::<usize>();
             drop(old);
             let input = raws(100_000);
             let start = std::time::Instant::now();
@@ -2064,7 +2059,11 @@ mod tests {
         let of = map.map(reader);
         let test = matcher_marks(query, None, None, of.as_deref(), 0);
         let Some(test) = test else { return vec!["<none>".into()] };
-        files.iter().filter(|f| test(&entry(f))).map(|f| f.to_string()).collect()
+        files
+            .iter()
+            .filter(|f| test(&entry(f)))
+            .map(|f| f.to_string())
+            .collect()
     }
 
     const FILES: [&str; 5] = ["a.txt", "b.txt", "c.txt", "d.txt", "unread.txt"];
@@ -2142,8 +2141,14 @@ mod tests {
             ("6", Some("Red"), &[], None),
         ]);
         let all = ["1", "2", "3", "4", "5", "6", "7"];
-        assert_eq!(order_by(SortKey::Label, false, Some(&m), &all), ["3", "6", "1", "4", "2", "5", "7"]);
-        assert_eq!(order_by(SortKey::Label, true, Some(&m), &all), ["5", "7", "2", "4", "1", "3", "6"]);
+        assert_eq!(
+            order_by(SortKey::Label, false, Some(&m), &all),
+            ["3", "6", "1", "4", "2", "5", "7"]
+        );
+        assert_eq!(
+            order_by(SortKey::Label, true, Some(&m), &all),
+            ["5", "7", "2", "4", "1", "3", "6"]
+        );
     }
 
     #[test]
@@ -2200,9 +2205,22 @@ mod tests {
             size_of: None,
             taken_of: None,
             facts_of: None,
-            marks: Some(MarkReads { of: &of, labels: &labels }),
+            marks: Some(MarkReads {
+                of: &of,
+                labels: &labels,
+            }),
         };
-        let cmp = entry_order_by(Sort { key: SortKey::Label, desc: false }, false, false, reads, entry_itself, by_name);
+        let cmp = entry_order_by(
+            Sort {
+                key: SortKey::Label,
+                desc: false,
+            },
+            false,
+            false,
+            reads,
+            entry_itself,
+            by_name,
+        );
         list.sort_by(&cmp);
         assert_eq!(asked.get(), 1_000, "once a row");
         // And the order is the one the unmemoized sort gave: this PC's labels first, in their order.
@@ -2222,9 +2240,22 @@ mod tests {
             size_of: None,
             taken_of: None,
             facts_of: None,
-            marks: Some(MarkReads { of: &*of, labels: &labels }),
+            marks: Some(MarkReads {
+                of: &*of,
+                labels: &labels,
+            }),
         };
-        let cmp = entry_order_by(Sort { key: SortKey::Label, desc: false }, false, false, reads, entry_itself, by_name);
+        let cmp = entry_order_by(
+            Sort {
+                key: SortKey::Label,
+                desc: false,
+            },
+            false,
+            false,
+            reads,
+            entry_itself,
+            by_name,
+        );
         let start = std::time::Instant::now();
         list.sort_by(&cmp);
         println!("10,000 marked rows by label: {} ms", start.elapsed().as_millis());

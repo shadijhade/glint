@@ -22,7 +22,10 @@ use std::time::{Duration, Instant, SystemTime};
 
 const WORKER_ARG: &str = "--doc-worker";
 /// What the Documents search reads.
-pub const DOCUMENTS: &[&str] = &["pdf", "docx", "docm", "dotx", "dotm", "pptx", "pptm", "ppsx", "potx", "xlsx", "xlsm", "xlsb", "xls", "ods", "odt", "ott", "odp", "epub"];
+pub const DOCUMENTS: &[&str] = &[
+    "pdf", "docx", "docm", "dotx", "dotm", "pptx", "pptm", "ppsx", "potx", "xlsx", "xlsm", "xlsb", "xls", "ods", "odt",
+    "ott", "odp", "epub",
+];
 /// A document bigger than this isn't read.
 const MAX_FILE: u64 = 256 << 20;
 /// A part of a document (an XML file in its zip) bigger than this isn't read.
@@ -64,7 +67,10 @@ pub fn worker() -> Option<i32> {
     for path in stdin.lock().lines().map_while(Result::ok) {
         let answer = match read(path.trim()) {
             Ok(lines) => Answer { lines, error: None },
-            Err(e) => Answer { lines: Vec::new(), error: Some(e) },
+            Err(e) => Answer {
+                lines: Vec::new(),
+                error: Some(e),
+            },
         };
         let mut json = serde_json::to_vec(&answer).unwrap_or_else(|_| b"{}".to_vec());
         json.push(b'\n');
@@ -76,7 +82,11 @@ pub fn worker() -> Option<i32> {
 }
 
 fn extension(path: &str) -> String {
-    Path::new(path).extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase()
+    Path::new(path)
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or("")
+        .to_ascii_lowercase()
 }
 
 /// A document's lines, read as its kind is.
@@ -89,20 +99,35 @@ pub fn read(path: &str) -> Result<Lines, String> {
     }
     let lines = match extension(path).as_str() {
         "pdf" => pdf(path)?,
-        "docx" | "docm" | "dotx" | "dotm" => numbered(paragraphs(&part(path, "word/document.xml")?, &["p"], Some(&["t"]))),
+        "docx" | "docm" | "dotx" | "dotm" => {
+            numbered(paragraphs(&part(path, "word/document.xml")?, &["p"], Some(&["t"])))
+        }
         "pptx" | "pptm" | "ppsx" | "potx" => slides(path)?,
         "odt" | "ott" => numbered(paragraphs(&part(path, "content.xml")?, &["p", "h"], None)),
         "odp" => odf_slides(&part(path, "content.xml")?),
         "xlsx" | "xlsm" | "xlsb" | "xls" | "ods" => sheets(path)?,
         "epub" => epub(path)?,
         // Images too (OCR): the text Windows reads in a picture, a line each.
-        ext if crate::ocr::PICTURES.contains(&ext) => crate::ocr::lines(path)?.into_iter().enumerate().map(|(i, line)| (format!("line {}", i + 1), line)).collect(),
+        ext if crate::ocr::PICTURES.contains(&ext) => crate::ocr::lines(path)?
+            .into_iter()
+            .enumerate()
+            .map(|(i, line)| (format!("line {}", i + 1), line))
+            .collect(),
         // Notes: their lines as they are (each with its number in the file).
         ext if NOTES.contains(&ext) => {
             let mut file = std::fs::File::open(path).map_err(|e| e.to_string())?;
             let mut bytes = Vec::new();
-            (&mut file).take(MAX_TEXT as u64).read_to_end(&mut bytes).map_err(|e| e.to_string())?;
-            crate::textenc::decode(&bytes, true).text.lines().enumerate().filter(|(_, l)| !l.trim().is_empty()).map(|(i, l)| (format!("line {}", i + 1), l.trim().to_string())).collect()
+            (&mut file)
+                .take(MAX_TEXT as u64)
+                .read_to_end(&mut bytes)
+                .map_err(|e| e.to_string())?;
+            crate::textenc::decode(&bytes, true)
+                .text
+                .lines()
+                .enumerate()
+                .filter(|(_, l)| !l.trim().is_empty())
+                .map(|(i, l)| (format!("line {}", i + 1), l.trim().to_string()))
+                .collect()
         }
         other => return Err(format!("not a document Glint reads: .{other}")),
     };
@@ -131,9 +156,10 @@ fn cut(label: String, text: String) -> Vec<(String, String)> {
         }
         // At a space, where there's one near the end.
         if at < rest.len()
-            && let Some(space) = rest[..at].rfind(' ').filter(|&s| s > at / 2) {
-                at = space + 1;
-            }
+            && let Some(space) = rest[..at].rfind(' ').filter(|&s| s > at / 2)
+        {
+            at = space + 1;
+        }
         parts.push((label.clone(), rest[..at].trim().to_string()));
         rest = &rest[at..];
     }
@@ -146,7 +172,12 @@ fn pdf(path: &str) -> Result<Lines, String> {
     Ok(pages
         .iter()
         .enumerate()
-        .flat_map(|(i, page)| page.lines().map(str::trim).filter(|l| !l.is_empty()).map(move |l| (format!("p. {}", i + 1), l.to_string())))
+        .flat_map(|(i, page)| {
+            page.lines()
+                .map(str::trim)
+                .filter(|l| !l.is_empty())
+                .map(move |l| (format!("p. {}", i + 1), l.to_string()))
+        })
         .collect())
 }
 
@@ -168,7 +199,10 @@ fn part(path: &str, member: &str) -> Result<String, String> {
 fn part_in(archive: &mut Zip, member: &str) -> Result<String, String> {
     let mut entry = archive.by_name(member).map_err(|e| format!("{member}: {e}"))?;
     let mut text = String::new();
-    (&mut entry).take(MAX_PART).read_to_string(&mut text).map_err(|e| e.to_string())?;
+    (&mut entry)
+        .take(MAX_PART)
+        .read_to_string(&mut text)
+        .map_err(|e| e.to_string())?;
     Ok(text)
 }
 
@@ -248,7 +282,11 @@ fn paragraphs(xml: &str, paras: &[&str], texts: Option<&[&str]>) -> Vec<String> 
 
 /// Paragraphs labelled by their number ("¶ 12").
 fn numbered(paragraphs: Vec<String>) -> Lines {
-    paragraphs.into_iter().enumerate().map(|(i, p)| (format!("¶ {}", i + 1), p)).collect()
+    paragraphs
+        .into_iter()
+        .enumerate()
+        .map(|(i, p)| (format!("¶ {}", i + 1), p))
+        .collect()
 }
 
 fn slides(path: &str) -> Result<Lines, String> {
@@ -257,14 +295,21 @@ fn slides(path: &str) -> Result<Lines, String> {
         .file_names()
         .filter_map(|name| {
             let name = name.ok()?;
-            name.strip_prefix("ppt/slides/slide")?.strip_suffix(".xml")?.parse().ok()
+            name.strip_prefix("ppt/slides/slide")?
+                .strip_suffix(".xml")?
+                .parse()
+                .ok()
         })
         .collect();
     numbers.sort_unstable();
     let mut lines = Vec::new();
     for n in numbers {
         let xml = part_in(&mut archive, &format!("ppt/slides/slide{n}.xml"))?;
-        lines.extend(paragraphs(&xml, &["p"], Some(&["t"])).into_iter().map(|p| (format!("slide {n}"), p)));
+        lines.extend(
+            paragraphs(&xml, &["p"], Some(&["t"]))
+                .into_iter()
+                .map(|p| (format!("slide {n}"), p)),
+        );
     }
     Ok(lines)
 }
@@ -287,7 +332,11 @@ fn odf_slides(xml: &str) -> Lines {
             Ok(Event::End(e)) if e.local_name().into_inner() == "page" => {
                 if let Some(from) = start.take() {
                     let slice = xml.get(from..reader.buffer_position() as usize).unwrap_or("");
-                    lines.extend(paragraphs(slice, &["p", "h"], None).into_iter().map(|p| (format!("slide {page}"), p)));
+                    lines.extend(
+                        paragraphs(slice, &["p", "h"], None)
+                            .into_iter()
+                            .map(|p| (format!("slide {page}"), p)),
+                    );
                 }
             }
             Ok(Event::Eof) | Err(_) => break,
@@ -306,7 +355,12 @@ fn sheets(path: &str) -> Result<Lines, String> {
             lines.push((label(table.first - 1), table.columns.join("  ")));
         }
         for (i, row) in table.rows.iter().enumerate() {
-            let text = row.iter().map(crate::sheet::Cell::display).filter(|t| !t.is_empty()).collect::<Vec<_>>().join("  ");
+            let text = row
+                .iter()
+                .map(crate::sheet::Cell::display)
+                .filter(|t| !t.is_empty())
+                .collect::<Vec<_>>()
+                .join("  ");
             if !text.is_empty() {
                 lines.push((label(table.first + i as u32), text));
             }
@@ -317,7 +371,11 @@ fn sheets(path: &str) -> Result<Lines, String> {
 
 /// An attribute's value, by its local name.
 fn attribute(e: &quick_xml::events::BytesStart, name: &str) -> Option<String> {
-    e.attributes().flatten().find(|a| a.key.local_name().into_inner() == name).and_then(|a| a.normalized_value(quick_xml::XmlVersion::Implicit1_0).ok()).map(|v| v.into_owned())
+    e.attributes()
+        .flatten()
+        .find(|a| a.key.local_name().into_inner() == name)
+        .and_then(|a| a.normalized_value(quick_xml::XmlVersion::Implicit1_0).ok())
+        .map(|v| v.into_owned())
 }
 
 /// An EPUB's chapters in reading order: the package file META-INF/container.xml names, its manifest
@@ -339,7 +397,10 @@ fn epub(path: &str) -> Result<Lines, String> {
         }
     }
     let package = package.ok_or("no package file named in META-INF/container.xml")?;
-    let base = package.rsplit_once('/').map(|(dir, _)| format!("{dir}/")).unwrap_or_default();
+    let base = package
+        .rsplit_once('/')
+        .map(|(dir, _)| format!("{dir}/"))
+        .unwrap_or_default();
     let opf = part_in(&mut archive, &package)?;
     let (mut manifest, mut spine) = (HashMap::new(), Vec::new());
     let mut reader = quick_xml::Reader::from_str(&opf);
@@ -359,14 +420,37 @@ fn epub(path: &str) -> Result<Lines, String> {
         }
     }
     // A div's own text too (some books have no paragraphs); the paragraphs in it are their own.
-    const BLOCKS: &[&str] = &["p", "div", "h1", "h2", "h3", "h4", "h5", "h6", "li", "dt", "dd", "pre", "td", "th", "figcaption", "caption"];
+    const BLOCKS: &[&str] = &[
+        "p",
+        "div",
+        "h1",
+        "h2",
+        "h3",
+        "h4",
+        "h5",
+        "h6",
+        "li",
+        "dt",
+        "dd",
+        "pre",
+        "td",
+        "th",
+        "figcaption",
+        "caption",
+    ];
     let mut lines = Vec::new();
     for (n, id) in spine.iter().enumerate() {
         let Some(href) = manifest.get(id) else { continue };
         let href = href.split('#').next().unwrap_or(href);
         // Hrefs are URLs: "Chapter%201.xhtml" is "Chapter 1.xhtml" in the zip.
-        let Ok(xhtml) = part_in(&mut archive, &format!("{base}{}", unescape_url(href))) else { continue };
-        lines.extend(paragraphs(&xhtml, BLOCKS, None).into_iter().map(|p| (format!("chapter {}", n + 1), p)));
+        let Ok(xhtml) = part_in(&mut archive, &format!("{base}{}", unescape_url(href))) else {
+            continue;
+        };
+        lines.extend(
+            paragraphs(&xhtml, BLOCKS, None)
+                .into_iter()
+                .map(|p| (format!("chapter {}", n + 1), p)),
+        );
     }
     Ok(lines)
 }
@@ -378,7 +462,11 @@ fn unescape_url(href: &str) -> String {
     let mut i = 0;
     while i < bytes.len() {
         let hex = |b: u8| (b as char).to_digit(16);
-        match (bytes[i], bytes.get(i + 1).copied().and_then(hex), bytes.get(i + 2).copied().and_then(hex)) {
+        match (
+            bytes[i],
+            bytes.get(i + 1).copied().and_then(hex),
+            bytes.get(i + 2).copied().and_then(hex),
+        ) {
             (b'%', Some(hi), Some(lo)) => {
                 out.push((hi * 16 + lo) as u8);
                 i += 3;
@@ -414,10 +502,22 @@ const NOTES: &[&str] = &["txt", "md", "markdown", "rst", "org", "adoc"];
 /// The pattern as ripgrep would take it: smart case unless case-sensitive, a literal unless a regular
 /// expression, whole words when asked.
 pub fn pattern(search: &DocSearch) -> Result<regex::Regex, String> {
-    let body = if search.regex { search.query.clone() } else { regex::escape(&search.query) };
-    let body = if search.whole_word { format!(r"\b(?:{body})\b") } else { body };
+    let body = if search.regex {
+        search.query.clone()
+    } else {
+        regex::escape(&search.query)
+    };
+    let body = if search.whole_word {
+        format!(r"\b(?:{body})\b")
+    } else {
+        body
+    };
     let insensitive = !search.case_sensitive && !search.query.chars().any(char::is_uppercase);
-    regex::RegexBuilder::new(&body).case_insensitive(insensitive).size_limit(16 << 20).build().map_err(|e| e.to_string())
+    regex::RegexBuilder::new(&body)
+        .case_insensitive(insensitive)
+        .size_limit(16 << 20)
+        .build()
+        .map_err(|e| e.to_string())
 }
 
 /// Whether a name matches a pattern with * and ?, ignoring case, as an exclusion does.
@@ -478,14 +578,25 @@ fn cached(key: &Key) -> Option<Arc<Lines>> {
 
 fn remember(key: Key, lines: Arc<Lines>) {
     let mut guard = CACHE.lock().unwrap_or_else(|e| e.into_inner());
-    let cache = guard.get_or_insert_with(|| Cache { texts: HashMap::new(), bytes: 0, clock: 0 });
+    let cache = guard.get_or_insert_with(|| Cache {
+        texts: HashMap::new(),
+        bytes: 0,
+        clock: 0,
+    });
     cache.clock += 1;
     cache.bytes += weight(&lines);
     if let Some((old, _)) = cache.texts.insert(key, (lines, cache.clock)) {
         cache.bytes = cache.bytes.saturating_sub(weight(&old));
     }
     while cache.bytes > CACHE_BUDGET && cache.texts.len() > 1 {
-        let Some(oldest) = cache.texts.iter().min_by_key(|(_, (_, used))| *used).map(|(k, _)| k.clone()) else { break };
+        let Some(oldest) = cache
+            .texts
+            .iter()
+            .min_by_key(|(_, (_, used))| *used)
+            .map(|(k, _)| k.clone())
+        else {
+            break;
+        };
         if let Some((lines, _)) = cache.texts.remove(&oldest) {
             cache.bytes = cache.bytes.saturating_sub(weight(&lines));
         }
@@ -531,9 +642,17 @@ struct Skips {
 
 impl Skips {
     fn of(search: &DocSearch) -> Self {
-        let mut skips = Skips { names: Default::default(), patterns: Vec::new() };
+        let mut skips = Skips {
+            names: Default::default(),
+            patterns: Vec::new(),
+        };
         if !search.everything {
-            for x in search.exclusions.iter().map(|x| x.trim().to_lowercase()).filter(|x| !x.is_empty()) {
+            for x in search
+                .exclusions
+                .iter()
+                .map(|x| x.trim().to_lowercase())
+                .filter(|x| !x.is_empty())
+            {
                 if x.contains(['*', '?']) {
                     skips.patterns.push(x);
                 } else {
@@ -561,7 +680,10 @@ impl Skips {
 fn walk(folder: &Path, search: &DocSearch, run: u64, paths: mpsc::SyncSender<PathBuf>) {
     let skips = Skips::of(search);
     if folder.is_file() {
-        if folder.file_name().is_some_and(|n| is_document(&n.to_string_lossy(), search)) {
+        if folder
+            .file_name()
+            .is_some_and(|n| is_document(&n.to_string_lossy(), search))
+        {
             let _ = paths.send(folder.to_path_buf());
         }
         return;
@@ -582,7 +704,10 @@ fn walk(folder: &Path, search: &DocSearch, run: u64, paths: mpsc::SyncSender<Pat
             if work.1 == 0 {
                 return None;
             }
-            work = changed.wait_timeout(work, Duration::from_millis(100)).unwrap_or_else(|e| e.into_inner()).0;
+            work = changed
+                .wait_timeout(work, Duration::from_millis(100))
+                .unwrap_or_else(|e| e.into_inner())
+                .0;
         }
     };
     std::thread::scope(|scope| {
@@ -686,7 +811,12 @@ impl Reader {
                 }
             }
         });
-        Ok(Reader { _job: job, child, stdin, answers })
+        Ok(Reader {
+            _job: job,
+            child,
+            stdin,
+            answers,
+        })
     }
 
     /// A document's lines, or why not; Err(None) when the worker died on it, took too long or `run`
@@ -694,13 +824,18 @@ impl Reader {
     fn read(&mut self, path: &Path, run: Option<u64>) -> Result<Lines, Option<String>> {
         let mut line = path.to_string_lossy().into_owned();
         line.push('\n');
-        self.stdin.write_all(line.as_bytes()).and_then(|_| self.stdin.flush()).map_err(|_| None)?;
+        self.stdin
+            .write_all(line.as_bytes())
+            .and_then(|_| self.stdin.flush())
+            .map_err(|_| None)?;
         let started = Instant::now();
         loop {
             match self.answers.recv_timeout(Duration::from_millis(100)) {
                 // Only the worker's answers are lines of JSON.
                 Ok(answer) => {
-                    let Ok(answer) = serde_json::from_str::<Answer>(&answer) else { continue };
+                    let Ok(answer) = serde_json::from_str::<Answer>(&answer) else {
+                        continue;
+                    };
                     return match answer.error {
                         Some(e) => Err(Some(e)),
                         None => Ok(answer.lines),
@@ -732,7 +867,11 @@ fn read_all(queue: mpsc::Receiver<PathBuf>, run: u64, found: mpsc::Sender<Docume
     let failed = AtomicUsize::new(0);
     let workers = std::thread::available_parallelism().map_or(2, |n| (n.get() / 2).clamp(1, 4));
     let next = || loop {
-        match queue.lock().unwrap_or_else(|e| e.into_inner()).recv_timeout(Duration::from_millis(100)) {
+        match queue
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .recv_timeout(Duration::from_millis(100))
+        {
             Ok(path) => return Some(path),
             Err(RecvTimeoutError::Timeout) if current(run) => {}
             Err(_) => return None,
@@ -786,7 +925,13 @@ fn read_all(queue: mpsc::Receiver<PathBuf>, run: u64, found: mpsc::Sender<Docume
 
 /// A line of a document that matched: its number, the place in the document as its label ("p. 3"; none for a
 /// plain text file's line, which the window then shows by its number), and the hits, byte ranges of `text`.
-pub(crate) fn text_match(path: &Path, line: usize, label: &str, text: &str, spans: &[(usize, usize)]) -> crate::TextMatch {
+pub(crate) fn text_match(
+    path: &Path,
+    line: usize,
+    label: &str,
+    text: &str,
+    spans: &[(usize, usize)],
+) -> crate::TextMatch {
     crate::TextMatch {
         path: path.to_string_lossy().into_owned(),
         text: Some(format!("{text}\n")),
@@ -799,7 +944,14 @@ pub(crate) fn text_match(path: &Path, line: usize, label: &str, text: &str, span
 /// Runs Documents search `run` (from `begin`): finds the documents under `folder`, reads them, and sends what
 /// matches (`send`, in batches), then how long it took; until all are read, `max` matches came, or another search
 /// started.
-pub fn search(run: u64, folder: &Path, request: &DocSearch, pattern: &regex::Regex, max: usize, send: impl Fn(crate::TextSaid)) {
+pub fn search(
+    run: u64,
+    folder: &Path,
+    request: &DocSearch,
+    pattern: &regex::Regex,
+    max: usize,
+    send: impl Fn(crate::TextSaid),
+) {
     use crate::TextSaid;
     let started = Instant::now();
     let (paths, queue) = mpsc::sync_channel(256);
@@ -838,7 +990,9 @@ pub fn search(run: u64, folder: &Path, request: &DocSearch, pattern: &regex::Reg
     if !batch.is_empty() {
         send(TextSaid::Matches(batch));
     }
-    send(TextSaid::Summary { elapsed_ms: Some(started.elapsed().as_secs_f64() * 1000.) });
+    send(TextSaid::Summary {
+        elapsed_ms: Some(started.elapsed().as_secs_f64() * 1000.),
+    });
 }
 
 #[cfg(test)]
@@ -865,53 +1019,148 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let read = |name: &str| read(dir.join(name).to_str().unwrap());
 
-        zip(&dir.join("a.docx"), &[("word/document.xml", r#"<w:document xmlns:w="w"><w:body><w:p><w:r><w:t>Hello</w:t></w:r><w:r><w:tab/><w:t xml:space="preserve"> brave &amp; </w:t></w:r><w:r><w:t>new world</w:t></w:r></w:p><w:p/><w:tbl><w:tr><w:tc><w:p><w:r><w:t>In a table</w:t></w:r></w:p></w:tc></w:tr></w:tbl></w:body></w:document>"#)]);
-        assert_eq!(read("a.docx").unwrap(), pairs(&[("¶ 1", "Hello brave & new world"), ("¶ 2", "In a table")]));
+        zip(
+            &dir.join("a.docx"),
+            &[(
+                "word/document.xml",
+                r#"<w:document xmlns:w="w"><w:body><w:p><w:r><w:t>Hello</w:t></w:r><w:r><w:tab/><w:t xml:space="preserve"> brave &amp; </w:t></w:r><w:r><w:t>new world</w:t></w:r></w:p><w:p/><w:tbl><w:tr><w:tc><w:p><w:r><w:t>In a table</w:t></w:r></w:p></w:tc></w:tr></w:tbl></w:body></w:document>"#,
+            )],
+        );
+        assert_eq!(
+            read("a.docx").unwrap(),
+            pairs(&[("¶ 1", "Hello brave & new world"), ("¶ 2", "In a table")])
+        );
 
-        zip(&dir.join("b.pptx"), &[
-            ("ppt/slides/slide10.xml", r#"<p:sld xmlns:a="a" xmlns:p="p"><a:p><a:r><a:t>Tenth</a:t></a:r></a:p></p:sld>"#),
-            ("ppt/slides/slide2.xml", r#"<p:sld xmlns:a="a" xmlns:p="p"><a:p><a:r><a:t>Second </a:t></a:r><a:r><a:t>slide</a:t></a:r></a:p></p:sld>"#),
-        ]);
-        assert_eq!(read("b.pptx").unwrap(), pairs(&[("slide 2", "Second slide"), ("slide 10", "Tenth")]), "in the slides' order, not the zip's");
+        zip(
+            &dir.join("b.pptx"),
+            &[
+                (
+                    "ppt/slides/slide10.xml",
+                    r#"<p:sld xmlns:a="a" xmlns:p="p"><a:p><a:r><a:t>Tenth</a:t></a:r></a:p></p:sld>"#,
+                ),
+                (
+                    "ppt/slides/slide2.xml",
+                    r#"<p:sld xmlns:a="a" xmlns:p="p"><a:p><a:r><a:t>Second </a:t></a:r><a:r><a:t>slide</a:t></a:r></a:p></p:sld>"#,
+                ),
+            ],
+        );
+        assert_eq!(
+            read("b.pptx").unwrap(),
+            pairs(&[("slide 2", "Second slide"), ("slide 10", "Tenth")]),
+            "in the slides' order, not the zip's"
+        );
 
-        zip(&dir.join("c.odt"), &[("content.xml", r#"<office:document-content xmlns:text="t" xmlns:office="o"><office:body><text:h>Title</text:h><text:p>Some <text:span>styled</text:span><text:s/>text</text:p></office:body></office:document-content>"#)]);
-        assert_eq!(read("c.odt").unwrap(), pairs(&[("¶ 1", "Title"), ("¶ 2", "Some styled text")]));
+        zip(
+            &dir.join("c.odt"),
+            &[(
+                "content.xml",
+                r#"<office:document-content xmlns:text="t" xmlns:office="o"><office:body><text:h>Title</text:h><text:p>Some <text:span>styled</text:span><text:s/>text</text:p></office:body></office:document-content>"#,
+            )],
+        );
+        assert_eq!(
+            read("c.odt").unwrap(),
+            pairs(&[("¶ 1", "Title"), ("¶ 2", "Some styled text")])
+        );
 
-        zip(&dir.join("d.odp"), &[("content.xml", r#"<office:document-content xmlns:draw="d" xmlns:text="t"><draw:page><text:p>One</text:p></draw:page><draw:page><text:p>Two</text:p></draw:page></office:document-content>"#)]);
+        zip(
+            &dir.join("d.odp"),
+            &[(
+                "content.xml",
+                r#"<office:document-content xmlns:draw="d" xmlns:text="t"><draw:page><text:p>One</text:p></draw:page><draw:page><text:p>Two</text:p></draw:page></office:document-content>"#,
+            )],
+        );
         assert_eq!(read("d.odp").unwrap(), pairs(&[("slide 1", "One"), ("slide 2", "Two")]));
 
-        zip(&dir.join("e.epub"), &[
-            ("META-INF/container.xml", r#"<container><rootfiles><rootfile full-path="OEBPS/book.opf"/></rootfiles></container>"#),
-            ("OEBPS/book.opf", r#"<package><manifest><item id="c1" href="one.xhtml"/><item id="c2" href="Chapter%20two.xhtml#top"/></manifest><spine><itemref idref="c2"/><itemref idref="c1"/></spine></package>"#),
-            ("OEBPS/one.xhtml", "<html><body><p>Chapter one&#8217;s text</p></body></html>"),
-            ("OEBPS/Chapter two.xhtml", "<html><body><h1>Prologue</h1><p>It&nbsp;begins.<br/>Again.</p></body></html>"),
-        ]);
-        assert_eq!(read("e.epub").unwrap(), pairs(&[("chapter 1", "Prologue"), ("chapter 1", "It begins. Again."), ("chapter 2", "Chapter one’s text")]));
+        zip(
+            &dir.join("e.epub"),
+            &[
+                (
+                    "META-INF/container.xml",
+                    r#"<container><rootfiles><rootfile full-path="OEBPS/book.opf"/></rootfiles></container>"#,
+                ),
+                (
+                    "OEBPS/book.opf",
+                    r#"<package><manifest><item id="c1" href="one.xhtml"/><item id="c2" href="Chapter%20two.xhtml#top"/></manifest><spine><itemref idref="c2"/><itemref idref="c1"/></spine></package>"#,
+                ),
+                (
+                    "OEBPS/one.xhtml",
+                    "<html><body><p>Chapter one&#8217;s text</p></body></html>",
+                ),
+                (
+                    "OEBPS/Chapter two.xhtml",
+                    "<html><body><h1>Prologue</h1><p>It&nbsp;begins.<br/>Again.</p></body></html>",
+                ),
+            ],
+        );
+        assert_eq!(
+            read("e.epub").unwrap(),
+            pairs(&[
+                ("chapter 1", "Prologue"),
+                ("chapter 1", "It begins. Again."),
+                ("chapter 2", "Chapter one’s text")
+            ])
+        );
 
         assert!(read("missing.pdf").is_err());
         std::fs::write(dir.join("broken.docx"), b"not a zip").unwrap();
         assert!(read("broken.docx").is_err());
         std::fs::write(dir.join("blank.docx"), b"").unwrap();
-        assert_eq!(read("blank.docx").unwrap(), pairs(&[]), "Office's New menu makes empty files: no text, not unreadable");
+        assert_eq!(
+            read("blank.docx").unwrap(),
+            pairs(&[]),
+            "Office's New menu makes empty files: no text, not unreadable"
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
     fn matches_as_ripgrep_would() {
-        let search = |query: &str, case_sensitive, whole_word, regex| DocSearch { query: query.into(), path: String::new(), case_sensitive, whole_word, regex, exclusions: vec![], everything: false, ocr: false };
-        assert!(pattern(&search("glint", false, false, false)).unwrap().is_match("GLINT rocks"), "smart case: lowercase ignores case");
-        assert!(!pattern(&search("Glint", false, false, false)).unwrap().is_match("glint"), "an uppercase letter matches exactly");
+        let search = |query: &str, case_sensitive, whole_word, regex| DocSearch {
+            query: query.into(),
+            path: String::new(),
+            case_sensitive,
+            whole_word,
+            regex,
+            exclusions: vec![],
+            everything: false,
+            ocr: false,
+        };
+        assert!(
+            pattern(&search("glint", false, false, false))
+                .unwrap()
+                .is_match("GLINT rocks"),
+            "smart case: lowercase ignores case"
+        );
+        assert!(
+            !pattern(&search("Glint", false, false, false))
+                .unwrap()
+                .is_match("glint"),
+            "an uppercase letter matches exactly"
+        );
         assert!(!pattern(&search("glint", true, false, false)).unwrap().is_match("Glint"));
         let dot = pattern(&search("a.b", false, false, false)).unwrap();
-        assert!(dot.is_match("a.b") && !dot.is_match("axb"), "a literal unless a regular expression");
+        assert!(
+            dot.is_match("a.b") && !dot.is_match("axb"),
+            "a literal unless a regular expression"
+        );
         assert!(!pattern(&search("cat", false, true, false)).unwrap().is_match("concat"));
-        assert!(pattern(&search("c.t|dog", false, true, true)).unwrap().is_match("the dog"));
+        assert!(
+            pattern(&search("c.t|dog", false, true, true))
+                .unwrap()
+                .is_match("the dog")
+        );
         assert!(pattern(&search("[", false, false, true)).is_err());
 
         let found = text_match(Path::new(r"C:\d\a.pdf"), 7, "p. 2", "find é here", &[(5, 7)]);
         assert_eq!(
             found,
-            crate::TextMatch { path: r"C:\d\a.pdf".into(), text: Some("find é here\n".into()), line_number: Some(7), hits: vec![(5, 7)], label: Some("p. 2".into()) }
+            crate::TextMatch {
+                path: r"C:\d\a.pdf".into(),
+                text: Some("find é here\n".into()),
+                line_number: Some(7),
+                hits: vec![(5, 7)],
+                label: Some("p. 2".into())
+            }
         );
         assert_eq!(&found.text.as_deref().unwrap()[5..7], "é");
         // A text file's line has no label: the window shows its number.
@@ -922,14 +1171,43 @@ mod tests {
     #[test]
     fn long_lines_are_cut_and_exclusions_match_names() {
         let parts = cut("p. 1".into(), "word ".repeat(1000).trim().to_string());
-        assert!(parts.len() >= 3 && parts.iter().all(|(l, t)| l == "p. 1" && t.len() <= MAX_LINE && !t.ends_with(' ')));
+        assert!(
+            parts.len() >= 3
+                && parts
+                    .iter()
+                    .all(|(l, t)| l == "p. 1" && t.len() <= MAX_LINE && !t.ends_with(' '))
+        );
         let wide = cut("¶ 1".into(), "é".repeat(1500));
-        assert!(wide.len() == 2 && wide.iter().all(|(_, t)| t.len() <= MAX_LINE), "cut between characters");
+        assert!(
+            wide.len() == 2 && wide.iter().all(|(_, t)| t.len() <= MAX_LINE),
+            "cut between characters"
+        );
 
-        let plain = DocSearch { query: String::new(), path: String::new(), case_sensitive: false, whole_word: false, regex: false, exclusions: vec![], everything: false, ocr: false };
-        let ocr = DocSearch { ocr: true, ..plain.clone() };
-        assert!(is_document("Report.PDF", &plain) && is_document("a.b.xlsx", &plain) && !is_document("~$Report.docx", &plain) && !is_document("pdf", &plain) && !is_document("notes.txt", &plain));
-        assert!(!is_document("scan.png", &plain) && is_document("scan.PNG", &ocr) && !is_document("notes.txt", &ocr), "pictures with OCR only");
+        let plain = DocSearch {
+            query: String::new(),
+            path: String::new(),
+            case_sensitive: false,
+            whole_word: false,
+            regex: false,
+            exclusions: vec![],
+            everything: false,
+            ocr: false,
+        };
+        let ocr = DocSearch {
+            ocr: true,
+            ..plain.clone()
+        };
+        assert!(
+            is_document("Report.PDF", &plain)
+                && is_document("a.b.xlsx", &plain)
+                && !is_document("~$Report.docx", &plain)
+                && !is_document("pdf", &plain)
+                && !is_document("notes.txt", &plain)
+        );
+        assert!(
+            !is_document("scan.png", &plain) && is_document("scan.PNG", &ocr) && !is_document("notes.txt", &ocr),
+            "pictures with OCR only"
+        );
         assert!(glob("node_modules", "Node_Modules"));
         assert!(glob("*.pdf", "Report.PDF") && !glob("*.pdf", "report.pdf.bak"));
         assert!(glob("img_????.jpg", "IMG_0042.jpg") && !glob("img_????.jpg", "IMG_42.jpg"));
@@ -945,20 +1223,53 @@ mod tests {
         for folder in ["sub", "node_modules", ".hidden"] {
             std::fs::create_dir_all(dir.join(folder)).unwrap();
         }
-        for file in ["a.pdf", "sub/b.DOCX", "sub/notes.txt", "sub/~$b.docx", "node_modules/c.pdf", ".hidden/d.pdf", "skip.xlsx"] {
+        for file in [
+            "a.pdf",
+            "sub/b.DOCX",
+            "sub/notes.txt",
+            "sub/~$b.docx",
+            "node_modules/c.pdf",
+            ".hidden/d.pdf",
+            "skip.xlsx",
+        ] {
             std::fs::write(dir.join(file), b"x").unwrap();
         }
-        let request = |everything| DocSearch { query: String::new(), path: String::new(), case_sensitive: false, whole_word: false, regex: false, exclusions: vec!["node_modules".into(), "*.pdf".into(), "skip.xlsx".into()], everything, ocr: false };
+        let request = |everything| DocSearch {
+            query: String::new(),
+            path: String::new(),
+            case_sensitive: false,
+            whole_word: false,
+            regex: false,
+            exclusions: vec!["node_modules".into(), "*.pdf".into(), "skip.xlsx".into()],
+            everything,
+            ocr: false,
+        };
         let found = |everything| {
             let run = begin();
             let (tx, rx) = mpsc::sync_channel(64);
             walk(&dir, &request(everything), run, tx);
-            let mut names: Vec<String> = rx.iter().map(|p| p.strip_prefix(&dir).unwrap().to_string_lossy().replace('\\', "/")).collect();
+            let mut names: Vec<String> = rx
+                .iter()
+                .map(|p| p.strip_prefix(&dir).unwrap().to_string_lossy().replace('\\', "/"))
+                .collect();
             names.sort();
             names
         };
-        assert_eq!(found(false), ["a.pdf", "sub/b.DOCX"], "*.pdf doesn't hide documents; the folder, the exact name and Office's owner file do");
-        assert_eq!(found(true), [".hidden/d.pdf", "a.pdf", "node_modules/c.pdf", "skip.xlsx", "sub/b.DOCX"]);
+        assert_eq!(
+            found(false),
+            ["a.pdf", "sub/b.DOCX"],
+            "*.pdf doesn't hide documents; the folder, the exact name and Office's owner file do"
+        );
+        assert_eq!(
+            found(true),
+            [
+                ".hidden/d.pdf",
+                "a.pdf",
+                "node_modules/c.pdf",
+                "skip.xlsx",
+                "sub/b.DOCX"
+            ]
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

@@ -3,14 +3,14 @@
 
 use super::*;
 use crate::explorer;
-use crate::explorer::fake::{file, FakeDisk};
 use crate::explorer::NavOptions;
+use crate::explorer::fake::{FakeDisk, file};
 use crate::testing;
 use glint_model::time_machine::EntryDelta;
 use gpui_kit::test::{TestEventExt as _, TestQueryExt as _, TestWindowExt as _};
-use gpui_kit::{point, TestAppContext, VisualTestContext};
-use std::sync::atomic::{AtomicUsize, Ordering};
+use gpui_kit::{TestAppContext, VisualTestContext, point};
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Instant;
 
 fn moment(id: &str, ts: i64, source: MomentSource) -> Moment {
@@ -558,11 +558,13 @@ fn space_stages_the_row_and_opens_quick_look_over_time_machine_and_escape_comes_
         "Escape closes Quick Look only"
     );
     assert!(visual.update(|_, cx| shows(cx, tab)));
-    assert!(events
-        .lock()
-        .unwrap()
-        .iter()
-        .all(|e| !matches!(e, TimeMachineEvent::Error { .. })));
+    assert!(
+        events
+            .lock()
+            .unwrap()
+            .iter()
+            .all(|e| !matches!(e, TimeMachineEvent::Error { .. }))
+    );
     let _ = std::fs::remove_file(&file_path);
 }
 

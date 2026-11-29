@@ -19,8 +19,8 @@ use crate::drops;
 use crate::kit::prelude::*;
 use crate::platform::dragdrop::{Answer, DropEffect, Under};
 use crate::t;
-use glint_model::file_lego::{classify_drop, LegoRecipe};
-use glint_model::paths::{droppable, is_gallery, is_recent, is_recycle_bin, is_remote_path, THIS_PC};
+use glint_model::file_lego::{LegoRecipe, classify_drop};
+use glint_model::paths::{THIS_PC, droppable, is_gallery, is_recent, is_recycle_bin, is_remote_path};
 use std::time::{Duration, Instant};
 
 /// How long the pointer must pause over a file row before File Lego offers to combine them,
@@ -64,10 +64,11 @@ impl LegoHover {
 fn incoming_lookup(recipe: &LegoRecipe, path: String, cx: &mut Context<FileList>) -> Option<gpui_kit::Task<()>> {
     lego::lookup_output(recipe, cx, move |list, name, cx| {
         if let Some(hover) = list.lego_hover.as_mut().filter(|h| h.path.eq_ignore_ascii_case(&path))
-            && hover.output != name {
-                hover.output = name;
-                cx.notify();
-            }
+            && hover.output != name
+        {
+            hover.output = name;
+            cx.notify();
+        }
     })
 }
 
@@ -310,11 +311,12 @@ impl FileList {
         let at = window.mouse_position();
         if let Some((lego_path, _)) = lego
             && let Some(entry) = self.entry_at(at, window, cx)
-                && entry.path.eq_ignore_ascii_case(&lego_path)
-                    && let Some(fresh) = classify_drop(&paths, &entry.path, entry.dir) {
-                        cx.emit(FileListEvent::FileLego(fresh));
-                        return;
-                    }
+            && entry.path.eq_ignore_ascii_case(&lego_path)
+            && let Some(fresh) = classify_drop(&paths, &entry.path, entry.dir)
+        {
+            cx.emit(FileListEvent::FileLego(fresh));
+            return;
+        }
         let move_ = match drops::effect(cx) {
             DropEffect::None => return,
             DropEffect::Move => true,

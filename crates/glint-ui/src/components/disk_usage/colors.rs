@@ -5,11 +5,11 @@
 //! are the map's own, as they were in the TypeScript. The frames, text and outlines come from the theme's tokens,
 //! mixed the way the TypeScript's two hand-made palettes were (a gray step per depth).
 
-use crate::theme::{hsl, Tokens};
+use crate::theme::{Tokens, hsl};
 use glint_model::entries::FileEntry;
-use glint_model::file_types::{TypeGroup, TYPE_GROUPS};
+use glint_model::file_types::{TYPE_GROUPS, TypeGroup};
 use glint_model::usage::{UsageMap, WAS_NOT_THERE, WRITTEN_SINCE};
-use gpui_kit::{hsla, Hsla};
+use gpui_kit::{Hsla, hsla};
 
 /// A day, in milliseconds.
 pub const DAY_MS: f64 = 86_400_000.0;

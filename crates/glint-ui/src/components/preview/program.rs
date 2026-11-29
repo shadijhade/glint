@@ -21,13 +21,13 @@
 //! program of any size is quick. Sections are capped at 96, imports at 128 libraries of 64 names each and
 //! exports at 400 by glint-core; the footer of the Exports tab says when there were more.
 
-use super::hex::{core_pe_source, filter_exports, filter_imports, PeSource, PeTab};
+use super::hex::{PeSource, PeTab, core_pe_source, filter_exports, filter_imports};
 use super::text::{big_icon, name_of, page_list, page_scroll, redraw_after_delay, waiting};
 use crate::kit::prelude::*;
 use crate::{actions, core_bridge, i18n, t, theme};
 use glint_core::pe::{PeExport, PeImportModule, PeInfo};
 use glint_model::format::{format_count, format_date, format_duration, format_size};
-use gpui_kit::{list, ClipboardItem, ListAlignment, ListState, ScrollHandle, Task, UniformListScrollHandle};
+use gpui_kit::{ClipboardItem, ListAlignment, ListState, ScrollHandle, Task, UniformListScrollHandle, list};
 use std::ops::Range;
 use std::sync::Arc;
 use std::time::Instant;
@@ -1160,8 +1160,8 @@ mod tests {
 
     #[test]
     fn every_icon_the_program_view_draws_is_embedded() {
-        use gpui_kit::assets::AllAssets;
         use gpui_kit::AssetSource as _;
+        use gpui_kit::assets::AllAssets;
         for name in [
             IconName::Cpu,
             IconName::Layers,

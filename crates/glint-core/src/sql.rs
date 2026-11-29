@@ -95,14 +95,26 @@ fn kind_of_file(path: &str) -> Kind {
 /// `path` made ready to query. DuckDB must be there (the caller checked); nothing here runs it.
 fn prepare(path: &str) -> Result<Prepared, String> {
     match kind_of_file(path) {
-        Kind::Database => Ok(Prepared { source: Source::Sqlite(path.to_string()), folder: None, load_ms: 0.0 }),
-        Kind::Data => Ok(Prepared { source: Source::Files(vec![path.to_string()]), folder: None, load_ms: 0.0 }),
+        Kind::Database => Ok(Prepared {
+            source: Source::Sqlite(path.to_string()),
+            folder: None,
+            load_ms: 0.0,
+        }),
+        Kind::Data => Ok(Prepared {
+            source: Source::Files(vec![path.to_string()]),
+            folder: None,
+            load_ms: 0.0,
+        }),
         Kind::Workbook => {
             let started = Instant::now();
             let (sheets, loaded_now) = workbook(path)?;
             let folder = scratch_folder()?;
             // The folder is the guard's from here on: whatever goes wrong next, it is deleted.
-            let mut prepared = Prepared { source: Source::Sheets(Vec::new()), folder: Some(folder.clone()), load_ms: 0.0 };
+            let mut prepared = Prepared {
+                source: Source::Sheets(Vec::new()),
+                folder: Some(folder.clone()),
+                load_ms: 0.0,
+            };
             let names = distinct(&sheets.iter().map(|s| s.name.clone()).collect::<Vec<_>>());
             let mut files = Vec::new();
             for (n, (sheet, name)) in sheets.iter().zip(names).enumerate() {
@@ -111,7 +123,11 @@ fn prepare(path: &str) -> Result<Prepared, String> {
                 files.push((name, file.to_string_lossy().into_owned()));
             }
             prepared.source = Source::Sheets(files);
-            prepared.load_ms = if loaded_now { started.elapsed().as_secs_f64() * 1000.0 } else { 0.0 };
+            prepared.load_ms = if loaded_now {
+                started.elapsed().as_secs_f64() * 1000.0
+            } else {
+                0.0
+            };
             Ok(prepared)
         }
     }
@@ -126,17 +142,27 @@ fn workbook(path: &str) -> Result<(Arc<Vec<Loaded>>, bool), String> {
     }
     *slot = None;
     if key.2 > MAX_LOAD_BYTES {
-        return Err(format!("This file is over {} MB, too big to load for SQL.", MAX_LOAD_BYTES >> 20));
+        return Err(format!(
+            "This file is over {} MB, too big to load for SQL.",
+            MAX_LOAD_BYTES >> 20
+        ));
     }
     let sheets = Arc::new(sheet::load_workbook(path, MAX_LOAD_ROWS)?);
-    *slot = Some(Book { key, sheets: sheets.clone() });
+    *slot = Some(Book {
+        key,
+        sheets: sheets.clone(),
+    });
     Ok((sheets, true))
 }
 
 /// A new folder in the temp folder for one query's copies of a workbook's sheets.
 fn scratch_folder() -> Result<PathBuf, String> {
     static NEXT: AtomicU64 = AtomicU64::new(0);
-    let folder = std::env::temp_dir().join(format!("glint-sql-{}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed)));
+    let folder = std::env::temp_dir().join(format!(
+        "glint-sql-{}-{}",
+        std::process::id(),
+        NEXT.fetch_add(1, Ordering::Relaxed)
+    ));
     std::fs::create_dir_all(&folder).map_err(|e| e.to_string())?;
     Ok(folder)
 }
@@ -148,7 +174,11 @@ fn distinct(names: &[String]) -> Vec<String> {
         .iter()
         .enumerate()
         .map(|(i, name)| {
-            let base = if name.trim().is_empty() { format!("col_{}", i + 1) } else { name.trim().to_string() };
+            let base = if name.trim().is_empty() {
+                format!("col_{}", i + 1)
+            } else {
+                name.trim().to_string()
+            };
             let mut candidate = base.clone();
             let mut n = 2;
             while !seen.insert(candidate.to_lowercase()) {
@@ -233,8 +263,17 @@ fn run(path: &str, sql: &str, stop: &AtomicBool) -> Result<SqlAnswer, String> {
     duck::available()?;
     let prepared = prepare(path)?;
     duck::query_over(&prepared.source, sql, stop)
-        .map(|answer| SqlAnswer { load_ms: prepared.load_ms, ..answer })
-        .map_err(|e| if e == "cancelled" { "The query was stopped for a newer one.".to_string() } else { e })
+        .map(|answer| SqlAnswer {
+            load_ms: prepared.load_ms,
+            ..answer
+        })
+        .map_err(|e| {
+            if e == "cancelled" {
+                "The query was stopped for a newer one.".to_string()
+            } else {
+                e
+            }
+        })
 }
 
 #[cfg(test)]
@@ -242,7 +281,13 @@ mod tests {
     use super::*;
 
     fn loaded(columns: &[&str], rows: Vec<Vec<Cell>>) -> Loaded {
-        Loaded { name: "Sheet1".into(), columns: columns.iter().map(|c| c.to_string()).collect(), rows, first: 1, header: true }
+        Loaded {
+            name: "Sheet1".into(),
+            columns: columns.iter().map(|c| c.to_string()).collect(),
+            rows,
+            first: 1,
+            header: true,
+        }
     }
 
     #[test]
@@ -255,7 +300,11 @@ mod tests {
         for book in ["a.xlsx", "a.xls", "a.ods"] {
             assert_eq!(kind_of_file(book), Kind::Workbook, "{book}");
         }
-        assert_eq!(distinct(&["id".into(), "".into(), "ID".into(), "id".into()]), ["id", "col_2", "ID_2", "id_3"], "as SQL compares names: without case");
+        assert_eq!(
+            distinct(&["id".into(), "".into(), "ID".into(), "id".into()]),
+            ["id", "col_2", "ID_2", "id_3"],
+            "as SQL compares names: without case"
+        );
     }
 
     #[test]
@@ -263,11 +312,19 @@ mod tests {
         let sheet = loaded(
             &["name", "amount", "name", "note"],
             vec![
-                vec![Cell::Text("Ada, the first".into()), Cell::Float(2.5), Cell::Bool(true), Cell::Text("say \"hi\"\nthere".into())],
+                vec![
+                    Cell::Text("Ada, the first".into()),
+                    Cell::Float(2.5),
+                    Cell::Bool(true),
+                    Cell::Text("say \"hi\"\nthere".into()),
+                ],
                 vec![Cell::Text(" padded ".into()), Cell::Int(7), Cell::Empty],
             ],
         );
-        assert_eq!(csv_of(&sheet), "name,amount,name_2,note\n\"Ada, the first\",2.5,true,\"say \"\"hi\"\"\nthere\"\n\" padded \",7,,\n");
+        assert_eq!(
+            csv_of(&sheet),
+            "name,amount,name_2,note\n\"Ada, the first\",2.5,true,\"say \"\"hi\"\"\nthere\"\n\" padded \",7,,\n"
+        );
     }
 
     #[test]
@@ -276,7 +333,11 @@ mod tests {
         std::fs::write(folder.join("sheet-0.csv"), "a\n1\n").unwrap();
         let other = scratch_folder().unwrap();
         assert_ne!(folder, other, "each query has a folder of its own");
-        let prepared = Prepared { source: Source::Sheets(Vec::new()), folder: Some(folder.clone()), load_ms: 0.0 };
+        let prepared = Prepared {
+            source: Source::Sheets(Vec::new()),
+            folder: Some(folder.clone()),
+            load_ms: 0.0,
+        };
         assert!(folder.join("sheet-0.csv").exists());
         drop(prepared);
         assert!(!folder.exists(), "the copies went with the query");
@@ -285,6 +346,9 @@ mod tests {
 
     #[test]
     fn an_empty_query_is_asked_for_before_anything_starts() {
-        assert_eq!(run(r"C:\d\a.csv", "  ; ", &AtomicBool::new(false)).err().as_deref(), Some("Type a query, such as SELECT * FROM data"));
+        assert_eq!(
+            run(r"C:\d\a.csv", "  ; ", &AtomicBool::new(false)).err().as_deref(),
+            Some("Type a query, such as SELECT * FROM data")
+        );
     }
 }

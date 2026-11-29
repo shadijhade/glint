@@ -10,7 +10,7 @@
 use crate::fsx::{self, Entry};
 use crate::host::{AppHandle, Event};
 use glint_model::world_map::GeoPhoto;
-use meta::{Job, Meta, Records, F_DATE, F_GEO};
+use meta::{F_DATE, F_GEO, Job, Meta, Records};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{LazyLock, Mutex, MutexGuard};
@@ -439,7 +439,9 @@ pub fn group_elsewhere<'a>(
         if shown.iter().any(|folder| is_under(path, folder)) {
             continue;
         }
-        let Some((folder, _)) = path.rsplit_once('\\') else { continue };
+        let Some((folder, _)) = path.rsplit_once('\\') else {
+            continue;
+        };
         let lower = folder.to_lowercase();
         if lower.split('\\').any(|part| NOT_PHOTOS.contains(&part)) {
             continue;
@@ -473,7 +475,10 @@ pub fn group_elsewhere<'a>(
     }
     let too_broad = |written: &str| {
         // A drive ("D:"), or one of the folders the caller named.
-        !written.contains('\\') || broad.iter().any(|b| b.trim_end_matches('\\').eq_ignore_ascii_case(written))
+        !written.contains('\\')
+            || broad
+                .iter()
+                .any(|b| b.trim_end_matches('\\').eq_ignore_ascii_case(written))
     };
     let mut found: Vec<Elsewhere> = Vec::new();
     let mut stack = roots;
@@ -526,7 +531,10 @@ mod tests {
     fn photos_elsewhere_name_the_folder_they_are_really_in() {
         // All in one folder, three levels down: that folder, not the ones above it.
         let deep = photos(r"D:\Backup\Phone\DCIM\Camera", 120);
-        assert_eq!(grouped(&deep, &[], &[]), [(r"D:\Backup\Phone\DCIM\Camera".to_string(), 120)]);
+        assert_eq!(
+            grouped(&deep, &[], &[]),
+            [(r"D:\Backup\Phone\DCIM\Camera".to_string(), 120)]
+        );
         // Spread over years: the folder that holds the years.
         let mut years = photos(r"D:\Photos\2022", 60);
         years.extend(photos(r"D:\Photos\2023", 70));
@@ -537,7 +545,10 @@ mod tests {
         two.extend(years.clone());
         assert_eq!(
             grouped(&two, &[], &[]),
-            [(r"D:\Photos".to_string(), 180), (r"D:\Backup\Phone\DCIM\Camera".to_string(), 120)]
+            [
+                (r"D:\Photos".to_string(), 180),
+                (r"D:\Backup\Phone\DCIM\Camera".to_string(), 120)
+            ]
         );
     }
 
@@ -566,7 +577,10 @@ mod tests {
         let found = grouped(&paths, &[], &[r"C:\Users\me", r"C:\Users"]);
         assert_eq!(
             found,
-            [(r"C:\Users\me\Desktop\Wedding".to_string(), 80), (r"C:\Users\me\Phone".to_string(), 60)]
+            [
+                (r"C:\Users\me\Desktop\Wedding".to_string(), 80),
+                (r"C:\Users\me\Phone".to_string(), 60)
+            ]
         );
     }
 

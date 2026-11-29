@@ -2,14 +2,14 @@
 //! without Windows' media engine. The Arabic UI and Arabic content are used where direction or text matters.
 
 use super::fake::{self, Answers, Opening};
-use super::scrub::{frames_of, Scrub};
+use super::scrub::{Scrub, frames_of};
 use super::*;
 use crate::dialogs::media_tools::Handle;
 use crate::explorer::fake::file;
 use crate::testing;
 use glint_model::entries::attr;
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
-use gpui_kit::{point, px, TestAppContext, VisualTestContext};
+use gpui_kit::{TestAppContext, VisualTestContext, point, px};
 
 struct Env {
     view: Entity<PlayerView>,

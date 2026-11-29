@@ -25,8 +25,8 @@ use super::action_run;
 use crate::kit::prelude::*;
 use crate::{core_bridge, t, theme};
 use action_run::{
-    choices, error_view, footer, help, on_core, progress_text, progress_view, result_view, section_title, shell, whole,
-    ActionRun, Choice, FooterSpec, Fut, ResultWords, Run, Tooling, WhereChooser,
+    ActionRun, Choice, FooterSpec, Fut, ResultWords, Run, Tooling, WhereChooser, choices, error_view, footer, help,
+    on_core, progress_text, progress_view, result_view, section_title, shell, whole,
 };
 use glint_core::actions::{Output, Progress, Report};
 use glint_core::docconvert::Target;
@@ -645,8 +645,8 @@ mod tests {
 
     #[test]
     fn the_icons_this_file_draws_are_embedded() {
-        use gpui_kit::assets::AllAssets;
         use gpui_kit::AssetSource as _;
+        use gpui_kit::assets::AllAssets;
         for name in [
             IconName::FileType,
             IconName::Square,

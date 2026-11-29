@@ -66,8 +66,8 @@ fn chosen(asked: Option<&str>, os: impl FnOnce() -> Vec<String>) -> Language {
 /// Windows' display languages in order of preference ("zh-CN", "en-US"). Empty if Windows doesn't answer.
 /// One Win32 call: start-up only.
 fn os_languages() -> Vec<String> {
-    use windows::core::PWSTR;
     use windows::Win32::Globalization::{GetUserPreferredUILanguages, MUI_LANGUAGE_NAME};
+    use windows::core::PWSTR;
     let mut count = 0u32;
     let mut len = 0u32;
     // SAFETY: the first call only asks how many UTF-16 units the list needs (`len`); null is allowed for that.

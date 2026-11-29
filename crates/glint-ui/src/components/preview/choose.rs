@@ -6,11 +6,9 @@
 use super::player::Kind as PlayerKind;
 use crate::dialogs::data_tools::DUCK_READS;
 use crate::t;
-use glint_model::entries::{
-    is_archive_file, is_archived, is_closed, is_locked, is_online_only, FileEntry,
-};
-use glint_model::file_types::{data_format, is_known_type, is_markdown, kind_of, PreviewKind};
-use glint_model::small_kinds::{small_kind_of, SmallKind};
+use glint_model::entries::{FileEntry, is_archive_file, is_archived, is_closed, is_locked, is_online_only};
+use glint_model::file_types::{PreviewKind, data_format, is_known_type, is_markdown, kind_of};
+use glint_model::small_kinds::{SmallKind, small_kind_of};
 use gpui_kit::SharedString;
 
 /// Word documents laid out without Office, up to a size (`DOCX_EXTS`, `DOCX_MAX`).
@@ -614,9 +612,11 @@ mod tests {
                 View::Hex
             ]
         );
-        assert!(!views(&folder("C:\\x", "d"), true)
-            .iter()
-            .any(|v| v.view == View::Changes));
+        assert!(
+            !views(&folder("C:\\x", "d"), true)
+                .iter()
+                .any(|v| v.view == View::Changes)
+        );
         let inside = marked("a.txt", attr::IN_ARCHIVE);
         assert!(!views(&inside, true).iter().any(|v| v.view == View::Changes));
         assert_ne!(choose(&inside, View::Changes), Body::Changes);

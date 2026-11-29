@@ -150,9 +150,10 @@ fn xml_text(bytes: &[u8]) -> String {
         let rest = &head[at + 9..];
         if let Some(quote) = rest.chars().next().filter(|c| *c == '"' || *c == '\'')
             && let Some(end) = rest[1..].find(quote)
-                && let Some(text) = glint_core::textenc::decode_as(bytes, &rest[1..1 + end]) {
-                    return text;
-                }
+            && let Some(text) = glint_core::textenc::decode_as(bytes, &rest[1..1 + end])
+        {
+            return text;
+        }
     }
     glint_core::textenc::decode(bytes, false).text
 }

@@ -24,11 +24,11 @@
 //! `EBWebView`): when there is no `state.json` yet, [`init`] first asks [`crate::old_settings`] to write one from
 //! it, read-only, and then loads that file like any other. See that module.
 
-use glint_model::marks::{label_of, Label, MAX_LABELS};
+use glint_model::marks::{Label, MAX_LABELS, label_of};
 use glint_model::rank::Visit;
 use glint_model::store::{
-    load_persisted, persisted_json, AppState, FolderRule, FolderView, HistoryItem, OrderedMap, RemoteConnection,
-    SavedSearch, Settings,
+    AppState, FolderRule, FolderView, HistoryItem, OrderedMap, RemoteConnection, SavedSearch, Settings, load_persisted,
+    persisted_json,
 };
 use gpui_kit::{App, Global};
 use serde::Serialize;
@@ -129,7 +129,7 @@ pub fn load_read_only(path: &Path) -> Loaded {
             return Loaded {
                 keep_file: error.kind() != std::io::ErrorKind::NotFound,
                 ..Loaded::default()
-            }
+            };
         }
     };
     let text = String::from_utf8_lossy(&bytes);
@@ -155,7 +155,7 @@ pub fn load_from(path: &Path) -> Loaded {
             return Loaded {
                 keep_file: error.kind() != std::io::ErrorKind::NotFound,
                 ..Loaded::default()
-            }
+            };
         }
     };
     let text = String::from_utf8_lossy(&bytes);
@@ -322,9 +322,10 @@ impl Saver {
                         pending = Some(state);
                         // Past the longest wait: write now rather than keep waiting for quiet.
                         if first_pending_at.elapsed() >= MAX_WAIT
-                            && let Some(state) = pending.take() {
-                                write(&state);
-                            }
+                            && let Some(state) = pending.take()
+                        {
+                            write(&state);
+                        }
                     }
                     Ok(Message::Changed) => {
                         if !settling && asked.is_none() {
@@ -481,9 +482,10 @@ pub fn init_at(cx: &mut App, path: PathBuf) {
                 // Ends with the saver's worker, which closes the channel.
                 cx.update(|cx| {
                     if let Some(p) = cx.try_global::<Persistence>()
-                        && let Some(saver) = &p.saver {
-                            saver.write(p.app.clone());
-                        }
+                        && let Some(saver) = &p.saver
+                    {
+                        saver.write(p.app.clone());
+                    }
                 });
             }
         })
@@ -688,9 +690,10 @@ pub fn corrupt_file_set_aside(cx: &App) -> Option<&Path> {
 
 fn save_soon(cx: &App) {
     if let Some(p) = cx.try_global::<Persistence>()
-        && let Some(saver) = &p.saver {
-            saver.changed();
-        }
+        && let Some(saver) = &p.saver
+    {
+        saver.changed();
+    }
 }
 
 /// Writes the state now and waits, for places that exit without going through GPUI's quit. Blocks: call
@@ -698,9 +701,10 @@ fn save_soon(cx: &App) {
 pub fn save_now(cx: &mut App) {
     sync_quietly(cx);
     if let Some(p) = cx.try_global::<Persistence>()
-        && let Some(saver) = &p.saver {
-            saver.flush(p.app.clone());
-        }
+        && let Some(saver) = &p.saver
+    {
+        saver.flush(p.app.clone());
+    }
 }
 
 // ---- The settings file (Settings → About: Export and Import) -------------------------------------
@@ -830,7 +834,8 @@ pub fn iso_date(unix_ms: i64) -> String {
 pub fn export_settings(state: &AppState, parts: &[Part], now_ms: i64) -> Result<String, String> {
     let has = |p: Part| parts.contains(&p);
     let settings = if has(Part::Settings) {
-        let mut value = serde_json::to_value(&state.settings).map_err(|e| format!("couldn't encode the settings file: {e}"))?;
+        let mut value =
+            serde_json::to_value(&state.settings).map_err(|e| format!("couldn't encode the settings file: {e}"))?;
         if let Value::Object(map) = &mut value {
             map.remove("labels");
         }
@@ -1018,12 +1023,17 @@ fn read_labels(value: Option<&Value>) -> Vec<Label> {
     let mut out: Vec<Label> = Vec::new();
     for item in items {
         let Value::Object(map) = item else { continue };
-        let Some(name) = map.get("name").and_then(clean_name) else { continue };
+        let Some(name) = map.get("name").and_then(clean_name) else {
+            continue;
+        };
         if out.len() >= MAX_LABELS || out.iter().any(|l| l.name.to_lowercase() == name.to_lowercase()) {
             continue;
         }
         // A saturating cast, then the low 24 bits: no number in a file can panic here.
-        let color = map.get("color").and_then(Value::as_f64).map_or(0, |c| (c as u64 & 0xff_ffff) as u32);
+        let color = map
+            .get("color")
+            .and_then(Value::as_f64)
+            .map_or(0, |c| (c as u64 & 0xff_ffff) as u32);
         let was = match map.get("was") {
             Some(Value::Array(names)) => names.iter().filter_map(clean_name).collect(),
             _ => Vec::new(),
@@ -1057,9 +1067,10 @@ pub fn import_settings(state: &mut AppState, file: &SettingsFile, parts: &[Part]
     if has(Part::Settings) {
         let mut known = known_settings(file.part_value(Part::Settings));
         if let Some(labels) = known.remove("labels")
-            && file.part_value(Part::Labels).is_none() {
-                old_labels = Some(labels);
-            }
+            && file.part_value(Part::Labels).is_none()
+        {
+            old_labels = Some(labels);
+        }
         let base = if replace {
             Settings::default()
         } else {
@@ -1132,9 +1143,10 @@ pub fn import_settings(state: &mut AppState, file: &SettingsFile, parts: &[Part]
                     .find(|p| p.to_lowercase() == path.to_lowercase())
                     .cloned();
                 if let (Some(here), false) = (here, name.is_empty())
-                    && pins.iter().any(|p| p.to_lowercase() == path.to_lowercase()) {
-                        state.pin_names.entry(here).or_insert(name);
-                    }
+                    && pins.iter().any(|p| p.to_lowercase() == path.to_lowercase())
+                {
+                    state.pin_names.entry(here).or_insert(name);
+                }
             }
         }
         let pinned = &state.pinned;
@@ -1191,58 +1203,60 @@ pub fn import_settings(state: &mut AppState, file: &SettingsFile, parts: &[Part]
         did.push(format!("{} searches in the history", history.len()));
     }
     if has(Part::Visits)
-        && let Some(Value::Object(given)) = file.part_value(Part::Visits) {
-            let mut visits: OrderedMap<Visit> = if replace {
-                OrderedMap::new()
-            } else {
-                state.visits.clone()
+        && let Some(Value::Object(given)) = file.part_value(Part::Visits)
+    {
+        let mut visits: OrderedMap<Visit> = if replace {
+            OrderedMap::new()
+        } else {
+            state.visits.clone()
+        };
+        for (path, v) in given {
+            let Value::Object(v) = v else { continue };
+            let (Some(count), Some(last)) = (
+                v.get("count").and_then(Value::as_f64),
+                v.get("last").and_then(Value::as_f64),
+            ) else {
+                continue;
             };
-            for (path, v) in given {
-                let Value::Object(v) = v else { continue };
-                let (Some(count), Some(last)) = (
-                    v.get("count").and_then(Value::as_f64),
-                    v.get("last").and_then(Value::as_f64),
-                ) else {
-                    continue;
-                };
-                // Saturating float casts: no value in a file can panic here.
-                let (count, last) = (count.max(0.0) as u64, last as i64);
-                let merged = match visits.get(path) {
-                    Some(here) => Visit {
-                        count: here.count.max(count),
-                        last: here.last.max(last),
-                    },
-                    None => Visit { count, last },
-                };
-                visits.insert(path.clone(), merged);
-            }
-            state.visits = visits;
-            did.push(format!("{} ranked folders", given.len()));
+            // Saturating float casts: no value in a file can panic here.
+            let (count, last) = (count.max(0.0) as u64, last as i64);
+            let merged = match visits.get(path) {
+                Some(here) => Visit {
+                    count: here.count.max(count),
+                    last: here.last.max(last),
+                },
+                None => Visit { count, last },
+            };
+            visits.insert(path.clone(), merged);
         }
+        state.visits = visits;
+        did.push(format!("{} ranked folders", given.len()));
+    }
     if has(Part::FolderViews)
-        && let Some(Value::Object(given)) = file.part_value(Part::FolderViews) {
-            let mut views: OrderedMap<FolderView> = if replace {
-                OrderedMap::new()
-            } else {
-                state.folder_views.clone()
-            };
-            let before = views.clone();
-            for (path, v) in given {
-                let Value::Object(map) = v else { continue };
-                if !map.get("at").is_some_and(Value::is_number) {
-                    continue;
-                }
-                let key = path.to_lowercase();
-                if before.contains_key(&key) {
-                    continue;
-                }
-                if let Ok(view) = serde_json::from_value::<FolderView>(v.clone()) {
-                    views.insert(key, view);
-                }
+        && let Some(Value::Object(given)) = file.part_value(Part::FolderViews)
+    {
+        let mut views: OrderedMap<FolderView> = if replace {
+            OrderedMap::new()
+        } else {
+            state.folder_views.clone()
+        };
+        let before = views.clone();
+        for (path, v) in given {
+            let Value::Object(map) = v else { continue };
+            if !map.get("at").is_some_and(Value::is_number) {
+                continue;
             }
-            state.folder_views = views;
-            did.push(format!("{} folders' views", given.len()));
+            let key = path.to_lowercase();
+            if before.contains_key(&key) {
+                continue;
+            }
+            if let Ok(view) = serde_json::from_value::<FolderView>(v.clone()) {
+                views.insert(key, view);
+            }
         }
+        state.folder_views = views;
+        did.push(format!("{} folders' views", given.len()));
+    }
     did
 }
 
@@ -1308,10 +1322,20 @@ mod tests {
     fn heavy() -> AppState {
         let mut s = sample();
         for n in 0..4000 {
-            s.visits.insert(format!(r"C:\Users\someone\Projects\folder-{n}\src"), Visit { count: n as u64 + 1, last: 1_700_000_000_000 + n });
+            s.visits.insert(
+                format!(r"C:\Users\someone\Projects\folder-{n}\src"),
+                Visit {
+                    count: n as u64 + 1,
+                    last: 1_700_000_000_000 + n,
+                },
+            );
         }
         s.history = (0..200)
-            .map(|n| HistoryItem { query: format!("search {n}"), path: format!(r"C:\Users\someone\Documents\{n}"), timestamp: n })
+            .map(|n| HistoryItem {
+                query: format!("search {n}"),
+                path: format!(r"C:\Users\someone\Documents\{n}"),
+                timestamp: n,
+            })
             .collect();
         s.pinned = (0..30).map(|n| format!(r"D:\Pinned\{n}")).collect();
         s
@@ -1323,7 +1347,13 @@ mod tests {
         let json = glint_model::store::persisted_json(&state).expect("encodes");
         assert_eq!(saved_state(&json), Some(state));
         assert_eq!(saved_state("{\"state\":{},\"version\":0}"), Some(AppState::default()));
-        for text in ["", "[]", "{\"state\":{},\"version\":3}", "{\"state\":null,\"version\":0}", "{\"version\":0}"] {
+        for text in [
+            "",
+            "[]",
+            "{\"state\":{},\"version\":3}",
+            "{\"state\":null,\"version\":0}",
+            "{\"version\":0}",
+        ] {
             assert_eq!(saved_state(text), None, "{text}");
         }
     }
@@ -1348,7 +1378,10 @@ mod tests {
             load_persisted(&json)
         });
         let once = best(&|| saved_state(&json).expect("a saved state"));
-        println!("state.json of {} KB: parsed twice {twice:?}, once {once:?}", json.len() / 1024);
+        println!(
+            "state.json of {} KB: parsed twice {twice:?}, once {once:?}",
+            json.len() / 1024
+        );
     }
 
     #[test]
@@ -1455,14 +1488,21 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-
     // ---- The Labels part ----
 
     fn labelled() -> AppState {
         let mut s = sample();
         s.settings.labels = vec![
-            Label { name: "Important".into(), color: 0xef4444, was: vec!["Red".into()] },
-            Label { name: "Blue".into(), color: 0x3b82f6, was: Vec::new() },
+            Label {
+                name: "Important".into(),
+                color: 0xef4444,
+                was: vec!["Red".into()],
+            },
+            Label {
+                name: "Blue".into(),
+                color: 0x3b82f6,
+                was: Vec::new(),
+            },
         ];
         s.recent_tags = vec!["Work".into(), "blue".into()];
         s
@@ -1496,7 +1536,11 @@ mod tests {
     fn replacing_puts_the_files_labels_in_place_of_the_pcs() {
         let file = file_of(&export_settings(&labelled(), &[Part::Labels], 0).expect("exports"));
         let mut pc = sample();
-        pc.settings.labels = vec![Label { name: "Mine".into(), color: 1, was: Vec::new() }];
+        pc.settings.labels = vec![Label {
+            name: "Mine".into(),
+            color: 1,
+            was: Vec::new(),
+        }];
         let did = import_settings(&mut pc, &file, &[Part::Labels], true);
         assert_eq!(pc.settings.labels, labelled().settings.labels);
         assert_eq!(did, vec!["2 labels".to_string()]);
@@ -1511,11 +1555,19 @@ mod tests {
         let mut pc = labelled();
         import_settings(&mut pc, &file, &[Part::Labels], false);
         let names: Vec<&str> = pc.settings.labels.iter().map(|l| l.name.as_str()).collect();
-        assert_eq!(names, ["Important", "Blue", "Fresh"], "Red was Important; the other is the same in other letters");
+        assert_eq!(
+            names,
+            ["Important", "Blue", "Fresh"],
+            "Red was Important; the other is the same in other letters"
+        );
         // Past the most, nothing more.
         let mut full = sample();
         full.settings.labels = (0..MAX_LABELS - 1)
-            .map(|i| Label { name: format!("L{i}"), color: 0, was: Vec::new() })
+            .map(|i| Label {
+                name: format!("L{i}"),
+                color: 0,
+                was: Vec::new(),
+            })
             .collect();
         import_settings(&mut full, &file, &[Part::Labels], false);
         assert_eq!(full.settings.labels.len(), MAX_LABELS);
@@ -1530,7 +1582,10 @@ mod tests {
         assert_eq!(file.count_of(Part::Labels), 0);
         let mut pc = sample();
         import_settings(&mut pc, &file, &[Part::Settings], true);
-        assert_eq!(pc.settings.labels.iter().map(|l| l.name.as_str()).collect::<Vec<_>>(), ["Old"]);
+        assert_eq!(
+            pc.settings.labels.iter().map(|l| l.name.as_str()).collect::<Vec<_>>(),
+            ["Old"]
+        );
         assert_eq!(pc.settings.theme, Theme::Light);
         // A new file's Settings part leaves the PC's labels alone, replacing or not.
         let new = file_of(r#"{"glint":"settings","version":1,"settings":{"theme":"light"}}"#);
@@ -1542,7 +1597,9 @@ mod tests {
     #[test]
     fn damaged_labels_never_panic_and_what_is_kept_is_valid() {
         let long = "x".repeat(10_000);
-        let many: Vec<Value> = (0..200).map(|i| serde_json::json!({"name": format!("n{i}"), "color": i})).collect();
+        let many: Vec<Value> = (0..200)
+            .map(|i| serde_json::json!({"name": format!("n{i}"), "color": i}))
+            .collect();
         let texts = [
             format!(
                 r#"{{"glint":"settings","version":1,"labels":{{"labels":[{{"color":1}},{{"name":""}},{{"name":"{long}"}},
@@ -1570,8 +1627,17 @@ mod tests {
         assert_eq!(kept, [("Max", 0xff_ffff), ("neg", 0), ("Ok", 0)]);
         assert_eq!(pc.settings.labels[2].was, ["old"]);
         let mut pc = AppState::default();
-        import_settings(&mut pc, &file_of(r#"{"glint":"settings","version":1,"labels":{"labels":[{"name":""}]}}"#), &[Part::Labels], true);
-        assert_eq!(pc.settings.labels, AppState::default().settings.labels, "nothing valid leaves the PC's");
+        import_settings(
+            &mut pc,
+            &file_of(r#"{"glint":"settings","version":1,"labels":{"labels":[{"name":""}]}}"#),
+            &[Part::Labels],
+            true,
+        );
+        assert_eq!(
+            pc.settings.labels,
+            AppState::default().settings.labels,
+            "nothing valid leaves the PC's"
+        );
     }
 
     fn texts_first(long: &str) -> String {
@@ -1679,7 +1745,11 @@ mod tests {
         assert_eq!(file.count_of(Part::Visits), 1);
         let options = serde_json::to_value(Settings::default()).map_or(0, |v| v.as_object().map_or(0, Map::len));
         assert!(options > 40);
-        assert_eq!(file.count_of(Part::Settings), options - 1, "all but the labels, which are the Labels part's");
+        assert_eq!(
+            file.count_of(Part::Settings),
+            options - 1,
+            "all but the labels, which are the Labels part's"
+        );
         let mut target = AppState::default();
         let did = import_settings(&mut target, &file, &ALL_PARTS, true);
         assert_eq!(did.len(), 9);
@@ -1773,12 +1843,16 @@ mod tests {
         let text = export_settings(&here, &[Part::Pinned], 0).expect("exports");
         let file = SettingsFile::parse(&text).expect("parses");
         assert!(text.contains("pinNames") && text.contains("nShare"), "{text}");
-        assert!(!export_settings(&here, &[Part::Settings], 0)
-            .expect("exports")
-            .contains("pinNames"));
-        assert!(!export_settings(&AppState::default(), &[Part::Pinned], 0)
-            .expect("exports")
-            .contains("pinNames"));
+        assert!(
+            !export_settings(&here, &[Part::Settings], 0)
+                .expect("exports")
+                .contains("pinNames")
+        );
+        assert!(
+            !export_settings(&AppState::default(), &[Part::Pinned], 0)
+                .expect("exports")
+                .contains("pinNames")
+        );
 
         // Into a PC that has none of them: the share comes with its name.
         let mut there = AppState::default();
@@ -1835,9 +1909,11 @@ mod tests {
         let saved = load_from(&path);
         assert!(saved.state.settings.show_hidden);
         assert_eq!(saved.state.pinned, vec!["C:\\Pinned".to_string()]);
-        assert!(std::fs::read_dir(&dir)
-            .expect("lists")
-            .any(|e| e.is_ok_and(|e| e.file_name().to_string_lossy().starts_with("state.corrupt-"))));
+        assert!(
+            std::fs::read_dir(&dir)
+                .expect("lists")
+                .any(|e| e.is_ok_and(|e| e.file_name().to_string_lossy().starts_with("state.corrupt-")))
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 

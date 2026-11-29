@@ -46,7 +46,11 @@ fn state_of(status: i32) -> &'static str {
         TRUST_E_BAD_DIGEST | CRYPT_E_BAD_MSG => "invalid",
         CERT_E_EXPIRED => "expired",
         CERT_E_REVOKED => "revoked",
-        CERT_E_UNTRUSTEDROOT | CERT_E_CHAINING | TRUST_E_EXPLICIT_DISTRUST | TRUST_E_SUBJECT_NOT_TRUSTED | CRYPT_E_SECURITY_SETTINGS => "untrusted",
+        CERT_E_UNTRUSTEDROOT
+        | CERT_E_CHAINING
+        | TRUST_E_EXPLICIT_DISTRUST
+        | TRUST_E_SUBJECT_NOT_TRUSTED
+        | CRYPT_E_SECURITY_SETTINGS => "untrusted",
         _ => "unknown",
     }
 }
@@ -58,25 +62,32 @@ pub fn verify(path: &str) -> Signature {
 
 #[cfg(not(windows))]
 pub fn verify(_: &str) -> Signature {
-    Signature { state: "unknown", ..Default::default() }
+    Signature {
+        state: "unknown",
+        ..Default::default()
+    }
 }
 
 #[cfg(windows)]
 mod imp {
-    use super::{state_of, Signature};
+    use super::{Signature, state_of};
     use std::os::windows::io::AsRawHandle;
-    use windows::core::{w, HRESULT, PCWSTR};
     use windows::Win32::Foundation::{FILETIME, HANDLE, HWND, INVALID_HANDLE_VALUE};
     use windows::Win32::Security::Cryptography::Catalog::{
-        CryptCATAdminAcquireContext2, CryptCATAdminCalcHashFromFileHandle2, CryptCATAdminEnumCatalogFromHash, CryptCATAdminReleaseCatalogContext, CryptCATAdminReleaseContext,
-        CryptCATCatalogInfoFromContext, CATALOG_INFO,
+        CATALOG_INFO, CryptCATAdminAcquireContext2, CryptCATAdminCalcHashFromFileHandle2,
+        CryptCATAdminEnumCatalogFromHash, CryptCATAdminReleaseCatalogContext, CryptCATAdminReleaseContext,
+        CryptCATCatalogInfoFromContext,
     };
-    use windows::Win32::Security::Cryptography::{CertGetNameStringW, CERT_CONTEXT, CERT_NAME_ISSUER_FLAG, CERT_NAME_SIMPLE_DISPLAY_TYPE};
+    use windows::Win32::Security::Cryptography::{
+        CERT_CONTEXT, CERT_NAME_ISSUER_FLAG, CERT_NAME_SIMPLE_DISPLAY_TYPE, CertGetNameStringW,
+    };
     use windows::Win32::Security::WinTrust::{
-        WTHelperGetProvSignerFromChain, WTHelperProvDataFromStateData, WinVerifyTrust, WINTRUST_ACTION_GENERIC_VERIFY_V2, WINTRUST_CATALOG_INFO, WINTRUST_DATA, WINTRUST_DATA_0,
-        WINTRUST_FILE_INFO, WTD_CACHE_ONLY_URL_RETRIEVAL, WTD_CHOICE_CATALOG, WTD_CHOICE_FILE, WTD_REVOCATION_CHECK_NONE, WTD_REVOKE_NONE, WTD_STATEACTION_CLOSE,
-        WTD_STATEACTION_VERIFY, WTD_UI_NONE,
+        WINTRUST_ACTION_GENERIC_VERIFY_V2, WINTRUST_CATALOG_INFO, WINTRUST_DATA, WINTRUST_DATA_0, WINTRUST_FILE_INFO,
+        WTD_CACHE_ONLY_URL_RETRIEVAL, WTD_CHOICE_CATALOG, WTD_CHOICE_FILE, WTD_REVOCATION_CHECK_NONE, WTD_REVOKE_NONE,
+        WTD_STATEACTION_CLOSE, WTD_STATEACTION_VERIFY, WTD_UI_NONE, WTHelperGetProvSignerFromChain,
+        WTHelperProvDataFromStateData, WinVerifyTrust,
     };
+    use windows::core::{HRESULT, PCWSTR, w};
 
     fn wide(text: &str) -> Vec<u16> {
         text.encode_utf16().chain(Some(0)).collect()
@@ -111,10 +122,19 @@ mod imp {
         data.dwProvFlags = WTD_CACHE_ONLY_URL_RETRIEVAL | WTD_REVOCATION_CHECK_NONE;
         let no_window = HWND(INVALID_HANDLE_VALUE.0);
         let status = unsafe { WinVerifyTrust(no_window, &mut action, &mut data as *mut _ as *mut _) };
-        let mut signature = Signature { state: state_of(status), catalog, detail: (status != 0).then(|| HRESULT(status).message()), ..Default::default() };
+        let mut signature = Signature {
+            state: state_of(status),
+            catalog,
+            detail: (status != 0).then(|| HRESULT(status).message()),
+            ..Default::default()
+        };
         unsafe {
             let provider = WTHelperProvDataFromStateData(data.hWVTStateData);
-            let signer = if provider.is_null() { std::ptr::null_mut() } else { WTHelperGetProvSignerFromChain(provider, 0, false, 0) };
+            let signer = if provider.is_null() {
+                std::ptr::null_mut()
+            } else {
+                WTHelperGetProvSignerFromChain(provider, 0, false, 0)
+            };
             if let Some(signer) = signer.as_ref() {
                 if signer.csCertChain > 0 && !signer.pasCertChain.is_null() {
                     let cert = (*signer.pasCertChain).pCert;
@@ -134,15 +154,26 @@ mod imp {
 
     pub fn verify(path: &str) -> Signature {
         let path_w = wide(path);
-        let mut file = WINTRUST_FILE_INFO { cbStruct: size_of::<WINTRUST_FILE_INFO>() as u32, pcwszFilePath: PCWSTR(path_w.as_ptr()), ..Default::default() };
-        let data = WINTRUST_DATA { dwUnionChoice: WTD_CHOICE_FILE, Anonymous: WINTRUST_DATA_0 { pFile: &mut file }, ..Default::default() };
+        let mut file = WINTRUST_FILE_INFO {
+            cbStruct: size_of::<WINTRUST_FILE_INFO>() as u32,
+            pcwszFilePath: PCWSTR(path_w.as_ptr()),
+            ..Default::default()
+        };
+        let data = WINTRUST_DATA {
+            dwUnionChoice: WTD_CHOICE_FILE,
+            Anonymous: WINTRUST_DATA_0 { pFile: &mut file },
+            ..Default::default()
+        };
         let own = unsafe { check(data, false) };
         // A catalog is found by the whole file's hash: past 100 MB that's slow, and Windows' own
         // files that big are signed in themselves.
         if own.state != "unsigned" || std::fs::metadata(path).is_ok_and(|m| m.len() > CATALOG_LIMIT) {
             return own;
         }
-        in_catalog(path, &path_w).unwrap_or(Signature { state: "unsigned", ..Default::default() })
+        in_catalog(path, &path_w).unwrap_or(Signature {
+            state: "unsigned",
+            ..Default::default()
+        })
     }
 
     const CATALOG_LIMIT: u64 = 100 << 20;
@@ -160,10 +191,18 @@ mod imp {
             let mut size = 0u32;
             let _ = unsafe { CryptCATAdminCalcHashFromFileHandle2(admin, handle, &mut size, None, None) };
             let mut hash = vec![0u8; size as usize];
-            if size > 0 && unsafe { CryptCATAdminCalcHashFromFileHandle2(admin, handle, &mut size, Some(hash.as_mut_ptr()), None) }.is_ok() {
+            if size > 0
+                && unsafe {
+                    CryptCATAdminCalcHashFromFileHandle2(admin, handle, &mut size, Some(hash.as_mut_ptr()), None)
+                }
+                .is_ok()
+            {
                 let catalog = unsafe { CryptCATAdminEnumCatalogFromHash(admin, &hash, None, None) };
                 if catalog != 0 {
-                    let mut info = CATALOG_INFO { cbStruct: size_of::<CATALOG_INFO>() as u32, ..Default::default() };
+                    let mut info = CATALOG_INFO {
+                        cbStruct: size_of::<CATALOG_INFO>() as u32,
+                        ..Default::default()
+                    };
                     if unsafe { CryptCATCatalogInfoFromContext(catalog, &mut info, 0) }.is_ok() {
                         // The catalog lists its members by their hash, in upper-case hex.
                         let tag = wide(&hash.iter().map(|b| format!("{b:02X}")).collect::<String>());
@@ -178,7 +217,11 @@ mod imp {
                             hCatAdmin: admin,
                             ..Default::default()
                         };
-                        let data = WINTRUST_DATA { dwUnionChoice: WTD_CHOICE_CATALOG, Anonymous: WINTRUST_DATA_0 { pCatalog: &mut member }, ..Default::default() };
+                        let data = WINTRUST_DATA {
+                            dwUnionChoice: WTD_CHOICE_CATALOG,
+                            Anonymous: WINTRUST_DATA_0 { pCatalog: &mut member },
+                            ..Default::default()
+                        };
                         found = Some(unsafe { check(data, true) });
                     }
                     let _ = unsafe { CryptCATAdminReleaseCatalogContext(admin, catalog, 0) };
@@ -203,7 +246,10 @@ mod tests {
         let windows = std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".into());
         let kernel32 = verify(&format!(r"{windows}\System32\kernel32.dll"));
         assert_eq!(kernel32.state, "valid", "{kernel32:?}");
-        assert!(kernel32.signer.as_deref().is_some_and(|s| s.contains("Microsoft")), "{kernel32:?}");
+        assert!(
+            kernel32.signer.as_deref().is_some_and(|s| s.contains("Microsoft")),
+            "{kernel32:?}"
+        );
         assert!(kernel32.issuer.is_some());
 
         let dir = std::env::temp_dir().join(format!("glint-sign-{}", std::process::id()));
@@ -218,7 +264,10 @@ mod tests {
         let signed = format!(r"{x86}\Microsoft\Edge\Application\msedge.exe");
         if std::path::Path::new(&signed).exists() {
             let original = verify(&signed);
-            assert!(original.state == "valid" && !original.catalog && original.signed_at.is_some(), "{original:?}");
+            assert!(
+                original.state == "valid" && !original.catalog && original.signed_at.is_some(),
+                "{original:?}"
+            );
             let mut bytes = std::fs::read(&signed).unwrap();
             let middle = bytes.len() / 2;
             bytes[middle] ^= 0xFF;

@@ -39,8 +39,13 @@ pub fn found_in(appdata: Option<&Path>, programs: &[PathBuf]) -> Option<Found> {
 /// XYplorer's own folder for storage modes 1 and 2: two folders above a portable copy's `Data\tag.dat`
 /// when `XYplorer.exe` is there; else the one Windows knows it by; else None.
 pub fn base_of(tag_dat: &Path) -> Option<PathBuf> {
-    let portable = tag_dat.parent().and_then(Path::parent).filter(|p| p.join("XYplorer.exe").is_file());
-    portable.map(Path::to_path_buf).or_else(|| programs().into_iter().next())
+    let portable = tag_dat
+        .parent()
+        .and_then(Path::parent)
+        .filter(|p| p.join("XYplorer.exe").is_file());
+    portable
+        .map(Path::to_path_buf)
+        .or_else(|| programs().into_iter().next())
 }
 
 /// A file read whole, at most `cap` bytes plus one (so the caller can tell it was more). Opened for reading with
@@ -82,7 +87,15 @@ pub(crate) fn modified_ms(path: &Path) -> i64 {
 
 /// A file's text: UTF-16 by its mark or when its second byte is 0, else UTF-8 (what isn't is replaced).
 fn text_of(bytes: &[u8]) -> String {
-    let utf16 = |b: &[u8]| String::from_utf16_lossy(&b.as_chunks::<2>().0.iter().map(|&c| u16::from_le_bytes(c)).collect::<Vec<_>>());
+    let utf16 = |b: &[u8]| {
+        String::from_utf16_lossy(
+            &b.as_chunks::<2>()
+                .0
+                .iter()
+                .map(|&c| u16::from_le_bytes(c))
+                .collect::<Vec<_>>(),
+        )
+    };
     match bytes {
         [0xFF, 0xFE, rest @ ..] => utf16(rest),
         [0xEF, 0xBB, 0xBF, rest @ ..] => String::from_utf8_lossy(rest).into_owned(),
@@ -94,7 +107,9 @@ fn text_of(bytes: &[u8]) -> String {
 /// The folder `program\Startup.ini` gives as XYplorer's app data (`[Appdata]` `Path=`): `<xypath>` and
 /// `%VARIABLES%` filled in, a relative one taken from the program's folder.
 fn startup_dir(program: &Path) -> Option<PathBuf> {
-    let bytes = read_shared(&program.join("Startup.ini"), INI_MAX_BYTES).ok().filter(|b| b.len() <= INI_MAX_BYTES)?;
+    let bytes = read_shared(&program.join("Startup.ini"), INI_MAX_BYTES)
+        .ok()
+        .filter(|b| b.len() <= INI_MAX_BYTES)?;
     let text = text_of(&bytes);
     let mut inside = false;
     let mut path = None;
@@ -102,9 +117,10 @@ fn startup_dir(program: &Path) -> Option<PathBuf> {
         if line.starts_with('[') {
             inside = line.eq_ignore_ascii_case("[appdata]");
         } else if let (true, Some((key, value))) = (inside, line.split_once('='))
-            && key.trim().eq_ignore_ascii_case("path") {
-                path = Some(value.trim().trim_matches('"').to_string());
-            }
+            && key.trim().eq_ignore_ascii_case("path")
+        {
+            path = Some(value.trim().trim_matches('"').to_string());
+        }
     }
     let path = path.filter(|p| !p.is_empty())?;
     let home = program.to_string_lossy();
@@ -122,12 +138,12 @@ fn startup_dir(program: &Path) -> Option<PathBuf> {
 /// program in it. Registry reads only.
 #[cfg(windows)]
 fn programs() -> Vec<PathBuf> {
-    use windows::core::{HSTRING, PWSTR};
     use windows::Win32::Foundation::{ERROR_NO_MORE_ITEMS, ERROR_SUCCESS};
     use windows::Win32::System::Registry::{
-        RegCloseKey, RegEnumKeyExW, RegGetValueW, RegOpenKeyExW, HKEY, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ,
-        RRF_RT_REG_EXPAND_SZ, RRF_RT_REG_SZ,
+        HKEY, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ, RRF_RT_REG_EXPAND_SZ, RRF_RT_REG_SZ, RegCloseKey,
+        RegEnumKeyExW, RegGetValueW, RegOpenKeyExW,
     };
+    use windows::core::{HSTRING, PWSTR};
 
     /// A string value (environment variables filled in) of `key` under `root`; the key's own when `name` is empty.
     fn string(root: HKEY, key: &str, name: &str) -> Option<String> {
@@ -136,7 +152,15 @@ fn programs() -> Vec<PathBuf> {
         let mut size = (buf.len() * 2) as u32;
         // SAFETY: `buf` holds `size` bytes; the call writes at most that many and says how many it wrote.
         let got = unsafe {
-            RegGetValueW(root, &key, &name, RRF_RT_REG_SZ | RRF_RT_REG_EXPAND_SZ, None, Some(buf.as_mut_ptr().cast()), Some(&mut size))
+            RegGetValueW(
+                root,
+                &key,
+                &name,
+                RRF_RT_REG_SZ | RRF_RT_REG_EXPAND_SZ,
+                None,
+                Some(buf.as_mut_ptr().cast()),
+                Some(&mut size),
+            )
         };
         if got != ERROR_SUCCESS {
             return None;
@@ -158,7 +182,18 @@ fn programs() -> Vec<PathBuf> {
             let mut buf = [0u16; 256];
             let mut len = buf.len() as u32;
             // SAFETY: `buf` holds `len` units; the call writes at most that many.
-            let got = unsafe { RegEnumKeyExW(opened, i, Some(PWSTR(buf.as_mut_ptr())), &mut len, None, None, None, None) };
+            let got = unsafe {
+                RegEnumKeyExW(
+                    opened,
+                    i,
+                    Some(PWSTR(buf.as_mut_ptr())),
+                    &mut len,
+                    None,
+                    None,
+                    None,
+                    None,
+                )
+            };
             if got == ERROR_NO_MORE_ITEMS {
                 break;
             }
@@ -223,13 +258,21 @@ mod tests {
     use std::sync::atomic::{AtomicUsize, Ordering};
 
     fn fixture(name: &str) -> Vec<u8> {
-        std::fs::read(format!("{}/../../tests/fixtures/marks/{name}", env!("CARGO_MANIFEST_DIR"))).unwrap_or_default()
+        std::fs::read(format!(
+            "{}/../../tests/fixtures/marks/{name}",
+            env!("CARGO_MANIFEST_DIR")
+        ))
+        .unwrap_or_default()
     }
 
     /// A folder of the test's own, empty.
     fn folder() -> PathBuf {
         static N: AtomicUsize = AtomicUsize::new(0);
-        let d = std::env::temp_dir().join(format!("glint-xyfind-{}-{}", std::process::id(), N.fetch_add(1, Ordering::Relaxed)));
+        let d = std::env::temp_dir().join(format!(
+            "glint-xyfind-{}-{}",
+            std::process::id(),
+            N.fetch_add(1, Ordering::Relaxed)
+        ));
         let _ = std::fs::remove_dir_all(&d);
         let _ = std::fs::create_dir_all(&d);
         d
@@ -270,15 +313,24 @@ mod tests {
         let program = dir.join("prog");
         put(&program, "Data/tag.dat", &fixture("v3-storage0.dat"));
         let there = put(&dir, "elsewhere/tag.dat", &fixture("real-v5-zh.dat"));
-        let ini = format!("[General]\r\nPath=wrong\r\n[Appdata]\r\nPath={}\r\n", dir.join("elsewhere").display());
+        let ini = format!(
+            "[General]\r\nPath=wrong\r\n[Appdata]\r\nPath={}\r\n",
+            dir.join("elsewhere").display()
+        );
         put(&program, "Startup.ini", ini.as_bytes());
         let found = found_in(None, std::slice::from_ref(&program)).unwrap();
         assert_eq!(found.path, there.to_string_lossy());
         // <xypath> and a relative path are taken from the program's folder, and the file may be UTF-16.
-        let ini16: Vec<u8> = "[appdata]\r\npath=<xypath>\\Own\r\n".encode_utf16().flat_map(u16::to_le_bytes).collect();
+        let ini16: Vec<u8> = "[appdata]\r\npath=<xypath>\\Own\r\n"
+            .encode_utf16()
+            .flat_map(u16::to_le_bytes)
+            .collect();
         put(&program, "Startup.ini", &ini16);
         let own = put(&program, "Own/tag.dat", &fixture("v5-storage2.dat"));
-        assert_eq!(found_in(None, std::slice::from_ref(&program)).unwrap().path, own.to_string_lossy());
+        assert_eq!(
+            found_in(None, std::slice::from_ref(&program)).unwrap().path,
+            own.to_string_lossy()
+        );
         put(&program, "Startup.ini", b"[Appdata]\nPath=Own\n");
         assert_eq!(found_in(None, &[program]).unwrap().path, own.to_string_lossy());
         let _ = std::fs::remove_dir_all(&dir);
@@ -295,7 +347,10 @@ mod tests {
         assert_eq!(found_in(Some(&dir), &[]), None);
         // A damaged one is passed over for the next place.
         let good = put(&dir, "p/Data/tag.dat", &fixture("v5-storage2.dat"));
-        assert_eq!(found_in(Some(&dir), &[dir.join("p")]).unwrap().path, good.to_string_lossy());
+        assert_eq!(
+            found_in(Some(&dir), &[dir.join("p")]).unwrap().path,
+            good.to_string_lossy()
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 

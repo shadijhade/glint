@@ -216,13 +216,15 @@ pub async fn file_op(window: Window, op: FileOp) -> Result<Performed, String> {
             return Err("Previous versions are read-only: copy what you need out of them".into());
         }
         if let FileOp::Copy { sources, dest } = &op
-            && sources.iter().any(|s| shadow(s)) {
-                return crate::versions::copy_out(sources, dest);
-            }
+            && sources.iter().any(|s| shadow(s))
+        {
+            return crate::versions::copy_out(sources, dest);
+        }
         if let FileOp::CopyInto { items } = &op
-            && items.iter().any(|b| shadow(&b.path)) {
-                return crate::versions::copy_into(items);
-            }
+            && items.iter().any(|b| shadow(&b.path))
+        {
+            return crate::versions::copy_into(items);
+        }
         // A preview handler may hold the file open: what's moved, renamed or deleted goes from the preview first.
         let leaving: Vec<String> = match &op {
             FileOp::Move { sources, .. } => sources.clone(),
@@ -539,7 +541,9 @@ mod inner {
     fn reparse_point(entry: &std::fs::DirEntry) -> bool {
         use std::os::windows::fs::MetadataExt;
         const REPARSE_POINT: u32 = 0x400;
-        entry.metadata().map_or(true, |m| m.file_attributes() & REPARSE_POINT != 0)
+        entry
+            .metadata()
+            .map_or(true, |m| m.file_attributes() & REPARSE_POINT != 0)
     }
 
     #[cfg(not(windows))]
@@ -555,7 +559,9 @@ mod inner {
         }
         let (mut stack, mut seen) = (vec![PathBuf::new()], 0usize);
         while let Some(under) = stack.pop() {
-            let Ok(entries) = std::fs::read_dir(root.join(&under)) else { continue };
+            let Ok(entries) = std::fs::read_dir(root.join(&under)) else {
+                continue;
+            };
             for entry in entries.flatten().filter(plain_dir) {
                 seen += 1;
                 if seen > WALK_MAX {
@@ -589,16 +595,27 @@ mod inner {
         same_volume: &dyn Fn(&str, &str) -> bool,
         read: &dyn Fn(&str) -> Marks,
     ) -> Inside {
-        let far: Vec<&str> = moves.iter().filter(|(from, to)| !same_volume(from, to)).map(|(from, _)| *from).collect();
+        let far: Vec<&str> = moves
+            .iter()
+            .filter(|(from, to)| !same_volume(from, to))
+            .map(|(from, _)| *from)
+            .collect();
         read_inside(&far, read)
     }
 
     /// Gives each folder under a pair's destination, at the place it had under the source, the marks it had, where
     /// that folder is there and `read` finds it none (a folder merged into, or one that kept its streams).
-    pub fn give_inside(pairs: &[(String, String)], inside: &Inside, read: &dyn Fn(&str) -> Marks, give: &dyn Fn(&str, &Marks)) {
+    pub fn give_inside(
+        pairs: &[(String, String)],
+        inside: &Inside,
+        read: &dyn Fn(&str) -> Marks,
+        give: &dyn Fn(&str, &Marks),
+    ) {
         let same = |a: &str, b: &str| a.trim_end_matches('\\').eq_ignore_ascii_case(b.trim_end_matches('\\'));
         for (from, to) in pairs {
-            let Some((_, folders)) = inside.iter().find(|(root, _)| same(root, from)) else { continue };
+            let Some((_, folders)) = inside.iter().find(|(root, _)| same(root, from)) else {
+                continue;
+            };
             for (rel, marks) in folders {
                 let target = Path::new(to).join(rel);
                 if target.is_dir() {
@@ -620,13 +637,17 @@ mod inner {
         use std::os::windows::fs::OpenOptionsExt;
         use std::os::windows::io::AsRawHandle;
         use windows::Win32::Foundation::HANDLE;
-        use windows::Win32::Storage::FileSystem::{GetFileInformationByHandle, BY_HANDLE_FILE_INFORMATION};
+        use windows::Win32::Storage::FileSystem::{BY_HANDLE_FILE_INFORMATION, GetFileInformationByHandle};
         const FILE_READ_ATTRIBUTES: u32 = 0x80;
         const FILE_FLAG_BACKUP_SEMANTICS: u32 = 0x0200_0000;
         let serial = |path: &str| -> Option<u32> {
             let path = Path::new(path);
             let open = |p: &Path| {
-                std::fs::OpenOptions::new().access_mode(FILE_READ_ATTRIBUTES).custom_flags(FILE_FLAG_BACKUP_SEMANTICS).open(p).ok()
+                std::fs::OpenOptions::new()
+                    .access_mode(FILE_READ_ATTRIBUTES)
+                    .custom_flags(FILE_FLAG_BACKUP_SEMANTICS)
+                    .open(p)
+                    .ok()
             };
             let file = path.ancestors().take(2).find_map(open)?;
             let mut info = BY_HANDLE_FILE_INFORMATION::default();
@@ -651,14 +672,21 @@ mod inner {
 
         fn folder() -> PathBuf {
             static N: AtomicUsize = AtomicUsize::new(0);
-            let d = std::env::temp_dir().join(format!("glint-inner-{}-{}", std::process::id(), N.fetch_add(1, Ordering::Relaxed)));
+            let d = std::env::temp_dir().join(format!(
+                "glint-inner-{}-{}",
+                std::process::id(),
+                N.fetch_add(1, Ordering::Relaxed)
+            ));
             let _ = std::fs::remove_dir_all(&d);
             let _ = std::fs::create_dir_all(&d);
             d
         }
 
         fn marked(label: &str) -> Marks {
-            Marks { label: Some(label.into()), ..Marks::default() }
+            Marks {
+                label: Some(label.into()),
+                ..Marks::default()
+            }
         }
 
         /// Marks by lowercase path, standing for the real homes.
@@ -686,7 +714,13 @@ mod inner {
             let src = folder();
             std::fs::create_dir_all(src.join("a").join("b").join("c")).unwrap();
             fake.put(&src.join("a").join("b"), marked("Red"));
-            fake.put(&src.join("a").join("b").join("c"), Marks { comment: Some("note".into()), ..Marks::default() });
+            fake.put(
+                &src.join("a").join("b").join("c"),
+                Marks {
+                    comment: Some("note".into()),
+                    ..Marks::default()
+                },
+            );
             src
         }
 
@@ -701,7 +735,11 @@ mod inner {
             give_inside(&[pair(&from, &to)], &inside, &|p| fake.read(p), &|p, m| fake.give(p, m));
             assert_eq!(fake.read(&to.join("b").to_string_lossy()), marked("Red"));
             assert_eq!(fake.read(&to.join("b").join("c").to_string_lossy()), marked("Theirs"));
-            assert_eq!(fake.read(&from.join("b").to_string_lossy()), marked("Red"), "a copy leaves the original");
+            assert_eq!(
+                fake.read(&from.join("b").to_string_lossy()),
+                marked("Red"),
+                "a copy leaves the original"
+            );
             let _ = std::fs::remove_dir_all(&src);
             let _ = std::fs::remove_dir_all(&dst);
         }
@@ -712,12 +750,17 @@ mod inner {
             let (src, dst) = (tree(&fake), folder());
             let (from, to) = (src.join("a"), dst.join("a"));
             let far = |_: &str, _: &str| false;
-            let inside = read_before_move(&[(&from.to_string_lossy(), &dst.to_string_lossy())], &far, &|p| fake.read(p));
+            let inside = read_before_move(&[(&from.to_string_lossy(), &dst.to_string_lossy())], &far, &|p| {
+                fake.read(p)
+            });
             std::fs::rename(&from, &to).unwrap();
             fake.0.borrow_mut().clear();
             give_inside(&[pair(&from, &to)], &inside, &|p| fake.read(p), &|p, m| fake.give(p, m));
             assert_eq!(fake.read(&to.join("b").to_string_lossy()), marked("Red"));
-            assert_eq!(fake.read(&to.join("b").join("c").to_string_lossy()).comment.as_deref(), Some("note"));
+            assert_eq!(
+                fake.read(&to.join("b").join("c").to_string_lossy()).comment.as_deref(),
+                Some("note")
+            );
             let _ = std::fs::remove_dir_all(&src);
             let _ = std::fs::remove_dir_all(&dst);
         }
@@ -726,7 +769,10 @@ mod inner {
         fn two_paths_on_one_volume_are_told_so_and_for_them_a_move_reads_nothing() {
             let fake = Fake::default();
             let (src, dst) = (tree(&fake), folder());
-            let (from, there) = (src.join("a").to_string_lossy().into_owned(), dst.join("not-yet").to_string_lossy().into_owned());
+            let (from, there) = (
+                src.join("a").to_string_lossy().into_owned(),
+                dst.join("not-yet").to_string_lossy().into_owned(),
+            );
             if !same_volume(&from, &there) {
                 // Not an answer this run can give (the volume can't be asked): nothing to assert.
                 return;
@@ -760,7 +806,13 @@ mod inner {
             fake.put(&outside.join("deep"), marked("Elsewhere"));
             let link = src.join("a").join("link");
             let made = std::process::Command::new("cmd")
-                .args(["/C", "mklink", "/J", &link.to_string_lossy(), &outside.to_string_lossy()])
+                .args([
+                    "/C",
+                    "mklink",
+                    "/J",
+                    &link.to_string_lossy(),
+                    &outside.to_string_lossy(),
+                ])
                 .output()
                 .is_ok_and(|o| o.status.success());
             if made {
@@ -788,42 +840,42 @@ mod imp {
     use std::process::Command;
     use std::sync::{Arc, Condvar, Mutex};
     use std::time::Duration;
-    use windows::core::{implement, w, ComObject, Interface, Ref, BOOL, GUID, HRESULT, HSTRING, PCWSTR};
     use windows::Win32::Foundation::{
-        GlobalFree, COLORREF, ERROR_ACCESS_DENIED, ERROR_CANCELLED, ERROR_FILE_NOT_FOUND, ERROR_NO_ASSOCIATION,
-        ERROR_PATH_NOT_FOUND, HANDLE, HGLOBAL, HWND, LPARAM, POINT, SIZE,
+        COLORREF, ERROR_ACCESS_DENIED, ERROR_CANCELLED, ERROR_FILE_NOT_FOUND, ERROR_NO_ASSOCIATION,
+        ERROR_PATH_NOT_FOUND, GlobalFree, HANDLE, HGLOBAL, HWND, LPARAM, POINT, SIZE,
     };
     use windows::Win32::Graphics::Gdi::{
-        CreateCompatibleDC, CreateDIBSection, DeleteDC, DeleteObject, GetDIBits, GetObjectW, BITMAP, BITMAPINFO,
-        BITMAPINFOHEADER, BI_RGB, DIB_RGB_COLORS, HBITMAP, HGDIOBJ,
+        BI_RGB, BITMAP, BITMAPINFO, BITMAPINFOHEADER, CreateCompatibleDC, CreateDIBSection, DIB_RGB_COLORS, DeleteDC,
+        DeleteObject, GetDIBits, GetObjectW, HBITMAP, HGDIOBJ,
     };
     use windows::Win32::System::Com::{
-        CoCreateInstance, CoInitializeEx, CoTaskMemFree, CoUninitialize, IBindCtx, IDataObject, IPersistFile,
-        CLSCTX_ALL, CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, STGM_READ,
+        CLSCTX_ALL, CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoCreateInstance,
+        CoInitializeEx, CoTaskMemFree, CoUninitialize, IBindCtx, IDataObject, IPersistFile, STGM_READ,
     };
     use windows::Win32::System::DataExchange::{
         CloseClipboard, EmptyClipboard, GetClipboardData, IsClipboardFormatAvailable, OpenClipboard,
         RegisterClipboardFormatW, SetClipboardData,
     };
-    use windows::Win32::System::Memory::{GlobalAlloc, GlobalLock, GlobalSize, GlobalUnlock, GMEM_MOVEABLE};
-    use windows::Win32::System::Ole::{IDropSource, CF_HDROP, DROPEFFECT_COPY, DROPEFFECT_LINK, DROPEFFECT_MOVE};
+    use windows::Win32::System::Memory::{GMEM_MOVEABLE, GlobalAlloc, GlobalLock, GlobalSize, GlobalUnlock};
+    use windows::Win32::System::Ole::{CF_HDROP, DROPEFFECT_COPY, DROPEFFECT_LINK, DROPEFFECT_MOVE, IDropSource};
     use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON, VK_RBUTTON};
     use windows::Win32::UI::Shell::Common::ITEMIDLIST;
     use windows::Win32::UI::Shell::{
-        BHID_DataObject, DragQueryFileW, FileOperation, IDragSourceHelper2, IFileOperation, IFileOperationProgressSink,
+        BHID_DataObject, DROPFILES, DSH_ALLOWDROPDESCRIPTIONTEXT, DragQueryFileW, FILEOPERATION_FLAGS, FOF_ALLOWUNDO,
+        FOF_NOCONFIRMATION, FOF_NOCONFIRMMKDIR, FOF_RENAMEONCOLLISION, FOF_WANTNUKEWARNING, FOFX_RECYCLEONDELETE,
+        FileOperation, HDROP, IDragSourceHelper2, IFileOperation, IFileOperationProgressSink,
         IFileOperationProgressSink_Impl, ILCreateFromPathW, ILFree, IShellItem, IShellItemImageFactory, IShellLinkW,
-        SHAddToRecentDocs, SHCreateItemFromParsingName, SHCreateShellItemArrayFromIDLists, SHDoDragDrop,
-        SHObjectProperties, SHOpenWithDialog, ShellExecuteExW, ShellLink, DROPFILES, DSH_ALLOWDROPDESCRIPTIONTEXT,
-        FILEOPERATION_FLAGS, FOFX_RECYCLEONDELETE, FOF_ALLOWUNDO, FOF_NOCONFIRMATION, FOF_NOCONFIRMMKDIR,
-        FOF_RENAMEONCOLLISION, FOF_WANTNUKEWARNING, HDROP, OAIF_ALLOW_REGISTRATION, OAIF_EXEC, OAIF_REGISTER_EXT,
-        OPENASINFO, SEE_MASK_FLAG_NO_UI, SEE_MASK_INVOKEIDLIST, SEE_MASK_NOASYNC, SHARD_PATHW, SHDRAGIMAGE,
-        SHELLEXECUTEINFOW, SHOP_FILEPATH, SIGDN, SIGDN_DESKTOPABSOLUTEPARSING, SIGDN_FILESYSPATH, SIIGBF_ICONONLY,
-        SIIGBF_INCACHEONLY,
+        OAIF_ALLOW_REGISTRATION, OAIF_EXEC, OAIF_REGISTER_EXT, OPENASINFO, SEE_MASK_FLAG_NO_UI, SEE_MASK_INVOKEIDLIST,
+        SEE_MASK_NOASYNC, SHARD_PATHW, SHAddToRecentDocs, SHCreateItemFromParsingName,
+        SHCreateShellItemArrayFromIDLists, SHDRAGIMAGE, SHDoDragDrop, SHELLEXECUTEINFOW, SHOP_FILEPATH,
+        SHObjectProperties, SHOpenWithDialog, SIGDN, SIGDN_DESKTOPABSOLUTEPARSING, SIGDN_FILESYSPATH, SIIGBF_ICONONLY,
+        SIIGBF_INCACHEONLY, ShellExecuteExW, ShellLink,
     };
     use windows::Win32::UI::WindowsAndMessaging::{
-        EnumWindows, GetSystemMetrics, GetWindowThreadProcessId, IsWindowVisible, SetForegroundWindow, SM_SWAPBUTTON,
-        SW_SHOWNORMAL,
+        EnumWindows, GetSystemMetrics, GetWindowThreadProcessId, IsWindowVisible, SM_SWAPBUTTON, SW_SHOWNORMAL,
+        SetForegroundWindow,
     };
+    use windows::core::{BOOL, ComObject, GUID, HRESULT, HSTRING, Interface, PCWSTR, Ref, implement, w};
 
     /// HRESULT for "cancelled" from the copy engine's progress dialog.
     const COPYENGINE_E_USER_CANCELLED: i32 = 0x8027_0000_u32 as i32;
@@ -903,8 +955,8 @@ mod imp {
     unsafe fn item(path: &str) -> Result<IShellItem, String> {
         // SAFETY: the path is a NUL-terminated HSTRING that lives through the call.
         unsafe {
-        SHCreateItemFromParsingName(&HSTRING::from(path), None::<&IBindCtx>)
-            .map_err(|e| format!("{path}: {}", e.message()))
+            SHCreateItemFromParsingName(&HSTRING::from(path), None::<&IBindCtx>)
+                .map_err(|e| format!("{path}: {}", e.message()))
         }
     }
 
@@ -941,16 +993,26 @@ mod imp {
         // it is a rename and costs nothing here): read now, for afterwards the source is gone.
         let going: Vec<(&str, &str)> = match &op {
             FileOp::Move { sources, dest } => sources.iter().map(|s| (s.as_str(), dest.as_str())).collect(),
-            FileOp::MoveBack { items } => items.iter().map(|back| (back.path.as_str(), back.folder.as_str())).collect(),
+            FileOp::MoveBack { items } => items
+                .iter()
+                .map(|back| (back.path.as_str(), back.folder.as_str()))
+                .collect(),
             _ => Vec::new(),
         };
         let inside = super::inner::read_before_move(&going, &super::inner::same_volume, &crate::marks::carry::taken);
         let performed = in_sta(move || unsafe { perform(owner, op) })?;
         if let Some(moved) = moved {
-            let pairs: Vec<(String, String)> = performed.items.iter().filter_map(|done| Some((done.from.clone(), done.to.clone()?))).collect();
+            let pairs: Vec<(String, String)> = performed
+                .items
+                .iter()
+                .filter_map(|done| Some((done.from.clone(), done.to.clone()?)))
+                .collect();
             crate::marks::carry::carry(&pairs, moved);
             for (from, marks) in &own {
-                let to = pairs.iter().find(|(source, _)| source.eq_ignore_ascii_case(from)).map(|(_, to)| to);
+                let to = pairs
+                    .iter()
+                    .find(|(source, _)| source.eq_ignore_ascii_case(from))
+                    .map(|(_, to)| to);
                 // Only where it has none now: a folder that kept its streams, or one it was merged into, keeps its own.
                 if let Some(to) = to.filter(|to| crate::marks::carry::taken(to).is_empty()) {
                     crate::marks::carry::given(to, marks);
@@ -963,7 +1025,12 @@ mod imp {
                 let roots: Vec<&str> = pairs.iter().map(|(from, _)| from.as_str()).collect();
                 super::inner::read_inside(&roots, &crate::marks::carry::taken)
             };
-            super::inner::give_inside(&pairs, &inside, &crate::marks::carry::taken, &crate::marks::carry::given);
+            super::inner::give_inside(
+                &pairs,
+                &inside,
+                &crate::marks::carry::taken,
+                &crate::marks::carry::given,
+            );
         }
         Ok(performed)
     }
@@ -1113,147 +1180,151 @@ mod imp {
         // SAFETY: COM calls on this thread's apartment, on interfaces made here; `owner` is zero or a window of the
         // caller's.
         unsafe {
-        // Either way, what's left of an item in the Recycle Bin is its `$I` record, which goes too.
-        let restoring = matches!(op, FileOp::Restore { .. });
-        let purging = matches!(op, FileOp::Purge { .. });
-        let fo: IFileOperation = CoCreateInstance(&FileOperation, None, CLSCTX_ALL).map_err(message)?;
-        if owner != 0 {
-            fo.SetOwnerWindow(hwnd(owner)).map_err(message)?;
-        }
-        let track = ComObject::new(Track::default());
-        let cookie = fo
-            .Advise(&track.to_interface::<IFileOperationProgressSink>())
-            .map_err(message)?;
-        let sink = None::<&IFileOperationProgressSink>;
-        let none = FILEOPERATION_FLAGS(0);
-        // The items asked for: the engine reports what's inside folders too.
-        let asked: Vec<String> = match &op {
-            FileOp::Copy { sources, .. } | FileOp::Move { sources, .. } => sources.clone(),
-            FileOp::Delete { paths, .. } | FileOp::Purge { paths } => paths.clone(),
-            FileOp::Rename { path, .. } => vec![path.clone()],
-            FileOp::MoveBack { items } | FileOp::Restore { items } | FileOp::CopyInto { items } => {
-                items.iter().map(|b| b.path.clone()).collect()
+            // Either way, what's left of an item in the Recycle Bin is its `$I` record, which goes too.
+            let restoring = matches!(op, FileOp::Restore { .. });
+            let purging = matches!(op, FileOp::Purge { .. });
+            let fo: IFileOperation = CoCreateInstance(&FileOperation, None, CLSCTX_ALL).map_err(message)?;
+            if owner != 0 {
+                fo.SetOwnerWindow(hwnd(owner)).map_err(message)?;
             }
-        };
-        match op {
-            FileOp::MoveBack { items } | FileOp::Restore { items } => {
-                fo.SetOperationFlags(FOF_ALLOWUNDO | FOF_NOCONFIRMMKDIR)
-                    .map_err(message)?;
-                for back in &items {
-                    // As File Explorer restores: into the folder it was deleted from, made again if it's gone.
-                    if restoring && !Path::new(&back.folder).exists() {
-                        std::fs::create_dir_all(&back.folder).map_err(|e| format!("{}: {e}", back.folder))?;
+            let track = ComObject::new(Track::default());
+            let cookie = fo
+                .Advise(&track.to_interface::<IFileOperationProgressSink>())
+                .map_err(message)?;
+            let sink = None::<&IFileOperationProgressSink>;
+            let none = FILEOPERATION_FLAGS(0);
+            // The items asked for: the engine reports what's inside folders too.
+            let asked: Vec<String> = match &op {
+                FileOp::Copy { sources, .. } | FileOp::Move { sources, .. } => sources.clone(),
+                FileOp::Delete { paths, .. } | FileOp::Purge { paths } => paths.clone(),
+                FileOp::Rename { path, .. } => vec![path.clone()],
+                FileOp::MoveBack { items } | FileOp::Restore { items } | FileOp::CopyInto { items } => {
+                    items.iter().map(|b| b.path.clone()).collect()
+                }
+            };
+            match op {
+                FileOp::MoveBack { items } | FileOp::Restore { items } => {
+                    fo.SetOperationFlags(FOF_ALLOWUNDO | FOF_NOCONFIRMMKDIR)
+                        .map_err(message)?;
+                    for back in &items {
+                        // As File Explorer restores: into the folder it was deleted from, made again if it's gone.
+                        if restoring && !Path::new(&back.folder).exists() {
+                            std::fs::create_dir_all(&back.folder).map_err(|e| format!("{}: {e}", back.folder))?;
+                        }
+                        fo.MoveItem(
+                            &item(&back.path)?,
+                            &item(&back.folder)?,
+                            &HSTRING::from(back.name.as_str()),
+                            sink,
+                        )
+                        .map_err(message)?;
                     }
-                    fo.MoveItem(
-                        &item(&back.path)?,
-                        &item(&back.folder)?,
-                        &HSTRING::from(back.name.as_str()),
-                        sink,
-                    )
-                    .map_err(message)?;
                 }
-            }
-            FileOp::Purge { paths } => {
-                fo.SetOperationFlags(FOF_NOCONFIRMATION).map_err(message)?;
-                for path in &paths {
-                    fo.DeleteItem(&item(path)?, sink).map_err(message)?;
+                FileOp::Purge { paths } => {
+                    fo.SetOperationFlags(FOF_NOCONFIRMATION).map_err(message)?;
+                    for path in &paths {
+                        fo.DeleteItem(&item(path)?, sink).map_err(message)?;
+                    }
                 }
-            }
-            FileOp::CopyInto { items } => {
-                fo.SetOperationFlags(FOF_ALLOWUNDO | FOF_NOCONFIRMMKDIR)
-                    .map_err(message)?;
-                for each in &items {
-                    fo.CopyItem(
-                        &item(&each.path)?,
-                        &item(&each.folder)?,
-                        &HSTRING::from(each.name.as_str()),
-                        sink,
-                    )
-                    .map_err(message)?;
+                FileOp::CopyInto { items } => {
+                    fo.SetOperationFlags(FOF_ALLOWUNDO | FOF_NOCONFIRMMKDIR)
+                        .map_err(message)?;
+                    for each in &items {
+                        fo.CopyItem(
+                            &item(&each.path)?,
+                            &item(&each.folder)?,
+                            &HSTRING::from(each.name.as_str()),
+                            sink,
+                        )
+                        .map_err(message)?;
+                    }
                 }
-            }
-            FileOp::Copy { sources, dest } => {
-                // Pasting into the folder the files came from makes "name - Copy" duplicates, like Explorer.
-                let duplicate = sources.iter().all(|s| parent_is(s, &dest));
-                let rename = if duplicate { FOF_RENAMEONCOLLISION } else { none };
-                fo.SetOperationFlags(FOF_ALLOWUNDO | FOF_NOCONFIRMMKDIR | rename)
-                    .map_err(message)?;
-                let folder = item(&dest)?;
-                for source in &sources {
-                    fo.CopyItem(&item(source)?, &folder, PCWSTR::null(), sink)
+                FileOp::Copy { sources, dest } => {
+                    // Pasting into the folder the files came from makes "name - Copy" duplicates, like Explorer.
+                    let duplicate = sources.iter().all(|s| parent_is(s, &dest));
+                    let rename = if duplicate { FOF_RENAMEONCOLLISION } else { none };
+                    fo.SetOperationFlags(FOF_ALLOWUNDO | FOF_NOCONFIRMMKDIR | rename)
+                        .map_err(message)?;
+                    let folder = item(&dest)?;
+                    for source in &sources {
+                        fo.CopyItem(&item(source)?, &folder, PCWSTR::null(), sink)
+                            .map_err(message)?;
+                    }
+                }
+                FileOp::Move { sources, dest } => {
+                    let sources: Vec<String> = sources.into_iter().filter(|s| !parent_is(s, &dest)).collect();
+                    if sources.is_empty() {
+                        let _ = fo.Unadvise(cookie);
+                        return Ok(Performed {
+                            completed: true,
+                            items: Vec::new(),
+                        });
+                    }
+                    fo.SetOperationFlags(FOF_ALLOWUNDO | FOF_NOCONFIRMMKDIR)
+                        .map_err(message)?;
+                    let folder = item(&dest)?;
+                    for source in &sources {
+                        fo.MoveItem(&item(source)?, &folder, PCWSTR::null(), sink)
+                            .map_err(message)?;
+                    }
+                }
+                FileOp::Delete {
+                    paths,
+                    permanent,
+                    confirm,
+                } => {
+                    // Like Explorer: recycle without asking, but warn if something can't be recycled.
+                    let flags = match (permanent, confirm) {
+                        (true, _) => none,
+                        (false, true) => FOF_ALLOWUNDO | FOFX_RECYCLEONDELETE,
+                        (false, false) => {
+                            FOF_ALLOWUNDO | FOFX_RECYCLEONDELETE | FOF_NOCONFIRMATION | FOF_WANTNUKEWARNING
+                        }
+                    };
+                    fo.SetOperationFlags(flags).map_err(message)?;
+                    for path in &paths {
+                        fo.DeleteItem(&item(path)?, sink).map_err(message)?;
+                    }
+                }
+                FileOp::Rename { path, name } => {
+                    fo.SetOperationFlags(FOF_ALLOWUNDO).map_err(message)?;
+                    fo.RenameItem(&item(&path)?, &HSTRING::from(name), sink)
                         .map_err(message)?;
                 }
             }
-            FileOp::Move { sources, dest } => {
-                let sources: Vec<String> = sources.into_iter().filter(|s| !parent_is(s, &dest)).collect();
-                if sources.is_empty() {
-                    let _ = fo.Unadvise(cookie);
-                    return Ok(Performed {
-                        completed: true,
-                        items: Vec::new(),
-                    });
+            let done = Arc::new((Mutex::new(false), Condvar::new()));
+            let raiser = raise_new_dialogs(done.clone());
+            let performed = fo.PerformOperations();
+            *done.0.lock().unwrap_or_else(|e| e.into_inner()) = true;
+            done.1.notify_one();
+            let _ = raiser.join();
+            let _ = fo.Unadvise(cookie);
+            let completed = match performed {
+                Ok(()) => !fo.GetAnyOperationsAborted().is_ok_and(|aborted| aborted.as_bool()),
+                Err(e) if e.code() == ERROR_CANCELLED.to_hresult() || e.code().0 == COPYENGINE_E_USER_CANCELLED => {
+                    false
                 }
-                fo.SetOperationFlags(FOF_ALLOWUNDO | FOF_NOCONFIRMMKDIR)
-                    .map_err(message)?;
-                let folder = item(&dest)?;
-                for source in &sources {
-                    fo.MoveItem(&item(source)?, &folder, PCWSTR::null(), sink)
-                        .map_err(message)?;
-                }
+                Err(e) => return Err(message(e)),
+            };
+            // The items asked for as a set (same path in any ASCII case, with or without a trailing backslash): the
+            // engine reports every item inside the folders too, and a big delete compared each with every one asked.
+            let key = |p: &str| p.trim_end_matches('\\').to_ascii_lowercase();
+            let wanted: std::collections::HashSet<String> = asked.iter().map(|a| key(a)).collect();
+            let items: Vec<Done> = track
+                .done
+                .take()
+                .into_iter()
+                .filter(|d| wanted.contains(&key(&d.from)))
+                .collect();
+            if restoring {
+                items
+                    .iter()
+                    .filter(|d| d.to.is_some())
+                    .for_each(|d| forget_recycled(&d.from));
+            } else if purging {
+                items.iter().for_each(|d| forget_recycled(&d.from));
             }
-            FileOp::Delete {
-                paths,
-                permanent,
-                confirm,
-            } => {
-                // Like Explorer: recycle without asking, but warn if something can't be recycled.
-                let flags = match (permanent, confirm) {
-                    (true, _) => none,
-                    (false, true) => FOF_ALLOWUNDO | FOFX_RECYCLEONDELETE,
-                    (false, false) => FOF_ALLOWUNDO | FOFX_RECYCLEONDELETE | FOF_NOCONFIRMATION | FOF_WANTNUKEWARNING,
-                };
-                fo.SetOperationFlags(flags).map_err(message)?;
-                for path in &paths {
-                    fo.DeleteItem(&item(path)?, sink).map_err(message)?;
-                }
-            }
-            FileOp::Rename { path, name } => {
-                fo.SetOperationFlags(FOF_ALLOWUNDO).map_err(message)?;
-                fo.RenameItem(&item(&path)?, &HSTRING::from(name), sink)
-                    .map_err(message)?;
-            }
-        }
-        let done = Arc::new((Mutex::new(false), Condvar::new()));
-        let raiser = raise_new_dialogs(done.clone());
-        let performed = fo.PerformOperations();
-        *done.0.lock().unwrap_or_else(|e| e.into_inner()) = true;
-        done.1.notify_one();
-        let _ = raiser.join();
-        let _ = fo.Unadvise(cookie);
-        let completed = match performed {
-            Ok(()) => !fo.GetAnyOperationsAborted().is_ok_and(|aborted| aborted.as_bool()),
-            Err(e) if e.code() == ERROR_CANCELLED.to_hresult() || e.code().0 == COPYENGINE_E_USER_CANCELLED => false,
-            Err(e) => return Err(message(e)),
-        };
-        // The items asked for as a set (same path in any ASCII case, with or without a trailing backslash): the
-        // engine reports every item inside the folders too, and a big delete compared each with every one asked.
-        let key = |p: &str| p.trim_end_matches('\\').to_ascii_lowercase();
-        let wanted: std::collections::HashSet<String> = asked.iter().map(|a| key(a)).collect();
-        let items: Vec<Done> = track
-            .done
-            .take()
-            .into_iter()
-            .filter(|d| wanted.contains(&key(&d.from)))
-            .collect();
-        if restoring {
-            items
-                .iter()
-                .filter(|d| d.to.is_some())
-                .for_each(|d| forget_recycled(&d.from));
-        } else if purging {
-            items.iter().for_each(|d| forget_recycled(&d.from));
-        }
-        Ok(Performed { completed, items })
+            Ok(Performed { completed, items })
         }
     }
 
@@ -1261,9 +1332,7 @@ mod imp {
     /// caller tries again a moment later, off the UI thread (`on_main_clipboard`).
     unsafe fn open_clipboard(owner: isize) -> Result<(), String> {
         // SAFETY: `owner` is zero or a live window, as OpenClipboard asks.
-        unsafe {
-        OpenClipboard(Some(hwnd(owner))).map_err(|_| super::CLIPBOARD_BUSY.into())
-        }
+        unsafe { OpenClipboard(Some(hwnd(owner))).map_err(|_| super::CLIPBOARD_BUSY.into()) }
     }
 
     /// Hands a copy of `bytes` to the clipboard, which owns the memory once SetClipboardData succeeds.
@@ -1271,19 +1340,19 @@ mod imp {
         // SAFETY: the clipboard is open, which is the caller's part; the block is allocated here with room for
         // `bytes`, locked while it is filled, and freed here unless the clipboard takes it.
         unsafe {
-        let handle = GlobalAlloc(GMEM_MOVEABLE, bytes.len()).map_err(message)?;
-        let ptr = GlobalLock(handle) as *mut u8;
-        if ptr.is_null() {
-            let _ = GlobalFree(Some(handle));
-            return Err("Out of memory".into());
-        }
-        std::ptr::copy_nonoverlapping(bytes.as_ptr(), ptr, bytes.len());
-        let _ = GlobalUnlock(handle);
-        if let Err(e) = SetClipboardData(format, Some(HANDLE(handle.0))) {
-            let _ = GlobalFree(Some(handle));
-            return Err(message(e));
-        }
-        Ok(())
+            let handle = GlobalAlloc(GMEM_MOVEABLE, bytes.len()).map_err(message)?;
+            let ptr = GlobalLock(handle) as *mut u8;
+            if ptr.is_null() {
+                let _ = GlobalFree(Some(handle));
+                return Err("Out of memory".into());
+            }
+            std::ptr::copy_nonoverlapping(bytes.as_ptr(), ptr, bytes.len());
+            let _ = GlobalUnlock(handle);
+            if let Err(e) = SetClipboardData(format, Some(HANDLE(handle.0))) {
+                let _ = GlobalFree(Some(handle));
+                return Err(message(e));
+            }
+            Ok(())
         }
     }
 
@@ -1343,17 +1412,17 @@ mod imp {
         // SAFETY: the clipboard is open, which is the caller's part, so the handle stays valid; the block is read up
         // to its own size and unlocked again.
         unsafe {
-        let handle = GetClipboardData(CF_UNICODETEXT).ok().filter(|h| !h.is_invalid())?;
-        let global = HGLOBAL(handle.0);
-        let ptr = GlobalLock(global) as *const u16;
-        let units = if ptr.is_null() {
-            &[][..]
-        } else {
-            std::slice::from_raw_parts(ptr, GlobalSize(global) / 2)
-        };
-        let text = String::from_utf16_lossy(&units[..units.iter().position(|&u| u == 0).unwrap_or(units.len())]);
-        let _ = GlobalUnlock(global);
-        Some(text)
+            let handle = GetClipboardData(CF_UNICODETEXT).ok().filter(|h| !h.is_invalid())?;
+            let global = HGLOBAL(handle.0);
+            let ptr = GlobalLock(global) as *const u16;
+            let units = if ptr.is_null() {
+                &[][..]
+            } else {
+                std::slice::from_raw_parts(ptr, GlobalSize(global) / 2)
+            };
+            let text = String::from_utf16_lossy(&units[..units.iter().position(|&u| u == 0).unwrap_or(units.len())]);
+            let _ = GlobalUnlock(global);
+            Some(text)
         }
     }
 
@@ -1362,15 +1431,15 @@ mod imp {
         // SAFETY: the clipboard is open, which is the caller's part, so the handle stays valid; the block is read up
         // to its own size and unlocked again.
         unsafe {
-        let handle = GetClipboardData(format).ok().filter(|h| !h.is_invalid())?;
-        let global = HGLOBAL(handle.0);
-        let ptr = GlobalLock(global) as *const u8;
-        if ptr.is_null() {
-            return None;
-        }
-        let bytes = std::slice::from_raw_parts(ptr, GlobalSize(global)).to_vec();
-        let _ = GlobalUnlock(global);
-        Some(bytes)
+            let handle = GetClipboardData(format).ok().filter(|h| !h.is_invalid())?;
+            let global = HGLOBAL(handle.0);
+            let ptr = GlobalLock(global) as *const u8;
+            if ptr.is_null() {
+                return None;
+            }
+            let bytes = std::slice::from_raw_parts(ptr, GlobalSize(global)).to_vec();
+            let _ = GlobalUnlock(global);
+            Some(bytes)
         }
     }
 
@@ -1395,25 +1464,26 @@ mod imp {
         // SAFETY: the clipboard is open, which is the caller's part; that is all the format checks and `global_bytes`
         // need.
         unsafe {
-        let has = |format: u32| IsClipboardFormatAvailable(format).is_ok();
-        if has(png) {
-            // Its memory block can be bigger than the PNG: up to the end of its last chunk.
-            if let Some(mut bytes) = global_bytes(png).filter(|b| b.starts_with(b"\x89PNG\r\n\x1a\n")) {
-                if let Some(end) = bytes.windows(4).rposition(|w| w == b"IEND") {
-                    bytes.truncate((end + 8).min(bytes.len()));
+            let has = |format: u32| IsClipboardFormatAvailable(format).is_ok();
+            if has(png) {
+                // Its memory block can be bigger than the PNG: up to the end of its last chunk.
+                if let Some(mut bytes) = global_bytes(png).filter(|b| b.starts_with(b"\x89PNG\r\n\x1a\n")) {
+                    if let Some(end) = bytes.windows(4).rposition(|w| w == b"IEND") {
+                        bytes.truncate((end + 8).min(bytes.len()));
+                    }
+                    return Some(Clip::Png(bytes));
                 }
-                return Some(Clip::Png(bytes));
             }
-        }
-        if has(CF_UNICODETEXT)
-            && let Some(text) = unicode_text().filter(|t| !t.trim().is_empty()) {
+            if has(CF_UNICODETEXT)
+                && let Some(text) = unicode_text().filter(|t| !t.trim().is_empty())
+            {
                 return Some(Clip::Text(text));
             }
-        [CF_DIBV5, CF_DIB]
-            .into_iter()
-            .filter(|&f| has(f))
-            .find_map(|f| global_bytes(f))
-            .map(Clip::Bitmap)
+            [CF_DIBV5, CF_DIB]
+                .into_iter()
+                .filter(|&f| has(f))
+                .find_map(|f| global_bytes(f))
+                .map(Clip::Bitmap)
         }
     }
 
@@ -1421,28 +1491,28 @@ mod imp {
         // SAFETY: the clipboard is open, which is the caller's part; each buffer is as long as DragQueryFileW said the
         // path is, plus its NUL.
         unsafe {
-        let drop = HDROP(GetClipboardData(CF_HDROP.0 as u32).map_err(message)?.0);
-        let count = DragQueryFileW(drop, u32::MAX, None);
-        let mut paths = Vec::with_capacity(count as usize);
-        for i in 0..count {
-            let mut buf = vec![0u16; DragQueryFileW(drop, i, None) as usize + 1];
-            let len = DragQueryFileW(drop, i, Some(&mut buf)) as usize;
-            paths.push(String::from_utf16_lossy(&buf[..len]));
-        }
-        let effect = match GetClipboardData(RegisterClipboardFormatW(w!("Preferred DropEffect"))) {
-            Ok(handle) if !handle.is_invalid() => {
-                let global = HGLOBAL(handle.0);
-                let ptr = GlobalLock(global) as *const u32;
-                let effect = if ptr.is_null() { 0 } else { ptr.read_unaligned() };
-                let _ = GlobalUnlock(global);
-                effect
+            let drop = HDROP(GetClipboardData(CF_HDROP.0 as u32).map_err(message)?.0);
+            let count = DragQueryFileW(drop, u32::MAX, None);
+            let mut paths = Vec::with_capacity(count as usize);
+            for i in 0..count {
+                let mut buf = vec![0u16; DragQueryFileW(drop, i, None) as usize + 1];
+                let len = DragQueryFileW(drop, i, Some(&mut buf)) as usize;
+                paths.push(String::from_utf16_lossy(&buf[..len]));
             }
-            _ => DROPEFFECT_COPY.0,
-        };
-        Ok(ClipboardFiles {
-            paths,
-            cut: effect & DROPEFFECT_MOVE.0 != 0 && effect & DROPEFFECT_COPY.0 == 0,
-        })
+            let effect = match GetClipboardData(RegisterClipboardFormatW(w!("Preferred DropEffect"))) {
+                Ok(handle) if !handle.is_invalid() => {
+                    let global = HGLOBAL(handle.0);
+                    let ptr = GlobalLock(global) as *const u32;
+                    let effect = if ptr.is_null() { 0 } else { ptr.read_unaligned() };
+                    let _ = GlobalUnlock(global);
+                    effect
+                }
+                _ => DROPEFFECT_COPY.0,
+            };
+            Ok(ClipboardFiles {
+                paths,
+                cut: effect & DROPEFFECT_MOVE.0 != 0 && effect & DROPEFFECT_COPY.0 == 0,
+            })
         }
     }
 
@@ -1473,25 +1543,26 @@ mod imp {
     unsafe fn pick_app(owner: isize, path: &str) -> Result<(), String> {
         // SAFETY: `file` outlives the dialog that reads it, and `owner` is zero or a window of the caller's.
         unsafe {
-        let file = HSTRING::from(path);
-        let info = OPENASINFO {
-            pcszFile: PCWSTR(file.as_ptr()),
-            pcszClass: PCWSTR::null(),
-            oaifInFlags: OAIF_ALLOW_REGISTRATION | OAIF_REGISTER_EXT | OAIF_EXEC,
-        };
-        match SHOpenWithDialog(Some(hwnd(owner)), &info) {
-            Err(e) if e.code() != ERROR_CANCELLED.to_hresult() => Err(message(e)),
-            _ => Ok(()),
-        }
+            let file = HSTRING::from(path);
+            let info = OPENASINFO {
+                pcszFile: PCWSTR(file.as_ptr()),
+                pcszClass: PCWSTR::null(),
+                oaifInFlags: OAIF_ALLOW_REGISTRATION | OAIF_REGISTER_EXT | OAIF_EXEC,
+            };
+            match SHOpenWithDialog(Some(hwnd(owner)), &info) {
+                Err(e) if e.code() != ERROR_CANCELLED.to_hresult() => Err(message(e)),
+                _ => Ok(()),
+            }
         }
     }
 
     pub fn open_item(owner: isize, path: String) -> Result<Option<String>, String> {
         in_sta(move || unsafe {
             if path.to_ascii_lowercase().ends_with(".lnk")
-                && let Some(folder) = shortcut_folder(&path) {
-                    return Ok(Some(folder));
-                }
+                && let Some(folder) = shortcut_folder(&path)
+            {
+                return Ok(Some(folder));
+            }
             let file = HSTRING::from(path.as_str());
             let mut info = SHELLEXECUTEINFOW {
                 cbSize: size_of::<SHELLEXECUTEINFOW>() as u32,
@@ -1555,15 +1626,15 @@ mod imp {
         // SAFETY: COM calls on this thread's apartment, on a link made here; `target` is a local buffer and GetPath is
         // given its length.
         unsafe {
-        let link: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER).ok()?;
-        link.cast::<IPersistFile>()
-            .ok()?
-            .Load(&HSTRING::from(path), STGM_READ)
-            .ok()?;
-        let mut target = vec![0u16; 32_768];
-        link.GetPath(&mut target, std::ptr::null_mut(), 0).ok()?;
-        let target = String::from_utf16_lossy(&target[..target.iter().position(|&c| c == 0)?]);
-        (!target.is_empty() && crate::fsx::stat(&target).is_some_and(|e| e.dir)).then_some(target)
+            let link: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER).ok()?;
+            link.cast::<IPersistFile>()
+                .ok()?
+                .Load(&HSTRING::from(path), STGM_READ)
+                .ok()?;
+            let mut target = vec![0u16; 32_768];
+            link.GetPath(&mut target, std::ptr::null_mut(), 0).ok()?;
+            let target = String::from_utf16_lossy(&target[..target.iter().position(|&c| c == 0)?]);
+            (!target.is_empty() && crate::fsx::stat(&target).is_some_and(|e| e.dir)).then_some(target)
         }
     }
 
@@ -1651,15 +1722,17 @@ mod imp {
         // SAFETY: COM calls on a live data object and a helper made here; the bitmap is the helper's once it takes it,
         // and deleted here when it doesn't.
         unsafe {
-        const CLSID_DRAG_DROP_HELPER: GUID = GUID::from_u128(0x4657278a_411b_11d2_839a_00c04fd918d0);
-        let Some(first) = paths.first() else { return };
-        let Ok(helper) = CoCreateInstance::<_, IDragSourceHelper2>(&CLSID_DRAG_DROP_HELPER, None, CLSCTX_INPROC_SERVER)
-        else {
-            return;
-        };
-        let _ = helper.SetFlags(DSH_ALLOWDROPDESCRIPTIONTEXT.0 as u32);
-        if let Some(drag_img) = make_drag_bitmap(first, paths.len())
-            && helper.InitializeFromBitmap(&drag_img, data).is_err() {
+            const CLSID_DRAG_DROP_HELPER: GUID = GUID::from_u128(0x4657278a_411b_11d2_839a_00c04fd918d0);
+            let Some(first) = paths.first() else { return };
+            let Ok(helper) =
+                CoCreateInstance::<_, IDragSourceHelper2>(&CLSID_DRAG_DROP_HELPER, None, CLSCTX_INPROC_SERVER)
+            else {
+                return;
+            };
+            let _ = helper.SetFlags(DSH_ALLOWDROPDESCRIPTIONTEXT.0 as u32);
+            if let Some(drag_img) = make_drag_bitmap(first, paths.len())
+                && helper.InitializeFromBitmap(&drag_img, data).is_err()
+            {
                 let _ = DeleteObject(HGDIOBJ(drag_img.hbmpDragImage.0));
             }
         }
@@ -1670,65 +1743,65 @@ mod imp {
         // SAFETY: `bitmap` is a live bitmap of the caller's; `bgra` has room for the `w` by `h` 32-bit pixels `info`
         // asks GetDIBits for.
         unsafe {
-        let mut bm = BITMAP::default();
-        if GetObjectW(
-            HGDIOBJ(bitmap.0),
-            size_of::<BITMAP>() as i32,
-            Some(&mut bm as *mut _ as *mut _),
-        ) == 0
-        {
-            return None;
-        }
-        let (w, h) = (bm.bmWidth.unsigned_abs() as usize, bm.bmHeight.unsigned_abs() as usize);
-        if w == 0 || h == 0 || w > 256 || h > 256 {
-            return None;
-        }
-        let mut info = BITMAPINFO {
-            bmiHeader: BITMAPINFOHEADER {
-                biSize: size_of::<BITMAPINFOHEADER>() as u32,
-                biWidth: w as i32,
-                biHeight: -(h as i32),
-                biPlanes: 1,
-                biBitCount: 32,
-                biCompression: BI_RGB.0,
+            let mut bm = BITMAP::default();
+            if GetObjectW(
+                HGDIOBJ(bitmap.0),
+                size_of::<BITMAP>() as i32,
+                Some(&mut bm as *mut _ as *mut _),
+            ) == 0
+            {
+                return None;
+            }
+            let (w, h) = (bm.bmWidth.unsigned_abs() as usize, bm.bmHeight.unsigned_abs() as usize);
+            if w == 0 || h == 0 || w > 256 || h > 256 {
+                return None;
+            }
+            let mut info = BITMAPINFO {
+                bmiHeader: BITMAPINFOHEADER {
+                    biSize: size_of::<BITMAPINFOHEADER>() as u32,
+                    biWidth: w as i32,
+                    biHeight: -(h as i32),
+                    biPlanes: 1,
+                    biBitCount: 32,
+                    biCompression: BI_RGB.0,
+                    ..Default::default()
+                },
                 ..Default::default()
-            },
-            ..Default::default()
-        };
-        let mut bgra = vec![0u8; w * h * 4];
-        let dc = CreateCompatibleDC(None);
-        let got = GetDIBits(
-            dc,
-            bitmap,
-            0,
-            h as u32,
-            Some(bgra.as_mut_ptr() as *mut _),
-            &mut info,
-            DIB_RGB_COLORS,
-        );
-        let _ = DeleteDC(dc);
-        if got == 0 {
-            return None;
-        }
-        // Opaque thumbnails (like JPEGs) come with alpha 0 everywhere: premultiply / make opaque.
-        if bgra.as_chunks::<4>().0.iter().all(|p| p[3] == 0) {
-            for p in bgra.as_chunks_mut::<4>().0 {
-                p[3] = 255;
+            };
+            let mut bgra = vec![0u8; w * h * 4];
+            let dc = CreateCompatibleDC(None);
+            let got = GetDIBits(
+                dc,
+                bitmap,
+                0,
+                h as u32,
+                Some(bgra.as_mut_ptr() as *mut _),
+                &mut info,
+                DIB_RGB_COLORS,
+            );
+            let _ = DeleteDC(dc);
+            if got == 0 {
+                return None;
             }
-        } else if bgra
-            .as_chunks::<4>()
-            .0
-            .iter()
-            .any(|p| p[0] > p[3] || p[1] > p[3] || p[2] > p[3])
-        {
-            for p in bgra.as_chunks_mut::<4>().0 {
-                let a = p[3] as u32;
-                p[0] = ((p[0] as u32 * a + 127) / 255) as u8;
-                p[1] = ((p[1] as u32 * a + 127) / 255) as u8;
-                p[2] = ((p[2] as u32 * a + 127) / 255) as u8;
+            // Opaque thumbnails (like JPEGs) come with alpha 0 everywhere: premultiply / make opaque.
+            if bgra.as_chunks::<4>().0.iter().all(|p| p[3] == 0) {
+                for p in bgra.as_chunks_mut::<4>().0 {
+                    p[3] = 255;
+                }
+            } else if bgra
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .any(|p| p[0] > p[3] || p[1] > p[3] || p[2] > p[3])
+            {
+                for p in bgra.as_chunks_mut::<4>().0 {
+                    let a = p[3] as u32;
+                    p[0] = ((p[0] as u32 * a + 127) / 255) as u8;
+                    p[1] = ((p[1] as u32 * a + 127) / 255) as u8;
+                    p[2] = ((p[2] as u32 * a + 127) / 255) as u8;
+                }
             }
-        }
-        Some((w, h, bgra))
+            Some((w, h, bgra))
         }
     }
 
@@ -1737,51 +1810,51 @@ mod imp {
     unsafe fn make_drag_bitmap(first: &str, count: usize) -> Option<SHDRAGIMAGE> {
         // SAFETY: shell and GDI calls on objects made here, each handed its own live locals.
         unsafe {
-        let factory: IShellItemImageFactory =
-            SHCreateItemFromParsingName(&HSTRING::from(first), None::<&IBindCtx>).ok()?;
-        let ask = SIZE { cx: 56, cy: 56 };
-        let hbmp = factory
-            .GetImage(ask, SIIGBF_INCACHEONLY)
-            .or_else(|_| factory.GetImage(ask, SIIGBF_ICONONLY))
-            .ok()?;
-        let extracted = bitmap_bgra(hbmp);
-        let _ = DeleteObject(HGDIOBJ(hbmp.0));
-        let (iw, ih, icon) = extracted?;
+            let factory: IShellItemImageFactory =
+                SHCreateItemFromParsingName(&HSTRING::from(first), None::<&IBindCtx>).ok()?;
+            let ask = SIZE { cx: 56, cy: 56 };
+            let hbmp = factory
+                .GetImage(ask, SIIGBF_INCACHEONLY)
+                .or_else(|_| factory.GetImage(ask, SIIGBF_ICONONLY))
+                .ok()?;
+            let extracted = bitmap_bgra(hbmp);
+            let _ = DeleteObject(HGDIOBJ(hbmp.0));
+            let (iw, ih, icon) = extracted?;
 
-        const SIDE: usize = 96;
-        let info = BITMAPINFO {
-            bmiHeader: BITMAPINFOHEADER {
-                biSize: size_of::<BITMAPINFOHEADER>() as u32,
-                biWidth: SIDE as i32,
-                biHeight: -(SIDE as i32),
-                biPlanes: 1,
-                biBitCount: 32,
-                biCompression: BI_RGB.0,
+            const SIDE: usize = 96;
+            let info = BITMAPINFO {
+                bmiHeader: BITMAPINFOHEADER {
+                    biSize: size_of::<BITMAPINFOHEADER>() as u32,
+                    biWidth: SIDE as i32,
+                    biHeight: -(SIDE as i32),
+                    biPlanes: 1,
+                    biBitCount: 32,
+                    biCompression: BI_RGB.0,
+                    ..Default::default()
+                },
                 ..Default::default()
-            },
-            ..Default::default()
-        };
-        let mut bits: *mut std::ffi::c_void = std::ptr::null_mut();
-        let dc = CreateCompatibleDC(None);
-        let dib = CreateDIBSection(Some(dc), &info, DIB_RGB_COLORS, &mut bits, None, 0).ok();
-        let _ = DeleteDC(dc);
-        let dib = dib?;
-        if bits.is_null() {
-            let _ = DeleteObject(HGDIOBJ(dib.0));
-            return None;
-        }
-        let canvas = std::slice::from_raw_parts_mut(bits as *mut u8, SIDE * SIDE * 4);
-        draw_drag_card(canvas, SIDE, &icon, iw, ih, count);
+            };
+            let mut bits: *mut std::ffi::c_void = std::ptr::null_mut();
+            let dc = CreateCompatibleDC(None);
+            let dib = CreateDIBSection(Some(dc), &info, DIB_RGB_COLORS, &mut bits, None, 0).ok();
+            let _ = DeleteDC(dc);
+            let dib = dib?;
+            if bits.is_null() {
+                let _ = DeleteObject(HGDIOBJ(dib.0));
+                return None;
+            }
+            let canvas = std::slice::from_raw_parts_mut(bits as *mut u8, SIDE * SIDE * 4);
+            draw_drag_card(canvas, SIDE, &icon, iw, ih, count);
 
-        Some(SHDRAGIMAGE {
-            sizeDragImage: SIZE {
-                cx: SIDE as i32,
-                cy: SIDE as i32,
-            },
-            ptOffset: POINT { x: 44, y: 52 },
-            hbmpDragImage: dib,
-            crColorKey: COLORREF(0xFF00_FF00),
-        })
+            Some(SHDRAGIMAGE {
+                sizeDragImage: SIZE {
+                    cx: SIDE as i32,
+                    cy: SIDE as i32,
+                },
+                ptOffset: POINT { x: 44, y: 52 },
+                hbmpDragImage: dib,
+                crColorKey: COLORREF(0xFF00_FF00),
+            })
         }
     }
 
@@ -1971,43 +2044,43 @@ mod imp {
         // SAFETY: COM calls on this thread's apartment; the ID lists made here are freed before this returns, and
         // `verb` is NUL-terminated.
         unsafe {
-        use windows::core::PCSTR;
-        use windows::Win32::UI::Shell::{BHID_SFUIObject, IContextMenu, CMF_NORMAL, CMINVOKECOMMANDINFO};
-        use windows::Win32::UI::WindowsAndMessaging::{CreatePopupMenu, DestroyMenu, SW_SHOWNORMAL};
+            use windows::Win32::UI::Shell::{BHID_SFUIObject, CMF_NORMAL, CMINVOKECOMMANDINFO, IContextMenu};
+            use windows::Win32::UI::WindowsAndMessaging::{CreatePopupMenu, DestroyMenu, SW_SHOWNORMAL};
+            use windows::core::PCSTR;
 
-        let pidls: Vec<*mut ITEMIDLIST> = paths
-            .iter()
-            .map(|p| ILCreateFromPathW(&HSTRING::from(p.as_str())))
-            .collect();
-        let result = (|| -> Result<(), String> {
-            if pidls.is_empty() || pidls.iter().any(|p| p.is_null()) {
-                return Err("Some of these items no longer exist".into());
+            let pidls: Vec<*mut ITEMIDLIST> = paths
+                .iter()
+                .map(|p| ILCreateFromPathW(&HSTRING::from(p.as_str())))
+                .collect();
+            let result = (|| -> Result<(), String> {
+                if pidls.is_empty() || pidls.iter().any(|p| p.is_null()) {
+                    return Err("Some of these items no longer exist".into());
+                }
+                let list: Vec<*const ITEMIDLIST> = pidls.iter().map(|&p| p as *const _).collect();
+                let menu: IContextMenu = SHCreateShellItemArrayFromIDLists(&list)
+                    .and_then(|items| items.BindToHandler(None::<&IBindCtx>, &BHID_SFUIObject))
+                    .map_err(message)?;
+                let popup = CreatePopupMenu().map_err(message)?;
+                let _ = menu.QueryContextMenu(popup, 0, 1, 0x7FFF, CMF_NORMAL);
+                let info = CMINVOKECOMMANDINFO {
+                    cbSize: size_of::<CMINVOKECOMMANDINFO>() as u32,
+                    // CMIC_MASK_NOASYNC, the same bit as SEE_MASK_NOASYNC.
+                    fMask: if wait { SEE_MASK_NOASYNC } else { 0 },
+                    hwnd: HWND(owner as _),
+                    lpVerb: PCSTR(verb.as_ptr().cast()),
+                    nShow: SW_SHOWNORMAL.0,
+                    ..Default::default()
+                };
+                let invoked = menu.InvokeCommand(&info).map_err(message);
+                let _ = DestroyMenu(popup);
+                invoked
+            })();
+            for pidl in pidls {
+                if !pidl.is_null() {
+                    ILFree(Some(pidl as *const _));
+                }
             }
-            let list: Vec<*const ITEMIDLIST> = pidls.iter().map(|&p| p as *const _).collect();
-            let menu: IContextMenu = SHCreateShellItemArrayFromIDLists(&list)
-                .and_then(|items| items.BindToHandler(None::<&IBindCtx>, &BHID_SFUIObject))
-                .map_err(message)?;
-            let popup = CreatePopupMenu().map_err(message)?;
-            let _ = menu.QueryContextMenu(popup, 0, 1, 0x7FFF, CMF_NORMAL);
-            let info = CMINVOKECOMMANDINFO {
-                cbSize: size_of::<CMINVOKECOMMANDINFO>() as u32,
-                // CMIC_MASK_NOASYNC, the same bit as SEE_MASK_NOASYNC.
-                fMask: if wait { SEE_MASK_NOASYNC } else { 0 },
-                hwnd: HWND(owner as _),
-                lpVerb: PCSTR(verb.as_ptr().cast()),
-                nShow: SW_SHOWNORMAL.0,
-                ..Default::default()
-            };
-            let invoked = menu.InvokeCommand(&info).map_err(message);
-            let _ = DestroyMenu(popup);
-            invoked
-        })();
-        for pidl in pidls {
-            if !pidl.is_null() {
-                ILFree(Some(pidl as *const _));
-            }
-        }
-        result
+            result
         }
     }
 
@@ -2048,8 +2121,8 @@ mod imp {
     /// Whether Windows' own Mount is what opening `path` (a disc or disk image) does, rather than
     /// another app the user chose for it (7-Zip, a disc burner…).
     pub fn mounts_by_default(path: &str) -> bool {
+        use windows::Win32::UI::Shell::{ASSOCF_NONE, ASSOCSTR_PROGID, AssocQueryStringW};
         use windows::core::PWSTR;
-        use windows::Win32::UI::Shell::{AssocQueryStringW, ASSOCF_NONE, ASSOCSTR_PROGID};
 
         let Some(ext) = Path::new(path).extension() else {
             return false;
@@ -2108,9 +2181,9 @@ mod imp {
     fn attach_disc_image(path: &str) -> Result<(), String> {
         use windows::Win32::Foundation::CloseHandle;
         use windows::Win32::Storage::Vhd::{
-            AttachVirtualDisk, OpenVirtualDisk, ATTACH_VIRTUAL_DISK_FLAG_PERMANENT_LIFETIME,
-            ATTACH_VIRTUAL_DISK_FLAG_READ_ONLY, ATTACH_VIRTUAL_DISK_PARAMETERS, ATTACH_VIRTUAL_DISK_VERSION_1,
-            OPEN_VIRTUAL_DISK_FLAG_NONE, VIRTUAL_DISK_ACCESS_READ, VIRTUAL_STORAGE_TYPE,
+            ATTACH_VIRTUAL_DISK_FLAG_PERMANENT_LIFETIME, ATTACH_VIRTUAL_DISK_FLAG_READ_ONLY,
+            ATTACH_VIRTUAL_DISK_PARAMETERS, ATTACH_VIRTUAL_DISK_VERSION_1, AttachVirtualDisk,
+            OPEN_VIRTUAL_DISK_FLAG_NONE, OpenVirtualDisk, VIRTUAL_DISK_ACCESS_READ, VIRTUAL_STORAGE_TYPE,
             VIRTUAL_STORAGE_TYPE_DEVICE_ISO, VIRTUAL_STORAGE_TYPE_VENDOR_MICROSOFT,
         };
 
@@ -2145,7 +2218,7 @@ mod imp {
 
     pub fn set_cloud_pin(paths: &[String], state: &str) -> Result<(), String> {
         use windows::Win32::Storage::FileSystem::{
-            GetFileAttributesW, SetFileAttributesW, FILE_FLAGS_AND_ATTRIBUTES, INVALID_FILE_ATTRIBUTES,
+            FILE_FLAGS_AND_ATTRIBUTES, GetFileAttributesW, INVALID_FILE_ATTRIBUTES, SetFileAttributesW,
         };
 
         const FILE_ATTRIBUTE_PINNED: u32 = 0x0008_0000;
@@ -2171,7 +2244,7 @@ mod imp {
 
     pub fn set_desktop_wallpaper(path: &str) -> Result<(), String> {
         use windows::Win32::UI::WindowsAndMessaging::{
-            SystemParametersInfoW, SPIF_SENDCHANGE, SPIF_UPDATEINIFILE, SPI_SETDESKWALLPAPER,
+            SPI_SETDESKWALLPAPER, SPIF_SENDCHANGE, SPIF_UPDATEINIFILE, SystemParametersInfoW,
         };
         let wide: Vec<u16> = OsStr::new(path).encode_wide().chain(Some(0)).collect();
         unsafe {
@@ -2245,7 +2318,7 @@ mod imp {
     fn orientation(path: &str) -> u16 {
         use windows::Win32::Foundation::PROPERTYKEY;
         use windows::Win32::UI::Shell::PropertiesSystem::{
-            IPropertyStore, SHGetPropertyStoreFromParsingName, GPS_DEFAULT,
+            GPS_DEFAULT, IPropertyStore, SHGetPropertyStoreFromParsingName,
         };
         const PKEY_PHOTO_ORIENTATION: PROPERTYKEY = PROPERTYKEY {
             fmtid: GUID::from_u128(0x14b81da1_0135_4d31_96d9_6cbfc9671a99),

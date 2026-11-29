@@ -4,7 +4,7 @@
 //! to let go of. [`super::Aware`] drives it. Everything takes the time as an argument so a test can say what
 //! "thirty seconds later" is.
 
-use glint_model::aware::{want_for, Part, Probed, SumsWant, Want};
+use glint_model::aware::{Part, Probed, SumsWant, Want, want_for};
 use glint_model::entries::FileEntry;
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
@@ -52,7 +52,11 @@ impl Cache {
         }
         wanted.sums = sums;
         let id = key(&entry.path);
-        if self.kept.get(&id).is_some_and(|k| k.size != entry.size || k.modified != entry.modified) {
+        if self
+            .kept
+            .get(&id)
+            .is_some_and(|k| k.size != entry.size || k.modified != entry.modified)
+        {
             self.kept.remove(&id);
         }
         let Some(kept) = self.kept.get(&id) else {
@@ -100,7 +104,8 @@ impl Cache {
     /// What of `asked` hasn't been answered about `entry`. Nothing when nothing is kept for it, or what is kept
     /// is about another file (it changed since).
     pub(super) fn unanswered(&self, entry: &FileEntry, asked: Want) -> Want {
-        self.probed(entry).map_or_else(Want::default, |probed| asked.minus(probed))
+        self.probed(entry)
+            .map_or_else(Want::default, |probed| asked.minus(probed))
     }
 
     /// Takes in one answer; false when nothing is kept for the path any more (it was forgotten meanwhile).

@@ -48,7 +48,7 @@ use super::source::Fut;
 use super::tab::{PathSet, Selection};
 use super::types::TabId;
 use crate::core_bridge;
-use glint_model::entries::{compare_entries, is_hidden, DiffStatus, FileEntry};
+use glint_model::entries::{DiffStatus, FileEntry, compare_entries, is_hidden};
 use glint_model::paths::{base_name, is_folder_path, same_path};
 use gpui_kit::{AppContext as _, Context, Task};
 use std::collections::HashMap;

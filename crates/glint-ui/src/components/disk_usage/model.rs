@@ -18,20 +18,20 @@
 //! background thread; the answer comes back to the model, which tells the views.
 
 use crate::core_bridge;
-use crate::explorer::{explorer, ExplorerEvent, NavOptions, TabId};
+use crate::explorer::{ExplorerEvent, NavOptions, TabId, explorer};
 use crate::state;
 use glint_model::entries::FileEntry;
 use glint_model::paths::{is_folder_path, parent_path, same_path};
 use glint_model::usage::{
-    prune_usage, sub_usage, usage_entries, UsageEngine, UsageGrowth, UsageItem, UsageMap, WAS_NOT_THERE, WRITTEN_SINCE,
+    UsageEngine, UsageGrowth, UsageItem, UsageMap, WAS_NOT_THERE, WRITTEN_SINCE, prune_usage, sub_usage, usage_entries,
 };
 use gpui_kit::{App, AppContext as _, Context, Entity, EventEmitter, Global, Subscription, Task};
 use std::collections::{HashMap, HashSet};
 use std::future::Future;
 use std::pin::Pin;
 use std::rc::Rc;
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
 /// How many levels down a map goes (`DEPTH`).

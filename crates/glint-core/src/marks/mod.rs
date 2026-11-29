@@ -19,17 +19,17 @@ pub mod streams;
 pub mod wake;
 pub mod xy_find;
 
-pub use apply::{follow, import_take_back, last_import, Followed, LastImport};
+pub use apply::{Followed, LastImport, follow, import_take_back, last_import};
 pub use carry::carry;
-pub use export::{marks_export, Format};
+pub use export::{Format, marks_export};
 pub use glint_model::marks::{Change, Home, Marks, Outcome, Wanted};
 pub use import::{
-    import_apply, import_plan, At, ImportOptions, ImportPlan, ImportReport, LabelPlan, Planned, Progress,
+    At, ImportOptions, ImportPlan, ImportReport, LabelPlan, Planned, Progress, import_apply, import_plan,
 };
-pub use xy_find::{xyplorer_found, Found};
+pub use xy_find::{Found, xyplorer_found};
 
 use crate::fsx::blocking;
-use glint_model::marks::{default_labels, settled, tidy, Label, Line, Why, COMMENT_CAP, TAGS_CAP};
+use glint_model::marks::{COMMENT_CAP, Label, Line, TAGS_CAP, Why, default_labels, settled, tidy};
 use ledger::Ledger;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -47,7 +47,11 @@ pub fn set_labels(labels: Vec<Label>) {
 /// The PC's labels: the seven of `default_labels()` until the interface says (the MCP server never does). A list
 /// the person emptied stays empty: no color tag becomes a label then.
 pub fn labels() -> Vec<Label> {
-    LABELS.read().unwrap_or_else(|e| e.into_inner()).clone().unwrap_or_else(default_labels)
+    LABELS
+        .read()
+        .unwrap_or_else(|e| e.into_inner())
+        .clone()
+        .unwrap_or_else(default_labels)
 }
 
 /// Every label and tag in use with how many items carry it, most used first, and how many items have a
@@ -90,7 +94,12 @@ fn real<R>(f: impl FnOnce(&World) -> R) -> R {
         .ok()
         .and_then(|d| i64::try_from(d.as_secs()).ok())
         .unwrap_or(0);
-    f(&World { streams: &caps::has_streams, ledger: ledger::shared(), empty: Some(ledger::shared_empty()), now })
+    f(&World {
+        streams: &caps::has_streams,
+        ledger: ledger::shared(),
+        empty: Some(ledger::shared_empty()),
+        now,
+    })
 }
 
 /// The sidecars read in one batch, by folder in lower case: each is looked for once, and `OnceLock` coalesces
@@ -101,7 +110,10 @@ fn sidecar(cache: &Sidecars, folder: &Path) -> Arc<std::sync::OnceLock<Option<be
     let key = folder.to_string_lossy().to_lowercase();
     let cell = {
         let mut guard = cache.lock().unwrap_or_else(|e| e.into_inner());
-        guard.entry(key).or_insert_with(|| Arc::new(std::sync::OnceLock::new())).clone()
+        guard
+            .entry(key)
+            .or_insert_with(|| Arc::new(std::sync::OnceLock::new()))
+            .clone()
     };
     cell.get_or_init(|| beside::read_indexed(folder));
     cell
@@ -122,14 +134,20 @@ fn find(path: &str, w: &World, sidecars: &Sidecars) -> (Marks, Option<Home>) {
     }
     if let Some((folder, name)) = split(path) {
         let side = sidecar(sidecars, &folder);
-        if let Some(line) = side.get().and_then(Option::as_ref).and_then(|b| b.line(&name)).filter(|l| !l.marks.is_empty()) {
+        if let Some(line) = side
+            .get()
+            .and_then(Option::as_ref)
+            .and_then(|b| b.line(&name))
+            .filter(|l| !l.marks.is_empty())
+        {
             return (tidy(&line.marks), Some(Home::Beside));
         }
     }
     if !w.ledger_empty()
-        && let Some(line) = w.ledger().get(path).filter(|l| !l.marks.is_empty()) {
-            return (tidy(&line.marks), Some(Home::Ledger));
-        }
+        && let Some(line) = w.ledger().get(path).filter(|l| !l.marks.is_empty())
+    {
+        return (tidy(&line.marks), Some(Home::Ledger));
+    }
     (Marks::default(), None)
 }
 
@@ -193,7 +211,11 @@ fn work_with(items: Vec<(String, Change)>, w: &World, labels: &[Label]) -> Vec<O
         };
         let after = settled(labels, &change.apply(&base));
         let i = out.len();
-        out.push(Outcome { path: path.clone(), before: before.clone(), after: Err(String::new()) });
+        out.push(Outcome {
+            path: path.clone(),
+            before: before.clone(),
+            after: Err(String::new()),
+        });
 
         let Some((folder, name)) = split(&path) else {
             out[i].after = Err("A drive itself can't be marked".into());
@@ -216,7 +238,11 @@ fn work_with(items: Vec<(String, Change)>, w: &World, labels: &[Label]) -> Vec<O
         let mut group_of = |folder: &Path, groups: &mut Vec<Group>| {
             let key = folder.to_string_lossy().to_lowercase();
             *by_folder.entry(key).or_insert_with(|| {
-                groups.push(Group { folder: folder.to_path_buf(), changes: Vec::new(), waiting: Vec::new() });
+                groups.push(Group {
+                    folder: folder.to_path_buf(),
+                    changes: Vec::new(),
+                    waiting: Vec::new(),
+                });
                 groups.len() - 1
             })
         };
@@ -225,7 +251,12 @@ fn work_with(items: Vec<(String, Change)>, w: &World, labels: &[Label]) -> Vec<O
                 Ok(()) => {
                     // The stream has it now: no line beside it or on this PC may say otherwise.
                     let side = sidecar(&sidecars, &folder);
-                    if side.get().and_then(Option::as_ref).and_then(|b| b.line(&name)).is_some() {
+                    if side
+                        .get()
+                        .and_then(Option::as_ref)
+                        .and_then(|b| b.line(&name))
+                        .is_some()
+                    {
                         let g = group_of(&folder, &mut groups);
                         groups[g].changes.push((name, Marks::default()));
                     }
@@ -294,12 +325,22 @@ pub async fn marks_read(paths: Vec<String>) -> Result<Vec<Marks>, String> {
 
 /// Changes each path's marks, in its home: what each had before, and after with where it is now, or why not.
 pub async fn marks_set(paths: Vec<String>, change: Change) -> Result<Vec<Outcome>, String> {
-    blocking(move || Ok(real(|w| work(paths.into_iter().map(|p| (p, change.clone())).collect(), w)))).await
+    blocking(move || {
+        Ok(real(|w| {
+            work(paths.into_iter().map(|p| (p, change.clone())).collect(), w)
+        }))
+    })
+    .await
 }
 
 /// Gives each path exactly these marks (undo, paste, an import's batch).
 pub async fn marks_put(items: Vec<(String, Marks)>) -> Result<Vec<Outcome>, String> {
-    blocking(move || Ok(real(|w| work(items.into_iter().map(|(p, m)| (p, Change::Put(m))).collect(), w)))).await
+    blocking(move || {
+        Ok(real(|w| {
+            work(items.into_iter().map(|(p, m)| (p, Change::Put(m))).collect(), w)
+        }))
+    })
+    .await
 }
 
 /// Each path's marks, synchronously (MCP's tools, the rules' thread, the archive writer): `marks_read`'s twin.
@@ -355,7 +396,11 @@ fn merge(index: Counts, lines: impl Iterator<Item = Line>) -> Counts {
         comments += u64::from(marks.comment.is_some());
     }
     for v in [&mut labels, &mut tags] {
-        v.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.to_lowercase().cmp(&b.0.to_lowercase())).then_with(|| a.0.cmp(&b.0)));
+        v.sort_by(|a, b| {
+            b.1.cmp(&a.1)
+                .then_with(|| a.0.to_lowercase().cmp(&b.0.to_lowercase()))
+                .then_with(|| a.0.cmp(&b.0))
+        });
     }
     Counts { labels, tags, comments }
 }
@@ -379,7 +424,12 @@ pub async fn marks_in(folder: String) -> Result<Option<Vec<MarkedIn>>, String> {
         let items = shadui_index::client::marks_in(&folder).ok().map(|items| {
             let mut items = items
                 .into_iter()
-                .map(|c| MarkedIn { name: c.name, label: Some(c.label).filter(|l| !l.is_empty()), tags: c.tags, comment: c.comment })
+                .map(|c| MarkedIn {
+                    name: c.name,
+                    label: Some(c.label).filter(|l| !l.is_empty()),
+                    tags: c.tags,
+                    comment: c.comment,
+                })
                 .collect();
             real(|w| kept_elsewhere(&folder, &mut items, w));
             items
@@ -401,7 +451,12 @@ fn kept_elsewhere(folder: &str, items: &mut Vec<MarkedIn>, w: &World) {
     let mut add = |name: &str, marks: &Marks| {
         let m = tidy(marks);
         if !m.is_empty() && listed.insert(name.to_lowercase()) {
-            items.push(MarkedIn { name: name.to_string(), label: m.label, tags: m.tags, comment: m.comment.is_some() });
+            items.push(MarkedIn {
+                name: name.to_string(),
+                label: m.label,
+                tags: m.tags,
+                comment: m.comment.is_some(),
+            });
         }
     };
     for line in beside::read(Path::new(folder)).map(|b| b.lines).unwrap_or_default() {
@@ -433,14 +488,23 @@ pub async fn marks_all() -> Result<Counts, String> {
     blocking(|| {
         #[cfg(windows)]
         let index = shadui_index::client::marks()
-            .map(|c| Counts { labels: c.labels, tags: c.tags, comments: c.comments })
+            .map(|c| Counts {
+                labels: c.labels,
+                tags: c.tags,
+                comments: c.comments,
+            })
             .unwrap_or_default();
         #[cfg(not(windows))]
         let index = Counts::default();
         let lines: Vec<Line> = if ledger::shared_empty().load(Ordering::Relaxed) {
             Vec::new()
         } else {
-            ledger::shared().lock().unwrap_or_else(|e| e.into_inner()).lines().cloned().collect()
+            ledger::shared()
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .lines()
+                .cloned()
+                .collect()
         };
         Ok(merge(index, lines.into_iter()))
     })
@@ -459,7 +523,11 @@ mod tests {
     /// A folder of the test's own, empty.
     fn folder() -> PathBuf {
         static N: AtomicUsize = AtomicUsize::new(0);
-        let d = std::env::temp_dir().join(format!("glint-marks-{}-{}", std::process::id(), N.fetch_add(1, Ordering::Relaxed)));
+        let d = std::env::temp_dir().join(format!(
+            "glint-marks-{}-{}",
+            std::process::id(),
+            N.fetch_add(1, Ordering::Relaxed)
+        ));
         let _ = std::fs::remove_dir_all(&d);
         let _ = std::fs::create_dir_all(&d);
         d
@@ -470,7 +538,12 @@ mod tests {
     }
 
     fn world<'a>(ledger: &'a Mutex<Ledger>, streams: &'a (dyn Fn(&str) -> bool + Sync)) -> World<'a> {
-        World { streams, ledger, empty: None, now: 1_000 }
+        World {
+            streams,
+            ledger,
+            empty: None,
+            now: 1_000,
+        }
     }
 
     fn file(dir: &Path, name: &str) -> String {
@@ -484,7 +557,10 @@ mod tests {
     }
 
     fn marked(name: &str) -> Marks {
-        Marks { label: Some(name.into()), ..Marks::default() }
+        Marks {
+            label: Some(name.into()),
+            ..Marks::default()
+        }
     }
 
     fn set(paths: &[&String], change: Change, w: &World) -> Vec<Outcome> {
@@ -498,11 +574,17 @@ mod tests {
     }
 
     fn tagged(tags: &[&str]) -> Marks {
-        Marks { tags: tags.iter().map(|t| t.to_string()).collect(), ..Marks::default() }
+        Marks {
+            tags: tags.iter().map(|t| t.to_string()).collect(),
+            ..Marks::default()
+        }
     }
 
     fn add(tag: &str) -> Change {
-        Change::Tags { add: vec![tag.into()], remove: Vec::new() }
+        Change::Tags {
+            add: vec![tag.into()],
+            remove: Vec::new(),
+        }
     }
 
     #[test]
@@ -520,7 +602,11 @@ mod tests {
         let a = raw(&dir, "a.txt", tagged(&["Red", "work"]), &w);
         let modified = std::fs::metadata(&a).unwrap().modified().unwrap();
         let out = work_with(vec![(a.clone(), add("x"))], &w, &default_labels());
-        let want = Marks { label: Some("Red".into()), tags: vec!["work".into(), "x".into()], comment: None };
+        let want = Marks {
+            label: Some("Red".into()),
+            tags: vec!["work".into(), "x".into()],
+            comment: None,
+        };
         assert_eq!(out[0].before, tagged(&["Red", "work"]));
         assert_eq!(out[0].after.as_ref().map(|(m, _)| m), Ok(&want));
         assert_eq!(read_all(std::slice::from_ref(&a), &w), vec![want]);
@@ -560,7 +646,10 @@ mod tests {
         assert_eq!(out[0].after.as_ref().map(|(m, _)| m), Ok(&tagged(&["work"])));
         // The path of marking.rs's take_label_off: the tag is taken off by name.
         let b = raw(&dir, "b.txt", tagged(&["Red", "work"]), &w);
-        let remove = Change::Tags { add: Vec::new(), remove: vec!["Red".into()] };
+        let remove = Change::Tags {
+            add: Vec::new(),
+            remove: vec!["Red".into()],
+        };
         let out = work_with(vec![(b.clone(), remove)], &w, &labels);
         assert_eq!(out[0].after.as_ref().map(|(m, _)| m), Ok(&tagged(&["work"])));
         assert_eq!(read_all(&[a, b], &w), vec![tagged(&["work"]), tagged(&["work"])]);
@@ -579,10 +668,22 @@ mod tests {
         let dir = folder();
         let l = ledger_in(&dir);
         let w = world(&l, &none);
-        let a = raw(&dir, "a.txt", Marks { label: Some("Blue".into()), tags: vec!["Red".into()], comment: None }, &w);
+        let a = raw(
+            &dir,
+            "a.txt",
+            Marks {
+                label: Some("Blue".into()),
+                tags: vec!["Red".into()],
+                comment: None,
+            },
+            &w,
+        );
         work_with(vec![(a.clone(), add("x"))], &w, &default_labels());
         let read = read_all(&[a], &w);
-        assert_eq!((read[0].label.as_deref(), read[0].tags.clone()), (Some("Blue"), vec!["Red".to_string(), "x".to_string()]));
+        assert_eq!(
+            (read[0].label.as_deref(), read[0].tags.clone()),
+            (Some("Blue"), vec!["Red".to_string(), "x".to_string()])
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -607,12 +708,31 @@ mod tests {
         let gone = dir.join("gone.txt").to_string_lossy().into_owned();
         work(vec![(gone, Change::Comment(Some("kept on this PC".into())))], &w);
         // The index lists both.txt, whose own stream says Red, and nothing else.
-        let red = MarkedIn { name: "BOTH.txt".into(), label: Some("Red".into()), ..MarkedIn::default() };
+        let red = MarkedIn {
+            name: "BOTH.txt".into(),
+            label: Some("Red".into()),
+            ..MarkedIn::default()
+        };
         let mut items = vec![red.clone()];
         kept_elsewhere(&format!("{}\\", dir.display()), &mut items, &w);
         items.sort_by(|a, b| a.name.cmp(&b.name));
-        let blue = MarkedIn { name: "beside.txt".into(), label: Some("Blue".into()), ..MarkedIn::default() };
-        assert_eq!(items, [red, blue, MarkedIn { name: "gone.txt".into(), comment: true, ..MarkedIn::default() }]);
+        let blue = MarkedIn {
+            name: "beside.txt".into(),
+            label: Some("Blue".into()),
+            ..MarkedIn::default()
+        };
+        assert_eq!(
+            items,
+            [
+                red,
+                blue,
+                MarkedIn {
+                    name: "gone.txt".into(),
+                    comment: true,
+                    ..MarkedIn::default()
+                }
+            ]
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -657,12 +777,19 @@ mod tests {
         let mut keys: Vec<&String> = line.as_object().unwrap().keys().collect();
         keys.sort();
         assert_eq!(keys, ["at", "label", "name"]);
-        assert_eq!((line["name"].as_str(), line["label"].as_str(), line["at"].as_i64()), (Some("a.txt"), Some("Red"), Some(1_000)));
+        assert_eq!(
+            (line["name"].as_str(), line["label"].as_str(), line["at"].as_i64()),
+            (Some("a.txt"), Some("Red"), Some(1_000))
+        );
         assert_eq!(lines.next(), None);
         #[cfg(windows)]
         {
             use std::os::windows::fs::MetadataExt;
-            assert_ne!(std::fs::metadata(dir.join(".glint-marks")).unwrap().file_attributes() & 2, 0, "hidden");
+            assert_ne!(
+                std::fs::metadata(dir.join(".glint-marks")).unwrap().file_attributes() & 2,
+                0,
+                "hidden"
+            );
         }
         assert_eq!(read_all(std::slice::from_ref(&path), &w), vec![marked("Red")]);
         assert!(streams::read(&path).is_none());
@@ -674,7 +801,12 @@ mod tests {
         let dir = folder();
         let l = ledger_in(&dir);
         let w = world(&l, &none);
-        let (c, a, b, d) = (file(&dir, "c.txt"), file(&dir, "a.txt"), file(&dir, "b.txt"), file(&dir, "d.txt"));
+        let (c, a, b, d) = (
+            file(&dir, "c.txt"),
+            file(&dir, "a.txt"),
+            file(&dir, "b.txt"),
+            file(&dir, "d.txt"),
+        );
         let gone = dir.join("e.txt").to_string_lossy().into_owned();
         let out = set(&[&c, &a, &b], label("Red"), &w);
         assert_eq!(out.iter().map(|o| o.path.as_str()).collect::<Vec<_>>(), [&c, &a, &b]);
@@ -682,12 +814,20 @@ mod tests {
         let names: Vec<String> = sidecar_text(&dir)
             .lines()
             .skip(1)
-            .map(|l| serde_json::from_str::<serde_json::Value>(l).unwrap()["name"].as_str().unwrap_or("").to_string())
+            .map(|l| {
+                serde_json::from_str::<serde_json::Value>(l).unwrap()["name"]
+                    .as_str()
+                    .unwrap_or("")
+                    .to_string()
+            })
             .collect();
         assert_eq!(names, ["a.txt", "b.txt", "c.txt"]);
         let read = read_all(&[a, d, gone, c, b], &w);
         let red = marked("Red");
-        assert_eq!(read, vec![red.clone(), Marks::default(), Marks::default(), red.clone(), red]);
+        assert_eq!(
+            read,
+            vec![red.clone(), Marks::default(), Marks::default(), red.clone(), red]
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -725,7 +865,10 @@ mod tests {
         let dir = folder();
         let l = ledger_in(&dir);
         let w = world(&l, &none);
-        let fixture = format!("{}/../../tests/fixtures/marks/later-version.glint-marks", env!("CARGO_MANIFEST_DIR"));
+        let fixture = format!(
+            "{}/../../tests/fixtures/marks/later-version.glint-marks",
+            env!("CARGO_MANIFEST_DIR")
+        );
         std::fs::copy(fixture, dir.join(".glint-marks")).unwrap();
         let (a, b) = (file(&dir, "a.txt"), file(&dir, "b.txt"));
         let out = set(&[&b], label("Blue"), &w);
@@ -733,7 +876,10 @@ mod tests {
         let text = sidecar_text(&dir);
         assert_eq!(text.lines().next(), Some("{\"glint-marks\":2}"));
         let a_line = text.lines().find(|l| l.contains("a.txt")).unwrap_or("");
-        assert!(a_line.contains("\"rating\":4") && a_line.contains("\"color\":\"#ff8800\""), "{a_line}");
+        assert!(
+            a_line.contains("\"rating\":4") && a_line.contains("\"color\":\"#ff8800\""),
+            "{a_line}"
+        );
         assert_eq!(read_all(&[a, b], &w)[1].label.as_deref(), Some("Blue"));
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -750,7 +896,10 @@ mod tests {
         let text = std::fs::read_to_string(dir.join("marks.jsonl")).unwrap();
         assert!(text.starts_with("{\"glint-ledger\":1}\n"), "{text}");
         let line: serde_json::Value = serde_json::from_str(text.lines().nth(1).unwrap_or("")).unwrap();
-        assert_eq!((line["path"].as_str(), line["why"].as_str()), (Some(a.as_str()), Some("shut")));
+        assert_eq!(
+            (line["path"].as_str(), line["why"].as_str()),
+            (Some(a.as_str()), Some("shut"))
+        );
         assert_eq!(read_all(&[a], &w), vec![marked("Red")]);
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -806,17 +955,26 @@ mod tests {
             return;
         }
         let a = file(&dir, "a.txt");
-        let failed = crate::host::async_runtime::block_on(crate::tags::tags_set(vec![a.clone()], vec!["Work".into(), "Red".into()], vec![])).unwrap();
+        let failed = crate::host::async_runtime::block_on(crate::tags::tags_set(
+            vec![a.clone()],
+            vec!["Work".into(), "Red".into()],
+            vec![],
+        ))
+        .unwrap();
         assert!(failed.is_empty());
         // A color tag is a label from 0.17: it leaves `glint.tags` for `glint.label`.
         assert_eq!(crate::tags::read(&a), ["Work"]);
         assert_eq!(read(&a).label.as_deref(), Some("Red"));
-        crate::host::async_runtime::block_on(crate::tags::tags_set(vec![a.clone()], vec![], vec!["work".into()])).unwrap();
+        crate::host::async_runtime::block_on(crate::tags::tags_set(vec![a.clone()], vec![], vec!["work".into()]))
+            .unwrap();
         assert!(crate::tags::read(&a).is_empty());
         let b = file(&dir, "b.txt");
         std::fs::write(format!("{b}:glint.tags"), "Hand\nMade\n").unwrap();
         let read = crate::host::async_runtime::block_on(crate::tags::tags_read(vec![a, b])).unwrap();
-        assert_eq!(read, vec![Vec::<String>::new(), vec!["Hand".to_string(), "Made".to_string()]]);
+        assert_eq!(
+            read,
+            vec![Vec::<String>::new(), vec!["Hand".to_string(), "Made".to_string()]]
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -827,7 +985,11 @@ mod tests {
         let w = world(&l, &none);
         let a = file(&dir, "a.txt");
         let out = set(&[&a], Change::Comment(Some("x".repeat(COMMENT_CAP + 1))), &w);
-        assert!(out[0].after.as_ref().is_err_and(|e| e.contains("64 KB")), "{:?}", out[0].after);
+        assert!(
+            out[0].after.as_ref().is_err_and(|e| e.contains("64 KB")),
+            "{:?}",
+            out[0].after
+        );
         assert_eq!(read_all(&[a], &w), vec![Marks::default()]);
         assert!(!dir.join(".glint-marks").exists() && l.lock().unwrap().is_empty());
         let _ = std::fs::remove_dir_all(&dir);
@@ -839,7 +1001,12 @@ mod tests {
         let dir = folder();
         let l = ledger_in(&dir);
         let out = set(&[&"C:\\".to_string()], label("Red"), &world(&l, &none));
-        assert!(out[0].after.as_ref().is_err_and(|e| e.contains("A drive itself can't be marked")));
+        assert!(
+            out[0]
+                .after
+                .as_ref()
+                .is_err_and(|e| e.contains("A drive itself can't be marked"))
+        );
         assert!(read("C:\\").is_empty());
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -850,9 +1017,17 @@ mod tests {
         let l = ledger_in(&dir);
         let w = world(&l, &none);
         let a = file(&dir, "a.txt");
-        let first = Marks { label: Some("Old".into()), tags: vec!["t".into()], comment: Some("c".into()) };
+        let first = Marks {
+            label: Some("Old".into()),
+            tags: vec!["t".into()],
+            comment: Some("c".into()),
+        };
         work(vec![(a.clone(), Change::Put(first.clone()))], &w);
-        let new = Marks { label: Some("a\nb".into()), tags: vec![], comment: None };
+        let new = Marks {
+            label: Some("a\nb".into()),
+            tags: vec![],
+            comment: None,
+        };
         let out = work(vec![(a.clone(), Change::Put(new))], &w);
         assert_eq!(out[0].before, first);
         assert_eq!(out[0].after, Ok((marked("a b"), Home::Beside)));
@@ -888,7 +1063,9 @@ mod tests {
         let w = world(&l, &none);
         let a = file(&dir, "a.txt");
         set(&[&a], label("Red"), &w);
-        let mut paths: Vec<String> = (0..599).map(|i| dir.join(format!("missing-{i}.txt")).to_string_lossy().into_owned()).collect();
+        let mut paths: Vec<String> = (0..599)
+            .map(|i| dir.join(format!("missing-{i}.txt")).to_string_lossy().into_owned())
+            .collect();
         paths.push(a);
         let read = read_all(&paths, &w);
         assert_eq!(read.len(), 600);
@@ -900,7 +1077,10 @@ mod tests {
     #[test]
     fn an_empty_wanted_matches_anything_and_homes_are_told_by_the_volume_and_folder() {
         let dir = folder();
-        assert!(matches(&dir.join("not-there.txt").to_string_lossy(), &Wanted::default()));
+        assert!(matches(
+            &dir.join("not-there.txt").to_string_lossy(),
+            &Wanted::default()
+        ));
         let a = file(&dir, "a.txt");
         if caps::has_streams(&a) {
             assert_eq!(home_of(&a), Home::Stream);
@@ -921,12 +1101,23 @@ mod tests {
             },
             ..Line::default()
         };
-        let lines = vec![line("Red", &["Work", "b"], true), line("red", &["work"], false), line("Blue", &["B", "a"], true)];
+        let lines = vec![
+            line("Red", &["Work", "b"], true),
+            line("red", &["work"], false),
+            line("Blue", &["B", "a"], true),
+        ];
         let counts = merge(Counts::default(), lines.into_iter());
         assert_eq!(counts.labels, [("Red".to_string(), 2), ("Blue".to_string(), 1)]);
-        assert_eq!(counts.tags, [("b".to_string(), 2), ("Work".to_string(), 2), ("a".to_string(), 1)]);
+        assert_eq!(
+            counts.tags,
+            [("b".to_string(), 2), ("Work".to_string(), 2), ("a".to_string(), 1)]
+        );
         assert_eq!(counts.comments, 2);
-        let index = Counts { labels: vec![("blue".into(), 5)], tags: vec![], comments: 3 };
+        let index = Counts {
+            labels: vec![("blue".into(), 5)],
+            tags: vec![],
+            comments: 3,
+        };
         let joined = merge(index, [line("Blue", &[], false)].into_iter());
         assert_eq!((joined.labels, joined.comments), (vec![("blue".to_string(), 6)], 3));
     }
@@ -966,9 +1157,16 @@ mod tests {
             then.push(once(&tags_016, rows));
         }
         let (now, then) = (median(now), median(then));
-        println!("200 rows, none marked: {now:.2} ms; 0.16's tags alone {then:.2} ms; {:+.2} ms", now - then);
+        println!(
+            "200 rows, none marked: {now:.2} ms; 0.16's tags alone {then:.2} ms; {:+.2} ms",
+            now - then
+        );
         println!("10,000, none marked: {:.1} ms", time(&paths));
-        let all = Marks { label: Some("Red".into()), tags: vec!["work".into(), "netplan".into()], comment: Some("mode 4\nLACP".into()) };
+        let all = Marks {
+            label: Some("Red".into()),
+            tags: vec!["work".into(), "netplan".into()],
+            comment: Some("mode 4\nLACP".into()),
+        };
         for p in &paths {
             streams::write(p, &all).unwrap();
         }

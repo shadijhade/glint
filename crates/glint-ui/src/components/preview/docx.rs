@@ -45,11 +45,11 @@
 //! - **Text isn't selectable or copyable** (see `rich.rs`).
 
 use super::rich::{
-    picture_of, Align, Block, Builder, Cell, Dir, Document, Picture, RichEvent, RichView, Row, Script, Style, Table,
-    Text,
+    Align, Block, Builder, Cell, Dir, Document, Picture, RichEvent, RichView, Row, Script, Style, Table, Text,
+    picture_of,
 };
 use super::text::{big_icon, redraw_after_delay, waiting};
-use super::zipxml::{any_attr, child, flat_text, is_external, lname, parse_xml, resolve, Archive};
+use super::zipxml::{Archive, any_attr, child, flat_text, is_external, lname, parse_xml, resolve};
 use crate::kit::prelude::*;
 use crate::{actions, t};
 use gpui_kit::{EventEmitter, KeyDownEvent, MouseButton, Task};
@@ -386,11 +386,7 @@ fn number_text(n: u32, fmt: &str) -> String {
                 left -= value;
             }
         }
-        if upper {
-            out.to_uppercase()
-        } else {
-            out
-        }
+        if upper { out.to_uppercase() } else { out }
     };
     match fmt {
         "lowerLetter" => latin(false),
@@ -598,21 +594,22 @@ struct Reader<'a> {
 fn rels_of(arch: &Archive) -> HashMap<String, Rel> {
     let mut map = HashMap::new();
     if let Some(xml) = arch.read_text("word/_rels/document.xml.rels")
-        && let Some(doc) = parse_xml(&xml) {
-            for rel in doc.root_element().children().filter(|c| c.is_element()) {
-                if let (Some(id), Some(target)) = (rel.attribute("Id"), rel.attribute("Target")) {
-                    map.insert(
-                        id.to_string(),
-                        Rel {
-                            target: target.to_string(),
-                            external: rel
-                                .attribute("TargetMode")
-                                .is_some_and(|m| m.eq_ignore_ascii_case("External")),
-                        },
-                    );
-                }
+        && let Some(doc) = parse_xml(&xml)
+    {
+        for rel in doc.root_element().children().filter(|c| c.is_element()) {
+            if let (Some(id), Some(target)) = (rel.attribute("Id"), rel.attribute("Target")) {
+                map.insert(
+                    id.to_string(),
+                    Rel {
+                        target: target.to_string(),
+                        external: rel
+                            .attribute("TargetMode")
+                            .is_some_and(|m| m.eq_ignore_ascii_case("External")),
+                    },
+                );
             }
         }
+    }
     map
 }
 
@@ -1506,10 +1503,11 @@ mod tests {
         };
         assert!(picture.image.is_some());
         assert_eq!(picture.size, Some((200, 100)));
-        assert!(doc
-            .blocks
-            .iter()
-            .any(|b| matches!(b, Block::Picture(p) if p.alt == "metafile" && p.image.is_none())));
+        assert!(
+            doc.blocks
+                .iter()
+                .any(|b| matches!(b, Block::Picture(p) if p.alt == "metafile" && p.image.is_none()))
+        );
         // A page break, and the text after it.
         let page = doc
             .blocks
@@ -1529,10 +1527,12 @@ mod tests {
             table.rows[0].header && table.rows[0].cells[0].span == 2 && table.rows[0].cells[0].shade == Some(0xdddddd)
         );
         assert_eq!(table.rows[1].cells[0].blocks.len(), 2);
-        assert!(table.rows[1].cells[1]
-            .blocks
-            .iter()
-            .any(|b| matches!(b, Block::Table(_))));
+        assert!(
+            table.rows[1].cells[1]
+                .blocks
+                .iter()
+                .any(|b| matches!(b, Block::Table(_)))
+        );
         assert!(table.rows[2].cells[0].blocks.is_empty(), "the cell merged from above");
         // The text box's paragraphs follow the paragraph, once (the fallback is not read too).
         let texts = doc.plain_text();

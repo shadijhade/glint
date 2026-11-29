@@ -6,20 +6,23 @@
 //! step, from what this says it did).
 
 use crate::fsx::{self, blocking};
+use crate::host::Window;
+use crate::host::ipc::Channel;
 use serde::Deserialize;
 use std::ffi::OsString;
 use std::fs;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
-use crate::host::ipc::Channel;
-use crate::host::Window;
 
 /// What rimage reads.
-pub const READS: &[&str] = &["avif", "bmp", "ff", "hdr", "jpg", "jpeg", "jpe", "jfif", "jxl", "png", "ppm", "pgm", "pbm", "psd", "qoi", "svg", "tif", "tiff", "webp"];
+pub const READS: &[&str] = &[
+    "avif", "bmp", "ff", "hdr", "jpg", "jpeg", "jpe", "jfif", "jxl", "png", "ppm", "pgm", "pbm", "psd", "qoi", "svg",
+    "tif", "tiff", "webp",
+];
 
 /// The most pictures converted at once (each a rimage process, holding one picture in memory).
 const AT_ONCE: usize = 4;
@@ -110,7 +113,12 @@ pub fn convert_cancel() {
 }
 
 /// Converts `pictures` as `options` say, a few at a time, saying how far it is after each.
-pub async fn convert_images(window: Window, pictures: Vec<String>, options: ConvertOptions, on_progress: Channel<ConvertProgress>) -> Result<ConvertReport, String> {
+pub async fn convert_images(
+    window: Window,
+    pictures: Vec<String>,
+    options: ConvertOptions,
+    on_progress: Channel<ConvertProgress>,
+) -> Result<ConvertReport, String> {
     let owner = crate::shell::owner(&window);
     STOP.store(false, Ordering::SeqCst);
     blocking(move || convert(owner, &pictures, &options, &|progress| drop(on_progress.send(progress)))).await
@@ -118,7 +126,9 @@ pub async fn convert_images(window: Window, pictures: Vec<String>, options: Conv
 
 /// A name Windows takes for a file or a folder (`suffix` may be empty).
 fn valid_name(name: &str, empty: bool) -> bool {
-    (empty || !name.trim().is_empty()) && !name.contains(['\\', '/', ':', '*', '?', '"', '<', '>', '|']) && !name.ends_with(['.', ' '])
+    (empty || !name.trim().is_empty())
+        && !name.contains(['\\', '/', ':', '*', '?', '"', '<', '>', '|'])
+        && !name.ends_with(['.', ' '])
 }
 
 /// rimage's arguments for `picture`, into the folder `out`.
@@ -129,15 +139,28 @@ fn arguments(options: &ConvertOptions, picture: &Path, out: &Path) -> Vec<OsStri
         args.extend(["-q".into(), options.quality.clamp(1, 100).to_string().into()]);
     }
     match options.resize {
-        Some(Resize::Percent { value }) => args.extend(["--resize".into(), format!("{}%", value.clamp(1, 1000)).into()]),
-        Some(Resize::Longest { value }) => args.extend(["--resize".into(), format!("{}l", value.clamp(1, 65_535)).into(), "--reduce-only".into()]),
+        Some(Resize::Percent { value }) => {
+            args.extend(["--resize".into(), format!("{}%", value.clamp(1, 1000)).into()])
+        }
+        Some(Resize::Longest { value }) => args.extend([
+            "--resize".into(),
+            format!("{}l", value.clamp(1, 65_535)).into(),
+            "--reduce-only".into(),
+        ]),
         None => {}
     }
     if options.strip {
         args.push("-x".into());
     }
     // Its date modified kept; the picture last, after "--" in case its name starts with "-".
-    args.extend(["-p".into(), "--no-progress".into(), "-d".into(), out.into(), "--".into(), picture.into()]);
+    args.extend([
+        "-p".into(),
+        "--no-progress".into(),
+        "-d".into(),
+        out.into(),
+        "--".into(),
+        picture.into(),
+    ]);
     args
 }
 
@@ -148,7 +171,10 @@ fn said(stderr: &str, picture: &Path) -> Option<String> {
         .lines()
         .filter(|l| l.contains("ERROR"))
         .map(|l| l.split_once("] ").map_or(l, |(_, rest)| rest).trim())
-        .map(|l| l.replace(&format!("input: {path} "), "").replace(path.as_ref(), "the picture"))
+        .map(|l| {
+            l.replace(&format!("input: {path} "), "")
+                .replace(path.as_ref(), "the picture")
+        })
         .map(|l| l.split(" [").next().unwrap_or_default().trim().to_string())
         .find(|l| !l.is_empty() && !l.contains("file(s) failed"))
 }
@@ -157,7 +183,11 @@ fn said(stderr: &str, picture: &Path) -> Option<String> {
 fn convert_one(options: &ConvertOptions, picture: &Path, work: &Path) -> Result<PathBuf, String> {
     fs::create_dir_all(work).map_err(|e| e.to_string())?;
     let mut rimage = crate::tools::command("rimage")?;
-    rimage.args(arguments(options, picture, work)).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::piped());
+    rimage
+        .args(arguments(options, picture, work))
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped());
     let mut child = rimage.spawn().map_err(|e| format!("Couldn't start rimage: {e}"))?;
     let mut stderr = child.stderr.take().ok_or("rimage has no output")?;
     let reader = std::thread::spawn(move || {
@@ -179,7 +209,8 @@ fn convert_one(options: &ConvertOptions, picture: &Path, work: &Path) -> Result<
     };
     let stderr = reader.join().unwrap_or_default();
     if !status.success() {
-        return Err(said(&stderr, picture).unwrap_or_else(|| format!("rimage stopped with exit code {}", status.code().unwrap_or(-1))));
+        return Err(said(&stderr, picture)
+            .unwrap_or_else(|| format!("rimage stopped with exit code {}", status.code().unwrap_or(-1))));
     }
     let stem = picture.file_stem().ok_or("The picture has no name")?;
     // rimage keeps every dot of the name ("10.15.32.png" makes "10.15.32.jpg"): with_extension would cut it.
@@ -194,7 +225,10 @@ fn convert_one(options: &ConvertOptions, picture: &Path, work: &Path) -> Result<
 /// The folder and name what's made of `picture` goes to (made free with " (2)" and so on when placed).
 fn destination(picture: &Path, options: &ConvertOptions) -> (PathBuf, String) {
     let folder = picture.parent().map(Path::to_path_buf).unwrap_or_default();
-    let stem = picture.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+    let stem = picture
+        .file_stem()
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_default();
     let ext = options.format.codec().1;
     match &options.output {
         Output::Beside { suffix } => (folder, format!("{stem}{suffix}.{ext}")),
@@ -215,45 +249,76 @@ fn place(made: &Path, folder: &Path, name: &str) -> Result<String, String> {
     Ok(to)
 }
 
-fn convert(owner: isize, pictures: &[String], options: &ConvertOptions, progress: &(dyn Fn(ConvertProgress) + Sync)) -> Result<ConvertReport, String> {
+fn convert(
+    owner: isize,
+    pictures: &[String],
+    options: &ConvertOptions,
+    progress: &(dyn Fn(ConvertProgress) + Sync),
+) -> Result<ConvertReport, String> {
     let started = Instant::now();
     match &options.output {
-        Output::Beside { suffix } if !valid_name(suffix, true) => return Err(format!("“{suffix}” can't be part of a file name")),
-        Output::Folder { name } if !valid_name(name, false) => return Err(format!("“{name}” can't be a folder's name")),
+        Output::Beside { suffix } if !valid_name(suffix, true) => {
+            return Err(format!("“{suffix}” can't be part of a file name"));
+        }
+        Output::Folder { name } if !valid_name(name, false) => {
+            return Err(format!("“{name}” can't be a folder's name"));
+        }
         _ => {}
     }
     crate::tools::command("rimage")?;
     // Each picture into a folder of its own, in a hidden one beside it (the same drive, so it's moved
     // into place rather than copied), which goes once it's done.
-    let work_of = |picture: &Path| picture.parent().unwrap_or(Path::new(".")).join(format!(".glint-convert-{}", std::process::id()));
-    let sizes: Vec<u64> = pictures.iter().map(|p| fs::metadata(p).map_or(0, |m| m.len())).collect();
+    let work_of = |picture: &Path| {
+        picture
+            .parent()
+            .unwrap_or(Path::new("."))
+            .join(format!(".glint-convert-{}", std::process::id()))
+    };
+    let sizes: Vec<u64> = pictures
+        .iter()
+        .map(|p| fs::metadata(p).map_or(0, |m| m.len()))
+        .collect();
     let next = AtomicUsize::new(0);
     let done = AtomicUsize::new(0);
     let results: Mutex<Vec<(usize, Result<PathBuf, String>)>> = Mutex::new(Vec::new());
     std::thread::scope(|scope| {
         for _ in 0..AT_ONCE.min(pictures.len()) {
-            scope.spawn(|| loop {
-                let i = next.fetch_add(1, Ordering::SeqCst);
-                let Some(picture) = pictures.get(i).map(Path::new) else { break };
-                if STOP.load(Ordering::SeqCst) {
-                    break;
-                }
-                let ext = picture.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
-                let made = if READS.contains(&ext.as_str()) {
-                    let work = work_of(picture);
-                    if fs::create_dir_all(&work).is_ok() {
-                        hide(&work);
+            scope.spawn(|| {
+                loop {
+                    let i = next.fetch_add(1, Ordering::SeqCst);
+                    let Some(picture) = pictures.get(i).map(Path::new) else {
+                        break;
+                    };
+                    if STOP.load(Ordering::SeqCst) {
+                        break;
                     }
-                    convert_one(options, picture, &work.join(i.to_string()))
-                } else {
-                    Err(format!("rimage doesn't read .{ext} files"))
-                };
-                if made.as_ref().err().is_some_and(|e| e == "cancelled") {
-                    break;
+                    let ext = picture
+                        .extension()
+                        .map(|e| e.to_string_lossy().to_lowercase())
+                        .unwrap_or_default();
+                    let made = if READS.contains(&ext.as_str()) {
+                        let work = work_of(picture);
+                        if fs::create_dir_all(&work).is_ok() {
+                            hide(&work);
+                        }
+                        convert_one(options, picture, &work.join(i.to_string()))
+                    } else {
+                        Err(format!("rimage doesn't read .{ext} files"))
+                    };
+                    if made.as_ref().err().is_some_and(|e| e == "cancelled") {
+                        break;
+                    }
+                    results.lock().unwrap_or_else(|e| e.into_inner()).push((i, made));
+                    let current = picture
+                        .file_name()
+                        .map(|n| n.to_string_lossy().into_owned())
+                        .unwrap_or_default();
+                    progress(ConvertProgress {
+                        done: done.fetch_add(1, Ordering::SeqCst) + 1,
+                        total: pictures.len(),
+                        current,
+                    });
                 }
-                results.lock().unwrap_or_else(|e| e.into_inner()).push((i, made));
-                let current = picture.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-                progress(ConvertProgress { done: done.fetch_add(1, Ordering::SeqCst) + 1, total: pictures.len(), current });
             });
         }
     });
@@ -267,7 +332,11 @@ fn convert(owner: isize, pictures: &[String], options: &ConvertOptions, progress
     let mut kept: Vec<Option<glint_model::marks::Marks>> = vec![None; pictures.len()];
     let mut was_recycled = vec![false; pictures.len()];
     if matches!(options.output, Output::Replace) {
-        let originals: Vec<String> = results.iter().filter(|(_, made)| made.is_ok()).map(|(i, _)| pictures[*i].clone()).collect();
+        let originals: Vec<String> = results
+            .iter()
+            .filter(|(_, made)| made.is_ok())
+            .map(|(i, _)| pictures[*i].clone())
+            .collect();
         if !originals.is_empty() {
             for (i, _) in results.iter().filter(|(_, made)| made.is_ok()) {
                 kept[*i] = Some(crate::marks::carry::taken(&pictures[*i])).filter(|m| !m.is_empty());
@@ -298,22 +367,37 @@ fn convert(owner: isize, pictures: &[String], options: &ConvertOptions, progress
                     crate::marks::carry::given(&to, &marks);
                 }
                 let after = fs::metadata(&to).map_or(0, |m| m.len());
-                converted.push(Converted { from: pictures[i].clone(), to, recycled: recycled[i].take(), before: sizes[i], after });
+                converted.push(Converted {
+                    from: pictures[i].clone(),
+                    to,
+                    recycled: recycled[i].take(),
+                    before: sizes[i],
+                    after,
+                });
             }
             Err(why) => failed.push((pictures[i].clone(), why)),
         }
     }
-    for work in pictures.iter().map(|p| work_of(Path::new(p))).collect::<std::collections::BTreeSet<_>>() {
+    for work in pictures
+        .iter()
+        .map(|p| work_of(Path::new(p)))
+        .collect::<std::collections::BTreeSet<_>>()
+    {
         let _ = fs::remove_dir_all(work);
     }
-    Ok(ConvertReport { converted, failed, stopped, elapsed_ms: started.elapsed().as_secs_f64() * 1000.0 })
+    Ok(ConvertReport {
+        converted,
+        failed,
+        stopped,
+        elapsed_ms: started.elapsed().as_secs_f64() * 1000.0,
+    })
 }
 
 /// Hides the work folder, which only lasts as long as the conversion.
 #[cfg(windows)]
 fn hide(folder: &Path) {
+    use windows::Win32::Storage::FileSystem::{FILE_ATTRIBUTE_HIDDEN, SetFileAttributesW};
     use windows::core::HSTRING;
-    use windows::Win32::Storage::FileSystem::{SetFileAttributesW, FILE_ATTRIBUTE_HIDDEN};
     let _ = unsafe { SetFileAttributesW(&HSTRING::from(folder.as_os_str()), FILE_ATTRIBUTE_HIDDEN) };
 }
 
@@ -325,37 +409,101 @@ mod tests {
     use super::*;
 
     fn options(format: Format, resize: Option<Resize>, output: Output) -> ConvertOptions {
-        ConvertOptions { format, quality: 80, resize, strip: false, output }
+        ConvertOptions {
+            format,
+            quality: 80,
+            resize,
+            strip: false,
+            output,
+        }
     }
 
     #[test]
     fn asks_rimage_for_what_was_chosen() {
         let (picture, out) = (Path::new(r"C:\Photos\-beach.png"), Path::new(r"C:\Photos\.work\0"));
-        let line = |o: &ConvertOptions| arguments(o, picture, out).iter().map(|a| a.to_string_lossy().into_owned()).collect::<Vec<_>>().join(" ");
-        assert_eq!(line(&options(Format::Jpeg, None, Output::Replace)), r"mozjpeg -q 80 -p --no-progress -d C:\Photos\.work\0 -- C:\Photos\-beach.png");
+        let line = |o: &ConvertOptions| {
+            arguments(o, picture, out)
+                .iter()
+                .map(|a| a.to_string_lossy().into_owned())
+                .collect::<Vec<_>>()
+                .join(" ")
+        };
+        assert_eq!(
+            line(&options(Format::Jpeg, None, Output::Replace)),
+            r"mozjpeg -q 80 -p --no-progress -d C:\Photos\.work\0 -- C:\Photos\-beach.png"
+        );
         // PNG is lossless: no quality. Smaller by a share, or to a longest side (never larger).
-        assert_eq!(line(&options(Format::Png, Some(Resize::Percent { value: 50 }), Output::Replace)), r"oxipng --resize 50% -p --no-progress -d C:\Photos\.work\0 -- C:\Photos\-beach.png");
+        assert_eq!(
+            line(&options(
+                Format::Png,
+                Some(Resize::Percent { value: 50 }),
+                Output::Replace
+            )),
+            r"oxipng --resize 50% -p --no-progress -d C:\Photos\.work\0 -- C:\Photos\-beach.png"
+        );
         let mut stripped = options(Format::Avif, Some(Resize::Longest { value: 1920 }), Output::Replace);
         stripped.strip = true;
         stripped.quality = 0;
-        assert_eq!(line(&stripped), r"avif -q 1 --resize 1920l --reduce-only -x -p --no-progress -d C:\Photos\.work\0 -- C:\Photos\-beach.png");
+        assert_eq!(
+            line(&stripped),
+            r"avif -q 1 --resize 1920l --reduce-only -x -p --no-progress -d C:\Photos\.work\0 -- C:\Photos\-beach.png"
+        );
     }
 
     #[test]
     fn names_what_it_makes() {
         let picture = Path::new(r"C:\Photos\beach.png");
-        assert_eq!(destination(picture, &options(Format::Webp, None, Output::Beside { suffix: "-small".into() })), (PathBuf::from(r"C:\Photos"), "beach-small.webp".into()));
-        assert_eq!(destination(picture, &options(Format::Jpeg, None, Output::Folder { name: "Converted".into() })), (PathBuf::from(r"C:\Photos\Converted"), "beach.jpg".into()));
-        assert_eq!(destination(picture, &options(Format::Avif, None, Output::Replace)), (PathBuf::from(r"C:\Photos"), "beach.avif".into()));
-        assert!(valid_name("", true) && valid_name(" (web)", true) && !valid_name("", false) && !valid_name("a/b", false) && !valid_name("x.", true));
+        assert_eq!(
+            destination(
+                picture,
+                &options(
+                    Format::Webp,
+                    None,
+                    Output::Beside {
+                        suffix: "-small".into()
+                    }
+                )
+            ),
+            (PathBuf::from(r"C:\Photos"), "beach-small.webp".into())
+        );
+        assert_eq!(
+            destination(
+                picture,
+                &options(
+                    Format::Jpeg,
+                    None,
+                    Output::Folder {
+                        name: "Converted".into()
+                    }
+                )
+            ),
+            (PathBuf::from(r"C:\Photos\Converted"), "beach.jpg".into())
+        );
+        assert_eq!(
+            destination(picture, &options(Format::Avif, None, Output::Replace)),
+            (PathBuf::from(r"C:\Photos"), "beach.avif".into())
+        );
+        assert!(
+            valid_name("", true)
+                && valid_name(" (web)", true)
+                && !valid_name("", false)
+                && !valid_name("a/b", false)
+                && !valid_name("x.", true)
+        );
     }
 
     #[test]
     fn says_what_rimage_said() {
         let picture = Path::new(r"C:\x\not-an-image.png");
         let stderr = "[ERROR rimage::error] input: C:\\x\\not-an-image.png is a png file, but no decoder for this format is implemented [input.unsupported-format]\n[ERROR rimage::error]   hint: convert the file\n[ERROR rimage] 1/1 file(s) failed (1 reading, 0 writing).";
-        assert_eq!(said(stderr, picture).as_deref(), Some("is a png file, but no decoder for this format is implemented"));
-        assert_eq!(said("[WARN  rimage] C:\\x\\a.png: failed to read EXIF metadata", picture), None);
+        assert_eq!(
+            said(stderr, picture).as_deref(),
+            Some("is a png file, but no decoder for this format is implemented")
+        );
+        assert_eq!(
+            said("[WARN  rimage] C:\\x\\a.png: failed to read EXIF metadata", picture),
+            None
+        );
     }
 
     #[test]

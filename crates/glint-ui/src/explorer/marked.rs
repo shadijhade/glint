@@ -8,8 +8,8 @@
 
 use super::rows::RowFileMarks;
 use super::tab::Tab;
-use super::types::{ExplorerEvent, TabId};
 use super::try_explorer;
+use super::types::{ExplorerEvent, TabId};
 use crate::components::row_facts;
 use crate::state::{self, UiState};
 use glint_model::entries::FileEntry;
@@ -178,7 +178,7 @@ fn sync(cx: &mut App) {
 
 #[cfg(test)]
 mod tests {
-    use super::super::fake::{file, folder, FakeDisk};
+    use super::super::fake::{FakeDisk, file, folder};
     use super::super::{Explorer, ExplorerHandle};
     use super::*;
     use crate::components::row_facts::{fake, init_with};
@@ -366,8 +366,7 @@ mod tests {
         });
         let before = w.rows_changed.get();
         for _ in 0..2 {
-            w.explorer
-                .update(cx, |e, cx| e.set_row_marks(tab, same.clone(), cx));
+            w.explorer.update(cx, |e, cx| e.set_row_marks(tab, same.clone(), cx));
         }
         cx.run_until_parked();
         assert_eq!(w.rows_changed.get(), before);
@@ -386,8 +385,7 @@ mod tests {
         cx.run_until_parked();
         let shown = w.explorer.read_with(cx, |e, _| e.active_tab_id());
         assert_ne!(first, shown);
-        w.explorer
-            .update(cx, |e, cx| e.set_filter("tag:work", Some(first), cx));
+        w.explorer.update(cx, |e, cx| e.set_filter("tag:work", Some(first), cx));
         cx.run_until_parked();
         std::thread::sleep(std::time::Duration::from_millis(30));
         cx.run_until_parked();

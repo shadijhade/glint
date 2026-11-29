@@ -325,9 +325,10 @@ fn a_newer_search_and_leaving_the_results_end_the_content_search(cx: &mut TestAp
     // Back to the folder: nothing of the search is left.
     r.explorer.update(cx, |e, cx| e.clear_find(cx));
     cx.run_until_parked();
-    assert!(r
-        .explorer
-        .read_with(cx, |e, _| e.active_tab().is_some_and(|t| t.find.is_none())));
+    assert!(
+        r.explorer
+            .read_with(cx, |e, _| e.active_tab().is_some_and(|t| t.find.is_none()))
+    );
 }
 
 #[gpui_kit::test]
@@ -395,9 +396,11 @@ fn the_rows_keep_a_grouping_and_put_the_lines_under_their_files(cx: &mut TestApp
     cx.run_until_parked();
     let lines = r.lines(cx);
     // Grouped by type, there are no "Names" and "Inside files" parts; the line still follows its file.
-    assert!(lines
-        .iter()
-        .all(|line| !line.starts_with("# Names") && !line.starts_with("# Inside files")));
+    assert!(
+        lines
+            .iter()
+            .all(|line| !line.starts_with("# Names") && !line.starts_with("# Inside files"))
+    );
     let at = lines
         .iter()
         .position(|line| line == "lib.rs")

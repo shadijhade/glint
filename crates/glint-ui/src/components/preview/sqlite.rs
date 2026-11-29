@@ -23,12 +23,12 @@
 
 use super::text::{big_icon, name_of, redraw_after_delay, waiting};
 use crate::dialogs::action_run::{self, Tooling};
-use crate::dialogs::data_tools::{core_backend, sql_name, Backend, QueryView};
+use crate::dialogs::data_tools::{Backend, QueryView, core_backend, sql_name};
 use crate::kit::prelude::*;
 use crate::{actions, core_bridge, t, theme};
 use glint_core::data_lens::{SqliteInfo, SqliteObject};
 use glint_model::format::{format_count, format_size};
-use gpui_kit::{list, ClipboardItem, ListAlignment, ListState, Task};
+use gpui_kit::{ClipboardItem, ListAlignment, ListState, Task, list};
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
@@ -1145,8 +1145,8 @@ mod tests {
 
     #[test]
     fn every_icon_the_schema_view_draws_is_embedded() {
-        use gpui_kit::assets::AllAssets;
         use gpui_kit::AssetSource as _;
+        use gpui_kit::assets::AllAssets;
         for name in [
             IconName::Database,
             IconName::Rows3,

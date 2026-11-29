@@ -591,16 +591,16 @@ fn read_identity_bytes(source: &PortalSource, identity: &str) -> Result<Vec<u8>,
 
 #[cfg(windows)]
 mod win {
-    use super::{portal_list_entries, portal_open_identity, Portal, PortalEntry, PortalSource};
+    use super::{Portal, PortalEntry, PortalSource, portal_list_entries, portal_open_identity};
     use std::collections::{BTreeMap, HashMap};
     use std::fs;
     use std::io::Read;
     use std::path::{Path, PathBuf};
     use std::sync::{LazyLock, Mutex};
-    use windows::core::{Error, PCWSTR};
     use windows::Win32::Foundation::{STATUS_ACCESS_DENIED, STATUS_UNSUCCESSFUL, WIN32_ERROR};
     use windows::Win32::Storage::CloudFilters::*;
     use windows::Win32::Storage::FileSystem::{FILE_ATTRIBUTE_ARCHIVE, FILE_ATTRIBUTE_DIRECTORY};
+    use windows::core::{Error, PCWSTR};
 
     const DISPLAY_NAME: &str = "Glint Portal";
     const CHUNK: usize = 256 << 10;
@@ -663,22 +663,22 @@ mod win {
         // SAFETY: Cloud Files gives a callback its `FileIdentity` as a buffer of `FileIdentityLength` bytes that is
         // valid for the callback.
         unsafe {
-        if info.FileIdentity.is_null() || info.FileIdentityLength == 0 {
-            return String::new();
-        }
-        let bytes = std::slice::from_raw_parts(info.FileIdentity as *const u8, info.FileIdentityLength as usize);
-        String::from_utf8_lossy(bytes).into_owned()
+            if info.FileIdentity.is_null() || info.FileIdentityLength == 0 {
+                return String::new();
+            }
+            let bytes = std::slice::from_raw_parts(info.FileIdentity as *const u8, info.FileIdentityLength as usize);
+            String::from_utf8_lossy(bytes).into_owned()
         }
     }
 
     unsafe fn callback_portal_id(info: &CF_CALLBACK_INFO) -> String {
         // SAFETY: `CallbackContext` is null (checked) or points to the `String` leaked for the connection's lifetime.
         unsafe {
-        if info.CallbackContext.is_null() {
-            return String::new();
-        }
-        let s = &*(info.CallbackContext as *const String);
-        s.clone()
+            if info.CallbackContext.is_null() {
+                return String::new();
+            }
+            let s = &*(info.CallbackContext as *const String);
+            s.clone()
         }
     }
 
@@ -714,22 +714,22 @@ mod win {
         // SAFETY: Cloud Files calls this with an `info` that is valid for the call; `op` and `params` are locals that
         // outlive `CfExecute`.
         unsafe {
-        let info = &*info;
-        let op = operation(info, CF_OPERATION_TYPE_TRANSFER_PLACEHOLDERS);
-        let mut params = CF_OPERATION_PARAMETERS {
-            ParamSize: param_size::<CF_OPERATION_PARAMETERS_0_4>(),
-            Anonymous: CF_OPERATION_PARAMETERS_0 {
-                TransferPlaceholders: CF_OPERATION_PARAMETERS_0_4 {
-                    Flags: CF_OPERATION_TRANSFER_PLACEHOLDERS_FLAG_DISABLE_ON_DEMAND_POPULATION,
-                    CompletionStatus: windows::Win32::Foundation::NTSTATUS(0),
-                    PlaceholderTotalCount: 0,
-                    PlaceholderArray: std::ptr::null_mut(),
-                    PlaceholderCount: 0,
-                    EntriesProcessed: 0,
+            let info = &*info;
+            let op = operation(info, CF_OPERATION_TYPE_TRANSFER_PLACEHOLDERS);
+            let mut params = CF_OPERATION_PARAMETERS {
+                ParamSize: param_size::<CF_OPERATION_PARAMETERS_0_4>(),
+                Anonymous: CF_OPERATION_PARAMETERS_0 {
+                    TransferPlaceholders: CF_OPERATION_PARAMETERS_0_4 {
+                        Flags: CF_OPERATION_TRANSFER_PLACEHOLDERS_FLAG_DISABLE_ON_DEMAND_POPULATION,
+                        CompletionStatus: windows::Win32::Foundation::NTSTATUS(0),
+                        PlaceholderTotalCount: 0,
+                        PlaceholderArray: std::ptr::null_mut(),
+                        PlaceholderCount: 0,
+                        EntriesProcessed: 0,
+                    },
                 },
-            },
-        };
-        let _ = CfExecute(&op, &mut params);
+            };
+            let _ = CfExecute(&op, &mut params);
         }
     }
 
@@ -737,63 +737,63 @@ mod win {
         // SAFETY: Cloud Files calls this with `info` and `params` valid for the call, and `params` is a fetch-data
         // callback's.
         unsafe {
-        let info = &*info;
-        let fetch = (*params).Anonymous.FetchData;
-        let offset = fetch.RequiredFileOffset as u64;
-        let want = fetch.RequiredLength as u64;
-        let portal_id = callback_portal_id(info);
-        let identity = callback_identity(info);
+            let info = &*info;
+            let fetch = (*params).Anonymous.FetchData;
+            let offset = fetch.RequiredFileOffset as u64;
+            let want = fetch.RequiredLength as u64;
+            let portal_id = callback_portal_id(info);
+            let identity = callback_identity(info);
 
-        let fail = || {
-            transfer_chunk(info, STATUS_UNSUCCESSFUL, &[], offset, want);
-        };
-        let source = {
-            SOURCES
-                .lock()
-                .unwrap_or_else(|e| e.into_inner())
-                .get(&portal_id)
-                .cloned()
-        };
-        let Some(source) = source else {
-            return fail();
-        };
-        let Ok(mut file) = portal_open_identity(&source, &identity) else {
-            return fail();
-        };
-        use std::io::Seek;
-        if file.seek(std::io::SeekFrom::Start(offset)).is_err() {
-            return fail();
-        }
-        let mut buf = vec![0u8; CHUNK.min(want.max(1) as usize)];
-        let mut sent = 0u64;
-        while sent < want {
-            let need = ((want - sent) as usize).min(buf.len());
-            let Ok(read) = file.read(&mut buf[..need]) else {
+            let fail = || {
+                transfer_chunk(info, STATUS_UNSUCCESSFUL, &[], offset, want);
+            };
+            let source = {
+                SOURCES
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .get(&portal_id)
+                    .cloned()
+            };
+            let Some(source) = source else {
                 return fail();
             };
-            if read == 0 {
-                break;
+            let Ok(mut file) = portal_open_identity(&source, &identity) else {
+                return fail();
+            };
+            use std::io::Seek;
+            if file.seek(std::io::SeekFrom::Start(offset)).is_err() {
+                return fail();
             }
-            if !transfer_chunk(
-                info,
-                windows::Win32::Foundation::NTSTATUS(0),
-                &buf[..read],
-                offset + sent,
-                read as u64,
-            ) {
-                return;
+            let mut buf = vec![0u8; CHUNK.min(want.max(1) as usize)];
+            let mut sent = 0u64;
+            while sent < want {
+                let need = ((want - sent) as usize).min(buf.len());
+                let Ok(read) = file.read(&mut buf[..need]) else {
+                    return fail();
+                };
+                if read == 0 {
+                    break;
+                }
+                if !transfer_chunk(
+                    info,
+                    windows::Win32::Foundation::NTSTATUS(0),
+                    &buf[..read],
+                    offset + sent,
+                    read as u64,
+                ) {
+                    return;
+                }
+                sent += read as u64;
             }
-            sent += read as u64;
-        }
-        if sent < want {
-            transfer_chunk(
-                info,
-                windows::Win32::Foundation::NTSTATUS(0),
-                &[],
-                offset + sent,
-                want - sent,
-            );
-        }
+            if sent < want {
+                transfer_chunk(
+                    info,
+                    windows::Win32::Foundation::NTSTATUS(0),
+                    &[],
+                    offset + sent,
+                    want - sent,
+                );
+            }
         }
     }
 
@@ -801,18 +801,18 @@ mod win {
         // SAFETY: Cloud Files calls this with an `info` that is valid for the call; `op` and `params` are locals that
         // outlive `CfExecute`.
         unsafe {
-        let info = &*info;
-        let op = operation(info, CF_OPERATION_TYPE_ACK_DELETE);
-        let mut params = CF_OPERATION_PARAMETERS {
-            ParamSize: param_size::<CF_OPERATION_PARAMETERS_0_7>(),
-            Anonymous: CF_OPERATION_PARAMETERS_0 {
-                AckDelete: CF_OPERATION_PARAMETERS_0_7 {
-                    Flags: CF_OPERATION_ACK_DELETE_FLAG_NONE,
-                    CompletionStatus: STATUS_ACCESS_DENIED,
+            let info = &*info;
+            let op = operation(info, CF_OPERATION_TYPE_ACK_DELETE);
+            let mut params = CF_OPERATION_PARAMETERS {
+                ParamSize: param_size::<CF_OPERATION_PARAMETERS_0_7>(),
+                Anonymous: CF_OPERATION_PARAMETERS_0 {
+                    AckDelete: CF_OPERATION_PARAMETERS_0_7 {
+                        Flags: CF_OPERATION_ACK_DELETE_FLAG_NONE,
+                        CompletionStatus: STATUS_ACCESS_DENIED,
+                    },
                 },
-            },
-        };
-        let _ = CfExecute(&op, &mut params);
+            };
+            let _ = CfExecute(&op, &mut params);
         }
     }
 
@@ -820,18 +820,18 @@ mod win {
         // SAFETY: Cloud Files calls this with an `info` that is valid for the call; `op` and `params` are locals that
         // outlive `CfExecute`.
         unsafe {
-        let info = &*info;
-        let op = operation(info, CF_OPERATION_TYPE_ACK_RENAME);
-        let mut params = CF_OPERATION_PARAMETERS {
-            ParamSize: param_size::<CF_OPERATION_PARAMETERS_0_6>(),
-            Anonymous: CF_OPERATION_PARAMETERS_0 {
-                AckRename: CF_OPERATION_PARAMETERS_0_6 {
-                    Flags: CF_OPERATION_ACK_RENAME_FLAG_NONE,
-                    CompletionStatus: STATUS_ACCESS_DENIED,
+            let info = &*info;
+            let op = operation(info, CF_OPERATION_TYPE_ACK_RENAME);
+            let mut params = CF_OPERATION_PARAMETERS {
+                ParamSize: param_size::<CF_OPERATION_PARAMETERS_0_6>(),
+                Anonymous: CF_OPERATION_PARAMETERS_0 {
+                    AckRename: CF_OPERATION_PARAMETERS_0_6 {
+                        Flags: CF_OPERATION_ACK_RENAME_FLAG_NONE,
+                        CompletionStatus: STATUS_ACCESS_DENIED,
+                    },
                 },
-            },
-        };
-        let _ = CfExecute(&op, &mut params);
+            };
+            let _ = CfExecute(&op, &mut params);
         }
     }
 
@@ -1028,8 +1028,8 @@ mod tests {
 
     #[test]
     fn listeners_hear_changes_until_they_say_they_are_done() {
-        use std::sync::atomic::{AtomicUsize, Ordering};
         use std::sync::Arc;
+        use std::sync::atomic::{AtomicUsize, Ordering};
         let heard = Arc::new(AtomicUsize::new(0));
         let counter = heard.clone();
         on_change(move || counter.fetch_add(1, Ordering::SeqCst) < 1);

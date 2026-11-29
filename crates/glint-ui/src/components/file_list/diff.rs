@@ -24,7 +24,11 @@ pub struct DiffBadge {
 /// The badge of a status; the same items have none (`DIFF_BADGE` has no entry for "same").
 pub fn diff_badge(status: DiffStatus) -> Option<DiffBadge> {
     let (label, title, tone) = match status {
-        DiffStatus::Unique => (t!("Only here"), t!("Does not exist in the other pane"), Some(Tone::Emerald)),
+        DiffStatus::Unique => (
+            t!("Only here"),
+            t!("Does not exist in the other pane"),
+            Some(Tone::Emerald),
+        ),
         DiffStatus::Newer => (
             t!("Newer"),
             t!("Modified more recently than in the other pane"),
@@ -32,7 +36,9 @@ pub fn diff_badge(status: DiffStatus) -> Option<DiffBadge> {
         ),
         DiffStatus::Differ => (
             t!("Different"),
-            t!("Not the same as in the other pane: another size, or compared deeper, other contents or something different inside"),
+            t!(
+                "Not the same as in the other pane: another size, or compared deeper, other contents or something different inside"
+            ),
             Some(Tone::Amber),
         ),
         DiffStatus::Older => (t!("Older"), t!("Modified earlier than in the other pane"), None),

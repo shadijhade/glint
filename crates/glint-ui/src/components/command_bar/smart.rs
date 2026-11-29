@@ -35,7 +35,13 @@ pub fn paste_words(clip: &Clip) -> Option<SharedString> {
 
 /// The Paste button's tooltip while something is on the clipboard. `keys` is Paste's key as text ("Ctrl+V").
 pub fn paste_tip(clip: &Clip, keys: &str) -> SharedString {
-    let Clip::Files { count, cut, from, names } = clip else {
+    let Clip::Files {
+        count,
+        cut,
+        from,
+        names,
+    } = clip
+    else {
         return match clip {
             Clip::Picture => t!("Paste picture as a new PNG file ({keys})", keys = keys),
             Clip::Text => t!("Paste text as a new .txt file ({keys})", keys = keys),
@@ -52,7 +58,12 @@ pub fn paste_tip(clip: &Clip, keys: &str) -> SharedString {
         name => name,
     });
     match (*cut, folder) {
-        (false, Some(folder)) => t!("Paste ({keys}): {names}, from {folder}", keys = keys, names = listed, folder = folder),
+        (false, Some(folder)) => t!(
+            "Paste ({keys}): {names}, from {folder}",
+            keys = keys,
+            names = listed,
+            folder = folder
+        ),
         (false, None) => t!("Paste ({keys}): {names}", keys = keys, names = listed),
         (true, Some(folder)) => t!(
             "Move here ({keys}): {names}, from {folder}",

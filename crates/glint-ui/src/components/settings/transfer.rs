@@ -5,7 +5,7 @@
 use super::backend::Backend;
 use super::widgets::{self, bad, good};
 use crate::kit::prelude::*;
-use crate::persistence::{self, Part, SettingsFile, ALL_PARTS};
+use crate::persistence::{self, ALL_PARTS, Part, SettingsFile};
 use crate::{core_bridge, t, theme};
 use glint_model::format::{format_count, format_date};
 use glint_model::paths::base_name;
@@ -377,7 +377,8 @@ mod tests {
             transfer.offer("a.json".into(), SettingsFile::parse(text).expect("parses"));
             transfer.ticked()
         };
-        let with = offer(r#"{"glint":"settings","version":1,"labels":{"labels":[{"name":"A","color":1}],"recentTags":[]}}"#);
+        let with =
+            offer(r#"{"glint":"settings","version":1,"labels":{"labels":[{"name":"A","color":1}],"recentTags":[]}}"#);
         assert_eq!(with, [Part::Labels]);
         assert!(offer(r#"{"glint":"settings","version":1,"labels":{"labels":[],"recentTags":["x"]}}"#).is_empty());
         assert!(offer(r#"{"glint":"settings","version":1}"#).is_empty());

@@ -27,12 +27,12 @@ pub(super) fn by_folder(paths: &[String]) -> Vec<(String, Vec<String>)> {
 /// Opens `path` as the shell's `open` does: a folder in File Explorer, a program started, a file in its app.
 #[cfg(windows)]
 pub(super) fn shell_open(path: &str) -> Result<(), String> {
-    use windows::core::{HSTRING, PCWSTR};
     use windows::Win32::System::Com::{
-        CoInitializeEx, CoUninitialize, COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE,
+        COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoInitializeEx, CoUninitialize,
     };
     use windows::Win32::UI::Shell::ShellExecuteW;
     use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
+    use windows::core::{HSTRING, PCWSTR};
 
     let file = HSTRING::from(path);
     let verb = HSTRING::from("open");
@@ -61,10 +61,10 @@ pub(super) fn shell_open(_: &str) -> Result<(), String> {
 /// Shows the items in File Explorer, selected: one window for each folder they are in.
 #[cfg(windows)]
 pub(super) fn reveal(paths: &[String]) -> Result<(), String> {
-    use windows::core::HSTRING;
-    use windows::Win32::System::Com::{CoInitializeEx, CoUninitialize, IBindCtx, COINIT_APARTMENTTHREADED};
+    use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx, CoUninitialize, IBindCtx};
     use windows::Win32::UI::Shell::Common::ITEMIDLIST;
     use windows::Win32::UI::Shell::{ILFindLastID, ILFree, SHOpenFolderAndSelectItems, SHParseDisplayName};
+    use windows::core::HSTRING;
 
     /// A path as an item ID list the shell allocated; freed with `ILFree`.
     struct Pidl(*mut ITEMIDLIST);

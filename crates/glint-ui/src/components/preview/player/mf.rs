@@ -18,27 +18,27 @@
 //! The events the engine raises are turned into this module's [`Event`]s, and the time is read about twenty
 //! times a second while it plays. Nothing here is called from a GPUI callback with a GPUI window in hand.
 
-use super::engine::{error_text, file_url, frame_size, Command, Engine, Event, Facts, Frame, Kind, Opened};
+use super::engine::{Command, Engine, Event, Facts, Frame, Kind, Opened, error_text, file_url, frame_size};
 use gpui_kit::RenderImage;
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
-use windows::core::{implement, Interface, BOOL, BSTR, PCWSTR};
 use windows::Win32::Foundation::{HMODULE, RECT};
 use windows::Win32::Graphics::Direct3D::{D3D_DRIVER_TYPE, D3D_DRIVER_TYPE_HARDWARE, D3D_DRIVER_TYPE_WARP};
 use windows::Win32::Graphics::Direct3D11::{
-    D3D11CreateDevice, ID3D11Device, ID3D11DeviceContext, ID3D11Texture2D, D3D11_BIND_RENDER_TARGET,
-    D3D11_CPU_ACCESS_READ, D3D11_CREATE_DEVICE_BGRA_SUPPORT, D3D11_CREATE_DEVICE_VIDEO_SUPPORT,
-    D3D11_MAPPED_SUBRESOURCE, D3D11_MAP_READ, D3D11_SDK_VERSION, D3D11_TEXTURE2D_DESC, D3D11_USAGE_DEFAULT,
-    D3D11_USAGE_STAGING,
+    D3D11_BIND_RENDER_TARGET, D3D11_CPU_ACCESS_READ, D3D11_CREATE_DEVICE_BGRA_SUPPORT,
+    D3D11_CREATE_DEVICE_VIDEO_SUPPORT, D3D11_MAP_READ, D3D11_MAPPED_SUBRESOURCE, D3D11_SDK_VERSION,
+    D3D11_TEXTURE2D_DESC, D3D11_USAGE_DEFAULT, D3D11_USAGE_STAGING, D3D11CreateDevice, ID3D11Device,
+    ID3D11DeviceContext, ID3D11Texture2D,
 };
 use windows::Win32::Graphics::Dxgi::Common::{DXGI_FORMAT_B8G8R8A8_UNORM, DXGI_SAMPLE_DESC};
 use windows::Win32::Graphics::Dxgi::IDXGIAdapter;
 use windows::Win32::Media::MediaFoundation::*;
+use windows::core::{BOOL, BSTR, Interface, PCWSTR, implement};
 // Looked up, not linked (glint-core's mfapi.rs): Windows' N editions have no Media Foundation.
 use glint_core::mfapi::{MFCreateAttributes, MFCreateDXGIDeviceManager, MFCreateFile, MFShutdown, MFStartup};
 use windows::Win32::System::Com::{
-    CoCreateInstance, CoInitializeEx, CoUninitialize, CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED,
+    CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx, CoUninitialize,
 };
 
 /// How often the time is told to the view while playing.
@@ -189,33 +189,33 @@ impl Gpu {
         // SAFETY: Media Foundation is started on this thread (this function's contract); the device and its manager
         // are made and used here.
         unsafe {
-        let failed = |what: &'static str| move |e: windows::core::Error| format!("{what}: {}", e.message());
-        let (mut device, mut context) = (None, None);
-        let flags = D3D11_CREATE_DEVICE_BGRA_SUPPORT | D3D11_CREATE_DEVICE_VIDEO_SUPPORT;
-        let mut made = Err("no device".to_string());
-        for driver in [D3D_DRIVER_TYPE_HARDWARE, D3D_DRIVER_TYPE_WARP] {
-            made = make_device(driver, flags, &mut device, &mut context);
-            if made.is_ok() {
-                break;
+            let failed = |what: &'static str| move |e: windows::core::Error| format!("{what}: {}", e.message());
+            let (mut device, mut context) = (None, None);
+            let flags = D3D11_CREATE_DEVICE_BGRA_SUPPORT | D3D11_CREATE_DEVICE_VIDEO_SUPPORT;
+            let mut made = Err("no device".to_string());
+            for driver in [D3D_DRIVER_TYPE_HARDWARE, D3D_DRIVER_TYPE_WARP] {
+                made = make_device(driver, flags, &mut device, &mut context);
+                if made.is_ok() {
+                    break;
+                }
             }
-        }
-        made?;
-        let (device, context) = device.zip(context).ok_or("Direct3D gave no device")?;
-        // The engine uses the device from its own threads.
-        let multithread: ID3D10Multithread = device.cast().map_err(failed("Direct3D"))?;
-        let _ = multithread.set_multithread_protected(BOOL(1));
-        let (mut token, mut manager) = (0u32, None);
-        MFCreateDXGIDeviceManager(&mut token, &mut manager).map_err(failed("Media Foundation"))?;
-        let manager = manager.ok_or("Media Foundation gave no device manager")?;
-        manager
-            .ResetDevice(&device, token)
-            .map_err(failed("Media Foundation"))?;
-        Ok(Gpu {
-            device,
-            context,
-            manager,
-            target: None,
-        })
+            made?;
+            let (device, context) = device.zip(context).ok_or("Direct3D gave no device")?;
+            // The engine uses the device from its own threads.
+            let multithread: ID3D10Multithread = device.cast().map_err(failed("Direct3D"))?;
+            let _ = multithread.set_multithread_protected(BOOL(1));
+            let (mut token, mut manager) = (0u32, None);
+            MFCreateDXGIDeviceManager(&mut token, &mut manager).map_err(failed("Media Foundation"))?;
+            let manager = manager.ok_or("Media Foundation gave no device manager")?;
+            manager
+                .ResetDevice(&device, token)
+                .map_err(failed("Media Foundation"))?;
+            Ok(Gpu {
+                device,
+                context,
+                manager,
+                target: None,
+            })
         }
     }
 
@@ -227,47 +227,47 @@ impl Gpu {
         // SAFETY: the device is the one `Gpu::new` made (this function's contract), and the descriptions and out
         // parameters are locals.
         unsafe {
-        if self.target.as_ref().is_some_and(|target| target.size == size) {
-            return true;
-        }
-        self.target = None;
-        let mut description = D3D11_TEXTURE2D_DESC {
-            Width: size.0,
-            Height: size.1,
-            MipLevels: 1,
-            ArraySize: 1,
-            Format: DXGI_FORMAT_B8G8R8A8_UNORM,
-            SampleDesc: DXGI_SAMPLE_DESC { Count: 1, Quality: 0 },
-            Usage: D3D11_USAGE_DEFAULT,
-            BindFlags: D3D11_BIND_RENDER_TARGET.0 as u32,
-            CPUAccessFlags: 0,
-            MiscFlags: 0,
-        };
-        let mut texture = None;
-        if self
-            .device
-            .CreateTexture2D(&description, None, Some(&mut texture))
-            .is_err()
-        {
-            return false;
-        }
-        description.Usage = D3D11_USAGE_STAGING;
-        description.BindFlags = 0;
-        description.CPUAccessFlags = D3D11_CPU_ACCESS_READ.0 as u32;
-        let mut staging = None;
-        if self
-            .device
-            .CreateTexture2D(&description, None, Some(&mut staging))
-            .is_err()
-        {
-            return false;
-        }
-        if let (Some(texture), Some(staging)) = (texture, staging) {
-            self.target = Some(Target { size, texture, staging });
-            true
-        } else {
-            false
-        }
+            if self.target.as_ref().is_some_and(|target| target.size == size) {
+                return true;
+            }
+            self.target = None;
+            let mut description = D3D11_TEXTURE2D_DESC {
+                Width: size.0,
+                Height: size.1,
+                MipLevels: 1,
+                ArraySize: 1,
+                Format: DXGI_FORMAT_B8G8R8A8_UNORM,
+                SampleDesc: DXGI_SAMPLE_DESC { Count: 1, Quality: 0 },
+                Usage: D3D11_USAGE_DEFAULT,
+                BindFlags: D3D11_BIND_RENDER_TARGET.0 as u32,
+                CPUAccessFlags: 0,
+                MiscFlags: 0,
+            };
+            let mut texture = None;
+            if self
+                .device
+                .CreateTexture2D(&description, None, Some(&mut texture))
+                .is_err()
+            {
+                return false;
+            }
+            description.Usage = D3D11_USAGE_STAGING;
+            description.BindFlags = 0;
+            description.CPUAccessFlags = D3D11_CPU_ACCESS_READ.0 as u32;
+            let mut staging = None;
+            if self
+                .device
+                .CreateTexture2D(&description, None, Some(&mut staging))
+                .is_err()
+            {
+                return false;
+            }
+            if let (Some(texture), Some(staging)) = (texture, staging) {
+                self.target = Some(Target { size, texture, staging });
+                true
+            } else {
+                false
+            }
         }
     }
 }
@@ -284,18 +284,18 @@ unsafe fn make_device(
 ) -> Result<(), String> {
     // SAFETY: plain FFI with out parameters the caller owns.
     unsafe {
-    D3D11CreateDevice(
-        None::<&IDXGIAdapter>,
-        driver,
-        HMODULE::default(),
-        flags,
-        None,
-        D3D11_SDK_VERSION,
-        Some(device),
-        None,
-        Some(context),
-    )
-    .map_err(|e| e.message())
+        D3D11CreateDevice(
+            None::<&IDXGIAdapter>,
+            driver,
+            HMODULE::default(),
+            flags,
+            None,
+            D3D11_SDK_VERSION,
+            Some(device),
+            None,
+            Some(context),
+        )
+        .map_err(|e| e.message())
     }
 }
 
@@ -345,66 +345,66 @@ impl<'a> Session<'a> {
         // SAFETY: Media Foundation is started on this thread (this function's contract); every interface is made here
         // and used on this thread.
         unsafe {
-        let failed = |what: &'static str| move |e: windows::core::Error| format!("{what}: {}", e.message());
-        let video = kind == Kind::Video;
-        let gpu = if video { Gpu::new().ok() } else { None };
-        let notify: IMFMediaEngineNotify = Notify {
-            inbox: Mutex::new(callbacks),
-        }
-        .into();
-        let mut attributes = None;
-        MFCreateAttributes(&mut attributes, 3).map_err(failed("Media Foundation"))?;
-        let attributes = attributes.ok_or("Media Foundation gave no attributes")?;
-        attributes
-            .SetUnknown(&MF_MEDIA_ENGINE_CALLBACK, &notify)
-            .map_err(failed("Media Foundation"))?;
-        if let Some(gpu) = &gpu {
+            let failed = |what: &'static str| move |e: windows::core::Error| format!("{what}: {}", e.message());
+            let video = kind == Kind::Video;
+            let gpu = if video { Gpu::new().ok() } else { None };
+            let notify: IMFMediaEngineNotify = Notify {
+                inbox: Mutex::new(callbacks),
+            }
+            .into();
+            let mut attributes = None;
+            MFCreateAttributes(&mut attributes, 3).map_err(failed("Media Foundation"))?;
+            let attributes = attributes.ok_or("Media Foundation gave no attributes")?;
             attributes
-                .SetUnknown(&MF_MEDIA_ENGINE_DXGI_MANAGER, &gpu.manager)
+                .SetUnknown(&MF_MEDIA_ENGINE_CALLBACK, &notify)
                 .map_err(failed("Media Foundation"))?;
-            attributes
-                .SetUINT32(
-                    &MF_MEDIA_ENGINE_VIDEO_OUTPUT_FORMAT,
-                    DXGI_FORMAT_B8G8R8A8_UNORM.0 as u32,
-                )
-                .map_err(failed("Media Foundation"))?;
-        }
-        let factory: IMFMediaEngineClassFactory =
-            CoCreateInstance(&CLSID_MFMediaEngineClassFactory, None, CLSCTX_INPROC_SERVER)
-                .map_err(failed("Windows has no media engine"))?;
-        let flags = if video { 0 } else { MF_MEDIA_ENGINE_AUDIOONLY.0 as u32 };
-        let engine = factory
-            .CreateInstance(flags, &attributes)
-            .map_err(failed("Windows' media engine didn't start"))?;
-        let extended: IMFMediaEngineEx = engine.cast().map_err(failed("Windows' media engine"))?;
-        engine
-            .SetPreload(MF_MEDIA_ENGINE_PRELOAD_AUTOMATIC)
-            .map_err(failed("Windows' media engine"))?;
-        // A byte stream rather than an address: any path opens, whatever it holds (spaces, Arabic, a share).
-        let wide: Vec<u16> = path.encode_utf16().chain([0]).collect();
-        let stream = MFCreateFile(
-            MF_ACCESSMODE_READ,
-            MF_OPENMODE_FAIL_IF_NOT_EXIST,
-            MF_FILEFLAGS_NONE,
-            PCWSTR(wide.as_ptr()),
-        )
-        .map_err(failed("The file couldn't be opened"))?;
-        extended
-            .SetSourceFromByteStream(&stream, &BSTR::from(file_url(path)))
-            .map_err(failed("Windows couldn't read the file"))?;
-        Ok(Session {
-            engine,
-            link,
-            gpu,
-            video,
-            native: (0, 0),
-            want: (0, 0),
-            playing: false,
-            stop_at: None,
-            last_time: Instant::now(),
-            settle_until: None,
-            closing: false,
-        })
+            if let Some(gpu) = &gpu {
+                attributes
+                    .SetUnknown(&MF_MEDIA_ENGINE_DXGI_MANAGER, &gpu.manager)
+                    .map_err(failed("Media Foundation"))?;
+                attributes
+                    .SetUINT32(
+                        &MF_MEDIA_ENGINE_VIDEO_OUTPUT_FORMAT,
+                        DXGI_FORMAT_B8G8R8A8_UNORM.0 as u32,
+                    )
+                    .map_err(failed("Media Foundation"))?;
+            }
+            let factory: IMFMediaEngineClassFactory =
+                CoCreateInstance(&CLSID_MFMediaEngineClassFactory, None, CLSCTX_INPROC_SERVER)
+                    .map_err(failed("Windows has no media engine"))?;
+            let flags = if video { 0 } else { MF_MEDIA_ENGINE_AUDIOONLY.0 as u32 };
+            let engine = factory
+                .CreateInstance(flags, &attributes)
+                .map_err(failed("Windows' media engine didn't start"))?;
+            let extended: IMFMediaEngineEx = engine.cast().map_err(failed("Windows' media engine"))?;
+            engine
+                .SetPreload(MF_MEDIA_ENGINE_PRELOAD_AUTOMATIC)
+                .map_err(failed("Windows' media engine"))?;
+            // A byte stream rather than an address: any path opens, whatever it holds (spaces, Arabic, a share).
+            let wide: Vec<u16> = path.encode_utf16().chain([0]).collect();
+            let stream = MFCreateFile(
+                MF_ACCESSMODE_READ,
+                MF_OPENMODE_FAIL_IF_NOT_EXIST,
+                MF_FILEFLAGS_NONE,
+                PCWSTR(wide.as_ptr()),
+            )
+            .map_err(failed("The file couldn't be opened"))?;
+            extended
+                .SetSourceFromByteStream(&stream, &BSTR::from(file_url(path)))
+                .map_err(failed("Windows couldn't read the file"))?;
+            Ok(Session {
+                engine,
+                link,
+                gpu,
+                video,
+                native: (0, 0),
+                want: (0, 0),
+                playing: false,
+                stop_at: None,
+                last_time: Instant::now(),
+                settle_until: None,
+                closing: false,
+            })
         }
     }
 
@@ -648,39 +648,39 @@ impl<'a> Session<'a> {
         // SAFETY: `gpu` and `target` are this session's and used on this thread (this function's contract); the mapped
         // surface is read within its own pitch and height and unmapped again.
         unsafe {
-        let (width, height) = target.size;
-        let area = RECT {
-            left: 0,
-            top: 0,
-            right: width as i32,
-            bottom: height as i32,
-        };
-        self.engine
-            .TransferVideoFrame(&target.texture, None, &area, None)
-            .ok()?;
-        gpu.context.CopyResource(&target.staging, &target.texture);
-        let mut mapped = D3D11_MAPPED_SUBRESOURCE::default();
-        gpu.context
-            .Map(&target.staging, 0, D3D11_MAP_READ, 0, Some(&mut mapped))
-            .ok()?;
-        let (row, pitch) = (width as usize * 4, mapped.RowPitch as usize);
-        let mut bytes = Vec::with_capacity(row * height as usize);
-        if !mapped.pData.is_null() && pitch >= row {
-            let source = std::slice::from_raw_parts(mapped.pData as *const u8, pitch * height as usize);
-            for line in source.chunks_exact(pitch) {
-                bytes.extend_from_slice(&line[..row]);
+            let (width, height) = target.size;
+            let area = RECT {
+                left: 0,
+                top: 0,
+                right: width as i32,
+                bottom: height as i32,
+            };
+            self.engine
+                .TransferVideoFrame(&target.texture, None, &area, None)
+                .ok()?;
+            gpu.context.CopyResource(&target.staging, &target.texture);
+            let mut mapped = D3D11_MAPPED_SUBRESOURCE::default();
+            gpu.context
+                .Map(&target.staging, 0, D3D11_MAP_READ, 0, Some(&mut mapped))
+                .ok()?;
+            let (row, pitch) = (width as usize * 4, mapped.RowPitch as usize);
+            let mut bytes = Vec::with_capacity(row * height as usize);
+            if !mapped.pData.is_null() && pitch >= row {
+                let source = std::slice::from_raw_parts(mapped.pData as *const u8, pitch * height as usize);
+                for line in source.chunks_exact(pitch) {
+                    bytes.extend_from_slice(&line[..row]);
+                }
             }
-        }
-        gpu.context.Unmap(&target.staging, 0);
-        if bytes.len() != row * height as usize {
-            return None;
-        }
-        // The video processor leaves alpha at 0; GPUI draws premultiplied pixels, so make them opaque.
-        for pixel in bytes.as_chunks_mut::<4>().0 {
-            pixel[3] = 255;
-        }
-        let image = bgra_image(width, height, bytes)?;
-        Some(Frame { image, width, height })
+            gpu.context.Unmap(&target.staging, 0);
+            if bytes.len() != row * height as usize {
+                return None;
+            }
+            // The video processor leaves alpha at 0; GPUI draws premultiplied pixels, so make them opaque.
+            for pixel in bytes.as_chunks_mut::<4>().0 {
+                pixel[3] = 255;
+            }
+            let image = bgra_image(width, height, bytes)?;
+            Some(Frame { image, width, height })
         }
     }
 }

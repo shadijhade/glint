@@ -12,17 +12,17 @@
 //! **Right to left.** The treemap mirrors with the interface: the biggest item sits at the top right in Arabic,
 //! the labels start at their tile's right edge, and a point is mirrored before it is hit-tested.
 
-use super::colors::{age_band, growth_band, ColorMode, MapColors, AGE_BANDS, GROWTH_ORDER};
+use super::colors::{AGE_BANDS, ColorMode, GROWTH_ORDER, MapColors, age_band, growth_band};
 use super::model::Shown;
-use glint_model::file_types::{type_group, TypeGroup};
+use glint_model::file_types::{TypeGroup, type_group};
 use glint_model::format::format_size;
-use glint_model::usage::{hit_test, is_folder, layout_usage, Hit, UsageLayout, FRAME};
+use glint_model::usage::{FRAME, Hit, UsageLayout, hit_test, is_folder, layout_usage};
 use gpui_kit::{
-    fill, linear_color_stop, linear_gradient, pattern_slash, point, px, quad, size, App, BorderStyle, Bounds,
-    ContentMask, Edges, FontWeight, Hsla, Pixels, Point, ShapedLine, SharedString, TextAlign, TextRun, Window,
+    App, BorderStyle, Bounds, ContentMask, Edges, FontWeight, Hsla, Pixels, Point, ShapedLine, SharedString, TextAlign,
+    TextRun, Window, fill, linear_color_stop, linear_gradient, pattern_slash, point, px, quad, size,
 };
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 /// A frame's gap to the neighbouring tile, a tile's text padding, and the smallest tile that gets a label.
 const GAP: f32 = 1.;
@@ -277,11 +277,7 @@ impl Plan {
     }
 
     fn flip(&self, x: f32, w: f32) -> f32 {
-        if self.rtl {
-            self.width - x - w
-        } else {
-            x
-        }
+        if self.rtl { self.width - x - w } else { x }
     }
 }
 
@@ -424,17 +420,18 @@ fn place_labels(plan: &Plan, shown: &Shown, window: &mut Window, cx: &App) -> Ve
                 node,
             });
             if with_size >= SIZE_ROOM
-                && let Some(size_line) = size_line {
-                    let after = start + direction * (name_w + PAD);
-                    let size_x = if plan.rtl { after - size_w } else { after };
-                    placed.push(Placed {
-                        at: (size_x, mid - f32::from(small_h) / 2.),
-                        clip: rect,
-                        line_height: small_h,
-                        line: size_line,
-                        node,
-                    });
-                }
+                && let Some(size_line) = size_line
+            {
+                let after = start + direction * (name_w + PAD);
+                let size_x = if plan.rtl { after - size_w } else { after };
+                placed.push(Placed {
+                    at: (size_x, mid - f32::from(small_h) / 2.),
+                    clip: rect,
+                    line_height: small_h,
+                    line: size_line,
+                    node,
+                });
+            }
         } else {
             let top = y + 9. * rem;
             let room = w - 2. * PAD;
@@ -458,17 +455,18 @@ fn place_labels(plan: &Plan, shown: &Shown, window: &mut Window, cx: &App) -> Ve
                     FontWeight::NORMAL,
                     colors.label_muted,
                     room,
-                ) {
-                    let size_w = f32::from(size_line.width());
-                    let size_x = if plan.rtl { start - size_w } else { start };
-                    placed.push(Placed {
-                        at: (size_x, top + 13. * rem - f32::from(small_h) / 2.),
-                        clip: rect,
-                        line_height: small_h,
-                        line: size_line,
-                        node,
-                    });
-                }
+                )
+            {
+                let size_w = f32::from(size_line.width());
+                let size_x = if plan.rtl { start - size_w } else { start };
+                placed.push(Placed {
+                    at: (size_x, top + 13. * rem - f32::from(small_h) / 2.),
+                    clip: rect,
+                    line_height: small_h,
+                    line: size_line,
+                    node,
+                });
+            }
         }
     }
     placed

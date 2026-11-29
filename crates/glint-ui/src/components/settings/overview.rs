@@ -6,10 +6,10 @@
 //! apply to this PC and what this run's moments brought (`crate::suggestions`), each with its button and a cross
 //! that puts it away, and the switch that lets them come up as notifications while you work.
 
+use super::SettingsView;
 use super::backend::IndexState;
 use super::pages::Page;
 use super::widgets;
-use super::SettingsView;
 use crate::kit::prelude::*;
 use crate::suggestions::{self, Facts, Kind, Suggestion};
 use crate::{state, t, theme};
@@ -128,7 +128,11 @@ impl SettingsView {
             (t!("Looking…"), Tone::Plain)
         } else if counts.updates > 0 {
             (
-                t!("{ready} ready · {updates} with an update", ready = counts.ready, updates = counts.updates),
+                t!(
+                    "{ready} ready · {updates} with an update",
+                    ready = counts.ready,
+                    updates = counts.updates
+                ),
                 Tone::Wants,
             )
         } else {
@@ -242,7 +246,12 @@ impl SettingsView {
                             .font_weight(FontWeight::SEMIBOLD)
                             .child(page.name()),
                     )
-                    .child(icon(IconName::ChevronRight).size_3p5().flex_none().text_color(t.muted_foreground)),
+                    .child(
+                        icon(IconName::ChevronRight)
+                            .size_3p5()
+                            .flex_none()
+                            .text_color(t.muted_foreground),
+                    ),
             )
             .child(
                 row_start()
@@ -261,18 +270,20 @@ impl SettingsView {
     /// switch that lets them come up while you work.
     fn suggestions_card(&self, list: Vec<Suggestion>, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
         let mut rows: Vec<AnyElement> = if list.is_empty() {
-            vec![row_start()
-                .id("settings-suggestions-none")
-                .role(Role::Status)
-                .aria_label(t!("Nothing to suggest: Glint is set up well here."))
-                .test_support()
-                .gap(space(2.5))
-                .px(space(4.))
-                .py(space(3.))
-                .text_color(t.muted_foreground)
-                .child(icon(IconName::CircleCheck).size_4().flex_none().text_color(t.success))
-                .child(t!("Nothing to suggest: Glint is set up well here."))
-                .into_any_element()]
+            vec![
+                row_start()
+                    .id("settings-suggestions-none")
+                    .role(Role::Status)
+                    .aria_label(t!("Nothing to suggest: Glint is set up well here."))
+                    .test_support()
+                    .gap(space(2.5))
+                    .px(space(4.))
+                    .py(space(3.))
+                    .text_color(t.muted_foreground)
+                    .child(icon(IconName::CircleCheck).size_4().flex_none().text_color(t.success))
+                    .child(t!("Nothing to suggest: Glint is set up well here."))
+                    .into_any_element(),
+            ]
         } else {
             list.into_iter()
                 .map(|suggestion| {
@@ -330,7 +341,10 @@ impl SettingsView {
                                 .xsmall()
                                 .icon(IconName::X)
                                 .tooltip(t!("Don't suggest this again"))
-                                .accessibility_label(t!("Don't suggest “{what}” again", what = suggestion.title.clone()))
+                                .accessibility_label(t!(
+                                    "Don't suggest “{what}” again",
+                                    what = suggestion.title.clone()
+                                ))
                                 .on_click(cx.listener(move |_, _, _, cx| {
                                     suggestions::dismiss(cx, kind);
                                     cx.notify();

@@ -68,14 +68,14 @@ use crate::components::settings::{Backend as SettingsBackend, CoreBackend as Set
 use crate::kit::prelude::*;
 use crate::{core_bridge, t, theme};
 use glint_core::filediff::{CompareOptions, IgnoreWhitespace, TextCompare};
-use glint_model::file_types::{kind_of, PreviewKind};
+use glint_model::file_types::{PreviewKind, kind_of};
 use glint_model::format::{format_count, format_duration, format_size, plural};
 use glint_model::hex::{byte_char, hex, parse_offset};
 use glint_model::paths::{base_name, parent_path};
 use gpui_kit::base::actions::Cancel;
 use gpui_kit::{
-    canvas, fill, img, point, Bounds, HighlightStyle, Image, ImageFormat, KeyDownEvent, MouseButton, MouseDownEvent,
-    ObjectFit, RenderImage, ScrollStrategy, StyledText, UniformListScrollHandle,
+    Bounds, HighlightStyle, Image, ImageFormat, KeyDownEvent, MouseButton, MouseDownEvent, ObjectFit, RenderImage,
+    ScrollStrategy, StyledText, UniformListScrollHandle, canvas, fill, img, point,
 };
 use std::cell::Cell;
 use std::collections::{HashMap, HashSet};
@@ -4674,8 +4674,8 @@ mod tests {
 
     #[test]
     fn every_icon_the_dialog_draws_is_in_the_embedded_assets() {
-        use gpui_kit::assets::AllAssets;
         use gpui_kit::AssetSource as _;
+        use gpui_kit::assets::AllAssets;
         for name in [
             IconName::TriangleAlert,
             IconName::ArrowLeftRight,
@@ -5941,10 +5941,12 @@ mod tests {
         assert_eq!(role_of(&mut visual, "Show them"), Some(Role::Group));
         visual.update(|window, cx| {
             window.render_frame(cx);
-            assert!(window
-                .find_all_by_label("a.bmp")
-                .iter()
-                .any(|e| e.role() == Some(Role::Image)));
+            assert!(
+                window
+                    .find_all_by_label("a.bmp")
+                    .iter()
+                    .any(|e| e.role() == Some(Role::Image))
+            );
         });
         // The modes.
         for (n, mode) in [

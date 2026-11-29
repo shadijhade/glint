@@ -3,7 +3,7 @@
 //! lower case, written at the end of the call that changed it (a call is a moment).
 
 use glint_model::marks::lines::LEDGER_MAX_BYTES;
-use glint_model::marks::{read_ledger, write_ledger, Line, Marks, Why};
+use glint_model::marks::{Line, Marks, Why, read_ledger, write_ledger};
 use std::collections::HashMap;
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -70,7 +70,9 @@ fn is_away(line: &Line) -> bool {
 /// The folder an item's path is in, in lower case and without an end separator.
 fn parent_key(path: &str) -> String {
     let t = path.trim_end_matches(['\\', '/']);
-    t.rfind(['\\', '/']).map(|i| t[..i].trim_end_matches(['\\', '/']).to_lowercase()).unwrap_or_default()
+    t.rfind(['\\', '/'])
+        .map(|i| t[..i].trim_end_matches(['\\', '/']).to_lowercase())
+        .unwrap_or_default()
 }
 
 fn key(path: &str) -> String {
@@ -118,7 +120,12 @@ impl Ledger {
         }
         self.away = 0;
         self.away_dirs.clear();
-        let waiting: Vec<String> = self.lines.values().filter(|l| is_away(l)).map(|l| l.name.clone()).collect();
+        let waiting: Vec<String> = self
+            .lines
+            .values()
+            .filter(|l| is_away(l))
+            .map(|l| l.name.clone())
+            .collect();
         for name in waiting {
             self.tally(&name, true);
         }
@@ -153,7 +160,10 @@ impl Ledger {
 
     /// Whether a line waits for an item right inside `folder`, in any case: no scan of the lines.
     pub fn waits_in(&self, folder: &str) -> bool {
-        self.away > 0 && self.away_dirs.contains_key(&folder.trim_end_matches(['\\', '/']).to_lowercase())
+        self.away > 0
+            && self
+                .away_dirs
+                .contains_key(&folder.trim_end_matches(['\\', '/']).to_lowercase())
     }
 
     fn sync(&self) {
@@ -176,7 +186,11 @@ impl Ledger {
             return Vec::new();
         }
         let want = folder.trim_end_matches(['\\', '/']).to_lowercase();
-        self.lines.values().filter(|l| is_away(l) && parent_key(&l.name) == want).cloned().collect()
+        self.lines
+            .values()
+            .filter(|l| is_away(l) && parent_key(&l.name) == want)
+            .cloned()
+            .collect()
     }
 
     /// The line for `path`, in any case.
@@ -192,7 +206,13 @@ impl Ledger {
             return;
         }
         let rest = self.lines.get(&k).map(|l| l.rest.clone()).unwrap_or_default();
-        let line = Line { name: path.to_string(), marks: marks.clone(), at, why: Some(why), rest };
+        let line = Line {
+            name: path.to_string(),
+            marks: marks.clone(),
+            at,
+            why: Some(why),
+            rest,
+        };
         self.set(line);
     }
 
@@ -223,7 +243,10 @@ impl Ledger {
         let under: Vec<Line> = self
             .lines
             .iter()
-            .filter(|(k, _)| k.strip_prefix(prefix.as_str()).is_some_and(|r| r.starts_with(['\\', '/'])))
+            .filter(|(k, _)| {
+                k.strip_prefix(prefix.as_str())
+                    .is_some_and(|r| r.starts_with(['\\', '/']))
+            })
             .map(|(_, l)| l.clone())
             .collect();
         for line in under {
@@ -308,10 +331,12 @@ pub fn shared() -> &'static Mutex<Ledger> {
         ledger.sync();
         // Its own timer: the file is looked at once a second (a `metadata` call), off every thread that lists, and
         // never waits on the lock: a busy second is skipped.
-        let _ = std::thread::Builder::new().name("marks-ledger".into()).spawn(|| loop {
-            std::thread::sleep(std::time::Duration::from_secs(1));
-            if let Some(Ok(mut l)) = SHARED.get().map(|m| m.try_lock()) {
-                l.refresh();
+        let _ = std::thread::Builder::new().name("marks-ledger".into()).spawn(|| {
+            loop {
+                std::thread::sleep(std::time::Duration::from_secs(1));
+                if let Some(Ok(mut l)) = SHARED.get().map(|m| m.try_lock()) {
+                    l.refresh();
+                }
             }
         });
         Mutex::new(ledger)
@@ -346,7 +371,11 @@ mod tests {
     }
 
     fn red() -> Marks {
-        Marks { label: Some("Red".into()), tags: vec!["a".into()], comment: None }
+        Marks {
+            label: Some("Red".into()),
+            tags: vec!["a".into()],
+            comment: None,
+        }
     }
 
     #[test]
@@ -366,7 +395,10 @@ mod tests {
         let again = Ledger::open(Some(file));
         let lines: Vec<&Line> = again.lines().collect();
         assert_eq!(lines.len(), 1);
-        assert_eq!((lines[0].name.as_str(), lines[0].at, lines[0].why), ("C:\\Docs\\A.txt", 7, Some(Why::Shut)));
+        assert_eq!(
+            (lines[0].name.as_str(), lines[0].at, lines[0].why),
+            ("C:\\Docs\\A.txt", 7, Some(Why::Shut))
+        );
         let _ = std::fs::remove_dir_all(&d);
     }
 
@@ -439,13 +471,32 @@ mod tests {
         assert_eq!(names(&b), ["C:\\y"]);
         // The same line changed by both: the last to save wins, and the other lines stay.
         let (mut c, mut e) = (Ledger::open(Some(file.clone())), Ledger::open(Some(file.clone())));
-        c.put("C:\\y", &Marks { label: Some("Blue".into()), ..Marks::default() }, Why::Shut, 2);
-        e.put("C:\\y", &Marks { label: Some("Green".into()), ..Marks::default() }, Why::Shut, 3);
+        c.put(
+            "C:\\y",
+            &Marks {
+                label: Some("Blue".into()),
+                ..Marks::default()
+            },
+            Why::Shut,
+            2,
+        );
+        e.put(
+            "C:\\y",
+            &Marks {
+                label: Some("Green".into()),
+                ..Marks::default()
+            },
+            Why::Shut,
+            3,
+        );
         e.put("C:\\z", &red(), Why::Shut, 3);
         c.save().unwrap();
         e.save().unwrap();
         let end = Ledger::open(Some(file));
-        assert_eq!(end.get("C:\\y").and_then(|x| x.marks.label.clone()).as_deref(), Some("Green"));
+        assert_eq!(
+            end.get("C:\\y").and_then(|x| x.marks.label.clone()).as_deref(),
+            Some("Green")
+        );
         assert_eq!(names(&end), ["C:\\y", "C:\\z"]);
         let _ = std::fs::remove_dir_all(&d);
     }

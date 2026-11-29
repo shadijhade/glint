@@ -41,7 +41,7 @@ use crate::{core_bridge, i18n, t, theme};
 use glint_core::batch_rename::{BatchRenameResult, RenamePair};
 use glint_core::cleanup::{Found, Mode, Report};
 use glint_core::host::{self, Manager as _};
-use glint_model::entries::{with_details, FileEntry, RawEntry};
+use glint_model::entries::{FileEntry, RawEntry, with_details};
 use glint_model::file_types::{is_picture_or_video, kind_of};
 use glint_model::format::{format_count, format_date, format_duration, format_size, plural};
 use glint_model::paths::{base_name, parent_path};
@@ -337,15 +337,31 @@ impl Kind {
     /// Above the results: what it looks for.
     pub fn about(self) -> SharedString {
         match self {
-            Kind::Junk => t!("Build output and package caches that a project's own tools make again, each beside its project's file."),
-            Kind::Empty => t!("Folders with nothing in them, down through their subfolders. Hidden folders aren't looked in."),
-            Kind::Temporary => t!("What programs leave behind: .tmp files, Office's ~$ owner files, Thumbs.db, .DS_Store. What a program still has open is left out."),
-            Kind::Big => t!("The biggest files, outside hidden folders and AppData (where programs keep theirs). Recycle only what you know."),
-            Kind::Images => t!("Pictures that look the same though their files differ: resized, converted or re-saved copies. The biggest of each group comes first."),
-            Kind::Videos => t!("Videos with the same scenes, whatever their size or format. FFmpeg reads them, so a big folder takes a while."),
+            Kind::Junk => t!(
+                "Build output and package caches that a project's own tools make again, each beside its project's file."
+            ),
+            Kind::Empty => {
+                t!("Folders with nothing in them, down through their subfolders. Hidden folders aren't looked in.")
+            }
+            Kind::Temporary => t!(
+                "What programs leave behind: .tmp files, Office's ~$ owner files, Thumbs.db, .DS_Store. What a program still has open is left out."
+            ),
+            Kind::Big => t!(
+                "The biggest files, outside hidden folders and AppData (where programs keep theirs). Recycle only what you know."
+            ),
+            Kind::Images => t!(
+                "Pictures that look the same though their files differ: resized, converted or re-saved copies. The biggest of each group comes first."
+            ),
+            Kind::Videos => t!(
+                "Videos with the same scenes, whatever their size or format. FFmpeg reads them, so a big folder takes a while."
+            ),
             Kind::Music => t!("Songs that are the same: by their tags (title and artist), or by how they sound."),
-            Kind::Broken => t!("Pictures, sound, PDFs and archives that don't open, with why. A file with the wrong extension can show here too: see Wrong extensions."),
-            Kind::Misnamed => t!("Files whose extension says another type than what's in them, such as a PNG named .jpg. Chosen ones get their real extension."),
+            Kind::Broken => t!(
+                "Pictures, sound, PDFs and archives that don't open, with why. A file with the wrong extension can show here too: see Wrong extensions."
+            ),
+            Kind::Misnamed => t!(
+                "Files whose extension says another type than what's in them, such as a PNG named .jpg. Chosen ones get their real extension."
+            ),
         }
     }
 
@@ -392,7 +408,9 @@ impl Kind {
     pub fn needs(self) -> Vec<Need> {
         let czkawka = Need {
             id: "czkawka",
-            why: t!("Czkawka finds look-alike pictures, videos and music, broken files and wrong extensions. It installs for your account with winget."),
+            why: t!(
+                "Czkawka finds look-alike pictures, videos and music, broken files and wrong extensions. It installs for your account with winget."
+            ),
         };
         match self {
             Kind::Images | Kind::Music | Kind::Broken | Kind::Misnamed => vec![czkawka],
@@ -1570,9 +1588,10 @@ fn pick_item(
                 return;
             };
             if to != at
-                && let Some(next) = handles.get(to) {
-                    window.focus(next, cx);
-                }
+                && let Some(next) = handles.get(to)
+            {
+                window.focus(next, cx);
+            }
             if to != at || !on {
                 on_pick(to, window, cx);
             }
@@ -2865,7 +2884,7 @@ pub fn open_with(
 mod tests {
     use super::*;
     use crate::components::file_grid::thumbnail::NoThumbs;
-    use crate::explorer::fake::{folder, FakeDisk};
+    use crate::explorer::fake::{FakeDisk, folder};
     use crate::testing;
     use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
     use gpui_kit::{TestAppContext, VisualTestContext};
@@ -4162,8 +4181,8 @@ mod tests {
 
     #[test]
     fn every_icon_the_dialog_draws_is_in_the_embedded_assets() {
-        use gpui_kit::assets::AllAssets;
         use gpui_kit::AssetSource as _;
+        use gpui_kit::assets::AllAssets;
         // A missing icon draws nothing and says nothing; kit.rs's own list can't be edited from here.
         let mut icons: Vec<IconName> = Kind::ALL.iter().map(|k| k.icon()).collect();
         icons.extend([

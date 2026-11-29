@@ -180,7 +180,11 @@ pub fn locate(name: &str) -> Option<(PathBuf, Origin)> {
         }
     }
     let tool = crate::tools::by_exe(name);
-    let found = find(name, tool.map_or(name, |t| t.package), tool.and_then(|t| crate::tools::folder_of(t.id)).as_deref());
+    let found = find(
+        name,
+        tool.map_or(name, |t| t.package),
+        tool.and_then(|t| crate::tools::folder_of(t.id)).as_deref(),
+    );
     located().insert(key, (found.clone(), std::time::Instant::now()));
     found
 }
@@ -229,17 +233,29 @@ fn find(name: &str, package: &str, downloaded: Option<&std::path::Path>) -> Opti
         .map(|p| {
             std::env::split_paths(&p)
                 .filter(|d| d.is_absolute())
-                .filter(|d| packaged.as_ref().is_none_or(|apps| !d.to_string_lossy().to_lowercase().starts_with(apps.as_str())))
+                .filter(|d| {
+                    packaged
+                        .as_ref()
+                        .is_none_or(|apps| !d.to_string_lossy().to_lowercase().starts_with(apps.as_str()))
+                })
                 .collect()
         })
         .unwrap_or_default();
     let winget = env("LOCALAPPDATA").map(|d| d.join(r"Microsoft\WinGet"));
     dirs.extend(winget.iter().map(|w| w.join("Links")));
-    dirs.extend(env("USERPROFILE").into_iter().flat_map(|home| [home.join(r"scoop\shims"), home.join(r".cargo\bin")]));
+    dirs.extend(
+        env("USERPROFILE")
+            .into_iter()
+            .flat_map(|home| [home.join(r"scoop\shims"), home.join(r".cargo\bin")]),
+    );
     dirs.extend(env("ProgramData").map(|d| d.join(r"chocolatey\bin")));
     // Programs whose own installers don't put them on PATH: 7-Zip's and ExifTool's (winget's OliverBetz.ExifTool),
     // and pandoc's per-user MSI before this session's PATH has it.
-    dirs.extend(env("ProgramFiles").into_iter().flat_map(|d| [d.join("7-Zip"), d.join("ExifTool")]));
+    dirs.extend(
+        env("ProgramFiles")
+            .into_iter()
+            .flat_map(|d| [d.join("7-Zip"), d.join("ExifTool")]),
+    );
     dirs.extend(env("LOCALAPPDATA").map(|d| d.join("Pandoc")));
     if let Some(found) = dirs.iter().map(|d| d.join(&file)).find(|p| p.is_file()) {
         return Some((found, Origin::Installed));
@@ -254,7 +270,15 @@ fn in_winget_packages(packages: &std::path::Path, package: &str, file: &str) -> 
         .ok()?
         .flatten()
         .filter(|p| p.file_name().to_string_lossy().to_ascii_lowercase().contains(package))
-        .flat_map(|p| std::iter::once(p.path()).chain(std::fs::read_dir(p.path()).into_iter().flatten().flatten().flat_map(|sub| [sub.path(), sub.path().join("bin")])))
+        .flat_map(|p| {
+            std::iter::once(p.path()).chain(
+                std::fs::read_dir(p.path())
+                    .into_iter()
+                    .flatten()
+                    .flatten()
+                    .flat_map(|sub| [sub.path(), sub.path().join("bin")]),
+            )
+        })
         .map(|dir| dir.join(file))
         .find(|p| p.is_file())
 }
@@ -275,11 +299,19 @@ impl Job {
         unsafe {
             let job = Job(CreateJobObjectW(None, windows::core::PCWSTR::null()).map_err(|e| e.to_string())?);
             let mut info = JOBOBJECT_EXTENDED_LIMIT_INFORMATION::default();
-            info.BasicLimitInformation.LimitFlags =
-                JOB_OBJECT_LIMIT_PROCESS_MEMORY | JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE | JOB_OBJECT_LIMIT_DIE_ON_UNHANDLED_EXCEPTION | JOB_OBJECT_LIMIT_ACTIVE_PROCESS;
+            info.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_PROCESS_MEMORY
+                | JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+                | JOB_OBJECT_LIMIT_DIE_ON_UNHANDLED_EXCEPTION
+                | JOB_OBJECT_LIMIT_ACTIVE_PROCESS;
             info.BasicLimitInformation.ActiveProcessLimit = 1;
             info.ProcessMemoryLimit = memory;
-            SetInformationJobObject(job.0, JobObjectExtendedLimitInformation, &info as *const _ as *const _, std::mem::size_of_val(&info) as u32).map_err(|e| e.to_string())?;
+            SetInformationJobObject(
+                job.0,
+                JobObjectExtendedLimitInformation,
+                &info as *const _ as *const _,
+                std::mem::size_of_val(&info) as u32,
+            )
+            .map_err(|e| e.to_string())?;
             Ok(job)
         }
     }
@@ -291,14 +323,26 @@ impl Job {
             let job = Job(CreateJobObjectW(None, windows::core::PCWSTR::null()).map_err(|e| e.to_string())?);
             let mut info = JOBOBJECT_EXTENDED_LIMIT_INFORMATION::default();
             info.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
-            SetInformationJobObject(job.0, JobObjectExtendedLimitInformation, &info as *const _ as *const _, std::mem::size_of_val(&info) as u32).map_err(|e| e.to_string())?;
+            SetInformationJobObject(
+                job.0,
+                JobObjectExtendedLimitInformation,
+                &info as *const _ as *const _,
+                std::mem::size_of_val(&info) as u32,
+            )
+            .map_err(|e| e.to_string())?;
             Ok(job)
         }
     }
 
     pub(crate) fn assign(&self, child: &Child) -> Result<(), String> {
         use std::os::windows::io::AsRawHandle;
-        unsafe { windows::Win32::System::JobObjects::AssignProcessToJobObject(self.0, windows::Win32::Foundation::HANDLE(child.as_raw_handle())).map_err(|e| e.to_string()) }
+        unsafe {
+            windows::Win32::System::JobObjects::AssignProcessToJobObject(
+                self.0,
+                windows::Win32::Foundation::HANDLE(child.as_raw_handle()),
+            )
+            .map_err(|e| e.to_string())
+        }
     }
 }
 
@@ -332,7 +376,11 @@ mod tests {
         use std::process::Stdio;
         // rg waits for what it reads on its standard input until that closes, so it runs while this looks.
         let mut command = tool("rg").unwrap();
-        command.arg("never-there").stdin(Stdio::piped()).stdout(Stdio::null()).stderr(Stdio::null());
+        command
+            .arg("never-there")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null());
         let mut child = spawn_tool(&mut command).unwrap();
         let job = helpers().expect("the helpers' job");
         let mut inside = windows::core::BOOL::default();
@@ -353,13 +401,19 @@ mod tests {
     fn where_a_program_is_kept_and_checked_and_forgotten_after_an_install() {
         let missing = "glint-no-such-program-anywhere";
         assert_eq!(locate(missing), None);
-        assert!(located().get(missing).is_some_and(|(found, _)| found.is_none()), "kept as not found");
+        assert!(
+            located().get(missing).is_some_and(|(found, _)| found.is_none()),
+            "kept as not found"
+        );
         assert_eq!(locate(missing), None);
         forget_locations();
         assert!(located().get(missing).is_none());
         // A copy kept but gone since is looked for again.
         let gone = std::env::temp_dir().join("glint-gone-program.exe");
-        located().insert("glint-gone-program".into(), (Some((gone, Origin::Installed)), std::time::Instant::now()));
+        located().insert(
+            "glint-gone-program".into(),
+            (Some((gone, Origin::Installed)), std::time::Instant::now()),
+        );
         assert_eq!(locate("glint-gone-program"), None);
     }
 
@@ -367,18 +421,29 @@ mod tests {
     fn finds_what_winget_installed_without_path() {
         let packages = std::env::temp_dir().join(format!("glint-winget-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&packages);
-        let release = packages.join("BurntSushi.ripgrep.MSVC_Microsoft.Winget.Source_8wekyb3d8bbwe").join("ripgrep-15.2.0-x86_64-pc-windows-msvc");
+        let release = packages
+            .join("BurntSushi.ripgrep.MSVC_Microsoft.Winget.Source_8wekyb3d8bbwe")
+            .join("ripgrep-15.2.0-x86_64-pc-windows-msvc");
         std::fs::create_dir_all(&release).unwrap();
         std::fs::create_dir_all(packages.join("sharkdp.fd_Microsoft.Winget.Source_8wekyb3d8bbwe")).unwrap();
         assert_eq!(in_winget_packages(&packages, "ripgrep", "rg.exe"), None);
         std::fs::write(release.join("rg.exe"), "").unwrap();
-        assert_eq!(in_winget_packages(&packages, "ripgrep", "rg.exe"), Some(release.join("rg.exe")));
+        assert_eq!(
+            in_winget_packages(&packages, "ripgrep", "rg.exe"),
+            Some(release.join("rg.exe"))
+        );
         assert_eq!(in_winget_packages(&packages, "fd", "fd.exe"), None);
         // FFmpeg's builds: Packages\Gyan.FFmpeg…\ffmpeg-9.0.2-full_build\bin\ffmpeg.exe.
-        let bin = packages.join("Gyan.FFmpeg_Microsoft.Winget.Source_8wekyb3d8bbwe").join("ffmpeg-9.0.2-full_build").join("bin");
+        let bin = packages
+            .join("Gyan.FFmpeg_Microsoft.Winget.Source_8wekyb3d8bbwe")
+            .join("ffmpeg-9.0.2-full_build")
+            .join("bin");
         std::fs::create_dir_all(&bin).unwrap();
         std::fs::write(bin.join("ffmpeg.exe"), "").unwrap();
-        assert_eq!(in_winget_packages(&packages, "gyan.ffmpeg", "ffmpeg.exe"), Some(bin.join("ffmpeg.exe")));
+        assert_eq!(
+            in_winget_packages(&packages, "gyan.ffmpeg", "ffmpeg.exe"),
+            Some(bin.join("ffmpeg.exe"))
+        );
         std::fs::remove_dir_all(&packages).unwrap();
     }
 }

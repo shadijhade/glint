@@ -4,8 +4,8 @@ use super::tests::*;
 use super::*;
 use crate::testing;
 use glint_model::aware::Shape;
-use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::TestAppContext;
+use gpui_kit::test::TestWindowExt as _;
 use std::sync::Arc;
 
 fn forget_is_disabled(cx: &mut gpui_kit::VisualTestContext, view: &Entity<SettingsView>) -> Option<bool> {
@@ -24,7 +24,10 @@ fn the_history_page_has_both_switches_on_and_each_changes_its_setting(cx: &mut T
     go_to(&mut visual, "history");
     assert!(has(&mut visual, "Suggest the next step"));
     assert!(has(&mut visual, "Learn from what I do"));
-    assert!(settings(&mut visual).suggest && settings(&mut visual).learn, "both on by default");
+    assert!(
+        settings(&mut visual).suggest && settings(&mut visual).learn,
+        "both on by default"
+    );
     click(&mut visual, "settings-switch-suggest");
     assert!(!settings(&mut visual).suggest);
     assert!(settings(&mut visual).learn);

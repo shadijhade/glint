@@ -4,15 +4,16 @@
 //! the I/O ring, as one job), and each job sends its answer the moment it has it. A part that can't be known
 //! sends nothing: the window draws nothing for it (only what is known is said).
 
-use super::{file, inside, pool, twins, Answer, Ask, Lane, Media, Part};
+use super::{Answer, Ask, Lane, Media, Part, file, inside, pool, twins};
 use crate::host::ipc::Channel;
 use crate::ioring;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 /// The pictures whose size is read from their first 64 KB.
 const PICTURES: &[&str] = &[
-    "jpg", "jpeg", "jpe", "jfif", "png", "gif", "bmp", "webp", "tif", "tiff", "ico", "avif", "heic", "heif", "psd", "qoi",
+    "jpg", "jpeg", "jpe", "jfif", "png", "gif", "bmp", "webp", "tif", "tiff", "ico", "avif", "heic", "heif", "psd",
+    "qoi",
 ];
 
 /// How much of a picture's start tells its size.
@@ -81,7 +82,14 @@ pub fn probe(asks: Vec<Ask>, lane: Lane, stop: Arc<AtomicBool>, out: Channel<Ans
         }
         if want.twins {
             let stopped = stop.clone();
-            job(lane, &stop, &out, &path, move |p| twins::twins(p, size, &stopped), Part::Twins);
+            job(
+                lane,
+                &stop,
+                &out,
+                &path,
+                move |p| twins::twins(p, size, &stopped),
+                Part::Twins,
+            );
         }
     }
     if !pictures.is_empty() {
@@ -130,7 +138,10 @@ fn is_picture(path: &str) -> bool {
 
 /// Sends one answer; a send that fails means the window is gone, and nobody is told.
 fn send(out: &Channel<Answer>, path: &str, part: Part) {
-    let _ = out.send(Answer { path: path.to_string(), part });
+    let _ = out.send(Answer {
+        path: path.to_string(),
+        part,
+    });
 }
 
 /// One part of one path as a job: nothing when `stop` is set by the time it starts, nothing when `find` has no
@@ -164,7 +175,13 @@ fn picture_sizes(paths: Vec<String>, stop: &AtomicBool, out: &Channel<Answer>) {
             return;
         }
         let got = if ring_ok {
-            let asks: Vec<ioring::Ask> = chunk.iter().map(|path| ioring::Ask { path, slices: vec![(0, HEADER)] }).collect();
+            let asks: Vec<ioring::Ask> = chunk
+                .iter()
+                .map(|path| ioring::Ask {
+                    path,
+                    slices: vec![(0, HEADER)],
+                })
+                .collect();
             let res = ioring::read_many_opts(&asks, false);
             if res.is_none() {
                 ring_ok = false;
@@ -182,11 +199,22 @@ fn picture_sizes(paths: Vec<String>, stop: &AtomicBool, out: &Channel<Answer>) {
                 .and_then(|all| all.get(n))
                 .and_then(|one| one.as_ref())
                 .and_then(|one| one.slices.first());
-            let size = bytes.and_then(|bytes| imagesize::blob_size(bytes).ok()).or_else(|| imagesize::size(path).ok());
+            let size = bytes
+                .and_then(|bytes| imagesize::blob_size(bytes).ok())
+                .or_else(|| imagesize::size(path).ok());
             if let Some(size) = size
-                && let (Ok(width), Ok(height)) = (u32::try_from(size.width), u32::try_from(size.height)) {
-                    send(out, path, Part::Media(Media { width, height, seconds: 0.0 }));
-                }
+                && let (Ok(width), Ok(height)) = (u32::try_from(size.width), u32::try_from(size.height))
+            {
+                send(
+                    out,
+                    path,
+                    Part::Media(Media {
+                        width,
+                        height,
+                        seconds: 0.0,
+                    }),
+                );
+            }
         }
     }
 }
@@ -231,7 +259,12 @@ mod tests {
     }
 
     fn ask(path: &std::path::Path, want: Want) -> Ask {
-        Ask { path: path.to_string_lossy().into_owned(), dir: false, size: 0, want }
+        Ask {
+            path: path.to_string_lossy().into_owned(),
+            dir: false,
+            size: 0,
+            want,
+        }
     }
 
     #[test]
@@ -241,7 +274,10 @@ mod tests {
         for (n, path) in paths.iter().enumerate() {
             let _ = std::fs::write(path, "line\n".repeat(n + 1));
         }
-        let want = Want { text: true, ..Want::default() };
+        let want = Want {
+            text: true,
+            ..Want::default()
+        };
         let asks = || paths.iter().map(|p| ask(p, want)).collect::<Vec<_>>();
 
         let (out, seen) = collector();
@@ -272,15 +308,27 @@ mod tests {
         for path in &paths {
             let _ = std::fs::write(path, "x");
         }
-        let want = Want { locked_by: true, ..Want::default() };
+        let want = Want {
+            locked_by: true,
+            ..Want::default()
+        };
         let (out, seen) = collector();
-        probe(paths.iter().map(|p| ask(p, want)).collect(), Lane::Now, Arc::new(AtomicBool::new(false)), out);
+        probe(
+            paths.iter().map(|p| ask(p, want)).collect(),
+            Lane::Now,
+            Arc::new(AtomicBool::new(false)),
+            out,
+        );
         let got = wait_for(&seen, 3);
         assert_eq!(got.len(), 3, "{got:?}");
         for path in &paths {
             let own: Vec<_> = got.iter().filter(|a| a.path == path.to_string_lossy()).collect();
             assert_eq!(own.len(), 1);
-            assert_eq!(own[0].part, Part::LockedBy(Vec::new()), "nobody has a file just written open");
+            assert_eq!(
+                own[0].part,
+                Part::LockedBy(Vec::new()),
+                "nobody has a file just written open"
+            );
         }
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -299,11 +347,26 @@ mod tests {
         }
         let _ = std::fs::write(&path, &bytes);
         let (out, seen) = collector();
-        let want = Want { media: true, ..Want::default() };
-        probe(vec![ask(&path, want)], Lane::Quiet, Arc::new(AtomicBool::new(false)), out);
+        let want = Want {
+            media: true,
+            ..Want::default()
+        };
+        probe(
+            vec![ask(&path, want)],
+            Lane::Quiet,
+            Arc::new(AtomicBool::new(false)),
+            out,
+        );
         let got = wait_for(&seen, 1);
         assert_eq!(got.len(), 1);
-        assert_eq!(got[0].part, Part::Media(Media { width: 1, height: 1, seconds: 0.0 }));
+        assert_eq!(
+            got[0].part,
+            Part::Media(Media {
+                width: 1,
+                height: 1,
+                seconds: 0.0
+            })
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -312,13 +375,26 @@ mod tests {
         let dir = scratch("extracted");
         let zip = dir.join("pack.zip");
         let _ = std::fs::write(&zip, b"PK");
-        let want = Want { extracted: true, ..Want::default() };
+        let want = Want {
+            extracted: true,
+            ..Want::default()
+        };
         let (out, seen) = collector();
-        probe(vec![ask(&zip, want)], Lane::Quiet, Arc::new(AtomicBool::new(false)), out);
+        probe(
+            vec![ask(&zip, want)],
+            Lane::Quiet,
+            Arc::new(AtomicBool::new(false)),
+            out,
+        );
         assert_eq!(wait_for(&seen, 1)[0].part, Part::Extracted(None));
         let _ = std::fs::create_dir_all(dir.join("pack"));
         let (out, seen) = collector();
-        probe(vec![ask(&zip, want)], Lane::Quiet, Arc::new(AtomicBool::new(false)), out);
+        probe(
+            vec![ask(&zip, want)],
+            Lane::Quiet,
+            Arc::new(AtomicBool::new(false)),
+            out,
+        );
         let folder = dir.join("pack").to_string_lossy().into_owned();
         assert_eq!(wait_for(&seen, 1)[0].part, Part::Extracted(Some(folder)));
         let _ = std::fs::remove_dir_all(&dir);
@@ -330,9 +406,21 @@ mod tests {
         let dir = scratch("sums");
         let file = dir.join("abc.txt");
         let _ = std::fs::write(&file, b"abc");
-        let want = Want { sums: SumsWant { sha256: true, blake3: true, ..SumsWant::default() }, ..Want::default() };
+        let want = Want {
+            sums: SumsWant {
+                sha256: true,
+                blake3: true,
+                ..SumsWant::default()
+            },
+            ..Want::default()
+        };
         let (out, seen) = collector();
-        probe(vec![ask(&file, want)], Lane::Quiet, Arc::new(AtomicBool::new(false)), out);
+        probe(
+            vec![ask(&file, want)],
+            Lane::Quiet,
+            Arc::new(AtomicBool::new(false)),
+            out,
+        );
         let got = wait_for(&seen, 1);
         assert_eq!(got.len(), 1);
         assert_eq!(
@@ -344,8 +432,18 @@ mod tests {
             })
         );
         let (out, seen) = collector();
-        probe(vec![ask(&file, want)], Lane::Quiet, Arc::new(AtomicBool::new(true)), out);
-        probe(vec![ask(&dir.join("gone.txt"), want)], Lane::Quiet, Arc::new(AtomicBool::new(false)), out_none());
+        probe(
+            vec![ask(&file, want)],
+            Lane::Quiet,
+            Arc::new(AtomicBool::new(true)),
+            out,
+        );
+        probe(
+            vec![ask(&dir.join("gone.txt"), want)],
+            Lane::Quiet,
+            Arc::new(AtomicBool::new(false)),
+            out_none(),
+        );
         std::thread::sleep(Duration::from_millis(200));
         assert!(seen.lock().unwrap_or_else(|e| e.into_inner()).is_empty());
         let _ = std::fs::remove_dir_all(&dir);
@@ -360,7 +458,12 @@ mod tests {
         let dir = scratch("none");
         let path = dir.join("missing.png");
         let (out, seen) = collector();
-        let want = Want { media: true, text: true, origin: true, ..Want::default() };
+        let want = Want {
+            media: true,
+            text: true,
+            origin: true,
+            ..Want::default()
+        };
         probe(vec![ask(&path, want)], Lane::Now, Arc::new(AtomicBool::new(false)), out);
         std::thread::sleep(Duration::from_millis(300));
         assert!(seen.lock().unwrap_or_else(|e| e.into_inner()).is_empty());

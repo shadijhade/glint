@@ -4,7 +4,7 @@
 //! The buttons are under the words, not beside them: a button at the end leaves the words a column a few words
 //! wide, and a suggestion is read before it is pressed.
 
-use super::{act, act_also, dismiss, Suggestion, SHOWN_FOR};
+use super::{SHOWN_FOR, Suggestion, act, act_also, dismiss};
 use crate::kit::prelude::*;
 use crate::{t, theme};
 

@@ -495,7 +495,13 @@ fn progress_bar(slot: &str, fetch: &Fetch, cx: &App) -> AnyElement {
         .overflow_hidden()
         .rounded_full()
         .bg(t.primary.opacity(0.16))
-        .child(div().h_full().w(relative(done)).rounded_full().bg(theme::glint_fill(cx)))
+        .child(
+            div()
+                .h_full()
+                .w(relative(done))
+                .rounded_full()
+                .bg(theme::glint_fill(cx)),
+        )
         .into_any_element()
 }
 
@@ -608,17 +614,19 @@ pub fn needed(tools: &Entity<Tools>, id: &str, why: SharedString, icon_name: Ico
         }
         None => {
             let tools = tools.clone();
-            vec![widgets::primary_button(
-                &format!("needed-{id}-install"),
-                t!("Install {name}", name = name),
-                Some(IconName::Download),
-            )
-            .tooltip(hint)
-            .on_click(move |_, window, cx| {
-                let id = tool_id.clone();
-                tools.update(cx, |tools, cx| tools.install(id, window, cx));
-            })
-            .into_any_element()]
+            vec![
+                widgets::primary_button(
+                    &format!("needed-{id}-install"),
+                    t!("Install {name}", name = name),
+                    Some(IconName::Download),
+                )
+                .tooltip(hint)
+                .on_click(move |_, window, cx| {
+                    let id = tool_id.clone();
+                    tools.update(cx, |tools, cx| tools.install(id, window, cx));
+                })
+                .into_any_element(),
+            ]
         }
     };
     Some(
@@ -650,7 +658,10 @@ pub fn needed(tools: &Entity<Tools>, id: &str, why: SharedString, icon_name: Ico
                     )
                     .child(row_start().flex_none().gap(space(1.5)).children(controls)),
             )
-            .children(busy.as_ref().map(|fetch| progress_bar(&format!("needed-{id}"), fetch, cx)))
+            .children(
+                busy.as_ref()
+                    .map(|fetch| progress_bar(&format!("needed-{id}"), fetch, cx)),
+            )
             .into_any_element(),
     )
 }

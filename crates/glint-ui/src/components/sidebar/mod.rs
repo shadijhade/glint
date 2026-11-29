@@ -50,22 +50,22 @@ pub mod workspaces;
 use crate::components::tab_strip::menu as tab_menu;
 use crate::core_bridge;
 use crate::dialogs::tags;
-use crate::explorer::{explorer, Explorer, NavOptions};
+use crate::explorer::{Explorer, NavOptions, explorer};
 use crate::kit::prelude::*;
 use crate::persistence::Persistence;
 use crate::platform::dragdrop::{Answer, DropEffect};
 use crate::state::UiState;
 use crate::{drops, persistence, state, t, theme};
-use glint_model::entries::{with_details, FileEntry, RawEntry};
+use glint_model::entries::{FileEntry, RawEntry, with_details};
 use glint_model::file_types::kind_of;
 use glint_model::format::{format_size, plural};
 use glint_model::marks::Label as MarkLabel;
-use glint_model::paths::{same_path, RECYCLE_BIN, THIS_PC};
+use glint_model::paths::{RECYCLE_BIN, THIS_PC, same_path};
 use glint_model::store::{RemoteConnection, RemoteKind, SavedSearch};
 use portals::{PortalChanges, PortalWork, PortalsSource};
 use rows::{
-    build_rows, count_key, is_label, lines as lay_out, reads_files, shown_labels, shown_tags, Glyph, Inputs, Label,
-    LabelRow, Line, Place, PortalItem, Row, Space,
+    Glyph, Inputs, Label, LabelRow, Line, Place, PortalItem, Row, Space, build_rows, count_key, is_label,
+    lines as lay_out, reads_files, shown_labels, shown_tags,
 };
 /// What a press on a label or a tag runs (the window's tests run it as the sidebar would).
 pub(crate) use rows::{label_search, tag_search};
@@ -79,7 +79,7 @@ use std::time::{Duration, Instant};
 use theme::{KindTone, Tokens};
 
 pub use rows::{remote_path, remote_where};
-pub use tree::{core_subfolders, key_of, reveal_chain, Kids, Subfolder, SubfolderSource, Tree};
+pub use tree::{Kids, Subfolder, SubfolderSource, Tree, core_subfolders, key_of, reveal_chain};
 
 /// Rows the list draws beyond the visible ones, so scrolling doesn't show blanks.
 const OVERDRAW: Pixels = px(300.);
@@ -212,11 +212,7 @@ impl Sources {
                     let found = glint_core::index::index_count(query, roots, 1000).await?;
                     Ok(found.map(|(n, more)| {
                         let n = glint_model::format::format_count(usize::try_from(n).unwrap_or(usize::MAX));
-                        if more {
-                            format!("{n}+")
-                        } else {
-                            n
-                        }
+                        if more { format!("{n}+") } else { n }
                     }))
                 })
             }),
@@ -236,7 +232,7 @@ impl Sources {
     /// What has a tag, from glint-core's search (`find_files`, as the address bar's): `tag:"name"` on every fixed and
     /// removable drive, at most [`MOST_TAGGED`] paths. An error where the search fails.
     pub fn core_tagged(app: glint_core::host::AppHandle) -> TaggedSource {
-        use glint_core::find::{find_files, FindEvent, FindOptions};
+        use glint_core::find::{FindEvent, FindOptions, find_files};
         Arc::new(move |tag| {
             let app = app.clone();
             let (sender, receiver) = async_channel::unbounded::<FindEvent>();
@@ -556,13 +552,9 @@ impl Sidebar {
         // What the folder shown holds keeps its place in the tree up to date.
         if folder_tree {
             if let Some((listed, entries)) = &listing {
-                let new = self
-                    .last_listing
-                    .as_ref()
-                    .is_none_or(|seen| {
-                        seen.strong_count() == 0
-                            || !std::ptr::addr_eq(std::sync::Weak::as_ptr(seen), Arc::as_ptr(entries))
-                    });
+                let new = self.last_listing.as_ref().is_none_or(|seen| {
+                    seen.strong_count() == 0 || !std::ptr::addr_eq(std::sync::Weak::as_ptr(seen), Arc::as_ptr(entries))
+                });
                 if new {
                     self.last_listing = Some(Arc::downgrade(entries));
                     self.tree.saw(listed, entries, show_hidden);
@@ -725,10 +717,11 @@ impl Sidebar {
         }
         // The folder shown, once the tree has a row for it.
         if self.scroll_to_current
-            && let Some(at) = self.rows.iter().position(|r| matches!(r, Row::Folder(f) if f.active)) {
-                self.scroll_to_current = false;
-                self.list.scroll_to_reveal_item(self.line_of(at));
-            }
+            && let Some(at) = self.rows.iter().position(|r| matches!(r, Row::Folder(f) if f.active))
+        {
+            self.scroll_to_current = false;
+            self.list.scroll_to_reveal_item(self.line_of(at));
+        }
     }
 
     /// The line row `ix` is drawn in.
@@ -1399,7 +1392,10 @@ impl Sidebar {
             // The title starts the line and what it titles follows it, wrapping where there is more than a line of it.
             Line::Dots { heading, from, to } | Line::Chips { heading, from, to } => {
                 let t = theme::tokens(cx).clone();
-                let title = self.rows.get(heading).map(|row| self.heading_title(heading, row, &t, false, cx));
+                let title = self
+                    .rows
+                    .get(heading)
+                    .map(|row| self.heading_title(heading, row, &t, false, cx));
                 let cells: Vec<AnyElement> = (from..to).map(|ix| self.draw_row(ix, window, cx)).collect();
                 // Dots stand close, as one mark of several colors; chips need air between their edges.
                 let dots = matches!(line, Line::Dots { .. });
@@ -2147,7 +2143,13 @@ impl Sidebar {
                 }),
             )
             .tooltip(tooltip_of(title, SharedString::default()))
-            .child(div().size(space(2.)).flex_none().rounded_full().bg(tags::tag_color(&tag.name)))
+            .child(
+                div()
+                    .size(space(2.))
+                    .flex_none()
+                    .rounded_full()
+                    .bg(tags::tag_color(&tag.name)),
+            )
             .child(div().min_w_0().truncate().child(isolate(name)))
             .children(tag.count.map(|count| {
                 div()
@@ -2201,11 +2203,7 @@ struct Look {
 
 /// The ring a row shows while the keyboard is on it; transparent otherwise (so rows don't move).
 pub(super) fn ring(t: &Tokens, focused: bool) -> Hsla {
-    if focused {
-        t.ring
-    } else {
-        transparent_black()
-    }
+    if focused { t.ring } else { transparent_black() }
 }
 
 /// The tooltip builder for `title` and `detail` (the TypeScript's `title="label\ndetail"`): the kit's tooltip with
@@ -2289,7 +2287,13 @@ impl RenameTag {
             return;
         }
         window.close_dialog(cx);
-        tags::set_tags(window, cx, paths, vec![typed.trim().to_string()], vec![self.tag.clone()]);
+        tags::set_tags(
+            window,
+            cx,
+            paths,
+            vec![typed.trim().to_string()],
+            vec![self.tag.clone()],
+        );
     }
 }
 

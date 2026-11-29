@@ -7,7 +7,7 @@
 //! each) and notes (16 bytes each), and a checksum of everything before it.
 
 use crate::growth::{Growth, Mark, Note};
-use crate::tree::{IdMap, Link, Rec, Tree, LINK_FOLDED, LINK_USED, NONE};
+use crate::tree::{IdMap, LINK_FOLDED, LINK_USED, Link, NONE, Rec, Tree};
 use std::fs;
 use std::io::{self, Write};
 use std::path::Path;
@@ -112,10 +112,21 @@ pub fn write(path: &Path, tree: &Tree, meta: &Meta) -> io::Result<Written> {
     header.extend_from_slice(MAGIC);
     header.extend_from_slice(&FORMAT.to_le_bytes());
     header.extend_from_slice(&(horizon as u32).to_le_bytes());
-    for value in [meta.volume_serial, meta.journal_id, meta.next_usn as u64, meta.saved_at as u64] {
+    for value in [
+        meta.volume_serial,
+        meta.journal_id,
+        meta.next_usn as u64,
+        meta.saved_at as u64,
+    ] {
         header.extend_from_slice(&value.to_le_bytes());
     }
-    for len in [tree.recs.len(), tree.links.len(), tree.names.len(), marks.len(), notes.len()] {
+    for len in [
+        tree.recs.len(),
+        tree.links.len(),
+        tree.names.len(),
+        marks.len(),
+        notes.len(),
+    ] {
         header.extend_from_slice(&(len as u64).to_le_bytes());
     }
     put(&mut file, &header)?;
@@ -192,13 +203,20 @@ struct Input<R> {
 
 impl<R: io::Read> Input<R> {
     fn fill(&mut self, buf: &mut [u8]) -> Result<(), String> {
-        self.from.read_exact(buf).map_err(|e| format!("snapshot unreadable: {e}"))?;
+        self.from
+            .read_exact(buf)
+            .map_err(|e| format!("snapshot unreadable: {e}"))?;
         self.sum.update(buf);
         Ok(())
     }
 
     /// `count` items of `size` bytes, each made by `item` from its index and bytes.
-    fn items<T>(&mut self, count: usize, size: usize, mut item: impl FnMut(usize, &[u8]) -> T) -> Result<Vec<T>, String> {
+    fn items<T>(
+        &mut self,
+        count: usize,
+        size: usize,
+        mut item: impl FnMut(usize, &[u8]) -> T,
+    ) -> Result<Vec<T>, String> {
         let mut items = Vec::with_capacity(count);
         let mut chunk = vec![0u8; size * 4096];
         while items.len() < count {
@@ -226,7 +244,10 @@ fn u64_in(bytes: &[u8], at: usize) -> u64 {
 
 /// A snapshot of `len` bytes from `from`.
 fn decode_from(from: impl io::Read, len: u64) -> Result<(Tree, Meta), String> {
-    let mut input = Input { from, sum: Checksum::default() };
+    let mut input = Input {
+        from,
+        sum: Checksum::default(),
+    };
     if len < (HEADER + 8) as u64 {
         return Err("not a snapshot of this format".into());
     }
@@ -237,22 +258,46 @@ fn decode_from(from: impl io::Read, len: u64) -> Result<(Tree, Meta), String> {
     if &h[..8] != MAGIC || ![FORMAT, UNSHARED].contains(&format) {
         return Err("not a snapshot of this format".into());
     }
-    let meta = Meta { volume_serial: u64_in(h, 16), journal_id: u64_in(h, 24), next_usn: u64_in(h, 32) as i64, saved_at: u64_in(h, 40) as i64 };
+    let meta = Meta {
+        volume_serial: u64_in(h, 16),
+        journal_id: u64_in(h, 24),
+        next_usn: u64_in(h, 32) as i64,
+        saved_at: u64_in(h, 40) as i64,
+    };
     let (recs, links, names) = (u64_in(h, 48) as usize, u64_in(h, 56) as usize, u64_in(h, 64) as usize);
     let (marks, notes) = (u64_in(h, 72) as usize, u64_in(h, 80) as usize);
     let body = recs.checked_mul(REC).and_then(|r| {
         let growth = marks.checked_mul(MARK)?.checked_add(notes.checked_mul(NOTE)?)?;
-        links.checked_mul(LINK)?.checked_add(r)?.checked_add(names)?.checked_add(growth)
+        links
+            .checked_mul(LINK)?
+            .checked_add(r)?
+            .checked_add(names)?
+            .checked_add(growth)
     });
     // (So nothing below makes room for more than the file holds.)
     if body.and_then(|b| b.checked_add(HEADER + 8)).map(|n| n as u64) != Some(len) {
         return Err("snapshot size doesn't match its header".into());
     }
 
-    let rec_list = input.items(recs, REC, |_, b| Rec::new(u64_in(b, 0), u64_in(b, 8) as i64, u32_in(b, 16), u32_in(b, 20), u16_in(b, 24), u16_in(b, 26)))?;
+    let rec_list = input.items(recs, REC, |_, b| {
+        Rec::new(
+            u64_in(b, 0),
+            u64_in(b, 8) as i64,
+            u32_in(b, 16),
+            u32_in(b, 20),
+            u16_in(b, 24),
+            u16_in(b, 26),
+        )
+    })?;
     let mut next_names = IdMap::default();
     let link_list = input.items(links, LINK, |id, b| {
-        let link = Link { rec: u32_in(b, 0), parent: u32_in(b, 4), name: u32_in(b, 8), len: u16_in(b, 12), flags: u16_in(b, 14) };
+        let link = Link {
+            rec: u32_in(b, 0),
+            parent: u32_in(b, 4),
+            name: u32_in(b, 8),
+            len: u16_in(b, 12),
+            flags: u16_in(b, 14),
+        };
         let next = u32_in(b, 16);
         if next != NONE && link.flags & LINK_USED != 0 {
             next_names.insert(id as u32, next);
@@ -261,10 +306,22 @@ fn decode_from(from: impl io::Read, len: u64) -> Result<(Tree, Meta), String> {
     })?;
     let mut arena = vec![0u8; names];
     input.fill(&mut arena)?;
-    let mark_list = input.items(marks, MARK, |_, b| Mark { epoch: u64_in(b, 0) as u16, at: u64_in(b, 8) as i64, total: u64_in(b, 16) })?;
-    let note_list = input.items(notes, NOTE, |_, b| Note { rec: u32_in(b, 0), seq: u16_in(b, 4), epoch: u16_in(b, 6), before: u64_in(b, 8) })?;
+    let mark_list = input.items(marks, MARK, |_, b| Mark {
+        epoch: u64_in(b, 0) as u16,
+        at: u64_in(b, 8) as i64,
+        total: u64_in(b, 16),
+    })?;
+    let note_list = input.items(notes, NOTE, |_, b| Note {
+        rec: u32_in(b, 0),
+        seq: u16_in(b, 4),
+        epoch: u16_in(b, 6),
+        before: u64_in(b, 8),
+    })?;
     let mut stored = [0u8; 8];
-    input.from.read_exact(&mut stored).map_err(|e| format!("snapshot unreadable: {e}"))?;
+    input
+        .from
+        .read_exact(&mut stored)
+        .map_err(|e| format!("snapshot unreadable: {e}"))?;
     if input.sum.finish() != u64::from_le_bytes(stored) {
         return Err("snapshot checksum mismatch".into());
     }
@@ -282,7 +339,9 @@ fn decode_from(from: impl io::Read, len: u64) -> Result<(Tree, Meta), String> {
     for link in link_list.iter().filter(|l| l.flags & LINK_USED != 0) {
         let name_end = link.name as usize + link.len as usize;
         let folded_ok = link.flags & LINK_FOLDED == 0
-            || arena.get(name_end..name_end + 2).is_some_and(|len| name_end + 2 + u16::from_le_bytes([len[0], len[1]]) as usize <= arena.len());
+            || arena
+                .get(name_end..name_end + 2)
+                .is_some_and(|len| name_end + 2 + u16::from_le_bytes([len[0], len[1]]) as usize <= arena.len());
         let ok = (link.rec as usize) < rec_list.len()
             && (link.parent == NONE || (link.parent as usize) < rec_list.len())
             && name_end <= arena.len()
@@ -316,15 +375,48 @@ fn decode_from(from: impl io::Read, len: u64) -> Result<(Tree, Meta), String> {
 mod tests {
     use super::*;
     use crate::query::{Excludes, NameMatcher};
-    use crate::tree::{make_ref, RecordState, Search, ROOT};
+    use crate::tree::{ROOT, RecordState, Search, make_ref};
     use std::collections::HashMap;
 
     fn sample() -> Tree {
         let mut tree = Tree::default();
-        tree.set_record(ROOT, &RecordState { seq: 5, dir: true, ..Default::default() });
-        tree.set_record(20, &RecordState { seq: 1, dir: true, names: vec![(make_ref(ROOT, 5), "Üsers".into())], ..Default::default() });
-        tree.set_record(21, &RecordState { seq: 1, size: 42, modified: 9, attrs: 0x20, names: vec![(make_ref(20, 1), "a.txt".into())], ..Default::default() });
-        tree.set_record(22, &RecordState { seq: 1, size: 8, names: vec![(make_ref(20, 1), "gone.txt".into())], ..Default::default() });
+        tree.set_record(
+            ROOT,
+            &RecordState {
+                seq: 5,
+                dir: true,
+                ..Default::default()
+            },
+        );
+        tree.set_record(
+            20,
+            &RecordState {
+                seq: 1,
+                dir: true,
+                names: vec![(make_ref(ROOT, 5), "Üsers".into())],
+                ..Default::default()
+            },
+        );
+        tree.set_record(
+            21,
+            &RecordState {
+                seq: 1,
+                size: 42,
+                modified: 9,
+                attrs: 0x20,
+                names: vec![(make_ref(20, 1), "a.txt".into())],
+                ..Default::default()
+            },
+        );
+        tree.set_record(
+            22,
+            &RecordState {
+                seq: 1,
+                size: 8,
+                names: vec![(make_ref(20, 1), "gone.txt".into())],
+                ..Default::default()
+            },
+        );
         tree.remove_record(22);
         tree
     }
@@ -334,25 +426,67 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("shadui-index-snapshot-{}", std::process::id()));
         fs::create_dir_all(&dir).unwrap();
         let path = dir.join("C.idx");
-        let meta = Meta { volume_serial: 0xABCD, journal_id: 7, next_usn: 123_456, saved_at: 1 };
+        let meta = Meta {
+            volume_serial: 0xABCD,
+            journal_id: 7,
+            next_usn: 123_456,
+            saved_at: 1,
+        };
         let mut tree = sample();
         // A mark, then a.txt grows: its folder's size before is noted.
         tree.growth.mark(1, 42);
-        tree.set_record(21, &RecordState { seq: 1, size: 50, modified: 9, attrs: 0x20, names: vec![(make_ref(20, 1), "a.txt".into())], ..Default::default() });
+        tree.set_record(
+            21,
+            &RecordState {
+                seq: 1,
+                size: 50,
+                modified: 9,
+                attrs: 0x20,
+                names: vec![(make_ref(20, 1), "a.txt".into())],
+                ..Default::default()
+            },
+        );
         // And a file with two names, the second kept aside.
-        tree.set_record(24, &RecordState { seq: 1, size: 5, names: vec![(make_ref(ROOT, 5), "one.lnk".into()), (make_ref(ROOT, 5), "two.lnk".into())], ..Default::default() });
+        tree.set_record(
+            24,
+            &RecordState {
+                seq: 1,
+                size: 5,
+                names: vec![
+                    (make_ref(ROOT, 5), "one.lnk".into()),
+                    (make_ref(ROOT, 5), "two.lnk".into()),
+                ],
+                ..Default::default()
+            },
+        );
         save(&path, &tree, &meta).unwrap();
         let (loaded, loaded_meta) = load(&path).unwrap();
         assert_eq!(loaded_meta, meta);
         assert_eq!(loaded.recs, tree.recs);
         assert_eq!(loaded.links, tree.links);
         assert_eq!(loaded.next_names, tree.next_names);
-        assert_eq!(loaded.links_of(24).map(|id| loaded.name(id)).collect::<Vec<_>>(), ["two.lnk", "one.lnk"]);
+        assert_eq!(
+            loaded.links_of(24).map(|id| loaded.name(id)).collect::<Vec<_>>(),
+            ["two.lnk", "one.lnk"]
+        );
         assert_eq!(loaded.resolve("üsers"), Some(20));
         let matcher = NameMatcher::new("txt").unwrap();
         let excludes = Excludes::default();
-        let found = loaded.search(&Search { matcher: &matcher, filters: &Default::default(), now: 0, scope: ROOT, hidden: true, excludes: &excludes });
-        assert_eq!(found.iter().map(|&id| loaded.path(id, &mut HashMap::new()).unwrap()).collect::<Vec<_>>(), [r"Üsers\a.txt"]);
+        let found = loaded.search(&Search {
+            matcher: &matcher,
+            filters: &Default::default(),
+            now: 0,
+            scope: ROOT,
+            hidden: true,
+            excludes: &excludes,
+        });
+        assert_eq!(
+            found
+                .iter()
+                .map(|&id| loaded.path(id, &mut HashMap::new()).unwrap())
+                .collect::<Vec<_>>(),
+            [r"Üsers\a.txt"]
+        );
         assert_eq!(loaded.rec(20).unwrap().size(), 50);
         assert_eq!(loaded.growth.last().map(|m| (m.at, m.total)), Some((1, 42)));
         assert_eq!(loaded.growth.then(20, 1, 0, 50), Some(42));
@@ -364,7 +498,15 @@ mod tests {
         assert!(decode(b"nothing").is_err());
         // A snapshot from before names were shared still loads, and shares them.
         let mut twice = sample();
-        twice.set_record(23, &RecordState { seq: 1, size: 3, names: vec![(make_ref(ROOT, 5), "a.txt".into())], ..Default::default() });
+        twice.set_record(
+            23,
+            &RecordState {
+                seq: 1,
+                size: 3,
+                names: vec![(make_ref(ROOT, 5), "a.txt".into())],
+                ..Default::default()
+            },
+        );
         save(&path, &twice, &meta).unwrap();
         let mut bytes = fs::read(&path).unwrap();
         bytes[8..12].copy_from_slice(&UNSHARED.to_le_bytes());
@@ -376,8 +518,18 @@ mod tests {
         let (old, _) = decode(&bytes).unwrap();
         // "gone.txt" (gone) and the second "a.txt" aren't kept.
         assert_eq!(old.names.len(), twice.names.len() - "gone.txt".len() - "a.txt".len());
-        let found = old.search(&Search { matcher: &NameMatcher::new("a.txt").unwrap(), filters: &Default::default(), now: 0, scope: ROOT, hidden: true, excludes: &excludes });
-        let mut paths: Vec<String> = found.iter().map(|&id| old.path(id, &mut HashMap::new()).unwrap()).collect();
+        let found = old.search(&Search {
+            matcher: &NameMatcher::new("a.txt").unwrap(),
+            filters: &Default::default(),
+            now: 0,
+            scope: ROOT,
+            hidden: true,
+            excludes: &excludes,
+        });
+        let mut paths: Vec<String> = found
+            .iter()
+            .map(|&id| old.path(id, &mut HashMap::new()).unwrap())
+            .collect();
         paths.sort();
         assert_eq!(paths, ["a.txt", r"Üsers\a.txt"]);
         // A snapshot whose checksum is right but whose names go round in circles is refused.

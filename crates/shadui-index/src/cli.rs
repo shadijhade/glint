@@ -4,7 +4,7 @@ use crate::client::{self, Event};
 use crate::engine::{self, Stop};
 use crate::proto::{SearchRequest, UsageRequest};
 use crate::query::{Excludes, NameMatcher};
-use crate::tree::{Search, ROOT};
+use crate::tree::{ROOT, Search};
 use crate::volume::Volume;
 use crate::{access, install, proto, service, snapshot, update, win};
 use std::sync::{Arc, OnceLock};
@@ -45,7 +45,12 @@ fn values(args: &[String], flag: &str) -> Vec<String> {
 }
 
 fn letters(items: impl IntoIterator<Item = String>) -> Vec<char> {
-    items.into_iter().filter_map(|v| v.chars().next()).filter(char::is_ascii_alphabetic).map(|c| c.to_ascii_uppercase()).collect()
+    items
+        .into_iter()
+        .filter_map(|v| v.chars().next())
+        .filter(char::is_ascii_alphabetic)
+        .map(|c| c.to_ascii_uppercase())
+        .collect()
 }
 
 fn ms(since: Instant) -> f64 {
@@ -64,7 +69,10 @@ pub fn main() -> i32 {
                 1
             }
         },
-        Some("install") => match install::install(&values(rest, "--allow-sid"), values(rest, "--package").first().map(String::as_str)) {
+        Some("install") => match install::install(
+            &values(rest, "--allow-sid"),
+            values(rest, "--package").first().map(String::as_str),
+        ) {
             Ok(()) => {
                 println!("Installed and started {}.", crate::SERVICE_NAME);
                 0
@@ -103,10 +111,17 @@ pub fn main() -> i32 {
             }
         },
         Some("search") if rest.first().is_some_and(|q| !q.starts_with("--")) => search(rest),
-        Some("sizes") if !rest.is_empty() => match if rest.iter().any(|a| a == "--count") { client::sizes_counted(&rest[0]) } else { client::sizes(&rest[0]) } {
+        Some("sizes") if !rest.is_empty() => match if rest.iter().any(|a| a == "--count") {
+            client::sizes_counted(&rest[0])
+        } else {
+            client::sizes(&rest[0])
+        } {
             Ok(mut sizes) => {
                 sizes.sizes.sort_by_key(|s| std::cmp::Reverse(s.1));
-                println!("{} bytes in {} ({:.2} ms in the service)", sizes.total, sizes.path, sizes.elapsed);
+                println!(
+                    "{} bytes in {} ({:.2} ms in the service)",
+                    sizes.total, sizes.path, sizes.elapsed
+                );
                 if let (Some(files), Some(folders)) = (sizes.files, sizes.folders) {
                     println!("{files} files and {folders} folders below it");
                 }
@@ -145,13 +160,25 @@ fn verify_update(args: &[String]) -> i32 {
         (Err(e), _) => return fail(&format!("{}: {e}", args[0])),
         (_, Err(e)) => return fail(&format!("{signature_path}: {e}")),
     };
-    let Some(key) = update::update_key() else { return fail("This build has no update key (update-pubkey.txt)") };
+    let Some(key) = update::update_key() else {
+        return fail("This build has no update key (update-pubkey.txt)");
+    };
     match update::check(&exe, &signature, &key) {
         Ok(signed) if signed.file == crate::SERVICE_EXE && signed.version.as_deref() == Some(crate::VERSION) => {
-            println!("{} {} is signed with the update key: an older installed service takes it as its update.", signed.file, crate::VERSION);
+            println!(
+                "{} {} is signed with the update key: an older installed service takes it as its update.",
+                signed.file,
+                crate::VERSION
+            );
             0
         }
-        Ok(signed) => fail(&format!("It's signed for \"{}\", version {}, not {} {}", signed.file, signed.version.as_deref().unwrap_or("(none)"), crate::SERVICE_EXE, crate::VERSION)),
+        Ok(signed) => fail(&format!(
+            "It's signed for \"{}\", version {}, not {} {}",
+            signed.file,
+            signed.version.as_deref().unwrap_or("(none)"),
+            crate::SERVICE_EXE,
+            crate::VERSION
+        )),
         Err(e) => fail(&format!("Not signed with the update key: {e}")),
     }
 }
@@ -168,10 +195,17 @@ fn send_update(args: &[String]) -> i32 {
     let started = Instant::now();
     match client::update(&exe, &signature) {
         Ok(Some(version)) => {
-            eprintln!("The service took it ({:.0} ms); waiting for it to come back as {version}…", ms(started));
+            eprintln!(
+                "The service took it ({:.0} ms); waiting for it to come back as {version}…",
+                ms(started)
+            );
             match client::wait_for_version(&version, std::time::Duration::from_secs(120)) {
                 Ok(status) => {
-                    println!("Updated: the service runs {} ({:.1} s after it was handed the update).", status.version, started.elapsed().as_secs_f64());
+                    println!(
+                        "Updated: the service runs {} ({:.1} s after it was handed the update).",
+                        status.version,
+                        started.elapsed().as_secs_f64()
+                    );
                     0
                 }
                 Err(e) => fail(&e.to_string()),
@@ -211,7 +245,9 @@ fn run(args: &[String]) -> i32 {
     unsafe {
         let _ = SetConsoleCtrlHandler(Some(on_ctrl_c), true);
     }
-    match service::run(&stop, &allowed, only, true, false, || eprintln!("Listening on {}; Ctrl+C stops.", crate::PIPE_NAME)) {
+    match service::run(&stop, &allowed, only, true, false, || {
+        eprintln!("Listening on {}; Ctrl+C stops.", crate::PIPE_NAME)
+    }) {
         Ok(()) => 0,
         Err(e) => {
             eprintln!("{e}");
@@ -229,20 +265,32 @@ fn median_p95(mut times: Vec<f64>) -> (f64, f64) {
 fn search(args: &[String]) -> i32 {
     let mut roots = values(args, "--in");
     if roots.is_empty() {
-        roots = crate::volume::fixed_indexed_drives().iter().map(|l| format!(r"{l}:\")).collect();
+        roots = crate::volume::fixed_indexed_drives()
+            .iter()
+            .map(|l| format!(r"{l}:\"))
+            .collect();
     }
     let request = SearchRequest {
         query: args[0].clone(),
         roots,
         hidden: args.iter().any(|a| a == "--hidden"),
         exclude: vec!["node_modules".into(), ".git".into()],
-        max_results: Some(values(args, "--max").first().and_then(|m| m.parse().ok()).unwrap_or(50_000)),
+        max_results: Some(
+            values(args, "--max")
+                .first()
+                .and_then(|m| m.parse().ok())
+                .unwrap_or(50_000),
+        ),
         fuzzy: args.iter().any(|a| a == "--fuzzy"),
         rank: args.iter().any(|a| a == "--rank"),
         marks: args.iter().any(|a| a == "--marks"),
         count_only: args.iter().any(|a| a == "--count"),
     };
-    let repeat: usize = values(args, "--repeat").first().and_then(|r| r.parse().ok()).unwrap_or(1).max(1);
+    let repeat: usize = values(args, "--repeat")
+        .first()
+        .and_then(|r| r.parse().ok())
+        .unwrap_or(1)
+        .max(1);
     let print = args.iter().any(|a| a == "--print");
     let long = args.iter().any(|a| a == "--long");
     let mut times = Vec::new();
@@ -252,22 +300,40 @@ fn search(args: &[String]) -> i32 {
         let (mut first, mut received) = (None, 0usize);
         let result = client::search(&request, |event| {
             match event {
-                Event::Plan { skipped, .. } if !skipped.is_empty() && round == 0 => eprintln!("Not indexed: {}", skipped.join(", ")),
+                Event::Plan { skipped, .. } if !skipped.is_empty() && round == 0 => {
+                    eprintln!("Not indexed: {}", skipped.join(", "))
+                }
                 Event::Hits(hits) => {
                     first.get_or_insert_with(|| ms(started));
                     received += hits.len();
                     if (print || long) && round == 0 {
                         for hit in &hits {
                             if long {
-                                println!("{:>15} {:08x} {:>14} {}{}", hit.size, hit.attrs, hit.modified, hit.path, if hit.dir { "\\" } else { "" });
+                                println!(
+                                    "{:>15} {:08x} {:>14} {}{}",
+                                    hit.size,
+                                    hit.attrs,
+                                    hit.modified,
+                                    hit.path,
+                                    if hit.dir { "\\" } else { "" }
+                                );
                             } else {
                                 println!("{}", hit.path);
                             }
                         }
                     }
                 }
-                Event::Done { count, limited, elapsed, fuzzy } => {
-                    summary = format!("{count} found{}{} · {elapsed:.1} ms in the service", if fuzzy { " (close matches)" } else { "" }, if limited { " (limit reached)" } else { "" });
+                Event::Done {
+                    count,
+                    limited,
+                    elapsed,
+                    fuzzy,
+                } => {
+                    summary = format!(
+                        "{count} found{}{} · {elapsed:.1} ms in the service",
+                        if fuzzy { " (close matches)" } else { "" },
+                        if limited { " (limit reached)" } else { "" }
+                    );
                 }
                 _ => {}
             }
@@ -279,7 +345,10 @@ fn search(args: &[String]) -> i32 {
         }
         times.push(ms(started));
         if round == 0 {
-            eprintln!("{summary} · {received} received · first results after {:.1} ms", first.unwrap_or(0.0));
+            eprintln!(
+                "{summary} · {received} received · first results after {:.1} ms",
+                first.unwrap_or(0.0)
+            );
         }
     }
     let (median, p95) = median_p95(times);
@@ -289,9 +358,22 @@ fn search(args: &[String]) -> i32 {
 
 /// A disk-usage map through the running service, timed end to end; prints what's biggest at the top.
 fn usage(args: &[String]) -> i32 {
-    let number = |flag: &str, default: u32| values(args, flag).first().and_then(|v| v.parse().ok()).unwrap_or(default);
-    let since = values(args, "--grew").first().and_then(|d| d.parse::<i64>().ok()).map(|days| engine::now_ms() - days * 86_400_000);
-    let request = UsageRequest { path: args[0].clone(), depth: number("--depth", 4), max_items: number("--max", 20_000), since };
+    let number = |flag: &str, default: u32| {
+        values(args, flag)
+            .first()
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(default)
+    };
+    let since = values(args, "--grew")
+        .first()
+        .and_then(|d| d.parse::<i64>().ok())
+        .map(|days| engine::now_ms() - days * 86_400_000);
+    let request = UsageRequest {
+        path: args[0].clone(),
+        depth: number("--depth", 4),
+        max_items: number("--max", 20_000),
+        since,
+    };
     let repeat = number("--repeat", 1).max(1);
     let mut times = Vec::new();
     for round in 0..repeat {
@@ -307,10 +389,19 @@ fn usage(args: &[String]) -> i32 {
         if round == 0 {
             let summary = &map.summary;
             let more = if summary.limited { ", the biggest" } else { "" };
-            println!("{} bytes in {}: {} items{more}, {} levels down ({:.2} ms in the service)", summary.total, summary.path, summary.items, request.depth, summary.elapsed);
+            println!(
+                "{} bytes in {}: {} items{more}, {} levels down ({:.2} ms in the service)",
+                summary.total, summary.path, summary.items, request.depth, summary.elapsed
+            );
             if let Some(growth) = summary.growth {
                 let days = |at: i64| (engine::now_ms() - at) as f64 / 86_400_000.0;
-                println!("    compared with {:.1} days ago (marks go back {:.1} days); the drive: {} then, {} now", days(growth.since), days(growth.oldest), growth.drive_then, growth.drive_now);
+                println!(
+                    "    compared with {:.1} days ago (marks go back {:.1} days); the drive: {} then, {} now",
+                    days(growth.since),
+                    days(growth.oldest),
+                    growth.drive_then,
+                    growth.drive_now
+                );
             } else if since.is_some() {
                 println!("    this service keeps no marks of what grew");
             }
@@ -322,7 +413,12 @@ fn usage(args: &[String]) -> i32 {
                     Some(then) => format!("  {:+}", node.size as i128 - then as i128),
                     None => String::new(),
                 };
-                println!("{:>16}  {}{}{grew}", node.size, node.name, if node.dir { "\\" } else { "" });
+                println!(
+                    "{:>16}  {}{}{grew}",
+                    node.size,
+                    node.name,
+                    if node.dir { "\\" } else { "" }
+                );
             }
         }
     }
@@ -333,10 +429,24 @@ fn usage(args: &[String]) -> i32 {
 
 /// What was renamed, moved and deleted, from the running service, newest first.
 fn history(args: &[String]) -> i32 {
-    let query = args.first().filter(|a| !a.starts_with("--")).cloned().unwrap_or_default();
-    let days: i64 = values(args, "--days").first().and_then(|d| d.parse().ok()).unwrap_or(30);
-    let max = values(args, "--max").first().and_then(|m| m.parse().ok()).unwrap_or(100);
-    let request = proto::HistoryRequest { query, since: engine::now_ms() - days * 86_400_000, max };
+    let query = args
+        .first()
+        .filter(|a| !a.starts_with("--"))
+        .cloned()
+        .unwrap_or_default();
+    let days: i64 = values(args, "--days")
+        .first()
+        .and_then(|d| d.parse().ok())
+        .unwrap_or(30);
+    let max = values(args, "--max")
+        .first()
+        .and_then(|m| m.parse().ok())
+        .unwrap_or(100);
+    let request = proto::HistoryRequest {
+        query,
+        since: engine::now_ms() - days * 86_400_000,
+        max,
+    };
     let answer = match client::history(&request) {
         Ok(answer) => answer,
         Err(e) => {
@@ -346,7 +456,11 @@ fn history(args: &[String]) -> i32 {
     };
     let now = engine::now_ms();
     for e in &answer.events {
-        let mut line = if e.burst { format!("{} more items in {}", e.items, e.path) } else { e.path.clone() };
+        let mut line = if e.burst {
+            format!("{} more items in {}", e.items, e.path)
+        } else {
+            e.path.clone()
+        };
         if let Some(to) = &e.to {
             line += &format!(" → {to}");
         }
@@ -362,8 +476,20 @@ fn history(args: &[String]) -> i32 {
         let kind = format!("{:?}", e.kind).to_lowercase();
         println!("{:>7.1} h ago  {kind:<9} {line}", (now - e.time) as f64 / 3_600_000.0);
     }
-    let since = if answer.oldest > 0 { format!("; kept from {:.1} days ago", (now - answer.oldest) as f64 / 86_400_000.0) } else { String::new() };
-    eprintln!("{} events{}{since} ({:.1} ms in the service)", answer.events.len(), if answer.limited { ", the newest of more" } else { "" }, answer.elapsed);
+    let since = if answer.oldest > 0 {
+        format!(
+            "; kept from {:.1} days ago",
+            (now - answer.oldest) as f64 / 86_400_000.0
+        )
+    } else {
+        String::new()
+    };
+    eprintln!(
+        "{} events{}{since} ({:.1} ms in the service)",
+        answer.events.len(),
+        if answer.limited { ", the newest of more" } else { "" },
+        answer.elapsed
+    );
     0
 }
 
@@ -396,12 +522,24 @@ fn bench(args: &[String]) -> i32 {
         };
         let scan = ms(started);
         let stats = tree.stats();
-        println!("{letter}: read the MFT ({} records) in {scan:.0} ms", tree.record_count());
-        println!("    {} files, {} folders, {} names, {} MB in memory", stats.files, stats.folders, stats.names, stats.memory >> 20);
+        println!(
+            "{letter}: read the MFT ({} records) in {scan:.0} ms",
+            tree.record_count()
+        );
+        println!(
+            "    {} files, {} folders, {} names, {} MB in memory",
+            stats.files,
+            stats.folders,
+            stats.names,
+            stats.memory >> 20
+        );
 
         let path = std::env::temp_dir().join(format!("shadui-index-bench-{letter}.idx"));
         let started = Instant::now();
-        let meta = snapshot::Meta { volume_serial: volume.serial, ..Default::default() };
+        let meta = snapshot::Meta {
+            volume_serial: volume.serial,
+            ..Default::default()
+        };
         if let Err(e) = snapshot::save(&path, &tree, &meta) {
             eprintln!("    snapshot: {e}");
         } else {
@@ -409,7 +547,12 @@ fn bench(args: &[String]) -> i32 {
             let bytes = std::fs::metadata(&path).map_or(0, |m| m.len());
             let started = Instant::now();
             let loaded = snapshot::load(&path).is_ok();
-            println!("    snapshot: {} MB, saved in {saved:.0} ms, loaded in {:.0} ms{}", bytes >> 20, ms(started), if loaded { "" } else { " (FAILED)" });
+            println!(
+                "    snapshot: {} MB, saved in {saved:.0} ms, loaded in {:.0} ms{}",
+                bytes >> 20,
+                ms(started),
+                if loaded { "" } else { " (FAILED)" }
+            );
             let _ = std::fs::remove_file(&path);
         }
 
@@ -418,7 +561,12 @@ fn bench(args: &[String]) -> i32 {
         println!("    recounting every folder total: {:.0} ms", ms(started));
         let started = Instant::now();
         let (total, children) = (tree.rec(ROOT).map_or(0, |r| r.size()), tree.child_dirs(ROOT));
-        println!("    folder sizes of {letter}:\\ ({} folders, {} GB): {:.3} ms", children.len(), total >> 30, ms(started));
+        println!(
+            "    folder sizes of {letter}:\\ ({} folders, {} GB): {:.3} ms",
+            children.len(),
+            total >> 30,
+            ms(started)
+        );
         for depth in [2, 4, 6] {
             let mut times = Vec::new();
             let mut items = 0;
@@ -428,14 +576,32 @@ fn bench(args: &[String]) -> i32 {
                 times.push(ms(started));
             }
             let (median, p95) = median_p95(times);
-            println!("    disk-usage map of {letter}:\\, {depth} levels ({items} items): median {median:.1} ms, p95 {p95:.1} ms");
+            println!(
+                "    disk-usage map of {letter}:\\, {depth} levels ({items} items): median {median:.1} ms, p95 {p95:.1} ms"
+            );
         }
 
         println!("    query (app defaults: no hidden, skip node_modules/.git, max 50k)   matches   median    p95");
-        let queries = ["kernel32.dll", "report", ".pdf", "*.dll", "budget 2026", "zzqxjv", "résumé", "e"];
+        let queries = [
+            "kernel32.dll",
+            "report",
+            ".pdf",
+            "*.dll",
+            "budget 2026",
+            "zzqxjv",
+            "résumé",
+            "e",
+        ];
         for query in queries {
             let matcher = NameMatcher::new(query).unwrap();
-            let search = Search { matcher: &matcher, filters: &Default::default(), now: 0, scope: ROOT, hidden: false, excludes: &excludes };
+            let search = Search {
+                matcher: &matcher,
+                filters: &Default::default(),
+                now: 0,
+                scope: ROOT,
+                hidden: false,
+                excludes: &excludes,
+            };
             let mut times = Vec::new();
             let mut found = 0;
             for round in 0..24 {

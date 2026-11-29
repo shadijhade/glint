@@ -4,8 +4,8 @@
 //! Everything here is plain data in and out, so it is tested on its own; the view (`mod.rs`) only lists the
 //! folder in the background and draws the result.
 
-use crate::explorer::{drive_name, Drive, DriveKind, KnownFolder, KnownId};
-use glint_model::entries::{is_archive_file, is_hidden, FileEntry};
+use crate::explorer::{Drive, DriveKind, KnownFolder, KnownId, drive_name};
+use glint_model::entries::{FileEntry, is_archive_file, is_hidden};
 use glint_model::js::is_js_space;
 use glint_model::rank::{edits_allowed, typo_distance};
 
@@ -223,10 +223,9 @@ pub(super) fn suggest(ctx: &Ask<'_>) -> Vec<Suggestion> {
             starts.push(make());
         } else if entry.lower.contains(prefix.as_str()) {
             contains.push(make());
-        } else if typos
-            && let Some(edits) = typo_distance(prefix, &entry.name) {
-                close.push((make(), edits));
-            }
+        } else if typos && let Some(edits) = typo_distance(prefix, &entry.name) {
+            close.push((make(), edits));
+        }
         if starts.len() + contains.len() >= COLLECT {
             break;
         }
@@ -451,14 +450,16 @@ mod tests {
         assert_eq!(items[0].look, Look::Known(KnownId::Downloads));
         // Nothing typed offers nothing.
         let typed = split_typed("");
-        assert!(suggest(&Ask {
-            typed: &typed,
-            entries: None,
-            drives: &drives,
-            known: &known,
-            show_hidden: false
-        })
-        .is_empty());
+        assert!(
+            suggest(&Ask {
+                typed: &typed,
+                entries: None,
+                drives: &drives,
+                known: &known,
+                show_hidden: false
+            })
+            .is_empty()
+        );
     }
 
     #[test]

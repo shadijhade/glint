@@ -104,10 +104,10 @@ pub use cards::ReadmeCard;
 pub use changes::ChangesView;
 pub use chip::GitChip;
 pub use model::{
-    has_changes_view, in_repository, init, init_with, mark_of, marks, refresh, shared, trust_repository, try_shared,
-    view_of, Counts, Git, GitEvent, Run, Source, View,
+    Counts, Git, GitEvent, Run, Source, View, has_changes_view, in_repository, init, init_with, mark_of, marks,
+    refresh, shared, trust_repository, try_shared, view_of,
 };
-pub use words::{badge, name_tooltip, readme_of, row_git, Badge, RowGit, StatusLine, Tone};
+pub use words::{Badge, RowGit, StatusLine, Tone, badge, name_tooltip, readme_of, row_git};
 
 /// The status bar's Git words for the tab's folder (`GitWork`), or `None` when the tab has no Git view.
 pub fn status_line(cx: &App, tab: TabId) -> Option<StatusLine> {

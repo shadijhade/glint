@@ -1,7 +1,7 @@
 //! What is suggested from the PC's setup, what each moment brings, how often they may come up, and what their
 //! buttons do.
 
-use super::moments::{after, noticed, still_holds, Moment, Seen};
+use super::moments::{Moment, Seen, after, noticed, still_holds};
 use super::*;
 use crate::testing;
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
@@ -119,11 +119,13 @@ fn zoxide_and_an_agent_are_suggested_only_while_they_are_there_and_not_set_up() 
         ..zoxide
     };
     assert!(kinds(&shared).is_empty());
-    assert!(kinds(&Facts {
-        zoxide: Some(false),
-        ..Facts::default()
-    })
-    .is_empty());
+    assert!(
+        kinds(&Facts {
+            zoxide: Some(false),
+            ..Facts::default()
+        })
+        .is_empty()
+    );
     let agent = Facts {
         agent: Some("Claude".into()),
         ..Facts::default()
@@ -257,11 +259,13 @@ fn an_xyplorer_with_nothing_to_bring_is_one_to_follow_until_it_is_followed() {
         ..xy(40, true)
     };
     assert!(kinds(&followed).is_empty());
-    assert!(kinds(&Facts {
-        follow_xyplorer: true,
-        ..xy(0, false)
-    })
-    .is_empty());
+    assert!(
+        kinds(&Facts {
+            follow_xyplorer: true,
+            ..xy(0, false)
+        })
+        .is_empty()
+    );
 }
 
 // ---- Moments ----

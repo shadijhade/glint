@@ -109,9 +109,11 @@ fn the_layer_has_a_role_a_name_and_says_how_to_use_it(cx: &mut TestAppContext) {
     visual.update(|window, _| {
         let layer = window.try_find_by_label("Hop mode").expect("the layer is named");
         assert_eq!(layer.role(), Some(Role::Group));
-        assert!(window
-            .try_find_by_label("Type the letters on a badge to go there. Backspace takes one back. Escape cancels.")
-            .is_some_and(|usage| usage.role() == Some(Role::Status)));
+        assert!(
+            window
+                .try_find_by_label("Type the letters on a badge to go there. Backspace takes one back. Escape cancels.")
+                .is_some_and(|usage| usage.role() == Some(Role::Status))
+        );
         let badge = window
             .try_find_by_label("S: alpha")
             .expect("every badge says its letters and its target");

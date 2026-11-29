@@ -414,32 +414,32 @@ pub async fn start_switchable_drag(
 
 #[cfg(windows)]
 mod imp {
-    use super::{materialize_bytes, transformed_filename, DragSwitch, DragTransform};
+    use super::{DragSwitch, DragTransform, materialize_bytes, transformed_filename};
     use std::cell::Cell;
     use std::sync::atomic::{AtomicUsize, Ordering};
     use std::sync::{Arc, OnceLock};
-    use windows::core::{implement, ComObject, Ref, BOOL, HRESULT, PCWSTR};
     use windows::Win32::Foundation::{
-        GlobalFree, DATA_S_SAMEFORMATETC, DRAGDROP_S_CANCEL, DRAGDROP_S_DROP, DRAGDROP_S_USEDEFAULTCURSORS,
-        DV_E_FORMATETC, DV_E_LINDEX, DV_E_TYMED, E_NOTIMPL, E_POINTER, HGLOBAL, HWND, OLE_E_ADVISENOTSUPPORTED,
-        S_FALSE, S_OK,
+        DATA_S_SAMEFORMATETC, DRAGDROP_S_CANCEL, DRAGDROP_S_DROP, DRAGDROP_S_USEDEFAULTCURSORS, DV_E_FORMATETC,
+        DV_E_LINDEX, DV_E_TYMED, E_NOTIMPL, E_POINTER, GlobalFree, HGLOBAL, HWND, OLE_E_ADVISENOTSUPPORTED, S_FALSE,
+        S_OK,
     };
     use windows::Win32::System::Com::StructuredStorage::CreateStreamOnHGlobal;
     use windows::Win32::System::Com::{
-        IAdviseSink, IDataObject, IDataObject_Impl, IEnumFORMATETC, IEnumFORMATETC_Impl, IStream, DATADIR_GET,
-        DVASPECT_CONTENT, FORMATETC, STATDATA, STGMEDIUM, STGMEDIUM_0, TYMED_HGLOBAL, TYMED_ISTREAM,
+        DATADIR_GET, DVASPECT_CONTENT, FORMATETC, IAdviseSink, IDataObject, IDataObject_Impl, IEnumFORMATETC,
+        IEnumFORMATETC_Impl, IStream, STATDATA, STGMEDIUM, STGMEDIUM_0, TYMED_HGLOBAL, TYMED_ISTREAM,
     };
     use windows::Win32::System::DataExchange::RegisterClipboardFormatW;
-    use windows::Win32::System::Memory::{GlobalAlloc, GlobalLock, GlobalUnlock, GMEM_MOVEABLE, GMEM_ZEROINIT};
+    use windows::Win32::System::Memory::{GMEM_MOVEABLE, GMEM_ZEROINIT, GlobalAlloc, GlobalLock, GlobalUnlock};
     use windows::Win32::System::Ole::{
-        IDropSource, IDropSource_Impl, CF_HDROP, DROPEFFECT, DROPEFFECT_COPY, DROPEFFECT_LINK, DROPEFFECT_MOVE,
+        CF_HDROP, DROPEFFECT, DROPEFFECT_COPY, DROPEFFECT_LINK, DROPEFFECT_MOVE, IDropSource, IDropSource_Impl,
     };
     use windows::Win32::System::SystemServices::MODIFIERKEYS_FLAGS;
     use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON, VK_RBUTTON, VK_TAB};
     use windows::Win32::UI::Shell::{
-        SHDoDragDrop, CFSTR_FILECONTENTS, CFSTR_FILEDESCRIPTORW, CFSTR_FILENAMEA, CFSTR_FILENAMEW, CFSTR_SHELLIDLIST,
-        FD_UNICODE, FILEDESCRIPTORW, FILEGROUPDESCRIPTORW,
+        CFSTR_FILECONTENTS, CFSTR_FILEDESCRIPTORW, CFSTR_FILENAMEA, CFSTR_FILENAMEW, CFSTR_SHELLIDLIST, FD_UNICODE,
+        FILEDESCRIPTORW, FILEGROUPDESCRIPTORW, SHDoDragDrop,
     };
+    use windows::core::{BOOL, ComObject, HRESULT, PCWSTR, Ref, implement};
 
     #[derive(Clone)]
     struct Item {
@@ -485,11 +485,7 @@ mod imp {
                 // SAFETY: non-null caller pointer.
                 unsafe { *pceltfetched = copied };
             }
-            if copied == celt {
-                S_OK
-            } else {
-                S_FALSE
-            }
+            if copied == celt { S_OK } else { S_FALSE }
         }
 
         fn Skip(&self, celt: u32) -> windows::core::Result<()> {
@@ -1241,7 +1237,7 @@ mod tests {
     fn the_data_object_follows_the_switch_between_the_files_and_the_transformed_copy() {
         use windows::Win32::System::Com::{DVASPECT_CONTENT, FORMATETC, TYMED_HGLOBAL, TYMED_ISTREAM};
         use windows::Win32::System::DataExchange::RegisterClipboardFormatW;
-        use windows::Win32::System::Ole::{OleInitialize, CF_HDROP};
+        use windows::Win32::System::Ole::{CF_HDROP, OleInitialize};
         use windows::Win32::UI::Shell::{CFSTR_FILECONTENTS, CFSTR_FILEDESCRIPTORW};
 
         // SAFETY: OLE on this test's thread, as the shell's data objects need.

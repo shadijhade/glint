@@ -48,7 +48,9 @@ impl Codec {
             Some(Codec::Xz)
         } else if head.len() >= 4 && head.starts_with(b"BZh") && (b'1'..=b'9').contains(&head[3]) {
             Some(Codec::Bz2)
-        } else if head.starts_with(&[0x28, 0xB5, 0x2F, 0xFD]) || (skippable && head.windows(4).any(|w| w == [0x28, 0xB5, 0x2F, 0xFD])) {
+        } else if head.starts_with(&[0x28, 0xB5, 0x2F, 0xFD])
+            || (skippable && head.windows(4).any(|w| w == [0x28, 0xB5, 0x2F, 0xFD]))
+        {
             Some(Codec::Zst)
         } else if head.starts_with(&[0x04, 0x22, 0x4D, 0x18]) {
             Some(Codec::Lz4)
@@ -63,7 +65,11 @@ impl Codec {
         match self {
             Codec::Plain => Box::new(source),
             Codec::Gz => Box::new(Fused::new(flate2::bufread::MultiGzDecoder::new(source))),
-            Codec::Xz => Box::new(Fused::new(lzma_rust2::XzReader::new_mem_limit(source, true, MAX_XZ_MEMORY_KB))),
+            Codec::Xz => Box::new(Fused::new(lzma_rust2::XzReader::new_mem_limit(
+                source,
+                true,
+                MAX_XZ_MEMORY_KB,
+            ))),
             Codec::Bz2 => Box::new(Fused::new(bzip2::bufread::MultiBzDecoder::new(source))),
             Codec::Zst => Box::new(Fused::new(Zstd::new(source))),
             Codec::Lz4 => Box::new(Fused::new(lz4_flex::frame::FrameDecoder::new(source))),
@@ -289,12 +295,19 @@ impl<R: BufRead> Zstd<R> {
     pub fn new(source: R) -> Zstd<R> {
         let mut decoder = FrameDecoder::new();
         decoder.set_max_window_size(MAX_ZSTD_WINDOW);
-        Zstd { source, decoder, in_frame: false }
+        Zstd {
+            source,
+            decoder,
+            in_frame: false,
+        }
     }
 }
 
 fn damaged(what: impl std::fmt::Display) -> io::Error {
-    io::Error::new(io::ErrorKind::InvalidData, format!("Zstandard data can't be decompressed ({what})"))
+    io::Error::new(
+        io::ErrorKind::InvalidData,
+        format!("Zstandard data can't be decompressed ({what})"),
+    )
 }
 
 impl<R: BufRead> Read for Zstd<R> {
@@ -305,17 +318,25 @@ impl<R: BufRead> Read for Zstd<R> {
         loop {
             if self.in_frame {
                 while self.decoder.can_collect() == 0 && !self.decoder.is_finished() {
-                    self.decoder.decode_blocks(&mut self.source, BlockDecodingStrategy::UptoBlocks(1)).map_err(damaged)?;
+                    self.decoder
+                        .decode_blocks(&mut self.source, BlockDecodingStrategy::UptoBlocks(1))
+                        .map_err(damaged)?;
                 }
                 let n = self.decoder.read(buf)?;
                 if n > 0 {
                     return Ok(n);
                 }
                 // The frame is done: its checksum, when it has one, must match what was decoded.
-                if let (Some(stored), Some(computed)) = (self.decoder.get_checksum_from_data(), self.decoder.get_calculated_checksum())
-                    && stored != computed {
-                        return Err(io::Error::new(io::ErrorKind::InvalidData, "the Zstandard checksum doesn't match"));
-                    }
+                if let (Some(stored), Some(computed)) = (
+                    self.decoder.get_checksum_from_data(),
+                    self.decoder.get_calculated_checksum(),
+                ) && stored != computed
+                {
+                    return Err(io::Error::new(
+                        io::ErrorKind::InvalidData,
+                        "the Zstandard checksum doesn't match",
+                    ));
+                }
                 self.in_frame = false;
             }
             // Another frame, or the end.
@@ -331,7 +352,14 @@ impl<R: BufRead> Read for Zstd<R> {
                     }
                 }
                 Err(FrameDecoderError::WindowSizeTooBig { requested, .. }) => {
-                    return Err(io::Error::new(io::ErrorKind::InvalidData, format!("it was compressed with a {} MB window, more than Glint allows ({} MB)", requested >> 20, MAX_ZSTD_WINDOW >> 20)))
+                    return Err(io::Error::new(
+                        io::ErrorKind::InvalidData,
+                        format!(
+                            "it was compressed with a {} MB window, more than Glint allows ({} MB)",
+                            requested >> 20,
+                            MAX_ZSTD_WINDOW >> 20
+                        ),
+                    ));
                 }
                 Err(e) => return Err(damaged(e)),
             }
@@ -354,7 +382,9 @@ impl<R: Read> Fused<R> {
 
     /// The error it stopped at, if it did.
     pub fn error(&self) -> Option<io::Error> {
-        self.failed.as_ref().map(|(kind, text)| io::Error::new(*kind, text.clone()))
+        self.failed
+            .as_ref()
+            .map(|(kind, text)| io::Error::new(*kind, text.clone()))
     }
 }
 
@@ -382,7 +412,11 @@ pub struct Crc32Checked<R: Read> {
 
 impl<R: Read> Crc32Checked<R> {
     pub fn new(inner: R, expected: u32) -> Crc32Checked<R> {
-        Crc32Checked { inner, expected, hasher: crc32fast::Hasher::new() }
+        Crc32Checked {
+            inner,
+            expected,
+            hasher: crc32fast::Hasher::new(),
+        }
     }
 }
 
@@ -392,7 +426,10 @@ impl<R: Read> Read for Crc32Checked<R> {
         if n > 0 {
             self.hasher.update(&buf[..n]);
         } else if !buf.is_empty() && self.hasher.clone().finalize() != self.expected {
-            return Err(io::Error::new(io::ErrorKind::InvalidData, "its CRC32 checksum doesn't match"));
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                "its CRC32 checksum doesn't match",
+            ));
         }
         Ok(n)
     }
@@ -422,7 +459,11 @@ mod tests {
             let _ = Zstd::new(Cursor::new(&stream[..cut])).read_to_end(&mut sink);
         }
         let mut garbage = Vec::new();
-        assert!(Zstd::new(Cursor::new(b"not zstd at all".as_slice())).read_to_end(&mut garbage).is_err());
+        assert!(
+            Zstd::new(Cursor::new(b"not zstd at all".as_slice()))
+                .read_to_end(&mut garbage)
+                .is_err()
+        );
     }
 
     #[test]
@@ -444,10 +485,14 @@ mod tests {
     fn checks_crc32_at_the_end() {
         let data = b"some data";
         let mut ok = Vec::new();
-        Crc32Checked::new(Cursor::new(data), crc32fast::hash(data)).read_to_end(&mut ok).unwrap();
+        Crc32Checked::new(Cursor::new(data), crc32fast::hash(data))
+            .read_to_end(&mut ok)
+            .unwrap();
         assert_eq!(ok, data);
         let mut bad = Vec::new();
-        let e = Crc32Checked::new(Cursor::new(data), 1).read_to_end(&mut bad).unwrap_err();
+        let e = Crc32Checked::new(Cursor::new(data), 1)
+            .read_to_end(&mut bad)
+            .unwrap_err();
         assert!(e.to_string().contains("checksum"));
     }
 }

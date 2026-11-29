@@ -43,7 +43,7 @@ use glint_model::columns::clock_time;
 use glint_model::columns::{ColumnId, FACT_SORTS};
 #[cfg(test)]
 use glint_model::entries::SortKey;
-use glint_model::entries::{is_archived, is_recycled, FileEntry, MediaFacts};
+use glint_model::entries::{FileEntry, MediaFacts, is_archived, is_recycled};
 use glint_model::format::{format_date, format_full_date};
 use glint_model::marks::Marks;
 use glint_model::paths::is_remote_path;
@@ -393,13 +393,7 @@ impl RowFacts {
     }
 
     /// Puts the reads to make in line, and starts the task that makes them if none is running.
-    fn queue(
-        &mut self,
-        tags: Vec<TagsAsk>,
-        whole: Vec<WholeAsk>,
-        media: Vec<MediaAsk>,
-        cx: &mut Context<Self>,
-    ) {
+    fn queue(&mut self, tags: Vec<TagsAsk>, whole: Vec<WholeAsk>, media: Vec<MediaAsk>, cx: &mut Context<Self>) {
         if tags.is_empty() && whole.is_empty() && media.is_empty() {
             return;
         }
@@ -411,31 +405,33 @@ impl RowFacts {
         }
         self.flushing = true;
         // The task starts after the frame that asked, so everything that frame asks for goes out together.
-        cx.spawn(async move |this, cx| loop {
-            let Ok(batch) = this.update(cx, |this, cx| this.take(cx)) else {
-                return;
-            };
-            let Some(batch) = batch else { return };
-            for part in batch.tags.chunks(TAGS_BATCH) {
-                let paths = part.iter().map(|ask| ask.path.clone()).collect();
-                let read = core_bridge::run(batch.backend.read_marks(paths)).await.and_then(|r| r);
-                if this.update(cx, |this, cx| this.tags_arrived(part, read, cx)).is_err() {
+        cx.spawn(async move |this, cx| {
+            loop {
+                let Ok(batch) = this.update(cx, |this, cx| this.take(cx)) else {
                     return;
+                };
+                let Some(batch) = batch else { return };
+                for part in batch.tags.chunks(TAGS_BATCH) {
+                    let paths = part.iter().map(|ask| ask.path.clone()).collect();
+                    let read = core_bridge::run(batch.backend.read_marks(paths)).await.and_then(|r| r);
+                    if this.update(cx, |this, cx| this.tags_arrived(part, read, cx)).is_err() {
+                        return;
+                    }
                 }
-            }
-            // A folder read whole is one call, however long (core reads a long list on every core).
-            for whole in &batch.whole {
-                let read = read_whole(&batch.backend, whole).await;
-                let landed = this.update(cx, |this, cx| this.whole_arrived(whole.ticket, &whole.asks, read, cx));
-                if landed.is_err() {
-                    return;
+                // A folder read whole is one call, however long (core reads a long list on every core).
+                for whole in &batch.whole {
+                    let read = read_whole(&batch.backend, whole).await;
+                    let landed = this.update(cx, |this, cx| this.whole_arrived(whole.ticket, &whole.asks, read, cx));
+                    if landed.is_err() {
+                        return;
+                    }
                 }
-            }
-            for part in batch.media.chunks(MEDIA_BATCH) {
-                let paths = part.iter().map(|ask| ask.path.clone()).collect();
-                let read = core_bridge::run(batch.source.read(paths)).await.and_then(|r| r);
-                if this.update(cx, |this, cx| this.media_arrived(part, read, cx)).is_err() {
-                    return;
+                for part in batch.media.chunks(MEDIA_BATCH) {
+                    let paths = part.iter().map(|ask| ask.path.clone()).collect();
+                    let read = core_bridge::run(batch.source.read(paths)).await.and_then(|r| r);
+                    if this.update(cx, |this, cx| this.media_arrived(part, read, cx)).is_err() {
+                        return;
+                    }
                 }
             }
         })
@@ -467,14 +463,21 @@ impl RowFacts {
 
     /// A folder read whole landed: its marks are kept, and the folder counts as read whole unless it was listed
     /// again or a mark in it changed meanwhile.
-    fn whole_arrived(&mut self, ticket: u64, asked: &[TagsAsk], read: Result<Vec<Marks>, String>, cx: &mut Context<Self>) {
+    fn whole_arrived(
+        &mut self,
+        ticket: u64,
+        asked: &[TagsAsk],
+        read: Result<Vec<Marks>, String>,
+        cx: &mut Context<Self>,
+    ) {
         let mut changed = self.keep_marks(asked, read);
         if let Some(store) = asked.first().and_then(|ask| self.stores.get_mut(&ask.folder))
-            && store.whole_inflight == Some(ticket) {
-                store.whole_inflight = None;
-                store.whole = true;
-                changed = true;
-            }
+            && store.whole_inflight == Some(ticket)
+        {
+            store.whole_inflight = None;
+            store.whole = true;
+            changed = true;
+        }
         if changed {
             cx.notify();
         }
@@ -578,7 +581,11 @@ impl RowFacts {
 
     /// The tags read for `path` in `folder`, or None while they are unread. Empty for an item with none.
     pub fn tags_of(&self, folder: &str, path: &str) -> Option<&[String]> {
-        self.stores.get(folder)?.tags.get(path).map(|read| read.marks.tags.as_slice())
+        self.stores
+            .get(folder)?
+            .tags
+            .get(path)
+            .map(|read| read.marks.tags.as_slice())
     }
 
     /// The marks read for `path` in `folder`, or None while they are unread (draw nothing).
@@ -701,7 +708,13 @@ fn common_parent<'a>(paths: impl Iterator<Item = &'a str>) -> Option<String> {
         }
     }
     // A drive's root keeps its slash ("C:\").
-    found.map(|parent| if parent.ends_with(':') { format!("{parent}\\") } else { parent.to_string() })
+    found.map(|parent| {
+        if parent.ends_with(':') {
+            format!("{parent}\\")
+        } else {
+            parent.to_string()
+        }
+    })
 }
 
 /// What a whole read of a folder's marks says, in the order of its asks: the index's answer where it can give one,
@@ -714,9 +727,11 @@ async fn read_whole(backend: &Arc<dyn Backend>, whole: &WholeAsk) -> Result<Vec<
         if ask.file { files.push(i) } else { indexed.push(i) }
     }
     let answer = match &whole.folder {
-        Some(folder) if !indexed.is_empty() => {
-            core_bridge::run(backend.marks_in(folder.clone())).await.and_then(|r| r).ok().flatten()
-        }
+        Some(folder) if !indexed.is_empty() => core_bridge::run(backend.marks_in(folder.clone()))
+            .await
+            .and_then(|r| r)
+            .ok()
+            .flatten(),
         _ => None,
     };
     match answer {
@@ -729,7 +744,11 @@ async fn read_whole(backend: &Arc<dyn Backend>, whole: &WholeAsk) -> Result<Vec<
                 if item.comment {
                     files.push(i);
                 } else {
-                    marks[i] = Marks { label: item.label.clone(), tags: item.tags.clone(), comment: None };
+                    marks[i] = Marks {
+                        label: item.label.clone(),
+                        tags: item.tags.clone(),
+                        comment: None,
+                    };
                 }
             }
         }
@@ -1188,10 +1207,12 @@ mod tests {
         let silent = media_cells(&picture, Some(None));
         assert_eq!(silent.taken, format_date(1_700_000_000_000, None, i18n::language()));
         assert!(!silent.taken_says);
-        assert!(silent
-            .taken_title
-            .as_deref()
-            .is_some_and(|t| t.starts_with("It doesn't say when")));
+        assert!(
+            silent
+                .taken_title
+                .as_deref()
+                .is_some_and(|t| t.starts_with("It doesn't say when"))
+        );
         assert_eq!(silent.dimensions, "");
         // Read, and the file says when: that date, with "Taken …" as its title.
         let said = MediaFacts {
@@ -1524,8 +1545,15 @@ mod tests {
         fake::settle(cx, |_| backend.paths_read() == 3);
         fake::settle(cx, |cx| marks_are(&facts, cx, "C:\\x\\f0001.jpg", &full));
         facts.read_with(cx, |f, _| {
-            assert_eq!(f.tags_of(DIR, "C:\\x\\f0001.jpg"), Some(&["Work".to_string(), "Blue".to_string()][..]));
-            assert_eq!(f.marks_of(DIR, "C:\\x\\f0002.jpg"), Some(&Marks::default()), "none: empty, not unread");
+            assert_eq!(
+                f.tags_of(DIR, "C:\\x\\f0001.jpg"),
+                Some(&["Work".to_string(), "Blue".to_string()][..])
+            );
+            assert_eq!(
+                f.marks_of(DIR, "C:\\x\\f0002.jpg"),
+                Some(&Marks::default()),
+                "none: empty, not unread"
+            );
             assert_eq!(f.tags_of(DIR, "C:\\x\\f0002.jpg"), Some(&[][..]));
         });
     }
@@ -1590,7 +1618,9 @@ mod tests {
         facts.update(cx, |f, cx| f.ask(DIR, list.iter(), tags_only(), cx));
         fake::settle(cx, |_| tags.paths_read() == 2);
         fake::settle(cx, |cx| tags_are(&facts, cx, "C:\\x\\f0000.jpg", &[]));
-        facts.read_with(cx, |f, _| assert_eq!(f.marks_of(DIR, "C:\\x\\f0001.jpg"), Some(&Marks::default())));
+        facts.read_with(cx, |f, _| {
+            assert_eq!(f.marks_of(DIR, "C:\\x\\f0001.jpg"), Some(&Marks::default()))
+        });
     }
 
     /// Entries of a folder that are asked for (a long list), and four that never are.
@@ -1653,10 +1683,16 @@ mod tests {
         assert!(facts.read_with(cx, |f, _| f.has_all(view)), "nothing to read yet");
         let found = vec![file("C:\\x", "found.txt", 1, 0)];
         facts.update(cx, |f, cx| f.ask_all(view, &found, cx));
-        assert!(!facts.read_with(cx, |f, _| f.has_all(view)), "not whole while the new entry is read");
+        assert!(
+            !facts.read_with(cx, |f, _| f.has_all(view)),
+            "not whole while the new entry is read"
+        );
         fake::settle(cx, |cx| facts.read_with(cx, |f, _| f.has_all(view)));
         assert_eq!(backend.calls(), [["C:\\x\\found.txt"]]);
-        assert_eq!(facts.read_with(cx, |f, _| f.marks_of(view, "C:\\x\\found.txt").cloned()), Some(red));
+        assert_eq!(
+            facts.read_with(cx, |f, _| f.marks_of(view, "C:\\x\\found.txt").cloned()),
+            Some(red)
+        );
         // The same entries again: nothing more is called.
         facts.update(cx, |f, cx| f.ask_all(view, &found, cx));
         cx.run_until_parked();
@@ -1732,11 +1768,22 @@ mod tests {
         facts.update(cx, |f, cx| f.ask_all(DIR, &list, cx));
         fake::settle(cx, |cx| facts.read_with(cx, |f, _| f.has_all(DIR)));
         assert_eq!(backend.index_asked(), ["C:\\x"], "one question, about the folder");
-        assert_eq!(backend.paths_read(), (0..10_000).step_by(28).count(), "only the items with a comment");
+        assert_eq!(
+            backend.paths_read(),
+            (0..10_000).step_by(28).count(),
+            "only the items with a comment"
+        );
         facts.read_with(cx, |f, _| {
             let red = f.marks_of(DIR, "C:\\x\\f0007.jpg").expect("read");
-            assert_eq!((red.label.as_deref(), red.tags.as_slice()), (Some("Red"), &["Work".to_string()][..]));
-            assert_eq!(f.marks_of(DIR, "C:\\x\\f0008.jpg"), Some(&Marks::default()), "left out: no marks");
+            assert_eq!(
+                (red.label.as_deref(), red.tags.as_slice()),
+                (Some("Red"), &["Work".to_string()][..])
+            );
+            assert_eq!(
+                f.marks_of(DIR, "C:\\x\\f0008.jpg"),
+                Some(&Marks::default()),
+                "left out: no marks"
+            );
         });
     }
 
@@ -1753,8 +1800,18 @@ mod tests {
         let mut asked = backend.calls();
         assert_eq!(asked.len(), 1, "one read");
         asked[0].sort();
-        assert_eq!(asked[0], ["C:\\x\\f0000.jpg", "C:\\x\\f0028.jpg", "C:\\x\\f0056.jpg", "C:\\x\\f0084.jpg"]);
-        let first = facts.read_with(cx, |f, _| f.marks_of(DIR, "C:\\x\\f0000.jpg").and_then(|m| m.comment.clone()));
+        assert_eq!(
+            asked[0],
+            [
+                "C:\\x\\f0000.jpg",
+                "C:\\x\\f0028.jpg",
+                "C:\\x\\f0056.jpg",
+                "C:\\x\\f0084.jpg"
+            ]
+        );
+        let first = facts.read_with(cx, |f, _| {
+            f.marks_of(DIR, "C:\\x\\f0000.jpg").and_then(|m| m.comment.clone())
+        });
         assert_eq!(first.as_deref(), Some("first\nmore"), "the text is in");
     }
 
@@ -1781,7 +1838,12 @@ mod tests {
         let list = entries(30);
         facts.update(cx, |f, cx| f.ask_all(DIR, &list, cx));
         fake::settle(cx, |cx| facts.read_with(cx, |f, _| f.has_all(DIR)));
-        assert_eq!(facts.read_with(cx, |f, _| f.marks_of(DIR, "C:\\x\\f0007.jpg").and_then(|m| m.label.clone())), Some("Red".into()));
+        assert_eq!(
+            facts.read_with(cx, |f, _| f
+                .marks_of(DIR, "C:\\x\\f0007.jpg")
+                .and_then(|m| m.label.clone())),
+            Some("Red".into())
+        );
         changed(cx, &["C:\\x\\f0007.jpg"]);
         facts.update(cx, |f, cx| f.ask_all(DIR, &list, cx));
         fake::settle(cx, |cx| facts.read_with(cx, |f, _| f.has_all(DIR)));
@@ -1804,7 +1866,9 @@ mod tests {
         let marks = marked(Some("Red"), &["Work"], None);
         for (name, from_index) in [("files", false), ("index", true)] {
             let backend = fake::MarksBackend::with(&[]);
-            let items = (0..n).map(|i| in_index(&format!("f{i:04}.jpg"), Some("Red"), &["Work"], false)).collect();
+            let items = (0..n)
+                .map(|i| in_index(&format!("f{i:04}.jpg"), Some("Red"), &["Work"], false))
+                .collect();
             if from_index {
                 backend.indexed(items);
             }
@@ -1824,9 +1888,16 @@ mod tests {
             }
             let held = facts.read_with(cx, |f, _| f.has_all(&dir));
             let all: std::collections::HashMap<_, _> = facts.read_with(cx, |f, _| {
-                list.iter().filter_map(|e| Some((e.path.clone(), f.marks_of(&dir, &e.path)?.clone()))).collect()
+                list.iter()
+                    .filter_map(|e| Some((e.path.clone(), f.marks_of(&dir, &e.path)?.clone())))
+                    .collect()
             });
-            println!("{name}: has_all={held}, {} rows' marks in {:?}, files read: {}", all.len(), start.elapsed(), backend.paths_read());
+            println!(
+                "{name}: has_all={held}, {} rows' marks in {:?}, files read: {}",
+                all.len(),
+                start.elapsed(),
+                backend.paths_read()
+            );
         }
     }
 }

@@ -110,35 +110,31 @@ pub fn glint_ring(name: &'static str, turn: u64, radius: Pixels, cx: &App) -> An
     div()
         .absolute()
         .inset_0()
-        .with_animation(
-            (name, turn as usize),
-            Animation::new(RING_TURN),
-            move |layer, delta| {
-                let angle = ring_angle(delta);
-                let opacity = ring_opacity(delta);
-                layer.child(
-                    canvas(
-                        |_, _, _| (),
-                        move |bounds: Bounds<Pixels>, _, window, _| {
-                            if opacity <= 0. {
-                                return;
-                            }
-                            let Some(path) = ring_path(bounds, radius) else {
-                                return;
-                            };
-                            // The opacity goes into the colors, so the path alone carries it.
-                            let paint = linear_gradient(
-                                angle,
-                                linear_color_stop(from.opacity(opacity), 0.),
-                                linear_color_stop(to.opacity(0.), 1.),
-                            );
-                            window.paint_path(path, paint);
-                        },
-                    )
-                    .size_full(),
+        .with_animation((name, turn as usize), Animation::new(RING_TURN), move |layer, delta| {
+            let angle = ring_angle(delta);
+            let opacity = ring_opacity(delta);
+            layer.child(
+                canvas(
+                    |_, _, _| (),
+                    move |bounds: Bounds<Pixels>, _, window, _| {
+                        if opacity <= 0. {
+                            return;
+                        }
+                        let Some(path) = ring_path(bounds, radius) else {
+                            return;
+                        };
+                        // The opacity goes into the colors, so the path alone carries it.
+                        let paint = linear_gradient(
+                            angle,
+                            linear_color_stop(from.opacity(opacity), 0.),
+                            linear_color_stop(to.opacity(0.), 1.),
+                        );
+                        window.paint_path(path, paint);
+                    },
                 )
-            },
-        )
+                .size_full(),
+            )
+        })
         .into_any_element()
 }
 
@@ -151,7 +147,10 @@ fn ring_path(bounds: Bounds<Pixels>, radius: Pixels) -> Option<Path<Pixels>> {
     }
     let (left, top) = (f32::from(bounds.origin.x) + inset, f32::from(bounds.origin.y) + inset);
     let (right, bottom) = (left + width - 2. * inset, top + height - 2. * inset);
-    let r = f32::from(radius).max(0.).min((right - left) / 2.).min((bottom - top) / 2.);
+    let r = f32::from(radius)
+        .max(0.)
+        .min((right - left) / 2.)
+        .min((bottom - top) / 2.);
     // A quarter circle as a cubic curve: its control points are this far along each side.
     let k = r * 0.5523;
     let at = |x: f32, y: f32| point(px(x), px(y));
@@ -160,7 +159,11 @@ fn ring_path(bounds: Bounds<Pixels>, radius: Pixels) -> Option<Path<Pixels>> {
     path.line_to(at(right - r, top));
     path.cubic_bezier_to(at(right, top + r), at(right - r + k, top), at(right, top + r - k));
     path.line_to(at(right, bottom - r));
-    path.cubic_bezier_to(at(right - r, bottom), at(right, bottom - r + k), at(right - r + k, bottom));
+    path.cubic_bezier_to(
+        at(right - r, bottom),
+        at(right, bottom - r + k),
+        at(right - r + k, bottom),
+    );
     path.line_to(at(left + r, bottom));
     path.cubic_bezier_to(at(left, bottom - r), at(left + r - k, bottom), at(left, bottom - r + k));
     path.line_to(at(left, top + r));
@@ -181,19 +184,15 @@ pub fn ring_opacity(delta: f32) -> f32 {
 
 /// `delta` kept to 0..=1 (a number that isn't one is the start).
 fn unit(delta: f32) -> f32 {
-    if delta.is_nan() {
-        0.
-    } else {
-        delta.clamp(0., 1.)
-    }
+    if delta.is_nan() { 0. } else { delta.clamp(0., 1.) }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::testing;
-    use gpui_kit::test::TestWindowExt as _;
     use gpui_kit::TestAppContext;
+    use gpui_kit::test::TestWindowExt as _;
 
     #[test]
     fn a_roll_starts_at_from_ends_at_to_and_is_linear_between() {
@@ -291,7 +290,13 @@ mod tests {
     fn draws_twice(cx: &mut TestAppContext, reduce_motion: bool) {
         let _guard = testing::lock();
         cx.update(testing::init);
-        let (mut visual, _frame) = testing::open_window(cx, |_, cx| cx.new(|_| Frame { from: 0, to: 40, turn: 1 }));
+        let (mut visual, _frame) = testing::open_window(cx, |_, cx| {
+            cx.new(|_| Frame {
+                from: 0,
+                to: 40,
+                turn: 1,
+            })
+        });
         visual.update(|_, cx| cx.set_reduce_motion(reduce_motion));
         visual.update(|window, _| window.refresh());
         visual.update(|window, cx| window.render_frame(cx));

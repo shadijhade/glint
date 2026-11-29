@@ -105,13 +105,15 @@ fn percent_decode(input: &str) -> String {
     let mut out = Vec::with_capacity(bytes.len());
     let mut i = 0usize;
     while let Some(&b) = bytes.get(i) {
-        if b == b'%' && i + 2 < bytes.len()
+        if b == b'%'
+            && i + 2 < bytes.len()
             && let Ok(hex) = std::str::from_utf8(&bytes[i + 1..i + 3])
-                && let Ok(v) = u8::from_str_radix(hex, 16) {
-                    out.push(v);
-                    i += 3;
-                    continue;
-                }
+            && let Ok(v) = u8::from_str_radix(hex, 16)
+        {
+            out.push(v);
+            i += 3;
+            continue;
+        }
         out.push(if b == b'+' { b' ' } else { b });
         i += 1;
     }
@@ -170,18 +172,18 @@ pub(crate) use win::claim_protocol as claim_protocol_in;
 
 #[cfg(windows)]
 pub(crate) mod win {
-    use super::{format_uri, Permalink};
+    use super::{Permalink, format_uri};
     use std::path::Path;
-    use windows::core::{GUID, PCWSTR};
     use windows::Win32::Foundation::{CloseHandle, HANDLE};
     use windows::Win32::Storage::FileSystem::{
-        CreateFileW, FileIdType, GetDriveTypeW, GetFileInformationByHandle, GetFinalPathNameByHandleW,
-        GetLogicalDrives, GetVolumeInformationW, ObjectIdType, OpenFileById, BY_HANDLE_FILE_INFORMATION,
-        FILE_FLAGS_AND_ATTRIBUTES, FILE_FLAG_BACKUP_SEMANTICS, FILE_ID_DESCRIPTOR, FILE_ID_DESCRIPTOR_0,
-        FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE, OPEN_EXISTING, VOLUME_NAME_DOS,
+        BY_HANDLE_FILE_INFORMATION, CreateFileW, FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAGS_AND_ATTRIBUTES,
+        FILE_ID_DESCRIPTOR, FILE_ID_DESCRIPTOR_0, FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE, FileIdType,
+        GetDriveTypeW, GetFileInformationByHandle, GetFinalPathNameByHandleW, GetLogicalDrives, GetVolumeInformationW,
+        OPEN_EXISTING, ObjectIdType, OpenFileById, VOLUME_NAME_DOS,
     };
-    use windows::Win32::System::Ioctl::FSCTL_GET_OBJECT_ID;
     use windows::Win32::System::IO::DeviceIoControl;
+    use windows::Win32::System::Ioctl::FSCTL_GET_OBJECT_ID;
+    use windows::core::{GUID, PCWSTR};
 
     struct OwnedHandle(HANDLE);
     impl Drop for OwnedHandle {
@@ -358,41 +360,45 @@ pub(crate) mod win {
 
     pub(super) fn resolve_permalink(link: &Permalink) -> Result<String, String> {
         if let Some(root) = find_volume_root_by_serial(link.volume_serial)
-            && let Ok(root_handle) = open_metadata_handle(&root) {
-                let desc = FILE_ID_DESCRIPTOR {
+            && let Ok(root_handle) = open_metadata_handle(&root)
+        {
+            let desc = FILE_ID_DESCRIPTOR {
+                dwSize: size_of::<FILE_ID_DESCRIPTOR>() as u32,
+                Type: FileIdType,
+                Anonymous: FILE_ID_DESCRIPTOR_0 {
+                    FileId: link.frn as i64,
+                },
+            };
+            if let Some(found) = open_by_descriptor(root_handle.0, &desc)
+                && let Some(path) = final_path(found.0)
+            {
+                return Ok(path);
+            }
+            if let Some(oid) = link.object_id {
+                let guid = GUID::from_values(
+                    u32::from_le_bytes(oid[0..4].try_into().unwrap_or_default()),
+                    u16::from_le_bytes(oid[4..6].try_into().unwrap_or_default()),
+                    u16::from_le_bytes(oid[6..8].try_into().unwrap_or_default()),
+                    oid[8..16].try_into().unwrap_or_default(),
+                );
+                let oid_desc = FILE_ID_DESCRIPTOR {
                     dwSize: size_of::<FILE_ID_DESCRIPTOR>() as u32,
-                    Type: FileIdType,
-                    Anonymous: FILE_ID_DESCRIPTOR_0 {
-                        FileId: link.frn as i64,
-                    },
+                    Type: ObjectIdType,
+                    Anonymous: FILE_ID_DESCRIPTOR_0 { ObjectId: guid },
                 };
-                if let Some(found) = open_by_descriptor(root_handle.0, &desc)
-                    && let Some(path) = final_path(found.0) {
-                        return Ok(path);
-                    }
-                if let Some(oid) = link.object_id {
-                    let guid = GUID::from_values(
-                        u32::from_le_bytes(oid[0..4].try_into().unwrap_or_default()),
-                        u16::from_le_bytes(oid[4..6].try_into().unwrap_or_default()),
-                        u16::from_le_bytes(oid[6..8].try_into().unwrap_or_default()),
-                        oid[8..16].try_into().unwrap_or_default(),
-                    );
-                    let oid_desc = FILE_ID_DESCRIPTOR {
-                        dwSize: size_of::<FILE_ID_DESCRIPTOR>() as u32,
-                        Type: ObjectIdType,
-                        Anonymous: FILE_ID_DESCRIPTOR_0 { ObjectId: guid },
-                    };
-                    if let Some(found) = open_by_descriptor(root_handle.0, &oid_desc)
-                        && let Some(path) = final_path(found.0) {
-                            return Ok(path);
-                        }
+                if let Some(found) = open_by_descriptor(root_handle.0, &oid_desc)
+                    && let Some(path) = final_path(found.0)
+                {
+                    return Ok(path);
                 }
             }
+        }
 
         if let Ok(Some(indexed)) = shadui_index::client::resolve_id(link.volume_serial, link.frn)
-            && usable(&indexed) {
-                return Ok(indexed);
-            }
+            && usable(&indexed)
+        {
+            return Ok(indexed);
+        }
 
         if usable(&link.hint) {
             return Ok(link.hint.clone());
@@ -424,7 +430,10 @@ pub(crate) mod win {
             }
             None => {
                 // The program is the command's first quoted part.
-                let program = current.as_deref().and_then(|c| c.strip_prefix('"')).and_then(|c| c.split('"').next());
+                let program = current
+                    .as_deref()
+                    .and_then(|c| c.strip_prefix('"'))
+                    .and_then(|c| c.split('"').next());
                 if program.is_some_and(|exe| !Path::new(exe).exists()) {
                     reg::delete_tree(&key)?;
                 }
@@ -486,12 +495,18 @@ mod tests {
         let installed = std::env::current_exe().unwrap();
 
         win::claim_protocol(&classes, None).unwrap();
-        assert!(!reg::exists(&format!(r"{classes}\glint")), "a dev build doesn't take the links");
+        assert!(
+            !reg::exists(&format!(r"{classes}\glint")),
+            "a dev build doesn't take the links"
+        );
 
         win::claim_protocol(&classes, Some(&installed)).unwrap();
         let want = format!("\"{}\" \"%1\"", installed.display());
         assert_eq!(reg::get_string(&command, "").as_deref(), Some(want.as_str()));
-        assert_eq!(reg::get_string(&format!(r"{classes}\glint"), "URL Protocol").as_deref(), Some(""));
+        assert_eq!(
+            reg::get_string(&format!(r"{classes}\glint"), "URL Protocol").as_deref(),
+            Some("")
+        );
 
         // Another copy's handler stays while its program is there.
         win::claim_protocol(&classes, None).unwrap();

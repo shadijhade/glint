@@ -6,9 +6,9 @@
 
 use super::engine::{Kind, Opened};
 use super::mf;
-use super::scrub::{frames_of, Frames};
+use super::scrub::{Frames, frames_of};
 use crate::components::preview::picture::sniff;
-use crate::components::preview::sources::{sources, Ask, Fut};
+use crate::components::preview::sources::{Ask, Fut, sources};
 use crate::core_bridge;
 use gpui_kit::{App, Global, Image, RenderImage};
 use std::rc::Rc;

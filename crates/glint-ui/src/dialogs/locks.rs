@@ -778,8 +778,8 @@ mod tests {
     use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
     use gpui_kit::{TestAppContext, VisualTestContext};
     use std::cell::RefCell;
-    use std::sync::atomic::{AtomicUsize, Ordering};
     use std::sync::Mutex;
+    use std::sync::atomic::{AtomicUsize, Ordering};
     use std::time::Duration;
 
     fn proc(pid: u32, name: &str, kind: &str) -> LockingProcess {
@@ -957,7 +957,13 @@ mod tests {
         visual.run_until_parked();
         // Asked, not done.
         assert!(stopped.lock().unwrap().is_empty());
-        assert_eq!(role_of(&mut visual, "End locking process. End “WINWORD” (PID 10) to release its file handles? Unsaved work in that process may be lost."), Some(Role::Alert));
+        assert_eq!(
+            role_of(
+                &mut visual,
+                "End locking process. End “WINWORD” (PID 10) to release its file handles? Unsaved work in that process may be lost."
+            ),
+            Some(Role::Alert)
+        );
 
         // Cancel leaves everything as it was.
         visual.update(|window, cx| {
@@ -965,7 +971,10 @@ mod tests {
             window.click("locks-ask-no", cx);
         });
         visual.run_until_parked();
-        assert!(!has(&mut visual, "End locking process. End “WINWORD” (PID 10) to release its file handles? Unsaved work in that process may be lost."));
+        assert!(!has(
+            &mut visual,
+            "End locking process. End “WINWORD” (PID 10) to release its file handles? Unsaved work in that process may be lost."
+        ));
         assert!(stopped.lock().unwrap().is_empty());
 
         visual.update(|window, cx| {

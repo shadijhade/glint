@@ -2,11 +2,11 @@
 //! any language), downloaded the first time Subtitles are made and checked against its pinned SHA-256. (Speech
 //! search used the same two until 0.12; the model stays where it put it.)
 
+use crate::host::State;
+use crate::host::ipc::Channel;
 use crate::tools::{self, Installs, Progress};
 use std::fs;
 use std::path::{Path, PathBuf};
-use crate::host::ipc::Channel;
-use crate::host::State;
 
 const MODEL: &str = "whisper-base";
 const MODEL_FILE: &str = "ggml-base-q5_1.bin";
@@ -55,9 +55,19 @@ async fn fetch_model(dir: &Path, url: &str, progress: &Channel<Progress>, instal
     fs::create_dir_all(&fresh).map_err(|e| e.to_string())?;
     let id = "whisper-model";
     let stop = installs.begin(id);
-    let result = match tools::fetch(url, MODEL_SHA256, &format!("{id}-{MODEL_FILE}"), "Whisper's model", &stop, progress).await {
+    let result = match tools::fetch(
+        url,
+        MODEL_SHA256,
+        &format!("{id}-{MODEL_FILE}"),
+        "Whisper's model",
+        &stop,
+        progress,
+    )
+    .await
+    {
         Ok(file) => {
-            let moved = fs::rename(&file, fresh.join(MODEL_FILE)).or_else(|_| fs::copy(&file, fresh.join(MODEL_FILE)).map(drop));
+            let moved = fs::rename(&file, fresh.join(MODEL_FILE))
+                .or_else(|_| fs::copy(&file, fresh.join(MODEL_FILE)).map(drop));
             let _ = fs::remove_file(&file);
             moved.map_err(|e| e.to_string())
         }

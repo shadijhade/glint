@@ -3,8 +3,8 @@
 //! Windows here, once, so the path shown is exactly where an entry would be extracted to.
 
 use crate::fsx::natural_key;
-use std::collections::hash_map::Entry;
 use std::collections::HashMap;
+use std::collections::hash_map::Entry;
 
 /// The archive's top folder.
 pub const ROOT: u32 = 0;
@@ -53,8 +53,6 @@ pub struct Node {
     pub children: Vec<u32>,
 }
 
-
-
 #[derive(Debug)]
 pub struct Tree {
     pub nodes: Vec<Node>,
@@ -71,7 +69,11 @@ const DEVICES: [&str; 4] = ["CON", "PRN", "AUX", "NUL"];
 /// Windows allows are cut.
 pub fn clean_name(raw: &str) -> Option<String> {
     let bad = |c: char| c < ' ' || matches!(c, '<' | '>' | ':' | '"' | '|' | '?' | '*');
-    let mut name: String = if raw.contains(bad) { raw.chars().map(|c| if bad(c) { '_' } else { c }).collect() } else { raw.to_string() };
+    let mut name: String = if raw.contains(bad) {
+        raw.chars().map(|c| if bad(c) { '_' } else { c }).collect()
+    } else {
+        raw.to_string()
+    };
     let kept = name.trim_end_matches(['.', ' ']).len();
     name.truncate(kept);
     if name.is_empty() {
@@ -81,7 +83,10 @@ pub fn clean_name(raw: &str) -> Option<String> {
     let stem = name.split('.').next().unwrap_or("").trim_end();
     if (3..=5).contains(&stem.len()) {
         let stem = stem.to_ascii_uppercase();
-        let numbered = |prefix: &str| stem.strip_prefix(prefix).is_some_and(|n| matches!(n, "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "¹" | "²" | "³"));
+        let numbered = |prefix: &str| {
+            stem.strip_prefix(prefix)
+                .is_some_and(|n| matches!(n, "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "¹" | "²" | "³"))
+        };
         if DEVICES.contains(&stem.as_str()) || numbered("COM") || numbered("LPT") {
             name.insert(0, '_');
         }
@@ -108,7 +113,12 @@ pub fn clean_path(path: &str) -> Vec<String> {
 }
 
 fn fold(name: &str) -> Box<str> {
-    if name.is_ascii() { name.to_ascii_lowercase() } else { name.to_lowercase() }.into_boxed_str()
+    if name.is_ascii() {
+        name.to_ascii_lowercase()
+    } else {
+        name.to_lowercase()
+    }
+    .into_boxed_str()
 }
 
 impl Tree {
@@ -117,7 +127,16 @@ impl Tree {
     /// replaces an earlier one, as extracting them in order would, and a folder wins over a file.
     pub fn build(items: &[Item]) -> Tree {
         let mut tree = Tree {
-            nodes: vec![Node { name: "".into(), parent: ROOT, item: NO_ITEM, dir: true, size: 0, modified: 0, attrs: IN_ARCHIVE, children: Vec::new() }],
+            nodes: vec![Node {
+                name: "".into(),
+                parent: ROOT,
+                item: NO_ITEM,
+                dir: true,
+                size: 0,
+                modified: 0,
+                attrs: IN_ARCHIVE,
+                children: Vec::new(),
+            }],
             index: HashMap::with_capacity(items.len() + items.len() / 8),
         };
         // The folder each folder path (as the archive writes it) leads to, and the last one: archives
@@ -147,7 +166,9 @@ impl Tree {
                 // A name that names nothing ("a/.."): the path without it, as `clean_path` reads it.
                 _ => {
                     let parts = clean_path(&item.path);
-                    let Some((last, folders)) = parts.split_last() else { continue };
+                    let Some((last, folders)) = parts.split_last() else {
+                        continue;
+                    };
                     let mut parent = ROOT;
                     for folder in folders {
                         parent = tree.folder(parent, folder);
@@ -168,7 +189,16 @@ impl Tree {
                 seen.insert(path, node);
                 continue;
             }
-            let file = Node { name: last.clone().into_boxed_str(), parent, item: i as u32, dir: false, size: item.size, modified: item.modified, attrs, children: Vec::new() };
+            let file = Node {
+                name: last.clone().into_boxed_str(),
+                parent,
+                item: i as u32,
+                dir: false,
+                size: item.size,
+                modified: item.modified,
+                attrs,
+                children: Vec::new(),
+            };
             let Tree { nodes, index } = &mut tree;
             match index.entry((parent, fold(last))) {
                 Entry::Occupied(existing) if nodes[*existing.get() as usize].dir => {}
@@ -191,12 +221,30 @@ impl Tree {
         if let Some(&node) = self.index.get(&(parent, fold(name))) {
             let n = &mut self.nodes[node as usize];
             if !n.dir {
-                *n = Node { name: n.name.clone(), parent, item: NO_ITEM, dir: true, size: 0, modified: 0, attrs: IN_ARCHIVE, children: Vec::new() };
+                *n = Node {
+                    name: n.name.clone(),
+                    parent,
+                    item: NO_ITEM,
+                    dir: true,
+                    size: 0,
+                    modified: 0,
+                    attrs: IN_ARCHIVE,
+                    children: Vec::new(),
+                };
             }
             return node;
         }
         let node = self.nodes.len() as u32;
-        self.nodes.push(Node { name: name.into(), parent, item: NO_ITEM, dir: true, size: 0, modified: 0, attrs: IN_ARCHIVE, children: Vec::new() });
+        self.nodes.push(Node {
+            name: name.into(),
+            parent,
+            item: NO_ITEM,
+            dir: true,
+            size: 0,
+            modified: 0,
+            attrs: IN_ARCHIVE,
+            children: Vec::new(),
+        });
         self.nodes[parent as usize].children.push(node);
         self.index.insert((parent, fold(name)), node);
         node
@@ -206,7 +254,11 @@ impl Tree {
     /// its folder, so one pass from the end adds everything up.
     fn total_up(&mut self) {
         for i in (1..self.nodes.len()).rev() {
-            let (size, modified, parent) = (self.nodes[i].size, self.nodes[i].modified, self.nodes[i].parent as usize);
+            let (size, modified, parent) = (
+                self.nodes[i].size,
+                self.nodes[i].modified,
+                self.nodes[i].parent as usize,
+            );
             let folder = &mut self.nodes[parent];
             folder.size += size;
             if folder.item == NO_ITEM {
@@ -217,7 +269,17 @@ impl Tree {
 
     /// Folders first, then names in natural order, as folders on disk are listed (`fsx::sort_entries`).
     fn sort(&mut self) {
-        let keys: Vec<Vec<u8>> = self.nodes.iter().map(|n| if n.name.is_ascii() { natural_key(&n.name) } else { natural_key(&n.name.to_lowercase()) }).collect();
+        let keys: Vec<Vec<u8>> = self
+            .nodes
+            .iter()
+            .map(|n| {
+                if n.name.is_ascii() {
+                    natural_key(&n.name)
+                } else {
+                    natural_key(&n.name.to_lowercase())
+                }
+            })
+            .collect();
         for i in 0..self.nodes.len() {
             if self.nodes[i].children.len() < 2 {
                 continue;
@@ -226,7 +288,10 @@ impl Tree {
             let nodes = &self.nodes;
             children.sort_unstable_by(|&a, &b| {
                 let (na, nb) = (&nodes[a as usize], &nodes[b as usize]);
-                nb.dir.cmp(&na.dir).then_with(|| keys[a as usize].cmp(&keys[b as usize])).then_with(|| na.name.cmp(&nb.name))
+                nb.dir
+                    .cmp(&na.dir)
+                    .then_with(|| keys[a as usize].cmp(&keys[b as usize]))
+                    .then_with(|| na.name.cmp(&nb.name))
             });
             self.nodes[i].children = children;
         }
@@ -293,11 +358,21 @@ mod tests {
     use super::*;
 
     fn item(path: &str, size: u64, modified: i64) -> Item {
-        Item { path: path.into(), dir: path.ends_with('/'), size, modified, attrs: 0 }
+        Item {
+            path: path.into(),
+            dir: path.ends_with('/'),
+            size,
+            modified,
+            attrs: 0,
+        }
     }
 
     fn names(tree: &Tree, node: u32) -> Vec<String> {
-        tree.node(node).children.iter().map(|&c| tree.node(c).name.to_string()).collect()
+        tree.node(node)
+            .children
+            .iter()
+            .map(|&c| tree.node(c).name.to_string())
+            .collect()
     }
 
     #[test]
@@ -315,7 +390,10 @@ mod tests {
         assert_eq!(clean_name(".."), None);
         assert_eq!(clean_name("."), None);
         assert_eq!(clean_name(""), None);
-        assert_eq!(clean_name("😀".repeat(200).as_str()).unwrap().encode_utf16().count(), 254);
+        assert_eq!(
+            clean_name("😀".repeat(200).as_str()).unwrap().encode_utf16().count(),
+            254
+        );
     }
 
     #[test]
@@ -344,9 +422,19 @@ mod tests {
         let docs = tree.child(ROOT, "DOCS").unwrap();
         assert_eq!(names(&tree, docs), ["sub", "a9.txt", "a10.txt", "b.txt"]);
         // A folder with an entry keeps its own date; implied ones have their newest item's.
-        assert_eq!((tree.node(docs).size, tree.node(docs).modified, tree.node(docs).item), (1060, 5, 0));
+        assert_eq!(
+            (tree.node(docs).size, tree.node(docs).modified, tree.node(docs).item),
+            (1060, 5, 0)
+        );
         let photos = tree.child(ROOT, "photos").unwrap();
-        assert_eq!((tree.node(photos).size, tree.node(photos).modified, tree.node(photos).item), (100, 50, NO_ITEM));
+        assert_eq!(
+            (
+                tree.node(photos).size,
+                tree.node(photos).modified,
+                tree.node(photos).item
+            ),
+            (100, 50, NO_ITEM)
+        );
         assert_eq!(tree.node(ROOT).size, 1161);
         let summer = tree.child(tree.child(photos, "2024").unwrap(), "summer").unwrap();
         let x = tree.child(summer, "x.jpg").unwrap();
@@ -359,7 +447,14 @@ mod tests {
 
     #[test]
     fn later_files_replace_earlier_ones_and_folders_win() {
-        let items = [item("a.txt", 1, 0), item("A.TXT", 2, 0), item("b", 3, 0), item("b/c.txt", 4, 0), item("d/", 0, 0), item("d", 5, 0)];
+        let items = [
+            item("a.txt", 1, 0),
+            item("A.TXT", 2, 0),
+            item("b", 3, 0),
+            item("b/c.txt", 4, 0),
+            item("d/", 0, 0),
+            item("d", 5, 0),
+        ];
         let tree = Tree::build(&items);
         assert_eq!(names(&tree, ROOT), ["b", "d", "A.TXT"]);
         let a = tree.child(ROOT, "a.txt").unwrap();
@@ -373,7 +468,13 @@ mod tests {
 
     #[test]
     fn keeps_only_harmless_attributes() {
-        let items = [Item { path: "x".into(), dir: false, size: 1, modified: 0, attrs: 0x2 | 0x400 | 0x1000 | ENCRYPTED }];
+        let items = [Item {
+            path: "x".into(),
+            dir: false,
+            size: 1,
+            modified: 0,
+            attrs: 0x2 | 0x400 | 0x1000 | ENCRYPTED,
+        }];
         let tree = Tree::build(&items);
         assert_eq!(tree.node(1).attrs, IN_ARCHIVE | 0x2 | ENCRYPTED);
     }

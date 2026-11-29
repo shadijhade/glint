@@ -13,15 +13,17 @@
 //! (the search bar is their head). It emits nothing: it reads the explorer and sets the tab's filter itself.
 
 use crate::components::row_facts::{self, RowFacts};
-use crate::components::status_bar::summary::{chip_active, chip_title, items, spectrum_of_shown, Category, FOLDERS, SAMPLE};
-use crate::components::tab_strip::{glyph_of, name_of, Glyph};
+use crate::components::status_bar::summary::{
+    Category, FOLDERS, SAMPLE, chip_active, chip_title, items, spectrum_of_shown,
+};
+use crate::components::tab_strip::{Glyph, glyph_of, name_of};
 use crate::dialogs::tags::{self, TagsChanged};
 use crate::explorer::{self, Explorer, Tab, TabId};
 use crate::kit::prelude::*;
 use crate::{t, theme};
 use glint_core::marks::MarkedIn;
 use glint_model::format::{format_count, format_size, plural};
-use glint_model::marks::{shown, Label, Marks};
+use glint_model::marks::{Label, Marks, shown};
 use lenses::{Lens, Looked, Places};
 use std::cell::Cell;
 use std::collections::{HashMap, HashSet};
@@ -240,9 +242,23 @@ impl Probes {
     pub fn core() -> Self {
         use glint_core::marks;
         Probes {
-            marks_in: Arc::new(|folder| Box::pin(async move { crate::core_bridge::run(marks::marks_in(folder)).await.and_then(|r| r) })),
-            beside: Arc::new(|folder| Box::pin(async move { crate::core_bridge::run(marks::marks_beside(folder)).await.and_then(|r| r) })),
-            move_in: Arc::new(|folder| Box::pin(async move { crate::core_bridge::run(marks::marks_move_in(folder)).await.and_then(|r| r) })),
+            marks_in: Arc::new(|folder| {
+                Box::pin(async move { crate::core_bridge::run(marks::marks_in(folder)).await.and_then(|r| r) })
+            }),
+            beside: Arc::new(|folder| {
+                Box::pin(async move {
+                    crate::core_bridge::run(marks::marks_beside(folder))
+                        .await
+                        .and_then(|r| r)
+                })
+            }),
+            move_in: Arc::new(|folder| {
+                Box::pin(async move {
+                    crate::core_bridge::run(marks::marks_move_in(folder))
+                        .await
+                        .and_then(|r| r)
+                })
+            }),
             places: Arc::new(|files| glint_core::gallery::probe::geo_count(&files)),
             history: Arc::new(|folder| glint_core::lens::has_history(&folder)),
         }
@@ -331,7 +347,9 @@ impl PaneHead {
                     cx.notify();
                 }
             }),
-            cx.subscribe(&hub, |this: &mut Self, _, event: &TagsChanged, cx| this.tags_changed(&event.paths, cx)),
+            cx.subscribe(&hub, |this: &mut Self, _, event: &TagsChanged, cx| {
+                this.tags_changed(&event.paths, cx)
+            }),
         ];
         let probes = Probes::core();
         // A test never reaches the index (or the real disk's streams) unless it says so.
@@ -394,11 +412,19 @@ impl PaneHead {
                     self.index = None;
                 }
                 // The chips are kept while the same place is redrawn, and counted again for a new listing.
-                match self.head.as_ref().filter(|old| old.tab == head.tab && old.path == head.path) {
+                match self
+                    .head
+                    .as_ref()
+                    .filter(|old| old.tab == head.tab && old.path == head.path)
+                {
                     Some(old) => head.labels = old.labels.clone(),
                     None => self.labels_stale = true,
                 }
-                let entries = self.explorer.read(cx).tab(head.tab).and_then(|tab| tab.shared_entries());
+                let entries = self
+                    .explorer
+                    .read(cx)
+                    .tab(head.tab)
+                    .and_then(|tab| tab.shared_entries());
                 let same = match (&entries, &self.counted) {
                     (Some(now), Some(then)) => {
                         then.strong_count() > 0 && std::ptr::addr_eq(std::sync::Weak::as_ptr(then), Arc::as_ptr(now))
@@ -451,14 +477,20 @@ impl PaneHead {
                 let Some(tab) = self.explorer.read(cx).tab(head.tab) else {
                     return Vec::new();
                 };
-                let Some(entries) = tab.shared_entries().filter(|e| e.len() <= MARKS_BY_ROWS && !tab.loading) else {
+                let Some(entries) = tab
+                    .shared_entries()
+                    .filter(|e| e.len() <= MARKS_BY_ROWS && !tab.loading)
+                else {
                     return Vec::new();
                 };
                 let (key, facts) = (tab.view_key(), self.facts.read(cx));
                 if !facts.has_all(&key) {
                     return Vec::new();
                 }
-                label_chips(&self.labels_seen, entries.iter().filter_map(|e| facts.marks_of(&key, &e.path)))
+                label_chips(
+                    &self.labels_seen,
+                    entries.iter().filter_map(|e| facts.marks_of(&key, &e.path)),
+                )
             }
             _ => Vec::new(),
         }
@@ -476,7 +508,10 @@ impl PaneHead {
         let Some(tab) = self.explorer.read(cx).tab(head.tab).filter(|tab| !tab.loading) else {
             return;
         };
-        let (key, Some(entries)) = (tab.view_key(), tab.shared_entries().filter(|e| e.len() <= MARKS_BY_ROWS)) else {
+        let (key, Some(entries)) = (
+            tab.view_key(),
+            tab.shared_entries().filter(|e| e.len() <= MARKS_BY_ROWS),
+        ) else {
             return;
         };
         self.facts.update(cx, |facts, cx| facts.ask_all(&key, &entries, cx));
@@ -673,15 +708,17 @@ impl PaneHead {
     /// The panels' models change what is lit: follow each once it exists.
     fn follow_panels(&mut self, cx: &mut Context<Self>) {
         if self.followed & 1 == 0
-            && let Some(model) = crate::components::photo_map::try_shared(cx) {
-                self._subscriptions.push(cx.observe(&model, |_, _, cx| cx.notify()));
-                self.followed |= 1;
-            }
+            && let Some(model) = crate::components::photo_map::try_shared(cx)
+        {
+            self._subscriptions.push(cx.observe(&model, |_, _, cx| cx.notify()));
+            self.followed |= 1;
+        }
         if self.followed & 2 == 0
-            && let Some(model) = crate::components::time_machine::try_shared(cx) {
-                self._subscriptions.push(cx.observe(&model, |_, _, cx| cx.notify()));
-                self.followed |= 2;
-            }
+            && let Some(model) = crate::components::time_machine::try_shared(cx)
+        {
+            self._subscriptions.push(cx.observe(&model, |_, _, cx| cx.notify()));
+            self.followed |= 2;
+        }
         if self.followed & 4 == 0 {
             let model = crate::components::color_wheel::shared(cx);
             self._subscriptions.push(cx.observe(&model, |_, _, cx| cx.notify()));
@@ -764,7 +801,14 @@ impl PaneHead {
     }
 
     /// A label's chip: its color is its dot's alone; lit (the box holds its filter) is the kit's own state.
-    fn label_chip(&self, i: usize, head: &Head, label: &LabelChip, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
+    fn label_chip(
+        &self,
+        i: usize,
+        head: &Head,
+        label: &LabelChip,
+        t: &theme::Tokens,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let query = label_query(&label.name);
         let lit = head.filter.trim() == query;
         let said = t!(
@@ -1058,11 +1102,7 @@ impl Render for PaneHead {
                     .with_animation(("pane-head-in", self.arrivals), arriving.clone(), move |row, delta| {
                         let away = px(12. * (1. - delta));
                         let row = row.opacity(0.35 + 0.65 * delta);
-                        if rtl {
-                            row.right(away)
-                        } else {
-                            row.left(away)
-                        }
+                        if rtl { row.right(away) } else { row.left(away) }
                     })
                     .into_any_element(),
                 band.with_animation(("pane-head-band", self.arrivals), arriving, |band, delta| {
@@ -1072,30 +1112,46 @@ impl Render for PaneHead {
             )
         };
         // Under the chips, when marks are kept beside the files on a drive that could keep them in them.
-        let beside = self.beside.get(&head.path).copied().filter(|&n| n > 0 && head.real).map(|n| {
-            row_start()
-                .id("pane-head-beside")
-                .test_support()
-                .items_center()
-                .gap(space(2.))
-                .text_size(theme::size::XS)
-                .text_color(t.muted_foreground)
-                // One mark is, two marks are: the verb and the button follow the count.
-                .child(if n == 1 {
-                    t!("1 mark here is beside its file")
-                } else {
-                    t!("{n} here are beside the files", n = plural(usize::try_from(n).unwrap_or(usize::MAX), "mark"))
-                })
-                .child(
-                    Button::new(("pane-head-move-in", self.pane))
-                        .ghost()
-                        .compact()
-                        .label(if n == 1 { t!("Move it into the file") } else { t!("Move them into the files") })
-                        .accessibility_label(if n == 1 { t!("Move it into the file") } else { t!("Move them into the files") })
-                        .disabled(self.moving)
-                        .on_click(cx.listener(|this, _, window, cx| this.move_in(window, cx))),
-                )
-        });
+        let beside = self
+            .beside
+            .get(&head.path)
+            .copied()
+            .filter(|&n| n > 0 && head.real)
+            .map(|n| {
+                row_start()
+                    .id("pane-head-beside")
+                    .test_support()
+                    .items_center()
+                    .gap(space(2.))
+                    .text_size(theme::size::XS)
+                    .text_color(t.muted_foreground)
+                    // One mark is, two marks are: the verb and the button follow the count.
+                    .child(if n == 1 {
+                        t!("1 mark here is beside its file")
+                    } else {
+                        t!(
+                            "{n} here are beside the files",
+                            n = plural(usize::try_from(n).unwrap_or(usize::MAX), "mark")
+                        )
+                    })
+                    .child(
+                        Button::new(("pane-head-move-in", self.pane))
+                            .ghost()
+                            .compact()
+                            .label(if n == 1 {
+                                t!("Move it into the file")
+                            } else {
+                                t!("Move them into the files")
+                            })
+                            .accessibility_label(if n == 1 {
+                                t!("Move it into the file")
+                            } else {
+                                t!("Move them into the files")
+                            })
+                            .disabled(self.moving)
+                            .on_click(cx.listener(|this, _, window, cx| this.move_in(window, cx))),
+                    )
+            });
         col()
             .id(("pane-head", self.pane))
             .role(Role::Group)

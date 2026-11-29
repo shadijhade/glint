@@ -2,15 +2,15 @@
 //! (instant, and kept current), otherwise measured with pdu's engine (the parallel-disk-usage crate) in a
 //! worker copy of Glint: [`worker`].
 
-use crate::fsx::{blocking, ms_since};
 use crate::AppState;
+use crate::fsx::{blocking, ms_since};
+use crate::host::State;
 use serde::{Deserialize, Serialize};
 use std::ffi::OsStr;
 use std::io::Read;
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
 use std::time::Instant;
-use crate::host::State;
 
 pub struct FolderSizes {
     pub path: String,
@@ -43,7 +43,9 @@ struct Output {
 
 /// The worker's whole tree.
 pub(crate) fn parse_tree(json: &str) -> Result<Node, String> {
-    serde_json::from_str::<Output>(json.trim()).map(|o| o.tree).map_err(|e| format!("Unexpected sizes from the worker: {e}"))
+    serde_json::from_str::<Output>(json.trim())
+        .map(|o| o.tree)
+        .map_err(|e| format!("Unexpected sizes from the worker: {e}"))
 }
 
 const WORKER_ARG: &str = "--sizes-worker";
@@ -65,18 +67,32 @@ pub fn worker() -> Option<i32> {
     };
     let tree = measure_tree(paths, max_depth, min_ratio);
     let mut out = std::io::BufWriter::new(std::io::stdout().lock());
-    let written = serde_json::to_writer(&mut out, &Output { unit: "bytes".into(), tree }).map_err(|e| e.to_string());
-    Some(match written.and_then(|_| std::io::Write::flush(&mut out).map_err(|e| e.to_string())) {
-        Ok(()) => 0,
-        Err(_) => 1,
-    })
+    let written = serde_json::to_writer(
+        &mut out,
+        &Output {
+            unit: "bytes".into(),
+            tree,
+        },
+    )
+    .map_err(|e| e.to_string());
+    Some(
+        match written.and_then(|_| std::io::Write::flush(&mut out).map_err(|e| e.to_string())) {
+            Ok(()) => 0,
+            Err(_) => 1,
+        },
+    )
 }
 
 /// The worker's command line after `--sizes-worker`: pdu's `--max-depth` (a whole number, 1 or more) and
 /// `--min-ratio` (0 to under 1), then `--` and the paths.
 fn worker_args(mut args: impl Iterator<Item = std::ffi::OsString>) -> Option<(u64, f32, Vec<PathBuf>)> {
     let max_depth = args.next()?.to_str()?.parse::<u64>().ok().filter(|&d| d >= 1)?;
-    let min_ratio = args.next()?.to_str()?.parse::<f32>().ok().filter(|r| (0.0..1.0).contains(r))?;
+    let min_ratio = args
+        .next()?
+        .to_str()?
+        .parse::<f32>()
+        .ok()
+        .filter(|r| (0.0..1.0).contains(r))?;
     if args.next().as_deref() != Some(OsStr::new("--")) {
         return None;
     }
@@ -102,7 +118,17 @@ fn measure_tree(paths: Vec<PathBuf>, max_depth: u64, min_ratio: f32) -> Node {
     let reporter = ErrorOnlyReporter::new(ErrorReport::SILENT);
     let mut trees: Vec<DataTree<OsStringDisplay, Bytes>> = paths
         .into_iter()
-        .map(|root| FsTreeBuilder { reporter: &reporter, root, size_getter: GetApparentSize, hardlinks_recorder: &HardlinkIgnorant, device_boundary: DeviceBoundary::Cross, max_depth }.into())
+        .map(|root| {
+            FsTreeBuilder {
+                reporter: &reporter,
+                root,
+                size_getter: GetApparentSize,
+                hardlinks_recorder: &HardlinkIgnorant,
+                device_boundary: DeviceBoundary::Cross,
+                max_depth,
+            }
+            .into()
+        })
         .collect();
     let several = trees.len() > 1;
     let mut tree = match trees.pop() {
@@ -110,7 +136,8 @@ fn measure_tree(paths: Vec<PathBuf>, max_depth: u64, min_ratio: f32) -> Node {
         last => {
             trees.extend(last);
             // The "(total)" on top is one of the `max_depth` levels, as in pdu's output.
-            DataTree::dir(OsStringDisplay::os_string_from(""), Bytes::default(), trees).into_par_retained(|_, depth| depth + 1 < max_depth)
+            DataTree::dir(OsStringDisplay::os_string_from(""), Bytes::default(), trees)
+                .into_par_retained(|_, depth| depth + 1 < max_depth)
         }
     };
     // pdu's `par_cull_insignificant_data`, which the crate builds only with its command line.
@@ -120,7 +147,11 @@ fn measure_tree(paths: Vec<PathBuf>, max_depth: u64, min_ratio: f32) -> Node {
     }
     tree.par_sort_by(|left, right| left.size().cmp(&right.size()).reverse());
     fn node(tree: &DataTree<OsStringDisplay, Bytes>) -> Node {
-        Node { size: tree.size().into(), name: tree.name().to_string(), children: tree.children().iter().map(node).collect() }
+        Node {
+            size: tree.size().into(),
+            name: tree.name().to_string(),
+            children: tree.children().iter().map(node).collect(),
+        }
     }
     let mut top = node(&tree);
     if several {
@@ -182,7 +213,9 @@ pub(crate) fn measure(path: &str) -> Result<Measured, String> {
     if let Some((total, sizes)) = index_sizes(path) {
         return Ok((total, sizes, "index"));
     }
-    let output = pdu_sizes(path)?.output().map_err(|e| format!("Couldn't start measuring: {e}"))?;
+    let output = pdu_sizes(path)?
+        .output()
+        .map_err(|e| format!("Couldn't start measuring: {e}"))?;
     let (total, sizes) = parse(&String::from_utf8_lossy(&output.stdout))?;
     Ok((total, sizes, "pdu"))
 }
@@ -190,7 +223,12 @@ pub(crate) fn measure(path: &str) -> Result<Measured, String> {
 /// Sizes of every subfolder of `path`. With `index_only`, fails instead of running pdu when the
 /// index can't answer (for sizing every folder as it opens, which only makes sense when it's instant).
 /// Each tab asks in its own `lane`, so sizing a folder in one pane doesn't stop the other's.
-pub async fn folder_sizes(state: State<'_, AppState>, path: String, index_only: Option<bool>, lane: String) -> Result<FolderSizes, String> {
+pub async fn folder_sizes(
+    state: State<'_, AppState>,
+    path: String,
+    index_only: Option<bool>,
+    lane: String,
+) -> Result<FolderSizes, String> {
     let started = Instant::now();
     let slot = state.sizes.slot(&lane);
     let asked = path.clone();
@@ -198,20 +236,34 @@ pub async fn folder_sizes(state: State<'_, AppState>, path: String, index_only: 
     if let Some(found) = blocking(move || Ok(crate::archive::folder_sizes(&asked))).await? {
         slot.kill();
         let (total, sizes, engine) = found?;
-        return Ok(FolderSizes { path, total, sizes, elapsed: ms_since(started), engine });
+        return Ok(FolderSizes {
+            path,
+            total,
+            sizes,
+            elapsed: ms_since(started),
+            engine,
+        });
     }
     let asked = path.clone();
     if let Some((total, sizes)) = blocking(move || Ok(index_sizes(&asked))).await? {
         // A pdu run still going in this tab is for a folder no longer wanted.
         slot.kill();
-        return Ok(FolderSizes { path, total, sizes, elapsed: ms_since(started), engine: "index" });
+        return Ok(FolderSizes {
+            path,
+            total,
+            sizes,
+            elapsed: ms_since(started),
+            engine: "index",
+        });
     }
     if index_only == Some(true) {
         return Err("not indexed".into());
     }
     // Started on a blocking thread too: Windows takes its time to start a program, and the runtime has few threads.
     blocking(move || {
-        let mut child = pdu_sizes(&path)?.spawn().map_err(|e| format!("Couldn't start measuring: {e}"))?;
+        let mut child = pdu_sizes(&path)?
+            .spawn()
+            .map_err(|e| format!("Couldn't start measuring: {e}"))?;
         let mut stdout = child.stdout.take().ok_or("Couldn't read the sizes")?;
         let pid = slot.replace(child);
         let mut json = String::new();
@@ -220,7 +272,13 @@ pub async fn folder_sizes(state: State<'_, AppState>, path: String, index_only: 
             return Err("cancelled".into());
         }
         let (total, sizes) = parse(&json)?;
-        Ok(FolderSizes { path, total, sizes, elapsed: ms_since(started), engine: "pdu" })
+        Ok(FolderSizes {
+            path,
+            total,
+            sizes,
+            elapsed: ms_since(started),
+            engine: "pdu",
+        })
     })
     .await
 }
@@ -269,7 +327,10 @@ mod tests {
         assert_eq!(tree.name, dir.to_string_lossy());
         assert_eq!(tree.size, 3610);
         assert_eq!(sizes_of(&tree), [("big", 3500), ("top.txt", 100), ("small", 10)]);
-        assert!(tree.children.iter().all(|c| c.children.is_empty()), "deeper levels count but aren't listed");
+        assert!(
+            tree.children.iter().all(|c| c.children.is_empty()),
+            "deeper levels count but aren't listed"
+        );
         // Three levels, and what's under a tenth of the whole left out (small\ and top.txt).
         let tree = measure_tree(vec![dir.clone()], 3, 0.1);
         assert_eq!(sizes_of(&tree), [("big", 3500)]);
@@ -299,11 +360,25 @@ mod tests {
     fn what_the_worker_prints_reads_back() {
         let dir = sample("json");
         let tree = measure_tree(vec![dir.clone()], 2, 0.0);
-        let json = serde_json::to_string(&Output { unit: "bytes".into(), tree }).unwrap();
-        assert!(json.starts_with(r#"{"unit":"bytes","tree":{"size":3610,"name":"#), "{json}");
+        let json = serde_json::to_string(&Output {
+            unit: "bytes".into(),
+            tree,
+        })
+        .unwrap();
+        assert!(
+            json.starts_with(r#"{"unit":"bytes","tree":{"size":3610,"name":"#),
+            "{json}"
+        );
         let (total, sizes) = parse(&json).unwrap();
         assert_eq!(total, 3610);
-        assert_eq!(sizes, [("big".to_string(), 3500), ("top.txt".to_string(), 100), ("small".to_string(), 10)]);
+        assert_eq!(
+            sizes,
+            [
+                ("big".to_string(), 3500),
+                ("top.txt".to_string(), 100),
+                ("small".to_string(), 10)
+            ]
+        );
         // A path that isn't there counts as nothing, as pdu's --silent-errors had it.
         let gone = measure_tree(vec![dir.join("gone")], 2, 0.0);
         assert_eq!((gone.size, gone.children.len()), (0, 0));
@@ -313,8 +388,14 @@ mod tests {
     #[test]
     fn the_workers_command_line_is_checked() {
         let args = |list: &[&str]| worker_args(list.iter().map(std::ffi::OsString::from));
-        assert_eq!(args(&["2", "0", "--", r"C:\a", r"C:\b c"]), Some((2, 0.0, vec![PathBuf::from(r"C:\a"), PathBuf::from(r"C:\b c")])));
-        assert_eq!(args(&["4", "0.0001", "--", r"C:\a"]).map(|(d, r, _)| (d, r)), Some((4, 0.0001)));
+        assert_eq!(
+            args(&["2", "0", "--", r"C:\a", r"C:\b c"]),
+            Some((2, 0.0, vec![PathBuf::from(r"C:\a"), PathBuf::from(r"C:\b c")]))
+        );
+        assert_eq!(
+            args(&["4", "0.0001", "--", r"C:\a"]).map(|(d, r, _)| (d, r)),
+            Some((4, 0.0001))
+        );
         assert_eq!(args(&["0", "0", "--", r"C:\a"]), None, "a depth of 0");
         assert_eq!(args(&["2", "1", "--", r"C:\a"]), None, "a ratio of 1");
         assert_eq!(args(&["2", "0", r"C:\a"]), None, "no --");

@@ -4,11 +4,11 @@
 //! on demand via Windows thumbnail extraction when opening the Color Wheel in an uncached folder.
 
 use crate::thumbs::{Outcome, Pixels};
-use glint_model::oklab::{extract_palette_bgra, Oklab, Palette3};
+use glint_model::oklab::{Oklab, Palette3, extract_palette_bgra};
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::{sync_channel, Receiver, SyncSender};
+use std::sync::mpsc::{Receiver, SyncSender, sync_channel};
 use std::sync::{Arc, LazyLock, Mutex, MutexGuard, OnceLock};
 
 const MAGIC: &[u8; 5] = b"GLOK1";
@@ -37,9 +37,10 @@ fn lock_cache() -> MutexGuard<'static, Cache> {
     if !guard.loaded {
         guard.loaded = true;
         if let Some(path) = index_file()
-            && let Ok(bytes) = std::fs::read(path) {
-                guard.entries = decode_binary(&bytes);
-            }
+            && let Ok(bytes) = std::fs::read(path)
+        {
+            guard.entries = decode_binary(&bytes);
+        }
     }
     guard
 }
@@ -162,26 +163,28 @@ fn schedule_save() {
     if SAVING.swap(true, Ordering::SeqCst) {
         return;
     }
-    std::thread::spawn(|| loop {
-        std::thread::sleep(SAVE_DEBOUNCE);
-        SAVE_WANTED.store(false, Ordering::SeqCst);
-        let bytes = {
-            let mut cache = lock_cache();
-            cache.dirty_adds = 0;
-            encode_binary(&cache.entries)
-        };
-        if let Some(file) = index_file() {
-            if let Some(parent) = file.parent() {
-                let _ = std::fs::create_dir_all(parent);
+    std::thread::spawn(|| {
+        loop {
+            std::thread::sleep(SAVE_DEBOUNCE);
+            SAVE_WANTED.store(false, Ordering::SeqCst);
+            let bytes = {
+                let mut cache = lock_cache();
+                cache.dirty_adds = 0;
+                encode_binary(&cache.entries)
+            };
+            if let Some(file) = index_file() {
+                if let Some(parent) = file.parent() {
+                    let _ = std::fs::create_dir_all(parent);
+                }
+                let _ = crate::replace_contents(&file, &bytes);
             }
-            let _ = crate::replace_contents(&file, &bytes);
-        }
-        if !SAVE_WANTED.load(Ordering::SeqCst) {
-            SAVING.store(false, Ordering::SeqCst);
-            if SAVE_WANTED.load(Ordering::SeqCst) && !SAVING.swap(true, Ordering::SeqCst) {
-                continue;
+            if !SAVE_WANTED.load(Ordering::SeqCst) {
+                SAVING.store(false, Ordering::SeqCst);
+                if SAVE_WANTED.load(Ordering::SeqCst) && !SAVING.swap(true, Ordering::SeqCst) {
+                    continue;
+                }
+                break;
             }
-            break;
         }
     });
 }
@@ -296,9 +299,10 @@ pub fn record_bgra(path: &str, modified: i64, width: u32, height: u32, bgra: &[u
     {
         let cache = lock_cache();
         if let Some(existing) = cache.entries.get(&key)
-            && existing.modified == modified {
-                return;
-            }
+            && existing.modified == modified
+        {
+            return;
+        }
     }
     let Some(palette) = extract_palette_bgra(width, height, bgra) else {
         return;
@@ -332,9 +336,10 @@ pub fn lookup_batch(items: &[(String, i64)]) -> HashMap<String, Palette3> {
     for (path, modified) in items {
         let key = path.to_lowercase();
         if let Some(rec) = cache.entries.get(&key)
-            && (*modified == 0 || rec.modified == *modified) {
-                out.insert(key, rec.palette);
-            }
+            && (*modified == 0 || rec.modified == *modified)
+        {
+            out.insert(key, rec.palette);
+        }
     }
     out
 }
@@ -419,9 +424,10 @@ fn warm_with(
                         let outcome = std::panic::catch_unwind(|| crate::thumbs::win::outcome(path, 64, false))
                             .unwrap_or(Outcome::Nothing { lasting: false });
                         if let Outcome::Found { pixels, .. } | Outcome::Smaller { pixels, .. } = outcome
-                            && let Some(palette) = extract_palette_bgra(pixels.width, pixels.height, &pixels.bgra) {
-                                group.push((key.clone(), *modified, palette));
-                            }
+                            && let Some(palette) = extract_palette_bgra(pixels.width, pixels.height, &pixels.bgra)
+                        {
+                            group.push((key.clone(), *modified, palette));
+                        }
                         if group.len() >= WARM_STREAM {
                             let _ = sender.send(std::mem::take(&mut group));
                         }

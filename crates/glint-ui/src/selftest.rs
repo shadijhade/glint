@@ -200,7 +200,7 @@ fn fly_step(step: &str, cx: &mut App) {
     // `suggest:<what>`: the moment that brings a suggestion, made up, for a look at its notification (`rename`,
     // `rule`, `panes`, `queue`, `delete`, `look`, `labels`, `tag`, `comment`, `gallery`, `theme`, `tray`).
     if let Some(what) = step.strip_prefix("suggest:") {
-        use crate::suggestions::moments::{noticed, Moment};
+        use crate::suggestions::moments::{Moment, noticed};
         let Some(main) = startup::main_window(cx) else {
             return;
         };
@@ -219,16 +219,29 @@ fn fly_step(step: &str, cx: &mut App) {
             moved,
         };
         let moments: Vec<Moment> = match what {
-            "rename" => files.iter().take(3).map(|to| Moment::Renamed { to: to.clone() }).collect(),
+            "rename" => files
+                .iter()
+                .take(3)
+                .map(|to| Moment::Renamed { to: to.clone() })
+                .collect(),
             "rule" => vec![placed(true), placed(true), placed(true)],
             "panes" => vec![placed(false), placed(false), placed(false)],
             "queue" => vec![Moment::SlowTransfer],
             "delete" => vec![Moment::UndidDeletion],
-            "look" => (0..4).map(|i| Moment::Opened { path: format!("{folder}\\{i}.jpg") }).collect(),
+            "look" => (0..4)
+                .map(|i| Moment::Opened {
+                    path: format!("{folder}\\{i}.jpg"),
+                })
+                .collect(),
             "labels" => vec![Moment::Labeled, Moment::Labeled, Moment::Labeled],
-            "tag" => vec![Moment::Tagged { tag: "work".to_string() }],
+            "tag" => vec![Moment::Tagged {
+                tag: "work".to_string(),
+            }],
             "comment" => vec![Moment::Commented],
-            "gallery" => vec![Moment::PhotoFolder { folder: folder.clone(), files: 312 }],
+            "gallery" => vec![Moment::PhotoFolder {
+                folder: folder.clone(),
+                files: 312,
+            }],
             "theme" => vec![Moment::WindowsThemeChanged { dark: false }],
             "tray" => vec![Moment::ShortcutUsed, Moment::ShortcutUsed, Moment::ShortcutUsed],
             _ => Vec::new(),
@@ -245,7 +258,10 @@ fn fly_step(step: &str, cx: &mut App) {
     // Also: `rename:<pattern>` (Batch rename over the folder's files, with that pattern) and `rule-label` (a new
     // folder rule for the folder shown, its action Label).
     let head: (&str, &str) = step.split_once(':').unwrap_or((step, ""));
-    if matches!(head.0, "import" | "export" | "settings" | "key" | "rename" | "rule-label") {
+    if matches!(
+        head.0,
+        "import" | "export" | "settings" | "key" | "rename" | "rule-label"
+    ) {
         let Some(main) = startup::main_window(cx) else {
             return;
         };
@@ -257,7 +273,7 @@ fn fly_step(step: &str, cx: &mut App) {
             .unwrap_or_default();
         let _ = main.update(cx, |_, window, cx| match head {
             ("rename", pattern) => {
-                use crate::dialogs::batch_rename::{core_source, gather, BatchRename, BatchRenameDialog};
+                use crate::dialogs::batch_rename::{BatchRename, BatchRenameDialog, core_source, gather};
                 let (items, existing) = gather(&files, cx);
                 let model = cx.new(|_| BatchRename::new(items, existing, core_source()));
                 let pattern = pattern.to_string();
@@ -267,10 +283,13 @@ fn fly_step(step: &str, cx: &mut App) {
             }
             ("rule-label", _) => {
                 let backend = crate::dialogs::rules::backend(cx);
-                let view = cx.new(|cx| crate::dialogs::rules::RulesDialog::new(backend, Some(folder.clone()), window, cx));
+                let view =
+                    cx.new(|cx| crate::dialogs::rules::RulesDialog::new(backend, Some(folder.clone()), window, cx));
                 crate::dialogs::show(window, cx, "Folder rules".into(), px(672.), view.clone());
                 if let Some(editor) = view.read(cx).editor().cloned() {
-                    editor.update(cx, |e, cx| e.choose_action(glint_model::store::RuleAction::Label, window, cx));
+                    editor.update(cx, |e, cx| {
+                        e.choose_action(glint_model::store::RuleAction::Label, window, cx)
+                    });
                 }
             }
             ("import", file) => crate::dialogs::marks_import::open(window, cx, Some(file.to_string())),

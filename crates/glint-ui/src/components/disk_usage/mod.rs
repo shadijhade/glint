@@ -80,7 +80,7 @@ mod words;
 #[cfg(test)]
 mod tests;
 
-use crate::explorer::{explorer, Explorer, NavOptions, TabId};
+use crate::explorer::{Explorer, NavOptions, TabId, explorer};
 use crate::kit::prelude::*;
 use crate::platform::dragdrop::{Answer, DropEffect, Under};
 use crate::{drops, i18n, t};
@@ -94,7 +94,7 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::sync::Arc;
 
-pub use model::{init, init_with, shared, try_shared, Source};
+pub use model::{Source, init, init_with, shared, try_shared};
 
 // ---- Toggling a tab's map: plain functions for the workspace ----------------------------------------------
 
@@ -592,10 +592,13 @@ impl DiskUsage {
             }
         }
         // Double-click opens a file the first click selected (not one that a click took you to).
-        if count >= 2 && !hover.rest && self.picked.as_deref() == map.paths.get(node).map(String::as_str)
-            && let Some(entry) = shown.entry(node).cloned() {
-                self.explorer.update(cx, |e, cx| e.open_entry(&entry, cx).detach());
-            }
+        if count >= 2
+            && !hover.rest
+            && self.picked.as_deref() == map.paths.get(node).map(String::as_str)
+            && let Some(entry) = shown.entry(node).cloned()
+        {
+            self.explorer.update(cx, |e, cx| e.open_entry(&entry, cx).detach());
+        }
     }
 
     /// Right-click: the folder mapped has the folder's menu; any other item is selected (unless it is already)

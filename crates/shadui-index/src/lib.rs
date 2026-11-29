@@ -22,9 +22,9 @@ pub mod usn;
 #[cfg(windows)]
 pub mod access;
 #[cfg(windows)]
-pub mod client;
-#[cfg(windows)]
 pub mod cli;
+#[cfg(windows)]
+pub mod client;
 #[cfg(windows)]
 mod engine;
 #[cfg(windows)]

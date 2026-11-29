@@ -2,7 +2,7 @@
 //! has a role and a name, and the bars mirror in an Arabic window.
 
 use crate::actions;
-use crate::explorer::fake::{file, folder, FakeDisk};
+use crate::explorer::fake::{FakeDisk, file, folder};
 use crate::explorer::{self, Drive, DriveKind, KnownFolder, KnownId, NavOptions};
 use crate::testing;
 use crate::workspace::Workspace;
@@ -480,7 +480,7 @@ fn the_command_palette_has_every_control_and_result_named(cx: &mut TestAppContex
 
 #[gpui_kit::test]
 fn every_section_of_settings_has_every_control_named(cx: &mut TestAppContext) {
-    use crate::components::settings::tests::{open_settings, settle as settle_settings, Fake};
+    use crate::components::settings::tests::{Fake, open_settings, settle as settle_settings};
     let _guard = testing::lock();
     for rtl in [false, true] {
         let fake = std::sync::Arc::new(Fake::new());
@@ -507,7 +507,7 @@ fn every_section_of_settings_has_every_control_named(cx: &mut TestAppContext) {
 // ---- The dialogs people open most ------------------------------------------------------------------------------
 
 use crate::dialogs::{self, batch_rename, cleanup, compare_files, history, metadata, rules};
-use crate::kit::prelude::{div, Context, IntoElement, Render, Styled as _, Window, WindowExt as _};
+use crate::kit::prelude::{Context, IntoElement, Render, Styled as _, Window, WindowExt as _, div};
 use std::sync::Arc;
 
 /// An empty window with the dialog layer, for a dialog to open over. English or Arabic from the start.
@@ -526,11 +526,7 @@ fn dialog_window(cx: &mut TestAppContext, rtl: bool) -> VisualTestContext {
 }
 
 fn language(rtl: bool) -> &'static str {
-    if rtl {
-        " (Arabic)"
-    } else {
-        ""
-    }
+    if rtl { " (Arabic)" } else { "" }
 }
 
 /// Sweeps the open dialog and checks one control that must be in it, so an empty or failed dialog can't pass.

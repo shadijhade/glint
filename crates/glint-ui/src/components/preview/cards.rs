@@ -2,13 +2,13 @@
 //! that can't be read, a file that is only online, a folder Windows keeps closed (`FolderPreview`,
 //! `ArchivePreview`, `LockedPreview` and the inline states of `EntryPreview` in FilePreview.tsx).
 
-use super::sources::{sources, ArchiveFacts, Counts, Sources};
-use super::states::{big_icon, centered, icon_and_text, sentence, Waiting};
+use super::sources::{ArchiveFacts, Counts, Sources, sources};
+use super::states::{Waiting, big_icon, centered, icon_and_text, sentence};
 use crate::dialogs::password::PasswordForm;
 use crate::explorer::{self, ExplorerEvent, NavOptions};
 use crate::kit::prelude::*;
 use crate::{t, theme};
-use glint_model::entries::{attr, FileEntry};
+use glint_model::entries::{FileEntry, attr};
 use glint_model::format::{format_count, format_size};
 use glint_model::paths::{parent_path, same_path};
 use gpui_kit::{Subscription, Task};

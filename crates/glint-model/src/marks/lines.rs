@@ -7,7 +7,7 @@
 //! What comes from outside is data: every reader is capped, refuses a name that leaves its folder, and
 //! never panics.
 
-use super::{Label, Marks, MAX_LABELS};
+use super::{Label, MAX_LABELS, Marks};
 use serde_json::Value;
 use std::collections::HashMap;
 
@@ -120,7 +120,16 @@ fn parse_line(s: &str, kind: Kind) -> Result<(String, Option<Line>), ()> {
     };
     let marks = Marks { label, tags, comment };
     let kept = !marks.is_empty() || !o.is_empty();
-    Ok((name.to_lowercase(), kept.then_some(Line { name, marks, at, why, rest: o })))
+    Ok((
+        name.to_lowercase(),
+        kept.then_some(Line {
+            name,
+            marks,
+            at,
+            why,
+            rest: o,
+        }),
+    ))
 }
 
 /// The text up to the byte cap, cut at a line end, and how many lines that cost (one, when something was cut).
@@ -134,7 +143,9 @@ fn capped(text: &str, max: usize) -> (&str, usize) {
 
 /// The lines of a text that aren't empty, without their line ends.
 fn nonempty(text: &str) -> impl Iterator<Item = &str> {
-    text.split('\n').map(|l| l.strip_suffix('\r').unwrap_or(l)).filter(|l| !l.trim().is_empty())
+    text.split('\n')
+        .map(|l| l.strip_suffix('\r').unwrap_or(l))
+        .filter(|l| !l.trim().is_empty())
 }
 
 /// The version in a first line (1 or more) under the key, when it is that line.
@@ -147,7 +158,12 @@ fn version_in(line: &str, key: &str) -> Option<u32> {
 }
 
 /// Item lines read, the later of two for the same item standing; lines past max_lines are refused.
-fn read_items<'a>(lines: impl Iterator<Item = &'a str>, kind: Kind, max_lines: usize, refused: &mut usize) -> Vec<Line> {
+fn read_items<'a>(
+    lines: impl Iterator<Item = &'a str>,
+    kind: Kind,
+    max_lines: usize,
+    refused: &mut usize,
+) -> Vec<Line> {
     let mut slots: Vec<Option<Line>> = Vec::new();
     let mut at: HashMap<String, usize> = HashMap::new();
     for (n, l) in lines.enumerate() {
@@ -178,7 +194,11 @@ pub fn read_beside(text: &str) -> Beside {
         it.next();
     }
     let lines = read_items(it, Kind::Beside, BESIDE_MAX_LINES, &mut refused);
-    Beside { version: version.unwrap_or(0), lines, refused }
+    Beside {
+        version: version.unwrap_or(0),
+        lines,
+        refused,
+    }
 }
 
 /// One line as text: the known keys in order, then the rest sorted by key (a Map's own order can't be relied on).
@@ -189,7 +209,10 @@ fn line_text(l: &Line, key: &str) -> String {
         put("label", Value::String(x.clone()));
     }
     if !l.marks.tags.is_empty() {
-        put("tags", Value::Array(l.marks.tags.iter().cloned().map(Value::String).collect()));
+        put(
+            "tags",
+            Value::Array(l.marks.tags.iter().cloned().map(Value::String).collect()),
+        );
     }
     if let Some(x) = &l.marks.comment {
         put("comment", Value::String(x.clone()));
@@ -213,7 +236,10 @@ fn line_text(l: &Line, key: &str) -> String {
 
 /// The lines to write, sorted by name without regard to case, each ended by a line end.
 fn lines_text(lines: &[Line], key: &str) -> String {
-    let mut v: Vec<&Line> = lines.iter().filter(|l| !l.marks.is_empty() || !l.rest.is_empty()).collect();
+    let mut v: Vec<&Line> = lines
+        .iter()
+        .filter(|l| !l.marks.is_empty() || !l.rest.is_empty())
+        .collect();
     v.sort_by_cached_key(|l| (l.name.to_lowercase(), l.name.clone()));
     v.iter().map(|l| line_text(l, key) + "\n").collect()
 }
@@ -255,7 +281,10 @@ pub fn read_export(text: &str) -> Result<Export, String> {
     let Ok(Value::Object(o)) = serde_json::from_str::<Value>(first) else {
         return Err(not());
     };
-    o.get("glint-export").and_then(Value::as_u64).filter(|n| *n >= 1).ok_or_else(not)?;
+    o.get("glint-export")
+        .and_then(Value::as_u64)
+        .filter(|n| *n >= 1)
+        .ok_or_else(not)?;
     let labels = match o.get("labels") {
         Some(Value::Array(a)) => a
             .iter()
@@ -271,20 +300,36 @@ pub fn read_export(text: &str) -> Result<Export, String> {
 /// The text of a Glint export.
 pub fn write_export(export: &Export) -> String {
     let labels = serde_json::to_string(&export.labels).unwrap_or_else(|_| "[]".into());
-    format!("{{\"glint-export\":1,\"labels\":{labels}}}\n{}", lines_text(&export.lines, "path"))
+    format!(
+        "{{\"glint-export\":1,\"labels\":{labels}}}\n{}",
+        lines_text(&export.lines, "path")
+    )
 }
 
 /// One item's marks as a line of text for the clipboard (Copy marks): the line a `.glint-marks` would hold
 /// for it, so that what is copied can be read, kept and pasted back. Empty when there are no marks.
 pub fn clip_text(name: &str, marks: &Marks) -> String {
-    let one = Beside { version: 1, lines: vec![Line { name: name.to_string(), marks: marks.clone(), ..Default::default() }], refused: 0 };
+    let one = Beside {
+        version: 1,
+        lines: vec![Line {
+            name: name.to_string(),
+            marks: marks.clone(),
+            ..Default::default()
+        }],
+        refused: 0,
+    };
     write_beside(&one).lines().nth(1).unwrap_or_default().to_string()
 }
 
 /// The marks in a line [`clip_text`] made (Paste marks); None when the text is not such a line or holds no marks.
 pub fn clip_marks(text: &str) -> Option<Marks> {
     let line = text.lines().find(|l| !l.trim().is_empty())?;
-    read_beside(line).lines.into_iter().next().map(|l| l.marks).filter(|m| !m.is_empty())
+    read_beside(line)
+        .lines
+        .into_iter()
+        .next()
+        .map(|l| l.marks)
+        .filter(|m| !m.is_empty())
 }
 
 #[cfg(test)]
@@ -292,14 +337,20 @@ mod tests {
     use super::*;
 
     fn fixture(name: &str) -> String {
-        std::fs::read_to_string(format!("{}/../../tests/fixtures/marks/{name}", env!("CARGO_MANIFEST_DIR")))
-            .unwrap_or_default()
+        std::fs::read_to_string(format!(
+            "{}/../../tests/fixtures/marks/{name}",
+            env!("CARGO_MANIFEST_DIR")
+        ))
+        .unwrap_or_default()
     }
 
     fn line(name: &str, label: &str) -> Line {
         Line {
             name: name.into(),
-            marks: Marks { label: Some(label.into()), ..Marks::default() },
+            marks: Marks {
+                label: Some(label.into()),
+                ..Marks::default()
+            },
             ..Line::default()
         }
     }
@@ -317,7 +368,10 @@ mod tests {
         assert_eq!(a.marks.label.as_deref(), Some("Important"));
         assert_eq!(a.marks.tags, ["x"]);
         assert_eq!((a.marks.comment.as_deref(), a.at), (Some("c"), 1795436917));
-        assert_eq!(a.rest.keys().cloned().collect::<std::collections::BTreeSet<_>>().len(), 2);
+        assert_eq!(
+            a.rest.keys().cloned().collect::<std::collections::BTreeSet<_>>().len(),
+            2
+        );
         assert_eq!(a.rest["rating"], 4);
         assert!(a.rest.contains_key("color"));
         assert!(b.lines[1].rest["future"]["nested"].is_array());
@@ -326,7 +380,9 @@ mod tests {
         assert_eq!(ls.next(), Some("{\"glint-marks\":2}"));
         assert_eq!(
             ls.next(),
-            Some("{\"name\":\"a.txt\",\"label\":\"Important\",\"tags\":[\"x\"],\"comment\":\"c\",\"at\":1795436917,\"color\":\"#ff8800\",\"rating\":4}")
+            Some(
+                "{\"name\":\"a.txt\",\"label\":\"Important\",\"tags\":[\"x\"],\"comment\":\"c\",\"at\":1795436917,\"color\":\"#ff8800\",\"rating\":4}"
+            )
         );
     }
 
@@ -348,16 +404,31 @@ mod tests {
         l1.marks.comment = Some("one\ntwo\r\nthree".into());
         l1.marks.tags = vec!["a \"q\"".into(), "back\\slash".into()];
         l1.at = 5;
-        let b = Beside { version: 1, lines: vec![line("a.txt", "Blue"), l1], refused: 0 };
+        let b = Beside {
+            version: 1,
+            lines: vec![line("a.txt", "Blue"), l1],
+            refused: 0,
+        };
         assert_eq!(read_beside(&write_beside(&b)), b);
     }
 
     #[test]
     fn lines_are_written_sorted_without_regard_to_case() {
-        let b = Beside { version: 0, lines: vec![line("b.txt", "x"), line("C.txt", "x"), line("a.txt", "x")], refused: 0 };
-        assert_eq!(names(&read_beside(&write_beside(&b)).lines), ["a.txt", "b.txt", "C.txt"]);
+        let b = Beside {
+            version: 0,
+            lines: vec![line("b.txt", "x"), line("C.txt", "x"), line("a.txt", "x")],
+            refused: 0,
+        };
+        assert_eq!(
+            names(&read_beside(&write_beside(&b)).lines),
+            ["a.txt", "b.txt", "C.txt"]
+        );
         assert_eq!(write_beside(&Beside::default()), "");
-        let empty = Beside { version: 1, lines: vec![line("e.txt", "x")], refused: 0 };
+        let empty = Beside {
+            version: 1,
+            lines: vec![line("e.txt", "x")],
+            refused: 0,
+        };
         let mut empty = empty;
         empty.lines[0].marks = Marks::default();
         assert_eq!(write_beside(&empty), "");
@@ -393,7 +464,9 @@ mod tests {
 
     #[test]
     fn the_caps_hold() {
-        let text: String = (0..100_001).map(|i| format!("{{\"name\":\"{i}\",\"label\":\"x\"}}\n")).collect();
+        let text: String = (0..100_001)
+            .map(|i| format!("{{\"name\":\"{i}\",\"label\":\"x\"}}\n"))
+            .collect();
         assert!(text.len() < BESIDE_MAX_BYTES);
         let b = read_beside(&text);
         assert_eq!((b.lines.len(), b.refused), (100_000, 1));
@@ -407,7 +480,10 @@ mod tests {
         let text = "{\"glint-ledger\":1}\n{\"path\":\"C:\\\\a\",\"label\":\"x\",\"why\":\"away\"}\n{\"path\":\"C:\\\\b\",\"label\":\"x\",\"why\":\"shut\"}\n{\"path\":\"C:\\\\c\",\"label\":\"x\",\"why\":\"other\"}\n{\"name\":\"d\",\"label\":\"x\"}\n{\"path\":\"C:\\\\E\",\"label\":\"old\"}\n{\"path\":\"c:\\\\e\",\"label\":\"new\"}\n";
         let ls = read_ledger(text);
         assert_eq!(names(&ls), ["C:\\a", "C:\\b", "C:\\c", "c:\\e"]);
-        assert_eq!((ls[0].why, ls[1].why, ls[2].why), (Some(Why::Away), Some(Why::Shut), None));
+        assert_eq!(
+            (ls[0].why, ls[1].why, ls[2].why),
+            (Some(Why::Away), Some(Why::Shut), None)
+        );
         assert_eq!(ls[3].marks.label.as_deref(), Some("new"));
         let out = write_ledger(&ls);
         assert!(out.starts_with("{\"glint-ledger\":1}\n"));
@@ -418,17 +494,32 @@ mod tests {
     #[test]
     fn an_export_reads_back_as_written_and_leaves_out_paths_that_escape() {
         let e = Export {
-            labels: vec![Label { name: "Red".into(), color: 0xff0000, was: vec!["Rot".into()] }],
+            labels: vec![Label {
+                name: "Red".into(),
+                color: 0xff0000,
+                was: vec!["Rot".into()],
+            }],
             lines: vec![line("a\\b.txt", "Red"), line("c.txt", "Red")],
         };
         let out = write_export(&e);
         assert_eq!(read_export(&out), Ok(e));
-        assert_eq!(read_export(&fixture("later-version.glint-marks")), Err("Not a Glint export".into()));
+        assert_eq!(
+            read_export(&fixture("later-version.glint-marks")),
+            Err("Not a Glint export".into())
+        );
         assert_eq!(read_export(""), Err("Not a Glint export".into()));
         let none = write_export(&Export::default());
         assert_eq!(none, "{\"glint-export\":1,\"labels\":[]}\n");
         let mut text = none;
-        for p in ["C:\\\\x", "\\\\\\\\server\\\\share\\\\x", "..\\\\x", "a\\\\..\\\\b", "\\\\abs", "a:b", "sub/notes.md"] {
+        for p in [
+            "C:\\\\x",
+            "\\\\\\\\server\\\\share\\\\x",
+            "..\\\\x",
+            "a\\\\..\\\\b",
+            "\\\\abs",
+            "a:b",
+            "sub/notes.md",
+        ] {
             text += &format!("{{\"path\":\"{p}\",\"label\":\"x\"}}\n");
         }
         let x = read_export(&text).unwrap_or_default();
@@ -437,9 +528,16 @@ mod tests {
 
     #[test]
     fn marks_copied_as_a_line_paste_back_the_same() {
-        let marks = Marks { label: Some("Important".into()), tags: vec!["bond".into(), "تقرير".into()], comment: Some("mode 4\nLACP \"fast\"".into()) };
+        let marks = Marks {
+            label: Some("Important".into()),
+            tags: vec!["bond".into(), "تقرير".into()],
+            comment: Some("mode 4\nLACP \"fast\"".into()),
+        };
         let text = clip_text("bond0.conf", &marks);
-        assert!(text.starts_with(r#"{"name":"bond0.conf","label":"Important""#), "{text}");
+        assert!(
+            text.starts_with(r#"{"name":"bond0.conf","label":"Important""#),
+            "{text}"
+        );
         assert_eq!(clip_marks(&text), Some(marks));
         assert_eq!(clip_text("a.txt", &Marks::default()), "");
         for odd in ["", "hello", "{}", "42", r#"{"name":"a.txt"}"#, "\u{0}"] {

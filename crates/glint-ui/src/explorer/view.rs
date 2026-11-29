@@ -3,7 +3,7 @@
 //! ejecting a drive. Ported from the small `updateTab` calls and `setColumns`/`setFolderView` uses in
 //! FileList.tsx, FileGrid.tsx, Explorer.tsx, AddressBar.tsx and the sidebar.
 
-use super::model::{now_ms, Explorer, Prefs};
+use super::model::{Explorer, Prefs, now_ms};
 use super::tab::{PathSet, Selection};
 use super::types::*;
 use glint_model::columns::ColumnId;

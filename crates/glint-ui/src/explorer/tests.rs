@@ -376,11 +376,12 @@ fn reloading_keeps_the_selection_and_a_vanished_folder_opens_its_parent(cx: &mut
     cx.foreground_executor().block_test(reload);
     assert_eq!(h.names(cx), ["sub", "file2.txt", "new.txt", "notes.md"]);
     assert_eq!(h.selected(cx), ["notes.md"]);
-    assert!(h
-        .events
-        .borrow()
-        .iter()
-        .any(|e| matches!(e, ExplorerEvent::ListingChanged { same: true, .. })));
+    assert!(
+        h.events
+            .borrow()
+            .iter()
+            .any(|e| matches!(e, ExplorerEvent::ListingChanged { same: true, .. }))
+    );
     assert_eq!(h.history(cx).0, Vec::<String>::new(), "a re-read is not a visit");
 
     // The folder is deleted: its parent opens, and the person is told.
@@ -389,9 +390,10 @@ fn reloading_keeps_the_selection_and_a_vanished_folder_opens_its_parent(cx: &mut
     cx.foreground_executor().block_test(reload);
     cx.run_until_parked();
     assert_eq!(h.path(cx), "C:\\");
-    assert!(h
-        .notices()
-        .contains(&Notice::NoLongerAvailable { path: "C:\\a".into() }));
+    assert!(
+        h.notices()
+            .contains(&Notice::NoLongerAvailable { path: "C:\\a".into() })
+    );
 }
 
 #[gpui_kit::test]
@@ -914,9 +916,11 @@ fn selection_changes_raise_events_and_a_view_holding_the_old_one_sees_no_change(
     let marker = h.events.borrow().len();
     h.run(cx, |e, cx| e.toggle_selected("C:\\a\\sub", cx));
     assert_eq!(before.len(), 1, "copy on write");
-    assert!(h.events.borrow()[marker..]
-        .iter()
-        .any(|e| matches!(e, ExplorerEvent::SelectionChanged(_))));
+    assert!(
+        h.events.borrow()[marker..]
+            .iter()
+            .any(|e| matches!(e, ExplorerEvent::SelectionChanged(_)))
+    );
 }
 
 // ---- Sorting, hidden items, grouping --------------------------------------------------------------------------------
@@ -1242,7 +1246,7 @@ fn opening_entries_follows_what_they_are(cx: &mut TestAppContext) {
 
 #[gpui_kit::test]
 fn special_entries_are_looked_at_refused_or_handed_to_their_part(cx: &mut TestAppContext) {
-    use glint_model::entries::{attr, with_details, RawEntry};
+    use glint_model::entries::{RawEntry, attr, with_details};
     let _guard = testing::lock();
     let h = harness(cx);
     standard_disk(&h.disk);
@@ -1283,9 +1287,11 @@ fn special_entries_are_looked_at_refused_or_handed_to_their_part(cx: &mut TestAp
     h.run(cx, |e, cx| e.open_entry(&inside, cx).detach());
     let events = h.events.borrow();
     assert!(events.contains(&ExplorerEvent::Handoff(Handoff::DiskImage("C:\\a\\setup.iso".into()))));
-    assert!(events
-        .iter()
-        .any(|e| matches!(e, ExplorerEvent::Handoff(Handoff::ArchivedFile(f)) if f.name == "inner.txt")));
+    assert!(
+        events
+            .iter()
+            .any(|e| matches!(e, ExplorerEvent::Handoff(Handoff::ArchivedFile(f)) if f.name == "inner.txt"))
+    );
 }
 
 #[gpui_kit::test]

@@ -1,7 +1,7 @@
 //! Export marks…: a folder's marks below it into one file, Glint's lines or XYplorer's
 //! format. The file's name starts as the folder's own; the work is core's (on its runtime, ended by Stop).
 
-use super::action_run::{choices, Choice, Fut};
+use super::action_run::{Choice, Fut, choices};
 use crate::kit::prelude::*;
 use crate::platform::pickers::{self, Options};
 use crate::{core_bridge, state, t, theme};
@@ -9,8 +9,8 @@ use glint_core::marks::Format;
 use glint_model::format::plural;
 use glint_model::marks::Label;
 use glint_model::paths::base_name;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 /// What the dialog asks of the world, so tests give it a fake.
 pub trait Backend: Send + Sync {
@@ -30,7 +30,9 @@ impl Backend for CoreBackend {
     }
 
     fn export(&self, root: String, to: String, format: Format, labels: Vec<Label>, stop: Arc<AtomicBool>) -> Fut<u64> {
-        super::action_run::on_core(glint_core::marks::export::marks_export_with(root, to, format, labels, stop))
+        super::action_run::on_core(glint_core::marks::export::marks_export_with(
+            root, to, format, labels, stop,
+        ))
     }
 }
 
@@ -73,7 +75,11 @@ pub struct ExportDialog {
 impl ExportDialog {
     fn new(backend: Arc<dyn Backend>, folder: String, cx: &mut Context<Self>) -> Self {
         let base = base_name(&folder);
-        let name = if base.is_empty() { "marks".to_string() } else { base.to_string() };
+        let name = if base.is_empty() {
+            "marks".to_string()
+        } else {
+            base.to_string()
+        };
         let mut this = Self {
             backend,
             folder,
@@ -87,12 +93,17 @@ impl ExportDialog {
         };
         this.to = this.default_to();
         // Leaving the dialog while it works ends the work.
-        cx.on_release(|this, _| this.stop.store(true, Ordering::Relaxed)).detach();
+        cx.on_release(|this, _| this.stop.store(true, Ordering::Relaxed))
+            .detach();
         this
     }
 
     fn default_to(&self) -> String {
-        format!("{}\\{}", self.folder.trim_end_matches(['\\', '/']), file_name(&self.name, self.format))
+        format!(
+            "{}\\{}",
+            self.folder.trim_end_matches(['\\', '/']),
+            file_name(&self.name, self.format)
+        )
     }
 
     /// The file's path.
@@ -121,8 +132,12 @@ impl ExportDialog {
             if let Ok(Some(path)) = picked.await {
                 let _ = this.update(cx, |this, cx| {
                     // The paths are written from where the file is (core says the same): in the folder or above it.
-                    let base = std::path::Path::new(&path).parent().map(|p| p.to_string_lossy().into_owned());
-                    this.refused = base.and_then(|base| glint_core::marks::export::rest_under(&base, &this.folder)).is_none();
+                    let base = std::path::Path::new(&path)
+                        .parent()
+                        .map(|p| p.to_string_lossy().into_owned());
+                    this.refused = base
+                        .and_then(|base| glint_core::marks::export::rest_under(&base, &this.folder))
+                        .is_none();
                     if !this.refused {
                         this.to = path;
                         this.chosen = true;
@@ -141,7 +156,13 @@ impl ExportDialog {
         self.run = Run::Running;
         self.stop = Arc::new(AtomicBool::new(false));
         let labels = state::settings(cx).labels.clone();
-        let done = self.backend.export(self.folder.clone(), self.to.clone(), self.format, labels, self.stop.clone());
+        let done = self.backend.export(
+            self.folder.clone(),
+            self.to.clone(),
+            self.format,
+            labels,
+            self.stop.clone(),
+        );
         cx.spawn(async move |this, cx| {
             let result = done.await;
             let _ = this.update(cx, |this, cx| {
@@ -165,7 +186,10 @@ impl ExportDialog {
 impl Render for ExportDialog {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = theme::tokens(cx).clone();
-        let (running, finished) = (self.run == Run::Running, matches!(self.run, Run::Done(_) | Run::Failed(_)));
+        let (running, finished) = (
+            self.run == Run::Running,
+            matches!(self.run, Run::Done(_) | Run::Failed(_)),
+        );
         // Enter is the footer's main button.
         if finished {
             super::main_action(cx, true, |_, window, cx| window.close_dialog(cx));
@@ -188,18 +212,24 @@ impl Render for ExportDialog {
             Run::Setup => col()
                 .gap(space(4.))
                 .child({
-                    let line = t!("Everything marked in “{name}” and below it, into one file.", name = name.clone());
-                    div().id("marks-export-about").role(Role::Group).aria_label(line.clone()).test_support().child(line)
+                    let line = t!(
+                        "Everything marked in “{name}” and below it, into one file.",
+                        name = name.clone()
+                    );
+                    div()
+                        .id("marks-export-about")
+                        .role(Role::Group)
+                        .aria_label(line.clone())
+                        .test_support()
+                        .child(line)
                 })
                 .child(choices::<Self, Format>(
                     "marks-export-format",
                     t!("Format"),
                     self.format,
                     vec![
-                        Choice::new(Format::Glint, t!("Glint"))
-                            .hint(t!("Text that Import marks… reads on any PC")),
-                        Choice::new(Format::Xyplorer, t!("XYplorer"))
-                            .hint(t!("A file XYplorer's tagload brings in")),
+                        Choice::new(Format::Glint, t!("Glint")).hint(t!("Text that Import marks… reads on any PC")),
+                        Choice::new(Format::Xyplorer, t!("XYplorer")).hint(t!("A file XYplorer's tagload brings in")),
                     ],
                     2,
                     |this, format, _, _| this.set_format(format),
@@ -269,7 +299,10 @@ impl Render for ExportDialog {
             Run::Done(n) => status(
                 "marks-export-done",
                 Role::Status,
-                t!("Exported the marks of {n}", n = plural(usize::try_from(*n).unwrap_or(usize::MAX), "item")),
+                t!(
+                    "Exported the marks of {n}",
+                    n = plural(usize::try_from(*n).unwrap_or(usize::MAX), "item")
+                ),
                 t.foreground,
             )
             .into_any_element(),
@@ -383,7 +416,14 @@ mod tests {
             Box::pin(async move { Ok(picked) })
         }
 
-        fn export(&self, root: String, to: String, format: Format, labels: Vec<Label>, stop: Arc<AtomicBool>) -> Fut<u64> {
+        fn export(
+            &self,
+            root: String,
+            to: String,
+            format: Format,
+            labels: Vec<Label>,
+            stop: Arc<AtomicBool>,
+        ) -> Fut<u64> {
             if let Ok(mut asked) = self.asked.lock() {
                 asked.push((root, to, format, labels, stop));
             }
@@ -474,7 +514,11 @@ mod tests {
         click(&mut visual, "marks-export-choose");
         settle(&mut visual, |cx| to(cx, &view) == "C:\\mine.jsonl");
         click(&mut visual, ("marks-export-format", 1_usize));
-        assert_eq!(to(&mut visual, &view), "C:\\mine.jsonl", "a name the person chose stays");
+        assert_eq!(
+            to(&mut visual, &view),
+            "C:\\mine.jsonl",
+            "a name the person chose stays"
+        );
     }
 
     #[gpui_kit::test]
@@ -507,10 +551,16 @@ mod tests {
             let asked = fake.asked();
             assert_eq!(asked.len(), 1);
             let labels = visual.update(|_, cx| state::settings(cx).labels.clone());
-            assert_eq!((asked[0].0.as_str(), asked[0].1.as_str(), asked[0].2), ("C:\\Docs", XY, Format::Xyplorer));
+            assert_eq!(
+                (asked[0].0.as_str(), asked[0].1.as_str(), asked[0].2),
+                ("C:\\Docs", XY, Format::Xyplorer)
+            );
             assert_eq!(asked[0].3, labels);
             assert!(has(&mut visual, said));
-            assert!(matches!(view.read_with(&visual, |v, _| v.run().clone()), Run::Done(_) | Run::Failed(_)));
+            assert!(matches!(
+                view.read_with(&visual, |v, _| v.run().clone()),
+                Run::Done(_) | Run::Failed(_)
+            ));
             click(&mut visual, "marks-export-close");
             visual.update(|window, cx| assert!(!window.has_active_dialog(cx)));
         }
@@ -565,7 +615,10 @@ mod tests {
         testing::set_rtl(true);
         let (mut visual, view) = opened(cx, &fake, "C:\\ملفات\\تقارير");
         assert_eq!(to(&mut visual, &view), "C:\\ملفات\\تقارير\\تقارير.glint-marks.jsonl");
-        assert!(has(&mut visual, "Everything marked in “\u{2067}تقارير\u{2069}” and below it, into one file."));
+        assert!(has(
+            &mut visual,
+            "Everything marked in “\u{2067}تقارير\u{2069}” and below it, into one file."
+        ));
         assert!(has(&mut visual, "Export marks"));
         press(&mut visual, "escape");
         visual.update(|window, cx| assert!(!window.has_active_dialog(cx)));

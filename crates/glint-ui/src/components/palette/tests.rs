@@ -5,8 +5,8 @@
 use super::commands::{self, Answer, Command, Inputs, Kind, Run};
 use super::*;
 use crate::actions;
-use crate::explorer::fake::{file, folder, FakeDisk};
-use crate::explorer::{init_with, Drive, DriveKind, Explorer, KnownFolder, KnownId};
+use crate::explorer::fake::{FakeDisk, file, folder};
+use crate::explorer::{Drive, DriveKind, Explorer, KnownFolder, KnownId, init_with};
 use crate::testing;
 use glint_model::rank::Visit;
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
@@ -136,9 +136,10 @@ fn what_is_offered_follows_the_tab() {
         ..inputs()
     });
     assert!(!ids(&bin).contains(&"new-folder") && !ids(&bin).contains(&"recycle-bin"));
-    assert!(bin
-        .iter()
-        .any(|c| c.id == "find" && c.label == "Filter what's in the Recycle Bin"));
+    assert!(
+        bin.iter()
+            .any(|c| c.id == "find" && c.label == "Filter what's in the Recycle Bin")
+    );
     // Pinned or not changes the label.
     let pinned = commands::actions(&Inputs {
         pinned: vec![HOME.into()],
@@ -285,8 +286,8 @@ fn matches_are_highlighted_by_byte_range_in_english_and_arabic() {
 
 #[test]
 fn every_icon_the_palette_draws_is_in_the_embedded_assets() {
-    use gpui_kit::assets::AllAssets;
     use gpui_kit::AssetSource as _;
+    use gpui_kit::assets::AllAssets;
     let mut shown = commands::all(&Inputs {
         tabs: 3,
         dual: true,

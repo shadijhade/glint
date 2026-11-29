@@ -84,7 +84,11 @@ fn hit_of(line: &str, words: &[String]) -> Hit {
     let mut spots: Vec<(usize, usize)> = Vec::new();
     if lower.len() == line.len() {
         for word in words.iter().filter(|w| !w.is_empty()) {
-            spots.extend(lower.match_indices(word.as_str()).map(|(at, found)| (at, at + found.len())));
+            spots.extend(
+                lower
+                    .match_indices(word.as_str())
+                    .map(|(at, found)| (at, at + found.len())),
+            );
         }
     }
     spots.sort_unstable();
@@ -113,12 +117,17 @@ pub fn line_of(marks: &Marks, by: u8, phrase: &str) -> Option<Hit> {
     let words = words_of(phrase);
     let holds = |text: &str| {
         let lower = text.to_lowercase();
-        words.iter().any(|word| !word.is_empty() && lower.contains(word.as_str()))
+        words
+            .iter()
+            .any(|word| !word.is_empty() && lower.contains(word.as_str()))
     };
     let comment = || {
         let comment = marks.comment.as_deref()?;
         // A line is laid out whole: a long one is cut as the comment's other briefs are.
-        comment.lines().find(|line| holds(line)).map(|line| hit_of(&glint_model::marks::comment_brief(line.trim()), &words))
+        comment
+            .lines()
+            .find(|line| holds(line))
+            .map(|line| hit_of(&glint_model::marks::comment_brief(line.trim()), &words))
     };
     let tags = || {
         let any = marks.tags.iter().any(|tag| holds(tag));
@@ -271,7 +280,12 @@ mod tests {
     #[test]
     fn only_flagged_paths_are_read_each_once_and_no_more_than_the_most() {
         let mut flagged = Flagged::default();
-        let first = flagged.note(vec![("a".into(), BY_COMMENT), ("b".into(), 0), ("a".into(), BY_COMMENT), ("c".into(), BY_TAG)]);
+        let first = flagged.note(vec![
+            ("a".into(), BY_COMMENT),
+            ("b".into(), 0),
+            ("a".into(), BY_COMMENT),
+            ("c".into(), BY_TAG),
+        ]);
         assert_eq!(first, [("a".to_string(), BY_COMMENT), ("c".to_string(), BY_TAG)]);
         assert!(flagged.has("a") && !flagged.has("b"));
         let many: Vec<(String, u8)> = (0..MOST_READ + 10).map(|i| (format!("f{i}"), BY_COMMENT)).collect();

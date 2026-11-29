@@ -3,7 +3,6 @@
 //! the storage stack's own counters and temperature, an NVMe drive's health log, a SATA drive's SMART
 //! table and its own failure prediction.
 
-
 /// One physical disk, and the drive letters on it.
 #[derive(Debug, Default, Clone)]
 pub struct DriveHealth {
@@ -59,7 +58,11 @@ fn read_all() -> Vec<DriveHealth> {
         match win::read(disk) {
             Some(mut health) => {
                 missing = 0;
-                health.letters = letters.iter().filter(|(_, d)| *d == disk).map(|(l, _)| l.clone()).collect();
+                health.letters = letters
+                    .iter()
+                    .filter(|(_, d)| *d == disk)
+                    .map(|(l, _)| l.clone())
+                    .collect();
                 judge(&mut health);
                 out.push(health);
             }
@@ -87,9 +90,11 @@ fn judge(h: &mut DriveHealth) {
         bad.push("The drive predicts it will fail soon".to_string());
     }
     if let (Some(spare), Some(threshold)) = (h.spare, h.spare_threshold)
-        && threshold > 0 && spare < threshold {
-            bad.push(format!("Spare blocks are below the safe level ({spare}%)"));
-        }
+        && threshold > 0
+        && spare < threshold
+    {
+        bad.push(format!("Spare blocks are below the safe level ({spare}%)"));
+    }
     if let Some(wear) = h.wear {
         if wear >= 100 {
             bad.push(format!("It has used {wear}% of its rated life"));
@@ -98,13 +103,22 @@ fn judge(h: &mut DriveHealth) {
         }
     }
     if let Some(n) = h.media_errors.filter(|&n| n > 0) {
-        warn.push(format!("{n} error{} it couldn't correct", if n == 1 { "" } else { "s" }));
+        warn.push(format!(
+            "{n} error{} it couldn't correct",
+            if n == 1 { "" } else { "s" }
+        ));
     }
     if let Some(n) = h.reallocated.filter(|&n| n > 0) {
-        warn.push(format!("{n} sector{} moved aside after failing", if n == 1 { "" } else { "s" }));
+        warn.push(format!(
+            "{n} sector{} moved aside after failing",
+            if n == 1 { "" } else { "s" }
+        ));
     }
     if let Some(n) = h.pending.filter(|&n| n > 0) {
-        warn.push(format!("{n} sector{} waiting to be checked after failing to read", if n == 1 { "" } else { "s" }));
+        warn.push(format!(
+            "{n} sector{} waiting to be checked after failing to read",
+            if n == 1 { "" } else { "s" }
+        ));
     }
     if let Some(t) = h.temperature {
         let limit = h.temperature_warning.filter(|&w| w > 40 && w < 120).unwrap_or(70);
@@ -128,10 +142,13 @@ fn judge(h: &mut DriveHealth) {
 /// Each local drive letter, and the physical disk its volume starts on.
 #[cfg(windows)]
 fn letters_by_disk() -> Vec<(String, u32)> {
-    use windows::core::HSTRING;
     use windows::Win32::Foundation::CloseHandle;
-    use windows::Win32::Storage::FileSystem::{CreateFileW, GetDriveTypeW, GetLogicalDrives, FILE_FLAGS_AND_ATTRIBUTES, FILE_SHARE_READ, FILE_SHARE_WRITE, OPEN_EXISTING};
+    use windows::Win32::Storage::FileSystem::{
+        CreateFileW, FILE_FLAGS_AND_ATTRIBUTES, FILE_SHARE_READ, FILE_SHARE_WRITE, GetDriveTypeW, GetLogicalDrives,
+        OPEN_EXISTING,
+    };
     use windows::Win32::System::IO::DeviceIoControl;
+    use windows::core::HSTRING;
     // IOCTL_VOLUME_GET_VOLUME_DISK_EXTENTS: VOLUME_DISK_EXTENTS { NumberOfDiskExtents, (DiskNumber, StartingOffset, ExtentLength)[] }.
     const IOCTL_VOLUME_GET_VOLUME_DISK_EXTENTS: u32 = 0x0056_0000;
     let mask = unsafe { GetLogicalDrives() };
@@ -147,14 +164,41 @@ fn letters_by_disk() -> Vec<(String, u32)> {
         if kind != 2 && kind != 3 {
             continue;
         }
-        let Ok(handle) = (unsafe { CreateFileW(&HSTRING::from(format!(r"\\.\{letter}:")), 0, FILE_SHARE_READ | FILE_SHARE_WRITE, None, OPEN_EXISTING, FILE_FLAGS_AND_ATTRIBUTES(0), None) }) else { continue };
+        let Ok(handle) = (unsafe {
+            CreateFileW(
+                &HSTRING::from(format!(r"\\.\{letter}:")),
+                0,
+                FILE_SHARE_READ | FILE_SHARE_WRITE,
+                None,
+                OPEN_EXISTING,
+                FILE_FLAGS_AND_ATTRIBUTES(0),
+                None,
+            )
+        }) else {
+            continue;
+        };
         let mut buf = [0u8; 256];
         let mut got = 0u32;
-        let ok = unsafe { DeviceIoControl(handle, IOCTL_VOLUME_GET_VOLUME_DISK_EXTENTS, None, 0, Some(buf.as_mut_ptr().cast()), buf.len() as u32, Some(&mut got), None) }.is_ok();
+        let ok = unsafe {
+            DeviceIoControl(
+                handle,
+                IOCTL_VOLUME_GET_VOLUME_DISK_EXTENTS,
+                None,
+                0,
+                Some(buf.as_mut_ptr().cast()),
+                buf.len() as u32,
+                Some(&mut got),
+                None,
+            )
+        }
+        .is_ok();
         let _ = unsafe { CloseHandle(handle) };
         if ok && got >= 32 && u32::from_le_bytes(buf[0..4].try_into().unwrap()) >= 1 {
             // The first extent starts at offset 8 (8-byte aligned): its disk number.
-            out.push((format!("{letter}:\\"), u32::from_le_bytes(buf[8..12].try_into().unwrap())));
+            out.push((
+                format!("{letter}:\\"),
+                u32::from_le_bytes(buf[8..12].try_into().unwrap()),
+            ));
         }
     }
     out
@@ -163,10 +207,12 @@ fn letters_by_disk() -> Vec<(String, u32)> {
 #[cfg(windows)]
 mod win {
     use super::DriveHealth;
-    use windows::core::HSTRING;
     use windows::Win32::Foundation::{CloseHandle, HANDLE};
-    use windows::Win32::Storage::FileSystem::{CreateFileW, FILE_FLAGS_AND_ATTRIBUTES, FILE_SHARE_READ, FILE_SHARE_WRITE, OPEN_EXISTING};
+    use windows::Win32::Storage::FileSystem::{
+        CreateFileW, FILE_FLAGS_AND_ATTRIBUTES, FILE_SHARE_READ, FILE_SHARE_WRITE, OPEN_EXISTING,
+    };
     use windows::Win32::System::IO::DeviceIoControl;
+    use windows::core::HSTRING;
 
     const IOCTL_STORAGE_QUERY_PROPERTY: u32 = 0x002D_1400;
     const IOCTL_STORAGE_PREDICT_FAILURE: u32 = 0x002D_1100;
@@ -189,7 +235,19 @@ mod win {
 
     impl Disk {
         fn open(n: u32) -> Option<Disk> {
-            unsafe { CreateFileW(&HSTRING::from(format!(r"\\.\PhysicalDrive{n}")), 0, FILE_SHARE_READ | FILE_SHARE_WRITE, None, OPEN_EXISTING, FILE_FLAGS_AND_ATTRIBUTES(0), None) }.ok().map(Disk)
+            unsafe {
+                CreateFileW(
+                    &HSTRING::from(format!(r"\\.\PhysicalDrive{n}")),
+                    0,
+                    FILE_SHARE_READ | FILE_SHARE_WRITE,
+                    None,
+                    OPEN_EXISTING,
+                    FILE_FLAGS_AND_ATTRIBUTES(0),
+                    None,
+                )
+            }
+            .ok()
+            .map(Disk)
         }
 
         /// Sends `code` with `input`: what came back, or None.
@@ -197,7 +255,19 @@ mod win {
             let mut out = vec![0u8; out_len];
             let mut got = 0u32;
             let input_ptr = (!input.is_empty()).then(|| input.as_ptr().cast());
-            unsafe { DeviceIoControl(self.0, code, input_ptr, input.len() as u32, Some(out.as_mut_ptr().cast()), out.len() as u32, Some(&mut got), None) }.ok()?;
+            unsafe {
+                DeviceIoControl(
+                    self.0,
+                    code,
+                    input_ptr,
+                    input.len() as u32,
+                    Some(out.as_mut_ptr().cast()),
+                    out.len() as u32,
+                    Some(&mut got),
+                    None,
+                )
+            }
+            .ok()?;
             out.truncate(got as usize);
             Some(out)
         }
@@ -243,13 +313,21 @@ mod win {
 
     pub fn read(n: u32) -> Option<DriveHealth> {
         let disk = Disk::open(n)?;
-        let mut h = DriveHealth { disk: n, verdict: "good", ..DriveHealth::default() };
+        let mut h = DriveHealth {
+            disk: n,
+            verdict: "good",
+            ..DriveHealth::default()
+        };
 
         // STORAGE_DEVICE_DESCRIPTOR: VendorIdOffset at 12, ProductIdOffset at 16, BusType at 28.
         let d = disk.property(STORAGE_DEVICE_PROPERTY, &[], 1024)?;
         let vendor = text_at(&d, u32_at(&d, 12).unwrap_or(0) as usize);
         let product = text_at(&d, u32_at(&d, 16).unwrap_or(0) as usize);
-        h.model = if vendor.is_empty() || product.starts_with(&vendor) { product } else { format!("{vendor} {product}") };
+        h.model = if vendor.is_empty() || product.starts_with(&vendor) {
+            product
+        } else {
+            format!("{vendor} {product}")
+        };
         let bus = u32_at(&d, 28).unwrap_or(0);
         h.bus = match bus {
             0x11 => "nvme",
@@ -269,7 +347,9 @@ mod win {
             for i in 0..count.min(64) {
                 // STORAGE_COUNTER: Type (4 bytes, padded to 8), Value (8 bytes).
                 let at = 16 + i * 16;
-                let (Some(kind), Some(value)) = (u32_at(&c, at), u64_at(&c, at + 8)) else { break };
+                let (Some(kind), Some(value)) = (u32_at(&c, at), u64_at(&c, at + 8)) else {
+                    break;
+                };
                 match kind {
                     1 if value > 0 && value < 200 => h.temperature = Some(value as i32),
                     5 | 8 if value > 0 => h.media_errors = Some(h.media_errors.unwrap_or(0) + value),
@@ -283,15 +363,17 @@ mod win {
 
         // The temperature Windows reads, and the drive's warning level.
         if let Some(t) = disk.property(STORAGE_DEVICE_TEMPERATURE_PROPERTY, &[], 512)
-            && t.len() >= 32 && u16_at(&t, 12).unwrap_or(0) > 0 {
-                h.readable = true;
-                let warning = u16_at(&t, 10).map(|w| w as i16 as i32).filter(|&w| w > 0);
-                h.temperature_warning = warning;
-                let now = u16_at(&t, 26).map(|v| v as i16 as i32).filter(|&v| v > 0 && v < 200);
-                if now.is_some() {
-                    h.temperature = now;
-                }
+            && t.len() >= 32
+            && u16_at(&t, 12).unwrap_or(0) > 0
+        {
+            h.readable = true;
+            let warning = u16_at(&t, 10).map(|w| w as i16 as i32).filter(|&w| w > 0);
+            h.temperature_warning = warning;
+            let now = u16_at(&t, 26).map(|v| v as i16 as i32).filter(|&v| v > 0 && v < 200);
+            if now.is_some() {
+                h.temperature = now;
             }
+        }
 
         if h.bus == "nvme" {
             nvme(&disk, &mut h);
@@ -305,14 +387,29 @@ mod win {
     fn nvme(disk: &Disk, h: &mut DriveHealth) {
         // STORAGE_PROTOCOL_SPECIFIC_DATA (40 bytes), the log asked for right after it.
         let mut spec = Vec::with_capacity(40);
-        for v in [PROTOCOL_TYPE_NVME, NVME_DATA_TYPE_LOG_PAGE, NVME_LOG_PAGE_HEALTH_INFO, 0, 40, 512, 0, 0, 0, 0] {
+        for v in [
+            PROTOCOL_TYPE_NVME,
+            NVME_DATA_TYPE_LOG_PAGE,
+            NVME_LOG_PAGE_HEALTH_INFO,
+            0,
+            40,
+            512,
+            0,
+            0,
+            0,
+            0,
+        ] {
             spec.extend_from_slice(&v.to_le_bytes());
         }
         spec.resize(40 + 512, 0);
         // STORAGE_PROTOCOL_DATA_DESCRIPTOR: Version, Size, then the specific data (40 bytes) and the log.
-        let Some(d) = disk.property(STORAGE_DEVICE_PROTOCOL_SPECIFIC_PROPERTY, &spec, 8 + 40 + 512) else { return };
+        let Some(d) = disk.property(STORAGE_DEVICE_PROTOCOL_SPECIFIC_PROPERTY, &spec, 8 + 40 + 512) else {
+            return;
+        };
         let offset = u32_at(&d, 8 + 16).unwrap_or(40) as usize;
-        let Some(log) = d.get(8 + offset..8 + offset + 512) else { return };
+        let Some(log) = d.get(8 + offset..8 + offset + 512) else {
+            return;
+        };
         h.readable = true;
         let warning = log[0];
         if let Some(kelvin) = u16_at(log, 1).filter(|&k| k > 273 && k < 473) {
@@ -336,7 +433,9 @@ mod win {
     /// A SATA drive's own failure prediction, and its SMART table where Windows hands it out.
     fn sata(disk: &Disk, h: &mut DriveHealth) {
         // STORAGE_PREDICT_FAILURE: PredictFailure, then the 512-byte SMART data.
-        let Some(p) = disk.ask(IOCTL_STORAGE_PREDICT_FAILURE, &[], 4 + 512) else { return };
+        let Some(p) = disk.ask(IOCTL_STORAGE_PREDICT_FAILURE, &[], 4 + 512) else {
+            return;
+        };
         if p.len() < 4 + 362 {
             return;
         }
@@ -357,13 +456,17 @@ mod win {
                 5 => h.reallocated = Some(raw & 0xFFFF_FFFF),
                 9 => h.power_on_hours = Some(raw & 0xFFFF_FFFF),
                 12 => h.power_cycles = Some(raw & 0xFFFF_FFFF),
-                194 | 190 if h.temperature.is_none() && (raw & 0xFF) > 0 && (raw & 0xFF) < 120 => h.temperature = Some((raw & 0xFF) as i32),
+                194 | 190 if h.temperature.is_none() && (raw & 0xFF) > 0 && (raw & 0xFF) < 120 => {
+                    h.temperature = Some((raw & 0xFF) as i32)
+                }
                 197 => h.pending = Some(raw & 0xFFFF_FFFF),
                 198 => h.media_errors = Some(raw & 0xFFFF_FFFF),
                 192 => h.unsafe_shutdowns = Some(raw & 0xFFFF_FFFF),
                 // Life left as the normalized value (100 = new) on most SSDs: Samsung 177, 231 SSD Life
                 // Left, Intel's 233, Crucial's 202, others' 169.
-                177 | 231 | 233 | 202 | 169 if value > 0 && value <= 100 => life_left = Some(life_left.map_or(value, |l: u32| l.min(value))),
+                177 | 231 | 233 | 202 | 169 if value > 0 && value <= 100 => {
+                    life_left = Some(life_left.map_or(value, |l: u32| l.min(value)))
+                }
                 _ => {}
             }
         }
@@ -379,14 +482,26 @@ mod tests {
 
     #[test]
     fn judges_what_it_reads() {
-        let mut h = DriveHealth { wear: Some(3), temperature: Some(41), ..DriveHealth::default() };
+        let mut h = DriveHealth {
+            wear: Some(3),
+            temperature: Some(41),
+            ..DriveHealth::default()
+        };
         judge(&mut h);
         assert_eq!((h.verdict, h.reasons.len()), ("good", 0));
-        let mut h = DriveHealth { wear: Some(93), reallocated: Some(8), ..DriveHealth::default() };
+        let mut h = DriveHealth {
+            wear: Some(93),
+            reallocated: Some(8),
+            ..DriveHealth::default()
+        };
         judge(&mut h);
         assert_eq!(h.verdict, "warning");
         assert_eq!(h.reasons.len(), 2);
-        let mut h = DriveHealth { spare: Some(4), spare_threshold: Some(10), ..DriveHealth::default() };
+        let mut h = DriveHealth {
+            spare: Some(4),
+            spare_threshold: Some(10),
+            ..DriveHealth::default()
+        };
         judge(&mut h);
         assert_eq!(h.verdict, "bad");
     }

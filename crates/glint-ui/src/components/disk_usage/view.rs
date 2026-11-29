@@ -5,7 +5,7 @@
 
 use super::colors::ColorMode;
 use super::model::Run;
-use super::plan::{self, Overlay, FOLDERS};
+use super::plan::{self, FOLDERS, Overlay};
 use super::words::{self, Style};
 use super::{DiskUsage, DiskUsageEvent, Drawn};
 use crate::actions;
@@ -14,7 +14,7 @@ use crate::kit::prelude::*;
 use crate::{state, t, theme};
 use glint_model::format::format_size;
 use glint_model::usage::growth_leaders;
-use gpui_kit::{anchored, canvas, deferred, rems, Anchor, Hsla};
+use gpui_kit::{Anchor, Hsla, anchored, canvas, deferred, rems};
 use std::time::Duration;
 
 /// The seconds in "Measuring … 12 s" tick this often.
@@ -43,10 +43,12 @@ impl DiskUsage {
         if self.ticker.is_some() {
             return;
         }
-        self.ticker = Some(cx.spawn(async move |this, cx| loop {
-            cx.background_executor().timer(TICK).await;
-            if this.update(cx, |_, cx| cx.notify()).is_err() {
-                break;
+        self.ticker = Some(cx.spawn(async move |this, cx| {
+            loop {
+                cx.background_executor().timer(TICK).await;
+                if this.update(cx, |_, cx| cx.notify()).is_err() {
+                    break;
+                }
             }
         }));
     }
@@ -70,7 +72,9 @@ impl DiskUsage {
                 ColorMode::Growth,
                 IconName::TrendingUp,
                 t!("Growth"),
-                t!("Color tiles by what grew in the last day, week or month, from the instant search index's daily marks (T)"),
+                t!(
+                    "Color tiles by what grew in the last day, week or month, from the instant search index's daily marks (T)"
+                ),
             ),
         ];
         row_start()

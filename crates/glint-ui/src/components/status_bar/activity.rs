@@ -218,36 +218,38 @@ impl StatusBar {
 
     /// While the popover is open: a few times a second, asks Windows about the listed files and looks again.
     fn keep_looking(&mut self, cx: &mut Context<Self>) {
-        self.feed.poll = Some(cx.spawn(async move |this, cx| loop {
-            cx.background_executor().timer(EVERY).await;
-            let Ok(Some((paths, stat))) = this.update(cx, |this, _| {
-                this.feed.open.then(|| {
-                    (
-                        this.feed.items.iter().map(|item| item.path.clone()).collect::<Vec<_>>(),
-                        this.feed.stat.clone(),
-                    )
-                })
-            }) else {
-                break;
-            };
-            let found = cx
-                .background_spawn(async move {
-                    paths
-                        .into_iter()
-                        .filter_map(|path| stat(&path).map(|found| (path, found)))
-                        .collect::<HashMap<_, _>>()
-                })
-                .await;
-            if this
-                .update(cx, |this, cx| {
-                    if this.feed.open {
-                        this.feed.stats.extend(found);
-                        this.look(cx);
-                    }
-                })
-                .is_err()
-            {
-                break;
+        self.feed.poll = Some(cx.spawn(async move |this, cx| {
+            loop {
+                cx.background_executor().timer(EVERY).await;
+                let Ok(Some((paths, stat))) = this.update(cx, |this, _| {
+                    this.feed.open.then(|| {
+                        (
+                            this.feed.items.iter().map(|item| item.path.clone()).collect::<Vec<_>>(),
+                            this.feed.stat.clone(),
+                        )
+                    })
+                }) else {
+                    break;
+                };
+                let found = cx
+                    .background_spawn(async move {
+                        paths
+                            .into_iter()
+                            .filter_map(|path| stat(&path).map(|found| (path, found)))
+                            .collect::<HashMap<_, _>>()
+                    })
+                    .await;
+                if this
+                    .update(cx, |this, cx| {
+                        if this.feed.open {
+                            this.feed.stats.extend(found);
+                            this.look(cx);
+                        }
+                    })
+                    .is_err()
+                {
+                    break;
+                }
             }
         }));
     }

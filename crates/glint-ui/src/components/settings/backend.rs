@@ -412,8 +412,8 @@ impl Backend for CoreBackend {
 fn known_folder(which: Known) -> Option<String> {
     use windows::Win32::System::Com::CoTaskMemFree;
     use windows::Win32::UI::Shell::{
-        FOLDERID_Desktop, FOLDERID_Documents, FOLDERID_Music, FOLDERID_Pictures, FOLDERID_Videos, SHGetKnownFolderPath,
-        KF_FLAG_DEFAULT,
+        FOLDERID_Desktop, FOLDERID_Documents, FOLDERID_Music, FOLDERID_Pictures, FOLDERID_Videos, KF_FLAG_DEFAULT,
+        SHGetKnownFolderPath,
     };
     let id = match which {
         Known::Documents => &FOLDERID_Documents,

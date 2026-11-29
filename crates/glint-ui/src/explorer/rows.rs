@@ -12,14 +12,14 @@
 
 use super::types::{Hit, Hits};
 use glint_model::entries::{
-    by_name, entry_order_by, is_hidden, matcher, matcher_marks, FileEntry, GitMarks, MarkReads, MarksOf, Reads,
-    SizeOf, Sort, SortKey,
+    FileEntry, GitMarks, MarkReads, MarksOf, Reads, SizeOf, Sort, SortKey, by_name, entry_order_by, is_hidden, matcher,
+    matcher_marks,
 };
-use glint_model::groups::{group_order_marked, GroupBy, GroupHeader, GroupedOrder, SizeOf as GroupSizeOf};
+use glint_model::groups::{GroupBy, GroupHeader, GroupedOrder, SizeOf as GroupSizeOf, group_order_marked};
 use glint_model::natural::NameKeys;
 use std::collections::{HashMap, HashSet};
-use std::sync::atomic::{AtomicUsize, Ordering as AtomicOrdering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering as AtomicOrdering};
 
 /// How many of a file's matching lines are shown under its row; the rest are counted on one more line.
 pub const HITS_SHOWN: usize = 3;
@@ -477,7 +477,11 @@ pub fn build_rows_while(entries: &Arc<[FileEntry]>, spec: &RowSpec, now: i64, wa
     // `matcher` is `None` for text that filters nothing (empty, or asking the models).
     let marks = spec.git.as_ref().map(|git| &*git.marks);
     let of = spec.marked.as_ref().map(|m| marks_reader(&m.marks));
-    let mark_reads = spec.marked.as_ref().zip(of.as_deref()).map(|(m, of)| MarkReads { of, labels: &m.labels });
+    let mark_reads = spec
+        .marked
+        .as_ref()
+        .zip(of.as_deref())
+        .map(|(m, of)| MarkReads { of, labels: &m.labels });
     let test = match &of {
         Some(of) => matcher_marks(&spec.filter, marks, None, Some(&**of), now),
         None => matcher(&spec.filter, marks, None),
@@ -728,8 +732,8 @@ fn with_hits(rows: Rows, inside: &RowInside) -> Rows {
             for i in 0..count {
                 let entry = rows.get(i);
                 let by_contents = entry.is_some_and(|entry| inside.only.contains(&entry.path));
-                let by_comment =
-                    by_contents && entry.is_some_and(|entry| inside.only.contains(&super::in_comments::key(&entry.path)));
+                let by_comment = by_contents
+                    && entry.is_some_and(|entry| inside.only.contains(&super::in_comments::key(&entry.path)));
                 if by_comment {
                     commented.push(index_of(i));
                 } else if by_contents {
@@ -841,7 +845,7 @@ fn with_hits(rows: Rows, inside: &RowInside) -> Rows {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use glint_model::entries::{attr, with_details, RawEntry};
+    use glint_model::entries::{RawEntry, attr, with_details};
 
     #[test]
     fn a_path_is_found_where_it_is_whichever_row_was_found_last() {
@@ -1274,7 +1278,11 @@ mod tests {
             ))
         };
         let marks = marked_with(
-            &[("a.txt", None, &["work"]), ("b.txt", Some("Work"), &[]), ("c.txt", Some("Red"), &["home"])],
+            &[
+                ("a.txt", None, &["work"]),
+                ("b.txt", Some("Work"), &[]),
+                ("c.txt", Some("Red"), &["home"]),
+            ],
             &["Work", "Red"],
         );
         assert_eq!(kept("tag:work", Some(marks.clone())), ["a.txt", "b.txt"]);
@@ -1294,7 +1302,10 @@ mod tests {
             names(&build_rows(
                 &entries,
                 &RowSpec {
-                    sort: Sort { key: SortKey::Label, desc },
+                    sort: Sort {
+                        key: SortKey::Label,
+                        desc,
+                    },
                     marked: Some(sample_marks()),
                     ..Default::default()
                 },
@@ -1313,7 +1324,11 @@ mod tests {
             &RowSpec {
                 group: GroupBy::Label,
                 marked: Some(marked_with(
-                    &[("a.txt", Some("Blue"), &[]), ("b.txt", Some("Red"), &[]), ("c.txt", Some("Blue"), &[])],
+                    &[
+                        ("a.txt", Some("Blue"), &[]),
+                        ("b.txt", Some("Red"), &[]),
+                        ("c.txt", Some("Blue"), &[]),
+                    ],
                     &["Red", "Blue"],
                 )),
                 ..Default::default()
@@ -1323,10 +1338,7 @@ mod tests {
         let layout = rows.groups.as_ref().expect("grouped");
         let heads: Vec<(&str, usize)> = layout.headers.iter().map(|h| (h.label.as_str(), h.count)).collect();
         assert_eq!(heads, [("Red", 1), ("Blue", 2), ("No label", 3)]);
-        assert_eq!(
-            names(&rows),
-            ["b.txt", "a.txt", "c.txt", "dir", "d.txt", "report.txt"]
-        );
+        assert_eq!(names(&rows), ["b.txt", "a.txt", "c.txt", "dir", "d.txt", "report.txt"]);
     }
 
     #[test]
@@ -1336,26 +1348,68 @@ mod tests {
             marked: Some(one.clone()),
             ..Default::default()
         };
-        assert_eq!(a, RowSpec { marked: Some(one.clone()), ..Default::default() });
+        assert_eq!(
+            a,
+            RowSpec {
+                marked: Some(one.clone()),
+                ..Default::default()
+            }
+        );
         let other = marked_with(&[("a.txt", None, &["x"])], &["Red", "Blue"]);
-        assert_ne!(a, RowSpec { marked: Some(other), ..Default::default() });
+        assert_ne!(
+            a,
+            RowSpec {
+                marked: Some(other),
+                ..Default::default()
+            }
+        );
         let other_labels = RowFileMarks {
             labels: labels_of(&["Blue"]),
             ..one
         };
-        assert_ne!(a, RowSpec { marked: Some(other_labels), ..Default::default() });
+        assert_ne!(
+            a,
+            RowSpec {
+                marked: Some(other_labels),
+                ..Default::default()
+            }
+        );
         assert_ne!(a, RowSpec::default());
     }
 
     #[test]
     fn a_filter_a_sort_or_a_group_by_a_mark_reads_marks_and_nothing_else_does() {
-        let by_name = Sort { key: SortKey::Name, desc: false };
+        let by_name = Sort {
+            key: SortKey::Name,
+            desc: false,
+        };
         assert!(reads_marks("x label:red", by_name, GroupBy::None));
-        assert!(reads_marks("", Sort { key: SortKey::Tags, desc: false }, GroupBy::None));
-        assert!(reads_marks("", Sort { key: SortKey::Label, desc: true }, GroupBy::None));
+        assert!(reads_marks(
+            "",
+            Sort {
+                key: SortKey::Tags,
+                desc: false
+            },
+            GroupBy::None
+        ));
+        assert!(reads_marks(
+            "",
+            Sort {
+                key: SortKey::Label,
+                desc: true
+            },
+            GroupBy::None
+        ));
         assert!(reads_marks("", by_name, GroupBy::Label));
         assert!(!reads_marks("x ext:pdf", by_name, GroupBy::None));
-        assert!(!reads_marks("", Sort { key: SortKey::Size, desc: false }, GroupBy::Kind));
+        assert!(!reads_marks(
+            "",
+            Sort {
+                key: SortKey::Size,
+                desc: false
+            },
+            GroupBy::Kind
+        ));
     }
 
     #[test]
@@ -1363,7 +1417,10 @@ mod tests {
         let entries = tricky_listing(20_000);
         let spec = RowSpec {
             filter: "a".into(),
-            sort: Sort { key: SortKey::Size, desc: true },
+            sort: Sort {
+                key: SortKey::Size,
+                desc: true,
+            },
             ..RowSpec::default()
         };
         let whole = build_rows(&entries, &spec, 0);
@@ -1571,7 +1628,7 @@ mod tests {
 
     #[test]
     fn color_filter_drops_non_matching_and_ranks_closest_first() {
-        use glint_model::oklab::{srgb_to_oklab, ColorFilter, Palette3};
+        use glint_model::oklab::{ColorFilter, Palette3, srgb_to_oklab};
         let entries: Arc<[FileEntry]> = Arc::from(vec![
             with_details(
                 RawEntry {
@@ -1638,7 +1695,7 @@ mod tests {
     /// `cargo test -p glint-ui --lib color_rows_cost_little -- --nocapture` (release shows the real gap).
     #[test]
     fn color_rows_cost_little() {
-        use glint_model::oklab::{palette_distance_sq, srgb_to_oklab, ColorFilter, Palette3};
+        use glint_model::oklab::{ColorFilter, Palette3, palette_distance_sq, srgb_to_oklab};
         let n = 100_000usize;
         let mut list = Vec::with_capacity(n);
         let mut palettes = std::collections::HashMap::with_capacity(n);
@@ -1735,7 +1792,7 @@ mod tests {
     /// A chord keeps the photos that have any of its colors, or all of them, ranked by the best or the worst.
     #[test]
     fn a_color_chord_keeps_photos_with_any_or_all_of_its_colors() {
-        use glint_model::oklab::{srgb_to_oklab, ChordMode, ColorFilter, Palette3};
+        use glint_model::oklab::{ChordMode, ColorFilter, Palette3, srgb_to_oklab};
         let photo = |name: &str| {
             with_details(
                 RawEntry {

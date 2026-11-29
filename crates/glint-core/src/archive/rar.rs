@@ -6,16 +6,16 @@
 //! UnRAR on a thread of its own and sends the bytes over a short channel. Stop, or a reader that
 //! goes away, makes the callback tell UnRAR to give up.
 
-use super::tree::{Item, ENCRYPTED, UNREADABLE};
 use super::Failure;
+use super::tree::{ENCRYPTED, Item, UNREADABLE};
 use std::collections::HashMap;
 use std::ffi::c_void;
 use std::io::{self, Read};
 use std::os::windows::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::{sync_channel, Receiver, SyncSender};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{Receiver, SyncSender, sync_channel};
 // unrar_sys builds UnRAR and links it; its constants are right, but its structs aren't (see `ffi`).
 extern crate unrar_sys;
 use unrar_sys as codes;
@@ -95,7 +95,12 @@ mod ffi {
         pub fn RAROpenArchiveEx(data: *mut OpenData) -> *mut c_void;
         pub fn RARCloseArchive(handle: *mut c_void) -> i32;
         pub fn RARReadHeaderEx(handle: *mut c_void, header: *mut Header) -> i32;
-        pub fn RARProcessFileW(handle: *mut c_void, operation: i32, dest_path: *const u16, dest_name: *const u16) -> i32;
+        pub fn RARProcessFileW(
+            handle: *mut c_void,
+            operation: i32,
+            dest_path: *const u16,
+            dest_name: *const u16,
+        ) -> i32;
     }
 }
 
@@ -139,7 +144,9 @@ fn wide(path: &Path) -> Vec<u16> {
 /// error says so, or for bad data (a wrong password decrypts RAR 4's to noise, with no check of its own).
 fn failure_with(code: i32, missing: &Option<String>, password: bool) -> Failure {
     match code {
-        codes::ERAR_MISSING_PASSWORD | codes::ERAR_BAD_PASSWORD | codes::ERAR_BAD_DATA if password => Failure::WrongPassword(String::new()),
+        codes::ERAR_MISSING_PASSWORD | codes::ERAR_BAD_PASSWORD | codes::ERAR_BAD_DATA if password => {
+            Failure::WrongPassword(String::new())
+        }
         code => failure(code, missing),
     }
 }
@@ -152,9 +159,14 @@ fn text(units: &[u16]) -> String {
 fn failure(code: i32, missing: &Option<String>) -> Failure {
     match code {
         codes::ERAR_MISSING_PASSWORD | codes::ERAR_BAD_PASSWORD => Failure::Encrypted,
-        codes::ERAR_EOPEN if missing.is_some() => Failure::Unreadable(format!("it goes on in the next volume (“{}”), which isn't there", missing.as_deref().unwrap_or_default())),
+        codes::ERAR_EOPEN if missing.is_some() => Failure::Unreadable(format!(
+            "it goes on in the next volume (“{}”), which isn't there",
+            missing.as_deref().unwrap_or_default()
+        )),
         codes::ERAR_BAD_DATA => Failure::Damaged("its data doesn't match its checksum".into()),
-        codes::ERAR_BAD_ARCHIVE | codes::ERAR_UNKNOWN_FORMAT => Failure::Damaged("it isn't a RAR archive UnRAR can read".into()),
+        codes::ERAR_BAD_ARCHIVE | codes::ERAR_UNKNOWN_FORMAT => {
+            Failure::Damaged("it isn't a RAR archive UnRAR can read".into())
+        }
         codes::ERAR_NO_MEMORY => Failure::Bomb("it needs more memory to unpack than there is".into()),
         codes::ERAR_EOPEN | codes::ERAR_EREAD => Failure::Io("the archive can't be read".into()),
         other => Failure::Damaged(format!("UnRAR error {other}")),
@@ -196,7 +208,11 @@ extern "system" fn callback(msg: u32, user: isize, p1: isize, p2: isize) -> i32 
             let Some(tx) = &feed.tx else { return 1 };
             // Safety: UnRAR passes the address and size of the data it just unpacked.
             let data = unsafe { std::slice::from_raw_parts(p1 as *const u8, p2.max(0) as usize) };
-            let piece = if feed.serving { Piece::Data(data.to_vec()) } else { Piece::Through(data.len() as u64) };
+            let piece = if feed.serving {
+                Piece::Data(data.to_vec())
+            } else {
+                Piece::Through(data.len() as u64)
+            };
             if tx.send(piece).is_err() {
                 return -1;
             }
@@ -212,7 +228,11 @@ extern "system" fn callback(msg: u32, user: isize, p1: isize, p2: isize) -> i32 
                 len += 1;
             }
             let name = text(unsafe { std::slice::from_raw_parts(start, len) });
-            feed.missing = Some(Path::new(&name).file_name().map_or(name.clone(), |n| n.to_string_lossy().into_owned()));
+            feed.missing = Some(
+                Path::new(&name)
+                    .file_name()
+                    .map_or(name.clone(), |n| n.to_string_lossy().into_owned()),
+            );
             -1
         }
         codes::UCM_CHANGEVOLUME if p2 == codes::RAR_VOL_NOTIFY => 1,
@@ -275,11 +295,19 @@ impl Opened {
                 unsafe { ffi::RARCloseArchive(handle) };
             }
             return Err(match result {
-                codes::ERAR_MISSING_PASSWORD | codes::ERAR_BAD_PASSWORD if feed.password.is_none() => Failure::EncryptedList(String::new()),
+                codes::ERAR_MISSING_PASSWORD | codes::ERAR_BAD_PASSWORD if feed.password.is_none() => {
+                    Failure::EncryptedList(String::new())
+                }
                 code => failure_with(code, &feed.missing, feed.password.is_some()),
             });
         }
-        Ok(Opened { handle, flags: data.flags, feed, name: vec![0; MAX_TARGET], target: vec![0; MAX_TARGET] })
+        Ok(Opened {
+            handle,
+            flags: data.flags,
+            feed,
+            name: vec![0; MAX_TARGET],
+            target: vec![0; MAX_TARGET],
+        })
     }
 
     fn feed(&mut self) -> &mut Feed {
@@ -307,7 +335,11 @@ impl Opened {
         let long_name = text(&self.name);
         let low_high = |low: u32, high: u32| (low as u64) | ((high as u64) << 32);
         Ok(Some(Header {
-            name: if long_name.is_empty() { text(&short_name) } else { long_name },
+            name: if long_name.is_empty() {
+                text(&short_name)
+            } else {
+                long_name
+            },
             target: text(&self.target),
             flags: raw.flags,
             size: low_high(raw.unp_size, raw.unp_size_high),
@@ -335,7 +367,10 @@ impl Drop for Opened {
 /// The first volume of the set `path` is in: "name.part1.rar" (with as many digits) for a later
 /// part of a set with new-style names, "name.rar" for an old-style ".r00". `path` itself otherwise.
 fn first_volume(path: &Path) -> PathBuf {
-    let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let name = path
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
     let lower = name.to_lowercase();
     if let Some(stem) = lower.strip_suffix(".rar") {
         if let Some(at) = stem.rfind(".part") {
@@ -348,7 +383,11 @@ fn first_volume(path: &Path) -> PathBuf {
                 }
             }
         }
-    } else if lower.len() > 4 && lower.as_bytes()[lower.len() - 4] == b'.' && lower.as_bytes()[lower.len() - 3] == b'r' && lower[lower.len() - 2..].bytes().all(|b| b.is_ascii_digit()) {
+    } else if lower.len() > 4
+        && lower.as_bytes()[lower.len() - 4] == b'.'
+        && lower.as_bytes()[lower.len() - 3] == b'r'
+        && lower[lower.len() - 2..].bytes().all(|b| b.is_ascii_digit())
+    {
         let candidate = path.with_file_name(format!("{}.rar", &name[..name.len() - 4]));
         if candidate.is_file() {
             return candidate;
@@ -361,7 +400,13 @@ fn first_volume(path: &Path) -> PathBuf {
 /// `password` for encrypted names and entries.
 pub fn open(path: &Path, max_entries: usize, password: Option<&str>) -> Result<(RarSource, Vec<Item>), Failure> {
     let first = first_volume(path);
-    let feed = Feed { tx: None, stop: Arc::new(AtomicBool::new(false)), serving: false, missing: None, password: password.map(|p| p.encode_utf16().collect()) };
+    let feed = Feed {
+        tx: None,
+        stop: Arc::new(AtomicBool::new(false)),
+        serving: false,
+        missing: None,
+        password: password.map(|p| p.encode_utf16().collect()),
+    };
     let mut archive = Opened::open(&first, codes::RAR_OM_LIST, feed)?;
     let solid = archive.flags & codes::ROADF_SOLID != 0;
     let mut items: Vec<Item> = Vec::new();
@@ -385,7 +430,9 @@ pub fn open(path: &Path, max_entries: usize, password: Option<&str>) -> Result<(
                 }
                 break;
             }
-            Err(code) if items.is_empty() => return Err(failure_with(code, &archive.feed().missing, password.is_some())),
+            Err(code) if items.is_empty() => {
+                return Err(failure_with(code, &archive.feed().missing, password.is_some()));
+            }
             // Damage past the first files: what was read so far lists.
             Err(_) => break,
         };
@@ -397,8 +444,18 @@ pub fn open(path: &Path, max_entries: usize, password: Option<&str>) -> Result<(
         packed = packed.saturating_add(header.packed);
         let modified = super::read::filetime_ms(header.filetime).unwrap_or(0);
         // Windows' attributes from Windows; from elsewhere, only whether nobody may write it.
-        let attrs = if header.host_os == 3 { if header.attrs & 0o222 == 0 { 0x1 } else { 0 } } else { header.attrs & 0x27 };
-        let mut item = Item { path: header.name, dir: flags & codes::RHDF_DIRECTORY != 0, size: header.size, modified, attrs };
+        let attrs = if header.host_os == 3 {
+            if header.attrs & 0o222 == 0 { 0x1 } else { 0 }
+        } else {
+            header.attrs & 0x27
+        };
+        let mut item = Item {
+            path: header.name,
+            dir: flags & codes::RHDF_DIRECTORY != 0,
+            size: header.size,
+            modified,
+            attrs,
+        };
         let target = header.target;
         let (entry, problem) = match header.redir_type {
             1..=3 if !target.is_empty() => {
@@ -411,13 +468,27 @@ pub fn open(path: &Path, max_entries: usize, password: Option<&str>) -> Result<(
             }
             // An older RAR's Unix symlink keeps its target as its data, which UnRAR reads only to
             // make the link, never to hand it on.
-            1..=3 => (Data::Unrar, Some(Failure::Unreadable("it's a symbolic link from an older RAR, whose target UnRAR doesn't pass on".into()))),
+            1..=3 => (
+                Data::Unrar,
+                Some(Failure::Unreadable(
+                    "it's a symbolic link from an older RAR, whose target UnRAR doesn't pass on".into(),
+                )),
+            ),
             _ if flags & codes::RHDF_ENCRYPTED != 0 => (Data::Unrar, password.is_none().then_some(Failure::Encrypted)),
-            _ if flags & codes::RHDF_SPLITBEFORE != 0 => (Data::Unrar, Some(Failure::Unreadable("it begins in the volume before this one, which isn't there".into()))),
+            _ if flags & codes::RHDF_SPLITBEFORE != 0 => (
+                Data::Unrar,
+                Some(Failure::Unreadable(
+                    "it begins in the volume before this one, which isn't there".into(),
+                )),
+            ),
             _ => (Data::Unrar, None),
         };
         if problem.is_some() {
-            item.attrs |= if matches!(problem, Some(Failure::Encrypted)) { ENCRYPTED } else { UNREADABLE };
+            item.attrs |= if matches!(problem, Some(Failure::Encrypted)) {
+                ENCRYPTED
+            } else {
+                UNREADABLE
+            };
         }
         items.push(item);
         data.push(entry);
@@ -434,15 +505,25 @@ pub fn open(path: &Path, max_entries: usize, password: Option<&str>) -> Result<(
         }
     }
     // Hard links and copies read their target: the last file before them with that name.
-    let by_name: HashMap<String, usize> = items.iter().enumerate().filter(|(_, i)| !i.dir).map(|(n, i)| (i.path.to_lowercase(), n)).collect();
+    let by_name: HashMap<String, usize> = items
+        .iter()
+        .enumerate()
+        .filter(|(_, i)| !i.dir)
+        .map(|(n, i)| (i.path.to_lowercase(), n))
+        .collect();
     for (link, target) in targets {
-        match by_name.get(&target.to_lowercase()).filter(|&&t| t != link && matches!(data[t], Data::Unrar) && problems[t].is_none()) {
+        match by_name
+            .get(&target.to_lowercase())
+            .filter(|&&t| t != link && matches!(data[t], Data::Unrar) && problems[t].is_none())
+        {
             Some(&t) => {
                 data[link] = Data::LinkTo(t);
                 items[link].size = items[t].size;
             }
             None => {
-                problems[link] = Some(Failure::Damaged(format!("it's a link to “{target}”, which isn't in the archive")));
+                problems[link] = Some(Failure::Damaged(format!(
+                    "it's a link to “{target}”, which isn't in the archive"
+                )));
                 items[link].attrs |= UNREADABLE;
             }
         }
@@ -454,7 +535,20 @@ pub fn open(path: &Path, max_entries: usize, password: Option<&str>) -> Result<(
         sum = sum.saturating_add(item.size);
     }
     let unpacked = sum;
-    Ok((RarSource { first, data, problems, solid, before, packed, unpacked, encrypted, password: password.map(str::to_string) }, items))
+    Ok((
+        RarSource {
+            first,
+            data,
+            problems,
+            solid,
+            before,
+            packed,
+            unpacked,
+            encrypted,
+            password: password.map(str::to_string),
+        },
+        items,
+    ))
 }
 
 impl RarSource {
@@ -484,7 +578,12 @@ impl RarSource {
 
     /// Links' targets from memory; the rest in passes through the archive in order, each header
     /// served at most once a pass (a hard link and its target take two).
-    pub fn read_each(&self, items: &[usize], each: &mut dyn FnMut(usize, &mut dyn Read) -> bool, skipped: &mut dyn FnMut(u64) -> bool) -> Vec<(usize, Failure)> {
+    pub fn read_each(
+        &self,
+        items: &[usize],
+        each: &mut dyn FnMut(usize, &mut dyn Read) -> bool,
+        skipped: &mut dyn FnMut(u64) -> bool,
+    ) -> Vec<(usize, Failure)> {
         let mut failed = Vec::new();
         // What each wanted item reads: (the header to serve, the item).
         let mut wanted: Vec<(usize, usize)> = Vec::new();
@@ -523,12 +622,21 @@ impl RarSource {
     }
 
     /// One pass through the archive for `pass` (headers in order, each once). False when stopped.
-    fn pass(&self, pass: &[(usize, usize)], each: &mut dyn FnMut(usize, &mut dyn Read) -> bool, skipped: &mut dyn FnMut(u64) -> bool, failed: &mut Vec<(usize, Failure)>) -> bool {
+    fn pass(
+        &self,
+        pass: &[(usize, usize)],
+        each: &mut dyn FnMut(usize, &mut dyn Read) -> bool,
+        skipped: &mut dyn FnMut(u64) -> bool,
+        failed: &mut Vec<(usize, Failure)>,
+    ) -> bool {
         let (tx, rx) = sync_channel(QUEUED);
         let stop = Arc::new(AtomicBool::new(false));
         let headers: Vec<usize> = pass.iter().map(|&(h, _)| h).collect();
         // Which of them a wrong password would fail.
-        let locked: Vec<bool> = headers.iter().map(|&h| self.password.is_some() && self.encrypted(h)).collect();
+        let locked: Vec<bool> = headers
+            .iter()
+            .map(|&h| self.password.is_some() && self.encrypted(h))
+            .collect();
         let password = self.password.as_deref().map(|p| p.encode_utf16().collect());
         let (first, solid, worker_stop) = (self.first.clone(), self.solid, stop.clone());
         let worker = std::thread::spawn(move || serve(&first, &headers, &locked, password, solid, tx, worker_stop));
@@ -538,7 +646,12 @@ impl RarSource {
             match rx.recv() {
                 Ok(Piece::Begin(k)) => {
                     served[k] = true;
-                    let mut reader = Pieces { rx: &rx, chunk: Vec::new(), at: 0, ended: false };
+                    let mut reader = Pieces {
+                        rx: &rx,
+                        chunk: Vec::new(),
+                        at: 0,
+                        ended: false,
+                    };
                     let keep = each(pass[k].1, &mut reader);
                     // Done early (a preview's first bytes): UnRAR stops at its next block rather
                     // than decompressing the rest for nobody.
@@ -565,7 +678,12 @@ impl RarSource {
                 }
                 Ok(Piece::Done(why)) => {
                     if let Some(why) = why {
-                        failed.extend(pass.iter().zip(&served).filter(|&(_, &s)| !s).map(|(&(_, i), _)| (i, why.clone())));
+                        failed.extend(
+                            pass.iter()
+                                .zip(&served)
+                                .filter(|&(_, &s)| !s)
+                                .map(|(&(_, i), _)| (i, why.clone())),
+                        );
                         served.iter_mut().for_each(|s| *s = true);
                     }
                     break;
@@ -579,7 +697,12 @@ impl RarSource {
         drop(rx);
         let _ = worker.join();
         if !go {
-            failed.extend(pass.iter().zip(&served).filter(|&(_, &s)| !s).map(|(&(_, i), _)| (i, Failure::Cancelled)));
+            failed.extend(
+                pass.iter()
+                    .zip(&served)
+                    .filter(|&(_, &s)| !s)
+                    .map(|(&(_, i), _)| (i, Failure::Cancelled)),
+            );
         }
         go
     }
@@ -587,8 +710,22 @@ impl RarSource {
 
 /// UnRAR's side of a pass: tests each header wanted, in order, sending its bytes; reads through
 /// (a solid archive) or skips the rest. `locked` says which wanted headers a wrong password fails.
-fn serve(first: &Path, headers: &[usize], locked: &[bool], password: Option<Vec<u16>>, solid: bool, tx: SyncSender<Piece>, stop: Arc<AtomicBool>) {
-    let feed = Feed { tx: Some(tx.clone()), stop: stop.clone(), serving: false, missing: None, password };
+fn serve(
+    first: &Path,
+    headers: &[usize],
+    locked: &[bool],
+    password: Option<Vec<u16>>,
+    solid: bool,
+    tx: SyncSender<Piece>,
+    stop: Arc<AtomicBool>,
+) {
+    let feed = Feed {
+        tx: Some(tx.clone()),
+        stop: stop.clone(),
+        serving: false,
+        missing: None,
+        password,
+    };
     let mut archive = match Opened::open(first, codes::RAR_OM_EXTRACT, feed) {
         Ok(a) => a,
         Err(e) => {
@@ -670,7 +807,10 @@ impl Read for Pieces<'_> {
                 Ok(_) => {}
                 Err(_) => {
                     self.ended = true;
-                    return Err(io::Error::new(io::ErrorKind::UnexpectedEof, "UnRAR stopped before the end of the file"));
+                    return Err(io::Error::new(
+                        io::ErrorKind::UnexpectedEof,
+                        "UnRAR stopped before the end of the file",
+                    ));
                 }
             }
         }
@@ -689,12 +829,22 @@ mod tests {
     fn finds_the_first_volume() {
         let dir = std::env::temp_dir().join(format!("glint-rar-volumes-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        for name in ["set.part01.rar", "set.part02.rar", "old.rar", "old.r00", "alone.part2.rar"] {
+        for name in [
+            "set.part01.rar",
+            "set.part02.rar",
+            "old.rar",
+            "old.r00",
+            "alone.part2.rar",
+        ] {
             std::fs::write(dir.join(name), b"").unwrap();
         }
         assert_eq!(first_volume(&dir.join("set.part02.rar")), dir.join("set.part01.rar"));
         assert_eq!(first_volume(&dir.join("old.r00")), dir.join("old.rar"));
-        assert_eq!(first_volume(&dir.join("alone.part2.rar")), dir.join("alone.part2.rar"), "no first part: this one");
+        assert_eq!(
+            first_volume(&dir.join("alone.part2.rar")),
+            dir.join("alone.part2.rar"),
+            "no first part: this one"
+        );
         assert_eq!(first_volume(&dir.join("old.rar")), dir.join("old.rar"));
         let _ = std::fs::remove_dir_all(&dir);
     }

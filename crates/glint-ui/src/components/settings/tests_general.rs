@@ -178,7 +178,10 @@ fn text_boxes_write_the_settings_as_they_are_typed_and_follow_a_change_from_else
     // Changing a setting from elsewhere (Reset, an import) puts its text back in the box.
     visual.update(|_, cx| state::update(cx, |s| s.editor_path = "E:\\Else.exe".into()));
     visual.run_until_parked();
-    assert_eq!(visual.update(|_, cx| editor.read(cx).value().to_string()), "E:\\Else.exe");
+    assert_eq!(
+        visual.update(|_, cx| editor.read(cx).value().to_string()),
+        "E:\\Else.exe"
+    );
 }
 
 #[gpui_kit::test]
@@ -191,7 +194,9 @@ fn browse_buttons_pick_a_folder_into_the_setting_and_cancel_changes_nothing(cx: 
     reveal(&mut visual, &view, "settings-button-gallery-add");
     lock(&fake.picks).push_back(None);
     click(&mut visual, "settings-button-gallery-add");
-    settle(&mut visual, |_| fake.calls().iter().any(|c| c.starts_with("pick_folder")));
+    settle(&mut visual, |_| {
+        fake.calls().iter().any(|c| c.starts_with("pick_folder"))
+    });
     assert!(settings(&mut visual).gallery_folders.is_empty());
     lock(&fake.picks).push_back(Some("D:\\Photos".into()));
     click(&mut visual, "settings-button-gallery-add");
@@ -375,9 +380,11 @@ fn a_mirrored_layout_and_arabic_names_carry_through(cx: &mut TestAppContext) {
     let input = visual.update(|_, cx| editor.read(cx).input().clone());
     type_into(&mut visual, &input, "ملفات_مؤقتة");
     click(&mut visual, "settings-button-find-exclusions-add");
-    assert!(settings(&mut visual)
-        .find_exclusions
-        .contains(&"ملفات_مؤقتة".to_string()));
+    assert!(
+        settings(&mut visual)
+            .find_exclusions
+            .contains(&"ملفات_مؤقتة".to_string())
+    );
     testing::set_rtl(false);
 }
 
@@ -390,7 +397,11 @@ fn opening_at_about_shows_its_page_and_marks_it_on_the_left(cx: &mut TestAppCont
     visual.run_until_parked();
     frame(&mut visual);
     assert_eq!(visual.update(|_, cx| view.read(cx).current_section_name()), "about");
-    assert_eq!(role_of(&mut visual, "About"), Some(Role::Heading), "the page's header names it");
+    assert_eq!(
+        role_of(&mut visual, "About"),
+        Some(Role::Heading),
+        "the page's header names it"
+    );
     let marked = visual.update(|window, cx| {
         window.render_frame(cx);
         window.find("settings-nav-about").selected()
@@ -457,7 +468,8 @@ fn a_suggestion_put_away_stays_away(cx: &mut TestAppContext) {
     settle(&mut visual, |cx| has(cx, "Keep Quick search's shortcut working"));
     click(&mut visual, "settings-suggestion-never-shortcut-needs-tray");
     assert!(!has(&mut visual, "Keep Quick search's shortcut working"));
-    let put_away = visual.update(|_, cx| crate::suggestions::dismissed(cx, crate::suggestions::Kind::ShortcutNeedsTray));
+    let put_away =
+        visual.update(|_, cx| crate::suggestions::dismissed(cx, crate::suggestions::Kind::ShortcutNeedsTray));
     assert!(put_away, "kept in the saved notices");
     // Its button does what it says: keep running in the tray.
     visual.update(|_, cx| state::update(cx, |s| s.keep_in_tray = false));
@@ -482,7 +494,10 @@ fn search_finds_a_setting_by_other_words_and_opens_its_page_with_the_row_marked(
     type_into(&mut visual, &search, "dark mode");
     click(&mut visual, "settings-found-0");
     assert_eq!(view.read_with(&visual, |v, _| v.page()), Page::Appearance);
-    assert!(visual.update(|_, cx| search.read(cx).value().is_empty()), "the search is put away");
+    assert!(
+        visual.update(|_, cx| search.read(cx).value().is_empty()),
+        "the search is put away"
+    );
     assert!(has(&mut visual, "Theme"));
     // Enter opens the first one found.
     type_into(&mut visual, &search, "start with");

@@ -12,13 +12,13 @@ pub mod lines;
 pub mod wanted;
 pub mod xyplorer;
 
-pub use labels::{default_labels, label_of, settled, shown, Label, Shown};
 pub(crate) use labels::shown_label;
+pub use labels::{Label, Shown, default_labels, label_of, settled, shown};
 pub use lines::{
-    clip_marks, clip_text, read_beside, read_export, read_ledger, write_beside, write_export, write_ledger, Beside,
-    Export, Line, Why,
+    Beside, Export, Line, Why, clip_marks, clip_text, read_beside, read_export, read_ledger, write_beside,
+    write_export, write_ledger,
 };
-pub use wanted::{Has, Terms, Wanted, KEYS};
+pub use wanted::{Has, KEYS, Terms, Wanted};
 pub use xyplorer::{XyExtra, XyFile, XyItem, XyKind, XyLabel};
 
 use serde::{Deserialize, Serialize};
@@ -83,7 +83,8 @@ impl Change {
         match self {
             Change::Label(l) => m.label = l.clone(),
             Change::Tags { add, remove } => {
-                m.tags.retain(|t| !remove.iter().any(|r| r.to_lowercase() == t.to_lowercase()));
+                m.tags
+                    .retain(|t| !remove.iter().any(|r| r.to_lowercase() == t.to_lowercase()));
                 for a in add {
                     if !m.tags.iter().any(|t| t.to_lowercase() == a.to_lowercase()) {
                         m.tags.push(a.clone());
@@ -93,7 +94,11 @@ impl Change {
             Change::Comment(c) => m.comment = c.clone(),
             Change::Put(p) => m = p.clone(),
             Change::Paste(p) => {
-                m = Change::Tags { add: p.tags.clone(), remove: Vec::new() }.apply(&m);
+                m = Change::Tags {
+                    add: p.tags.clone(),
+                    remove: Vec::new(),
+                }
+                .apply(&m);
                 m.label = p.label.clone().or(m.label);
                 m.comment = p.comment.clone().or(m.comment);
             }
@@ -139,11 +144,18 @@ pub fn tidy(marks: &Marks) -> Marks {
             tags.push(t);
         }
     }
-    let comment = marks
-        .comment
-        .as_deref()
-        .map(|c| c.replace("\r\n", "\n").replace('\r', "\n").replace('\0', "").trim_end().to_string());
-    Marks { label: label.filter(|l| !l.is_empty()), tags, comment: comment.filter(|c| !c.trim().is_empty()) }
+    let comment = marks.comment.as_deref().map(|c| {
+        c.replace("\r\n", "\n")
+            .replace('\r', "\n")
+            .replace('\0', "")
+            .trim_end()
+            .to_string()
+    });
+    Marks {
+        label: label.filter(|l| !l.is_empty()),
+        tags,
+        comment: comment.filter(|c| !c.trim().is_empty()),
+    }
 }
 
 /// Where an item's marks are kept: its own streams, the folder's `.glint-marks`, or the ledger on this PC.
@@ -212,13 +224,18 @@ mod tests {
 
     #[test]
     fn tidy_makes_a_label_one_trimmed_line() {
-        assert_eq!(tidy(&m(Some("  In\nreview "), &[], None)).label.as_deref(), Some("In review"));
+        assert_eq!(
+            tidy(&m(Some("  In\nreview "), &[], None)).label.as_deref(),
+            Some("In review")
+        );
         assert_eq!(tidy(&m(Some(" \n "), &[], None)).label, None);
     }
 
     #[test]
     fn tidy_cuts_a_long_label_on_a_character_boundary() {
-        let l = tidy(&m(Some(&"\u{e9}".repeat(300)), &[], None)).label.unwrap_or_default();
+        let l = tidy(&m(Some(&"\u{e9}".repeat(300)), &[], None))
+            .label
+            .unwrap_or_default();
         assert!(l.len() <= LABEL_CAP && !l.is_empty());
         assert!(l.chars().all(|c| c == '\u{e9}'));
     }
@@ -231,7 +248,10 @@ mod tests {
 
     #[test]
     fn tidy_ends_a_comments_lines_with_newlines_and_trims_its_end() {
-        assert_eq!(tidy(&m(None, &[], Some("one\r\ntwo\r  \n\n"))).comment.as_deref(), Some("one\ntwo"));
+        assert_eq!(
+            tidy(&m(None, &[], Some("one\r\ntwo\r  \n\n"))).comment.as_deref(),
+            Some("one\ntwo")
+        );
         assert_eq!(tidy(&m(None, &[], Some("a\0b"))).comment.as_deref(), Some("ab"));
     }
 
@@ -258,21 +278,33 @@ mod tests {
 
     #[test]
     fn a_change_sets_or_takes_off_the_label() {
-        assert_eq!(Change::Label(Some("Blue".into())).apply(&full()).label.as_deref(), Some("Blue"));
+        assert_eq!(
+            Change::Label(Some("Blue".into())).apply(&full()).label.as_deref(),
+            Some("Blue")
+        );
         let none = Change::Label(None).apply(&full());
-        assert_eq!((none.label, none.tags, none.comment), (None, full().tags, full().comment));
+        assert_eq!(
+            (none.label, none.tags, none.comment),
+            (None, full().tags, full().comment)
+        );
     }
 
     #[test]
     fn a_change_adds_and_takes_off_tags_in_any_case() {
-        let c = Change::Tags { add: vec!["New".into(), "work".into()], remove: vec!["OLD".into()] };
+        let c = Change::Tags {
+            add: vec!["New".into(), "work".into()],
+            remove: vec!["OLD".into()],
+        };
         assert_eq!(c.apply(&full()).tags, vec!["Work", "New"]);
         assert_eq!(c.apply(&full()).label.as_deref(), Some("Red"));
     }
 
     #[test]
     fn a_change_sets_or_takes_off_the_comment() {
-        assert_eq!(Change::Comment(Some("hi".into())).apply(&full()).comment.as_deref(), Some("hi"));
+        assert_eq!(
+            Change::Comment(Some("hi".into())).apply(&full()).comment.as_deref(),
+            Some("hi")
+        );
         let none = Change::Comment(None).apply(&full());
         assert_eq!((none.comment, none.label), (None, full().label));
     }
@@ -281,7 +313,10 @@ mod tests {
     fn put_and_label_tidy_what_they_are_given() {
         let put = Change::Put(m(Some("a\nb"), &["x", "X"], None)).apply(&full());
         assert_eq!(put, m(Some("a b"), &["x"], None));
-        assert_eq!(Change::Label(Some("a\nb".into())).apply(&full()).label.as_deref(), Some("a b"));
+        assert_eq!(
+            Change::Label(Some("a\nb".into())).apply(&full()).label.as_deref(),
+            Some("a b")
+        );
     }
 
     #[test]
@@ -309,8 +344,14 @@ mod tests {
     #[test]
     fn fill_takes_a_label_only_when_there_is_none() {
         let inc = m(Some("Blue"), &[], None);
-        assert_eq!(meet(&m(None, &[], None), &inc, Meet::Fill).0.label.as_deref(), Some("Blue"));
-        assert_eq!(meet(&m(Some("Red"), &[], None), &inc, Meet::Fill).0.label.as_deref(), Some("Red"));
+        assert_eq!(
+            meet(&m(None, &[], None), &inc, Meet::Fill).0.label.as_deref(),
+            Some("Blue")
+        );
+        assert_eq!(
+            meet(&m(Some("Red"), &[], None), &inc, Meet::Fill).0.label.as_deref(),
+            Some("Red")
+        );
     }
 
     #[test]
@@ -323,7 +364,10 @@ mod tests {
     fn fill_takes_a_comment_only_when_there_is_none() {
         let inc = m(None, &[], Some("theirs"));
         assert_eq!(meet(&Marks::default(), &inc, Meet::Fill), (inc.clone(), false));
-        assert_eq!(meet(&m(None, &[], Some("mine")), &inc, Meet::Fill).0.comment.as_deref(), Some("mine"));
+        assert_eq!(
+            meet(&m(None, &[], Some("mine")), &inc, Meet::Fill).0.comment.as_deref(),
+            Some("mine")
+        );
     }
 
     #[test]
@@ -336,7 +380,10 @@ mod tests {
 
     #[test]
     fn replace_gives_the_incoming_marks_even_when_empty() {
-        assert_eq!(meet(&full(), &Marks::default(), Meet::Replace), (Marks::default(), false));
+        assert_eq!(
+            meet(&full(), &Marks::default(), Meet::Replace),
+            (Marks::default(), false)
+        );
         let inc = m(Some("Blue"), &["z"], None);
         assert_eq!(meet(&full(), &inc, Meet::Replace), (inc, false));
     }

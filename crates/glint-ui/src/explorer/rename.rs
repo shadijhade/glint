@@ -10,7 +10,7 @@ use super::ops::{notify_failed, run_op};
 use super::ops_types::*;
 use super::tab::Selection;
 use super::types::*;
-use glint_model::entries::{is_archived, is_closed, is_recycled, with_details, FileEntry, RawEntry};
+use glint_model::entries::{FileEntry, RawEntry, is_archived, is_closed, is_recycled, with_details};
 use glint_model::js::js_trim;
 use glint_model::paths::{join_path, parent_path};
 use gpui_kit::{Context, Task};

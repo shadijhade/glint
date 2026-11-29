@@ -56,7 +56,10 @@ fn rules(facts: &Facts, probed: Option<&Probed>, available: &[&str]) -> Vec<(&'s
     let is_runnable = matches!(shape, Shape::Program | Shape::Installer | Shape::Script);
 
     // 1
-    if let Some(name) = probed.and_then(|p| p.locked_by.as_ref()).and_then(|names| names.first()) {
+    if let Some(name) = probed
+        .and_then(|p| p.locked_by.as_ref())
+        .and_then(|names| names.first())
+    {
         out.push(("do:locks", 9.5, Why::InUse(name.clone())));
     }
     // 2: an archive that was extracted already is opened where it went before it is extracted again.
@@ -68,7 +71,24 @@ fn rules(facts: &Facts, probed: Option<&Probed>, available: &[&str]) -> Vec<(&'s
         out.push(("do:extract-here", 9.0, Why::Plain));
     }
     // 2b: a checksum file: its files are checked against it (the row is in the menu only for the kinds that can be).
-    if !facts.fixed && facts.count == 1 && matches!(facts.ext.as_deref(), Some("md5" | "md5sum" | "sha1" | "sha1sum" | "sha256" | "sha256sum" | "sha512" | "sha512sum" | "b3sum" | "blake3")) {
+    if !facts.fixed
+        && facts.count == 1
+        && matches!(
+            facts.ext.as_deref(),
+            Some(
+                "md5"
+                    | "md5sum"
+                    | "sha1"
+                    | "sha1sum"
+                    | "sha256"
+                    | "sha256sum"
+                    | "sha512"
+                    | "sha512sum"
+                    | "b3sum"
+                    | "blake3"
+            )
+        )
+    {
         out.push(("do:check-sums", 8.8, Why::Plain));
     }
     // 3
@@ -92,9 +112,11 @@ fn rules(facts: &Facts, probed: Option<&Probed>, available: &[&str]) -> Vec<(&'s
     // 7: a folder selected, or the folder that is open (its menu with nothing selected; `probed` is its own).
     if matches!(shape, Shape::Folder | Shape::Nothing)
         && let Some(inside) = probed.and_then(|p| p.inside.as_ref())
-            && inside.done && inside.junk >= 500 * MB {
-                out.push(("do:cleanup", 7.5, Why::BuildOutput(inside.junk)));
-            }
+        && inside.done
+        && inside.junk >= 500 * MB
+    {
+        out.push(("do:cleanup", 7.5, Why::BuildOutput(inside.junk)));
+    }
     // 8
     if shape == Shape::Pdfs {
         out.push(("do:pdf:merge", 7.0, Why::Plain));
@@ -161,7 +183,11 @@ pub fn suggest(
         let rule = rules.iter().find(|(k, _, _)| *k == key);
         let uses = habits.action_uses(facts.shape, key);
         let weight = habits.action_weight(facts.shape, key, today);
-        let bonus = if uses >= USES_FOR_BONUS { weight.min(MOST_BONUS) } else { 0.0 };
+        let bonus = if uses >= USES_FOR_BONUS {
+            weight.min(MOST_BONUS)
+        } else {
+            0.0
+        };
         let score = rule.map_or(0.0, |(_, s, _)| *s) + bonus;
         let why = match rule {
             Some((_, _, why)) if *why != Why::Plain => why.clone(),
@@ -169,7 +195,11 @@ pub fn suggest(
             _ => Why::Plain,
         };
         if score >= LEAST {
-            kept.push(Pick { key: key.to_string(), why, score });
+            kept.push(Pick {
+                key: key.to_string(),
+                why,
+                score,
+            });
         }
     }
     // A stable sort keeps the menu's order among equal scores.
@@ -222,7 +252,11 @@ mod tests {
     const TODAY: u32 = 20_000;
 
     fn facts(shape: Shape) -> Facts {
-        Facts { shape, count: 1, ..Facts::default() }
+        Facts {
+            shape,
+            count: 1,
+            ..Facts::default()
+        }
     }
 
     fn all() -> Vec<&'static str> {
@@ -257,22 +291,38 @@ mod tests {
     }
 
     fn blocked(host: &str) -> Origin {
-        Origin { host: host.into(), blocked: true }
+        Origin {
+            host: host.into(),
+            blocked: true,
+        }
     }
 
     fn inside(junk: u64, done: bool) -> Inside {
-        Inside { files: 10, folders: 2, bytes: junk, junk, done, from_index: false }
+        Inside {
+            files: 10,
+            folders: 2,
+            bytes: junk,
+            junk,
+            done,
+            from_index: false,
+        }
     }
 
     fn habit(h: &mut Habits, shape: Shape, key: &str, n: u32, day: u32) {
-        h.actions.entry(shape.key().to_string()).or_default().insert(key.to_string(), Use { n, day });
+        h.actions
+            .entry(shape.key().to_string())
+            .or_default()
+            .insert(key.to_string(), Use { n, day });
     }
 
     /// Suggests with no habits. Compare is in the menu only for the shape that has two files to compare (`Files`),
     /// as in the real menu, so the other tests see the rule they test first.
     fn run(f: &Facts, p: Option<&Probed>, available: &[&str]) -> Vec<Pick> {
-        let menu: Vec<&str> =
-            available.iter().copied().filter(|k| *k != "do:compare" || f.shape == Shape::Files).collect();
+        let menu: Vec<&str> = available
+            .iter()
+            .copied()
+            .filter(|k| *k != "do:compare" || f.shape == Shape::Files)
+            .collect();
         suggest(f, p, &menu, &Habits::default(), TODAY, 10)
     }
 
@@ -286,10 +336,16 @@ mod tests {
 
     #[test]
     fn a_file_somebody_has_open_offers_the_locks_first() {
-        let p = Probed { locked_by: Some(vec!["Word".into(), "Excel".into()]), ..probed() };
+        let p = Probed {
+            locked_by: Some(vec!["Word".into(), "Excel".into()]),
+            ..probed()
+        };
         let picks = run(&facts(Shape::File), Some(&p), &all());
         assert_eq!(first(&picks), Some(("do:locks", 9.5, &Why::InUse("Word".into()))));
-        let p = Probed { locked_by: Some(Vec::new()), ..probed() };
+        let p = Probed {
+            locked_by: Some(Vec::new()),
+            ..probed()
+        };
         assert!(!has(&run(&facts(Shape::File), Some(&p), &all()), "do:locks"));
         assert!(!has(&run(&facts(Shape::File), None, &all()), "do:locks"));
     }
@@ -298,17 +354,30 @@ mod tests {
     fn an_archive_offers_extract_here_unless_it_is_fixed() {
         let picks = run(&facts(Shape::Archive), None, &all());
         assert_eq!(first(&picks), Some(("do:extract-here", 9.0, &Why::Plain)));
-        let fixed = Facts { fixed: true, ..facts(Shape::Archive) };
+        let fixed = Facts {
+            fixed: true,
+            ..facts(Shape::Archive)
+        };
         assert!(!has(&run(&fixed, None, &all()), "do:extract-here"));
     }
 
     #[test]
     fn an_archive_that_was_extracted_offers_its_folder_before_extracting_again() {
-        let done = Probed { extracted: Some(Some("C:\\x\\pack".into())), ..probed() };
+        let done = Probed {
+            extracted: Some(Some("C:\\x\\pack".into())),
+            ..probed()
+        };
         let picks = run(&facts(Shape::Archive), Some(&done), &all());
         assert_eq!(first(&picks), Some(("do:open-extracted", 9.2, &Why::Plain)));
-        assert_eq!(picks.get(1).map(|p| p.key.as_str()), Some("do:extract-here"), "extracting stays on offer");
-        let not_yet = Probed { extracted: Some(None), ..probed() };
+        assert_eq!(
+            picks.get(1).map(|p| p.key.as_str()),
+            Some("do:extract-here"),
+            "extracting stays on offer"
+        );
+        let not_yet = Probed {
+            extracted: Some(None),
+            ..probed()
+        };
         for p in [Some(&not_yet), None] {
             let picks = run(&facts(Shape::Archive), p, &all());
             assert_eq!(first(&picks), Some(("do:extract-here", 9.0, &Why::Plain)));
@@ -316,21 +385,37 @@ mod tests {
         }
         // The row has to be in the menu, and an archive in an archive can't be extracted.
         let without: Vec<&str> = all().into_iter().filter(|k| *k != "do:open-extracted").collect();
-        assert!(!has(&run(&facts(Shape::Archive), Some(&done), &without), "do:open-extracted"));
-        let fixed = Facts { fixed: true, ..facts(Shape::Archive) };
+        assert!(!has(
+            &run(&facts(Shape::Archive), Some(&done), &without),
+            "do:open-extracted"
+        ));
+        let fixed = Facts {
+            fixed: true,
+            ..facts(Shape::Archive)
+        };
         assert!(!has(&run(&fixed, Some(&done), &all()), "do:open-extracted"));
     }
 
     #[test]
     fn a_checksum_file_offers_to_check_the_files_beside_it() {
-        let sums = |ext: &str, fixed: bool| Facts { ext: Some(ext.into()), fixed, ..facts(Shape::File) };
+        let sums = |ext: &str, fixed: bool| Facts {
+            ext: Some(ext.into()),
+            fixed,
+            ..facts(Shape::File)
+        };
         for ext in ["md5", "sha1", "sha256", "sha512", "b3sum"] {
             let picks = run(&sums(ext, false), None, &all());
             assert_eq!(first(&picks), Some(("do:check-sums", 8.8, &Why::Plain)), "{ext}");
         }
-        assert!(!has(&run(&sums("sha256", true), None, &all()), "do:check-sums"), "not inside an archive");
+        assert!(
+            !has(&run(&sums("sha256", true), None, &all()), "do:check-sums"),
+            "not inside an archive"
+        );
         assert!(!has(&run(&sums("txt", false), None, &all()), "do:check-sums"));
-        let two = Facts { count: 2, ..sums("sha256", false) };
+        let two = Facts {
+            count: 2,
+            ..sums("sha256", false)
+        };
         assert!(!has(&run(&two, None, &all()), "do:check-sums"));
         let without: Vec<&str> = all().into_iter().filter(|k| *k != "do:check-sums").collect();
         assert!(!has(&run(&sums("sha256", false), None, &without), "do:check-sums"));
@@ -340,18 +425,33 @@ mod tests {
     fn a_disk_image_offers_mount_unless_it_is_fixed() {
         let picks = run(&facts(Shape::DiskImage), None, &all());
         assert_eq!(first(&picks), Some(("do:mount", 9.0, &Why::Plain)));
-        let fixed = Facts { fixed: true, ..facts(Shape::DiskImage) };
+        let fixed = Facts {
+            fixed: true,
+            ..facts(Shape::DiskImage)
+        };
         assert!(!has(&run(&fixed, None, &all()), "do:mount"));
     }
 
     #[test]
     fn a_downloaded_program_offers_defender_and_says_where_from() {
-        let p = Probed { origin: Some(blocked("github.com")), ..probed() };
+        let p = Probed {
+            origin: Some(blocked("github.com")),
+            ..probed()
+        };
         for shape in [Shape::Program, Shape::Installer, Shape::Script] {
             let picks = run(&facts(shape), Some(&p), &all());
-            assert_eq!(first(&picks), Some(("do:defender", 8.5, &Why::FromInternet("github.com".into()))));
+            assert_eq!(
+                first(&picks),
+                Some(("do:defender", 8.5, &Why::FromInternet("github.com".into())))
+            );
         }
-        let home = Probed { origin: Some(Origin { host: "x.com".into(), blocked: false }), ..probed() };
+        let home = Probed {
+            origin: Some(Origin {
+                host: "x.com".into(),
+                blocked: false,
+            }),
+            ..probed()
+        };
         assert!(!has(&run(&facts(Shape::Program), Some(&home), &all()), "do:defender"));
         assert!(!has(&run(&facts(Shape::Picture), Some(&p), &all()), "do:defender"));
     }
@@ -366,35 +466,62 @@ mod tests {
 
     #[test]
     fn an_unsigned_program_offers_the_sandbox() {
-        let p = Probed { signer: Some(Signer::Unsigned), ..probed() };
+        let p = Probed {
+            signer: Some(Signer::Unsigned),
+            ..probed()
+        };
         for shape in [Shape::Program, Shape::Installer] {
             let picks = run(&facts(shape), Some(&p), &all());
             assert_eq!(first(&picks), Some(("do:run-in-sandbox", 7.5, &Why::Unsigned)));
         }
-        let signed = Probed { signer: Some(Signer::Signed("Acme".into())), ..probed() };
-        assert!(!has(&run(&facts(Shape::Program), Some(&signed), &all()), "do:run-in-sandbox"));
+        let signed = Probed {
+            signer: Some(Signer::Signed("Acme".into())),
+            ..probed()
+        };
+        assert!(!has(
+            &run(&facts(Shape::Program), Some(&signed), &all()),
+            "do:run-in-sandbox"
+        ));
         assert!(!has(&run(&facts(Shape::Script), Some(&p), &all()), "do:run-in-sandbox"));
     }
 
     #[test]
     fn the_open_folders_own_menu_offers_cleanup_for_its_build_output_too() {
         // Nothing selected: the menu is the open folder's, and `probed` is what is known about that folder.
-        let p = Probed { inside: Some(inside(2_000 * MB, true)), ..probed() };
+        let p = Probed {
+            inside: Some(inside(2_000 * MB, true)),
+            ..probed()
+        };
         let picks = run(&facts(Shape::Nothing), Some(&p), &all());
         assert_eq!(first(&picks), Some(("do:cleanup", 7.5, &Why::BuildOutput(2_000 * MB))));
-        assert!(!has(&run(&facts(Shape::Nothing), None, &all()), "do:cleanup"), "nothing known, nothing offered");
-        let small = Probed { inside: Some(inside(10 * MB, true)), ..probed() };
+        assert!(
+            !has(&run(&facts(Shape::Nothing), None, &all()), "do:cleanup"),
+            "nothing known, nothing offered"
+        );
+        let small = Probed {
+            inside: Some(inside(10 * MB, true)),
+            ..probed()
+        };
         assert!(!has(&run(&facts(Shape::Nothing), Some(&small), &all()), "do:cleanup"));
     }
 
     #[test]
     fn a_folder_full_of_build_output_offers_cleanup() {
-        let p = Probed { inside: Some(inside(500 * MB, true)), ..probed() };
+        let p = Probed {
+            inside: Some(inside(500 * MB, true)),
+            ..probed()
+        };
         let picks = run(&facts(Shape::Folder), Some(&p), &all());
         assert_eq!(first(&picks), Some(("do:cleanup", 7.5, &Why::BuildOutput(500 * MB))));
-        let less = Probed { inside: Some(inside(500 * MB - 1, true)), ..probed() };
+        let less = Probed {
+            inside: Some(inside(500 * MB - 1, true)),
+            ..probed()
+        };
         assert!(!has(&run(&facts(Shape::Folder), Some(&less), &all()), "do:cleanup"));
-        let counting = Probed { inside: Some(inside(900 * MB, false)), ..probed() };
+        let counting = Probed {
+            inside: Some(inside(900 * MB, false)),
+            ..probed()
+        };
         assert!(!has(&run(&facts(Shape::Folder), Some(&counting), &all()), "do:cleanup"));
     }
 
@@ -407,24 +534,48 @@ mod tests {
 
     #[test]
     fn a_screenshot_offers_the_text_in_it() {
-        let f = Facts { first_name: "screenshot 2026-11-15.png".into(), ..facts(Shape::Picture) };
-        assert_eq!(first(&run(&f, None, &all())), Some(("do:copy-text-in", 6.5, &Why::Plain)));
-        let other = Facts { first_name: "holiday.png".into(), ..facts(Shape::Picture) };
+        let f = Facts {
+            first_name: "screenshot 2026-11-15.png".into(),
+            ..facts(Shape::Picture)
+        };
+        assert_eq!(
+            first(&run(&f, None, &all())),
+            Some(("do:copy-text-in", 6.5, &Why::Plain))
+        );
+        let other = Facts {
+            first_name: "holiday.png".into(),
+            ..facts(Shape::Picture)
+        };
         assert!(!has(&run(&other, None, &all()), "do:copy-text-in"));
     }
 
     #[test]
     fn a_big_video_offers_make_smaller() {
-        let f = Facts { bytes: 200 * MB, ..facts(Shape::Video) };
-        assert_eq!(first(&run(&f, None, &all())), Some(("do:make-smaller", 6.0, &Why::Plain)));
-        let small = Facts { bytes: 199 * MB, ..facts(Shape::Video) };
+        let f = Facts {
+            bytes: 200 * MB,
+            ..facts(Shape::Video)
+        };
+        assert_eq!(
+            first(&run(&f, None, &all())),
+            Some(("do:make-smaller", 6.0, &Why::Plain))
+        );
+        let small = Facts {
+            bytes: 199 * MB,
+            ..facts(Shape::Video)
+        };
         assert!(!has(&run(&small, None, &all()), "do:make-smaller"));
     }
 
     #[test]
     fn two_data_files_offer_to_be_queried_together() {
-        let f = Facts { count: 2, ..facts(Shape::Data) };
-        assert_eq!(first(&run(&f, None, &all())), Some(("do:query-together", 6.0, &Why::Plain)));
+        let f = Facts {
+            count: 2,
+            ..facts(Shape::Data)
+        };
+        assert_eq!(
+            first(&run(&f, None, &all())),
+            Some(("do:query-together", 6.0, &Why::Plain))
+        );
         assert!(!has(&run(&facts(Shape::Data), None, &all()), "do:query-together"));
     }
 
@@ -437,17 +588,35 @@ mod tests {
 
     #[test]
     fn a_downloaded_picture_offers_unblock() {
-        let p = Probed { origin: Some(blocked("example.org")), ..probed() };
+        let p = Probed {
+            origin: Some(blocked("example.org")),
+            ..probed()
+        };
         let picks = run(&facts(Shape::Picture), Some(&p), &all());
-        assert_eq!(first(&picks), Some(("do:unblock", 5.0, &Why::FromInternet("example.org".into()))));
-        let unblocked = Probed { origin: Some(Origin { host: "example.org".into(), blocked: false }), ..probed() };
-        assert!(!has(&run(&facts(Shape::Picture), Some(&unblocked), &all()), "do:unblock"));
+        assert_eq!(
+            first(&picks),
+            Some(("do:unblock", 5.0, &Why::FromInternet("example.org".into())))
+        );
+        let unblocked = Probed {
+            origin: Some(Origin {
+                host: "example.org".into(),
+                blocked: false,
+            }),
+            ..probed()
+        };
+        assert!(!has(
+            &run(&facts(Shape::Picture), Some(&unblocked), &all()),
+            "do:unblock"
+        ));
     }
 
     #[test]
     fn songs_offer_the_tag_editor() {
         for shape in [Shape::Song, Shape::Songs] {
-            assert_eq!(first(&run(&facts(shape), None, &all())), Some(("do:edit-songs", 4.0, &Why::Plain)));
+            assert_eq!(
+                first(&run(&facts(shape), None, &all())),
+                Some(("do:edit-songs", 4.0, &Why::Plain))
+            );
         }
         assert!(!has(&run(&facts(Shape::Video), None, &all()), "do:edit-songs"));
     }
@@ -465,7 +634,10 @@ mod tests {
     fn copy_to_the_other_pane_is_offered_unless_fixed_or_missing() {
         let picks = run(&facts(Shape::File), None, &all());
         assert_eq!(first(&picks), Some(("do:copy-other", 2.5, &Why::Plain)));
-        let fixed = Facts { fixed: true, ..facts(Shape::File) };
+        let fixed = Facts {
+            fixed: true,
+            ..facts(Shape::File)
+        };
         assert!(!has(&run(&fixed, None, &all()), "do:copy-other"));
         let without: Vec<&str> = all().into_iter().filter(|k| *k != "do:copy-other").collect();
         assert!(!has(&run(&facts(Shape::File), None, &without), "do:copy-other"));
@@ -473,7 +645,10 @@ mod tests {
 
     #[test]
     fn a_locked_archive_offers_locks_before_extract() {
-        let p = Probed { locked_by: Some(vec!["7-Zip".into()]), ..probed() };
+        let p = Probed {
+            locked_by: Some(vec!["7-Zip".into()]),
+            ..probed()
+        };
         let picks = run(&facts(Shape::Archive), Some(&p), &all());
         let keys: Vec<&str> = picks.iter().map(|p| p.key.as_str()).collect();
         assert_eq!(&keys[..2], ["do:locks", "do:extract-here"]);
@@ -481,7 +656,11 @@ mod tests {
 
     #[test]
     fn a_blocked_unsigned_program_offers_defender_then_sandbox_and_not_unblock() {
-        let p = Probed { origin: Some(blocked("evil.example")), signer: Some(Signer::Unsigned), ..probed() };
+        let p = Probed {
+            origin: Some(blocked("evil.example")),
+            signer: Some(Signer::Unsigned),
+            ..probed()
+        };
         let picks = run(&facts(Shape::Program), Some(&p), &all());
         let keys: Vec<&str> = picks.iter().map(|p| p.key.as_str()).collect();
         assert_eq!(&keys[..2], ["do:defender", "do:run-in-sandbox"]);
@@ -503,7 +682,10 @@ mod tests {
 
     #[test]
     fn a_key_the_menu_does_not_have_is_not_returned() {
-        let p = Probed { locked_by: Some(vec!["Word".into()]), ..probed() };
+        let p = Probed {
+            locked_by: Some(vec!["Word".into()]),
+            ..probed()
+        };
         let picks = run(&facts(Shape::Archive), Some(&p), &["cmd:open", "do:x-ray"]);
         assert!(picks.is_empty());
     }
@@ -529,10 +711,16 @@ mod tests {
         let mut h = Habits::default();
         habit(&mut h, Shape::File, "do:locks", 5, TODAY);
         habit(&mut h, Shape::File, "do:copy-other", 2, TODAY);
-        let p = Probed { locked_by: Some(vec!["Word".into()]), ..probed() };
+        let p = Probed {
+            locked_by: Some(vec!["Word".into()]),
+            ..probed()
+        };
         let picks = suggest(&facts(Shape::File), Some(&p), &all(), &h, TODAY, 5);
         let locks = picks.iter().find(|p| p.key == "do:locks");
-        assert_eq!(locks.map(|p| (&p.why, p.score)), Some((&Why::InUse("Word".into()), 14.5)));
+        assert_eq!(
+            locks.map(|p| (&p.why, p.score)),
+            Some((&Why::InUse("Word".into()), 14.5))
+        );
 
         let mut h = Habits::default();
         habit(&mut h, Shape::Archive, "do:extract-here", 2, TODAY);
@@ -557,7 +745,10 @@ mod tests {
         habit(&mut h, Shape::File, "do:c", 3, TODAY);
         let avail = ["do:c", "do:a", "do:b"];
         let f = facts(Shape::File);
-        let keys: Vec<String> = suggest(&f, None, &avail, &h, TODAY, 10).into_iter().map(|p| p.key).collect();
+        let keys: Vec<String> = suggest(&f, None, &avail, &h, TODAY, 10)
+            .into_iter()
+            .map(|p| p.key)
+            .collect();
         assert_eq!(keys, ["do:c", "do:a", "do:b"]);
         assert_eq!(suggest(&f, None, &avail, &h, TODAY, 2).len(), 2);
         assert!(suggest(&f, None, &avail, &h, TODAY, 0).is_empty());
@@ -565,8 +756,21 @@ mod tests {
 
     #[test]
     fn the_folders_own_menu_has_no_rule_but_offers_a_habit() {
-        let f = Facts { shape: Shape::Nothing, ..Facts::default() };
-        assert!(suggest(&f, None, &["task:open-terminal", "do:x-ray"], &Habits::default(), TODAY, 3).is_empty());
+        let f = Facts {
+            shape: Shape::Nothing,
+            ..Facts::default()
+        };
+        assert!(
+            suggest(
+                &f,
+                None,
+                &["task:open-terminal", "do:x-ray"],
+                &Habits::default(),
+                TODAY,
+                3
+            )
+            .is_empty()
+        );
         let mut h = Habits::default();
         habit(&mut h, Shape::Nothing, "task:open-terminal", 5, TODAY);
         let picks = suggest(&f, None, &["task:open-terminal", "do:x-ray"], &h, TODAY, 3);
@@ -576,7 +780,12 @@ mod tests {
     }
 
     fn place(uses: u32, share: f64) -> Place {
-        Place { folder: r"C:\Invoices".into(), uses, weight: uses as f64, share }
+        Place {
+            folder: r"C:\Invoices".into(),
+            uses,
+            weight: uses as f64,
+            share,
+        }
     }
 
     #[test]

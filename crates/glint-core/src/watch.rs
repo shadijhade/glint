@@ -2,13 +2,13 @@
 //! elsewhere, like Explorer.
 
 use crate::fsx::blocking;
+use crate::host::{State, Window};
 use notify::{RecommendedWatcher, RecursiveMode, Watcher};
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
-use crate::host::{State, Window};
 
 /// One watcher per folder, by its lowercase path.
 #[derive(Default)]
@@ -50,8 +50,8 @@ pub async fn watch_dirs(window: Window, state: State<'_, FolderWatcher>, paths: 
 fn removable(path: &str) -> bool {
     #[cfg(windows)]
     if let Some(drive) = path.get(..2).filter(|d| d.ends_with(':')) {
-        use windows::core::HSTRING;
         use windows::Win32::Storage::FileSystem::GetDriveTypeW;
+        use windows::core::HSTRING;
         const DRIVE_REMOVABLE: u32 = 2;
         return unsafe { GetDriveTypeW(&HSTRING::from(format!("{drive}\\"))) } == DRIVE_REMOVABLE;
     }
@@ -78,6 +78,8 @@ fn watch(window: &Window, path: &str) -> Result<RecommendedWatcher, String> {
         }
     })
     .map_err(|e| e.to_string())?;
-    watcher.watch(Path::new(path), RecursiveMode::NonRecursive).map_err(|e| e.to_string())?;
+    watcher
+        .watch(Path::new(path), RecursiveMode::NonRecursive)
+        .map_err(|e| e.to_string())?;
     Ok(watcher)
 }

@@ -77,21 +77,33 @@ fn with_path(command: &str, path: &str) -> String {
 
 #[cfg(windows)]
 mod imp {
-    use super::{with_path, without_access_key, NewKind};
+    use super::{NewKind, with_path, without_access_key};
     use crate::thumbs::Pixels;
     use std::collections::HashSet;
     use std::io::Write;
     use std::path::{Path, PathBuf};
     use std::time::{Duration, Instant};
-    use windows::core::{HSTRING, PCWSTR, PWSTR};
     use windows::Win32::Foundation::{CloseHandle, ERROR_MORE_DATA, ERROR_SUCCESS};
-    use windows::Win32::Graphics::Gdi::{CreateCompatibleDC, DeleteDC, DeleteObject, GetDIBits, GetObjectW, BITMAP, BITMAPINFO, BITMAPINFOHEADER, BI_RGB, DIB_RGB_COLORS, HBITMAP, HGDIOBJ};
+    use windows::Win32::Graphics::Gdi::{
+        BI_RGB, BITMAP, BITMAPINFO, BITMAPINFOHEADER, CreateCompatibleDC, DIB_RGB_COLORS, DeleteDC, DeleteObject,
+        GetDIBits, GetObjectW, HBITMAP, HGDIOBJ,
+    };
     use windows::Win32::Storage::FileSystem::FILE_ATTRIBUTE_NORMAL;
     use windows::Win32::System::Com::CoTaskMemFree;
-    use windows::Win32::System::Registry::{RegCloseKey, RegEnumKeyExW, RegGetValueW, RegOpenKeyExW, HKEY, HKEY_CLASSES_ROOT, HKEY_CURRENT_USER, KEY_READ, REG_BINARY, REG_VALUE_TYPE, RRF_RT_ANY};
-    use windows::Win32::System::Threading::{CreateProcessW, CREATE_UNICODE_ENVIRONMENT, PROCESS_INFORMATION, STARTUPINFOW};
-    use windows::Win32::UI::Shell::{AssocQueryStringW, SHGetFileInfoW, SHGetKnownFolderPath, SHLoadIndirectString, ASSOCF_NONE, ASSOCSTR_FRIENDLYDOCNAME, FOLDERID_CommonTemplates, FOLDERID_Templates, KF_FLAG_DEFAULT, SHFILEINFOW, SHGFI_ICON, SHGFI_LARGEICON, SHGFI_USEFILEATTRIBUTES};
+    use windows::Win32::System::Registry::{
+        HKEY, HKEY_CLASSES_ROOT, HKEY_CURRENT_USER, KEY_READ, REG_BINARY, REG_VALUE_TYPE, RRF_RT_ANY, RegCloseKey,
+        RegEnumKeyExW, RegGetValueW, RegOpenKeyExW,
+    };
+    use windows::Win32::System::Threading::{
+        CREATE_UNICODE_ENVIRONMENT, CreateProcessW, PROCESS_INFORMATION, STARTUPINFOW,
+    };
+    use windows::Win32::UI::Shell::{
+        ASSOCF_NONE, ASSOCSTR_FRIENDLYDOCNAME, AssocQueryStringW, FOLDERID_CommonTemplates, FOLDERID_Templates,
+        KF_FLAG_DEFAULT, SHFILEINFOW, SHGFI_ICON, SHGFI_LARGEICON, SHGFI_USEFILEATTRIBUTES, SHGetFileInfoW,
+        SHGetKnownFolderPath, SHLoadIndirectString,
+    };
     use windows::Win32::UI::WindowsAndMessaging::{DestroyIcon, GetIconInfo, HICON, ICONINFO};
+    use windows::core::{HSTRING, PCWSTR, PWSTR};
 
     /// What File Explorer keeps of its New menu after reading every file type, in its order.
     const EXPLORER_LIST: &str = r"Software\Microsoft\Windows\CurrentVersion\Explorer\Discardable\PostSetup\ShellNew";
@@ -101,13 +113,25 @@ mod imp {
         let (key, name) = (HSTRING::from(key), HSTRING::from(name));
         let mut kind = REG_VALUE_TYPE::default();
         let mut size = 0u32;
-        if unsafe { RegGetValueW(root, &key, &name, RRF_RT_ANY, Some(&mut kind), None, Some(&mut size)) } != ERROR_SUCCESS {
+        if unsafe { RegGetValueW(root, &key, &name, RRF_RT_ANY, Some(&mut kind), None, Some(&mut size)) }
+            != ERROR_SUCCESS
+        {
             return None;
         }
         for _ in 0..3 {
             let mut data = vec![0u8; size as usize + 2];
             size = data.len() as u32;
-            match unsafe { RegGetValueW(root, &key, &name, RRF_RT_ANY, Some(&mut kind), Some(data.as_mut_ptr().cast()), Some(&mut size)) } {
+            match unsafe {
+                RegGetValueW(
+                    root,
+                    &key,
+                    &name,
+                    RRF_RT_ANY,
+                    Some(&mut kind),
+                    Some(data.as_mut_ptr().cast()),
+                    Some(&mut size),
+                )
+            } {
                 ERROR_SUCCESS => {
                     data.truncate(size as usize);
                     return Some((kind, data));
@@ -148,14 +172,27 @@ mod imp {
         }
         let mut out = [0u16; 512];
         unsafe { SHLoadIndirectString(&HSTRING::from(text), &mut out, None) }.ok()?;
-        Some(String::from_utf16_lossy(&out[..out.iter().position(|&u| u == 0).unwrap_or(0)]))
+        Some(String::from_utf16_lossy(
+            &out[..out.iter().position(|&u| u == 0).unwrap_or(0)],
+        ))
     }
 
     /// A file type's name, as File Explorer's Type column has it ("Microsoft Word Document").
     fn friendly(ext: &str) -> Option<String> {
         let mut out = [0u16; 512];
         let mut len = out.len() as u32;
-        unsafe { AssocQueryStringW(ASSOCF_NONE, ASSOCSTR_FRIENDLYDOCNAME, &HSTRING::from(ext), PCWSTR::null(), Some(PWSTR(out.as_mut_ptr())), &mut len) }.ok().ok()?;
+        unsafe {
+            AssocQueryStringW(
+                ASSOCF_NONE,
+                ASSOCSTR_FRIENDLYDOCNAME,
+                &HSTRING::from(ext),
+                PCWSTR::null(),
+                Some(PWSTR(out.as_mut_ptr())),
+                &mut len,
+            )
+        }
+        .ok()
+        .ok()?;
         let name = String::from_utf16_lossy(&out[..out.iter().position(|&u| u == 0).unwrap_or(0)]);
         (!name.is_empty()).then_some(name)
     }
@@ -163,14 +200,22 @@ mod imp {
     /// Where a file type's New menu entry is: under the type its extension names (`.docx\Word.Document.12\ShellNew`), or the extension's own.
     fn shell_new(ext: &str) -> Option<String> {
         let progid = string(HKEY_CLASSES_ROOT, ext, "").filter(|p| !p.is_empty() && !p.contains('\\'));
-        progid.map(|p| format!(r"{ext}\{p}\ShellNew")).into_iter().chain([format!(r"{ext}\ShellNew")]).find(|key| exists(HKEY_CLASSES_ROOT, key))
+        progid
+            .map(|p| format!(r"{ext}\{p}\ShellNew"))
+            .into_iter()
+            .chain([format!(r"{ext}\ShellNew")])
+            .find(|key| exists(HKEY_CLASSES_ROOT, key))
     }
 
     /// The extensions File Explorer's New menu lists: its own list, or (before File Explorer has made
     /// one) every file type with a ShellNew key.
     fn listed() -> Vec<String> {
         if let Some((_, data)) = value(HKEY_CURRENT_USER, EXPLORER_LIST, "Classes") {
-            let names: Vec<String> = utf16(&data).split(|&u| u == 0).filter(|s| !s.is_empty()).map(String::from_utf16_lossy).collect();
+            let names: Vec<String> = utf16(&data)
+                .split(|&u| u == 0)
+                .filter(|s| !s.is_empty())
+                .map(String::from_utf16_lossy)
+                .collect();
             if !names.is_empty() {
                 return names;
             }
@@ -179,7 +224,18 @@ mod imp {
         let mut name = [0u16; 256];
         for i in 0.. {
             let mut len = name.len() as u32;
-            match unsafe { RegEnumKeyExW(HKEY_CLASSES_ROOT, i, Some(PWSTR(name.as_mut_ptr())), &mut len, None, None, None, None) } {
+            match unsafe {
+                RegEnumKeyExW(
+                    HKEY_CLASSES_ROOT,
+                    i,
+                    Some(PWSTR(name.as_mut_ptr())),
+                    &mut len,
+                    None,
+                    None,
+                    None,
+                    None,
+                )
+            } {
                 ERROR_SUCCESS => {
                     let ext = String::from_utf16_lossy(&name[..len as usize]);
                     if ext.starts_with('.') && shell_new(&ext).is_some() {
@@ -222,7 +278,11 @@ mod imp {
             text.map(PathBuf::from)
         };
         let windows = std::env::var_os("SystemRoot").map(|r| PathBuf::from(r).join("ShellNew"));
-        [known(&FOLDERID_Templates), known(&FOLDERID_CommonTemplates), windows].into_iter().flatten().map(|dir| dir.join(named)).find(|p| p.is_file())
+        [known(&FOLDERID_Templates), known(&FOLDERID_CommonTemplates), windows]
+            .into_iter()
+            .flatten()
+            .map(|dir| dir.join(named))
+            .find(|p| p.is_file())
     }
 
     /// What a file type's ShellNew key says; None for a kind a COM handler makes, or one whose template is gone.
@@ -235,7 +295,11 @@ mod imp {
         let how = if let Some(command) = string(HKEY_CLASSES_ROOT, &key, "Command").filter(|c| !c.trim().is_empty()) {
             How::Run(command)
         } else if let Some((kind, data)) = get("Data") {
-            How::Bytes(if kind == REG_BINARY { data } else { text(&data).into_bytes() })
+            How::Bytes(if kind == REG_BINARY {
+                data
+            } else {
+                text(&data).into_bytes()
+            })
         } else if let Some(file) = string(HKEY_CLASSES_ROOT, &key, "FileName").filter(|f| !f.is_empty()) {
             How::Copy(template(&file)?)
         } else if get("NullFile").is_some() {
@@ -243,7 +307,12 @@ mod imp {
         } else {
             return None;
         };
-        let read = |name: &str| string(HKEY_CLASSES_ROOT, &key, name).and_then(|t| indirect(&t)).map(|t| without_access_key(&t)).filter(|t| !t.trim().is_empty());
+        let read = |name: &str| {
+            string(HKEY_CLASSES_ROOT, &key, name)
+                .and_then(|t| indirect(&t))
+                .map(|t| without_access_key(&t))
+                .filter(|t| !t.trim().is_empty())
+        };
         let friendly = friendly(ext);
         let name = read("MenuText").or_else(|| friendly.clone())?;
         let item = read("ItemName").or_else(|| friendly.map(|f| format!("New {f}")))?;
@@ -253,7 +322,15 @@ mod imp {
     /// A file type's icon, as File Explorer shows it.
     fn icon(ext: &str) -> Option<std::sync::Arc<Pixels>> {
         let mut info = SHFILEINFOW::default();
-        let found = unsafe { SHGetFileInfoW(&HSTRING::from(ext), FILE_ATTRIBUTE_NORMAL, Some(&mut info), size_of::<SHFILEINFOW>() as u32, SHGFI_ICON | SHGFI_LARGEICON | SHGFI_USEFILEATTRIBUTES) };
+        let found = unsafe {
+            SHGetFileInfoW(
+                &HSTRING::from(ext),
+                FILE_ATTRIBUTE_NORMAL,
+                Some(&mut info),
+                size_of::<SHFILEINFOW>() as u32,
+                SHGFI_ICON | SHGFI_LARGEICON | SHGFI_USEFILEATTRIBUTES,
+            )
+        };
         if found == 0 || info.hIcon.is_invalid() {
             return None;
         }
@@ -267,23 +344,31 @@ mod imp {
         // SAFETY: `bitmap` is a live bitmap of the caller's, and `bgra` has room for the `w` by `h` 32-bit pixels
         // `info` asks GetDIBits for.
         unsafe {
-        let mut info = BITMAPINFO {
-            bmiHeader: BITMAPINFOHEADER {
-                biSize: size_of::<BITMAPINFOHEADER>() as u32,
-                biWidth: w as i32,
-                biHeight: -(h as i32),
-                biPlanes: 1,
-                biBitCount: 32,
-                biCompression: BI_RGB.0,
+            let mut info = BITMAPINFO {
+                bmiHeader: BITMAPINFOHEADER {
+                    biSize: size_of::<BITMAPINFOHEADER>() as u32,
+                    biWidth: w as i32,
+                    biHeight: -(h as i32),
+                    biPlanes: 1,
+                    biBitCount: 32,
+                    biCompression: BI_RGB.0,
+                    ..Default::default()
+                },
                 ..Default::default()
-            },
-            ..Default::default()
-        };
-        let mut bgra = vec![0u8; w * h * 4];
-        let dc = CreateCompatibleDC(None);
-        let got = GetDIBits(dc, bitmap, 0, h as u32, Some(bgra.as_mut_ptr().cast()), &mut info, DIB_RGB_COLORS);
-        let _ = DeleteDC(dc);
-        (got != 0).then_some(bgra)
+            };
+            let mut bgra = vec![0u8; w * h * 4];
+            let dc = CreateCompatibleDC(None);
+            let got = GetDIBits(
+                dc,
+                bitmap,
+                0,
+                h as u32,
+                Some(bgra.as_mut_ptr().cast()),
+                &mut info,
+                DIB_RGB_COLORS,
+            );
+            let _ = DeleteDC(dc);
+            (got != 0).then_some(bgra)
         }
     }
 
@@ -292,32 +377,53 @@ mod imp {
         // SAFETY: `icon` is a live icon of the caller's; the two bitmaps GetIconInfo makes are deleted before this
         // returns.
         unsafe {
-        let mut info = ICONINFO::default();
-        GetIconInfo(icon, &mut info).ok()?;
-        let pixels = (|| {
-            let mut bm = BITMAP::default();
-            if GetObjectW(HGDIOBJ(info.hbmColor.0), size_of::<BITMAP>() as i32, Some(&mut bm as *mut _ as *mut _)) == 0 {
-                return None;
-            }
-            let (w, h) = (bm.bmWidth.unsigned_abs() as usize, bm.bmHeight.unsigned_abs() as usize);
-            if w == 0 || h == 0 || w > 256 || h > 256 {
-                return None;
-            }
-            let bgra = pixels(info.hbmColor, w, h)?;
-            let mask = bgra.as_chunks::<4>().0.iter().all(|p| p[3] == 0).then(|| pixels(info.hbmMask, w, h)).flatten();
-            let mut out = Vec::with_capacity(w * h * 4);
-            for (i, p) in bgra.as_chunks::<4>().0.iter().enumerate() {
-                let alpha = match &mask {
-                    Some(mask) => if mask[i * 4] == 0 { 255 } else { 0 },
-                    None => p[3],
-                };
-                out.extend([p[0], p[1], p[2], alpha]);
-            }
-            Some(Pixels { width: w as u32, height: h as u32, bgra: out })
-        })();
-        let _ = DeleteObject(HGDIOBJ(info.hbmColor.0));
-        let _ = DeleteObject(HGDIOBJ(info.hbmMask.0));
-        pixels
+            let mut info = ICONINFO::default();
+            GetIconInfo(icon, &mut info).ok()?;
+            let pixels = (|| {
+                let mut bm = BITMAP::default();
+                if GetObjectW(
+                    HGDIOBJ(info.hbmColor.0),
+                    size_of::<BITMAP>() as i32,
+                    Some(&mut bm as *mut _ as *mut _),
+                ) == 0
+                {
+                    return None;
+                }
+                let (w, h) = (bm.bmWidth.unsigned_abs() as usize, bm.bmHeight.unsigned_abs() as usize);
+                if w == 0 || h == 0 || w > 256 || h > 256 {
+                    return None;
+                }
+                let bgra = pixels(info.hbmColor, w, h)?;
+                let mask = bgra
+                    .as_chunks::<4>()
+                    .0
+                    .iter()
+                    .all(|p| p[3] == 0)
+                    .then(|| pixels(info.hbmMask, w, h))
+                    .flatten();
+                let mut out = Vec::with_capacity(w * h * 4);
+                for (i, p) in bgra.as_chunks::<4>().0.iter().enumerate() {
+                    let alpha = match &mask {
+                        Some(mask) => {
+                            if mask[i * 4] == 0 {
+                                255
+                            } else {
+                                0
+                            }
+                        }
+                        None => p[3],
+                    };
+                    out.extend([p[0], p[1], p[2], alpha]);
+                }
+                Some(Pixels {
+                    width: w as u32,
+                    height: h as u32,
+                    bgra: out,
+                })
+            })();
+            let _ = DeleteObject(HGDIOBJ(info.hbmColor.0));
+            let _ = DeleteObject(HGDIOBJ(info.hbmMask.0));
+            pixels
         }
     }
 
@@ -329,7 +435,12 @@ mod imp {
             .filter_map(|ext| {
                 let entry = entry(&ext)?;
                 // Two types of one app's (Access's .accdb and .mdb) can share a name: the first is kept.
-                names.insert(entry.name.to_lowercase()).then(|| NewKind { icon: icon(&ext), by_app: matches!(entry.how, How::Run(_)), ext, name: entry.name })
+                names.insert(entry.name.to_lowercase()).then(|| NewKind {
+                    icon: icon(&ext),
+                    by_app: matches!(entry.how, How::Run(_)),
+                    ext,
+                    name: entry.name,
+                })
             })
             .collect()
     }
@@ -345,10 +456,15 @@ mod imp {
         }
         match entry.how {
             How::Empty => crate::fsx::create_numbered(folder, &name, false).map(Some),
-            How::Copy(template) => written(folder, &name, |file| std::io::copy(&mut std::fs::File::open(&template)?, file).map(|_| ())),
+            How::Copy(template) => written(folder, &name, |file| {
+                std::io::copy(&mut std::fs::File::open(&template)?, file).map(|_| ())
+            }),
             How::Bytes(bytes) => written(folder, &name, |file| file.write_all(&bytes)),
             How::Run(command) => {
-                let path = (1..10_000).map(|n| Path::new(folder).join(crate::fsx::numbered(&name, false, n))).find(|p| !p.exists()).ok_or("Couldn't find a free name")?;
+                let path = (1..10_000)
+                    .map(|n| Path::new(folder).join(crate::fsx::numbered(&name, false, n)))
+                    .find(|p| !p.exists())
+                    .ok_or("Couldn't find a free name")?;
                 let path = path.to_string_lossy().into_owned();
                 run(&with_path(&command, &path), folder)?;
                 // Its app makes it, in its own time.
@@ -366,7 +482,11 @@ mod imp {
 
     /// A new file named `name` in `folder` (numbered when that's taken), filled by `fill`: its path. It
     /// goes again if filling it fails.
-    fn written(folder: &str, name: &str, fill: impl Fn(&mut std::fs::File) -> std::io::Result<()>) -> Result<Option<String>, String> {
+    fn written(
+        folder: &str,
+        name: &str,
+        fill: impl Fn(&mut std::fs::File) -> std::io::Result<()>,
+    ) -> Result<Option<String>, String> {
         for n in 1..10_000 {
             let path = Path::new(folder).join(crate::fsx::numbered(name, false, n));
             match std::fs::OpenOptions::new().write(true).create_new(true).open(&path) {
@@ -391,10 +511,26 @@ mod imp {
     /// Runs a command line as File Explorer would, in `folder`, without waiting for it.
     fn run(command: &str, folder: &str) -> Result<(), String> {
         let mut line: Vec<u16> = command.encode_utf16().chain(Some(0)).collect();
-        let startup = STARTUPINFOW { cb: size_of::<STARTUPINFOW>() as u32, ..Default::default() };
+        let startup = STARTUPINFOW {
+            cb: size_of::<STARTUPINFOW>() as u32,
+            ..Default::default()
+        };
         let mut process = PROCESS_INFORMATION::default();
-        unsafe { CreateProcessW(PCWSTR::null(), Some(PWSTR(line.as_mut_ptr())), None, None, false, CREATE_UNICODE_ENVIRONMENT, None, &HSTRING::from(folder), &startup, &mut process) }
-            .map_err(|e| format!("Its app didn't start: {}", e.message()))?;
+        unsafe {
+            CreateProcessW(
+                PCWSTR::null(),
+                Some(PWSTR(line.as_mut_ptr())),
+                None,
+                None,
+                false,
+                CREATE_UNICODE_ENVIRONMENT,
+                None,
+                &HSTRING::from(folder),
+                &startup,
+                &mut process,
+            )
+        }
+        .map_err(|e| format!("Its app didn't start: {}", e.message()))?;
         unsafe {
             let _ = CloseHandle(process.hThread);
             let _ = CloseHandle(process.hProcess);
@@ -427,9 +563,18 @@ mod tests {
         // SAFETY: sound on Windows, the one system this builds for: it keeps the environment behind its own lock, so a
         // test on another thread may read it meanwhile.
         unsafe { std::env::set_var("GLINT_NEWMENU_TEST", r"C:\Apps") };
-        assert_eq!(expand(r"%GLINT_NEWMENU_TEST%\app.exe %1 %NOT_SET_HERE%"), r"C:\Apps\app.exe %1 %NOT_SET_HERE%");
-        assert_eq!(with_path(r#""%GLINT_NEWMENU_TEST%\a.exe" --new="%1""#, r"D:\x\New.gdoc"), r#""C:\Apps\a.exe" --new="D:\x\New.gdoc""#);
-        assert_eq!(with_path("app.exe /new", r"D:\x\New.db"), r#"app.exe /new "D:\x\New.db""#);
+        assert_eq!(
+            expand(r"%GLINT_NEWMENU_TEST%\app.exe %1 %NOT_SET_HERE%"),
+            r"C:\Apps\app.exe %1 %NOT_SET_HERE%"
+        );
+        assert_eq!(
+            with_path(r#""%GLINT_NEWMENU_TEST%\a.exe" --new="%1""#, r"D:\x\New.gdoc"),
+            r#""C:\Apps\a.exe" --new="D:\x\New.gdoc""#
+        );
+        assert_eq!(
+            with_path("app.exe /new", r"D:\x\New.db"),
+            r#"app.exe /new "D:\x\New.db""#
+        );
     }
 
     #[cfg(windows)]
@@ -438,7 +583,13 @@ mod tests {
     fn lists_this_pcs_kinds() {
         let kinds = crate::shell::in_sta(|| Ok(imp::kinds())).unwrap();
         for kind in &kinds {
-            println!("{} {} {} icon {}", kind.ext, kind.name, kind.by_app, kind.icon.as_ref().map_or(0, |i| i.bgra.len()));
+            println!(
+                "{} {} {} icon {}",
+                kind.ext,
+                kind.name,
+                kind.by_app,
+                kind.icon.as_ref().map_or(0, |i| i.bgra.len())
+            );
         }
         assert!(kinds.iter().all(|k| k.ext.starts_with('.') && !k.name.is_empty()));
     }

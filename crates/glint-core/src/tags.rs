@@ -19,7 +19,9 @@ fn stream_of(path: &str) -> String {
 
 /// A file's tags (none when it has no tags stream, or it can't be read).
 pub fn read(path: &str) -> Vec<String> {
-    let Ok(file) = fs::File::open(stream_of(path)) else { return Vec::new() };
+    let Ok(file) = fs::File::open(stream_of(path)) else {
+        return Vec::new();
+    };
     let mut text = String::new();
     if file.take(MAX_BYTES).read_to_string(&mut text).is_err() {
         return Vec::new();
@@ -40,7 +42,9 @@ fn parse(text: &str) -> Vec<String> {
 /// Whether `path` has, for each group of `wanted`, one of its tags (any case): `tag:` filters.
 pub fn matches(path: &str, wanted: &[Vec<String>]) -> bool {
     let tags = read(path);
-    wanted.iter().all(|any| tags.iter().any(|t| any.iter().any(|w| t.eq_ignore_ascii_case(w))))
+    wanted
+        .iter()
+        .all(|any| tags.iter().any(|t| any.iter().any(|w| t.eq_ignore_ascii_case(w))))
 }
 
 /// Writes `tags` as `path`'s (none: the stream goes), with the file's dates kept as they were.
@@ -55,7 +59,9 @@ fn write(path: &str, tags: &[String]) -> Result<(), String> {
             _ => Ok(()),
         }
     } else {
-        fs::File::create(stream_of(path)).and_then(|mut f| f.write_all(format!("{}\n", tags.join("\n")).as_bytes())).map_err(|e| e.to_string())
+        fs::File::create(stream_of(path))
+            .and_then(|mut f| f.write_all(format!("{}\n", tags.join("\n")).as_bytes()))
+            .map_err(|e| e.to_string())
     };
     #[cfg(windows)]
     if let Some(restore) = times {
@@ -71,29 +77,59 @@ pub(crate) fn keep_times(path: &str) -> Option<impl FnOnce()> {
     use std::os::windows::fs::OpenOptionsExt;
     use std::os::windows::io::AsRawHandle;
     use windows::Win32::Foundation::{FILETIME, HANDLE};
-    use windows::Win32::Storage::FileSystem::{GetFileTime, SetFileTime, FILE_FLAG_BACKUP_SEMANTICS};
+    use windows::Win32::Storage::FileSystem::{FILE_FLAG_BACKUP_SEMANTICS, GetFileTime, SetFileTime};
     const FILE_READ_ATTRIBUTES: u32 = 0x80;
     const FILE_WRITE_ATTRIBUTES: u32 = 0x100;
-    let file = fs::OpenOptions::new().access_mode(FILE_READ_ATTRIBUTES | FILE_WRITE_ATTRIBUTES).custom_flags(FILE_FLAG_BACKUP_SEMANTICS.0).open(path).ok()?;
+    let file = fs::OpenOptions::new()
+        .access_mode(FILE_READ_ATTRIBUTES | FILE_WRITE_ATTRIBUTES)
+        .custom_flags(FILE_FLAG_BACKUP_SEMANTICS.0)
+        .open(path)
+        .ok()?;
     let (mut created, mut accessed, mut written) = (FILETIME::default(), FILETIME::default(), FILETIME::default());
     // SAFETY: the handle is open and the three out-parameters are live locals.
-    unsafe { GetFileTime(HANDLE(file.as_raw_handle()), Some(&mut created), Some(&mut accessed), Some(&mut written)) }.ok()?;
+    unsafe {
+        GetFileTime(
+            HANDLE(file.as_raw_handle()),
+            Some(&mut created),
+            Some(&mut accessed),
+            Some(&mut written),
+        )
+    }
+    .ok()?;
     Some(move || {
         // SAFETY: the handle lives in this closure; the times are copies.
-        let _ = unsafe { SetFileTime(HANDLE(file.as_raw_handle()), Some(&created), Some(&accessed), Some(&written)) };
+        let _ = unsafe {
+            SetFileTime(
+                HANDLE(file.as_raw_handle()),
+                Some(&created),
+                Some(&accessed),
+                Some(&written),
+            )
+        };
     })
 }
 
 /// Each path's tags, for the rows on screen.
 pub async fn tags_read(paths: Vec<String>) -> Result<Vec<Vec<String>>, String> {
-    Ok(crate::marks::marks_read(paths).await?.into_iter().map(|m| m.tags).collect())
+    Ok(crate::marks::marks_read(paths)
+        .await?
+        .into_iter()
+        .map(|m| m.tags)
+        .collect())
 }
 
 /// Adds `add` to each path's tags and takes `remove` off (any case). Returns the paths that couldn't
 /// be tagged, each with why.
-pub async fn tags_set(paths: Vec<String>, add: Vec<String>, remove: Vec<String>) -> Result<Vec<(String, String)>, String> {
+pub async fn tags_set(
+    paths: Vec<String>,
+    add: Vec<String>,
+    remove: Vec<String>,
+) -> Result<Vec<(String, String)>, String> {
     let outcomes = crate::marks::marks_set(paths, crate::marks::Change::Tags { add, remove }).await?;
-    Ok(outcomes.into_iter().filter_map(|o| o.after.err().map(|why| (o.path, why))).collect())
+    Ok(outcomes
+        .into_iter()
+        .filter_map(|o| o.after.err().map(|why| (o.path, why)))
+        .collect())
 }
 
 /// Every tag on the drives instant search covers, with how many items have it, most used first; Err
@@ -124,9 +160,16 @@ mod tests {
         std::thread::sleep(std::time::Duration::from_millis(20));
         write(&path, &["Work".into(), "Red".into()]).unwrap();
         assert_eq!(read(&path), ["Work", "Red"]);
-        assert_eq!(fs::metadata(&file).unwrap().modified().unwrap(), before, "Date modified stays");
+        assert_eq!(
+            fs::metadata(&file).unwrap().modified().unwrap(),
+            before,
+            "Date modified stays"
+        );
         assert!(matches(&path, &[vec!["red".into()]]));
-        assert!(matches(&path, &[vec!["blue".into(), "work".into()], vec!["RED".into()]]));
+        assert!(matches(
+            &path,
+            &[vec!["blue".into(), "work".into()], vec!["RED".into()]]
+        ));
         assert!(!matches(&path, &[vec!["blue".into()]]));
         // The contents are untouched, and a folder takes tags too.
         assert_eq!(fs::read(&file).unwrap(), b"%PDF");

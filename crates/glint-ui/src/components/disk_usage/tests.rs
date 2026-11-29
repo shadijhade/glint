@@ -6,13 +6,13 @@
 use super::colors::{ColorMode, DAY_MS};
 use super::model::{self, Ask, Fut, Source};
 use super::*;
-use crate::explorer::fake::{file, folder, FakeDisk};
+use crate::explorer::fake::{FakeDisk, file, folder};
 use crate::explorer::{self, ExplorerEvent, Notice};
 use crate::platform::dragdrop::DropEffect;
 use crate::testing;
 use glint_model::entries::attr;
 use glint_model::paths::join_path;
-use glint_model::usage::{UsageGrowth, UsageMap, NO_PARENT, WAS_NOT_THERE};
+use glint_model::usage::{NO_PARENT, UsageGrowth, UsageMap, WAS_NOT_THERE};
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
 use gpui_kit::{TestAppContext, VisualTestContext};
 use std::collections::{HashMap, HashSet};
@@ -319,7 +319,7 @@ impl Env {
     fn wait_drawn(&mut self) {
         self.settle_until("the map is drawn", |env| {
             let view = env.view.clone();
-            
+
             view.read_with(&env.visual, |v, cx| v.live(cx).is_some())
         });
     }
@@ -506,10 +506,11 @@ fn a_measurement_is_drawn_as_a_map_with_its_legend_and_totals(cx: &mut TestAppCo
         "{}",
         line.text
     );
-    assert!(line
-        .tooltip
-        .expect("a tooltip")
-        .starts_with("pdu mapped this folder in 1.5 ms; it was on screen "));
+    assert!(
+        line.tooltip
+            .expect("a tooltip")
+            .starts_with("pdu mapped this folder in 1.5 ms; it was on screen ")
+    );
 }
 
 #[gpui_kit::test]
@@ -1200,7 +1201,7 @@ fn the_labels_of_an_arabic_name_are_shaped_and_placed_at_the_start_edge(cx: &mut
     env.settle();
     let nodes = {
         let cache = env.view.read_with(&env.visual, |v, _| v.labels.clone());
-        
+
         cache.borrow().nodes()
     };
     assert!(!nodes.is_empty(), "labels are shaped on the first paint");
@@ -1330,8 +1331,8 @@ fn files_dropped_on_the_map_go_into_the_folder_mapped(cx: &mut TestAppContext) {
 
 #[gpui_kit::test]
 fn the_icons_the_map_draws_are_in_the_embedded_assets(_cx: &mut TestAppContext) {
-    use gpui_kit::assets::AllAssets;
     use gpui_kit::AssetSource as _;
+    use gpui_kit::assets::AllAssets;
     for name in [
         IconName::Layers,
         IconName::Flame,

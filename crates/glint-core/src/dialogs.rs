@@ -3,8 +3,8 @@
 //! dialog: Enter on a folder). It's done as you'd do it by hand: the folder typed in the dialog's file
 //! name box and Enter pressed, then the name that was there put back.
 
-use std::sync::atomic::{AtomicIsize, Ordering};
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicIsize, Ordering};
 
 /// The folder the main window shows, as its page last said.
 static FOLDER: Mutex<String> = Mutex::new(String::new());
@@ -18,13 +18,13 @@ pub fn report_folder(path: String) {
 
 #[cfg(windows)]
 mod win {
-    use windows::core::BOOL;
     use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
     use windows::Win32::UI::Input::KeyboardAndMouse::VK_RETURN;
     use windows::Win32::UI::WindowsAndMessaging::{
-        EnumChildWindows, GetAncestor, GetClassNameW, GetForegroundWindow, IsWindowVisible, PostMessageW, SendMessageW, SetForegroundWindow, GA_PARENT, WM_GETTEXT, WM_GETTEXTLENGTH,
-        WM_KEYDOWN, WM_KEYUP, WM_SETTEXT,
+        EnumChildWindows, GA_PARENT, GetAncestor, GetClassNameW, GetForegroundWindow, IsWindowVisible, PostMessageW,
+        SendMessageW, SetForegroundWindow, WM_GETTEXT, WM_GETTEXTLENGTH, WM_KEYDOWN, WM_KEYUP, WM_SETTEXT,
     };
+    use windows::core::BOOL;
 
     fn class(hwnd: HWND) -> String {
         let mut buf = [0u16; 64];
@@ -84,12 +84,23 @@ mod win {
         unsafe {
             let len = SendMessageW(edit, WM_GETTEXTLENGTH, None, None).0.max(0) as usize;
             let mut kept = vec![0u16; len + 1];
-            SendMessageW(edit, WM_GETTEXT, Some(WPARAM(kept.len())), Some(LPARAM(kept.as_mut_ptr() as isize)));
+            SendMessageW(
+                edit,
+                WM_GETTEXT,
+                Some(WPARAM(kept.len())),
+                Some(LPARAM(kept.as_mut_ptr() as isize)),
+            );
             let path: Vec<u16> = folder.encode_utf16().chain([0]).collect();
             let _ = SetForegroundWindow(dialog);
             SendMessageW(edit, WM_SETTEXT, None, Some(LPARAM(path.as_ptr() as isize)));
             PostMessageW(Some(edit), WM_KEYDOWN, WPARAM(VK_RETURN.0 as usize), LPARAM(0)).map_err(|e| e.to_string())?;
-            PostMessageW(Some(edit), WM_KEYUP, WPARAM(VK_RETURN.0 as usize), LPARAM(0xC000_0001u32 as isize)).map_err(|e| e.to_string())?;
+            PostMessageW(
+                Some(edit),
+                WM_KEYUP,
+                WPARAM(VK_RETURN.0 as usize),
+                LPARAM(0xC000_0001u32 as isize),
+            )
+            .map_err(|e| e.to_string())?;
             // Once the dialog has moved there, the name typed before (a Save As's) is back.
             let edit_handle = edit.0 as isize;
             std::thread::spawn(move || {
@@ -107,7 +118,14 @@ pub fn note_dialog() {
     #[cfg(windows)]
     {
         let front = win::foreground();
-        DIALOG.store(if win::is_file_dialog(front) { front.0 as isize } else { 0 }, Ordering::SeqCst);
+        DIALOG.store(
+            if win::is_file_dialog(front) {
+                front.0 as isize
+            } else {
+                0
+            },
+            Ordering::SeqCst,
+        );
     }
 }
 
@@ -137,7 +155,7 @@ pub fn quick_jump(folder: String) -> Result<bool, String> {
 pub fn listen() {
     #[cfg(windows)]
     std::thread::spawn(|| unsafe {
-        use windows::Win32::UI::Input::KeyboardAndMouse::{RegisterHotKey, MOD_ALT, MOD_CONTROL, MOD_NOREPEAT};
+        use windows::Win32::UI::Input::KeyboardAndMouse::{MOD_ALT, MOD_CONTROL, MOD_NOREPEAT, RegisterHotKey};
         use windows::Win32::UI::WindowsAndMessaging::{GetMessageW, MSG, WM_HOTKEY};
         // Another app may have it: then there's no shortcut, and quick search still jumps dialogs.
         if RegisterHotKey(None, 7, MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, 'G' as u32).is_err() {

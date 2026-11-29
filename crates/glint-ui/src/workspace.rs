@@ -23,7 +23,7 @@
 use crate::components::address_bar::{AddressBar, AddressBarEvent};
 use crate::components::color_wheel::{self, ColorWheelBar, ColorWheelEvent};
 use crate::components::columns_view::ColumnsView;
-use crate::components::command_bar::{keys_of, CommandBar, CommandBarEvent};
+use crate::components::command_bar::{CommandBar, CommandBarEvent, keys_of};
 use crate::components::compare_bar::CompareBar;
 use crate::components::copy_queue::{CopyQueue, CopyQueueEvent};
 use crate::components::disk_usage::{self, DiskUsage, DiskUsageEvent};
@@ -42,7 +42,7 @@ use crate::components::preview::{self, PreviewPane};
 use crate::components::settings::SettingsEvent;
 use crate::components::sidebar::{Sidebar, SidebarEvent, SidebarRequest};
 use crate::components::status_bar::{Insight, StatusBar, StatusBarEvent};
-use crate::components::tab_strip::{menu as tab_menu, PaneDropZone, TabStrip};
+use crate::components::tab_strip::{PaneDropZone, TabStrip, menu as tab_menu};
 use crate::components::terminal::{TerminalPane, TerminalPaneEvent};
 use crate::components::this_pc::{ThisPc, ThisPcEvent};
 use crate::components::time_machine::{self, TimeMachineEvent, TimeMachineView};
@@ -324,7 +324,12 @@ impl Workspace {
         // Windows going light or dark while a theme is set by hand is the moment to offer following it. Only a
         // change counts, and none in the window's first moments: a new window is told its appearance once, which
         // is Windows being as it was, not Windows changing.
-        let is_dark = |window: &Window| matches!(window.appearance(), WindowAppearance::Dark | WindowAppearance::VibrantDark);
+        let is_dark = |window: &Window| {
+            matches!(
+                window.appearance(),
+                WindowAppearance::Dark | WindowAppearance::VibrantDark
+            )
+        };
         let (was_dark, born) = (Cell::new(is_dark(window)), std::time::Instant::now());
         subscriptions.push(cx.observe_window_appearance(window, move |_, window, cx| {
             let dark = is_dark(window);
@@ -869,9 +874,10 @@ impl Workspace {
             }
         };
         if let [theirs] = files_chosen(other).as_slice()
-            && !same_path(&one.path, &theirs.path) {
-                return Some(ordered(one, theirs));
-            }
+            && !same_path(&one.path, &theirs.path)
+        {
+            return Some(ordered(one, theirs));
+        }
         if other.archive().is_some() || same_path(&tab.path, &other.path) {
             return None;
         }
@@ -2103,7 +2109,7 @@ impl Workspace {
     /// The color of the place the active pane shows: a special place's own, the nearest known folder's it is in
     /// (Documents, and everything under it), else the accent.
     fn place_tone(cx: &App) -> Hsla {
-        use glint_model::paths::{is_recycle_bin, GALLERY, RECENT};
+        use glint_model::paths::{GALLERY, RECENT, is_recycle_bin};
         let explorer = explorer::explorer(cx).read(cx);
         let accent = theme::tokens(cx).primary;
         let Some(tab) = explorer.active_tab() else {
@@ -2416,9 +2422,10 @@ impl Workspace {
         if to_grid {
             // The grid begins where the list leaves off: a notch back is the list again.
             if let Some(smallest) = glint_model::grid::TILE_SIZES.first().map(|spec| spec.size)
-                && state::settings(cx).tile_size != smallest {
-                    state::update(cx, |settings| settings.tile_size = smallest);
-                }
+                && state::settings(cx).tile_size != smallest
+            {
+                state::update(cx, |settings| settings.tile_size = smallest);
+            }
         }
         let view = if to_grid { ViewMode::Grid } else { ViewMode::List };
         Self::explorer(cx, |e, cx| e.set_view(view, Some(tab), cx));
@@ -3133,7 +3140,7 @@ pub fn open_main_window(cx: &mut App) -> gpui_kit::Result<(AnyWindowHandle, Enti
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::explorer::fake::{file, folder, FakeDisk};
+    use crate::explorer::fake::{FakeDisk, file, folder};
     use crate::testing;
     use gpui_kit::test::{TestEventExt as _, TestQueryExt as _, TestWindowExt as _};
     use gpui_kit::{Bounds, TestAppContext, VisualTestContext};
@@ -3915,7 +3922,7 @@ mod tests {
         assert_eq!(shown(&mut visual), ("C:\\Work".into(), Some("src".into())));
         let focused = visual.update(|_, cx| {
             let explorer = explorer::explorer(cx);
-            
+
             explorer
                 .read(cx)
                 .active_tab()
@@ -4122,9 +4129,11 @@ mod tests {
             .collect();
         assert_eq!(folders, ["C:\\Work", "C:\\Work\\src"]);
         // The key is Ctrl+N, as Explorer.tsx handled it.
-        assert!(actions::BINDINGS
-            .iter()
-            .any(|b| b.keys == "ctrl-n" && b.context == "Workspace" && (b.action)().name() == "glint::NewWindow"));
+        assert!(
+            actions::BINDINGS
+                .iter()
+                .any(|b| b.keys == "ctrl-n" && b.context == "Workspace" && (b.action)().name() == "glint::NewWindow")
+        );
     }
 
     #[gpui_kit::test]

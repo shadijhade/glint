@@ -6,13 +6,13 @@
 //! 22,050 Hz (a tenth of the data a recording usually has), and [`Peaks`] keeps the loudest sample of every
 //! 1,024 frames, which [`Peaks::finish`] folds into the 480 bars. Recordings over [`MAX_BYTES`] aren't decoded.
 
-use gpui_kit::{canvas, fill, point, px, size, Bounds, Hsla, IntoElement, Pixels, Styled as _};
+use gpui_kit::{Bounds, Hsla, IntoElement, Pixels, Styled as _, canvas, fill, point, px, size};
 use std::sync::Arc;
-use windows::core::PCWSTR;
 use windows::Win32::Media::MediaFoundation::*;
+use windows::core::PCWSTR;
 // Looked up, not linked (glint-core's mfapi.rs): Windows' N editions have no Media Foundation.
 use glint_core::mfapi::{MFCreateMediaType, MFCreateSourceReaderFromURL, MFShutdown, MFStartup};
-use windows::Win32::System::Com::{CoInitializeEx, CoUninitialize, COINIT_MULTITHREADED};
+use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx, CoUninitialize};
 
 /// Recordings up to this size are decoded for their waveform (`MAX_BYTES`).
 pub const MAX_BYTES: u64 = 80 * 1024 * 1024;
@@ -121,71 +121,73 @@ unsafe fn decode(path: &str) -> Result<Vec<f32>, String> {
     // SAFETY: Media Foundation is started on this thread (this function's contract); `wide` is NUL-terminated and
     // outlives the call, and each locked buffer is read up to the length the lock gives.
     unsafe {
-    let failed = |what: &'static str| move |e: windows::core::Error| format!("{what}: {}", e.message());
-    let wide: Vec<u16> = path.encode_utf16().chain([0]).collect();
-    let reader = MFCreateSourceReaderFromURL(PCWSTR(wide.as_ptr()), None).map_err(failed("Windows can't read this"))?;
-    let stream = MF_SOURCE_READER_FIRST_AUDIO_STREAM.0 as u32;
-    reader
-        .SetStreamSelection(MF_SOURCE_READER_ALL_STREAMS.0 as u32, false)
-        .map_err(failed("Media Foundation"))?;
-    reader
-        .SetStreamSelection(stream, true)
-        .map_err(failed("This has no sound"))?;
-    // 16-bit stereo at 22,050 Hz if the converter can; else whatever PCM the decoder gives.
-    let wanted = |small: bool| -> Result<IMFMediaType, windows::core::Error> {
-        let kind = MFCreateMediaType()?;
-        kind.SetGUID(&MF_MT_MAJOR_TYPE, &MFMediaType_Audio)?;
-        kind.SetGUID(&MF_MT_SUBTYPE, &MFAudioFormat_PCM)?;
-        if small {
-            kind.SetUINT32(&MF_MT_AUDIO_BITS_PER_SAMPLE, 16)?;
-            kind.SetUINT32(&MF_MT_AUDIO_SAMPLES_PER_SECOND, 22_050)?;
-            kind.SetUINT32(&MF_MT_AUDIO_NUM_CHANNELS, 2)?;
-        }
-        Ok(kind)
-    };
-    let set = |small: bool| wanted(small).and_then(|kind| reader.SetCurrentMediaType(stream, None, &kind));
-    if set(true).is_err() {
-        set(false).map_err(failed("Windows can't decode this"))?;
-    }
-    let current = reader.GetCurrentMediaType(stream).map_err(failed("Media Foundation"))?;
-    let channels = current.GetUINT32(&MF_MT_AUDIO_NUM_CHANNELS).unwrap_or(2).max(1) as usize;
-    let bits = current.GetUINT32(&MF_MT_AUDIO_BITS_PER_SAMPLE).unwrap_or(16) as usize;
-    if ![8, 16, 24, 32].contains(&bits) {
-        return Err("Windows decoded it to a format the waveform doesn't read".into());
-    }
-    let width = bits / 8;
-    let mut peaks = Peaks::new(channels);
-    let mut counter = 0usize;
-    loop {
-        let (mut flags, mut sample) = (0u32, None);
+        let failed = |what: &'static str| move |e: windows::core::Error| format!("{what}: {}", e.message());
+        let wide: Vec<u16> = path.encode_utf16().chain([0]).collect();
+        let reader =
+            MFCreateSourceReaderFromURL(PCWSTR(wide.as_ptr()), None).map_err(failed("Windows can't read this"))?;
+        let stream = MF_SOURCE_READER_FIRST_AUDIO_STREAM.0 as u32;
         reader
-            .ReadSample(stream, 0, None, Some(&mut flags), None, Some(&mut sample))
-            .map_err(failed("Windows stopped decoding"))?;
-        if let Some(sample) = sample {
-            let buffer = sample.ConvertToContiguousBuffer().map_err(failed("Media Foundation"))?;
-            let (mut at, mut length) = (std::ptr::null_mut(), 0u32);
-            buffer
-                .Lock(&mut at, None, Some(&mut length))
-                .map_err(failed("Media Foundation"))?;
-            if !at.is_null() {
-                let bytes = std::slice::from_raw_parts(at, length as usize);
-                for one in bytes.chunks_exact(width) {
-                    peaks.sample(counter % channels, level(one, bits));
-                    counter += 1;
-                }
+            .SetStreamSelection(MF_SOURCE_READER_ALL_STREAMS.0 as u32, false)
+            .map_err(failed("Media Foundation"))?;
+        reader
+            .SetStreamSelection(stream, true)
+            .map_err(failed("This has no sound"))?;
+        // 16-bit stereo at 22,050 Hz if the converter can; else whatever PCM the decoder gives.
+        let wanted = |small: bool| -> Result<IMFMediaType, windows::core::Error> {
+            let kind = MFCreateMediaType()?;
+            kind.SetGUID(&MF_MT_MAJOR_TYPE, &MFMediaType_Audio)?;
+            kind.SetGUID(&MF_MT_SUBTYPE, &MFAudioFormat_PCM)?;
+            if small {
+                kind.SetUINT32(&MF_MT_AUDIO_BITS_PER_SAMPLE, 16)?;
+                kind.SetUINT32(&MF_MT_AUDIO_SAMPLES_PER_SECOND, 22_050)?;
+                kind.SetUINT32(&MF_MT_AUDIO_NUM_CHANNELS, 2)?;
             }
-            let _ = buffer.Unlock();
+            Ok(kind)
+        };
+        let set = |small: bool| wanted(small).and_then(|kind| reader.SetCurrentMediaType(stream, None, &kind));
+        if set(true).is_err() {
+            set(false).map_err(failed("Windows can't decode this"))?;
         }
-        if flags & (MF_SOURCE_READERF_ENDOFSTREAM.0 as u32) != 0 || flags & (MF_SOURCE_READERF_ERROR.0 as u32) != 0 {
-            break;
+        let current = reader.GetCurrentMediaType(stream).map_err(failed("Media Foundation"))?;
+        let channels = current.GetUINT32(&MF_MT_AUDIO_NUM_CHANNELS).unwrap_or(2).max(1) as usize;
+        let bits = current.GetUINT32(&MF_MT_AUDIO_BITS_PER_SAMPLE).unwrap_or(16) as usize;
+        if ![8, 16, 24, 32].contains(&bits) {
+            return Err("Windows decoded it to a format the waveform doesn't read".into());
         }
-    }
-    let bars = peaks.finish(BARS);
-    if bars.is_empty() {
-        Err("There was no sound to draw".into())
-    } else {
-        Ok(bars)
-    }
+        let width = bits / 8;
+        let mut peaks = Peaks::new(channels);
+        let mut counter = 0usize;
+        loop {
+            let (mut flags, mut sample) = (0u32, None);
+            reader
+                .ReadSample(stream, 0, None, Some(&mut flags), None, Some(&mut sample))
+                .map_err(failed("Windows stopped decoding"))?;
+            if let Some(sample) = sample {
+                let buffer = sample.ConvertToContiguousBuffer().map_err(failed("Media Foundation"))?;
+                let (mut at, mut length) = (std::ptr::null_mut(), 0u32);
+                buffer
+                    .Lock(&mut at, None, Some(&mut length))
+                    .map_err(failed("Media Foundation"))?;
+                if !at.is_null() {
+                    let bytes = std::slice::from_raw_parts(at, length as usize);
+                    for one in bytes.chunks_exact(width) {
+                        peaks.sample(counter % channels, level(one, bits));
+                        counter += 1;
+                    }
+                }
+                let _ = buffer.Unlock();
+            }
+            if flags & (MF_SOURCE_READERF_ENDOFSTREAM.0 as u32) != 0 || flags & (MF_SOURCE_READERF_ERROR.0 as u32) != 0
+            {
+                break;
+            }
+        }
+        let bars = peaks.finish(BARS);
+        if bars.is_empty() {
+            Err("There was no sound to draw".into())
+        } else {
+            Ok(bars)
+        }
     }
 }
 

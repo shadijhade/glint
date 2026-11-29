@@ -45,7 +45,7 @@ mod model;
 #[cfg(test)]
 mod tests;
 
-use crate::components::status_bar::index::{shared_model, IndexModel};
+use crate::components::status_bar::index::{IndexModel, shared_model};
 use crate::components::tab_strip::drop_words;
 use crate::dialogs::drive_health::{self, DriveHealthBadge, DriveHealthBanner, Health};
 use crate::explorer::{Drive, DriveKind, ExplorerEvent, KnownId, NavOptions, TabId};
@@ -400,7 +400,9 @@ impl ThisPc {
         let card = model::card(self.index.read(cx).info())?;
         let text: SharedString = match &card.words {
             model::Words::Offer => {
-                t!("Turn on instant search to find files on every drive in milliseconds and see folder sizes as they open.")
+                t!(
+                    "Turn on instant search to find files on every drive in milliseconds and see folder sizes as they open."
+                )
             }
             model::Words::Starting => t!("Instant search is starting…"),
             model::Words::Drives { reading, failed } => {

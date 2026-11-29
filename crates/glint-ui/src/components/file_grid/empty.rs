@@ -10,7 +10,7 @@ use crate::explorer::{TabId, Wider};
 use crate::kit::prelude::*;
 use crate::platform::pickers::{self, Options};
 use crate::{core_bridge, state, t, theme};
-use glint_model::paths::{same_path, THIS_PC};
+use glint_model::paths::{THIS_PC, same_path};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -320,7 +320,9 @@ pub(super) fn view(empty: &Empty, tab: TabId, cx: &App) -> impl IntoElement {
                 t!("Nothing opened lately")
             };
             let note = if *off {
-                t!("It's set not to, in Settings → Personalization → Start: Show recently opened items in Start, Jump Lists and File Explorer. Turned on, the files you open in any app come here.")
+                t!(
+                    "It's set not to, in Settings → Personalization → Start: Show recently opened items in Start, Jump Lists and File Explorer. Turned on, the files you open in any app come here."
+                )
             } else {
                 t!("The files and folders you open, here or in any app, come here, newest first.")
             };

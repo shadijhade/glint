@@ -17,15 +17,15 @@ use std::fmt::Write as _;
 use std::sync::{Arc, OnceLock};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use crate::i18n::{translate, Language};
+use crate::i18n::{Language, translate};
 use crate::js::{js_round, number_to_string, to_fixed};
 use chrono::{DateTime, Datelike, Local, NaiveDate, TimeZone, Timelike};
-use windows::core::PCWSTR;
 use windows::Win32::Foundation::SYSTEMTIME;
 use windows::Win32::Globalization::{
-    GetDateFormatEx, GetLocaleInfoEx, GetTimeFormatEx, DATE_LONGDATE, ENUM_DATE_FORMATS_FLAGS, LOCALE_SGROUPING,
+    DATE_LONGDATE, ENUM_DATE_FORMATS_FLAGS, GetDateFormatEx, GetLocaleInfoEx, GetTimeFormatEx, LOCALE_SGROUPING,
     LOCALE_SLONGDATE, LOCALE_STHOUSAND, TIME_FORMAT_FLAGS, TIME_NOSECONDS,
 };
+use windows::core::PCWSTR;
 
 const UNITS: [&str; 6] = ["B", "KB", "MB", "GB", "TB", "PB"];
 const DAY: i64 = 86_400_000;
@@ -111,9 +111,10 @@ fn plural_in(n: usize, word: &str, locale: Option<&str>, language: Language) -> 
     if language != Language::En {
         // Arabic's two, few, many…: entries of the "other" text with the form as their context.
         if let Some(form) = crate::i18n::count_form(language, n)
-            && let Some(said) = crate::i18n::translate_form(language, form, &format!("{{n}} {word}s")) {
-                return said.replace("{n}", &count);
-            }
+            && let Some(said) = crate::i18n::translate_form(language, form, &format!("{{n}} {word}s"))
+        {
+            return said.replace("{n}", &count);
+        }
         let english = format!("{{n}} {word}{s}");
         let said = translate(language, &english);
         // The catalog's own text, even where it reads as the English does ("{n} PDF").
@@ -431,11 +432,7 @@ fn grouping_code(spec: &str) -> u32 {
             Ok(_) => break,
         }
     }
-    if code == 0 {
-        3
-    } else {
-        code
-    }
+    if code == 0 { 3 } else { code }
 }
 
 /// How a locale groups the digits of whole numbers: the separator between groups, and the pre-parsed group sizes
@@ -890,8 +887,8 @@ mod tests {
     /// What Windows' GetNumberFormatEx makes of `digits` with the locale's separator and grouping, as Glint asked
     /// it until the grouping was done here: what `DigitGroups::push` is checked against.
     fn windows_grouped(digits: &str, locale: Option<&str>) -> String {
-        use windows::core::PWSTR;
         use windows::Win32::Globalization::{GetNumberFormatEx, NUMBERFMTW};
+        use windows::core::PWSTR;
         let groups = DigitGroups::read(locale);
         let name = LocaleName::new(locale);
         let mut decimal = nul_terminated(".");

@@ -133,9 +133,10 @@ fn resolve(color: Color, colors: &Colors, palette: &Palette, bright: bool) -> u3
     };
     let slot = if bright && slot < 8 { slot + 8 } else { slot };
     if slot < COLOR_SLOTS
-        && let Some(rgb) = colors[slot] {
-            return rgb_u32(rgb);
-        }
+        && let Some(rgb) = colors[slot]
+    {
+        return rgb_u32(rgb);
+    }
     match slot {
         0..=255 => palette.indexed(slot),
         // Foreground and its bright form, background, cursor.
@@ -701,9 +702,11 @@ impl Emu {
     /// What the screen needs drawn now. Cached until the screen or the palette changes.
     pub fn snapshot(&mut self) -> Arc<Snapshot> {
         if let Some(cached) = &self.cached
-            && cached.generation == self.generation && cached.palette == self.palette_id {
-                return cached.snapshot.clone();
-            }
+            && cached.generation == self.generation
+            && cached.palette == self.palette_id
+        {
+            return cached.snapshot.clone();
+        }
         let snapshot = Arc::new(self.build());
         self.cached = Some(Cached {
             generation: self.generation,
@@ -1102,10 +1105,12 @@ mod tests {
         // Inverse swaps: the text is drawn in the background color on a foreground-colored fill.
         let inv = run(0, "inv");
         assert_eq!(inv.fg, palette.background);
-        assert!(snap.rows[0]
-            .fills
-            .iter()
-            .any(|f| f.color == palette.foreground && f.cells == 3));
+        assert!(
+            snap.rows[0]
+                .fills
+                .iter()
+                .any(|f| f.color == palette.foreground && f.cells == 3)
+        );
         assert_eq!(run(1, "rgb").fg, 0x010203);
         assert_eq!(run(1, "x").fg, 0xff0000);
     }

@@ -25,7 +25,7 @@ mod job;
 #[cfg(test)]
 mod tests;
 
-use crate::components::panel_header::{header_row, tool_button, Header};
+use crate::components::panel_header::{Header, header_row, tool_button};
 use crate::kit::prelude::*;
 use crate::platform::window_state::taskbar_progress;
 use crate::{core_bridge, t, theme};

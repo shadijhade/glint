@@ -188,7 +188,10 @@ impl UndoAction {
             UndoAction::Wof(id) => vec![UndoRun::Wof(*id)],
             UndoAction::RemoveLinks(paths) => vec![UndoRun::RemoveLinks(paths.clone())],
             UndoAction::Marks(items) => vec![UndoRun::Marks(items.clone())],
-            UndoAction::Labels { before, made } => vec![UndoRun::Labels { before: before.clone(), made: made.clone() }],
+            UndoAction::Labels { before, made } => vec![UndoRun::Labels {
+                before: before.clone(),
+                made: made.clone(),
+            }],
             single => single.op().map(UndoRun::File).into_iter().collect(),
         }
     }

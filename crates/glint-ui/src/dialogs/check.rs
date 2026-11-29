@@ -22,8 +22,8 @@ use gpui_kit::UniformListScrollHandle;
 use std::future::Future;
 use std::ops::Range;
 use std::pin::Pin;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 /// A Defender scan is running somewhere (`scanning` of defender.ts). Defender scans one thing at a time (Stop
 /// cancels "the" scan), so a second one is refused with a notice instead of started.
@@ -462,9 +462,16 @@ impl Render for CheckDialog {
                 }
                 Self::centered(
                     "check-error",
-                    if matches!(outcome, Outcome::Failed(_)) { Role::Alert } else { Role::Status },
+                    if matches!(outcome, Outcome::Failed(_)) {
+                        Role::Alert
+                    } else {
+                        Role::Status
+                    },
                     label.into(),
-                    icon(IconName::TriangleAlert).size_6().text_color(t.destructive).into_any_element(),
+                    icon(IconName::TriangleAlert)
+                        .size_6()
+                        .text_color(t.destructive)
+                        .into_any_element(),
                     lines,
                 )
                 .into_any_element()
@@ -476,7 +483,10 @@ impl Render for CheckDialog {
                     "check-clean",
                     Role::Status,
                     format!("{headline}. {note}").into(),
-                    icon(IconName::ShieldCheck).size_6().text_color(t.success).into_any_element(),
+                    icon(IconName::ShieldCheck)
+                        .size_6()
+                        .text_color(t.success)
+                        .into_any_element(),
                     vec![
                         div().font_weight(FontWeight::MEDIUM).child(headline).into_any_element(),
                         div()
@@ -495,7 +505,11 @@ impl Render for CheckDialog {
                 let headline = if n == 1 {
                     t!("Microsoft Defender found a threat in {name}", name = subject.clone())
                 } else {
-                    t!("Microsoft Defender found {n} threats in {name}", n = n, name = subject.clone())
+                    t!(
+                        "Microsoft Defender found {n} threats in {name}",
+                        n = n,
+                        name = subject.clone()
+                    )
                 };
                 let warning = t!(
                     "Microsoft Defender dealt with {them} as its settings say: Windows Security's Protection history lists {them}.",
@@ -601,7 +615,12 @@ pub fn open(window: &mut Window, cx: &mut App, paths: Vec<String>) {
 }
 
 /// [`open`] with a backend of your own (tests pass a fake). Returns the view.
-pub fn open_with(window: &mut Window, cx: &mut App, backend: Arc<dyn Backend>, paths: Vec<String>) -> Entity<CheckDialog> {
+pub fn open_with(
+    window: &mut Window,
+    cx: &mut App,
+    backend: Arc<dyn Backend>,
+    paths: Vec<String>,
+) -> Entity<CheckDialog> {
     let check = cx.new(|_| Check::new(paths, backend));
     let subject = check.read(cx).subject();
     let view = cx.new(|cx| CheckDialog::new(check, cx));
@@ -617,8 +636,8 @@ mod tests {
     use crate::testing;
     use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
     use gpui_kit::{TestAppContext, VisualTestContext};
-    use std::sync::atomic::AtomicUsize;
     use std::sync::Mutex;
+    use std::sync::atomic::AtomicUsize;
     use std::time::Duration;
 
     /// A backend answering from what the test sets, counting the calls.
@@ -820,7 +839,10 @@ mod tests {
             has(cx, "Couldn't scan with Microsoft Defender. Defender isn't running")
         });
         assert_eq!(
-            role_of(&mut visual, "Couldn't scan with Microsoft Defender. Defender isn't running"),
+            role_of(
+                &mut visual,
+                "Couldn't scan with Microsoft Defender. Defender isn't running"
+            ),
             Some(Role::Alert)
         );
         // Refresh asks again.
@@ -828,7 +850,9 @@ mod tests {
             window.render_frame(cx);
             window.click("check-refresh", cx);
         });
-        settle(&mut visual, "the second ask", |_| fake.asked.load(Ordering::SeqCst) == 2);
+        settle(&mut visual, "the second ask", |_| {
+            fake.asked.load(Ordering::SeqCst) == 2
+        });
         visual.update(|window, cx| window.close_dialog(cx));
         visual.run_until_parked();
         // Stop: "Stopped scanning “a.zip”".
@@ -880,10 +904,14 @@ mod tests {
         let mut visual = window(cx);
         let fake = Fake::gated();
         let view = open_fake(&mut visual, &fake, &["C:\\big"]);
-        settle(&mut visual, "the scan to start", |_| fake.asked.load(Ordering::SeqCst) == 1);
+        settle(&mut visual, "the scan to start", |_| {
+            fake.asked.load(Ordering::SeqCst) == 1
+        });
         drop(view);
         visual.update(|window, cx| window.close_dialog(cx));
-        settle(&mut visual, "the cancel", |_| fake.cancelled.load(Ordering::SeqCst) >= 1);
+        settle(&mut visual, "the cancel", |_| {
+            fake.cancelled.load(Ordering::SeqCst) >= 1
+        });
     }
 
     #[gpui_kit::test]

@@ -6,7 +6,7 @@
 use super::Aware;
 use crate::core_bridge;
 use crate::kit::prelude::*;
-use glint_model::aware::{copied_hash, Clip, CopiedHash};
+use glint_model::aware::{Clip, CopiedHash, copied_hash};
 use glint_model::paths::{base_name, parent_path};
 use std::time::Duration;
 
@@ -17,43 +17,45 @@ const NAMES: usize = 5;
 
 /// The task that runs for the life of the entity.
 pub(super) fn watch(cx: &mut Context<Aware>) -> Task<()> {
-    cx.spawn(async move |this, cx| loop {
-        cx.background_executor().timer(EVERY).await;
-        // Only while a window of the app is in front: nobody sees the answer otherwise.
-        let Ok(Some(reading)) = this.update(cx, |this, cx| {
-            cx.active_window()?;
-            let seq = (this.sources.clip_seq)();
-            if this.clip_seen == Some(seq) {
-                return None;
-            }
-            this.clip_seen = Some(seq);
-            let read = this.sources.clip.clone();
-            Some(read(cx))
-        }) else {
-            if this_is_gone(&this) {
+    cx.spawn(async move |this, cx| {
+        loop {
+            cx.background_executor().timer(EVERY).await;
+            // Only while a window of the app is in front: nobody sees the answer otherwise.
+            let Ok(Some(reading)) = this.update(cx, |this, cx| {
+                cx.active_window()?;
+                let seq = (this.sources.clip_seq)();
+                if this.clip_seen == Some(seq) {
+                    return None;
+                }
+                this.clip_seen = Some(seq);
+                let read = this.sources.clip.clone();
+                Some(read(cx))
+            }) else {
+                if this_is_gone(&this) {
+                    return;
+                }
+                continue;
+            };
+            let clip = reading.await;
+            let gone = this
+                .update(cx, |this, cx| {
+                    // Text that is a checksum: whatever is selected is compared with it from now on.
+                    let copied = if clip == Clip::Text { copied_hash_of(cx) } else { None };
+                    let changed = this.clip != clip || this.copied != copied;
+                    let looks = copied.is_some() && this.copied != copied;
+                    this.clip = clip;
+                    this.copied = copied;
+                    if changed {
+                        cx.notify();
+                    }
+                    if looks {
+                        this.look_at_selection(cx);
+                    }
+                })
+                .is_err();
+            if gone {
                 return;
             }
-            continue;
-        };
-        let clip = reading.await;
-        let gone = this
-            .update(cx, |this, cx| {
-                // Text that is a checksum: whatever is selected is compared with it from now on.
-                let copied = if clip == Clip::Text { copied_hash_of(cx) } else { None };
-                let changed = this.clip != clip || this.copied != copied;
-                let looks = copied.is_some() && this.copied != copied;
-                this.clip = clip;
-                this.copied = copied;
-                if changed {
-                    cx.notify();
-                }
-                if looks {
-                    this.look_at_selection(cx);
-                }
-            })
-            .is_err();
-        if gone {
-            return;
         }
     })
 }
@@ -70,9 +72,10 @@ pub(super) fn read(cx: &mut App) -> Task<Clip> {
         if let Some(main) = main {
             let files = core_bridge::run(glint_core::shell::clipboard_get_files(main)).await;
             if let Ok(Ok(Some(files))) = files
-                && let Some(clip) = files_clip(&files.paths, files.cut) {
-                    return clip;
-                }
+                && let Some(clip) = files_clip(&files.paths, files.cut)
+            {
+                return clip;
+            }
         }
         cx.update(|cx| from_system(cx))
     })
@@ -100,11 +103,7 @@ fn from_system(cx: &App) -> Clip {
             _ => {}
         }
     }
-    if text {
-        Clip::Text
-    } else {
-        Clip::Empty
-    }
+    if text { Clip::Text } else { Clip::Empty }
 }
 
 /// Files copied or cut: how many, the first names, and the folder they all share. None when there are none.
@@ -116,6 +115,10 @@ pub(super) fn files_clip(paths: &[String], cut: bool) -> Option<Clip> {
         count: paths.len(),
         cut,
         from: shared.then_some(parent),
-        names: paths.iter().take(NAMES).map(|path| base_name(path).to_string()).collect(),
+        names: paths
+            .iter()
+            .take(NAMES)
+            .map(|path| base_name(path).to_string())
+            .collect(),
     })
 }

@@ -168,7 +168,16 @@ mod tests {
 
     #[test]
     fn marks_filters_are_filters_and_finished_once_they_have_a_value() {
-        for finished in ["label:red", "LBL:red", "!tag:old", "has:comment", "cmt:x", "tags:a", "ext:pdf", "report"] {
+        for finished in [
+            "label:red",
+            "LBL:red",
+            "!tag:old",
+            "has:comment",
+            "cmt:x",
+            "tags:a",
+            "ext:pdf",
+            "report",
+        ] {
             assert!(!is_incomplete_filter(finished), "{finished}");
         }
         for unfinished in ["label:", "!label:", "HAS:", "cmt:", "comment:", "!comment:"] {
@@ -182,8 +191,10 @@ mod tests {
         assert_eq!(FILTERS.len(), 7);
         assert_eq!(PROP_FILTERS.len(), 5);
         assert!(FILTERS.iter().all(|(start, example, _)| example.starts_with(start)));
-        assert!(PROP_FILTERS
-            .iter()
-            .all(|(start, example, _)| example.starts_with(start)));
+        assert!(
+            PROP_FILTERS
+                .iter()
+                .all(|(start, example, _)| example.starts_with(start))
+        );
     }
 }

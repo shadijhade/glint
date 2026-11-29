@@ -16,13 +16,13 @@
 //! neither reaches Quick Look.
 
 use crate::components::row_facts;
-use crate::dialogs::tags::{self, set_marks, shared_tags, tag_color, TagsChanged};
+use crate::dialogs::tags::{self, TagsChanged, set_marks, shared_tags, tag_color};
 use crate::kit::prelude::*;
 use crate::kit::{Textarea, TextareaState};
 use crate::{core_bridge, state, t, theme};
-use glint_model::entries::{is_archived, is_recycled, is_remote, FileEntry};
-use glint_model::marks::{shown, Change, Home, Marks, COMMENT_CAP};
-use gpui_kit::{actions, Subscription, Task};
+use glint_model::entries::{FileEntry, is_archived, is_recycled, is_remote};
+use glint_model::marks::{COMMENT_CAP, Change, Home, Marks, shown};
+use gpui_kit::{Subscription, Task, actions};
 use std::collections::HashMap;
 use std::future::Future;
 use std::pin::Pin;
@@ -134,17 +134,25 @@ impl MarksBlock {
     pub fn new(paths: Vec<String>, prefix: &str, window: &mut Window, cx: &mut Context<Self>) -> Self {
         ensure_bound(cx);
         let tag_box = cx.new(|cx| InputState::new(window, cx).placeholder(t!("Add a tag")));
-        let comment = cx.new(|cx| TextareaState::new(window, cx).auto_grow(1, 6).placeholder(t!("Add a comment")));
+        let comment = cx.new(|cx| {
+            TextareaState::new(window, cx)
+                .auto_grow(1, 6)
+                .placeholder(t!("Add a comment"))
+        });
         let hub = tags::hub(cx);
         let subscriptions = vec![
             cx.subscribe_in(&hub, window, |this, _, event: &TagsChanged, window, cx| {
                 this.changed(&event.paths, window, cx)
             }),
-            cx.subscribe_in(&tag_box, window, |this, input, event: &InputEvent, window, cx| match event {
-                InputEvent::PressEnter { .. } => this.add_typed(window, cx),
-                InputEvent::Change if input.read(cx).value().contains(',') => this.add_typed(window, cx),
-                _ => {}
-            }),
+            cx.subscribe_in(
+                &tag_box,
+                window,
+                |this, input, event: &InputEvent, window, cx| match event {
+                    InputEvent::PressEnter { .. } => this.add_typed(window, cx),
+                    InputEvent::Change if input.read(cx).value().contains(',') => this.add_typed(window, cx),
+                    _ => {}
+                },
+            ),
             cx.subscribe_in(&comment, window, |this, _, event: &InputEvent, window, cx| {
                 if matches!(event, InputEvent::Blur) {
                     this.save_comment(window, cx);
@@ -332,7 +340,15 @@ impl MarksBlock {
             }
         }
         if !add.is_empty() {
-            set_marks(window, cx, self.paths.clone(), Change::Tags { add, remove: Vec::new() });
+            set_marks(
+                window,
+                cx,
+                self.paths.clone(),
+                Change::Tags {
+                    add,
+                    remove: Vec::new(),
+                },
+            );
         }
     }
 
@@ -366,7 +382,8 @@ impl MarksBlock {
     fn escape(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.comment_has_focus(window, cx) {
             let before = self.baseline.clone();
-            self.comment.update(cx, |comment, cx| comment.set_value(before, window, cx));
+            self.comment
+                .update(cx, |comment, cx| comment.set_value(before, window, cx));
             self.too_big = false;
         } else {
             self.tag_box.update(cx, |input, cx| input.set_value("", window, cx));
@@ -518,7 +535,11 @@ impl Render for MarksBlock {
             .on_action(cx.listener(|this, _: &PutBack, window, cx| this.escape(window, cx)))
             .child(dots)
             .child(tags)
-            .child(div().w_full().child(Textarea::new(&self.comment).aria_label(t!("Comment"))))
+            .child(
+                div()
+                    .w_full()
+                    .child(Textarea::new(&self.comment).aria_label(t!("Comment"))),
+            )
             .children(big)
             .children(kept)
             .into_any_element()
@@ -529,7 +550,7 @@ impl Render for MarksBlock {
 mod tests {
     use super::*;
     use crate::components::preview::quick_look;
-    use crate::components::preview::tests::{setup as pane_setup, Env as PaneEnv};
+    use crate::components::preview::tests::{Env as PaneEnv, setup as pane_setup};
     use crate::dialogs::tags::{Backend, Fut};
     use crate::testing;
     use glint_model::marks::Outcome;
@@ -570,7 +591,10 @@ mod tests {
         }
 
         fn reads(&self) -> usize {
-            self.reads.lock().map(|r| r.iter().map(Vec::len).sum()).unwrap_or_default()
+            self.reads
+                .lock()
+                .map(|r| r.iter().map(Vec::len).sum())
+                .unwrap_or_default()
         }
     }
 
@@ -812,7 +836,10 @@ mod tests {
         let mut env = block(cx, &[A], &[(A, marked(Some("Red"), &[], None))], None, true);
         assert!(env.rec.reads() > 0, "it asked");
         assert!(!env.known());
-        assert!(!env.has("Marks") && !env.has("Red") && !env.has("Comment"), "no skeleton");
+        assert!(
+            !env.has("Marks") && !env.has("Red") && !env.has("Comment"),
+            "no skeleton"
+        );
     }
 
     #[gpui_kit::test]
@@ -821,7 +848,10 @@ mod tests {
         let mut env = block(cx, &[A], &[(A, marked(Some("Red"), &[], None))], None, false);
         env.click(("t-marks-label", 3_usize));
         env.sets_reach(1);
-        assert_eq!(env.rec.sets(), [(vec![A.to_string()], Change::Label(Some("Green".into())))]);
+        assert_eq!(
+            env.rec.sets(),
+            [(vec![A.to_string()], Change::Label(Some("Green".into())))]
+        );
         let mut env = block(cx, &[A], &[(A, marked(Some("Red"), &[], None))], None, false);
         env.click(("t-marks-label", 0_usize));
         env.sets_reach(1);
@@ -983,7 +1013,10 @@ mod tests {
         let mut env = block(
             cx,
             &[A, B],
-            &[(A, marked(Some("Red"), &[], None)), (B, marked(Some("Blue"), &[], None))],
+            &[
+                (A, marked(Some("Red"), &[], None)),
+                (B, marked(Some("Blue"), &[], None)),
+            ],
             None,
             false,
         );
@@ -1008,7 +1041,11 @@ mod tests {
         assert_eq!(said(cx, Home::Beside, tagged.clone()), (true, false));
         assert_eq!(said(cx, Home::Ledger, tagged.clone()), (false, true));
         assert_eq!(said(cx, Home::Stream, tagged), (false, false));
-        assert_eq!(said(cx, Home::Beside, Marks::default()), (false, false), "no marks, nothing said");
+        assert_eq!(
+            said(cx, Home::Beside, Marks::default()),
+            (false, false),
+            "no marks, nothing said"
+        );
     }
 
     #[gpui_kit::test]
@@ -1016,10 +1053,15 @@ mod tests {
         let _guard = testing::lock();
         let mut env = block(cx, &[A], &[(A, marked(None, &["bond"], Some("LACP")))], None, false);
         env.type_comment(" typed");
-        env.rec.put(A, marked(Some("Blue"), &["bond", "vlan"], Some("elsewhere")));
+        env.rec
+            .put(A, marked(Some("Blue"), &["bond", "vlan"], Some("elsewhere")));
         env.visual.update(|_, cx| {
             let hub = tags::hub(cx);
-            hub.update(cx, |_, cx| cx.emit(TagsChanged { paths: vec![A.to_string()] }));
+            hub.update(cx, |_, cx| {
+                cx.emit(TagsChanged {
+                    paths: vec![A.to_string()],
+                })
+            });
         });
         for _ in 0..200 {
             env.visual.run_until_parked();
@@ -1056,26 +1098,44 @@ mod tests {
             let pressable: Vec<_> = elements
                 .iter()
                 .filter(|e| {
-                    e.role().is_some_and(|r| {
-                        [Role::Button, Role::TextInput, Role::MultilineTextInput].contains(&r)
-                    })
+                    e.role()
+                        .is_some_and(|r| [Role::Button, Role::TextInput, Role::MultilineTextInput].contains(&r))
                 })
                 .collect();
             let unnamed = pressable.iter().filter(|e| !named(e)).count();
             let find = |label: &str| window.try_find_by_label(label).map(|e| e.bounds());
-            (unnamed, pressable.len(), (find("Label"), find("Tags"), find("Comment"), find("شبكة"), find("Add a tag")))
+            (
+                unnamed,
+                pressable.len(),
+                (
+                    find("Label"),
+                    find("Tags"),
+                    find("Comment"),
+                    find("شبكة"),
+                    find("Add a tag"),
+                ),
+            )
         });
         assert_eq!(unnamed, 0, "every pressable thing has a name");
-        assert!(pressable >= 7 + 2 + 2, "dots, remove buttons and the boxes were seen: {pressable}");
+        assert!(
+            pressable >= 7 + 2 + 2,
+            "dots, remove buttons and the boxes were seen: {pressable}"
+        );
         let (dots, tags, comment, chip, add) = rows;
         let (dots, tags, comment) = (dots.expect("dots"), tags.expect("tags"), comment.expect("comment"));
-        assert!(dots.bottom() <= tags.top() + px(0.5) && tags.bottom() <= comment.top() + px(0.5), "stacked");
+        assert!(
+            dots.bottom() <= tags.top() + px(0.5) && tags.bottom() <= comment.top() + px(0.5),
+            "stacked"
+        );
         let (chip, add) = (chip.expect("chip"), add.expect("box"));
         assert!(
             chip.right() >= tags.right() - px(2.),
             "right to left: the chips start at the end edge, on the right: chip {chip:?} row {tags:?}"
         );
-        assert!(add.top() >= chip.bottom() - px(0.5) || add.right() <= chip.left() + px(0.5), "the box does not overlap the chip");
+        assert!(
+            add.top() >= chip.bottom() - px(0.5) || add.right() <= chip.left() + px(0.5),
+            "the box does not overlap the chip"
+        );
         testing::set_rtl(false);
     }
 
@@ -1100,7 +1160,9 @@ mod tests {
         assert!(env.dialog_open());
         let ql = env.visual.update(|_, cx| quick_look::current(cx)).expect("it is open");
         let view = ql.read_with(&env.visual, |q, _| q.view().clone());
-        let block = view.read_with(&env.visual, |v, _| v.marks().cloned()).expect("the block is there");
+        let block = view
+            .read_with(&env.visual, |v, _| v.marks().cloned())
+            .expect("the block is there");
         for _ in 0..200 {
             env.visual.run_until_parked();
             if block.read_with(&env.visual, |b, cx| b.facts(cx).is_some()) {
@@ -1139,12 +1201,21 @@ mod tests {
         assert!(env.has("Marks"));
         select(&mut env, "inside.txt");
         let view = env.entry_view().expect("one item is shown");
-        assert!(view.read_with(&env.visual, |v, _| v.marks().is_none()), "an item in an archive has none");
+        assert!(
+            view.read_with(&env.visual, |v, _| v.marks().is_none()),
+            "an item in an archive has none"
+        );
         select(&mut env, "gone.txt");
         let view = env.entry_view().expect("one item is shown");
-        assert!(view.read_with(&env.visual, |v, _| v.marks().is_none()), "nor one in the Recycle Bin");
+        assert!(
+            view.read_with(&env.visual, |v, _| v.marks().is_none()),
+            "nor one in the Recycle Bin"
+        );
         select(&mut env, "sub");
         let view = env.entry_view().expect("a folder is shown");
-        assert!(view.read_with(&env.visual, |v, _| v.marks().is_some()), "a folder has one");
+        assert!(
+            view.read_with(&env.visual, |v, _| v.marks().is_some()),
+            "a folder has one"
+        );
     }
 }

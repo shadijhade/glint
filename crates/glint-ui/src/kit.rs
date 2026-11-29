@@ -29,12 +29,6 @@ use gpui_kit::component::{h_flex, v_flex};
 /// Everything a view imports.
 pub mod prelude {
     pub use super::{
-        align_row, back_icon, capacity_bar, col, drive_icon, forward_icon, free_of, icon, isolate, kind_icon,
-        known_icon, loading_sweep, menu_max_height, row, row_start, space, tooltip, tooltip_under, Logical,
-        Placeholder, Z_FLYOUT, Z_HINTS, Z_HOP, Z_PEEK, Z_POPUP,
-    };
-    pub use super::{h_resizable, resizable_panel};
-    pub use super::{
         Button, ButtonCustomVariant, ButtonVariants, Checkbox, Column, ContextMenuExt, DataTable, Dialog, DialogFooter,
         Disableable, Icon, IconName, Input, InputEvent, InputState, Kbd, Notification, PopupMenu, PopupMenuItem,
         ResizableState, ScrollableElement, Scrollbar, Selectable, Sizable, Spinner, Switch, TableDelegate, TableState,
@@ -43,6 +37,12 @@ pub mod prelude {
     pub use super::{
         Confirm, IndexPath, Select, SelectEvent, SelectState, Slider, SliderEvent, SliderState, SliderValue,
     };
+    pub use super::{
+        Logical, Placeholder, Z_FLYOUT, Z_HINTS, Z_HOP, Z_PEEK, Z_POPUP, align_row, back_icon, capacity_bar, col,
+        drive_icon, forward_icon, free_of, icon, isolate, kind_icon, known_icon, loading_sweep, menu_max_height, row,
+        row_start, space, tooltip, tooltip_under,
+    };
+    pub use super::{h_resizable, resizable_panel};
     pub use gpui_kit::prelude::*;
     pub use gpui_kit::*;
     // With gpui-kit's test-support, `gpui_kit::*` brings GPUI's own `test` macro, which would shadow Rust's
@@ -168,7 +168,7 @@ pub fn capacity_bar(total: u64, free: u64, height: Rems, quiet: bool, cx: &App) 
 /// A thin bar that says something is being read: the glint sweeping from the start edge to the end, again and
 /// again, over a faint track. With motion off it is the glint, still. Give it a width where it is used.
 pub fn loading_sweep(id: impl Into<gpui_kit::ElementId>, cx: &App) -> gpui_kit::AnyElement {
-    use gpui_kit::{px, relative, Animation, AnimationExt as _};
+    use gpui_kit::{Animation, AnimationExt as _, px, relative};
     let track = div()
         .w_full()
         .h(px(2.))
@@ -195,11 +195,7 @@ pub fn loading_sweep(id: impl Into<gpui_kit::ElementId>, cx: &App) -> gpui_kit::
                     move |bar, delta| {
                         // From just off the start edge to just off the end.
                         let at = relative(-0.4 + 1.4 * delta);
-                        if rtl {
-                            bar.right(at)
-                        } else {
-                            bar.left(at)
-                        }
+                        if rtl { bar.right(at) } else { bar.left(at) }
                     },
                 ),
         )
@@ -245,10 +241,12 @@ pub fn kind_icon(icon: glint_model::file_types::Icon) -> IconName {
         K::SquareTerminal => IconName::SquareTerminal,
     }
 }
-/// The action Enter makes in a dialog (`on_action(cx.listener(|this, _: &Confirm, ..| ..))`).
-pub use gpui_kit::base::actions::Confirm;
 /// A scrollable element's scrollbar (`.overflow_y_scrollbar()` and friends) and the base Scrollbar.
 pub use gpui_kit::base::Scrollbar;
+/// The action Enter makes in a dialog (`on_action(cx.listener(|this, _: &Confirm, ..| ..))`).
+pub use gpui_kit::base::actions::Confirm;
+/// A row in a list (`SelectState::set_selected_index(Some(IndexPath::new(row)), ..)`).
+pub use gpui_kit::component::IndexPath;
 pub use gpui_kit::component::button::{Button, ButtonCustomVariant, ButtonVariants};
 pub use gpui_kit::component::checkbox::Checkbox;
 pub use gpui_kit::component::dialog::{Dialog, DialogFooter};
@@ -269,13 +267,11 @@ pub use gpui_kit::component::switch::Switch;
 pub use gpui_kit::component::table::{Column, DataTable, TableDelegate, TableState};
 /// Rendered Markdown (CommonMark and GitHub's extensions) and plain rich text: the Markdown preview, notes.
 pub use gpui_kit::component::text::{TextView, TextViewState};
-/// A row in a list (`SelectState::set_selected_index(Some(IndexPath::new(row)), ..)`).
-pub use gpui_kit::component::IndexPath;
-pub use gpui_kit::component::{h_resizable, resizable_panel, ResizableState};
 pub use gpui_kit::component::{Disableable, Icon, Selectable, Sizable, TitleBar, WindowExt};
+pub use gpui_kit::component::{ResizableState, h_resizable, resizable_panel};
 
 use gpui_kit::prelude::*;
-use gpui_kit::{div, px, rems, App, Div, IntoElement, Pixels, Rems, Role, SharedString, Window};
+use gpui_kit::{App, Div, IntoElement, Pixels, Rems, Role, SharedString, Window, div, px, rems};
 
 /// A horizontal flex row, children centred vertically (`flex items-center`).
 pub fn row() -> Div {
@@ -292,11 +288,7 @@ pub fn col() -> Div {
 /// toolbar). Children are written in logical order; the row reverses itself.
 pub fn row_start() -> Div {
     let row = h_flex();
-    if i18n::is_rtl() {
-        row.flex_row_reverse()
-    } else {
-        row
-    }
+    if i18n::is_rtl() { row.flex_row_reverse() } else { row }
 }
 
 /// A row with its children at the start edge, spread as `gap` apart, in logical order.
@@ -517,8 +509,8 @@ mod tests {
 
     #[test]
     fn every_icon_the_skeleton_draws_is_in_the_embedded_assets() {
-        use gpui_kit::assets::AllAssets;
         use gpui_kit::AssetSource as _;
+        use gpui_kit::assets::AllAssets;
         // A missing icon draws nothing and says nothing, so each one the views use is checked here: add yours.
         for name in [
             IconName::Activity,

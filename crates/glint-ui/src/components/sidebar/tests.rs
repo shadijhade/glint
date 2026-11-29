@@ -3,8 +3,8 @@
 
 use super::rows::PortalKind;
 use super::*;
-use crate::explorer::fake::{file, folder, FakeDisk};
-use crate::explorer::{init_with, Drive, DriveKind, KnownFolder, KnownId};
+use crate::explorer::fake::{FakeDisk, file, folder};
+use crate::explorer::{Drive, DriveKind, KnownFolder, KnownId, init_with};
 use crate::platform::dragdrop::{Answer, DropAnswers, DropEffect, DropEvent};
 use crate::testing;
 use glint_model::store::RemoteConnection;
@@ -826,9 +826,7 @@ fn a_folder_that_cannot_be_read_says_so_and_a_search_reports_its_count(cx: &mut 
     // The cross takes it out of the sidebar.
     w.click("Remove the saved search “invoice”");
     w.cx.run_until_parked();
-    assert!(w
-        .cx
-        .update(|_, cx| persistence::app(cx).unwrap().saved_searches.is_empty()));
+    assert!(w.cx.update(|_, cx| persistence::app(cx).unwrap().saved_searches.is_empty()));
     assert!(!w.names().contains(&"# Searches".to_string()));
     // Delete does the same from the keyboard.
     w.cx.update(|_, cx| {
@@ -845,9 +843,7 @@ fn a_folder_that_cannot_be_read_says_so_and_a_search_reports_its_count(cx: &mut 
     w.sidebar.update(&mut w.cx, |s, cx| s.set_cursor(Some(at), cx));
     w.press("delete");
     w.cx.run_until_parked();
-    assert!(w
-        .cx
-        .update(|_, cx| persistence::app(cx).unwrap().saved_searches.is_empty()));
+    assert!(w.cx.update(|_, cx| persistence::app(cx).unwrap().saved_searches.is_empty()));
 }
 
 impl World {
@@ -1058,7 +1054,10 @@ fn labels_come_above_tags_in_the_settings_order_with_their_counts_and_a_tag_name
     let names = w.names();
     let at = |what: &str| names.iter().position(|n| n == what).unwrap();
     assert!(at("Recycle Bin") < at("# Labels") && at("# Labels") < at("# Tags"));
-    assert_eq!(&names[at("# Labels")..at("# Tags") + 2], ["# Labels", "~ Important", "~ Later", "~ ضريبة", "# Tags", "# Work"]);
+    assert_eq!(
+        &names[at("# Labels")..at("# Tags") + 2],
+        ["# Labels", "~ Important", "~ Later", "~ ضريبة", "# Tags", "# Work"]
+    );
     assert_eq!(w.tag_rows(), [("Work".to_string(), Some(9))]);
     // Every row has a role and a name.
     assert_eq!(w.role_of("Labels"), Some(Role::Heading));
@@ -1092,7 +1091,10 @@ fn with_no_counts_known_the_labels_have_no_numbers_and_with_no_labels_there_is_n
 fn a_press_on_a_label_finds_what_has_it_at_this_pc_by_the_mouse_and_by_enter(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut w = world(cx, "labels-press");
-    w.set_labels(vec![mark_label("Important", 0xef4444, &[]), mark_label("Later", 0x3b82f6, &[])]);
+    w.set_labels(vec![
+        mark_label("Important", 0xef4444, &[]),
+        mark_label("Later", 0x3b82f6, &[]),
+    ]);
     w.count_marks(&[("Important", 3)], &[]);
     w.settle(|w| w.label_rows()[0].1 == Some(3));
     w.click("Label Important, 3");
@@ -1156,7 +1158,10 @@ fn the_menu_key_on_a_tags_row_opens_its_two_rows_and_not_the_shared_menu(cx: &mu
     let before = w.rows();
     w.open_tag_menu_by_key("Work");
     assert!(w.has("Rename everywhere…") && w.has("Take off every file…"));
-    assert!(w.requests.borrow().is_empty(), "the shared folder menu was not asked for");
+    assert!(
+        w.requests.borrow().is_empty(),
+        "the shared folder menu was not asked for"
+    );
     // Nothing is searched until a row is chosen; Escape closes it and changes nothing.
     assert!(w.fakes.tagged_asked.lock().unwrap().is_empty());
     w.press("escape");
@@ -1267,14 +1272,22 @@ fn while_the_files_with_a_tag_are_being_found_both_dialogs_say_so_and_their_butt
         w.frame();
         assert!(w.has(finding), "{row}: says it is finding");
         assert_eq!(w.role_of(finding), Some(Role::Status), "{row}");
-        assert_eq!(w.cx.update(|window, _| window.find(id).disabled()), Some(true), "{row}: {button} waits");
+        assert_eq!(
+            w.cx.update(|window, _| window.find(id).disabled()),
+            Some(true),
+            "{row}: {button} waits"
+        );
         w.press("enter");
         w.cx.run_until_parked();
         assert!(w.sets().is_empty(), "{row}: Enter waits too");
         // Answered: the words go, the button acts.
         drop(hold);
         w.settle(|w| !w.has(finding));
-        assert_ne!(w.cx.update(|window, _| window.find(id).disabled()), Some(true), "{row}: {button} can act");
+        assert_ne!(
+            w.cx.update(|window, _| window.find(id).disabled()),
+            Some(true),
+            "{row}: {button} can act"
+        );
         w.click("Cancel");
         w.cx.run_until_parked();
         assert!(!w.dialog_open());
@@ -1315,7 +1328,13 @@ fn setting_a_tag_reads_the_counts_again_labels_included(cx: &mut TestAppContext)
     // Something was marked: the index now counts more, and TagsChanged makes the sidebar ask again.
     *w.fakes.marks.lock().unwrap() = Ok((vec![("Important".to_string(), 5)], vec![("Work".to_string(), 2)]));
     w.cx.update(|window, cx| {
-        tags::set_tags(window, cx, vec![FILE_A.to_string()], vec!["Work".to_string()], Vec::new())
+        tags::set_tags(
+            window,
+            cx,
+            vec![FILE_A.to_string()],
+            vec!["Work".to_string()],
+            Vec::new(),
+        )
     });
     w.settle(|w| w.label_rows() == [("Important".to_string(), Some(5))] && w.tag_rows().len() == 1);
 }
@@ -1352,10 +1371,11 @@ fn connections_show_their_cloud_space_and_the_add_button_asks_for_the_dialog(cx:
     let remote = names.iter().position(|n| n == "# Remote").unwrap();
     assert_eq!(names[remote + 1..], ["My Drive", "NAS", "+ add"]);
     // Only the rclone connection has a cloud space to ask for; the SFTP one shows none.
-    assert!(w
-        .rows()
-        .iter()
-        .all(|r| !matches!(r, Row::Place(p) if p.remote.as_deref() == Some("nas") && p.capacity.is_some())));
+    assert!(
+        w.rows()
+            .iter()
+            .all(|r| !matches!(r, Row::Place(p) if p.remote.as_deref() == Some("nas") && p.capacity.is_some()))
+    );
     w.click("Add a remote connection");
     assert_eq!(w.events.borrow().last(), Some(&SidebarEvent::AddConnection));
     // A connection's menu is the shared folder menu, asked of the window for the connection's top.
@@ -1615,8 +1635,8 @@ fn views_remotes_and_titles_refuse_files_and_the_bin_takes_them(cx: &mut TestApp
 
 #[gpui_kit::test]
 fn the_icons_the_sidebar_draws_are_in_the_embedded_assets(_cx: &mut TestAppContext) {
-    use gpui_kit::assets::AllAssets;
     use gpui_kit::AssetSource as _;
+    use gpui_kit::assets::AllAssets;
     for name in [
         IconName::Clock,
         IconName::Images,
@@ -1780,7 +1800,11 @@ fn the_arrows_reach_portals_and_enter_opens_one_and_the_mirrored_row_fills_the_s
     let ix = w.row_of("o:b".to_string());
     w.sidebar.update(&mut w.cx, |s, cx| s.set_cursor(Some(ix), cx));
     w.press("down");
-    assert_eq!(w.cursor_row().as_deref(), Some("add"), "the portals are the last section here");
+    assert_eq!(
+        w.cursor_row().as_deref(),
+        Some("add"),
+        "the portals are the last section here"
+    );
     w.press("up");
     assert_eq!(w.cursor_row().as_deref(), Some("o:b"));
     w.press("enter");
@@ -2200,7 +2224,11 @@ fn quick_access_is_tiles_two_to_a_line_and_the_keys_walk_them_as_a_grid(cx: &mut
     w.press("right");
     assert_eq!(w.cursor_row().as_deref(), Some("p:shell:Gallery"));
     w.press("right");
-    assert_eq!(w.cursor_row().as_deref(), Some("p:shell:Gallery"), "the line ends there");
+    assert_eq!(
+        w.cursor_row().as_deref(),
+        Some("p:shell:Gallery"),
+        "the line ends there"
+    );
     w.press("down");
     assert_eq!(w.cursor_row().as_deref(), Some(&*docs_key));
     w.press("left");
@@ -2295,7 +2323,11 @@ fn the_labels_are_one_line_of_dots_and_the_tags_a_line_of_chips(cx: &mut TestApp
     w.settle(|w| w.tag_rows().len() == 2);
     w.frame();
     // The dots follow their title on its line, in the labels' order.
-    let (a, b, c) = (w.drawn("label", "l:Important"), w.drawn("label", "l:Later"), w.drawn("label", "l:ضريبة"));
+    let (a, b, c) = (
+        w.drawn("label", "l:Important"),
+        w.drawn("label", "l:Later"),
+        w.drawn("label", "l:ضريبة"),
+    );
     assert!(a.top() == b.top() && b.top() == c.top(), "one line: {a:?} {b:?} {c:?}");
     assert!(a.right() <= b.left() && b.right() <= c.left());
     let title = w.drawn("heading", "h:Labels");

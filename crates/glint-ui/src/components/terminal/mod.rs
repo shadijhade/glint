@@ -61,17 +61,17 @@ pub mod session;
 pub mod view;
 
 pub use session::{Backend, Shell};
-pub use view::{palette_of, TerminalEvent, TerminalView};
+pub use view::{TerminalEvent, TerminalView, palette_of};
 
 use crate::components::menus::{self, Entry, MenuView, MenuViewEvent, Node, Run, Task as MenuTask};
 use crate::explorer::{Explorer, NavOptions, TerminalJob};
 use crate::kit::prelude::*;
 use crate::{state, t, theme};
 use glint_model::cd::cd_command;
-use glint_model::paths::{base_name, is_folder_path, same_path, THIS_PC};
+use glint_model::paths::{THIS_PC, base_name, is_folder_path, same_path};
 use gpui_kit::{
-    anchored, deferred, Anchor, ClickEvent, DragMoveEvent, FontWeight, MouseButton, MouseDownEvent, Role, Subscription,
-    Task, WeakEntity,
+    Anchor, ClickEvent, DragMoveEvent, FontWeight, MouseButton, MouseDownEvent, Role, Subscription, Task, WeakEntity,
+    anchored, deferred,
 };
 use std::rc::Rc;
 use std::time::Duration;
@@ -805,7 +805,9 @@ impl TerminalPane {
     fn header(&self, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement {
         let follow = state::settings(cx).terminal_follow;
         let follow_tip = if follow {
-            t!("Following: a cd in the terminal opens that folder here, and a folder opened here is cd'd to (when the shell is at its prompt). Click to stop.")
+            t!(
+                "Following: a cd in the terminal opens that folder here, and a folder opened here is cd'd to (when the shell is at its prompt). Click to stop."
+            )
         } else {
             t!("Not following: click so the terminal and the folder shown go where the other goes")
         };

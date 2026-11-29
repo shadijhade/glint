@@ -313,14 +313,15 @@ fn finish_removal(
     window
         .spawn(cx, async move |cx| {
             if let (true, Some(rclone)) = (sign_out, remote.rclone.clone())
-                && let Err(reason) = backend.rclone_delete(rclone).await {
-                    let _ = cx.update(|window, cx| {
-                        window.push_notification(
-                            Notification::error(reason).title(t!("Couldn't take it out of rclone")),
-                            cx,
-                        )
-                    });
-                }
+                && let Err(reason) = backend.rclone_delete(rclone).await
+            {
+                let _ = cx.update(|window, cx| {
+                    window.push_notification(
+                        Notification::error(reason).title(t!("Couldn't take it out of rclone")),
+                        cx,
+                    )
+                });
+            }
             let _ = backend.secret_delete(remote.id.clone()).await;
             let _ = cx.update(|window, cx| {
                 let id = remote.id.clone();
@@ -717,14 +718,15 @@ impl Form {
         let keeping = (!secret.is_empty()).then(|| self.backend.secret_set(made.id.clone(), secret));
         cx.spawn(async move |this, cx| {
             if let Some(keeping) = keeping
-                && let Err(reason) = keeping.await {
-                    let _ = this.update(cx, |this, cx| {
-                        this.saving = false;
-                        cx.notify();
-                        cx.emit(FormEvent::SecretFailed(reason));
-                    });
-                    return;
-                }
+                && let Err(reason) = keeping.await
+            {
+                let _ = this.update(cx, |this, cx| {
+                    this.saving = false;
+                    cx.notify();
+                    cx.emit(FormEvent::SecretFailed(reason));
+                });
+                return;
+            }
             // Saved stays "saving": the dialog closes on it.
             let _ = this.update(cx, |_, cx| cx.emit(FormEvent::Saved(Box::new(made))));
         })
@@ -949,14 +951,15 @@ impl RemoteDialog {
         push_to_core(cx);
         window.close_dialog(cx);
         if (new || self.open_after)
-            && let Some(tabs) = explorer::try_explorer(cx) {
-                tabs.update(cx, |e, cx| e.navigate(path, explorer::NavOptions::default(), cx));
-            }
+            && let Some(tabs) = explorer::try_explorer(cx)
+        {
+            tabs.update(cx, |e, cx| e.navigate(path, explorer::NavOptions::default(), cx));
+        }
     }
 
     /// Makes or drops the embedded rclone steps to match the kind chosen.
     fn sync_cloud(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        use super::cloud_setup::{adopt, CloudSetup, Setup};
+        use super::cloud_setup::{CloudSetup, Setup, adopt};
         let wanted = {
             let form = self.form.read(cx);
             form.editing().is_none() && form.kind() == RemoteKind::Rclone
@@ -1426,17 +1429,29 @@ impl Render for RemoteDialog {
         }
 
         let safe: SharedString = if rclone {
-            t!("Glint only reads it: nothing there is changed. Its sign-in stays with rclone, never in Glint's settings.")
+            t!(
+                "Glint only reads it: nothing there is changed. Its sign-in stays with rclone, never in Glint's settings."
+            )
         } else if s3 {
-            t!("Glint only reads it: nothing there is changed. The secret access key stays in Windows Credential Manager, never in Glint's settings.")
+            t!(
+                "Glint only reads it: nothing there is changed. The secret access key stays in Windows Credential Manager, never in Glint's settings."
+            )
         } else if sftp {
-            t!("Glint only reads it: nothing there is changed. The password stays in Windows Credential Manager, never in Glint's settings, and reaches ssh (Windows' own) only when it asks.")
+            t!(
+                "Glint only reads it: nothing there is changed. The password stays in Windows Credential Manager, never in Glint's settings, and reaches ssh (Windows' own) only when it asks."
+            )
         } else if smb && via_rclone {
-            t!("rclone's own SMB client reads it, and Windows' settings stay as they are. Glint only reads it: nothing there is changed. The password stays in Windows Credential Manager, never in Glint's settings.")
+            t!(
+                "rclone's own SMB client reads it, and Windows' settings stay as they are. Glint only reads it: nothing there is changed. The password stays in Windows Credential Manager, never in Glint's settings."
+            )
         } else if smb {
-            t!("Windows' own SMB client opens it, without a drive letter or a place in File Explorer. The password stays in Windows Credential Manager, never in Glint's settings.")
+            t!(
+                "Windows' own SMB client opens it, without a drive letter or a place in File Explorer. The password stays in Windows Credential Manager, never in Glint's settings."
+            )
         } else {
-            t!("Glint only reads it: nothing there is changed. The password stays in Windows Credential Manager, never in Glint's settings.")
+            t!(
+                "Glint only reads it: nothing there is changed. The password stays in Windows Credential Manager, never in Glint's settings."
+            )
         };
         fields = fields.child(
             div()
@@ -1843,13 +1858,7 @@ mod tests {
         fn rclone_delete(&self, name: String) -> Fut<()> {
             self.log(format!("rclone-delete {name}"));
             let fails = self.0.lock().unwrap().delete_fails;
-            Box::pin(async move {
-                if fails {
-                    Err("rclone is busy".into())
-                } else {
-                    Ok(())
-                }
-            })
+            Box::pin(async move { if fails { Err("rclone is busy".into()) } else { Ok(()) } })
         }
     }
 
@@ -1962,8 +1971,8 @@ mod tests {
 
     #[test]
     fn the_icons_this_file_draws_are_embedded() {
-        use gpui_kit::assets::AllAssets;
         use gpui_kit::AssetSource as _;
+        use gpui_kit::assets::AllAssets;
         for name in [
             IconName::Cloud,
             IconName::Database,
@@ -1994,7 +2003,10 @@ mod tests {
             window.click(("remote-kind", 1_usize), cx);
         });
         assert_eq!(form.read_with(&visual, |f, _| f.kind()), RemoteKind::S3);
-        assert!(has(&mut visual, "Empty for Amazon S3. R2: https://<account>.r2.cloudflarestorage.com · B2: https://s3.<region>.backblazeb2.com"));
+        assert!(has(
+            &mut visual,
+            "Empty for Amazon S3. R2: https://<account>.r2.cloudflarestorage.com · B2: https://s3.<region>.backblazeb2.com"
+        ));
         assert!(!form.read_with(&visual, |f, _| f.ready()));
         let (name, bucket, secret) = view.read_with(&visual, |v, _| {
             (

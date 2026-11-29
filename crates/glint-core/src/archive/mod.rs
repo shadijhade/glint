@@ -30,19 +30,19 @@ mod stream;
 mod tar;
 pub(crate) mod tree;
 
-use crate::fsx::{self, ms_since, Entry, InArchive, Resolved};
+use crate::fsx::{self, Entry, InArchive, Resolved, ms_since};
 use crate::host::ipc::Channel;
 pub use read::Format;
 use read::{ItemIndex, Source};
-use shadui_index::proto::{UsageNode, NO_PARENT};
-use shadui_index::query::{fold, is_hidden, parse, Excludes, NameMatcher};
+use shadui_index::proto::{NO_PARENT, UsageNode};
+use shadui_index::query::{Excludes, NameMatcher, fold, is_hidden, parse};
 use std::collections::HashMap;
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, LazyLock, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
-use tree::{Tree, ROOT};
+use tree::{ROOT, Tree};
 
 /// An entry expanding more than this many times over what's stored of it...
 const MAX_RATIO: u64 = 1_000;
@@ -1210,9 +1210,10 @@ fn locked_by(spot: &Spot) -> Option<String> {
         return Some(spot.archive.path.clone());
     }
     if let Err(Failure::EncryptedList(archive) | Failure::WrongPassword(archive)) = enter(&spot.archive, spot.node)
-        && !archive.is_empty() {
-            return Some(archive);
-        }
+        && !archive.is_empty()
+    {
+        return Some(archive);
+    }
     spot.archive.source.encrypted(item).then(|| spot.archive.path.clone())
 }
 

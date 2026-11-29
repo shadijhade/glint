@@ -17,7 +17,11 @@ pub async fn grant_access(window: Window, path: String) -> Result<&'static str, 
         blocking(move || {
             let path = fsx::normalize(&path)?;
             match access::request(crate::index::bundled, &path, owner) {
-                Ok(()) => Ok(if fsx::probe(&path).is_ok() { "granted" } else { "stillDenied" }),
+                Ok(()) => Ok(if fsx::probe(&path).is_ok() {
+                    "granted"
+                } else {
+                    "stillDenied"
+                }),
                 Err(Failure::Refused) => Ok("refused"),
                 Err(Failure::Cancelled) => Err("cancelled".into()),
                 // Something inside couldn't be changed: the folder opens, and that item says so when opened.

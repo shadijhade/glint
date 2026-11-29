@@ -11,7 +11,7 @@ use crate::actions;
 use crate::components::preview::{EntryEvent, EntryView, Place};
 use crate::kit::prelude::*;
 use crate::{t, theme};
-use glint_model::entries::{with_details, RawEntry};
+use glint_model::entries::{RawEntry, with_details};
 use glint_model::time_machine::{RestoreSource, TimeEntry};
 use std::cell::Cell;
 use std::rc::Rc;

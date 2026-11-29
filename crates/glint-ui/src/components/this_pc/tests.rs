@@ -4,7 +4,7 @@
 
 use super::*;
 use crate::drops::dispatch;
-use crate::explorer::fake::{file, FakeDisk};
+use crate::explorer::fake::{FakeDisk, file};
 use crate::explorer::{Explorer, FileOp, KnownFolder, KnownId};
 use crate::platform::dragdrop::{Answer, DropAnswers, DropEvent};
 use crate::state;

@@ -28,8 +28,8 @@ use glint_core::{archive, fsx};
 use gpui_kit::{App, AppContext as _, Context, Entity, EventEmitter, Global, Window};
 use serde::{Deserialize, Serialize};
 use std::path::Path;
-use std::sync::atomic::{AtomicIsize, Ordering};
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicIsize, Ordering};
 use std::time::{Duration, Instant};
 
 /// A folder to open in a new tab, and the file to select in it when a file was given.
@@ -278,7 +278,7 @@ fn resolve_virtual_location(arg: &str) -> Option<Target> {
             return Some(Target {
                 path: String::new(),
                 select: None,
-            })
+            });
         }
         "::{645ff040-5081-101b-9f08-00aa002f954e}"
         | "shell:::{645ff040-5081-101b-9f08-00aa002f954e}"
@@ -286,16 +286,16 @@ fn resolve_virtual_location(arg: &str) -> Option<Target> {
             return Some(Target {
                 path: "shell:RecycleBinFolder".into(),
                 select: None,
-            })
+            });
         }
         _ => {}
     }
-    use windows::core::GUID;
     use windows::Win32::UI::Shell::{
         FOLDERID_Desktop, FOLDERID_Documents, FOLDERID_Downloads, FOLDERID_LocalAppData, FOLDERID_Music,
         FOLDERID_Pictures, FOLDERID_Profile, FOLDERID_ProgramFiles, FOLDERID_Recent, FOLDERID_RoamingAppData,
-        FOLDERID_Startup, FOLDERID_Videos, FOLDERID_Windows, SHGetKnownFolderPath, KF_FLAG_DEFAULT,
+        FOLDERID_Startup, FOLDERID_Videos, FOLDERID_Windows, KF_FLAG_DEFAULT, SHGetKnownFolderPath,
     };
+    use windows::core::GUID;
     let shell_name = lower.strip_prefix("shell:")?;
     // Windows' own names have spaces ("My Pictures", "Local AppData").
     let id: GUID = match shell_name.replace(' ', "").as_str() {
@@ -354,12 +354,12 @@ fn is_shell_location(arg: &str) -> bool {
 /// Opens what the app can't in File Explorer, with its own "open" (which stays File Explorer's even
 /// when folders open here by default, so this can't come back here).
 pub fn hand_to_explorer(items: &[String]) {
-    use windows::core::{w, HSTRING, PCWSTR};
     use windows::Win32::System::Com::{
-        CoInitializeEx, CoUninitialize, COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE,
+        COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoInitializeEx, CoUninitialize,
     };
-    use windows::Win32::UI::Shell::{ShellExecuteExW, SEE_MASK_NOASYNC, SHELLEXECUTEINFOW};
+    use windows::Win32::UI::Shell::{SEE_MASK_NOASYNC, SHELLEXECUTEINFOW, ShellExecuteExW};
     use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
+    use windows::core::{HSTRING, PCWSTR, w};
 
     // File Explorer's "open" is a COM verb.
     // SAFETY: plain COM initialisation for this thread; balanced by CoUninitialize below when it succeeded.
@@ -414,7 +414,7 @@ pub fn bring_to_front() {
 /// `SetForegroundWindow` rather than a synthetic focus request, which presses Alt when Windows says no.
 /// What asked for it (a launch handing over its folders, the shortcut, the tray) allowed this process to come forward.
 pub fn bring_forward(hwnd: windows::Win32::Foundation::HWND) {
-    use windows::Win32::UI::WindowsAndMessaging::{IsIconic, SetForegroundWindow, ShowWindow, SW_RESTORE, SW_SHOW};
+    use windows::Win32::UI::WindowsAndMessaging::{IsIconic, SW_RESTORE, SW_SHOW, SetForegroundWindow, ShowWindow};
     // SAFETY: plain window calls; a stale handle makes them fail, never misbehave.
     unsafe {
         let _ = ShowWindow(hwnd, if IsIconic(hwnd).as_bool() { SW_RESTORE } else { SW_SHOW });
@@ -489,11 +489,7 @@ fn secondary_startup(
 
 /// The name this build's instances are known by: debug builds have a name of their own.
 fn instance_name() -> &'static str {
-    if cfg!(debug_assertions) {
-        "debug"
-    } else {
-        "v1"
-    }
+    if cfg!(debug_assertions) { "debug" } else { "v1" }
 }
 
 /// From a secondary window: asks the main instance to open Settings (at `section` when given) and come to the
@@ -635,9 +631,9 @@ impl Drop for Endpoint {
 /// Takes the name: the first caller gets the endpoint, later ones (in this or another process) `Later`.
 /// `None` when Windows refuses.
 fn claim(name: &str) -> Option<Claim> {
-    use windows::core::HSTRING;
-    use windows::Win32::Foundation::{CloseHandle, GetLastError, ERROR_ALREADY_EXISTS};
+    use windows::Win32::Foundation::{CloseHandle, ERROR_ALREADY_EXISTS, GetLastError};
     use windows::Win32::System::Threading::CreateMutexW;
+    use windows::core::HSTRING;
 
     let mutex_name = HSTRING::from(mutex_name(name));
     // SAFETY: a plain named-mutex creation; `mutex_name` outlives the call.
@@ -689,12 +685,12 @@ fn listen(
     sink: async_channel::Sender<Request>,
     sync: std::sync::Arc<(Mutex<ListenerSync>, std::sync::Condvar)>,
 ) {
-    use windows::core::HSTRING;
     use windows::Win32::System::LibraryLoader::GetModuleHandleW;
     use windows::Win32::UI::WindowsAndMessaging::{
-        CreateWindowExW, DestroyWindow, DispatchMessageW, GetMessageW, RegisterClassW, TranslateMessage, HWND_MESSAGE,
-        MSG, WINDOW_EX_STYLE, WINDOW_STYLE, WNDCLASSW,
+        CreateWindowExW, DestroyWindow, DispatchMessageW, GetMessageW, HWND_MESSAGE, MSG, RegisterClassW,
+        TranslateMessage, WINDOW_EX_STYLE, WINDOW_STYLE, WNDCLASSW,
     };
+    use windows::core::HSTRING;
 
     // SAFETY: class registration and window creation on this thread, with static class data and a
     // procedure of the required signature; `title` outlives the call.
@@ -810,7 +806,7 @@ fn accept(window: isize, lparam: isize) -> bool {
 /// Sends `payload` to the listener window titled for `name`, if there is one: true once it took it.
 fn send_copydata(window: windows::Win32::Foundation::HWND, id: usize, payload: &[u8]) -> bool {
     use windows::Win32::System::DataExchange::COPYDATASTRUCT;
-    use windows::Win32::UI::WindowsAndMessaging::{SendMessageTimeoutW, SMTO_ABORTIFHUNG, WM_COPYDATA};
+    use windows::Win32::UI::WindowsAndMessaging::{SMTO_ABORTIFHUNG, SendMessageTimeoutW, WM_COPYDATA};
     let data = COPYDATASTRUCT {
         dwData: id,
         cbData: u32::try_from(payload.len()).unwrap_or(u32::MAX),
@@ -834,8 +830,8 @@ fn send_copydata(window: windows::Win32::Foundation::HWND, id: usize, payload: &
 
 /// Finds the listener window of the copy that owns `name`.
 fn find_listener(name: &str) -> Option<windows::Win32::Foundation::HWND> {
-    use windows::core::HSTRING;
     use windows::Win32::UI::WindowsAndMessaging::{FindWindowExW, HWND_MESSAGE};
+    use windows::core::HSTRING;
     let title = HSTRING::from(window_title(name));
     // SAFETY: a plain window search among message-only windows; the strings outlive the call.
     unsafe { FindWindowExW(Some(HWND_MESSAGE), None, LISTENER_CLASS, &title) }.ok()

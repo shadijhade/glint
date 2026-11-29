@@ -24,7 +24,11 @@ pub struct Snapshot {
 
 /// Newest first, each copy once.
 pub fn sorted(mut all: Vec<Snapshot>) -> Vec<Snapshot> {
-    all.sort_by(|a, b| b.created.cmp(&a.created).then_with(|| number(&b.root).cmp(&number(&a.root))));
+    all.sort_by(|a, b| {
+        b.created
+            .cmp(&a.created)
+            .then_with(|| number(&b.root).cmp(&number(&a.root)))
+    });
     let mut seen = std::collections::HashSet::new();
     all.retain(|s| seen.insert(s.root.to_ascii_lowercase()));
     all
@@ -32,7 +36,12 @@ pub fn sorted(mut all: Vec<Snapshot>) -> Vec<Snapshot> {
 
 /// The N of HarddiskVolumeShadowCopyN: Windows numbers them as they're made (and again from 1 at boot).
 fn number(root: &str) -> u64 {
-    let digits: String = root.trim_end_matches('\\').chars().rev().take_while(char::is_ascii_digit).collect();
+    let digits: String = root
+        .trim_end_matches('\\')
+        .chars()
+        .rev()
+        .take_while(char::is_ascii_digit)
+        .collect();
     digits.chars().rev().collect::<String>().parse().unwrap_or(0)
 }
 
@@ -41,17 +50,24 @@ pub use imp::{list, probe};
 
 #[cfg(windows)]
 mod imp {
-    use super::{sorted, Snapshot, DEVICES};
-    use windows::core::{GUID, PCWSTR, PWSTR};
+    use super::{DEVICES, Snapshot, sorted};
     use windows::Wdk::Foundation::OBJECT_ATTRIBUTES;
     use windows::Wdk::Storage::FileSystem::{NtOpenDirectoryObject, NtQueryDirectoryObject};
-    use windows::Win32::Foundation::{CloseHandle, E_ACCESSDENIED, HANDLE, NTSTATUS, OBJECT_ATTRIBUTE_FLAGS, UNICODE_STRING};
-    use windows::Win32::Storage::FileSystem::{
-        FindClose, FindExInfoBasic, FindExSearchNameMatch, FindFirstFileExW, FindFirstVolumeW, FindNextFileW, FindNextVolumeW, FindVolumeClose, GetDriveTypeW, GetLogicalDrives, GetVolumeInformationW, GetVolumePathNamesForVolumeNameW,
-        FIND_FIRST_EX_LARGE_FETCH, WIN32_FIND_DATAW,
+    use windows::Win32::Foundation::{
+        CloseHandle, E_ACCESSDENIED, HANDLE, NTSTATUS, OBJECT_ATTRIBUTE_FLAGS, UNICODE_STRING,
     };
-    use windows::Win32::Storage::Vss::{IVssSnapshotMgmt, VssSnapshotMgmt, VSS_OBJECT_PROP, VSS_OBJECT_SNAPSHOT, VSS_SNAPSHOT_PROP};
-    use windows::Win32::System::Com::{CoCreateInstance, CoInitializeEx, CoTaskMemFree, CoUninitialize, CLSCTX_ALL, COINIT_MULTITHREADED};
+    use windows::Win32::Storage::FileSystem::{
+        FIND_FIRST_EX_LARGE_FETCH, FindClose, FindExInfoBasic, FindExSearchNameMatch, FindFirstFileExW,
+        FindFirstVolumeW, FindNextFileW, FindNextVolumeW, FindVolumeClose, GetDriveTypeW, GetLogicalDrives,
+        GetVolumeInformationW, GetVolumePathNamesForVolumeNameW, WIN32_FIND_DATAW,
+    };
+    use windows::Win32::Storage::Vss::{
+        IVssSnapshotMgmt, VSS_OBJECT_PROP, VSS_OBJECT_SNAPSHOT, VSS_SNAPSHOT_PROP, VssSnapshotMgmt,
+    };
+    use windows::Win32::System::Com::{
+        CLSCTX_ALL, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx, CoTaskMemFree, CoUninitialize,
+    };
+    use windows::core::{GUID, PCWSTR, PWSTR};
 
     /// Windows' own shadow copy provider: System Restore's, File History's and most backups'.
     const SYSTEM_PROVIDER: GUID = GUID::from_u128(0xb5946137_7b9f_4925_af80_51abd60b20d5);
@@ -88,13 +104,16 @@ mod imp {
 
     unsafe fn query() -> Result<Vec<Snapshot>, String> {
         unsafe {
-            let mgmt: IVssSnapshotMgmt = CoCreateInstance(&VssSnapshotMgmt, None, CLSCTX_ALL).map_err(|e| format!("Windows' shadow copies can't be listed: {}", e.message()))?;
+            let mgmt: IVssSnapshotMgmt = CoCreateInstance(&VssSnapshotMgmt, None, CLSCTX_ALL)
+                .map_err(|e| format!("Windows' shadow copies can't be listed: {}", e.message()))?;
             let mut out = Vec::new();
             for volume in volumes() {
                 let name = wide(&volume);
                 let found = match mgmt.QuerySnapshotsByVolume(name.as_ptr(), SYSTEM_PROVIDER) {
                     Ok(found) => found,
-                    Err(e) if e.code() == E_ACCESSDENIED => return Err("Listing shadow copies takes an administrator".into()),
+                    Err(e) if e.code() == E_ACCESSDENIED => {
+                        return Err("Listing shadow copies takes an administrator".into());
+                    }
                     // None, or a volume Windows doesn't copy.
                     Err(_) => continue,
                 };
@@ -109,9 +128,18 @@ mod imp {
                         continue;
                     }
                     let snap = props[0].Obj.Snap;
-                    let device = if snap.m_pwszSnapshotDeviceObject.is_null() { String::new() } else { PCWSTR(snap.m_pwszSnapshotDeviceObject).to_string().unwrap_or_default() };
+                    let device = if snap.m_pwszSnapshotDeviceObject.is_null() {
+                        String::new()
+                    } else {
+                        PCWSTR(snap.m_pwszSnapshotDeviceObject).to_string().unwrap_or_default()
+                    };
                     if !device.is_empty() {
-                        out.push(Snapshot { root: format!("{}\\", device.trim_end_matches('\\')), drive: drive.clone(), created: unix_ms(snap.m_tsCreationTimestamp), exact: true });
+                        out.push(Snapshot {
+                            root: format!("{}\\", device.trim_end_matches('\\')),
+                            drive: drive.clone(),
+                            created: unix_ms(snap.m_tsCreationTimestamp),
+                            exact: true,
+                        });
                     }
                     free(&snap);
                 }
@@ -122,7 +150,14 @@ mod imp {
 
     /// What VSS allocated for a copy's properties (VssFreeSnapshotProperties does just this).
     unsafe fn free(snap: &VSS_SNAPSHOT_PROP) {
-        for text in [snap.m_pwszSnapshotDeviceObject, snap.m_pwszOriginalVolumeName, snap.m_pwszOriginatingMachine, snap.m_pwszServiceMachine, snap.m_pwszExposedName, snap.m_pwszExposedPath] {
+        for text in [
+            snap.m_pwszSnapshotDeviceObject,
+            snap.m_pwszOriginalVolumeName,
+            snap.m_pwszOriginatingMachine,
+            snap.m_pwszServiceMachine,
+            snap.m_pwszExposedName,
+            snap.m_pwszExposedPath,
+        ] {
             if !text.is_null() {
                 unsafe { CoTaskMemFree(Some(text as *const _)) };
             }
@@ -134,9 +169,13 @@ mod imp {
         let mut out = Vec::new();
         let mut name = [0u16; 80];
         unsafe {
-            let Ok(find) = FindFirstVolumeW(&mut name) else { return out };
+            let Ok(find) = FindFirstVolumeW(&mut name) else {
+                return out;
+            };
             loop {
-                out.push(String::from_utf16_lossy(&name[..name.iter().position(|&c| c == 0).unwrap_or(name.len())]));
+                out.push(String::from_utf16_lossy(
+                    &name[..name.iter().position(|&c| c == 0).unwrap_or(name.len())],
+                ));
                 if FindNextVolumeW(find, &mut name).is_err() {
                     break;
                 }
@@ -155,19 +194,36 @@ mod imp {
             return String::new();
         }
         // Zero-ended paths, then an empty one.
-        paths.split(|&c| c == 0).map(String::from_utf16_lossy).find(|p| p.len() == 3 && p.ends_with(":\\")).map(|p| p[..2].to_ascii_uppercase()).unwrap_or_default()
+        paths
+            .split(|&c| c == 0)
+            .map(String::from_utf16_lossy)
+            .find(|p| p.len() == 3 && p.ends_with(":\\"))
+            .map(|p| p[..2].to_ascii_uppercase())
+            .unwrap_or_default()
     }
 
     /// Without an administrator: the copies' devices by name, each matched to its drive by serial number
     /// (a copy has its volume's) and dated by the newest entry at its top.
     pub fn probe() -> Vec<Snapshot> {
-        let drives: Vec<(u32, String)> = fixed_drives().into_iter().filter_map(|d| serial(&format!("{d}\\")).map(|s| (s, d))).collect();
+        let drives: Vec<(u32, String)> = fixed_drives()
+            .into_iter()
+            .filter_map(|d| serial(&format!("{d}\\")).map(|s| (s, d)))
+            .collect();
         let mut out = Vec::new();
         for name in shadow_devices() {
             let root = format!("{DEVICES}{name}\\");
             let Some(serial) = serial(&root) else { continue };
-            let drive = drives.iter().find(|(s, _)| *s == serial).map(|(_, d)| d.clone()).unwrap_or_default();
-            out.push(Snapshot { created: newest_entry(&root), root, drive, exact: false });
+            let drive = drives
+                .iter()
+                .find(|(s, _)| *s == serial)
+                .map(|(_, d)| d.clone())
+                .unwrap_or_default();
+            out.push(Snapshot {
+                created: newest_entry(&root),
+                root,
+                drive,
+                exact: false,
+            });
         }
         sorted(out)
     }
@@ -201,8 +257,17 @@ mod imp {
         unsafe {
             let mut path: Vec<u16> = r"\Device".encode_utf16().collect();
             let bytes = (path.len() * 2) as u16;
-            let name = UNICODE_STRING { Length: bytes, MaximumLength: bytes, Buffer: PWSTR(path.as_mut_ptr()) };
-            let attributes = OBJECT_ATTRIBUTES { Length: std::mem::size_of::<OBJECT_ATTRIBUTES>() as u32, ObjectName: &name, Attributes: OBJ_CASE_INSENSITIVE, ..Default::default() };
+            let name = UNICODE_STRING {
+                Length: bytes,
+                MaximumLength: bytes,
+                Buffer: PWSTR(path.as_mut_ptr()),
+            };
+            let attributes = OBJECT_ATTRIBUTES {
+                Length: std::mem::size_of::<OBJECT_ATTRIBUTES>() as u32,
+                ObjectName: &name,
+                Attributes: OBJ_CASE_INSENSITIVE,
+                ..Default::default()
+            };
             let mut dir = HANDLE::default();
             if NtOpenDirectoryObject(&mut dir, DIRECTORY_QUERY, &attributes).is_err() {
                 return out;
@@ -212,7 +277,15 @@ mod imp {
             let mut context = 0u32;
             let mut restart = true;
             loop {
-                let status = NtQueryDirectoryObject(dir, Some(buffer.as_mut_ptr().cast()), (buffer.len() * 8) as u32, false, restart, &mut context, None);
+                let status = NtQueryDirectoryObject(
+                    dir,
+                    Some(buffer.as_mut_ptr().cast()),
+                    (buffer.len() * 8) as u32,
+                    false,
+                    restart,
+                    &mut context,
+                    None,
+                );
                 restart = false;
                 if status.is_err() {
                     break;
@@ -223,7 +296,10 @@ mod imp {
                     if entry.name.Buffer.is_null() || entry.name.Length == 0 {
                         break;
                     }
-                    let name = String::from_utf16_lossy(std::slice::from_raw_parts(entry.name.Buffer.0, entry.name.Length as usize / 2));
+                    let name = String::from_utf16_lossy(std::slice::from_raw_parts(
+                        entry.name.Buffer.0,
+                        entry.name.Length as usize / 2,
+                    ));
                     if name.starts_with("HarddiskVolumeShadowCopy") {
                         out.push(name);
                     }
@@ -244,9 +320,20 @@ mod imp {
         let mut data = WIN32_FIND_DATAW::default();
         let mut newest = 0i64;
         unsafe {
-            let Ok(find) = FindFirstFileExW(PCWSTR(pattern.as_ptr()), FindExInfoBasic, &mut data as *mut _ as *mut _, FindExSearchNameMatch, None, FIND_FIRST_EX_LARGE_FETCH) else { return 0 };
+            let Ok(find) = FindFirstFileExW(
+                PCWSTR(pattern.as_ptr()),
+                FindExInfoBasic,
+                &mut data as *mut _ as *mut _,
+                FindExSearchNameMatch,
+                None,
+                FIND_FIRST_EX_LARGE_FETCH,
+            ) else {
+                return 0;
+            };
             loop {
-                newest = newest.max(((data.ftLastWriteTime.dwHighDateTime as i64) << 32) | data.ftLastWriteTime.dwLowDateTime as i64);
+                newest = newest.max(
+                    ((data.ftLastWriteTime.dwHighDateTime as i64) << 32) | data.ftLastWriteTime.dwLowDateTime as i64,
+                );
                 if FindNextFileW(find, &mut data).is_err() {
                     break;
                 }
@@ -263,10 +350,19 @@ mod tests {
 
     #[test]
     fn newest_first_each_once() {
-        let at = |n: u32, created: i64| Snapshot { root: format!(r"{DEVICES}HarddiskVolumeShadowCopy{n}\"), drive: "C:".into(), created, exact: true };
+        let at = |n: u32, created: i64| Snapshot {
+            root: format!(r"{DEVICES}HarddiskVolumeShadowCopy{n}\"),
+            drive: "C:".into(),
+            created,
+            exact: true,
+        };
         let got = sorted(vec![at(2, 10), at(11, 30), at(3, 20), at(11, 30), at(9, 0), at(10, 0)]);
         let order: Vec<u64> = got.iter().map(|s| number(&s.root)).collect();
-        assert_eq!(order, [11, 3, 2, 10, 9], "by time, then the later number first when a time isn't known");
+        assert_eq!(
+            order,
+            [11, 3, 2, 10, 9],
+            "by time, then the later number first when a time isn't known"
+        );
     }
 
     /// What this PC has (often none): each found the same way either way, its drive known.
@@ -274,7 +370,10 @@ mod tests {
     #[test]
     fn probes_without_an_administrator() {
         for snapshot in probe() {
-            assert!(snapshot.root.starts_with(DEVICES) && snapshot.root.ends_with('\\'), "{snapshot:?}");
+            assert!(
+                snapshot.root.starts_with(DEVICES) && snapshot.root.ends_with('\\'),
+                "{snapshot:?}"
+            );
             assert!(snapshot.created > 0, "{snapshot:?}");
         }
         // Without an administrator VSS says no; as one, it agrees with the probe on the copies there are.

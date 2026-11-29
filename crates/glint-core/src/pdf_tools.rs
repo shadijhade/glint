@@ -6,12 +6,12 @@
 
 use crate::actions::{self, Job, Output, Progress, Report};
 use crate::fsx::blocking;
+use crate::host::Window;
+use crate::host::ipc::Channel;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::atomic::{AtomicBool, Ordering};
-use crate::host::ipc::Channel;
-use crate::host::Window;
 
 static STOP: AtomicBool = AtomicBool::new(false);
 
@@ -65,7 +65,10 @@ pub async fn pdf_info(path: String) -> Result<PdfInfo, String> {
         match actions::run_tool(command, "pdfcpu", &AtomicBool::new(false), |_| {}) {
             Ok(said) => Ok(read_info(&said.stdout)),
             // A PDF locked to open says only that.
-            Err(e) if e.contains("password") => Ok(PdfInfo { encrypted: true, ..PdfInfo::default() }),
+            Err(e) if e.contains("password") => Ok(PdfInfo {
+                encrypted: true,
+                ..PdfInfo::default()
+            }),
             Err(e) => Err(e),
         }
     })
@@ -88,22 +91,42 @@ pub fn valid_pages(pages: &str) -> bool {
     !pages.trim().is_empty()
         && pages.split(',').map(str::trim).all(|p| {
             let p = p.strip_prefix('!').unwrap_or(p);
-            matches!(p, "even" | "odd" | "l") || (!p.is_empty() && p.chars().all(|c| c.is_ascii_digit() || c == '-' || c == 'l') && p.matches('-').count() <= 1)
+            matches!(p, "even" | "odd" | "l")
+                || (!p.is_empty()
+                    && p.chars().all(|c| c.is_ascii_digit() || c == '-' || c == 'l')
+                    && p.matches('-').count() <= 1)
         })
 }
 
 /// Runs `task` on `files`: merging makes one job of them all, everything else a job a PDF.
-pub async fn pdf_run(window: Window, files: Vec<String>, task: PdfTask, output: Output, on_progress: Channel<Progress>) -> Result<Report, String> {
+pub async fn pdf_run(
+    window: Window,
+    files: Vec<String>,
+    task: PdfTask,
+    output: Output,
+    on_progress: Channel<Progress>,
+) -> Result<Report, String> {
     let owner = crate::shell::owner(&window);
     STOP.store(false, Ordering::SeqCst);
     blocking(move || {
         check(&task)?;
         pdfcpu()?;
         let jobs: Vec<Job> = match task {
-            PdfTask::Merge { .. } => vec![Job { inputs: files.iter().map(PathBuf::from).collect() }],
+            PdfTask::Merge { .. } => vec![Job {
+                inputs: files.iter().map(PathBuf::from).collect(),
+            }],
             _ => files.iter().map(Job::one).collect(),
         };
-        actions::run(owner, "pdf", &jobs, &output, 2, &STOP, &|p| drop(on_progress.send(p)), |job, _, work| make(&task, &job.inputs, work))
+        actions::run(
+            owner,
+            "pdf",
+            &jobs,
+            &output,
+            2,
+            &STOP,
+            &|p| drop(on_progress.send(p)),
+            |job, _, work| make(&task, &job.inputs, work),
+        )
     })
     .await
 }
@@ -111,10 +134,18 @@ pub async fn pdf_run(window: Window, files: Vec<String>, task: PdfTask, output: 
 fn check(task: &PdfTask) -> Result<(), String> {
     match task {
         PdfTask::Merge { name } if !actions::valid_name(name, false) => Err(format!("“{name}” can't be a file's name")),
-        PdfTask::Keep { pages } | PdfTask::Remove { pages } if !valid_pages(pages) => Err(format!("“{pages}” isn't a list of pages (say 1-3, 5, 8-)")),
-        PdfTask::Rotate { pages, .. } if !pages.trim().is_empty() && !valid_pages(pages) => Err(format!("“{pages}” isn't a list of pages")),
-        PdfTask::Rotate { degrees, .. } if ![90, 180, 270].contains(degrees) => Err("A page turns by 90, 180 or 270 degrees".into()),
-        PdfTask::Encrypt { password } | PdfTask::Decrypt { password } if password.is_empty() => Err("The password is empty".into()),
+        PdfTask::Keep { pages } | PdfTask::Remove { pages } if !valid_pages(pages) => {
+            Err(format!("“{pages}” isn't a list of pages (say 1-3, 5, 8-)"))
+        }
+        PdfTask::Rotate { pages, .. } if !pages.trim().is_empty() && !valid_pages(pages) => {
+            Err(format!("“{pages}” isn't a list of pages"))
+        }
+        PdfTask::Rotate { degrees, .. } if ![90, 180, 270].contains(degrees) => {
+            Err("A page turns by 90, 180 or 270 degrees".into())
+        }
+        PdfTask::Encrypt { password } | PdfTask::Decrypt { password } if password.is_empty() => {
+            Err("The password is empty".into())
+        }
         PdfTask::Stamp { text, .. } if text.trim().is_empty() => Err("The stamp has no text".into()),
         PdfTask::Split { every } if *every == 0 => Err("A part has at least one page".into()),
         _ => Ok(()),
@@ -125,7 +156,10 @@ fn check(task: &PdfTask) -> Result<(), String> {
 /// it makes (None when it makes a folder's worth, which is everything left in `work`).
 fn arguments(task: &PdfTask, inputs: &[PathBuf], work: &Path) -> (Vec<OsString>, Option<PathBuf>) {
     let first = &inputs[0];
-    let stem = first.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_else(|| "document".into());
+    let stem = first
+        .file_stem()
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_else(|| "document".into());
     let out_named = |suffix: &str| work.join(format!("{stem}{suffix}.pdf"));
     let mut args: Vec<OsString> = Vec::new();
     let made = match task {
@@ -136,17 +170,38 @@ fn arguments(task: &PdfTask, inputs: &[PathBuf], work: &Path) -> (Vec<OsString>,
             Some(out)
         }
         PdfTask::Split { every } => {
-            args.extend(["split".into(), "--".into(), first.into(), work.into(), every.to_string().into()]);
+            args.extend([
+                "split".into(),
+                "--".into(),
+                first.into(),
+                work.into(),
+                every.to_string().into(),
+            ]);
             None
         }
         PdfTask::Keep { pages } => {
             let out = out_named(&format!(" (pages {})", short_list(pages)));
-            args.extend(["trim".into(), "--pages".into(), pages.replace(' ', "").into(), "--".into(), first.into(), out.clone().into()]);
+            args.extend([
+                "trim".into(),
+                "--pages".into(),
+                pages.replace(' ', "").into(),
+                "--".into(),
+                first.into(),
+                out.clone().into(),
+            ]);
             Some(out)
         }
         PdfTask::Remove { pages } => {
             let out = out_named(" (pages taken out)");
-            args.extend(["pages".into(), "remove".into(), "--pages".into(), pages.replace(' ', "").into(), "--".into(), first.into(), out.clone().into()]);
+            args.extend([
+                "pages".into(),
+                "remove".into(),
+                "--pages".into(),
+                pages.replace(' ', "").into(),
+                "--".into(),
+                first.into(),
+                out.clone().into(),
+            ]);
             Some(out)
         }
         PdfTask::Rotate { pages, degrees } => {
@@ -155,7 +210,12 @@ fn arguments(task: &PdfTask, inputs: &[PathBuf], work: &Path) -> (Vec<OsString>,
             if !pages.trim().is_empty() {
                 args.extend(["--pages".into(), pages.replace(' ', "").into()]);
             }
-            args.extend(["--".into(), first.into(), degrees.to_string().into(), out.clone().into()]);
+            args.extend([
+                "--".into(),
+                first.into(),
+                degrees.to_string().into(),
+                out.clone().into(),
+            ]);
             Some(out)
         }
         PdfTask::Optimize => {
@@ -164,7 +224,14 @@ fn arguments(task: &PdfTask, inputs: &[PathBuf], work: &Path) -> (Vec<OsString>,
             Some(out)
         }
         PdfTask::Images => {
-            args.extend(["extract".into(), "--mode".into(), "image".into(), "--".into(), first.into(), work.into()]);
+            args.extend([
+                "extract".into(),
+                "--mode".into(),
+                "image".into(),
+                "--".into(),
+                first.into(),
+                work.into(),
+            ]);
             None
         }
         // The password goes in a file in the work folder (written by `make`), not on the command line,
@@ -172,19 +239,59 @@ fn arguments(task: &PdfTask, inputs: &[PathBuf], work: &Path) -> (Vec<OsString>,
         PdfTask::Encrypt { .. } => {
             let out = out_named(" (locked)");
             let pw = work.join(PASSWORD_FILE);
-            args.extend(["encrypt".into(), "--mode".into(), "aes".into(), "--key".into(), "256".into(), "--upw-file".into(), pw.clone().into(), "--opw-file".into(), pw.into(), "--".into(), first.into(), out.clone().into()]);
+            args.extend([
+                "encrypt".into(),
+                "--mode".into(),
+                "aes".into(),
+                "--key".into(),
+                "256".into(),
+                "--upw-file".into(),
+                pw.clone().into(),
+                "--opw-file".into(),
+                pw.into(),
+                "--".into(),
+                first.into(),
+                out.clone().into(),
+            ]);
             Some(out)
         }
         PdfTask::Decrypt { .. } => {
             let out = out_named(" (unlocked)");
             let pw = work.join(PASSWORD_FILE);
-            args.extend(["decrypt".into(), "--upw-file".into(), pw.clone().into(), "--opw-file".into(), pw.into(), "--".into(), first.into(), out.clone().into()]);
+            args.extend([
+                "decrypt".into(),
+                "--upw-file".into(),
+                pw.clone().into(),
+                "--opw-file".into(),
+                pw.into(),
+                "--".into(),
+                first.into(),
+                out.clone().into(),
+            ]);
             Some(out)
         }
-        PdfTask::Stamp { text, opacity, diagonal } => {
+        PdfTask::Stamp {
+            text,
+            opacity,
+            diagonal,
+        } => {
             let out = out_named(" (stamped)");
-            let description = format!("font:Helvetica, points:48, scale:0.8 rel, rot:{}, op:{:.2}, fillc:#808080, pos:c", if *diagonal { 45 } else { 0 }, opacity.clamp(0.05, 1.0));
-            args.extend(["stamp".into(), "add".into(), "--mode".into(), "text".into(), "--".into(), text.into(), description.into(), first.into(), out.clone().into()]);
+            let description = format!(
+                "font:Helvetica, points:48, scale:0.8 rel, rot:{}, op:{:.2}, fillc:#808080, pos:c",
+                if *diagonal { 45 } else { 0 },
+                opacity.clamp(0.05, 1.0)
+            );
+            args.extend([
+                "stamp".into(),
+                "add".into(),
+                "--mode".into(),
+                "text".into(),
+                "--".into(),
+                text.into(),
+                description.into(),
+                first.into(),
+                out.clone().into(),
+            ]);
             Some(out)
         }
     };
@@ -208,7 +315,9 @@ const PASSWORD_FILE: &str = ".password";
 fn make(task: &PdfTask, inputs: &[PathBuf], work: &Path) -> Result<Vec<PathBuf>, String> {
     let (args, made) = arguments(task, inputs, work);
     let password = match task {
-        PdfTask::Encrypt { password } | PdfTask::Decrypt { password } => Some(work.join(PASSWORD_FILE)).filter(|f| std::fs::write(f, password).is_ok()),
+        PdfTask::Encrypt { password } | PdfTask::Decrypt { password } => {
+            Some(work.join(PASSWORD_FILE)).filter(|f| std::fs::write(f, password).is_ok())
+        }
         _ => None,
     };
     let mut command = pdfcpu()?;
@@ -222,7 +331,12 @@ fn make(task: &PdfTask, inputs: &[PathBuf], work: &Path) -> Result<Vec<PathBuf>,
         Some(file) if file.is_file() => Ok(vec![file]),
         Some(_) => Err("pdfcpu made nothing".into()),
         None => {
-            let mut files: Vec<PathBuf> = std::fs::read_dir(work).map_err(|e| e.to_string())?.flatten().map(|e| e.path()).filter(|p| p.is_file()).collect();
+            let mut files: Vec<PathBuf> = std::fs::read_dir(work)
+                .map_err(|e| e.to_string())?
+                .flatten()
+                .map(|e| e.path())
+                .filter(|p| p.is_file())
+                .collect();
             files.sort();
             if files.is_empty() {
                 return Err(match task {
@@ -238,7 +352,8 @@ fn make(task: &PdfTask, inputs: &[PathBuf], work: &Path) -> Result<Vec<PathBuf>,
 /// pdfcpu's errors, said simply where they're common.
 fn plain_error(said: &str) -> String {
     let lower = said.to_lowercase();
-    if lower.contains("password") && (lower.contains("invalid") || lower.contains("wrong") || lower.contains("correct")) {
+    if lower.contains("password") && (lower.contains("invalid") || lower.contains("wrong") || lower.contains("correct"))
+    {
         "The password isn't right".into()
     } else if lower.contains("encrypted") && lower.contains("password") {
         "It's locked with a password: take it off first".into()
@@ -254,33 +369,97 @@ mod tests {
     fn line(task: &PdfTask, inputs: &[&str]) -> String {
         let inputs: Vec<PathBuf> = inputs.iter().map(PathBuf::from).collect();
         let (args, _) = arguments(task, &inputs, Path::new(r"C:\w"));
-        args.iter().map(|a| a.to_string_lossy().into_owned()).collect::<Vec<_>>().join(" ")
+        args.iter()
+            .map(|a| a.to_string_lossy().into_owned())
+            .collect::<Vec<_>>()
+            .join(" ")
     }
 
     #[test]
     fn asks_pdfcpu_for_what_was_chosen() {
-        assert_eq!(line(&PdfTask::Merge { name: "All".into() }, &[r"C:\d\a.pdf", r"C:\d\b.pdf"]), r"merge -- C:\w\All.pdf C:\d\a.pdf C:\d\b.pdf");
-        assert_eq!(line(&PdfTask::Split { every: 1 }, &[r"C:\d\a.pdf"]), r"split -- C:\d\a.pdf C:\w 1");
-        assert_eq!(line(&PdfTask::Keep { pages: "1-3, 5".into() }, &[r"C:\d\a.pdf"]), r"trim --pages 1-3,5 -- C:\d\a.pdf C:\w\a (pages 1-3,5).pdf");
-        assert_eq!(line(&PdfTask::Rotate { pages: String::new(), degrees: 90 }, &[r"C:\d\-x.pdf"]), r"rotate -- C:\d\-x.pdf 90 C:\w\-x (turned).pdf");
+        assert_eq!(
+            line(&PdfTask::Merge { name: "All".into() }, &[r"C:\d\a.pdf", r"C:\d\b.pdf"]),
+            r"merge -- C:\w\All.pdf C:\d\a.pdf C:\d\b.pdf"
+        );
+        assert_eq!(
+            line(&PdfTask::Split { every: 1 }, &[r"C:\d\a.pdf"]),
+            r"split -- C:\d\a.pdf C:\w 1"
+        );
+        assert_eq!(
+            line(&PdfTask::Keep { pages: "1-3, 5".into() }, &[r"C:\d\a.pdf"]),
+            r"trim --pages 1-3,5 -- C:\d\a.pdf C:\w\a (pages 1-3,5).pdf"
+        );
+        assert_eq!(
+            line(
+                &PdfTask::Rotate {
+                    pages: String::new(),
+                    degrees: 90
+                },
+                &[r"C:\d\-x.pdf"]
+            ),
+            r"rotate -- C:\d\-x.pdf 90 C:\w\-x (turned).pdf"
+        );
         // The password never shows on the command line.
-        assert_eq!(line(&PdfTask::Encrypt { password: "s3cret".into() }, &[r"C:\d\a.pdf"]), r"encrypt --mode aes --key 256 --upw-file C:\w\.password --opw-file C:\w\.password -- C:\d\a.pdf C:\w\a (locked).pdf");
-        assert!(line(&PdfTask::Stamp { text: "DRAFT".into(), opacity: 0.3, diagonal: true }, &[r"C:\d\a.pdf"]).starts_with("stamp add --mode text -- DRAFT font:Helvetica, points:48, scale:0.8 rel, rot:45, op:0.30"));
+        assert_eq!(
+            line(
+                &PdfTask::Encrypt {
+                    password: "s3cret".into()
+                },
+                &[r"C:\d\a.pdf"]
+            ),
+            r"encrypt --mode aes --key 256 --upw-file C:\w\.password --opw-file C:\w\.password -- C:\d\a.pdf C:\w\a (locked).pdf"
+        );
+        assert!(
+            line(
+                &PdfTask::Stamp {
+                    text: "DRAFT".into(),
+                    opacity: 0.3,
+                    diagonal: true
+                },
+                &[r"C:\d\a.pdf"]
+            )
+            .starts_with("stamp add --mode text -- DRAFT font:Helvetica, points:48, scale:0.8 rel, rot:45, op:0.30")
+        );
     }
 
     #[test]
     fn checks_page_lists() {
-        assert!(valid_pages("1-3, 5, 8-") && valid_pages("even") && valid_pages("!2") && valid_pages("l") && valid_pages("-5"));
+        assert!(
+            valid_pages("1-3, 5, 8-")
+                && valid_pages("even")
+                && valid_pages("!2")
+                && valid_pages("l")
+                && valid_pages("-5")
+        );
         assert!(!valid_pages("") && !valid_pages("one") && !valid_pages("1--3") && !valid_pages("1;2"));
-        assert!(check(&PdfTask::Rotate { pages: String::new(), degrees: 45 }).is_err());
+        assert!(
+            check(&PdfTask::Rotate {
+                pages: String::new(),
+                degrees: 45
+            })
+            .is_err()
+        );
         assert!(check(&PdfTask::Merge { name: "a/b".into() }).is_err());
-        assert_eq!(short_list("1-3, 5, 7, 9, 11, 13, 15, 17, 19"), "1-3,5,7,9,11,13,15,17,19");
+        assert_eq!(
+            short_list("1-3, 5, 7, 9, 11, 13, 15, 17, 19"),
+            "1-3,5,7,9,11,13,15,17,19"
+        );
     }
 
     #[test]
     fn reads_info() {
         let json = r#"{"header":{"version":"pdfcpu v0.16.4"},"infos":[{"source":"a.pdf","version":"1.7","pageCount":12,"encrypted":false}]}"#;
-        assert_eq!(read_info(json), PdfInfo { pages: 12, encrypted: false, version: "1.7".into() });
-        assert_eq!(plain_error("pdfcpu: please provide the correct password"), "The password isn't right");
+        assert_eq!(
+            read_info(json),
+            PdfInfo {
+                pages: 12,
+                encrypted: false,
+                version: "1.7".into()
+            }
+        );
+        assert_eq!(
+            plain_error("pdfcpu: please provide the correct password"),
+            "The password isn't right"
+        );
     }
 }

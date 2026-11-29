@@ -9,7 +9,7 @@
 //! The extension lists are the dialogs' own (each dialog checks what it's given again) and must stay in step with
 //! them.
 
-use glint_model::entries::{is_archived, is_closed, is_online_only, is_recycled, is_remote, FileEntry};
+use glint_model::entries::{FileEntry, is_archived, is_closed, is_online_only, is_recycled, is_remote};
 
 /// What rimage reads (convert.rs's `READS`).
 const CONVERTS: &[&str] = &[

@@ -13,15 +13,15 @@
 //! | `updateTab({ filter })`                      | `Explorer::set_filter` for this tab                        |
 //! | `navigate(view.root)`                        | `Explorer::navigate` in this tab                           |
 
-use super::model::{shared, Git, View};
+use super::model::{Git, View, shared};
 use super::words::{self, Tone};
-use crate::explorer::{explorer, Explorer, ExplorerEvent, NavOptions, TabId};
+use crate::explorer::{Explorer, ExplorerEvent, NavOptions, TabId, explorer};
 use crate::kit::prelude::*;
 use crate::{t, theme};
 use glint_model::paths::{base_name, same_path};
 use gpui_kit::{
-    anchored, canvas, deferred, point, Anchor, Bounds, ClickEvent, ClipboardItem, FocusHandle, HighlightStyle,
-    KeyDownEvent, MouseDownEvent, Pixels, Point, StyledText,
+    Anchor, Bounds, ClickEvent, ClipboardItem, FocusHandle, HighlightStyle, KeyDownEvent, MouseDownEvent, Pixels,
+    Point, StyledText, anchored, canvas, deferred, point,
 };
 use std::cell::Cell;
 use std::ops::Range;
@@ -213,7 +213,13 @@ fn emphasised(text: SharedString, range: Option<Range<usize>>) -> StyledText {
 
 impl GitChip {
     /// The button in the address bar: the branch, the arrows, a shield when status waits, a spinner while it runs.
-    fn button(&self, view: &View, running: bool, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+    fn button(
+        &self,
+        view: &View,
+        running: bool,
+        t: &theme::Tokens,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement + use<> {
         let mut title = words::chip_title(view);
         if self.explorer.read(cx).is_dual() {
             // Two chips on screen (one per pane) are told apart by their pane.

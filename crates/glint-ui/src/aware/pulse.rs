@@ -53,7 +53,10 @@ impl Pulses {
     pub(super) fn beat(&mut self, folder: &str, now: Instant) {
         let queue = self.beats.entry(key(folder)).or_default();
         queue.push_back(now);
-        while queue.front().is_some_and(|at| now.saturating_duration_since(*at) > KEPT_FOR) {
+        while queue
+            .front()
+            .is_some_and(|at| now.saturating_duration_since(*at) > KEPT_FOR)
+        {
             queue.pop_front();
         }
         while queue.len() > MOST_BEATS {

@@ -9,10 +9,10 @@
 //! channel delivers JSON and byte buffers from its own search thread; they are decoded and ranked there
 //! ([`CoreSource`]'s channel callback), so the UI thread only ever receives ready results.
 
-use super::search::{Collector, ASKED, LANE};
+use super::search::{ASKED, Collector, LANE};
 use crate::core_bridge;
-use glint_core::host::ipc::Channel;
 use glint_core::host::Manager as _;
+use glint_core::host::ipc::Channel;
 use glint_model::entries::FileEntry;
 use std::future::Future;
 use std::pin::Pin;

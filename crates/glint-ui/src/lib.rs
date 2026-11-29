@@ -51,14 +51,14 @@ pub mod theme;
 pub mod updater;
 pub mod workspace;
 
-#[cfg(test)]
-pub(crate) mod testing;
-/// Wrapped right-to-left paragraphs on the real DirectWrite (the vendored GPUI's line layout).
-#[cfg(test)]
-mod rtl_wrap_tests;
 /// Every reachable control named, and the bars mirrored in Arabic, across the main views.
 #[cfg(test)]
 mod a11y_tests;
+/// Wrapped right-to-left paragraphs on the real DirectWrite (the vendored GPUI's line layout).
+#[cfg(test)]
+mod rtl_wrap_tests;
+#[cfg(test)]
+pub(crate) mod testing;
 
 /// Starts the app and runs until it quits. Returns the exit code core asked for (0 normally); the caller
 /// (`Glint.exe`) passes it to the process.

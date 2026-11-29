@@ -6,7 +6,7 @@
 //! core's runtime. A folder is keyed by its path in lower case ([`key_of`]), so `C:\Users` and `c:\users\`
 //! are one folder, as Windows sees them.
 
-use glint_model::entries::{is_hidden, FileEntry};
+use glint_model::entries::{FileEntry, is_hidden};
 use glint_model::paths::parent_path;
 use std::collections::HashMap;
 use std::future::Future;

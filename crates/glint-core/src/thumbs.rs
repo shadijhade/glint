@@ -15,8 +15,8 @@
 //! runtime. Requests wait in their tab's lane and are dropped when that tab scrolls them out of view or
 //! moves on, and every thumbnail goes back as its pixels, kept in memory here too (shared, not copied).
 
-use crate::host::async_runtime::{channel, Sender};
 use crate::host::State;
+use crate::host::async_runtime::{Sender, channel};
 use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, Once};
 
@@ -670,7 +670,10 @@ async fn request(
                 reply,
             },
         );
-        (answer, shared.idle_lookups.load(std::sync::atomic::Ordering::Relaxed) > 0)
+        (
+            answer,
+            shared.idle_lookups.load(std::sync::atomic::Ordering::Relaxed) > 0,
+        )
     };
     #[cfg(windows)]
     start(shared);
@@ -747,27 +750,27 @@ pub fn straighten_alpha(bgra: &mut [u8]) {
 
 #[cfg(windows)]
 pub(crate) mod win {
-    use super::{from_smaller_size, straighten_alpha, Outcome, Pixels};
+    use super::{Outcome, Pixels, from_smaller_size, straighten_alpha};
     use std::path::Path;
     use std::sync::OnceLock;
     use std::time::Instant;
-    use windows::core::{HRESULT, HSTRING, PWSTR};
     use windows::Win32::Foundation::{E_FAIL, SIZE};
     use windows::Win32::Graphics::Gdi::{
-        CreateCompatibleDC, DeleteDC, DeleteObject, GetDIBits, GetObjectW, BITMAP, BITMAPINFO, BITMAPINFOHEADER,
-        BI_RGB, DIB_RGB_COLORS, HBITMAP, HDC, HGDIOBJ,
+        BI_RGB, BITMAP, BITMAPINFO, BITMAPINFOHEADER, CreateCompatibleDC, DIB_RGB_COLORS, DeleteDC, DeleteObject,
+        GetDIBits, GetObjectW, HBITMAP, HDC, HGDIOBJ,
     };
     use windows::Win32::System::Com::{
-        CoCreateInstance, CoInitializeEx, IBindCtx, CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED,
-        COINIT_DISABLE_OLE1DDE,
+        CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoCreateInstance, CoInitializeEx,
+        IBindCtx,
     };
-    use windows::Win32::System::Registry::{RegGetValueW, HKEY_CURRENT_USER, RRF_RT_REG_SZ};
+    use windows::Win32::System::Registry::{HKEY_CURRENT_USER, RRF_RT_REG_SZ, RegGetValueW};
     use windows::Win32::System::Threading::{GetCurrentThread, SetThreadPriority, THREAD_PRIORITY_BELOW_NORMAL};
     use windows::Win32::UI::Shell::{
-        AssocQueryStringW, ISharedBitmap, IShellItem, IShellItemImageFactory, IThumbnailCache, LocalThumbnailCache,
-        SHCreateItemFromParsingName, ASSOCF_NONE, ASSOCSTR_SHELLEXTENSION, SIIGBF_INCACHEONLY, SIIGBF_THUMBNAILONLY,
-        WTSAT_RGB, WTS_EXTRACTINPROC, WTS_SCALETOREQUESTEDSIZE,
+        ASSOCF_NONE, ASSOCSTR_SHELLEXTENSION, AssocQueryStringW, ISharedBitmap, IShellItem, IShellItemImageFactory,
+        IThumbnailCache, LocalThumbnailCache, SHCreateItemFromParsingName, SIIGBF_INCACHEONLY, SIIGBF_THUMBNAILONLY,
+        WTS_EXTRACTINPROC, WTS_SCALETOREQUESTEDSIZE, WTSAT_RGB,
     };
+    use windows::core::{HRESULT, HSTRING, PWSTR};
 
     /// Not in the thumbnail cache (STG_E_FILENOTFOUND), or being made elsewhere (WTS_E_EXTRACTIONPENDING,
     /// E_PENDING).
@@ -953,11 +956,11 @@ pub(crate) mod win {
     /// Edge's) and read back to pixels by its own decoder, on a thread of the multithreaded apartment, where their
     /// async calls are waited for. A PDF that needs a password to open has none.
     pub fn pdf_page(path: &str, size: u32) -> windows::core::Result<Pixels> {
+        use std::sync::atomic::Ordering;
         use windows::Data::Pdf::{PdfDocument, PdfPageRenderOptions};
         use windows::Graphics::Imaging::{BitmapAlphaMode, BitmapDecoder, BitmapEncoder, BitmapPixelFormat};
         use windows::Storage::StorageFile;
         use windows::Storage::Streams::{Buffer, DataReader, InMemoryRandomAccessStream};
-        use std::sync::atomic::Ordering;
         use windows::Win32::System::Com::COINIT_MULTITHREADED;
         let path = HSTRING::from(path);
         std::thread::scope(|scope| {
@@ -976,21 +979,22 @@ pub(crate) mod win {
                     // The size is asked for in the display's own units: at 140% Windows draws 134 pixels for 96, twice
                     // the pixels to draw and to keep. Nothing says which display it goes by, so its scale is learned
                     // from the first page that comes out another size, and that page alone is drawn again.
-                    let draw = |per_unit: f32| -> windows::core::Result<(windows::Graphics::Imaging::SoftwareBitmap, f32)> {
-                        let scale = size as f32 / long / per_unit;
-                        let units = |side: f32| ((side * scale).round() as u32).max(1);
-                        options.SetDestinationWidth(units(page_size.Width))?;
-                        options.SetDestinationHeight(units(page_size.Height))?;
-                        let stream = InMemoryRandomAccessStream::new()?;
-                        page.RenderWithOptionsToStreamAsync(&stream, &options)?.join()?;
-                        stream.Seek(0)?;
-                        let bitmap = BitmapDecoder::CreateAsync(&stream)?
-                            .join()?
-                            .GetSoftwareBitmapConvertedAsync(BitmapPixelFormat::Bgra8, BitmapAlphaMode::Straight)?
-                            .join()?;
-                        let drawn = bitmap.PixelWidth()?.max(bitmap.PixelHeight()?) as f32;
-                        Ok((bitmap, drawn / units(long) as f32))
-                    };
+                    let draw =
+                        |per_unit: f32| -> windows::core::Result<(windows::Graphics::Imaging::SoftwareBitmap, f32)> {
+                            let scale = size as f32 / long / per_unit;
+                            let units = |side: f32| ((side * scale).round() as u32).max(1);
+                            options.SetDestinationWidth(units(page_size.Width))?;
+                            options.SetDestinationHeight(units(page_size.Height))?;
+                            let stream = InMemoryRandomAccessStream::new()?;
+                            page.RenderWithOptionsToStreamAsync(&stream, &options)?.join()?;
+                            stream.Seek(0)?;
+                            let bitmap = BitmapDecoder::CreateAsync(&stream)?
+                                .join()?
+                                .GetSoftwareBitmapConvertedAsync(BitmapPixelFormat::Bgra8, BitmapAlphaMode::Straight)?
+                                .join()?;
+                            let drawn = bitmap.PixelWidth()?.max(bitmap.PixelHeight()?) as f32;
+                            Ok((bitmap, drawn / units(long) as f32))
+                        };
                     let known = f32::from_bits(PDF_PIXELS_PER_UNIT.load(Ordering::Relaxed));
                     let (mut bitmap, per_unit) = draw(known)?;
                     if (bitmap.PixelWidth()?.max(bitmap.PixelHeight()?) as i64 - i64::from(size)).abs() > 1 {
@@ -1062,70 +1066,70 @@ pub(crate) mod win {
         // SAFETY: `bitmap` is a live bitmap of the caller's; `bgra` is sized from the bitmap's own width and height,
         // which is what `header` asks GetDIBits for.
         unsafe {
-        let mut info = BITMAP::default();
-        if GetObjectW(
-            HGDIOBJ(bitmap.0),
-            size_of::<BITMAP>() as i32,
-            Some(&mut info as *mut _ as *mut _),
-        ) == 0
-        {
-            return None;
-        }
-        let (width, height) = (info.bmWidth, info.bmHeight.abs());
-        if width <= 0 || height <= 0 || width > 4096 || height > 4096 {
-            return None;
-        }
-        let mut header = BITMAPINFO {
-            bmiHeader: BITMAPINFOHEADER {
-                biSize: size_of::<BITMAPINFOHEADER>() as u32,
-                biWidth: width,
-                biHeight: -height,
-                biPlanes: 1,
-                biBitCount: 32,
-                biCompression: BI_RGB.0,
+            let mut info = BITMAP::default();
+            if GetObjectW(
+                HGDIOBJ(bitmap.0),
+                size_of::<BITMAP>() as i32,
+                Some(&mut info as *mut _ as *mut _),
+            ) == 0
+            {
+                return None;
+            }
+            let (width, height) = (info.bmWidth, info.bmHeight.abs());
+            if width <= 0 || height <= 0 || width > 4096 || height > 4096 {
+                return None;
+            }
+            let mut header = BITMAPINFO {
+                bmiHeader: BITMAPINFOHEADER {
+                    biSize: size_of::<BITMAPINFOHEADER>() as u32,
+                    biWidth: width,
+                    biHeight: -height,
+                    biPlanes: 1,
+                    biBitCount: 32,
+                    biCompression: BI_RGB.0,
+                    ..Default::default()
+                },
                 ..Default::default()
-            },
-            ..Default::default()
-        };
-        struct MemDc(HDC);
-        impl Drop for MemDc {
-            fn drop(&mut self) {
-                if !self.0.is_invalid() {
-                    unsafe {
-                        let _ = DeleteDC(self.0);
+            };
+            struct MemDc(HDC);
+            impl Drop for MemDc {
+                fn drop(&mut self) {
+                    if !self.0.is_invalid() {
+                        unsafe {
+                            let _ = DeleteDC(self.0);
+                        }
                     }
                 }
             }
-        }
-        thread_local! {
-            static DC: std::cell::OnceCell<MemDc> = const { std::cell::OnceCell::new() };
-        }
-        let mut bgra = vec![0u8; width as usize * height as usize * 4];
-        let lines = DC.with(|cell| {
-            let dc = cell.get_or_init(|| MemDc(CreateCompatibleDC(None))).0;
-            GetDIBits(
-                dc,
-                bitmap,
-                0,
-                height as u32,
-                Some(bgra.as_mut_ptr() as *mut _),
-                &mut header,
-                DIB_RGB_COLORS,
-            )
-        });
-        if lines != height {
-            return None;
-        }
-        if opaque {
-            bgra.as_chunks_mut::<4>().0.iter_mut().for_each(|p| p[3] = 255);
-        } else {
-            straighten_alpha(&mut bgra);
-        }
-        Some(Pixels {
-            width: width as u32,
-            height: height as u32,
-            bgra,
-        })
+            thread_local! {
+                static DC: std::cell::OnceCell<MemDc> = const { std::cell::OnceCell::new() };
+            }
+            let mut bgra = vec![0u8; width as usize * height as usize * 4];
+            let lines = DC.with(|cell| {
+                let dc = cell.get_or_init(|| MemDc(CreateCompatibleDC(None))).0;
+                GetDIBits(
+                    dc,
+                    bitmap,
+                    0,
+                    height as u32,
+                    Some(bgra.as_mut_ptr() as *mut _),
+                    &mut header,
+                    DIB_RGB_COLORS,
+                )
+            });
+            if lines != height {
+                return None;
+            }
+            if opaque {
+                bgra.as_chunks_mut::<4>().0.iter_mut().for_each(|p| p[3] = 255);
+            } else {
+                straighten_alpha(&mut bgra);
+            }
+            Some(Pixels {
+                width: width as u32,
+                height: height as u32,
+                bgra,
+            })
         }
     }
 }
@@ -1613,7 +1617,10 @@ mod tests {
         // The long side at the size asked, the shape kept, whatever the display's scale (it drew 134 by 67 at 140%
         // before the scale was learned). Off 100% a side can be a pixel off: the renderer takes whole units.
         let (width, height) = (page.width as usize, page.height as usize);
-        assert!(width.abs_diff(96) <= 1 && height.abs_diff(48) <= 1, "{width} by {height}");
+        assert!(
+            width.abs_diff(96) <= 1 && height.abs_diff(48) <= 1,
+            "{width} by {height}"
+        );
         assert_eq!(page.bgra.len(), width * height * 4);
         let pixel = |x: usize, y: usize| &page.bgra[(y * width + x) * 4..][..4];
         // The page is white, the rectangle on it blue (BGRA, opaque).

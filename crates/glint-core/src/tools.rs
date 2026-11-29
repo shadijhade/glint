@@ -5,6 +5,8 @@
 //! Rust from typed options, like rg's and fd's. (pdu's engine is built in: sizes.rs.)
 
 use crate::fsx::blocking;
+use crate::host::State;
+use crate::host::ipc::Channel;
 use crate::proc::{self, Lanes, Origin};
 use sha2::{Digest, Sha256};
 use std::collections::HashMap;
@@ -15,8 +17,6 @@ use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
-use crate::host::ipc::Channel;
-use crate::host::State;
 
 /// A program Glint can use, and where it comes from: winget, where the PC has it and winget has the tool
 /// (so it's on PATH, where terminals find it too), else the tool's own release, so every tool installs on
@@ -51,7 +51,13 @@ pub struct Release {
 }
 
 const fn release(version: &'static str, url: &'static str, sha256: &'static str, member: &'static str) -> Release {
-    Release { version, url, sha256, member, with: &[] }
+    Release {
+        version,
+        url,
+        sha256,
+        member,
+        with: &[],
+    }
 }
 
 pub static TOOLS: &[Tool] = &[
@@ -342,15 +348,40 @@ pub struct Runtime {
 
 pub static RUNTIMES: &[Runtime] = &[
     // Folder history shared with the terminals' `z` (Settings → History).
-    Runtime { id: "zoxide", name: "zoxide", exe: "zoxide", winget: "ajeetdsouza.zoxide" },
+    Runtime {
+        id: "zoxide",
+        name: "zoxide",
+        exe: "zoxide",
+        winget: "ajeetdsouza.zoxide",
+    },
     // A justfile's recipes in the Run menu.
-    Runtime { id: "just", name: "just", exe: "just", winget: "Casey.Just" },
+    Runtime {
+        id: "just",
+        name: "just",
+        exe: "just",
+        winget: "Casey.Just",
+    },
     // Python scripts and projects.
-    Runtime { id: "uv", name: "uv", exe: "uv", winget: "astral-sh.uv" },
+    Runtime {
+        id: "uv",
+        name: "uv",
+        exe: "uv",
+        winget: "astral-sh.uv",
+    },
     // TypeScript and JavaScript scripts.
-    Runtime { id: "bun", name: "Bun", exe: "bun", winget: "Oven-sh.Bun" },
+    Runtime {
+        id: "bun",
+        name: "Bun",
+        exe: "bun",
+        winget: "Oven-sh.Bun",
+    },
     // Nushell scripts, and a shell for the terminal.
-    Runtime { id: "nushell", name: "Nushell", exe: "nu", winget: "Nushell.Nushell" },
+    Runtime {
+        id: "nushell",
+        name: "Nushell",
+        exe: "nu",
+        winget: "Nushell.Nushell",
+    },
 ];
 
 pub fn runtime(id: &str) -> Option<&'static Runtime> {
@@ -369,7 +400,10 @@ pub fn runtime_command(id: &str) -> Result<Command, String> {
 
 /// What to say of a runtime that isn't on this PC: Glint doesn't download it, so how to get it.
 fn not_installed(runtime: &Runtime) -> String {
-    format!("{} isn't installed. Glint uses the one on your PATH: winget install {}", runtime.name, runtime.winget)
+    format!(
+        "{} isn't installed. Glint uses the one on your PATH: winget install {}",
+        runtime.name, runtime.winget
+    )
 }
 
 /// Glint's own tools folder: `tools` in the app's local data folder, per user. Set at start.
@@ -383,9 +417,10 @@ pub fn set_dir(dir: PathBuf) {
 /// so its downloaded tools, models and indexes are found there too.
 pub fn init_outside_app() {
     if DIR.get().is_none()
-        && let Some(data) = std::env::var_os("LOCALAPPDATA").and_then(|d| Some(PathBuf::from(d).join(identifier()?))) {
-            set_dir(data.join("tools"));
-        }
+        && let Some(data) = std::env::var_os("LOCALAPPDATA").and_then(|d| Some(PathBuf::from(d).join(identifier()?)))
+    {
+        set_dir(data.join("tools"));
+    }
 }
 
 /// Where Glint keeps a tool it downloaded itself: `tools\<id>`.
@@ -396,7 +431,8 @@ pub fn folder_of(id: &str) -> Option<PathBuf> {
 /// A tool, ready to run without a console window; an error that says it isn't installed otherwise.
 pub fn command(id: &str) -> Result<Command, String> {
     let tool = get(id).ok_or_else(|| format!("No tool is called {id}"))?;
-    let (exe, _) = proc::locate(tool.exe).ok_or_else(|| format!("{} isn't installed. Settings → Tools installs it.", tool.name))?;
+    let (exe, _) = proc::locate(tool.exe)
+        .ok_or_else(|| format!("{} isn't installed. Settings → Tools installs it.", tool.name))?;
     let mut command = Command::new(exe);
     proc::no_window(&mut command);
     Ok(command)
@@ -438,7 +474,9 @@ fn status(tool: &'static Tool) -> ToolStatus {
     });
     let downloaded = matches!(found, Some((_, Origin::Downloaded)));
     let version = found.as_ref().and_then(|(path, origin)| {
-        let recorded = matches!(origin, Origin::Downloaded).then(|| recorded_version(path)).flatten();
+        let recorded = matches!(origin, Origin::Downloaded)
+            .then(|| recorded_version(path))
+            .flatten();
         recorded.or_else(|| version_of(path))
     });
     let update = (downloaded && version.as_deref().is_some_and(|v| older(v, pinned))).then_some(pinned);
@@ -466,7 +504,12 @@ fn recorded_version(program: &Path) -> Option<String> {
 /// Whether version `have` is older than `pinned`, comparing their numbers in order ("0.9.10" < "0.10.0",
 /// whisper.cpp's "b5000" < "b5454"). Versions without numbers are only told apart by being different.
 fn older(have: &str, pinned: &str) -> bool {
-    let numbers = |v: &str| -> Vec<u64> { v.split(|c: char| !c.is_ascii_digit()).filter(|p| !p.is_empty()).filter_map(|p| p.parse().ok()).collect() };
+    let numbers = |v: &str| -> Vec<u64> {
+        v.split(|c: char| !c.is_ascii_digit())
+            .filter(|p| !p.is_empty())
+            .filter_map(|p| p.parse().ok())
+            .collect()
+    };
     let (a, b) = (numbers(have), numbers(pinned));
     if a.is_empty() || b.is_empty() {
         return have != pinned;
@@ -491,7 +534,18 @@ pub fn updates_ready() -> Vec<&'static str> {
 
 /// Every tool, where it runs from and its version (each asked at once, so a slow one doesn't hold the rest).
 pub async fn tools_status() -> Result<Vec<ToolStatus>, String> {
-    blocking(|| Ok(std::thread::scope(|scope| TOOLS.iter().map(|tool| scope.spawn(move || status(tool))).collect::<Vec<_>>().into_iter().filter_map(|h| h.join().ok()).collect()))).await
+    blocking(|| {
+        Ok(std::thread::scope(|scope| {
+            TOOLS
+                .iter()
+                .map(|tool| scope.spawn(move || status(tool)))
+                .collect::<Vec<_>>()
+                .into_iter()
+                .filter_map(|h| h.join().ok())
+                .collect()
+        }))
+    })
+    .await
 }
 
 /// What a program is asked to say its version: `--version` for most. restic and pdfcpu have a `version`
@@ -515,12 +569,18 @@ pub fn version_of(path: &Path) -> Option<String> {
     let meta = fs::metadata(path).ok()?;
     let stamp = (meta.len(), meta.modified().ok());
     if let Some((len, modified, version)) = SEEN.lock().unwrap_or_else(|e| e.into_inner()).get(path)
-        && (*len, *modified) == stamp {
-            return Some(version.clone());
-        }
-    let exe = path.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
+        && (*len, *modified) == stamp
+    {
+        return Some(version.clone());
+    }
+    let exe = path
+        .file_stem()
+        .map(|s| s.to_string_lossy().to_string())
+        .unwrap_or_default();
     let version = ask_version(path, version_args(&exe))?;
-    SEEN.lock().unwrap_or_else(|e| e.into_inner()).insert(path.to_path_buf(), (stamp.0, stamp.1, version.clone()));
+    SEEN.lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .insert(path.to_path_buf(), (stamp.0, stamp.1, version.clone()));
     Some(version)
 }
 
@@ -528,7 +588,11 @@ pub fn version_of(path: &Path) -> Option<String> {
 /// (the first run of a program just downloaded can wait on the antivirus).
 fn ask_version(path: &Path, args: &[&str]) -> Option<String> {
     let mut command = Command::new(path);
-    command.args(args).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
+    command
+        .args(args)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
     proc::no_window(&mut command);
     let mut child = command.spawn().ok()?;
     let deadline = Instant::now() + Duration::from_secs(8);
@@ -541,19 +605,27 @@ fn ask_version(path: &Path, args: &[&str]) -> Option<String> {
         std::thread::sleep(Duration::from_millis(15));
     }
     let output = child.wait_with_output().ok()?;
-    version_in(&String::from_utf8_lossy(if output.stdout.is_empty() { &output.stderr } else { &output.stdout }))
+    version_in(&String::from_utf8_lossy(if output.stdout.is_empty() {
+        &output.stderr
+    } else {
+        &output.stdout
+    }))
 }
 
 /// The first version number in a program's `--version` text: "ripgrep 15.2.0 (rev 1a2b)" → "15.2.0",
 /// "ffmpeg version 9.0.2-essentials_build-www.gyan.dev" → "9.0.2".
 fn version_in(text: &str) -> Option<String> {
     text.lines().find_map(|line| {
-        line.split(|c: char| c.is_whitespace() || "(),:".contains(c)).find_map(|word| {
-            let word = word.trim_start_matches(['v', 'V']);
-            let number = word[..word.find(|c: char| !c.is_ascii_digit() && c != '.').unwrap_or(word.len())].trim_end_matches('.');
-            let parts: Vec<&str> = number.split('.').collect();
-            (parts.len() >= 2 && parts.iter().all(|p| !p.is_empty())).then(|| number.to_string())
-        })
+        line.split(|c: char| c.is_whitespace() || "(),:".contains(c))
+            .find_map(|word| {
+                let word = word.trim_start_matches(['v', 'V']);
+                let number = word[..word
+                    .find(|c: char| !c.is_ascii_digit() && c != '.')
+                    .unwrap_or(word.len())]
+                    .trim_end_matches('.');
+                let parts: Vec<&str> = number.split('.').collect();
+                (parts.len() >= 2 && parts.iter().all(|p| !p.is_empty())).then(|| number.to_string())
+            })
     })
 }
 
@@ -576,7 +648,10 @@ impl Installs {
     /// A download starting: its stop flag, which `tool_cancel_install` sets for `id`.
     pub(crate) fn begin(&self, id: &str) -> Arc<AtomicBool> {
         let stop = Arc::new(AtomicBool::new(false));
-        self.downloads.lock().unwrap_or_else(|e| e.into_inner()).insert(id.to_string(), stop.clone());
+        self.downloads
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(id.to_string(), stop.clone());
         stop
     }
 
@@ -595,11 +670,19 @@ impl Installs {
 
 /// Installs or updates a tool (or puts a bundled one back): from the tool's own release, else, when that can't be
 /// had, with winget.
-pub async fn tool_install(id: String, on_progress: Channel<Progress>, installs: State<'_, Installs>) -> Result<ToolStatus, String> {
+pub async fn tool_install(
+    id: String,
+    on_progress: Channel<Progress>,
+    installs: State<'_, Installs>,
+) -> Result<ToolStatus, String> {
     install(&id, on_progress, &installs).await
 }
 
-pub(crate) async fn install(id: &str, on_progress: Channel<Progress>, installs: &Installs) -> Result<ToolStatus, String> {
+pub(crate) async fn install(
+    id: &str,
+    on_progress: Channel<Progress>,
+    installs: &Installs,
+) -> Result<ToolStatus, String> {
     let tool = get(id).ok_or_else(|| format!("No tool is called {id}"))?;
     // The ways to get it, in order (None is its release). The release first: the version Glint is tested with,
     // checked against its SHA-256, for this account alone (no administrator prompt, no winget source to refresh),
@@ -615,7 +698,11 @@ pub(crate) async fn install(id: &str, on_progress: Channel<Progress>, installs: 
     let mut failed = Vec::new();
     for (i, way) in ways.into_iter().enumerate() {
         if i > 0 {
-            let _ = on_progress.send(Progress { stage: "The download didn't work, so Glint tries winget".into(), done: 0, total: 0 });
+            let _ = on_progress.send(Progress {
+                stage: "The download didn't work, so Glint tries winget".into(),
+                done: 0,
+                total: 0,
+            });
         }
         let tried = match way {
             Some(winget) => with_winget(tool, winget, on_progress.clone(), installs).await,
@@ -631,14 +718,25 @@ pub(crate) async fn install(id: &str, on_progress: Channel<Progress>, installs: 
 }
 
 /// Installs a tool with winget; its status, once Glint finds it.
-async fn with_winget(tool: &'static Tool, winget: PathBuf, progress: Channel<Progress>, installs: &Installs) -> Result<ToolStatus, String> {
+async fn with_winget(
+    tool: &'static Tool,
+    winget: PathBuf,
+    progress: Channel<Progress>,
+    installs: &Installs,
+) -> Result<ToolStatus, String> {
     let lane = installs.winget.clone();
-    blocking(move || winget_install(&winget, tool.winget, &lane, tool.id, &progress)).await.map_err(|e| if e == "cancelled" { e } else { format!("winget: {e}") })?;
+    blocking(move || winget_install(&winget, tool.winget, &lane, tool.id, &progress))
+        .await
+        .map_err(|e| if e == "cancelled" { e } else { format!("winget: {e}") })?;
     found(tool).await
 }
 
 /// Downloads a tool's release; its status, once Glint finds it.
-async fn from_release(tool: &'static Tool, progress: &Channel<Progress>, installs: &Installs) -> Result<ToolStatus, String> {
+async fn from_release(
+    tool: &'static Tool,
+    progress: &Channel<Progress>,
+    installs: &Installs,
+) -> Result<ToolStatus, String> {
     let stop = installs.begin(tool.id);
     let done = download(tool, &stop, progress).await;
     installs.end(tool.id);
@@ -651,7 +749,10 @@ async fn found(tool: &'static Tool) -> Result<ToolStatus, String> {
     proc::forget_locations();
     let found = blocking(move || Ok(status(tool))).await?;
     if found.origin.is_none() {
-        return Err(format!("{} was installed, but Glint can't find it yet (restarting Glint may help)", tool.name));
+        return Err(format!(
+            "{} was installed, but Glint can't find it yet (restarting Glint may help)",
+            tool.name
+        ));
     }
     Ok(found)
 }
@@ -659,10 +760,15 @@ async fn found(tool: &'static Tool) -> Result<ToolStatus, String> {
 /// winget, where this PC has it: App Installer's alias, on PATH or in the account's WindowsApps folder.
 /// Windows Server, LTSC and some managed PCs have none.
 fn winget() -> Option<PathBuf> {
-    let path: Vec<PathBuf> = std::env::var_os("PATH").map(|p| std::env::split_paths(&p).collect()).unwrap_or_default();
+    let path: Vec<PathBuf> = std::env::var_os("PATH")
+        .map(|p| std::env::split_paths(&p).collect())
+        .unwrap_or_default();
     let apps = std::env::var_os("LOCALAPPDATA").map(|d| PathBuf::from(d).join(r"Microsoft\WindowsApps"));
     // The alias is a link that can't be opened as a file, so it's looked at rather than followed.
-    path.into_iter().chain(apps).map(|dir| dir.join("winget.exe")).find(|exe| exe.is_absolute() && fs::symlink_metadata(exe).is_ok())
+    path.into_iter()
+        .chain(apps)
+        .map(|dir| dir.join("winget.exe"))
+        .find(|exe| exe.is_absolute() && fs::symlink_metadata(exe).is_ok())
 }
 
 pub fn tool_cancel_install(id: String, installs: State<Installs>) {
@@ -672,10 +778,25 @@ pub fn tool_cancel_install(id: String, installs: State<Installs>) {
 /// winget's "no installer for that scope": the package only installs for every user.
 const NO_APPLICABLE_INSTALLER: i32 = 0x8A15_0010_u32 as i32;
 
-fn winget_install(winget: &Path, package: &str, lanes: &Lanes, lane: &str, progress: &Channel<Progress>) -> Result<(), String> {
+fn winget_install(
+    winget: &Path,
+    package: &str,
+    lanes: &Lanes,
+    lane: &str,
+    progress: &Channel<Progress>,
+) -> Result<(), String> {
     // For this account where the package allows it (portable ones always do); else as the package installs.
-    match run_winget(winget, &["install", "--id", package, "--scope", "user"], lanes, lane, progress) {
-        Err(Ended { code: Some(NO_APPLICABLE_INSTALLER), .. }) => run_winget(winget, &["install", "--id", package], lanes, lane, progress),
+    match run_winget(
+        winget,
+        &["install", "--id", package, "--scope", "user"],
+        lanes,
+        lane,
+        progress,
+    ) {
+        Err(Ended {
+            code: Some(NO_APPLICABLE_INSTALLER),
+            ..
+        }) => run_winget(winget, &["install", "--id", package], lanes, lane, progress),
         other => other,
     }
     .map_err(|ended| ended.said)
@@ -689,16 +810,33 @@ struct Ended {
 }
 
 /// Runs winget, reporting what it says as progress.
-fn run_winget(winget: &Path, args: &[&str], lanes: &Lanes, lane: &str, progress: &Channel<Progress>) -> Result<(), Ended> {
+fn run_winget(
+    winget: &Path,
+    args: &[&str],
+    lanes: &Lanes,
+    lane: &str,
+    progress: &Channel<Progress>,
+) -> Result<(), Ended> {
     let mut winget = Command::new(winget);
     winget
         .args(args)
-        .args(["--exact", "--source", "winget", "--silent", "--disable-interactivity", "--accept-package-agreements", "--accept-source-agreements"])
+        .args([
+            "--exact",
+            "--source",
+            "winget",
+            "--silent",
+            "--disable-interactivity",
+            "--accept-package-agreements",
+            "--accept-source-agreements",
+        ])
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::null());
     proc::no_window(&mut winget);
-    let mut child = winget.spawn().map_err(|e| Ended { code: None, said: format!("winget isn't available on this PC ({e})") })?;
+    let mut child = winget.spawn().map_err(|e| Ended {
+        code: None,
+        said: format!("winget isn't available on this PC ({e})"),
+    })?;
     let stdout = child.stdout.take();
     let slot = lanes.slot(lane);
     let pid = slot.replace(child);
@@ -714,20 +852,42 @@ fn run_winget(winget: &Path, args: &[&str], lanes: &Lanes, lane: &str, progress:
             let text = String::from_utf8_lossy(&line).trim().to_string();
             line.clear();
             if let Some((done, total)) = bytes_of(&text) {
-                let _ = progress.send(Progress { stage: "Downloading".into(), done, total });
+                let _ = progress.send(Progress {
+                    stage: "Downloading".into(),
+                    done,
+                    total,
+                });
             } else if text.chars().filter(|c| c.is_alphabetic()).count() > 2 {
                 // winget's own lines name addresses and package ids ("Downloading https://github.com/…"): the
                 // window says what is happening in words, and the line is kept for an error.
-                let stage = if text.starts_with("Downloading") { "Downloading with winget" } else { "Installing with winget" };
-                let _ = progress.send(Progress { stage: stage.into(), done: 0, total: 0 });
+                let stage = if text.starts_with("Downloading") {
+                    "Downloading with winget"
+                } else {
+                    "Installing with winget"
+                };
+                let _ = progress.send(Progress {
+                    stage: stage.into(),
+                    done: 0,
+                    total: 0,
+                });
                 said = text;
             }
         }
     }
     match slot.finish(pid) {
         Some(status) if status.success() => Ok(()),
-        Some(status) => Err(Ended { code: status.code(), said: if said.is_empty() { format!("winget stopped with {status}") } else { said } }),
-        None => Err(Ended { code: None, said: "cancelled".into() }),
+        Some(status) => Err(Ended {
+            code: status.code(),
+            said: if said.is_empty() {
+                format!("winget stopped with {status}")
+            } else {
+                said
+            },
+        }),
+        None => Err(Ended {
+            code: None,
+            said: "cancelled".into(),
+        }),
     }
 }
 
@@ -760,13 +920,19 @@ const MAX_DOWNLOAD: u64 = 512 << 20;
 async fn download(tool: &'static Tool, stop: &AtomicBool, progress: &Channel<Progress>) -> Result<(), String> {
     let release = &tool.release;
     let temp = fetch(release.url, release.sha256, tool.id, tool.name, stop, progress).await?;
-    let _ = progress.send(Progress { stage: "Unpacking".into(), done: 0, total: 0 });
+    let _ = progress.send(Progress {
+        stage: "Unpacking".into(),
+        done: 0,
+        total: 0,
+    });
     let into = DIR.get().ok_or("Glint's data folder isn't available")?.join(tool.id);
     let folder = into.clone();
     let file = temp.clone();
     let unpacked = blocking(move || {
         let program = format!("{}.exe", tool.exe);
-        let files: Vec<(&str, &str)> = std::iter::once((release.member, program.as_str())).chain(release.with.iter().map(|m| (*m, m.rsplit('/').next().unwrap_or(m)))).collect();
+        let files: Vec<(&str, &str)> = std::iter::once((release.member, program.as_str()))
+            .chain(release.with.iter().map(|m| (*m, m.rsplit('/').next().unwrap_or(m))))
+            .collect();
         if release.member.is_empty() {
             place(&file, &into, tool.exe)
         } else if release.url.ends_with(".tar.gz") {
@@ -788,7 +954,14 @@ async fn download(tool: &'static Tool, stop: &AtomicBool, progress: &Channel<Pro
 /// Downloads `url` (what `name` is) into a file of its own in Glint's data folder, with progress, and
 /// checks it against its pinned `sha256`: the file, or why not (one that doesn't match is thrown away).
 /// A download that can't connect, or breaks off, is tried again over IPv4 alone.
-pub(crate) async fn fetch(url: &str, sha256: &str, id: &str, name: &str, stop: &AtomicBool, progress: &Channel<Progress>) -> Result<PathBuf, String> {
+pub(crate) async fn fetch(
+    url: &str,
+    sha256: &str,
+    id: &str,
+    name: &str,
+    stop: &AtomicBool,
+    progress: &Channel<Progress>,
+) -> Result<PathBuf, String> {
     let dir = DIR.get().ok_or("Glint's data folder isn't available")?.clone();
     fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let temp = dir.join(format!(".{id}-{}.download", std::process::id()));
@@ -816,17 +989,32 @@ enum Fetch {
 }
 
 /// Downloads `url` into `temp` with progress: its SHA-256.
-async fn fetch_into(temp: &Path, url: &str, name: &str, ipv4: bool, stop: &AtomicBool, progress: &Channel<Progress>) -> Result<sha2::digest::Output<Sha256>, Fetch> {
+async fn fetch_into(
+    temp: &Path,
+    url: &str,
+    name: &str,
+    ipv4: bool,
+    stop: &AtomicBool,
+    progress: &Channel<Progress>,
+) -> Result<sha2::digest::Output<Sha256>, Fetch> {
     let client = client(ipv4).map_err(Fetch::Failed)?;
     let mut response = match client.get(url).send().await {
-        Ok(response) => response.error_for_status().map_err(|e| Fetch::Failed(format!("Couldn't download {name}: {e}")))?,
+        Ok(response) => response
+            .error_for_status()
+            .map_err(|e| Fetch::Failed(format!("Couldn't download {name}: {e}")))?,
         Err(e) => return Err(Fetch::Network(format!("Couldn't download {name}: {e}"))),
     };
     let total = response.content_length().unwrap_or(0);
     if total > MAX_DOWNLOAD {
-        return Err(Fetch::Failed(format!("{name}'s download is bigger than expected, so it wasn't downloaded")));
+        return Err(Fetch::Failed(format!(
+            "{name}'s download is bigger than expected, so it wasn't downloaded"
+        )));
     }
-    let _ = progress.send(Progress { stage: "Downloading".into(), done: 0, total });
+    let _ = progress.send(Progress {
+        stage: "Downloading".into(),
+        done: 0,
+        total,
+    });
     let mut file = File::create(temp).map_err(|e| Fetch::Failed(e.to_string()))?;
     let mut hasher = Sha256::new();
     let (mut done, mut told) = (0u64, Instant::now());
@@ -841,12 +1029,18 @@ async fn fetch_into(temp: &Path, url: &str, name: &str, ipv4: bool, stop: &Atomi
         }
         done += chunk.len() as u64;
         if done > MAX_DOWNLOAD {
-            return Err(Fetch::Failed(format!("{name}'s download is bigger than expected, so it was stopped")));
+            return Err(Fetch::Failed(format!(
+                "{name}'s download is bigger than expected, so it was stopped"
+            )));
         }
         hasher.update(&chunk);
         file.write_all(&chunk).map_err(|e| Fetch::Failed(e.to_string()))?;
         if told.elapsed() > Duration::from_millis(100) {
-            let _ = progress.send(Progress { stage: "Downloading".into(), done, total: total.max(done) });
+            let _ = progress.send(Progress {
+                stage: "Downloading".into(),
+                done,
+                total: total.max(done),
+            });
             told = Instant::now();
         }
     }
@@ -865,8 +1059,14 @@ pub fn install_tls_provider() {
 /// still gets through that way.
 pub(crate) fn client(ipv4: bool) -> Result<reqwest::Client, String> {
     install_tls_provider();
-    let builder = reqwest::Client::builder().user_agent(concat!("Glint/", env!("CARGO_PKG_VERSION"))).connect_timeout(Duration::from_secs(15));
-    let builder = if ipv4 { builder.dns_resolver(Arc::new(Ipv4Only)) } else { builder };
+    let builder = reqwest::Client::builder()
+        .user_agent(concat!("Glint/", env!("CARGO_PKG_VERSION")))
+        .connect_timeout(Duration::from_secs(15));
+    let builder = if ipv4 {
+        builder.dns_resolver(Arc::new(Ipv4Only))
+    } else {
+        builder
+    };
     builder.build().map_err(|e| e.to_string())
 }
 
@@ -879,10 +1079,14 @@ impl reqwest::dns::Resolve for Ipv4Only {
         Box::pin(async move {
             let found = crate::host::async_runtime::spawn_blocking(move || {
                 use std::net::ToSocketAddrs;
-                (host.as_str(), 0).to_socket_addrs().map(|addrs| addrs.filter(std::net::SocketAddr::is_ipv4).collect::<Vec<_>>())
+                (host.as_str(), 0)
+                    .to_socket_addrs()
+                    .map(|addrs| addrs.filter(std::net::SocketAddr::is_ipv4).collect::<Vec<_>>())
             })
             .await;
-            let addrs = found.map_err(|e| Box::new(e) as Box<dyn std::error::Error + Send + Sync>)?.map_err(|e| Box::new(e) as Box<dyn std::error::Error + Send + Sync>)?;
+            let addrs = found
+                .map_err(|e| Box::new(e) as Box<dyn std::error::Error + Send + Sync>)?
+                .map_err(|e| Box::new(e) as Box<dyn std::error::Error + Send + Sync>)?;
             Ok(Box::new(addrs.into_iter()) as reqwest::dns::Addrs)
         })
     }
@@ -910,7 +1114,12 @@ pub(crate) fn unpack(zip: &Path, files: &[(&str, &str)], into: &Path) -> Result<
             }
             let wanted = member.replace('\\', "/");
             let index = (0..archive.len())
-                .find(|&i| archive.name_for_index(i).and_then(Result::ok).is_some_and(|n| n.eq_ignore_ascii_case(&wanted)))
+                .find(|&i| {
+                    archive
+                        .name_for_index(i)
+                        .and_then(Result::ok)
+                        .is_some_and(|n| n.eq_ignore_ascii_case(&wanted))
+                })
                 .ok_or_else(|| format!("{member} isn't in the download"))?;
             let mut entry = archive.by_index(index).map_err(|e| e.to_string())?;
             let mut out = File::create(fresh.join(name)).map_err(|e| e.to_string())?;
@@ -922,15 +1131,28 @@ pub(crate) fn unpack(zip: &Path, files: &[(&str, &str)], into: &Path) -> Result<
 
 /// Everything below `folder` in a zip, into `fresh\<folder's name>`, kept inside it (names that would
 /// leave it are refused).
-fn unpack_folder<R: Read + std::io::Seek>(archive: &mut zip::ZipArchive<R>, folder: &str, fresh: &Path) -> Result<(), String> {
+fn unpack_folder<R: Read + std::io::Seek>(
+    archive: &mut zip::ZipArchive<R>,
+    folder: &str,
+    fresh: &Path,
+) -> Result<(), String> {
     let prefix = format!("{}/", folder.replace('\\', "/").trim_end_matches('/'));
-    let leaf = prefix.trim_end_matches('/').rsplit('/').next().unwrap_or("files").to_string();
+    let leaf = prefix
+        .trim_end_matches('/')
+        .rsplit('/')
+        .next()
+        .unwrap_or("files")
+        .to_string();
     let depth = prefix.matches('/').count();
     let mut found = 0;
     for i in 0..archive.len() {
         let mut entry = archive.by_index(i).map_err(|e| e.to_string())?;
-        let Ok(name) = entry.name().map(|n| n.replace('\\', "/")) else { continue };
-        let Some(rest) = name.strip_prefix(&prefix) else { continue };
+        let Ok(name) = entry.name().map(|n| n.replace('\\', "/")) else {
+            continue;
+        };
+        let Some(rest) = name.strip_prefix(&prefix) else {
+            continue;
+        };
         if rest.is_empty() {
             continue;
         }
@@ -964,11 +1186,19 @@ fn unpack_sfx(exe: &Path, files: &[(&str, &str)], into: &Path) -> Result<(), Str
         .windows(6)
         .enumerate()
         .filter(|(_, w)| *w == b"7z\xBC\xAF\x27\x1C")
-        .find_map(|(start, _)| sevenz_rust2::ArchiveReader::new(std::io::Cursor::new(bytes[start..].to_vec()), sevenz_rust2::Password::empty()).ok())
+        .find_map(|(start, _)| {
+            sevenz_rust2::ArchiveReader::new(
+                std::io::Cursor::new(bytes[start..].to_vec()),
+                sevenz_rust2::Password::empty(),
+            )
+            .ok()
+        })
         .ok_or("The download holds no 7z archive Glint can open")?;
     fresh_folder(into, |fresh| {
         for (member, name) in files {
-            let data = reader.read_file(member).map_err(|_| format!("{member} isn't in the download"))?;
+            let data = reader
+                .read_file(member)
+                .map_err(|_| format!("{member} isn't in the download"))?;
             if data.len() as u64 > MAX_DOWNLOAD {
                 return Err(format!("{member} is too big"));
             }
@@ -1004,7 +1234,11 @@ fn fresh_folder(into: &Path, fill: impl FnOnce(&Path) -> Result<(), String>) -> 
 
 /// Puts a checked download that's the program itself in place, in a fresh folder that then replaces the old one.
 fn place(download: &Path, into: &Path, exe: &str) -> Result<(), String> {
-    fresh_folder(into, |fresh| fs::copy(download, fresh.join(format!("{exe}.exe"))).map(|_| ()).map_err(|e| e.to_string()))
+    fresh_folder(into, |fresh| {
+        fs::copy(download, fresh.join(format!("{exe}.exe")))
+            .map(|_| ())
+            .map_err(|e| e.to_string())
+    })
 }
 
 /// Puts the filled `fresh` folder where `into` is. The old copy goes aside first and is deleted after, so an update
@@ -1075,7 +1309,14 @@ fn sweep_in(dir: &Path, settled: Duration) {
     for entry in entries.flatten() {
         let name = entry.file_name().to_string_lossy().to_string();
         let path = entry.path();
-        let old_enough = || entry.metadata().and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok()).is_some_and(|age| age >= settled);
+        let old_enough = || {
+            entry
+                .metadata()
+                .and_then(|m| m.modified())
+                .ok()
+                .and_then(|t| t.elapsed().ok())
+                .is_some_and(|age| age >= settled)
+        };
         if name.ends_with(".old") || (name.ends_with(".new") && old_enough()) {
             let _ = fs::remove_dir_all(&path);
         } else if name.starts_with('.') && name.ends_with(".download") && old_enough() {
@@ -1132,16 +1373,18 @@ pub fn cli() -> Option<i32> {
     let status = StatusLine::find(window);
     let failed = ids
         .iter()
-        .filter(|id| match crate::host::async_runtime::block_on(install_here(id, &installs, status.clone())) {
-            Ok(done) => {
-                say(&done);
-                false
-            }
-            Err(e) => {
-                say(&format!("Couldn't install {id}: {e}"));
-                true
-            }
-        })
+        .filter(
+            |id| match crate::host::async_runtime::block_on(install_here(id, &installs, status.clone())) {
+                Ok(done) => {
+                    say(&done);
+                    false
+                }
+                Err(e) => {
+                    say(&format!("Couldn't install {id}: {e}"));
+                    true
+                }
+            },
+        )
         .count();
     Some(i32::from(failed > 0))
 }
@@ -1154,7 +1397,10 @@ pub(crate) fn local_data_dir() -> Option<PathBuf> {
 /// The app's identifier, as its local data folder is named.
 fn identifier() -> Option<String> {
     // A build with a config overlay (`tauri build --config`, a test copy's own identifier) has it here.
-    if let Some(id) = option_env!("TAURI_CONFIG").and_then(|c| serde_json::from_str::<serde_json::Value>(c).ok()).and_then(|c| c["identifier"].as_str().map(str::to_string)) {
+    if let Some(id) = option_env!("TAURI_CONFIG")
+        .and_then(|c| serde_json::from_str::<serde_json::Value>(c).ok())
+        .and_then(|c| c["identifier"].as_str().map(str::to_string))
+    {
         return Some(id);
     }
     Some(crate::host::identifier().to_string())
@@ -1190,7 +1436,13 @@ async fn install_here(id: &str, installs: &Arc<Installs>, status: Option<StatusL
         }
     };
     done.store(true, Ordering::SeqCst);
-    result.map_err(|e| if e == "cancelled" { "it stopped making progress, so it was stopped".to_string() } else { e })
+    result.map_err(|e| {
+        if e == "cancelled" {
+            "it stopped making progress, so it was stopped".to_string()
+        } else {
+            e
+        }
+    })
 }
 
 /// A progress channel for `tools install`: each new stage is said once (a download's size too), and
@@ -1202,13 +1454,21 @@ fn said_as_it_goes(status: Option<StatusLine>, heard: Arc<Mutex<Instant>>) -> Ch
         let now = progress.stage.as_str();
         let (done, total) = (progress.done, progress.total);
         if let Some(status) = &status {
-            status.show(&if total > 0 { format!("{now} {} of {}", megabytes(done), megabytes(total)) } else { now.to_string() });
+            status.show(&if total > 0 {
+                format!("{now} {} of {}", megabytes(done), megabytes(total))
+            } else {
+                now.to_string()
+            });
         }
         // Each new stage once, and each download as it starts (no bytes yet), with its size.
         let mut said = stage.lock().unwrap_or_else(|e| e.into_inner());
         if *said != now || (now == "Downloading" && done == 0) {
             *said = now.to_string();
-            say(&if total > 0 { format!("{now} {}", megabytes(total)) } else { now.to_string() });
+            say(&if total > 0 {
+                format!("{now} {}", megabytes(total))
+            } else {
+                now.to_string()
+            });
         }
         Ok(())
     })
@@ -1221,7 +1481,12 @@ fn megabytes(bytes: u64) -> String {
 /// A line for whoever ran `tools install`. The installer reads it in the PC's ANSI code page, so it's
 /// kept to ASCII; and one that stopped reading doesn't stop the install.
 fn say(line: &str) {
-    let line: String = line.replace('…', "...").replace('→', "->").chars().map(|c| if c.is_ascii() { c } else { '?' }).collect();
+    let line: String = line
+        .replace('…', "...")
+        .replace('→', "->")
+        .chars()
+        .map(|c| if c.is_ascii() { c } else { '?' })
+        .collect();
     let mut out = std::io::stdout().lock();
     let _ = writeln!(out, "{line}").and_then(|()| out.flush());
 }
@@ -1237,9 +1502,11 @@ struct StatusLine {
 
 impl StatusLine {
     fn find(installer: isize) -> Option<Self> {
-        use windows::core::{w, PCWSTR};
         use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
-        use windows::Win32::UI::WindowsAndMessaging::{FindWindowExW, GetDlgItem, IsWindow, SendMessageTimeoutW, SMTO_ABORTIFHUNG, WM_GETTEXT};
+        use windows::Win32::UI::WindowsAndMessaging::{
+            FindWindowExW, GetDlgItem, IsWindow, SMTO_ABORTIFHUNG, SendMessageTimeoutW, WM_GETTEXT,
+        };
+        use windows::core::{PCWSTR, w};
         // A silent install has no window: 0, which mustn't find some other program's.
         if installer == 0 {
             return None;
@@ -1253,17 +1520,38 @@ impl StatusLine {
             let text = GetDlgItem(Some(page), 1006).ok()?;
             let mut buffer = [0u16; 512];
             let mut length = 0usize;
-            SendMessageTimeoutW(text, WM_GETTEXT, WPARAM(buffer.len()), LPARAM(buffer.as_mut_ptr() as isize), SMTO_ABORTIFHUNG, 1000, Some(&mut length));
+            SendMessageTimeoutW(
+                text,
+                WM_GETTEXT,
+                WPARAM(buffer.len()),
+                LPARAM(buffer.as_mut_ptr() as isize),
+                SMTO_ABORTIFHUNG,
+                1000,
+                Some(&mut length),
+            );
             let prefix = String::from_utf16_lossy(&buffer[..length.min(buffer.len())]);
-            Some(StatusLine { text: text.0 as isize, prefix: prefix.trim_end_matches(['…', '.', ' ']).to_string() })
+            Some(StatusLine {
+                text: text.0 as isize,
+                prefix: prefix.trim_end_matches(['…', '.', ' ']).to_string(),
+            })
         }
     }
 
     fn show(&self, what: &str) {
         use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
-        use windows::Win32::UI::WindowsAndMessaging::{SendMessageTimeoutW, SMTO_ABORTIFHUNG, WM_SETTEXT};
+        use windows::Win32::UI::WindowsAndMessaging::{SMTO_ABORTIFHUNG, SendMessageTimeoutW, WM_SETTEXT};
         let line: Vec<u16> = format!("{}: {what}", self.prefix).encode_utf16().chain([0]).collect();
-        unsafe { SendMessageTimeoutW(HWND(self.text as _), WM_SETTEXT, WPARAM(0), LPARAM(line.as_ptr() as isize), SMTO_ABORTIFHUNG, 1000, None) };
+        unsafe {
+            SendMessageTimeoutW(
+                HWND(self.text as _),
+                WM_SETTEXT,
+                WPARAM(0),
+                LPARAM(line.as_ptr() as isize),
+                SMTO_ABORTIFHUNG,
+                1000,
+                None,
+            )
+        };
     }
 }
 
@@ -1291,10 +1579,19 @@ mod tests {
         assert_eq!(version_args("exiftool"), &["-ver"]);
         assert!(version_args("7z").is_empty());
         assert_eq!(version_args("rclone"), &["--version"]);
-        assert_eq!(version_in("restic 0.19.1 compiled with go1.26.4 on windows/amd64").as_deref(), Some("0.19.1"));
-        assert_eq!(version_in("version: 0.16.4\n commit: 0f5ac76d").as_deref(), Some("0.16.4"));
+        assert_eq!(
+            version_in("restic 0.19.1 compiled with go1.26.4 on windows/amd64").as_deref(),
+            Some("0.19.1")
+        );
+        assert_eq!(
+            version_in("version: 0.16.4\n commit: 0f5ac76d").as_deref(),
+            Some("0.16.4")
+        );
         assert_eq!(version_in("13.61").as_deref(), Some("13.61"));
-        assert_eq!(version_in("\n7-Zip 26.06 (x64) : Copyright (c) 1999-2026 Igor Pavlov : 2026-11-06").as_deref(), Some("26.06"));
+        assert_eq!(
+            version_in("\n7-Zip 26.06 (x64) : Copyright (c) 1999-2026 Igor Pavlov : 2026-11-06").as_deref(),
+            Some("26.06")
+        );
     }
 
     #[test]
@@ -1320,7 +1617,11 @@ mod tests {
         fs::copy(Path::new(&system).join(r"System32\PING.EXE"), into.join("pinger.exe")).unwrap();
         fs::write(into.join("old.txt"), "old").unwrap();
         // The old copy runs while the new one goes in, as an rclone mount or a backup would.
-        let mut running = Command::new(into.join("pinger.exe")).args(["-n", "6", "127.0.0.1"]).stdout(Stdio::null()).spawn().unwrap();
+        let mut running = Command::new(into.join("pinger.exe"))
+            .args(["-n", "6", "127.0.0.1"])
+            .stdout(Stdio::null())
+            .spawn()
+            .unwrap();
         std::thread::sleep(Duration::from_millis(300));
         let fresh = dir.join("pinger.new");
         fs::create_dir_all(&fresh).unwrap();
@@ -1328,7 +1629,10 @@ mod tests {
         fs::write(fresh.join(VERSION_FILE), "2.0").unwrap();
         replace(&into, &fresh).unwrap();
         assert_eq!(fs::read(into.join("pinger.exe")).unwrap(), b"the new program");
-        assert!(!into.join("old.txt").exists(), "the old copy's other files went aside too");
+        assert!(
+            !into.join("old.txt").exists(),
+            "the old copy's other files went aside too"
+        );
         assert!(!fresh.exists());
         assert!(running.try_wait().unwrap().is_none(), "the old copy kept running");
         running.kill().unwrap();
@@ -1342,19 +1646,40 @@ mod tests {
 
     #[test]
     fn reads_versions_from_what_tools_say() {
-        assert_eq!(version_in("ripgrep 15.2.0 (rev 4519153e5e)\n\nfeatures:+pcre2").as_deref(), Some("15.2.0"));
+        assert_eq!(
+            version_in("ripgrep 15.2.0 (rev 4519153e5e)\n\nfeatures:+pcre2").as_deref(),
+            Some("15.2.0")
+        );
         assert_eq!(version_in("fd 10.5.0").as_deref(), Some("10.5.0"));
-        assert_eq!(version_in("Difftastic 0.71.0 (built with rustc 1.91.0)").as_deref(), Some("0.71.0"));
+        assert_eq!(
+            version_in("Difftastic 0.71.0 (built with rustc 1.91.0)").as_deref(),
+            Some("0.71.0")
+        );
         assert_eq!(version_in("yr v1.22.0").as_deref(), Some("1.22.0"));
-        assert_eq!(version_in("tokei 12.1.2 compiled with serialization support: json").as_deref(), Some("12.1.2"));
-        assert_eq!(version_in("ffmpeg version 9.0.2-essentials_build-www.gyan.dev Copyright (c) 2000-2026 the FFmpeg developers").as_deref(), Some("9.0.2"));
-        assert_eq!(version_in("uv 0.13.6 (a1b2c3d4e 2026-10-27)").as_deref(), Some("0.13.6"));
+        assert_eq!(
+            version_in("tokei 12.1.2 compiled with serialization support: json").as_deref(),
+            Some("12.1.2")
+        );
+        assert_eq!(
+            version_in(
+                "ffmpeg version 9.0.2-essentials_build-www.gyan.dev Copyright (c) 2000-2026 the FFmpeg developers"
+            )
+            .as_deref(),
+            Some("9.0.2")
+        );
+        assert_eq!(
+            version_in("uv 0.13.6 (a1b2c3d4e 2026-10-27)").as_deref(),
+            Some("0.13.6")
+        );
         assert_eq!(version_in("usage: tool [options]"), None);
     }
 
     #[test]
     fn reads_bytes_from_winget_progress_bars() {
-        assert_eq!(bytes_of("██████████████▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒  2.00 MB / 4.00 MB"), Some((2 << 20, 4 << 20)));
+        assert_eq!(
+            bytes_of("██████████████▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒  2.00 MB / 4.00 MB"),
+            Some((2 << 20, 4 << 20))
+        );
         assert_eq!(bytes_of("████████  512 KB / 1.00 MB"), Some((512 << 10, 1 << 20)));
         assert_eq!(bytes_of("Successfully verified installer hash"), None);
     }
@@ -1367,18 +1692,49 @@ mod tests {
             let release = &tool.release;
             // GitHub releases; ExifTool's own site keeps only its newest version, SourceForge keeps them all.
             let github = release.url.starts_with("https://github.com/") && release.url.contains("/releases/download/");
-            let sourceforge = tool.id == "exiftool" && release.url.starts_with("https://downloads.sourceforge.net/project/exiftool/");
+            let sourceforge = tool.id == "exiftool"
+                && release
+                    .url
+                    .starts_with("https://downloads.sourceforge.net/project/exiftool/");
             assert!(github || sourceforge, "{}'s release is on GitHub", tool.id);
-            assert!(release.url.contains(release.version), "{}'s address is its version's", tool.id);
-            assert!(release.sha256.len() == 64 && release.sha256.bytes().all(|b| b.is_ascii_hexdigit()), "{}'s SHA-256", tool.id);
+            assert!(
+                release.url.contains(release.version),
+                "{}'s address is its version's",
+                tool.id
+            );
+            assert!(
+                release.sha256.len() == 64 && release.sha256.bytes().all(|b| b.is_ascii_hexdigit()),
+                "{}'s SHA-256",
+                tool.id
+            );
             let exe = release.url.ends_with(".exe");
             // An .exe that names a member is a 7z self-extractor (7-Zip's installer), unpacked by Glint.
             let self_extractor = exe && !release.member.is_empty();
             let program = exe && !self_extractor;
-            assert!(exe || release.url.ends_with(".zip") || release.url.ends_with(".tar.gz"), "{}'s download is a program, a zip or a tarball", tool.id);
-            assert_eq!(release.member.is_empty(), program, "{}: an archive names its program, a program needs no name", tool.id);
-            assert!(release.member.is_empty() || release.member.ends_with(".exe"), "{}'s member is a program", tool.id);
-            assert!(release.with.iter().all(|m| !program && (m.ends_with(".exe") || m.ends_with(".dll") || m.ends_with('/'))), "{}'s other files (programs, the DLLs it loads, a folder it needs) come from its archive", tool.id);
+            assert!(
+                exe || release.url.ends_with(".zip") || release.url.ends_with(".tar.gz"),
+                "{}'s download is a program, a zip or a tarball",
+                tool.id
+            );
+            assert_eq!(
+                release.member.is_empty(),
+                program,
+                "{}: an archive names its program, a program needs no name",
+                tool.id
+            );
+            assert!(
+                release.member.is_empty() || release.member.ends_with(".exe"),
+                "{}'s member is a program",
+                tool.id
+            );
+            assert!(
+                release
+                    .with
+                    .iter()
+                    .all(|m| !program && (m.ends_with(".exe") || m.ends_with(".dll") || m.ends_with('/'))),
+                "{}'s other files (programs, the DLLs it loads, a folder it needs) come from its archive",
+                tool.id
+            );
         }
     }
 
@@ -1393,18 +1749,30 @@ mod tests {
                 // index id "Name" group kind exe package \
                 let (start, rest) = row.split_once(" \"").expect("a name in quotes");
                 let (_, rest) = rest.split_once("\" ").expect("a name in quotes");
-                start.split(' ').chain(rest.split(' ').filter(|word| *word != "\\")).collect()
+                start
+                    .split(' ')
+                    .chain(rest.split(' ').filter(|word| *word != "\\"))
+                    .collect()
             })
             .collect();
         for (i, row) in rows.iter().enumerate() {
             assert_eq!(row[0], i.to_string(), "{}'s index", row[1]);
         }
-        let mut offered: Vec<(&str, &str, &str, &str)> = rows.iter().map(|row| (row[1], row[3], row[4], row[5])).collect();
+        let mut offered: Vec<(&str, &str, &str, &str)> =
+            rows.iter().map(|row| (row[1], row[3], row[4], row[5])).collect();
         let mut expected = vec![("instant-search", "service", "\"\"", "\"\"")];
-        expected.extend(TOOLS.iter().filter(|tool| !tool.bundled).map(|tool| (tool.id, "tool", tool.exe, tool.package)));
+        expected.extend(
+            TOOLS
+                .iter()
+                .filter(|tool| !tool.bundled)
+                .map(|tool| (tool.id, "tool", tool.exe, tool.package)),
+        );
         offered.sort();
         expected.sort();
-        assert_eq!(offered, expected, "installer/tools.nsh's rows (id, kind, program, package) differ from TOOLS");
+        assert_eq!(
+            offered, expected,
+            "installer/tools.nsh's rows (id, kind, program, package) differ from TOOLS"
+        );
     }
 
     /// The runtimes are found on PATH only: none is also a tool Glint downloads, each says how to install it, and
@@ -1412,8 +1780,18 @@ mod tests {
     #[test]
     fn the_runtimes_are_looked_for_on_path_and_never_downloaded() {
         for (i, runtime) in RUNTIMES.iter().enumerate() {
-            assert!(RUNTIMES[i + 1..].iter().all(|other| other.id != runtime.id && other.exe != runtime.exe), "{} is listed twice", runtime.id);
-            assert!(get(runtime.id).is_none() && by_exe(runtime.exe).is_none(), "{} is a tool too", runtime.id);
+            assert!(
+                RUNTIMES[i + 1..]
+                    .iter()
+                    .all(|other| other.id != runtime.id && other.exe != runtime.exe),
+                "{} is listed twice",
+                runtime.id
+            );
+            assert!(
+                get(runtime.id).is_none() && by_exe(runtime.exe).is_none(),
+                "{} is a tool too",
+                runtime.id
+            );
             assert!(!runtime.winget.is_empty(), "{} has no package to name", runtime.id);
         }
         assert_eq!(runtime("nushell").map(|r| r.exe), Some("nu"));
@@ -1429,8 +1807,19 @@ mod tests {
     #[test]
     fn every_tool_has_its_own_name_and_program() {
         for (i, tool) in TOOLS.iter().enumerate() {
-            assert!(TOOLS[i + 1..].iter().all(|other| other.id != tool.id && other.exe != tool.exe), "{} is listed twice", tool.id);
-            assert_eq!(tool.package, tool.package.to_ascii_lowercase(), "{}'s package folder is matched in lowercase", tool.id);
+            assert!(
+                TOOLS[i + 1..]
+                    .iter()
+                    .all(|other| other.id != tool.id && other.exe != tool.exe),
+                "{} is listed twice",
+                tool.id
+            );
+            assert_eq!(
+                tool.package,
+                tool.package.to_ascii_lowercase(),
+                "{}'s package folder is matched in lowercase",
+                tool.id
+            );
         }
     }
 
@@ -1448,12 +1837,26 @@ mod tests {
         zip.start_file("difft-1.0/../../evil.exe", options).unwrap();
         zip.write_all(b"not wanted").unwrap();
         zip.finish().unwrap();
-        unpack(&zip_path, &[("difft-1.0\\difft.exe", "difft.exe")], &dir.join("difftastic")).unwrap();
-        assert_eq!(fs::read(dir.join("difftastic").join("difft.exe")).unwrap(), b"the program");
-        assert!(!dir.join("difftastic").join("old.txt").exists(), "the old copy's folder was replaced");
+        unpack(
+            &zip_path,
+            &[("difft-1.0\\difft.exe", "difft.exe")],
+            &dir.join("difftastic"),
+        )
+        .unwrap();
+        assert_eq!(
+            fs::read(dir.join("difftastic").join("difft.exe")).unwrap(),
+            b"the program"
+        );
+        assert!(
+            !dir.join("difftastic").join("old.txt").exists(),
+            "the old copy's folder was replaced"
+        );
         assert!(!dir.join("evil.exe").exists() && !std::env::temp_dir().join("evil.exe").exists());
         assert!(unpack(&zip_path, &[("missing.exe", "x.exe")], &dir.join("x")).is_err());
-        assert!(!dir.join("x.new").exists(), "a folder that couldn't be filled is removed");
+        assert!(
+            !dir.join("x.new").exists(),
+            "a folder that couldn't be filled is removed"
+        );
         // A program and what it needs beside it (FFmpeg's ffprobe), and nothing else.
         let ffmpeg = dir.join("ffmpeg.zip");
         let mut zip = zip::ZipWriter::new(File::create(&ffmpeg).unwrap());
@@ -1462,13 +1865,26 @@ mod tests {
             zip.write_all(name.as_bytes()).unwrap();
         }
         zip.finish().unwrap();
-        unpack(&ffmpeg, &[("ffmpeg-9.0/bin/ffmpeg.exe", "ffmpeg.exe"), ("ffmpeg-9.0/bin/ffprobe.exe", "ffprobe.exe")], &dir.join("ffmpeg")).unwrap();
+        unpack(
+            &ffmpeg,
+            &[
+                ("ffmpeg-9.0/bin/ffmpeg.exe", "ffmpeg.exe"),
+                ("ffmpeg-9.0/bin/ffprobe.exe", "ffprobe.exe"),
+            ],
+            &dir.join("ffmpeg"),
+        )
+        .unwrap();
         assert_eq!(fs::read(dir.join("ffmpeg").join("ffmpeg.exe")).unwrap(), b"ffmpeg");
         assert_eq!(fs::read(dir.join("ffmpeg").join("ffprobe.exe")).unwrap(), b"ffprobe");
         assert!(!dir.join("ffmpeg").join("ffplay.exe").exists());
         // A release that's the program itself (jaq's) goes in the same way.
         fs::write(dir.join("jaq-x86_64-pc-windows-msvc.exe"), b"jaq").unwrap();
-        place(&dir.join("jaq-x86_64-pc-windows-msvc.exe"), &dir.join("difftastic"), "jaq").unwrap();
+        place(
+            &dir.join("jaq-x86_64-pc-windows-msvc.exe"),
+            &dir.join("difftastic"),
+            "jaq",
+        )
+        .unwrap();
         assert_eq!(fs::read(dir.join("difftastic").join("jaq.exe")).unwrap(), b"jaq");
         assert!(!dir.join("difftastic").join("difft.exe").exists());
         // A tarball (DuckDB's): "./duckdb.exe" in it, gzip-compressed.
@@ -1478,12 +1894,27 @@ mod tests {
         header.set_mode(0o755);
         header.set_cksum();
         tar.append_data(&mut header, "./duckdb.exe", &b"duck"[..]).unwrap();
-        let mut gz = flate2::write::GzEncoder::new(File::create(dir.join("duckdb-win.tar.gz")).unwrap(), flate2::Compression::default());
+        let mut gz = flate2::write::GzEncoder::new(
+            File::create(dir.join("duckdb-win.tar.gz")).unwrap(),
+            flate2::Compression::default(),
+        );
         gz.write_all(&tar.into_inner().unwrap()).unwrap();
         gz.finish().unwrap();
-        unpack_tarball(&dir.join("duckdb-win.tar.gz"), &[("duckdb.exe", "duckdb.exe")], &dir.join("duckdb")).unwrap();
+        unpack_tarball(
+            &dir.join("duckdb-win.tar.gz"),
+            &[("duckdb.exe", "duckdb.exe")],
+            &dir.join("duckdb"),
+        )
+        .unwrap();
         assert_eq!(fs::read(dir.join("duckdb").join("duckdb.exe")).unwrap(), b"duck");
-        assert!(unpack_tarball(&dir.join("duckdb-win.tar.gz"), &[("other.exe", "y.exe")], &dir.join("y")).is_err());
+        assert!(
+            unpack_tarball(
+                &dir.join("duckdb-win.tar.gz"),
+                &[("other.exe", "y.exe")],
+                &dir.join("y")
+            )
+            .is_err()
+        );
         fs::remove_dir_all(&dir).unwrap();
     }
 

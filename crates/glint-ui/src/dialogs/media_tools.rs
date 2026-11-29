@@ -931,7 +931,7 @@ mod tests {
     use super::*;
     use crate::testing;
     use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
-    use gpui_kit::{point, TestAppContext, VisualTestContext};
+    use gpui_kit::{TestAppContext, VisualTestContext, point};
     use std::sync::Mutex;
     use std::time::Duration;
 
@@ -1120,8 +1120,8 @@ mod tests {
 
     #[test]
     fn the_icons_this_file_draws_are_embedded() {
-        use gpui_kit::assets::AllAssets;
         use gpui_kit::AssetSource as _;
+        use gpui_kit::assets::AllAssets;
         for name in [
             IconName::Scissors,
             IconName::Play,

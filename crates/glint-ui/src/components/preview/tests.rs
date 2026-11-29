@@ -4,7 +4,7 @@
 //! folder.
 
 use super::choose::{Body, View};
-use super::frame::{chosen, EntryView};
+use super::frame::{EntryView, chosen};
 use super::notebook::NotebookView;
 use super::pane::{PreviewPane, Shown};
 use super::picture::{Backdrop, PictureView};
@@ -12,7 +12,7 @@ use super::probe::{Probed, TextProbe};
 use super::program::ProgramPreview;
 use super::quick_look;
 use super::sheet::SheetPreview;
-use super::shell::{self, ShellHost, State, PANE, QUICK_LOOK};
+use super::shell::{self, PANE, QUICK_LOOK, ShellHost, State};
 use super::small::SmallPreview;
 use super::sources::{self, ArchiveFacts, Counts, Media, Native, Probe, Sources};
 use super::sqlite::{SqliteEvent, SqlitePreview};
@@ -20,12 +20,12 @@ use crate::components::file_grid::thumbnail::{self, NoThumbs};
 use crate::components::git::model::{Fut, Source as GitSource, View as GitView};
 use crate::components::git::{self, ChangesView};
 use crate::dialogs::data_tools::{ProfileView, QueryView};
-use crate::explorer::fake::{file, folder, FakeDisk};
+use crate::explorer::fake::{FakeDisk, file, folder};
 use crate::explorer::{self, CompressFormat, Explorer, Measured, NavOptions};
 use crate::kit::prelude::*;
 use crate::platform::preview_host::{Event, PreviewError};
 use crate::testing;
-use glint_model::entries::{attr, FileEntry, GitMark};
+use glint_model::entries::{FileEntry, GitMark, attr};
 use glint_model::groups::GitMarks;
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
 use gpui_kit::{BackgroundExecutor, Entity, TestAppContext, VisualTestContext};
@@ -766,10 +766,11 @@ fn a_workbook_shows_a_table_or_windows_previewer(cx: &mut TestAppContext) {
     // Previewer is the second button: Windows' own, over the icon.
     env.click(("preview-view", 1usize));
     assert_eq!(env.body(), Some(Body::Shell(super::choose::Fallback::Icon)));
-    assert!(env
-        .fake
-        .logged()
-        .contains(&format!("show {PANE} {}", env.path("sheet.xlsx"))));
+    assert!(
+        env.fake
+            .logged()
+            .contains(&format!("show {PANE} {}", env.path("sheet.xlsx")))
+    );
     // Parquet has no Previewer.
     env.select("rows.parquet");
     assert_eq!(
@@ -1158,10 +1159,11 @@ fn an_e_book_is_left_to_windows_previewer(cx: &mut TestAppContext) {
     // Glint has no book reader: Windows' previewer is asked, over the file's icon.
     env.select("book.mobi");
     assert_eq!(env.body(), Some(Body::Shell(super::choose::Fallback::Icon)));
-    assert!(env
-        .fake
-        .logged()
-        .contains(&format!("show {PANE} {}", env.path("book.mobi"))));
+    assert!(
+        env.fake
+            .logged()
+            .contains(&format!("show {PANE} {}", env.path("book.mobi")))
+    );
 }
 
 // ---- Pictures -----------------------------------------------------------------------------------------------
@@ -1681,8 +1683,8 @@ fn a_file_in_an_archive_that_asks_for_a_password_shows_the_password_box(cx: &mut
 
 #[test]
 fn every_icon_the_preview_draws_is_embedded() {
-    use gpui_kit::assets::AllAssets;
     use gpui_kit::AssetSource as _;
+    use gpui_kit::assets::AllAssets;
     // A missing icon draws nothing and says nothing, so each one this module uses is checked here.
     for name in [
         IconName::Cloud,

@@ -7,8 +7,8 @@ use super::find_types::{FindOptions, Found, SearchIndex};
 use super::ops_types::*;
 use super::source::{Access, CompressRequest, Effect, Fut, Resolved, Source};
 use super::types::*;
-use glint_model::entries::{attr, sort_entries, with_details, FileEntry, InArchive, RawEntry, Sort, SortKey};
-use glint_model::paths::{parent_path, same_path, RECYCLE_BIN};
+use glint_model::entries::{FileEntry, InArchive, RawEntry, Sort, SortKey, attr, sort_entries, with_details};
+use glint_model::paths::{RECYCLE_BIN, parent_path, same_path};
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
@@ -1287,7 +1287,11 @@ impl Source for FakeDisk {
             for source in sources {
                 let name = glint_model::paths::base_name(&source).to_string();
                 match make_numbered(&mut state, &dest, &name, false) {
-                    Ok(path) => report.made.push(glint_core::links::Made { path, target: source, kind }),
+                    Ok(path) => report.made.push(glint_core::links::Made {
+                        path,
+                        target: source,
+                        kind,
+                    }),
                     Err(why) => report.failed.push((source, why)),
                 }
             }
@@ -1902,7 +1906,11 @@ fn walk(state: &State, call: &FindCall) -> Vec<Found> {
                 .iter()
                 .any(|name| entry.name.eq_ignore_ascii_case(name));
             let veiled = entry.attrs & attr::HIDDEN != 0 && !call.options.hidden;
-            if !skipped && !veiled && !(files_only && entry.dir) && terms.iter().all(|term| entry.lower.contains(term.as_str())) {
+            if !skipped
+                && !veiled
+                && !(files_only && entry.dir)
+                && terms.iter().all(|term| entry.lower.contains(term.as_str()))
+            {
                 found.push(entry.clone());
             }
         }

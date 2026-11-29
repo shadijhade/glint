@@ -14,8 +14,16 @@ pub fn read(path: &str) -> Option<Marks> {
     }
     let found = listing(path)?;
     let tags = if found[0] { crate::tags::read(path) } else { Vec::new() };
-    let label = if found[1] { read_stream(path, STREAM_LABEL, LABEL_CAP).and_then(|b| label_of(&b)) } else { None };
-    let comment = if found[2] { read_stream(path, STREAM_COMMENT, COMMENT_CAP).and_then(|b| comment_of(&b)) } else { None };
+    let label = if found[1] {
+        read_stream(path, STREAM_LABEL, LABEL_CAP).and_then(|b| label_of(&b))
+    } else {
+        None
+    };
+    let comment = if found[2] {
+        read_stream(path, STREAM_COMMENT, COMMENT_CAP).and_then(|b| comment_of(&b))
+    } else {
+        None
+    };
     let marks = Marks { label, tags, comment };
     (!marks.is_empty()).then_some(marks)
 }
@@ -28,8 +36,17 @@ pub fn write(path: &str, marks: &Marks) -> Result<(), String> {
     if marks.label.as_ref().is_some_and(|l| l.len() > LABEL_CAP) {
         return Err("A label's name can be 256 bytes at most".into());
     }
-    let tags: Vec<String> = marks.tags.iter().map(|t| t.replace(['\r', '\n'], " ").trim().to_string()).filter(|t| !t.is_empty()).collect();
-    let tags_text = if tags.is_empty() { None } else { Some(format!("{}\n", tags.join("\n"))) };
+    let tags: Vec<String> = marks
+        .tags
+        .iter()
+        .map(|t| t.replace(['\r', '\n'], " ").trim().to_string())
+        .filter(|t| !t.is_empty())
+        .collect();
+    let tags_text = if tags.is_empty() {
+        None
+    } else {
+        Some(format!("{}\n", tags.join("\n")))
+    };
     if tags_text.as_ref().is_some_and(|t| t.len() > TAGS_CAP) {
         return Err("These are more tags than a file can hold (4 KB)".into());
     }
@@ -40,8 +57,18 @@ pub fn write(path: &str, marks: &Marks) -> Result<(), String> {
         return Err("A drive itself can't be marked".into());
     }
     // What is written always reads back: a label is one line, a comment has plain line ends.
-    let label_text = marks.label.as_ref().map(|l| l.replace(['\r', '\n'], " ").trim().to_string()).filter(|l| !l.is_empty()).map(|l| format!("{l}\n"));
-    let comment_text = marks.comment.as_ref().map(|c| c.replace("\r\n", "\n").trim_end().to_string()).filter(|c| !c.trim().is_empty()).map(|c| format!("{c}\n"));
+    let label_text = marks
+        .label
+        .as_ref()
+        .map(|l| l.replace(['\r', '\n'], " ").trim().to_string())
+        .filter(|l| !l.is_empty())
+        .map(|l| format!("{l}\n"));
+    let comment_text = marks
+        .comment
+        .as_ref()
+        .map(|c| c.replace("\r\n", "\n").trim_end().to_string())
+        .filter(|c| !c.trim().is_empty())
+        .map(|c| format!("{c}\n"));
 
     let now = read(path).unwrap_or_default();
     let now_tags: Vec<String> = now.tags.clone();
@@ -136,7 +163,11 @@ fn comment_of(bytes: &[u8]) -> Option<String> {
 fn read_stream(path: &str, stream: &str, cap: usize) -> Option<Vec<u8>> {
     use std::io::Read;
     let mut bytes = Vec::new();
-    std::fs::File::open(stream_of(path, stream)).ok()?.take(cap as u64).read_to_end(&mut bytes).ok()?;
+    std::fs::File::open(stream_of(path, stream))
+        .ok()?
+        .take(cap as u64)
+        .read_to_end(&mut bytes)
+        .ok()?;
     Some(bytes)
 }
 
@@ -146,9 +177,15 @@ fn listing(path: &str) -> Option<[bool; 3]> {
     use std::os::windows::fs::OpenOptionsExt;
     use std::os::windows::io::AsRawHandle;
     use windows::Win32::Foundation::{ERROR_MORE_DATA, HANDLE};
-    use windows::Win32::Storage::FileSystem::{FileStreamInfo, GetFileInformationByHandleEx, FILE_FLAG_BACKUP_SEMANTICS};
+    use windows::Win32::Storage::FileSystem::{
+        FILE_FLAG_BACKUP_SEMANTICS, FileStreamInfo, GetFileInformationByHandleEx,
+    };
     const FILE_READ_ATTRIBUTES: u32 = 0x80;
-    let file = std::fs::OpenOptions::new().access_mode(FILE_READ_ATTRIBUTES).custom_flags(FILE_FLAG_BACKUP_SEMANTICS.0).open(path).ok()?;
+    let file = std::fs::OpenOptions::new()
+        .access_mode(FILE_READ_ATTRIBUTES)
+        .custom_flags(FILE_FLAG_BACKUP_SEMANTICS.0)
+        .open(path)
+        .ok()?;
     // 4 KB stack buffer (8-byte aligned as FileStreamInfo requires) handles 99.9%+ of files without heap allocation.
     let mut stack = [0u64; 512];
     let got = unsafe {
@@ -172,7 +209,14 @@ fn listing(path: &str) -> Option<[bool; 3]> {
         // A Vec<u64> keeps the buffer aligned to 8 bytes, as the API wants.
         let mut buf = vec![0u64; size / 8];
         // SAFETY: the buffer is `size` bytes long and the handle is open for the call.
-        let got = unsafe { GetFileInformationByHandleEx(HANDLE(file.as_raw_handle()), FileStreamInfo, buf.as_mut_ptr().cast(), size as u32) };
+        let got = unsafe {
+            GetFileInformationByHandleEx(
+                HANDLE(file.as_raw_handle()),
+                FileStreamInfo,
+                buf.as_mut_ptr().cast(),
+                size as u32,
+            )
+        };
         match got {
             Ok(()) => {
                 // SAFETY: the same buffer seen as bytes: u64 has no padding and u8 no alignment.
@@ -193,17 +237,25 @@ fn names_stream(raw: &[u8], stream: &str) -> bool {
     let wanted = [":", stream, ":$DATA"].into_iter().flat_map(str::bytes);
     rest.is_empty()
         && units.len() == stream.len() + 7
-        && units.iter().zip(wanted).all(|(unit, b)| u16::from_le_bytes(*unit) < 0x80 && (u16::from_le_bytes(*unit) as u8).eq_ignore_ascii_case(&b))
+        && units.iter().zip(wanted).all(|(unit, b)| {
+            u16::from_le_bytes(*unit) < 0x80 && (u16::from_le_bytes(*unit) as u8).eq_ignore_ascii_case(&b)
+        })
 }
 
 /// Walks `FILE_STREAM_INFO` entries: next offset (u32), name length in bytes (u32), two sizes (i64 each), the name.
 #[cfg(windows)]
 fn walk(bytes: &[u8]) -> [bool; 3] {
-    let u32_at = |at: usize| bytes.get(at..at.checked_add(4)?).map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]) as usize);
+    let u32_at = |at: usize| {
+        bytes
+            .get(at..at.checked_add(4)?)
+            .map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]) as usize)
+    };
     let mut found = [false; 3];
     let mut off = 0usize;
     while let (Some(next), Some(len)) = (u32_at(off), u32_at(off + 4)) {
-        let Some(raw) = off.checked_add(24).and_then(|s| bytes.get(s..s.checked_add(len)?)) else { break };
+        let Some(raw) = off.checked_add(24).and_then(|s| bytes.get(s..s.checked_add(len)?)) else {
+            break;
+        };
         // Compared as the UTF-16 it is: every file has its unnamed `::$DATA`, and rows are read by the screenful.
         for (i, stream) in [STREAM_TAGS, STREAM_LABEL, STREAM_COMMENT].into_iter().enumerate() {
             if names_stream(raw, stream) {
@@ -252,7 +304,11 @@ mod tests {
 
     /// A fresh folder, or None when the temp drive keeps no streams (the test then skips).
     fn scratch() -> Option<Scratch> {
-        let dir = std::env::temp_dir().join(format!("glint-streams-{}-{}", std::process::id(), COUNTER.fetch_add(1, Ordering::SeqCst)));
+        let dir = std::env::temp_dir().join(format!(
+            "glint-streams-{}-{}",
+            std::process::id(),
+            COUNTER.fetch_add(1, Ordering::SeqCst)
+        ));
         fs::create_dir_all(&dir).ok()?;
         let s = Scratch(dir);
         caps::has_streams(&s.0.to_string_lossy()).then_some(s)
@@ -265,7 +321,11 @@ mod tests {
     }
 
     fn all() -> Marks {
-        Marks { label: Some("Important".into()), tags: vec!["Work".into(), "Red".into()], comment: Some("mode 4\nLACP rate fast".into()) }
+        Marks {
+            label: Some("Important".into()),
+            tags: vec!["Work".into(), "Red".into()],
+            comment: Some("mode 4\nLACP rate fast".into()),
+        }
     }
 
     fn stream(path: &str, name: &str) -> std::io::Result<String> {
@@ -280,7 +340,11 @@ mod tests {
         std::thread::sleep(std::time::Duration::from_millis(20));
         write(&path, &all()).unwrap();
         assert_eq!(read(&path), Some(all()));
-        assert_eq!(fs::metadata(&path).unwrap().modified().unwrap(), before, "Date modified stays");
+        assert_eq!(
+            fs::metadata(&path).unwrap().modified().unwrap(),
+            before,
+            "Date modified stays"
+        );
         assert_eq!(fs::read(&path).unwrap(), b"contents");
         assert_eq!(stream(&path, "glint.tags").unwrap(), "Work\nRed\n");
         assert_eq!(stream(&path, "glint.label").unwrap(), "Important\n");
@@ -317,7 +381,10 @@ mod tests {
         perms.set_readonly(true);
         fs::set_permissions(&path, perms).unwrap();
         assert!(write(&path, &all()).is_ok());
-        let other = Marks { label: Some("Pending".into()), ..all() };
+        let other = Marks {
+            label: Some("Pending".into()),
+            ..all()
+        };
         assert!(write(&path, &other).is_err());
     }
 
@@ -327,7 +394,14 @@ mod tests {
         let path = make(&s, "a.txt");
         write(&path, &all()).unwrap();
         let before = fs::read(format!("{path}:glint.comment")).unwrap();
-        write(&path, &Marks { label: Some("Pending".into()), ..all() }).unwrap();
+        write(
+            &path,
+            &Marks {
+                label: Some("Pending".into()),
+                ..all()
+            },
+        )
+        .unwrap();
         assert_eq!(fs::read(format!("{path}:glint.comment")).unwrap(), before);
         assert_eq!(read(&path).unwrap().label.as_deref(), Some("Pending"));
     }
@@ -358,7 +432,14 @@ mod tests {
     fn tags_are_0_16s_both_ways() {
         let Some(s) = scratch() else { return };
         let path = make(&s, "a.txt");
-        write(&path, &Marks { tags: vec!["a".into(), "b".into()], ..Marks::default() }).unwrap();
+        write(
+            &path,
+            &Marks {
+                tags: vec!["a".into(), "b".into()],
+                ..Marks::default()
+            },
+        )
+        .unwrap();
         assert_eq!(crate::tags::read(&path), ["a", "b"]);
         fs::write(format!("{path}:glint.tags"), "x\ny\n").unwrap();
         assert_eq!(read(&path).unwrap().tags, ["x", "y"]);
@@ -368,12 +449,33 @@ mod tests {
     fn too_much_is_refused_with_words_and_nothing_is_written() {
         let Some(s) = scratch() else { return };
         let path = make(&s, "a.txt");
-        let e = write(&path, &Marks { comment: Some("x".repeat(COMMENT_CAP + 1)), ..Marks::default() }).unwrap_err();
+        let e = write(
+            &path,
+            &Marks {
+                comment: Some("x".repeat(COMMENT_CAP + 1)),
+                ..Marks::default()
+            },
+        )
+        .unwrap_err();
         assert!(e.contains("64 KB"), "{e}");
         assert!(fs::File::open(format!("{path}:glint.comment")).is_err());
-        let e = write(&path, &Marks { label: Some("x".repeat(LABEL_CAP + 1)), ..Marks::default() }).unwrap_err();
+        let e = write(
+            &path,
+            &Marks {
+                label: Some("x".repeat(LABEL_CAP + 1)),
+                ..Marks::default()
+            },
+        )
+        .unwrap_err();
         assert!(e.contains("256 bytes"), "{e}");
-        let e = write(&path, &Marks { tags: vec!["t".repeat(5000)], ..Marks::default() }).unwrap_err();
+        let e = write(
+            &path,
+            &Marks {
+                tags: vec!["t".repeat(5000)],
+                ..Marks::default()
+            },
+        )
+        .unwrap_err();
         assert!(e.contains("4 KB"), "{e}");
     }
 

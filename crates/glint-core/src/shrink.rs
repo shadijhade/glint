@@ -12,13 +12,13 @@
 
 use crate::actions::{self, Job, Output, Progress, Report};
 use crate::fsx::blocking;
+use crate::host::Window;
+use crate::host::ipc::Channel;
 use std::fs::{self, File};
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
-use crate::host::ipc::Channel;
-use crate::host::Window;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 static STOP: AtomicBool = AtomicBool::new(false);
 
@@ -41,7 +41,8 @@ pub enum Kind {
 pub fn kind_of(path: &Path) -> Option<Kind> {
     let ext = path.extension()?.to_string_lossy().to_ascii_lowercase();
     Some(match ext.as_str() {
-        "mp4" | "m4v" | "mov" | "mkv" | "webm" | "avi" | "wmv" | "flv" | "mts" | "m2ts" | "ts" | "3gp" | "mpg" | "mpeg" => Kind::Video,
+        "mp4" | "m4v" | "mov" | "mkv" | "webm" | "avi" | "wmv" | "flv" | "mts" | "m2ts" | "ts" | "3gp" | "mpg"
+        | "mpeg" => Kind::Video,
         "jpg" | "jpeg" | "jpe" | "jfif" => Kind::Jpeg,
         "bmp" => Kind::Bmp,
         "png" => Kind::Png,
@@ -90,7 +91,11 @@ fn engines() -> Result<Engines, String> {
         Ok(String::from_utf8_lossy(&done.stdout).into_owned())
     };
     let encoders = list("-encoders")?;
-    let found = Engines { h264: listed(&encoders, "libx264"), hevc: listed(&encoders, "libx265"), av1: listed(&encoders, "libsvtav1") };
+    let found = Engines {
+        h264: listed(&encoders, "libx264"),
+        hevc: listed(&encoders, "libx265"),
+        av1: listed(&encoders, "libsvtav1"),
+    };
     *ENGINES.lock().unwrap_or_else(|e| e.into_inner()) = Some(found.clone());
     Ok(found)
 }
@@ -102,16 +107,35 @@ fn listed(list: &str, name: &str) -> bool {
 
 /// Makes `files` smaller as `choices` say, one video at a time (it keeps the processor busy on its own),
 /// else three files at once; files of other kinds are left out.
-pub async fn shrink_run(window: Window, files: Vec<String>, choices: ShrinkChoices, output: Output, on_progress: Channel<Progress>) -> Result<Report, String> {
+pub async fn shrink_run(
+    window: Window,
+    files: Vec<String>,
+    choices: ShrinkChoices,
+    output: Output,
+    on_progress: Channel<Progress>,
+) -> Result<Report, String> {
     let owner = crate::shell::owner(&window);
     STOP.store(false, Ordering::SeqCst);
     blocking(move || {
-        let jobs: Vec<Job> = files.iter().filter(|f| kind_of(Path::new(f)).is_some()).map(Job::one).collect();
+        let jobs: Vec<Job> = files
+            .iter()
+            .filter(|f| kind_of(Path::new(f)).is_some())
+            .map(Job::one)
+            .collect();
         if jobs.is_empty() {
             return Err("Nothing chosen is a kind of file Make smaller works on".into());
         }
         let videos = jobs.iter().any(|j| kind_of(&j.inputs[0]) == Some(Kind::Video));
-        actions::run(owner, "shrink", &jobs, &output, if videos { 1 } else { 3 }, &STOP, &|p| drop(on_progress.send(p)), |job, part, work| make(&choices, &job.inputs[0], part, work).map(|f| vec![f]))
+        actions::run(
+            owner,
+            "shrink",
+            &jobs,
+            &output,
+            if videos { 1 } else { 3 },
+            &STOP,
+            &|p| drop(on_progress.send(p)),
+            |job, part, work| make(&choices, &job.inputs[0], part, work).map(|f| vec![f]),
+        )
     })
     .await
 }
@@ -148,20 +172,28 @@ fn size(path: &Path) -> u64 {
 /// Gives `made` the date modified `original` has.
 fn keep_date(original: &Path, made: &Path) {
     if let Ok(modified) = fs::metadata(original).and_then(|m| m.modified())
-        && let Ok(file) = File::options().write(true).open(made) {
-            let _ = file.set_modified(modified);
-        }
+        && let Ok(file) = File::options().write(true).open(made)
+    {
+        let _ = file.set_modified(modified);
+    }
 }
 
 /// A picture through rimage's `codec` (with its options), into `work`, its date modified kept.
 fn rimage(file: &Path, codec: &[&str], ext: &str, work: &Path) -> Result<PathBuf, String> {
     let mut command = crate::tools::command("rimage")?;
-    command.args(codec).args(["-p", "--no-progress", "-d"]).arg(work).arg("--").arg(file);
+    command
+        .args(codec)
+        .args(["-p", "--no-progress", "-d"])
+        .arg(work)
+        .arg("--")
+        .arg(file);
     actions::run_tool(command, "rimage", &STOP, |_| {})?;
     // rimage keeps every dot of the name.
     let stem = file.file_stem().ok_or("It has no name")?.to_string_lossy();
     let made = work.join(format!("{stem}.{ext}"));
-    made.is_file().then_some(made).ok_or_else(|| "rimage made nothing".to_string())
+    made.is_file()
+        .then_some(made)
+        .ok_or_else(|| "rimage made nothing".to_string())
 }
 
 /// A video's colours as ffprobe reads them: HDR's need keeping on what's made.
@@ -174,13 +206,39 @@ struct Colour {
 
 impl Colour {
     fn of(file: &Path) -> Colour {
-        let Ok(mut command) = crate::media_tools::ffprobe() else { return Colour::default() };
-        command.args(["-v", "error", "-select_streams", "V:0", "-show_entries", "stream=color_primaries,color_transfer,color_space", "-of", "json", "--"]).arg(file);
-        let Ok(done) = command.output() else { return Colour::default() };
+        let Ok(mut command) = crate::media_tools::ffprobe() else {
+            return Colour::default();
+        };
+        command
+            .args([
+                "-v",
+                "error",
+                "-select_streams",
+                "V:0",
+                "-show_entries",
+                "stream=color_primaries,color_transfer,color_space",
+                "-of",
+                "json",
+                "--",
+            ])
+            .arg(file);
+        let Ok(done) = command.output() else {
+            return Colour::default();
+        };
         let value: serde_json::Value = serde_json::from_slice(&done.stdout).unwrap_or_default();
         let stream = &value["streams"][0];
-        let text = |key: &str| stream[key].as_str().filter(|v| !v.is_empty() && *v != "unknown").unwrap_or_default().to_string();
-        Colour { primaries: text("color_primaries"), transfer: text("color_transfer"), space: text("color_space") }
+        let text = |key: &str| {
+            stream[key]
+                .as_str()
+                .filter(|v| !v.is_empty() && *v != "unknown")
+                .unwrap_or_default()
+                .to_string()
+        };
+        Colour {
+            primaries: text("color_primaries"),
+            transfer: text("color_transfer"),
+            space: text("color_space"),
+        }
     }
 
     /// PQ (HDR10, Dolby Vision's base) or HLG (phones' HDR).
@@ -190,7 +248,14 @@ impl Colour {
 
     /// FFmpeg's names and values for them, the ones known.
     fn pairs(&self) -> Vec<(&'static str, &str)> {
-        [("color_primaries", self.primaries.as_str()), ("color_trc", self.transfer.as_str()), ("colorspace", self.space.as_str())].into_iter().filter(|(_, v)| !v.is_empty()).collect()
+        [
+            ("color_primaries", self.primaries.as_str()),
+            ("color_trc", self.transfer.as_str()),
+            ("colorspace", self.space.as_str()),
+        ]
+        .into_iter()
+        .filter(|(_, v)| !v.is_empty())
+        .collect()
     }
 }
 
@@ -217,8 +282,22 @@ fn video(file: &Path, codec: VideoCodec, part: &(dyn Fn(f32) + Sync), work: &Pat
     if colour.hdr() && codec == VideoCodec::H264 {
         return Err("It's an HDR video, whose colours H.264 can't keep: choose HEVC or AV1".into());
     }
-    let pixels = if colour.hdr() || codec == VideoCodec::Av1 { "yuv420p10le" } else { "yuv420p" };
-    encode(file, &info, encoder, preset, pixels, &colour, crf_for(codec), part, work)
+    let pixels = if colour.hdr() || codec == VideoCodec::Av1 {
+        "yuv420p10le"
+    } else {
+        "yuv420p"
+    };
+    encode(
+        file,
+        &info,
+        encoder,
+        preset,
+        pixels,
+        &colour,
+        crf_for(codec),
+        part,
+        work,
+    )
 }
 
 /// The quality each encoder is asked for: what keeps a video looking the same (VMAF about 95 on most videos)
@@ -241,13 +320,53 @@ fn crf_text(crf: f64) -> String {
 /// The whole video at `crf`: its first video stream encoded, its sound copied (or AAC where the
 /// container can't hold it), subtitles kept where the container can; MP4, or MKV for MKV and WebM.
 #[allow(clippy::too_many_arguments)]
-fn encode(file: &Path, info: &crate::media_tools::Probe, encoder: &str, preset: &str, pixels: &str, colour: &Colour, crf: f64, part: &(dyn Fn(f32) + Sync), work: &Path) -> Result<PathBuf, String> {
-    let ext = file.extension().map(|e| e.to_string_lossy().to_ascii_lowercase()).unwrap_or_default();
+fn encode(
+    file: &Path,
+    info: &crate::media_tools::Probe,
+    encoder: &str,
+    preset: &str,
+    pixels: &str,
+    colour: &Colour,
+    crf: f64,
+    part: &(dyn Fn(f32) + Sync),
+    work: &Path,
+) -> Result<PathBuf, String> {
+    let ext = file
+        .extension()
+        .map(|e| e.to_string_lossy().to_ascii_lowercase())
+        .unwrap_or_default();
     let mkv = matches!(ext.as_str(), "mkv" | "webm");
     let out = actions::renamed(work, file, if mkv { "mkv" } else { "mp4" });
     let mut command = crate::tools::command("ffmpeg")?;
-    command.args(["-nostdin", "-hide_banner", "-loglevel", "error", "-y", "-progress", "pipe:1", "-nostats", "-i"]).arg(file);
-    command.args(["-map", "0:V:0", "-map", "0:a?", "-map_metadata", "0", "-c:v", encoder, "-crf", &crf_text(crf), "-preset", preset, "-pix_fmt", pixels]);
+    command
+        .args([
+            "-nostdin",
+            "-hide_banner",
+            "-loglevel",
+            "error",
+            "-y",
+            "-progress",
+            "pipe:1",
+            "-nostats",
+            "-i",
+        ])
+        .arg(file);
+    command.args([
+        "-map",
+        "0:V:0",
+        "-map",
+        "0:a?",
+        "-map_metadata",
+        "0",
+        "-c:v",
+        encoder,
+        "-crf",
+        &crf_text(crf),
+        "-preset",
+        preset,
+        "-pix_fmt",
+        pixels,
+    ]);
     for (name, value) in colour.pairs() {
         command.arg(format!("-{name}")).arg(value);
     }
@@ -272,10 +391,13 @@ fn encode(file: &Path, info: &crate::media_tools::Probe, encoder: &str, preset: 
     command.arg(&out);
     let seconds = info.duration;
     actions::run_tool(command, "FFmpeg", &STOP, |line| {
-        if let Some(us) = line.strip_prefix("out_time_us=").and_then(|v| v.trim().parse::<f64>().ok())
-            && seconds > 0.0 {
-                part((us / 1e6 / seconds).clamp(0.0, 1.0) as f32);
-            }
+        if let Some(us) = line
+            .strip_prefix("out_time_us=")
+            .and_then(|v| v.trim().parse::<f64>().ok())
+            && seconds > 0.0
+        {
+            part((us / 1e6 / seconds).clamp(0.0, 1.0) as f32);
+        }
     })?;
     Ok(out)
 }
@@ -284,9 +406,17 @@ fn encode(file: &Path, info: &crate::media_tools::Probe, encoder: &str, preset: 
 fn pdf(file: &Path, work: &Path) -> Result<PathBuf, String> {
     let out = actions::renamed(work, file, "pdf");
     let mut command = crate::tools::command("pdfcpu")?;
-    command.args(["-c", "disable", "--offline", "optimize", "--"]).arg(file).arg(&out);
-    actions::run_tool(command, "pdfcpu", &STOP, |_| {})
-        .map_err(|e| if e.to_ascii_lowercase().contains("password") { "It has a password: take it off first, in PDF tools".to_string() } else { e })?;
+    command
+        .args(["-c", "disable", "--offline", "optimize", "--"])
+        .arg(file)
+        .arg(&out);
+    actions::run_tool(command, "pdfcpu", &STOP, |_| {}).map_err(|e| {
+        if e.to_ascii_lowercase().contains("password") {
+            "It has a password: take it off first, in PDF tools".to_string()
+        } else {
+            e
+        }
+    })?;
     Ok(out)
 }
 
@@ -294,7 +424,8 @@ fn pdf(file: &Path, work: &Path) -> Result<PathBuf, String> {
 /// at most 3000 pixels, enough for a full slide at 220 dpi), PNGs by OxiPNG, each kept only when smaller;
 /// everything else copied as it was.
 fn office(file: &Path, quality: &str, part: &(dyn Fn(f32) + Sync), work: &Path) -> Result<PathBuf, String> {
-    let mut zip = zip::ZipArchive::new(File::open(file).map_err(|e| e.to_string())?).map_err(|_| "Glint can't open it (it may have a password)".to_string())?;
+    let mut zip = zip::ZipArchive::new(File::open(file).map_err(|e| e.to_string())?)
+        .map_err(|_| "Glint can't open it (it may have a password)".to_string())?;
     let (pictures_in, pictures_out) = (work.join("in"), work.join("out"));
     fs::create_dir_all(&pictures_in).map_err(|e| e.to_string())?;
     fs::create_dir_all(&pictures_out).map_err(|e| e.to_string())?;
@@ -302,7 +433,9 @@ fn office(file: &Path, quality: &str, part: &(dyn Fn(f32) + Sync), work: &Path) 
     let mut pictures: Vec<(usize, String, PathBuf)> = Vec::new();
     for i in 0..zip.len() {
         let mut entry = zip.by_index(i).map_err(|e| e.to_string())?;
-        let Ok(name) = entry.name().map(|n| n.into_owned()) else { continue };
+        let Ok(name) = entry.name().map(|n| n.into_owned()) else {
+            continue;
+        };
         let Some(ext) = picture_ext(&name) else { continue };
         if entry.size() < 32 * 1024 {
             continue;
@@ -316,25 +449,48 @@ fn office(file: &Path, quality: &str, part: &(dyn Fn(f32) + Sync), work: &Path) 
         return Err("It has no pictures big enough to make smaller".into());
     }
     part(0.1);
-    let jpegs: Vec<&PathBuf> = pictures.iter().map(|(_, _, p)| p).filter(|p| p.extension().is_some_and(|e| e != "png")).collect();
-    let pngs: Vec<&PathBuf> = pictures.iter().map(|(_, _, p)| p).filter(|p| p.extension().is_some_and(|e| e == "png")).collect();
+    let jpegs: Vec<&PathBuf> = pictures
+        .iter()
+        .map(|(_, _, p)| p)
+        .filter(|p| p.extension().is_some_and(|e| e != "png"))
+        .collect();
+    let pngs: Vec<&PathBuf> = pictures
+        .iter()
+        .map(|(_, _, p)| p)
+        .filter(|p| p.extension().is_some_and(|e| e == "png"))
+        .collect();
     let jpeg_codec = ["mozjpeg", "-q", quality, "--resize", "3000l", "--reduce-only"];
     for (codec, list) in [(&jpeg_codec[..], jpegs), (&["oxipng"][..], pngs)] {
         for batch in list.chunks(64) {
             let mut command = crate::tools::command("rimage")?;
-            command.args(codec).args(["--no-progress", "-d"]).arg(&pictures_out).arg("--").args(batch);
+            command
+                .args(codec)
+                .args(["--no-progress", "-d"])
+                .arg(&pictures_out)
+                .arg("--")
+                .args(batch);
             actions::run_tool(command, "rimage", &STOP, |_| {})?;
         }
     }
     part(0.85);
-    let ext = file.extension().map(|e| e.to_string_lossy().into_owned()).unwrap_or_default();
+    let ext = file
+        .extension()
+        .map(|e| e.to_string_lossy().into_owned())
+        .unwrap_or_default();
     let made = actions::renamed(work, file, &ext);
     let mut writer = zip::ZipWriter::new(File::create(&made).map_err(|e| e.to_string())?);
     let stored = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
     for i in 0..zip.len() {
         if let Some((_, name, original)) = pictures.iter().find(|(j, ..)| *j == i) {
-            let stem = original.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
-            let smaller = ["jpg", "png"].iter().map(|e| pictures_out.join(format!("{stem}.{e}"))).find(|p| p.is_file()).filter(|p| size(p) < size(original));
+            let stem = original
+                .file_stem()
+                .map(|s| s.to_string_lossy().into_owned())
+                .unwrap_or_default();
+            let smaller = ["jpg", "png"]
+                .iter()
+                .map(|e| pictures_out.join(format!("{stem}.{e}")))
+                .find(|p| p.is_file())
+                .filter(|p| size(p) < size(original));
             if let Some(smaller) = smaller {
                 let bytes = fs::read(&smaller).map_err(|e| e.to_string())?;
                 writer.start_file(name.as_str(), stored).map_err(|e| e.to_string())?;
@@ -378,7 +534,8 @@ mod tests {
 
     #[test]
     fn reads_ffmpegs_lists() {
-        let encoders = " V....D libx264              libx264 H.264 / AVC\n V....D libx265              libx265 H.265 / HEVC\n";
+        let encoders =
+            " V....D libx264              libx264 H.264 / AVC\n V....D libx265              libx265 H.265 / HEVC\n";
         assert!(listed(encoders, "libx264") && listed(encoders, "libx265") && !listed(encoders, "libsvtav1"));
     }
 
@@ -391,10 +548,27 @@ mod tests {
 
     #[test]
     fn keeps_hdr_colours() {
-        let hlg = Colour { primaries: "bt2020".into(), transfer: "arib-std-b67".into(), space: "bt2020nc".into() };
+        let hlg = Colour {
+            primaries: "bt2020".into(),
+            transfer: "arib-std-b67".into(),
+            space: "bt2020nc".into(),
+        };
         assert!(hlg.hdr());
-        assert_eq!(hlg.pairs(), [("color_primaries", "bt2020"), ("color_trc", "arib-std-b67"), ("colorspace", "bt2020nc")]);
-        assert!(!Colour { transfer: "bt709".into(), ..Colour::default() }.hdr());
+        assert_eq!(
+            hlg.pairs(),
+            [
+                ("color_primaries", "bt2020"),
+                ("color_trc", "arib-std-b67"),
+                ("colorspace", "bt2020nc")
+            ]
+        );
+        assert!(
+            !Colour {
+                transfer: "bt709".into(),
+                ..Colour::default()
+            }
+            .hdr()
+        );
         assert!(Colour::default().pairs().is_empty());
     }
 
@@ -406,19 +580,43 @@ mod tests {
         crate::tools::set_dir(PathBuf::from(std::env::var("TOOLS_DIR").expect("TOOLS_DIR")));
         let samples = PathBuf::from(std::env::var("SAMPLES").expect("SAMPLES"));
         let ways = [
-            ShrinkChoices { video: VideoCodec::H264, quality: 80 },
-            ShrinkChoices { video: VideoCodec::Hevc, quality: 70 },
+            ShrinkChoices {
+                video: VideoCodec::H264,
+                quality: 80,
+            },
+            ShrinkChoices {
+                video: VideoCodec::Hevc,
+                quality: 70,
+            },
         ];
         let mut failed = Vec::new();
         for (n, choices) in ways.iter().enumerate() {
-            for file in fs::read_dir(&samples).unwrap().flatten().map(|e| e.path()).filter(|p| p.is_file() && kind_of(p).is_some()) {
-                let work = std::env::temp_dir().join(format!("glint-shrink-{}-{n}", std::process::id())).join(file.file_name().unwrap());
+            for file in fs::read_dir(&samples)
+                .unwrap()
+                .flatten()
+                .map(|e| e.path())
+                .filter(|p| p.is_file() && kind_of(p).is_some())
+            {
+                let work = std::env::temp_dir()
+                    .join(format!("glint-shrink-{}-{n}", std::process::id()))
+                    .join(file.file_name().unwrap());
                 fs::create_dir_all(&work).unwrap();
                 let started = std::time::Instant::now();
                 match make(choices, &file, &|_| {}, &work) {
                     Ok(made) => {
-                        println!("{n} {}: {} → {} ({}) in {:.1} s", file.display(), size(&file), size(&made), made.extension().unwrap().to_string_lossy(), started.elapsed().as_secs_f32());
-                        assert_eq!(fs::metadata(&made).unwrap().modified().unwrap(), fs::metadata(&file).unwrap().modified().unwrap(), "date kept");
+                        println!(
+                            "{n} {}: {} → {} ({}) in {:.1} s",
+                            file.display(),
+                            size(&file),
+                            size(&made),
+                            made.extension().unwrap().to_string_lossy(),
+                            started.elapsed().as_secs_f32()
+                        );
+                        assert_eq!(
+                            fs::metadata(&made).unwrap().modified().unwrap(),
+                            fs::metadata(&file).unwrap().modified().unwrap(),
+                            "date kept"
+                        );
                     }
                     // Already about as small as it gets is an answer.
                     Err(why) if why == already() => println!("{n} {}: {why}", file.display()),

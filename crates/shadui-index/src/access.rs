@@ -9,20 +9,21 @@ use crate::win::{self, os_error, wide};
 use std::fmt;
 use std::io;
 use std::path::PathBuf;
-use windows::core::{PCWSTR, PWSTR};
-use windows::Win32::Foundation::{LocalFree, ERROR_ACCESS_DENIED, ERROR_SUCCESS, HLOCAL, WIN32_ERROR};
+use windows::Win32::Foundation::{ERROR_ACCESS_DENIED, ERROR_SUCCESS, HLOCAL, LocalFree, WIN32_ERROR};
 use windows::Win32::Security::Authorization::{
-    ConvertStringSidToSidW, GetNamedSecurityInfoW, SetEntriesInAclW, SetNamedSecurityInfoW, EXPLICIT_ACCESS_W, GRANT_ACCESS,
-    NO_MULTIPLE_TRUSTEE, SE_FILE_OBJECT, TRUSTEE_IS_SID, TRUSTEE_IS_USER, TRUSTEE_W,
+    ConvertStringSidToSidW, EXPLICIT_ACCESS_W, GRANT_ACCESS, GetNamedSecurityInfoW, NO_MULTIPLE_TRUSTEE,
+    SE_FILE_OBJECT, SetEntriesInAclW, SetNamedSecurityInfoW, TRUSTEE_IS_SID, TRUSTEE_IS_USER, TRUSTEE_W,
 };
 use windows::Win32::Security::{
-    GetSecurityDescriptorControl, ACL, DACL_SECURITY_INFORMATION, PROTECTED_DACL_SECURITY_INFORMATION, PSECURITY_DESCRIPTOR, PSID,
-    SE_DACL_PROTECTED, SUB_CONTAINERS_AND_OBJECTS_INHERIT, UNPROTECTED_DACL_SECURITY_INFORMATION,
+    ACL, DACL_SECURITY_INFORMATION, GetSecurityDescriptorControl, PROTECTED_DACL_SECURITY_INFORMATION,
+    PSECURITY_DESCRIPTOR, PSID, SE_DACL_PROTECTED, SUB_CONTAINERS_AND_OBJECTS_INHERIT,
+    UNPROTECTED_DACL_SECURITY_INFORMATION,
 };
 use windows::Win32::Storage::FileSystem::{
-    GetDriveTypeW, GetFileAttributesW, FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_REPARSE_POINT, FILE_GENERIC_EXECUTE, FILE_GENERIC_READ,
-    INVALID_FILE_ATTRIBUTES,
+    FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_REPARSE_POINT, FILE_GENERIC_EXECUTE, FILE_GENERIC_READ, GetDriveTypeW,
+    GetFileAttributesW, INVALID_FILE_ATTRIBUTES,
 };
+use windows::core::{PCWSTR, PWSTR};
 
 /// "Read & execute" on a folder's Security tab: open it and its subfolders, read and run its files.
 const READ_AND_EXECUTE: u32 = FILE_GENERIC_READ.0 | FILE_GENERIC_EXECUTE.0;
@@ -116,7 +117,10 @@ fn local_folder(path: &str) -> Result<(), Failure> {
 /// else its permissions say (whether it inherits its parent's too, and every other entry).
 pub fn grant(path: &str, sid: &str) -> Result<(), Failure> {
     if !win::is_sid(sid) {
-        return Err(Failure::Other(io::Error::new(io::ErrorKind::InvalidInput, "not a user's SID")));
+        return Err(Failure::Other(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "not a user's SID",
+        )));
     }
     local_folder(path)?;
     let name = wide(path);
@@ -127,12 +131,25 @@ pub fn grant(path: &str, sid: &str) -> Result<(), Failure> {
 
         let mut dacl: *mut ACL = std::ptr::null_mut();
         let mut sd = PSECURITY_DESCRIPTOR::default();
-        win32(GetNamedSecurityInfoW(PCWSTR(name.as_ptr()), SE_FILE_OBJECT, DACL_SECURITY_INFORMATION, None, None, Some(&mut dacl), None, &mut sd))?;
+        win32(GetNamedSecurityInfoW(
+            PCWSTR(name.as_ptr()),
+            SE_FILE_OBJECT,
+            DACL_SECURITY_INFORMATION,
+            None,
+            None,
+            Some(&mut dacl),
+            None,
+            &mut sd,
+        ))?;
         let _sd = Local(sd.0);
         let (mut control, mut revision) = (0u16, 0u32);
         GetSecurityDescriptorControl(sd, &mut control, &mut revision).map_err(|e| Failure::Other(os_error(e)))?;
         // Set as it was: a folder that doesn't inherit its parent's permissions mustn't start to.
-        let inheritance = if control & SE_DACL_PROTECTED.0 != 0 { PROTECTED_DACL_SECURITY_INFORMATION } else { UNPROTECTED_DACL_SECURITY_INFORMATION };
+        let inheritance = if control & SE_DACL_PROTECTED.0 != 0 {
+            PROTECTED_DACL_SECURITY_INFORMATION
+        } else {
+            UNPROTECTED_DACL_SECURITY_INFORMATION
+        };
 
         let access = EXPLICIT_ACCESS_W {
             grfAccessPermissions: READ_AND_EXECUTE,
@@ -150,7 +167,15 @@ pub fn grant(path: &str, sid: &str) -> Result<(), Failure> {
         win32(SetEntriesInAclW(Some(&[access]), Some(dacl), &mut granted))?;
         let _granted = Local(granted.cast());
         // Windows passes the new entry on to everything inside that inherits its folder's permissions.
-        win32(SetNamedSecurityInfoW(PCWSTR(name.as_ptr()), SE_FILE_OBJECT, DACL_SECURITY_INFORMATION | inheritance, None, None, Some(granted), None))
+        win32(SetNamedSecurityInfoW(
+            PCWSTR(name.as_ptr()),
+            SE_FILE_OBJECT,
+            DACL_SECURITY_INFORMATION | inheritance,
+            None,
+            None,
+            Some(granted),
+            None,
+        ))
     }
 }
 
@@ -177,7 +202,11 @@ pub(crate) fn quote(arg: &str) -> String {
 /// Gets the user running the app into the folder: as themselves when they may change its
 /// permissions, else elevated with the `bundled` executable (Windows asks for administrator approval
 /// over `owner`).
-pub fn request(bundled: impl FnOnce() -> Result<PathBuf, String>, path: &str, owner: Option<isize>) -> Result<(), Failure> {
+pub fn request(
+    bundled: impl FnOnce() -> Result<PathBuf, String>,
+    path: &str,
+    owner: Option<isize>,
+) -> Result<(), Failure> {
     let sid = win::current_user_sid().map_err(Failure::Other)?;
     match grant(path, &sid) {
         Err(Failure::Refused) => {}
@@ -217,7 +246,11 @@ mod tests {
 
     fn icacls(path: &std::path::Path, args: &[&str]) -> String {
         let out = Command::new("icacls").arg(path).args(args).output().unwrap();
-        assert!(out.status.success(), "icacls {args:?}: {}", String::from_utf8_lossy(&out.stdout));
+        assert!(
+            out.status.success(),
+            "icacls {args:?}: {}",
+            String::from_utf8_lossy(&out.stdout)
+        );
         String::from_utf8_lossy(&out.stdout).into_owned()
     }
 
@@ -250,7 +283,10 @@ mod tests {
         result.unwrap();
         assert!(acl.contains("(OI)(CI)(RX)"), "{acl}");
         assert!(acl.contains("(OI)(CI)(F)"), "the other entries stay: {acl}");
-        assert!(!acl.contains("(I)"), "it still doesn't inherit its parent's permissions: {acl}");
+        assert!(
+            !acl.contains("(I)"),
+            "it still doesn't inherit its parent's permissions: {acl}"
+        );
         assert_eq!(inside.unwrap(), "hi", "what's inside opens too");
     }
 

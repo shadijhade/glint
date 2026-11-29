@@ -3,11 +3,11 @@
 //! Arabic interface.
 
 use super::*;
-use crate::explorer::fake::{file, folder, FakeDisk};
+use crate::explorer::fake::{FakeDisk, file, folder};
 use crate::explorer::{self, NavOptions, NoAccess};
 use crate::{actions, testing};
-use glint_model::entries::{attr, with_details, RawEntry};
-use glint_model::marks::{default_labels, Marks};
+use glint_model::entries::{RawEntry, attr, with_details};
+use glint_model::marks::{Marks, default_labels};
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
 use gpui_kit::{Modifiers, TestAppContext, VisualTestContext};
 use std::cell::RefCell;
@@ -432,7 +432,10 @@ fn an_items_menu_has_the_row_of_dots_right_after_the_strip_seven_labels_and_no_l
     assert!(matches!(menu[0], Node::Strip(_)));
     assert!(matches!(menu[1], Node::Swatches(_)), "{:?}", labels(&menu));
     let names: Vec<String> = dots(&menu).iter().map(|e| e.label.to_string()).collect();
-    assert_eq!(names, ["Red", "Orange", "Yellow", "Green", "Blue", "Purple", "Gray", "No label"]);
+    assert_eq!(
+        names,
+        ["Red", "Orange", "Yellow", "Green", "Blue", "Purple", "Gray", "No label"]
+    );
     assert_eq!(dots(&menu)[0].tone, Some(0xef4444));
     assert_eq!(dots(&menu)[7].tone, None);
     // A menu for items that can't be marked has no dots (nor the Marks submenu).
@@ -448,10 +451,16 @@ fn a_dot_is_checked_when_every_item_has_the_label_and_not_when_one_lacks_it_or_i
     let _guard = english();
     let red = |menu: &[Node]| dots(menu).iter().find(|e| e.label == "Red").and_then(|e| e.check);
     let both = [text("alpha.txt"), text("beta.md")];
-    let c = marked_ctx(&[("c:\\x\\alpha.txt", labelled("Red")), ("c:\\x\\beta.md", labelled("Red"))]);
+    let c = marked_ctx(&[
+        ("c:\\x\\alpha.txt", labelled("Red")),
+        ("c:\\x\\beta.md", labelled("Red")),
+    ]);
     assert_eq!(red(&item_menu(&both, &c)), Some(true));
     // One of them lacks it.
-    let c = marked_ctx(&[("c:\\x\\alpha.txt", labelled("Red")), ("c:\\x\\beta.md", labelled("Blue"))]);
+    let c = marked_ctx(&[
+        ("c:\\x\\alpha.txt", labelled("Red")),
+        ("c:\\x\\beta.md", labelled("Blue")),
+    ]);
     assert_eq!(red(&item_menu(&both, &c)), Some(false));
     // A 0.16 file tagged red is shown with the label Red.
     let c = marked_ctx(&[("c:\\x\\alpha.txt", tagged("red"))]);
@@ -490,22 +499,37 @@ fn more_has_marks_with_its_five_rows_each_asking_its_event() {
     );
     let paths = vec!["C:\\x\\alpha.txt".to_string(), "C:\\x\\beta.md".to_string()];
     let run = |label: &str| find(marks, label).map(|e| (e.run.clone(), e.disabled));
-    assert_eq!(run("Tags…"), Some((Run::Ask(MenuEvent::EditTags { paths: paths.clone() }), false)));
-    assert_eq!(run("Comment…"), Some((Run::Ask(MenuEvent::EditComment { paths: paths.clone() }), false)));
+    assert_eq!(
+        run("Tags…"),
+        Some((Run::Ask(MenuEvent::EditTags { paths: paths.clone() }), false))
+    );
+    assert_eq!(
+        run("Comment…"),
+        Some((Run::Ask(MenuEvent::EditComment { paths: paths.clone() }), false))
+    );
     // Copy marks names the first item the menu was opened on.
     assert_eq!(
         run("Copy marks"),
         Some((Run::Ask(MenuEvent::CopyMarks { path: paths[0].clone() }), false))
     );
-    assert_eq!(run("Paste marks"), Some((Run::Ask(MenuEvent::PasteMarks { paths: paths.clone() }), false)));
-    assert_eq!(run("Clear marks"), Some((Run::Ask(MenuEvent::ClearMarks { paths }), false)));
+    assert_eq!(
+        run("Paste marks"),
+        Some((Run::Ask(MenuEvent::PasteMarks { paths: paths.clone() }), false))
+    );
+    assert_eq!(
+        run("Clear marks"),
+        Some((Run::Ask(MenuEvent::ClearMarks { paths }), false))
+    );
     assert!(find(&menu, "Tags").is_none(), "the seven color rows are gone");
 }
 
 #[test]
 fn copy_and_clear_marks_are_greyed_out_and_say_why_when_nothing_is_known_to_be_marked() {
     let _guard = english();
-    let menu = item_menu(&[text("alpha.txt")], &marked_ctx(&[("c:\\x\\alpha.txt", Marks::default())]));
+    let menu = item_menu(
+        &[text("alpha.txt")],
+        &marked_ctx(&[("c:\\x\\alpha.txt", Marks::default())]),
+    );
     let marks = submenu(&menu, "Marks");
     for name in ["Copy marks", "Clear marks"] {
         let row = find(marks, name).expect(name);
@@ -519,7 +543,10 @@ fn copy_and_clear_marks_are_greyed_out_and_say_why_when_nothing_is_known_to_be_m
         ..Marks::default()
     };
     let menu = item_menu(&[text("alpha.txt")], &marked_ctx(&[("c:\\x\\alpha.txt", comment)]));
-    assert_eq!(find(submenu(&menu, "Marks"), "Clear marks").map(|e| e.disabled), Some(false));
+    assert_eq!(
+        find(submenu(&menu, "Marks"), "Clear marks").map(|e| e.disabled),
+        Some(false)
+    );
 }
 
 #[test]
@@ -1126,8 +1153,8 @@ fn a_remote_connections_top_can_be_edited_and_shown_in_file_explorer() {
 
 #[test]
 fn every_icon_the_menus_draw_is_in_the_embedded_assets() {
-    use gpui_kit::assets::AllAssets;
     use gpui_kit::AssetSource as _;
+    use gpui_kit::assets::AllAssets;
     let _guard = english();
     fn icons(nodes: &[Node], into: &mut Vec<IconName>) {
         for node in nodes {

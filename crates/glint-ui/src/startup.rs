@@ -24,10 +24,10 @@ use crate::kit::prelude::*;
 use crate::platform::window_state::ProgressState;
 use crate::platform::{launch, preview_host, secondary, tray, window_state};
 use crate::{core_bridge, explorer, persistence, state, t, workspace};
-use glint_model::paths::{base_name, THIS_PC};
+use glint_model::paths::{THIS_PC, base_name};
 use std::rc::Rc;
-use std::sync::atomic::{AtomicIsize, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicIsize, Ordering};
 use windows::Win32::Foundation::HWND;
 
 /// The main window waits this long for its first folder before it is shown without it.
@@ -208,12 +208,13 @@ pub(crate) fn start(cx: &mut App, request: launch::Request) {
             }
             // After the app updated, instant search's service follows (once per start, quietly if it can).
             if services.service_update
-                && let Some(main) = main_window(cx) {
-                    let _ = main.update(cx, |_, window, cx| {
-                        crate::notices::service_update(window, cx);
-                        crate::suggestions::offer(window, cx);
-                    });
-                }
+                && let Some(main) = main_window(cx)
+            {
+                let _ = main.update(cx, |_, window, cx| {
+                    crate::notices::service_update(window, cx);
+                    crate::suggestions::offer(window, cx);
+                });
+            }
             if services.background {
                 start_background(cx);
             }
@@ -347,7 +348,7 @@ fn close_to_tray(window: &mut Window, cx: &mut App) {
         }
         let raw = hwnd.0 as isize;
         core_bridge::post_to_ui(move || {
-            use windows::Win32::UI::WindowsAndMessaging::{ShowWindow, SW_HIDE};
+            use windows::Win32::UI::WindowsAndMessaging::{SW_HIDE, ShowWindow};
             // SAFETY: hides our own window; a stale handle makes the call fail, nothing else.
             unsafe {
                 let _ = ShowWindow(HWND(raw as *mut _), SW_HIDE);
@@ -675,9 +676,12 @@ fn configure_tray(cx: &mut App, in_tray: bool) {
     // Not without the tray: Glint would start where nothing shows it.
     let with_windows = settings.start_with_windows && settings.keep_in_tray;
     if let Some(TrayApplied(s, k, w)) = cx.try_global::<TrayApplied>()
-        && *s == shortcut && *k == keep && *w == with_windows {
-            return;
-        }
+        && *s == shortcut
+        && *k == keep
+        && *w == with_windows
+    {
+        return;
+    }
     let shortcut_changed = cx
         .try_global::<TrayApplied>()
         .is_none_or(|applied| applied.0 != shortcut);
@@ -1198,9 +1202,7 @@ fn schedule_jump_list(cx: &mut App) {
         return;
     }
     let task = cx.spawn(async move |cx| {
-        cx.background_executor()
-            .timer(std::time::Duration::from_secs(5))
-            .await;
+        cx.background_executor().timer(std::time::Duration::from_secs(5)).await;
         cx.update(update_jump_list_now);
     });
     cx.set_global(JumpListPending(Some(task)));
@@ -1242,8 +1244,8 @@ fn update_jump_list_now(cx: &mut App) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::explorer::fake::{file, FakeDisk};
-    use crate::explorer::{init_with, Notice};
+    use crate::explorer::fake::{FakeDisk, file};
+    use crate::explorer::{Notice, init_with};
     use crate::testing;
     use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
     use gpui_kit::{TestAppContext, VisualTestContext};

@@ -443,7 +443,11 @@ impl XRayDialog {
     }
 
     /// A bordered section of the body, named for a screen reader.
-    fn section(id: &'static str, label: SharedString, t: &theme::Tokens) -> impl IntoElement + ParentElement + Styled + use<> {
+    fn section(
+        id: &'static str,
+        label: SharedString,
+        t: &theme::Tokens,
+    ) -> impl IntoElement + ParentElement + Styled + use<> {
         Self::card()
             .id(id)
             .role(Role::Group)
@@ -1315,8 +1319,8 @@ mod tests {
     use crate::testing;
     use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
     use gpui_kit::{TestAppContext, VisualTestContext};
-    use std::sync::atomic::{AtomicUsize, Ordering};
     use std::sync::Mutex;
+    use std::sync::atomic::{AtomicUsize, Ordering};
     use std::time::Duration;
 
     fn report(path: &str) -> FileXRayReport {
