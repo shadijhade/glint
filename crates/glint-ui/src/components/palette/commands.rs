@@ -1088,12 +1088,6 @@ pub fn actions_with(inputs: &Inputs, labels: &[String]) -> Vec<Command> {
     );
     push(
         true,
-        Command::action("drive-health", t!("Drive health"), I::HeartPulse, || {
-            Box::new(actions::ShowDriveHealth)
-        }),
-    );
-    push(
-        true,
         Command::new(
             "add-remote",
             t!(

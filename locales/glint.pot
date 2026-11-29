@@ -1586,7 +1586,6 @@ msgid "Share the selection…"
 msgstr ""
 
 #: crates/glint-ui/src/components/command_bar/menus.rs
-#: crates/glint-ui/src/dialogs/drive_health.rs
 msgid "Check"
 msgstr ""
 
@@ -2490,7 +2489,6 @@ msgstr ""
 
 #. a count other than one: {n} is the number
 #: crates/glint-ui/src/components/disk_usage/view.rs
-#: crates/glint-ui/src/dialogs/drive_health.rs
 #: crates/glint-ui/src/dialogs/rules.rs
 msgid "{n} days"
 msgstr ""
@@ -2524,7 +2522,6 @@ msgstr ""
 #: crates/glint-ui/src/components/disk_usage/view.rs
 #: crates/glint-ui/src/components/file_grid/empty.rs
 #: crates/glint-ui/src/components/file_list/states.rs
-#: crates/glint-ui/src/dialogs/drive_health.rs
 #: crates/glint-ui/src/dialogs/media_tools.rs
 msgid "Try again"
 msgstr ""
@@ -4921,11 +4918,6 @@ msgid "Keyboard shortcuts"
 msgstr ""
 
 #: crates/glint-ui/src/components/palette/commands.rs
-#: crates/glint-ui/src/dialogs/drive_health.rs crates/glint-ui/src/workspace.rs
-msgid "Drive health"
-msgstr ""
-
-#: crates/glint-ui/src/components/palette/commands.rs
 msgid ""
 "Add a remote connection: a cloud (Google Drive, OneDrive, Dropbox and 60 "
 "more), an S3 bucket, a WebDAV or an SFTP server"
@@ -5974,7 +5966,6 @@ msgid "Preview of {name}"
 msgstr ""
 
 #: crates/glint-ui/src/components/preview/frame.rs
-#: crates/glint-ui/src/dialogs/drive_health.rs
 msgid "Details"
 msgstr ""
 
@@ -12391,154 +12382,6 @@ msgstr ""
 msgid "Convert document"
 msgstr ""
 
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "Failing"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "Healthy"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "May be failing"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "Needs a look"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "SD card"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "Virtual"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "{t} °C (warns at {w} °C)"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "{t} °C"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "Temperature"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "Life used"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "{n}% of what it's rated for"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "{n}% left (warns below {th}%)"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "{n}% left"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "Spare blocks"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "Written to it"
-msgstr ""
-
-#. a count of one: {n} is 1
-#: crates/glint-ui/src/dialogs/drive_health.rs
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "{n} day"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "{hours} hours (about {days})"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "{hours} hours"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "Hours on"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "Times turned on"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "Power lost while on"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "Errors it couldn't fix"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "Sectors moved aside"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "Sectors waiting to be checked"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "Disk {n}"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "Holds {drives}"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "Reasons"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "Windows couldn't read anything from this drive."
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid ""
-"Read from the drive itself, as Windows passes it on. Drives report "
-"differently: a drive that says it's healthy can still fail, so keep backups."
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "Reading the drives…"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "Couldn't read the drives: {reason}"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "No drive reported its health."
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "{n}% of its life used"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "{name} may be failing"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "{name} needs a look"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid ". Copy what matters off it soon."
-msgstr ""
-
 #: crates/glint-ui/src/dialogs/duplicates.rs
 msgid "Hard-link"
 msgstr ""
@@ -14606,6 +14449,11 @@ msgstr ""
 
 #: crates/glint-ui/src/dialogs/rules.rs
 msgid ", unchanged {days}"
+msgstr ""
+
+#. a count of one: {n} is 1
+#: crates/glint-ui/src/dialogs/rules.rs
+msgid "{n} day"
 msgstr ""
 
 #: crates/glint-ui/src/dialogs/rules.rs

@@ -6,7 +6,7 @@
 //!
 //! | Area                    | View                                                                 |
 //! |-------------------------|----------------------------------------------------------------------|
-//! | The bar (the title bar) | gpui-component's `TitleBar` (snap layouts), holding Glint's mark (the app's menu: Settings, the palette, the shortcut sheet, Drive health), the [`AddressBar`] (Back, Forward, Up, and one field: where you are, and the search of names and of what the files hold), Update |
+//! | The bar (the title bar) | gpui-component's `TitleBar` (snap layouts), holding Glint's mark (the app's menu: Settings, the palette, the shortcut sheet), the [`AddressBar`] (Back, Forward, Up, and one field: where you are, and the search of names and of what the files hold), Update |
 //! | The rail                | the open tabs ([`TabStrip`], a list), then the [`Sidebar`]: places and the folder tree |
 //! | The sheet               | each pane: [`ThisPc`], the [`DiskUsage`] map, the [`FileGrid`], the [`FileList`] or the [`ColumnsView`]; [`FrequentFolders`] above Recent, [`GalleryMonths`] beside the Gallery; the preview pane at the end edge; the terminal under the panes |
 //! | The dock                | the [`StatusBar`] at its two ends and the [`CommandBar`]'s island in its middle (New, Cut, Copy, Paste, views, tools) |
@@ -2235,12 +2235,6 @@ impl Workspace {
                 &actions::ShowShortcuts,
             ),
             Node::Separator,
-            item(
-                t!("Drive health"),
-                IconName::HeartPulse,
-                "drive-health",
-                &actions::ShowDriveHealth,
-            ),
             item(t!("New window"), IconName::AppWindow, "new-window", &actions::NewWindow),
         ]
     }
@@ -2282,7 +2276,6 @@ impl Workspace {
                     "settings" => this.open_settings(window, cx),
                     "palette" => palette::toggle(window, cx),
                     "shortcuts" => dialogs::shortcuts::open(window, cx),
-                    "drive-health" => dialogs::drive_health::open(window, cx, None),
                     "new-window" => Self::explorer(cx, |e, cx| e.open_in_new_window(None, cx)),
                     _ => {}
                 }
@@ -2293,7 +2286,7 @@ impl Workspace {
 
     /// Glint's mark (the folder with the glint on its corner) at the start of the bar: the installer's logo, drawn
     /// small, made once. It is a button: the app's own menu opens under it (Settings, the palette, the shortcut
-    /// sheet, Drive health, another window), so those have a place to be found that isn't a key.
+    /// sheet, another window), so those have a place to be found that isn't a key.
     fn mark(&self, cx: &mut Context<Self>) -> impl IntoElement {
         thread_local! {
             static MARK: std::sync::Arc<Image> = {
@@ -2904,11 +2897,6 @@ impl Render for Workspace {
             .text_start()
             // Under everything: the light, in the color of the place shown.
             .child(self.light(window, cx))
-            .on_action(
-                cx.listener(|_, _: &actions::ShowDriveHealth, window, cx| {
-                    dialogs::drive_health::open(window, cx, None)
-                }),
-            )
             .on_action(cx.listener(|_, _: &actions::ShowShortcuts, window, cx| dialogs::shortcuts::open(window, cx)))
             .on_action(cx.listener(|_, action: &actions::ShowHistory, window, cx| {
                 dialogs::history::open(window, cx, &action.query)
@@ -3223,7 +3211,7 @@ mod tests {
     }
 
     #[gpui_kit::test]
-    fn the_window_holds_the_views_and_the_marks_menu_opens_drive_health(cx: &mut TestAppContext) {
+    fn the_window_holds_the_views_and_the_marks_menu_opens_the_shortcuts(cx: &mut TestAppContext) {
         let _guard = testing::lock();
         let mut visual = open(cx, false);
         assert_eq!(role_of(&mut visual, "Address bar"), Some(Role::Group));
@@ -3259,19 +3247,13 @@ mod tests {
         let island = bounds_of(&mut visual, "command-bar");
         assert!(island.origin.y >= dock.origin.y && island.origin.x > dock.origin.x);
 
-        // The mark opens the app's menu; Drive health is in it.
+        // The mark opens the app's menu; the shortcut sheet is in it.
         visual.update(|window, cx| {
             window.render_frame(cx);
             window.click("glint-mark", cx);
         });
         visual.run_until_parked();
-        for item in [
-            "Settings",
-            "Command palette",
-            "Keyboard shortcuts",
-            "Drive health",
-            "New window",
-        ] {
+        for item in ["Settings", "Command palette", "Keyboard shortcuts", "New window"] {
             assert_eq!(
                 role_of(&mut visual, item),
                 Some(Role::MenuItem),
@@ -3280,7 +3262,7 @@ mod tests {
         }
         let item = visual.update(|window, cx| {
             window.render_frame(cx);
-            window.find_by_label("Drive health").bounds().center()
+            window.find_by_label("Keyboard shortcuts").bounds().center()
         });
         visual.simulate_click(item, gpui_kit::Modifiers::default());
         visual.run_until_parked();

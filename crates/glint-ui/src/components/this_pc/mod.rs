@@ -1,10 +1,9 @@
-//! This PC: the known folders, then every drive with its space, health and quick actions.
+//! This PC: the known folders, then every drive with its space and quick actions.
 //!
 //! - [`ThisPc`], shown while the pane's tab is This PC (one per pane).
 //! - The drives and known folders are the explorer model's (`explorer.drives()`, `known_folders()`).
 //! - [`KnownTile`]s, icons from `kit::known_icon`: the known folders.
 //! - [`DriveTile`], titles in [`drive_title`]: the drives.
-//! - `dialogs::drive_health`: a drive's health (the badge, the banner, the dialog).
 //! - `kit::capacity_bar`, `kit::free_of`, `kit::drive_icon`: a drive's space and icon.
 //! - [`ThisPcEvent`]s for the disk-usage map, recent changes and duplicates: the windows that own them show them.
 //! - [`ThisPc::eject`], through `Explorer::eject`.
@@ -42,12 +41,10 @@ mod tests;
 
 use crate::components::status_bar::index::{IndexModel, shared_model};
 use crate::components::tab_strip::drop_words;
-use crate::dialogs::drive_health::{self, DriveHealthBadge, DriveHealthBanner, Health};
 use crate::explorer::{Drive, DriveKind, ExplorerEvent, KnownId, NavOptions, TabId};
 use crate::kit::prelude::*;
 use crate::platform::dragdrop::{Answer, DropEffect};
 use crate::{drops, i18n, t, theme};
-use glint_core::drivehealth::DriveHealth;
 use glint_model::format::format_size;
 use model::Step;
 use std::cell::{Cell, RefCell};
@@ -76,7 +73,7 @@ struct KnownTile {
     focus: FocusHandle,
 }
 
-/// A drive's tile, with what its numbers say. Built when the drives or the health change, not per frame.
+/// A drive's tile, with what its numbers say. Built when the drives change, not per frame.
 struct DriveTile {
     path: String,
     kind: DriveKind,
@@ -88,12 +85,11 @@ struct DriveTile {
     total: u64,
     free: u64,
     percent: u32,
-    health: Option<DriveHealth>,
     focus: FocusHandle,
 }
 
 impl DriveTile {
-    fn new(drive: &Drive, health: Option<DriveHealth>, focus: FocusHandle) -> Self {
+    fn new(drive: &Drive, focus: FocusHandle) -> Self {
         let wsl = drive.kind == DriveKind::Wsl;
         let subtitle: SharedString = if wsl {
             drive.path.clone().into()
@@ -116,7 +112,6 @@ impl DriveTile {
             total: drive.total,
             free: drive.free,
             percent: model::used_percent(drive.total, drive.free),
-            health,
             focus,
         }
     }
@@ -128,8 +123,6 @@ pub struct ThisPc {
     pane: usize,
     known: Vec<KnownTile>,
     drives: Vec<DriveTile>,
-    /// Disks whose health isn't good, for the banner.
-    failing: Vec<DriveHealth>,
     totals: Option<model::Totals>,
     /// The width of the content, measured while painting: the arrow keys need the columns of each grid.
     width: Rc<Cell<Pixels>>,
@@ -142,10 +135,6 @@ pub struct ThisPc {
     /// The tile (by its index, folders first) that files dragged over would drop into, while a drop there is
     /// taken. The tiles light from it; it's shared with their paint closures.
     drop_over: Rc<Cell<Option<usize>>>,
-    health: Entity<Health>,
-    /// The drives have been asked for their health: the first time the page is drawn, not when it's made (at start,
-    /// for both panes, though neither may show it; asking can wake a sleeping disk).
-    health_asked: bool,
     /// Instant search's state, for the card.
     index: Entity<IndexModel>,
     /// Turning on (or retrying) is under way: the card's button is disabled and spins.
@@ -157,11 +146,9 @@ pub struct ThisPc {
 const FOLDER_GROUP: &str = "this-pc-folder";
 
 impl ThisPc {
-    /// This PC for `pane`. It reads the drives and the health the explorer and the drive health model already hold, and
-    /// asks the drives for their health if the reading is stale.
+    /// This PC for `pane`, from the drives and folders the explorer already holds.
     pub fn new(pane: usize, _window: &mut Window, cx: &mut Context<Self>) -> Self {
         let explorer = crate::explorer::explorer(cx);
-        let health = drive_health::shared(cx);
         let index = shared_model(cx);
         let subscriptions = vec![
             cx.observe(&index, |_, _, cx| cx.notify()),
@@ -171,21 +158,17 @@ impl ThisPc {
                     this.rebuild(cx);
                 }
             }),
-            cx.observe(&health, |this, _, cx| this.rebuild(cx)),
         ];
         let mut this = ThisPc {
             pane,
             known: Vec::new(),
             drives: Vec::new(),
-            failing: Vec::new(),
             totals: None,
             width: Rc::new(Cell::new(px(0.))),
             scroll: ScrollHandle::new(),
             folder_bounds: Rc::new(RefCell::new(Vec::new())),
             drive_bounds: Rc::new(RefCell::new(Vec::new())),
             drop_over: Rc::new(Cell::new(None)),
-            health,
-            health_asked: false,
             index,
             enabling: false,
             _subscriptions: subscriptions,
@@ -194,17 +177,14 @@ impl ThisPc {
         this
     }
 
-    /// Makes the tiles from the explorer's folders and drives and the health's readings. Tiles keep their focus
-    /// handles across a rebuild, so the keyboard stays where it was when a reading arrives.
+    /// Makes the tiles from the explorer's folders and drives. Tiles keep their focus handles across a rebuild, so
+    /// the keyboard stays where it was.
     fn rebuild(&mut self, cx: &mut Context<Self>) {
         let (known, drives) = {
             let explorer = crate::explorer::explorer(cx);
             let explorer = explorer.read(cx);
             (explorer.known_folders().clone(), explorer.drives().clone())
         };
-        let health = self.health.read(cx);
-        let failing: Vec<DriveHealth> = health.failing().into_iter().cloned().collect();
-
         let old_known: Vec<FocusHandle> = self.known.iter().map(|k| k.focus.clone()).collect();
         let known_tiles: Vec<KnownTile> = known
             .iter()
@@ -228,13 +208,12 @@ impl ThisPc {
                     .get(i)
                     .cloned()
                     .unwrap_or_else(|| cx.focus_handle().tab_stop(true));
-                DriveTile::new(d, health.for_drive(&d.path).cloned(), focus)
+                DriveTile::new(d, focus)
             })
             .collect();
 
         self.known = known_tiles;
         self.drives = drive_tiles;
-        self.failing = failing;
         self.totals = model::totals(&drives);
         cx.notify();
     }
@@ -728,7 +707,7 @@ impl ThisPc {
             cx,
         ));
 
-        // The name line: the name, the badges (WSL, file system, health), and the used share at the end.
+        // The name line: the name, the badges (WSL, file system), and the used share at the end.
         let wsl_tip = t!("Windows Subsystem for Linux distribution");
         let linux = (tile.kind == DriveKind::Wsl).then(move || {
             div()
@@ -752,10 +731,6 @@ impl ThisPc {
                 .text_size(theme::size::XXS)
                 .child(SharedString::from(tile.fs.clone()))
         });
-        let health = tile
-            .health
-            .clone()
-            .map(|reading| DriveHealthBadge::new(reading, open_health));
         let used = (tile.total > 0).then(|| {
             div()
                 .flex_none()
@@ -784,8 +759,7 @@ impl ThisPc {
                             .child(tile.title.clone()),
                     )
                     .children(linux)
-                    .children(file_system)
-                    .children(health),
+                    .children(file_system),
             )
             .children(used);
 
@@ -984,19 +958,6 @@ impl Render for ThisPc {
             .read(cx)
             .pane_tab(self.pane)
             .is_some_and(|tab| tab.shows_this_pc());
-        // Not while the tab is still on its way to another folder (at start, the first folder is asked for from a
-        // tab that says This PC until it arrives).
-        let settled = shown
-            && !crate::explorer::explorer(cx)
-                .read(cx)
-                .pane_tab(self.pane)
-                .is_some_and(|tab| tab.loading);
-        if settled && !self.health_asked {
-            // Asked once the draw is over: a model changed during a draw isn't heard.
-            self.health_asked = true;
-            let health = self.health.clone();
-            cx.defer(move |cx| health.update(cx, |health, cx| health.refresh(false, cx)));
-        }
         if !shown {
             return div().size_full().into_any_element();
         }
@@ -1117,7 +1078,6 @@ impl Render for ThisPc {
             )
             .child(folder_grid)
             .children(index_card)
-            .child(DriveHealthBanner::new(self.failing.clone(), open_health))
             .child(devices_header)
             .child(drive_grid);
 
@@ -1135,11 +1095,6 @@ impl Render for ThisPc {
             .child(body)
             .into_any_element()
     }
-}
-
-/// Opens the drive-health dialog for one disk (a badge or a banner entry was clicked).
-fn open_health(disk: u32, window: &mut Window, cx: &mut App) {
-    drive_health::open(window, cx, Some(disk));
 }
 
 /// A known folder's name as the sidebar shows it: translated (the explorer keeps the English).

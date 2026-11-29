@@ -6,7 +6,7 @@
 //! 2. [`theme`] and [`i18n`]: colors/sizes as tokens, and `t!` for every string; right to left.
 //! 3. [`core_bridge`]: how a view calls glint-core without waiting, and hears its events.
 //! 4. [`actions`]: commands and their keys.
-//! 5. [`dialogs::drive_health`]: the exemplar, a whole dialog with model, view, states, accessibility and test.
+//! 5. [`dialogs::timeline`]: the exemplar, a whole dialog with model, view, states, accessibility and test.
 //! 6. [`workspace`]: the main window the components plug into.
 //!
 //! **Start-up order** (in [`run`]): one copy per session (`platform::launch::begin`), the language
@@ -101,7 +101,6 @@ pub fn run() -> i32 {
         glint_core::startup::mark("theme, language, actions");
         core_bridge::init(cx);
         glint_core::startup::mark("core");
-        dialogs::drive_health::init(cx);
 
         // Closing the last window quits. With the tray keeping Glint running, closing only hides the window
         // (startup.rs), so this doesn't come.

@@ -19,7 +19,7 @@
 //! **Usage:**
 //! ```ignore
 //! use glint_ui::t;
-//! let title = t!("Drive health");                       // SharedString
+//! let title = t!("Settings");                           // SharedString
 //! let ask = t!("Delete {name}?", name = file.name);     // placeholders are filled after the lookup
 //! ```
 
@@ -145,7 +145,7 @@ mod tests {
     fn t_fills_placeholders_and_keeps_the_text_as_written() {
         // The mirror is process-wide: tests that change it hold the test lock, as the view tests do.
         let _guard = crate::testing::lock();
-        assert_eq!(t!("Drive health"), "Drive health");
+        assert_eq!(t!("Settings"), "Settings");
         assert_eq!(t!("Delete {name}?", name = "a.txt"), "Delete a.txt?");
         assert_eq!(t!("{n} of {total}", n = 3, total = 10), "3 of 10");
         assert!(!is_rtl(), "English doesn't mirror the layout");

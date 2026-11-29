@@ -22,7 +22,6 @@ pub mod defender;
 pub mod dialogs;
 pub mod docconvert;
 pub mod doctext;
-pub mod drivehealth;
 pub mod duck;
 pub mod file_lego;
 pub mod filediff;

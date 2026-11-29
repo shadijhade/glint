@@ -30,7 +30,7 @@ Glint's window is drawn in-process by Rust on [GPUI](https://www.gpui.rs/). Ther
 
 ## Building a view
 
-`dialogs/drive_health.rs` is the reference: a whole dialog with its model, view, states, accessibility and test.
+`dialogs/timeline.rs` is the reference: a whole dialog with its model, view, states, accessibility and test.
 
 **Imports.** `use crate::kit::prelude::*; use crate::{t, theme};`. The prelude re-exports the std `test` macro on purpose: GPUI's own `test` would otherwise shadow `#[test]` once test-support is on.
 

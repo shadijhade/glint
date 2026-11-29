@@ -97,7 +97,6 @@ actions!(
         // Windows and dialogs
         OpenSettings,
         ShowShortcuts,
-        ShowDriveHealth,
         // The search box: how the words are matched inside files
         TextMatchCase,
         TextWholeWord,

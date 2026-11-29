@@ -1,5 +1,4 @@
 //! Previous versions of a file or folder: Windows' shadow copies (restore points) and Glint's own backups.
-//! Built the way [`super::drive_health`] is.
 //!
 //! - [`Versions`] (model) and [`open`].
 //! - [`Source`]: the versions, restoring one, a copy of one, and the backups.

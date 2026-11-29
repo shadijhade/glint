@@ -21,7 +21,7 @@
 //!
 //! ```ignore
 //! cx.spawn(async move |this, cx| {
-//!     let result = core_bridge::run(glint_core::drivehealth::drive_health()).await;
+//!     let result = core_bridge::run(glint_core::timeline::scan_timeline(root, window_ms)).await;
 //!     this.update(cx, |this, cx| { this.load = Load::from(result); cx.notify(); }).ok();
 //! }).detach();
 //! ```

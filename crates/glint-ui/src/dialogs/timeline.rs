@@ -1,5 +1,5 @@
 //! Recent changes: the files touched in a folder over the last quarter hour to month, the busiest subfolders, and what
-//! Glint saw change live. It works through glint-core's `timeline.rs`. Built as [`super::drive_health`] is.
+//! Glint saw change live. It works through glint-core's `timeline.rs`.
 //!
 //! - [`open`]; [`Timeline::scan`] for another time window.
 //! - The model's `Drop` cancels a scan still running.

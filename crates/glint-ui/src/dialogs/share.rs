@@ -1,6 +1,6 @@
 //! Sharing files, in one dialog: the LocalSend apps on this network (phones and computers nearby) to send to and
-//! receive from, and Windows' own Share flyout. Built the way [`super::drive_health`] is. (Sending to a paired PC went
-//! with paired devices in 0.12; the sendme tickets and dufs links went in 0.14.)
+//! receive from, and Windows' own Share flyout.
+//! (Sending to a paired PC went with paired devices in 0.12; the sendme tickets and dufs links went in 0.14.)
 //!
 //! - [`open`]: the dialog, for some paths or none.
 //! - [`Nearby`], a model entity over a [`Backend`].

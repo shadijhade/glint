@@ -1,5 +1,4 @@
 //! Making files smaller: "Make smaller…" (videos, photos, PNGs, BMPs, PDFs, Office files).
-//! Built the way [`super::drive_health`] is.
 //!
 //! - [`kind_of`], [`can_shrink`] (by name; the menus know the rest).
 //! - [`open`] and [`ShrinkDialog`].

@@ -1,5 +1,5 @@
 //! Data tools: SQL over CSV, JSON and Parquet files (alone or several together), a profile of every column, and
-//! converting data files. Built the way [`super::drive_health`] is.
+//! converting data files.
 //!
 //! - [`DUCK_READS`], [`is_data_file`] (by name; the menus know the rest).
 //! - [`query_together`] and [`TogetherDialog`]: SQL over several files.

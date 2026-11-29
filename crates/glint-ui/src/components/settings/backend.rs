@@ -1,7 +1,7 @@
 //! What Settings asks of the PC: glint-core's services, the file pickers and the folders Windows knows.
 //!
 //! The views never call glint-core themselves. They hold a [`Backend`], so their tests give them a fake with
-//! canned answers (the way `dialogs::drive_health` takes a `Source`), and nothing in a test touches the real
+//! canned answers (the way a dialog takes a `Source`), and nothing in a test touches the real
 //! service, the registry or a dialog. [`CoreBackend`] is the real one; every call returns a future that is
 //! driven on core's runtime through `core_bridge::run`, so the UI thread never waits.
 //!

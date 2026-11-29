@@ -1,5 +1,4 @@
-//! A file's X-Ray: checksums, entropy, size on disk, hidden streams and signature. Built the way
-//! [`super::drive_health`] is.
+//! A file's X-Ray: checksums, entropy, size on disk, hidden streams and signature.
 //!
 //! - [`XRay`], a model entity; [`open`].
 //! - [`Backend::inspect`], [`Backend::cancel`]: the reading.

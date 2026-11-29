@@ -1,4 +1,4 @@
-//! The keyboard shortcuts sheet. Built the way [`super::drive_health`] is (see [`super`]).
+//! The keyboard shortcuts sheet.
 //!
 //! - [`sheet`], built from [`actions::BINDINGS`] and [`DOCUMENTED`]: the groups of key and text.
 //! - [`open`], which the `ShowShortcuts` action calls (F1, Ctrl+/, the palette).

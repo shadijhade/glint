@@ -1619,7 +1619,6 @@ msgid "Share the selection…"
 msgstr "مشاركة المحدد…"
 
 #: crates/glint-ui/src/components/command_bar/menus.rs
-#: crates/glint-ui/src/dialogs/drive_health.rs
 msgid "Check"
 msgstr "تدقيق"
 
@@ -2576,7 +2575,6 @@ msgstr "يوم واحد"
 #. a count other than one: {n} is the number
 #. and in this language 100 to 102, 200 to 202…, and any of the next 4 forms left empty
 #: crates/glint-ui/src/components/disk_usage/view.rs
-#: crates/glint-ui/src/dialogs/drive_health.rs
 #: crates/glint-ui/src/dialogs/rules.rs
 msgid "{n} days"
 msgstr "{n} يوم"
@@ -2632,7 +2630,6 @@ msgstr "تعذّر رسم خريطة «{title}»"
 #: crates/glint-ui/src/components/disk_usage/view.rs
 #: crates/glint-ui/src/components/file_grid/empty.rs
 #: crates/glint-ui/src/components/file_list/states.rs
-#: crates/glint-ui/src/dialogs/drive_health.rs
 #: crates/glint-ui/src/dialogs/media_tools.rs
 msgid "Try again"
 msgstr "إعادة المحاولة"
@@ -5133,11 +5130,6 @@ msgid "Keyboard shortcuts"
 msgstr "اختصارات لوحة المفاتيح"
 
 #: crates/glint-ui/src/components/palette/commands.rs
-#: crates/glint-ui/src/dialogs/drive_health.rs crates/glint-ui/src/workspace.rs
-msgid "Drive health"
-msgstr "سلامة محرك الأقراص"
-
-#: crates/glint-ui/src/components/palette/commands.rs
 msgid ""
 "Add a remote connection: a cloud (Google Drive, OneDrive, Dropbox and 60 "
 "more), an S3 bucket, a WebDAV or an SFTP server"
@@ -6251,7 +6243,6 @@ msgid "Preview of {name}"
 msgstr "معاينة {name}"
 
 #: crates/glint-ui/src/components/preview/frame.rs
-#: crates/glint-ui/src/dialogs/drive_health.rs
 msgid "Details"
 msgstr "التفاصيل"
 
@@ -13325,156 +13316,6 @@ msgstr ""
 msgid "Convert document"
 msgstr "تحويل المستند"
 
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "Failing"
-msgstr "متعطل"
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "Healthy"
-msgstr "سليم"
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "May be failing"
-msgstr "قد يكون متعطلًا"
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "Needs a look"
-msgstr "يحتاج إلى فحص"
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "SD card"
-msgstr "بطاقة SD"
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "Virtual"
-msgstr "ظاهري"
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "{t} °C (warns at {w} °C)"
-msgstr "{t} °C (تحذير عند {w} °C)"
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "{t} °C"
-msgstr "{t} °C"
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "Temperature"
-msgstr "درجة الحرارة"
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "Life used"
-msgstr "العمر المستهلك"
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "{n}% of what it's rated for"
-msgstr "{n}% من العمر المقدر له"
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "{n}% left (warns below {th}%)"
-msgstr "المتبقي {n}% (تحذير عند أقل من {th}%)"
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "{n}% left"
-msgstr "المتبقي {n}%"
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "Spare blocks"
-msgstr "الكتل الاحتياطية"
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "Written to it"
-msgstr "البيانات المكتوبة عليه"
-
-#. a count of one: {n} is 1
-#: crates/glint-ui/src/dialogs/drive_health.rs
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "{n} day"
-msgstr "يوم واحد"
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "{hours} hours (about {days})"
-msgstr "{hours} ساعة (نحو {days})"
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "{hours} hours"
-msgstr "{hours} ساعة"
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "Hours on"
-msgstr "ساعات التشغيل"
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "Times turned on"
-msgstr "مرات التشغيل"
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "Power lost while on"
-msgstr "انقطاع الطاقة أثناء التشغيل"
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "Errors it couldn't fix"
-msgstr "أخطاء تعذر إصلاحها"
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "Sectors moved aside"
-msgstr "القطاعات المعاد تخصيصها"
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "Sectors waiting to be checked"
-msgstr "القطاعات المنتظرة للفحص"
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "Disk {n}"
-msgstr "القرص {n}"
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "Holds {drives}"
-msgstr "يحوي {drives}"
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "Reasons"
-msgstr "الأسباب"
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "Windows couldn't read anything from this drive."
-msgstr "تعذر على Windows قراءة أي شيء من محرك الأقراص هذا."
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid ""
-"Read from the drive itself, as Windows passes it on. Drives report "
-"differently: a drive that says it's healthy can still fail, so keep backups."
-msgstr ""
-"مقروءة من محرك الأقراص نفسه، كما ينقلها Windows. تختلف محركات الأقراص في "
-"تقاريرها: قد يتعطل محرك يقول إنه سليم، لذا احتفظ بنسخ احتياطية."
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "Reading the drives…"
-msgstr "جارٍ قراءة محركات الأقراص…"
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "Couldn't read the drives: {reason}"
-msgstr "تعذرت قراءة محركات الأقراص: {reason}"
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "No drive reported its health."
-msgstr "لم يبلغ أي محرك أقراص عن سلامته."
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "{n}% of its life used"
-msgstr "استُهلك {n}% من عمره"
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "{name} may be failing"
-msgstr "قد يكون {name} متعطلًا"
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "{name} needs a look"
-msgstr "{name} يحتاج إلى فحص"
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid ". Copy what matters off it soon."
-msgstr ". انسخ ما يهمك منه قريبًا."
-
 #: crates/glint-ui/src/dialogs/duplicates.rs
 msgid "Hard-link"
 msgstr "ربط ثابت"
@@ -15835,6 +15676,11 @@ msgstr " إلى {pattern}"
 #: crates/glint-ui/src/dialogs/rules.rs
 msgid ", unchanged {days}"
 msgstr "، لم يتغير منذ {days}"
+
+#. a count of one: {n} is 1
+#: crates/glint-ui/src/dialogs/rules.rs
+msgid "{n} day"
+msgstr "يوم واحد"
 
 #: crates/glint-ui/src/dialogs/rules.rs
 msgid "the cloud"
@@ -18646,6 +18492,119 @@ msgstr "لعنصر داخل أرشيف، يعرض جزء المعاينة (Alt+P
 #: crates/glint-ui/src/workspace.rs
 msgid "Properties are for files on disk"
 msgstr "الخصائص متاحة للملفات الموجودة على القرص"
+
+#~ msgid "Drive health"
+#~ msgstr "سلامة محرك الأقراص"
+
+#~ msgid "Failing"
+#~ msgstr "متعطل"
+
+#~ msgid "Healthy"
+#~ msgstr "سليم"
+
+#~ msgid "May be failing"
+#~ msgstr "قد يكون متعطلًا"
+
+#~ msgid "Needs a look"
+#~ msgstr "يحتاج إلى فحص"
+
+#~ msgid "SD card"
+#~ msgstr "بطاقة SD"
+
+#~ msgid "Virtual"
+#~ msgstr "ظاهري"
+
+#~ msgid "{t} °C (warns at {w} °C)"
+#~ msgstr "{t} °C (تحذير عند {w} °C)"
+
+#~ msgid "{t} °C"
+#~ msgstr "{t} °C"
+
+#~ msgid "Temperature"
+#~ msgstr "درجة الحرارة"
+
+#~ msgid "Life used"
+#~ msgstr "العمر المستهلك"
+
+#~ msgid "{n}% of what it's rated for"
+#~ msgstr "{n}% من العمر المقدر له"
+
+#~ msgid "{n}% left (warns below {th}%)"
+#~ msgstr "المتبقي {n}% (تحذير عند أقل من {th}%)"
+
+#~ msgid "{n}% left"
+#~ msgstr "المتبقي {n}%"
+
+#~ msgid "Spare blocks"
+#~ msgstr "الكتل الاحتياطية"
+
+#~ msgid "Written to it"
+#~ msgstr "البيانات المكتوبة عليه"
+
+#~ msgid "{hours} hours (about {days})"
+#~ msgstr "{hours} ساعة (نحو {days})"
+
+#~ msgid "{hours} hours"
+#~ msgstr "{hours} ساعة"
+
+#~ msgid "Hours on"
+#~ msgstr "ساعات التشغيل"
+
+#~ msgid "Times turned on"
+#~ msgstr "مرات التشغيل"
+
+#~ msgid "Power lost while on"
+#~ msgstr "انقطاع الطاقة أثناء التشغيل"
+
+#~ msgid "Errors it couldn't fix"
+#~ msgstr "أخطاء تعذر إصلاحها"
+
+#~ msgid "Sectors moved aside"
+#~ msgstr "القطاعات المعاد تخصيصها"
+
+#~ msgid "Sectors waiting to be checked"
+#~ msgstr "القطاعات المنتظرة للفحص"
+
+#~ msgid "Disk {n}"
+#~ msgstr "القرص {n}"
+
+#~ msgid "Holds {drives}"
+#~ msgstr "يحوي {drives}"
+
+#~ msgid "Reasons"
+#~ msgstr "الأسباب"
+
+#~ msgid "Windows couldn't read anything from this drive."
+#~ msgstr "تعذر على Windows قراءة أي شيء من محرك الأقراص هذا."
+
+#~ msgid ""
+#~ "Read from the drive itself, as Windows passes it on. Drives report "
+#~ "differently: a drive that says it's healthy can still fail, so keep "
+#~ "backups."
+#~ msgstr ""
+#~ "مقروءة من محرك الأقراص نفسه، كما ينقلها Windows. تختلف محركات الأقراص في "
+#~ "تقاريرها: قد يتعطل محرك يقول إنه سليم، لذا احتفظ بنسخ احتياطية."
+
+#~ msgid "Reading the drives…"
+#~ msgstr "جارٍ قراءة محركات الأقراص…"
+
+#~ msgid "Couldn't read the drives: {reason}"
+#~ msgstr "تعذرت قراءة محركات الأقراص: {reason}"
+
+#~ msgid "No drive reported its health."
+#~ msgstr "لم يبلغ أي محرك أقراص عن سلامته."
+
+#~ msgid "{n}% of its life used"
+#~ msgstr "استُهلك {n}% من عمره"
+
+#~ msgid "{name} may be failing"
+#~ msgstr "قد يكون {name} متعطلًا"
+
+#~ msgid "{name} needs a look"
+#~ msgstr "{name} يحتاج إلى فحص"
+
+#~ msgid ". Copy what matters off it soon."
+#~ msgstr ". انسخ ما يهمك منه قريبًا."
 
 #~ msgid "{count} folders"
 #~ msgstr "المجلدات: {count}"

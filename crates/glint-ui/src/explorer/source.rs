@@ -1,7 +1,7 @@
 //! Where the explorer gets folders from: glint-core in the app, a fake in tests.
 //!
-//! The model never calls glint-core directly. It holds a [`Source`] (the same pattern as Drive health's
-//! `Source`), so the model tests list a fake disk and never touch the real one. Every method returns a
+//! The model never calls glint-core directly. It holds a [`Source`], so the model tests list a fake disk and
+//! never touch the real one. Every method returns a
 //! future the model awaits in a GPUI task: [`CoreSource`] runs them on core's runtime through
 //! [`core_bridge::run`], so the UI thread never waits, and decodes big listings off the UI thread too.
 

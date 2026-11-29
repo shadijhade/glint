@@ -1,5 +1,4 @@
 //! Converting documents: "Convert document…" (pandoc, with Typst for PDFs; both tools Glint installs on demand).
-//! Built the way [`super::drive_health`] is.
 //!
 //! - [`READS`], [`can_convert_doc`] (by name; the menus know the rest), and [`targets`].
 //! - [`open`] and [`DocConvertDialog`].

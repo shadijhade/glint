@@ -1,5 +1,4 @@
-//! Clean up: what can go to free space below a folder, or be tidied. glint-core's `cleanup.rs` does the finding. Built
-//! the way [`super::drive_health`] is.
+//! Clean up: what can go to free space below a folder, or be tidied. glint-core's `cleanup.rs` does the finding.
 //!
 //! - [`open`], [`open_kind`]; the kind last picked is kept in [`LastKind`].
 //! - [`Kind`] and its methods: the kinds of look and their groups.

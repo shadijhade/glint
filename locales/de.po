@@ -1609,7 +1609,6 @@ msgid "Share the selection…"
 msgstr "Auswahl teilen…"
 
 #: crates/glint-ui/src/components/command_bar/menus.rs
-#: crates/glint-ui/src/dialogs/drive_health.rs
 msgid "Check"
 msgstr "Prüfen"
 
@@ -2564,7 +2563,6 @@ msgstr "1 Tag"
 
 #. a count other than one: {n} is the number
 #: crates/glint-ui/src/components/disk_usage/view.rs
-#: crates/glint-ui/src/dialogs/drive_health.rs
 #: crates/glint-ui/src/dialogs/rules.rs
 msgid "{n} days"
 msgstr "{n} Tage"
@@ -2601,7 +2599,6 @@ msgstr "„{title}“ konnte nicht abgebildet werden"
 #: crates/glint-ui/src/components/disk_usage/view.rs
 #: crates/glint-ui/src/components/file_grid/empty.rs
 #: crates/glint-ui/src/components/file_list/states.rs
-#: crates/glint-ui/src/dialogs/drive_health.rs
 #: crates/glint-ui/src/dialogs/media_tools.rs
 msgid "Try again"
 msgstr "Erneut versuchen"
@@ -5091,11 +5088,6 @@ msgid "Keyboard shortcuts"
 msgstr "Tastenkombinationen"
 
 #: crates/glint-ui/src/components/palette/commands.rs
-#: crates/glint-ui/src/dialogs/drive_health.rs crates/glint-ui/src/workspace.rs
-msgid "Drive health"
-msgstr "Laufwerkszustand"
-
-#: crates/glint-ui/src/components/palette/commands.rs
 msgid ""
 "Add a remote connection: a cloud (Google Drive, OneDrive, Dropbox and 60 "
 "more), an S3 bucket, a WebDAV or an SFTP server"
@@ -6194,7 +6186,6 @@ msgid "Preview of {name}"
 msgstr "Vorschau von {name}"
 
 #: crates/glint-ui/src/components/preview/frame.rs
-#: crates/glint-ui/src/dialogs/drive_health.rs
 msgid "Details"
 msgstr "Details"
 
@@ -12966,157 +12957,6 @@ msgstr ""
 msgid "Convert document"
 msgstr "Dokument konvertieren"
 
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "Failing"
-msgstr "Fällt aus"
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "Healthy"
-msgstr "Gesund"
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "May be failing"
-msgstr "Fällt möglicherweise aus"
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "Needs a look"
-msgstr "Sollte geprüft werden"
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "SD card"
-msgstr "SD-Karte"
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "Virtual"
-msgstr "Virtuell"
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "{t} °C (warns at {w} °C)"
-msgstr "{t} °C (Warnung ab {w} °C)"
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "{t} °C"
-msgstr "{t} °C"
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "Temperature"
-msgstr "Temperatur"
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "Life used"
-msgstr "Verbrauchte Lebensdauer"
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "{n}% of what it's rated for"
-msgstr "{n} % des Nennwerts"
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "{n}% left (warns below {th}%)"
-msgstr "{n} % übrig (Warnung unter {th} %)"
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "{n}% left"
-msgstr "{n} % übrig"
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "Spare blocks"
-msgstr "Reserveblöcke"
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "Written to it"
-msgstr "Geschriebene Daten"
-
-#. a count of one: {n} is 1
-#: crates/glint-ui/src/dialogs/drive_health.rs
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "{n} day"
-msgstr "{n} Tag"
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "{hours} hours (about {days})"
-msgstr "{hours} Stunden (etwa {days})"
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "{hours} hours"
-msgstr "{hours} Stunden"
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "Hours on"
-msgstr "Betriebsstunden"
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "Times turned on"
-msgstr "Einschaltvorgänge"
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "Power lost while on"
-msgstr "Stromausfälle im Betrieb"
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "Errors it couldn't fix"
-msgstr "Nicht behebbare Fehler"
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "Sectors moved aside"
-msgstr "Umgelagerte Sektoren"
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "Sectors waiting to be checked"
-msgstr "Sektoren, die noch geprüft werden müssen"
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "Disk {n}"
-msgstr "Datenträger {n}"
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "Holds {drives}"
-msgstr "Enthält {drives}"
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "Reasons"
-msgstr "Gründe"
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "Windows couldn't read anything from this drive."
-msgstr "Windows konnte von diesem Laufwerk nichts lesen."
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid ""
-"Read from the drive itself, as Windows passes it on. Drives report "
-"differently: a drive that says it's healthy can still fail, so keep backups."
-msgstr ""
-"Direkt vom Laufwerk gelesen, so wie Windows es weitergibt. Laufwerke melden "
-"unterschiedlich: Ein Laufwerk, das gesund meldet, kann trotzdem ausfallen, "
-"also erstellen Sie Sicherungen."
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "Reading the drives…"
-msgstr "Laufwerke werden gelesen…"
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "Couldn't read the drives: {reason}"
-msgstr "Laufwerke konnten nicht gelesen werden: {reason}"
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "No drive reported its health."
-msgstr "Kein Laufwerk hat seinen Zustand gemeldet."
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "{n}% of its life used"
-msgstr "{n} % der Lebensdauer verbraucht"
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "{name} may be failing"
-msgstr "{name} fällt möglicherweise aus"
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "{name} needs a look"
-msgstr "{name} sollte geprüft werden"
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid ". Copy what matters off it soon."
-msgstr ". Kopieren Sie Wichtiges bald davon weg."
-
 #: crates/glint-ui/src/dialogs/duplicates.rs
 msgid "Hard-link"
 msgstr "Hardlink"
@@ -15322,6 +15162,11 @@ msgstr " nach {pattern}"
 #: crates/glint-ui/src/dialogs/rules.rs
 msgid ", unchanged {days}"
 msgstr ", {days} unverändert"
+
+#. a count of one: {n} is 1
+#: crates/glint-ui/src/dialogs/rules.rs
+msgid "{n} day"
+msgstr "{n} Tag"
 
 #: crates/glint-ui/src/dialogs/rules.rs
 msgid "the cloud"
@@ -18171,6 +18016,120 @@ msgstr ""
 #: crates/glint-ui/src/workspace.rs
 msgid "Properties are for files on disk"
 msgstr "Eigenschaften gibt es für Dateien auf dem Datenträger"
+
+#~ msgid "Drive health"
+#~ msgstr "Laufwerkszustand"
+
+#~ msgid "Failing"
+#~ msgstr "Fällt aus"
+
+#~ msgid "Healthy"
+#~ msgstr "Gesund"
+
+#~ msgid "May be failing"
+#~ msgstr "Fällt möglicherweise aus"
+
+#~ msgid "Needs a look"
+#~ msgstr "Sollte geprüft werden"
+
+#~ msgid "SD card"
+#~ msgstr "SD-Karte"
+
+#~ msgid "Virtual"
+#~ msgstr "Virtuell"
+
+#~ msgid "{t} °C (warns at {w} °C)"
+#~ msgstr "{t} °C (Warnung ab {w} °C)"
+
+#~ msgid "{t} °C"
+#~ msgstr "{t} °C"
+
+#~ msgid "Temperature"
+#~ msgstr "Temperatur"
+
+#~ msgid "Life used"
+#~ msgstr "Verbrauchte Lebensdauer"
+
+#~ msgid "{n}% of what it's rated for"
+#~ msgstr "{n} % des Nennwerts"
+
+#~ msgid "{n}% left (warns below {th}%)"
+#~ msgstr "{n} % übrig (Warnung unter {th} %)"
+
+#~ msgid "{n}% left"
+#~ msgstr "{n} % übrig"
+
+#~ msgid "Spare blocks"
+#~ msgstr "Reserveblöcke"
+
+#~ msgid "Written to it"
+#~ msgstr "Geschriebene Daten"
+
+#~ msgid "{hours} hours (about {days})"
+#~ msgstr "{hours} Stunden (etwa {days})"
+
+#~ msgid "{hours} hours"
+#~ msgstr "{hours} Stunden"
+
+#~ msgid "Hours on"
+#~ msgstr "Betriebsstunden"
+
+#~ msgid "Times turned on"
+#~ msgstr "Einschaltvorgänge"
+
+#~ msgid "Power lost while on"
+#~ msgstr "Stromausfälle im Betrieb"
+
+#~ msgid "Errors it couldn't fix"
+#~ msgstr "Nicht behebbare Fehler"
+
+#~ msgid "Sectors moved aside"
+#~ msgstr "Umgelagerte Sektoren"
+
+#~ msgid "Sectors waiting to be checked"
+#~ msgstr "Sektoren, die noch geprüft werden müssen"
+
+#~ msgid "Disk {n}"
+#~ msgstr "Datenträger {n}"
+
+#~ msgid "Holds {drives}"
+#~ msgstr "Enthält {drives}"
+
+#~ msgid "Reasons"
+#~ msgstr "Gründe"
+
+#~ msgid "Windows couldn't read anything from this drive."
+#~ msgstr "Windows konnte von diesem Laufwerk nichts lesen."
+
+#~ msgid ""
+#~ "Read from the drive itself, as Windows passes it on. Drives report "
+#~ "differently: a drive that says it's healthy can still fail, so keep "
+#~ "backups."
+#~ msgstr ""
+#~ "Direkt vom Laufwerk gelesen, so wie Windows es weitergibt. Laufwerke "
+#~ "melden unterschiedlich: Ein Laufwerk, das gesund meldet, kann trotzdem "
+#~ "ausfallen, also erstellen Sie Sicherungen."
+
+#~ msgid "Reading the drives…"
+#~ msgstr "Laufwerke werden gelesen…"
+
+#~ msgid "Couldn't read the drives: {reason}"
+#~ msgstr "Laufwerke konnten nicht gelesen werden: {reason}"
+
+#~ msgid "No drive reported its health."
+#~ msgstr "Kein Laufwerk hat seinen Zustand gemeldet."
+
+#~ msgid "{n}% of its life used"
+#~ msgstr "{n} % der Lebensdauer verbraucht"
+
+#~ msgid "{name} may be failing"
+#~ msgstr "{name} fällt möglicherweise aus"
+
+#~ msgid "{name} needs a look"
+#~ msgstr "{name} sollte geprüft werden"
+
+#~ msgid ". Copy what matters off it soon."
+#~ msgstr ". Kopieren Sie Wichtiges bald davon weg."
 
 #~ msgid "{count} folders"
 #~ msgstr "{count} Ordner"

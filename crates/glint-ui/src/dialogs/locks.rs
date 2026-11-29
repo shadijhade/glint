@@ -1,4 +1,4 @@
-//! What holds a file open, and stopping it. Built the way [`super::drive_health`] is.
+//! What holds a file open, and stopping it.
 //!
 //! - [`open`]: the inspector for some paths.
 //! - [`Source`] (glint-core's `who_locks`, `stop_locking_process`).

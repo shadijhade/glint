@@ -1,11 +1,10 @@
-//! Dialogs: one file each, all built the way [`drive_health`] is. Read that file first.
+//! Dialogs: one file each, all built the way [`timeline`] is. Read that file first.
 //!
 //! The pattern every dialog follows:
 //!
 //! 1. **A model entity** holds the data and its state (loading, failed, ready). It calls glint-core through
-//!    `core_bridge::run`, so the UI thread never waits. Dialogs that share data with other views (Drive
-//!    health also feeds a badge and a banner) keep one model in a global; a dialog of its own keeps it in
-//!    its view.
+//!    `core_bridge::run`, so the UI thread never waits. Dialogs that share data with other views keep one
+//!    model in a global; a dialog of its own keeps it in its view.
 //! 2. **A view entity** renders the model with kit controls, theme tokens and `t!`, mirrored for right to
 //!    left, with an accessibility role and name on everything that has meaning.
 //! 3. **`open(window, cx)`** shows the view in the window's dialog layer with [`show`]: Escape closes it,
@@ -13,7 +12,7 @@
 //! 4. **A headless test** opens it with fake data and checks the rows and their accessibility labels.
 //!    Fake data comes from a `Source` the model takes (a function returning a future), so no test touches
 //!    the real core.
-//! 5. **An action** (`ShowDriveHealth`) and, where it makes sense, a button, open it. Register the action's
+//! 5. **An action** (`ShowRecentChanges`) and, where it makes sense, a button, open it. Register the action's
 //!    handler on the workspace.
 
 use crate::kit::prelude::*;
@@ -44,7 +43,6 @@ pub mod convert;
 pub mod data_tools;
 /// Converting documents.
 pub mod doc_convert;
-pub mod drive_health;
 /// Duplicate files.
 pub mod duplicates;
 /// A file's history.

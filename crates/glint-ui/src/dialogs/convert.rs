@@ -1,5 +1,4 @@
 //! Converting pictures: "Convert picture…" and "Convert N pictures…".
-//! Built the way [`super::drive_health`] is.
 //!
 //! - [`CONVERTS`], [`can_convert`] (by name; the menus know the rest).
 //! - [`open`] and [`ConvertDialog`].

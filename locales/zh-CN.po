@@ -1587,7 +1587,6 @@ msgid "Share the selection…"
 msgstr "分享选中项…"
 
 #: crates/glint-ui/src/components/command_bar/menus.rs
-#: crates/glint-ui/src/dialogs/drive_health.rs
 msgid "Check"
 msgstr "检查"
 
@@ -2491,7 +2490,6 @@ msgstr "1 天"
 
 #. a count other than one: {n} is the number
 #: crates/glint-ui/src/components/disk_usage/view.rs
-#: crates/glint-ui/src/dialogs/drive_health.rs
 #: crates/glint-ui/src/dialogs/rules.rs
 msgid "{n} days"
 msgstr "{n} 天"
@@ -2525,7 +2523,6 @@ msgstr "无法绘制“{title}”"
 #: crates/glint-ui/src/components/disk_usage/view.rs
 #: crates/glint-ui/src/components/file_grid/empty.rs
 #: crates/glint-ui/src/components/file_list/states.rs
-#: crates/glint-ui/src/dialogs/drive_health.rs
 #: crates/glint-ui/src/dialogs/media_tools.rs
 msgid "Try again"
 msgstr "重试"
@@ -4937,11 +4934,6 @@ msgid "Keyboard shortcuts"
 msgstr "键盘快捷键"
 
 #: crates/glint-ui/src/components/palette/commands.rs
-#: crates/glint-ui/src/dialogs/drive_health.rs crates/glint-ui/src/workspace.rs
-msgid "Drive health"
-msgstr "驱动器健康"
-
-#: crates/glint-ui/src/components/palette/commands.rs
 msgid ""
 "Add a remote connection: a cloud (Google Drive, OneDrive, Dropbox and 60 "
 "more), an S3 bucket, a WebDAV or an SFTP server"
@@ -5991,7 +5983,6 @@ msgid "Preview of {name}"
 msgstr "{name} 的预览"
 
 #: crates/glint-ui/src/components/preview/frame.rs
-#: crates/glint-ui/src/dialogs/drive_health.rs
 msgid "Details"
 msgstr "详情"
 
@@ -12442,154 +12433,6 @@ msgstr "“转换文档”接受 Word、OpenDocument、Markdown、HTML、EPUB、
 msgid "Convert document"
 msgstr "转换文档"
 
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "Failing"
-msgstr "正在故障"
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "Healthy"
-msgstr "健康"
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "May be failing"
-msgstr "可能故障"
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "Needs a look"
-msgstr "需要查看"
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "SD card"
-msgstr "SD 卡"
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "Virtual"
-msgstr "虚拟"
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "{t} °C (warns at {w} °C)"
-msgstr "{t} °C（在 {w} °C 时警告）"
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "{t} °C"
-msgstr "{t} °C"
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "Temperature"
-msgstr "温度"
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "Life used"
-msgstr "已用寿命"
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "{n}% of what it's rated for"
-msgstr "其额定值的 {n}%"
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "{n}% left (warns below {th}%)"
-msgstr "剩余 {n}%（低于 {th}% 时警告）"
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "{n}% left"
-msgstr "剩余 {n}%"
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "Spare blocks"
-msgstr "备用块"
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "Written to it"
-msgstr "写入量"
-
-#. a count of one: {n} is 1
-#: crates/glint-ui/src/dialogs/drive_health.rs
-#: crates/glint-ui/src/dialogs/rules.rs
-msgid "{n} day"
-msgstr "{n} 天"
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "{hours} hours (about {days})"
-msgstr "{hours} 小时（约 {days}）"
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "{hours} hours"
-msgstr "{hours} 小时"
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "Hours on"
-msgstr "通电时长"
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "Times turned on"
-msgstr "通电次数"
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "Power lost while on"
-msgstr "通电时断电"
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "Errors it couldn't fix"
-msgstr "无法修复的错误"
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "Sectors moved aside"
-msgstr "移出的扇区"
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "Sectors waiting to be checked"
-msgstr "待检查的扇区"
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "Disk {n}"
-msgstr "磁盘 {n}"
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "Holds {drives}"
-msgstr "包含 {drives}"
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "Reasons"
-msgstr "原因"
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "Windows couldn't read anything from this drive."
-msgstr "Windows 无法从此驱动器读取任何内容。"
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid ""
-"Read from the drive itself, as Windows passes it on. Drives report "
-"differently: a drive that says it's healthy can still fail, so keep backups."
-msgstr "从驱动器本身读取，如 Windows 传递的那样。驱动器报告各不相同：自称健康的驱动器仍可能故障，因此请保留备份。"
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "Reading the drives…"
-msgstr "正在读取驱动器…"
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "Couldn't read the drives: {reason}"
-msgstr "无法读取驱动器：{reason}"
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "No drive reported its health."
-msgstr "没有驱动器报告其健康状态。"
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "{n}% of its life used"
-msgstr "已用其寿命的 {n}%"
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "{name} may be failing"
-msgstr "{name} 可能故障"
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid "{name} needs a look"
-msgstr "{name} 需要查看"
-
-#: crates/glint-ui/src/dialogs/drive_health.rs
-msgid ". Copy what matters off it soon."
-msgstr "。请尽快复制其中的重要内容。"
-
 #: crates/glint-ui/src/dialogs/duplicates.rs
 msgid "Hard-link"
 msgstr "硬链接"
@@ -14681,6 +14524,11 @@ msgstr " 到 {pattern}"
 #: crates/glint-ui/src/dialogs/rules.rs
 msgid ", unchanged {days}"
 msgstr "，未更改 {days}"
+
+#. a count of one: {n} is 1
+#: crates/glint-ui/src/dialogs/rules.rs
+msgid "{n} day"
+msgstr "{n} 天"
 
 #: crates/glint-ui/src/dialogs/rules.rs
 msgid "the cloud"
@@ -17325,6 +17173,117 @@ msgstr "对于压缩包内的内容，预览窗格（Alt+P）显示其详情。"
 #: crates/glint-ui/src/workspace.rs
 msgid "Properties are for files on disk"
 msgstr "属性适用于磁盘上的文件"
+
+#~ msgid "Drive health"
+#~ msgstr "驱动器健康"
+
+#~ msgid "Failing"
+#~ msgstr "正在故障"
+
+#~ msgid "Healthy"
+#~ msgstr "健康"
+
+#~ msgid "May be failing"
+#~ msgstr "可能故障"
+
+#~ msgid "Needs a look"
+#~ msgstr "需要查看"
+
+#~ msgid "SD card"
+#~ msgstr "SD 卡"
+
+#~ msgid "Virtual"
+#~ msgstr "虚拟"
+
+#~ msgid "{t} °C (warns at {w} °C)"
+#~ msgstr "{t} °C（在 {w} °C 时警告）"
+
+#~ msgid "{t} °C"
+#~ msgstr "{t} °C"
+
+#~ msgid "Temperature"
+#~ msgstr "温度"
+
+#~ msgid "Life used"
+#~ msgstr "已用寿命"
+
+#~ msgid "{n}% of what it's rated for"
+#~ msgstr "其额定值的 {n}%"
+
+#~ msgid "{n}% left (warns below {th}%)"
+#~ msgstr "剩余 {n}%（低于 {th}% 时警告）"
+
+#~ msgid "{n}% left"
+#~ msgstr "剩余 {n}%"
+
+#~ msgid "Spare blocks"
+#~ msgstr "备用块"
+
+#~ msgid "Written to it"
+#~ msgstr "写入量"
+
+#~ msgid "{hours} hours (about {days})"
+#~ msgstr "{hours} 小时（约 {days}）"
+
+#~ msgid "{hours} hours"
+#~ msgstr "{hours} 小时"
+
+#~ msgid "Hours on"
+#~ msgstr "通电时长"
+
+#~ msgid "Times turned on"
+#~ msgstr "通电次数"
+
+#~ msgid "Power lost while on"
+#~ msgstr "通电时断电"
+
+#~ msgid "Errors it couldn't fix"
+#~ msgstr "无法修复的错误"
+
+#~ msgid "Sectors moved aside"
+#~ msgstr "移出的扇区"
+
+#~ msgid "Sectors waiting to be checked"
+#~ msgstr "待检查的扇区"
+
+#~ msgid "Disk {n}"
+#~ msgstr "磁盘 {n}"
+
+#~ msgid "Holds {drives}"
+#~ msgstr "包含 {drives}"
+
+#~ msgid "Reasons"
+#~ msgstr "原因"
+
+#~ msgid "Windows couldn't read anything from this drive."
+#~ msgstr "Windows 无法从此驱动器读取任何内容。"
+
+#~ msgid ""
+#~ "Read from the drive itself, as Windows passes it on. Drives report "
+#~ "differently: a drive that says it's healthy can still fail, so keep "
+#~ "backups."
+#~ msgstr "从驱动器本身读取，如 Windows 传递的那样。驱动器报告各不相同：自称健康的驱动器仍可能故障，因此请保留备份。"
+
+#~ msgid "Reading the drives…"
+#~ msgstr "正在读取驱动器…"
+
+#~ msgid "Couldn't read the drives: {reason}"
+#~ msgstr "无法读取驱动器：{reason}"
+
+#~ msgid "No drive reported its health."
+#~ msgstr "没有驱动器报告其健康状态。"
+
+#~ msgid "{n}% of its life used"
+#~ msgstr "已用其寿命的 {n}%"
+
+#~ msgid "{name} may be failing"
+#~ msgstr "{name} 可能故障"
+
+#~ msgid "{name} needs a look"
+#~ msgstr "{name} 需要查看"
+
+#~ msgid ". Copy what matters off it soon."
+#~ msgstr "。请尽快复制其中的重要内容。"
 
 #~ msgid "{count} folders"
 #~ msgstr "{count} 个文件夹"

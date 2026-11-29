@@ -1,6 +1,6 @@
 //! Checking files with Microsoft Defender: a custom scan of what's chosen, in a dialog with Stop, that lists the
-//! threats Defender found and where. Built the way [`super::drive_health`] is. (Its secrets and YARA checks went with
-//! Kingfisher and YARA-X.)
+//! threats Defender found and where.
+//! (Its secrets and YARA checks went with Kingfisher and YARA-X.)
 //!
 //! - [`Check`], a model entity: the scan and what it found.
 //! - [`open`]: the dialog, with Stop.

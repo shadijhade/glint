@@ -3,7 +3,7 @@
 //! Language and reading direction are process-wide (see `i18n`), and the test runner runs tests on several
 //! threads, so every test that renders a view or flips the direction holds [`lock`] for its whole body.
 
-use crate::{actions, core_bridge, dialogs, i18n, state, theme};
+use crate::{actions, core_bridge, i18n, state, theme};
 use glint_model::store::Backdrop;
 use gpui_kit::base::Root;
 use gpui_kit::{
@@ -36,9 +36,6 @@ pub(crate) fn init(cx: &mut App) {
     theme::apply(cx);
     actions::init(cx);
     core_bridge::init_with(cx, false);
-    // The drives' health is read from the real drives by default, and the answer would arrive whenever the PC
-    // gets to it: while a test looks at This PC, say, changing its tiles. Tests get an answer of nothing at once.
-    dialogs::drive_health::init_with(cx, std::sync::Arc::new(|| Box::pin(async { Ok(Vec::new()) })));
 }
 
 /// Opens a window the way the app does (`gpui_kit::open_window`, so the dialog and notification layers are

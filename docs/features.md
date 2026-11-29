@@ -147,7 +147,6 @@ The service only runs once you opt in, with every privilege removed except the t
 
 -   **Folder sizes.** With instant search on, every folder shows its size as it opens, and search results show folder totals too. Otherwise one click measures them with pdu. A bar behind each size shows how it compares with the biggest in the folder.
 -   **Compress in place.** Folders take less space and still open normally (games, apps, tools, old projects), with Windows' own transparent compression and no admin rights for your own files. The saving is measured on a sample first, and `Ctrl+Z` decompresses.
--   **Drive health**, in This PC: each drive's temperature, wear, hours on, data written and errors, read from the drive itself without admin rights, and a warning when one may be failing.
 -   **Clean up** and **Find duplicates** are in [Tools](#tools).
 
 ### Disk usage map

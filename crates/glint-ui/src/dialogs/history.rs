@@ -1,5 +1,5 @@
 //! A file's history: what was renamed, moved, deleted, sent to the Recycle Bin or taken out of it, on the drives
-//! instant search covers. Built the way [`super::drive_health`] is (see [`super`]).
+//! instant search covers.
 //!
 //! - [`History`], a model entity: query, span, answer, loading, problem.
 //! - [`Source::answer`], glint-core's `index_history`; [`Source::enable`], glint-core's `index_enable`.

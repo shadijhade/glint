@@ -296,7 +296,6 @@ A tour of what Glint does. **Every feature, in detail: [docs/features.md](docs/f
 -   **What's locking this?** The programs holding a file open, and **End** to close one.
 -   **Where did a file go?** 30 days of renames, moves and deletes, read from each drive's change journal.
 -   **File X-Ray.** Checksums against a pasted one, who signed a program and hidden streams; scan with Microsoft Defender.
--   **Drive health.** Each drive's temperature, wear and errors, read without administrator rights.
 
 [More about the tools →](docs/features.md#tools)
 

@@ -1,5 +1,5 @@
 //! PDF tools: merge, split, keep or take out pages, turn pages, make smaller, save the pictures, add or take off a
-//! password, stamp. Built the way [`super::drive_health`] is.
+//! password, stamp.
 //!
 //! - [`PdfMode`], [`modes`]: the tools.
 //! - [`is_pdf`] (by name; the menus know the rest).

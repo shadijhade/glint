@@ -1,5 +1,5 @@
 //! Duplicate files: groups of identical files in a folder, which copy to keep, and what to do with the rest. It works
-//! through glint-core's `dedup.rs`. Built as [`super::drive_health`] is.
+//! through glint-core's `dedup.rs`.
 //!
 //! - [`open`]: the dialog for a folder.
 //! - The model's `Drop` stops a scan still running.
