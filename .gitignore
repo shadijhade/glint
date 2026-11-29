@@ -22,3 +22,6 @@ bench-results/
 
 # Python scripts in scripts/dev
 __pycache__/
+
+# rg.exe and fd.exe: downloaded by scripts/fetch-tools.mjs, verified against crates/glint/binaries/pinned.json
+/crates/glint/binaries/*.exe

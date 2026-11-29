@@ -544,15 +544,16 @@ The others, from FFmpeg to rclone, install with one click when a feature needs t
 
 ## Build from source
 
-You need Windows 10 or 11 and [Rust](https://www.rust-lang.org/tools/install) (stable, MSVC toolchain, with the Visual Studio C++ build tools). [Node.js](https://nodejs.org/) 22 or newer is only for the release scripts (they use nothing from npm), and [NSIS](https://nsis.sourceforge.io/) 3 only to pack an installer.
+You need Windows 10 or 11 and [Rust](https://www.rust-lang.org/tools/install) (stable, MSVC toolchain, with the Visual Studio C++ build tools). [Node.js](https://nodejs.org/) 22 or newer runs `scripts/fetch-tools.mjs` and the release scripts (they use nothing from npm), and [NSIS](https://nsis.sourceforge.io/) 3 only to pack an installer.
 
 ```bash
 git clone https://github.com/shadijhade/glint.git
 cd glint
+node scripts/fetch-tools.mjs
 cargo run -p glint
 ```
 
-The first build compiles GPUI and all the other dependencies, which takes several minutes; later ones take seconds. Everything builds into `target\ui` (set in `.cargo/config.toml`). `cargo build --release -p glint -p shadui-index` makes `Glint.exe` and the instant search service in `target\ui\release`, and `npm run installer` packs them into `Glint-setup.exe`. The Windows x64 builds of ripgrep, fd and pdu ship in `crates/glint/binaries/`, and `crates/glint/build.rs` puts them next to the built `Glint.exe`. `npm run release`, or the release workflow when a version tag is pushed, builds a release on top of that: the update package the app installs, code signing, and the winget and Scoop manifests ([docs/releasing.md](docs/releasing.md)).
+The first build compiles GPUI and all the other dependencies, which takes several minutes; later ones take seconds. Everything builds into `target\ui` (set in `.cargo/config.toml`). `cargo build --release -p glint -p shadui-index` makes `Glint.exe` and the instant search service in `target\ui\release`, and `npm run installer` packs them into `Glint-setup.exe`. `node scripts/fetch-tools.mjs` downloads the official Windows x64 builds of ripgrep and fd into `crates/glint/binaries/` and verifies them against the SHA-256 digests in `pinned.json` there; `crates/glint/build.rs` copies them next to the built `Glint.exe`. `npm run release`, or the release workflow when a version tag is pushed, builds a release on top of that: the update package the app installs, code signing, and the winget and Scoop manifests ([docs/releasing.md](docs/releasing.md)).
 
 The checks to run before you commit:
 

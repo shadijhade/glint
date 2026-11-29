@@ -11,7 +11,7 @@ Thanks for helping make Glint faster and better! Bug reports, ideas, docs fixes 
 
 ## Set up
 
-You need Windows 10 or 11 and [Rust](https://www.rust-lang.org/tools/install) (stable, MSVC toolchain, with the Visual Studio C++ build tools). [Node.js](https://nodejs.org/) 22 or newer is needed only for the release scripts in `scripts/` (they use Node's own modules, so there is no `npm install`), and [NSIS](https://nsis.sourceforge.io/) 3 only to pack an installer.
+You need Windows 10 or 11 and [Rust](https://www.rust-lang.org/tools/install) (stable, MSVC toolchain, with the Visual Studio C++ build tools). [Node.js](https://nodejs.org/) 22 or newer is needed for `scripts/fetch-tools.mjs`, which downloads the bundled `rg` and `fd` (run it once after cloning), and for the release scripts in `scripts/` (they use Node's own modules, so there is no `npm install`), and [NSIS](https://nsis.sourceforge.io/) 3 only to pack an installer.
 
 ```bash
 git clone https://github.com/shadijhade/glint.git
@@ -74,7 +74,7 @@ Five crates make a workspace (`Cargo.toml`): `crates/glint` is `Glint.exe` (a th
 | `crates/glint-ui/src/theme.rs`, `crates/glint-model/src/color.rs` | Windows 11's Mica and the accent color; colors as the theme's tokens |
 | `crates/glint-core/src/openers.rs`, `crates/glint-core/src/calc.rs`, `crates/glint-core/src/zoxide.rs` | Open in… (the editors and terminals found), the calculator in `Ctrl+K` (fend), and folder history shared with zoxide |
 | `crates/shadui-index/`, `crates/glint-core/src/index.rs` | The opt-in instant-search service (NTFS MFT + USN journal): names, folder sizes, maps, what grew and what moved ([docs/instant-search.md](docs/instant-search.md)); turning it on and off from the app |
-| `crates/glint/binaries/` | Bundled `rg` and `fd` executables |
+| `crates/glint/binaries/` | `pinned.json`: the versions and SHA-256 digests of the bundled `rg` and `fd`. `node scripts/fetch-tools.mjs` downloads the programs here; they are not in git |
 | `crates/glint/installer/` | The NSIS installer: its pages, hooks, look and artwork, and the **Extra tools** page ([crates/glint/installer/README.md](crates/glint/installer/README.md), [docs/releasing.md](docs/releasing.md#the-installer)) |
 | `crates/glint-core/src/tools.rs`, `crates/glint-core/src/proc.rs`, `crates/glint-ui/src/components/settings/tools.rs` | Every program Glint drives: the bundled ones, and optional ones installed on demand with winget or from their GitHub release (pinned by SHA-256) ([docs/tools.md](docs/tools.md)); finding and running them, a lane per tab; Settings → Tools, and the install card a feature shows when its tool is missing |
 | `vendor/` | The patched GPUI crates ([docs/gpui/VENDOR.md](docs/gpui/VENDOR.md)) |
@@ -141,7 +141,7 @@ Prefer crates that are light and pure Rust, and say what one adds to `Glint.exe`
 
 ## Updating a bundled tool
 
-Download the `x86_64-pc-windows-msvc` build from the tool's official GitHub release, check its SHA-256 against the digest GitHub shows for the asset, and replace the file in `crates/glint/binaries/` (keep the `-x86_64-pc-windows-msvc.exe` suffix). Then update the version in `README.md` and `THIRD_PARTY_LICENSES.md`, and run `npm run check-imports -- crates/glint/binaries/<tool>-x86_64-pc-windows-msvc.exe` to see whether the new build imports anything Windows 10 might not have ([why](docs/releasing.md#windows-10-can-start-it)).
+In `crates/glint/binaries/pinned.json`, set the tool's `version`, the `url` of the `x86_64-pc-windows-msvc` archive in its official GitHub release, `archiveSha256` (the digest GitHub shows for that asset) and `member` (the program's path inside the archive). Run `node scripts/fetch-tools.mjs --pin`: it downloads the archive, verifies it against `archiveSha256`, and writes the program's own digest to `sha256`. Then update the version in `README.md` and `THIRD_PARTY_LICENSES.md`, and run `npm run check-imports -- crates/glint/binaries/<tool>-x86_64-pc-windows-msvc.exe` to see whether the new build imports anything Windows 10 might not have ([why](docs/releasing.md#windows-10-can-start-it)).
 
 ## Calling a Windows function
 

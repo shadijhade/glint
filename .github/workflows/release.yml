@@ -52,6 +52,11 @@ jobs:
         with:
           node-version: "22"
 
+      # rg.exe and fd.exe are not in git: this downloads the official releases and verifies their SHA-256 digests
+      # against crates/glint/binaries/pinned.json. The tests, the import check and the installer use them.
+      - name: Download rg and fd
+        run: node scripts/fetch-tools.mjs
+
       - name: Install Rust stable
         uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
         with:

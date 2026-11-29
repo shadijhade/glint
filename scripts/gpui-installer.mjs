@@ -124,7 +124,8 @@ const files = [
     { name: "THIRD_PARTY_CRATES.md", from: join(root, "THIRD_PARTY_CRATES.md") },
 ];
 for (const file of files) {
-    if (!file.built && !existsSync(file.from)) problem(`${file.from} is missing (it goes in the installer as ${file.name}).`);
+    const fetchHint = file.name === "rg.exe" || file.name === "fd.exe" ? " Run node scripts/fetch-tools.mjs to download it." : "";
+    if (!file.built && !existsSync(file.from)) problem(`${file.from} is missing (it goes in the installer as ${file.name}).${fetchHint}`);
 }
 
 // The service: optional. Glint.exe finds it beside itself (glint-core's index.rs); without it the Extra tools

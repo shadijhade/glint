@@ -3,9 +3,9 @@
 //! The version numbers come from the workspace version (CARGO_PKG_VERSION), written to glint-version.h in
 //! OUT_DIR for the resource compiler. Only Windows builds get resources; other targets skip this.
 //!
-//! It also puts rg.exe and fd.exe next to the built Glint.exe, as tauri-build did for every dev build
-//! and the installer does: glint-core runs the copy beside the app first (proc::locate), so a dev build never
-//! falls back to whatever the PATH holds.
+//! It also copies rg.exe and fd.exe next to the built Glint.exe, as the installer does. scripts/fetch-tools.mjs
+//! downloads them into crates/glint/binaries. glint-core runs the copy beside the app first (proc::locate), so a
+//! dev build does not fall back to whatever is on the PATH.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -67,7 +67,13 @@ fn bundle_tools(manifest_dir: &Path, out_dir: &Path) {
         let fresh = match (fs::metadata(&source), fs::metadata(&target)) {
             (Ok(s), Ok(t)) => s.len() == t.len() && s.modified().ok() <= t.modified().ok(),
             (Ok(_), Err(_)) => false,
-            (Err(_), _) => true,
+            (Err(_), Ok(_)) => true,
+            (Err(_), Err(_)) => {
+                println!(
+                    "cargo:warning={tool}.exe is missing from crates/glint/binaries (run node scripts/fetch-tools.mjs)"
+                );
+                true
+            }
         };
         if !fresh && let Err(err) = fs::copy(&source, &target) {
             println!("cargo:warning=couldn't put {tool}.exe next to Glint.exe: {err}");
