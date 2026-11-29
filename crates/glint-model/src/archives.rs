@@ -1,10 +1,4 @@
-//! Ported from src/lib/archives.ts.
-//!
 //! The archives Glint reads (glint-core's archive/read.rs): which file names Enter opens like folders.
-//!
-//! NOTE(port): the TypeScript file also held three zustand stores (`usePasswordAsk`, `useCompressAsk`,
-//! `useUnlocks`) and `askArchivePassword`. They are live UI state, so the GPUI layer owns them and they
-//! are not ported here.
 
 /// Disk images, installers and packages 7-Zip reads (archive/image.rs): Enter browses these...
 pub const IMAGES_BROWSED: [&str; 25] = [
@@ -15,9 +9,8 @@ pub const IMAGES_BROWSED: [&str; 25] = [
 /// ...and these it looks inside on request (Windows mounts discs and disks, and runs programs).
 pub const IMAGES_ON_REQUEST: [&str; 5] = ["iso", "img", "vhd", "vhdx", "exe"];
 
-/// Extensions Enter opens like a folder: archives, tars (.tar.gz ends in "gz" like a lone .gz), single
-/// compressed files. This is the TypeScript `BROWSED` list: its own names, then
-/// `IMAGES_BROWSED`.
+/// Extensions Enter opens like a folder: archives, tars (.tar.gz ends in "gz" like a lone .gz), single compressed
+/// files. The list's own names come first, then `IMAGES_BROWSED`.
 pub const BROWSED_OWN: [&str; 15] = [
     "zip", "7z", "rar", "tar", "tgz", "txz", "tbz", "tbz2", "tzst", "gz", "xz", "bz2", "zst", "lz4", "cab",
 ];
@@ -32,9 +25,8 @@ pub fn is_browsed_ext(ext: &str) -> bool {
 /// next to them.
 pub const SINGLE_FILE: [&str; 5] = ["gz", "xz", "bz2", "zst", "lz4"];
 
-/// Files that are archives by another name (a .docx, a .jar, an .msi...): Enter opens them in their app
-/// (or runs the installer), and "Open as archive" looks inside. This is the TypeScript `ON_REQUEST` list:
-/// its own names, then `IMAGES_ON_REQUEST`.
+/// Files that are archives by another name (a .docx, a .jar, an .msi...): Enter opens them in their app (or runs the
+/// installer), and "Open as archive" looks inside. The list's own names come first, then `IMAGES_ON_REQUEST`.
 pub const ON_REQUEST_OWN: [&str; 38] = [
     "docx",
     "docm",
@@ -82,10 +74,9 @@ pub fn is_on_request_ext(ext: &str) -> bool {
     ON_REQUEST_OWN.contains(&lower.as_str()) || IMAGES_ON_REQUEST.contains(&lower.as_str())
 }
 
-/// Whether `path` goes into an archive, by its names: a dot, one of the extensions of `BROWSED` or
-/// `ON_REQUEST` (any case), and then a separator or the end. This is the TypeScript `ARCHIVE_IN_PATH`
-/// regular expression, written out: every `.` is tried, and what follows it up to the next separator
-/// must be exactly one of the extensions (so ".tar.gz" counts through its ".gz", and ".zipper" does not).
+/// Whether `path` goes into an archive, by its names: a dot, one of the extensions of `BROWSED` or `ON_REQUEST` (any
+/// case), and then a separator or the end. Every `.` is tried, and what follows it up to the next separator must be
+/// exactly one of the extensions (so ".tar.gz" counts through its ".gz", and ".zipper" does not).
 pub fn archive_in_path(path: &str) -> bool {
     path.split(['\\', '/']).any(|segment| {
         segment.match_indices('.').any(|(at, _)| {

@@ -1,5 +1,3 @@
-//! Ported from src/lib/cd.ts.
-//!
 //! The address bar's cd command line: what each shell is typed to run to go to a folder, what it is typed
 //! to run a script with, and the check that tells the person typing apart from the terminal's own reports.
 //!
@@ -8,8 +6,8 @@
 
 /// What a shell is told to go to `path` (a Windows path), as typed at its prompt, Enter included.
 ///
-/// `shell` is the name the terminal gives its tab (`pwsh`, `powershell`, `cmd`, `bash`, `wsl`, `nu`); any
-/// other name gets the plain `cd "..."` that the TypeScript used as its fallback.
+/// `shell` is the name the terminal gives its tab (`pwsh`, `powershell`, `cmd`, `bash`, `wsl`, `nu`); any other name
+/// gets a plain `cd "..."`.
 pub fn cd_command(shell: &str, path: &str) -> String {
     match shell {
         // Inside single quotes: PowerShell doubles a quote, bash closes, escapes and reopens one.
@@ -26,8 +24,8 @@ pub fn cd_command(shell: &str, path: &str) -> String {
 /// What a shell is told to run `program` (a Windows path) with `args`, as typed at its prompt, Enter
 /// included: each quoted as the shell needs, so spaces and quotes in paths stay as they are.
 ///
-/// `program` comes first in the list the quoting is applied to, as in the TypeScript. The fallback for
-/// other shell names does no escaping at all, so it is only for shells the app doesn't know.
+/// `program` comes first in the list the quoting is applied to. The fallback for other shell names does no escaping at
+/// all, so it is only for shells the app doesn't know.
 pub fn run_line(shell: &str, program: &str, args: &[&str]) -> String {
     let mut words = Vec::with_capacity(args.len() + 1);
     words.push(program);
@@ -43,7 +41,7 @@ pub fn run_line(shell: &str, program: &str, args: &[&str]) -> String {
             format!("{}\r", quoted.join(" "))
         }
         "bash" => {
-            // The argument list is joined even when it is empty, so an empty list leaves a trailing space, as before.
+            // The argument list is joined even when it is empty, so an empty list leaves a trailing space.
             let rest: Vec<String> = args.iter().map(|a| single_quoted_bash(a)).collect();
             format!("\"$(cygpath -u {})\" {}\r", single_quoted_bash(program), rest.join(" "))
         }
@@ -85,7 +83,7 @@ pub fn quoted_paths(shell: &str, paths: &[String]) -> String {
 /// Whether what a terminal sends is the person typing, rather than its own reports: focus in and out
 /// (ESC [I, ESC [O) and the cursor's position (ESC [row;colR).
 ///
-/// Matches the TypeScript's regex exactly: the report must be the whole string, and the digits are ASCII.
+/// The report must be the whole string, and the digits are ASCII.
 pub fn is_typing(data: &str) -> bool {
     !is_terminal_report(data)
 }
@@ -120,7 +118,7 @@ fn is_terminal_report(data: &str) -> bool {
     is_ascii_digits(row) && is_ascii_digits(col)
 }
 
-/// One or more ASCII digits, like the TypeScript's `\d+`.
+/// One or more ASCII digits.
 fn is_ascii_digits(text: &str) -> bool {
     !text.is_empty() && text.bytes().all(|b| b.is_ascii_digit())
 }
@@ -204,7 +202,7 @@ mod tests {
 
     #[test]
     fn run_line_keeps_the_trailing_space_bash_and_fallback_leave_without_arguments() {
-        // Ported as the TypeScript builds it: the argument list is joined even when empty.
+        // The argument list is joined even when empty.
         assert_eq!(run_line("bash", "C:\\x.exe", &[]), "\"$(cygpath -u 'C:\\x.exe')\" \r");
         assert_eq!(run_line("zsh", "C:\\x.exe", &[]), "\"C:\\x.exe\" \r");
     }

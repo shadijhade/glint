@@ -1,17 +1,13 @@
-//! The plain types of the archives part: what staging, compressing and extracting ask of glint-core and answer,
-//! and what the part tells the person while it works. Ported from `Staged`, `Progress`, `CompressFormat` and
-//! `archiveStage`/`archiveCompress`/`archiveExtractHere` in src/lib/fs.ts and from the toasts of `staging`,
-//! `compressEntries`, `extractHere`, `dragFromArchive`, `openFromArchive`, `mountImage` and `openVersionFile`
-//! in src/lib/explorer.ts.
+//! The plain types of the archives part: what staging, compressing and extracting ask of glint-core and answer, and
+//! what the part tells the person while it works.
 //!
-//! Nothing here touches GPUI or the disk. The wording each [`ArchiveNotice`] has is given in its doc, exactly as
-//! the TypeScript toasts had it (English, `{x}` marking what goes in): the workspace says it with `t!`. `{what}`
-//! is a [`Subject`]: `“{name}”` for one item, else `plural(count, "item")` ("3 items"). A name is the last part
-//! of a path.
+//! Nothing here touches GPUI or the disk. The wording each [`ArchiveNotice`] has is given in its doc (English, `{x}`
+//! marking what goes in): the workspace says it with `t!`. `{what}` is a [`Subject`]: `“{name}”` for one item, else
+//! `plural(count, "item")` ("3 items"). A name is the last part of a path.
 
 // ---- Asking glint-core -------------------------------------------------------------------------------------
 
-/// What Compress to writes (`CompressFormat` in fs.ts): a zip (Deflate), a 7z (LZMA2) or a tar.zst (Zstandard).
+/// What Compress to writes: a zip (Deflate), a 7z (LZMA2) or a tar.zst (Zstandard).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum CompressFormat {
     #[default]
@@ -75,17 +71,17 @@ pub use glint_core::archive::{Skipped, StageProgress, Staged};
 /// Where a source reports progress to. Cheap to clone and safe to send from any thread: core's workers send.
 pub type ProgressSink = async_channel::Sender<StageProgress>;
 
-/// How a file is opened once it is a copy on disk (`openArchivedWith`'s `open`).
+/// How a file is opened once it is a copy on disk.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum OpenHow {
-    /// With its app, as a double-click in File Explorer does (`openItem`).
+    /// With its app, as a double-click in File Explorer does.
     Default,
-    /// With this program (the editor in Settings) (`openPath(path, editorPath)`).
+    /// With this program (the editor in Settings).
     Editor(String),
     /// With that program, at a line of the file (from 1), as far as the program takes one
     /// ([`glint_model::editor::editor_args`]): a search's matching line, double-clicked.
     EditorAt { editor: String, line: u64 },
-    /// With Windows' "Open with" picker (`openWith`).
+    /// With Windows' "Open with" picker.
     Picker,
 }
 
@@ -139,7 +135,7 @@ impl Doing {
         )
     }
 
-    /// How long the work runs before its notice shows (the TypeScript's 400 ms for staging, 500 ms for `busy`).
+    /// How long the work runs before its notice shows (400 ms for staging, 500 ms for the small jobs).
     pub fn shows_after(&self) -> std::time::Duration {
         std::time::Duration::from_millis(if self.stoppable() { 400 } else { 500 })
     }

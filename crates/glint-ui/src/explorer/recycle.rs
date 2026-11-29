@@ -1,5 +1,4 @@
-//! The Recycle Bin: Restore, Delete for good and Empty. Ported from explorer.ts: `reloadRecycleBins`,
-//! `restoreRecycled`, `purgeRecycled`, `emptyRecycleBin`.
+//! The Recycle Bin: Restore, Delete for good and Empty.
 //!
 //! What's in the bin is restored or deleted for good, never opened or changed where it is (the file list says
 //! so). Restore puts each item back into the folder it was deleted from, made again if it's gone, with Undo.
@@ -15,7 +14,7 @@ use gpui_kit::{Context, Task};
 
 impl Explorer {
     /// Re-reads the Recycle Bin in the tabs on screen that show it: nothing watches it, so after what's done here
-    /// and when the window is back in front (`reloadRecycleBins`).
+    /// and when the window is back in front.
     pub fn reload_recycle_bins(&mut self, cx: &mut Context<Self>) {
         for id in self.visible_tabs() {
             if self.recycle_bin_of(Some(id)) {
@@ -25,7 +24,7 @@ impl Explorer {
     }
 
     /// Restore in the Recycle Bin: each item back into the folder it was deleted from (made again if it's gone),
-    /// with Undo (`restoreRecycled`).
+    /// with Undo.
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
     pub fn restore_recycled(&mut self, entries: &[FileEntry], cx: &mut Context<Self>) -> Task<()> {
         let items: Vec<MoveItem> = entries
@@ -52,7 +51,7 @@ impl Explorer {
     }
 
     /// Delete for good in the Recycle Bin: asks first, naming the items as they were ([`Ask::Purge`]); the answer
-    /// yes calls [`Explorer::confirm_purge`]. `next` is selected afterwards (`purgeRecycled`).
+    /// yes calls [`Explorer::confirm_purge`]. `next` is selected afterwards.
     pub fn purge_recycled(&mut self, entries: &[FileEntry], next: Option<&str>, cx: &mut Context<Self>) {
         let items: Vec<&FileEntry> = entries.iter().filter(|e| is_recycled(e)).collect();
         if items.is_empty() {
@@ -97,7 +96,7 @@ impl Explorer {
         })
     }
 
-    /// Empties the Recycle Bin, every drive's, after Windows' own question (`emptyRecycleBin`).
+    /// Empties the Recycle Bin, every drive's, after Windows' own question.
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
     pub fn empty_recycle_bin(&mut self, cx: &mut Context<Self>) -> Task<()> {
         let emptying = self.source.recycle_empty();
@@ -120,8 +119,8 @@ impl Explorer {
     }
 }
 
-/// The words that name what `purge_recycled` asks about: `“{name}”` for one item, else `{count} items`
-/// (`what` in `purgeRecycled`). English; the workspace's dialog translates the sentence around it.
+/// The words that name what `purge_recycled` asks about: `“{name}”` for one item, else `{count} items`. English; the
+/// workspace's dialog translates the sentence around it.
 pub fn purge_what(ask: &PurgeAsk) -> String {
     match ask.names.as_slice() {
         [only] => format!("“{only}”"),

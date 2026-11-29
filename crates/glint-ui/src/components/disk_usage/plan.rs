@@ -1,6 +1,5 @@
-//! The map as something to paint: the layout, the colors and the legend worked out once per map, size and
-//! color mode, off the UI thread; and the painting of it onto a GPUI canvas. Ported from the `paint` and
-//! `paintOverlay` functions of src/components/explorer/DiskUsage.tsx and the memos around them.
+//! The map as something to paint: the layout, the colors and the legend worked out once per map, size and color mode,
+//! off the UI thread; and the painting of it onto a GPUI canvas.
 //!
 //! **Nothing here runs per frame except the painting itself.** [`Plan::build`] lays the squarified treemap out
 //! (`glint_model::usage::layout_usage`), gives every node its group and fill, adds up the legend and lists which
@@ -33,7 +32,7 @@ const LABEL_MIN_H: f32 = 16.;
 const CUSHION_MIN: f32 = 6.;
 /// The name and size in a frame's header need this much room for the size to follow the name.
 const SIZE_ROOM: f32 = 30.;
-/// The font sizes of the labels in pixels at the usual 16 px rem, as the TypeScript set them.
+/// The font sizes of the labels in pixels at the usual 16 px rem.
 const BOLD_PX: f32 = 11.;
 const SMALL_PX: f32 = 10.5;
 
@@ -107,8 +106,7 @@ pub struct Plan {
 }
 
 impl Plan {
-    /// Lays out and colors the map (`layoutUsage`, `groups`, `fills`, `legend`, `wholeFolders`). The work is
-    /// for a background thread.
+    /// Lays out and colors the map. The work is for a background thread.
     pub fn build(want: &Want) -> Plan {
         let shown = &want.shown;
         let map = &shown.map;
@@ -223,7 +221,7 @@ impl Plan {
         }
     }
 
-    /// What is under the point (`x`, `y`) in the map's own pixels (`hitTest`), mirrored in Arabic.
+    /// What is under the point (`x`, `y`) in the map's own pixels, mirrored in Arabic.
     pub fn hit(&self, shown: &Shown, x: f32, y: f32) -> Option<Hit> {
         let x = if self.rtl { self.width - x } else { x };
         hit_test(&shown.map, &self.layout, f64::from(x), f64::from(y))
@@ -520,8 +518,8 @@ fn outline(window: &mut Window, bounds: Bounds<Pixels>, color: Hsla, width: f32)
     ));
 }
 
-/// Paints the whole map into `bounds`: frames, the smaller-items stripes, tiles with their cushions, labels, then
-/// the spotlight, the selection and the hover (`paint`, `paintOverlay`).
+/// Paints the whole map into `bounds`: frames, the smaller-items stripes, tiles with their cushions, labels, then the
+/// spotlight, the selection and the hover.
 pub fn paint(
     plan: &Plan,
     shown: &Shown,

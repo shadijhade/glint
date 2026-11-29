@@ -1,7 +1,7 @@
-//! The search box at the end of the bar (the `<input id="find-box">` and its hints in AddressBar.tsx).
+//! The search box at the end of the bar, and its hints.
 //!
-//! Typing in it filters the folder shown (`Explorer::set_filter`), as the TypeScript's `updateTab({filter})`
-//! did. Searching the subfolders is the find part's: the box tells it with [`AddressBarEvent`]s.
+//! Typing in it filters the folder shown (`Explorer::set_filter`). Searching the subfolders is the find part's: the box
+//! tells it with [`AddressBarEvent`]s.
 
 use super::*;
 use glint_model::js::is_js_space;
@@ -102,7 +102,7 @@ impl AddressBar {
         }
     }
 
-    /// The text in the box changed (`onFilterChange`): it filters the folder now, and may search below it.
+    /// The text in the box changed: it filters the folder now, and may search below it.
     pub(super) fn filter_changed(&mut self, value: String, cx: &mut Context<Self>) {
         let value = as_meant(&value, cx);
         self.find_timer = None;
@@ -124,9 +124,9 @@ impl AddressBar {
             return;
         }
         let query = ready_query(trimmed);
-        // Subfolders as you type only where the index answers in milliseconds: after the pause the explorer is
-        // asked, and it decides (`findsAsTyped`, which also reads where instant search stands if that is not
-        // known yet). An fd walk waits for Enter.
+        // Subfolders as you type only where the index answers in milliseconds: after the pause the explorer is asked,
+        // and it decides (`Explorer::find_as_typed`, which also reads where instant search stands if that is not known
+        // yet). An fd walk waits for Enter.
         if !query.is_empty() {
             let explorer = self.explorer.clone();
             let pause = as_typed_after(&query);

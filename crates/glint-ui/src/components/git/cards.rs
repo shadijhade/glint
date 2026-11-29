@@ -1,11 +1,8 @@
 //! A Git folder's README above its list.
-//! Ported from src/components/explorer/ReadmeCard.tsx.
 //!
-//! | TypeScript                                   | Here                                                          |
-//! |----------------------------------------------|---------------------------------------------------------------|
-//! | `ReadmeCard`, `readmeOf`                     | [`ReadmeCard`], [`words::readme_of`]                           |
-//! | `MarkdownView` in the README                 | `components::preview::markdown::MarkdownPreview`               |
-//! | `settings.readmeOpen`, `showReadme`          | `state::settings(cx).readme_open`, `show_readme`               |
+//! - [`ReadmeCard`] is the card; [`words::readme_of`] says which file is a folder's README.
+//! - The README's Markdown is `components::preview::markdown::MarkdownPreview`.
+//! - `state::settings(cx).readme_open` and `show_readme`: whether the card is open, and whether it shows at all.
 
 use crate::components::preview::markdown::MarkdownPreview;
 use crate::components::preview::text::TextSource;
@@ -19,7 +16,7 @@ use std::sync::Arc;
 
 // ---- The README ---------------------------------------------------------------------------------------------
 
-/// How much of a README is read (`readTextPreview(entry.path, 256 * 1024)`).
+/// How much of a README is read.
 pub const README_BYTES: usize = 256 * 1024;
 
 /// What a README read gave, kept to hand to the Markdown view when it is opened.
@@ -155,7 +152,7 @@ impl ReadmeCard {
         cx.notify();
     }
 
-    /// Folds or opens the README, for every folder (`setSettings({ readmeOpen: !open })`).
+    /// Folds or opens the README, for every folder.
     fn toggle(&mut self, cx: &mut Context<Self>) {
         let open = state::settings(cx).readme_open;
         state::update(cx, |settings| settings.readme_open = !open);
@@ -246,8 +243,7 @@ impl Render for ReadmeCard {
             .child(toggle)
             .child(hide);
 
-        // It opens to a share of the window (the TypeScript's pane was at most half the files' height and as tall
-        // as the text): the document scrolls inside it.
+        // It opens to a share of the window: the document scrolls inside it.
         let height = (window.viewport_size().height * 0.4).max(space_px(10., cx));
         let document = match &self.load {
             Load::Shown { view: Some(view), .. } if open => Some(

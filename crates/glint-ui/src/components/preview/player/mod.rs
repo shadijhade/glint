@@ -1,13 +1,10 @@
-//! Video and audio played with Media Foundation, with Trim, the waveform and scrubbing
-//! (`VideoPreview` and `AudioPreview` of FilePreview.tsx, Waveform.tsx, VideoScrub.tsx).
+//! Video and audio played with Media Foundation, with Trim, the waveform and scrubbing.
 //!
-//! | TypeScript                                  | Here                                                        |
-//! |---------------------------------------------|-------------------------------------------------------------|
-//! | `<video controls>` / `<audio controls>`     | [`PlayerView`]: the picture, play, seek bar, time, volume, speed |
-//! | `onError` and `CantPlay`                    | the engine's [`Event::Failed`] and `media_tools::cant_play` |
-//! | `TrimBar` under the player                  | `media_tools::trim_bar`, wired to the engine here           |
-//! | `Waveform`                                  | [`wave`]: Media Foundation decodes, [`PlayerView`] draws    |
-//! | `VideoScrub` over a grid tile               | [`scrub::Scrub`]                                            |
+//! - [`PlayerView`]: the picture, play, seek bar, time, volume, speed.
+//! - A file that can't play: the engine's [`Event::Failed`] and `media_tools::cant_play`.
+//! - `media_tools::trim_bar` is the Trim bar under the player, wired to the engine here.
+//! - [`wave`]: the waveform (Media Foundation decodes, [`PlayerView`] draws).
+//! - [`scrub::Scrub`]: scrubbing over a grid tile.
 //!
 //! **How it plays.** The engine is Media Foundation's `IMFMediaEngine` in frame-server mode, on a thread of its
 //! own ([`mf`]): it plays the sound itself and hands over frames, scaled on the GPU to the size they are drawn at,
@@ -16,17 +13,17 @@
 //! the engine, which pauses and shuts down: a closed preview makes no sound.
 //!
 //! **A file Windows can't play.** A codec Windows lacks (HEVC, AV1, VP9 without their Store extension…) makes the
-//! engine say [`Event::Failed`]; a local video then shows `media_tools::cant_play`'s card, which has FFmpeg make a
-//! copy that plays, and the player plays the copy (the TypeScript's `failed` and `copy`). The engine's own error
-//! decides, not ffprobe's guess (`media_probe`'s `playable` is about WebView2's codecs, not Windows').
+//! engine say [`Event::Failed`]; a local video then shows `media_tools::cant_play`'s card, which has FFmpeg make a copy
+//! that plays, and the player plays the copy. The engine's own error decides, not ffprobe's guess (`media_probe`'s
+//! `playable` goes by a list of codecs of its own, not by what Windows has).
 //!
-//! **Keys** (when the picture, the seek bar or the waveform has the focus): Space or K play and pause; the
-//! Left and Right arrows seek 5 seconds (the way the bar points: they swap in Arabic), J and L 10; Up and Down the
-//! volume; M mutes; Home and End go to the start and the end. On the volume slider the arrows change the volume.
-//! Click the picture to play and pause. The keys are bound by [`bind_keys`] (the first view made does it) in the
-//! contexts `"Player"` and `"PlayerVolume"`, deeper than Quick Look's, so they win there. (The transcript of what
-//! speech search heard went with speech search in 0.12.) Not
-//! ported: the browser's fullscreen button (Quick Look's Maximize is the way to a bigger player).
+//! **Keys** (when the picture, the seek bar or the waveform has the focus): Space or K play and pause; the Left and
+//! Right arrows seek 5 seconds (the way the bar points: they swap in Arabic), J and L 10; Up and Down the volume; M
+//! mutes; Home and End go to the start and the end. On the volume slider the arrows change the volume. Click the
+//! picture to play and pause. The keys are bound by [`bind_keys`] (the first view made does it) in the contexts
+//! `"Player"` and `"PlayerVolume"`, deeper than Quick Look's, so they win there. (The transcript of what speech search
+//! heard went with speech search in 0.12.) There is no fullscreen button: Quick Look's Maximize is the way to a bigger
+//! player.
 //!
 //! # Wiring (for the preview pane)
 //!
@@ -475,8 +472,8 @@ impl PlayerView {
                 if self.drag != Some(Drag::Seek) {
                     self.position = seconds;
                 }
-                // The Trim bar's part ends here (`stopAtEnd`); the engine pauses at the very moment, this keeps
-                // the TypeScript's rule when the engine is a different one.
+                // The Trim bar's part ends here; the engine pauses at the very moment, and this keeps the rule for an
+                // engine that doesn't.
                 if let Some(end) = self.stop_sent
                     && self.playing
                     && seconds >= end
@@ -601,7 +598,7 @@ impl PlayerView {
         self.seek(now + delta, cx);
     }
 
-    /// Sets the volume, 0 to 1; raising it from nothing unmutes, as the browser's slider does.
+    /// Sets the volume, 0 to 1; raising it from nothing unmutes.
     pub fn set_volume(&mut self, volume: f64, cx: &mut Context<Self>) {
         let volume = volume.clamp(0., 1.);
         self.volume = volume;
@@ -727,7 +724,7 @@ impl PlayerView {
         }
     }
 
-    /// A click on the waveform: play from there (it only moves, as the TypeScript's did).
+    /// A click on the waveform: play from there (it only moves).
     fn click_wave(&mut self, x: Pixels, window: &mut Window, cx: &mut Context<Self>) {
         window.focus(&self.wave_focus, cx);
         if self.facts.duration > 0. {

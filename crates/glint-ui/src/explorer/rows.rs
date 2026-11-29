@@ -1,6 +1,5 @@
-//! The rows a tab shows: its listing sorted, with hidden items and the filter applied, optionally grouped.
-//! Ported from the `sorted`, `listRows` and `grouped` memos in `Explorer.tsx` (the part that decides what is
-//! on screen, which the file list and grid both need).
+//! The rows a tab shows: its listing sorted, with hidden items and the filter applied, optionally grouped. This is the
+//! part that decides what is on screen, which the file list and grid both need.
 //!
 //! **Cheap by construction.** A listing arrives presorted (folders first, natural name order), so the default
 //! view is the listing itself: [`Rows`] then just shares the listing's `Arc` and holds no order at all. Any
@@ -463,8 +462,7 @@ fn marks_reader(map: &std::collections::HashMap<String, glint_model::marks::Mark
 
 /// Makes the rows for `entries` under `spec`. `now` is the time for Group by date (ms since the epoch).
 ///
-/// The same steps as the TypeScript's three memos, in order: sort (skipped for the engine's own order),
-/// hide hidden items, narrow by the filter, then group.
+/// The steps, in order: sort (skipped for the engine's own order), hide hidden items, narrow by the filter, then group.
 pub fn build_rows(entries: &Arc<[FileEntry]>, spec: &RowSpec, now: i64) -> Rows {
     build_rows_while(entries, spec, now, &|| true)
 }
@@ -549,8 +547,8 @@ pub fn build_rows_while(entries: &Arc<[FileEntry]>, spec: &RowSpec, now: i64, wa
         );
     }
 
-    // A folder sorts by its measured size, one it has none for before every other (the TypeScript's -1): every
-    // size is one more than it is, so "none" is 0 and still sorts below an empty folder.
+    // A folder sorts by its measured size, one it has none for before every other: every size is one more than it is,
+    // so "none" is 0 and still sorts below an empty folder.
     let measured = spec.sizes.as_ref().map(|s| {
         let sizes = s.sizes.clone();
         move |e: &FileEntry| -> u64 {
@@ -640,7 +638,7 @@ pub fn build_rows_while(entries: &Arc<[FileEntry]>, spec: &RowSpec, now: i64, wa
 }
 
 /// Puts `order` (positions in `entries`) in the order of `spec`'s sort. A stable sort, so ties keep the engine's
-/// name order, as the TypeScript's did.
+/// name order.
 ///
 /// A sort that compares names (by name, or any sort whose ties go by name) makes every name's natural-order key
 /// once and compares those: reading each name's digit runs again at every comparison cost most of the time of

@@ -1,5 +1,4 @@
-//! The details under a preview: type, size, date and place, and what a photo, video or song says of itself
-//! (`Details` in FilePreview.tsx).
+//! The details under a preview: type, size, date and place, and what a photo, video or song says of itself.
 
 use super::sources::Media;
 use crate::t;
@@ -13,7 +12,7 @@ const PICTURES: &str = "jpg jpeg jpe jfif heic heif avif png tif tiff webp dng c
 const VIDEOS: &str = "mp4 m4v mov 3gp 3g2 mkv webm";
 const SONGS: &str = "mp3 flac m4a m4b ogg oga opus wav aif aiff aifc ape wv mpc spx aac";
 
-/// Photos, videos and songs: the files with details to read (`hasDetails`).
+/// Photos, videos and songs: the files with details to read.
 pub fn has_details(entry: &FileEntry) -> bool {
     !entry.dir
         && [PICTURES, VIDEOS, SONGS]
@@ -74,7 +73,7 @@ pub fn rows(entry: &FileEntry, media: Option<&Media>) -> Vec<Row> {
     rows
 }
 
-/// A place on OpenStreetMap (`mapLink`).
+/// A place on OpenStreetMap.
 pub fn map_link([lat, lon]: [f64; 2]) -> String {
     format!("https://www.openstreetmap.org/?mlat={lat}&mlon={lon}#map=16/{lat}/{lon}")
 }

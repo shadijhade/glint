@@ -1,6 +1,4 @@
 //! Where the explorer gets folders from: glint-core in the app, a fake in tests.
-//! Ported from what src/lib/explorer.ts called in src/lib/fs.ts (`listDir`, `folderStamp`, `listDrives`,
-//! `resolvePath`, `openItem`, `grantAccess`, `watchDirs`) and from the Tauri path API (`homeDir`…).
 //!
 //! The model never calls glint-core directly. It holds a [`Source`] (the same pattern as Drive health's
 //! `Source`), so the model tests list a fake disk and never touch the real one. Every method returns a
@@ -23,14 +21,14 @@ use std::sync::{Arc, Mutex};
 /// A future the model awaits on the UI thread (so it needn't be `Send`).
 pub type Fut<T> = Pin<Box<dyn Future<Output = T>>>;
 
-/// A typed location, checked (`resolvePath`): a file resolves too, so its folder can be opened with it selected.
+/// A typed location, checked: a file resolves too, so its folder can be opened with it selected.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Resolved {
     pub path: String,
     pub dir: bool,
 }
 
-/// What Get access came to (`grantAccess`).
+/// What Get access came to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Access {
     /// The folder opens now.
@@ -59,9 +57,9 @@ pub enum Effect {
 pub trait Source {
     /// A folder (or archive, remote, Recycle Bin, Recent, Gallery) listed and decoded. Never called for This PC.
     fn list(&self, path: &str) -> Fut<Result<Listed, ListFailure>>;
-    /// The folder's own last-write time in ms (`folderStamp`): a prefetched listing is good while it's the same.
+    /// The folder's own last-write time in ms: a prefetched listing is good while it's the same.
     fn stamp(&self, path: &str) -> Fut<Option<f64>>;
-    /// The drives and WSL distributions (`listDrives`).
+    /// The drives and WSL distributions.
     fn drives(&self) -> Fut<Result<Vec<Drive>, String>>;
     /// Home, Desktop, Documents… with their paths (the ones this PC has).
     fn known_folders(&self) -> Fut<Vec<KnownFolder>>;
@@ -71,52 +69,49 @@ pub trait Source {
     fn open_item(&self, path: &str) -> Fut<Result<Option<String>, String>>;
     /// Get access to a folder Windows keeps closed. `Err("cancelled")` when the approval was declined.
     fn grant_access(&self, path: &str) -> Fut<Result<Access, String>>;
-    /// Watches exactly these folders (`watchDirs`); each change raises core's "dir-changed". Returns whether
-    /// it took (false when there is no window yet to watch for: the model asks again at its next change).
+    /// Watches exactly these folders; each change raises core's "dir-changed". Returns whether it took (false when
+    /// there is no window yet to watch for: the model asks again at its next change).
     fn watch(&self, folders: Vec<String>) -> bool;
     /// Fire and forget.
     fn effect(&self, effect: Effect);
 
     // ---- File operations -----------------------------------------------------------------------------
 
-    /// A copy, move, rename, delete or restore through Windows' own file engine (`fileOp` in fs.ts): its
-    /// progress and conflict dialogs belong to the main window. Says what became of each item.
+    /// A copy, move, rename, delete or restore through Windows' own file engine: its progress and conflict dialogs
+    /// belong to the main window. Says what became of each item.
     fn file_op(&self, op: FileOp) -> Fut<Result<Performed, String>>;
     /// Adds a copy or move to Glint's copy queue (`queue_add`): the job's id. The queue tells how it goes with
     /// core's "copy-queue" event.
     fn queue_add(&self, kind: QueueKind, sources: Vec<String>, dest: String, verify: bool) -> Fut<Result<u64, String>>;
-    /// Puts files on the clipboard the way File Explorer does (`clipboardSetFiles`).
+    /// Puts files on the clipboard the way File Explorer does.
     fn clipboard_set_files(&self, paths: Vec<String>, cut: bool) -> Fut<Result<(), String>>;
-    /// The files copied or cut, here or in File Explorer, if the clipboard holds any (`clipboardGetFiles`).
+    /// The files copied or cut, here or in File Explorer, if the clipboard holds any.
     fn clipboard_get_files(&self) -> Fut<Result<Option<ClipboardFiles>, String>>;
-    /// Empties the clipboard (`clipboardClear`).
+    /// Empties the clipboard.
     fn clipboard_clear(&self) -> Fut<Result<(), String>>;
-    /// Paste with no files on the clipboard: its picture or text as a new file in `folder`; the file made
-    /// (`clipboardPasteFile`).
+    /// Paste with no files on the clipboard: its picture or text as a new file in `folder`; the file made.
     fn clipboard_paste_file(&self, folder: &str) -> Fut<Result<Option<String>, String>>;
     /// Paste as link: links to `sources` made in `dest` (junctions, hardlinks, shortcuts), what was made and what
     /// couldn't be (`glint_core::links::paste_as_links`).
     fn paste_as_links(&self, sources: Vec<String>, dest: String) -> Fut<Result<glint_core::links::Report, String>>;
-    /// Empties the Recycle Bin, every drive's, after Windows' own question: whether it's empty now
-    /// (`recycleEmpty`).
+    /// Empties the Recycle Bin, every drive's, after Windows' own question: whether it's empty now.
     fn recycle_empty(&self) -> Fut<Result<bool, String>>;
-    /// A folder or empty file in `parent`, numbered like Explorer when the name is taken: its path
-    /// (`createEntry`).
+    /// A folder or empty file in `parent`, numbered like Explorer when the name is taken: its path.
     fn create_entry(&self, parent: &str, name: &str, dir: bool) -> Fut<Result<String, String>>;
     /// The kinds of file File Explorer's New menu has on this PC (`new_kinds`).
     fn new_kinds(&self) -> Fut<Result<Vec<NewKind>, String>>;
     /// Makes a file of the kind with extension `ext` in `folder`: its path, or `None` when its app hasn't made
-    /// it within a few seconds (`newFile`).
+    /// it within a few seconds.
     fn new_file(&self, folder: &str, ext: &str) -> Fut<Result<Option<String>, String>>;
-    /// Ejects a drive: a USB drive made safe to remove, a mounted disc image, a disc (`ejectDrive`).
+    /// Ejects a drive: a USB drive made safe to remove, a mounted disc image, a disc.
     fn eject(&self, path: &str) -> Fut<Result<(), String>>;
 
     // ---- Archives, disk images and previous versions ---------------------------------------------------
 
-    /// Extracts files and folders from archives (or downloads them from a remote connection) into a new staging
-    /// folder, keeping their folders (`archiveStage`). Each tab works in its own `lane`; `progress` hears how far
-    /// it has come, from any thread. Files that can't be had are in [`Staged::skipped`]; it is an `Err` when
-    /// nothing could be, and `Err("cancelled")` when [`Source::cancel_stage`] stopped it.
+    /// Extracts files and folders from archives (or downloads them from a remote connection) into a new staging folder,
+    /// keeping their folders. Each tab works in its own `lane`; `progress` hears how far it has come, from any thread.
+    /// Files that can't be had are in [`Staged::skipped`]; it is an `Err` when nothing could be, and `Err("cancelled")`
+    /// when [`Source::cancel_stage`] stopped it.
     fn stage(
         &self,
         paths: Vec<String>,
@@ -124,24 +119,24 @@ pub trait Source {
         lane: &str,
         progress: ProgressSink,
     ) -> Fut<Result<Staged, String>>;
-    /// Compress to: files and folders on disk into a new archive next to them (`archiveCompress`). The archive is
-    /// `paths[0]` of the answer, numbered like Explorer's if its name is taken.
+    /// Compress to: files and folders on disk into a new archive next to them. The archive is `paths[0]` of the answer,
+    /// numbered like Explorer's if its name is taken.
     fn compress(&self, request: CompressRequest, lane: &str, progress: ProgressSink) -> Fut<Result<Staged, String>>;
-    /// Extract here: the archive on disk into a new folder next to it, named after it (`archiveExtractHere`); a
-    /// single compressed file (.gz...) comes out as the file itself. The folder (or file) is [`Staged::folder`].
+    /// Extract here: the archive on disk into a new folder next to it, named after it; a single compressed file
+    /// (.gz...) comes out as the file itself. The folder (or file) is [`Staged::folder`].
     fn extract_here(&self, path: &str, lane: &str, progress: ProgressSink) -> Fut<Result<Staged, String>>;
-    /// Stops the lane's running staging, compression or extraction (`cancelArchiveStage`). Not waited for.
+    /// Stops the lane's running staging, compression or extraction. Not waited for.
     fn cancel_stage(&self, lane: &str);
-    /// Deletes a staging folder once its contents are copied (`archiveUnstage`).
+    /// Deletes a staging folder once its contents are copied.
     fn unstage(&self, folder: &str) -> Fut<Result<(), String>>;
-    /// One file in an archive extracted to a read-only temporary copy, made once and reused: its path
-    /// (`archiveExtract(path, "open")`).
+    /// One file in an archive extracted to a read-only temporary copy, made once and reused: its
+    /// path.
     fn extract_file(&self, path: &str) -> Fut<Result<String, String>>;
-    /// Mounts a disc or disk image as a drive: the drive (`F:\`) if one showed up (`mountDiskImage`).
+    /// Mounts a disc or disk image as a drive: the drive (`F:\`) if one showed up.
     fn mount_image(&self, path: &str) -> Fut<Result<Option<String>, String>>;
-    /// Whether opening this image mounts it: Windows' own Mount is its default app (`mountsByDefault`).
+    /// Whether opening this image mounts it: Windows' own Mount is its default app.
     fn mounts_by_default(&self, path: &str) -> Fut<bool>;
-    /// A file in a shadow copy copied to a temporary folder, read-only, for its app to open (`versionCopy`).
+    /// A file in a shadow copy copied to a temporary folder, read-only, for its app to open.
     fn version_copy(&self, path: &str) -> Fut<Result<String, String>>;
     /// Opens a file on disk the way `how` says.
     fn open_with(&self, path: &str, how: &OpenHow) -> Fut<Result<(), String>>;
@@ -154,9 +149,9 @@ pub trait Source {
 
     // ---- Searching -----------------------------------------------------------------------------------
 
-    /// Starts a name search of `roots` for `query` in `lane` (`findFiles`): the stream of what it says, ending
-    /// with the search. Each tab searches in its own lane (its id), so a newer search in a tab ends that tab's
-    /// older one and no other. An `Err` is a query core refuses (a bad filter, nothing to look for).
+    /// Starts a name search of `roots` for `query` in `lane`: the stream of what it says, ending with the search. Each
+    /// tab searches in its own lane (its id), so a newer search in a tab ends that tab's older one and no other. An
+    /// `Err` is a query core refuses (a bad filter, nothing to look for).
     fn find(
         &self,
         lane: &str,
@@ -164,7 +159,7 @@ pub trait Source {
         query: String,
         options: FindOptions,
     ) -> Fut<Result<async_channel::Receiver<Found>, String>>;
-    /// Ends the lane's search, if one runs (`cancelFind`). A search started after this call isn't touched by it.
+    /// Ends the lane's search, if one runs. A search started after this call isn't touched by it.
     fn cancel_find(&self, lane: &str);
     /// How instant search stands (`IndexInfo`), or `None` when that can't be said.
     fn search_index(&self) -> Fut<Option<SearchIndex>>;
@@ -180,31 +175,29 @@ pub trait Source {
 
     // ---- Menu actions ---------------------------------------------------------------------------------------
 
-    /// Opens a copy of the file in Windows Sandbox (`sandboxRun`). `Err("notInstalled")` where Windows has none.
+    /// Opens a copy of the file in Windows Sandbox. `Err("notInstalled")` where Windows has none.
     fn run_in_sandbox(&self, path: &str) -> Fut<Result<(), String>>;
-    /// Opens a path as the shell's `open` does (`openPath`): a folder in File Explorer, a program started.
+    /// Opens a path as the shell's `open` does: a folder in File Explorer, a program started.
     fn shell_open(&self, path: &str) -> Fut<Result<(), String>>;
-    /// Shows items in File Explorer with them selected, one window for each folder they are in
-    /// (`revealItemInDir`).
+    /// Shows items in File Explorer with them selected, one window for each folder they are in.
     fn reveal(&self, paths: Vec<String>) -> Fut<Result<(), String>>;
-    /// Takes items out of Recent (`recentForget`); the files stay where they are.
+    /// Takes items out of Recent; the files stay where they are.
     fn forget_recent(&self, paths: Vec<String>) -> Fut<Result<(), String>>;
-    /// Sets the desktop background (`setDesktopWallpaper`).
+    /// Sets the desktop background.
     fn set_wallpaper(&self, path: &str) -> Fut<Result<(), String>>;
-    /// Turns a picture a quarter clockwise or back, in place (`rotateImage`).
+    /// Turns a picture a quarter clockwise or back, in place.
     fn rotate_image(&self, path: &str, clockwise: bool) -> Fut<Result<(), String>>;
-    /// Keeps cloud files on this device, frees up their space or leaves them to Windows (`setCloudPin`).
+    /// Keeps cloud files on this device, frees up their space or leaves them to Windows.
     fn set_cloud_pin(&self, paths: Vec<String>, state: PinState) -> Fut<Result<(), String>>;
-    /// The sizes of a folder's subfolders (`folderSizes`): from the index when it has the folder, else with pdu
-    /// (an archive's folders are in its list). With `index_only` it is an `Err` instead of running pdu when the
-    /// index can't answer. Each tab measures in its own `lane`; `Err("cancelled")` when
-    /// [`Source::cancel_folder_sizes`] stopped it.
+    /// The sizes of a folder's subfolders: from the index when it has the folder, else with pdu (an archive's folders
+    /// are in its list). With `index_only` it is an `Err` instead of running pdu when the index can't answer. Each tab
+    /// measures in its own `lane`; `Err("cancelled")` when [`Source::cancel_folder_sizes`] stopped it.
     fn folder_sizes(&self, path: &str, lane: &str, index_only: bool) -> Fut<Result<Measured, String>>;
-    /// Stops the lane's measuring (`cancelFolderSizes`). Not waited for.
+    /// Stops the lane's measuring. Not waited for.
     fn cancel_folder_sizes(&self, lane: &str);
-    /// The scripts in Glint's Scripts folder (`listScripts`).
+    /// The scripts in Glint's Scripts folder.
     fn scripts(&self) -> Fut<Result<Vec<Script>, String>>;
-    /// The Scripts folder, made with a script to start from the first time (`scriptsFolder`).
+    /// The Scripts folder, made with a script to start from the first time.
     fn scripts_folder(&self) -> Fut<Result<String, String>>;
     /// The remotes shown in File Explorer on demand (`ondemand_list`).
     fn on_demand_list(&self) -> Fut<Vec<OnDemand>>;
@@ -904,7 +897,7 @@ impl Source for CoreSource {
     }
 }
 
-/// What Compress to is asked (`archiveCompress`'s arguments).
+/// What Compress to is asked.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CompressRequest {
     /// The files and folders on disk to pack.
@@ -993,8 +986,8 @@ fn core_op(op: FileOp) -> glint_core::shell::FileOp {
     }
 }
 
-/// Home, Desktop, Documents, Downloads, Pictures, Music and Videos as Windows has them for this account
-/// (what Tauri's path API asked for), those that exist, without a trailing separator.
+/// Home, Desktop, Documents, Downloads, Pictures, Music and Videos as Windows has them for this account, those that
+/// exist, without a trailing separator.
 #[cfg(windows)]
 fn known_folders() -> Vec<KnownFolder> {
     use windows::Win32::System::Com::CoTaskMemFree;

@@ -1,38 +1,38 @@
-//! The explorer window's views, ported from src/components/explorer. Each is a GPUI entity the workspace places;
-//! each reads the explorer model (`crate::explorer`) and keeps no copy of what it holds. Each
-//! folder's mod.rs says what it shows and how the workspace wires it.
+//! The explorer window's views. Each is a GPUI entity the workspace places; each reads the explorer model
+//! (`crate::explorer`) and keeps no copy of what it holds. Each folder's mod.rs says what it shows and how the
+//! workspace wires it.
 
-/// Breadcrumbs, editing and completion (AddressBar.tsx).
+/// Breadcrumbs, editing and completion.
 pub mod address_bar;
 /// The basket's drawer: what it holds, and what to do with it.
 pub mod basket_drawer;
 /// 120 FPS OKLab Color-Wheel Photo Surfing bar.
 pub mod color_wheel;
-/// Columns: the folders down to the one open, side by side (ColumnsView.tsx).
+/// Columns: the folders down to the one open, side by side.
 pub mod columns_view;
-/// The command bar under the address bar: New, Cut, Copy, Paste, Rename, Delete, Sort, View... (CommandBar.tsx).
+/// The command bar under the address bar: New, Cut, Copy, Paste, Rename, Delete, Sort, View....
 pub mod command_bar;
 /// The compare bar over each pane while the panes are compared, with the deeper comparison.
 pub mod compare_bar;
-/// The copy queue: jobs, progress, pause, cancel, questions (CopyQueue.tsx).
+/// The copy queue: jobs, progress, pause, cancel, questions.
 pub mod copy_queue;
-/// The disk usage map of a folder or drive (DiskUsage.tsx, diskUsage.ts).
+/// The disk usage map of a folder or drive.
 pub mod disk_usage;
-/// The grid of tiles with thumbnails and tile sizes (FileGrid.tsx, Thumbnail.tsx, thumbs.ts).
+/// The grid of tiles with thumbnails and tile sizes.
 pub mod file_grid;
-/// The details view: columns, sorting, groups, selection, keyboard, type-ahead (FileList.tsx, VirtualList.tsx, parts of Explorer.tsx).
+/// The details view: columns, sorting, groups, selection, keyboard, type-ahead.
 pub mod file_list;
-/// The folders used most (FrequentFolders.tsx).
+/// The folders used most.
 pub mod frequent_folders;
-/// The gallery's months, to jump through (GalleryMonths.tsx).
+/// The gallery's months, to jump through.
 pub mod gallery_months;
-/// Git: the branch chip, the README card, the Changes view, the marks in rows (GitChip.tsx, ReadmeCard.tsx, ChangesView.tsx).
+/// Git: the branch chip, the README card, the Changes view, the marks in rows.
 pub mod git;
 /// Hop mode (Alt+J): badges of letters on everything in sight that can be jumped to, typed to go there.
 pub mod hop;
-/// The item, background and folder menus, and Windows' own menu (Explorer.tsx's menus, Menu.tsx, ActionParts.tsx).
+/// The item, background and folder menus, and Windows' own menu.
 pub mod menus;
-/// Ctrl+K: commands, folders by frecency, the calculator (CommandPalette.tsx, History.tsx).
+/// Ctrl+K: commands, folders by frecency, the calculator.
 pub mod palette;
 /// The search bar and the closed-folder bar over each pane.
 pub mod pane_bars;
@@ -46,21 +46,21 @@ pub mod peek_card;
 pub mod photo_map;
 /// The preview pane and Quick Look.
 pub mod preview;
-/// The Quick Search window: the shortcut's and the tray's search (QuickSearch.tsx).
+/// The Quick Search window: the shortcut's and the tray's search.
 pub mod quick_search;
 /// Tags and what photos, videos and songs say about themselves, read for the rows shown and kept.
 pub mod row_facts;
-/// Settings (SettingsView.tsx).
+/// Settings.
 pub mod settings;
-/// Places and the folder tree (Sidebar.tsx, FolderTree.tsx).
+/// Places and the folder tree.
 pub mod sidebar;
-/// Counts, selection, the index and the view switches (StatusBar.tsx).
+/// Counts, selection, the index and the view switches.
 pub mod status_bar;
-/// The tabs in the title bar (TabStrip.tsx).
+/// The tabs in the title bar.
 pub mod tab_strip;
-/// The terminal pane: shells in tabs under the files (TerminalPanel.tsx).
+/// The terminal pane: shells in tabs under the files.
 pub mod terminal;
-/// This PC: drives and their space (ThisPC.tsx).
+/// This PC: drives and their space.
 pub mod this_pc;
 /// Live Folder Time-Machine Scrubber: shadow copies, Git commits, backups, and USN activity on a timeline.
 pub mod time_machine;

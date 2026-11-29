@@ -1,36 +1,32 @@
-//! The bars over a pane while the two panes are compared: the compare bar (how the folders differ, the options,
-//! Select differences, Sync, Stop) and the bar for two files selected across the panes.
-//! Ported from the two bars of `Explorer.tsx` (`crossPair`, `compareOptions`, `selectDiffs`, `syncToOther`, and the
-//! JSX between the search bar and the README card).
+//! The bars over a pane while the two panes are compared: the compare bar (how the folders differ, the options, Select
+//! differences, Sync, Stop) and the bar for two files selected across the panes.
 //!
-//! | TypeScript                                           | Here                                                     |
-//! |------------------------------------------------------|----------------------------------------------------------|
-//! | `crossPair`                                          | [`cross_pair`]                                           |
-//! | which bar a pane shows, and what is in it            | [`bar_of`] -> [`Bar`] (plain data, tested without a window) |
-//! | the bar's JSX                                        | [`CompareBar`], one view per pane                        |
-//! | `compareOptions` (the menu under the sliders button) | the options menu, drawn by the shared [`MenuView`]       |
-//! | `selectDiffs`                                        | [`Explorer::select_differences`]                         |
-//! | `syncToOther`, `syncInto`                            | [`Explorer::sync_pane`], [`Explorer::sync_into`]         |
-//! | `runDeepCompare`, `stopDeepCompare`, `deepKey`       | the explorer's compare part (`explorer/compare.rs`)      |
+//! - [`cross_pair`]: the two files selected across the panes.
+//! - [`bar_of`] -> [`Bar`]: which bar a pane shows, and what is in it (plain data, tested without a window).
+//! - [`CompareBar`]: the view, one per pane.
+//! - The options menu (under the sliders button) is drawn by the shared [`MenuView`].
+//! - Select differences and Sync are [`Explorer::select_differences`], [`Explorer::sync_pane`] and
+//!   [`Explorer::sync_into`].
+//! - The deeper comparison is the explorer's compare part (`explorer/compare.rs`).
 //!
 //! # The two bars
 //!
-//! - **Selected across panes** (`dual && !comparePanes && crossPair && current`): one file selected in each pane,
-//!   shown over the active pane, with **Compare files**.
-//! - **The compare bar** (`dual && comparePanes && !find && isFolderPath(path)`): with a comparison, the badges
-//!   (N only here, N newer, N different, N older, or All match), "N same", a spinner while the deeper comparison is
-//!   worked out or "Couldn't compare deeper: ..." when it failed, then at the end: the pair's **Compare**, the
-//!   options (Subfolders too, File contents, Only the differences), **Select differences (N)**, **Sync N** and
-//!   Stop. Without one it says why ("Open a folder in the other pane to compare"...).
+//! - **Selected across panes** (two panes, not compared): one file selected in each pane, shown over the active pane,
+//!   with **Compare files**.
+//! - **The compare bar** (the panes are compared, and this one shows a folder, not a search): with a comparison, the
+//!   badges (N only here, N newer, N different, N older, or All match), "N same", a spinner while the deeper comparison
+//!   is worked out or "Couldn't compare deeper: ..." when it failed, then at the end: the pair's **Compare**, the
+//!   options (Subfolders too, File contents, Only the differences), **Select differences (N)**, **Sync N** and Stop.
+//!   Without one it says why ("Open a folder in the other pane to compare"...).
 //!
 //! # How it is wired
 //!
 //! One [`CompareBar`] per pane, made with `cx.new(|cx| CompareBar::new(pane, window, cx))` beside the pane's other
-//! views, and drawn **above the file view** (between the tab strip and the README card, as in `Explorer.tsx`) as a
-//! `flex-none` block. It draws nothing when its pane needs no bar, so it may be placed always. It opens the compare
-//! files dialog itself and changes the settings itself; it emits no events.
+//! views, and drawn **above the file view** (between the tab strip and the README card) as a `flex-none` block. It
+//! draws nothing when its pane needs no bar, so it may be placed always. It opens the compare files dialog itself and
+//! changes the settings itself; it emits no events.
 //!
-//! # Differences from the TypeScript
+//! # Details
 //!
 //! - The Sync arrow follows the reading direction: the left pane's Sync points toward the other pane, which is on
 //!   the left in the Arabic interface.
@@ -68,7 +64,7 @@ pub struct PairFile {
     pub path: String,
 }
 
-/// The two files selected across the panes, the left pane's first (`crossPair`).
+/// The two files selected across the panes, the left pane's first.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Pair {
     pub left: PairFile,
@@ -83,7 +79,7 @@ pub struct CompareInfo {
     pub comparison: Option<Arc<Comparison>>,
     /// There are two folders to compare and the answer is on its way: the bar says nothing yet.
     pub pending: bool,
-    /// Both panes show this folder (`sameFolderInBothPanes`).
+    /// Both panes show this folder.
     pub same_folder: bool,
     /// One file selected in each pane.
     pub pair: Option<Pair>,
@@ -91,11 +87,11 @@ pub struct CompareInfo {
     pub running: bool,
     /// Why it failed; empty if it didn't.
     pub error: String,
-    /// What Sync would copy (`syncCount`).
+    /// What Sync would copy.
     pub sync_count: usize,
     /// Sync copies what the deeper comparison found, subfolders too.
     pub deep_sync: bool,
-    /// The other pane shows a folder Sync can copy into (`otherWritable`).
+    /// The other pane shows a folder Sync can copy into.
     pub other_writable: bool,
     /// Only the differences are shown.
     pub diff_only: bool,
@@ -112,9 +108,9 @@ pub enum Bar {
     Compare(CompareInfo),
 }
 
-/// The files selected in `pane` and in the other pane, one in each, when they are the pair to compare: both on
-/// disk, not the same file (`crossPair`). A folder selected beside the file doesn't count. In the left pane's
-/// order: the left pane's file first.
+/// The files selected in `pane` and in the other pane, one in each, when they are the pair to compare: both on disk,
+/// not the same file. A folder selected beside the file doesn't count. In the left pane's order: the left pane's file
+/// first.
 pub fn cross_pair(explorer: &Explorer, pane: usize) -> Option<Pair> {
     if !explorer.is_dual() || pane > 1 {
         return None;
@@ -180,7 +176,7 @@ pub fn bar_of(explorer: &Explorer, pane: usize) -> Bar {
         return Bar::Hidden;
     }
     let other = explorer.pane_tab(1 - pane);
-    // `otherReady`: the other pane has opened a folder and isn't showing a search.
+    // The other pane has opened a folder and isn't showing a search.
     let other_ready = other.filter(|o| o.ready && is_folder_path(&o.path) && o.find.is_none());
     let other_writable = other_ready.is_some_and(|o| o.archive().is_none() && !o.is_closed());
     let same_folder = other_ready.is_some_and(|o| same_path(&tab.path, &o.path));
@@ -209,7 +205,7 @@ pub fn bar_of(explorer: &Explorer, pane: usize) -> Bar {
     })
 }
 
-/// Subfolders too, File contents, Only the differences: the bar's options as they are now (`settings`, `diffOnly`).
+/// Subfolders too, File contents, Only the differences: the bar's options as they are now.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Options {
     pub subfolders: bool,
@@ -236,7 +232,7 @@ impl Options {
         }
     }
 
-    /// The options button shows a dot while anything beyond the plain comparison is on (`comparingMore`).
+    /// The options button shows a dot while anything beyond the plain comparison is on.
     pub fn comparing_more(&self) -> bool {
         self.subfolders || self.contents || self.diff_only
     }
@@ -279,7 +275,7 @@ impl Pick {
     }
 }
 
-/// The menu under the sliders button (`compareOptions`): the rows are check marks, so they stay readable.
+/// The menu under the sliders button: the rows are check marks, so they stay readable.
 pub fn options_menu(options: &Options) -> Vec<Node> {
     let skipping = if options.exclusions.is_empty() {
         t!("Subfolders too")
@@ -388,7 +384,7 @@ impl CompareBar {
             .update(cx, |explorer, cx| explorer.sync_pane(pane, cx).detach());
     }
 
-    /// Shows the options menu under the sliders button, taking the keyboard (`compareOptions`).
+    /// Shows the options menu under the sliders button, taking the keyboard.
     fn open_menu(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         // The press that closed this menu is this click's own: it closes the menu, not opens it again.
         if self.dismissed.take().is_some_and(|at| at.elapsed() < SAME_PRESS) {

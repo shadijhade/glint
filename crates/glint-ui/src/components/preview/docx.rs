@@ -1,22 +1,26 @@
-//! Word documents laid out without Office (`DocxView` in DocxView.tsx).
+//! Word documents laid out without Office.
 //!
-//! The TypeScript gave the file to docx-preview, which made HTML. Here `word/document.xml` is read straight into
-//! the [`rich`](super::rich) model with `zip` and `roxmltree` (no docx crate: docx-rs is a new dependency), and
-//! the shared [`RichView`] draws it.
+//! `word/document.xml` is read straight into the [`rich`](super::rich) model with `zip` and `roxmltree` (no docx crate:
+//! docx-rs is a new dependency), and the shared [`RichView`] draws it.
 //!
-//! | TypeScript / docx-preview                    | Here                                                          |
-//! |----------------------------------------------|---------------------------------------------------------------|
-//! | `DOCX_EXTS`, `DOCX_MAX` (choose.rs)          | [`DOCX_EXTS`], [`DOCX_MAX`]                                   |
-//! | paragraphs, runs, `w:rPr`                    | [`Reader::paragraph`], [`Reader::run`]: bold, italic, underline, strike, color, super and subscript, monospace fonts as code |
-//! | heading styles, `Title`, `outlineLvl`        | [`StyleDef`] and [`Styles::resolve`]: names (`heading 1`…), `basedOn` chains, `docDefaults` |
-//! | lists (`w:numPr`, numbering.xml)             | [`Numbering`]: each level's format and text (`%1.%2`), counters per list; bullets from Symbol and Wingdings become `•`, `◦`, `▪`; Arabic and Hebrew letter formats |
-//! | tables (`w:tbl`)                             | [`Reader::table`]: `gridSpan`, header rows, shading, `bidiVisual`; nested tables and any blocks in a cell |
-//! | images (`w:drawing`, VML `v:imagedata`)     | [`Reader::scan_drawing`]: the picture from `word/media`, its size and alt text; text boxes' paragraphs follow the paragraph they are in |
-//! | hyperlinks, bookmarks, `#anchor` links       | `w:hyperlink` (relationship or `w:anchor`), `w:bookmarkStart` as [`Builder::anchor`] |
-//! | footnotes and endnotes (`renderFootnotes`)   | numbered superscript links in the text, the notes at the end after a rule |
-//! | right to left: `w:bidi`, `w:rtl`, `w:jc`      | a paragraph's [`Dir`] (as Word does: no `w:bidi` is left to right), a run's own direction, `jc` as start and end |
-//! | `renderChanges: false`, `renderComments: false` | inserted text is shown, deleted text and comments are not   |
-//! | the failed state's `fallback`                | [`DocxEvent::Failed`] and the file's icon with a note         |
+//! - [`DOCX_EXTS`], [`DOCX_MAX`]: which files, and how big.
+//! - Paragraphs and runs (`w:rPr`): [`Reader::paragraph`], [`Reader::run`]: bold, italic, underline, strike, color,
+//!   super and subscript, monospace fonts as code.
+//! - Heading styles, `Title`, `outlineLvl`: [`StyleDef`] and [`Styles::resolve`]: names (`heading 1`…), `basedOn`
+//!   chains, `docDefaults`.
+//! - Lists (`w:numPr`, numbering.xml): [`Numbering`]: each level's format and text (`%1.%2`), counters per list;
+//!   bullets from Symbol and Wingdings become `•`, `◦`, `▪`; Arabic and Hebrew letter formats.
+//! - Tables (`w:tbl`): [`Reader::table`]: `gridSpan`, header rows, shading, `bidiVisual`; nested tables and any blocks
+//!   in a cell.
+//! - Images (`w:drawing`, VML `v:imagedata`): [`Reader::scan_drawing`]: the picture from `word/media`, its size and alt
+//!   text; text boxes' paragraphs follow the paragraph they are in.
+//! - Hyperlinks, bookmarks, `#anchor` links: `w:hyperlink` (relationship or `w:anchor`), `w:bookmarkStart` as
+//!   [`Builder::anchor`].
+//! - Footnotes and endnotes: numbered superscript links in the text, the notes at the end after a rule.
+//! - Right to left (`w:bidi`, `w:rtl`, `w:jc`): a paragraph's [`Dir`] (as Word does: no `w:bidi` is left to right), a
+//!   run's own direction, `jc` as start and end.
+//! - Changes and comments: inserted text is shown, deleted text and comments are not.
+//! - A file that can't be laid out: [`DocxEvent::Failed`] and the file's icon with a note.
 //!
 //! # Where the previewer is placed
 //!
@@ -24,23 +28,22 @@
 //!   `readable && !archived && one_of(entry, &DOCX_EXTS) && entry.size <= DOCX_MAX`.
 //! - **Where it is made.** `cx.new(|cx| DocxView::new(path, window, cx))` in `frame.rs`'s `build`.
 //! - **When it can't lay the file out.** It emits [`DocxEvent::Failed`] and shows the file's icon with a note;
-//!   `frame.rs` hears the event and falls back to Windows' previewer over the icon, as the web app did.
+//!   `frame.rs` hears the event and falls back to Windows' previewer over the icon.
 //! - **Selection moves.** A new `DocxView` per file, or [`DocxView::set_path`].
 //! - **Quick Look's Page Down / Page Up.** `page(down, cx)`, through `frame.rs`'s `page_of!`.
 //!
-//! # Not ported
+//! # Not drawn
 //!
-//! - **Pages as paper.** docx-preview drew each page as a sheet, scaled to the pane, and flowed the text when the
-//!   pane was narrow. This is always the flowing text, in a column (the design note's recommendation). Page size,
-//!   margins, columns, headers and footers (`renderHeaders`, `renderFooters`) are not drawn.
+//! - **Pages as paper.** This is always the flowing text, in a column. Page size, margins, columns, headers and footers
+//!   are not drawn.
 //! - **Fonts, sizes, indents, spacing, line numbers, borders, floating positions, drop caps.** Text uses the
 //!   theme's font; only the bold, italic, underline, strike, color, raised and lowered runs are drawn. Colors too
 //!   close to the background are dropped.
 //! - **Vertical merges** (`w:vMerge`): the merged cells below the first are empty.
 //! - **Equations** (OMML) show their text; **SmartArt, charts, WordArt and embedded objects** show nothing, and
 //!   a picture in a format GPUI can't draw (EMF, WMF) shows its alt text.
-//! - **Embedded HTML** (`altChunk`) isn't shown, as before.
-//! - **Tracked changes and comments** aren't marked, as before.
+//! - **Embedded HTML** (`altChunk`) isn't shown.
+//! - **Tracked changes and comments** aren't marked.
 //! - **Text isn't selectable or copyable** (see `rich.rs`).
 
 use super::rich::{
@@ -1022,7 +1025,7 @@ pub type DocxReader = Arc<dyn Fn(&str) -> Result<Document, String> + Send + Sync
 
 /// What the view tells its owner.
 pub enum DocxEvent {
-    /// The file could not be laid out; the TypeScript fell back to Windows' previewer over the icon.
+    /// The file could not be laid out; the frame falls back to Windows' previewer over the icon.
     Failed,
 }
 

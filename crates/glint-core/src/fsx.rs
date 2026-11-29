@@ -823,7 +823,7 @@ mod win {
 
     /// Glint's attributes for cloud files (OneDrive's, Dropbox's…), in bits Windows doesn't use: one that's
     /// synced (a placeholder, or a file in a synced folder that's on its way), and one that isn't in sync
-    /// yet (changed here, or never uploaded). entries.ts's ATTR has them too.
+    /// yet (changed here, or never uploaded). glint-model's `entries::attr` has them too.
     pub const CLOUD: u32 = 0x0080_0000;
     pub const CLOUD_PENDING: u32 = 0x0100_0000;
 

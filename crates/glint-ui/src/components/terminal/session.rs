@@ -27,7 +27,7 @@ use std::sync::mpsc;
 /// A future the view awaits on the UI thread.
 pub type Fut<T> = Pin<Box<dyn Future<Output = T>>>;
 
-/// A shell the pane can run (`Shell` in terminal.ts): `id` is "pwsh", "powershell", "cmd", "nu", "bash" or "wsl".
+/// A shell the pane can run: `id` is "pwsh", "powershell", "cmd", "nu", "bash" or "wsl".
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Shell {
     pub id: String,
@@ -46,7 +46,7 @@ pub struct Spawn {
     pub output: Channel<TermOutput>,
 }
 
-/// What happens in a session besides its output (`TermEvent` in terminal.ts).
+/// What happens in a session besides its output.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum SessionEvent {
     /// Its prompt said it is in this folder.

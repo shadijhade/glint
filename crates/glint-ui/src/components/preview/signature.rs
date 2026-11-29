@@ -1,17 +1,14 @@
-//! Who signed a program, and whether Windows trusts it (SignatureChip.tsx).
+//! Who signed a program, and whether Windows trusts it.
 //!
-//! | TypeScript                  | Here                                                                      |
-//! |-----------------------------|---------------------------------------------------------------------------|
-//! | `Signature` (`lib/fs`)      | [`Signature`], [`State`]                                                  |
-//! | `describeSignature`         | [`describe`]                                                              |
-//! | `useSignature`, `verifySignature` | [`SignatureChip`] asks [`Verify`] (glint-core's `verify_signature`, in the background) |
-//! | `SignatureChip`             | [`SignatureChip`], a view of its own                                      |
+//! - [`Signature`], [`State`]: what Windows says of a signature.
+//! - [`describe`]: that, in words.
+//! - [`SignatureChip`], a view of its own, asks [`Verify`] (glint-core's `verify_signature`, in the background).
 //!
 //! # Where this goes
 //!
-//! `frame.rs` builds it for a program's header (it was to go after the `pe-subsystem` chip): `.child(cx.new(|cx| SignatureChip::new(path.clone(), cx)))` (the chip is
-//! `inline-flex`, `min-w-0`, so it truncates in a wrapping row). The chip needs no event. A program inside an
-//! archive has no path Windows can check; the TypeScript asked all the same, and so does this.
+//! `frame.rs` builds it for a program's header (it was to go after the `pe-subsystem` chip): `.child(cx.new(|cx|
+//! SignatureChip::new(path.clone(), cx)))` (the chip is `inline-flex`, `min-w-0`, so it truncates in a wrapping row).
+//! The chip needs no event. A program inside an archive has no path Windows can check; it is asked all the same.
 
 use super::sources::Fut;
 use crate::kit::prelude::*;
@@ -87,7 +84,7 @@ pub struct Described {
     pub details: Vec<SharedString>,
 }
 
-/// `describeSignature`.
+/// A signature in words: who signed, and whether Windows trusts it.
 pub fn describe(signature: &Signature) -> Described {
     let signer = signature.signer.clone().filter(|s| !s.is_empty()).map(isolate);
     let (text, tone) = match signature.state {

@@ -1,5 +1,4 @@
-//! New folder, New file and the New menu's kinds. Ported from explorer.ts: `newItem`, `newOfKind`, and from
-//! newKinds.ts: `loadNewKinds`, `newKinds`.
+//! New folder, New file and the New menu's kinds.
 //!
 //! A new item is made in the open folder, named as File Explorer names it ("New folder", "New folder (2)"),
 //! the folder is read again with it selected, and its name goes into the rename box. Undo recycles it. A
@@ -20,14 +19,14 @@ const KINDS_FRESH: Duration = Duration::from_secs(30);
 impl Explorer {
     /// File Explorer's New menu kinds on this PC, as last read; each look starts another read in the background
     /// where the last is older than 30 s, and [`ExplorerEvent::NewKindsChanged`] says when it brings something
-    /// new (`newKinds`).
+    /// new.
     pub fn new_kinds(&mut self, cx: &mut Context<Self>) -> Arc<[NewKind]> {
         self.load_new_kinds(cx);
         self.ops.new_kinds.clone()
     }
 
-    /// Reads the New menu's kinds, unless they were read lately or are being read (`loadNewKinds`). A failed read
-    /// leaves the kinds as they were and is tried again at the next look.
+    /// Reads the New menu's kinds, unless they were read lately or are being read. A failed read leaves the kinds as
+    /// they were and is tried again at the next look.
     pub fn load_new_kinds(&mut self, cx: &mut Context<Self>) {
         let fresh = self.ops.kinds_asked.is_some_and(|at| at.elapsed() < KINDS_FRESH);
         if self.ops.kinds_loading || fresh {
@@ -98,7 +97,7 @@ impl Explorer {
         self.tab_changed(tab, cx);
     }
 
-    /// Creates "New folder" (or a new text file) in the open folder and starts renaming it (`newItem`).
+    /// Creates "New folder" (or a new text file) in the open folder and starts renaming it.
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
     pub fn new_item(&mut self, dir: bool, cx: &mut Context<Self>) -> Task<()> {
         let Some((tab, path)) = self.new_item_folder(cx) else {
@@ -131,7 +130,7 @@ impl Explorer {
     }
 
     /// Makes a file of a kind Windows' New menu has (a Word document, a zip…) in the open folder, named as File
-    /// Explorer names it, and starts renaming it; one its app makes is selected once it's there (`newOfKind`).
+    /// Explorer names it, and starts renaming it; one its app makes is selected once it's there.
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
     pub fn new_of_kind(&mut self, kind: NewKind, cx: &mut Context<Self>) -> Task<()> {
         let Some((tab, path)) = self.new_item_folder(cx) else {

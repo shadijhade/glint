@@ -1,16 +1,11 @@
 //! The Quick Search window itself: made hidden ahead of time, then shown and hidden (never destroyed while
 //! Glint runs), so the shortcut brings it up at once.
 //!
-//! Ported from src-tauri/src/quick.rs (`window`, `summon`, `toggle`, `quick_hide`, `warm`, `on_close`).
-//!
-//! | quick.rs                                  | Here                                                         |
-//! |-------------------------------------------|--------------------------------------------------------------|
-//! | `window()`, made once, hidden             | [`prepare`] (a GPUI `PopUp` window, `show: false`)           |
-//! | `warm()`, a second after the main window  | [`warm`]                                                     |
-//! | `summon()` (shortcut, tray, `--quick-search`) | [`toggle`] (shows, or hides when it is up and in front)  |
-//! | `toggle()` without hiding                 | [`summon`]                                                   |
-//! | `quick_hide`                              | [`hide`]                                                     |
-//! | `on_close` destroying it without a tray   | [`close`]                                                    |
+//! - [`prepare`] makes the window once, hidden (a GPUI `PopUp` window, `show: false`).
+//! - [`warm`] does that a second after the main window.
+//! - [`toggle`] (shortcut, tray, `--quick-search`) shows it, or hides it when it is up and in front; [`summon`] always
+//!   shows.
+//! - [`hide`] puts it away; [`close`] destroys it when no tray keeps Glint running.
 //!
 //! **Kind and look.** 640 × 440, no title bar, not resizable, on top while open (`WindowKind::PopUp` is a
 //! tool window: it has no taskbar button), centered on its monitor each time it is shown, with the rounded

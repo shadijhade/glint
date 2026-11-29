@@ -1,13 +1,9 @@
-//! Ported from src/lib/smallKinds.ts.
-//!
-//! The small file kinds with their own previews (contacts, calendars, design files...). The TypeScript kept this
-//! table apart from the preview component so that FilePreview could tell which kind a file is without
-//! loading the preview module. The same split keeps the table here, away from the UI crate.
+//! The small file kinds with their own previews (contacts, calendars, design files...). The table is kept here, away
+//! from the UI crate, so telling which kind a file is needs none of the preview's code.
 
 use serde::{Deserialize, Serialize};
 
-/// The kinds of file the small previews show. The TS string union becomes this enum; the serialized names
-/// are the TS strings ("contact", "calendar", ...).
+/// The kinds of file the small previews show. The serialized names are lowercase ("contact", "calendar", ...).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum SmallKind {
@@ -21,13 +17,9 @@ pub enum SmallKind {
 
 /// The small preview kind of a file extension, or `None` when no small preview handles it.
 ///
-/// The extension is lowercased and has no dot (`FileEntry.ext`), and the match is exact, as the TS lookup
-/// was. The TS function is named `smallKind`; this is the name the port's callers use.
+/// The extension is lowercased and has no dot (`FileEntry.ext`), and the match is exact.
 ///
-/// NOTE(port): the TS looked the extension up in a plain object, so names that object inherits from
-/// `Object.prototype` (`constructor`, `toString`, `__proto__`...) came back as a function, not `undefined`,
-/// and FilePreview would have tried to show that as a kind. Rust returns `None` for them, which is what the
-/// code meant.
+/// An extension the table doesn't list (`constructor`, `toString`...) has no kind: `None`.
 pub fn small_kind_of(ext: &str) -> Option<SmallKind> {
     match ext {
         "vcf" | "vcard" => Some(SmallKind::Contact),

@@ -1,8 +1,8 @@
-//! Media studio: FFmpeg (a tool Glint installs) trims, converts, shrinks to a size, takes the sound out
-//! of and makes GIFs of videos and recordings, and whisper.cpp (whisper.rs) writes their
-//! subtitles; and a video WebView2 can't play is remuxed (or, when its codec is the problem, converted)
-//! into a copy it can, for the preview and Quick Look. Each action runs through actions.rs, so what's
-//! made lands beside the originals (or in their place) and Undo takes it back.
+//! Media studio: FFmpeg (a tool Glint installs) trims, converts, shrinks to a size, takes the sound out of and makes
+//! GIFs of videos and recordings, and whisper.cpp (whisper.rs) writes their subtitles; and a video the player can't
+//! play is remuxed (or, when its codec is the problem, converted) into a copy it can, for the preview and Quick Look.
+//! Each action runs through actions.rs, so what's made lands beside the originals (or in their place) and Undo takes it
+//! back.
 //!
 //! Encoders: the PC's hardware ones (NVIDIA's NVENC, Intel's Quick Sync, AMD's AMF) when FFmpeg has them
 //! and a test frame goes through, else x264, x265 and SVT-AV1. They're found once a session.
@@ -18,7 +18,8 @@ use std::process::Command;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-/// Video codecs WebView2 decodes itself (HEVC only with Windows' extension, so it's left out), and sounds.
+/// The video codecs taken to play as they are (HEVC plays only with Windows' extension, so it's left out), and the
+/// sounds.
 const PLAYS_VIDEO: &[&str] = &["h264", "vp8", "vp9", "av1"];
 const PLAYS_AUDIO: &[&str] = &["aac", "mp3", "opus", "vorbis", "flac", "pcm_s16le", "pcm_f32le"];
 
@@ -61,7 +62,7 @@ pub struct Probe {
     pub container: String,
     /// Bits a second, all streams.
     pub bitrate: u64,
-    /// Whether WebView2 plays it as it is.
+    /// Whether it's taken to play as it is.
     pub playable: bool,
 }
 
@@ -98,7 +99,7 @@ pub fn probe(path: &Path) -> Result<Probe, String> {
     Ok(read_probe(&String::from_utf8_lossy(&done.stdout), &ext))
 }
 
-/// ffprobe's JSON, read; `ext` is the file's extension (WebView2 goes by the container too).
+/// ffprobe's JSON, read; `ext` is the file's extension (what plays goes by the container too).
 fn read_probe(json: &str, ext: &str) -> Probe {
     let value: serde_json::Value = serde_json::from_str(json).unwrap_or_default();
     let streams = value["streams"].as_array().cloned().unwrap_or_default();
@@ -923,11 +924,11 @@ fn subtitles(
     if translate {
         whisper.arg("-tr");
     }
-    // whisper-cli prints "whisper_print_progress_callback: progress =  45%" on its error output, so the
-    // sound's length stands in: progress is shown from the parts it prints as it goes.
+    // whisper-cli prints "whisper_print_progress_callback: progress = 45%" on its error output, so the sound's length
+    // stands in: progress is shown from the parts it prints as it goes.
     let length = info.duration.max(1.0);
     actions::run_tool(whisper, "whisper.cpp", &STOP, |line| {
-        // "[00:01:02.000 --> 00:01:05.000]  text"
+        // "[00:01:02.000 --> 00:01:05.000] text"
         if let Some(at) = line
             .strip_prefix('[')
             .and_then(|l| l.split(" --> ").nth(1))
@@ -958,9 +959,10 @@ fn clock_secs(text: &str) -> Option<f64> {
     Some(total)
 }
 
-/// A copy of the video at `path` that WebView2 plays, made once (and kept while its source is
-/// unchanged): its streams remuxed into MP4 as they are when WebView2 decodes them, else converted
-/// (H.264 and AAC, 1080p at most, quickly). What it says on the way is how far along it is.
+/// A copy of the video at `path` that plays, made once (and kept while its source is unchanged):
+/// its streams remuxed into MP4 as they are when their codecs are among those taken to play, else
+/// converted (H.264 and AAC, 1080p at most, quickly). What it says on the way is how far along it
+/// is.
 pub async fn media_playable(path: String, on_progress: Channel<f32>) -> Result<String, String> {
     STOP.store(false, Ordering::SeqCst);
     blocking(move || playable(Path::new(&path), &|p| drop(on_progress.send(p)))).await

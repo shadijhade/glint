@@ -1,33 +1,27 @@
-//! Places and the folder tree (Sidebar.tsx, FolderTree.tsx).
+//! Places and the folder tree.
 //!
-//! What the TypeScript had, and where it is here:
+//! - [`Sidebar`] draws [`rows::Row`]s from [`rows::build_rows`].
+//! - [`tree::Tree`] and its functions: the folder tree's data.
+//! - `Row::Folder` rows, drawn by [`Sidebar::draw_folder`]: the tree's folders.
+//! - [`Sidebar::on_key_down`]: the keys.
+//! - [`Sidebar::ask_cloud_space`], [`Sidebar::recount`]: a cloud's space, and the saved searches' counts.
+//! - [`rows::shown_tags`], [`Sidebar::read_tags`], [`Sidebar::draw_tag`]: the tags.
+//! - [`SidebarRequest::ContextMenu`]: a place's menu is the window's shared menu.
+//! - [`drop::target_of`], [`Sidebar::drag_over`], [`Sidebar::drop_on`]: files dropped on a row.
 //!
-//! | TypeScript                                    | Here                                                      |
-//! |-----------------------------------------------|-----------------------------------------------------------|
-//! | `Sidebar`, `Section`, `Place`                 | [`Sidebar`] draws [`rows::Row`]s from [`rows::build_rows`] |
-//! | `useTree`, `keyOf`, `revealInTree`, `treeSaw` | [`tree::Tree`] and its functions                          |
-//! | `TreeKids`, `TreeRow`, `TreeArrow`            | `Row::Folder` rows, drawn by [`Sidebar::draw_folder`]      |
-//! | `onTreeKey`                                   | [`Sidebar::on_key_down`]                                  |
-//! | `useCloudSpace`, `useSavedCount`              | [`Sidebar::ask_cloud_space`], [`Sidebar::recount`]         |
-//! | `TagsSection`, `allTags`                      | [`rows::shown_tags`], [`Sidebar::read_tags`], [`Sidebar::draw_tag`] |
-//! | `folderMenu` for a place, `onPlaceContextMenu` | [`SidebarRequest::ContextMenu`]: the window's shared menu |
-//! | `data-drop`, `dropTarget`                     | [`drop::target_of`], [`Sidebar::drag_over`], [`Sidebar::drop_on`] |
-//!
-//! **One flat, virtualised list.** The TypeScript nested a component per place and per folder. A tree of
-//! thousands of folders is possible, so the sidebar lists what is on screen as plain rows
-//! ([`rows::build_rows`], a pure function, tested without a window) and draws only the visible ones with GPUI's
-//! `list` (rows differ in height: a drive has its space bar). The rows are rebuilt only when something they are
-//! made from changed, and only the part of the list that differs is replaced, so scrolling and measurements
-//! stay.
+//! **One flat, virtualised list.** A tree of thousands of folders is possible, so the sidebar lists what is on screen
+//! as plain rows ([`rows::build_rows`], a pure function, tested without a window) and draws only the visible ones with
+//! GPUI's `list` (rows differ in height: a drive has its space bar). The rows are rebuilt only when something they are
+//! made from changed, and only the part of the list that differs is replaced, so scrolling and measurements stay.
 //!
 //! **State.** The view keeps only its own: the keyboard's row, the open folders and what was read of them
 //! ([`tree::Tree`]), cloud space and saved-search counts. The folder shown, the drives and the known folders are
 //! the explorer's; the pinned folders, saved searches and connections are the saved state's; the folder tree
 //! settings are the settings'. The view observes all three.
 //!
-//! **Added since the TypeScript:** the Portals section ([`portals`]: the live portals mounted under Glint portals,
-//! their menu, and a change notice from glint-core) and the Workspaces button at the top ([`workspaces`]: the
-//! window's tabs and panes kept under a name, switched to from its menu or from Ctrl+K).
+//! **Also here:** the Portals section ([`portals`]: the live portals mounted under Glint portals, their menu, and a
+//! change notice from glint-core) and the Workspaces button at the top ([`workspaces`]: the window's tabs and panes
+//! kept under a name, switched to from its menu or from Ctrl+K).
 //!
 //! **Compact, since 0.17.** The list's items are [`rows::Line`]s, not rows: Quick access is tiles, two to a line
 //! (or a list again, from the switch at its title: a tile has no room for the folder tree); the labels are one
@@ -36,9 +30,6 @@
 //! scroll. A row is still a row to everything that acts on one (the keyboard, a click, a drop, its menu, Hop):
 //! only where it is drawn changed. The arrows move by lines, and Left and Right along a line of tiles, dots or
 //! chips.
-//!
-//! **Not in the TypeScript, and so not here:** the "rail" below the `md` breakpoint (a 48 px icon-only sidebar) is
-//! the window width's business in CSS, and the GPUI workspace resizes the sidebar between fixed limits instead.
 
 mod drop;
 pub mod pins;
@@ -100,16 +91,16 @@ const FREE_SHOWN_FROM: f32 = 17.;
 const TREE_INDENT: f32 = 9.5;
 const TREE_STEP: f32 = 3.5;
 
-/// How long a cloud's space is reused before its service is asked again (the TypeScript's ten minutes).
+/// How long a cloud's space is reused before its service is asked again.
 const SPACE_FRESH_FOR: Duration = Duration::from_secs(10 * 60);
 
 /// What the sidebar asks its owner to do. The window wires each to the part that does it.
 #[derive(Clone, Debug, PartialEq)]
 pub enum SidebarEvent {
-    /// A saved search was clicked: open its folder in the active tab, put its query in the search box and run it
-    /// (`runSavedSearch`; the window has the explorer do it). A tag is one too: `tag:"name"` at This PC.
+    /// A saved search was clicked: open its folder in the active tab, put its query in the search box and run it (the
+    /// window has the explorer do it). A tag is one too: `tag:"name"` at This PC.
     RunSavedSearch(SavedSearch),
-    /// "Add a connection" was clicked (`addRemote`); the window opens the connection dialog.
+    /// "Add a connection" was clicked; the window opens the connection dialog.
     AddConnection,
     /// No longer emitted: "Edit the connection…" is the shared menu's `MenuEvent::EditConnection` now. Kept only
     /// until the window's match on this enum drops it.
@@ -125,8 +116,8 @@ pub enum SidebarEvent {
 #[derive(Clone, Debug, PartialEq)]
 pub enum SidebarRequest {
     /// The menu of a place or a tree folder, from a right-click or from the menu key or Shift+F10 on the row the
-    /// keyboard is on. `position` is in the window: the pointer, or the row's bottom-start corner (`onPlaceContextMenu`).
-    /// The window opens `components::menus::MenuHost::open_folder_menu(&path, position, ..)`.
+    /// keyboard is on. `position` is in the window: the pointer, or the row's bottom-start corner. The window opens
+    /// `components::menus::MenuHost::open_folder_menu(&path, position, ..)`.
     ContextMenu { path: String, position: Point<Pixels> },
 }
 
@@ -322,7 +313,7 @@ pub struct Sidebar {
     rows: Vec<Row>,
     /// The lines the rows are drawn in: the list's items ([`rows::lines`]).
     lines: Vec<Line>,
-    /// The row the keyboard is on (the TypeScript's DOM focus), drawn with a ring while the sidebar has focus.
+    /// The row the keyboard is on, drawn with a ring while the sidebar has focus.
     cursor: Option<usize>,
     tree: Tree,
     /// Cloud space by connection id, when it was asked, and who is being asked.
@@ -339,7 +330,7 @@ pub struct Sidebar {
     tags_asked: u64,
     /// A tag's menu while it is open.
     tag_menu: Option<tab_menu::Popup>,
-    // What the last refresh saw, to do each thing once per change (the TypeScript's effect dependencies).
+    // What the last refresh saw, to do each thing once per change.
     last_hidden: bool,
     last_reveal: Option<(bool, bool, String)>,
     last_listing: Option<std::sync::Weak<[FileEntry]>>,
@@ -746,7 +737,7 @@ impl Sidebar {
 
     // ---- The folder tree --------------------------------------------------------------------------------
 
-    /// Opens or closes a folder in the tree; opening reads what is in it again (`toggleFolder`).
+    /// Opens or closes a folder in the tree; opening reads what is in it again.
     fn toggle_folder(&mut self, path: &str, open: Option<bool>, cx: &mut Context<Self>) {
         let open = open.unwrap_or_else(|| !self.tree.is_open(path));
         self.tree.set_open(path, open);
@@ -756,9 +747,8 @@ impl Sidebar {
         self.refresh(cx);
     }
 
-    /// Opens the tree down to `path` (File Explorer's "Expand to open folder"), below the closest of `roots` it
-    /// is in, and scrolls to it once its row is there (`revealInTree`). The folders are read side by side; the
-    /// TypeScript read each before the next, which only made it slower.
+    /// Opens the tree down to `path` (File Explorer's "Expand to open folder"), below the closest of `roots` it is in,
+    /// and scrolls to it once its row is there. The folders are read side by side.
     fn reveal_in_tree(&mut self, path: &str, roots: &[String], cx: &mut Context<Self>) {
         let chain = reveal_chain(path, roots);
         if chain.is_empty() {
@@ -790,9 +780,8 @@ impl Sidebar {
 
     // ---- Clouds and counts ------------------------------------------------------------------------------
 
-    /// How full a cloud of rclone's is, where its service says; asked again after ten minutes (`useCloudSpace`).
-    /// An answer of "can't say", or an error, is kept as long as a good one, so a service that refuses is not
-    /// asked at every redraw (the TypeScript asked again each time the sidebar mounted).
+    /// How full a cloud of rclone's is, where its service says; asked again after ten minutes. An answer of "can't
+    /// say", or an error, is kept as long as a good one, so a service that refuses is not asked at every redraw.
     fn ask_cloud_space(&mut self, remote: &glint_model::store::RemoteConnection, cx: &mut Context<Self>) {
         let Some(rclone) = remote.rclone.clone().filter(|_| remote.kind == RemoteKind::Rclone) else {
             return;
@@ -822,8 +811,8 @@ impl Sidebar {
         .detach();
     }
 
-    /// Asks instant search how many items each saved search finds now (`useSavedCount`). Searches whose filters
-    /// read the files can't be counted by the index and show nothing.
+    /// Asks instant search how many items each saved search finds now. Searches whose filters read the files can't be
+    /// counted by the index and show nothing.
     fn recount(&mut self, cx: &mut Context<Self>) {
         let drives: Vec<String> = self.explorer.read(cx).drives().iter().map(|d| d.path.clone()).collect();
         let saved = persistence::app(cx)
@@ -859,9 +848,9 @@ impl Sidebar {
         }
     }
 
-    /// Asks for every label and tag in use, with its count (`marks_all`, asked again whenever the recent tags
-    /// change). Where marks can't be counted the tags are asked of instant search as before (`allTags`), and where
-    /// it can't either (it is off, or from before tags) the recent tags show instead.
+    /// Asks for every label and tag in use, with its count (`marks_all`, asked again whenever the recent tags change).
+    /// Where marks can't be counted the tags are asked of instant search as before, and where it can't either (it is
+    /// off, or from before tags) the recent tags show instead.
     fn read_tags(&mut self, cx: &mut Context<Self>) {
         self.tags_asked += 1;
         let asked = self.tags_asked;
@@ -946,7 +935,7 @@ impl Sidebar {
         })
     }
 
-    /// Middle-click on a folder: a new tab for it, as in a browser (`middleClickOpens`).
+    /// Middle-click on a folder: a new tab for it, as in a browser.
     fn open_in_new_tab(&mut self, ix: usize, cx: &mut Context<Self>) {
         if let Some(target) = self
             .rows
@@ -1122,8 +1111,8 @@ impl Sidebar {
         true
     }
 
-    /// A drag of files moved over row `ix`: when the pointer is on it, says what a drop here would do (or that it
-    /// would do nothing), and lights the row when it would take them (`targetAt`, `tell`).
+    /// A drag of files moved over row `ix`: when the pointer is on it, says what a drop here would do (or that it would
+    /// do nothing), and lights the row when it would take them.
     fn drag_over(&mut self, ix: usize, event: &DragMoveEvent<ExternalPaths>, cx: &mut Context<Self>) {
         let Some(row) = self.rows.get(ix) else {
             return;
@@ -1179,12 +1168,11 @@ impl Sidebar {
 
     // ---- The keyboard -----------------------------------------------------------------------------------
 
-    /// The sidebar's keys for its places and the tree's folders (`onTreeKey`): Up and Down move between rows,
-    /// the key toward the end of the line opens a folder (or goes into it) and the key toward the start closes
-    /// it (or goes up to its parent). In the mirrored (Arabic) interface those two swap, as in any mirrored tree.
-    /// Beyond the TypeScript, which only moved between places and folders: the arrows also reach saved searches,
-    /// the add button and the This PC title, Home and End jump, Enter and Space do what a click does, and Delete
-    /// takes a saved search out (the TypeScript's remove button was a Tab stop).
+    /// The sidebar's keys for its places and the tree's folders: Up and Down move between rows, the key toward the end
+    /// of the line opens a folder (or goes into it) and the key toward the start closes it (or goes up to its parent).
+    /// In the mirrored (Arabic) interface those two swap, as in any mirrored tree. The arrows also reach saved
+    /// searches, the add button and the This PC title, Home and End jump, Enter and Space do what a click does, and
+    /// Delete takes a saved search out.
     fn on_key_down(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         let m = event.keystroke.modifiers;
         if m.control || m.alt || m.platform || m.function {
@@ -2206,8 +2194,7 @@ pub(super) fn ring(t: &Tokens, focused: bool) -> Hsla {
     if focused { t.ring } else { transparent_black() }
 }
 
-/// The tooltip builder for `title` and `detail` (the TypeScript's `title="label\ndetail"`): the kit's tooltip with
-/// the detail on a second line.
+/// The tooltip builder for `title` and `detail`: the kit's tooltip with the detail on a second line.
 fn tooltip_of(title: SharedString, detail: SharedString) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
     let title = isolate(title);
     let text: SharedString = if detail.is_empty() {
@@ -2222,7 +2209,7 @@ fn tooltip_of(title: SharedString, detail: SharedString) -> impl Fn(&mut Window,
     crate::components::tab_strip::menu::tip(text)
 }
 
-/// What a place or folder row is called (the drag picture's words, `dropName`).
+/// What a place or folder row is called (the drag picture's words).
 fn row_name(row: &Row) -> String {
     match row {
         Row::Place(p) => match &p.label {

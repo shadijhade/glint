@@ -1,21 +1,17 @@
 //! The copy queue: jobs, progress, pause, cancel, questions.
-//! Ported from src/components/explorer/CopyQueue.tsx and src/lib/queue.ts (the store, `listenQueue`, the
-//! taskbar half of `initQueue` in explorer.ts).
 //!
-//! | TypeScript                                   | Here                                                     |
-//! |----------------------------------------------|----------------------------------------------------------|
-//! | `useQueue` (`jobs`, `open`)                  | [`CopyQueue`]: [`CopyQueue::jobs`], [`CopyQueue::is_open`] |
-//! | `listenQueue` ("copy-queue" event)           | [`core_bridge::subscribe`] in [`CopyQueue::new`]         |
-//! | `whenFinished(handler)`                      | [`CopyQueueEvent::Finished`]                             |
-//! | `queueFiles` (queue_add, then opens)         | [`CopyQueue::queue_files`]                               |
-//! | `queuePause/Resume/Cancel/Answer/Clear`      | the panel's buttons, through [`Service`]                 |
-//! | `CopyQueue` panel and its closed pill        | `impl Render for CopyQueue`                              |
-//! | `taskbarProgress` in `initQueue`             | [`CopyQueue`] sets it when the running jobs change       |
+//! - [`CopyQueue`] holds the jobs and whether the panel is open ([`CopyQueue::jobs`], [`CopyQueue::is_open`]).
+//! - It hears core's "copy-queue" event through [`core_bridge::subscribe`], in [`CopyQueue::new`].
+//! - [`CopyQueueEvent::Finished`] says a job has ended.
+//! - [`CopyQueue::queue_files`] adds files to the queue, then opens the panel.
+//! - The panel's buttons (pause, resume, cancel, answer, clear) go through [`Service`].
+//! - `impl Render for CopyQueue` draws the panel and its closed pill.
+//! - [`CopyQueue`] sets the taskbar's progress when the running jobs change.
 //!
-//! **Where it goes.** The TypeScript drew it `fixed end-4 bottom-10 z-40`: over the bottom end corner of the
-//! window, above the status bar. The view is that overlay itself (an absolutely placed strip along the bottom,
-//! with the panel or the pill at its end), so the workspace adds the entity as the *last child of its relative
-//! root*. It draws nothing at all while there are no jobs, and only the pill while it is hidden and jobs run.
+//! **Where it goes.** Over the bottom end corner of the window, above the status bar. The view is that overlay itself
+//! (an absolutely placed strip along the bottom, with the panel or the pill at its end), so the workspace adds the
+//! entity as the *last child of its relative root*. It draws nothing at all while there are no jobs, and only the pill
+//! while it is hidden and jobs run.
 //!
 //! **State.** The jobs are core's word, kept as it sent them; the person's choices that are only the view's
 //! (panel open, "for the rest too" ticks, which error lists are open) live here. Core tells the jobs at most
@@ -134,8 +130,8 @@ impl Service for CoreService {
 /// What the queue tells the rest of the app.
 #[derive(Clone, Debug)]
 pub enum CopyQueueEvent {
-    /// A job that was running has ended (done, cancelled or failed): `whenFinished`'s handler in the
-    /// TypeScript. The app offers Undo for `made`, words what didn't go, and reads the folders again.
+    /// A job that was running has ended (done, cancelled or failed). The app offers Undo for
+    /// `made`, words what didn't go, and reads the folders again.
     Finished(Box<JobView>),
     /// `queue_files` could not queue it ("Couldn't queue the copy"): the app shows `reason` in a notice.
     NotQueued { kind: JobKind, reason: String },
@@ -217,7 +213,7 @@ impl CopyQueue {
         &self.jobs
     }
 
-    /// Whether a queued copy or move hasn't finished yet (`useQueue().jobs.some((job) => !finished(job))`).
+    /// Whether a queued copy or move hasn't finished yet.
     pub fn running(&self) -> bool {
         self.jobs.iter().any(|job| !job::finished(job))
     }
@@ -227,7 +223,7 @@ impl CopyQueue {
         self.open
     }
 
-    /// Opens the panel (`useQueue.setState({ open: true })`).
+    /// Opens the panel.
     pub fn show(&mut self, cx: &mut Context<Self>) {
         self.set_open(true, cx);
     }
@@ -290,8 +286,8 @@ impl CopyQueue {
         .detach();
     }
 
-    /// Queues a copy or a move of `sources` into `dest` and shows the panel (`queueFiles`). If core refuses
-    /// ("can't go into itself", not a folder) the answer is [`CopyQueueEvent::NotQueued`].
+    /// Queues a copy or a move of `sources` into `dest` and shows the panel. If core refuses ("can't go into itself",
+    /// not a folder) the answer is [`CopyQueueEvent::NotQueued`].
     #[cfg(test)]
     pub fn queue_files(
         &mut self,
@@ -317,8 +313,8 @@ impl CopyQueue {
         .detach();
     }
 
-    /// Sends a button's command. Core answers with an event, so nothing is awaited; a job that has gone from
-    /// the queue meanwhile is not worth a word (the TypeScript ignored it too).
+    /// Sends a button's command. Core answers with an event, so nothing is awaited; a job that has gone from the queue
+    /// meanwhile is not worth a word.
     fn send(&mut self, command: Command, cx: &mut Context<Self>) {
         let work = self.service.send(command);
         cx.spawn(async move |_, _| {
@@ -576,7 +572,7 @@ impl CopyQueue {
                                     this.send(Command::Answer { id, answer, all }, cx);
                                 },
                             ));
-                            // Replace is the one the question leans to, as the TypeScript's filled button.
+                            // Replace is the one the question leans to: the filled button.
                             if answer == "replace" {
                                 button.primary()
                             } else {

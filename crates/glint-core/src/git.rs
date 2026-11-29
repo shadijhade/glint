@@ -493,7 +493,7 @@ pub struct DiffLine {
 
 #[derive(Clone, Debug, Default)]
 pub struct FileDiff {
-    /// Where it is in its repository ("src/lib/fs.ts").
+    /// Where it is in its repository ("src/main.rs").
     pub path: String,
     /// Not in the last commit: all of it is new.
     pub new_file: bool,
@@ -601,7 +601,7 @@ fn head_blob(repo: &gix::Repository, relative: &str) -> Option<Vec<u8>> {
         .map(|object| object.detach().data)
 }
 
-/// The repository a file is in, and where the file is in it ("src/lib/fs.ts").
+/// The repository a file is in, and where the file is in it ("src/main.rs").
 fn repo_of(path: &Path) -> Option<(gix::Repository, String)> {
     let repo = gix::discover(path.parent()?).ok()?;
     let workdir = repo.workdir()?.to_path_buf();

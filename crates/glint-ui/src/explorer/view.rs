@@ -1,7 +1,5 @@
-//! What the views ask of the explorer besides opening and selecting one item: the keyboard's focus on its own,
-//! the marquee's selection, the list's columns, a folder's own view, the address bar's editing flag, and
-//! ejecting a drive. Ported from the small `updateTab` calls and `setColumns`/`setFolderView` uses in
-//! FileList.tsx, FileGrid.tsx, Explorer.tsx, AddressBar.tsx and the sidebar.
+//! What the views ask of the explorer besides opening and selecting one item: the keyboard's focus on its own, the
+//! marquee's selection, the list's columns, a folder's own view, the address bar's editing flag, and ejecting a drive.
 
 use super::model::{Explorer, Prefs, now_ms};
 use super::tab::{PathSet, Selection};
@@ -71,7 +69,7 @@ impl Explorer {
     }
 
     /// Chooses the columns the active tab's list shows (the header menu's Columns): a folder keeps its own
-    /// (with Settings → "Each folder keeps its own view"), otherwise every folder shows these (`setColumns`).
+    /// (with Settings → "Each folder keeps its own view"), otherwise every folder shows these.
     pub fn set_columns(&mut self, columns: Vec<ColumnId>, cx: &mut Context<Self>) {
         let id = self.active_tab_id();
         let prefs = Prefs::read(cx);
@@ -96,16 +94,14 @@ impl Explorer {
         self.refresh_views(cx);
     }
 
-    /// "Like other folders again": forgets the columns, sort and view `path` kept for itself
-    /// (`setFolderView(path, null)`).
+    /// "Like other folders again": forgets the columns, sort and view `path` kept for itself.
     pub fn reset_folder_view(&mut self, path: &str, cx: &mut Context<Self>) {
         self.memory.set_folder_view(path, None, now_ms());
         cx.emit(ExplorerEvent::MemoryChanged);
         self.refresh_views(cx);
     }
 
-    /// The address bar is being typed in, or isn't any more (`editingAddress`). Anything that changes the
-    /// folder shown ends it too.
+    /// The address bar is being typed in, or isn't any more. Anything that changes the folder shown ends it too.
     pub fn set_editing_address(&mut self, on: bool, cx: &mut Context<Self>) {
         if self.editing_address == on {
             return;
@@ -114,8 +110,8 @@ impl Explorer {
         cx.notify();
     }
 
-    /// Ejects a drive: a USB drive made safe to remove, a mounted disc image, a disc (`ejectDrive`). Windows
-    /// shows its own messages; the task says whether it worked, or why not.
+    /// Ejects a drive: a USB drive made safe to remove, a mounted disc image, a disc. Windows shows its own messages;
+    /// the task says whether it worked, or why not.
     #[must_use = "dropping the task cancels waiting for it; `.detach()` it to let it run"]
     pub fn eject(&mut self, path: &str, cx: &mut Context<Self>) -> Task<Result<(), String>> {
         let ejecting = self.source.eject(path);

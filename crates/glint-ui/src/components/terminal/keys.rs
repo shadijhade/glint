@@ -1,8 +1,7 @@
 //! Keys, paste and the mouse as the escape sequences a program reads.
 //!
-//! xterm.js (or ghostty-web) did this inside the TypeScript's `TermLike`; here it is plain functions of the key
-//! name, the modifiers and the terminal's modes, so the whole table is tested without a window. Names are
-//! GPUI's: `"enter"`, `"up"`, `"pageup"`, `"f5"`, `"a"`, `"space"`.
+//! Plain functions of the key name, the modifiers and the terminal's modes, so the whole table is tested without a
+//! window. Names are GPUI's: `"enter"`, `"up"`, `"pageup"`, `"f5"`, `"a"`, `"space"`.
 //!
 //! What it follows is xterm's: application cursor mode (`ESC O A` for the arrows when a program asks, as
 //! `less` and `vim` do), the modifier parameter (`ESC [ 1 ; 5 C` for Ctrl+Right), Ctrl+letter as a control

@@ -1,10 +1,8 @@
 //! What the bar knows about the active pane, worked out from the explorer when it changes, and how far the bar
 //! folds for a width.
 //!
-//! The TypeScript took `selected` and `comparePair` from `useActiveView` and the rest from two stores; here
-//! [`Facts::read`] gathers them in one value, so a draw doesn't scan the rows and the menus are plain functions
-//! of it (`menus.rs`). [`Folding`] is `useFold`'s arithmetic without the DOM: it only decides, from widths the
-//! view measured.
+//! [`Facts::read`] gathers what the bar needs in one value, so a draw doesn't scan the rows and the menus are plain
+//! functions of it (`menus.rs`). [`Folding`] only decides what folds away, from widths the view measured.
 
 use crate::components::menus::on_disk;
 use crate::explorer::{Explorer, TabId};
@@ -13,7 +11,7 @@ use glint_model::grid::TileSize;
 use glint_model::paths::{is_folder_path, same_path};
 use glint_model::store::{Settings, ViewMode};
 
-/// Two files to compare (`comparePair`): the first pane's on the left.
+/// Two files to compare: the first pane's on the left.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Pair {
     /// The left file's path.
@@ -47,7 +45,7 @@ pub struct Facts {
     pub closed: bool,
     /// The Recycle Bin itself (not a search in it).
     pub bin: bool,
-    /// A folder on a drive, a share or in an archive: `isFolderPath`.
+    /// A folder on a drive, a share or in an archive.
     pub in_folder: bool,
     /// At the top of an archive on disk, which can be extracted whole: the archive's file.
     pub whole_archive: Option<String>,
@@ -194,7 +192,7 @@ fn has_folders(tab: &crate::explorer::Tab) -> bool {
     })
 }
 
-/// The selected items of the active tab, in the order the rows show them (`selected` in Explorer.tsx).
+/// The selected items of the active tab, in the order the rows show them.
 pub fn selected_entries(explorer: &Explorer) -> Vec<FileEntry> {
     let Some(tab) = explorer.active_tab() else {
         return Vec::new();
@@ -205,8 +203,8 @@ pub fn selected_entries(explorer: &Explorer) -> Vec<FileEntry> {
 /// The most items selected for the bar to look for a pair among (the pair is two files, or one beside a few folders).
 const MOST_TO_COMPARE: usize = 64;
 
-/// The two files Ctrl+M compares (`comparePair`): the two selected here, the one selected here against the one
-/// selected in the other pane, or its namesake in the other pane's folder. The first pane's is on the left.
+/// The two files Ctrl+M compares: the two selected here, the one selected here against the one selected in the other
+/// pane, or its namesake in the other pane's folder. The first pane's is on the left.
 // The workspace's compare_pair picks the same two, as paths; this one keeps the entries and looks at no more than
 // MOST_TO_COMPARE selected.
 fn compare_pair(explorer: &Explorer) -> Option<Pair> {
@@ -262,10 +260,10 @@ fn compare_pair(explorer: &Explorer) -> Option<Pair> {
 /// The most the bar folds: see [`Folding`]. Fold 6 (the most) is the last resort and is never measured.
 pub const MOST: usize = 6;
 
-/// How far the bar folds to fit (`useFold`). 0 shows every label; 1 hides the labels that go first (icons and
-/// tooltips stay); 2 hides them all; 3 also puts the view toggles in a menu; 4 puts Disk usage, Folder sizes and
-/// Search text in the Tools menu too; 5 puts list or grid in the view menu and the palette in Tools; 6, a window
-/// half a small screen wide, puts cut, copy, paste, rename and delete in a "…" menu.
+/// How far the bar folds to fit. 0 shows every label; 1 hides the labels that go first (icons and tooltips stay); 2
+/// hides them all; 3 also puts the view toggles in a menu; 4 puts Disk usage, Folder sizes and Search text in the Tools
+/// menu too; 5 puts list or grid in the view menu and the palette in Tools; 6, a window half a small screen wide, puts
+/// cut, copy, paste, rename and delete in a "…" menu.
 ///
 /// The widths are measured, so it holds at any text size: [`Folding::settle`] is told what the bar needed the
 /// last time it was drawn at some fold, remembers it, and picks the first fold whose need fits the bar. A fold

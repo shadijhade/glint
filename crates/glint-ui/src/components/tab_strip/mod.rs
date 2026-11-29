@@ -1,28 +1,23 @@
-//! The tabs: a list of the open folders at the top of the side rail, one under the other (they were a strip in
-//! the title bar; a list shows every name whole and leaves the title bar to the address). Ported from
-//! src/components/explorer/TabStrip.tsx and the tab handling in Explorer.tsx (`tabMenu`, `paneMenu`).
+//! The tabs: a list of the open folders at the top of the side rail, one under the other (they were a strip in the
+//! title bar; a list shows every name whole and leaves the title bar to the address).
 //!
-//! What the TypeScript had, and where it is here:
-//!
-//! | TypeScript                                  | Here                                                        |
-//! |---------------------------------------------|-------------------------------------------------------------|
-//! | `TabStrip` (one per pane)                   | [`TabStrip`]: one entity drawing a strip for each shown pane |
-//! | `Tab` (icon, name, busy pulse, close)       | `TabStrip::tab`                                             |
-//! | `dragTab` / `dropAt` / `placeTab`           | GPUI's `on_drag` with [`DraggedTab`]; `slot_at`             |
-//! | `PaneDropZone` over the files               | [`PaneDropZone`]                                            |
-//! | `tearOffTab`                                | `TabStrip::released`, `TabStrip::tear_off`                  |
-//! | `tabMenu(id)`                               | `tab_menu` (in-app menu on a right-click)                   |
-//! | `paneMenu(pane)` and the pane button        | `pane_menu` (opened by the pane button)                     |
+//! - [`TabStrip`]: one entity drawing a list for each shown pane.
+//! - `TabStrip::tab`: a tab (icon, name, busy pulse, close).
+//! - Dragging a tab: GPUI's `on_drag` with [`DraggedTab`]; `slot_at` says where it would drop.
+//! - [`PaneDropZone`]: the drop zone over a pane's files.
+//! - `TabStrip::released`, `TabStrip::tear_off`: a tab pulled out of the window.
+//! - `tab_menu`: the in-app menu on a right-click.
+//! - `pane_menu`: opened by the pane button.
 //!
 //! The strip keeps no copy of what the explorer holds: it reads the tabs and panes, acts through the
 //! explorer's methods and redraws when the explorer changes. Its own state is the scroll position of each
 //! strip, the slot a dragged tab would drop into, the open pane menu and the keyboard focus of the tabs.
 //!
-//! **A tab dragged out of the window** (`tearOffTab`) opens its folder in a window of its own where it was
-//! dropped, and closes, unless it is the last tab. The drop is "outside" when the pointer is released beyond the
-//! window's edge (GPUI keeps the mouse captured while a button is down, so the release still arrives), or well
-//! away (90 px) from where the drag began, over nothing that took the tab. Nothing takes the tab but the strips
-//! and the [`PaneDropZone`]s, which say so with `drop_taken`.
+//! **A tab dragged out of the window** opens its folder in a window of its own where it was dropped, and closes, unless
+//! it is the last tab. The drop is "outside" when the pointer is released beyond the window's edge (GPUI keeps the
+//! mouse captured while a button is down, so the release still arrives), or well away (90 px) from where the drag
+//! began, over nothing that took the tab. Nothing takes the tab but the strips and the [`PaneDropZone`]s, which say so
+//! with `drop_taken`.
 //!
 //! **In the rail.** Each pane on screen has its list (two in dual-pane view, the first pane's first), under a
 //! small header that names it and holds its `+` and, in dual-pane view, its pane menu. A list grows with its
@@ -45,14 +40,14 @@ use std::collections::HashMap;
 use std::rc::Rc;
 use std::time::Duration;
 
-/// How long files held over a tab that isn't showing wait before it opens (`springTimer`, 450 ms).
+/// How long files held over a tab that isn't showing wait before it opens (450 ms).
 const SPRING_DELAY: Duration = Duration::from_millis(450);
 /// A tab's height: 30 px at the usual size, as a place's row under it.
 const TAB_HEIGHT: Rems = rems(1.875);
 /// How many tabs a pane's list shows before it scrolls.
 const MOST_SHOWN: f32 = 8.;
 
-/// How far from where a tab's drag began a release counts as pulling it out of the strip (`> 90` in `dragTab`).
+/// How far from where a tab's drag began a release counts as pulling it out of the strip.
 const PULL_AWAY: Pixels = px(90.);
 
 thread_local! {
@@ -66,7 +61,7 @@ fn drop_taken() {
     DROP_TAKEN.with(|taken| taken.set(true));
 }
 
-/// What a tab released at some place does (`dragTab`'s end).
+/// What a tab released at some place does.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum TearOff {
     /// Nothing: it was dropped in the strip or near it.
@@ -90,7 +85,7 @@ fn tear_off_for(inside: bool, away: Pixels) -> TearOff {
 
 // ---- What is drawn ----------------------------------------------------------------------------------
 
-/// The icon a tab gets (`Icon` in TabStrip.tsx), and the head of a pane.
+/// The icon a tab gets, and the head of a pane.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Glyph {
     Search,
@@ -155,7 +150,7 @@ struct TabData {
     /// A loading folder or a running search: the icon pulses.
     busy: bool,
     /// The folder files dropped on the tab go into: not a search, an archive, a closed folder, a remote
-    /// (read-only), This PC, Recent or the Gallery (`dropInto`).
+    /// (read-only), This PC, Recent or the Gallery.
     drop_into: Option<String>,
     /// The folder the tab's peek card is about, when it has one: a tab on a folder, not a search or a place that
     /// is no folder (This PC, the Recycle Bin, Recent, the Gallery).
@@ -195,8 +190,7 @@ fn drive_title(drive: &Drive) -> String {
     }
 }
 
-/// What a tab is called: a search's query, the fixed names translated, a drive's name, a folder's name
-/// (`tabName`).
+/// What a tab is called: a search's query, the fixed names translated, a drive's name, a folder's name.
 pub(crate) fn name_of(explorer: &Explorer, tab: Option<&Tab>) -> String {
     let path = tab.map_or(THIS_PC, |t| t.path.as_str());
     if let Some(find) = tab.and_then(|t| t.find.as_ref()) {
@@ -368,17 +362,16 @@ enum Edge {
 }
 
 /// The gap a tab dropped at height `y` would take: before the first tab whose middle is below `y`, else at the
-/// end (`dropAt`). `tabs` are the tabs' bounds in order, top to bottom.
+/// end. `tabs` are the tabs' bounds in order, top to bottom.
 fn slot_at(y: Pixels, tabs: &[Bounds<Pixels>]) -> usize {
     tabs.iter()
         .position(|b| y < b.origin.y + b.size.height / 2.)
         .unwrap_or(tabs.len())
 }
 
-/// The overlay shown over a pane's files while a tab is dragged: dropping there moves the tab into that
-/// pane (not its pane's only tab), or, with one pane, from its far half, opens a second pane beside it
-/// (`PaneDropZone` and `zoneAt`). Put it last in the pane's container (which must be `relative`); it draws
-/// nothing, and takes no mouse, unless a tab is being dragged.
+/// The overlay shown over a pane's files while a tab is dragged: dropping there moves the tab into that pane (not its
+/// pane's only tab), or, with one pane, from its far half, opens a second pane beside it. Put it last in the pane's
+/// container (which must be `relative`); it draws nothing, and takes no mouse, unless a tab is being dragged.
 #[derive(IntoElement)]
 pub struct PaneDropZone {
     pane: usize,
@@ -511,7 +504,7 @@ pub struct TabStrip {
     popup: Option<menu::Popup>,
     /// What had the keyboard before the menu took it.
     popup_focus: Option<FocusHandle>,
-    /// The tab files are held over, lit while they are (`springTab`).
+    /// The tab files are held over, lit while they are.
     spring: Option<TabId>,
     /// Opens the sprung tab when its delay passes.
     spring_timer: Option<Task<()>>,
@@ -700,7 +693,7 @@ impl TabStrip {
     }
 
     /// Files are held over `tab` (or over no tab: `None`): it lights, and one that isn't showing opens after
-    /// [`SPRING_DELAY`], so the files can go into its folder (`hoverTab`).
+    /// [`SPRING_DELAY`], so the files can go into its folder.
     fn spring_to(&mut self, tab: Option<TabId>, cx: &mut Context<Self>) {
         if self.spring == tab {
             return;
@@ -748,8 +741,8 @@ impl TabStrip {
         cx.notify();
     }
 
-    /// The mouse button went up outside the strip while a tab was dragged: a tab pulled out of the window opens
-    /// its folder in a window of its own where it was dropped (`dragTab`'s end and `tearOffTab`).
+    /// The mouse button went up outside the strip while a tab was dragged: a tab pulled out of the window opens its
+    /// folder in a window of its own where it was dropped.
     fn released(&mut self, position: Point<Pixels>, window: &mut Window, cx: &mut Context<Self>) {
         let Some((id, from)) = self.drag_from.take() else {
             return;
@@ -773,9 +766,8 @@ impl TabStrip {
         }
     }
 
-    /// Opens tab `id`'s folder in a window of its own with its corner at `position` (in this window), then closes
-    /// the tab unless it is the last one. NOTE(port): the web app closed it whether or not the window opened; here
-    /// a window that can't start leaves the tab where it was.
+    /// Opens tab `id`'s folder in a window of its own with its corner at `position` (in this window), then closes the
+    /// tab unless it is the last one. A window that can't start leaves the tab where it was.
     fn tear_off(&mut self, id: TabId, position: Point<Pixels>, window: &mut Window, cx: &mut Context<Self>) {
         let explorer = self.explorer.clone();
         let folder = {
@@ -875,7 +867,7 @@ impl TabStrip {
             .flex_shrink_0()
             .child(d.glyph.picture(theme::rem_size(cx) * 1.125, cx));
         let glyph = if d.busy {
-            // The TypeScript's `animate-pulse`.
+            // The busy pulse.
             glyph
                 .with_animation(
                     busy_id,
@@ -1075,7 +1067,7 @@ impl TabStrip {
                     });
                 }))
             })
-            // Pressing a tab shows it, as the TypeScript's mousedown did; the keyboard focus stays where it was.
+            // Pressing a tab shows it; the keyboard focus stays where it was.
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(move |this, _, window, cx| {
@@ -1395,8 +1387,8 @@ fn key_of(action: &dyn gpui_kit::Action) -> Option<SharedString> {
         .map(|binding| crate::components::menus::key_text(binding.keys).into())
 }
 
-/// The tab's menu (`tabMenu`): duplicate, show beside, move, close, close the others, reopen. Built when it
-/// opens, so what can't apply is left out, and what can't now (the last tab's close) is grey.
+/// The tab's menu: duplicate, show beside, move, close, close the others, reopen. Built when it opens, so what can't
+/// apply is left out, and what can't now (the last tab's close) is grey.
 fn tab_menu(e: &Explorer, id: TabId) -> Vec<Node> {
     let dual = e.is_dual();
     let pane = e.pane_of(id);
@@ -1442,8 +1434,8 @@ fn tab_menu(e: &Explorer, id: TabId) -> Vec<Node> {
     .collect()
 }
 
-/// A pane's menu (`paneMenu`): swap, show this folder in the other pane, bring the other pane's folder
-/// here, even out the panes, close the pane.
+/// A pane's menu: swap, show this folder in the other pane, bring the other pane's folder here, even out the panes,
+/// close the pane.
 fn pane_menu(e: &Explorer, pane: usize, even: bool) -> Vec<Node> {
     let other = 1 - pane.min(1);
     let folder = |of: usize| {

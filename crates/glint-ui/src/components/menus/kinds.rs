@@ -1,10 +1,4 @@
-//! Which items a file gets in the menus: the predicates the TypeScript took from each tool's dialog.
-//!
-//! Ported from `canConvert` (ConvertDialog.tsx), `isPdfFile` (PdfDialog.tsx), `isDataFile` (DataTools.tsx),
-//! `canClean` / `canRedate` (MetadataDialog.tsx), `canShrink` /
-//! `isJxl` (ShrinkDialog.tsx), `canCompressInPlace`, `canConvertDoc` / `isTypst` (DocConvertDialog.tsx),
-//! `isSong`, `canBackUp`, `isMediaFile` / `isVideoFile` (studio.ts) and `canWallpaper` / `canRotate`
-//! (Explorer.tsx).
+//! Which items a file gets in the menus: one predicate for each tool.
 //!
 //! The extension lists are the dialogs' own (each dialog checks what it's given again) and must stay in step with
 //! them.
@@ -44,12 +38,12 @@ const SHRINKS: &[&str] = &[
 const SONGS: &[&str] = &[
     "mp3", "flac", "m4a", "m4b", "aac", "ogg", "oga", "opus", "wav", "aif", "aiff", "ape", "wv", "mpc", "spx",
 ];
-/// What FFmpeg reads as video (studio.ts's `VIDEO_EXTS`).
+/// What FFmpeg reads as video.
 const VIDEO: &[&str] = &[
     "mp4", "m4v", "mov", "mkv", "webm", "avi", "wmv", "flv", "ts", "mts", "m2ts", "mpg", "mpeg", "3gp", "ogv", "vob",
     "asf", "f4v",
 ];
-/// What FFmpeg reads as audio (studio.ts's `AUDIO_EXTS`).
+/// What FFmpeg reads as audio.
 const AUDIO: &[&str] = &[
     "mp3", "m4a", "aac", "wav", "flac", "ogg", "opus", "wma", "amr", "aiff", "aif", "ape", "mka", "ac3", "dts", "caf",
 ];
@@ -63,12 +57,12 @@ fn has(list: &[&str], ext: &str) -> bool {
 }
 
 /// On disk, where Windows' own tools can reach it: not in an archive, a remote, the Recycle Bin or a closed
-/// folder (Explorer.tsx's `onDisk`).
+/// folder.
 pub fn on_disk(e: &FileEntry) -> bool {
     !is_archived(e) && !is_remote(e) && !is_recycled(e) && !is_closed(e)
 }
 
-/// A path that starts with a drive letter and a backslash (`/^[a-z]:\\/i` in the TypeScript).
+/// A path that starts with a drive letter and a backslash.
 pub fn on_a_drive(path: &str) -> bool {
     let mut chars = path.chars();
     matches!(
@@ -77,12 +71,12 @@ pub fn on_a_drive(path: &str) -> bool {
     )
 }
 
-/// There to be read: on disk, and not a cloud placeholder (the dialogs' own `onDisk`).
+/// There to be read: on disk, and not a cloud placeholder.
 fn readable(e: &FileEntry) -> bool {
     !is_archived(e) && !is_closed(e) && !is_recycled(e) && !is_online_only(e)
 }
 
-/// The extension of a name, lower case, as the dialogs' `extOf` has it (a dot-file has one: ".gitignore" is "gitignore").
+/// The extension of a name, lower case (a dot-file has one: ".gitignore" is "gitignore").
 fn ext_of(name: &str) -> String {
     name.rfind('.')
         .and_then(|dot| name.get(dot + 1..))
@@ -90,42 +84,42 @@ fn ext_of(name: &str) -> String {
         .to_lowercase()
 }
 
-/// A picture Convert can read (`canConvert`).
+/// A picture Convert can read.
 pub fn can_convert(e: &FileEntry) -> bool {
     !e.dir && has(CONVERTS, e.ext()) && readable(e)
 }
 
-/// A PDF on disk, there to be read (`isPdfFile`).
+/// A PDF on disk, there to be read.
 pub fn is_pdf_file(e: &FileEntry) -> bool {
     !e.dir && e.ext() == "pdf" && readable(e)
 }
 
-/// A data file DuckDB reads (`isDataFile`).
+/// A data file DuckDB reads.
 pub fn is_data_file(e: &FileEntry) -> bool {
     !e.dir && has(DUCK_READS, e.ext()) && readable(e)
 }
 
-/// A file whose personal info Glint can take out (`canClean`).
+/// A file whose personal info Glint can take out.
 pub fn can_clean(e: &FileEntry) -> bool {
     !e.dir && readable(e) && (has(EXIFTOOL, e.ext()) || has(OFFICE, e.ext()))
 }
 
-/// A photo or video whose date taken can be set (`canRedate`).
+/// A photo or video whose date taken can be set.
 pub fn can_redate(e: &FileEntry) -> bool {
     !e.dir && readable(e) && has(DATED, e.ext())
 }
 
-/// A file Make smaller works on (`canShrink`).
+/// A file Make smaller works on.
 pub fn can_shrink(e: &FileEntry) -> bool {
     readable(e) && !e.dir && has(SHRINKS, &ext_of(&e.name))
 }
 
-/// Files and folders Compress in place takes: on the PC itself (`canCompressInPlace`).
+/// Files and folders Compress in place takes: on the PC itself.
 pub fn can_compress_in_place(e: &FileEntry) -> bool {
     readable(e) && !is_remote(e) && !e.path.starts_with("\\\\")
 }
 
-/// A document Convert document takes (`canConvertDoc`).
+/// A document Convert document takes.
 pub fn can_convert_doc(e: &FileEntry) -> bool {
     readable(e) && !e.dir && has(DOC_READS, &ext_of(&e.name))
 }
@@ -135,12 +129,12 @@ pub fn is_office_file(e: &FileEntry) -> bool {
     !e.dir && readable(e) && has(OFFICE, e.ext())
 }
 
-/// A song whose details Glint edits (`isSong`).
+/// A song whose details Glint edits.
 pub fn is_song(e: &FileEntry) -> bool {
     !e.dir && readable(e) && has(SONGS, &ext_of(&e.name))
 }
 
-/// A folder Back up takes: one on this PC's drives (`canBackUp`).
+/// A folder Back up takes: one on this PC's drives.
 pub fn can_back_up(e: &FileEntry) -> bool {
     let mut chars = e.path.chars();
     let drive_path = matches!(
@@ -150,22 +144,22 @@ pub fn can_back_up(e: &FileEntry) -> bool {
     e.dir && readable(e) && drive_path
 }
 
-/// A video FFmpeg reads, on disk (`isVideoFile`).
+/// A video FFmpeg reads, on disk.
 pub fn is_video_file(e: &FileEntry) -> bool {
     !e.dir && readable(e) && has(VIDEO, e.ext())
 }
 
-/// A video or a recording FFmpeg reads, on disk (`isMediaFile`).
+/// A video or a recording FFmpeg reads, on disk.
 pub fn is_media_file(e: &FileEntry) -> bool {
     is_video_file(e) || (!e.dir && readable(e) && has(AUDIO, e.ext()))
 }
 
-/// A picture Windows can set as the desktop background (`canWallpaper`).
+/// A picture Windows can set as the desktop background.
 pub fn can_wallpaper(e: &FileEntry) -> bool {
     !e.dir && on_disk(e) && has(WALLPAPER, e.ext())
 }
 
-/// A picture Glint turns in place (`canRotate`).
+/// A picture Glint turns in place.
 pub fn can_rotate(e: &FileEntry) -> bool {
     !e.dir && on_disk(e) && has(ROTATE, e.ext())
 }

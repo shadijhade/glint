@@ -548,8 +548,8 @@ fn run(job: &Job) {
         0 => workers,
         n => n,
     };
-    // The workers count what they do with atomics and keep what they made in a list of their own; the job's
-    // view is brought up to date every `TELL_EVERY` by whichever worker comes by then, not by every file.
+    // The workers count what they do with atomics and keep what they made in a list of their own; the job's view is
+    // brought up to date every `TELL_EVERY_MS` milliseconds by whichever worker comes by then, not by every file.
     let (small_done, small_checked) = (AtomicU64::new(0), AtomicU64::new(0));
     let reported = Mutex::new((0u64, 0u64));
     let last_tell = AtomicU64::new(0);

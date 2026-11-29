@@ -1,13 +1,13 @@
-//! What the menu actions ask Windows' shell for directly: open a path as `open` does, and show items in File
-//! Explorer with them selected. (The TypeScript used Tauri's opener plugin: `openPath` and `revealItemInDir`.)
+//! What the menu actions ask Windows' shell for directly: open a path as `open` does, and show items in File Explorer
+//! with them selected.
 //!
 //! Both run on a blocking thread (core's `blocking`), never on the UI thread: the shell may take a moment to
 //! answer, and they set COM up for themselves.
 
 use glint_model::paths::{parent_path, same_path};
 
-/// The items grouped by the folder they are in, in the order the folders first appear: one File Explorer window
-/// can select items of one folder only (`revealItemInDir` opened one for each).
+/// The items grouped by the folder they are in, in the order the folders first appear: one File Explorer window can
+/// select items of one folder only.
 pub(super) fn by_folder(paths: &[String]) -> Vec<(String, Vec<String>)> {
     let mut groups: Vec<(String, Vec<String>)> = Vec::new();
     for path in paths {

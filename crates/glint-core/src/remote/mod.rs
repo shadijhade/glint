@@ -31,8 +31,8 @@ use std::time::{Duration, Instant, UNIX_EPOCH};
 /// In Glint's paths: `remote:<id>\folder\…`.
 pub const PREFIX: &str = "remote:";
 
-/// What a remote's items say about themselves (entries.ts's ATTR): read through copies, as an
-/// archive's are (0x40000000), and on a remote (0x04000000).
+/// What a remote's items say about themselves (glint-model's `entries::attr`): read through copies,
+/// as an archive's are (0x40000000), and on a remote (0x04000000).
 const ATTRS: u32 = 0x4000_0000 | 0x0400_0000;
 
 /// The most a preview downloads.

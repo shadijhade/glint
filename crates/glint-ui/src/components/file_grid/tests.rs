@@ -1,6 +1,5 @@
-//! Headless tests of the grid: what it draws on a fake disk (labels and roles), that clicks, keys and the wheel
-//! change the explorer as the TypeScript did, thumbnails asked for and cancelled, an Arabic name, and the Arabic
-//! interface mirroring.
+//! Headless tests of the grid: what it draws on a fake disk (labels and roles), that clicks, keys and the wheel change
+//! the explorer, thumbnails asked for and cancelled, an Arabic name, and the Arabic interface mirroring.
 
 use super::thumbnail::Origin;
 use super::thumbnail::tests::{Fake, answer};

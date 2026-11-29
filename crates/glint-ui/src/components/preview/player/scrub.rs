@@ -1,6 +1,5 @@
-//! Scrubbing a video over its tile in the grid: with the pointer on the tile, the video at the point the pointer
-//! is at across it (ten frames, read as the pointer arrives), with where that is below (`VideoScrub` of
-//! VideoScrub.tsx).
+//! Scrubbing a video over its tile in the grid: with the pointer on the tile, the video at the point the pointer is at
+//! across it (ten frames, read as the pointer arrives), with where that is below.
 //!
 //! glint-core's `video_frames` reads the frames with Media Foundation's source reader, in the BGRA GPUI draws;
 //! [`frames_of`] makes each a picture, on a background thread. The frames of the last few videos are kept
@@ -28,7 +27,7 @@ use std::sync::Arc;
 
 /// How many frames are read across a video (`COUNT`).
 pub const COUNT: usize = 10;
-/// How many bytes of frames are kept for videos scrubbed before (the TypeScript kept 24 videos).
+/// How many bytes of frames are kept for videos scrubbed before.
 const BUDGET: usize = 48 << 20;
 
 /// The frames read for a video at a width.

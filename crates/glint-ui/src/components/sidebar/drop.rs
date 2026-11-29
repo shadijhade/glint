@@ -1,5 +1,4 @@
 //! What a drop on a place or a folder in the tree does.
-//! Ported from the `data-drop` rules of Sidebar.tsx and FolderTree.tsx, and `targetAt`/`tell` in Explorer.tsx.
 //!
 //! A pure function from the row to its [`Target`], and from the target and the files being dragged to the
 //! words on the drag picture ([`Under`]), so the rules are tested without a window.
@@ -37,7 +36,7 @@ pub(super) fn target_of(row: &Row) -> Option<Target> {
 
 /// The drag picture's words for dropping `dragged` on `row` named `name`, or `None` where the drop is
 /// refused: the row takes nothing, or the files are already there (or are that folder or above it), so there
-/// is nothing to do (`targetAt`). `name` is the row's name as the person reads it.
+/// is nothing to do. `name` is the row's name as the person reads it.
 pub(super) fn under(row: &Row, name: &str, dragged: &[String]) -> Option<Under> {
     match target_of(row)? {
         Target::Folder(dest) => (!droppable(dragged, &dest).is_empty()).then(|| Under {

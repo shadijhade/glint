@@ -1,5 +1,5 @@
 //! A file Glint can't show itself, as Windows' own previewer for its type shows it: Word, Excel and PowerPoint
-//! documents, fonts… (`ShellPreview` in ShellPreview.tsx, with `platform::preview_host` behind it).
+//! documents, fonts… (with `platform::preview_host` behind it).
 //!
 //! The handler draws into an owned pop-up window kept over this box (GPUI's own window is a DirectComposition
 //! window, where child windows are invisible). So this view measures its box while drawing, tells the host the

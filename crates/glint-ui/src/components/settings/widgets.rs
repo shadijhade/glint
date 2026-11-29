@@ -1,5 +1,5 @@
-//! Settings' building blocks: sections, rows, switches and segmented choices (`Section`, `Row`, `SwitchRow`,
-//! `Segmented` of SettingsView.tsx), drawn with the kit, theme tokens and logical (start/end) layout.
+//! Settings' building blocks: sections, rows, switches and segmented choices, drawn with the kit, theme tokens and
+//! logical (start/end) layout.
 //!
 //! Every control has a role and a name, and a row with a hint gives it to the control as its description, so a
 //! screen reader says "Show hidden items, on. Files and folders Windows marks as hidden".
@@ -171,7 +171,7 @@ pub fn note(text: impl Into<SharedString>, t: &theme::Tokens) -> Div {
         .child(text.into())
 }
 
-/// A labelled on/off row; the label toggles it too (`SwitchRow`).
+/// A labelled on/off row; the label toggles it too.
 pub fn switch_row(
     slot: &str,
     label: SharedString,
@@ -337,8 +337,8 @@ pub fn toggler<V: 'static>(
     }
 }
 
-/// Asks a question in a dialog above Settings and runs `on_ok` only if the person says yes (the Tauri
-/// `confirm`). Escape and Cancel close it and do nothing.
+/// Asks a question in a dialog above Settings and runs `on_ok` only if the person says yes. Escape
+/// and Cancel close it and do nothing.
 pub fn confirm(
     window: &mut Window,
     cx: &mut App,

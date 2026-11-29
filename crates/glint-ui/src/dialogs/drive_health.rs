@@ -1,16 +1,9 @@
 //! Drive health: what Windows and the drives themselves say about each physical disk.
-//! Ported from src/components/explorer/DriveHealth.tsx. **This is the exemplar: every dialog copies it.**
+//! **This is the exemplar: every dialog copies it.**
 //!
-//! What the TypeScript had, and where it is here:
-//!
-//! | TypeScript                         | Here                                                          |
-//! |------------------------------------|---------------------------------------------------------------|
-//! | zustand store + `refreshHealth`    | [`Health`], a model entity (global), throttled to once a minute |
-//! | `useDriveHealth(drivePath)`        | [`Health::for_drive`]                                         |
-//! | `useFailingDisks()`                | [`Health::failing`]                                           |
-//! | `DriveHealthBadge`                 | [`DriveHealthBadge`]                                          |
-//! | `DriveHealthBanner`                | [`DriveHealthBanner`]                                         |
-//! | `DriveHealthDialog`                | [`DriveHealthDialog`], opened with [`open`]                   |
+//! - [`Health`], a model entity (global), throttled to once a minute.
+//! - [`Health::for_drive`]: a drive's reading. [`Health::failing`]: the disks that are failing.
+//! - [`DriveHealthBadge`], [`DriveHealthBanner`], and [`DriveHealthDialog`], opened with [`open`].
 //!
 //! **The five parts of a dialog** (see [`super`]): the model loads from glint-core on its runtime (never
 //! the UI thread) and has `Loading`, `Failed` and `Ready` states; the view uses only kit controls, theme
@@ -18,8 +11,8 @@
 //! group for screen readers; Escape closes it and focus moves into it (the dialog layer does both); and a
 //! headless test at the bottom opens it with fake data and checks all of that.
 //!
-//! The TypeScript showed one disk (the one whose badge was clicked). So does [`open`] with `Some(disk)`;
-//! with `None` (the toolbar button, the `ShowDriveHealth` action) it shows every disk, one section each.
+//! [`open`] with `Some(disk)` shows one disk (the one whose badge was clicked); with `None` (the toolbar button, the
+//! `ShowDriveHealth` action) it shows every disk, one section each.
 
 use crate::kit::prelude::*;
 use crate::{core_bridge, t, theme};
@@ -32,7 +25,7 @@ use std::time::{Duration, Instant};
 
 pub use glint_core::drivehealth::DriveHealth;
 
-/// How long a reading is reused (the TypeScript's 60 s): opening This PC again soon doesn't query the drives.
+/// How long a reading is reused: opening This PC again soon doesn't query the drives.
 const FRESH_FOR: Duration = Duration::from_secs(60);
 
 /// Where the readings come from: glint-core in the app, a fake in tests.
@@ -118,14 +111,14 @@ impl Health {
         .detach();
     }
 
-    /// The health of the disk `drive_path` ("C:\") is on, if Windows could read it (`useDriveHealth`).
+    /// The health of the disk `drive_path` ("C:\") is on, if Windows could read it.
     pub fn for_drive(&self, drive_path: &str) -> Option<&DriveHealth> {
         self.disks
             .iter()
             .find(|d| d.readable && d.letters.iter().any(|l| l.eq_ignore_ascii_case(drive_path)))
     }
 
-    /// Disks whose health isn't good, for the banner at the top of This PC (`useFailingDisks`).
+    /// Disks whose health isn't good, for the banner at the top of This PC.
     pub fn failing(&self) -> Vec<&DriveHealth> {
         self.disks
             .iter()
@@ -167,7 +160,7 @@ pub enum Verdict {
 }
 
 impl Verdict {
-    /// An unknown verdict counts as good, as the TypeScript's fallthrough did.
+    /// An unknown verdict counts as good.
     pub fn of(health: &DriveHealth) -> Self {
         match health.verdict {
             "bad" => Self::Bad,
@@ -239,8 +232,8 @@ fn count(n: u64) -> String {
     format_count(usize::try_from(n).unwrap_or(usize::MAX))
 }
 
-/// The dialog's name/value rows for a disk, in the TypeScript's order, leaving out what the drive didn't say.
-/// Text is translated; numbers are in the user's locale.
+/// The dialog's name/value rows for a disk, in order, leaving out what the drive didn't say. Text is translated;
+/// numbers are in the user's locale.
 pub fn rows(health: &DriveHealth) -> Vec<(SharedString, SharedString)> {
     let mut rows: Vec<(SharedString, SharedString)> = Vec::new();
     if let Some(temperature) = health.temperature {

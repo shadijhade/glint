@@ -1,21 +1,14 @@
-//! A program's sections, imports and exports (`BinaryPreview` in BinaryPreview.tsx): what a `.exe`, `.dll`,
-//! `.sys`… says about itself in its PE header.
+//! A program's sections, imports and exports: what a `.exe`, `.dll`, `.sys`… says about itself in its PE header.
 //!
-//! What the TypeScript had, and where it is here:
+//! - [`ProgramPreview`]: the view.
+//! - [`PeSource`] (glint-core's `inspect_pe`), read in the background.
+//! - `hex::filter_imports`, `hex::filter_exports` and `hex::is_pe_candidate` are shared with the hex view.
+//! - [`PeTab`]: the Sections, Imports and Exports tabs.
+//! - [`ProgramPreview::set_signature`]: the signature chip in the header is another module's (`signature.rs`).
 //!
-//! | TypeScript                                   | Here                                                          |
-//! |----------------------------------------------|---------------------------------------------------------------|
-//! | `BinaryPreview`                              | [`ProgramPreview`]                                            |
-//! | `inspectPe`                                  | [`PeSource`] (glint-core's `inspect_pe`), read in the background |
-//! | `filteredImports`, `filteredExports`         | `hex::filter_imports`, `hex::filter_exports` (shared)         |
-//! | `isPeCandidate`                              | `hex::is_pe_candidate` (shared)                               |
-//! | the Sections, Imports and Exports tabs       | [`PeTab`]                                                     |
-//! | `SignatureChip` in the header                | [`ProgramPreview::set_signature`]: the chip is another module's (`signature.rs`) |
-//!
-//! This screen replaced `hex::BinaryPreview`, a first port written with the hex view: the Imports tab is
-//! virtualized (a library can import 64 names and a program 128 libraries, and every name is a button, so
-//! drawing them all each frame was thousands of buttons), and the header has a place for the signature chip
-//! (the frame builds it). The pieces both needed (the source, the tabs, the filters) stay in `hex`.
+//! The Imports tab is virtualized (a library can import 64 names and a program 128 libraries, and every name is a
+//! button, so drawing them all each frame was thousands of buttons), and the header has a place for the signature chip
+//! (the frame builds it). The source, the tabs and the filters are in `hex`.
 //!
 //! The read is glint-core's `inspect_pe`, which reads the headers only (the first bytes of the file), so a
 //! program of any size is quick. Sections are capped at 96, imports at 128 libraries of 64 names each and
@@ -32,7 +25,7 @@ use std::ops::Range;
 use std::sync::Arc;
 use std::time::Instant;
 
-/// `0x` and the number in upper-case hex, padded to `width` digits (`hex` in BinaryPreview.tsx).
+/// `0x` and the number in upper-case hex, padded to `width` digits.
 pub fn hex_pad(n: u64, width: usize) -> String {
     format!("0x{n:0width$X}")
 }
@@ -800,7 +793,7 @@ impl Render for ProgramPreview {
                 this.page(false, cx);
             }));
         let info = match &self.load {
-            // The TypeScript drew nothing until the header was read; the spinner shows if it takes a moment.
+            // Nothing is drawn until the header is read; the spinner shows if it takes a moment.
             Load::Waiting => return root.child(waiting(self.started, None, cx)),
             Load::Failed => {
                 return root.child(big_icon(

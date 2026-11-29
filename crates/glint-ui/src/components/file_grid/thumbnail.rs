@@ -1,19 +1,16 @@
 //! Thumbnails for tiles and rows: the service that asks glint-core for them, keeps the decoded pictures, and
-//! the little pieces a tile draws with. Ported from src/lib/thumbs.ts and src/components/explorer/Thumbnail.tsx.
+//! the little pieces a tile draws with.
 //!
-//! # What it does, and what the TypeScript called it
+//! # What it does
 //!
-//! | TypeScript                          | Here                                                              |
-//! |-------------------------------------|-------------------------------------------------------------------|
-//! | `useThumbnail` + `watch`            | [`Thumbnails::show`]: a view says which thumbnails it shows now   |
-//! | the microtask `settleWants`         | the diff inside `show`: new asks go out, dropped ones are cancelled |
-//! | `held` (48 MB) + `heldUrls`         | the held pictures, an LRU by decoded bytes                        |
-//! | `latest` (5,000) + `isHeld`         | `latest`, an LRU by file; a stand-in must still be held           |
-//! | `thumbnail` / `cancelThumbnails`    | [`ThumbSource`] (glint-core in the app, a fake in tests)          |
-//! | `decodeThumb` + `URL.createObjectURL` | the answer's 8-byte header, then the BMP decoded into a `RenderImage` |
-//! | `dropThumbnails(lane)`              | [`Thumbnails::forget_lane`] (also on the explorer's `TabClosed`)  |
-//! | `timeThumbnails` + `useThumbRuns`   | [`Thumbnails::time`] and [`Thumbnails::run`] ([`ThumbRun`])       |
-//! | `Thumbnail` (component)             | [`Thumbnails::look`] says what to draw, [`thumbnail_square`] draws it |
+//! - [`Thumbnails::show`]: a view says which thumbnails it shows now.
+//! - The diff inside `show`: new asks go out, dropped ones are cancelled.
+//! - The held pictures are an LRU by decoded bytes (48 MB).
+//! - `latest` is an LRU by file (5,000); a stand-in must still be held.
+//! - [`ThumbSource`]: where the thumbnails come from (glint-core in the app, a fake in tests).
+//! - [`Thumbnails::forget_lane`] drops a tab's thumbnails (also on the explorer's `TabClosed`).
+//! - [`Thumbnails::time`] and [`Thumbnails::run`] ([`ThumbRun`]) time a tab's thumbnails.
+//! - [`Thumbnails::look`] says what to draw, [`thumbnail_square`] draws it.
 //!
 //! # Using it from a view (the file list reuses this)
 //!
@@ -31,12 +28,10 @@
 //! // And when the view goes away: thumbs.update(cx, |t, cx| t.release(view_id, cx));
 //! ```
 //!
-//! **Why `show` takes the whole set.** A tile in the browser asked as it mounted and let go as it unmounted.
-//! A GPUI view re-renders its visible range every frame, so it hands over the set it shows and this module
-//! works out what is new (ask), what is gone (cancel, unless another view still shows it) and what stays
-//! (touch, so it is the last to be evicted). A thumbnail that came back empty but may come later (a handler
-//! that timed out, an online-only file) is asked again only when it leaves the set and comes back, as the
-//! TypeScript did when the tile remounted.
+//! **Why `show` takes the whole set.** A GPUI view re-renders its visible range every frame, so it hands over the set
+//! it shows and this module works out what is new (ask), what is gone (cancel, unless another view still shows it) and
+//! what stays (touch, so it is the last to be evicted). A thumbnail that came back empty but may come later (a handler
+//! that timed out, an online-only file) is asked again only when it leaves the set and comes back.
 //!
 //! **Pictures.** The answer is the picture's straight-alpha BGRA pixels, what GPUI draws: they become a
 //! `RenderImage` as they are (nothing to decode), shared by every tile that shows it.
@@ -59,8 +54,7 @@ use std::time::Instant;
 /// screenfuls or more either way. Pictures on screen are always kept (`HELD_BUDGET`).
 const HELD_BUDGET: usize = 48 << 20;
 
-/// How many files' latest picture (at whatever size) is remembered as a stand-in for a tile's new size
-/// (`latest` in the TypeScript, which kept 5,000).
+/// How many files' latest picture (at whatever size) is remembered as a stand-in for a tile's new size.
 const LATEST_FILES: usize = 5000;
 
 /// What a file with no thumbnail costs to remember: a little, so a folder of them can't grow this for ever.
@@ -74,7 +68,7 @@ const MAX_SVG: u64 = 4 << 20;
 /// A boxed future, as the explorer's `Fut`.
 pub type Fut<T> = Pin<Box<dyn Future<Output = T> + Send>>;
 
-/// One thumbnail asked of the source (`ThumbRequest` in fs.ts).
+/// One thumbnail asked of the source.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Ask {
     pub path: String,
@@ -99,8 +93,8 @@ pub trait ThumbSource {
     /// [`ThumbSource::cancel`] dropped it.
     fn thumbnail(&self, ask: Ask) -> Fut<Result<Thumbnail, String>>;
 
-    /// Drops `lane`'s requests up to number `up_to`, for `paths` or (None) all of them
-    /// (`cancelThumbnails`). Never waits.
+    /// Drops `lane`'s requests up to number `up_to`, for `paths` or (None) all of them. Never
+    /// waits.
     fn cancel(&self, lane: &str, paths: Option<Vec<String>>, up_to: u32);
 
     /// Drops `lane`'s prefetches (the view scrolled the other way) and only those. Never waits.
@@ -225,7 +219,7 @@ fn pixels_of(image: &RenderImage) -> (u32, u32) {
 // ---- Keys, wants, looks -------------------------------------------------------------------------------
 
 /// A file as it is now, at a size: a file that changes (or is downloaded, from online-only) gets a new
-/// thumbnail (`thumbKey`).
+/// thumbnail.
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct Key {
     /// Lowercase ([`lower_into`]): Windows paths ignore case.
@@ -327,9 +321,8 @@ pub struct Want {
 }
 
 impl Want {
-    /// What a tile of `css_box` pixels (at a window `scale` of device pixels to one) asks for `entry`; `None`
-    /// for what has no thumbnail to ask for: a folder, an item in an archive Glint can't read (locked) or one
-    /// that only lists (`enabled` in the TypeScript's tile).
+    /// What a tile of `css_box` pixels (at a window `scale` of device pixels to one) asks for `entry`; `None` for what
+    /// has no thumbnail to ask for: a folder, an item in an archive Glint can't read (locked) or one that only lists.
     pub fn for_entry(entry: &FileEntry, css_box: f32, scale: f32) -> Option<Want> {
         if !is_eligible(entry) {
             return None;
@@ -358,22 +351,21 @@ impl Want {
     }
 }
 
-/// Whether Windows can have a thumbnail of this item at all (the TypeScript's `enabled`). An SVG counts: the
-/// service draws it ([`is_vector`]) rather than asking Windows, which has no handler for SVG as it comes.
+/// Whether Windows can have a thumbnail of this item at all. An SVG counts: the service draws it ([`is_vector`]) rather
+/// than asking Windows, which has no handler for SVG as it comes.
 pub fn is_eligible(entry: &FileEntry) -> bool {
     !entry.dir && !is_locked(entry)
 }
 
-/// Whether the service draws this file itself: an SVG of up to 4 MB, not inside an archive (`vector` in
-/// Thumbnail.tsx). Unlike the web page, which would have fetched an online-only file through its placeholder (and so
-/// downloaded it), a cloud file that isn't on this PC is not drawn: it asks Windows' cache like any other file.
+/// Whether the service draws this file itself: an SVG of up to 4 MB, not inside an archive. A cloud file that isn't on
+/// this PC is not drawn (reading it would download it): it asks Windows' cache like any other file.
 pub fn is_vector(entry: &FileEntry) -> bool {
     is_eligible(entry) && entry.ext() == "svg" && !is_archived(entry) && !is_online_only(entry) && entry.size <= MAX_SVG
 }
 
-/// Draws the SVG file at `path` crisp for a square of `step` device pixels: parsed once, then rasterized at the
-/// size that fits the square with its shape kept (the web page drew it into an <img>, which fills the square the
-/// same way). `None` for a file that can't be read or isn't a drawing, which keeps its icon.
+/// Draws the SVG file at `path` crisp for a square of `step` device pixels: parsed once, then rasterized at the size
+/// that fits the square with its shape kept. `None` for a file that can't be read or isn't a drawing, which keeps its
+/// icon.
 fn draw_vector(path: &str, step: u32, renderer: SvgRenderer) -> Option<Arc<RenderImage>> {
     use std::io::Read as _;
     let mut bytes = Vec::new();
@@ -694,9 +686,8 @@ impl Thumbnails {
 
     // ---- What a view shows ------------------------------------------------------------------------
 
-    /// `viewer` shows exactly `wants` now, for tab `lane`. New thumbnails are asked for, ones it no longer shows
-    /// are cancelled unless another view shows them, and the ones it still shows are kept fresh (`watch`, and
-    /// the let-go, and `settleWants`).
+    /// `viewer` shows exactly `wants` now, for tab `lane`. New thumbnails are asked for, ones it no longer shows are
+    /// cancelled unless another view shows them, and the ones it still shows are kept fresh.
     pub fn show(&mut self, viewer: EntityId, lane: &str, wants: Vec<Want>, cx: &mut Context<Self>) {
         let mut new: HashMap<Key, Want> = HashMap::with_capacity(wants.len());
         for want in wants {
@@ -801,7 +792,7 @@ impl Thumbnails {
     }
 
     /// Everything a tab waits for is dropped, and its views start over with their next `show`: its folder
-    /// changed, or the tab closed (`dropThumbnails`).
+    /// changed, or the tab closed.
     pub fn forget_lane(&mut self, lane: &str, cx: &mut Context<Self>) {
         self.runs.remove(lane);
         let gone: Vec<Key> = self
@@ -901,8 +892,7 @@ impl Thumbnails {
         .detach();
     }
 
-    /// Draws an SVG file on a background thread (`Thumbnail.tsx` gave it to the browser as an <img>): no source,
-    /// no lane, and so no part in the status bar's thumbnail run.
+    /// Draws an SVG file on a background thread: no source, no lane, and so no part in the status bar's thumbnail run.
     fn draw(&mut self, key: Key, want: &Want, cx: &mut Context<Self>) {
         self.drawing.insert(key.clone());
         let renderer = cx.svg_renderer();
@@ -914,7 +904,7 @@ impl Thumbnails {
                 .await;
             this.update(cx, |this, cx| {
                 this.drawing.remove(&key);
-                // A drawing that failed keeps the file's icon, as the web page did when its <img> errored.
+                // A drawing that failed keeps the file's icon.
                 if !this.held.contains(&key) {
                     this.hold(key, drawn, css_box);
                 }
@@ -1129,8 +1119,7 @@ impl Thumbnails {
 
     // ---- Timing -----------------------------------------------------------------------------------
 
-    /// A view (grid, or list with thumbnails) opens `scope` in tab `lane`: its thumbnails are timed from here
-    /// (`timeThumbnails`).
+    /// A view (grid, or list with thumbnails) opens `scope` in tab `lane`: its thumbnails are timed from here.
     pub fn time(&mut self, lane: &str, scope: &str, cx: &mut Context<Self>) {
         if self.runs.get(lane).is_some_and(|run| run.scope == scope) {
             return;
@@ -1153,7 +1142,7 @@ impl Thumbnails {
         cx.notify();
     }
 
-    /// A tab's latest burst (`useThumbRuns`), for the status bar.
+    /// A tab's latest burst, for the status bar.
     pub fn run(&self, lane: &str) -> Option<&ThumbRun> {
         self.runs.get(lane)
     }
@@ -1215,9 +1204,9 @@ pub fn kind_icon_filled(kind: &Kind, icon_px: Pixels, cx: &App) -> Div {
     crate::art::kind(kind, icon_px, cx)
 }
 
-/// A tile's thumbnail square (the TypeScript's `Thumbnail` inside its `relative grid place-items-center` box):
-/// the kind's icon, `icon_px` square, until the picture is in; then the picture, centred and (with `bottom`)
-/// sitting on the bottom of its square as in Explorer, so names line up under pictures of any shape.
+/// A tile's thumbnail square: the kind's icon, `icon_px` square, until the picture is in; then the picture, centred and
+/// (with `bottom`) sitting on the bottom of its square as in File Explorer, so names line up under pictures of any
+/// shape.
 pub fn thumbnail_square(look: &Look, kind: &Kind, box_px: f32, icon_px: f32, bottom: bool, cx: &App) -> Div {
     let square = div()
         .relative()

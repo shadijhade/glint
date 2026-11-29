@@ -1,9 +1,8 @@
 //! What the map's colors mean: the three ways to color it (file type, age, growth), the bands of the last two,
-//! and the palette the tiles are drawn in. Ported from the top of src/components/explorer/DiskUsage.tsx.
+//! and the palette the tiles are drawn in.
 //!
-//! The hues of the file types come from `glint_model::file_types` (`TYPE_GROUPS`); the bands of age and growth
-//! are the map's own, as they were in the TypeScript. The frames, text and outlines come from the theme's tokens,
-//! mixed the way the TypeScript's two hand-made palettes were (a gray step per depth).
+//! The hues of the file types come from `glint_model::file_types` (`TYPE_GROUPS`); the bands of age and growth are the
+//! map's own. The frames, text and outlines come from the theme's tokens, mixed a gray step per depth.
 
 use crate::theme::{Tokens, hsl};
 use glint_model::entries::FileEntry;
@@ -27,7 +26,7 @@ pub enum ColorMode {
 }
 
 impl ColorMode {
-    /// The mode T switches to (`NEXT_MODE`): type, age, growth, type…
+    /// The mode T switches to: type, age, growth, type…
     pub fn next(self) -> Self {
         match self {
             Self::Type => Self::Age,
@@ -84,8 +83,8 @@ pub const GROWTH_ORDER: [TypeGroup; 6] = [
     GROWTH_SHRANK,
 ];
 
-/// What happened to node `i` since the index's mark: from new to shrank (`growthBand`). Only for a map that
-/// has `growth`; without it every item reads as the same.
+/// What happened to node `i` since the index's mark: from new to shrank. Only for a map that has `growth`; without it
+/// every item reads as the same.
 pub fn growth_band(map: &UsageMap, i: usize) -> TypeGroup {
     let then = map
         .growth
@@ -173,8 +172,8 @@ pub const AGE_BANDS: [AgeBand; 6] = [
     },
 ];
 
-/// The band a file modified at `modified` (Unix ms; 0 for unknown) is in at time `now` (`ageBand`). An unknown
-/// date is as old as it gets.
+/// The band a file modified at `modified` (Unix ms; 0 for unknown) is in at time `now`. An unknown date is as old as it
+/// gets.
 pub fn age_band(modified: i64, now: f64) -> TypeGroup {
     let frozen = AGE_BANDS[AGE_BANDS.len() - 1].group;
     if modified <= 0 {
@@ -188,8 +187,8 @@ pub fn age_band(modified: i64, now: f64) -> TypeGroup {
         .map_or(frozen, |band| band.group)
 }
 
-/// Files of a type nobody listed still get a color of their own, muted, from their extension (`extensionHue`).
-/// The hash runs over UTF-16 units as the TypeScript's did.
+/// Files of a type nobody listed still get a color of their own, muted, from their extension. The hash runs over UTF-16
+/// units.
 pub fn extension_hue(ext: &str) -> u32 {
     let mut hash: u32 = 0;
     for unit in ext.encode_utf16() {
@@ -198,8 +197,8 @@ pub fn extension_hue(ext: &str) -> u32 {
     hash % 360
 }
 
-/// One color halfway between `a` and `b` by `amount` (0 is `a`, 1 is `b`). The tokens used with it are grays, so
-/// mixing hue and saturation along with lightness only gives them the faint tint the TypeScript's frames had.
+/// One color halfway between `a` and `b` by `amount` (0 is `a`, 1 is `b`). The tokens used with it are grays, so mixing
+/// hue and saturation along with lightness only gives them a faint tint.
 fn mix(a: Hsla, b: Hsla, amount: f32) -> Hsla {
     hsla(
         a.h + (b.h - a.h) * amount,
@@ -241,8 +240,8 @@ pub struct MapColors {
 }
 
 impl MapColors {
-    /// The map's palette for these tokens. The tile lightness, the folder color and the label opacities are the
-    /// TypeScript's own numbers for each theme; the grays derive from the background and foreground.
+    /// The map's palette for these tokens. The tile lightness, the folder color and the label opacities are set by hand
+    /// for each theme; the grays derive from the background and foreground.
     pub fn new(t: &Tokens) -> Self {
         let dark = t.dark;
         let steps = if dark {
@@ -289,8 +288,8 @@ impl MapColors {
         hsl(group.hue as f32, group.sat as f32, self.lightness)
     }
 
-    /// A file's tile color (`tileColor`): its group's, or for a file of a type nobody listed, a muted color of
-    /// its own from its extension.
+    /// A file's tile color: its group's, or for a file of a type nobody listed, a muted color of its own from its
+    /// extension.
     pub fn tile(&self, entry: &FileEntry, group: &TypeGroup) -> Hsla {
         if *group == TYPE_GROUPS.other && !entry.ext().is_empty() {
             hsl(extension_hue(entry.ext()) as f32, 22., self.lightness)

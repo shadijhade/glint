@@ -1,5 +1,5 @@
-//! Small pictures in the icon cell for pictures and videos (`Thumbnail` in a row of FileList.tsx, over the
-//! grid's thumbnail service in `components::file_grid::thumbnail`).
+//! Small pictures in the icon cell for pictures and videos, over the grid's thumbnail service in
+//! `components::file_grid::thumbnail`.
 //!
 //! The list tells the service which thumbnails the rows on screen need whenever those change (not every
 //! frame), draws what the service has (the picture, another size's as a stand-in, or the kind's icon), frees

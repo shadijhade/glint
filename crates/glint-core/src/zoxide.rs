@@ -34,7 +34,7 @@ pub async fn zoxide_folders() -> Result<Option<Vec<(String, f64)>>, String> {
     .await
 }
 
-/// `zoxide query --list --score`'s lines ("  12.5 C:\Users\me\proj"): each folder and its score.
+/// `zoxide query --list --score`'s lines (" 12.5 C:\Users\me\proj"): each folder and its score.
 fn parse(listing: &str) -> Vec<(String, f64)> {
     listing
         .lines()

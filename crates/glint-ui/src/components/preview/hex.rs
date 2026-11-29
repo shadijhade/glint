@@ -1,28 +1,21 @@
 //! A file's bytes as hex and text, virtualized; and what a program's header preview shares with it.
-//! Ported from HexView.tsx and BinaryPreview.tsx.
 //!
-//! What the TypeScript had, and where it is here:
-//!
-//! | TypeScript                                   | Here                                                          |
-//! |----------------------------------------------|---------------------------------------------------------------|
-//! | `HexView`                                    | [`HexPreview`]                                                |
-//! | `fileBytes(path, offset, len)`, `WINDOW`     | [`HexSource`], [`WINDOW`]: 64 KB read as the rows scroll       |
-//! | `PAGE_ROWS`, the part before and after       | [`PAGE_ROWS`], the two buttons in the header                  |
-//! | `byteClass` colors (`.hx-*`)                 | [`row_text`] and the theme's token colors                      |
-//! | "Go to 0x1F00 or 8192"                       | the box in the header, [`HexPreview::go`]                      |
-//! | click a byte, arrows, Page, Home, End        | [`HexPreview::select_at`], [`HexPreview::on_key_down`]         |
-//! | the status line (`0x…`, `u16`, `u32`)        | [`HexPreview::status_line`]                                    |
-//! | `BinaryPreview`                              | `program::ProgramPreview`; this file keeps the helpers it shares |
+//! - [`HexPreview`]: the view.
+//! - [`HexSource`], [`WINDOW`]: 64 KB read as the rows scroll.
+//! - [`PAGE_ROWS`], the two buttons in the header: the part before and after.
+//! - [`row_text`] and the theme's token colors: a byte's color by its class.
+//! - "Go to 0x1F00 or 8192": the box in the header, [`HexPreview::go`].
+//! - A click on a byte, arrows, Page, Home, End: [`HexPreview::select_at`], [`HexPreview::on_key_down`].
+//! - The status line (`0x…`, `u16`, `u32`): [`HexPreview::status_line`].
+//! - `program::ProgramPreview` is the program header's preview; this file keeps the helpers it shares.
 //!
 //! A row is three pieces of text (offset, hex, characters) drawn in the monospace font, so the columns line up
 //! by themselves; each byte's color is a text run, and a click is turned into a byte by asking the text where
 //! it was hit. The rows stay left to right in the Arabic interface: bytes are not Arabic.
 //!
-//! A big file is read 64 KB at a time, a window as soon as a row of it is drawn, and only the 256 windows
-//! nearest the rows on screen are kept (the TypeScript kept every window it ever read). A page of rows is
-//! [`PAGE_ROWS`] long: GPUI places rows with 32-bit pixels, which are exact only up to 16 million of them, so a
-//! page can't be the TypeScript's million rows (a browser's limit was 33 million pixels, and the page was
-//! sized for that).
+//! A big file is read 64 KB at a time, a window as soon as a row of it is drawn, and only the 256 windows nearest the
+//! rows on screen are kept. A page of rows is [`PAGE_ROWS`] long: GPUI places rows with 32-bit pixels, which are exact
+//! only up to 16 million of them, so a page can't be a million rows.
 //!
 //! The program header's own screen is `program.rs`, which brings the signature chip; the PE source, tabs and
 //! filters it uses stay here.
@@ -50,7 +43,7 @@ pub const PAGE_ROWS: u64 = 1 << 18;
 const KEPT_WINDOWS: usize = 256;
 /// A row's height (`LINE`, 20 px at the usual size).
 const LINE: Rems = rems(1.25);
-/// The width from which a row shows 16 bytes; narrower shows 8 (`onWidth`).
+/// The width from which a row shows 16 bytes; narrower shows 8.
 const WIDE: f32 = 540.;
 
 // ---- Where bytes come from ----------------------------------------------------------------------------------
@@ -362,7 +355,7 @@ impl HexPreview {
         }
     }
 
-    /// The byte at `offset`, if its window has been read (`byteAt`).
+    /// The byte at `offset`, if its window has been read.
     fn byte_at(&self, offset: u64) -> Option<u8> {
         match self.chunks.get(&(offset / WINDOW)) {
             Some(Chunk::Loaded(bytes)) => bytes.get(usize::try_from(offset % WINDOW).ok()?).copied(),
@@ -486,14 +479,13 @@ impl HexPreview {
         }
     }
 
-    /// The arrows, Page, Home and End move the selection (`onKey`).
+    /// The arrows, Page, Home and End move the selection.
     fn on_key_down(&mut self, event: &KeyDownEvent, _: &mut Window, cx: &mut Context<Self>) {
         let Some(size) = self.size.filter(|&s| s > 0) else {
             return;
         };
         let cols = i128::from(self.cols());
-        // NOTE(port): with nothing selected the keys move from byte 0 (`Math.max(at, 0)`), so a first Right lands on
-        // byte 1. That looks unintended; kept as the TypeScript had it.
+        // With nothing selected the keys move from byte 0, so a first Right lands on byte 1.
         let from = i128::from(self.at.unwrap_or(0));
         let rows = (f32::from(self.measured.get().height) / (LINE.0 * f32::from(self.rem(cx)))).floor();
         let page = if rows.is_finite() && rows >= 1. {
@@ -853,7 +845,7 @@ const PE_EXTS: [&str; 11] = [
     "exe", "dll", "sys", "ocx", "drv", "cpl", "scr", "efi", "pyd", "node", "mui",
 ];
 
-/// Whether the file is one the program preview shows (`isPeCandidate`): a program or library, by its extension.
+/// Whether the file is one the program preview shows: a program or library, by its extension.
 #[cfg(test)]
 pub fn is_pe_candidate(path: &str) -> bool {
     PE_EXTS.contains(&super::text::ext_of(path).as_str())
@@ -870,8 +862,8 @@ pub enum PeTab {
     Exports,
 }
 
-/// The imported libraries that match a filter, or all of them (`filteredImports`): a library whose name has the
-/// text keeps all its functions, any other only the functions that have it.
+/// The imported libraries that match a filter, or all of them: a library whose name has the text keeps all its
+/// functions, any other only the functions that have it.
 pub fn filter_imports(imports: &[glint_core::pe::PeImportModule], query: &str) -> Vec<glint_core::pe::PeImportModule> {
     let q = query.trim().to_lowercase();
     if q.is_empty() {
@@ -897,7 +889,7 @@ pub fn filter_imports(imports: &[glint_core::pe::PeImportModule], query: &str) -
         .collect()
 }
 
-/// The exports that match a filter, or all of them (`filteredExports`): by name, or `#ordinal`.
+/// The exports that match a filter, or all of them: by name, or `#ordinal`.
 pub fn filter_exports(exports: &[glint_core::pe::PeExport], query: &str) -> Vec<glint_core::pe::PeExport> {
     let q = query.trim().to_lowercase();
     if q.is_empty() {
@@ -1111,7 +1103,7 @@ mod tests {
         assert!(has(&mut visual, "Click a byte, or go to an offset"));
         // The arrows start from the first byte and move one, a row, a page.
         press(&mut visual, &view, "right");
-        // NOTE(port): the first arrow moves from byte 0, not onto it (`Math.max(at, 0)` in the TypeScript).
+        // The first arrow moves from byte 0, not onto it.
         assert_eq!(selected(&visual, &view), Some(1));
         press(&mut visual, &view, "right");
         assert_eq!(selected(&visual, &view), Some(2));

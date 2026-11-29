@@ -1,6 +1,6 @@
 //! Settings → About → Settings file: Export and Import, Glint's set-up in a file to bring to another PC, never a
-//! secret (`SettingsFileRows` of SettingsView.tsx). The file's format, what each part holds and how it is taken
-//! are `persistence`'s (`export_settings`, `read_settings_file`, `import_settings`); this is the choosing.
+//! secret. The file's format, what each part holds and how it is taken are `persistence`'s (`export_settings`,
+//! `read_settings_file`, `import_settings`); this is the choosing.
 
 use super::backend::Backend;
 use super::widgets::{self, bad, good};
@@ -126,7 +126,7 @@ impl Transfer {
         self.incoming.is_some()
     }
 
-    /// Asks where to write, then writes everything that is set up (`exportFile`).
+    /// Asks where to write, then writes everything that is set up.
     pub fn export(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let owner = core_bridge::hwnd_of(window).map_or(0, |h| h.0 as isize);
         let now = std::time::SystemTime::now()
@@ -158,7 +158,7 @@ impl Transfer {
         .detach();
     }
 
-    /// Asks which file to read, reads it, and offers what is in it (`importFile`).
+    /// Asks which file to read, reads it, and offers what is in it.
     pub fn import(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let owner = core_bridge::hwnd_of(window).map_or(0, |h| h.0 as isize);
         let picked = self.backend.pick_settings_file(owner);

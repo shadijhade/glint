@@ -1,9 +1,8 @@
 //! What the menus read that isn't in the explorer: the editors and terminals found on this PC, the scripts,
 //! the kinds File Explorer's New menu has, the tags on the items, the next Undo, the paired PCs.
 //!
-//! The first three come from glint-core, read in the background ([`Sources`]) when the host is made and again
-//! each time a menu opens (the TypeScript refreshed them at start and when the window came back in front), so
-//! a menu never waits: it shows what was last read. Tests give [`Sources`] fakes.
+//! The first three come from glint-core, read in the background ([`Sources`]) when the host is made and again each time
+//! a menu opens, so a menu never waits: it shows what was last read. Tests give [`Sources`] fakes.
 
 use crate::components::row_facts;
 use glint_core::newmenu::NewKind;
@@ -19,24 +18,24 @@ use std::sync::Arc;
 /// Everything the menus need that no service of the app holds yet.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct MenuData {
-    /// Editors and terminals on this PC (`useOpeners`), for "Open in".
+    /// Editors and terminals on this PC, for "Open in".
     pub openers: Vec<Opener>,
-    /// The scripts of Glint's Scripts folder (`useScripts`).
+    /// The scripts of Glint's Scripts folder.
     pub scripts: Vec<Script>,
-    /// The kinds of file Windows' New menu has (`newKinds()`).
+    /// The kinds of file Windows' New menu has.
     pub new_kinds: Vec<NewKind>,
-    /// The tags each item has, by its path in lower case (`useTags.byPath`): what the rows read, for the items the
-    /// menu is about. An item not read yet is missing.
+    /// The tags each item has, by its path in lower case: what the rows read, for the items the menu is about. An item
+    /// not read yet is missing.
     pub tags: HashMap<String, Vec<String>>,
     /// What each item is marked with, by its path in lower case (`RowFacts::marks_among`). An item not read yet is
     /// missing, and counts as having no marks: nothing is read from the disk to open a menu.
     pub marks: HashMap<String, Marks>,
     /// The labels of Settings (`state::settings(cx).labels`), in their order: the row of dots.
     pub labels: Vec<Label>,
-    /// What Undo would take back, in a few words ("copy"), or None when there is nothing to undo
-    /// (`nextUndo()?.label`). The host fills it from the explorer each time a folder menu opens.
+    /// What Undo would take back, in a few words ("copy"), or None when there is nothing to undo.
+    /// The host fills it from the explorer each time a folder menu opens.
     pub undo: Option<String>,
-    /// Folders of a remote connection shown in File Explorer on demand (`useOnDemand.mounts`): connection ids.
+    /// Folders of a remote connection shown in File Explorer on demand: connection ids.
     pub on_demand: Vec<String>,
 }
 

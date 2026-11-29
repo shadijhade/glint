@@ -1,20 +1,17 @@
-//! Columns: the folder above, the list, and what is in the focused folder, side by side (ColumnsView.tsx).
+//! Columns: the folder above, the list, and what is in the focused folder, side by side.
 //!
-//! | TypeScript                                 | Here                                                               |
-//! |--------------------------------------------|--------------------------------------------------------------------|
-//! | `useListing(path, showHidden)`             | [`Side`]'s `load` (the folder listed in the background, hidden items left out unless shown) |
-//! | `Row`                                      | the rows [`ColumnsView`] draws (virtualized, one `uniform_list` a column) |
-//! | `ParentColumn`                             | the first column, from the tab's parent folder                     |
-//! | `NextColumn`                               | the last column, from the list's focused item                      |
-//! | the `<div className="flex ...">` in Explorer.tsx | [`ColumnsView`]: the two columns around a slot for the pane's list |
+//! - [`Side`]'s `load` lists a side column's folder in the background, hidden items left out unless shown.
+//! - The rows [`ColumnsView`] draws are virtualized, one `uniform_list` a column.
+//! - The first column is the tab's parent folder; the last is what the list's focused item holds.
+//! - [`ColumnsView`] itself is the two columns around a slot for the pane's list.
 //!
 //! # How it is wired
 //!
 //! - **Make it once per pane**: `cx.new(|cx| ColumnsView::new(pane, window, cx))`, then give it the pane's file list
-//!   (the TypeScript put `FileList` between the columns) with [`ColumnsView::set_center`]`(file_list.clone().into())`.
-//!   Place the `ColumnsView` where the pane draws its list while the tab's view is `ViewMode::Columns`; it draws
-//!   the three side by side and sizes the middle one to the rest. The list keeps its own key handling, which
-//!   already does Left (`go_up`) and Right (into the focused folder) in this view.
+//!   with [`ColumnsView::set_center`]`(file_list.clone().into())`. Place the `ColumnsView` where the pane draws its
+//!   list while the tab's view is `ViewMode::Columns`; it draws the three side by side and sizes the middle one to the
+//!   rest. The list keeps its own key handling, which already does Left (`go_up`) and Right (into the focused folder)
+//!   in this view.
 //! - **It needs nothing else**: it reads the pane's tab (path, rows, focus) and the show-hidden setting, lists the
 //!   two folders itself through glint-core (a second [`CoreSource`], made from the `Core` global), and opens
 //!   things through the explorer in the pane's tab. It emits no events.
@@ -24,13 +21,13 @@
 //!   the window, and files dropped on a column go into its folder, or into the folder row under the pointer
 //!   (copied, or moved with Shift), as in the list. Resting the pointer on a row finds out what isn't known
 //!   about its item, so its menu opens knowing it.
-//! - **Keyboard**: each side column is a tab stop. Up, Down, Home, End, PageUp and PageDown move its cursor;
-//!   Enter or Space opens the row under it; Left goes to the folder above (as the TypeScript's global handler);
-//!   Right opens the row under the cursor if it is a folder.
+//! - **Keyboard**: each side column is a tab stop. Up, Down, Home, End, PageUp and PageDown move its cursor; Enter or
+//!   Space opens the row under it; Left goes to the folder above; Right opens the row under the cursor if it is a
+//!   folder.
 //!
-//! # Differences from the TypeScript
+//! # Details
 //!
-//! - The folder above is scrolled to the open folder when it arrives (the TypeScript left it at the top).
+//! - The folder above is scrolled to the open folder when it arrives.
 //! - The side columns' rows are named with their column ("name, in the folder above") so a name that appears in
 //!   two columns, or in the list, can be told apart; the full path is the description.
 //! - The listing is filtered again when "show hidden" changes rather than listed again.
@@ -92,7 +89,7 @@ enum DropOver {
     Row(Which, usize),
 }
 
-/// The folder above a tab's path, or none at This PC and at a root (`ParentColumn`'s `parent`).
+/// The folder above a tab's path, or none at This PC and at a root.
 pub fn parent_of(path: &str) -> Option<String> {
     if path == THIS_PC || is_root(path) {
         None
@@ -165,7 +162,7 @@ pub struct ColumnsView {
     next: Side,
     /// The tab's path, to mark the open folder in the folder above.
     tab_path: String,
-    /// The list's focused item: what the last column shows (`NextColumn`'s `entry`).
+    /// The list's focused item: what the last column shows.
     focused: Option<FileEntry>,
     show_hidden: bool,
     /// A press on a row that may become a drag out of the window.
@@ -411,8 +408,8 @@ impl ColumnsView {
         self.thumb_of = Some(key);
     }
 
-    /// Lists `path` into a side column in the background (`useListing`): the column is empty until it arrives, a
-    /// failure leaves it empty, and a path that is not a real folder lists nothing.
+    /// Lists `path` into a side column in the background: the column is empty until it arrives, a failure leaves it
+    /// empty, and a path that is not a real folder lists nothing.
     fn load(&mut self, which: Which, path: Option<String>, cx: &mut Context<Self>) {
         let side = self.side_mut(which);
         side.path = path.clone();

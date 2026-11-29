@@ -18,77 +18,77 @@
 
 use crate::kit::prelude::*;
 
-/// What the file-action dialogs share: where results go, runs, Undo (ActionParts.tsx).
+/// What the file-action dialogs share: where results go, runs, Undo.
 pub mod action_run;
-/// Backups with restic (BackupDialog.tsx).
+/// Backups with restic.
 pub mod backup;
-/// Renaming several items at once (BatchRenameDialog.tsx).
+/// Renaming several items at once.
 pub mod batch_rename;
-/// Scanning files with Microsoft Defender (CheckDialog.tsx).
+/// Scanning files with Microsoft Defender.
 pub mod check;
 /// Checking the files a checksum file lists (a toast with what doesn't match).
 pub mod check_sums;
-/// Cleaning up a drive or folder (CleanupDialog.tsx).
+/// Cleaning up a drive or folder.
 pub mod cleanup;
-/// Connecting a cloud through rclone (CloudSetup.tsx).
+/// Connecting a cloud through rclone.
 pub mod cloud_setup;
 /// Edit comment…
 pub mod comment;
-/// Comparing two files and merging their changes (CompareFilesDialog.tsx).
+/// Comparing two files and merging their changes.
 pub mod compare_files;
-/// Compressing in place with Windows' WOF (CompressInPlaceDialog.tsx).
+/// Compressing in place with Windows' WOF.
 pub mod compress_in_place;
-/// Converting pictures (ConvertDialog.tsx).
+/// Converting pictures.
 pub mod convert;
-/// Data tools: query, convert, profile (DataTools.tsx).
+/// Data tools: query, convert, profile.
 pub mod data_tools;
-/// Converting documents (DocConvertDialog.tsx).
+/// Converting documents.
 pub mod doc_convert;
 pub mod drive_health;
-/// Duplicate files (DuplicatesDialog.tsx).
+/// Duplicate files.
 pub mod duplicates;
-/// A file's history (HistoryDialog.tsx).
+/// A file's history.
 pub mod history;
-/// What holds a file open, and stopping it (LocksDialog.tsx).
+/// What holds a file open, and stopping it.
 pub mod locks;
 /// Export marks…
 pub mod marks_export;
 /// Import marks…
 pub mod marks_import;
-/// Media files: convert, trim, extract, subtitles (MediaDialog.tsx).
+/// Media files: convert, trim, extract, subtitles.
 pub mod media;
-/// Media tools for several files (MediaTools.tsx).
+/// Media tools for several files.
 pub mod media_tools;
-/// A file's metadata, read and cleaned (MetadataDialog.tsx).
+/// A file's metadata, read and cleaned.
 pub mod metadata;
-/// A password asked for or set (PasswordDialog.tsx).
+/// A password asked for or set.
 pub mod password;
-/// PDF tools (PdfDialog.tsx).
+/// PDF tools.
 pub mod pdf;
-/// Adding and editing a remote connection (RemoteDialog.tsx).
+/// Adding and editing a remote connection.
 pub mod remote;
-/// Folder rules (RulesDialog.tsx).
+/// Folder rules.
 pub mod rules;
 /// Sharing files: to phones and PCs nearby (LocalSend), and through Windows' own Share.
 pub mod share;
-/// The keyboard shortcuts sheet (ShortcutsDialog.tsx).
+/// The keyboard shortcuts sheet.
 pub mod shortcuts;
-/// Making files smaller (ShrinkDialog.tsx).
+/// Making files smaller.
 pub mod shrink;
-/// A song's tags (SongDialog.tsx).
+/// A song's tags.
 pub mod song;
-/// Tags for files and folders (TagsDialog.tsx).
+/// Tags for files and folders.
 pub mod tags;
-/// Recent changes on a drive (TimelineDialog.tsx).
+/// Recent changes on a drive.
 pub mod timeline;
-/// Previous versions of a file or folder (VersionsDialog.tsx).
+/// Previous versions of a file or folder.
 pub mod versions;
-/// A file's X-Ray (XRayDialog.tsx).
+/// A file's X-Ray.
 pub mod xray;
 
-/// Makes F5 run `refresh` on `view` for as long as the view lives: in a dialog with a Refresh button the key does
-/// what the button does (Modal.tsx's header took it). The dialog layer sits outside the workspace, so the window's
-/// own F5 never reaches a dialog; and no focus has to be inside the view, as with the dialog's own buttons.
+/// Makes F5 run `refresh` on `view` for as long as the view lives: in a dialog with a Refresh button the key does what
+/// the button does. The dialog layer sits outside the workspace, so the window's own F5 never reaches a dialog; and no
+/// focus has to be inside the view, as with the dialog's own buttons.
 pub fn refresh_on_f5<V: 'static>(
     cx: &mut Context<V>,
     refresh: impl Fn(&mut V, &mut Window, &mut Context<V>) + 'static,

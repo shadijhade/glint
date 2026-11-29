@@ -1,30 +1,31 @@
-//! Importing the old app's settings and saved state from WebView2's localStorage (a LevelDB folder under
+//! Importing the settings and saved state of versions before 0.10 from WebView2's localStorage (a LevelDB folder under
 //! EBWebView), read-only, at the first start of this app.
 //!
-//! The web app kept its state in WebView2's `localStorage`, which Chromium keeps in a LevelDB folder:
-//! `%LOCALAPPDATA%\com.shado.shadui-ripgrep\EBWebView\Default\Local Storage\leveldb`. [`leveldb`] reads that
-//! folder (and [`snappy`] the compressed blocks in it) without writing a byte; this module turns what it holds
-//! into [`OldData`].
+//! Versions before 0.10 kept their state in WebView2's `localStorage`, which Chromium keeps in a LevelDB folder:
+//! `%LOCALAPPDATA%\com.shado.shadui-ripgrep\EBWebView\Default\Local Storage\leveldb`. [`leveldb`] reads that folder
+//! (and [`snappy`] the compressed blocks in it) without writing a byte; this module turns what it holds into
+//! [`OldData`].
 //!
-//! | localStorage key                  | where it comes from                          | where it goes                                    |
+//! | localStorage key                  | what it holds                                | where it goes                                    |
 //! |-----------------------------------|----------------------------------------------|--------------------------------------------------|
-//! | `shadui-ripgrep-storage`          | the zustand store (`src/lib/store.ts`)       | `state.json`, through `persistence::save_to`     |
-//! | `glint-recent-tags`               | `src/lib/tags.ts`                            | [`OldData::recent_tags`] (see below)             |
-//! | `last-version`                    | `src/lib/updater.ts`                         | [`OldData::last_version`]                        |
-//! | `offer-instant-search`, `service-update-notice`, `update-notice`, `quick-shortcut-taken` | `firstNotice` in `src/lib/utils.ts` | [`OldData::notices`] |
+//! | `shadui-ripgrep-storage`          | the saved state and settings                 | `state.json`, through `persistence::save_to`     |
+//! | `glint-recent-tags`               | the tags used lately                         | [`OldData::recent_tags`] (see below)             |
+//! | `last-version`                    | the version that last ran                    | [`OldData::last_version`]                        |
+//! | `offer-instant-search`, `service-update-notice`, `update-notice`, `quick-shortcut-taken` | the notices already shown | [`OldData::notices`] |
 //!
-//! **Chromium's keys** are `_` + origin + `\0` + a byte (1: the name is Latin-1, 0: UTF-16LE) + the name. The
-//! origin here is `http://tauri.localhost` (Tauri 2 on Windows); any origin containing `tauri.localhost` is
-//! taken, and where two have the same key the newer write wins. **Values** start with a byte too: 0 means the
-//! rest is UTF-16LE, 1 means Latin-1. The `META:`, `METAACCESS:` and `VERSION` entries are not keys of the page
-//! and are left out.
+//! **Chromium's keys** are `_` + origin + `\0` + a byte (1: the name is Latin-1, 0: UTF-16LE) + the name. The origin
+//! here is `http://tauri.localhost` (the web view's own in those versions); any origin containing `tauri.localhost` is
+//! taken, and where two have the same key the newer write wins. **Values** start with a byte too: 0 means the rest is
+//! UTF-16LE, 1 means Latin-1. The `META:`, `METAACCESS:` and `VERSION` entries are not keys of the page and are left
+//! out.
 //!
-//! **When it runs** ([`import_at_first_start`], called by `persistence::init` before it loads `state.json`):
-//! only in the main window, only when there is no `state.json` yet, and only if the old folder is there. Then
-//! `state.json` is written (once: from then on the file exists and nothing imports again), and what the old app knew is kept for this run in [`imported`]. Any failure is logged and
-//! the app starts with its defaults; a failure writes nothing, so the next start tries again.
+//! **When it runs** ([`import_at_first_start`], called by `persistence::init` before it loads `state.json`): only in
+//! the main window, only when there is no `state.json` yet, and only if the old folder is there. Then `state.json` is
+//! written (once: from then on the file exists and nothing imports again), and what the old version knew is kept for
+//! this run in [`imported`]. Any failure is logged and the app starts with its defaults; a failure writes nothing, so
+//! the next start tries again.
 //!
-//! **Read-only, and a busy folder.** Nothing in `EBWebView` is ever written, moved or deleted. If the old app
+//! **Read-only, and a busy folder.** Nothing in `EBWebView` is ever written, moved or deleted. If a version before 0.10
 //! is running and a file can't be read, it is copied to a temp folder and the copy is read (the copy is removed
 //! afterwards). Files that are only ever listed or read are `.log`, `.ldb` and `.sst`; `LOCK` is never touched.
 //!
@@ -46,27 +47,27 @@ use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-/// The recent tags (`RECENT_KEY` in tags.ts).
+/// The recent tags.
 const RECENT_TAGS_KEY: &str = "glint-recent-tags";
-/// The version that last ran (updater.ts).
+/// The version that last ran.
 const LAST_VERSION_KEY: &str = "last-version";
-/// The `firstNotice` keys: a flag per notice, holding the value it was last shown for.
+/// The notices already shown: a flag per notice, holding the value it was last shown for.
 const NOTICE_KEYS: [&str; 4] = [
     "offer-instant-search",
     "service-update-notice",
     "update-notice",
     "quick-shortcut-taken",
 ];
-/// The most recent tags the old app kept.
+/// The most recent tags kept.
 const MOST_RECENT_TAGS: usize = 20;
 /// The biggest file read. LevelDB's own are 2 MiB at most, apart from a log that is still growing.
 const MAX_FILE: u64 = 256 << 20;
 
-/// What the old app had in its localStorage.
+/// What versions before 0.10 had in their localStorage.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct OldData {
-    /// The zustand store: the text `{"state": {...}, "version": 0}`, if it was there and had that shape. Load
-    /// it with `glint_model::store::load_persisted`.
+    /// The saved store: the text `{"state": {...}, "version": 0}`, if it was there and had that shape. Load it with
+    /// `glint_model::store::load_persisted`.
     pub store: Option<String>,
     /// The tags used lately, most recent first.
     pub recent_tags: Vec<String>,
@@ -81,8 +82,8 @@ pub struct OldData {
 
 // ---- Finding and reading the folder ------------------------------------------------------------------------------
 
-/// Where the old app's localStorage is on this PC: `%LOCALAPPDATA%\com.shado.shadui-ripgrep\EBWebView\Default\
-/// Local Storage\leveldb`. (The folder may not exist.)
+/// Where that localStorage is on this PC: `%LOCALAPPDATA%\com.shado.shadui-ripgrep\EBWebView\Default\Local
+/// Storage\leveldb`. (The folder may not exist.)
 pub fn default_dir() -> Option<PathBuf> {
     glint_core::host::PathResolver.app_local_data_dir().ok().map(|dir| {
         dir.join("EBWebView")
@@ -102,8 +103,8 @@ fn is_leveldb(dir: &Path) -> bool {
     })
 }
 
-/// The LevelDB folder meant by `dir`: `dir` itself, or the folder inside the old app's data
-/// (`EBWebView` or the app's own folder), so the caller may hand over whichever is at hand.
+/// The LevelDB folder meant by `dir`: `dir` itself, or the folder inside the old data (`EBWebView`
+/// or the app's own folder), so the caller may hand over whichever is at hand.
 fn find_leveldb(dir: &Path) -> Option<PathBuf> {
     let inside = [
         "",
@@ -148,8 +149,8 @@ fn temp_copy_dir() -> PathBuf {
     ))
 }
 
-/// `path`'s bytes through `first`; if that fails (the old app has the file locked), through a copy in a temp
-/// folder, which is removed again. The original is only ever read.
+/// `path`'s bytes through `first`; if that fails (a running version before 0.10 has the file locked), through a copy in
+/// a temp folder, which is removed again. The original is only ever read.
 fn read_file(path: &Path, first: &dyn Fn(&Path) -> std::io::Result<Vec<u8>>) -> Result<Vec<u8>, String> {
     let error = match first(path) {
         Ok(bytes) => return Ok(bytes),
@@ -170,7 +171,7 @@ fn plain_read(path: &Path) -> std::io::Result<Vec<u8>> {
     std::fs::read(path)
 }
 
-/// Reads the old app's localStorage from `dir`: the LevelDB folder itself, or the old app's `EBWebView` folder or
+/// Reads the localStorage of versions before 0.10 from `dir`: the LevelDB folder itself, or the `EBWebView` folder or
 /// local data folder around it. Pure reading, no writes anywhere. An error when there is no LevelDB there.
 pub fn read_old(dir: &Path) -> Result<OldData, String> {
     read_old_with(dir, &plain_read)
@@ -336,8 +337,8 @@ pub struct Imported {
 
 static IMPORTED: OnceLock<Imported> = OnceLock::new();
 
-/// What the old app's storage held, if this run imported it (the first start of this app, in the main window).
-/// `None` on every later start, in a secondary window, and when there was nothing to import.
+/// What the storage of versions before 0.10 held, if this run imported it (the first start of this app, in the main
+/// window). `None` on every later start, in a secondary window, and when there was nothing to import.
 ///
 /// For whoever remembers notices and recent tags: [`OldData::notices`] (the first-notice flags, for example
 /// `offer-instant-search` = `1` once the offer was made), [`OldData::last_version`] and [`OldData::recent_tags`] are
@@ -617,7 +618,7 @@ mod tests {
     fn a_locked_file_is_read_through_a_copy() {
         let old = old_folder("locked");
         let before = contents(&old.0);
-        // Every read of a file in the old folder fails, as it does while the old app has it locked; a copy
+        // Every read of a file in the old folder fails, as it does while a version before 0.10 has it locked; a copy
         // made in the temp folder reads fine.
         let folder = old.0.clone();
         let locked = move |path: &Path| -> std::io::Result<Vec<u8>> {

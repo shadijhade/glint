@@ -1,15 +1,13 @@
-//! The tray icon, the global hotkey and Start with Windows (port of the non-window parts of src-tauri/src/quick.rs).
+//! The tray icon, the global hotkey and Start with Windows.
 //!
 //! What Settings → Quick search turned on, without the Quick Search window itself (that is a view of
 //! its own; this module only says when to show it):
 //!
-//! | quick.rs                                   | Here                                              |
-//! |--------------------------------------------|---------------------------------------------------|
-//! | `tray()`, the Tauri tray icon and its menu | [`set_tray`]: `Shell_NotifyIconW` + a hidden window |
-//! | `parse`, `listen`, `stop` (RegisterHotKey) | [`parse`], [`set_hotkey`] (same thread, same format) |
-//! | `quick_configure`                          | [`configure`]                                      |
-//! | `Quick::keep_running`                      | [`keep_running`] / [`set_keep_running`]           |
-//! | `set_start_with_windows`                   | [`set_start_with_windows`] (Run key or StartupTask) |
+//! - [`set_tray`]: the tray icon and its menu (`Shell_NotifyIconW` + a hidden window).
+//! - [`parse`], [`set_hotkey`]: the global shortcut (RegisterHotKey).
+//! - [`configure`]: both, as Settings → Quick search has them.
+//! - [`keep_running`] / [`set_keep_running`]: whether closing the main window hides it in the tray.
+//! - [`set_start_with_windows`] (Run key or StartupTask).
 //!
 //! **Threads.** [`init`] makes a hidden window on the calling (UI) thread. Its own WndProc handles the tray's
 //! callback message and shows the menu with `TrackPopupMenu`, so that modal loop runs from the message pump and
@@ -468,9 +466,8 @@ pub fn set_hotkey(shortcut: Option<&str>) -> Result<(), String> {
     Ok(())
 }
 
-/// What `quick_configure` did: Settings → Quick search. Keeps running in the tray as `tray_icon` says, and the
-/// shortcut (`None`: off). The tray goes first, as before; an error from the shortcut still leaves the tray set.
-/// UI thread.
+/// Settings → Quick search: keeps running in the tray as `tray_icon` says, and the shortcut (`None`: off). The tray
+/// goes first; an error from the shortcut still leaves the tray set. UI thread.
 #[cfg(test)]
 pub fn configure(shortcut: Option<&str>, tray_icon: bool) -> Result<(), String> {
     if crate::platform::secondary::is_secondary() {

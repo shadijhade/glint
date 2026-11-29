@@ -1,13 +1,11 @@
 //! The menu of one or more items: a right-click on a file or folder, or the menu key.
-//! Ported from `itemMenu` and `recycledMenu` in src/components/explorer/Explorer.tsx.
 //!
-//! [`item_menu`] only reads: it is given the items and the facts about the pane they are in ([`ItemCtx`]) and
-//! returns the menu as data, in the TypeScript's order and with its conditions. Choosing an item is
-//! [`Run`](super::spec::Run)'s business.
+//! [`item_menu`] only reads: it is given the items and the facts about the pane they are in ([`ItemCtx`]) and returns
+//! the menu as data. Choosing an item is [`Run`](super::spec::Run)'s business.
 //!
-//! "fixed" below is the TypeScript's word: inside an archive, listed from the index in a folder Windows keeps
-//! closed, or on a remote connection, nothing changes, so what would is greyed out or left off, and the menu
-//! ends with a note saying why.
+//! "fixed" below means inside an archive, listed from the index in a folder Windows keeps closed, or on a remote
+//! connection: nothing changes there, so what would is greyed out or left off, and the menu ends with a note saying
+//! why.
 
 use super::data::MenuData;
 use super::event::{CloudPin, CompressFormat, MediaTool, MenuEvent, PdfTool};
@@ -37,19 +35,19 @@ pub struct ItemCtx {
     pub folder: String,
     /// A search's results are shown (`find`).
     pub find: bool,
-    /// The archive the folder is in (`archiveOf(tab)`).
+    /// The archive the folder is in.
     pub archive: Option<InArchive>,
     /// Two panes are shown.
     pub dual: bool,
-    /// The other pane's folder, when there is one to copy or move into (`otherPaneFolder()`): its display name.
+    /// The other pane's folder, when there is one to copy or move into: its display name.
     pub other_folder: Option<String>,
-    /// The files chosen in the other pane, on disk (`otherSelectedFiles`).
+    /// The files chosen in the other pane, on disk.
     pub other_selected: Vec<FileEntry>,
-    /// The other pane's folder and the files in it, when it has no search or archive shown (`otherListing`).
+    /// The other pane's folder and the files in it, when it has no search or archive shown.
     pub other_listing: Option<(String, std::sync::Arc<[FileEntry]>)>,
     /// The pinned folders (`pinned`).
     pub pinned: Vec<String>,
-    /// The editor Settings names (`editorPath`), and its name for the menu (`editorName`).
+    /// The editor Settings names (`editorPath`), and its name for the menu.
     pub editor_path: String,
     /// What the editor is called ("Code" for `...\Code.exe`).
     pub editor_name: String,
@@ -1212,7 +1210,7 @@ pub fn closed_note() -> Option<Node> {
 }
 
 /// Whether Windows' own menu has these: on disk (not in an archive, a remote or the Recycle Bin), and all
-/// in one folder (`shellMenuFits`).
+/// in one folder.
 pub fn shell_menu_fits(targets: &[FileEntry]) -> bool {
     let Some(first) = targets.first() else { return false };
     let folder = parent_path(&first.path);
@@ -1234,7 +1232,7 @@ fn entry_node(entry: Entry) -> Node {
     Node::Item(entry)
 }
 
-/// In the Recycle Bin: back where it was deleted from, a look at it, or gone for good (`recycledMenu`).
+/// In the Recycle Bin: back where it was deleted from, a look at it, or gone for good.
 fn recycled_menu(targets: &[FileEntry]) -> Vec<Option<Node>> {
     let one: Option<&FileEntry> = match targets {
         [only] => Some(only),
@@ -1288,7 +1286,7 @@ fn recycled_menu(targets: &[FileEntry]) -> Vec<Option<Node>> {
     ]
 }
 
-/// "Open in": each editor, and each terminal (a file's folder in it) (`openInItems`).
+/// "Open in": each editor, and each terminal (a file's folder in it).
 pub fn open_in_menu(path: &str, data: &MenuData) -> Node {
     Node::menu(
         t!("Open in"),
@@ -1315,7 +1313,7 @@ pub fn open_in_menu(path: &str, data: &MenuData) -> Node {
     )
 }
 
-/// The Scripts menu: each script, run on `paths` in `cwd`, then the folder they're in (`scriptItems`).
+/// The Scripts menu: each script, run on `paths` in `cwd`, then the folder they're in.
 pub fn scripts_menu(cwd: &str, paths: &[String], data: &MenuData) -> Node {
     let mut items: Vec<Option<Node>> = data
         .scripts

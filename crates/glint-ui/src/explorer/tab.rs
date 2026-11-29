@@ -1,4 +1,4 @@
-//! One tab's state (`TabState` in explorer.ts) and its selection.
+//! One tab's state and its selection.
 //!
 //! A tab is a folder (or This PC, or search results) with its own history, listing, selection and view.
 //! Views read it through [`Explorer::tab`](super::Explorer::tab) and never change it: every change goes
@@ -15,8 +15,8 @@ use std::collections::HashSet;
 use std::sync::Arc;
 use std::time::Instant;
 
-/// The selected paths in the order they were selected, with fast lookup (a row asks "am I selected?" every
-/// frame). The TypeScript's `Set<string>` keeps insertion order, and opening several files uses it.
+/// The selected paths in the order they were selected, with fast lookup (a row asks "am I selected?" every frame).
+/// Opening several files uses the order.
 #[derive(Clone, Debug, Default)]
 pub struct PathSet {
     order: Vec<Arc<str>>,
@@ -143,7 +143,7 @@ impl Selection {
     }
 }
 
-/// Where a tab's list was scrolled, for the folder or search shown then (`scrolls` in explorer.ts).
+/// Where a tab's list was scrolled, for the folder or search shown then.
 #[derive(Clone, Debug, PartialEq)]
 pub(super) struct ScrollMemo {
     pub key: String,
@@ -225,7 +225,7 @@ pub struct Tab {
 }
 
 impl Tab {
-    /// A tab that opens `path` when it's first shown, as `view`, with `select` selected (`blankTab`).
+    /// A tab that opens `path` when it's first shown, as `view`, with `select` selected.
     pub fn blank(id: TabId, path: &str, view: ViewMode, select: Option<&str>) -> Tab {
         Tab {
             id,
@@ -299,17 +299,17 @@ impl Tab {
         self.listing.as_ref().map(|l| l.entries.clone())
     }
 
-    /// The archive the folder is in, from its listing (`archiveOf`); `None` for a folder on disk.
+    /// The archive the folder is in, from its listing; `None` for a folder on disk.
     pub fn archive(&self) -> Option<&glint_model::entries::InArchive> {
         self.listing.as_ref().and_then(|l| l.archive.as_ref())
     }
 
-    /// Whether the tab shows a remote connection's folder: read-only, its files downloaded to be read (`remoteOf`).
+    /// Whether the tab shows a remote connection's folder: read-only, its files downloaded to be read.
     pub fn is_remote(&self) -> bool {
         glint_model::paths::is_remote_path(&self.path)
     }
 
-    /// Whether Windows keeps the folder closed to this account (`closedOf`).
+    /// Whether Windows keeps the folder closed to this account.
     pub fn is_closed(&self) -> bool {
         matches!(self.load, LoadState::NoAccess(_))
     }
@@ -322,7 +322,7 @@ impl Tab {
         }
     }
 
-    /// Whether the tab shows the Recycle Bin (`recycleBinOf`).
+    /// Whether the tab shows the Recycle Bin.
     pub fn is_recycle_bin(&self) -> bool {
         glint_model::paths::is_recycle_bin(&self.path)
     }
@@ -339,7 +339,7 @@ impl Tab {
     }
 
     /// What a tab shows: a folder, or a search's results. Scroll positions and thumbnail timings are kept by it
-    /// for each view (`viewKey`).
+    /// for each view.
     pub fn view_key(&self) -> String {
         match &self.find {
             Some(find) => format!("find:{}", find.id),
@@ -347,7 +347,7 @@ impl Tab {
         }
     }
 
-    /// The folder on disk to watch for this tab: its own, or the one its archive is in (`watchedFolder`).
+    /// The folder on disk to watch for this tab: its own, or the one its archive is in.
     pub fn watched_folder(&self) -> String {
         match self.archive() {
             Some(archive) => glint_model::paths::parent_path(&archive.outer),
@@ -355,8 +355,8 @@ impl Tab {
         }
     }
 
-    /// Where the list was scrolled the last time this folder or search was shown here (`savedScroll`); 0 for
-    /// any other. `key` is [`Tab::view_key`].
+    /// Where the list was scrolled the last time this folder or search was shown here; 0 for any other. `key` is
+    /// [`Tab::view_key`].
     pub fn saved_scroll(&self, key: &str) -> f32 {
         match &self.scroll {
             Some(memo) if memo.key == key => memo.top,

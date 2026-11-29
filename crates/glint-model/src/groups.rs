@@ -1,10 +1,7 @@
-//! Ported from src/lib/groups.ts.
-//!
 //! Group by: the groups a folder's items fall into, and their headers, as File Explorer's Group by shows them:
 //! headers over the rows.
 //!
-//! NOTE(port): the group labels are plain English in the TypeScript (the header text never went through `t()`),
-//! so they are plain English here too. The UI layer translates them when it draws the header.
+//! The group labels are plain English here. The UI layer translates them when it draws the header.
 
 use std::borrow::Cow;
 use std::cmp::Ordering;
@@ -183,7 +180,7 @@ impl DateBounds {
         if t >= self.year_start {
             return group(7, crate::english!("Earlier this year"));
         }
-        // NOTE(port): a time chrono can't place (JavaScript's Invalid Date would give "NaN") is "Unknown".
+        // A time chrono can't place is "Unknown".
         let Some(year) = Local.timestamp_millis_opt(t).earliest().map(|d| d.year()) else {
             return group(99, crate::english!("Unknown"));
         };
@@ -334,8 +331,7 @@ fn line_number(n: usize) -> i32 {
 
 /// `rows` (sorted) grouped `by`: group order first, the sort within each.
 ///
-/// NOTE(port): the TypeScript's `rows` hold the caller's own entry objects; here they are copies. The list itself
-/// uses [`group_order`], which copies nothing.
+/// The `rows` are copies of the caller's entries. The list itself uses [`group_order`], which copies nothing.
 pub fn group_rows(
     rows: &[FileEntry],
     by: GroupBy,

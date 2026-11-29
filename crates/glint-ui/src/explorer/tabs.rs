@@ -1,9 +1,4 @@
 //! Tabs and panes: adding, closing, moving, switching and the dual-pane view.
-//! Ported from the "Tabs and panes" section of explorer.ts: `addTab`, `placeOutsideTabs`, `showOnStart`,
-//! `showTab`, `activateTab`, `newTab`, `openInNewTab`, `duplicateTab`, `cycleTab`, `selectTab`, `forget`,
-//! `remember`, `closeTab`, `closePane`, `closeOtherTabs`, `reopenClosedTab`, `placeTab`,
-//! `moveTabToOtherPane`, `focusPane`, `switchPane`, `swapPanes`, `openInOtherPane`, `splitWithTab`,
-//! `moveTabToPane`, `toggleDual`.
 //!
 //! A tab coming on screen opens its folder the first time and re-reads it after that (`show_tab`): folders
 //! out of sight aren't watched, so they may have changed.
@@ -26,7 +21,7 @@ fn neighbour(tabs: &[TabId], at: usize) -> Option<TabId> {
 
 impl Explorer {
     /// Adds a tab for `path` to `pane`, after `after` (default: the pane's active tab), shown as `view`
-    /// (default: the active tab's), with `select` selected once it opens (`addTab`). Does not show it.
+    /// (default: the active tab's), with `select` selected once it opens. Does not show it.
     pub(super) fn add_tab(
         &mut self,
         path: &str,
@@ -56,7 +51,7 @@ impl Explorer {
 
     /// Adds a tab at the end of the active pane for each folder handed over from outside, and returns the
     /// last one's id. With `reuse` (at start), a restored tab on screen that already shows a folder stands in
-    /// for it: an update restarts the app with the folders it was first started with (`placeOutsideTabs`).
+    /// for it: an update restarts the app with the folders it was first started with.
     pub(super) fn place_outside_tabs(&mut self, targets: &[LaunchTarget], reuse: bool) -> Option<TabId> {
         let mut last = None;
         for target in targets {
@@ -84,7 +79,7 @@ impl Explorer {
     }
 
     /// At start, before any folder opens: makes `id` the tab on screen in its pane, and that pane the active
-    /// one (`showOnStart`).
+    /// one.
     pub(super) fn show_on_start(&mut self, id: Option<TabId>) {
         let Some(id) = id else {
             return;
@@ -99,7 +94,7 @@ impl Explorer {
     }
 
     /// A tab coming on screen: opens its folder the first time, else re-reads it (folders out of sight aren't
-    /// watched) (`showTab`).
+    /// watched).
     pub(super) fn show_tab(&mut self, id: TabId, cx: &mut Context<Self>) {
         let Some(tab) = self.tabs.get_mut(&id) else {
             return;
@@ -114,7 +109,7 @@ impl Explorer {
         }
     }
 
-    /// Shows tab `id` in its pane and makes that pane the active one (`activateTab`).
+    /// Shows tab `id` in its pane and makes that pane the active one.
     pub fn activate_tab(&mut self, id: TabId, cx: &mut Context<Self>) {
         let Some(pane) = self.pane_of(id) else {
             return;
@@ -142,15 +137,15 @@ impl Explorer {
         self.changed(cx);
     }
 
-    /// Ctrl+T: a new tab on the open folder (or `path`), shown at once (`newTab`).
+    /// Ctrl+T: a new tab on the open folder (or `path`), shown at once.
     pub fn new_tab(&mut self, path: Option<&str>, cx: &mut Context<Self>) {
         let path = path.map_or_else(|| self.current_path().to_string(), str::to_string);
         let id = self.add_tab(&path, self.active_pane, None, None, None);
         self.activate_tab(id, cx);
     }
 
-    /// Middle-click on a folder: a new tab for it next to the current one, staying where you are
-    /// (`openInNewTab`). Several in a row go after each other, as in a browser.
+    /// Middle-click on a folder: a new tab for it next to the current one, staying where you are.
+    /// Several in a row go after each other, as in a browser.
     pub fn open_in_new_tab(&mut self, path: &str, cx: &mut Context<Self>) {
         let pane = self.active_pane;
         let Some(from) = self.panes.get(pane).map(|p| p.active) else {
@@ -168,7 +163,7 @@ impl Explorer {
         self.changed(cx);
     }
 
-    /// A copy of tab `id` beside it, shown (`duplicateTab`).
+    /// A copy of tab `id` beside it, shown.
     pub fn duplicate_tab(&mut self, id: TabId, cx: &mut Context<Self>) {
         let (Some(tab), Some(pane)) = (self.tabs.get(&id), self.pane_of(id)) else {
             return;
@@ -178,7 +173,7 @@ impl Explorer {
         self.activate_tab(added, cx);
     }
 
-    /// Ctrl+Tab and Ctrl+Shift+Tab: the next or previous tab in the active pane (`cycleTab`).
+    /// Ctrl+Tab and Ctrl+Shift+Tab: the next or previous tab in the active pane.
     pub fn cycle_tab(&mut self, step: isize, cx: &mut Context<Self>) {
         let Some(pane) = self.panes.get(self.active_pane) else {
             return;
@@ -199,7 +194,7 @@ impl Explorer {
         }
     }
 
-    /// Ctrl+1…8: that tab of the active pane; Ctrl+9: its last one (`selectTab`). `n` counts from 1.
+    /// Ctrl+1…8: that tab of the active pane; Ctrl+9: its last one. `n` counts from 1.
     pub fn select_tab(&mut self, n: usize, cx: &mut Context<Self>) {
         let Some(pane) = self.panes.get(self.active_pane) else {
             return;
@@ -241,7 +236,7 @@ impl Explorer {
     }
 
     /// Closes a tab (the active one by default). A pane's only tab closes that pane in dual-pane view; the
-    /// last tab of all stays (`closeTab`).
+    /// last tab of all stays.
     pub fn close_tab(&mut self, id: Option<TabId>, cx: &mut Context<Self>) {
         let id = id.unwrap_or_else(|| self.active_tab_id());
         let Some(pane) = self.pane_of(id) else {
@@ -287,7 +282,7 @@ impl Explorer {
         self.changed(cx);
     }
 
-    /// Closes a pane in dual-pane view, with its tabs; the other one is left on its own (`closePane`).
+    /// Closes a pane in dual-pane view, with its tabs; the other one is left on its own.
     pub fn close_pane(&mut self, pane: usize, cx: &mut Context<Self>) {
         if !self.dual || self.panes.len() < 2 {
             return;
@@ -321,7 +316,7 @@ impl Explorer {
         self.changed(cx);
     }
 
-    /// Closes every tab of `id`'s pane but `id` (`closeOtherTabs`).
+    /// Closes every tab of `id`'s pane but `id`.
     pub fn close_other_tabs(&mut self, id: TabId, cx: &mut Context<Self>) {
         let Some(pane) = self.pane_of(id) else {
             return;
@@ -338,8 +333,7 @@ impl Explorer {
         }
     }
 
-    /// Ctrl+Shift+T: brings back the last closed tab where it was (after the current tab if its pane is gone)
-    /// (`reopenClosedTab`).
+    /// Ctrl+Shift+T: brings back the last closed tab where it was (after the current tab if its pane is gone).
     pub fn reopen_closed_tab(&mut self, cx: &mut Context<Self>) {
         let Some(last) = self.closed_tabs.pop() else {
             return;
@@ -362,7 +356,7 @@ impl Explorer {
     }
 
     /// A tab dragged to `index` among pane `to`'s tabs (counted with it still where it was): along its own
-    /// pane, or into the other one (not a pane's only tab) (`placeTab`).
+    /// pane, or into the other one (not a pane's only tab).
     pub fn place_tab(&mut self, id: TabId, to: usize, index: usize, cx: &mut Context<Self>) {
         let Some(from) = self.pane_of(id) else {
             return;
@@ -404,7 +398,7 @@ impl Explorer {
         }
     }
 
-    /// Dual-pane view: moves a tab to the other pane (not a pane's only tab) (`moveTabToOtherPane`).
+    /// Dual-pane view: moves a tab to the other pane (not a pane's only tab).
     pub fn move_tab_to_other_pane(&mut self, id: TabId, cx: &mut Context<Self>) {
         let Some(from) = self.pane_of(id) else {
             return;
@@ -447,7 +441,7 @@ impl Explorer {
         self.activate_tab(id, cx);
     }
 
-    /// Makes `pane` the one the keyboard and toolbar act on (a click in it does this) (`focusPane`).
+    /// Makes `pane` the one the keyboard and toolbar act on (a click in it does this).
     pub fn focus_pane(&mut self, pane: usize, cx: &mut Context<Self>) {
         if pane == self.active_pane || pane >= self.shown_panes().len() {
             return;
@@ -461,14 +455,14 @@ impl Explorer {
         self.changed(cx);
     }
 
-    /// F6 in dual-pane view: the other pane (`switchPane`).
+    /// F6 in dual-pane view: the other pane.
     pub fn switch_pane(&mut self, cx: &mut Context<Self>) {
         let other = if self.active_pane == 0 { 1 } else { 0 };
         self.focus_pane(other, cx);
     }
 
     /// Ctrl+Shift+U in dual-pane view: the panes trade places, tabs and all; the keyboard stays with its
-    /// folder (`swapPanes`).
+    /// folder.
     pub fn swap_panes(&mut self, cx: &mut Context<Self>) {
         if !self.dual || self.panes.len() < 2 {
             return;
@@ -482,7 +476,7 @@ impl Explorer {
     }
 
     /// Folder `path` in the pane beside pane `from` (the active one), in the tab showing there (dual-pane view
-    /// is turned on for it first); the keyboard stays where it was (`openInOtherPane`).
+    /// is turned on for it first); the keyboard stays where it was.
     #[must_use = "dropping the task cancels the navigation; `.detach()` it to let it run"]
     pub fn open_in_other_pane(&mut self, path: &str, from: Option<usize>, cx: &mut Context<Self>) -> Task<bool> {
         let was = if self.dual { self.active_pane } else { 0 };
@@ -503,7 +497,7 @@ impl Explorer {
     }
 
     /// A tab dragged onto the far half of the only pane: two panes, the tab in the second. A pane's only tab
-    /// stays where it is and the second pane opens on its folder (`splitWithTab`).
+    /// stays where it is and the second pane opens on its folder.
     pub fn split_with_tab(&mut self, id: TabId, cx: &mut Context<Self>) {
         let Some(tab) = self.tabs.get(&id) else {
             return;
@@ -573,7 +567,7 @@ impl Explorer {
         self.changed(cx);
     }
 
-    /// A tab dragged onto the other pane's files: it moves there (a pane's only tab stays) (`moveTabToPane`).
+    /// A tab dragged onto the other pane's files: it moves there (a pane's only tab stays).
     pub fn move_tab_to_pane(&mut self, id: TabId, to: usize, cx: &mut Context<Self>) {
         let Some(from) = self.pane_of(id) else {
             return;
@@ -592,8 +586,7 @@ impl Explorer {
         self.place_tab(id, to, index, cx);
     }
 
-    /// Ctrl+Shift+D: two panes side by side, or back to one. The right pane keeps its tabs while hidden
-    /// (`toggleDual`).
+    /// Ctrl+Shift+D: two panes side by side, or back to one. The right pane keeps its tabs while hidden.
     pub fn toggle_dual(&mut self, cx: &mut Context<Self>) {
         if self.dual {
             self.dual = false;

@@ -67,7 +67,7 @@ fn months_are_runs_of_the_same_month_with_their_count_and_first_item() {
 
 #[test]
 fn a_month_that_comes_back_later_in_the_order_is_a_new_run() {
-    // The TypeScript groups runs, not months: sorted by name, one month can show twice.
+    // Runs are grouped, not months: sorted by name, one month can show twice.
     let rows = rows_of(vec![
         photo("a.jpg", 2026, 3, 18),
         photo("b.jpg", 2026, 2, 12),

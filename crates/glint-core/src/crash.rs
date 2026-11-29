@@ -2,8 +2,8 @@
 //! in the code, so a crash can be told about (Settings → About → Copy diagnostics adds the last one).
 //! Nothing is sent anywhere. Glint carries on after some (a damaged archive's decoder, caught), and
 //! those are kept too.
-//! ponytail: no backtrace, as release builds carry no symbols; add `debug = "line-tables-only"` to the
-//! release profile and `std::backtrace::Backtrace::force_capture()` here if reports need more.
+//! Known limit: no backtrace, as release builds carry no symbols. `debug = "line-tables-only"` in the release profile
+//! and `std::backtrace::Backtrace::force_capture()` here would give one, if reports need more.
 
 use std::io::Write;
 use std::path::{Path, PathBuf};

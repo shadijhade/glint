@@ -1,6 +1,5 @@
-//! One tile and one row of tiles: what the grid draws for the rows on screen (the `renderTile` and `renderRow` of
-//! FileGrid.tsx). Everything a tile needs for a frame is gathered once in a [`Frame`] when the grid renders, so the
-//! list callback that draws the visible rows only reads it.
+//! One tile and one row of tiles: what the grid draws for the rows on screen. Everything a tile needs for a frame is
+//! gathered once in a [`Frame`] when the grid renders, so the list callback that draws the visible rows only reads it.
 
 use super::thumbnail::{Thumbnails, Want, thumbnail_square};
 use crate::components::row_facts::{Media, RowFacts, Want as FactsWant};
@@ -27,8 +26,7 @@ use std::sync::Arc;
 /// A listener made by the grid for its tiles' elements: they get the tile's index with the event.
 pub(super) type Handler<E> = Rc<dyn Fn(&E, &mut Window, &mut App)>;
 
-/// Rows of tiles asked for above and below the visible ones, so their thumbnails are in before they scroll in
-/// (`overscan={2}` in the TypeScript).
+/// Rows of tiles asked for above and below the visible ones, so their thumbnails are in before they scroll in.
 const OVERSCAN_ROWS: usize = 2;
 
 /// Everything the visible tiles need, gathered when the grid renders.
@@ -47,7 +45,7 @@ pub(super) struct Frame {
     pub cut: Arc<HashSet<String>>,
     /// Being dragged out of the window: dim until the drag is over.
     pub dragging: Option<Arc<HashSet<String>>>,
-    /// The folder tile that files dragged over the grid would be dropped into (`dropTarget`).
+    /// The folder tile that files dragged over the grid would be dropped into.
     pub drop_tile: Option<String>,
     /// Active File Lego recipe badge `(target_path, summary)` shown over `drop_tile`.
     pub drop_pill: Option<(String, String)>,
@@ -116,7 +114,7 @@ pub(super) struct Asked {
 /// The name tiles are a hover group under: what shows only while the pointer is on a tile asks it.
 const TILE_GROUP: &str = "file-tile";
 
-/// Where a search result is, below the folder that was searched ("" when right in it) (`relativeTo`).
+/// Where a search result is, below the folder that was searched ("" when right in it).
 pub(super) fn relative_to(scope: &str, path: &str) -> String {
     let folder = parent_path(path);
     if scope.is_empty() {
@@ -139,7 +137,7 @@ pub(super) fn relative_to(scope: &str, path: &str) -> String {
 }
 
 /// Where an item is, in a list of items from many folders: a search result's folder (below `scope`), or the folder
-/// a recycled one was deleted from (`whereOf`).
+/// a recycled one was deleted from.
 pub(super) fn where_of(scope: &str, entry: &FileEntry) -> String {
     if is_recycled(entry) {
         entry.origin.clone().unwrap_or_default()
@@ -148,8 +146,8 @@ pub(super) fn where_of(scope: &str, entry: &FileEntry) -> String {
     }
 }
 
-/// The size line under a tile: a file's size, a folder's where the listing has it (search results, the Recycle Bin:
-/// `sizeOf` with `located`) or "Folder sizes" measured it, and "…" for a folder still being measured.
+/// The size line under a tile: a file's size, a folder's where the listing has it (search results, the Recycle Bin) or
+/// "Folder sizes" measured it, and "…" for a folder still being measured.
 fn size_text(entry: &FileEntry, located: bool, sizes: Option<&HashMap<String, u64>>, measuring: bool) -> String {
     if entry.dir {
         let size = if located {
@@ -166,7 +164,7 @@ fn size_text(entry: &FileEntry, located: bool, sizes: Option<&HashMap<String, u6
     format_size(entry.size)
 }
 
-/// The text of a tile's tooltip (the `title` of the TypeScript's tile), built when it is asked for.
+/// The text of a tile's tooltip, built when it is asked for.
 fn tooltip_text(frame: &Frame, entry: &FileEntry) -> SharedString {
     let mut lines = vec![entry.name.clone()];
     if frame.located && !frame.gallery {
@@ -309,7 +307,7 @@ fn show_thumbnails(frame: &Frame, items: Range<usize>, cx: &mut App) {
         .update(cx, |thumbs, cx| thumbs.show(viewer, &lane, wants, cx));
 }
 
-/// One tile (`renderTile`).
+/// One tile.
 fn tile(frame: &Rc<Frame>, i: usize, entry: &FileEntry, cx: &App) -> AnyElement {
     let t = &frame.tokens;
     let selected = frame.selection.contains(&entry.path);
@@ -593,8 +591,8 @@ fn tile(frame: &Rc<Frame>, i: usize, entry: &FileEntry, cx: &App) -> AnyElement 
                     cx.stop_propagation();
                     on_up(&(i, event.clone()), window, cx)
                 })
-                // Resting on any tile finds out about its item for the menu; hovering a folder also reads it ahead
-                // (`hoverFolder` and `leaveFolder`), and a video gets its scrub overlay.
+                // Resting on any tile finds out about its item for the menu; hovering a folder also reads it ahead, and
+                // a video gets its scrub overlay.
                 .on_hover(move |hovered, window, cx| on_hover(&(i, *hovered), window, cx))
                 // Not over the box being typed in.
                 .when(!renaming, |tile| {
@@ -834,7 +832,7 @@ struct Mark {
     label: SharedString,
 }
 
-/// File Explorer's marks for cloud files' states (`CLOUD_MARKS`).
+/// File Explorer's marks for cloud files' states.
 fn cloud_mark(state: CloudState, t: &theme::Tokens) -> Mark {
     match state {
         CloudState::Online => Mark {
@@ -860,7 +858,7 @@ fn cloud_mark(state: CloudState, t: &theme::Tokens) -> Mark {
     }
 }
 
-/// A key for a password, or a crossed-out file for what Glint can't read (`LockMark`, `lockReason`).
+/// A key for a password, or a crossed-out file for what Glint can't read.
 fn lock_mark(entry: &FileEntry, t: &theme::Tokens) -> Mark {
     let password = entry.attrs & glint_model::entries::attr::ENCRYPTED != 0;
     Mark {

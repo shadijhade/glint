@@ -1,5 +1,5 @@
-//! The menus the chevrons open (`openFlyout` and the popover in AddressBar.tsx): the subfolders of the folder
-//! before the chevron, the drives and places after "This PC", or the folders the "…" stands for.
+//! The menus the chevrons open: the subfolders of the folder before the chevron, the drives and places after "This PC",
+//! or the folders the "…" stands for.
 
 use super::*;
 use glint_model::entries::{is_archive_file, is_hidden};
@@ -65,7 +65,7 @@ pub(super) fn crumb_item(crumb: &CrumbView) -> Suggestion {
     }
 }
 
-/// The subfolders and archives of a listing (`toSuggestions`).
+/// The subfolders and archives of a listing.
 fn folder_items(entries: &[FileEntry], show_hidden: bool) -> Vec<Suggestion> {
     entries
         .iter()

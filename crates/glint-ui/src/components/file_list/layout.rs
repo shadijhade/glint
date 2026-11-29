@@ -1,19 +1,17 @@
 //! The details view's columns as pixels: which ones fit, how wide each is, where a search result is.
 //!
-//! Ported from the grid part of src/lib/columns.ts (`gridTemplates`, `dropClass`) and index.css (`.file-row`'s
-//! container queries and `--col-*` widths), and from `relativeTo` in FileList.tsx. The web drew each row as a
-//! CSS grid; GPUI has no grid, so a row is a flex row whose cells have these widths (the name takes what's left).
-//! Everything here is pure, so it is easy to test.
+//! The web drew each row as a CSS grid; GPUI has no grid, so a row is a flex row whose cells have these widths (the
+//! name takes what's left). Everything here is pure, so it is easy to test.
 
 use glint_model::columns::{ColumnId, GridTrack, grid_tracks};
 use glint_model::paths::parent_path;
 use glint_model::store::{Column, ColumnWidths};
 
-/// The narrowest and widest a column can be dragged (`ColumnEdge` in FileList.tsx).
+/// The narrowest and widest a column can be dragged.
 pub const MIN_WIDTH: f32 = 40.;
 pub const MAX_WIDTH: f32 = 480.;
 
-/// A column's width when nobody dragged it, in rems (`--col-*` in index.css).
+/// A column's width when nobody dragged it, in rems.
 pub fn default_rems(width: Column) -> f32 {
     match width {
         Column::Date | Column::Taken => 9.5,
@@ -70,9 +68,8 @@ pub fn clamp_width(width: f32) -> f32 {
     (width.clamp(MIN_WIDTH, MAX_WIDTH) + 0.5).floor()
 }
 
-/// The tracks of a row for a list this wide, in rems: all of them, the narrow list's (under 42rem), a narrow
-/// pane's (under 26rem) or just the names (under 15rem), as index.css's container queries chose them. The
-/// queries are inclusive (`max-width`).
+/// The tracks of a row for a list this wide, in rems: all of them, the narrow list's (under 42rem), a narrow pane's
+/// (under 26rem) or just the names (under 15rem). The limits are inclusive.
 pub fn tracks_for(columns: &[ColumnId], located: bool, width_in_rems: f32) -> Vec<GridTrack> {
     let tracks = grid_tracks(columns, located);
     if width_in_rems <= 15. {
@@ -122,7 +119,7 @@ pub fn leave_room(tracks: &mut Vec<GridTrack>, width_of: impl Fn(ColumnId) -> f3
     }
 }
 
-/// Where a search result is, below the folder that was searched ("" when right in it) (`relativeTo`).
+/// Where a search result is, below the folder that was searched ("" when right in it).
 pub fn relative_to(scope: &str) -> impl Fn(&str) -> String + use<> {
     let scope = scope.to_string();
     let base = scope.trim_end_matches(['\\', '/']).to_lowercase();

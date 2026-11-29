@@ -1,7 +1,6 @@
-//! The terminal pane: shells in Windows' pseudo console (ConPTY, through WezTerm's portable-pty), their
-//! output sent to the page as it comes, and the folder each is in read from what its prompt says
-//! (OSC 7 or OSC 9;9; Glint sets the prompt up to say it for PowerShell, cmd and Git Bash, and Nushell
-//! says it on its own).
+//! The terminal pane: shells in Windows' pseudo console (ConPTY, through WezTerm's portable-pty), their output sent to
+//! the UI as it comes, and the folder each is in read from what its prompt says (OSC 7 or OSC 9;9; Glint sets the
+//! prompt up to say it for PowerShell, cmd and Git Bash, and Nushell says it on its own).
 
 use crate::host::ipc::Channel;
 use portable_pty::{ChildKiller, CommandBuilder, MasterPty, PtySize, native_pty_system};

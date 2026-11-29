@@ -1,6 +1,5 @@
-//! Tests of the menus: what each holds (read off the data, in the TypeScript's order, with its conditions), and
-//! headless-window tests of opening one at a point, the keyboard, choosing, submenus, Windows' own menu and the
-//! Arabic interface.
+//! Tests of the menus: what each holds (read off the data, in order, with its conditions), and headless-window tests of
+//! opening one at a point, the keyboard, choosing, submenus, Windows' own menu and the Arabic interface.
 
 use super::*;
 use crate::explorer::fake::{FakeDisk, file, folder};

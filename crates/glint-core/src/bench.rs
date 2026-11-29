@@ -1,9 +1,8 @@
-//! `Glint.exe bench`: times the work behind the README's benchmark table on this PC, stage by stage, so
-//! a change made for speed can say what it did (and where the time goes before one is made). It runs
-//! inside Glint's own binary, so it measures the very code the app runs: listing a folder (Windows'
-//! enumeration, the sort, the encoding for the page, each on its own), name search, typo search and
-//! folder sizes through the instant search service when it's running, and, with `--copy`, copying many
-//! small files one at a time (the copy queue's way) against several at once.
+//! `Glint.exe bench`: times the work behind the README's benchmark table on this PC, stage by stage, so a change made
+//! for speed can say what it did (and where the time goes before one is made). It runs inside Glint's own binary, so it
+//! measures the very code the app runs: listing a folder (Windows' enumeration, the sort, and the two together), name
+//! search, typo search and folder sizes through the instant search service when it's running, and, with `--copy`,
+//! copying many small files one at a time (the copy queue's way) against several at once.
 //!
 //! `npm run bench` (scripts/bench.mjs) runs it and compares the run with the one before. Each measure
 //! is run `--runs` times (after one warm-up run), and its median and best are reported, in ms.

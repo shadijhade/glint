@@ -1,26 +1,18 @@
 //! What the file-action dialogs share: Convert pictures, Convert document, Make smaller, PDF tools and Convert data.
-//! Ported from src/components/explorer/ActionParts.tsx and src/lib/actions.ts.
 //!
-//! | TypeScript                       | Here                                                              |
-//! |----------------------------------|-------------------------------------------------------------------|
-//! | `ActionOutput`, `badOutput`      | [`Where`], [`Where::bad`]                                         |
-//! | `WhereChooser`                   | [`WhereChooser`], a view of its own                               |
-//! | `useActionRun`                   | [`ActionRun`], a model entity (`Setup`, `Running`, `Done`, `Failed`) |
-//! | `RunProgress`                    | [`progress_view`]                                                 |
-//! | `RunResult`                      | [`result_view`], [`error_view`]                                   |
-//! | `RunFooter`                      | [`footer`]                                                        |
-//! | `Choices`                        | [`choices`]                                                       |
-//! | `offerActionUndo`                | [`remember_undo`] (Ctrl+Z; see the note there)                    |
-//! | `revealInApp`                    | [`reveal`]                                                        |
-//! | `ToolNeeded`                     | [`tool_card`] over `settings::tools::needed`                      |
-//! | a slider (quality, strength)     | [`NumberField`]: a [`Slider`] and a box with minus and plus          |
+//! - [`Where`], [`Where::bad`]: where the output goes, and why a choice can't be used.
+//! - [`WhereChooser`], a view of its own.
+//! - [`ActionRun`], a model entity (`Setup`, `Running`, `Done`, `Failed`).
+//! - [`progress_view`], [`result_view`], [`error_view`], [`footer`], [`choices`]: the pieces a dialog draws.
+//! - [`remember_undo`] (Ctrl+Z; see the note there) and [`reveal`].
+//! - [`tool_card`] over `settings::tools::needed`: the card for a tool that isn't installed.
+//! - [`NumberField`]: a [`Slider`] and a box with minus and plus, for quality and strength.
 //!
-//! **One family.** Convert pictures, Convert document, Make smaller, PDF tools and Convert data keep their run in
-//! an [`ActionRun`] entity; the media, media-tools, song and metadata dialogs (MediaDialog.tsx, MediaTools.tsx,
-//! SongDialog.tsx, MetadataDialog.tsx) keep it in a field of the dialog and start it with [`drive`] (their tests
-//! and `run_state()` read it there). The pieces they draw with are the same: [`Where`], [`WhereChooser`],
-//! [`Choices`], [`progress_view`], [`result_view`], [`error_view`], [`footer`], [`Tooling`]. Two shapes differ,
-//! and stay here: [`drive`] runs in a view with a window so it can offer Undo in a notification
+//! **One family.** Convert pictures, Convert document, Make smaller, PDF tools and Convert data keep their run in an
+//! [`ActionRun`] entity; the media, media-tools, song and metadata dialogs keep it in a field of the dialog and start
+//! it with [`drive`] (their tests and `run_state()` read it there). The pieces they draw with are the same: [`Where`],
+//! [`WhereChooser`], [`Choices`], [`progress_view`], [`result_view`], [`error_view`], [`footer`], [`Tooling`]. Two
+//! shapes differ, and stay here: [`drive`] runs in a view with a window so it can offer Undo in a notification
 //! ([`offer_undo`]), while [`ActionRun::start`] has no window and keeps Ctrl+Z only ([`remember_undo`]).
 
 use crate::components::settings::tools::{self, Tools};
@@ -59,7 +51,7 @@ pub fn no_core<T: Send + 'static>() -> Fut<T> {
 
 // ---- Where what is made goes (WhereChooser, badOutput) --------------------------------------------------
 
-/// Where what a file action makes goes (`ActionOutput`).
+/// Where what a file action makes goes.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Where {
     /// Next to each file, its name and `suffix`.
@@ -71,7 +63,7 @@ pub enum Where {
 }
 
 /// Whether a suffix or folder name can't be used: a character Windows names can't hold, or ending in a dot or
-/// space (`NOT_IN_NAMES`).
+/// space.
 pub fn not_in_names(text: &str) -> bool {
     text.chars()
         .any(|c| matches!(c, '\\' | '/' | ':' | '*' | '?' | '"' | '<' | '>' | '|'))
@@ -88,7 +80,7 @@ impl Where {
         }
     }
 
-    /// Whether the choice can't be used (`badOutput`).
+    /// Whether the choice can't be used.
     pub fn bad(&self) -> bool {
         match self {
             Where::Beside { suffix } => not_in_names(suffix),
@@ -98,7 +90,7 @@ impl Where {
     }
 }
 
-/// Whether the chosen output can't be used (`badOutput`).
+/// Whether the chosen output can't be used.
 pub fn bad_output(output: &Where) -> bool {
     output.bad()
 }
@@ -145,7 +137,7 @@ impl WhereChooser {
                 .default_value(suffix.to_string())
         });
         let folder_input = cx.new(|cx| InputState::new(window, cx).default_value(folder.to_string()));
-        // Typing in a box is choosing its radio (the TypeScript's `onChange` set `where`).
+        // Typing in a box is choosing its radio.
         let subscriptions = vec![
             cx.subscribe(&suffix_input, |this, _, event: &InputEvent, cx| {
                 if matches!(event, InputEvent::Change) {
@@ -194,7 +186,7 @@ impl WhereChooser {
         this
     }
 
-    /// Whether what is chosen can't be used (`badOutput`).
+    /// Whether what is chosen can't be used.
     pub fn bad(&self, cx: &App) -> bool {
         self.choice(cx).bad()
     }
@@ -215,8 +207,7 @@ impl WhereChooser {
 
     /// Changes the suffix when "Next to" is the choice (the dialog's mode asks for another).
     ///
-    /// NOTE(port): the TypeScript changed its output but left the box showing the old suffix (the box kept its
-    /// own state from when it was made). Here the box shows what is used.
+    /// The box shows the suffix that is used.
     pub fn set_suffix(&mut self, suffix: &str, window: &mut Window, cx: &mut Context<Self>) {
         if self.kind == WhereKind::Beside {
             self.suffix.update(cx, |input, cx| input.set_value(suffix, window, cx));
@@ -466,7 +457,7 @@ impl<T: Copy + PartialEq + 'static> Choices<T> {
         self
     }
 
-    /// How many to a row (the TypeScript's `columns`, 2 unless said).
+    /// How many to a row (2 unless said).
     pub fn columns(mut self, columns: u16) -> Self {
         self.columns = columns.max(1);
         self
@@ -574,9 +565,9 @@ pub fn choices<V: 'static, T: Copy + PartialEq + 'static>(
 
 // ---- A number with minus and plus -----------------------------------------------------------------------
 
-/// A number in a box with a button either side, and a slider over a short range (the TypeScript's sliders for
-/// quality and strength). The box is the value; the slider and the buttons move it, and typing moves the slider.
-/// A range of more than [`SLIDER_STEPS`] steps (pages in a part) has no slider.
+/// A number in a box with a button either side, and a slider over a short range (quality, strength). The box is the
+/// value; the slider and the buttons move it, and typing moves the slider. A range of more than [`SLIDER_STEPS`] steps
+/// (pages in a part) has no slider.
 pub struct NumberField {
     id: &'static str,
     label: SharedString,
@@ -939,8 +930,8 @@ fn undo_action(made: Vec<String>, replaced: Vec<explorer::MoveItem>) -> explorer
     }
 }
 
-/// Keeps how to take back what `report` made, for Ctrl+Z (`offerActionUndo`): what it made is recycled and the
-/// files it replaced come back from the Recycle Bin, in one step (one Ctrl+Z, as the TypeScript's one step).
+/// Keeps how to take back what `report` made, for Ctrl+Z: what it made is recycled and the files it replaced come back
+/// from the Recycle Bin, in one step (one Ctrl+Z).
 pub fn remember_undo(report: &Report, what: &str, cx: &mut App) {
     let _ = record_undo(report, what, cx);
 }
@@ -948,8 +939,7 @@ pub fn remember_undo(report: &Report, what: &str, cx: &mut App) {
 /// The Undo offer of an action's notification.
 struct ActionUndoToast;
 
-/// [`remember_undo`], and the notification that offers Undo for 8 s as the web app's toast did (`offerActionUndo`):
-/// its button takes the step back.
+/// [`remember_undo`], and the notification that offers Undo for 8 s: its button takes the step back.
 pub fn offer_undo(report: &Report, what: &str, window: &mut Window, cx: &mut App) {
     let Some(UndoSteps { explorer, step }) = record_undo(report, what, cx) else {
         return;
@@ -971,7 +961,7 @@ pub fn offer_undo(report: &Report, what: &str, window: &mut Window, cx: &mut App
                 })
         });
     window.push_notification(note, cx);
-    // The web app's toast stayed 8 s.
+    // The offer stays 8 s.
     let handle = window.window_handle();
     cx.spawn(async move |cx| {
         cx.background_executor().timer(std::time::Duration::from_secs(8)).await;
@@ -992,9 +982,9 @@ pub struct Launch {
     pub progress: async_channel::Receiver<Progress>,
 }
 
-/// Starts a run in a dialog (`useActionRun().start`): sets its [`Run`] (found by `state`) to running, keeps it
-/// up to date from the progress (at most once a frame), and when the call ends sets it to done or failed. A run
-/// that made something offers Undo, worded `undo_label(report)` ([`offer_undo`]).
+/// Starts a run in a dialog: sets its [`Run`] (found by `state`) to running, keeps it up to date from the progress (at
+/// most once a frame), and when the call ends sets it to done or failed. A run that made something offers Undo, worded
+/// `undo_label(report)` ([`offer_undo`]).
 pub fn drive<V: 'static>(
     this: &mut V,
     window: &mut Window,
@@ -1046,7 +1036,7 @@ pub fn drive<V: 'static>(
     .detach();
 }
 
-/// Shows `path` in the explorer: its folder, with it selected (`revealInApp`).
+/// Shows `path` in the explorer: its folder, with it selected.
 pub fn reveal(path: &str, cx: &mut App) {
     let Some(explorer) = explorer::try_explorer(cx) else {
         return;
@@ -1060,8 +1050,8 @@ pub fn reveal(path: &str, cx: &mut App) {
 
 // ---- Drawing a run -----------------------------------------------------------------------------------------
 
-/// "Converting 2 of 3 · tax.pdf · 50%" for a run under way (`RunProgress`'s line). `counted` says "2 of 3" even
-/// for one file, and `done_word` adds "done" after the file's name (Convert pictures' wording).
+/// "Converting 2 of 3 · tax.pdf · 50%" for a run under way. `counted` says "2 of 3" even for one file, and `done_word`
+/// adds "done" after the file's name (Convert pictures' wording).
 pub fn progress_text(verb: &str, progress: &Progress, counted: bool, done_word: bool) -> String {
     let mut text = verb.to_string();
     if progress.total > 1 || (counted && progress.total > 0) {
@@ -1148,7 +1138,7 @@ impl ResultWords {
         }
     }
 
-    /// `RunResult`'s own words, with or without the sizes line.
+    /// The result's own words, with or without the sizes line.
     pub fn files(sizes: bool) -> Self {
         Self {
             made: |n| t!("Made {what}", what = plural(n, "file")),
@@ -1299,7 +1289,7 @@ pub struct FooterSpec {
     pub show: Option<String>,
 }
 
-/// The dialog's buttons (`RunFooter`): Stop while it runs; Show and Close after; Cancel and the action before.
+/// The dialog's buttons: Stop while it runs; Show and Close after; Cancel and the action before.
 pub fn footer<V: 'static>(
     spec: FooterSpec,
     run: &Run,
@@ -1386,7 +1376,7 @@ pub fn shell<B: IntoElement, F: IntoElement>(
     window: &Window,
     t: &theme::Tokens,
 ) -> impl IntoElement + use<B, F> {
-    // The TypeScript's `max-h-[88vh]` for the whole modal: what the title, folder and buttons take is left out.
+    // At most 88% of the window's height for the whole dialog: what the title, folder and buttons take is left out.
     let room = (window.viewport_size().height * 0.88 - px(190.)).max(px(160.));
     col()
         .id(id)
@@ -1462,7 +1452,7 @@ pub fn tools_model(window: &mut Window, cx: &mut App) -> Option<Entity<Tools>> {
     Some(cx.new(|cx| Tools::new(backend, window, cx)))
 }
 
-/// The tools a dialog needs and the cards that install them (`useTool`, `ToolNeeded`).
+/// The tools a dialog needs and the cards that install them.
 pub struct Tooling {
     tools: Option<Entity<Tools>>,
     /// With no tools model at all, every tool counts as there (a dialog started without core's tools, as in the
@@ -1544,8 +1534,8 @@ impl Tooling {
         }
     }
 
-    /// The card that says a feature needs the tool `id` and installs it (`ToolNeeded`); `None` once it is there,
-    /// or before the tools are known.
+    /// The card that says a feature needs the tool `id` and installs it; `None` once it is there, or before the tools
+    /// are known.
     pub fn card(&self, id: &str, why: SharedString, icon_name: IconName, cx: &App) -> Option<AnyElement> {
         tools::needed(self.tools.as_ref()?, id, why, icon_name, cx)
     }

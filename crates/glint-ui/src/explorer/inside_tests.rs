@@ -82,8 +82,8 @@ impl Rig {
             .expect("a search is shown")
     }
 
-    /// The list's lines, as words: a header as "# name", a row by its name, a line under a row as "  n: text"
-    /// (or "  +n" for the count of the ones not shown).
+    /// The list's lines, as words: a header as "# name", a row by its name, a line under a row as " n: text" (or " +n"
+    /// for the count of the ones not shown).
     fn lines(&self, cx: &TestAppContext) -> Vec<String> {
         self.explorer.read_with(cx, |e, _| {
             let rows = &e.active_tab().expect("a tab").rows;

@@ -1,11 +1,8 @@
-//! Ported from src/lib/paths.ts.
-//!
 //! Glint's path rules: roots, parents, crumbs, remote and archive paths, This PC, the Recycle Bin and
 //! shadow copies. Paths are plain strings with Windows rules (either separator, case-insensitive).
 //!
-//! NOTE(port): the TypeScript used regular expressions. They are written out by hand here so that the
-//! JavaScript details stay exact: `\d` is ASCII only, `i` folds ASCII only, and `.` does not match a
-//! line break.
+//! The patterns are written out by hand, with their details exact: a digit is ASCII only, case is
+//! folded for ASCII only, and "any character" does not match a line break.
 
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
@@ -148,14 +145,13 @@ fn shadow_names_map() -> &'static Mutex<HashMap<String, String>> {
     NAMES.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
-/// Teaches Glint what a shadow copy's top is called: the TypeScript `shadowNames.set(top.toLowerCase(), name)`.
-/// `top` is lower-cased here.
+/// Teaches Glint what a shadow copy's top is called. `top` is lower-cased here.
 pub fn set_shadow_name(top: &str, name: &str) {
     let mut names = shadow_names_map().lock().unwrap_or_else(|e| e.into_inner());
     names.insert(top.to_lowercase(), name.to_string());
 }
 
-/// Forgets every learned shadow copy name (the TypeScript `shadowNames.clear()`).
+/// Forgets every learned shadow copy name.
 #[cfg(test)]
 pub fn clear_shadow_names() {
     shadow_names_map().lock().unwrap_or_else(|e| e.into_inner()).clear();
@@ -185,7 +181,7 @@ fn is_separator(c: char) -> bool {
     c == '\\' || c == '/'
 }
 
-/// `path` without the separators at its end (the TypeScript `replace(/[\\/]+$/, "")`).
+/// `path` without the separators at its end.
 fn trim_separators(path: &str) -> &str {
     path.trim_end_matches(is_separator)
 }
@@ -323,8 +319,7 @@ fn is_line_break(c: char) -> bool {
     matches!(c, '\n' | '\r' | '\u{2028}' | '\u{2029}')
 }
 
-/// A URL without its query or fragment (the TypeScript `replace(/[?#].*$/, "")`): the cut is the first `?`
-/// or `#` after the last line break, since `.*` cannot cross one.
+/// A URL without its query or fragment: the cut is at the first `?` or `#` after the last line break.
 fn without_query(url: &str) -> &str {
     let from = url
         .char_indices()
@@ -537,8 +532,7 @@ pub fn crumbs_with(path: &str, name_of_shadow: impl Fn(&str) -> String) -> Vec<C
     trail
 }
 
-/// The TypeScript `^(\\\\[^\\]+)(.*)$`: the server (with its `\\`) and what follows it. `.` cannot cross a
-/// line break, so one after the server's name spoils the match.
+/// The server (with its `\\`) and what follows it. A line break after the server's name spoils the match.
 fn split_server(path: &str) -> Option<(&str, &str)> {
     let rest = path.strip_prefix("\\\\")?;
     let name_len = rest.find('\\').unwrap_or(rest.len());

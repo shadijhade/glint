@@ -1,18 +1,12 @@
-//! Recent changes: the files touched in a folder over the last quarter hour to month, the busiest subfolders,
-//! and what Glint saw change live. Ported from src/components/explorer/TimelineDialog.tsx (with glint-core's
-//! `timeline.rs`). Built as [`super::drive_health`] is.
+//! Recent changes: the files touched in a folder over the last quarter hour to month, the busiest subfolders, and what
+//! Glint saw change live. It works through glint-core's `timeline.rs`. Built as [`super::drive_health`] is.
 //!
-//! What the TypeScript had, and where it is here:
-//!
-//! | TypeScript                                  | Here                                                        |
-//! |---------------------------------------------|-------------------------------------------------------------|
-//! | `inspectTimeline(root, windowMs)`           | [`open`]; [`Timeline::scan`] for another time window        |
-//! | `closeTimeline` (cancels the scan)          | the model's `Drop` cancels a scan still running             |
-//! | `TIME_WINDOWS`                              | [`WINDOWS`]                                                 |
-//! | the store's `activeScanId`                  | `Timeline::run`: a newer scan wins                          |
-//! | `filteredEntries`, `filteredLive`           | [`TimelineDialog`]'s cached filters, redone when the query, the folder or the report changes |
-//! | Time-horizon scrubbers, tabs, filter box    | buttons (radio and tab roles) and a kit `Input`             |
-//! | the modal                                   | [`TimelineDialog`]                                          |
+//! - [`open`]; [`Timeline::scan`] for another time window.
+//! - The model's `Drop` cancels a scan still running.
+//! - [`WINDOWS`]: the time windows.
+//! - `Timeline::run`: a newer scan wins.
+//! - [`TimelineDialog`] caches its filters, redone when the query, the folder or the report changes.
+//! - The time windows and tabs are buttons (radio and tab roles), and the filter box a kit `Input`.
 //!
 //! **Where the work goes.** The scan is glint-core's `scan_timeline` on core's runtime, reached through a
 //! [`Source`] so the tests inject fakes. Showing a file in its folder, opening a folder and "Show in File
@@ -40,7 +34,7 @@ const MINUTE: i64 = 60 * 1000;
 const HOUR: i64 = 60 * MINUTE;
 const DAY: i64 = 24 * HOUR;
 
-/// The time horizons offered (`TIME_WINDOWS`): short label, long name, milliseconds.
+/// The time horizons offered: short label, long name, milliseconds.
 pub fn windows() -> [(&'static str, SharedString, i64); 6] {
     [
         ("15m", t!("Last 15 minutes"), 15 * MINUTE),
@@ -81,11 +75,11 @@ type OnPath = Rc<dyn Fn(&str, &mut App)>;
 /// What the dialog does to the rest of the app: the explorer's, in the app; recorders in tests.
 #[derive(Clone)]
 pub struct Effects {
-    /// Shows a file in its folder, selected (`revealInApp`).
+    /// Shows a file in its folder, selected.
     pub reveal: OnPath,
     /// Opens a folder in the active tab (`navigate`).
     pub navigate: OnPath,
-    /// Shows a file in Windows' File Explorer (`revealItemInDir`).
+    /// Shows a file in Windows' File Explorer.
     pub show_in_file_explorer: OnPath,
 }
 
@@ -226,7 +220,7 @@ pub enum Tab {
 }
 
 /// Indexes of `entries` whose name or path holds `query` (case-insensitive, trimmed) and, if given, that sit
-/// directly in `folder` (`filteredEntries`).
+/// directly in `folder`.
 pub fn filter_entries(entries: &[TimelineEntry], query: &str, folder: Option<&str>) -> Vec<usize> {
     let q = query.trim().to_lowercase();
     entries
@@ -243,7 +237,7 @@ pub fn filter_entries(entries: &[TimelineEntry], query: &str, folder: Option<&st
         .collect()
 }
 
-/// Indexes of the live events whose name or path holds `query` (`filteredLive`).
+/// Indexes of the live events whose name or path holds `query`.
 pub fn filter_live(events: &[LiveFsEvent], query: &str) -> Vec<usize> {
     let q = query.trim().to_lowercase();
     events
@@ -269,7 +263,7 @@ pub fn relative_folder(root: &str, folder: &str) -> String {
     }
 }
 
-/// The width of a hot folder's bar, in percent of the busiest's, at least 4 (the TypeScript's).
+/// The width of a hot folder's bar, in percent of the busiest's, at least 4.
 pub fn bar_percent(bytes: u64, busiest: u64) -> f32 {
     let busiest = busiest.max(1);
     let pct = (bytes as f64 / busiest as f64 * 100.0).round();
@@ -300,7 +294,7 @@ pub struct TimelineDialog {
 
 impl TimelineDialog {
     pub fn new(model: Entity<Timeline>, effects: Effects, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        // F5 is the Refresh button's key, as in the web app's dialogs.
+        // F5 is the Refresh button's key.
         super::refresh_on_f5(cx, |this, _, cx| {
             this.model.update(cx, |model, cx| model.scan(None, cx));
         });

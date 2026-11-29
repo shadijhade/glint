@@ -5,9 +5,8 @@
 //! service, the registry or a dialog. [`CoreBackend`] is the real one; every call returns a future that is
 //! driven on core's runtime through `core_bridge::run`, so the UI thread never waits.
 //!
-//! Core hands back some answers as types with private fields (`ToolStatus`, `tools::Progress`, `mcp::Setup`,
-//! the index's volumes). Those cross here as JSON, the way the old app's `invoke` received them, and become the
-//! plain types below.
+//! Core hands back some answers as types with private fields (`ToolStatus`, `tools::Progress`, `mcp::Setup`, the
+//! index's volumes). Those cross here as JSON and become the plain types below.
 
 use crate::core_bridge;
 use crate::platform::pickers::{self, Filter, Options};
@@ -24,7 +23,7 @@ pub(crate) fn from_picker(picked: pickers::Fut<Result<Option<String>, String>>) 
     picked
 }
 
-/// How an install or download is going: what it's doing, and bytes when it knows them (`ToolProgress`).
+/// How an install or download is going: what it's doing, and bytes when it knows them.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Fetch {
     pub stage: String,
@@ -56,7 +55,7 @@ impl IndexState {
     }
 }
 
-/// One drive of the index as the service reports it (`IndexVolume`).
+/// One drive of the index as the service reports it.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Volume {
     /// "C:".
@@ -74,7 +73,7 @@ pub struct Volume {
     pub error: Option<String>,
 }
 
-/// Instant search's service (`IndexInfo` in fs.ts).
+/// Instant search's service.
 #[derive(Clone, Debug, PartialEq)]
 pub struct IndexInfo {
     pub state: IndexState,
@@ -113,7 +112,7 @@ impl From<glint_core::index::IndexInfo> for IndexInfo {
     }
 }
 
-/// One program Glint drives (`ToolStatus` in fs.ts).
+/// One program Glint drives.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ToolInfo {
     pub id: String,
@@ -158,7 +157,7 @@ pub struct McpSetup {
     pub json: String,
 }
 
-/// Where Windows keeps a folder Settings suggests (`documentDir()` and the others of Tauri's path API).
+/// Where Windows keeps a folder Settings suggests.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Known {
     Documents,
@@ -173,8 +172,8 @@ pub trait Backend: Send + Sync + 'static {
     // Instant search (the NTFS index service).
     fn index_status(&self) -> Fut<IndexInfo>;
     fn index_enable(&self) -> Fut<IndexInfo>;
-    /// Updates an older service to this app's build without administrator approval (`indexUpdate`); fails with
-    /// why not when only the approval route can, for the caller to offer it. A backend with no service says so.
+    /// Updates an older service to this app's build without administrator approval; fails with why not when only the
+    /// approval route can, for the caller to offer it. A backend with no service says so.
     fn index_update(&self) -> Fut<IndexInfo> {
         Box::pin(async { Err(crate::t!("Instant search isn't available here").to_string()) })
     }
@@ -447,7 +446,7 @@ pub fn numeric_cmp(a: &str, b: &str) -> std::cmp::Ordering {
 
 impl IndexInfo {
     /// Whether the service runs an older build than the app's: true after the app updated itself. (A newer
-    /// one, from another account's Glint, serves this one as it is.) (`serviceOutdated`)
+    /// one, from another account's Glint, serves this one as it is.)
     pub fn outdated(&self) -> bool {
         let numbers = !self.app_version.is_empty()
             && self

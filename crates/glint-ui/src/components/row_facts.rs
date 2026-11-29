@@ -1,9 +1,7 @@
 //! Tags and media facts for the rows a view shows, read in batches through core and kept per folder.
 //!
-//! Ported from `src/lib/tags.ts` (`wantTags`, `forgetTags`, `useTags.byPath`) and `src/lib/media.ts`
-//! (`readFacts`, `useFacts`, `takenKey`), with one difference that matters for speed: the web asked for the tags
-//! of every row it drew and the facts of every file in the folder, while this reads only the rows a view says it
-//! shows (and a little ahead), so a folder of 10,000 files scrolls as smoothly as one of ten.
+//! It reads only the rows a view says it shows (and a little ahead), so a folder of 10,000 files scrolls as smoothly as
+//! one of ten.
 //!
 //! # How a view uses it
 //!
@@ -12,8 +10,8 @@
 //!    `folder` is any string that names what the view shows (the explorer tab's `view_key()`); `want` says what
 //!    to read ([`Want`]). Asking again for what is read, or being read, costs a lookup and nothing else, and the
 //!    reads of one frame go out together (a batch of tags, a batch of media details).
-//! 3. Draw from what is kept: [`RowFacts::tags_of`], [`RowFacts::media_of`] (`None` while unread: draw nothing,
-//!    as the web did) and, for a media column, [`media_cells`].
+//! 3. Draw from what is kept: [`RowFacts::tags_of`], [`RowFacts::media_of`] (`None` while unread: draw nothing) and,
+//!    for a media column, [`media_cells`].
 //!
 //! The list uses it first; the grid will use it for its tiles' dots, and needs nothing from the list.
 //!
@@ -24,9 +22,9 @@
 //! - **Tags** come back when the folder is listed again (the listing's `ListingChanged`): what was read keeps
 //!   showing meanwhile and the rows on screen read again, so a dot never blinks. They come back for the paths a
 //!   tag change names too ([`TagsChanged`] from `dialogs::tags`).
-//! - **Media** is read once per version of a file (its path and modified time, `takenKey`).
-//! - A failed read is kept as "says nothing" (no dots, empty cells) rather than asked for again every frame, as
-//!   the web did (`.catch(() => part.map(() => null))`); the next listing of the folder tries again.
+//! - **Media** is read once per version of a file (its path and modified time).
+//! - A failed read is kept as "says nothing" (no dots, empty cells) rather than asked for again every frame; the next
+//!   listing of the folder tries again.
 //!
 //! Core is called through `core_bridge::run`, never on the UI thread. Tests give the tags backend
 //! (`dialogs::tags::init_with`) and the media source ([`init_with`]) fakes.
@@ -52,7 +50,7 @@ use std::sync::Arc;
 
 /// How many paths one `tags_read` call is given.
 const TAGS_BATCH: usize = 200;
-/// How many files one `media_details_many` call is given (`readFacts` read 300 at a time).
+/// How many files one `media_details_many` call is given.
 const MEDIA_BATCH: usize = 300;
 /// How many folders' reads are kept (two panes, a few tabs).
 const KEEP_FOLDERS: usize = 8;
@@ -67,9 +65,9 @@ pub enum Media {
     /// None: no media column is shown.
     #[default]
     None,
-    /// Photos and videos, the files that can say when they were taken (`canBeTaken`).
+    /// Photos and videos, the files that can say when they were taken.
     Taken,
-    /// Photos, videos and songs (`hasDetails`).
+    /// Photos, videos and songs.
     All,
 }
 
@@ -94,7 +92,7 @@ pub struct Want {
 }
 
 /// What a list needs read for its columns and sort: every media file's facts while a column of them is shown or
-/// the list is sorted by them (`factsWanted`), else nothing.
+/// the list is sorted by them, else nothing.
 #[cfg(test)]
 pub fn media_wanted(columns: &[ColumnId], sort: SortKey) -> Media {
     if FACT_SORTS.contains(&sort) || columns.iter().any(|id| id.def().facts) {
@@ -111,12 +109,12 @@ fn listed(list: &str, ext: &str) -> bool {
     !ext.is_empty() && list.split(' ').any(|known| known == ext)
 }
 
-/// Photos and videos: the files that can say when they were taken (`canBeTaken`).
+/// Photos and videos: the files that can say when they were taken.
 pub fn can_be_taken(entry: &FileEntry) -> bool {
     !entry.dir && (listed(PICTURES, entry.ext()) || listed(VIDEOS, entry.ext()))
 }
 
-/// Photos, videos and songs: the files with details to read (`hasDetails`).
+/// Photos, videos and songs: the files with details to read.
 pub fn has_details(entry: &FileEntry) -> bool {
     !entry.dir && crate::components::preview::details::has_details(entry)
 }
@@ -179,7 +177,7 @@ impl MediaSource for CoreMedia {
     }
 }
 
-/// What the rows need of a file's details (`factsOf` in media.ts).
+/// What the rows need of a file's details.
 pub fn facts_of(details: &MediaDetails) -> MediaFacts {
     MediaFacts {
         // Milliseconds; a date that is not a number says nothing.
@@ -541,8 +539,8 @@ impl RowFacts {
 
     // ---- Changes ----------------------------------------------------------------------------------------
 
-    /// The folder was listed again (`forgetTags` after a refresh): its tags are read again for the rows shown,
-    /// keeping what was read on screen meanwhile.
+    /// The folder was listed again: its tags are read again for the rows shown, keeping what was read on screen
+    /// meanwhile.
     fn listed_again(&mut self, folder: &str, cx: &mut Context<Self>) {
         let Some(store) = self.stores.get_mut(folder) else {
             return;
@@ -840,7 +838,7 @@ pub fn try_shared(cx: &App) -> Option<Entity<RowFacts>> {
 
 // ---- What the media columns say ---------------------------------------------------------------------------
 
-/// What a row's media cells say (the `case "taken"`… of `renderRow` in FileList.tsx), all empty while unread.
+/// What a row's media cells say, all empty while unread.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct MediaCells {
     /// When it was taken; a picture or video that doesn't say shows when it was modified, as File Explorer's Date
@@ -866,7 +864,7 @@ pub fn dimensions_text(facts: &MediaFacts) -> String {
     }
 }
 
-/// A video's or song's length as `clockTime` writes it, or nothing when it is 0 or missing.
+/// A video's or song's length as a clock time, or nothing when it is 0 or missing.
 pub fn duration_text(facts: &MediaFacts) -> String {
     match facts.duration {
         Some(seconds) if seconds != 0. && !seconds.is_nan() => clock_time(seconds),

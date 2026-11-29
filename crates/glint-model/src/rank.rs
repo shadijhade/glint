@@ -1,10 +1,8 @@
-//! Ported from src/lib/rank.ts.
-//!
 //! Ranking for Ctrl+K and search: fuzzy matching of typed letters, close matches for typos, and
 //! frecency (how often and how recently a folder was opened).
 //!
-//! Strings are walked as `char`s, never by JS-style UTF-16 indices. The highlight positions
-//! `fuzzy_indices` returns are UTF-8 byte offsets into the text, ready for GPUI text runs.
+//! Strings are walked as `char`s, never by UTF-16 indices. The highlight positions `fuzzy_indices`
+//! returns are UTF-8 byte offsets into the text, ready for GPUI text runs.
 
 use crate::js::is_js_space;
 
@@ -209,8 +207,7 @@ fn run_score_ascii(orig: &[u8], q: &[u8], start: usize) -> Option<(f64, usize)> 
 /// match comes first. Typed with a typo ("stetings"), it's a close match (`typo_distance`), below them all.
 /// `tight` (for a path, where letters typed turn up anywhere): only letters close together match, as
 /// zf matches a path.
-// NOTE(port): the TS counted gaps in UTF-16 units and advanced one unit past an astral letter, so
-// two consecutive emoji never counted as a run. Here gaps are in characters, so they do.
+// Gaps are counted in characters, so two emoji in a row count as a run.
 pub fn fuzzy_score(query: &str, text: &str, tight: bool) -> Option<f64> {
     // Zero-allocation ASCII fast path (covers almost all filenames and commands).
     if query.is_ascii() && text.is_ascii() {

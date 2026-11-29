@@ -1,11 +1,9 @@
-//! Ported from src/lib/text.ts.
-//!
 //! Find and replace in text: the search's regular expression (`to_reg_exp`), Replace All in a file's text
 //! (`replace_text`), and the split of a match line into plain and hit parts for the results list
 //! (`segments`).
 //!
-//! Byte offsets: rg reports where each hit sits as UTF-8 byte offsets, so `segments` works on bytes, as
-//! the TypeScript did. The text it returns is split on char boundaries, so the UI can use it directly.
+//! Byte offsets: rg reports where each hit sits as UTF-8 byte offsets, so `segments` works on bytes. The text it
+//! returns is split on char boundaries, so the UI can use it directly.
 
 use regex::{NoExpand, Regex, RegexBuilder};
 
@@ -38,14 +36,13 @@ pub struct Segment {
     pub hit: bool,
 }
 
-/// Longest stretch of a line that segments() renders. JavaScript counted this in UTF-16 units.
+/// Longest stretch of a line that segments() renders, in UTF-16 units.
 const RENDER_LIMIT: usize = 2000;
 /// A line longer than this, with a hit, is shortened to its last `TAIL_KEEP` units so the hit stays visible.
 const LONG_LEAD: usize = 40;
 const TAIL_KEEP: usize = 30;
 
-/// Escapes the characters that mean something in a regular expression, as the TypeScript did (the set
-/// `.*+?^${}()|[]\`).
+/// Escapes the characters that mean something in a regular expression (the set `.*+?^${}()|[]\`).
 pub fn escape_regex(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     for c in s.chars() {
@@ -63,8 +60,8 @@ pub fn escape_regex(s: &str) -> String {
 /// The text JavaScript's `.` matches, without its `s` flag: every character but `\n`, `\r`, U+2028 and U+2029.
 const JS_DOT: &str = "[^\\n\\r\\u{2028}\\u{2029}]";
 
-/// Rewrites the unescaped `.` outside a character class to [`JS_DOT`], so a single-line regex search matches
-/// what the TypeScript's `.` matches. An escaped `\.` and a `.` inside `[...]` are left as they are.
+/// Rewrites the unescaped `.` outside a character class to [`JS_DOT`], so a single-line regex search matches what
+/// JavaScript's `.` matches. An escaped `\.` and a `.` inside `[...]` are left as they are.
 fn js_dot(pattern: &str) -> String {
     let mut out = String::with_capacity(pattern.len() + 16);
     let mut chars = pattern.chars();
@@ -112,9 +109,9 @@ fn js_dot(pattern: &str) -> String {
 /// Errors: an invalid pattern, and JS syntax the regex crate does not support (lookaround, backreferences).
 /// The caller shows the error instead of replacing anything.
 ///
-/// Differences from JS: `\b`, `\w`, `\d` and `\s` are Unicode-aware (as rg's default is). A `.` in a
-/// single-line pattern matches what JS's `.` matches: any character but `\n`, `\r`, U+2028 and U+2029. Over
-/// several lines the `.` matches every character, as the TypeScript's `s` flag does.
+/// Differences from JS: `\b`, `\w`, `\d` and `\s` are Unicode-aware (as rg's default is). A `.` in a single-line
+/// pattern matches what JS's `.` matches: any character but `\n`, `\r`, U+2028 and U+2029. Over several lines the `.`
+/// matches every character, as with JS's `s` flag.
 pub fn to_reg_exp(query: &str, options: &SearchOptions) -> Result<Regex, regex::Error> {
     // Over several lines, ^ and $ still mean a line's start and end, as they do in rg.
     let multi_line = query.contains('\n');
@@ -308,8 +305,8 @@ fn js_slice_back(text: &str, units: usize) -> String {
     rev.chars().rev().collect()
 }
 
-/// Decodes a piece of the line the way `TextDecoder` did: invalid bytes become U+FFFD, and a byte order
-/// mark at the start of the piece is dropped.
+/// Decodes a piece of the line: invalid bytes become U+FFFD, and a byte order mark at the start of the piece is
+/// dropped.
 fn decode_piece(bytes: &[u8]) -> String {
     let text = String::from_utf8_lossy(bytes).into_owned();
     if text.starts_with('\u{feff}') {
@@ -331,8 +328,8 @@ fn sub(bytes: &[u8], from: usize, to: usize) -> &[u8] {
 /// single-line row, and on a long line with a hit it is shortened to "…" plus its last 30 units, so the hit
 /// stays visible.
 ///
-/// Always returns at least one segment. The offsets are trusted as rg wrote them: out-of-order or
-/// overlapping ones give the same odd text the TypeScript gave, and a hit past the end stops the split.
+/// Always returns at least one segment. The offsets are trusted as rg wrote them: out-of-order or overlapping ones give
+/// odd text, and a hit past the end stops the split.
 pub fn segments(m: &RgMatch) -> Vec<Segment> {
     let line = m.lines_text.as_deref().unwrap_or("");
     let bytes = js_slice_front(line, RENDER_LIMIT).into_bytes();
@@ -382,7 +379,7 @@ mod tests {
         o
     }
 
-    /// `text.replace(toRegExp(query, o), "X")`, as the check file does it.
+    /// Every match of `query` in `text` replaced by "X".
     fn replace(text: &str, query: &str, o: &SearchOptions) -> String {
         to_reg_exp(query, o)
             .map(|re| re.replace_all(text, "X").into_owned())
@@ -488,7 +485,7 @@ mod tests {
 
     #[test]
     fn a_multi_line_dot_matches_every_character_as_the_s_flag_does() {
-        // Over several lines the TypeScript sets the s flag, so the dot crosses \r, U+2028 and \n.
+        // Over several lines the dot crosses \r, U+2028 and \n.
         let re = with(|o| o.regex = true);
         assert_eq!(replace("a\rb\nz", "a.b\n", &re), "Xz");
         assert_eq!(replace("a\u{2028}b\n", "a.b\n", &re), "X");

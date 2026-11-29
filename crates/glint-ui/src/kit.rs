@@ -102,7 +102,7 @@ pub fn menu_height_cap(height: Pixels) -> Pixels {
         .max(px(160.).min(height))
 }
 
-/// A known folder's icon, as the sidebar, This PC and the address bar draw it (`KNOWN_ICONS`).
+/// A known folder's icon, as the sidebar, This PC and the address bar draw it.
 pub fn known_icon(id: crate::explorer::KnownId) -> IconName {
     use crate::explorer::KnownId as K;
     match id {
@@ -116,7 +116,7 @@ pub fn known_icon(id: crate::explorer::KnownId) -> IconName {
     }
 }
 
-/// A drive's icon by its kind, as the sidebar, This PC and the address bar draw it (`DRIVE_ICONS`).
+/// A drive's icon by its kind, as the sidebar, This PC and the address bar draw it.
 pub fn drive_icon(kind: crate::explorer::DriveKind) -> IconName {
     use crate::explorer::DriveKind as K;
     match kind {
@@ -128,10 +128,9 @@ pub fn drive_icon(kind: crate::explorer::DriveKind) -> IconName {
     }
 }
 
-/// The used-space bar of a drive (or a cloud), red when nearly full like Explorer's (`CapacityBar`): `height`
-/// tall, filling from the reading direction's start. None when the total isn't known. `quiet` is for a bar among
-/// rows of other things (the rail's drives): gray, so the accent stays for what is chosen there; a drive's own
-/// card has it in the accent.
+/// The used-space bar of a drive (or a cloud), red when nearly full like Explorer's: `height` tall, filling from the
+/// reading direction's start. None when the total isn't known. `quiet` is for a bar among rows of other things (the
+/// rail's drives): gray, so the accent stays for what is chosen there; a drive's own card has it in the accent.
 pub fn capacity_bar(total: u64, free: u64, height: Rems, quiet: bool, cx: &App) -> Option<Div> {
     if total == 0 {
         return None;
@@ -202,7 +201,7 @@ pub fn loading_sweep(id: impl Into<gpui_kit::ElementId>, cx: &App) -> gpui_kit::
         .into_any_element()
 }
 
-/// "12 GB free of 476 GB" (`freeOf`), or nothing when the total isn't known.
+/// "12 GB free of 476 GB", or nothing when the total isn't known.
 pub fn free_of(total: u64, free: u64) -> SharedString {
     if total == 0 {
         return SharedString::default();
@@ -214,8 +213,8 @@ pub fn free_of(total: u64, free: u64) -> SharedString {
     )
 }
 
-/// The icon a kind of file gets (`glint_model::file_types::kind_of(entry).icon`), as the web app drew it. Its
-/// colors come from `theme::kind_tone`.
+/// The icon a kind of file gets (`glint_model::file_types::kind_of(entry).icon`). Its colors come from
+/// `theme::kind_tone`.
 pub fn kind_icon(icon: glint_model::file_types::Icon) -> IconName {
     use glint_model::file_types::Icon as K;
     match icon {
@@ -296,8 +295,8 @@ pub fn align_row(gap: f32) -> Div {
     row_start().gap(space(gap))
 }
 
-/// `n` × 0.25 rem: Tailwind's spacing unit, so `space(3.)` is `gap-3`: 12 px at the usual 16 px rem, and it
-/// scales with the text-size setting as the web UI's spacing did.
+/// `n` × 0.25 rem: Tailwind's spacing unit, so `space(3.)` is `gap-3`: 12 px at the usual 16 px rem, and it scales with
+/// the text-size setting.
 pub fn space(n: f32) -> Rems {
     rems(n * 0.25)
 }

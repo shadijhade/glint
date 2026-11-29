@@ -1,5 +1,5 @@
-//! An add-a-pattern box with removable chips (`PatternEditor` of SettingsView.tsx), for the folders and patterns
-//! searches skip. It edits one of the two lists in the settings and keeps only the text being typed.
+//! An add-a-pattern box with removable chips, for the folders and patterns searches skip. It edits one of the two lists
+//! in the settings and keeps only the text being typed.
 
 use super::widgets::{self, chip};
 use crate::kit::prelude::*;

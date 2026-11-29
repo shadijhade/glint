@@ -1,5 +1,4 @@
-//! The box a tile shows while it is being renamed (`RenameInput` in FileList.tsx, placed by FileGrid.tsx in
-//! place of the tile's name).
+//! The box a tile shows, in place of its name, while it is being renamed.
 //!
 //! It holds the name with everything but the extension selected, as File Explorer does. Enter (or leaving the
 //! box: a click elsewhere) renames, Tab and Shift+Tab rename and go on to the next or previous tile, Escape cancels, and a character no Windows name can hold is refused with the

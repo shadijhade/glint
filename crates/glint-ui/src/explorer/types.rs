@@ -1,6 +1,4 @@
 //! The explorer's plain types: ids, load states, drives, events and the notices views turn into toasts.
-//! Ported from the types at the top of src/lib/explorer.ts (`KnownFolder`, `NoAccess`, `TabState`'s small
-//! parts) and from src/lib/fs.ts (`Drive`, `driveName`, `ListFailure`).
 //!
 //! Nothing here touches GPUI or the disk, so it is all easy to test.
 
@@ -16,8 +14,8 @@ pub use glint_model::store::ViewMode;
 
 // ---- Ids ---------------------------------------------------------------------------------------------
 
-/// A tab's identity. The TypeScript used the strings "tab1", "tab2"…; this is the number ([`fmt::Display`] still
-/// prints "tab1"). Ids are never reused within one [`Explorer`](super::Explorer).
+/// A tab's identity: a number ([`fmt::Display`] prints "tab1"). Ids are never reused within one
+/// [`Explorer`](super::Explorer).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct TabId(pub u32);
 
@@ -27,7 +25,7 @@ impl fmt::Display for TabId {
     }
 }
 
-/// One side of the window: its tabs in order, and the one on screen (`PaneState`).
+/// One side of the window: its tabs in order, and the one on screen.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Pane {
     pub tabs: Vec<TabId>,
@@ -116,7 +114,7 @@ impl DriveKind {
         }
     }
 
-    /// What a drive with no label is called, in English (`DEFAULT_LABEL` in fs.ts).
+    /// What a drive with no label is called, in English.
     fn default_label(self) -> &'static str {
         match self {
             DriveKind::Fixed => "Local Disk",
@@ -155,8 +153,8 @@ impl From<glint_core::fsx::Drive> for Drive {
     }
 }
 
-/// "Local Disk (C:)", like Explorer, or "Ubuntu (WSL)" for WSL2 distributions (`driveName`). English: the
-/// view translates the default labels.
+/// "Local Disk (C:)", like Explorer, or "Ubuntu (WSL)" for WSL2 distributions. English: the view translates the default
+/// labels.
 pub fn drive_name(drive: &Drive) -> String {
     let label = if drive.label.is_empty() {
         drive.kind.default_label()
@@ -170,10 +168,9 @@ pub fn drive_name(drive: &Drive) -> String {
     }
 }
 
-/// "This PC", "Recycle Bin", a drive's name, or the folder's (`tabName`). The fixed names ("This PC", "Recycle
-/// Bin", "Recent", "Gallery") are in the interface's language; a folder's own name is as it is. `remote_name`
-/// says what a remote connection's top is called (its connection's name, or its id for one that's gone:
-/// `remoteName` in remotes.ts).
+/// "This PC", "Recycle Bin", a drive's name, or the folder's. The fixed names ("This PC", "Recycle Bin", "Recent",
+/// "Gallery") are in the interface's language; a folder's own name is as it is. `remote_name` says what a remote
+/// connection's top is called (its connection's name, or its id for one that's gone).
 pub fn tab_name(path: &str, drives: &[Drive], remote_name: &dyn Fn(&str) -> String) -> String {
     if path == THIS_PC {
         return crate::t!("This PC").to_string();
@@ -202,14 +199,14 @@ pub fn tab_name(path: &str, drives: &[Drive], remote_name: &dyn Fn(&str) -> Stri
     }
 }
 
-/// The id of a remote connection's path, for [`tab_name`]'s fallback (`remoteIdOf`).
+/// The id of a remote connection's path, for [`tab_name`]'s fallback.
 pub fn remote_id(path: &str) -> String {
     remote_id_of(path).to_string()
 }
 
 // ---- Listings --------------------------------------------------------------------------------------------
 
-/// Why a folder couldn't be listed (`ListFailure` in fs.ts).
+/// Why a folder couldn't be listed.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ListFailure {
     pub kind: FailureKind,
@@ -241,8 +238,8 @@ pub enum FailureKind {
     Other,
 }
 
-/// A folder's contents as the engine read them, decoded: what a tab shows (`Listing` in entries.ts, with the
-/// entries shared rather than copied, since views, rows and prefetches all hold them).
+/// A folder's contents as the engine read them, decoded: what a tab shows (the entries are shared rather than copied,
+/// since views, rows and prefetches all hold them).
 #[derive(Clone, Debug)]
 pub struct Listed {
     pub path: String,
@@ -331,9 +328,9 @@ pub struct Loaded {
     pub engine: Engine,
 }
 
-/// A name search's run, in a tab (`FindRun` in explorer.ts): while it exists the tab shows its `entries`
-/// instead of the folder's listing, and navigating away drops it. The methods that make and end it are in
-/// `find.rs` ([`Explorer::run_find`](super::Explorer::run_find) and the rest).
+/// A name search's run, in a tab: while it exists the tab shows its `entries` instead of the folder's listing, and
+/// navigating away drops it. The methods that make and end it are in `find.rs`
+/// ([`Explorer::run_find`](super::Explorer::run_find) and the rest).
 #[derive(Clone, Debug, Default)]
 pub struct FindRun {
     pub id: u64,
@@ -410,7 +407,7 @@ impl Inside {
 pub struct NavOptions {
     /// Paths to select once the folder is open.
     pub select: Option<Vec<String>>,
-    /// Don't record in Back/Forward history (the TypeScript's `history: false`).
+    /// Don't record in Back/Forward history.
     pub no_history: bool,
     /// Keep the current list on screen while loading, as a refresh does.
     pub quiet: bool,
@@ -441,15 +438,14 @@ impl NavOptions {
 
 // ---- What the model tells the views ----------------------------------------------------------------------
 
-/// Things a view should say to the person (the TypeScript called `toast` from inside the store). The model
-/// never touches the interface: it raises one of these, and the workspace (or whichever view cares) turns it
-/// into a notification with `t!`, using the same words the toasts had (the comments give them).
+/// Things a view should say to the person. The model never touches the interface: it raises one of these, and the
+/// workspace (or whichever view cares) turns it into a notification with `t!` (the comments give the words).
 #[derive(Clone, Debug, PartialEq)]
 pub enum Notice {
     /// `Can't open “{name}”` with the message as description. A navigation failed.
     CannotOpen { path: String, message: String },
-    /// An archive whose list of files is encrypted: ask for its password (`askArchivePassword`), then
-    /// navigate to `path` again, selecting `select`, in `tab`.
+    /// An archive whose list of files is encrypted: ask for its password, then navigate to `path`
+    /// again, selecting `select`, in `tab`.
     ArchivePassword {
         path: String,
         tab: TabId,
@@ -464,16 +460,16 @@ pub enum Notice {
     },
     /// `“{name}” is no longer available`: a refresh found the folder gone; the tab went to its parent.
     NoLongerAvailable { path: String },
-    /// `Windows keeps “{name}” closed`, with Get access where it helps (`closedNotice`).
+    /// `Windows keeps “{name}” closed`, with Get access where it helps.
     Closed {
         path: String,
         tab: TabId,
         from_index: bool,
         can_get_access: bool,
     },
-    /// `In the Recycle Bin`: restore an item to use it again (`recycledNotice`).
+    /// `In the Recycle Bin`: restore an item to use it again.
     InRecycleBin,
-    /// `Remote connections are read-only here` / `Archives are read-only` (`readOnlyNotice`).
+    /// `Remote connections are read-only here` / `Archives are read-only`.
     ReadOnly { remote: bool },
     /// `Couldn't open “{name}”` for a file that wouldn't open.
     CouldNotOpenFile { path: String, message: String },
@@ -487,12 +483,12 @@ pub enum Notice {
 /// owns the matching feature listens for [`ExplorerEvent::Handoff`] and does it.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Handoff {
-    /// A previous version of a file (a shadow copy): opens as a read-only copy (`openVersionFile`).
+    /// A previous version of a file (a shadow copy): opens as a read-only copy.
     VersionFile(String),
     /// A disc or disk image (.iso, .vhd…): mounts as a drive when that's Windows' default, else opens in its
-    /// app (`openDiskImage`).
+    /// app.
     DiskImage(String),
-    /// A file inside an archive: extracted to a temporary place, then opened (`openFromArchive`).
+    /// A file inside an archive: extracted to a temporary place, then opened.
     ArchivedFile(Box<FileEntry>),
 }
 
@@ -528,8 +524,8 @@ pub enum ExplorerEvent {
     KnownFoldersChanged,
     /// The set of briefly highlighted paths changed.
     FlashChanged,
-    /// A tab closed. Its running search was stopped (`find_running`); the sizes part stops what it was
-    /// measuring for the tab (`forget` in explorer.ts).
+    /// A tab closed. Its running search was stopped (`find_running`); the sizes part stops what it was measuring for
+    /// the tab.
     TabClosed { tab: TabId, find_running: bool },
     /// A tab's search was dropped because the tab moved to another folder (stopped too if it was running).
     FindDropped { tab: TabId, was_running: bool },

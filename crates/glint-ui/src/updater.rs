@@ -1,6 +1,5 @@
-//! Glint keeping itself up to date: latest.json, the signed installer, the Update button. First a port of
-//! src/lib/updater.ts and the updater plugin Tauri ran for it; since 0.14 it updates the way browsers do, so that
-//! nobody has to think about it.
+//! Glint keeping itself up to date: latest.json, the signed installer, the Update button. Since 0.14 it updates the way
+//! browsers do, so that nobody has to think about it.
 //!
 //! **Finding a new version**
 //!
@@ -70,7 +69,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 // ---- The feed and the key ---------------------------------------------------------------------------------
 
-/// The update manifest of the latest release: `plugins.updater.endpoints` of tauri.conf.json.
+/// The update manifest of the latest release.
 pub const MANIFEST_URL: &str = "https://github.com/shadijhade/glint/releases/latest/download/latest.json";
 
 /// GitHub's latest-release answer, asked when the manifest can't be used (`LATEST_RELEASE_API`).
@@ -79,8 +78,8 @@ pub const LATEST_RELEASE_API: &str = "https://api.github.com/repos/shadijhade/gl
 /// The releases page (`RELEASES`): a version's notes are at `…/tag/v<version>`.
 pub const RELEASES: &str = "https://github.com/shadijhade/glint/releases";
 
-/// The minisign public key the releases are signed with, base64 as Tauri's config held it (`plugins.updater.pubkey`).
-/// The instant search service trusts the same key (crates/shadui-index/update-pubkey.txt); a test compares them.
+/// The minisign public key the releases are signed with, in base64 the way Tauri's updater stores it. The instant
+/// search service trusts the same key (crates/shadui-index/update-pubkey.txt); a test compares them.
 pub const PUBLIC_KEY: &str = "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IENFMzYxRjUwQTI4MTYxQzcKUldUSFlZR2lVQjgyenRlb0tmR1RMMEprZWxKdTNHZVhON0hNU1haSGNUYzdSY0czYkt0dXJLaXgK";
 
 /// How often Glint looks, by the wall clock (time asleep counts).
@@ -213,7 +212,7 @@ impl Ord for Version {
 
 // ---- What the feed says -----------------------------------------------------------------------------------
 
-/// A newer version: what the Update button, Settings → About and the notices speak of (`AvailableUpdate`).
+/// A newer version: what the Update button, Settings → About and the notices speak of.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Available {
     /// "0.10.0", without a leading `v`.
@@ -307,8 +306,8 @@ pub fn notes_text(notes: &str) -> Option<&str> {
     (!notes.is_empty() && !notes.starts_with("http://") && !notes.starts_with("https://")).then_some(notes)
 }
 
-/// GitHub's latest-release answer as an [`Available`] when it is newer than `current` (`findUpdate`'s fallback):
-/// the tag must be plain dotted numbers, and the update has no installer, only the release page.
+/// GitHub's latest-release answer as an [`Available`] when it is newer than `current` (the fallback): the tag must be
+/// plain dotted numbers, and the update has no installer, only the release page.
 fn from_github(text: &str, current: &Version) -> Result<Option<Available>, String> {
     #[derive(Deserialize)]
     struct Latest {
@@ -363,10 +362,9 @@ pub trait Source: Send + Sync + 'static {
     }
 }
 
-/// Looks for a newer version than `current`: the manifest first, then GitHub's latest release. Only the setup
-/// program's copy takes the manifest's installer; the others are sent to the release page or to Scoop. A manifest
-/// that can't be fetched or read falls through to GitHub like the TypeScript's `check()` throwing; a manifest that
-/// says "nothing newer" does not.
+/// Looks for a newer version than `current`: the manifest first, then GitHub's latest release. Only the setup program's
+/// copy takes the manifest's installer; the others are sent to the release page or to Scoop. A manifest that can't be
+/// fetched or read falls through to GitHub; a manifest that says "nothing newer" does not.
 pub async fn find(source: &dyn Source, policy: Policy, current: &Version) -> Result<Option<Available>, String> {
     match source.manifest().await {
         Ok(None) => return Ok(None),
@@ -972,7 +970,7 @@ pub enum Policy {
 }
 
 impl Policy {
-    /// This copy's policy: the Store's first (`storeCopy`), then debug builds, then by how it was installed.
+    /// This copy's policy: the Store's first, then debug builds, then by how it was installed.
     pub fn detect() -> Policy {
         if glint_core::store_copy() {
             Policy::Store
@@ -997,7 +995,7 @@ impl Policy {
     }
 }
 
-/// How the last check went (`UpdaterState.status`).
+/// How the last check went.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Status {
     /// Nothing asked yet, or an update was found (see [`Updater::available`]).
@@ -1014,7 +1012,7 @@ pub enum Status {
     Off,
 }
 
-/// How far installing has got (`UpdaterState.progress`, and what follows the download).
+/// How far installing has got (and what follows the download).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Install {
     /// Not installing.
@@ -1069,13 +1067,13 @@ pub enum Offer {
 /// What the model tells the app. [`show`] words them.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum UpdaterEvent {
-    /// A check nobody asked for found a version it hasn't told about yet, which isn't coming in by itself:
-    /// "Update available" (`firstNotice("update-notice")`).
+    /// A check nobody asked for found a version it hasn't told about yet, which isn't coming in by itself: "Update
+    /// available".
     Found { version: String, offer: Offer },
     /// Downloaded and checked. `waiting`: it came in the background and waits ("Update ready", with Restart now);
     /// otherwise Glint restarts into it right away.
     Ready { version: String, waiting: bool },
-    /// The first start after an update: "Updated to Glint X" with What's new (`greetUpdate`).
+    /// The first start after an update: "Updated to Glint X" with What's new.
     Updated { version: String },
     /// The download the person asked for goes on: `percent` when the size is known.
     Downloading { version: String, percent: Option<u8> },
@@ -1179,7 +1177,8 @@ impl Config {
     }
 }
 
-/// What is remembered between runs (the TypeScript's `last-version` and `update-notice` in localStorage).
+/// What is remembered between runs (versions before 0.10 kept it as `last-version` and `update-notice` in
+/// localStorage).
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 struct Marks {
@@ -1365,9 +1364,9 @@ impl Updater {
         cx.notify();
     }
 
-    /// At start: reads what was remembered, greets a first start after an update (`greetUpdate`), takes back a
-    /// setup program a run before downloaded, hears how an update through Scoop went, brings a Scoop copy beside
-    /// this one along, looks, and keeps looking by the clock.
+    /// At start: reads what was remembered, greets a first start after an update, takes back a setup program a run
+    /// before downloaded, hears how an update through Scoop went, brings a Scoop copy beside this one along, looks, and
+    /// keeps looking by the clock.
     pub fn start(&mut self, cx: &mut Context<Self>) {
         // A secondary window leaves the updating (and the marks file) to the main process.
         if crate::platform::secondary::is_secondary() {
@@ -1379,8 +1378,8 @@ impl Updater {
         let returning = self.config.returning;
         let policy = self.config.policy;
         let (current, key) = (self.current.clone(), self.config.public_key.clone());
-        // The first start after the old app: its `last-version` and `update-notice` carry over, so the update from
-        // it is greeted with the right version and an update notice already seen isn't shown again.
+        // The first start after a version before 0.10: its `last-version` and `update-notice` carry over, so the update
+        // from it is greeted with the right version and an update notice already seen isn't shown again.
         let imported = crate::old_settings::imported().map(|old| Marks {
             last_version: old.last_version.clone(),
             noticed: old.notices.get("update-notice").cloned(),
@@ -1578,8 +1577,8 @@ impl Updater {
         .detach();
     }
 
-    /// Whether `version` is new for the notice, remembering that it was shown (`firstNotice`). Without storage a
-    /// notice can repeat, which beats never showing it.
+    /// Whether `version` is new for the notice, remembering that it was shown. Without storage a notice can repeat,
+    /// which beats never showing it.
     fn first_notice(&mut self, version: &str, cx: &mut Context<Self>) -> bool {
         if self.marks.noticed.as_deref() == Some(version) {
             return false;
@@ -1627,8 +1626,8 @@ impl Updater {
     }
 
     /// Looks for a newer version, also when one is known already (a newer release takes its place). On its own (at
-    /// start and by the clock) it says so once per version; asked from Settings (`manual`), the outcome shows
-    /// there. Nothing happens while checking or installing, or in a copy that never updates (`checkForUpdates`).
+    /// start and by the clock) it says so once per version; asked from Settings (`manual`), the outcome shows there.
+    /// Nothing happens while checking or installing, or in a copy that never updates.
     pub fn check(&mut self, manual: bool, cx: &mut Context<Self>) {
         if crate::platform::secondary::is_secondary() {
             return;
@@ -1722,10 +1721,10 @@ impl Updater {
         }
     }
 
-    /// Install, Restart now, Update: a checked download restarts into it now (after the questions before
-    /// quitting); one coming in the background restarts once it's in, with its progress showing; otherwise the
-    /// setup program downloads with progress and then restarts. A Scoop copy hands over to Scoop, and a copy that
-    /// can't install it opens the release page (`installUpdate`).
+    /// Install, Restart now, Update: a checked download restarts into it now (after the questions before quitting); one
+    /// coming in the background restarts once it's in, with its progress showing; otherwise the setup program downloads
+    /// with progress and then restarts. A Scoop copy hands over to Scoop, and a copy that can't install it opens the
+    /// release page.
     pub fn install(&mut self, cx: &mut Context<Self>) {
         let Some(available) = self.available.clone() else {
             return;

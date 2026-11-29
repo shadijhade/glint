@@ -1,14 +1,11 @@
-//! The bars over a pane's list that say what it shows: the search bar while a search's results
-//! are shown, and the bar for a folder listed from instant search's index because Windows keeps it closed.
-//! Ported from the two bars of `Explorer.tsx` (the `find &&` block and `ClosedBar`).
+//! The bars over a pane's list that say what it shows: the search bar while a search's results are shown, and the bar
+//! for a folder listed from instant search's index because Windows keeps it closed.
 //!
-//! | TypeScript                                            | Here                                                    |
-//! |-------------------------------------------------------|---------------------------------------------------------|
-//! | which bar a pane shows, and what is in it              | [`bar_of`] -> [`Bar`] (plain data, tested without a window) |
-//! | `scopeName`, the words of the search bar               | [`SearchInfo::scope_name`], [`search_words`]            |
-//! | `searchSaved`, `toggleSavedSearch`                     | [`SearchInfo::saved`], `persistence::AppState::toggle_saved_search` |
-//! | `stopFind`, `clearFind`, `runFind(.., { unlimited })`   | [`Explorer::stop_find`], [`Explorer::clear_find_in`], [`Explorer::run_find_in`] |
-//! | `ClosedBar`, `getAccess`                               | [`Bar::Closed`], [`Explorer::get_access`]               |
+//! - [`bar_of`] -> [`Bar`]: which bar a pane shows, and what is in it (plain data, tested without a window).
+//! - [`SearchInfo::scope_name`], [`search_words`]: the words of the search bar.
+//! - [`SearchInfo::saved`], `persistence::AppState::toggle_saved_search`: whether the search is saved, and saving it.
+//! - [`Explorer::stop_find`], [`Explorer::clear_find_in`], [`Explorer::run_find_in`]: Stop, Close and Show all.
+//! - [`Bar::Closed`], [`Explorer::get_access`]: the closed bar and Get access.
 //!
 //! # The two bars
 //!
@@ -16,19 +13,19 @@
 //!   in <folder> and its subfolders" ("Close matches" when nothing matched as typed, with a tooltip saying so; "in
 //!   all drives" for This PC); "Stopped at N" with **Show all** when the result limit was hit; then at the end
 //!   **Save** (**Saved** once it is in the sidebar), **Stop** while it runs, and **Close**.
-//! - **The closed bar** (`listing.fromIndex && !find`): "Windows keeps this folder closed to you: shown read-only
-//!   from instant search." (“to itself” when Windows refused even administrators), with **Get access** where that
-//!   can help (not for a folder on another computer, nor one Windows refused).
+//! - **The closed bar** (the listing is from the index, and no search shows): "Windows keeps this folder closed to you:
+//!   shown read-only from instant search." (“to itself” when Windows refused even administrators), with **Get access**
+//!   where that can help (not for a folder on another computer, nor one Windows refused).
 //!
 //! # How it is wired
 //!
 //! One [`PaneBars`] per pane, drawn above the compare bar (the workspace already does). It draws nothing when its
 //! pane has nothing to say, and emits no events: it acts on the explorer and the saved state itself.
 //!
-//! # Differences from the TypeScript
+//! # Details
 //!
 //! - Stop's square isn't filled (`fill-current`): the embedded Lucide icon is an outline.
-//! - "Stopped at" is drawn in amber 700/400 where the TypeScript used amber 800/400 (the palette has no 800).
+//! - "Stopped at" is drawn in amber 700/400 (the palette has no 800).
 //! - The spinner and the bars have accessible names ("Searching", "Search results", "Closed folder").
 
 #[cfg(test)]
@@ -85,7 +82,7 @@ impl SearchInfo {
         }
     }
 
-    /// What the folder is called in the bar: its name, or "all drives" for This PC (`scopeName`).
+    /// What the folder is called in the bar: its name, or "all drives" for This PC.
     pub fn scope_name(&self) -> String {
         if self.scope == THIS_PC {
             t!("all drives").to_string()
@@ -117,8 +114,8 @@ pub enum Bar {
     Closed(ClosedInfo),
 }
 
-/// Which bar `tab` shows, given the saved searches and Settings' result limit. A search wins: the closed bar is
-/// for the folder itself (`listing?.fromIndex && !find`).
+/// Which bar `tab` shows, given the saved searches and Settings' result limit. A search wins: the closed bar is for the
+/// folder itself.
 pub fn bar_of_tab(tab: &Tab, saved: &[SavedSearch], max_results: Option<u64>) -> Bar {
     if let Some(find) = &tab.find {
         let folder = find.scope.to_lowercase();
@@ -139,7 +136,7 @@ pub fn bar_of_tab(tab: &Tab, saved: &[SavedSearch], max_results: Option<u64>) ->
         });
     }
     if tab.listing.as_ref().is_some_and(|l| l.from_index) {
-        // `canGet = !!info && !info.remote && !info.refused`
+        // Get access is offered where it can help: not for a folder on another computer, nor one Windows refused.
         let info = tab.no_access();
         return Bar::Closed(ClosedInfo {
             tab: tab.id,

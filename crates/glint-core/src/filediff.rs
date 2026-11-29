@@ -77,7 +77,7 @@ fn text_of(bytes: &[u8]) -> Option<String> {
     (!bytes[..bytes.len().min(8192)].contains(&0)).then(|| String::from_utf8_lossy(bytes).replace("\r\n", "\n"))
 }
 
-/// The UTF-16 offset of byte `at` in `line` (Difftastic counts bytes; the page, UTF-16 units).
+/// The UTF-16 offset of byte `at` in `line`: Difftastic counts bytes, and the spans are in UTF-16 units.
 fn utf16_at(line: &str, at: usize) -> u32 {
     let at = (0..=at.min(line.len()))
         .rev()
@@ -514,7 +514,7 @@ fn compare_text(
     Ok(compare)
 }
 
-/// Two text files side by side; `binary` or `tooBig` when they're to be compared by their bytes.
+/// Two text files side by side; `binary` or `too_big` when they're to be compared by their bytes.
 pub async fn compare_text_files(
     left: String,
     right: String,

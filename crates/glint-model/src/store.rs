@@ -1,19 +1,15 @@
-//! Ported from src/lib/store.ts.
-//!
 //! Glint's settings and saved state: their types, defaults, JSON shape and the pure update rules.
 //!
-//! The old app kept all of this in one zustand store, written to WebView2's localStorage under the key
-//! [`STORAGE_KEY`]. The store itself (subscriptions, the delayed write, window listeners, toasts) is not
-//! ported: the UI layer owns the live state. What is kept is everything that decides what ends up on disk
-//! or is read back from it, so settings can be imported from the old app:
+//! Versions before 0.10 kept all of this in the web view's localStorage under the key [`STORAGE_KEY`], as one saved
+//! store. The UI layer owns the live state; here is everything that decides what ends up on disk or is read back from
+//! it, so the settings those versions saved can still be read:
 //!
 //! - the types, with the same field names (`camelCase`) and values;
-//! - the defaults ([`Settings::default`] equals `DEFAULT_SETTINGS`, [`AppState::default`] the store's
-//!   initial state);
-//! - the persisted shape: zustand's `{"state": {...}, "version": 0}` wrapper, every data field of the state
-//!   (functions are dropped by `JSON.stringify`), and the merge that gives fields missing from an older
-//!   file their defaults ([`load_persisted`], [`persisted_json`]);
-//! - the store's update rules as pure functions on [`AppState`].
+//! - the defaults ([`Settings::default`] and [`AppState::default`]), the same as theirs;
+//! - the persisted shape: the `{"state": {...}, "version": 0}` wrapper those versions wrote, every data field of the
+//!   state, and the merge that gives fields missing from an older file their defaults ([`load_persisted`],
+//!   [`persisted_json`]);
+//! - the update rules as pure functions on [`AppState`].
 //!
 //! Loading is tolerant: a file from an older or a newer Glint always loads. A value this version does not
 //! understand (an unknown enum value, a field of the wrong type) costs only that field, which gets its
@@ -26,10 +22,10 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use std::collections::BTreeMap;
 use std::marker::PhantomData;
 
-/// The localStorage key the old app saved its state under.
+/// The localStorage key versions before 0.10 saved their state under.
 pub const STORAGE_KEY: &str = "shadui-ripgrep-storage";
 
-/// zustand's `persist` version: the store never set one, so it is 0, and it has no `migrate`.
+/// The saved wrapper's version: always 0, and a file of another version is not read.
 pub const PERSIST_VERSION: i64 = 0;
 
 /// The most folders whose own views are kept.
@@ -45,9 +41,8 @@ use crate::groups::GroupBy;
 use crate::marks::{Label, default_labels};
 use crate::rank::{Visit, frecency};
 
-/// A map from text to values that keeps the order keys were first added in, as a JS object does (for the
-/// keys this state uses). The order shows in the saved JSON and decides which entries are forgotten first
-/// among equals, so a `HashMap` or a sorted map would not do.
+/// A map from text to values that keeps the order keys were first added in. The order shows in the saved JSON and
+/// decides which entries are forgotten first among equals, so a `HashMap` or a sorted map would not do.
 #[derive(Debug, Clone, PartialEq)]
 pub struct OrderedMap<V> {
     entries: Vec<(String, V)>,
@@ -351,7 +346,7 @@ pub struct ColumnWidths {
     pub comment: Option<f64>,
 }
 
-/// Glint's settings. Fields are in the order `DEFAULT_SETTINGS` lists them, which is the order they are saved.
+/// Glint's settings. The fields are in the order they are saved in.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Settings {
@@ -815,7 +810,7 @@ pub struct SavedSearch {
     pub folder: String,
 }
 
-/// Everything the app keeps between runs: the store's data fields, in the order the store declares them.
+/// Everything the app keeps between runs. The fields are in the order they are saved in.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AppState {
@@ -842,14 +837,13 @@ pub struct AppState {
     pub visits: OrderedMap<Visit>,
     /// Each folder's own view, by its path in lower case.
     pub folder_views: OrderedMap<FolderView>,
-    /// The tags used lately, most recent first (the old app's `glint-recent-tags` in localStorage, which was not
-    /// in the store; kept here so they outlive the session). Not written while empty, so a state without any
-    /// saves exactly as the old app's did.
+    /// The tags used lately, most recent first (versions before 0.10 kept them apart, as `glint-recent-tags` in
+    /// localStorage). Not written while empty, so a state without any saves exactly as those versions saved it.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub recent_tags: Vec<String>,
-    /// The notices already shown, by key and the value they were shown for (`firstNotice`'s localStorage keys:
-    /// `offer-instant-search`, `service-update-notice`, `update-notice`, `quick-shortcut-taken`). Not written while
-    /// empty.
+    /// The notices already shown, by key and the value they were shown for (the keys versions before 0.10 kept in
+    /// localStorage: `offer-instant-search`, `service-update-notice`, `update-notice`, `quick-shortcut-taken`). Not
+    /// written while empty.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub notices: BTreeMap<String, String>,
     /// What the person did before: the actions chosen for each kind of thing and where each kind of file went.
@@ -1087,14 +1081,14 @@ lenient_deserialize!(AppState {
     "habits" => habits,
 });
 
-/// zustand's saved wrapper around the state.
+/// The saved wrapper around the state.
 #[derive(Serialize)]
 struct PersistedOut<'a> {
     state: &'a AppState,
     version: i64,
 }
 
-/// The wrapper read back. A missing `version` is not 0, so the file is not taken (as zustand does).
+/// The wrapper read back. A missing `version` is not 0, so the file is not taken.
 #[derive(Deserialize)]
 struct PersistedIn {
     #[serde(default)]
@@ -1103,7 +1097,7 @@ struct PersistedIn {
     version: Option<i64>,
 }
 
-/// The text the old app saved for `state`: `{"state":{...},"version":0}`.
+/// The text versions before 0.10 saved for `state`: `{"state":{...},"version":0}`.
 pub fn persisted_json(state: &AppState) -> Result<String, serde_json::Error> {
     serde_json::to_string(&PersistedOut {
         state,
@@ -1111,9 +1105,8 @@ pub fn persisted_json(state: &AppState) -> Result<String, serde_json::Error> {
     })
 }
 
-/// The state kept in `text` (a saved file of the old app), with defaults for what the file lacks. Text
-/// that isn't a saved state, or one of another version (zustand would refuse it, having no `migrate`),
-/// gives the defaults.
+/// The state kept in `text` (what a version before 0.10 saved), with defaults for what it lacks. Text that isn't a
+/// saved state, or one of another version, gives the defaults.
 pub fn load_persisted(text: &str) -> AppState {
     parse_persisted(text).unwrap_or_default()
 }
@@ -1142,7 +1135,7 @@ pub fn parse_persisted(text: &str) -> Option<AppState> {
 
 impl AppState {
     /// Whether `value` (a version, say) is new for the notice `key`, and remembers it: a notice shown once per
-    /// value (`firstNotice` in utils.ts). `"offer-instant-search"` with `"1"` is once ever.
+    /// value. `"offer-instant-search"` with `"1"` is once ever.
     pub fn first_notice(&mut self, key: &str, value: &str) -> bool {
         if self.notices.get(key).is_some_and(|seen| seen == value) {
             return false;
@@ -1354,7 +1347,7 @@ impl AppState {
         let len = self.folder_views.len();
         if len > MAX_FOLDER_VIEWS {
             let mut keys: Vec<(String, i64)> = self.folder_views.iter().map(|(k, v)| (k.to_string(), v.at)).collect();
-            keys.sort_by_key(|(_, at)| *at); // stable, like JS's sort
+            keys.sort_by_key(|(_, at)| *at); // a stable sort
             for (old, _) in keys.into_iter().take(len - MAX_FOLDER_VIEWS) {
                 self.folder_views.remove(&old);
             }
@@ -1380,11 +1373,6 @@ impl AppState {
         }
     }
 }
-
-// NOTE(port): not ported, on purpose: `useStore` (the live store: the UI layer owns the state), `setSettings`
-// (a patch of 50 fields; the UI assigns the fields it changes), `setQuery`/`setPath`/`setMode`/
-// `setLastFolder`/`setSession` (plain assignments to public fields), `SECONDARY_WINDOW`, `saveNow` and the
-// delayed write (browser timers and localStorage), and `clearWithUndo` (a toast with Undo).
 
 #[cfg(test)]
 mod tests {
@@ -1429,7 +1417,7 @@ mod tests {
         r#""package-lock.json","yarn.lock","pnpm-lock.yaml"]"#
     );
 
-    /// What `JSON.stringify` of the old store's initial state gives, written out from store.ts.
+    /// The initial state as versions before 0.10 saved it, written out by hand.
     fn expected_default_json() -> String {
         let settings = format!(
             concat!(

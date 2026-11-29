@@ -1,5 +1,4 @@
-//! Selection in the active tab. Ported from explorer.ts: `selectOnly`, `toggleSelected`, `selectRange`,
-//! `selectAll`, `invertSelection`.
+//! Selection in the active tab.
 //!
 //! The `rows` arguments are the rows the list shows (`Tab::rows`, after sorting, filtering and grouping), so
 //! a Shift-click selects what is between two clicks on screen. A view passes `tab.rows.clone()` (cheap).
@@ -35,7 +34,7 @@ impl Explorer {
         cx.notify();
     }
 
-    /// Selects just this item (or nothing), and puts the focus and the anchor on it (`selectOnly`).
+    /// Selects just this item (or nothing), and puts the focus and the anchor on it.
     pub fn select_only(&mut self, path: Option<&str>, cx: &mut Context<Self>) {
         let id = self.active_tab_id();
         let selection = Selection {
@@ -46,8 +45,8 @@ impl Explorer {
         self.apply_selection(id, selection, cx);
     }
 
-    /// Ctrl-click: adds the item to the selection, or takes it out; the focus and the anchor go to it
-    /// (`toggleSelected`).
+    /// Ctrl-click: adds the item to the selection, or takes it out; the focus and the anchor go to
+    /// it.
     pub fn toggle_selected(&mut self, path: &str, cx: &mut Context<Self>) {
         let id = self.active_tab_id();
         let Some(tab) = self.tabs.get(&id) else {
@@ -66,7 +65,7 @@ impl Explorer {
     }
 
     /// Shift-selection from the anchor to row `to`; with `add` (Ctrl+Shift) it extends the selection instead
-    /// of replacing it (`selectRange`). Does nothing if there is no such row.
+    /// of replacing it. Does nothing if there is no such row.
     pub fn select_range(&mut self, rows: &Rows, to: usize, add: bool, cx: &mut Context<Self>) {
         let id = self.active_tab_id();
         let Some(tab) = self.tabs.get(&id) else {
@@ -98,7 +97,7 @@ impl Explorer {
         self.apply_selection(id, selection, cx);
     }
 
-    /// Ctrl+A: every row (`selectAll`). The focus and anchor stay where they were.
+    /// Ctrl+A: every row. The focus and anchor stay where they were.
     pub fn select_all(&mut self, rows: &Rows, cx: &mut Context<Self>) {
         let id = self.active_tab_id();
         let Some(tab) = self.tabs.get(&id) else {
@@ -112,7 +111,7 @@ impl Explorer {
         self.apply_selection(id, selection, cx);
     }
 
-    /// What isn't selected, and only that, of `rows` (File Explorer's Invert selection) (`invertSelection`).
+    /// What isn't selected, and only that, of `rows` (File Explorer's Invert selection).
     pub fn invert_selection(&mut self, rows: &Rows, cx: &mut Context<Self>) {
         let id = self.active_tab_id();
         let Some(tab) = self.tabs.get(&id) else {

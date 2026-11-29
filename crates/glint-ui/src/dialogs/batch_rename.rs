@@ -1,34 +1,28 @@
-//! Renaming several items at once. Ported from src/components/explorer/BatchRenameDialog.tsx, with
-//! glint-core's `batch_rename.rs` doing the renaming.
+//! Renaming several items at once. glint-core's `batch_rename.rs` does the renaming.
 //!
-//! What the TypeScript had, and where it is here:
+//! - [`BatchRename`], a model entity made by [`open`]: the items and their new names.
+//! - [`Rules`], held by the model: what the person has set.
+//! - [`simulate`], pure; the model keeps its latest answer.
+//! - [`split_stem_ext`], [`transform_case`], [`validate_target_name`]: the helpers.
+//! - [`Source::details`], asked once when the pattern wants a detail.
+//! - [`Source::rename`] (core's two-phase, all-or-nothing renamer).
+//! - [`BatchRenameDialog`], opened with [`open`].
+//! - [`renamed`]: a notification with an Undo button (Ctrl+Z too).
+//! - [`LastBatch`], a global the dialog's header button ("Undo last batch") reads.
 //!
-//! | TypeScript                              | Here                                                              |
-//! |-----------------------------------------|-------------------------------------------------------------------|
-//! | `useBatchRenameStore` (items, names)    | [`BatchRename`], a model entity made by [`open`]                  |
-//! | the dialog's `useState` rules           | [`Rules`], held by the model                                      |
-//! | `simulation` (`useMemo`)                | [`simulate`], pure; the model keeps its latest answer             |
-//! | `splitStemExt`, `transformCase`, ...    | [`split_stem_ext`], [`transform_case`], [`validate_target_name`]  |
-//! | `mediaDetailsMany`                      | [`Source::details`], asked once when the pattern wants a detail   |
-//! | `batchRename`                           | [`Source::rename`] (core's two-phase, all-or-nothing renamer)     |
-//! | `BatchRenameDialog`                     | [`BatchRenameDialog`], opened with [`open`]                       |
-//! | the "Renamed..." toast and its Undo     | [`renamed`] (a notification with an Undo button; Ctrl+Z too)     |
-//! | `lastUndo` and "Undo last batch"        | [`LastBatch`], a global the dialog's header button reads          |
+//! **The preview is computed here, not by core.** [`simulate`] works out every new name, and core is asked only to
+//! apply the pairs; core's `batch_rename` re-checks them (a name Windows refuses, two items landing on one name,
+//! something already there) and renames all of them or none. The pairs [`simulate`] produces are what
+//! [`Source::rename`] gets.
 //!
-//! **The preview is computed here, not by core.** The TypeScript worked out every new name in the page and
-//! asked core only to apply the pairs; core's `batch_rename` re-checks them (a name Windows refuses, two items
-//! landing on one name, something already there) and renames all of them or none. So [`simulate`] is a port of
-//! the page's `simulation`, and the pairs it produces are what [`Source::rename`] gets.
-//!
-//! **Differences from the TypeScript, on purpose:**
-//! - Find and replace uses the regex crate (through `glint_model::text`), not JS's engine: the same syntax
-//!   for ordinary patterns and `$1`, `$&`, `$<name>` in the replacement, but lookaround and back-references
-//!   are refused (the error is shown, nothing is renamed), and `\d`, `\w`, `\b` are Unicode-aware.
-//! - Start # and Step are whole numbers (`Number("2.5")` was 2.5 there; here it is 2).
-//! - Ctrl+Z takes a batch back too, as the TypeScript's `rememberUndo` did: [`renamed`] keeps an
-//!   `UndoAction::RenameBatch` (the pairs of `undo_ops`) as the step "rename of 3 items", the notification's
-//!   Undo button and the dialog's "Undo last batch" run that same step, and the explorer runs it through core's
-//!   all-or-nothing renamer, says how it went and reads the folders again.
+//! **Details:**
+//! - Find and replace uses the regex crate (through `glint_model::text`): the usual syntax for patterns and `$1`, `$&`,
+//!   `$<name>` in the replacement, but lookaround and back-references are refused (the error is shown, nothing is
+//!   renamed), and `\d`, `\w`, `\b` are Unicode-aware.
+//! - Start # and Step are whole numbers ("2.5" is 2).
+//! - Ctrl+Z takes a batch back too: [`renamed`] keeps an `UndoAction::RenameBatch` (the pairs of `undo_ops`) as the
+//!   step "rename of 3 items", the notification's Undo button and the dialog's "Undo last batch" run that same step,
+//!   and the explorer runs it through core's all-or-nothing renamer, says how it went and reads the folders again.
 
 use crate::explorer::{BatchPair, UndoAction, UndoId, try_explorer};
 use crate::kit::prelude::*;
@@ -67,7 +61,7 @@ pub enum CaseMode {
 }
 
 impl CaseMode {
-    /// Every mode, in the order the TypeScript's list had them.
+    /// Every mode, in the order the list has them.
     pub const ALL: [CaseMode; 6] = [
         CaseMode::None,
         CaseMode::Lower,
@@ -77,7 +71,7 @@ impl CaseMode {
         CaseMode::Kebab,
     ];
 
-    /// The option's label as the TypeScript's `<select>` showed it.
+    /// The option's label.
     fn label(self) -> SharedString {
         match self {
             CaseMode::None => t!("Same case"),
@@ -90,7 +84,7 @@ impl CaseMode {
     }
 }
 
-/// Everything the person has set in the dialog (the TypeScript's `useState`s).
+/// Everything the person has set in the dialog.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Rules {
     /// Step 1: text (or a pattern) to find in each name's stem, and what replaces it.
@@ -235,8 +229,7 @@ fn token_help(token: &str) -> SharedString {
 
 // ---- Working out the new names --------------------------------------------------------------------------
 
-/// Why a new name can't be used (`validateTargetName` and the two collisions). The words are the
-/// TypeScript's.
+/// Why a new name can't be used: the name itself, or one of the two collisions.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Conflict {
     /// `Name cannot be empty`
@@ -303,8 +296,8 @@ impl Simulation {
     }
 }
 
-/// A file's name split into the part the rules work on and its extension (`splitStemExt`): folders have no
-/// extension, and a dot at the very start (".gitignore") starts the name rather than an extension.
+/// A file's name split into the part the rules work on and its extension: folders have no extension, and a dot at the
+/// very start (".gitignore") starts the name rather than an extension.
 pub fn split_stem_ext(name: &str, dir: bool) -> (&str, &str) {
     match glint_model::paths::extension_start(name, dir) {
         Some(dot) => (&name[..dot], &name[dot + 1..]),
@@ -331,7 +324,7 @@ fn words(text: &str) -> Vec<String> {
         .collect()
 }
 
-/// `text` in the chosen case (`transformCase`).
+/// `text` in the chosen case.
 pub fn transform_case(text: &str, mode: CaseMode) -> String {
     if mode == CaseMode::None || text.is_empty() {
         return text.to_string();
@@ -398,7 +391,7 @@ fn local_date(ms: i64) -> Option<(i64, u32, u32)> {
     Some((i64::from(local.wYear), u32::from(local.wMonth), u32::from(local.wDay)))
 }
 
-/// `YYYY-MM-DD` of a moment in local time (`formatIsoDate`); 0 ("unknown") is 1970-01-01.
+/// `YYYY-MM-DD` of a moment in local time; 0 ("unknown") is 1970-01-01.
 pub fn iso_date(ms: i64) -> String {
     if ms == 0 {
         return "1970-01-01".to_string();
@@ -424,7 +417,7 @@ fn is_invalid_name_char(c: char) -> bool {
     matches!(c, '<' | '>' | ':' | '"' | '/' | '\\' | '|' | '?' | '*') || u32::from(c) < 0x20
 }
 
-/// Why `name` can't be a Windows file name, if it can't (`validateTargetName`).
+/// Why `name` can't be a Windows file name, if it can't.
 pub fn validate_target_name(name: &str) -> Option<Conflict> {
     if name.is_empty() || name == "." || name == ".." {
         return Some(Conflict::Empty);
@@ -472,10 +465,10 @@ fn regex_message(error: &str) -> String {
 
 /// Step 1 on every stem: the find text (or pattern) replaced by the replacement.
 ///
-/// Ignoring case is `(?i)` in front of the pattern, because the search code's own smart case (a capital
-/// means exact) isn't the TypeScript's "gi". Plain text is escaped and its replacement's `$` doubled, so a
-/// `$` in a name (price$&tax.txt) stays a `$`. The stems go through one compile of the pattern, one per
-/// line, which is how `replace_text` reads a text without a newline in its query.
+/// Ignoring case is `(?i)` in front of the pattern, because the search code's own smart case (a capital means exact) is
+/// not the same thing. Plain text is escaped and its replacement's `$` doubled, so a `$` in a name (price$&tax.txt)
+/// stays a `$`. The stems go through one compile of the pattern, one per line, which is how `replace_text` reads a text
+/// without a newline in its query.
 fn find_and_replace(stems: &[&str], rules: &Rules) -> Result<Vec<String>, String> {
     if rules.find.is_empty() {
         return Ok(stems.iter().map(|s| s.to_string()).collect());
@@ -541,9 +534,8 @@ pub fn simulate(
             .and_then(|m| m.get(&item.path))
             .map_or(("", ""), |(label, tags)| (label.as_str(), tags.as_str()));
 
-        // The tokens one after the other, as the TypeScript's chain of `replace`s did: a token that a
-        // stem or an earlier token brought in is replaced too. NOTE(port): a stem with "{n}" in it gets
-        // numbered; the TypeScript did, so this does.
+        // The tokens one after the other: a token that a stem or an earlier token brought in is replaced too, so a stem
+        // with "{n}" in it gets numbered.
         let taken = details
             .and_then(|d| d.taken)
             .filter(|&ms| ms != 0.0)
@@ -665,7 +657,7 @@ pub fn core_source() -> Source {
 pub struct Applied {
     pub renamed: usize,
     pub elapsed_ms: f64,
-    /// The pairs that put every name back (`undoOps`).
+    /// The pairs that put every name back.
     pub undo_ops: Vec<RenamePair>,
     /// The folders the items were in, to read again.
     pub folders: Vec<String>,
@@ -710,8 +702,8 @@ impl Applied {
     }
 }
 
-/// The last batch, while Undo can still take it back: the dialog's "Undo last batch" (`lastUndo`). It has its
-/// `step` set; the button is only drawn while the explorer still holds that step (Ctrl+Z may have used it).
+/// The last batch, while Undo can still take it back: the dialog's "Undo last batch". It has its `step` set; the button
+/// is only drawn while the explorer still holds that step (Ctrl+Z may have used it).
 #[derive(Default)]
 pub struct LastBatch(pub Option<Applied>);
 
@@ -1044,8 +1036,7 @@ impl BatchRename {
         cx.notify();
     }
 
-    /// "Reset": every rule back to its start (`resetRules`). The regex and match case switches stay, as they
-    /// did.
+    /// "Reset": every rule back to its start. The regex and match case switches stay, as they did.
     pub fn reset_rules(&mut self, cx: &mut Context<Self>) {
         let (use_regex, case_sensitive) = (self.rules.use_regex, self.rules.case_sensitive);
         self.update_rules(
@@ -1061,7 +1052,7 @@ impl BatchRename {
     }
 
     /// Reads the items' details on core's runtime, once. A failure leaves the map empty, so the preview
-    /// falls back to the items' dates and empty text, as the TypeScript's did.
+    /// falls back to the items' dates and empty text.
     fn read_details(&mut self, cx: &mut Context<Self>) {
         self.details = Details::Reading;
         let paths: Vec<String> = self.items.iter().map(|i| i.path.clone()).collect();
@@ -1191,10 +1182,10 @@ pub fn gather(paths: &[String], cx: &App) -> (Vec<Item>, HashSet<String>) {
 
 // ---- Telling the person ---------------------------------------------------------------------------------
 
-/// The notification that offers Undo (the TypeScript's success toast with an action).
+/// The notification that offers Undo.
 struct RenamedToast;
 
-/// How long the Undo offer stays, as the web app's toasts.
+/// How long the Undo offer stays.
 const UNDO_FOR: Duration = Duration::from_secs(8);
 
 /// Reads the folders of a batch again, so the list shows the new names.
@@ -1208,9 +1199,9 @@ fn reload_folders(folders: &[String], cx: &mut App) {
     }
 }
 
-/// Keeps how to take the batch back, so Ctrl+Z does (`rememberUndo(`rename of ${what}`, ...)`): the explorer's
-/// step holds the pairs that put every name back, and runs them through core's all-or-nothing renamer. `None`
-/// when the batch changed nothing (no way back) or there is no explorer.
+/// Keeps how to take the batch back, so Ctrl+Z does: the explorer's step holds the pairs that put every name back, and
+/// runs them through core's all-or-nothing renamer. `None` when the batch changed nothing (no way back) or there is no
+/// explorer.
 fn remember(applied: &Applied, cx: &mut App) -> Option<UndoId> {
     if applied.undo_ops.is_empty() {
         return None;
@@ -1258,8 +1249,8 @@ pub fn renamed(mut applied: Applied, window: &mut Window, cx: &mut App) {
     }
 }
 
-/// Puts the names of a batch back (`undo`), as Ctrl+Z would: the explorer runs the step, says how it went and
-/// reads the folders again. The batch is used up whatever comes of it, as the TypeScript's `finally` did.
+/// Puts the names of a batch back, as Ctrl+Z would: the explorer runs the step, says how it went and reads the folders
+/// again. The batch is used up whatever comes of it.
 pub fn undo_batch(step: UndoId, cx: &mut App) {
     cx.set_global(LastBatch(None));
     if let Some(explorer) = try_explorer(cx) {
@@ -1330,7 +1321,7 @@ impl BatchRenameDialog {
         });
 
         let mut subscriptions = vec![cx.observe(&model, |_, _, cx| cx.notify())];
-        // Each box feeds its rule; Enter in any of them renames, as the TypeScript's form did.
+        // Each box feeds its rule; Enter in any of them renames.
         for (input, apply) in [
             (&find, (|rules, text| rules.find = text) as fn(&mut Rules, String)),
             (&replace, |rules, text| rules.replace = text),
@@ -2149,8 +2140,7 @@ impl Render for BatchRenameDialog {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = theme::tokens(cx).clone();
         let mono = theme::mono_font(cx);
-        // The TypeScript's dialog was at most 88vh tall, with the list filling what the rules left: here the
-        // list is as tall as 88% of the window allows after the rest of the dialog, between 4 and 18 rows.
+        // The list is as tall as 88% of the window allows after the rest of the dialog, between 4 and 18 rows.
         let rem = window.rem_size();
         let list_height = (window.viewport_size().height * LIST_OF_WINDOW - rem * OTHER_REMS)
             .clamp(ROW_REMS * 4. * rem, ROW_REMS * 18. * rem);
@@ -2525,7 +2515,7 @@ mod tests {
             names(&run(&items, &r)),
             ["008-08-8.txt", "010-10-10.txt", "012-12-12.txt"]
         );
-        // padStart keeps a sign where it is, like JS: "-5" padded to 3 is "0-5".
+        // The padding keeps a sign where it is: "-5" padded to 3 is "0-5".
         assert_eq!(pad_start(-5, 3), "0-5");
         assert_eq!(pad_start(1234, 3), "1234");
         let r = Rules {
@@ -2559,7 +2549,7 @@ mod tests {
         one.modified = 0;
         let sim = run(&[one], &rules("{parent}-{date}"));
         assert_eq!(names(&sim), ["Trip-1970-01-01.jpg"]);
-        // A drive's root is "C:" (`baseName(parentPath(..))`), which Windows refuses in a name.
+        // A drive's root is "C:", which Windows refuses in a name.
         let sim = run(&[item("C:", "a.jpg")], &rules("{parent}"));
         assert_eq!(sim.rows[0].new_name, "C:.jpg");
         assert_eq!(sim.rows[0].conflict, Some(Conflict::InvalidCharacters));
@@ -3295,7 +3285,7 @@ mod tests {
             ]
         );
         settle(&mut visual, "the dialog closing", |cx| !is_open(cx));
-        // The batch is kept for "Undo last batch", and for Ctrl+Z under the TypeScript's label.
+        // The batch is kept for "Undo last batch", and for Ctrl+Z.
         let kept = visual.update(|_, cx| cx.global::<LastBatch>().0.as_ref().map(|a| (a.renamed, a.step)));
         let step = kept.and_then(|(_, step)| step).expect("the batch has a step");
         assert_eq!(kept.map(|(renamed, _)| renamed), Some(2));

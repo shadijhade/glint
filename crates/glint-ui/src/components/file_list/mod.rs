@@ -1,5 +1,4 @@
-//! The details view: columns, sorting, groups, selection, keyboard, type-ahead (FileList.tsx, VirtualList.tsx,
-//! ResizeHandle.tsx, and the list's keys and presses in Explorer.tsx).
+//! The details view: columns, sorting, groups, selection, keyboard, type-ahead.
 //!
 //! # What this is
 //!
@@ -13,14 +12,14 @@
 //!
 //! - **Virtualised with `uniform_list`**, not the kit's `DataTable`. A row here is not a table row: it has
 //!   group headers between rows, a rename box in the name cell, columns that come and go with the list's width
-//!   (index.css's container queries), a size bar, and the explorer's own selection and focus rather than a
+//!   (see `layout.rs`), a size bar, and the explorer's own selection and focus rather than a
 //!   table's. `uniform_list` draws only the lines on screen, measures one, and scrolls a million lines as
 //!   cheaply as ten, with the kit's scroll bar on its handle. Everything that could be computed once per set of
 //!   rows (the biggest size, the focused row's position) is computed when the rows change.
-//! - **Accessibility** as the web's: a `ListBox` named "Files" (or "Search results", or "Recycle Bin") whose
-//!   `ListBoxOption` rows have the file's name, its kind, size and date as description, their selected state,
-//!   their place in the set, and the focused one reports itself as the active descendant. The header's
-//!   buttons sort and are named; each column edge is a separator named "<column> column width".
+//! - **Accessibility**: a `ListBox` named "Files" (or "Search results", or "Recycle Bin") whose `ListBoxOption` rows
+//!   have the file's name, its kind, size and date as description, their selected state, their place in the set, and
+//!   the focused one reports itself as the active descendant. The header's buttons sort and are named; each column edge
+//!   is a separator named "<column> column width".
 //! - **Right to left**: rows, header and cells are `row_start()`; widths and edges use start and end.
 //!
 //! # Events
@@ -87,9 +86,9 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 use typeahead::TypeAhead;
 
-/// How long the arrow keys rest on a folder before it is read ahead (the web app waited 120 ms). Its row says what
-/// is in it as soon as it has been read, so the wait is what is felt: long enough that holding an arrow key down
-/// reads nothing on the way, and no longer.
+/// How long the arrow keys rest on a folder before it is read ahead. Its row says what is in it as soon as it has been
+/// read, so the wait is what is felt: long enough that holding an arrow key down reads nothing on the way, and no
+/// longer.
 const PREFETCH_AFTER: Duration = Duration::from_millis(80);
 /// More files than this asked to open at once need the person's say-so (`files.length > 10`).
 const OPEN_MANY_ASKS_ABOVE: usize = 10;
@@ -104,18 +103,17 @@ const SPOT_ROWS_WIDE: f32 = 9.;
 /// What the list tells the workspace. Each is something another part of the app does.
 #[derive(Clone, Debug, PartialEq)]
 pub enum FileListEvent {
-    /// Enter (or leaving the box) on the rename box: rename `path` to `name`. The explorer's rename part
-    /// validates it, renames, clears `Tab::renaming` and selects the result (`renameEntry`). The list keeps
-    /// showing the box until `Tab::renaming` is cleared.
+    /// Enter (or leaving the box) on the rename box: rename `path` to `name`. The explorer's rename part validates it,
+    /// renames, clears `Tab::renaming` and selects the result. The list keeps showing the box until `Tab::renaming` is
+    /// cleared.
     CommitRename { path: String, name: String },
-    /// Escape in the rename box: clear `Tab::renaming` (`updateTab({ renaming: null })`).
+    /// Escape in the rename box: clear `Tab::renaming`.
     CancelRename,
-    /// A right-click, or the menu key (Shift+F10). `target` is the item pressed (already selected, as the web
-    /// did), or None on the empty part of the list (selection already cleared) and for the keyboard on a folder
-    /// with nothing focused. `at` is where the menu goes, in window coordinates: the pointer's position, or for
-    /// the keyboard the focused row's bottom-start corner (a little inside, 1.5 rem, as the web put it), else
-    /// near the list's top. `at` is None only if the list has not been laid out yet. `shift` was held:
-    /// Windows' own menu at once, as in File Explorer.
+    /// A right-click, or the menu key (Shift+F10). `target` is the item pressed (already selected), or None on the
+    /// empty part of the list (selection already cleared) and for the keyboard on a folder with nothing focused. `at`
+    /// is where the menu goes, in window coordinates: the pointer's position, or for the keyboard the focused row's
+    /// bottom-start corner (a little inside, 1.5 rem), else near the list's top. `at` is None only if the list has not
+    /// been laid out yet. `shift` was held: Windows' own menu at once, as in File Explorer.
     ContextMenu {
         target: Option<String>,
         at: Option<Point<Pixels>>,
@@ -123,10 +121,10 @@ pub enum FileListEvent {
     },
     /// Enter on more than ten files: ask "Open N files?" and, if yes, `Explorer::open_entry` each.
     ConfirmOpenMany { paths: Vec<String> },
-    /// The header's menu chose these columns for the folder: `setColumns` (the folder's own view if folders
-    /// keep their own, else Settings' `listColumns`). The explorer has no method for it yet.
+    /// The header's menu chose these columns for the folder (the folder's own view if folders keep their own, else
+    /// Settings' `listColumns`). The explorer has no method for it yet.
     SetColumns { columns: Vec<ColumnId> },
-    /// The header's menu: this folder is "like other folders again" (`setFolderView(path, null)`).
+    /// The header's menu: this folder is "like other folders again".
     ResetFolderView,
     /// "Open in File Explorer" on a folder Windows keeps closed.
     OpenInFileExplorer { path: String },
@@ -140,7 +138,7 @@ pub enum FileListEvent {
     OpenShareReadOnly { path: String, guest: bool },
     /// "Wake …" on a share whose server doesn't answer: a Wake-on-LAN packet to it.
     WakeServer { path: String },
-    /// "Search subfolders too" under a filter that matched nothing: `runFind(query)`.
+    /// "Search subfolders too" under a filter that matched nothing.
     SearchSubfolders { query: String },
     /// The zoom (Ctrl+wheel, a pinch) went in: the folder is shown as the grid, at its smallest tiles, with the
     /// item the pointer was over (`anchor`) where it was.
@@ -154,9 +152,9 @@ pub enum FileListEvent {
 
 impl EventEmitter<FileListEvent> for FileList {}
 
-/// The selection was dragged out of the window, and it is in an archive: extract it first (`dragFromArchive(paths)`,
-/// the archive part's), then drag the copies out with `platform::dragdrop::drag_out(.., copy_only: true)`. Items on
-/// disk are dragged out by the list itself.
+/// The selection was dragged out of the window, and it is in an archive: extract it first (the archive part's work),
+/// then drag the copies out with `platform::dragdrop::drag_out(.., copy_only: true)`. Items on disk are dragged out by
+/// the list itself.
 ///
 /// A type of its own, not a [`FileListEvent`] variant, so the workspace's exhaustive `match` on that enum keeps
 /// compiling until it subscribes to this one: `cx.subscribe(&list, |.., event: &DragFromArchive, ..| ..)`. (It can
@@ -180,8 +178,8 @@ struct Resize {
     now: Option<f32>,
 }
 
-/// A press on a row of a selection of several: they stay selected until the button is released, so all of
-/// them can be dragged; released without a drag, the row alone is selected (`press` in Explorer.tsx).
+/// A press on a row of a selection of several: they stay selected until the button is released, so all of them can be
+/// dragged; released without a drag, the row alone is selected.
 struct Press {
     narrow_to: Option<String>,
     /// Where the button went down, in window pixels: moving 6 px from here with it held is a drag.
@@ -227,7 +225,7 @@ pub(crate) struct TabView {
     pub id: TabId,
     /// What the rows' tags and media facts are kept under: the tab's folder or search (`Tab::view_key`).
     pub facts_key: String,
-    /// Where this list's scroll is kept: the folder or search, in the list (`placeKey`).
+    /// Where this list's scroll is kept: the folder or search, in the list.
     pub place: String,
     pub path: String,
     pub rows: Rows,
@@ -307,7 +305,7 @@ pub(crate) struct Frame {
     pub cut: Arc<HashSet<String>>,
     /// Items being dragged out of the window: dimmer still (`dragging`).
     pub dragging: Arc<HashSet<String>>,
-    /// The folder row files are dragged over: lit (`dropTarget`).
+    /// The folder row files are dragged over: lit.
     pub drop_row: Option<String>,
     /// Active File Lego recipe badge `(target_path, summary)` drawn over `drop_row`.
     pub drop_pill: Option<(String, String)>,
@@ -842,7 +840,7 @@ impl FileList {
             self.dirty = true;
             self.marquee = None;
             // The folder changed under this tab: what its thumbnails waited for is dropped, and the burst is
-            // timed from here (`timeThumbnails`).
+            // timed from here.
             self.thumbs_shown.set(0);
             if state::settings(cx).list_thumbnails {
                 let (lane, place) = (view.id.to_string(), view.place.clone());
@@ -857,8 +855,8 @@ impl FileList {
             self.shown.max_size = cells::biggest(&view.rows, view.located, view.sizes.as_deref());
             self.shown.focus = None;
             if view.has_listing {
-                // Timed from the click to the list on screen, and the first folder of the run for the bench
-                // (`markShown`, `firstFolderPainted`): as soon as this frame is drawn.
+                // Timed from the click to the list on screen, and the first folder of the run for the bench: as soon as
+                // this frame is drawn.
                 let (id, explorer) = (view.id, self.explorer.clone());
                 cx.defer(move |cx| {
                     explorer.update(cx, |explorer, cx| {
@@ -896,8 +894,8 @@ impl FileList {
             self.restoring |= under.is_some();
         }
 
-        // Scrolls the focused row into view when it moves; on the frame the scroll was restored, it stays
-        // where it was left (the web's `restoring`, which only the first effect after mounting honoured).
+        // Scrolls the focused row into view when it moves; on the frame the scroll was restored, it stays where it was
+        // left.
         let restoring = std::mem::take(&mut self.restoring);
         if self.shown.scrolled_to != focus_index {
             if !restoring && let Some(index) = focus_index {
@@ -922,7 +920,7 @@ impl FileList {
                 });
         }
 
-        // Where the list is scrolled is kept per tab and place, as the web did on every scroll event.
+        // Where the list is scrolled is kept per tab and place.
         let top = -f32::from(self.scroll.0.borrow().base_handle.offset().y);
         if (top - self.saved_top).abs() > 0.5 {
             self.saved_top = top;
@@ -1074,7 +1072,7 @@ impl FileList {
                 )
             };
             if searching || filtering {
-                // The filter goes, and a search's results with it (`clearFind`).
+                // The filter goes, and a search's results with it.
                 self.explorer.update(cx, |explorer, cx| explorer.clear_find_in(tab, cx));
             } else if selected {
                 self.explorer.update(cx, |explorer, cx| explorer.select_only(None, cx));
@@ -1112,7 +1110,7 @@ impl FileList {
             if shift {
                 explorer.select_range(rows, to, ctrl, cx);
             } else if ctrl {
-                // Ctrl+arrows move the cursor without selecting (`updateTab({ focus })`).
+                // Ctrl+arrows move the cursor without selecting.
                 explorer.set_focus(Some(&path), None, cx);
             } else {
                 explorer.select_only(Some(&path), cx);
@@ -1120,7 +1118,7 @@ impl FileList {
         });
     }
 
-    /// Enter: opens what is selected (`openSelected`). Several files open one by one; more than ten ask first.
+    /// Enter: opens what is selected. Several files open one by one; more than ten ask first.
     fn open_selected(&mut self, cx: &mut Context<Self>) {
         let Some(tab) = self.explorer.read(cx).pane_tab(self.pane) else {
             return;
@@ -1150,7 +1148,7 @@ impl FileList {
         }
     }
 
-    /// Ctrl+Enter: each selected folder (and archive) in a new tab (`openSelectedInTabs`).
+    /// Ctrl+Enter: each selected folder (and archive) in a new tab.
     fn open_in_tabs(&mut self, cx: &mut Context<Self>) {
         let Some(tab) = self.explorer.read(cx).pane_tab(self.pane) else {
             return;
@@ -1177,9 +1175,9 @@ impl FileList {
         self.explorer.update(cx, |explorer, cx| explorer.select_all(&rows, cx));
     }
 
-    /// The menu key and Shift+F10: the menu of what is selected, at the focused item, else the folder's
-    /// (`keyboardMenu`). The workspace puts it up where `at` says: the focused row's bottom-start corner,
-    /// inset a little (1.5 rem, `left + 24`), else near the list's top (`top + 8`).
+    /// The menu key and Shift+F10: the menu of what is selected, at the focused item, else the folder's. The workspace
+    /// puts it up where `at` says: the focused row's bottom-start corner, inset a little (1.5 rem, `left + 24`), else
+    /// near the list's top (`top + 8`).
     fn keyboard_menu(&mut self, window: &Window, cx: &mut Context<Self>) {
         let Some((target, line)) = self.explorer.read(cx).pane_tab(self.pane).map(|tab| {
             let focused = tab
@@ -1229,13 +1227,12 @@ impl FileList {
         self.explorer.update(cx, |explorer, cx| explorer.focus_pane(pane, cx));
     }
 
-    /// A button pressed on row `i` (`onRowMouseDown`): Ctrl toggles, Shift selects from the anchor, a plain
-    /// press selects only it (but keeps a selection of several until release, so it can be dragged), a
-    /// double-click opens, the right button selects it if it isn't and asks for its menu, the middle button
-    /// opens a folder in a new tab.
-    /// The pointer came to the folder `path`, or left it. Its row says what the folder holds (read ahead) only while
-    /// the pointer is on it, so the row is drawn again when there is something to say, and not otherwise: moving over
-    /// the plain rows draws nothing.
+    /// A button pressed on row `i`: Ctrl toggles, Shift selects from the anchor, a plain press selects only it (but
+    /// keeps a selection of several until release, so it can be dragged), a double-click opens, the right button
+    /// selects it if it isn't and asks for its menu, the middle button opens a folder in a new tab. The pointer came to
+    /// the folder `path`, or left it. Its row says what the folder holds (read ahead) only while the pointer is on it,
+    /// so the row is drawn again when there is something to say, and not otherwise: moving over the plain rows draws
+    /// nothing.
     fn hover_folder_row(&mut self, path: &str, hovered: bool, cx: &mut Context<Self>) {
         let on = self.hovered_folder.as_deref() == Some(path);
         if hovered == on {
@@ -1367,8 +1364,8 @@ impl FileList {
                     } else if additive {
                         explorer.toggle_selected(&entry.path, cx);
                     } else if keep {
-                        // The pressed item takes the focus and the anchor while the selection stays, so all of it
-                        // can be dragged; it narrows on release (`updateTab({ focus, anchor })`).
+                        // The pressed item takes the focus and the anchor while the selection stays, so all of it can
+                        // be dragged; it narrows on release.
                         explorer.set_focus(Some(&entry.path), Some(&entry.path), cx);
                     } else {
                         explorer.select_only(Some(&entry.path), cx);
@@ -1385,9 +1382,9 @@ impl FileList {
         }
     }
 
-    /// A press on the empty part of the list (`onBackgroundMouseDown`, `startMarquee`): without Ctrl or Shift it
-    /// clears the selection, and dragging from here draws a rectangle that selects the rows it crosses (added to
-    /// what was selected with Ctrl), the list scrolling while the pointer is held near its top or bottom.
+    /// A press on the empty part of the list: without Ctrl or Shift it clears the selection, and dragging from here
+    /// draws a rectangle that selects the rows it crosses (added to what was selected with Ctrl), the list scrolling
+    /// while the pointer is held near its top or bottom.
     fn background_down(&mut self, event: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         self.take_focus(window, cx);
         match event.button {
@@ -1697,7 +1694,7 @@ impl Render for FileList {
                 )
             })
             .when_some(state, |this, state| this.child(div().absolute().inset_0().child(state)))
-            // The rectangle dragged over the empty part (`startMarquee`'s `mark`).
+            // The rectangle dragged over the empty part.
             .when_some(self.marquee_bounds(), |this, rect| {
                 this.child(
                     div()

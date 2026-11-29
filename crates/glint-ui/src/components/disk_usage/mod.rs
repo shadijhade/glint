@@ -1,36 +1,32 @@
 //! The disk usage map: a squarified treemap of what fills a tab's folder, like WizTree or WinDirStat. Folders nest
 //! a few levels deep, files are colored by type, age or growth. Hover for details, click to go in, right-click
-//! for the menu. Ported from src/components/explorer/DiskUsage.tsx and src/lib/diskUsage.ts.
+//! for the menu.
 //!
-//! | TypeScript                                  | Here                                                               |
-//! |---------------------------------------------|--------------------------------------------------------------------|
-//! | `useUsage`, `setUsage`, `toggleUsage`, `mapUsage`, `refreshUsage`, `stopUsage` | [`model::Usage`] (one entity, a [`model::Run`] per tab) |
-//! | `DiskUsage`, `UsageMapView`                 | [`DiskUsage`], one per pane                                         |
-//! | `paint`, `paintOverlay`, `layoutUsage` memo | [`plan::Plan`] (made off the UI thread) and [`plan::paint`] (a canvas) |
-//! | `THEMES`, `AGE_BANDS`, `GROWTH_BANDS`, `tileColor` | [`colors`]                                                   |
-//! | `GrowthStrip`, `growthLine`, `markDate`, `Tooltip`, `share` | the strip, the tooltip and their words, in `words.rs` and `view.rs` |
-//! | `UsageWork` (the status bar's right side)   | [`status`] and [`StatusLine`]                                       |
-//! | `useMapRows`                                | [`model::Shown`]: the map's items as file-list entries              |
+//! - [`model::Usage`]: which tabs show their map, and the maps (one entity, a [`model::Run`] per tab).
+//! - [`DiskUsage`]: the view, one per pane.
+//! - [`plan::Plan`] (made off the UI thread) and [`plan::paint`] (a canvas): the layout and the painting.
+//! - [`colors`]: the palettes, the bands of age and growth, a tile's color.
+//! - `words.rs` and `view.rs`: the growth strip, the tooltip and their words.
+//! - [`status`] and [`StatusLine`]: what the status bar's right side says.
+//! - [`model::Shown`]: the map's items as file-list entries.
 //!
 //! # How it is wired
 //!
-//! **Making a tab show its map, or its list again.** The state is per tab, in [`model::Usage`] (the TypeScript's
-//! `useUsage`), reached with plain functions that need only the app:
+//! **Making a tab show its map, or its list again.** The state is per tab, in [`model::Usage`], reached with plain
+//! functions that need only the app:
 //!
-//! - [`toggle`]`(cx, tab)` is `toggleUsage`: the command bar's "Disk usage" button, the palette's "Disk usage" and
-//!   "Back to the file list", the Explorer action list's "Show/Hide disk usage".
-//! - [`set`]`(cx, tab, on)` is `setUsage`. [`set`]`(cx, tab, false)` is also what `chooseView` did first: the list
-//!   and grid actions (Ctrl+Shift+6, Ctrl+Shift+2), the view switch and the palette's view commands call it before
-//!   changing the view.
-//! - [`shows`]`(cx, tab)` is `showsUsage`, for the buttons' pressed state and for the workspace: a pane shows its
-//!   [`DiskUsage`] instead of the list or the grid when the tab [`shows`] and its folder is a real folder
-//!   ([`visible`] says both; This PC, the Recycle Bin and search results keep their own views, as in the web app).
+//! - [`toggle`]`(cx, tab)`: the command bar's "Disk usage" button, the palette's "Disk usage" and "Back to the file
+//!   list", the Explorer action list's "Show/Hide disk usage".
+//! - [`set`]`(cx, tab, on)`. The list and grid actions (Ctrl+Shift+6, Ctrl+Shift+2), the view switch and the palette's
+//!   view commands call [`set`]`(cx, tab, false)` before changing the view.
+//! - [`shows`]`(cx, tab)`, for the buttons' pressed state and for the workspace: a pane shows its [`DiskUsage`] instead
+//!   of the list or the grid when the tab [`shows`] and its folder is a real folder ([`visible`] says both; This PC,
+//!   the Recycle Bin and search results keep their own views).
 //! - [`ThisPcEvent::DiskUsage { tab, path }`](crate::components::this_pc::ThisPcEvent::DiskUsage) (the "Map disk usage"
 //!   button on a drive tile; This PC already opened the drive in `tab`): `if !shows(cx, tab) { toggle(cx, tab) }`.
-//!   That is `openDriveTreemap`.
-//! - **`MenuEvent::FolderSizes` is not this.** The folder menu's "Folder sizes" is `calcSizes` (measuring the
-//!   subfolders for the list's Size column), which belongs to the sizes part. The disk usage map has no entry in
-//!   the folder menu; its triggers are the ones above.
+//! - **`MenuEvent::FolderSizes` is not this.** The folder menu's "Folder sizes" measures the subfolders for the list's
+//!   Size column, which is the explorer's sizes part. The disk usage map has no entry in the folder menu; its triggers
+//!   are the ones above.
 //!
 //! **Placing it.** One [`DiskUsage::new`]`(pane, window, cx)` per pane, made once like the pane's other views. It
 //! shows the map of `pane`'s tab, so the workspace draws it where it draws the list, and gives it the keyboard with
@@ -42,34 +38,31 @@
 //! the tab's rows), `FolderMenu` (the folder's own menu), `FreeUpSpace` (open Clean up, `dialogs::cleanup::open`)
 //! and `EnableInstantSearch` (the status bar's index model `enable`).
 //!
-//! **Keys.** The view has the `FileList` key context, so Enter (`OpenItem`), the menu key (`ShowItemMenu`),
-//! Ctrl+C, Delete and the other file keys reach the workspace as they do from the list, and act on the tab's
-//! selection, which clicking an item sets. Backspace goes up one folder and F5 maps again, as in the TypeScript
-//! (an interceptor takes them while the map has the keyboard, before `Back` and `Refresh` see them); T goes round the
-//! color modes; Escape clears the selection.
+//! **Keys.** The view has the `FileList` key context, so Enter (`OpenItem`), the menu key (`ShowItemMenu`), Ctrl+C,
+//! Delete and the other file keys reach the workspace as they do from the list, and act on the tab's selection, which
+//! clicking an item sets. Backspace goes up one folder and F5 maps again (an interceptor takes them while the map has
+//! the keyboard, before `Back` and `Refresh` see them); T goes round the color modes; Escape clears the selection.
 //!
 //! **The status bar** shows [`status`]`(cx, tab)` on its right while the tab [`shows`] its map (and has no search
 //! running): a spinner and "pdu · measuring…" or "index · mapping…" while it works, then a bolt, "index · mapped
 //! 12 GB in 3.2 ms · shown in 41 ms", with a longer tooltip. [`StatusLine::element`] draws it the way the bar's other
 //! work lines are drawn.
 //!
-//! **Files dragged in** (from File Explorer or the other pane) drop into the folder mapped, as `data-drop` made
-//! them: the map outlines itself, the drag's picture says "Copy to <folder>" (Shift: move), and the drop goes through
-//! `Explorer::drop_files`. Nothing is taken in an archive, a closed folder, or for files already in the folder.
+//! **Files dragged in** (from File Explorer or the other pane) drop into the folder mapped: the map outlines itself,
+//! the drag's picture says "Copy to <folder>" (Shift: move), and the drop goes through `Explorer::drop_files`. Nothing
+//! is taken in an archive, a closed folder, or for files already in the folder.
 //!
 //! **Focus.** A click on the map gives it the keyboard and makes its pane the active one
 //! (`Explorer::focus_pane`), which emits `PaneFocused`; the workspace's `focus_files` must then hand the keyboard to
 //! [`DiskUsage::focus_handle`] for a pane that shows its map, not to the list or grid underneath.
 //!
-//! # Differences from the TypeScript
+//! # Details
 //!
 //! - The map and its labels mirror in Arabic (the biggest item at the top right, the names start at the right edge).
-//! - Keyboard-only use: the arrow keys, Home and End step through the folder's own items (the TypeScript swallowed
-//!   them; the map had nothing to move to). Enter opens, the menu key opens the menu.
-//! - Dates in the growth strip use the app's date formatter ("Today 9:02 AM") instead of the TypeScript's
-//!   "today at 9:02".
-//! - While the next map comes the last one stays dimmed at once; the TypeScript waited 150 ms before dimming.
-//! - There is no error boundary: a Rust draw cannot throw, so "Couldn't draw this map" has nothing to catch.
+//! - Keyboard-only use: the arrow keys, Home and End step through the folder's own items. Enter opens, the menu key
+//!   opens the menu.
+//! - Dates in the growth strip use the app's date formatter ("Today 9:02 AM").
+//! - While the next map comes the last one stays, dimmed at once.
 
 pub mod colors;
 pub mod model;
@@ -98,7 +91,7 @@ pub use model::{Source, init, init_with, shared, try_shared};
 
 // ---- Toggling a tab's map: plain functions for the workspace ----------------------------------------------
 
-/// Whether the tab shows its disk-usage map (`showsUsage`).
+/// Whether the tab shows its disk-usage map.
 pub fn shows(cx: &App, tab: TabId) -> bool {
     try_shared(cx).is_some_and(|usage| usage.read(cx).shows(tab))
 }
@@ -113,19 +106,19 @@ pub fn visible(cx: &App, tab: TabId) -> bool {
             .is_some_and(|t| t.find.is_none() && is_folder_path(&t.path))
 }
 
-/// Shows the tab's folder as a map (`on`), or as a list again (`setUsage`).
+/// Shows the tab's folder as a map (`on`), or as a list again.
 pub fn set(cx: &mut App, tab: TabId, on: bool) {
     let usage = shared(cx);
     usage.update(cx, |usage, cx| usage.set(tab, on, cx));
 }
 
-/// Map or list for the tab (`toggleUsage`).
+/// Map or list for the tab.
 pub fn toggle(cx: &mut App, tab: TabId) {
     let usage = shared(cx);
     usage.update(cx, |usage, cx| usage.toggle(tab, cx));
 }
 
-/// Maps the tab's folder again, reading it again first (F5, `refreshUsage`).
+/// Maps the tab's folder again, reading it again first (F5).
 pub fn refresh(cx: &mut App, tab: TabId) {
     let usage = shared(cx);
     usage.update(cx, |usage, cx| usage.refresh(tab, cx));
@@ -133,7 +126,7 @@ pub fn refresh(cx: &mut App, tab: TabId) {
 
 // ---- The status bar -------------------------------------------------------------------------------------
 
-/// What the status bar's right side says while a tab shows its map (`UsageWork`).
+/// What the status bar's right side says while a tab shows its map.
 #[derive(Clone, Debug, PartialEq)]
 pub struct StatusLine {
     /// The work is under way: a spinner rather than the bolt.
@@ -175,8 +168,7 @@ impl StatusLine {
     }
 }
 
-/// The status bar's line for the tab's map, or nothing when the tab doesn't show one or has nothing to say yet
-/// (`UsageWork`).
+/// The status bar's line for the tab's map, or nothing when the tab doesn't show one or has nothing to say yet.
 pub fn status(cx: &App, tab: TabId) -> Option<StatusLine> {
     let usage = try_shared(cx)?;
     let usage = usage.read(cx);
@@ -238,9 +230,9 @@ pub enum DiskUsageEvent {
     },
     /// A right-click on the folder mapped itself, where none of its items is: the folder's own menu.
     FolderMenu { folder: String, position: Point<Pixels> },
-    /// "Free up space": Clean up for the folder mapped (`openCleanup`).
+    /// "Free up space": Clean up for the folder mapped.
     FreeUpSpace { folder: String },
-    /// "Update instant search" or "Turn on instant search" (`enableIndex`; Windows asks for administrator approval).
+    /// "Update instant search" or "Turn on instant search" (Windows asks for administrator approval).
     EnableInstantSearch,
 }
 
@@ -267,7 +259,7 @@ pub struct DiskUsage {
     usage: Entity<Usage>,
     focus: FocusHandle,
     mode: ColorMode,
-    /// The legend entry clicked (stays lit) and the one the pointer is on (`pinnedSpot`, `hoverSpot`).
+    /// The legend entry clicked (stays lit) and the one the pointer is on.
     pinned_spot: Option<SharedString>,
     hover_spot: Option<SharedString>,
     /// The mode and folder the spots belong to: they reset when either changes.
@@ -410,13 +402,13 @@ impl DiskUsage {
 
     // ---- What the keys do ------------------------------------------------------------------------------------
 
-    /// Backspace: up one folder, as Alt+Up does (`goUp`).
+    /// Backspace: up one folder, as Alt+Up does.
     pub fn go_up(&mut self, cx: &mut Context<Self>) {
         self.take_pane(cx);
         self.explorer.update(cx, |e, cx| e.go_up(cx).detach());
     }
 
-    /// F5: reads the folder again and maps it again (`refreshUsage`).
+    /// F5: reads the folder again and maps it again.
     pub fn refresh(&mut self, cx: &mut Context<Self>) {
         let tab = self.tab(cx);
         self.usage.update(cx, |usage, cx| usage.refresh(tab, cx));
@@ -560,7 +552,7 @@ impl DiskUsage {
     // ---- What the pointer does -------------------------------------------------------------------------------
 
     /// Click: a folder (or its smaller items) is mapped; a file is selected, in its own folder if it's deeper.
-    /// A second click on a file the first one selected opens it (`onClick`, `onDoubleClick`).
+    /// A second click on a file the first one selected opens it.
     fn clicked(&mut self, position: Point<Pixels>, count: usize, cx: &mut Context<Self>) {
         let Some(hover) = self.hit_at(position, cx) else { return };
         let Some(drawn) = self.live(cx) else { return };
@@ -602,7 +594,7 @@ impl DiskUsage {
     }
 
     /// Right-click: the folder mapped has the folder's menu; any other item is selected (unless it is already)
-    /// and gets the item menu (`onContextMenu`).
+    /// and gets the item menu.
     fn context_menu(&mut self, position: Point<Pixels>, cx: &mut Context<Self>) {
         let Some(hover) = self.hit_at(position, cx) else { return };
         let Some(drawn) = self.live(cx) else { return };
@@ -705,8 +697,8 @@ impl DiskUsage {
         }
     }
 
-    /// Files were dropped on the map: copied into the folder mapped, or moved when the drop moves (Shift). A
-    /// link copies, as it did on the web (`dropFiles`).
+    /// Files were dropped on the map: copied into the folder mapped, or moved when the drop moves (Shift). A link
+    /// copies.
     fn files_dropped(&mut self, drop: &ExternalPaths, cx: &mut Context<Self>) {
         self.drop_over = false;
         cx.notify();
@@ -721,8 +713,8 @@ impl DiskUsage {
 
     // ---- The plan ------------------------------------------------------------------------------------------
 
-    /// Makes sure the plan for the map and size now is being made or is there (`useMemo` of the layout). Cheap
-    /// when nothing changed. The work runs on a background thread; the old plan stays on screen meanwhile.
+    /// Makes sure the plan for the map and size now is being made or is there. Cheap when nothing changed. The work
+    /// runs on a background thread; the old plan stays on screen meanwhile.
     fn ensure_plan(&mut self, shown: &Arc<Shown>, cx: &mut Context<Self>) {
         let size = self.body.get().size;
         let (width, height) = (f32::from(size.width), f32::from(size.height));

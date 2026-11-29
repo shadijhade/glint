@@ -1,19 +1,15 @@
-//! A song's tags (SongDialog.tsx).
+//! A song's tags.
 //!
-//! Ported from src/components/explorer/SongDialog.tsx. The run, its progress, result and buttons, and the
-//! "Where" boxes are `dialogs::action_run`'s (ActionParts.tsx).
+//! The run, its progress, result and buttons, and the "Where" boxes are `dialogs::action_run`'s.
 //!
-//! | TypeScript                               | Here                                                       |
-//! |------------------------------------------|------------------------------------------------------------|
-//! | `openSongs(entries)`                     | [`open`] (the menus' `EditSongs { paths }`)                |
-//! | `SongDialog` / `SongModal`               | [`SongDialog`]                                             |
-//! | `isSong`, `SONGS`                        | [`is_song`], [`SONGS`]                                     |
-//! | `fromName`                               | [`from_name`]                                              |
-//! | `invoke("song_tags")`, `song_write`, `song_cancel`, `pickFile` | [`Backend`] (a fake in the tests)    |
+//! - [`open`] (the menus' `EditSongs { paths }`) and [`SongDialog`].
+//! - [`is_song`], [`SONGS`]: which files.
+//! - [`from_name`]: details read from a file's name.
+//! - [`Backend`] (a fake in the tests): reading the tags, writing them, cancel, and picking a file.
 //!
-//! **How it is wired.** `MenuEvent::EditSongs { paths }`: call `dialogs::song::open(window, cx,
-//! paths)`. It keeps the songs among the paths and says so in a notification when none is left, as the
-//! TypeScript's toast did. The menus have already checked that the paths are on disk.
+//! **How it is wired.** `MenuEvent::EditSongs { paths }`: call `dialogs::song::open(window, cx, paths)`. It keeps the
+//! songs among the paths and says so in a notification when none is left. The menus have already checked that the paths
+//! are on disk.
 //!
 //! The dialog reads the songs' tags in the background; one song shows each of its details, several show what they
 //! share, and what is typed applies to all (the title and track stay each song's own unless filled in from the
@@ -34,7 +30,7 @@ pub const SONGS: &[&str] = &[
     "mp3", "flac", "m4a", "m4b", "aac", "ogg", "oga", "opus", "wav", "aif", "aiff", "ape", "wv", "mpc", "spx",
 ];
 
-/// Whether Glint edits the details of `path` (`isSong`, by its name; the menus have checked it is a file on disk).
+/// Whether Glint edits the details of `path` (by its name; the menus have checked it is a file on disk).
 pub fn is_song(path: &str) -> bool {
     match base_name(path).rsplit_once('.') {
         Some((stem, ext)) if !stem.is_empty() => SONGS.contains(&ext.to_lowercase().as_str()),
@@ -53,7 +49,7 @@ pub struct NameParts {
     pub title: String,
 }
 
-/// "03 - Artist - Title.mp3" gives track "3" and title "Title" (`fromName`).
+/// "03 - Artist - Title.mp3" gives track "3" and title "Title".
 pub fn from_name(name: &str) -> NameParts {
     // name.replace(/\.[^.]+$/, ""): the last dot and what follows it, when something does.
     let stem = match name.rfind('.') {
@@ -427,7 +423,7 @@ impl SongDialog {
         self.touched[field.index()]
     }
 
-    /// Whether a number box holds something that isn't one (`badNumber`).
+    /// Whether a number box holds something that isn't one.
     pub fn bad_number(&self, cx: &App) -> bool {
         FIELDS.iter().filter(|f| f.numeric()).any(|f| {
             let text = self.inputs[f.index()].read(cx).value();
@@ -489,7 +485,7 @@ impl SongDialog {
         &mut self.run
     }
 
-    /// Enter in a box: Save, when it can be pressed (the Modal's `onSubmit`).
+    /// Enter in a box: Save, when it can be pressed.
     fn submit(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.start(window, cx);
     }
@@ -520,7 +516,7 @@ impl SongDialog {
         self.backend.cancel();
     }
 
-    /// Asks for a picture to be the cover (`pickFile`).
+    /// Asks for a picture to be the cover.
     fn choose_cover(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let owner = pickers::owner_of(window);
         let pick = self.backend.pick_cover(owner);
@@ -794,8 +790,7 @@ impl Render for SongDialog {
 
 // ---- Opening it -----------------------------------------------------------------------------------------------
 
-/// Opens Edit song details on the songs among `paths` (`openSongs`). When none is left it says so in a
-/// notification instead.
+/// Opens Edit song details on the songs among `paths`. When none is left it says so in a notification instead.
 pub fn open(window: &mut Window, cx: &mut App, paths: Vec<String>) {
     let files: Vec<String> = paths.into_iter().filter(|p| is_song(p)).collect();
     if files.is_empty() {

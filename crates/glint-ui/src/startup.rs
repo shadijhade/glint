@@ -90,7 +90,7 @@ pub(crate) fn start(cx: &mut App, request: launch::Request) {
         cx.on_app_quit(|_| async { glint_core::marks::settle::stop() }).detach();
     }
     explorer::explorer(cx).update(cx, |e, cx| e.refresh_on_demand(cx).detach());
-    // The saved remote connections, handed to core so their folders open (`initRemotes`).
+    // The saved remote connections, handed to core so their folders open.
     crate::dialogs::remote::push_to_core(cx);
     // Starting in the tray needs the tray icon immediately; normal starts defer tray & Jump List
     // setup until after the first folder is revealed so COM / Shell_NotifyIcon don't delay first paint.
@@ -267,11 +267,10 @@ fn services(secondary: bool) -> Services {
     }
 }
 
-/// What the web app started once its page had painted (`app_ready`), once per process and a moment after the
-/// first folder: the remotes
-/// shown in File Explorer answering it again, folders backed up daily or weekly, and Ctrl+Alt+G taking the file
-/// dialog in front to the folder shown. Each starts its own thread, off the UI thread. First, what removed
-/// features left in the data folder is deleted (`retired::sweep`).
+/// What starts once the first folder is shown, once per process and a moment after it: the remotes shown in File
+/// Explorer answering it again, folders backed up daily or weekly, and Ctrl+Alt+G taking the file dialog in front to
+/// the folder shown. Each starts its own thread, off the UI thread. First, what removed features left in the data
+/// folder is deleted (`retired::sweep`).
 fn start_background(cx: &mut App) {
     let Some(app) = cx.try_global::<core_bridge::Core>().map(|core| core.app.clone()) else {
         return;
@@ -329,7 +328,7 @@ pub(crate) fn reveal_main() {
 
 /// Closing the main window keeps its place, then hides it in the tray when the tray keeps Glint running, and
 /// otherwise lets it close (the last window closing quits; see `run`). Quitting asks first when it would cut a
-/// copy or move short, or lose Compare's edits (`mayQuit`); hidden in the tray, nothing stops.
+/// copy or move short, or lose Compare's edits; hidden in the tray, nothing stops.
 fn close_to_tray(window: &mut Window, cx: &mut App) {
     window.on_window_should_close(cx, |window, cx| {
         let Some(hwnd) = core_bridge::hwnd_of(window) else {
@@ -358,7 +357,7 @@ fn close_to_tray(window: &mut Window, cx: &mut App) {
     });
 }
 
-/// A copy, move or other file operation is running, here or in the copy queue (`operationsRunning`).
+/// A copy, move or other file operation is running, here or in the copy queue.
 fn copying(cx: &App) -> bool {
     explorer::try_explorer(cx).is_some_and(|e| e.read(cx).busy_count() > 0)
         || cx
@@ -366,9 +365,9 @@ fn copying(cx: &App) -> bool {
             .is_some_and(|main| main.0.read(cx).copy_queue_running(cx))
 }
 
-/// `mayQuit`'s questions, one after the other: a copy still running, then Compare's edits; the window closes
-/// (and Glint quits) only on yes to each.
-/// What runs once every question is answered yes (the window closes, or the updater quits to install).
+/// The questions before quitting, one after the other: a copy still running, then Compare's edits; the window closes
+/// (and Glint quits) only on yes to each. What runs once every question is answered yes (the window closes, or the
+/// updater quits to install).
 type AfterYes = Rc<dyn Fn(&mut Window, &mut App)>;
 
 fn ask_before_quitting(window: &mut Window, cx: &mut App, then: AfterYes) {
@@ -404,8 +403,8 @@ fn quit_now(window: &mut Window, cx: &mut App) {
 /// The notice that an update waits for a file operation to end.
 struct UpdateWaitingToast;
 
-/// Runs `then` once no file operation is running (`operationsDone` of the web app's updater): at once when none
-/// is, else after the last one ends, with a notice saying so. Closing the app would cut a copy or move short.
+/// Runs `then` once no file operation is running: at once when none is, else after the last one ends, with a notice
+/// saying so. Closing the app would cut a copy or move short.
 fn when_operations_done(cx: &mut App, then: Box<dyn FnOnce(&mut App)>) {
     let Some(explorer) = explorer::try_explorer(cx).filter(|e| e.read(cx).busy_count() > 0) else {
         return then(cx);
@@ -431,8 +430,8 @@ fn when_operations_done(cx: &mut App, then: Box<dyn FnOnce(&mut App)>) {
     .detach();
 }
 
-/// The updater's question before it quits to install: file operations end first, then `mayQuit`'s, then `go`
-/// only on yes (at once when nothing is in the way).
+/// The updater's question before it quits to install: file operations end first, then the questions before quitting,
+/// then `go` only on yes (at once when nothing is in the way).
 fn confirm_quit_for_update(cx: &mut App, go: Box<dyn FnOnce(&mut App)>) {
     when_operations_done(cx, Box::new(move |cx| ask_quit_for_update(cx, go)));
 }
@@ -551,16 +550,14 @@ fn open_settings_in_main(cx: &mut App, section: Option<&str>) {
     });
 }
 
-/// The shortcut, the tray menu's Quick search, a launch with `--quick-search`: the Quick Search window comes or
-/// goes (`summon` toggled in the web app too).
+/// The shortcut, the tray menu's Quick search, a launch with `--quick-search`: the Quick Search window comes or goes.
 fn quick_search(cx: &mut App) {
     quick_search::toggle(cx);
     // Used often, and Glint quits with its window: the suggestion to keep it in the tray comes at its moment.
     crate::suggestions::moments::noticed_in_main(crate::suggestions::moments::Moment::ShortcutUsed, cx);
 }
 
-/// What core tells without being asked, said in the main window: a scheduled backup that finished (App.tsx's
-/// "backup-finished" listener).
+/// What core tells without being asked, said in the main window: a scheduled backup that finished.
 fn hear_core_notices(cx: &mut App) {
     let Some(events) = cx.try_global::<core_bridge::Core>().map(|core| core.events.clone()) else {
         return;
@@ -573,9 +570,9 @@ fn hear_core_notices(cx: &mut App) {
     .detach();
 }
 
-/// The folder rules saved last time are handed to core, which watches their folders again (`initRules`).
+/// The folder rules saved last time are handed to core, which watches their folders again.
 ///
-/// What rules do from now on is said in the main window as they do it, with Undo (`initRules`' "rule-did" toasts).
+/// What rules do from now on is said in the main window as they do it, with Undo.
 fn start_rules(cx: &mut App) {
     let backend: std::sync::Arc<dyn crate::dialogs::rules::Backend> = std::sync::Arc::new(
         crate::dialogs::rules::CoreBackend::new(cx.global::<core_bridge::Core>().app.clone()),
@@ -715,7 +712,7 @@ fn configure_tray(cx: &mut App, in_tray: bool) {
         .detach();
     }
     if with_windows_changed {
-        // Blocking (the Store's startup task waits on Windows): off the UI thread, best effort, as before.
+        // Blocking (the Store's startup task waits on Windows): off the UI thread, best effort.
         cx.background_spawn(async move {
             if let Err(error) = tray::set_start_with_windows(with_windows) {
                 eprintln!("glint: couldn't change starting with Windows: {error}");
@@ -799,7 +796,7 @@ fn name_of(path: &str) -> String {
 }
 
 /// Says what the explorer has to say in the main window: a notification, or for an archive whose list of files
-/// is encrypted the password question, then the folder again (`askArchivePassword`).
+/// is encrypted the password question, then the folder again.
 fn show_notice(cx: &mut App, notice: &explorer::Notice) {
     let Some(main) = main_window(cx) else {
         return;
@@ -816,7 +813,7 @@ fn show_notice(cx: &mut App, notice: &explorer::Notice) {
     });
 }
 
-/// "Windows keeps it closed" (the web app's toast id "closed"): one at a time.
+/// "Windows keeps it closed": one at a time.
 struct ClosedToast;
 /// "It opens with 7-Zip": the offer to install it.
 struct SevenZipToast;
@@ -825,8 +822,8 @@ struct InstallToast;
 /// An archive being read whole, keyed by the folder asked for.
 struct ReadingToast;
 
-/// The explorer's notices as the web app worded them, with their buttons (Get access, Install 7-Zip). `None`
-/// for the one that is a question, not a notice: an archive's password is asked in a dialog ([`show_notice`]).
+/// The explorer's notices in words, with their buttons (Get access, Install 7-Zip). `None` for the one that is a
+/// question, not a notice: an archive's password is asked in a dialog ([`show_notice`]).
 fn notice_for(notice: &explorer::Notice) -> Option<Notification> {
     use explorer::Notice;
     Some(match notice {
@@ -941,8 +938,8 @@ fn installing(fetch: &Fetch) -> Notification {
         .autohide(false)
 }
 
-/// The Install 7-Zip button (`installTool("7zip")`): installs it, with its progress in a notice, and opens `path`
-/// again in `tab` once it is there. Failing says why (stopping it says nothing).
+/// The Install 7-Zip button: installs it, with its progress in a notice, and opens `path` again in `tab` once it is
+/// there. Failing says why (stopping it says nothing).
 fn install_seven_zip(
     window: &mut Window,
     cx: &mut App,
@@ -1037,7 +1034,7 @@ pub(crate) struct ReadingSink(pub(crate) Rc<dyn Fn(&ReadingNote)>);
 impl Global for ReadingSink {}
 
 /// Where the notice's percent stands: whole percent of the file read, at most 99 until it ends, and 0 while the
-/// size isn't known (`showArchiveReading`).
+/// size isn't known.
 pub(crate) fn reading_percent(done: u64, total: u64) -> u8 {
     if total == 0 {
         return 0;
@@ -1096,7 +1093,7 @@ fn end_reading(window: &mut Window, cx: &mut App, target: &str, idle: bool) {
 }
 
 /// Shows how far a big archive's first read has come, with Stop, and the taskbar button with it; takes them away
-/// when it ends (`showArchiveReading`). Never from inside an update of the explorer or of the window.
+/// when it ends. Never from inside an update of the explorer or of the window.
 pub(crate) fn archive_reading(cx: &mut App, note: ReadingNote) {
     #[cfg(test)]
     if let Some(sink) = cx.try_global::<ReadingSink>().map(|sink| sink.0.clone()) {
@@ -1186,7 +1183,7 @@ struct JumpListPending {
 
 impl Global for JumpListPending {}
 
-/// The taskbar button's Jump List follows the pinned folders and the most-used ones (`updateJumpList`).
+/// The taskbar button's Jump List follows the pinned folders and the most-used ones.
 fn keep_jump_list(cx: &mut App) {
     update_jump_list_now(cx);
     cx.observe_global::<persistence::Persistence>(schedule_jump_list)
@@ -1227,7 +1224,7 @@ fn update_jump_list_now(cx: &mut App) {
         .filter(|(path, _)| !pinned.iter().any(|p| p == path))
         .map(|(path, visit)| (path, glint_model::rank::frecency(visit, now)))
         .collect();
-    // Highest first; a stable sort keeps ties in the order they were first visited, as the TypeScript's did.
+    // Highest first; a stable sort keeps ties in the order they were first visited.
     ranked.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal));
     let frequent: Vec<String> = ranked.into_iter().take(8).map(|(path, _)| path.to_string()).collect();
     let key = format!("{}\n{}", pinned.join("|"), frequent.join("|"));

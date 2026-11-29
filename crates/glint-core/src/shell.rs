@@ -517,7 +517,8 @@ mod inner {
     pub type Inside = Vec<(String, Vec<(PathBuf, Marks)>)>;
 
     /// The walk stops at this many folders a source.
-    // ponytail: 50,000 folders a source, then the rest keep nothing; a background pass if that is ever short.
+    // Known limit: past 50,000 folders a source, the rest keep nothing. A background pass would reach them, if that
+    // ever falls short.
     const WALK_MAX: usize = 50_000;
 
     /// Another computer's path (`\\\\server\\share`, `\\\\?\\UNC\\...`): a walk there is a slow round trip a folder,

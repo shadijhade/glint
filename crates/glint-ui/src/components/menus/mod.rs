@@ -1,25 +1,21 @@
 //! The item, background and folder menus, and Windows' own menu.
-//! Ported from the menus in src/components/explorer/Explorer.tsx (`itemMenu`, `recycledMenu`, `folderMenu`,
-//! `windowsMenu`, `keyboardMenu`), src/components/Menu.tsx and the parts of ActionParts.tsx the menus build on.
 //!
 //! # How the menus are made
 //!
-//! | TypeScript                                | Here                                                              |
-//! |-------------------------------------------|-------------------------------------------------------------------|
-//! | `MenuItem` (Menu.tsx)                     | [`Node`], [`Entry`] in [`spec`]                                   |
-//! | `visibleItems`                            | [`visible_items`]                                                 |
-//! | `useMenu`'s popover and keys              | [`MenuView`] ([`view`]), shown by [`MenuHost`]                    |
-//! | `itemMenu` / `recycledMenu`               | [`item_menu`] ([`item`])                                          |
-//! | `folderMenu`                              | [`folder_menu`] ([`folder`])                                      |
-//! | `newMenuItems`, `openInItems`, `scriptItems` | `folder::new_items`, [`open_in_menu`], [`scripts_menu`]        |
-//! | `onRowContextMenu`, `onFolderContextMenu`, `keyboardMenu`, `onPlaceContextMenu` | [`MenuHost::open_list_menu`], [`MenuHost::open_background_menu`], [`MenuHost::open_folder_menu`] |
-//! | `windowsMenu`, `shellMenuFits`            | [`MenuHost::show_windows_menu`], [`shell_menu_fits`]              |
+//! - [`Node`], [`Entry`] in [`spec`]: a menu's items, as data.
+//! - [`visible_items`]: what a menu shows once the hidden items are gone.
+//! - [`MenuView`] ([`view`]), shown by [`MenuHost`]: the popover and its keys.
+//! - [`item_menu`] ([`item`]): the menu of items, and of items in the Recycle Bin.
+//! - [`folder_menu`] ([`folder`]): a folder's menu.
+//! - `folder::new_items`, [`open_in_menu`], [`scripts_menu`]: the New, Open in and Scripts submenus.
+//! - [`MenuHost::open_list_menu`], [`MenuHost::open_background_menu`], [`MenuHost::open_folder_menu`]: opening a menu
+//!   for a row, the empty part, or a place.
+//! - [`MenuHost::show_windows_menu`], [`shell_menu_fits`]: Windows' own menu.
 //!
-//! A menu is data first ([`spec`]): `item_menu` and `folder_menu` read the items and the facts about their pane
-//! and return a list, in the TypeScript's order and with its conditions, and the tests read that list. [`MenuHost`]
-//! reads the explorer and the saved state to fill in the facts, shows the list in a [`MenuView`] at a point in
-//! the window (an anchored, deferred layer that closes on Escape, a press outside, or a choice), and runs what is
-//! chosen.
+//! A menu is data first ([`spec`]): `item_menu` and `folder_menu` read the items and the facts about their pane and
+//! return a list, and the tests read that list. [`MenuHost`] reads the explorer and the saved state to fill in the
+//! facts, shows the list in a [`MenuView`] at a point in the window (an anchored, deferred layer that closes on Escape,
+//! a press outside, or a choice), and runs what is chosen.
 //!
 //! # What choosing an item does
 //!
@@ -520,8 +516,7 @@ impl MenuHost {
 
     // ---- Opening ----------------------------------------------------------------------------------------
 
-    /// Where a menu asked for with no point goes: the middle of the window, a third of the way down (the
-    /// TypeScript's fallback when there is no list).
+    /// Where a menu asked for with no point goes: the middle of the window, a third of the way down.
     // The file list and grid pass the focused row's place as `at` for the keyboard's menu; this fallback is for
     // a window with no list.
     fn anchor(at: Option<Point<Pixels>>, window: &Window) -> Point<Pixels> {
@@ -684,7 +679,7 @@ impl MenuHost {
     }
 
     /// The folder's own menu: right-click on the empty part of the list, the grid, or a folder with nothing
-    /// selected for the keyboard (`backgroundMenu`).
+    /// selected for the keyboard.
     ///
     /// For a real folder on a drive, what isn't known about it yet (its size, what a build left in it) is asked
     /// for at once, and the menu waits for it as the item menus do ([`LOOK_FIRST`]), so that its Suggested rows
@@ -810,8 +805,7 @@ impl MenuHost {
         );
     }
 
-    /// The menu of a folder that isn't the one shown: a tile of This PC, a place in the sidebar
-    /// (`onPlaceContextMenu`).
+    /// The menu of a folder that isn't the one shown: a tile of This PC, a place in the sidebar.
     pub fn open_folder_menu(&mut self, folder: &str, at: Point<Pixels>, window: &mut Window, cx: &mut Context<Self>) {
         let pane = try_explorer(cx).map_or(0, |e| e.read(cx).active_pane());
         let ctx = self.folder_ctx(folder, cx);
@@ -886,8 +880,8 @@ impl MenuHost {
         .detach();
     }
 
-    /// The items to act on: what is selected in `pane`, in the order shown, or the item named when it isn't
-    /// part of the selection (`selectedNow()` and the right-click's rule for `targets`).
+    /// The items to act on: what is selected in `pane`, in the order shown, or the item named when it isn't part of the
+    /// selection.
     fn chosen(&self, pane: usize, target: Option<&str>, cx: &App) -> Vec<FileEntry> {
         let Some(explorer) = try_explorer(cx) else {
             return Vec::new();
@@ -1232,7 +1226,7 @@ impl MenuHost {
     }
 }
 
-/// An editor's name for "Open with <name>": its file's name without ".exe" (`editorName`).
+/// An editor's name for "Open with <name>": its file's name without ".exe".
 fn editor_name(editor_path: &str) -> String {
     let name = base_name(editor_path.trim());
     let lower = name.to_lowercase();

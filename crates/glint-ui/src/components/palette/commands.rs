@@ -1,8 +1,5 @@
 //! What Ctrl+K lists and how it ranks it: the commands, the folders you use, the calculator's answers.
 //!
-//! Ported from src/components/explorer/CommandPalette.tsx (ranking, the calculator's rows, "Go to") and from
-//! `paletteCommands` in Explorer.tsx (which commands and folders there are, and when).
-//!
 //! Everything here is plain data and plain functions, so the ranking and the lists are tested without a
 //! window. A [`Command`] says what it does as a [`Run`] value (not a closure), which the view carries out.
 
@@ -36,7 +33,7 @@ pub const MOST_MATCHES: usize = 40;
 /// The most a habit adds to a command's weight.
 const MOST_HABIT_WEIGHT: f64 = 8.0;
 
-/// How many of the folders used most are offered (`usedFolders(visits, 60)`).
+/// How many of the folders used most are offered.
 const USED_FOLDERS: usize = 60;
 
 /// Whether a result takes you somewhere or does something. The list groups by it when nothing is typed.
@@ -68,13 +65,13 @@ pub enum Change {
     Tiles(TileSize),
     /// Dark or light theme.
     Theme(Theme),
-    /// Every pane the same width again (`setSettings({ dualSplit: null })`).
+    /// Every pane the same width again.
     EvenPanes,
-    /// What isn't selected, and only that (`invertSelection`).
+    /// What isn't selected, and only that.
     InvertSelection,
-    /// Get access to the tab's closed folder (`getAccess`).
+    /// Get access to the tab's closed folder.
     GetAccess(TabId),
-    /// The tab goes to the other pane (`moveTabToOtherPane`).
+    /// The tab goes to the other pane.
     MoveTab(TabId),
 }
 
@@ -109,9 +106,9 @@ pub enum Run {
     /// What a menu item does: handed to the main window as if it were chosen from a menu
     /// ([`crate::workspace::run_menu_command`]).
     Menu(MenuEvent),
-    /// A saved search: its folder opens in the active tab with its query searched (`runSavedSearch`).
+    /// A saved search: its folder opens in the active tab with its query searched.
     Saved(SavedSearch),
-    /// A project's task, typed into the terminal pane in the project's folder (`runTask`, through
+    /// A project's task, typed into the terminal pane in the project's folder (through
     /// [`crate::workspace::run_task`]).
     Task {
         /// The project's folder.
@@ -119,7 +116,7 @@ pub enum Run {
         /// The command line.
         command: String,
     },
-    /// A folder opened in an editor or a terminal found on this PC (`openIn`).
+    /// A folder opened in an editor or a terminal found on this PC.
     OpenIn {
         /// The opener's id.
         opener: String,
@@ -130,17 +127,17 @@ pub enum Run {
     },
     /// A terminal in this folder (`terminal`).
     Terminal(String),
-    /// File Explorer's own window on this folder (`openPath`).
+    /// File Explorer's own window on this folder.
     FileExplorer(String),
-    /// The dialog that adds a remote connection (`addRemote`).
+    /// The dialog that adds a remote connection.
     AddRemote,
     /// Named workspaces: saving the layout, switching to one, renaming, deleting (`sidebar::workspaces`).
     Workspace(WorkspaceDo),
-    /// Folder rules, for one folder or none (`openRules`).
+    /// Folder rules, for one folder or none.
     Rules(Option<String>),
     /// Windows' own Properties dialog for this path (`properties`).
     Properties(String),
-    /// These text files rewritten as UTF-8, each read as detected, the originals recycled (`convertToUtf8`).
+    /// These text files rewritten as UTF-8, each read as detected, the originals recycled.
     ToUtf8(Vec<String>),
 }
 
@@ -200,7 +197,7 @@ impl Command {
     }
 }
 
-// ---- Keys, as the TypeScript wrote them ----------------------------------------------------------------
+// ---- Keys ------------------------------------------------------------------------------------------------
 
 /// A GPUI keystroke as the palette words it: `ctrl-shift-tab` is "Ctrl+Shift+Tab", `ctrl--` is "Ctrl+-".
 pub fn describe_keys(keys: &str) -> String {
@@ -290,19 +287,19 @@ pub struct Inputs {
     pub now: i64,
     /// The active tab shows its disk usage map.
     pub mapped: bool,
-    /// The selected items, in the order the rows show them (`chosenEntries`).
+    /// The selected items, in the order the rows show them.
     pub chosen_entries: Vec<FileEntry>,
     /// The selected paths, in the order they were selected (`[...t.selection]`).
     pub selected: Vec<String>,
     /// The item the keyboard is on (`t.focus`).
     pub focus_path: Option<String>,
-    /// The folder open in the other pane, when things can be copied or moved into it (`otherPaneFolder`).
+    /// The folder open in the other pane, when things can be copied or moved into it.
     pub other_pane: Option<String>,
-    /// What Undo would take back, in a few words (`nextUndo()?.label`).
+    /// What Undo would take back, in a few words.
     pub undo: Option<String>,
     /// Files or folders are on the clipboard: Paste as link is offered.
     pub files_on_clipboard: bool,
-    /// The two files Ctrl+M compares: path and name, left then right (`comparePair`).
+    /// The two files Ctrl+M compares: path and name, left then right.
     pub pair: Option<((String, String), (String, String))>,
     /// The file an archive in the tab is in, when the tab is inside one (`archive.outer`).
     pub archive_outer: Option<String>,
@@ -325,7 +322,7 @@ pub struct Inputs {
     /// The tab is at the top of an archive file on disk (the archive's path is the tab's and its own outer), and
     /// whether that format holds one file only (`SINGLE_FILE`): what "Extract all" is offered for.
     pub archive_top: Option<ArchiveTop>,
-    /// File Explorer's New menu kinds on this PC: extension with its dot, and name (`newKinds`).
+    /// File Explorer's New menu kinds on this PC: extension with its dot, and name.
     pub new_kinds: Vec<(String, String)>,
     /// What the person has done before: a menu row's key (`do:compress:zip`) and its weight over every kind of
     /// thing, today. Empty when learning or suggesting is off.
@@ -341,9 +338,9 @@ pub struct ArchiveTop {
     pub single_file: bool,
 }
 
-/// How much each folder is used: its visits here (frecency) and its zoxide score, together (`usedScore`). Built
-/// once per list: asked for every candidate folder with a scan of both lists each time, opening the palette with
-/// a few thousand visits and zoxide entries lowercased millions of strings.
+/// How much each folder is used: its visits here (frecency) and its zoxide score, together. Built once per list: asked
+/// for every candidate folder with a scan of both lists each time, opening the palette with a few thousand visits and
+/// zoxide entries lowercased millions of strings.
 struct UsedScores<'a> {
     /// The first visit of each exact path (as `find` took it).
     visits: HashMap<&'a str, f64>,
@@ -371,7 +368,7 @@ impl<'a> UsedScores<'a> {
     }
 }
 
-/// The folders used most, here and (shared) in terminals, best first (`usedFolders`).
+/// The folders used most, here and (shared) in terminals, best first.
 fn used_folders(inputs: &Inputs, scores: &UsedScores, limit: usize) -> Vec<String> {
     let mut all: Vec<&String> = Vec::new();
     let mut seen = HashSet::new();
@@ -386,7 +383,7 @@ fn used_folders(inputs: &Inputs, scores: &UsedScores, limit: usize) -> Vec<Strin
         }
     }
     let mut scored: Vec<(f64, &String)> = all.into_iter().map(|path| (scores.of(path), path)).collect();
-    // JS sorts stably, best first.
+    // A stable sort, best first.
     scored.sort_by(|a, b| b.0.total_cmp(&a.0));
     scored.into_iter().take(limit).map(|(_, path)| path.clone()).collect()
 }
@@ -399,7 +396,7 @@ fn remote_icon(remote: &RemoteConnection) -> IconName {
     }
 }
 
-/// The folders on offer: pinned, known, used, drives, remotes (`paletteCommands`' first half).
+/// The folders on offer: pinned, known, used, drives, remotes.
 pub fn folders(inputs: &Inputs) -> Vec<Command> {
     let scores = UsedScores::new(inputs);
     let mut seen: HashSet<String> = HashSet::new();
@@ -479,8 +476,8 @@ pub fn folders(inputs: &Inputs) -> Vec<Command> {
     out
 }
 
-/// Every command that applies to what the active tab shows (`paletteCommands`' second half, the commands
-/// that have an action or a plain change here; see the module notes of [`super`] for what waits for its part).
+/// Every command that applies to what the active tab shows (the commands that have an action or a plain change here;
+/// see the module notes of [`super`] for what waits for its part).
 pub fn actions(inputs: &Inputs) -> Vec<Command> {
     actions_with(inputs, &[])
 }
@@ -1190,7 +1187,7 @@ pub fn actions_with(inputs: &Inputs, labels: &[String]) -> Vec<Command> {
 
 // ---- The commands that do things to files, and the tools ----------------------------------------------
 
-/// Where the tab is, as `paletteCommands` worked it out once for every condition.
+/// Where the tab is, worked out once for every condition.
 struct Place {
     /// In the Recycle Bin (not a search of it).
     bin: bool,
@@ -1228,8 +1225,8 @@ fn menu(id: &str, label: impl Into<SharedString>, icon: IconName, event: MenuEve
     Command::new(id, label, icon, Kind::Action, Run::Menu(event))
 }
 
-/// Whether "Convert the selected text files to UTF-8" is offered: a selection of text files, none a folder or
-/// inside an archive (`chosenEntries.every((e) => !e.dir && previewKind(e) === "text" && !isArchived(e))`).
+/// Whether "Convert the selected text files to UTF-8" is offered: a selection of text files, none a folder or inside an
+/// archive.
 pub fn converts_to_utf8(entries: &[FileEntry]) -> bool {
     !entries.is_empty()
         && entries.iter().all(|e| {
@@ -1921,7 +1918,7 @@ fn inspect_and_clean(inputs: &Inputs, place: &Place) -> Vec<Command> {
     out
 }
 
-/// Everything the palette offers: the folders, then the commands (`paletteCommands`).
+/// Everything the palette offers: the folders, then the commands.
 pub fn all(inputs: &Inputs) -> Vec<Command> {
     all_with(inputs, &[])
 }
@@ -1935,7 +1932,7 @@ pub fn all_with(inputs: &Inputs, labels: &[String]) -> Vec<Command> {
 
 // ---- Ranking -------------------------------------------------------------------------------------------
 
-/// Typed text that's a location rather than a search: `C:\…`, `\\server`, `~`, `%APPDATA%`, `.\…` (`looksLikePath`).
+/// Typed text that's a location rather than a search: `C:\…`, `\\server`, `~`, `%APPDATA%`, `.\…`.
 pub fn looks_like_path(text: &str) -> bool {
     let text = text.trim_matches(glint_model::js::is_js_space);
     let mut chars = text.chars();

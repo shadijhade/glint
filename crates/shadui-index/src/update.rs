@@ -26,8 +26,7 @@ pub const SIGNATURE_FILE: &str = "shadui-index.exe.sig";
 /// The largest executable the service reads from the pipe (a real one is under 2 MB).
 pub const MAX_SIZE: u64 = 16 << 20;
 
-/// The public half of the update key (base64 of minisign's public key), the one Glint's releases are signed
-/// with; it moved here from tauri.conf.json (plugins.updater.pubkey), which goes away with src-tauri.
+/// The public half of the update key (base64 of minisign's public key), the one Glint's releases are signed with.
 const UPDATE_PUBKEY: &str = include_str!("../update-pubkey.txt");
 
 /// The public half of the update key; None in a build without one, which never updates itself.
@@ -50,8 +49,8 @@ pub struct Signed {
     pub version: Option<String>,
 }
 
-/// Checks `data` against `signature` with `key` (as a .sig file and tauri.conf.json hold them); what the
-/// signature says, once it holds.
+/// Checks `data` against `signature` with `key` (as a .sig file and update-pubkey.txt hold them); what the signature
+/// says, once it holds.
 pub fn check(data: &[u8], signature: &str, key: &str) -> Result<Signed, String> {
     let key = PublicKey::decode(&base64_text(key, "the update key")?)
         .map_err(|e| format!("the update key can't be read: {e}"))?;

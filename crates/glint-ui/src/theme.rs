@@ -1,5 +1,5 @@
-//! Glint's look: the colors and sizes of src/index.css as typed tokens, light and dark, with Windows' accent
-//! color and Mica, mapped onto gpui-component's `Theme` so every kit control wears them.
+//! Glint's look: its colors and sizes as typed tokens, light and dark, with Windows' accent color and Mica, mapped onto
+//! gpui-component's `Theme` so every kit control wears them.
 //!
 //! **Views read [`tokens`], never literals and never gpui-component's `Theme` directly.** A hard-coded color
 //! or pixel size in a view is a bug: add a token here instead.
@@ -9,7 +9,7 @@
 //! div().bg(t.card).text_color(t.muted_foreground).border_color(t.border)
 //! ```
 //!
-//! **Where the numbers come from.** The token names are index.css's (`--background`, `--muted-foreground`…);
+//! **Where the numbers come from.** The token names are CSS-style (`--background`, `--muted-foreground`…);
 //! the values are Glint's native palette: cool neutrals (hue 240, a few percent of saturation, Tailwind's zinc
 //! family) so grays read as designed rather than as plain gray, in three depths (the chrome behind, the sheet the
 //! files are on, and what floats over it), with the logo's pink as the accent. Sizes follow Tailwind's 4 px unit
@@ -27,10 +27,9 @@
 //! GPUI adds for Glint: hover styles that fade, and a wheel that glides. Windows' own "Animation effects" switch
 //! turns all of it off ([`motion::sync_with_windows`]).
 //!
-//! **The accent.** With the setting "Windows' accent color", `primary` and `ring` follow the color chosen
-//! in Windows (appearance.rs read it with `UISettings`; [`read_windows_accent`] is that port). Windows 11
-//! fills with the darker first shade in light mode and the lighter second one in dark mode, with text
-//! chosen for contrast (`glint_model::color::text_on`), exactly as useTheme.ts did.
+//! **The accent.** With the setting "Windows' accent color", `primary` and `ring` follow the color chosen in Windows
+//! ([`read_windows_accent`] reads it with `UISettings`). Windows 11 fills with the darker first shade in light mode and
+//! the lighter second one in dark mode, with text chosen for contrast (`glint_model::color::text_on`).
 //!
 //! **Mica.** [`window_background`] is the material behind the window (Mica Alt from Windows 11 22H2, Mica
 //! on the first Windows 11, nothing before). While it's on, chrome (title bar, sidebar) is transparent so
@@ -44,8 +43,8 @@ use glint_model::store::{Accent, Backdrop, FontSize, Theme as ThemeSetting};
 use gpui_kit::component::{Theme, ThemeMode};
 use gpui_kit::{App, Global, Hsla, Pixels, SharedString, WindowAppearance, WindowBackgroundAppearance, hsla, px, rgb};
 
-/// The type scale (Tailwind's, in rems so the text-size setting scales it, as it scaled `<html>`'s font size
-/// in the web UI: 14, 16 or 18 px per rem) and the radii (fixed pixels).
+/// The type scale (Tailwind's, in rems so the text-size setting scales it: 14, 16 or 18 px per rem) and the radii
+/// (fixed pixels).
 pub mod size {
     use gpui_kit::{Pixels, Rems, px, rems};
 
@@ -299,7 +298,7 @@ const SANS_FALLBACK: &str = "Segoe UI";
 const MONO: &str = "Cascadia Mono";
 const MONO_FALLBACK: &str = "Consolas";
 
-/// `hsl(h s% l%)` as index.css writes it: hue in degrees, saturation and lightness in percent.
+/// `hsl(h s% l%)`: hue in degrees, saturation and lightness in percent.
 pub fn hsl(h: f32, s: f32, l: f32) -> Hsla {
     hsla(h / 360., s / 100., l / 100., 1.)
 }
@@ -390,7 +389,7 @@ pub struct Tokens {
 }
 
 impl Tokens {
-    /// The light set (`:root` in index.css).
+    /// The light set.
     pub fn light() -> Self {
         let primary = hsl(333., 71., 51.);
         Self {
@@ -437,7 +436,7 @@ impl Tokens {
         }
     }
 
-    /// The dark set (`.dark` in index.css).
+    /// The dark set.
     pub fn dark() -> Self {
         let primary = hsl(330., 81., 60.);
         Self {
@@ -506,8 +505,7 @@ impl Tokens {
     }
 }
 
-/// White or near-black text on a fill, whichever reads better: glint-model's WCAG choice, as index.css's
-/// `--windows-accent-*-text` were.
+/// White or near-black text on a fill, whichever reads better: glint-model's WCAG choice.
 fn text_on([r, g, b]: [u8; 3]) -> Hsla {
     let white = glint_model::color::text_on(&format!("#{r:02x}{g:02x}{b:02x}")).starts_with("0 0% 100%");
     if white { hsl(0., 0., 100.) } else { hsl(0., 0., 7.) }
@@ -545,7 +543,7 @@ fn read_accent_from(settings: &windows::UI::ViewManagement::UISettings) -> Resul
 }
 
 /// Reads Windows' accent color (Settings → Personalization → Colors). Blocking and COM-initialising: call it
-/// from a background thread, as [`init`] does. Ported from appearance.rs's `imp::accent`.
+/// from a background thread, as [`init`] does.
 pub fn read_windows_accent() -> Result<WindowsAccent, String> {
     use windows::UI::ViewManagement::UISettings;
     use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx};
@@ -685,7 +683,7 @@ pub fn label_wash(color: u32, cx: &App) -> Hsla {
 }
 
 /// The material Windows can draw: Mica Alt (as File Explorer has) from Windows 11 22H2, Mica on the first
-/// Windows 11, nothing before. Ported from appearance.rs's `backdrop`.
+/// Windows 11, nothing before.
 fn supported_material() -> Option<WindowBackgroundAppearance> {
     use windows::Wdk::System::SystemServices::RtlGetVersion;
     use windows::Win32::System::SystemInformation::OSVERSIONINFOW;
@@ -705,7 +703,7 @@ fn supported_material() -> Option<WindowBackgroundAppearance> {
 }
 
 fn pixels_of(size: FontSize) -> Pixels {
-    // The same 14/16/18 px useTheme.ts gave `<html>`.
+    // 14, 16 or 18 px per rem.
     px(match size {
         FontSize::Small => 14.,
         FontSize::Medium => 16.,
@@ -840,7 +838,7 @@ pub fn apply(cx: &mut App) {
     // gpui-component loads its registered theme for the mode, and only then are colors edited (its docs:
     // "edit colors in a second update after switching mode").
     Theme::change(if dark { ThemeMode::Dark } else { ThemeMode::Light }, None, cx);
-    // Notices at the bottom end, as the web app's Toaster had them (`position="bottom-right"`), clear of the toolbar.
+    // Notices at the bottom end, clear of the toolbar.
     let notices_at = if crate::i18n::is_rtl() {
         gpui_kit::Anchor::BottomLeft
     } else {
@@ -949,8 +947,8 @@ pub struct KindTone {
     pub fill: Option<Hsla>,
 }
 
-/// Tailwind's colors by name ("sky-500"), the ones the web UI used outside its tokens (the kinds' tones, cloud
-/// marks): sRGB, v3's values, which v4's OKLCH ones match closely on an sRGB screen. None for a name not here.
+/// Tailwind's colors by name ("sky-500"), the ones used outside the tokens (the kinds' tones, cloud marks): sRGB, v3's
+/// values, which v4's OKLCH ones match closely on an sRGB screen. None for a name not here.
 pub fn tailwind(name: &str) -> Option<Hsla> {
     let hex: u32 = match name {
         "sky-400" => 0x38bdf8,
@@ -1001,9 +999,9 @@ fn tone_color(spec: &str, t: &Tokens) -> Option<Hsla> {
     Some(color.opacity(opacity))
 }
 
-/// A kind of file's icon colors in the theme in use, from the Tailwind classes the TypeScript gave it:
-/// `text-…` is the stroke, `fill-…` the fill, and a `dark:` class wins in the dark theme.
-/// Cached per `(tone ptr/len, dark, muted_foreground)` so rows never re-parse Tailwind class strings per frame.
+/// A kind of file's icon colors in the theme in use, from the Tailwind classes glint-model gives it: `text-…` is the
+/// stroke, `fill-…` the fill, and a `dark:` class wins in the dark theme. Cached per `(tone ptr/len, dark,
+/// muted_foreground)` so rows never re-parse Tailwind class strings per frame.
 pub fn kind_tone(kind: &glint_model::file_types::Kind, cx: &App) -> KindTone {
     use std::cell::RefCell;
     use std::collections::HashMap;
@@ -1099,8 +1097,7 @@ pub fn folder_tone(cx: &App) -> Hsla {
     kind_tone(glint_model::file_types::folder_kind(), cx).color
 }
 
-/// The monospace family for paths, code and hex (index.css's `--font-mono`: Cascadia Mono), as the kit's theme
-/// holds it.
+/// The monospace family for paths, code and hex (Cascadia Mono), as the kit's theme holds it.
 pub fn mono_font(cx: &App) -> SharedString {
     gpui_kit::component::Theme::global(cx).mono_font_family.clone()
 }
@@ -1116,7 +1113,7 @@ mod tests {
     #[test]
     fn the_palette_keeps_its_accent_and_its_three_depths() {
         let (light, dark) = (Tokens::light(), Tokens::dark());
-        // The logo's pink, as index.css had it.
+        // The logo's pink.
         assert!(close(light.primary, hsl(333., 71., 51.)));
         assert!(close(dark.primary, hsl(330., 81., 60.)));
         assert!(close(light.background, hsl(0., 0., 100.)));

@@ -217,9 +217,9 @@ pub struct Line {
     pub name: String,
 }
 
-/// The lines of a sums file made with `algo`: GNU's (`<hex>  <name>`, `<hex> *<name>`) and BSD's
-/// (`SHA256 (<name>) = <hex>`). Blank lines and `#` comments are skipped. `skipped` counts the lines that were
-/// neither: a checksum of the wrong length or kind, or a name that isn't a file below the sums file's folder.
+/// The lines of a sums file made with `algo`: GNU's (`<hex> <name>`, `<hex> *<name>`) and BSD's (`SHA256 (<name>) =
+/// <hex>`). Blank lines and `#` comments are skipped. `skipped` counts the lines that were neither: a checksum of the
+/// wrong length or kind, or a name that isn't a file below the sums file's folder.
 pub fn parse(text: &str, algo: Algo) -> (Vec<Line>, usize) {
     let (mut lines, mut skipped) = (Vec::new(), 0);
     for raw in text.trim_start_matches('\u{feff}').lines() {

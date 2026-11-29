@@ -1,24 +1,20 @@
-//! Ctrl+K: commands, folders by frecency, the calculator (CommandPalette.tsx, History.tsx).
-//!
-//! Ported from src/components/explorer/CommandPalette.tsx and `paletteCommands` in Explorer.tsx. (History.tsx is
-//! the search history's popover; the palette never used it, so nothing of it is here.)
+//! Ctrl+K: commands, folders by frecency, the calculator.
 //!
 //! Type a few letters of a folder you have been to or of a command and Enter takes you there or does it. Text that
 //! looks like a path (`C:\…`, `\\server`, `~`, `%APPDATA%`, `.\…`) gets a "Go to" line first. `=` and a sum is
 //! worked out by the calculator as you type (calc.rs in glint-core), its answer the one result, and Enter copies it.
 //!
-//! | TypeScript                         | Here                                                   |
-//! |------------------------------------|--------------------------------------------------------|
-//! | `CommandPalette`                   | [`Palette`], opened with [`open`] / [`toggle`]          |
-//! | `Command`, `paletteCommands()`     | [`commands::Command`], [`commands::all`]                |
-//! | ranking, `looksLikePath`, `=`      | [`commands::results`], [`commands::rank`]               |
-//! | `FuzzyText`                        | [`commands::highlight_ranges`] drawn by the view        |
-//! | `calculate`                        | a [`Sources::calc`] (core's `calc::calculate`)          |
-//! | `usedScore`, `usedFolders`         | in [`commands`], with zoxide's folders from [`Sources`] |
+//! - [`Palette`], opened with [`open`] / [`toggle`].
+//! - [`commands::Command`], [`commands::all`]: the commands.
+//! - [`commands::results`], [`commands::rank`]: the ranking, "Go to" for text that looks like a
+//!   path, and `=`.
+//! - [`commands::highlight_ranges`]: the matched letters, drawn by the view.
+//! - A [`Sources::calc`] (core's `calc::calculate`): the calculator.
+//! - [`commands`] ranks the folders used, with zoxide's folders from [`Sources`].
 //!
-//! It is a dialog (the kit's dialog layer: the window behind is covered, Escape closes, focus returns where it
-//! was), without a title, placed near the top as the web one was. The keys inside it (arrows, Enter, Escape, Tab)
-//! are bound here, not in `actions::BINDINGS`: they only mean something while the palette has the focus.
+//! It is a dialog (the kit's dialog layer: the window behind is covered, Escape closes, focus returns where it was),
+//! without a title, placed near the top. The keys inside it (arrows, Enter, Escape, Tab) are bound here, not in
+//! `actions::BINDINGS`: they only mean something while the palette has the focus.
 //!
 //! **To wire it:** the workspace's `CommandPalette` action handler calls [`toggle`] (or [`open`]).
 //!
@@ -50,13 +46,13 @@ use std::pin::Pin;
 use std::sync::Arc;
 use std::time::Duration;
 
-/// How long after the last key the calculator is asked (the TypeScript's 60 ms): typing a long sum asks once.
+/// How long after the last key the calculator is asked: typing a long sum asks once.
 const CALC_DEBOUNCE: Duration = Duration::from_millis(60);
-/// The palette's width (`max-w-[40rem]`).
+/// The palette's width.
 const WIDTH: f32 = 640.;
-/// How far from the top it sits, of the window's height (`pt-[12vh]`).
+/// How far from the top it sits, of the window's height.
 const TOP: f32 = 0.12;
-/// Rows seen at once before the list scrolls (`max-h-[min(60vh,26rem)]`).
+/// Rows seen at once before the list scrolls.
 const MOST_ROWS: usize = 11;
 
 /// Works out an expression in the background (the calculator).

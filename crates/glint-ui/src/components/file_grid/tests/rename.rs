@@ -161,7 +161,7 @@ fn escape_cancels_and_a_click_elsewhere_commits(cx: &mut TestAppContext) {
         "Escape in the box does not also clear the selection"
     );
 
-    // Another tile pressed while the box is open: what is typed is kept, as the web app's blur did.
+    // Another tile pressed while the box is open: what is typed is kept.
     env.f2();
     env.visual.update(|window, cx| window.input("delta", cx));
     env.click(1);
@@ -291,7 +291,7 @@ fn escape_ends_a_search_and_clears_a_filter(cx: &mut TestAppContext) {
         env.explorer
             .read_with(&env.visual, |e, _| e.pane_tab(0).is_some_and(|t| t.find.is_some()))
     };
-    // A search's results: Escape on a tile ends the search (`clearFind`), and the folder's own tiles are back.
+    // A search's results: Escape on a tile ends the search, and the folder's own tiles are back.
     let task = env.explorer.update(&mut env.visual, |e, cx| {
         e.run_find("b", crate::explorer::Wider::default(), cx)
     });

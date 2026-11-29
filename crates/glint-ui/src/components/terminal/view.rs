@@ -1,16 +1,15 @@
-//! One terminal: a shell's screen, its keyboard and mouse (`TerminalView` in TerminalPanel.tsx).
+//! One terminal: a shell's screen, its keyboard and mouse.
 //!
-//! A live terminal ([`TerminalView::live`]) starts its shell once the element has measured how many columns and
-//! rows fit (the TypeScript fitted before spawning too), then:
+//! A live terminal ([`TerminalView::live`]) starts its shell once the element has measured how many columns and rows
+//! fit, then:
 //!
 //! - **Output** arrives on core's reader thread and is parsed into the [`Screen`] right there; the view only hears
 //!   "there is new output" through a channel, at most once a frame, and redraws. Folder reports and the shell's end
 //!   come the same way and become [`TerminalEvent`]s for the pane.
-//! - **Keys** are encoded to escape sequences by [`keys`](super::keys) and queued to the writer thread
-//!   ([`Outbox`]); the pane's keystroke interceptor calls [`TerminalView::key`] before the app's own shortcuts
-//!   can see them (every key but Ctrl+` is the shell's, as the TypeScript stopped propagation). Typed text and
-//!   input methods come through GPUI's input handler ([`EntityInputHandler`]), so composition (Chinese, Japanese,
-//!   Korean, dead keys) works.
+//! - **Keys** are encoded to escape sequences by [`keys`](super::keys) and queued to the writer thread ([`Outbox`]);
+//!   the pane's keystroke interceptor calls [`TerminalView::key`] before the app's own shortcuts can see them (every
+//!   key but Ctrl+` is the shell's). Typed text and input methods come through GPUI's input handler
+//!   ([`EntityInputHandler`]), so composition (Chinese, Japanese, Korean, dead keys) works.
 //! - **The mouse** selects (drag, double click for a word, triple for a line, Alt for a block), scrolls the
 //!   scrollback or the program (arrows in full-screen programs, wheel reports when it asked for the mouse),
 //!   reports clicks to programs that ask, and Ctrl+click opens the link under the pointer.
@@ -118,8 +117,7 @@ pub struct TerminalView {
 
 impl EventEmitter<TerminalEvent> for TerminalView {}
 
-/// The palette of the app's theme (`terminalTheme()`): the card as background, the text color, the primary color
-/// for the cursor.
+/// The palette of the app's theme: the card as background, the text color, the primary color for the cursor.
 pub fn palette_of(t: &theme::Tokens) -> Palette {
     let hex = |color: gpui_kit::Hsla| {
         let c: gpui_kit::Rgba = color.into();

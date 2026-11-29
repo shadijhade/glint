@@ -1,5 +1,4 @@
-//! Undo (Ctrl+Z): the last file operations, newest last, each with what takes it back. Ported from explorer.ts:
-//! `UndoStep`, `rememberUndo`, `nextUndo`, `undo`.
+//! Undo (Ctrl+Z): the last file operations, newest last, each with what takes it back.
 //!
 //! An operation that Ctrl+Z can take back (a copy, move, rename, deletion, new item, paste, Restore, a finished
 //! copy-queue job) calls [`Explorer::remember_undo`] with what takes it back and says so with an
@@ -69,9 +68,8 @@ impl UndoRunner for CoreRunner {
     }
 }
 
-/// What a taken-back compression says: files that wouldn't decompress stay compressed, so the undo didn't come
-/// all the way, and the person is told how many and why (the web app's second toast, `Couldn't decompress {n}
-/// files` with the first reason).
+/// What a taken-back compression says: files that wouldn't decompress stay compressed, so the undo didn't come all the
+/// way, and the person is told how many and why (`Couldn't decompress {n} files` with the first reason).
 fn wof_outcome(undone: WofUndone) -> Result<(), String> {
     if undone.failed_count == 0 {
         return Ok(());
@@ -96,8 +94,8 @@ impl Explorer {
         cx.set_global(RunnerOverride(runner));
     }
 
-    /// Keeps how to take back what was just done, for Ctrl+Z (the newest 50 steps) (`rememberUndo`). `label`
-    /// completes "Undid the {label}": "move of 3 items".
+    /// Keeps how to take back what was just done, for Ctrl+Z (the newest 50 steps). `label` completes "Undid the
+    /// {label}": "move of 3 items".
     pub fn remember_undo(&mut self, label: impl Into<String>, action: UndoAction, cx: &mut Context<Self>) -> UndoId {
         self.ops.undo_seq += 1;
         let id = UndoId(self.ops.undo_seq);
@@ -113,7 +111,7 @@ impl Explorer {
         id
     }
 
-    /// What Ctrl+Z would take back now, if anything: its id and label (`nextUndo`).
+    /// What Ctrl+Z would take back now, if anything: its id and label.
     pub fn next_undo(&self) -> Option<(UndoId, &str)> {
         self.ops.undo.last().map(|s| (s.id, s.label.as_str()))
     }
@@ -169,8 +167,8 @@ impl Explorer {
                 let done = match run {
                     UndoRun::File(op) => source.file_op(op).await.map(|_| ()),
                     UndoRun::RenameBatch(pairs) => runner.rename_batch(pairs).await,
-                    // Files that wouldn't decompress stay compressed: the undo didn't come all the way, and
-                    // the person is told which (the web app's second toast, "Couldn't decompress {n} files").
+                    // Files that wouldn't decompress stay compressed: the undo didn't come all the way, and the person
+                    // is told which ("Couldn't decompress {n} files").
                     UndoRun::Wof(id) => runner.wof_undo(id).await.and_then(wof_outcome),
                     UndoRun::RemoveLinks(paths) => runner.remove_links(paths).await,
                     UndoRun::Marks(items) => runner.put_marks(items).await,

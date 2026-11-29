@@ -1,20 +1,20 @@
-//! Quick Look: Space on the focused item shows it large over the window; the arrows flip through the list
-//! underneath; Space or Escape closes it (QuickLook.tsx, and Explorer.tsx's keys for it).
+//! Quick Look: Space on the focused item shows it large over the window; the arrows flip through the list underneath;
+//! Space or Escape closes it.
 //!
-//! It is a dialog of the kit's dialog layer (the window behind is covered, focus returns where it was), holding
-//! the same previewer the pane would show for the item ([`EntryView`] in [`Place::QuickLook`]). The item is the
-//! one the keyboard is on in the active tab, else the first selected (`rows[focusIndex] ?? selected[0]`); it
-//! follows that, so moving through the list moves the preview.
+//! It is a dialog of the kit's dialog layer (the window behind is covered, focus returns where it was), holding the
+//! same previewer the pane would show for the item ([`EntryView`] in [`Place::QuickLook`]). The item is the one the
+//! keyboard is on in the active tab, else the first selected; it follows that, so moving through the list moves the
+//! preview.
 //!
 //! **Keys** (context "QuickLook", in `actions::BINDINGS`): Space and Escape close it; the arrows move to the
 //! next or previous item of the list (`explorer.select_only`: the list underneath moves with it); Page Down
 //! and Page Up scroll the preview. The dialog's own box has the focus, so a previewer's text box never takes the
 //! arrows.
 //!
-//! **The explorer's flag.** `Explorer::quick_look` says Quick Look is open (the TypeScript's `quickLook`); the
-//! model clears it when the tab changes. Opening here sets it, and the view clears it when it goes. The
-//! workspace calls [`sync`] after explorer changes, which opens Quick Look when the model set the flag itself
-//! (Enter on a Recycle Bin item looks at it) and closes it when the model cleared it.
+//! **The explorer's flag.** `Explorer::quick_look` says Quick Look is open; the model clears it when the tab changes.
+//! Opening here sets it, and the view clears it when it goes. The workspace calls [`sync`] after explorer changes,
+//! which opens Quick Look when the model set the flag itself (Enter on a Recycle Bin item looks at it) and closes it
+//! when the model cleared it.
 
 use super::frame::{EntryEvent, EntryView, Place};
 use crate::explorer::{self, Explorer};
@@ -29,7 +29,7 @@ use std::time::{Duration, Instant};
 /// not a full picture decoded for every row it passes. A single press is still shown at once.
 const SETTLE: Duration = Duration::from_millis(70);
 
-/// The dialog's size in the usual state: at most `max-w-[80rem]` by `max-h-[56rem]`, with a margin of `p-8`.
+/// The dialog's size in the usual state: at most 80 rem by 56 rem, with a margin of 2 rem.
 const MAX_WIDTH: f32 = 1280.;
 const MAX_HEIGHT: f32 = 896.;
 const MARGIN: f32 = 32.;

@@ -1,24 +1,21 @@
-//! The Quick Search window: the shortcut's and the tray's search (QuickSearch.tsx, and the window of quick.rs).
+//! The Quick Search window: the shortcut's and the tray's search.
 //!
 //! Names on every drive as you type, from the instant search index where it runs (fd where it doesn't). Enter
 //! opens, Alt+Enter shows the item in Glint, Esc or a click elsewhere puts it away. Before anything is typed it
 //! offers the folders used most.
 //!
-//! | TypeScript / Rust before                | Here                                                                     |
-//! |-----------------------------------------|--------------------------------------------------------------------------|
-//! | `QuickSearch()` (the page)              | [`QuickSearch`], a GPUI view, in a window of its own                     |
-//! | `quick.rs` window, `summon`, `quick_hide` | [`window`]: [`prepare`], [`warm`], [`summon`], [`toggle`], [`hide`], [`close`] |
-//! | `findFiles`, `cancelFind`, `openItem`…  | [`Source`] (core in the app, a fake in tests); see [`source`]            |
-//! | `wordsOf`, `rank`, `Name`, status text  | [`search`]                                                               |
-//! | `usedFolders`, `useZoxide`              | [`search::used_folders`], the zoxide list the view keeps                 |
-//! | `quickReveal(path, dir)`                | [`QuickSearchEvent::Reveal`]                                              |
+//! - [`QuickSearch`], a GPUI view, in a window of its own.
+//! - [`window`]: [`prepare`], [`warm`], [`summon`], [`toggle`], [`hide`], [`close`].
+//! - [`Source`] (core in the app, a fake in tests) finds, opens and drags; see [`source`].
+//! - [`search`]: the words, the ranking and the status text.
+//! - [`search::used_folders`], the zoxide list the view keeps: the folders offered before anything is typed.
+//! - [`QuickSearchEvent::Reveal`]: show an item in Glint.
 //!
 //! # What start-up wires
 //!
-//! 1. After `actions::init`: `let hub = quick_search::init(cx);` and subscribe to it for
-//!    [`QuickSearchEvent::Reveal`]: open `path` in a new tab (a folder), or its folder with the file selected
-//!    (`dir == false`), through `Explorer::open_requested`, then bring the main window forward
-//!    (`quick_reveal` did exactly that).
+//! 1. After `actions::init`: `let hub = quick_search::init(cx);` and subscribe to it for [`QuickSearchEvent::Reveal`]:
+//!    open `path` in a new tab (a folder), or its folder with the file selected (`dir == false`), through
+//!    `Explorer::open_requested`, then bring the main window forward.
 //! 2. The shortcut's callback, the tray menu's "Quick search" and a `--quick-search` launch call
 //!    [`toggle`] (shortcut, tray: it also puts the window away when it is up and in front) or [`summon`]
 //!    (always shows).
@@ -57,8 +54,8 @@ mod tests;
 pub use source::{CoreSource, Found, Fut, Options, Source};
 pub use window::{LABEL, QuickSearchHub, close, hide, init, is_quick_window, is_shown, prepare, summon, toggle, warm};
 
-/// How long after the last key a search starts when files have to be walked for it (the TypeScript's 120 ms
-/// timer): a walk is worth starting only once the typing rests.
+/// How long after the last key a search starts when files have to be walked for it: a walk is worth starting only once
+/// the typing rests.
 const DEBOUNCE: Duration = Duration::from_millis(120);
 
 /// How long after the last key a search starts. Once the index has answered a search here (`instant`), the
@@ -129,8 +126,8 @@ pub(crate) fn bind_keys(cx: &mut App) {
 pub enum QuickSearchEvent {
     /// Put the window away. The window's plumbing does it; nothing else needs to.
     Hide,
-    /// Show `path` in Glint (`quickReveal`): a folder (`dir`) opens in a new tab; a file's folder opens with the
-    /// file selected. The window has been put away. Heard through the hub [`init`] returns.
+    /// Show `path` in Glint: a folder (`dir`) opens in a new tab; a file's folder opens with the file selected. The
+    /// window has been put away. Heard through the hub [`init`] returns.
     Reveal { path: String, dir: bool },
 }
 
@@ -295,13 +292,13 @@ impl QuickSearch {
         }
     }
 
-    /// Asks for the window to be put away (`quickHide`).
+    /// Asks for the window to be put away.
     fn hide(&mut self, cx: &mut Context<Self>) {
         self.was_active = false;
         cx.emit(QuickSearchEvent::Hide);
     }
 
-    /// Shows `path` in Glint and puts the window away (`quickReveal`).
+    /// Shows `path` in Glint and puts the window away.
     fn reveal(&mut self, path: String, dir: bool, cx: &mut Context<Self>) {
         self.was_active = false;
         cx.emit(QuickSearchEvent::Reveal { path, dir });
@@ -444,8 +441,8 @@ impl QuickSearch {
                 self.busy = false;
                 self.status = message.into();
             }
-            // NOTE(port): the TypeScript did the same: a search that ended in an error says "0 found" over the
-            // error's text, since `finished` follows `error`. Its message only shows if nothing follows.
+            // A search that ended in an error says "0 found" over the error's text, since `finished` follows `error`.
+            // Its message only shows if nothing follows.
             Found::Finished {
                 count,
                 elapsed,
@@ -460,7 +457,7 @@ impl QuickSearch {
 
     // ---- Keys ---------------------------------------------------------------------------------------------
 
-    /// Up and Down (clamped at the ends, the TypeScript's `Math.min`/`Math.max`).
+    /// Up and Down (clamped at the ends).
     fn move_active(&mut self, by: isize, cx: &mut Context<Self>) {
         let len = self.shown_entries().len();
         if len == 0 {
@@ -562,7 +559,7 @@ impl QuickSearch {
     // ---- The pointer ----------------------------------------------------------------------------------
 
     /// The pointer moved over row `row`: it is the highlighted one, and a press that has moved far enough is
-    /// dragged out of the window (`startDrag`).
+    /// dragged out of the window.
     fn row_moved(&mut self, row: usize, event: &MouseMoveEvent, cx: &mut Context<Self>) {
         self.set_active(row, cx);
         if event.pressed_button != Some(MouseButton::Left) {

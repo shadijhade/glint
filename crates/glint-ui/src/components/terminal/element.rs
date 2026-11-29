@@ -1,7 +1,7 @@
 //! The element that paints a terminal's screen.
 //!
-//! xterm.js drew its own canvas; this is the GPUI equivalent. It owns no state: it reads a
-//! [`Snapshot`](super::emu::Snapshot) of the [`Screen`], paints it, and tells the view what it measured.
+//! It owns no state: it reads a [`Snapshot`](super::emu::Snapshot) of the [`Screen`], paints it, and tells the view
+//! what it measured.
 //!
 //! **What it paints**, in order: the background; each row's fills (cell backgrounds); the selection; each row's
 //! runs of text, shaped with the mono font and `force_width` set to the cell width so every glyph sits on the
@@ -450,7 +450,7 @@ impl TerminalElement {
         }
     }
 
-    /// The character under a block cursor, in the accent color (`cursorAccent`).
+    /// The character under a block cursor, in the accent color.
     fn paint_cursor_glyph(
         &self,
         cursor: &Cursor,

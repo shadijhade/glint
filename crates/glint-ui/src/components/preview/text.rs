@@ -1,27 +1,21 @@
 //! Text and code, highlighted with the kit's Editor (read-only).
-//! Ported from FilePreview.tsx's `TextPreview` and `useText`, src/lib/highlight.tsx and src/lib/highlighter.ts.
 //!
-//! What the TypeScript had, and where it is here:
-//!
-//! | TypeScript                                   | Here                                                          |
-//! |----------------------------------------------|---------------------------------------------------------------|
-//! | `useText(entry, encoding)`                   | [`TextPreview::read`], through a [`TextSource`]                |
-//! | `TEXT_BYTES`, `TEXT_LINES`, `SHOWS_START`    | [`TEXT_BYTES`], [`TEXT_LINES`], the note under the text        |
-//! | `SyntaxHighlighter` (Prism)                  | the kit's Editor, read-only, highlighted by syntect            |
-//! | `LANGUAGE_BY_EXT`, `languageFor`             | [`language_for`], [`LANGUAGE_NAMES`]                           |
-//! | the wrap, encoding and copy buttons          | the toolbar at the top corner                                  |
-//! | `ENCODINGS`, `encodingName`, `encodingMenu`  | [`ENCODINGS`], [`encoding_name`], the encoding menu            |
-//! | a binary file                                | a [`HexPreview`] in its place (Windows' own previewer is the frame's) |
-//! | `Waiting`, `Centered`, `BigIcon`             | [`waiting`], [`note_centered`], [`big_icon`] (the other previewers use them) |
+//! - [`TextPreview::read`], through a [`TextSource`]: the file's text, in an encoding.
+//! - [`TEXT_BYTES`], [`TEXT_LINES`], the note under the text: how much is read and shown.
+//! - The kit's Editor, read-only, highlighted by syntect.
+//! - [`language_for`], [`LANGUAGE_NAMES`]: the language by the file's extension.
+//! - The toolbar at the top corner: the wrap, encoding and copy buttons.
+//! - [`ENCODINGS`], [`encoding_name`], the encoding menu.
+//! - A binary file gets a [`HexPreview`] in its place (Windows' own previewer is the frame's).
+//! - [`waiting`], [`note_centered`], [`big_icon`]: the states (the other previewers use them).
 //!
 //! The file is read in the background (the first 256 KB, in its own encoding or the one chosen), and only
 //! the first 2,000 lines are shown, with the note that says so.
 //!
-//! **Convert to UTF-8** (`encodingMenu`, `convertToUtf8`): above the encoding list, for a file on this PC that
-//! isn't UTF-8. [`convert_to_utf8`] runs glint-core's `text_to_utf8` (the file rewritten in its place, the
-//! original recycled) and offers Undo for 8 s as well as Ctrl+Z, through the same step the other file actions
-//! leave (`action_run::offer_undo`); the palette's "Convert the selected text files to UTF-8" calls it too.
-//! The web app ignored the action's progress (`() => {}`), and so does this.
+//! **Convert to UTF-8**: above the encoding list, for a file on this PC that isn't UTF-8. [`convert_to_utf8`] runs
+//! glint-core's `text_to_utf8` (the file rewritten in its place, the original recycled) and offers Undo for 8 s as well
+//! as Ctrl+Z, through the same step the other file actions leave (`action_run::offer_undo`); the palette's "Convert the
+//! selected text files to UTF-8" calls it too. The action's progress is not shown.
 
 use super::hex::HexPreview;
 use super::more::{self, OpenMore};
@@ -52,8 +46,7 @@ pub(super) const SPINNER_DELAY: Duration = Duration::ZERO;
 
 // ---- Languages --------------------------------------------------------------------------------------------
 
-/// The languages Glint highlights, by Prism's names (`LANGUAGE_NAMES` in highlight.tsx): anything else
-/// previews as plain text.
+/// The languages Glint highlights, by Prism's names: anything else previews as plain text.
 pub const LANGUAGE_NAMES: [&str; 20] = [
     "bash",
     "c",
@@ -77,7 +70,7 @@ pub const LANGUAGE_NAMES: [&str; 20] = [
     "yaml",
 ];
 
-/// A file extension's language, by Prism's name (`languageFor`): "text" for the rest.
+/// A file extension's language, by Prism's name: "text" for the rest.
 pub fn language_for(ext: &str) -> &'static str {
     match ext {
         "sh" | "bash" => "bash",
@@ -164,7 +157,7 @@ pub const ENCODINGS: [(&str, &str); 22] = [
     ("UTF-16BE", "Unicode (UTF-16, big-endian)"),
 ];
 
-/// What an encoding is called (`encodingName`): its entry in [`ENCODINGS`], or the label as it is.
+/// What an encoding is called: its entry in [`ENCODINGS`], or the label as it is.
 pub fn encoding_name(label: &str) -> String {
     ENCODINGS
         .iter()
@@ -202,8 +195,8 @@ pub(super) fn entry_of(path: &str) -> glint_model::entries::FileEntry {
     )
 }
 
-/// Whether the file is read out of an archive or from a remote (what `isArchived(entry)` said): its parent
-/// is in an archive, or it is on a connection. A zip file itself is a file like any other.
+/// Whether the file is read out of an archive or from a remote: its parent is in an archive, or it is on a connection.
+/// A zip file itself is a file like any other.
 pub(super) fn is_archived_path(path: &str) -> bool {
     use glint_model::paths::{in_archive_path, is_remote_path, parent_path};
     is_remote_path(path) || in_archive_path(&parent_path(path))
@@ -265,8 +258,8 @@ pub(super) fn note_centered(id: &'static str, text: SharedString, cx: &App) -> A
         .into_any_element()
 }
 
-/// The file's kind, large, with why it isn't shown (`BigIcon`). (The archive password form the TypeScript showed
-/// under a note asking for one is `probe.rs`'s `Failed` body.)
+/// The file's kind, large, with why it isn't shown. (The archive password form under a note asking for one is
+/// `probe.rs`'s `Failed` body.)
 pub(super) fn big_icon(path: &str, note: Option<SharedString>, cx: &App) -> AnyElement {
     let kind = glint_model::file_types::kind_of(&entry_of(path));
     let t = theme::tokens(cx);
@@ -352,9 +345,8 @@ pub fn can_convert_to_utf8(path: &str, encoding: Option<&str>) -> bool {
     local && encoding.is_some_and(|label| !label.eq_ignore_ascii_case("utf-8"))
 }
 
-/// Convert to UTF-8 (`convertToUtf8`): `paths` rewritten as UTF-8, read as `encoding` (None: as detected), the
-/// originals recycled. A conversion offers Undo; one that fails says why. The task ends with whether anything
-/// was made.
+/// Convert to UTF-8: `paths` rewritten as UTF-8, read as `encoding` (None: as detected), the originals recycled. A
+/// conversion offers Undo; one that fails says why. The task ends with whether anything was made.
 pub fn convert_to_utf8(paths: Vec<String>, encoding: Option<String>, window: &mut Window, cx: &mut App) -> Task<bool> {
     let call = converter(cx)(paths, encoding);
     window.spawn(cx, async move |cx| {
@@ -436,7 +428,7 @@ enum Load {
     Waiting,
     /// The read failed, with why.
     Failed(SharedString),
-    /// Not text: its bytes (`HexView`; Windows' previewer for it is the frame's to offer).
+    /// Not text: its bytes (Windows' previewer for it is the frame's to offer).
     Binary(Entity<HexPreview>),
     /// "This file is empty."
     Empty,
@@ -551,7 +543,7 @@ impl TextPreview {
         self.read(window, cx);
     }
 
-    /// Reads the file again (it changed on disk: the TypeScript re-read when `entry.modified` changed).
+    /// Reads the file again (it changed on disk).
     pub fn reload(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.read(window, cx);
     }
@@ -574,7 +566,7 @@ impl TextPreview {
         }
     }
 
-    /// Whether long lines wrap (off at first, as the TypeScript's `wrap`).
+    /// Whether long lines wrap (off at first).
     #[cfg(test)]
     pub fn wrapping(&self) -> bool {
         self.wrap
@@ -616,8 +608,8 @@ impl TextPreview {
         }
     }
 
-    /// Convert to UTF-8: the file read as `read_as` is rewritten in its place; when that made it, it is read again
-    /// as detected (UTF-8 now), as `setEncoding(null)` did.
+    /// Convert to UTF-8: the file read as `read_as` is rewritten in its place; when that made it, it is read again as
+    /// detected (UTF-8 now).
     fn convert(&mut self, read_as: String, window: &mut Window, cx: &mut Context<Self>) {
         self.menu = None;
         let task = convert_to_utf8(vec![self.path.clone()], Some(read_as), window, cx);
@@ -1028,7 +1020,7 @@ mod tests {
         ] {
             assert_eq!(language_for(ext), language, "{ext}");
         }
-        // Every language the TypeScript bundled has a grammar name here; plain text has none.
+        // Every language in the list has a grammar name; plain text has none.
         for name in LANGUAGE_NAMES {
             assert!(editor_language(name).is_some(), "{name}");
         }

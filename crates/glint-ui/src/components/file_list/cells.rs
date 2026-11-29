@@ -1,5 +1,5 @@
-//! One line of the list: a row of an item, or the header of a group (`renderRow` and `renderLine` in
-//! FileList.tsx). Built only for the lines on screen.
+//! One line of the list: a row of an item, or the header of a group. Built only for the lines on
+//! screen.
 
 use super::{FileList, Frame, InsideInfo, Track};
 use crate::components::file_grid::thumbnail::thumbnail_square;
@@ -40,8 +40,8 @@ const BAR_FROM: f64 = 40.;
 pub const BIGGEST_OF: usize = 4000;
 
 /// A folder's size: the index's total for a search result (or the Recycle Bin's, with `located`), else its size
-/// measured here (`sizes`: the subfolders of the open folder, by name, from `Explorer::size_run`) (`sizeOf`). A
-/// folder nobody has measured has none.
+/// measured here (`sizes`: the subfolders of the open folder, by name, from `Explorer::size_run`). A folder nobody has
+/// measured has none.
 pub fn size_of(entry: &FileEntry, located: bool, sizes: Option<&HashMap<String, u64>>) -> Option<u64> {
     if entry.dir {
         if located {
@@ -64,12 +64,12 @@ pub fn size_words(entry: &FileEntry, size: Option<u64>, measuring: bool) -> Stri
 }
 
 /// A folder that files dragged in can be dropped on: not one in an archive (read-only), nor one Windows keeps
-/// closed, nor one in the Recycle Bin (`dropPath`). The drag part uses it to answer a drop over a row.
+/// closed, nor one in the Recycle Bin. The drag part uses it to answer a drop over a row.
 pub fn drop_path(entry: &FileEntry) -> Option<&str> {
     (entry.dir && !is_archived(entry) && !is_closed(entry) && !is_recycled(entry)).then_some(entry.path.as_str())
 }
 
-/// Why an item in an archive can't be opened, for its lock mark (`lockReason`).
+/// Why an item in an archive can't be opened, for its lock mark.
 pub fn lock_reason(entry: &FileEntry) -> SharedString {
     if entry.attrs & attr::ENCRYPTED != 0 {
         t!("Password-protected")
@@ -78,7 +78,7 @@ pub fn lock_reason(entry: &FileEntry) -> SharedString {
     }
 }
 
-/// The size bar's share: whole percent of the biggest, or 0 below 40% (`sizePct`).
+/// The size bar's share: whole percent of the biggest, or 0 below 40%.
 pub fn size_percent(size: Option<u64>, max: u64) -> u32 {
     let Some(size) = size.filter(|&s| s > 0) else { return 0 };
     if max == 0 {
@@ -381,9 +381,8 @@ impl FileList {
         // is made when the tooltip is shown.
         let date_text: SharedString = format_date_shared(entry.modified, frame.now, i18n::language()).into();
         let size_text = size_words(entry, size, frame.measuring);
-        // What was read of the item: its marks (a label, tags, a comment: nothing is made for an item without
-        // any, or not read yet), and what it says of itself while a column of that is shown. Both are empty until
-        // read, as the web's were.
+        // What was read of the item: its marks (a label, tags, a comment: nothing is made for an item without any, or
+        // not read yet), and what it says of itself while a column of that is shown. Both are empty until read.
         let (marked, tag_dots, media) = {
             let facts = self.facts.read(cx);
             let marked = facts
@@ -573,7 +572,7 @@ impl FileList {
                         date_cell(i, width, date_text.clone(), (entry.modified, frame.recycled), hot, t)
                     }
                     ColumnId::Type => text_cell(width, type_label(entry), false, t),
-                    // What photos, videos and songs say about themselves (media.ts's facts), empty until read.
+                    // What photos, videos and songs say about themselves, empty until read.
                     ColumnId::Taken => taken_cell(i, width, &media, t),
                     ColumnId::Dimensions => text_cell(width, media.dimensions.clone(), false, t),
                     ColumnId::Duration => text_cell(width, media.duration.clone(), true, t),
@@ -638,7 +637,7 @@ impl FileList {
         }
         let fill =
             if flashed {
-                // The web's `glint-flash`: the ring holds for the first fifth of 1.15 s, then fades out.
+                // The flash: the ring holds for the first fifth of 1.15 s, then fades out.
                 let primary = t.primary;
                 fill.with_animation(("file-row-flash", i), Animation::new(FLASH), move |fill, delta| {
                     match flash_strength(delta) {
@@ -716,7 +715,7 @@ impl FileList {
                 cx.listener(move |this, event: &MouseDownEvent, window, cx| this.row_down(i, event, window, cx)),
             );
         // The pointer resting on a row finds out what isn't known about its item; on a folder it
-        // also reads the folder ahead, and leaving it stops that (`hoverFolder`).
+        // also reads the folder ahead, and leaving it stops that.
         let line = line.on_hover(cx.listener(move |this, hovered: &bool, _, cx| {
             this.rest_on_row(i, *hovered, cx);
             if let Some(path) = &folder {
@@ -831,10 +830,9 @@ pub(super) fn where_track<E: Styled>(cell: E) -> E {
     cell
 }
 
-/// "Document, 12 KB, Today 9:31 PM": what a row says besides its name, for a screen reader: its kind, size and
-/// date, then what its file says of itself, in the columns of that (a screen reader hears them as the cells are
-/// drawn: the web read them out of the cells). Written into one string, as it is made for every visible row on
-/// every frame.
+/// "Document, 12 KB, Today 9:31 PM": what a row says besides its name, for a screen reader: its kind, size and date,
+/// then what its file says of itself, in the columns of that (a screen reader hears them as the cells are drawn).
+/// Written into one string, as it is made for every visible row on every frame.
 #[cfg(test)]
 fn describe_row(entry: &FileEntry, size: &str, date: &str, media: &MediaCells) -> SharedString {
     describe_marked(entry, size, date, media, None)
@@ -1172,8 +1170,7 @@ fn group_header(header: &GroupHeader, index: usize, t: &Tokens) -> AnyElement {
     } else {
         count.to_string()
     };
-    // The web hid these from a screen reader (`role="presentation"`); a named group says which kind the rows
-    // after it belong to.
+    // Named groups, so a screen reader hears which kind the rows after one belong to.
     row_start()
         .id(("file-group", index))
         .role(Role::Group)

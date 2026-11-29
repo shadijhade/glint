@@ -1,10 +1,8 @@
-//! A recording's waveform under its player (`Waveform` of Waveform.tsx): how loud each stretch of it is, and
-//! where it is playing.
+//! A recording's waveform under its player: how loud each stretch of it is, and where it is playing.
 //!
-//! The TypeScript decoded the whole file in the page (`decodeAudioData`) and kept each of 480 bars' loudest
-//! sample. Here Media Foundation's source reader decodes it, on a thread of its own, to 16-bit sound at
-//! 22,050 Hz (a tenth of the data a recording usually has), and [`Peaks`] keeps the loudest sample of every
-//! 1,024 frames, which [`Peaks::finish`] folds into the 480 bars. Recordings over [`MAX_BYTES`] aren't decoded.
+//! Media Foundation's source reader decodes the file, on a thread of its own, to 16-bit sound at 22,050 Hz (a tenth of
+//! the data a recording usually has), and [`Peaks`] keeps the loudest sample of every 1,024 frames, which
+//! [`Peaks::finish`] folds into the 480 bars. Recordings over [`MAX_BYTES`] aren't decoded.
 
 use gpui_kit::{Bounds, Hsla, IntoElement, Pixels, Styled as _, canvas, fill, point, px, size};
 use std::sync::Arc;
@@ -30,7 +28,7 @@ pub struct Peaks {
 }
 
 impl Peaks {
-    /// For sound of `channels` channels (only the first two count, as in the TypeScript).
+    /// For sound of `channels` channels (only the first two count).
     pub fn new(channels: usize) -> Self {
         Peaks {
             channels: channels.max(1),

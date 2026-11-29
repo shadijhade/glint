@@ -1,8 +1,8 @@
 //! Type-ahead: letters typed in the list jump to the next name that starts with them.
 //!
-//! Ported from the last branch of the list's `onKey` in Explorer.tsx. What was typed is kept for 900 ms; one
-//! letter pressed again and again cycles through the names that start with it; several different letters
-//! search from the focused item itself. Pure, so the timing and the search are tested without a window.
+//! What was typed is kept for 900 ms; one letter pressed again and again cycles through the names that start with it;
+//! several different letters search from the focused item itself. Pure, so the timing and the search are tested without
+//! a window.
 
 use std::time::{Duration, Instant};
 

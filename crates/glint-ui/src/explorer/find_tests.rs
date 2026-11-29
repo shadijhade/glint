@@ -1030,7 +1030,7 @@ mod in_comments {
     }
 
     impl Rig {
-        /// The list's lines as words: a header as "# name (n)", a row by its name, a line under it as "  text".
+        /// The list's lines as words: a header as "# name (n)", a row by its name, a line under it as " text".
         fn lines(&self, cx: &TestAppContext) -> Vec<String> {
             self.read(cx, |e| {
                 let rows = &e.active_tab().expect("a tab").rows;

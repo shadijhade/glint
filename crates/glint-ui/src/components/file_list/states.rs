@@ -1,5 +1,4 @@
-//! What the list says when it has no rows to draw: loading, errors, folders Windows keeps closed, empty
-//! folders (`empty` and `NoAccessView` in Explorer.tsx, worded as they are there).
+//! What the list says when it has no rows to draw: loading, errors, folders Windows keeps closed, empty folders.
 
 use super::{FileList, FileListEvent, TabView};
 use crate::explorer::{LoadState, TabId, Wider};
@@ -23,7 +22,7 @@ type PickFolder = Arc<dyn Fn(String, isize) -> pickers::Fut<Result<Option<String
 struct Services {
     /// A folder the person picks (`None`: cancelled), given the dialog's title and the owner window.
     pick_folder: PickFolder,
-    /// Whether Windows keeps recently opened items (`recentKept`). Blocks (the registry), so it runs off the UI thread.
+    /// Whether Windows keeps recently opened items. Blocks (the registry), so it runs off the UI thread.
     recent_kept: Arc<dyn Fn() -> bool + Send + Sync>,
 }
 
@@ -235,14 +234,14 @@ impl FileList {
         }
     }
 
-    /// A search again in `tab`, wider than Settings say if `wider` says so (`runFind(query, { scope, .. })`).
+    /// A search again in `tab`, wider than Settings say if `wider` says so.
     fn search_again(&mut self, tab: TabId, query: &str, wider: Wider, cx: &mut Context<Self>) {
         self.explorer
             .update(cx, |explorer, cx| explorer.run_find_in(tab, query, wider, cx).detach());
     }
 
     /// "Add a folder" in the empty Gallery: a folder picked is added to Settings' gallery folders, and the Gallery
-    /// is read again (`addGalleryFolder`).
+    /// is read again.
     fn add_gallery_folder(&mut self, tab: TabId, window: &mut Window, cx: &mut Context<Self>) {
         let owner = core_bridge::hwnd_of(window).map_or(0, |h| h.0 as isize);
         let picked = (services(cx).pick_folder)(t!("A folder for the gallery").to_string(), owner);
@@ -479,7 +478,7 @@ impl FileList {
             .into_any_element()
     }
 
-    /// A folder Windows keeps this account out of: why, and what can be done (`NoAccessView`).
+    /// A folder Windows keeps this account out of: why, and what can be done.
     fn no_access_view(
         &self,
         view: &TabView,

@@ -1,4 +1,4 @@
-//! Settings (ported from src/components/SettingsView.tsx, and reworked in 0.13).
+//! Settings.
 //!
 //! **How it shows.** A dialog of the window's dialog layer (54 rem wide, at most 85% of the window high): a side
 //! list on the left, with a search box over its pages in groups (Look, Browse, Search, Connect, Glint), and one page
@@ -14,18 +14,12 @@
 //! so the app reacts (theme, the tray, the explorer) and saves by itself; Settings keeps only what is being typed
 //! and what core said last.
 //!
-//! | TypeScript                                   | Here                                               |
-//! |----------------------------------------------|----------------------------------------------------|
-//! | `Section`, `Row`, `SwitchRow`, `Segmented`   | [`widgets`]                                        |
-//! | `PatternEditor`                              | [`pattern::PatternEditor`]                         |
-//! | `InstantSearch`                              | [`instant::InstantSearch`]                         |
-//! | `AgentsSection`                              | [`agents::Agents`]                                 |
-//! | `CloudsSection`                              | [`clouds::Clouds`]                                 |
-//! | `ToolsSection`                               | [`tools::Tools`]                                   |
-//! | `FileExplorerRows`                           | [`integration::FileExplorerRows`]                  |
-//! | About, `UpdateRow`, `SettingsFileRows`       | [`about::About`], [`transfer::Transfer`]           |
-//! | the other sections                           | `general.rs`, methods of [`SettingsView`]          |
-//! | `invoke(..)` and Tauri's dialogs             | [`backend::Backend`] (a fake in the tests)         |
+//! - [`widgets`]: sections, rows, switches and segmented choices.
+//! - [`pattern::PatternEditor`], [`instant::InstantSearch`], [`agents::Agents`], [`clouds::Clouds`], [`tools::Tools`]
+//!   and [`integration::FileExplorerRows`]: the sections with more to them than settings.
+//! - [`about::About`], [`transfer::Transfer`]: About, with updates and the settings file.
+//! - `general.rs`, methods of [`SettingsView`]: the other sections.
+//! - [`backend::Backend`] (a fake in the tests): the calls to core and Windows' dialogs.
 //!
 //! The connect-a-cloud and folder-rules dialogs are asked for with a [`SettingsEvent`] after Settings closes
 //! itself. Which shortcut another app holds is told to the view with [`SettingsView::set_quick_taken`] by whoever
@@ -75,7 +69,7 @@ use glint_model::store::Settings;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-/// The section Settings opens at to show About, where an update installs (`openAbout`).
+/// The section Settings opens at to show About, where an update installs.
 pub const ABOUT: &str = "settings-about";
 
 /// How long a row search opened stays marked.
@@ -83,13 +77,13 @@ const MARKED_FOR: Duration = Duration::from_millis(2600);
 /// How long a section that was asked for is kept at the top of its page while the page settles.
 const SECTION_HELD: Duration = Duration::from_millis(600);
 
-/// What Settings asks of the rest of the app. It closes itself first, as the TypeScript's did ("Settings sits
-/// above everything: it goes first"); the workspace opens the dialog asked for.
+/// What Settings asks of the rest of the app. It closes itself first ("Settings sits above everything: it goes first");
+/// the workspace opens the dialog asked for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SettingsEvent {
-    /// Clouds → Connect a cloud: the dialog that connects one (`addRemote`).
+    /// Clouds → Connect a cloud: the dialog that connects one.
     ConnectCloud,
-    /// Clouds → Folder rules: the folder rules dialog (`openRules`).
+    /// Clouds → Folder rules: the folder rules dialog.
     FolderRules,
 }
 
@@ -133,7 +127,7 @@ pub struct SettingsView {
     /// Until when the row search opened stays marked; it's scrolled into view once drawn.
     marked_until: Option<Instant>,
     reveal_mark: bool,
-    /// A shortcut another app holds, when the tray could not take it (`quickTaken`).
+    /// A shortcut another app holds, when the tray could not take it.
     // Told by whoever registers the hotkey, through [`tell_quick_taken`] (the open view hears it at once; a Settings
     // opened later starts with what was last said).
     quick_taken: Option<String>,
@@ -376,7 +370,7 @@ impl SettingsView {
         .detach();
     }
 
-    /// Says which shortcut another app holds, so the Shortcut row warns about it (`quickTaken`).
+    /// Says which shortcut another app holds, so the Shortcut row warns about it.
     pub fn set_quick_taken(&mut self, shortcut: Option<String>, cx: &mut Context<Self>) {
         self.quick_taken = shortcut;
         cx.notify();

@@ -1,6 +1,5 @@
-//! Settings → AI agents: how agents that speak the Model Context Protocol are told to start Glint's server
-//! (mcp.rs), Windows' own agent registry (odr.exe), and what agents did through Glint, with Undo
-//! (`AgentsSection`, `WindowsAgentsRow` and `AgentActions` of SettingsView.tsx).
+//! Settings → AI agents: how agents that speak the Model Context Protocol are told to start Glint's server (mcp.rs),
+//! Windows' own agent registry (odr.exe), and what agents did through Glint, with Undo.
 
 use super::backend::{Backend, McpSetup};
 use super::widgets::{self, bad, good};

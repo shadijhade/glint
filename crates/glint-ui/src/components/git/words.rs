@@ -1,7 +1,5 @@
-//! What Git's parts say and how they look: the marks' badges, the chip's and the status bar's wording, the colors
-//! of a change, and which file is a folder's README.
-//! Ported from `GIT_BADGE` and `gitOf` (FileList.tsx), `GitChip.tsx`, `GitWork` (StatusBar.tsx), `readmeOf`
-//! (ReadmeCard.tsx).
+//! What Git's parts say and how they look: the marks' badges, the chip's and the status bar's wording, the colors of a
+//! change, and which file is a folder's README.
 //!
 //! Everything is a plain function of its inputs, so it is tested without a window.
 
@@ -91,7 +89,7 @@ impl Tone {
 
 // ---- The marks in rows --------------------------------------------------------------------------------------
 
-/// What a row draws for a mark (`GIT_BADGE`): a small word after the name, in the mark's tone.
+/// What a row draws for a mark: a small word after the name, in the mark's tone.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Badge {
     /// The word on the pill: "Conflict", "Changed", "Staged" or "New".
@@ -131,14 +129,14 @@ pub fn badge(mark: GitMark, dir: bool) -> Option<Badge> {
 }
 
 /// What Git says of one row: its badge, and whether `.gitignore` leaves it out (the row shows faded and its name
-/// tooltip says so) (`gitOf`).
+/// tooltip says so).
 #[derive(Clone, Debug, PartialEq)]
 pub struct RowGit {
     pub badge: Option<Badge>,
     pub ignored: bool,
 }
 
-/// `gitOf`: what the folder's marks (by lowercase name) say of `entry`.
+/// What the folder's marks (by lowercase name) say of `entry`.
 pub fn row_git(entry: &FileEntry, marks: Option<&glint_model::groups::GitMarks>) -> RowGit {
     let mark = marks.and_then(|marks| marks.get(&entry.lower)).copied();
     RowGit {
@@ -204,8 +202,8 @@ pub fn behind_title(view: &View) -> SharedString {
     )
 }
 
-/// The phrases of what changed, in the TypeScript's order and wording: "2 with conflicts", "3 changed", "1 staged",
-/// "4 new". Nothing for a kind with none.
+/// The phrases of what changed, in order: "2 with conflicts", "3 changed", "1 staged", "4 new". Nothing for a kind with
+/// none.
 pub fn changes(counts: &Counts) -> Vec<SharedString> {
     let mut out = Vec::new();
     if counts.conflicted > 0 {
@@ -223,7 +221,7 @@ pub fn changes(counts: &Counts) -> Vec<SharedString> {
     out
 }
 
-/// One kind of change in the popover's bar and pills (`statusParts`).
+/// One kind of change in the popover's bar and pills.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Part {
     pub key: &'static str,
@@ -314,7 +312,7 @@ pub fn tracks_line(view: &View) -> (SharedString, Option<std::ops::Range<usize>>
 
 // ---- The status bar -----------------------------------------------------------------------------------------
 
-/// How Git status of the folder went: what the status bar says and what its hover text adds (`GitWork`).
+/// How Git status of the folder went: what the status bar says and what its hover text adds.
 #[derive(Clone, Debug, PartialEq)]
 pub struct StatusLine {
     /// "git · 12 ms", "git · waits for trust", "git · F5 for status". The bar draws it after a "· ", from the
@@ -393,8 +391,7 @@ pub const README_NAMES: [&str; 5] = [
     "readme.mkdn",
 ];
 
-/// A folder's README, if it has one that can be read without downloading it (an online-only file would be)
-/// (`readmeOf`).
+/// A folder's README, if it has one that can be read without downloading it (an online-only file would be).
 pub fn readme_of(entries: &[FileEntry]) -> Option<&FileEntry> {
     let mut best: Option<&FileEntry> = None;
     let mut rank = README_NAMES.len();

@@ -26,7 +26,7 @@ pub type ShowFn = Rc<
     dyn Fn(&Window, u32, Option<Bounds<Pixels>>, &str, bool) -> Result<async_channel::Receiver<Event>, PreviewError>,
 >;
 
-/// What the start of a file says about it (`readTextPreview`'s flags).
+/// What the start of a file says about it.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Probe {
     /// Not text: the preview shows Windows' previewer for it, or its bytes.
@@ -35,7 +35,7 @@ pub struct Probe {
     pub empty: bool,
 }
 
-/// What is directly inside a folder (`FolderPreview`'s `listDir`).
+/// What is directly inside a folder.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Counts {
     pub folders: usize,
@@ -44,7 +44,7 @@ pub struct Counts {
     pub bytes: u64,
 }
 
-/// What an archive holds, from its list of entries (`ArchivePeek`).
+/// What an archive holds, from its list of entries.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ArchiveFacts {
     /// "ZIP", "7z"…
@@ -96,11 +96,11 @@ impl Native {
 /// Everything the preview asks of the outside world.
 #[derive(Clone)]
 pub struct Sources {
-    /// The start of a file, to tell text from bytes (`readTextPreview`).
+    /// The start of a file, to tell text from bytes.
     pub probe: Ask<Result<Probe, String>>,
     /// What is directly inside a folder.
     pub counts: Ask<Result<Counts, String>>,
-    /// A file in an archive (or on a remote), copied out to a temp file to be shown: its path (`archiveExtract`).
+    /// A file in an archive (or on a remote), copied out to a temp file to be shown: its path.
     pub extract: Ask<Result<String, String>>,
     /// What an archive holds.
     pub archive: Ask<Result<ArchiveFacts, String>>,
@@ -117,7 +117,7 @@ pub struct Sources {
     pub wallpaper: Ask<Result<(), String>>,
     /// The text in a picture, read by Windows' OCR, a line each.
     pub ocr: Ask<Result<Vec<String>, String>>,
-    /// Shows a file in File Explorer, selected (`revealItemInDir`).
+    /// Shows a file in File Explorer, selected.
     pub reveal: Rc<dyn Fn(&str)>,
     /// Windows' preview handlers.
     pub native: Native,
@@ -249,7 +249,7 @@ impl Sources {
     }
 }
 
-/// Opens File Explorer with `path` selected (`/select,`), as `revealItemInDir` did.
+/// Opens File Explorer with `path` selected (`/select,`).
 fn reveal_in_file_explorer(path: &str) {
     let path = path.to_string();
     // Explorer is a separate process; starting it waits for nothing, but still not on the UI thread.

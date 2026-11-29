@@ -1,22 +1,17 @@
-//! SQLite databases: their tables and SQL (`SqlitePreview` in DataPreview.tsx, `isSqliteCandidate`).
+//! SQLite databases: their tables and SQL.
 //!
-//! What the TypeScript had, and where it is here:
+//! - [`SqlitePreview`]: the header's facts, three tabs, a filter, a card per schema object.
+//! - [`SqliteInspect`] (glint-core's `inspect_sqlite`, which reads the header and the schema page, not the data).
+//! - [`Group`], [`matching`], [`totals`]: the objects grouped and filtered.
+//! - The copy button on a card, with its check mark for 1.4 s.
+//! - [`SqlitePreview::show_rows`]: the table's rows in a [`QueryView`] (see below).
+//! - [`is_sqlite_candidate`]: which files.
 //!
-//! | TypeScript                                   | Here                                                          |
-//! |----------------------------------------------|---------------------------------------------------------------|
-//! | `SqlitePreview`                              | [`SqlitePreview`]: the header's facts, three tabs, a filter, a card per schema object |
-//! | `inspectSqlite`                              | [`SqliteInspect`] (glint-core's `inspect_sqlite`, which reads the header and the schema page, not the data) |
-//! | the `grouped` memo, `match`                  | [`Group`], [`matching`], [`totals`]                           |
-//! | `CopySqlButton`                              | the copy button on a card, with its check mark for 1.4 s      |
-//! | the card's Rows button, `showQuery`          | [`SqlitePreview::show_rows`]: the table's rows in a [`QueryView`] (see below) |
-//! | `isSqliteCandidate`                          | [`is_sqlite_candidate`]                                       |
-//!
-//! **A table's rows.** In the TypeScript the Rows button switched the whole preview to its Query view with
-//! `SELECT * FROM "table" LIMIT 1000` written and run. The frame has no Query view yet, so the preview shows the
-//! [`QueryView`] itself (the one `dialogs::data_tools` holds: a SQL box, Ctrl+Enter or Run, the tables as
-//! buttons, and the answer in the kit's virtualized `DataTable`) in place of the schema, under a Back button.
-//! When the frame does have a Query view, call [`SqlitePreview::set_query_in_frame`]`(true)`: Rows then emits
-//! [`SqliteEvent::ShowQuery`] and the frame does what `showQuery` did (the file's draft, the Query view).
+//! **A table's rows.** The Rows button writes `SELECT * FROM "table" LIMIT 1000` and runs it. With
+//! [`SqlitePreview::set_query_in_frame`]`(true)`, Rows emits [`SqliteEvent::ShowQuery`] and the frame switches to its
+//! Query view with that SQL as the draft. Without it the preview shows the [`QueryView`] itself (the one
+//! `dialogs::data_tools` holds: a SQL box, Ctrl+Enter or Run, the tables as buttons, and the answer in the kit's
+//! virtualized `DataTable`) in place of the schema, under a Back button.
 //!
 //! The schema is read from the file's first pages by glint-core (up to 512 objects), in the background. The cards
 //! differ in height (a table's `CREATE` statement is as long as it is), so a `list` draws only the ones on screen.
@@ -41,7 +36,7 @@ const SQLITE_EXTS: [&str; 6] = ["sqlite", "sqlite3", "db", "db3", "s3db", "sl3"]
 /// How long the check mark of a copied statement stays.
 const COPIED_FOR: Duration = Duration::from_millis(1400);
 
-/// Whether the file is a database the preview reads, by its extension (`isSqliteCandidate`, for a file on disk).
+/// Whether the file is a database the preview reads, by its extension (for a file on disk).
 #[cfg(test)]
 pub fn is_sqlite_candidate(path: &str) -> bool {
     SQLITE_EXTS.contains(&super::text::ext_of(path).as_str())
@@ -100,7 +95,7 @@ pub fn matching(info: &SqliteInfo, group: Group, query: &str) -> Vec<usize> {
         .collect()
 }
 
-/// The query the Rows button writes (`showQuery(path, \`SELECT * FROM ${sqlName(name)} LIMIT 1000\`)`).
+/// The query the Rows button writes.
 pub fn rows_query(table: &str) -> String {
     format!("SELECT * FROM {} LIMIT 1000", sql_name(table))
 }
@@ -111,7 +106,7 @@ pub fn rows_query(table: &str) -> String {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum SqliteEvent {
     /// The Rows button, when [`SqlitePreview::set_query_in_frame`] is on: show the file's Query view with `sql`
-    /// written and run (`showQuery`).
+    /// written and run.
     ShowQuery { path: String, sql: String },
 }
 
@@ -205,7 +200,7 @@ impl SqlitePreview {
         }
     }
 
-    /// Reads the database again (it changed on disk: the TypeScript read again when `entry.modified` changed).
+    /// Reads the database again (it changed on disk).
     pub fn reload(&mut self, cx: &mut Context<Self>) {
         self.read(cx);
     }
@@ -322,7 +317,7 @@ impl SqlitePreview {
         }
     }
 
-    /// Copies a statement; its button shows a check mark for a moment (`CopySqlButton`).
+    /// Copies a statement; its button shows a check mark for a moment.
     fn copy_sql(&mut self, index: usize, cx: &mut Context<Self>) {
         let Load::Ready(info) = &self.load else { return };
         let Some(object) = info.objects.get(index) else { return };

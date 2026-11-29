@@ -1,23 +1,19 @@
 //! Converting pictures: "Convert picture…" and "Convert N pictures…".
-//! Ported from src/components/explorer/ConvertDialog.tsx, built the way [`super::drive_health`] is.
+//! Built the way [`super::drive_health`] is.
 //!
-//! | TypeScript                         | Here                                                                |
-//! |------------------------------------|---------------------------------------------------------------------|
-//! | `CONVERTS`, `canConvert`           | [`CONVERTS`], [`can_convert`] (by name; the menus know the rest)    |
-//! | `convertPictures(entries)`         | [`open`]                                                            |
-//! | `ConvertDialog` / `ConvertModal`   | [`ConvertDialog`]                                                   |
-//! | `convertImages`, `convertCancel`   | [`Backend::convert`], [`Backend::cancel`] ([`CoreBackend`] is glint-core) |
-//! | `last` (the choices of last time)  | [`Last`], kept in a `Global` while Glint runs                       |
-//! | `rememberUndo` + `offerUndo`       | [`action_run::remember_undo`] (Ctrl+Z)                              |
-//! | `ToolNeeded id="rimage"`           | `settings::tools::needed`, through [`action_run::Tooling`]          |
+//! - [`CONVERTS`], [`can_convert`] (by name; the menus know the rest).
+//! - [`open`] and [`ConvertDialog`].
+//! - [`Backend::convert`], [`Backend::cancel`] ([`CoreBackend`] is glint-core).
+//! - [`Last`]: the choices of last time, kept in a `Global` while Glint runs.
+//! - [`action_run::remember_undo`] (Ctrl+Z).
+//! - `settings::tools::needed`, through [`action_run::Tooling`]: the card when rimage isn't installed.
 //!
 //! **How it is wired.**
 //! * `MenuEvent::ConvertPictures { paths }` is `dialogs::convert::open(window, cx, paths)`. It keeps the pictures
 //!   among `paths` by their names (the menus have checked that they are on disk) and says so in a notification
 //!   when none is left.
 //!
-//! Where the TypeScript had a drop-down for the size and a slider for the quality, this has a group of choices
-//! and a box with minus and plus (see [`action_run::NumberField`]).
+//! The size is a group of choices and the quality a box with minus and plus (see [`action_run::NumberField`]).
 
 use super::action_run;
 
@@ -38,8 +34,8 @@ use std::sync::Arc;
 /// What rimage reads (convert.rs's `READS`).
 pub const CONVERTS: &[&str] = glint_core::convert::READS;
 
-/// Whether Convert takes the file called `path`, by its extension (`canConvert` minus the entry's state: a file
-/// on disk, there to be read, is for the menus to know).
+/// Whether Convert takes the file called `path`, by its extension (a file on disk, there to be read, is for the menus
+/// to know).
 pub fn can_convert(path: &str) -> bool {
     Path::new(path)
         .extension()
@@ -127,7 +123,7 @@ fn formats() -> Vec<Choice<Format>> {
     ]
 }
 
-/// The sizes offered (`SIZES`), in the TypeScript's order: what is shown and what core is told.
+/// The sizes offered (`SIZES`): what is shown and what core is told.
 pub fn sizes() -> Vec<(SharedString, Option<Resize>)> {
     vec![
         (t!("Keep their size"), None),
@@ -153,7 +149,7 @@ pub fn sizes() -> Vec<(SharedString, Option<Resize>)> {
     ]
 }
 
-/// The choices made last time, for the next (while Glint runs): `last` of the TypeScript.
+/// The choices made last time, for the next (while Glint runs).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Last {
     pub format: Format,
@@ -544,8 +540,7 @@ impl Render for ConvertDialog {
     }
 }
 
-/// Opens Convert on the pictures among `paths` in `window` (`convertPictures`). When none is left it says so in a
-/// notification instead.
+/// Opens Convert on the pictures among `paths` in `window`. When none is left it says so in a notification instead.
 pub fn open(window: &mut Window, cx: &mut App, paths: Vec<String>) {
     let pictures: Vec<String> = paths.into_iter().filter(|p| can_convert(p)).collect();
     if pictures.is_empty() {

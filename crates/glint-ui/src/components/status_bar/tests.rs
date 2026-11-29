@@ -1,5 +1,5 @@
-//! Headless tests of the status bar: what it draws, and that clicks and keys change the explorer as the TypeScript
-//! did. A fake disk stands behind the explorer, and a fake index behind the bar.
+//! Headless tests of the status bar: what it draws, and that clicks and keys change the explorer. A fake disk stands
+//! behind the explorer, and a fake index behind the bar.
 
 use super::index::{Index, Source, State, Volume};
 use super::summary::Thumbs;
@@ -265,7 +265,7 @@ fn the_bar_is_a_status_region_and_counts_the_folder_and_hidden_items(cx: &mut Te
     let mut setup = setup(cx, index(State::Off, vec![]), Ok(index(State::On, vec![])));
     go(&mut setup, "C:\\a");
     assert_eq!(role_of(&mut setup.visual, "Status bar"), Some(Role::Status));
-    // Hidden items are left out of the count and named apart, as the TypeScript did.
+    // Hidden items are left out of the count and named apart.
     assert_eq!(role_of(&mut setup.visual, "4 items · 1 hidden"), Some(Role::Status));
     let s = bar_summary(&setup);
     assert_eq!((s.shown, s.hidden), (4, 1));

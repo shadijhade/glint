@@ -1,6 +1,5 @@
-//! Settings → Clouds: rclone itself (installed, its version and configuration, unlocked), its remotes (in the
-//! sidebar or not, or signed out of), and where to connect another or keep a folder in sync (`CloudsSection`
-//! of SettingsView.tsx, `connectionFor` of CloudSetup.tsx).
+//! Settings → Clouds: rclone itself (installed, its version and configuration, unlocked), its remotes (in the sidebar
+//! or not, or signed out of), and where to connect another or keep a folder in sync.
 
 use super::backend::Backend;
 use super::tools::{self, Tools};
@@ -11,20 +10,18 @@ use glint_core::rclone::{Remote, Status};
 use glint_model::store::{RemoteConnection, RemoteKind};
 use std::sync::Arc;
 
-/// What the Clouds card asks of the rest of the app: both close Settings first, as the TypeScript's did.
+/// What the Clouds card asks of the rest of the app: both close Settings first.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Request {
-    /// Open the dialog that connects a cloud (`addRemote`).
+    /// Open the dialog that connects a cloud.
     Connect,
-    /// Open the folder rules (`openRules`).
+    /// Open the folder rules.
     Rules,
 }
 
-/// A service's name: "Google Drive" for "drive" (`serviceName`). Types without a plainer name show as rclone
-/// calls them.
-/// A new connection's id, made from its name (`remoteId`): lower-case letters and digits with single dashes,
-/// at most 32 characters, and a number added when `taken` has it. (The TypeScript decomposed accents first, so
-/// "é" became "e"; here an accented letter becomes a dash, which only matters for a name that has one.)
+/// A service's name: "Google Drive" for "drive". Types without a plainer name show as rclone calls them. A new
+/// connection's id, made from its name: lower-case letters and digits with single dashes, at most 32 characters, and a
+/// number added when `taken` has it. An accented letter becomes a dash, which only matters for a name that has one.
 pub fn remote_id(name: &str, taken: &[String]) -> String {
     let mut base = String::new();
     for ch in name.to_lowercase().chars() {
@@ -74,7 +71,7 @@ pub fn service_name(kind: &str) -> SharedString {
     }
 }
 
-/// A connection to one of rclone's remotes, named `name` in Glint (`connectionFor`).
+/// A connection to one of rclone's remotes, named `name` in Glint.
 pub fn connection_for(name: &str, remote: &Remote, taken: &[String]) -> RemoteConnection {
     RemoteConnection {
         id: remote_id(name, taken),
@@ -221,7 +218,7 @@ impl Clouds {
         .detach();
     }
 
-    /// Asks, then takes `remote` out of rclone's configuration and the sidebar (`signOut`).
+    /// Asks, then takes `remote` out of rclone's configuration and the sidebar.
     fn sign_out(&mut self, remote: Remote, window: &mut Window, cx: &mut Context<Self>) {
         let using: Vec<String> = persistence::app(cx)
             .map(|app| {
@@ -300,7 +297,7 @@ impl Clouds {
         .detach();
     }
 
-    /// Puts `remote` in the sidebar (`saveRemote(connectionFor(..))`).
+    /// Puts `remote` in the sidebar.
     fn show_in_sidebar(&mut self, remote: &Remote, cx: &mut Context<Self>) {
         let remote = remote.clone();
         persistence::update_app(cx, move |app| {

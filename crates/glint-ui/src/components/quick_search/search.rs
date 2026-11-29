@@ -1,11 +1,10 @@
 //! What Quick Search does with names, apart from drawing them: the words typed, the order results come in,
 //! the part of a name that matched, the status line, and the folders shown before anything is typed.
 //!
-//! Ported from src/components/QuickSearch.tsx (`wordsOf`, `rank`, `Name`, the status text) and
-//! src/lib/zoxide.ts (`usedScore`, `usedFolders`). All pure: the view and the tests call these directly.
+//! All pure: the view and the tests call these directly.
 //!
-//! Strings are walked as `char`s, never by JavaScript-style UTF-16 indices; the one range returned for the
-//! view ([`mark_range`]) is in UTF-8 bytes on character boundaries, what GPUI's text runs take.
+//! Strings are walked as `char`s, never by UTF-16 indices; the one range returned for the view ([`mark_range`]) is in
+//! UTF-8 bytes on character boundaries, what GPUI's text runs take.
 
 use crate::t;
 use glint_model::entries::{FileEntry, is_hidden};
@@ -26,9 +25,8 @@ pub const ASKED: usize = 1000;
 /// How many used folders are offered before anything is typed.
 pub const USED_FOLDERS: usize = 8;
 
-/// Windows' own folders and caches: what a search for your files rarely means (`SYSTEM`). The TypeScript's
-/// regular expression `\\(windows\\(winsxs|servicing|…)|programdata|…|node_modules|\.git)\\`, case-insensitive,
-/// as the folders it names, each between backslashes.
+/// Windows' own folders and caches: what a search for your files rarely means (`SYSTEM`). Each folder is matched
+/// between backslashes, in any case.
 const SYSTEM_FOLDERS: &[&str] = &[
     "\\windows\\winsxs\\",
     "\\windows\\servicing\\",
@@ -54,8 +52,8 @@ pub fn is_system(path: &str) -> bool {
     SYSTEM_FOLDERS.iter().any(|folder| lower.contains(folder))
 }
 
-/// The words typed, without filters (`ext:pdf`…) and wildcards; for paths, the last segment named
-/// (`wordsOf`). Lower case.
+/// The words typed, without filters (`ext:pdf`…) and wildcards; for paths, the last segment named.
+/// Lower case.
 pub fn words_of(query: &str) -> Vec<String> {
     query
         .to_lowercase()
@@ -117,8 +115,8 @@ fn score(entry: &FileEntry, words: &[String]) -> usize {
     (matched + typos) * 4 + if is_system(&entry.path) { 2 } else { 0 } + usize::from(is_hidden(entry))
 }
 
-/// The entries' indices, best first (`rank`): by score, then the shorter path (as JavaScript counts it, in
-/// UTF-16 units). Ties keep their order, as the TypeScript's stable sort did.
+/// The entries' indices, best first (`rank`): by score, then the shorter path (counted in UTF-16 units). Ties keep
+/// their order.
 pub fn rank_order(entries: &[FileEntry], words: &[String]) -> Vec<usize> {
     let mut scored: Vec<(usize, usize, usize)> = entries
         .iter()
@@ -130,7 +128,7 @@ pub fn rank_order(entries: &[FileEntry], words: &[String]) -> Vec<usize> {
 }
 
 /// What a search has found so far, ranked as it grows: each batch from core is added and the best
-/// [`LIMIT`] are handed back (the TypeScript re-ranked everything found on every batch too).
+/// [`LIMIT`] are handed back.
 pub struct Collector {
     words: Vec<String>,
     entries: Vec<FileEntry>,
@@ -203,16 +201,15 @@ pub fn status_line(engine: &str, fuzzy: bool, count: usize, limited: bool, elaps
 
 // ---- Folders you use most ---------------------------------------------------------------------------------
 
-/// How much a folder is used: its visits here (frecency) and its zoxide score, together (`usedScore`).
+/// How much a folder is used: its visits here (frecency) and its zoxide score, together.
 fn used_score(path: &str, visits: &HashMap<&str, Visit>, zoxide: &HashMap<String, f64>, now: i64) -> f64 {
     visits.get(path).map_or(0.0, |visit| frecency(visit, now))
         + zoxide.get(&path.to_lowercase()).copied().unwrap_or(0.0)
 }
 
-/// The folders used most, here and (shared) in terminals, best first (`usedFolders`). `visits` are Glint's, in
-/// the order they were first made; `zoxide` is zoxide's list with scores. A folder both know (whatever the case)
-/// is listed once, under Glint's spelling, in the place it came first; zoxide's folders only add what Glint
-/// doesn't know.
+/// The folders used most, here and (shared) in terminals, best first. `visits` are Glint's, in the order they were
+/// first made; `zoxide` is zoxide's list with scores. A folder both know (whatever the case) is listed once, under
+/// Glint's spelling, in the place it came first; zoxide's folders only add what Glint doesn't know.
 ///
 /// The command palette ranks the folders it offers the same way, with its own copy.
 pub fn used_folders<'a>(

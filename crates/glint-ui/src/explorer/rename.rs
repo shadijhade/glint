@@ -1,5 +1,4 @@
-//! Rename. Ported from explorer.ts: `renameEntry`, `INVALID_NAME`, `INVALID_NAME_HINT`, and from Explorer.tsx's
-//! `startRename` (F2).
+//! Rename.
 //!
 //! The file list shows the rename box while [`Tab::renaming`](super::Tab::renaming) is `Some`. F2 sets it
 //! ([`Explorer::begin_rename`]); the box asks to commit what was typed ([`Explorer::commit_rename`]) or to
@@ -15,7 +14,7 @@ use glint_model::js::js_trim;
 use glint_model::paths::{join_path, parent_path};
 use gpui_kit::{Context, Task};
 
-/// The characters no Windows file name can contain (`INVALID_NAME`).
+/// The characters no Windows file name can contain.
 pub const INVALID_NAME_CHARS: [char; 9] = ['\\', '/', ':', '*', '?', '"', '<', '>', '|'];
 
 /// What the person is told about them (`INVALID_NAME_HINT`).
@@ -55,10 +54,10 @@ impl Explorer {
         self.tab_changed(tab, cx);
     }
 
-    /// F2 (or Rename in a menu): puts `path` (by default the focused item, else the first selected) in the rename
-    /// box and selects only it (`startRename`). Several items selected and no `path` given open the batch rename
-    /// instead ([`ExplorerEvent::BatchRename`]). Archives, remote connections, closed folders and the Recycle Bin
-    /// say they can't be changed.
+    /// F2 (or Rename in a menu): puts `path` (by default the focused item, else the first selected) in the rename box
+    /// and selects only it. Several items selected and no `path` given open the batch rename instead
+    /// ([`ExplorerEvent::BatchRename`]). Archives, remote connections, closed folders and the Recycle Bin say they
+    /// can't be changed.
     pub fn begin_rename(&mut self, path: Option<&str>, cx: &mut Context<Self>) {
         let id = self.active_tab_id();
         let Some(tab) = self.tabs.get(&id) else {
@@ -118,8 +117,8 @@ impl Explorer {
         self.tab_changed(tab, cx);
     }
 
-    /// Enter in the rename box: renames the item being renamed to `name` (`renameEntry`) and selects it under its
-    /// new name. The active tab's. Resolves whether the item was renamed.
+    /// Enter in the rename box: renames the item being renamed to `name` and selects it under its new name. The active
+    /// tab's. Resolves whether the item was renamed.
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
     #[cfg(test)]
     pub fn commit_rename(&mut self, name: &str, cx: &mut Context<Self>) -> Task<bool> {

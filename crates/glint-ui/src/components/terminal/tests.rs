@@ -841,7 +841,7 @@ fn the_palette_comes_from_the_themes_tokens(cx: &mut TestAppContext) {
         let tokens = theme::tokens(cx).clone();
         let palette = palette_of(&tokens);
         assert_eq!(palette.dark, tokens.dark);
-        // The card is the background, as `terminalTheme()` has it; the text color is the foreground.
+        // The card is the background; the text color is the foreground.
         let rgb = |hsla: gpui_kit::Hsla| {
             let c: gpui_kit::Rgba = hsla.into();
             ((c.r * 255.).round() as u32) << 16 | ((c.g * 255.).round() as u32) << 8 | (c.b * 255.).round() as u32

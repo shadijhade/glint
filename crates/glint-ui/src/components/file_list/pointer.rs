@@ -1,7 +1,5 @@
-//! What the pointer does on the list besides clicking: a press on an item that turns into dragging the
-//! selection out of the window, and a press on the empty part that turns into a rectangle selecting the rows it
-//! crosses (`onRowMouseDown`'s press, `startMarquee` and the window-level `mousemove` and `mouseup` listeners in
-//! Explorer.tsx).
+//! What the pointer does on the list besides clicking: a press on an item that turns into dragging the selection out of
+//! the window, and a press on the empty part that turns into a rectangle selecting the rows it crosses.
 //!
 //! The web listened on `window` for both. Here a canvas under the list registers window-level mouse listeners
 //! while a press or a marquee is under way ([`FileList::tracking`] says so), so the drag follows the pointer
@@ -25,7 +23,7 @@ use std::time::{Duration, Instant};
 pub(crate) const DRAG_AFTER: f32 = 6.;
 /// A marquee shows only once the pointer has moved this far on either axis (`< 4` on both: nothing yet).
 const MARQUEE_AFTER: f32 = 4.;
-/// How often the list scrolls while the pointer is held at its edge (`setInterval(…, 30)`).
+/// How often the list scrolls while the pointer is held at its edge.
 const SCROLL_EVERY: Duration = Duration::from_millis(30);
 
 /// A rectangle being dragged over the list's empty part.
@@ -99,8 +97,8 @@ impl Tracker {
 /// The future of a drag that ends when the shell's drag loop does.
 pub(crate) type Dragging = Pin<Box<dyn Future<Output = Result<String, String>>>>;
 
-/// Starts dragging `paths` out of the window (`startDrag`). `platform::dragdrop` posts the modal loop to the
-/// window's message pump itself.
+/// Starts dragging `paths` out of the window. `platform::dragdrop` posts the modal loop to the window's message pump
+/// itself.
 #[cfg(not(test))]
 pub(crate) fn start_drag(cx: &App, paths: Vec<String>, copy_only: bool) -> Dragging {
     Box::pin(crate::platform::dragdrop::drag_out(
@@ -154,8 +152,8 @@ impl FileList {
         -f32::from(self.scroll.0.borrow().base_handle.offset().y)
     }
 
-    /// A window position in the list's content pixels: from its left edge, from its top with the scrolled
-    /// part included (`at` in `startMarquee`).
+    /// A window position in the list's content pixels: from its left edge, from its top with the scrolled part
+    /// included.
     fn content_point(&self, at: Point<Pixels>) -> ContentPoint {
         let area = self.area.get();
         ContentPoint {
@@ -332,8 +330,8 @@ impl FileList {
         self.commit_marquee(window, cx);
     }
 
-    /// One step of the list scrolling under a held marquee: half a row towards the edge the pointer is at or
-    /// beyond (`list.scrollTop += rowHeight / 2`). False once there is no marquee.
+    /// One step of the list scrolling under a held marquee: half a row towards the edge the pointer is at or beyond.
+    /// False once there is no marquee.
     pub(super) fn scroll_tick(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
         let Some(marquee) = self.marquee.as_ref().filter(|marquee| marquee.drawn) else {
             return self.marquee.is_some();
@@ -362,8 +360,8 @@ impl FileList {
         true
     }
 
-    /// Selects what the rectangle covers now, if that differs from last time (`commitHits`): the rows it
-    /// crosses, added to what was selected with Ctrl; the first of them is the anchor, the last has the focus.
+    /// Selects what the rectangle covers now, if that differs from last time: the rows it crosses, added to what was
+    /// selected with Ctrl; the first of them is the anchor, the last has the focus.
     fn commit_marquee(&mut self, window: &Window, cx: &mut Context<Self>) {
         let Some(marquee) = self.marquee.as_ref().filter(|marquee| marquee.drawn) else {
             return;

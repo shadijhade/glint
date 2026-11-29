@@ -1,29 +1,25 @@
-//! Connecting a cloud through rclone: rclone first (installed, unlocked), then a service (or a remote rclone
-//! has already), its first settings, rclone's own questions one at a time, and a browser sign-in where the
-//! service has one, until Glint can open it.
-//! Ported from src/components/explorer/CloudSetup.tsx and the helpers of src/lib/rclone.ts it uses.
+//! Connecting a cloud through rclone: rclone first (installed, unlocked), then a service (or a remote rclone has
+//! already), its first settings, rclone's own questions one at a time, and a browser sign-in where the service has one,
+//! until Glint can open it.
 //!
-//! | TypeScript                                        | Here                                                     |
-//! |---------------------------------------------------|----------------------------------------------------------|
-//! | `CloudSetup`'s state and steps                    | [`Setup`], a model entity with [`Phase`]                 |
-//! | `CloudSetup`'s markup, `QuestionField`, `Working` | [`CloudSetup`], the view (embeddable, or in [`open`])    |
-//! | `rclone*` invokes, `remoteTest`, `onSignInPage`   | [`Backend`] (a fake in the tests), [`CoreBackend`]       |
-//! | `serviceIcon`, `connectionFor`                    | [`service_icon`], [`connection_for`]                     |
-//! | `serviceName`, `POPULAR`, `offered`               | [`service_name`], [`POPULAR`], [`offered`]               |
-//! | `remoteNameFor`, `forProvider`, `helpOf`          | [`remote_name_for`], [`for_provider`], [`help_of`]       |
-//! | `Linked` (web addresses in rclone's help)         | [`split_links`]; the addresses are buttons under the text |
-//! | `<ToolNeeded id="rclone" />`                      | `components::settings::tools::needed`                    |
-//! | `<select>` and `<datalist>` of a question         | a list of radio buttons, and chips that fill the box     |
+//! - [`Setup`], a model entity with [`Phase`]: the state and the steps.
+//! - [`CloudSetup`], the view (embeddable, or in [`open`]).
+//! - [`Backend`] (a fake in the tests), [`CoreBackend`]: rclone's calls, the test of a remote, the sign-in page.
+//! - [`service_icon`], [`connection_for`], [`service_name`], [`POPULAR`], [`offered`], [`remote_name_for`],
+//!   [`for_provider`], [`help_of`]: names, icons and what is offered.
+//! - [`split_links`]: the web addresses in rclone's help are buttons under the text.
+//! - `components::settings::tools::needed`: the card when rclone isn't installed.
+//! - A question's choices are a list of radio buttons, and chips that fill the box.
 //!
 //! **How it is wired.** Settings → Clouds → Connect (`SettingsEvent::ConnectCloud`) calls
 //! `dialogs::cloud_setup::open(window, cx)`: the dialog saves the connection, opens it and closes itself. The
 //! connection dialog (`remote.rs`) embeds the same view for "A cloud".
 //!
-//! **Cleaning up.** A remote that was made in rclone's configuration and not finished is taken out again when
-//! the view goes (Cancel, Escape, "Other clouds"), as the TypeScript's effect cleanup did.
+//! **Cleaning up.** A remote that was made in rclone's configuration and not finished is taken out again when the view
+//! goes (Cancel, Escape, "Other clouds").
 //!
-//! Not as in the TypeScript: the web addresses in rclone's help are not inline links but buttons listed under
-//! the text. The list of services (about 70) is virtualized: rows of two, a `uniform_list`.
+//! The web addresses in rclone's help are not inline links but buttons listed under the text. The list of services
+//! (about 70) is virtualized: rows of two, a `uniform_list`.
 
 use crate::components::settings::clouds;
 use crate::components::settings::tools::{self, Tools};
@@ -51,7 +47,7 @@ const SERVICE_ROWS_SHOWN: usize = 6;
 /// A boxed core call.
 pub type Fut<T> = Pin<Box<dyn Future<Output = Result<T, String>> + Send>>;
 
-// ---- What the TypeScript's lib/rclone.ts gave ---------------------------------------------------------------
+// ---- Services: what is offered, their names, icons and help -----------------------------------------------
 
 /// The services most people look for first, in the picker's order.
 pub const POPULAR: [&str; 16] = [
@@ -93,7 +89,7 @@ pub fn offered(provider: &Provider) -> bool {
     !WRAPPERS.contains(&provider.name.as_str())
 }
 
-/// A service's name: "Google Drive" for "drive", else rclone's description, else the type (`serviceName`).
+/// A service's name: "Google Drive" for "drive", else rclone's description, else the type.
 pub fn service_name(kind: &str, providers: &[Provider]) -> SharedString {
     let named = clouds::service_name(kind);
     if named.as_ref() != kind {
@@ -105,11 +101,10 @@ pub fn service_name(kind: &str, providers: &[Provider]) -> SharedString {
         .map_or_else(|| kind.to_string().into(), |p| p.description.clone().into())
 }
 
-/// A name for a new remote in rclone's configuration, from the one it's given: letters, digits, "-" and "_"
-/// (`remoteNameFor`). `taken` are the names there already, compared in lower case.
+/// A name for a new remote in rclone's configuration, from the one it's given: letters, digits, "-" and "_". `taken`
+/// are the names there already, compared in lower case.
 ///
-/// NOTE(port): the TypeScript decomposed accents first (NFKD), so "é" became "e"; here an accented letter
-/// becomes a dash, which only matters for a name that has one (the same as `clouds::remote_id`).
+/// An accented letter becomes a dash, which only matters for a name that has one (the same as `clouds::remote_id`).
 pub fn remote_name_for(name: &str, taken: &[String]) -> String {
     let mut base = String::new();
     for ch in name.to_lowercase().chars() {
@@ -133,7 +128,7 @@ pub fn remote_name_for(name: &str, taken: &[String]) -> String {
 }
 
 /// Whether a setting applies to an S3 service: `filter` is as rclone writes it ("AWS,Minio", "!AWS,Other", ""
-/// for all), `provider` the service chosen (`forProvider`).
+/// for all), `provider` the service chosen.
 pub fn for_provider(filter: &str, provider: &str) -> bool {
     if filter.is_empty() {
         return true;
@@ -146,7 +141,7 @@ pub fn for_provider(filter: &str, provider: &str) -> bool {
     listed != negated
 }
 
-/// A question's text: its first paragraph as the label, the rest as more (`helpOf`).
+/// A question's text: its first paragraph as the label, the rest as more.
 pub fn help_of(question: &Question) -> (String, String) {
     let text = question.help.trim();
     let cut = text.find("\n\n");
@@ -180,7 +175,7 @@ pub fn split_links(text: &str) -> Vec<(bool, String)> {
 /// Services reached over a network protocol rather than a company's cloud: a server's icon.
 const SERVERS: [&str; 7] = ["sftp", "ftp", "smb", "webdav", "http", "hdfs", "seafile"];
 
-/// A service's icon (`serviceIcon`): a server for protocols, a cloud for companies' clouds.
+/// A service's icon: a server for protocols, a cloud for companies' clouds.
 pub fn service_icon(kind: &str) -> IconName {
     if SERVERS.contains(&kind) {
         IconName::Server
@@ -189,8 +184,8 @@ pub fn service_icon(kind: &str) -> IconName {
     }
 }
 
-/// A connection to one of rclone's remotes, named `name` in Glint (`connectionFor`). `taken_ids` are the ids of
-/// the connections there are.
+/// A connection to one of rclone's remotes, named `name` in Glint. `taken_ids` are the ids of the connections there
+/// are.
 pub fn connection_for(name: &str, remote: &str, kind: &str, taken_ids: &[String]) -> RemoteConnection {
     RemoteConnection {
         id: crate::components::settings::clouds::remote_id(name, taken_ids),
@@ -646,8 +641,7 @@ impl Setup {
         self.set_phase(Phase::Settings { provider }, cx);
     }
 
-    /// Its settings to give rclone first: those filled in, for the service chosen (S3's provider)
-    /// (`shownOptions`).
+    /// Its settings to give rclone first: those filled in, for the service chosen (S3's provider).
     pub fn shown_options(&self, provider: &Provider) -> Vec<Question> {
         let s3 = self.values.get("provider").map_or("", String::as_str);
         provider
@@ -917,7 +911,7 @@ impl Setup {
         None
     }
 
-    /// Back to the services, the half-made remote taken out of rclone's configuration (`startOver`).
+    /// Back to the services, the half-made remote taken out of rclone's configuration.
     pub fn start_over(&mut self, cx: &mut Context<Self>) {
         self.backend.authorize_cancel();
         self.generation += 1;
@@ -925,9 +919,8 @@ impl Setup {
             self.check(cx);
             return;
         };
-        // The services are listed again once rclone has taken the remote out of its configuration (the
-        // TypeScript awaited `rclone_delete`), so the list can't still show the half-made remote. A failed
-        // delete doesn't hold the list back.
+        // The services are listed again once rclone has taken the remote out of its configuration, so the list can't
+        // still show the half-made remote. A failed delete doesn't hold the list back.
         let deleting = self.backend.delete(making);
         self.set_phase(Phase::Checking, cx);
         let generation = self.generation;
@@ -1146,7 +1139,7 @@ impl CloudSetup {
             }))
     }
 
-    /// One of rclone's questions (or a service's setting) as the field that answers it (`QuestionField`).
+    /// One of rclone's questions (or a service's setting) as the field that answers it.
     fn question_field(
         &mut self,
         question: &Question,
@@ -1952,7 +1945,7 @@ impl Render for CloudSetup {
 
 // ---- Opening ------------------------------------------------------------------------------------------------------
 
-/// Saves the connection (`saveRemote`), tells core, opens its folder, and closes the dialog.
+/// Saves the connection, tells core, opens its folder, and closes the dialog.
 pub fn adopt(window: &mut Window, cx: &mut App, made: RemoteConnection) {
     let path = glint_model::paths::REMOTE.to_string() + &made.id;
     persistence::update_app(cx, |app| app.save_remote(made));
@@ -1963,7 +1956,7 @@ pub fn adopt(window: &mut Window, cx: &mut App, made: RemoteConnection) {
     }
 }
 
-/// Tells core the connections there are now (`initRemotes` pushed them at every change).
+/// Tells core the connections there are now.
 fn push_connections_to_core(cx: &App) {
     let all: Vec<glint_core::remote::Connection> = persistence::app(cx)
         .map(|app| app.remotes.iter().map(to_core).collect())
@@ -1974,8 +1967,8 @@ fn push_connections_to_core(cx: &App) {
     ));
 }
 
-/// Opens the dialog that connects a cloud (`addRemote`, for a cloud) in `window`. The connection is saved and
-/// opened when "Add and open" is pressed.
+/// Opens the dialog that connects a cloud in `window`. The connection is saved and opened when "Add and open" is
+/// pressed.
 pub fn open(window: &mut Window, cx: &mut App) {
     let backend: Arc<dyn Backend> = match cx.try_global::<core_bridge::Core>() {
         Some(core) => Arc::new(CoreBackend::new(core.app.clone())),

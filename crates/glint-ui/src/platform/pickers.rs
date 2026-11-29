@@ -1,5 +1,4 @@
-//! Windows' open and save pickers, with file-type filters, for every view (the TypeScript used Tauri's dialog
-//! plugin: `open` and `save` with `filters` and `defaultPath`).
+//! Windows' open and save pickers, with file-type filters, for every view.
 //!
 //! # Using it
 //!

@@ -24,10 +24,10 @@
 //! DirectWrite orders it as its own right-to-left paragraph, right-aligned, with a list's marker and a quote's bar
 //! on its right. A run with its own direction (Word's `w:rtl`) is isolated the same way inside the paragraph.
 //!
-//! # Not ported
+//! # Limits
 //!
-//! - Text is not selectable and cannot be copied from the view (the TypeScript's pages were `select-text`).
-//!   [`Document::plain_text`] is there for the owner to offer Copy all.
+//! - Text is not selectable and cannot be copied from the view. [`Document::plain_text`] is there for the owner to
+//!   offer Copy all.
 //! - A link is clicked, not tabbed to: `StyledText` has no focusable pieces.
 //! - Superscript and subscript are drawn with Unicode's superscript and subscript digits and signs when every
 //!   character has one, else as plain text (GPUI has no baseline shift).

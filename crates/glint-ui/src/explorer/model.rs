@@ -1,7 +1,4 @@
 //! The `Explorer` entity: panes, tabs, drives, known folders and the derived getters.
-//! Ported from the state, the "Tabs" helpers and the derived getters of src/lib/explorer.ts
-//! (`visibleTabs`, `activeTabId`, `tabState`, `currentPath`, `archiveOf`, `remoteOf`, `closedOf`,
-//! `recycleBinOf`, `viewKey`, `setView`, `zoomGrid`, `tabName`, `savedScroll`/`saveScroll`, `flashPaths`).
 //!
 //! The behaviour (navigating, tabs, selection, opening…) is in the sibling files as more `impl Explorer`
 //! blocks; this file is the data and the plumbing they share: the settings snapshot, the rows rebuild, the
@@ -29,7 +26,7 @@ use std::time::Duration;
 
 /// Listings with more entries than this are sorted on a background thread rather than on the UI thread.
 const ROWS_IN_BACKGROUND: usize = 5_000;
-/// How long a flashed path stays highlighted (the TypeScript's 1200 ms).
+/// How long a flashed path stays highlighted.
 const FLASH_FOR: Duration = Duration::from_millis(1200);
 /// How long the Color Wheel's warming waits between merging the palettes it has made into the tab's (and ranking).
 const WARM_MERGE_EVERY: Duration = Duration::from_millis(60);
@@ -119,8 +116,8 @@ impl Prefs {
 /// - redraw on any change with `cx.observe(&explorer, ...)`, or on a particular kind of change with
 ///   `cx.subscribe(&explorer, |this, _, event: &ExplorerEvent, cx| ...)`.
 ///
-/// Functions that read the disk return a `Task` (the TypeScript's promise): `.detach()` it to let it run,
-/// or `.await` it to know whether it worked. **Dropping a task cancels it.**
+/// Functions that read the disk return a `Task`: `.detach()` it to let it run, or `.await` it to know whether it
+/// worked. **Dropping a task cancels it.**
 pub struct Explorer {
     pub(super) source: Rc<dyn Source>,
     pub(super) tabs: HashMap<TabId, Tab>,
@@ -244,7 +241,7 @@ impl Explorer {
 
     // ---- Reading ---------------------------------------------------------------------------------------
 
-    /// A tab's state; `None` once it's closed (`tabState`).
+    /// A tab's state; `None` once it's closed.
     pub fn tab(&self, id: TabId) -> Option<&Tab> {
         self.tabs.get(&id)
     }
@@ -254,12 +251,12 @@ impl Explorer {
         self.tabs.values()
     }
 
-    /// The tab the keyboard, toolbar and palette act on: the active pane's (`tabState()`).
+    /// The tab the keyboard, toolbar and palette act on: the active pane's.
     pub fn active_tab(&self) -> Option<&Tab> {
         self.tabs.get(&self.active_tab_id())
     }
 
-    /// The active pane's tab id (`activeTabId`).
+    /// The active pane's tab id.
     pub fn active_tab_id(&self) -> TabId {
         self.pane_tab_id(self.active_pane)
     }
@@ -272,12 +269,12 @@ impl Explorer {
             .map_or(TabId(0), |p| p.active)
     }
 
-    /// The tab on screen in `pane` (`useTab` in a `PaneProvider`).
+    /// The tab on screen in `pane`.
     pub fn pane_tab(&self, pane: usize) -> Option<&Tab> {
         self.tabs.get(&self.pane_tab_id(pane))
     }
 
-    /// The panes on screen: the left one, and the right one in dual-pane view (`shownPanes`).
+    /// The panes on screen: the left one, and the right one in dual-pane view.
     pub fn shown_panes(&self) -> &[Pane] {
         if self.dual {
             &self.panes
@@ -291,12 +288,12 @@ impl Explorer {
         &self.panes
     }
 
-    /// The tabs on screen, one per visible pane (`visibleTabs`).
+    /// The tabs on screen, one per visible pane.
     pub fn visible_tabs(&self) -> Vec<TabId> {
         self.shown_panes().iter().map(|p| p.active).collect()
     }
 
-    /// Which pane a tab is in (`paneOf`).
+    /// Which pane a tab is in.
     pub fn pane_of(&self, id: TabId) -> Option<usize> {
         self.panes.iter().position(|p| p.tabs.contains(&id))
     }
@@ -311,33 +308,33 @@ impl Explorer {
         self.dual
     }
 
-    /// The active tab's folder, or This PC (`currentPath`).
+    /// The active tab's folder, or This PC.
     pub fn current_path(&self) -> &str {
         self.active_tab().map_or(THIS_PC, |t| t.path.as_str())
     }
 
     /// The archive a tab's folder is in (the active tab's by default), from its listing; `None` for a folder
-    /// on disk (`archiveOf`).
+    /// on disk.
     pub fn archive_of(&self, tab: Option<TabId>) -> Option<&glint_model::entries::InArchive> {
         self.tab_or_active(tab)?.archive()
     }
 
-    /// Whether a tab (the active tab by default) shows a remote connection's folder (`remoteOf`).
+    /// Whether a tab (the active tab by default) shows a remote connection's folder.
     pub fn remote_of(&self, tab: Option<TabId>) -> bool {
         self.tab_or_active(tab).is_some_and(|t| t.is_remote())
     }
 
-    /// Whether Windows keeps a tab's folder closed to this account (`closedOf`).
+    /// Whether Windows keeps a tab's folder closed to this account.
     pub fn closed_of(&self, tab: Option<TabId>) -> bool {
         self.tab_or_active(tab).is_some_and(|t| t.is_closed())
     }
 
-    /// Whether a tab shows the Recycle Bin (`recycleBinOf`).
+    /// Whether a tab shows the Recycle Bin.
     pub fn recycle_bin_of(&self, tab: Option<TabId>) -> bool {
         self.tab_or_active(tab).is_some_and(|t| t.is_recycle_bin())
     }
 
-    /// What a tab shows: a folder, or a search's results (`viewKey`).
+    /// What a tab shows: a folder, or a search's results.
     pub fn view_key(&self, tab: Option<TabId>) -> String {
         self.tab_or_active(tab).map(Tab::view_key).unwrap_or_default()
     }
@@ -369,7 +366,7 @@ impl Explorer {
             .map(|k| k.id)
     }
 
-    /// Home, or This PC when it isn't known (`homeFolder`).
+    /// Home, or This PC when it isn't known.
     pub fn home_folder(&self) -> &str {
         self.known_path(KnownId::Home).unwrap_or(THIS_PC)
     }
@@ -379,14 +376,14 @@ impl Explorer {
         &self.flashed
     }
 
-    /// Whether Ctrl+Shift+T has a tab to bring back (`canReopenTab`).
+    /// Whether Ctrl+Shift+T has a tab to bring back.
     pub fn can_reopen_tab(&self) -> bool {
         !self.closed_tabs.is_empty()
     }
 
-    /// What a path is called in a tab or crumb: "This PC", the folder's name, a drive's name… (`tabName`), in the
-    /// interface's language. A known folder whose name on disk is Windows' own ("Desktop") takes the name the
-    /// sidebar gives it, as File Explorer does ("桌面" in Chinese); Home keeps the user's own name.
+    /// What a path is called in a tab or crumb: "This PC", the folder's name, a drive's name…, in the interface's
+    /// language. A known folder whose name on disk is Windows' own ("Desktop") takes the name the sidebar gives it, as
+    /// File Explorer does ("桌面" in Chinese); Home keeps the user's own name.
     pub fn tab_name(&self, path: &str) -> String {
         if let Some(id) = self.known_id_of(path).filter(|id| *id != KnownId::Home)
             && base_name(path).eq_ignore_ascii_case(id.name())
@@ -412,7 +409,7 @@ impl Explorer {
 
     // ---- Changing a tab ---------------------------------------------------------------------------------
 
-    /// Changes a tab's state (`updateTab`). Does not notify: the caller says what changed.
+    /// Changes a tab's state. Does not notify: the caller says what changed.
     pub(super) fn update_tab(&mut self, id: TabId, change: impl FnOnce(&mut Tab)) -> bool {
         match self.tabs.get_mut(&id) {
             Some(tab) => {
@@ -445,7 +442,7 @@ impl Explorer {
         self.changed(cx);
     }
 
-    /// Shows a tab's items (the active tab's by default) as a list, or as a grid (`setView`).
+    /// Shows a tab's items (the active tab's by default) as a list, or as a grid.
     pub fn set_view(&mut self, view: ViewMode, tab: Option<TabId>, cx: &mut Context<Self>) {
         let id = tab.unwrap_or_else(|| self.active_tab_id());
         if self.tabs.get(&id).is_none_or(|t| t.view == view) {
@@ -459,7 +456,7 @@ impl Explorer {
     }
 
     /// Ctrl+wheel, Ctrl+= and Ctrl+- in a grid: bigger tiles (`steps` up) or smaller ones, in every grid; 0 for
-    /// medium again (`zoomGrid`).
+    /// medium again.
     pub fn zoom_grid(&mut self, steps: i64, cx: &mut Context<Self>) {
         let current = Prefs::one(cx, |s| s.tile_size);
         let wanted = if steps != 0 {
@@ -636,8 +633,8 @@ impl Explorer {
 
     // ---- Flash, scroll, timing --------------------------------------------------------------------------
 
-    /// Briefly highlights items that just arrived: created, pasted, dropped, renamed or revealed
-    /// (`flashPaths`). Passing none clears it at once.
+    /// Briefly highlights items that just arrived: created, pasted, dropped, renamed or revealed.
+    /// Passing none clears it at once.
     pub fn flash_paths(&mut self, paths: impl IntoIterator<Item = String>, cx: &mut Context<Self>) {
         let next: HashSet<String> = paths.into_iter().collect();
         let any = !next.is_empty();
@@ -659,7 +656,7 @@ impl Explorer {
     }
 
     /// Remembers where a tab's list was scrolled for the folder or search `key` ([`Tab::view_key`]), to come
-    /// back to it (`saveScroll`). Does not redraw anything.
+    /// back to it. Does not redraw anything.
     pub fn save_scroll(&mut self, tab: TabId, key: &str, top: f32) {
         self.update_tab(tab, |t| {
             t.scroll = Some(super::tab::ScrollMemo {
@@ -669,13 +666,13 @@ impl Explorer {
         });
     }
 
-    /// Where a tab's list was scrolled for `key` (`savedScroll`); 0 for any other view.
+    /// Where a tab's list was scrolled for `key`; 0 for any other view.
     pub fn saved_scroll(&self, tab: TabId, key: &str) -> f32 {
         self.tabs.get(&tab).map_or(0.0, |t| t.saved_scroll(key))
     }
 
     /// Called once a tab's new list is on screen, to time the whole navigation: from the click to the list
-    /// painted (`markShown`). Sets [`Tab::shown_in`].
+    /// painted. Sets [`Tab::shown_in`].
     pub fn mark_shown(&mut self, tab: TabId, cx: &mut Context<Self>) {
         let Some(started) = self.tabs.get_mut(&tab).and_then(|t| t.nav_started.take()) else {
             return;
@@ -703,8 +700,8 @@ impl Explorer {
         self.gallery_sent.as_deref().unwrap_or_default()
     }
 
-    /// Hands glint-core the Gallery's folders when they change: Pictures and Videos, and the ones added in Settings
-    /// (`initGallery`). The Gallery lists the photos and videos below them.
+    /// Hands glint-core the Gallery's folders when they change: Pictures and Videos, and the ones added in Settings.
+    /// The Gallery lists the photos and videos below them.
     pub(super) fn push_gallery_folders(&mut self, cx: &mut Context<Self>) {
         let known: Vec<String> = self
             .known
@@ -741,8 +738,8 @@ impl Explorer {
         }
     }
 
-    /// Works out a tab's effective sort, group and columns (the folder's own view, else its kind's, else
-    /// Settings'), as `Explorer.tsx` did on every render. Returns whether anything changed.
+    /// Works out a tab's effective sort, group and columns (the folder's own view, else its kind's, else Settings').
+    /// Returns whether anything changed.
     pub(super) fn resolve_view(&mut self, id: TabId, cx: &App) -> bool {
         let prefs = Prefs::read(cx);
         let Some(tab) = self.tabs.get(&id) else {
@@ -780,7 +777,7 @@ impl Explorer {
     }
 
     /// What kind of folder a tab shows, which decides its default columns: Recent, Gallery and Downloads by
-    /// where they are, else by what's in it (`folderKind`).
+    /// where they are, else by what's in it.
     pub(super) fn kind_of(&self, id: TabId) -> FolderKind {
         let _span = crate::perf::span("kind of");
         let Some(tab) = self.tabs.get(&id) else {
@@ -838,7 +835,7 @@ impl Explorer {
             presorted: tab.find.is_none(),
             sizes: if held { None } else { self.row_sizes(tab) },
             diffs: self.diff_filter(id),
-            // Search results have no marks (`useGit(...).view.marks` is undefined while a search shows).
+            // Search results have no marks.
             git: tab
                 .git
                 .clone()

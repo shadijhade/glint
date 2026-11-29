@@ -1,7 +1,6 @@
-//! The last commands of the TypeScript palette: Get access, New <kind>, the Recycle Bin's Restore and Delete for
-//! good, Calculate folder sizes, New window, the panes and tabs, Invert selection, Extract all, Archive
-//! properties, and the Sending / Shared rows. Each is listed exactly when it applies and yields what its menu item
-//! or button does.
+//! More of the palette's commands: Get access, New <kind>, the Recycle Bin's Restore and Delete for good, Calculate
+//! folder sizes, New window, the panes and tabs, Invert selection, Extract all, Archive properties, and the Sending /
+//! Shared rows. Each is listed exactly when it applies and yields what its menu item or button does.
 
 use super::super::commands::{ArchiveTop, Change, Command, Inputs, Run, actions};
 use crate::actions as keys;

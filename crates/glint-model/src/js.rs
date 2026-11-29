@@ -1,6 +1,6 @@
-//! JavaScript's semantics where Glint's ported code depends on them: what counts as white space, how
-//! `Math.round`, `Math.min`/`Math.max`, `String(number)` and `toFixed` behave. One copy for every module,
-//! instead of a private copy in each.
+//! JavaScript's semantics where Glint's code depends on them: what counts as white space, how `Math.round`,
+//! `Math.min`/`Math.max`, `String(number)` and `toFixed` behave. One copy for every module, instead of a private copy
+//! in each.
 
 /// JavaScript's white space (`\s`, `trim()`): ASCII white space plus the Unicode space separators, the
 /// line and paragraph separators and the byte order mark.

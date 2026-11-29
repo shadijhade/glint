@@ -1,32 +1,29 @@
-//! Jupyter notebooks as they read (`NotebookView` in NotebookView.tsx): Markdown cells rendered, code
-//! highlighted, and each cell's outputs (text, errors, pictures) under it. Nothing in a notebook runs.
+//! Jupyter notebooks as they read: Markdown cells rendered, code highlighted, and each cell's outputs (text, errors,
+//! pictures) under it. Nothing in a notebook runs.
 //!
-//! What the TypeScript had, and where it is here:
-//!
-//! | TypeScript                                   | Here                                                          |
-//! |----------------------------------------------|---------------------------------------------------------------|
-//! | `NotebookView`, `MAX_BYTES`                  | [`NotebookView`]; the file is read by [`NotebookSource`] and parsed in the background |
-//! | the JSON reading in the `useEffect`          | [`parse_notebook`]: [`Notebook`], [`Cell`], [`Output`]        |
-//! | `joined`                                     | [`joined`]: a string, or an array of strings joined with nothing between |
-//! | `languageNamed`                              | [`language_named`]                                            |
-//! | a Markdown cell's `MarkdownView`             | the kit's `TextView` over the cell's Markdown, with pictures beside the notebook or written in the cell |
-//! | a code cell's `SyntaxHighlighter`            | the same `TextView` over the code as a fenced block ([`fenced`]), highlighted by the language the notebook names |
-//! | `OutputView`                                 | [`Output`]: red text for an error, a picture (PNG, JPEG, GIF, SVG), else the text |
+//! - [`NotebookView`]; the file is read by [`NotebookSource`] and parsed in the background.
+//! - [`parse_notebook`]: [`Notebook`], [`Cell`], [`Output`].
+//! - [`joined`]: a string, or an array of strings joined with nothing between.
+//! - [`language_named`]: the language the notebook names.
+//! - A Markdown cell is the kit's `TextView` over the cell's Markdown, with pictures beside the notebook or written in
+//!   the cell.
+//! - A code cell is the same `TextView` over the code as a fenced block ([`fenced`]), highlighted by the language the
+//!   notebook names.
+//! - [`Output`]: red text for an error, a picture (PNG, JPEG, GIF, SVG), else the text.
 //!
 //! The cells are in a `list` (their heights differ and are not known until drawn), so only the cells on screen
 //! are laid out, and a cell's `TextView` is made the first time the cell is drawn. A notebook's pictures are
 //! decoded as they come on screen and let go of when the view goes or shows another notebook.
 //!
-//! **Bounds.** NOTE(port): the TypeScript asked for 32 MB of the file, but glint-core's `read_text_preview`
-//! never reads more than 4 MB, so a notebook over 4 MB was always "too big to preview". It still is. Beyond the
-//! TypeScript, a cell or output past [`MAX_LINES`] lines is cut with a note saying how many lines were left out,
-//! because a notebook's output can be megabytes of text and a cell is laid out whole.
+//! **Bounds.** glint-core's `read_text_preview` never reads more than 4 MB, so a notebook over 4 MB is "too big to
+//! preview". A cell or output past [`MAX_LINES`] lines is cut with a note saying how many lines were left out, because
+//! a notebook's output can be megabytes of text and a cell is laid out whole.
 //!
-//! Not ported:
-//! - A text output is not selectable (it is a plain block, the TypeScript's `select-text`), and it does not scroll
-//!   inside the cell when it is taller than 20 rem: it is cut at [`OUTPUT_LINES`] lines instead.
-//! - `attachment:` pictures in Markdown cells (the TypeScript didn't draw them either).
-//! - HTML outputs and widgets: the TypeScript showed their `text/plain` too.
+//! Limits:
+//! - A text output is not selectable (it is a plain block), and it does not scroll inside the cell: it is cut at
+//!   [`OUTPUT_LINES`] lines instead.
+//! - `attachment:` pictures in Markdown cells are not drawn.
+//! - HTML outputs and widgets show their `text/plain`.
 
 use super::markdown::{LinkAction, base64_decode, link_action, picture_source};
 use super::text::LANGUAGE_NAMES;
@@ -49,7 +46,7 @@ use std::time::Instant;
 pub const MAX_BYTES: usize = 32 * 1024 * 1024;
 /// The most lines of a cell drawn.
 pub const MAX_LINES: usize = 2000;
-/// The most lines of a text output drawn (`max-h-80` is 20 rem, about 20 lines; the TypeScript scrolled the rest).
+/// The most lines of a text output drawn.
 pub const OUTPUT_LINES: usize = 400;
 
 /// Reads a notebook's text: the path in, the file's start out.
@@ -113,7 +110,7 @@ pub fn joined(value: Option<&serde_json::Value>) -> String {
     }
 }
 
-/// A code block's language as the notebook names it, by Prism's names (`languageNamed`): "python", "C++", "ts".
+/// A code block's language as the notebook names it, by Prism's names: "python", "C++", "ts".
 pub fn language_named(name: &str) -> &'static str {
     let lower = name.to_lowercase();
     if let Some(known) = LANGUAGE_NAMES.iter().find(|n| **n == lower) {
@@ -266,7 +263,7 @@ fn picture_of(data: &serde_json::Map<String, serde_json::Value>) -> Option<Pictu
     })
 }
 
-/// One output (`OutputView`): an error, a picture, or text; none when there is nothing to show.
+/// One output: an error, a picture, or text; none when there is nothing to show.
 fn output_of(value: &serde_json::Value) -> Option<Output> {
     let kind = value
         .get("output_type")
@@ -301,8 +298,8 @@ fn output_of(value: &serde_json::Value) -> Option<Output> {
     (!text.is_empty()).then_some(Output::Text(text))
 }
 
-/// Reads a notebook's JSON. The same leniency as the TypeScript: any cell type that isn't Markdown or code is
-/// raw, a missing `source` is empty, an output of a kind it doesn't know shows its text if it has any.
+/// Reads a notebook's JSON, leniently: any cell type that isn't Markdown or code is raw, a missing `source` is empty,
+/// an output of a kind it doesn't know shows its text if it has any.
 pub fn parse_notebook(text: &str) -> Result<Notebook, String> {
     let doc: serde_json::Value =
         serde_json::from_str(text).map_err(|_| "It isn't a notebook Glint can read".to_string())?;
@@ -637,7 +634,7 @@ fn more_lines(hidden: usize) -> impl IntoElement {
         .child(t!("… {n} more lines", n = glint_model::format::format_count(hidden)))
 }
 
-/// A cell's output (`OutputView`): red text for an error, a picture as a picture, else its text.
+/// A cell's output: red text for an error, a picture as a picture, else its text.
 fn output_view(cell: usize, k: usize, output: &Output, t: &theme::Tokens, mono: &SharedString) -> AnyElement {
     let label = t!("Output {k} of cell {n}", k = k + 1, n = cell + 1);
     match output {
@@ -900,7 +897,7 @@ mod tests {
     fn pictures_are_the_first_of_png_jpeg_gif_then_svg_and_have_their_size_from_the_header() {
         use serde_json::json;
         let data = |value: serde_json::Value| value.as_object().cloned().unwrap_or_default();
-        // Whitespace in the base64 is skipped, as the TypeScript's replace did.
+        // Whitespace in the base64 is skipped.
         let spaced = format!("{}\n{}", &PNG[..20], &PNG[20..]);
         let p = picture_of(&data(json!({ "image/png": spaced }))).expect("a picture");
         assert_eq!(p.size, Some((1, 1)));

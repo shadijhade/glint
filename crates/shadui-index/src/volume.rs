@@ -449,7 +449,7 @@ impl Volume {
             }
             Ok::<(), io::Error>(())
         })?;
-        // ponytail: a damaged $MFT can have many; past 10,000 the rest stay out (each costs a read).
+        // Known limit: a damaged $MFT can have many; past 10,000 the rest stay out (each costs a read).
         for number in torn.into_iter().take(10_000) {
             if let Some(parsed) = self
                 .file_record(number)

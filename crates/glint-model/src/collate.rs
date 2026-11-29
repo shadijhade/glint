@@ -1,7 +1,6 @@
-//! Comparing text the way people expect in their language, where the TypeScript used
-//! `localeCompare(…, undefined, { sensitivity: "base", numeric: true })` (artists, albums): Windows' own
-//! `CompareStringEx`, case and accents ignored, digits read as numbers. File names don't come through
-//! here: they use `entries`' natural order, which matches the core's.
+//! Comparing text the way people expect in their language (artists, albums): Windows' own `CompareStringEx`, case and
+//! accents ignored, digits read as numbers. File names don't come through here: they use `entries`' natural order,
+//! which matches the core's.
 
 use std::cmp::Ordering;
 use windows::Win32::Globalization::{

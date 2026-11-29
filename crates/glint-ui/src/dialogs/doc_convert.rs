@@ -1,15 +1,11 @@
 //! Converting documents: "Convert document…" (pandoc, with Typst for PDFs; both tools Glint installs on demand).
-//! Ported from src/components/explorer/DocConvertDialog.tsx, built the way [`super::drive_health`] is.
+//! Built the way [`super::drive_health`] is.
 //!
-//! | TypeScript                           | Here                                                              |
-//! |--------------------------------------|-------------------------------------------------------------------|
-//! | `READS`, `canConvertDoc`             | [`READS`], [`can_convert_doc`] (by name; the menus know the rest) |
-//! | `TARGETS`                            | [`targets`]                                                       |
-//! | `openDocConvert(entries, target)`    | [`open`]                                                          |
-//! | `DocConvertDialog` / `DocConvertModal` | [`DocConvertDialog`]                                            |
-//! | `invoke("doc_convert")`, `doc_cancel`| [`Backend::convert`], [`Backend::cancel`] ([`CoreBackend`] is glint-core) |
-//! | `useActionRun`, `WhereChooser`, `RunProgress`, `RunResult`, `RunFooter` | [`action_run`]                   |
-//! | `ToolNeeded id="pandoc"` and `"typst"` | `settings::tools::needed`, through [`action_run::Tooling`]      |
+//! - [`READS`], [`can_convert_doc`] (by name; the menus know the rest), and [`targets`].
+//! - [`open`] and [`DocConvertDialog`].
+//! - [`Backend::convert`], [`Backend::cancel`] ([`CoreBackend`] is glint-core).
+//! - [`action_run`]: the run, the "Where" boxes, progress, result and footer.
+//! - `settings::tools::needed`, through [`action_run::Tooling`]: the cards when pandoc or Typst isn't installed.
 //!
 //! **How it is wired.** `MenuEvent::ConvertDocument { paths }` is
 //! `dialogs::doc_convert::open(window, cx, paths, None)`. It keeps the documents among `paths` by their names and says
@@ -18,7 +14,7 @@
 //! (Export as PDF, with Typst typesetting `.typ` and Markdown files in process, went in 0.12 with the built-in
 //! Typst: Convert document makes PDFs through the pandoc and Typst tools.)
 //!
-//! Enter in the dialog doesn't start the conversion (the TypeScript's modal submitted on Enter); the buttons do.
+//! Enter in the dialog doesn't start the conversion; the buttons do.
 
 use super::action_run;
 
@@ -50,8 +46,8 @@ fn ext_of(path: &str) -> String {
         .unwrap_or_default()
 }
 
-/// Whether Convert document takes the file called `path`, by its extension (`canConvertDoc` minus the entry's
-/// state: a file on disk, there to be read, is for the menus to know).
+/// Whether Convert document takes the file called `path`, by its extension (a file on disk, there to be read, is for
+/// the menus to know).
 pub fn can_convert_doc(path: &str) -> bool {
     READS.contains(&ext_of(path).as_str())
 }
@@ -141,7 +137,7 @@ pub struct TargetInfo {
     pub ext: &'static [&'static str],
 }
 
-/// The formats offered, in the TypeScript's order.
+/// The formats offered, in order.
 pub fn targets() -> Vec<TargetInfo> {
     let one = |target, label: SharedString, hint: SharedString, ext| TargetInfo {
         target,
@@ -177,7 +173,7 @@ pub fn targets() -> Vec<TargetInfo> {
     ]
 }
 
-/// The format to start with: PDF for Typst files, Markdown for Word files, else Word (`openDocConvert`).
+/// The format to start with: PDF for Typst files, Markdown for Word files, else Word.
 pub fn first_target(files: &[String], asked: Option<Target>) -> Target {
     if let Some(target) = asked {
         return target;
@@ -198,7 +194,7 @@ fn already(files: &[String], info: &TargetInfo) -> bool {
     exts.iter().all(|e| info.ext.contains(&e.as_str()))
 }
 
-/// A text format: its pictures go into a folder beside each (the TypeScript's list for the extra sentence).
+/// A text format: its pictures go into a folder beside each.
 fn writes_text(target: Target) -> bool {
     matches!(
         target,
@@ -460,8 +456,8 @@ impl Render for DocConvertDialog {
     }
 }
 
-/// Opens Convert document on the documents among `paths` in `window`, `target` chosen if given (`openDocConvert`).
-/// When none is left it says so in a notification instead.
+/// Opens Convert document on the documents among `paths` in `window`, `target` chosen if given. When none is left it
+/// says so in a notification instead.
 pub fn open(window: &mut Window, cx: &mut App, paths: Vec<String>, target: Option<Target>) {
     let files: Vec<String> = paths.into_iter().filter(|p| can_convert_doc(p)).collect();
     if files.is_empty() {

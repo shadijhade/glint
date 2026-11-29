@@ -1,15 +1,10 @@
-//! Workbooks and Parquet files as tables (`SheetPreview` in DataPreview.tsx, `isSheetCandidate`, and the
-//! `TableView` it draws with).
+//! Workbooks and Parquet files as tables.
 //!
-//! What the TypeScript had, and where it is here:
-//!
-//! | TypeScript                                   | Here                                                          |
-//! |----------------------------------------------|---------------------------------------------------------------|
-//! | `SheetPreview`                               | [`SheetPreview`]: the sheet read by glint-core, the sheets as tabs |
-//! | `inspectSheet(path, sheet)`                  | [`SheetSource`] (glint-core's `inspect_sheet`, in the background) |
-//! | `TableView` with `total`, `types`, `extra`   | the header, the filter and the grid below; [`Grid`] is its table |
-//! | the picker's `role="tablist"` of sheets      | the "Sheets" tab list in the header                           |
-//! | `isSheetCandidate`                           | [`is_sheet_candidate`]                                        |
+//! - [`SheetPreview`]: the sheet read by glint-core, the sheets as tabs.
+//! - [`SheetSource`] (glint-core's `inspect_sheet`, in the background).
+//! - The header, the filter and the grid below; [`Grid`] is its table.
+//! - The "Sheets" tab list in the header picks the sheet.
+//! - [`is_sheet_candidate`]: which files.
 //!
 //! glint-core reads one sheet at a time: its first 1,000 rows and 200 columns (an .xlsx or .xlsb sheet is
 //! streamed, so a big one isn't read whole), or a Parquet file's first 1,000 rows with each column's type. The
@@ -18,15 +13,13 @@
 //! click on a column's name sorts it (numbers by value in a number column, anything else by the user's language
 //! with digits read as numbers).
 //!
-//! Picking another sheet reads it while the one before stays on screen (the TypeScript kept its state until the
-//! new answer came), and starts the filter and the sort over, as the TypeScript's `key` on the table did.
+//! Picking another sheet reads it while the one before stays on screen, and starts the filter and the sort over.
 //!
-//! Not ported:
-//! - The cell's full text as a hover tooltip (`title={val}`): a cell that doesn't fit ends in an ellipsis and the
-//!   whole row is read by screen readers. The Query view has the whole value.
+//! Notes:
+//! - A cell's full text has no hover tooltip: a cell that doesn't fit ends in an ellipsis and the whole row is read by
+//!   screen readers. The Query view has the whole value.
 //! - The Previewer view of a workbook (Excel's own, with Office) is the frame's: it is `Body::Shell` in choose.rs.
-//! - NOTE(port): the kit's `DataTable` cycles a column's sort descending, ascending, off; the TypeScript went
-//!   ascending, descending, off.
+//! - The kit's `DataTable` cycles a column's sort descending, ascending, off.
 
 use super::data::shown_rows;
 use super::text::{big_icon, name_of, note_centered, redraw_after_delay, waiting};
@@ -46,8 +39,7 @@ const SHEET_EXTS: [&str; 11] = [
     "xlsx", "xlsm", "xltx", "xltm", "xlam", "xlsb", "xls", "xla", "xlt", "ods", "parquet",
 ];
 
-/// Whether the file is a workbook or a Parquet file the preview reads, by its extension (`isSheetCandidate`, for
-/// a file on disk).
+/// Whether the file is a workbook or a Parquet file the preview reads, by its extension (for a file on disk).
 pub fn is_sheet_candidate(path: &str) -> bool {
     SHEET_EXTS.contains(&super::text::ext_of(path).as_str())
 }
@@ -496,7 +488,7 @@ impl SheetPreview {
         cx.notify();
     }
 
-    /// The sheets as tabs (`role="tablist"`), when there is more than one.
+    /// The sheets as tabs, when there is more than one.
     fn picker(&self, sheet: &Sheet, t: &theme::Tokens, cx: &mut Context<Self>) -> Option<impl IntoElement> {
         if sheet.sheets.len() < 2 {
             return None;

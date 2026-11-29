@@ -279,8 +279,8 @@ impl MarksBlock {
             self.baseline = text;
             self.too_big = false;
         }
-        // One ask for the first marked item, again after each change (ponytail: a selection of many says the
-        // first one's home; ask each if that ever misleads).
+        // One ask for the first marked item, again after each change. Known limit: a selection of many says the first
+        // one's home. Asking for each would fix it, if that ever misleads.
         let first = self
             .paths
             .iter()

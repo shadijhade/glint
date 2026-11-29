@@ -1,4 +1,4 @@
-//! The explorer's state: panes, tabs, history, listings, selection (port of src/lib/explorer.ts, part A).
+//! The explorer's state: panes, tabs, history, listings, selection.
 //!
 //! # What this is
 //!
@@ -8,8 +8,7 @@
 //! scroll memory and the rows the list draws. Every central view (file list, grid, tab strip, address bar,
 //! sidebar, status bar) builds on it; none of them keeps a copy of its own.
 //!
-//! The zustand store of the TypeScript (`useExplorer`) became this entity; its functions became methods.
-//! The mapping is in each method's doc (the TypeScript name in parentheses).
+//! The state is one entity, and what changes it are its methods.
 //!
 //! # Using it from a view
 //!
@@ -28,12 +27,12 @@
 //! explorer.update(cx, |explorer, cx| explorer.select_only(Some(&path), cx));
 //! ```
 //!
-//! **Tasks.** Anything that reads the disk returns a `gpui::Task` (the TypeScript's promise) that resolves
-//! `true` when it worked. `.detach()` it to let it run, or `.await` it. A dropped task is cancelled.
+//! **Tasks.** Anything that reads the disk returns a `gpui::Task` that resolves `true` when it worked. `.detach()` it
+//! to let it run, or `.await` it. A dropped task is cancelled.
 //!
-//! **Events.** [`ExplorerEvent`] says what changed (`ListingChanged`, `SelectionChanged`, `TabsChanged`…).
-//! It also carries what the TypeScript showed as toasts: [`Notice`]s, which the workspace turns into
-//! notifications. The model itself never touches the interface.
+//! **Events.** [`ExplorerEvent`] says what changed (`ListingChanged`, `SelectionChanged`, `TabsChanged`…). It also
+//! carries what is shown as toasts: [`Notice`]s, which the workspace turns into notifications. The model itself never
+//! touches the interface.
 //!
 //! # How listings work
 //!
@@ -73,22 +72,22 @@
 //! | `archive_types.rs` | archives' types: [`CompressFormat`], [`Staged`], [`Doing`], [`ArchiveNotice`]… |
 //! | `archive.rs` | compress, extract here, copying out of archives, drag out, open from an archive, mount, previous versions |
 //! | `ops_types.rs` | file operations' types: [`FileOp`], [`OpNotice`], [`Ask`], [`UndoId`]… |
-//! | `ops.rs` | copy, move, delete, drops, the busy toast (`fileOp`, `deletePaths`, `dropFiles`…) |
+//! | `ops.rs` | copy, move, delete, drops, the busy toast |
 //! | `ops_state.rs` | the file operations' state in the [`Explorer`] |
-//! | `undo.rs` | Ctrl+Z (`rememberUndo`, `undo`) |
+//! | `undo.rs` | Ctrl+Z |
 //! | `clipboard.rs` | cut, copy and paste |
-//! | `queue.rs` | the copy queue (`queueFiles`, a finished job) |
+//! | `queue.rs` | the copy queue: queueing files, a finished job |
 //! | `recycle.rs` | the Recycle Bin: restore, delete for good, empty |
-//! | `rename.rs` | rename (F2, `renameEntry`) |
+//! | `rename.rs` | rename (F2) |
 //! | `create.rs` | New folder, New file and the New menu's kinds |
 //! | `view.rs` | focus, marquee selection, columns, the address bar's editing flag, eject |
 //! | `find_types.rs` | searching's types: [`FindOptions`], [`Found`], [`Wider`], [`SearchIndex`], [`FindNotice`] |
-//! | `find.rs` | searching by name: run, as typed, stop, leave, clear, saved searches (`runFind`…) |
+//! | `find.rs` | searching by name: run, as typed, stop, leave, clear, saved searches |
 //! | `inside.rs` | searching inside files as part of the same search: the engines, core's events, the files and their matching lines |
 //! | `actions_types.rs` | the menu actions' types: [`SizeRun`], [`ActionNotice`], [`Request`]… |
 //! | `actions.rs` | open with an app, Sandbox, new window, reveal, Recent, wallpaper, rotate, cloud pins, scripts, on demand |
-//! | `sizes.rs` | folder sizes (`calcSizes`, `autoSizes`, `stopSizes`) and what reads them |
-//! | `compare.rs` | compare panes: the [`Comparison`] of each pane, diff only, Ctrl+Shift+M (`toggleComparePanes`) |
+//! | `sizes.rs` | folder sizes and what reads them |
+//! | `compare.rs` | compare panes: the [`Comparison`] of each pane, diff only, Ctrl+Shift+M |
 //! | `shell_win.rs` | the shell calls the actions make directly: `open`, and reveal in File Explorer |
 
 mod actions;

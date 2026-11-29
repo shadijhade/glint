@@ -1,4 +1,4 @@
-//! Cut, copy and paste. Ported from explorer.ts: `copyToClipboard`, `paste`, `pasteQueued`, `pasteAsFile`.
+//! Cut, copy and paste.
 //!
 //! Files go on the clipboard the way File Explorer puts them, so they paste there too, and files copied there
 //! paste here. Cut items show dimmed until pasted ([`Explorer::cut_paths`]). A paste is a copy or move through
@@ -35,9 +35,9 @@ impl Explorer {
         cx.notify();
     }
 
-    /// Ctrl+C and Ctrl+X: puts `paths` on the clipboard (`copyToClipboard`). Cut items show dimmed. From an
-    /// archive or a remote connection, files are extracted first ([`ArchiveJob::ToClipboard`]); they can't be
-    /// cut. The Recycle Bin and folders Windows keeps closed say so instead.
+    /// Ctrl+C and Ctrl+X: puts `paths` on the clipboard. Cut items show dimmed. From an archive or a remote connection,
+    /// files are extracted first ([`ArchiveJob::ToClipboard`]); they can't be cut. The Recycle Bin and folders Windows
+    /// keeps closed say so instead.
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
     pub fn copy_to_clipboard(&mut self, paths: Vec<String>, cut: bool, cx: &mut Context<Self>) -> Task<()> {
         if paths.is_empty() {
@@ -187,7 +187,7 @@ impl Explorer {
     }
 
     /// Paste with the copy queue: what's on the clipboard copied (or, cut, moved) into `dest` in turn, with Pause
-    /// and Resume, and checked after copying (Settings → Files) (`pasteQueued`).
+    /// and Resume, and checked after copying (Settings → Files).
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
     pub fn paste_queued(&mut self, dest: Option<&str>, cx: &mut Context<Self>) -> Task<()> {
         let dest = dest.map_or_else(|| self.current_path().to_string(), str::to_string);
@@ -315,7 +315,7 @@ async fn forget_cut(this: &WeakEntity<Explorer>, cx: &mut AsyncApp) {
 }
 
 /// Paste with no files on the clipboard: its picture or its text as a new file in `dest` ("Pasted image <date>.png",
-/// "Pasted text <date>.txt"), selected to be named in the folder shown, and Undo recycles it (`pasteAsFile`).
+/// "Pasted text <date>.txt"), selected to be named in the folder shown, and Undo recycles it.
 async fn paste_as_file(this: &WeakEntity<Explorer>, cx: &mut AsyncApp, dest: String, tab: TabId) {
     let Ok(source) = this.update(cx, |this, _| this.source.clone()) else {
         return;

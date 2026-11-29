@@ -1,17 +1,13 @@
 //! JSON, YAML and TOML as a tree; CSV and TSV as a table.
-//! Ported from DataTree.tsx and DataPreview.tsx's `TabularPreview` and `TableView`.
 //!
-//! What the TypeScript had, and where it is here:
-//!
-//! | TypeScript                                       | Here                                                          |
-//! |--------------------------------------------------|---------------------------------------------------------------|
-//! | `DataTree`                                       | [`DataTree`]: the values of a JSON, YAML or TOML file as a tree |
-//! | `jqQuery`, `jqStop`                              | [`QuerySource`] (glint-core's `jq_query` in its own process), [`parse_answer`] |
-//! | `treeRows`, `initiallyOpen`, `PAGE`              | glint_model::json_tree, cached as [`Row`]s                    |
-//! | `openAll`, `more`, `toggle`, the keys            | [`DataTree::open_all`], [`DataTree::more`], [`DataTree::toggle`], [`DataTree::on_key_down`] |
-//! | `TabularPreview`, `TableView`                    | [`TableViewer`]: a virtualized table with a filter, sorting, and the raw text |
-//! | `inspectTabular`                                 | [`TableSource`] (glint-core's `inspect_tabular`, the first 256 KB) |
-//! | which preview a file gets                        | [`DataPreview`], by [`data_kind`]                             |
+//! - [`DataTree`]: the values of a JSON, YAML or TOML file as a tree.
+//! - [`QuerySource`] (glint-core's `jq_query` in its own process), [`parse_answer`]: the jq filter.
+//! - glint_model::json_tree makes the rows, cached as [`Row`]s.
+//! - [`DataTree::open_all`], [`DataTree::more`], [`DataTree::toggle`], [`DataTree::on_key_down`]: opening, paging and
+//!   the keys.
+//! - [`TableViewer`]: a virtualized table with a filter, sorting, and the raw text.
+//! - [`TableSource`] (glint-core's `inspect_tabular`, the first 256 KB): a table's sample.
+//! - [`DataPreview`], by [`data_kind`]: which preview a file gets.
 //!
 //! Tree: the file is read in a process of its own (so a file or filter that never ends or eats memory is stopped
 //! there, not here), up to 64 MB and 100,000 values; big objects and arrays show 500 items at a time and Alt+click
@@ -20,14 +16,13 @@
 //!
 //! Table: the first 256 KB of the file, sampled by glint-core. The kit's `DataTable` draws only the rows on screen.
 //!
-//! Not ported:
+//! Notes:
 //! - The tree has no horizontal scroll: a row longer than the pane is cut at its end (strings are cut at 400
 //!   characters anyway), and its full value is what Copy gives.
-//! - The "jaq needed" card with Install (`ToolNeeded`) shows over the filter while a filter other than `.` is in
-//!   force and jaq isn't installed (the app's tools model, from `dialogs::action_run::tools_model`); tests that read
-//!   through a fake source have no tools model, so no card.
-//! - NOTE(port): the kit's `DataTable` cycles a column's sort descending, ascending, off; the TypeScript went
-//!   ascending, descending, off.
+//! - The "jaq needed" card with Install shows over the filter while a filter other than `.` is in force and jaq isn't
+//!   installed (the app's tools model, from `dialogs::action_run::tools_model`); tests that read through a fake source
+//!   have no tools model, so no card.
+//! - The kit's `DataTable` cycles a column's sort descending, ascending, off.
 
 use super::hex::{CopySource, core_hex_source};
 use super::text::{
@@ -56,7 +51,7 @@ use std::time::Instant;
 const OPEN_ALL: isize = 2000;
 /// A row of the tree (`ROW`, 22 px at the usual size).
 const ROW: Rems = rems(1.375);
-/// How much of a delimited file is sampled (`inspectTabular`'s default).
+/// How much of a delimited file is sampled.
 pub const TABLE_BYTES: usize = 256 * 1024;
 
 // ---- Where the data comes from -------------------------------------------------------------------------------
@@ -151,7 +146,7 @@ pub enum DataKind {
     Table,
 }
 
-/// A file's way of being shown, by its extension (`dataFormat`, and `TABULAR_EXTS` in DataPreview.tsx).
+/// A file's way of being shown, by its extension.
 pub fn data_kind(path: &str) -> Option<DataKind> {
     if let Some(format) = data_format(&entry_of(path)) {
         return Some(DataKind::Tree(format));
@@ -330,7 +325,7 @@ pub fn pretty_json(value: &JsonValue) -> String {
     out
 }
 
-/// Opens `value` and the containers under it, a page of each, as many as the budget allows (`openAll`'s `walk`).
+/// Opens `value` and the containers under it, a page of each, as many as the budget allows.
 fn walk_open(
     value: &JsonValue,
     id: &str,
@@ -536,7 +531,7 @@ impl DataTree {
             .collect()
     }
 
-    /// Runs the query for the current filter (the effect that `useEffect` was).
+    /// Runs the query for the current filter.
     fn query(&mut self, cx: &mut Context<Self>) {
         self.generation += 1;
         let generation = self.generation;
@@ -594,7 +589,7 @@ impl DataTree {
         moved
     }
 
-    /// Stops the query running (`jqStop`).
+    /// Stops the query running.
     pub fn stop(&mut self) {
         (self.source.stop)();
     }
@@ -628,7 +623,7 @@ impl DataTree {
         cx.notify();
     }
 
-    /// Opens a container and what is under it (`openAll`).
+    /// Opens a container and what is under it.
     pub fn open_all(&mut self, id: &str, cx: &mut Context<Self>) {
         let Some(row) = self.rows.iter().find(|row| row.id == id).cloned() else {
             return;
@@ -698,7 +693,7 @@ impl DataTree {
         value_at(self.values(), row.root, &row.steps).map(pretty_json)
     }
 
-    /// The arrows, Home, End, Page, Enter and Ctrl+C (`onKey`).
+    /// The arrows, Home, End, Page, Enter and Ctrl+C.
     fn on_key_down(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         let at = self.selected_index().map_or(-1, |i| i as isize);
         let rows = self.rows.clone();
@@ -1199,9 +1194,8 @@ fn js_number(text: &str) -> Option<f64> {
     trimmed.parse::<f64>().ok().filter(|n| !n.is_nan())
 }
 
-/// The rows of a table to show, as indices: the ones with `query` in a cell (any case), sorted by a column when
-/// one is chosen (`rows` in `TableView`): numbers by value in a column of numbers, anything else in the user's
-/// language with digits read as numbers.
+/// The rows of a table to show, as indices: the ones with `query` in a cell (any case), sorted by a column when one is
+/// chosen: numbers by value in a column of numbers, anything else in the user's language with digits read as numbers.
 pub fn shown_rows(table: &TablePreview, query: &str, sort: Option<(usize, bool)>) -> Vec<usize> {
     let q = query.trim().to_lowercase();
     let mut rows: Vec<usize> = (0..table.rows.len())
@@ -1410,8 +1404,7 @@ enum TableLoad {
     },
 }
 
-/// A table's rows, filtered and sorted by a click on a column, with the file's text on offer (`TableView` and
-/// `TabularPreview`).
+/// A table's rows, filtered and sorted by a click on a column, with the file's text on offer.
 pub struct TableViewer {
     path: String,
     source: DataSource,

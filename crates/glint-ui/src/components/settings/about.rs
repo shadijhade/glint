@@ -1,5 +1,4 @@
-//! Settings → About: Glint's name and version, updates, the shortcuts sheet, diagnostics, the settings file and
-//! Reset (the About section, `UpdateRow` and `copyDiagnostics` of SettingsView.tsx).
+//! Settings → About: Glint's name and version, updates, the shortcuts sheet, diagnostics, the settings file and Reset.
 //!
 //! **Updates** are `crate::updater`'s model: the row shows "Check for updates" with how the last check went (and
 //! when it was), or the newer version with What's new and its button: Install (a percent while it downloads),
@@ -67,7 +66,7 @@ impl About {
         &self.transfer
     }
 
-    /// Copies versions, tools and instant search's state for a bug report (`copyDiagnostics`).
+    /// Copies versions, tools and instant search's state for a bug report.
     fn copy_diagnostics(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let asked = self.backend.diagnostics();
         cx.spawn_in(window, async move |this, cx| {
@@ -99,7 +98,7 @@ impl About {
 }
 
 impl About {
-    /// The updates row (`UpdateRow`): what the update model knows, with its buttons.
+    /// The updates row: what the update model knows, with its buttons.
     fn update_row(&self, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
         let hint_only = |hint: SharedString| widgets::setting_row(t!("Updates"), Some(hint), Vec::new(), t);
         let Some(model) = self.updater.clone() else {

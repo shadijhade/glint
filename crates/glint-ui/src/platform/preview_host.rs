@@ -1,25 +1,21 @@
-//! Ported from src-tauri/src/native_preview.rs, into an owned pop-up over the pane.
-//!
 //! The preview pane's view of files Glint can't show itself (Word, Excel and PowerPoint documents,
 //! fonts, Visio drawings…): the preview handler Windows has for the type draws the file, as in File
 //! Explorer. Handlers run out of process (prevhost.exe).
 //!
-//! Where the old app put the handler's window inside the web view's window, here it can't: GPUI's window
-//! is a DirectComposition window (`WS_EX_NOREDIRECTIONBITMAP`), and GDI-drawn handlers (Windows' text
-//! previewer, Office's) are invisible as its child windows. So every handler is hosted in an **owned,
-//! never-activated pop-up** kept over the pane's rectangle in screen coordinates. The pop-up follows the
-//! GPUI window (a window subclass sees it move, resize, minimize, restore, change DPI) and is hidden
-//! while something covers the pane (menus, dialogs, the palette: [`hide`] and [`reveal`]).
+//! A handler's window can't be a child of GPUI's: GPUI's window is a DirectComposition window
+//! (`WS_EX_NOREDIRECTIONBITMAP`), and GDI-drawn handlers (Windows' text previewer, Office's) are invisible as its child
+//! windows. So every handler is hosted in an **owned, never-activated pop-up** kept over the pane's rectangle in screen
+//! coordinates. The pop-up follows the GPUI window (a window subclass sees it move, resize, minimize, restore, change
+//! DPI) and is hidden while something covers the pane (menus, dialogs, the palette: [`hide`] and [`reveal`]).
 //!
 //! Like File Explorer, it keeps away from files downloaded from the internet (previewing one can leak
 //! credentials), and from everything when Glint runs as administrator.
 //!
-//! **Threads.** Everything here is for the UI thread. The COM calls into a handler pump messages while
-//! they wait, so they never run inside a GPUI callback: [`show`] and friends record what is wanted and
-//! post a job (`core_bridge::post_to_ui`), which does the work from the message pump. A call into a
-//! handler that hangs is cancelled by a watchdog thread after 15 seconds, and that handler isn't used
-//! again this session. (The old app ran a thread of its own for this; the task for this module asks for
-//! the UI thread, so the watchdog is what keeps a hung handler from freezing input for good.)
+//! **Threads.** Everything here is for the UI thread. The COM calls into a handler pump messages while they wait, so
+//! they never run inside a GPUI callback: [`show`] and friends record what is wanted and post a job
+//! (`core_bridge::post_to_ui`), which does the work from the message pump. A call into a handler that hangs is
+//! cancelled by a watchdog thread after 15 seconds, and that handler isn't used again this session: the watchdog is
+//! what keeps a hung handler from freezing input for good.
 //!
 //! **Wiring.** Call [`init`] once at start-up on the UI thread (it registers core's release hook, so a
 //! file a handler holds is let go before core renames, moves or recycles it). A view then calls

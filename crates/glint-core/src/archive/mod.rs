@@ -372,7 +372,8 @@ struct State {
     /// share it.
     loading: HashMap<String, Arc<Mutex<()>>>,
     /// The password given for each archive (lowercase path, as the UI writes it), while the app runs.
-    /// ponytail: one per archive; an entry under another password asks again, and that one replaces it.
+    /// Known limit: one password is kept per archive. An entry under another password asks again, and that one replaces
+    /// it.
     passwords: HashMap<String, String>,
 }
 

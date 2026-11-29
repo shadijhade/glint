@@ -5,7 +5,7 @@
 
 /// Text compared in the user's language (Windows' CompareStringEx).
 pub mod collate;
-/// JavaScript semantics shared by the ports (white space, rounding, number text).
+/// JavaScript semantics the modules share (white space, rounding, number text).
 pub mod js;
 
 pub mod archives;

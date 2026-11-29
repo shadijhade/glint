@@ -482,7 +482,7 @@ fn a_folder_listed_from_the_index_gets_the_closed_bar_with_get_access_where_it_c
             can_get_access: false
         })
     );
-    // Without what Windows said, the bar still says why, and offers nothing (`canGet = !!info && ..`).
+    // Without what Windows said, the bar still says why, and offers nothing.
     assert_eq!(
         closed(&from_index(None)),
         Bar::Closed(ClosedInfo {

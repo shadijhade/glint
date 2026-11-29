@@ -1,17 +1,11 @@
-//! Git for the tabs on screen: each tab's repository view (branch, upstream, marks, counts), kept up to date as
-//! the TypeScript's `useGit` store did. Ported from src/lib/git.ts.
+//! Git for the tabs on screen: each tab's repository view (branch, upstream, marks, counts), kept up to date.
 //!
-//! | TypeScript                             | Here                                                              |
-//! |----------------------------------------|-------------------------------------------------------------------|
-//! | `useGit` (zustand, by tab id), `GitRun` | [`Git`], one model entity in a global ([`shared`]); a [`Run`] per tab |
-//! | `refreshGit`                           | [`Git::refresh`]                                                   |
-//! | `forget`                               | [`Git::forget`]                                                    |
-//! | `useGitMark`                           | [`mark_of`]                                                        |
-//! | `trustRepository`                      | [`trust_repository`]                                               |
-//! | `watchShown`                           | [`Git::watch_shown`]                                               |
-//! | `useExplorer.subscribe(...)`           | the subscription in [`Git::new`] to the explorer's events          |
-//! | `listen("git-changed")`                | `core_bridge::subscribe` in [`Git::new`]                           |
-//! | `gitView`, `cancelGit`, `gitWatch`, `gitDiff`, `gitHeadCopy`, `gitHeadDiscard` | the [`Source`] trait; [`CoreGit`] is glint-core's |
+//! - [`Git`] is one model entity in a global ([`shared`]), with a [`Run`] per tab.
+//! - [`Git::refresh`] asks for a tab's view again; [`Git::forget`] drops it.
+//! - [`mark_of`]: a file's mark. [`trust_repository`] trusts a repository.
+//! - [`Git::watch_shown`] has the repositories of the tabs on screen watched.
+//! - [`Git::new`] subscribes to the explorer's events and, through `core_bridge::subscribe`, to core's "git-changed".
+//! - The [`Source`] trait is the calls to core; [`CoreGit`] is glint-core's.
 //!
 //! **Nothing here waits on the UI thread.** Status and the diff are glint-core calls run on its
 //! runtime behind a [`Source`] (a fake in the tests); the answer comes back to the model, which tells the views.
@@ -113,17 +107,17 @@ pub type Fut<T> = Pin<Box<dyn Future<Output = Result<T, String>> + Send>>;
 pub trait Source {
     /// Git in `folder` for the tab's `lane` (a newer request there, or [`Source::cancel`], ends this one): `None`
     /// when the folder isn't in a repository. `trusted` repositories may run programs their settings name; `force`
-    /// (F5) runs status even where it waits for it (`gitView`).
+    /// (F5) runs status even where it waits for it.
     fn view(&self, folder: String, lane: String, trusted: Vec<String>, force: bool) -> Fut<Option<View>>;
-    /// Stops the lane's status run (`cancelGit`).
+    /// Stops the lane's status run.
     fn cancel(&self, lane: &str);
-    /// Watches exactly the repositories at `roots`; each emits "git-changed" with its root (`gitWatch`).
+    /// Watches exactly the repositories at `roots`; each emits "git-changed" with its root.
     fn watch(&self, roots: Vec<String>);
-    /// What changed in the file since the last commit; `None` outside a repository (`gitDiff`).
+    /// What changed in the file since the last commit; `None` outside a repository.
     fn diff(&self, path: String) -> Fut<Option<FileDiff>>;
-    /// The file as it is in its last commit, in a temp file; `None` when it isn't in it (`gitHeadCopy`).
+    /// The file as it is in its last commit, in a temp file; `None` when it isn't in it.
     fn head_copy(&self, path: String) -> Fut<Option<String>>;
-    /// Removes a copy [`Source::head_copy`] made (`gitHeadDiscard`).
+    /// Removes a copy [`Source::head_copy`] made.
     fn head_discard(&self, path: String);
 }
 
@@ -211,7 +205,7 @@ impl Source for NoCore {
 
 // ---- The model ---------------------------------------------------------------------------------------------
 
-/// A tab's Git: its folder's view (`None`: not in a repository), while it's being worked out too (`GitRun`).
+/// A tab's Git: its folder's view (`None`: not in a repository), while it's being worked out too.
 #[derive(Clone, Debug)]
 pub struct Run {
     pub folder: String,
@@ -233,7 +227,7 @@ struct Ask {
     _task: Task<()>,
 }
 
-/// Each tab's Git (`useGit`). One lives in a global ([`shared`]).
+/// Each tab's Git. One lives in a global ([`shared`]).
 pub struct Git {
     source: Rc<dyn Source>,
     runs: HashMap<TabId, Run>,
@@ -342,7 +336,7 @@ impl Git {
         }
     }
 
-    /// Asks for Git in a tab's folder; a view of the same folder stays on screen meanwhile (`refreshGit`).
+    /// Asks for Git in a tab's folder; a view of the same folder stays on screen meanwhile.
     pub fn refresh(&mut self, tab: TabId, folder: &str, force: bool, cx: &mut Context<Self>) {
         let before = self.runs.get(&tab).cloned();
         let same = before.as_ref().filter(|b| same_path(&b.folder, folder));
@@ -383,7 +377,7 @@ impl Git {
         }
     }
 
-    /// An answer for the request numbered `seq` of `tab` (`refreshGit`'s `await`).
+    /// An answer for the request numbered `seq` of `tab`.
     fn answered(
         &mut self,
         tab: TabId,
@@ -457,8 +451,8 @@ impl Git {
         }
     }
 
-    /// Trusts a repository whose own settings name programs for status to run, and shows its status
-    /// (`trustRepository`).
+    /// Trusts a repository whose own settings name programs for status to run, and shows its
+    /// status.
     pub fn trust_repository(&mut self, root: &str, cx: &mut Context<Self>) {
         if !state::settings(cx).git_trusted.iter().any(|r| same_path(r, root)) {
             let root = root.to_string();
@@ -471,14 +465,13 @@ impl Git {
             .map(|(tab, run)| (*tab, run.folder.clone()))
             .collect();
         for (tab, folder) in tabs {
-            // NOTE(port): the TypeScript asked again without `force`, and core hands back the view it worked
-            // out before (still "limited") when nothing changed in the repository since. Forcing makes the
-            // status run now that the repository is trusted.
+            // Asked without `force`, core hands back the view it worked out before (still "limited") when nothing
+            // changed in the repository since. Forcing makes the status run now that the repository is trusted.
             self.refresh(tab, &folder, true, cx);
         }
     }
 
-    /// Watches the repositories of the tabs on screen, and only those (`watchShown`).
+    /// Watches the repositories of the tabs on screen, and only those.
     fn watch_shown(&mut self, cx: &mut Context<Self>) {
         let Some(explorer) = try_explorer(cx) else { return };
         let mut roots: Vec<String> = explorer
@@ -536,8 +529,7 @@ pub fn try_shared(cx: &App) -> Option<Entity<Git>> {
 
 // ---- Plain functions for the workspace ----------------------------------------------------------------------
 
-/// A tab's view of its repository (the TypeScript's `run.view`): `None` for a tab in no repository, and while the
-/// first status is being worked out.
+/// A tab's view of its repository: `None` for a tab in no repository, and while the first status is being worked out.
 pub fn view_of(cx: &App, tab: TabId) -> Option<Arc<View>> {
     try_shared(cx)?.read(cx).run(tab)?.view.clone()
 }
@@ -548,15 +540,14 @@ pub fn in_repository(cx: &App, tab: TabId) -> bool {
     view_of(cx, tab).is_some()
 }
 
-/// What Git says of what's right in the tab's folder, by lowercase name (`useGit(...).view.marks`, which is
-/// `undefined` while a search shows: such a tab has no run here). Pass it to `glint_model::entries::matcher` for the
-/// `git:` filters and to `glint_model::groups::group_rows` for Group by Git.
+/// What Git says of what's right in the tab's folder, by lowercase name (`None` while a search shows: such a tab has no
+/// run here). Pass it to `glint_model::entries::matcher` for the `git:` filters and to
+/// `glint_model::groups::group_rows` for Group by Git.
 pub fn marks(cx: &App, tab: TabId) -> Option<Arc<GitMarks>> {
     view_of(cx, tab).map(|view| view.marks.clone())
 }
 
-/// What Git says of the item at `path`, from its folder's view in any tab (`useGitMark`): `None` for nothing, or
-/// not known.
+/// What Git says of the item at `path`, from its folder's view in any tab: `None` for nothing, or not known.
 pub fn mark_of(cx: &App, path: &str) -> Option<GitMark> {
     let cut = path.rfind(['\\', '/'])?;
     // A separator is one byte, so both halves are on character boundaries.
@@ -573,15 +564,15 @@ pub fn mark_of(cx: &App, path: &str) -> Option<GitMark> {
         .copied()
 }
 
-/// Whether a file Git has a change for can show what changed since its last commit (the preview's "Changes" view,
-/// `changed` in FilePreview.tsx): not a folder, not in an archive, with a mark that isn't "ignored".
+/// Whether a file Git has a change for can show what changed since its last commit (the preview's "Changes" view): not
+/// a folder, not in an archive, with a mark that isn't "ignored".
 pub fn has_changes_view(cx: &App, entry: &glint_model::entries::FileEntry) -> bool {
     !entry.dir
         && !glint_model::entries::is_archived(entry)
         && mark_of(cx, &entry.path).is_some_and(|mark| mark != GitMark::Ignored)
 }
 
-/// Asks for Git in a tab's folder now (`refreshGit`); `force` runs status even where it waits for it (F5).
+/// Asks for Git in a tab's folder now; `force` runs status even where it waits for it (F5).
 pub fn refresh(cx: &mut App, tab: TabId, force: bool) {
     let Some(git) = try_shared(cx) else { return };
     git.update(cx, |git, cx| {
@@ -591,7 +582,7 @@ pub fn refresh(cx: &mut App, tab: TabId, force: bool) {
     });
 }
 
-/// Trusts the repository at `root` and shows its status (`trustRepository`).
+/// Trusts the repository at `root` and shows its status.
 pub fn trust_repository(cx: &mut App, root: &str) {
     let git = shared(cx);
     git.update(cx, |git, cx| git.trust_repository(root, cx));

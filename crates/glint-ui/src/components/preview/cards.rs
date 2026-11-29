@@ -1,6 +1,5 @@
-//! The small previews that are a card in the middle of the pane: a folder's counts, an archive's summary, a file
-//! that can't be read, a file that is only online, a folder Windows keeps closed (`FolderPreview`,
-//! `ArchivePreview`, `LockedPreview` and the inline states of `EntryPreview` in FilePreview.tsx).
+//! The small previews that are a card in the middle of the pane: a folder's counts, an archive's summary, a file that
+//! can't be read, a file that is only online, a folder Windows keeps closed.
 
 use super::sources::{ArchiveFacts, Counts, Sources, sources};
 use super::states::{Waiting, big_icon, centered, icon_and_text, sentence};
@@ -72,14 +71,14 @@ fn amber(cx: &App) -> Hsla {
     .unwrap_or_default()
 }
 
-/// `1 item`, `3 items` (the TypeScript's `${n} ${n === 1 ? "item" : "items"}`), in the interface's language.
+/// `1 item`, `3 items`, in the interface's language.
 pub fn items(n: usize) -> String {
     glint_model::format::plural(n, "item")
 }
 
 // ---- A folder ---------------------------------------------------------------------------------------------
 
-/// A folder: what is directly inside it, and how big it is once measured (`FolderPreview`).
+/// A folder: what is directly inside it, and how big it is once measured.
 pub struct FolderCard {
     entry: FileEntry,
     counts: Option<Result<Counts, String>>,
@@ -119,9 +118,9 @@ impl FolderCard {
         }
     }
 
-    /// The folder's size when it has been measured here (the explorer's folder sizes), else a Recycle Bin item's
-    /// own, as Windows noted it (`sizes[parentPath(entry.path)]?.sizes.get(entry.name) ?? entry.size`); and
-    /// whether "Calculate folder sizes" is offered (the folder is in the one on screen) and is running now.
+    /// The folder's size when it has been measured here (the explorer's folder sizes), else a Recycle Bin item's own,
+    /// as Windows noted it; and whether "Calculate folder sizes" is offered (the folder is in the one on screen) and is
+    /// running now.
     fn size(&self, cx: &App) -> (Option<u64>, bool, bool) {
         let recycled = self.entry.attrs & attr::RECYCLED != 0;
         let Some(explorer) = explorer::try_explorer(cx) else {
@@ -217,7 +216,7 @@ impl Render for FolderCard {
 
 // ---- An archive -------------------------------------------------------------------------------------------
 
-/// An archive: what's in it, from its list of entries (`ArchivePreview`).
+/// An archive: what's in it, from its list of entries.
 pub struct ArchiveCard {
     entry: FileEntry,
     facts: Option<Result<ArchiveFacts, String>>,
@@ -326,7 +325,7 @@ impl Render for ArchiveCard {
     }
 }
 
-/// A line of a card, named for the accessibility tree (`<p>`).
+/// A line of a card, named for the accessibility tree.
 fn line(id: &'static str, text: impl Into<SharedString>) -> impl IntoElement {
     let text: SharedString = text.into();
     div()
@@ -347,9 +346,8 @@ fn entries_text(entries: usize) -> String {
 
 // ---- A file in an archive that can't be read --------------------------------------------------------------
 
-/// A file in an archive that can't be read: password-protected, or why not as the archive says (a method, a
-/// volume or cabinet that isn't there, a link UnRAR doesn't pass on…), asked of the backend, which knows
-/// (`LockedPreview`).
+/// A file in an archive that can't be read: password-protected, or why not as the archive says (a method, a volume or
+/// cabinet that isn't there, a link UnRAR doesn't pass on…), asked of the backend, which knows.
 pub struct LockedCard {
     encrypted: bool,
     reason: Option<SharedString>,

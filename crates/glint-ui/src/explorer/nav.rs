@@ -1,8 +1,6 @@
 //! Navigation: opening folders, re-reading, prefetching and the drives. Back and Forward are `history.rs`'s: a
-//! navigation hands it the place the tab leaves, and lands a place it brings back ([`NavOptions::restore`]).
-//! Ported from explorer.ts: `navigate`, `getAccess` (in open.rs), `goUp`, `reload`, `reloadFolder`, `reread`,
-//! `refresh`, `refreshDrives`, `prefetchFolder`, `takePrefetched`, `hoverFolder`, `leaveFolder`, and
-//! `showArchiveReading` (a big archive read whole says how far along it is, with Stop).
+//! navigation hands it the place the tab leaves, and lands a place it brings back ([`NavOptions::restore`]). A big
+//! archive read whole says how far along it is, with Stop.
 //!
 //! **Stale results.** Every tab counts its navigations. A listing that comes back for an older number than
 //! the tab's newest was superseded (the person clicked elsewhere meanwhile, or the tab closed) and is
@@ -31,9 +29,8 @@ const READING_EVERY: Duration = Duration::from_millis(250);
 const PREFETCH_FRESH: Duration = Duration::from_millis(2000);
 /// The most folders read ahead at once: they're for the next click.
 const PREFETCH_MOST: usize = 8;
-/// The pointer rests on a folder this long before it's read ahead (the web app waited 80 ms): its row says what is
-/// in it once it has been read, so this is most of what is waited for. Long enough that a pointer crossing the
-/// list reads nothing on its way.
+/// The pointer rests on a folder this long before it's read ahead: its row says what is in it once it has been read, so
+/// this is most of what is waited for. Long enough that a pointer crossing the list reads nothing on its way.
 const HOVER_FOR: Duration = Duration::from_millis(60);
 /// A folder that takes this long to open says it is loading. One read in a few milliseconds is on screen before
 /// a frame could have said so, and drawing that frame would only have kept its rows waiting for the next one.
@@ -367,7 +364,7 @@ impl Explorer {
     }
 
     /// Looks, after a moment and then every so often, whether `target` is an archive being read whole, and says
-    /// how far along that is ([`ReadingNote`]) until the returned watch is finished (`showArchiveReading`).
+    /// how far along that is ([`ReadingNote`]) until the returned watch is finished.
     fn watch_archive_reading(&mut self, target: &str, cx: &mut Context<Self>) -> ReadingWatch {
         let shown = Rc::new(Cell::new(false));
         let seen = shown.clone();
@@ -612,7 +609,7 @@ impl Explorer {
             tab.nav_started = visible.then_some(started);
         });
         if dropped_find {
-            // Going to another folder ends the search, as `navigate` did with `cancelFind`.
+            // Going to another folder ends the search.
             self.stop_find_job(id, was_running);
             cx.emit(ExplorerEvent::FindDropped { tab: id, was_running });
         }
@@ -683,7 +680,7 @@ impl Explorer {
         }
     }
 
-    /// A folder whose own view is a grid or a list opens as it (`Explorer.tsx`'s effect on `[path, tabId]`).
+    /// A folder whose own view is a grid or a list opens as it.
     fn apply_wanted_view(&mut self, id: TabId, kind: FolderKind, cx: &mut gpui_kit::Context<Self>) {
         let per_folder = super::model::Prefs::one(cx, |s| s.per_folder_views);
         let Some(tab) = self.tabs.get(&id) else {
@@ -710,8 +707,8 @@ impl Explorer {
         }
     }
 
-    /// Up (Alt+Up; Backspace with nothing to go back to): the parent folder (`goUp`). `false` on This PC. From a
-    /// search's results, up is the folder they were found in: the search is left for it, as Escape leaves it.
+    /// Up (Alt+Up; Backspace with nothing to go back to): the parent folder. `false` on This PC. From a search's
+    /// results, up is the folder they were found in: the search is left for it, as Escape leaves it.
     #[must_use = "dropping the task cancels the navigation; `.detach()` it to let it run"]
     pub fn go_up(&mut self, cx: &mut Context<Self>) -> Task<bool> {
         if self.active_tab().is_some_and(|tab| tab.find.is_some()) {
@@ -797,8 +794,7 @@ impl Explorer {
         })
     }
 
-    /// `folder` changed on disk: re-reads every tab on screen that shows it, or an archive in it
-    /// (`reloadFolder`).
+    /// `folder` changed on disk: re-reads every tab on screen that shows it, or an archive in it.
     pub fn reload_folder(&mut self, folder: &str, cx: &mut Context<Self>) {
         let shown: Vec<TabId> = self
             .visible_tabs()
@@ -860,8 +856,7 @@ impl Explorer {
         .detach();
     }
 
-    /// A remote connection was removed: the tabs showing its folders go to This PC (`leaveRemote`). `id` is the
-    /// connection's id.
+    /// A remote connection was removed: the tabs showing its folders go to This PC. `id` is the connection's id.
     pub fn leave_remote(&mut self, id: &str, cx: &mut Context<Self>) {
         let id = id.to_lowercase();
         if id.is_empty() {
@@ -959,7 +954,7 @@ impl Explorer {
         Refresh::Folder(self.reload(Some(id), cx))
     }
 
-    /// Reads the drives again (`refreshDrives`). A failure keeps the drives already known.
+    /// Reads the drives again. A failure keeps the drives already known.
     #[must_use = "dropping the task cancels the read; `.detach()` it to let it run"]
     pub fn refresh_drives(&mut self, cx: &mut Context<Self>) -> Task<()> {
         let reading = self.source.drives();
@@ -981,7 +976,7 @@ impl Explorer {
     /// Reads a folder ahead: the one under the pointer (after a moment, or at once on the first click of a
     /// double-click) and the one the arrow keys land on. Opening it then shows that listing at once, as long
     /// as it's fresh: under two seconds old, and the folder's own date (which every add, delete and rename
-    /// in it changes) as it was (`prefetchFolder`).
+    /// in it changes) as it was.
     pub fn prefetch_folder(&mut self, path: &str, cx: &mut Context<Self>) {
         if !is_folder_path(path) || in_archive_path(path) {
             return;
@@ -1116,7 +1111,7 @@ impl Explorer {
         }
     }
 
-    /// The pointer rests on a folder: read it ahead after a moment (`hoverFolder`).
+    /// The pointer rests on a folder: read it ahead after a moment.
     pub fn hover_folder(&mut self, path: &str, cx: &mut Context<Self>) {
         let path = path.to_string();
         // Replacing the task cancels the older wait, as clearTimeout did.
@@ -1126,7 +1121,7 @@ impl Explorer {
         }));
     }
 
-    /// The pointer left the folder (`leaveFolder`).
+    /// The pointer left the folder.
     pub fn leave_folder(&mut self) {
         self.hover_task = None;
     }
@@ -1178,10 +1173,8 @@ impl Walking {
         if self.task.await {
             return Walk::Opened;
         }
-        // NOTE(port): the TypeScript's `openTab` and `reload` walked up to the parent folder whenever
-        // `navigate` said false, even when that was because the person had meanwhile opened something else in
-        // the tab; the walk then took the tab away from them. Here a walk stops when the tab's newest
-        // navigation isn't its own.
+        // A walk up to the parent folder stops when the tab's newest navigation isn't its own: the person has meanwhile
+        // opened something else in the tab, and the walk would take the tab away from them.
         match this.update(cx, |this, _| this.tabs.get(&self.id).map(|t| t.nav_seq)) {
             Ok(now) if now == self.seq => Walk::Failed,
             Ok(_) => Walk::Superseded,
@@ -1191,8 +1184,8 @@ impl Walking {
 }
 
 impl Explorer {
-    /// Starts opening `target` in a tab now (the tab's navigation number is taken at once, as an `async`
-    /// function's first step runs at once in the TypeScript), to wait for with [`Walking::finish`].
+    /// Starts opening `target` in a tab now (the tab's navigation number is taken at once), to wait for with
+    /// [`Walking::finish`].
     pub(super) fn begin_walk(
         &mut self,
         id: TabId,

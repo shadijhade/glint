@@ -1,11 +1,8 @@
 //! The sidebar's rows, as plain data.
-//! Ported from the structure of `Sidebar` in src/components/explorer/Sidebar.tsx and `TreeKids`/`TreeRow` in
-//! FolderTree.tsx.
 //!
-//! The TypeScript nested components; a virtualised list wants one flat list, so [`build_rows`] walks the same
-//! structure (sections, their places, and below an open place its folders) and lists what is on screen top to
-//! bottom. It is a pure function of [`Inputs`], so it is tested without a window, and the view rebuilds the list
-//! only when an input changed and keeps the rows that did not.
+//! A virtualised list wants one flat list, so [`build_rows`] walks the structure (sections, their places, and below an
+//! open place its folders) and lists what is on screen top to bottom. It is a pure function of [`Inputs`], so it is
+//! tested without a window, and the view rebuilds the list only when an input changed and keeps the rows that did not.
 
 use super::tree::{Kids, Tree};
 use crate::explorer::{Drive, DriveKind, KnownFolder, KnownId, drive_name};
@@ -135,8 +132,8 @@ pub const MOST_INDEXED_TAGS: usize = 12;
 /// The most recent tags it shows when instant search lists none.
 pub const MOST_RECENT_TAGS: usize = 8;
 
-/// The tags to show (`TagsSection`): every tag on the drives instant search covers, with how many items have it,
-/// most used first (the first twelve), else the ones used here lately (the first eight), without counts.
+/// The tags to show: every tag on the drives instant search covers, with how many items have it, most used first (the
+/// first twelve), else the ones used here lately (the first eight), without counts.
 pub fn shown_tags(indexed: &[(String, u64)], recent: &[String]) -> Vec<Tag> {
     if !indexed.is_empty() {
         return indexed
@@ -371,13 +368,13 @@ pub fn opens(path: &str) -> bool {
     (drive || path.starts_with("\\\\")) && !in_archive_path(path) && !is_remote_path(path)
 }
 
-/// A connection's folder at its top (`remotePath`).
+/// A connection's folder at its top.
 pub fn remote_path(remote: &RemoteConnection) -> String {
     format!("{REMOTE}{}", remote.id)
 }
 
-/// A service's name: "Google Drive" for "drive", else the service's own word (`serviceName`, without rclone's
-/// own descriptions, which need the provider list).
+/// A service's name: "Google Drive" for "drive", else the service's own word (without rclone's own descriptions, which
+/// need the provider list).
 fn service_name(kind: &str) -> String {
     match kind {
         "drive" => "Google Drive",
@@ -407,7 +404,7 @@ fn service_name(kind: &str) -> String {
     .to_string()
 }
 
-/// Where a connection goes, in a few words: the sidebar's tooltip (`remoteWhere`). English, as the TypeScript's.
+/// Where a connection goes, in a few words: the sidebar's tooltip. English.
 pub fn remote_where(r: &RemoteConnection) -> String {
     let root = r.root.trim();
     let folder = if root.is_empty() {
@@ -448,8 +445,8 @@ pub fn remote_where(r: &RemoteConnection) -> String {
     }
 }
 
-/// Whether a search's filters read the files, which the index can't count (`READS_FILES`). `tag:` and `label:` are not
-/// among them: the index answers marks itself.
+/// Whether a search's filters read the files, which the index can't count. `tag:` and `label:` are not among them: the
+/// index answers marks itself.
 pub fn reads_files(query: &str) -> bool {
     let lower = query.to_lowercase();
     [
@@ -851,7 +848,7 @@ fn heading(title: &'static str, folded: Option<bool>) -> Row {
     }
 }
 
-/// The folders in `path`, while it is open in the tree, each a row (and its folders, while open): `TreeKids`.
+/// The folders in `path`, while it is open in the tree, each a row (and its folders, while open).
 fn push_kids(rows: &mut Vec<Row>, i: &Inputs, path: &str, depth: usize) {
     if !i.tree.is_open(path) {
         return;

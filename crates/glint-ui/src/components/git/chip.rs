@@ -1,17 +1,14 @@
-//! The branch a tab's folder is on, in the address bar ("main ↑2 ↓1"), when it's in a Git repository: a click shows
-//! the repository, its upstream, what changed here, and Show changes (a `git:changed` filter).
-//! Ported from src/components/explorer/GitChip.tsx.
+//! The branch a tab's folder is on, in the address bar ("main ↑2 ↓1"), when it's in a Git repository: a click shows the
+//! repository, its upstream, what changed here, and Show changes (a `git:changed` filter).
 //!
-//! | TypeScript                                   | Here                                                       |
-//! |----------------------------------------------|------------------------------------------------------------|
-//! | `GitChip` (button and `popover="auto"`)      | [`GitChip`]: the button, and the popover under it          |
-//! | `place` (below the chip, kept on screen)     | `anchored` under the chip's start edge, snapped to the window |
-//! | `close` (`hidePopover`)                      | `GitChip::close`: Escape, a press outside, or any button in it |
-//! | `copyText` and its check mark                | `GitChip::copy` and the 1.3 s check                         |
-//! | `trustRepository`                            | [`super::trust_repository`]                                |
-//! | `refresh()` (Show its status, F5)            | [`super::model::Git::refresh_forced`] for this tab          |
-//! | `updateTab({ filter })`                      | `Explorer::set_filter` for this tab                        |
-//! | `navigate(view.root)`                        | `Explorer::navigate` in this tab                           |
+//! - [`GitChip`]: the button, and the popover under it, `anchored` under the chip's start edge and snapped to the
+//!   window.
+//! - `GitChip::close`: Escape, a press outside, or any button in it.
+//! - `GitChip::copy` and the 1.3 s check.
+//! - [`super::trust_repository`] trusts the repository.
+//! - "Show its status" (F5) is [`super::model::Git::refresh_forced`] for this tab.
+//! - The filters are `Explorer::set_filter` for this tab; going to the repository's top is `Explorer::navigate` in this
+//!   tab.
 
 use super::model::{Git, View, shared};
 use super::words::{self, Tone};
@@ -91,8 +88,8 @@ impl GitChip {
         self.tab
     }
 
-    /// The tab's view of its repository, when the chip shows: the view is for the folder the tab is in now
-    /// (`samePath(run.folder, path)`), and whether status is still running.
+    /// The tab's view of its repository, when the chip shows: the view is for the folder the tab is in now, and whether
+    /// status is still running.
     fn shown(&self, cx: &App) -> Option<(Arc<View>, bool)> {
         let run = self.git.read(cx).run(self.tab)?;
         let view = run.view.clone()?;
@@ -130,7 +127,7 @@ impl GitChip {
         }
     }
 
-    /// Copies the branch's name or the commit's id and shows a check beside it for a moment (`copyText`).
+    /// Copies the branch's name or the commit's id and shows a check beside it for a moment.
     fn copy(&mut self, text: String, what: Copied, cx: &mut Context<Self>) {
         cx.write_to_clipboard(ClipboardItem::new_string(text));
         self.copies += 1;
@@ -150,7 +147,7 @@ impl GitChip {
         .detach();
     }
 
-    /// Filters the tab's folder by a Git query (`updateTab({ filter })`) and closes the popover.
+    /// Filters the tab's folder by a Git query and closes the popover.
     fn filter(&mut self, query: &str, cx: &mut Context<Self>) {
         let tab = self.tab;
         self.explorer
@@ -173,7 +170,7 @@ impl GitChip {
         self.close(cx);
     }
 
-    /// Trusts the repository and shows its status (`trustRepository`).
+    /// Trusts the repository and shows its status.
     fn trust(&mut self, root: &str, cx: &mut Context<Self>) {
         let git = self.git.clone();
         let root = root.to_string();

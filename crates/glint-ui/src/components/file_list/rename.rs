@@ -1,4 +1,4 @@
-//! The box a row shows while it is being renamed (`RenameInput` in FileList.tsx).
+//! The box a row shows while it is being renamed.
 //!
 //! It holds the name with everything but the extension selected, as File Explorer does. Enter (or leaving
 //! the box) asks to rename, Escape cancels, and a character no Windows name can hold is refused with the
@@ -49,10 +49,9 @@ pub fn ensure_bound(cx: &mut App) {
 /// The characters no Windows file name can contain (`INVALID_NAME_HINT` lists them).
 pub const INVALID_NAME_CHARS: [char; 9] = ['\\', '/', ':', '*', '?', '"', '<', '>', '|'];
 
-/// Where the selection ends in a name being renamed: before the extension of a file ("report" in
-/// "report.pdf", "backup" in "backup.tar.gz"), the whole name for a folder or a name that starts with its only dot
-/// (".gitignore"). A UTF-8 byte offset, which is what the input takes (the TypeScript's `lastIndexOf` counted
-/// UTF-16 units).
+/// Where the selection ends in a name being renamed: before the extension of a file ("report" in "report.pdf", "backup"
+/// in "backup.tar.gz"), the whole name for a folder or a name that starts with its only dot (".gitignore"). A UTF-8
+/// byte offset, which is what the input takes.
 pub fn selection_end(name: &str, dir: bool) -> usize {
     glint_model::paths::extension_start(name, dir).unwrap_or(name.len())
 }

@@ -1,9 +1,6 @@
-//! Ported from src/lib/markdown.ts.
-//!
-//! Markdown helpers: a document's title (for the folded README card) and which links a preview may
-//! follow. The TypeScript used regular expressions; the patterns are kept as they were, with
-//! JavaScript's meaning of `\s`, `.` and `trim` written out where Rust's differ. No function here returns
-//! an index, so the UTF-8 versus UTF-16 question does not arise: everything takes and returns whole strings.
+//! Markdown helpers: a document's title (for the folded README card) and which links a preview may follow. The patterns
+//! are written out by hand, with JavaScript's meaning of `\s`, `.` and `trim` where Rust's differ. No function here
+//! returns an index: everything takes and returns whole strings.
 
 use crate::js::js_trim;
 use regex::Regex;
@@ -25,7 +22,7 @@ fn compile(source: &str) -> Regex {
     Regex::new(source).expect("markdown.rs patterns are constants and always compile")
 }
 
-/// Whether `s` starts with `prefix`, ignoring ASCII case (the TS regexes with the `i` flag are ASCII here).
+/// Whether `s` starts with `prefix`, ignoring ASCII case.
 fn has_prefix_ignore_case(s: &str, prefix: &str) -> bool {
     s.as_bytes()
         .get(..prefix.len())
@@ -73,8 +70,7 @@ pub fn safe_href(href: &str) -> Option<&str> {
     Some(value)
 }
 
-/// A line of Markdown as plain text: links as their text, without pictures, emphasis, code marks or HTML
-/// tags. Mirrors the TS `plain()` pass by pass, in the same order.
+/// A line of Markdown as plain text: links as their text, without pictures, emphasis, code marks or HTML tags.
 fn plain(line: &str) -> String {
     static IMAGE: LazyLock<Regex> = LazyLock::new(|| compile(r"!\[[^\]]*\]\([^)]*\)"));
     static LINK: LazyLock<Regex> = LazyLock::new(|| compile(r"\[([^\]]*)\]\([^)]*\)"));
@@ -120,14 +116,14 @@ fn strip_block_marker(line: &str) -> String {
     BLOCK_MARKER.replace(line, "").into_owned()
 }
 
-/// A Markdown document's title: its first top heading (`# Title`, `Title` over `===`, or `<h1>`), else the
-/// first line of text that has a letter in it. Only the first 300 lines are read, as the TS did.
+/// A Markdown document's title: its first top heading (`# Title`, `Title` over `===`, or `<h1>`), else the first line
+/// of text that has a letter in it. Only the first 300 lines are read.
 pub fn markdown_title(text: &str) -> String {
     static LETTER: LazyLock<Regex> = LazyLock::new(|| compile(r"\p{L}"));
     static ONLY_SEPARATORS: LazyLock<Regex> = LazyLock::new(|| compile(&format!("^[-=|:{JS_SPACE}]+$")));
 
-    // The TS split on /\r?\n/ with a limit of 300 pieces. A carriage return is only dropped when a line
-    // feed follows it, so a lone trailing "\r" stays, as it did in the TS.
+    // At most 300 lines are read. A carriage return is only dropped when a line feed follows it, so a lone trailing
+    // "\r" stays.
     let mut lines: Vec<&str> = Vec::new();
     let mut rest = text;
     while lines.len() < 300 {
@@ -243,7 +239,7 @@ mod tests {
 
     #[test]
     fn markdown_title_reads_only_the_first_300_lines() {
-        // The TS split the text into at most 300 pieces, so a heading after line 300 is never seen.
+        // At most 300 lines are read, so a heading after line 300 is never seen.
         let late = format!("{}# Late", "\n".repeat(300));
         assert_eq!(markdown_title(&late), "");
         let just_in = format!("{}# Late", "\n".repeat(299));

@@ -1,5 +1,4 @@
 //! The menu of a folder: the one shown (right-click on empty space), a place in the sidebar, a tile of This PC.
-//! Ported from `folderMenu` in src/components/explorer/Explorer.tsx.
 //!
 //! [`folder_menu`] reads and returns data, like [`item_menu`](super::item::item_menu). In an archive what would
 //! change it is greyed out, as it is in a folder Windows keeps this account out of ([`FolderView::no_access`]),
@@ -20,7 +19,7 @@ use glint_model::groups::{GROUP_BYS, GroupBy};
 use glint_model::paths::{in_archive_path, is_folder_path, is_recycle_bin, is_remote_path};
 use glint_model::store::ViewMode;
 
-/// What is known of the folder when it is the one open in a pane (the TypeScript's `view`).
+/// What is known of the folder when it is the one open in a pane.
 #[derive(Clone, Debug, Default)]
 pub struct FolderView {
     /// A search's results are shown.
@@ -66,7 +65,7 @@ impl Default for Look {
     }
 }
 
-/// A remote connection whose top folder the menu is for (`remoteOfPath`).
+/// A remote connection whose top folder the menu is for.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Connection {
     /// Its id.
@@ -90,7 +89,7 @@ pub struct FolderCtx {
     pub files_on_clipboard: bool,
 }
 
-/// "Undo", saying what it takes back (`undoLabel`).
+/// "Undo", saying what it takes back.
 pub fn undo_label(data: &MenuData) -> SharedString {
     match &data.undo {
         Some(step) => t!("Undo the {step}", step = step),
@@ -650,9 +649,9 @@ fn open_in_new_tab_entry(folder: &str) -> Entry {
     )
 }
 
-/// What New makes in the open folder: a text document, and the kinds of file Windows' New menu has (Word,
-/// Excel, a zip…) (`newMenuItems(false)`). Each kind shows its own icon (File Explorer's picture of it, from
-/// the kind's PNG), or a plain new-file icon when it has none.
+/// What New makes in the open folder: a text document, and the kinds of file Windows' New menu has (Word, Excel, a
+/// zip…). Each kind shows its own icon (File Explorer's picture of it, from the kind's PNG), or a plain new-file icon
+/// when it has none.
 fn new_items(data: &MenuData) -> Vec<Node> {
     let mut items = vec![Node::Item(Entry::ask(
         t!("Text document"),

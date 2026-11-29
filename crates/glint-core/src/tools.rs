@@ -891,7 +891,7 @@ fn run_winget(
     }
 }
 
-/// The bytes in a winget progress line such as "██████▒▒▒▒  2.00 MB / 4.51 MB".
+/// The bytes in a winget progress line such as "██████▒▒▒▒ 2.00 MB / 4.51 MB".
 fn bytes_of(line: &str) -> Option<(u64, u64)> {
     let (left, right) = line.split_once(" / ")?;
     let amount = |text: &str| -> Option<u64> {

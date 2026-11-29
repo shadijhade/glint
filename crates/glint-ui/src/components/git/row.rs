@@ -1,4 +1,4 @@
-//! What a row draws for a Git mark: the pill after the name (`data-git` in FileList.tsx).
+//! What a row draws for a Git mark: the pill after the name.
 //!
 //! The list and the grid call [`badge_element`] in their rows; [`super::words::row_git`]
 //! says whether there is a pill and whether the row is faded.

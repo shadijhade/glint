@@ -121,8 +121,8 @@ fn locked_by(paths: Vec<String>, lane: Lane, stop: &Arc<AtomicBool>, out: &Chann
         }
         return;
     }
-    // ponytail: one open file among many has every one of them asked about alone, as before; halve the list and ask
-    // again if selections with an open file in them turn out to be common.
+    // Known limit: one open file among many has every one of them asked about alone. Halving the list and asking again
+    // would be quicker, if selections with an open file in them turn out to be common.
     for path in &paths {
         job(lane, stop, out, path, file::locked_by, Part::LockedBy);
     }

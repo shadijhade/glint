@@ -1,31 +1,27 @@
-//! The gallery's months, to jump through (GalleryMonths.tsx).
+//! The gallery's months, to jump through.
 //!
-//! | TypeScript                      | Here                                                                      |
-//! |---------------------------------|---------------------------------------------------------------------------|
-//! | `MONTHS`                        | [`month_name`] (translated with `t!`)                                     |
-//! | `Month`, `monthsOf(rows)`       | [`Month`], [`months_of`] (pure)                                           |
-//! | `GalleryMonths({rows, tab, current})` | [`GalleryMonths`], one per pane; it reads the pane's rows and focus itself |
-//! | `go(entry)` (`updateTab`)       | selects the month's first item and focuses it, in the explorer            |
+//! - [`month_name`]: the months' names (translated with `t!`).
+//! - [`Month`], [`months_of`]: the months in a tab's rows (pure).
+//! - [`GalleryMonths`]: the view, one per pane; it reads the pane's rows and focus itself.
+//! - A click selects the month's first item and focuses it, in the explorer.
 //!
 //! # How it is wired
 //!
 //! - **Make it once per pane**: `cx.new(|cx| GalleryMonths::new(pane, window, cx))`.
-//! - **Place it beside the list or grid**, at its end edge, as `Explorer.tsx` did (`galleryHere && !mapRows &&
-//!   <GalleryMonths/>` after the view, inside a row): where the pane's tab shows the Gallery (`is_gallery(path)`)
-//!   and the disk usage map is not on. It is a fixed 10 rem column (`w-40`) with a border on its start edge;
-//!   give it `h_full`. It draws nothing when the rows have fewer than two months, or the window is narrower than
-//!   48 rem (the TypeScript's `hidden md:block`), so it may be placed unconditionally while the tab is the Gallery.
+//! - **Place it beside the list or grid**, at its end edge: where the pane's tab shows the Gallery (`is_gallery(path)`)
+//!   and the disk usage map is not on. It is a fixed 10 rem column with a border on its start edge; give it `h_full`.
+//!   It draws nothing when the rows have fewer than two months, or the window is narrower than 48 rem, so it may be
+//!   placed unconditionally while the tab is the Gallery.
 //! - It emits no events. A click selects the month's first item in the pane's tab (`focus_pane`, then
 //!   `set_selection`); the list or grid, which follows the tab's focus, scrolls it into view.
 //!
-//! # Differences from the TypeScript
+//! # Details
 //!
 //! - The list is virtualized (years and months are fixed-height lines of one `uniform_list`): a gallery of
 //!   twenty years has hundreds of lines.
 //! - The months are worked out when the tab's rows change, not on every draw, and for more than 5,000 rows on a
 //!   background thread.
-//! - Month names go through `t!` (the TypeScript's were English only); the Arabic catalog has none yet, so
-//!   they show in English (see the report).
+//! - Month names go through `t!`.
 
 #[cfg(test)]
 mod tests;
@@ -58,7 +54,7 @@ pub struct Month {
 }
 
 /// The months photos and videos were taken in, in the order shown (newest first), each with how many: runs of
-/// the same month in `rows`, files only, skipping what has no date (`monthsOf`).
+/// the same month in `rows`, files only, skipping what has no date.
 pub fn months_of(rows: &Rows) -> Vec<Month> {
     let mut months: Vec<Month> = Vec::new();
     for entry in rows.iter() {
@@ -278,7 +274,7 @@ impl GalleryMonths {
         self.months.iter().position(|m| m.year == year && m.month == month)
     }
 
-    /// A click: the month's first item is selected and focused (`updateTab` with that selection, focus and anchor).
+    /// A click: the month's first item is selected and focused.
     fn go(&mut self, month: usize, cx: &mut Context<Self>) {
         let Some(first) = self.months.get(month).map(|m| m.first.clone()) else {
             return;

@@ -11,10 +11,11 @@ use std::ops::Deref;
 use std::path::PathBuf;
 use std::sync::{Arc, RwLock};
 
-/// Tauri's bundle identifier, kept so settings, caches and indexes stay where users already have them.
+/// The app's identifier, the one it has had since before it was called Glint, so settings, caches and indexes stay
+/// where users already have them.
 pub const IDENTIFIER: &str = "com.shado.shadui-ripgrep";
-/// The Microsoft Store copy's identifier (the MSIX build's own in Tauri, `tauri.msix.conf.json`), so its folders
-/// stay where the Store copy already has them and are never shared with a copy the setup installed on the same PC.
+/// The Microsoft Store copy's identifier, so its folders stay where the Store copy already has them and are never
+/// shared with a copy the setup installed on the same PC.
 pub const STORE_IDENTIFIER: &str = "com.shado.glint.store";
 
 mod store_data;
@@ -36,7 +37,7 @@ pub fn identifier() -> &'static str {
     }
 }
 
-/// What went wrong, as text (Tauri's errors were only ever shown or logged).
+/// What went wrong, as text: the engine's errors are only ever shown or logged.
 #[derive(Debug, Clone)]
 pub struct Error(pub String);
 
@@ -197,7 +198,7 @@ pub struct PackageInfo {
 pub trait Manager {
     fn app_handle(&self) -> &AppHandle;
 
-    /// Registers `value` for `state::<T>()`; false if one was already there (as Tauri did).
+    /// Registers `value` for `state::<T>()`; false if one was already there.
     fn manage<T: Send + Sync + 'static>(&self, value: T) -> bool {
         let Ok(mut states) = self.app_handle().0.states.write() else {
             return false;
@@ -218,8 +219,8 @@ pub trait Manager {
             .map(|value| State(value, std::marker::PhantomData))
     }
 
-    /// The registered `T`. Like Tauri, a missing state is a programming error: register every state
-    /// at start (the GPUI app does, where lib.rs's setup did).
+    /// The registered `T`. A missing state is a programming error: register every state at start,
+    /// as the app does.
     fn state<T: Send + Sync + 'static>(&self) -> State<'_, T> {
         self.try_state::<T>()
             .unwrap_or_else(|| panic!("state {} wasn't registered with manage()", std::any::type_name::<T>()))
@@ -266,7 +267,7 @@ impl Manager for AppHandle {
     }
 }
 
-// Tauri had these on the handle itself, so modules call them without importing a trait.
+// On the handle itself too, so modules call them without importing a trait.
 impl AppHandle {
     pub fn package_info(&self) -> PackageInfo {
         Manager::package_info(self)
@@ -287,8 +288,8 @@ impl AppHandle {
 
 type WindowCall = dyn Fn() -> bool + Send + Sync;
 
-/// One of the UI's windows, as modules saw a Tauri window: its label, its HWND (for shell dialogs'
-/// owner) and a few things the UI does for it.
+/// One of the UI's windows, as the modules see it: its label, its HWND (for shell dialogs' owner)
+/// and a few things the UI does for it.
 #[derive(Clone)]
 pub struct Window {
     label: String,
@@ -323,7 +324,7 @@ impl Window {
         &self.label
     }
 
-    /// The window's HWND, as Tauri gave it (the windows crate's type).
+    /// The window's HWND (the windows crate's type).
     pub fn hwnd(&self) -> Result<windows::Win32::Foundation::HWND> {
         Ok(windows::Win32::Foundation::HWND(self.hwnd as *mut _))
     }
@@ -362,8 +363,8 @@ impl Manager for Window {
     }
 }
 
-/// Windows preview handlers hold the files they show open; before a file is renamed, moved, recycled or
-/// replaced, the UI releases them (native_preview.rs did this in the web app). The UI registers how.
+/// Windows preview handlers hold the files they show open; before a file is renamed, moved, recycled or replaced, the
+/// UI releases them. The UI registers how.
 pub mod previews {
     use std::sync::OnceLock;
 
@@ -413,7 +414,7 @@ pub mod ipc {
     }
 }
 
-/// Tauri's async runtime: one tokio runtime for the core's async work, made on first use.
+/// The async runtime: one tokio runtime for the core's async work, made on first use.
 pub mod async_runtime {
     use std::fmt;
     use std::future::Future;
@@ -430,7 +431,7 @@ pub mod async_runtime {
             .expect("the core's async runtime can't start")
     });
 
-    /// Tauri re-exported tokio's channels here.
+    /// tokio's channels, for the modules that send between tasks.
     pub use tokio::sync::mpsc::{Receiver, Sender, channel};
 
     /// Every task runs on tokio as one of two types, a boxed future or a boxed closure, and hands its answer

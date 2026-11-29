@@ -1,5 +1,4 @@
-//! The grid's keyboard: which key moves where, and type-ahead. Ported from the key handler in Explorer.tsx (the part
-//! the list and the grid share) and `gridMove` (glint_model::grid, which does the arithmetic).
+//! The grid's keyboard: which key moves where, and type-ahead. The arithmetic is `glint_model::grid`'s.
 //!
 //! Pure functions, so they are tested without a window.
 
@@ -8,9 +7,8 @@ use crate::explorer::Rows;
 use crate::kit::prelude::Keystroke;
 use std::time::{Duration, Instant};
 
-/// GPUI's key names for the keys that move the cursor, as the DOM named them (`gridMove` speaks the DOM's:
-/// "ArrowLeft", "PageUp"…). Left and Right swap in a right-to-left interface, where the next tile is on the
-/// left: the TypeScript let Right always mean the next item, which in Arabic points the wrong way.
+/// GPUI's key names for the keys that move the cursor, in the DOM's names (`grid_move` speaks those: "ArrowLeft",
+/// "PageUp"…). Left and Right swap in a right-to-left interface, where the next tile is on the left.
 pub fn move_key(key: &str, rtl: bool) -> Option<&'static str> {
     Some(match (key, rtl) {
         ("left", false) | ("right", true) => "ArrowLeft",
@@ -38,7 +36,7 @@ pub fn refuses_in_name(keystroke: &Keystroke) -> bool {
 /// A pause longer than this starts the typed text over.
 const TYPE_AHEAD_PAUSE: Duration = Duration::from_millis(900);
 
-/// Type-ahead: the text typed so far and when (`typeahead` in Explorer.tsx).
+/// Type-ahead: the text typed so far and when.
 #[derive(Default)]
 pub struct TypeAhead {
     text: String,

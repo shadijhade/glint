@@ -1,17 +1,14 @@
-//! Which tabs show their folder as a map, and the maps they show. Ported from src/lib/diskUsage.ts.
+//! Which tabs show their folder as a map, and the maps they show.
 //!
-//! | TypeScript                        | Here                                                                     |
-//! |-----------------------------------|--------------------------------------------------------------------------|
-//! | `useUsage` (zustand, by tab id)   | [`Usage`], one model entity in a global ([`shared`]); a [`Run`] per tab    |
-//! | `showsUsage`, `setUsage`, `toggleUsage` | [`Usage::shows`], [`Usage::set`], [`Usage::toggle`]                  |
-//! | `mapUsage`                        | [`Usage::map_path`]                                                       |
-//! | `refreshUsage` (F5)               | [`Usage::refresh`]                                                        |
-//! | `stopUsage`                       | [`Usage::stop`]                                                           |
-//! | `markUsageShown`                  | [`Usage::mark_shown`]                                                     |
-//! | `measuredMaps`, `partOfKnownMap`  | [`Usage::measured`] (the last eight pdu maps), `part_of_known_map`         |
-//! | `remapSoon`, `dropGone`           | [`Usage::remap_soon`], `drop_gone`                                         |
-//! | `entriesOf`, `useMapRows`         | [`Shown`] holds the map with its items as file-list entries, made once    |
-//! | `useExplorer.subscribe(...)`      | the subscription in [`Usage::new`] to the explorer's events               |
+//! - [`Usage`] is one model entity in a global ([`shared`]), with a [`Run`] per tab.
+//! - [`Usage::shows`], [`Usage::set`] and [`Usage::toggle`]: whether a tab shows its map.
+//! - [`Usage::map_path`] maps a folder, [`Usage::refresh`] maps it again (F5) and [`Usage::stop`] stops.
+//! - [`Usage::mark_shown`] times a map from the click once it is drawn.
+//! - [`Usage::measured`] keeps the last pdu maps to show again.
+//! - [`Usage::remap_soon`] maps a folder again once the index has a change; `drop_gone` takes deleted items off the
+//!   maps at once.
+//! - [`Shown`] holds the map with its items as file-list entries, made once.
+//! - The subscription in [`Usage::new`] follows the explorer's events.
 //!
 //! **Nothing here waits on the UI thread.** The core call (the index service, pdu, an archive's list) runs on
 //! core's runtime behind a [`Source`]; turning its buffer into a map and its items into entries happens on a
@@ -41,14 +38,14 @@ pub const ITEMS: u32 = 20_000;
 /// How long after a folder is read again its index map is made again: the index reads the change journal every
 /// 250 ms, so a second is when it has the change.
 pub const REMAP_AFTER: Duration = Duration::from_secs(1);
-/// How many pdu maps are kept to show again (the web app kept 8; a 20,000-node map with its entries is about
-/// 10 MB, so 4 keeps the worst case near 40 MB).
+/// How many pdu maps are kept to show again (a 20,000-node map with its entries is about 10 MB, so 4 keeps the worst
+/// case near 40 MB).
 const KEEP_MEASURED: usize = 4;
 
 /// A boxed future core's work runs as.
 pub type Fut<T> = Pin<Box<dyn Future<Output = T> + Send>>;
 
-/// What the model asks core for (`diskUsage(path, DEPTH, ITEMS, tab, since)`).
+/// What the model asks core for.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Ask {
     /// The folder to map.
@@ -65,9 +62,9 @@ pub struct Ask {
 pub trait Source {
     /// Maps a folder. The answer is `Err("cancelled")` when a newer map in the lane, or [`Source::cancel`], ended it.
     fn measure(&self, ask: Ask) -> Fut<Result<UsageMap, String>>;
-    /// Stops the lane's pdu run (`cancelDiskUsage`).
+    /// Stops the lane's pdu run.
     fn cancel(&self, lane: &str);
-    /// Which of these paths no longer exist (`resolvePath` failing), for items deleted or moved away.
+    /// Which of these paths no longer exist, for items deleted or moved away.
     fn missing(&self, paths: Vec<String>) -> Fut<Vec<String>>;
 }
 
@@ -182,8 +179,8 @@ impl Source for NoCore {
 
 static NEXT_SHOWN: AtomicU64 = AtomicU64::new(1);
 
-/// A map with its items as file-list entries (`entriesOf`), made once per map, in node order (the folder mapped
-/// first). The selection, the keys and the menus work on these.
+/// A map with its items as file-list entries, made once per map, in node order (the folder mapped first). The
+/// selection, the keys and the menus work on these.
 pub struct Shown {
     /// Tells one map from another (the paint plan is made again when it changes).
     pub id: u64,
@@ -217,7 +214,7 @@ impl Shown {
     }
 }
 
-/// A tab's disk-usage map, from the index or pdu (`UsageRun`).
+/// A tab's disk-usage map, from the index or pdu.
 #[derive(Clone)]
 pub struct Run {
     /// Which request this is: an answer for an older one is dropped.
@@ -253,7 +250,7 @@ pub enum UsageEvent {
     Toggled { tab: TabId, on: bool },
 }
 
-/// The tabs that show their folder as a map, and their maps (`useUsage`). One lives in a global ([`shared`]).
+/// The tabs that show their folder as a map, and their maps. One lives in a global ([`shared`]).
 pub struct Usage {
     source: Rc<dyn Source>,
     runs: HashMap<TabId, Run>,
@@ -279,7 +276,7 @@ impl Usage {
     pub fn new(source: Rc<dyn Source>, cx: &mut Context<Self>) -> Self {
         let explorer = explorer(cx);
         // A map follows its tab: a folder opened is mapped, one read again is mapped again shortly, and a tab
-        // closed takes its map along (`useExplorer.subscribe`).
+        // closed takes its map along.
         let subscription = cx.subscribe(&explorer, |this, _, event: &ExplorerEvent, cx| match event {
             ExplorerEvent::ListingChanged { tab, .. } => this.listing_changed(*tab, cx),
             ExplorerEvent::TabClosed { tab, .. } => this.forget(*tab, cx),
@@ -312,7 +309,7 @@ impl Usage {
         self.runs.get(&tab)
     }
 
-    /// Whether a tab shows its disk-usage map (`showsUsage`).
+    /// Whether a tab shows its disk-usage map.
     pub fn shows(&self, tab: TabId) -> bool {
         self.runs.contains_key(&tab)
     }
@@ -322,7 +319,7 @@ impl Usage {
         &self.measured
     }
 
-    /// Shows a tab's folder as a disk-usage map (`on`), or as a list again (`setUsage`).
+    /// Shows a tab's folder as a disk-usage map (`on`), or as a list again.
     pub fn set(&mut self, tab: TabId, on: bool, cx: &mut Context<Self>) {
         if !on || self.runs.contains_key(&tab) {
             if !on && self.runs.contains_key(&tab) {
@@ -360,7 +357,7 @@ impl Usage {
         }
     }
 
-    /// The command bar's and the palette's Disk usage: map or list (`toggleUsage`).
+    /// The command bar's and the palette's Disk usage: map or list.
     pub fn toggle(&mut self, tab: TabId, cx: &mut Context<Self>) {
         let on = !self.runs.contains_key(&tab);
         self.set(tab, on, cx);
@@ -398,8 +395,8 @@ impl Usage {
         }
     }
 
-    /// Maps `path` in a tab that shows its map: from the index when it has the folder, else with pdu
-    /// (`mapUsage`). `again` measures a folder pdu measured before instead of showing that map.
+    /// Maps `path` in a tab that shows its map: from the index when it has the folder, else with
+    /// pdu. `again` measures a folder pdu measured before instead of showing that map.
     pub fn map_path(&mut self, tab: TabId, path: &str, again: bool, cx: &mut Context<Self>) {
         self.timers.remove(&tab);
         let Some(before) = self.runs.get(&tab).cloned() else {
@@ -482,8 +479,8 @@ impl Usage {
             .cloned()
     }
 
-    /// Shows `path`'s part of a map on hand while pdu measures it (`partOfKnownMap`): the map shown, or one of
-    /// the last measured. The cutting happens on a background thread.
+    /// Shows `path`'s part of a map on hand while pdu measures it: the map shown, or one of the last measured. The
+    /// cutting happens on a background thread.
     fn show_part_of_known_map(
         &self,
         tab: TabId,
@@ -565,8 +562,7 @@ impl Usage {
         }
     }
 
-    /// F5 on a map: reads the folder again and maps it again (measures it again when pdu drew it)
-    /// (`refreshUsage`).
+    /// F5 on a map: reads the folder again and maps it again (measures it again when pdu drew it).
     pub fn refresh(&mut self, tab: TabId, cx: &mut Context<Self>) {
         let explorer = explorer(cx);
         let reload = explorer.update(cx, |e, cx| e.reload(Some(tab), cx));
@@ -583,7 +579,7 @@ impl Usage {
         .detach();
     }
 
-    /// Stops a tab's map that pdu is still measuring (`stopUsage`).
+    /// Stops a tab's map that pdu is still measuring.
     pub fn stop(&mut self, tab: TabId, _cx: &mut Context<Self>) {
         self.timers.remove(&tab);
         if self.runs.get(&tab).is_some_and(|run| run.running) {
@@ -591,8 +587,7 @@ impl Usage {
         }
     }
 
-    /// Called once a map is drawn, to time it from the click; not for a part of an earlier map shown meanwhile
-    /// (`markUsageShown`).
+    /// Called once a map is drawn, to time it from the click; not for a part of an earlier map shown meanwhile.
     pub fn mark_shown(&mut self, tab: TabId, id: u64, cx: &mut Context<Self>) {
         let Some(run) = self.runs.get_mut(&tab) else { return };
         if run.id == id && !run.running && run.shown_in == 0.0 {
@@ -628,7 +623,7 @@ impl Usage {
     }
 
     /// After the tab's folder was read again (it changed, or files were pasted or deleted), maps it again from
-    /// the index once the index has the change. A pdu map stays as measured until F5 (`remapSoon`).
+    /// the index once the index has the change. A pdu map stays as measured until F5.
     fn remap_soon(&mut self, tab: TabId, cx: &mut Context<Self>) {
         let after = self.remap_after;
         let timer = cx.spawn(async move |this, cx| {
@@ -667,8 +662,7 @@ impl Usage {
         }
     }
 
-    /// Takes the items that were selected and are gone now (deleted, moved away) off the tab's maps at once
-    /// (`dropGone`).
+    /// Takes the items that were selected and are gone now (deleted, moved away) off the tab's maps at once.
     fn drop_gone(&mut self, tab: TabId, cx: &mut Context<Self>) {
         let Some(run) = self.runs.get(&tab) else { return };
         let Some(shown) = run.shown.clone() else { return };

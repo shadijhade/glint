@@ -1,5 +1,5 @@
 //! Settings → Files → File Explorer: "Open in Glint" on its right-click menu, opening folders here when they are
-//! double-clicked, and Win+E (`FileExplorerRows` of SettingsView.tsx). Core does the registry work (verbs.rs).
+//! double-clicked, and Win+E. Core does the registry work (verbs.rs).
 
 use super::backend::Backend;
 use super::widgets::{self, bad};

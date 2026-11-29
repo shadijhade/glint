@@ -1,20 +1,16 @@
-//! PDF pages drawn natively with Windows.Data.Pdf (`PdfPreview` in FilePreview.tsx).
+//! PDF pages drawn natively with Windows.Data.Pdf.
 //!
-//! The TypeScript handed the file to WebView2's own PDF viewer in an iframe (from a copy in memory that it first
-//! checked was a PDF, and not past 256 MB). That viewer is gone with the WebView, so the pages are drawn here:
 //! Windows' PDF renderer (Windows.Data.Pdf, the one Edge uses) draws each page to a bitmap that GPUI shows.
 //!
-//! | TypeScript                                       | Here                                                            |
-//! |--------------------------------------------------|-----------------------------------------------------------------|
-//! | `PdfPreview`, `tooBig`                           | [`PdfView`], [`MAX_BYTES`]: "Too big to preview here: open it to read it." |
-//! | the `application/pdf` check on the copy          | [`WindowsPdf`] looks for `%PDF-` in the first kilobyte: "This file isn't a PDF inside, so it isn't shown." |
-//! | the iframe's viewer: scrolling the pages         | pages in one scrolling column ([`Layout`]), the wheel, the scroll bar, dragging, Page Up/Down, Home/End |
-//! | the viewer's zoom (Ctrl +, Ctrl -, Ctrl 0, Ctrl wheel), fit to width | the buttons, `+`, `-`, `0` and Ctrl+wheel; [`ZOOM_STEPS`]; fit width is the start |
-//! | the viewer's page box                            | "Go to page" and the Previous and Next page buttons              |
-//! | the viewer's password prompt                     | an inline form for a password-protected PDF (Windows' loader takes it) |
-//! | the viewer's select, copy and find               | Copy text and Find in the toolbar, below                          |
-//! | the viewer's error page                          | "This PDF is damaged, so it can't be shown."                      |
-//! | `ArchivedMedia` (a temp copy)                    | the archive's copy, made by `Sources::extract`, as the picture preview does |
+//! - [`PdfView`], [`MAX_BYTES`]: "Too big to preview here: open it to read it."
+//! - [`WindowsPdf`] looks for `%PDF-` in the first kilobyte: "This file isn't a PDF inside, so it isn't shown."
+//! - Pages in one scrolling column ([`Layout`]): the wheel, the scroll bar, dragging, Page Up/Down, Home/End.
+//! - Zoom: the buttons, `+`, `-`, `0` and Ctrl+wheel; [`ZOOM_STEPS`]; fit width is the start.
+//! - "Go to page" and the Previous and Next page buttons.
+//! - An inline form for a password-protected PDF (Windows' loader takes it).
+//! - Copy text and Find in the toolbar, below.
+//! - "This PDF is damaged, so it can't be shown."
+//! - A PDF in an archive is shown from the archive's copy, made by `Sources::extract`, as the picture preview does.
 //!
 //! # How a page gets on screen
 //!
@@ -46,15 +42,14 @@
 //! - **Icons:** `ChevronUp`, `ChevronDown`, `ZoomIn`, `ZoomOut`, `MoveHorizontal`, `Copy`, `Search`, `X`; the test
 //!   here, `the_icons_the_toolbar_draws_are_embedded`, checks that each is embedded.
 //!
-//! # Not ported
+//! # Not here
 //!
-//! - **Text selection and the viewer's search are not part of a page picture.** A page is a bitmap, so there is
-//!   nothing to select and nothing to highlight. What stands in: Copy text (the current page's text, read by
-//!   glint-core's document reader, the one Documents search uses) and Find (which pages have the words, with
-//!   Previous and Next to jump between them). A scanned page has no text to copy (core's OCR reads whole PDFs,
-//!   not a page); that is said, not hidden.
-//! - The viewer's Print, Save, Rotate, page thumbnails and outline, form filling, annotations and links: Open (in
-//!   the header) hands the PDF to the app Windows has for it.
+//! - **Text selection and search inside a page.** A page is a bitmap, so there is nothing to select and nothing to
+//!   highlight. What stands in: Copy text (the current page's text, read by glint-core's document reader, the one
+//!   Documents search uses) and Find (which pages have the words, with Previous and Next to jump between them). A
+//!   scanned page has no text to copy (core's OCR reads whole PDFs, not a page); that is said, not hidden.
+//! - Print, Save, Rotate, page thumbnails and outline, form filling, annotations and links: Open (in the header) hands
+//!   the PDF to the app Windows has for it.
 //! - Tiles for very high zooms (see above) and a zoom about the pointer: the zoom keeps the top of the box.
 
 use super::sources::{Ask, sources};
@@ -73,7 +68,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-/// A PDF bigger than this isn't previewed (`tooBig`: 256 MB; the TypeScript held the whole file in memory).
+/// A PDF bigger than this isn't previewed.
 pub const MAX_BYTES: u64 = 256 * 1024 * 1024;
 /// The space around the pages, and between them, in pixels.
 pub const PAD: f32 = 16.;
@@ -2480,7 +2475,7 @@ mod tests {
             view.read_with(cx, |v, _| matches!(v.state(), State::Failed(_)))
         });
         assert!(has(&mut visual, "This PDF has no pages."));
-        // Too big isn't even opened (the TypeScript's 256 MB).
+        // Too big isn't even opened.
         let big = Fake::letter(3);
         let (view, mut visual) = open_named(cx, "huge.pdf", MAX_BYTES + 1, big.clone(), texts(&[]));
         assert!(matches!(

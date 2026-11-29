@@ -1,24 +1,21 @@
 //! Passwords asked for or set: an archive's, and the one to compress with.
-//! Ported from src/components/explorer/PasswordDialog.tsx and the stores it uses in src/lib/archives.ts.
 //!
-//! | TypeScript                                  | Here                                                           |
-//! |---------------------------------------------|----------------------------------------------------------------|
-//! | `PasswordForm`                              | [`PasswordForm`], a view the previews embed (and the dialog)   |
-//! | `usePasswordAsk`, `askArchivePassword`      | [`ask_archive_password`], [`ask_for_notice`]                   |
-//! | `PasswordDialog`                            | [`PasswordDialog`] (a form with its heading)                   |
-//! | `useCompressAsk` + `CompressPasswordDialog` | [`ask_compress_password`], [`CompressPasswordDialog`]          |
-//! | `useUnlocks().count`                        | [`Unlocks::count`] of [`unlocks`], and its [`Unlocked`] event  |
-//! | `archiveUnlock(path, password)`             | [`Backend::unlock`] (glint-core `archive_unlock`)              |
+//! - [`PasswordForm`], a view the previews embed (and the dialog).
+//! - [`ask_archive_password`], [`ask_for_notice`]: asking for an archive's password.
+//! - [`PasswordDialog`] (a form with its heading).
+//! - [`ask_compress_password`], [`CompressPasswordDialog`]: the password to compress with.
+//! - [`Unlocks::count`] of [`unlocks`], and its [`Unlocked`] event.
+//! - [`Backend::unlock`] (glint-core `archive_unlock`).
 //!
 //! **How it is wired.**
 //! - `Notice::ArchivePassword { path, tab, select, .. }` (the explorer asks for an archive's password): call
-//!   `dialogs::password::ask_for_notice(window, cx, path, tab, select)`. When the password opens the archive,
-//!   it navigates to `path` again in `tab`, selecting `select`, as `askArchivePassword(path, retry)` did.
-//! - "Compress to > With a password…" (`MenuEvent::CompressWithPassword { paths }`, after the secrets check):
-//!   call `dialogs::password::ask_compress_password(window, cx, what, Format::Zip, run)`; `run` gets the
-//!   format and the password, and starts the compression (`compressEntries(.., format, password)`).
+//!   `dialogs::password::ask_for_notice(window, cx, path, tab, select)`. When the password opens the archive, it
+//!   navigates to `path` again in `tab`, selecting `select`.
+//! - "Compress to > With a password…" (`MenuEvent::CompressWithPassword { paths }`, after the secrets check): call
+//!   `dialogs::password::ask_compress_password(window, cx, what, Format::Zip, run)`; `run` gets the format and the
+//!   password, and starts the compression.
 //! - Previews of an encrypted archive or file embed the form: `cx.new(|cx| PasswordForm::new(path, window, cx))`,
-//!   and read again when [`Unlocked`] is emitted by [`unlocks`] (`useUnlocks`).
+//!   and read again when [`Unlocked`] is emitted by [`unlocks`].
 //!
 //! The password is kept in memory by glint-core until Glint closes (that is core's doing); the compress password
 //! is never kept: it lives in the dialog's two boxes, which go with the dialog.
@@ -55,7 +52,7 @@ impl Backend for CoreBackend {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Unlocked;
 
-/// Counts the passwords that opened something (`useUnlocks`), and holds the call into core.
+/// Counts the passwords that opened something, and holds the call into core.
 pub struct Unlocks {
     backend: Arc<dyn Backend>,
     count: usize,
@@ -113,7 +110,7 @@ impl PasswordForm {
         Self::with_callback(path, reload_active_tab, window, cx)
     }
 
-    /// A form for `path` that runs `on_unlocked` once it unlocks (`onUnlocked`).
+    /// A form for `path` that runs `on_unlocked` once it unlocks.
     pub fn with_callback(
         path: impl Into<String>,
         on_unlocked: impl Fn(&mut Window, &mut App) + 'static,
@@ -138,7 +135,7 @@ impl PasswordForm {
         }
     }
 
-    /// The password box, so the owner can focus it (`autoFocus`).
+    /// The password box, so the owner can focus it.
     pub fn input(&self) -> &Entity<InputState> {
         &self.input
     }
@@ -162,7 +159,7 @@ impl PasswordForm {
                         cx.emit(Unlocked);
                         cx.notify();
                     });
-                    // Like the TypeScript, the form stays busy: what it was for goes away or reloads.
+                    // The form stays busy: what it was for goes away or reloads.
                     let on_unlocked = this.on_unlocked.clone();
                     on_unlocked(window, cx);
                 }
@@ -275,7 +272,7 @@ impl Render for PasswordDialog {
     }
 }
 
-/// Asks for the password of what `path` leads to in an archive, then runs `retry` (`askArchivePassword`).
+/// Asks for the password of what `path` leads to in an archive, then runs `retry`.
 pub fn ask_archive_password(
     window: &mut Window,
     cx: &mut App,
@@ -515,8 +512,8 @@ impl Render for CompressPasswordDialog {
     }
 }
 
-/// Asks for a password to compress `what` ("3 items", "“report.docx”") with, then calls `run(format, password)`
-/// (`useCompressAsk`). `format` is the one chosen to start with.
+/// Asks for a password to compress `what` ("3 items", "“report.docx”") with, then calls `run(format, password)`.
+/// `format` is the one chosen to start with.
 pub fn ask_compress_password(
     window: &mut Window,
     cx: &mut App,

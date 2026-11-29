@@ -1,29 +1,25 @@
-//! Media tools for several files (MediaTools.tsx): the Trim bar under a player, and the copy that plays for a
-//! video the player can't play as it is.
+//! Media tools for several files: the Trim bar under a player, and the copy that plays for a video the player can't
+//! play as it is.
 //!
-//! Ported from src/components/explorer/MediaTools.tsx. These are not dialogs but two small views the preview
-//! pane places under and in place of a video or recording's player (`FilePreview.tsx` did). The player itself
-//! is the preview pane's (`Body::Player` in `components/preview/choose.rs`); these two talk to it with events and
-//! calls, so they work with whatever plays. The run uses `dialogs::action_run` (the Undo offer, the install
-//! card).
+//! These are not dialogs but two small views the preview pane places under and in place of a video or recording's
+//! player. The player itself is the preview pane's (`Body::Player` in `components/preview/choose.rs`); these two talk
+//! to it with events and calls, so they work with whatever plays. The run uses `dialogs::action_run` (the Undo offer,
+//! the install card).
 //!
-//! | TypeScript                                | Here                                                       |
-//! |-------------------------------------------|------------------------------------------------------------|
-//! | `TrimBar` (`entry`, `player`, `video`)    | [`TrimBar`] (`path`, `name`, `video`)                      |
-//! | the player's `duration` and its events    | [`TrimBar::set_duration`] (the player calls it)            |
-//! | `player.currentTime = x`, `play()`        | [`TrimEvent::Seek`], [`TrimEvent::PlayPart`]               |
-//! | `stopAtEnd` (the player pauses at the end)| [`TrimBar::stop_at`] (the player pauses there)             |
-//! | `CantPlay` (`entry`, `onReady`)           | [`CantPlay`], [`CantPlayEvent::Ready`]                     |
-//! | `mediaRun` (trim), `mediaCancel`, `mediaPlayable` | [`Backend`] (a fake in the tests)                  |
+//! - [`TrimBar`] (`path`, `name`, `video`).
+//! - [`TrimBar::set_duration`]: the player calls it with its length.
+//! - [`TrimEvent::Seek`], [`TrimEvent::PlayPart`]: what the bar asks of the player.
+//! - [`TrimBar::stop_at`]: where the player pauses.
+//! - [`CantPlay`], [`CantPlayEvent::Ready`]: the copy that plays.
+//! - [`Backend`] (a fake in the tests): the trim, cancel, and the playable copy.
 //!
-//! **How the preview pane uses them.** Under a video or a recording's player: `let bar =
-//! media_tools::trim_bar(window, cx, path, name, video)`, subscribe to its [`TrimEvent`]s (`Seek(secs)`: move the
-//! player there; `PlayPart { start, end }`: move there and play, and pause at `end`), and call
-//! `bar.update(cx, |bar, cx| bar.set_duration(secs, cx))` when the player knows its length (and again when it
-//! changes). While `bar.read(cx).stop_at()` is `Some(end)`, pause the player when it passes `end`
-//! (`stopAtEnd`). For a video the player can't play: `let card = media_tools::cant_play(window, cx, path, size)`,
-//! subscribe to [`CantPlayEvent::Ready`] and play the copy at that path. `media_probe`'s `playable` says which
-//! videos need it (the preview pane already asks for it).
+//! **How the preview pane uses them.** Under a video or a recording's player: `let bar = media_tools::trim_bar(window,
+//! cx, path, name, video)`, subscribe to its [`TrimEvent`]s (`Seek(secs)`: move the player there; `PlayPart { start,
+//! end }`: move there and play, and pause at `end`), and call `bar.update(cx, |bar, cx| bar.set_duration(secs, cx))`
+//! when the player knows its length (and again when it changes). While `bar.read(cx).stop_at()` is `Some(end)`, pause
+//! the player when it passes `end`. For a video the player can't play: `let card = media_tools::cant_play(window, cx,
+//! path, size)`, subscribe to [`CantPlayEvent::Ready`] and play the copy at that path. `media_probe`'s `playable` says
+//! which videos need it (the preview pane already asks for it).
 
 use super::action_run::Fut;
 use super::action_run::{self, Tooling};
@@ -58,7 +54,7 @@ fn to_fixed_1(x: f64) -> String {
     }
 }
 
-/// 12.5 as "0:12.5" and 75.25 as "1:15.3" (`clock` of MediaTools.tsx: minutes, then seconds with a tenth).
+/// 12.5 as "0:12.5" and 75.25 as "1:15.3": minutes, then seconds with a tenth.
 pub fn clock(s: f64) -> String {
     let total = s.max(0.);
     let minutes = (total / 60.).floor();
@@ -70,7 +66,7 @@ pub fn clock(s: f64) -> String {
 
 /// The calls into glint-core's media studio. The app uses [`CoreBackend`]; tests a fake.
 pub trait Backend: Send + Sync {
-    /// Runs the trim `task` on `path` as `output` says, reporting progress on `progress` (`mediaRun`).
+    /// Runs the trim `task` on `path` as `output` says, reporting progress on `progress`.
     fn trim(
         &self,
         path: String,
@@ -78,10 +74,9 @@ pub trait Backend: Send + Sync {
         output: Output,
         progress: glint_core::host::ipc::Channel<Progress>,
     ) -> Fut<Report>;
-    /// A copy of the video that plays, made once and kept: its path (`mediaPlayable`). `progress` gets how far
-    /// along it is, 0 to 1.
+    /// A copy of the video that plays, made once and kept: its path. `progress` gets how far along it is, 0 to 1.
     fn playable(&self, path: String, progress: glint_core::host::ipc::Channel<f32>) -> Fut<String>;
-    /// Stops the run under way (`mediaCancel`).
+    /// Stops the run under way.
     fn cancel(&self);
     /// What the install cards ask about tools (none: every tool counts as there).
     fn tools(&self) -> Option<Arc<dyn crate::components::settings::Backend>>;
@@ -158,7 +153,7 @@ fn backend_of(cx: &App) -> Arc<dyn Backend> {
 /// What the Trim bar asks the player to do.
 #[derive(Clone, Debug, PartialEq)]
 pub enum TrimEvent {
-    /// Go to this time, in seconds: a handle moved (`player.currentTime = next[which]`).
+    /// Go to this time, in seconds: a handle moved.
     Seek(f64),
     /// Go to `start` and play, pausing at `end` ("Play the part").
     PlayPart {
@@ -264,7 +259,7 @@ impl TrimBar {
         }
     }
 
-    /// Where the player must pause while the bar is open (`stopAtEnd`): the part's end.
+    /// Where the player must pause while the bar is open: the part's end.
     pub fn stop_at(&self) -> Option<f64> {
         self.open.then_some(self.range.1)
     }
@@ -331,7 +326,7 @@ impl TrimBar {
         ((fraction * self.duration) / STEP).round() * STEP
     }
 
-    /// The pointer went down on the track: the nearer handle takes it (`<input type=range>` moves the one it is).
+    /// The pointer went down on the track: the nearer handle takes it.
     fn grab(&mut self, event: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         if self.duration <= 0. {
             return;
@@ -698,7 +693,7 @@ pub fn trim_bar(window: &mut Window, cx: &mut App, path: String, name: String, v
 /// What the card tells the preview pane.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum CantPlayEvent {
-    /// The copy is made: play the file at this path (`onReady`, without `convertFileSrc`).
+    /// The copy is made: play the file at this path.
     Ready(String),
 }
 
@@ -761,7 +756,7 @@ impl CantPlay {
         self.error.as_ref()
     }
 
-    /// Starts at once when FFmpeg is there and the video isn't big (the TypeScript's effect on `ready`).
+    /// Starts at once when FFmpeg is there and the video isn't big.
     fn begin(&mut self, cx: &mut Context<Self>) {
         if !self.started && self.automatic && self.gate.ready("ffmpeg", cx) {
             self.started = true;

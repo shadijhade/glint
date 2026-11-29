@@ -1,14 +1,13 @@
-//! The terminal pane: shells in tabs under the files (TerminalPanel.tsx, and how Explorer.tsx placed it).
+//! The terminal pane: shells in tabs under the files.
 //!
-//! | TypeScript                                          | Here                                                     |
-//! |-----------------------------------------------------|----------------------------------------------------------|
-//! | `TerminalPanel`, the tab bar, `ResizeHandle`        | [`TerminalPane`]                                         |
-//! | `TerminalView` (xterm.js or ghostty-web)            | [`TerminalView`] (`view.rs`) over [`emu`] and [`element`] |
-//! | `terminal.ts`: `newTerminal`, `runInTerminal`, `toggleTerminal`, `cdActive`, `closeTerminal` | [`TerminalPane::open`], [`run`](TerminalPane::run), [`toggle`](TerminalPane::toggle), `cd_active`, `close_tab` |
-//! | `termShells`, `termSpawn`, `termWrite`, `termResize`, `termClose` | [`session::Backend`] (glint-core's `term.rs`)  |
-//! | xterm's key and mouse handling                      | [`keys`]                                                 |
-//! | xterm's web-links addon                             | [`links`], Ctrl+click                                    |
-//! | `terminalTheme()`                                   | [`emu::Palette`] from the app's theme tokens             |
+//! - [`TerminalPane`]: the pane, its tab bar and the edge that resizes it.
+//! - [`TerminalView`] (`view.rs`) over [`emu`] and [`element`]: one terminal.
+//! - [`TerminalPane::open`], [`run`](TerminalPane::run), [`toggle`](TerminalPane::toggle), `cd_active`, `close_tab`:
+//!   what the rest of the app asks of it.
+//! - [`session::Backend`] (glint-core's `term.rs`): the shells.
+//! - [`keys`]: keys and the mouse.
+//! - [`links`]: links, opened with Ctrl+click.
+//! - [`emu::Palette`]: the colors, from the app's theme tokens.
 //!
 //! # Wiring (for the workspace)
 //!
@@ -17,41 +16,38 @@
 //! - **Place it.** At the bottom of the column that holds the file panes and the command bar, under them and above the
 //!   status bar, `flex_none`: `col().child(files.flex_1().min_h_0()).child(terminal.clone())`. It draws nothing (an
 //!   empty `div`) while it is hidden or has no tab, and otherwise draws itself at its saved height
-//!   (`settings.terminal_height`, 260 by default) with a draggable edge on top (a double click resets the height),
-//!   so the workspace gives it no size. The preview pane stays beside the files, above it, as in the web app.
+//!   (`settings.terminal_height`, 260 by default) with a draggable edge on top (a double click resets the height), so
+//!   the workspace gives it no size. The preview pane stays beside the files, above it.
 //! - **Ctrl+`.** The `ToggleTerminal` action calls `terminal.update(cx, |t, cx| t.toggle(window, cx))`. The same call
 //!   serves "Terminal here, under the files" in the Tools menu and the palette's `terminal-pane` entry (whose label
 //!   is "Hide the terminal" while [`TerminalPane::is_open`]). A hidden pane's shells keep running. The terminal
 //!   gets every key but Ctrl+` while it has focus (see below); Ctrl+` itself is the workspace's binding.
-//! - **Run a task.** `CommandBarEvent::RunTask { folder, command }` calls
-//!   `terminal.update(cx, |t, cx| t.run_task(&folder, &command, window, cx))` (the TypeScript's `runTask`: the tab is
-//!   named after the command, which is typed with Enter).
+//! - **Run a task.** `CommandBarEvent::RunTask { folder, command }` calls `terminal.update(cx, |t, cx|
+//!   t.run_task(&folder, &command, window, cx))` (the tab is named after the command, which is typed with Enter).
 //! - **Run a script.** `explorer::Request::Terminal(job)` calls `t.run_job(&job, window, cx)`
-//!   (`runInTerminal(cwd, (shell) => runLine(shell, …), name)`: [`TerminalJob::line`](crate::explorer::TerminalJob::line)
-//!   makes the text for the tab's shell; the tab that ran it last is reused when it is back at its prompt in the same
-//!   folder). Not in WSL, whose tools aren't Windows'.
-//! - **A new tab here.** `t.open(&cwd, window, cx)` (`newTerminal(cwd)`); `t.open_here(window, cx)` uses the folder
-//!   shown, or home from This PC (`terminalFolder()`).
+//!   ([`TerminalJob::line`](crate::explorer::TerminalJob::line) makes the text for the tab's shell; the tab that ran it
+//!   last is reused when it is back at its prompt in the same folder). Not in WSL, whose tools aren't Windows'.
+//! - **A new tab here.** `t.open(&cwd, window, cx)`; `t.open_here(window, cx)` uses the folder shown, or home from This
+//!   PC.
 //! - **Focus back.** The pane emits [`TerminalPaneEvent::Hidden`] when it closes; the workspace puts the keyboard back
 //!   on the file list.
 //! - **Keys.** The pane installs one app-wide keystroke interceptor (`cx.intercept_keystrokes`), so while a terminal
-//!   has the keyboard its keys reach it before any binding (Ctrl+K, Ctrl+W, F5, Escape…): the TypeScript stopped
-//!   propagation the same way. The interceptor lets typed text through to GPUI's input handler (that is how input
-//!   methods work) and does nothing while the pane is hidden. No binding needs to change. The view's key context is
-//!   `"Terminal"`.
+//!   has the keyboard its keys reach it before any binding (Ctrl+K, Ctrl+W, F5, Escape…). The interceptor lets typed
+//!   text through to GPUI's input handler (that is how input methods work) and does nothing while the pane is hidden.
+//!   No binding needs to change. The view's key context is `"Terminal"`.
 //! - **Follow.** The pane watches the explorer and sends `cd` to the active shell when it is at its prompt, and
 //!   navigates the explorer when the shell's prompt says it went somewhere (the "Follow" toggle,
-//!   `settings.terminal_follow`), as TerminalPanel.tsx did.
+//!   `settings.terminal_follow`).
 //!
-//! # Not ported or different
+//! # Limits
 //!
-//! - **The renderer** is not Ghostty's or xterm.js's: it is [`alacritty_terminal`]'s emulator with [`element`]'s own
-//!   painting. Box-drawing and block characters are drawn from the font (there is no special drawing for them, so
-//!   gaps can show between rows with some fonts); a dotted, dashed or double underline is drawn plain; images
-//!   (sixel, kitty) are not drawn; the kitty keyboard protocol is not spoken.
+//! - **The renderer** is [`alacritty_terminal`]'s emulator with [`element`]'s own painting. Box-drawing and block
+//!   characters are drawn from the font (there is no special drawing for them, so gaps can show between rows with some
+//!   fonts); a dotted, dashed or double underline is drawn plain; images (sixel, kitty) are not drawn; the kitty
+//!   keyboard protocol is not spoken.
 //! - **Right to left.** A terminal draws a letter a cell, so Arabic and Hebrew can look out of order (the same is true
 //!   of every terminal). The pane says so, once, with a line under the tabs while such text is on screen.
-//! - **Exit message** (`[PowerShell ended.]`) is written in English into the terminal itself, as the TypeScript did.
+//! - **Exit message** (`[PowerShell ended.]`) is written in English into the terminal itself.
 
 pub mod element;
 pub mod emu;
@@ -103,7 +99,7 @@ impl Render for NoChip {
     }
 }
 
-/// What to run in a new tab (`runInTerminal`).
+/// What to run in a new tab.
 #[derive(Clone)]
 struct Job {
     title: String,
@@ -117,7 +113,7 @@ struct Wanted {
     job: Option<Job>,
 }
 
-/// One terminal tab (`TermTab`).
+/// One terminal tab.
 struct Tab {
     key: u64,
     shell: String,
@@ -276,8 +272,7 @@ impl TerminalPane {
         self.tabs.iter().find(|tab| tab.key == key).map(|tab| tab.view.clone())
     }
 
-    /// The folder on disk a terminal starts in or follows: the active pane's, or home from This PC
-    /// (`terminalFolder()`).
+    /// The folder on disk a terminal starts in or follows: the active pane's, or home from This PC.
     pub fn terminal_folder(&self, cx: &App) -> String {
         let explorer = self.explorer.read(cx);
         let path = explorer.current_path();
@@ -336,7 +331,7 @@ impl TerminalPane {
         cx.notify();
     }
 
-    /// A new terminal tab in `cwd` with the default shell, shown (`newTerminal`).
+    /// A new terminal tab in `cwd` with the default shell, shown.
     pub fn open(&mut self, cwd: &str, window: &mut Window, cx: &mut Context<Self>) {
         self.add(
             Wanted {
@@ -368,8 +363,8 @@ impl TerminalPane {
         );
     }
 
-    /// Runs the line `line(shell)` in a tab named `title`, shown (`runInTerminal`): in the tab that ran it last if
-    /// that is back at its prompt in `cwd`, else in a new one in `cwd`, where it is typed once the shell is up.
+    /// Runs the line `line(shell)` in a tab named `title`, shown: in the tab that ran it last if that is back at its
+    /// prompt in `cwd`, else in a new one in `cwd`, where it is typed once the shell is up.
     pub fn run(
         &mut self,
         cwd: &str,
@@ -415,7 +410,7 @@ impl TerminalPane {
         self.run(&cwd, &title, move |shell| job.line(shell), window, cx);
     }
 
-    /// A project's task from the command bar (`runTask`): the command, Enter included, in a tab named after it.
+    /// A project's task from the command bar: the command, Enter included, in a tab named after it.
     pub fn run_task(&mut self, folder: &str, command: &str, window: &mut Window, cx: &mut Context<Self>) {
         let line = format!("{command}\r");
         self.run(folder, command, move |_| line.clone(), window, cx);
@@ -423,7 +418,7 @@ impl TerminalPane {
 
     // ---- Tabs
 
-    /// The shell new terminals use: the one chosen in Settings, else the first found, else cmd (`defaultShell`).
+    /// The shell new terminals use: the one chosen in Settings, else the first found, else cmd.
     fn default_shell(&self, cx: &App) -> String {
         let chosen = &state::settings(cx).terminal_shell;
         self.shells
@@ -494,7 +489,7 @@ impl TerminalPane {
         }
     }
 
-    /// Closes a tab, ending its shell (`closeTerminal`): the one after it takes over, or the one before.
+    /// Closes a tab, ending its shell: the one after it takes over, or the one before.
     pub fn close_tab(&mut self, key: u64, window: &mut Window, cx: &mut Context<Self>) {
         let Some(at) = self.tabs.iter().position(|tab| tab.key == key) else {
             return;
@@ -601,7 +596,7 @@ impl TerminalPane {
         }
     }
 
-    /// Takes the active terminal to `folder`, if it is at its prompt with nothing typed (`cdActive`).
+    /// Takes the active terminal to `folder`, if it is at its prompt with nothing typed.
     fn cd_active(&mut self, folder: &str, cx: &mut Context<Self>) {
         let Some(key) = self.active else { return };
         let Some(tab) = self.tabs.iter().find(|tab| tab.key == key) else {

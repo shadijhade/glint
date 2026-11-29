@@ -291,13 +291,13 @@ pub(super) fn keep_results(back: &mut [Visit], forward: &mut [Visit]) {
 
 impl Explorer {
     /// Back (Alt+Left, the mouse's back button, the toolbar): the place before this one in the active tab's history,
-    /// as it was left (`goBack`).
+    /// as it was left.
     #[must_use = "dropping the task cancels the navigation; `.detach()` it to let it run"]
     pub fn go_back(&mut self, cx: &mut Context<Self>) -> Task<bool> {
         self.go_through_history(true, 1, cx)
     }
 
-    /// Forward (Alt+Right, the mouse's forward button): the place Back came from (`goForward`).
+    /// Forward (Alt+Right, the mouse's forward button): the place Back came from.
     #[must_use = "dropping the task cancels the navigation; `.detach()` it to let it run"]
     pub fn go_forward(&mut self, cx: &mut Context<Self>) -> Task<bool> {
         self.go_through_history(false, 1, cx)

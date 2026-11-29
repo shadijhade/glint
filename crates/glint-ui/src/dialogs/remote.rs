@@ -1,27 +1,24 @@
 //! Adding and editing a remote connection, and removing one: a cloud (through rclone), S3-compatible storage,
-//! WebDAV or SFTP. Ported from src/components/explorer/RemoteDialog.tsx (and `remotes.ts` for the calls).
+//! WebDAV or SFTP.
 //!
-//! | TypeScript                                  | Here                                                           |
-//! |---------------------------------------------|----------------------------------------------------------------|
-//! | `addRemote()`                               | [`open_add`]                                                   |
-//! | `editRemote(remote)`                        | [`open_edit`] (by the connection's id)                         |
-//! | `removeRemote(remote)`                      | [`remove_remote`] (by id; the form's Remove uses [`remove_remote_then`]) |
-//! | `RemoteForm`'s state, `runTest`, `trust`, `save` | [`Form`], a model entity                                  |
-//! | `RemoteForm`'s markup, `Field`, `KINDS`     | [`RemoteDialog`], the view                                     |
-//! | `<CloudSetup />` in the form for a new cloud | `cloud_setup::CloudSetup`, embedded                                       |
-//! | `remoteTest`, `remoteHostKeys`, `remoteTrustHost`, `remoteSecret*`, `rcloneDelete` | [`Backend`] (a fake in the tests), [`CoreBackend`] |
-//! | `useStore().saveRemote`, `removeRemote`     | `persistence::update_app` with `AppState::save_remote` / `remove_remote` |
-//! | `leaveRemote(id)`                           | `Explorer::leave_remote`                                       |
-//! | `initRemotes()` (pushes connections to Rust) | [`push_to_core`], called after every change made here          |
-//! | `confirm()` of Tauri's dialog plugin        | `dialogs::confirm`, and a two-button dialog for "Sign out"     |
+//! - [`open_add`] adds a connection; [`open_edit`] edits one (by the connection's id).
+//! - [`remove_remote`] removes one (by id; the form's Remove uses [`remove_remote_then`]).
+//! - [`Form`], a model entity: the form's state, the test, trusting a host, saving.
+//! - [`RemoteDialog`], the view.
+//! - `cloud_setup::CloudSetup`, embedded, in the form for a new cloud.
+//! - [`Backend`] (a fake in the tests), [`CoreBackend`]: the test, host keys, secrets, and rclone's delete.
+//! - `persistence::update_app` with `AppState::save_remote` / `remove_remote` keeps the connections.
+//! - `Explorer::leave_remote` for a connection that goes.
+//! - [`push_to_core`], called after every change made here, tells core the connections.
+//! - `dialogs::confirm`, and a two-button dialog for "Sign out".
 //!
 //! **How it is wired.**
 //! - Sidebar `SidebarEvent::AddConnection` (and Ctrl+K's "Add a remote connection"): `open_add(window, cx)`.
 //! - `MenuEvent::EditConnection { id }` (and `SidebarEvent::EditRemote(id)`, no longer emitted): `open_edit(window, cx, id)`.
 //! - `MenuEvent::RemoveConnection { id }` (and `SidebarEvent::RemoveRemote(id)`): `remove_remote(window, cx, id)`.
 //! - `SettingsEvent::ConnectCloud`: `dialogs::cloud_setup::open(window, cx)` (or `open_add`, which starts on "A cloud").
-//! - At start, and whenever `AppState.remotes` changes elsewhere: `remote::push_to_core(cx)`, as `initRemotes` did.
-//!   (This file calls it after each change it makes itself.)
+//! - At start, and whenever `AppState.remotes` changes elsewhere: `remote::push_to_core(cx)`. (This file calls it after
+//!   each change it makes itself.)
 
 use crate::components::settings::clouds;
 use crate::kit::prelude::*;
@@ -155,8 +152,8 @@ pub fn backend(cx: &mut App) -> Arc<dyn Backend> {
     backend
 }
 
-/// Tells core the connections there are now (`initRemotes` pushed them at start and at every change). The call
-/// runs on core's runtime, so the UI thread doesn't wait on its lock.
+/// Tells core the connections there are now. The call runs on core's runtime, so the UI thread doesn't wait on its
+/// lock.
 pub fn push_to_core(cx: &App) {
     let all: Vec<glint_core::remote::Connection> = persistence::app(cx)
         .map(|app| app.remotes.iter().map(to_core).collect())
@@ -182,7 +179,7 @@ fn said_text(said: &str) -> SharedString {
     }
 }
 
-/// A service's icon: a server for protocols, a cloud for companies' clouds (`serviceIcon`).
+/// A service's icon: a server for protocols, a cloud for companies' clouds.
 fn service_icon(kind: &str) -> IconName {
     if ["sftp", "ftp", "smb", "webdav", "http", "hdfs", "seafile"].contains(&kind) {
         IconName::Server
@@ -200,7 +197,7 @@ type Then = Rc<dyn Fn(&mut Window, &mut App)>;
 type Answer = Rc<dyn Fn(&mut Window, &mut App, bool)>;
 
 /// Removes a connection (asking first): its secret leaves Credential Manager, its tabs go to This PC. Nothing on
-/// the remote changes (`removeRemote`). A cloud can be signed out of as well.
+/// the remote changes. A cloud can be signed out of as well.
 pub fn remove_remote(window: &mut Window, cx: &mut App, id: String) {
     remove_remote_then(window, cx, id, |_, _| {});
 }
@@ -508,7 +505,7 @@ impl Form {
         &self.texts[field as usize]
     }
 
-    /// The port typed (`Number(digits) || 0`), at most 65535.
+    /// The port typed (0 when it isn't a number), at most 65535.
     pub fn port(&self) -> u32 {
         let digits: String = self.text(Field::Port).chars().filter(char::is_ascii_digit).collect();
         digits.parse::<u32>().unwrap_or(0).min(65_535)
@@ -639,7 +636,7 @@ impl Form {
         }
     }
 
-    /// Tries the connection as typed (`runTest`). An SFTP server that isn't trusted yet shows its host keys.
+    /// Tries the connection as typed. An SFTP server that isn't trusted yet shows its host keys.
     pub fn run_test(&mut self, cx: &mut Context<Self>) {
         self.forget_test();
         self.host_keys = None;
@@ -866,7 +863,7 @@ impl RemoteDialog {
                         InputEvent::Change => {
                             let mut text = input.read(cx).value().to_string();
                             if field == Field::Port {
-                                // Digits only, as the TypeScript's `replace(/\D/g, "")`; 0 is empty.
+                                // Digits only; 0 is empty.
                                 let digits: String = text.chars().filter(char::is_ascii_digit).collect();
                                 let number = digits.parse::<u32>().unwrap_or(0).min(65_535);
                                 let shown = if number == 0 { String::new() } else { number.to_string() };
@@ -877,7 +874,7 @@ impl RemoteDialog {
                             }
                             this.form.update(cx, |form, cx| form.set_text(field, text, cx));
                         }
-                        // Enter saves, as the modal's submit did.
+                        // Enter saves.
                         InputEvent::PressEnter { .. } => this.form.update(cx, |form, cx| form.save(cx)),
                         _ => {}
                     },
@@ -1562,13 +1559,13 @@ impl Render for RemoteDialog {
 
 // ---- Opening ----------------------------------------------------------------------------------------------------
 
-/// Opens the dialog that adds a connection (`addRemote`): it starts on "A cloud".
+/// Opens the dialog that adds a connection: it starts on "A cloud".
 pub fn open_add(window: &mut Window, cx: &mut App) {
     let backend = backend(cx);
     open_with(window, cx, backend, None);
 }
 
-/// Opens the dialog that edits the connection `id` (`editRemote`). Nothing opens for an id that isn't saved.
+/// Opens the dialog that edits the connection `id`. Nothing opens for an id that isn't saved.
 pub fn open_edit(window: &mut Window, cx: &mut App, id: String) {
     let Some(remote) = persistence::app(cx).and_then(|app| app.remotes.iter().find(|r| r.id == id).cloned()) else {
         return;

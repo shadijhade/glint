@@ -592,8 +592,8 @@ impl Workspace {
         cx.notify();
     }
 
-    /// Each pane's README card, as the web app showed it above the files: the setting on, a folder on a drive
-    /// read from disk (not from the index), no search, no map, and a README in it.
+    /// Each pane's README card, above the files: the setting on, a folder on a drive read from disk (not from the
+    /// index), no search, no map, and a README in it.
     fn sync_readmes(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let show = state::settings(cx).show_readme;
         for pane in 0..2 {
@@ -842,8 +842,8 @@ impl Workspace {
         }
     }
 
-    /// The two files Ctrl+M compares (`comparePair`): the two selected here, the one selected here against the one
-    /// selected in the other pane, or its namesake in the other pane's folder. The first pane's is on the left.
+    /// The two files Ctrl+M compares: the two selected here, the one selected here against the one selected in the
+    /// other pane, or its namesake in the other pane's folder. The first pane's is on the left.
     fn compare_pair(cx: &App) -> Option<(String, String)> {
         let explorer = explorer::explorer(cx);
         let explorer = explorer.read(cx);
@@ -929,7 +929,7 @@ impl Workspace {
         );
     }
 
-    /// The list or the grid for the active tab (`chooseView`): a map or Time Machine it showed goes first.
+    /// The list or the grid for the active tab: a map or Time Machine it showed goes first.
     fn choose_view(view: ViewMode, cx: &mut App) {
         let tab = explorer::explorer(cx).read(cx).active_tab_id();
         disk_usage::set(cx, tab, false);
@@ -938,7 +938,7 @@ impl Workspace {
         Self::explorer(cx, |e, cx| e.set_view(view, None, cx));
     }
 
-    /// Disk usage, or back to the file list, for the active tab (`toggleUsage`): only in a folder, not a search.
+    /// Disk usage, or back to the file list, for the active tab: only in a folder, not a search.
     fn toggle_disk_usage(cx: &mut App) {
         let tab = explorer::explorer(cx).read(cx).active_tab_id();
         if Self::can_map(cx) {
@@ -1480,7 +1480,7 @@ impl Workspace {
                 .update(cx, |menus, cx| menus.open_folder_menu(path, *position, window, cx)),
             ThisPcEvent::RecentChanges { path } => dialogs::timeline::open(window, cx, path.clone()),
             ThisPcEvent::FindDuplicates { path } => dialogs::duplicates::open(window, cx, path.clone()),
-            // The drive's tile: This PC already opened the drive in the tab; its map comes up (`openDriveTreemap`).
+            // The drive's tile: This PC already opened the drive in the tab; its map comes up.
             ThisPcEvent::DiskUsage { tab, .. } => {
                 if !disk_usage::shows(cx, *tab) {
                     disk_usage::toggle(cx, *tab)
@@ -1932,14 +1932,14 @@ impl Workspace {
             dialogs::versions::Request::CompareFiles { then, now } => {
                 dialogs::compare_files::open(window, cx, then, now)
             }
-            // This folder now beside how it was, compared in the two panes (`compareWithVersion`).
+            // This folder now beside how it was, compared in the two panes.
             dialogs::versions::Request::CompareFolders { now, then } => {
                 Self::explorer(cx, |e, cx| e.compare_with_version(&now, &then, cx).detach())
             }
         });
     }
 
-    /// Shows `path` in the active tab: its folder, with it selected (`revealInApp`).
+    /// Shows `path` in the active tab: its folder, with it selected.
     fn reveal(path: &str, cx: &mut App) {
         let folder = glint_model::paths::parent_path(path);
         let target = explorer::LaunchTarget {
@@ -2043,9 +2043,8 @@ impl Workspace {
         self.open_settings_at(None, window, cx)
     }
 
-    /// Settings scrolled to `section` ("about"; a secondary window asked the main one for it, which is how
-    /// `open-settings` reached `openSettings(section)`). A secondary window has none of its own: it asks the
-    /// main window.
+    /// Settings scrolled to `section` ("about"; a secondary window asks the main one for it). A secondary window has
+    /// none of its own: it asks the main window.
     pub fn open_settings_at(&mut self, section: Option<&str>, window: &mut Window, cx: &mut Context<Self>) {
         if settings::handed_to_main(window, cx, section) {
             return;
@@ -2074,8 +2073,8 @@ impl Workspace {
         .detach();
     }
 
-    /// Opening more than ten files at once asks first, as the web app did: "Open N files?" with Open N and Cancel.
-    /// The lists emit this only above ten, so it always asks.
+    /// Opening more than ten files at once asks first: "Open N files?" with Open N and Cancel. The lists emit this only
+    /// above ten, so it always asks.
     fn open_many(paths: Vec<String>, window: &mut Window, cx: &mut Context<Self>) {
         let count = paths.len();
         dialogs::confirm(
@@ -2678,8 +2677,8 @@ impl Workspace {
         let files = match &self.preview {
             None => files,
             Some(pane) => {
-                // Where the web app put it: at the end edge, its width kept in the settings: a drag of its handle
-                // saves the new width back to `preview_width`.
+                // At the end edge, its width kept in the settings: a drag of its handle saves the new width back to
+                // `preview_width`.
                 let rem = f32::from(theme::rem_size(cx));
                 let container = (f32::from(window.viewport_size().width) - f32::from(self.sidebar_width)).max(0.);
                 let width = preview::pane_width(state::settings(cx).preview_width, container, rem, false);
@@ -2869,7 +2868,7 @@ pub fn run_task(folder: String, command: String, window: &mut Window, cx: &mut A
     }
 }
 
-/// The notice that an archived item has no Properties (the web app's toast id "archive-properties").
+/// The notice that an archived item has no Properties.
 struct ArchivePropertiesToast;
 
 impl Render for Workspace {
@@ -3707,7 +3706,7 @@ mod tests {
         visual.dispatch_action(actions::DiskUsage);
         visual.run_until_parked();
         assert_eq!(shown(&mut visual), Some(Shown::DiskUsage), "the pane draws the map");
-        // The list view action goes back to the list, as the web app's chooseView did.
+        // The list view action goes back to the list.
         visual.dispatch_action(actions::ListView);
         visual.run_until_parked();
         assert_eq!(shown(&mut visual), Some(Shown::List));
@@ -4128,7 +4127,7 @@ mod tests {
             .map(|w| w.folder)
             .collect();
         assert_eq!(folders, ["C:\\Work", "C:\\Work\\src"]);
-        // The key is Ctrl+N, as Explorer.tsx handled it.
+        // The key is Ctrl+N.
         assert!(
             actions::BINDINGS
                 .iter()

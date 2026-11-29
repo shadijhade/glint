@@ -1,19 +1,17 @@
-//! A file's X-Ray: checksums, entropy, size on disk, hidden streams and signature. Ported from src/components/explorer/XRayDialog.tsx and the parts of SignatureChip.tsx it uses
-//! (`describeSignature`), built the way [`super::drive_health`] is.
+//! A file's X-Ray: checksums, entropy, size on disk, hidden streams and signature. Built the way
+//! [`super::drive_health`] is.
 //!
-//! | TypeScript                                    | Here                                                          |
-//! |-----------------------------------------------|---------------------------------------------------------------|
-//! | `useXRayStore` + `inspectXRay(path, full)`    | [`XRay`], a model entity; [`open`]                            |
-//! | `inspectFileXRay`, `cancelXRay`               | [`Backend::inspect`], [`Backend::cancel`]                     |
-//! | `verifySignature`, `describeSignature`        | [`Backend::signature`], [`describe_signature`]                |
-//! | `removeNtfsStream`, `confirm(...)`            | [`Backend::remove_stream`], [`super::confirm`]                |
-//! | `scanWithDefender([path])`                    | the check dialog's Defender scan (`check::open`)              |
-//! | `XRayDialog`                                  | [`XRayDialog`]                                                |
+//! - [`XRay`], a model entity; [`open`].
+//! - [`Backend::inspect`], [`Backend::cancel`]: the reading.
+//! - [`Backend::signature`], [`describe_signature`]: the signature, and what it says in words.
+//! - [`Backend::remove_stream`], asked first with [`super::confirm`].
+//! - "Scan with Defender" is the check dialog's Defender scan (`check::open`).
+//! - [`XRayDialog`]: the view.
 //!
 //! **How it is wired.** `MenuEvent::XRay { path }` is `dialogs::xray::open(window, cx, path)`.
 //! The "Scan with Defender" button needs the `dialog-check` feature; without it the button is left out.
 //!
-//! The toasts of the TypeScript are notifications raised from [`XRayEvent`]s.
+//! Notifications are raised from [`XRayEvent`]s.
 
 use crate::kit::prelude::*;
 use crate::{core_bridge, t, theme};
@@ -111,7 +109,7 @@ pub enum Tone {
     Plain,
 }
 
-/// What a signature check found, in words: a short line, and the rest for a list (`describeSignature`).
+/// What a signature check found, in words: a short line, and the rest for a list.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Described {
     pub text: String,
@@ -119,7 +117,7 @@ pub struct Described {
     pub details: Vec<String>,
 }
 
-/// `describeSignature`.
+/// A signature in words.
 pub fn describe_signature(s: &Signature) -> Described {
     let by = s
         .signer
@@ -283,7 +281,7 @@ impl XRay {
         self.report.as_ref()
     }
 
-    /// Reads the file again; `full` hashes all of it (`inspectXRay(path, full)`).
+    /// Reads the file again; `full` hashes all of it.
     pub fn inspect(&mut self, full: bool, cx: &mut Context<Self>) {
         self.run += 1;
         let run = self.run;
@@ -324,7 +322,7 @@ impl XRay {
                 let result = core_bridge::run(work).await.and_then(|inner| inner);
                 let _ = this.update(cx, |this, cx| {
                     if this.side_run == run {
-                        // A check that fails is "couldn't check", as the TypeScript's catch made it.
+                        // A check that fails is "couldn't check".
                         this.signature = Some(result.unwrap_or(Signature {
                             state: "unknown",
                             ..Default::default()
@@ -375,7 +373,7 @@ impl XRay {
 
 impl Drop for XRay {
     fn drop(&mut self) {
-        // Closing stops the hashing (`closeXRay`).
+        // Closing stops the hashing.
         if self.load == Load::Loading {
             self.backend.cancel();
         }
@@ -394,7 +392,7 @@ pub struct XRayDialog {
 impl XRayDialog {
     /// The view of `xray`.
     pub fn new(xray: Entity<XRay>, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        // F5 is the Refresh button's key, as in the web app's dialogs.
+        // F5 is the Refresh button's key.
         super::refresh_on_f5(cx, |this, _, cx| {
             this.xray.update(cx, |xray, cx| xray.inspect(false, cx));
         });
@@ -605,7 +603,7 @@ impl XRayDialog {
         )
     }
 
-    /// Asks before taking a stream off (`handleRemoveStream`'s `confirm`).
+    /// Asks before taking a stream off.
     fn ask_remove(&mut self, stream: String, window: &mut Window, cx: &mut Context<Self>) {
         let name = {
             let path = &self.xray.read(cx).path;
@@ -1287,7 +1285,7 @@ fn defender_button(path: &str) -> Option<AnyElement> {
 
 // ---- Opening it -------------------------------------------------------------------------------------
 
-/// Opens the X-Ray of `path` in `window` (`inspectXRay`). Nothing opens for an empty path.
+/// Opens the X-Ray of `path` in `window`. Nothing opens for an empty path.
 pub fn open(window: &mut Window, cx: &mut App, path: String) {
     if path.is_empty() {
         return;

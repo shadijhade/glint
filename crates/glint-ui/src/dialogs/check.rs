@@ -1,13 +1,11 @@
 //! Checking files with Microsoft Defender: a custom scan of what's chosen, in a dialog with Stop, that lists the
-//! threats Defender found and where. Ported from src/components/explorer/CheckDialog.tsx and src/lib/defender.ts,
-//! built the way [`super::drive_health`] is. (Its secrets and YARA checks went with Kingfisher and YARA-X.)
+//! threats Defender found and where. Built the way [`super::drive_health`] is. (Its secrets and YARA checks went with
+//! Kingfisher and YARA-X.)
 //!
-//! | TypeScript                                   | Here                                                              |
-//! |----------------------------------------------|-------------------------------------------------------------------|
-//! | `useCheck` store, `run`                      | [`Check`], a model entity                                         |
-//! | `scanWithDefender(paths)` (a toast)          | [`open`] (the dialog, with Stop)                                  |
-//! | `defenderScan`                               | [`Backend`] ([`CoreBackend`] is glint-core, tests pass a fake)     |
-//! | `CheckDialog`                                | [`CheckDialog`]                                                   |
+//! - [`Check`], a model entity: the scan and what it found.
+//! - [`open`]: the dialog, with Stop.
+//! - [`Backend`] ([`CoreBackend`] is glint-core, tests pass a fake).
+//! - [`CheckDialog`]: the view.
 //!
 //! **How it is wired.** `MenuEvent::Defender { paths }` is `dialogs::check::open(window, cx, paths)`.
 //!
@@ -25,11 +23,11 @@ use std::pin::Pin;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-/// A Defender scan is running somewhere (`scanning` of defender.ts). Defender scans one thing at a time (Stop
-/// cancels "the" scan), so a second one is refused with a notice instead of started.
+/// A Defender scan is running somewhere. Defender scans one thing at a time (Stop cancels "the" scan), so a second one
+/// is refused with a notice instead of started.
 static DEFENDER_BUSY: AtomicBool = AtomicBool::new(false);
 
-/// The notice that a Defender scan is already running (the web app's toast).
+/// The notice that a Defender scan is already running.
 struct DefenderBusyToast;
 
 /// A boxed core call.
@@ -91,7 +89,7 @@ impl Found {
     }
 }
 
-/// Where a scan stands (`running`, `report` and `error` of the TypeScript's store, as one value).
+/// Where a scan stands.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Outcome {
     /// Defender is scanning.
@@ -192,7 +190,7 @@ impl Check {
         .detach();
     }
 
-    /// Stops the scan under way (`cancelDefenderScan`).
+    /// Stops the scan under way.
     pub fn stop(&mut self) {
         if self.outcome == Outcome::Running {
             self.stopped.store(true, Ordering::SeqCst);
@@ -203,7 +201,7 @@ impl Check {
 
 impl Drop for Check {
     fn drop(&mut self) {
-        // The dialog closed: a scan still running is stopped, as `close` did.
+        // The dialog closed: a scan still running is stopped.
         self.stop();
         self.release_defender();
     }
@@ -278,7 +276,7 @@ pub struct CheckDialog {
 impl CheckDialog {
     /// The view of `check`; it starts the scan.
     pub fn new(check: Entity<Check>, cx: &mut Context<Self>) -> Self {
-        // F5 is the Refresh button's key, as in the web app's dialogs.
+        // F5 is the Refresh button's key.
         super::refresh_on_f5(cx, |this, _, cx| {
             this.check.update(cx, |check, cx| {
                 if *check.outcome() != Outcome::Running {
@@ -440,7 +438,6 @@ impl Render for CheckDialog {
                 .into_any_element()
             }
             Outcome::Stopped | Outcome::Failed(_) => {
-                // The words are defender.ts's toasts'.
                 let (headline, reason) = match &outcome {
                     Outcome::Failed(reason) => (t!("Couldn't scan with Microsoft Defender"), Some(reason.clone())),
                     _ => (t!("Stopped scanning {name}", name = subject.clone()), None),

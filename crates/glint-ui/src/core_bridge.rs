@@ -1,8 +1,7 @@
 //! glint-core inside the UI: one `host::AppHandle`, its events, its main-thread jobs and its windows.
 //!
-//! glint-core (the engine moved out of src-tauri) talks to "the app" through `glint_core::host::AppHandle`,
-//! the little of Tauri it used. This module makes the one handle at start, keeps it in the [`Core`] global,
-//! and connects its three hooks to GPUI:
+//! glint-core talks to "the app" through `glint_core::host::AppHandle`. This module makes the one handle at start,
+//! keeps it in the [`Core`] global, and connects its three hooks to GPUI:
 //!
 //! - **Events** (`app.emit(Event::DirChanged(path))` from any thread) go into an `async_channel`; a
 //!   foreground task drains it in batches into the [`CoreEvents`] entity, which emits each as a GPUI
@@ -134,7 +133,7 @@ pub(crate) fn init_with(cx: &mut App, housekeeping: bool) {
     })
     .detach();
 
-    // What the old app did when Tauri's run loop ended.
+    // At quit, the engine finishes its archive work and closes the shells.
     cx.on_app_quit(|_| async {
         glint_core::archive::finish();
         glint_core::term::close_all();
@@ -157,8 +156,8 @@ fn register_states(app: &AppHandle) {
     app.manage(glint_core::tools::Installs::default());
 }
 
-/// What src-tauri's `setup` did on start-up that is not a window: crash reports, the tools folder, secrets'
-/// app name, the thumbnail workers and the sweeps of what earlier runs left behind.
+/// What start-up sets up that is not a window: crash reports, the tools folder, secrets' app name, the thumbnail
+/// workers and the sweeps of what earlier runs left behind.
 fn start_housekeeping(app: &AppHandle) {
     // `glint_core::startup::begin` ran already, before GPUI (lib.rs's `run`).
     if let Ok(data) = app.path().app_local_data_dir() {

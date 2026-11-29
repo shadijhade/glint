@@ -1,7 +1,7 @@
-//! Which previewer a file gets: the chain of `EntryPreview` in FilePreview.tsx, as a pure function.
+//! Which previewer a file gets, as a pure function.
 //!
-//! The TypeScript decided in the middle of a component; here the decision is a function of the entry and the
-//! chosen view, so it is tested without a window. [`choose`] says what is drawn ([`Body`]).
+//! The decision is a function of the entry and the chosen view, so it is tested without a window. [`choose`] says what
+//! is drawn ([`Body`]).
 
 use super::player::Kind as PlayerKind;
 use crate::dialogs::data_tools::DUCK_READS;
@@ -15,7 +15,7 @@ use gpui_kit::SharedString;
 const DOCX_EXTS: [&str; 4] = ["docx", "docm", "dotx", "dotm"];
 /// Databases (`SQLITE_EXTS`).
 const SQLITE: [&str; 6] = ["sqlite", "sqlite3", "db", "db3", "s3db", "sl3"];
-/// Plain tables (`TABULAR_EXTS`).
+/// Plain tables.
 const TABULAR: [&str; 4] = ["csv", "tsv", "jsonl", "ndjson"];
 /// Workbooks and Parquet (`SHEET_EXTS`).
 const SHEETS: [&str; 11] = [
@@ -257,7 +257,7 @@ pub fn effective_view(entry: &FileEntry, chosen: View, changed: bool) -> View {
     }
 }
 
-/// What to draw for `entry` in `view` (use [`effective_view`] for the view): the chain in `EntryPreview`.
+/// What to draw for `entry` in `view` (use [`effective_view`] for the view).
 pub fn choose(entry: &FileEntry, view: View) -> Body {
     let archived = is_archived(entry);
     let readable = readable(entry);

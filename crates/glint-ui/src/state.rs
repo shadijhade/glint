@@ -1,5 +1,5 @@
-//! The live settings the interface reads: one `Settings` (from glint-model, the shape the old app saved)
-//! in a GPUI `Global`.
+//! The live settings the interface reads: one `Settings` (from glint-model, the shape that is saved) in a GPUI
+//! `Global`.
 //!
 //! glint-model has only the types, defaults and pure update functions, so the UI layer owns the live copy, and it
 //! lives here.

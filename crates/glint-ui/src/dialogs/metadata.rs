@@ -1,23 +1,18 @@
-//! A file's metadata, read and cleaned (MetadataDialog.tsx).
+//! A file's metadata, read and cleaned.
 //!
-//! Ported from src/components/explorer/MetadataDialog.tsx. The run, its progress, result and buttons, the
-//! "Where" boxes and the choices are `dialogs::action_run`'s (ActionParts.tsx).
+//! The run, its progress, result and buttons, the "Where" boxes and the choices are `dialogs::action_run`'s.
 //!
-//! | TypeScript                               | Here                                                       |
-//! |------------------------------------------|------------------------------------------------------------|
-//! | `openMetadata(entries, mode)`            | [`open`] (the menus' `RemovePersonalInfo` and `ChangeDateTaken`) |
-//! | `MetadataDialog` / `MetadataModal`       | [`MetadataDialog`]                                         |
-//! | `canClean`, `canRedate`                  | [`can_clean`], [`can_redate`] (by name; the menus know the rest) |
-//! | `exifDate`                               | [`exif_date`]                                              |
-//! | `invoke("meta_read")`, `meta_run`, `meta_cancel`, `useTool("exiftool")` | [`Backend`] (a fake in the tests) |
+//! - [`open`] (the menus' `RemovePersonalInfo` and `ChangeDateTaken`) and [`MetadataDialog`].
+//! - [`can_clean`], [`can_redate`] (by name; the menus know the rest).
+//! - [`exif_date`]: a typed date as ExifTool's.
+//! - [`Backend`] (a fake in the tests): reading, the run, cancel, and whether ExifTool is there.
 //!
-//! **How it is wired.** `MenuEvent::RemovePersonalInfo { paths }`: `dialogs::metadata::open(window,
-//! cx, paths, Mode::Scrub)`. `MenuEvent::ChangeDateTaken { paths }`: `open(window, cx, paths, Mode::Date)`. Each
-//! keeps the files its mode can change and says so in a notification when none is left, as the TypeScript's
-//! toast did. The menus have already checked that the paths are on disk.
+//! **How it is wired.** `MenuEvent::RemovePersonalInfo { paths }`: `dialogs::metadata::open(window, cx, paths,
+//! Mode::Scrub)`. `MenuEvent::ChangeDateTaken { paths }`: `open(window, cx, paths, Mode::Date)`. Each keeps the files
+//! its mode can change and says so in a notification when none is left. The menus have already checked that the paths
+//! are on disk.
 //!
-//! NOTE(port): the date box is text ("2024-06-01 12:00"), checked as a real date and time: the kit has no
-//! date-and-time picker, and the TypeScript's `datetime-local` input made the same kind of value.
+//! The date box is text ("2024-06-01 12:00"), checked as a real date and time: the kit has no date-and-time picker.
 
 use super::action_run::{self, Choice, Choices, FooterSpec, Launch, ResultWords, Tooling, Where, WhereChooser};
 use super::action_run::{Fut, Run};
@@ -50,13 +45,13 @@ fn ext_of(path: &str) -> String {
     }
 }
 
-/// A file whose personal info Glint can take out (`canClean`, by its name).
+/// A file whose personal info Glint can take out (by its name).
 pub fn can_clean(path: &str) -> bool {
     let ext = ext_of(path);
     EXIFTOOL.contains(&ext.as_str()) || OFFICE.contains(&ext.as_str())
 }
 
-/// A photo or video whose date taken can be set (`canRedate`, by its name).
+/// A photo or video whose date taken can be set (by its name).
 pub fn can_redate(path: &str) -> bool {
     DATED.contains(&ext_of(path).as_str())
 }
@@ -90,8 +85,8 @@ fn days_in_month(year: u32, month: u32) -> u32 {
     }
 }
 
-/// "2024-06-01 12:00" (or with a "T", or with seconds) as ExifTool's "2024:06:01 12:00:00"; `None` when it isn't
-/// a real date and time (`exifDate`, which took the `datetime-local` input's text).
+/// "2024-06-01 12:00" (or with a "T", or with seconds) as ExifTool's "2024:06:01 12:00:00"; `None` when it isn't a real
+/// date and time.
 pub fn exif_date(text: &str) -> Option<String> {
     let text = text.trim();
     let (date, time) = text.split_once(['T', ' '])?;
@@ -143,7 +138,7 @@ pub enum TagKind {
 }
 
 impl TagKind {
-    /// The groups in the order the TypeScript showed them (`KINDS`).
+    /// The groups, in the order they are shown.
     pub const ALL: [TagKind; 6] = [
         TagKind::Place,
         TagKind::People,
@@ -394,7 +389,7 @@ impl MetadataDialog {
         !self.needs_tool || self.gate.ready("exiftool", cx)
     }
 
-    /// Reads the one file's details once the tool is there (the TypeScript's effect on `mode`, `files`, `ready`).
+    /// Reads the one file's details once the tool is there.
     fn look(&mut self, cx: &mut Context<Self>) {
         if self.asked || self.mode != Mode::Scrub || self.files.len() != 1 || !self.ready(cx) {
             return;
@@ -416,7 +411,7 @@ impl MetadataDialog {
         whole(&self.hours.read(cx).value()) * 60 + whole(&self.minutes.read(cx).value())
     }
 
-    /// Whether the date choices aren't complete (`dateBad`).
+    /// Whether the date choices aren't complete.
     pub fn date_bad(&self, cx: &App) -> bool {
         self.mode == Mode::Date
             && match self.date_mode {
@@ -762,8 +757,8 @@ impl Render for MetadataDialog {
 
 // ---- Opening it -----------------------------------------------------------------------------------------------
 
-/// Opens Remove personal info (or the date taken) on the files among `paths` it can change (`openMetadata`). When
-/// none is left it says so in a notification instead.
+/// Opens Remove personal info (or the date taken) on the files among `paths` it can change. When none is left it says
+/// so in a notification instead.
 pub fn open(window: &mut Window, cx: &mut App, paths: Vec<String>, mode: Mode) {
     let files: Vec<String> = paths
         .into_iter()

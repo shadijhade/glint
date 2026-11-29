@@ -1,24 +1,23 @@
-//! Compare panes: in two panes, each pane's items say how they differ from the same name in the other pane
-//! (Only here, Newer, Different, Older), and "diff only" hides the identical ones. Ported from the `comparison`
-//! memo in Explorer.tsx, `toggleComparePanes` and `toggleDiffOnly` in src/lib/explorer.ts, and `compareEntries`
-//! (glint-model's [`compare_entries`]).
+//! Compare panes: in two panes, each pane's items say how they differ from the same name in the other pane (Only here,
+//! Newer, Different, Older), and "diff only" hides the identical ones. The comparing is glint-model's
+//! [`compare_entries`].
 //!
 //! # How it works
 //!
-//! [`Comparison`] is the answer for one pane: the status of every item by lowercase name, the counts of each
-//! status, and the paths that differ (`diffPaths`) and that a sync would copy (`syncPaths`: only here and newer).
-//! [`compare_listings`] is the pure function that makes it from two listings. The explorer keeps one per pane
-//! ([`Explorer::comparison_of`]) and refreshes them from its `changed` hook, so nothing has to ask: a folder
-//! opened in either pane, a listing that changed on disk, Show hidden items, Folder sizes arriving, a pane
-//! switching tabs, or the flags turned on all make the answer again. A refresh whose inputs are the same as the
-//! last one's does nothing (the inputs are compared by identity: the listings' `Arc`s, the sizes' versions).
+//! [`Comparison`] is the answer for one pane: the status of every item by lowercase name, the counts of each status,
+//! and the paths that differ and that a sync would copy (only here and newer). [`compare_listings`] is the pure
+//! function that makes it from two listings. The explorer keeps one per pane ([`Explorer::comparison_of`]) and
+//! refreshes them from its `changed` hook, so nothing has to ask: a folder opened in either pane, a listing that
+//! changed on disk, Show hidden items, Folder sizes arriving, a pane switching tabs, or the flags turned on all make
+//! the answer again. A refresh whose inputs are the same as the last one's does nothing (the inputs are compared by
+//! identity: the listings' `Arc`s, the sizes' versions).
 //!
 //! Up to [`IN_BACKGROUND`] entries are compared on the spot (a hash lookup each: well under a millisecond a
 //! thousand), so the first frame after a folder opens already has its marks; more than that are compared on a
 //! background thread and the marks arrive when it is done. A newer refresh makes an older answer stale.
 //!
-//! **When there is no comparison** (as in the TypeScript): not in two panes; the flag off; the pane shows a
-//! search, or something that is not a folder, or the other pane has no listing; both panes show the same folder.
+//! **When there is no comparison**: not in two panes; the flag off; the pane shows a search, or something that is not a
+//! folder, or the other pane has no listing; both panes show the same folder.
 //!
 //! **Diff only** is a filter of the rows ([`RowDiffs`] in the [`RowSpec`](super::RowSpec)): the pane's rows leave
 //! out the items that are the same, after the hidden items (so the hidden count is the same) and before the box's
@@ -27,10 +26,10 @@
 //! # Compared deeper
 //!
 //! With **Subfolders** or **Contents** on in the compare bar's options, the left pane asks glint-core to compare the
-//! two folders all the way down ([`glint_core::compare::compare_folders`], `runDeepCompare` in explorer.ts), on core's
-//! threads. Its answer ([`DeepAnswer`]) says how each top-level item compares (a folder is "different" when anything
-//! inside differs) and what Sync copies each way, into the folder each goes in. The rows' statuses then come from it
-//! (`deepStatuses?.[e.lower] ?? compareEntries(..)`), and Sync uses its copies ([`Explorer::sync_pane`]).
+//! two folders all the way down ([`glint_core::compare::compare_folders`]), on core's threads. Its answer
+//! ([`DeepAnswer`]) says how each top-level item compares (a folder is "different" when anything inside differs) and
+//! what Sync copies each way, into the folder each goes in. The rows' statuses then come from it (an item it knows is
+//! as it says; any other is compared as usual), and Sync uses its copies ([`Explorer::sync_pane`]).
 //!
 //! - It is asked only while the panes are compared, the left pane shows a folder on disk and the right one a folder
 //!   it can write to, and one of the two options is on. Whatever the left pane's listing, the right pane's listing,
@@ -58,7 +57,7 @@ use std::sync::Arc;
 /// Listings with more entries than this (both panes together) are compared on a background thread.
 const IN_BACKGROUND: usize = 20_000;
 
-/// The answer for one pane (`comparison` in Explorer.tsx).
+/// The answer for one pane.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Comparison {
     /// Every item of the pane (hidden ones only while they are shown), by lowercase name.
@@ -101,9 +100,8 @@ pub fn compare_listings(
     compare_listings_deep(own, other, show_hidden, own_sizes, other_sizes, None)
 }
 
-/// [`compare_listings`] with the deeper comparison's statuses for this pane (`deepStatuses`, by lowercase name):
-/// an item they know is as they say (`deepStatuses?.[e.lower] ?? compareEntries(..)`); any other is compared by name,
-/// kind, date and size as usual.
+/// [`compare_listings`] with the deeper comparison's statuses for this pane (by lowercase name): an item they know is
+/// as they say; any other is compared by name, kind, date and size as usual.
 pub fn compare_listings_deep(
     own: &[FileEntry],
     other: &[FileEntry],
@@ -227,8 +225,8 @@ pub(super) struct CompareState {
 }
 
 impl Explorer {
-    /// Ctrl+Shift+M: compare the two panes, or stop (`toggleComparePanes`). In one pane it opens the second pane
-    /// (on the folder you're in) with the comparison on. Turning it on or off starts with every item shown.
+    /// Ctrl+Shift+M: compare the two panes, or stop. In one pane it opens the second pane (on the folder you're in)
+    /// with the comparison on. Turning it on or off starts with every item shown.
     pub fn toggle_compare_panes(&mut self, cx: &mut Context<Self>) {
         if !self.dual {
             self.toggle_dual(cx);
@@ -240,15 +238,15 @@ impl Explorer {
         self.settle_comparison(cx);
     }
 
-    /// "Show only the differences" in the compare bar, and "Show identical items" in the empty state
-    /// (`toggleDiffOnly`).
+    /// "Show only the differences" in the compare bar, and "Show identical items" in the empty
+    /// state.
     pub fn toggle_diff_only(&mut self, cx: &mut Context<Self>) {
         self.diff_only = !self.diff_only;
         self.settle_comparison(cx);
     }
 
-    /// Previous versions' Compare for a folder: two panes, `now` on the left and `then` on the right, compared
-    /// (`compareWithVersion`). The second navigation happens once the first folder is in.
+    /// Previous versions' Compare for a folder: two panes, `now` on the left and `then` on the right, compared. The
+    /// second navigation happens once the first folder is in.
     pub fn compare_with_version(&mut self, now: &str, then: &str, cx: &mut Context<Self>) -> gpui_kit::Task<()> {
         if !self.dual {
             self.toggle_dual(cx);
@@ -511,7 +509,7 @@ impl Job {
 
 // ---- Compared deeper ------------------------------------------------------------------------------------------
 
-/// What the deeper comparison is asked: the arguments of `compareFolders`.
+/// What the deeper comparison is asked: the arguments of `compare_folders`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct DeepRequest {
     /// The left pane's folder.
@@ -529,7 +527,7 @@ pub struct DeepRequest {
 }
 
 impl DeepRequest {
-    /// The folders with the options that change the answer (`deepKey`): an answer is for that key only.
+    /// The folders with the options that change the answer: an answer is for that key only.
     pub fn key(&self) -> String {
         // Debug quotes each name, so no two requests share a key.
         format!(
@@ -582,7 +580,7 @@ impl From<glint_core::compare::FolderDiff> for DeepAnswer {
                     .collect(),
             )
         };
-        // Each copy goes into its folder under the name it has (`name: baseName(i.path)` in syncInto).
+        // Each copy goes into its folder under the name it has.
         let copies = |list: Vec<glint_core::compare::Copy>| -> Arc<[MoveItem]> {
             list.into_iter()
                 .map(|c| MoveItem {
@@ -604,9 +602,9 @@ impl From<glint_core::compare::FolderDiff> for DeepAnswer {
 /// How the deeper comparison reaches glint-core: the real one in the app, a fake in tests.
 #[derive(Clone)]
 pub struct DeepCore {
-    /// Compares the folders (`compareFolders`). `Err("cancelled")` when a newer ask or a stop overtook it.
+    /// Compares the folders. `Err("cancelled")` when a newer ask or a stop overtook it.
     pub compare: Rc<dyn Fn(DeepRequest) -> Fut<Result<DeepAnswer, String>>>,
-    /// Stops the comparison running, if any (`cancelCompare`).
+    /// Stops the comparison running, if any.
     pub cancel: Rc<dyn Fn()>,
 }
 
@@ -619,7 +617,7 @@ impl Default for DeepCore {
     }
 }
 
-/// `compareFolders` on core's runtime, so the UI thread never waits for the disk.
+/// `compare_folders` on core's runtime, so the UI thread never waits for the disk.
 fn core_compare(request: DeepRequest) -> Fut<Result<DeepAnswer, String>> {
     Box::pin(async move {
         let DeepRequest {
@@ -639,8 +637,7 @@ fn core_compare(request: DeepRequest) -> Fut<Result<DeepAnswer, String>> {
     })
 }
 
-/// What an ask was made from, to tell a repeat from a change (the dependencies of the TypeScript's effect): the
-/// request, and the two listings by identity.
+/// What an ask was made from, to tell a repeat from a change: the request, and the two listings by identity.
 #[derive(Clone, Debug, PartialEq)]
 struct Asked {
     key: String,
@@ -648,7 +645,7 @@ struct Asked {
     right: (usize, usize),
 }
 
-/// The deeper comparison's state (`useDeepCompare`).
+/// The deeper comparison's state.
 #[derive(Default)]
 pub(super) struct DeepState {
     /// What was asked last (`DeepRequest::key`); the answer is for that and nothing else. Empty when nothing is.
@@ -657,7 +654,7 @@ pub(super) struct DeepState {
     result: Option<Arc<DeepAnswer>>,
     /// Why it failed; empty when it didn't, or was stopped.
     error: String,
-    /// Numbers the asks (`deepSeq`): an answer to an older one is dropped.
+    /// Numbers the asks: an answer to an older one is dropped.
     seq: u64,
     /// Numbers the changes of `result`, which the comparisons are made from.
     version: u64,
@@ -680,7 +677,7 @@ impl Explorer {
     }
 
     /// What Sync in `pane` copies when the folders were compared deeper: the items, each into its folder (subfolders
-    /// too). `None` when they weren't, or the answer is for other folders or options (`deepSync`).
+    /// too). `None` when they weren't, or the answer is for other folders or options.
     pub fn deep_sync_items(&self, pane: usize) -> Option<Arc<[MoveItem]>> {
         if !self.compare.deep.valid.get(pane).copied().unwrap_or(false) {
             return None;
@@ -699,8 +696,7 @@ impl Explorer {
         self.compare.core = core;
     }
 
-    /// The compare bar's Select differences: every item of `pane` that isn't the same, selected, the first focused
-    /// (`selectDiffs`).
+    /// The compare bar's Select differences: every item of `pane` that isn't the same, selected, the first focused.
     pub fn select_differences(&mut self, pane: usize, cx: &mut Context<Self>) {
         let tab = self.pane_tab_id(pane);
         let Some(comparison) = self.comparison_of(tab) else {
@@ -720,7 +716,7 @@ impl Explorer {
 
     /// The compare bar's Sync in `pane`: copies to the other pane what is only here and what is newer here. Deeper
     /// (Subfolders or Contents on) it is what core said, into the folders it goes in, subfolders too; otherwise the
-    /// top level's unique and newer items go to the other pane's folder (`syncToOther`).
+    /// top level's unique and newer items go to the other pane's folder.
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
     pub fn sync_pane(&mut self, pane: usize, cx: &mut Context<Self>) -> Task<()> {
         self.focus_pane(pane, cx);
@@ -738,8 +734,8 @@ impl Explorer {
     }
 
     /// Sync, deeper: each item copied into the folder it goes in through Windows' file engine, then both panes read
-    /// again (`syncInto`). Says "Copying N items..." while it runs, "Synced N items" with Undo when it's done, and
-    /// "Couldn't copy N items" if it fails.
+    /// again. Says "Copying N items..." while it runs, "Synced N items" with Undo when it's done, and "Couldn't copy N
+    /// items" if it fails.
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
     pub fn sync_into(&mut self, items: Vec<MoveItem>, cx: &mut Context<Self>) -> Task<()> {
         if items.is_empty() {
@@ -759,9 +755,9 @@ impl Explorer {
         })
     }
 
-    /// What the left pane asks of core, when it asks (`asks` in Explorer.tsx): the panes are compared (the caller
-    /// knows), one of Subfolders and Contents is on, the left pane shows a folder on disk and the right one a folder
-    /// it can copy into, and they aren't the same folder.
+    /// What the left pane asks of core, when it asks: the panes are compared (the caller knows), one of Subfolders and
+    /// Contents is on, the left pane shows a folder on disk and the right one a folder it can copy into, and they
+    /// aren't the same folder.
     fn deep_request(sides: &[Side], prefs: &Prefs) -> Option<DeepRequest> {
         if !(prefs.compare_subfolders || prefs.compare_contents) {
             return None;
@@ -781,8 +777,8 @@ impl Explorer {
         })
     }
 
-    /// The key (`deepKey`) of the folders pane `i` would read a deeper answer for: the left pane's folder and the
-    /// right pane's, with today's options; none while the other pane isn't a folder it can compare with.
+    /// The key of the folders pane `i` would read a deeper answer for: the left pane's folder and the right pane's,
+    /// with today's options; none while the other pane isn't a folder it can compare with.
     fn pair_key(sides: &[Side], i: usize, prefs: &Prefs) -> Option<String> {
         let other = sides.get(1usize.saturating_sub(i))?;
         if !(other.ready && is_folder_path(&other.path) && !other.searching) {
@@ -801,8 +797,7 @@ impl Explorer {
         )
     }
 
-    /// The deeper statuses pane `i` reads: the answer's, while it is for the folders and options the panes are in
-    /// (`deepStatuses`).
+    /// The deeper statuses pane `i` reads: the answer's, while it is for the folders and options the panes are in.
     fn deep_statuses(&self, sides: &[Side], i: usize, prefs: &Prefs) -> Option<Arc<HashMap<String, DiffStatus>>> {
         let result = self.compare.deep.result.as_ref()?;
         let key = Self::pair_key(sides, i, prefs)?;
@@ -841,8 +836,8 @@ impl Explorer {
         }
     }
 
-    /// Compares the folders as the bar says; a newer ask stops this one (`runDeepCompare`). The last answer stays
-    /// while it is worked out again for the same folders and options.
+    /// Compares the folders as the bar says; a newer ask stops this one. The last answer stays while it is worked out
+    /// again for the same folders and options.
     fn start_deep(&mut self, request: DeepRequest, asked: Asked, cx: &mut Context<Self>) {
         let key = request.key();
         if self.compare.deep.running {
@@ -885,7 +880,7 @@ impl Explorer {
         cx.notify();
     }
 
-    /// Stops asking, and stops what core is working on (`stopDeepCompare`): the answer, the error and the key go.
+    /// Stops asking, and stops what core is working on: the answer, the error and the key go.
     fn stop_deep(&mut self) {
         let was_running = self.compare.deep.running;
         let deep = &mut self.compare.deep;

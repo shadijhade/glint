@@ -1,12 +1,9 @@
-//! Ported from src/lib/jsonTree.ts.
-//!
 //! JSON (and YAML and TOML, once converted to the same values) as a tree for the preview: the values,
 //! their rows a page at a time, jq paths, and one-line previews.
 //!
-//! The TypeScript leaned on `JSON.parse` with a reviver to keep numbers JavaScript would change
-//! (`123456789012345678901234567890`, `1.50`, `1e400`) as written. Here a small parser of our own does
-//! that, because `serde_json` without `arbitrary_precision` would round them. It never panics and
-//! refuses nesting deeper than [`MAX_DEPTH`].
+//! A small parser of its own keeps numbers as they are written (`123456789012345678901234567890`, `1.50`, `1e400`),
+//! which `serde_json` without `arbitrary_precision` would round. It never panics and refuses nesting deeper than
+//! [`MAX_DEPTH`].
 
 use std::collections::HashMap;
 use std::fmt;
@@ -239,7 +236,7 @@ impl<'a> Parser<'a> {
     }
 
     /// A string starting at its opening quote. A lone surrogate escape becomes U+FFFD, since a Rust
-    /// string can't hold one (NOTE(port): JavaScript would keep it).
+    /// string can't hold one.
     fn string(&mut self) -> Result<String, ParseError> {
         self.pos += 1; // opening quote
         let mut out = String::new();
@@ -555,8 +552,8 @@ pub fn tree_rows<'a>(values: &'a [JsonValue], open: &HashMap<String, usize>) -> 
     rows
 }
 
-/// Which objects and arrays start open: the values themselves, and what's in a small one.
-/// Returned in the order the TypeScript's `Map` held them; each is `(row id, how many children show)`.
+/// Which objects and arrays start open: the values themselves, and what's in a small one. Returned in the order they
+/// are met; each is `(row id, how many children show)`.
 pub fn initially_open(values: &[JsonValue]) -> Vec<(String, usize)> {
     let mut open = Vec::new();
     for (root, value) in values.iter().enumerate() {
@@ -587,7 +584,7 @@ fn utf16_len(text: &str) -> usize {
 }
 
 /// A value in one line, for a row: strings quoted, objects and arrays as their first few items.
-/// `room` counts UTF-16 units like the TypeScript; pass 80 for the usual width.
+/// `room` counts UTF-16 units; pass 80 for the usual width.
 pub fn preview(value: &JsonValue, room: usize) -> String {
     match value {
         JsonValue::Null => "null".to_string(),
@@ -596,7 +593,7 @@ pub fn preview(value: &JsonValue, room: usize) -> String {
         JsonValue::Big(n) => n.text.clone(),
         JsonValue::String(s) => {
             if utf16_len(s) > room {
-                // NOTE(port): JS slices by UTF-16 unit and could split a surrogate pair; we drop the half pair.
+                // The cut is by UTF-16 unit; half a surrogate pair left at the end is dropped.
                 let mut used = 0;
                 let mut cut = String::new();
                 for c in s.chars() {

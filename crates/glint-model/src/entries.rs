@@ -1,12 +1,5 @@
-//! Ported from src/lib/entries.ts.
-//!
 //! File entries: their attributes, sort orders (natural order), matching and filters, and the decoder for
 //! the binary listing format the core writes (`encode_listing` and `encode_items` in fsx.rs).
-//!
-//! NOTE(port): the TypeScript `ATTR` object is the module `attr` here (a module named `ATTR` would trip the
-//! naming lints). Its keys became SCREAMING_CASE constants: `ATTR.recycled` is `attr::RECYCLED`.
-//!
-//! NOTE(port): the TypeScript comparators returned a number; the Rust ones return `Ordering`.
 
 use std::cell::RefCell;
 use std::cmp::Ordering;
@@ -134,8 +127,7 @@ pub struct RawEntry {
     pub origin: Option<String>,
 }
 
-/// Fills in path, lower and ext. (The TypeScript did it in place to avoid copies; here the raw entry's
-/// strings move into the result, so there are none either.)
+/// Fills in path, lower and ext. The raw entry's strings move into the result, so nothing is copied.
 pub fn with_details(raw: RawEntry, dir: &str) -> FileEntry {
     let path = raw.path.unwrap_or_else(|| join_path(dir, &raw.name));
     let lower = raw.name.to_lowercase();
@@ -212,7 +204,7 @@ pub fn is_hidden(e: &FileEntry) -> bool {
     e.attrs & attr::HIDDEN != 0
 }
 
-/// OneDrive-style placeholders: reading them would start a download. (TypeScript: `isOnlineOnly`.)
+/// OneDrive-style placeholders: reading them would start a download.
 pub fn is_online_only(e: &FileEntry) -> bool {
     e.attrs & (attr::OFFLINE | attr::RECALL_ON_OPEN | attr::RECALL_ON_DATA_ACCESS) != 0
 }
@@ -286,10 +278,8 @@ pub struct Sort {
 
 /// Natural order for lowercased names: "file2" before "file10".
 ///
-/// NOTE(port): this orders exactly like the core's `natural_cmp`/`natural_key` (src-tauri/src/fsx.rs), which
-/// compares UTF-8 bytes, so characters outside the Basic Multilingual Plane (emoji) sort by code point. The
-/// TypeScript compared UTF-16 units, which puts an emoji before U+E000 to U+FFFF; the core never did, and the
-/// core's order is the one listings arrive in.
+/// This orders exactly like the core's `natural_cmp`/`natural_key` (glint-core's fsx.rs), which compares UTF-8 bytes,
+/// so characters outside the Basic Multilingual Plane (emoji) sort by code point: the order listings arrive in.
 pub fn natural_compare(a: &str, b: &str) -> Ordering {
     let (a, b) = (a.as_bytes(), b.as_bytes());
     let (mut i, mut j) = (0usize, 0usize);
@@ -525,10 +515,10 @@ where
                     // When a photo or video was taken, else when the file was modified.
                     SortKey::Taken => taken(a).cmp(&taken(b)),
                     SortKey::Size => size(a).cmp(&size(b)),
-                    // Folders first, then by extension. (NOTE(port): extensions compare by code point.)
+                    // Folders first, then by extension. (Extensions compare by code point.)
                     SortKey::Type => b.dir.cmp(&a.dir).then_with(|| a.ext().cmp(b.ext())),
                     SortKey::Dimensions => pixels(a).cmp(&pixels(b)),
-                    // A NaN duration compared as "equal" in the TypeScript too (NaN is falsy there).
+                    // A NaN duration compares as "equal".
                     SortKey::Duration => duration(a).partial_cmp(&duration(b)).unwrap_or(Ordering::Equal),
                     SortKey::Artist => compare_base_numeric(text(a, true), text(b, true)),
                     SortKey::Album => compare_base_numeric(text(a, false), text(b, false)),
@@ -576,8 +566,7 @@ fn is_line_end(c: char) -> bool {
 
 /// A glob (`*` any run, `?` any one character) as an anchored regular expression over the whole text.
 ///
-/// NOTE(port): JavaScript's `.` matched one UTF-16 unit, so `?` could not match an emoji (two units). Here `?`
-/// matches one character, as a person typing it means.
+/// `?` matches one character, an emoji too, as a person typing it means.
 fn glob_to_regex(glob: &str) -> Option<Regex> {
     const ANY: &str = "[^\\n\\r\\x{2028}\\x{2029}]";
     let mut source = String::from("\\A");
@@ -648,8 +637,7 @@ impl Range {
     }
 }
 
-/// Splits `>=1080` into its leading run of `<`, `>` and `=` and the rest. `None` for text with a line break
-/// (the TypeScript's pattern did not match it either).
+/// Splits `>=1080` into its leading run of `<`, `>` and `=` and the rest. `None` for text with a line break.
 fn split_op(value: &str) -> Option<(&str, &str)> {
     if value.chars().any(is_line_end) {
         return None;
@@ -697,9 +685,7 @@ fn whole(text: &str) -> Option<f64> {
 
 /// "90" or "90s", "5m", "1.5h", "1:30" or "1:02:03", in seconds.
 ///
-/// NOTE(port): the TypeScript looked units up with `in`, so the unit "constructor" passed and made a NaN range
-/// that matched nothing. Here an unknown unit is simply unreadable (`None`); a search for it matches nothing
-/// either way.
+/// An unknown unit is unreadable (`None`), and a search for it matches nothing.
 fn seconds(text: &str) -> Option<f64> {
     if text.contains(':') {
         let parts: Vec<&str> = text.split(':').collect();
@@ -755,7 +741,7 @@ fn midnight(year: i32, month0: u32, day: u32) -> Option<i64> {
 
 /// `2024`, `2024-06` or `2024-06-15`: midnight here of its first day, and of the first day after.
 ///
-/// NOTE(port): like JavaScript's `Date`, years 0000 to 0099 mean 1900 to 1999.
+/// Years 0000 to 0099 mean 1900 to 1999, as in JavaScript's `Date`.
 fn period(text: &str) -> Option<(i64, i64)> {
     let b = text.as_bytes();
     let number = |from: usize, to: usize| -> Option<u32> {
@@ -832,7 +818,7 @@ fn now_ms() -> i64 {
         .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX))
 }
 
-/// `prop_test` at the time of the call (the TypeScript's default for `now`).
+/// `prop_test` at the time of the call.
 #[cfg(test)]
 pub fn prop_test_now(key: &str, value: &str) -> Option<FactsTest> {
     prop_test(key, value, now_ms())
@@ -842,7 +828,7 @@ pub fn prop_test_now(key: &str, value: &str) -> Option<FactsTest> {
 /// read right: `width:>1920`, `height:`, `duration:>5m`, `taken:2024` (2024-06, 2024-06-15, after `>` or `<`, or
 /// 7d and >1y as dm: goes), `camera:`, `artist:` and `album:` with some of their text. `now` is ms since the epoch.
 ///
-/// NOTE(port): the TypeScript took any other key as a text field and crashed on use; here it is `None`.
+/// Any other key is `None`.
 pub fn prop_test(key: &str, value: &str, now: i64) -> Option<FactsTest> {
     match key {
         "width" | "height" => {
@@ -1040,8 +1026,8 @@ fn path_pattern(term: &str) -> String {
         let run = chars
             .get(i..)
             .map_or(0, |rest| rest.iter().take_while(|&&c| c == '\\').count());
-        // A run squeezes to one, but a run's first backslash can't be squeezed into the start of the text
-        // (or a line break): the TypeScript required a character before it.
+        // A run squeezes to one, but a run's first backslash can't be squeezed into the start of the text (or a line
+        // break): there has to be a character before it.
         let protected = i == 0 || chars.get(i - 1).is_some_and(|&p| is_line_end(p));
         raw.push('\\');
         if protected && run > 1 {
@@ -1219,7 +1205,8 @@ mod tests {
         sort_entries(list.to_vec(), sort, folders_first, presorted, None, None, None)
     }
 
-    /// The core's `natural_cmp` and `natural_key` (src-tauri/src/fsx.rs), copied to check the port against them.
+    /// The core's `natural_cmp` and `natural_key` (glint-core's fsx.rs), copied to check this module's order against
+    /// them.
     fn core_natural_cmp(a: &str, b: &str) -> Ordering {
         let (a, b) = (a.as_bytes(), b.as_bytes());
         let (mut i, mut j) = (0, 0);

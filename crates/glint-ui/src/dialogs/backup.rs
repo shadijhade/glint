@@ -1,25 +1,19 @@
-//! Backing a folder up with restic: where to, a password, when, and the backup itself with its progress.
-//! Ported from src/components/explorer/BackupDialog.tsx (the plans, runs and schedules are glint-core's
-//! `backup.rs`).
+//! Backing a folder up with restic: where to, a password, when, and the backup itself with its progress. The plans,
+//! runs and schedules are glint-core's `backup.rs`.
 //!
-//! | TypeScript                                   | Here                                                         |
-//! |----------------------------------------------|--------------------------------------------------------------|
-//! | `useBackup`, `openBackup(entry)`             | [`open`] (the caller checks [`can_back_up`] and says why not)|
-//! | `canBackUp(entry)`                           | [`can_back_up`]                                              |
-//! | `describeRepository`                         | [`describe_repository`]                                      |
-//! | `BackupModal`'s state and `backUp`, `setUp`  | [`Backup`], a model entity                                   |
-//! | `BackupModal`'s markup                       | [`BackupDialog`]                                             |
-//! | `BackupRunning`, `BackupDone`                | drawn by [`BackupDialog`] (`running`, `done`)                |
-//! | `invoke("backup_plans")` and the others      | [`Backend`] (a fake in the tests), [`CoreBackend`]           |
-//! | `<ToolNeeded id="restic" />`                 | `components::settings::tools::needed`                        |
-//! | Tauri's folder picker                        | `Backend::pick_folder`, through Settings' picker             |
-//! | `<select>` of clouds                         | a list of radio buttons (the kit has no drop-down)           |
-//! | `openVersions(folder)`                       | `dialogs::versions::open`                                    |
+//! - [`open`] (the caller checks [`can_back_up`] and says why not).
+//! - [`describe_repository`]: a repository in words.
+//! - [`Backup`], a model entity: the dialog's state, setting a backup up and running it.
+//! - [`BackupDialog`]: the view; it draws the running and done states too.
+//! - [`Backend`] (a fake in the tests), [`CoreBackend`]: the calls to core.
+//! - `components::settings::tools::needed`: the card when restic isn't installed.
+//! - `Backend::pick_folder`, through Settings' picker: choosing a folder.
+//! - The clouds are a list of radio buttons (the kit has no drop-down).
+//! - `dialogs::versions::open` shows a folder's versions.
 //!
-//! **How it is wired.** The item menu's `MenuEvent::BackUp { folder }` calls
-//! `dialogs::backup::open(window, cx, folder)` (the menu only offers it for folders [`can_back_up`] accepts).
-//! While a backup runs the dialog cannot be closed (Escape, the close button and the backdrop do nothing), as the
-//! TypeScript's `onClose={() => !busy && close()}`; Stop ends the backup first.
+//! **How it is wired.** The item menu's `MenuEvent::BackUp { folder }` calls `dialogs::backup::open(window, cx,
+//! folder)` (the menu only offers it for folders [`can_back_up`] accepts). While a backup runs the dialog cannot be
+//! closed (Escape, the close button and the backdrop do nothing); Stop ends the backup first.
 
 use crate::components::settings::tools::{self, Tools};
 use crate::components::settings::{Backend as SettingsBackend, CoreBackend as SettingsCoreBackend};
@@ -120,8 +114,8 @@ impl Backend for CoreBackend {
     }
 }
 
-/// A folder Back up takes: one on this PC's drives, not in an archive, the Recycle Bin or in the cloud
-/// (`canBackUp`). `online_only`, `archived`, `closed` and `recycled` are the entry's flags.
+/// A folder Back up takes: one on this PC's drives, not in an archive, the Recycle Bin or in the cloud. `online_only`,
+/// `archived`, `closed` and `recycled` are the entry's flags.
 #[cfg(test)]
 pub fn can_back_up(path: &str, is_dir: bool, online_only: bool, archived: bool, closed: bool, recycled: bool) -> bool {
     let b = path.as_bytes();
@@ -129,7 +123,7 @@ pub fn can_back_up(path: &str, is_dir: bool, online_only: bool, archived: bool, 
     is_dir && !archived && !closed && !recycled && !online_only && on_a_drive
 }
 
-/// Where a backup goes, in words (`describeRepository`).
+/// Where a backup goes, in words.
 pub fn describe_repository(repository: &str) -> SharedString {
     match repository.strip_prefix("rclone:") {
         Some(rest) => t!("{name} (a cloud)", name = rest.split(':').next().unwrap_or("")),
@@ -312,7 +306,7 @@ impl Backup {
         self.restic && (self.place == Where::Drive || self.rclone) && !self.repository().is_empty() && password_ok
     }
 
-    /// A password is good when it has 8 characters and the second box says the same (`badPassword`, inverted).
+    /// A password is good when it has 8 characters and the second box says the same.
     pub fn password_ok(password: &str, again: &str) -> bool {
         password.chars().count() >= 8 && password == again
     }
@@ -367,26 +361,26 @@ impl Backup {
         .detach();
     }
 
-    /// Chooses where the backup goes (`setWhere`).
+    /// Chooses where the backup goes.
     pub fn choose_place(&mut self, place: Where, cx: &mut Context<Self>) {
         self.place = place;
         self.ask_for_remotes(cx);
         cx.notify();
     }
 
-    /// Chooses the drive's folder (`setDrive`).
+    /// Chooses the drive's folder.
     pub fn set_drive(&mut self, folder: String, cx: &mut Context<Self>) {
         self.drive = folder;
         cx.notify();
     }
 
-    /// Chooses the rclone remote (`setRemote`).
+    /// Chooses the rclone remote.
     pub fn set_remote(&mut self, name: String, cx: &mut Context<Self>) {
         self.remote = name;
         cx.notify();
     }
 
-    /// Chooses when a new backup runs (`setSchedule`).
+    /// Chooses when a new backup runs.
     pub fn set_schedule(&mut self, schedule: Schedule, cx: &mut Context<Self>) {
         self.schedule = schedule;
         cx.notify();
@@ -409,7 +403,7 @@ impl Backup {
         .detach();
     }
 
-    /// Backs the plan `id` up now, with progress (`backUp`).
+    /// Backs the plan `id` up now, with progress.
     pub fn back_up(&mut self, id: String, cx: &mut Context<Self>) {
         if self.busy.is_some() {
             return;
@@ -471,7 +465,7 @@ impl Backup {
         .detach();
     }
 
-    /// Sets the backup up with `password`, then backs up (`setUp`).
+    /// Sets the backup up with `password`, then backs up.
     pub fn set_up(&mut self, password: String, cx: &mut Context<Self>) {
         if self.busy.is_some() {
             return;
@@ -527,7 +521,7 @@ impl Backup {
         .detach();
     }
 
-    /// Picks the drive's folder with Windows' picker (`pickFolder`).
+    /// Picks the drive's folder with Windows' picker.
     fn choose_folder(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let owner = core_bridge::hwnd_of(window).map_or(0, |h| h.0 as isize);
         let picked = self.backend.pick_folder(t!("Where to back up").to_string(), owner);
@@ -549,7 +543,7 @@ fn tools_for(window: &mut Window, cx: &mut App) -> Option<Entity<Tools>> {
     Some(cx.new(|cx| Tools::new(backend, window, cx)))
 }
 
-/// Whether the tool `id` is there, according to the tools model (`useTool(id)?.origin`).
+/// Whether the tool `id` is there, according to the tools model.
 fn has_tool(tools: &Entity<Tools>, id: &str, cx: &App) -> bool {
     tools.read(cx).tool(id).is_some_and(|tool| tool.origin.is_some())
 }
@@ -643,7 +637,7 @@ impl BackupDialog {
         Backup::password_ok(&self.password.read(cx).value(), &self.again.read(cx).value())
     }
 
-    /// Enter: back up now (a plan) or set up (a ready form), unless it is busy (`onSubmit`).
+    /// Enter: back up now (a plan) or set up (a ready form), unless it is busy.
     fn submit(&mut self, _window: &mut Window, cx: &mut Context<Self>) {
         let ok = self.password_ok(cx);
         let password = self.password.read(cx).value().to_string();
@@ -740,7 +734,7 @@ impl BackupDialog {
             ))
     }
 
-    /// The progress bar and what is being backed up (`BackupRunning`).
+    /// The progress bar and what is being backed up.
     fn running(progress: &BackupProgress, t: &theme::Tokens) -> impl IntoElement {
         let stage = stage_text(&progress.stage);
         let line: SharedString = if progress.total_files > 0 {
@@ -799,7 +793,7 @@ impl BackupDialog {
             })
     }
 
-    /// What a backup did (`BackupDone`).
+    /// What a backup did.
     fn done(run: &LastRun, t: &theme::Tokens) -> impl IntoElement {
         let headline = t!(
             "Backed up {n} files, {size}",
@@ -1321,7 +1315,7 @@ fn open_backups(window: &mut Window, cx: &mut App, folder: String) {
             }),
             // The dialog closed itself first; how it was goes on the left.
             Request::CompareFiles { then, now } => super::compare_files::open(window, cx, then, now),
-            // This folder now beside how it was, compared in the two panes (`compareWithVersion`).
+            // This folder now beside how it was, compared in the two panes.
             Request::CompareFolders { now, then } => {
                 tabs.update(cx, |e, cx| e.compare_with_version(&now, &then, cx).detach())
             }
@@ -1337,8 +1331,8 @@ fn show(window: &mut Window, cx: &mut App, title: SharedString, view: Entity<Bac
     });
 }
 
-/// Opens Back up for `folder` (`openBackup`). The caller has checked [`can_back_up`]; when it fails, the app
-/// says "Back up works on folders on this PC's drives" instead ([`say_not_here`]).
+/// Opens Back up for `folder`. The caller has checked [`can_back_up`]; when it fails, the app says "Back up works on
+/// folders on this PC's drives" instead ([`say_not_here`]).
 pub fn open(window: &mut Window, cx: &mut App, folder: String) {
     let backend: Arc<dyn Backend> = match cx.try_global::<core_bridge::Core>() {
         Some(core) => Arc::new(CoreBackend::new(core.app.clone())),

@@ -1,11 +1,7 @@
-//! Ported from src/lib/columns.ts.
-//!
 //! The details view's columns: which exist, their order, widths and folder kinds.
 //!
-//! NOTE(port): the web UI drew the row as a CSS grid whose tracks were `var(--col-<width>)`. The GPUI layout
-//! has no CSS, so `grid_tracks` gives the same thing as data (a name track, an optional "where" track, then
-//! one track per column, for each width of the list) and `grid_templates` still builds the CSS strings from
-//! it, so the original assertions stay meaningful.
+//! `grid_tracks` gives a row's layout as data (a name track, an optional "where" track, then one track per column, for
+//! each width of the list), and `grid_templates` writes the same as CSS grid templates, the form the tests read.
 
 use crate::entries::{FileEntry, Sort, SortKey};
 use crate::file_types::{TYPE_GROUPS, type_group};
@@ -33,7 +29,7 @@ pub enum ColumnId {
 }
 
 impl ColumnId {
-    /// The id the TypeScript used (and settings files hold): "modified", "taken"...
+    /// The id settings files hold: "modified", "taken"...
     pub fn as_str(self) -> &'static str {
         match self {
             ColumnId::Modified => "modified",
@@ -74,12 +70,12 @@ pub enum DropAt {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ColumnDef {
     pub label: &'static str,
-    /// Its width's name (`--col-<width>` on the web), dragged in the header (settings.columns).
+    /// Its width's name (`--col-<width>` in the CSS templates), dragged in the header (settings.columns).
     pub width: Column,
     pub sort: SortKey,
     /// Left out first in a narrow list, or only in a narrow pane.
     pub drop: Option<DropAt>,
-    /// Read from what photos, videos and songs say about themselves (media.ts).
+    /// Read from what photos, videos and songs say about themselves.
     pub facts: bool,
     /// Right-aligned: numbers that compare by their ends.
     pub end: bool,
@@ -103,9 +99,9 @@ const fn def(
     }
 }
 
-/// Every column's definition, in `ColumnId` order (the TypeScript record listed size last). Index with `ColumnId::def`.
+/// Every column's definition, in `ColumnId` order. Index with `ColumnId::def`.
 ///
-/// NOTE(port): the record became an array; the position of each row is its `ColumnId` discriminant.
+/// The position of each row is its `ColumnId` discriminant.
 pub static COLUMNS: [(ColumnId, ColumnDef); 11] = [
     (
         ColumnId::Modified,
@@ -294,7 +290,7 @@ const NEWEST_FIRST: Option<Sort> = Some(Sort {
     desc: true,
 });
 
-/// Every kind's definition, in the TypeScript record's key order. Use `FolderKind::def` to look one up.
+/// Every kind's definition. Use `FolderKind::def` to look one up.
 pub static KINDS: [(FolderKind, KindDef); 7] = [
     (
         FolderKind::General,
@@ -374,7 +370,7 @@ impl FolderKind {
     }
 }
 
-/// Places that decide a folder's kind by where they are (the `place` argument of `folderKind`).
+/// Places that decide a folder's kind by where they are (the `place` argument of [`folder_kind`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FolderPlace {
     Recent,
@@ -418,7 +414,7 @@ pub fn folder_kind_of<'a>(entries: impl IntoIterator<Item = &'a FileEntry>, plac
     if files < 5 {
         return FolderKind::General;
     }
-    // The first of the highest count wins a tie (the TypeScript's reduce kept `best` unless `next` was bigger).
+    // The first of the highest count wins a tie.
     let mut best = (FolderKind::Pictures, pictures);
     for next in [(FolderKind::Videos, videos), (FolderKind::Music, music)] {
         if next.1 > best.1 {
@@ -452,8 +448,7 @@ fn drop_of(id: ColumnId, located: bool) -> Option<DropAt> {
     }
 }
 
-/// The class that leaves a column's cells out as the list narrows (index.css): "col-optional", "col-narrow",
-/// or none.
+/// The class that leaves a column's cells out as the list narrows: "col-optional", "col-narrow", or none.
 #[cfg(test)]
 pub fn drop_class(id: ColumnId, located: bool) -> Option<&'static str> {
     match drop_of(id, located) {
@@ -537,7 +532,7 @@ fn template(tracks: &[GridTrack]) -> String {
         .join(" ")
 }
 
-/// The row's grid as CSS templates, as the web UI used them.
+/// The row's grid as CSS templates.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GridTemplates {
     pub full: String,
@@ -545,7 +540,7 @@ pub struct GridTemplates {
     pub sm: String,
 }
 
-/// `grid_tracks` written as CSS grid templates (the same strings the TypeScript produced).
+/// `grid_tracks` written as CSS grid templates.
 #[cfg(test)]
 pub fn grid_templates(columns: &[ColumnId], located: bool) -> GridTemplates {
     let tracks = grid_tracks(columns, located);
@@ -558,8 +553,8 @@ pub fn grid_templates(columns: &[ColumnId], located: bool) -> GridTemplates {
 
 /// A song's or a video's length: "3:05", "1:02:03".
 ///
-/// NOTE(port): takes seconds as `f64` and does the arithmetic the way JavaScript did (rounding half up,
-/// `%` keeping the sign), so odd inputs (negative, NaN) give what the TypeScript gave.
+/// Takes seconds as `f64`: rounding is half up and `%` keeps the sign, so odd inputs (negative, NaN) still have an
+/// answer.
 pub fn clock_time(seconds: f64) -> String {
     let s = js_round(seconds);
     let (h, m, rest) = ((s / 3600.0).floor(), ((s % 3600.0) / 60.0).floor(), s % 60.0);
@@ -601,7 +596,7 @@ mod tests {
             .collect()
     }
 
-    // explorer.check.ts: folder kinds, columns, grid and clock
+    // Folder kinds, columns, grid and clock
     #[test]
     fn folder_kind_by_what_is_in_it() {
         assert_eq!(

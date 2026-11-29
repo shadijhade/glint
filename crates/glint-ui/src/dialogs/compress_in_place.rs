@@ -1,27 +1,21 @@
 //! Compressing in place with Windows' WOF: the files stay where they are, stored compressed and opened as
-//! before. Ported from src/components/explorer/CompressInPlaceDialog.tsx, with glint-core's `wof`.
+//! before. It works through glint-core's `wof`.
 //!
-//! What the TypeScript had, and where it is here:
+//! - [`can_compress_in_place`] (a path: on this PC, not a share).
+//! - [`open`] (paths; says so when none can be compressed).
+//! - [`Backend`] (a fake in the tests), [`CoreBackend`]: core's `wof` calls and their progress.
+//! - [`CompressInPlaceDialog`]: the view; its Done view shows the result.
+//! - [`hint`], [`CompressInPlaceDialog::saving`], the four radios: the choices.
 //!
-//! | TypeScript                               | Here                                                         |
-//! |------------------------------------------|--------------------------------------------------------------|
-//! | `canCompressInPlace(entry)`              | [`can_compress_in_place`] (a path: on this PC, not a share)  |
-//! | `openCompressInPlace(entries)`           | [`open`] (paths; says so when none can be compressed)        |
-//! | `invoke("wof_*")` and its `Channel`      | [`Backend`] (a fake in the tests), [`CoreBackend`]           |
-//! | `CompressInPlaceModal`                   | [`CompressInPlaceDialog`]                                    |
-//! | `WofResult`                              | the Done view of the dialog                                  |
-//! | `HINTS`, `saving`, the choices           | [`hint`], [`CompressInPlaceDialog::saving`], the four radios |
-//!
-//! **Closing the dialog stops the work** (the TypeScript's cleanup called `wof_cancel`): the view's `Drop` does it.
+//! **Closing the dialog stops the work**: the view's `Drop` does it.
 //!
 //! **Undo.** A finished compression that core can take back (`Report::undo`) is kept as the explorer's step
 //! "compressing 12 files in place" (`UndoAction::Wof(id)`, which runs `glint_core::wof::wof_undo`), so Ctrl+Z
-//! decompresses the files as the TypeScript's `rememberUndo` did, and a notification offers Undo for 8 s
-//! (`offerUndo`). The result's own Undo button runs the same take-back with this dialog's progress, so it drops
-//! the explorer's step first (core undoes a run once).
+//! decompresses the files, and a notification offers Undo for 8 s. The result's own Undo button runs the same take-back
+//! with this dialog's progress, so it drops the explorer's step first (core undoes a run once).
 //!
-//! Enter does not start the compression (the TypeScript's `onSubmit` did): the dialog layer keeps Enter for the
-//! dialog's own buttons, and this dialog has no box to type in. Tab to Compress and press Enter or Space.
+//! Enter does not start the compression: the dialog layer keeps Enter for the dialog's own buttons, and this dialog has
+//! no box to type in. Tab to Compress and press Enter or Space.
 
 use crate::explorer::{self, UndoAction, UndoId};
 use crate::kit::prelude::*;
@@ -102,9 +96,9 @@ pub fn backend(cx: &App) -> Arc<dyn Backend> {
 
 // ---- What can be compressed -----------------------------------------------------------------------------
 
-/// Files and folders Compress in place takes (`canCompressInPlace`): on the PC itself, not on a share. NTFS is
-/// checked when measuring. The menu decides the rest (not archived, closed, recycled, online-only or remote:
-/// those are entries' states, and the menu passes only paths of plain items).
+/// Files and folders Compress in place takes: on the PC itself, not on a share. NTFS is checked when measuring. The
+/// menu decides the rest (not archived, closed, recycled, online-only or remote: those are entries' states, and the
+/// menu passes only paths of plain items).
 pub fn can_compress_in_place(path: &str) -> bool {
     !path.trim().is_empty() && !path.starts_with("\\\\")
 }
@@ -196,18 +190,18 @@ impl RunKind {
 /// The notification that offers Undo for a compression, keyed by its step.
 struct CompressedToast;
 
-/// How long the Undo offer stays, as the web app's 8 s toast.
+/// How long the Undo offer stays: 8 s.
 const UNDO_FOR: std::time::Duration = std::time::Duration::from_secs(8);
 
-/// Keeps how to take the compression back, for Ctrl+Z (`rememberUndo(what, ...)` in `offerWofUndo`): the files
-/// that run compressed are decompressed. `None` when there is no explorer to keep it in.
+/// Keeps how to take the compression back, for Ctrl+Z: the files that run compressed are decompressed. `None` when
+/// there is no explorer to keep it in.
 fn remember_undo(id: u64, what: &str, cx: &mut App) -> Option<UndoId> {
     let explorer = explorer::try_explorer(cx)?;
     let what = what.to_string();
     Some(explorer.update(cx, |explorer, cx| explorer.remember_undo(what, UndoAction::Wof(id), cx)))
 }
 
-/// Says what was compressed with an Undo button (`offerUndo`): it takes the step back, as Ctrl+Z would.
+/// Says what was compressed with an Undo button: it takes the step back, as Ctrl+Z would.
 fn offer_undo(said: String, step: UndoId, window: &mut Window, cx: &mut App) {
     let key = step.0 as usize;
     let note = Notification::success(SharedString::from(said))
@@ -234,7 +228,7 @@ fn offer_undo(said: String, step: UndoId, window: &mut Window, cx: &mut App) {
 }
 
 /// Keeps a finished compression for Ctrl+Z as "compressing 12 files in place" and offers Undo with a
-/// notification (`offerWofUndo`): the explorer's step.
+/// notification: the explorer's step.
 fn offer_run(id: u64, done: usize, window: &mut Window, cx: &mut App) -> Option<UndoId> {
     let what = t!("compressing {what} in place", what = plural(done, "file")).to_string();
     let step = remember_undo(id, &what, cx)?;
@@ -253,7 +247,7 @@ fn capitalized(text: &str) -> String {
 
 impl Drop for CompressInPlaceDialog {
     fn drop(&mut self) {
-        // The TypeScript's cleanup: closing the dialog stops what it started (and a measuring under way).
+        // Closing the dialog stops what it started (and a measuring under way).
         self.backend.cancel();
     }
 }
@@ -427,8 +421,8 @@ impl CompressInPlaceDialog {
         })
         .detach();
         cx.spawn_in(window, async move |this, cx| {
-            // `offerWofUndo`: core gives an id only when it compressed anything. A run stopped by closing the
-            // dialog still has files compressed, so the Undo is kept even when the dialog is gone.
+            // Core gives an id only when it compressed anything. A run stopped by closing the dialog still has files
+            // compressed, so the Undo is kept even when the dialog is gone.
             let result = call.await;
             let undo_of = match &result {
                 Ok(report) if kind == RunKind::Compress => report.undo.map(|id| (id, report.done)),
@@ -692,7 +686,7 @@ impl CompressInPlaceDialog {
             )
     }
 
-    /// What a finished run did (`WofResult`): how many, how much changed, how long, and what failed.
+    /// What a finished run did: how many, how much changed, how long, and what failed.
     fn result_view(report: &Report, decompress: bool, t: &theme::Tokens) -> impl IntoElement {
         let mut headline = if report.done > 0 {
             let files = plural(report.done, "file");
@@ -973,8 +967,8 @@ impl Render for CompressInPlaceDialog {
     }
 }
 
-/// Opens Compress in place on `paths` in `window` (`openCompressInPlace`). Paths on shares are left out; when
-/// none is left it says so and opens nothing.
+/// Opens Compress in place on `paths` in `window`. Paths on shares are left out; when none is left it says so and opens
+/// nothing.
 pub fn open(window: &mut Window, cx: &mut App, paths: Vec<String>) {
     let chosen = usable_paths(&paths);
     if chosen.is_empty() {
@@ -1367,7 +1361,7 @@ mod tests {
         settle(&mut visual, |cx| has(cx, "12 files to compress, 100 MB in all"));
         click(&mut visual, "compress-start");
         settle(&mut visual, |cx| has(cx, "Compressed 12 files"));
-        // Kept for Ctrl+Z under the page's label, above the older step.
+        // Kept for Ctrl+Z, above the older step.
         assert_eq!(
             next_undo(&mut visual, &explorer).as_deref(),
             Some("compressing 12 files in place")

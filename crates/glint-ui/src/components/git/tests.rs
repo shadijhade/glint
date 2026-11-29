@@ -357,7 +357,7 @@ fn the_marks_follow_the_folder_the_tab_is_in(cx: &mut TestAppContext) {
     let marks = env.marks().expect("marks");
     assert_eq!(marks.get("a.txt"), Some(&GitMark::Modified));
     assert_eq!(marks.get("ملف.txt"), Some(&GitMark::Untracked));
-    // The mark of one item, by its path, in any tab's folder (`useGitMark`): case does not matter.
+    // The mark of one item, by its path, in any tab's folder: case does not matter.
     env.visual.update(|_, cx| {
         assert_eq!(mark_of(cx, "C:\\repo\\A.TXT"), Some(GitMark::Modified));
         assert_eq!(mark_of(cx, "C:\\repo\\ملف.txt"), Some(GitMark::Untracked));
@@ -547,7 +547,7 @@ fn the_popover_shows_a_dirty_tree_and_its_buttons_filter_the_folder(cx: &mut Tes
     env.click(("git-chip", tab));
     assert!(chip.read_with(&env.visual, |chip, _| chip.is_open()));
     assert_eq!(env.role_of("Git: repo"), Some(Role::Group), "the popover is named");
-    // One pill a kind of change, each with its count, in the TypeScript's order.
+    // One pill a kind of change, each with its count, in order.
     for label in ["1 Conflicts", "3 Modified", "1 Staged", "4 Untracked"] {
         assert!(env.has(label), "{label}");
     }

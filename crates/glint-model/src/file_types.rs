@@ -1,11 +1,8 @@
-//! Ported from src/lib/fileTypes.ts.
-//!
 //! What kind a file is: which preview opens, how the Type column reads, which icon it gets and which color
 //! group it falls in on the disk-usage map.
 //!
-//! NOTE(port): the TypeScript `Kind` also carried a lucide icon component and Tailwind tone classes. `Kind::icon`
-//! is an `Icon` name the UI layer maps to its own icon (`kit::kind_icon`), and `Kind::tone` keeps the classes as
-//! text for the UI's theme to map (`theme::kind_tone`).
+//! `Kind::icon` is an `Icon` name the UI layer maps to its own icon (`kit::kind_icon`), and `Kind::tone` is a color as
+//! Tailwind classes, kept as text for the UI's theme to map (`theme::kind_tone`).
 
 use std::collections::HashMap;
 use std::sync::LazyLock;
@@ -21,7 +18,7 @@ pub struct TypeGroup {
     pub sat: u32,
 }
 
-/// Every group, by the TypeScript's key (`TYPE_GROUPS.images`...).
+/// Every group, by its key (`TYPE_GROUPS.images`...).
 #[derive(Debug)]
 pub struct TypeGroups {
     pub images: TypeGroup,
@@ -109,8 +106,8 @@ pub struct Kind {
     pub label: &'static str,
     pub preview: Option<PreviewKind>,
     pub group: &'static TypeGroup,
-    /// The icon's color as the TypeScript's Tailwind classes ("text-sky-500", "text-blue-600
-    /// dark:text-blue-400", the folder's fill): the UI maps them to its theme (`theme::kind_tone`).
+    /// The icon's color as Tailwind classes ("text-sky-500", "text-blue-600 dark:text-blue-400",
+    /// the folder's fill): the UI maps them to its theme (`theme::kind_tone`).
     pub tone: &'static str,
 }
 
@@ -147,7 +144,7 @@ static KINDS: &[(&str, Kind)] = &[
             "text-sky-500",
         ),
     ),
-    // Pictures the webview can't show: Windows' codecs and previewer do (JPEG XL's with its extension).
+    // Pictures that Windows' codecs and previewer show (JPEG XL's with its extension).
     (
         "tif tiff heic heif jxl psd raw cr2 nef arw dng",
         kind(
@@ -559,7 +556,7 @@ mod tests {
         )
     }
 
-    // explorer.check.ts: type groups
+    // Type groups
     #[test]
     fn group_filter_lists_the_groups_extensions() {
         assert!(group_filter(type_group(&entry("a.png"))).starts_with("ext:png;jpg;"));
@@ -683,7 +680,7 @@ mod tests {
         assert_eq!(data_format(&entry("a.yaml")), Some(DataFormat::Yaml));
         assert_eq!(data_format(&entry("a.YML")), Some(DataFormat::Yaml));
         assert_eq!(data_format(&entry("a.toml")), Some(DataFormat::Toml));
-        // jsonc and json5 get a text preview but no tree, as in the TypeScript.
+        // jsonc and json5 get a text preview but no tree.
         assert_eq!(data_format(&entry("a.jsonc")), None);
         assert_eq!(data_format(&entry("a.txt")), None);
         assert_eq!(data_format(&entry("x.json/")), None);

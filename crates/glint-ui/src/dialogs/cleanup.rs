@@ -1,21 +1,18 @@
-//! Clean up: what can go to free space below a folder, or be tidied. Ported from
-//! src/components/explorer/CleanupDialog.tsx (with glint-core's `cleanup.rs` doing the finding), built the way
-//! [`super::drive_health`] is.
+//! Clean up: what can go to free space below a folder, or be tidied. glint-core's `cleanup.rs` does the finding. Built
+//! the way [`super::drive_health`] is.
 //!
-//! | TypeScript                                  | Here                                                              |
-//! |---------------------------------------------|-------------------------------------------------------------------|
-//! | `useCleanupStore` (`root`, `mode`)          | [`open`], [`open_kind`]; the kind last picked is kept in [`LastKind`] |
-//! | `ModeKey`, `MODES`, `SECTIONS`              | [`Kind`] and its methods                                          |
-//! | `Helper` (`everything`, `unchangedFor`, `keepOne`) | [`Helper`] and [`Helper::pick`]                            |
-//! | `Options`, `requestFor`, `SIZES`, `ALIKE`   | [`Options`], [`request_for`], [`SIZES`], [`alike_label`]           |
-//! | `engineText`, `withExtension`, `inRoot`     | [`engine_text`], [`with_extension`], [`in_root`]                   |
-//! | `cleanupScan`, `cancelCleanup`, `batchRename`, `resolvePath` | [`Source`] (glint-core in the app, a fake in tests) |
-//! | `CleanupModal`'s state and functions        | [`Cleanup`], a model entity (`scan`, `drop_items`, `recycle`, `give_extensions`) |
-//! | the `groups` memo                           | [`groups_of`], [`Ready`]                                           |
-//! | `useTools`, `refreshTools`, `ToolNeeded`    | the model's own tool list and install (see below)                  |
-//! | `fileOp({ kind: "delete" })`                | `Explorer::file_op`, so Undo and the Recycle Bin notice are the explorer's |
-//! | toasts                                      | notifications, raised by the view from [`CleanupEvent`]            |
-//! | `CleanupModal`                              | [`CleanupDialog`]                                                  |
+//! - [`open`], [`open_kind`]; the kind last picked is kept in [`LastKind`].
+//! - [`Kind`] and its methods: the kinds of look and their groups.
+//! - [`Helper`] and [`Helper::pick`]: the footer's quick choices.
+//! - [`Options`], [`request_for`], [`SIZES`], [`alike_label`]: a look's options.
+//! - [`engine_text`], [`with_extension`], [`in_root`]: words and paths.
+//! - [`Source`] (glint-core in the app, a fake in tests).
+//! - [`Cleanup`], a model entity (`scan`, `drop_items`, `recycle`, `give_extensions`).
+//! - [`groups_of`], [`Ready`]: the results in groups.
+//! - The model has its own tool list and install (see below).
+//! - Recycling is `Explorer::file_op`, so Undo and the Recycle Bin notice are the explorer's.
+//! - Notifications are raised by the view from [`CleanupEvent`].
+//! - [`CleanupDialog`]: the view.
 //!
 //! **What it does.** Nine kinds of look, in two groups in a list at the start edge. Each kind is looked for
 //! the first time it is picked, in glint-core on its runtime (never the UI thread), and its answer is kept
@@ -24,11 +21,11 @@
 //! first about one too big for it, and Undo offers it back), or, for wrong extensions, gives each file its
 //! real extension, all or none.
 //!
-//! **Differences from the web page, and why.**
-//! - Rows are one height, so the list can be virtualized (it can hold 5,000); the page let them differ.
-//! - The tools Czkawka and FFmpeg are looked for the first time a kind that needs them is picked, not when
-//!   the dialog opens. Installing them is [`Source::install`]; the card is drawn here because Settings'
-//!   `ToolNeeded` can't be reached from a dialog (its backend's types aren't exported).
+//! **Details.**
+//! - Rows are one height, so the list can be virtualized (it can hold 5,000).
+//! - The tools Czkawka and FFmpeg are looked for the first time a kind that needs them is picked, not when the dialog
+//!   opens. Installing them is [`Source::install`]; the card is drawn here because Settings' own can't be reached from
+//!   a dialog (its backend's types aren't exported).
 //! - The dialog layer draws the title, so the header holds the folder's path, the badge and Refresh.
 //!
 //! **Keyboard.** The results are one tab stop: Up and Down move, Page Up/Down and Home/End jump, Space or
@@ -100,7 +97,7 @@ impl From<Report> for Scan {
     }
 }
 
-/// One of the optional programs a kind runs (`ToolStatus` in fs.ts, cut to what Clean up reads).
+/// One of the optional programs a kind runs, cut to what Clean up reads.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ToolState {
     pub id: String,
@@ -126,17 +123,17 @@ pub struct Progress {
 pub struct Source {
     /// What `mode` finds below `root` for `lane` (a newer scan there ends this one with `"cancelled"`).
     pub scan: Arc<dyn Fn(String, Mode, String) -> Fut<Scan> + Send + Sync>,
-    /// Stops the scan running in a lane (`cancelCleanup`). Never waits.
+    /// Stops the scan running in a lane. Never waits.
     pub cancel: Arc<dyn Fn(String) + Send + Sync>,
-    /// Renames every pair or none, answering with the pairs that undo it (`batchRename`).
+    /// Renames every pair or none, answering with the pairs that undo it.
     pub rename: Arc<dyn Fn(Vec<RenamePair>) -> Fut<BatchRenameResult> + Send + Sync>,
-    /// Which of these paths are gone now (`resolvePath` failing for them).
+    /// Which of these paths are gone now.
     pub missing: Arc<dyn Fn(Vec<String>) -> Fut<Vec<String>> + Send + Sync>,
-    /// Every tool and whether it is there (`refreshTools`).
+    /// Every tool and whether it is there.
     pub tools: Arc<dyn Fn() -> Fut<Vec<ToolState>> + Send + Sync>,
-    /// Installs a tool, telling the sender how it goes (`installTool`).
+    /// Installs a tool, telling the sender how it goes.
     pub install: Arc<dyn Fn(String, async_channel::Sender<Progress>) -> Fut<()> + Send + Sync>,
-    /// Stops an install (`cancelInstall`). Never waits.
+    /// Stops an install. Never waits.
     pub cancel_install: Arc<dyn Fn(String) + Send + Sync>,
 }
 
@@ -212,7 +209,7 @@ fn progress_channel(progress: async_channel::Sender<Progress>) -> host::ipc::Cha
     })
 }
 
-/// "Downloading 2.1 MB of 7.4 MB…", or what winget is doing (`describeProgress`).
+/// "Downloading 2.1 MB of 7.4 MB…", or what winget is doing.
 pub fn describe_progress(progress: &Progress) -> SharedString {
     if progress.total == 0 {
         return if progress.stage.ends_with('…') {
@@ -229,7 +226,7 @@ pub fn describe_progress(progress: &Progress) -> SharedString {
     )
 }
 
-/// What Install will do, for its tooltip (`installHint`).
+/// What Install will do, for its tooltip.
 fn install_hint(tool: &ToolState) -> SharedString {
     if tool.source == "release" {
         t!(
@@ -246,7 +243,7 @@ fn install_hint(tool: &ToolState) -> SharedString {
 
 // ---- The kinds of look ------------------------------------------------------------------------------------
 
-/// What Clean up can look for (`ModeKey`).
+/// What Clean up can look for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Kind {
     /// Build output and package caches beside their projects.
@@ -365,8 +362,8 @@ impl Kind {
         }
     }
 
-    /// How many of what it finds: "3 files", "1 empty folder" (the page's `noun`, counted with `plural`, which
-    /// is where the extractor finds the nouns).
+    /// How many of what it finds: "3 files", "1 empty folder" (counted with `plural`, which is where the extractor
+    /// finds the nouns).
     pub fn count(self, n: usize) -> String {
         plural(
             n,
@@ -449,7 +446,7 @@ impl Kind {
         }
     }
 
-    /// What the empty result says (`nothingFound`).
+    /// What the empty result says.
     pub fn nothing_found(self, options: &Options) -> SharedString {
         match self {
             Kind::Junk => t!("No developer junk here"),
@@ -465,7 +462,7 @@ impl Kind {
     }
 }
 
-/// How many groups of look-alikes, and what all but the biggest of each take up (`spareOf`).
+/// How many groups of look-alikes, and what all but the biggest of each take up.
 pub fn spare_of(scan: &Scan) -> (usize, u64) {
     let mut biggest: HashMap<u32, u64> = HashMap::new();
     for item in &scan.items {
@@ -476,7 +473,7 @@ pub fn spare_of(scan: &Scan) -> (usize, u64) {
     (biggest.len(), scan.total.saturating_sub(kept))
 }
 
-/// "2 groups · 4.0 MB in extra copies" (`lookAlikes`).
+/// "2 groups · 4.0 MB in extra copies".
 fn look_alikes(scan: &Scan) -> SharedString {
     let (groups, spare) = spare_of(scan);
     t!(
@@ -548,7 +545,7 @@ impl Helper {
     }
 }
 
-/// Items that have a date and haven't changed in `days` (`unchangedFor`).
+/// Items that have a date and haven't changed in `days`.
 fn unchanged_for(items: &[Item], now: i64, days: i64) -> Vec<usize> {
     items
         .iter()
@@ -558,8 +555,8 @@ fn unchanged_for(items: &[Item], now: i64, days: i64) -> Vec<usize> {
         .collect()
 }
 
-/// Everything but the one `better` puts first in each group of look-alikes (`keepOne`); the first of equals
-/// stays, as the TypeScript's stable sort kept it.
+/// Everything but the one `better` puts first in each group of look-alikes; the first of equals stays (the sort is
+/// stable).
 fn keep_one(items: &[Item], better: impl Fn(&Item, &Item) -> Ordering) -> Vec<usize> {
     let mut order: Vec<u32> = Vec::new();
     let mut groups: HashMap<u32, Vec<usize>> = HashMap::new();
@@ -648,7 +645,7 @@ impl Default for Options {
     }
 }
 
-/// What to ask glint-core for `kind` with these options (`requestFor`).
+/// What to ask glint-core for `kind` with these options.
 pub fn request_for(kind: Kind, options: &Options) -> Mode {
     let (images, videos) = ALIKE.get(options.alike).copied().unwrap_or(ALIKE[1]);
     match kind {
@@ -668,7 +665,7 @@ pub fn request_for(kind: Kind, options: &Options) -> Mode {
     }
 }
 
-/// "index + fd + pdu" as "the index, fd and pdu" (`engineText`).
+/// "index + fd + pdu" as "the index, fd and pdu".
 pub fn engine_text(engine: &str) -> String {
     let parts: Vec<&str> = engine
         .split(" + ")
@@ -689,7 +686,7 @@ pub fn engine_text(engine: &str) -> String {
     }
 }
 
-/// "photo.JPG" with the extension `fix` instead: "photo.png" (`withExtension`).
+/// "photo.JPG" with the extension `fix` instead: "photo.png".
 pub fn with_extension(path: &str, fix: &str) -> String {
     let stem = path
         .rfind('.')
@@ -699,8 +696,8 @@ pub fn with_extension(path: &str, fix: &str) -> String {
     format!("{stem}.{fix}")
 }
 
-/// A path from the folder scanned (`web\node_modules`), so the project's name isn't what gets cut off
-/// (`inRoot`).
+/// A path from the folder scanned (`web\node_modules`), so the project's name isn't what gets cut
+/// off.
 pub fn in_root(root: &str, path: &str) -> String {
     let base = root.trim_end_matches(['\\', '/']);
     let inside = path
@@ -742,7 +739,7 @@ pub fn summary(kind: Kind, scan: &Scan) -> String {
 
 // ---- Grouping what was found --------------------------------------------------------------------------------
 
-/// A file entry for an item, to ask what kind of file it is (`withDetails` in the page).
+/// A file entry for an item, to ask what kind of file it is.
 fn entry_of(kind: Kind, item: &Item) -> FileEntry {
     with_details(
         RawEntry {
@@ -769,11 +766,10 @@ pub struct Group {
     pub size: u64,
 }
 
-/// Grouped by what it is (big files by type, look-alikes by group), biggest group first (empty folders in one)
-/// (the `groups` memo).
+/// Grouped by what it is (big files by type, look-alikes by group), biggest group first (empty folders in one).
 pub fn groups_of(kind: Kind, items: &[Item]) -> Vec<Group> {
-    // Groups in the order they first appear, as a JS `Map` kept them. A group's heading is core's own word for
-    // it (`kind`), or one of ours (translated), or a look-alike group's first file.
+    // Groups in the order they first appear. A group's heading is core's own word for it (`kind`), or one of ours
+    // (translated), or a look-alike group's first file.
     let mut order: Vec<(String, Option<&'static str>, Vec<usize>)> = Vec::new();
     let mut at: HashMap<String, usize> = HashMap::new();
     for (ix, item) in items.iter().enumerate() {
@@ -886,7 +882,7 @@ pub enum CleanupEvent {
     InstallFailed { name: SharedString, reason: SharedString },
 }
 
-/// The kind last picked, while the app runs (`useCleanupStore.mode`).
+/// The kind last picked, while the app runs.
 #[derive(Clone, Copy)]
 pub struct LastKind(pub Kind);
 
@@ -1015,7 +1011,7 @@ impl Cleanup {
         kind.needs().is_empty() || (self.tools_known && self.missing(kind).is_empty())
     }
 
-    /// The tools are known (`toolsKnown`).
+    /// The tools are known.
     pub fn tools_known(&self) -> bool {
         self.tools_known
     }
@@ -1037,7 +1033,7 @@ impl Cleanup {
 
     // ---- Looking ---------------------------------------------------------------------------------------
 
-    /// Looks for the current kind the first time it is shown, once what it runs is installed (the page's effect).
+    /// Looks for the current kind the first time it is shown, once what it runs is installed.
     fn ensure_scan(&mut self, cx: &mut Context<Self>) {
         let kind = self.kind;
         if !kind.needs().is_empty() && !self.tools_known && !self.tools_loading && self.tools_error.is_none() {
@@ -1088,12 +1084,12 @@ impl Cleanup {
         }
     }
 
-    /// Stops the scan that is running (`cancelCleanup`).
+    /// Stops the scan that is running.
     pub fn stop(&self) {
         (self.source.cancel)(LANE.to_string());
     }
 
-    /// Shows another kind, looking for it the first time (`useCleanupStore.setState({ mode })`).
+    /// Shows another kind, looking for it the first time.
     pub fn select_kind(&mut self, kind: Kind, cx: &mut Context<Self>) {
         if kind == self.kind {
             return;
@@ -1104,7 +1100,7 @@ impl Cleanup {
         self.ensure_scan(cx);
     }
 
-    /// Changes the options and looks again at the current kind if it can be looked for (`changeOptions`).
+    /// Changes the options and looks again at the current kind if it can be looked for.
     pub fn change_options(&mut self, change: impl FnOnce(&mut Options), cx: &mut Context<Self>) {
         let mut next = self.options;
         change(&mut next);
@@ -1271,9 +1267,8 @@ impl Cleanup {
         .detach();
     }
 
-    /// Gives each chosen misnamed file its real extension, all or none, with Undo (`giveExtensions`): the
-    /// explorer keeps "extensions of 3 files" as a step, so Ctrl+Z takes it back as the page's did, and the
-    /// notification's Undo runs that same step.
+    /// Gives each chosen misnamed file its real extension, all or none, with Undo: the explorer keeps "extensions of 3
+    /// files" as a step, so Ctrl+Z takes it back, and the notification's Undo runs that same step.
     pub fn give_extensions(&mut self, cx: &mut Context<Self>) {
         let going: Vec<Item> = self
             .chosen_items()
@@ -1318,7 +1313,7 @@ impl Cleanup {
 
     // ---- Tools -------------------------------------------------------------------------------------------
 
-    /// Looks for every tool (`refreshTools`).
+    /// Looks for every tool.
     pub fn refresh_tools(&mut self, cx: &mut Context<Self>) {
         if self.tools_loading {
             return;
@@ -1345,7 +1340,7 @@ impl Cleanup {
         .detach();
     }
 
-    /// Installs a tool, showing how far it has got (`installTool`). Once it is there, what waited for it looks.
+    /// Installs a tool, showing how far it has got. Once it is there, what waited for it looks.
     pub fn install_tool(&mut self, id: &str, cx: &mut Context<Self>) {
         if self.installing.contains_key(id) {
             return;
@@ -1401,7 +1396,7 @@ impl Cleanup {
         .detach();
     }
 
-    /// Stops the install of `id` (`cancelInstall`).
+    /// Stops the install of `id`.
     pub fn cancel_install(&self, id: &str) {
         (self.source.cancel_install)(id.to_string());
     }
@@ -1412,12 +1407,11 @@ impl Cleanup {
 /// The notification that offers Undo for extensions given.
 struct GaveExtensionsToast;
 
-/// How long the Undo offer stays, as the web app's toasts.
+/// How long the Undo offer stays.
 const UNDO_FOR: Duration = Duration::from_secs(8);
 
-/// Keeps how to put the names back, for Ctrl+Z (`rememberUndo(`extensions of ${what}`, ...)`): the explorer's
-/// step holds the pairs of core's `undo_ops` and runs them through the all-or-nothing renamer. `None` when
-/// nothing was renamed (no way back) or there is no explorer.
+/// Keeps how to put the names back, for Ctrl+Z: the explorer's step holds the pairs of core's `undo_ops` and runs them
+/// through the all-or-nothing renamer. `None` when nothing was renamed (no way back) or there is no explorer.
 fn remember_extensions(renamed: usize, undo_ops: &[RenamePair], cx: &mut App) -> Option<UndoId> {
     if undo_ops.is_empty() {
         return None;
@@ -1654,7 +1648,7 @@ pub struct CleanupDialog {
 impl CleanupDialog {
     /// The dialog over `model`.
     pub fn new(model: Entity<Cleanup>, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        // F5 is the Refresh button's key, as in the web app's dialogs.
+        // F5 is the Refresh button's key.
         super::refresh_on_f5(cx, |this, window, cx| {
             {
                 this.park_focus(window, cx);
@@ -1736,7 +1730,7 @@ impl CleanupDialog {
         self.cursor
     }
 
-    /// What the notifications say (the page's toasts).
+    /// What the notifications say.
     fn say(&mut self, event: &CleanupEvent, window: &mut Window, cx: &mut Context<Self>) {
         match event {
             CleanupEvent::RecycleFailed { folders, reason } => window.push_notification(
@@ -1780,7 +1774,7 @@ impl CleanupDialog {
         }
     }
 
-    /// Shows the item at line `ix` in its folder, closing the dialog first (`revealInApp`).
+    /// Shows the item at line `ix` in its folder, closing the dialog first.
     fn reveal(&mut self, ix: usize, window: &mut Window, cx: &mut Context<Self>) {
         let path = {
             let model = self.model.read(cx);
@@ -1900,7 +1894,7 @@ impl CleanupDialog {
 
     // ---- Drawing the parts -----------------------------------------------------------------------------
 
-    /// The path, the badge for what was found, and Refresh (the page's `ModalHeader` minus its title).
+    /// The path, the badge for what was found, and Refresh.
     fn header(&self, snap: &Snap, t: &theme::Tokens, mono: &SharedString, cx: &mut Context<Self>) -> Div {
         let badge = match &snap.outcome {
             Some(Outcome::Ready(ready))
@@ -2038,7 +2032,7 @@ impl CleanupDialog {
         nav
     }
 
-    /// One of the page's `select` boxes: its label, then the drop-down.
+    /// A choice: its label, then the drop-down.
     fn select_row(
         id: &'static str,
         label: SharedString,
@@ -2182,8 +2176,7 @@ impl CleanupDialog {
             .text_size(theme::size::SM)
     }
 
-    /// The card that says a kind needs a tool and installs it with one click, with its progress and Stop
-    /// (`ToolNeeded`).
+    /// The card that says a kind needs a tool and installs it with one click, with its progress and Stop.
     fn tool_card(
         &self,
         n: usize,
@@ -2838,7 +2831,7 @@ impl Render for CleanupDialog {
 // ---- Opening it ------------------------------------------------------------------------------------------
 
 /// Opens Clean up for the folder `root` on the kind picked last: what can go to free space below it
-/// (`openCleanup`, for `MenuEvent::Cleanup`). Nothing opens for no folder.
+/// (for `MenuEvent::Cleanup`). Nothing opens for no folder.
 pub fn open(window: &mut Window, cx: &mut App, root: &str) {
     open_kind(window, cx, root, None);
 }
@@ -3830,7 +3823,7 @@ mod tests {
             ]
         );
         settle(&mut visual, |cx| has(cx, "Every file here has the right extension"));
-        // Ctrl+Z has it too, under the page's label.
+        // Ctrl+Z has it too.
         let explorer = visual.update(|_, cx| explorer::explorer(cx));
         assert_eq!(
             explorer.read_with(&visual, |e, _| e.next_undo().map(|(_, label)| label.to_string())),

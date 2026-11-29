@@ -1,15 +1,13 @@
-//! Ported from src/lib/format.ts.
-//!
 //! Sizes, dates, times and durations as people read them, in their own locale.
 //!
-//! Dates and times come from Windows' own formatting (GetDateFormatEx and GetTimeFormatEx) for the user's
-//! locale, which is what Intl gave the WebView. Whole numbers are grouped here, with the separator and the
-//! grouping Windows gives the locale: they are drawn for every row of every frame, and asking Windows each time
-//! cost eight calls into it. The public functions use the user's locale. The `_in` functions take a locale name
-//! such as "en-US" (or `None` for the user's locale), so the tests do not depend on this PC's settings.
+//! Dates and times come from Windows' own formatting (GetDateFormatEx and GetTimeFormatEx) for the user's locale. Whole
+//! numbers are grouped here, with the separator and the grouping Windows gives the locale: they are drawn for every row
+//! of every frame, and asking Windows each time cost eight calls into it. The public functions use the user's locale.
+//! The `_in` functions take a locale name such as "en-US" (or `None` for the user's locale), so the tests do not depend
+//! on this PC's settings.
 //!
-//! Dates are local time, as in the TypeScript: "Today" and "Yesterday" are judged against the local midnight.
-//! Those two words go through the i18n catalog for the given `Language`, and so do [`plural`]'s counts.
+//! Dates are local time: "Today" and "Yesterday" are judged against the local midnight. Those two words go through the
+//! i18n catalog for the given `Language`, and so do [`plural`]'s counts.
 
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -30,25 +28,24 @@ use windows::core::PCWSTR;
 const UNITS: [&str; 6] = ["B", "KB", "MB", "GB", "TB", "PB"];
 const DAY: i64 = 86_400_000;
 const MINUTE: i64 = 60_000;
-/// How many formatted dates the caches hold before they start over, as the TypeScript did.
+/// How many formatted dates the caches hold before they start over.
 const MAX_CACHE_SIZE: usize = 4096;
 
 /// 1536 becomes "1.5 KB", and 12345678 becomes "12 MB". Plain bytes stay whole: "512 B".
-// NOTE(port): the TypeScript comment says 12345678 gives "11.8 MB", but its code rounds any value of 10 or more
-// to a whole number, so the code (and this port) gives "12 MB". The comment is the wrong part.
+// A value of 10 or more in its unit is rounded to a whole number: 12345678 gives "12 MB", not "11.8 MB".
 pub fn format_size(bytes: u64) -> String {
     format_size_in(bytes, None)
 }
 
-// The cells of every visible row and tile ask for this on every frame, so it costs one allocation (the text) and
-// no call into Windows: the TypeScript's toFixed and Math.round are worked out on integers, and the digits are
-// grouped from the locale's style, read once.
+// The cells of every visible row and tile ask for this on every frame, so it costs one allocation (the text) and no
+// call into Windows: the rounding (JavaScript's `toFixed` and `Math.round`) is worked out on integers, and the digits
+// are grouped from the locale's style, read once.
 fn format_size_in(bytes: u64, locale: Option<&str>) -> String {
     if bytes < 1024 {
         return format!("{bytes} B");
     }
-    // The size as the TypeScript held it, a float (whole, and exact below 2^53). Its value in a unit is that over
-    // a power of two, which a float divides exactly, so integers give the same answers without rounding errors.
+    // The size as a float would hold it (whole, and exact below 2^53). Its value in a unit is that over a power of two,
+    // which a float divides exactly, so integers give the same answers without rounding errors.
     let whole = bytes as f64 as u128;
     let mut unit = 1;
     while unit < UNITS.len() - 1 && whole >> (10 * (unit + 1)) != 0 {
@@ -138,9 +135,9 @@ pub fn format_duration(ms: f64) -> String {
 
 /// "Today 9:31 PM", "Yesterday 8:02 AM", otherwise "Oct 3, 2026 4:15 PM".
 ///
-/// `ms` is Unix milliseconds, and 0 means no date at all, which gives an empty string. `now` is the time to
-/// judge "today" against; `None` means the clock, and then the labels are cached as the TypeScript cached them
-/// (per language, since "Today" is a word). `language` is the interface language for "Today" and "Yesterday".
+/// `ms` is Unix milliseconds, and 0 means no date at all, which gives an empty string. `now` is the time to judge
+/// "today" against; `None` means the clock, and then the labels are cached (per language, since "Today" is a word).
+/// `language` is the interface language for "Today" and "Yesterday".
 pub fn format_date(ms: i64, now: Option<i64>, language: Language) -> String {
     format_date_in(ms, now, None, language)
 }
@@ -227,7 +224,7 @@ fn format_full_date_in(ms: i64, locale: Option<&str>) -> String {
     })
 }
 
-/// The day's start and the labels built for it, as the TypeScript kept them in module variables.
+/// The day's start and the labels built for it.
 /// Uses 2-generation rotation (`*_cur` / `*_prev`) so overflow evicts the older half smoothly instead of
 /// dropping all 4,096 cached entries at once, and caches user-locale day + minute-of-day parts separately.
 #[derive(Default)]
@@ -323,8 +320,7 @@ fn format_full(ms: i64, locale: Option<&str>) -> String {
     let Some(date) = local_datetime(ms) else {
         return String::new();
     };
-    // NOTE(port): Intl's full style joins date and time with a locale word ("at" in en-US). Windows has no such
-    // word, so they are joined with a space.
+    // Windows has no locale word to join a date and a time with ("at" in en-US), so they are joined with a space.
     format!(
         "{} {}",
         format_long_date(&date, locale),
@@ -694,7 +690,7 @@ fn format_time(date: &DateTime<Local>, locale: Option<&str>, flags: TIME_FORMAT_
 mod tests {
     use super::*;
 
-    /// Local noon on 14 October 2026, as Unix milliseconds. The TypeScript test used the same local time.
+    /// Local noon on 14 October 2026, as Unix milliseconds.
     fn noon_oct_14_2026() -> i64 {
         Local
             .with_ymd_and_hms(2026, 10, 14, 12, 0, 0)

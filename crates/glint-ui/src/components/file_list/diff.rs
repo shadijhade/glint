@@ -1,6 +1,6 @@
-//! What a row draws for compare panes: the small word after the name ("Only here", "Newer", "Different",
-//! "Older") and the dimming of the items that are the same (`DIFF_BADGE` in FileList.tsx; the grid's tiles use the
-//! same words and colors, in a corner of the thumbnail).
+//! What a row draws for compare panes: the small word after the name ("Only here", "Newer", "Different", "Older") and
+//! the dimming of the items that are the same (the grid's tiles use the same words and colors, in a corner of the
+//! thumbnail).
 
 use crate::components::git::Tone;
 use crate::kit::prelude::*;
@@ -21,7 +21,7 @@ pub struct DiffBadge {
     pub tone: Option<Tone>,
 }
 
-/// The badge of a status; the same items have none (`DIFF_BADGE` has no entry for "same").
+/// The badge of a status; the same items have none.
 pub fn diff_badge(status: DiffStatus) -> Option<DiffBadge> {
     let (label, title, tone) = match status {
         DiffStatus::Unique => (

@@ -18,9 +18,9 @@ use std::path::Path;
 /// Left in a folder once it has been filled, so the copy happens once however the folder came to be.
 const DONE: &str = ".filled-from-shared";
 
-/// What in the local folder isn't carried across: the old app's web view (its settings are in `state.json`
-/// already), downloaded updates, and the content index (made again when asked for, and not to be copied while a
-/// setup copy may be writing it).
+/// What in the local folder isn't carried across: the web view's folder that versions before 0.10 left (their settings
+/// are in `state.json` already), downloaded updates, and the content index (made again when asked for, and not to be
+/// copied while a setup copy may be writing it).
 const NOT_COPIED: &[&str] = &["EBWebView", "updates", "content"];
 
 /// A folder bigger than this isn't copied: what is that big here is a cache or a tool that downloads again.

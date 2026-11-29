@@ -1,6 +1,5 @@
-//! What the file operations keep in the [`Explorer`](super::Explorer): the items cut to the clipboard, Undo's
-//! steps, the slow work that is running, the copy queue's jobs as last seen and the New menu's kinds.
-//! (The TypeScript kept these in module variables and in the store's `cut`.)
+//! What the file operations keep in the [`Explorer`](super::Explorer): the items cut to the clipboard, Undo's steps,
+//! the slow work that is running, the copy queue's jobs as last seen and the New menu's kinds.
 
 use super::ops_types::*;
 use gpui_kit::Task;
@@ -8,7 +7,7 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use std::time::Instant;
 
-/// Undo remembers this many steps (`rememberUndo` kept 50).
+/// Undo remembers this many steps.
 pub(super) const UNDO_MOST: usize = 50;
 
 /// One step Ctrl+Z can take back.

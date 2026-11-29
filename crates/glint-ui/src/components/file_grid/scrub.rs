@@ -1,6 +1,5 @@
-//! Scrubbing a video over its tile (`<VideoScrub>` of FileGrid.tsx's `renderTile`): one [`player::Scrub`] over the
-//! video tile the pointer is on. The overlay is made when the pointer arrives and dropped when it leaves, so a
-//! grid of thousands of videos holds at most one (the TypeScript mounted one per video tile).
+//! Scrubbing a video over its tile: one [`player::Scrub`] over the video tile the pointer is on. The overlay is made
+//! when the pointer arrives and dropped when it leaves, so a grid of thousands of videos holds at most one.
 //!
 //! The grid owns a [`ScrubSlot`]; its tile hover handler calls [`ScrubSlot::enter`] and [`ScrubSlot::leave`], and
 //! the tile draws [`ScrubSlot::over`] inside its thumbnail square. The `Scrub` reads its own frames (as the pointer
@@ -14,7 +13,7 @@ use glint_model::file_types::is_video_entry;
 use gpui_kit::Subscription;
 
 /// Whether a tile gets a scrub overlay: a video that is on the disk and readable, not one in an archive or an
-/// export (`isVideoEntry && !isLocked && !isArchived`).
+/// export.
 pub(super) fn scrubbable(entry: &FileEntry) -> bool {
     is_video_entry(entry) && !is_locked(entry) && !is_archived(entry)
 }

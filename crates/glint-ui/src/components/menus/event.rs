@@ -1,12 +1,11 @@
 //! What the menus tell the window when an item is chosen whose work belongs to another part of the app.
 //!
-//! Each variant names what was chosen and for which paths, and says which TypeScript function the part that
-//! handles it calls. The host ([`MenuHost`](super::MenuHost)) emits them; the workspace subscribes and hands
-//! each to its part. Everything that is a file
-//! operation the workspace already has (Copy, Cut, Paste, Delete, Rename, Undo, Properties, Copy path) is a
-//! dispatched action instead, and navigation is done by the menus themselves.
+//! Each variant names what was chosen and for which paths. The host ([`MenuHost`](super::MenuHost)) emits them; the
+//! workspace subscribes and hands each to its part. Everything that is a file operation the workspace already has
+//! (Copy, Cut, Paste, Delete, Rename, Undo, Properties, Copy path) is a dispatched action instead, and navigation is
+//! done by the menus themselves.
 
-/// How `Compress to` packs (`compressEntries`' second argument).
+/// How `Compress to` packs.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CompressFormat {
     /// A .zip file.
@@ -17,7 +16,7 @@ pub enum CompressFormat {
     TarZst,
 }
 
-/// Which of the media studio's tools was chosen (`openMedia`'s mode).
+/// Which of the media studio's tools was chosen.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MediaTool {
     /// "Convert or shrink…": MP4, HEVC, AV1, to fit a size.
@@ -32,7 +31,7 @@ pub enum MediaTool {
     Volume,
 }
 
-/// Which of the PDF tools was chosen (`openPdfTools`' mode).
+/// Which of the PDF tools was chosen.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PdfTool {
     Merge,
@@ -46,7 +45,7 @@ pub enum PdfTool {
     Stamp,
 }
 
-/// Which way a cloud file is kept (`setCloudPin`'s state).
+/// Which way a cloud file is kept.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CloudPin {
     /// Always keep on this device.
@@ -68,15 +67,15 @@ pub enum MenuEvent {
     Closed,
 
     // ---- The Recycle Bin ----
-    /// "Restore" (`restoreRecycled`): these entries go back where they were deleted from.
+    /// "Restore": these entries go back where they were deleted from.
     Restore { paths: Vec<String> },
-    /// "Empty the Recycle Bin" (`emptyRecycleBin`); the window confirms.
+    /// "Empty the Recycle Bin"; the window confirms.
     EmptyRecycleBin,
 
     // ---- Opening and showing ----
     /// "Paste into folder" / "Paste" on a folder that isn't the one shown (`paste(folder)`).
     PasteInto { folder: String },
-    /// "Paste with the copy queue" (`pasteQueued(folder)`).
+    /// "Paste with the copy queue".
     PasteQueued { folder: String },
     /// "Add to basket" (Ctrl+Shift+B): these items join what the basket holds.
     BasketAdd { paths: Vec<String> },
@@ -94,13 +93,13 @@ pub enum MenuEvent {
     BasketRemove { path: String },
     /// "Paste as link": what is on the clipboard linked into the folder (junction, hardlink or shortcut).
     PasteAsLink { folder: String },
-    /// "Extract here" (`extractHere`).
+    /// "Extract here".
     ExtractHere { path: String },
-    /// "Mount" a disk image (`mountImage`).
+    /// "Mount" a disk image.
     Mount { path: String },
-    /// "Open with its app" on an archive (`openFile`, or `openArchivedWith` when it is inside another archive).
+    /// "Open with its app" on an archive, also when it is inside another archive.
     OpenWithItsApp { path: String, extract_first: bool },
-    /// "Open with <editor>" (`openPath(path, editorPath)`); `extract_first` for a file in an archive or on a remote.
+    /// "Open with <editor>"; `extract_first` for a file in an archive or on a remote.
     OpenWithEditor {
         path: String,
         editor: String,
@@ -108,17 +107,17 @@ pub enum MenuEvent {
     },
     /// "Open with…" on a file in an archive or on a remote: extract it, then show Windows' picker.
     OpenWithPicker { path: String },
-    /// "Run in Windows Sandbox" (`runInSandbox`).
+    /// "Run in Windows Sandbox".
     RunInSandbox { path: String },
-    /// "Previous versions…" of a file (`openVersions`), or "Previous versions of this folder".
+    /// "Previous versions…" of a file, or "Previous versions of this folder".
     PreviousVersions { path: String },
-    /// "Open in new window" (`openInNewWindow`).
+    /// "Open in new window".
     OpenInNewWindow { path: String },
-    /// "Open file location" (`revealInApp`): the folder the item is in, with it selected.
+    /// "Open file location": the folder the item is in, with it selected.
     OpenFileLocation { path: String },
-    /// "Remove from Recent" (`forgetRecent`).
+    /// "Remove from Recent".
     ForgetRecent { paths: Vec<String> },
-    /// "Show in File Explorer" (`revealItemInDir`).
+    /// "Show in File Explorer".
     RevealInFileExplorer { paths: Vec<String> },
     /// "Show the archive in File Explorer": the archive file on disk.
     RevealArchive { archive: String },
@@ -126,19 +125,19 @@ pub enum MenuEvent {
     SearchText { folder: String },
 
     // ---- The other pane, comparing ----
-    /// "Copy to the other pane" / "Move to the other pane" (`copyToOtherPane`).
+    /// "Copy to the other pane" / "Move to the other pane".
     CopyToOtherPane { paths: Vec<String>, moving: bool },
-    /// "Compare…" two files (`compareFiles`): left then right as the panes have them.
+    /// "Compare…" two files: left then right as the panes have them.
     Compare { left: String, right: String },
 
     // ---- Tags ----
-    /// A color tag toggled (`setTags(paths, add, remove)`).
+    /// A color tag toggled.
     SetTags {
         paths: Vec<String>,
         add: Vec<String>,
         remove: Vec<String>,
     },
-    /// "Edit tags…" (`useTagsEdit.setState({ paths })`).
+    /// "Edit tags…".
     EditTags { paths: Vec<String> },
     /// One of the labels' dots pressed, or none.
     SetLabel { paths: Vec<String>, label: Option<String> },
@@ -156,101 +155,101 @@ pub enum MenuEvent {
     ExportMarks { folder: String },
 
     // ---- Making and changing files ----
-    /// "Folder sizes" (`calcSizes`).
+    /// "Folder sizes".
     FolderSizes,
-    /// "New > Text document" (`newItem(false)`).
+    /// "New > Text document".
     NewTextDocument,
-    /// "New > <kind>" (`newOfKind`): the kind's extension with its dot.
+    /// "New > <kind>": the kind's extension with its dot.
     NewOfKind { ext: String },
-    /// "Rename items in this folder…": batch rename with every row of the folder (`openBatchRename(rows, rows)`).
+    /// "Rename items in this folder…": batch rename with every row of the folder.
     BatchRenameFolder,
-    /// "Compress to" a format (`compressEntries`, after `secretsCheckFirst`).
+    /// "Compress to" a format.
     Compress { paths: Vec<String>, format: CompressFormat },
-    /// "Compress to > In place…" (`openCompressInPlace`).
+    /// "Compress to > In place…".
     CompressInPlace { paths: Vec<String> },
-    /// "Compress to > With a password…" (`useCompressAsk`, after `secretsCheckFirst`).
+    /// "Compress to > With a password…".
     CompressWithPassword { paths: Vec<String> },
-    /// "Make smaller…" (`openShrink`).
+    /// "Make smaller…".
     MakeSmaller { paths: Vec<String> },
-    /// "Back up…" a folder (`openBackup`).
+    /// "Back up…" a folder.
     BackUp { folder: String },
-    /// "Convert picture…" (`convertPictures`).
+    /// "Convert picture…".
     ConvertPictures { paths: Vec<String> },
-    /// One of the media studio's tools (`openMedia`).
+    /// One of the media studio's tools.
     Media { paths: Vec<String>, tool: MediaTool },
-    /// "Edit song details…" (`openSongs`).
+    /// "Edit song details…".
     EditSongs { paths: Vec<String> },
-    /// "Convert document…" (`openDocConvert`).
+    /// "Convert document…".
     ConvertDocument { paths: Vec<String> },
-    /// "Query N files together…" (`queryTogether`).
+    /// "Query N files together…".
     QueryTogether { paths: Vec<String> },
-    /// "Convert data…" (`convertData`).
+    /// "Convert data…".
     ConvertData { paths: Vec<String> },
-    /// A PDF tool (`openPdfTools`).
+    /// A PDF tool.
     PdfTools { paths: Vec<String>, tool: PdfTool },
-    /// "Set as desktop background" (`setWallpaper`).
+    /// "Set as desktop background".
     SetWallpaper { path: String },
-    /// "Rotate right" / "Rotate left" (`rotatePictures`).
+    /// "Rotate right" / "Rotate left".
     Rotate { paths: Vec<String>, clockwise: bool },
     /// "Find similar colors": opens the OKLab Color Wheel anchored on this picture's dominant color.
     MatchColor { path: String },
     /// Opens or closes the OKLab Color Wheel filter bar in the active tab.
     ToggleColorWheel,
-    /// "Always keep on this device" / "Free up space" (`cloudPin`).
+    /// "Always keep on this device" / "Free up space".
     CloudPin { paths: Vec<String>, state: CloudPin },
 
     // ---- Inspecting ----
-    /// "File X-Ray" (`inspectXRay`).
+    /// "File X-Ray".
     XRay { path: String },
     /// "Check files in this folder": every file the checksum file at `path` lists, checked in the background.
     CheckSums { path: String },
-    /// "Recent changes" in a folder (`inspectTimeline`).
+    /// "Recent changes" in a folder.
     Timeline { folder: String },
     /// "Time Machine scrubber" in a folder (shadow copies, Git commits, backups, journal).
     OpenTimeMachine { folder: String },
-    /// "Moved and deleted here" (`openHistory`).
+    /// "Moved and deleted here".
     History { folder: String },
-    /// "What's locking this?" (`inspectLocks`).
+    /// "What's locking this?".
     Locks { paths: Vec<String> },
-    /// "Scan with Microsoft Defender" (`scanWithDefender`).
+    /// "Scan with Microsoft Defender".
     Defender { paths: Vec<String> },
 
     // ---- Cleaning up and sharing ----
-    /// "Find duplicate files" (`inspectDuplicates`).
+    /// "Find duplicate files".
     Duplicates { folder: String },
-    /// "Clean up…" (`openCleanup`).
+    /// "Clean up…".
     Cleanup { folder: String },
-    /// "A rule for this folder…" (`openRules`).
+    /// "A rule for this folder…".
     Rule { folder: String },
-    /// "Remove personal info…" (`openMetadata(…, "scrub")`).
+    /// "Remove personal info…".
     RemovePersonalInfo { paths: Vec<String> },
-    /// "Change when it was taken…" (`openMetadata(…, "date")`).
+    /// "Change when it was taken…".
     ChangeDateTaken { paths: Vec<String> },
-    /// "Share…": the Share dialog, with these files to send to a device nearby or through Windows (`openNearby`).
+    /// "Share…": the Share dialog, with these files to send to a device nearby or through Windows.
     Share { paths: Vec<String> },
     /// "Copy permalink": copies an unbreakable `glint://` NTFS/ReFS file-ID URI for `path`.
     CopyPermalink { path: String },
 
     // ---- Scripts ----
-    /// A script of the Scripts folder, run on these paths in `cwd` (`runScript`): the script's file.
+    /// A script of the Scripts folder, run on these paths in `cwd`: the script's file.
     RunScript {
         script: String,
         cwd: String,
         paths: Vec<String>,
     },
-    /// A script whose tool isn't installed: install it (`installTool`): the tool's id.
+    /// A script whose tool isn't installed: install it: the tool's id.
     InstallTool { tool: String },
-    /// "Open the Scripts folder" (`openScriptsFolder`).
+    /// "Open the Scripts folder".
     OpenScriptsFolder,
 
     // ---- Connections ----
-    /// "Edit the connection…" (`editRemote`).
+    /// "Edit the connection…".
     EditConnection { id: String },
-    /// "Remove the connection…" (`removeRemote`).
+    /// "Remove the connection…".
     RemoveConnection { id: String },
-    /// "Show in File Explorer, on demand" (`showOnDemand`).
+    /// "Show in File Explorer, on demand".
     ShowOnDemand { id: String, name: String },
-    /// "Stop showing in File Explorer" (`hideOnDemand`).
+    /// "Stop showing in File Explorer".
     HideOnDemand { id: String },
     /// Mounts an archive, search, commit, or backup snapshot as a live CfAPI portal folder.
     PinPortal {

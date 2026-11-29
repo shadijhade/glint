@@ -1,13 +1,9 @@
-//! The plain types of the menu actions part: what the menus' remaining events ask of glint-core and answer, the
-//! folder sizes the list shows, and what the part tells the person. Ported from `SizeRun` in
-//! src/lib/explorer.ts, `FolderSizes`, `CloudPin` and `OnDemand` in src/lib/fs.ts and src/lib/ondemand.ts, and
-//! from the toasts of `runInSandbox`, `rotatePictures`, `cloudPin`, `setWallpaper`, `forgetRecent`,
-//! `runScript`, `openScriptsFolder`, `showOnDemand` and `hideOnDemand`.
+//! The plain types of the menu actions part: what the menus' remaining events ask of glint-core and answer, the folder
+//! sizes the list shows, and what the part tells the person.
 //!
-//! Nothing here touches GPUI or the disk. The wording each notice has is given in its doc, exactly as the
-//! TypeScript toasts had it (English, `{x}` marking what goes in): the workspace says it with `t!`. A name is the
-//! last part of a path (`base_name`, which keeps the whole path for a drive); `“…”` are the curly quotes the
-//! toasts used. `{what}` for several items is `plural(count, "item")` ("3 items").
+//! Nothing here touches GPUI or the disk. The wording each notice has is given in its doc (English, `{x}` marking what
+//! goes in): the workspace says it with `t!`. A name is the last part of a path (`base_name`, which keeps the whole
+//! path for a drive); `“…”` are curly quotes. `{what}` for several items is `plural(count, "item")` ("3 items").
 //!
 //! These are not variants of [`OpNotice`](super::OpNotice), [`Notice`](super::Notice) or
 //! [`ArchiveNotice`](super::ArchiveNotice) so that the exhaustive matches over those in notices.rs and
@@ -23,7 +19,7 @@ pub use glint_core::scripts::Script;
 
 // ---- Asking glint-core -------------------------------------------------------------------------------------
 
-/// Which way cloud files are kept (`CloudPin` in fs.ts).
+/// Which way cloud files are kept.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PinState {
     /// Always keep on this device.
@@ -52,7 +48,7 @@ pub struct OnDemand {
     pub folder: String,
 }
 
-/// What measuring a folder came to (`FolderSizes` in fs.ts).
+/// What measuring a folder came to.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Measured {
     /// Everything in the folder, files included, in bytes.
@@ -125,8 +121,8 @@ impl SizeRun {
 ///
 /// - The status bar's line (shown from the xl width, and in the tooltip as ` The {line}.`):
 ///   `{engine} sized {format_size(total)} in {format_duration(elapsed)}`, e.g. "index sized 1.2 GB in 3 ms".
-/// - The popover's stage (`telemetryStages`): label `Folder sizes ({engine})`, `ms` = `elapsed`, detail
-///   `format_size(total)`; it is shown only when measured (`!running`).
+/// - The popover's stage: label `Folder sizes ({engine})`, `ms` = `elapsed`, detail `format_size(total)`; it is shown
+///   only when measured (`!running`).
 ///
 /// The engine word is never translated.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -138,8 +134,8 @@ pub struct SizedLine<'a> {
 
 // ---- Things the workspace is asked to do --------------------------------------------------------------------
 
-/// A run in the terminal pane: what a shell is typed to run a script. The terminal makes the line for the shell
-/// of its tab with [`TerminalJob::line`], the way `runInTerminal(cwd, (shell) => runLine(shell, …), title)` did.
+/// A run in the terminal pane: what a shell is typed to run a script. The terminal makes the line for the shell of its
+/// tab with [`TerminalJob::line`].
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TerminalJob {
     /// The folder the terminal tab starts in.
@@ -168,10 +164,10 @@ pub enum Request {
     /// Open a window of its own on this folder (`open_window`), as Ctrl+N and "Open in new window" do. The
     /// path is always a folder (a file or This PC's gets the home folder).
     NewWindow { path: String },
-    /// Run a script in a new terminal tab (`runInTerminal`).
+    /// Run a script in a new terminal tab.
     Terminal(TerminalJob),
-    /// The script needs a tool that isn't installed (`installTool(script.missing)`): the tool's id. Settings'
-    /// `Tools::install` shows its progress and says `{name} is installed` or `Couldn't install {name}`.
+    /// The script needs a tool that isn't installed: the tool's id. Settings' `Tools::install` shows its progress and
+    /// says `{name} is installed` or `Couldn't install {name}`.
     InstallTool { tool: String },
 }
 
@@ -189,7 +185,7 @@ pub enum ActionFailure {
     /// `Couldn't open File Explorer` (Show in File Explorer, Show the archive in File Explorer, and the
     /// notices' Open button).
     FileExplorer,
-    /// `Couldn't open Windows' optional features` (new wording: the TypeScript's button did not catch it).
+    /// `Couldn't open Windows' optional features`.
     OptionalFeatures,
     /// `Couldn't take it out of Recent`.
     Recent,
@@ -247,8 +243,8 @@ pub enum ActionNotice {
         length: usize,
         longest: usize,
     },
-    /// Error (new wording, the TypeScript always had the script in hand): `Couldn't find the script
-    /// “{name of the path}”`, description `It may have been moved or deleted.`
+    /// Error: `Couldn't find the script “{name of the path}”`, description `It may have been moved
+    /// or deleted.`
     ScriptGone { path: String },
 }
 

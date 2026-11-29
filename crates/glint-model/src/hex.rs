@@ -1,5 +1,3 @@
-//! Ported from src/lib/hex.ts.
-//!
 //! The hex view: bytes as hex and characters, offsets typed in.
 //!
 //! Offsets are `u64` byte positions. A file offset is never negative, and parse_offset returns one only when
@@ -64,8 +62,7 @@ pub fn hex(n: u64, width: usize) -> String {
 ///
 /// Spaces and underscores are ignored, so " 1_000 " is 1000. Returns None when the text is none of these, or
 /// when the number does not fit in a u64.
-// NOTE(port): the TypeScript parsed to a JS number, which loses precision above 2^53 and never fails on size.
-// Here a number above u64::MAX gives None, which the UI treats as "not an offset".
+// A number above u64::MAX gives None, which the UI treats as "not an offset".
 pub fn parse_offset(text: &str) -> Option<u64> {
     // JavaScript's \s and trim() both skip the same white space, so one filter covers the trim too.
     let value: String = text.chars().filter(|&c| !is_js_space(c) && c != '_').collect();

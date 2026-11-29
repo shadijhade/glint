@@ -298,7 +298,8 @@ impl Ledger {
         if !self.changed {
             return Ok(());
         }
-        // ponytail: a write by another process between this read and our write is lost; a lock file if it matters.
+        // Known limit: a write by another process between this read and our write is lost. A lock file would close the
+        // gap, if it matters.
         self.refresh();
         if let Some(path) = &self.path {
             let lines: Vec<Line> = self.lines.values().cloned().collect();

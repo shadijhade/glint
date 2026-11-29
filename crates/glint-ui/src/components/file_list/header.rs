@@ -1,6 +1,5 @@
-//! The list's header: a button per column that sorts by it, the edges that resize the columns, and the menu
-//! on a right-click (`Header`, `ColumnEdge` and `ResizeHandle` in FileList.tsx and ResizeHandle.tsx, the
-//! header's menu `onHeaderMenu` in Explorer.tsx).
+//! The list's header: a button per column that sorts by it, the edges that resize the columns, and the menu on a
+//! right-click.
 
 use super::{FileList, FileListEvent, Frame, Resize, TabView, Track, layout};
 use crate::components::menus::{Entry, MenuView, MenuViewEvent, Node, Run, Task, visible_items};
@@ -151,7 +150,7 @@ impl FileList {
     }
 
     /// The edge between a column and the one before it: dragged towards the start edge the column widens, a
-    /// double-click gives it its usual width back (`ColumnEdge`).
+    /// double-click gives it its usual width back.
     fn column_edge(
         &self,
         id: ColumnId,
@@ -244,8 +243,8 @@ impl FileList {
         cx.notify();
     }
 
-    /// A click on a header button (`onSort`): the first click sorts by it (the biggest, longest or newest
-    /// first where that is what is wanted), the next turns the order round.
+    /// A click on a header button: the first click sorts by it (the biggest, longest or newest first where that is what
+    /// is wanted), the next turns the order round.
     pub(super) fn sort_by(&mut self, key: SortKey, cx: &mut Context<Self>) {
         let pane = self.pane;
         let Some(current) = self.explorer.read(cx).pane_tab(pane).map(|tab| tab.sort) else {

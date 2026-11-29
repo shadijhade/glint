@@ -1,5 +1,4 @@
-//! More windows: "Open in new window" and a tab dragged out of its strip (port of src-tauri/src/more_windows.rs
-//! and the `SECONDARY_WINDOW` parts of src/lib/store.ts, src/lib/explorer.ts and src/App.tsx).
+//! More windows: "Open in new window" and a tab dragged out of its strip.
 //!
 //! **A second window is a second `Glint.exe` process.** The explorer is one global entity per process (the
 //! views look it up everywhere), so a window that has folders and tabs of its own is a process of its own, in
@@ -370,9 +369,9 @@ fn window_for(window: &Window, folder: &str, drop: Option<(i32, i32)>) -> Second
     }
 }
 
-/// Starts Glint.exe in secondary mode on `folder` (`openInNewWindow`): at screen point `drop` when a tab was
-/// dropped there, else centred. The process starts off the UI thread; `then` runs once it has started. A failure
-/// says so in `window` (the web app's "Couldn't open a new window" toast) and `then` doesn't run.
+/// Starts Glint.exe in secondary mode on `folder`: at screen point `drop` when a tab was dropped there, else centred.
+/// The process starts off the UI thread; `then` runs once it has started. A failure says so in `window` ("Couldn't open
+/// a new window") and `then` doesn't run.
 pub fn open_window(
     window: &mut Window,
     cx: &mut App,

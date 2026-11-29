@@ -1,10 +1,9 @@
 //! Glint's own drop target and drag-out on GPUI windows.
 //!
-//! Ported from src-tauri/src/dragdrop.rs (the IDropTarget) and glint-core's shell drag-out. It takes the
-//! place of GPUI's own target: `RevokeDragDrop` on the GPUI window, then `RegisterDragDrop`
-//! with ours. GPUI's own target only hands over paths and always copies; Glint's decides the effect itself
-//! (copy by default, Shift moves, Alt or Ctrl+Shift makes a shortcut, the Recycle Bin always moves), shows
-//! the words on the dragged picture ("Move to Documents") as File Explorer does, and tells the UI.
+//! It takes the place of GPUI's own target: `RevokeDragDrop` on the GPUI window, then `RegisterDragDrop` with ours.
+//! GPUI's own target only hands over paths and always copies; Glint's decides the effect itself (copy by default, Shift
+//! moves, Alt or Ctrl+Shift makes a shortcut, the Recycle Bin always moves), shows the words on the dragged picture
+//! ("Move to Documents") as File Explorer does, and tells the UI.
 //!
 //! **How the pieces talk.** OLE calls the target on the UI thread and expects an answer at once, so the
 //! target never waits for GPUI:
@@ -12,8 +11,8 @@
 //! - It sends typed [`DropEvent`]s (paths, the effect, the pointer in the window's *logical* pixels) down an
 //!   unbounded channel that a GPUI task reads ([`DropTarget::events`]).
 //! - The views decide what is under the pointer (a folder row, a tab, the address bar) and say so through
-//!   [`DropAnswers::set`] when they handle an `Enter` or `Over`. The target keeps the last [`Answer`] and
-//!   uses it for the next callback, so the effect lags the pointer by one step at most, as it did on the web.
+//!   [`DropAnswers::set`] when they handle an `Enter` or `Over`. The target keeps the last [`Answer`] and uses it for
+//!   the next callback, so the effect lags the pointer by one step at most.
 //!
 //! **Drag-out** is [`drag_out`]: it hands glint-core's `shell::start_drag` (the shell's data object, the drag
 //! picture, `SHDoDragDrop`) to the UI thread through `core_bridge::post_to_ui`, so its modal loop runs from

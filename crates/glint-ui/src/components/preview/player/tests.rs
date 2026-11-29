@@ -289,7 +289,7 @@ fn volume_mute_and_speed_have_their_controls(cx: &mut TestAppContext) {
     env.click("player-mute");
     assert!(env.read(|v| v.is_muted()));
     assert!(env.has("Unmute"));
-    // Raising the volume unmutes (the browser's slider did).
+    // Raising the volume unmutes.
     env.view.update(&mut env.visual, |v, cx| v.set_volume(0.3, cx));
     assert!(!env.read(|v| v.is_muted()));
     assert!(env.opening.was_sent(&Command::Muted(false)));

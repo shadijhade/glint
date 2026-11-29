@@ -1,9 +1,7 @@
 //! What a copy-queue job says about itself, in words: the pure half of the panel.
-//! Ported from src/lib/queue.ts (`finished`, `jobTitle`, `jobFrom`) and the helpers at the top of
-//! src/components/explorer/CopyQueue.tsx (`left`, `took`, `STATES`, the status line of `JobCard`).
 //!
-//! Everything here is a plain function of a [`JobView`], so the wording, the rounding and the taskbar's
-//! choice of state are tested without a window. Text goes through `t!` with the TypeScript's English.
+//! Everything here is a plain function of a [`JobView`], so the wording, the rounding and the taskbar's choice of state
+//! are tested without a window. Text goes through `t!`.
 
 use crate::platform::window_state::ProgressState;
 use crate::t;
@@ -93,7 +91,7 @@ pub fn status_line(job: &JobView) -> String {
             line = format!("{line} {}", t!("in {took}", took = took));
         }
         if job.verify {
-            // Compared as the TypeScript did, in signed numbers: more errors than files isn't "all checked".
+            // Compared in signed numbers: more errors than files isn't "all checked".
             let verified = i64::try_from(job.verified).unwrap_or(i64::MAX);
             let files_done = i64::try_from(job.files_done).unwrap_or(i64::MAX);
             let errors = i64::try_from(job.errors.len()).unwrap_or(i64::MAX);
@@ -129,7 +127,7 @@ pub fn status_line(job: &JobView) -> String {
     }
     if job.speed > 0.0 && job.state == "copying" {
         parts.push(t!("{speed}/s", speed = format_size(job.speed as u64)).to_string());
-        // NOTE(port): the TypeScript left a dangling " · " when no time was known yet; it is left out here.
+        // No " · " is left dangling when no time is known yet.
         let left = left(job);
         if !left.is_empty() {
             parts.push(left);
@@ -138,7 +136,7 @@ pub fn status_line(job: &JobView) -> String {
     parts.join(" · ")
 }
 
-/// A job in a few words: "Copying 3 items to “Backup”" (`jobTitle`).
+/// A job in a few words: "Copying 3 items to “Backup”".
 pub fn job_title(job: &JobView) -> String {
     let what = match job.sources.as_slice() {
         [only] => format!("“{}”", base_name(only)),
@@ -158,7 +156,7 @@ pub fn job_title(job: &JobView) -> String {
     t!("{verb} {what} to “{dest}”", verb = verb, what = what, dest = dest).to_string()
 }
 
-/// Where a job's items came from, for its tooltip (`jobFrom`): each folder once, in order.
+/// Where a job's items came from, for its tooltip: each folder once, in order.
 pub fn job_from(job: &JobView) -> String {
     let mut seen: Vec<String> = Vec::new();
     for source in &job.sources {
@@ -170,9 +168,9 @@ pub fn job_from(job: &JobView) -> String {
     seen.join(", ")
 }
 
-/// How the taskbar button's bar should look for these jobs, as `initQueue` in explorer.ts worked it out:
-/// no bar with nothing running, yellow when all running jobs are paused, green with a value when bytes are
-/// known, else a marquee. The numbers are the running jobs' bytes done and total.
+/// How the taskbar button's bar should look for these jobs: no bar with nothing running, yellow when all running jobs
+/// are paused, green with a value when bytes are known, else a marquee. The numbers are the running jobs' bytes done
+/// and total.
 pub fn taskbar(jobs: &[JobView]) -> (ProgressState, u64, u64) {
     let running: Vec<&JobView> = jobs.iter().filter(|j| !finished(j)).collect();
     let total: u64 = running.iter().map(|j| j.bytes).sum();
@@ -189,8 +187,8 @@ pub fn taskbar(jobs: &[JobView]) -> (ProgressState, u64, u64) {
     (state, done, total)
 }
 
-/// What changed about the taskbar bar: the same string means the same bar (the TypeScript's `key`, which
-/// kept it from being set again for every event: it moves in steps of half a percent).
+/// What changed about the taskbar bar: the same string means the same bar, which keeps it from being set again for
+/// every event (it moves in steps of half a percent).
 pub fn taskbar_key(state: ProgressState, done: u64, total: u64) -> String {
     let steps = (done as f64 / total.max(1) as f64 * 200.0).round() as u64;
     format!("{state:?} {steps}")

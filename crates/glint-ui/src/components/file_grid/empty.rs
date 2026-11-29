@@ -1,5 +1,5 @@
-//! What the grid says when a folder shows no tiles (the `empty` node Explorer.tsx builds for both views): a plain
-//! folder, the filter, the Recycle Bin, a search (running, failed, or finding nothing), the Gallery and Recent.
+//! What the grid says when a folder shows no tiles: a plain folder, the filter, the Recycle Bin, a search (running,
+//! failed, or finding nothing), the Gallery and Recent.
 //!
 //! The list words the same states in `file_list/states.rs`; its views are private to it, so these are the grid's own
 //! copies, worded and ordered the same.
@@ -25,7 +25,7 @@ type PickFolder = Arc<dyn Fn(String, isize) -> pickers::Fut<Result<Option<String
 struct Services {
     /// A folder the person picks (`None`: cancelled).
     pick_folder: PickFolder,
-    /// Whether Windows keeps recently opened items (`recentKept`). Blocks (the registry), so it runs off the UI thread.
+    /// Whether Windows keeps recently opened items. Blocks (the registry), so it runs off the UI thread.
     recent_kept: Arc<dyn Fn() -> bool + Send + Sync>,
 }
 
@@ -75,7 +75,7 @@ pub(super) enum Place {
     Recent,
 }
 
-/// A search's run, as far as the grid shows it (`find` in Explorer.tsx).
+/// A search's run, as far as the grid shows it.
 #[derive(Clone, Debug, PartialEq)]
 pub(super) struct Search {
     pub query: String,
@@ -167,8 +167,7 @@ impl Empty {
     }
 }
 
-/// The centred message (`Centered` in Explorer.tsx). `tab` is the grid's own tab: Search subfolders too searches it,
-/// not whichever pane is active.
+/// The centred message. `tab` is the grid's own tab: Search subfolders too searches it, not whichever pane is active.
 pub(super) fn view(empty: &Empty, tab: TabId, cx: &App) -> impl IntoElement {
     let t = theme::tokens(cx);
     // The list's own look (`file_list::calm`): one picture, one line, one action, centred.
@@ -443,7 +442,7 @@ pub(super) fn view(empty: &Empty, tab: TabId, cx: &App) -> impl IntoElement {
     }
 }
 
-/// A search again in `tab`, wider than Settings say if `wider` says so (`runFind(query, { scope, .. })`).
+/// A search again in `tab`, wider than Settings say if `wider` says so.
 fn search_again(tab: TabId, query: &str, wider: Wider, cx: &mut App) {
     // A search with no words is the flat view of the folder.
     let wider = Wider {
@@ -456,7 +455,7 @@ fn search_again(tab: TabId, query: &str, wider: Wider, cx: &mut App) {
 }
 
 /// "Add a folder" in the empty Gallery: a folder picked is added to Settings' gallery folders, and the Gallery is
-/// read again (`addGalleryFolder`).
+/// read again.
 fn add_gallery_folder(tab: TabId, window: &mut Window, cx: &mut App) {
     let owner = core_bridge::hwnd_of(window).map_or(0, |h| h.0 as isize);
     let picked = (services(cx).pick_folder)(t!("A folder for the gallery").to_string(), owner);

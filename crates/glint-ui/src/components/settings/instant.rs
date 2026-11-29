@@ -1,5 +1,4 @@
-//! Settings → Instant search: turning the NTFS index service on and off, and how it is doing (`InstantSearch`
-//! of SettingsView.tsx, and `enableIndex`, `disableIndex` and `refreshIndex` of explorer.ts).
+//! Settings → Instant search: turning the NTFS index service on and off, and how it is doing.
 //!
 //! The service runs elevated, so turning it on or off makes Windows ask for administrator approval; that
 //! prompt belongs to the main window (core takes it as the owner). A declined prompt answers "cancelled" and
@@ -29,7 +28,7 @@ pub struct InstantSearch {
 }
 
 impl InstantSearch {
-    /// Reads the service's state at once (`refreshIndex` on mount).
+    /// Reads the service's state at once.
     pub fn new(backend: Arc<dyn Backend>, store: bool, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let mut this = Self {
             backend,
@@ -80,7 +79,7 @@ impl InstantSearch {
         .detach();
     }
 
-    /// Turns instant search on, starts it, or updates its service (`enableIndex`).
+    /// Turns instant search on, starts it, or updates its service.
     pub fn turn_on(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.working {
             return;
@@ -133,7 +132,7 @@ impl InstantSearch {
         .detach();
     }
 
-    /// Stops and removes the service and its index files (`disableIndex`).
+    /// Stops and removes the service and its index files.
     pub fn turn_off(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.working {
             return;
@@ -166,8 +165,8 @@ impl InstantSearch {
     }
 }
 
-/// When to ask again (`refreshIndex`): every second while a drive is read or none is listed yet, every five
-/// seconds after an error on one, never otherwise; and only a running service is asked again.
+/// When to ask again: every second while a drive is read or none is listed yet, every five seconds after an error on
+/// one, never otherwise; and only a running service is asked again.
 fn next_poll(info: &IndexInfo) -> Option<Duration> {
     if info.state != IndexState::On {
         None
@@ -180,7 +179,7 @@ fn next_poll(info: &IndexInfo) -> Option<Duration> {
     }
 }
 
-/// One drive in a few words (`describeVolume`).
+/// One drive in a few words.
 pub fn describe_volume(v: &Volume) -> SharedString {
     match v.state.as_str() {
         "scanning" if v.progress_total != 0 => {

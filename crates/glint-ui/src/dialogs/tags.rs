@@ -1,13 +1,10 @@
 //! Tags for files and folders: the dots a row shows, and the "Edit tags…" dialog.
-//! Ported from src/components/explorer/TagsDialog.tsx and the parts of src/lib/tags.ts it uses.
 //!
-//! | TypeScript                        | Here                                                                  |
-//! |-----------------------------------|-----------------------------------------------------------------------|
-//! | `COLOR_TAGS`, `tagColor`          | [`COLOR_TAGS`], [`tag_color`]                                         |
-//! | `TagDots`                         | [`tag_dots`] (an element for the file list to put in a row)           |
-//! | `useTags().recent`                | [`Tags::recent`], kept for the session (see the note on [`Tags`])     |
-//! | `setTags(paths, add, remove)`     | [`set_tags`]: tags the items, words a failure, tells [`TagsChanged`]  |
-//! | `useTagsEdit` + `TagsDialog`      | [`open`] and [`TagsDialog`]                                           |
+//! - [`COLOR_TAGS`], [`tag_color`]: the color tags, and a tag's color.
+//! - [`tag_dots`]: an element for the file list to put in a row.
+//! - [`Tags::recent`]: the tags used lately (see the note on [`Tags`]).
+//! - [`set_tags`]: tags the items, words a failure, tells [`TagsChanged`].
+//! - [`open`] and [`TagsDialog`]: "Edit tags…".
 //!
 //! Where core is called: [`Backend`] has the calls (`tags_read`, `tags_set`, and for marks `marks_read`, `marks_set`)
 //! so tests inject a fake.
@@ -16,7 +13,7 @@
 //! `dialogs::tags::open(window, cx, paths)`. They emit `MenuEvent::SetTags { paths, add, remove }` for a color
 //! tag toggled: call `dialogs::tags::set_tags(window, cx, paths, add, remove)`. Whoever draws tag dots in the
 //! file list reads the tags itself (`glint_core::tags::tags_read`, a batch of the rows on screen) and
-//! subscribes to the [`TagsChanged`] event of [`hub`] to read the changed paths again (`forgetTags`).
+//! subscribes to the [`TagsChanged`] event of [`hub`] to read the changed paths again.
 
 use crate::explorer::{self, UndoAction, UndoId};
 use crate::kit::prelude::*;
@@ -28,8 +25,8 @@ use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
 
-/// The color tags, in the order the dialog offers them, with their colors (Tailwind's 500s, as the TypeScript
-/// had them). These are the colors of the tags themselves, the same in both themes, so they aren't tokens.
+/// The color tags, in the order the dialog offers them, with their colors (Tailwind's 500s). These are the colors of
+/// the tags themselves, the same in both themes, so they aren't tokens.
 pub const COLOR_TAGS: [(&str, u32); 7] = [
     ("Red", 0xef4444),
     ("Orange", 0xf97316),
@@ -50,7 +47,7 @@ const MOST_DOTS: usize = 5;
 /// The most tags the dialog offers as chips.
 const MOST_OFFERED: usize = 16;
 
-/// A tag's color: a color tag's own, any other's from its name (`tagColor`).
+/// A tag's color: a color tag's own, any other's from its name.
 pub fn tag_color(tag: &str) -> Hsla {
     let lower = tag.to_lowercase();
     if let Some((_, hex)) = COLOR_TAGS.iter().find(|(name, _)| name.to_lowercase() == lower) {
@@ -127,8 +124,8 @@ pub fn offered(recent: &[String], labels: &[glint_model::marks::Label]) -> Vec<S
 
 // ---- The dots a row shows -----------------------------------------------------------------------------
 
-/// A row's tags as small colored dots (`TagDots`): up to five, named for a screen reader and in a tooltip.
-/// `None` for no tags. `id` must be unique among the elements of the window (a row's index, say).
+/// A row's tags as small colored dots: up to five, named for a screen reader and in a tooltip. `None` for no tags. `id`
+/// must be unique among the elements of the window (a row's index, say).
 pub fn tag_dots(id: impl Into<ElementId>, tags: &[String], cx: &App) -> Option<impl IntoElement> {
     if tags.is_empty() {
         return None;
@@ -264,9 +261,9 @@ pub struct TagsChanged {
 /// The tags shared by the dialog, the menus and the file list: the call into core, the tags used lately and the
 /// event that says tags changed.
 ///
-/// The recent tags are kept in the saved state (`AppState.recent_tags`), so they outlive the session as the
-/// TypeScript's `localStorage` key `glint-recent-tags` did; at the first start after the old app they are its own
-/// (`persistence::init_at` takes them from `old_settings::imported`).
+/// The recent tags are kept in the saved state (`AppState.recent_tags`), so they outlive the session; at the first
+/// start after a version before 0.10 they are that version's (`persistence::init_at` takes them from
+/// `old_settings::imported`).
 pub struct Tags {
     backend: Arc<dyn Backend>,
     recent: Vec<String>,
@@ -330,8 +327,8 @@ pub fn hub(cx: &mut App) -> Entity<Tags> {
     cx.global::<SharedTags>().0.clone()
 }
 
-/// Adds `add` to and takes `remove` off the tags of `paths` (`setTags`): [`set_marks`] with a tags change, so a
-/// backend that knows marks gives it an Undo step too.
+/// Adds `add` to and takes `remove` off the tags of `paths`: [`set_marks`] with a tags change, so a backend that knows
+/// marks gives it an Undo step too.
 pub fn set_tags(window: &mut Window, cx: &mut App, paths: Vec<String>, add: Vec<String>, remove: Vec<String>) {
     set_marks(window, cx, paths, Change::Tags { add, remove });
 }
@@ -339,7 +336,7 @@ pub fn set_tags(window: &mut Window, cx: &mut App, paths: Vec<String>, add: Vec<
 /// The notification that offers Undo for a change of marks, keyed by its step.
 struct MarksToast;
 
-/// How long the Undo offer stays, as the web app's 8 s toast.
+/// How long the Undo offer stays: 8 s.
 const UNDO_FOR: std::time::Duration = std::time::Duration::from_secs(8);
 
 /// What a change of marks is called in "Undid the {label}" and in the notice that offers Undo, for `n` items.
@@ -1010,7 +1007,7 @@ pub fn title(paths: &[String]) -> SharedString {
     }
 }
 
-/// Opens "Edit tags…" for `paths` in `window` (`useTagsEdit.setState({ paths })`). Nothing opens for no paths.
+/// Opens "Edit tags…" for `paths` in `window`. Nothing opens for no paths.
 pub fn open(window: &mut Window, cx: &mut App, paths: Vec<String>) {
     if paths.is_empty() {
         return;

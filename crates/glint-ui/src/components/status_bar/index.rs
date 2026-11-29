@@ -1,6 +1,4 @@
-//! Instant search's state for the status bar: whether its service runs, which drives it is reading, and turning it
-//! on. Ported from the index parts of src/lib/explorer.ts (`refreshIndex`, `indexed`, `enableIndex`, `turnOnIndex`)
-//! and the `IndexInfo` of src/lib/fs.ts.
+//! Instant search's state for the status bar: whether its service runs, which drives it is reading, and turning it on.
 //!
 //! The explorer doesn't hold the index (it isn't a folder), so this model does: it asks glint-core in the background,
 //! asks again every second while a drive is being read (every five seconds on an error), and keeps the last answer
@@ -14,13 +12,13 @@ use std::pin::Pin;
 use std::sync::Arc;
 use std::time::Duration;
 
-/// How long to wait before asking again while a drive is being read (the TypeScript's one second).
+/// How long to wait before asking again while a drive is being read.
 const SCANNING_POLL: Duration = Duration::from_secs(1);
-/// How long to wait before asking again after an error on a drive (the TypeScript's five seconds).
+/// How long to wait before asking again after an error on a drive.
 const ERROR_POLL: Duration = Duration::from_secs(5);
 
-/// Where the service stands (`IndexInfo.state` in fs.ts). Anything the status bar doesn't offer a remedy for is
-/// `Other`: the bar only says whether it can be turned on.
+/// Where the service stands. Anything the status bar doesn't offer a remedy for is `Other`: the bar only says whether
+/// it can be turned on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum State {
     /// Running, and answering.
@@ -66,7 +64,7 @@ pub struct Volume {
 }
 
 impl Volume {
-    /// How far the scan is, in whole percent (`Math.floor(100 * progress / progressTotal)`), when the total is known.
+    /// How far the scan is, in whole percent, when the total is known.
     pub fn percent(&self) -> Option<u64> {
         if self.progress_total == 0 {
             return None;
@@ -88,18 +86,18 @@ pub struct Index {
 }
 
 impl Index {
-    /// Whether the status bar offers to turn instant search on (`turnOn` in StatusBar.tsx): it isn't running.
+    /// Whether the status bar offers to turn instant search on: it isn't running.
     pub fn can_turn_on(&self) -> bool {
         matches!(self.state, State::Off | State::Stopped)
     }
 
-    /// The first drive being read, if one is (`scanning` in StatusBar.tsx).
+    /// The first drive being read, if one is.
     pub fn scanning(&self) -> Option<&Volume> {
         self.volumes.iter().find(|v| v.scanning)
     }
 
-    /// When to ask again (`refreshIndex`): every second while a drive is read or none is listed yet, every five
-    /// seconds after an error on one, and never otherwise. Only a running service is asked again.
+    /// When to ask again: every second while a drive is read or none is listed yet, every five seconds after an error
+    /// on one, and never otherwise. Only a running service is asked again.
     pub fn next_poll(&self) -> Option<Duration> {
         if self.state != State::On {
             None
@@ -261,7 +259,7 @@ impl IndexModel {
             let answer = core_bridge::run(question).await.and_then(|inner| inner);
             this.update(cx, |this, cx| {
                 this.reading = false;
-                // A failed question keeps the last answer, as the TypeScript did, and stops asking.
+                // A failed question keeps the last answer, and stops asking.
                 let next = match answer {
                     Ok(info) => {
                         let next = info.next_poll();

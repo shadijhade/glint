@@ -1,14 +1,14 @@
 //! A picture, drawn here: fit, zoom and pan, what shows through it, the color picker, Copy text, Rotate and
-//! Wallpaper (`ImagePreview` in FilePreview.tsx).
+//! Wallpaper.
 //!
-//! The file is read and decoded on a background thread (GPUI's own decoders: PNG, JPEG with its EXIF turn, GIF
-//! and WebP with their frames, BMP, TIFF, ICO, Netpbm and SVG). A picture those can't read (HEIC, AVIF, RAW,
-//! PSD…) is shown from Windows' own thumbnail of it, large. A picture in an archive or on a remote is copied out
-//! to a temp file first (`archiveExtract`), as `ArchivedMedia` did. Only the picture on screen is held: when the
-//! view goes, its image is let go of the GPU's atlas by the next frame ([`release_retired`]).
+//! The file is read and decoded on a background thread (GPUI's own decoders: PNG, JPEG with its EXIF turn, GIF and WebP
+//! with their frames, BMP, TIFF, ICO, Netpbm and SVG). A picture those can't read (HEIC, AVIF, RAW, PSD…) is shown from
+//! Windows' own thumbnail of it, large. A picture in an archive or on a remote is copied out to a temp file first. Only
+//! the picture on screen is held: when the view goes, its image is let go of the GPU's atlas by the next frame
+//! ([`release_retired`]).
 //!
 //! Zoom is the wheel (up zooms in, 1× to 8×), double-click toggles 1× and 2×, and a zoomed picture is dragged to
-//! pan. The frame is the size of the fitted picture and clips what is zoomed past it, as the TypeScript's did.
+//! pan. The frame is the size of the fitted picture and clips what is zoomed past it.
 
 use super::more::{self, OpenMore};
 use super::sources::{Sources, sources};
@@ -39,7 +39,7 @@ const MAX_ZOOM: f32 = 8.;
 /// The color picker's lens: pixels either side of the one under the pointer, and the size each is drawn at.
 const RADIUS: i32 = 11;
 const CELL: f32 = 4.;
-/// The checks behind a transparent picture: a cell's size (the TypeScript's 16 px tile is 2 x 2 of these).
+/// The checks behind a transparent picture: a cell's size (a 16 px tile is 2 x 2 of these).
 const CHECK: f32 = 8.;
 /// `bg-zinc-950` and `bg-white`: what shows through a picture when the checks are off. (Not theme tokens: the
 /// backdrop is a choice about the picture, not about the app.)
@@ -103,7 +103,7 @@ fn checker_tile(checks: Hsla) -> Arc<RenderImage> {
     })
 }
 
-/// What shows through a transparent picture (`ImageBackdrop`).
+/// What shows through a transparent picture.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Backdrop {
     /// Checks.
@@ -349,7 +349,7 @@ impl PictureView {
             this.update(cx, |this, cx| match decoded {
                 Ok((image, alpha)) => this.decoded(image, alpha, cx),
                 Err(reason) => {
-                    // The reason a file couldn't be read is for the log; the person is told what the TypeScript said.
+                    // The reason a file couldn't be read is for the log; the person is told in plain words.
                     let note = if reason.starts_with("Too big") {
                         SharedString::from(reason)
                     } else {
@@ -396,7 +396,7 @@ impl PictureView {
         cx.notify();
     }
 
-    /// The wheel: up zooms in (a step of 1.2, rounded to two places, as the TypeScript did).
+    /// The wheel: up zooms in (a step of 1.2, rounded to two places).
     fn wheel(&mut self, event: &ScrollEvent, cx: &mut Context<Self>) {
         let up = event.delta.pixel_delta(px(16.)).y > px(0.);
         let factor = if up { ZOOM_STEP } else { 1. / ZOOM_STEP };

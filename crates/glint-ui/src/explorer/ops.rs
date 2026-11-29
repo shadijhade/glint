@@ -1,13 +1,11 @@
-//! File operations: copy and move through Windows' file engine or the copy queue, delete, drops, copy to the
-//! other pane, and the "busy" toast that slow work shows. Ported from explorer.ts: `fileOp`, `busy`,
-//! `copyToOtherPane`, `otherPaneFolder`, `dropFiles`, `deletePaths`.
+//! File operations: copy and move through Windows' file engine or the copy queue, delete, drops, copy to the other
+//! pane, and the "busy" toast that slow work shows.
 //!
-//! **How an operation runs.** The method checks what the TypeScript checked first (archives, closed folders and
-//! the Recycle Bin are read-only for it: it raises the matching notice), then spawns a task that asks the
-//! [`Source`](super::Source). Windows' file engine runs on a blocking thread of core's, with its own progress
-//! and conflict dialogs; the UI thread only awaits. When it is done the model offers Undo, reads the folder
-//! again and selects what arrived. Every method returns a `Task` that resolves when all that is done; detach
-//! it to let it run (dropping it stops waiting, not Windows).
+//! **How an operation runs.** The method checks first (archives, closed folders and the Recycle Bin are read-only: it
+//! raises the matching notice), then spawns a task that asks the [`Source`](super::Source). Windows' file engine runs
+//! on a blocking thread of core's, with its own progress and conflict dialogs; the UI thread only awaits. When it is
+//! done the model offers Undo, reads the folder again and selects what arrived. Every method returns a `Task` that
+//! resolves when all that is done; detach it to let it run (dropping it stops waiting, not Windows).
 
 use super::model::{Explorer, Prefs};
 use super::ops_types::*;
@@ -68,8 +66,7 @@ impl Explorer {
         }));
     }
 
-    /// How many slow operations (copy, move, delete…) are running. An update waits for 0 before the app closes
-    /// (`whenIdle`).
+    /// How many slow operations (copy, move, delete…) are running. An update waits for 0 before the app closes.
     pub fn busy_count(&self) -> usize {
         self.ops.busy.len() + self.archives.running()
     }
@@ -95,9 +92,9 @@ pub(super) async fn run_op_busy(
     result
 }
 
-/// `fileOp`: a copy or move goes to the copy queue where Settings say copies do (it says what it did when it is
-/// done); anything else goes through Windows' file engine, then Undo is offered for what it did. Resolves
-/// `false` when the person cancelled in one of Windows' dialogs (what was done by then can still be undone).
+/// A copy or move goes to the copy queue where Settings say copies do (it says what it did when it is done); anything
+/// else goes through Windows' file engine, then Undo is offered for what it did. Resolves `false` when the person
+/// cancelled in one of Windows' dialogs (what was done by then can still be undone).
 pub(super) async fn run_op(this: &WeakEntity<Explorer>, cx: &mut AsyncApp, op: FileOp) -> Result<bool, String> {
     let Ok((source, prefs)) = this.update(cx, |this, cx| (this.source.clone(), Prefs::read(cx))) else {
         return Ok(false);
@@ -175,17 +172,16 @@ impl Explorer {
         }
     }
 
-    /// Runs a copy, move, rename, delete, restore, purge or Sync through Windows' file engine, as the TypeScript's
-    /// `fileOp` does (Settings can send copies and moves through the copy queue; Undo is offered for what was
-    /// done). Resolves `Ok(false)` if the person cancelled in one of Windows' dialogs. No toast of its own: the
-    /// operations below wrap it in one.
+    /// Runs a copy, move, rename, delete, restore, purge or Sync through Windows' file engine (Settings can send copies
+    /// and moves through the copy queue; Undo is offered for what was done). Resolves `Ok(false)` if the person
+    /// cancelled in one of Windows' dialogs. No toast of its own: the operations below wrap it in one.
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
     pub fn file_op(&mut self, op: FileOp, cx: &mut Context<Self>) -> Task<Result<bool, String>> {
         cx.spawn(async move |this, cx| run_op(&this, cx, op).await)
     }
 
-    /// What was done is remembered for Undo and said with an Undo button (`fileOp`'s second half), and what is
-    /// in the Recycle Bin may have changed.
+    /// What was done is remembered for Undo and said with an Undo button, and what is in the Recycle Bin may have
+    /// changed.
     pub(super) fn after_file_op(&mut self, op: &FileOp, performed: &Performed, cx: &mut Context<Self>) {
         let done: Vec<(&str, &str)> = performed
             .items
@@ -269,8 +265,8 @@ impl Explorer {
         }
     }
 
-    /// Opens `folder` again in `tab` without a trip through history or a loading state, selecting `select` (the
-    /// TypeScript's `navigate(path, { history: false, quiet: true, select, tab })` after an operation).
+    /// Opens `folder` again in `tab` without a trip through history or a loading state, selecting `select` (after an
+    /// operation).
     pub(super) fn show_in(
         &mut self,
         tab: TabId,
@@ -294,7 +290,7 @@ impl Explorer {
     // ---- Copy to the other pane ------------------------------------------------------------------------
 
     /// The folder open in the other pane, when there is one to copy or move into: an archive isn't one, nor a
-    /// folder Windows keeps closed, nor the Recycle Bin (`otherPaneFolder`).
+    /// folder Windows keeps closed, nor the Recycle Bin.
     pub fn other_pane_folder(&self) -> Option<(TabId, String)> {
         if !self.dual {
             return None;
@@ -305,9 +301,9 @@ impl Explorer {
             .then(|| (tab.id, tab.path.clone()))
     }
 
-    /// Dual-pane view: copies (or moves) items (the selection by default) to the folder open in the other pane,
-    /// through Windows' file engine (`copyToOtherPane`). From an archive or a remote connection the archive part
-    /// extracts them first ([`ArchiveJob::CopyTo`]).
+    /// Dual-pane view: copies (or moves) items (the selection by default) to the folder open in the other pane, through
+    /// Windows' file engine. From an archive or a remote connection the archive part extracts them first
+    /// ([`ArchiveJob::CopyTo`]).
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
     pub fn copy_to_other_pane(&mut self, move_: bool, paths: Option<Vec<String>>, cx: &mut Context<Self>) -> Task<()> {
         let tab_id = self.active_tab_id();
@@ -360,9 +356,8 @@ impl Explorer {
         })
     }
 
-    /// Copies files already extracted from an archive into `target` (the other pane's folder), and shows them
-    /// there: the second half of [`ArchiveJob::CopyTo`] (`copyOutOfArchive`). The archive part removes its staged
-    /// copies afterwards.
+    /// Copies files already extracted from an archive into `target` (the other pane's folder), and shows them there:
+    /// the second half of [`ArchiveJob::CopyTo`]. The archive part removes its staged copies afterwards.
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
     pub fn copy_staged(
         &mut self,
@@ -382,9 +377,9 @@ impl Explorer {
 
     // ---- Drops ------------------------------------------------------------------------------------------
 
-    /// Files dropped on a folder (from File Explorer, the desktop, another pane or tab): copied, or moved when
-    /// `move_` (Shift was held, as the drag's picture said); on the Recycle Bin, recycled (`dropFiles`). Which
-    /// folder is under the pointer, and the drag's picture, are the drag and drop part's.
+    /// Files dropped on a folder (from File Explorer, the desktop, another pane or tab): copied, or moved when `move_`
+    /// (Shift was held, as the drag's picture said); on the Recycle Bin, recycled. Which folder is under the pointer,
+    /// and the drag's picture, are the drag and drop part's.
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
     pub fn drop_files(&mut self, paths: Vec<String>, dest: &str, move_: bool, cx: &mut Context<Self>) -> Task<()> {
         if is_remote_path(dest) {
@@ -468,8 +463,8 @@ impl Explorer {
 
     // ---- Delete -----------------------------------------------------------------------------------------
 
-    /// Moves to the Recycle Bin (or deletes for good), then selects `next` like Explorer does (`deletePaths`).
-    /// Windows asks first where Settings say so. Read-only places say so instead.
+    /// Moves to the Recycle Bin (or deletes for good), then selects `next` like Explorer does. Windows asks first where
+    /// Settings say so. Read-only places say so instead.
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
     pub fn delete_paths(
         &mut self,

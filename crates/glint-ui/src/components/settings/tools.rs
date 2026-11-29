@@ -1,11 +1,10 @@
-//! Settings → Tools: the programs Glint drives (`ToolsSection` and `ToolRow` of SettingsView.tsx; the state of
-//! tools.ts).
+//! Settings → Tools: the programs Glint drives.
 //!
 //! rg and fd come with Glint (and pdu's engine is built in); the others install when a feature needs them, from the
 //! tool's own pinned release (winget only when that can't be had). The page sorts them by what they're for, says
 //! how many are ready and how many have an update, updates them all with one button, and shows an install's
 //! progress as a bar under its row. Clouds also reads this model (is rclone there?) and draws [`needed`], the card
-//! that offers to install a missing tool (`ToolNeeded`).
+//! that offers to install a missing tool.
 
 use super::backend::{Backend, Fetch, ToolInfo};
 use super::widgets::{self, bad, good};
@@ -37,7 +36,7 @@ fn fraction(fetch: &Fetch) -> Option<f32> {
     (fetch.total > 0).then(|| (fetch.done as f64 / fetch.total as f64).clamp(0., 1.) as f32)
 }
 
-/// What Install will do, for its tooltip (`installHint`).
+/// What Install will do, for its tooltip.
 pub fn install_hint(tool: &ToolInfo) -> SharedString {
     let version = tool.pinned.clone().unwrap_or_default();
     t!(
@@ -137,7 +136,7 @@ pub struct Tools {
 }
 
 impl Tools {
-    /// Looks for every tool at once (`useEffect(check)`).
+    /// Looks for every tool at once.
     pub fn new(backend: Arc<dyn Backend>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let mut this = Self {
             backend,
@@ -199,7 +198,7 @@ impl Tools {
         }
     }
 
-    /// Installs a tool, showing how far it has got (`installTool`).
+    /// Installs a tool, showing how far it has got.
     pub fn install(&mut self, id: String, window: &mut Window, cx: &mut Context<Self>) {
         if self.busy.contains_key(&id) {
             return;
@@ -251,7 +250,7 @@ impl Tools {
         .detach();
     }
 
-    /// Removes a copy Glint downloaded (`removeTool`).
+    /// Removes a copy Glint downloaded.
     pub fn remove(&mut self, id: String, window: &mut Window, cx: &mut Context<Self>) {
         let name = self.tool(&id).map_or_else(|| id.clone(), |t| t.name.clone());
         self.busy.insert(
@@ -282,7 +281,7 @@ impl Tools {
         .detach();
     }
 
-    /// Stops the install of `id` (`cancelInstall`).
+    /// Stops the install of `id`.
     pub fn cancel(&self, id: &str) {
         self.backend.cancel_install(id.to_string());
     }
@@ -317,7 +316,7 @@ impl Tools {
     }
 
     /// One program Glint drives: its version, where it came from, and Install, Update, Stop or Remove, with the
-    /// install's progress as a bar under it (`ToolRow`).
+    /// install's progress as a bar under it.
     fn tool_row(&self, tool: &ToolInfo, cx: &mut Context<Self>, t: &theme::Tokens) -> AnyElement {
         let slot = format!("tool-{}", tool.id);
         let where_from = match tool.origin.as_deref() {
@@ -579,8 +578,8 @@ fn group_card(group: Group, rows: Vec<AnyElement>, t: &theme::Tokens) -> AnyElem
         .into_any_element()
 }
 
-/// The card that says a feature needs a tool and installs it with one click, with its progress and Stop
-/// (`ToolNeeded`). `None` once the tool is there, or before the tools are known.
+/// The card that says a feature needs a tool and installs it with one click, with its progress and Stop. `None` once
+/// the tool is there, or before the tools are known.
 pub fn needed(tools: &Entity<Tools>, id: &str, why: SharedString, icon_name: IconName, cx: &App) -> Option<AnyElement> {
     let t = theme::tokens(cx);
     let model = tools.read(cx);

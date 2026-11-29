@@ -7,7 +7,7 @@
 use gpui_kit::RenderImage;
 use std::sync::Arc;
 
-/// Video, or sound alone (the TypeScript's `VideoPreview` and `AudioPreview`).
+/// Video, or sound alone.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
     /// Pictures and sound.
@@ -23,15 +23,15 @@ pub enum Command {
     Play,
     /// `pause()`.
     Pause,
-    /// `currentTime = seconds`.
+    /// Go to `seconds`.
     Seek(f64),
     /// `volume`, 0 to 1.
     Volume(f64),
     /// `muted`.
     Muted(bool),
-    /// `playbackRate`.
+    /// How fast it plays (1 is normal speed).
     Rate(f64),
-    /// Pause by itself on reaching this time (the Trim bar's end: `stopAtEnd`), or stop doing so.
+    /// Pause by itself on reaching this time (the Trim bar's end), or stop doing so.
     StopAt(Option<f64>),
     /// The biggest box, in device pixels, a picture is wanted in: the engine scales to it on the GPU, so what is
     /// copied out grows with the preview, not with the video.
@@ -127,7 +127,7 @@ pub fn speed_label(rate: f64) -> String {
     format!("{text}×")
 }
 
-/// 3:07, or 1:02:09 (`clock` of FilePreview.tsx, from milliseconds).
+/// 3:07, or 1:02:09, from milliseconds.
 pub fn clock_ms(ms: u64) -> String {
     let s = ms / 1000;
     let (h, m, sec) = (s / 3600, (s % 3600) / 60, s % 60);

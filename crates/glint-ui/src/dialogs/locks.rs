@@ -1,20 +1,15 @@
-//! What holds a file open, and stopping it. Ported from src/components/explorer/LocksDialog.tsx, built the
-//! way [`super::drive_health`] is.
+//! What holds a file open, and stopping it. Built the way [`super::drive_health`] is.
 //!
-//! | TypeScript                                   | Here                                                     |
-//! |----------------------------------------------|----------------------------------------------------------|
-//! | `useLocksStore` + `inspectLocks(paths)`      | [`open`]                                                 |
-//! | `whoLocks`, `stopLockingProcess`             | [`Source`] (glint-core's `who_locks`, `stop_locking_process`) |
-//! | `LocksModal`'s state                         | [`Locks`], a model entity                                |
-//! | `LocksModal`                                 | [`LocksDialog`]                                          |
-//! | `confirm(...)` before ending                 | an inline question in the dialog ([`Ask`]) with End / Cancel |
-//! | toasts                                       | notifications, raised by the view from [`LocksEvent`]    |
-//! | `revealInApp(exe)` after closing             | the `on_reveal` callback [`open`] takes (the dialog closes first) |
+//! - [`open`]: the inspector for some paths.
+//! - [`Source`] (glint-core's `who_locks`, `stop_locking_process`).
+//! - [`Locks`], a model entity, and [`LocksDialog`], the view.
+//! - An inline question in the dialog ([`Ask`]) with End / Cancel comes before ending a process.
+//! - Notifications are raised by the view from [`LocksEvent`].
+//! - The `on_reveal` callback [`open`] takes shows a program's file in Glint (the dialog closes first).
 //!
-//! Ending a process asks first, in the dialog itself rather than in a second window: the question names the
-//! process (or the programs, for End all) and warns that unsaved work may be lost, as the TypeScript's did.
-//! File Explorer and services are never part of End all (the desktop goes with the first; services need one
-//! choice each).
+//! Ending a process asks first, in the dialog itself rather than in a second window: the question names the process (or
+//! the programs, for End all) and warns that unsaved work may be lost. File Explorer and services are never part of End
+//! all (the desktop goes with the first; services need one choice each).
 //!
 //! The process list is short (a handful of programs), so it is a plain scrolling column rather than a
 //! virtualized one.
@@ -67,11 +62,11 @@ pub enum Stopping {
     Nothing,
     /// One process, by pid.
     One(u32),
-    /// End all (the TypeScript's `-1`).
+    /// End all.
     All,
 }
 
-/// Said by the model; the view turns each into a notification (the TypeScript's toasts).
+/// Said by the model; the view turns each into a notification.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum LocksEvent {
     /// `Ended {name} (PID {pid})`.
@@ -316,7 +311,7 @@ pub struct LocksDialog {
 
 impl LocksDialog {
     pub fn new(locks: Entity<Locks>, on_reveal: OnReveal, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        // F5 is the Refresh button's key, as in the web app's dialogs.
+        // F5 is the Refresh button's key.
         super::refresh_on_f5(cx, |this, _, cx| {
             this.locks.update(cx, |locks, cx| locks.scan(cx));
         });
@@ -347,7 +342,7 @@ impl LocksDialog {
         }
     }
 
-    /// The question in words: the TypeScript's `confirm` text, title first.
+    /// The question in words, title first.
     fn question(ask: &Ask) -> (SharedString, SharedString, SharedString) {
         match ask {
             Ask::One(proc) => (
@@ -740,8 +735,8 @@ impl Render for LocksDialog {
     }
 }
 
-/// Opens the lock inspector for `paths` (files or folders) in `window`. `on_reveal(exe, …)` runs after the
-/// dialog closes when the person asks to reveal a program's file in Glint (the TypeScript's `revealInApp`).
+/// Opens the lock inspector for `paths` (files or folders) in `window`. `on_reveal(exe, …)` runs after the dialog
+/// closes when the person asks to reveal a program's file in Glint.
 pub fn open(
     window: &mut Window,
     cx: &mut App,
@@ -751,7 +746,7 @@ pub fn open(
     open_with(window, cx, paths, core_source(), on_reveal);
 }
 
-/// [`open`] with a given [`Source`] (tests pass fakes). Nothing opens for no paths, as in the TypeScript.
+/// [`open`] with a given [`Source`] (tests pass fakes). Nothing opens for no paths.
 pub fn open_with(
     window: &mut Window,
     cx: &mut App,

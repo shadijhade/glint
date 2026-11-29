@@ -1,6 +1,5 @@
-//! Named workspaces in the window: the whole layout (tabs and their folders, the dual-pane split and its ratio,
-//! each tab's view, where each list was scrolled) kept under a name and put back with one choice. Not in the
-//! TypeScript (they came with 0.16).
+//! Named workspaces in the window: the whole layout (tabs and their folders, the dual-pane split and its ratio, each
+//! tab's view, where each list was scrolled) kept under a name and put back with one choice. They came with 0.16.
 //!
 //! The layout is the session that already remembers the tabs between runs, taken by name
 //! ([`Explorer::workspace_layout`]) and kept in the saved state ([`glint_model::store::Workspace`]), so there is

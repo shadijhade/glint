@@ -1,32 +1,26 @@
-//! The keyboard shortcuts sheet. Ported from src/components/ShortcutsDialog.tsx, built the way
-//! [`super::drive_health`] is (see [`super`]).
+//! The keyboard shortcuts sheet. Built the way [`super::drive_health`] is (see [`super`]).
 //!
-//! | TypeScript                              | Here                                                        |
-//! |-----------------------------------------|-------------------------------------------------------------|
-//! | the `groups` table of key and text      | [`sheet`], built from [`actions::BINDINGS`] and [`DOCUMENTED`] |
-//! | `openShortcuts()` (F1, Ctrl+/, palette) | [`open`], which the `ShowShortcuts` action calls            |
-//! | `ShortcutsDialog`                       | [`Shortcuts`]                                               |
-//! | `Kbd`                                   | [`key_cap`]                                                 |
+//! - [`sheet`], built from [`actions::BINDINGS`] and [`DOCUMENTED`]: the groups of key and text.
+//! - [`open`], which the `ShowShortcuts` action calls (F1, Ctrl+/, the palette).
+//! - [`Shortcuts`]: the view. [`key_cap`]: a key.
 //!
 //! There is no core call here, so there is no model and no `Source`. The sheet reads [`actions::BINDINGS`]
 //! (the table the keys are bound from, so what is shown is what is bound) and the Quick search shortcut from
 //! the settings, and it redraws when the settings change.
 //!
-//! **Where it differs from the TypeScript's table, on purpose:**
-//! - A row the TypeScript wrote as one (`Alt+← → ↑` for back, forward and up) is one row per binding, since
-//!   each binding is one action. Bindings that do the same thing share a row, as they did: Space and Esc in
-//!   Quick Look, the nine tab keys (shown as `Ctrl+1…9`).
-//! - [`DOCUMENTED`] holds the rows the TypeScript shows that no binding carries yet (type to select, the search
-//!   box's keys, Shift+drop, the compare editor's keys). Those parts will bind them and move them into
-//!   `BINDINGS`; until then the sheet shows them as the TypeScript did.
-//! - The TypeScript's Quick Look row for the four arrows says "The next item in the folder" for all of them.
-//!   Left and up go back, so the sheet has two rows there, as the bindings do.
+//! **Details:**
+//! - Each binding is one row, since each is one action (back, forward and up are three rows). Bindings that do the same
+//!   thing share a row: Space and Esc in Quick Look, the nine tab keys (shown as `Ctrl+1…9`).
+//! - [`DOCUMENTED`] holds the rows no binding carries yet (type to select, the search box's keys, Shift+drop, the
+//!   compare editor's keys). Those parts will bind them and move them into `BINDINGS`; until then the sheet shows them
+//!   from here.
+//! - Quick Look's four arrows have two rows: left and up go back, as the bindings do.
 
 use crate::actions::{BINDINGS, Binding};
 use crate::kit::prelude::*;
 use crate::{i18n, state, t, theme};
 
-/// A section of the sheet. The order is the TypeScript's.
+/// A section of the sheet, in the sheet's order.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Group {
     Files,
@@ -89,8 +83,8 @@ const TAB_KEYS: &[&str] = &[
 /// The Workspace keys about the app as a whole, not the folder or the tabs.
 const ANYWHERE_KEYS: &[&str] = &["ctrl-,", "f1", "ctrl-/"];
 
-/// Keys that do what another key of the same row does and are only there because the web app took them too (the
-/// browser's ways to zoom): the sheet leaves them out so its rows stay short, and the key itself still works.
+/// Keys that do what another key of the same row does (the other ways to zoom that browsers have): the sheet leaves
+/// them out so its rows stay short, and the key itself still works.
 const NOT_LISTED: &[&str] = &["ctrl-shift-=", "ctrl-+", "ctrl-shift--"];
 
 /// The section a binding is listed under. The context decides most of it; a few Workspace keys are tabs or
@@ -108,9 +102,9 @@ pub fn group_of(binding: &Binding) -> Group {
     }
 }
 
-/// Rows the TypeScript's sheet shows that no binding carries yet: (section, keys, what, the row to put them
-/// before). `before` names a row by its English text; a row not found goes last. They are in the order the
-/// TypeScript lists them, so inserting each before the same anchor keeps that order.
+/// Rows the sheet shows that no binding carries yet: (section, keys, what, the row to put them before). `before` names
+/// a row by its English text; a row not found goes last. They are in the order they are shown, so inserting each before
+/// the same anchor keeps that order.
 const DOCUMENTED: &[(Group, &str, &str, &str)] = &[
     (
         Group::Files,
@@ -216,7 +210,7 @@ fn join_keys(labels: &[String]) -> String {
     digit_run(labels).unwrap_or_else(|| labels.join(" / "))
 }
 
-/// "Ctrl+1", "Ctrl+2", … "Ctrl+9" as "Ctrl+1…9", the way the TypeScript wrote the run. None for any other list.
+/// "Ctrl+1", "Ctrl+2", … "Ctrl+9" as "Ctrl+1…9". None for any other list.
 fn digit_run(labels: &[String]) -> Option<String> {
     if labels.len() < 3 {
         return None;
@@ -245,7 +239,7 @@ fn insert_before(rows: &mut Vec<(Vec<String>, &'static str)>, anchor: &str, keys
 }
 
 /// The whole sheet: every section with its rows, in order. `quick_shortcut` is the Quick search key from the
-/// settings (none when it's off); it's listed under Anywhere, before Settings, as the TypeScript did.
+/// settings (none when it's off); it's listed under Anywhere, before Settings.
 pub fn sheet(quick_shortcut: Option<&str>) -> Vec<(Group, Vec<Row>)> {
     Group::ALL
         .into_iter()
@@ -304,8 +298,7 @@ impl Shortcuts {
     }
 }
 
-/// A key, drawn as a key cap (the TypeScript's `Kbd`). Its text is kept left to right, so "Ctrl+Shift+R" reads
-/// the same in Arabic.
+/// A key, drawn as a key cap. Its text is kept left to right, so "Ctrl+Shift+R" reads the same in Arabic.
 fn key_cap(keys: &str, t: &theme::Tokens) -> Div {
     div()
         .flex_none()
@@ -378,8 +371,7 @@ impl Render for Shortcuts {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = theme::tokens(cx).clone();
         let quick = state::settings(cx).quick_shortcut.clone();
-        // Two columns, as the TypeScript's grid placed them: Files down the left with Quick Look under it,
-        // and the rest on the right.
+        // Two columns: Files down the left with Quick Look under it, and the rest on the right.
         let (left, right): (Vec<_>, Vec<_>) = sheet(quick.as_deref())
             .into_iter()
             .partition(|(group, _)| matches!(group, Group::Files | Group::QuickLook));
@@ -539,14 +531,14 @@ mod tests {
     fn sections_keep_the_typescript_order_and_its_rows() {
         let groups: Vec<_> = sheet(None).into_iter().map(|(group, _)| group).collect();
         assert_eq!(groups, Group::ALL);
-        // Files starts with Enter; Text starts with the search box's keys, as the TypeScript lists them.
+        // Files starts with Enter; Text starts with the search box's keys.
         let files = rows_of(None, Group::Files);
         assert_eq!(files[0].keys, "Enter");
         assert_eq!(files[0].what, "Open");
         let text: Vec<_> = rows_of(None, Group::Text).into_iter().map(|row| row.keys).collect();
         assert_eq!(&text[..4], ["Enter", "↓", "Tab", "Alt+C"]);
         assert_eq!(text.last().map(String::as_str), Some("Esc"));
-        // The compare editor's two rows sit before Save, in the TypeScript's order.
+        // The compare editor's two rows sit before Save.
         let compare: Vec<_> = rows_of(None, Group::Compare).into_iter().map(|row| row.what).collect();
         let at = |text: &str| compare.iter().position(|w| *w == text).unwrap_or(usize::MAX);
         assert!(at("Edit a line (Enter keeps it, Esc doesn't)") < at("Undo the last copy or edit"));

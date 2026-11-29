@@ -20,7 +20,7 @@ use zip::read::ZipArchiveMetadata;
 use zip::{CompressionMethod, HasZipMetadata, ZipArchive};
 
 /// How Glint reads an archive. Its `code` names it to the UI: in a listing's header, and as the
-/// engine of a disk-usage map (see `archives.ts`, which lists the same labels in order).
+/// engine of a disk-usage map.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Format {
     Zip,

@@ -1,12 +1,9 @@
-//! The plain types of the file operations part: what Windows' file engine is asked and answers, Undo's steps,
-//! and the things the model tells the workspace while it works (notices, questions, the "busy" toast).
-//! Ported from `FileOp` and `Performed` in src/lib/fs.ts, `NewKind` in src/lib/newKinds.ts and the toasts and
-//! confirmations inside the file operations of src/lib/explorer.ts.
+//! The plain types of the file operations part: what Windows' file engine is asked and answers, Undo's steps, and the
+//! things the model tells the workspace while it works (notices, questions, the "busy" toast).
 //!
-//! Nothing here touches GPUI or the disk. The wording each notice has is given in its doc, exactly as the
-//! TypeScript toasts had it (English, `{x}` marking what goes in): the workspace says it with `t!`.
-//! `{what}` is always `plural(count, "item")` ("1 item", "3 items"), and a name is the last part of a path
-//! (`base_name`, which keeps the whole path for a drive).
+//! Nothing here touches GPUI or the disk. The wording each notice has is given in its doc (English, `{x}` marking what
+//! goes in): the workspace says it with `t!`. `{what}` is always `plural(count, "item")` ("1 item", "3 items"), and a
+//! name is the last part of a path (`base_name`, which keeps the whole path for a drive).
 
 use super::types::TabId;
 use glint_model::marks::{Label, Marks};
@@ -26,7 +23,7 @@ pub struct MoveItem {
 }
 
 /// A copy, move, rename, delete or restore through Windows' own file engine (progress, conflicts, Recycle Bin,
-/// permission prompts) (`FileOp` in fs.ts).
+/// permission prompts).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum FileOp {
     Copy {
@@ -124,7 +121,7 @@ pub struct BatchPair {
     pub to: String,
 }
 
-/// What takes a step back: the `run` closure of the TypeScript's `UndoStep`, as data.
+/// What takes a step back, as data.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum UndoAction {
     /// To the Recycle Bin without asking: taking back a copy, a new item, a paste (a copy is recycled rather
@@ -136,10 +133,10 @@ pub enum UndoAction {
     Restore(Vec<MoveItem>),
     /// A rename taken back: the item at `path` gets `name` again.
     Rename { path: String, name: String },
-    /// A batch rename taken back (Batch rename's, and Cleanup's "give the real extension"): these are the pairs
-    /// that put every name back (`undoOps`, `to` being the name the item has now), run by glint-core's
-    /// all-or-nothing renamer, which can swap names that a plain rename cannot. Not a file operation of
-    /// Windows' file engine: see [`UndoAction::runs`].
+    /// A batch rename taken back (Batch rename's, and Cleanup's "give the real extension"): these are the pairs that
+    /// put every name back (`to` being the name the item has now), run by glint-core's all-or-nothing renamer, which
+    /// can swap names that a plain rename cannot. Not a file operation of Windows' file engine: see
+    /// [`UndoAction::runs`].
     RenameBatch(Vec<BatchPair>),
     /// A compression in place taken back: the files that run compressed are decompressed again. The number is
     /// the run's `Report::undo` id, which glint-core's `wof_undo` takes (once: a second try says it has been
@@ -404,7 +401,7 @@ pub enum BusyEvent {
     },
 }
 
-/// Why a copy into the other pane can't happen (`copyToOtherPane`'s toast).
+/// Why a copy into the other pane can't happen.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum OtherPane {
     /// `{Remote connections|Archives} are read-only: open a folder in the other pane to copy into`
@@ -515,8 +512,8 @@ pub enum OpNotice {
     Failed { what: Failing, message: String },
 }
 
-/// A question the TypeScript asked before acting. The workspace asks it (a dialog) and, if the answer is yes,
-/// calls the method named in the doc.
+/// A question asked before acting. The workspace asks it (a dialog) and, if the answer is yes, calls the method named
+/// in the doc.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Ask {
     /// `Delete {what} for good? {It|They} can't be restored afterwards.` Title `Delete for good`, buttons
@@ -525,7 +522,7 @@ pub enum Ask {
     Purge(PurgeAsk),
 }
 
-/// Items in the Recycle Bin to delete for good, once asked (`purgeRecycled`).
+/// Items in the Recycle Bin to delete for good, once asked.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PurgeAsk {
     /// The tab the Recycle Bin is shown in.
@@ -542,13 +539,13 @@ pub struct PurgeAsk {
 /// extracted (staged) first, then the step named here is done on the staged copies.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ArchiveJob {
-    /// Copy to the other pane's folder (`copyOutOfArchive`): extract `paths`, then
-    /// `Explorer::copy_staged(staged, target_tab, target_path)`, then remove the staged copies.
+    /// Copy to the other pane's folder: extract `paths`, then `Explorer::copy_staged(staged,
+    /// target_tab, target_path)`, then remove the staged copies.
     CopyTo {
         paths: Vec<String>,
         target_tab: TabId,
         target: String,
     },
-    /// Copy to the clipboard (`copyToClipboard`): extract `paths`, then `Explorer::copied_staged(staged)`.
+    /// Copy to the clipboard: extract `paths`, then `Explorer::copied_staged(staged)`.
     ToClipboard { paths: Vec<String> },
 }

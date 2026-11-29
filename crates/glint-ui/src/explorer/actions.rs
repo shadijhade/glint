@@ -1,16 +1,12 @@
 //! The menus' remaining actions: open with an app, Run in Windows Sandbox, Open in new window, Open file location,
-//! Remove from Recent, Show in File Explorer, Rename items in this folder, Set as desktop background, Rotate,
-//! cloud files' pins, scripts, and Show in File Explorer on demand. Ported from
-//! explorer.ts (`revealInApp`, `openInNewWindow`, `forgetRecent`), Explorer.tsx (`runInSandbox`,
-//! `setWallpaper`, `rotatePictures`, `cloudPin`, `revealArchive`, the "Open with" items), scripts.ts
-//! (`runScript`, `openScriptsFolder`) and ondemand.ts (`showOnDemand`, `hideOnDemand`, `refreshOnDemand`).
+//! Remove from Recent, Show in File Explorer, Rename items in this folder, Set as desktop background, Rotate, cloud
+//! files' pins, scripts, and Show in File Explorer on demand.
 //!
-//! **How an action runs.** Each method checks what the TypeScript checked, then spawns a task that asks the
-//! [`Source`](super::Source); the work is glint-core's (or the shell's), on its own threads, and the UI thread
-//! only awaits. The person is told with [`ExplorerEvent::Action`] (toasts), and sent work with
-//! [`ExplorerEvent::Request`] (a window, the terminal, a tool install).
-//! Every method returns a `Task` that resolves when it is all done; detach it to let it run.
-//! (The menu event each answers is named in the method's doc; the folder sizes are in `sizes.rs`.)
+//! **How an action runs.** Each method checks what it needs, then spawns a task that asks the
+//! [`Source`](super::Source); the work is glint-core's (or the shell's), on its own threads, and the UI thread only
+//! awaits. The person is told with [`ExplorerEvent::Action`] (toasts), and sent work with [`ExplorerEvent::Request`] (a
+//! window, the terminal, a tool install). Every method returns a `Task` that resolves when it is all done; detach it to
+//! let it run. (The menu event each answers is named in the method's doc; the folder sizes are in `sizes.rs`.)
 
 use super::actions_types::*;
 use super::archive_types::*;
@@ -20,7 +16,7 @@ use glint_model::paths::{base_name, is_folder_path, parent_path};
 use gpui_kit::{AsyncApp, Context, Task, WeakEntity};
 use std::collections::HashMap;
 
-/// About what cmd's prompt takes on one line; what's chosen goes on it (`LONGEST` in scripts.ts).
+/// About what cmd's prompt takes on one line; what's chosen goes on it.
 pub const LONGEST_COMMAND_LINE: usize = 8000;
 
 /// Windows' own program that turns optional features on, which Run in Windows Sandbox points to.
@@ -34,7 +30,7 @@ pub(super) struct ActionState {
     pub sizes: HashMap<String, SizeRun>,
     /// Counts runs and sizes' versions; never reused.
     pub run_seq: u64,
-    /// The remotes shown in File Explorer now (`useOnDemand.mounts`).
+    /// The remotes shown in File Explorer now.
     pub on_demand: Vec<OnDemand>,
 }
 
@@ -74,9 +70,9 @@ impl Explorer {
         })
     }
 
-    /// "Run in Windows Sandbox" (`runInSandbox`): a copy of the file, opened in a throwaway Windows. Says
-    /// [`ActionNotice::SandboxOpening`], or [`ActionNotice::SandboxNotOn`] where Windows has no Sandbox, or why
-    /// it couldn't.
+    /// "Run in Windows Sandbox": a copy of the file, opened in a throwaway Windows. Says
+    /// [`ActionNotice::SandboxOpening`], or [`ActionNotice::SandboxNotOn`] where Windows has no Sandbox, or why it
+    /// couldn't.
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
     pub fn run_in_sandbox(&mut self, path: &str, cx: &mut Context<Self>) -> Task<()> {
         let running = self.source.run_in_sandbox(path);
@@ -100,8 +96,8 @@ impl Explorer {
         self.shell_open_path(OPTIONAL_FEATURES, ActionFailure::OptionalFeatures, cx)
     }
 
-    /// The "Open" button of [`ActionNotice::OnDemandShown`], and any other that opens a folder in File Explorer
-    /// (`openPath(folder)`). Failing says `Couldn't open File Explorer`.
+    /// The "Open" button of [`ActionNotice::OnDemandShown`], and any other that opens a folder in File Explorer.
+    /// Failing says `Couldn't open File Explorer`.
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
     pub fn open_in_file_explorer(&mut self, path: &str, cx: &mut Context<Self>) -> Task<()> {
         self.shell_open_path(path, ActionFailure::FileExplorer, cx)
@@ -116,9 +112,8 @@ impl Explorer {
         })
     }
 
-    /// The folder a new window opens on for `path` (`openInNewWindow`'s `target`): `path` when it is a folder, else
-    /// the folder shown when none is given, and the home folder for a place that isn't one (a file, This PC, the
-    /// Recycle Bin).
+    /// The folder a new window opens on for `path`: `path` when it is a folder, else the folder shown when none is
+    /// given, and the home folder for a place that isn't one (a file, This PC, the Recycle Bin).
     pub fn new_window_folder(&self, path: Option<&str>) -> String {
         let wanted = path.map_or_else(|| self.current_path().to_string(), str::to_string);
         if !wanted.is_empty() && is_folder_path(&wanted) {
@@ -128,11 +123,10 @@ impl Explorer {
         }
     }
 
-    /// "Open in new window" and Ctrl+N (`openInNewWindow`): a window of its own on `path`, the folder shown when
-    /// none is given; a path that isn't a folder (a file, This PC, the Recycle Bin) gets the home folder
-    /// ([`Explorer::new_window_folder`]). The window is another Glint.exe in secondary mode
-    /// (`platform::secondary`), started by the workspace when it hears [`Request::NewWindow`]; a tab dragged out
-    /// of its strip starts one at the drop point itself.
+    /// "Open in new window" and Ctrl+N: a window of its own on `path`, the folder shown when none is given; a path that
+    /// isn't a folder (a file, This PC, the Recycle Bin) gets the home folder ([`Explorer::new_window_folder`]). The
+    /// window is another Glint.exe in secondary mode (`platform::secondary`), started by the workspace when it hears
+    /// [`Request::NewWindow`]; a tab dragged out of its strip starts one at the drop point itself.
     pub fn open_in_new_window(&mut self, path: Option<&str>, cx: &mut Context<Self>) {
         cx.emit(ExplorerEvent::Request(Request::NewWindow {
             path: self.new_window_folder(path),
@@ -141,17 +135,17 @@ impl Explorer {
 
     // ---- Showing ------------------------------------------------------------------------------------------
 
-    /// "Open file location" (`revealInApp`): the folder the item is in opens in the active tab with it selected.
-    /// (The text search mode is the workspace's: it switches back to Files first, as `setMode("files")` did.)
+    /// "Open file location": the folder the item is in opens in the active tab with it selected. (The text search mode
+    /// is the workspace's: it switches back to Files first.)
     #[must_use = "dropping the task cancels the navigation; `.detach()` it to let it run"]
     pub fn reveal_in_app(&mut self, path: &str, cx: &mut Context<Self>) -> Task<bool> {
         let options = NavOptions::default().selecting(path);
         self.navigate_task(parent_path(path), options, cx)
     }
 
-    /// "Show in File Explorer" and "Show the archive in File Explorer" (`revealItemInDir`): File Explorer opens
-    /// with the items selected, a window for each folder they are in. Pass the archive file itself for an item
-    /// in an archive. Failing says `Couldn't open File Explorer`.
+    /// "Show in File Explorer" and "Show the archive in File Explorer": File Explorer opens with the items selected, a
+    /// window for each folder they are in. Pass the archive file itself for an item in an archive. Failing says
+    /// `Couldn't open File Explorer`.
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
     pub fn reveal_in_file_explorer(&mut self, paths: Vec<String>, cx: &mut Context<Self>) -> Task<()> {
         let showing = self.source.reveal(paths);
@@ -163,9 +157,8 @@ impl Explorer {
         })
     }
 
-    /// "Remove from Recent" (`forgetRecent`): their shortcuts in Windows' Recent Items go; the files stay where
-    /// they are. Says [`ActionNotice::TookOutOfRecent`] or why it couldn't, and reads the active tab again either
-    /// way.
+    /// "Remove from Recent": their shortcuts in Windows' Recent Items go; the files stay where they are. Says
+    /// [`ActionNotice::TookOutOfRecent`] or why it couldn't, and reads the active tab again either way.
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
     pub fn forget_recent(&mut self, paths: Vec<String>, cx: &mut Context<Self>) -> Task<()> {
         let tab = self.active_tab_id();
@@ -182,9 +175,9 @@ impl Explorer {
         })
     }
 
-    /// "Rename items in this folder…" (`openBatchRename(rows, rows)`): the batch rename opens with every row of
-    /// the folder shown ([`ExplorerEvent::BatchRename`]). Archives, remotes, closed folders and the Recycle Bin
-    /// say they can't be changed.
+    /// "Rename items in this folder…": the batch rename opens with every row of the folder shown
+    /// ([`ExplorerEvent::BatchRename`]). Archives, remotes, closed folders and the Recycle Bin say they can't be
+    /// changed.
     pub fn batch_rename_folder(&mut self, cx: &mut Context<Self>) {
         let id = self.active_tab_id();
         if self.archive_of(Some(id)).is_some() || self.remote_of(Some(id)) {
@@ -210,7 +203,7 @@ impl Explorer {
 
     // ---- Pictures and cloud files ---------------------------------------------------------------------------
 
-    /// "Set as desktop background" (`setWallpaper`). Says [`ActionNotice::WallpaperSet`] or why not.
+    /// "Set as desktop background". Says [`ActionNotice::WallpaperSet`] or why not.
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
     pub fn set_wallpaper(&mut self, path: &str, cx: &mut Context<Self>) -> Task<()> {
         let setting = self.source.set_wallpaper(path);
@@ -227,9 +220,9 @@ impl Explorer {
         })
     }
 
-    /// "Rotate right" and "Rotate left" (`rotatePictures`): each picture turned in place, one after another
-    /// (a JPEG losslessly). Pictures that couldn't be turned are told together ([`ActionNotice::RotateFailed`],
-    /// the first three with their reasons), and the active tab is read again.
+    /// "Rotate right" and "Rotate left": each picture turned in place, one after another (a JPEG losslessly). Pictures
+    /// that couldn't be turned are told together ([`ActionNotice::RotateFailed`], the first three with their reasons),
+    /// and the active tab is read again.
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
     pub fn rotate_pictures(&mut self, paths: Vec<String>, clockwise: bool, cx: &mut Context<Self>) -> Task<()> {
         let tab = self.active_tab_id();
@@ -252,9 +245,8 @@ impl Explorer {
         })
     }
 
-    /// "Always keep on this device", "Free up space" and taking the first back (`cloudPin`): OneDrive's,
-    /// iCloud's and Dropbox's files. Says [`ActionNotice::CloudPinned`] or why not, and reads the active tab
-    /// again.
+    /// "Always keep on this device", "Free up space" and taking the first back: OneDrive's, iCloud's and Dropbox's
+    /// files. Says [`ActionNotice::CloudPinned`] or why not, and reads the active tab again.
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
     pub fn cloud_pin(&mut self, paths: Vec<String>, state: PinState, cx: &mut Context<Self>) -> Task<()> {
         let tab = self.active_tab_id();
@@ -282,10 +274,10 @@ impl Explorer {
 
     // ---- Scripts ---------------------------------------------------------------------------------------------
 
-    /// A script of the Scripts folder, run on `paths` in `cwd` (`runScript`): `script` is the script's file. A
-    /// script whose tool isn't installed asks for it ([`Request::InstallTool`]); one that would not fit on a
-    /// command line says so ([`ActionNotice::ScriptTooLong`]); otherwise the terminal runs it
-    /// ([`Request::Terminal`]), in a new tab titled with the script's name.
+    /// A script of the Scripts folder, run on `paths` in `cwd`: `script` is the script's file. A script whose tool
+    /// isn't installed asks for it ([`Request::InstallTool`]); one that would not fit on a command line says so
+    /// ([`ActionNotice::ScriptTooLong`]); otherwise the terminal runs it ([`Request::Terminal`]), in a new tab titled
+    /// with the script's name.
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
     pub fn run_script(&mut self, script: &str, cwd: &str, paths: Vec<String>, cx: &mut Context<Self>) -> Task<()> {
         let listing = self.source.scripts();
@@ -316,7 +308,7 @@ impl Explorer {
             cx.emit(ExplorerEvent::Request(Request::InstallTool { tool }));
             return;
         }
-        // The TypeScript counted UTF-16 units (`String.length`) and 3 for the quotes and a space each.
+        // Counted in UTF-16 units, and 3 for the quotes and a space each.
         let length: usize = paths.iter().map(|p| p.encode_utf16().count() + 3).sum();
         if length > LONGEST_COMMAND_LINE {
             self.say(
@@ -342,8 +334,8 @@ impl Explorer {
         })));
     }
 
-    /// "Open the Scripts folder" (`openScriptsFolder`): shown in the active tab, made with a script to start from
-    /// the first time. Resolves whether it opened; failing says `Couldn't open the Scripts folder`.
+    /// "Open the Scripts folder": shown in the active tab, made with a script to start from the first time. Resolves
+    /// whether it opened; failing says `Couldn't open the Scripts folder`.
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
     pub fn open_scripts_folder(&mut self, cx: &mut Context<Self>) -> Task<bool> {
         let making = self.source.scripts_folder();
@@ -362,14 +354,14 @@ impl Explorer {
 
     // ---- Remotes in File Explorer, on demand --------------------------------------------------------------
 
-    /// The remotes shown in File Explorer on demand, as last read (`useOnDemand.mounts`): the folder menu offers
-    /// "Stop showing in File Explorer" for these connections (fill `MenuData::on_demand` with their ids).
+    /// The remotes shown in File Explorer on demand, as last read: the folder menu offers "Stop showing in File
+    /// Explorer" for these connections (fill `MenuData::on_demand` with their ids).
     pub fn on_demand(&self) -> &[OnDemand] {
         &self.actions.on_demand
     }
 
-    /// Reads which remotes are shown in File Explorer (`refreshOnDemand`); [`ExplorerEvent::OnDemandChanged`]
-    /// when that differs. Call it at start.
+    /// Reads which remotes are shown in File Explorer; [`ExplorerEvent::OnDemandChanged`] when that differs. Call it at
+    /// start.
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
     pub fn refresh_on_demand(&mut self, cx: &mut Context<Self>) -> Task<()> {
         let listing = self.source.on_demand_list();
@@ -386,8 +378,8 @@ impl Explorer {
         })
     }
 
-    /// "Show in File Explorer, on demand" (`showOnDemand`): the remote `id`, called `name`, as a folder of
-    /// placeholders in File Explorer and every app's Open dialog. Says [`ActionNotice::OnDemandShown`] or why not.
+    /// "Show in File Explorer, on demand": the remote `id`, called `name`, as a folder of placeholders in File Explorer
+    /// and every app's Open dialog. Says [`ActionNotice::OnDemandShown`] or why not.
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
     pub fn show_on_demand(&mut self, id: &str, name: &str, cx: &mut Context<Self>) -> Task<()> {
         let mounting = self.source.on_demand_mount(id, name);
@@ -409,8 +401,7 @@ impl Explorer {
         })
     }
 
-    /// "Stop showing in File Explorer" (`hideOnDemand`): its placeholders go (what's on the remote stays). Says
-    /// nothing unless it fails.
+    /// "Stop showing in File Explorer": its placeholders go (what's on the remote stays). Says nothing unless it fails.
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
     pub fn hide_on_demand(&mut self, id: &str, cx: &mut Context<Self>) -> Task<()> {
         let unmounting = self.source.on_demand_unmount(id);

@@ -1,5 +1,5 @@
 //! Headless tests of the details view, on a fake disk behind the explorer: what is drawn (labels, roles), that
-//! presses and keys change the explorer as the TypeScript did, an Arabic name, and the Arabic interface.
+//! presses and keys change the explorer, an Arabic name, and the Arabic interface.
 
 use super::*;
 use crate::explorer::NavOptions;
@@ -438,7 +438,7 @@ fn escape_cancels_the_rename_and_leaving_the_box_commits(cx: &mut TestAppContext
     ui.press("escape");
     assert_eq!(ui.events(), [FileListEvent::CancelRename]);
 
-    // Another box: pressing on another row blurs it, which commits what is there (`onBlur`).
+    // Another box: pressing on another row blurs it, which commits what is there.
     ui.rename(None);
     ui.rename(Some("C:\\x\\berry.png"));
     ui.click(0);
@@ -1884,7 +1884,7 @@ fn nothing_is_dropped_into_a_closed_folder_and_a_closed_row_means_the_folder_sho
         Answer::Refuse
     );
 
-    // A closed folder's row isn't a place for files; it falls through to the folder shown, as the web's did.
+    // A closed folder's row isn't a place for files; it falls through to the folder shown.
     let disk = FakeDisk::new();
     let mut closed = folder("C:\\x", "locked");
     closed.attrs |= attr::CLOSED;

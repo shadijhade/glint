@@ -1,5 +1,5 @@
 //! The Portals section: the live portals mounted under `%USERPROFILE%\Glint portals`, as rows between the saved
-//! searches and This PC. Not in the TypeScript (portals came with 0.15).
+//! searches and This PC. Portals came with 0.15.
 //!
 //! A row is a folder that happens to be an archive, a search, a Git commit or a backup snapshot: a click opens it
 //! like any place. Its menu (right-click, the menu key or Shift+F10) has Open, Copy path, Refresh and Unmount.

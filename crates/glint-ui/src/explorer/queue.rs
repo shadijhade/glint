@@ -1,5 +1,4 @@
-//! The copy queue's side of the explorer. Ported from src/lib/queue.ts (`queueFiles`) and from explorer.ts
-//! (`initQueue`'s `whenFinished`).
+//! The copy queue's side of the explorer.
 //!
 //! Adding a job asks glint-core's queue (`queue_add`). Core tells how every job goes with its copy-queue event
 //! (all jobs); this part watches it only for the moment a job finishes: Undo is offered for what it made, what
@@ -18,7 +17,7 @@ use glint_model::paths::{base_name, parent_path, same_path};
 use gpui_kit::Task;
 use gpui_kit::{AsyncApp, Context, WeakEntity};
 
-/// Adds a copy or move to the queue and says the panel should show (`queueFiles`).
+/// Adds a copy or move to the queue and says the panel should show.
 pub(super) async fn queue_in(
     this: &WeakEntity<Explorer>,
     cx: &mut AsyncApp,
@@ -40,8 +39,8 @@ pub(super) async fn queue_in(
 }
 
 impl Explorer {
-    /// Queues a copy or a move of `sources` into `dest`, and shows the queue (`queueFiles`). The queue runs it
-    /// when the ones before it are done, with Pause and Resume, checking the copies afterwards where Settings say.
+    /// Queues a copy or a move of `sources` into `dest`, and shows the queue. The queue runs it when the ones before it
+    /// are done, with Pause and Resume, checking the copies afterwards where Settings say.
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
     #[cfg(test)]
     pub fn queue_files(

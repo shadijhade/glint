@@ -1,20 +1,17 @@
-//! Breadcrumbs, editing and completion (AddressBar.tsx).
+//! Breadcrumbs, editing and completion.
 //!
 //! The row above the files: Back, Forward, Up and Refresh, the address field (the folder as clickable
 //! breadcrumbs; a click on empty space or Ctrl+L turns it into a text box with completion), and the search
 //! box. It follows the active tab of the [`Explorer`](crate::explorer::Explorer) and keeps none of its state:
 //! the folder, history, filter and "typing a path" flag all live there.
 //!
-//! # What the TypeScript had, and where it is here
+//! # Where things are
 //!
-//! | TypeScript | Here |
-//! |---|---|
-//! | `NavButton`s, `AddressBar` | [`AddressBar`] (this file) |
-//! | `AddressInput`, `Suggestion` | `completion.rs` (the logic), this file (the box and its list) |
-//! | `openFlyout`, the chevron menus | `flyout.rs` |
-//! | `FILTERS`, `onFilterChange`, `onFindKeyDown`, the box | `search.rs` (the rules), `find.rs` (the box and its hints) |
-//! | `PaneSide` | `AddressBar::pane_side` |
-//! | arrows, Tab and Escape in the fields | `keys.rs` |
+//! - [`AddressBar`] (this file): the bar, its buttons, the address box and its list of suggestions.
+//! - `completion.rs`: what the address box offers as you type.
+//! - `flyout.rs`: the chevron menus.
+//! - `search.rs` (the rules) and `find.rs` (the box and its hints): the search box.
+//! - `keys.rs`: arrows, Tab and Escape in the fields.
 //!
 //! # Not here yet (each is a later part)
 //!
@@ -56,7 +53,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
 
-/// How far the pointer moves with a crumb held before the folder is dragged out (`crumbDragRef`, 6 px).
+/// How far the pointer moves with a crumb held before the folder is dragged out (6 px).
 const DRAG_THRESHOLD: f32 = 6.;
 
 pub use keys::{ListAccept, ListCancel, ListComplete, ListDown, ListFirst, ListLast, ListRemove, ListUp};
@@ -64,7 +61,7 @@ pub use keys::{ListAccept, ListCancel, ListComplete, ListDown, ListFirst, ListLa
 /// A listing with more entries than this is ranked on a background thread rather than while you type.
 const RANK_IN_BACKGROUND: usize = 5_000;
 
-/// How long the "copied" check stays on the copy button (the TypeScript's 1200 ms).
+/// How long the "copied" check stays on the copy button.
 const COPIED_FOR: Duration = Duration::from_millis(1200);
 
 /// What the bar tells the rest of the window. The workspace wires these up; the comments say what each
@@ -74,14 +71,14 @@ pub enum AddressBarEvent {
     /// Give the keyboard to the file list or grid: Escape left a field, or a path was entered and opened.
     /// With `first`, move to its first item as well (Down arrow out of the search box).
     FocusFiles { first: bool },
-    /// Enter in the search box: search the folder and its subfolders (`runFind(query)`).
+    /// Enter in the search box: search the folder and its subfolders.
     RunFind { query: String },
-    /// The search text became empty (or holds only a `git:` filter) while search results were shown:
-    /// `leaveFind()`.
+    /// The search text became empty (or holds only a `git:` filter) while search results were
+    /// shown.
     LeaveFind,
-    /// The search was cleared (Escape or the clear button; the filter is already empty): `clearFind()`.
+    /// The search was cleared (Escape or the clear button; the filter is already empty).
     ClearFind,
-    /// Refresh (F5) while search results are shown: run that search again (`refresh` in explorer.ts).
+    /// Refresh (F5) while search results are shown: run that search again.
     RerunFind { query: String, scope: String },
 }
 
@@ -277,13 +274,13 @@ pub struct AddressBar {
     edit: Entity<InputState>,
     editing: bool,
     typed: Typed,
-    /// Listings by folder while the box is open (the TypeScript's `cacheRef`).
+    /// Listings by folder while the box is open.
     cache: HashMap<String, Arc<[FileEntry]>>,
     /// The listing of the typed folder, with its cache key, once it has arrived.
     listed: Option<(String, Arc<[FileEntry]>)>,
     listing: Option<(String, Task<()>)>,
     suggestions: Vec<Suggestion>,
-    /// The highlighted suggestion (`activeIndex`, -1 for none).
+    /// The highlighted suggestion, if any.
     active: Option<usize>,
     rank_seq: u64,
     ranking: Option<Task<()>>,
@@ -444,8 +441,8 @@ impl AddressBar {
         self.editing
     }
 
-    /// The folder shown is in a Git repository, so the search box's hints include `git:` (`useGit(...).view`).
-    /// The bar asks the Git model itself ([`git::in_repository`]); this is for a bar without one.
+    /// The folder shown is in a Git repository, so the search box's hints include `git:`. The bar asks the Git model
+    /// itself ([`git::in_repository`]); this is for a bar without one.
     pub fn set_in_repository(&mut self, in_repository: bool, cx: &mut Context<Self>) {
         if self.in_repository != in_repository {
             self.in_repository = in_repository;
@@ -844,7 +841,7 @@ impl AddressBar {
         window.focus(&self.focus, cx);
     }
 
-    /// Middle click: the folder in a new tab, and you stay where you are (`middleClickOpens`).
+    /// Middle click: the folder in a new tab, and you stay where you are.
     fn open_in_new_tab(&mut self, path: &str, cx: &mut Context<Self>) {
         self.explorer
             .update(cx, |explorer, cx| explorer.open_in_new_tab(path, cx));
@@ -1678,7 +1675,7 @@ impl AddressBar {
         // A parent folder says what it holds when the pointer rests on it (the one you are in is on the page).
         let peek = (!last).then(|| self.crumb_peek(crumb, None)).flatten();
         // A folder on disk takes files, and can be dragged out: not an archive, a remote, This PC, the Recycle
-        // Bin, Recent or the Gallery (`writableCrumb`).
+        // Bin, Recent or the Gallery.
         let writable = crumb_takes_files(crumb);
         let (press_path, move_path) = (crumb.path.clone(), crumb.path.clone());
         let button = div()
@@ -1835,7 +1832,7 @@ impl AddressBar {
 }
 
 /// Whether a folder crumb takes files dropped on it and can be dragged out: a folder on disk, not an archive, a
-/// remote, This PC, the Recycle Bin, Recent or the Gallery (`writableCrumb`).
+/// remote, This PC, the Recycle Bin, Recent or the Gallery.
 fn crumb_takes_files(crumb: &CrumbView) -> bool {
     !crumb.archive
         && !in_archive_path(&crumb.path)

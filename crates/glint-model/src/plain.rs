@@ -1,11 +1,9 @@
-//! Ported from src/lib/plain.ts.
-//!
 //! Plain words into the search box's filters: "pdfs from last week over 5 mb" is `ext:pdf dm:7d size:>5mb`.
 //! A small lexicon, read as you type and in microseconds, nothing leaving the PC. The box offers what it
 //! read under it, and Tab puts the filters in the box, so the syntax is learned by using it.
 //!
-//! Nothing here depends on today's date: ages come out as relative filters (`dm:7d`), so no `now` is needed.
-//! The output strings are byte-identical to the TypeScript, because the rest of Glint parses them.
+//! Nothing here depends on today's date: ages come out as relative filters (`dm:7d`), so no `now` is needed. The rest
+//! of Glint parses the output strings, so their exact text matters.
 
 use crate::js::{is_js_space, js_round, number_to_string};
 
@@ -39,7 +37,7 @@ struct Kind {
     media: Option<Media>,
 }
 
-/// Kinds of files by the words for them, as Glint's own groups have them (fileTypes.ts).
+/// Kinds of files by the words for them, as Glint's own groups have them.
 const KINDS: &[Kind] = &[
     Kind {
         forms: &["photos", "photo", "pictures", "picture", "pics", "images", "image"],
@@ -116,9 +114,7 @@ const FILLER: &[&str] = &[
     "in", "on", "at", "since", "changed", "modified", "edited", "updated", "saved", "made", "created",
 ];
 
-// NOTE(port): the TypeScript looked these words up in plain objects, so a word like "constructor" or
-// "toString" found a property of Object.prototype and was treated as a unit or comparison. That is a bug;
-// here only the listed words match.
+// Only the listed words are units and comparisons: any other word, "constructor" and "toString" included, is neither.
 
 /// Size units: the word to (filter unit, how the chip writes it).
 fn size_unit(word: &str) -> Option<(&'static str, &'static str)> {

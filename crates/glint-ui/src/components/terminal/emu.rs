@@ -1,7 +1,6 @@
 //! A terminal's screen: `alacritty_terminal`'s `Term` fed by vte's parser, behind one lock.
 //!
-//! Replaces what xterm.js (or ghostty-web) kept inside the TypeScript's `TermLike` (src/lib/terminal.ts): the
-//! grid of cells, the scrollback, the selection, the modes a program sets (application cursor keys, bracketed
+//! The grid of cells, the scrollback, the selection, the modes a program sets (application cursor keys, bracketed
 //! paste, mouse reporting) and the colors. Nothing here knows GPUI, so a screen is tested by feeding it bytes.
 //!
 //! **Who touches it.** The thread that reads the shell's output ([`Screen::feed`]) parses into the grid under
@@ -26,7 +25,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
-/// The scrollback kept (`scrollback: 5000` in TerminalPanel.tsx).
+/// The scrollback kept.
 pub const SCROLLBACK: usize = 5000;
 /// The smallest grid a terminal is resized to (alacritty's own minimums, and what term.rs allows).
 pub const MIN_COLS: usize = 10;
@@ -34,19 +33,19 @@ pub const MIN_ROWS: usize = 2;
 
 // ---- Colors -------------------------------------------------------------------------------------------------
 
-/// Windows Terminal's Campbell colors (`DARK` in TerminalPanel.tsx).
+/// Windows Terminal's Campbell colors.
 const DARK: [u32; 16] = [
     0x0c0c0c, 0xc50f1f, 0x13a10e, 0xc19c00, 0x0037da, 0x881798, 0x3a96dd, 0xcccccc, 0x767676, 0xe74856, 0x16c60c,
     0xf9f1a5, 0x3b78ff, 0xb4009e, 0x61d6d6, 0xf2f2f2,
 ];
-/// One Half Light, for the light theme (`LIGHT` in TerminalPanel.tsx).
+/// One Half Light, for the light theme.
 const LIGHT: [u32; 16] = [
     0x383a42, 0xe45649, 0x50a14f, 0xc18401, 0x0184bc, 0xa626a4, 0x0997b3, 0xfafafa, 0x4f525e, 0xe06c75, 0x98c379,
     0xe5c07b, 0x61afef, 0xc678dd, 0x56b6c2, 0xffffff,
 ];
 
-/// The terminal's colors (`terminalTheme()`): the app's card as its background, its text color, the primary
-/// color for the cursor, and the ANSI sixteen. All are `0xRRGGBB`.
+/// The terminal's colors: the app's card as its background, its text color, the primary color for the cursor, and the
+/// ANSI sixteen. All are `0xRRGGBB`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Palette {
     /// Whether this is the dark set.
@@ -54,7 +53,7 @@ pub struct Palette {
     pub background: u32,
     pub foreground: u32,
     pub cursor: u32,
-    /// The text under a block cursor (`cursorAccent`).
+    /// The text under a block cursor.
     pub cursor_accent: u32,
     pub selection: u32,
     /// Black, red, green, yellow, blue, magenta, cyan, white, then their bright versions.
@@ -425,7 +424,7 @@ pub struct Emu {
 fn config(history: usize) -> Config {
     Config {
         scrolling_history: history,
-        // The cursor blinks (`cursorBlink: true`); a program can change that.
+        // The cursor blinks; a program can change that.
         default_cursor_style: CursorStyle {
             shape: CursorShape::Block,
             blinking: true,

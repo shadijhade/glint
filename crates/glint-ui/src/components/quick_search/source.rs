@@ -1,8 +1,6 @@
 //! Where Quick Search's answers come from: glint-core in the app, a fake in tests.
 //!
-//! Ported from the calls QuickSearch.tsx made (`findFiles`, `cancelFind`, `listDrives`, `openItem`,
-//! `startDrag`, `quick_dialog`, `quick_jump`, `zoxide_folders`). The view asks a [`Source`] and never calls
-//! core itself, so tests inject a fake and nothing touches the PC.
+//! The view asks a [`Source`] and never calls core itself, so tests inject a fake and nothing touches the PC.
 //!
 //! **Searching.** [`Source::find`] starts core's `find_files` and hands back a stream of [`Found`]: who is
 //! answering, the best [`LIMIT`](super::search::LIMIT) results so far (ranked), an error, and the end. Core's
@@ -62,14 +60,14 @@ pub trait Source {
         options: Options,
     ) -> Fut<Result<async_channel::Receiver<Found>, String>>;
 
-    /// Ends the search in flight (`cancelFind`), if there is one.
+    /// Ends the search in flight, if there is one.
     fn cancel(&self);
 
     /// zoxide's folders with their scores, empty when it isn't installed.
     fn zoxide(&self) -> Fut<Vec<(String, f64)>>;
 
     /// Opens a file with its app, a program, a folder in File Explorer's way: `Some(folder)` when the item was a
-    /// shortcut to a folder, for Glint to open (`openItem`).
+    /// shortcut to a folder, for Glint to open.
     fn open(&self, path: String) -> Fut<Result<Option<String>, String>>;
 
     /// Whether Quick Search was summoned over an Open or Save As dialog (`quick_dialog`).

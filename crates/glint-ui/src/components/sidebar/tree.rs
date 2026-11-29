@@ -1,6 +1,4 @@
 //! The folder tree's data: which folders are open and what is in each.
-//! Ported from the state and pure functions of src/components/explorer/FolderTree.tsx (`useTree`, `keyOf`,
-//! `revealInTree`, `treeSaw`, `treeHiddenChanged`).
 //!
 //! Nothing here touches GPUI: the sidebar owns one [`Tree`], asks it what to read, and does the reading on
 //! core's runtime. A folder is keyed by its path in lower case ([`key_of`]), so `C:\Users` and `c:\users\`
@@ -52,7 +50,7 @@ pub fn core_subfolders() -> SubfolderSource {
     })
 }
 
-/// A path as the tree keys it: lower case, a drive as `c:\` and no other trailing separator (`keyOf`).
+/// A path as the tree keys it: lower case, a drive as `c:\` and no other trailing separator.
 pub fn key_of(path: &str) -> String {
     let lower = path.to_lowercase();
     let bytes = lower.as_bytes();
@@ -64,8 +62,8 @@ pub fn key_of(path: &str) -> String {
     lower.trim_end_matches(['\\', '/']).to_string()
 }
 
-/// The folders to open so `path` shows in the tree below the closest of `roots` it is inside, outermost first
-/// (the chain `revealInTree` opens). Empty when no root holds it (`File Explorer's "Expand to open folder"`).
+/// The folders to open so `path` shows in the tree below the closest of `roots` it is inside, outermost first (File
+/// Explorer's "Expand to open folder"). Empty when no root holds it.
 pub fn reveal_chain(path: &str, roots: &[String]) -> Vec<String> {
     let lower = key_of(path);
     let root = roots
@@ -91,7 +89,7 @@ pub fn reveal_chain(path: &str, roots: &[String]) -> Vec<String> {
     chain
 }
 
-/// Which folders are open in the tree, and what is in each (`useTree`).
+/// Which folders are open in the tree, and what is in each.
 #[derive(Default)]
 pub struct Tree {
     /// Open folders: key to the path as it was asked for (what is read again when the hidden setting changes).
@@ -110,7 +108,7 @@ pub struct Tree {
 const REVEALED_KEPT: usize = 32;
 
 impl Tree {
-    /// Whether the folder is open (`isTreeOpen`).
+    /// Whether the folder is open.
     pub fn is_open(&self, path: &str) -> bool {
         self.open.contains_key(&key_of(path))
     }
@@ -125,8 +123,8 @@ impl Tree {
         matches!(self.kids(path), Some(Kids::Loading))
     }
 
-    /// Opens or closes a folder (`toggleFolder`). Returns true when it opened, so the caller reads it again. A
-    /// folder opened or closed by hand stays as it was left when the tree follows the folder shown elsewhere.
+    /// Opens or closes a folder. Returns true when it opened, so the caller reads it again. A folder opened or closed
+    /// by hand stays as it was left when the tree follows the folder shown elsewhere.
     pub fn set_open(&mut self, path: &str, open: bool) -> bool {
         let key = key_of(path);
         self.revealed.retain(|revealed| *revealed != key);
@@ -189,8 +187,8 @@ impl Tree {
         true
     }
 
-    /// What a folder's listing says is in it (`treeSaw`): the folders it already knew keep what it knew of
-    /// them. Does nothing for a folder that isn't open. True when the tree's rows changed.
+    /// What a folder's listing says is in it: the folders it already knew keep what it knew of them. Does nothing for a
+    /// folder that isn't open. True when the tree's rows changed.
     pub fn saw(&mut self, path: &str, entries: &[FileEntry], hidden: bool) -> bool {
         let key = key_of(path);
         if !self.open.contains_key(&key) {
@@ -216,8 +214,7 @@ impl Tree {
         true
     }
 
-    /// Hidden folders were shown or hidden (`treeHiddenChanged`): forgets what was read and returns the open
-    /// folders, to read again.
+    /// Hidden folders were shown or hidden: forgets what was read and returns the open folders, to read again.
     pub fn hidden_changed(&mut self) -> Vec<String> {
         self.kids.clear();
         self.reads.clear();

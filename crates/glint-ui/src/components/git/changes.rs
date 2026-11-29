@@ -1,18 +1,17 @@
 //! What changed in a file since its last commit: its version in HEAD against the one on disk, line by line, with
-//! the two side by side one click away. Ported from src/components/explorer/ChangesView.tsx.
+//! the two side by side one click away.
 //!
-//! | TypeScript                                   | Here                                                          |
-//! |----------------------------------------------|---------------------------------------------------------------|
-//! | `ChangesView`                                | [`ChangesView`], the preview's "Changes" view of a file        |
-//! | `gitDiff(entry.path)`                        | `Source::diff`, on core's runtime                             |
-//! | `sideBySide`, `compareFiles({ … })`          | [`ChangesView::side_by_side`] and [`sides`], through `dialogs::compare_files::open_sides` |
-//! | `gitHeadDiscard(copy)` on close              | the `on_close` handed to `open_sides`                         |
-//! | the rows (`role="table"`)                    | a `uniform_list` of lines, gaps and the cut note              |
-//! | `Centered`                                   | `components::preview::states::centered`                        |
+//! - [`ChangesView`]: the preview's "Changes" view of a file.
+//! - `Source::diff` reads the diff, on core's runtime.
+//! - [`ChangesView::side_by_side`] and [`sides`] open the two side by side, through
+//!   `dialogs::compare_files::open_sides`.
+//! - The `on_close` handed to `open_sides` removes the copy of the version in HEAD.
+//! - The rows are a `uniform_list` of lines, gaps and the cut note.
+//! - The centred messages are `components::preview::states::centered`.
 //!
-//! **Long files.** The diff is at most 5,000 lines (glint-core cuts it) and the rows are a virtualized list, so
-//! only the dozen on screen are built. A line is one row of the list: one longer than [`MAX_SHOWN`] characters is
-//! cut when drawn (the TypeScript wrapped it).
+//! **Long files.** The diff is at most 5,000 lines (glint-core cuts it) and the rows are a virtualized list, so only
+//! the dozen on screen are built. A line is one row of the list: one longer than [`MAX_SHOWN`] characters is cut when
+//! drawn.
 
 use super::model::{Source, shared};
 use super::words::{self, Tone};
@@ -189,8 +188,8 @@ impl ChangesView {
         cx.notify();
     }
 
-    /// Shows the last commit's version and this one side by side (`sideBySide`): the commit's is written to a
-    /// temp copy, which is removed when the comparison closes.
+    /// Shows the last commit's version and this one side by side: the commit's is written to a temp copy, which is
+    /// removed when the comparison closes.
     pub fn side_by_side(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let path = self.entry.path.clone();
         let asked = self.source.head_copy(path.clone());

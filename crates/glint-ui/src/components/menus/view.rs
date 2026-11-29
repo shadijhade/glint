@@ -1,4 +1,4 @@
-//! Draws a menu and drives it from the keyboard (the popover in src/components/Menu.tsx).
+//! Draws a menu and drives it from the keyboard.
 //!
 //! The kit's `PopupMenu` is not used for this because Glint's menus need three things it doesn't have: a strip of
 //! icon buttons at the top, headings, and rows that are not mirrored by the kit for the Arabic interface. This
@@ -11,11 +11,11 @@
 //! a click opens it at once. Flyouts nest. `levels[0]` is the menu, the rest are its flyouts, and `active` is
 //! the column the keyboard is in.
 //!
-//! **Keys.** Down and Up move through everything that can be chosen in the active column, round the ends; Home
-//! and End jump; Enter and Space choose; the arrow toward the end of the line (Right in English, Left in Arabic)
-//! opens a submenu and moves into it or, in the strip, moves to the next button; the arrow toward the start (and
-//! Backspace) goes back to the submenu's row; Escape does that too, and closes the menu from the top. The first
-//! row past the strip is selected when a menu opens, as `focusFirst` did.
+//! **Keys.** Down and Up move through everything that can be chosen in the active column, round the ends; Home and End
+//! jump; Enter and Space choose; the arrow toward the end of the line (Right in English, Left in Arabic) opens a
+//! submenu and moves into it or, in the strip, moves to the next button; the arrow toward the start (and Backspace)
+//! goes back to the submenu's row; Escape does that too, and closes the menu from the top. The first row past the strip
+//! is selected when a menu opens.
 //!
 //! **Height.** No column is taller than `kit::menu_max_height`. The head and the strip stay put and the rows
 //! scroll under them, with a thin scroll bar, and the bottom edge fades while more is below.
@@ -563,7 +563,7 @@ impl MenuView {
         cx.emit(MenuViewEvent::Chose(entry.run));
     }
 
-    /// The keyboard (`onKeyDown` in `useMenu`).
+    /// The keyboard.
     fn on_key_down(&mut self, event: &KeyDownEvent, _: &mut Window, cx: &mut Context<Self>) {
         let mods = event.keystroke.modifiers;
         if mods.control || mods.alt || mods.platform {

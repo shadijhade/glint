@@ -1,6 +1,6 @@
 //! Links in terminal text: web addresses and Windows paths, found with plain character scanning.
 //!
-//! The terminal opens a link on Ctrl+click. xterm.js had a web-links addon for this; here the text of the
+//! The terminal opens a link on Ctrl+click. The text of the
 //! (possibly wrapped) line is scanned for `http://` and `https://` addresses, `mailto:` addresses and Windows
 //! paths (`C:\folder\file.txt`, `\\server\share`, with a `:line:column` tail cut off). The scanning works on
 //! `char`s and returns char positions, which the caller maps to cells.

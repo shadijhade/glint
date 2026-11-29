@@ -1,8 +1,7 @@
 //! Searching inside files: the other half of a search. `find.rs` looks for the words in names; this looks for them
 //! in what the files hold, and adds the files whose lines match to the same run, so one list shows both.
 //!
-//! It replaces the text mode the window once had (Search.tsx, Results.tsx and the `search` of App.tsx): the same
-//! engines answer, what they find is a file's row with its matching lines under it.
+//! The engines of text search answer; what they find is a file's row with its matching lines under it.
 //!
 //! # How it runs
 //!

@@ -1,10 +1,10 @@
-//! The preview pane beside the files (`PreviewPane` in Explorer.tsx and `FilePreview` in FilePreview.tsx).
+//! The preview pane beside the files.
 //!
 //! It shows what the active tab has selected: one item as its [`EntryView`], several as a deck and their totals,
-//! nothing as a card about the folder (or the Recycle Bin, the Gallery, Recent, a folder Windows keeps closed).
-//! A single item is shown once the selection has rested for 70 ms (`useSettled`), so arrowing quickly through a
-//! list doesn't load every file on the way; the other states show at once. What a selection is made of is worked
-//! out on a background thread, so a folder of a million files with everything selected doesn't stop the UI.
+//! nothing as a card about the folder (or the Recycle Bin, the Gallery, Recent, a folder Windows keeps closed). A
+//! single item is shown once the selection has rested for 70 ms, so arrowing quickly through a list doesn't load every
+//! file on the way; the other states show at once. What a selection is made of is worked out on a background thread, so
+//! a folder of a million files with everything selected doesn't stop the UI.
 //!
 //! Between two items the old preview stays up until the new one is ready (its picture decoded, its text read,
 //! its details in), at most [`HOLD`]: the pane never shows the empty frame of a preview still being read. The
@@ -29,7 +29,7 @@ use gpui_kit::{Subscription, Task};
 use std::sync::Arc;
 use std::time::Duration;
 
-/// How long a selection rests before one item is previewed (`useSettled(…, 70)`).
+/// How long a selection rests before one item is previewed.
 const SETTLE: Duration = Duration::from_millis(70);
 /// The longest the old preview stays up for the next one to be ready; after it the new one shows as it is.
 const HOLD: Duration = Duration::from_millis(150);
@@ -39,7 +39,7 @@ const DECK: usize = 3;
 const CARD: f32 = 72.;
 const THUMB: f32 = 56.;
 
-/// What the folder shown has to say when nothing is selected (`FolderSummary`).
+/// What the folder shown has to say when nothing is selected.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Summary {
     /// The folder, or where a search looks.
@@ -69,8 +69,8 @@ impl Scan {
 }
 
 impl Summary {
-    /// What `tab` shows, with what its listing was scanned for and the total its folder sizes came to (the bin's
-    /// own total comes first: `binTotal ?? sizeRun?.total`).
+    /// What `tab` shows, with what its listing was scanned for and the total its folder sizes came to (the bin's own
+    /// total comes first).
     fn of(tab: &Tab, scan: Scan, sized: Option<u64>) -> Summary {
         let find = tab.find.is_some();
         Summary {
@@ -796,7 +796,7 @@ impl PreviewPane {
     }
 }
 
-/// Zip: a .zip beside the items (`compressEntries`).
+/// Zip: a .zip beside the items.
 fn zip(_window: &mut Window, cx: &mut App, paths: Vec<String>) {
     explorer::explorer(cx).update(cx, |explorer, cx| {
         explorer.compress(paths, CompressFormat::Zip, None, cx).detach()

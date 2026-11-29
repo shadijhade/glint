@@ -1,15 +1,13 @@
-//! Files dropped onto the list from File Explorer, the desktop, another pane or tab, or the list itself
-//! (`targetAt` and `onDrag` in Explorer.tsx, `dropTarget` in FileList.tsx).
+//! Files dropped onto the list from File Explorer, the desktop, another pane or tab, or the list itself.
 //!
 //! A folder row takes the files into that folder; the empty area, the header and any other row take them into
 //! the folder shown. The list answers each pointer move with what a drop there would do, so Windows shows
 //! its cursor and the words on the dragged picture ("Copy to Reports", "Move to Reports"), and lights the
 //! place under the pointer. The drop itself is the explorer's `drop_files`.
 //!
-//! Refused, as the web refused: an archive (read-only), a folder Windows keeps closed, the Recycle Bin's items
-//! (but the Recycle Bin itself takes files, to recycle them), and where the files already are or into
-//! themselves. Not as the web did: a remote's folder is refused at the pointer, where the web accepted it and
-//! then said it is read-only, and so are Recent and the Gallery, which are searches and not folders.
+//! Refused: an archive (read-only), a folder Windows keeps closed, the Recycle Bin's items (but the Recycle Bin itself
+//! takes files, to recycle them), and where the files already are or into themselves. A remote's folder is refused at
+//! the pointer too, and so are Recent and the Gallery, which are searches and not folders.
 
 use super::cells::drop_path;
 use super::lego;
@@ -153,7 +151,7 @@ impl FileList {
     }
 
     /// What a folder is called on the dragged picture: a drive's name, a known folder's, else its own, in the
-    /// interface language (`dropName`).
+    /// interface language.
     fn drop_name(&self, path: &str, cx: &App) -> String {
         self.explorer.read(cx).tab_name(path)
     }
@@ -295,8 +293,8 @@ impl FileList {
         }
     }
 
-    /// Files were dropped on the list (`dropFiles`): executes a ready File Lego recipe if hovering a
-    /// matching file row, or copies/moves into the folder under the pointer.
+    /// Files were dropped on the list: executes a ready File Lego recipe if hovering a matching
+    /// file row, or copies/moves into the folder under the pointer.
     pub(super) fn take_drop(&mut self, dropped: &ExternalPaths, window: &mut Window, cx: &mut Context<Self>) {
         let lego = match self.drop_at.take() {
             Some(DropAt::Lego { path, recipe }) => Some((path, recipe)),

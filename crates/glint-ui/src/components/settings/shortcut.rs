@@ -1,15 +1,15 @@
 //! The quick search shortcut field: what is accepted, how it is written down, and what is said when it isn't.
 //!
-//! The TypeScript offered three presets and Off. Here a custom shortcut can be typed too, checked with the
-//! tray's own parser (`platform::tray::parse`, the one `RegisterHotKey` is given), so a shortcut that is
-//! accepted here is one the tray can register. Another app holding it is only known when registering, which
-//! `startup.rs` does when the setting changes; [`hint`] says so once it is told.
+//! Three presets and Off, and a custom shortcut can be typed too, checked with the tray's own parser
+//! (`platform::tray::parse`, the one `RegisterHotKey` is given), so a shortcut that is accepted here is one the tray
+//! can register. Another app holding it is only known when registering, which `startup.rs` does when the setting
+//! changes; [`hint`] says so once it is told.
 
 use crate::platform::tray;
 use crate::t;
 use gpui_kit::SharedString;
 
-/// The presets of the TypeScript's segmented choice, in its order.
+/// The presets of the segmented choice, in order.
 pub const PRESETS: [&str; 3] = ["Ctrl+Alt+F", "Ctrl+Alt+Space", "Ctrl+Shift+Space"];
 
 /// Why `typed` can't be the shortcut, or the shortcut written the way the settings keep it ("Ctrl+Alt+Space").

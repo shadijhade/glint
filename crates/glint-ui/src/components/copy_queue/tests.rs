@@ -40,7 +40,7 @@ fn time_left_and_time_taken_round_as_the_typescript_did() {
     assert_eq!(left(&j), "6 s left");
     j.bytes_done = 999;
     assert_eq!(left(&j), "1 s left");
-    // 59.5 s rounds to 60 s: the TypeScript's `< 60` test is on the unrounded number.
+    // 59.5 s rounds to 60 s: the `< 60` test is on the unrounded number.
     j.bytes = 100_000;
     j.bytes_done = 100_000 - 5_950;
     assert_eq!(left(&j), "60 s left");

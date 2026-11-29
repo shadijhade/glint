@@ -721,7 +721,7 @@ fn read_line(line: &str, synced: &mut Synced, side: &mut Side) {
     let message = entry.get("msg").and_then(Value::as_str).unwrap_or("").trim();
     let object = entry.get("object").and_then(Value::as_str).unwrap_or("").to_string();
     let skipped = entry.get("skipped").and_then(Value::as_str).unwrap_or("");
-    // bisync says where it goes before it does it: "- Path2  Do queued copies to  - Path1".
+    // bisync says where it goes before it does it: "- Path2 Do queued copies to - Path1".
     if let Some(at) = message.find("Do queued ") {
         *side = if message[at..].contains("Path1") {
             Side::Here

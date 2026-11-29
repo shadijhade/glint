@@ -1,8 +1,7 @@
-//! What the file operations tell the person, worded as the web app's toasts were: the explorer's
-//! [`OpNotice`]s as notifications (with an Undo button where one is offered), the slow-work notice and the
-//! taskbar button while an operation runs ([`BusyEvent`]), the questions asked before acting ([`Ask`]), and
-//! what archive work says ([`ArchiveNotice`]): its progress with a Stop button, what it skipped, what it made;
-//! what the menus' other actions say ([`ActionNotice`]).
+//! What the file operations tell the person: the explorer's [`OpNotice`]s as notifications (with an Undo button where
+//! one is offered), the slow-work notice and the taskbar button while an operation runs ([`BusyEvent`]), the questions
+//! asked before acting ([`Ask`]), and what archive work says ([`ArchiveNotice`]): its progress with a Stop button, what
+//! it skipped, what it made; what the menus' other actions say ([`ActionNotice`]).
 //!
 //! The workspace calls these from its subscription to the explorer, with the main window at hand. The one
 //! exception is [`service_update`]: start-up calls it once, after the first folders are open.
@@ -20,7 +19,7 @@ use glint_model::paths::base_name;
 use std::sync::Arc;
 use std::time::Duration;
 
-/// The notification that offers Undo (the web app's toast id "undo"), keyed by its step.
+/// The notification that offers Undo, keyed by its step.
 struct UndoToast;
 /// What undoing said (id "undone"): a newer one replaces it.
 struct UndoneToast;
@@ -29,7 +28,7 @@ struct EmptiedToast;
 /// The slow-work notice, keyed by the operation.
 struct BusyToast;
 
-/// How long the Undo offer stays, as the web app's 8 s toast.
+/// How long the Undo offer stays: 8 s.
 const UNDO_FOR: Duration = Duration::from_secs(8);
 
 fn name_of(path: &str) -> String {
@@ -105,7 +104,7 @@ pub fn show(notice: &OpNotice, window: &mut Window, cx: &mut App) {
             } else {
                 t!("Copied {what}", what = items(*count))
             };
-            // The web app's 1.5 s toast: the kit's own autohide is short enough for it.
+            // A 1.5 s notice: the kit's own autohide is short enough for it.
             Notification::success(message)
         }
         OpNotice::EmptiedBin => Notification::success(t!("Emptied the Recycle Bin")).id::<EmptiedToast>(),
@@ -166,7 +165,7 @@ pub fn show(notice: &OpNotice, window: &mut Window, cx: &mut App) {
     window.push_notification(note, cx);
 }
 
-/// Shows an Undo offer and takes it away after the web app's 8 s (the kit keeps a notification with a button).
+/// Shows an Undo offer and takes it away after 8 s (the kit keeps a notification with a button).
 fn offer_undo(note: Notification, undo: UndoId, window: &mut Window, cx: &mut App) {
     window.push_notification(note, cx);
     let handle = window.window_handle();
@@ -231,7 +230,7 @@ pub fn busy(event: &BusyEvent, window: &mut Window, cx: &mut App) {
     }
 }
 
-/// Asks what the web app asked before acting, and acts on yes.
+/// Asks before acting, and acts on yes.
 pub fn ask(question: &Ask, window: &mut Window, cx: &mut App) {
     match question {
         Ask::Purge(purge) => {
@@ -265,11 +264,11 @@ pub fn ask(question: &Ask, window: &mut Window, cx: &mut App) {
     }
 }
 
-/// The instant-search offer, kept up for the web app's 15 s.
+/// The instant-search offer, kept up for 15 s.
 struct OfferToast;
 
-/// What searching tells the person. The instant-search offer is made once ever (`firstNotice("offer-instant-search")`),
-/// remembered in the saved state (also from the old app's).
+/// What searching tells the person. The instant-search offer is made once ever, remembered in the saved state (also
+/// from a version before 0.10's).
 pub fn find(notice: &FindNotice, window: &mut Window, cx: &mut App) {
     match notice {
         FindNotice::NothingBelowRecycleBin => window.push_notification(
@@ -329,7 +328,7 @@ struct ServiceToast;
 /// The offer to update the service with administrator approval.
 struct ServiceOfferToast;
 
-/// How long the update offer stays, as the web app's 15 s toast.
+/// How long the update offer stays: 15 s.
 const SERVICE_OFFER_FOR: Duration = Duration::from_secs(15);
 
 /// What the service's update asks of glint-core: where it stands, the quiet update, and the update with
@@ -392,12 +391,11 @@ fn updating_service() -> Notification {
         .autohide(false)
 }
 
-/// After the app updates, its service follows (`noticeServiceUpdate`): once per run, if the service runs an older
-/// build than the app, it takes the one that ships with the app by itself when it can (from after 0.9, and when
-/// the build has the release's signature for it), with "Updating instant search…" while it does and "Instant
-/// search is updated" after. Otherwise it keeps running the version it had, and a notice offers the update with
-/// administrator approval, once per app version (`firstNotice("service-update-notice")`, remembered in the saved
-/// state, also from the old app's). Nothing waits on the UI thread.
+/// After the app updates, its service follows: once per run, if the service runs an older build than the app, it takes
+/// the one that ships with the app by itself when it can (from after 0.9, and when the build has the release's
+/// signature for it), with "Updating instant search…" while it does and "Instant search is updated" after. Otherwise it
+/// keeps running the version it had, and a notice offers the update with administrator approval, once per app version
+/// (remembered in the saved state, also from a version before 0.10's). Nothing waits on the UI thread.
 pub fn service_update(window: &mut Window, cx: &mut App) {
     // The main process looks after the service; a secondary window would offer the same update twice.
     if crate::platform::secondary::is_secondary() || cx.has_global::<ServiceChecked>() {
@@ -469,8 +467,8 @@ fn offer_service_update(version: &str, window: &mut Window, cx: &mut App) {
     remove_after::<ServiceOfferToast>(SERVICE_OFFER_FOR, window, cx);
 }
 
-/// Updates the service after Windows asks for administrator approval (the offer's Update button), and says how it
-/// went; declining the prompt says nothing (`turnOnIndex` when updating).
+/// Updates the service after Windows asks for administrator approval (the offer's Update button), and says how it went;
+/// declining the prompt says nothing.
 pub fn update_instant_search(window: &mut Window, cx: &mut App) {
     let Some(source) = service_source(cx) else {
         return;
@@ -494,7 +492,7 @@ pub fn update_instant_search(window: &mut Window, cx: &mut App) {
         .detach();
 }
 
-/// Archive work's notice, keyed by the job (the web app's loading toast with its id).
+/// Archive work's notice, keyed by the job.
 struct ArchiveToast;
 /// "Ready to drag" (id "drag-ready").
 struct DragReadyToast;
@@ -601,7 +599,7 @@ pub fn archive(notice: &ArchiveNotice, window: &mut Window, cx: &mut App) {
                 .id::<SkippedToast>()
                 .autohide(false);
             window.push_notification(note, cx);
-            // The web app's 10 s warning.
+            // A 10 s warning.
             let handle = window.window_handle();
             cx.spawn(async move |cx| {
                 cx.background_executor().timer(Duration::from_secs(10)).await;

@@ -1,22 +1,20 @@
 //! Making files smaller: "Make smaller…" (videos, photos, PNGs, BMPs, PDFs, Office files).
-//! Ported from src/components/explorer/ShrinkDialog.tsx, built the way [`super::drive_health`] is.
+//! Built the way [`super::drive_health`] is.
 //!
-//! | TypeScript                          | Here                                                              |
-//! |-------------------------------------|-------------------------------------------------------------------|
-//! | `KINDS`, `canShrink`                | [`kind_of`], [`can_shrink`] (by name; the menus know the rest)    |
-//! | `openShrink(entries)`               | [`open`]                                                          |
-//! | `ShrinkDialog` / `ShrinkModal`      | [`ShrinkDialog`]                                                  |
-//! | `shrink_run`, `shrink_cancel`, `shrink_engines` | [`Backend`] ([`CoreBackend`] is glint-core)                |
-//! | `useActionRun`, `WhereChooser`, `Choices`, `RunProgress`, `RunResult`, `RunFooter` | [`action_run`]    |
-//! | `ToolNeeded` for ffmpeg, rimage, pdfcpu | `settings::tools::needed`, through [`action_run::Tooling`]   |
+//! - [`kind_of`], [`can_shrink`] (by name; the menus know the rest).
+//! - [`open`] and [`ShrinkDialog`].
+//! - [`Backend`] ([`CoreBackend`] is glint-core): the run, cancel, and the engines.
+//! - [`action_run`]: the run, the "Where" boxes, the choices, progress, result and footer.
+//! - `settings::tools::needed`, through [`action_run::Tooling`]: the cards when ffmpeg, rimage or pdfcpu isn't
+//!   installed.
 //!
 //! **How it is wired.**
 //! * `MenuEvent::MakeSmaller { paths }` is `dialogs::shrink::open(window, cx, paths, compress)`. The files among
-//!   `paths` are the ones Make smaller works on; folders among them (it asks the active folder's listing, as the
-//!   menus got them from there) are offered Compress instead. `compress` runs for "Compress to 7z" with the
-//!   folders (`compressEntries(folders, "7z")`): the same as the Compress > 7z file menu item (workspace.rs). "In place" opens `dialogs::compress_in_place` itself.
+//!   `paths` are the ones Make smaller works on; folders among them (it asks the active folder's listing, as the menus
+//!   got them from there) are offered Compress instead. `compress` runs for "Compress to 7z" with the folders: the same
+//!   as the Compress > 7z file menu item (workspace.rs). "In place" opens `dialogs::compress_in_place` itself.
 //!
-//! Enter in the dialog doesn't start the run (the TypeScript's modal submitted on Enter); the buttons do.
+//! Enter in the dialog doesn't start the run; the buttons do.
 
 use super::action_run;
 
@@ -35,14 +33,12 @@ use std::path::Path;
 use std::rc::Rc;
 use std::sync::Arc;
 
-/// What Make smaller does with the file called `path`, by its extension; `None` for kinds it doesn't take
-/// (`kindOf`).
+/// What Make smaller does with the file called `path`, by its extension; `None` for kinds it doesn't take.
 pub fn kind_of(path: &str) -> Option<Kind> {
     glint_core::shrink::kind_of(Path::new(path))
 }
 
-/// Whether Make smaller works on the file called `path` (`canShrink` minus the entry's state: a file on disk, there
-/// to be read, is for the menus to know).
+/// Whether Make smaller works on the file called `path` (a file on disk, there to be read, is for the menus to know).
 pub fn can_shrink(path: &str) -> bool {
     kind_of(path).is_some()
 }
@@ -199,7 +195,7 @@ pub fn title_of(files: &[String], folders: &[String]) -> SharedString {
 
 // ---- The dialog -------------------------------------------------------------------------------------------
 
-/// Hands folders to Compress to 7z (`compressEntries(folders, "7z")`).
+/// Hands folders to Compress to 7z.
 pub type CompressHook = Rc<dyn Fn(&mut Window, &mut App, Vec<String>)>;
 
 /// Making some files smaller: the way for each kind, where the results go, the run and its result.
@@ -273,8 +269,8 @@ impl ShrinkDialog {
         this
     }
 
-    /// Asks which encoders FFmpeg has, once, when there are videos and FFmpeg is there
-    /// (`useEffect([ffmpegReady])`). A failed question counts as an FFmpeg with none.
+    /// Asks which encoders FFmpeg has, once, when there are videos and FFmpeg is there. A failed
+    /// question counts as an FFmpeg with none.
     fn load_engines(&mut self, cx: &mut Context<Self>) {
         if self.counts.video == 0 || self.engines_asked || !self.tooling.ready("ffmpeg", cx) {
             return;
@@ -352,7 +348,7 @@ impl ShrinkDialog {
         self.needs(cx).iter().all(|(_, ready)| *ready) && (self.counts.video == 0 || self.engines.is_some())
     }
 
-    /// The chosen video format can be made on this PC (`videoOk`).
+    /// The chosen video format can be made on this PC.
     fn video_ok(&self) -> bool {
         self.counts.video == 0
             || self.engines.as_ref().is_none_or(|e| match self.video {
@@ -631,8 +627,8 @@ impl Render for ShrinkDialog {
     }
 }
 
-/// The folders among `paths` that are not files Make smaller takes: asked of the active folder's listing, where
-/// the menus found them (`entries.filter(e => e.dir && onDisk(e))`).
+/// The folders among `paths` that are not files Make smaller takes: asked of the active folder's listing, where the
+/// menus found them.
 fn folders_among(paths: &[String], cx: &App) -> Vec<String> {
     let wanted: HashSet<&str> = paths.iter().filter(|p| !can_shrink(p)).map(String::as_str).collect();
     if wanted.is_empty() {
@@ -652,9 +648,8 @@ fn folders_among(paths: &[String], cx: &App) -> Vec<String> {
         .collect()
 }
 
-/// Opens Make smaller on what among `paths` it works on, in `window` (`openShrink`); folders among them are
-/// offered Compress instead, `compress` running for "Compress to 7z". When there is neither it says so in a
-/// notification.
+/// Opens Make smaller on what among `paths` it works on, in `window`; folders among them are offered Compress instead,
+/// `compress` running for "Compress to 7z". When there is neither it says so in a notification.
 pub fn open(
     window: &mut Window,
     cx: &mut App,

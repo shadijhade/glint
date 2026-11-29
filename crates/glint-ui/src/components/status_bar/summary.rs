@@ -1,7 +1,5 @@
-//! What the status bar says about the active tab, worked out from the explorer's state: the counts, the selection,
-//! how the listing came and how long it took, the search run, and the folder's breakdown by kind.
-//! Ported from the derived values of src/components/explorer/StatusBar.tsx (`items`, `spectrum`, `selectedFiles`,
-//! `telemetryStages` and the branches that build `work`).
+//! What the status bar says about the active tab, worked out from the explorer's state: the counts, the selection, how
+//! the listing came and how long it took, the search run, and the folder's breakdown by kind.
 //!
 //! The view calls [`Summary::of`] when the explorer changes, not on every frame, and draws what it holds. Nothing
 //! here touches GPUI, so the text and the numbers are tested on their own.
@@ -28,16 +26,15 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::sync::Arc;
 
-/// The folders' color on the breakdown (`FOLDERS_GROUP` in StatusBar.tsx). Folders aren't a kind of file, so they
-/// get their own group, with the hue and saturation the TypeScript gave them.
+/// The folders' color on the breakdown. Folders aren't a kind of file, so they get their own group, with a hue and
+/// saturation of their own.
 pub const FOLDERS: TypeGroup = TypeGroup {
     name: "Folders",
     hue: 38,
     sat: 82,
 };
 
-/// How many entries the breakdown looks at: enough to say what a folder is made of, with no wait on a huge one
-/// (the TypeScript's sample of 4,000).
+/// How many entries the breakdown looks at: enough to say what a folder is made of, with no wait on a huge one.
 pub const SAMPLE: usize = 4000;
 
 /// One kind's share of the folder: what the breakdown's bar and chips show.
@@ -52,8 +49,8 @@ pub struct Category {
     pub query: String,
 }
 
-/// The breakdown of a folder's first [`SAMPLE`] entries, most common kind first. Ties keep the order the kinds
-/// first appeared in, as the TypeScript's sort (stable) did.
+/// The breakdown of a folder's first [`SAMPLE`] entries, most common kind first. Ties keep the order the kinds first
+/// appeared in (the sort is stable).
 #[cfg(test)]
 pub fn spectrum(entries: &[FileEntry]) -> Vec<Category> {
     spectrum_sized(entries, None)
@@ -163,25 +160,25 @@ pub struct Summary {
     pub has_listing: bool,
     /// Windows keeps the folder closed and nothing could be listed: the bar says "No access".
     pub no_access: bool,
-    /// The rows the list shows (the TypeScript's `rows.length`).
+    /// The rows the list shows.
     pub shown: usize,
     /// Items the "Show hidden items" setting left out.
     pub hidden: usize,
-    /// Rows selected (the TypeScript's `selected.length`). Their paths are read when a button needs them
-    /// ([`selected_paths`]): with everything in a big folder selected, copying them for every change was felt.
+    /// Rows selected. Their paths are read when a button needs them ([`selected_paths`]): with everything in a big
+    /// folder selected, copying them for every change was felt.
     pub selected: usize,
-    /// Selected rows that are files, and their bytes (`selectedFiles`, `selectedBytes`).
+    /// Selected rows that are files, and their bytes.
     pub selected_files: usize,
     pub selected_bytes: u64,
-    /// The items can be looked into, renamed and zipped from the bar: not an archive's, a remote's, a closed
-    /// folder's, the Recycle Bin's, Recent's or the Gallery's (`writable` in StatusBar.tsx).
+    /// The items can be looked into, renamed and zipped from the bar: not an archive's, a remote's, a closed folder's,
+    /// the Recycle Bin's, Recent's or the Gallery's.
     pub writable: bool,
     /// Entries in the folder's listing (not only the rows shown): the popover's header counts them.
     pub listing_entries: usize,
     /// How long the listing took, and who answered.
     pub read_ms: Option<f64>,
     pub engine: Option<Engine>,
-    /// Milliseconds from the click to the list on screen (`shownIn`).
+    /// Milliseconds from the click to the list on screen.
     pub shown_in: f64,
     pub archive: Option<ArchiveInfo>,
     pub find: Option<FindInfo>,
@@ -288,8 +285,7 @@ impl Summary {
     }
 }
 
-/// How many rows are selected, how many of them are files, and their bytes (`selected` in Explorer.tsx). A path
-/// that isn't a row isn't counted.
+/// How many rows are selected, how many of them are files, and their bytes. A path that isn't a row isn't counted.
 fn selected_of(tab: &Tab) -> (usize, usize, u64) {
     let chosen = tab.rows.chosen(&tab.selection);
     let (files, bytes) = chosen
@@ -376,8 +372,8 @@ pub fn spectrum_of_shown(entries: &Arc<[FileEntry]>, sizes: Option<&SizeRun>, sk
 
 // ---- Words ------------------------------------------------------------------------------------------------
 
-/// "1 item" or "12 items", counted in the user's grouping (`items` in StatusBar.tsx): through `plural`, so a
-/// language with more forms for a count says each as it should ("17 عنصرًا").
+/// "1 item" or "12 items", counted in the user's grouping: through `plural`, so a language with more forms for a count
+/// says each as it should ("17 عنصرًا").
 pub fn items(n: usize) -> SharedString {
     plural(n, "item").into()
 }
@@ -451,8 +447,8 @@ pub struct Stage {
     pub ms: f64,
 }
 
-/// The stages of showing the folder: reading it, getting it on screen, and measuring its folders (`telemetryStages`).
-/// The Git status stage is `git::stage` and the thumbnails' [`thumbs_stage`]; the bar adds them after these.
+/// The stages of showing the folder: reading it, getting it on screen, and measuring its folders. The Git status stage
+/// is `git::stage` and the thumbnails' [`thumbs_stage`]; the bar adds them after these.
 pub fn stages(s: &Summary) -> Vec<Stage> {
     let mut out = Vec::new();
     if let (Some(ms), Some(engine)) = (s.read_ms, s.engine) {
@@ -490,7 +486,7 @@ pub fn stages(s: &Summary) -> Vec<Stage> {
 pub struct Thumbs {
     /// Thumbnails that came.
     pub found: usize,
-    /// Some are still on their way (`run.pending` in StatusBar.tsx).
+    /// Some are still on their way.
     pub pending: bool,
     /// From the burst's first request to its last answer, ms.
     pub elapsed_ms: f64,
@@ -517,7 +513,7 @@ impl Thumbs {
     }
 }
 
-/// "12 thumbnails in 3.2 ms", or "12 thumbnails…" while more are on their way (`ThumbWork` in StatusBar.tsx).
+/// "12 thumbnails in 3.2 ms", or "12 thumbnails…" while more are on their way.
 pub fn thumbs_line(th: &Thumbs) -> SharedString {
     let count = format_count(th.found);
     match (th.pending, th.found == 1) {
@@ -536,7 +532,7 @@ pub fn thumbs_line(th: &Thumbs) -> SharedString {
     }
 }
 
-/// The thumbnails' hover text: how long the burst took, how fast, and from where (`ThumbWork`'s title).
+/// The thumbnails' hover text: how long the burst took, how fast, and from where.
 pub fn thumbs_title(th: &Thumbs) -> SharedString {
     let elapsed = format_duration(th.elapsed_ms);
     // Math.round of the rate, halves up; no rate when no time has passed.
@@ -576,8 +572,8 @@ pub fn thumbs_title(th: &Thumbs) -> SharedString {
     )
 }
 
-/// The thumbnails' stage in "How long it took": its time, and how many came from the cache (`telemetryStages`).
-/// None while some are still on their way, as the TypeScript left the stage out then.
+/// The thumbnails' stage in "How long it took": its time, and how many came from the cache. None while some are still
+/// on their way.
 pub fn thumbs_stage(th: &Thumbs) -> Option<Stage> {
     if th.pending {
         return None;

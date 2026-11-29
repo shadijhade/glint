@@ -1,4 +1,4 @@
-//! Single instance and launch requests (port of src-tauri/src/launch.rs and the single-instance plugin).
+//! Single instance and launch requests.
 //!
 //! Folders handed to the app from outside: on its command line (File Explorer's "Open in Glint", a
 //! double-click on a folder once folders open here by default, a terminal), and from later launches,
@@ -6,7 +6,7 @@
 //! Whatever the app can't open (This PC's shell siblings, a share that keeps the user out, a drive
 //! with no disc) goes to File Explorer instead, so it opens as it always did.
 //!
-//! How one copy runs at a time without Tauri's plugin:
+//! How one copy runs at a time:
 //! - A named mutex in the session's `Local\` namespace decides who is first.
 //! - The first copy owns a hidden message-only window on a thread of its own. A later launch finds it by
 //!   its title and sends its parsed [`Request`] as `WM_COPYDATA`, then exits. The window's thread only
@@ -219,8 +219,8 @@ fn target_with_mode(arg: &str, cwd: &Path, force_select: bool) -> Result<Target,
     }
 }
 
-/// A `file:` URL's path (`file:///C:/My%20Files` is `C:\My Files`, `file://server/share/x` is
-/// `\\server\share\x`). The web app used the `url` crate for this; the UI crate has no use for the rest of it.
+/// A `file:` URL's path (`file:///C:/My%20Files` is `C:\My Files`, `file://server/share/x` is `\\server\share\x`). Read
+/// by hand: the UI crate has no use for the rest of the `url` crate.
 fn file_url_to_path(url: &str) -> Option<String> {
     let rest = url.get(7..)?;
     let rest = rest.split(['?', '#']).next().unwrap_or(rest);
@@ -440,8 +440,8 @@ const FORWARD_PATIENCE: Duration = Duration::from_secs(3);
 /// and decides who is first: the first copy returns [`Startup::Run`] (and starts listening for later
 /// launches), a later one hands its folders over and returns [`Startup::Exit`].
 ///
-/// Debug builds use a name of their own, so a build run from a target folder neither takes over from nor
-/// hands its folders to an installed Glint (which the web app avoided by not enforcing it at all).
+/// Debug builds use a name of their own, so a build run from a target folder neither takes over from nor hands its
+/// folders to an installed Glint.
 pub fn begin() -> Startup {
     // A second window of Glint (`--window <folder>`): its own process, no single instance, nothing handed on.
     let args: Vec<String> = std::env::args_os()
@@ -929,7 +929,7 @@ pub fn init(cx: &mut App) -> Entity<LaunchEvents> {
     events
 }
 
-/// What the web app's `second_launch` did on the UI thread: quick search, or the window forward and the folders.
+/// What a second launch does on the UI thread: quick search, or the window forward and the folders.
 fn deliver(request: Request, cx: &mut Context<LaunchEvents>) {
     if request.quick_search {
         cx.emit(LaunchEvent::QuickSearch);

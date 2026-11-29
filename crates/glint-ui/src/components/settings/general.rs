@@ -1,6 +1,6 @@
-//! The sections of Settings that are settings and nothing else (or a picker and a list): Appearance, Files, Find
-//! files by name, Quick search, Search text, Text search skips, Terminal, Check and History. Each control reads
-//! `state::settings` and writes through `state::update`, as the TypeScript's `set({..})` did.
+//! The sections of Settings that are settings and nothing else (or a picker and a list): Appearance, Files, Find files
+//! by name, Quick search, Search text, Text search skips, Terminal, Check and History. Each control reads
+//! `state::settings` and writes through `state::update`.
 
 use super::SettingsView;
 use super::labels;
@@ -124,7 +124,7 @@ pub(super) enum Clear {
     Visits,
 }
 
-/// Clears the searches kept for Home, or the folders the command palette ranks, with Undo (`clearWithUndo`).
+/// Clears the searches kept for Home, or the folders the command palette ranks, with Undo.
 fn clear_with_undo(what: Clear, window: &mut Window, cx: &mut App) {
     let Some(app) = persistence::app(cx) else { return };
     let (history, visits) = (app.history.clone(), app.visits.clone());
@@ -453,7 +453,7 @@ impl SettingsView {
     }
 
     /// The gallery's folders besides Pictures and Videos: added with a folder picker, each taken out with its
-    /// cross (`GalleryFolders`).
+    /// cross.
     fn gallery_folders(&self, s: &Settings, t: &theme::Tokens, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let mut rows: Vec<AnyElement> = vec![setting_row(
             t!("Gallery folders"),
@@ -580,8 +580,8 @@ impl SettingsView {
     }
 
     fn quick_search(&self, s: &Settings, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
-        // Off and the three presets, as the TypeScript offered; a shortcut set otherwise (typed below, or
-        // imported) is shown too, as the chosen one.
+        // Off and the three presets; a shortcut set otherwise (typed below, or imported) is shown too, as the chosen
+        // one.
         let mut options: Vec<(Option<String>, SharedString)> = vec![(None, t!("Off"))];
         for preset in shortcut::PRESETS {
             options.push((Some(preset.to_string()), preset.into()));
@@ -911,8 +911,8 @@ impl SettingsView {
                 s.zoxide,
                 !zoxide && !s.zoxide,
                 |on, _, cx| {
-                    // `refreshZoxide` needs no call: the palette and quick search ask for zoxide's folders each
-                    // time they open, while this setting is on.
+                    // Nothing is refreshed here: the palette and quick search ask for zoxide's folders each time they
+                    // open, while this setting is on.
                     state::update(cx, |s| s.zoxide = on)
                 },
                 t,

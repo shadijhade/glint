@@ -1,18 +1,15 @@
-//! The preview pane and Quick Look: which previewer a file gets, the pane beside the files, the Quick Look
-//! overlay (Space), pictures, and Windows' own preview handlers (FilePreview.tsx, Preview.tsx,
-//! PreviewState.tsx, QuickLook.tsx, ShellPreview.tsx; SmallPreviews.tsx's pictures).
+//! The preview pane and Quick Look: which previewer a file gets, the pane beside the files, the Quick Look overlay
+//! (Space), pictures, and Windows' own preview handlers.
 //!
-//! | TypeScript                                   | Here                                                       |
-//! |----------------------------------------------|------------------------------------------------------------|
-//! | `PreviewPane` (Explorer.tsx), `FilePreview`  | [`PreviewPane`] (`pane.rs`): the selection as an item, a deck, or the folder's card |
-//! | `EntryPreview`                               | [`EntryView`] (`frame.rs`): header, previewer, details; [`choose`] says which previewer |
-//! | `usePreviewView`                             | [`chosen`]: the view kept from file to file                |
-//! | `ImagePreview`, `ArchivedMedia`              | [`picture::PictureView`] (`picture.rs`)                    |
-//! | `ShellPreview`                               | [`shell::ShellHost`] over `platform::preview_host`         |
-//! | `TextPreview`/`MarkdownPreview` around the text | [`probe::TextProbe`] around the text previewers' views |
-//! | `FolderPreview`, `ArchivePreview`, `LockedPreview` | `cards.rs`                                           |
-//! | `Centered`, `BigIcon`, `Waiting`             | `states.rs`                                                |
-//! | `QuickLook`                                  | [`quick_look`]: [`quick_look::toggle`]                     |
+//! - [`PreviewPane`] (`pane.rs`): the selection as an item, a deck, or the folder's card.
+//! - [`EntryView`] (`frame.rs`): header, previewer, details; [`choose`] says which previewer.
+//! - [`chosen`]: the view kept from file to file.
+//! - [`picture::PictureView`] (`picture.rs`): pictures, also from archives.
+//! - [`shell::ShellHost`] over `platform::preview_host`: Windows' own preview handlers.
+//! - [`probe::TextProbe`] around the text previewers' views.
+//! - `cards.rs`: a folder's, an archive's and a locked file's cards.
+//! - `states.rs`: the centred messages, the big icon and the waiting state.
+//! - [`quick_look`]: [`quick_look::toggle`].
 //!
 //! # Wiring (for the workspace)
 //!
@@ -34,53 +31,52 @@
 //!
 //! # Files without a previewer of their own
 //!
-//! A file the web app had a previewer for either has its native one or gets what the web app showed when its own
-//! previewer failed (Windows' previewer over the file's icon, or the file as text). 0.14 took the book reader, the
-//! 3D models, the mail viewer, the diagrams, the math and the cast player out: books go to Windows' previewer, and
-//! mail, Graphviz and recordings are text.
+//! A file without a previewer of its own gets Windows' previewer over the file's icon, or shows as text. 0.14 took the
+//! book reader, the 3D models, the mail viewer, the diagrams, the math and the cast player out: books go to Windows'
+//! previewer, and mail, Graphviz and recordings are text.
 
-/// JSON, YAML and TOML as a tree; CSV and TSV as a table (DataPreview.tsx, DataTree.tsx).
+/// JSON, YAML and TOML as a tree; CSV and TSV as a table.
 pub mod data;
-/// Bytes as hex (HexView.tsx, BinaryPreview.tsx).
+/// Bytes as hex.
 pub mod hex;
-/// Markdown, rendered (MarkdownView.tsx without Mermaid and math, which come later).
+/// Markdown, rendered.
 pub mod markdown;
-/// Text and code, highlighted (FilePreview.tsx's text view, highlighter.ts).
+/// Text and code, highlighted.
 pub mod text;
 
 pub mod cards;
 pub mod choose;
 pub mod details;
-/// Word documents laid out without Office (DocxView.tsx).
+/// Word documents laid out without Office.
 pub mod docx;
 pub mod frame;
 /// The Marks block: label, tags and comment of what is selected.
 pub mod marks;
 /// The "…" menus: the header's rare actions, a picture's spare chips, the text's encodings.
 pub mod more;
-/// Jupyter notebooks as they read (NotebookView.tsx).
+/// Jupyter notebooks as they read.
 pub mod notebook;
 pub mod pane;
-/// PDF pages drawn natively with Windows.Data.Pdf (PdfPreview in FilePreview.tsx).
+/// PDF pages drawn natively with Windows.Data.Pdf.
 pub mod pdf;
 pub mod picture;
-/// Video and audio played with Media Foundation, with Trim, the waveform and scrubbing (VideoPreview, AudioPreview, Waveform.tsx, VideoScrub.tsx).
+/// Video and audio played with Media Foundation, with Trim, the waveform and scrubbing.
 pub mod player;
 pub mod probe;
-/// A program's sections, imports and exports (BinaryPreview.tsx).
+/// A program's sections, imports and exports.
 pub mod program;
 pub mod quick_look;
 /// The rich text the Word previews draw: blocks and runs, right to left.
 pub mod rich;
-/// Workbooks and Parquet as tables (SheetPreview in FilePreview.tsx).
+/// Workbooks and Parquet as tables.
 pub mod sheet;
 pub mod shell;
-/// Who signed a program, and whether Windows trusts it (SignatureChip.tsx).
+/// Who signed a program, and whether Windows trusts it.
 pub mod signature;
-/// Contacts, calendars and design files (SmallPreviews.tsx).
+/// Contacts, calendars and design files.
 pub mod small;
 pub mod sources;
-/// SQLite databases: their tables and SQL (SqlitePreview in FilePreview.tsx).
+/// SQLite databases: their tables and SQL.
 pub mod sqlite;
 pub mod states;
 #[cfg(test)]

@@ -1,20 +1,15 @@
 //! This PC: the known folders, then every drive with its space, health and quick actions.
-//! Ported from src/components/explorer/ThisPC.tsx.
 //!
-//! What the TypeScript had, and where it is here:
-//!
-//! | TypeScript                                  | Here                                                           |
-//! |---------------------------------------------|----------------------------------------------------------------|
-//! | `ThisPC` (the root view, one per pane)      | [`ThisPc`], shown while the pane's tab is This PC               |
-//! | `useExplorer` drives and known folders      | the explorer model (`explorer.drives()`, `known_folders()`)     |
-//! | known-folder tiles (`KNOWN_ICONS`)          | [`KnownTile`]s, icons from `kit::known_icon`                    |
-//! | `DriveTile` and `driveName`                 | [`DriveTile`], titles in [`drive_title`]                        |
-//! | `useDriveHealth` and the banner             | `dialogs::drive_health` (the badge, the banner, the dialog)     |
-//! | `CapacityBar`, `freeOf`, `DRIVE_ICONS`      | `kit::capacity_bar`, `kit::free_of`, `kit::drive_icon`          |
-//! | `openDriveTreemap`, `inspectTimeline`, `inspectDuplicates` | [`ThisPcEvent`]s: the windows that own them show them |
-//! | `ejectDrive` and `refreshDrives`            | [`ThisPc::eject`], through `Explorer::eject`                    |
-//! | the total's pill                            | the totals line above the drives (`model::totals`)              |
-//! | `data-drop` on the tiles and `dropFiles`    | [`ThisPc::drag_over_tile`] and [`ThisPc::drop_on_tile`]         |
+//! - [`ThisPc`], shown while the pane's tab is This PC (one per pane).
+//! - The drives and known folders are the explorer model's (`explorer.drives()`, `known_folders()`).
+//! - [`KnownTile`]s, icons from `kit::known_icon`: the known folders.
+//! - [`DriveTile`], titles in [`drive_title`]: the drives.
+//! - `dialogs::drive_health`: a drive's health (the badge, the banner, the dialog).
+//! - `kit::capacity_bar`, `kit::free_of`, `kit::drive_icon`: a drive's space and icon.
+//! - [`ThisPcEvent`]s for the disk-usage map, recent changes and duplicates: the windows that own them show them.
+//! - [`ThisPc::eject`], through `Explorer::eject`.
+//! - The totals line above the drives (`model::totals`).
+//! - [`ThisPc::drag_over_tile`] and [`ThisPc::drop_on_tile`]: files dropped on a tile.
 //!
 //! **Keyboard.** Every tile is a tab stop. Tab and Shift+Tab move between them; the arrows move one tile to
 //! the next or previous (reversed in Arabic) and up or down a row of its grid, and the page scrolls so the tile
@@ -29,14 +24,14 @@
 //! ("Copy to Downloads"). A drop copies the files into it, or moves them with Shift. A CD or DVD drive, a place
 //! that is read-only, and a folder the files are already in refuse the drop.
 //!
-//! **Instant search card** (`InstantSearchCard`), between the folders and the drives. It reads the service's state
-//! from the status bar's `IndexModel` (so both say the same, and ask the same way) and shows while instant
-//! search is off or stopped (a "Turn on instant search" button), starting, reading a drive ("Indexing C: 40%…")
-//! or has a drive that failed ("D: couldn't be indexed", with "Retry" once nothing is being read). Turning on
-//! and Retry are `IndexModel::enable`, which restarts the service; Windows asks for administrator approval.
-//! The card says nothing for a service of another account, an impostor or no NTFS (Settings explains those).
-//! Missing: the status bar's `Volume` doesn't carry the service's own message for a failed drive, so the
-//! TypeScript's ": {error}" after "couldn't be indexed" isn't shown (it needs the text on `Volume` there).
+//! **Instant search card**, between the folders and the drives. It reads the service's state from the status bar's
+//! `IndexModel` (so both say the same, and ask the same way) and shows while instant search is off or stopped (a "Turn
+//! on instant search" button), starting, reading a drive ("Indexing C: 40%…") or has a drive that failed ("D: couldn't
+//! be indexed", with "Retry" once nothing is being read). Turning on and Retry are `IndexModel::enable`, which restarts
+//! the service; Windows asks for administrator approval. The card says nothing for a service of another account, an
+//! impostor or no NTFS (Settings explains those). Missing: the status bar's `Volume` doesn't carry the service's own
+//! message for a failed drive, so the reason isn't shown after "couldn't be indexed" (it needs the text on `Volume`
+//! there).
 //!
 //! The disk-usage map, recent changes and duplicates are the window's (`ThisPcEvent`s); this view only says
 //! which drive was asked for.
@@ -58,14 +53,14 @@ use model::Step;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-/// What This PC asks the window to do: the menus and windows that belong to other parts of the port.
+/// What This PC asks the window to do: the menus and windows that belong to other parts of the app.
 #[derive(Clone, Debug)]
 pub enum ThisPcEvent {
     /// A right click on a folder or drive tile: the window's menu for `path`, at `position` in the window.
     ContextMenu { path: String, position: Point<Pixels> },
-    /// "Recent changes" on a drive: its timeline (`inspectTimeline`).
+    /// "Recent changes" on a drive: its timeline.
     RecentChanges { path: String },
-    /// "Find duplicate files" on a drive (`inspectDuplicates`).
+    /// "Find duplicate files" on a drive.
     FindDuplicates { path: String },
     /// "Map disk usage" on a drive: the drive was opened in `tab`; show that tab's usage map, unless it's on.
     DiskUsage { tab: TabId, path: String },
@@ -162,8 +157,8 @@ pub struct ThisPc {
 const FOLDER_GROUP: &str = "this-pc-folder";
 
 impl ThisPc {
-    /// This PC for `pane`. It reads the drives and the health the explorer and the drive health model already
-    /// hold, and asks the drives for their health if the reading is stale (the TypeScript's `useDriveHealth`).
+    /// This PC for `pane`. It reads the drives and the health the explorer and the drive health model already hold, and
+    /// asks the drives for their health if the reading is stale.
     pub fn new(pane: usize, _window: &mut Window, cx: &mut Context<Self>) -> Self {
         let explorer = crate::explorer::explorer(cx);
         let health = drive_health::shared(cx);
@@ -315,7 +310,7 @@ impl ThisPc {
         });
     }
 
-    /// A middle click: the folder opens in a new tab beside this pane's (`openInNewTab`).
+    /// A middle click: the folder opens in a new tab beside this pane's.
     fn open_in_new_tab(&self, path: &str, cx: &mut Context<Self>) {
         let pane = self.pane;
         let explorer = crate::explorer::explorer(cx);
@@ -338,8 +333,8 @@ impl ThisPc {
         cx.emit(ThisPcEvent::DiskUsage { tab, path });
     }
 
-    /// "Safely eject": Windows ejects the drive through the explorer (`Explorer::eject`). On success the drives
-    /// are read again and a notice says so; on failure the notice says why (`ejectDrive` with its toasts).
+    /// "Safely eject": Windows ejects the drive through the explorer (`Explorer::eject`). On success the drives are
+    /// read again and a notice says so; on failure the notice says why.
     fn eject(&mut self, path: String, name: SharedString, window: &mut Window, cx: &mut Context<Self>) {
         let explorer = crate::explorer::explorer(cx);
         let ejecting = explorer.update(cx, |explorer, cx| explorer.eject(&path, cx));
@@ -395,7 +390,7 @@ impl ThisPc {
         .detach();
     }
 
-    /// The instant search card (`InstantSearchCard`), or nothing when there is nothing to offer or say.
+    /// The instant search card, or nothing when there is nothing to offer or say.
     fn render_index_card(&self, t: &theme::Tokens, cx: &mut Context<Self>) -> Option<AnyElement> {
         let card = model::card(self.index.read(cx).info())?;
         let text: SharedString = match &card.words {
@@ -525,8 +520,8 @@ impl ThisPc {
         }
     }
 
-    /// Files dropped on a tile go into its folder: copied, or moved when Shift was held (the drop's effect), as
-    /// the TypeScript's `dropFiles` did. The explorer says how it went.
+    /// Files dropped on a tile go into its folder: copied, or moved when Shift was held (the drop's effect). The
+    /// explorer says how it went.
     fn drop_on_tile(&mut self, dest: &str, disc: bool, dropped: &ExternalPaths, cx: &mut Context<Self>) {
         self.drop_over.set(None);
         cx.notify();
@@ -606,7 +601,7 @@ impl ThisPc {
         let drag_name = tile.name.clone();
         let lit = Rc::clone(&self.drop_over);
         let (primary, accent, ring) = (t.primary, t.accent, t.ring);
-        // The folder's icon: a tinted square, as the TypeScript's.
+        // The folder's icon: a tinted square.
         let glyph = crate::art::known_folder(tile.id, (theme::rem_size(cx) * 2.5).round(), cx);
 
         div()
@@ -702,7 +697,7 @@ impl ThisPc {
         let drag_name = tile.title.clone();
         let disc = tile.kind == DriveKind::Cdrom;
         let lit = Rc::clone(&self.drop_over);
-        // The quick actions show when the tile is hovered or has the focus inside it (the TypeScript's group).
+        // The quick actions show when the tile is hovered or has the focus inside it.
         let group = SharedString::from(format!("this-pc-drive-{index}"));
         let focus_within = tile.focus.contains_focused(window, cx);
         let (primary, accent, ring, muted, muted_fg, destructive, warning, foreground) = (
@@ -1160,7 +1155,7 @@ fn known_name(id: KnownId) -> SharedString {
     }
 }
 
-/// What a drive without a label is called, translated (`DEFAULT_LABEL` in fs.ts).
+/// What a drive without a label is called, translated.
 fn default_label(kind: DriveKind) -> SharedString {
     match kind {
         DriveKind::Fixed => t!("Local Disk"),
@@ -1173,8 +1168,8 @@ fn default_label(kind: DriveKind) -> SharedString {
     }
 }
 
-/// A drive's name as This PC shows it: "Local Disk (C:)", "Ubuntu (WSL)" (`driveName`), with the default label
-/// translated. The explorer's own `drive_name` is English; this is the same shape in the user's language.
+/// A drive's name as This PC shows it: "Local Disk (C:)", "Ubuntu (WSL)", with the default label translated. The
+/// explorer's own `drive_name` is English; this is the same shape in the user's language.
 pub fn drive_title(drive: &Drive) -> String {
     let label = if drive.label.is_empty() {
         default_label(drive.kind).to_string()

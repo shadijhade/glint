@@ -1,17 +1,17 @@
 //! The status bar under the file list: counts, the selection, how the folder was read and shown, the folder's
-//! breakdown by kind, the search run, and instant search's state. Ported from src/components/explorer/StatusBar.tsx.
+//! breakdown by kind, the search run, and instant search's state.
 //!
 //! The bar follows the active tab and keeps no copy of the explorer's state: [`summary::Summary`] is worked out
 //! from the explorer when it changes, and redrawn with the bar. Instant search is read through [`index`], which asks
 //! glint-core in the background (the explorer doesn't hold the index).
 //!
-//! **What's here and what isn't.** The counts, the selection and its size, Copy paths, the work line (read and
-//! shown times, archives, the index, searches), instant search's progress and its turn-on button, the "What's in
-//! this folder" popover with its breakdown, filter chips and "How long it took". StatusBar.tsx has no view switch
-//! and no zoom (those live in the toolbar), so the bar has neither.
+//! **What's here and what isn't.** The counts, the selection and its size, Copy paths, the work line (read and shown
+//! times, archives, the index, searches), instant search's progress and its turn-on button, the "What's in this folder"
+//! popover with its breakdown, filter chips and "How long it took". The bar has no view switch and no zoom: those live
+//! in the toolbar.
 //!
 //! The thumbnails' line (`N thumbnails in X`) comes from the file grid's burst for the tab, and shows only while the
-//! tab shows the grid, as the TypeScript did.
+//! tab shows the grid.
 //!
 //! **In the dock.** The bar is the dock at the foot of the sheet: its counts at the start edge, its work line at the
 //! end, and the commands' island over its middle. The window says how much room each end has beside the island
@@ -30,9 +30,8 @@
 //! offer Rename (the batch rename dialog, as F2 opens it) and Zip (a zip beside the items, after looking for
 //! secrets, as "Compress to > Zip file" does). X-Ray and Rename show from the medium width, Zip from the large.
 //!
-//! **Narrow windows.** The TypeScript used container queries (`@lg:` and so on) to drop the least important words
-//! first. GPUI has none, so the bar reads the window's width in rems instead: the same breakpoints, measured on the
-//! window rather than on the bar (the bar spans the window's full width).
+//! **Narrow windows.** The bar drops the least important words first, by the window's width in rems: GPUI has no
+//! container queries, and the bar spans the window's full width.
 
 /// The popover of "Changing now": the files being written, and Freeze order.
 mod activity;
@@ -65,12 +64,12 @@ use summary::{
 
 /// The bar's height: the dock's, at the foot of the sheet (the commands' island sits over its middle).
 pub const HEIGHT: Pixels = px(52.);
-/// The widths the bar drops words at, in rems (the TypeScript's `@2xs`, `@md`, `@lg` and `@xl` containers).
+/// The widths the bar drops words at, in rems.
 const TWO_XS: f32 = 18.;
 const MEDIUM: f32 = 28.;
 const LARGE: f32 = 32.;
 const EXTRA_LARGE: f32 = 36.;
-/// How many kinds the popover lists as chips (the TypeScript's top six).
+/// How many kinds the popover lists as chips.
 const CHIPS: usize = 6;
 
 pub use chips::Insight;
@@ -291,7 +290,7 @@ impl StatusBar {
         cx.notify();
     }
 
-    /// A filter chip: shows only that kind, or everything again if the box already shows it (`toggleCategoryFilter`).
+    /// A filter chip: shows only that kind, or everything again if the box already shows it.
     fn toggle_category(&mut self, query: &str, cx: &mut Context<Self>) {
         if query.is_empty() {
             return;
@@ -364,20 +363,20 @@ impl StatusBar {
             .unwrap_or_default()
     }
 
-    /// File X-Ray of the one selected file: what "File X-Ray" in its menu opens (`inspectXRay`).
+    /// File X-Ray of the one selected file: what "File X-Ray" in its menu opens.
     fn xray(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(path) = self.selected_paths(cx).first().cloned() {
             crate::dialogs::xray::open(window, cx, path);
         }
     }
 
-    /// The batch rename dialog for the selected items: what F2 opens with several selected (`openBatchRename`).
+    /// The batch rename dialog for the selected items: what F2 opens with several selected.
     fn rename(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let paths = self.selected_paths(cx);
         crate::dialogs::batch_rename::open(window, cx, paths);
     }
 
-    /// A zip of the selected items beside them: what "Compress to > Zip file" does (`compressEntries`).
+    /// A zip of the selected items beside them: what "Compress to > Zip file" does.
     fn zip(&mut self, _window: &mut Window, cx: &mut Context<Self>) {
         let paths = self.selected_paths(cx);
         if paths.is_empty() {
@@ -537,8 +536,8 @@ fn tint(color: Hsla, alpha: f32) -> Hsla {
 }
 
 impl StatusBar {
-    /// The thumbnails of the items on screen: the tab's burst, when the tab shows the grid and some came
-    /// (`thumbsHere` in StatusBar.tsx). Read every frame, because the service changes while the grid fills.
+    /// The thumbnails of the items on screen: the tab's burst, when the tab shows the grid and some came. Read every
+    /// frame, because the service changes while the grid fills.
     fn thumbs_here(&self, cx: &App) -> Option<Thumbs> {
         let s = &self.summary;
         if s.thumbs_scope.is_empty() {
@@ -770,8 +769,8 @@ impl StatusBar {
             .children(copy)
     }
 
-    /// The work on the right: instant search's state and progress, and how the folder was read and shown. Gone in
-    /// a very narrow window, as the TypeScript's `@2xs` hid it (This PC's drives and index stay).
+    /// The work on the right: instant search's state and progress, and how the folder was read and shown. Gone in a
+    /// very narrow window (This PC's drives and index stay).
     fn right(
         &self,
         s: &Summary,
@@ -792,7 +791,7 @@ impl StatusBar {
         let scanning = index.and_then(Index::scanning);
 
         let content: AnyElement = if s.this_pc {
-            // This PC says what instant search is doing, or offers to turn it on (the TypeScript's `turnOn ?? indexing`).
+            // This PC says what instant search is doing, or offers to turn it on.
             row_start()
                 .items_center()
                 .gap(space(1.))
@@ -1192,7 +1191,7 @@ impl StatusBar {
             .into_any_element()
     }
 
-    /// Instant search's button: turns it on (the TypeScript's "Turn on instant search").
+    /// Instant search's button: turns it on.
     fn turn_on_button(&self, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
         let label = if self.enabling {
             t!("Turning on instant search…")
@@ -1226,8 +1225,8 @@ impl StatusBar {
             .into_any_element()
     }
 
-    /// "What's in this folder": the breakdown by kind, filter chips, and how long showing the folder took. It
-    /// opens above the bar, at the end edge (as the TypeScript placed it beside its button).
+    /// "What's in this folder": the breakdown by kind, filter chips, and how long showing the folder took. It opens
+    /// above the bar, at the end edge.
     fn details(&self, s: &Summary, thumbs: Option<&Thumbs>, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
         let total: usize = s.spectrum.iter().map(|c| c.count).sum::<usize>().max(1);
 
@@ -1486,7 +1485,7 @@ impl StatusBar {
     }
 }
 
-/// A spinner drawn in the primary color, for work that is running (`Loader2` with `animate-spin`).
+/// A spinner drawn in the primary color, for work that is running.
 fn spinner(t: &theme::Tokens) -> AnyElement {
     Spinner::new().color(t.primary).into_any_element()
 }

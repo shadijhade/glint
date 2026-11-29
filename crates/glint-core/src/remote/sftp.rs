@@ -393,7 +393,7 @@ fn entries(lines: &[String], folder: &str) -> Vec<Item> {
         .collect()
 }
 
-/// ls's date ("Oct 24 04:23" this year, "Oct 24  2023" further back), in this PC's time, as ms since 1970.
+/// ls's date ("Oct 24 04:23" this year, "Oct 24 2023" further back), in this PC's time, as ms since 1970.
 fn date(month: &str, day: &str, time_or_year: &str) -> Option<i64> {
     const MONTHS: [&str; 12] = [
         "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",

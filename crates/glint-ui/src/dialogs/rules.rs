@@ -1,27 +1,20 @@
-//! Folder rules: files that come into a folder, sorted out as they come, while Glint runs.
-//! Ported from src/components/explorer/RulesDialog.tsx, with the helpers of src/lib/rules.ts and glint-core's
-//! `rules`; the rules themselves are kept in the saved state (`AppState.rules`).
+//! Folder rules: files that come into a folder, sorted out as they come, while Glint runs. It works through
+//! glint-core's `rules`; the rules themselves are kept in the saved state (`AppState.rules`).
 //!
-//! What the TypeScript had, and where it is here:
+//! - [`RulesDialog`], [`open`] (a folder opens a new rule for it).
+//! - `persistence::app` / `update_app` with `AppState::save_rule`: the saved rules.
+//! - [`Backend`] (a fake in the tests), [`CoreBackend`]: core's `rules` calls.
+//! - The list, the editor and the log are the three bodies of [`RulesDialog`] ([`RuleEditor`] is a view of its own).
+//! - [`cloud_of`], [`target_of`], [`summary`], [`did_what`], [`megabytes`], [`bytes_of`], [`rule_id`], [`blank`]: the
+//!   helpers.
+//! - Then, With and When are radio groups (the kit has no drop-down).
+//! - `Backend::pick_folder`, through Settings' picker: choosing a folder.
 //!
-//! | TypeScript                                    | Here                                                          |
-//! |-----------------------------------------------|---------------------------------------------------------------|
-//! | `useRulesDialog`, `openRules(folder?)`        | [`RulesDialog`], [`open`] (a folder opens a new rule for it)  |
-//! | `useStore().rules`, `saveRule`, `removeRule`  | `persistence::app` / `update_app` with `AppState::save_rule`  |
-//! | `invoke("rules_*")`                           | [`Backend`] (a fake in the tests), [`CoreBackend`]            |
-//! | `List`, `Editor`, `Log`                       | the three bodies of [`RulesDialog`] ([`RuleEditor`] is a view of its own) |
-//! | `cloudOf`, `targetOf`                         | [`cloud_of`], [`target_of`]                                   |
-//! | `summary`, `didWhat`                          | [`summary`], [`did_what`]                                     |
-//! | `megabytes`, `bytesOf`, `ruleId`, `blank`     | [`megabytes`], [`bytes_of`], [`rule_id`], [`blank`]           |
-//! | `<select>`s (Then, With, When)                | radio groups (the kit has no drop-down)                       |
-//! | Tauri's folder picker                         | `Backend::pick_folder`, through Settings' picker              |
+//! Rules are pushed to core (`rules_set`, which starts and stops the watchers) whenever this dialog changes them.
 //!
-//! Rules are pushed to core (`rules_set`, which starts and stops the watchers) whenever this dialog changes
-//! them, as the TypeScript's store subscription did for every change.
-//!
-//! Also here, though it is not the dialog: the toasts the TypeScript's `initRules` showed as rules do their
-//! work ([`hear_rules`]: core's `rule-did` events, said with Undo, a burst of them said once). `startup.rs` pushes
-//! the saved rules to core at start and starts [`hear_rules`].
+//! Also here, though it is not the dialog: the notifications shown as rules do their work ([`hear_rules`]: core's
+//! `rule-did` events, said with Undo, a burst of them said once). `startup.rs` pushes the saved rules to core at start
+//! and starts [`hear_rules`].
 
 use crate::kit::prelude::*;
 use crate::{core_bridge, persistence, t, theme};
@@ -190,7 +183,7 @@ pub fn backend(cx: &mut App) -> Arc<dyn Backend> {
 
 // ---- The words ------------------------------------------------------------------------------------------
 
-/// What a rule can do, in the order the TypeScript listed them (`ACTIONS`), each with its words.
+/// What a rule can do, in order, each with its words.
 pub fn actions() -> [(RuleAction, SharedString); 7] {
     [
         (RuleAction::Sync, t!("Keep it in sync with a cloud (rclone)")),
@@ -209,7 +202,7 @@ pub fn actions() -> [(RuleAction, SharedString); 7] {
     ]
 }
 
-/// How a sync rule syncs: its name and what that means (`SYNC_MODES`).
+/// How a sync rule syncs: its name and what that means.
 pub fn sync_modes() -> [(SyncMode, SharedString, SharedString); 3] {
     [
         (
@@ -290,8 +283,7 @@ pub fn summary(rule: &FolderRule) -> String {
     format!("{place}{below}, {names}{age}: {what}{place_to}")
 }
 
-/// What a rule did, in a few words: `moved “a.pdf”`, or a sync's `synced “Photos” with gdrive:Photos: 3 up`
-/// (`didWhat`).
+/// What a rule did, in a few words: `moved “a.pdf”`, or a sync's `synced “Photos” with gdrive:Photos: 3 up`.
 pub fn did_what(done: &Done) -> String {
     let name = base_name(&done.from).to_string();
     if done.action == "sync" {
@@ -323,7 +315,7 @@ fn did_verb(action: &str) -> String {
 // ---- Clouds and numbers -------------------------------------------------------------------------------------
 
 /// The rclone connections a rule can sync with, the one its target names (by index into the first), and the
-/// folder below that connection's own (`cloudOf`).
+/// folder below that connection's own.
 pub fn cloud_of(target: &str, remotes: &[RemoteConnection]) -> (Vec<RemoteConnection>, Option<usize>, String) {
     let clouds: Vec<RemoteConnection> = remotes
         .iter()
@@ -348,7 +340,7 @@ pub fn cloud_of(target: &str, remotes: &[RemoteConnection]) -> (Vec<RemoteConnec
     (clouds, found, below)
 }
 
-/// A sync rule's target: the connection's remote, its folder, and the folder below it (`targetOf`).
+/// A sync rule's target: the connection's remote, its folder, and the folder below it.
 pub fn target_of(cloud: &RemoteConnection, below: &str) -> String {
     let path: Vec<&str> = [cloud.root.as_str(), below]
         .into_iter()
@@ -369,7 +361,7 @@ pub fn megabytes(bytes: u64) -> String {
     format!("{value}")
 }
 
-/// The bytes a box of megabytes holds; a comma may be the decimal mark; nothing readable is none (`bytesOf`).
+/// The bytes a box of megabytes holds; a comma may be the decimal mark; nothing readable is none.
 pub fn bytes_of(text: &str) -> u64 {
     let value = text.trim().replace(',', ".").parse::<f64>().unwrap_or(0.0);
     if value.is_finite() {
@@ -379,7 +371,7 @@ pub fn bytes_of(text: &str) -> u64 {
     }
 }
 
-/// A new rule's id (`ruleId`): the time in base 36, and a counter so two in one millisecond differ.
+/// A new rule's id: the time in base 36, and a counter so two in one millisecond differ.
 pub fn rule_id() -> String {
     static COUNTER: AtomicU64 = AtomicU64::new(0);
     let millis = std::time::SystemTime::now()
@@ -413,7 +405,7 @@ pub fn saved_rules(cx: &App) -> Vec<FolderRule> {
     persistence::app(cx).map(|app| app.rules.clone()).unwrap_or_default()
 }
 
-/// Tells core the saved rules, as the TypeScript's store subscription did after every change.
+/// Tells core the saved rules.
 fn push_rules(backend: &Arc<dyn Backend>, cx: &mut App) {
     let pushed = backend.set_rules(saved_rules(cx));
     cx.spawn(async move |_| {
@@ -806,7 +798,7 @@ impl RuleEditor {
         cx.notify();
     }
 
-    /// Chooses what the rule does (`chooseAction`); a sync rule takes subfolders, copies, and looks every hour.
+    /// Chooses what the rule does; a sync rule takes subfolders, copies, and looks every hour.
     pub fn choose_action(&mut self, action: RuleAction, window: &mut Window, cx: &mut Context<Self>) {
         // A label's name and a folder or a cloud are all `target`: none of them means anything as another.
         if (self.action == RuleAction::Label) != (action == RuleAction::Label) {
@@ -917,7 +909,7 @@ impl RuleEditor {
         cx.emit(EditorEvent::Close);
     }
 
-    /// Turns the rule on, and does it to what is in the folder now (`turnOnWithThese`), saying how it went.
+    /// Turns the rule on, and does it to what is in the folder now, saying how it went.
     pub fn turn_on_with_these(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let rule = FolderRule {
             on: true,
@@ -1679,7 +1671,7 @@ impl RulesDialog {
         }
     }
 
-    /// Takes back one thing a rule did, says so, and reads the log again (`undoRule`).
+    /// Takes back one thing a rule did, says so, and reads the log again.
     fn undo(&mut self, done: Done, window: &mut Window, cx: &mut Context<Self>) {
         let handle = window.window_handle();
         let undoing = self.backend.undo(done.id);
@@ -1991,8 +1983,8 @@ impl Render for RulesDialog {
     }
 }
 
-/// Opens Folder rules in `window`: the list, or (given a folder) a new rule for it (`openRules`). The menu's
-/// Rule… and Settings' Folder rules use it.
+/// Opens Folder rules in `window`: the list, or (given a folder) a new rule for it. The menu's Rule… and Settings'
+/// Folder rules use it.
 pub fn open(window: &mut Window, cx: &mut App, folder: Option<String>) {
     let backend = backend(cx);
     open_with(window, cx, backend, folder);
@@ -2009,7 +2001,7 @@ pub fn open_with(window: &mut Window, cx: &mut App, backend: Arc<dyn Backend>, f
 /// A rule's toast, keyed by the log entry it tells of.
 struct RuleToast;
 
-/// How long a burst of `rule-did` events is gathered before it is said (the TypeScript's 300 ms timer).
+/// How long a burst of `rule-did` events is gathered before it is said.
 const BURST_WAIT: Duration = Duration::from_millis(300);
 
 /// Up to this many things done by one rule in a burst are each said, with Undo; more are said once.
@@ -2063,9 +2055,9 @@ fn toast_for(done: Done) -> Toast {
     }
 }
 
-/// What rules did in the last moment (`tellBurst`): a few things a rule did are each said, with Undo; more at
-/// once (a folder of files landing, the hourly sweep) are said once for that rule, and What they did lists each.
-/// Rules are told in the order they first appear.
+/// What rules did in the last moment: a few things a rule did are each said, with Undo; more at once (a folder of files
+/// landing, the hourly sweep) are said once for that rule, and What they did lists each. Rules are told in the order
+/// they first appear.
 pub fn toasts_for(burst: Vec<Done>) -> Vec<Toast> {
     let mut by_rule: Vec<(String, Vec<Done>)> = Vec::new();
     for done in burst {
@@ -2133,7 +2125,7 @@ fn notification_for(toast: Toast, backend: Arc<dyn Backend>) -> Notification {
     }
 }
 
-/// Takes back one thing a rule did and says so (`undoRule`).
+/// Takes back one thing a rule did and says so.
 pub fn undo_rule(backend: &Arc<dyn Backend>, done: Done, window: &mut Window, cx: &mut App) {
     let handle = window.window_handle();
     let undoing = backend.undo(done.id);
@@ -2186,8 +2178,8 @@ impl RuleToasts {
     }
 }
 
-/// Starts saying what rules do as they do it (`initRules`' `rule-did` listener); `say` shows a notification (in
-/// the main window). Does nothing if core isn't running.
+/// Starts saying what rules do as they do it; `say` shows a notification (in the main window). Does nothing if core
+/// isn't running.
 pub fn hear_rules(cx: &mut App, backend: Arc<dyn Backend>, say: Say) {
     let Some(events) = cx.try_global::<core_bridge::Core>().map(|core| core.events.clone()) else {
         return;
@@ -2614,7 +2606,7 @@ mod tests {
         assert!(view.read_with(&visual, |v, _| v.editor().is_some()));
         assert_eq!(role_of(&mut visual, "Edit a rule"), Some(Role::Group));
         let editor = editor_of(&mut visual, &view);
-        // A new rule is a move, off, with the TypeScript's rename pattern ready.
+        // A new rule is a move, off, with the rename pattern ready.
         let rule = editor.read_with(&visual, |e, cx| e.rule(cx));
         assert_eq!(
             (rule.action, rule.on, rule.pattern.as_str()),
@@ -2819,7 +2811,7 @@ mod tests {
         let view = open_view(&mut visual, &fake, Some("C:\\Photos"));
         let editor = editor_of(&mut visual, &view);
         click(&mut visual, ("rules-then-choice", 0_usize));
-        // The defaults of the TypeScript: subfolders, copying, every hour, the first cloud.
+        // The defaults: subfolders, copying, every hour, the first cloud.
         let rule = editor.read_with(&visual, |e, cx| e.rule(cx));
         assert_eq!(
             (

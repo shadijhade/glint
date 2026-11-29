@@ -1,13 +1,11 @@
 //! The types of searching by name: what a search is asked, what it answers, and where instant search stands.
-//! Ported from `FindOptions` and `FindEvent` in src/lib/fs.ts, `Wider` in src/lib/explorer.ts and the parts of
-//! `IndexInfo` (fs.ts) that `indexed` and `serviceOutdated` (explorer.ts) read.
 //!
 //! The run a tab keeps ([`FindRun`](super::FindRun)) is in `types.rs`; the methods that drive it are in
 //! `find.rs`. Nothing here touches GPUI or the disk.
 
 use glint_model::entries::FileEntry;
 
-/// What a search is told besides its words: the settings it follows (`FindOptions` in fs.ts).
+/// What a search is told besides its words: the settings it follows.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FindOptions {
     /// Include hidden and system files (Settings → Show hidden items).
@@ -26,7 +24,7 @@ pub struct FindOptions {
     pub marks: bool,
 }
 
-/// One thing a running search says (`FindEvent` in fs.ts).
+/// One thing a running search says.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Found {
     /// Who answers: "index", "fd", or "index + fd" when the index covers only some of the folders.
@@ -48,8 +46,7 @@ pub enum Found {
     },
 }
 
-/// Searching again more widely than Settings say, once: elsewhere, without the limit, or skipping nothing
-/// (`Wider` in explorer.ts).
+/// Searching again more widely than Settings say, once: elsewhere, without the limit, or skipping nothing.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Wider {
     /// Search here instead of where the tab is.
@@ -112,8 +109,7 @@ impl Wider {
     }
 }
 
-/// Where instant search stands, as far as searching cares (`IndexInfo` in fs.ts, with `indexed` and
-/// `serviceOutdated` of explorer.ts folded in).
+/// Where instant search stands, as far as searching cares.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct SearchIndex {
     /// The service runs and answers.
@@ -132,13 +128,13 @@ impl SearchIndex {
         if !self.on {
             return false;
         }
-        // The TypeScript took `path.slice(0, 2)`: the drive letter and its colon.
+        // The drive letter and its colon.
         let drive: String = path.chars().take(2).collect::<String>().to_uppercase();
         self.ready.contains(&drive)
     }
 
-    /// Whether the app's version is newer than the service's, comparing their numbers as numbers (`serviceOutdated`).
-    /// A newer service (from another account's Glint) serves this app as it is.
+    /// Whether the app's version is newer than the service's, comparing their numbers as numbers. A newer service (from
+    /// another account's Glint) serves this app as it is.
     pub fn outdated_by(on: bool, service: Option<&str>, app: &str) -> bool {
         let numbers = !app.is_empty()
             && app
@@ -164,18 +160,16 @@ fn numeric_cmp(a: &str, b: &str) -> std::cmp::Ordering {
     std::cmp::Ordering::Equal
 }
 
-/// What searching has to tell the person that is not about one file (the TypeScript's toasts in `runFind`).
-/// The workspace words them with `t!`, as the toasts were.
+/// What searching has to tell the person that is not about one file. The workspace words them with `t!`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum FindNotice {
-    /// `Nothing to search below the Recycle Bin`, with `What you type already narrows what's shown in it.` as
-    /// its description (toast id "find-recycled"): what is in the Recycle Bin isn't in folders to search.
+    /// `Nothing to search below the Recycle Bin`, with `What you type already narrows what's shown in it.` as its
+    /// description: what is in the Recycle Bin isn't in folders to search.
     NothingBelowRecycleBin,
-    /// `Instant search finds names in milliseconds` (description: `It reads each drive's file table once and
-    /// keeps up with every change. Windows asks for administrator approval.`, a "Turn on" button, 15 s): after
-    /// a search without the index took over a second, and instant search could be turned on. The TypeScript
-    /// showed it once ever (`firstNotice("offer-instant-search", "1")`); the model raises it at most once per
-    /// run of the app, and whoever words it keeps the "once ever" in the saved state.
+    /// `Instant search finds names in milliseconds` (description: `It reads each drive's file table once and keeps up
+    /// with every change. Windows asks for administrator approval.`, a "Turn on" button, 15 s): after a search without
+    /// the index took over a second, and instant search could be turned on. The model raises it at most once per run of
+    /// the app, and whoever words it keeps it to once ever in the saved state.
     OfferInstantSearch,
 }
 

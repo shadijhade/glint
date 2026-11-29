@@ -1,6 +1,4 @@
-//! The grid of tiles with thumbnails and tile sizes. Ported from src/components/explorer/FileGrid.tsx, with the
-//! keys, clicks and zoom that Explorer.tsx drove it with, and Thumbnail.tsx and src/lib/thumbs.ts in
-//! [`thumbnail`].
+//! The grid of tiles with thumbnails and tile sizes.
 //!
 //! # What it is
 //!
@@ -9,18 +7,16 @@
 //! keeps no copy of what the explorer holds: it reads the active tab's rows and selection each frame, acts
 //! through the explorer's methods, and redraws when the explorer, the thumbnail service or the settings change.
 //!
-//! | TypeScript                                | Here                                                           |
-//! |-------------------------------------------|----------------------------------------------------------------|
-//! | `FileGrid` (rows of tiles, virtualized)   | [`FileGrid`], a `uniform_list` of rows of tiles                |
-//! | `gridColumns`, `tileLayout`               | `glint_model::grid`, from the window's rem and the tile-size setting |
-//! | `lastWidth` (first frame has its columns) | a per-pane memory of the last width                            |
-//! | `VirtualList` `scrollToIndex`, `anchor`   | `scroll_to_item` when the focus moves; `keep_place` when the layout changes |
-//! | `initialScrollTop`, `onScrollTop`         | `Explorer::saved_scroll` / `save_scroll`, as a place in tiles (`place_of`) |
-//! | Ctrl+wheel `onZoom`                       | a capture-phase wheel listener, `Explorer::zoom_grid`          |
-//! | `gridMove`, type-ahead (Explorer.tsx)     | [`keys`] and `glint_model::grid::grid_move`                    |
-//! | `onRowMouseDown`                          | [`FileGrid`]'s tile handlers (select, range, toggle, open)      |
-//! | `Thumbnail`, `useThumbnail`               | [`thumbnail`]                                                  |
-//! | `RenameInput` in a tile (F2)              | [`rename`]: a box in place of the name, following `Tab::renaming` |
+//! - [`FileGrid`]: a `uniform_list` of rows of tiles.
+//! - `glint_model::grid`: the columns and a tile's layout, from the window's rem and the tile-size setting.
+//! - A per-pane memory of the last width gives the first frame its columns.
+//! - `scroll_to_item` when the focus moves; `keep_place` when the layout changes.
+//! - `Explorer::saved_scroll` / `save_scroll` keep the scroll, as a place in tiles (`place_of`).
+//! - Ctrl+wheel: a capture-phase wheel listener, `Explorer::zoom_grid`.
+//! - [`keys`] and `glint_model::grid::grid_move`: the keys that move the cursor, and type-ahead.
+//! - [`FileGrid`]'s tile handlers: select, range, toggle, open.
+//! - [`thumbnail`]: the thumbnails.
+//! - [`rename`]: a box in place of the name (F2), following `Tab::renaming`.
 //!
 //! # Placing it
 //!
@@ -29,22 +25,20 @@
 //! cx.subscribe(&grid, |this, _, event: &FileGridEvent, cx| match event { ... }).detach();
 //! ```
 //!
-//! Give it the pane's whole body (it has its own "Sort by" header, as the TypeScript's grid did). It is a flex
-//! column of `size_full()`. Its root has the `FileList` key context and handles the actions listed on
-//! [`FileGrid`].
+//! Give it the pane's whole body (it has its own "Sort by" header). It is a flex column of `size_full()`. Its root has
+//! the `FileList` key context and handles the actions listed on [`FileGrid`].
 //!
 //! # Marquee, drops, drag out
 //!
 //! - **Marquee:** a press on the empty part draws a rectangle that selects the tiles it covers
 //!   (`glint_model::grid::marquee_hits`, applied with `Explorer::set_selection`), added to the selection with Ctrl, and
-//!   scrolls while the pointer is held near the top or bottom of the body (`startMarquee`).
+//!   scrolls while the pointer is held near the top or bottom of the body.
 //! - **Files dropped in** (from File Explorer, the desktop, the other pane): GPUI's own file drops, answered through
-//!   [`crate::drops`]. A folder tile takes them into it (not one in an archive, one Windows keeps closed or one in
-//!   the Recycle Bin); anywhere else they go into the folder shown, unless that is This PC, search results, an
-//!   archive or a closed folder. A drop that would do nothing (the files are already there, or it is one of them)
-//!   is refused. The drag's words are "Copy to %1" / "Move to %1" (the Recycle Bin always moves). The folder tile
-//!   (or the whole grid) under the pointer is lit. The drop is `Explorer::drop_files`; a link (Alt) copies, as the
-//!   web app's did.
+//!   [`crate::drops`]. A folder tile takes them into it (not one in an archive, one Windows keeps closed or one in the
+//!   Recycle Bin); anywhere else they go into the folder shown, unless that is This PC, search results, an archive or a
+//!   closed folder. A drop that would do nothing (the files are already there, or it is one of them) is refused. The
+//!   drag's words are "Copy to %1" / "Move to %1" (the Recycle Bin always moves). The folder tile (or the whole grid)
+//!   under the pointer is lit. The drop is `Explorer::drop_files`; a link (Alt) copies.
 //! - **Dragging out:** [`FileGridEvent::DragStart`]; the dragged tiles are dimmed until the drag is over (the first
 //!   pointer move with no button down, or [`FileGrid::end_drag`]).
 //! - **Cut** tiles are dimmed from `Explorer::cut_paths`.
@@ -100,21 +94,20 @@ const PREFETCH_AFTER: Duration = Duration::from_millis(80);
 /// How far a press on a tile moves, in pixels, before it becomes a drag.
 const DRAG_AFTER: f32 = 6.0;
 
-/// Opening more files than this at once asks first (`openSelected`).
+/// Opening more files than this at once asks first.
 const OPEN_AT_MOST: usize = 10;
 
-/// How far a marquee's pointer moves, in pixels, before it is drawn (the TypeScript's 4).
+/// How far a marquee's pointer moves, in pixels, before it is drawn.
 const MARQUEE_AFTER: f32 = 4.0;
 
-/// Held within this many rems of the body's top or bottom, a marquee scrolls (the TypeScript's 24 px).
+/// Held within this many rems of the body's top or bottom, a marquee scrolls.
 const MARQUEE_EDGE: f32 = 1.5;
 
 /// How often a marquee at the edge scrolls.
 const MARQUEE_TICK: Duration = Duration::from_millis(30);
 
 thread_local! {
-    /// How wide each pane's grid was last, so the next folder's grid has its columns in its first frame
-    /// (`lastWidth`).
+    /// How wide each pane's grid was last, so the next folder's grid has its columns in its first frame.
     static LAST_WIDTH: RefCell<HashMap<usize, f32>> = RefCell::new(HashMap::new());
 }
 
@@ -164,7 +157,7 @@ struct Press {
     narrow_to: Option<String>,
 }
 
-/// A marquee being dragged out over the empty part (`startMarquee`).
+/// A marquee being dragged out over the empty part.
 struct Marquee {
     /// Where it started: x from the body's left edge, y from the top of the content (scrolled part included).
     start: ContentPoint,
@@ -565,7 +558,7 @@ impl FileGrid {
 
     // ---- Mouse ----------------------------------------------------------------------------------------
 
-    /// A press on tile `index` (`onRowMouseDown`, and the double-click that opens).
+    /// A press on tile `index`, and the double-click that opens.
     fn tile_down(&mut self, index: usize, event: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         self.dragging = None;
         window.focus(&self.focus, cx);
@@ -605,8 +598,8 @@ impl FileGrid {
                     } else if additive {
                         explorer.toggle_selected(&entry.path, cx);
                     } else if keep {
-                        // The others stay selected until release (so all of them can be dragged); the focus and
-                        // the anchor move to this one at once (`updateTab({ focus, anchor })`).
+                        // The others stay selected until release (so all of them can be dragged); the focus and the
+                        // anchor move to this one at once.
                         explorer.set_focus(Some(&entry.path), Some(&entry.path), cx);
                     } else {
                         explorer.select_only(Some(&entry.path), cx);
@@ -626,7 +619,7 @@ impl FileGrid {
         }
     }
 
-    /// The button went up on tile `index`: a right-click asks for the menu (`onContextMenu`).
+    /// The button went up on tile `index`: a right-click asks for the menu.
     fn tile_context_menu(&mut self, index: usize, event: &MouseUpEvent, cx: &mut Context<Self>) {
         let Some((rows, _)) = self.snapshot(cx) else {
             return;
@@ -640,9 +633,8 @@ impl FileGrid {
         }
     }
 
-    /// Resting on any tile finds out what isn't known about its item (`aware::rest_on`). Hovering a folder tile
-    /// reads it ahead; leaving it lets go (`hoverFolder`, `leaveFolder`). A video tile gets its scrub overlay
-    /// while the pointer is on it, and only then.
+    /// Resting on any tile finds out what isn't known about its item (`aware::rest_on`). Hovering a folder tile reads
+    /// it ahead; leaving it lets go. A video tile gets its scrub overlay while the pointer is on it, and only then.
     fn tile_hover(&mut self, index: usize, hovered: bool, window: &Window, cx: &mut Context<Self>) {
         let Some((rows, _)) = self.snapshot(cx) else {
             return;
@@ -682,7 +674,7 @@ impl FileGrid {
     }
 
     /// A press on the empty part: without Ctrl or Shift it clears the selection, and dragging draws a marquee that
-    /// selects what it covers, added to what was selected with Ctrl (`onBackgroundMouseDown`, `startMarquee`).
+    /// selects what it covers, added to what was selected with Ctrl.
     fn background_down(&mut self, event: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         self.dragging = None;
         window.focus(&self.focus, cx);
@@ -752,8 +744,8 @@ impl FileGrid {
         }
     }
 
-    /// Selects what the marquee covers now (`commitHits`): the tiles under its rectangle, with what was selected
-    /// at the start when Ctrl was held. The first tile it covers is the anchor, the last the focus.
+    /// Selects what the marquee covers now: the tiles under its rectangle, with what was selected at the start when
+    /// Ctrl was held. The first tile it covers is the anchor, the last the focus.
     fn marquee_apply(&mut self, cx: &mut Context<Self>) {
         let (Some(metrics), Some((rows, _))) = (self.metrics, self.snapshot(cx)) else {
             return;
@@ -941,7 +933,7 @@ impl FileGrid {
 
     // ---- Keyboard ---------------------------------------------------------------------------------
 
-    /// A key that no binding took (`onKey` in Explorer.tsx, the parts the grid and the list share).
+    /// A key that no binding took: the keys the grid and the list share.
     fn key_down(&mut self, event: &KeyDownEvent, _window: &mut Window, cx: &mut Context<Self>) {
         // The rename box has its keys: the arrows and letters typed there move no tile.
         if self.is_renaming() {
@@ -973,7 +965,7 @@ impl FileGrid {
                     self.explorer
                         .update(cx, |explorer, cx| explorer.select_range(&rows, to, ctrl, cx));
                 } else if ctrl {
-                    // Only the cursor moves (`updateTab({ focus })`); the view follows it when it is drawn.
+                    // Only the cursor moves; the view follows it when it is drawn.
                     self.explorer
                         .update(cx, |explorer, cx| explorer.set_focus(Some(&path), None, cx));
                 } else {
@@ -1003,7 +995,7 @@ impl FileGrid {
                     .map(|tab| tab.id);
                 if let Some(tab) = searching {
                     cx.stop_propagation();
-                    // `clearFind`: the filter goes, and a search's results end with it.
+                    // The filter goes, and a search's results end with it.
                     self.explorer.update(cx, |explorer, cx| explorer.clear_find_in(tab, cx));
                 } else if !selection.is_empty() {
                     cx.stop_propagation();
@@ -1047,8 +1039,8 @@ impl FileGrid {
         }
     }
 
-    /// Enter: open what is selected (`openSelected`). One item opens as a click would; several open the files among
-    /// them (or the first folder, if there are none), and many ask first.
+    /// Enter: open what is selected. One item opens as a click would; several open the files among them (or the first
+    /// folder, if there are none), and many ask first.
     fn open_selected(&mut self, cx: &mut Context<Self>) {
         let Some((rows, selection)) = self.snapshot(cx) else {
             return;
@@ -1094,7 +1086,7 @@ impl FileGrid {
             .update(cx, |explorer, cx| explorer.open_entry(entry, cx).detach());
     }
 
-    /// Ctrl+Enter: each selected folder (and archive) in a new tab (`openSelectedInTabs`).
+    /// Ctrl+Enter: each selected folder (and archive) in a new tab.
     fn open_selected_in_tabs(&mut self, cx: &mut Context<Self>) {
         let Some((rows, selection)) = self.snapshot(cx) else {
             return;
@@ -1169,8 +1161,8 @@ impl FileGrid {
         (index < count).then_some(index)
     }
 
-    /// What a drop of `dragged` at `at` would go into: the folder tile under the pointer, else the folder shown,
-    /// as the web app's `targetAt` decided. `None` where nothing can be dropped, or where it would do nothing.
+    /// What a drop of `dragged` at `at` would go into: the folder tile under the pointer, else the folder shown. `None`
+    /// where nothing can be dropped, or where it would do nothing.
     fn drop_under(&self, at: Point<Pixels>, dragged: &[String], cx: &App) -> Option<(String, DropOver)> {
         let explorer = self.explorer.read(cx);
         let tab = explorer.pane_tab(self.pane)?;
@@ -1520,7 +1512,7 @@ impl FileGrid {
 }
 
 /// A folder that files dragged in can be dropped on: not one in an archive (read-only), nor one Windows keeps
-/// closed, nor one in the Recycle Bin (`dropPath`). The list's own.
+/// closed, nor one in the Recycle Bin. The list's own.
 use crate::components::file_list::drop_path as drop_folder;
 
 /// A listener that tiles call with their index and the event.

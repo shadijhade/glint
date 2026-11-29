@@ -8,8 +8,8 @@
 // No console window in release builds on Windows (the debug build keeps one for its logs).
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-/// Microsoft's mimalloc for every allocation, as the web app's Glint.exe had: faster for the many small
-/// strings that listing and sorting make and free (measured with `Glint.exe bench`).
+/// Microsoft's mimalloc for every allocation: faster for the many small strings that listing and sorting make and free
+/// (measured with `Glint.exe bench`).
 #[global_allocator]
 static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
 

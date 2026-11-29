@@ -1,5 +1,4 @@
-//! The bar's menus as plain data (`showNew`, `showSizes`, `showTools`, `showToggles`, `showEdits` and `taskMenu` in
-//! CommandBar.tsx, `newMenuItems` in newMenu.ts), drawn by the menus' own [`MenuView`](crate::components::menus).
+//! The bar's menus as plain data, drawn by the menus' own [`MenuView`](crate::components::menus).
 //!
 //! A menu is a list of [`Node`]s. What a row does is its [`Run`]:
 //! - a workspace command is `Run::Command` (Cut, Copy, Paste, Rename, Delete, New folder, Compare);
@@ -171,8 +170,8 @@ impl Pick {
 
 // ---- New --------------------------------------------------------------------------------------------------
 
-/// What New makes in the open folder: a folder, a text document, and the kinds of file Windows' New menu has
-/// (Word, Excel, a zip…) (`newMenuItems(true)`). Each kind shows its own icon, as in the folder's New menu.
+/// What New makes in the open folder: a folder, a text document, and the kinds of file Windows' New menu has (Word,
+/// Excel, a zip…). Each kind shows its own icon, as in the folder's New menu.
 pub fn new_menu(kinds: &[NewKind]) -> Vec<Node> {
     let mut items = vec![
         Node::Item(Entry::command(t!("Folder"), IconName::FolderPlus, Command::NewFolder)),
@@ -200,7 +199,7 @@ pub fn new_menu(kinds: &[NewKind]) -> Vec<Node> {
 
 // ---- The grid's tile sizes ----------------------------------------------------------------------------------
 
-/// The grid's tile sizes, under the arrow by the view buttons: larger, smaller, then each size (`showSizes`).
+/// The grid's tile sizes, under the arrow by the view buttons: larger, smaller, then each size.
 pub fn sizes_menu(tile: TileSize) -> Vec<Node> {
     let bigger = zoom_tiles(tile.as_str(), 1);
     let smaller = zoom_tiles(tile.as_str(), -1);
@@ -249,8 +248,8 @@ fn tile_rows(tile: TileSize) -> Vec<Node> {
 
 // ---- View -------------------------------------------------------------------------------------------------
 
-/// When even the icons don't fit, the view toggles in a menu (and narrower still, list or grid too)
-/// (`showToggles`).
+/// When even the icons don't fit, the view toggles in a menu (and narrower still, list or grid
+/// too).
 pub fn view_menu(f: &Facts, fold: usize) -> Vec<Node> {
     let mut nodes = Vec::new();
     // Where views can't be chosen (This PC) they are not offered.
@@ -353,8 +352,8 @@ fn compare_row(pair: Option<&Pair>) -> Option<Node> {
     Some(Node::Item(entry))
 }
 
-/// Narrowest: what is done to the selection, in a menu by New folder (`showEdits`). What can't apply here is not
-/// listed; a read-only place keeps its rows greyed (the note beside the island says why).
+/// Narrowest: what is done to the selection, in a menu by New folder. What can't apply here is not listed; a read-only
+/// place keeps its rows greyed (the note beside the island says why).
 pub fn edits_menu(f: &Facts) -> Vec<Node> {
     let some = f.selected > 0;
     let mut nodes = Vec::new();
@@ -412,8 +411,8 @@ pub fn edits_menu(f: &Facts) -> Vec<Node> {
 
 // ---- Tools ------------------------------------------------------------------------------------------------
 
-/// The tools for this folder or the selection, in one menu so the bar fits beside the preview pane
-/// (`showTools`). `selected` is the selection in row order; `sizing` says folder sizes are being measured.
+/// The tools for this folder or the selection, in one menu so the bar fits beside the preview pane. `selected` is the
+/// selection in row order; `sizing` says folder sizes are being measured.
 pub fn tools_menu(f: &Facts, selected: &[FileEntry], fold: usize, sizing: bool) -> Vec<Node> {
     let paths: Vec<String> = selected.iter().map(|e| e.path.clone()).collect();
     let file = match selected {
@@ -597,7 +596,7 @@ pub fn tools_menu(f: &Facts, selected: &[FileEntry], fold: usize, sizing: bool) 
 // ---- Run --------------------------------------------------------------------------------------------------
 
 /// The Run menu: each project's tasks under its name, nearest first; an install for what a project needs that
-/// isn't there (`taskMenu`).
+/// isn't there.
 pub fn tasks_menu(groups: &[TaskGroup]) -> Vec<Node> {
     let mut nodes = Vec::new();
     for (g, group) in groups.iter().enumerate() {

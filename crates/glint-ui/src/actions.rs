@@ -1,7 +1,7 @@
 //! Commands as GPUI actions, and the keys that run them.
 //!
-//! **One action per command**, named for what it does (`NewTab`, `FocusAddress`). The keys are the ones
-//! src/components/ShortcutsDialog.tsx lists, in [`BINDINGS`], each in the key context where it applies:
+//! **One action per command**, named for what it does (`NewTab`, `FocusAddress`). The keys are in [`BINDINGS`], the
+//! list the shortcuts sheet shows, each in the key context where it applies:
 //!
 //! - `"Workspace"`: the main window, anywhere in it (tabs, panes, search, settings…).
 //! - `"FileList"`: the file list or grid has focus (Enter, F2, Delete, Ctrl+C…). A text field inside the
@@ -168,7 +168,7 @@ macro_rules! bind {
     };
 }
 
-/// Every key Glint binds. The wording is ShortcutsDialog.tsx's, so the sheet reads the same.
+/// Every key Glint binds, each with the words the shortcuts sheet shows for it.
 pub static BINDINGS: &[Binding] = &[
     // Files
     bind!("enter", "FileList", OpenItem, "Open"),
@@ -179,7 +179,7 @@ pub static BINDINGS: &[Binding] = &[
         CommandPalette,
         "Command palette: folders and commands (= and a sum works it out)"
     ),
-    // The web app opened the palette on Ctrl+P too.
+    // Ctrl+P opens the palette too.
     bind!(
         "ctrl-p",
         "Workspace",
@@ -192,8 +192,8 @@ pub static BINDINGS: &[Binding] = &[
         SearchHere,
         "Search this folder and its subfolders: names, and inside the files"
     ),
-    // Explorer.tsx also took Ctrl+E and F3 for the search box (File Explorer's keys), and Alt+D and F4 for the
-    // address bar. The sheet never listed them; they are bound after the listed key, which the menus show.
+    // Ctrl+E and F3 go to the search box too (File Explorer's keys), and Alt+D and F4 to the address bar. They are
+    // bound after the listed key, which the menus show.
     bind!(
         "ctrl-e",
         "Workspace",
@@ -247,7 +247,7 @@ pub static BINDINGS: &[Binding] = &[
         ShowItemMenu,
         "The menu of what's selected (or the menu key)"
     ),
-    // The menu key itself (`ContextMenu` in Explorer.tsx). The list heard it from its own key handler; the grid not.
+    // The menu key itself.
     bind!(
         "menu",
         "FileList",
@@ -363,19 +363,18 @@ pub static BINDINGS: &[Binding] = &[
     // Ctrl+Shift+9 for columns (unused in File Explorer), as the command bar's tooltip says.
     bind!("ctrl-shift-9", "Workspace", ColumnsView, "Columns"),
     bind!("ctrl-=", "Workspace", GridLarger, "Grid: larger tiles"),
-    // The browser's other ways to zoom, which Explorer.tsx took too: Ctrl++ (also on the number pad) and Ctrl+_.
+    // The other ways to zoom that browsers have: Ctrl++ (also on the number pad) and Ctrl+_.
     bind!("ctrl-shift-=", "Workspace", GridLarger, "Grid: larger tiles"),
     bind!("ctrl-+", "Workspace", GridLarger, "Grid: larger tiles"),
     bind!("ctrl--", "Workspace", GridSmaller, "Grid: smaller tiles"),
     bind!("ctrl-shift--", "Workspace", GridSmaller, "Grid: smaller tiles"),
     bind!("ctrl-0", "Workspace", GridReset, "Grid: the usual size"),
     bind!("f5", "Workspace", Refresh, "Refresh"),
-    // Explorer.tsx refreshed on Ctrl+R too.
+    // Ctrl+R refreshes too.
     bind!("ctrl-r", "Workspace", Refresh, "Refresh"),
     // Tabs and panes
     bind!("ctrl-t", "Workspace", NewTab, "New tab"),
     bind!("ctrl-w", "Workspace", CloseTab, "Close the tab"),
-    // Explorer.tsx handled Ctrl+N (`openInNewWindow()`) but ShortcutsDialog.tsx never listed it.
     bind!("ctrl-n", "Workspace", NewWindow, "New window on the folder shown"),
     bind!(
         "ctrl-shift-t",
@@ -550,7 +549,7 @@ mod tests {
 
     #[test]
     fn every_key_explorer_tsx_took_is_bound_in_the_context_it_applied_in() {
-        // Explorer.tsx's `onKey`, beyond what the shortcut sheet lists.
+        // Keys beyond what the shortcut sheet lists.
         let wanted = [
             ("ctrl-e", "Workspace", "glint::SearchHere"),
             ("f3", "Workspace", "glint::SearchHere"),

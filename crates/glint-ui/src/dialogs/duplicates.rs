@@ -1,18 +1,13 @@
-//! Duplicate files: groups of identical files in a folder, which copy to keep, and what to do with the rest.
-//! Ported from src/components/explorer/DuplicatesDialog.tsx (with glint-core's `dedup.rs`). Built as
-//! [`super::drive_health`] is.
+//! Duplicate files: groups of identical files in a folder, which copy to keep, and what to do with the rest. It works
+//! through glint-core's `dedup.rs`. Built as [`super::drive_health`] is.
 //!
-//! What the TypeScript had, and where it is here:
-//!
-//! | TypeScript                                   | Here                                                         |
-//! |----------------------------------------------|--------------------------------------------------------------|
-//! | `inspectDuplicates(root)`                    | [`open`]                                                     |
-//! | `closeDuplicates` (stops the scan)           | the model's `Drop` stops a scan still running                |
-//! | `DuplicatesModal` state, `scan`, `latest`    | [`Duplicates`], a model entity; a newer scan wins            |
-//! | `keptFor`, `dupsFor`                         | [`Duplicates::kept_for`], [`Duplicates::dups_for`]           |
-//! | Hard-link / Clone (one group, all groups)    | [`Duplicates::link_group`], [`Duplicates::link_all`], each asked first with [`super::confirm`] |
-//! | Recycle (one group, all groups)              | [`Duplicates::recycle_group`], [`Duplicates::recycle_all`]   |
-//! | the modal                                    | [`DuplicatesDialog`]                                         |
+//! - [`open`]: the dialog for a folder.
+//! - The model's `Drop` stops a scan still running.
+//! - [`Duplicates`], a model entity; a newer scan wins.
+//! - [`Duplicates::kept_for`], [`Duplicates::dups_for`]: a group's kept copy and its duplicates.
+//! - [`Duplicates::link_group`], [`Duplicates::link_all`]: Hard-link / Clone, each asked first with [`super::confirm`].
+//! - [`Duplicates::recycle_group`], [`Duplicates::recycle_all`]: Recycle.
+//! - [`DuplicatesDialog`]: the view.
 //!
 //! **Where the work goes.** Scanning and linking are glint-core's (`find_duplicates`, `hardlink_duplicates`,
 //! `clone_duplicates`) on core's runtime, reached through a [`Source`] so the tests inject fakes. Recycling is
@@ -22,8 +17,7 @@
 //! **Virtualized.** Groups and their files are flattened into one list of equally tall rows (a group's header,
 //! then a row per copy), so a drive with hundreds of groups draws only what is on screen.
 //!
-//! **Not the same as the TypeScript:** core reports no progress while it scans (it answers once), so the
-//! scanning state is a spinner with Stop, as the TypeScript's was.
+//! **Scanning** has no progress: core answers once, so the scanning state is a spinner with Stop.
 
 use crate::kit::prelude::*;
 use crate::{core_bridge, explorer, i18n, t, theme};
@@ -141,7 +135,7 @@ pub struct Effects {
     pub recycle: Recycler,
     /// Reads the folder on screen again (`reload()`).
     pub reload: Rc<dyn Fn(&mut App)>,
-    /// Shows a file in its folder, selected (`revealInApp`).
+    /// Shows a file in its folder, selected.
     pub reveal: OnPath,
 }
 
@@ -594,7 +588,7 @@ pub fn flatten(report: &DedupReport) -> Vec<Row> {
     rows
 }
 
-/// A path from the folder scanned on (`sub\beta.bin`), so the name isn't what gets cut off (`inRoot`).
+/// A path from the folder scanned on (`sub\beta.bin`), so the name isn't what gets cut off.
 pub fn in_root(root: &str, path: &str) -> String {
     let base = root.trim_end_matches(['\\', '/']);
     let prefix = format!("{}\\", base.to_lowercase());
@@ -624,7 +618,7 @@ pub struct DuplicatesDialog {
 
 impl DuplicatesDialog {
     pub fn new(model: Entity<Duplicates>, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        // F5 is the Refresh button's key, as in the web app's dialogs.
+        // F5 is the Refresh button's key.
         super::refresh_on_f5(cx, |this, _, cx| {
             this.model.update(cx, |model, cx| {
                 if !model.busy() && *model.state() != State::Loading {
@@ -831,7 +825,7 @@ impl DuplicatesDialog {
 
         row_start()
             .id(("duplicates-copy", ix))
-            // The copies of a group are the choices of one question (`role="radiogroup"` of the TypeScript).
+            // The copies of a group are the choices of one question (a radio group).
             .role(Role::RadioGroup)
             .aria_label(t!("The copy to keep"))
             .test_support()
@@ -1455,7 +1449,7 @@ mod tests {
             window.find(("duplicates-copy", 1_usize)).role()
         });
         assert_eq!(role, Some(Role::RadioGroup));
-        // F5 is the Refresh button's key, as in the web app's dialogs.
+        // F5 is the Refresh button's key.
         visual.update(|window, cx| window.press("f5", cx));
         settle(&mut visual, "the second scan", |_| {
             log.scans.load(Ordering::SeqCst) == 2

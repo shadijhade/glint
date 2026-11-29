@@ -1,29 +1,24 @@
 //! A file's history: what was renamed, moved, deleted, sent to the Recycle Bin or taken out of it, on the drives
-//! instant search covers. Ported from src/components/explorer/HistoryDialog.tsx, built the way
-//! [`super::drive_health`] is (see [`super`]).
+//! instant search covers. Built the way [`super::drive_health`] is (see [`super`]).
 //!
-//! | TypeScript                                | Here                                                              |
-//! |-------------------------------------------|-------------------------------------------------------------------|
-//! | zustand store `useHistory` and `load()`   | [`History`], a model entity: query, span, answer, loading, problem |
-//! | `indexHistory(query, since, MAX)`         | [`Source::answer`], glint-core's `index_history`                  |
-//! | `enableIndex()`                           | [`Source::enable`], glint-core's `index_enable`                   |
-//! | `openHistory(query)`                      | [`open`]: the Explorer's folder menu passes the folder; the palette passes none |
-//! | `HistoryDialog`                           | [`HistoryDialog`]                                                 |
-//! | `describe`, `oldFolder`, `dayOf`          | [`describe`], [`old_folder`], [`day_heading`]                     |
-//! | the 250 ms wait after typing              | [`History::set_typed`]                                            |
+//! - [`History`], a model entity: query, span, answer, loading, problem.
+//! - [`Source::answer`], glint-core's `index_history`; [`Source::enable`], glint-core's `index_enable`.
+//! - [`open`]: the Explorer's folder menu passes the folder; the palette passes none.
+//! - [`HistoryDialog`]: the view.
+//! - [`describe`], [`old_folder`], [`day_heading`]: a change in words, where it was, and its day.
+//! - [`History::set_typed`]: the 250 ms wait after typing.
 //!
-//! **Stale answers.** The TypeScript numbered its requests and dropped the old ones. Here starting a load drops
-//! the one under way (its task is cancelled), so only the newest answer reaches the model.
+//! **Stale answers.** Starting a load drops the one under way (its task is cancelled), so only the newest answer
+//! reaches the model.
 //!
 //! **Where the answer comes from.** glint-core hands over the service's own `HistoryAnswer` as it is.
 //!
-//! **Local time.** Days are counted from local midnights (the TypeScript's `setHours`), through Windows' own time
-//! zone rules ([`local_day`]). The older days' heading is the date alone in Windows' long form, and a change's row
-//! shows the time alone, as Windows writes it ([`time_of_day`]); hovering it gives the full date.
+//! **Local time.** Days are counted from local midnights, through Windows' own time zone rules ([`local_day`]). The
+//! older days' heading is the date alone in Windows' long form, and a change's row shows the time alone, as Windows
+//! writes it ([`time_of_day`]); hovering it gives the full date.
 //!
-//! **Not yet as the TypeScript has it:**
-//! - The span (24 h, 7 d, 30 d) starts at 7 d each time the dialog opens. The TypeScript kept the last choice in
-//!   its store for the session.
+//! **Details:**
+//! - The span (24 h, 7 d, 30 d) starts at 7 d each time the dialog opens.
 //! - "Turn on instant search" runs glint-core's installer, which asks for administrator approval (UAC). It runs
 //!   on core's thread, never inside a GPUI callback, so no modal loop runs on the UI thread. Its owner window is
 //!   the main window, found through the app handle.
@@ -43,7 +38,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 /// One day in milliseconds.
 const DAY: i64 = 86_400_000;
-/// At most this many events come from the service; a search narrows them down (the TypeScript's `MAX`).
+/// At most this many events come from the service; a search narrows them down.
 const MAX: u32 = 5000;
 /// How long typing waits before the search goes to the service.
 const DEBOUNCE: Duration = Duration::from_millis(250);
@@ -92,7 +87,7 @@ fn kind_tone(kind: Kind, t: &theme::Tokens) -> Hsla {
     theme::tailwind(name).unwrap_or(t.muted_foreground)
 }
 
-/// The span the dialog looks back over (the TypeScript's `SPANS`). The default is a week.
+/// The span the dialog looks back over. The default is a week.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Span {
     Day,
@@ -130,7 +125,7 @@ impl Span {
     }
 }
 
-/// Which kinds of change the list shows (the TypeScript's `FILTERS`).
+/// Which kinds of change the list shows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Filter {
     Everything,
@@ -168,8 +163,7 @@ impl Filter {
     }
 }
 
-/// Why the service gave no answer. "tooOld" and "off" are the two the TypeScript told apart; anything else is shown
-/// as it came.
+/// Why the service gave no answer. "tooOld" and "off" are the two told apart; anything else is shown as it came.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Problem {
     /// The instant search service running is from before this history (update it).
@@ -366,12 +360,12 @@ fn now_ms() -> i64 {
 
 // ---- What the rows say ----------------------------------------------------------------------------------
 
-/// A count in the user's own grouping (the TypeScript's `formatCount`).
+/// A count in the user's own grouping.
 fn count_text(n: u32) -> String {
     format_count(usize::try_from(n).unwrap_or(usize::MAX))
 }
 
-/// " and 3 items in it", for a folder deleted with things in it (the TypeScript's `inIt`).
+/// " and 3 items in it", for a folder deleted with things in it.
 fn items_in_text(items: u32) -> String {
     if items == 1 {
         t!("and {n} item in it", n = count_text(items)).to_string()
@@ -380,7 +374,7 @@ fn items_in_text(items: u32) -> String {
     }
 }
 
-/// "3 more items", for a burst: what else went from one folder (the TypeScript's `more`).
+/// "3 more items", for a burst: what else went from one folder.
 fn more_text(items: u32) -> String {
     if items == 1 {
         t!("{n} more item", n = count_text(items)).to_string()
@@ -389,8 +383,8 @@ fn more_text(items: u32) -> String {
     }
 }
 
-/// The name and the place a change is shown with: "report.docx → final.docx" and the folder, or the file and
-/// "from → to" (the TypeScript's `describe`). Text is translated; the paths are as Windows gives them.
+/// The name and the place a change is shown with: "report.docx → final.docx" and the folder, or the file and "from →
+/// to". Text is translated; the paths are as Windows gives them.
 pub fn describe(e: &HistoryEvent) -> (String, String) {
     let in_it = if e.dir && e.items > 0 {
         format!(" {}", items_in_text(e.items))
@@ -444,8 +438,8 @@ pub fn describe(e: &HistoryEvent) -> (String, String) {
     }
 }
 
-/// The folder to open for something no longer there: the one it was in (for a burst, the folder it went from).
-/// None for an emptied item whose old place isn't known (the TypeScript's `oldFolder`).
+/// The folder to open for something no longer there: the one it was in (for a burst, the folder it went from). None for
+/// an emptied item whose old place isn't known.
 pub fn old_folder(e: &HistoryEvent) -> Option<String> {
     if e.burst {
         return Some(e.path.clone());
@@ -471,7 +465,7 @@ fn in_recycle_bin(path: &str) -> bool {
 }
 
 /// A heading for the day `ms` falls on, judged against `now`: Today, Yesterday, or the date alone in Windows'
-/// long form (`dayOf`). Days are local.
+/// long form. Days are local.
 fn day_heading(ms: i64, now: i64) -> SharedString {
     match local_day(now) - local_day(ms) {
         0 => t!("Today"),
@@ -515,8 +509,7 @@ fn days_from_civil(year: i64, month: i64, day: i64) -> i64 {
     era * 146_097 + doe - 719_468
 }
 
-/// Which local day `ms` falls on, counted from 1970-01-01 (the TypeScript's `setHours(0, 0, 0, 0)` divided by a
-/// day). A time Windows can't convert counts by UTC.
+/// Which local day `ms` falls on, counted from 1970-01-01. A time Windows can't convert counts by UTC.
 fn local_day(ms: i64) -> i64 {
     match local_system_time(ms) {
         Some(t) => days_from_civil(i64::from(t.wYear), i64::from(t.wMonth), i64::from(t.wDay)),
@@ -631,7 +624,7 @@ pub struct HistoryDialog {
 impl HistoryDialog {
     /// Shows `history` in a dialog with its query in the search box, and puts the cursor there.
     pub fn new(history: Entity<History>, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        // F5 is the Refresh button's key, as in the web app's dialogs.
+        // F5 is the Refresh button's key.
         super::refresh_on_f5(cx, |this, _, cx| {
             this.history.update(cx, |history, cx| history.load(cx));
         });
@@ -1129,8 +1122,8 @@ impl Render for HistoryDialog {
             .child(self.toolbar(span, loading, &t, cx))
             .child(self.filters(&t, cx))
             .child(
-                // A fixed height, so the day list has a height to fill and scroll within (the TypeScript's min 20 rem,
-                // grown to fill the dialog; the dialog itself has no height of its own here).
+                // A fixed height, so the day list has a height to fill and scroll within (the dialog itself has no
+                // height of its own here).
                 col()
                     .id("history-body")
                     .h(space(96.))

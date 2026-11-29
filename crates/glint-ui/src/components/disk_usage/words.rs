@@ -1,6 +1,5 @@
 //! What the map says in words: shares, signed sizes, dates of marks, the growth lines, and the lines of the hover
-//! tooltip. Ported from the helpers in src/components/explorer/DiskUsage.tsx (`share`, `signed`, `markDate`,
-//! `growthLine`, `Tooltip`). Pure functions of a map, so they are tested without a window.
+//! tooltip. Pure functions of a map, so they are tested without a window.
 
 use crate::i18n;
 use crate::t;
@@ -34,7 +33,7 @@ pub fn signed(bytes: f64) -> String {
 }
 
 /// When a mark was taken, as the app writes dates elsewhere: "Today 9:02 AM", "Yesterday 12:00 AM", "Oct 16, 2026
-/// 9:02 AM". The second is whether it reads as a day word, which "on" doesn't go before (`markDate`).
+/// 9:02 AM". The second is whether it reads as a day word, which "on" doesn't go before.
 pub fn mark_date(ms: f64) -> (String, bool) {
     let language = i18n::language();
     let text = format_date(ms as i64, None, language);
@@ -44,7 +43,7 @@ pub fn mark_date(ms: f64) -> (String, bool) {
     (text, day_word)
 }
 
-/// What an item was at the mark, against what it is (`growthLine`). Only for a map that has growth.
+/// What an item was at the mark, against what it is. Only for a map that has growth.
 pub fn growth_line(map: &UsageMap, i: usize) -> Option<String> {
     let growth = map.growth.as_ref()?;
     let then = growth.previous.get(i).copied()?;

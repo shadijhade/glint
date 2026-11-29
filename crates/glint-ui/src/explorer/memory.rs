@@ -1,13 +1,11 @@
-//! What the explorer remembers between runs: the last folder, the session (tabs and panes), the visits that
-//! rank folders in Ctrl+K, and each folder's own view. In the web app these lived in the zustand store
-//! (`useStore`: `lastFolder`, `session`, `visits`, `folderViews`, with `setLastFolder`, `setSession`,
-//! `recordVisit` and `setFolderView`).
+//! What the explorer remembers between runs: the last folder, the session (tabs and panes), the visits that rank
+//! folders in Ctrl+K, and each folder's own view.
 //!
-//! `crate::state` holds only the live `Settings`, so until the persistence module owns the whole saved
-//! state, the explorer keeps its four parts itself, in the shape the old app saved. [`Memory`] wraps a
-//! `glint_model::store::AppState` so that `record_visit` and `set_folder_view` are the model's own tested
-//! functions, not copies. **Only `last_folder`, `session`, `visits` and `folder_views` are used**; the
-//! persistence module owns the rest of the `AppState` (settings, pinned folders, remotes…).
+//! `crate::state` holds only the live `Settings`, so until the persistence module owns the whole saved state, the
+//! explorer keeps its four parts itself, in the saved state's shape. [`Memory`] wraps a `glint_model::store::AppState`
+//! so that `record_visit` and `set_folder_view` are the model's own tested functions, not copies. **Only `last_folder`,
+//! `session`, `visits` and `folder_views` are used**; the persistence module owns the rest of the `AppState` (settings,
+//! pinned folders, remotes…).
 //!
 //! Wiring, for the persistence module: after loading the saved state call
 //! `Explorer::set_memory(AppState)` once, before `Explorer::init_explorer`, and save

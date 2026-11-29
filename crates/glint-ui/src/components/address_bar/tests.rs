@@ -883,7 +883,7 @@ fn the_box_closes_when_the_keyboard_goes_elsewhere(cx: &mut TestAppContext) {
     let mut rig = rig(cx, false, 900., "C:\\Users");
     rig.focus_address();
     assert!(rig.bar.read_with(&rig.visual, |bar, _| bar.is_editing()));
-    // Ctrl+F: the keyboard goes to the search box and the path box gives up, as a blur did in the browser.
+    // Ctrl+F: the keyboard goes to the search box and the path box gives up.
     rig.focus_search();
     assert!(!rig.bar.read_with(&rig.visual, |bar, _| bar.is_editing()));
     assert!(!rig.explorer.read_with(&rig.visual, |e, _| e.editing_address));

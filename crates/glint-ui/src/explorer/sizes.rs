@@ -1,6 +1,4 @@
-//! Folder sizes: how big each subfolder of the open folder is. Ported from explorer.ts: `calcSizes`, `autoSizes`,
-//! `sizeFolder`, `stopSizes`, `archiveSizes`, and the `sizes` store (`SizeRun`) the list, grid, status bar,
-//! sorting and grouping read.
+//! Folder sizes: how big each subfolder of the open folder is.
 //!
 //! **What happens.**
 //! - "Folder sizes" (menu, command bar) measures the open folder's subfolders: from the instant search index
@@ -30,7 +28,7 @@ use gpui_kit::Context;
 use std::collections::HashMap;
 use std::sync::Arc;
 
-/// How many folders' sizes are kept (the TypeScript kept every one it ever measured).
+/// How many folders' sizes are kept.
 const KEPT_MOST: usize = 256;
 
 /// What a run began with, for its end.
@@ -66,14 +64,14 @@ impl Explorer {
         self.size_run(self.current_path()).is_some_and(|run| run.running)
     }
 
-    /// "Folder sizes": measures the open folder's subfolders (`calcSizes`). Nothing for This PC, the Recycle Bin,
-    /// Recent, the Gallery or a remote's top. A failure says `Couldn't calculate folder sizes`.
+    /// "Folder sizes": measures the open folder's subfolders. Nothing for This PC, the Recycle Bin, Recent, the Gallery
+    /// or a remote's top. A failure says `Couldn't calculate folder sizes`.
     pub fn calc_sizes(&mut self, cx: &mut Context<Self>) {
         let tab = self.active_tab_id();
         self.size_folder(tab, false, cx);
     }
 
-    /// Stops measuring the open folder, whichever tab started it (`stopSizes`).
+    /// Stops measuring the open folder, whichever tab started it.
     pub fn stop_sizes(&mut self) {
         let lane = self
             .size_run(self.current_path())
@@ -84,7 +82,7 @@ impl Explorer {
         }
     }
 
-    /// A closed tab stops what it was measuring (`cancelFolderSizes(id)` in `forget`).
+    /// A closed tab stops what it was measuring.
     pub(super) fn stop_sizes_of(&mut self, tab: TabId) {
         if self.actions.sizes.values().any(|run| run.running && run.lane == tab) {
             self.source.cancel_folder_sizes(&tab.to_string());
@@ -106,7 +104,7 @@ impl Explorer {
     }
 
     /// The listing of `tab` was just shown: in an archive its sizes come with it, and where the index has the
-    /// folder's drive they are read quietly from the index (`archiveSizes`, `autoSizes`).
+    /// folder's drive they are read quietly from the index.
     pub(super) fn sizes_for_listing(&mut self, tab: TabId, cx: &mut Context<Self>) {
         let _span = crate::perf::span("sizes for listing");
         let Some(shown) = self.tabs.get(&tab) else {
@@ -157,7 +155,7 @@ impl Explorer {
     }
 
     /// Instant search's state changed: a folder on screen whose drive just became ready shows its sizes without
-    /// waiting for a navigation (`refreshIndex`).
+    /// waiting for a navigation.
     pub(super) fn sizes_after_index(&mut self, before: Vec<(TabId, String, bool)>, cx: &mut Context<Self>) {
         for (tab, path, was) in before {
             let still_there = self.tabs.get(&tab).is_some_and(|t| same_path(&t.path, &path));
@@ -167,8 +165,8 @@ impl Explorer {
         }
     }
 
-    /// Measures `tab`'s folder (`sizeFolder`). `auto` asks the index alone, shows nothing while it waits and says
-    /// nothing if it can't answer; a manual run shows as running and says why it failed.
+    /// Measures `tab`'s folder. `auto` asks the index alone, shows nothing while it waits and says nothing if it can't
+    /// answer; a manual run shows as running and says why it failed.
     fn size_folder(&mut self, tab: TabId, auto: bool, cx: &mut Context<Self>) {
         let Some(path) = self
             .tabs
@@ -218,7 +216,7 @@ impl Explorer {
         .detach();
     }
 
-    /// The answer came (`sizeFolder` after `folderSizes`).
+    /// The answer came.
     fn sizes_measured(&mut self, began: Began, result: Result<Measured, String>, cx: &mut Context<Self>) {
         let Began {
             tab,

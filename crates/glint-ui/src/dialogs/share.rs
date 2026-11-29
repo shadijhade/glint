@@ -1,27 +1,24 @@
 //! Sharing files, in one dialog: the LocalSend apps on this network (phones and computers nearby) to send to and
-//! receive from, and Windows' own Share flyout. Ported from src/components/explorer/NearbyDialog.tsx, built the
-//! way [`super::drive_health`] is. (Sending to a paired PC, `sendToDevice`, went with paired devices in 0.12; the
-//! sendme tickets and dufs links of the old ShareDialog went in 0.14.)
+//! receive from, and Windows' own Share flyout. Built the way [`super::drive_health`] is. (Sending to a paired PC went
+//! with paired devices in 0.12; the sendme tickets and dufs links went in 0.14.)
 //!
-//! | TypeScript                                   | Here                                                          |
-//! |----------------------------------------------|---------------------------------------------------------------|
-//! | `useNearby`, `openNearby(paths)`             | [`open`]                                                      |
-//! | `NearbyModal` state and its calls            | [`Nearby`], a model entity over a [`Backend`]                 |
-//! | `nearby_scan`, `nearby_send`, `nearby_cancel`, `nearby_receive` | [`Backend::scan`], [`Backend::send`], [`Backend::cancel`], [`Backend::receive`] |
-//! | `windowsShare` ("Share with Windows…")       | [`Backend::windows_share`], the dialog's "Windows' Share" button |
-//! | `listen("nearby-received")`                  | the model subscribes to core's `nearby-received` event        |
-//! | `ShareDialog`                                | [`ShareDialog`]                                               |
-//! | toasts                                       | [`NearbyEvent`] raised by the model, shown as notifications by the dialog |
+//! - [`open`]: the dialog, for some paths or none.
+//! - [`Nearby`], a model entity over a [`Backend`].
+//! - [`Backend::scan`], [`Backend::send`], [`Backend::cancel`], [`Backend::receive`]: core's nearby calls.
+//! - [`Backend::windows_share`], the dialog's "Windows' Share" button.
+//! - The model subscribes to core's `nearby-received` event.
+//! - [`ShareDialog`]: the view.
+//! - [`NearbyEvent`]s raised by the model are shown as notifications by the dialog.
 //!
 //! **How it is wired.**
 //!
 //! - `MenuEvent::Share { paths }` is `share::open(window, cx, paths)`: every menu, the palette and the dock lead
 //!   here. With no paths the dialog only looks and receives.
 //!
-//! Closing the dialog stops receiving, as the TypeScript's unmount did.
+//! Closing the dialog stops receiving.
 //!
-//! What was not ported: nothing of the dialog. The list of devices is not virtualized (a network has a few
-//! dozen devices at most); the received list is the TypeScript's 50 newest.
+//! The list of devices is not virtualized (a network has a few dozen devices at most); the received list is the 50
+//! newest.
 
 use crate::kit::prelude::*;
 use crate::{core_bridge, explorer, t, theme};
@@ -40,7 +37,7 @@ use std::time::Duration;
 /// A boxed core call.
 pub type Fut<T> = Pin<Box<dyn Future<Output = Result<T, String>> + Send>>;
 
-/// How long a scan listens (the TypeScript's 3500 ms).
+/// How long a scan listens.
 const SCAN_MILLIS: u64 = 3500;
 
 /// How many received files the list keeps.
@@ -145,7 +142,7 @@ pub type OnPath = Rc<dyn Fn(&str, &mut App)>;
 /// What the dialog does to the rest of the app: the explorer's in the app, a recorder in tests.
 #[derive(Clone)]
 pub struct Effects {
-    /// Shows a file in its folder, selected (`revealInApp`).
+    /// Shows a file in its folder, selected.
     pub reveal: OnPath,
 }
 
@@ -182,7 +179,7 @@ pub struct Received {
     pub path: String,
 }
 
-/// What the model tells the dialog to say (the TypeScript's toasts).
+/// What the model tells the dialog to say.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum NearbyEvent {
     /// `n` files went to `alias`; 0 means it already had them.
@@ -191,7 +188,7 @@ pub enum NearbyEvent {
     Failed { title: SharedString, reason: String },
 }
 
-/// The devices nearby, what is being sent and what has come (`NearbyModal`'s state).
+/// The devices nearby, what is being sent and what has come.
 pub struct Nearby {
     backend: Arc<dyn Backend>,
     paths: Vec<String>,
@@ -341,7 +338,7 @@ impl Nearby {
         .detach();
     }
 
-    /// Opens Windows' Share flyout for the files (`windowsShare`). Says so if Windows can't.
+    /// Opens Windows' Share flyout for the files. Says so if Windows can't.
     pub fn windows_share(&mut self, cx: &mut Context<Self>) {
         let work = self.backend.windows_share(self.paths.clone());
         cx.spawn(async move |this, cx| {
@@ -391,7 +388,7 @@ impl Nearby {
 }
 
 impl Drop for Nearby {
-    /// Closing the dialog stops receiving, as the TypeScript's unmount did.
+    /// Closing the dialog stops receiving.
     fn drop(&mut self) {
         if self.receive_asked {
             drop(core_bridge::run(self.backend.receive(false)));
@@ -401,7 +398,7 @@ impl Drop for Nearby {
 
 // ---- The dialog -------------------------------------------------------------------------------------
 
-/// The icon for a device: a phone, a laptop, or a desktop (`iconOf`).
+/// The icon for a device: a phone, a laptop, or a desktop.
 pub fn icon_of(device_type: Option<&str>) -> IconName {
     match device_type {
         Some("mobile") => IconName::Smartphone,
@@ -791,8 +788,8 @@ impl Render for ShareDialog {
     }
 }
 
-/// Opens Nearby: the LocalSend apps on this network, to send `paths` to (or, with none, to receive from)
-/// (`openNearby`). It looks for devices at once.
+/// Opens Nearby: the LocalSend apps on this network, to send `paths` to (or, with none, to receive from). It looks for
+/// devices at once.
 pub fn open(window: &mut Window, cx: &mut App, paths: Vec<String>) -> Entity<ShareDialog> {
     let backend: Arc<dyn Backend> = Arc::new(CoreBackend::new(cx));
     open_with(window, cx, backend, Effects::app(), paths)
@@ -1228,7 +1225,7 @@ mod tests {
         assert_eq!(*env.fake.receive_calls.lock().unwrap(), vec![true]);
         assert!(has(&mut env.visual, "Let them send to this PC while this is open"));
 
-        // Core says a file came (the same event the TypeScript listened for).
+        // Core says a file came.
         env.visual.update(|_, cx| {
             core_bridge::emit(
                 cx,
@@ -1250,7 +1247,7 @@ mod tests {
             vec![r"C:\Users\me\Downloads\LocalSend\صورة.jpg".to_string()]
         );
         env.visual.update(|window, cx| assert!(!window.has_active_dialog(cx)));
-        // Closing the dialog stops receiving, as the TypeScript's unmount did (once nothing here holds it).
+        // Closing the dialog stops receiving (once nothing here holds it).
         drop((dialog, model));
         settle(&mut env.visual, |cx| {
             cx.update(|window, cx| window.render_frame(cx));

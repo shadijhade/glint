@@ -1,15 +1,12 @@
-//! Archives, disk images and previous versions: Compress to, Extract here, copying out of an archive (the other
-//! pane, the clipboard, a drag), opening a file from an archive, mounting a disc image and opening a previous
-//! version. Ported from explorer.ts: `staging`, `extracting`, `compressEntries`, `extractHere`,
-//! `copyOutOfArchive`, `dragFromArchive`, `openFromArchive`, `openArchivedWith`, `openDiskImage`, `mountImage`
-//! and `openVersionFile`.
+//! Archives, disk images and previous versions: Compress to, Extract here, copying out of an archive (the other pane,
+//! the clipboard, a drag), opening a file from an archive, mounting a disc image and opening a previous version.
 //!
-//! **How the work runs.** Every method checks what the TypeScript checked first (archives and closed folders are
-//! read-only for it: it raises the matching [`Notice`]), then spawns a task that asks the [`Source`]. The heavy
-//! part (extracting, compressing, downloading) is glint-core's, on its own threads, one job per tab (its *lane*);
-//! the UI thread only awaits. Slow work tells the person through [`ExplorerEvent::Archive`]: a notice after 400 ms
-//! (500 ms for the small jobs) with the percent as it advances and a **Stop** button
-//! ([`Explorer::stop_archive_work`]), the files core had to leave out, and a failure with its reason.
+//! **How the work runs.** Every method checks first (archives and closed folders are read-only: it raises the matching
+//! [`Notice`]), then spawns a task that asks the [`Source`]. The heavy part (extracting, compressing, downloading) is
+//! glint-core's, on its own threads, one job per tab (its *lane*); the UI thread only awaits. Slow work tells the
+//! person through [`ExplorerEvent::Archive`]: a notice after 400 ms (500 ms for the small jobs) with the percent as it
+//! advances and a **Stop** button ([`Explorer::stop_archive_work`]), the files core had to leave out, and a failure
+//! with its reason.
 //!
 //! **What isn't here.** The password for Compress is asked by the caller (the password dialog) and passed in.
 //! Starting the drag of the extracted copies ([`platform::dragdrop::drag_out`](crate::platform::dragdrop)) and
@@ -47,7 +44,7 @@ struct Run {
 pub(super) struct ArchiveState {
     runs: HashMap<u64, Run>,
     /// Copies extracted for a drag that didn't start (the button came up while they were being made), by the
-    /// items' key: the next drag of the same items starts at once (`readyToDrag`).
+    /// items' key: the next drag of the same items starts at once.
     ready_drag: Option<(String, Vec<String>)>,
 }
 
@@ -114,8 +111,7 @@ impl Explorer {
         }
     }
 
-    /// Core reported how far a job has come. Only a changed percent is told, as the TypeScript's label only
-    /// changed then.
+    /// Core reported how far a job has come. Only a changed percent is told.
     fn archive_progress(&mut self, id: u64, progress: StageProgress, cx: &mut Context<Self>) {
         let Some(run) = self.archives.runs.get_mut(&id) else {
             return;
@@ -147,8 +143,8 @@ impl Explorer {
         }));
     }
 
-    /// The **Stop** button of an archive notice (`cancelArchiveStage`): the job `id` (from
-    /// [`ArchiveNotice::Shown`]) stops and leaves nothing behind. A job that has ended is left alone.
+    /// The **Stop** button of an archive notice: the job `id` (from [`ArchiveNotice::Shown`]) stops
+    /// and leaves nothing behind. A job that has ended is left alone.
     pub fn stop_archive_work(&mut self, id: u64) {
         if let Some(run) = self.archives.runs.get(&id).filter(|run| run.doing.stoppable()) {
             self.source.cancel_stage(&run.lane);
@@ -282,7 +278,7 @@ impl Explorer {
     /// Compress to: `paths` (on disk) into an archive next to them (a zip unless `format` says a 7z or a tar.zst),
     /// named after the first one as Explorer does, then selected and renamed in place like a new folder. A zip or a
     /// 7z can have a `password` (the caller asks for it: `dialogs::password::ask_compress_password`). Ctrl+Z takes
-    /// it back (`compressEntries`).
+    /// it back.
     ///
     /// Items in an archive or on a remote say the archive is read-only; items in a folder Windows keeps closed say
     /// so. Where the archive is made outside the folder on screen, [`ArchiveNotice::Compressed`] says so.
@@ -318,8 +314,7 @@ impl Explorer {
             Some(first) => (first.name.clone(), first.dir),
             None => (base_name(&first_path).to_string(), false),
         };
-        // NOTE(port): a name that starts with its only dot (".gitignore") loses all of it, as `slice(0, lastIndexOf('.'))`
-        // did in the TypeScript, and becomes ".zip".
+        // A name that starts with its only dot (".gitignore") loses all of it and becomes ".zip".
         let stem = if first_dir || !first_name.contains('.') {
             first_name.clone()
         } else {
@@ -384,10 +379,9 @@ impl Explorer {
         })
     }
 
-    /// Extract here: the archive file at `path` (on disk, not in another archive) into a new folder next to it,
-    /// named after it (Explorer's Extract All); a single compressed file (.gz…) comes out as the file itself.
-    /// Ctrl+Z takes it back (`extractHere`). Shown selected where the archive is; elsewhere
-    /// [`ArchiveNotice::Extracted`] offers to open it.
+    /// Extract here: the archive file at `path` (on disk, not in another archive) into a new folder next to it, named
+    /// after it (Explorer's Extract All); a single compressed file (.gz…) comes out as the file itself. Ctrl+Z takes it
+    /// back. Shown selected where the archive is; elsewhere [`ArchiveNotice::Extracted`] offers to open it.
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
     pub fn extract_here(&mut self, path: &str, cx: &mut Context<Self>) -> Task<()> {
         let tab = self.active_tab_id();
@@ -459,7 +453,7 @@ impl Explorer {
 
 impl Explorer {
     /// Does the work [`ExplorerEvent::FromArchive`] asks for: extracts the items (downloads them, from a remote), then
-    /// finishes the job (`copyOutOfArchive`, `copyToClipboard`).
+    /// finishes the job.
     ///
     /// - [`ArchiveJob::CopyTo`]: stages, copies the copies into the other pane's folder through Windows' file engine
     ///   (progress, *Replace or Skip*) and shows them there ([`Explorer::copy_staged`]), then removes the staged copies.
@@ -509,7 +503,7 @@ impl Explorer {
     /// came up while they were being made), call [`Explorer::drag_released`], and if it fails
     /// [`Explorer::drag_failed`]. A big selection can take longer to extract than the button is held: then the next
     /// drag of the same items finds them ready and resolves at once (unless they are gone meanwhile, when they are
-    /// extracted again) (`dragFromArchive`). `Err` is the reason (already told, except "cancelled").
+    /// extracted again). `Err` is the reason (already told, except "cancelled").
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
     pub fn drag_from_archive(
         &mut self,
@@ -554,16 +548,16 @@ impl Explorer {
 // ---- Opening ---------------------------------------------------------------------------------------------------
 
 impl Explorer {
-    /// Opens a file in an archive with its app: a read-only temporary copy of it, so changes can't be lost
-    /// silently (`openFromArchive`). A remote's file is downloaded first, with how far it has come and a Stop
-    /// button. Failing says `Notice::CouldNotOpenFile`.
+    /// Opens a file in an archive with its app: a read-only temporary copy of it, so changes can't be lost silently. A
+    /// remote's file is downloaded first, with how far it has come and a Stop button. Failing says
+    /// `Notice::CouldNotOpenFile`.
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
     pub fn open_archived(&mut self, entry: &FileEntry, cx: &mut Context<Self>) -> Task<()> {
         self.open_archived_with(entry, OpenHow::Default, cx)
     }
 
-    /// "Open with" an app of your choice (or the editor in Settings) for a file in an archive or on a remote
-    /// (`openArchivedWith`): the temporary copy is opened the way `how` says.
+    /// "Open with" an app of your choice (or the editor in Settings) for a file in an archive or on a remote: the
+    /// temporary copy is opened the way `how` says.
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
     pub fn open_archived_with(&mut self, entry: &FileEntry, how: OpenHow, cx: &mut Context<Self>) -> Task<()> {
         let path = entry.path.clone();
@@ -601,8 +595,7 @@ impl Explorer {
         })
     }
 
-    /// A file in a shadow copy (a previous version), opened as a read-only copy: apps can't open it where it is
-    /// (`openVersionFile`).
+    /// A file in a shadow copy (a previous version), opened as a read-only copy: apps can't open it where it is.
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
     pub fn open_version_file(&mut self, path: &str, cx: &mut Context<Self>) -> Task<()> {
         let path = path.to_string();
@@ -627,7 +620,7 @@ impl Explorer {
     }
 
     /// Mounts a disc image (.iso, .img, .vhd, .vhdx) as a drive, and opens the new drive in `tab` (the active one by
-    /// default) if one is found (`mountImage`). Says what it mounted as, or why it couldn't.
+    /// default) if one is found. Says what it mounted as, or why it couldn't.
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
     pub fn mount_image(&mut self, path: &str, tab: Option<TabId>, cx: &mut Context<Self>) -> Task<()> {
         let tab = tab.unwrap_or_else(|| self.active_tab_id());
@@ -670,7 +663,7 @@ impl Explorer {
     }
 
     /// A disc or disk image opens as it does from File Explorer: mounted (and its drive shown here, with no File
-    /// Explorer window) when Windows' Mount is its default app, else in the app chosen for it (`openDiskImage`).
+    /// Explorer window) when Windows' Mount is its default app, else in the app chosen for it.
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
     pub fn open_disk_image(&mut self, path: &str, cx: &mut Context<Self>) -> Task<()> {
         let path = path.to_string();

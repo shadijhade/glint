@@ -1,5 +1,5 @@
-//! Headless tests of the sidebar: on a fake disk and fake sources, what is drawn (labels, roles), that clicks and
-//! keys change the explorer the way the TypeScript's did, an Arabic folder name, and the mirrored layout.
+//! Headless tests of the sidebar: on a fake disk and fake sources, what is drawn (labels, roles), that clicks and keys
+//! change the explorer, an Arabic folder name, and the mirrored layout.
 
 use super::rows::PortalKind;
 use super::*;

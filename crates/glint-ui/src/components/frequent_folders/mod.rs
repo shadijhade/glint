@@ -1,32 +1,29 @@
-//! The folders used most, above Recent, as File Explorer's Home has them (FrequentFolders.tsx).
+//! The folders used most, above Recent, as File Explorer's Home has them.
 //!
-//! | TypeScript                               | Here                                                              |
-//! |------------------------------------------|-------------------------------------------------------------------|
-//! | `MOST`, the `useMemo` that ranks `visits` | [`MOST`] and [`frequent`] (pure, tested)                          |
-//! | `FrequentFolders`                        | [`FrequentFolders`], one per pane                                 |
-//! | `onContextMenu(e, path)` prop            | [`FrequentFoldersEvent::ContextMenu`]                             |
-//! | `navigate(path)`, `middleClickOpens`     | the explorer, in the pane's tab; a middle click opens a new tab   |
-//! | `data-drop={path}`                       | each tile takes dropped files (copy, Shift moves)                 |
+//! - [`MOST`] and [`frequent`]: how many, and the ranking of the visits (pure, tested).
+//! - [`FrequentFolders`]: the view, one per pane.
+//! - [`FrequentFoldersEvent::ContextMenu`]: a right-click on a tile.
+//! - A click opens the folder through the explorer, in the pane's tab; a middle click opens a new tab.
+//! - Each tile takes dropped files (copy, Shift moves).
 //!
 //! # How it is wired
 //!
 //! - **Make it once per pane**, like the pane's other views: `cx.new(|cx| FrequentFolders::new(pane, window, cx))`.
-//! - **Place it above the list or grid**, as `Explorer.tsx` did (`recentHere && <FrequentFolders/>`): where the pane's
-//!   tab shows Recent and has no search. [`shown_for`]`(&tab)` says exactly that, and [`FrequentFolders::is_empty`]
-//!   says there is nothing to draw (the view then draws nothing at all, as the TypeScript's `return null`, so it
-//!   may be placed whenever `shown_for` is true). It is a `shrink-0` block; the list below takes the rest.
-//! - **Subscribe** to [`FrequentFoldersEvent::ContextMenu`] `{ path, position }` and open the shared place menu
-//!   for the folder at the window position (`onPlaceContextMenu`, the one This PC's tiles use).
+//! - **Place it above the list or grid**: where the pane's tab shows Recent and has no search. [`shown_for`]`(&tab)`
+//!   says exactly that, and [`FrequentFolders::is_empty`] says there is nothing to draw (the view then draws nothing at
+//!   all, so it may be placed whenever `shown_for` is true). It is a `shrink-0` block; the list below takes the rest.
+//! - **Subscribe** to [`FrequentFoldersEvent::ContextMenu`] `{ path, position }` and open the shared place menu for the
+//!   folder at the window position (the one This PC's tiles use).
 //!
 //! The visits come from the explorer's memory (`Explorer::memory().visits()`); the view rebuilds whenever the explorer
 //! changes (the ranking is cheap and an unchanged list redraws nothing).
 //!
-//! # Differences from the TypeScript
+//! # Details
 //!
-//! - Keyboard: the tiles are tab stops; the arrows (reading direction for left and right), Home and End move
-//!   between them and Enter or Space opens. The TypeScript's were plain buttons, reached with Tab.
-//! - The grid wraps by the tile's minimum width (11 rem) as the CSS grid's `auto-fill` did, but the tiles of the
-//!   last row do not stretch as wide as the ones above (flex wrapping, not a grid).
+//! - Keyboard: the tiles are tab stops; the arrows (reading direction for left and right), Home and End move between
+//!   them and Enter or Space opens.
+//! - The tiles wrap by their minimum width (11 rem); the tiles of the last row do not stretch as wide as the ones above
+//!   (flex wrapping, not a grid).
 
 #[cfg(test)]
 mod tests;
@@ -58,15 +55,14 @@ pub enum FrequentFoldersEvent {
 
 impl EventEmitter<FrequentFoldersEvent> for FrequentFolders {}
 
-/// Whether a tab gets the frequent folders above its files: it shows Recent, and no search runs there
-/// (`recentHere = isRecent(path) && !find`).
+/// Whether a tab gets the frequent folders above its files: it shows Recent, and no search runs
+/// there.
 pub fn shown_for(tab: &Tab) -> bool {
     is_recent(&tab.path) && tab.find.is_none()
 }
 
-/// The folders opened most, and most lately: the folders among `visits`, best frecency first (ties keep the
-/// order the visits are kept in, as the stable sort of the TypeScript did), at most [`MOST`]. `now` is Unix
-/// milliseconds.
+/// The folders opened most, and most lately: the folders among `visits`, best frecency first (ties keep the order the
+/// visits are kept in: the sort is stable), at most [`MOST`]. `now` is Unix milliseconds.
 pub fn frequent(visits: &OrderedMap<Visit>, now: i64) -> Vec<String> {
     let mut ranked: Vec<(&str, f64)> = visits
         .iter()
@@ -179,7 +175,7 @@ impl FrequentFolders {
         });
     }
 
-    /// A middle click: the folder opens in a new tab beside this pane's (`middleClickOpens`).
+    /// A middle click: the folder opens in a new tab beside this pane's.
     fn open_in_new_tab(&self, path: &str, cx: &mut Context<Self>) {
         let pane = self.pane;
         explorer(cx).update(cx, |explorer, cx| {
@@ -223,7 +219,7 @@ impl FrequentFolders {
         }
     }
 
-    /// Files dropped on a tile go into its folder: copied, or moved when Shift was held (`dropFiles`).
+    /// Files dropped on a tile go into its folder: copied, or moved when Shift was held.
     fn drop_on_tile(&mut self, index: usize, dropped: &ExternalPaths, cx: &mut Context<Self>) {
         self.drop_over.set(None);
         cx.notify();

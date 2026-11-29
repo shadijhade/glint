@@ -254,9 +254,8 @@ pub fn translated_count(language: Language) -> usize {
     catalog(language).len()
 }
 
-/// `text` in `language`, with its `{name}` parts filled from `vars`. Each `(name, value)` replaces every
-/// `{name}` in order, as the TS did, so a value that itself contains `{other}` can be filled by a later pair.
-/// Numbers are passed as their text (the TS used `String(value)`).
+/// `text` in `language`, with its `{name}` parts filled from `vars`. Each `(name, value)` replaces every `{name}` in
+/// order, so a value that itself contains `{other}` can be filled by a later pair. Numbers are passed as their text.
 pub fn t<'a>(language: Language, text: &'a str, vars: &[(&str, &str)]) -> Cow<'a, str> {
     let out = translate(language, text);
     if vars.is_empty() || !out.contains('{') {
@@ -378,7 +377,7 @@ mod tests {
     fn t_fills_placeholders() {
         assert_eq!(t(Language::En, "Search {folder}", &[("folder", "Docs")]), "Search Docs");
         assert_eq!(t(Language::En, "Open", &[]), "Open");
-        // A value that holds another placeholder is filled by a later pair, as the TS did.
+        // A value that holds another placeholder is filled by a later pair.
         assert_eq!(t(Language::En, "{a} and {b}", &[("a", "{b}"), ("b", "x")]), "x and x");
     }
 

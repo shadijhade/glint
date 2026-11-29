@@ -1,27 +1,22 @@
-//! Media files: convert, trim, extract, subtitles (MediaDialog.tsx).
+//! Media files: convert, trim, extract, subtitles.
 //!
-//! Ported from src/components/explorer/MediaDialog.tsx, with the parts of ActionParts.tsx, actions.ts, studio.ts and
-//! tools.ts it used. The run, choosers, progress, results and buttons are `dialogs::action_run`'s (ActionParts.tsx),
-//! shared with Convert, Make smaller, PDF tools and the song, metadata and media-tools views.
+//! The run, choosers, progress, results and buttons are `dialogs::action_run`'s, shared with Convert, Make smaller, PDF
+//! tools and the song, metadata and media-tools views.
 //!
-//! | TypeScript                                     | Here                                                      |
-//! |------------------------------------------------|-----------------------------------------------------------|
-//! | `openMedia(entries, mode)`                     | [`open`] (the menus' `Media { paths, tool }`)             |
-//! | `MediaDialog` / `MediaModal`                   | [`MediaDialog`]                                           |
-//! | `mediaProbe`, `mediaEncoders`, `mediaRun`, `mediaCancel`, `whisper_*` | [`Backend`] (a fake in the tests)          |
-//! | `isVideoFile`, `isAudioFile`, `isMediaFile`    | [`is_video_file`], [`is_audio_file`], [`is_media_file`]   |
-//! | `seconds`, `clock`, `encoderName`              | [`seconds`], [`clock`], [`encoder_name`]                  |
-//! | `last` (the choices of last time)              | `LAST`, kept while Glint runs                             |
-//! | `useActionRun`, `WhereChooser`, `RunProgress`, `RunResult`, `RunFooter`, `Choices`, `ToolNeeded` | [`action_run`]   |
+//! - [`open`] (the menus' `Media { paths, tool }`) and [`MediaDialog`].
+//! - [`Backend`] (a fake in the tests): the probe, the encoders, the run, cancel, and whisper.
+//! - [`is_video_file`], [`is_audio_file`], [`is_media_file`]: which files.
+//! - [`seconds`], [`clock`], [`encoder_name`]: times and names.
+//! - `LAST`: the choices of last time, kept while Glint runs.
+//! - [`action_run`]: the run, the "Where" boxes, the choices, progress, result, footer and the install card.
 //!
-//! **How it is wired.** `MenuEvent::Media { paths, tool }` (the Media submenu's items and the
-//! actions Explorer.tsx offered): call `dialogs::media::open(window, cx, paths, tool)`. `MediaTool::Convert` and
-//! `Gif` take the videos among the paths, the others the videos and recordings; when none is left it says so in
-//! a notification, as the TypeScript's toast did. The menus have already checked that the paths are on disk (not
-//! in an archive, closed, online-only or in the Recycle Bin).
+//! **How it is wired.** `MenuEvent::Media { paths, tool }` (the Media submenu's items): call
+//! `dialogs::media::open(window, cx, paths, tool)`. `MediaTool::Convert` and `Gif` take the videos among the paths, the
+//! others the videos and recordings; when none is left it says so in a notification. The menus have already checked
+//! that the paths are on disk (not in an archive, closed, online-only or in the Recycle Bin).
 //!
-//! NOTE(port): the TypeScript's drop-downs (Height, GIF width, Frames) are rows of choices here: the kit has no
-//! drop-down, and five or six short options read as well as a list does.
+//! Height, GIF width and Frames are rows of choices: the kit has no drop-down, and five or six short options read as
+//! well as a list does.
 
 use super::action_run::{
     self, Choice, Choices, FooterSpec, Fut, Launch, ResultWords, Run, Tooling, Where, WhereChooser,
@@ -37,7 +32,7 @@ use glint_model::format::{format_count, format_size, plural};
 use glint_model::paths::base_name;
 use std::sync::{Arc, Mutex};
 
-// ---- What FFmpeg reads (studio.ts) ------------------------------------------------------------------------
+// ---- What FFmpeg reads ------------------------------------------------------------------------
 
 /// Videos FFmpeg reads (`VIDEO_EXTS`).
 pub const VIDEO_EXTS: &[&str] = &[
@@ -57,17 +52,17 @@ fn ext_of(path: &str) -> String {
     }
 }
 
-/// Whether FFmpeg reads `path` as a video (`isVideoFile`, by its name; the menus have checked it is on disk).
+/// Whether FFmpeg reads `path` as a video (by its name; the menus have checked it is on disk).
 pub fn is_video_file(path: &str) -> bool {
     VIDEO_EXTS.contains(&ext_of(path).as_str())
 }
 
-/// Whether FFmpeg reads `path` as a recording (`isAudioFile`).
+/// Whether FFmpeg reads `path` as a recording.
 pub fn is_audio_file(path: &str) -> bool {
     AUDIO_EXTS.contains(&ext_of(path).as_str())
 }
 
-/// A video or a recording (`isMediaFile`).
+/// A video or a recording.
 pub fn is_media_file(path: &str) -> bool {
     is_video_file(path) || is_audio_file(path)
 }
@@ -105,7 +100,7 @@ pub fn clock(s: f64) -> String {
     format!("{}:{:02}", (s / 60.).floor() as u64, (s % 60.).floor() as u64)
 }
 
-/// What a hardware encoder is called, for people (`encoderName`).
+/// What a hardware encoder is called, for people.
 pub fn encoder_name(encoder: Option<&str>) -> String {
     let Some(encoder) = encoder else {
         return String::new();
@@ -273,11 +268,11 @@ fn mb_text(mb: f64) -> String {
 
 /// The calls into glint-core's media studio and the speech model. The app uses [`CoreBackend`]; tests a fake.
 pub trait Backend: Send + Sync {
-    /// What the first file holds, and its size (`mediaProbe`; the size was the entry's).
+    /// What the first file holds, and its size.
     fn probe(&self, path: String) -> Fut<(Probe, u64)>;
-    /// The encoders this FFmpeg has (`mediaEncoders`).
+    /// The encoders this FFmpeg has.
     fn encoders(&self) -> Fut<Encoders>;
-    /// Runs `task` on each of `files` as `output` says, reporting progress on `progress` (`mediaRun`).
+    /// Runs `task` on each of `files` as `output` says, reporting progress on `progress`.
     fn run(
         &self,
         files: Vec<String>,
@@ -285,9 +280,9 @@ pub trait Backend: Send + Sync {
         output: Output,
         progress: glint_core::host::ipc::Channel<Progress>,
     ) -> Fut<Report>;
-    /// Stops the run under way (`mediaCancel`).
+    /// Stops the run under way.
     fn cancel(&self);
-    /// Whether whisper.cpp and its model are there (`mediaStatus().speechInstalled`).
+    /// Whether whisper.cpp and its model are there.
     fn speech_installed(&self) -> Fut<bool>;
     /// Installs whisper.cpp and downloads its model, telling `progress` how far it is ("Downloading 40%"); whether
     /// they are there now (`whisper_install`).
@@ -351,7 +346,7 @@ impl Backend for CoreBackend {
             let channel = crate::components::settings::fetch_channel(fetch);
             glint_core::whisper::whisper_install(channel, installs).await
         });
-        // "Downloading 40%": the stage and how far, as the TypeScript's `setFetching` worded it.
+        // "Downloading 40%": the stage and how far.
         glint_core::host::async_runtime::spawn(async move {
             while let Ok(p) = heard.recv().await {
                 let text = if p.total > 0 {
@@ -524,8 +519,7 @@ impl MediaDialog {
         cx.notify();
     }
 
-    /// Asks for the encoders and what the first file holds, once FFmpeg is there (the TypeScript's effect on
-    /// `ready` and `files`).
+    /// Asks for the encoders and what the first file holds, once FFmpeg is there.
     fn look(&mut self, cx: &mut Context<Self>) {
         if self.asked || !self.gate.ready("ffmpeg", cx) {
             return;
@@ -630,7 +624,7 @@ impl MediaDialog {
         (seconds(&self.from.read(cx).value()), seconds(&self.to.read(cx).value()))
     }
 
-    /// Whether the part typed isn't one (`rangeBad`).
+    /// Whether the part typed isn't one.
     pub fn range_bad(&self, cx: &App) -> bool {
         let (from, to) = (self.from.read(cx).value(), self.to.read(cx).value());
         let (start, end) = self.range(cx);
@@ -719,7 +713,7 @@ impl MediaDialog {
         self.backend.cancel();
     }
 
-    /// Downloads the speech model and whisper.cpp (`fetchSpeech`).
+    /// Downloads the speech model and whisper.cpp.
     fn fetch_speech(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.fetching.is_some() {
             return;
@@ -1225,8 +1219,8 @@ impl Render for MediaDialog {
 
 // ---- Opening it -------------------------------------------------------------------------------------------
 
-/// Opens Media studio on the videos and recordings among `paths`, at the mode `tool` names (`openMedia`). When
-/// none is left it says so in a notification instead.
+/// Opens Media studio on the videos and recordings among `paths`, at the mode `tool` names. When none is left it says
+/// so in a notification instead.
 pub fn open(window: &mut Window, cx: &mut App, paths: Vec<String>, tool: MediaTool) {
     let mode = MediaMode::from(tool);
     let wants_video = matches!(mode, MediaMode::Convert | MediaMode::Gif);

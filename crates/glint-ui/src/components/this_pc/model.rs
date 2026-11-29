@@ -1,5 +1,5 @@
-//! This PC's arithmetic and names, ported from src/components/explorer/ThisPC.tsx: the percentages, the
-//! totals over the drives that have a size, the drive's title and the keyboard's steps between tiles.
+//! This PC's arithmetic and names: the percentages, the totals over the drives that have a size, the drive's title and
+//! the keyboard's steps between tiles.
 //!
 //! Nothing here draws or touches GPUI, so the rules are easy to test. The view turns the results into
 //! elements, and translates the words (`t!`).
@@ -35,12 +35,12 @@ pub fn used_percent(total: u64, free: u64) -> u32 {
     round_half_up(used as f64 / total as f64 * 100.)
 }
 
-/// A drive nearly full: its tile and its percentage turn red (`usedPct >= 90`).
+/// A drive nearly full: its tile and its percentage turn red.
 pub fn nearly_full(percent: u32) -> bool {
     percent >= 90
 }
 
-/// The summary over the drives that have a size (`readyDrives` in ThisPC.tsx).
+/// The summary over the drives that have a size.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Totals {
     /// All the capacity of the drives that have a size, in bytes.
@@ -53,7 +53,7 @@ pub struct Totals {
     pub percent: u32,
 }
 
-/// The summary for the drives, or None when none of them has a size (the TypeScript shows nothing then).
+/// The summary for the drives, or None when none of them has a size (nothing shows then).
 pub fn totals(drives: &[Drive]) -> Option<Totals> {
     let ready = drives.iter().filter(|d| d.total > 0);
     let capacity = ready.clone().fold(0u64, |sum, d| sum.saturating_add(d.total));
@@ -70,7 +70,7 @@ pub fn totals(drives: &[Drive]) -> Option<Totals> {
     })
 }
 
-/// A drive's path without its trailing separator: "C:" for "C:\" (`driveName`).
+/// A drive's path without its trailing separator: "C:" for "C:\".
 pub fn letters(path: &str) -> &str {
     path.strip_suffix('\\').unwrap_or(path)
 }
@@ -86,9 +86,9 @@ pub fn is_ejectable(kind: DriveKind) -> bool {
     matches!(kind, DriveKind::Removable | DriveKind::Cdrom)
 }
 
-/// Whether a drop of `paths` on the tile at `dest` is taken (`targetAt` in Explorer.tsx). Not on a CD or DVD drive
-/// (`disc`: its disc is read-only), not into a place that is read-only (a remote connection, an archive), and not
-/// where every file already is: the TypeScript refused those, so the tile doesn't light for them.
+/// Whether a drop of `paths` on the tile at `dest` is taken. Not on a CD or DVD drive (`disc`: its disc is read-only),
+/// not into a place that is read-only (a remote connection, an archive), and not where every file already is, so the
+/// tile doesn't light for them.
 pub fn drop_accepted(paths: &[String], dest: &str, disc: bool) -> bool {
     !disc && !is_remote_path(dest) && !in_archive_path(dest) && !droppable(paths, dest).is_empty()
 }
@@ -182,7 +182,7 @@ pub fn step(
     }
 }
 
-/// What the instant search card says, before it is translated (`InstantSearchCard`'s text).
+/// What the instant search card says, before it is translated.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Words {
     /// The service isn't running: the offer to turn it on.
@@ -197,7 +197,7 @@ pub enum Words {
 }
 
 /// The card shown above the drives while instant search is off, starting, reading a drive or has a drive that
-/// failed (`InstantSearchCard`).
+/// failed.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Card {
     pub words: Words,

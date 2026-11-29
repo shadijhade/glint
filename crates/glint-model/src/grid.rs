@@ -1,14 +1,8 @@
-//! Ported from src/lib/grid.ts.
-//!
 //! The grid view's arithmetic, kept free of the app so it can be tested on its own: its tile sizes,
 //! where keys move, how many columns fit, and where it scrolls as they change.
 //!
-//! Pixel values are `f32`; counts and indices are `usize`. Where the TypeScript used `-1` for "none"
-//! (a cursor, a focused tile) the Rust takes an `i64`, so the same call shapes keep working.
-//!
-//! Not ported: `decodeThumb`, `ThumbAnswer` and `ThumbSource`. They decode the byte payload of the
-//! Tauri IPC `thumbnail` command, which the GPUI app does not have: it calls the thumbnail service
-//! in-process.
+//! Pixel values are `f32`; counts and indices are `usize`. Where `-1` means "none" (a cursor, a
+//! focused tile) the argument is an `i64`.
 
 use crate::js::js_round_f32;
 
@@ -29,7 +23,7 @@ pub enum TileSize {
 }
 
 impl TileSize {
-    /// The name stored in settings (the TypeScript `size` string).
+    /// The name stored in settings.
     pub fn as_str(self) -> &'static str {
         match self {
             TileSize::Small => "small",
@@ -143,7 +137,7 @@ pub fn marquee_hits(
     width: f32,
     pad: f32,
 ) -> Vec<usize> {
-    // `!(row_height > 0.0)` also rejects NaN, where the TypeScript's `<= 0` check would not.
+    // `!(row_height > 0.0)` also rejects NaN, which a `<= 0.0` check would not.
     if count == 0 || row_height.is_nan() || row_height <= 0.0 {
         return Vec::new();
     }
@@ -162,8 +156,7 @@ pub fn marquee_hits(
     };
     let clamp_col = |x: f32| -> usize {
         if cols > 1 && col_width > 0.0 {
-            // NOTE(port): the TypeScript produced NaN (and so no hits) for a zero or negative column
-            // width; here such a grid selects column 0.
+            // A grid with a zero or negative column width selects column 0.
             ((x - pad) / col_width).floor().clamp(0.0, (cols - 1) as f32) as usize
         } else {
             0
@@ -268,10 +261,10 @@ pub fn grid_columns(width: f32, tile: f32) -> usize {
     (width / tile).floor().max(1.0) as usize
 }
 
-/// Where a key moves the cursor in items laid out `cols` to a row (1 for the list), from `at` (-1 when
-/// nothing is focused), with `page` rows on screen; `None` for a key that doesn't move it. As in
-/// Explorer: Left and Right step through the items (only in a grid), Up and Down go a row, and Down
-/// from above a short last row goes to its last item. Keys use the DOM names ("ArrowDown", "PageUp"...).
+/// Where a key moves the cursor in items laid out `cols` to a row (1 for the list), from `at` (-1 when nothing is
+/// focused), with `page` rows on screen; `None` for a key that doesn't move it. Left and Right step through the items
+/// (only in a grid), Up and Down go a row, and Down from above a short last row goes to its last item. Keys have the
+/// DOM's names ("ArrowDown", "PageUp"...).
 pub fn grid_move(key: &str, at: i64, count: usize, cols: usize, page: usize) -> Option<usize> {
     if count == 0 {
         return None;

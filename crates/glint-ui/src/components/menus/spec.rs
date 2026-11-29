@@ -1,12 +1,12 @@
-//! What a menu holds, as plain data (`MenuItem` in src/components/Menu.tsx), and what each item does when chosen.
+//! What a menu holds, as plain data, and what each item does when chosen.
 //!
 //! A menu is built as a [`Vec<Node>`] by [`item`](super::item) and [`folder`](super::folder), and drawn by
 //! [`view`](super::view). Keeping it data makes the menus testable without a window: the tests read the labels,
 //! their order, the separators and the conditions off the spec, and only the keyboard and mirroring tests need
 //! a window.
 //!
-//! [`visible_items`] is `visibleItems` from Menu.tsx: what a menu shows once the hidden items are gone, with
-//! no heading over nothing, no empty strip or submenu, and no leading, trailing or doubled separator.
+//! [`visible_items`] is what a menu shows once the hidden items are gone, with no heading over nothing, no empty strip
+//! or submenu, and no leading, trailing or doubled separator.
 
 use super::event::MenuEvent;
 use crate::actions::{self, BINDINGS};
@@ -32,8 +32,8 @@ pub enum Node {
     Heading(SharedString),
     /// A line between sections.
     Separator,
-    /// A compact top strip of icon buttons for the frequent commands (Cut, Copy, Paste, Rename, Copy path,
-    /// Pin, Delete): `actions` in the TypeScript.
+    /// A compact top strip of icon buttons for the frequent commands (Cut, Copy, Paste, Rename, Copy path, Pin,
+    /// Delete).
     Strip(Vec<Entry>),
     /// The card a menu starts with: what it is for, as a picture, a name, a line of facts and badges.
     /// Never a stop for the keyboard; its height doesn't change while the menu
@@ -121,8 +121,8 @@ pub struct Entry {
     pub label: SharedString,
     /// Its picture; none for a row that is only a check mark.
     pub icon: Option<IconName>,
-    /// A picture of its own (an app's icon, as File Explorer shows it) drawn in the icon's place: the New menu's
-    /// kinds of file (`image` in Menu.tsx). `icon` stays as what a row falls back to.
+    /// A picture of its own (an app's icon, as File Explorer shows it) drawn in the icon's place: the New menu's kinds
+    /// of file. `icon` stays as what a row falls back to.
     pub picture: Option<Arc<RenderImage>>,
     /// The key it has elsewhere, as text ("Ctrl+C").
     pub hint: Option<SharedString>,
@@ -252,7 +252,7 @@ impl Entry {
     }
 }
 
-/// `Some(node)` when `condition`: the TypeScript's `condition && { ... }` in a menu's array.
+/// `Some(node)` when `condition`, for an item a menu has only sometimes.
 pub fn when(condition: bool, node: impl FnOnce() -> Node) -> Option<Node> {
     condition.then(node)
 }
@@ -386,35 +386,34 @@ pub fn key_text(keys: &str) -> String {
 pub enum Task {
     /// Opens a folder (or an archive) in the active tab (`navigate`).
     Navigate(String),
-    /// Opens each in a new tab (`openInNewTab`).
+    /// Opens each in a new tab.
     OpenInNewTabs(Vec<String>),
-    /// Opens a folder in the pane beside the one the menu is for, turning on two panes if need be
-    /// (`openInOtherPane`).
+    /// Opens a folder in the pane beside the one the menu is for, turning on two panes if need be.
     OpenInOtherPane { path: String, from: usize },
-    /// Puts text on the clipboard and says "Copied path" or "Copied paths" (`copyText`).
+    /// Puts text on the clipboard and says "Copied path" or "Copied paths".
     CopyText { text: String, paths: usize },
-    /// Pins a folder to the sidebar, or unpins it (`togglePin`).
+    /// Pins a folder to the sidebar, or unpins it.
     TogglePin(String),
     /// Asks what a pinned place is called in the sidebar ("Rename in sidebar…"), and keeps it.
     NamePin(String),
-    /// Reads the drives again (`refreshDrives`): This PC's Refresh.
+    /// Reads the drives again: This PC's Refresh.
     RefreshDrives,
-    /// Windows' "Continue": asks for access to a folder that is closed (`getAccess`).
+    /// Windows' "Continue": asks for access to a folder that is closed.
     GetAccess(Option<crate::explorer::TabId>),
-    /// "Show more options": Windows' own menu for these paths, at the point the menu opened (`windowsMenu`).
+    /// "Show more options": Windows' own menu for these paths, at the point the menu opened.
     WindowsMenu { paths: Vec<String> },
-    /// A terminal in a folder (`openTerminal`).
+    /// A terminal in a folder.
     OpenTerminal(String),
-    /// Windows' "Open with" picker (`openWith`).
+    /// Windows' "Open with" picker.
     OpenWith(String),
-    /// Runs a program or script as administrator (`runAsAdmin`).
+    /// Runs a program or script as administrator.
     RunAsAdmin(String),
-    /// Windows' Properties window (`showProperties`).
+    /// Windows' Properties window.
     ShowProperties(String),
-    /// Opens a file or folder in an editor or terminal found on this PC (`openIn`): its id, its name for the
-    /// message when it fails, and the path.
+    /// Opens a file or folder in an editor or terminal found on this PC: its id, its name for the message when it
+    /// fails, and the path.
     OpenIn { opener: String, name: String, path: String },
-    /// File Explorer's own window on a folder (`openPath`).
+    /// File Explorer's own window on a folder.
     OpenInFileExplorer(String),
     /// Opens the folder an archive was extracted to, in the active tab: as [`Task::Navigate`], and a row of its
     /// own for Suggested to put forward.
@@ -430,9 +429,9 @@ pub enum Task {
     TileSize(glint_model::grid::TileSize),
 }
 
-/// `visibleItems` (Menu.tsx): the items a menu shows. Strips left with no button, submenus left with nothing,
-/// headings with nothing under them, and separators that lead, trail, double up, follow a strip or precede
-/// a heading are dropped. Submenus are cleaned the same way.
+/// The items a menu shows. Strips left with no button, submenus left with nothing, headings with nothing under them,
+/// and separators that lead, trail, double up, follow a strip or precede a heading are dropped. Submenus are cleaned
+/// the same way.
 pub fn visible_items(items: Vec<Node>) -> Vec<Node> {
     let kept: Vec<Node> = items
         .into_iter()
@@ -481,7 +480,7 @@ pub fn visible_items(items: Vec<Node>) -> Vec<Node> {
         .collect()
 }
 
-/// This PC's own menu is one row (`folderMenu` when the folder is This PC).
+/// This PC's own menu is one row.
 pub fn is_this_pc(folder: &str) -> bool {
     folder == THIS_PC
 }

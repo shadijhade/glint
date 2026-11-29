@@ -1,5 +1,4 @@
-//! The preview's states, as every kind of preview shows them: what is in the middle of the pane
-//! (PreviewState.tsx's `Centered`, `BigIcon` and `Waiting`).
+//! The preview's states, as every kind of preview shows them: what is in the middle of the pane.
 
 use crate::kit::prelude::*;
 use crate::{t, theme};
@@ -7,7 +6,7 @@ use glint_model::entries::FileEntry;
 use glint_model::file_types::kind_of;
 use std::time::Duration;
 
-/// A spinner shows only for what takes a moment (`useLater(300)`).
+/// A spinner shows only for what takes a moment.
 const SPINNER_AFTER: Duration = Duration::from_millis(300);
 
 /// The middle of the pane: a column, centred, muted, `text-sm` (`Centered`). The caller adds the children.
@@ -39,8 +38,8 @@ pub fn sentence(text: impl Into<SharedString>) -> Div {
     div().max_w(rems(24.)).min_w_0().child(text.into())
 }
 
-/// The file's kind, large, with why it isn't shown (or nothing to show) (`BigIcon`). `extra` goes below the note
-/// (the password form).
+/// The file's kind, large, with why it isn't shown (or nothing to show). `extra` goes below the note (the password
+/// form).
 pub fn big_icon(
     entry: &FileEntry,
     note: Option<SharedString>,

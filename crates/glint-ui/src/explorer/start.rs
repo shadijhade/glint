@@ -1,13 +1,10 @@
-//! Starting up and keeping the outside world in step: the first folders, the saved session, the watches on
-//! the folders on screen and the hints for the next start.
-//! Ported from explorer.ts: `initExplorer` (the parts that set up state, not the window), `restoreSession`,
-//! `openTab`, `saveSession`, `syncWatches`, the start-up hint subscription, the `report_folder`
-//! subscription and `firstFolderPainted`.
+//! Starting up and keeping the outside world in step: the first folders, the saved session, the watches on the folders
+//! on screen and the hints for the next start.
 //!
-//! **Not here** (they belong to the window or to other parts): the remotes and folder rules start
-//! (`initRemotes`, `initRules`), the instant-search index check, the jump list and taskbar thumbnail
-//! buttons, the New menu's kinds and the copy queue. (The gallery's folders go to core from the model.) `init_explorer` takes the folders
-//! the app was started with as an argument; the launch module reads them.
+//! **Not here** (they belong to the window or to other parts): the remotes and folder rules start, the instant-search
+//! index check, the jump list and taskbar thumbnail buttons, the New menu's kinds and the copy queue. (The gallery's
+//! folders go to core from the model.) `init_explorer` takes the folders the app was started with as an argument; the
+//! launch module reads them.
 
 use super::model::{Explorer, Prefs};
 use super::nav::{Walk, Walking, navigate_in};
@@ -33,8 +30,8 @@ impl Explorer {
         }
     }
 
-    /// Opens the first folders: last time's tabs or the start folder, and any the app was started with
-    /// (`initExplorer`). The task resolves once they are all open.
+    /// Opens the first folders: last time's tabs or the start folder, and any the app was started with. The task
+    /// resolves once they are all open.
     ///
     /// Call it once, after [`Explorer::set_memory`] (the saved last folder and session) and with the
     /// launch module's targets: folders from File Explorer, a double-click or the command line, each in a tab
@@ -63,7 +60,7 @@ impl Explorer {
             };
             match opened {
                 Start::Tabs(ids) => {
-                    // All at once, none waiting on another (the TypeScript's Promise.all).
+                    // All at once, none waiting on another.
                     let mut opening = Vec::new();
                     for id in ids {
                         if let Ok(task) = this.update(cx, |this, cx| this.open_tab(id, cx)) {
@@ -138,7 +135,7 @@ impl Explorer {
     }
 
     /// Puts back last time's tabs and panes; each folder opens when its tab is first shown. `false` if there's
-    /// nothing to restore (`restoreSession`).
+    /// nothing to restore.
     pub(super) fn restore_session(&mut self, session: &Session) -> bool {
         let mut tabs = HashMap::new();
         let mut panes = Vec::new();
@@ -170,9 +167,8 @@ impl Explorer {
         true
     }
 
-    /// Opens a tab's folder for the first time; if it's gone, the nearest parent that's there, else Home
-    /// (`openTab`). The first attempt starts at once, so a navigation the caller starts right after wins over
-    /// it, as in the TypeScript.
+    /// Opens a tab's folder for the first time; if it's gone, the nearest parent that's there, else Home. The first
+    /// attempt starts at once, so a navigation the caller starts right after wins over it.
     #[must_use = "dropping the task cancels the navigation; `.detach()` it to let it run"]
     pub(super) fn open_tab(&mut self, id: TabId, cx: &mut Context<Self>) -> Task<()> {
         let path = self.tabs.get(&id).map_or(THIS_PC.to_string(), |t| t.path.clone());
@@ -181,7 +177,7 @@ impl Explorer {
         cx.spawn(async move |this, cx| open_tab_walk(&this, cx, id, path, home, first).await)
     }
 
-    /// Remembers each pane's tabs for the next start (`saveSession`). Only once start-up has restored them.
+    /// Remembers each pane's tabs for the next start. Only once start-up has restored them.
     pub(super) fn save_session(&mut self, cx: &mut Context<Self>) {
         if !self.restored {
             return;
@@ -213,8 +209,8 @@ impl Explorer {
         }
     }
 
-    /// Watches the folders on screen, and only those: a tab out of sight is re-read when it's shown
-    /// (`syncWatches`). A folder changing raises core's "dir-changed", which `reload_folder` answers.
+    /// Watches the folders on screen, and only those: a tab out of sight is re-read when it's
+    /// shown. A folder changing raises core's "dir-changed", which `reload_folder` answers.
     pub(super) fn sync_watches(&mut self) {
         let _span = crate::perf::span("sync watches");
         let mut folders: Vec<(String, String)> = Vec::new();
@@ -225,7 +221,7 @@ impl Explorer {
             if tab.listing.is_some() && is_folder_path(&tab.path) {
                 let folder = tab.watched_folder();
                 let key = folder.to_lowercase();
-                // Like a JavaScript Map: a repeated key keeps its place and takes the later value.
+                // A repeated key keeps its place and takes the later value.
                 match folders.iter_mut().find(|(k, _)| *k == key) {
                     Some(slot) => slot.1 = folder,
                     None => folders.push((key, folder)),
@@ -278,9 +274,9 @@ impl Explorer {
         }
     }
 
-    /// The first folder painted after Glint started: the bench harness's cold start (`firstFolderPainted`).
-    /// The file list calls it after it first draws a listing; only the first call counts, and it does nothing
-    /// unless `GLINT_BENCH_START` is set (see `startup.rs` in core).
+    /// The first folder painted after Glint started: the bench harness's cold start. The file list calls it after it
+    /// first draws a listing; only the first call counts, and it does nothing unless `GLINT_BENCH_START` is set (see
+    /// `startup.rs` in core).
     pub fn first_folder_painted(&mut self) {
         if self.first_painted {
             return;

@@ -1,28 +1,25 @@
-//! Ported from src/lib/store.ts (persist) and src/lib/settingsFile.ts.
+//! Loading and saving Glint's settings and session, and the settings file of Settings → About (Export and Import).
 //!
-//! Loading and saving Glint's settings and session (the state the web app kept in WebView2's localStorage
-//! under `shadui-ripgrep-storage`), and the settings file of Settings → About (Export and Import).
-//!
-//! The state is the same JSON the web app saved (`glint_model::store::persisted_json`), kept in one file:
-//! `<app data dir>/state.json`. Rules:
+//! The state is the JSON versions before 0.10 saved too (`glint_model::store::persisted_json`), kept in one file: `<app
+//! data dir>/state.json`. Rules:
 //!
 //! - **Loading** happens once at start. A missing or unreadable file gives the defaults; a file that is not a
 //!   saved state is renamed aside (`state.corrupt-<time>.json`), never deleted, and the defaults are used.
 //! - **Saving** is debounced (about 500 ms after the last change), atomic (a temp file in the same folder,
 //!   renamed over the old one) and done by a worker thread, never the UI thread. The app quitting flushes.
 //!
-//! **A secondary window** (a second Glint.exe process, `platform::secondary`) keeps nothing of its own: it
-//! loads the file without moving a bad one aside, never writes it (no [`Saver`]), starts without last time's
-//! session or last folder, and follows the main window's changes: [`follow_main`] watches `state.json` and
-//! [`apply_reloaded`] takes a new copy of it (`useStore.persist.rehydrate()`).
+//! **A secondary window** (a second Glint.exe process, `platform::secondary`) keeps nothing of its own: it loads the
+//! file without moving a bad one aside, never writes it (no [`Saver`]), starts without last time's session or last
+//! folder, and follows the main window's changes: [`follow_main`] watches `state.json` and [`apply_reloaded`] takes a
+//! new copy of it.
 //!
 //! The live settings are held by [`crate::state`]; the rest of the saved state (pinned folders, history, the
 //! session...) lives here, in [`Persistence`]. [`init`] loads and hands the settings to `state`, whose
 //! `update` calls [`sync`] after every change, so changed settings are saved soon.
 //!
-//! **The first start** imports the old app's state from WebView2's `localStorage` (a LevelDB folder under
-//! `EBWebView`): when there is no `state.json` yet, [`init`] first asks [`crate::old_settings`] to write one from
-//! it, read-only, and then loads that file like any other. See that module.
+//! **The first start** imports the state of versions before 0.10 from WebView2's `localStorage` (a LevelDB folder under
+//! `EBWebView`): when there is no `state.json` yet, [`init`] first asks [`crate::old_settings`] to write one from it,
+//! read-only, and then loads that file like any other. See that module.
 
 use glint_model::marks::{Label, MAX_LABELS, label_of};
 use glint_model::rank::Visit;
@@ -49,7 +46,7 @@ const MAX_WAIT: Duration = Duration::from_secs(5);
 /// How long quitting waits for the last write.
 const FLUSH_TIMEOUT: Duration = Duration::from_secs(3);
 
-/// The biggest settings file Import takes (the old one read 4 MiB).
+/// The biggest settings file Import takes.
 const MAX_SETTINGS_FILE: u64 = 4 << 20;
 
 // ---- Files ----------------------------------------------------------------------------------------
@@ -74,7 +71,7 @@ pub struct Loaded {
     pub keep_file: bool,
 }
 
-/// Whether `text` is a state the old app (or this one) saved: `{"state": {...}, "version": 0}`.
+/// Whether `text` is a saved state: `{"state": {...}, "version": 0}`.
 fn is_saved_state(text: &str) -> bool {
     match serde_json::from_str::<Value>(text) {
         Ok(Value::Object(map)) => {
@@ -409,9 +406,9 @@ struct Follow {
 
 impl Global for Persistence {}
 
-/// Start-up step after `state::init`: loads `state.json`, puts its settings in `state`, starts watching the
-/// settings for changes and saves on quit. Without an app data folder nothing is loaded or saved. At the very
-/// first start (no `state.json` yet) the old app's settings are imported first ([`crate::old_settings`]).
+/// Start-up step after `state::init`: loads `state.json`, puts its settings in `state`, starts watching the settings
+/// for changes and saves on quit. Without an app data folder nothing is loaded or saved. At the very first start (no
+/// `state.json` yet) the settings of versions before 0.10 are imported first ([`crate::old_settings`]).
 pub fn init(cx: &mut App) {
     match state_path() {
         Some(path) => {
@@ -458,7 +455,8 @@ pub fn init_at(cx: &mut App, path: PathBuf) {
             path.display()
         );
     }
-    // The first start after the old app: its notice flags and recent tags (kept outside its store) come along.
+    // The first start after a version before 0.10: its notice flags and recent tags (kept outside its saved state) come
+    // along.
     let took_old = !secondary && crate::old_settings::imported().is_some_and(|old| take_old_extras(&mut app, old));
     let (saver, asks, asked) = match (!loaded.keep_file && !secondary).then(|| Saver::start_asking(path.clone())) {
         Some((saver, asks, asked)) => (Some(saver), Some(asks), Some(asked)),
@@ -638,9 +636,9 @@ fn update_app_if(cx: &mut App, change: impl FnOnce(&mut AppState) -> bool) -> bo
     false
 }
 
-/// Whether the notice `key` is new for `value`, remembered across runs (`firstNotice`): `"offer-instant-search"`
-/// with `"1"` is shown once ever, `"service-update-notice"` with the app's version once per version. True without a
-/// saved state (a notice can repeat; that beats never showing it).
+/// Whether the notice `key` is new for `value`, remembered across runs: `"offer-instant-search"` with `"1"` is shown
+/// once ever, `"service-update-notice"` with the app's version once per version. True without a saved state (a notice
+/// can repeat; that beats never showing it).
 pub fn first_notice(cx: &mut App, key: &str, value: &str) -> bool {
     if !cx.has_global::<Persistence>() {
         return true;
@@ -665,9 +663,9 @@ pub fn set_recent_tags(cx: &mut App, tags: Vec<String>) {
     });
 }
 
-/// What the old app kept in localStorage outside its store, taken into the saved state at the first start after
-/// it: the first-notice flags (so an updated user isn't offered instant search again) and the recent tags. What
-/// the new app already has wins. True if anything was taken.
+/// What versions before 0.10 kept in localStorage outside their saved state, taken into the saved state at the first
+/// start after one: the first-notice flags (so an updated user isn't offered instant search again) and the recent tags.
+/// What this version already has wins. True if anything was taken.
 fn take_old_extras(app: &mut AppState, old: &crate::old_settings::OldData) -> bool {
     let mut taken = false;
     for (key, value) in &old.notices {
@@ -830,7 +828,7 @@ pub fn iso_date(unix_ms: i64) -> String {
     )
 }
 
-/// The text of a settings file holding `parts` of `state` (`settingsFile()` + `JSON.stringify(.., null, 2)`).
+/// The text of a settings file holding `parts` of `state`.
 pub fn export_settings(state: &AppState, parts: &[Part], now_ms: i64) -> Result<String, String> {
     let has = |p: Part| parts.contains(&p);
     let settings = if has(Part::Settings) {
@@ -865,7 +863,7 @@ pub fn export_settings(state: &AppState, parts: &[Part], now_ms: i64) -> Result<
     serde_json::to_string_pretty(&file).map_err(|e| format!("couldn't encode the settings file: {e}"))
 }
 
-/// Writes a settings file to `path` (`writeSettingsFile`). Blocks: call it from a background task.
+/// Writes a settings file to `path`. Blocks: call it from a background task.
 pub fn write_settings_file(path: &Path, state: &AppState, parts: &[Part]) -> Result<(), String> {
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -925,7 +923,7 @@ impl SettingsFile {
         self.root.get(key)
     }
 
-    /// How many of a part the file holds (settings: how many options Glint knows) (`countOf`).
+    /// How many of a part the file holds (settings: how many options Glint knows).
     pub fn count_of(&self, part: Part) -> usize {
         if part == Part::Settings {
             return known_settings(self.part_value(part)).len();
@@ -944,7 +942,7 @@ impl SettingsFile {
     }
 }
 
-/// Reads a settings file from disk (`readSettingsFile`). Blocks: call it from a background task.
+/// Reads a settings file from disk. Blocks: call it from a background task.
 pub fn read_settings_file(path: &Path) -> Result<SettingsFile, String> {
     let meta = std::fs::metadata(path).map_err(|e| format!("couldn't read {}: {e}", path.display()))?;
     if meta.len() > MAX_SETTINGS_FILE {
@@ -965,7 +963,7 @@ fn js_typeof(value: &Value) -> &'static str {
     }
 }
 
-/// The options a file sets that Glint knows, each of the type its default has (`knownSettings`).
+/// The options a file sets that Glint knows, each of the type its default has.
 fn known_settings(given: Option<&Value>) -> Map<String, Value> {
     let mut known = Map::new();
     let Some(Value::Object(given)) = given else {
@@ -1052,13 +1050,13 @@ fn merged<T: Clone>(existing: &[T], replace: bool, incoming: &[T], is_new: impl 
     all
 }
 
-/// Takes `parts` of a settings file: each added to what's in `state` (what's there kept where both have it),
-/// or replacing it. Folder rules always come turned off: their folders may not be on this PC. Returns what
-/// it did, in a few words each (`importSettings`).
+/// Takes `parts` of a settings file: each added to what's in `state` (what's there kept where both have it), or
+/// replacing it. Folder rules always come turned off: their folders may not be on this PC. Returns what it did, in a
+/// few words each.
 pub fn import_settings(state: &mut AppState, file: &SettingsFile, parts: &[Part], replace: bool) -> Vec<String> {
     let has = |p: Part| parts.contains(&p);
     let mut did = Vec::new();
-    // The history's size follows the settings as they were before this import, as the old code read them.
+    // The history's size follows the settings as they were before this import.
     let max_history = state.settings.max_history_items.max(10) as usize;
     let labels_here = state.settings.labels.clone();
     // A file from before the Labels part carried its labels inside its Settings part.
@@ -1194,7 +1192,7 @@ pub fn import_settings(state: &mut AppState, file: &SettingsFile, parts: &[Part]
         });
         let mut all: Vec<HistoryItem> = if replace { Vec::new() } else { state.history.clone() };
         all.extend(history.iter().cloned());
-        // A stable sort, newest first, as JS's.
+        // A stable sort, newest first.
         all.sort_by_key(|h| std::cmp::Reverse(h.timestamp));
         let mut seen = std::collections::HashSet::new();
         all.retain(|h| seen.insert((h.query.clone(), h.path.clone())));

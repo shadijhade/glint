@@ -1,5 +1,5 @@
-//! Glint's engine: everything that isn't a window. Until 0.10 this was the Tauri app's src-tauri; `host` stands in
-//! for the little of Tauri the modules used.
+//! Glint's engine: everything that isn't a window. `host` is its side of the app: the handle the window makes at start,
+//! with its events, states, windows and folders.
 
 pub mod access;
 pub mod actions;

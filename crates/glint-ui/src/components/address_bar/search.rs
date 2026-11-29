@@ -1,5 +1,5 @@
-//! The search box's words and rules (`FILTERS`, `onFilterChange` and friends in AddressBar.tsx), without any
-//! window: which filters it offers, what counts as a finished query, and what to do with typed text.
+//! The search box's words and rules, without any window: which filters it offers, what counts as a finished query, and
+//! what to do with typed text.
 
 use glint_model::entries::terms;
 use glint_model::js::is_js_space;
@@ -74,7 +74,7 @@ pub(super) const GIT_FILTER: Offer = (
     glint_model::english!("changed in Git (git:new, git:staged…), here"),
 );
 
-/// Whether a search holds a `git:` filter, which works on the folder shown only (`hasGitFilter`).
+/// Whether a search holds a `git:` filter, which works on the folder shown only.
 pub(super) fn has_git_filter(text: &str) -> bool {
     let lower = text.to_lowercase();
     lower.match_indices("git:").any(|(at, _)| {
@@ -85,7 +85,7 @@ pub(super) fn has_git_filter(text: &str) -> bool {
     })
 }
 
-/// A filter prefix whose value hasn't been typed yet ("ext:", "size:>"): `INCOMPLETE_FILTER`.
+/// A filter prefix whose value hasn't been typed yet ("ext:", "size:>").
 pub(super) fn is_incomplete_filter(term: &str) -> bool {
     let Some((key, value)) = term.split_once(':') else {
         return false;

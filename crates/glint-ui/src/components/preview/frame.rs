@@ -1,19 +1,18 @@
-//! One item's preview with its name, actions and details; Quick Look shows it large, with a close button
-//! (`EntryPreview` in FilePreview.tsx).
+//! One item's preview with its name, actions and details; Quick Look shows it large, with a close button.
 //!
 //! The header has the name, the "Show" group (the file as it reads, as written, what Git changed in it, SQL over
 //! it, each column of it, its bytes: [`choose::views`]), and the actions: Compare (two files ready to compare),
 //! File X-Ray, Show in File Explorer, Open, Restore (in the Recycle Bin), and in Quick Look Maximize and Close.
 //! Under it the previewer [`choose::choose`] picks, and under that the details.
 //!
-//! The chosen view is shared by the pane and Quick Look and kept from file to file ([`chosen`]; the TypeScript's
-//! `usePreviewView`). A password that opens something makes the body be built again (`useUnlocks`).
+//! The chosen view is shared by the pane and Quick Look and kept from file to file ([`chosen`]). A password that opens
+//! something makes the body be built again.
 //!
 //! **Git's Changes view** is offered while the Git model says the file has a change ([`git::has_changes_view`]);
 //! the frame follows the model, so the button comes and goes as the file's mark does.
 //!
-//! **The Query view.** A database's Rows button asks for it (`SqliteEvent::ShowQuery`, the TypeScript's
-//! `showQuery`): the frame keeps the SQL as the draft the Query view starts with and switches to it.
+//! **The Query view.** A database's Rows button asks for it (`SqliteEvent::ShowQuery`): the frame keeps the SQL as the
+//! draft the Query view starts with and switches to it.
 //!
 //! **Compare** works on the pair the explorer would compare (Ctrl+M: [`crate::components::command_bar::Facts`]'s
 //! `pair`): two files selected, or one against the other pane's. It is read when the selection moves.
@@ -94,7 +93,7 @@ pub enum EntryEvent {
 
 impl EventEmitter<EntryEvent> for EntryView {}
 
-/// The view chosen for files that have it (`usePreviewView`).
+/// The view chosen for files that have it.
 pub struct Chosen {
     pub view: View,
 }
@@ -134,9 +133,9 @@ pub struct EntryView {
     /// What the details read is in (or nothing was asked for): the rows are all there.
     media_done: bool,
     maximized: bool,
-    /// Git has a change for the file, so it has a Changes view (`useGitMark`).
+    /// Git has a change for the file, so it has a Changes view.
     changed: bool,
-    /// The two files Compare would open, when there are two (`comparePair`).
+    /// The two files Compare would open, when there are two.
     pair: Option<Pair>,
     /// The SQL a database's Rows button asked the Query view to start with: the file's path and the SQL.
     draft: Option<(String, String)>,
@@ -422,7 +421,7 @@ impl EntryView {
             Body::Data => cx.new(|cx| DataPreview::new(path, window, cx)).into(),
             Body::Hex => cx.new(|cx| HexPreview::new(path, window, cx)).into(),
             Body::Sqlite => {
-                // The Rows button asks the frame for its Query view (`showQuery`).
+                // The Rows button asks the frame for its Query view.
                 let view = cx.new(|cx| {
                     let mut preview = SqlitePreview::new(path, window, cx);
                     preview.set_query_in_frame(true);
@@ -451,7 +450,7 @@ impl EntryView {
             Body::Player(kind) => cx.new(|cx| PlayerView::new(entry.clone(), kind, window, cx)).into(),
             Body::Pdf => cx.new(|cx| PdfView::new(entry.clone(), window, cx)).into(),
             Body::Docx => {
-                // A document Glint can't lay out falls back to Windows' previewer over the icon, as in the web app.
+                // A document Glint can't lay out falls back to Windows' previewer over the icon.
                 let view = cx.new(|cx| DocxView::new(path, window, cx));
                 self._body_events = Some(cx.subscribe_in(
                     &view,
@@ -498,7 +497,7 @@ impl EntryView {
         cx.notify();
     }
 
-    /// A database's Rows button: the Query view with `sql` written (`showQuery`).
+    /// A database's Rows button: the Query view with `sql` written.
     fn show_query(&mut self, path: String, sql: String, cx: &mut Context<Self>) {
         self.draft = Some((path, sql));
         self.chosen.update(cx, |chosen, cx| {

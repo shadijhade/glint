@@ -1,5 +1,5 @@
-//! What the address box offers as you type (`AddressInput` in AddressBar.tsx), without any window: split the
-//! typed text, decide which folder to list, rank what it holds, and complete a choice.
+//! What the address box offers as you type, without any window: split the typed text, decide which folder to list, rank
+//! what it holds, and complete a choice.
 //!
 //! Everything here is plain data in and out, so it is tested on its own; the view (`mod.rs`) only lists the
 //! folder in the background and draws the result.
@@ -12,7 +12,7 @@ use glint_model::rank::{edits_allowed, typo_distance};
 /// How many suggestions the list shows.
 pub(super) const SHOWN: usize = 10;
 
-/// Matches stop being collected at this many (starts-with and contains), as the TypeScript's loop did.
+/// Matches stop being collected at this many (starts-with and contains).
 const COLLECT: usize = 48;
 
 /// What the typed text means: the folder whose names to offer, and the start of the name being typed.
@@ -24,8 +24,8 @@ pub(super) struct Typed {
     pub prefix: String,
 }
 
-/// Splits typed text into the folder to list and the name being typed (the `useMemo` on `text`). A start of `~`
-/// (the profile folder) or `%NAME%` (an environment variable) is read as the folder it stands for.
+/// Splits typed text into the folder to list and the name being typed. A start of `~` (the profile folder) or `%NAME%`
+/// (an environment variable) is read as the folder it stands for.
 pub(super) fn split_typed(text: &str) -> Typed {
     split_expanded(text, &|name| std::env::var(name).ok())
 }
@@ -242,7 +242,7 @@ pub(super) fn suggest(ctx: &Ask<'_>) -> Vec<Suggestion> {
 }
 
 /// The text Tab (or a click on a suggestion's name) puts in the box: a folder with a separator after it, in
-/// the kind the typed text used; an archive or a file as it is (`completeWith`).
+/// the kind the typed text used; an archive or a file as it is.
 pub(super) fn complete_with(text: &str, item: &Suggestion) -> String {
     let sep = if text.contains('/') && !text.contains('\\') {
         '/'
@@ -348,7 +348,7 @@ mod tests {
     #[test]
     fn folders_are_cached_by_one_lower_case_key_however_they_were_typed() {
         assert_eq!(cache_key("C:\\Users\\"), "c:\\users\\");
-        // Only the separators at the end are made one (the TypeScript's `replace(/[\\/]+$/, "\\")`).
+        // Only the separators at the end are made one.
         assert_eq!(cache_key("C:/Users//"), "c:/users\\");
         assert_eq!(cache_key("C:\\"), "c:\\");
     }

@@ -1,24 +1,21 @@
 //! PDF tools: merge, split, keep or take out pages, turn pages, make smaller, save the pictures, add or take off a
-//! password, stamp. Ported from src/components/explorer/PdfDialog.tsx, built the way [`super::drive_health`] is.
+//! password, stamp. Built the way [`super::drive_health`] is.
 //!
-//! | TypeScript                           | Here                                                              |
-//! |--------------------------------------|-------------------------------------------------------------------|
-//! | `PdfMode`, `MODES`                   | [`PdfMode`], [`modes`]                                            |
-//! | `isPdfFile`                          | [`is_pdf`] (by name; the menus know the rest)                     |
-//! | `openPdfTools(entries, mode)`        | [`open`]                                                          |
-//! | `validPages`                         | `glint_core::pdf_tools::valid_pages`, through [`pages_bad`]       |
-//! | `PdfDialog` / `PdfModal`             | [`PdfDialog`]                                                     |
-//! | `pdf_run`, `pdf_info`, `pdf_cancel`  | [`Backend::run`], [`Backend::info`], [`Backend::cancel`] ([`CoreBackend`] is glint-core) |
-//! | `useActionRun`, `WhereChooser`, `RunProgress`, `RunResult`, `RunFooter` | [`action_run`]                   |
-//! | `ToolNeeded id="pdfcpu"`             | `settings::tools::needed`, through [`action_run::Tooling`]        |
+//! - [`PdfMode`], [`modes`]: the tools.
+//! - [`is_pdf`] (by name; the menus know the rest).
+//! - [`open`] and [`PdfDialog`].
+//! - `glint_core::pdf_tools::valid_pages`, through [`pages_bad`]: checking a page list.
+//! - [`Backend::run`], [`Backend::info`], [`Backend::cancel`] ([`CoreBackend`] is glint-core).
+//! - [`action_run`]: the run, the "Where" boxes, progress, result and footer.
+//! - `settings::tools::needed`, through [`action_run::Tooling`]: the card when pdfcpu isn't installed.
 //!
 //! **How it is wired.** `MenuEvent::PdfTools { paths, tool }` is
 //! `dialogs::pdf::open(window, cx, paths, tool.into())`: [`PdfMode`] converts from the menus' `PdfTool` (their
 //! "Keep or take out pages…" is `Keep`; Take out pages is a choice inside the dialog). It keeps the `.pdf` files
 //! among `paths` and says so in a notification when none is left. Merge with fewer than two PDFs opens at Split.
 //!
-//! Where the TypeScript had a slider for the stamp's strength and the number of pages in a part as a number box,
-//! this has a box with minus and plus (see [`action_run::NumberField`]). Enter in the dialog doesn't start the run.
+//! The stamp's strength and the number of pages in a part are boxes with minus and plus (see
+//! [`action_run::NumberField`]). Enter in the dialog doesn't start the run.
 
 use super::action_run;
 
@@ -77,7 +74,7 @@ pub struct ModeInfo {
     pub hint: SharedString,
 }
 
-/// The modes, in the TypeScript's order.
+/// The modes, in order.
 pub fn modes() -> Vec<ModeInfo> {
     let one = |mode, label: SharedString, icon, hint: SharedString| ModeInfo {
         mode,
@@ -149,34 +146,33 @@ pub fn modes() -> Vec<ModeInfo> {
     ]
 }
 
-/// Whether the file called `path` is a PDF (`isPdfFile` minus the entry's state: a file on disk, there to be read,
-/// is for the menus to know).
+/// Whether the file called `path` is a PDF (a file on disk, there to be read, is for the menus to know).
 pub fn is_pdf(path: &str) -> bool {
     std::path::Path::new(path)
         .extension()
         .is_some_and(|ext| ext.to_string_lossy().eq_ignore_ascii_case("pdf"))
 }
 
-/// Whether the page list can't be used (`pagesBad`): Keep and Take out need one; Turn takes none or one.
+/// Whether the page list can't be used: Keep and Take out need one; Turn takes none or one.
 pub fn pages_bad(mode: PdfMode, pages: &str) -> bool {
     let needed = matches!(mode, PdfMode::Keep | PdfMode::Remove);
     let valid = glint_core::pdf_tools::valid_pages(pages);
     (needed && !valid) || (mode == PdfMode::Rotate && !pages.trim().is_empty() && !valid)
 }
 
-/// Whether the password can't be used (`passwordBad`): Add needs two that agree; Take off needs the one.
+/// Whether the password can't be used: Add needs two that agree; Take off needs the one.
 pub fn password_bad(mode: PdfMode, password: &str, again: &str) -> bool {
     (mode == PdfMode::Encrypt && (password.is_empty() || password != again))
         || (mode == PdfMode::Decrypt && password.is_empty())
 }
 
-/// Whether the merged PDF's name can't be used (`nameBad`).
+/// Whether the merged PDF's name can't be used.
 pub fn name_bad(mode: PdfMode, name: &str) -> bool {
     mode == PdfMode::Merge && (name.trim().is_empty() || action_run::not_in_names(name))
 }
 
-/// Where a mode's results go by default (the TypeScript's effect on `mode`): parts and pictures are many files,
-/// so into a folder named after the PDF; the rest beside each.
+/// Where a mode's results go by default: parts and pictures are many files, so into a folder named after the PDF; the
+/// rest beside each.
 pub fn default_place(mode: PdfMode, files: &[String]) -> (WhereKind, Option<String>) {
     match mode {
         PdfMode::Split | PdfMode::Images => {
@@ -971,8 +967,8 @@ impl Render for PdfDialog {
     }
 }
 
-/// Opens PDF tools on the PDFs among `paths` in `window`, at `mode` (`openPdfTools`). When none is left it says so
-/// in a notification instead.
+/// Opens PDF tools on the PDFs among `paths` in `window`, at `mode`. When none is left it says so in a notification
+/// instead.
 pub fn open(window: &mut Window, cx: &mut App, paths: Vec<String>, mode: PdfMode) {
     let files: Vec<String> = paths.into_iter().filter(|p| is_pdf(p)).collect();
     if files.is_empty() {

@@ -1,7 +1,5 @@
-//! Drawing the disk usage map's view: the top bar (name and size, the color modes, Free up space, the legend),
-//! the growth strip, the map itself on a canvas, what it says while it works or when it can't, and the hover
-//! tooltip. Ported from `UsageMapView`, `GrowthStrip`, `Tooltip` and `Elapsed` in
-//! src/components/explorer/DiskUsage.tsx.
+//! Drawing the disk usage map's view: the top bar (name and size, the color modes, Free up space, the legend), the
+//! growth strip, the map itself on a canvas, what it says while it works or when it can't, and the hover tooltip.
 
 use super::colors::ColorMode;
 use super::model::Run;
@@ -236,7 +234,7 @@ impl DiskUsage {
             .into_any_element()
     }
 
-    /// Above the map in Growth colors: the time span, and where the growth went (`GrowthStrip`).
+    /// Above the map in Growth colors: the time span, and where the growth went.
     fn growth_strip(&self, run: &Run, title: &str, t: &theme::Tokens, cx: &mut Context<Self>) -> Option<AnyElement> {
         let shown = run.current()?;
         let map = &shown.map;

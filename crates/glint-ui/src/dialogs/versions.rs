@@ -1,15 +1,15 @@
 //! Previous versions of a file or folder: Windows' shadow copies (restore points) and Glint's own backups.
-//! Ported from src/components/explorer/VersionsDialog.tsx, built the way [`super::drive_health`] is.
+//! Built the way [`super::drive_health`] is.
 //!
-//! | TypeScript                                    | Here                                                      |
-//! |-----------------------------------------------|-----------------------------------------------------------|
-//! | `useVersions` store, `load`, `openVersions`   | [`Versions`] (model) and [`open`]                         |
-//! | `previousVersions`, `restoreVersion`, `versionCopy`, `backup_*` commands | [`Source`]                    |
-//! | `nameShadowCopy` for each version             | the model teaches `glint_model::paths::set_shadow_name`   |
-//! | `VersionsDialog`                              | [`VersionsDialog`]                                        |
-//! | toasts (with Show)                            | notifications raised by the view from [`VersionsEvent`]   |
-//! | `openInNewTab`, `compareWithVersion`, `compareFiles`, `navigate(.., {select})` | [`Request`]s to the `on_request` callback [`open`] takes |
-//! | `openVersionFile`                             | done here: `version_copy`, then the shell opens the copy (the explorer's own `Handoff::VersionFile` is what a double-click on a version in a folder emits) |
+//! - [`Versions`] (model) and [`open`].
+//! - [`Source`]: the versions, restoring one, a copy of one, and the backups.
+//! - The model teaches `glint_model::paths::set_shadow_name` each version's name.
+//! - [`VersionsDialog`]: the view.
+//! - Notifications (with Show) are raised by the view from [`VersionsEvent`].
+//! - [`Request`]s to the `on_request` callback [`open`] takes: open in a new tab, compare with now, go to a restored
+//!   item.
+//! - Opening a version's file is done here: `version_copy`, then the shell opens the copy (the explorer's own
+//!   `Handoff::VersionFile` is what a double-click on a version in a folder emits).
 //!
 //! The list is virtually always short (one entry per shadow copy that differs, at most a few dozen), so it
 //! is a plain scrolling column.
@@ -103,8 +103,7 @@ pub fn place_of(repository: &str) -> SharedString {
     }
 }
 
-/// "backup 2026-11-09", for a restored copy's name (the local date, as the TypeScript's `getFullYear` and friends
-/// read it).
+/// "backup 2026-11-09", for a restored copy's name (the local date).
 pub fn backup_label(time_ms: i64) -> String {
     format!("backup {}", super::batch_rename::iso_date(time_ms))
 }
@@ -119,7 +118,7 @@ pub enum State {
     Ready,
 }
 
-/// Said by the model; the view turns each into a notification or an action (the TypeScript's toasts).
+/// Said by the model; the view turns each into a notification or an action.
 #[derive(Clone, Debug)]
 pub enum VersionsEvent {
     /// A busy toast: `Copying out “x”…`, `Getting it out of the backup…`.
@@ -143,7 +142,7 @@ pub struct Versions {
     backups: Vec<BackupVersion>,
     backup_error: Option<SharedString>,
     state: State,
-    /// Bumped by every load; an older answer is dropped (the TypeScript's `asked`).
+    /// Bumped by every load; an older answer is dropped.
     generation: u64,
     source: Source,
 }
@@ -392,13 +391,13 @@ fn shadow_name(drive: &str, created: i64, exact: bool) -> String {
 /// Work the dialog hands to the explorer, which owns tabs, comparing and navigating.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Request {
-    /// `openInNewTab(path)`: a folder as it was (in a shadow copy, or made from a backup).
+    /// A folder as it was (in a shadow copy, or made from a backup), in a new tab.
     OpenFolderInNewTab(String),
-    /// `compareWithVersion(now, then)`: the folder now beside how it was.
+    /// The folder now beside how it was.
     CompareFolders { now: String, then: String },
-    /// `compareFiles(then, now)`: what changed in a file since.
+    /// What changed in a file since.
     CompareFiles { then: String, now: String },
-    /// Show's `navigate(parentPath(at), { select: at })`: go to the restored item and select it.
+    /// Show: go to the restored item and select it.
     Show { folder: String, select: String },
 }
 
@@ -415,7 +414,7 @@ pub struct VersionsDialog {
 
 impl VersionsDialog {
     pub fn new(versions: Entity<Versions>, on_request: OnRequest, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        // F5 is the Refresh button's key, as in the web app's dialogs.
+        // F5 is the Refresh button's key.
         super::refresh_on_f5(cx, |this, _, cx| {
             this.versions.update(cx, |versions, cx| versions.load(cx));
         });
@@ -1014,7 +1013,7 @@ pub fn open(
     open_with(window, cx, path, source, on_request);
 }
 
-/// [`open`] with a given [`Source`] (tests pass fakes). Nothing opens for an empty path, as in the TypeScript.
+/// [`open`] with a given [`Source`] (tests pass fakes). Nothing opens for an empty path.
 pub fn open_with(
     window: &mut Window,
     cx: &mut App,

@@ -1,19 +1,14 @@
 //! Data tools: SQL over CSV, JSON and Parquet files (alone or several together), a profile of every column, and
-//! converting data files. Ported from src/components/explorer/DataTools.tsx and QueryView.tsx, built the way
-//! [`super::drive_health`] is.
+//! converting data files. Built the way [`super::drive_health`] is.
 //!
-//! | TypeScript                            | Here                                                              |
-//! |---------------------------------------|-------------------------------------------------------------------|
-//! | `DUCK_READS`, `isDataFile`            | [`DUCK_READS`], [`is_data_file`] (by name; the menus know the rest) |
-//! | `queryTogether(entries)`              | [`query_together`]                                                |
-//! | `TogetherModal`                       | [`TogetherDialog`]                                                |
-//! | `QueryView` (`sqlName`, `firstRows`)  | [`QueryView`], [`sql_name`], [`first_rows`]                       |
-//! | `convertData(entries)`                | [`convert_data`]                                                  |
-//! | `ConvertModal`                        | [`DataConvertDialog`]                                             |
-//! | `ProfileView`                         | [`ProfileView`]                                                   |
-//! | `sqlTables`, `sqlRun`, `duck_tables`, `duck_run`, `duck_profile`, `duck_convert`, `duck_cancel` | [`Backend`] ([`CoreBackend`] is glint-core) |
-//! | `useActionRun`, `WhereChooser`, `Choices`, `RunProgress`, `RunResult`, `RunFooter` | [`action_run`]       |
-//! | `ToolNeeded id="duckdb"`              | `settings::tools::needed`, through [`action_run::Tooling`]        |
+//! - [`DUCK_READS`], [`is_data_file`] (by name; the menus know the rest).
+//! - [`query_together`] and [`TogetherDialog`]: SQL over several files.
+//! - [`QueryView`], [`sql_name`], [`first_rows`]: the query view.
+//! - [`convert_data`] and [`DataConvertDialog`]: converting data files.
+//! - [`ProfileView`]: a profile of every column.
+//! - [`Backend`] ([`CoreBackend`] is glint-core): DuckDB's tables, runs, profile, convert and cancel.
+//! - [`action_run`]: the run, the "Where" boxes, the choices, progress, result and footer.
+//! - `settings::tools::needed`, through [`action_run::Tooling`]: the card when DuckDB isn't installed.
 //!
 //! **How it is wired.**
 //! * `MenuEvent::QueryTogether { paths }` is `dialogs::data_tools::query_together(window, cx, paths)`. It wants two
@@ -49,15 +44,15 @@ use std::sync::Arc;
 /// What DuckDB reads itself (duck.rs's `READS`).
 pub const DUCK_READS: &[&str] = glint_core::duck::READS;
 
-/// Why DuckDB is needed (`DUCK_WHY`).
+/// Why DuckDB is needed.
 fn duck_why() -> SharedString {
     t!(
         "DuckDB reads data files of any size where they are, in seconds, and describes every column. Nothing is uploaded."
     )
 }
 
-/// Whether the file called `path` is a data file DuckDB reads, by its extension (`isDataFile` minus the entry's
-/// state: a file on disk, there to be read, is for the menus to know). Plain `.txt` files are not.
+/// Whether the file called `path` is a data file DuckDB reads, by its extension (a file on disk, there to be read, is
+/// for the menus to know). Plain `.txt` files are not.
 pub fn is_data_file(path: &str) -> bool {
     Path::new(path)
         .extension()
@@ -65,7 +60,7 @@ pub fn is_data_file(path: &str) -> bool {
         .is_some_and(|ext| ext != "txt" && DUCK_READS.contains(&ext.as_str()))
 }
 
-/// A table's name as SQL takes it: as it is when it's a plain word, else in double quotes (`sqlName`).
+/// A table's name as SQL takes it: as it is when it's a plain word, else in double quotes.
 pub fn sql_name(name: &str) -> String {
     let plain = name.chars().next().is_some_and(|c| c.is_ascii_alphabetic() || c == '_')
         && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');
@@ -76,7 +71,7 @@ pub fn sql_name(name: &str) -> String {
     }
 }
 
-/// The query a table starts with (`firstRows`).
+/// The query a table starts with.
 pub fn first_rows(table: &str) -> String {
     format!("SELECT * FROM {} LIMIT 100", sql_name(table))
 }
@@ -250,7 +245,7 @@ fn waiting(id: &'static str, what: SharedString, t: &theme::Tokens) -> AnyElemen
         .into_any_element()
 }
 
-/// A message in the middle, `tone` colored (`BigIcon`'s note).
+/// A message in the middle, `tone` colored.
 fn note(id: &'static str, text: SharedString, color: Hsla, role: Role) -> AnyElement {
     col()
         .id(id)
@@ -934,7 +929,7 @@ impl Render for TogetherDialog {
             (None, Some(card)) => div().p(space(4.)).child(card).into_any_element(),
             (None, None) => waiting("together-waiting", t!("Loading…"), &t),
         };
-        // The TypeScript's `h-[85vh]`, less the title and folder lines.
+        // 85% of the window's height, less the title and folder lines.
         let height = (window.viewport_size().height * 0.85 - px(110.)).max(px(240.));
         col()
             .id("together")
@@ -959,8 +954,8 @@ impl Render for TogetherDialog {
     }
 }
 
-/// Opens Query together on the data files among `paths` in `window` (`queryTogether`): each a table named after
-/// its file. Two or more are needed; otherwise it says so in a notification.
+/// Opens Query together on the data files among `paths` in `window`: each a table named after its file. Two or more are
+/// needed; otherwise it says so in a notification.
 pub fn query_together(window: &mut Window, cx: &mut App, paths: Vec<String>) {
     let files: Vec<String> = paths.into_iter().filter(|p| is_data_file(p)).collect();
     if files.len() < 2 {
@@ -1000,7 +995,7 @@ fn formats() -> Vec<Choice<DataFormat>> {
     ]
 }
 
-/// The format to start with: CSV for Parquet files, Parquet for everything else (`ConvertModal`'s first state).
+/// The format to start with: CSV for Parquet files, Parquet for everything else.
 pub fn first_format(files: &[String]) -> DataFormat {
     let parquet = |f: &String| {
         Path::new(f)
@@ -1201,8 +1196,8 @@ impl Render for DataConvertDialog {
     }
 }
 
-/// Opens Convert data on the data files among `paths` in `window` (`convertData`). When none is left it says so
-/// in a notification instead.
+/// Opens Convert data on the data files among `paths` in `window`. When none is left it says so in a notification
+/// instead.
 pub fn convert_data(window: &mut Window, cx: &mut App, paths: Vec<String>) {
     let files: Vec<String> = paths.into_iter().filter(|p| is_data_file(p)).collect();
     if files.is_empty() {
@@ -1255,7 +1250,7 @@ impl ProfileGrid {
     }
 }
 
-/// What a header of the profile's table explains when hovered (the TypeScript's `title`s), if it has one.
+/// What a header of the profile's table explains when hovered, if it has one.
 fn profile_header_tip(ix: usize) -> Option<SharedString> {
     match ix {
         2 => Some(t!("Rows without a value")),
@@ -1279,7 +1274,7 @@ fn profile_cell_tip(column: &ColumnProfile, ix: usize) -> Option<SharedString> {
     (!all.is_empty()).then(|| all.into())
 }
 
-/// "12%", or "0.50%" for under one percent (`toFixed(c.nullPercent && c.nullPercent < 1 ? 2 : 0)`).
+/// "12%", or "0.50%" for under one percent.
 pub fn missing_text(percent: f64) -> String {
     format!(
         "{}%",
@@ -1489,7 +1484,7 @@ impl ProfileView {
         }
     }
 
-    /// Reads the profile once DuckDB is there (`useEffect([ready, path, modified])`).
+    /// Reads the profile once DuckDB is there.
     fn read(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.asked || !self.tooling.ready("duckdb", cx) {
             return;

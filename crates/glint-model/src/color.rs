@@ -1,16 +1,14 @@
-//! Ported from src/lib/color.ts.
-//!
 //! Colors: the theme's HSL form and readable text on a color.
 //!
-//! Both functions take "#rrggbb" and read the channels by position, as the TypeScript did. The positions are
-//! UTF-16 code units, as JavaScript counts them, so a name with odd characters cannot make the slices panic.
-//! Malformed input gives NaN parts (and so "NaN" text), as the TypeScript did, rather than a panic.
+//! Both functions take "#rrggbb" and read the channels by position. The positions are UTF-16 code units, so a name with
+//! odd characters cannot make the slices panic. Malformed input gives NaN parts (and so "NaN" text) rather than a
+//! panic.
 
 use crate::js::is_js_space;
 #[cfg(test)]
 use crate::js::{js_max, js_min, js_round, number_to_string};
 
-/// "333 71% 51%", as the color tokens in index.css are written, for #rrggbb.
+/// "333 71% 51%" for #rrggbb: hue, saturation and lightness, as CSS color tokens are written.
 #[cfg(test)]
 pub fn hsl_of(hex: &str) -> String {
     let units: Vec<u16> = hex.encode_utf16().collect();
@@ -61,7 +59,7 @@ pub fn text_on(hex: &str) -> &'static str {
     }
 }
 
-/// One channel as a fraction of 255: parseInt(hex.slice(i, i + 2), 16) / 255 in the TypeScript.
+/// One channel as a fraction of 255, from its two hex digits.
 fn channel(units: &[u16], start: usize) -> f64 {
     let end = start.saturating_add(2).min(units.len());
     // An empty or reversed range (start past the end) reads as an empty pair, which parses to NaN.
@@ -137,7 +135,7 @@ mod tests {
 
     #[test]
     fn a_short_or_odd_color_gives_nan_parts_and_does_not_panic() {
-        // Fewer than seven characters, or non-ASCII, read as NaN parts, as the TypeScript printed them.
+        // Fewer than seven characters, or non-ASCII, read as NaN parts.
         assert_eq!(hsl_of(""), "NaN NaN% NaN%");
         assert_eq!(text_on(""), "0 0% 7%");
         assert_eq!(hsl_of("#é"), "NaN NaN% NaN%");

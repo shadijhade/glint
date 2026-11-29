@@ -1,5 +1,3 @@
-//! Ported from src/lib/usage.ts.
-//!
 //! The disk usage map: a folder's biggest files and folders a few levels down, as the index service, pdu or
 //! an archive's own list of entries drew it. This module makes the map of the items `disk_usage` measured, lays
 //! it out as a squarified treemap, finds what is under a point, works out what grew, and prunes or narrows a map.
@@ -212,15 +210,14 @@ pub fn grew_by(map: &UsageMap, i: usize) -> f64 {
     }
 }
 
-/// Where most of the growth went: the deepest folders that grew by at least 5% of what the folder
-/// mapped grew and that no folder in them holds 70% of. Biggest first, at most `max` (the TypeScript's
-/// default was 3).
+/// Where most of the growth went: the deepest folders that grew by at least 5% of what the folder mapped grew and that
+/// no folder in them holds 70% of. Biggest first, at most `max`.
 pub fn growth_leaders(map: &UsageMap, max: usize) -> Vec<usize> {
     let total = grew_by(map, 0);
     if map.growth.is_none() || total <= 0.0 {
         return Vec::new();
     }
-    // A set that keeps the order things went in, as a JS Set does.
+    // A set that keeps the order things went in.
     let mut leaders: Vec<usize> = Vec::new();
     for i in 1..map.count {
         let grew = grew_by(map, i);
@@ -302,7 +299,7 @@ pub struct UsageLayout {
     pub rest_y: Vec<f32>,
     pub rest_w: Vec<f32>,
     pub rest_h: Vec<f32>,
-    /// Frame depth: 0 for the folder mapped (wraps at 256, as the TypeScript's `Uint8Array` did).
+    /// Frame depth: 0 for the folder mapped (wraps at 256).
     pub depth: Vec<u8>,
     /// Nodes in drawing order, every frame before what's inside it.
     pub order: Vec<u32>,

@@ -1,12 +1,10 @@
-//! Contacts, calendars and design files (SmallPreviews.tsx).
+//! Contacts, calendars and design files.
 //!
-//! | TypeScript                                   | Here                                                               |
-//! |----------------------------------------------|--------------------------------------------------------------------|
-//! | `SmallPreview` (by `SmallKind`)              | [`SmallPreview`], one view for every kind; [`small_kind`] says which |
-//! | `lines`, `property`, `readContacts`          | [`read_contacts`] (pure; tested)                                   |
-//! | `icsDate`, `readEvents`                      | [`read_events`], [`When`] (pure; tested)                           |
-//! | `Contacts`, `Calendar`                       | cards in a virtualized `list`                                      |
-//! | `DesignPicture` (zip.js)                     | the archive layer (`sources.extract`) reads the picture out of the file; drawn with `img` |
+//! - [`SmallPreview`], one view for every kind; [`small_kind`] says which.
+//! - [`read_contacts`] reads a vCard's contacts (pure; tested).
+//! - [`read_events`], [`When`]: an iCalendar file's events (pure; tested).
+//! - Contacts and calendars are cards in a virtualized `list`.
+//! - A design file's picture is read out of the file by the archive layer (`sources.extract`) and drawn with `img`.
 //!
 //! Email (`.eml`) and Outlook (`.msg`) messages had a viewer here until 0.14 (a MIME reader, HTML mail laid out as
 //! a page, a compound-file reader for `.msg`); they are text or Windows' previewer's business now.
@@ -18,10 +16,10 @@
 //! - `frame.rs`'s `build`: `Body::Small(kind) => cx.new(|cx| SmallPreview::new(entry.clone(), kind, window, cx)).into()`.
 //!   The view needs no other event.
 //!
-//! # Not ported
+//! # Details
 //!
-//! - Dates in an event are written with Windows' long date (`format_full_date`), which has seconds
-//!   where the TypeScript's `timeStyle: "short"` had none; a date alone is written short.
+//! - Dates in an event are written with Windows' long date (`format_full_date`), which has seconds;
+//!   a date alone is written short.
 
 use super::sources::sources;
 use super::states::centered;
@@ -50,7 +48,7 @@ pub const DESIGN_PICTURES: [&str; 5] = [
     "preview.png",
 ];
 
-/// Which small preview a file gets, if any (`smallKind(entry.ext)`).
+/// Which small preview a file gets, if any.
 #[cfg(test)]
 pub fn small_kind(entry: &FileEntry) -> Option<SmallKind> {
     if entry.dir {
@@ -168,7 +166,7 @@ pub enum Label {
 }
 
 impl Label {
-    /// The label as the TypeScript wrote it: "Phone (work)".
+    /// The label as shown: "Phone (work)".
     pub fn text(self) -> SharedString {
         match self {
             Label::Phone(Kind::Plain) => t!("Phone"),
@@ -209,7 +207,7 @@ fn join_parts(value: &str) -> String {
         .join(", ")
 }
 
-/// The contacts of a vCard file (`readContacts`).
+/// The contacts of a vCard file.
 pub fn read_contacts(source: &str) -> Vec<Card> {
     let mut cards = Vec::new();
     let mut card: Option<Card> = None;
@@ -261,7 +259,7 @@ pub fn read_contacts(source: &str) -> Vec<Card> {
     cards
 }
 
-/// A date or a moment of an event, as the file wrote it (`icsDate`).
+/// A date or a moment of an event, as the file wrote it.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub enum When {
     #[default]
@@ -438,7 +436,7 @@ fn without_mailto(value: &str) -> String {
     }
 }
 
-/// The events of an iCalendar file (`readEvents`).
+/// The events of an iCalendar file.
 pub fn read_events(source: &str) -> Vec<Event> {
     let mut events = Vec::new();
     let mut event: Option<Event> = None;
@@ -639,8 +637,8 @@ impl SmallPreview {
         let extract = sources(cx).extract.clone();
         self.task = Some(cx.spawn_in(window, async move |this, cx| {
             let result: Result<Loaded, Problem> = if kind == SmallKind::Design {
-                // The archive layer reads the picture out of the file (a Krita, OpenRaster, Procreate or
-                // Sketch file is a zip), as zip.js did.
+                // The archive layer reads the picture out of the file (a Krita, OpenRaster, Procreate or Sketch file is
+                // a zip).
                 let mut found = None;
                 for name in DESIGN_PICTURES {
                     if let Ok(path) = extract(&format!("{}\\{name}", entry.path)).await

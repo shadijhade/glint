@@ -1,28 +1,20 @@
 //! Markdown rendered with the kit's TextView.
-//! Ported from MarkdownView.tsx and `MarkdownPreview` in FilePreview.tsx.
 //!
-//! What the TypeScript had, and where it is here:
+//! - The kit's `TextView` parses CommonMark and GitHub's extensions itself (no HTML is made, so nothing can run).
+//! - [`image_source`]: pictures beside the file, on its drive, or written in it; the web's are not fetched.
+//! - [`link_action`], run by the TextView's link handler: what a click on a link does.
+//! - [`headings`] and `reveal_range`: links within the file scroll to their heading.
+//! - Code blocks are highlighted by the TextView itself (syntect), by the fence's language.
+//! - A binary file gets a [`HexPreview`] in its place.
 //!
-//! | TypeScript                                       | Here                                                          |
-//! |--------------------------------------------------|---------------------------------------------------------------|
-//! | `markdownHtml` (comrak) and the allow-list build | the kit's `TextView` parses CommonMark and GitHub's extensions itself (no HTML is made, so nothing can run) |
-//! | `Picture` (beside it, same drive, data:)         | [`image_source`]: pictures beside the file, on its drive, or written in it; the web's are not fetched |
-//! | `safeHref`, the `follow` of a link               | [`link_action`], run by the TextView's link handler            |
-//! | links within the file scroll to their heading    | [`headings`] and `reveal_range`                                |
-//! | code blocks highlighted                          | the TextView's own (syntect), by the fence's language          |
-//! | `MermaidView` (```mermaid)                       | none since 0.12: the block shows as code                       |
-//! | `SHOWS_START`, "This file is empty."             | the same notes                                                 |
-//! | a binary file                                    | a [`HexPreview`] in its place                                  |
-//!
-//! Not ported:
+//! Not drawn:
 //! - Diagrams and math are not drawn: a ```mermaid, ```dot or ```math block shows as code, and `$…$` and `$$…$$` as
 //!   the text they are (Mermaid went with merman in 0.12, Graphviz and RaTeX in 0.14).
-//! - Raw HTML in the Markdown (the TypeScript kept an allow-list of GitHub's tags): the TextView's Markdown
-//!   parser shows what it understands. NOTE(port): READMEs that lean on `<div align="center">` and `<img>`
-//!   will look plainer; the TextView's HTML mode (`TextView::html`) is the way to bring those back.
-//! - Pictures inside an archive (the TypeScript extracted them to a temp copy as they showed).
-//! - The repository root as the base of links that start with `/` (the TypeScript asked the Git view): the
-//!   drive's root is used.
+//! - Raw HTML in the Markdown: the TextView's Markdown parser shows what it understands. READMEs that lean on `<div
+//!   align="center">` and `<img>` look plainer; the TextView's HTML mode (`TextView::html`) is the way to bring those
+//!   back.
+//! - Pictures inside an archive.
+//! - The repository root as the base of links that start with `/`: the drive's root is used.
 
 use super::hex::HexPreview;
 use super::text::{TextSource, big_icon, core_text_source, name_of, note_centered, redraw_after_delay, waiting};
@@ -208,8 +200,8 @@ fn percent_decode(text: &str) -> String {
     String::from_utf8(out).unwrap_or_else(|_| text.to_string())
 }
 
-/// What a click on `href` does (`follow` in MarkdownView.tsx): links within the file scroll to their heading,
-/// the web's and mail's open outside, and paths open here, relative to the file's folder (or the root, for `/`).
+/// What a click on `href` does: links within the file scroll to their heading, the web's and mail's open outside, and
+/// paths open here, relative to the file's folder (or the root, for `/`).
 pub fn link_action(href: &str, folder: &str, root: &str, headings: &[Heading]) -> LinkAction {
     let Some(href) = safe_href(href) else {
         return LinkAction::None;
@@ -307,9 +299,9 @@ fn blank() -> Arc<Image> {
         .clone()
 }
 
-/// What a picture address in the document shows (`Picture` in MarkdownView.tsx): a file beside the Markdown or
-/// elsewhere on its drive or share (one on another could be a server Windows would sign in to, telling it who
-/// you are), or one written in the document (`data:`). Pictures from the web aren't fetched for a preview.
+/// What a picture address in the document shows: a file beside the Markdown or elsewhere on its drive or share (one on
+/// another could be a server Windows would sign in to, telling it who you are), or one written in the document
+/// (`data:`). Pictures from the web aren't fetched for a preview.
 pub fn picture_source(
     src: &str,
     folder: &str,

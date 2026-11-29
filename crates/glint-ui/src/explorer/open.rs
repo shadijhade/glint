@@ -1,6 +1,4 @@
-//! Opening things: files, entries, typed locations, and Get access. Ported from explorer.ts: `openFile`,
-//! `openEntry`, `goTo`, `getAccess`, and the notices `closedNotice`, `recycledNotice` and `readOnlyNotice`
-//! (which raise a [`Notice`] for a view to show instead of calling a toast).
+//! Opening things: files, entries, typed locations, and Get access. The notices raise a [`Notice`] for a view to show.
 //!
 //! What opening a file does is Windows' business: [`Source::open_item`](super::source::Source::open_item)
 //! runs the shell's default action (the file's app, Windows' app picker, a shortcut's target). A shortcut to
@@ -17,8 +15,7 @@ use gpui_kit::{Context, Task};
 
 use super::source::Access;
 
-/// Whether `entry` is a disc or virtual-disk image Windows can mount as a drive (.iso, .img, .vhd, .vhdx)
-/// (`isDiskImage`).
+/// Whether `entry` is a disc or virtual-disk image Windows can mount as a drive (.iso, .img, .vhd, .vhdx).
 pub fn is_disk_image(entry: &FileEntry) -> bool {
     !entry.dir
         && !is_archived(entry)
@@ -28,8 +25,8 @@ pub fn is_disk_image(entry: &FileEntry) -> bool {
 }
 
 impl Explorer {
-    /// Says Windows keeps a folder closed when something would open or change what's in it (`closedNotice`),
-    /// with Get access where it can help.
+    /// Says Windows keeps a folder closed when something would open or change what's in it, with Get access where it
+    /// can help.
     pub fn closed_notice(&mut self, tab: Option<TabId>, cx: &mut Context<Self>) {
         let id = tab.unwrap_or_else(|| self.active_tab_id());
         let Some(t) = self.tabs.get(&id) else {
@@ -45,19 +42,19 @@ impl Explorer {
     }
 
     /// Says what's in the Recycle Bin is restored, or deleted for good, when something would open, copy or
-    /// change it there (`recycledNotice`).
+    /// change it there.
     pub fn recycled_notice(&mut self, cx: &mut Context<Self>) {
         cx.emit(ExplorerEvent::Notice(Notice::InRecycleBin));
     }
 
-    /// Archives and remotes open read-only: says so when something would change one (`readOnlyNotice`).
+    /// Archives and remotes open read-only: says so when something would change one.
     pub fn read_only_notice(&mut self, tab: Option<TabId>, cx: &mut Context<Self>) {
         let remote = self.remote_of(tab);
         cx.emit(ExplorerEvent::Notice(Notice::ReadOnly { remote }));
     }
 
     /// Opens a file with its app, as a double-click in File Explorer does; a shortcut to a folder opens the
-    /// folder in `tab` (the active one by default) (`openFile`). Resolves whether it opened.
+    /// folder in `tab` (the active one by default). Resolves whether it opened.
     #[must_use = "dropping the task cancels opening; `.detach()` it to let it run"]
     pub fn open_file(&mut self, path: &str, tab: Option<TabId>, cx: &mut Context<Self>) -> Task<bool> {
         let id = tab.unwrap_or_else(|| self.active_tab_id());
@@ -84,9 +81,9 @@ impl Explorer {
         })
     }
 
-    /// Enter or double-click on a row (`openEntry`). A folder or an archive opens as a folder; a file opens
-    /// with its app. The Recycle Bin's items are looked at, not opened; items listed from the index in a
-    /// closed folder can't be opened. Resolves whether something opened.
+    /// Enter or double-click on a row. A folder or an archive opens as a folder; a file opens with its app. The Recycle
+    /// Bin's items are looked at, not opened; items listed from the index in a closed folder can't be opened. Resolves
+    /// whether something opened.
     ///
     /// A previous version of a file, a disk image and a file inside an archive are [`Handoff`]s: the parts
     /// that own those (previous versions, mounting, archive extraction) act on the event.
@@ -128,8 +125,8 @@ impl Explorer {
         self.open_file(&entry.path, None, cx)
     }
 
-    /// Opens what someone typed: "This PC", "Recycle Bin", a folder, or a file (its folder, with it selected)
-    /// (`goTo`). The task resolves whether a folder opened.
+    /// Opens what someone typed: "This PC", "Recycle Bin", a folder, or a file (its folder, with it selected). The task
+    /// resolves whether a folder opened.
     #[must_use = "dropping the task cancels the navigation; `.detach()` it to let it run"]
     pub fn go_to(&mut self, text: &str, cx: &mut Context<Self>) -> Task<bool> {
         let value = text.trim();
@@ -174,7 +171,7 @@ impl Explorer {
 
     /// Get access, as File Explorer's Continue button does: this account may open the tab's folder, and
     /// everything in it, from then on. Windows asks for administrator approval, unless the folder is the
-    /// account's own to change (`getAccess`). The folder opens if it worked; otherwise the tab says why not.
+    /// account's own to change. The folder opens if it worked; otherwise the tab says why not.
     #[must_use = "dropping the task cancels the request; `.detach()` it to let it run"]
     pub fn get_access(&mut self, tab: Option<TabId>, cx: &mut Context<Self>) -> Task<()> {
         let id = tab.unwrap_or_else(|| self.active_tab_id());

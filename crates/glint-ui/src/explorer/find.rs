@@ -1,7 +1,4 @@
 //! Searching by name: Enter in the search box, searching as you type, Stop, leaving the results, saved searches.
-//! Ported from the "Search" part of src/lib/explorer.ts (`runSavedSearch`, `findScope`, `searchedDrives`,
-//! `findsAsTyped`, `runFind`, `offerIndex`, `stopFind`, `leaveFind`, `clearFind`, `indexed`) and from what they
-//! called in src/lib/fs.ts (`findFiles`, `cancelFind`).
 //!
 //! # How a search runs
 //!
@@ -17,9 +14,9 @@
 //! quarter waits for the next one (the end always shows everything). Each result carries a number: a stream's
 //! answer for a search that was replaced or left is dropped.
 //!
-//! A search ends when a newer one starts in the tab, the tab goes to another folder, the tab is closed, New
-//! folder or New file puts something in the folder, [`Explorer::stop_find`], [`Explorer::leave_find`] or
-//! [`Explorer::clear_find`]. Each of those but the first tells the source to cancel the lane, as `cancelFind` did.
+//! A search ends when a newer one starts in the tab, the tab goes to another folder, the tab is closed, New folder or
+//! New file puts something in the folder, [`Explorer::stop_find`], [`Explorer::leave_find`] or
+//! [`Explorer::clear_find`]. Each of those but the first tells the source to cancel the lane.
 //!
 //! # The flat view
 //!
@@ -31,8 +28,8 @@
 //! # History
 //!
 //! A search is a place in the tab's Back and Forward history (`history.rs`): begun in a folder, it comes after the
-//! folder; leaving it for the folder is a step back, and Forward brings it back. The TypeScript kept no history
-//! of name searches. The recent searches the empty box offers (`addToHistory`) are saved by the address bar.
+//! folder; leaving it for the folder is a step back, and Forward brings it back. The recent searches the empty box
+//! offers are saved by the address bar.
 
 use super::find_types::*;
 use super::model::{Explorer, Prefs};
@@ -54,7 +51,7 @@ const INDEX_FRESH: Duration = Duration::from_secs(30);
 /// The explorer's searching state.
 #[derive(Default)]
 pub(super) struct Searching {
-    /// The numbers searches get (`findSeq`).
+    /// The numbers searches get.
     seq: u64,
     /// The task reading each tab's search stream; dropping it stops reading.
     jobs: HashMap<TabId, Task<()>>,
@@ -109,8 +106,7 @@ fn starts_with_drive(text: &str) -> bool {
     )
 }
 
-/// Where a search from the folder `path` looks: there, unless an absolute drive path typed outside it names another
-/// (`findScope`).
+/// Where a search from the folder `path` looks: there, unless an absolute drive path typed outside it names another.
 pub(super) fn find_scope(query: &str, path: &str) -> String {
     if path == THIS_PC {
         return path.to_string();
@@ -169,7 +165,7 @@ impl Explorer {
         })
     }
 
-    /// The drives a search from This PC looks through (`searchedDrives`).
+    /// The drives a search from This PC looks through.
     fn searched_drives(&self) -> impl Iterator<Item = &Drive> {
         self.drives
             .iter()
@@ -184,9 +180,9 @@ impl Explorer {
     // ---- Searching as you type -------------------------------------------------------------------------
 
     /// Whether a search for `query` from `path` is the index's alone, answered in milliseconds, so it can run as it's
-    /// typed (`findsAsTyped`). fd's walks, .gitignore rules and what photos, videos and songs say (read from each
-    /// file) wait for Enter, while typing filters what's shown; so do filters and paths while the service is older
-    /// than the app, as fd answers them until it's updated. Until where instant search stands is known (see
+    /// typed. fd's walks, .gitignore rules and what photos, videos and songs say (read from each file) wait for Enter,
+    /// while typing filters what's shown; so do filters and paths while the service is older than the app, as fd
+    /// answers them until it's updated. Until where instant search stands is known (see
     /// [`Explorer::refresh_search_index`]) nothing is the index's alone.
     pub fn finds_as_typed(&self, query: &str, path: &str, cx: &App) -> bool {
         if Prefs::one(cx, |s| s.find_respect_ignore) || glint_model::entries::has_prop_filter(query) {
@@ -204,9 +200,8 @@ impl Explorer {
         }
     }
 
-    /// The search box paused on `query`: searches the open folder's subfolders if [`Explorer::finds_as_typed`] says
-    /// the index answers at once (the address bar's `FindAsTyped`). Where instant search stands is read first when
-    /// it isn't known, or was last read long ago.
+    /// The search box paused on `query`: searches the open folder's subfolders if [`Explorer::finds_as_typed`] says the
+    /// index answers at once. Where instant search stands is read first when it isn't known, or was last read long ago.
     #[must_use = "dropping the task stops waiting for the search; `.detach()` it to let it run"]
     pub fn find_as_typed(&mut self, query: &str, cx: &mut Context<Self>) -> Task<()> {
         let tab = self.active_tab_id();
@@ -245,9 +240,9 @@ impl Explorer {
 
     // ---- Running a search ---------------------------------------------------------------------------------
 
-    /// Searches the open folder and its subfolders (or every drive, from This PC) by name or path: the index, else
-    /// fd (`runFind`). An empty query leaves the results for the folder ([`Explorer::clear_find`]). The tab shows
-    /// the results as they come; the task resolves when the search ends (or is replaced or left).
+    /// Searches the open folder and its subfolders (or every drive, from This PC) by name or path: the index, else fd.
+    /// An empty query leaves the results for the folder ([`Explorer::clear_find`]). The tab shows the results as they
+    /// come; the task resolves when the search ends (or is replaced or left).
     ///
     /// `wider` searches more widely than Settings say, once: elsewhere, without the limit, or skipping nothing.
     #[must_use = "dropping the task stops waiting for the search, not the search; `.detach()` it to let it run"]
@@ -441,8 +436,7 @@ impl Explorer {
         })
     }
 
-    /// F5 with results showing: the same search again, where it was run (`refresh`'s `runFind(find.query, { scope })`).
-    /// Nothing if the active tab shows no search.
+    /// F5 with results showing: the same search again, where it was run. Nothing if the active tab shows no search.
     #[must_use = "dropping the task stops waiting for the search, not the search; `.detach()` it to let it run"]
     pub fn rerun_find(&mut self, cx: &mut Context<Self>) -> Task<()> {
         let Some(find) = self.active_tab().and_then(|t| t.find.as_ref()) else {
@@ -501,8 +495,8 @@ impl Explorer {
         self.run_find_with(tab, "", Wider::flat_in(path), true, cx)
     }
 
-    /// A saved search from the sidebar: its folder opens in this tab, with its query in the box, searched
-    /// (`runSavedSearch`). Does nothing more when the folder can't be opened.
+    /// A saved search from the sidebar: its folder opens in this tab, with its query in the box, searched. Does nothing
+    /// more when the folder can't be opened.
     #[must_use = "dropping the task stops waiting for the search; `.detach()` it to let it run"]
     pub fn run_saved_search(&mut self, saved: SavedSearch, cx: &mut Context<Self>) -> Task<()> {
         let tab = self.active_tab_id();
@@ -526,7 +520,7 @@ impl Explorer {
 
     // ---- What the stream says ----------------------------------------------------------------------------
 
-    /// A search could not start or failed outright (`catch` in `runFind`): its error shows, with nothing found.
+    /// A search could not start or failed outright: its error shows, with nothing found.
     fn find_failed(&mut self, tab: TabId, id: u64, message: String, cx: &mut Context<Self>) {
         let ours = self
             .tabs
@@ -652,8 +646,8 @@ impl Explorer {
         ended
     }
 
-    /// After a slow search without the index: what it would have been with it, once (`offerIndex`). Raised only when
-    /// instant search can be turned on (not installed, or stopped).
+    /// After a slow search without the index: what it would have been with it, once. Raised only when instant search
+    /// can be turned on (not installed, or stopped).
     fn offer_instant_search(&mut self, cx: &mut Context<Self>) {
         if self.searching.offered {
             return;
@@ -684,9 +678,8 @@ impl Explorer {
         }
     }
 
-    /// Stop (`stopFind`): the active tab's running search ends, keeping what it found. The stream still brings its
-    /// last words, which mark the run as no longer running. (What runs inside the files is stopped with
-    /// [`Explorer::stop_inside`].)
+    /// Stop: the active tab's running search ends, keeping what it found. The stream still brings its last words, which
+    /// mark the run as no longer running. (What runs inside the files is stopped with [`Explorer::stop_inside`].)
     pub fn stop_find(&mut self) {
         let tab = self.active_tab_id();
         if self
@@ -700,7 +693,7 @@ impl Explorer {
     }
 
     /// Leaves the results (stopping a search that runs) while keeping whatever text is in the filter box, and
-    /// shows the folder again (`leaveFind`). The tab is the active one's by default.
+    /// shows the folder again. The tab is the active one's by default.
     pub fn leave_find(&mut self, tab: Option<TabId>, cx: &mut Context<Self>) {
         let id = tab.unwrap_or_else(|| self.active_tab_id());
         let Some(running) = self.tabs.get(&id).and_then(|t| t.find.as_ref()).map(|f| f.running) else {
@@ -719,7 +712,7 @@ impl Explorer {
         self.reload(Some(id), cx).detach();
     }
 
-    /// Leaves the results (and the filter) for the folder itself (`clearFind`), in the active tab.
+    /// Leaves the results (and the filter) for the folder itself, in the active tab.
     pub fn clear_find(&mut self, cx: &mut Context<Self>) {
         let tab = self.active_tab_id();
         self.clear_find_in(tab, cx);
@@ -809,7 +802,6 @@ mod tests {
 
     #[test]
     fn a_search_looks_where_the_tab_is_unless_a_drive_path_typed_names_another_place() {
-        // The TypeScript's findScope.
         assert_eq!(find_scope("report", "C:\\Users"), "C:\\Users");
         assert_eq!(find_scope("report", THIS_PC), THIS_PC);
         assert_eq!(
