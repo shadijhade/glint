@@ -20,7 +20,7 @@
 //! window asks the main instance to open Settings with a [`Request`] whose `settings` is set
 //! ([`ask_main_for_settings`]); the main instance answers with [`LaunchEvent::Settings`].
 //!
-//! The coordinator calls [`begin`] first in `main`/`run()` (before GPUI), gives
+//! Start-up calls [`begin`] first in `run()` (before GPUI), gives
 //! [`Startup::Run`]'s request to the workspace (its `open` targets are the first tabs), calls
 //! [`set_main_window`] once the main window exists and [`init`] with the app.
 

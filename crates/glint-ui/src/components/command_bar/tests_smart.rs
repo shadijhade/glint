@@ -1,4 +1,4 @@
-//! Tests of the island's next step and Paste's words. Card F1 of docs/gpui/aware writes these.
+//! Tests of the island's next step and Paste's words.
 //!
 //! The words are plain functions, tested on their own. The window tests open the bar beside a menu host (so the
 //! host answers for the next step) and an Aware entity whose clipboard is a fake the test holds.

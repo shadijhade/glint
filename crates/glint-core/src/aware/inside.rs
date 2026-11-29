@@ -1,6 +1,6 @@
 //! What is in a folder, all the way down.
 //!
-//! Card B2 of docs/gpui/aware: the number of files, the folders and the bytes below a folder, and how much of it
+//! The number of files, the folders and the bytes below a folder, and how much of it
 //! is "junk" (what a build leaves, that can be made again). The instant search index answers at once when it
 //! covers the folder; otherwise a walk on every core of the lane counts it, reporting as it grows.
 
@@ -35,7 +35,7 @@ const REPORT_EVERY: Duration = Duration::from_millis(150);
 /// A walk that has run this long gives up as if stopped: a folder this big is not "free" to count.
 const LONGEST: Duration = Duration::from_secs(3);
 
-/// A service from before counts files by a search; more than this and the count isn't said (R1: not guessed).
+/// A service from before counts files by a search; more than this and the count isn't said (it is never guessed).
 const MOST_FILES_FROM_INDEX: usize = 20_000;
 
 /// What is in the folder at `path`, all the way down. From the instant search index when it covers the folder

@@ -21,7 +21,7 @@
 //!   List and the thumbnail buttons do nothing in one, and [`place_secondary`] puts the window where its command
 //!   line says (or centres it) instead of where the main window was.
 //!
-//! **What the coordinator calls** (all on the UI thread unless said):
+//! **What start-up and the workspace call** (all on the UI thread unless said):
 //!
 //! | When | Call |
 //! |---|---|

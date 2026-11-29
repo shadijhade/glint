@@ -27,7 +27,7 @@ pub enum SmallKind {
 /// NOTE(port): the TS looked the extension up in a plain object, so names that object inherits from
 /// `Object.prototype` (`constructor`, `toString`, `__proto__`...) came back as a function, not `undefined`,
 /// and FilePreview would have tried to show that as a kind. Rust returns `None` for them, which is what the
-/// code meant. The coordinator may want to know that such a file name used to take the small-preview path.
+/// code meant.
 pub fn small_kind_of(ext: &str) -> Option<SmallKind> {
     match ext {
         "vcf" | "vcard" => Some(SmallKind::Contact),

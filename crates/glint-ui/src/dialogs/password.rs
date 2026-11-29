@@ -10,7 +10,7 @@
 //! | `useUnlocks().count`                        | [`Unlocks::count`] of [`unlocks`], and its [`Unlocked`] event  |
 //! | `archiveUnlock(path, password)`             | [`Backend::unlock`] (glint-core `archive_unlock`)              |
 //!
-//! **How the coordinator wires it.**
+//! **How it is wired.**
 //! - `Notice::ArchivePassword { path, tab, select, .. }` (the explorer asks for an archive's password): call
 //!   `dialogs::password::ask_for_notice(window, cx, path, tab, select)`. When the password opens the archive,
 //!   it navigates to `path` again in `tab`, selecting `select`, as `askArchivePassword(path, retry)` did.

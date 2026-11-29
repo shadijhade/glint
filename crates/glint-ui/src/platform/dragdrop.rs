@@ -1,7 +1,7 @@
 //! Glint's own drop target and drag-out on GPUI windows.
 //!
-//! Ported from src-tauri/src/dragdrop.rs (the IDropTarget) and glint-core's shell drag-out, using what
-//! docs/gpui/reference/spike-phase0.rs verified: `RevokeDragDrop` on the GPUI window, then `RegisterDragDrop`
+//! Ported from src-tauri/src/dragdrop.rs (the IDropTarget) and glint-core's shell drag-out. It takes the
+//! place of GPUI's own target: `RevokeDragDrop` on the GPUI window, then `RegisterDragDrop`
 //! with ours. GPUI's own target only hands over paths and always copies; Glint's decides the effect itself
 //! (copy by default, Shift moves, Alt or Ctrl+Shift makes a shortcut, the Recycle Bin always moves), shows
 //! the words on the dragged picture ("Move to Documents") as File Explorer does, and tells the UI.

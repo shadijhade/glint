@@ -1,7 +1,6 @@
-//! What the dock's end notices about the folder shown: it is changing now, or its drive is nearly full
-//! (docs/gpui/aware/PLAN.md, F11).
+//! What the dock's end notices about the folder shown: it is changing now, or its drive is nearly full.
 //!
-//! Only what is known is said (R1): no pulse, no "Changing now"; no drive found for the folder, no word about
+//! Only what is known is said: no pulse, no "Changing now"; no drive found for the folder, no word about
 //! space. The same numbers as the suggestion "C: is nearly full" (`suggestions.rs`) decide what is nearly full.
 
 use crate::explorer::{Drive, DriveKind};

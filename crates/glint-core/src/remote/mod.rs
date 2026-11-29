@@ -930,7 +930,7 @@ mod tests {
         let share = Connection {
             id: "test-refused-share".into(),
             kind: smb::KIND.into(),
-            endpoint: r"\\127.0.0.1\D$\glint-look".into(),
+            endpoint: r"\\127.0.0.1\D$\share".into(),
             user: "glint-test-nobody".into(),
             via_rclone: true,
             ..Default::default()

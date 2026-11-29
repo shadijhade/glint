@@ -335,8 +335,7 @@ fn local_day(ms: i64) -> i64 {
 /// Whether the service reads the marks a record doesn't show (`far.rs`). On: the read opens each item by its file
 /// reference on the drive (`OpenFileById`), never by a path. This service runs as LocalSystem, and an account that
 /// can write a folder could swap part of a path for a link while the service looks, and so send it to open
-/// somewhere else, another computer included; a reference walks no path, and a link is not followed
-/// (docs/gpui/marks/PLAN.md, section 9, card C4).
+/// somewhere else, another computer included; a reference walks no path, and a link is not followed.
 const FAR_READS: bool = true;
 
 /// Counts from several drives as one: names alike in any case are one, shown as first met; most used first, then
@@ -1097,7 +1096,7 @@ impl Engine {
     }
 
     /// Every label and tag on the ready drives with how many items have it, most used first, and how many items
-    /// have a comment (docs/gpui/marks).
+    /// have a comment.
     pub fn marks(&self) -> crate::proto::MarkCounts {
         let _req = self.begin_request();
         let slots = self.ready_slots();

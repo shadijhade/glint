@@ -11,8 +11,8 @@ appearing on the real disk.
 ## Running it
 
 ```powershell
-# 1. build the debug app (the same command as everywhere in this worktree)
-$env:CARGO_TARGET_DIR = "C:/Repos/VisualStudioRepos/shadui-ripgrep/.claude/worktrees/gpui-migration/target/ui"
+# 1. build the debug app: it goes to target\ui\debug, where the runner looks. A build folder elsewhere
+#    (say $env:CARGO_TARGET_DIR = "D:/build/glint") needs -Exe below.
 cargo build -p glint
 
 # 2. run every check (about 100 s). From any shell; the runner re-starts itself under Windows PowerShell 5.1, STA.
@@ -171,7 +171,7 @@ tests/e2e/
   until `Start-App` opened the handle at once (`$p.Handle`).
 - `quit` failed for hours on 2026-11-14 and again on 2026-11-15, and passed in between: closing the window hid it in
   the tray. The app had started on the user's own settings ("keep running in the tray" on). Runs then moved the
-  user's files aside and put them back, and they ran from Claude Desktop, a packaged app: Windows keeps what a
+  user's files aside and put them back, and they were started from a packaged (MSIX) app: Windows keeps what a
   packaged app's processes write to AppData in a private layer over the real folder, so deleting the run's copy of
   `state.json` uncovered the real one behind it. Whether it did depended on what that layer held from earlier runs.
   The run has had a profile of its own in the scratch folder since.

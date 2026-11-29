@@ -1,5 +1,4 @@
-//! What Glint knows about what the pointer rests on and what is selected, kept ready before it is asked for
-//! (docs/gpui/aware/PLAN.md).
+//! What Glint knows about what the pointer rests on and what is selected, kept ready before it is asked for.
 //!
 //! One [`Aware`] entity for the app: it keeps what the engine found out about files ([`Aware::probed`]), asks for
 //! what isn't known yet on the quiet lane ([`Aware::look_ahead`]) or at once ([`Aware::look_now`]), watches the
@@ -7,8 +6,8 @@
 //! to what the person did before ([`note_action`], [`suggest`], [`places_for`]). Views observe the entity and
 //! redraw when it changes; it draws nothing.
 //!
-//! Card D1 of docs/gpui/aware. Nothing here waits: every wait is a task, and what arrives from the engine is
-//! applied at most once a frame (R4).
+//! Nothing here waits: every wait is a task, and what arrives from the engine is
+//! applied at most once a frame.
 
 mod clip;
 mod model;
@@ -33,7 +32,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-/// The most entries one look asks about: a bigger selection costs the dock nothing (PLAN.md section 8).
+/// The most entries one look asks about: a bigger selection costs the dock nothing.
 pub const MOST_TO_LOOK_AT: usize = 200;
 /// How long the selection stays the same before it is looked at.
 const SELECTION_SETTLES: Duration = Duration::from_millis(150);
@@ -503,7 +502,7 @@ impl Aware {
     }
 
     /// Tells the views answers were kept: at once when the last notice is a frame old or more, otherwise at the
-    /// end of that frame, once for everything that came in meanwhile (R4).
+    /// end of that frame, once for everything that came in meanwhile.
     fn noticed(&mut self, cx: &mut Context<Self>) {
         if self.notice_owed.is_some() {
             return;

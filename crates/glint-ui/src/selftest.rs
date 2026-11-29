@@ -1,5 +1,5 @@
-//! Debug builds only: drives the real app through file operations without synthetic input, so the coordinator
-//! can check the real Windows paths (the clipboard, IFileOperation, undo) that headless tests fake.
+//! Debug builds only: drives the real app through file operations without synthetic input, to check
+//! the real Windows paths (the clipboard, IFileOperation, undo) that headless tests fake.
 //!
 //! `GLINT_SELFTEST=ops:<folder>` (a scratch folder holding `a.txt` and `b.txt`): Glint opens it, selects
 //! everything, copies and pastes it (through the window's Copy and Paste actions), renames `a.txt` to
@@ -8,9 +8,6 @@
 //!
 //! `GLINT_SELFTEST=show:<file>` opens the file's folder with it selected and the preview pane on, and stays
 //! open for a look (a capture). Release builds ignore the variable.
-//!
-//!
-//! The waves' own scripts went once the e2e harness (tests\e2e) checked what they did.
 
 use crate::explorer;
 use crate::kit::prelude::*;
@@ -110,7 +107,7 @@ pub(crate) fn start(cx: &mut App) {
     // the pane goes from one place to the next (`crate::stage`). Steps: `in:<n>` opens the n-th folder shown,
     // `select:<n>` selects the n-th item, `up`, `back`, `forward`, `thispc`, `grid`, `list`, `bigger`, `smaller`,
     // `bump` (the zoom with nowhere to go), `palette` (Ctrl+K), `look` (Quick Look, and again to close it), `wait`,
-    // `quit`; the marks (docs/gpui/marks): `menu` (the item menu, as the menu key opens it), `tags` and `comment`
+    // `quit`; the marks: `menu` (the item menu, as the menu key opens it), `tags` and `comment`
     // (Alt+T, Alt+N), `filter:<text>`, `sort:<key>`, `group:<by>` (as settings name them: `label`, `tags`…); and
     // the pointer, made up (the real one is left
     // alone): `point:<x>;<y>` moves it there, `wheel:<lines>` turns the wheel with Ctrl held (3 is a notch toward
@@ -245,7 +242,7 @@ fn fly_step(step: &str, cx: &mut App) {
     }
     // The marks' dialogs and keys: `import:<file>`, `export` (of the folder shown), `settings:<section>`,
     // `key:<keystroke>` (made up, as the pointer is: `key:enter`, `key:escape`).
-    // Wave 5's: `rename:<pattern>` (Batch rename over the folder's files, with that pattern) and `rule-label` (a new
+    // Also: `rename:<pattern>` (Batch rename over the folder's files, with that pattern) and `rule-label` (a new
     // folder rule for the folder shown, its action Label).
     let head: (&str, &str) = step.split_once(':').unwrap_or((step, ""));
     if matches!(head.0, "import" | "export" | "settings" | "key" | "rename" | "rule-label") {

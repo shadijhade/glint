@@ -1,6 +1,6 @@
 # Right-to-left text in GPUI on Windows: display, caret, clicks and selection.
 # Against crates.io gpui-pre-windows 0.3.12, gpui-pre 0.3.12 (Zed d2a4fb6) and gpui-base 0.9.1.
-# See docs/gpui/migration-plan.md, "Appendix: the right-to-left fix".
+# docs/gpui/VENDOR.md lists it with the other changes to the vendored GPUI.
 --- a/gpui-pre-windows-0.3.12/src/direct_write.rs
 +++ b/gpui-pre-windows-0.3.12/src/direct_write.rs
 @@ -1290,7 +1290,7 @@

@@ -1,17 +1,18 @@
-# Glint: after 0.13
+# Glint: what changed since 0.13
 
-*0.13.0 came out on 2026-11-16 ([its release](https://github.com/shadijhade/glint/releases/tag/v0.13.0)),
+*Release notes, newest first: what changed for the people who use Glint, the numbers behind it, and what is still
+untried. 0.13.0 came out on 2026-11-16 ([its release](https://github.com/shadijhade/glint/releases/tag/v0.13.0)),
 0.13.1, a fix for its zoom, the same day ([its release](https://github.com/shadijhade/glint/releases/tag/v0.13.1)),
 and 0.13.2, updates that need nobody, that evening ([its release](https://github.com/shadijhade/glint/releases/tag/v0.13.2)).
-0.14.0 is the release of what's under **In 0.14.0** and of **Planned for 0.14** (audited 2026-11-18 from `5630c16`), done the same day, every item of it: each says where (its commit on master), and the M0 table has the numbers ([its release](https://github.com/shadijhade/glint/releases/tag/v0.14.0)).
-The plan for 0.12 that was here is in git history (`git show df1245a:NEXT_RELEASE.md`), the plans for 0.9 to 0.11
-before it (`git show 47c33fa:NEXT_RELEASE.md`), and 0.13's own plan, the menu and the dock that know the selection,
-is [docs/gpui/aware/PLAN.md](docs/gpui/aware/PLAN.md) with its task cards beside it.*
+0.14.0 is the release of what's under **In 0.14.0** (planned 2026-11-18 from `5630c16` and done the same day): each item names its commit on master, and the M0 table has the numbers ([its release](https://github.com/shadijhade/glint/releases/tag/v0.14.0)).
+The notes for 0.12 that were here are in git history (`git show df1245a:NEXT_RELEASE.md`), and those for 0.9 to 0.11
+before them (`git show 47c33fa:NEXT_RELEASE.md`). What 0.13 itself brought, the menu and the dock that know the
+selection, is described in [docs/architecture/ui.md](docs/architecture/ui.md#what-glint-knows-and-what-it-puts-forward-crateaware).*
 
 ## In 0.18.2: kept-alive index connections, folder counts at once, a lasting line cache, calmer accessibility (reviewed 2026-11-28; released 2026-11-28)
 
-An outside agent's batch (`9b3f10e`), read and checked before it went in; six of its changes had bugs that its own
-tests didn't reach, fixed in the same commit:
+One batch (`9b3f10e`), read and checked before it went in; six of its changes had bugs that its own tests didn't
+reach, fixed in the same commit:
 
 - **The index service keeps a connection** for further requests (30 s idle) and answers on a pool of up to 32 workers
   with overlapped I/O: a first request has 10 s, a write 30 s, and both wake at once on stop, so `Server::stop` no
@@ -38,18 +39,19 @@ tests didn't reach, fixed in the same commit:
   shadui-index 163 and glint-ui 2,915 tests; the e2e 22/22 on `9b3f10e` with the build numbered 0.18.2. Not tried: a
   real screen reader with the throttle.
 
-## In 0.18.2: speed, the outside list's third tier (checked against the code 2026-11-27; released 2026-11-28)
+## In 0.18.2: speed, a third round (checked against the code 2026-11-27; released 2026-11-28)
 
-Six groups of "medium" fixes, some thirty claims in all. Each was read against the code before anything changed, and
-where a fix could be measured cheaply it was measured first: three of the proposed fixes measured slower or as noise,
-and four premises were wrong. The numbers are from this PC and say "release" where the build was optimized.
+Six groups of candidate fixes from a review of the code, some thirty claims in all. Each was read against the code
+before anything changed, and where a fix could be measured cheaply it was measured first: three of the proposed fixes
+measured slower or as noise, and four premises were wrong. The numbers are from one PC and say "release" where the
+build was optimized.
 
 **Built:**
 - **Who has a file open (group 2).** The dock and the menu asked Restart Manager about every selected file in a
   session of its own. Windows looks through every open handle on the PC for each question, however many files it is
   about, so a selection is now asked about in one: nobody having any of them open, the usual answer, is one question
   (`aware::probe::locked_by`); only when somebody has is each asked alone, to say whose. 200 files: 1.6 s → 32 ms.
-  The list's own fix, asking each file with `NtQueryInformationFile`, measured *slower* than a session (31 ms a file
+  The fix first proposed, asking each file with `NtQueryInformationFile`, measured *slower* than a session (31 ms a file
   against 8 to 10) and was dropped; an exclusive open would get in other programs' way.
 - **The clipboard (2).** `open_clipboard` no longer sleeps on the UI thread (it tried three times, 5 ms apart): one
   try, and the waits between tries, already off the thread, start at 5 ms instead of 25. What reads the clipboard off
@@ -65,7 +67,7 @@ and four premises were wrong. The numbers are from this PC and say "release" whe
 - **PDF thumbnails (5), found on the way.** Windows' PDF renderer takes its size in the display's units, so on a
   display at 140% a thumbnail asked at 96 px was drawn at 134: twice the pixels to draw and keep (and
   `draws_a_pdfs_first_page` failed on such a display). The scale is learned from the first page drawn and that page
-  alone is drawn again. The list's own two fixes measured as noise: the thread and COM cost 0.1 ms and the decode
+  alone is drawn again. The two fixes first proposed measured as noise: the thread and COM cost 0.1 ms and the decode
   0.3 to 0.8 ms of a page that takes 4 to 23 ms to draw.
 - **Counts from instant search (4).** `SearchRequest::count_only` ("countOnly"): the service counts and sends no hit.
   The sidebar's saved searches ask that way: a count of 100,000 was 3.5 ms and 5.1 MB through the pipe, and is
@@ -142,8 +144,8 @@ window's frame scheduling, and nothing here was meant to change that.
 
 ## In 0.18.2: Windows shares that Glint signs in to ([#10](https://github.com/shadijhade/glint/issues/10)) (released 2026-11-28)
 
-Helius asked, after 0.18.1, for SMB in **Add a connection** without Windows' mapped drives. Researched first (pure-Rust
-`smb2` and `smb-rs`, libsmb2, writing our own); the user chose Windows' own SMB client, signed in without a drive letter:
+Asked for after 0.18.1: SMB in **Add a connection** without Windows' mapped drives. Of the ways looked at (pure-Rust
+`smb2` and `smb-rs`, libsmb2, a client of Glint's own), it is Windows' own SMB client, signed in without a drive letter:
 
 - **Windows share (SMB)** is a fifth kind in Add a connection (`RemoteKind::Smb`, saved as "smb"): an address
   (`\\server\share`, `smb://…` or `server/share`, kept as Glint's path), a name, a user name and a password (in
@@ -153,7 +155,7 @@ Helius asked, after 0.18.1, for SMB in **Add a connection** without Windows' map
   Explorer), once a session, before listing, the folder tree, file operations and the copy queue touch the share
   (`smb::ensure`); signed out when the connection goes or its user name or password changes; Test signs in with what's
   typed. ERROR_SESSION_CREDENTIAL_CONFLICT (another account already) counts as signed in.
-- Checked in a debug build on `\\localhost\D$\glint-look` as this account: Test, Add and open, `net use` showing the
+- Checked in a debug build on a share of the same PC (`\\localhost\D$\…`) as its own account: Test, Add and open, `net use` showing the
   deviceless connection, the menu, signing in again after a restart (a folder not read ahead at start), and Remove
   signing out. Not tried: a NAS with its own account and password. The kind picker's long hints now end in "…"
   instead of pushing a tile's icon off its edge.
@@ -161,8 +163,8 @@ Helius asked, after 0.18.1, for SMB in **Add a connection** without Windows' map
 
 ### Where Windows won't open a share
 
-The user asked for workarounds for the Windows route's limits, the best experience on any Windows version. Glint now
-carries on where Windows' SMB client stops, without changing Windows' settings (glint-core `remote/smb.rs`):
+Windows' own client has limits that differ from one Windows version to the next. Glint carries on where it stops,
+on any of them and without changing Windows' settings (glint-core `remote/smb.rs`):
 
 - **Why, said plainly** (`smb::Trouble`, carried to the tab as `FailureKind::Share` and `NoAccess::share`): Windows'
   answers for a share (logon failure, access denied, locked, disabled, expired, another account, guest blocked
@@ -186,7 +188,7 @@ carries on where Windows' SMB client stops, without changing Windows' settings (
   is read again as soon as it answers (`Explorer::watch_server`, every 4 s for 10 minutes).
 - New Win32 imports: `SendARP` (iphlpapi.dll), and `select` (ws2_32.dll, std's `TcpStream::connect_timeout` for the
   knock). Texts in Chinese, German and Arabic.
-- Checked in a debug build (scratch profile): a share connection with a wrong account (`\\localhost\D$\glint-look`)
+- Checked in a debug build (scratch profile): a share connection with a wrong account (a share of the same PC)
   showed "localhost didn't take the password", **Sign in again…** opened "Sign in to localhost" with the user name
   focused, and clearing it opened the share; a noted server that doesn't answer (192.0.2.10) showed its page about 3 s
   after Enter in the address bar (it hung over a minute before `resolve_path` knocked first), and at start for a
@@ -211,7 +213,7 @@ Both reported by Helius hours after 0.18.0 came out, both answered on their issu
   (`paths::is_network_path`: `\\server\…`, not WSL's or `\\?\`) sits with the drives, below the Recycle Bin, as a
   network drive; a share is called "share (\\server)" until it has a name. **Rename in sidebar…** on a pinned place's
   menu keeps a name in `AppState::pin_names` ("pinNames"), shown only in the rail: the tooltip keeps the path,
-  unpinning forgets the name, and the settings file carries it. Checked in a debug build on `\\localhost\D$\glint-look`
+  unpinning forgets the name, and the settings file carries it. Checked in a debug build on a share of the same PC
   (pin, rename, tooltip, one click, a second share, a restart, the Chinese menu). Not tried: a real NAS that asks for
   a password (Glint uses the connection Windows keeps; it has no sign-in box of its own).
 - **A photo's Place link** in Quick Look and the preview pane starts at the edge of its column (`c229150`).
@@ -226,8 +228,8 @@ microsoft/winget-pkgs#489316, and the Store's package was left for Partner Cente
 
 A contributor offered a Chinese translation (2026-11-25). The interface already went through `t!("English")` (the
 hook 0.13 kept when Arabic went), so the work was everything around it. [docs/translating.md](docs/translating.md)
-is the guide. The same day German and Arabic followed, translated here: `locales/de.po` and `locales/ar.po`,
-complete first drafts of all 3,851 texts.
+is the guide. The same day German and Arabic followed: `locales/de.po` and `locales/ar.po`, complete first drafts
+of all 3,851 texts.
 
 - **Arabic is right to left again:** `i18n::is_rtl()` is true for it, so the window mirrors itself with the
   start/end layout that 0.13 kept. Its counts take CLDR's six forms: "{n} files" is followed by entries of the
@@ -266,8 +268,8 @@ complete first drafts of all 3,851 texts.
   - In Arabic, the window's own minimize, maximize and close buttons stay at the top right.
   - Key names stay as the code writes them (Ctrl, not German's Strg).
   - Dates follow Windows' format, not the interface's language.
-  - Counts written straight into a sentence with `t!` (not `plural`) have one form in Arabic. The translators
-    worded those to read right for any number.
+  - Counts written straight into a sentence with `t!` (not `plural`) have one form in Arabic. Those are worded
+    to read right for any number.
   - action_run.rs fills an English noun into "Next to each {noun}…".
 
 ### Checks
@@ -287,10 +289,10 @@ German and Arabic, the same evening:
   and the columns run from the right.
 - The e2e wasn't run again: it pins English.
 
-## In 0.18.0: speed, from an outside list of 30 (checked against the code 2026-11-25; released 2026-11-25)
+## In 0.18.0: speed, from a list of 30 candidates (checked against the code 2026-11-25; released 2026-11-25)
 
-The user's Antigravity agent wrote a ranked list of 30 speed fixes. Each was read against the code before
-anything changed; several premises were wrong, so the numbers below are the list's own unless they say
+A ranked list of 30 candidate speed fixes from a review of the code. Each was read against the code before
+anything changed; several premises were wrong, so the numbers below are the list's own estimates unless they say
 "measured".
 
 **Built:**
@@ -347,9 +349,8 @@ release build, and the e2e wasn't run.
 ## In 0.17.0: a label, tags and a comment that stay with the file (released 2026-11-24)
 
 *[Issue #8](https://github.com/shadijhade/glint/issues/8), Label, Tags and Comment as in XYplorer, and XYplorer's own brought along.
-Built as the Marks wave, [its plan](docs/gpui/marks/PLAN.md) and task cards beside it: the plan and its contracts (`f107938`),
-waves 1 to 3 (`e26c229`), 4 (`ff4f387`), 5 (`6c537c6`) and 6 (`c6b9e6a`: the docs, the last fixes and the checks). The waves'
-reports name the commits of the branch they were built on (`00cf486`, `12a6e5e`, `c6a4c8b`), which master doesn't have.
+Built in six steps: the design and its contracts (`f107938`), steps 1 to 3 (`e26c229`), 4 (`ff4f387`), 5 (`6c537c6`)
+and 6 (`c6b9e6a`: the docs, the last fixes and the checks).
 [docs/marks.md](docs/marks.md) has the formats, PowerShell and what follows a file.
 Released 2026-11-24 from `84612e8` ([its release](https://github.com/shadijhade/glint/releases/tag/v0.17.0)) by `ship`,
 after two fixes the release build found: `parquet` 60.2.0 for a new advisory, RUSTSEC-2026-0595 (`a9610a1`), and the
@@ -406,7 +407,7 @@ is microsoft/winget-pkgs#488505, and the Store's package was left for Partner Ce
 9. **AI agents** get `get_marks` and `set_marks` (asked first in a Windows dialog, written down, undone from Settings →
    AI agents). **Folder rules** can give a file a label, and **Batch rename** has `{label}` and `{tags}`.
 
-### After the waves: what comes to you, and other keyboards
+### Added before release: what comes to you, and other keyboards
 
 10. **Suggestions at their moment** (`glint-ui/src/suggestions`). Most people never open Settings, so what is worth
     turning on there comes as a notification when it would have helped, with one button that does it:
@@ -452,7 +453,7 @@ is microsoft/winget-pkgs#488505, and the Store's package was left for Partner Ce
     - **Rows are 30 pixels** (they were 36), as the tabs above them always were.
     - **The keyboard**: the arrows move by lines, Left and Right along a line of tiles, dots or chips; a title that
       folds is a stop, and Left and Right fold and open it.
-    On this PC's default profile the whole rail is 600 pixels tall where it was about 1,040, in a window of 713.
+    On a default profile the whole rail is 600 pixels tall where it was about 1,040, in a window of 713.
     Nothing a row does changed: a row is still a row to the keyboard, a click, a drop, its menu and Hop, wherever
     it is drawn (`rows::lines`). Checked: `cargo test --workspace --no-fail-fast`, none failed (core 536, model 428,
     ui 2,900, index 160; the sidebar's 76, eight of them new, the others as they were but for the order, Remote's
@@ -481,15 +482,15 @@ Alt+1 to Alt+9 (give a label), Alt+0 (no label), Alt+T (Edit tags…), Alt+N (Ed
 
 ### Checks
 
-After wave 6, `cargo test --workspace --no-fail-fast` 3,984 passed, 0 failed, 62 ignored, and `cargo clippy
---workspace --all-targets -- -D warnings` clean (wave 5's review: 3,947, 0, 60). Looked at in a debug copy on a scratch profile in both themes
+After the sixth step, `cargo test --workspace --no-fail-fast` 3,984 passed, 0 failed, 62 ignored, and `cargo clippy
+--workspace --all-targets -- -D warnings` clean (after the fifth: 3,947, 0, 60). Looked at in a debug copy on a scratch profile in both themes
 (`GLINT_SELFTEST=fly:`): the wash, the columns, the grid, the menu's dots, the Marks block, Edit comment…, the import's
 preview and notice with issue 8's own file, Export marks…, Settings' Labels, Batch rename with `{label}`, the rule's
-label. Wave 6 measured release builds ([the plan's 6.6](docs/gpui/marks/PLAN.md)): listing 100,000 files 26.8 ms, a
+label. Measured in release builds: listing 100,000 files 26.8 ms, a
 zip of 10,000 unmarked files 1,327 ms without reading marks and 1,379 ms with, `set_marks` over 1,000 files 1.7 s, a
 `tag.dat` of 10,000 lines read in 21 ms. The marks of 200 unmarked rows took 11.6 ms on the PC that built it; on
 another, the same test takes 3.1–3.4 ms on C: and 1.8–1.9 ms on D:, 1.0–1.4 ms over 0.16's read of the same files (the
-plan wanted 1 ms at most: one more open a file). Looked at again there at 125% in a 900-pixel window: the grid's *Sort by*
+goal was 1 ms at most: one more open a file). Looked at again there at 125% in a 900-pixel window: the grid's *Sort by*
 bar was cut off at the pane's edge (Label, Tags, Comment and Size out of reach, a sort by one of them in force out of
 sight); it now scrolls sideways and keeps the sort in force in view. Then the end-to-end checks, 22 of 22 with the version
 at 0.17.0, `marks` the first time: it found that a search's results weren't read for their marks as they came, so
@@ -503,7 +504,7 @@ warnings` is clean. Looked at in a debug copy (1,382 by 891 at 125%, dark and li
 one-press import of a made-up XYplorer of twelve items in English and in Chinese (*Marked 11 · 1 not found*, its labels
 renamed 红色…), following one that marks nothing, `label：红色` typed into the box, the Gallery naming a real folder of
 photos outside it, and Settings opening at Labels. Then the end-to-end checks on the commit (`77bd2b6`), no Glint
-running and the version at 0.17.0 for the run: **22 of 22**, `marks` among them (the user's own Glint files untouched, the
+running and the version at 0.17.0 for the run: **22 of 22**, `marks` among them (the installed Glint's own files untouched, the
 clipboard put back). Not looked at: the list a search typed with a full-width colon answers in the live app (a dev
 build numbered 0.16.1 sends it to the installed service, as above; the address bar's test holds what reaches the
 explorer).
@@ -526,10 +527,9 @@ On the way out: Freeze order's key moved to Alt+F (`5eaad06`), every window test
 (`a8d5cb4`), and `url` went to 2.5.9 for RUSTSEC-2026-0592, which the release build's crates check stopped on
 (`702cb2c`).*
 
-*The user's list of eighteen points (speed and size first, then the interface: "do all the points below … any
-other ui enhancement are welcome"), built the same day by twelve agents, each in a worktree of its own from
-`a6738c0` (0.15.1). Every branch was rebased onto master, checked (its crates' tests and clippy) and merged; the
-whole workspace was checked at the end (**Checks**). 36 commits on master, not pushed.*
+*Eighteen points, speed and size first, then the interface, built in one day on branches from `a6738c0` (0.15.1).
+Every branch was rebased onto master, checked (its crates' tests and clippy) and merged; the whole workspace was
+checked at the end (**Checks**). 36 commits on master.*
 
 ### Speed and size
 
@@ -626,11 +626,10 @@ whole workspace was checked at the end (**Checks**). 36 commits on master, not p
 
 ### Polished before release (the same evening)
 
-*The user's words: "a huge ux\ui polishing all around … remove useless icons from the header of each opened
-directory and make them smart … reimagine the right click menu … sorted on how important they are and no right
-click menu should take the whole page height". Nine agents, each in a worktree from `f3b0505`; then checked in the
-real window (debug build, generated photos with places, a Git repository, a program, a PDF) and fixed where it fell
-short. 34 commits on master with this note, not pushed.*
+*A polish pass over the whole interface: the icons at the head of every open folder made smart, the right-click menu
+sorted by how important its rows are, and no menu as tall as the window. Built on branches from `f3b0505`, then
+checked in the real window (debug build, generated photos with places, a Git repository, a program, a PDF) and fixed
+where it fell short. 34 commits on master with this note.*
 
 1. **A smart head.** Color Wheel, Photo map and Time Machine no longer sit on every folder as three icons that open
    empty panels. Labelled pills appear only when they would show something: **Map N** for photos with a place (GPS
@@ -666,9 +665,8 @@ fades), the flyouts' hover timing under a person's hand, History from a real sha
 
 ### A quieter look (later the same night)
 
-*The user's words, with a screenshot of Downloads: "fix and polish the ui as it looks ugly and the gradients gets
-clipped out of the frame instead of blending in and the selected item has the ai … start border and the inner window
-looks floating instead of blending in, de slop the ui and make it more pro".*
+*From a screenshot of Downloads: the gradients were cut off by the frame instead of blending in, the selected item
+had a bar at its start edge, and the inner window looked as if it floated on the window.*
 
 What the screenshot showed, measured: the window's light was four lamps at the corners at up to 44 % strength; the
 sheet hid 70 % of it and stood 8 px off the window's end and bottom edges, so the two lower lamps were seen only as
@@ -680,7 +678,7 @@ current place had the accent's bar at its start edge and, after a click, the acc
 2. **The light is a wash, not lamps.** One color (the place's), from the top of the window, fullest over the rail
    (16 %), gone before the foot: nothing of it ends at the frame. The sheet is a veil (3.4 % white in the dark, 58 %
    in the light) instead of a cover, so the wash runs on under it unbroken. The grid painted its own opaque
-   background (since wave 4): removed, it lies on the sheet as the list does.
+   background (since it was first written): removed, it lies on the sheet as the list does.
 3. **A state is one even fill.** No accent bar at the start edge (the rail's place and tab, the list's current row),
    no stroke round the current place, no gradient across a selected row (`theme::selected_fill` is flat). Where you
    are in the rail is `t.current`, a gray a step past hover, with the name a weight heavier. A row of the rail shows
@@ -691,7 +689,7 @@ current place had the accent's bar at its start edge and, after a click, the acc
    in 47 ms" is no longer pink.
 5. **Tighter corners.** Rows 8 → 6 px, the sheet's corner, the address flyouts, menus and the island 14 → 10 px.
 
-Seen in the real window (debug build beside the user's, its own profile): dark and light, Mica and solid, the list,
+Seen in the real window (a debug build beside the installed Glint, on its own profile): dark and light, Mica and solid, the list,
 the grid, columns, two panes, This PC, the app's menu and a file's menu. Not seen: right to left (the rounded corner
 and the hairline swap sides in code), Windows' accent color in place of the pink.
 
@@ -763,7 +761,7 @@ from a video's tile in the grid, Drag clean and touchpad haptics; `docs/features
 
 ### Back and Forward that remember
 
-The user's report: a search ("Personal Stuff") listed files and folders, a folder opened from the results, and
+The report: a search ("Personal Stuff") listed files and folders, a folder opened from the results, and
 Backspace could not get back to them (history held folders only, and opening anything ended the search). Back and
 Forward now walk places, each kept as it was left (`crates/glint-ui/src/explorer/history.rs`):
 
@@ -808,172 +806,91 @@ and `tests/e2e`'s new `search-history` check with the real keyboard and side but
 Not tried end to end: the hover's counts and the close matches through the installed service, which stays 0.13.2
 until a release updates it (the tests run the service's code in a test and through a pipe of its own).
 
----
+### The rest of 0.14.0, item by item
 
-## Planned for 0.14
+*Planned on 2026-11-18 from `5630c16` and done the same day. Each item was built on a branch of its own, rebased onto master, checked (its crates' tests and clippy) and merged one at a time, and the whole workspace was checked at the end (**Final verification**). Each item names its commit.*
 
-*Done 2026-11-18, not pushed when written. Ten agents worked the items in worktrees of their own, from `5630c16`; each branch was rebased onto master, checked (its crates' tests and clippy) and merged one at a time, and the whole workspace was checked at the end (see **Final verification**). Each item below ends with **Done** and its commit.*
+A performance change that was not measurably faster or smaller, and was not a fix or a removal, was reverted. The builds measured: for size, `cargo build --release -p glint -p shadui-index`; for speed, `cargo build --release -p glint --config "profile.release.package.glint-ui.debug-assertions=true"`; for the end-to-end checks, `cargo build -p glint`.
 
-### Ground rules
+#### M0: the measurements
 
-1. **Measure first, keep the numbers.** Run M0 before any change and again after each part; record the numbers in the Results table. A performance change that is not measurably faster (or smaller) and is not a fix or removal is reverted.
-2. **Where to work.** Branch `master` (`git pull` first). Commit locally only when asked; **never push** without the user's word.
-3. **Build folder.** `$env:CARGO_TARGET_DIR = "E:/glint-gpui-target/ui"`.
-4. **The user's own Glint.** Before launching anything, check for a running `Glint*` process. Leave the user's running copy alone: do not kill it, overwrite its exe, or run the e2e harness while it is running.
-5. **Builds to use.** Size: `cargo build --release -p glint -p shadui-index`. Speed: `cargo build --release -p glint --config "profile.release.package.glint-ui.debug-assertions=true"`. e2e: `cargo build -p glint`.
-6. **Checks before saying an item is done.** `cargo test --workspace`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo fmt --check`, and `npm run check-imports`. Run `powershell -STA -File tests\e2e\run.ps1` after each part (ask before taking the mouse/keyboard).
-7. **Rules of the code.** Follow [docs/gpui/STANDARDS.md](docs/gpui/STANDARDS.md) (§3 Rust rules, §5 UI rules, §7 Done means).
+| Measure | How | 0.13.2 | 0.14.0 |
+| :--- | :--- | :--- | :--- |
+| `Glint.exe`, `.text` / `.rdata` | file sizes & `python scripts/dev/size-by-crate.py --json <file>` | 93,770,752 B; 68.4 / 21.8 MB (0.12: 93,284,352 B; 68.2 / 21.6 MB) | **82,779,648 B; 60.5 / 19.1 MB** (−11.7%) |
+| Crates compiled | `cargo tree --locked --offline -p glint --target x86_64-pc-windows-msvc -e normal --prefix none \| sort -u \| wc -l` | 1,015 (0.12: 724) | **836** (−179) |
+| Cold start | `npm run bench -- --start` | not measured: it starts the release `Glint.exe`, which shares the installed copy's single-instance name, Run key and taskbar jump list, so it waits for 0.14 to be installed (or another PC) | |
+| Engine: list System32 (all) | `npm run bench` | 1.35 ms (warm) | 1.36 ms: the same (nothing in 0.14 lists folders differently; a cold first run gave 1.72, which wasn't 0.13.2's) |
+| Engine: index search & typo search | `npm run bench` | 8.1 / 27–36 ms | the same: both runs ask the installed 0.13.2 service, so the service's gains (the hover's counts, close matches, all cores) show once it updates. In its code: typo `kernal32` 13.6 → 6.2 ms over 3.35 million names |
+| Engine: copy 5000 small files (1 / 16) | `npm run bench -- --copy 5000` | 1,443–1,448 / 902–959 ms | 1,384–1,471 / 964–1,114 ms: within noise (two rounds each, turn about; 0.14 didn't touch copying) |
+| Frame spans (scroll, folder hover, zoom) | `GLINT_FRAME_LOG=1` | not measured (the release build on screen: see Cold start) | per row, in tests: a size 552 → 38 ns, a row's dates 107 → 14 ns, read-ahead peeks 114 → 1 ns a frame; 20,000 rows sort in 2.94 ms, not 4.35 |
+| Idle CPU over 120 s (shown / tray) | `TotalProcessorTime` delta | not measured (the release build running two minutes: see Cold start) | |
 
-### M0. Baseline
+#### A. Speed: the remaining hot paths, the index service and start-up
 
-| Measure | How | 0.13.2 Baseline | After A | After B | After D | Final (0.14) |
-| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| `Glint.exe`, `.text` / `.rdata` | file sizes & `python scripts/dev/size-by-crate.py --json <file>` | 93,770,752 B; 68.4 / 21.8 MB (0.12: 93,284,352 B; 68.2 / 21.6 MB) | — | — | — | **82,779,648 B; 60.5 / 19.1 MB** (−11.7%) |
-| Crates compiled | `cargo tree --locked --offline -p glint --target x86_64-pc-windows-msvc -e normal --prefix none \| sort -u \| wc -l` | 1,015 (0.12: 724) | — | — | — | **836** (−179) |
-| Cold start | `npm run bench -- --start` | not measured: it starts the release `Glint.exe`, which shares the installed copy's single-instance name, Run key and taskbar jump list, so it waits for 0.14 to be installed (or another PC) | — | — | — | |
-| Engine: list System32 (all) | `npm run bench` | 1.35 ms (warm) | — | — | — | 1.36 ms: the same (nothing in 0.14 lists folders differently; a cold first run gave 1.72, which wasn't 0.13.2's) |
-| Engine: index search & typo search | `npm run bench` | 8.1 / 27–36 ms | — | — | — | the same: both runs ask the installed 0.13.2 service, so the service's gains (the hover's counts, close matches, all cores) show once it updates. In its code: typo `kernal32` 13.6 → 6.2 ms over 3.35 million names |
-| Engine: copy 5000 small files (1 / 16) | `npm run bench -- --copy 5000` | 1,443–1,448 / 902–959 ms | — | — | — | 1,384–1,471 / 964–1,114 ms: within noise (two rounds each, turn about; 0.14 didn't touch copying) |
-| Frame spans (scroll, folder hover, zoom) | `GLINT_FRAME_LOG=1` | not measured (the release build on screen: see Cold start) | — | — | — | per row, in tests: a size 552 → 38 ns, a row's dates 107 → 14 ns, read-ahead peeks 114 → 1 ns a frame; 20,000 rows sort in 2.94 ms, not 4.35 |
-| Idle CPU over 120 s (shown / tray) | `TotalProcessorTime` delta | not measured (the release build running two minutes: see Cold start) | — | — | — | |
+*(On top of `49574e3`, `706cc60` and `5630c16`.)*
 
-### Part A. Performance: Remaining Hot Paths, Index Service, & Startup
-
-*(Builds on `49574e3`, `706cc60`, and `5630c16` already in **In the next release**.)*
-
-| # | What | Where | Problem | Change | Done when |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| **A1** | Zero-allocation thumbnail lookup per frame | `glint-ui/src/components/file_grid/thumbnail.rs:163, 910-916`, `glint-model/src/entries.rs:32` | `Thumbnails::look_at` allocates `entry.path.to_lowercase()` every frame for every visible tile/row even though `FileEntry` already holds `pub path_lower: String`. | Pass `path_lower: &'a str` in `EntryRef` and look up by `&str` without allocating a `String` per frame. | Zero `to_lowercase()` allocations in `Thumbnails::look_at` per frame. |
-| **A2** | Lazy row tooltips & `SharedString` date cache in `FileList` | `glint-ui/src/components/file_list/cells.rs:374-387, 523-535, 930`, `glint-model/src/format.rs:98-170, 352-375` | `FileList::row_element` eagerly computes `format_full_date`, `name_tooltip`, `type_label` (even when Type column is hidden), and `tags.to_vec()` on every visible row every frame; `DATE_CACHE` locks a `Mutex`, calls `SystemTime::now()`, and `.clone()`s a heap `String` twice per row; `short_picture` isn't cached across clears. | Move `format_full_date` and `name_tooltip` into `.tooltip(...)` closures; borrow `&[String]` for tags; store `Arc<str>` in `DateCache` and cache `short_picture`. | Eliminates 2 mutex locks, 1 syscall, and ~12 heap allocations per visible row per frame. |
-| **A3** | Skip hidden `peek_cell` subtrees & per-frame `Peeks::read` allocations | `glint-ui/src/components/file_list/mod.rs:351-372`, `cells.rs:485-494`, `explorer/nav.rs:931-944` | `Peeks::read` allocates and sorts 3 `Vec`s every frame, and `row_element` builds the full `peek_cell` GPUI subtree with `.opacity(0.)` for up to 8 prefetched folders even when `show_peek == false`. | Guard `Peeks::read` by a prefetch generation counter and only build `peek_cell` when `show_peek` is true. | Zero `Peeks::read` allocations when prefetch cache hasn't changed; zero hidden `peek_cell` subtrees built. |
-| **A4** | Filter `NAMESPACE_DOS` before allocating UTF-16 strings during MFT scan | `shadui-index/src/record.rs:262-266, 311-315` | `record::file_name` allocates `Vec<u16>` and `String` on the heap before checking `value[0x41] != NAMESPACE_DOS`, causing ~6–9M wasted heap allocations per drive scan. | Check `value.get(0x41) == Some(&NAMESPACE_DOS)` at the top of `file_name` and decode UTF-16 using a stack `[u16; 255]` buffer. | MFT scan tests pass with zero heap allocations for ignored DOS 8.3 aliases. |
-| **A5** | Restrict `twins::same_size` to single-item selection/hover | `glint-core/src/aware/twins.rs:48-94`, `glint-ui/src/aware/mod.rs:437` | Selecting up to 200 files (`Ctrl+A`) sets `want.twins = true` on all 200, firing up to 400 pipe calls (`status()` + full-volume scan) and saturating `MAX_CLIENTS = 16`. | Only set `want.twins = true` when probing a single item (`entries.len() == 1`), and reuse cached drive roots instead of calling `client::status()` on every `twins` check. | Bulk selection (`Ctrl+A` in large folders) triggers zero `twins` pipe requests. |
-| **A6** | Precomputed 32-byte natural sort keys in `explorer/rows.rs` & background threshold | `glint-ui/src/explorer/model.rs:30`, `rows.rs:451-456`, `glint-model/src/entries.rs:275-343` | `ROWS_IN_BACKGROUND = 20_000` runs non-plain sort/group/filter synchronously on the UI thread using uncached `natural_compare`. | Lower `ROWS_IN_BACKGROUND` to `5_000` and use the 32-byte `[u64; 4]` natural sort head key (`glint-core/src/fsx.rs:456-516`) in `rows.rs`. | Sorting/filtering 5k–20k item folders never stalls the UI thread. |
-| **A7** | Cold start single-pass `state.json` parse, Git `ours == theirs` short-circuit, & `aware::file::pages` thread | `glint-ui/src/persistence.rs:156-160`, `glint-core/src/git.rs:211-213`, `glint-core/src/aware/file.rs:141` | `persistence::load_from` parses `state.json` into `serde_json::Value` twice (`is_saved_state` then `load_persisted`); `git::view_in` runs two `rev_walk` traversals even when `ours == theirs`; `aware::file::pages` spawns a redundant OS thread per PDF even though `glint-aware` pool threads already run in COM MTA. | Parse `state.json` once; skip `rev_walk` when `ours == theirs`; run `PdfDocument::LoadFromFileAsync` directly on the `glint-aware` MTA thread. | Faster cold start, zero redundant rev walks on synced branches, no per-PDF OS thread spawns. |
-
-**Done:**
-
-- **A1** `8d69414`. `FileEntry` has no `path_lower` (the brief's premise): the lookup lowers the path into a buffer the thread keeps and finds the picture by a borrowed key, so a frame allocates nothing; the key and the lookup share one lowering.
-- **A2** `855f017`. The full date and the name tooltip are made when the tooltip shows, tags are borrowed, the Type column's text only while it's shown; dates come from a per-thread cache of shared text (a row's date 107 → 14 ns, no allocation, no lock), the short-date picture is read once a run.
-- **A3** `4665135`. `Peeks::read` is kept until a prefetch generation moves (a frame 114 → 1 ns, no allocation); a folder's words are built only for the row under the pointer or the keyboard (there was no fade, so nothing else needed the hidden cell). Scrolled under a still pointer, they show at the next mouse move.
-- **A4** `ae4baac`. A DOS alias is skipped before anything is decoded, a name goes through a 255-unit stack buffer, every read is bounds-checked: 260 → 118–132 ns a record (300,000 records), an alias with no allocation.
-- **A5** `56b9dbf`. Identical copies are asked only for one item, and the ready drives are kept 20 s, not asked of `status()` each time.
-- **A6** `c486938`. The key moved to `glint-model/src/natural.rs` (no copy left in `fsx.rs`); rows sort by keys built once a sort, from 5,000 rows off the UI thread: 20,072 rows 4.35 → 2.94 ms. The old key could misorder digit runs over 254 digits: fixed.
-- **A7** `2018fd7`. `state.json` is parsed once (a 348 KB state: 47.1 → 36.8 ms in a debug build), synced branches skip the two Git walks, and a PDF's pages are counted on the lane's own thread where it is in the MTA (a scoped thread stays for any other).
+- **A1. A thumbnail is looked up without allocating** (`8d69414`). `Thumbnails::look_at` lowercased the path of every visible tile and row into a new `String` on every frame. The lookup now lowers the path into a buffer the thread keeps and finds the picture by a borrowed key, so a frame allocates nothing; the key and the lookup share one lowering.
+- **A2. A row's tooltips are made when they show, and dates are shared text** (`855f017`). Every visible row worked out its full date, its name's tooltip, its type's text (even with the Type column hidden) and a copy of its tags on every frame, and the date cache took a mutex, asked the clock and cloned a `String` twice a row: 2 locks, 1 system call and about 12 allocations per visible row per frame. The full date and the name tooltip are now made when the tooltip shows, tags are borrowed, the Type column's text is made only while it's shown; dates come from a per-thread cache of shared text (a row's date 107 → 14 ns, no allocation, no lock), and the short-date picture is read once a run.
+- **A3. Read-ahead words only where they show** (`4665135`). `Peeks::read` allocated and sorted three `Vec`s every frame, and a row built its folder's whole `peek_cell` at an opacity of zero for up to 8 folders read ahead. `Peeks::read` is now kept until a prefetch generation moves (a frame 114 → 1 ns, no allocation); a folder's words are built only for the row under the pointer or the keyboard (there was no fade, so nothing else needed the hidden cell). Scrolled under a still pointer, they show at the next mouse move.
+- **A4. The MFT scan skips DOS names before decoding them** (`ae4baac`). `record::file_name` allocated a `Vec<u16>` and a `String` before it looked whether the name was a DOS 8.3 alias: some 6 to 9 million wasted allocations per drive scan. A DOS alias is now skipped before anything is decoded, a name goes through a 255-unit stack buffer, every read is bounds-checked: 260 → 118–132 ns a record (300,000 records), an alias with no allocation.
+- **A5. Identical copies are asked for one item only** (`56b9dbf`). Selecting up to 200 files (`Ctrl+A`) asked for the twins of all 200: up to 400 pipe calls (`status()` and a scan of the whole volume each), which filled the service's 16 clients. They are asked only for one item, and the ready drives are kept 20 s, not asked of `status()` each time.
+- **A6. Rows sort by keys built once** (`c486938`). Sorting, grouping and filtering ran on the UI thread up to 20,000 rows, comparing names naturally each time. The 32-byte natural sort key moved to `glint-model/src/natural.rs` (no copy left in `fsx.rs`); rows sort by keys built once a sort, from 5,000 rows off the UI thread: 20,072 rows 4.35 → 2.94 ms. The old key could misorder digit runs over 254 digits: fixed.
+- **A7. Start-up, Git and PDFs** (`2018fd7`). `state.json` was parsed twice at start, `git::view_in` walked the revisions twice even when `ours == theirs`, and a PDF's pages were counted on a thread started for each PDF. `state.json` is parsed once (a 348 KB state: 47.1 → 36.8 ms in a debug build), synced branches skip the two Git walks, and a PDF's pages are counted on the lane's own thread where it is in the MTA (a scoped thread stays for any other).
 - **Also:** `9ba1465`, the index service's search threads get every core (high QoS: as a service Windows kept them on the 12 efficient ones, 8.7 ms where all cores take 4.1); a probe as a temporary service couldn't show the change, so it shows once the installed service updates.
 
-### Part B. UX Improvements & 0.13 Polish
+#### B. Polish
 
-- **B1. Promote in-flight `Lane::Quiet` probes when right-clicking** (`glint-ui/src/aware/mod.rs:288-319`, `aware/model.rs:25-46`):
-  When `look_now` is called on an item whose `look_ahead` (`Lane::Quiet`) is still in flight (`kept.asked` set, `kept.probed` field still `None`), re-request the unanswered fields on `Lane::Now` and return `waiting = true` so `MenuHost::open_list_menu` waits up to `LOOK_FIRST` (`40 ms`).
-  **Done** `2191187`. A right-click asks again, on the menu's lane, what hovering hasn't heard back yet, and waits for it like an item menu.
-- **B2. Wake `open_list_menu` immediately when probes finish & remove the 16 ms sleep in `Aware::listen`** (`glint-ui/src/aware/mod.rs:333-355`, `components/menus/mod.rs:455-468`):
-  Coalesce `Aware::listen` notifications without sleeping a blind 16 ms after the first fast `Origin` answer, and open the pending right-click menu as soon as the item's requested `Want` bits are answered instead of always waiting the full 40 ms timer.
-  **Done** `13d558bb`. No blind 16 ms: answers are kept as they come and only the redraw is throttled; a waiting menu opens the moment its answers are in (an `Answered` event), with 40 ms still the most it waits.
-- **B3. Enable `Aware` hover probing on all files in Grid View** (`glint-ui/src/components/file_grid/tile.rs:435-437`):
-  Remove the `.when(entry.dir || super::scrub::scrubbable(entry), ...)` gate on `.on_hover` so non-video files (`.exe`, `.zip`, `.pdf`, `.png`) in Grid View call `aware::rest_on` just as `FileList` rows do.
-  **Done** `e9e9aeb`. Every tile takes part in Aware's resting; folders still read ahead and videos still scrub.
-- **B4. Pass `Aware` folder facts to the background context menu** (`glint-ui/src/components/menus/mod.rs:389, 578`):
-  Pass the open folder's `Probed` facts into `open_background_menu` and `refresh_open` so right-clicking empty space inside a project folder shows its total size and suggests **Clean up `<size>` of build output…**.
-  **Done** `e6a6943`. The open folder's menu probes the folder and waits like an item menu: its head says `N items · size`, and a project folder suggests Clean up with what build output is inside. (`refresh_open` doesn't exist: `follow_answers` carries it.)
-- **B5. Clipboard picture/text paste discoverability & Undo** (`glint-ui/src/components/command_bar/smart.rs:19-57`, `explorer/clipboard.rs:251-271`):
-  Show **Paste picture** on the dock button when `Clip::Picture` is on the clipboard, explain both `Clip::Picture` and `Clip::Text` in `paste_tip` (*"Paste picture as a new PNG file (Ctrl+V)"* / *"Paste text as a new .txt file (Ctrl+V)"*), and push `UndoAction::Recycle(vec![created])` in `paste_as_file` so `Ctrl+Z` undoes a pasted screenshot or text file.
-  **Done** `d8be6e2`. The dock says Paste picture for a picture; text gets the tooltip only (a Paste text button would show on every copy). Undo of a pasted file already worked; it has a test now.
-- **B6. Grid View parity: `Shift`+right-click, tag dots, keyboard folder prefetch, and drop target validation** (`glint-ui/src/components/file_grid/mod.rs:532-542, 851-879, 1051-1070`, `tile.rs:318-339`, `workspace.rs:1043-1045`):
-  Forward `event.modifiers.shift` in `FileGridEvent::ItemMenu` so `Shift`+right-click opens Windows' native menu; render `self.tags` color dots on tiles; call `explorer.prefetch_folder` on keyboard focus in `FileGrid::move_by`; reject drops onto Gallery, Recent, and Remote paths in `FileGrid::drop_under`.
-  **Done** `cdeb57a`. The brief's `ItemMenu`, `move_by` and `self.tags` don't exist; the same done in the grid's own terms: Shift+right-click opens Windows' menu, tiles draw tag dots, keyboard focus reads a folder ahead after 80 ms, and drops onto the Gallery, Recent and remote places are refused. (The grid doesn't read off-screen tags for the Tags submenu, as the list does.)
-- **B7. Content search matching lines: jump to line & expand** (`glint-ui/src/components/file_list/cells.rs:149-267`):
-  Clicking a matched line under a file scrolls the Preview Pane / Quick Look to `hit.line` (and double-clicking opens the configured editor at `{path}:{line}`); clicking `"N more matching lines"` (`cells.rs:256`) expands the remaining matches inline.
-  **Done** `2a1af7e`. A click already scrolled the preview to the line; a double-click opens the editor at the line in each editor's own syntax (the VS Code family, Notepad++, Sublime, Zed, Helix, Vim, JetBrains; another gets the file alone), and "N more" lists the rest inline.
-- **B8. Inline rename: `Tab` / `Shift+Tab` to next/previous item & compound extensions** (`glint-ui/src/components/file_list/rename.rs:17-22, 116-137`, `file_grid/rename.rs:207-220`, `dialogs/batch_rename.rs:285-293`):
-  Pressing `Tab` / `Shift+Tab` while renaming commits the current rename and begins inline rename on the next/previous item; stem selection strips compound archive extensions (`.tar.gz`, `.tar.zst`, `.tar.xz`, `.tar.bz2`, `.tar.lz4`).
-  **Done** `8baa524`. In the list and the grid, in the order shown; a failed rename stays with its error; `glint_model::paths::extension_start` is the one rule for the box and batch rename.
-- **B9. Address bar `~` / `%ENV%` autocomplete & keyboard navigation in search hints** (`glint-ui/src/components/address_bar/completion.rs:28-61`, `find.rs:444-567`):
-  Expand `~` and `%ENV%` prefixes in `completion::split_typed`; allow `Down`/`Up` arrow keys to step through Recent Searches and filter chips when the empty search box's hints popup is open, with an `×` button to remove a recent search.
-  **Done** `bd986b8`. An unknown `%NAME%` stays as typed; Enter takes the hint, Delete or × forgets a recent search; the current hint is marked selected for screen readers.
-- **B10. Terminal idle cursor blink & file drop** (`glint-ui/src/components/terminal/view.rs:452-466`, `terminal/mod.rs:520`):
-  Stop the 530 ms cursor-blink timer after 10 s of inactivity (and when `self.exited` is true or Windows animations are off) to keep idle CPU at 0%; accept file/folder drops onto the terminal by writing their quoted paths to the PTY; update the terminal tab title on `TerminalEvent::Title`.
-  **Done** `2c80304`, and `7b6cff9` took out the playback code the `.cast` player left. The blink rests after 10 s, or at once when the shell has ended or animations are off; dropped paths are pasted quoted for the shell (no Enter); the tab shows a task, then the program's title, then the folder.
-- **B11. Columns view (`Ctrl+Shift+9`) & flaky test cleanup** (`glint-ui/src/components/columns_view/mod.rs:424-505, 645-664`, **Left over from 0.13**):
-  Add right-click menu, middle-click new tab, and drag-and-drop to the `Parent` and `Next` columns, and render thumbnail + `Aware` `Probed` facts in the `Next` file inspector; fix the three intermittently flaky tests noted below (`dialogs::timeline::tests::another_time_window_scans_again_and_forgets_the_subfolder`, `core_bridge::tests::jobs_posted_from_any_thread_run_on_the_ui_thread_from_the_message_pump`, and `core_bridge::tests::a_panicking_job_does_not_take_the_ui_down`).
-  **Done** `3a623a2` (the columns: menus through `open_entries_menu`, middle-click, drag out and drops, the inspector with the shared thumbnail and the head's facts) and `264739d`: the three, and This PC's arrow-key test, failed for causes found in the code (a message window replaced by the next test's, drive health answering at random, a race in the timeline's fake) and now wait on what they mean; twenty busy runs passed. `70a9ff3` did the same for X-Ray's partial-hash test, which failed once in the final run.
+- **B1. A right-click asks again what hovering hasn't heard back** (`2191187`). When `look_now` meets an item whose `look_ahead` is still in flight on the quiet lane, it asks again on the menu's lane for what is unanswered, and the menu waits for it (`LOOK_FIRST`, 40 ms at most) like an item menu.
+- **B2. A waiting menu opens the moment its answers are in** (`13d558bb`). `Aware::listen` slept a blind 16 ms after the first answer, and a pending right-click menu always waited its full 40 ms. Answers are now kept as they come and only the redraw is throttled; a waiting menu opens the moment its answers are in (an `Answered` event), with 40 ms still the most it waits.
+- **B3. Every tile of the grid takes part in Aware's resting** (`e9e9aeb`). Only folders and videos that scrub did; a program, an archive, a PDF or a picture now calls `aware::rest_on` as the list's rows do. Folders still read ahead and videos still scrub.
+- **B4. The open folder's menu knows the folder** (`e6a6943`). It probes the folder and waits like an item menu: its head says `N items · size`, and a project folder suggests **Clean up `<size>` of build output…** with what build output is inside (`follow_answers` carries it).
+- **B5. Paste says what it pastes** (`d8be6e2`). The dock says **Paste picture** for a picture on the clipboard, and the tooltip explains both ("Paste picture as a new PNG file (Ctrl+V)", "Paste text as a new .txt file (Ctrl+V)"); text gets the tooltip only (a Paste text button would show on every copy). Undo of a pasted file already worked; it has a test now.
+- **B6. The grid catches up with the list** (`cdeb57a`). Shift+right-click opens Windows' menu, tiles draw tag dots, keyboard focus reads a folder ahead after 80 ms, and drops onto the Gallery, Recent and remote places are refused. (The grid doesn't read off-screen tags for the Tags submenu, as the list does.)
+- **B7. Matching lines: the editor at the line, and the rest inline** (`2a1af7e`). A click on a matched line under a file already scrolled the preview to the line; a double-click opens the editor at the line in each editor's own syntax (the VS Code family, Notepad++, Sublime, Zed, Helix, Vim, JetBrains; another gets the file alone), and "N more matching lines" lists the rest inline.
+- **B8. Rename: Tab to the next item, and compound extensions** (`8baa524`). `Tab` and `Shift+Tab` while renaming commit the rename and begin the next or the previous item's, in the list and the grid, in the order shown; a failed rename stays with its error. The name's selection stops before a compound archive extension (`.tar.gz`, `.tar.zst`, `.tar.xz`, `.tar.bz2`, `.tar.lz4`): `glint_model::paths::extension_start` is the one rule for the box and batch rename.
+- **B9. The address bar completes `~` and `%ENV%`, and the search hints take the keyboard** (`bd986b8`). An unknown `%NAME%` stays as typed. In the empty search box's hints, Down and Up step through the recent searches and the filter chips, Enter takes the hint, Delete or × forgets a recent search, and the current hint is marked selected for screen readers.
+- **B10. The terminal rests, takes drops and names its tab** (`2c80304`; `7b6cff9` took out the playback code the `.cast` player left). The 530 ms cursor blink rests after 10 s with nothing happening, or at once when the shell has ended or animations are off, so an idle terminal costs no CPU; dropped files and folders are pasted as quoted paths for the shell (no Enter); the tab shows a task, then the program's title, then the folder.
+- **B11. Columns view (`Ctrl+Shift+9`), and tests that failed now and then** (`3a623a2`, `264739d`). The columns got menus (through `open_entries_menu`), middle-click for a new tab, drag out and drops, and their inspector the shared thumbnail and the head's facts. The three tests that failed once in a while in a whole run (`dialogs::timeline::tests::another_time_window_scans_again_and_forgets_the_subfolder`, `core_bridge::tests::jobs_posted_from_any_thread_run_on_the_ui_thread_from_the_message_pump` and `core_bridge::tests::a_panicking_job_does_not_take_the_ui_down`), and This PC's arrow-key test, failed for causes found in the code (a message window replaced by the next test's, drive health answering at random, a race in the timeline's fake) and now wait on what they mean; twenty busy runs passed. `70a9ff3` did the same for X-Ray's partial-hash test, which failed once in the final run.
 
-### Part C. New Features
+#### C. New
 
-- **C1. Flat View / Branch View (`Ctrl+B`)**:
-  Toggle flattening all files in the current folder and its subfolders into a single live list or grid (`Ctrl+B` in `actions.rs` and `Ctrl+K`), streaming from `shadui-index` in milliseconds (or `fd` fallback) with the existing `Track::Where` (`Folder`) column (`file_list/header.rs:34-43`). Supports sorting an entire subtree by size/date, viewing all nested photos in Grid View, and batch-renaming across subfolders.
-  **Done** `0e4d275`. A search with no words through the same run, stream and rows (the index answers `files:`, fd where it can't), so the Folder column, sorting, the grid and batch rename work as on results; a place in Back and Forward; the toolbar's toggle and the View menu besides Ctrl+B and Ctrl+K. Capped at Settings' result limit (50,000 by default, "Show all"); not live (F5 lists again); not offered on This PC, Recent, the Gallery, the Recycle Bin, remote places or inside archives.
-- **C2. Automatic Clipboard Checksum Match & `.sha256` Sidecar Verification in `Aware`**:
-  Detect 32/40/64-hex-character hashes on the clipboard in `glint-ui/src/aware/clip.rs`; when a single file is hovered or selected, verify its hash on `Lane::Quiet` and display **`Matches copied SHA-256`** (or warning **`Checksum mismatch`**) in the menu head (`menus/head.rs`) and dock. When right-clicking a `.sha256` / `.sha512` / `.md5` / `.b3sum` file, offer **Check files in this folder** under **Suggested**.
-  **Done** `fc91693` and `82f0544`. SHA-256, SHA-512 and BLAKE3 with the crates Glint has, MD5 and SHA-1 through Windows' CNG (its six functions added to the Windows 10 list); one pass a file, 512 MiB at most for a file the pointer rests on. A match shows in the head and the dock; a mismatch only in a single file's right-click head ("Doesn't match the copied SHA-256"), so a hash on the clipboard doesn't flag every file passed over. Check files in this folder for `.sha256`, `.sha512`, `.sha1`, `.md5`, `.b3sum` and their `sum` forms.
-- **C3. "Already extracted" Archive Awareness** (`glint-model/src/aware/rank.rs`, `glint-core/src/aware/probe.rs`):
-  When probing an archive (`foo.zip`) whose extracted target folder (`foo\`) already exists beside it, show **`Already extracted`** in the menu head and rank **Open extracted folder** ahead of **Extract here**.
-  **Done** `dfc1efb`. The badge opens the folder; Open extracted folder ranks 9.2, Extract here 9.0.
-- **C4. Paste as Link / Directory Junction / Hardlink**:
-  When `Clip::Files` is on the clipboard, add **Paste as link** in the folder menu (`menus/folder.rs`) and `Ctrl+K`: creates a Directory Junction (`mklink /J`, no admin rights needed) for folders, a hardlink (or block clone on ReFS/Dev Drive) for same-drive files, or a `.lnk` shortcut across drives, with `Ctrl+Z` Undo.
-  **Done** `750c9e9` and `dce6751`. Junctions through `mklink /J`, hardlinks, `.lnk` across drives, and a block clone (reflink-copy, as Find duplicates' Clone) on a drive that keeps no hardlinks but clones blocks. Undo removes a link and nothing it points to (a test undoes a junction to a folder of files and finds every file there); a clone, a file of its own, goes to the Recycle Bin. Untried here: a real ReFS clone.
-- **C5. Transient Drop Basket for Cross-Folder Gathering**:
-  A zero-idle-cost **Basket** pill in the dock that appears only when items are dragged to the dock's basket target or added via `Ctrl+Shift+B` (*Add to basket*), holding files across folder navigation to **Move here**, **Copy here**, **Zip**, or **Batch rename** in one step.
-  **Done** `6a18321`. Ctrl+Shift+B, the palette or a drop on the dock; the pill exists only while it holds something, its menu has Move here, Copy here, Zip, Batch rename, the list and Empty; moved or deleted items drop out when it is used.
-- **C6. Separate Data Folder for the Microsoft Store Package**:
-  In `crates/glint-core/src/host.rs`, select `com.shado.glint.store` when running as a packaged MSIX app so Store and installer copies on the same PC keep separate data folders as documented in [docs/releasing.md](docs/releasing.md#as-an-msix-package).
-  **Done** `40dd0ab`. `host::identifier()` already chose `com.shado.glint.store` when packaged: what was missing is filling the Store's folders once from the shared ones (no overwrite, links and anything over 256 MB skipped, the shared folders only read), so Store users keep their settings. Untried inside a real package.
+- **C1. Flat view (`Ctrl+B`)** (`0e4d275`). Every file of the folder and its subfolders as one list or grid, from the index in milliseconds (`files:`), or from fd where the index can't answer. It is a search with no words through the same run, stream and rows, so the Folder column, sorting a whole subtree by size or date, the grid (every nested photo) and batch rename across subfolders work as on results; it is a place in Back and Forward, with the toolbar's toggle and the View menu besides `Ctrl+B` and `Ctrl+K`. Capped at Settings' result limit (50,000 by default, "Show all"); not live (F5 lists again); not offered on This PC, Recent, the Gallery, the Recycle Bin, remote places or inside archives.
+- **C2. A copied checksum is matched, and checksum files check their folder** (`fc91693`, `82f0544`). A hash of 32, 40 or 64 hex characters on the clipboard is compared with the one file the pointer rests on or that is selected, on the quiet lane: SHA-256, SHA-512 and BLAKE3 with the crates Glint has, MD5 and SHA-1 through Windows' CNG (its six functions added to the Windows 10 list); one pass a file, 512 MiB at most for a file the pointer rests on. A match shows in the menu's head and the dock ("Matches copied SHA-256"); a mismatch only in a single file's right-click head ("Doesn't match the copied SHA-256"), so a hash on the clipboard doesn't flag every file passed over. **Check files in this folder** is under Suggested for `.sha256`, `.sha512`, `.sha1`, `.md5`, `.b3sum` and their `sum` forms.
+- **C3. An archive that is already extracted says so** (`dfc1efb`). When the folder an archive would extract to (`foo\` beside `foo.zip`) is there, the menu's head shows **Already extracted** (the badge opens the folder) and **Open extracted folder** ranks ahead of **Extract here** (9.2 against 9.0).
+- **C4. Paste as link** (`750c9e9`, `dce6751`). With files on the clipboard, the folder's menu and `Ctrl+K` offer it: a directory junction for a folder (`mklink /J`, no administrator rights), a hard link for a file on the same drive, a `.lnk` shortcut across drives, and a block clone (reflink-copy, as Find duplicates' Clone) on a drive that keeps no hard links but clones blocks. Undo removes a link and nothing it points to (a test undoes a junction to a folder of files and finds every file there); a clone, a file of its own, goes to the Recycle Bin. Untried: a real ReFS clone.
+- **C5. The basket** (`6a18321`). A pill in the dock that gathers files across folders, by `Ctrl+Shift+B`, the palette or a drop on the dock. It exists only while it holds something, so it costs nothing at rest; its menu has Move here, Copy here, Zip, Batch rename, the list and Empty; moved or deleted items drop out when it is used.
+- **C6. The Microsoft Store copy's own data folder** (`40dd0ab`). `host::identifier()` already chose `com.shado.glint.store` when packaged ([docs/releasing.md](docs/releasing.md#as-an-msix-package)); what was missing is filling the Store's folders once from the shared ones (no overwrite, links and anything over 256 MB skipped, the shared folders only read), so Store users keep their settings. Untried inside a real package.
 
-### Part D. Removals & Simplifications
+#### D. Removed
 
-Each removal is an isolated commit (delete the code, its tests, its menu/palette/Settings entries, its MCP tools, its docs, and sweep any leftover user downloads in `retired::sweep()` where applicable):
+Each removal is one commit: the code, its tests, its menu, palette and Settings entries, its MCP tools and its docs, with `retired::sweep()` deleting what the feature had downloaded or kept. 1,015 crates became 836 and `Glint.exe` 82.8 MB, not 93.8 (the M0 table); `THIRD_PARTY_CRATES.md` and `THIRD_PARTY_LICENSES.md` were written again and `cargo deny check` run (`d613940`).
 
-| # | Candidate | Exact Files & Line Counts | Binary / Crate Savings | Change & Trade-off |
+| # | Removed | Code | Saved | What happens now |
 | :--- | :--- | :--- | :--- | :--- |
-| **D1** | **E-Book Reader + Kindle MOBI + TTS "Read Aloud"** | `preview/book.rs` (4,426), `preview/mobi.rs` (3,505), `platform/speech.rs` (594), `book_places.rs` (495) — **9,020 lines** | Drops WinRT Speech/MediaPlayback imports & large `glint_ui` `.text` slice | Drop untested reverse-engineered Kindle `mobi.rs`, WinRT TTS `speech.rs`, `book_places.rs`, and either drop `book.rs` (falling back to `Body::Shell`) or keep a minimal EPUB viewer. |
-| **D2** | **Custom CPU 3D Engine** | `preview/model3d*.rs` (5 files: 948 + 1,111 + 801 + 715 + 322) — **3,897 lines** | Large `glint_ui` `.text` reduction | Drop the software triangle rasterizer and glTF/3MF/STL/OBJ/PLY scene loader; fall back to `Body::Shell`. |
-| **D3** | **Custom MIME/HTML Mail & Outlook `.msg` CFB/LZFu Parser** | `preview/small.rs` (5,742), `small_kinds.rs` (85), `attachments.rs` (80) — **5,907 lines** | Removes custom CFB/LZFu/MIME parsers & preview network image fetching | Drop the custom `.msg` CFB/LZFu parser and HTML/MIME email client (or keep only lightweight vCard/iCal/Design thumbnail preview). |
-| **D4** | **Graphviz (`layout-rs`) & LaTeX Math (`ratex-*`) in Previews** | `preview/diagram.rs` (949), `preview/math.rs` (517), `preview/svg_image.rs` (676) — **2,142 lines** | **~1.12 MB `.text` + KaTeX fonts in `.rdata` (16 crates)** | Remove `layout-rs` and `ratex-*` (just as 0.12 removed Mermaid); `.dot` and math blocks render as highlighted source/text. |
-| **D5** | **Tantivy Background Content Index** | `core/src/content.rs` (813), `settings/content.rs` (206) — **1,019 lines** | **2.53 MB `.text` (39 exclusive crates: `tantivy`)** | Optional removal if bundled `ripgrep` + `doctext` is sufficient; `tantivy` is off by default and is the largest non-UI crate in `Glint.exe`. |
-| **D6** | **asciinema `.cast` Player** | `preview/cast.rs` (1,097), `model/src/cast.rs` (290) — **1,387 lines** | `glint_ui` `.text` reduction | Preview `.cast` files as text. |
-| **D7** | **`ncdu` JSON Export & Virtual Archive** | `core/src/archive/ncdu.rs` (510) + UI wiring — **~600 lines** | Removes `LIST_ONLY` special cases across core & UI | Remove `ncdu` export/import; Glint has its own instant Disk Usage map on Windows. |
-| **D8** | **`Vault` `.age` Encryption** | `core/src/vault.rs` (137), `dialogs/vault.rs` (1,426) — **1,563 lines** | **353 KB `.text` (48 crates: `age`, `fluent`, `ml-kem`, etc.)** | Consolidate on Glint's built-in AES-256 `.7z` and `.zip` password-protected archives (which open as folders in Glint). |
-| **D9** | **Embedded `rusqlite` (`sql.rs`)** | `core/src/sql.rs` (506) — **506 lines** | **904 KB `.text` (4 crates: `rusqlite`, `libsqlite3-sys`)** | Route SQL `Query` through on-demand `DuckDB` (`duck.rs`) while keeping zero-dep schema/table preview in `data_lens.rs` and `sheet.rs`. |
-| **D10** | **Consolidate File Sharing (`ShareDialog` vs `NearbyDialog`)** | `core/src/share.rs` (418), `lan.rs` (574), `dialogs/share.rs` (2,961) vs `localsend.rs` (510), `dialogs/nearby.rs` (1,135) | **1,600–3,900 lines** + drops `sendme`/`dufs`, `qrcode`, Firewall COM APIs (or `hyper` server) | Unify sharing instead of maintaining 4 protocols (`sendme`, `dufs` + Firewall COM inspector, `LocalSend`, Windows Share) across 2 separate dialogs. |
-| **D11** | **Prune Niche Optional CLI Tools & Dead Helpers** | `tools.rs`, `repo.rs` (201), `git/cards.rs` (630), `codesearch.rs` (23), `preview/choose.rs:139-151` | **~1,000+ lines**; simplifies installer & Settings from 22 tools to ~14 | Remove `ast-grep`, `onefetch`, and `tokei`; detect developer shells/runtimes (`zoxide`, `just`, `uv`, `bun`, `nushell`) on `PATH` without managing private downloads in `tools.rs`; remove `Choice::later` scaffolding and mark test-only `pub fn` helpers `#[cfg(test)]`. |
+| **D1** `0f9762b` | The e-book reader, Kindle MOBI and Read aloud | `preview/book.rs` (4,426), `preview/mobi.rs` (3,505), `platform/speech.rs` (594), `book_places.rs` (495): **9,020 lines** | The WinRT speech and media-playback imports, and a large slice of glint-ui's `.text` | The whole reader went (EPUB, MOBI and the rest go to Windows' previewer); the sweep deletes `books.json`. |
+| **D2** `8f26863` | The CPU 3D engine | `preview/model3d*.rs` (5 files: 948 + 1,111 + 801 + 715 + 322): **3,897 lines** | A large slice of glint-ui's `.text` | A text model (ASCII OBJ, PLY, glTF) shows as text, a binary one goes to Windows' previewer. |
+| **D3** `f5cfabc` | The MIME and HTML mail view and the Outlook `.msg` parser (CFB, LZFu) | `preview/small.rs` (5,742), `small_kinds.rs` (85), `attachments.rs` (80): **5,907 lines** | The parsers, and the preview fetching pictures from the network | vCard, iCal and Design previews stay (`small.rs` trimmed); `.eml` shows as text and a binary `.msg` goes to Windows' previewer (Windows' own mail previewers stay skipped: they load remote content); the sweep deletes `%TEMP%\Glint attachments`. |
+| **D4** `c8e1ffc` | Graphviz (`layout-rs`) and LaTeX math (`ratex-*`) in previews | `preview/diagram.rs` (949), `preview/math.rs` (517), `preview/svg_image.rs` (676): **2,142 lines** | About 1.12 MB of `.text` and KaTeX's fonts in `.rdata`; 28 crates | `.dot` and math blocks show as highlighted source, as Mermaid has since 0.12; `svg_image.rs` only served diagrams and math, and ordinary `.svg` previews keep working. |
+| **D5** `c402c1e` | The Tantivy content index (it was off by default) | `core/src/content.rs` (813), `settings/content.rs` (206): **1,019 lines** | 2.53 MB of `.text`; 54 crates (`tantivy` was the largest crate in `Glint.exe` outside the interface) | Typing searches names; Enter reads the files (ripgrep and the document reader), as with the index off. The sweep deletes `content` and `content.json`. |
+| **D6** `ac219b5` | The asciinema `.cast` player | `preview/cast.rs` (1,097), `model/src/cast.rs` (290): **1,387 lines** | A slice of glint-ui's `.text` | `.cast` is a text type. |
+| **D7** `a66db44` | ncdu's JSON export as an archive | `core/src/archive/ncdu.rs` (510) and its wiring: **about 600 lines** | The `LIST_ONLY` special cases across core and the interface | `LIST_ONLY` served only ncdu: gone with every special case. Glint has its own disk usage map. |
+| **D8** `1f909a2` | Vault (`.age` encryption) | `core/src/vault.rs` (137), `dialogs/vault.rs` (1,426): **1,563 lines** | 353 KB of `.text`; 89 crates (`age`, `fluent`, `ml-kem`…) | Password-protected `.7z` and `.zip` archives (AES-256), which open as folders, do the job. Glint kept no keys or passphrases (Encrypt took a passphrase each time), so nothing was deleted: an existing `.age` file opens with `age --decrypt file.age` and the same passphrase. |
+| **D9** `e50ca24` | The embedded `rusqlite` | `core/src/sql.rs` (506): **506 lines** | 904 KB of `.text`; 4 crates (`rusqlite`, `libsqlite3-sys`) | SQL over a SQLite file goes through DuckDB, whose SQLite extension is fetched once (a clear message offline); schemas show without DuckDB, rows need it. Untried against a real DuckDB (none installed on the PC that built it). Not carried over: the old 10-second limit on a query, and SQLite's immutable open (a WAL database may get its journal beside it). |
+| **D10** `d7b76c6` | Two share dialogs became one | `core/src/share.rs` (418), `lan.rs` (574), `dialogs/share.rs` (2,961), `localsend.rs` (510), `dialogs/nearby.rs` (1,135) | 1,600 to 3,900 lines; `sendme`, `dufs`, the QR code and the firewall code | One Share dialog: Nearby (LocalSend, which needed none of the removed code) and Windows' Share; the sweep deletes the removed tools' downloads. |
+| **D11** `c51be83` | Niche tools and unused helpers | `tools.rs`, `repo.rs` (201), `git/cards.rs` (630), `codesearch.rs` (23), `preview/choose.rs` | Over 1,000 lines; the installer and Settings go from 22 tools to 14 | `ast-grep`, `onefetch` and `tokei` went. The five shells and runtimes (`zoxide`, `just`, `uv`, `bun`, `nushell`) come from `PATH` (a missing one gives its `winget install` line); the repository card went with them (the README card stays), `Choice::later` and three unused helpers too, and the sweep deletes the eight tools' downloads. |
 
-**Done, all eleven (the user chose every one):** 1,015 crates became 836 and `Glint.exe` 82.8 MB, not 93.8 (the M0 table); `THIRD_PARTY_CRATES.md` and `THIRD_PARTY_LICENSES.md` written again, `cargo deny check` run (`d613940`).
-
-- **D1** `0f9762b`. The whole reader went (EPUB, MOBI and the rest go to Windows' previewer); the sweep deletes `books.json`.
-- **D2** `8f26863`. A text model (ASCII OBJ, PLY, glTF) shows as text, a binary one goes to Windows' previewer.
-- **D3** `f5cfabc`. vCard, iCal and Design previews stay (`small.rs` trimmed); `.eml` shows as text and a binary `.msg` goes to Windows' previewer (Windows' own mail previewers stay skipped: they load remote content); the sweep deletes `%TEMP%\Glint attachments`.
-- **D4** `c8e1ffc`. 28 crates out; `svg_image.rs` only served diagrams and math, and ordinary `.svg` previews keep working.
-- **D5** `c402c1e`. 54 crates out. Typing searches names now; Enter reads the files (ripgrep and the document reader), as with the index off. The sweep deletes `content` and `content.json`.
-- **D6** `ac219b5`. `.cast` is a text type.
-- **D7** `a66db44`. `LIST_ONLY` served only ncdu: gone with every special case.
-- **D8** `1f909a2`. 89 crates out. Glint kept no keys or passphrases (Encrypt took a passphrase each time), so nothing was deleted: an existing `.age` file opens with `age --decrypt file.age` and the same passphrase.
-- **D9** `e50ca24`. SQL over a SQLite file goes through DuckDB, whose SQLite extension is fetched once (a clear message offline); schemas show without DuckDB, rows need it. Untried against a real DuckDB (none installed here). Not carried over: the old 10-second limit on a query, and SQLite's immutable open (a WAL database may get its journal beside it).
-- **D10** `d7b76c6`. One Share dialog: Nearby (LocalSend, which needed none of the removed code) and Windows' Share; sendme, dufs, the QR code and the firewall code went, and the sweep deletes their downloads.
-- **D11** `c51be83`. 14 downloadable tools; the five shells and runtimes come from `PATH` (a missing one gives its `winget install` line); the repository card went with them (the README card stays), `Choice::later` and three unused helpers too, and the sweep deletes the eight tools' downloads.
-
-### Order of work
-
-1. **M0 baseline** (record sizes, crates, `npm run bench`, frame spans, idle CPU).
-2. **Part A (`A1`–`A7`)**: remaining hot-path, index service, and startup speedups; re-measure M0.
-3. **Part B (`B1`–`B11`)**: `Aware` timing fixes, Grid/Columns parity, clipboard/rename/terminal/address-bar polish, flaky test fixes.
-4. **Part D (`D1`–`D11`)**: execute chosen removals commit-by-commit, update `THIRD_PARTY_CRATES.md` (`npm run licenses`), run `cargo deny check`, re-measure M0.
-5. **Part C (`C1`–`C6`)**: implement new features (`Ctrl+B` Flat View, clipboard hash verification, extracted-archive awareness, Paste as link, Drop Basket, Store data folder).
-6. **Final verification**: full M0 table, `cargo test --workspace`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo fmt --check`, `npm run check-imports`, and `tests\e2e\run.ps1`.
-
-**Final verification (2026-11-18, master at `bd192bb`):**
+#### Final verification (2026-11-18, master at `bd192bb`)
 
 - `cargo test --workspace --no-fail-fast`: shadui-index 98, glint-core 337, glint-model 295, glint-ui 2,416, no failures (X-Ray's flaky test, which failed once in the run before, fixed in `70a9ff3`); `cargo clippy --workspace --all-targets -- -D warnings`: clean.
 - `npm run check-imports`: Windows 10 has every import of the release `Glint.exe` and `shadui-index.exe`.
-- `npm run licenses -- --check`: current. `cargo deny check`: bans, licenses and sources ok; advisories report RUSTSEC-2026-0543, chrono unmaintained (no fixed version; glint-core, glint-model and the vendored GPUI use it), which is the maintainer's to ignore or move off before a release.
+- `npm run licenses -- --check`: current. `cargo deny check`: bans, licenses and sources ok; advisories report RUSTSEC-2026-0543, chrono unmaintained (no fixed version; glint-core, glint-model and the vendored GPUI use it), to ignore or move off before a release.
 - `cargo fmt --check` fails on master in files 0.14 didn't touch, as it did before; files that were clean are still clean.
-- `tests\e2e\run.ps1`: 21 of 21, twice (the debug build at `bd192bb`), the user's own Glint files untouched. `command-bar` had failed on this PC, on the build from before 0.14 too: Paste found the clipboard held by another app (PowerToys' Advanced Paste reads it after every copy; `0bfa640` waits up to 1.2 s for it, off the UI thread), and the harness clicked where the dock's buttons had been a moment before (`bd192bb` waits for them to settle).
+- `tests\e2e\run.ps1`: 21 of 21, twice (the debug build at `bd192bb`), the installed Glint's own files untouched. `command-bar` had failed on the PC that ran it, on the build from before 0.14 too: Paste found the clipboard held by another app (PowerToys' Advanced Paste reads it after every copy; `0bfa640` waits up to 1.2 s for it, off the UI thread), and the harness clicked where the dock's buttons had been a moment before (`bd192bb` waits for them to settle).
 - M0's cold start, frame spans and idle CPU weren't measured: they need the release `Glint.exe` running, and it shares the installed copy's single-instance name, Run key and taskbar jump list.
-
----
 
 ## 0.13.2: updates that need nobody
 
-1884328. Two bugs the user met: a Glint in the tray showed a new version only after a restart (a 12-hour timer
+`1884328`. Two bugs met in daily use: a Glint in the tray showed a new version only after a restart (a 12-hour timer
 Windows doesn't run while the PC sleeps, a check that stopped once it found a version, and a notice that faded
 unseen in a hidden window), and Scoop kept listing the old version after an update from the app (only the running
 copy was replaced; this PC had a Scoop copy beside the setup's). Around them, the update flow of
@@ -988,7 +905,7 @@ the old way once (Update, then Install).
 
 ## 0.13.1: the zoom
 
-Out on 2026-11-16, a few hours after 0.13.0: one fix on top of it (cb669ef, made on the other PC). `Ctrl` and the wheel, or a pinch, opened the folder under
+Out on 2026-11-16, a few hours after 0.13.0: one fix on top of it (`cb669ef`). `Ctrl` and the wheel, or a pinch, opened the folder under
 the pointer and went up to the one above; that was never what the zoom was for. It changes the layout now, as one
 ladder (the list, then the grid's tiles from the smallest to the biggest), and never the folder. The rest of the
 motion is quieter: opening a folder is a small step, not a flight. `tests/e2e`'s `zoom-layout` holds it with the
@@ -1007,7 +924,7 @@ Known when it shipped, none of it holding the release:
   `com.shado.glint.store` when Glint runs as a package ([docs/releasing.md](docs/releasing.md#as-an-msix-package)).
 - **Suggested depends on what is known when the menu opens.** A signer's check can take longer than the 40 ms the
   menu waits, so a program right-clicked the instant the pointer arrives may get one suggestion where a moment
-  later it gets two. The head catches up; the rows don't move (rule R2 of the plan).
+  later it gets two. The head catches up; the rows don't move (a menu's rows never move once it is on screen).
 - **Paste's words are for files only.** A picture or text on the clipboard leaves Paste a plain button.
 - **Three tests fail once in a while when the whole suite runs** and pass alone:
   `dialogs::timeline::tests::another_time_window_scans_again_and_forgets_the_subfolder`,

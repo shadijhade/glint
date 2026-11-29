@@ -1466,7 +1466,7 @@ fn share_and_files(inputs: &Inputs, place: &Place) -> Vec<Command> {
     out
 }
 
-/// The marks of the selection (docs/gpui/marks F9): a label, tags, a comment, copied, pasted or cleared. They are
+/// The marks of the selection: a label, tags, a comment, copied, pasted or cleared. They are
 /// the menus' own events, which the workspace hands to `marking`.
 fn marks(inputs: &Inputs, place: &Place, labels: &[String]) -> Vec<Command> {
     use IconName as I;
@@ -1552,7 +1552,7 @@ fn marks(inputs: &Inputs, place: &Place, labels: &[String]) -> Vec<Command> {
     out
 }
 
-/// Import marks… and Export marks… (docs/gpui/marks F25). Import is always offered, with the file when exactly one
+/// Import marks… and Export marks…. Import is always offered, with the file when exactly one
 /// marks file on disk is selected (named like one: nothing is read); Export is for a folder on this PC, the selected one
 /// else the one the tab shows.
 fn marks_files(inputs: &Inputs, place: &Place) -> Vec<Command> {

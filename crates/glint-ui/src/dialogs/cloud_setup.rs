@@ -15,7 +15,7 @@
 //! | `<ToolNeeded id="rclone" />`                      | `components::settings::tools::needed`                    |
 //! | `<select>` and `<datalist>` of a question         | a list of radio buttons, and chips that fill the box     |
 //!
-//! **How the coordinator wires it.** Settings → Clouds → Connect (`SettingsEvent::ConnectCloud`) calls
+//! **How it is wired.** Settings → Clouds → Connect (`SettingsEvent::ConnectCloud`) calls
 //! `dialogs::cloud_setup::open(window, cx)`: the dialog saves the connection, opens it and closes itself. The
 //! connection dialog (`remote.rs`) embeds the same view for "A cloud".
 //!

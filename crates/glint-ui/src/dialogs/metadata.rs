@@ -11,7 +11,7 @@
 //! | `exifDate`                               | [`exif_date`]                                              |
 //! | `invoke("meta_read")`, `meta_run`, `meta_cancel`, `useTool("exiftool")` | [`Backend`] (a fake in the tests) |
 //!
-//! **How the coordinator wires it.** `MenuEvent::RemovePersonalInfo { paths }`: `dialogs::metadata::open(window,
+//! **How it is wired.** `MenuEvent::RemovePersonalInfo { paths }`: `dialogs::metadata::open(window,
 //! cx, paths, Mode::Scrub)`. `MenuEvent::ChangeDateTaken { paths }`: `open(window, cx, paths, Mode::Date)`. Each
 //! keeps the files its mode can change and says so in a notification when none is left, as the TypeScript's
 //! toast did. The menus have already checked that the paths are on disk.

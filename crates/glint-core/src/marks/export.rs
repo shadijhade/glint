@@ -1,4 +1,4 @@
-//! Export marks… (PLAN.md F24, F33): everything marked below a folder into one file, Glint's JSON Lines or an
+//! Export marks…: everything marked below a folder into one file, Glint's JSON Lines or an
 //! `XYplorerTag.dat` that XYplorer's `tagload` merges.
 
 use super::{find, real, Sidecars, World};

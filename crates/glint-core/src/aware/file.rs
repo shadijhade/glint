@@ -1,7 +1,7 @@
 //! What can be found out about one file: one function per part ([`super::Part`]).
 //!
 //! Each takes what it needs and returns an `Option`: `None` is "not known", which the window draws as nothing
-//! (rule R1 of docs/gpui/aware/PLAN.md). None of them panics, whatever the path, and none of them reads a cloud
+//! (only what is known is said). None of them panics, whatever the path, and none of them reads a cloud
 //! file that isn't on the disk: the probe doesn't ask them to.
 
 use super::{Media, Origin, Signer, Text};

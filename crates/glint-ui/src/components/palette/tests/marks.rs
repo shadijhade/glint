@@ -1,4 +1,4 @@
-//! Tests of the palette's marks commands (docs/gpui/marks, F9): a label, tags, a comment, copied, pasted or
+//! Tests of the palette's marks commands: a label, tags, a comment, copied, pasted or
 //! cleared, for what is selected.
 
 use super::super::commands::{self, Command, Inputs, Run};

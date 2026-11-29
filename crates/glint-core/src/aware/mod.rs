@@ -1,4 +1,4 @@
-//! Finding things out about files and folders ahead of the click (docs/gpui/aware/PLAN.md): who has a file open,
+//! Finding things out about files and folders ahead of the click: who has a file open,
 //! where it came from, who signed it, a picture's size, a text file's lines, what is in a folder, whether the
 //! same bytes are elsewhere on the PC.
 //!

@@ -1,4 +1,4 @@
-//! Once after the update (5.6): the files instant search says carry a 0.16 color tag are settled, so the tag
+//! Once after the update: the files instant search says carry a 0.16 color tag are settled, so the tag
 //! becomes the label it is shown as, on the quiet lane, a batch at a time. Never twice: a marker in Glint's data
 //! folder says how far each drive got, so a stop (Glint closing) is taken up where it was. Where the service is
 //! not there or is older than marks, nothing happens and the next start tries again. A drive the index doesn't

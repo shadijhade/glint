@@ -1143,7 +1143,7 @@ fn the_headers_menu_is_a_menu_view_that_closes_after_a_choice(cx: &mut TestAppCo
         })
         .collect();
     assert_eq!(shape, vec!["heading Columns", "submenu Sort by", "submenu Group by"]);
-    // (Eleven columns since the marks' three: docs/gpui/marks.)
+    // (Eleven columns since the marks' three.)
     assert!(nodes.len() <= 15, "{} rows", nodes.len());
     ui.visual.update(|window, cx| window.click(("menu-row", 1usize), cx));
     ui.frame();

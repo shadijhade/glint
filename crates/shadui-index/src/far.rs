@@ -1,4 +1,4 @@
-//! Marks the record itself doesn't show (docs/gpui/marks/PLAN.md 6.4, and 14 item 6 for why): a `glint.*`
+//! Marks the record itself doesn't show: a `glint.*`
 //! stream that left the record, or a record whose attribute list did. `Tree::far` lists them; they are read here
 //! **through the file system**, never from the volume's clusters (a stream just written may still be in Windows'
 //! cache).

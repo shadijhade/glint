@@ -18,7 +18,7 @@
 //! | `renderChanges: false`, `renderComments: false` | inserted text is shown, deleted text and comments are not   |
 //! | the failed state's `fallback`                | [`DocxEvent::Failed`] and the file's icon with a note         |
 //!
-//! # Where the previewer is placed (for the coordinator)
+//! # Where the previewer is placed
 //!
 //! - **Which `choose.rs` arm.** `Choice::later(Body::Shell(Fallback::Icon), "docx")` for
 //!   `readable && !archived && one_of(entry, &DOCX_EXTS) && entry.size <= DOCX_MAX` becomes a `Body::Docx`.

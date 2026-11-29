@@ -1,4 +1,4 @@
-//! *In comments*: a plain word in a search also finds the files whose comment or tags hold it (docs/gpui/marks, F15).
+//! *In comments*: a plain word in a search also finds the files whose comment or tags hold it.
 //! The index says which files it found that way (`Found::Marked`, a hit's two bits) and never sends a comment's
 //! text; this reads the text, with the person's own rights, and finds the line to show under the row.
 //!
@@ -15,7 +15,7 @@
 //!
 //! - its path is in `inside.only` (found by something other than its name: the box's words are not asked of its
 //!   name), and so is [`key`] of its path, which is what tells it from a file found inside;
-//! - its path has an entry in `inside.hits`: no line until its marks are read (the row is there at once; M4: no
+//! - its path has an entry in `inside.hits`: no line until its marks are read (the row is there at once: no
 //!   placeholder), then the one line, which is a [`Hit`] with no number and no place.
 //!
 //! `rows.rs` puts the files with the mark under their own header, between *Names* and *Inside files*.

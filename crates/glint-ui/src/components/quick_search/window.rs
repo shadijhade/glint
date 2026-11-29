@@ -17,7 +17,7 @@
 //! corners Windows 11 gives its own pop-ups. Escape, a click elsewhere (it loses the foreground) or Alt+F4
 //! put it away.
 //!
-//! **Win32 calls never run inside a GPUI callback** (`STANDARDS.md` 5): showing, placing, hiding and bringing
+//! **Win32 calls never run inside a GPUI callback** (docs/architecture/ui.md): showing, placing, hiding and bringing
 //! the window forward all send it messages at once, so they are posted ([`core_bridge::post_to_ui`]) and run
 //! from the message pump. The checks that only read (is it in front?) are made where they are asked.
 
@@ -53,7 +53,7 @@ struct QuickWindow {
 
 impl Global for QuickWindow {}
 
-/// What the coordinator listens to: the things Quick Search asks of the rest of Glint.
+/// What the rest of Glint listens to: the things Quick Search asks of it.
 pub struct QuickSearchHub;
 
 impl EventEmitter<QuickSearchEvent> for QuickSearchHub {}

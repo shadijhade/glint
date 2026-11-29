@@ -534,7 +534,7 @@ pub fn try_shared(cx: &App) -> Option<Entity<Git>> {
     cx.try_global::<SharedGit>().map(|shared| shared.0.clone())
 }
 
-// ---- Plain functions for the coordinator --------------------------------------------------------------------
+// ---- Plain functions for the workspace ----------------------------------------------------------------------
 
 /// A tab's view of its repository (the TypeScript's `run.view`): `None` for a tab in no repository, and while the
 /// first status is being worked out.

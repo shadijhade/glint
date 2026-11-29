@@ -88,6 +88,6 @@ windows = { workspace = true, features = [
 ] }
 
 # Headless window tests (gpui-kit's test module) need gpui-kit's test-support feature. It is a dev-dependency
-# only: the app itself is built without it. NOTE(coordinator): the one Cargo.toml change beyond windows features.
+# only: the app itself is built without it.
 [dev-dependencies]
 gpui-kit = { version = "=0.9.1", features = ["test-support"] }

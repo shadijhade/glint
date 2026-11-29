@@ -321,20 +321,10 @@ pub struct Parsed {
     pub height: Option<u32>,
 }
 
-/// A naive date's ms, read as this PC's local time (a camera writes its own clock's time).
-fn local_ms(naive: &chrono::NaiveDateTime) -> Option<i64> {
-    use chrono::TimeZone;
-    chrono::Local
-        .from_local_datetime(naive)
-        .earliest()
-        .map(|t| t.timestamp_millis())
-}
-
-// TODO(coordinator): the same conversions are private in media.rs; from there when it exports them.
 fn when(value: &ExifDateTime) -> Option<i64> {
     match value {
         ExifDateTime::Aware(t) => Some(t.timestamp_millis()),
-        ExifDateTime::Naive(t) => local_ms(t),
+        ExifDateTime::Naive(t) => crate::media::local_ms(t),
     }
 }
 

@@ -1,4 +1,4 @@
-//! Tests of the dock's words and its end (card F2 of docs/gpui/aware): what the selection weighs and holds,
+//! Tests of the dock's words and its end: what the selection weighs and holds,
 //! what the end notices about the folder, and the bar drawing both. A fake disk stands behind the explorer, a
 //! fake probe behind Aware, and a fake index behind the bar.
 

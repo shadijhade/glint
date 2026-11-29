@@ -430,7 +430,7 @@ pub struct Settings {
     pub readme_open: bool,
     /// Folder history shared with zoxide, when it's installed.
     pub zoxide: bool,
-    /// Menus and the dock put forward the step that fits what is selected (docs/gpui/aware).
+    /// Menus and the dock put forward the step that fits what is selected.
     pub suggest: bool,
     /// What the person chooses is counted, on this PC only, to offer the likely step first.
     pub learn: bool,
@@ -439,10 +439,10 @@ pub struct Settings {
     pub auto_update: bool,
     /// Subtle tactile cues on Precision Touchpads (zoom detents, boundary bumps, File Basket snaps, checksum match).
     pub haptics: bool,
-    /// The labels a file can carry, in their order (Settings → Files → Labels; docs/gpui/marks).
+    /// The labels a file can carry, in their order (Settings → Files → Labels).
     pub labels: Vec<Label>,
-    /// What XYplorer's `tag.dat` gains comes into Glint when Glint starts or comes to the front (docs/gpui/marks,
-    /// F30). Off until chosen.
+    /// What XYplorer's `tag.dat` gains comes into Glint when Glint starts or comes to the front.
+    /// Off until chosen.
     pub follow_xyplorer: bool,
     /// Glint puts forward, as you work, what would help with what you are doing (`glint_ui::suggestions`): a
     /// setting that fits, a quicker way. Off, the same things only wait in Settings' Overview.
@@ -852,8 +852,8 @@ pub struct AppState {
     /// empty.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub notices: BTreeMap<String, String>,
-    /// What the person did before: the actions chosen for each kind of thing and where each kind of file went
-    /// (docs/gpui/aware). Not written while empty.
+    /// What the person did before: the actions chosen for each kind of thing and where each kind of file went.
+    /// Not written while empty.
     #[serde(skip_serializing_if = "Habits::is_empty")]
     pub habits: Habits,
 }

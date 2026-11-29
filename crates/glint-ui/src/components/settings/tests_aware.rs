@@ -1,4 +1,4 @@
-//! Tests of Settings' rows for suggestions and learning. Card G2 of docs/gpui/aware writes these.
+//! Tests of Settings' rows for suggestions and learning.
 
 use super::tests::*;
 use super::*;

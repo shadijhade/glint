@@ -26,7 +26,7 @@
 //! # Events
 //!
 //! The view emits [`FileListEvent`] for what belongs to another part (renaming, menus, dialogs); the
-//! coordinator wires them. See each variant. Dragging a selection that is in an archive out of the window
+//! workspace wires them. See each variant. Dragging a selection that is in an archive out of the window
 //! emits [`DragFromArchive`].
 //!
 //! # What the pointer does
@@ -101,7 +101,7 @@ const FIRST_WIDTH: f32 = 1200.;
 /// How wide a row's spot is, in row heights: its picture and the start of its name (`FileList::spot_of`).
 const SPOT_ROWS_WIDE: f32 = 9.;
 
-/// What the list tells the coordinator. Each is something another part of the app does.
+/// What the list tells the workspace. Each is something another part of the app does.
 #[derive(Clone, Debug, PartialEq)]
 pub enum FileListEvent {
     /// Enter (or leaving the box) on the rename box: rename `path` to `name`. The explorer's rename part
@@ -519,7 +519,7 @@ pub struct FileList {
 
 impl FileList {
     /// A details view of the tab in pane `pane` (0, or 1 in dual-pane view). It follows the pane's tab as it
-    /// changes. The coordinator places the entity in the workspace, keyed by pane, and shows it while the
+    /// changes. The workspace keeps the entity, keyed by pane, and shows it while the
     /// tab's view is the list (`ViewMode::List`, or `Columns` between its two side columns).
     pub fn new(pane: usize, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let explorer = explorer::explorer(cx);
@@ -1180,7 +1180,7 @@ impl FileList {
     }
 
     /// The menu key and Shift+F10: the menu of what is selected, at the focused item, else the folder's
-    /// (`keyboardMenu`). The coordinator puts it up where `at` says: the focused row's bottom-start corner,
+    /// (`keyboardMenu`). The workspace puts it up where `at` says: the focused row's bottom-start corner,
     /// inset a little (1.5 rem, `left + 24`), else near the list's top (`top + 8`).
     fn keyboard_menu(&mut self, window: &Window, cx: &mut Context<Self>) {
         let Some((target, line)) = self.explorer.read(cx).pane_tab(self.pane).map(|tab| {
@@ -1254,7 +1254,7 @@ impl FileList {
     }
 
     /// The pointer came to row `i`, or left it: resting there finds out what isn't known about its item, so its
-    /// menu opens knowing it (docs/gpui/aware). Leaving before the wait is over asks nothing.
+    /// menu opens knowing it. Leaving before the wait is over asks nothing.
     fn rest_on_row(&mut self, i: usize, hovered: bool, cx: &mut Context<Self>) {
         self.resting = None;
         if !hovered {

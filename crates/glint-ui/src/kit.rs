@@ -453,7 +453,7 @@ pub fn ltr_unit(text: impl Into<SharedString>) -> SharedString {
     }
 }
 
-/// A stand-in for a component a later wave builds: says what it is and what replaces it. Placeholders use
+/// A stand-in for a component that isn't built yet: says what it is and what replaces it. Placeholders use
 /// `t!`, theme tokens and the kit like everything else.
 #[derive(IntoElement)]
 pub struct Placeholder {
@@ -523,7 +523,7 @@ mod tests {
         for name in [
             IconName::Activity,
             IconName::AppWindow,
-            // Marks (docs/gpui/marks): the note mark, Comment… and Clear marks.
+            // Marks: the note mark, Comment… and Clear marks.
             IconName::StickyNote,
             IconName::MessageSquare,
             IconName::Eraser,

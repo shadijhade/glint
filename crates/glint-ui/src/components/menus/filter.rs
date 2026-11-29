@@ -1,4 +1,4 @@
-//! Finding a menu's rows by typing (docs/gpui/aware/PLAN.md, F3).
+//! Finding a menu's rows by typing.
 //!
 //! Pure logic over the menu's data (`Node`s): no drawing here. The menu's view shows what [`matches`] returns.
 

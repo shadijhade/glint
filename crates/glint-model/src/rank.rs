@@ -520,7 +520,7 @@ mod tests {
 
     #[test]
     fn in_a_path_letters_far_apart_are_not_a_match() {
-        let long_path = "C:\\Users\\me\\AppData\\Local\\Temp\\claude\\visualstudio\\scratchpad\\kingfisher-test";
+        let long_path = "C:\\Users\\me\\AppData\\Local\\Temp\\build\\cache\\scratchpad\\kingfisher-test";
         assert!(
             fuzzy_score("stetings", long_path, false).is_some() && fuzzy_score("stetings", long_path, true).is_none()
         );

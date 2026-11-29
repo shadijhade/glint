@@ -1,8 +1,8 @@
 //! The Suggested section of a menu, as data: every row's key, the rows put forward, and the menu dressed with
-//! its head and its suggestions (docs/gpui/aware/PLAN.md, F2 and section 5.5).
+//! its head and its suggestions.
 //!
 //! Everything here reads what it is given and nothing else, so it needs no window. A suggested row is a copy of
-//! a row the menu has further down (R3): the menu's own rows are never moved, changed or removed.
+//! a row the menu has further down: the menu's own rows are never moved, changed or removed.
 
 use super::event::{CloudPin, CompressFormat, MediaTool, MenuEvent, PdfTool};
 use super::spec::{Command, Entry, Head, Node, Run, Task};
@@ -265,7 +265,7 @@ fn walk<'a>(nodes: &'a [Node], menus: &mut Vec<&'a str>, found: Found<'a, '_>) -
                     return false;
                 }
             }
-            // S0: the labels' dots are card E2's (whether a dot is a row Suggested may copy).
+            // The labels' dots are not rows Suggested copies.
             Node::Menu { .. } | Node::Head(_) | Node::Heading(_) | Node::Separator | Node::Swatches(_) => {}
         }
     }

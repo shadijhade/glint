@@ -1,8 +1,8 @@
 //! A checksum copied from a download page, and whether a file matches it.
 //!
 //! The clipboard may hold the checksum a site gives for a download. [`copied_hash`] recognises one by its length,
-//! [`Sums`] holds what Glint worked out about a file, and [`verdict`] says whether the two agree (docs/gpui/aware
-//! plan, C2). Pure: the file is read by `glint_core::checksums`.
+//! [`Sums`] holds what Glint worked out about a file, and [`verdict`] says whether the two agree.
+//! Pure: the file is read by `glint_core::checksums`.
 
 /// How big a file may be before Glint won't read it only because the pointer rests on it or it is selected:
 /// 512 MiB. Past this, reading it for a checksum takes seconds of the disk's time that nobody asked for.

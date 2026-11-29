@@ -1,6 +1,6 @@
 //! Other files on this PC with the same bytes as one file.
 //!
-//! Card B2 of docs/gpui/aware: the index finds the files of exactly the same size, BLAKE3 proves which of them
+//! The index finds the files of exactly the same size, BLAKE3 proves which of them
 //! are the same bytes.
 
 use rayon::prelude::*;

@@ -1,8 +1,8 @@
-//! The marks filter of the open folder and fd's drives (F12): `label:important`, `label:red;orange`,
+//! The marks filter of the open folder and fd's drives: `label:important`, `label:red;orange`,
 //! `tag:netplan`, `comment:lacp` (every word; quotes keep a phrase), `has:label|tag|comment|mark`, and `!` before
 //! any of them for not. XYplorer's `lbl:`, `tags:` and `cmt:` are the same keys. A label answers to `tag:` too.
 //!
-//! The instant search service has its own copy (`shadui_index::query::MarksFilter`, PLAN.md 6.5): both run the
+//! The instant search service has its own copy (`shadui_index::query::MarksFilter`): both run the
 //! cases in `tests/fixtures/marks-filter.txt`, so they cannot drift.
 
 use super::Marks;

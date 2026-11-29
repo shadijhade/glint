@@ -380,7 +380,7 @@ pub fn tags() -> Result<Vec<(String, u64)>, Error> {
 }
 
 /// Every label and tag on the indexed drives with how many items have it, most used first, and how many items
-/// have a comment (docs/gpui/marks). An older service closes the pipe on it: an Io error.
+/// have a comment. An older service closes the pipe on it: an Io error.
 pub fn marks() -> Result<proto::MarkCounts, Error> {
     call_pooled(marks_ref)
 }

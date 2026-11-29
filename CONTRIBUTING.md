@@ -23,7 +23,7 @@ The first build compiles GPUI and all the other dependencies and takes several m
 
 ## Where things are
 
-Five crates make a workspace (`Cargo.toml`): `crates/glint` is `Glint.exe` (a thin `main.rs`, its resources, the bundled tools and the installer), `crates/glint-ui` is everything on screen, `crates/glint-core` is the engine (files, search, archives, media, clouds… with no window), `crates/glint-model` is pure logic with nothing to link against (sorting, formatting, paths, settings, text), and `crates/shadui-index` is the instant search service. The rules for UI code are in [docs/gpui/STANDARDS.md](docs/gpui/STANDARDS.md), and `crates/glint-ui/src/lib.rs` says in what order to read it.
+Five crates make a workspace (`Cargo.toml`): `crates/glint` is `Glint.exe` (a thin `main.rs`, its resources, the bundled tools and the installer), `crates/glint-ui` is everything on screen, `crates/glint-core` is the engine (files, search, archives, media, clouds… with no window), `crates/glint-model` is pure logic with nothing to link against (sorting, formatting, paths, settings, text), and `crates/shadui-index` is the instant search service. How the interface is built, and the rules its views keep to, are in [docs/architecture/ui.md](docs/architecture/ui.md), and `crates/glint-ui/src/lib.rs` says in what order to read the crate.
 
 | Path | What it is |
 | :--- | :--- |
@@ -33,13 +33,13 @@ Five crates make a workspace (`Cargo.toml`): `crates/glint` is `Glint.exe` (a th
 | `crates/glint-ui/src/components/` (`tab_strip`, `sidebar`, `address_bar`, `command_bar`, `status_bar`, `pane_bars`, `compare_bar`, `palette`, `menus`, `copy_queue`, `this_pc`, `frequent_folders`, `gallery_months`, `git`) | The chrome around the files: tabs, the sidebar and its folder tree, the address bar, the command bar, the status bar, the compare bar, `Ctrl+K`, context menus, the copy queue, This PC, and Git's chip and cards |
 | `crates/glint-ui/src/components/disk_usage/`, `crates/glint-model/src/usage.rs` | Disk-usage maps: the squarified treemap layout, painting, colors by type, age or growth |
 | `crates/glint-ui/src/explorer/inside.rs`, `crates/glint-model/src/text.rs` | Searching inside files as part of the one search (ripgrep, the content index, documents): the files found and their matching lines |
-| `crates/glint-ui/src/components/preview/`, `crates/glint-model/src/hex.rs`, `crates/glint-model/src/cast.rs`, `crates/glint-model/src/json_tree.rs`, `crates/glint-model/src/markdown.rs`, `crates/glint-model/src/file_types.rs` | The preview pane and Quick Look: pictures, the Media Foundation player, PDFs and books, Markdown with math (RaTeX) and diagrams (Mermaid, Graphviz), JSON trees, tables, hex, asciinema playback, 3D models, programs and DLLs; and what kind of file is what |
+| `crates/glint-ui/src/components/preview/`, `crates/glint-model/src/hex.rs`, `crates/glint-model/src/json_tree.rs`, `crates/glint-model/src/markdown.rs`, `crates/glint-model/src/file_types.rs` | The preview pane and Quick Look: pictures, the Media Foundation player, PDF pages, Word documents, Markdown, JSON trees, tables and workbooks, SQLite databases, notebooks, hex, programs and DLLs, with Windows' own preview handlers for the rest; and what kind of file is what |
 | `crates/glint-ui/src/components/terminal/` | The terminal under the files: `alacritty_terminal`'s emulator, the shell's session (`session.rs`, ConPTY through `crates/glint-core/src/term.rs`), keys and links |
 | `crates/glint-ui/src/components/settings/` | Settings, one file per page |
 | `crates/glint-ui/src/dialogs/` | The dialogs: Clean up, Find duplicates, X-Ray, Compare two files, Send, Remote, Rules, Convert, Media, PDF tools, Backups, Drive health… (`drive_health.rs` is the exemplar) |
 | `crates/glint-ui/src/core_bridge.rs`, `crates/glint-ui/src/actions.rs`, `crates/glint-ui/src/kit.rs`, `crates/glint-ui/src/theme.rs`, `crates/glint-ui/src/i18n.rs` | How a view calls the engine without waiting; commands and their keys; the controls every view uses (the only place gpui-component is touched); colors and sizes as tokens; every string (`t!`), right to left |
 | `locales/`, `crates/glint-model/src/i18n.rs`, `crates/glint-model/src/po.rs`, `crates/glint-model/build.rs`, `scripts/i18n.mjs` | The interface's languages: the gettext catalogs, compiling them into Glint, picking Windows' language, and finding every text for the translators ([docs/translating.md](docs/translating.md)) |
-| `crates/glint-ui/src/platform/` | Windows-only code behind the window: one copy at a time and later launches (`launch.rs`), the tray, the window's place, drag and drop, file pickers, Windows' preview handlers (`preview_host.rs`), read-aloud |
+| `crates/glint-ui/src/platform/` | Windows-only code behind the window: one copy at a time and later launches (`launch.rs`), the tray, the window's place, drag and drop, file pickers, Windows' preview handlers (`preview_host.rs`), touchpad haptics |
 | `crates/glint-ui/src/updater.rs`, `crates/glint-ui/src/old_settings/` | Finding and installing updates (latest.json, the signed installer); reading the old WebView app's settings at the first start |
 | `crates/glint-model/src/store.rs`, `crates/glint-model/src/paths.rs`, `crates/glint-model/src/entries.rs`, `crates/glint-model/src/collate.rs`, `crates/glint-model/src/format.rs`, `crates/glint-model/src/rank.rs`, `crates/glint-model/src/plain.rs`, `crates/glint-model/src/grid.rs` | Pure logic: settings and saved things, paths and places (`shell:RecycleBinFolder`, `remote:<id>\…`), listings, natural sort, how sizes and times read, ranking folders by how often and recently they're opened, plain words in the search box read as filters, the grid's tile sizes |
 | `crates/glint-core/src/fsx.rs` | Folder listing (Win32 `FindFirstFileExW`), with cloud files' (OneDrive's) states |
@@ -54,12 +54,12 @@ Five crates make a workspace (`Cargo.toml`): `crates/glint` is `Glint.exe` (a th
 | `crates/glint-core/src/recycle.rs` | The Recycle Bin as a place: its items from the shell and their `$I` records, and emptying it ([docs/recycle-bin.md](docs/recycle-bin.md)) |
 | `crates/glint-core/src/compare.rs`, `crates/glint-ui/src/components/compare_bar/` | Compare panes down through subfolders and by contents, and what Sync copies |
 | `crates/glint-core/src/filediff.rs`, `crates/glint-ui/src/dialogs/compare_files.rs` | Compare two files: text side by side (Difftastic's structural diff, or line by line), pictures, and bytes |
-| `crates/glint-core/src/markdown.rs`, `crates/glint-core/src/jq.rs`, `crates/glint-core/src/sheet.rs`, `crates/glint-core/src/data_lens.rs`, `crates/glint-core/src/sql.rs`, `crates/glint-core/src/pe.rs`, `crates/glint-core/src/media.rs`, `crates/glint-core/src/metadata.rs` | Glint's own previews' engines: Markdown (comrak), JSON, YAML and TOML as a tree with jq filters (jaq, in a process of its own), Excel, OpenDocument and Parquet tables, CSV and SQLite, Query (SQL, read-only), programs and DLLs, and photo, video and music details |
+| `crates/glint-core/src/jq.rs`, `crates/glint-core/src/sheet.rs`, `crates/glint-core/src/data_lens.rs`, `crates/glint-core/src/sql.rs`, `crates/glint-core/src/pe.rs`, `crates/glint-core/src/media.rs`, `crates/glint-core/src/metadata.rs` | Glint's own previews' engines: JSON, YAML and TOML as a tree with jq filters (jaq, in a process of its own), Excel, OpenDocument and Parquet tables, CSV and SQLite, Query (SQL, read-only), programs and DLLs, and photo, video and music details |
 | `crates/glint-core/src/git.rs`, `crates/glint-ui/src/components/git/` | Git status in folders, the branch, `git:` filters and a changed file's changes, read with gitoxide (nothing written), and a folder's README card |
 | `crates/glint-core/src/term.rs`, `crates/glint-core/src/projects.rs`, `crates/glint-core/src/scripts.rs` | ConPTY through portable-pty and the folder each prompt reports, the Run menu (package.json, justfile, Cargo, uv) and script actions from the Scripts folder |
 | `crates/glint-core/src/doctext.rs`, `crates/glint-core/src/ocr.rs` | The search inside files: documents (PDF, Office, OpenDocument, EPUB, read in worker processes) and text in pictures (Windows' OCR) |
 | `crates/glint-core/src/cleanup.rs`, `crates/glint-core/src/dedup.rs`, `crates/glint-core/src/convert.rs`, `crates/glint-core/src/batch_rename.rs` | Clean up (Czkawka's modes too), Find duplicates (hard links, block clones), Convert pictures (rimage) and batch rename |
-| `crates/glint-core/src/media_tools.rs`, `crates/glint-core/src/pdf_tools.rs`, `crates/glint-core/src/docconvert.rs`, `crates/glint-core/src/shrink.rs`, `crates/glint-core/src/wof.rs`, `crates/glint-core/src/backup.rs`, `crates/glint-core/src/vault.rs`, `crates/glint-core/src/songtags.rs`, `crates/glint-core/src/drivehealth.rs` | The things done to files: FFmpeg's Media menu, PDF tools (pdfcpu), Convert documents, Make smaller, compress in place (WOF), restic backups, age vaults, song tags, drive health |
+| `crates/glint-core/src/media_tools.rs`, `crates/glint-core/src/pdf_tools.rs`, `crates/glint-core/src/docconvert.rs`, `crates/glint-core/src/shrink.rs`, `crates/glint-core/src/wof.rs`, `crates/glint-core/src/backup.rs`, `crates/glint-core/src/songtags.rs`, `crates/glint-core/src/drivehealth.rs` | The things done to files: FFmpeg's Media menu, PDF tools (pdfcpu), Convert documents, Make smaller, compress in place (WOF), restic backups, song tags, drive health |
 | `crates/glint-core/src/xray.rs`, `crates/glint-core/src/sign.rs`, `crates/glint-core/src/defender.rs`, `crates/glint-core/src/locks.rs`, `crates/glint-core/src/timeline.rs` | The File X-Ray (checksums, streams, signatures), Defender scans, what's locking a file (Restart Manager) and recent changes |
 | `crates/glint-core/src/localsend.rs`, `crates/glint-ui/src/dialogs/share.rs` | Share: LocalSend devices nearby and Windows' own Share, in one dialog |
 | `crates/glint-core/src/remote/` | Remote connections as read-only folders: S3 (signed requests) and WebDAV over HTTPS, SFTP through Windows' own `sftp.exe`, rclone's remotes, secrets in Credential Manager ([docs/remote.md](docs/remote.md)) |
@@ -88,6 +88,34 @@ Five crates make a workspace (`Cargo.toml`): `crates/glint` is `Glint.exe` (a th
 -   **Wrap the best tools.** Fast Rust CLIs run as sidecars, and their arguments are always built in Rust from typed options, never passed through from the UI.
 -   **Behave like Windows.** File operations go through the shell, so Recycle Bin, conflicts and permissions work the way people expect.
 -   **Nothing elevated by default.** Anything that needs administrator rights is opt-in and documented.
+
+## Code style
+
+-   **Formatting and lints.** `rustfmt.toml` at the root sets the width (120). Clippy is clean with `-D warnings`; an `#[allow]` needs a comment next to it saying why the lint is wrong for the case.
+-   **Never panic on input.** No `unwrap()`, `expect()`, indexing that can go out of bounds, or `as` cast that can truncate, on anything that comes from outside: what a person typed, file names, file contents, settings files, the index service. Return `Option` or `Result`, or clamp. `expect("…")` is for an invariant that is local and obvious, with a message saying why it holds.
+-   **`unsafe` is for Win32 calls**, and every `unsafe` block gets a `// SAFETY:` line.
+-   **Where code goes.** `glint-model` is pure logic: no GPUI, no window, no I/O beyond reading what it's given, so it builds and tests fast. `glint-core` is the engine and has no window. `glint-ui` is the views. The service in `shadui-index` runs as LocalSystem and keeps few dependencies.
+-   **Comments** are plain sentences about what something is for and why, written for a newcomer. They don't restate the code. A public item gets a `///` line, and anything surprising (a Windows quirk, "Explorer sorts this way, so we do too") keeps its note.
+-   **Tests** live in `#[cfg(test)] mod tests` at the bottom of the file (or a `tests.rs` beside a big module), in plain `#[test]` functions named for what they check.
+-   **No `todo!()`, `unimplemented!()` or placeholder logic** in what you send.
+
+## The interface
+
+[docs/architecture/ui.md](docs/architecture/ui.md) is the full guide: the window's parts, depth, states, motion, and what the menus, the suggestions and the marks keep to. The rules that matter most:
+
+-   **Use the kit.** Views build from `glint_ui::kit` and never import `gpui_component`; colors and sizes come from `glint_ui::theme`, never literals.
+-   **Every string goes through `t!`**, with English as the key ([docs/translating.md](docs/translating.md)).
+-   **Accessibility is required.** Every control has a role and a name, and everything works from the keyboard.
+-   **Right to left works.** Use the kit's start/end helpers, never left and right, and try a new view with `GLINT_LANGUAGE=ar` and an Arabic file name.
+-   **The UI thread never waits.** Disk, the index service, processes and hashing run on background tasks, and a modal Win32 loop never runs inside a GPUI callback (`core_bridge::post_to_ui`).
+-   **File operations go through the explorer** (`crates/glint-ui/src/explorer/`), which offers Undo and words the result, never straight to `glint-core` from a view.
+
+## Testing
+
+-   **Logic** in `glint-model` and `glint-core` is tested with plain unit tests.
+-   **Views** are tested headless on GPUI's test platform: `testing::init(cx)`, `testing::open_window(cx, …)`, `let _guard = testing::lock();` in every test that renders (language and direction are process-wide), and `window.render_frame(cx)` before querying. A model takes its data from a `Source` the test replaces, so no test touches the real engine ([docs/architecture/ui.md](docs/architecture/ui.md#building-a-view)).
+-   **The real app** is driven by `tests\e2e\run.ps1` with real clicks and keys ([tests/e2e/README.md](tests/e2e/README.md)).
+-   **A change made for speed is measured** before and after, in the real app where it can be (`GLINT_FRAME_LOG=1`, `GLINT_BENCH_START`, `npm run bench`), and the numbers go in its commit.
 
 ## Checks
 

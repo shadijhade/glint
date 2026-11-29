@@ -36,7 +36,7 @@
 //! - **Everything whose part isn't built** (share, compress, inspect, scripts, tags, the dialogs of the tools)
 //!   is a [`MenuEvent`] naming what was chosen and for which paths. [`MenuHost`] emits it.
 //!
-//! # Wiring (the coordinator)
+//! # Wiring
 //!
 //! 1. Make the host once per window, keep it, and draw it as the **last child of the window's root** so the
 //!    menu is above everything: `let menus = cx.new(MenuHost::new);` ... `.child(self.menus.clone())`.
@@ -93,11 +93,10 @@ pub use spec::{key_text, visible_items, Badge, Command, Entry, Head, HeadPicture
 pub use view::{MenuView, MenuViewEvent};
 
 use crate::components::git;
-use crate::core_bridge::{self, Core};
+use crate::core_bridge::{self, main_window};
 use crate::explorer::{try_explorer, NavOptions};
 use crate::kit::prelude::*;
 use crate::{aware, i18n, persistence, state, t};
-use glint_core::host::Manager as _;
 use glint_model::aware::{Facts, Pick, Probed, Shape};
 use glint_model::entries::{is_archived, is_closed, is_recycled, is_remote, FileEntry, GitMark};
 use glint_model::paths::{base_name, is_folder_path, is_remote_path, is_root, remote_id_of};
@@ -383,7 +382,7 @@ impl MenuHost {
         let mut usual: Vec<Node> = send_to::usual_row(&paths, &ctx.places, ext.as_deref(), folders_only, &ctx.folder)
             .into_iter()
             .collect();
-        // A marks file on this PC's disks offers to bring its marks in (card P1).
+        // A marks file on this PC's disks offers to bring its marks in.
         if let ([only], true) = (chosen, movable) {
             usual.extend(smart::import_marks_row(&only.path, &only.name).filter(|_| !only.dir));
         }
@@ -1202,14 +1201,6 @@ impl MenuHost {
     fn unanswered(what: SharedString, window: &mut Window, cx: &mut Context<Self>) {
         window.push_notification(Notification::error(t!("Windows didn't answer")).title(what), cx);
     }
-}
-
-/// The window shell dialogs use as their owner (`getCurrentWindow()`).
-fn main_window(cx: &App) -> Option<glint_core::host::Window> {
-    let core = cx.try_global::<Core>()?;
-    core.app
-        .window(crate::workspace::MAIN)
-        .or_else(|| core.app.windows().into_values().next())
 }
 
 /// An editor's name for "Open with <name>": its file's name without ".exe" (`editorName`).

@@ -64,7 +64,7 @@ pub enum Request {
         frn: u64,
     },
     /// Every label and tag on the indexed drives with how many items have it, and how many items have a
-    /// comment (Marks; docs/gpui/marks). A service from before closes the pipe on it.
+    /// comment (Marks). A service from before closes the pipe on it.
     Marks,
     /// The marked items right inside a folder: their names and marks, never a comment's text (MarksIn). A
     /// service from before closes the pipe on it.

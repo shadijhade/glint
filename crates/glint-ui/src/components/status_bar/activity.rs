@@ -1,6 +1,6 @@
 //! The activity popover: what a click on "Changing now" opens. A compact list of the files being written in the
 //! folder right now (name, where in the folder, the size as it grows, how long since the last write), newest
-//! first, and the switch for Freeze order (`explorer/freeze.rs`). Card 2.B.8 of the 0.16 brief.
+//! first, and the switch for Freeze order (`explorer/freeze.rs`).
 //!
 //! **Built on what already knows the folder is changing.** Nothing here watches the disk: "Changing now" is
 //! Aware's pulse of the folder watcher's notices, and the listing the explorer re-reads on each of them says

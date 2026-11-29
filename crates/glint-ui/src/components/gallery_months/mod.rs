@@ -7,7 +7,7 @@
 //! | `GalleryMonths({rows, tab, current})` | [`GalleryMonths`], one per pane; it reads the pane's rows and focus itself |
 //! | `go(entry)` (`updateTab`)       | selects the month's first item and focuses it, in the explorer            |
 //!
-//! # How the coordinator wires it
+//! # How it is wired
 //!
 //! - **Make it once per pane**: `cx.new(|cx| GalleryMonths::new(pane, window, cx))`.
 //! - **Place it beside the list or grid**, at its end edge, as `Explorer.tsx` did (`galleryHere && !mapRows &&

@@ -1,4 +1,4 @@
-//! The bars over a pane's list that say what it shows (wave 15, pane-bars): the search bar while a search's results
+//! The bars over a pane's list that say what it shows: the search bar while a search's results
 //! are shown, and the bar for a folder listed from instant search's index because Windows keeps it closed.
 //! Ported from the two bars of `Explorer.tsx` (the `find &&` block and `ClosedBar`).
 //!
@@ -20,7 +20,7 @@
 //!   from instant search." (“to itself” when Windows refused even administrators), with **Get access** where that
 //!   can help (not for a folder on another computer, nor one Windows refused).
 //!
-//! # How the coordinator wires it
+//! # How it is wired
 //!
 //! One [`PaneBars`] per pane, drawn above the compare bar (the workspace already does). It draws nothing when its
 //! pane has nothing to say, and emits no events: it acts on the explorer and the saved state itself.

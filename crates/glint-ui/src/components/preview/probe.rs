@@ -2,7 +2,7 @@
 //! `TextPreview` and `MarkdownPreview` in FilePreview.tsx did around the highlighted text: show why a file can't be
 //! read, say a file is empty, and send a file that isn't text to Windows' previewer (or its bytes).
 //!
-//! The text itself is the preview-text agent's ([`TextPreview`], [`MarkdownPreview`]); this view builds one of
+//! The text itself is drawn by the text previewers ([`TextPreview`], [`MarkdownPreview`]); this view builds one of
 //! them once the start of the file is known to be text.
 
 use super::hex::HexPreview;

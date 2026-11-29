@@ -1,8 +1,8 @@
-//! What the selection weighs and holds, said in the dock's words (docs/gpui/aware/PLAN.md, F10).
+//! What the selection weighs and holds, said in the dock's words.
 //!
 //! The counts the bar says today ([`counts`]) gain what was found out about the selection: a folder's inside
 //! ("3.2 GB · 1,204 files inside"), and what fits the files ("1,230 lines", "12 min 31 s", "1920 × 1080",
-//! "48 pages"). Nothing is said that isn't known (R1): an unknown part is left out, never a placeholder.
+//! "48 pages"). Nothing is said that isn't known: an unknown part is left out, never a placeholder.
 //! Nothing here touches GPUI's windows, so the words are tested on their own.
 
 use super::summary::{counts, Summary};

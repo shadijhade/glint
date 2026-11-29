@@ -1,4 +1,4 @@
-//! Tests of the head and Suggested as data. Card E2 of docs/gpui/aware writes these.
+//! Tests of the head and Suggested as data.
 
 use super::head::{folder_head, folder_head_with, head_of, Extras};
 use super::smart::{dress, keys, reason, row_for, zone};
@@ -94,7 +94,7 @@ fn every_row_that_can_be_chosen_has_a_key_and_two_rows_share_one_only_when_they_
             let key = row.run.key().unwrap_or_else(|| panic!("{:?} has no key", row.label));
             if let Some((_, other)) = seen.iter().find(|(k, _)| *k == key) {
                 // The same key twice is the same action (a row in the strip and in the list, say), or one kind of
-                // action on different things: PLAN.md 5.5 gives every tag colour `do:tags`.
+                // action on different things: every tag colour has `do:tags`.
                 if key != "do:tags" && key != "do:open-with-editor" {
                     assert_eq!(*other, row.run, "{key} is two different actions");
                 }
@@ -672,7 +672,7 @@ fn suggested_never_copies_a_dot_and_the_marks_events_keep_their_keys() {
     }
 }
 
-// ---- A marks file's own row (card P1 of docs/gpui/marks) --------------------------------------------------
+// ---- A marks file's own row ------------------------------------------------------------------------------
 
 #[test]
 fn a_marks_file_is_known_by_its_name_alone() {

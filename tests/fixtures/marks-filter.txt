@@ -1,4 +1,4 @@
-# The marks filter's cases (docs/gpui/marks/PLAN.md 6.5, F12). Run by glint-model's tests (marks::Wanted) and
+# The marks filter's cases. Run by glint-model's tests (marks::Wanted) and
 # shadui-index's (query::MarksFilter), so the two copies of the filter cannot drift.
 #
 # One case a line: query | label | tags | comment | yes or no
@@ -11,7 +11,7 @@
 #
 # Decided here, for both copies:
 # - label: matches the label only. tag: matches a tag or the label, so tag:red finds what it found in 0.16.
-# - has:label is the label only: a 0.16 color tag is a tag until it is moved (PLAN.md 5.6).
+# - has:label is the label only: a 0.16 color tag is a tag until it is moved.
 # - A tag and a label match whole and in any case; a comment word or "phrase" matches inside the comment, any case.
 # - Several terms all hold; ; inside one term is or.
 # - , is or too in tag: (as in 0.16: tag:red,blue), and part of the name in label: (a label may hold a comma).

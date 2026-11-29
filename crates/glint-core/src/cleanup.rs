@@ -1270,7 +1270,7 @@ mod tests {
         // A file whose own name starts with a dot isn't in a hidden folder.
         assert!(!in_dot_folder(r"C:\Users\me", r"C:\Users\me\photos\.hidden.jpg"));
         // Looking in a hidden folder itself was asked for.
-        assert!(!in_dot_folder(r"C:\Users\me\.claude\proj", r"C:\Users\me\.claude\proj\a\b.jpg"));
+        assert!(!in_dot_folder(r"C:\Users\me\.cache\proj", r"C:\Users\me\.cache\proj\a\b.jpg"));
         assert_eq!((duration(5), duration(245), duration(3723)), ("0:05".to_string(), "4:05".to_string(), "1:02:03".to_string()));
     }
 

@@ -2,7 +2,7 @@
 //!
 //! [`probe`] makes one job on the lane for every part of every ask (pictures' sizes are read together through
 //! the I/O ring, as one job), and each job sends its answer the moment it has it. A part that can't be known
-//! sends nothing: the window draws nothing for it (rule R1 of docs/gpui/aware/PLAN.md).
+//! sends nothing: the window draws nothing for it (only what is known is said).
 
 use super::{file, inside, pool, twins, Answer, Ask, Lane, Media, Part};
 use crate::host::ipc::Channel;

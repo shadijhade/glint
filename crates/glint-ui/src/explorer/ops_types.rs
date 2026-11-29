@@ -153,10 +153,10 @@ pub enum UndoAction {
     /// replaced files records `[Restore(replaced), Recycle(made)]`: what was made is recycled, then the
     /// originals come back).
     Sequence(Vec<UndoAction>),
-    /// Marks changed (docs/gpui/marks): each item gets back the marks it had, through glint-core's `marks_put`.
+    /// Marks changed: each item gets back the marks it had, through glint-core's `marks_put`.
     /// Not a file operation of Windows' file engine.
     Marks(Vec<(String, Marks)>),
-    /// An import's labels taken back (docs/gpui/marks, wave 6): Settings' labels become `before`, but only while
+    /// An import's labels taken back: Settings' labels become `before`, but only while
     /// they are still `made` (what the import left them as); the person's own changes since are never undone.
     /// Run in the interface, not a file operation.
     Labels { before: Vec<Label>, made: Vec<Label> },

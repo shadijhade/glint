@@ -234,11 +234,11 @@ fn details(path: &str, cover: bool) -> Option<MediaDetails> {
 }
 
 /// A naive date's milliseconds, read as this PC's local time (a camera writes its own clock's time).
-fn local_ms(naive: &NaiveDateTime) -> Option<f64> {
+pub(crate) fn local_ms(naive: &NaiveDateTime) -> Option<i64> {
     Local
         .from_local_datetime(naive)
         .earliest()
-        .map(|t| t.timestamp_millis() as f64)
+        .map(|t| t.timestamp_millis())
 }
 
 fn when(value: &ExifDateTime) -> (String, Option<f64>) {
@@ -247,7 +247,10 @@ fn when(value: &ExifDateTime) -> (String, Option<f64>) {
             format!("{} {}", t.format("%Y-%m-%d %H:%M:%S"), t.offset()),
             Some(t.timestamp_millis() as f64),
         ),
-        ExifDateTime::Naive(t) => (t.format("%Y-%m-%d %H:%M:%S").to_string(), local_ms(t)),
+        ExifDateTime::Naive(t) => (
+            t.format("%Y-%m-%d %H:%M:%S").to_string(),
+            local_ms(t).map(|ms| ms as f64),
+        ),
     }
 }
 

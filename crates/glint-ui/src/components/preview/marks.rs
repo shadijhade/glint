@@ -1,13 +1,13 @@
-//! The Marks block at the head of the preview pane's details and Quick Look's (docs/gpui/marks, F8, F20): the
+//! The Marks block at the head of the preview pane's details and Quick Look's: the
 //! labels' dots, the tags as chips with a box to add one, the comment in a box that grows.
 //!
 //! A [MarksBlock] is made with the paths it is about (one item in an [EntryView](super::frame::EntryView), the
 //! selection in the pane's deck). What it draws comes from memory: the marks the rows already hold
 //! ([RowFacts::marks_among]), and for the paths they don't, one read through the tags hub's backend on core's
-//! runtime. Until every path is known it draws nothing (M4). It reads again when the hub says [TagsChanged] for
+//! runtime. Until every path is known it draws nothing. It reads again when the hub says [TagsChanged] for
 //! one of its paths, and leaves a box the person is typing in alone.
 //!
-//! Every change goes through [set_marks], so it is one Undo step with its notice. Where the marks are kept (F20)
+//! Every change goes through [set_marks], so it is one Undo step with its notice. Where the marks are kept
 //! comes from a source the block takes ([init_home]; core's [home_of](glint_core::marks::home_of) on a blocking
 //! thread in the app), so the UI thread never asks a volume.
 //!

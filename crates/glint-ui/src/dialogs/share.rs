@@ -13,7 +13,7 @@
 //! | `ShareDialog`                                | [`ShareDialog`]                                               |
 //! | toasts                                       | [`NearbyEvent`] raised by the model, shown as notifications by the dialog |
 //!
-//! **How the coordinator wires it.**
+//! **How it is wired.**
 //!
 //! - `MenuEvent::Share { paths }` is `share::open(window, cx, paths)`: every menu, the palette and the dock lead
 //!   here. With no paths the dialog only looks and receives.

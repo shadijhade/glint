@@ -671,7 +671,7 @@ impl FileList {
             .py(px(1.))
             // The label's wash: a rounded fill inside the line, as the highlight is, and drawn before it, so the
             // pointer's fill lies over it. A selected row and the folder dropped on show their one fill alone:
-            // their tints are fainter than a wash, which would read as the state (M11: a label is not a state).
+            // their tints are fainter than a wash, which would read as the state (a label is not a state).
             .children(marked.as_ref().and_then(|marked| marked.label.as_ref()).filter(|_| !selected && !dropping).map(|label| {
                 div()
                     .id(("file-row-wash", i))
@@ -710,7 +710,7 @@ impl FileList {
                 MouseButton::Middle,
                 cx.listener(move |this, event: &MouseDownEvent, window, cx| this.row_down(i, event, window, cx)),
             );
-        // The pointer resting on a row finds out what isn't known about its item (docs/gpui/aware); on a folder it
+        // The pointer resting on a row finds out what isn't known about its item; on a folder it
         // also reads the folder ahead, and leaving it stops that (`hoverFolder`).
         let line = line.on_hover(cx.listener(move |this, hovered: &bool, _, cx| {
             this.rest_on_row(i, *hovered, cx);
@@ -881,12 +881,12 @@ pub(super) fn describe_marked(
     out.into()
 }
 
-// ---- The marks: a label, tags, a comment (docs/gpui/marks) --------------------------------------------------
+// ---- The marks: a label, tags, a comment --------------------------------------------------
 
 /// The most chips the Tags column draws, whatever the width.
 const MOST_CHIPS: usize = 16;
 
-/// What a row draws of its item's marks, made only for an item whose marks are read and not empty (M4): a row
+/// What a row draws of its item's marks, made only for an item whose marks are read and not empty: a row
 /// without marks makes none of this.
 pub(super) struct RowMarks {
     pub label: Option<LabelLook>,

@@ -1,5 +1,5 @@
-//! The labels: named colors, one of which an item may carry (F1, 5.5), and what a row draws for an item's
-//! marks, old color tags included (5.6).
+//! The labels: named colors, one of which an item may carry, and what a row draws for an item's
+//! marks, old color tags included.
 
 use super::Marks;
 use serde::{Deserialize, Serialize};
@@ -102,7 +102,7 @@ pub(crate) fn shown_label<'a>(labels: &'a [Label], marks: &'a Marks) -> (Option<
     (None, None)
 }
 
-/// What a row draws for an item's marks (5.5, 5.6).
+/// What a row draws for an item's marks.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Shown {
     /// The label's name to draw: the label's name now when this PC has it (by an old name too), else the file's.
@@ -134,7 +134,7 @@ pub fn shown(labels: &[Label], marks: &Marks) -> Shown {
     Shown { label: None, place: None, tags: marks.tags.clone() }
 }
 
-/// What a file's marks are written as the next time they are written (5.5, 5.6): tidy, a 0.16 color tag made
+/// What a file's marks are written as the next time they are written: tidy, a 0.16 color tag made
 /// the label, and an old name of a label made its new name. A label this PC lacks stays as the file says it.
 pub fn settled(labels: &[Label], marks: &Marks) -> Marks {
     let mut m = super::tidy(marks);

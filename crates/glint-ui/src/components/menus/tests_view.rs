@@ -1,4 +1,4 @@
-//! Tests of the menu's view: the head, reasons, typing, the slide. Card E1 of docs/gpui/aware writes these.
+//! Tests of the menu's view: the head, reasons, typing, the slide.
 //!
 //! The menus here are built by hand and shown alone in a window, so what is checked is the view and nothing
 //! about what the menus hold (`tests.rs` does that).

@@ -1,13 +1,11 @@
-//! Marks on files and folders (docs/gpui/marks/PLAN.md): a label, tags and a comment, kept in the first of
-//! three homes that works (5.4): the file's own streams ([`streams`]), `.glint-marks` beside it ([`beside`]),
+//! Marks on files and folders (docs/marks.md): a label, tags and a comment, kept in the first of
+//! three homes that works: the file's own streams ([`streams`]), `.glint-marks` beside it ([`beside`]),
 //! or the ledger on this PC ([`ledger`]). What they hold and the filter are glint-model's ([`glint_model::marks`]).
 //!
 //! - Reading and writing: [`marks_read`], [`marks_set`], [`marks_put`], [`read`]; fd's drives: [`matches`].
 //! - Following an item Glint copies or moves: [`carry`].
 //! - Every label and tag in use: [`marks_all`].
 //! - Out and in: [`marks_export`], [`import_plan`], [`import_apply`], [`xyplorer_found`].
-//!
-//! The S0 contracts: the bodies that do nothing are filled by the wave's cards (PLAN.md section 9).
 
 pub mod apply;
 pub mod beside;
@@ -41,7 +39,7 @@ use std::sync::{Arc, Mutex, MutexGuard, RwLock};
 /// The labels of this PC, handed over by the interface (Settings → Files → Labels); None until it does.
 static LABELS: RwLock<Option<Vec<Label>>> = RwLock::new(None);
 
-/// Tells core the PC's labels, so a write settles a 0.16 color tag into the label it is shown as (5.6).
+/// Tells core the PC's labels, so a write settles a 0.16 color tag into the label it is shown as.
 pub fn set_labels(labels: Vec<Label>) {
     *LABELS.write().unwrap_or_else(|e| e.into_inner()) = Some(labels);
 }
@@ -174,11 +172,12 @@ fn work(items: Vec<(String, Change)>, w: &World) -> Vec<Outcome> {
     work_with(items, w, &labels())
 }
 
-/// `work` with the labels given. What is written is `settled` (5.5, 5.6): a file tagged Red in 0.16 gets the
+/// `work` with the labels given. What is written is `settled`: a file tagged Red in 0.16 gets the
 /// label Red and loses the tag. A change that is about the *label* (`Label`, `Paste`) starts from the marks as
 /// they are shown, so taking the label off a file whose "label" is a color tag takes that tag off and does not
 /// make it the label again; the others start from what the file has (taking a tag off takes that color tag off).
-// TODO(coordinator): these labels belong in `World`; carry.rs, export.rs, wake.rs and apply.rs build it by hand.
+// TODO: move the labels into `World`. carry.rs, export.rs, wake.rs and apply.rs each build one by hand and would
+// set the field too.
 fn work_with(items: Vec<(String, Change)>, w: &World, labels: &[Label]) -> Vec<Outcome> {
     let sidecars = Sidecars::default();
     let mut out: Vec<Outcome> = Vec::with_capacity(items.len());
@@ -420,12 +419,12 @@ fn kept_elsewhere(folder: &str, items: &mut Vec<MarkedIn>, w: &World) {
     }
 }
 
-/// How many items of `folder` have their marks beside them though the drive keeps streams (F23).
+/// How many items of `folder` have their marks beside them though the drive keeps streams.
 pub async fn marks_beside(folder: String) -> Result<u64, String> {
     blocking(move || Ok(beside::waiting_in(&folder))).await
 }
 
-/// Moves the marks beside the files of `folder` into the files (F23); how many moved.
+/// Moves the marks beside the files of `folder` into the files; how many moved.
 pub async fn marks_move_in(folder: String) -> Result<u64, String> {
     blocking(move || beside::move_in(&folder)).await
 }
@@ -810,7 +809,7 @@ mod tests {
         let a = file(&dir, "a.txt");
         let failed = crate::host::async_runtime::block_on(crate::tags::tags_set(vec![a.clone()], vec!["Work".into(), "Red".into()], vec![])).unwrap();
         assert!(failed.is_empty());
-        // A color tag is a label from 0.17 (5.6): it leaves `glint.tags` for `glint.label`.
+        // A color tag is a label from 0.17: it leaves `glint.tags` for `glint.label`.
         assert_eq!(crate::tags::read(&a), ["Work"]);
         assert_eq!(read(&a).label.as_deref(), Some("Red"));
         crate::host::async_runtime::block_on(crate::tags::tags_set(vec![a.clone()], vec![], vec!["work".into()])).unwrap();
@@ -933,7 +932,7 @@ mod tests {
         assert_eq!((joined.labels, joined.comments), (vec![("blue".to_string(), 6)], 3));
     }
 
-    /// 6.6's second and third rows from the files (the coordinator's, wave 6): the marks of 200 rows none marked,
+    /// What reading marks from the files costs: the marks of 200 rows none marked,
     /// beside what 0.16 read for them (its tags stream alone: one open, which fails), and every mark of a folder of
     /// 10,000, none marked and all three each. Run in release:
     /// `cargo test --release -p glint-core marks::tests::measure_reads -- --ignored --nocapture`. The files are made

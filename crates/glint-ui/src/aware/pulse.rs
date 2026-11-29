@@ -1,4 +1,4 @@
-//! The folder's pulse: its changes over the last minute. Card D1 of docs/gpui/aware.
+//! The folder's pulse: its changes over the last minute.
 //!
 //! Every change the folder watcher reports is a beat. Beats are kept for a minute, a few folders at a time, and
 //! counted into thirty buckets of two seconds for the dock's little live line. The arithmetic is here, apart

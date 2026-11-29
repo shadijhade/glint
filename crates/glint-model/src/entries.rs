@@ -268,7 +268,7 @@ pub enum SortKey {
     Duration,
     Artist,
     Album,
-    /// By label, in the labels' order, no label last (docs/gpui/marks).
+    /// By label, in the labels' order, no label last.
     Label,
     /// By tags.
     Tags,
@@ -338,7 +338,7 @@ pub type TakenOf<'a> = dyn Fn(&FileEntry) -> Option<i64> + 'a;
 /// What a file says of itself (`None` when unread or nothing).
 pub type FactsOf<'f> = dyn Fn(&FileEntry) -> Option<&'f MediaFacts> + 'f;
 /// An entry's marks as read (`None` while they are unread: it then sorts, groups and filters as an entry with
-/// none; docs/gpui/marks).
+/// none).
 pub type MarksOf<'f> = dyn Fn(&FileEntry) -> Option<&'f Marks> + 'f;
 
 /// What sorting, grouping and filtering by a mark read: each entry's marks, and this PC's labels (their order is
@@ -2039,7 +2039,7 @@ mod tests {
         assert!(is_online_only(&with(attr::RECALL_ON_OPEN)));
     }
 
-    // ---- marks (card A5) ----
+    // ---- marks ----
 
     type Row<'a> = (&'a str, Option<&'a str>, &'a [&'a str], Option<&'a str>);
 

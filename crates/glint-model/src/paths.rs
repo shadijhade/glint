@@ -650,7 +650,7 @@ mod tests {
             "\\\\192.168.1.6\\share\\",
             "\\\\nas\\photos\\2024",
             "\\\\nas",
-            "\\\\localhost\\D$\\glint-look",
+            "\\\\localhost\\D$\\share",
         ] {
             assert!(is_network_path(network), "{network}");
         }

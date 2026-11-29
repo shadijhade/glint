@@ -1,4 +1,4 @@
-//! Tests of Settings → Files → Labels and Marks (docs/gpui/marks, card G1b): the section's rows, the edits through
+//! Tests of Settings → Files → Labels and Marks: the section's rows, the edits through
 //! the page, the switch, taking back the last import through a fake source, search, the keyboard and Arabic.
 
 use super::labels::{self, Source, PALETTE};

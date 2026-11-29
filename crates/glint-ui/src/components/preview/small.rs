@@ -11,7 +11,7 @@
 //! Email (`.eml`) and Outlook (`.msg`) messages had a viewer here until 0.14 (a MIME reader, HTML mail laid out as
 //! a page, a compound-file reader for `.msg`); they are text or Windows' previewer's business now.
 //!
-//! # Where this goes (for the coordinator)
+//! # Where this goes
 //!
 //! - `choose.rs`: the arm is its own `Body::Small(SmallKind)`, `Choice::of(..)` with no `later` for the kinds this module draws; [`small_kind`] is the
 //!   test (`glint_model::small_kinds::small_kind_of(&entry.ext)`, readable and not archived, as now).

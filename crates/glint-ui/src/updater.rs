@@ -46,7 +46,7 @@
 //! questions before it are [`Hooks`]; the tests give the model fakes of all three, and a clock of their own.
 //! [`HttpSource`] is the real source (reqwest over rustls, only ever on core's runtime, never the UI thread).
 //!
-//! **How the coordinator wires it** (startup.rs): [`init`] early, before the first state write; a subscription
+//! **How it is wired** (startup.rs): [`init`] early, before the first state write; a subscription
 //! that hands every [`UpdaterEvent`] to [`show`] in the main window; [`window_active`] from the workspace when a
 //! window comes to the front; [`on_quit`] from `on_app_quit`; [`Updater::set_auto`] when the setting changes; and
 //! [`update_button`] in the toolbar.
@@ -412,7 +412,7 @@ pub struct HttpSource {
 impl HttpSource {
     /// `install_tls` installs rustls' process-wide crypto provider (the `ring` one, as glint-core's downloads do:
     /// `let _ = rustls::crypto::ring::default_provider().install_default();`). reqwest is built with
-    /// `rustls-no-provider`, and glint-ui does not depend on rustls itself, so the coordinator passes it in.
+    /// `rustls-no-provider`, and glint-ui does not depend on rustls itself, so the caller passes it in.
     pub fn new(install_tls: fn()) -> Self {
         Self { tls: install_tls }
     }
@@ -2350,7 +2350,7 @@ struct Shared(Entity<Updater>);
 
 impl Global for Shared {}
 
-/// Makes the shared model and starts checking (see the module notes for what the coordinator passes). Call it
+/// Makes the shared model and starts checking (see the module notes for what the caller passes). Call it
 /// once, early, before the first state write. `started_in_tray`: a `--tray` start; `auto`: the setting.
 pub fn init(cx: &mut App, source: Arc<dyn Source>, hooks: Hooks, started_in_tray: bool, auto: bool) -> Entity<Updater> {
     let mut config = Config::for_app(started_in_tray);
@@ -2685,7 +2685,7 @@ fn push(event: &UpdaterEvent, window: &mut Window, cx: &mut App) {
 
 /// The header's Update button: there once there is something to do (not while an update comes in by itself), a
 /// spinner while it installs. Update opens Settings at About; Restart to update (the download is in) restarts.
-/// The coordinator puts it in the toolbar before the Settings button and observes the model to redraw.
+/// The workspace puts it before the Settings button and observes the model to redraw.
 pub fn update_button(cx: &App) -> Option<AnyElement> {
     let updater = try_shared(cx)?;
     let updater = updater.read(cx);

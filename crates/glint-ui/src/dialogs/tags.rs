@@ -12,7 +12,7 @@
 //! Where core is called: [`Backend`] has the calls (`tags_read`, `tags_set`, and for marks `marks_read`, `marks_set`)
 //! so tests inject a fake.
 //!
-//! **How the coordinator wires it.** The menus emit `MenuEvent::EditTags { paths }`: call
+//! **How it is wired.** The menus emit `MenuEvent::EditTags { paths }`: call
 //! `dialogs::tags::open(window, cx, paths)`. They emit `MenuEvent::SetTags { paths, add, remove }` for a color
 //! tag toggled: call `dialogs::tags::set_tags(window, cx, paths, add, remove)`. Whoever draws tag dots in the
 //! file list reads the tags itself (`glint_core::tags::tags_read`, a batch of the rows on screen) and
@@ -161,7 +161,7 @@ pub fn tag_dots(id: impl Into<ElementId>, tags: &[String], cx: &App) -> Option<i
 /// A boxed core call.
 pub type Fut<T> = Pin<Box<dyn Future<Output = Result<T, String>> + Send>>;
 
-/// The calls into glint-core's tags.rs and marks (docs/gpui/marks). The app uses [`CoreBackend`]; tests a fake.
+/// The calls into glint-core's tags.rs and marks. The app uses [`CoreBackend`]; tests a fake.
 pub trait Backend: Send + Sync {
     /// Each path's tags, in order (`tags_read`).
     fn read(&self, paths: Vec<String>) -> Fut<Vec<Vec<String>>>;
@@ -417,7 +417,7 @@ fn failure_words(tags: bool, result: &Result<Vec<Outcome>, String>) -> Option<(S
     Some((title, why.to_string()))
 }
 
-/// Changes the marks of `paths` (docs/gpui/marks, 6.2), on core's runtime. What changed is remembered as one Undo
+/// Changes the marks of `paths`, on core's runtime. What changed is remembered as one Undo
 /// step, with a notice that offers it; what couldn't be changed is said in one notification; the tags added are
 /// remembered as recent; and [`TagsChanged`] is emitted every time (it means any mark, and whatever got written
 /// still shows).
@@ -434,7 +434,7 @@ pub fn set_marks(window: &mut Window, cx: &mut App, paths: Vec<String>, change: 
                     Ok(outcomes) => outcomes.as_slice(),
                     Err(_) => &[],
                 };
-                // Undo (M6): what changed goes back as it was, in one step.
+                // Undo: what changed goes back as it was, in one step.
                 let items: Vec<(String, Marks)> = outcomes
                     .iter()
                     .filter_map(|o| match &o.after {
@@ -1441,7 +1441,7 @@ mod tests {
         testing::set_rtl(false);
     }
 
-    // ---- Suggestions as you type (F2) -----------------------------------------------------------------------------
+    // ---- Suggestions as you type ----------------------------------------------------------------------------------
 
     fn known(list: &[(&str, u64)]) -> Known {
         list.iter().map(|(tag, n)| ((*tag).to_string(), *n)).collect()

@@ -1,9 +1,9 @@
-//! XYplorer's tag database, `tag.dat` (and `XYplorerTag.dat`, the same for one folder), read and written
-//! (PLAN.md 7.1). UTF-16LE text in sections found by their names: `Labels:`, `Extra Tags:`, `Storage:`,
+//! XYplorer's tag database, `tag.dat` (and `XYplorerTag.dat`, the same for one folder), read and written.
+//! UTF-16LE text in sections found by their names: `Labels:`, `Extra Tags:`, `Storage:`,
 //! `Data:`. A data line is `Full filename|LabelID|Tags|Extra1…ExtraN|Comment`, the comment last and the only
 //! field that may hold `|`, its line breaks written `¶`. Version 5 has sixteen extra fields, version 3 five.
 //!
-//! Only read from XYplorer's own files (M7); what is written is an export the person takes there.
+//! Only read from XYplorer's own files; what is written is an export the person takes there.
 
 use super::{Label, Marks};
 
@@ -241,7 +241,7 @@ pub fn write(items: &[XyItem], labels: &[Label]) -> Vec<u8> {
     bytes
 }
 
-/// What one item brings (7.3, 7.4): its label by XYplorer's name, its tags, its comment with line breaks, and,
+/// What one item brings: its label by XYplorer's name, its tags, its comment with line breaks, and,
 /// when `extras`, its extra fields as tags and comment lines.
 pub fn marks_of(file: &XyFile, item: &XyItem, extras: bool) -> Marks {
     let label = (item.label as usize)

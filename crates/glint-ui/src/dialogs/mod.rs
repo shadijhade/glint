@@ -32,7 +32,7 @@ pub mod check_sums;
 pub mod cleanup;
 /// Connecting a cloud through rclone (CloudSetup.tsx).
 pub mod cloud_setup;
-/// Edit comment… (docs/gpui/marks).
+/// Edit comment…
 pub mod comment;
 /// Comparing two files and merging their changes (CompareFilesDialog.tsx).
 pub mod compare_files;
@@ -55,9 +55,9 @@ pub mod locks;
 pub mod media;
 /// Media tools for several files (MediaTools.tsx).
 pub mod media_tools;
-/// Export marks… (docs/gpui/marks, F24).
+/// Export marks…
 pub mod marks_export;
-/// Import marks… (docs/gpui/marks, F25).
+/// Import marks…
 pub mod marks_import;
 /// A file's metadata, read and cleaned (MetadataDialog.tsx).
 pub mod metadata;

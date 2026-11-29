@@ -11,7 +11,7 @@
 //! | `fromName`                               | [`from_name`]                                              |
 //! | `invoke("song_tags")`, `song_write`, `song_cancel`, `pickFile` | [`Backend`] (a fake in the tests)    |
 //!
-//! **How the coordinator wires it.** `MenuEvent::EditSongs { paths }`: call `dialogs::song::open(window, cx,
+//! **How it is wired.** `MenuEvent::EditSongs { paths }`: call `dialogs::song::open(window, cx,
 //! paths)`. It keeps the songs among the paths and says so in a notification when none is left, as the
 //! TypeScript's toast did. The menus have already checked that the paths are on disk.
 //!

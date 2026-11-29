@@ -37,7 +37,7 @@ mod backend;
 pub mod clouds;
 mod general;
 pub mod instant;
-/// The labels and the marks' two rows (docs/gpui/marks).
+/// The labels and the marks' two rows.
 mod labels;
 pub mod integration;
 mod overview;
@@ -84,7 +84,7 @@ const MARKED_FOR: Duration = Duration::from_millis(2600);
 const SECTION_HELD: Duration = Duration::from_millis(600);
 
 /// What Settings asks of the rest of the app. It closes itself first, as the TypeScript's did ("Settings sits
-/// above everything: it goes first"); the coordinator opens the dialog asked for.
+/// above everything: it goes first"); the workspace opens the dialog asked for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SettingsEvent {
     /// Clouds → Connect a cloud: the dialog that connects one (`addRemote`).

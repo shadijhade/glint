@@ -10,7 +10,7 @@
 //! - `"AddressFind"`: the search box. `"QuickLook"`, `"Compare"`: those panes, when they exist.
 //!
 //! **Pattern for a view that handles an action.** The view puts its context on its root element and
-//! registers a listener; the skeleton's workspace does this for the commands it owns:
+//! registers a listener; the workspace does this for the commands it owns:
 //!
 //! ```ignore
 //! div()
@@ -19,9 +19,9 @@
 //!     .on_action(cx.listener(|this, _: &actions::Rename, window, cx| this.rename(window, cx)))
 //! ```
 //!
-//! An action nobody handles does nothing. Handlers belong to the views that come with the component
-//! waves; the skeleton defines every action and binds every key now so the shortcut sheet, the command
-//! palette and menus can already list them.
+//! An action nobody handles does nothing. Handlers belong to the views; every action is
+//! defined and every key bound here, so the shortcut sheet, the command palette and the menus can list
+//! them.
 //!
 //! [`BINDINGS`] is data on purpose: the keyboard-shortcuts dialog, tooltips and the palette read the same
 //! table, so what is shown is what is bound.
@@ -90,7 +90,7 @@ actions!(
         NewFolder,
         ShowItemMenu,
         Properties,
-        // Marks (docs/gpui/marks): Alt+0 takes the label off, Alt+T and Alt+N edit the tags and the comment
+        // Marks: Alt+0 takes the label off, Alt+T and Alt+N edit the tags and the comment
         ClearLabel,
         EditTags,
         EditComment,
@@ -126,8 +126,8 @@ pub struct GoToTab {
     pub index: usize,
 }
 
-/// Give the selection the label at `index` (0-based; Alt+1…9), or take it off when every selected item has it
-/// (docs/gpui/marks, F6). Not a unit action, so not in the macro above.
+/// Give the selection the label at `index` (0-based; Alt+1…9), or take it off when every selected item has it.
+/// Not a unit action, so not in the macro above.
 #[derive(Clone, PartialEq, Debug, Action)]
 #[action(namespace = glint, no_json)]
 pub struct LabelSelection {
@@ -255,7 +255,7 @@ pub static BINDINGS: &[Binding] = &[
         "The menu of what's selected (or the menu key)"
     ),
     bind!("alt-enter", "FileList", Properties, "Properties"),
-    // Marks (docs/gpui/marks, F6): one key labels what is selected, and nothing opens.
+    // Marks: one key labels what is selected, and nothing opens.
     bind!(
         "alt-1",
         "FileList",

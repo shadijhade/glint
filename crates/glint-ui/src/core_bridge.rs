@@ -155,8 +155,6 @@ fn register_states(app: &AppHandle) {
     app.manage(glint_core::git::RepoWatcher::default());
     app.manage(glint_core::thumbs::Thumbs::default());
     app.manage(glint_core::tools::Installs::default());
-    // NOTE(coordinator): src-tauri also managed `launch::Pending` and `quick::Quick`. Both are window/app
-    // modules that stay in the UI crates, so they are registered by the single-instance and quick-search waves.
 }
 
 /// What src-tauri's `setup` did on start-up that is not a window: crash reports, the tools folder, secrets'
@@ -298,6 +296,14 @@ pub fn hwnd_of(window: &Window) -> Option<HWND> {
         RawWindowHandle::Win32(handle) => Some(HWND(handle.hwnd.get() as *mut _)),
         _ => None,
     }
+}
+
+/// The window shell dialogs take as their owner: the main window, or any other while it isn't there.
+pub(crate) fn main_window(cx: &App) -> Option<host::Window> {
+    let core = cx.try_global::<Core>()?;
+    core.app
+        .window(crate::workspace::MAIN)
+        .or_else(|| core.app.windows().into_values().next())
 }
 
 /// Registers `window` with core as `label` ("main", "quick"…), so `window(label)` finds it and

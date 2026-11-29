@@ -733,8 +733,8 @@ fn dual_pane_view_shows_which_pane_the_bar_follows(cx: &mut TestAppContext) {
 fn the_icons_the_bar_draws_are_embedded(_cx: &mut TestAppContext) {
     use gpui_kit::assets::AllAssets;
     use gpui_kit::AssetSource as _;
-    // A missing icon draws nothing and says nothing, so each is checked here (kit.rs's list is the
-    // coordinator's: it adds these when it integrates the bar).
+    // A missing icon draws nothing and says nothing, so each is checked here, beside kit.rs's own
+    // list.
     for name in [
         IconName::ArrowLeft,
         IconName::ArrowRight,

@@ -12,7 +12,7 @@
 //! | `ReadmeCard`, `readmeOf`                     | [`cards::ReadmeCard`], [`readme_of`]                           |
 //! | `ChangesView`                                | [`changes::ChangesView`]                                       |
 //!
-//! # How the coordinator wires it
+//! # How it is wired
 //!
 //! **The model.** Call [`init`] once at start-up (after `core_bridge::init` and `explorer::init`; [`shared`] makes it
 //! on first use otherwise). It follows the explorer by itself: a tab whose folder is listed gets its Git view in

@@ -8,7 +8,7 @@
 //! | `navigate(path)`, `middleClickOpens`     | the explorer, in the pane's tab; a middle click opens a new tab   |
 //! | `data-drop={path}`                       | each tile takes dropped files (copy, Shift moves)                 |
 //!
-//! # How the coordinator wires it
+//! # How it is wired
 //!
 //! - **Make it once per pane**, like the pane's other views: `cx.new(|cx| FrequentFolders::new(pane, window, cx))`.
 //! - **Place it above the list or grid**, as `Explorer.tsx` did (`recentHere && <FrequentFolders/>`): where the pane's

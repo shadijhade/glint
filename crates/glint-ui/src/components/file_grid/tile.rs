@@ -397,7 +397,7 @@ fn tile(frame: &Rc<Frame>, i: usize, entry: &FileEntry, cx: &App) -> AnyElement 
     }
     // The item's tags, as the list's rows show them: small colored dots, on the thumbnail's bottom corner at the
     // reading direction's start (the cloud and lock marks are at its end).
-    // Marks not read yet draw nothing (M4); a label is the pill under the name, a comment the note beside the dots.
+    // Marks not read yet draw nothing; a label is the pill under the name, a comment the note beside the dots.
     let marks = frame.facts.read(cx).marks_of(&frame.facts_key, &entry.path);
     let seen = marks.map(|marks| shown(&crate::state::settings(cx).labels, marks));
     let comment = marks.and_then(|marks| marks.comment.as_deref()).filter(|c| !c.trim().is_empty());
@@ -494,7 +494,7 @@ fn tile(frame: &Rc<Frame>, i: usize, entry: &FileEntry, cx: &App) -> AnyElement 
     // The name under the thumbnail, or the box that renames it.
     let label = match renaming {
         Some(rename) => super::rename::box_element(rename, t),
-        // A label is the name's ground: a pill hugging its lines, under the tile's own fill (M11).
+        // A label is the name's ground: a pill hugging its lines, under the tile's own fill.
         None => match wash {
             Some(wash) => div()
                 .mt(space(1.5))

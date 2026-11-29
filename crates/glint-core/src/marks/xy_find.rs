@@ -1,5 +1,5 @@
-//! Finding XYplorer's `tag.dat` (PLAN.md 7.1, F27), reading only: `%APPDATA%\XYplorer`, a portable copy's `Data`
-//! folder, or where its `Startup.ini` says (`[Appdata] Path=…`). XYplorer's files are only read (M7): opened with
+//! Finding XYplorer's `tag.dat`, reading only: `%APPDATA%\XYplorer`, a portable copy's `Data`
+//! folder, or where its `Startup.ini` says (`[Appdata] Path=…`). XYplorer's files are only read: opened with
 //! sharing that lets XYplorer write, read whole, and closed again; never written, moved or locked.
 
 use glint_model::marks::xyplorer::{self, XY_MAX_BYTES};
@@ -36,7 +36,7 @@ pub fn found_in(appdata: Option<&Path>, programs: &[PathBuf]) -> Option<Found> {
     places.iter().find_map(|dir| found_at(&dir.join("tag.dat")))
 }
 
-/// XYplorer's own folder for storage modes 1 and 2 (7.3): two folders above a portable copy's `Data\tag.dat`
+/// XYplorer's own folder for storage modes 1 and 2: two folders above a portable copy's `Data\tag.dat`
 /// when `XYplorer.exe` is there; else the one Windows knows it by; else None.
 pub fn base_of(tag_dat: &Path) -> Option<PathBuf> {
     let portable = tag_dat.parent().and_then(Path::parent).filter(|p| p.join("XYplorer.exe").is_file());

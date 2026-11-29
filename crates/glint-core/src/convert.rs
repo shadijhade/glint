@@ -263,7 +263,7 @@ fn convert(owner: isize, pictures: &[String], options: &ConvertOptions, progress
 
     // In their place: the pictures converted are recycled together first, so their names are free.
     let mut recycled: Vec<Option<String>> = vec![None; pictures.len()];
-    // What each picture had marked, read before it is recycled, and whether it was (G6).
+    // What each picture had marked, read before it is recycled, and whether it was.
     let mut kept: Vec<Option<glint_model::marks::Marks>> = vec![None; pictures.len()];
     let mut was_recycled = vec![false; pictures.len()];
     if matches!(options.output, Output::Replace) {

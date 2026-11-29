@@ -58,7 +58,7 @@ impl PartialEq for RowMarks {
 }
 
 /// The marks of the tab's entries (by the path the listing gave) and this PC's labels, which a sort or a group by
-/// a mark and the marks filters read (docs/gpui/marks, 6.1). Equal when they are the very same maps, so a spec
+/// a mark and the marks filters read. Equal when they are the very same maps, so a spec
 /// compare walks nothing.
 #[derive(Clone, Debug)]
 pub struct RowFileMarks {
@@ -1202,7 +1202,7 @@ mod tests {
         assert!(!reads_git("report", GroupBy::Kind));
     }
 
-    // ---- Marks (docs/gpui/marks, 6.1) ----
+    // ---- Marks ----
 
     fn labels_of(names: &[&str]) -> Arc<[glint_model::marks::Label]> {
         names
@@ -1381,7 +1381,7 @@ mod tests {
         assert_eq!(unsorted.len(), entries.len());
     }
 
-    /// Sorts and filters of a 10,000-row folder by names and sizes (M5), then by label with every row marked. By hand:
+    /// Sorts and filters of a 10,000-row folder by names and sizes, then by label with every row marked. By hand:
     /// `cargo test --release -p glint-ui --lib explorer::rows::tests::building_ten_thousand_rows -- --ignored --nocapture`
     #[test]
     #[ignore = "timing: run in release"]

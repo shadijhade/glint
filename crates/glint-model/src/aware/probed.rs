@@ -1,7 +1,7 @@
 //! What the engine finds out about one file or folder, a part at a time (`glint_core::aware::probe`).
 //!
-//! Every field of [`Probed`] is an `Option`: `None` means "not known yet", and what isn't known is never shown
-//! (docs/gpui/aware/PLAN.md, R1). [`Want`] names the parts to ask for; [`Part`] is one answer.
+//! Every field of [`Probed`] is an `Option`: `None` means "not known yet", and what isn't known is never shown.
+//! [`Want`] names the parts to ask for; [`Part`] is one answer.
 
 use super::hash::{Sums, SumsWant};
 

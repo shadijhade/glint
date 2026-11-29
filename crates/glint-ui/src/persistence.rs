@@ -720,7 +720,7 @@ pub enum Part {
     History,
     Visits,
     FolderViews,
-    /// The labels, with the tags used lately (docs/gpui/marks, F26).
+    /// The labels, with the tags used lately.
     Labels,
 }
 
@@ -1464,7 +1464,7 @@ mod tests {
     }
 
 
-    // ---- The Labels part (docs/gpui/marks, F26) ----
+    // ---- The Labels part ----
 
     fn labelled() -> AppState {
         let mut s = sample();

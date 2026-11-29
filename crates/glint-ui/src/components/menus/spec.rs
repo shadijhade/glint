@@ -35,11 +35,11 @@ pub enum Node {
     /// A compact top strip of icon buttons for the frequent commands (Cut, Copy, Paste, Rename, Copy path,
     /// Pin, Delete): `actions` in the TypeScript.
     Strip(Vec<Entry>),
-    /// The card a menu starts with: what it is for, as a picture, a name, a line of facts and badges
-    /// (docs/gpui/aware/PLAN.md, F1). Never a stop for the keyboard; its height doesn't change while the menu
+    /// The card a menu starts with: what it is for, as a picture, a name, a line of facts and badges.
+    /// Never a stop for the keyboard; its height doesn't change while the menu
     /// is open.
     Head(Head),
-    /// The labels' dots, one press labels (docs/gpui/marks, F7): a row right under the strip.
+    /// The labels' dots, one press labels: a row right under the strip.
     Swatches(Vec<Entry>),
 }
 

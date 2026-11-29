@@ -1,5 +1,5 @@
-//! Import marks… (docs/gpui/marks, F25, F27 to F29): the preview of what a tag.dat, an XYplorerTag.dat or a
-//! Glint export would do, then how far it is, then what happened. Card F2a.
+//! Import marks…: the preview of what a tag.dat, an XYplorerTag.dat or a
+//! Glint export would do, then how far it is, then what happened.
 //!
 //! **What this file is.** [ImportDialog] asks the [Backend] for a plan (core reads the file and finds the items,
 //! never on the UI thread) and draws what the plan says: every number on screen comes from the plan core answered.
@@ -191,7 +191,7 @@ fn becomes_words(label: &LabelPlan, shown: bool) -> SharedString {
     }
 }
 
-/// What an extra column becomes (7.4).
+/// What an extra column becomes.
 fn extra_words(extra: &XyExtra) -> SharedString {
     let caption = extra.caption.clone();
     match extra.kind {
@@ -413,7 +413,7 @@ impl ImportDialog {
         cx.notify();
     }
 
-    /// The source's line (F28): name, version, when it changed, and what is in it.
+    /// The source's line: name, version, when it changed, and what is in it.
     pub fn source_line(&self) -> Option<SharedString> {
         let plan = self.plan()?;
         let mut head = vec![base_name(&plan.source).to_string()];
@@ -1189,7 +1189,7 @@ pub fn open_with(window: &mut Window, cx: &mut App, source: Option<String>, back
     }
 }
 
-/// One press brings a `tag.dat` in (the suggestion's button, F27), without the preview: planned with what the
+/// One press brings a `tag.dat` in (the suggestion's button), without the preview: planned with what the
 /// preview starts with (fill what is empty, the extra columns too, Glint's labels as they are now), then applied
 /// exactly as the preview's Import does it: how far it is, the labels, one Undo step, and the notice with Undo and
 /// What happened. `follow` also turns following on. A plan the person has to settle first (XYplorer's folder

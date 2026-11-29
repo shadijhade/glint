@@ -225,7 +225,7 @@ pub struct Tree {
     pub far: HashSet<u32>,
 }
 
-/// What a record is marked with, as its `glint.*` streams say (docs/gpui/marks): each field empty when it has
+/// What a record is marked with, as its `glint.*` streams say: each field empty when it has
 /// none. Only marked records have one.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Marked {

@@ -26,7 +26,7 @@ pub enum GroupBy {
     Size,
     Type,
     Git,
-    /// By label, in the labels' order, *No label* last (docs/gpui/marks). One nameless group until the rows' marks
+    /// By label, in the labels' order, *No label* last. One nameless group until the rows' marks
     /// are handed in (`group_order_marked`).
     Label,
 }

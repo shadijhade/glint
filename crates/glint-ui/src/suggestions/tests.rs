@@ -187,7 +187,7 @@ fn every_kind_has_an_id_of_its_own() {
     assert_eq!(ids.len(), Kind::ALL.len(), "no two kinds share an id");
 }
 
-// ---- XYplorer (F27) ----
+// ---- XYplorer ----
 
 const TAG_DAT: &str = "C:\\Users\\me\\AppData\\Roaming\\XYplorer\\tag.dat";
 

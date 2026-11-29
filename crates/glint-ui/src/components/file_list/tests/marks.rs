@@ -1,5 +1,4 @@
-//! The list's marks: a label's wash, the note mark after a name, the dots, and the Label, Tags and Comment columns
-//! (docs/gpui/marks, card E1b).
+//! The list's marks: a label's wash, the note mark after a name, the dots, and the Label, Tags and Comment columns.
 
 use super::super::cells::{chips_fit, describe_marked, first_line, row_marks};
 use super::*;
@@ -105,7 +104,7 @@ fn a_labeled_row_has_a_wash_and_an_unlabeled_or_unread_one_has_none(cx: &mut Tes
         "C:\\x",
         &[(ALPHA, marks(Some("Red"), &[], None)), (BETA, marks(None, &["Work"], None))],
     );
-    // Nothing is read yet (M4): no row has a wash, not even a faint one.
+    // Nothing is read yet: no row has a wash, not even a faint one.
     ui.frame();
     assert!((0..4).all(|i| !has(&mut ui, ("file-row-wash", i))));
     gate.store(true, Ordering::SeqCst);
@@ -141,7 +140,7 @@ fn a_labeled_row_is_washed_inside_its_line_and_once_selected_shows_the_selection
         assert_ne!(wash, Some(t.selected));
     });
     // Selected, the row has the selection's fill alone: the wash, stronger than that tint, would read as the
-    // state (M11). The label is still in its column, its pill and the preview.
+    // state. The label is still in its column, its pill and the preview.
     ui.click(1);
     assert_eq!(ui.selected(), ["alpha.txt"]);
     ui.visual.update(|window, cx| {

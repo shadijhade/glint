@@ -7,7 +7,7 @@
 //! | `useSignature`, `verifySignature` | [`SignatureChip`] asks [`Verify`] (glint-core's `verify_signature`, in the background) |
 //! | `SignatureChip`             | [`SignatureChip`], a view of its own                                      |
 //!
-//! # Where this goes (for the coordinator)
+//! # Where this goes
 //!
 //! `frame.rs` builds it for a program's header (it was to go after the `pe-subsystem` chip): `.child(cx.new(|cx| SignatureChip::new(path.clone(), cx)))` (the chip is
 //! `inline-flex`, `min-w-0`, so it truncates in a wrapping row). The chip needs no event. A program inside an

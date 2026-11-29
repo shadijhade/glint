@@ -1,4 +1,4 @@
-//! The rows' marks reach the rows (docs/gpui/marks, 6.1): while a tab's filter holds a marks key, or its sort or its
+//! The rows' marks reach the rows: while a tab's filter holds a marks key, or its sort or its
 //! group is by a mark, every entry's marks are read (`RowFacts::ask_all`), and once they are all in they are handed
 //! to the tab's rows, which are built once. At any other time nothing is read and the rows cost what they cost.
 //!

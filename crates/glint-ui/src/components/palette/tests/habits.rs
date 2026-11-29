@@ -1,4 +1,4 @@
-//! Tests of the palette learning from use. Card G2 of docs/gpui/aware writes these.
+//! Tests of the palette learning from use.
 //!
 //! A command that is a menu row's twin has the row's weight over every kind of thing, lists first when nothing is
 //! typed, counts when it is run, and all of it stops when learning is off.

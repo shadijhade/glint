@@ -10,7 +10,7 @@
 //! | `useActionRun`, `WhereChooser`, `Choices`, `RunProgress`, `RunResult`, `RunFooter` | [`action_run`]    |
 //! | `ToolNeeded` for ffmpeg, rimage, pdfcpu | `settings::tools::needed`, through [`action_run::Tooling`]   |
 //!
-//! **How the coordinator wires it.**
+//! **How it is wired.**
 //! * `MenuEvent::MakeSmaller { paths }` is `dialogs::shrink::open(window, cx, paths, compress)`. The files among
 //!   `paths` are the ones Make smaller works on; folders among them (it asks the active folder's listing, as the
 //!   menus got them from there) are offered Compress instead. `compress` runs for "Compress to 7z" with the

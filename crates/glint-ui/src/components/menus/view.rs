@@ -20,7 +20,7 @@
 //! **Height.** No column is taller than `kit::menu_max_height`. The head and the strip stay put and the rows
 //! scroll under them, with a thin scroll bar, and the bottom edge fades while more is below.
 //!
-//! **The Aware wave** (docs/gpui/aware/PLAN.md) adds four things. A menu may start with a *head* (the item's
+//! **What Glint knows** (`crate::aware`) adds four things. A menu may start with a *head* (the item's
 //! picture, name, facts and badges: [`Node::Head`]); a row may carry a small *reason* line, be drawn as a
 //! *suggestion*, or say why it is greyed out; and typing in an open menu *filters* every row, flyouts included
 //! (`filter::matches`).
@@ -277,7 +277,7 @@ impl MenuView {
     }
 
     /// Replaces the head of the top menu (what is known about the item changed while the menu is open). Nothing
-    /// else moves: its height is fixed, and the keyboard stays where it was (R2 of docs/gpui/aware/PLAN.md).
+    /// else moves: its height is fixed, and the keyboard stays where it was (a menu's rows never move once it is on screen).
     pub fn set_head(&mut self, head: Head, cx: &mut Context<Self>) {
         let Some(top) = self.levels.first_mut() else { return };
         let Some(slot) = top.nodes.iter_mut().find(|node| matches!(node, Node::Head(_))) else {

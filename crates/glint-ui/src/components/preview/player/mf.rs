@@ -1,5 +1,5 @@
 //! The real engine: Media Foundation's media engine (`IMFMediaEngine`) in frame-server mode, on a thread of its
-//! own (previews-native.md section 10, approach A).
+//! own.
 //!
 //! **Why a thread.** Media Foundation wants the multi-threaded apartment, its callbacks arrive on its own
 //! threads, and `TransferVideoFrame` waits for the GPU. So the engine and every COM object around it live on one

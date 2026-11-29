@@ -131,7 +131,7 @@ enum Row {
 pub struct Palette {
     inputs: Inputs,
     sources: Sources,
-    /// The labels' names, for the `Label: …` commands (docs/gpui/marks, F9), as they were when it opened.
+    /// The labels' names, for the `Label: …` commands, as they were when it opened.
     labels: Vec<String>,
     /// Every folder and command on offer.
     all: Vec<Command>,

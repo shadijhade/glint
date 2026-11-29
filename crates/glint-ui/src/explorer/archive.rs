@@ -13,7 +13,7 @@
 //!
 //! **What isn't here.** The password for Compress is asked by the caller (the password dialog) and passed in.
 //! Starting the drag of the extracted copies ([`platform::dragdrop::drag_out`](crate::platform::dragdrop)) and
-//! the notices' wording are the coordinator's; the doc of each method says what to do with its result.
+//! the notices' wording are the caller's; the doc of each method says what to do with its result.
 
 use super::archive_types::*;
 use super::model::Explorer;

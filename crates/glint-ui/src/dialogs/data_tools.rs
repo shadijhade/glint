@@ -15,7 +15,7 @@
 //! | `useActionRun`, `WhereChooser`, `Choices`, `RunProgress`, `RunResult`, `RunFooter` | [`action_run`]       |
 //! | `ToolNeeded id="duckdb"`              | `settings::tools::needed`, through [`action_run::Tooling`]        |
 //!
-//! **How the coordinator wires it.**
+//! **How it is wired.**
 //! * `MenuEvent::QueryTogether { paths }` is `dialogs::data_tools::query_together(window, cx, paths)`. It wants two
 //!   or more data files and says so in a notification otherwise.
 //! * `MenuEvent::ConvertData { paths }` is `dialogs::data_tools::convert_data(window, cx, paths)`.

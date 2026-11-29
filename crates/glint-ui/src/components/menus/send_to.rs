@@ -1,5 +1,4 @@
-//! "Move or copy to": the folders this kind of thing usually goes to, and choosing another
-//! (docs/gpui/aware/PLAN.md, F5).
+//! "Move or copy to": the folders this kind of thing usually goes to, and choosing another.
 //!
 //! The submenu is data like every other: a heading and a row for each place, then "Choose a folder…", for moving,
 //! and the same for copying. The usual place (one that is clearly where this kind of thing goes) is also offered

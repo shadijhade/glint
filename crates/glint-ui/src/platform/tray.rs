@@ -1,7 +1,7 @@
 //! The tray icon, the global hotkey and Start with Windows (port of the non-window parts of src-tauri/src/quick.rs).
 //!
-//! What Settings → Quick search turned on, without the Quick Search window itself (that is a view the
-//! coordinator builds; this module only says when to show it):
+//! What Settings → Quick search turned on, without the Quick Search window itself (that is a view of
+//! its own; this module only says when to show it):
 //!
 //! | quick.rs                                   | Here                                              |
 //! |--------------------------------------------|---------------------------------------------------|
@@ -14,15 +14,15 @@
 //! **Threads.** [`init`] makes a hidden window on the calling (UI) thread. Its own WndProc handles the tray's
 //! callback message and shows the menu with `TrackPopupMenu`, so that modal loop runs from the message pump and
 //! never inside a GPUI callback. The hotkey lives on a thread of its own (Windows sends `WM_HOTKEY` to the
-//! thread that registered it); that thread only posts a message to the hidden window, so every callback the
-//! coordinator wires runs on the UI thread, from the pump. When Explorer restarts, the window hears
+//! thread that registered it); that thread only posts a message to the hidden window, so every callback
+//! wired here runs on the UI thread, from the pump. When Explorer restarts, the window hears
 //! `TaskbarCreated` and adds the icon again.
 //!
 //! **A secondary window has none of this** (`platform::secondary`): [`init`] makes no window, [`set_tray`],
 //! [`set_hotkey`] and [`set_start_with_windows`] do nothing, and [`keep_running`] is false, so closing the
 //! window closes it. The main process owns the icon, the shortcut and what starts with Windows.
 //!
-//! The icon is Glint.exe's resource id 1 (another agent adds it), falling back to a stock icon.
+//! The icon is Glint.exe's resource id 1, falling back to a stock icon.
 
 use crate::t;
 use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU32, Ordering};
@@ -48,7 +48,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
     WM_RBUTTONUP, WM_USER, WNDCLASSW, WS_POPUP,
 };
 
-// ---- What the coordinator wires -----------------------------------------------------------------------
+// ---- What start-up wires ------------------------------------------------------------------------------
 
 /// What the tray and the hotkey ask the app to do. Each runs on the UI thread, from the message pump (never
 /// inside a GPUI callback), so a callback should hand its work to GPUI (an `AsyncApp`, a `Window` update) and

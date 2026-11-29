@@ -78,12 +78,12 @@ pub(crate) fn start(cx: &mut App, request: launch::Request) {
     start_updater(cx, request.tray);
     // Git's status for the folders shown, and File Explorer's on-demand folders the menus offer to hide.
     crate::components::git::init(cx);
-    // The rows' marks, read whole only while a filter, a sort or a group is by a mark (docs/gpui/marks).
+    // The rows' marks, read whole only while a filter, a sort or a group is by a mark.
     explorer::marked::init(cx);
-    // XYplorer's tag.dat, followed once it was brought in and the setting says so (docs/gpui/marks, F30).
+    // XYplorer's tag.dat, followed once it was brought in and the setting says so.
     crate::marks_follow::init(cx);
     // The PC's labels, so a write settles a 0.16 color tag into its label; and, once after the update, the files
-    // instant search lists with one (docs/gpui/marks, 5.6). A secondary window leaves both to the main one.
+    // instant search lists with one. A secondary window leaves both to the main one.
     if secondary_window.is_none() {
         hand_labels_to_core(cx);
         glint_core::marks::settle::start();
@@ -752,7 +752,7 @@ fn hand_labels_to_core(cx: &mut App) {
 /// telling the person what it has to say.
 fn start_explorer(cx: &mut App) {
     explorer::init(cx);
-    // What Glint knows about what the pointer rests on and what is selected (docs/gpui/aware).
+    // What Glint knows about what the pointer rests on and what is selected.
     crate::aware::init(cx);
     let explorer = explorer::explorer(cx);
     // Where the known folders are: asked now, so the answer is there when the first folder needs it.

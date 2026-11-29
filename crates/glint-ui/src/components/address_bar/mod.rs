@@ -67,7 +67,7 @@ const RANK_IN_BACKGROUND: usize = 5_000;
 /// How long the "copied" check stays on the copy button (the TypeScript's 1200 ms).
 const COPIED_FOR: Duration = Duration::from_millis(1200);
 
-/// What the bar tells the rest of the window. The coordinator wires these up; the comments say what each
+/// What the bar tells the rest of the window. The workspace wires these up; the comments say what each
 /// should do.
 #[derive(Clone, Debug, PartialEq)]
 pub enum AddressBarEvent {

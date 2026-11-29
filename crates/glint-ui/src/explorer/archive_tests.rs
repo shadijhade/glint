@@ -174,7 +174,7 @@ impl Harness {
             .collect()
     }
 
-    /// The newest job a view asked the archives part for, as the coordinator receives it.
+    /// The newest job a view asked the archives part for, as the workspace receives it.
     fn archive_job(&self) -> Option<ArchiveJob> {
         self.events().into_iter().rev().find_map(|e| match e {
             ExplorerEvent::FromArchive(job) => Some(job),
@@ -611,7 +611,7 @@ fn copying_out_of_an_archive_to_the_other_pane_extracts_copies_shows_them_and_re
     assert_eq!(target, "C:\\b");
     assert!(
         h.disk.stages().is_empty(),
-        "nothing is extracted until the coordinator runs the job"
+        "nothing is extracted until the workspace runs the job"
     );
 
     h.task(cx, |e, cx| e.run_archive_job(job, cx));
@@ -900,7 +900,7 @@ fn opening_a_file_in_an_archive_extracts_a_read_only_copy_and_opens_that(cx: &mu
     h.task(cx, |e, cx| e.open_entry(&entry, cx));
     assert_eq!(h.handoffs(), [Handoff::ArchivedFile(Box::new(entry.clone()))]);
     assert!(h.disk.opened().is_empty());
-    // ...and the coordinator gives it back.
+    // ...and the workspace gives it back.
     h.task(cx, |e, cx| {
         e.handoff(Handoff::ArchivedFile(Box::new(entry.clone())), cx)
     });

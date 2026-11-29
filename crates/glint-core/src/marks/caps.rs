@@ -1,4 +1,4 @@
-//! What a volume can do, asked of the volume rather than guessed from an error's text (G7): whether it keeps
+//! What a volume can do, asked of the volume rather than guessed from an error's text: whether it keeps
 //! named streams (`GetVolumeInformationByHandleW`'s `FILE_NAMED_STREAMS`).
 
 /// Whether the volume `path` is on keeps named streams; false when it can't be asked.

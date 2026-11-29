@@ -24,7 +24,7 @@ pub enum ColumnId {
     Duration,
     Artist,
     Album,
-    /// The item's label (docs/gpui/marks), as a pill with its name.
+    /// The item's label, as a pill with its name.
     Label,
     /// Its tags, as chips.
     Tags,
@@ -232,7 +232,7 @@ pub const FACT_SORTS: [SortKey; 5] = [
     SortKey::Album,
 ];
 
-/// Sorts by what an item is marked with (docs/gpui/marks): every row's marks are read before they sort (M5).
+/// Sorts by what an item is marked with: every row's marks are read before they sort.
 pub const MARK_SORTS: [SortKey; 3] = [SortKey::Label, SortKey::Tags, SortKey::Comment];
 
 /// Sorts whose first click puts the biggest, longest or newest first.
@@ -244,7 +244,7 @@ pub const DESCENDING: [SortKey; 5] = [
     SortKey::Duration,
 ];
 
-/// The order columns show in, whichever are chosen. The marks' three (docs/gpui/marks) stand before the size.
+/// The order columns show in, whichever are chosen. The marks' three stand before the size.
 pub const COLUMN_ORDER: [ColumnId; 11] = [
     ColumnId::Modified,
     ColumnId::Taken,

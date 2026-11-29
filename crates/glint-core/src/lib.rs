@@ -38,7 +38,7 @@ pub mod lens;
 pub mod links;
 pub mod localsend;
 pub mod locks;
-/// A label, tags and a comment on files and folders, in the file where it can be (docs/gpui/marks).
+/// A label, tags and a comment on files and folders, in the file where it can be (docs/marks.md).
 pub mod marks;
 pub mod mcp;
 pub mod media;

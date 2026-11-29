@@ -16,7 +16,7 @@
 //! | `<select>` of clouds                         | a list of radio buttons (the kit has no drop-down)           |
 //! | `openVersions(folder)`                       | `dialogs::versions::open`                                    |
 //!
-//! **How the coordinator wires it.** The item menu's `MenuEvent::BackUp { folder }` calls
+//! **How it is wired.** The item menu's `MenuEvent::BackUp { folder }` calls
 //! `dialogs::backup::open(window, cx, folder)` (the menu only offers it for folders [`can_back_up`] accepts).
 //! While a backup runs the dialog cannot be closed (Escape, the close button and the backdrop do nothing), as the
 //! TypeScript's `onClose={() => !busy && close()}`; Stop ends the backup first.

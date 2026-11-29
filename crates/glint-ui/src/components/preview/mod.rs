@@ -9,7 +9,7 @@
 //! | `usePreviewView`                             | [`chosen`]: the view kept from file to file                |
 //! | `ImagePreview`, `ArchivedMedia`              | [`picture::PictureView`] (`picture.rs`)                    |
 //! | `ShellPreview`                               | [`shell::ShellHost`] over `platform::preview_host`         |
-//! | `TextPreview`/`MarkdownPreview` around the text | [`probe::TextProbe`] around the preview-text agent's views |
+//! | `TextPreview`/`MarkdownPreview` around the text | [`probe::TextProbe`] around the text previewers' views |
 //! | `FolderPreview`, `ArchivePreview`, `LockedPreview` | `cards.rs`                                           |
 //! | `Centered`, `BigIcon`, `Waiting`             | `states.rs`                                                |
 //! | `QuickLook`                                  | [`quick_look`]: [`quick_look::toggle`]                     |
@@ -32,15 +32,12 @@
 //! - **Start-up.** Nothing: [`sources::sources`] makes glint-core's on first use, and the preview host's own
 //!   `init` is called by `platform::preview_host::show`.
 //!
-//! # Not ported yet
+//! # Files without a previewer of their own
 //!
-//! Nothing is marked `PORT ME(<kind>)` in the previewers now: a file the TypeScript had a previewer for either has
-//! its native one or gets what the TypeScript showed when its own previewer failed (Windows' previewer over the
-//! file's icon, or the file as text). (Wave 9 brought tables, notebooks, program headers, contacts, calendars, mail,
-//! the Changes, Query and Profile views; wave 10 the player, PDF pages and Word documents; wave 11
-//! Mermaid and Graphviz diagrams, math, Typst documents and cast recordings; wave 15 HTML mail laid out as a page in
-//! [`small`]. 0.14 took the book reader, the 3D models, the mail viewer, the diagrams, the math and the cast player
-//! out: books go to Windows' previewer, and mail, Graphviz and recordings are text.)
+//! A file the web app had a previewer for either has its native one or gets what the web app showed when its own
+//! previewer failed (Windows' previewer over the file's icon, or the file as text). 0.14 took the book reader, the
+//! 3D models, the mail viewer, the diagrams, the math and the cast player out: books go to Windows' previewer, and
+//! mail, Graphviz and recordings are text.
 
 /// JSON, YAML and TOML as a tree; CSV and TSV as a table (DataPreview.tsx, DataTree.tsx).
 pub mod data;
@@ -57,7 +54,7 @@ pub mod details;
 /// Word documents laid out without Office (DocxView.tsx).
 pub mod docx;
 pub mod frame;
-/// The Marks block: label, tags and comment of what is selected (docs/gpui/marks).
+/// The Marks block: label, tags and comment of what is selected.
 pub mod marks;
 /// The "…" menus: the header's rare actions, a picture's spare chips, the text's encodings.
 pub mod more;
@@ -73,7 +70,7 @@ pub mod probe;
 /// A program's sections, imports and exports (BinaryPreview.tsx).
 pub mod program;
 pub mod quick_look;
-/// The rich text the Word previews draw: blocks and runs, right to left (previews-native.md sections 2-3).
+/// The rich text the Word previews draw: blocks and runs, right to left.
 pub mod rich;
 /// Workbooks and Parquet as tables (SheetPreview in FilePreview.tsx).
 pub mod sheet;

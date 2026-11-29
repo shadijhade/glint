@@ -9,7 +9,7 @@
 //! | `defenderScan`                               | [`Backend`] ([`CoreBackend`] is glint-core, tests pass a fake)     |
 //! | `CheckDialog`                                | [`CheckDialog`]                                                   |
 //!
-//! **How the coordinator wires it.** `MenuEvent::Defender { paths }` is `dialogs::check::open(window, cx, paths)`.
+//! **How it is wired.** `MenuEvent::Defender { paths }` is `dialogs::check::open(window, cx, paths)`.
 //!
 //! The threats list is virtualized: every row has the same height, a threat and then where it was found.
 

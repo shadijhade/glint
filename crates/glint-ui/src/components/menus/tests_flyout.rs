@@ -1,5 +1,5 @@
 //! Tests of the menu's height, its flyouts (submenus beside the menu), how it opens, and the tooltips under it.
-//! Card `menuview` of the 0.16 polish wave writes these; `tests_view.rs` has the rig they use.
+//! `tests_view.rs` has the rig they use.
 
 use super::spec::{Node, Run, Tone};
 use super::tests_view::{badge, chose, head, item, menu_with, rig, Rig};

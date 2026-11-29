@@ -1,4 +1,4 @@
-//! The last home: the ledger on this PC, `marks.jsonl` in Glint's data folder (PLAN.md 5.3), for items whose
+//! The last home: the ledger on this PC, `marks.jsonl` in Glint's data folder, for items whose
 //! streams and folder can't be written, and an import's items that weren't there. Held in memory by path in
 //! lower case, written at the end of the call that changed it (a call is a moment).
 
@@ -35,7 +35,7 @@ fn read_file(path: &Path) -> Option<Vec<Line>> {
 /// True while the shared ledger holds no line: readers then don't lock it at all.
 static SHARED_EMPTY: AtomicBool = AtomicBool::new(false);
 /// How many lines of the shared ledger wait for their item (`Why::Away`): a listing reads it to know whether any
-/// folder it lists could wake marks (F31).
+/// folder it lists could wake marks.
 static SHARED_AWAY: AtomicUsize = AtomicUsize::new(0);
 static SHARED: OnceLock<Mutex<Ledger>> = OnceLock::new();
 
@@ -50,7 +50,7 @@ pub struct Ledger {
     flag: Option<&'static AtomicBool>,
     /// How many lines are `Why::Away`, kept right by `open`, `put` and `take`.
     away: usize,
-    /// How many of those each folder holds, by [`parent_key`]: what a listing asks without a scan (F31).
+    /// How many of those each folder holds, by [`parent_key`]: what a listing asks without a scan.
     away_dirs: HashMap<String, usize>,
     /// Told that count (the shared one only).
     pub(super) away_flag: Option<&'static AtomicUsize>,

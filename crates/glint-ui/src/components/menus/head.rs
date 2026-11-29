@@ -1,7 +1,7 @@
-//! What a menu's head says: the item's name, a line of facts, and its badges (docs/gpui/aware/PLAN.md, F1).
+//! What a menu's head says: the item's name, a line of facts, and its badges.
 //!
 //! Pure: everything is read from the entries, the answers and `Extras`, so a head is built without a window.
-//! A fact is said only when it is known (R1): unknown is nothing at all.
+//! A fact is said only when it is known: unknown is nothing at all.
 
 use super::event::MenuEvent;
 use super::spec::{Badge, Head, HeadPicture, Run, Task, Tone};

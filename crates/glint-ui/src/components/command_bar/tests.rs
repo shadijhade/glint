@@ -1517,8 +1517,8 @@ fn the_buttons_are_reached_with_tab_and_pressed_with_enter(cx: &mut TestAppConte
 fn every_icon_the_bar_draws_is_in_the_embedded_assets() {
     use gpui_kit::assets::AllAssets;
     use gpui_kit::AssetSource as _;
-    // A missing icon draws nothing and says nothing, so each one the bar uses is checked here (kit.rs's own list
-    // is the coordinator's).
+    // A missing icon draws nothing and says nothing, so each one the bar uses is checked here, beside kit.rs's own
+    // list.
     for name in [
         IconName::ArchiveRestore,
         IconName::BrushCleaning,

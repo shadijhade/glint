@@ -12,7 +12,7 @@
 //! | `UsageWork` (the status bar's right side)   | [`status`] and [`StatusLine`]                                       |
 //! | `useMapRows`                                | [`model::Shown`]: the map's items as file-list entries              |
 //!
-//! # How the coordinator wires it
+//! # How it is wired
 //!
 //! **Making a tab show its map, or its list again.** The state is per tab, in [`model::Usage`] (the TypeScript's
 //! `useUsage`), reached with plain functions that need only the app:
@@ -96,7 +96,7 @@ use std::sync::Arc;
 
 pub use model::{init, init_with, shared, try_shared, Source};
 
-// ---- Toggling a tab's map: plain functions for the coordinator --------------------------------------------
+// ---- Toggling a tab's map: plain functions for the workspace ----------------------------------------------
 
 /// Whether the tab shows its disk-usage map (`showsUsage`).
 pub fn shows(cx: &App, tab: TabId) -> bool {

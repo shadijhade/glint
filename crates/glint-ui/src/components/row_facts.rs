@@ -582,7 +582,7 @@ impl RowFacts {
         self.stores.get(folder)?.tags.get(path).map(|read| read.marks.tags.as_slice())
     }
 
-    /// The marks read for `path` in `folder` (docs/gpui/marks), or None while they are unread (draw nothing).
+    /// The marks read for `path` in `folder`, or None while they are unread (draw nothing).
     pub fn marks_of(&self, folder: &str, path: &str) -> Option<&Marks> {
         self.stores.get(folder)?.tags.get(path).map(|read| &read.marks)
     }
@@ -594,7 +594,7 @@ impl RowFacts {
     }
 
     /// Reads the marks of every entry of `folder` on core's now lane, for a list sorted, grouped or filtered by a
-    /// mark (M5); the rows are built again once they are in.
+    /// mark; the rows are built again once they are in.
     ///
     /// Everything `ask` would read marks for and that is neither fresh nor on its way is read in one call. Asking
     /// again while that read is on its way, or when everything is fresh, calls nothing.

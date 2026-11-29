@@ -14,7 +14,7 @@
 //! | `last` (the choices of last time)              | `LAST`, kept while Glint runs                             |
 //! | `useActionRun`, `WhereChooser`, `RunProgress`, `RunResult`, `RunFooter`, `Choices`, `ToolNeeded` | [`action_run`]   |
 //!
-//! **How the coordinator wires it.** `MenuEvent::Media { paths, tool }` (the Media submenu's items and the
+//! **How it is wired.** `MenuEvent::Media { paths, tool }` (the Media submenu's items and the
 //! actions Explorer.tsx offered): call `dialogs::media::open(window, cx, paths, tool)`. `MediaTool::Convert` and
 //! `Gif` take the videos among the paths, the others the videos and recordings; when none is left it says so in
 //! a notification, as the TypeScript's toast did. The menus have already checked that the paths are on disk (not

@@ -1,4 +1,4 @@
-//! Applying an import's plan (PLAN.md 7.3, F29 to F31): in batches through the homes, the befores in a journal
+//! Applying an import's plan: in batches through the homes, the befores in a journal
 //! (`imports\<time>.jsonl` in Glint's data folder) and in the report for one Undo step; what was applied
 //! remembered item by item (`xyplorer.json`), which is what running an import twice and following XYplorer
 //! compare with.
@@ -30,7 +30,7 @@ const KEEP_DAYS: u64 = 30;
 /// More of a journal or of `xyplorer.json` is never read.
 const MAX_READ: u64 = 64 << 20;
 
-/// The last import that can still be taken back (F29: Settings → Files → Marks).
+/// The last import that can still be taken back (Settings → Files → Marks).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct LastImport {
     /// Its journal of befores.
@@ -47,7 +47,7 @@ pub struct LastImport {
     pub made: Option<Vec<Label>>,
 }
 
-/// What following XYplorer brought in (F30).
+/// What following XYplorer brought in.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Followed {
     /// The `tag.dat` followed.
@@ -553,7 +553,7 @@ pub async fn import_take_back(journal: String) -> Result<Vec<Outcome>, String> {
 
 fn take_back_in(journal: &str, data: Option<&Path>, w: &World) -> Result<Vec<Outcome>, String> {
     let data = data.ok_or("Glint's data folder isn't available")?;
-    // M10: a journal is only read from where Glint keeps them.
+    // A journal is only read from where Glint keeps them.
     let path = Path::new(journal);
     let inside = match (path.canonicalize(), data.join("imports").canonicalize()) {
         (Ok(p), Ok(imports)) => p.parent() == Some(imports.as_path()) && p.extension().is_some_and(|x| x == "jsonl"),
@@ -602,7 +602,7 @@ fn changed_source(data: &Path) -> Option<(String, ImportOptions)> {
     Some((s.path.clone(), options))
 }
 
-/// Following XYplorer (F30): one `stat` of the source that was brought in; when it changed since, what is new
+/// Following XYplorer: one `stat` of the source that was brought in; when it changed since, what is new
 /// or changed in it comes in. None when nothing is followed or nothing changed.
 pub async fn follow() -> Result<Option<Followed>, String> {
     follow_in(None).await

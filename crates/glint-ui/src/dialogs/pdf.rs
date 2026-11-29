@@ -12,7 +12,7 @@
 //! | `useActionRun`, `WhereChooser`, `RunProgress`, `RunResult`, `RunFooter` | [`action_run`]                   |
 //! | `ToolNeeded id="pdfcpu"`             | `settings::tools::needed`, through [`action_run::Tooling`]        |
 //!
-//! **How the coordinator wires it.** `MenuEvent::PdfTools { paths, tool }` is
+//! **How it is wired.** `MenuEvent::PdfTools { paths, tool }` is
 //! `dialogs::pdf::open(window, cx, paths, tool.into())`: [`PdfMode`] converts from the menus' `PdfTool` (their
 //! "Keep or take out pages…" is `Keep`; Take out pages is a choice inside the dialog). It keeps the `.pdf` files
 //! among `paths` and says so in a notification when none is left. Merge with fewer than two PDFs opens at Split.

@@ -1,4 +1,4 @@
-//! Glint's pure logic (see docs/gpui/STANDARDS.md).
+//! Glint's pure logic.
 //!
 //! No GPUI and no window: everything here is plain Rust that the interface and the engine call, each module
 //! with its own tests.
@@ -9,7 +9,7 @@ pub mod collate;
 pub mod js;
 
 pub mod archives;
-/// What Glint knows about what a menu or the dock is for, and what it would do next (docs/gpui/aware).
+/// What Glint knows about what a menu or the dock is for, and what it would do next.
 pub mod aware;
 pub mod cd;
 /// A character-level difference between two file names (what a rename deletes and inserts).
@@ -30,7 +30,7 @@ pub mod json_tree;
 /// What a search means when it was typed on a keyboard that isn't an English one (a Chinese one's `：` and `；`).
 pub mod keyboard;
 pub mod markdown;
-/// A label, tags and a comment that stay with the file (docs/gpui/marks).
+/// A label, tags and a comment that stay with the file.
 pub mod marks;
 pub mod natural;
 pub mod oklab;

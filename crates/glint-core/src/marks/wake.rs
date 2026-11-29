@@ -1,4 +1,4 @@
-//! Waiting marks wake (PLAN.md F31): an item an import could not find has its marks in the ledger, `why: away`;
+//! Waiting marks wake: an item an import could not find has its marks in the ledger, `why: away`;
 //! the first time Glint lists the folder it is in, they move into the file. The listing only reads one atomic;
 //! the moving is a thread's of its own.
 

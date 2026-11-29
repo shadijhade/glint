@@ -1,4 +1,4 @@
-//! Following XYplorer (docs/gpui/marks, F30): when Glint starts and each time the main window comes to the front,
+//! Following XYplorer: when Glint starts and each time the main window comes to the front,
 //! core is asked whether the `tag.dat` that was brought in changed since. What is new comes in on its own: the rows
 //! that show marks read again ([`TagsChanged`]) and one quiet line says how many. Only while
 //! `settings.follow_xyplorer` is on; turned on later, it starts then. Nothing here reads a file on the UI thread: the

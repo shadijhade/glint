@@ -1,4 +1,4 @@
-//! The cache of what was found out, and looking ahead. Card D1 of docs/gpui/aware.
+//! The cache of what was found out, and looking ahead.
 //!
 //! This file is the bookkeeping only, with no GPUI in it: what is kept per path, what is still to ask, and what
 //! to let go of. [`super::Aware`] drives it. Everything takes the time as an argument so a test can say what

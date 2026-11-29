@@ -1,6 +1,5 @@
 //! Video and audio played with Media Foundation, with Trim, the waveform and scrubbing
-//! (`VideoPreview` and `AudioPreview` of FilePreview.tsx, Waveform.tsx, VideoScrub.tsx; previews-native.md
-//! section 10, approach A).
+//! (`VideoPreview` and `AudioPreview` of FilePreview.tsx, Waveform.tsx, VideoScrub.tsx).
 //!
 //! | TypeScript                                  | Here                                                        |
 //! |---------------------------------------------|-------------------------------------------------------------|

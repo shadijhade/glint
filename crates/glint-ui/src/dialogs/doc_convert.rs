@@ -11,7 +11,7 @@
 //! | `useActionRun`, `WhereChooser`, `RunProgress`, `RunResult`, `RunFooter` | [`action_run`]                   |
 //! | `ToolNeeded id="pandoc"` and `"typst"` | `settings::tools::needed`, through [`action_run::Tooling`]      |
 //!
-//! **How the coordinator wires it.** `MenuEvent::ConvertDocument { paths }` is
+//! **How it is wired.** `MenuEvent::ConvertDocument { paths }` is
 //! `dialogs::doc_convert::open(window, cx, paths, None)`. It keeps the documents among `paths` by their names and says
 //! so in a notification when none is left.
 //!

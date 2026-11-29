@@ -1,7 +1,7 @@
-//! Bringing marks in (PLAN.md 7.3, F25, F28–F31): one pipeline for XYplorer's `tag.dat` / `XYplorerTag.dat` and
+//! Bringing marks in: one pipeline for XYplorer's `tag.dat` / `XYplorerTag.dat` and
 //! Glint's own export. Read the file, find each item (by the storage mode, then where the index's history says
 //! it went), plan what each gets, then apply in batches with the befores in a journal and one Undo step.
-//! XYplorer's files are only read (M7).
+//! XYplorer's files are only read.
 
 use super::xy_find;
 use crate::host::ipc::Channel;
@@ -18,7 +18,7 @@ use std::time::{Duration, Instant};
 pub struct ImportOptions {
     /// Fill what is empty (the default), or the source's marks replace Glint's.
     pub meet: Meet,
-    /// XYplorer's extra columns come in as tags and comment lines (7.4).
+    /// XYplorer's extra columns come in as tags and comment lines.
     pub extras: bool,
     /// The Glint label each of the source's labels becomes, by the source's name; one not here goes by name,
     /// else becomes a new label (32 at most, then a tag).
@@ -66,11 +66,11 @@ pub struct LabelPlan {
     /// `to` is a label Glint doesn't have yet.
     pub new: bool,
     /// It is Glint's label `to` by XYplorer's own color and not by name, and `to` still has the name Glint gave
-    /// it: when the import is applied, the interface renames `to` to `name` (7.3, "What an item gets").
+    /// it: when the import is applied, the interface renames `to` to `name`.
     pub takes_name: bool,
 }
 
-/// What an import would do, for the preview (F28); applied as it is.
+/// What an import would do, for the preview; applied as it is.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ImportPlan {
     pub source: String,
@@ -95,7 +95,7 @@ pub struct Progress {
     pub total: u64,
 }
 
-/// What an import did (F29).
+/// What an import did.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ImportReport {
     pub marked: u64,
@@ -182,7 +182,7 @@ fn fold(name: &str) -> String {
 }
 
 /// What each of the source's labels (`name`, `back`, `text`, and whether XYplorer's own colors may name it) becomes
-/// in Glint (7.3, "What an item gets"), in the source's order.
+/// in Glint, in the source's order.
 fn plan_labels(source: &[SrcLabel], options: &ImportOptions) -> Vec<LabelPlan> {
     let have = &options.have;
     let defaults = default_labels();
@@ -223,7 +223,7 @@ fn plan_labels(source: &[SrcLabel], options: &ImportOptions) -> Vec<LabelPlan> {
 }
 
 /// What `raw` could mean in a folder it must not leave: false for a path that names a drive or a server, starts
-/// at a root, or goes up with `..` (M10).
+/// at a root, or goes up with `..`.
 fn stays_inside(raw: &str) -> bool {
     !raw.contains(':') && !raw.starts_with(['\\', '/']) && !raw.split(['\\', '/']).any(|part| part == "..")
 }
@@ -272,7 +272,7 @@ struct Ctx<'a> {
     env: &'a Env<'a>,
 }
 
-/// An item's path made whole (7.3, "Finding the items"). Reads only to tell which drive a `?:` path is on.
+/// An item's path made whole. Reads only to tell which drive a `?:` path is on.
 fn whole(raw: &str, c: &Ctx) -> Made {
     if raw.is_empty() || raw.len() > 32_000 || raw.contains('\0') {
         return Made::Missing(raw.to_string());
@@ -404,7 +404,7 @@ fn root_answers(root: &str) -> bool {
     std::fs::metadata(root).is_ok()
 }
 
-/// Asks the index's history where files went (7.3, "Moved since"): one request for everything of the last 30
+/// Asks the index's history where files went: one request for everything of the last 30
 /// days (10,000 events at most); only when that came back full, one more for the folder of each path it did not
 /// answer, 20 folders at most. Nothing when the service is not this version or does not answer.
 fn real_history() -> impl Fn(&str) -> Option<String> {

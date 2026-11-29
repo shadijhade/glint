@@ -184,7 +184,7 @@ where
     results.sort_by_key(|(i, _)| *i);
 
     let mut report = Report { stopped, ..Report::default() };
-    // The marks of an original that is about to be recycled, for the file that takes its place (G6).
+    // The marks of an original that is about to be recycled, for the file that takes its place.
     let mut kept: Vec<(usize, glint_model::marks::Marks)> = Vec::new();
     // In their place: the files of the jobs that worked are recycled together first, so their names are free.
     if *output == Output::Replace {

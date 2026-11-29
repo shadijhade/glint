@@ -10,7 +10,7 @@
 //! | `scanWithDefender([path])`                    | the check dialog's Defender scan (`check::open`)              |
 //! | `XRayDialog`                                  | [`XRayDialog`]                                                |
 //!
-//! **How the coordinator wires it.** `MenuEvent::XRay { path }` is `dialogs::xray::open(window, cx, path)`.
+//! **How it is wired.** `MenuEvent::XRay { path }` is `dialogs::xray::open(window, cx, path)`.
 //! The "Scan with Defender" button needs the `dialog-check` feature; without it the button is left out.
 //!
 //! The toasts of the TypeScript are notifications raised from [`XRayEvent`]s.

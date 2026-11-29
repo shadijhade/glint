@@ -15,7 +15,7 @@
 //! | `initRemotes()` (pushes connections to Rust) | [`push_to_core`], called after every change made here          |
 //! | `confirm()` of Tauri's dialog plugin        | `dialogs::confirm`, and a two-button dialog for "Sign out"     |
 //!
-//! **How the coordinator wires it.**
+//! **How it is wired.**
 //! - Sidebar `SidebarEvent::AddConnection` (and Ctrl+K's "Add a remote connection"): `open_add(window, cx)`.
 //! - `MenuEvent::EditConnection { id }` (and `SidebarEvent::EditRemote(id)`, no longer emitted): `open_edit(window, cx, id)`.
 //! - `MenuEvent::RemoveConnection { id }` (and `SidebarEvent::RemoveRemote(id)`): `remove_remote(window, cx, id)`.

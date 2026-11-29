@@ -1,7 +1,7 @@
 //! What to put forward: the rows of a menu that fit what it is for, by rule and by habit.
 //!
 //! Every rule gives one key a score and a reason; what the person did before adds a bonus. Rows the menu does not
-//! have (`available`) are never put forward, so a suggestion is always a copy of a row that is there (R3).
+//! have (`available`) are never put forward, so a suggestion is always a copy of a row that is there.
 
 use super::facts::Facts;
 use super::habits::{Habits, Place};
@@ -46,7 +46,7 @@ const USES_FOR_BONUS: u32 = 3;
 /// A habit this heavy is worth saying aloud ("You often do this…").
 const BONUS_TO_SAY: f64 = 2.0;
 
-/// The rules that hold, in the table's order of PLAN.md's card A3: a key, its score, and its reason.
+/// The rules that hold, in the order written here: a key, its score, and its reason.
 fn rules(facts: &Facts, probed: Option<&Probed>, available: &[&str]) -> Vec<(&'static str, f64, Why)> {
     let shape = facts.shape;
     let mut out = Vec::new();

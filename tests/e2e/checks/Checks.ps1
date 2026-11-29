@@ -195,7 +195,7 @@ Add-Check 'smart-menu' "an archive's menu starts with its head, then Open with E
     $menu = Get-OpenMenu -Name 'Item menu'
     Assert-True (Find-El -Type Group -Name 'pack.zip' -Root $menu) 'the menu starts with a head named after the item'
     $items = @(Get-Names (Find-Els -Type MenuItem -Root $menu))
-    # Since the 0.16 polish wave the menus lead with what is done most: Open, then the archive's own Extract here
+    # Since 0.16 the menus lead with what is done most: Open, then the archive's own Extract here
     # (after "Open extracted folder" when it was extracted before), and Suggested never repeats a row above.
     $extract = [array]::IndexOf($items, 'Extract here')
     $open = [array]::IndexOf($items, 'Open')

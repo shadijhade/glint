@@ -121,8 +121,7 @@ pub enum SidebarEvent {
 }
 
 /// What else the sidebar asks its owner for. A second type, so adding to it never breaks the window's exhaustive
-/// match on [`SidebarEvent`]; subscribe to both. (The coordinator may fold it into [`SidebarEvent`] when it edits
-/// the window.)
+/// match on [`SidebarEvent`]; subscribe to both.
 #[derive(Clone, Debug, PartialEq)]
 pub enum SidebarRequest {
     /// The menu of a place or a tree folder, from a right-click or from the menu key or Shift+F10 on the row the

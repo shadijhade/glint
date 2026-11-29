@@ -1,5 +1,5 @@
 //! Freeze order: a folder's list stops re-sorting and reflowing while it changes (a build, a download, an unzip),
-//! so files never jump out from under the pointer mid-click. Card 2.B.8 of the 0.16 brief.
+//! so files never jump out from under the pointer mid-click.
 //!
 //! **How it works.** Freezing puts the tab's listing in the order its rows show and tells the rows not to sort
 //! it again ([`Explorer::row_spec`] hands them the order the listing is in). A re-read of the folder then comes

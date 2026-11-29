@@ -42,8 +42,8 @@ function Write-Log {
 
 # The run leaves the user's own Glint files alone. Glint finds its data folders through APPDATA and LOCALAPPDATA
 # (glint_core::host::PathResolver), and Start-App points both at the run's own profile in the scratch folder
-# (Set-FreshProfile, Set-ChildEnv). Runs used to move the user's files aside and put them back, which failed under a
-# packaged parent such as Claude Desktop: Windows keeps what such a process writes to AppData in a private layer over
+# (Set-FreshProfile, Set-ChildEnv). Runs used to move the user's files aside and put them back, which failed when the run was
+# started from a packaged (MSIX) app: Windows keeps what such a process writes to AppData in a private layer over
 # the real folder, so deleting the run's copy of state.json uncovered the user's real one, and the app started on
 # the user's settings ("keep running in the tray" on: `quit` failed). These files are only read, before and after
 # the run, to show that it didn't change them.

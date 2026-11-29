@@ -1,4 +1,4 @@
-//! Ported from src-tauri/src/native_preview.rs (and phase 0's owned pop-up, docs/gpui/reference/spike-phase0.rs).
+//! Ported from src-tauri/src/native_preview.rs, into an owned pop-up over the pane.
 //!
 //! The preview pane's view of files Glint can't show itself (Word, Excel and PowerPoint documents,
 //! fonts, Visio drawings…): the preview handler Windows has for the type draws the file, as in File

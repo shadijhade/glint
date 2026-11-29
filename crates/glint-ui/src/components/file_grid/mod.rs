@@ -650,8 +650,8 @@ impl FileGrid {
         let Some(entry) = rows.get(index) else {
             return;
         };
-        // Resting on a tile finds out what isn't known about its item, so its menu opens knowing it
-        // (docs/gpui/aware); leaving before the wait is over asks nothing.
+        // Resting on a tile finds out what isn't known about its item, so its menu opens knowing it;
+        // leaving before the wait is over asks nothing.
         self.resting = if hovered {
             crate::aware::rest_on(entry.clone(), cx)
         } else {

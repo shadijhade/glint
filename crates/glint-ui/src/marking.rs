@@ -1,4 +1,4 @@
-//! Marking what is selected, from the keys, the menus and the palette (docs/gpui/marks, F6, F7, F9, F10): each of
+//! Marking what is selected, from the keys, the menus and the palette: each of
 //! these works out which items and which change, and hands it to `dialogs::tags::set_marks`, which remembers Undo
 //! and says `TagsChanged`. Nothing here reads the disk: marks come from what `RowFacts` holds.
 //!

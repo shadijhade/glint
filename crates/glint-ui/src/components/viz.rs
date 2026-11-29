@@ -1,5 +1,5 @@
 //! Small things drawn on the GPU for the dock: a number that rolls to its new value, a line of the last
-//! counts, and the glint's light turning once round a box (docs/gpui/aware/PLAN.md: F8, F10, F11).
+//! counts, and the glint's light turning once round a box.
 //!
 //! They hold no state. Each takes its colors as arguments or reads the theme's tokens, and each is right when
 //! every animation lands at once (Windows' "Animation effects" off): a roll is its final number, the ring is

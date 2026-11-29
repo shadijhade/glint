@@ -1,7 +1,7 @@
-//! A file's own marks: its `glint.tags`, `glint.label` and `glint.comment` streams (PLAN.md 5.1), each plain
+//! A file's own marks: its `glint.tags`, `glint.label` and `glint.comment` streams, each plain
 //! UTF-8 a script can read (`Get-Content f -Stream glint.comment`). Read with one listing of the file's streams,
 //! then one open for each `glint.*` it has, so a file with none costs one open and one query; written with the
-//! file's dates kept (M3). `glint.tags` keeps 0.16's name and format (M8).
+//! file's dates kept. `glint.tags` keeps 0.16's name and format.
 
 use glint_model::marks::Marks;
 

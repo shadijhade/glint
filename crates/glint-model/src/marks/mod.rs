@@ -1,4 +1,4 @@
-//! Marks: a label, tags and a comment that stay with the file (docs/gpui/marks/PLAN.md). Pure: no disk, no
+//! Marks: a label, tags and a comment that stay with the file (docs/marks.md). Pure: no disk, no
 //! clock. glint-core reads and writes the three homes (a file's own streams, `.glint-marks` beside it, the
 //! ledger on this PC); this is what they hold and what is done with it.
 //!
@@ -6,8 +6,6 @@
 //! - [`lines`]: the text of `.glint-marks`, the ledger and an export ([`read_beside`], [`write_beside`]…).
 //! - [`wanted`]: the filter of `label:`, `tag:`, `comment:` and `has:` ([`Wanted`], [`KEYS`]).
 //! - [`xyplorer`]: XYplorer's `tag.dat`, read and written ([`XyFile`]).
-//!
-//! The S0 contracts: the bodies that do nothing are filled by the wave's cards (PLAN.md section 9).
 
 pub mod labels;
 pub mod lines;
@@ -26,21 +24,21 @@ pub use xyplorer::{XyExtra, XyFile, XyItem, XyKind, XyLabel};
 use serde::{Deserialize, Serialize};
 
 /// The streams marks live in, after the file's name: `C:\notes.txt:glint.label`. `glint.tags` is 0.16's and keeps
-/// its name and format (M8).
+/// its name and format.
 pub const STREAM_TAGS: &str = "glint.tags";
 /// One line: the label's name.
 pub const STREAM_LABEL: &str = "glint.label";
 /// The comment, UTF-8, lines ended by `\n`.
 pub const STREAM_COMMENT: &str = "glint.comment";
-/// More is never read of a label's stream (5.1).
+/// More is never read of a label's stream.
 pub const LABEL_CAP: usize = 256;
 /// Nor of the tags' (0.16's cap).
 pub const TAGS_CAP: usize = 4096;
 /// Nor of a comment's; the index keeps its first 4 KB.
 pub const COMMENT_CAP: usize = 64 * 1024;
-/// The hidden file beside the files, on a drive without streams (5.2).
+/// The hidden file beside the files, on a drive without streams.
 pub const BESIDE_NAME: &str = ".glint-marks";
-/// No more labels than this (F1); an import's label past it comes in as a tag.
+/// No more labels than this; an import's label past it comes in as a tag.
 pub const MAX_LABELS: usize = 32;
 
 /// What an item is marked with. Empty everywhere is no marks.
@@ -148,7 +146,7 @@ pub fn tidy(marks: &Marks) -> Marks {
     Marks { label: label.filter(|l| !l.is_empty()), tags, comment: comment.filter(|c| !c.trim().is_empty()) }
 }
 
-/// Where an item's marks are kept (5.4): its own streams, the folder's `.glint-marks`, or the ledger on this PC.
+/// Where an item's marks are kept: its own streams, the folder's `.glint-marks`, or the ledger on this PC.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Home {
@@ -165,7 +163,7 @@ pub struct Outcome {
     pub after: Result<(Marks, Home), String>,
 }
 
-/// How an import meets the marks an item already has in Glint (7.3).
+/// How an import meets the marks an item already has in Glint.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Meet {
@@ -176,7 +174,7 @@ pub enum Meet {
     Replace,
 }
 
-/// What an item gets when `incoming` meets what it `has` (7.3), and whether a different comment of Glint's was
+/// What an item gets when `incoming` meets what it `has`, and whether a different comment of Glint's was
 /// kept (the report says so).
 pub fn meet(has: &Marks, incoming: &Marks, how: Meet) -> (Marks, bool) {
     let (has, incoming) = (tidy(has), tidy(incoming));

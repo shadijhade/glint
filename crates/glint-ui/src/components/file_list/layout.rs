@@ -22,7 +22,7 @@ pub fn default_rems(width: Column) -> f32 {
         Column::Dimensions => 7.,
         Column::Duration => 4.5,
         Column::Artist | Column::Album => 9.,
-        // The marks' columns (docs/gpui/marks): a label's pill, a few tags' chips, a comment's first line.
+        // The marks' columns: a label's pill, a few tags' chips, a comment's first line.
         Column::Label => 7.,
         Column::Tags => 9.,
         Column::Comment => 14.,

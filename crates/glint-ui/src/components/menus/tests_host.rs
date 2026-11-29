@@ -1,4 +1,4 @@
-//! Tests of the menu host using what Glint knows. Card E4 of docs/gpui/aware writes these.
+//! Tests of the menu host using what Glint knows.
 //!
 //! The window tests start the app's pieces as `tests.rs`'s `open` does, plus the saved state (in a folder of its
 //! own, removed at the end) and an Aware entity whose probe is a fake the test holds both ends of.

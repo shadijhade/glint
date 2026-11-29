@@ -39,8 +39,8 @@ enum Copied {
     Sha,
 }
 
-/// The branch chip of one tab. It draws nothing while the tab has no Git view of its folder. The coordinator
-/// makes one per tab and puts it after the breadcrumbs (see [`super`]).
+/// The branch chip of one tab. It draws nothing while the tab has no Git view of its folder. One is made
+/// per tab and put after the breadcrumbs (see [`super`]).
 pub struct GitChip {
     tab: TabId,
     git: Entity<Git>,

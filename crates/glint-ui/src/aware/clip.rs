@@ -1,12 +1,11 @@
-//! Watching the clipboard. Card D1 of docs/gpui/aware.
+//! Watching the clipboard.
 //!
 //! Windows counts clipboard changes; asking for the count is free, reading what is on it is not, so the entity
 //! looks at the count a little under twice a second and reads only when it moved.
 
 use super::Aware;
-use crate::core_bridge::{self, Core};
+use crate::core_bridge;
 use crate::kit::prelude::*;
-use glint_core::host::Manager as _;
 use glint_model::aware::{copied_hash, Clip, CopiedHash};
 use glint_model::paths::{base_name, parent_path};
 use std::time::Duration;
@@ -66,7 +65,7 @@ fn this_is_gone(this: &WeakEntity<Aware>) -> bool {
 
 /// What is on the clipboard now, from Windows: files first, then a picture, then text.
 pub(super) fn read(cx: &mut App) -> Task<Clip> {
-    let main = main_window(cx);
+    let main = core_bridge::main_window(cx);
     cx.spawn(async move |cx| {
         if let Some(main) = main {
             let files = core_bridge::run(glint_core::shell::clipboard_get_files(main)).await;
@@ -120,13 +119,4 @@ pub(super) fn files_clip(paths: &[String], cut: bool) -> Option<Clip> {
         from: shared.then_some(parent),
         names: paths.iter().take(NAMES).map(|path| base_name(path).to_string()).collect(),
     })
-}
-
-/// The window shell calls take as their owner.
-// TODO(coordinator): from core_bridge
-fn main_window(cx: &App) -> Option<glint_core::host::Window> {
-    let core = cx.try_global::<Core>()?;
-    core.app
-        .window(crate::workspace::MAIN)
-        .or_else(|| core.app.windows().into_values().next())
 }

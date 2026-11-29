@@ -1,6 +1,6 @@
-//! Glint's interface on GPUI. The design is docs/gpui/UI-SKELETON.md; the rules are docs/gpui/STANDARDS.md.
+//! Glint's interface on GPUI. How it is built, and the rules its views keep to: docs/architecture/ui.md.
 //!
-//! **Read in this order** if you're about to port a component:
+//! **Read in this order** before writing a component:
 //!
 //! 1. [`kit`]: the controls and layout helpers every view uses (and the only place gpui-component is touched).
 //! 2. [`theme`] and [`i18n`]: colors/sizes as tokens, and `t!` for every string; right to left.
@@ -19,7 +19,7 @@
 pub mod actions;
 /// Glint's own pictures: folders, pages, chips, and the light behind the window.
 pub mod art;
-/// What Glint knows about what the pointer rests on and what is selected, kept ready (docs/gpui/aware).
+/// What Glint knows about what the pointer rests on and what is selected, kept ready.
 pub mod aware;
 pub mod components;
 pub mod core_bridge;
@@ -28,12 +28,12 @@ pub mod drops;
 pub mod explorer;
 pub mod i18n;
 pub mod kit;
-/// Marking what is selected, from the keys, the menus and the palette (docs/gpui/marks).
+/// Marking what is selected, from the keys, the menus and the palette.
 pub mod marking;
-/// Following XYplorer's `tag.dat` once it was brought in (docs/gpui/marks, F30).
+/// Following XYplorer's `tag.dat` once it was brought in.
 pub mod marks_follow;
 pub mod notices;
-/// The old app's settings, read from WebView2's localStorage at the first start (wave 16).
+/// The old app's settings, read from WebView2's localStorage at the first start.
 pub mod old_settings;
 /// Timings for measuring, among the frame log's lines (`GLINT_FRAME_LOG`).
 mod perf;
@@ -56,7 +56,7 @@ pub(crate) mod testing;
 /// Wrapped right-to-left paragraphs on the real DirectWrite (the vendored GPUI's line layout).
 #[cfg(test)]
 mod rtl_wrap_tests;
-/// Every reachable control named, and the bars mirrored in Arabic, across the main views (wave 17).
+/// Every reachable control named, and the bars mirrored in Arabic, across the main views.
 #[cfg(test)]
 mod a11y_tests;
 

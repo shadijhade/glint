@@ -39,12 +39,12 @@
 //! # Folding
 //!
 //! As its place narrows its labels go, then buttons move into menus (see [`Folding`]). Cut, Copy, Rename and
-//! Delete are in it only while something is selected. The widths are measured the STANDARDS way: three canvases
+//! Delete are in it only while something is selected. The widths are measured as docs/architecture/ui.md says: three canvases
 //! record the place's (the dock's), the left group's and the right group's widths while painting
 //! and ask for another frame with `window.on_next_frame` (never `cx.notify` during a draw); the next render hands
 //! them to [`Folding::settle`]. A bar that has just been laid out may show one frame at its old fold.
 //!
-//! # Wiring (the coordinator)
+//! # Wiring
 //!
 //! 1. Make it once per window, beside the panes: `let bar = cx.new(|cx| CommandBar::new(window, cx));` and
 //!    subscribe: `cx.subscribe_in(&bar, window, Workspace::on_command_bar_event)`.

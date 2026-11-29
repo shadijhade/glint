@@ -184,7 +184,7 @@ impl Explorer {
             .filter_map(|item| item.to.as_deref().map(|to| (item.from.as_str(), to)))
             .collect();
         let count = done.len();
-        // Where this kind of thing went is counted, for "Move or copy to" (docs/gpui/aware).
+        // Where this kind of thing went is counted, for "Move or copy to".
         if let FileOp::Copy { dest, .. } | FileOp::Move { dest, .. } = op {
             let moved = matches!(op, FileOp::Move { .. });
             self.note_place(done.iter().map(|(from, _)| *from), dest, moved, cx);

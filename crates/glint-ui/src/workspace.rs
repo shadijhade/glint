@@ -1,5 +1,5 @@
 //! The main window: the title bar with the tab strip, the address bar, the resizable sidebar, one or two file
-//! panes, the status bar. Wave 4's views fill it; this file places them and wires what they hand out (their
+//! panes, the status bar. The views in `components` fill it; this file places them and wires what they hand out (their
 //! events, and the window's actions) to the explorer model and to the parts that own the rest.
 //!
 //! The window is one bar, a rail, and a sheet with a dock at its foot:
@@ -1043,7 +1043,7 @@ impl Workspace {
 
     // ---- The command bar, requests, tools -----------------------------------------------------------------------
 
-    /// The chip at the dock's end was pressed: what it points at is shown (docs/gpui/aware, F11).
+    /// The chip at the dock's end was pressed: what it points at is shown.
     fn on_status_bar_event(
         &mut self,
         _: &Entity<StatusBar>,
@@ -1603,7 +1603,7 @@ impl Workspace {
             MenuEvent::SetTags { paths, add, remove } => {
                 dialogs::tags::set_tags(window, cx, paths.clone(), add.clone(), remove.clone())
             }
-            // Marks (docs/gpui/marks).
+            // Marks.
             MenuEvent::SetLabel { paths, label } => crate::marking::set_label(paths.clone(), label.clone(), window, cx),
             MenuEvent::EditComment { paths } => dialogs::comment::open(window, cx, paths.clone()),
             MenuEvent::CopyMarks { path } => crate::marking::copy_marks(path, window, cx),
@@ -1748,7 +1748,7 @@ impl Workspace {
                     })
                     .detach();
             }
-            // What Glint knows (docs/gpui/aware).
+            // What Glint knows.
             MenuEvent::Unblock { paths } => Self::unblock(paths.clone(), window, cx),
             MenuEvent::CopyTextIn { path } => Self::copy_text_in(path.clone(), window, cx),
             MenuEvent::SendTo { paths, folder, moving } => Self::send_to(paths.clone(), folder.clone(), *moving, cx),
@@ -3062,7 +3062,7 @@ impl Render for Workspace {
                 }
             }))
             .on_action(cx.listener(|_, _: &actions::QuickLook, window, cx| preview::quick_look::toggle(window, cx)))
-            // Marks (docs/gpui/marks, F6): the keys act on the selection of the pane the keyboard is in.
+            // Marks: the keys act on the selection of the pane the keyboard is in.
             .on_action(cx.listener(|_, label: &actions::LabelSelection, window, cx| {
                 crate::marking::label_selection(label.index, window, cx)
             }))

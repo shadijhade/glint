@@ -1,4 +1,4 @@
-//! The island's next step, and what Paste would paste, in words (docs/gpui/aware/PLAN.md, F8 and F9).
+//! The island's next step, and what Paste would paste, in words.
 //!
 //! The words are plain functions of what is on the clipboard, so the bar and its tests read them the same way.
 //! The next step is the first row the menus would put forward for the selection (the same ranking as the menu's

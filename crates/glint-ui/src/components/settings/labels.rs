@@ -1,4 +1,4 @@
-//! Settings → Files → Labels and Marks (docs/gpui/marks, F1, F29, F30): the labels renamed, recolored, added,
+//! Settings → Files → Labels and Marks: the labels renamed, recolored, added,
 //! reordered and taken out; following XYplorer; taking back the last import.
 //!
 //! The edits are pure functions of the list ([rename], [recolor], [add], [move_by], [remove]), so they are tested
@@ -523,7 +523,7 @@ impl Render for LabelRows {
 pub struct MarksRows {
     /// The last import that can be taken back; None until asked, or when there is none.
     last: Option<LastImport>,
-    /// Whether the source has answered (until then the row says nothing, M4).
+    /// Whether the source has answered (until then the row says nothing).
     known: bool,
     /// A take back is under way.
     busy: bool,

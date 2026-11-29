@@ -1,8 +1,8 @@
-//! What the menus tell the window when an item is chosen whose work belongs to another part of the port.
+//! What the menus tell the window when an item is chosen whose work belongs to another part of the app.
 //!
 //! Each variant names what was chosen and for which paths, and says which TypeScript function the part that
-//! handles it calls. The host ([`MenuHost`](super::MenuHost)) emits them; the coordinator subscribes and hands
-//! each to its part, or tells the person "not built yet" until the part exists. Everything that is a file
+//! handles it calls. The host ([`MenuHost`](super::MenuHost)) emits them; the workspace subscribes and hands
+//! each to its part. Everything that is a file
 //! operation the workspace already has (Copy, Cut, Paste, Delete, Rename, Undo, Properties, Copy path) is a
 //! dispatched action instead, and navigation is done by the menus themselves.
 
@@ -140,19 +140,19 @@ pub enum MenuEvent {
     },
     /// "Edit tags…" (`useTagsEdit.setState({ paths })`).
     EditTags { paths: Vec<String> },
-    /// One of the labels' dots pressed, or none (docs/gpui/marks, F7).
+    /// One of the labels' dots pressed, or none.
     SetLabel { paths: Vec<String>, label: Option<String> },
     /// "Comment…": Edit comment….
     EditComment { paths: Vec<String> },
-    /// "Copy marks": the item's marks, as text (F10).
+    /// "Copy marks": the item's marks, as text.
     CopyMarks { path: String },
     /// "Paste marks": the copied marks given to the items.
     PasteMarks { paths: Vec<String> },
     /// "Clear marks": no label, no tags, no comment.
     ClearMarks { paths: Vec<String> },
-    /// "Import marks…" (F25): from this file, or one asked for.
+    /// "Import marks…": from this file, or one asked for.
     ImportMarks { source: Option<String> },
-    /// "Export marks…" (F24): everything marked below this folder.
+    /// "Export marks…": everything marked below this folder.
     ExportMarks { folder: String },
 
     // ---- Making and changing files ----
@@ -260,7 +260,7 @@ pub enum MenuEvent {
     /// Unmounts an active CfAPI live portal folder.
     UnpinPortal { id: String },
 
-    // ---- What Glint knows (docs/gpui/aware) ----
+    // ---- What Glint knows ----
     /// "Unblock": takes Windows' "downloaded" mark off these files.
     Unblock { paths: Vec<String> },
     /// "Copy the text in it": the text Windows reads in a picture, to the clipboard.

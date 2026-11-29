@@ -392,7 +392,7 @@ impl SettingsView {
     }
 
     /// Asks the PC once for what the suggestions need and only it can say: the fixed drives' room, XYplorer's
-    /// `tag.dat` (F27, kept for `Facts::from_settings`), an AI agent that doesn't know Glint (nothing without core, as in
+    /// `tag.dat` (kept for `Facts::from_settings`), an AI agent that doesn't know Glint (nothing without core, as in
     /// tests).
     pub(super) fn load_drives(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if !cx.has_global::<crate::core_bridge::Core>() {

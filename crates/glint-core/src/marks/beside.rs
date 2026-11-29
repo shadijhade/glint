@@ -1,5 +1,5 @@
-//! The second home: `.glint-marks`, a hidden JSON Lines file in the item's folder, for drives without streams
-//! (PLAN.md 5.2, F19). Written whole through `replace_contents`; read on any drive (F23), capped (M10).
+//! The second home: `.glint-marks`, a hidden JSON Lines file in the item's folder, for drives without streams.
+//! Written whole through `replace_contents`; read on any drive, capped.
 
 use glint_model::marks::lines::BESIDE_MAX_BYTES;
 use glint_model::marks::{read_beside, write_beside, Beside, Line, Marks, BESIDE_NAME};
@@ -152,7 +152,7 @@ pub fn change(folder: &Path, changes: &[(String, Marks)], at: i64) -> Result<(),
     Ok(())
 }
 
-/// How many items of `folder` have their marks in its `.glint-marks` though the drive keeps streams (F23): what
+/// How many items of `folder` have their marks in its `.glint-marks` though the drive keeps streams: what
 /// the pane's head offers to move into the files. 0 where there is no such file or the drive keeps none.
 pub fn waiting_in(folder: &str) -> u64 {
     waiting(Path::new(folder)).len() as u64
@@ -160,7 +160,7 @@ pub fn waiting_in(folder: &str) -> u64 {
 
 /// The lines of `folder`'s `.glint-marks` that wait to move: an item that is there, holds marks, and whose own
 /// streams hold none (a stream wins over a line: that line is stale, not waiting). Empty where the drive keeps no
-/// streams. M10: names were refused by `read` when they leave the folder; the path is only `folder` and a name.
+/// streams. Names were refused by `read` when they leave the folder; the path is only `folder` and a name.
 fn waiting(folder: &Path) -> Vec<(String, Marks)> {
     if !super::caps::has_streams(&folder.to_string_lossy()) {
         return Vec::new();

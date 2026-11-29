@@ -1,6 +1,6 @@
 //! The explorer window's views, ported from src/components/explorer. Each is a GPUI entity the workspace places;
-//! each reads the explorer model (`crate::explorer`) and keeps no copy of what it holds. Wave 4 built
-//! them; each folder's mod.rs says what it shows and how the workspace wires it.
+//! each reads the explorer model (`crate::explorer`) and keeps no copy of what it holds. Each
+//! folder's mod.rs says what it shows and how the workspace wires it.
 
 /// Breadcrumbs, editing and completion (AddressBar.tsx).
 pub mod address_bar;
@@ -12,7 +12,7 @@ pub mod color_wheel;
 pub mod columns_view;
 /// The command bar under the address bar: New, Cut, Copy, Paste, Rename, Delete, Sort, View... (CommandBar.tsx).
 pub mod command_bar;
-/// The compare bar over each pane while the panes are compared, with the deeper comparison (wave 14).
+/// The compare bar over each pane while the panes are compared, with the deeper comparison.
 pub mod compare_bar;
 /// The copy queue: jobs, progress, pause, cancel, questions (CopyQueue.tsx).
 pub mod copy_queue;
@@ -34,7 +34,7 @@ pub mod hop;
 pub mod menus;
 /// Ctrl+K: commands, folders by frecency, the calculator (CommandPalette.tsx, History.tsx).
 pub mod palette;
-/// The search bar and the closed-folder bar over each pane (wave 15).
+/// The search bar and the closed-folder bar over each pane.
 pub mod pane_bars;
 /// The head of a pane: the folder's name and picture, what is in it, and a chip for each kind.
 pub mod pane_head;
@@ -48,7 +48,7 @@ pub mod photo_map;
 pub mod preview;
 /// The Quick Search window: the shortcut's and the tray's search (QuickSearch.tsx).
 pub mod quick_search;
-/// Tags and what photos, videos and songs say about themselves, read for the rows shown and kept (wave 13).
+/// Tags and what photos, videos and songs say about themselves, read for the rows shown and kept.
 pub mod row_facts;
 /// Settings (SettingsView.tsx).
 pub mod settings;
@@ -66,5 +66,5 @@ pub mod this_pc;
 pub mod time_machine;
 /// What a drag of pictures or videos out of a pane delivers, chosen mid-drag (Tab, or the pointer over a chip).
 pub mod transform_strip;
-/// Small things drawn for the dock: a rolling number, a spark line, the glint's ring (docs/gpui/aware).
+/// Small things drawn for the dock: a rolling number, a spark line, the glint's ring.
 pub mod viz;

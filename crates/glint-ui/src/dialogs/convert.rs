@@ -11,7 +11,7 @@
 //! | `rememberUndo` + `offerUndo`       | [`action_run::remember_undo`] (Ctrl+Z)                              |
 //! | `ToolNeeded id="rimage"`           | `settings::tools::needed`, through [`action_run::Tooling`]          |
 //!
-//! **How the coordinator wires it.**
+//! **How it is wired.**
 //! * `MenuEvent::ConvertPictures { paths }` is `dialogs::convert::open(window, cx, paths)`. It keeps the pictures
 //!   among `paths` by their names (the menus have checked that they are on disk) and says so in a notification
 //!   when none is left.

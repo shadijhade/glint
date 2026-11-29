@@ -1,4 +1,4 @@
-//! Export marks… (docs/gpui/marks, F24, F33): a folder's marks below it into one file, Glint's lines or XYplorer's
+//! Export marks…: a folder's marks below it into one file, Glint's lines or XYplorer's
 //! format. The file's name starts as the folder's own; the work is core's (on its runtime, ended by Stop).
 
 use super::action_run::{choices, Choice, Fut};

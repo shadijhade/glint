@@ -1,5 +1,5 @@
-//! What Glint knows about the thing a menu or the dock is about, and what it would do next with it
-//! (docs/gpui/aware/PLAN.md). Pure: no window, no disk, no clock.
+//! What Glint knows about the thing a menu or the dock is about, and what it would do next with it.
+//! Pure: no window, no disk, no clock.
 //!
 //! - [`shape`]: what a selection is, in one word ([`Shape`]), and what is worth finding out about an item
 //!   ([`want_for`]).

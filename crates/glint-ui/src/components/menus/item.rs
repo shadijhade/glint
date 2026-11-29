@@ -55,7 +55,7 @@ pub struct ItemCtx {
     pub editor_name: String,
     /// The lists from [`MenuData`].
     pub data: MenuData,
-    /// What was found out about the one target (docs/gpui/aware): decides the rows that depend on it.
+    /// What was found out about the one target: decides the rows that depend on it.
     pub probed: Option<glint_model::aware::Probed>,
     /// The folders this kind of thing has gone to before, heaviest first, for "Move or copy to".
     pub places: Vec<glint_model::aware::Place>,
@@ -1353,7 +1353,7 @@ pub fn scripts_menu(cwd: &str, paths: &[String], data: &MenuData) -> Node {
     Node::menu(t!("Scripts"), IconName::ScrollText, items)
 }
 
-/// The labels' dots (docs/gpui/marks, F7): one entry a label, in the settings' order, checked when every item is
+/// The labels' dots: one entry a label, in the settings' order, checked when every item is
 /// shown with it (a 0.16 color tag counts), then "No label". Pressing a dot only says which label: the workspace
 /// takes it off when every item has it. An item whose marks aren't read yet counts as having none.
 fn swatches(paths: &[String], data: &MenuData) -> Node {

@@ -507,7 +507,7 @@ pub async fn rotate_image(path: String, clockwise: bool) -> Result<(), String> {
     blocking(move || imp::rotate_image(&path, clockwise)).await
 }
 
-/// The folders inside a folder that Windows copied or moved to another drive (marks wave, B4): its engine takes a
+/// The folders inside a folder that Windows copied or moved to another drive: its engine takes a
 /// file's streams along and never a folder's, so the marks of the folders inside are read and given here.
 mod inner {
     use glint_model::marks::Marks;
@@ -585,7 +585,7 @@ mod inner {
     }
 
     /// A move's reading, before the engine runs: only the `(source, destination folder)` pairs on different
-    /// volumes (on one a move is a rename and nothing is lost: it costs nothing there, M5).
+    /// volumes (on one a move is a rename and nothing is lost: it costs nothing there).
     pub fn read_before_move(
         moves: &[(&str, &str)],
         same_volume: &dyn Fn(&str, &str) -> bool,

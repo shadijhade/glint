@@ -8,7 +8,7 @@
 //! | `NextColumn`                               | the last column, from the list's focused item                      |
 //! | the `<div className="flex ...">` in Explorer.tsx | [`ColumnsView`]: the two columns around a slot for the pane's list |
 //!
-//! # How the coordinator wires it
+//! # How it is wired
 //!
 //! - **Make it once per pane**: `cx.new(|cx| ColumnsView::new(pane, window, cx))`, then give it the pane's file list
 //!   (the TypeScript put `FileList` between the columns) with [`ColumnsView::set_center`]`(file_list.clone().into())`.
@@ -30,9 +30,6 @@
 //!
 //! # Differences from the TypeScript
 //!
-//! - The task text for this wave described the columns as running from the root down to the open folder. The
-//!   TypeScript has exactly two side columns (the folder above and the focused folder), so this follows the
-//!   TypeScript.
 //! - The folder above is scrolled to the open folder when it arrives (the TypeScript left it at the top).
 //! - The side columns' rows are named with their column ("name, in the folder above") so a name that appears in
 //!   two columns, or in the list, can be told apart; the full path is the description.
@@ -485,7 +482,7 @@ impl ColumnsView {
     // ---- The pointer ------------------------------------------------------------------------------------
 
     /// The pointer came to a row, or left it: resting there finds out what isn't known about its item, so its
-    /// menu opens knowing it (docs/gpui/aware). Leaving before the wait is over asks nothing.
+    /// menu opens knowing it. Leaving before the wait is over asks nothing.
     fn rest_on_row(&mut self, which: Which, index: usize, hovered: bool, cx: &mut Context<Self>) {
         self.resting = None;
         if hovered {

@@ -1,5 +1,5 @@
 //! The bars over a pane while the two panes are compared: the compare bar (how the folders differ, the options,
-//! Select differences, Sync, Stop) and the bar for two files selected across the panes. Wave 14 (compare-bar).
+//! Select differences, Sync, Stop) and the bar for two files selected across the panes.
 //! Ported from the two bars of `Explorer.tsx` (`crossPair`, `compareOptions`, `selectDiffs`, `syncToOther`, and the
 //! JSX between the search bar and the README card).
 //!
@@ -23,7 +23,7 @@
 //!   options (Subfolders too, File contents, Only the differences), **Select differences (N)**, **Sync N** and
 //!   Stop. Without one it says why ("Open a folder in the other pane to compare"...).
 //!
-//! # How the coordinator wires it
+//! # How it is wired
 //!
 //! One [`CompareBar`] per pane, made with `cx.new(|cx| CompareBar::new(pane, window, cx))` beside the pane's other
 //! views, and drawn **above the file view** (between the tab strip and the README card, as in `Explorer.tsx`) as a

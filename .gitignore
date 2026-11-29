@@ -19,3 +19,6 @@ release
 # npm run bench: runs on this PC
 bench-results/
 /target
+
+# Python scripts in scripts/dev
+__pycache__/

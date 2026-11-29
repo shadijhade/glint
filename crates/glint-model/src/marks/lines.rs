@@ -1,10 +1,10 @@
 //! The text of the homes that are not a file's own streams, and of an export: JSON Lines, UTF-8, `\n`.
 //!
-//! - `.glint-marks` beside the files (5.2): `{"glint-marks":1}`, then one line per item by `"name"`, sorted.
-//! - The ledger on this PC (5.3): the same lines by `"path"`, with `"why"`.
-//! - An export (F24): the labels in the first line, then the lines by path under the folder exported.
+//! - `.glint-marks` beside the files: `{"glint-marks":1}`, then one line per item by `"name"`, sorted.
+//! - The ledger on this PC: the same lines by `"path"`, with `"why"`.
+//! - An export: the labels in the first line, then the lines by path under the folder exported.
 //!
-//! What comes from outside is data (M10): every reader is capped, refuses a name that leaves its folder, and
+//! What comes from outside is data: every reader is capped, refuses a name that leaves its folder, and
 //! never panics.
 
 use super::{Label, Marks, MAX_LABELS};
@@ -33,7 +33,7 @@ pub struct Line {
     pub rest: serde_json::Map<String, serde_json::Value>,
 }
 
-/// Why the ledger keeps an item's marks (5.3).
+/// Why the ledger keeps an item's marks.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Why {
     /// An import waiting for an item that was not there (a drive not connected, a file not found).
@@ -53,7 +53,7 @@ pub struct Beside {
     pub refused: usize,
 }
 
-/// A Glint export as read or to be written (F24).
+/// A Glint export as read or to be written.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Export {
     /// The labels of the PC it came from, in their order (the first line).
@@ -274,7 +274,7 @@ pub fn write_export(export: &Export) -> String {
     format!("{{\"glint-export\":1,\"labels\":{labels}}}\n{}", lines_text(&export.lines, "path"))
 }
 
-/// One item's marks as a line of text for the clipboard (Copy marks, F10): the line a `.glint-marks` would hold
+/// One item's marks as a line of text for the clipboard (Copy marks): the line a `.glint-marks` would hold
 /// for it, so that what is copied can be read, kept and pasted back. Empty when there are no marks.
 pub fn clip_text(name: &str, marks: &Marks) -> String {
     let one = Beside { version: 1, lines: vec![Line { name: name.to_string(), marks: marks.clone(), ..Default::default() }], refused: 0 };
