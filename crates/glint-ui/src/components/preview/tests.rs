@@ -5,15 +5,12 @@
 
 use super::choose::{Body, View};
 use super::frame::{EntryView, chosen};
-use super::notebook::NotebookView;
 use super::pane::{PreviewPane, Shown};
 use super::picture::{Backdrop, PictureView};
 use super::probe::{Probed, TextProbe};
-use super::program::ProgramPreview;
 use super::quick_look;
 use super::sheet::SheetPreview;
 use super::shell::{self, PANE, QUICK_LOOK, ShellHost, State};
-use super::small::SmallPreview;
 use super::sources::{self, ArchiveFacts, Counts, Media, Native, Probe, Sources};
 use crate::components::file_grid::thumbnail::{self, NoThumbs};
 use crate::components::git::model::{Fut, Source as GitSource, View as GitView};
@@ -723,30 +720,12 @@ fn json_is_a_tree_with_a_text_view(cx: &mut TestAppContext) {
 // ---- The previewers of the tables, programs and small files -------------------------------------------------
 
 #[gpui_kit::test]
-fn each_new_previewer_is_built_for_its_kind(cx: &mut TestAppContext) {
+fn a_workbook_is_built_as_a_table(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut env = setup(cx);
     env.select("sheet.xlsx");
     assert_eq!(env.body(), Some(Body::Sheet));
     assert!(env.body_as::<SheetPreview>().is_some());
-    env.select("lab.ipynb");
-    assert_eq!(env.body(), Some(Body::Notebook));
-    assert!(env.body_as::<NotebookView>().is_some());
-    env.select("tool.exe");
-    assert_eq!(env.body(), Some(Body::Program));
-    assert!(env.body_as::<ProgramPreview>().is_some());
-    env.select("card.vcf");
-    assert!(matches!(env.body(), Some(Body::Small(_))));
-    assert!(env.body_as::<SmallPreview>().is_some());
-}
-
-#[gpui_kit::test]
-fn a_program_is_handed_the_signature_chip_for_its_header(cx: &mut TestAppContext) {
-    let _guard = testing::lock();
-    let mut env = setup(cx);
-    env.select("tool.exe");
-    let program = env.body_as::<ProgramPreview>().expect("a program is shown");
-    assert!(program.read_with(&env.visual, |p, _| p.has_signature()));
 }
 
 #[gpui_kit::test]
@@ -763,18 +742,6 @@ fn a_workbook_shows_a_table_or_windows_previewer(cx: &mut TestAppContext) {
             .logged()
             .contains(&format!("show {PANE} {}", env.path("sheet.xlsx")))
     );
-    let view = env.visual.update(|_, cx| chosen(cx));
-    view.update(&mut env.visual, |c, _| c.view = View::File);
-}
-
-#[gpui_kit::test]
-fn a_notebook_has_a_source_view_that_is_its_json(cx: &mut TestAppContext) {
-    let _guard = testing::lock();
-    let mut env = setup(cx);
-    env.select("lab.ipynb");
-    assert!(env.has("Notebook") && env.has("Source"));
-    env.click(("preview-view", 1usize));
-    assert_eq!(env.body(), Some(Body::Text));
     let view = env.visual.update(|_, cx| chosen(cx));
     view.update(&mut env.visual, |c, _| c.view = View::File);
 }

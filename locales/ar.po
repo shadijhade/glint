@@ -203,7 +203,6 @@ msgstr "مستند PDF"
 
 #. the Type column's words; % is the file's extension in capitals ("% image" reads "PNG image").
 #: crates/glint-model/src/file_types.rs
-#: crates/glint-ui/src/components/preview/docx.rs
 msgid "Word document"
 msgstr "مستند Word"
 
@@ -1005,7 +1004,6 @@ msgid "The right pane: F6 for the left one"
 msgstr "الجزء الثاني: F6 للجزء الأول"
 
 #: crates/glint-ui/src/components/address_bar/mod.rs
-#: crates/glint-ui/src/components/preview/small.rs
 #: crates/glint-ui/src/dialogs/remote.rs
 msgid "Address"
 msgstr "العنوان"
@@ -3341,7 +3339,6 @@ msgid "Couldn't compare it with the last commit: {error}"
 msgstr "تعذّرت مقارنته بآخر إيداع: {error}"
 
 #: crates/glint-ui/src/components/git/changes.rs
-#: crates/glint-ui/src/components/preview/small.rs
 #: crates/glint-ui/src/components/preview/states.rs
 #: crates/glint-ui/src/dialogs/marks_import.rs
 msgid "Reading…"
@@ -3934,7 +3931,6 @@ msgid "Windows marked it as downloaded"
 msgstr "علّمه Windows كملف تم تنزيله"
 
 #: crates/glint-ui/src/components/menus/head.rs
-#: crates/glint-ui/src/components/preview/signature.rs
 #: crates/glint-ui/src/dialogs/xray.rs
 msgid "Not signed"
 msgstr "غير موقّع"
@@ -4065,7 +4061,6 @@ msgid "Open with {editor}"
 msgstr "فتح باستخدام {editor}"
 
 #: crates/glint-ui/src/components/menus/item.rs
-#: crates/glint-ui/src/components/preview/rich.rs
 msgid "Picture"
 msgstr "صورة"
 
@@ -5107,45 +5102,16 @@ msgid "This file is password-protected."
 msgstr "هذا الملف محمي بكلمة مرور."
 
 #: crates/glint-ui/src/components/preview/choose.rs
-msgid "Notebook"
-msgstr "دفتر"
-
-#: crates/glint-ui/src/components/preview/choose.rs
-msgid "The notebook as it reads, its outputs included"
-msgstr "الدفتر كما يُقرأ، بما في ذلك مخرجاته"
-
-#: crates/glint-ui/src/components/preview/choose.rs
-msgid "Source"
-msgstr "المصدر"
-
-#: crates/glint-ui/src/components/preview/choose.rs
-msgid "The notebook's JSON as written"
-msgstr "شيفرة JSON للدفتر كما كُتبت"
-
-#: crates/glint-ui/src/components/preview/choose.rs
-msgid "Preview"
-msgstr "معاينة"
-
-#: crates/glint-ui/src/components/preview/choose.rs
-msgid "What it holds, as Glint reads it"
-msgstr "محتواه كما يقرؤه Glint"
-
-#: crates/glint-ui/src/components/preview/choose.rs
-#: crates/glint-ui/src/dialogs/compare_files.rs
-msgid "Text"
-msgstr "النص"
-
-#: crates/glint-ui/src/components/preview/choose.rs
-msgid "The file as written"
-msgstr "الملف كما هو مكتوب"
-
-#: crates/glint-ui/src/components/preview/choose.rs
 msgid "Rendered"
 msgstr "المعروض"
 
 #: crates/glint-ui/src/components/preview/choose.rs
 msgid "The Markdown as it reads"
 msgstr "ملف Markdown كما يُقرأ"
+
+#: crates/glint-ui/src/components/preview/choose.rs
+msgid "Source"
+msgstr "المصدر"
 
 #: crates/glint-ui/src/components/preview/choose.rs
 msgid "The Markdown as written"
@@ -5157,7 +5123,6 @@ msgstr "شجرة"
 
 #: crates/glint-ui/src/components/preview/choose.rs
 #: crates/glint-ui/src/components/preview/data.rs
-#: crates/glint-ui/src/components/preview/rich.rs
 msgid "Table"
 msgstr "جدول"
 
@@ -5168,6 +5133,15 @@ msgstr "قيمه على هيئة شجرة، مع عامل تصفية jq"
 #: crates/glint-ui/src/components/preview/choose.rs
 msgid "Its rows, read by Glint"
 msgstr "صفوفه، كما يقرؤها Glint"
+
+#: crates/glint-ui/src/components/preview/choose.rs
+#: crates/glint-ui/src/dialogs/compare_files.rs
+msgid "Text"
+msgstr "النص"
+
+#: crates/glint-ui/src/components/preview/choose.rs
+msgid "The file as written"
+msgstr "الملف كما هو مكتوب"
 
 #: crates/glint-ui/src/components/preview/choose.rs
 msgid "Previewer"
@@ -5335,7 +5309,6 @@ msgstr "جارٍ قراءة الجدول…"
 #: crates/glint-ui/src/components/preview/data.rs
 #: crates/glint-ui/src/components/preview/hex.rs
 #: crates/glint-ui/src/components/preview/markdown.rs
-#: crates/glint-ui/src/components/preview/notebook.rs
 #: crates/glint-ui/src/components/preview/sheet.rs
 #: crates/glint-ui/src/components/preview/states.rs
 #: crates/glint-ui/src/components/preview/text.rs
@@ -5364,14 +5337,6 @@ msgstr "محذوف"
 #: crates/glint-ui/src/components/preview/details.rs
 msgid "Location"
 msgstr "الموقع"
-
-#: crates/glint-ui/src/components/preview/docx.rs
-msgid "Glint can't lay this document out."
-msgstr "لا يستطيع Glint تنسيق هذا المستند للعرض."
-
-#: crates/glint-ui/src/components/preview/docx.rs
-msgid "Laying out the document"
-msgstr "جارٍ تنسيق المستند"
 
 #: crates/glint-ui/src/components/preview/frame.rs
 msgid "More actions"
@@ -5516,30 +5481,6 @@ msgstr "محفوظة بجوار الملف"
 msgid "Kept on this PC"
 msgstr "محفوظة على هذا الكمبيوتر"
 
-#: crates/glint-ui/src/components/preview/notebook.rs
-msgid "Markdown cell {n}"
-msgstr "خلية Markdown {n}"
-
-#: crates/glint-ui/src/components/preview/notebook.rs
-msgid "Code cell {n}"
-msgstr "خلية شيفرة {n}"
-
-#: crates/glint-ui/src/components/preview/notebook.rs
-msgid "Raw cell {n}"
-msgstr "خلية خام {n}"
-
-#: crates/glint-ui/src/components/preview/notebook.rs
-msgid "… {n} more lines"
-msgstr "… أسطر أخرى ({n})"
-
-#: crates/glint-ui/src/components/preview/notebook.rs
-msgid "Output {k} of cell {n}"
-msgstr "المخرج {k} للخلية {n}"
-
-#: crates/glint-ui/src/components/preview/notebook.rs
-msgid "Cells of {name}"
-msgstr "خلايا {name}"
-
 #: crates/glint-ui/src/components/preview/pane.rs
 msgid "{n} items selected"
 msgstr "العناصر المحددة: {n}"
@@ -5576,7 +5517,6 @@ msgstr "كلمة المرور"
 
 #: crates/glint-ui/src/components/preview/pdf.rs
 #: crates/glint-ui/src/components/preview/picture.rs
-#: crates/glint-ui/src/components/preview/small.rs
 msgid "Too big to preview here: open it to read it."
 msgstr "أكبر من أن تتم معاينته هنا: افتحه لقراءته."
 
@@ -5933,150 +5873,10 @@ msgstr "{n}%"
 msgid "At {time}"
 msgstr "عند {time}"
 
-#: crates/glint-ui/src/components/preview/program.rs
-msgid "Filter imported DLLs or functions…"
-msgstr "تصفية مكتبات DLL أو الدوال المستوردة…"
-
-#: crates/glint-ui/src/components/preview/program.rs
-msgid "Filter exported symbols…"
-msgstr "تصفية الرموز المصدّرة…"
-
-#: crates/glint-ui/src/components/preview/program.rs
-msgid "Copied “{text}”"
-msgstr "تم نسخ «{text}»"
-
-#: crates/glint-ui/src/components/preview/program.rs
-msgid "DLL"
-msgstr "مكتبة DLL"
-
-#: crates/glint-ui/src/components/preview/program.rs
-msgid "Executable"
-msgstr "ملف تنفيذي"
-
-#: crates/glint-ui/src/components/preview/program.rs
-msgid ".NET CLR"
-msgstr ".NET CLR"
-
-#: crates/glint-ui/src/components/preview/program.rs
-msgid "Parsed directly from the PE header"
-msgstr "مقروءة مباشرةً من ترويسة PE"
-
-#: crates/glint-ui/src/components/preview/program.rs
-msgid "Compiled"
-msgstr "تاريخ التحويل البرمجي"
-
-#: crates/glint-ui/src/components/preview/program.rs
-msgid "Entry point"
-msgstr "نقطة الدخول"
-
-#: crates/glint-ui/src/components/preview/program.rs
-msgid "Image base"
-msgstr "قاعدة الصورة"
-
-#: crates/glint-ui/src/components/preview/program.rs
-msgid "Target OS / Linker"
-msgstr "نظام التشغيل الهدف / الرابط"
-
-#: crates/glint-ui/src/components/preview/program.rs
-msgid "Windows {os} · Linker {linker}"
-msgstr "Windows {os} · الرابط {linker}"
-
-#: crates/glint-ui/src/components/preview/program.rs
-msgid "PE checksum"
-msgstr "مجموع PE الاختباري"
-
-#: crates/glint-ui/src/components/preview/program.rs
-msgid "Security features"
-msgstr "ميزات الأمان"
-
-#: crates/glint-ui/src/components/preview/program.rs
-msgid "Header"
-msgstr "الترويسة"
-
-#: crates/glint-ui/src/components/preview/program.rs
-msgid "PE Sections"
-msgstr "أقسام PE"
-
-#: crates/glint-ui/src/components/preview/program.rs
-msgid "(unnamed)"
-msgstr "(بلا اسم)"
-
-#: crates/glint-ui/src/components/preview/program.rs
-msgid "Raw {raw} · Virtual {virtual_size}"
-msgstr "خام {raw} · ظاهري {virtual_size}"
-
-#: crates/glint-ui/src/components/preview/program.rs
-msgid "No matching imported modules or functions."
-msgstr "لا توجد وحدات أو دوال مستوردة مطابقة."
-
-#: crates/glint-ui/src/components/preview/program.rs
-msgid "Imports"
-msgstr "الاستيرادات"
-
-#: crates/glint-ui/src/components/preview/program.rs
-msgid "This binary exports no symbols."
-msgstr "لا يصدّر هذا الملف الثنائي أي رموز."
-
-#: crates/glint-ui/src/components/preview/program.rs
-msgid "No matching exported symbols."
-msgstr "لا توجد رموز مصدّرة مطابقة."
-
-#: crates/glint-ui/src/components/preview/program.rs
-msgid "Showing first {shown} of {total} exports."
-msgstr "التصديرات المعروضة: أول {shown} من {total}."
-
-#: crates/glint-ui/src/components/preview/program.rs
-msgid "Exports"
-msgstr "التصديرات"
-
-#: crates/glint-ui/src/components/preview/program.rs
-msgid "{n} symbol"
-msgstr "الرموز: {n}"
-
-#: crates/glint-ui/src/components/preview/program.rs
-msgid "{n} symbols"
-msgstr "الرموز: {n}"
-
-#: crates/glint-ui/src/components/preview/program.rs
-msgid "Click to copy symbol name"
-msgstr "انقر لنسخ اسم الرمز"
-
-#: crates/glint-ui/src/components/preview/program.rs
-msgid "+{n} more"
-msgstr "+{n} أخرى"
-
-#: crates/glint-ui/src/components/preview/program.rs
-msgid "Copy symbol name"
-msgstr "نسخ اسم الرمز"
-
-#: crates/glint-ui/src/components/preview/program.rs
-msgid "Headers of {name}"
-msgstr "ترويسات {name}"
-
-#: crates/glint-ui/src/components/preview/program.rs
-msgid "No binary header preview for this file"
-msgstr "لا تتوفر معاينة لترويسة هذا الملف الثنائي"
-
-#: crates/glint-ui/src/components/preview/program.rs
-msgid "Sections ({n})"
-msgstr "الأقسام ({n})"
-
-#: crates/glint-ui/src/components/preview/program.rs
-msgid "Imports ({n})"
-msgstr "الاستيرادات ({n})"
-
-#: crates/glint-ui/src/components/preview/program.rs
-msgid "Exports ({n})"
-msgstr "التصديرات ({n})"
-
 #: crates/glint-ui/src/components/preview/quick_look.rs
 #: crates/glint-ui/src/components/time_machine/look.rs
 msgid "Quick Look: {name}"
 msgstr "نظرة سريعة: {name}"
-
-#: crates/glint-ui/src/components/preview/rich.rs
-msgid "Code"
-msgstr "الشيفرة"
 
 #: crates/glint-ui/src/components/preview/sheet.rs
 msgid "Sheets"
@@ -6097,196 +5897,6 @@ msgid ""
 msgstr ""
 "الصفوف المعروضة: أول {count} من {total}. افتحه لرؤية البقية، أو استخدم عرض "
 "الاستعلام."
-
-#: crates/glint-ui/src/components/preview/signature.rs
-msgid "Signed by {signer}"
-msgstr "موقّع من {signer}"
-
-#: crates/glint-ui/src/components/preview/signature.rs
-msgid "Signed"
-msgstr "موقّع"
-
-#: crates/glint-ui/src/components/preview/signature.rs
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "No digital signature, in the file or in a Windows catalog"
-msgstr "لا يوجد توقيع رقمي، لا في الملف ولا في كتالوج Windows"
-
-#: crates/glint-ui/src/components/preview/signature.rs
-msgid "Signature doesn't hold: changed after it was signed by {signer}"
-msgstr "التوقيع غير صالح: تغيّر الملف بعد أن وقّعه {signer}"
-
-#: crates/glint-ui/src/components/preview/signature.rs
-msgid "Signature doesn't hold: changed after it was signed"
-msgstr "التوقيع غير صالح: تغيّر الملف بعد توقيعه"
-
-#: crates/glint-ui/src/components/preview/signature.rs
-msgid "Signed by {signer}, but not with a certificate Windows trusts"
-msgstr "موقّع من {signer}، لكن ليس بشهادة يثق بها Windows"
-
-#: crates/glint-ui/src/components/preview/signature.rs
-msgid "Signed, but not with a certificate Windows trusts"
-msgstr "موقّع، لكن ليس بشهادة يثق بها Windows"
-
-#: crates/glint-ui/src/components/preview/signature.rs
-msgid "Signed by {signer}, with a certificate that expired (and no timestamp)"
-msgstr "موقّع من {signer} بشهادة منتهية الصلاحية (ودون طابع زمني)"
-
-#: crates/glint-ui/src/components/preview/signature.rs
-msgid "Signed, with a certificate that expired (and no timestamp)"
-msgstr "موقّع بشهادة منتهية الصلاحية (ودون طابع زمني)"
-
-#: crates/glint-ui/src/components/preview/signature.rs
-msgid "Signed by {signer}, with a certificate that was revoked"
-msgstr "موقّع من {signer} بشهادة تم إبطالها"
-
-#: crates/glint-ui/src/components/preview/signature.rs
-msgid "Signed, with a certificate that was revoked"
-msgstr "موقّع بشهادة تم إبطالها"
-
-#: crates/glint-ui/src/components/preview/signature.rs
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "Couldn't check the signature"
-msgstr "تعذّر التحقق من التوقيع"
-
-#: crates/glint-ui/src/components/preview/signature.rs
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "Its certificate was issued by {issuer}"
-msgstr "شهادته صادرة عن {issuer}"
-
-#: crates/glint-ui/src/components/preview/signature.rs
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "Signed in a Windows catalog, as Windows' own files are"
-msgstr "موقّع في كتالوج Windows، مثل ملفات Windows نفسها"
-
-#: crates/glint-ui/src/components/preview/signature.rs
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "Signed {date}"
-msgstr "تاريخ التوقيع: {date}"
-
-#: crates/glint-ui/src/components/preview/signature.rs
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "Checked offline: certificates aren't looked up as revoked"
-msgstr "فُحص دون اتصال: لا يُتحقق من إبطال الشهادات"
-
-#: crates/glint-ui/src/components/preview/signature.rs
-msgid "Checking the signature…"
-msgstr "جارٍ التحقق من التوقيع…"
-
-#: crates/glint-ui/src/components/preview/small.rs
-msgid "Phone"
-msgstr "الهاتف"
-
-#: crates/glint-ui/src/components/preview/small.rs
-msgid "Phone (work)"
-msgstr "الهاتف (العمل)"
-
-#: crates/glint-ui/src/components/preview/small.rs
-msgid "Phone (home)"
-msgstr "الهاتف (المنزل)"
-
-#: crates/glint-ui/src/components/preview/small.rs
-msgid "Phone (mobile)"
-msgstr "الهاتف (المحمول)"
-
-#: crates/glint-ui/src/components/preview/small.rs
-msgid "Email"
-msgstr "البريد الإلكتروني"
-
-#: crates/glint-ui/src/components/preview/small.rs
-msgid "Email (work)"
-msgstr "البريد الإلكتروني (العمل)"
-
-#: crates/glint-ui/src/components/preview/small.rs
-msgid "Email (home)"
-msgstr "البريد الإلكتروني (المنزل)"
-
-#: crates/glint-ui/src/components/preview/small.rs
-msgid "Email (mobile)"
-msgstr "البريد الإلكتروني (المحمول)"
-
-#: crates/glint-ui/src/components/preview/small.rs
-msgid "Address (work)"
-msgstr "العنوان البريدي (العمل)"
-
-#: crates/glint-ui/src/components/preview/small.rs
-msgid "Address (home)"
-msgstr "العنوان البريدي (المنزل)"
-
-#: crates/glint-ui/src/components/preview/small.rs
-msgid "Address (mobile)"
-msgstr "العنوان البريدي (المحمول)"
-
-#: crates/glint-ui/src/components/preview/small.rs
-msgid "Organization"
-msgstr "المؤسسة"
-
-#: crates/glint-ui/src/components/preview/small.rs
-msgid "Title"
-msgstr "العنوان"
-
-#: crates/glint-ui/src/components/preview/small.rs
-msgid "Website"
-msgstr "موقع الويب"
-
-#: crates/glint-ui/src/components/preview/small.rs
-msgid "Birthday"
-msgstr "تاريخ الميلاد"
-
-#: crates/glint-ui/src/components/preview/small.rs
-msgid "Note"
-msgstr "ملاحظة"
-
-#: crates/glint-ui/src/components/preview/small.rs
-msgid "Couldn't read it ({reason})"
-msgstr "تعذّرت قراءته ({reason})"
-
-#: crates/glint-ui/src/components/preview/small.rs
-msgid "No contacts in it."
-msgstr "لا توجد فيه جهات اتصال."
-
-#: crates/glint-ui/src/components/preview/small.rs
-msgid "No events in it."
-msgstr "لا توجد فيه أحداث."
-
-#: crates/glint-ui/src/components/preview/small.rs
-msgid "It keeps no picture of itself to show."
-msgstr "لا يحتوي على صورة مصغرة لعرضها."
-
-#: crates/glint-ui/src/components/preview/small.rs
-msgid "(no name)"
-msgstr "(بلا اسم)"
-
-#: crates/glint-ui/src/components/preview/small.rs
-msgid "(no title)"
-msgstr "(بلا عنوان)"
-
-#: crates/glint-ui/src/components/preview/small.rs
-msgid "When"
-msgstr "التوقيت"
-
-#: crates/glint-ui/src/components/preview/small.rs
-msgid "Where"
-msgstr "المكان"
-
-#: crates/glint-ui/src/components/preview/small.rs
-msgid "Organizer"
-msgstr "المنظّم"
-
-#: crates/glint-ui/src/components/preview/small.rs
-msgid "Invited"
-msgstr "المدعوون"
-
-#: crates/glint-ui/src/components/preview/small.rs
-msgid "And {count} more."
-msgstr "و{count} أخرى."
-
-#: crates/glint-ui/src/components/preview/small.rs
-msgid "Contacts"
-msgstr "جهات الاتصال"
-
-#: crates/glint-ui/src/components/preview/small.rs
-msgid "Events"
-msgstr "الأحداث"
 
 #: crates/glint-ui/src/components/preview/text.rs
 msgid "Couldn't convert it to UTF-8"
@@ -12637,8 +12247,28 @@ msgid " by {signer}"
 msgstr " من {signer}"
 
 #: crates/glint-ui/src/dialogs/xray.rs
+msgid "Its certificate was issued by {issuer}"
+msgstr "شهادته صادرة عن {issuer}"
+
+#: crates/glint-ui/src/dialogs/xray.rs
+msgid "Signed in a Windows catalog, as Windows' own files are"
+msgstr "موقّع في كتالوج Windows، مثل ملفات Windows نفسها"
+
+#: crates/glint-ui/src/dialogs/xray.rs
+msgid "Signed {date}"
+msgstr "تاريخ التوقيع: {date}"
+
+#: crates/glint-ui/src/dialogs/xray.rs
+msgid "Checked offline: certificates aren't looked up as revoked"
+msgstr "فُحص دون اتصال: لا يُتحقق من إبطال الشهادات"
+
+#: crates/glint-ui/src/dialogs/xray.rs
 msgid "Signed{by}"
 msgstr "موقَّع{by}"
+
+#: crates/glint-ui/src/dialogs/xray.rs
+msgid "No digital signature, in the file or in a Windows catalog"
+msgstr "لا يوجد توقيع رقمي، لا في الملف ولا في كتالوج Windows"
 
 #: crates/glint-ui/src/dialogs/xray.rs
 msgid "Signature doesn't hold: changed after it was signed{by}"
@@ -12655,6 +12285,10 @@ msgstr "موقَّع{by}، بشهادة منتهية الصلاحية (ودون 
 #: crates/glint-ui/src/dialogs/xray.rs
 msgid "Signed{by}, with a certificate that was revoked"
 msgstr "موقَّع{by}، بشهادة أُبطلت"
+
+#: crates/glint-ui/src/dialogs/xray.rs
+msgid "Couldn't check the signature"
+msgstr "تعذّر التحقق من التوقيع"
 
 #: crates/glint-ui/src/dialogs/xray.rs
 msgid "Paste a checksum to compare"
@@ -13709,6 +13343,271 @@ msgstr "لعنصر داخل أرشيف، يعرض جزء المعاينة (Alt+P
 #: crates/glint-ui/src/workspace.rs
 msgid "Properties are for files on disk"
 msgstr "الخصائص متاحة للملفات الموجودة على القرص"
+
+#~ msgid "Notebook"
+#~ msgstr "دفتر"
+
+#~ msgid "The notebook as it reads, its outputs included"
+#~ msgstr "الدفتر كما يُقرأ، بما في ذلك مخرجاته"
+
+#~ msgid "The notebook's JSON as written"
+#~ msgstr "شيفرة JSON للدفتر كما كُتبت"
+
+#~ msgid "Preview"
+#~ msgstr "معاينة"
+
+#~ msgid "What it holds, as Glint reads it"
+#~ msgstr "محتواه كما يقرؤه Glint"
+
+#~ msgid "Glint can't lay this document out."
+#~ msgstr "لا يستطيع Glint تنسيق هذا المستند للعرض."
+
+#~ msgid "Laying out the document"
+#~ msgstr "جارٍ تنسيق المستند"
+
+#~ msgid "Markdown cell {n}"
+#~ msgstr "خلية Markdown {n}"
+
+#~ msgid "Code cell {n}"
+#~ msgstr "خلية شيفرة {n}"
+
+#~ msgid "Raw cell {n}"
+#~ msgstr "خلية خام {n}"
+
+#~ msgid "… {n} more lines"
+#~ msgstr "… أسطر أخرى ({n})"
+
+#~ msgid "Output {k} of cell {n}"
+#~ msgstr "المخرج {k} للخلية {n}"
+
+#~ msgid "Cells of {name}"
+#~ msgstr "خلايا {name}"
+
+#~ msgid "Filter imported DLLs or functions…"
+#~ msgstr "تصفية مكتبات DLL أو الدوال المستوردة…"
+
+#~ msgid "Filter exported symbols…"
+#~ msgstr "تصفية الرموز المصدّرة…"
+
+#~ msgid "Copied “{text}”"
+#~ msgstr "تم نسخ «{text}»"
+
+#~ msgid "DLL"
+#~ msgstr "مكتبة DLL"
+
+#~ msgid "Executable"
+#~ msgstr "ملف تنفيذي"
+
+#~ msgid ".NET CLR"
+#~ msgstr ".NET CLR"
+
+#~ msgid "Parsed directly from the PE header"
+#~ msgstr "مقروءة مباشرةً من ترويسة PE"
+
+#~ msgid "Compiled"
+#~ msgstr "تاريخ التحويل البرمجي"
+
+#~ msgid "Entry point"
+#~ msgstr "نقطة الدخول"
+
+#~ msgid "Image base"
+#~ msgstr "قاعدة الصورة"
+
+#~ msgid "Target OS / Linker"
+#~ msgstr "نظام التشغيل الهدف / الرابط"
+
+#~ msgid "Windows {os} · Linker {linker}"
+#~ msgstr "Windows {os} · الرابط {linker}"
+
+#~ msgid "PE checksum"
+#~ msgstr "مجموع PE الاختباري"
+
+#~ msgid "Security features"
+#~ msgstr "ميزات الأمان"
+
+#~ msgid "Header"
+#~ msgstr "الترويسة"
+
+#~ msgid "PE Sections"
+#~ msgstr "أقسام PE"
+
+#~ msgid "(unnamed)"
+#~ msgstr "(بلا اسم)"
+
+#~ msgid "Raw {raw} · Virtual {virtual_size}"
+#~ msgstr "خام {raw} · ظاهري {virtual_size}"
+
+#~ msgid "No matching imported modules or functions."
+#~ msgstr "لا توجد وحدات أو دوال مستوردة مطابقة."
+
+#~ msgid "Imports"
+#~ msgstr "الاستيرادات"
+
+#~ msgid "This binary exports no symbols."
+#~ msgstr "لا يصدّر هذا الملف الثنائي أي رموز."
+
+#~ msgid "No matching exported symbols."
+#~ msgstr "لا توجد رموز مصدّرة مطابقة."
+
+#~ msgid "Showing first {shown} of {total} exports."
+#~ msgstr "التصديرات المعروضة: أول {shown} من {total}."
+
+#~ msgid "Exports"
+#~ msgstr "التصديرات"
+
+#~ msgid "{n} symbol"
+#~ msgstr "الرموز: {n}"
+
+#~ msgid "{n} symbols"
+#~ msgstr "الرموز: {n}"
+
+#~ msgid "Click to copy symbol name"
+#~ msgstr "انقر لنسخ اسم الرمز"
+
+#~ msgid "+{n} more"
+#~ msgstr "+{n} أخرى"
+
+#~ msgid "Copy symbol name"
+#~ msgstr "نسخ اسم الرمز"
+
+#~ msgid "Headers of {name}"
+#~ msgstr "ترويسات {name}"
+
+#~ msgid "No binary header preview for this file"
+#~ msgstr "لا تتوفر معاينة لترويسة هذا الملف الثنائي"
+
+#~ msgid "Sections ({n})"
+#~ msgstr "الأقسام ({n})"
+
+#~ msgid "Imports ({n})"
+#~ msgstr "الاستيرادات ({n})"
+
+#~ msgid "Exports ({n})"
+#~ msgstr "التصديرات ({n})"
+
+#~ msgid "Code"
+#~ msgstr "الشيفرة"
+
+#~ msgid "Signed by {signer}"
+#~ msgstr "موقّع من {signer}"
+
+#~ msgid "Signed"
+#~ msgstr "موقّع"
+
+#~ msgid "Signature doesn't hold: changed after it was signed by {signer}"
+#~ msgstr "التوقيع غير صالح: تغيّر الملف بعد أن وقّعه {signer}"
+
+#~ msgid "Signature doesn't hold: changed after it was signed"
+#~ msgstr "التوقيع غير صالح: تغيّر الملف بعد توقيعه"
+
+#~ msgid "Signed by {signer}, but not with a certificate Windows trusts"
+#~ msgstr "موقّع من {signer}، لكن ليس بشهادة يثق بها Windows"
+
+#~ msgid "Signed, but not with a certificate Windows trusts"
+#~ msgstr "موقّع، لكن ليس بشهادة يثق بها Windows"
+
+#~ msgid ""
+#~ "Signed by {signer}, with a certificate that expired (and no timestamp)"
+#~ msgstr "موقّع من {signer} بشهادة منتهية الصلاحية (ودون طابع زمني)"
+
+#~ msgid "Signed, with a certificate that expired (and no timestamp)"
+#~ msgstr "موقّع بشهادة منتهية الصلاحية (ودون طابع زمني)"
+
+#~ msgid "Signed by {signer}, with a certificate that was revoked"
+#~ msgstr "موقّع من {signer} بشهادة تم إبطالها"
+
+#~ msgid "Signed, with a certificate that was revoked"
+#~ msgstr "موقّع بشهادة تم إبطالها"
+
+#~ msgid "Checking the signature…"
+#~ msgstr "جارٍ التحقق من التوقيع…"
+
+#~ msgid "Phone"
+#~ msgstr "الهاتف"
+
+#~ msgid "Phone (work)"
+#~ msgstr "الهاتف (العمل)"
+
+#~ msgid "Phone (home)"
+#~ msgstr "الهاتف (المنزل)"
+
+#~ msgid "Phone (mobile)"
+#~ msgstr "الهاتف (المحمول)"
+
+#~ msgid "Email"
+#~ msgstr "البريد الإلكتروني"
+
+#~ msgid "Email (work)"
+#~ msgstr "البريد الإلكتروني (العمل)"
+
+#~ msgid "Email (home)"
+#~ msgstr "البريد الإلكتروني (المنزل)"
+
+#~ msgid "Email (mobile)"
+#~ msgstr "البريد الإلكتروني (المحمول)"
+
+#~ msgid "Address (work)"
+#~ msgstr "العنوان البريدي (العمل)"
+
+#~ msgid "Address (home)"
+#~ msgstr "العنوان البريدي (المنزل)"
+
+#~ msgid "Address (mobile)"
+#~ msgstr "العنوان البريدي (المحمول)"
+
+#~ msgid "Organization"
+#~ msgstr "المؤسسة"
+
+#~ msgid "Title"
+#~ msgstr "العنوان"
+
+#~ msgid "Website"
+#~ msgstr "موقع الويب"
+
+#~ msgid "Birthday"
+#~ msgstr "تاريخ الميلاد"
+
+#~ msgid "Note"
+#~ msgstr "ملاحظة"
+
+#~ msgid "Couldn't read it ({reason})"
+#~ msgstr "تعذّرت قراءته ({reason})"
+
+#~ msgid "No contacts in it."
+#~ msgstr "لا توجد فيه جهات اتصال."
+
+#~ msgid "No events in it."
+#~ msgstr "لا توجد فيه أحداث."
+
+#~ msgid "It keeps no picture of itself to show."
+#~ msgstr "لا يحتوي على صورة مصغرة لعرضها."
+
+#~ msgid "(no name)"
+#~ msgstr "(بلا اسم)"
+
+#~ msgid "(no title)"
+#~ msgstr "(بلا عنوان)"
+
+#~ msgid "When"
+#~ msgstr "التوقيت"
+
+#~ msgid "Where"
+#~ msgstr "المكان"
+
+#~ msgid "Organizer"
+#~ msgstr "المنظّم"
+
+#~ msgid "Invited"
+#~ msgstr "المدعوون"
+
+#~ msgid "And {count} more."
+#~ msgstr "و{count} أخرى."
+
+#~ msgid "Contacts"
+#~ msgstr "جهات الاتصال"
+
+#~ msgid "Events"
+#~ msgstr "الأحداث"
 
 #~ msgid "Photo World Map: view geotagged photos on an offline vector map"
 #~ msgstr ""

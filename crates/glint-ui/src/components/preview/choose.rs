@@ -7,23 +7,15 @@ use super::player::Kind as PlayerKind;
 use crate::t;
 use glint_model::entries::{FileEntry, is_archive_file, is_archived, is_closed, is_locked, is_online_only};
 use glint_model::file_types::{PreviewKind, data_format, is_known_type, is_markdown, kind_of};
-use glint_model::small_kinds::{SmallKind, small_kind_of};
 use gpui_kit::SharedString;
 
-/// Word documents laid out without Office, up to a size (`DOCX_EXTS`, `DOCX_MAX`).
-const DOCX_EXTS: [&str; 4] = ["docx", "docm", "dotx", "dotm"];
 /// Plain tables.
 const TABULAR: [&str; 4] = ["csv", "tsv", "jsonl", "ndjson"];
 /// Workbooks (`SHEET_EXTS`).
 const SHEETS: [&str; 10] = [
     "xlsx", "xlsm", "xltx", "xltm", "xlam", "xlsb", "xls", "xla", "xlt", "ods",
 ];
-/// Programs and libraries (`PE_EXTS`).
-const PE: [&str; 11] = [
-    "exe", "dll", "sys", "ocx", "drv", "cpl", "scr", "efi", "pyd", "node", "mui",
-];
-/// Word documents bigger than this aren't laid out (`DOCX_MAX`), JSON bigger than `DATA_MAX` isn't a tree.
-const DOCX_MAX: u64 = 40 * 1024 * 1024;
+/// JSON bigger than this isn't a tree (`DATA_MAX`).
 const DATA_MAX: u64 = 64 * 1024 * 1024;
 
 /// A file's other views (`View`): as it is, as written, what Git changed in it, or its bytes.
@@ -81,12 +73,6 @@ pub enum Body {
     Data,
     /// A workbook as a table (`preview::sheet`).
     Sheet,
-    /// A Jupyter notebook as it reads (`preview::notebook`).
-    Notebook,
-    /// A program's sections, imports and exports (`preview::program`).
-    Program,
-    /// Contacts, calendars and design files (`preview::small`).
-    Small(SmallKind),
     /// What Git changed in the file since the last commit (`git::changes`).
     Changes,
     /// The bytes (`preview::hex`).
@@ -95,8 +81,6 @@ pub enum Body {
     Player(PlayerKind),
     /// PDF pages drawn with Windows.Data.Pdf (`preview::pdf`; a copy first for one in an archive).
     Pdf,
-    /// A Word document laid out without Office (`preview::docx`).
-    Docx,
     /// Windows' own previewer for the type, over `fallback`.
     Shell(Fallback),
     /// The kind's icon and nothing else.
@@ -124,20 +108,6 @@ fn data_kind(entry: &FileEntry) -> bool {
             || (!is_archived(entry) && one_of(entry, &TABULAR)))
 }
 
-/// A Jupyter notebook, to read as it reads (a readable file on disk).
-fn is_notebook(entry: &FileEntry) -> bool {
-    readable(entry) && !is_archived(entry) && entry.ext() == "ipynb"
-}
-
-/// A contact, calendar entry, message, design file or diagram source, read from disk.
-fn small_of(entry: &FileEntry) -> Option<SmallKind> {
-    if readable(entry) && !is_archived(entry) {
-        small_kind_of(entry.ext())
-    } else {
-        None
-    }
-}
-
 /// A workbook, read from disk (`sheet`).
 fn is_sheet(entry: &FileEntry) -> bool {
     readable(entry) && !is_archived(entry) && one_of(entry, &SHEETS)
@@ -152,28 +122,9 @@ fn is_workbook(entry: &FileEntry) -> bool {
 /// Git changed in it (`changed`: Git has a change for it, see `git::has_changes_view`), its bytes (`views`).
 pub fn views(entry: &FileEntry, changed: bool) -> Vec<ViewChoice> {
     let mut views = Vec::new();
-    let notebook = is_notebook(entry);
-    let small = small_of(entry);
     let sheet = is_sheet(entry);
     let choice = |view, label: SharedString, title: SharedString| ViewChoice { view, label, title };
-    if notebook {
-        views.push(choice(
-            View::File,
-            t!("Notebook"),
-            t!("The notebook as it reads, its outputs included"),
-        ));
-        views.push(choice(View::Source, t!("Source"), t!("The notebook's JSON as written")));
-    } else if small.is_some() {
-        views.push(choice(
-            View::File,
-            t!("Preview"),
-            t!("What it holds, as Glint reads it"),
-        ));
-        // Design files are not text.
-        if small != Some(SmallKind::Design) {
-            views.push(choice(View::Source, t!("Text"), t!("The file as written")));
-        }
-    } else if rendered_markdown(entry) {
+    if rendered_markdown(entry) {
         views.push(choice(View::File, t!("Rendered"), t!("The Markdown as it reads")));
         views.push(choice(View::Source, t!("Source"), t!("The Markdown as written")));
     } else if data_kind(entry) {
@@ -247,10 +198,6 @@ pub fn choose(entry: &FileEntry, view: View) -> Body {
     if is_locked(entry) {
         return Body::Locked;
     }
-    // Its Text view is the file as it is, which goes on down the chain.
-    if let Some(kind) = small_of(entry).filter(|_| !source) {
-        return Body::Small(kind);
-    }
     if is_archive_file(entry) {
         return Body::Archive;
     }
@@ -275,24 +222,15 @@ pub fn choose(entry: &FileEntry, view: View) -> Body {
             Body::Sheet
         };
     }
-    if is_notebook(entry) {
-        return if source { Body::Text } else { Body::Notebook };
-    }
     if rendered_markdown(entry) {
         return if source { Body::Text } else { Body::Markdown };
     }
     if data_kind(entry) {
         return if source { Body::Text } else { Body::Data };
     }
-    if readable && !archived && one_of(entry, &DOCX_EXTS) && entry.size <= DOCX_MAX {
-        return Body::Docx;
-    }
     // Unknown extensions get a text preview attempt; the probe spots binary files.
     if kind_of(entry).preview == Some(PreviewKind::Text) || !is_known_type(entry) {
         return Body::Text;
-    }
-    if !archived && one_of(entry, &PE) {
-        return Body::Program;
     }
     // Word, Excel, PowerPoint, fonts…: Windows' own previewer, where there's one.
     if !archived {
@@ -332,22 +270,22 @@ mod tests {
         // An extension nobody knows is tried as text; the probe tells binary from text.
         assert_eq!(body("thing.zzqq"), Body::Text);
         assert_eq!(body("pack.zip"), Body::Archive);
-        assert_eq!(body("tool.exe"), Body::Program);
-        assert_eq!(body("lib.dll"), Body::Program);
         assert_eq!(body("book.xlsx"), Body::Sheet);
-        assert_eq!(body("lab.ipynb"), Body::Notebook);
-        assert_eq!(body("card.vcf"), Body::Small(SmallKind::Contact));
-        assert_eq!(body("invite.ics"), Body::Small(SmallKind::Calendar));
         // Mail has no previewer of its own: the type is unknown, so the text probe looks (and hands a binary
         // .msg to Windows' previewer, or its bytes).
         assert_eq!(body("mail.eml"), Body::Text);
         assert_eq!(body("mail.msg"), Body::Text);
-        assert_eq!(body("art.kra"), Body::Small(SmallKind::Design));
         // Graphviz sources are text: shown highlighted, not drawn.
         assert_eq!(body("graph.dot"), Body::Text);
         assert_eq!(body("graph.gv"), Body::Text);
         assert_eq!(body("flow.mmd"), Body::Text);
         assert_eq!(body("letter.doc"), Body::Shell(Fallback::Icon));
+        assert_eq!(body("letter.docx"), Body::Shell(Fallback::Icon));
+        assert_eq!(body("tool.exe"), Body::Shell(Fallback::Icon));
+        // Notebooks, contacts and calendars are text.
+        assert_eq!(body("lab.ipynb"), Body::Text);
+        assert_eq!(body("card.vcf"), Body::Text);
+        assert_eq!(body("invite.ics"), Body::Text);
         assert_eq!(body("font.ttf"), Body::Shell(Fallback::Icon));
     }
 
@@ -374,7 +312,6 @@ mod tests {
         for model in ["model.stl", "scene.glb", "scene.gltf", "mesh.ply", "part.3mf"] {
             assert_eq!(body_of(model), Body::Text, "{model}");
         }
-        assert_eq!(body_of("letter.docx"), Body::Docx);
     }
 
     #[test]
@@ -464,42 +401,11 @@ mod tests {
     }
 
     #[test]
-    fn a_notebook_has_its_reading_and_its_json() {
-        let book = file("C:\\x", "a.ipynb", 10, 1);
-        assert_eq!(
-            labels(&book, false),
-            pairs(&[(View::File, "Notebook"), (View::Source, "Source"), (View::Hex, "Hex")])
-        );
-        assert_eq!(views(&book, false)[1].title, "The notebook's JSON as written");
-        assert_eq!(choose(&book, View::File), Body::Notebook);
-        assert_eq!(choose(&book, View::Source), Body::Text);
-    }
-
-    #[test]
     fn a_terminal_recording_is_text() {
         // Glint has no player for asciinema recordings: a .cast file is highlighted text, with the usual views.
         let cast = file("C:\\x", "c.cast", 10, 1);
         assert_eq!(choose(&cast, View::File), Body::Text);
         assert_eq!(labels(&cast, false), pairs(&[(View::File, "File"), (View::Hex, "Hex")]));
-    }
-
-    #[test]
-    fn small_files_have_a_preview_and_a_text_view_unless_they_are_not_text() {
-        let contact = file("C:\\x", "a.vcf", 10, 1);
-        assert_eq!(
-            labels(&contact, false),
-            pairs(&[(View::File, "Preview"), (View::Source, "Text"), (View::Hex, "Hex")])
-        );
-        assert_eq!(choose(&contact, View::Source), Body::Text);
-        // A design file is not text: its preview and its bytes.
-        let design = file("C:\\x", "a.kra", 10, 1);
-        assert_eq!(
-            labels(&design, false),
-            pairs(&[(View::File, "Preview"), (View::Hex, "Hex")])
-        );
-        // In an archive they are not read from disk, so not as a contact.
-        let inside = marked("a.vcf", attr::IN_ARCHIVE);
-        assert_ne!(choose(&inside, View::File), Body::Small(SmallKind::Contact));
     }
 
     #[test]

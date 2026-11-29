@@ -3566,12 +3566,10 @@ dependencies = [
  "raw-window-handle",
  "rayon",
  "reqwest",
- "roxmltree 0.20.0",
  "serde",
  "serde_json",
  "windows 0.62.2",
  "windows-core 0.62.2",
- "zip",
 ]
 
 [[package]]

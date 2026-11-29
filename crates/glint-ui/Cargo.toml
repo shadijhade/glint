@@ -26,11 +26,8 @@ windows-core = "0.62"
 raw-window-handle = "0.6"
 serde = { workspace = true }
 serde_json = { workspace = true }
-# Already in the build (GPUI, glint-core, usvg): pixels straight into a RenderImage (PDF pages), and the zip and XML
-# inside Word documents.
+# Already in the build (GPUI, glint-core, usvg): pixels straight into a RenderImage (PDF pages).
 image = { version = "0.25", default-features = false }
-zip = { version = "9.0.4", default-features = false, features = ["deflate-flate2-zlib-rs"] }
-roxmltree = "0.20"
 # Markdown.
 markdown = { version = "1.0.0" }
 # Already in the build (the index service's self-update, glint-core's downloads): the updater checks the installer's

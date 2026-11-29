@@ -203,7 +203,6 @@ msgstr "PDF 文档"
 
 #. the Type column's words; % is the file's extension in capitals ("% image" reads "PNG image").
 #: crates/glint-model/src/file_types.rs
-#: crates/glint-ui/src/components/preview/docx.rs
 msgid "Word document"
 msgstr "Word 文档"
 
@@ -997,7 +996,6 @@ msgid "The right pane: F6 for the left one"
 msgstr "右窗格：按 F6 转到左窗格"
 
 #: crates/glint-ui/src/components/address_bar/mod.rs
-#: crates/glint-ui/src/components/preview/small.rs
 #: crates/glint-ui/src/dialogs/remote.rs
 msgid "Address"
 msgstr "地址"
@@ -3227,7 +3225,6 @@ msgid "Couldn't compare it with the last commit: {error}"
 msgstr "无法与上次提交比较：{error}"
 
 #: crates/glint-ui/src/components/git/changes.rs
-#: crates/glint-ui/src/components/preview/small.rs
 #: crates/glint-ui/src/components/preview/states.rs
 #: crates/glint-ui/src/dialogs/marks_import.rs
 msgid "Reading…"
@@ -3790,7 +3787,6 @@ msgid "Windows marked it as downloaded"
 msgstr "Windows 将其标记为已下载"
 
 #: crates/glint-ui/src/components/menus/head.rs
-#: crates/glint-ui/src/components/preview/signature.rs
 #: crates/glint-ui/src/dialogs/xray.rs
 msgid "Not signed"
 msgstr "未签名"
@@ -3919,7 +3915,6 @@ msgid "Open with {editor}"
 msgstr "用 {editor} 打开"
 
 #: crates/glint-ui/src/components/menus/item.rs
-#: crates/glint-ui/src/components/preview/rich.rs
 msgid "Picture"
 msgstr "图片"
 
@@ -4927,45 +4922,16 @@ msgid "This file is password-protected."
 msgstr "此文件受密码保护。"
 
 #: crates/glint-ui/src/components/preview/choose.rs
-msgid "Notebook"
-msgstr "笔记本"
-
-#: crates/glint-ui/src/components/preview/choose.rs
-msgid "The notebook as it reads, its outputs included"
-msgstr "笔记本及其输出，如读取所示"
-
-#: crates/glint-ui/src/components/preview/choose.rs
-msgid "Source"
-msgstr "源码"
-
-#: crates/glint-ui/src/components/preview/choose.rs
-msgid "The notebook's JSON as written"
-msgstr "笔记本的 JSON 源文"
-
-#: crates/glint-ui/src/components/preview/choose.rs
-msgid "Preview"
-msgstr "预览"
-
-#: crates/glint-ui/src/components/preview/choose.rs
-msgid "What it holds, as Glint reads it"
-msgstr "它包含的内容，如 Glint 所读"
-
-#: crates/glint-ui/src/components/preview/choose.rs
-#: crates/glint-ui/src/dialogs/compare_files.rs
-msgid "Text"
-msgstr "文本"
-
-#: crates/glint-ui/src/components/preview/choose.rs
-msgid "The file as written"
-msgstr "文件源文"
-
-#: crates/glint-ui/src/components/preview/choose.rs
 msgid "Rendered"
 msgstr "渲染后"
 
 #: crates/glint-ui/src/components/preview/choose.rs
 msgid "The Markdown as it reads"
 msgstr "Markdown 的渲染效果"
+
+#: crates/glint-ui/src/components/preview/choose.rs
+msgid "Source"
+msgstr "源码"
 
 #: crates/glint-ui/src/components/preview/choose.rs
 msgid "The Markdown as written"
@@ -4977,7 +4943,6 @@ msgstr "树"
 
 #: crates/glint-ui/src/components/preview/choose.rs
 #: crates/glint-ui/src/components/preview/data.rs
-#: crates/glint-ui/src/components/preview/rich.rs
 msgid "Table"
 msgstr "表格"
 
@@ -4988,6 +4953,15 @@ msgstr "以树显示的其值，带 jq 筛选器"
 #: crates/glint-ui/src/components/preview/choose.rs
 msgid "Its rows, read by Glint"
 msgstr "其行，由 Glint 读取"
+
+#: crates/glint-ui/src/components/preview/choose.rs
+#: crates/glint-ui/src/dialogs/compare_files.rs
+msgid "Text"
+msgstr "文本"
+
+#: crates/glint-ui/src/components/preview/choose.rs
+msgid "The file as written"
+msgstr "文件源文"
 
 #: crates/glint-ui/src/components/preview/choose.rs
 msgid "Previewer"
@@ -5151,7 +5125,6 @@ msgstr "正在读取表格…"
 #: crates/glint-ui/src/components/preview/data.rs
 #: crates/glint-ui/src/components/preview/hex.rs
 #: crates/glint-ui/src/components/preview/markdown.rs
-#: crates/glint-ui/src/components/preview/notebook.rs
 #: crates/glint-ui/src/components/preview/sheet.rs
 #: crates/glint-ui/src/components/preview/states.rs
 #: crates/glint-ui/src/components/preview/text.rs
@@ -5180,14 +5153,6 @@ msgstr "已删除"
 #: crates/glint-ui/src/components/preview/details.rs
 msgid "Location"
 msgstr "位置"
-
-#: crates/glint-ui/src/components/preview/docx.rs
-msgid "Glint can't lay this document out."
-msgstr "Glint 无法排版此文档。"
-
-#: crates/glint-ui/src/components/preview/docx.rs
-msgid "Laying out the document"
-msgstr "正在排版文档"
 
 #: crates/glint-ui/src/components/preview/frame.rs
 msgid "More actions"
@@ -5332,30 +5297,6 @@ msgstr "保存在文件旁"
 msgid "Kept on this PC"
 msgstr "保存在此电脑上"
 
-#: crates/glint-ui/src/components/preview/notebook.rs
-msgid "Markdown cell {n}"
-msgstr "Markdown 单元格 {n}"
-
-#: crates/glint-ui/src/components/preview/notebook.rs
-msgid "Code cell {n}"
-msgstr "代码单元格 {n}"
-
-#: crates/glint-ui/src/components/preview/notebook.rs
-msgid "Raw cell {n}"
-msgstr "原始单元格 {n}"
-
-#: crates/glint-ui/src/components/preview/notebook.rs
-msgid "… {n} more lines"
-msgstr "… 另外 {n} 行"
-
-#: crates/glint-ui/src/components/preview/notebook.rs
-msgid "Output {k} of cell {n}"
-msgstr "单元格 {n} 的输出 {k}"
-
-#: crates/glint-ui/src/components/preview/notebook.rs
-msgid "Cells of {name}"
-msgstr "{name} 的单元格"
-
 #: crates/glint-ui/src/components/preview/pane.rs
 msgid "{n} items selected"
 msgstr "已选中 {n} 个项目"
@@ -5392,7 +5333,6 @@ msgstr "密码"
 
 #: crates/glint-ui/src/components/preview/pdf.rs
 #: crates/glint-ui/src/components/preview/picture.rs
-#: crates/glint-ui/src/components/preview/small.rs
 msgid "Too big to preview here: open it to read it."
 msgstr "过大，无法在此预览：打开它来阅读。"
 
@@ -5745,150 +5685,10 @@ msgstr "{n}%"
 msgid "At {time}"
 msgstr "在 {time}"
 
-#: crates/glint-ui/src/components/preview/program.rs
-msgid "Filter imported DLLs or functions…"
-msgstr "筛选导入的 DLL 或函数…"
-
-#: crates/glint-ui/src/components/preview/program.rs
-msgid "Filter exported symbols…"
-msgstr "筛选导出的符号…"
-
-#: crates/glint-ui/src/components/preview/program.rs
-msgid "Copied “{text}”"
-msgstr "已复制“{text}”"
-
-#: crates/glint-ui/src/components/preview/program.rs
-msgid "DLL"
-msgstr "DLL"
-
-#: crates/glint-ui/src/components/preview/program.rs
-msgid "Executable"
-msgstr "可执行文件"
-
-#: crates/glint-ui/src/components/preview/program.rs
-msgid ".NET CLR"
-msgstr ".NET CLR"
-
-#: crates/glint-ui/src/components/preview/program.rs
-msgid "Parsed directly from the PE header"
-msgstr "直接从 PE 头解析"
-
-#: crates/glint-ui/src/components/preview/program.rs
-msgid "Compiled"
-msgstr "已编译"
-
-#: crates/glint-ui/src/components/preview/program.rs
-msgid "Entry point"
-msgstr "入口点"
-
-#: crates/glint-ui/src/components/preview/program.rs
-msgid "Image base"
-msgstr "映像基址"
-
-#: crates/glint-ui/src/components/preview/program.rs
-msgid "Target OS / Linker"
-msgstr "目标系统 / 链接器"
-
-#: crates/glint-ui/src/components/preview/program.rs
-msgid "Windows {os} · Linker {linker}"
-msgstr "Windows {os} · 链接器 {linker}"
-
-#: crates/glint-ui/src/components/preview/program.rs
-msgid "PE checksum"
-msgstr "PE 校验和"
-
-#: crates/glint-ui/src/components/preview/program.rs
-msgid "Security features"
-msgstr "安全特性"
-
-#: crates/glint-ui/src/components/preview/program.rs
-msgid "Header"
-msgstr "头"
-
-#: crates/glint-ui/src/components/preview/program.rs
-msgid "PE Sections"
-msgstr "PE 节区"
-
-#: crates/glint-ui/src/components/preview/program.rs
-msgid "(unnamed)"
-msgstr "（未命名）"
-
-#: crates/glint-ui/src/components/preview/program.rs
-msgid "Raw {raw} · Virtual {virtual_size}"
-msgstr "原始 {raw} · 虚拟 {virtual_size}"
-
-#: crates/glint-ui/src/components/preview/program.rs
-msgid "No matching imported modules or functions."
-msgstr "没有匹配的导入模块或函数。"
-
-#: crates/glint-ui/src/components/preview/program.rs
-msgid "Imports"
-msgstr "导入"
-
-#: crates/glint-ui/src/components/preview/program.rs
-msgid "This binary exports no symbols."
-msgstr "此二进制文件不导出任何符号。"
-
-#: crates/glint-ui/src/components/preview/program.rs
-msgid "No matching exported symbols."
-msgstr "没有匹配的导出符号。"
-
-#: crates/glint-ui/src/components/preview/program.rs
-msgid "Showing first {shown} of {total} exports."
-msgstr "显示 {total} 个导出中的前 {shown} 个。"
-
-#: crates/glint-ui/src/components/preview/program.rs
-msgid "Exports"
-msgstr "导出"
-
-#: crates/glint-ui/src/components/preview/program.rs
-msgid "{n} symbol"
-msgstr "{n} 个符号"
-
-#: crates/glint-ui/src/components/preview/program.rs
-msgid "{n} symbols"
-msgstr "{n} 个符号"
-
-#: crates/glint-ui/src/components/preview/program.rs
-msgid "Click to copy symbol name"
-msgstr "点击复制符号名"
-
-#: crates/glint-ui/src/components/preview/program.rs
-msgid "+{n} more"
-msgstr "另外 +{n} 个"
-
-#: crates/glint-ui/src/components/preview/program.rs
-msgid "Copy symbol name"
-msgstr "复制符号名"
-
-#: crates/glint-ui/src/components/preview/program.rs
-msgid "Headers of {name}"
-msgstr "{name} 的头"
-
-#: crates/glint-ui/src/components/preview/program.rs
-msgid "No binary header preview for this file"
-msgstr "此文件没有二进制头预览"
-
-#: crates/glint-ui/src/components/preview/program.rs
-msgid "Sections ({n})"
-msgstr "节区（{n}）"
-
-#: crates/glint-ui/src/components/preview/program.rs
-msgid "Imports ({n})"
-msgstr "导入（{n}）"
-
-#: crates/glint-ui/src/components/preview/program.rs
-msgid "Exports ({n})"
-msgstr "导出（{n}）"
-
 #: crates/glint-ui/src/components/preview/quick_look.rs
 #: crates/glint-ui/src/components/time_machine/look.rs
 msgid "Quick Look: {name}"
 msgstr "快速预览：{name}"
-
-#: crates/glint-ui/src/components/preview/rich.rs
-msgid "Code"
-msgstr "代码"
 
 #: crates/glint-ui/src/components/preview/sheet.rs
 msgid "Sheets"
@@ -5907,196 +5707,6 @@ msgid ""
 "Showing the first {count} rows of {total}. Open it to see the rest, or ask "
 "Query."
 msgstr "显示 {total} 行中的前 {count} 行。打开以查看其余，或使用查询。"
-
-#: crates/glint-ui/src/components/preview/signature.rs
-msgid "Signed by {signer}"
-msgstr "由 {signer} 签名"
-
-#: crates/glint-ui/src/components/preview/signature.rs
-msgid "Signed"
-msgstr "已签名"
-
-#: crates/glint-ui/src/components/preview/signature.rs
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "No digital signature, in the file or in a Windows catalog"
-msgstr "无数字签名，文件内或 Windows 目录中都没有"
-
-#: crates/glint-ui/src/components/preview/signature.rs
-msgid "Signature doesn't hold: changed after it was signed by {signer}"
-msgstr "签名无效：由 {signer} 签名后已被更改"
-
-#: crates/glint-ui/src/components/preview/signature.rs
-msgid "Signature doesn't hold: changed after it was signed"
-msgstr "签名无效：签名后已被更改"
-
-#: crates/glint-ui/src/components/preview/signature.rs
-msgid "Signed by {signer}, but not with a certificate Windows trusts"
-msgstr "由 {signer} 签名，但所用证书不受 Windows 信任"
-
-#: crates/glint-ui/src/components/preview/signature.rs
-msgid "Signed, but not with a certificate Windows trusts"
-msgstr "已签名，但所用证书不受 Windows 信任"
-
-#: crates/glint-ui/src/components/preview/signature.rs
-msgid "Signed by {signer}, with a certificate that expired (and no timestamp)"
-msgstr "由 {signer} 签名，但证书已过期（且无时间戳）"
-
-#: crates/glint-ui/src/components/preview/signature.rs
-msgid "Signed, with a certificate that expired (and no timestamp)"
-msgstr "已签名，但证书已过期（且无时间戳）"
-
-#: crates/glint-ui/src/components/preview/signature.rs
-msgid "Signed by {signer}, with a certificate that was revoked"
-msgstr "由 {signer} 签名，但证书已被吊销"
-
-#: crates/glint-ui/src/components/preview/signature.rs
-msgid "Signed, with a certificate that was revoked"
-msgstr "已签名，但证书已被吊销"
-
-#: crates/glint-ui/src/components/preview/signature.rs
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "Couldn't check the signature"
-msgstr "无法检查签名"
-
-#: crates/glint-ui/src/components/preview/signature.rs
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "Its certificate was issued by {issuer}"
-msgstr "其证书由 {issuer} 颁发"
-
-#: crates/glint-ui/src/components/preview/signature.rs
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "Signed in a Windows catalog, as Windows' own files are"
-msgstr "在 Windows 目录中签名，如同 Windows 自身的文件"
-
-#: crates/glint-ui/src/components/preview/signature.rs
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "Signed {date}"
-msgstr "签署于 {date}"
-
-#: crates/glint-ui/src/components/preview/signature.rs
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "Checked offline: certificates aren't looked up as revoked"
-msgstr "已离线检查：未查询证书是否被吊销"
-
-#: crates/glint-ui/src/components/preview/signature.rs
-msgid "Checking the signature…"
-msgstr "正在检查签名…"
-
-#: crates/glint-ui/src/components/preview/small.rs
-msgid "Phone"
-msgstr "电话"
-
-#: crates/glint-ui/src/components/preview/small.rs
-msgid "Phone (work)"
-msgstr "电话（工作）"
-
-#: crates/glint-ui/src/components/preview/small.rs
-msgid "Phone (home)"
-msgstr "电话（家庭）"
-
-#: crates/glint-ui/src/components/preview/small.rs
-msgid "Phone (mobile)"
-msgstr "电话（手机）"
-
-#: crates/glint-ui/src/components/preview/small.rs
-msgid "Email"
-msgstr "邮箱"
-
-#: crates/glint-ui/src/components/preview/small.rs
-msgid "Email (work)"
-msgstr "邮箱（工作）"
-
-#: crates/glint-ui/src/components/preview/small.rs
-msgid "Email (home)"
-msgstr "邮箱（家庭）"
-
-#: crates/glint-ui/src/components/preview/small.rs
-msgid "Email (mobile)"
-msgstr "邮箱（手机）"
-
-#: crates/glint-ui/src/components/preview/small.rs
-msgid "Address (work)"
-msgstr "地址（工作）"
-
-#: crates/glint-ui/src/components/preview/small.rs
-msgid "Address (home)"
-msgstr "地址（家庭）"
-
-#: crates/glint-ui/src/components/preview/small.rs
-msgid "Address (mobile)"
-msgstr "地址（手机）"
-
-#: crates/glint-ui/src/components/preview/small.rs
-msgid "Organization"
-msgstr "组织"
-
-#: crates/glint-ui/src/components/preview/small.rs
-msgid "Title"
-msgstr "职位"
-
-#: crates/glint-ui/src/components/preview/small.rs
-msgid "Website"
-msgstr "网站"
-
-#: crates/glint-ui/src/components/preview/small.rs
-msgid "Birthday"
-msgstr "生日"
-
-#: crates/glint-ui/src/components/preview/small.rs
-msgid "Note"
-msgstr "备注"
-
-#: crates/glint-ui/src/components/preview/small.rs
-msgid "Couldn't read it ({reason})"
-msgstr "无法读取（{reason}）"
-
-#: crates/glint-ui/src/components/preview/small.rs
-msgid "No contacts in it."
-msgstr "其中无联系人。"
-
-#: crates/glint-ui/src/components/preview/small.rs
-msgid "No events in it."
-msgstr "其中无事件。"
-
-#: crates/glint-ui/src/components/preview/small.rs
-msgid "It keeps no picture of itself to show."
-msgstr "它没有保留自己的图片可显示。"
-
-#: crates/glint-ui/src/components/preview/small.rs
-msgid "(no name)"
-msgstr "（无名称）"
-
-#: crates/glint-ui/src/components/preview/small.rs
-msgid "(no title)"
-msgstr "（无标题）"
-
-#: crates/glint-ui/src/components/preview/small.rs
-msgid "When"
-msgstr "时间"
-
-#: crates/glint-ui/src/components/preview/small.rs
-msgid "Where"
-msgstr "地点"
-
-#: crates/glint-ui/src/components/preview/small.rs
-msgid "Organizer"
-msgstr "组织者"
-
-#: crates/glint-ui/src/components/preview/small.rs
-msgid "Invited"
-msgstr "已邀请"
-
-#: crates/glint-ui/src/components/preview/small.rs
-msgid "And {count} more."
-msgstr "另外 {count} 个。"
-
-#: crates/glint-ui/src/components/preview/small.rs
-msgid "Contacts"
-msgstr "联系人"
-
-#: crates/glint-ui/src/components/preview/small.rs
-msgid "Events"
-msgstr "事件"
 
 #: crates/glint-ui/src/components/preview/text.rs
 msgid "Couldn't convert it to UTF-8"
@@ -11863,8 +11473,28 @@ msgid " by {signer}"
 msgstr " 由 {signer}"
 
 #: crates/glint-ui/src/dialogs/xray.rs
+msgid "Its certificate was issued by {issuer}"
+msgstr "其证书由 {issuer} 颁发"
+
+#: crates/glint-ui/src/dialogs/xray.rs
+msgid "Signed in a Windows catalog, as Windows' own files are"
+msgstr "在 Windows 目录中签名，如同 Windows 自身的文件"
+
+#: crates/glint-ui/src/dialogs/xray.rs
+msgid "Signed {date}"
+msgstr "签署于 {date}"
+
+#: crates/glint-ui/src/dialogs/xray.rs
+msgid "Checked offline: certificates aren't looked up as revoked"
+msgstr "已离线检查：未查询证书是否被吊销"
+
+#: crates/glint-ui/src/dialogs/xray.rs
 msgid "Signed{by}"
 msgstr "已签名{by}"
+
+#: crates/glint-ui/src/dialogs/xray.rs
+msgid "No digital signature, in the file or in a Windows catalog"
+msgstr "无数字签名，文件内或 Windows 目录中都没有"
 
 #: crates/glint-ui/src/dialogs/xray.rs
 msgid "Signature doesn't hold: changed after it was signed{by}"
@@ -11881,6 +11511,10 @@ msgstr "已签名{by}，但证书已过期（且无时间戳）"
 #: crates/glint-ui/src/dialogs/xray.rs
 msgid "Signed{by}, with a certificate that was revoked"
 msgstr "已签名{by}，但证书已被吊销"
+
+#: crates/glint-ui/src/dialogs/xray.rs
+msgid "Couldn't check the signature"
+msgstr "无法检查签名"
 
 #: crates/glint-ui/src/dialogs/xray.rs
 msgid "Paste a checksum to compare"
@@ -12914,6 +12548,271 @@ msgstr "对于压缩包内的内容，预览窗格（Alt+P）显示其详情。"
 #: crates/glint-ui/src/workspace.rs
 msgid "Properties are for files on disk"
 msgstr "属性适用于磁盘上的文件"
+
+#~ msgid "Notebook"
+#~ msgstr "笔记本"
+
+#~ msgid "The notebook as it reads, its outputs included"
+#~ msgstr "笔记本及其输出，如读取所示"
+
+#~ msgid "The notebook's JSON as written"
+#~ msgstr "笔记本的 JSON 源文"
+
+#~ msgid "Preview"
+#~ msgstr "预览"
+
+#~ msgid "What it holds, as Glint reads it"
+#~ msgstr "它包含的内容，如 Glint 所读"
+
+#~ msgid "Glint can't lay this document out."
+#~ msgstr "Glint 无法排版此文档。"
+
+#~ msgid "Laying out the document"
+#~ msgstr "正在排版文档"
+
+#~ msgid "Markdown cell {n}"
+#~ msgstr "Markdown 单元格 {n}"
+
+#~ msgid "Code cell {n}"
+#~ msgstr "代码单元格 {n}"
+
+#~ msgid "Raw cell {n}"
+#~ msgstr "原始单元格 {n}"
+
+#~ msgid "… {n} more lines"
+#~ msgstr "… 另外 {n} 行"
+
+#~ msgid "Output {k} of cell {n}"
+#~ msgstr "单元格 {n} 的输出 {k}"
+
+#~ msgid "Cells of {name}"
+#~ msgstr "{name} 的单元格"
+
+#~ msgid "Filter imported DLLs or functions…"
+#~ msgstr "筛选导入的 DLL 或函数…"
+
+#~ msgid "Filter exported symbols…"
+#~ msgstr "筛选导出的符号…"
+
+#~ msgid "Copied “{text}”"
+#~ msgstr "已复制“{text}”"
+
+#~ msgid "DLL"
+#~ msgstr "DLL"
+
+#~ msgid "Executable"
+#~ msgstr "可执行文件"
+
+#~ msgid ".NET CLR"
+#~ msgstr ".NET CLR"
+
+#~ msgid "Parsed directly from the PE header"
+#~ msgstr "直接从 PE 头解析"
+
+#~ msgid "Compiled"
+#~ msgstr "已编译"
+
+#~ msgid "Entry point"
+#~ msgstr "入口点"
+
+#~ msgid "Image base"
+#~ msgstr "映像基址"
+
+#~ msgid "Target OS / Linker"
+#~ msgstr "目标系统 / 链接器"
+
+#~ msgid "Windows {os} · Linker {linker}"
+#~ msgstr "Windows {os} · 链接器 {linker}"
+
+#~ msgid "PE checksum"
+#~ msgstr "PE 校验和"
+
+#~ msgid "Security features"
+#~ msgstr "安全特性"
+
+#~ msgid "Header"
+#~ msgstr "头"
+
+#~ msgid "PE Sections"
+#~ msgstr "PE 节区"
+
+#~ msgid "(unnamed)"
+#~ msgstr "（未命名）"
+
+#~ msgid "Raw {raw} · Virtual {virtual_size}"
+#~ msgstr "原始 {raw} · 虚拟 {virtual_size}"
+
+#~ msgid "No matching imported modules or functions."
+#~ msgstr "没有匹配的导入模块或函数。"
+
+#~ msgid "Imports"
+#~ msgstr "导入"
+
+#~ msgid "This binary exports no symbols."
+#~ msgstr "此二进制文件不导出任何符号。"
+
+#~ msgid "No matching exported symbols."
+#~ msgstr "没有匹配的导出符号。"
+
+#~ msgid "Showing first {shown} of {total} exports."
+#~ msgstr "显示 {total} 个导出中的前 {shown} 个。"
+
+#~ msgid "Exports"
+#~ msgstr "导出"
+
+#~ msgid "{n} symbol"
+#~ msgstr "{n} 个符号"
+
+#~ msgid "{n} symbols"
+#~ msgstr "{n} 个符号"
+
+#~ msgid "Click to copy symbol name"
+#~ msgstr "点击复制符号名"
+
+#~ msgid "+{n} more"
+#~ msgstr "另外 +{n} 个"
+
+#~ msgid "Copy symbol name"
+#~ msgstr "复制符号名"
+
+#~ msgid "Headers of {name}"
+#~ msgstr "{name} 的头"
+
+#~ msgid "No binary header preview for this file"
+#~ msgstr "此文件没有二进制头预览"
+
+#~ msgid "Sections ({n})"
+#~ msgstr "节区（{n}）"
+
+#~ msgid "Imports ({n})"
+#~ msgstr "导入（{n}）"
+
+#~ msgid "Exports ({n})"
+#~ msgstr "导出（{n}）"
+
+#~ msgid "Code"
+#~ msgstr "代码"
+
+#~ msgid "Signed by {signer}"
+#~ msgstr "由 {signer} 签名"
+
+#~ msgid "Signed"
+#~ msgstr "已签名"
+
+#~ msgid "Signature doesn't hold: changed after it was signed by {signer}"
+#~ msgstr "签名无效：由 {signer} 签名后已被更改"
+
+#~ msgid "Signature doesn't hold: changed after it was signed"
+#~ msgstr "签名无效：签名后已被更改"
+
+#~ msgid "Signed by {signer}, but not with a certificate Windows trusts"
+#~ msgstr "由 {signer} 签名，但所用证书不受 Windows 信任"
+
+#~ msgid "Signed, but not with a certificate Windows trusts"
+#~ msgstr "已签名，但所用证书不受 Windows 信任"
+
+#~ msgid ""
+#~ "Signed by {signer}, with a certificate that expired (and no timestamp)"
+#~ msgstr "由 {signer} 签名，但证书已过期（且无时间戳）"
+
+#~ msgid "Signed, with a certificate that expired (and no timestamp)"
+#~ msgstr "已签名，但证书已过期（且无时间戳）"
+
+#~ msgid "Signed by {signer}, with a certificate that was revoked"
+#~ msgstr "由 {signer} 签名，但证书已被吊销"
+
+#~ msgid "Signed, with a certificate that was revoked"
+#~ msgstr "已签名，但证书已被吊销"
+
+#~ msgid "Checking the signature…"
+#~ msgstr "正在检查签名…"
+
+#~ msgid "Phone"
+#~ msgstr "电话"
+
+#~ msgid "Phone (work)"
+#~ msgstr "电话（工作）"
+
+#~ msgid "Phone (home)"
+#~ msgstr "电话（家庭）"
+
+#~ msgid "Phone (mobile)"
+#~ msgstr "电话（手机）"
+
+#~ msgid "Email"
+#~ msgstr "邮箱"
+
+#~ msgid "Email (work)"
+#~ msgstr "邮箱（工作）"
+
+#~ msgid "Email (home)"
+#~ msgstr "邮箱（家庭）"
+
+#~ msgid "Email (mobile)"
+#~ msgstr "邮箱（手机）"
+
+#~ msgid "Address (work)"
+#~ msgstr "地址（工作）"
+
+#~ msgid "Address (home)"
+#~ msgstr "地址（家庭）"
+
+#~ msgid "Address (mobile)"
+#~ msgstr "地址（手机）"
+
+#~ msgid "Organization"
+#~ msgstr "组织"
+
+#~ msgid "Title"
+#~ msgstr "职位"
+
+#~ msgid "Website"
+#~ msgstr "网站"
+
+#~ msgid "Birthday"
+#~ msgstr "生日"
+
+#~ msgid "Note"
+#~ msgstr "备注"
+
+#~ msgid "Couldn't read it ({reason})"
+#~ msgstr "无法读取（{reason}）"
+
+#~ msgid "No contacts in it."
+#~ msgstr "其中无联系人。"
+
+#~ msgid "No events in it."
+#~ msgstr "其中无事件。"
+
+#~ msgid "It keeps no picture of itself to show."
+#~ msgstr "它没有保留自己的图片可显示。"
+
+#~ msgid "(no name)"
+#~ msgstr "（无名称）"
+
+#~ msgid "(no title)"
+#~ msgstr "（无标题）"
+
+#~ msgid "When"
+#~ msgstr "时间"
+
+#~ msgid "Where"
+#~ msgstr "地点"
+
+#~ msgid "Organizer"
+#~ msgstr "组织者"
+
+#~ msgid "Invited"
+#~ msgstr "已邀请"
+
+#~ msgid "And {count} more."
+#~ msgstr "另外 {count} 个。"
+
+#~ msgid "Contacts"
+#~ msgstr "联系人"
+
+#~ msgid "Events"
+#~ msgstr "事件"
 
 #~ msgid "Photo World Map: view geotagged photos on an offline vector map"
 #~ msgstr "照片世界地图：在离线矢量地图上查看带地理位置的照片"

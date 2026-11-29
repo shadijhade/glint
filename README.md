@@ -32,7 +32,7 @@ A native Windows app written in Rust. Free, open source, and no account.
 -   **Any file on any drive, as you type.** Turn on instant search and a small service reads each NTFS drive's Master File Table once, the way Everything does, then follows every change: every `kernel32.dll` on three drives, among 3 million names, in 7.7 ms. Without it, fd streams results as it finds them.
 -   **One search for names and contents.** ripgrep reads inside the files from the same box, and a file found by what it holds is a row like any other, with the lines that matched under it. PDFs, Office documents and the text in pictures too.
 -   **Labels, tags and comments that stay with the file.** A colored label that says a status, tags, and a note on any file or folder, kept in the file itself, so they survive any program's renames, moves and copies. `label:`, `tag:` and `comment:` find them as you type, and XYplorer's come along in one press.
--   **A preview for nearly every file.** `Space` shows it full size: code, Markdown, PDFs, Word documents without Office, spreadsheets, videos, and every file's bytes.
+-   **A preview for nearly every file.** `Space` shows it full size: code, Markdown, PDFs, spreadsheets, videos, and every file's bytes.
 -   **More to do with files.** Rename hundreds of files at once (by pattern or by example), and take it all back with `Ctrl+Z`.
 -   **Folders with a past.** **Time Machine** (`Ctrl+Shift+H`) lays a folder's history out from Windows' shadow copies and its Git commits, and restores from it. A `glint://` link finds a file wherever it moves on its drive.
 -   **Tabs, two panes and Git.** Each pane has its own tabs, two folders compare and sync down through every subfolder, and every file shows its Git status.
@@ -255,7 +255,6 @@ A tour of what Glint does. **Every feature, in detail: [docs/features.md](docs/f
 
 -   **Code and text** with syntax colors, **Markdown** as GitHub shows it (math and Graphviz diagrams included), and **JSON, YAML and TOML** as trees you can filter with jq.
 -   **Tables.** CSV, Excel and OpenDocument files.
--   **Documents without their apps.** Word documents laid out as pages, Jupyter notebooks, contacts and calendar invites.
 -   **Photos, songs and videos** with where and when they were taken, covers and waveforms.
 -   **Every file's bytes** in a Hex view, and Windows' own previewers for the rest, as in File Explorer.
 
@@ -327,7 +326,7 @@ A tour of what Glint does. **Every feature, in detail: [docs/features.md](docs/f
 | Find a file by name | Windows Search where it indexes, otherwise a walk through every folder | An index of every NTFS drive (opt-in), otherwise fd |
 | Search inside files | Indexed places and file types | ripgrep in any folder, with regex; the text in PDFs, Office documents and pictures too |
 | Labels, tags and comments | Tags, ratings and comments for some kinds of file (photos, Office documents), inside the file's own format | A label, tags and a comment on any file or folder, kept with it, found as you type with `label:`, `tag:` and `comment:` |
-| Preview | Preview pane | The same previewers, and Glint's own: Markdown, JSON and YAML trees with jq, tables, Word without Office, every file's bytes; Quick Look on `Space` |
+| Preview | Preview pane | The same previewers, and Glint's own: Markdown, JSON and YAML trees with jq, tables, every file's bytes; Quick Look on `Space` |
 | Git | Not shown | Each file's and folder's status, the branch in the address bar, and what changed in a file |
 | Compare two folders | Not available | Side by side, down through subfolders and by contents, with Sync |
 | Compare two files | Not available (`fc` in a terminal) | Side by side and edited: code by its structure, pictures with a pixel diff, any file byte by byte |

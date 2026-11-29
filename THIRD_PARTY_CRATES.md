@@ -6,7 +6,7 @@ This file is made by [cargo-about](https://github.com/EmbarkStudios/cargo-about)
 
 | License | Crates |
 | :--- | ---: |
-| MIT License | 526 |
+| MIT License | 525 |
 | BSD 3-Clause "New" or "Revised" License | 36 |
 | Apache License 2.0 | 33 |
 | Unicode License v3 | 24 |
@@ -11899,7 +11899,7 @@ SOFTWARE.
 
 ## MIT License
 
-[roxmltree 0.20.0](https://github.com/RazrFalcon/roxmltree), [roxmltree 0.21.2](https://github.com/RazrFalcon/roxmltree)
+[roxmltree 0.21.2](https://github.com/RazrFalcon/roxmltree)
 
 ````text
 The MIT License (MIT)

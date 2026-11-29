@@ -31,9 +31,9 @@
 //!
 //! # Files without a previewer of their own
 //!
-//! A file without a previewer of its own gets Windows' previewer over the file's icon, or shows as text. 0.14 took the
-//! book reader, the 3D models, the mail viewer, the diagrams, the math and the cast player out: books go to Windows'
-//! previewer, and mail, Graphviz and recordings are text.
+//! A file without a previewer of its own gets Windows' previewer over the file's icon, or shows as text: books, Word
+//! documents and programs go to Windows' previewer, and mail, Graphviz, recordings, notebooks, contacts and
+//! calendars are text.
 
 /// JSON, YAML and TOML as a tree; CSV and TSV as a table.
 pub mod data;
@@ -47,40 +47,26 @@ pub mod text;
 pub mod cards;
 pub mod choose;
 pub mod details;
-/// Word documents laid out without Office.
-pub mod docx;
 pub mod frame;
 /// The Marks block: label, tags and comment of what is selected.
 pub mod marks;
 /// The "…" menus: the header's rare actions, a picture's spare chips, the text's encodings.
 pub mod more;
-/// Jupyter notebooks as they read.
-pub mod notebook;
 pub mod pane;
 /// PDF pages drawn natively with Windows.Data.Pdf.
 pub mod pdf;
 pub mod picture;
-/// Video and audio played with Media Foundation, with Trim, the waveform and scrubbing.
+/// Video and audio played with Media Foundation, with the waveform and scrubbing.
 pub mod player;
 pub mod probe;
-/// A program's sections, imports and exports.
-pub mod program;
 pub mod quick_look;
-/// The rich text the Word previews draw: blocks and runs, right to left.
-pub mod rich;
-/// Workbooks and Parquet as tables.
+/// Workbooks as tables.
 pub mod sheet;
 pub mod shell;
-/// Who signed a program, and whether Windows trusts it.
-pub mod signature;
-/// Contacts, calendars and design files.
-pub mod small;
 pub mod sources;
 pub mod states;
 #[cfg(test)]
 mod tests;
-/// What Word documents read their zip and XML with.
-pub mod zipxml;
 
 pub use choose::{Body, Fallback, View, choose, effective_view, views};
 pub use frame::{Chosen, EntryEvent, EntryView, Place, chosen};

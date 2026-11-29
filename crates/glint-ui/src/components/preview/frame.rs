@@ -18,20 +18,15 @@ use super::cards::{ArchiveCard, FolderCard, LockedCard, Plain, PlainCard};
 use super::choose::{Body, Fallback, View, choose, effective_view, views};
 use super::data::DataPreview;
 use super::details::{has_details, map_link, rows};
-use super::docx::{DocxEvent, DocxView};
 use super::hex::HexPreview;
 use super::marks::{self, MarksBlock};
 use super::more::{self, OpenMore};
-use super::notebook::NotebookView;
 use super::pdf::PdfView;
 use super::picture::{PictureView, release_retired};
 use super::player::PlayerView;
 use super::probe::{As, TextProbe};
-use super::program::ProgramPreview;
 use super::sheet::SheetPreview;
 use super::shell::{PANE, QUICK_LOOK, ShellHost};
-use super::signature::SignatureChip;
-use super::small::SmallPreview;
 use super::sources::{Media, Sources, sources};
 use crate::components::command_bar::{Facts, Pair};
 use crate::components::git::{self, ChangesView};
@@ -136,8 +131,6 @@ pub struct EntryView {
     /// The header's "…" menu while it is open.
     more: Option<OpenMore>,
     _media: Option<Task<()>>,
-    /// What the body told the frame (the database's Rows button).
-    _body_events: Option<Subscription>,
     /// The picture or text being read tells the frame when it is in, for [`EntryView::ready`].
     _body_watch: Option<Subscription>,
     _subscriptions: Vec<Subscription>,
@@ -204,7 +197,6 @@ impl EntryView {
             marks,
             more: None,
             _media: media,
-            _body_events: None,
             _body_watch: None,
             _subscriptions: subscriptions,
         };
@@ -330,16 +322,7 @@ impl EntryView {
                 }
             )*};
         }
-        page_of!(
-            HexPreview,
-            DataPreview,
-            SheetPreview,
-            NotebookView,
-            ProgramPreview,
-            PdfView,
-            DocxView,
-            SmallPreview
-        );
+        page_of!(HexPreview, DataPreview, SheetPreview, PdfView);
         false
     }
 
@@ -375,7 +358,6 @@ impl EntryView {
             return;
         }
         self.key = Some(key);
-        self._body_events = None;
         self._body_watch = None;
         let entry = self.entry.clone();
         let path = entry.path.clone();
@@ -405,37 +387,8 @@ impl EntryView {
             Body::Data => cx.new(|cx| DataPreview::new(path, window, cx)).into(),
             Body::Hex => cx.new(|cx| HexPreview::new(path, window, cx)).into(),
             Body::Sheet => cx.new(|cx| SheetPreview::new(path, window, cx)).into(),
-            Body::Notebook => cx.new(|cx| NotebookView::new(path, window, cx)).into(),
-            Body::Program => {
-                let chip = cx.new(|cx| SignatureChip::new(path.clone(), cx));
-                cx.new(|cx| {
-                    let mut program = ProgramPreview::new(path, window, cx);
-                    program.set_signature(Some(chip.into()), cx);
-                    program
-                })
-                .into()
-            }
-            Body::Small(kind) => cx.new(|cx| SmallPreview::new(entry.clone(), kind, window, cx)).into(),
             Body::Player(kind) => cx.new(|cx| PlayerView::new(entry.clone(), kind, window, cx)).into(),
             Body::Pdf => cx.new(|cx| PdfView::new(entry.clone(), window, cx)).into(),
-            Body::Docx => {
-                // A document Glint can't lay out falls back to Windows' previewer over the icon.
-                let view = cx.new(|cx| DocxView::new(path, window, cx));
-                self._body_events = Some(cx.subscribe_in(
-                    &view,
-                    window,
-                    |this, _, event: &DocxEvent, _, cx| match event {
-                        DocxEvent::Failed => {
-                            let entry = this.entry.clone();
-                            let under: AnyView = cx.new(|_| PlainCard::new(entry.clone(), Plain::Icon)).into();
-                            let claimant = this.place.claimant();
-                            this.body = Some(cx.new(|cx| ShellHost::new(&entry, claimant, false, under, cx)).into());
-                            cx.notify();
-                        }
-                    },
-                ));
-                view.into()
-            }
             Body::Changes => cx.new(|cx| ChangesView::new(entry.clone(), cx)).into(),
             Body::Shell(fallback) => {
                 let under: AnyView = match fallback {

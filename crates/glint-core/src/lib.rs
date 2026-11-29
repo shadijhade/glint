@@ -42,7 +42,6 @@ pub mod newmenu;
 pub mod ocr;
 pub mod ondemand;
 pub mod openers;
-pub mod pe;
 pub mod permalinks;
 pub mod proc;
 pub mod queue;

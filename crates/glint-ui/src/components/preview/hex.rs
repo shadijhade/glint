@@ -1,4 +1,4 @@
-//! A file's bytes as hex and text, virtualized; and what a program's header preview shares with it.
+//! A file's bytes as hex and text, virtualized.
 //!
 //! - [`HexPreview`]: the view.
 //! - [`HexSource`], [`WINDOW`]: 64 KB read as the rows scroll.
@@ -7,7 +7,6 @@
 //! - "Go to 0x1F00 or 8192": the box in the header, [`HexPreview::go`].
 //! - A click on a byte, arrows, Page, Home, End: [`HexPreview::select_at`], [`HexPreview::on_key_down`].
 //! - The status line (`0x…`, `u16`, `u32`): [`HexPreview::status_line`].
-//! - `program::ProgramPreview` is the program header's preview; this file keeps the helpers it shares.
 //!
 //! A row is three pieces of text (offset, hex, characters) drawn in the monospace font, so the columns line up
 //! by themselves; each byte's color is a text run, and a click is turned into a byte by asking the text where
@@ -828,80 +827,6 @@ impl Focusable for HexPreview {
     }
 }
 
-// ---- A program's header ------------------------------------------------------------------------------------
-
-/// Reads a program's PE header, for `program::ProgramPreview`: the path in, what glint-core finds out.
-pub type PeSource =
-    Arc<dyn Fn(String) -> Pin<Box<dyn Future<Output = Result<glint_core::pe::PeInfo, String>> + Send>> + Send + Sync>;
-
-/// glint-core's `inspect_pe`.
-pub fn core_pe_source() -> PeSource {
-    Arc::new(|path| Box::pin(glint_core::pe::inspect_pe(path)))
-}
-
-/// The extensions of programs and libraries that have a PE header (`PE_EXTS`).
-#[cfg(test)]
-const PE_EXTS: [&str; 11] = [
-    "exe", "dll", "sys", "ocx", "drv", "cpl", "scr", "efi", "pyd", "node", "mui",
-];
-
-/// Whether the file is one the program preview shows: a program or library, by its extension.
-#[cfg(test)]
-pub fn is_pe_candidate(path: &str) -> bool {
-    PE_EXTS.contains(&super::text::ext_of(path).as_str())
-}
-
-/// The tabs of the header preview.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum PeTab {
-    /// The sections and the headline numbers.
-    Overview,
-    /// The libraries it imports from, and which functions.
-    Imports,
-    /// The functions it exports.
-    Exports,
-}
-
-/// The imported libraries that match a filter, or all of them: a library whose name has the text keeps all its
-/// functions, any other only the functions that have it.
-pub fn filter_imports(imports: &[glint_core::pe::PeImportModule], query: &str) -> Vec<glint_core::pe::PeImportModule> {
-    let q = query.trim().to_lowercase();
-    if q.is_empty() {
-        return imports.to_vec();
-    }
-    imports
-        .iter()
-        .filter_map(|module| {
-            if module.module.to_lowercase().contains(&q) {
-                return Some(module.clone());
-            }
-            let symbols: Vec<String> = module
-                .symbols
-                .iter()
-                .filter(|s| s.to_lowercase().contains(&q))
-                .cloned()
-                .collect();
-            (!symbols.is_empty()).then(|| glint_core::pe::PeImportModule {
-                symbols,
-                ..module.clone()
-            })
-        })
-        .collect()
-}
-
-/// The exports that match a filter, or all of them: by name, or `#ordinal`.
-pub fn filter_exports(exports: &[glint_core::pe::PeExport], query: &str) -> Vec<glint_core::pe::PeExport> {
-    let q = query.trim().to_lowercase();
-    if q.is_empty() {
-        return exports.to_vec();
-    }
-    exports
-        .iter()
-        .filter(|e| e.name.to_lowercase().contains(&q) || format!("#{}", e.ordinal) == q)
-        .cloned()
-        .collect()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1309,94 +1234,6 @@ mod tests {
     }
 
     // ---- The program's header
-
-    fn pe_info() -> glint_core::pe::PeInfo {
-        use glint_core::pe::{PeExport, PeImportModule, PeSection};
-        glint_core::pe::PeInfo {
-            format: "PE32+".into(),
-            machine: "x64".into(),
-            subsystem: "Windows GUI".into(),
-            is_dll: false,
-            is_dotnet: true,
-            is_signed: false,
-            timestamp_ms: Some(1_700_000_000_000),
-            linker_version: "14.38".into(),
-            os_version: "10.0".into(),
-            entry_point: 0x1234,
-            image_base: 0x1_4000_0000,
-            checksum: 0xABCD,
-            features: vec!["ASLR".into(), "DEP".into()],
-            sections: vec![
-                PeSection {
-                    name: ".text".into(),
-                    virtual_size: 4096,
-                    virtual_address: 0x1000,
-                    raw_size: 4096,
-                    raw_offset: 0x400,
-                    flags: vec!["R".into(), "X".into()],
-                },
-                PeSection {
-                    name: String::new(),
-                    virtual_size: 100,
-                    virtual_address: 0x2000,
-                    raw_size: 512,
-                    raw_offset: 0x1400,
-                    flags: vec!["R".into()],
-                },
-            ],
-            imports: vec![
-                PeImportModule {
-                    module: "KERNEL32.dll".into(),
-                    symbols: vec!["CreateFileW".into(), "ReadFile".into()],
-                    total_count: 90,
-                },
-                PeImportModule {
-                    module: "ديل.dll".into(),
-                    symbols: vec!["Open".into()],
-                    total_count: 1,
-                },
-            ],
-            export_count: 1200,
-            exports: (1..=3)
-                .map(|n| PeExport {
-                    ordinal: n,
-                    name: format!("Export{n}"),
-                    rva: 0x2000 + n,
-                })
-                .collect(),
-            elapsed_ms: 0.4,
-        }
-    }
-
-    #[test]
-    fn the_filters_keep_whole_modules_for_a_name_and_matching_functions_for_the_rest() {
-        let info = pe_info();
-        assert_eq!(filter_imports(&info.imports, "  ").len(), 2);
-        // A library's name keeps all its functions.
-        let by_name = filter_imports(&info.imports, "kernel");
-        assert_eq!(by_name.len(), 1);
-        assert_eq!(by_name[0].symbols.len(), 2);
-        // A function keeps only itself, and its module's total.
-        let by_function = filter_imports(&info.imports, "readfile");
-        assert_eq!(by_function[0].symbols, ["ReadFile"]);
-        assert_eq!(by_function[0].total_count, 90);
-        assert!(filter_imports(&info.imports, "zzz").is_empty());
-        // Exports: by name, or by #ordinal.
-        assert_eq!(filter_exports(&info.exports, "export2").len(), 1);
-        assert_eq!(filter_exports(&info.exports, "#3")[0].name, "Export3");
-        assert!(filter_exports(&info.exports, "#9").is_empty());
-        assert_eq!(filter_exports(&info.exports, "").len(), 3);
-    }
-
-    #[test]
-    fn programs_are_told_by_their_extension() {
-        for path in ["C:\\a\\x.exe", "C:\\a\\X.DLL", "C:\\a\\d.sys", "C:\\a\\m.node"] {
-            assert!(is_pe_candidate(path), "{path}");
-        }
-        for path in ["C:\\a\\x.txt", "C:\\a\\exe", "C:\\a\\x.exe.bak"] {
-            assert!(!is_pe_candidate(path), "{path}");
-        }
-    }
 
     #[test]
     fn every_icon_the_hex_views_draw_is_embedded() {

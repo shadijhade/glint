@@ -202,7 +202,6 @@ msgstr ""
 
 #. the Type column's words; % is the file's extension in capitals ("% image" reads "PNG image").
 #: crates/glint-model/src/file_types.rs
-#: crates/glint-ui/src/components/preview/docx.rs
 msgid "Word document"
 msgstr ""
 
@@ -996,7 +995,6 @@ msgid "The right pane: F6 for the left one"
 msgstr ""
 
 #: crates/glint-ui/src/components/address_bar/mod.rs
-#: crates/glint-ui/src/components/preview/small.rs
 #: crates/glint-ui/src/dialogs/remote.rs
 msgid "Address"
 msgstr ""
@@ -3213,7 +3211,6 @@ msgid "Couldn't compare it with the last commit: {error}"
 msgstr ""
 
 #: crates/glint-ui/src/components/git/changes.rs
-#: crates/glint-ui/src/components/preview/small.rs
 #: crates/glint-ui/src/components/preview/states.rs
 #: crates/glint-ui/src/dialogs/marks_import.rs
 msgid "Reading…"
@@ -3772,7 +3769,6 @@ msgid "Windows marked it as downloaded"
 msgstr ""
 
 #: crates/glint-ui/src/components/menus/head.rs
-#: crates/glint-ui/src/components/preview/signature.rs
 #: crates/glint-ui/src/dialogs/xray.rs
 msgid "Not signed"
 msgstr ""
@@ -3901,7 +3897,6 @@ msgid "Open with {editor}"
 msgstr ""
 
 #: crates/glint-ui/src/components/menus/item.rs
-#: crates/glint-ui/src/components/preview/rich.rs
 msgid "Picture"
 msgstr ""
 
@@ -4908,44 +4903,15 @@ msgid "This file is password-protected."
 msgstr ""
 
 #: crates/glint-ui/src/components/preview/choose.rs
-msgid "Notebook"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/choose.rs
-msgid "The notebook as it reads, its outputs included"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/choose.rs
-msgid "Source"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/choose.rs
-msgid "The notebook's JSON as written"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/choose.rs
-msgid "Preview"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/choose.rs
-msgid "What it holds, as Glint reads it"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/choose.rs
-#: crates/glint-ui/src/dialogs/compare_files.rs
-msgid "Text"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/choose.rs
-msgid "The file as written"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/choose.rs
 msgid "Rendered"
 msgstr ""
 
 #: crates/glint-ui/src/components/preview/choose.rs
 msgid "The Markdown as it reads"
+msgstr ""
+
+#: crates/glint-ui/src/components/preview/choose.rs
+msgid "Source"
 msgstr ""
 
 #: crates/glint-ui/src/components/preview/choose.rs
@@ -4958,7 +4924,6 @@ msgstr ""
 
 #: crates/glint-ui/src/components/preview/choose.rs
 #: crates/glint-ui/src/components/preview/data.rs
-#: crates/glint-ui/src/components/preview/rich.rs
 msgid "Table"
 msgstr ""
 
@@ -4968,6 +4933,15 @@ msgstr ""
 
 #: crates/glint-ui/src/components/preview/choose.rs
 msgid "Its rows, read by Glint"
+msgstr ""
+
+#: crates/glint-ui/src/components/preview/choose.rs
+#: crates/glint-ui/src/dialogs/compare_files.rs
+msgid "Text"
+msgstr ""
+
+#: crates/glint-ui/src/components/preview/choose.rs
+msgid "The file as written"
 msgstr ""
 
 #: crates/glint-ui/src/components/preview/choose.rs
@@ -5132,7 +5106,6 @@ msgstr ""
 #: crates/glint-ui/src/components/preview/data.rs
 #: crates/glint-ui/src/components/preview/hex.rs
 #: crates/glint-ui/src/components/preview/markdown.rs
-#: crates/glint-ui/src/components/preview/notebook.rs
 #: crates/glint-ui/src/components/preview/sheet.rs
 #: crates/glint-ui/src/components/preview/states.rs
 #: crates/glint-ui/src/components/preview/text.rs
@@ -5160,14 +5133,6 @@ msgstr ""
 
 #: crates/glint-ui/src/components/preview/details.rs
 msgid "Location"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/docx.rs
-msgid "Glint can't lay this document out."
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/docx.rs
-msgid "Laying out the document"
 msgstr ""
 
 #: crates/glint-ui/src/components/preview/frame.rs
@@ -5313,30 +5278,6 @@ msgstr ""
 msgid "Kept on this PC"
 msgstr ""
 
-#: crates/glint-ui/src/components/preview/notebook.rs
-msgid "Markdown cell {n}"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/notebook.rs
-msgid "Code cell {n}"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/notebook.rs
-msgid "Raw cell {n}"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/notebook.rs
-msgid "… {n} more lines"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/notebook.rs
-msgid "Output {k} of cell {n}"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/notebook.rs
-msgid "Cells of {name}"
-msgstr ""
-
 #: crates/glint-ui/src/components/preview/pane.rs
 msgid "{n} items selected"
 msgstr ""
@@ -5373,7 +5314,6 @@ msgstr ""
 
 #: crates/glint-ui/src/components/preview/pdf.rs
 #: crates/glint-ui/src/components/preview/picture.rs
-#: crates/glint-ui/src/components/preview/small.rs
 msgid "Too big to preview here: open it to read it."
 msgstr ""
 
@@ -5726,149 +5666,9 @@ msgstr ""
 msgid "At {time}"
 msgstr ""
 
-#: crates/glint-ui/src/components/preview/program.rs
-msgid "Filter imported DLLs or functions…"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/program.rs
-msgid "Filter exported symbols…"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/program.rs
-msgid "Copied “{text}”"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/program.rs
-msgid "DLL"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/program.rs
-msgid "Executable"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/program.rs
-msgid ".NET CLR"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/program.rs
-msgid "Parsed directly from the PE header"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/program.rs
-msgid "Compiled"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/program.rs
-msgid "Entry point"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/program.rs
-msgid "Image base"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/program.rs
-msgid "Target OS / Linker"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/program.rs
-msgid "Windows {os} · Linker {linker}"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/program.rs
-msgid "PE checksum"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/program.rs
-msgid "Security features"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/program.rs
-msgid "Header"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/program.rs
-msgid "PE Sections"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/program.rs
-msgid "(unnamed)"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/program.rs
-msgid "Raw {raw} · Virtual {virtual_size}"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/program.rs
-msgid "No matching imported modules or functions."
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/program.rs
-msgid "Imports"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/program.rs
-msgid "This binary exports no symbols."
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/program.rs
-msgid "No matching exported symbols."
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/program.rs
-msgid "Showing first {shown} of {total} exports."
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/program.rs
-msgid "Exports"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/program.rs
-msgid "{n} symbol"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/program.rs
-msgid "{n} symbols"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/program.rs
-msgid "Click to copy symbol name"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/program.rs
-msgid "+{n} more"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/program.rs
-msgid "Copy symbol name"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/program.rs
-msgid "Headers of {name}"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/program.rs
-msgid "No binary header preview for this file"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/program.rs
-msgid "Sections ({n})"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/program.rs
-msgid "Imports ({n})"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/program.rs
-msgid "Exports ({n})"
-msgstr ""
-
 #: crates/glint-ui/src/components/preview/quick_look.rs
 #: crates/glint-ui/src/components/time_machine/look.rs
 msgid "Quick Look: {name}"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/rich.rs
-msgid "Code"
 msgstr ""
 
 #: crates/glint-ui/src/components/preview/sheet.rs
@@ -5887,196 +5687,6 @@ msgstr ""
 msgid ""
 "Showing the first {count} rows of {total}. Open it to see the rest, or ask "
 "Query."
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/signature.rs
-msgid "Signed by {signer}"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/signature.rs
-msgid "Signed"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/signature.rs
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "No digital signature, in the file or in a Windows catalog"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/signature.rs
-msgid "Signature doesn't hold: changed after it was signed by {signer}"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/signature.rs
-msgid "Signature doesn't hold: changed after it was signed"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/signature.rs
-msgid "Signed by {signer}, but not with a certificate Windows trusts"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/signature.rs
-msgid "Signed, but not with a certificate Windows trusts"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/signature.rs
-msgid "Signed by {signer}, with a certificate that expired (and no timestamp)"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/signature.rs
-msgid "Signed, with a certificate that expired (and no timestamp)"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/signature.rs
-msgid "Signed by {signer}, with a certificate that was revoked"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/signature.rs
-msgid "Signed, with a certificate that was revoked"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/signature.rs
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "Couldn't check the signature"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/signature.rs
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "Its certificate was issued by {issuer}"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/signature.rs
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "Signed in a Windows catalog, as Windows' own files are"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/signature.rs
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "Signed {date}"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/signature.rs
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "Checked offline: certificates aren't looked up as revoked"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/signature.rs
-msgid "Checking the signature…"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/small.rs
-msgid "Phone"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/small.rs
-msgid "Phone (work)"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/small.rs
-msgid "Phone (home)"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/small.rs
-msgid "Phone (mobile)"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/small.rs
-msgid "Email"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/small.rs
-msgid "Email (work)"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/small.rs
-msgid "Email (home)"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/small.rs
-msgid "Email (mobile)"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/small.rs
-msgid "Address (work)"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/small.rs
-msgid "Address (home)"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/small.rs
-msgid "Address (mobile)"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/small.rs
-msgid "Organization"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/small.rs
-msgid "Title"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/small.rs
-msgid "Website"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/small.rs
-msgid "Birthday"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/small.rs
-msgid "Note"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/small.rs
-msgid "Couldn't read it ({reason})"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/small.rs
-msgid "No contacts in it."
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/small.rs
-msgid "No events in it."
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/small.rs
-msgid "It keeps no picture of itself to show."
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/small.rs
-msgid "(no name)"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/small.rs
-msgid "(no title)"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/small.rs
-msgid "When"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/small.rs
-msgid "Where"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/small.rs
-msgid "Organizer"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/small.rs
-msgid "Invited"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/small.rs
-msgid "And {count} more."
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/small.rs
-msgid "Contacts"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/small.rs
-msgid "Events"
 msgstr ""
 
 #: crates/glint-ui/src/components/preview/text.rs
@@ -11800,7 +11410,27 @@ msgid " by {signer}"
 msgstr ""
 
 #: crates/glint-ui/src/dialogs/xray.rs
+msgid "Its certificate was issued by {issuer}"
+msgstr ""
+
+#: crates/glint-ui/src/dialogs/xray.rs
+msgid "Signed in a Windows catalog, as Windows' own files are"
+msgstr ""
+
+#: crates/glint-ui/src/dialogs/xray.rs
+msgid "Signed {date}"
+msgstr ""
+
+#: crates/glint-ui/src/dialogs/xray.rs
+msgid "Checked offline: certificates aren't looked up as revoked"
+msgstr ""
+
+#: crates/glint-ui/src/dialogs/xray.rs
 msgid "Signed{by}"
+msgstr ""
+
+#: crates/glint-ui/src/dialogs/xray.rs
+msgid "No digital signature, in the file or in a Windows catalog"
 msgstr ""
 
 #: crates/glint-ui/src/dialogs/xray.rs
@@ -11817,6 +11447,10 @@ msgstr ""
 
 #: crates/glint-ui/src/dialogs/xray.rs
 msgid "Signed{by}, with a certificate that was revoked"
+msgstr ""
+
+#: crates/glint-ui/src/dialogs/xray.rs
+msgid "Couldn't check the signature"
 msgstr ""
 
 #: crates/glint-ui/src/dialogs/xray.rs
