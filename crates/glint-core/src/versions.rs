@@ -24,18 +24,31 @@ pub struct Version {
     pub gone: bool,
 }
 
+/// What follows `\\?\GLOBALROOT\Device\` (in any case) in `path`; None when it doesn't start so. The prefix is
+/// compared as bytes: a path's first 22 bytes can end inside a character (`\\nas\share\公司`, #12).
+fn after_devices(path: &str) -> Option<&str> {
+    let head = path.as_bytes().get(..DEVICES.len())?;
+    // Matched, the prefix is ASCII, so the rest starts on a char boundary.
+    head.eq_ignore_ascii_case(DEVICES.as_bytes())
+        .then(|| path.get(DEVICES.len()..))
+        .flatten()
+}
+
 /// Whether a path is in a shadow copy (\\?\GLOBALROOT\Device\HarddiskVolumeShadowCopyN\…).
 pub fn is_shadow(path: &str) -> bool {
-    path.len() > DEVICES.len()
-        && path[..DEVICES.len()].eq_ignore_ascii_case(DEVICES)
-        && path[DEVICES.len()..]
-            .to_ascii_lowercase()
-            .starts_with("harddiskvolumeshadowcopy")
+    after_devices(path).is_some_and(|rest| {
+        rest.as_bytes()
+            .get(..SHADOW_COPY.len())
+            .is_some_and(|name| name.eq_ignore_ascii_case(SHADOW_COPY.as_bytes()))
+    })
 }
+
+/// The start of a shadow copy's device name.
+const SHADOW_COPY: &str = "HarddiskVolumeShadowCopy";
 
 /// A copy's top itself, with or without its closing backslash.
 pub fn is_shadow_root(path: &str) -> bool {
-    is_shadow(path) && !path[DEVICES.len()..].trim_end_matches('\\').contains('\\')
+    is_shadow(path) && after_devices(path).is_some_and(|rest| !rest.trim_end_matches('\\').contains('\\'))
 }
 
 /// Every shadow copy: the service's answer (exact times), VSS's (as an administrator), or found by name.
@@ -159,7 +172,10 @@ pub async fn version_copy(path: String) -> Result<String, String> {
 /// The copy's own folder name (HarddiskVolumeShadowCopy3), so versions of one file from two copies
 /// don't meet.
 fn stamp(path: &str) -> String {
-    path[DEVICES.len()..].split('\\').next().unwrap_or("copy").to_string()
+    after_devices(path)
+        .and_then(|rest| rest.split('\\').next())
+        .unwrap_or("copy")
+        .to_string()
 }
 
 /// Copy (paste, drag, the other pane) out of a shadow copy: each item into `dest`, under the next free
@@ -237,6 +253,29 @@ mod tests {
         assert_eq!(
             stamp(r"\\?\GLOBALROOT\Device\HarddiskVolumeShadowCopy3\Users\a.txt"),
             "HarddiskVolumeShadowCopy3"
+        );
+    }
+
+    /// #12: a path whose 22nd byte falls inside a character (公 is bytes 20..23 here) isn't a shadow copy, and
+    /// asking doesn't panic; nor does a path that ends inside the device prefix's length.
+    #[test]
+    fn paths_with_wide_characters_where_the_prefix_ends() {
+        for path in [
+            r"\\192.168.1.6\share\公司相关",
+            r"\\192.168.1.6\share\公",
+            r"D:\公司相关公司相关公司相关",
+            r"\\?\GLOBALROOT\Device\Harddisk公",
+            r"\\?\GLOBALROOT\Device\公司",
+            "é",
+        ] {
+            assert!(!is_shadow(path), "{path}");
+            assert!(!is_shadow_root(path), "{path}");
+        }
+        assert_eq!(stamp(r"\\192.168.1.6\share\公司相关"), "copy");
+        assert!(is_shadow(r"\\?\GLOBALROOT\Device\HarddiskVolumeShadowCopy3\公司相关"));
+        assert_eq!(
+            crate::fsx::normalize(r"\\192.168.1.6\share\公司相关\").as_deref(),
+            Ok(r"\\192.168.1.6\share\公司相关")
         );
     }
 

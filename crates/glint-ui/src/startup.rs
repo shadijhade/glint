@@ -527,6 +527,18 @@ fn hear_later_launches(cx: &mut App) {
             // Launch already brought the window forward; this maximizes it if it starts in the tray maximized.
             core_bridge::post_to_ui(reveal_main);
         }
+        // What an app's "Show in folder" asked for, in the folder a launch opened just before (#13).
+        launch::LaunchEvent::Reveal(targets) => {
+            let targets = targets
+                .iter()
+                .map(|target| explorer::LaunchTarget {
+                    path: target.path.clone(),
+                    select: target.select.clone(),
+                })
+                .collect();
+            explorer::explorer(cx).update(cx, |explorer, cx| explorer.reveal_requested(targets, cx));
+            core_bridge::post_to_ui(reveal_main);
+        }
         launch::LaunchEvent::QuickSearch => quick_search(cx),
         // A secondary window's Settings are opened here, where they are kept (`open-settings`).
         launch::LaunchEvent::Settings { section } => {

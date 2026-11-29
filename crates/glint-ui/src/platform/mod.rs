@@ -9,5 +9,7 @@ pub mod pickers;
 pub mod preview_host;
 /// Second windows: Glint.exe in secondary mode, started with `--window <folder>`.
 pub mod secondary;
+/// A folder handed to Glint, findable among the shell's windows for a while: an app's "Show in folder" selects its item.
+pub mod shell_window;
 pub mod tray;
 pub mod window_state;

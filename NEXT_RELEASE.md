@@ -9,6 +9,60 @@ The notes for 0.12 that were here are in git history (`git show df1245a:NEXT_REL
 before them (`git show 47c33fa:NEXT_RELEASE.md`). What 0.13 itself brought, the menu and the dock that know the
 selection, is described in [docs/architecture/ui.md](docs/architecture/ui.md#what-glint-knows-and-what-it-puts-forward-crateaware).*
 
+## Not released yet: folders named in Chinese on a share (#12), and "Show in folder" from other apps (#13) (2026-11-29)
+
+### #12: a share's folders named in Chinese wouldn't open
+
+Helius's share `\\192.168.1.6\share` listed, but each folder named in Chinese said "task … panicked with message
+"end byte index 22 is not a char boundary; it is inside '公'"". glint-core's `versions::is_shadow`, which asks of every
+path Glint opens whether it is in a shadow copy, compared the path's first 22 bytes with `\\?\GLOBALROOT\Device\` by
+slicing the string, and in `\\192.168.1.6\share\公司相关` byte 22 is inside 公. Not only shares: any path whose 22nd
+byte falls inside a character, on a local drive too (`D:\glint-look\公司相关`). It compares bytes now.
+
+The same mistake was looked for everywhere: clippy's `string_slice` over every crate found 228 slices of strings, each
+read against what it slices. Fixed besides:
+
+- **Launches:** every command-line argument was checked for `glint://` by slicing its first 8 bytes, so
+  `Glint.exe D:\公司相关` (Open in Glint, or a double-click once folders open in Glint) panicked before anything
+  opened. `permalinks::parse_uri` did the same, and read an `oid=` of 32 bytes as hex digits without checking they were
+  ASCII.
+- **The contacts preview:** `tel:`, `mailto:` and `data:image/` were looked for the same way at the start of a value (a
+  phone number written in Chinese, 王小明@例子.中国).
+- **A RAR set's first volume and XYplorer's `<xypath>`:** places found in a `to_lowercase` copy were cut from the
+  original, which `to_lowercase` can make longer or shorter (İ, ẞ, the Kelvin sign); both copies are lower-cased in
+  ASCII only now.
+- **Settings import:** a damaged date's fraction.
+
+Checked in a debug build (scratch profile): `\\localhost\D$\glint-公司相关` (公 is its bytes 21 to 23) opened from
+the command line, its folder 文档 by a double-click, and `D:\glint-look\公司相关` through a second launch.
+
+### #13: "Show in folder" from another app didn't select the file, and was slow
+
+Obsidian's "Show in system explorer", a browser's "Show in folder", VS Code's "Reveal in File Explorer" and most other
+apps call Windows' `SHOpenFolderAndSelectItems`. Once folders open in Glint, Windows opened the folder in Glint, then
+looked among the shell's windows for one showing it, to tell it which item to select. Glint's window isn't one: no
+item was selected, and the app's call waited 20 seconds until Windows gave up looking.
+
+Now, for 5 seconds after Glint is handed a folder (only when folders open in Glint), a stand-in for it waits among the
+shell's windows (`platform/shell_window.rs`): a hidden window with just enough of one (`IWebBrowserApp`,
+`IServiceProvider`, `IShellView`) for `SHOpenFolderAndSelectItems` to find it by its folder and tell it the item, as the
+Files app does (files-community/Files#18784). The folder opens at once, as before; the item follows to its tab
+(`Request::reveal`, `LaunchEvent::Reveal`, `Explorer::reveal_requested`), selected whether the folder was read by then
+or not, and no tab is added. A launch that hands its folder to the running Glint stays up to those 5 seconds, without
+a window, to pass the item on; a stand-in brought forward brings Glint's window instead.
+
+- Checked end to end: the debug build was briefly the folders' default (scratch profile), and
+  `SHOpenFolderAndSelectItems`, called as Chromium calls it, showed files of `D:\glint-look\公司相关`. With the verb
+  under another name, so no stand-in (Glint before this), the folder opened with nothing selected and the call waited
+  20 s before Windows gave up (`E_ABORT`). With the fix it returned in 205 ms with Glint running and in 320 ms with
+  Glint started by the call, the file selected both times (read through UI Automation). The ignored test
+  `show_in_folder_tells_the_stand_in_which_item` does the same against File Explorer's list of windows. Not tried: a
+  real app's own "Show in folder" (Obsidian, a browser).
+- New imports in `scripts/windows10-imports.json`: `ILCombine`, `ILGetSize`, `SHGetNameFromIDList` (shell32) and
+  `InitVariantFromBuffer` (propsys), all in Windows 10 1809.
+- Checks: `cargo clippy --workspace --all-targets --locked -- -D warnings` clean; glint-core 549, glint-model 446,
+  shadui-index 177 and glint-ui 2,920 tests.
+
 ## In 0.18.2: kept-alive index connections, folder counts at once, a lasting line cache, calmer accessibility (reviewed 2026-11-28; released 2026-11-28)
 
 One batch (`9b3f10e`), read and checked before it went in; six of its changes had bugs that its own tests didn't

@@ -42,10 +42,10 @@ pub fn format_uri(link: &Permalink) -> String {
 /// Parses a `glint://open?...` URI cleanly (case-insensitive scheme and host).
 pub fn parse_uri(uri: &str) -> Option<Permalink> {
     let trimmed = uri.trim();
-    let rest = if trimmed.len() >= 8 && trimmed[..8].eq_ignore_ascii_case("glint://") {
-        &trimmed[8..]
-    } else {
-        return None;
+    // `get`, not `[..8]`: the first 8 bytes can end inside a character.
+    let rest = match trimmed.get(..8) {
+        Some(scheme) if scheme.eq_ignore_ascii_case("glint://") => &trimmed[8..],
+        _ => return None,
     };
     let (_, query) = rest.split_once('?')?;
     let mut volume_serial = None;
@@ -59,7 +59,8 @@ pub fn parse_uri(uri: &str) -> Option<Permalink> {
             "vol" => volume_serial = u32::from_str_radix(v, 16).ok(),
             "id" => frn = u64::from_str_radix(v, 16).ok(),
             "hint" => hint = percent_decode(v),
-            "oid" if v.len() == 32 => {
+            // 32 hex digits, one byte each: ASCII, so the two-digit slices below fall between characters.
+            "oid" if v.len() == 32 && v.is_ascii() => {
                 let mut bytes = [0u8; 16];
                 if bytes
                     .iter_mut()
@@ -461,6 +462,17 @@ mod tests {
         assert!(uri.contains("&oid=0102030405060708090a0b0c0d0e0f10"));
         let parsed = parse_uri(&uri).unwrap();
         assert_eq!(parsed, original);
+    }
+
+    /// Text whose 8th byte falls inside a character isn't a link, and an object id of 32 bytes that aren't 32 hex
+    /// digits is left out: no panic either way.
+    #[test]
+    fn wide_characters_where_the_scheme_or_an_object_id_would_be() {
+        assert_eq!(parse_uri(r"D:\公司相关"), None);
+        assert_eq!(parse_uri("公司相关"), None);
+        let parsed = parse_uri("glint://open?vol=1&id=2&oid=公司相关公司相关公司ab").unwrap();
+        assert_eq!(parsed.object_id, None);
+        assert_eq!(parsed.frn, 2);
     }
 
     #[cfg(windows)]

@@ -63,6 +63,12 @@ pub(crate) use imp::reg;
 #[cfg(windows)]
 pub use imp::{installed_exe, launch_exe};
 
+/// Whether a double-click on a folder opens it in Glint (its entry is the folders' default): then File Explorer's
+/// callers reach Glint too, an app's "Show in folder" among them.
+pub fn folders_open_here() -> bool {
+    imp::folders_open_here()
+}
+
 #[cfg(windows)]
 mod imp {
     use super::Integration;
@@ -127,7 +133,7 @@ mod imp {
         }
 
         fn is_default(&self) -> bool {
-            reg::get_string(&self.folders(), "").is_some_and(|verb| verb.eq_ignore_ascii_case(&self.name))
+            opens_folders(&self.classes, &self.name)
         }
 
         /// (menu, by default)
@@ -247,6 +253,16 @@ mod imp {
             }
             Ok(())
         }
+    }
+
+    /// The folders' default verb is the app's: its name, as `Verbs::for_app` gives it (`AppHandle::package_info`).
+    pub fn folders_open_here() -> bool {
+        opens_folders(CLASSES, "Glint")
+    }
+
+    /// The folders' default verb under `classes` is `name`.
+    fn opens_folders(classes: &str, name: &str) -> bool {
+        reg::get_string(&format!(r"{classes}\{FOLDERS}"), "").is_some_and(|verb| verb.eq_ignore_ascii_case(name))
     }
 
     pub fn status(app: &AppHandle) -> Integration {
@@ -952,4 +968,8 @@ mod imp {
     }
 
     pub fn repair(_app: &AppHandle) {}
+
+    pub fn folders_open_here() -> bool {
+        false
+    }
 }

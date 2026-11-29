@@ -377,7 +377,9 @@ fn first_volume(path: &Path) -> PathBuf {
         .file_name()
         .map(|n| n.to_string_lossy().into_owned())
         .unwrap_or_default();
-    let lower = name.to_lowercase();
+    // ASCII lower case only, which keeps every byte where it was: places found in `lower` are cut from `name`
+    // (`to_lowercase` changes some characters' lengths: İ, ẞ, the Kelvin sign).
+    let lower = name.to_ascii_lowercase();
     if let Some(stem) = lower.strip_suffix(".rar") {
         if let Some(at) = stem.rfind(".part") {
             let digits = &stem[at + 5..];

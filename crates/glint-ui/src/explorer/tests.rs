@@ -1545,6 +1545,66 @@ fn start_with_launch_targets_opens_the_first_instead_of_the_start_folder(cx: &mu
     assert_eq!(h.selected(cx), ["notes.md"]);
 }
 
+/// #13: a launch hands over a folder, and a moment later the item an app's "Show in folder" asked for in it arrives.
+/// It is selected in the tab the launch opened, whether its folder was read by then or not, and no tab is added; a
+/// folder no tab shows any more opens in a tab of its own with the item selected.
+#[gpui_kit::test]
+fn an_item_asked_for_after_its_folder_is_selected_in_the_folders_tab(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    standard_disk(&h.disk);
+    assert!(h.go(cx, "C:\\"));
+    let open = |path: &str| LaunchTarget {
+        path: path.into(),
+        select: None,
+    };
+    let item = |path: &str, item: &str| LaunchTarget {
+        path: path.into(),
+        select: Some(item.into()),
+    };
+
+    // The folder was read by the time the item came.
+    h.run(cx, |e, cx| e.open_requested(vec![open("C:\\a")], cx));
+    assert!(h.run(cx, |e, cx| {
+        e.reveal_requested(vec![item("C:\\a", "C:\\a\\notes.md")], cx)
+    }));
+    assert_eq!(h.tab_paths(cx, 0), ["C:\\", "C:\\a"]);
+    assert_eq!(h.path(cx), "C:\\a");
+    assert_eq!(h.selected(cx), ["notes.md"]);
+
+    // Still being read: selected once it is.
+    let gate = h.disk.hold("C:\\b");
+    h.run(cx, |e, cx| e.open_requested(vec![open("C:\\b")], cx));
+    h.read(cx, |e| assert!(!e.active_tab().expect("a tab").ready));
+    h.run(cx, |e, cx| e.reveal_requested(vec![item("C:\\b", "C:\\b\\b2.txt")], cx));
+    gate.close();
+    cx.run_until_parked();
+    assert_eq!(h.tab_paths(cx, 0), ["C:\\", "C:\\a", "C:\\b"]);
+    assert_eq!(h.path(cx), "C:\\b");
+    assert_eq!(h.selected(cx), ["b2.txt"]);
+
+    // Another tab on screen meanwhile: the folder's tab comes back with the item.
+    let start = h.read(cx, |e| e.panes()[0].tabs[0]);
+    h.run(cx, |e, cx| e.activate_tab(start, cx));
+    h.run(cx, |e, cx| {
+        e.reveal_requested(vec![item("c:\\A\\", "C:\\a\\file2.txt")], cx)
+    });
+    assert_eq!(h.tab_paths(cx, 0), ["C:\\", "C:\\a", "C:\\b"]);
+    assert_eq!(h.path(cx), "C:\\a");
+    assert_eq!(h.selected(cx), ["file2.txt"]);
+
+    // No tab shows the folder: one of its own, with the item.
+    h.run(cx, |e, cx| {
+        e.reveal_requested(vec![item("C:\\a\\sub", "C:\\a\\sub\\deep.txt")], cx)
+    });
+    assert_eq!(h.tab_paths(cx, 0), ["C:\\", "C:\\a", "C:\\b", "C:\\a\\sub"]);
+    assert_eq!(h.path(cx), "C:\\a\\sub");
+    assert_eq!(h.selected(cx), ["deep.txt"]);
+
+    // Nothing named: nothing done.
+    assert!(!h.run(cx, |e, cx| e.reveal_requested(vec![open("C:\\a")], cx)));
+}
+
 #[gpui_kit::test]
 fn only_the_folders_on_screen_are_watched_and_a_missing_window_is_retried(cx: &mut TestAppContext) {
     let _guard = testing::lock();

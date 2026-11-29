@@ -24,6 +24,7 @@
 //! [`Startup::Run`]'s request to the workspace (its `open` targets are the first tabs), calls
 //! [`set_main_window`] once the main window exists and [`init`] with the app.
 
+use crate::platform::shell_window;
 use glint_core::{archive, fsx};
 use gpui_kit::{App, AppContext as _, Context, Entity, EventEmitter, Global, Window};
 use serde::{Deserialize, Serialize};
@@ -53,6 +54,9 @@ pub struct Request {
     /// From a secondary window: open Settings in this (the main) window, at a section when one is named
     /// (`open_main_settings`).
     pub settings: Option<SettingsAsk>,
+    /// Items to select in folders a launch handed over just before: what an app's "Show in folder" asked for
+    /// (`shell_window`). Each in the tab showing its folder.
+    pub reveal: Vec<Target>,
 }
 
 /// A secondary window's request for the main window's Settings.
@@ -162,9 +166,14 @@ fn target_with_mode(arg: &str, cwd: &Path, force_select: bool) -> Result<Target,
     // File Explorer passes a drive as "C:\" in quotes, which the command line reads as C:" since a
     // backslash before a quote escapes it.
     let arg = arg.trim_matches('"');
-    if arg.len() >= 8 && arg[..8].eq_ignore_ascii_case("glint://") {
+    // `get`, not `[..8]`: a path's first 8 bytes can end inside a character (D:\公司相关).
+    let permalink = |text: &str| {
+        text.get(..8)
+            .is_some_and(|scheme| scheme.eq_ignore_ascii_case("glint://"))
+    };
+    if permalink(arg) {
         let resolved = glint_core::permalinks::resolve_permalink(arg)?;
-        if resolved.len() >= 8 && resolved[..8].eq_ignore_ascii_case("glint://") {
+        if permalink(&resolved) {
             return Err(resolved);
         }
         return target_with_mode(&resolved, cwd, force_select);
@@ -466,7 +475,7 @@ pub fn begin() -> Startup {
             return Startup::Exit;
         }
     }
-    begin_with(instance_name(), request, FORWARD_PATIENCE)
+    begin_with(instance_name(), request, FORWARD_PATIENCE, shell_window::HOLD)
 }
 
 /// The secondary window a command line asks for, and how it starts: its folder is its one tab, and nothing else
@@ -509,20 +518,38 @@ fn ask_main_for_settings_with(name: &str, section: Option<&str>, patience: Durat
     forward(name, &request, patience)
 }
 
-/// The part of [`begin`] that is about instances, with the name and patience as parameters for tests.
-fn begin_with(name: &str, request: Request, patience: Duration) -> Startup {
+/// The part of [`begin`] that is about instances, with the name, the patience and how long the folders handed over
+/// wait among the shell's windows (`hold`, zero for none) as parameters for tests.
+fn begin_with(name: &str, request: Request, patience: Duration, hold: Duration) -> Startup {
     match claim(name) {
         Some(Claim::First(endpoint)) => {
+            // What an app asks of the folders arrives as a later launch would, once the first folders are open.
+            let own = endpoint.sender.clone();
             *lock(&INSTANCE) = Some(endpoint);
+            drop(stand_in_for(&request, hold, move |asked| {
+                let _ = own.try_send(asked);
+            }));
             Startup::Run(request)
         }
         Some(Claim::Later) => {
+            // The stand-ins first, so an app looking for the folder finds it from the start.
+            let (heard_in, heard) = std::sync::mpsc::channel();
+            let standing = stand_in_for(&request, hold, move |asked| {
+                let _ = heard_in.send(asked);
+            });
             // File Explorer already has what the app can't open (that was this launch's first step).
             let forwarded = Request {
                 explorer: Vec::new(),
                 ..request.clone()
             };
             if forward(name, &forwarded, patience) {
+                // The folders are open there; an item an app asked for follows them, until every stand-in has gone.
+                for asked in heard {
+                    forward(name, &asked, patience);
+                }
+                for stand_in in standing {
+                    let _ = stand_in.join();
+                }
                 Startup::Exit
             } else {
                 // The running copy didn't answer (hung, or on its way out): better a second window than nothing.
@@ -532,6 +559,43 @@ fn begin_with(name: &str, request: Request, patience: Duration) -> Startup {
         // Windows refused the mutex or the window: run without the guarantee.
         None => Startup::Run(request),
     }
+}
+
+/// While `hold` lasts, each folder `request` opens waits among the shell's windows ([`shell_window`]) for an app's "Show
+/// in folder" to say which item in it to select. Only when folders open in Glint, the only way such a request reaches
+/// it, and only for folders on disk. What each heard asks for goes to `send` as a request: the item to select, or the
+/// window to come forward (an empty request brings it).
+fn stand_in_for(
+    request: &Request,
+    hold: Duration,
+    send: impl Fn(Request) + Clone + Send + 'static,
+) -> Vec<std::thread::JoinHandle<()>> {
+    use glint_model::paths::{in_archive_path, is_folder_path};
+    use shell_window::Heard;
+    if hold.is_zero() || !glint_core::verbs::folders_open_here() {
+        return Vec::new();
+    }
+    request
+        .open
+        .iter()
+        .filter(|t| t.select.is_none() && is_folder_path(&t.path) && !in_archive_path(&t.path))
+        .filter_map(|target| {
+            let folder = target.path.clone();
+            let send = send.clone();
+            shell_window::stand_in(folder.clone(), hold, move |heard| {
+                send(match heard {
+                    Heard::Selected(item) => Request {
+                        reveal: vec![Target {
+                            path: folder.clone(),
+                            select: Some(item),
+                        }],
+                        ..Request::default()
+                    },
+                    Heard::Activated => Request::default(),
+                })
+            })
+        })
+        .collect()
 }
 
 /// This copy's endpoint, kept for the life of the process once [`begin`] made it.
@@ -580,6 +644,8 @@ struct Endpoint {
     sync: std::sync::Arc<(Mutex<ListenerSync>, std::sync::Condvar)>,
     thread: Option<std::thread::JoinHandle<()>>,
     incoming: async_channel::Receiver<Request>,
+    /// Into `incoming` from this copy itself: what an app asks of the folders it was started with (`stand_in_for`).
+    sender: async_channel::Sender<Request>,
 }
 
 #[cfg(test)]
@@ -655,6 +721,7 @@ fn claim(name: &str) -> Option<Claim> {
     ));
     let sync_for_thread = sync.clone();
     let title = window_title(name);
+    let sender = incoming_in.clone();
     // Ownership is already claimed by `CreateMutexW`; don't block the main thread waiting for the listener
     // HWND to finish creating (later launches retry `FindWindowW` for `FORWARD_PATIENCE`).
     match std::thread::Builder::new()
@@ -666,6 +733,7 @@ fn claim(name: &str) -> Option<Claim> {
             sync,
             thread: Some(thread),
             incoming,
+            sender,
         })),
         Err(_) => {
             // SAFETY: the handle is ours, not stored anywhere, and not used again.
@@ -886,6 +954,9 @@ pub enum LaunchEvent {
     /// A secondary window asked for Settings (`open-settings`): open them here, at the section when one is named.
     /// The window has already been brought forward.
     Settings { section: Option<String> },
+    /// Select each target's item in the tab showing its folder, which a launch opened just before: what an app's "Show
+    /// in folder" asked for (`shell_window`). The window has already been brought forward.
+    Reveal(Vec<Target>),
 }
 
 /// The entity [`LaunchEvent`]s are emitted from. It holds nothing: it exists to be subscribed to.
@@ -938,6 +1009,9 @@ fn deliver(request: Request, cx: &mut Context<LaunchEvents>) {
     // The window came forward before this update (see `init`).
     if !request.open.is_empty() {
         cx.emit(LaunchEvent::Open(request.open));
+    }
+    if !request.reveal.is_empty() {
+        cx.emit(LaunchEvent::Reveal(request.reveal));
     }
     if let Some(ask) = request.settings {
         cx.emit(LaunchEvent::Settings { section: ask.section });
@@ -1003,6 +1077,26 @@ mod tests {
         );
         // Options are left out.
         assert_eq!(parse(&["--flag", "-x", ""]), Request::default());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// A folder whose name's 8th byte falls inside a character (相 is bytes 6..9 of 公司相关): opened, where looking
+    /// for "glint://" in its first 8 bytes used to panic.
+    #[test]
+    fn folders_named_in_wide_characters() {
+        let dir = scratch("wide");
+        let folder = dir.join("公司相关");
+        fs::create_dir_all(&folder).unwrap();
+        fs::write(folder.join("文档.txt"), "hi").unwrap();
+        let parse = |args: &[&str]| Request::parse(args.iter().map(|a| a.to_string()), &dir);
+        assert_eq!(parse(&["公司相关"]).open, [open(&folder)]);
+        assert_eq!(
+            parse(&[r"公司相关\文档.txt"]).open,
+            [Target {
+                path: folder.to_string_lossy().into_owned(),
+                select: Some(folder.join("文档.txt").to_string_lossy().into_owned())
+            }]
+        );
         let _ = fs::remove_dir_all(&dir);
     }
 
@@ -1170,6 +1264,10 @@ mod tests {
                 },
             ],
             quick_search: true,
+            reveal: vec![Target {
+                path: r"C:\Users\Test\Documents".into(),
+                select: Some(r"C:\Users\Test\Documents\公司相关.txt".into()),
+            }],
             ..Request::default()
         };
         assert!(forward(&name, &request, Duration::from_secs(2)));
@@ -1213,7 +1311,7 @@ mod tests {
         };
         // The first copy runs and keeps the endpoint.
         assert_eq!(
-            begin_with(&name, request.clone(), Duration::from_secs(1)),
+            begin_with(&name, request.clone(), Duration::from_secs(1), Duration::ZERO),
             Startup::Run(request.clone())
         );
         // A later one is forwarded (without what it already gave File Explorer) and ends.
@@ -1221,7 +1319,10 @@ mod tests {
             explorer: vec!["shell:Libraries".into()],
             ..request.clone()
         };
-        assert_eq!(begin_with(&name, with_explorer, Duration::from_secs(2)), Startup::Exit);
+        assert_eq!(
+            begin_with(&name, with_explorer, Duration::from_secs(2), Duration::ZERO),
+            Startup::Exit
+        );
         let arrived = lock(&INSTANCE).as_ref().and_then(next);
         assert_eq!(arrived, Some(request));
         *lock(&INSTANCE) = None;
@@ -1335,6 +1436,44 @@ mod tests {
                     section: Some("about".into())
                 },
             ]
+        );
+    }
+
+    /// What an app's "Show in folder" asked for (#13) arrives as its own event, after the folders of the same request;
+    /// an empty request (the stand-in brought forward) brings the window and emits nothing.
+    #[gpui_kit::test]
+    fn an_item_asked_for_arrives_as_a_reveal_after_its_folder(cx: &mut gpui_kit::TestAppContext) {
+        let events = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+        let hub = cx.update(|cx| cx.new(|_| LaunchEvents));
+        let folder = Target {
+            path: r"\\nas\share\公司相关".into(),
+            select: None,
+        };
+        let item = Target {
+            path: r"\\nas\share\公司相关".into(),
+            select: Some(r"\\nas\share\公司相关\文档.txt".into()),
+        };
+        cx.update(|cx| {
+            let seen = events.clone();
+            cx.subscribe(&hub, move |_, event: &LaunchEvent, _| {
+                seen.borrow_mut().push(event.clone())
+            })
+            .detach();
+            hub.update(cx, |_, cx| {
+                deliver(
+                    Request {
+                        open: vec![folder.clone()],
+                        reveal: vec![item.clone()],
+                        ..Request::default()
+                    },
+                    cx,
+                );
+                deliver(Request::default(), cx);
+            });
+        });
+        assert_eq!(
+            events.borrow().as_slice(),
+            [LaunchEvent::Open(vec![folder]), LaunchEvent::Reveal(vec![item])]
         );
     }
 

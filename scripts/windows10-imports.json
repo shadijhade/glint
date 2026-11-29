@@ -549,6 +549,7 @@
             "VariantClear"
         ],
         "propsys.dll": [
+            "InitVariantFromBuffer",
             "PropVariantToUInt16",
             "PropVariantToUInt64"
         ],
@@ -560,9 +561,11 @@
         ],
         "shell32.dll": [
             "DragQueryFileW",
+            "ILCombine",
             "ILCreateFromPathW",
             "ILFindLastID",
             "ILFree",
+            "ILGetSize",
             "IsUserAnAdmin",
             "SHAddToRecentDocs",
             "SHChangeNotify",
@@ -574,6 +577,7 @@
             "SHGetFileInfoW",
             "SHGetKnownFolderItem",
             "SHGetKnownFolderPath",
+            "SHGetNameFromIDList",
             "SHGetPropertyStoreFromParsingName",
             "SHObjectProperties",
             "SHOpenFolderAndSelectItems",

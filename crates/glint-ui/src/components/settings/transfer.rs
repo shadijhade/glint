@@ -78,7 +78,8 @@ pub fn parse_iso_ms(text: &str) -> Option<i64> {
         c.next().unwrap_or("0").parse().ok()?,
         c.next().unwrap_or("0").parse().ok()?,
     );
-    let millis: i64 = format!("{fraction:0<3}")[..3].parse().ok()?;
+    // `get`: a damaged file's fraction can hold a character that the third byte ends inside.
+    let millis: i64 = format!("{fraction:0<3}").get(..3)?.parse().ok()?;
     // Howard Hinnant's days-from-civil.
     let y = if month <= 2 { year - 1 } else { year };
     let era = y.div_euclid(400);
@@ -367,6 +368,8 @@ mod tests {
         }
         assert_eq!(parse_iso_ms("2026-11-10"), Some(1_794_268_800_000));
         assert_eq!(parse_iso_ms("not a date"), None);
+        // A damaged fraction whose third byte ends inside a character: no date, no panic.
+        assert_eq!(parse_iso_ms("2026-11-10T12:00:00.1公Z"), None);
         assert_eq!(parse_iso_ms("2026-13-01"), None);
     }
 

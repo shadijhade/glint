@@ -229,10 +229,9 @@ pub fn read_contacts(source: &str) -> Vec<Card> {
                     card.name = parts.join(" ");
                 }
                 "TEL" => {
-                    let number = if p.value.len() >= 4 && p.value[..4].eq_ignore_ascii_case("tel:") {
-                        p.value[4..].to_string()
-                    } else {
-                        p.value
+                    let number = match after_scheme(&p.value, "tel:") {
+                        Some(number) => number.to_string(),
+                        None => p.value,
                     };
                     card.rows.push((Label::Phone(kind), number));
                 }
@@ -244,7 +243,7 @@ pub fn read_contacts(source: &str) -> Vec<Card> {
                 "BDAY" => card.rows.push((Label::Birthday, p.value)),
                 "NOTE" => card.rows.push((Label::Note, p.value)),
                 "PHOTO" => {
-                    if p.value.len() > 11 && p.value[..11].eq_ignore_ascii_case("data:image/") {
+                    if after_scheme(&p.value, "data:image/").is_some_and(|rest| !rest.is_empty()) {
                         if let Some((_, data)) = p.value.split_once(',') {
                             card.photo = super::markdown::base64_decode(data);
                         }
@@ -429,11 +428,16 @@ fn common_name(line: &str) -> Option<String> {
 }
 
 fn without_mailto(value: &str) -> String {
-    if value.len() >= 7 && value[..7].eq_ignore_ascii_case("mailto:") {
-        value[7..].to_string()
-    } else {
-        value.to_string()
-    }
+    after_scheme(value, "mailto:").unwrap_or(value).to_string()
+}
+
+/// What follows `scheme` (ASCII, compared in any case) at the start of `value`. `get`, not `[..n]`: a value's
+/// first bytes can end inside a character (王小明@例子.中国).
+fn after_scheme<'a>(value: &'a str, scheme: &str) -> Option<&'a str> {
+    value
+        .get(..scheme.len())
+        .filter(|start| start.eq_ignore_ascii_case(scheme))
+        .and_then(|_| value.get(scheme.len()..))
 }
 
 /// The events of an iCalendar file.
@@ -1043,6 +1047,23 @@ mod tests {
             "BEGIN:VCARD\nFN:x\nPHOTO:data:image/png;base64,{PNG_1X1}\nEND:VCARD\n"
         ));
         assert!(card[0].photo.is_some());
+    }
+
+    /// Values whose first bytes end inside a character, where "tel:", "data:image/" and "mailto:" are looked for:
+    /// read as they are, without a panic.
+    #[test]
+    fn values_in_wide_characters_are_read_as_they_are() {
+        let cards = read_contacts("BEGIN:VCARD\nFN:王小明\nTEL:电话一二三\nPHOTO:照片照片照片照\nEND:VCARD\n");
+        assert_eq!(
+            cards[0].rows,
+            vec![(Label::Phone(Kind::Plain), "电话一二三".to_string())]
+        );
+        assert!(cards[0].photo.is_none());
+        let events = read_events(
+            "BEGIN:VCALENDAR\nBEGIN:VEVENT\nSUMMARY:会议\nATTENDEE:王小明@例子.中国\nEND:VEVENT\nEND:VCALENDAR\n",
+        );
+        assert_eq!(events[0].attendees, vec!["王小明@例子.中国".to_string()]);
+        assert_eq!(without_mailto("MAILTO:王@例子.中国"), "王@例子.中国");
     }
 
     #[test]

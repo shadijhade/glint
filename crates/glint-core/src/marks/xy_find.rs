@@ -124,9 +124,10 @@ fn startup_dir(program: &Path) -> Option<PathBuf> {
     }
     let path = path.filter(|p| !p.is_empty())?;
     let home = program.to_string_lossy();
-    let lower = path.to_lowercase();
+    // ASCII lower case only: it keeps every byte where it was, so a place found in the copy is the same in `path`
+    // (`to_lowercase` changes some characters' lengths: İ, ẞ, the Kelvin sign).
+    let lower = path.to_ascii_lowercase();
     let path = match lower.find("<xypath>") {
-        // `find` on the lower-cased copy: the tag is ASCII, so its place is the same in both.
         Some(at) => format!("{}{}{}", &path[..at], home.trim_end_matches('\\'), &path[at + 8..]),
         None => path,
     };
