@@ -10,6 +10,7 @@ Folders open in milliseconds, every folder shows its size, and any file on any d
 A native Windows app written in Rust. Free, open source, and no account.
 
 [![Latest release](https://img.shields.io/github/v/release/shadijhade/glint?label=release&color=ffb900)](https://github.com/shadijhade/glint/releases/latest)
+[![CI](https://github.com/shadijhade/glint/actions/workflows/ci.yml/badge.svg)](https://github.com/shadijhade/glint/actions/workflows/ci.yml)
 [![Downloads](https://img.shields.io/github/downloads/shadijhade/glint/total?color=e3008c)](https://github.com/shadijhade/glint/releases)
 [![winget](https://img.shields.io/winget/v/shadijhade.Glint?label=winget&color=0078d4)](#install)
 [![Windows 10 and 11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078d4)](#install)
