@@ -109,7 +109,7 @@ fn validate_filename(name: &str) -> Result<(), String> {
 
 pub fn execute_batch_rename(ops: Vec<RenamePair>) -> Result<BatchRenameResult, String> {
     let started = Instant::now();
-    // Filter out no-op pairs where the exact byte string is unchanged.
+    // Only a pair that is the same byte for byte is left out: a change of case is still a rename.
     let active: Vec<RenamePair> = ops.into_iter().filter(|p| p.from != p.to).collect();
     if active.is_empty() {
         return Ok(BatchRenameResult {
@@ -149,7 +149,7 @@ pub fn execute_batch_rename(ops: Vec<RenamePair>) -> Result<BatchRenameResult, S
         }
     }
 
-    // Ensure no destination overwrites an existing file outside the batch's source set.
+    // A name that is taken may only be taken by a file this batch moves away.
     for pair in &active {
         let dst_key = pair.to.to_lowercase();
         if !source_keys.contains(&dst_key) && Path::new(&pair.to).exists() {

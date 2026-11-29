@@ -359,7 +359,6 @@ fn fade_in(id: impl Into<ElementId>, element: impl IntoElement + Styled + 'stati
 }
 
 impl PaneBars {
-    /// The search bar.
     fn search_bar(&self, info: &SearchInfo, cx: &mut Context<Self>) -> AnyElement {
         let t = theme::tokens(cx).clone();
         let pane = self.pane;

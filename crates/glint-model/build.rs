@@ -11,6 +11,7 @@
 //! the build, and never reaches the window either. A catalog that can't be read at all (a quote left open)
 //! stops the build, with the file and line.
 
+// The crate's own module, compiled into this script too: the script calls only its reader.
 #[path = "src/po.rs"]
 #[allow(dead_code)]
 mod po;
@@ -63,11 +64,13 @@ fn main() {
             "/// locales/{name}: {} translated texts, sorted by their English.",
             kept.len()
         );
-        let _ = writeln!(
-            out,
-            "#[allow(dead_code)]\npub(crate) static {}: &[(&str, &str)] = &[",
-            ident(&code)
-        );
+        // A catalog `Language` doesn't name yet is compiled for the day its language joins: until then nothing reads it.
+        let unread = if KNOWN.contains(&code.as_str()) {
+            ""
+        } else {
+            "#[allow(dead_code)]\n"
+        };
+        let _ = writeln!(out, "{unread}pub(crate) static {}: &[(&str, &str)] = &[", ident(&code));
         for (english, translation) in &kept {
             let _ = writeln!(out, "    ({english:?}, {translation:?}),");
         }
@@ -87,7 +90,7 @@ fn main() {
         }
     }
     out.push_str("/// The entries the build left out, and why: (file, line, English, why). The tests require none.\n");
-    out.push_str("#[allow(dead_code)]\npub(crate) static REJECTED: &[(&str, usize, &str, &str)] = &[\n");
+    out.push_str("#[cfg(test)]\npub(crate) static REJECTED: &[(&str, usize, &str, &str)] = &[\n");
     for (file, r) in &rejected {
         println!(
             "cargo:warning=locales/{file}:{}: {:?} is left out: {}",

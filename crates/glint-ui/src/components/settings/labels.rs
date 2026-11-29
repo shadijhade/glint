@@ -204,7 +204,7 @@ struct Sourced(Arc<dyn Source>);
 impl Global for Sourced {}
 
 /// Replaces the source the Marks section asks.
-#[cfg_attr(not(test), allow(dead_code))] // only tests replace it today
+#[cfg(test)]
 pub fn set_source(cx: &mut App, source: Arc<dyn Source>) {
     cx.set_global(Sourced(source));
 }

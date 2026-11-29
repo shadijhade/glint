@@ -664,7 +664,7 @@ mod tests {
             .collect()
     }
 
-    // C:\ 1000: Windows 600 (System32 400 (big.dll 300), notes.txt 50), Users 300 (é😀.mkv 250), pagefile.sys 60;
+    // C:\ 1000: Windows 600 (System32 400 (big.dll 300), notes.txt 50), Users 300 (its .mkv 250), pagefile.sys 60;
     // 40 bytes of smaller items directly in C:\, 150 in Windows, 100 in System32, 50 in Users.
     fn sample() -> Vec<Node> {
         vec![
@@ -680,7 +680,7 @@ mod tests {
                 modified: 1.7e12,
                 ..node("notes.txt", 1, false, 50.0)
             },
-            node("é😀.mkv", 2, false, 250.0),
+            node("é\u{1F600}.mkv", 2, false, 250.0),
             node("big.dll", 4, false, 300.0),
         ]
     }
@@ -733,7 +733,7 @@ mod tests {
                 "C:\\pagefile.sys",
                 "C:\\Windows\\System32",
                 "C:\\Windows\\notes.txt",
-                "C:\\Users\\é😀.mkv",
+                "C:\\Users\\é\u{1F600}.mkv",
                 "C:\\Windows\\System32\\big.dll"
             ]
         );
@@ -918,7 +918,7 @@ mod tests {
         let pruned = prune_usage(&usage, &gone);
         assert_eq!(
             pruned.names,
-            ["", "Windows", "Users", "pagefile.sys", "notes.txt", "é😀.mkv"]
+            ["", "Windows", "Users", "pagefile.sys", "notes.txt", "é\u{1F600}.mkv"]
         );
         assert_eq!(pruned.size, [600.0, 200.0, 300.0, 60.0, 50.0, 250.0]);
         assert_eq!(pruned.parent, [NO_PARENT, 0, 0, 0, 1, 2]);

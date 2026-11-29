@@ -215,7 +215,6 @@ impl ChangesView {
         .detach();
     }
 
-    /// The Side by side button.
     fn side_by_side_button(&self, cx: &mut Context<Self>) -> Button {
         let tip = t!("The last commit's version and this one side by side (by the code's structure, with Difftastic)");
         Button::new("changes-side-by-side")

@@ -212,7 +212,7 @@ fn strip_jpeg_metadata(input: &[u8]) -> Result<Vec<u8>, String> {
         if seg_len < 2 || i + seg_len > input.len() {
             return Err("Invalid JPEG segment length".to_string());
         }
-        // Keep JFIF APP0 (0xE0) and ICC profile if needed? Wait: strip APP1..APP15 (EXIF/XMP/IPTC/ICC) and COM (0xFE).
+        // Metadata is APP1..APP15 (EXIF, XMP, IPTC, ICC) and COM (0xFE); JFIF's APP0 (0xE0) stays.
         let is_metadata = (0xE1..=0xEF).contains(&marker) || marker == 0xFE;
         if marker == 0xDA {
             // Start of Scan: copy SOS header and all entropy-coded data up to EOI verbatim.
@@ -426,7 +426,7 @@ mod imp {
     use windows::Win32::System::Com::StructuredStorage::CreateStreamOnHGlobal;
     use windows::Win32::System::Com::{
         DATADIR_GET, DVASPECT_CONTENT, FORMATETC, IAdviseSink, IDataObject, IDataObject_Impl, IEnumFORMATETC,
-        IEnumFORMATETC_Impl, IStream, STATDATA, STGMEDIUM, STGMEDIUM_0, TYMED_HGLOBAL, TYMED_ISTREAM,
+        IEnumFORMATETC_Impl, IStream, STGMEDIUM, STGMEDIUM_0, TYMED_HGLOBAL, TYMED_ISTREAM,
     };
     use windows::Win32::System::DataExchange::RegisterClipboardFormatW;
     use windows::Win32::System::Memory::{GMEM_MOVEABLE, GMEM_ZEROINIT, GlobalAlloc, GlobalLock, GlobalUnlock};
@@ -439,7 +439,7 @@ mod imp {
         CFSTR_FILECONTENTS, CFSTR_FILEDESCRIPTORW, CFSTR_FILENAMEA, CFSTR_FILENAMEW, CFSTR_SHELLIDLIST, FD_UNICODE,
         FILEDESCRIPTORW, FILEGROUPDESCRIPTORW, SHDoDragDrop,
     };
-    use windows::core::{BOOL, ComObject, HRESULT, PCWSTR, Ref, implement};
+    use windows::core::{BOOL, ComObject, HRESULT, Ref, implement};
 
     #[derive(Clone)]
     struct Item {
@@ -1030,10 +1030,6 @@ mod imp {
     pub(super) fn make_test_object(paths: Vec<String>, transform: DragTransform) -> IDataObject {
         make_data_object(paths, transform)
     }
-
-    // Silence unused import warning when only `STATDATA` isn't named in a signature.
-    const _: Option<STATDATA> = None;
-    const _: PCWSTR = PCWSTR::null();
 }
 
 #[cfg(test)]

@@ -38,9 +38,9 @@ pub mod prelude {
         Confirm, IndexPath, Select, SelectEvent, SelectState, Slider, SliderEvent, SliderState, SliderValue,
     };
     pub use super::{
-        Logical, Placeholder, Z_FLYOUT, Z_HINTS, Z_HOP, Z_PEEK, Z_POPUP, align_row, back_icon, capacity_bar, col,
-        drive_icon, forward_icon, free_of, icon, isolate, kind_icon, known_icon, loading_sweep, menu_max_height, row,
-        row_start, space, tooltip, tooltip_under,
+        Logical, Z_FLYOUT, Z_HINTS, Z_HOP, Z_PEEK, Z_POPUP, align_row, back_icon, capacity_bar, col, drive_icon,
+        forward_icon, free_of, icon, isolate, kind_icon, known_icon, loading_sweep, menu_max_height, row, row_start,
+        space, tooltip, tooltip_under,
     };
     pub use super::{h_resizable, resizable_panel};
     pub use gpui_kit::prelude::*;
@@ -271,7 +271,7 @@ pub use gpui_kit::component::{Disableable, Icon, Selectable, Sizable, TitleBar, 
 pub use gpui_kit::component::{ResizableState, h_resizable, resizable_panel};
 
 use gpui_kit::prelude::*;
-use gpui_kit::{App, Div, IntoElement, Pixels, Rems, Role, SharedString, Window, div, px, rems};
+use gpui_kit::{App, Div, IntoElement, Pixels, Rems, SharedString, Window, div, px, rems};
 
 /// A horizontal flex row, children centred vertically (`flex items-center`).
 pub fn row() -> Div {
@@ -442,42 +442,6 @@ pub fn ltr_unit(text: impl Into<SharedString>) -> SharedString {
         format!("\u{202A}{text}\u{202C}").into()
     } else {
         text
-    }
-}
-
-/// A stand-in for a component that isn't built yet: says what it is and what replaces it. Placeholders use
-/// `t!`, theme tokens and the kit like everything else.
-#[derive(IntoElement)]
-pub struct Placeholder {
-    name: SharedString,
-    replaced_by: SharedString,
-}
-
-impl Placeholder {
-    /// `name` is what the area is ("File list"); `replaced_by` says what takes its place and when.
-    pub fn new(name: impl Into<SharedString>, replaced_by: impl Into<SharedString>) -> Self {
-        Self {
-            name: name.into(),
-            replaced_by: replaced_by.into(),
-        }
-    }
-}
-
-impl RenderOnce for Placeholder {
-    fn render(self, _window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let t = theme::tokens(cx);
-        col()
-            .id(SharedString::from(format!("placeholder-{}", self.name)))
-            .role(Role::Group)
-            .aria_label(self.name.clone())
-            .size_full()
-            .items_center()
-            .justify_center()
-            .gap(space(1.))
-            .p(space(4.))
-            .text_color(t.muted_foreground)
-            .child(div().text_size(theme::size::SM).child(self.name))
-            .child(div().text_size(theme::size::XS).child(self.replaced_by))
     }
 }
 

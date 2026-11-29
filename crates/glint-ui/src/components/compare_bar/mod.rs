@@ -617,7 +617,6 @@ impl CompareBar {
             .into_any_element()
     }
 
-    /// The compare bar.
     fn compare_bar(&self, info: &CompareInfo, cx: &mut Context<Self>) -> AnyElement {
         let t = theme::tokens(cx).clone();
         let pane = self.pane;

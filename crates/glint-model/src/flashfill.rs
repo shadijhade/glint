@@ -624,7 +624,7 @@ fn infer_extension_atom(examples: &[Example]) -> Option<Atom> {
         }
     }
 
-    // Check if every example wrote the exact same fixed non-empty extension (e.g. `.webp`).
+    // Every example ends in the same extension (`.webp`): it is that text, whatever the file had.
     if let Some((_, first_to)) = pairs.first()
         && !first_to.is_empty()
         && pairs.iter().all(|(_, t)| *t == *first_to)
@@ -632,7 +632,7 @@ fn infer_extension_atom(examples: &[Example]) -> Option<Atom> {
         return Some(Atom::Const(format!(".{first_to}")));
     }
 
-    // Check if every example explicitly stripped extensions.
+    // Every example dropped its extension.
     if pairs.iter().all(|(_, t)| t.is_empty()) {
         return None;
     }

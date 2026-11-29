@@ -1196,7 +1196,7 @@ mod tests {
         assert_eq!(tag_color("Work"), gpui_kit::rgb(0x14b8a6).into());
         // Arabic and emoji names get a color without trouble.
         let _ = tag_color("ضريبة 2026");
-        let _ = tag_color("🙂");
+        let _ = tag_color("\u{1F642}");
         assert_eq!(tag_color("ضريبة"), tag_color("ضريبة"));
     }
 

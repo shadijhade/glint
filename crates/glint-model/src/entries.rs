@@ -1328,9 +1328,9 @@ mod tests {
             "日本2",
             "日本10",
             "日本",
-            "😀",
-            "😀1",
-            "😀10",
+            "\u{1F600}",
+            "\u{1F600}1",
+            "\u{1F600}10",
             "\u{ffff}",
             "\u{e000}1",
             "1a",
@@ -1362,8 +1362,8 @@ mod tests {
     #[test]
     fn natural_order_puts_astral_characters_by_code_point() {
         // The core compares UTF-8 bytes: U+1F600 comes after U+FFFF, where UTF-16 units put it before.
-        assert_eq!(natural_compare("😀", "\u{ffff}"), Ordering::Greater);
-        assert_eq!(natural_compare("a😀2", "a😀10"), Ordering::Less);
+        assert_eq!(natural_compare("\u{1F600}", "\u{ffff}"), Ordering::Greater);
+        assert_eq!(natural_compare("a\u{1F600}2", "a\u{1F600}10"), Ordering::Less);
     }
 
     #[test]
@@ -1782,12 +1782,17 @@ mod tests {
 
     #[test]
     fn globs_take_a_character_and_escape_the_rest() {
-        let list = [entry("a.txt"), entry("a+b(1).txt"), entry("😀.txt"), entry("axtxt")];
+        let list = [
+            entry("a.txt"),
+            entry("a+b(1).txt"),
+            entry("\u{1F600}.txt"),
+            entry("axtxt"),
+        ];
         let find = |q: &str| matches_in(&list, q);
         assert_eq!(find("a.txt"), "a.txt");
         assert_eq!(find("a?txt"), "a.txt,axtxt");
         assert_eq!(find("a+b(*"), "a+b(1).txt");
-        assert_eq!(find("?.txt"), "a.txt,😀.txt");
+        assert_eq!(find("?.txt"), "a.txt,\u{1F600}.txt");
         assert_eq!(find("[a]*"), "");
     }
 

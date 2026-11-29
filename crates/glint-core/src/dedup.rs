@@ -198,7 +198,7 @@ pub fn scan_duplicates(root: &str, min_bytes: u64, cancel: &AtomicBool) -> Resul
             continue;
         };
         for entry in entries {
-            // Skip reparse points/symlinks and online-only cloud placeholders.
+            // Links (reparse points) aren't followed, and a cloud file that isn't on the disk isn't downloaded to be hashed.
             if (entry.attrs & 0x0400) != 0 || (entry.attrs & ONLINE_ONLY_ATTRS) != 0 {
                 continue;
             }

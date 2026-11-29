@@ -652,6 +652,6 @@ mod tests {
         assert_eq!(fuzzy_score("a", "", false), None);
         assert_eq!(typo_distance("", "name"), Some(0));
         assert!(fuzzy_score("i̇", "İstanbul", true).is_some());
-        assert!(fuzzy_indices("🙂🙂", "a🙂🙂", true).is_some());
+        assert!(fuzzy_indices("\u{1F642}\u{1F642}", "a\u{1F642}\u{1F642}", true).is_some());
     }
 }

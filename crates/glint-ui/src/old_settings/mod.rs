@@ -531,7 +531,7 @@ mod tests {
         assert_eq!(decode_value(&latin1("caf\u{e9}")).as_deref(), Some("café"));
         assert_eq!(
             decode_value(&utf16("caf\u{e9} \u{645}\u{631}\u{62d}\u{628}\u{627} \u{1f600}")).as_deref(),
-            Some("café مرحبا 😀")
+            Some("café مرحبا \u{1F600}")
         );
         assert_eq!(decode_value(&[]), None);
         assert_eq!(decode_value(&[7, b'x']), None);

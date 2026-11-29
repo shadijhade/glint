@@ -164,7 +164,7 @@ fn finds_where_a_path_goes_into_an_archive() {
     assert_eq!(locate(&text(&dir.join("missing.zip").join("x"))), None);
     assert_eq!(locate(&text(&dir)), None);
     assert!(is_inside(&format!("{z}\\a.txt")) && !is_inside(&z) && is_read_only(&z));
-    assert_eq!(prefix("C:\\é😀\\b.zip\\c", 3), "C:\\é😀\\b.zip");
+    assert_eq!(prefix("C:\\é\u{1F600}\\b.zip\\c", 3), "C:\\é\u{1F600}\\b.zip");
     assert_eq!(prefix("\\\\server\\share\\x.7z\\y", 3), "\\\\server\\share\\x.7z");
 }
 
@@ -223,13 +223,13 @@ fn lists_a_zip_like_a_folder() {
         ("photos/2024/summer/beach10.jpg", &[1; 300]),
         ("photos/2024/summer/beach9.jpg", &[2; 200]),
         ("empty/", b""),
-        ("é😀/日本.txt", b"konnichiwa"),
+        ("é\u{1F600}/日本.txt", b"konnichiwa"),
         ("top.bin", &[3; 7]),
     ];
     write_zip(&zip, files, zip::CompressionMethod::Deflated);
     let z = text(&zip);
     let top = listing(&z);
-    assert_eq!(names(&top), ["docs", "empty", "photos", "é😀", "top.bin"]);
+    assert_eq!(names(&top), ["docs", "empty", "photos", "é\u{1F600}", "top.bin"]);
     assert_eq!(
         (top.path.as_str(), top.archive.as_str(), top.outer.as_str(), top.entries),
         (z.as_str(), z.as_str(), z.as_str(), 11)
@@ -240,7 +240,7 @@ fn lists_a_zip_like_a_folder() {
     let summer = listing(&format!("{z}\\PHOTOS\\2024\\summer"));
     assert_eq!(names(&summer), ["beach9.jpg", "beach10.jpg"]);
     assert!(summer.cached, "read once, then from memory");
-    assert_eq!(names(&listing(&format!("{z}\\é😀"))), ["日本.txt"]);
+    assert_eq!(names(&listing(&format!("{z}\\é\u{1F600}"))), ["日本.txt"]);
     assert!(list(&format!("{z}\\nothing"), Instant::now()).unwrap().is_err());
     assert!(
         list(&format!("{z}\\top.bin"), Instant::now()).unwrap().is_err(),
@@ -1600,7 +1600,11 @@ fn reads_what_7zip_made() {
     for name in ["real.7z", "real.zip"] {
         let archive = fixture(name, &dir);
         let top = listing(&archive);
-        assert_eq!(names(&top), ["docs", "photos", "emoji-😀.txt", "日本語.txt"], "{name}");
+        assert_eq!(
+            names(&top),
+            ["docs", "photos", "emoji-\u{1F600}.txt", "日本語.txt"],
+            "{name}"
+        );
         assert_eq!(top.items[1].2, 440, "{name}: a folder's total");
         let ete = format!("{archive}\\photos\\2024\\été");
         assert_eq!(names(&listing(&ete)), ["pic.txt"], "{name}");

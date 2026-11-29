@@ -386,12 +386,15 @@ mod tests {
         assert_eq!(clean_name("console").as_deref(), Some("console"));
         assert_eq!(clean_name("tab\there").as_deref(), Some("tab_here"));
         assert_eq!(clean_name(".hidden").as_deref(), Some(".hidden"));
-        assert_eq!(clean_name("é😀"), Some("é😀".into()));
+        assert_eq!(clean_name("é\u{1F600}"), Some("é\u{1F600}".into()));
         assert_eq!(clean_name(".."), None);
         assert_eq!(clean_name("."), None);
         assert_eq!(clean_name(""), None);
         assert_eq!(
-            clean_name("😀".repeat(200).as_str()).unwrap().encode_utf16().count(),
+            clean_name("\u{1F600}".repeat(200).as_str())
+                .unwrap()
+                .encode_utf16()
+                .count(),
             254
         );
     }

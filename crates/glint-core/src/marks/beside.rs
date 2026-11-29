@@ -65,7 +65,6 @@ fn same_name(a: &str, b: &str) -> bool {
 }
 
 /// The line for the item named `name` (names alike in `to_lowercase()` are one).
-#[allow(dead_code)]
 pub fn line<'a>(beside: &'a Beside, name: &str) -> Option<&'a Line> {
     beside.lines.iter().find(|l| same_name(&l.name, name))
 }

@@ -36,18 +36,15 @@
 //!
 //! # Wiring (for the preview pane)
 //!
-//! - **What it replaces:** the `Some(PreviewKind::Pdf)` arm of `choose.rs` (`Choice::later(.., "pdf pages")`): a
-//!   new `Body::Pdf` for a PDF on disk, and also for one in an archive (the view extracts the copy itself), where
-//!   the arm now says `Body::Icon`. The frame's body wrapper scrolls vertically; this view fills it (`size_full`)
-//!   and scrolls itself, as the notebook does.
-//! - **Make it:** `cx.new(|cx| PdfView::new(entry.clone(), window, cx))`. A PDF is a view per file: make a new one
-//!   when the selection moves (the pane already builds a body per entry).
-//! - **Quick Look:** `page(down, cx)` scrolls a page (0.85 of the box) and returns whether it moved; add `PdfView`
-//!   to `EntryView::page_body`'s list. Give it the keyboard with `window.focus(&view.focus_handle(cx), cx)` for the
-//!   zoom keys.
-//! - **Icons:** `ChevronUp`, `ChevronDown`, `ZoomIn`, `ZoomOut`, `MoveHorizontal`, `Copy`, `Search`, `X` are used;
-//!   add them to the list in kit.rs's icon test (the test here, `the_icons_the_toolbar_draws_are_embedded`, checks
-//!   them for now).
+//! - **Where it is chosen:** the `Some(PreviewKind::Pdf)` arm of `choose.rs` is `Body::Pdf`, for a PDF on disk and
+//!   for one in an archive (the view extracts the copy itself). The frame's body wrapper scrolls vertically; this
+//!   view fills it (`size_full`) and scrolls itself, as the notebook does.
+//! - **Where it is made:** `cx.new(|cx| PdfView::new(entry.clone(), window, cx))` in `frame.rs`. A PDF is a view
+//!   per file: the pane builds a body per entry.
+//! - **Quick Look:** `page(down, cx)` scrolls a page (0.85 of the box) and returns whether it moved
+//!   (`EntryView::page_body`). It takes the keyboard (`window.focus(&view.focus_handle(cx), cx)`) for the zoom keys.
+//! - **Icons:** `ChevronUp`, `ChevronDown`, `ZoomIn`, `ZoomOut`, `MoveHorizontal`, `Copy`, `Search`, `X`; the test
+//!   here, `the_icons_the_toolbar_draws_are_embedded`, checks that each is embedded.
 //!
 //! # Not ported
 //!

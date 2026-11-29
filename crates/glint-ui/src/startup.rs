@@ -1179,7 +1179,10 @@ struct JumpListShown {
 impl Global for JumpListShown {}
 
 /// Debounce task so rapid folder visits coalesce into a single Jump List COM sync.
-struct JumpListPending(#[allow(dead_code)] Option<Task<()>>);
+struct JumpListPending {
+    /// Held so the task lives; replacing it drops the one before.
+    _task: Option<Task<()>>,
+}
 
 impl Global for JumpListPending {}
 
@@ -1205,7 +1208,7 @@ fn schedule_jump_list(cx: &mut App) {
         cx.background_executor().timer(std::time::Duration::from_secs(5)).await;
         cx.update(update_jump_list_now);
     });
-    cx.set_global(JumpListPending(Some(task)));
+    cx.set_global(JumpListPending { _task: Some(task) });
 }
 
 fn update_jump_list_now(cx: &mut App) {

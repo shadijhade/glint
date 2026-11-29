@@ -157,7 +157,7 @@ pub fn build_timeline(root: &str, window_ms: i64, cancel: &AtomicBool) -> Result
         let sep = if dir.ends_with(['\\', '/']) { "" } else { "\\" };
         let mut folder_key: Option<String> = None;
         for item in list {
-            // Skip reparse points/symlinks.
+            // Links (reparse points) aren't followed.
             if (item.attrs & 0x0400) != 0 {
                 continue;
             }

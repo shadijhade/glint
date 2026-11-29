@@ -1564,7 +1564,7 @@ mod tests {
             "a b (2).txt",
             "é",
             "日本語.txt",
-            "😀 x",
+            "\u{1F600} x",
             "mixed é ascii",
         ];
         for sample in samples {

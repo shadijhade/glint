@@ -20,14 +20,13 @@
 //!
 //! # Where the previewer is placed
 //!
-//! - **Which `choose.rs` arm.** `Choice::later(Body::Shell(Fallback::Icon), "docx")` for
-//!   `readable && !archived && one_of(entry, &DOCX_EXTS) && entry.size <= DOCX_MAX` becomes a `Body::Docx`.
-//! - **Make it.** `cx.new(|cx| DocxView::new(path, window, cx))` in `frame.rs`'s `build`.
-//! - **When it can't lay the file out.** It emits [`DocxEvent::Failed`] and shows the file's icon with a note; the
-//!   TypeScript showed its `fallback` (Windows' previewer over the icon). `frame.rs` can subscribe and rebuild the
-//!   body as `Body::Shell(Fallback::Icon)` on the event.
+//! - **Which `choose.rs` arm.** `Body::Docx`, for
+//!   `readable && !archived && one_of(entry, &DOCX_EXTS) && entry.size <= DOCX_MAX`.
+//! - **Where it is made.** `cx.new(|cx| DocxView::new(path, window, cx))` in `frame.rs`'s `build`.
+//! - **When it can't lay the file out.** It emits [`DocxEvent::Failed`] and shows the file's icon with a note;
+//!   `frame.rs` hears the event and falls back to Windows' previewer over the icon, as the web app did.
 //! - **Selection moves.** A new `DocxView` per file, or [`DocxView::set_path`].
-//! - **Quick Look's Page Down / Page Up.** `page(down, cx)`; add `DocxView` to `page_of!`.
+//! - **Quick Look's Page Down / Page Up.** `page(down, cx)`, through `frame.rs`'s `page_of!`.
 //!
 //! # Not ported
 //!

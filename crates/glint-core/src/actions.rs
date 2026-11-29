@@ -326,7 +326,6 @@ where
 pub struct Said {
     pub stdout: String,
     /// Kept for the tools that answer on it.
-    #[allow(dead_code)]
     pub stderr: String,
 }
 

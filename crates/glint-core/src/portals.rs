@@ -580,7 +580,6 @@ pub(crate) fn portal_open_identity(source: &PortalSource, identity: &str) -> Res
 }
 
 #[cfg(test)]
-#[allow(dead_code)]
 fn read_identity_bytes(source: &PortalSource, identity: &str) -> Result<Vec<u8>, String> {
     use std::io::Read;
     let mut f = portal_open_identity(source, identity)?;

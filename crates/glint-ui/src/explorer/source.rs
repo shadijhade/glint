@@ -1080,7 +1080,7 @@ mod tests {
             entry("Sub Folder", true, 0, 0),
             entry("Report.PDF", false, 5_000, 0x20),
             entry(".gitignore", false, 12, 0x2),
-            entry("تقرير 😀.TXT", false, 7, 0),
+            entry("تقرير \u{1F600}.TXT", false, 7, 0),
             entry("no extension", false, 1, 0),
         ];
         let shaped = shape(folder("C:\\Work", entries));
@@ -1098,7 +1098,7 @@ mod tests {
                 ("C:\\Work\\Sub Folder", "sub folder", ""),
                 ("C:\\Work\\Report.PDF", "report.pdf", "pdf"),
                 ("C:\\Work\\.gitignore", ".gitignore", ""),
-                ("C:\\Work\\تقرير 😀.TXT", "تقرير 😀.txt", "txt"),
+                ("C:\\Work\\تقرير \u{1F600}.TXT", "تقرير \u{1F600}.txt", "txt"),
                 ("C:\\Work\\no extension", "no extension", ""),
             ]
         );

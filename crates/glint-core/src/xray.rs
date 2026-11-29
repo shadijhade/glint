@@ -212,7 +212,7 @@ pub(crate) fn list_streams(path: &str) -> Vec<NtfsStream> {
                 .position(|&c| c == 0)
                 .unwrap_or(stream_data.cStreamName.len());
             let name = String::from_utf16_lossy(&stream_data.cStreamName[..len]);
-            // Skip the default unnamed data stream "::$"
+            // The unnamed stream is the file's own contents, not an extra stream.
             if !name.eq_ignore_ascii_case("::$DATA") && !name.is_empty() {
                 let clean_name = clean_stream_name(&name).to_string();
                 let size = stream_data.StreamSize.max(0) as u64;

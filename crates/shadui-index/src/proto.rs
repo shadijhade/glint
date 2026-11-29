@@ -719,7 +719,7 @@ mod tests {
             },
             UsageNode {
                 parent: 1,
-                name: "Été😀.log".into(),
+                name: "Été\u{1F600}.log".into(),
                 dir: false,
                 size: 7,
                 modified: 5,

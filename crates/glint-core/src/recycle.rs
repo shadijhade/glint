@@ -199,8 +199,8 @@ mod tests {
         let noon = 133_617_168_000_000_000;
         let ms = 1_717_243_200_000;
         assert_eq!(
-            read_info(&info(2, 22, noon, r"C:\Users\me\Desktop\notes 😀.txt")),
-            Some((22, ms, r"C:\Users\me\Desktop\notes 😀.txt".into()))
+            read_info(&info(2, 22, noon, "C:\\Users\\me\\Desktop\\notes \u{1F600}.txt")),
+            Some((22, ms, "C:\\Users\\me\\Desktop\\notes \u{1F600}.txt".into()))
         );
         let v1 = info(1, 1 << 33, noon, r"D:\Old\folder");
         assert_eq!(v1.len(), 544);

@@ -1,9 +1,7 @@
-/* ==========================================================================
-   GLINT — global design system
+/* Glint's global design system.
    The family of rafd.tech (same faces, same discipline), in Glint's own light:
    the folder's golds and the sparkle's pinks on a deep plum night.
-   Section-specific layout lives in each component's scoped <style>.
-   ========================================================================== */
+   Section-specific layout lives in each component's scoped <style>. */
 
 :root {
   /* Night, from the deepest to the surface */

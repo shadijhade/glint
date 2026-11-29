@@ -1237,7 +1237,7 @@ impl FileGrid {
             .map(drops::paths)
             .unwrap_or_default();
 
-        // Check File Lego dwell on non-folder tiles first.
+        // File Lego first: a file's tile may take what is dragged, once the pointer has dwelt on it.
         let hovered_file = {
             let explorer = self.explorer.read(cx);
             explorer.pane_tab(self.pane).and_then(|tab| {

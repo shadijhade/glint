@@ -809,7 +809,7 @@ mod tests {
     #[test]
     fn string_escapes() {
         let v = parse_json(r#""a\n\u00e9\ud83d\ude00""#).expect("valid");
-        assert_eq!(v, JsonValue::String("a\né😀".into()));
-        assert_eq!(preview(&v, 80), "\"a\\né😀\"");
+        assert_eq!(v, JsonValue::String("a\né\u{1F600}".into()));
+        assert_eq!(preview(&v, 80), "\"a\\né\u{1F600}\"");
     }
 }

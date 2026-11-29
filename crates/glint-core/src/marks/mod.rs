@@ -193,8 +193,6 @@ fn work(items: Vec<(String, Change)>, w: &World) -> Vec<Outcome> {
 /// label Red and loses the tag. A change that is about the *label* (`Label`, `Paste`) starts from the marks as
 /// they are shown, so taking the label off a file whose "label" is a color tag takes that tag off and does not
 /// make it the label again; the others start from what the file has (taking a tag off takes that color tag off).
-// TODO: move the labels into `World`. carry.rs, export.rs, wake.rs and apply.rs each build one by hand and would
-// set the field too.
 fn work_with(items: Vec<(String, Change)>, w: &World, labels: &[Label]) -> Vec<Outcome> {
     let sidecars = Sidecars::default();
     let mut out: Vec<Outcome> = Vec::with_capacity(items.len());

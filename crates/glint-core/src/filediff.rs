@@ -743,9 +743,9 @@ mod tests {
     #[test]
     fn counts_difftastics_bytes_as_the_page_does() {
         assert_eq!(utf16_at("let été = 1;", 4), 4);
-        // "été" is 5 bytes and 3 UTF-16 units; "😀" 4 bytes and 2 units.
+        // "été" is 5 bytes and 3 UTF-16 units; U+1F600 is 4 bytes and 2 units.
         assert_eq!(utf16_at("let été = 1;", 9), 7);
-        assert_eq!(utf16_at("😀x", 4), 2);
+        assert_eq!(utf16_at("\u{1F600}x", 4), 2);
         assert_eq!(utf16_at("ab", 99), 2);
     }
 

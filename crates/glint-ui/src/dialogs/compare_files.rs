@@ -4562,9 +4562,9 @@ mod tests {
         assert_eq!(find_spans_in_line("aaaa", "aa"), [0..2, 2..4], "hits don't overlap");
         assert!(find_spans_in_line("abc", "").is_empty());
         assert!(find_spans_in_line("abc", "x").is_empty());
-        // Bytes, not UTF-16 units or characters: the é is two bytes, the 😀 four.
-        assert_eq!(find_spans_in_line("é😀x", "x"), [span(6, 7)]);
-        assert_eq!(find_spans_in_line("é😀x", "É"), [span(0, 2)]);
+        // Bytes, not UTF-16 units or characters: the é is two bytes, the U+1F600 four.
+        assert_eq!(find_spans_in_line("é\u{1F600}x", "x"), [span(6, 7)]);
+        assert_eq!(find_spans_in_line("é\u{1F600}x", "É"), [span(0, 2)]);
         // Arabic: the letters are two bytes each, the space one.
         assert_eq!(find_spans_in_line("تقرير الربع", "الربع"), [span(11, 21)]);
         // A capital that lowercases to two characters still maps back to its own bytes.
@@ -4598,8 +4598,8 @@ mod tests {
         assert_eq!(shaped.from_utf16(2), 4, "after it");
         assert_eq!(shaped.from_utf16(3), 5);
         assert_eq!(shaped.from_utf16(99), 5, "past the end is the end");
-        // UTF-16: 😀 is two units and four bytes; é one unit and two bytes.
-        let shaped = Shaped::new("é😀x");
+        // UTF-16: U+1F600 is two units and four bytes; é one unit and two bytes.
+        let shaped = Shaped::new("é\u{1F600}x");
         assert_eq!(shaped.from_utf16(1), 2);
         assert_eq!(shaped.from_utf16(3), 6);
         assert_eq!(shaped.from_byte(6), 6);

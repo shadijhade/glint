@@ -150,7 +150,7 @@ mod tests {
         assert!(js_min(1.0, f64::NAN).is_nan() && js_max(f64::NAN, 1.0).is_nan());
         assert_eq!(js_max(1.0, 2.0), 2.0);
         assert_eq!(js_round(9007199254740991.0), 9007199254740991.0);
-        assert_eq!(utf16_len("a😀"), 3);
+        assert_eq!(utf16_len("a\u{1F600}"), 3);
     }
 
     #[test]
