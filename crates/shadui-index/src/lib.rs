@@ -9,6 +9,7 @@
 
 pub mod growth;
 pub mod history;
+mod le;
 pub mod proto;
 pub mod query;
 pub mod record;

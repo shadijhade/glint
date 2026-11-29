@@ -8,6 +8,7 @@
 //! A file read since a change gets its size and date from the file itself (opened by its id), and its
 //! name and folder from the journal's latest record of it.
 
+use crate::le;
 use crate::tree::{Builder, FIRST_USER_RECORD, ROOT, RecordState, Tree, make_ref};
 use crate::win::{Handle, os_error, wide};
 use std::collections::{HashMap, VecDeque};
@@ -97,11 +98,11 @@ impl Ids {
         if bytes.get(..8) != Some(b"GLINTIDS") {
             return Err(bad());
         }
-        let count = u64::from_le_bytes(bytes.get(8..16).ok_or_else(bad)?.try_into().unwrap()) as usize;
-        if bytes.len() != 32 + count * 16 {
+        let count = le::u64_at(&bytes, 8).ok_or_else(bad)? as usize;
+        if count.checked_mul(16).and_then(|ids| ids.checked_add(32)) != Some(bytes.len()) {
             return Err(bad());
         }
-        let root = u128::from_le_bytes(bytes[16..32].try_into().unwrap());
+        let root = le::u128_at(&bytes, 16).ok_or_else(bad)?;
         let mut ids = Ids::with_root(root);
         for chunk in bytes[32..].as_chunks::<16>().0 {
             let id = u128::from_le_bytes(*chunk);
@@ -190,20 +191,25 @@ fn list(path: &str, parent: u128, out: &mut Vec<Found>, subfolders: &mut Vec<(St
         class = FileIdExtdDirectoryInfo;
         let raw = unsafe { std::slice::from_raw_parts(buf.as_ptr().cast::<u8>(), bytes) };
         let mut at = 0usize;
-        loop {
-            let entry = &raw[at..];
-            let next = u32::from_le_bytes(entry[0..4].try_into().unwrap()) as usize;
-            let name_len = u32::from_le_bytes(entry[60..64].try_into().unwrap()) as usize;
-            let units: Vec<u16> = entry[88..88 + name_len]
-                .as_chunks::<2>()
-                .0
-                .iter()
-                .map(|c| u16::from_le_bytes(*c))
-                .collect();
+        // An entry Windows cut short ends the buffer: what came before it is kept.
+        while let Some(entry) = raw.get(at..) {
+            let (Some(next), Some(modified), Some(size), Some(attrs), Some(name_len), Some(id)) = (
+                le::u32_at(entry, 0),
+                le::i64_at(entry, 24),
+                le::i64_at(entry, 40),
+                le::u32_at(entry, 56),
+                le::u32_at(entry, 60),
+                le::u128_at(entry, 72),
+            ) else {
+                break;
+            };
+            let next = next as usize;
+            let Some(name) = entry.get(88..88 + name_len as usize) else {
+                break;
+            };
+            let units: Vec<u16> = name.as_chunks::<2>().0.iter().map(|c| u16::from_le_bytes(*c)).collect();
             let name = String::from_utf16_lossy(&units);
             if name != "." && name != ".." {
-                let attrs = u32::from_le_bytes(entry[56..60].try_into().unwrap());
-                let id = u128::from_le_bytes(entry[72..88].try_into().unwrap());
                 let dir = attrs & FILE_ATTRIBUTE_DIRECTORY != 0;
                 if dir && attrs & FILE_ATTRIBUTE_REPARSE_POINT == 0 {
                     subfolders.push((format!("{}\\{name}", path.trim_end_matches('\\')), id));
@@ -212,12 +218,8 @@ fn list(path: &str, parent: u128, out: &mut Vec<Found>, subfolders: &mut Vec<(St
                     parent,
                     id,
                     attrs,
-                    size: if dir {
-                        0
-                    } else {
-                        i64::from_le_bytes(entry[40..48].try_into().unwrap()).max(0) as u64
-                    },
-                    modified: i64::from_le_bytes(entry[24..32].try_into().unwrap()),
+                    size: if dir { 0 } else { size.max(0) as u64 },
+                    modified,
                     name,
                 });
             }
@@ -271,7 +273,7 @@ pub fn scan(letter: char, progress: &(dyn Fn(u64, u64) -> bool + Sync)) -> io::R
             scope.spawn(move || {
                 loop {
                     let (path, id) = {
-                        let mut q = queue.lock().unwrap();
+                        let mut q = queue.lock().unwrap_or_else(|e| e.into_inner());
                         loop {
                             if q.stopped {
                                 return;
@@ -285,7 +287,7 @@ pub fn scan(letter: char, progress: &(dyn Fn(u64, u64) -> bool + Sync)) -> io::R
                                 wake.notify_all();
                                 return;
                             }
-                            q = wake.wait(q).unwrap();
+                            q = wake.wait(q).unwrap_or_else(|e| e.into_inner());
                         }
                     };
                     let (mut out, mut subfolders) = (Vec::new(), Vec::new());
@@ -293,7 +295,7 @@ pub fn scan(letter: char, progress: &(dyn Fn(u64, u64) -> bool + Sync)) -> io::R
                     let _ = list(&path, id, &mut out, &mut subfolders);
                     found.fetch_add(out.len() as u64, Ordering::Relaxed);
                     let _ = tx.send(out);
-                    let mut q = queue.lock().unwrap();
+                    let mut q = queue.lock().unwrap_or_else(|e| e.into_inner());
                     q.folders.extend(subfolders);
                     q.busy -= 1;
                     wake.notify_all();
@@ -305,7 +307,7 @@ pub fn scan(letter: char, progress: &(dyn Fn(u64, u64) -> bool + Sync)) -> io::R
             all.extend(batch);
             if !interrupted.load(Ordering::Relaxed) && !progress(found.load(Ordering::Relaxed), 0) {
                 interrupted.store(true, Ordering::Relaxed);
-                let mut q = queue.lock().unwrap();
+                let mut q = queue.lock().unwrap_or_else(|e| e.into_inner());
                 q.stopped = true;
                 wake.notify_all();
             }
@@ -336,14 +338,15 @@ pub fn scan(letter: char, progress: &(dyn Fn(u64, u64) -> bool + Sync)) -> io::R
 /// (USN_RECORD_V2: 64-bit references, made of the record numbers `ids` gives), noting each record's
 /// latest name and folder. Returns the page's new length.
 pub fn translate_page(page: &mut [u8], len: usize, ids: &mut Ids) -> usize {
+    let len = len.min(page.len());
     let (mut read, mut write) = (8usize, 8usize);
     while read + 76 <= len {
-        let rec_len = u32::from_le_bytes(page[read..read + 4].try_into().unwrap()) as usize;
+        let Some(rec_len) = le::u32_at(page, read) else { break };
+        let rec_len = rec_len as usize;
         if rec_len < 8 || read + rec_len > len {
             break;
         }
-        let major = u16::from_le_bytes(page[read + 4..read + 6].try_into().unwrap());
-        if major != 3 {
+        if le::u16_at(page, read + 4) != Some(3) {
             // Already the NTFS form (or one the index doesn't read): moved as it is.
             page.copy_within(read..read + rec_len, write);
             write += rec_len;
@@ -351,15 +354,21 @@ pub fn translate_page(page: &mut [u8], len: usize, ids: &mut Ids) -> usize {
             continue;
         }
         let r = page[read..read + rec_len].to_vec();
-        let u32_at = |at: usize| u32::from_le_bytes(r[at..at + 4].try_into().unwrap());
-        let file = u128::from_le_bytes(r[8..24].try_into().unwrap());
-        let parent = u128::from_le_bytes(r[24..40].try_into().unwrap());
-        let reason = u32_at(56);
-        let (name_len, name_off) = (
-            u16::from_le_bytes(r[72..74].try_into().unwrap()) as usize,
-            u16::from_le_bytes(r[74..76].try_into().unwrap()) as usize,
+        // A version 3 record is 76 bytes and then its name. One that says otherwise is left out, as one whose
+        // name lies outside it is.
+        let fields = (
+            le::u128_at(&r, 8),
+            le::u128_at(&r, 24),
+            le::u32_at(&r, 56),
+            le::u16_at(&r, 72),
+            le::u16_at(&r, 74),
         );
-        let Some(name_bytes) = r.get(name_off..name_off + name_len) else {
+        let (Some(file), Some(parent), Some(reason), Some(name_len), Some(name_off)) = fields else {
+            read += rec_len;
+            continue;
+        };
+        let (name_len, name_off) = (name_len as usize, name_off as usize);
+        let Some(name_bytes) = r.get(name_off..name_off + name_len).filter(|_| name_off >= 76) else {
             read += rec_len;
             continue;
         };
@@ -504,6 +513,50 @@ mod tests {
         r[74..76].copy_from_slice(&76u16.to_le_bytes());
         r[76..76 + units.len()].copy_from_slice(&units);
         r
+    }
+
+    #[test]
+    fn a_damaged_journal_record_is_left_out_and_the_rest_of_the_page_is_read() {
+        let root = 0xAAAA_0000_0000_0000_0000_0000_0000_0001u128;
+        let file = 0x9999_0000_0000_0000_0000_0000_0000_0002u128;
+        let mut page = 777i64.to_le_bytes().to_vec();
+        // A version 3 record shorter than its own fixed part...
+        let mut short = vec![0u8; 16];
+        short[0..4].copy_from_slice(&16u32.to_le_bytes());
+        short[4..6].copy_from_slice(&3u16.to_le_bytes());
+        page.extend(short);
+        // ...one whose name is said to start inside that part...
+        let mut inside = v3(10, file, root, crate::usn::REASON_FILE_CREATE, "a.txt");
+        inside[74..76].copy_from_slice(&0u16.to_le_bytes());
+        page.extend(inside);
+        // ...and one whose name runs past its end.
+        let mut past = v3(11, file, root, crate::usn::REASON_FILE_CREATE, "b.txt");
+        past[72..74].copy_from_slice(&4000u16.to_le_bytes());
+        page.extend(past);
+        page.extend(v3(12, file, root, crate::usn::REASON_FILE_CREATE, "kept.txt"));
+        let (len, mut again) = (page.len(), page.clone());
+
+        let new_len = translate_page(&mut page, len, &mut Ids::with_root(root));
+        let (_, records) = crate::usn::parse_page(&page[..new_len]).unwrap();
+        let names: Vec<&str> = records.iter().map(|r| r.name.as_str()).collect();
+        assert_eq!(names, ["kept.txt"]);
+        // A length past the page's own end reads no further than the page.
+        assert_eq!(
+            translate_page(&mut again, len + 4096, &mut Ids::with_root(root)),
+            new_len
+        );
+    }
+
+    #[test]
+    fn a_file_of_ids_whose_count_cannot_be_right_is_refused() {
+        let path = std::env::temp_dir().join(format!("glint-ids-test-{}.bin", std::process::id()));
+        let mut bytes = b"GLINTIDS".to_vec();
+        bytes.extend(u64::MAX.to_le_bytes());
+        bytes.extend([0u8; 16]);
+        fs::write(&path, &bytes).unwrap();
+        let loaded = Ids::load(&path);
+        let _ = fs::remove_file(&path);
+        assert_eq!(loaded.err().map(|e| e.kind()), Some(io::ErrorKind::InvalidData));
     }
 
     #[test]

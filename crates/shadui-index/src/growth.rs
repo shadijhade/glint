@@ -245,9 +245,9 @@ fn merge(earlier: Vec<Note>, later: Vec<Note>) -> Vec<Note> {
     let (mut a, mut b) = (earlier.into_iter().peekable(), later.into_iter().peekable());
     loop {
         match (a.peek(), b.peek()) {
-            (Some(x), Some(y)) if (x.rec, x.epoch) <= (y.rec, y.epoch) => out.push(a.next().unwrap()),
-            (Some(_), Some(_)) | (None, Some(_)) => out.push(b.next().unwrap()),
-            (Some(_), None) => out.push(a.next().unwrap()),
+            (Some(x), Some(y)) if (x.rec, x.epoch) <= (y.rec, y.epoch) => out.extend(a.next()),
+            (Some(_), Some(_)) | (None, Some(_)) => out.extend(b.next()),
+            (Some(_), None) => out.extend(a.next()),
             (None, None) => return out,
         }
     }

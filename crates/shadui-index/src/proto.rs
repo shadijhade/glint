@@ -4,6 +4,7 @@
 //! frame).
 
 pub use crate::history::Kind;
+use crate::le;
 use serde::{Deserialize, Serialize};
 use std::io::{self, Read, Write};
 
@@ -399,9 +400,9 @@ pub fn decode_hits(mut bytes: &[u8]) -> Result<Vec<Hit>, String> {
         hits.push(Hit {
             dir: bytes[0] & 1 != 0,
             by: bytes[0] & (HIT_BY_COMMENT | HIT_BY_TAG),
-            attrs: u32::from_le_bytes(bytes[1..5].try_into().unwrap()),
-            size: u64::from_le_bytes(bytes[5..13].try_into().unwrap()),
-            modified: i64::from_le_bytes(bytes[13..21].try_into().unwrap()),
+            attrs: le::u32_at(bytes, 1).ok_or_else(bad)?,
+            size: le::u64_at(bytes, 5).ok_or_else(bad)?,
+            modified: le::i64_at(bytes, 13).ok_or_else(bad)?,
             path: String::from_utf8(path.to_vec()).map_err(|_| "search result path isn't UTF-8".to_string())?,
         });
         bytes = &bytes[23 + len..];
@@ -434,11 +435,11 @@ pub fn decode_usage(mut bytes: &[u8]) -> Result<Vec<UsageNode>, String> {
         let len = u16::from_le_bytes([bytes[25], bytes[26]]) as usize;
         let name = bytes.get(27..27 + len).ok_or_else(|| bad("truncated"))?;
         let node = UsageNode {
-            parent: u32::from_le_bytes(bytes[0..4].try_into().unwrap()),
+            parent: le::u32_at(bytes, 0).ok_or_else(|| bad("truncated"))?,
             dir: bytes[4] & 1 != 0,
-            attrs: u32::from_le_bytes(bytes[5..9].try_into().unwrap()),
-            size: u64::from_le_bytes(bytes[9..17].try_into().unwrap()),
-            modified: i64::from_le_bytes(bytes[17..25].try_into().unwrap()),
+            attrs: le::u32_at(bytes, 5).ok_or_else(|| bad("truncated"))?,
+            size: le::u64_at(bytes, 9).ok_or_else(|| bad("truncated"))?,
+            modified: le::i64_at(bytes, 17).ok_or_else(|| bad("truncated"))?,
             name: String::from_utf8(name.to_vec()).map_err(|_| bad("name isn't UTF-8"))?,
         };
         let placed = match nodes.get(node.parent as usize) {

@@ -2,6 +2,7 @@
 //! of them touched. The index doesn't replay what the records say happened: it rereads each touched
 //! record as it is now, which gives the same result however often or late a change is seen.
 
+use crate::le::{u16_at, u32_at, u64_at};
 use crate::tree::{FIRST_USER_RECORD, ROOT, split_ref};
 
 pub const REASON_FILE_CREATE: u32 = 0x0000_0100;
@@ -27,18 +28,6 @@ pub struct UsnRecord {
     /// FILE_ATTRIBUTE_* bits then (FILE_ATTRIBUTE_DIRECTORY tells folders).
     pub attrs: u32,
     pub name: String,
-}
-
-fn u16_at(b: &[u8], at: usize) -> Option<u16> {
-    Some(u16::from_le_bytes(b.get(at..at + 2)?.try_into().ok()?))
-}
-
-fn u32_at(b: &[u8], at: usize) -> Option<u32> {
-    Some(u32::from_le_bytes(b.get(at..at + 4)?.try_into().ok()?))
-}
-
-fn u64_at(b: &[u8], at: usize) -> Option<u64> {
-    Some(u64::from_le_bytes(b.get(at..at + 8)?.try_into().ok()?))
 }
 
 /// One USN_RECORD_V2, or a V3 (128-bit file IDs, of which NTFS uses the low 64 bits).

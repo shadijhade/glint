@@ -8,6 +8,7 @@
 //! AppData, caches and tool folders. Past the first 50 of a burst of deletes in one folder, the rest
 //! are counted, so a build or a cleanup doesn't push a month of history out.
 
+use crate::le;
 use crate::proto::unix_ms;
 use crate::snapshot::Checksum;
 use crate::tree::{NONE, ROOT, Tree, make_ref, split_ref};
@@ -451,8 +452,9 @@ impl History {
                     e.path.to_lowercase() == *lower
                 };
                 if same {
-                    let gone = self.events.remove(at).unwrap();
-                    self.bytes -= gone.bytes();
+                    if let Some(gone) = self.events.remove(at) {
+                        self.bytes -= gone.bytes();
+                    }
                     return;
                 }
             }
@@ -580,7 +582,7 @@ impl History {
         let mut kept = Vec::new();
         let mut items = 0;
         while self.events.back().is_some_and(|e| now - e.time <= FOLD_MS) {
-            let e = self.events.pop_back().unwrap();
+            let Some(e) = self.events.pop_back() else { break };
             // A burst's count is of what was in its folder: the one deleted, or one inside it.
             let at = if e.burst {
                 format!("{}\\", e.path.to_lowercase())
@@ -615,7 +617,7 @@ impl History {
             || self.bytes > MAX_BYTES
             || self.events.front().is_some_and(|e| newest - e.time > KEEP_MS)
         {
-            let gone = self.events.pop_front().unwrap();
+            let Some(gone) = self.events.pop_front() else { break };
             self.bytes -= gone.bytes();
         }
     }
@@ -733,25 +735,25 @@ fn decode(bytes: &[u8]) -> Result<History, String> {
         at += len;
         Ok(part)
     };
-    let u32_of = |b: &[u8]| u32::from_le_bytes(b.try_into().unwrap());
-    let u64_of = |b: &[u8]| u64::from_le_bytes(b.try_into().unwrap());
+    let u32_of = |b: &[u8]| le::u32_at(b, 0).ok_or_else(bad);
+    let u64_of = |b: &[u8]| le::u64_at(b, 0).ok_or_else(bad);
     let mut history = History {
-        journal: u64_of(take(8)?),
-        next_usn: u64_of(take(8)?) as i64,
+        journal: u64_of(take(8)?)?,
+        next_usn: u64_of(take(8)?)? as i64,
         ..Default::default()
     };
-    let count = u64_of(take(8)?);
+    let count = u64_of(take(8)?)?;
     if count > MAX_EVENTS as u64 {
         return Err(bad());
     }
     for _ in 0..count {
-        let time = u64_of(take(8)?) as i64;
+        let time = u64_of(take(8)?)? as i64;
         let flags = take(4)?.to_vec();
-        let items = u32_of(take(4)?);
-        let file = u64_of(take(8)?);
+        let items = u32_of(take(4)?)?;
+        let file = u64_of(take(8)?)?;
         let mut texts = Vec::with_capacity(3);
         for _ in 0..3 {
-            let len = u32_of(take(4)?);
+            let len = u32_of(take(4)?)?;
             texts.push(if len == u32::MAX {
                 None
             } else {

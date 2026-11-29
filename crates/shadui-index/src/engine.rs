@@ -3,6 +3,7 @@
 
 use crate::growth::Growth;
 use crate::history::{self, History, Paths};
+use crate::le;
 use crate::proto::{
     self, FRAME_GROWTH, FRAME_HITS, FRAME_USAGE, GrowthSummary, HistoryAnswer, HistoryEvent, HistoryRequest, Message,
     NEW, NO_PARENT, SearchRequest, Sizes, Status, UsageNode, UsageRequest, UsageSummary, VolumeStatus, WRITTEN,
@@ -92,47 +93,51 @@ fn poke_bit(letter: char) -> u32 {
 
 impl StopShared {
     pub fn set(&self) {
-        self.state.lock().unwrap().stopped = true;
+        self.state.lock().unwrap_or_else(|e| e.into_inner()).stopped = true;
         self.wake.notify_all();
     }
 
     pub fn is_set(&self) -> bool {
-        self.state.lock().unwrap().stopped
+        self.state.lock().unwrap_or_else(|e| e.into_inner()).stopped
     }
 
     /// Sleeps up to `time`; true if it was stopped meanwhile.
     pub fn sleep(&self, time: Duration) -> bool {
-        let state = self.state.lock().unwrap();
+        let state = self.state.lock().unwrap_or_else(|e| e.into_inner());
         self.wake
             .wait_timeout_while(state, time, |s| !s.stopped)
-            .unwrap()
+            .unwrap_or_else(|e| e.into_inner())
             .0
             .stopped
     }
 
     pub fn wait(&self) {
-        let state = self.state.lock().unwrap();
-        drop(self.wake.wait_while(state, |s| !s.stopped).unwrap());
+        let state = self.state.lock().unwrap_or_else(|e| e.into_inner());
+        drop(
+            self.wake
+                .wait_while(state, |s| !s.stopped)
+                .unwrap_or_else(|e| e.into_inner()),
+        );
     }
 
     /// Sets `bit` and wakes whoever waits for it. A poke made before the wait begins is kept for it.
     fn poke(&self, bit: u32) {
-        self.state.lock().unwrap().pokes |= bit;
+        self.state.lock().unwrap_or_else(|e| e.into_inner()).pokes |= bit;
         self.wake.notify_all();
     }
 
     fn clear_poke(&self, bit: u32) {
-        self.state.lock().unwrap().pokes &= !bit;
+        self.state.lock().unwrap_or_else(|e| e.into_inner()).pokes &= !bit;
     }
 
     /// Sleeps until stopped, until `bit` is poked (which it takes), or until `time` has passed. Another
     /// drive's poke doesn't end it: the wait is only for its own bit.
     fn wait_poke(&self, bit: u32, time: Duration) -> Woken {
-        let state = self.state.lock().unwrap();
+        let state = self.state.lock().unwrap_or_else(|e| e.into_inner());
         let mut state = self
             .wake
             .wait_timeout_while(state, time, |s| !s.stopped && s.pokes & bit == 0)
-            .unwrap()
+            .unwrap_or_else(|e| e.into_inner())
             .0;
         if state.stopped {
             Woken::Stopped
@@ -240,9 +245,9 @@ impl Watch {
             .spawn(move || {
                 loop {
                     let (start, id) = {
-                        let mut state = shared.state.lock().unwrap();
+                        let mut state = shared.state.lock().unwrap_or_else(|e| e.into_inner());
                         while state.arm.is_none() && !state.quit {
-                            state = shared.cv.wait(state).unwrap();
+                            state = shared.cv.wait(state).unwrap_or_else(|e| e.into_inner());
                         }
                         match state.arm.take() {
                             Some(arm) if !state.quit => arm,
@@ -250,7 +255,7 @@ impl Watch {
                         }
                     };
                     let result = shared.source.wait(start, id);
-                    let mut state = shared.state.lock().unwrap();
+                    let mut state = shared.state.lock().unwrap_or_else(|e| e.into_inner());
                     if state.quit {
                         break;
                     }
@@ -258,7 +263,7 @@ impl Watch {
                     drop(state);
                     poke.poke(bit);
                 }
-                shared.state.lock().unwrap().exited = true;
+                shared.state.lock().unwrap_or_else(|e| e.into_inner()).exited = true;
                 shared.cv.notify_all();
             })
             .ok()?;
@@ -274,7 +279,7 @@ impl Watch {
     /// Waits for the journal to have something past `cursor`, for the stop, or for `time` to pass.
     fn wait(&mut self, cursor: i64, journal: u64, time: Duration) -> Idle {
         if !self.armed {
-            self.inner.state.lock().unwrap().arm = Some((cursor, journal));
+            self.inner.state.lock().unwrap_or_else(|e| e.into_inner()).arm = Some((cursor, journal));
             self.inner.cv.notify_all();
             self.armed = true;
         }
@@ -283,7 +288,7 @@ impl Watch {
             Woken::TimedOut => Idle::TimedOut,
             Woken::Poked => {
                 self.armed = false;
-                if self.inner.state.lock().unwrap().failed {
+                if self.inner.state.lock().unwrap_or_else(|e| e.into_inner()).failed {
                     Idle::Failed
                 } else {
                     Idle::Changed
@@ -403,7 +408,7 @@ impl Log {
         if self.echo {
             eprint!("{line}");
         }
-        if let Some(file) = self.file.lock().unwrap().as_mut() {
+        if let Some(file) = self.file.lock().unwrap_or_else(|e| e.into_inner()).as_mut() {
             let _ = file.write_all(line.as_bytes());
         }
     }
@@ -451,13 +456,13 @@ impl Slot {
 
     /// The tree's counts, worked out again once they're [`COUNTED_FOR`] old.
     fn counts(&self) -> crate::tree::TreeStats {
-        let mut counted = self.counted.lock().unwrap();
+        let mut counted = self.counted.lock().unwrap_or_else(|e| e.into_inner());
         if let Some((at, stats)) = *counted
             && at.elapsed() < COUNTED_FOR
         {
             return stats;
         }
-        let stats = self.tree.read().unwrap().stats();
+        let stats = self.tree.read().unwrap_or_else(|e| e.into_inner()).stats();
         *counted = Some((Instant::now(), stats));
         stats
     }
@@ -520,7 +525,7 @@ impl Engine {
                 watcher.discover();
             }
         });
-        engine.workers.lock().unwrap().push(handle);
+        engine.workers.lock().unwrap_or_else(|e| e.into_inner()).push(handle);
         // The marks a record doesn't show are read through the file system, on a thread no search waits for. It
         // is not one of `workers`, so `stop` doesn't wait for it either: another program can keep an open of its
         // own file waiting for as long as it likes (an oplock), and the service must still stop.
@@ -540,7 +545,7 @@ impl Engine {
     /// One round of reading the far records (`far::drain`) of every ready drive: how many it took. No lock of the
     /// engine's is held while a drive is drained. Run by a thread of its own: see [`FAR_READS`].
     fn far_round(&self) -> usize {
-        let slots = self.slots.read().unwrap().clone();
+        let slots = self.slots.read().unwrap_or_else(|e| e.into_inner()).clone();
         slots
             .iter()
             .filter(|s| s.ready.load(Ordering::SeqCst) && !s.saving.load(Ordering::Acquire))
@@ -586,7 +591,7 @@ impl Engine {
     /// Stops every worker; each saves its snapshot if anything changed since the last one.
     pub fn stop(&self) {
         self.stop.set();
-        let workers = std::mem::take(&mut *self.workers.lock().unwrap());
+        let workers = std::mem::take(&mut *self.workers.lock().unwrap_or_else(|e| e.into_inner()));
         for worker in workers {
             let _ = worker.join();
         }
@@ -595,7 +600,7 @@ impl Engine {
 
     fn discover(self: &Arc<Self>) {
         let drives = volume::fixed_indexed_drives();
-        let mut slots = self.slots.write().unwrap();
+        let mut slots = self.slots.write().unwrap_or_else(|e| e.into_inner());
         for letter in drives {
             if self.stop.is_set()
                 || self.only.as_ref().is_some_and(|only| !only.contains(&letter))
@@ -609,13 +614,18 @@ impl Engine {
                 ..Default::default()
             };
             let slot = Arc::new(Slot::new(letter, Tree::default(), false, status));
-            slots.push(slot.clone());
-            let engine = self.clone();
-            let handle = thread::Builder::new()
+            let (engine, its_slot) = (self.clone(), slot.clone());
+            let worker = thread::Builder::new()
                 .name(format!("index {letter}:"))
-                .spawn(move || engine.worker(&slot))
-                .expect("index worker");
-            self.workers.lock().unwrap().push(handle);
+                .spawn(move || engine.worker(&its_slot));
+            match worker {
+                Ok(handle) => {
+                    slots.push(slot);
+                    self.workers.lock().unwrap_or_else(|e| e.into_inner()).push(handle);
+                }
+                // Windows wouldn't start a thread: the drive has no slot, so the next look for drives tries again.
+                Err(e) => self.log.line(&format!("can't start the index of {letter}: {e}")),
+            }
         }
     }
 
@@ -643,9 +653,9 @@ impl Engine {
                         RETRY_AFTER.as_secs()
                     ));
                     slot.ready.store(false, Ordering::SeqCst);
-                    *slot.tree.write().unwrap() = Tree::default();
+                    *slot.tree.write().unwrap_or_else(|e| e.into_inner()) = Tree::default();
                     {
-                        let mut status = slot.status.lock().unwrap();
+                        let mut status = slot.status.lock().unwrap_or_else(|e| e.into_inner());
                         status.state = "error".into();
                         status.error = Some(why);
                     }
@@ -687,7 +697,7 @@ impl Engine {
         let history_path = path.with_extension("hist");
         if !slot.history_loaded.swap(true, Ordering::SeqCst) {
             match history::load(&history_path) {
-                Ok(saved) => *slot.history.lock().unwrap() = saved,
+                Ok(saved) => *slot.history.lock().unwrap_or_else(|e| e.into_inner()) = saved,
                 Err(e) if history_path.exists() => self.log.line(&format!("{}: history unusable ({e})", slot.letter)),
                 Err(_) => {}
             }
@@ -696,24 +706,27 @@ impl Engine {
         // What grew carries over a new read of the disk (as far as it can): from the index read last,
         // or the snapshot the journal no longer reaches.
         let (saved, mut growth) = if rescan {
-            (None, std::mem::take(&mut slot.tree.write().unwrap().growth))
+            (
+                None,
+                std::mem::take(&mut slot.tree.write().unwrap_or_else(|e| e.into_inner()).growth),
+            )
         } else {
             self.load(slot.letter, &path, &volume, &journal)
         };
         let (mut cursor, since, source) = match saved {
             Some((tree, meta)) => {
-                *slot.tree.write().unwrap() = tree;
+                *slot.tree.write().unwrap_or_else(|e| e.into_inner()) = tree;
                 (meta.next_usn, None, "snapshot")
             }
             None => {
-                *slot.status.lock().unwrap() = VolumeStatus {
+                *slot.status.lock().unwrap_or_else(|e| e.into_inner()) = VolumeStatus {
                     volume: format!("{}:", slot.letter),
                     state: "scanning".into(),
                     ..Default::default()
                 };
                 let since = (now_ms() - SCAN_REPLAY.as_millis() as i64) * 10_000 + 116_444_736_000_000_000;
                 let progress = |done: u64, total: u64| {
-                    let mut status = slot.status.lock().unwrap();
+                    let mut status = slot.status.lock().unwrap_or_else(|e| e.into_inner());
                     (status.progress, status.progress_total) = (done, total);
                     !self.stop.is_set()
                 };
@@ -730,7 +743,7 @@ impl Engine {
                     growth.restart(now_ms(), tree.rec(ROOT).map_or(0, |r| r.size()));
                 }
                 tree.growth = std::mem::take(&mut growth);
-                *slot.tree.write().unwrap() = tree;
+                *slot.tree.write().unwrap_or_else(|e| e.into_inner()) = tree;
                 // The whole journal is replayed, but only recent changes are reread.
                 (journal.first_usn, Some(since), "scan")
             }
@@ -767,7 +780,7 @@ impl Engine {
         }
         let build_ms = ms(started);
         {
-            let mut status = slot.status.lock().unwrap();
+            let mut status = slot.status.lock().unwrap_or_else(|e| e.into_inner());
             status.state = "ready".into();
             status.source = source.into();
             status.build_ms = build_ms;
@@ -776,7 +789,7 @@ impl Engine {
         }
         slot.serial32.store(volume.serial as u32, Ordering::SeqCst);
         slot.ready.store(true, Ordering::SeqCst);
-        let stats = slot.tree.read().unwrap().stats();
+        let stats = slot.tree.read().unwrap_or_else(|e| e.into_inner()).stats();
         self.log.line(&format!(
             "{}: ready from {source} in {build_ms:.0} ms: {} files, {} folders, {} MB in memory",
             slot.letter,
@@ -836,7 +849,7 @@ impl Engine {
                 let busy = self.active_requests.load(Ordering::Acquire) > 0;
                 if !busy || counted_at.elapsed() > RECOUNT_EVERY + MAX_RECOUNT_DEFER {
                     let needs_compact = {
-                        let mut tree = slot.tree.write().unwrap();
+                        let mut tree = slot.tree.write().unwrap_or_else(|e| e.into_inner());
                         tree.recompute_totals();
                         tree.needs_compact()
                     };
@@ -845,7 +858,7 @@ impl Engine {
                             let _ = self.stop.sleep(Duration::from_millis(50));
                         }
                         if !self.stop.is_set() {
-                            slot.tree.write().unwrap().maybe_compact();
+                            slot.tree.write().unwrap_or_else(|e| e.into_inner()).maybe_compact();
                         }
                     }
                     recount_needed = false;
@@ -937,7 +950,7 @@ impl Engine {
     /// Takes the day's mark for what grew, unless one was taken today already. True if it did.
     fn mark_day(&self, slot: &Slot) -> bool {
         let now = now_ms();
-        let mut tree = slot.tree.write().unwrap();
+        let mut tree = slot.tree.write().unwrap_or_else(|e| e.into_inner());
         if tree.growth.last().is_some_and(|m| local_day(m.at) == local_day(now)) {
             return false;
         }
@@ -963,7 +976,7 @@ impl Engine {
         // Serialize marks and snapshot bytes under the tree's read lock, then flush/rename off-lock so journal
         // writes and searches queued behind them don't wait on disk I/O.
         let (marks_bytes, written) = {
-            let tree = slot.tree.read().unwrap();
+            let tree = slot.tree.read().unwrap_or_else(|e| e.into_inner());
             let marks = encode_marks(&tree.marks, &tree.far);
             let written = snapshot::write(path, &tree, &meta);
             (marks, written)
@@ -982,7 +995,7 @@ impl Engine {
                 .line(&format!("{}: couldn't save the snapshot: {e}", slot.letter)),
         }
         let hist_bytes = {
-            let history = slot.history.lock().unwrap();
+            let history = slot.history.lock().unwrap_or_else(|e| e.into_inner());
             history::encode(&history)
         };
         if let Err(e) = history::write_encoded(&path.with_extension("hist"), &hist_bytes) {
@@ -996,7 +1009,7 @@ impl Engine {
     /// The journal's records from where it left off (its last 256 MB at most) are read twice: first
     /// for how the folders stood before them, then for what happened.
     fn catch_up_history(&self, volume: &Volume, slot: &Slot, journal: &Journal, to: i64, page: &mut [u8]) {
-        let mut history = slot.history.lock().unwrap();
+        let mut history = slot.history.lock().unwrap_or_else(|e| e.into_inner());
         let kept = if history.journal == journal.id {
             history.next_usn
         } else {
@@ -1008,7 +1021,7 @@ impl Engine {
         let oldest = to - (256 << 20);
         if from < to {
             let started = Instant::now();
-            let tree = slot.tree.read().unwrap();
+            let tree = slot.tree.read().unwrap_or_else(|e| e.into_inner());
             let mut paths = Paths::new(&tree, slot.letter);
             let mut read = 0;
             for learning in [true, false] {
@@ -1070,11 +1083,11 @@ impl Engine {
         // What was renamed, moved or deleted is told before the index takes the changes in, while it
         // still names folders as they were.
         {
-            let mut history = slot.history.lock().unwrap();
+            let mut history = slot.history.lock().unwrap_or_else(|e| e.into_inner());
             if history.journal == journal {
                 let fresh = records.partition_point(|r| r.usn < history.next_usn);
                 if fresh < records.len() {
-                    let tree = slot.tree.read().unwrap();
+                    let tree = slot.tree.read().unwrap_or_else(|e| e.into_inner());
                     let mut paths = Paths::new(&tree, slot.letter);
                     paths.learn(&records[fresh..]);
                     history.feed(&records[fresh..], &mut paths);
@@ -1091,14 +1104,14 @@ impl Engine {
                 .collect(),
         );
         if !states.is_empty() {
-            let mut tree = slot.tree.write().unwrap();
+            let mut tree = slot.tree.write().unwrap_or_else(|e| e.into_inner());
             for (number, state) in &states {
                 match state {
                     Some(state) => tree.set_record(*number, state),
                     None => tree.remove_record(*number),
                 }
             }
-            slot.status.lock().unwrap().updated = now_ms();
+            slot.status.lock().unwrap_or_else(|e| e.into_inner()).updated = now_ms();
         }
         *cursor = next;
         Ok(records.len())
@@ -1107,7 +1120,7 @@ impl Engine {
     fn ready_slot(&self, letter: char) -> Option<Arc<Slot>> {
         self.slots
             .read()
-            .unwrap()
+            .unwrap_or_else(|e| e.into_inner())
             .iter()
             .find(|s| s.letter == letter && s.ready.load(Ordering::SeqCst))
             .cloned()
@@ -1119,12 +1132,12 @@ impl Engine {
         merged(
             self.ready_slots()
                 .iter()
-                .flat_map(|s| s.tree.read().unwrap().tag_counts()),
+                .flat_map(|s| s.tree.read().unwrap_or_else(|e| e.into_inner()).tag_counts()),
         )
     }
 
     fn ready_slots(&self) -> Vec<Arc<Slot>> {
-        let slots = self.slots.read().unwrap();
+        let slots = self.slots.read().unwrap_or_else(|e| e.into_inner());
         slots
             .iter()
             .filter(|s| s.ready.load(Ordering::SeqCst))
@@ -1137,7 +1150,10 @@ impl Engine {
     pub fn marks(&self) -> crate::proto::MarkCounts {
         let _req = self.begin_request();
         let slots = self.ready_slots();
-        let trees: Vec<_> = slots.iter().map(|s| s.tree.read().unwrap()).collect();
+        let trees: Vec<_> = slots
+            .iter()
+            .map(|s| s.tree.read().unwrap_or_else(|e| e.into_inner()))
+            .collect();
         crate::proto::MarkCounts {
             labels: merged(trees.iter().flat_map(|t| t.label_counts())),
             tags: merged(trees.iter().flat_map(|t| t.tag_counts())),
@@ -1150,7 +1166,7 @@ impl Engine {
         let _req = self.begin_request();
         let (letter, rest) = split_drive(path).ok_or("Not a folder on a local drive")?;
         let slot = self.ready_slot(letter).ok_or("This drive isn't indexed")?;
-        let guard = slot.tree.read().unwrap();
+        let guard = slot.tree.read().unwrap_or_else(|e| e.into_inner());
         let tree: &Tree = &guard;
         let dir = tree.resolve(rest).ok_or("This folder isn't in the index")?;
         tree.rec(dir).filter(|r| r.dir()).ok_or("Not a folder")?;
@@ -1185,11 +1201,11 @@ impl Engine {
     }
 
     pub fn status(&self) -> Status {
-        let slots = self.slots.read().unwrap().clone();
+        let slots = self.slots.read().unwrap_or_else(|e| e.into_inner()).clone();
         let volumes = slots
             .iter()
             .map(|slot| {
-                let mut status = slot.status.lock().unwrap().clone();
+                let mut status = slot.status.lock().unwrap_or_else(|e| e.into_inner()).clone();
                 if slot.ready.load(Ordering::SeqCst) {
                     let stats = slot.counts();
                     (status.files, status.folders, status.memory) = (stats.files, stats.folders, stats.memory);
@@ -1241,7 +1257,7 @@ impl Engine {
         for root in &request.roots {
             let target = split_drive(root).and_then(|(letter, rest)| {
                 let slot = self.ready_slot(letter)?;
-                let scope = slot.tree.read().unwrap().resolve(rest)?;
+                let scope = slot.tree.read().unwrap_or_else(|e| e.into_inner()).resolve(rest)?;
                 Some((slot, scope))
             });
             match target {
@@ -1293,7 +1309,7 @@ impl Engine {
                     check()?;
                     // Results are encoded under the lock (ids are only valid until the next change), then sent.
                     let (mut frames, found) = {
-                        let tree = slot.tree.read().unwrap();
+                        let tree = slot.tree.read().unwrap_or_else(|e| e.into_inner());
                         let search = Search {
                             matcher,
                             filters,
@@ -1323,7 +1339,7 @@ impl Engine {
                 for (slot, scope) in &targets {
                     check()?;
                     let (mut frames, found) = {
-                        let tree = slot.tree.read().unwrap();
+                        let tree = slot.tree.read().unwrap_or_else(|e| e.into_inner());
                         let search = Search {
                             matcher,
                             filters,
@@ -1359,7 +1375,7 @@ impl Engine {
         if count == 0 && request.fuzzy && !filters.marks.is_empty() {
             let (mut labels, mut tags) = (Vec::new(), Vec::new());
             for (slot, _) in &targets {
-                let tree = slot.tree.read().unwrap();
+                let tree = slot.tree.read().unwrap_or_else(|e| e.into_inner());
                 labels.extend(tree.label_counts().into_iter().map(|(n, _)| n));
                 tags.extend(tree.tag_counts().into_iter().map(|(n, _)| n));
             }
@@ -1406,7 +1422,7 @@ impl Engine {
         let started = Instant::now();
         let (letter, rest) = split_drive(path).ok_or("Not a folder on a local drive")?;
         let slot = self.ready_slot(letter).ok_or("This drive isn't indexed")?;
-        let tree = slot.tree.read().unwrap();
+        let tree = slot.tree.read().unwrap_or_else(|e| e.into_inner());
         let dir = tree.resolve(rest).ok_or("This folder isn't in the index")?;
         let total = tree.rec(dir).filter(|r| r.dir()).ok_or("Not a folder")?.size();
         let (files, folders) = if count { tree.count_below(dir) } else { (0, 0) };
@@ -1429,7 +1445,7 @@ impl Engine {
             let (letter, rest) = split_drive(path).ok_or("Not a folder on a local drive")?;
             let slot = self.ready_slot(letter).ok_or("This drive isn't indexed")?;
             // Encoded under the lock: names are only valid until the next change.
-            let tree = slot.tree.read().unwrap();
+            let tree = slot.tree.read().unwrap_or_else(|e| e.into_inner());
             let dir = tree.resolve(rest).ok_or("This folder isn't in the index")?;
             let ids = tree.list(dir);
             let drive = format!("{letter}:\\");
@@ -1485,7 +1501,7 @@ impl Engine {
         let (letter, rest) = split_drive(&request.path).ok_or("Not a folder on a local drive")?;
         let slot = self.ready_slot(letter).ok_or("This drive isn't indexed")?;
         // Encoded under the lock: names are only valid until the next change.
-        let tree = slot.tree.read().unwrap();
+        let tree = slot.tree.read().unwrap_or_else(|e| e.into_inner());
         let dir = tree.resolve(rest).ok_or("This folder isn't in the index")?;
         let depth = request.depth.clamp(1, MAX_USAGE_DEPTH);
         let (items, limited) = tree.usage(dir, depth, (request.max_items as usize).min(MAX_USAGE_ITEMS));
@@ -1552,16 +1568,16 @@ impl Engine {
         let _req = self.begin_request();
         let started = Instant::now();
         let max = (request.max as usize).clamp(1, MAX_HISTORY);
-        let slots = self.slots.read().unwrap().clone();
+        let slots = self.slots.read().unwrap_or_else(|e| e.into_inner()).clone();
         let (mut events, mut limited, mut oldest) = (Vec::new(), false, 0);
         for slot in slots {
-            let history = slot.history.lock().unwrap();
+            let history = slot.history.lock().unwrap_or_else(|e| e.into_inner());
             let (found, more) = history.find(&request.query, request.since, max);
             limited |= more;
             if let Some(first) = history.oldest() {
                 oldest = if oldest == 0 { first } else { oldest.min(first) };
             }
-            let tree = slot.tree.read().unwrap();
+            let tree = slot.tree.read().unwrap_or_else(|e| e.into_inner());
             let ready = slot.ready.load(Ordering::SeqCst);
             let mut dirs = HashMap::new();
             for e in found {
@@ -1599,7 +1615,7 @@ impl Engine {
     /// Resolves `(volume_serial, frn)` across all ready indexed volumes.
     pub fn resolve_id(&self, volume_serial: u32, frn: u64) -> Option<String> {
         let _req = self.begin_request();
-        let slots = self.slots.read().unwrap().clone();
+        let slots = self.slots.read().unwrap_or_else(|e| e.into_inner()).clone();
         for slot in slots {
             if !slot.ready.load(Ordering::SeqCst) {
                 continue;
@@ -1607,7 +1623,7 @@ impl Engine {
             if slot.serial32.load(Ordering::SeqCst) != volume_serial {
                 continue;
             }
-            let tree = slot.tree.read().unwrap();
+            let tree = slot.tree.read().unwrap_or_else(|e| e.into_inner());
             if let Some(rel) = tree.path_of_frn(frn) {
                 return Some(format!("{}:\\{}", slot.letter, rel));
             }
@@ -1655,7 +1671,7 @@ fn send_ranked(
         check()?;
         let drive = format!("{}:\\", slot.letter);
         let (mut frames, sent, total) = {
-            let tree = slot.tree.read().unwrap();
+            let tree = slot.tree.read().unwrap_or_else(|e| e.into_inner());
             let search = Search {
                 matcher,
                 filters,
@@ -1683,7 +1699,7 @@ fn send_ranked(
     for (slot, scope) in targets {
         check()?;
         // Ranked and encoded under the lock: ids are only valid until the next change.
-        let tree = slot.tree.read().unwrap();
+        let tree = slot.tree.read().unwrap_or_else(|e| e.into_inner());
         let search = Search {
             matcher,
             filters,
@@ -1991,9 +2007,8 @@ fn load_tags(path: &Path) -> HashMap<u32, Box<str>> {
         return tags;
     }
     let mut at = 16;
-    while at + 8 <= bytes.len() {
-        let n = u32::from_le_bytes(bytes[at..at + 4].try_into().unwrap());
-        let len = u32::from_le_bytes(bytes[at + 4..at + 8].try_into().unwrap()) as usize;
+    while let (Some(n), Some(len)) = (le::u32_at(&bytes, at), le::u32_at(&bytes, at + 4)) {
+        let len = len as usize;
         let Some(text) = bytes.get(at + 8..at + 8 + len) else {
             break;
         };

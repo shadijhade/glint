@@ -3,6 +3,7 @@
 //! the MFT can lag a few seconds behind), and the USN change journal. A ReFS volume (a Dev Drive) has
 //! no MFT: refs.rs reads it its own way, behind the same calls.
 
+use crate::le;
 use crate::record::{self, Geometry, Parsed, Run};
 use crate::refs;
 use crate::tree::{Builder, RecordState, Tree, split_ref};
@@ -37,36 +38,37 @@ const ERROR_JOURNAL_ENTRY_DELETED: i32 = 1181;
 /// Heap memory aligned for unbuffered reads.
 pub struct AlignedBuf {
     ptr: *mut u8,
-    len: usize,
+    layout: Layout,
 }
 
 unsafe impl Send for AlignedBuf {}
 
 impl AlignedBuf {
     pub fn new(len: usize) -> Self {
-        let len = len.max(4096);
-        let ptr = unsafe { alloc_zeroed(Layout::from_size_align(len, 4096).expect("buffer layout")) };
-        assert!(!ptr.is_null(), "out of memory for a {len}-byte read buffer");
-        AlignedBuf { ptr, len }
+        // 4096 is a power of two, and a read buffer is megabytes: far below the sizes a layout refuses.
+        let layout = Layout::from_size_align(len.max(4096), 4096).expect("a read buffer's size fits a layout");
+        let ptr = unsafe { alloc_zeroed(layout) };
+        assert!(!ptr.is_null(), "out of memory for a {}-byte read buffer", layout.size());
+        AlignedBuf { ptr, layout }
     }
 }
 
 impl Deref for AlignedBuf {
     type Target = [u8];
     fn deref(&self) -> &[u8] {
-        unsafe { std::slice::from_raw_parts(self.ptr, self.len) }
+        unsafe { std::slice::from_raw_parts(self.ptr, self.layout.size()) }
     }
 }
 
 impl DerefMut for AlignedBuf {
     fn deref_mut(&mut self) -> &mut [u8] {
-        unsafe { std::slice::from_raw_parts_mut(self.ptr, self.len) }
+        unsafe { std::slice::from_raw_parts_mut(self.ptr, self.layout.size()) }
     }
 }
 
 impl Drop for AlignedBuf {
     fn drop(&mut self) {
-        unsafe { dealloc(self.ptr, Layout::from_size_align(self.len, 4096).unwrap()) }
+        unsafe { dealloc(self.ptr, self.layout) }
     }
 }
 
@@ -192,7 +194,7 @@ impl Volume {
     /// A ReFS volume's record numbers, saved next to its snapshot.
     pub fn save_ids(&self, path: &Path) -> io::Result<()> {
         match &self.refs {
-            Some(ids) => ids.lock().unwrap().save(path),
+            Some(ids) => ids.lock().unwrap_or_else(|e| e.into_inner()).save(path),
             None => Ok(()),
         }
     }
@@ -202,7 +204,7 @@ impl Volume {
     pub fn load_ids(&self, path: &Path) -> bool {
         match (&self.refs, refs::Ids::load(path)) {
             (Some(ids), Ok(loaded)) => {
-                *ids.lock().unwrap() = loaded;
+                *ids.lock().unwrap_or_else(|e| e.into_inner()) = loaded;
                 true
             }
             (Some(_), Err(_)) => false,
@@ -382,7 +384,7 @@ impl Volume {
     pub fn scan(&self, progress: &(dyn Fn(u64, u64) -> bool + Sync)) -> io::Result<Tree> {
         if let Some(ids) = &self.refs {
             let (tree, found) = refs::scan(self.letter, progress)?;
-            *ids.lock().unwrap() = found;
+            *ids.lock().unwrap_or_else(|e| e.into_inner()) = found;
             return Ok(tree);
         }
         let (layout, size) = self.mft_layout()?;
@@ -465,8 +467,10 @@ impl Volume {
         let mut out = vec![0u8; 16 + self.geometry.record_size as usize];
         let len = ioctl(&self.handle, FSCTL_GET_NTFS_FILE_RECORD, as_bytes(&input), &mut out)?;
         // For a record not in use, NTFS answers with the closest one before it that is.
-        let returned = u64::from_le_bytes(out[0..8].try_into().unwrap()) & 0xFFFF_FFFF_FFFF;
-        let size = u32::from_le_bytes(out[8..12].try_into().unwrap()) as usize;
+        let (Some(returned), Some(size)) = (le::u64_at(&out, 0), le::u32_at(&out, 8)) else {
+            return Ok(None);
+        };
+        let (returned, size) = (returned & 0xFFFF_FFFF_FFFF, size as usize);
         if returned != number || len < 12 {
             return Ok(None);
         }
@@ -476,7 +480,12 @@ impl Volume {
     /// What record `number` holds now: None for a deleted file (or one the index doesn't keep).
     pub fn record_state(&self, number: u32) -> io::Result<Option<RecordState>> {
         if let Some(ids) = &self.refs {
-            return refs::record_state(&self.handle, self.letter, &mut ids.lock().unwrap(), number);
+            return refs::record_state(
+                &self.handle,
+                self.letter,
+                &mut ids.lock().unwrap_or_else(|e| e.into_inner()),
+                number,
+            );
         }
         let Some(mut bytes) = self.file_record(number as u64)? else {
             return Ok(None);
@@ -637,7 +646,7 @@ impl Volume {
             })?;
         // ReFS writes 128-bit ids (USN_RECORD_V3): the index reads them as its own record numbers.
         Ok(match &self.refs {
-            Some(ids) => refs::translate_page(buf, len, &mut ids.lock().unwrap()),
+            Some(ids) => refs::translate_page(buf, len, &mut ids.lock().unwrap_or_else(|e| e.into_inner())),
             None => len,
         })
     }

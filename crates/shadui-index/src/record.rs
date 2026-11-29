@@ -6,6 +6,8 @@
 //! Microsoft's FILE_RECORD_SEGMENT_HEADER / ATTRIBUTE_RECORD_HEADER. Every offset is bounds-checked:
 //! a malformed record is skipped, never trusted.
 
+use crate::le::{u16_at, u32_at, u64_at};
+
 pub const ATTR_STANDARD_INFORMATION: u32 = 0x10;
 pub const ATTR_ATTRIBUTE_LIST: u32 = 0x20;
 pub const ATTR_FILE_NAME: u32 = 0x30;
@@ -28,18 +30,6 @@ const INTERNAL_ATTRIBUTES: u32 = 0x0004_0000 | 0x1000_0000 | 0x2000_0000;
 
 /// Update sequence arrays protect every 512 bytes of a record, whatever the sector size.
 const FIXUP_STRIDE: usize = 512;
-
-fn u16_at(b: &[u8], at: usize) -> Option<u16> {
-    Some(u16::from_le_bytes(b.get(at..at + 2)?.try_into().ok()?))
-}
-
-fn u32_at(b: &[u8], at: usize) -> Option<u32> {
-    Some(u32::from_le_bytes(b.get(at..at + 4)?.try_into().ok()?))
-}
-
-fn u64_at(b: &[u8], at: usize) -> Option<u64> {
-    Some(u64::from_le_bytes(b.get(at..at + 8)?.try_into().ok()?))
-}
 
 /// A volume's layout, from its boot sector.
 #[derive(Debug, Clone, Copy, PartialEq)]

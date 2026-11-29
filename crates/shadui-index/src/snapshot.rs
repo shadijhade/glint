@@ -7,6 +7,7 @@
 //! each) and notes (16 bytes each), and a checksum of everything before it.
 
 use crate::growth::{Growth, Mark, Note};
+use crate::le;
 use crate::tree::{IdMap, LINK_FOLDED, LINK_USED, Link, NONE, Rec, Tree};
 use std::fs;
 use std::io::{self, Write};
@@ -49,9 +50,8 @@ impl Checksum {
             let take = (8 - self.pending.len()).min(bytes.len());
             self.pending.extend_from_slice(&bytes[..take]);
             bytes = &bytes[take..];
-            if self.pending.len() == 8 {
-                let word = u64::from_le_bytes(self.pending[..].try_into().unwrap());
-                self.mix(word);
+            if let Some(&word) = self.pending.first_chunk::<8>() {
+                self.mix(u64::from_le_bytes(word));
                 self.pending.clear();
             }
         }
@@ -230,16 +230,20 @@ impl<R: io::Read> Input<R> {
     }
 }
 
+// A field of the header, or of an item, whose bytes the caller has in full (`HEADER` of them, or one item of
+// `chunks_exact`): a field past their end would be a mistake in this file's own layouts, not in a snapshot.
+const WITHIN: &str = "the field lies inside its fixed-size header or item";
+
 fn u16_in(bytes: &[u8], at: usize) -> u16 {
-    u16::from_le_bytes(bytes[at..at + 2].try_into().unwrap())
+    le::u16_at(bytes, at).expect(WITHIN)
 }
 
 fn u32_in(bytes: &[u8], at: usize) -> u32 {
-    u32::from_le_bytes(bytes[at..at + 4].try_into().unwrap())
+    le::u32_at(bytes, at).expect(WITHIN)
 }
 
 fn u64_in(bytes: &[u8], at: usize) -> u64 {
-    u64::from_le_bytes(bytes[at..at + 8].try_into().unwrap())
+    le::u64_at(bytes, at).expect(WITHIN)
 }
 
 /// A snapshot of `len` bytes from `from`.

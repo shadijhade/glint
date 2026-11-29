@@ -593,7 +593,7 @@ fn bench(args: &[String]) -> i32 {
             "e",
         ];
         for query in queries {
-            let matcher = NameMatcher::new(query).unwrap();
+            let matcher = NameMatcher::new(query).expect("the bench's own queries are well formed");
             let search = Search {
                 matcher: &matcher,
                 filters: &Default::default(),

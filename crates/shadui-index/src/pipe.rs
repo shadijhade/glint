@@ -298,7 +298,7 @@ impl WorkerPool {
     }
 
     fn dispatch(self: &Arc<Self>, pipe: Handle) {
-        let mut state = self.state.lock().unwrap();
+        let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
         if state.closed {
             self.active.fetch_sub(1, Ordering::SeqCst);
             return;
@@ -321,7 +321,7 @@ impl WorkerPool {
                 .spawn(move || pool.worker_loop())
                 .is_err()
             {
-                let mut state = self.state.lock().unwrap();
+                let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
                 state.total_workers = state.total_workers.saturating_sub(1);
                 self.cv.notify_all();
             }
@@ -333,7 +333,7 @@ impl WorkerPool {
         let io_event = match manual_event() {
             Ok(ev) => ev,
             Err(_) => {
-                let mut state = self.state.lock().unwrap();
+                let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
                 state.total_workers = state.total_workers.saturating_sub(1);
                 self.cv.notify_all();
                 return;
@@ -341,7 +341,7 @@ impl WorkerPool {
         };
         loop {
             let pipe = {
-                let mut state = self.state.lock().unwrap();
+                let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
                 let mut waited = false;
                 loop {
                     if let Some(pipe) = state.queue.pop_front() {
@@ -351,7 +351,10 @@ impl WorkerPool {
                         break None;
                     }
                     state.idle_workers += 1;
-                    let (next, timeout) = self.cv.wait_timeout(state, WORKER_IDLE_EXIT).unwrap();
+                    let (next, timeout) = self
+                        .cv
+                        .wait_timeout(state, WORKER_IDLE_EXIT)
+                        .unwrap_or_else(|e| e.into_inner());
                     state = next;
                     state.idle_workers -= 1;
                     waited = timeout.timed_out();
@@ -371,13 +374,13 @@ impl WorkerPool {
             );
             self.active.fetch_sub(1, Ordering::SeqCst);
         }
-        let mut state = self.state.lock().unwrap();
+        let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
         state.total_workers = state.total_workers.saturating_sub(1);
         self.cv.notify_all();
     }
 
     fn shutdown(&self) {
-        let mut state = self.state.lock().unwrap();
+        let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
         state.closed = true;
         // Drain queued connections that have not started yet.
         let dropped = state.queue.len();
@@ -386,7 +389,11 @@ impl WorkerPool {
             self.active.fetch_sub(dropped, Ordering::SeqCst);
         }
         self.cv.notify_all();
-        drop(self.cv.wait_while(state, |s| s.total_workers > 0).unwrap());
+        drop(
+            self.cv
+                .wait_while(state, |s| s.total_workers > 0)
+                .unwrap_or_else(|e| e.into_inner()),
+        );
     }
 }
 

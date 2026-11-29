@@ -208,7 +208,7 @@ unsafe extern "system" fn control(
     match code {
         SERVICE_CONTROL_STOP | SERVICE_CONTROL_SHUTDOWN => {
             if let Some(control) = CONTROL.get() {
-                let control = control.lock().unwrap();
+                let control = control.lock().unwrap_or_else(|e| e.into_inner());
                 // Saving snapshots takes a moment on big drives.
                 report(control.status, SERVICE_STOP_PENDING, 0, 30_000);
                 control.stop.set();
