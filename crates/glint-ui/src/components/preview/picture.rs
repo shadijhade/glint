@@ -94,7 +94,7 @@ fn checker_tile(checks: Hsla) -> Arc<RenderImage> {
             }
         }
         let image = Arc::new(RenderImage::new(vec![image::Frame::new(
-            image::RgbaImage::from_raw(TILE, TILE, buf).expect("256x256 checker buffer"),
+            image::RgbaImage::from_raw(TILE, TILE, buf).expect("the buffer holds TILE x TILE RGBA pixels"),
         )]));
         if let Some((_, old)) = slot.replace((on, image.clone())) {
             RETIRED.with(|retired| retired.borrow_mut().push(old));
