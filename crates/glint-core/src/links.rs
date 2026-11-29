@@ -229,7 +229,8 @@ fn remove_link(path: &Path) -> io::Result<()> {
     }
 }
 
-#[cfg(all(test, windows))]
+#[cfg(test)]
+#[cfg(windows)]
 mod tests {
     use super::*;
 

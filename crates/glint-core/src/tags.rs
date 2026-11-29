@@ -145,7 +145,8 @@ pub async fn tags_all() -> Result<Vec<(String, u64)>, String> {
     }
 }
 
-#[cfg(all(test, windows))]
+#[cfg(test)]
+#[cfg(windows)]
 mod tests {
     use super::*;
 

@@ -42,7 +42,8 @@ pub fn has_streams(_path: &str) -> bool {
     false
 }
 
-#[cfg(all(test, windows))]
+#[cfg(test)]
+#[cfg(windows)]
 mod tests {
     use super::*;
 

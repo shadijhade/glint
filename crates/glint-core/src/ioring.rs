@@ -270,7 +270,8 @@ impl EncodeWideNull for std::ffi::OsStr {
     }
 }
 
-#[cfg(all(test, windows))]
+#[cfg(test)]
+#[cfg(windows)]
 mod tests {
     use super::*;
 

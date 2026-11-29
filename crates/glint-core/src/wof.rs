@@ -707,7 +707,8 @@ fn is_ntfs(_: &str) -> bool {
     false
 }
 
-#[cfg(all(test, windows))]
+#[cfg(test)]
+#[cfg(windows)]
 mod tests {
     use super::*;
     use std::os::windows::fs::MetadataExt;

@@ -273,7 +273,8 @@ fn walk(bytes: &[u8]) -> [bool; 3] {
     found
 }
 
-#[cfg(all(test, windows))]
+#[cfg(test)]
+#[cfg(windows)]
 mod tests {
     use super::*;
     use crate::marks::caps;
