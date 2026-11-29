@@ -3,16 +3,13 @@ name: CI
 # Runs on every push to master and on every pull request.
 #
 #   fmt      cargo fmt --check
-#   check    clippy with warnings denied, and the tests of glint-model, glint-core and shadui-index
-#   imports  a release build, then the check that it imports only what Windows 10 1809 has
-#   deny     cargo-deny (advisories, licenses, sources) and the third-party notices
-#   msrv     cargo check with the Rust version in Cargo.toml's rust-version
+#   check     clippy with warnings denied, and the tests of glint-model, glint-core and shadui-index
+#   ui-tests  the tests of glint-ui
+#   imports   a release build, then the check that it imports only what Windows 10 1809 has
+#   deny      cargo-deny (advisories, licenses, sources) and the third-party notices
+#   msrv      cargo check with the Rust version in Cargo.toml's rust-version
 #
-# glint-ui's tests open GPUI windows and have only been run on a developer PC. The ui-tests job runs them when the
-# workflow is started by hand with ui_tests set, so they can be tried on a hosted runner without failing pushes.
-#
-# msrv is skipped while Cargo.toml has no rust-version. To try a version before writing it there, start the
-# workflow by hand with the msrv input.
+# To try another Rust version before writing it into Cargo.toml, start the workflow by hand with the msrv input.
 
 on:
   push:
@@ -21,19 +18,17 @@ on:
   workflow_dispatch:
     inputs:
       msrv:
-        description: "Rust version to try for rust-version (for example 1.95)"
+        description: "Rust version to try instead of Cargo.toml's rust-version (for example 1.96)"
         type: string
         required: false
-      ui_tests:
-        description: "Also run glint-ui's tests"
-        type: boolean
-        default: false
 
 permissions:
   contents: read
 
+# A newer push cancels the run of an older one. Runs started by hand are in their own group, so a push does not
+# cancel them.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -88,8 +83,7 @@ jobs:
         run: cargo test -p glint-model -p glint-core -p shadui-index --locked --no-fail-fast
 
   ui-tests:
-    name: glint-ui tests (manual)
-    if: github.event_name == 'workflow_dispatch' && inputs.ui_tests
+    name: glint-ui tests
     runs-on: windows-latest
     timeout-minutes: 90
     steps:
@@ -226,7 +220,7 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
   msrv:
-    name: rust-version ${{ needs.msrv-version.outputs.version }}
+    name: msrv
     needs: msrv-version
     if: needs.msrv-version.outputs.version != ''
     runs-on: windows-latest

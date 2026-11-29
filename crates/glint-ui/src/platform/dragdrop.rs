@@ -783,7 +783,10 @@ mod tests {
         while let Ok(event) = events.try_recv() {
             heard.push(event);
         }
-        let same = |a: &str, b: &str| a.eq_ignore_ascii_case(b);
+        // Compared as files, not as text: %TEMP% can be an 8.3 path (C:\Users\RUNNER~1 on GitHub's runners), and the
+        // shell's data object returns the long form.
+        let same =
+            |a: &str, b: &str| matches!((std::fs::canonicalize(a), std::fs::canonicalize(b)), (Ok(a), Ok(b)) if a == b);
         let [
             DropEvent::Enter {
                 paths: entered,

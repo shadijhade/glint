@@ -135,7 +135,7 @@ jobs:
           echo "VERSION=$version" >> $env:GITHUB_ENV
           echo "INSTALLER_NAME=Glint_${version}_x64-setup.exe" >> $env:GITHUB_ENV
           cargo clippy --workspace --all-targets --locked -- -D warnings
-          # The crates that need no window; glint-ui's tests open GPUI windows and run on the maintainer's PC.
+          # glint-ui's tests run in ci.yml on every push; a release run tests the other three crates again.
           # --no-fail-fast: one run says everything a runner does differently, not the first thing.
           cargo test -p glint-model -p glint-core -p shadui-index --locked --no-fail-fast
 
