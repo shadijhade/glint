@@ -321,7 +321,10 @@ mod tests {
         perms.set_readonly(true);
         std::fs::set_permissions(&b, perms.clone()).unwrap();
         let answer = move_in(&dir.to_string_lossy());
-        #[allow(clippy::permissions_set_readonly_false)] // a test's own file, so it can be removed
+        #[expect(
+            clippy::permissions_set_readonly_false,
+            reason = "a test's own file, so it can be removed; on Windows only the read-only attribute goes"
+        )]
         perms.set_readonly(false);
         std::fs::set_permissions(&b, perms).unwrap();
         assert_eq!(answer, Ok(1));

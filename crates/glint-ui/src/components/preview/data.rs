@@ -1873,7 +1873,10 @@ mod tests {
 
     /// A source answering queries with `values`, remembering the filters it was asked for and how often it was
     /// stopped.
-    #[allow(clippy::type_complexity)] // a test helper returning the fake and its two logs
+    #[expect(
+        clippy::type_complexity,
+        reason = "a test helper returning the fake and its two logs"
+    )]
     fn fake(
         answer: Result<Vec<JsonValue>, String>,
         table: Result<TablePreview, String>,

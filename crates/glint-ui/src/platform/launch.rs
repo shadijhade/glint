@@ -736,6 +736,7 @@ fn listen(
         guard.stop
     };
     if stopped_early {
+        // SAFETY: the window was made on this thread just above, and is destroyed once, here.
         let _ = unsafe { DestroyWindow(window) };
         lock(&SINKS).retain(|(handle, _)| *handle != raw);
         return;
@@ -752,6 +753,11 @@ fn listen(
     lock(&SINKS).retain(|(handle, _)| *handle != raw);
 }
 
+/// The listener window's procedure: a later launch hands over what it was started with in a `WM_COPYDATA`, and closing
+/// the window ends its thread's message loop.
+///
+/// # Safety
+/// For Windows to call, as the window procedure of the listener's window.
 unsafe extern "system" fn listener_proc(
     window: windows::Win32::Foundation::HWND,
     message: u32,

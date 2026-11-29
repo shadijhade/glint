@@ -20,6 +20,10 @@ unexpected_cfgs = { level = "warn", check-cfg = ['cfg(fuzzing)'] }
 # with `expect`.
 [workspace.lints.clippy]
 unwrap_used = "deny"
+# Every `unsafe` block says why it is sound, and every `unsafe fn` what its caller owes it (clippy.toml has the
+# private ones looked at too).
+undocumented_unsafe_blocks = "deny"
+missing_safety_doc = "deny"
 
 [workspace.dependencies]
 serde = { version = "1.0", features = ["derive"] }

@@ -558,7 +558,10 @@ fn work(shared: &Shared, makes: bool) {
 /// `modified` and `bytes` are the file's, from its listing, so a file
 /// that changed isn't answered from memory. Waits in `lane` (the tab asking) as request `seq`, until
 /// it's answered or dropped ("cancelled").
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "a thumbnail request's fields, one argument each, as the window sends them"
+)]
 pub async fn thumbnail(
     state: State<'_, Thumbs>,
     path: String,
@@ -576,7 +579,10 @@ pub async fn thumbnail(
 /// request, is made on a few threads only, becomes a real request when the same thumbnail is asked for
 /// with [`thumbnail`], and goes with [`cancel_prefetches`]. A file in an archive or on a remote, which
 /// would cost a copy or a download, is left for when it is really shown (the answer is "none yet").
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "a thumbnail request's fields, one argument each, as the window sends them"
+)]
 pub async fn thumbnail_ahead(
     state: State<'_, Thumbs>,
     path: String,
@@ -590,7 +596,10 @@ pub async fn thumbnail_ahead(
     request(state, path, size, modified, bytes, cached_only, lane, seq, true).await
 }
 
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "a thumbnail request's fields, one argument each, as the window sends them"
+)]
 async fn request(
     state: State<'_, Thumbs>,
     path: String,
@@ -800,6 +809,8 @@ pub(crate) mod win {
     /// object here is made, used and let go on its own thread, COM pumps messages itself during calls
     /// out (to the isolated process), and without OLE1 DDE there's no window for broadcasts to reach.
     pub fn init_thread(makes: bool) {
+        // SAFETY: neither call takes a pointer of ours: the thread joins an apartment of its own, and its own
+        // pseudo-handle sets its priority.
         unsafe {
             let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
             if makes {
@@ -860,6 +871,8 @@ pub(crate) mod win {
     /// it (an isolated process, usually, which makes about 50 a second however many ask), and cached.
     /// Never an icon: the UI has its own for those.
     pub fn from_shell(path: &str, size: u32, cached_only: bool) -> windows::core::Result<Pixels> {
+        // SAFETY: COM is initialized on the threads that call this (`init_thread`). The path is a NUL-terminated
+        // `HSTRING` that lives until the item is made; the bitmap `GetImage` returns is ours: read, then deleted once.
         unsafe {
             let factory: IShellItemImageFactory = SHCreateItemFromParsingName(&HSTRING::from(path), None::<&IBindCtx>)?;
             let flags = if cached_only {
@@ -882,6 +895,9 @@ pub(crate) mod win {
         thread_local! {
             static CACHE: std::cell::OnceCell<Option<IThumbnailCache>> = const { std::cell::OnceCell::new() };
         }
+        // SAFETY: COM is initialized on the threads that call this (`init_thread`), and the cache is each thread's own.
+        // `shared` is a local the call writes; the bitmap it shares stays its own, and it is alive while `read` reads
+        // it.
         unsafe {
             let Some(cache) = CACHE.with(|c| {
                 c.get_or_init(|| CoCreateInstance(&LocalThumbnailCache, None, CLSCTX_INPROC_SERVER).ok())
@@ -966,6 +982,8 @@ pub(crate) mod win {
         std::thread::scope(|scope| {
             scope
                 .spawn(|| -> windows::core::Result<Pixels> {
+                    // SAFETY: the call takes no pointer of ours: it puts this thread, made for this work, in the
+                    // multithreaded apartment the WinRT calls below need.
                     unsafe {
                         let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
                     }
@@ -1018,6 +1036,8 @@ pub(crate) mod win {
     fn handler(assoc: &str) -> Option<String> {
         let mut buf = [0u16; 64];
         let mut len = buf.len() as u32;
+        // SAFETY: both names are NUL-terminated `HSTRING`s that live until the call returns; `buf` is 64 units long and
+        // `len` says so.
         let hr = unsafe {
             AssocQueryStringW(
                 ASSOCF_NONE,
@@ -1039,6 +1059,8 @@ pub(crate) mod win {
         ));
         let mut buf = [0u16; 260];
         let mut bytes = (buf.len() * 2) as u32;
+        // SAFETY: the key and the value's name are NUL-terminated `HSTRING`s that live until the call returns; `buf` is
+        // 260 units long and `bytes` gives that in bytes.
         let found = unsafe {
             RegGetValueW(
                 HKEY_CURRENT_USER,
@@ -1062,6 +1084,9 @@ pub(crate) mod win {
     }
 
     /// The bitmap's pixels as straight-alpha BGRA (`opaque` when it's known to have no alpha).
+    ///
+    /// # Safety
+    /// `bitmap` must be a bitmap that stays valid for the call.
     unsafe fn read(bitmap: HBITMAP, opaque: bool) -> Option<Pixels> {
         // SAFETY: `bitmap` is a live bitmap of the caller's; `bgra` is sized from the bitmap's own width and height,
         // which is what `header` asks GetDIBits for.
@@ -1095,6 +1120,7 @@ pub(crate) mod win {
             impl Drop for MemDc {
                 fn drop(&mut self) {
                     if !self.0.is_invalid() {
+                        // SAFETY: the DC is the one made for this read, not invalid (checked), and deleted once, here.
                         unsafe {
                             let _ = DeleteDC(self.0);
                         }

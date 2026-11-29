@@ -1167,7 +1167,10 @@ impl MenuView {
     }
 
     /// A submenu's row: its name and an arrow toward where its flyout opens.
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "what one part of a menu is drawn from: its place, what it holds and the states it shows"
+    )]
     fn render_menu_row(
         &self,
         lv: usize,
@@ -1249,7 +1252,10 @@ impl MenuView {
 
     /// A strip of icon buttons, or with `dots` the row of the labels' dots: the same stops for the keyboard and the
     /// same presses, drawn as dots in each label's own color.
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "what one part of a menu is drawn from: its place, what it holds and the states it shows"
+    )]
     fn render_strip(
         &self,
         lv: usize,
@@ -1486,7 +1492,10 @@ impl MenuView {
     }
 
     /// Column `lv`'s frame: its head and strips, its rows, and the notes of where it is.
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "what one part of a menu is drawn from: its place, what it holds and the states it shows"
+    )]
     fn render_column(
         &self,
         lv: usize,

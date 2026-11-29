@@ -98,21 +98,31 @@ mod imp {
     }
 
     /// A certificate's name, or (with CERT_NAME_ISSUER_FLAG) its issuer's.
+    ///
+    /// # Safety
+    /// `cert` must be null or a certificate context that is valid for the call.
     unsafe fn name(cert: *const CERT_CONTEXT, flags: u32) -> Option<String> {
         if cert.is_null() {
             return None;
         }
+        // SAFETY: `cert` isn't null (checked above) and is valid by this function's contract; with no buffer the call
+        // only measures.
         let len = unsafe { CertGetNameStringW(cert, CERT_NAME_SIMPLE_DISPLAY_TYPE, flags, None, None) } as usize;
         if len <= 1 {
             return None;
         }
         let mut text = vec![0u16; len];
+        // SAFETY: as above, and the buffer goes as a slice of the length the first call gave.
         unsafe { CertGetNameStringW(cert, CERT_NAME_SIMPLE_DISPLAY_TYPE, flags, None, Some(&mut text)) };
         Some(String::from_utf16_lossy(&text[..len - 1]))
     }
 
     /// Runs WinVerifyTrust on `data` (what it checks already chosen), offline, reads who signed it
     /// and when, and lets go of what it kept.
+    ///
+    /// # Safety
+    /// What `data` points to (its file or catalog member, and the strings and the hash those point to) must be valid
+    /// for the call.
     unsafe fn check(mut data: WINTRUST_DATA, catalog: bool) -> Signature {
         let mut action = WINTRUST_ACTION_GENERIC_VERIFY_V2;
         data.cbStruct = size_of::<WINTRUST_DATA>() as u32;
@@ -121,6 +131,7 @@ mod imp {
         data.dwStateAction = WTD_STATEACTION_VERIFY;
         data.dwProvFlags = WTD_CACHE_ONLY_URL_RETRIEVAL | WTD_REVOCATION_CHECK_NONE;
         let no_window = HWND(INVALID_HANDLE_VALUE.0);
+        // SAFETY: `action` and `data` are locals, and what `data` points to is valid by this function's contract.
         let status = unsafe { WinVerifyTrust(no_window, &mut action, &mut data as *mut _ as *mut _) };
         let mut signature = Signature {
             state: state_of(status),
@@ -128,6 +139,9 @@ mod imp {
             detail: (status != 0).then(|| HRESULT(status).message()),
             ..Default::default()
         };
+        // SAFETY: what `WinVerifyTrust` kept for `data` lives until the close that ends this block. The provider data,
+        // the signer and its two chains belong to it, and each is read only after its pointer is checked for null and
+        // its count for one entry.
         unsafe {
             let provider = WTHelperProvDataFromStateData(data.hWVTStateData);
             let signer = if provider.is_null() {
@@ -164,6 +178,8 @@ mod imp {
             Anonymous: WINTRUST_DATA_0 { pFile: &mut file },
             ..Default::default()
         };
+        // SAFETY: `data` points to `file`, a local with its size set, and `file` to `path_w`, a NUL-terminated path:
+        // both outlive the call.
         let own = unsafe { check(data, false) };
         // A catalog is found by the whole file's hash: past 100 MB that's slow, and Windows' own
         // files that big are signed in themselves.
@@ -184,25 +200,32 @@ mod imp {
         let handle = HANDLE(file.as_raw_handle());
         for algorithm in [w!("SHA256"), w!("SHA1")] {
             let mut admin = 0isize;
+            // SAFETY: `admin` is a local the call writes, and the algorithm's name a NUL-terminated literal.
             if unsafe { CryptCATAdminAcquireContext2(&mut admin, None, algorithm, None, None) }.is_err() {
                 continue;
             }
             let mut found = None;
             let mut size = 0u32;
+            // SAFETY: `admin` was just acquired and `handle` is the open `file`'s; with no buffer the call only writes
+            // the hash's size to `size`.
             let _ = unsafe { CryptCATAdminCalcHashFromFileHandle2(admin, handle, &mut size, None, None) };
             let mut hash = vec![0u8; size as usize];
             if size > 0
+                // SAFETY: as above, and `hash` is `size` bytes long, as `size` tells the call.
                 && unsafe {
                     CryptCATAdminCalcHashFromFileHandle2(admin, handle, &mut size, Some(hash.as_mut_ptr()), None)
                 }
                 .is_ok()
             {
+                // SAFETY: `admin` is still held, and the hash goes as a slice.
                 let catalog = unsafe { CryptCATAdminEnumCatalogFromHash(admin, &hash, None, None) };
                 if catalog != 0 {
                     let mut info = CATALOG_INFO {
                         cbStruct: size_of::<CATALOG_INFO>() as u32,
                         ..Default::default()
                     };
+                    // SAFETY: `catalog` was just returned for `admin` (not zero, checked), and `info` is a local with
+                    // its size set.
                     if unsafe { CryptCATCatalogInfoFromContext(catalog, &mut info, 0) }.is_ok() {
                         // The catalog lists its members by their hash, in upper-case hex.
                         let tag = wide(&hash.iter().map(|b| format!("{b:02X}")).collect::<String>());
@@ -222,11 +245,16 @@ mod imp {
                             Anonymous: WINTRUST_DATA_0 { pCatalog: &mut member },
                             ..Default::default()
                         };
+                        // SAFETY: `data` points to `member`, a local with its size set, whose strings (`info`'s catalog
+                        // path, `tag`, `path_w`) end in a NUL, whose hash is `hash` with its length, and whose file
+                        // handle and `admin` are open: all outlive the call.
                         found = Some(unsafe { check(data, true) });
                     }
+                    // SAFETY: `catalog` was returned for `admin`, and is released once, after its last use.
                     let _ = unsafe { CryptCATAdminReleaseCatalogContext(admin, catalog, 0) };
                 }
             }
+            // SAFETY: `admin` was acquired above and is released once, after everything made from it.
             let _ = unsafe { CryptCATAdminReleaseContext(admin, 0) };
             if found.is_some() {
                 return found;

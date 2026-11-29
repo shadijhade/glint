@@ -51,6 +51,8 @@ pub fn read_many_opts(asks: &[Ask], want_id: bool) -> Option<Vec<Option<Got>>> {
     }
     impl Drop for CachedRing {
         fn drop(&mut self) {
+            // SAFETY: `ring` came from `CreateIoRing` and nothing uses it after this; `close` is `CloseIoRing`, found
+            // and typed in `ring_api`.
             unsafe {
                 let _ = (self.close)(self.ring);
             }
@@ -68,6 +70,7 @@ pub fn read_many_opts(asks: &[Ask], want_id: bool) -> Option<Vec<Option<Got>>> {
             Advisory: IORING_CREATE_ADVISORY_FLAGS_NONE,
         };
         let mut ring = HIORING::default();
+        // SAFETY: `create` is `CreateIoRing`, typed as ioringapi.h declares it; `ring` is a local it writes.
         if unsafe { (api.create)(IORING_VERSION_3, flags, queue, queue * 2, &mut ring) }.is_err() {
             return None;
         }
@@ -80,7 +83,6 @@ pub fn read_many_opts(asks: &[Ask], want_id: bool) -> Option<Vec<Option<Got>>> {
 
     let ring = cached.ring;
     let queue = cached.queue;
-    let mut ring_healthy = true;
     let mut out: Vec<Option<Got>> = Vec::with_capacity(asks.len());
     for batch in asks.chunks(BATCH) {
         // Open them all, then queue every slice of every one.
@@ -88,6 +90,8 @@ pub fn read_many_opts(asks: &[Ask], want_id: bool) -> Option<Vec<Option<Got>>> {
             .iter()
             .map(|ask| {
                 let wide: Vec<u16> = Path::new(ask.path).as_os_str().encode_wide_null();
+                // SAFETY: `wide` ends in a NUL and outlives the call; no security attributes and no template are
+                // passed.
                 unsafe {
                     CreateFileW(
                         PCWSTR(wide.as_ptr()),
@@ -123,6 +127,9 @@ pub fn read_many_opts(asks: &[Ask], want_id: bool) -> Option<Vec<Option<Got>>> {
                 };
                 // Which file and slice, packed in the entry's user data.
                 let tag = (f << 8) | s;
+                // SAFETY: `ring` is this thread's open ring and `handle` an open file. The buffer is `len` bytes long
+                // (it was made that size), and its heap block stays where it is, unread and unfreed, until the read's
+                // completion is taken in `drain`; when one never comes, the buffers are never freed (below).
                 if unsafe { (api.build_read)(ring, file, data, len, offset, tag, IOSQE_FLAGS_NONE) }.is_err() {
                     failed[f] = true;
                     continue;
@@ -130,22 +137,35 @@ pub fn read_many_opts(asks: &[Ask], want_id: bool) -> Option<Vec<Option<Got>>> {
                 queued += 1;
                 if queued >= queue {
                     // The queue is full: let it drain before queueing more.
+                    // SAFETY: `ring` is open; the count of entries submitted isn't asked for, so that pointer is null.
                     let _ = unsafe { (api.submit)(ring, queued, u32::MAX, std::ptr::null_mut()) };
                     drain(api, ring, &mut buffers, &mut failed, &mut queued);
                 }
             }
         }
         if queued > 0 {
+            // SAFETY: `ring` is open; the count of entries submitted isn't asked for, so that pointer is null.
             let _ = unsafe { (api.submit)(ring, queued, u32::MAX, std::ptr::null_mut()) };
             drain(api, ring, &mut buffers, &mut failed, &mut queued);
         }
         if queued > 0 {
-            ring_healthy = false;
+            // Some reads were never answered: a submit failed, and what it didn't send stays queued in the ring,
+            // pointing at this batch's buffers. Those are never freed, the ring is closed with what it holds
+            // (`cached` drops), and the caller reads the ordinary way, as where there is no ring.
+            std::mem::forget(buffers);
+            for handle in handles.into_iter().flatten() {
+                // SAFETY: `handle` was opened above and is closed once, here.
+                unsafe {
+                    let _ = CloseHandle(handle);
+                }
+            }
+            return None;
         }
         for (f, handle) in handles.into_iter().enumerate() {
             let got = handle.filter(|_| !failed[f]).map(|handle| {
                 let id = if want_id {
                     let mut info = BY_HANDLE_FILE_INFORMATION::default();
+                    // SAFETY: `handle` was opened above and is closed only below; `info` is a local the call fills.
                     unsafe { GetFileInformationByHandle(handle, &mut info) }
                         .ok()
                         .map(|_| {
@@ -164,6 +184,7 @@ pub fn read_many_opts(asks: &[Ask], want_id: bool) -> Option<Vec<Option<Got>>> {
                 }
             });
             if let Some(handle) = handle {
+                // SAFETY: `handle` was opened above and is closed once, here, after every read on it was answered.
                 unsafe {
                     let _ = CloseHandle(handle);
                 }
@@ -171,14 +192,13 @@ pub fn read_many_opts(asks: &[Ask], want_id: bool) -> Option<Vec<Option<Got>>> {
             out.push(got);
         }
     }
-    if ring_healthy {
-        RING.with(|slot| *slot.borrow_mut() = Some(cached));
-    }
+    RING.with(|slot| *slot.borrow_mut() = Some(cached));
     return Some(out);
 
     /// Takes every completion there is, trimming each buffer to what was read (an error empties it).
     fn drain(api: &RingApi, ring: HIORING, buffers: &mut [Vec<Vec<u8>>], failed: &mut [bool], queued: &mut u32) {
         let mut cqe = IORING_CQE::default();
+        // SAFETY: `ring` is open and `cqe` is a local the call fills.
         while *queued > 0 && unsafe { (api.pop)(ring, &mut cqe) } == S_OK {
             *queued -= 1;
             let (f, s) = (cqe.UserData >> 8, cqe.UserData & 0xFF);
@@ -230,6 +250,8 @@ struct RingApi {
 /// The I/O ring's functions, found once; None on Windows 10, which has none.
 #[cfg(windows)]
 fn ring_api() -> Option<&'static RingApi> {
+    // SAFETY: each function is looked up by its documented name in the I/O ring's API set DLL, which stays loaded for
+    // the life of the process, and cast to the type `ring_fns` gives it from ioringapi.h.
     static API: std::sync::LazyLock<Option<RingApi>> = std::sync::LazyLock::new(|| unsafe {
         use ring_fns::*;
         use std::mem::transmute;

@@ -3461,6 +3461,7 @@ mod tests {
         };
         let Ok(file) = std::env::var("NAMES") else { return };
         let env = |key: &str| std::env::var(key).ok().filter(|v| !v.is_empty());
+        // SAFETY: the call takes nothing and returns this process's pseudo-handle, which needs no closing.
         let process = unsafe { GetCurrentProcess() };
         if let Some(qos) = env("QOS") {
             let state = PROCESS_POWER_THROTTLING_STATE {
@@ -3472,6 +3473,7 @@ mod tests {
                     0
                 },
             };
+            // SAFETY: `process` is this process's pseudo-handle, and `state` a local passed with its own size.
             unsafe {
                 SetProcessInformation(
                     process,
@@ -3483,6 +3485,7 @@ mod tests {
             .unwrap();
         }
         if let Some(mask) = env("MASK") {
+            // SAFETY: `process` is this process's pseudo-handle; the mask goes by value.
             unsafe {
                 SetProcessAffinityMask(
                     process,
@@ -3514,6 +3517,7 @@ mod tests {
         let cpu_ms = || {
             let mut times = [FILETIME::default(); 4];
             let [created, exited, kernel, user] = &mut times;
+            // SAFETY: `process` is this process's pseudo-handle, and the four times are locals the call fills.
             unsafe { GetProcessTimes(process, created, exited, kernel, user) }.unwrap();
             let ms = |t: &FILETIME| ((t.dwHighDateTime as u64) << 32 | t.dwLowDateTime as u64) as f64 / 10_000.0;
             ms(&times[2]) + ms(&times[3])

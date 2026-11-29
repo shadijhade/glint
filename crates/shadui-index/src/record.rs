@@ -741,9 +741,12 @@ pub(crate) mod tests {
     unsafe impl std::alloc::GlobalAlloc for Counting {
         unsafe fn alloc(&self, layout: std::alloc::Layout) -> *mut u8 {
             let _ = ALLOCATIONS.try_with(|n| n.set(n.get() + 1));
+            // SAFETY: the caller's side of `GlobalAlloc::alloc` is the one `System.alloc` asks, passed on as it is.
             unsafe { std::alloc::System.alloc(layout) }
         }
         unsafe fn dealloc(&self, ptr: *mut u8, layout: std::alloc::Layout) {
+            // SAFETY: the caller's side of `GlobalAlloc::dealloc` is the one `System.dealloc` asks, and `ptr` came from
+            // `System.alloc` above.
             unsafe { std::alloc::System.dealloc(ptr, layout) }
         }
     }

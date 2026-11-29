@@ -198,7 +198,7 @@ enum Piece {
 }
 
 extern "system" fn callback(msg: u32, user: isize, p1: isize, p2: isize) -> i32 {
-    // Safety: `user` is the `Feed` the archive was opened with, alive until it's closed.
+    // SAFETY: `user` is the `Feed` the archive was opened with, alive until it's closed.
     let feed = unsafe { &mut *(user as *mut Feed) };
     match msg {
         codes::UCM_PROCESSDATA => {
@@ -206,7 +206,7 @@ extern "system" fn callback(msg: u32, user: isize, p1: isize, p2: isize) -> i32 
                 return -1;
             }
             let Some(tx) = &feed.tx else { return 1 };
-            // Safety: UnRAR passes the address and size of the data it just unpacked.
+            // SAFETY: UnRAR passes the address and size of the data it just unpacked.
             let data = unsafe { std::slice::from_raw_parts(p1 as *const u8, p2.max(0) as usize) };
             let piece = if feed.serving {
                 Piece::Data(data.to_vec())
@@ -220,13 +220,14 @@ extern "system" fn callback(msg: u32, user: isize, p1: isize, p2: isize) -> i32 
         }
         codes::UCM_CHANGEVOLUMEW if p2 == codes::RAR_VOL_NOTIFY => 1,
         codes::UCM_CHANGEVOLUMEW => {
-            // Safety: UnRAR passes the name of the volume it looked for, NUL-ended; it's read up to
-            // the NUL (and no further than a path can be).
             let start = p1 as *const u16;
             let mut len = 0;
+            // SAFETY: for this message UnRAR passes the name of the volume it looked for, NUL-ended: it is read up
+            // to the NUL, and no further than a path can be.
             while len < 2048 && unsafe { *start.add(len) } != 0 {
                 len += 1;
             }
+            // SAFETY: the `len` units before the NUL, which the loop above has just read.
             let name = text(unsafe { std::slice::from_raw_parts(start, len) });
             feed.missing = Some(
                 Path::new(&name)
@@ -238,7 +239,7 @@ extern "system" fn callback(msg: u32, user: isize, p1: isize, p2: isize) -> i32 
         codes::UCM_CHANGEVOLUME if p2 == codes::RAR_VOL_NOTIFY => 1,
         codes::UCM_NEEDPASSWORDW => match &feed.password {
             Some(password) if (password.len() as isize) < p2 => {
-                // Safety: UnRAR passes a buffer of `p2` UTF-16 units for the password, which fits it and its NUL.
+                // SAFETY: UnRAR passes a buffer of `p2` UTF-16 units for the password, which fits it and its NUL.
                 unsafe {
                     let dest = p1 as *mut u16;
                     std::ptr::copy_nonoverlapping(password.as_ptr(), dest, password.len());
@@ -281,17 +282,18 @@ impl Opened {
     fn open(path: &Path, mode: u32, feed: Feed) -> Result<Opened, Failure> {
         let wide_name = wide(path);
         let mut feed = Box::new(feed);
-        // Safety: an all-zero OpenData is a valid one (null pointers, no callback).
+        // SAFETY: an all-zero OpenData is a valid one (null pointers, no callback).
         let mut data: ffi::OpenData = unsafe { std::mem::zeroed() };
         data.arc_name_w = wide_name.as_ptr();
         data.open_mode = mode;
         data.callback = Some(callback);
         data.user_data = &mut *feed as *mut Feed as isize;
-        // Safety: `data` and the name it points to live through the call; UnRAR copies the name.
+        // SAFETY: `data` and the name it points to live through the call; UnRAR copies the name.
         let handle = unsafe { ffi::RAROpenArchiveEx(&mut data) };
         let result = data.open_result as i32;
         if handle.is_null() || result != 0 {
             if !handle.is_null() {
+                // SAFETY: `handle` was just returned by `RAROpenArchiveEx`, isn't null, and isn't used after this.
                 unsafe { ffi::RARCloseArchive(handle) };
             }
             return Err(match result {
@@ -316,7 +318,7 @@ impl Opened {
 
     /// The next header; None at the end.
     fn next(&mut self) -> Result<Option<Header>, i32> {
-        // Safety: an all-zero Header is a valid one; boxed, as it's 10 KB.
+        // SAFETY: an all-zero Header is a valid one; boxed, as it's 10 KB.
         let mut raw: Box<ffi::Header> = Box::new(unsafe { std::mem::zeroed() });
         self.name.fill(0);
         self.target.fill(0);
@@ -324,7 +326,7 @@ impl Opened {
         raw.file_name_ex_size = self.name.len() as u32;
         raw.redir_name = self.target.as_mut_ptr();
         raw.redir_name_size = self.target.len() as u32;
-        // Safety: the header and the buffers it points to live through the call.
+        // SAFETY: the header and the buffers it points to live through the call.
         match unsafe { ffi::RARReadHeaderEx(self.handle, &mut *raw) } {
             codes::ERAR_SUCCESS => {}
             codes::ERAR_END_ARCHIVE => return Ok(None),
@@ -354,12 +356,16 @@ impl Opened {
     /// Skips the current file (a seek, or in a solid archive a decompression), or tests it (its
     /// data to the callback, its checksum checked).
     fn process(&mut self, operation: i32) -> i32 {
+        // SAFETY: `self.handle` is the archive this `Opened` holds open until it is dropped; UnRAR takes null for both
+        // paths when nothing is written to disk.
         unsafe { ffi::RARProcessFileW(self.handle, operation, std::ptr::null(), std::ptr::null()) }
     }
 }
 
 impl Drop for Opened {
     fn drop(&mut self) {
+        // SAFETY: `self.handle` came from `RAROpenArchiveEx` (an `Opened` is only made from one that isn't null) and is
+        // closed once, here.
         unsafe { ffi::RARCloseArchive(self.handle) };
     }
 }

@@ -549,7 +549,10 @@ impl<T: Copy + PartialEq + 'static> RenderOnce for Choices<T> {
 }
 
 /// [`Choices`] for a dialog whose `on_pick` gets the dialog itself (and redraws it).
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "a control's own parts, one argument each, as its builder takes them"
+)]
 pub fn choices<V: 'static, T: Copy + PartialEq + 'static>(
     id: &'static str,
     name: SharedString,
@@ -593,7 +596,6 @@ pub const SLIDER_STEPS: i64 = 100;
 impl NumberField {
     /// A field named `label` ("Quality") between `min` and `max`, starting at `start`, the buttons moving it by
     /// `step`. `suffix` follows the box ("%", "pages").
-    #[allow(clippy::too_many_arguments)]
     pub fn new(
         id: &'static str,
         label: SharedString,

@@ -526,6 +526,10 @@ unsafe fn set(data: &IDataObject, format: PCWSTR, bytes: &[u8]) {
     }
 }
 
+/// Hands the drag's data one number in a format of its own.
+///
+/// # Safety
+/// `data` must be a live data object, as [`set`] asks.
 unsafe fn set_dword(data: &IDataObject, format: PCWSTR, value: u32) {
     // SAFETY: `data` is a live data object, as `set` asks.
     unsafe {
@@ -534,6 +538,9 @@ unsafe fn set_dword(data: &IDataObject, format: PCWSTR, value: u32) {
 }
 
 /// The words on the dragged picture: `message` with `%1` for `insert`, beside the kind's icon.
+///
+/// # Safety
+/// `data` must be a live data object, as [`set`] asks.
 unsafe fn words(data: &IDataObject, kind: DROPIMAGETYPE, message: &str, insert: &str) {
     // SAFETY: `data` is a live data object, as `set` asks; the description is a plain struct read as its own bytes.
     unsafe {

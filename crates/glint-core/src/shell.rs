@@ -882,16 +882,26 @@ mod imp {
 
     /// Visible top-level windows of this process.
     fn visible_windows() -> HashSet<isize> {
+        /// What `EnumWindows` calls for each top-level window: the visible ones of this process are kept.
+        ///
+        /// # Safety
+        /// `state` must be the address of a `(u32, HashSet<isize>)` that is alive and that nothing else uses while this
+        /// runs.
         unsafe extern "system" fn collect(window: HWND, state: LPARAM) -> BOOL {
+            // SAFETY: this function's contract: `state` is the pair `visible_windows` lends for the enumeration.
             let (pid, found) = unsafe { &mut *(state.0 as *mut (u32, HashSet<isize>)) };
             let mut owner = 0;
+            // SAFETY: the window handle goes by value, and `owner` is a local the call writes.
             unsafe { GetWindowThreadProcessId(window, Some(&mut owner)) };
+            // SAFETY: the call takes a window handle by value; one whose window is gone answers false.
             if owner == *pid && unsafe { IsWindowVisible(window) }.as_bool() {
                 found.insert(window.0 as isize);
             }
             true.into()
         }
         let mut state = (std::process::id(), HashSet::new());
+        // SAFETY: `state` outlives the call, and `collect` runs only during it, on this thread: the pointer it gets is
+        // the only use of `state` meanwhile.
         unsafe {
             let _ = EnumWindows(Some(collect), LPARAM(&mut state as *mut _ as isize));
         }
@@ -919,6 +929,7 @@ mod imp {
                 drop(finished);
                 let now = visible_windows();
                 for &window in now.difference(&shown) {
+                    // SAFETY: the handle goes by value; one whose window is gone makes the call fail.
                     unsafe {
                         let _ = SetForegroundWindow(HWND(window as *mut _));
                     }
@@ -940,6 +951,8 @@ mod imp {
 
     /// Runs `f` on a fresh single-threaded COM apartment, which the shell's dialogs need.
     pub fn in_sta<T: Send + 'static>(f: impl FnOnce() -> Result<T, String> + Send + 'static) -> Result<T, String> {
+        // SAFETY: COM is initialized on this new thread and, once that has succeeded, uninitialized on it after `f`,
+        // which is all else the thread does.
         std::thread::spawn(move || unsafe {
             CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE)
                 .ok()
@@ -952,6 +965,10 @@ mod imp {
         .map_err(|_| "The operation failed unexpectedly".to_string())?
     }
 
+    /// The shell item for `path`.
+    ///
+    /// # Safety
+    /// Must be called on a thread where COM is initialized.
     unsafe fn item(path: &str) -> Result<IShellItem, String> {
         // SAFETY: the path is a NUL-terminated HSTRING that lives through the call.
         unsafe {
@@ -1000,6 +1017,8 @@ mod imp {
             _ => Vec::new(),
         };
         let inside = super::inner::read_before_move(&going, &super::inner::same_volume, &crate::marks::carry::taken);
+        // SAFETY: `perform`'s contract: this is `in_sta`'s thread, a single-threaded apartment, and `owner` is the
+        // caller's window or zero.
         let performed = in_sta(move || unsafe { perform(owner, op) })?;
         if let Some(moved) = moved {
             let pairs: Vec<(String, String)> = performed
@@ -1153,6 +1172,8 @@ mod imp {
     }
 
     fn display(item: &IShellItem, name: SIGDN) -> Option<String> {
+        // SAFETY: `item` is a live interface; the name it returns is a NUL-terminated string Windows allocated, copied
+        // and then freed once with `CoTaskMemFree`.
         unsafe {
             let text = item.GetDisplayName(name).ok()?;
             let owned = text.to_string().ok();
@@ -1176,6 +1197,11 @@ mod imp {
         }
     }
 
+    /// Does one file operation with the shell's own copy engine, its progress and its questions.
+    ///
+    /// # Safety
+    /// Must be called on a thread in a single-threaded COM apartment (`in_sta`); `owner` must be zero or a window
+    /// handle.
     unsafe fn perform(owner: isize, op: FileOp) -> Result<Performed, String> {
         // SAFETY: COM calls on this thread's apartment, on interfaces made here; `owner` is zero or a window of the
         // caller's.
@@ -1330,12 +1356,19 @@ mod imp {
 
     /// Opens the clipboard, once: this runs on the UI thread, which never sleeps. While another app holds it the
     /// caller tries again a moment later, off the UI thread (`on_main_clipboard`).
+    ///
+    /// # Safety
+    /// `owner` must be zero or a window handle. When this succeeds the clipboard is open, and the caller has to close
+    /// it (`CloseClipboard`).
     unsafe fn open_clipboard(owner: isize) -> Result<(), String> {
         // SAFETY: `owner` is zero or a live window, as OpenClipboard asks.
         unsafe { OpenClipboard(Some(hwnd(owner))).map_err(|_| super::CLIPBOARD_BUSY.into()) }
     }
 
     /// Hands a copy of `bytes` to the clipboard, which owns the memory once SetClipboardData succeeds.
+    ///
+    /// # Safety
+    /// The clipboard must be open, by this thread (`open_clipboard`).
     unsafe fn put(format: u32, bytes: &[u8]) -> Result<(), String> {
         // SAFETY: the clipboard is open, which is the caller's part; the block is allocated here with room for
         // `bytes`, locked while it is filled, and freed here unless the clipboard takes it.
@@ -1365,6 +1398,8 @@ mod imp {
             fWide: true.into(),
         };
         let mut data =
+            // SAFETY: `header` is a live `DROPFILES`: five 32-bit fields with no padding between them, read as its own
+            // bytes.
             unsafe { std::slice::from_raw_parts(&header as *const DROPFILES as *const u8, size_of::<DROPFILES>()) }
                 .to_vec();
         for path in paths {
@@ -1379,6 +1414,8 @@ mod imp {
         } else {
             DROPEFFECT_COPY.0 | DROPEFFECT_LINK.0
         };
+        // SAFETY: the format's name is a NUL-terminated literal; the clipboard is opened before `put` is called (a
+        // failure to open returns first) and closed after, whatever `put` answers.
         unsafe {
             let drop_effect = RegisterClipboardFormatW(w!("Preferred DropEffect"));
             open_clipboard(owner)?;
@@ -1392,6 +1429,8 @@ mod imp {
     }
 
     pub fn clipboard_files(owner: isize) -> Result<Option<ClipboardFiles>, String> {
+        // SAFETY: the clipboard is opened before `read_clipboard_files` is called (a failure to open returns first) and
+        // closed after it.
         unsafe {
             if IsClipboardFormatAvailable(CF_HDROP.0 as u32).is_err() {
                 return Ok(None);
@@ -1408,6 +1447,9 @@ mod imp {
     const CF_DIBV5: u32 = 17;
 
     /// The clipboard's text (it's open), up to its NUL and never past its memory block, whatever it holds.
+    ///
+    /// # Safety
+    /// The clipboard must be open, by this thread, until this returns.
     unsafe fn unicode_text() -> Option<String> {
         // SAFETY: the clipboard is open, which is the caller's part, so the handle stays valid; the block is read up
         // to its own size and unlocked again.
@@ -1427,6 +1469,9 @@ mod imp {
     }
 
     /// All of a clipboard format's memory block (the clipboard is open).
+    ///
+    /// # Safety
+    /// The clipboard must be open, by this thread, until this returns.
     unsafe fn global_bytes(format: u32) -> Option<Vec<u8>> {
         // SAFETY: the clipboard is open, which is the caller's part, so the handle stays valid; the block is read up
         // to its own size and unlocked again.
@@ -1447,6 +1492,8 @@ mod imp {
     /// and the Snipping Tool add to a picture), then text (Excel's cells come with a picture of
     /// themselves), then a bitmap (a screenshot).
     pub fn clipboard_content(owner: isize) -> Result<Option<Clip>, String> {
+        // SAFETY: the format's name is a NUL-terminated literal; the clipboard is opened before `read_clip` is called
+        // (a failure to open returns first) and closed after it.
         unsafe {
             let png = RegisterClipboardFormatW(w!("PNG"));
             let has = |format: u32| IsClipboardFormatAvailable(format).is_ok();
@@ -1460,6 +1507,10 @@ mod imp {
         }
     }
 
+    /// What the clipboard holds that can be pasted as a file: a PNG, text, or a bitmap.
+    ///
+    /// # Safety
+    /// The clipboard must be open, by this thread, until this returns.
     unsafe fn read_clip(png: u32) -> Option<Clip> {
         // SAFETY: the clipboard is open, which is the caller's part; that is all the format checks and `global_bytes`
         // need.
@@ -1487,6 +1538,10 @@ mod imp {
         }
     }
 
+    /// The files on the clipboard, and whether they were cut.
+    ///
+    /// # Safety
+    /// The clipboard must be open, by this thread, until this returns.
     unsafe fn read_clipboard_files() -> Result<ClipboardFiles, String> {
         // SAFETY: the clipboard is open, which is the caller's part; each buffer is as long as DragQueryFileW said the
         // path is, plus its NUL.
@@ -1503,7 +1558,12 @@ mod imp {
                 Ok(handle) if !handle.is_invalid() => {
                     let global = HGLOBAL(handle.0);
                     let ptr = GlobalLock(global) as *const u32;
-                    let effect = if ptr.is_null() { 0 } else { ptr.read_unaligned() };
+                    // A block too short for the number it should hold says nothing.
+                    let effect = if ptr.is_null() || GlobalSize(global) < size_of::<u32>() {
+                        0
+                    } else {
+                        ptr.read_unaligned()
+                    };
                     let _ = GlobalUnlock(global);
                     effect
                 }
@@ -1517,6 +1577,7 @@ mod imp {
     }
 
     pub fn clear_clipboard(owner: isize) -> Result<(), String> {
+        // SAFETY: the clipboard is opened before it is emptied (a failure to open returns first) and closed after.
         unsafe {
             open_clipboard(owner)?;
             let result = EmptyClipboard().map_err(message);
@@ -1527,6 +1588,8 @@ mod imp {
 
     pub fn show_properties(owner: isize, path: &str) -> Result<(), String> {
         let shown =
+            // SAFETY: the path is a NUL-terminated `HSTRING` that lives until the call returns; the owner window goes
+            // by value.
             unsafe { SHObjectProperties(Some(hwnd(owner)), SHOP_FILEPATH, &HSTRING::from(path), PCWSTR::null()) };
         if shown.as_bool() {
             Ok(())
@@ -1536,10 +1599,16 @@ mod imp {
     }
 
     pub fn open_with(owner: isize, path: String) -> Result<(), String> {
+        // SAFETY: `pick_app`'s contract: this is `in_sta`'s thread, a single-threaded apartment, and `owner` is the
+        // caller's window or zero.
         in_sta(move || unsafe { pick_app(owner, &path) })
     }
 
     /// The app picker, which opens the file with what's picked (and can make it the default).
+    ///
+    /// # Safety
+    /// Must be called on a thread in a single-threaded COM apartment (`in_sta`); `owner` must be zero or a window
+    /// handle.
     unsafe fn pick_app(owner: isize, path: &str) -> Result<(), String> {
         // SAFETY: `file` outlives the dialog that reads it, and `owner` is zero or a window of the caller's.
         unsafe {
@@ -1557,6 +1626,9 @@ mod imp {
     }
 
     pub fn open_item(owner: isize, path: String) -> Result<Option<String>, String> {
+        // SAFETY: this is `in_sta`'s thread, a single-threaded apartment, as `shortcut_folder`, the shell's verbs and
+        // `pick_app` need. `info` has its size set and points to `file`, a NUL-terminated `HSTRING` that outlives both
+        // calls it is given to.
         in_sta(move || unsafe {
             if path.to_ascii_lowercase().ends_with(".lnk")
                 && let Some(folder) = shortcut_folder(&path)
@@ -1600,6 +1672,8 @@ mod imp {
     }
 
     pub fn run_as_admin(owner: isize, path: String) -> Result<(), String> {
+        // SAFETY: this is `in_sta`'s thread. `info` has its size set and points to a NUL-terminated literal and to
+        // `file` and `folder`, NUL-terminated `HSTRING`s that outlive the call.
         in_sta(move || unsafe {
             let file = HSTRING::from(path.as_str());
             let folder = HSTRING::from(Path::new(&path).parent().map(|p| p.as_os_str()).unwrap_or_default());
@@ -1622,6 +1696,9 @@ mod imp {
     }
 
     /// Where a shortcut points, when that's a folder (not a file, nor a place such as This PC).
+    ///
+    /// # Safety
+    /// Must be called on a thread where COM is initialized.
     unsafe fn shortcut_folder(path: &str) -> Option<String> {
         // SAFETY: COM calls on this thread's apartment, on a link made here; `target` is a local buffer and GetPath is
         // given its length.
@@ -1640,6 +1717,9 @@ mod imp {
 
     /// Runs on the UI thread (OLE is initialized there and the drag loop needs it).
     pub fn start_drag(owner: isize, paths: &[String], copy_only: bool) -> Result<String, String> {
+        // SAFETY: this is the UI thread, where OLE is initialized, as `attach_drag_image` and the drag loop need. Each
+        // ID list comes from `ILCreateFromPathW` and is freed once below, after the data object made from them (which
+        // keeps its own copies) is done with; none that is null is used.
         unsafe {
             // The drag drops wherever the pointer is once the button is up, so if it was released while
             // this request was on its way, don't start: that would drop at once, under the pointer.
@@ -1692,6 +1772,9 @@ mod imp {
     /// The shell's own data object for `paths` with the drag card on it, for a drag that brings its own drop
     /// source (`virtual_drag`'s transform strip). UI thread, like `start_drag`.
     pub fn drag_data(paths: &[String]) -> Result<IDataObject, String> {
+        // SAFETY: this is the UI thread, where OLE is initialized, as `attach_drag_image` needs. Each ID list comes
+        // from `ILCreateFromPathW` and is freed once below, after the data object is made from them (it keeps its own
+        // copies); none that is null is used.
         unsafe {
             let pidls: Vec<*mut ITEMIDLIST> = paths
                 .iter()
@@ -1718,6 +1801,9 @@ mod imp {
     /// Attaches a Windows 11-style translucent drag preview card (the first item's cached thumbnail
     /// or icon, a stacked card behind it when dragging several items, and a count badge) plus
     /// `DSH_ALLOWDROPDESCRIPTIONTEXT` so targets show "Move to Desktop", "Copy to Documents", etc.
+    ///
+    /// # Safety
+    /// Must be called on the thread `data` was made on, with COM initialized there.
     unsafe fn attach_drag_image(data: &IDataObject, paths: &[String]) {
         // SAFETY: COM calls on a live data object and a helper made here; the bitmap is the helper's once it takes it,
         // and deleted here when it doesn't.
@@ -1739,6 +1825,9 @@ mod imp {
     }
 
     /// Reads an HBITMAP's top-down 32-bit BGRA pixels (up to 64×64) for the drag card.
+    ///
+    /// # Safety
+    /// `bitmap` must be a bitmap that stays valid for the call.
     unsafe fn bitmap_bgra(bitmap: HBITMAP) -> Option<(usize, usize, Vec<u8>)> {
         // SAFETY: `bitmap` is a live bitmap of the caller's; `bgra` has room for the `w` by `h` 32-bit pixels `info`
         // asks GetDIBits for.
@@ -1807,6 +1896,10 @@ mod imp {
 
     /// Builds a 96×96 premultiplied ARGB DIB section for `SHDRAGIMAGE`. Uses `SIIGBF_INCACHEONLY`
     /// first and falls back to `SIIGBF_ICONONLY` so it never blocks the UI thread.
+    ///
+    /// # Safety
+    /// Must be called on a thread where COM is initialized. The bitmap in what it returns is the caller's, to hand to a
+    /// drag helper or to delete.
     unsafe fn make_drag_bitmap(first: &str, count: usize) -> Option<SHDRAGIMAGE> {
         // SAFETY: shell and GDI calls on objects made here, each handed its own live locals.
         unsafe {
@@ -2040,6 +2133,10 @@ mod imp {
     /// Runs one of the shell's own verbs on `paths` (in one folder) as their right-click menu does:
     /// Share and Eject aren't in the registry, so ShellExecute can't find them. With `wait`, it returns
     /// once the verb has done its work.
+    ///
+    /// # Safety
+    /// Must be called on a thread where COM is initialized, in a single-threaded apartment when the verb shows a
+    /// window; `owner` must be zero or a window handle.
     unsafe fn context_verb(owner: isize, paths: &[String], verb: &std::ffi::CStr, wait: bool) -> Result<(), String> {
         // SAFETY: COM calls on this thread's apartment; the ID lists made here are freed before this returns, and
         // `verb` is NUL-terminated.
@@ -2085,6 +2182,8 @@ mod imp {
     }
 
     pub fn windows_share(owner: isize, paths: &[String]) -> Result<(), String> {
+        // SAFETY: `context_verb`'s contract is the caller's here: Share is asked for from the UI thread, where COM is
+        // initialized; `owner` is its window or zero.
         unsafe { context_verb(owner, paths, c"Windows.ModernShare", false) }
     }
 
@@ -2104,11 +2203,15 @@ mod imp {
             .to_ascii_uppercase();
         let root = format!("{}:\\", letter as char);
         let item = root.clone();
+        // SAFETY: `context_verb`'s contract: this is `in_sta`'s thread, a single-threaded apartment, and `owner` is the
+        // caller's window or zero.
         in_sta(move || unsafe { context_verb(owner, &[item], c"eject", true) })?;
         let bit = 1u32 << (letter - b'A');
         let wide = HSTRING::from(root.as_str());
         for _ in 0..50 {
+            // SAFETY: the call takes nothing and returns a bit mask.
             let there = unsafe { GetLogicalDrives() } & bit != 0
+                // SAFETY: `wide` is a NUL-terminated `HSTRING` that outlives the call, and nothing is asked back.
                 && unsafe { GetVolumeInformationW(&wide, None, None, None, None, None) }.is_ok();
             if !there {
                 return Ok(());
@@ -2130,6 +2233,8 @@ mod imp {
         let ext = HSTRING::from(format!(".{}", ext.to_string_lossy()));
         let mut buf = [0u16; 128];
         let mut len = buf.len() as u32;
+        // SAFETY: `ext` is a NUL-terminated `HSTRING` that outlives the call; `buf` is 128 units long and `len` says
+        // so.
         if unsafe {
             AssocQueryStringW(
                 ASSOCF_NONE,
@@ -2156,6 +2261,7 @@ mod imp {
     pub fn mount_disk_image(owner: isize, path: &str) -> Result<Option<String>, String> {
         use windows::Win32::Storage::FileSystem::GetLogicalDrives;
 
+        // SAFETY: the call takes nothing and returns a bit mask.
         let before = unsafe { GetLogicalDrives() };
         let ext = Path::new(path)
             .extension()
@@ -2165,9 +2271,12 @@ mod imp {
             attach_disc_image(path)?;
         } else {
             let item = path.to_string();
+            // SAFETY: `context_verb`'s contract: this is `in_sta`'s thread, a single-threaded apartment, and `owner` is
+            // the caller's window or zero.
             in_sta(move || unsafe { context_verb(owner, &[item], c"mount", true) })?;
         }
         for _ in 0..40 {
+            // SAFETY: the call takes nothing and returns a bit mask.
             let added = unsafe { GetLogicalDrives() } & !before;
             if added != 0 && added.trailing_zeros() < 26 {
                 return Ok(Some(format!("{}:\\", (b'A' + added.trailing_zeros() as u8) as char)));
@@ -2192,6 +2301,8 @@ mod imp {
             VendorId: VIRTUAL_STORAGE_TYPE_VENDOR_MICROSOFT,
         };
         let mut disk = HANDLE::default();
+        // SAFETY: `storage` is a local, the path a NUL-terminated `HSTRING` that lives until the call returns, and
+        // `disk` a local the call writes.
         unsafe {
             OpenVirtualDisk(
                 &storage,
@@ -2209,9 +2320,13 @@ mod imp {
             ..Default::default()
         };
         let flags = ATTACH_VIRTUAL_DISK_FLAG_READ_ONLY | ATTACH_VIRTUAL_DISK_FLAG_PERMANENT_LIFETIME;
+        // SAFETY: `disk` was just opened by `OpenVirtualDisk`; `parameters` is a local with its version set, and no
+        // security descriptor or `OVERLAPPED` is passed.
         let attached = unsafe { AttachVirtualDisk(disk, None, flags, 0, Some(&parameters), None) }
             .ok()
             .map_err(message);
+        // SAFETY: `disk` was opened above and is closed once, here (the disk stays attached: it was asked to outlive
+        // the handle).
         let _ = unsafe { CloseHandle(disk) };
         attached
     }
@@ -2230,6 +2345,7 @@ mod imp {
         };
         for path in paths {
             let wide = crate::fsx::wide(Path::new(path));
+            // SAFETY: `wide` is NUL-terminated (`fsx::wide`) and outlives both calls.
             unsafe {
                 let cur = GetFileAttributesW(PCWSTR(wide.as_ptr()));
                 if cur == INVALID_FILE_ATTRIBUTES {
@@ -2247,6 +2363,8 @@ mod imp {
             SPI_SETDESKWALLPAPER, SPIF_SENDCHANGE, SPIF_UPDATEINIFILE, SystemParametersInfoW,
         };
         let wide: Vec<u16> = OsStr::new(path).encode_wide().chain(Some(0)).collect();
+        // SAFETY: `wide` ends in a NUL and outlives the call, which only reads it for this action (the `*mut` is the
+        // parameter's type).
         unsafe {
             SystemParametersInfoW(
                 SPI_SETDESKWALLPAPER,
@@ -2274,6 +2392,8 @@ mod imp {
         let bytes = std::thread::scope(|scope| {
             scope
                 .spawn(|| -> windows::core::Result<Vec<u8>> {
+                    // SAFETY: the call takes no pointer of ours: it puts this thread, made for this work, in the
+                    // multithreaded apartment the calls below need.
                     unsafe {
                         let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
                     }
@@ -2324,6 +2444,8 @@ mod imp {
             fmtid: GUID::from_u128(0x14b81da1_0135_4d31_96d9_6cbfc9671a99),
             pid: 274,
         };
+        // SAFETY: the path is a NUL-terminated `HSTRING` that lives until the call returns; this runs on
+        // `rotate_image`'s thread, where COM is initialized (elsewhere the call fails).
         unsafe {
             SHGetPropertyStoreFromParsingName::<_, _, IPropertyStore>(
                 &HSTRING::from(path),
@@ -2331,6 +2453,7 @@ mod imp {
                 GPS_DEFAULT,
             )
         }
+        // SAFETY: `store` is the live interface just made, on this thread, and the key is a constant.
         .and_then(|store| unsafe { store.GetValue(&PKEY_PHOTO_ORIENTATION) })
         .and_then(|value| u16::try_from(&value))
         .unwrap_or(1)

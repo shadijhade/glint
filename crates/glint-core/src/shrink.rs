@@ -319,7 +319,10 @@ fn crf_text(crf: f64) -> String {
 
 /// The whole video at `crf`: its first video stream encoded, its sound copied (or AAC where the
 /// container can't hold it), subtitles kept where the container can; MP4, or MKV for MKV and WebM.
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "one encode's settings, each a different thing, passed straight from its caller"
+)]
 fn encode(
     file: &Path,
     info: &crate::media_tools::Probe,

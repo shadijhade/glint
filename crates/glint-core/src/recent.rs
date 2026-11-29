@@ -100,6 +100,11 @@ mod imp {
     use windows::Win32::UI::Shell::{IShellLinkW, SLGP_RAWPATH, ShellLink};
     use windows::core::{HSTRING, Interface};
 
+    /// Where `shortcut` points, read through a shell link object that is reused from one shortcut to the next.
+    ///
+    /// # Safety
+    /// Must be called on the thread that made `link` and `persist` (COM is initialized there), and `persist` must be
+    /// `link`'s own `IPersistFile`.
     unsafe fn target_with(link: &IShellLinkW, persist: &IPersistFile, shortcut: &Path) -> Option<String> {
         // SAFETY: COM calls on interfaces the caller made on this thread; `path` is a local buffer and GetPath is
         // given its length.
@@ -119,6 +124,8 @@ mod imp {
     /// Where a shortcut points: a file or folder's path (None for one to something else, such as a
     /// control panel or a web page).
     pub fn target(shortcut: &Path) -> Option<String> {
+        // SAFETY: the two interfaces are made here, on this thread, and used only by `target_with` before they drop;
+        // where COM isn't initialized, `CoCreateInstance` fails and nothing else runs.
         unsafe {
             let link: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER).ok()?;
             let persist: IPersistFile = link.cast().ok()?;
@@ -130,6 +137,8 @@ mod imp {
         if wanted.is_empty() {
             return;
         }
+        // SAFETY: the two interfaces are made here, on this thread, and used only by `target_with` before they drop;
+        // where COM isn't initialized, `CoCreateInstance` fails and nothing else runs.
         unsafe {
             let Ok(link) = CoCreateInstance::<_, IShellLinkW>(&ShellLink, None, CLSCTX_INPROC_SERVER) else {
                 return;
@@ -150,6 +159,8 @@ mod imp {
         let mut seen = HashSet::new();
         let mut items = Vec::new();
         let mut drive_ok = [None::<bool>; 26];
+        // SAFETY: the two interfaces are made here, on this thread; where COM isn't initialized, `CoCreateInstance`
+        // fails and nothing else runs.
         let (link, persist) = unsafe {
             let Ok(link) = CoCreateInstance::<_, IShellLinkW>(&ShellLink, None, CLSCTX_INPROC_SERVER) else {
                 return items;
@@ -163,6 +174,8 @@ mod imp {
             if items.len() >= MOST {
                 break;
             }
+            // SAFETY: `link` and `persist` were made above on this thread, and `persist` is `link`'s own
+            // `IPersistFile`.
             let Some(path) = (unsafe { target_with(&link, &persist, shortcut) }) else {
                 continue;
             };

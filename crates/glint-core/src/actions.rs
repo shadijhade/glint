@@ -153,7 +153,10 @@ type Made = (usize, Result<Vec<PathBuf>, String>);
 /// Runs `jobs`, `at_once` at a time, each made by `make(job, part, work)` into `work` (a folder of its
 /// own; `part` reports how far the job is), then placed as `output` says. `tag` names the work folders.
 /// Stops (leaving the files as they were) once `stop` is set.
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "one run's inputs, each its own: the jobs, the output's place, the stop flag and two callbacks"
+)]
 pub fn run<F>(
     owner: isize,
     tag: &str,
@@ -421,6 +424,8 @@ pub fn run_tool(
 pub fn hide(folder: &Path) {
     use windows::Win32::Storage::FileSystem::{FILE_ATTRIBUTE_HIDDEN, SetFileAttributesW};
     use windows::core::HSTRING;
+    // SAFETY: the path is a NUL-terminated `HSTRING` that lives until the call returns, and nothing else is passed by
+    // pointer.
     let _ = unsafe { SetFileAttributesW(&HSTRING::from(folder.as_os_str()), FILE_ATTRIBUTE_HIDDEN) };
 }
 

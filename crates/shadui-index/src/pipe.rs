@@ -51,6 +51,8 @@ impl Read for PipeIo<'_> {
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
         let mut read = 0;
         let len = buf.len().min(u32::MAX as usize);
+        // SAFETY: the pipe is open as long as the borrowed `Handle`; it isn't opened for overlapped I/O, so the read is
+        // over when the call returns; the buffer goes as a slice and `read` is a local.
         match unsafe { ReadFile(self.0.0, Some(&mut buf[..len]), Some(&mut read), None) } {
             Ok(()) => Ok(read as usize),
             Err(e) if is_pipe_eof(&e) => Ok(0),
@@ -63,6 +65,8 @@ impl Write for PipeIo<'_> {
     fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
         let mut written = 0;
         let len = buf.len().min(1 << 30);
+        // SAFETY: the pipe is open as long as the borrowed `Handle`; it isn't opened for overlapped I/O, so the write
+        // is over when the call returns; the bytes go as a slice and `written` is a local.
         unsafe { WriteFile(self.0.0, Some(&buf[..len]), Some(&mut written), None) }.map_err(os_error)?;
         Ok(written as usize)
     }
@@ -80,6 +84,7 @@ pub struct Server {
 }
 
 fn manual_event() -> io::Result<Handle> {
+    // SAFETY: the call takes no pointer of ours: an unnamed event with default security.
     let h = unsafe { CreateEventW(None, true, false, PCWSTR::null()) }.map_err(os_error)?;
     Ok(Handle(h))
 }
@@ -94,6 +99,8 @@ fn instance_ex(name: &str, sd: &SecurityDescriptor, first: bool, overlapped: boo
     if overlapped {
         mode |= FILE_FLAG_OVERLAPPED;
     }
+    // SAFETY: the name ends in a NUL, and the temporary that holds it lives until the call has returned; `attributes`
+    // is a local that outlives it too, and points to `sd`'s descriptor, which the borrow keeps alive.
     let handle = unsafe {
         CreateNamedPipeW(
             PCWSTR(wide(name).as_ptr()),
@@ -138,10 +145,15 @@ impl Read for OverlappedPipe<'_> {
             hEvent: self.event.0,
             ..Default::default()
         };
+        // SAFETY: the event is this value's own, open as long as it is.
         let _ = unsafe { ResetEvent(self.event.0) };
+        // SAFETY: `ov` and `buf` outlive the read: when it is left pending, every path below waits for it to finish (or
+        // cancels it and then waits) before either goes.
         match unsafe { ReadFile(self.pipe.0, Some(&mut buf[..len]), None, Some(&mut ov)) } {
             Ok(()) => {
                 let mut transferred = 0u32;
+                // SAFETY: `ov` is the structure this read was started with, and with `true` the call returns only once
+                // the read is over; `transferred` is a local.
                 match unsafe { GetOverlappedResult(self.pipe.0, &ov, &mut transferred, true) } {
                     Ok(()) => Ok(transferred as usize),
                     Err(e) if is_pipe_eof(&e) => Ok(0),
@@ -152,9 +164,12 @@ impl Read for OverlappedPipe<'_> {
             Err(e) if e.code() == ERROR_IO_PENDING.to_hresult() => {
                 let handles = [self.event.0, self.stop.0];
                 let timeout_ms = self.read_timeout.as_millis().min(u32::MAX as u128 - 1) as u32;
+                // SAFETY: both handles are open events, passed as a slice.
                 let wait = unsafe { WaitForMultipleObjects(&handles, false, timeout_ms) };
                 if wait == WAIT_OBJECT_0 {
                     let mut transferred = 0u32;
+                    // SAFETY: `ov` is the structure this read was started with, and with `true` the call returns only
+                    // once the read is over; `transferred` is a local.
                     match unsafe { GetOverlappedResult(self.pipe.0, &ov, &mut transferred, true) } {
                         Ok(()) => Ok(transferred as usize),
                         Err(e) if is_pipe_eof(&e) => Ok(0),
@@ -163,6 +178,8 @@ impl Read for OverlappedPipe<'_> {
                 } else {
                     // Cancel pending IRP and wait for completion before `ov` and `buf` leave scope.
                     let mut transferred = 0u32;
+                    // SAFETY: the read is cancelled by its own `ov`, and with `true` `GetOverlappedResult` returns only
+                    // once it is over (done or cancelled): after this nothing can write to `buf` or `ov`.
                     let res = unsafe {
                         let _ = CancelIoEx(self.pipe.0, Some(&ov));
                         GetOverlappedResult(self.pipe.0, &ov, &mut transferred, true)
@@ -191,10 +208,15 @@ impl Write for OverlappedPipe<'_> {
             hEvent: self.event.0,
             ..Default::default()
         };
+        // SAFETY: the event is this value's own, open as long as it is.
         let _ = unsafe { ResetEvent(self.event.0) };
+        // SAFETY: `ov` and `buf` outlive the write: when it is left pending, every path below waits for it to finish
+        // (or cancels it and then waits) before either goes.
         match unsafe { WriteFile(self.pipe.0, Some(&buf[..len]), None, Some(&mut ov)) } {
             Ok(()) => {
                 let mut transferred = 0u32;
+                // SAFETY: `ov` is the structure this write was started with, and with `true` the call returns only once
+                // the write is over; `transferred` is a local.
                 unsafe { GetOverlappedResult(self.pipe.0, &ov, &mut transferred, true) }.map_err(os_error)?;
                 Ok(transferred as usize)
             }
@@ -203,13 +225,18 @@ impl Write for OverlappedPipe<'_> {
                 // mustn't hold it up for the whole timeout.
                 let handles = [self.event.0, self.stop.0];
                 let timeout_ms = self.write_timeout.as_millis().min(u32::MAX as u128 - 1) as u32;
+                // SAFETY: both handles are open events, passed as a slice.
                 let wait = unsafe { WaitForMultipleObjects(&handles, false, timeout_ms) };
                 if wait == WAIT_OBJECT_0 {
                     let mut transferred = 0u32;
+                    // SAFETY: `ov` is the structure this write was started with, and with `true` the call returns only
+                    // once the write is over; `transferred` is a local.
                     unsafe { GetOverlappedResult(self.pipe.0, &ov, &mut transferred, true) }.map_err(os_error)?;
                     Ok(transferred as usize)
                 } else {
                     let mut transferred = 0u32;
+                    // SAFETY: the write is cancelled by its own `ov`, and with `true` `GetOverlappedResult` returns
+                    // only once it is over (done or cancelled): after this nothing can read `buf` or write `ov`.
                     let res = unsafe {
                         let _ = CancelIoEx(self.pipe.0, Some(&ov));
                         GetOverlappedResult(self.pipe.0, &ov, &mut transferred, true)
@@ -433,17 +460,25 @@ pub(crate) fn serve_on(
                 hEvent: connect_event.0,
                 ..Default::default()
             };
+            // SAFETY: the event is open as long as `connect_event`.
             let _ = unsafe { ResetEvent(connect_event.0) };
+            // SAFETY: `next` is the open pipe instance, and `ov` outlives the connect: when it is left pending, both
+            // paths below wait for it to finish (the second cancels it first) before `ov` goes.
             let client = match unsafe { ConnectNamedPipe(next.0, Some(&mut ov)) } {
                 Ok(()) => true,
                 Err(e) if e.code() == ERROR_PIPE_CONNECTED.to_hresult() => true,
                 Err(e) if e.code() == ERROR_IO_PENDING.to_hresult() => {
                     let handles = [connect_event.0, stop_ev.0];
+                    // SAFETY: both handles are open events, passed as a slice.
                     let wait = unsafe { WaitForMultipleObjects(&handles, false, INFINITE) };
                     if wait == WAIT_OBJECT_0 {
                         let mut transferred = 0u32;
+                        // SAFETY: `ov` is the structure this connect was started with, and with `true` the call returns
+                        // only once it is over; `transferred` is a local.
                         unsafe { GetOverlappedResult(next.0, &ov, &mut transferred, true) }.is_ok()
                     } else {
+                        // SAFETY: the connect is cancelled by its own `ov`, and with `true` `GetOverlappedResult`
+                        // returns only once it is over: after this nothing can write to `ov`.
                         unsafe {
                             let _ = CancelIoEx(next.0, Some(&ov));
                             let mut transferred = 0u32;
@@ -507,6 +542,7 @@ pub(crate) fn serve_on(
 impl Server {
     pub fn stop(mut self) {
         self.stopping.store(true, Ordering::SeqCst);
+        // SAFETY: the event is open as long as `self.stop_event`.
         unsafe {
             let _ = SetEvent(self.stop_event.0);
         }
@@ -523,6 +559,8 @@ fn request_arrives(pipe: &Handle, limit: Duration) -> bool {
     let mut pause = Duration::from_millis(1);
     loop {
         let mut available = 0u32;
+        // SAFETY: the pipe is open as long as the borrowed `Handle`; no bytes are read, and `available` is a local the
+        // call writes.
         if unsafe { PeekNamedPipe(pipe.0, None, 0, None, Some(&mut available), None) }.is_err() {
             return false;
         }
@@ -597,6 +635,8 @@ impl ClientGone {
         {
             return false;
         }
+        // SAFETY: the handle goes by value and nothing is asked back: a pipe that is closed makes the call fail, which
+        // is what is looked for.
         let gone = unsafe { PeekNamedPipe(HANDLE(self.pipe as *mut _), None, 0, None, None, None) }.is_err();
         if gone {
             self.gone.store(true, Ordering::Relaxed);
@@ -828,6 +868,8 @@ mod tests {
             })
         };
         // The service's side: the request arrives, and no answer comes yet (a scan of millions of names).
+        // SAFETY: `pipe` is the open instance made above, and with no `OVERLAPPED` the call returns once a client is
+        // there.
         let _ = unsafe { ConnectNamedPipe(pipe.0, None) };
         assert!(request_arrives(&pipe, Duration::from_secs(10)));
         assert!(matches!(

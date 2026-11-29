@@ -1511,6 +1511,8 @@ impl StatusLine {
         if installer == 0 {
             return None;
         }
+        // SAFETY: window handles go by value, and one whose window is gone fails its call; `buffer` is 512 units long
+        // and the message says so; `length` is a local the call writes.
         unsafe {
             let window = HWND(installer as _);
             if !IsWindow(Some(window)).as_bool() {
@@ -1541,6 +1543,7 @@ impl StatusLine {
         use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
         use windows::Win32::UI::WindowsAndMessaging::{SMTO_ABORTIFHUNG, SendMessageTimeoutW, WM_SETTEXT};
         let line: Vec<u16> = format!("{}: {what}", self.prefix).encode_utf16().chain([0]).collect();
+        // SAFETY: `line` ends in a NUL and outlives the call; the window handle goes by value.
         unsafe {
             SendMessageTimeoutW(
                 HWND(self.text as _),

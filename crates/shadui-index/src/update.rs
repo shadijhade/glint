@@ -185,6 +185,7 @@ mod installing {
     }
 
     fn rename(from: &Path, to: &Path) -> io::Result<()> {
+        // SAFETY: both paths end in a NUL, and the temporaries that hold them live until the call has returned.
         unsafe {
             MoveFileExW(
                 PCWSTR(wide(from).as_ptr()),
@@ -249,6 +250,8 @@ mod installing {
                 Err(_) => thread::sleep(Duration::from_millis(100)),
             }
         }
+        // SAFETY: the path ends in a NUL, and the temporary that holds it lives until the call has returned; a null new
+        // name, with `MOVEFILE_DELAY_UNTIL_REBOOT`, asks for a delete at the next restart.
         unsafe {
             let _ = MoveFileExW(PCWSTR(wide(path).as_ptr()), PCWSTR::null(), MOVEFILE_DELAY_UNTIL_REBOOT);
         }

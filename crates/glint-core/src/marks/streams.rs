@@ -188,6 +188,8 @@ fn listing(path: &str) -> Option<[bool; 3]> {
         .ok()?;
     // 4 KB stack buffer (8-byte aligned as FileStreamInfo requires) handles 99.9%+ of files without heap allocation.
     let mut stack = [0u64; 512];
+    // SAFETY: `file` is open; the buffer is the `stack.len() * 8` bytes the call is told, aligned to 8 as an array of
+    // `u64`.
     let got = unsafe {
         GetFileInformationByHandleEx(
             HANDLE(file.as_raw_handle()),
@@ -198,6 +200,7 @@ fn listing(path: &str) -> Option<[bool; 3]> {
     };
     match got {
         Ok(()) => {
+            // SAFETY: the same buffer seen as bytes: a `u64` has no padding and a `u8` no alignment.
             let bytes = unsafe { std::slice::from_raw_parts(stack.as_ptr().cast::<u8>(), stack.len() * 8) };
             return Some(walk(bytes));
         }
@@ -293,7 +296,10 @@ mod tests {
                 for e in entries.flatten() {
                     if let Ok(m) = e.metadata() {
                         let mut p = m.permissions();
-                        #[allow(clippy::permissions_set_readonly_false)] // a temp file about to be deleted
+                        #[expect(
+                            clippy::permissions_set_readonly_false,
+                            reason = "a temp file about to be deleted; on Windows only the read-only attribute goes"
+                        )]
                         p.set_readonly(false);
                         let _ = fs::set_permissions(e.path(), p);
                     }

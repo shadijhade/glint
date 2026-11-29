@@ -180,6 +180,8 @@ fn shortcut(target: &str, link: &Path) -> Result<(), String> {
     use windows::Win32::UI::Shell::{IShellLinkW, ShellLink};
     use windows::core::{HSTRING, Interface};
     let (target, link) = (target.to_string(), link.to_path_buf());
+    // SAFETY: this runs on `in_sta`'s thread, where COM is initialized; the interfaces are the live ones just made, and
+    // every string is a NUL-terminated `HSTRING` that lives until its call returns.
     crate::shell::in_sta(move || unsafe {
         let shell_link: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER)
             .map_err(|e| format!("Windows can't make a shortcut: {}", e.message()))?;

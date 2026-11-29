@@ -179,6 +179,11 @@ fn start_housekeeping(app: &AppHandle) {
 
 // ---- Main-thread jobs: the message-only window -------------------------------------------------
 
+/// The message-only window's procedure: the jobs core posts to the UI thread run here, and `WM_EXIT` quits the app.
+///
+/// # Safety
+/// For Windows to call, as the window procedure of the bridge's window. A `WM_JOB` must carry in its `LPARAM` the
+/// address of a `Job` that `post_to_ui` leaked for it.
 unsafe extern "system" fn bridge_proc(window: HWND, message: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
     match message {
         WM_JOB => {
@@ -319,9 +324,11 @@ pub fn register_window(cx: &App, label: &str, window: &Window) {
         core.app.clone(),
         label,
         raw,
-        // SAFETY (all three): `raw` is a window handle; a stale one makes these calls fail, never misbehave.
+        // SAFETY: `raw` is a window handle, passed by value; a stale one makes the call fail, never misbehave.
         move || unsafe { ShowWindow(handle(), SW_SHOW) }.as_bool(),
+        // SAFETY: as for `ShowWindow` above.
         move || unsafe { SetForegroundWindow(handle()) }.as_bool(),
+        // SAFETY: as for `ShowWindow` above; a stale handle answers 0.
         move || f64::from(unsafe { GetDpiForWindow(handle()) }) / 96.0,
     ));
 }

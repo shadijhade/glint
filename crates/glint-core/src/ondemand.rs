@@ -120,6 +120,9 @@ struct Connected {
     /// The callbacks' context: the id, kept alive while connected.
     context: *mut String,
 }
+// SAFETY: `context` points to a `String` on the heap that this entry owns. Only the Cloud Files callbacks read it,
+// while connected, and whoever takes the entry out of `CONNECTED` frees it, after disconnecting: nothing about it
+// belongs to one thread.
 unsafe impl Send for Connected {}
 
 static CONNECTED: Mutex<Vec<Connected>> = Mutex::new(Vec::new());
@@ -201,6 +204,8 @@ mod imp {
             HardLink: CF_HARDLINK_POLICY_NONE,
             PlaceholderManagement: CF_PLACEHOLDER_MANAGEMENT_POLICY_DEFAULT,
         };
+        // SAFETY: `path`, `name` and `version` end in a NUL; they, `id` (the identity, passed with its length) and the
+        // two structures outlive the call, which copies what it keeps.
         unsafe { CfRegisterSyncRoot(PCWSTR(path.as_ptr()), &registration, &policies, CF_REGISTER_FLAG_UPDATE) }
             .map_err(|e| format!("Windows didn't take it as a cloud folder: {}", e2s(e)))?;
         let callbacks = [
@@ -226,6 +231,9 @@ mod imp {
             },
         ];
         let context = Box::into_raw(Box::new(id.to_string()));
+        // SAFETY: `path` ends in a NUL; `callbacks` ends with the `CF_CALLBACK_TYPE_NONE` entry the call reads up to;
+        // `context` is a `String` on the heap that nothing frees while the connection lasts (`unmount` does, after
+        // disconnecting).
         let key = match unsafe {
             CfConnectSyncRoot(
                 PCWSTR(path.as_ptr()),
@@ -236,6 +244,8 @@ mod imp {
         } {
             Ok(key) => key,
             Err(e) => {
+                // SAFETY: the connection was never made, so no callback has `context`: it is the pointer
+                // `Box::into_raw` gave just above, taken back once.
                 drop(unsafe { Box::from_raw(context) });
                 return Err(format!("Couldn't connect it: {}", e2s(e)));
             }
@@ -248,6 +258,8 @@ mod imp {
         // The top's names, made now (deeper folders fill in as they're opened).
         let items = crate::host::async_runtime::block_on(crate::remote::list_raw(id, ""))?;
         let mut made = placeholders(&items, "");
+        // SAFETY: `path` ends in a NUL, and every name and identity the entries point to is owned by `made`, which
+        // outlives the call.
         let _ = unsafe { CfCreatePlaceholders(PCWSTR(path.as_ptr()), &mut made.infos, CF_CREATE_FLAG_NONE, None) };
         Ok(())
     }
@@ -258,10 +270,15 @@ mod imp {
             list.iter().position(|c| c.id == id).map(|i| list.remove(i))
         };
         if let Some(c) = connected {
+            // SAFETY: the key is the one `CfConnectSyncRoot` gave this connection, just taken out of `CONNECTED`, so it
+            // is disconnected once.
             let _ = unsafe { CfDisconnectSyncRoot(CF_CONNECTION_KEY(c.key)) };
+            // SAFETY: `context` came from `Box::into_raw` in `mount` and this entry, now out of `CONNECTED`, was its
+            // one owner; the connection is closed, so no callback reads it again.
             drop(unsafe { Box::from_raw(c.context) });
         }
         let path = wide(folder);
+        // SAFETY: `path` ends in a NUL and outlives the call.
         let _ = unsafe { CfUnregisterSyncRoot(PCWSTR(path.as_ptr())) };
         let _ = std::fs::remove_dir_all(folder);
         Ok(())
@@ -340,20 +357,33 @@ mod imp {
         }
     }
 
+    /// The file a callback is about: its path on the remote, the identity its placeholder was made with.
+    ///
+    /// # Safety
+    /// `info` must be what Cloud Files passed to a callback that hasn't returned yet: its `FileIdentity` points to
+    /// `FileIdentityLength` bytes for that long.
     unsafe fn identity(info: &CF_CALLBACK_INFO) -> String {
         if info.FileIdentity.is_null() || info.FileIdentityLength == 0 {
             return String::new();
         }
+        // SAFETY: this function's contract: `FileIdentity` (not null, checked above) points to `FileIdentityLength`
+        // bytes while the callback runs.
         String::from_utf8_lossy(unsafe {
             std::slice::from_raw_parts(info.FileIdentity.cast::<u8>(), info.FileIdentityLength as usize)
         })
         .into_owned()
     }
 
+    /// The id of the connection a callback is for.
+    ///
+    /// # Safety
+    /// `info.CallbackContext` must be null or the `String` that `mount` gave a connection that is still connected.
     unsafe fn connection_id(info: &CF_CALLBACK_INFO) -> String {
         if info.CallbackContext.is_null() {
             return String::new();
         }
+        // SAFETY: this function's contract: the context (not null, checked above) is the connection's `String`, which
+        // lives while it is connected and is only read.
         unsafe { (*(info.CallbackContext as *const String)).clone() }
     }
 
@@ -374,8 +404,14 @@ mod imp {
     }
 
     /// A folder opened for the first time: its items from the remote.
+    ///
+    /// # Safety
+    /// For Cloud Files to call: `info` must be valid for the call, and its context the `String` that `mount` gave the
+    /// connection.
     unsafe extern "system" fn on_fetch_placeholders(info: *const CF_CALLBACK_INFO, _: *const CF_CALLBACK_PARAMETERS) {
+        // SAFETY: Cloud Files passes a callback an `info` that is valid until the callback returns.
         let info = unsafe { &*info };
+        // SAFETY: `info` is this running callback's own, of a connection `mount` made with its `String` as context.
         let (id, raw) = unsafe { (connection_id(info), identity(info)) };
         let listed = crate::host::async_runtime::block_on(crate::remote::list_raw(&id, &raw));
         let mut made = placeholders(listed.as_deref().unwrap_or_default(), &raw);
@@ -401,6 +437,8 @@ mod imp {
                 },
             },
         };
+        // SAFETY: `op` and `params` are locals, and the placeholders `params` points to, with their names and
+        // identities, are owned by `made`: all outlive the call.
         let _ = unsafe { CfExecute(&op, &mut params) };
     }
 
@@ -418,18 +456,28 @@ mod imp {
                         buffer.as_ptr().cast()
                     },
                     Offset: offset as i64,
-                    Length: length as i64,
+                    // A buffer goes with its own length; `length` alone says how much a refusal is for.
+                    Length: if buffer.is_empty() { length } else { buffer.len() as u64 } as i64,
                 },
             },
         };
+        // SAFETY: `op` and `params` are locals that outlive the call, and the buffer `params` points to is the caller's
+        // slice, whose own length is the one sent with it.
         unsafe { CfExecute(&op, &mut params) }.is_ok()
     }
 
     /// An app reads a file: it's downloaded, and handed to Windows as it comes, a chunk at a time.
+    ///
+    /// # Safety
+    /// For Cloud Files to call: `info` and `params` must be valid for the call, `params` holding a fetch-data request,
+    /// and `info`'s context the `String` that `mount` gave the connection.
     unsafe extern "system" fn on_fetch_data(info: *const CF_CALLBACK_INFO, params: *const CF_CALLBACK_PARAMETERS) {
         use std::io::{Read, Seek};
+        // SAFETY: Cloud Files passes a callback an `info` that is valid until the callback returns.
         let info = unsafe { &*info };
+        // SAFETY: this is the fetch-data callback, so `FetchData` is the field of the union Cloud Files filled.
         let fetch = unsafe { (*params).Anonymous.FetchData };
+        // SAFETY: `info` is this running callback's own, of a connection `mount` made with its `String` as context.
         let (id, raw) = unsafe { (connection_id(info), identity(info)) };
         let size = info.FileSize.max(0) as u64;
         let fail = || {
@@ -500,7 +548,11 @@ mod imp {
     }
 
     /// Read-only: what's deleted or renamed there isn't, so it's refused.
+    ///
+    /// # Safety
+    /// For Cloud Files to call: `info` must be valid for the call.
     unsafe extern "system" fn on_delete(info: *const CF_CALLBACK_INFO, _: *const CF_CALLBACK_PARAMETERS) {
+        // SAFETY: Cloud Files passes a callback an `info` that is valid until the callback returns.
         let info = unsafe { &*info };
         let op = operation(info, CF_OPERATION_TYPE_ACK_DELETE);
         let mut params = CF_OPERATION_PARAMETERS {
@@ -512,10 +564,16 @@ mod imp {
                 },
             },
         };
+        // SAFETY: `op` and `params` are locals that outlive the call and point to nothing else.
         let _ = unsafe { CfExecute(&op, &mut params) };
     }
 
+    /// A rename or a move in the folder: refused, as a delete is.
+    ///
+    /// # Safety
+    /// For Cloud Files to call: `info` must be valid for the call.
     unsafe extern "system" fn on_rename(info: *const CF_CALLBACK_INFO, _: *const CF_CALLBACK_PARAMETERS) {
+        // SAFETY: Cloud Files passes a callback an `info` that is valid until the callback returns.
         let info = unsafe { &*info };
         let op = operation(info, CF_OPERATION_TYPE_ACK_RENAME);
         let mut params = CF_OPERATION_PARAMETERS {
@@ -527,6 +585,7 @@ mod imp {
                 },
             },
         };
+        // SAFETY: `op` and `params` are locals that outlive the call and point to nothing else.
         let _ = unsafe { CfExecute(&op, &mut params) };
     }
 }

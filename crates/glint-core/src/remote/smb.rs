@@ -556,7 +556,7 @@ fn add(share: &str, user: &str, password: &str, own: bool) -> u32 {
     } else {
         PCWSTR(password_w.as_ptr())
     };
-    // Safety: the strings live through the call, and the structure is read only during it.
+    // SAFETY: the strings live through the call, and the structure is read only during it.
     unsafe { WNetAddConnection2W(&resource, password_arg, user_arg, CONNECT_TEMPORARY) }.0
 }
 
@@ -565,7 +565,7 @@ fn add(share: &str, user: &str, password: &str, own: bool) -> u32 {
 #[cfg(windows)]
 pub fn disconnect(share: &str) {
     use windows::Win32::NetworkManagement::WNet::{NET_CONNECT_FLAGS, WNetCancelConnection2W};
-    // Safety: the string lives through the call.
+    // SAFETY: the string lives through the call.
     let _ = unsafe { WNetCancelConnection2W(&windows::core::HSTRING::from(share), NET_CONNECT_FLAGS(0), false) };
 }
 
@@ -932,7 +932,7 @@ fn mac_of(ip: Ipv4Addr) -> Option<[u8; 6]> {
     use windows::Win32::NetworkManagement::IpHelper::SendARP;
     let mut mac = [0u8; 8];
     let mut length = mac.len() as u32;
-    // Safety: the buffer and its length live through the call, which writes at most `length` bytes.
+    // SAFETY: the buffer and its length live through the call, which writes at most `length` bytes.
     let status = unsafe { SendARP(u32::from_ne_bytes(ip.octets()), 0, mac.as_mut_ptr().cast(), &mut length) };
     let card: [u8; 6] = mac[..6].try_into().ok()?;
     (status == 0 && length >= 6 && card != [0; 6]).then_some(card)

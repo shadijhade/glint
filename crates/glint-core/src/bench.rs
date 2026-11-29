@@ -228,10 +228,12 @@ fn fixed_drives() -> Vec<String> {
     use windows::Win32::Storage::FileSystem::{GetDriveTypeW, GetLogicalDrives};
     use windows::core::HSTRING;
     const DRIVE_FIXED: u32 = 3;
+    // SAFETY: the call takes nothing and returns a bit mask.
     let mask = unsafe { GetLogicalDrives() };
     (0..26u8)
         .filter(|i| mask & (1 << i) != 0)
         .map(|i| format!("{}:\\", (b'A' + i) as char))
+        // SAFETY: the root is a NUL-terminated `HSTRING` that lives until the call returns.
         .filter(|root| unsafe { GetDriveTypeW(&HSTRING::from(root.as_str())) } == DRIVE_FIXED)
         .collect()
 }
@@ -293,6 +295,8 @@ fn copy_all(files: &[PathBuf], to: &Path, threads: usize) -> u64 {
 fn copy_file(from: &Path, to: &Path) -> bool {
     use windows::Win32::Storage::FileSystem::{COPY_FILE_COPY_SYMLINK, CopyFileExW};
     use windows::core::HSTRING;
+    // SAFETY: both paths are NUL-terminated `HSTRING`s that live until the call returns; no progress routine and no
+    // cancel flag are passed.
     unsafe {
         CopyFileExW(
             &HSTRING::from(from.as_os_str()),

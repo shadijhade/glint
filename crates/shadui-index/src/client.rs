@@ -80,6 +80,7 @@ pub fn connect() -> Result<Handle, Error> {
 pub(crate) fn connect_to(name: &str, trust: &dyn Fn(&str) -> bool) -> Result<Handle, Error> {
     let name = wide(name);
     for _ in 0..4 {
+        // SAFETY: `name` ends in a NUL and outlives the call; no security attributes and no template are passed.
         let opened = unsafe {
             // Identification only: the service can see who's asking, never act as them.
             CreateFileW(
@@ -101,6 +102,7 @@ pub(crate) fn connect_to(name: &str, trust: &dyn Fn(&str) -> bool) -> Result<Han
                 }
                 return Ok(handle);
             }
+            // SAFETY: `name` ends in a NUL and outlives the call.
             Err(e) if e.code() == ERROR_PIPE_BUSY.to_hresult() => unsafe {
                 let _ = WaitNamedPipeW(PCWSTR(name.as_ptr()), 500);
             },
@@ -548,6 +550,8 @@ impl Cancel {
         let mut state = self.0.lock().unwrap_or_else(|e| e.into_inner());
         state.cancelled = true;
         if let Some(reader) = state.reader {
+            // SAFETY: `reader` is a thread handle `reading` opened, and `Reading`'s drop closes it under this same
+            // lock, which is held here: it is still open.
             unsafe {
                 let _ = CancelSynchronousIo(HANDLE(reader as *mut _));
             }
@@ -564,6 +568,7 @@ impl Cancel {
         if state.cancelled {
             return None;
         }
+        // SAFETY: the calls take no pointers: a handle to this thread is asked for.
         let thread = unsafe { OpenThread(THREAD_TERMINATE, false, GetCurrentThreadId()) }.ok();
         state.reader = thread.map(|t| t.0 as isize);
         Some(Reading { cancel: self, thread })
@@ -582,6 +587,8 @@ impl Drop for Reading<'_> {
         let mut state = self.cancel.0.lock().unwrap_or_else(|e| e.into_inner());
         state.reader = None;
         if let Some(thread) = self.thread.take() {
+            // SAFETY: the handle is the one `reading` opened; `state.reader` was emptied under the lock just above, so
+            // `cancel` can't use it after this, and it is closed once.
             unsafe {
                 let _ = CloseHandle(thread);
             }
@@ -648,6 +655,8 @@ pub(crate) fn search_on_until(
 
 /// Whether the service is registered with Windows (running or not).
 pub fn installed() -> bool {
+    // SAFETY: both handles are closed here, once each, after their last use; the service's name ends in a NUL, and the
+    // temporary that holds it lives until `OpenServiceW` has returned.
     unsafe {
         let Ok(manager) = OpenSCManagerW(PCWSTR::null(), PCWSTR::null(), SC_MANAGER_CONNECT) else {
             return false;
@@ -681,6 +690,8 @@ pub(crate) fn run_elevated(exe: &Path, args: &str, owner: Option<isize>) -> Resu
         nShow: SW_HIDE.0,
         ..Default::default()
     };
+    // SAFETY: `info` has its size set and points to `verb`, `file` and `params`, NUL-terminated strings that outlive
+    // the call.
     if let Err(e) = unsafe { ShellExecuteExW(&mut info) } {
         return Err(if e.code() == ERROR_CANCELLED.to_hresult() {
             "cancelled".to_string()
@@ -690,6 +701,8 @@ pub(crate) fn run_elevated(exe: &Path, args: &str, owner: Option<isize>) -> Resu
     }
     let process = Handle(info.hProcess);
     let mut code = 0;
+    // SAFETY: `process` owns the handle `ShellExecuteExW` gave (asked for with `SEE_MASK_NOCLOSEPROCESS`) until it
+    // drops, after this; `code` is a local the call writes.
     unsafe {
         WaitForSingleObject(process.0, INFINITE);
         GetExitCodeProcess(process.0, &mut code).map_err(|e| os_error(e).to_string())?;

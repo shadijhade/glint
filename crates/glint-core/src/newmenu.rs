@@ -113,6 +113,8 @@ mod imp {
         let (key, name) = (HSTRING::from(key), HSTRING::from(name));
         let mut kind = REG_VALUE_TYPE::default();
         let mut size = 0u32;
+        // SAFETY: the key and the value's name are NUL-terminated `HSTRING`s that outlive the call; with no data buffer
+        // the call only writes the type and the size, into two locals.
         if unsafe { RegGetValueW(root, &key, &name, RRF_RT_ANY, Some(&mut kind), None, Some(&mut size)) }
             != ERROR_SUCCESS
         {
@@ -121,6 +123,7 @@ mod imp {
         for _ in 0..3 {
             let mut data = vec![0u8; size as usize + 2];
             size = data.len() as u32;
+            // SAFETY: as above, and the data pointer goes with `size`, set to the buffer's own length just before.
             match unsafe {
                 RegGetValueW(
                     root,
@@ -158,8 +161,11 @@ mod imp {
 
     fn exists(root: HKEY, key: &str) -> bool {
         let mut opened = HKEY::default();
+        // SAFETY: the key's name is a NUL-terminated `HSTRING` that lives until the call returns; `opened` is a local
+        // the call writes.
         let found = unsafe { RegOpenKeyExW(root, &HSTRING::from(key), None, KEY_READ, &mut opened) } == ERROR_SUCCESS;
         if found {
+            // SAFETY: `opened` was just opened, and is closed once.
             let _ = unsafe { RegCloseKey(opened) };
         }
         found
@@ -171,6 +177,8 @@ mod imp {
             return Some(text.to_string());
         }
         let mut out = [0u16; 512];
+        // SAFETY: the text is a NUL-terminated `HSTRING` that lives until the call returns; the output goes as a slice,
+        // with its length.
         unsafe { SHLoadIndirectString(&HSTRING::from(text), &mut out, None) }.ok()?;
         Some(String::from_utf16_lossy(
             &out[..out.iter().position(|&u| u == 0).unwrap_or(0)],
@@ -181,6 +189,8 @@ mod imp {
     fn friendly(ext: &str) -> Option<String> {
         let mut out = [0u16; 512];
         let mut len = out.len() as u32;
+        // SAFETY: the extension is a NUL-terminated `HSTRING` that lives until the call returns; `out` is 512 units
+        // long and `len` says so.
         unsafe {
             AssocQueryStringW(
                 ASSOCF_NONE,
@@ -224,6 +234,7 @@ mod imp {
         let mut name = [0u16; 256];
         for i in 0.. {
             let mut len = name.len() as u32;
+            // SAFETY: `name` is 256 units long and `len` is set to that before each call.
             match unsafe {
                 RegEnumKeyExW(
                     HKEY_CLASSES_ROOT,
@@ -271,6 +282,8 @@ mod imp {
         if named.is_absolute() {
             return named.is_file().then(|| named.to_path_buf());
         }
+        // SAFETY: the path Windows returns is a NUL-terminated string it allocated for us: it is copied, then freed
+        // once with `CoTaskMemFree`, as the call documents.
         let known = |id| unsafe {
             let path = SHGetKnownFolderPath(id, KF_FLAG_DEFAULT, None).ok()?;
             let text = path.to_string().ok();
@@ -322,6 +335,8 @@ mod imp {
     /// A file type's icon, as File Explorer shows it.
     fn icon(ext: &str) -> Option<std::sync::Arc<Pixels>> {
         let mut info = SHFILEINFOW::default();
+        // SAFETY: the extension is a NUL-terminated `HSTRING` that lives until the call returns; `info` is a local of
+        // the size passed.
         let found = unsafe {
             SHGetFileInfoW(
                 &HSTRING::from(ext),
@@ -334,12 +349,18 @@ mod imp {
         if found == 0 || info.hIcon.is_invalid() {
             return None;
         }
+        // SAFETY: `info.hIcon` is the icon `SHGetFileInfoW` just made (checked above), destroyed only on the next line.
         let pixels = unsafe { icon_pixels(info.hIcon) };
+        // SAFETY: with `SHGFI_ICON` the icon is the caller's to destroy; this is the one place, after its last use.
         let _ = unsafe { DestroyIcon(info.hIcon) };
         pixels.map(std::sync::Arc::new)
     }
 
     /// A bitmap's pixels, top-down 32-bit BGRA.
+    ///
+    /// # Safety
+    /// `bitmap` must be a bitmap that stays valid for the call, and `w` by `h` its size in pixels, small enough that `w
+    /// * h * 4` doesn't overflow (an icon's is 256 by 256 at most).
     unsafe fn pixels(bitmap: HBITMAP, w: usize, h: usize) -> Option<Vec<u8>> {
         // SAFETY: `bitmap` is a live bitmap of the caller's, and `bgra` has room for the `w` by `h` 32-bit pixels
         // `info` asks GetDIBits for.
@@ -373,6 +394,9 @@ mod imp {
     }
 
     /// An icon's pixels: its colors with their alpha, or (an old icon without one) its mask's.
+    ///
+    /// # Safety
+    /// `icon` must be an icon that stays valid for the call.
     unsafe fn icon_pixels(icon: HICON) -> Option<Pixels> {
         // SAFETY: `icon` is a live icon of the caller's; the two bitmaps GetIconInfo makes are deleted before this
         // returns.
@@ -516,6 +540,9 @@ mod imp {
             ..Default::default()
         };
         let mut process = PROCESS_INFORMATION::default();
+        // SAFETY: `line` is a NUL-terminated buffer of its own, which `CreateProcessW` may write to; the folder is a
+        // NUL-terminated `HSTRING`; `startup` has its size set and `process` is a local the call fills; all outlive the
+        // call.
         unsafe {
             CreateProcessW(
                 PCWSTR::null(),
@@ -531,6 +558,7 @@ mod imp {
             )
         }
         .map_err(|e| format!("Its app didn't start: {}", e.message()))?;
+        // SAFETY: `CreateProcessW` just gave this caller both handles; each is closed once.
         unsafe {
             let _ = CloseHandle(process.hThread);
             let _ = CloseHandle(process.hProcess);

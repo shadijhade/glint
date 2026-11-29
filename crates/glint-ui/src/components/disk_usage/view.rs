@@ -110,7 +110,10 @@ impl DiskUsage {
     }
 
     /// One legend entry: a swatch and a name. Hovering lights its tiles on the map; clicking keeps them lit.
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "what one legend entry is: its place, its name, its color and its tip"
+    )]
     fn legend_entry(
         &self,
         slot: usize,

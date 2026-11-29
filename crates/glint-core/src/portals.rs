@@ -658,6 +658,10 @@ mod win {
         (std::mem::offset_of!(CF_OPERATION_PARAMETERS, Anonymous) + size_of::<T>()) as u32
     }
 
+    /// The file a callback is about: the identity its placeholder was made with.
+    ///
+    /// # Safety
+    /// `info` must be what Cloud Files passed to a callback that hasn't returned yet.
     unsafe fn callback_identity(info: &CF_CALLBACK_INFO) -> String {
         // SAFETY: Cloud Files gives a callback its `FileIdentity` as a buffer of `FileIdentityLength` bytes that is
         // valid for the callback.
@@ -670,6 +674,10 @@ mod win {
         }
     }
 
+    /// The id of the portal a callback is for.
+    ///
+    /// # Safety
+    /// `info.CallbackContext` must be null or the `String` kept for a connection that is still connected.
     unsafe fn callback_portal_id(info: &CF_CALLBACK_INFO) -> String {
         // SAFETY: `CallbackContext` is null (checked) or points to the `String` leaked for the connection's lifetime.
         unsafe {
@@ -701,14 +709,20 @@ mod win {
                         buf.as_ptr().cast()
                     },
                     Offset: offset as i64,
-                    Length: len as i64,
+                    // A buffer goes with its own length; `len` alone says how much a refusal is for.
+                    Length: if buf.is_empty() { len } else { buf.len() as u64 } as i64,
                 },
             },
         };
-        // SAFETY: `op` and `params` reference valid stack slices for duration of `CfExecute`.
+        // SAFETY: `op` and `params` are locals that outlive the call, and the buffer `params` points to is the
+        // caller's slice, whose own length is the one sent with it.
         unsafe { CfExecute(&op, &mut params) }.is_ok()
     }
 
+    /// A folder of a portal opened for the first time: Windows is told it holds every item already.
+    ///
+    /// # Safety
+    /// For Cloud Files to call: `info` must be valid for the call.
     unsafe extern "system" fn on_fetch_placeholders(info: *const CF_CALLBACK_INFO, _: *const CF_CALLBACK_PARAMETERS) {
         // SAFETY: Cloud Files calls this with an `info` that is valid for the call; `op` and `params` are locals that
         // outlive `CfExecute`.
@@ -732,6 +746,10 @@ mod win {
         }
     }
 
+    /// An app reads a file in a portal: its bytes come from where the portal points.
+    ///
+    /// # Safety
+    /// For Cloud Files to call: `info` and `params` must be valid for the call, and `params` hold a fetch-data request.
     unsafe extern "system" fn on_fetch_data(info: *const CF_CALLBACK_INFO, params: *const CF_CALLBACK_PARAMETERS) {
         // SAFETY: Cloud Files calls this with `info` and `params` valid for the call, and `params` is a fetch-data
         // callback's.
@@ -796,6 +814,10 @@ mod win {
         }
     }
 
+    /// A delete in a portal: refused, a portal being read-only.
+    ///
+    /// # Safety
+    /// For Cloud Files to call: `info` must be valid for the call.
     unsafe extern "system" fn on_delete(info: *const CF_CALLBACK_INFO, _: *const CF_CALLBACK_PARAMETERS) {
         // SAFETY: Cloud Files calls this with an `info` that is valid for the call; `op` and `params` are locals that
         // outlive `CfExecute`.
@@ -815,6 +837,10 @@ mod win {
         }
     }
 
+    /// A rename or a move in a portal: refused, as a delete is.
+    ///
+    /// # Safety
+    /// For Cloud Files to call: `info` must be valid for the call.
     unsafe extern "system" fn on_rename(info: *const CF_CALLBACK_INFO, _: *const CF_CALLBACK_PARAMETERS) {
         // SAFETY: Cloud Files calls this with an `info` that is valid for the call; `op` and `params` are locals that
         // outlive `CfExecute`.
@@ -994,6 +1020,7 @@ mod win {
             }
         } else {
             let w = wide(&portal.mount_path);
+            // SAFETY: `w` ends in a NUL and outlives the call.
             unsafe {
                 let _ = CfUnregisterSyncRoot(PCWSTR(w.as_ptr()));
             }

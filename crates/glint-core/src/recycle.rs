@@ -103,6 +103,9 @@ mod imp {
     /// The `$R` path of each item in the Recycle Bin, as the shell lists them: on every drive, and where
     /// a folder like Documents is kept elsewhere.
     pub fn recycled() -> Result<Vec<String>, String> {
+        // SAFETY: this runs on `in_sta`'s thread, where COM is initialized. `batch` goes as a slice, so `Next` fills no
+        // more than it holds; each name is a NUL-terminated string Windows allocated, copied and then freed once with
+        // `CoTaskMemFree`.
         crate::shell::in_sta(|| unsafe {
             let bin: IShellItem =
                 SHGetKnownFolderItem(&FOLDERID_RecycleBinFolder, KF_FLAG_DEFAULT, None).map_err(|e| e.message())?;
@@ -129,7 +132,7 @@ mod imp {
     }
 
     /// How many items the Recycle Bin holds, every drive's.
-    unsafe fn count() -> i64 {
+    fn count() -> i64 {
         // SAFETY: `info` is a live local with its size set, as SHQueryRecycleBinW asks.
         unsafe {
             let mut info = SHQUERYRBINFO {
@@ -145,6 +148,8 @@ mod imp {
     }
 
     pub fn empty(owner: isize) -> Result<bool, String> {
+        // SAFETY: this runs on `in_sta`'s thread; the owner window goes by value (one that is gone only leaves the
+        // dialog without a parent), and a null root means every drive.
         crate::shell::in_sta(move || unsafe {
             let emptied = SHEmptyRecycleBinW(Some(HWND(owner as *mut _)), PCWSTR::null(), 0);
             // An empty bin answers with an error of its own: what's left says how it went.

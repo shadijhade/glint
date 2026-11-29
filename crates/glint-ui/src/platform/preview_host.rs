@@ -522,6 +522,9 @@ unsafe fn register_class() {
 
 /// The pop-up never takes the activation from the GPUI window, and paints the pane's color until the
 /// handler draws.
+///
+/// # Safety
+/// For Windows to call, as the window procedure of the pop-up's class.
 unsafe extern "system" fn popup_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
     // SAFETY: a window procedure called by the system with its own window; the GDI objects made here are
     // released here.
@@ -684,6 +687,11 @@ fn install_subclass(owner: HWND) {
     }
 }
 
+/// What a pop-up's owner window is subclassed with: once GPUI has handled a move, a resize or a show, the pop-up
+/// follows, and it goes when the window does.
+///
+/// # Safety
+/// For Windows to call, as the subclass procedure `install_subclass` puts on a window of this thread.
 unsafe extern "system" fn subclass_proc(
     window: HWND,
     msg: u32,
@@ -1063,10 +1071,8 @@ mod tests {
         });
         follow();
         // SAFETY: a live window of this thread.
-        assert!(
-            unsafe { IsWindowVisible(popup).as_bool() },
-            "the pop-up shows over its pane"
-        );
+        let visible = unsafe { IsWindowVisible(popup).as_bool() };
+        assert!(visible, "the pop-up shows over its pane");
         let first = rect_of(popup);
         assert_eq!(first, pane.on_screen(owner), "it starts over the pane");
 
@@ -1105,10 +1111,8 @@ mod tests {
         }
         pump();
         // SAFETY: a live window of this thread.
-        assert!(
-            !unsafe { IsWindowVisible(popup).as_bool() },
-            "a hidden owner hides the pop-up"
-        );
+        let visible = unsafe { IsWindowVisible(popup).as_bool() };
+        assert!(!visible, "a hidden owner hides the pop-up");
 
         HOST.with(|host| host.borrow_mut().tracked = None);
         // SAFETY: the windows are ours.

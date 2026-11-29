@@ -125,6 +125,8 @@ fn enable_backup_privilege() {
         TOKEN_QUERY,
     };
     use windows::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
+    // SAFETY: the token is opened for this process and owned by `token` until the block ends; `privileges` is a local
+    // with room for the one privilege it says it holds; `name` ends in a NUL and outlives the lookup.
     unsafe {
         let mut token = HANDLE::default();
         if OpenProcessToken(GetCurrentProcess(), TOKEN_ADJUST_PRIVILEGES | TOKEN_QUERY, &mut token).is_err() {
@@ -151,6 +153,7 @@ fn enable_backup_privilege() {
 
 fn open_dir(path: &str) -> io::Result<Handle> {
     let path = wide(path);
+    // SAFETY: `path` ends in a NUL and outlives the call; no security attributes and no template are passed.
     unsafe {
         CreateFileW(
             PCWSTR(path.as_ptr()),
@@ -183,6 +186,8 @@ fn list(path: &str, parent: u128, out: &mut Vec<Found>, subfolders: &mut Vec<(St
     let mut class = FileIdExtdDirectoryRestartInfo;
     loop {
         let bytes = buf.len() * 8;
+        // SAFETY: `handle` is the open folder; the buffer is the `bytes` the call is told, aligned to 8 as an array of
+        // `u64`.
         if let Err(e) = unsafe { GetFileInformationByHandleEx(handle.0, class, buf.as_mut_ptr().cast(), bytes as u32) }
         {
             if e.code() == ERROR_NO_MORE_FILES.to_hresult() {
@@ -191,6 +196,7 @@ fn list(path: &str, parent: u128, out: &mut Vec<Found>, subfolders: &mut Vec<(St
             return Err(os_error(e));
         }
         class = FileIdExtdDirectoryInfo;
+        // SAFETY: the same buffer seen as bytes: a `u64` has no padding and a `u8` no alignment.
         let raw = unsafe { std::slice::from_raw_parts(buf.as_ptr().cast::<u8>(), bytes) };
         entries(raw, path, parent, out, subfolders);
     }
@@ -259,6 +265,7 @@ pub fn scan(letter: char, progress: &(dyn Fn(u64, u64) -> bool + Sync)) -> io::R
     let root = {
         let handle = open_dir(&root_path)?;
         let mut info = FILE_ID_INFO::default();
+        // SAFETY: `handle` is the open folder, and `info` a local of the size passed, the structure `FileIdInfo` fills.
         unsafe {
             GetFileInformationByHandleEx(
                 handle.0,
@@ -444,6 +451,8 @@ pub fn record_state(volume: &Handle, letter: char, ids: &mut Ids, number: u32) -
             },
         },
     };
+    // SAFETY: `volume` is the caller's open handle; `descriptor` is a local with its size set; no security attributes
+    // are passed.
     let file = match unsafe {
         OpenFileById(
             volume.0,
@@ -461,6 +470,8 @@ pub fn record_state(volume: &Handle, letter: char, ids: &mut Ids, number: u32) -
     };
     let mut basic = FILE_BASIC_INFO::default();
     let mut standard = FILE_STANDARD_INFO::default();
+    // SAFETY: `file` was just opened; `basic` and `standard` are locals of the sizes passed, the structures the two
+    // classes fill.
     unsafe {
         GetFileInformationByHandleEx(
             file.0,
@@ -499,14 +510,19 @@ pub fn record_state(volume: &Handle, letter: char, ids: &mut Ids, number: u32) -
 /// A file's name and folder from its own path, when the journal didn't say.
 fn name_from_path(file: &Handle, letter: char, ids: &mut Ids) -> Option<(u32, String)> {
     let mut buf = vec![0u32; 2048];
+    // SAFETY: `file` is the caller's open handle; the buffer is the `buf.len() * 4` bytes the call is told, aligned to
+    // 4 as an array of `u32`.
     unsafe { GetFileInformationByHandleEx(file.0, FileNameInfo, buf.as_mut_ptr().cast(), (buf.len() * 4) as u32) }
         .ok()?;
     let len = buf[0] as usize / 2;
+    // SAFETY: the name starts 4 bytes in, after its length (`FILE_NAME_INFO`), aligned for `u16` there; the length is
+    // held to the 4094 units the buffer has after those 4 bytes.
     let units = unsafe { std::slice::from_raw_parts(buf.as_ptr().add(1).cast::<u16>(), len.min(4094)) };
     let path = String::from_utf16_lossy(units);
     let (folder, name) = path.rsplit_once('\\')?;
     let folder = open_dir(&format!(r"\\?\{letter}:{}\", folder)).ok()?;
     let mut info = FILE_ID_INFO::default();
+    // SAFETY: `folder` was just opened, and `info` is a local of the size passed, the structure `FileIdInfo` fills.
     unsafe {
         GetFileInformationByHandleEx(
             folder.0,

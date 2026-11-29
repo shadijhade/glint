@@ -123,6 +123,7 @@ fn inspect_ntfs_metadata(path: &str, logical_size: u64) -> (u64, u32, String, St
 
     // 1. Physical allocated size on disk via GetCompressedFileSizeW
     let mut high: u32 = 0;
+    // SAFETY: `wide` ends in a NUL and outlives the call; `high` is a local the call writes.
     let low = unsafe { GetCompressedFileSizeW(PCWSTR(wide.as_ptr()), Some(&mut high)) };
     let allocated_size = if low == u32::MAX {
         logical_size
@@ -143,6 +144,7 @@ fn inspect_ntfs_metadata(path: &str, logical_size: u64) -> (u64, u32, String, St
         .open(path)
     {
         let mut info = BY_HANDLE_FILE_INFORMATION::default();
+        // SAFETY: `file` is open for as long as it is in scope; `info` is a local the call fills.
         if unsafe { GetFileInformationByHandle(HANDLE(file.as_raw_handle()), &mut info) }.is_ok() {
             hardlink_count = info.nNumberOfLinks;
             let idx = ((info.nFileIndexHigh as u64) << 32) | (info.nFileIndexLow as u64);
@@ -197,6 +199,8 @@ pub(crate) fn list_streams(path: &str) -> Vec<NtfsStream> {
         .collect();
     let mut streams = Vec::new();
     let mut stream_data = WIN32_FIND_STREAM_DATA::default();
+    // SAFETY: `wide` ends in a NUL and outlives the call; `stream_data` is a `WIN32_FIND_STREAM_DATA`, the structure
+    // `FindStreamInfoStandard` fills.
     if let Ok(handle) = unsafe {
         FindFirstStreamW(
             PCWSTR(wide.as_ptr()),
@@ -231,10 +235,13 @@ pub(crate) fn list_streams(path: &str) -> Vec<NtfsStream> {
                 });
             }
             stream_data = WIN32_FIND_STREAM_DATA::default();
+            // SAFETY: `handle` came from `FindFirstStreamW` and isn't closed yet; `stream_data` is a live local of the
+            // type the call fills.
             if unsafe { FindNextStreamW(handle, &mut stream_data as *mut _ as *mut _) }.is_err() {
                 break;
             }
         }
+        // SAFETY: `handle` came from `FindFirstStreamW` and is closed once, here, after the last `FindNextStreamW`.
         let _ = unsafe { FindClose(handle) };
     }
     streams

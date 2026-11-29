@@ -238,6 +238,7 @@ pub(crate) mod win {
         }
         let len = if len as usize > buf.len() {
             buf.resize(len as usize + 1, 0);
+            // SAFETY: `handle` is the caller's open file, and the buffer goes as a slice, with its length.
             unsafe { GetFinalPathNameByHandleW(handle, &mut buf, VOLUME_NAME_DOS) }
         } else {
             len

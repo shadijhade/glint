@@ -91,9 +91,9 @@ Five crates make a workspace (`Cargo.toml`): `crates/glint` is `Glint.exe` (a th
 
 ## Code style
 
--   **Formatting and lints.** `cargo fmt --all` formats everything (`rustfmt.toml` at the root sets the width, 120). Clippy is clean with `-D warnings`; an `#[allow]` needs a comment next to it saying why the lint is wrong for the case.
+-   **Formatting and lints.** `cargo fmt --all` formats everything (`rustfmt.toml` at the root sets the width, 120). Clippy is clean with `-D warnings`. Where a lint is wrong for a case, say so with `#[expect(clippy::…, reason = "…")]`, not `#[allow]`: the reason stays next to the code, and clippy says when the lint no longer fires there.
 -   **Never panic on input.** No `unwrap()`, `expect()`, indexing that can go out of bounds, or `as` cast that can truncate, on anything that comes from outside: what a person typed, file names, file contents, settings files, the index service. Return `Option` or `Result`, or clamp. `expect("…")` is for an invariant that is local and obvious, with a message saying why it holds; clippy refuses `unwrap()` everywhere but in tests.
--   **`unsafe` is for Win32 calls**, and every `unsafe` block gets a `// SAFETY:` line.
+-   **`unsafe` is for Win32 calls.** Every `unsafe` block gets a `// SAFETY:` note that says why it is sound: what it relies on (the buffer is as long as the call is told, the handle is still open, the callback only runs during the call), not what the code does. Every `unsafe fn` gets a `# Safety` section saying what its caller owes it. Clippy refuses either without one.
 -   **Where code goes.** `glint-model` is pure logic: no GPUI, no window, no I/O beyond reading what it's given, so it builds and tests fast. `glint-core` is the engine and has no window. `glint-ui` is the views. The service in `shadui-index` runs as LocalSystem and keeps few dependencies.
 -   **Comments** are plain sentences about what something is for and why, written for a newcomer. They don't restate the code. A public item gets a `///` line, and anything surprising (a Windows quirk, "Explorer sorts this way, so we do too") keeps its note.
 -   **Tests** live in `#[cfg(test)] mod tests` at the bottom of the file (or a `tests.rs` beside a big module), in plain `#[test]` functions named for what they check.

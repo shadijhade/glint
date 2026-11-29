@@ -114,6 +114,7 @@ fn record_at(
 
 /// Asks you, in a Windows dialog in front of everything, whether an agent may do `what`.
 pub fn confirm(what: &str) -> bool {
+    // SAFETY: `text` and `title` end in a NUL and outlive the call, which returns only once the dialog is closed.
     #[cfg(windows)]
     unsafe {
         use windows::Win32::UI::WindowsAndMessaging::{

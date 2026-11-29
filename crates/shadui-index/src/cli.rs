@@ -223,6 +223,10 @@ fn fail(message: &str) -> i32 {
 
 static CONSOLE_STOP: OnceLock<Arc<Stop>> = OnceLock::new();
 
+/// Ctrl+C in the console: the service's loops are told to stop.
+///
+/// # Safety
+/// For Windows to call, as a console control handler.
 unsafe extern "system" fn on_ctrl_c(_kind: u32) -> windows::core::BOOL {
     if let Some(stop) = CONSOLE_STOP.get() {
         stop.set();
@@ -242,6 +246,7 @@ fn run(args: &[String]) -> i32 {
     }
     let only = Some(letters(values(args, "--volume"))).filter(|v| !v.is_empty());
     let stop = CONSOLE_STOP.get_or_init(|| Arc::new(Stop::default())).clone();
+    // SAFETY: `on_ctrl_c` only reads `CONSOLE_STOP`, which was set just above and lives as long as the process.
     unsafe {
         let _ = SetConsoleCtrlHandler(Some(on_ctrl_c), true);
     }

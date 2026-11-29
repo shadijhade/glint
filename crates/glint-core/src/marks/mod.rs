@@ -938,7 +938,10 @@ mod tests {
         perms.set_readonly(true);
         std::fs::set_permissions(&a, perms.clone()).unwrap();
         let out = set(&[&a], label("Blue"), &w);
-        #[allow(clippy::permissions_set_readonly_false)] // so the folder can be removed
+        #[expect(
+            clippy::permissions_set_readonly_false,
+            reason = "so the test's folder can be removed; on Windows only the read-only attribute goes"
+        )]
         perms.set_readonly(false);
         std::fs::set_permissions(&a, perms).unwrap();
         assert!(out[0].after.is_err(), "{:?}", out[0].after);

@@ -350,6 +350,7 @@ mod imp {
     /// Tells File Explorer the associations changed.
     fn notify() {
         use windows::Win32::UI::Shell::{SHCNE_ASSOCCHANGED, SHCNF_IDLIST, SHChangeNotify};
+        // SAFETY: with `SHCNE_ASSOCCHANGED` the call takes no items: both are null.
         unsafe { SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, None, None) };
     }
 
@@ -392,12 +393,15 @@ mod imp {
 
         impl Drop for Key {
             fn drop(&mut self) {
+                // SAFETY: the key is the one `open` or `create` got, owned by this value and closed once.
                 let _ = unsafe { RegCloseKey(self.0) };
             }
         }
 
         fn open(path: &str, access: windows::Win32::System::Registry::REG_SAM_FLAGS) -> io::Result<Key> {
             let mut key = HKEY::default();
+            // SAFETY: the path is a NUL-terminated `HSTRING` that lives until the call returns; `key` is a local the
+            // call writes.
             check(unsafe { RegOpenKeyExW(HKEY_CURRENT_USER, &HSTRING::from(path), None, access, &mut key) })?;
             Ok(Key(key))
         }
@@ -411,6 +415,8 @@ mod imp {
             let mut kind = REG_VALUE_TYPE::default();
             let mut size = 0u32;
             let flags = RRF_RT_ANY | RRF_NOEXPAND;
+            // SAFETY: `path` and `name` are NUL-terminated `HSTRING`s that outlive the call; with no data buffer it
+            // only writes the type and the size, into two locals.
             unsafe {
                 RegGetValueW(
                     HKEY_CURRENT_USER,
@@ -425,6 +431,7 @@ mod imp {
             .ok()
             .ok()?;
             let mut data = vec![0u8; size as usize];
+            // SAFETY: as above, and `data` is `size` bytes long, as `size` tells the call.
             unsafe {
                 RegGetValueW(
                     HKEY_CURRENT_USER,
@@ -458,6 +465,8 @@ mod imp {
         /// Opens the key to write values, making it (and any above it) if needed.
         pub fn create(path: &str) -> io::Result<Key> {
             let mut key = HKEY::default();
+            // SAFETY: the path is a NUL-terminated `HSTRING` that lives until the call returns; `key` is a local the
+            // call writes, and nothing else is asked back.
             check(unsafe {
                 RegCreateKeyExW(
                     HKEY_CURRENT_USER,
@@ -476,6 +485,8 @@ mod imp {
 
         pub fn set(path: &str, name: &str, value: &Value) -> io::Result<()> {
             let key = create(path)?;
+            // SAFETY: `key` is open until it drops, after the call; the name is a NUL-terminated `HSTRING`, and the
+            // data goes as a slice.
             check(unsafe { RegSetValueExW(key.0, &HSTRING::from(name), None, value.kind, Some(&value.data)) })
         }
 
@@ -485,10 +496,12 @@ mod imp {
         }
 
         pub fn delete_value(path: &str, name: &str) -> io::Result<()> {
+            // SAFETY: both names are NUL-terminated `HSTRING`s that live until the call returns.
             gone(unsafe { RegDeleteKeyValueW(HKEY_CURRENT_USER, &HSTRING::from(path), &HSTRING::from(name)) })
         }
 
         pub fn delete_tree(path: &str) -> io::Result<()> {
+            // SAFETY: the path is a NUL-terminated `HSTRING` that lives until the call returns.
             gone(unsafe { RegDeleteTreeW(HKEY_CURRENT_USER, &HSTRING::from(path)) })
         }
 
@@ -500,6 +513,7 @@ mod imp {
                 Err(e) => return Err(e),
             };
             let (mut subkeys, mut values) = (0u32, 0u32);
+            // SAFETY: `key` is open (it drops below); the two counts are locals the call writes.
             check(unsafe {
                 RegQueryInfoKeyW(
                     key.0,
@@ -518,6 +532,7 @@ mod imp {
             })?;
             drop(key);
             if subkeys == 0 && values == 0 {
+                // SAFETY: the path is a NUL-terminated `HSTRING` that lives until the call returns.
                 gone(unsafe { RegDeleteKeyW(HKEY_CURRENT_USER, &HSTRING::from(path)) })?;
             }
             Ok(())
@@ -546,6 +561,8 @@ mod imp {
                 for i in 0.. {
                     let mut name = [0u16; 16384];
                     let mut len = name.len() as u32;
+                    // SAFETY: `key` is open; `name` is 16,384 units long, the longest a value's name can be, and `len`
+                    // says so.
                     if unsafe {
                         RegEnumValueW(
                             key.0,
@@ -570,6 +587,8 @@ mod imp {
                 for i in 0.. {
                     let mut name = [0u16; 256];
                     let mut len = name.len() as u32;
+                    // SAFETY: `key` is open; `name` is 256 units long, more than a key's name can be, and `len` says
+                    // so.
                     if unsafe {
                         RegEnumKeyExW(
                             key.0,

@@ -92,6 +92,8 @@ mod imp {
     /// Through VSS: every shadow copy of every volume, with the time VSS took it. Takes an administrator
     /// (the service): Err when Windows says no.
     pub fn list() -> Result<Vec<Snapshot>, String> {
+        // SAFETY: COM is initialized on this thread before `query` (where the thread has it already in another mode,
+        // the call fails and COM is there all the same), and uninitialized after it only if this call succeeded.
         unsafe {
             let com = CoInitializeEx(None, COINIT_MULTITHREADED).is_ok();
             let result = query();
@@ -102,7 +104,14 @@ mod imp {
         }
     }
 
+    /// Every volume's shadow copies, as VSS lists them.
+    ///
+    /// # Safety
+    /// Must be called on a thread where COM is initialized.
     unsafe fn query() -> Result<Vec<Snapshot>, String> {
+        // SAFETY: COM is initialized, by this function's contract. `name` ends in a NUL and outlives the call it is
+        // passed to; `props` goes as a slice of one. A copy's strings are Windows' allocations: the device's name is
+        // read up to its NUL, and then `free` frees them all, once.
         unsafe {
             let mgmt: IVssSnapshotMgmt = CoCreateInstance(&VssSnapshotMgmt, None, CLSCTX_ALL)
                 .map_err(|e| format!("Windows' shadow copies can't be listed: {}", e.message()))?;
@@ -149,6 +158,10 @@ mod imp {
     }
 
     /// What VSS allocated for a copy's properties (VssFreeSnapshotProperties does just this).
+    ///
+    /// # Safety
+    /// `snap` must be a copy's properties as VSS returned them, its strings not freed yet; none of them may be used
+    /// after this.
     unsafe fn free(snap: &VSS_SNAPSHOT_PROP) {
         for text in [
             snap.m_pwszSnapshotDeviceObject,
@@ -159,6 +172,8 @@ mod imp {
             snap.m_pwszExposedPath,
         ] {
             if !text.is_null() {
+                // SAFETY: by this function's contract the string is one VSS allocated and nothing uses it after this;
+                // it isn't null (checked).
                 unsafe { CoTaskMemFree(Some(text as *const _)) };
             }
         }
@@ -168,6 +183,8 @@ mod imp {
     fn volumes() -> Vec<String> {
         let mut out = Vec::new();
         let mut name = [0u16; 80];
+        // SAFETY: the name buffer goes as a slice, with its length; `find` is used only between `FindFirstVolumeW` and
+        // `FindVolumeClose`, both here.
         unsafe {
             let Ok(find) = FindFirstVolumeW(&mut name) else {
                 return out;
@@ -190,6 +207,7 @@ mod imp {
         let mut paths = [0u16; 1024];
         let mut len = 0u32;
         let name = wide(volume);
+        // SAFETY: `name` ends in a NUL and outlives the call; the buffer goes as a slice and `len` is a local.
         if unsafe { GetVolumePathNamesForVolumeNameW(PCWSTR(name.as_ptr()), Some(&mut paths), &mut len) }.is_err() {
             return String::new();
         }
@@ -229,10 +247,12 @@ mod imp {
     }
 
     fn fixed_drives() -> Vec<String> {
+        // SAFETY: the call takes nothing and returns a bit mask.
         let mask = unsafe { GetLogicalDrives() };
         (0..26u8)
             .filter(|i| mask & (1 << i) != 0)
             .map(|i| format!("{}:", (b'A' + i) as char))
+            // SAFETY: the root ends in a NUL, and the temporary that holds it lives until the call has returned.
             .filter(|d| unsafe { GetDriveTypeW(PCWSTR(wide(&format!("{d}\\")).as_ptr())) } == DRIVE_FIXED)
             .collect()
     }
@@ -240,6 +260,7 @@ mod imp {
     fn serial(root: &str) -> Option<u32> {
         let mut serial = 0u32;
         let path = wide(root);
+        // SAFETY: `path` ends in a NUL and outlives the call; `serial` is a local the call writes.
         unsafe { GetVolumeInformationW(PCWSTR(path.as_ptr()), None, Some(&mut serial), None, None, None) }.ok()?;
         Some(serial)
     }
@@ -254,6 +275,10 @@ mod imp {
     /// The names in \Device that are shadow copies (HarddiskVolumeShadowCopyN).
     fn shadow_devices() -> Vec<String> {
         let mut out = Vec::new();
+        // SAFETY: `path`, `name` and `attributes` are locals that outlive the open, and `dir` is closed once, at
+        // the end. The buffer is the 64 KB the query is told, aligned to 8 as an array of `u64`, which is what the
+        // entries (two `UNICODE_STRING`s each) need. They are read inside it only, up to the empty one Windows ends
+        // them with, and so is each name: its pointer and length are held against the buffer's ends first.
         unsafe {
             let mut path: Vec<u16> = r"\Device".encode_utf16().collect();
             let bytes = (path.len() * 2) as u16;
@@ -291,15 +316,18 @@ mod imp {
                     break;
                 }
                 let entries = buffer.as_ptr() as *const DirectoryEntry;
-                for i in 0.. {
+                // The buffer's own ends: no entry and no name is read outside them, whatever the entries say.
+                let (start, end) = (buffer.as_ptr() as usize, buffer.as_ptr() as usize + buffer.len() * 8);
+                for i in 0..buffer.len() * 8 / size_of::<DirectoryEntry>() {
                     let entry = &*entries.add(i);
                     if entry.name.Buffer.is_null() || entry.name.Length == 0 {
                         break;
                     }
-                    let name = String::from_utf16_lossy(std::slice::from_raw_parts(
-                        entry.name.Buffer.0,
-                        entry.name.Length as usize / 2,
-                    ));
+                    let (at, len) = (entry.name.Buffer.0 as usize, entry.name.Length as usize);
+                    if at < start || at % 2 != 0 || at.checked_add(len).is_none_or(|name_end| name_end > end) {
+                        break;
+                    }
+                    let name = String::from_utf16_lossy(std::slice::from_raw_parts(entry.name.Buffer.0, len / 2));
                     if name.starts_with("HarddiskVolumeShadowCopy") {
                         out.push(name);
                     }
@@ -319,6 +347,8 @@ mod imp {
         let pattern = wide(&format!("{root}*"));
         let mut data = WIN32_FIND_DATAW::default();
         let mut newest = 0i64;
+        // SAFETY: `pattern` ends in a NUL and outlives the call; `data` is a `WIN32_FIND_DATAW`, the structure
+        // `FindExInfoBasic` fills; `find` is used only between `FindFirstFileExW` and `FindClose`, both here.
         unsafe {
             let Ok(find) = FindFirstFileExW(
                 PCWSTR(pattern.as_ptr()),

@@ -342,7 +342,6 @@ impl StreamSource {
     /// One pass through the stream for `wanted` (sorted by offset). Returns whether to go on, and
     /// the entries it didn't serve: on a stop, every one left; otherwise those whose data is shared
     /// with one already passed (a hard link's), for another pass.
-    #[allow(clippy::type_complexity)]
     fn pass(
         &self,
         file: &Path,
@@ -389,7 +388,6 @@ impl StreamSource {
 /// returning false. With `to_end`, an entry is read on to the stream's end. Returns whether to go
 /// on, and the entries not served: on a stop, every one left; otherwise those whose data comes before
 /// what was already passed (entries sharing bytes, as a tar's hard links do), for another pass.
-#[allow(clippy::type_complexity)]
 pub fn serve_in_order(
     stream: &mut dyn Read,
     wanted: &[(u64, u64, usize)],

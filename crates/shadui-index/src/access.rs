@@ -89,6 +89,8 @@ struct Local(*mut core::ffi::c_void);
 impl Drop for Local {
     fn drop(&mut self) {
         if !self.0.is_null() {
+            // SAFETY: the pointer is one Windows allocated for this value with `LocalAlloc` (a SID, a security
+            // descriptor or an ACL); it isn't null (checked) and is freed once.
             unsafe { LocalFree(Some(HLOCAL(self.0))) };
         }
     }
@@ -100,9 +102,11 @@ fn local_folder(path: &str) -> Result<(), Failure> {
     if bytes.len() < 3 || !bytes[0].is_ascii_alphabetic() || &bytes[1..3] != b":\\" {
         return Err(Failure::NotAFolder);
     }
+    // SAFETY: the wide string ends in a NUL, and the temporary that holds it lives until the call has returned.
     if unsafe { GetDriveTypeW(PCWSTR(wide(&path[..3]).as_ptr())) } == DRIVE_REMOTE {
         return Err(Failure::NotAFolder);
     }
+    // SAFETY: the wide string ends in a NUL, and the temporary that holds it lives until the call has returned.
     let attrs = unsafe { GetFileAttributesW(PCWSTR(wide(path).as_ptr())) };
     if attrs == INVALID_FILE_ATTRIBUTES {
         return Err(Failure::Other(io::Error::last_os_error()));
@@ -124,6 +128,10 @@ pub fn grant(path: &str, sid: &str) -> Result<(), Failure> {
     }
     local_folder(path)?;
     let name = wide(path);
+    // SAFETY: each of the three things Windows allocates here (the SID, the security descriptor, the new ACL) goes into
+    // a `Local` as soon as it exists, so it is freed once on every way out, after its last use. `dacl` points into the
+    // descriptor and is used only while that lives, and the trustee's name is the SID, as `TRUSTEE_IS_SID` says. The
+    // strings end in a NUL and outlive their calls.
     unsafe {
         let mut user = PSID::default();
         ConvertStringSidToSidW(PCWSTR(wide(sid).as_ptr()), &mut user).map_err(|e| Failure::Other(os_error(e)))?;

@@ -41,12 +41,15 @@ pub struct AlignedBuf {
     layout: Layout,
 }
 
+// SAFETY: the buffer is bytes this value alone owns, as a `Vec<u8>` owns its own: nothing about it belongs to one
+// thread.
 unsafe impl Send for AlignedBuf {}
 
 impl AlignedBuf {
     pub fn new(len: usize) -> Self {
         // 4096 is a power of two, and a read buffer is megabytes: far below the sizes a layout refuses.
         let layout = Layout::from_size_align(len.max(4096), 4096).expect("a read buffer's size fits a layout");
+        // SAFETY: the layout's size is at least 4096, never zero.
         let ptr = unsafe { alloc_zeroed(layout) };
         assert!(!ptr.is_null(), "out of memory for a {}-byte read buffer", layout.size());
         AlignedBuf { ptr, layout }
@@ -56,18 +59,23 @@ impl AlignedBuf {
 impl Deref for AlignedBuf {
     type Target = [u8];
     fn deref(&self) -> &[u8] {
+        // SAFETY: `ptr` is the `layout.size()` zeroed bytes `new` allocated (it never keeps a null), owned by `self`
+        // and borrowed with it.
         unsafe { std::slice::from_raw_parts(self.ptr, self.layout.size()) }
     }
 }
 
 impl DerefMut for AlignedBuf {
     fn deref_mut(&mut self) -> &mut [u8] {
+        // SAFETY: `ptr` is the `layout.size()` zeroed bytes `new` allocated (it never keeps a null), owned by `self`
+        // alone, which is borrowed mutably for as long as the slice.
         unsafe { std::slice::from_raw_parts_mut(self.ptr, self.layout.size()) }
     }
 }
 
 impl Drop for AlignedBuf {
     fn drop(&mut self) {
+        // SAFETY: `ptr` and `layout` are the ones `new` allocated with, and nothing borrows the bytes any more.
         unsafe { dealloc(self.ptr, self.layout) }
     }
 }
@@ -105,18 +113,21 @@ pub struct Volume {
 fn file_system(letter: char) -> Option<String> {
     let root = wide(format!(r"{letter}:\"));
     let mut fs = [0u16; MAX_PATH as usize + 1];
+    // SAFETY: `root` ends in a NUL and outlives the call; the buffer goes as a slice, with its length.
     unsafe { GetVolumeInformationW(PCWSTR(root.as_ptr()), None, None, None, None, Some(&mut fs)) }.ok()?;
     Some(String::from_utf16_lossy(&fs).trim_end_matches('\0').to_string())
 }
 
 /// Local fixed drives the index reads, by letter: NTFS, and ReFS (Dev Drives).
 pub fn fixed_indexed_drives() -> Vec<char> {
+    // SAFETY: the call takes nothing and returns a bit mask.
     let mask = unsafe { GetLogicalDrives() };
     (0..26u8)
         .filter(|i| mask & (1 << i) != 0)
         .map(|i| (b'A' + i) as char)
         .filter(|&letter| {
             let root = wide(format!(r"{letter}:\"));
+            // SAFETY: `root` ends in a NUL and outlives the call.
             if unsafe { GetDriveTypeW(PCWSTR(root.as_ptr())) } != DRIVE_FIXED {
                 return false;
             }
@@ -128,6 +139,7 @@ pub fn fixed_indexed_drives() -> Vec<char> {
 impl Volume {
     pub fn open(letter: char) -> io::Result<Volume> {
         let path = wide(format!(r"\\.\{letter}:"));
+        // SAFETY: `path` ends in a NUL and outlives the call; no security attributes and no template are passed.
         let handle = unsafe {
             CreateFileW(
                 PCWSTR(path.as_ptr()),
@@ -142,12 +154,16 @@ impl Volume {
         .map_err(os_error)?;
         let handle = Handle(handle);
         let mut data = NTFS_VOLUME_DATA_BUFFER::default();
-        if let Err(e) = ioctl(&handle, FSCTL_GET_NTFS_VOLUME_DATA, &[], as_bytes_mut(&mut data)) {
+        // SAFETY: `NTFS_VOLUME_DATA_BUFFER` is integers alone (five of 64 bits, four of 32, five of 64): 96 bytes
+        // with no padding.
+        let bytes = unsafe { as_bytes_mut(&mut data) };
+        if let Err(e) = ioctl(&handle, FSCTL_GET_NTFS_VOLUME_DATA, NO_INPUT, bytes) {
             if file_system(letter).as_deref() != Some("ReFS") {
                 return Err(e);
             }
             let root = wide(format!(r"{letter}:\"));
             let mut serial = 0u32;
+            // SAFETY: `root` ends in a NUL and outlives the call; `serial` is a local the call writes.
             unsafe { GetVolumeInformationW(PCWSTR(root.as_ptr()), None, Some(&mut serial), None, None, None) }
                 .map_err(os_error)?;
             let geometry = Geometry {
@@ -218,6 +234,8 @@ impl Volume {
         overlapped.Anonymous.Anonymous.Offset = offset as u32;
         overlapped.Anonymous.Anonymous.OffsetHigh = (offset >> 32) as u32;
         let mut read = 0;
+        // SAFETY: the volume isn't opened for overlapped I/O, so the read is over when the call returns: `overlapped`
+        // only says where to read. The buffer goes as a slice and `read` is a local.
         unsafe { ReadFile(self.handle.0, Some(buf), Some(&mut read), Some(&mut overlapped)) }.map_err(os_error)?;
         if read as usize != buf.len() {
             return Err(io::Error::new(
@@ -453,7 +471,7 @@ impl Volume {
         };
         // The output header is 12 bytes; Windows wants room for its padded size plus a record.
         let mut out = vec![0u8; 16 + self.geometry.record_size as usize];
-        let len = ioctl(&self.handle, FSCTL_GET_NTFS_FILE_RECORD, as_bytes(&input), &mut out)?;
+        let len = ioctl(&self.handle, FSCTL_GET_NTFS_FILE_RECORD, Some(&input), &mut out)?;
         // For a record not in use, NTFS answers with the closest one before it that is.
         let (Some(returned), Some(size)) = (le::u64_at(&out, 0), le::u32_at(&out, 8)) else {
             return Ok(None);
@@ -554,7 +572,9 @@ impl Volume {
     /// The journal's position, or None when the volume has none.
     pub fn journal(&self) -> io::Result<Option<Journal>> {
         let mut data = USN_JOURNAL_DATA_V0::default();
-        match ioctl(&self.handle, FSCTL_QUERY_USN_JOURNAL, &[], as_bytes_mut(&mut data)) {
+        // SAFETY: `USN_JOURNAL_DATA_V0` is seven 64-bit integers, with no padding.
+        let bytes = unsafe { as_bytes_mut(&mut data) };
+        match ioctl(&self.handle, FSCTL_QUERY_USN_JOURNAL, NO_INPUT, bytes) {
             Ok(_) => Ok(Some(Journal {
                 id: data.UsnJournalID,
                 first_usn: data.FirstUsn,
@@ -576,6 +596,7 @@ impl Volume {
     /// takes a handle with write access.
     pub fn create_journal(&self) -> io::Result<()> {
         let path = wide(format!(r"\\.\{}:", self.letter));
+        // SAFETY: `path` ends in a NUL and outlives the call; no security attributes and no template are passed.
         let handle = unsafe {
             CreateFileW(
                 PCWSTR(path.as_ptr()),
@@ -592,13 +613,14 @@ impl Volume {
             MaximumSize: 32 << 20,
             AllocationDelta: 8 << 20,
         };
-        ioctl(&Handle(handle), FSCTL_CREATE_USN_JOURNAL, as_bytes(&input), &mut []).map(|_| ())
+        ioctl(&Handle(handle), FSCTL_CREATE_USN_JOURNAL, Some(&input), &mut []).map(|_| ())
     }
 
     /// A second handle on the volume for waiting on the journal (`Waiter`): a blocking read holds its handle's
     /// file object, so it can't share the one the index reads records through.
     pub fn waiter(&self) -> io::Result<Waiter> {
         let path = wide(format!(r"\\.\{}:", self.letter));
+        // SAFETY: `path` ends in a NUL and outlives the call; no security attributes and no template are passed.
         let handle = unsafe {
             CreateFileW(
                 PCWSTR(path.as_ptr()),
@@ -628,7 +650,7 @@ impl Volume {
             MaxMajorVersion: 3,
         };
         let len =
-            ioctl(&self.handle, FSCTL_READ_USN_JOURNAL, as_bytes(&input), buf).map_err(|e| match e.raw_os_error() {
+            ioctl(&self.handle, FSCTL_READ_USN_JOURNAL, Some(&input), buf).map_err(|e| match e.raw_os_error() {
                 Some(
                     ERROR_JOURNAL_ENTRY_DELETED
                     | ERROR_JOURNAL_DELETE_IN_PROGRESS
@@ -667,7 +689,7 @@ impl Waiter {
             MinMajorVersion: 2,
             MaxMajorVersion: 3,
         };
-        ioctl(&self.handle, FSCTL_READ_USN_JOURNAL, as_bytes(&input), buf)
+        ioctl(&self.handle, FSCTL_READ_USN_JOURNAL, Some(&input), buf)
     }
 
     /// Ends a `wait` in progress on another thread (its call fails with ERROR_OPERATION_ABORTED). One that
@@ -757,24 +779,33 @@ pub(crate) fn merge(builder: &mut Builder, number: u64, parsed: Parsed) {
     }
 }
 
-fn as_bytes<T>(value: &T) -> &[u8] {
-    unsafe { std::slice::from_raw_parts(value as *const T as *const u8, size_of::<T>()) }
-}
-
-fn as_bytes_mut<T>(value: &mut T) -> &mut [u8] {
+/// A structure Windows fills in, as the bytes it writes.
+///
+/// # Safety
+/// `T` must be made of integers alone, with no padding between or after them: any bytes at all are then a `T`.
+unsafe fn as_bytes_mut<T>(value: &mut T) -> &mut [u8] {
+    // SAFETY: the bytes are `value`'s own, borrowed for as long as it is; by this function's contract every one of
+    // them is initialized, and whatever is written to them leaves a valid `T`.
     unsafe { std::slice::from_raw_parts_mut(value as *mut T as *mut u8, size_of::<T>()) }
 }
 
-/// DeviceIoControl on a synchronous handle; returns the bytes written to `output`.
-fn ioctl(handle: &Handle, code: u32, input: &[u8], output: &mut [u8]) -> io::Result<usize> {
+/// For an [`ioctl`] that takes no input.
+const NO_INPUT: Option<&()> = None;
+
+/// DeviceIoControl on a synchronous handle, its input a structure (or [`NO_INPUT`]); returns the bytes written to
+/// `output`.
+fn ioctl<I>(handle: &Handle, code: u32, input: Option<&I>, output: &mut [u8]) -> io::Result<usize> {
     let mut returned = 0u32;
+    // SAFETY: the input is a live structure, passed by its address and its size: Windows reads it as it is, and no
+    // slice of bytes is made of it here (a structure's padding isn't bytes Rust may read). The output goes with its
+    // slice's length, and with no `OVERLAPPED` on a synchronous handle the call is over when it returns.
     unsafe {
         DeviceIoControl(
             handle.0,
             code,
-            (!input.is_empty()).then_some(input.as_ptr() as *const _),
-            input.len() as u32,
-            (!output.is_empty()).then_some(output.as_mut_ptr() as *mut _),
+            input.map(|input| (input as *const I).cast()),
+            input.map_or(0, |_| size_of::<I>() as u32),
+            (!output.is_empty()).then_some(output.as_mut_ptr().cast()),
             output.len() as u32,
             Some(&mut returned),
             None,

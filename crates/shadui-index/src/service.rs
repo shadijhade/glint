@@ -134,7 +134,7 @@ struct Control {
     stop: Arc<Stop>,
 }
 
-// The handle is a token the service manager hands out; it's used from any thread.
+// SAFETY: the handle is a token the service manager hands out, good on any thread.
 unsafe impl Send for Control {}
 
 static CONTROL: OnceLock<Mutex<Control>> = OnceLock::new();
@@ -154,6 +154,8 @@ fn report(status: SERVICE_STATUS_HANDLE, state: SERVICE_STATUS_CURRENT_STATE, ex
         dwCheckPoint: 0,
         dwWaitHint: wait_hint,
     };
+    // SAFETY: the handle goes by value (one the service manager no longer knows makes the call fail), and `status_info`
+    // is a local.
     unsafe {
         let _ = SetServiceStatus(status, &status_info);
     }
@@ -169,11 +171,18 @@ pub fn dispatch() -> io::Result<()> {
         },
         SERVICE_TABLE_ENTRYW::default(),
     ];
+    // SAFETY: `table` ends with the empty entry the call reads up to, and its one name ends in a NUL; both outlive the
+    // call, which returns only once the service has stopped.
     unsafe { StartServiceCtrlDispatcherW(table.as_ptr()) }.map_err(os_error)
 }
 
+/// The service's main function: the service manager calls it, on a thread of its own, once `dispatch` has connected.
+///
+/// # Safety
+/// For the service control dispatcher to call.
 unsafe extern "system" fn service_main(_argc: u32, _argv: *mut PWSTR) {
     let name = wide(crate::SERVICE_NAME);
+    // SAFETY: `name` ends in a NUL and outlives the call; `control` takes no context, so none is given.
     let Ok(status) = (unsafe { RegisterServiceCtrlHandlerExW(PCWSTR(name.as_ptr()), Some(control), None) }) else {
         return;
     };
@@ -199,6 +208,10 @@ unsafe extern "system" fn service_main(_argc: u32, _argv: *mut PWSTR) {
     report(status, SERVICE_STOPPED, exit, 0);
 }
 
+/// What the service manager asks of the running service: to stop (at shutdown too), or how it is.
+///
+/// # Safety
+/// For the service manager to call, as the handler `service_main` registers.
 unsafe extern "system" fn control(
     code: u32,
     _kind: u32,

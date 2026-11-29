@@ -883,7 +883,10 @@ pub(crate) fn clear_read_only(path: &Path) {
     if let Ok(meta) = std::fs::metadata(path) {
         let mut permissions = meta.permissions();
         if permissions.readonly() {
-            #[allow(clippy::permissions_set_readonly_false)]
+            #[expect(
+                clippy::permissions_set_readonly_false,
+                reason = "on Windows this clears the read-only attribute and nothing more"
+            )]
             permissions.set_readonly(false);
             let _ = std::fs::set_permissions(path, permissions);
         }
@@ -928,6 +931,7 @@ fn rename(from: &Path, to: &Path) -> std::io::Result<()> {
     use windows::core::PCWSTR;
     let (a, b) = (crate::fsx::wide(from), crate::fsx::wide(to));
     // Not MOVEFILE_COPY_ALLOWED: across drives it fails, and the queue copies instead.
+    // SAFETY: `a` and `b` are NUL-terminated (`fsx::wide`) and outlive the call.
     unsafe { MoveFileExW(PCWSTR(a.as_ptr()), PCWSTR(b.as_ptr()), MOVE_FILE_FLAGS(0)) }.map_err(crate::fsx::io_error)
 }
 
@@ -954,6 +958,8 @@ fn copy_plain(from: &Path, to: &Path) -> Result<(), String> {
     use windows::Win32::Storage::FileSystem::{COPY_FILE_COPY_SYMLINK, CopyFileExW};
     use windows::core::PCWSTR;
     let (a, b) = (crate::fsx::wide(from), crate::fsx::wide(to));
+    // SAFETY: `a` and `b` are NUL-terminated (`fsx::wide`) and outlive the call; no progress routine and no cancel flag
+    // are passed.
     let mut res = unsafe {
         CopyFileExW(
             PCWSTR(a.as_ptr()),
@@ -970,6 +976,8 @@ fn copy_plain(from: &Path, to: &Path) -> Result<(), String> {
         if let Some(parent) = to.parent() {
             let _ = std::fs::create_dir_all(parent);
         }
+        // SAFETY: `a` and `b` are NUL-terminated (`fsx::wide`) and outlive the call; no progress routine and no cancel
+        // flag are passed.
         res = unsafe {
             CopyFileExW(
                 PCWSTR(a.as_ptr()),
@@ -996,6 +1004,11 @@ struct Progress<'a> {
     base: u64,
 }
 
+/// What `CopyFileExW` calls as a copy goes: the job hears how far it is, waits here while it is paused, and stops the
+/// copy when it is cancelled.
+///
+/// # Safety
+/// For `CopyFileExW` to call: `data` must be the `Progress` that `copy_file` passed with it, alive for the copy.
 #[cfg(windows)]
 unsafe extern "system" fn progress(
     _total: i64,
@@ -1039,6 +1052,8 @@ fn copy_file(from: &Path, to: &Path, job: &Job, done: &AtomicU64, base: u64) -> 
     use windows::core::PCWSTR;
     let (a, b) = (crate::fsx::wide(from), crate::fsx::wide(to));
     let context = Progress { job, done, base };
+    // SAFETY: `a` and `b` are NUL-terminated and outlive the call; `context` is a local that does too, and `progress`
+    // is called only during the call, with that pointer.
     let mut result = unsafe {
         CopyFileExW(
             PCWSTR(a.as_ptr()),
@@ -1056,6 +1071,8 @@ fn copy_file(from: &Path, to: &Path, job: &Job, done: &AtomicU64, base: u64) -> 
         if let Some(parent) = to.parent() {
             let _ = std::fs::create_dir_all(parent);
         }
+        // SAFETY: `a` and `b` are NUL-terminated and outlive the call; `context` is a local that does too, and
+        // `progress` is called only during the call, with that pointer.
         result = unsafe {
             CopyFileExW(
                 PCWSTR(a.as_ptr()),
@@ -1104,18 +1121,22 @@ fn hash(path: &Path, from_disk: bool, job: &Job) -> Result<blake3::Hash, String>
     impl AlignedBuf {
         fn new() -> Result<Self, String> {
             let layout = std::alloc::Layout::from_size_align(CHUNK, 4096).map_err(|e| e.to_string())?;
-            let ptr = unsafe { std::alloc::alloc(layout) };
+            // SAFETY: the layout's size is `CHUNK`, which isn't zero.
+            let ptr = unsafe { std::alloc::alloc_zeroed(layout) };
             if ptr.is_null() {
                 return Err("Out of memory".into());
             }
             Ok(Self { ptr, layout })
         }
         fn as_mut_slice(&mut self) -> &mut [u8] {
+            // SAFETY: `ptr` is the `CHUNK` zeroed bytes `new` allocated; they belong to `self` alone, which is borrowed
+            // for as long as the slice.
             unsafe { std::slice::from_raw_parts_mut(self.ptr, CHUNK) }
         }
     }
     impl Drop for AlignedBuf {
         fn drop(&mut self) {
+            // SAFETY: `ptr` and `layout` are the ones `new` allocated with, and nothing borrows the bytes any more.
             unsafe { std::alloc::dealloc(self.ptr, self.layout) };
         }
     }

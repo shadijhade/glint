@@ -103,7 +103,10 @@ impl FileList {
 
     /// A header cell: a button that sorts by `key`, with the arrow when it is the sort, and the edge that
     /// resizes the column when it is one.
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "what one header cell is: its key, its name, the sort, its column and its width"
+    )]
     fn sort_cell(
         &self,
         key: SortKey,

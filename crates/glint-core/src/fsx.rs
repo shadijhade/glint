@@ -361,6 +361,7 @@ pub fn on_other_computer(path: &str) -> bool {
         return !path.starts_with(r"\\?\") || path.starts_with(r"\\?\UNC\");
     }
     path.get(..3)
+        // SAFETY: the wide string is NUL-terminated, and the temporary that holds it lives until the call has returned.
         .is_some_and(|root| unsafe { GetDriveTypeW(PCWSTR(win::wide_str(root).as_ptr())) } == DRIVE_REMOTE)
 }
 
@@ -387,7 +388,7 @@ fn shares(server: &str) -> io::Result<Vec<Entry>> {
     let name = win::wide_str(&format!(r"\\{server}"));
     let mut buffer: *mut u8 = std::ptr::null_mut();
     let (mut read, mut total) = (0u32, 0u32);
-    // Safety: the out-parameters live through the call; what it fills in is freed below.
+    // SAFETY: the out-parameters live through the call; what it fills in is freed below.
     let status = unsafe {
         NetShareEnum(
             PCWSTR(name.as_ptr()),
@@ -400,16 +401,19 @@ fn shares(server: &str) -> io::Result<Vec<Entry>> {
         )
     };
     let entries = if status == NERR_Success || status == ERROR_MORE_DATA {
-        // Safety: on success the buffer holds `read` SHARE_INFO_1 records, their names in it too.
         let infos = if buffer.is_null() {
             &[][..]
         } else {
+            // SAFETY: on success the buffer holds `read` SHARE_INFO_1 records, their names in it too, until it is
+            // freed below.
             unsafe { std::slice::from_raw_parts(buffer as *const SHARE_INFO_1, read as usize) }
         };
         Ok(infos
             .iter()
             .filter(|s| s.shi1_type.0 & STYPE_MASK.0 == STYPE_DISKTREE.0)
             .map(|s| {
+                // SAFETY: the name is a NUL-terminated string inside the buffer `NetShareEnum` filled, which is freed
+                // only after this.
                 let name = unsafe { s.shi1_netname.to_string() }.unwrap_or_default();
                 let admin = s.shi1_type.0 & STYPE_SPECIAL.0 != 0 || name.ends_with('$');
                 Entry {
@@ -426,6 +430,8 @@ fn shares(server: &str) -> io::Result<Vec<Entry>> {
         Err(io::Error::from_raw_os_error(status as i32))
     };
     if !buffer.is_null() {
+        // SAFETY: `buffer` is the allocation `NetShareEnum` returned, not null; it is freed once, after the last use of
+        // what it holds (`entries` owns its strings).
         unsafe { NetApiBufferFree(Some(buffer as *const _)) };
     }
     entries
@@ -830,6 +836,9 @@ mod win {
 
     type Found = unsafe extern "system" fn() -> isize;
 
+    // SAFETY: the two functions are looked up by their documented names in system DLLs that stay loaded for the life of
+    // the process, and each is cast to its documented signature: `CHAR RtlSetThreadPlaceholderCompatibilityMode(CHAR)`
+    // and `CF_PLACEHOLDER_STATE CfGetPlaceholderStateFromAttributeTag(DWORD, DWORD)`.
     static PLACEHOLDERS: std::sync::LazyLock<Option<Placeholders>> = std::sync::LazyLock::new(|| unsafe {
         use windows::Win32::System::LibraryLoader::{
             GetModuleHandleW, GetProcAddress, LOAD_LIBRARY_SEARCH_SYSTEM32, LoadLibraryExW,
@@ -859,6 +868,8 @@ mod win {
             Exposed(
                 PLACEHOLDERS
                     .as_ref()
+                    // SAFETY: the pointer is `RtlSetThreadPlaceholderCompatibilityMode`, found and typed in
+                    // `PLACEHOLDERS`; it takes the mode by value.
                     .map(|p| unsafe { (p.set_mode)(PHCM_EXPOSE_PLACEHOLDERS) })
                     .filter(|&before| before >= 0),
             )
@@ -868,6 +879,8 @@ mod win {
     impl Drop for Exposed {
         fn drop(&mut self) {
             if let (Some(p), Some(before)) = (PLACEHOLDERS.as_ref(), self.0) {
+                // SAFETY: the pointer is `RtlSetThreadPlaceholderCompatibilityMode`, found and typed in `PLACEHOLDERS`;
+                // it takes the mode by value.
                 unsafe { (p.set_mode)(before) };
             }
         }
@@ -888,6 +901,8 @@ mod win {
         else {
             return attrs;
         };
+        // SAFETY: the pointer is `CfGetPlaceholderStateFromAttributeTag`, found and typed in `PLACEHOLDERS`; it takes
+        // two numbers and reads no memory of ours.
         let state = unsafe { (p.state)(attrs, tag) };
         let attrs = (attrs & !PLACEHOLDER_ONLY) | CLOUD;
         if state & IN_SYNC == 0 {
@@ -928,6 +943,8 @@ mod win {
         let pattern = wide(&Path::new(dir).join("*"));
         let mut data = WIN32_FIND_DATAW::default();
         let exposed = Exposed::new();
+        // SAFETY: `pattern` is NUL-terminated (`wide`) and outlives the call; `data` is a `WIN32_FIND_DATAW`, the
+        // structure `FindExInfoBasic` fills.
         let found = unsafe {
             FindFirstFileExW(
                 PCWSTR(pattern.as_ptr()),
@@ -961,6 +978,7 @@ mod win {
                     data.ftLastWriteTime,
                 ));
             }
+            // SAFETY: `handle` came from `FindFirstFileExW` above and isn't closed yet; `data` is a live local.
             if let Err(e) = unsafe { FindNextFileW(handle, &mut data) } {
                 break if e.code() == ERROR_NO_MORE_FILES.to_hresult() {
                     Ok(())
@@ -969,6 +987,7 @@ mod win {
                 };
             }
         };
+        // SAFETY: `handle` came from `FindFirstFileExW` and is closed once, here, after the last `FindNextFileW`.
         unsafe {
             let _ = FindClose(handle);
         }
@@ -981,6 +1000,8 @@ mod win {
     pub fn count_dir_raw(dir: &str) -> io::Result<super::DirCounts> {
         let pattern = wide(&Path::new(dir).join("*"));
         let mut data = WIN32_FIND_DATAW::default();
+        // SAFETY: `pattern` is NUL-terminated (`wide`) and outlives the call; `data` is a `WIN32_FIND_DATAW`, the
+        // structure `FindExInfoBasic` fills.
         let found = unsafe {
             FindFirstFileExW(
                 PCWSTR(pattern.as_ptr()),
@@ -1012,6 +1033,7 @@ mod win {
                 };
                 counts.add(is_dir, size);
             }
+            // SAFETY: `handle` came from `FindFirstFileExW` above and isn't closed yet; `data` is a live local.
             if let Err(e) = unsafe { FindNextFileW(handle, &mut data) } {
                 break if e.code() == ERROR_NO_MORE_FILES.to_hresult() {
                     Ok(())
@@ -1020,6 +1042,7 @@ mod win {
                 };
             }
         };
+        // SAFETY: `handle` came from `FindFirstFileExW` and is closed once, here, after the last `FindNextFileW`.
         unsafe {
             let _ = FindClose(handle);
         }
@@ -1031,6 +1054,8 @@ mod win {
         use windows::Win32::Storage::FileSystem::FindExSearchLimitToDirectories;
         let pattern = wide(&Path::new(dir).join("*"));
         let mut data = WIN32_FIND_DATAW::default();
+        // SAFETY: `pattern` is NUL-terminated (`wide`) and outlives the call; `data` is a `WIN32_FIND_DATAW`, the
+        // structure `FindExInfoBasic` fills.
         let found = unsafe {
             FindFirstFileExW(
                 PCWSTR(pattern.as_ptr()),
@@ -1063,6 +1088,7 @@ mod win {
                     entries.push(entry(name, attrs, 0, 0, data.ftLastWriteTime));
                 }
             }
+            // SAFETY: `handle` came from `FindFirstFileExW` above and isn't closed yet; `data` is a live local.
             if let Err(e) = unsafe { FindNextFileW(handle, &mut data) } {
                 break if e.code() == ERROR_NO_MORE_FILES.to_hresult() {
                     Ok(())
@@ -1071,6 +1097,7 @@ mod win {
                 };
             }
         };
+        // SAFETY: `handle` came from `FindFirstFileExW` and is closed once, here, after the last `FindNextFileW`.
         unsafe {
             let _ = FindClose(handle);
         }
@@ -1083,6 +1110,8 @@ mod win {
         use windows::Win32::Storage::FileSystem::FindExSearchLimitToDirectories;
         let pattern = wide(&Path::new(dir).join("*"));
         let mut data = WIN32_FIND_DATAW::default();
+        // SAFETY: `pattern` is NUL-terminated (`wide`) and outlives the call; `data` is a `WIN32_FIND_DATAW`, the
+        // structure `FindExInfoBasic` fills.
         let handle = unsafe {
             FindFirstFileExW(
                 PCWSTR(pattern.as_ptr()),
@@ -1114,11 +1143,13 @@ mod win {
                 found = Some(true);
                 break;
             }
+            // SAFETY: `handle` came from `FindFirstFileExW` above and isn't closed yet; `data` is a live local.
             if unsafe { FindNextFileW(handle, &mut data) }.is_err() {
                 found = Some(false);
                 break;
             }
         }
+        // SAFETY: `handle` came from `FindFirstFileExW` and is closed once, here, after the last `FindNextFileW`.
         unsafe {
             let _ = FindClose(handle);
         }
@@ -1129,6 +1160,8 @@ mod win {
     pub fn probe(dir: &str) -> io::Result<()> {
         let pattern = wide(&Path::new(dir).join("*"));
         let mut data = WIN32_FIND_DATAW::default();
+        // SAFETY: `pattern` is NUL-terminated (`wide`) and outlives the call; `data` is a `WIN32_FIND_DATAW`, the
+        // structure `FindExInfoBasic` fills.
         let found = unsafe {
             FindFirstFileExW(
                 PCWSTR(pattern.as_ptr()),
@@ -1141,6 +1174,7 @@ mod win {
         };
         match found {
             Ok(handle) => {
+                // SAFETY: `handle` was just returned by `FindFirstFileExW` and is closed once, here.
                 unsafe {
                     let _ = FindClose(handle);
                 }
@@ -1161,6 +1195,8 @@ mod win {
     pub fn stat_sized(path: &str) -> Option<(Entry, u64)> {
         let mut data = WIN32_FILE_ATTRIBUTE_DATA::default();
         let wide = wide(Path::new(path));
+        // SAFETY: `wide` is NUL-terminated and outlives the call; `data` is a `WIN32_FILE_ATTRIBUTE_DATA`, the
+        // structure `GetFileExInfoStandard` fills.
         unsafe {
             GetFileAttributesExW(
                 PCWSTR(wide.as_ptr()),
@@ -1259,6 +1295,7 @@ pub(crate) fn drives() -> Vec<Drive> {
     use std::time::Duration;
     use windows::Win32::Storage::FileSystem::GetLogicalDrives;
 
+    // SAFETY: the call takes nothing and returns a bit mask.
     let mask = unsafe { GetLogicalDrives() };
     let letters: Vec<char> = (0..26u8)
         .filter(|i| mask & (1 << i) != 0)
@@ -1308,6 +1345,8 @@ fn wsl_distros() -> Vec<Drive> {
 
     let lxss = r"Software\Microsoft\Windows\CurrentVersion\Lxss";
     let mut root = HKEY::default();
+    // SAFETY: the key's name is a NUL-terminated `HSTRING` that lives until the call returns; `root` is a local the
+    // call writes.
     if unsafe { RegOpenKeyExW(HKEY_CURRENT_USER, &HSTRING::from(lxss), None, KEY_READ, &mut root) }.is_err() {
         return Vec::new();
     }
@@ -1315,6 +1354,7 @@ fn wsl_distros() -> Vec<Drive> {
     for i in 0..64 {
         let mut buf = [0u16; 256];
         let mut len = buf.len() as u32;
+        // SAFETY: `buf` is 256 units long and `len` says so; `root` was opened above and isn't closed yet.
         if unsafe { RegEnumKeyExW(root, i, Some(PWSTR(buf.as_mut_ptr())), &mut len, None, None, None, None) }.is_err() {
             break;
         }
@@ -1336,6 +1376,7 @@ fn wsl_distros() -> Vec<Drive> {
             }
         }
     }
+    // SAFETY: `root` was opened above and is closed once, here, after its last use.
     let _ = unsafe { RegCloseKey(root) };
     distros.sort_by_key(|d| d.label.to_ascii_lowercase());
     distros
@@ -1353,6 +1394,8 @@ fn drive_info(letter: char) -> Drive {
     let mut label = [0u16; 261];
     let mut fs = [0u16; 261];
     let (mut free, mut total) = (0u64, 0u64);
+    // SAFETY: `root` is NUL-terminated and outlives the calls; the two name buffers go as slices, with their lengths;
+    // `free` and `total` are locals the last call writes.
     let kind = unsafe {
         // No "There is no disk in the drive" dialogs for empty card readers.
         let _ = SetThreadErrorMode(SEM_FAILCRITICALERRORS, None);
@@ -1380,6 +1423,7 @@ fn drive_info(letter: char) -> Drive {
         let local = win::wide_str(&format!("{letter}:"));
         let mut remote = [0u16; 512];
         let mut len = remote.len() as u32;
+        // SAFETY: `local` is NUL-terminated and outlives the call; `remote` is 512 units long and `len` says so.
         if unsafe { WNetGetConnectionW(PCWSTR(local.as_ptr()), Some(PWSTR(remote.as_mut_ptr())), &mut len) }.is_ok() {
             label = text(&remote);
         }

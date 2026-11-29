@@ -568,7 +568,10 @@ impl Explorer {
 
 /// Copies or moves `sources` into `target`, shown in `target_tab`, and reads the folder the items left (`tab`)
 /// again after a move. The common half of [`Explorer::copy_to_other_pane`] and [`Explorer::copy_staged`].
-#[allow(clippy::too_many_arguments)] // The operation's own parts, passed through from the two callers.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the operation's own parts, passed through from the two callers"
+)]
 async fn copy_into(
     this: &WeakEntity<Explorer>,
     cx: &mut AsyncApp,

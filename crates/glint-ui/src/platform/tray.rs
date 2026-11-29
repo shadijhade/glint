@@ -184,6 +184,10 @@ pub fn shutdown() {
     }
 }
 
+/// The tray window's procedure: clicks on the icon, its menu, the global shortcut, and Explorer starting again.
+///
+/// # Safety
+/// For Windows to call, as the window procedure of the tray's window.
 unsafe extern "system" fn tray_proc(window: HWND, message: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
     let taskbar = TASKBAR_CREATED.load(Ordering::Acquire);
     if taskbar != 0 && message == taskbar {

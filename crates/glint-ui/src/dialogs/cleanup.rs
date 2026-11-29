@@ -1540,7 +1540,10 @@ enum Pick {
 /// so a screen reader hears "Big files, tab, selected". Add its content with `.child(..)`. Enter and Space pick
 /// it; the arrows move to a neighbour and pick it, as native tabs do. Only the picked item is a tab stop, so Tab
 /// passes through the group in one stop.
-#[allow(clippy::too_many_arguments)] // Each is a different thing a control is made of; a struct would only rename them.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "each is a different thing a control is made of; a struct would only rename them"
+)]
 fn pick_item(
     id: impl Into<ElementId>,
     pick: Pick,

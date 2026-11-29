@@ -46,6 +46,7 @@ pub(crate) fn move_no_replace(from: &Path, to: &Path) -> io::Result<()> {
     use windows::core::PCWSTR;
     let (from, to) = (wide(from), wide(to));
     // As a Win32 error, so a name that's taken is AlreadyExists.
+    // SAFETY: `from` and `to` are NUL-terminated (`fsx::wide`) and outlive the call.
     unsafe { MoveFileExW(PCWSTR(from.as_ptr()), PCWSTR(to.as_ptr()), MOVE_FILE_FLAGS(0)) }.map_err(crate::fsx::io_error)
 }
 

@@ -846,7 +846,7 @@ impl Setup {
     }
 
     /// Tries the remote as Glint will open it: what is at its top (`test`).
-    #[allow(clippy::too_many_arguments)] // The attempt's parts, carried into a task.
+    #[expect(clippy::too_many_arguments, reason = "the attempt's parts, carried into a task")]
     async fn test(
         this: &WeakEntity<Self>,
         cx: &mut AsyncApp,
@@ -1087,7 +1087,7 @@ impl CloudSetup {
     }
 
     /// The box `key`, made when first asked for, starting with `initial`. `focus` puts the cursor in it.
-    #[allow(clippy::too_many_arguments)] // What a box is made of.
+    #[expect(clippy::too_many_arguments, reason = "what a box is made of")]
     fn text_box(
         &mut self,
         key: &str,

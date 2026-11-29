@@ -348,6 +348,7 @@ fn local_day(ms: i64) -> i64 {
         dwHighDateTime: (utc >> 32) as u32,
     };
     let mut local = FILETIME::default();
+    // SAFETY: the call reads one local structure and writes another.
     let local = match unsafe { FileTimeToLocalFileTime(&at, &mut local) } {
         Ok(()) => (local.dwHighDateTime as i64) << 32 | local.dwLowDateTime as i64,
         Err(_) => utc,
@@ -1645,7 +1646,10 @@ fn now_at(tree: &Tree, file: u64, letter: char, dirs: &mut HashMap<u32, String>)
 /// A ranked search's answer: every drive's matches ranked, and the best `max` of them all sent, best first.
 /// How many were sent, and whether there were more.
 /// Gives up (a broken-pipe error) once `gone` says the client has gone, between drives and before ranking.
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "one ranked search's parts, each its own: where to look, what to match, the filters and where the hits go"
+)]
 fn send_ranked(
     targets: &[(Arc<Slot>, u32)],
     matcher: &NameMatcher,

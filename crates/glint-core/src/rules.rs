@@ -205,6 +205,7 @@ fn local(ms: i64) -> (u16, u16, u16, u16, u16) {
         dwHighDateTime: (ticks >> 32) as u32,
     };
     let (mut utc, mut here) = (SYSTEMTIME::default(), SYSTEMTIME::default());
+    // SAFETY: each call reads one local structure and writes another; all are alive and of the types the calls take.
     unsafe {
         let _ = FileTimeToSystemTime(&file, &mut utc);
         let _ = SystemTimeToTzSpecificLocalTime(None, &utc, &mut here);
@@ -396,6 +397,7 @@ fn move_anywhere(from: &Path, to: &Path) -> Result<PathBuf, String> {
     for n in 1..10_000 {
         let candidate = parent.join(crate::fsx::numbered(&name, false, n));
         let (a, b) = (crate::fsx::wide(from), crate::fsx::wide(&candidate));
+        // SAFETY: `a` and `b` are NUL-terminated (`fsx::wide`) and outlive the call.
         match unsafe { MoveFileExW(PCWSTR(a.as_ptr()), PCWSTR(b.as_ptr()), MOVEFILE_COPY_ALLOWED) }
             .map_err(crate::fsx::io_error)
         {

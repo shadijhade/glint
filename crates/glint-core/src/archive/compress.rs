@@ -98,6 +98,8 @@ fn zip_time(modified: SystemTime) -> Option<zip::DateTime> {
             dwHighDateTime: (ticks >> 32) as u32,
         };
         let (mut utc, mut local) = (SYSTEMTIME::default(), SYSTEMTIME::default());
+        // SAFETY: each call reads one local structure and writes another; all three are alive and of the types the
+        // calls take.
         unsafe {
             FileTimeToSystemTime(&filetime, &mut utc).ok()?;
             SystemTimeToTzSpecificLocalTime(None, &utc, &mut local).ok()?;

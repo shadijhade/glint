@@ -113,7 +113,10 @@ pub fn remove_tree(path: &Path) {
                 }
             } else if meta.permissions().readonly() {
                 let mut permissions = meta.permissions();
-                #[allow(clippy::permissions_set_readonly_false)]
+                #[expect(
+                    clippy::permissions_set_readonly_false,
+                    reason = "on Windows this clears the read-only attribute and nothing more"
+                )]
                 permissions.set_readonly(false);
                 let _ = fs::set_permissions(&at, permissions);
             }
@@ -181,6 +184,7 @@ pub fn free_space(dir: &Path) -> Option<u64> {
     use windows::core::PCWSTR;
     let wide: Vec<u16> = dir.as_os_str().encode_wide().chain(Some(0)).collect();
     let mut free = 0u64;
+    // SAFETY: `wide` ends in a NUL and outlives the call; `free` is a local the call writes.
     unsafe { GetDiskFreeSpaceExW(PCWSTR(wide.as_ptr()), Some(&mut free), None, None) }.ok()?;
     Some(free)
 }

@@ -28,6 +28,7 @@ mod win {
 
     fn class(hwnd: HWND) -> String {
         let mut buf = [0u16; 64];
+        // SAFETY: the buffer goes as a slice, with its length; a handle whose window is gone makes the call answer 0.
         let len = unsafe { GetClassNameW(hwnd, &mut buf) } as usize;
         String::from_utf16_lossy(&buf[..len])
     }
@@ -35,9 +36,16 @@ mod win {
     /// The dialog's file name box: an edit field inside a combo box, shown.
     fn name_box(dialog: HWND) -> Option<HWND> {
         struct Found(Option<HWND>);
+        /// Called by `EnumChildWindows` for each child of the dialog.
+        ///
+        /// # Safety
+        /// `found` must be the address of a `Found` that is alive and that nothing else uses while this runs.
         unsafe extern "system" fn each(hwnd: HWND, found: LPARAM) -> BOOL {
+            // SAFETY: this function's contract: `found` is the `Found` that `name_box` lends for the enumeration.
             let found = unsafe { &mut *(found.0 as *mut Found) };
+            // SAFETY: the call takes a window handle by value; one whose window is gone answers false.
             if class(hwnd) == "Edit" && unsafe { IsWindowVisible(hwnd) }.as_bool() {
+                // SAFETY: the call takes a window handle by value; one whose window is gone answers null.
                 let parent = unsafe { GetAncestor(hwnd, GA_PARENT) };
                 if matches!(class(parent).as_str(), "ComboBox" | "ComboBoxEx32") {
                     found.0 = Some(hwnd);
@@ -47,6 +55,8 @@ mod win {
             true.into()
         }
         let mut found = Found(None);
+        // SAFETY: `found` outlives the call, and `each` runs only during it, on this thread: the pointer it gets is the
+        // only use of `found` meanwhile.
         unsafe {
             let _ = EnumChildWindows(Some(dialog), Some(each), LPARAM(&mut found as *mut Found as isize));
         }
@@ -59,7 +69,12 @@ mod win {
             return false;
         }
         struct Seen(bool);
+        /// Called by `EnumChildWindows` for each child of the window.
+        ///
+        /// # Safety
+        /// `seen` must be the address of a `Seen` that is alive and that nothing else uses while this runs.
         unsafe extern "system" fn each(hwnd: HWND, seen: LPARAM) -> BOOL {
+            // SAFETY: this function's contract: `seen` is the `Seen` that `is_file_dialog` lends for the enumeration.
             let seen = unsafe { &mut *(seen.0 as *mut Seen) };
             if matches!(class(hwnd).as_str(), "SHELLDLL_DefView" | "DirectUIHWND") {
                 seen.0 = true;
@@ -68,6 +83,8 @@ mod win {
             true.into()
         }
         let mut seen = Seen(false);
+        // SAFETY: `seen` outlives the call, and `each` runs only during it, on this thread: the pointer it gets is the
+        // only use of `seen` meanwhile.
         unsafe {
             let _ = EnumChildWindows(Some(hwnd), Some(each), LPARAM(&mut seen as *mut Seen as isize));
         }
@@ -75,12 +92,17 @@ mod win {
     }
 
     pub fn foreground() -> HWND {
+        // SAFETY: the call takes nothing and returns a window handle, or null.
         unsafe { GetForegroundWindow() }
     }
 
     /// Puts `dialog` in `folder`, then gives its file name box back what it held.
     pub fn jump(dialog: HWND, folder: &str) -> Result<(), String> {
         let edit = name_box(dialog).ok_or("That dialog has no file name box")?;
+        // SAFETY: every text sent ends in a NUL and is alive while its message is handled (`SendMessageW` returns only
+        // then; the thread owns `kept`). `kept` is one unit longer than the length asked for and `WM_GETTEXT` is told
+        // its size, so it ends in a NUL. The posted messages carry no pointers, and a handle whose window is gone makes
+        // a call fail.
         unsafe {
             let len = SendMessageW(edit, WM_GETTEXTLENGTH, None, None).0.max(0) as usize;
             let mut kept = vec![0u16; len + 1];
@@ -153,6 +175,8 @@ pub fn quick_jump(folder: String) -> Result<bool, String> {
 
 /// Ctrl+Alt+G, on a thread of its own: the file dialog in front goes to the folder Glint shows.
 pub fn listen() {
+    // SAFETY: the hot key is registered to this thread (no window), whose own queue the loop reads; `message` is a
+    // local the call fills.
     #[cfg(windows)]
     std::thread::spawn(|| unsafe {
         use windows::Win32::UI::Input::KeyboardAndMouse::{MOD_ALT, MOD_CONTROL, MOD_NOREPEAT, RegisterHotKey};

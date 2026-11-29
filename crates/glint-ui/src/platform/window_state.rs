@@ -573,6 +573,11 @@ mod imp {
 
     /// The monitors' work areas, the primary first.
     fn monitors() -> Vec<Rect> {
+        /// What `EnumDisplayMonitors` calls for each monitor: its work area is kept.
+        ///
+        /// # Safety
+        /// `data` must be the address of a `Vec<(bool, Rect)>` that is alive and that nothing else uses while this
+        /// runs.
         unsafe extern "system" fn collect(monitor: HMONITOR, _: HDC, _: *mut RECT, data: LPARAM) -> BOOL {
             // SAFETY: `data` is the address of the `Vec` below, alive for the whole enumeration, used on this thread.
             let list = unsafe { &mut *(data.0 as *mut Vec<(bool, Rect)>) };
@@ -744,6 +749,8 @@ mod imp {
 
     fn taskbar_list() -> Option<ITaskbarList3> {
         TASKBAR_LIST.with(|cell| {
+            // SAFETY: COM is initialized on this thread, the UI's, which is the one that asks; the taskbar list is made
+            // and kept here, one for the thread.
             cell.get_or_init(|| unsafe {
                 let bar: ITaskbarList3 = CoCreateInstance(&TaskbarList, None, CLSCTX_INPROC_SERVER).ok()?;
                 bar.HrInit().ok()?;
@@ -1019,6 +1026,9 @@ mod imp {
 
     /// The window's messages: a button's click, a new taskbar button, and a change of colors. It runs inside the
     /// window procedure, so a click is only queued ([`super::thumb_button_events`]), never acted on here.
+    ///
+    /// # Safety
+    /// For Windows to call, as the subclass procedure `show_thumbs` puts on the window, on the UI thread.
     unsafe extern "system" fn thumb_messages(
         hwnd: HWND,
         msg: u32,

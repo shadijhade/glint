@@ -285,8 +285,10 @@ fn in_winget_packages(packages: &std::path::Path, package: &str, file: &str) -> 
 /// end does, however it ends.
 pub(crate) struct Job(windows::Win32::Foundation::HANDLE);
 
-// The handle is only closed, once, by its owner, and assigning to it from any thread is what Windows allows.
+// SAFETY: a job's handle is good on any thread; all this value does to it on its own is close it, once, when it
+// drops.
 unsafe impl Send for Job {}
+// SAFETY: `assign` is all a shared `Job` does, and Windows lets any thread assign a process to a job.
 unsafe impl Sync for Job {}
 
 impl Job {
@@ -294,6 +296,8 @@ impl Job {
     /// Documents search's workers (doctext.rs).
     pub(crate) fn new(memory: usize) -> Result<Self, String> {
         use windows::Win32::System::JobObjects::*;
+        // SAFETY: the job handle is new and owned by `job` (closed when it drops, also on the error path); `info` is a
+        // local, passed with its own size.
         unsafe {
             let job = Job(CreateJobObjectW(None, windows::core::PCWSTR::null()).map_err(|e| e.to_string())?);
             let mut info = JOBOBJECT_EXTENDED_LIMIT_INFORMATION::default();
@@ -317,6 +321,8 @@ impl Job {
     /// One that only ends what it holds: a send's or a share's (share.rs), which mustn't outlive Glint.
     pub(crate) fn ending() -> Result<Self, String> {
         use windows::Win32::System::JobObjects::*;
+        // SAFETY: the job handle is new and owned by `job` (closed when it drops, also on the error path); `info` is a
+        // local, passed with its own size.
         unsafe {
             let job = Job(CreateJobObjectW(None, windows::core::PCWSTR::null()).map_err(|e| e.to_string())?);
             let mut info = JOBOBJECT_EXTENDED_LIMIT_INFORMATION::default();
@@ -334,6 +340,7 @@ impl Job {
 
     pub(crate) fn assign(&self, child: &Child) -> Result<(), String> {
         use std::os::windows::io::AsRawHandle;
+        // SAFETY: the job's handle is open as long as `self`, and the child's as long as the borrowed `Child`.
         unsafe {
             windows::Win32::System::JobObjects::AssignProcessToJobObject(
                 self.0,
@@ -346,6 +353,7 @@ impl Job {
 
 impl Drop for Job {
     fn drop(&mut self) {
+        // SAFETY: the handle came from `CreateJobObjectW`, belongs to this value alone and is closed once, here.
         unsafe {
             let _ = windows::Win32::Foundation::CloseHandle(self.0);
         }
@@ -382,6 +390,8 @@ mod tests {
         let mut child = spawn_tool(&mut command).unwrap();
         let job = helpers().expect("the helpers' job");
         let mut inside = windows::core::BOOL::default();
+        // SAFETY: both handles are open (the child isn't waited for yet, the job is borrowed), and `inside` is a local
+        // the call writes.
         let looked = unsafe {
             windows::Win32::System::JobObjects::IsProcessInJob(
                 windows::Win32::Foundation::HANDLE(child.as_raw_handle()),

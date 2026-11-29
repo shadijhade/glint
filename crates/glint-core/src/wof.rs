@@ -563,6 +563,8 @@ fn compress_one(path: &Path, algorithm: Option<Algorithm>) -> Result<Outcome, St
     const FSCTL_DELETE_EXTERNAL_BACKING: u32 = 0x0009_0314;
 
     let before = on_disk(path).ok_or_else(|| "It's gone".to_string())?;
+    // SAFETY: the path is a NUL-terminated `HSTRING` that lives until the call returns; no security attributes and no
+    // template are passed.
     let handle = unsafe {
         CreateFileW(
             &HSTRING::from(path.as_os_str()),
@@ -581,6 +583,7 @@ fn compress_one(path: &Path, algorithm: Option<Algorithm>) -> Result<Outcome, St
                 Algorithm: algorithm.code(),
                 Flags: 0,
             };
+            // SAFETY: `handle` was just opened; `info` is a local, passed with its own size.
             unsafe {
                 WofSetFileDataLocation(
                     handle,
@@ -590,8 +593,10 @@ fn compress_one(path: &Path, algorithm: Option<Algorithm>) -> Result<Outcome, St
                 )
             }
         }
+        // SAFETY: `handle` was just opened; this control code takes no input and gives no output.
         None => unsafe { DeviceIoControl(handle, FSCTL_DELETE_EXTERNAL_BACKING, None, 0, None, 0, None, None) },
     };
+    // SAFETY: `handle` was opened above and is closed once, here.
     let _ = unsafe { CloseHandle(handle) };
     match done {
         Ok(()) => {
@@ -631,10 +636,13 @@ fn on_disk(path: &Path) -> Option<u64> {
     use windows::Win32::Storage::FileSystem::GetCompressedFileSizeW;
     use windows::core::HSTRING;
     let mut high = 0u32;
+    // SAFETY: the path is a NUL-terminated `HSTRING` that lives until the call returns; `high` is a local the call
+    // writes.
     let low = unsafe {
         SetLastError(NO_ERROR);
         GetCompressedFileSizeW(&HSTRING::from(path.as_os_str()), Some(&mut high))
     };
+    // SAFETY: the call takes nothing and returns this thread's last error.
     if low == u32::MAX && unsafe { GetLastError() } != NO_ERROR {
         return None;
     }
@@ -653,6 +661,8 @@ fn wof_compressed(path: &Path) -> bool {
     use windows::core::{BOOL, HSTRING};
     let mut external = BOOL(0);
     let mut provider = 0u32;
+    // SAFETY: the path is a NUL-terminated `HSTRING` that lives until the call returns; the two answers are locals, and
+    // the provider's own data isn't asked for.
     unsafe {
         WofIsExternalFile(
             &HSTRING::from(path.as_os_str()),
@@ -678,6 +688,8 @@ fn volume_of(path: &Path) -> String {
     use windows::Win32::Storage::FileSystem::GetVolumePathNameW;
     use windows::core::HSTRING;
     let mut buf = [0u16; 512];
+    // SAFETY: the path is a NUL-terminated `HSTRING` that lives until the call returns; the buffer goes as a slice,
+    // with its length.
     if unsafe { GetVolumePathNameW(&HSTRING::from(path.as_os_str()), &mut buf) }.is_ok() {
         let end = buf.iter().position(|&c| c == 0).unwrap_or(buf.len());
         return String::from_utf16_lossy(&buf[..end]);
@@ -698,6 +710,8 @@ fn is_ntfs(root: &str) -> bool {
     use windows::Win32::Storage::FileSystem::GetVolumeInformationW;
     use windows::core::HSTRING;
     let mut fs = [0u16; 64];
+    // SAFETY: the root is a NUL-terminated `HSTRING` that lives until the call returns; the buffer goes as a slice,
+    // with its length.
     unsafe { GetVolumeInformationW(&HSTRING::from(root), None, None, None, None, Some(&mut fs)) }.is_ok()
         && String::from_utf16_lossy(&fs[..fs.iter().position(|&c| c == 0).unwrap_or(fs.len())]) == "NTFS"
 }
@@ -786,7 +800,10 @@ mod tests {
         );
 
         let mut perms = std::fs::metadata(&locked).unwrap().permissions();
-        #[allow(clippy::permissions_set_readonly_false)]
+        #[expect(
+            clippy::permissions_set_readonly_false,
+            reason = "the test's own file, so its folder can be removed; only the read-only attribute goes"
+        )]
         perms.set_readonly(false);
         std::fs::set_permissions(&locked, perms).unwrap();
         let _ = std::fs::remove_dir_all(&dir);

@@ -1151,7 +1151,10 @@ impl PlayerView {
 
 /// A horizontal slider drawn by hand: the track, the part up to `at` (0 to 1) from the start edge, a thumb. It
 /// records where the track is drawn in `measure`.
-#[allow(clippy::too_many_arguments)] // Every one is a different thing about the one slider; a struct would only rename them.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "every one is a different thing about the one slider; a struct would only rename them"
+)]
 fn slider(
     id: &'static str,
     measure: Rc<Cell<Bounds<Pixels>>>,

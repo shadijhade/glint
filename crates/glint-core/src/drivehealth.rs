@@ -151,6 +151,7 @@ fn letters_by_disk() -> Vec<(String, u32)> {
     use windows::core::HSTRING;
     // IOCTL_VOLUME_GET_VOLUME_DISK_EXTENTS: VOLUME_DISK_EXTENTS { NumberOfDiskExtents, (DiskNumber, StartingOffset, ExtentLength)[] }.
     const IOCTL_VOLUME_GET_VOLUME_DISK_EXTENTS: u32 = 0x0056_0000;
+    // SAFETY: the call takes nothing and returns a bit mask.
     let mask = unsafe { GetLogicalDrives() };
     let mut out = Vec::new();
     for i in 0..26u8 {
@@ -160,10 +161,13 @@ fn letters_by_disk() -> Vec<(String, u32)> {
         let letter = (b'A' + i) as char;
         let root = HSTRING::from(format!("{letter}:\\"));
         // Fixed and removable drives only: no network shares, discs or RAM disks.
+        // SAFETY: `root` is a NUL-terminated `HSTRING` that lives until the call returns.
         let kind = unsafe { GetDriveTypeW(&root) };
         if kind != 2 && kind != 3 {
             continue;
         }
+        // SAFETY: the device name is a NUL-terminated `HSTRING` that lives until the call returns; no security
+        // attributes and no template are passed.
         let Ok(handle) = (unsafe {
             CreateFileW(
                 &HSTRING::from(format!(r"\\.\{letter}:")),
@@ -179,6 +183,8 @@ fn letters_by_disk() -> Vec<(String, u32)> {
         };
         let mut buf = [0u8; 256];
         let mut got = 0u32;
+        // SAFETY: `handle` was just opened; the output pointer is `buf` with its own length, `got` is a local, and with
+        // no `OVERLAPPED` the call is over when it returns.
         let ok = unsafe {
             DeviceIoControl(
                 handle,
@@ -192,6 +198,7 @@ fn letters_by_disk() -> Vec<(String, u32)> {
             )
         }
         .is_ok();
+        // SAFETY: `handle` was opened above and is closed once, here.
         let _ = unsafe { CloseHandle(handle) };
         let u32_at = |at: usize| buf[at..].first_chunk().map(|bytes| u32::from_le_bytes(*bytes));
         // The count of extents, then the first extent at offset 8 (8-byte aligned): its disk number.
@@ -231,12 +238,15 @@ mod win {
 
     impl Drop for Disk {
         fn drop(&mut self) {
+            // SAFETY: the handle is the one `Disk::open` got from `CreateFileW`; this value owns it and closes it once.
             let _ = unsafe { CloseHandle(self.0) };
         }
     }
 
     impl Disk {
         fn open(n: u32) -> Option<Disk> {
+            // SAFETY: the device name is a NUL-terminated `HSTRING` that lives until the call returns; no security
+            // attributes and no template are passed.
             unsafe {
                 CreateFileW(
                     &HSTRING::from(format!(r"\\.\PhysicalDrive{n}")),
@@ -257,6 +267,9 @@ mod win {
             let mut out = vec![0u8; out_len];
             let mut got = 0u32;
             let input_ptr = (!input.is_empty()).then(|| input.as_ptr().cast());
+            // SAFETY: the handle is open as long as `self`; the input and output pointers go with the lengths of the
+            // slice and the `Vec` they point into; `got` is a local, and with no `OVERLAPPED` the call is over when it
+            // returns.
             unsafe {
                 DeviceIoControl(
                     self.0,

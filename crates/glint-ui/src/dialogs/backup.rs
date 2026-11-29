@@ -1145,7 +1145,10 @@ impl Render for BackupDialog {
 
 impl BackupDialog {
     /// Where to, the password, and when, for a folder with no plan yet.
-    #[allow(clippy::too_many_arguments)] // The form's parts, read once from the model in `render`.
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the form's parts, read once from the model in `render`"
+    )]
     fn setup_form(
         &self,
         place: Where,

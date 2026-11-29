@@ -1862,6 +1862,7 @@ fn maps_what_fills_an_archive() {
 #[cfg(windows)]
 #[test]
 fn reads_names_in_the_oem_code_page() {
+    // SAFETY: the call takes nothing and returns a number.
     let oem = unsafe { windows::Win32::Globalization::GetOEMCP() };
     // "été" was written by 7-Zip on code page 437; 850 and 858 have é in the same place.
     if ![437, 850, 858].contains(&oem) {

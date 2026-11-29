@@ -398,6 +398,8 @@ fn convert(
 fn hide(folder: &Path) {
     use windows::Win32::Storage::FileSystem::{FILE_ATTRIBUTE_HIDDEN, SetFileAttributesW};
     use windows::core::HSTRING;
+    // SAFETY: the path is a NUL-terminated `HSTRING` that lives until the call returns, and nothing else is passed by
+    // pointer.
     let _ = unsafe { SetFileAttributesW(&HSTRING::from(folder.as_os_str()), FILE_ATTRIBUTE_HIDDEN) };
 }
 

@@ -456,7 +456,10 @@ fn radio<V: 'static>(
 
 /// `radio` with a dot before its name, in a color of its own (a label's). The dot only says which label this is:
 /// that it is chosen shows as for every radio, never in the dot's color.
-#[allow(clippy::too_many_arguments)] // radio's own arguments and the dot: a struct would only be this list again
+#[expect(
+    clippy::too_many_arguments,
+    reason = "radio's own arguments and the dot: a struct would only be this list again"
+)]
 fn radio_dot<V: 'static>(
     id: impl Into<ElementId>,
     label: SharedString,

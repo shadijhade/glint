@@ -24,6 +24,8 @@ pub fn lines(path: &str) -> Result<Vec<String>, String> {
     let read = std::thread::scope(|scope| {
         scope
             .spawn(|| -> windows::core::Result<Option<Vec<String>>> {
+                // SAFETY: the call takes no pointer of ours: it puts this thread, made for this work, in the
+                // multithreaded apartment the WinRT calls below need.
                 unsafe {
                     let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
                 }

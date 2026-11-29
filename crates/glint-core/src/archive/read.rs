@@ -629,11 +629,13 @@ pub(super) fn zip_name(raw: &[u8], utf8: bool) -> String {
 fn oem_name(raw: &[u8]) -> String {
     use windows::Win32::Globalization::{CP_OEMCP, MULTI_BYTE_TO_WIDE_CHAR_FLAGS, MultiByteToWideChar};
     let flags = MULTI_BYTE_TO_WIDE_CHAR_FLAGS(0);
+    // SAFETY: the input goes as a slice, and with no output buffer the call only measures.
     let len = unsafe { MultiByteToWideChar(CP_OEMCP, flags, raw, None) };
     if len <= 0 {
         return String::from_utf8_lossy(raw).into_owned();
     }
     let mut wide = vec![0u16; len as usize];
+    // SAFETY: the output slice is the `len` units the first call asked for.
     let written = unsafe { MultiByteToWideChar(CP_OEMCP, flags, raw, Some(&mut wide)) };
     String::from_utf16_lossy(&wide[..written.max(0) as usize])
 }
@@ -728,6 +730,7 @@ fn local_offset_ms(t: &zip::DateTime) -> i64 {
     };
     let mut utc = SYSTEMTIME::default();
     let (mut a, mut b) = (FILETIME::default(), FILETIME::default());
+    // SAFETY: each call reads one local structure and writes another; all are alive and of the types the calls take.
     let converted = unsafe {
         TzSpecificLocalTimeToSystemTime(None, &local, &mut utc).is_ok()
             && SystemTimeToFileTime(&local, &mut a).is_ok()
@@ -769,7 +772,7 @@ impl ZipSource {
             Ok(f) => BufReader::with_capacity(256 << 10, f),
             Err(e) => return items.iter().map(|&i| (i, Failure::from_io(&e))).collect(),
         };
-        // Safety: the metadata was read from this same file, which hasn't changed since (callers
+        // SAFETY: the metadata was read from this same file, which hasn't changed since (callers
         // check its size and date first, and a temp copy is never written to again).
         let mut zip = unsafe { ZipArchive::unsafe_new_with_metadata(reader, self.meta.clone()) };
         // In the order they're stored, so the file is read front to back.

@@ -921,7 +921,10 @@ mod tests {
 
     /// A file of `size` bytes whose byte at `i` is `pattern(i)`, the paths it was read from, and the paths a copy
     /// was asked for.
-    #[allow(clippy::type_complexity)] // a test helper returning the fake and its two logs
+    #[expect(
+        clippy::type_complexity,
+        reason = "a test helper returning the fake and its two logs"
+    )]
     fn fake(size: u64, pattern: fn(u64) -> u8) -> (HexSource, Arc<Mutex<Vec<String>>>, Arc<Mutex<Vec<String>>>) {
         let read_paths = Arc::new(Mutex::new(Vec::new()));
         let copied = Arc::new(Mutex::new(Vec::new()));

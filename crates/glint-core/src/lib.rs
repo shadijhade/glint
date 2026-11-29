@@ -153,6 +153,7 @@ pub fn replace_contents(path: &std::path::Path, content: &[u8]) -> std::io::Resu
         if !path.exists() {
             return fs::rename(&temp, path);
         }
+        // SAFETY: both paths are NUL-terminated `HSTRING`s that live until the call returns; no backup name is given.
         unsafe {
             ReplaceFileW(
                 &HSTRING::from(path),
@@ -687,6 +688,7 @@ pub fn package_family() -> Option<&'static str> {
             let mut name = [0u16; 256];
             let mut len = name.len() as u32;
             // APPMODEL_ERROR_NO_PACKAGE when it isn't one.
+            // SAFETY: `name` is 256 units long and `len` says so.
             (unsafe { GetCurrentPackageFamilyName(&mut len, Some(windows::core::PWSTR(name.as_mut_ptr()))) }
                 == ERROR_SUCCESS)
                 .then(|| String::from_utf16_lossy(&name[..(len as usize).saturating_sub(1)]))

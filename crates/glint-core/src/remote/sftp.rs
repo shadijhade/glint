@@ -423,6 +423,7 @@ fn utc_now() -> i64 {
 /// This PC's local year.
 fn local_now() -> (u16,) {
     use windows::Win32::System::SystemInformation::GetLocalTime;
+    // SAFETY: the call takes nothing and returns the time by value.
     (unsafe { GetLocalTime() }.wYear,)
 }
 
@@ -440,6 +441,7 @@ fn local_to_utc(year: u16, month: u16, day: u16, hour: u16, minute: u16) -> Opti
     };
     let mut utc = SYSTEMTIME::default();
     let mut file = FILETIME::default();
+    // SAFETY: each call reads one local structure and writes another; all are alive and of the types the calls take.
     unsafe {
         TzSpecificLocalTimeToSystemTime(None, &local, &mut utc).ok()?;
         SystemTimeToFileTime(&utc, &mut file).ok()?;

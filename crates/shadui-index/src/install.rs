@@ -72,6 +72,7 @@ struct Sc(SC_HANDLE);
 
 impl Drop for Sc {
     fn drop(&mut self) {
+        // SAFETY: the handle came from the service manager for this value alone, and is closed once.
         unsafe {
             let _ = CloseServiceHandle(self.0);
         }
@@ -79,6 +80,7 @@ impl Drop for Sc {
 }
 
 fn open_manager() -> io::Result<Sc> {
+    // SAFETY: both names are null (this computer, its active database): the call takes no pointer of ours.
     Ok(Sc(unsafe {
         OpenSCManagerW(PCWSTR::null(), PCWSTR::null(), SC_MANAGER_ALL_ACCESS)
     }
@@ -86,6 +88,8 @@ fn open_manager() -> io::Result<Sc> {
 }
 
 fn open_service(manager: &Sc) -> io::Result<Option<Sc>> {
+    // SAFETY: `manager` is open; the service's name ends in a NUL, and the temporary that holds it lives until the call
+    // has returned.
     match unsafe {
         OpenServiceW(
             manager.0,
@@ -101,6 +105,7 @@ fn open_service(manager: &Sc) -> io::Result<Option<Sc>> {
 
 fn state(service: &Sc) -> io::Result<SERVICE_STATUS_CURRENT_STATE> {
     let mut status = SERVICE_STATUS::default();
+    // SAFETY: `service` is open, and `status` is a local the call fills.
     unsafe { QueryServiceStatus(service.0, &mut status) }.map_err(os_error)?;
     Ok(status.dwCurrentState)
 }
@@ -121,6 +126,7 @@ fn wait_for(service: &Sc, wanted: SERVICE_STATUS_CURRENT_STATE, timeout: Duratio
 
 fn stop(service: &Sc) -> io::Result<()> {
     let mut status = SERVICE_STATUS::default();
+    // SAFETY: `service` is open, and `status` is a local the call fills.
     match unsafe { ControlService(service.0, SERVICE_CONTROL_STOP, &mut status) } {
         Ok(()) => {}
         Err(e) if e.code() == ERROR_SERVICE_NOT_ACTIVE.to_hresult() => return Ok(()),
@@ -182,6 +188,8 @@ pub fn install(allow: &[String], package: Option<&str>) -> Result<(), Failure> {
     let display = wide(crate::SERVICE_DISPLAY_NAME);
     let service = match existing {
         Some(service) => {
+            // SAFETY: `service` is open; `command` and `display` end in a NUL and outlive the call; the fields left as
+            // they are are null.
             unsafe {
                 ChangeServiceConfigW(
                     service.0,
@@ -200,6 +208,7 @@ pub fn install(allow: &[String], package: Option<&str>) -> Result<(), Failure> {
             .map_err(|e| Failure(Step::Register, os_error(e)))?;
             service
         }
+        // SAFETY: `manager` is open; `name`, `display` and `command` end in a NUL and outlive the call.
         None => Sc(unsafe {
             CreateServiceW(
                 manager.0,
@@ -245,6 +254,7 @@ pub fn install(allow: &[String], package: Option<&str>) -> Result<(), Failure> {
 
 /// Starts the service and waits for it to run.
 fn start(service: &Sc) -> io::Result<()> {
+    // SAFETY: `service` is open, and no arguments are passed.
     match unsafe { StartServiceW(service.0, None) } {
         Ok(()) => {}
         Err(e) if e.code() == ERROR_SERVICE_ALREADY_RUNNING.to_hresult() => {}
@@ -262,6 +272,7 @@ fn installed_service() -> io::Result<Sc> {
 /// service again, from the executable now in place.
 pub(crate) fn start_after(pid: u32) -> io::Result<()> {
     let service = installed_service()?;
+    // SAFETY: the call takes no pointers; a process that is gone makes it fail.
     let process = unsafe { OpenProcess(PROCESS_SYNCHRONIZE, false, pid) }
         .ok()
         .map(win::Handle);
@@ -274,6 +285,7 @@ pub(crate) fn start_after(pid: u32) -> io::Result<()> {
         thread::sleep(Duration::from_millis(100));
     }
     if let Some(process) = process {
+        // SAFETY: `process` is the handle opened above, still held.
         unsafe { WaitForSingleObject(process.0, 30_000) };
     }
     start(&service)
@@ -293,6 +305,8 @@ fn configure(service: &Sc) -> io::Result<()> {
     let info = SERVICE_DESCRIPTIONW {
         lpDescription: PWSTR(description.as_mut_ptr()),
     };
+    // SAFETY: `service` is open; `info` is a local that points to `description`, a NUL-terminated buffer: both outlive
+    // the call, which copies the text.
     unsafe {
         ChangeServiceConfig2W(
             service.0,
@@ -305,6 +319,7 @@ fn configure(service: &Sc) -> io::Result<()> {
     let delayed = SERVICE_DELAYED_AUTO_START_INFO {
         fDelayedAutostart: true.into(),
     };
+    // SAFETY: `service` is open, and `delayed` is a local that outlives the call.
     unsafe {
         ChangeServiceConfig2W(
             service.0,
@@ -334,6 +349,7 @@ fn configure(service: &Sc) -> io::Result<()> {
         lpsaActions: actions.as_mut_ptr(),
         ..Default::default()
     };
+    // SAFETY: `service` is open; `failure` is a local that points to `actions`, with its length: both outlive the call.
     unsafe {
         ChangeServiceConfig2W(
             service.0,
@@ -358,6 +374,8 @@ fn configure(service: &Sc) -> io::Result<()> {
     let required = SERVICE_REQUIRED_PRIVILEGES_INFOW {
         pmszRequiredPrivileges: PWSTR(privileges.as_mut_ptr()),
     };
+    // SAFETY: `service` is open; `required` is a local that points to `privileges`, names each ending in a NUL with one
+    // more NUL after the last, as the call reads them: both outlive the call.
     unsafe {
         ChangeServiceConfig2W(
             service.0,
@@ -377,6 +395,7 @@ pub fn uninstall() -> Result<(), Failure> {
     let manager = open_manager().map_err(fail)?;
     if let Some(service) = open_service(&manager).map_err(fail)? {
         stop(&service).map_err(fail)?;
+        // SAFETY: `service` is open.
         unsafe { DeleteService(service.0) }.map_err(|e| fail(os_error(e)))?;
     }
     // The snapshots hold every file name: they go too.
@@ -411,6 +430,7 @@ pub fn uninstall() -> Result<(), Failure> {
 pub fn remove_self() -> io::Result<()> {
     let manager = open_manager()?;
     if let Some(service) = open_service(&manager)? {
+        // SAFETY: `service` is open.
         unsafe { DeleteService(service.0) }.map_err(os_error)?;
     }
     if let Ok(data) = win::data_dir() {
@@ -422,6 +442,8 @@ pub fn remove_self() -> io::Result<()> {
     let dir = install_dir()?;
     let removed = dir.join(format!("{}.removed", crate::SERVICE_EXE));
     let (exe, removed_w, dir_w) = (wide(dir.join(crate::SERVICE_EXE)), wide(&removed), wide(&dir));
+    // SAFETY: the three paths end in a NUL and outlive the calls; a null new name, with `MOVEFILE_DELAY_UNTIL_REBOOT`,
+    // is how a delete at the next restart is asked for.
     unsafe {
         MoveFileExW(
             PCWSTR(exe.as_ptr()),

@@ -87,6 +87,7 @@ fn random_hex(bytes: usize) -> Result<String, String> {
     {
         use windows::Win32::Security::Cryptography::{BCRYPT_USE_SYSTEM_PREFERRED_RNG, BCryptGenRandom};
         let mut buffer = vec![0u8; bytes];
+        // SAFETY: the buffer goes as a slice, with its length.
         unsafe { BCryptGenRandom(None, &mut buffer, BCRYPT_USE_SYSTEM_PREFERRED_RNG) }
             .ok()
             .map_err(|e| e.message())?;

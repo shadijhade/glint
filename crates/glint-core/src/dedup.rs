@@ -111,6 +111,7 @@ fn file_identity(file: &File) -> Option<FileId> {
     use windows::Win32::Storage::FileSystem::{BY_HANDLE_FILE_INFORMATION, GetFileInformationByHandle};
 
     let mut info = BY_HANDLE_FILE_INFORMATION::default();
+    // SAFETY: `file` is borrowed, so its handle stays open through the call; `info` is a local the call fills.
     unsafe {
         GetFileInformationByHandle(HANDLE(file.as_raw_handle()), &mut info).ok()?;
     }
@@ -468,7 +469,10 @@ pub fn link_group(keep: &str, duplicates: &[String]) -> Result<HardlinkResult, S
                 if fs::remove_file(&tmp_path).is_err() {
                     if let Ok(meta) = fs::metadata(&tmp_path) {
                         let mut perms = meta.permissions();
-                        #[allow(clippy::permissions_set_readonly_false)]
+                        #[expect(
+                            clippy::permissions_set_readonly_false,
+                            reason = "on Windows this clears the read-only attribute and nothing more"
+                        )]
                         perms.set_readonly(false);
                         let _ = fs::set_permissions(&tmp_path, perms);
                     }
@@ -558,7 +562,10 @@ pub fn clone_group(keep: &str, duplicates: &[String]) -> Result<HardlinkResult, 
 fn make_writable(path: &Path) -> io::Result<()> {
     let mut perms = fs::metadata(path)?.permissions();
     if perms.readonly() {
-        #[allow(clippy::permissions_set_readonly_false)]
+        #[expect(
+            clippy::permissions_set_readonly_false,
+            reason = "on Windows this clears the read-only attribute and nothing more"
+        )]
         perms.set_readonly(false);
         fs::set_permissions(path, perms)?;
     }
@@ -572,6 +579,8 @@ fn set_attributes(path: &Path, was: &fs::Metadata) -> io::Result<()> {
     use windows::Win32::Storage::FileSystem::{FILE_FLAGS_AND_ATTRIBUTES, SetFileAttributesW};
     use windows::core::HSTRING;
     const KEPT: u32 = 0x1 | 0x2 | 0x4 | 0x20 | 0x2000;
+    // SAFETY: the path is a NUL-terminated `HSTRING` that lives until the call returns, and nothing else is passed by
+    // pointer.
     unsafe {
         SetFileAttributesW(
             &HSTRING::from(path.as_os_str()),
@@ -715,6 +724,8 @@ mod tests {
             .set_times(fs::FileTimes::new().set_modified(old).set_accessed(old))
             .unwrap();
         // Read-only and hidden, which a rename couldn't replace as it is.
+        // SAFETY: the path is a NUL-terminated `HSTRING` that lives until the call returns, and nothing else is passed
+        // by pointer.
         #[cfg(windows)]
         unsafe {
             use windows::Win32::Storage::FileSystem::{FILE_FLAGS_AND_ATTRIBUTES, SetFileAttributesW};

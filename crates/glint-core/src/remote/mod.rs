@@ -1109,21 +1109,35 @@ pub(crate) mod secrets {
             UserName: PWSTR(user.as_ptr() as *mut u16),
             ..Default::default()
         };
+        // SAFETY: `target`, `user` and `blob` outlive the call, which copies them: the two names end in a NUL and the
+        // blob goes with its length. The `*mut` casts are what the structure asks for; `CredWriteW` only reads.
         unsafe { CredWriteW(&credential, 0) }.map_err(|e| e.message())
     }
 
     pub fn read_target(target: &str) -> Option<String> {
         let mut found: *mut CREDENTIALW = std::ptr::null_mut();
+        // SAFETY: the target is a NUL-terminated `HSTRING` that lives until the call returns; `found` is a local the
+        // call writes.
         unsafe { CredReadW(&HSTRING::from(target), CRED_TYPE_GENERIC, None, &mut found) }.ok()?;
+        // SAFETY: `CredReadW` succeeded, so `found` points to a credential Windows allocated, valid until `CredFree`
+        // below.
         let credential = unsafe { &*found };
-        let bytes =
+        // A credential saved with no secret has no blob to point to.
+        let bytes = if credential.CredentialBlob.is_null() {
+            Vec::new()
+        } else {
+            // SAFETY: the blob isn't null, and is `CredentialBlobSize` bytes of that same allocation.
             unsafe { std::slice::from_raw_parts(credential.CredentialBlob, credential.CredentialBlobSize as usize) }
-                .to_vec();
+                .to_vec()
+        };
+        // SAFETY: `found` is the credential `CredReadW` allocated; the secret was copied, nothing reads it after
+        // this, and it is freed once.
         unsafe { CredFree(found as *const std::ffi::c_void) };
         String::from_utf8(bytes).ok()
     }
 
     pub fn delete_target(target: &str) -> Result<(), String> {
+        // SAFETY: the target is a NUL-terminated `HSTRING` that lives until the call returns.
         unsafe { CredDeleteW(&HSTRING::from(target), CRED_TYPE_GENERIC, None) }.map_err(|e| e.message())
     }
 }

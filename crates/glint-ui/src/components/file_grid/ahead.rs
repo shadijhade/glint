@@ -37,7 +37,10 @@ pub(super) struct ScrollAhead {
 impl ScrollAhead {
     /// Called once a frame with the grid's place: asks for the next screenful in the direction of travel when the
     /// grid has moved, and drops what was asked for when the direction reverses or `context` changed.
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the grid's place this frame, one value each, read where they are passed"
+    )]
     pub fn follow(
         &mut self,
         thumbs: &Entity<Thumbnails>,

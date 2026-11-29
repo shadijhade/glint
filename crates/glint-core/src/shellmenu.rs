@@ -48,6 +48,9 @@ mod imp {
 
     /// The window's messages while the menu is open: a submenu that fills itself in (Send to, Open with, an
     /// app's own, with icons) does so from these.
+    ///
+    /// # Safety
+    /// For Windows to call, as the subclass procedure `show` puts on its window, on the UI thread.
     unsafe extern "system" fn forward(
         hwnd: HWND,
         msg: u32,
@@ -61,11 +64,14 @@ mod imp {
                 let (third, second) = open.as_ref()?;
                 if let Some(menu) = third {
                     let mut result = LRESULT(0);
+                    // SAFETY: the menu is the live one `show` keeps in `OPEN`, on this thread, while its popup is up;
+                    // `result` is a local the call writes.
                     return unsafe { menu.HandleMenuMsg2(msg, wparam, lparam, Some(&mut result)) }
                         .ok()
                         .map(|_| result);
                 }
                 second.as_ref().and_then(|menu| {
+                    // SAFETY: the menu is the live one `show` keeps in `OPEN`, on this thread, while its popup is up.
                     unsafe { menu.HandleMenuMsg(msg, wparam, lparam) }
                         .ok()
                         .map(|_| LRESULT(0))
@@ -75,12 +81,18 @@ mod imp {
                 return result;
             }
         }
+        // SAFETY: the message goes on as it came, to the window it came for.
         unsafe { DefSubclassProc(hwnd, msg, wparam, lparam) }
     }
 
     /// Runs on the UI thread: the window that owns the menu gets its messages there, and COM is set up.
     pub fn show(owner: isize, paths: &[String], x: i32, y: i32) -> Result<String, String> {
         let hwnd = HWND(owner as *mut _);
+        // SAFETY: this is the UI thread, where COM is initialized and `hwnd`'s messages are handled. Each ID list comes
+        // from `ILCreateFromPathW` and is freed once at the end; none that is null is used. The popup is destroyed
+        // after its use, and `forward` is taken off the window, and `OPEN` emptied, as soon as the menu closes. `info`
+        // is a local whose two verb fields hold the item's offset, as `InvokeCommand` reads a small number there; it is
+        // the `EX` form of the structure the call is declared with, which its size and mask say.
         unsafe {
             let pidls: Vec<*mut ITEMIDLIST> = paths
                 .iter()
@@ -157,8 +169,13 @@ mod imp {
     }
 
     /// An item's verb, the same in every language ("rename", "delete", "properties"…), when it has one.
+    ///
+    /// # Safety
+    /// Must be called on the thread `menu` was made on.
     unsafe fn verb_of(menu: &IContextMenu, offset: usize) -> Option<String> {
         let mut name = [0u16; 128];
+        // SAFETY: `name` is 128 UTF-16 units long and the call is told so (`GCS_VERBW` counts in those); the `PSTR`
+        // cast is the parameter's type.
         unsafe {
             menu.GetCommandString(
                 offset,

@@ -28,6 +28,10 @@ fn frames(path: &str, count: u32, width: u32) -> Result<VideoFrames, String> {
     use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx, CoUninitialize};
 
     let failed = |what: &'static str| move |e: windows::core::Error| format!("{what}: {}", e.message());
+    // SAFETY: COM and Media Foundation are started here and stopped below on every way out of the closure that does the
+    // work, on this one thread, where every interface is made and used. The path ends in a NUL and outlives the
+    // reader's creation. `at` and `len` are what a successful `Lock` wrote: `len` bytes that stay valid until `Unlock`,
+    // after which `data` isn't used.
     unsafe {
         let com = CoInitializeEx(None, COINIT_MULTITHREADED).is_ok();
         crate::mfapi::keep_started();

@@ -132,6 +132,8 @@ mod imp {
         fn start() -> Result<Self, String> {
             let mut handle = 0u32;
             let mut key = [0u16; CCH_RM_SESSION_KEY + 1];
+            // SAFETY: `handle` is a local the call writes, and `key` has the `CCH_RM_SESSION_KEY + 1` units the call
+            // asks for.
             let rc = unsafe { RmStartSession(&mut handle, 0, key.as_mut_ptr()) };
             if rc != ERROR_SUCCESS.0 {
                 return Err(format!("Couldn't start Windows Restart Manager session (error {rc})"));
@@ -142,6 +144,7 @@ mod imp {
 
     impl Drop for RmSession {
         fn drop(&mut self) {
+            // SAFETY: the session is the one `RmStartSession` gave this value, ended once, here.
             unsafe {
                 let _ = RmEndSession(self.0);
             }
@@ -158,6 +161,8 @@ mod imp {
     }
 
     fn query_process_exe(pid: u32) -> Option<String> {
+        // SAFETY: the process handle is used only between its `OpenProcess` and its `CloseHandle`, both here; `buf` is
+        // 1024 units long and `size` says so.
         unsafe {
             let handle = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid).ok()?;
             let mut buf = [0u16; 1024];
@@ -277,6 +282,8 @@ mod imp {
 
         for chunk in wide_files.chunks(RM_BATCH_SIZE) {
             let ptrs: Vec<*const u16> = chunk.iter().map(|w| w.as_ptr()).collect();
+            // SAFETY: `ptrs` holds `ptrs.len()` pointers to NUL-terminated strings owned by `wide_files`, which
+            // outlives the call; no applications or services are passed.
             let rc = unsafe {
                 RmRegisterResources(
                     session.0,
@@ -299,6 +306,8 @@ mod imp {
         let mut infos: Vec<RmProcessInfo> = Vec::new();
 
         for _ in 0..4 {
+            // SAFETY: `count` is how many entries `infos` has room for whenever its pointer isn't null (the two are set
+            // together, below); the other pointers are to locals.
             let rc = unsafe {
                 RmGetList(
                     session.0,
@@ -381,6 +390,8 @@ mod imp {
         if pid == 0 || pid == std::process::id() {
             return Err("Refusing to stop this process".into());
         }
+        // SAFETY: the process handle is used only between its `OpenProcess` and its `CloseHandle`, which every way out
+        // of the block reaches; the four times are locals the call fills.
         unsafe {
             let handle = OpenProcess(PROCESS_TERMINATE | PROCESS_QUERY_LIMITED_INFORMATION, false, pid)
                 .map_err(|e| format!("Couldn't open process {pid}: {}", e.message()))?;

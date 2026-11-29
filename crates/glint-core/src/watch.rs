@@ -53,6 +53,7 @@ fn removable(path: &str) -> bool {
         use windows::Win32::Storage::FileSystem::GetDriveTypeW;
         use windows::core::HSTRING;
         const DRIVE_REMOVABLE: u32 = 2;
+        // SAFETY: the root is a NUL-terminated `HSTRING` that lives until the call returns.
         return unsafe { GetDriveTypeW(&HSTRING::from(format!("{drive}\\"))) } == DRIVE_REMOVABLE;
     }
     let _ = path;

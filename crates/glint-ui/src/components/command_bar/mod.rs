@@ -820,7 +820,10 @@ fn tool(cx: &App, t: &Tokens, id: &'static str, icon: IconName, name: SharedStri
 }
 
 /// A button with a word beside its icon; the word goes when the bar folds, and stays its accessible name.
-#[allow(clippy::too_many_arguments)] // a button's few independent parts, named at the call
+#[expect(
+    clippy::too_many_arguments,
+    reason = "a button's few independent parts, named at the call"
+)]
 fn word(
     cx: &App,
     t: &Tokens,

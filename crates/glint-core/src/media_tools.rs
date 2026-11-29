@@ -830,7 +830,10 @@ fn same_container(codec: &str) -> Option<&'static str> {
     })
 }
 
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "one conversion's settings, each a different thing, passed straight from its caller"
+)]
 fn gif(
     file: &Path,
     info: &Probe,
