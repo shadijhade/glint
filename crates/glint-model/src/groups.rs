@@ -472,7 +472,7 @@ pub fn group_order_marked<E: std::borrow::Borrow<FileEntry>>(
                 }
             }
             GroupBy::Label => {
-                let m = marks.expect("checked above");
+                let m = marks.expect("grouping by label without the marks returned its one group above");
                 let none = Marks::default();
                 let (label, place) = crate::marks::shown_label(m.labels, (m.of)(entry).unwrap_or(&none));
                 match (label, place) {
