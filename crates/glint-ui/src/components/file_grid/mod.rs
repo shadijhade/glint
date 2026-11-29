@@ -953,8 +953,8 @@ impl FileGrid {
         };
 
         // The arrows, the pages, Home and End.
-        if !modifiers.alt {
-            if let Some(key) = keys::move_key(&keystroke.key, i18n::is_rtl()) {
+        if !modifiers.alt
+            && let Some(key) = keys::move_key(&keystroke.key, i18n::is_rtl()) {
                 let layout = self.layout_now();
                 let at = Self::focus_index(&rows, &selection);
                 let rows_on_screen = (f32::from(self.body.get().size.height) / layout.row_height.max(1.0)).floor();
@@ -980,7 +980,6 @@ impl FileGrid {
                 }
                 return;
             }
-        }
 
         match (keystroke.key.as_str(), ctrl, modifiers.alt) {
             // Ctrl+Space: the focused item in or out of the selection.
@@ -1017,12 +1016,11 @@ impl FileGrid {
                         .and_then(|(_, scrub)| scrub.read(cx).current_seconds())
                         .is_some() =>
             {
-                if let Some((path, scrub)) = self.scrub.current() {
-                    if let Some(seconds) = scrub.read(cx).current_seconds() {
+                if let Some((path, scrub)) = self.scrub.current()
+                    && let Some(seconds) = scrub.read(cx).current_seconds() {
                         cx.stop_propagation();
                         cx.emit(FileGridEvent::CopyVideoFrame { path, seconds });
                     }
-                }
             }
             // Type-ahead: jump to the next name starting with what was typed; one letter repeated cycles.
             _ if !ctrl && !modifiers.alt => {
@@ -1308,12 +1306,10 @@ impl FileGrid {
                             .lego_hover
                             .as_mut()
                             .filter(|h| h.path.eq_ignore_ascii_case(&lookup_path))
-                        {
-                            if hover.output != name {
+                            && hover.output != name {
                                 hover.output = name;
                                 cx.notify();
                             }
-                        }
                     });
                     self.lego_hover = Some(GridLegoHover {
                         path: target_path,
@@ -1386,14 +1382,12 @@ impl FileGrid {
                     .pane_tab(self.pane)
                     .and_then(|tab| self.tile_at(at, tab.rows.len()).and_then(|i| tab.rows.get(i)).cloned())
             };
-            if let Some(entry) = entry {
-                if entry.path.eq_ignore_ascii_case(&lego_path) {
-                    if let Some(fresh) = glint_model::file_lego::classify_drop(&paths, &entry.path, entry.dir) {
+            if let Some(entry) = entry
+                && entry.path.eq_ignore_ascii_case(&lego_path)
+                    && let Some(fresh) = glint_model::file_lego::classify_drop(&paths, &entry.path, entry.dir) {
                         cx.emit(FileGridEvent::FileLego(fresh));
                         return;
                     }
-                }
-            }
         }
         let Some((dest, _)) = self.drop_under(at, &paths, cx) else {
             return;
@@ -1682,8 +1676,8 @@ impl Render for FileGrid {
         // stays there, so going to the list and back comes back to the same place. Otherwise that item's row
         // goes under the pointer, where the list had it (the first one the list showed, with no pointer: to the
         // top), as near as the grid's ends allow.
-        if let Some((path, under)) = self.landing.take() {
-            if let Some(at) = rows.position_of(&path) {
+        if let Some((path, under)) = self.landing.take()
+            && let Some(at) = rows.position_of(&path) {
                 let row_top = (at / cols) as f32 * layout.row_height;
                 let shown_at = row_top - self.scroll_top();
                 if shown_at < 0.0 || shown_at + layout.row_height > body_height {
@@ -1695,7 +1689,6 @@ impl Render for FileGrid {
                     self.scrolled_to = focus.clone();
                 }
             }
-        }
         if focus != self.scrolled_to {
             if let Ok(row) = usize::try_from(focus_row()) {
                 self.scroll_to_row(row / cols);

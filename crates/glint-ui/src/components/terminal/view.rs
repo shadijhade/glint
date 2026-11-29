@@ -647,9 +647,9 @@ impl TerminalView {
         window.focus(&self.focus, cx);
         let Some(geometry) = self.geometry.get() else { return };
         // The scrollbar.
-        if event.button == MouseButton::Left {
-            if let (Some(track), Some(thumb)) = (geometry.track, geometry.thumb) {
-                if track.contains(&event.position) {
+        if event.button == MouseButton::Left
+            && let (Some(track), Some(thumb)) = (geometry.track, geometry.thumb)
+                && track.contains(&event.position) {
                     let grab = if thumb.contains(&event.position) {
                         f32::from(event.position.y - thumb.origin.y)
                     } else {
@@ -659,16 +659,13 @@ impl TerminalView {
                     self.drag_scrollbar(event.position, &geometry, cx);
                     return;
                 }
-            }
-        }
         let (col, row, right) = geometry.cell_at(event.position);
         // Ctrl+click opens the link under the pointer.
-        if event.button == MouseButton::Left && event.modifiers.control {
-            if let Some(link) = self.screen.with(|emu| emu.link_at(row, col)) {
+        if event.button == MouseButton::Left && event.modifiers.control
+            && let Some(link) = self.screen.with(|emu| emu.link_at(row, col)) {
                 self.open_link(link.target, cx);
                 return;
             }
-        }
         let reporting = self.mode().intersects(TermMode::MOUSE_MODE) && !event.modifiers.shift;
         if reporting {
             if let Some(button) = Self::button_of(event.button) {

@@ -110,7 +110,7 @@ pub fn leave_room(tracks: &mut Vec<GridTrack>, width_of: impl Fn(ColumnId) -> f3
 }
 
 /// Where a search result is, below the folder that was searched ("" when right in it) (`relativeTo`).
-pub fn relative_to(scope: &str) -> impl Fn(&str) -> String {
+pub fn relative_to(scope: &str) -> impl Fn(&str) -> String + use<> {
     let scope = scope.to_string();
     let base = scope.trim_end_matches(['\\', '/']).to_lowercase();
     move |path: &str| {

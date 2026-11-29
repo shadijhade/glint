@@ -423,8 +423,8 @@ fn place_labels(plan: &Plan, shown: &Shown, window: &mut Window, cx: &App) -> Ve
                 line: name_line,
                 node,
             });
-            if with_size >= SIZE_ROOM {
-                if let Some(size_line) = size_line {
+            if with_size >= SIZE_ROOM
+                && let Some(size_line) = size_line {
                     let after = start + direction * (name_w + PAD);
                     let size_x = if plan.rtl { after - size_w } else { after };
                     placed.push(Placed {
@@ -435,7 +435,6 @@ fn place_labels(plan: &Plan, shown: &Shown, window: &mut Window, cx: &App) -> Ve
                         node,
                     });
                 }
-            }
         } else {
             let top = y + 9. * rem;
             let room = w - 2. * PAD;
@@ -450,8 +449,8 @@ fn place_labels(plan: &Plan, shown: &Shown, window: &mut Window, cx: &App) -> Ve
                     node,
                 });
             }
-            if plan.layout.h.get(i).copied().unwrap_or(0.) >= 30. {
-                if let Some(size_line) = shape(
+            if plan.layout.h.get(i).copied().unwrap_or(0.) >= 30.
+                && let Some(size_line) = shape(
                     window,
                     cx,
                     &size_text,
@@ -470,7 +469,6 @@ fn place_labels(plan: &Plan, shown: &Shown, window: &mut Window, cx: &App) -> Ve
                         node,
                     });
                 }
-            }
         }
     }
     placed

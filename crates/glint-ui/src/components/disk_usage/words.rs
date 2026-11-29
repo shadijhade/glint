@@ -172,11 +172,10 @@ pub fn tooltip_lines(map: &UsageMap, entry: Option<&FileEntry>, node: usize, res
         line(Style::Muted, path),
         line(Style::Plain, sizes),
     ];
-    if growing {
-        if let Some(growth) = growth_line(map, node) {
+    if growing
+        && let Some(growth) = growth_line(map, node) {
             lines.push(line(Style::Plain, growth));
         }
-    }
     if let Some(e) = entry.filter(|e| e.modified > 0) {
         let when = format_date(e.modified, None, i18n::language());
         lines.push(line(Style::Muted, t!("Modified {when}", when = when)));

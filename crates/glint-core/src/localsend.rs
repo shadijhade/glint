@@ -112,15 +112,12 @@ fn neighbors() -> Vec<Ipv4Addr> {
 fn local_ipv4() -> Vec<Ipv4Addr> {
     let mut found = Vec::new();
     // The address a connection out would use (no packet is sent for a UDP "connect").
-    if let Ok(socket) = UdpSocket::bind("0.0.0.0:0") {
-        if socket.connect("192.168.255.255:9").is_ok() || socket.connect("10.255.255.255:9").is_ok() {
-            if let Ok(SocketAddr::V4(addr)) = socket.local_addr() {
-                if addr.ip().is_private() {
+    if let Ok(socket) = UdpSocket::bind("0.0.0.0:0")
+        && (socket.connect("192.168.255.255:9").is_ok() || socket.connect("10.255.255.255:9").is_ok())
+            && let Ok(SocketAddr::V4(addr)) = socket.local_addr()
+                && addr.ip().is_private() {
                     found.push(*addr.ip());
                 }
-            }
-        }
-    }
     found
 }
 
@@ -173,13 +170,11 @@ fn multicast_round(found: &Mutex<HashMap<String, Peer>>, wait: Duration) {
     let until = std::time::Instant::now() + wait;
     let mut buffer = [0u8; 4096];
     while std::time::Instant::now() < until {
-        if let Ok((n, from)) = socket.recv_from(&mut buffer) {
-            if let Ok(info) = serde_json::from_slice::<Info>(&buffer[..n]) {
-                if info.fingerprint != *FINGERPRINT {
+        if let Ok((n, from)) = socket.recv_from(&mut buffer)
+            && let Ok(info) = serde_json::from_slice::<Info>(&buffer[..n])
+                && info.fingerprint != *FINGERPRINT {
                     found.lock().unwrap_or_else(|e| e.into_inner()).insert(info.fingerprint.clone(), Peer { info, ip: from.ip().to_string() });
                 }
-            }
-        }
     }
 }
 
@@ -385,13 +380,11 @@ fn answer_announcements(port: u16, stop: &AtomicBool) {
     let _ = socket.send_to(&serde_json::to_vec(&own_info(port, Some(true))).unwrap_or_default(), (MULTICAST, PORT));
     let mut buffer = [0u8; 4096];
     while !stop.load(Ordering::SeqCst) {
-        if let Ok((n, _)) = socket.recv_from(&mut buffer) {
-            if let Ok(info) = serde_json::from_slice::<Info>(&buffer[..n]) {
-                if info.announce == Some(true) && info.fingerprint != *FINGERPRINT {
+        if let Ok((n, _)) = socket.recv_from(&mut buffer)
+            && let Ok(info) = serde_json::from_slice::<Info>(&buffer[..n])
+                && info.announce == Some(true) && info.fingerprint != *FINGERPRINT {
                     let _ = socket.send_to(&serde_json::to_vec(&own_info(port, Some(false))).unwrap_or_default(), (MULTICAST, PORT));
                 }
-            }
-        }
     }
 }
 

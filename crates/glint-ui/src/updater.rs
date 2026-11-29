@@ -1807,11 +1807,10 @@ impl Updater {
             let part = locked(&target).finish();
             if let Err(reason) = downloaded {
                 // What came is kept, to be picked up from there; a file over the size limit isn't.
-                if reason.contains(TOO_BIG) {
-                    if let Some(part) = &part {
+                if reason.contains(TOO_BIG)
+                    && let Some(part) = &part {
                         remove_download(part);
                     }
-                }
                 let _ = this.update(cx, |this, cx| this.failed(format!("The download failed: {reason}"), cx));
                 return;
             }
@@ -2862,11 +2861,10 @@ pub(crate) mod tests {
                 let rest = &payload[start..];
                 let size = rest.len().div_ceil(4).max(1);
                 for (i, piece) in rest.chunks(size).enumerate() {
-                    if i == 3 {
-                        if let Some(error) = error {
+                    if i == 3
+                        && let Some(error) = error {
                             return Err(error);
                         }
-                    }
                     sink(Piece::Bytes(piece))?;
                 }
                 Ok(())

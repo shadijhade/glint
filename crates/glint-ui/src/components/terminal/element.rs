@@ -229,14 +229,13 @@ impl Element for TerminalElement {
             let size = emu.size();
             (emu.snapshot(), size)
         });
-        if previous != Some((cols, rows)) {
-            if let Some(report) = &self.on_size {
+        if previous != Some((cols, rows))
+            && let Some(report) = &self.on_size {
                 report(
                     cols.min(usize::from(u16::MAX)) as u16,
                     rows.min(usize::from(u16::MAX)) as u16,
                 );
             }
-        }
         let origin = bounds.origin + point(pad_x, pad_y);
         // The scrollbar: a track down the end edge, a thumb for the view.
         let (track, thumb) = scrollbar_boxes(&snapshot, bounds, rows);

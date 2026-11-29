@@ -1059,6 +1059,9 @@ pub(crate) mod win {
 
     /// The bitmap's pixels as straight-alpha BGRA (`opaque` when it's known to have no alpha).
     unsafe fn read(bitmap: HBITMAP, opaque: bool) -> Option<Pixels> {
+        // SAFETY: `bitmap` is a live bitmap of the caller's; `bgra` is sized from the bitmap's own width and height,
+        // which is what `header` asks GetDIBits for.
+        unsafe {
         let mut info = BITMAP::default();
         if GetObjectW(
             HGDIOBJ(bitmap.0),
@@ -1123,6 +1126,7 @@ pub(crate) mod win {
             height: height as u32,
             bgra,
         })
+        }
     }
 }
 

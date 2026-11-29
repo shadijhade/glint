@@ -656,7 +656,7 @@ impl StatusBar {
         wide: Wide,
         t: &theme::Tokens,
         cx: &mut Context<Self>,
-    ) -> impl IntoElement {
+    ) -> impl IntoElement + use<> {
         // Beside the island, with little room, the words start at the selection.
         let brief = wide.docked && !wide.large && s.selected > 0;
         let text: SharedString = if s.this_pc {
@@ -864,12 +864,11 @@ impl StatusBar {
         // Where the start is tight, what is selected is a line of its own and the numbers roll under it.
         let mut head: Option<AnyElement> = None;
         for (i, piece) in sentence::pieces_in(s, deep, brief).into_iter().enumerate() {
-            if brief && i == 0 {
-                if let sentence::Piece::Text(text) = piece {
+            if brief && i == 0
+                && let sentence::Piece::Text(text) = piece {
                     head = Some(div().child(text).into_any_element());
                     continue;
                 }
-            }
             if i > usize::from(head.is_some()) {
                 row = row.child(div().child("·"));
             }

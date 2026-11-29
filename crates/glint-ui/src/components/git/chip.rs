@@ -213,7 +213,7 @@ fn emphasised(text: SharedString, range: Option<Range<usize>>) -> StyledText {
 
 impl GitChip {
     /// The button in the address bar: the branch, the arrows, a shield when status waits, a spinner while it runs.
-    fn button(&self, view: &View, running: bool, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement {
+    fn button(&self, view: &View, running: bool, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let mut title = words::chip_title(view);
         if self.explorer.read(cx).is_dual() {
             // Two chips on screen (one per pane) are told apart by their pane.

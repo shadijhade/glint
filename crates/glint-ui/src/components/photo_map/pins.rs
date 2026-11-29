@@ -219,9 +219,8 @@ pub(super) fn paint_arcs(window: &mut Window, bounds: Bounds<Pixels>, cam: &MapC
             break;
         }
     }
-    if any {
-        if let Ok(path) = pb.build() {
+    if any
+        && let Ok(path) = pb.build() {
             window.paint_path(path, color);
         }
-    }
 }

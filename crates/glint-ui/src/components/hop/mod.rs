@@ -391,11 +391,10 @@ impl HopOverlay {
         ON.store(false, Ordering::Relaxed);
         cx.update_global::<Hop, _>(|hop, _| *hop = Hop::new());
         let before = self.before.take();
-        if restore && self.focus.is_focused(window) {
-            if let Some(handle) = before {
+        if restore && self.focus.is_focused(window)
+            && let Some(handle) = before {
                 handle.focus(window, cx);
             }
-        }
         window.refresh();
         cx.notify();
     }

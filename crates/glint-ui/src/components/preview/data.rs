@@ -752,7 +752,7 @@ impl DataTree {
     }
 
     /// The filter bar: `jq`, the box, and Run or Stop.
-    fn filter_bar(&self, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement {
+    fn filter_bar(&self, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let action = if self.running {
             Button::new("json-stop")
                 .ghost()

@@ -874,14 +874,13 @@ pub fn open_with(
     store: bool,
     section: Option<&str>,
 ) -> Entity<SettingsView> {
-    if let Some(open) = cx.try_global::<Open>().and_then(|open| open.0.upgrade()) {
-        if window.has_active_dialog(cx) {
+    if let Some(open) = cx.try_global::<Open>().and_then(|open| open.0.upgrade())
+        && window.has_active_dialog(cx) {
             if let Some(section) = section {
                 open.update(cx, |view, cx| view.scroll_to(section, cx));
             }
             return open;
         }
-    }
     let view = cx.new(|cx| SettingsView::new(backend, store, section, window, cx));
     cx.set_global(Open(view.downgrade()));
     // 54 rem wide, but never wider than 92% of the window (`w-[min(92vw,54rem)]`).

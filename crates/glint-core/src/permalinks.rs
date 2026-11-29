@@ -105,15 +105,13 @@ fn percent_decode(input: &str) -> String {
     let mut out = Vec::with_capacity(bytes.len());
     let mut i = 0usize;
     while let Some(&b) = bytes.get(i) {
-        if b == b'%' && i + 2 < bytes.len() {
-            if let Ok(hex) = std::str::from_utf8(&bytes[i + 1..i + 3]) {
-                if let Ok(v) = u8::from_str_radix(hex, 16) {
+        if b == b'%' && i + 2 < bytes.len()
+            && let Ok(hex) = std::str::from_utf8(&bytes[i + 1..i + 3])
+                && let Ok(v) = u8::from_str_radix(hex, 16) {
                     out.push(v);
                     i += 3;
                     continue;
                 }
-            }
-        }
         out.push(if b == b'+' { b' ' } else { b });
         i += 1;
     }
@@ -359,8 +357,8 @@ pub(crate) mod win {
     }
 
     pub(super) fn resolve_permalink(link: &Permalink) -> Result<String, String> {
-        if let Some(root) = find_volume_root_by_serial(link.volume_serial) {
-            if let Ok(root_handle) = open_metadata_handle(&root) {
+        if let Some(root) = find_volume_root_by_serial(link.volume_serial)
+            && let Ok(root_handle) = open_metadata_handle(&root) {
                 let desc = FILE_ID_DESCRIPTOR {
                     dwSize: size_of::<FILE_ID_DESCRIPTOR>() as u32,
                     Type: FileIdType,
@@ -368,11 +366,10 @@ pub(crate) mod win {
                         FileId: link.frn as i64,
                     },
                 };
-                if let Some(found) = open_by_descriptor(root_handle.0, &desc) {
-                    if let Some(path) = final_path(found.0) {
+                if let Some(found) = open_by_descriptor(root_handle.0, &desc)
+                    && let Some(path) = final_path(found.0) {
                         return Ok(path);
                     }
-                }
                 if let Some(oid) = link.object_id {
                     let guid = GUID::from_values(
                         u32::from_le_bytes(oid[0..4].try_into().unwrap_or_default()),
@@ -385,20 +382,17 @@ pub(crate) mod win {
                         Type: ObjectIdType,
                         Anonymous: FILE_ID_DESCRIPTOR_0 { ObjectId: guid },
                     };
-                    if let Some(found) = open_by_descriptor(root_handle.0, &oid_desc) {
-                        if let Some(path) = final_path(found.0) {
+                    if let Some(found) = open_by_descriptor(root_handle.0, &oid_desc)
+                        && let Some(path) = final_path(found.0) {
                             return Ok(path);
                         }
-                    }
                 }
             }
-        }
 
-        if let Ok(Some(indexed)) = shadui_index::client::resolve_id(link.volume_serial, link.frn) {
-            if usable(&indexed) {
+        if let Ok(Some(indexed)) = shadui_index::client::resolve_id(link.volume_serial, link.frn)
+            && usable(&indexed) {
                 return Ok(indexed);
             }
-        }
 
         if usable(&link.hint) {
             return Ok(link.hint.clone());

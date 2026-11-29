@@ -215,16 +215,14 @@ pub async fn file_op(window: Window, op: FileOp) -> Result<Performed, String> {
         if changes_shadow {
             return Err("Previous versions are read-only: copy what you need out of them".into());
         }
-        if let FileOp::Copy { sources, dest } = &op {
-            if sources.iter().any(|s| shadow(s)) {
+        if let FileOp::Copy { sources, dest } = &op
+            && sources.iter().any(|s| shadow(s)) {
                 return crate::versions::copy_out(sources, dest);
             }
-        }
-        if let FileOp::CopyInto { items } = &op {
-            if items.iter().any(|b| shadow(&b.path)) {
+        if let FileOp::CopyInto { items } = &op
+            && items.iter().any(|b| shadow(&b.path)) {
                 return crate::versions::copy_into(items);
             }
-        }
         // A preview handler may hold the file open: what's moved, renamed or deleted goes from the preview first.
         let leaving: Vec<String> = match &op {
             FileOp::Move { sources, .. } => sources.clone(),
@@ -903,8 +901,11 @@ mod imp {
     }
 
     unsafe fn item(path: &str) -> Result<IShellItem, String> {
+        // SAFETY: the path is a NUL-terminated HSTRING that lives through the call.
+        unsafe {
         SHCreateItemFromParsingName(&HSTRING::from(path), None::<&IBindCtx>)
             .map_err(|e| format!("{path}: {}", e.message()))
+        }
     }
 
     fn parent_is(path: &str, dir: &str) -> bool {
@@ -1109,6 +1110,9 @@ mod imp {
     }
 
     unsafe fn perform(owner: isize, op: FileOp) -> Result<Performed, String> {
+        // SAFETY: COM calls on this thread's apartment, on interfaces made here; `owner` is zero or a window of the
+        // caller's.
+        unsafe {
         // Either way, what's left of an item in the Recycle Bin is its `$I` record, which goes too.
         let restoring = matches!(op, FileOp::Restore { .. });
         let purging = matches!(op, FileOp::Purge { .. });
@@ -1250,16 +1254,23 @@ mod imp {
             items.iter().for_each(|d| forget_recycled(&d.from));
         }
         Ok(Performed { completed, items })
+        }
     }
 
     /// Opens the clipboard, once: this runs on the UI thread, which never sleeps. While another app holds it the
     /// caller tries again a moment later, off the UI thread (`on_main_clipboard`).
     unsafe fn open_clipboard(owner: isize) -> Result<(), String> {
+        // SAFETY: `owner` is zero or a live window, as OpenClipboard asks.
+        unsafe {
         OpenClipboard(Some(hwnd(owner))).map_err(|_| super::CLIPBOARD_BUSY.into())
+        }
     }
 
     /// Hands a copy of `bytes` to the clipboard, which owns the memory once SetClipboardData succeeds.
     unsafe fn put(format: u32, bytes: &[u8]) -> Result<(), String> {
+        // SAFETY: the clipboard is open, which is the caller's part; the block is allocated here with room for
+        // `bytes`, locked while it is filled, and freed here unless the clipboard takes it.
+        unsafe {
         let handle = GlobalAlloc(GMEM_MOVEABLE, bytes.len()).map_err(message)?;
         let ptr = GlobalLock(handle) as *mut u8;
         if ptr.is_null() {
@@ -1273,6 +1284,7 @@ mod imp {
             return Err(message(e));
         }
         Ok(())
+        }
     }
 
     pub fn set_clipboard_files(owner: isize, paths: &[String], cut: bool) -> Result<(), String> {
@@ -1328,6 +1340,9 @@ mod imp {
 
     /// The clipboard's text (it's open), up to its NUL and never past its memory block, whatever it holds.
     unsafe fn unicode_text() -> Option<String> {
+        // SAFETY: the clipboard is open, which is the caller's part, so the handle stays valid; the block is read up
+        // to its own size and unlocked again.
+        unsafe {
         let handle = GetClipboardData(CF_UNICODETEXT).ok().filter(|h| !h.is_invalid())?;
         let global = HGLOBAL(handle.0);
         let ptr = GlobalLock(global) as *const u16;
@@ -1339,10 +1354,14 @@ mod imp {
         let text = String::from_utf16_lossy(&units[..units.iter().position(|&u| u == 0).unwrap_or(units.len())]);
         let _ = GlobalUnlock(global);
         Some(text)
+        }
     }
 
     /// All of a clipboard format's memory block (the clipboard is open).
     unsafe fn global_bytes(format: u32) -> Option<Vec<u8>> {
+        // SAFETY: the clipboard is open, which is the caller's part, so the handle stays valid; the block is read up
+        // to its own size and unlocked again.
+        unsafe {
         let handle = GetClipboardData(format).ok().filter(|h| !h.is_invalid())?;
         let global = HGLOBAL(handle.0);
         let ptr = GlobalLock(global) as *const u8;
@@ -1352,6 +1371,7 @@ mod imp {
         let bytes = std::slice::from_raw_parts(ptr, GlobalSize(global)).to_vec();
         let _ = GlobalUnlock(global);
         Some(bytes)
+        }
     }
 
     /// What's on the clipboard to paste as a file when it holds no files: a "PNG" first (what browsers
@@ -1372,6 +1392,9 @@ mod imp {
     }
 
     unsafe fn read_clip(png: u32) -> Option<Clip> {
+        // SAFETY: the clipboard is open, which is the caller's part; that is all the format checks and `global_bytes`
+        // need.
+        unsafe {
         let has = |format: u32| IsClipboardFormatAvailable(format).is_ok();
         if has(png) {
             // Its memory block can be bigger than the PNG: up to the end of its last chunk.
@@ -1382,19 +1405,22 @@ mod imp {
                 return Some(Clip::Png(bytes));
             }
         }
-        if has(CF_UNICODETEXT) {
-            if let Some(text) = unicode_text().filter(|t| !t.trim().is_empty()) {
+        if has(CF_UNICODETEXT)
+            && let Some(text) = unicode_text().filter(|t| !t.trim().is_empty()) {
                 return Some(Clip::Text(text));
             }
-        }
         [CF_DIBV5, CF_DIB]
             .into_iter()
             .filter(|&f| has(f))
             .find_map(|f| global_bytes(f))
             .map(Clip::Bitmap)
+        }
     }
 
     unsafe fn read_clipboard_files() -> Result<ClipboardFiles, String> {
+        // SAFETY: the clipboard is open, which is the caller's part; each buffer is as long as DragQueryFileW said the
+        // path is, plus its NUL.
+        unsafe {
         let drop = HDROP(GetClipboardData(CF_HDROP.0 as u32).map_err(message)?.0);
         let count = DragQueryFileW(drop, u32::MAX, None);
         let mut paths = Vec::with_capacity(count as usize);
@@ -1417,6 +1443,7 @@ mod imp {
             paths,
             cut: effect & DROPEFFECT_MOVE.0 != 0 && effect & DROPEFFECT_COPY.0 == 0,
         })
+        }
     }
 
     pub fn clear_clipboard(owner: isize) -> Result<(), String> {
@@ -1444,6 +1471,8 @@ mod imp {
 
     /// The app picker, which opens the file with what's picked (and can make it the default).
     unsafe fn pick_app(owner: isize, path: &str) -> Result<(), String> {
+        // SAFETY: `file` outlives the dialog that reads it, and `owner` is zero or a window of the caller's.
+        unsafe {
         let file = HSTRING::from(path);
         let info = OPENASINFO {
             pcszFile: PCWSTR(file.as_ptr()),
@@ -1454,15 +1483,15 @@ mod imp {
             Err(e) if e.code() != ERROR_CANCELLED.to_hresult() => Err(message(e)),
             _ => Ok(()),
         }
+        }
     }
 
     pub fn open_item(owner: isize, path: String) -> Result<Option<String>, String> {
         in_sta(move || unsafe {
-            if path.to_ascii_lowercase().ends_with(".lnk") {
-                if let Some(folder) = shortcut_folder(&path) {
+            if path.to_ascii_lowercase().ends_with(".lnk")
+                && let Some(folder) = shortcut_folder(&path) {
                     return Ok(Some(folder));
                 }
-            }
             let file = HSTRING::from(path.as_str());
             let mut info = SHELLEXECUTEINFOW {
                 cbSize: size_of::<SHELLEXECUTEINFOW>() as u32,
@@ -1523,6 +1552,9 @@ mod imp {
 
     /// Where a shortcut points, when that's a folder (not a file, nor a place such as This PC).
     unsafe fn shortcut_folder(path: &str) -> Option<String> {
+        // SAFETY: COM calls on this thread's apartment, on a link made here; `target` is a local buffer and GetPath is
+        // given its length.
+        unsafe {
         let link: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER).ok()?;
         link.cast::<IPersistFile>()
             .ok()?
@@ -1532,6 +1564,7 @@ mod imp {
         link.GetPath(&mut target, std::ptr::null_mut(), 0).ok()?;
         let target = String::from_utf16_lossy(&target[..target.iter().position(|&c| c == 0)?]);
         (!target.is_empty() && crate::fsx::stat(&target).is_some_and(|e| e.dir)).then_some(target)
+        }
     }
 
     /// Runs on the UI thread (OLE is initialized there and the drag loop needs it).
@@ -1615,6 +1648,9 @@ mod imp {
     /// or icon, a stacked card behind it when dragging several items, and a count badge) plus
     /// `DSH_ALLOWDROPDESCRIPTIONTEXT` so targets show "Move to Desktop", "Copy to Documents", etc.
     unsafe fn attach_drag_image(data: &IDataObject, paths: &[String]) {
+        // SAFETY: COM calls on a live data object and a helper made here; the bitmap is the helper's once it takes it,
+        // and deleted here when it doesn't.
+        unsafe {
         const CLSID_DRAG_DROP_HELPER: GUID = GUID::from_u128(0x4657278a_411b_11d2_839a_00c04fd918d0);
         let Some(first) = paths.first() else { return };
         let Ok(helper) = CoCreateInstance::<_, IDragSourceHelper2>(&CLSID_DRAG_DROP_HELPER, None, CLSCTX_INPROC_SERVER)
@@ -1622,8 +1658,8 @@ mod imp {
             return;
         };
         let _ = helper.SetFlags(DSH_ALLOWDROPDESCRIPTIONTEXT.0 as u32);
-        if let Some(drag_img) = make_drag_bitmap(first, paths.len()) {
-            if helper.InitializeFromBitmap(&drag_img, data).is_err() {
+        if let Some(drag_img) = make_drag_bitmap(first, paths.len())
+            && helper.InitializeFromBitmap(&drag_img, data).is_err() {
                 let _ = DeleteObject(HGDIOBJ(drag_img.hbmpDragImage.0));
             }
         }
@@ -1631,6 +1667,9 @@ mod imp {
 
     /// Reads an HBITMAP's top-down 32-bit BGRA pixels (up to 64×64) for the drag card.
     unsafe fn bitmap_bgra(bitmap: HBITMAP) -> Option<(usize, usize, Vec<u8>)> {
+        // SAFETY: `bitmap` is a live bitmap of the caller's; `bgra` has room for the `w` by `h` 32-bit pixels `info`
+        // asks GetDIBits for.
+        unsafe {
         let mut bm = BITMAP::default();
         if GetObjectW(
             HGDIOBJ(bitmap.0),
@@ -1690,11 +1729,14 @@ mod imp {
             }
         }
         Some((w, h, bgra))
+        }
     }
 
     /// Builds a 96×96 premultiplied ARGB DIB section for `SHDRAGIMAGE`. Uses `SIIGBF_INCACHEONLY`
     /// first and falls back to `SIIGBF_ICONONLY` so it never blocks the UI thread.
     unsafe fn make_drag_bitmap(first: &str, count: usize) -> Option<SHDRAGIMAGE> {
+        // SAFETY: shell and GDI calls on objects made here, each handed its own live locals.
+        unsafe {
         let factory: IShellItemImageFactory =
             SHCreateItemFromParsingName(&HSTRING::from(first), None::<&IBindCtx>).ok()?;
         let ask = SIZE { cx: 56, cy: 56 };
@@ -1740,6 +1782,7 @@ mod imp {
             hbmpDragImage: dib,
             crColorKey: COLORREF(0xFF00_FF00),
         })
+        }
     }
 
     /// Draws the translucent rounded drag card, optional stacked back-card, centered icon/thumbnail,
@@ -1925,6 +1968,9 @@ mod imp {
     /// Share and Eject aren't in the registry, so ShellExecute can't find them. With `wait`, it returns
     /// once the verb has done its work.
     unsafe fn context_verb(owner: isize, paths: &[String], verb: &std::ffi::CStr, wait: bool) -> Result<(), String> {
+        // SAFETY: COM calls on this thread's apartment; the ID lists made here are freed before this returns, and
+        // `verb` is NUL-terminated.
+        unsafe {
         use windows::core::PCSTR;
         use windows::Win32::UI::Shell::{BHID_SFUIObject, IContextMenu, CMF_NORMAL, CMINVOKECOMMANDINFO};
         use windows::Win32::UI::WindowsAndMessaging::{CreatePopupMenu, DestroyMenu, SW_SHOWNORMAL};
@@ -1962,6 +2008,7 @@ mod imp {
             }
         }
         result
+        }
     }
 
     pub fn windows_share(owner: isize, paths: &[String]) -> Result<(), String> {

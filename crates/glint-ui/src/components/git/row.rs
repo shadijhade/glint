@@ -10,7 +10,7 @@ use crate::{t, theme};
 /// The small pill that says what Git thinks of an item ("Changed", "Staged", "New", "Conflict"), in the mark's
 /// tone, with the longer sentence on hover. `id` tells the pill of one row from another's; `name` is the item's
 /// name, so a screen reader hears "Changed: report.pdf" and each row's pill has a name of its own.
-pub fn badge_element(id: impl Into<ElementId>, name: &str, badge: &Badge, cx: &App) -> impl IntoElement {
+pub fn badge_element<T: Into<ElementId>>(id: T, name: &str, badge: &Badge, cx: &App) -> impl IntoElement + use<T> {
     let t = theme::tokens(cx);
     let tone = badge.tone;
     let title = badge.title.clone();

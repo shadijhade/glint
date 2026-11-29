@@ -388,11 +388,10 @@ impl Explorer {
     /// interface's language. A known folder whose name on disk is Windows' own ("Desktop") takes the name the
     /// sidebar gives it, as File Explorer does ("桌面" in Chinese); Home keeps the user's own name.
     pub fn tab_name(&self, path: &str) -> String {
-        if let Some(id) = self.known_id_of(path).filter(|id| *id != KnownId::Home) {
-            if base_name(path).eq_ignore_ascii_case(id.name()) {
+        if let Some(id) = self.known_id_of(path).filter(|id| *id != KnownId::Home)
+            && base_name(path).eq_ignore_ascii_case(id.name()) {
                 return crate::t!(id.name()).to_string();
             }
-        }
         tab_name(path, &self.drives, &|p| {
             let id = remote_id(p);
             self.remote_names.get(&id.to_lowercase()).cloned().unwrap_or(id)

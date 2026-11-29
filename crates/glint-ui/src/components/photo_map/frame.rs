@@ -69,11 +69,10 @@ impl ClusterCache {
             camera: [camera.cx.to_bits(), camera.cy.to_bits(), camera.zoom.to_bits()],
             size: [width.to_bits(), height.to_bits()],
         };
-        if let Some((last, frame)) = &self.last {
-            if *last == key {
+        if let Some((last, frame)) = &self.last
+            && *last == key {
                 return frame.clone();
             }
-        }
         let frame = Arc::new(Frame::of(set, camera, width, height));
         self.last = Some((key, frame.clone()));
         frame

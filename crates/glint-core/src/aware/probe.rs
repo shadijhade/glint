@@ -183,11 +183,10 @@ fn picture_sizes(paths: Vec<String>, stop: &AtomicBool, out: &Channel<Answer>) {
                 .and_then(|one| one.as_ref())
                 .and_then(|one| one.slices.first());
             let size = bytes.and_then(|bytes| imagesize::blob_size(bytes).ok()).or_else(|| imagesize::size(path).ok());
-            if let Some(size) = size {
-                if let (Ok(width), Ok(height)) = (u32::try_from(size.width), u32::try_from(size.height)) {
+            if let Some(size) = size
+                && let (Ok(width), Ok(height)) = (u32::try_from(size.width), u32::try_from(size.height)) {
                     send(out, path, Part::Media(Media { width, height, seconds: 0.0 }));
                 }
-            }
         }
     }
 }

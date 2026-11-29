@@ -245,14 +245,13 @@ impl Volume {
                 // First try reading each extension record via the NTFS driver, which works even when
                 // the base $DATA extent itself was moved into an extension record (e.g. record 15).
                 pending.retain(|&number| {
-                    if let Ok(Some(mut ext)) = self.file_record(number) {
-                        if record::apply_fixups(&mut ext, false) {
+                    if let Ok(Some(mut ext)) = self.file_record(number)
+                        && record::apply_fixups(&mut ext, false) {
                             if extends_mft(&ext) {
                                 extents.extend(record::data_extents(&ext));
                             }
                             return false;
                         }
-                    }
                     true
                 });
                 // Fallback for records not returned by the driver: resolve iteratively as extents grow.

@@ -404,12 +404,11 @@ pub fn readme_of(entries: &[FileEntry]) -> Option<&FileEntry> {
         } else {
             README_NAMES.iter().position(|name| *name == entry.lower)
         };
-        if let Some(at) = at {
-            if at < rank && !is_online_only(entry) && !is_locked(entry) {
+        if let Some(at) = at
+            && at < rank && !is_online_only(entry) && !is_locked(entry) {
                 best = Some(entry);
                 rank = at;
             }
-        }
     }
     best
 }

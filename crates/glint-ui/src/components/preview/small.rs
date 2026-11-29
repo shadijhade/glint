@@ -299,8 +299,8 @@ impl When {
             return When::Raw(value.to_string());
         };
         let year = i64::from(year);
-        if value.as_bytes().get(8) == Some(&b'T') {
-            if let (Some(hour), Some(minute), Some(second)) = (digits(9..11), digits(11..13), digits(13..15)) {
+        if value.as_bytes().get(8) == Some(&b'T')
+            && let (Some(hour), Some(minute), Some(second)) = (digits(9..11), digits(11..13), digits(13..15)) {
                 return When::Moment {
                     year,
                     month,
@@ -311,7 +311,6 @@ impl When {
                     utc: value.as_bytes().get(15) == Some(&b'Z'),
                 };
             }
-        }
         When::Day { year, month, day }
     }
 
@@ -643,12 +642,11 @@ impl SmallPreview {
                 // Sketch file is a zip), as zip.js did.
                 let mut found = None;
                 for name in DESIGN_PICTURES {
-                    if let Ok(path) = extract(&format!("{}\\{name}", entry.path)).await {
-                        if std::path::Path::new(&path).is_file() {
+                    if let Ok(path) = extract(&format!("{}\\{name}", entry.path)).await
+                        && std::path::Path::new(&path).is_file() {
                             found = Some(PathBuf::from(path));
                             break;
                         }
-                    }
                 }
                 found.map(Loaded::Picture).ok_or(Problem::NoPicture)
             } else {

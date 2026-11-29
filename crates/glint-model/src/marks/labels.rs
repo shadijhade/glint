@@ -147,11 +147,10 @@ pub fn settled(labels: &[Label], marks: &Marks) -> Marks {
             }
         }
         Some(l) => {
-            if let Some((_, label)) = label_of(labels, &l) {
-                if !same_label(&label.name, &l) {
+            if let Some((_, label)) = label_of(labels, &l)
+                && !same_label(&label.name, &l) {
                     m.label = Some(label.name.clone());
                 }
-            }
         }
     }
     m

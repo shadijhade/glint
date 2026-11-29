@@ -63,12 +63,11 @@ impl LegoHover {
 /// Looks up the real output name for the dwell on `path`, and keeps it on that dwell when it arrives.
 fn incoming_lookup(recipe: &LegoRecipe, path: String, cx: &mut Context<FileList>) -> Option<gpui_kit::Task<()>> {
     lego::lookup_output(recipe, cx, move |list, name, cx| {
-        if let Some(hover) = list.lego_hover.as_mut().filter(|h| h.path.eq_ignore_ascii_case(&path)) {
-            if hover.output != name {
+        if let Some(hover) = list.lego_hover.as_mut().filter(|h| h.path.eq_ignore_ascii_case(&path))
+            && hover.output != name {
                 hover.output = name;
                 cx.notify();
             }
-        }
     })
 }
 
@@ -309,16 +308,13 @@ impl FileList {
         }
         let paths = drops::paths(dropped);
         let at = window.mouse_position();
-        if let Some((lego_path, _)) = lego {
-            if let Some(entry) = self.entry_at(at, window, cx) {
-                if entry.path.eq_ignore_ascii_case(&lego_path) {
-                    if let Some(fresh) = classify_drop(&paths, &entry.path, entry.dir) {
+        if let Some((lego_path, _)) = lego
+            && let Some(entry) = self.entry_at(at, window, cx)
+                && entry.path.eq_ignore_ascii_case(&lego_path)
+                    && let Some(fresh) = classify_drop(&paths, &entry.path, entry.dir) {
                         cx.emit(FileListEvent::FileLego(fresh));
                         return;
                     }
-                }
-            }
-        }
         let move_ = match drops::effect(cx) {
             DropEffect::None => return,
             DropEffect::Move => true,

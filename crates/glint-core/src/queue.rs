@@ -831,14 +831,13 @@ fn copy_plain(from: &Path, to: &Path) -> Result<(), String> {
     use windows::Win32::Storage::FileSystem::{CopyFileExW, COPY_FILE_COPY_SYMLINK};
     let (a, b) = (crate::fsx::wide(from), crate::fsx::wide(to));
     let mut res = unsafe { CopyFileExW(PCWSTR(a.as_ptr()), PCWSTR(b.as_ptr()), None, None, None, COPY_FILE_COPY_SYMLINK) };
-    if let Err(ref e) = res {
-        if e.code() == ERROR_PATH_NOT_FOUND.to_hresult() {
+    if let Err(ref e) = res
+        && e.code() == ERROR_PATH_NOT_FOUND.to_hresult() {
             if let Some(parent) = to.parent() {
                 let _ = std::fs::create_dir_all(parent);
             }
             res = unsafe { CopyFileExW(PCWSTR(a.as_ptr()), PCWSTR(b.as_ptr()), None, None, None, COPY_FILE_COPY_SYMLINK) };
         }
-    }
     res.map_err(|e| crate::fsx::file_error(crate::fsx::io_error(e)))
 }
 
@@ -866,6 +865,9 @@ unsafe extern "system" fn progress(
     _dest: windows::Win32::Foundation::HANDLE,
     data: *const core::ffi::c_void,
 ) -> windows::Win32::Storage::FileSystem::COPYPROGRESSROUTINE_PROGRESS {
+    // SAFETY: CopyFileExW calls this with the `data` it was given: a `Progress` its caller keeps on the stack until
+    // the copy returns.
+    unsafe {
     use windows::Win32::Storage::FileSystem::{PROGRESS_CANCEL, PROGRESS_CONTINUE};
     let p = &*(data as *const Progress);
     p.done.store(p.base + transferred.max(0) as u64, Ordering::Relaxed);
@@ -882,6 +884,7 @@ unsafe extern "system" fn progress(
     } else {
         PROGRESS_CONTINUE
     }
+    }
 }
 
 /// Copies one file with Windows' CopyFileEx (its streams, attributes and dates go too; a link is copied
@@ -894,14 +897,13 @@ fn copy_file(from: &Path, to: &Path, job: &Job, done: &AtomicU64, base: u64) -> 
     let (a, b) = (crate::fsx::wide(from), crate::fsx::wide(to));
     let context = Progress { job, done, base };
     let mut result = unsafe { CopyFileExW(PCWSTR(a.as_ptr()), PCWSTR(b.as_ptr()), Some(progress), Some(&context as *const _ as *const _), None, COPY_FILE_COPY_SYMLINK) };
-    if let Err(ref e) = result {
-        if !job.stop() && e.code() == ERROR_PATH_NOT_FOUND.to_hresult() {
+    if let Err(ref e) = result
+        && !job.stop() && e.code() == ERROR_PATH_NOT_FOUND.to_hresult() {
             if let Some(parent) = to.parent() {
                 let _ = std::fs::create_dir_all(parent);
             }
             result = unsafe { CopyFileExW(PCWSTR(a.as_ptr()), PCWSTR(b.as_ptr()), Some(progress), Some(&context as *const _ as *const _), None, COPY_FILE_COPY_SYMLINK) };
         }
-    }
     match result {
         Ok(()) => Ok(()),
         Err(_) if job.stop() => Err("cancelled".into()),

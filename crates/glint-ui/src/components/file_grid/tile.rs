@@ -423,11 +423,10 @@ fn tile(frame: &Rc<Frame>, i: usize, entry: &FileEntry, cx: &App) -> AnyElement 
 
     // While the Color Wheel is open, a photo's dominant colors from the palettes already known: dots that show under
     // the pointer, and that set the wheel on their exact color.
-    if let Some(dots) = frame.dots.as_ref().filter(|_| !entry.dir) {
-        if let Some(row) = palette_dots(i, dots, entry, shown_focus, t) {
+    if let Some(dots) = frame.dots.as_ref().filter(|_| !entry.dir)
+        && let Some(row) = palette_dots(i, dots, entry, shown_focus, t) {
             square = square.child(row);
         }
-    }
 
     if let Some((_, over)) = frame.scrub.as_ref().filter(|(path, _)| *path == entry.path) {
         square = square.child(over.clone());

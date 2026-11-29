@@ -77,11 +77,10 @@ fn checker_tile(checks: Hsla) -> Arc<RenderImage> {
     }
     TILE_CACHE.with(|slot| {
         let mut slot = slot.borrow_mut();
-        if let Some((key, img)) = slot.as_ref() {
-            if *key == on {
+        if let Some((key, img)) = slot.as_ref()
+            && *key == on {
                 return img.clone();
             }
-        }
         let mut buf = vec![0u8; (TILE * TILE * 4) as usize];
         for y in 0..TILE {
             let row = y / CELL_PX;

@@ -105,7 +105,7 @@ mod imp {
     }
 
     #[link(name = "rstrtmgr")]
-    extern "system" {
+    unsafe extern "system" {
         fn RmStartSession(p_session_handle: *mut u32, dw_session_flags: u32, str_session_key: *mut u16) -> u32;
         fn RmEndSession(dw_session_handle: u32) -> u32;
         fn RmRegisterResources(

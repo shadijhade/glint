@@ -123,11 +123,10 @@ pub async fn meta_run(window: Window, files: Vec<String>, task: MetaTask, output
     let owner = crate::shell::owner(&window);
     STOP.store(false, Ordering::SeqCst);
     blocking(move || {
-        if let MetaTask::SetDate { when } = &task {
-            if !valid_date(when) {
+        if let MetaTask::SetDate { when } = &task
+            && !valid_date(when) {
                 return Err(format!("“{when}” isn't a date and time"));
             }
-        }
         let jobs: Vec<Job> = files.iter().map(Job::one).collect();
         actions::run(owner, "meta", &jobs, &output, 3, &STOP, &|p| drop(on_progress.send(p)), |job, _, work| make(&task, &job.inputs[0], work).map(|f| vec![f]))
     })
@@ -180,15 +179,14 @@ fn make(task: &MetaTask, file: &Path, work: &Path) -> Result<PathBuf, String> {
         return Err("ExifTool made nothing (the file may have nothing to change)".into());
     }
     // A PDF keeps what ExifTool took out in an earlier revision inside it: pdfcpu rewrites it without.
-    if kind == "pdf" && *task == MetaTask::Scrub {
-        if let Ok(mut pdfcpu) = crate::tools::command("pdfcpu") {
+    if kind == "pdf" && *task == MetaTask::Scrub
+        && let Ok(mut pdfcpu) = crate::tools::command("pdfcpu") {
             let rewritten = work.join("rewritten.pdf");
             pdfcpu.args(["-c", "disable", "--offline", "optimize", "--"]).arg(&out).arg(&rewritten);
             if actions::run_tool(pdfcpu, "pdfcpu", &STOP, |_| {}).is_ok() && rewritten.is_file() {
                 fs::rename(&rewritten, &out).map_err(|e| e.to_string())?;
             }
         }
-    }
     Ok(out)
 }
 

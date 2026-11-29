@@ -868,11 +868,10 @@ impl Workspace {
                 (b.path.clone(), a.path.clone())
             }
         };
-        if let [theirs] = files_chosen(other).as_slice() {
-            if !same_path(&one.path, &theirs.path) {
+        if let [theirs] = files_chosen(other).as_slice()
+            && !same_path(&one.path, &theirs.path) {
                 return Some(ordered(one, theirs));
             }
-        }
         if other.archive().is_some() || same_path(&tab.path, &other.path) {
             return None;
         }
@@ -2416,11 +2415,10 @@ impl Workspace {
         self.anchors[pane] = anchor;
         if to_grid {
             // The grid begins where the list leaves off: a notch back is the list again.
-            if let Some(smallest) = glint_model::grid::TILE_SIZES.first().map(|spec| spec.size) {
-                if state::settings(cx).tile_size != smallest {
+            if let Some(smallest) = glint_model::grid::TILE_SIZES.first().map(|spec| spec.size)
+                && state::settings(cx).tile_size != smallest {
                     state::update(cx, |settings| settings.tile_size = smallest);
                 }
-            }
         }
         let view = if to_grid { ViewMode::Grid } else { ViewMode::List };
         Self::explorer(cx, |e, cx| e.set_view(view, Some(tab), cx));
@@ -3917,11 +3915,11 @@ mod tests {
         assert_eq!(shown(&mut visual), ("C:\\Work".into(), Some("src".into())));
         let focused = visual.update(|_, cx| {
             let explorer = explorer::explorer(cx);
-            let focus = explorer
+            
+            explorer
                 .read(cx)
                 .active_tab()
-                .and_then(|t| t.selection.focus().map(str::to_string));
-            focus
+                .and_then(|t| t.selection.focus().map(str::to_string))
         });
         assert_eq!(focused.as_deref(), Some("C:\\Work\\src"));
         assert_eq!(role_of(&mut visual, "Back to Work (Alt+Left)"), Some(Role::Button));

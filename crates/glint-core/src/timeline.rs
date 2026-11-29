@@ -86,12 +86,11 @@ pub fn record_notify_event(event: &notify::Event) {
     for p in &event.paths {
         let path_str = p.to_string_lossy().into_owned();
         // Coalesce consecutive identical events on the same path within 500 ms.
-        if let Some(front) = log.front_mut() {
-            if front.path.eq_ignore_ascii_case(&path_str) && front.kind == kind && (ts - front.timestamp_ms).abs() < 500 {
+        if let Some(front) = log.front_mut()
+            && front.path.eq_ignore_ascii_case(&path_str) && front.kind == kind && (ts - front.timestamp_ms).abs() < 500 {
                 front.timestamp_ms = ts;
                 continue;
             }
-        }
         if log.len() >= MAX_LIVE_EVENTS {
             log.pop_back();
         }

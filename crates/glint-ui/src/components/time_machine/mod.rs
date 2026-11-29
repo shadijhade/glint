@@ -381,11 +381,10 @@ impl TimeMachineModel {
         // Newest-first -> oldest-first so scrubbing forward moves right toward Today.
         merged.reverse();
         state.moments = Arc::new(merged);
-        if let Some((source, id)) = kept {
-            if let Some(at) = state.moments.iter().position(|m| m.source == source && m.id == id) {
+        if let Some((source, id)) = kept
+            && let Some(at) = state.moments.iter().position(|m| m.source == source && m.id == id) {
                 state.selected = at;
             }
-        }
         let first = if state.started {
             None
         } else {
@@ -470,13 +469,12 @@ impl TimeMachineModel {
     }
 
     fn set_filter(&mut self, tab: TabId, filter: FilterKind, cx: &mut Context<Self>) {
-        if let Some(state) = self.tabs.get_mut(&tab) {
-            if state.filter != filter {
+        if let Some(state) = self.tabs.get_mut(&tab)
+            && state.filter != filter {
                 state.filter = filter;
                 state.row = None;
                 cx.notify();
             }
-        }
     }
 
     /// Shows only `source`'s stops (or all of them). When the stop on screen isn't one of them, the nearest
@@ -524,12 +522,11 @@ impl TimeMachineModel {
     }
 
     fn pick_row(&mut self, tab: TabId, row: usize, cx: &mut Context<Self>) {
-        if let Some(state) = self.tabs.get_mut(&tab) {
-            if state.row != Some(row) {
+        if let Some(state) = self.tabs.get_mut(&tab)
+            && state.row != Some(row) {
                 state.row = Some(row);
                 cx.notify();
             }
-        }
     }
 
     fn load_entries(

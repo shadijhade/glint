@@ -451,11 +451,10 @@ fn add_hits(hits: Vec<shadui_index::proto::Hit>, out: &mut Out) {
 pub(crate) fn same_service() -> bool {
     static KNOWN: std::sync::Mutex<Option<(bool, std::time::Instant)>> = std::sync::Mutex::new(None);
     const KNOWN_FOR: std::time::Duration = std::time::Duration::from_secs(60);
-    if let Some((same, at)) = *KNOWN.lock().unwrap_or_else(|e| e.into_inner()) {
-        if at.elapsed() < KNOWN_FOR {
+    if let Some((same, at)) = *KNOWN.lock().unwrap_or_else(|e| e.into_inner())
+        && at.elapsed() < KNOWN_FOR {
             return same;
         }
-    }
     let Ok(status) = shadui_index::client::status() else { return false };
     let same = status.version == shadui_index::VERSION;
     *KNOWN.lock().unwrap_or_else(|e| e.into_inner()) = Some((same, std::time::Instant::now()));
@@ -603,11 +602,10 @@ pub async fn find_files(
                             if marks_too && !path.is_some_and(|path| marked.accepts(path)) {
                                 continue;
                             }
-                            if marks_only {
-                                if let Some(path) = path {
+                            if marks_only
+                                && let Some(path) = path {
                                     seen.lock().unwrap_or_else(|e| e.into_inner()).insert(key_of(path));
                                 }
-                            }
                         }
                         if wanted.is_some_and(|w| held.fetch_add(1, Ordering::SeqCst) >= w) {
                             // The limit: the index and fd stop too.
@@ -651,11 +649,10 @@ pub async fn find_files(
                 }
             }
             // .gitignore rules are fd's alone; anything else goes to the index first.
-            if !options.respect_ignore && index_reads {
-                if let Some(answered) = search_index(&roots, &query, &options, stop, &run.index, &mut out) {
+            if !options.respect_ignore && index_reads
+                && let Some(answered) = search_index(&roots, &query, &options, stop, &run.index, &mut out) {
                     (fd_roots, limited, fuzzy) = (answered.skipped, answered.limited, answered.fuzzy);
                 }
-            }
             let left = options.max_results.filter(|&m| m > 0).map(|m| m.saturating_sub(out.count));
             if !fd_roots.is_empty() && !stop.load(Ordering::SeqCst) && left != Some(0) {
                 out.started("fd");
@@ -815,8 +812,8 @@ mod tests {
         let mut out = Out::new(&channel, None);
         add_hits(hits, &mut out);
         out.flush();
-        let events = events.lock().unwrap_or_else(|e| e.into_inner()).clone();
-        events
+        
+        events.lock().unwrap_or_else(|e| e.into_inner()).clone()
     }
 
     #[cfg(windows)]

@@ -1032,11 +1032,10 @@ impl PdfView {
             }
             Reply::Sizes { from, sizes } => {
                 let anchor = self.anchor();
-                if let Some(layout) = self.layout.as_mut() {
-                    if layout.set_sizes(from, &sizes) {
+                if let Some(layout) = self.layout.as_mut()
+                    && layout.set_sizes(from, &sizes) {
                         self.relayout(anchor);
                     }
-                }
             }
             Reply::Page { want, image } => match image {
                 Ok(image) => {
@@ -1098,8 +1097,8 @@ impl PdfView {
             moved
         };
         let content = self.layout.as_ref().map(|l| (l.width(vw), l.height()));
-        if let Some(content) = content {
-            if moved || self.scroll.get().content != content {
+        if let Some(content) = content
+            && (moved || self.scroll.get().content != content) {
                 self.scroll.edit(|s| s.content = content);
                 if moved {
                     self.relayout(anchor);
@@ -1109,7 +1108,6 @@ impl PdfView {
                     self.scroll.set(s.x, s.y);
                 }
             }
-        }
         let Some(layout) = self.layout.as_ref() else { return };
         let top = self.scroll.get().y;
         let scale = window.scale_factor();

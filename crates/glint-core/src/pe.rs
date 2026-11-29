@@ -356,11 +356,10 @@ fn parse_imports(file: &mut File, import_rva: u32, is_64: bool, sections: &[PeSe
                         symbols.push(format!("#{}", val & 0xffff));
                     } else if let Some(hint_off) = rva_to_offset((val & 0x7fff_ffff) as u32, sections) {
                         let mut name_buf = [0u8; 128];
-                        if let Some(hn) = hint_off.checked_add(2).and_then(|off| read_at(file, off, &mut name_buf)) {
-                            if let Some(sym) = read_cstr(&name_buf[..hn], 0, 128) {
+                        if let Some(hn) = hint_off.checked_add(2).and_then(|off| read_at(file, off, &mut name_buf))
+                            && let Some(sym) = read_cstr(&name_buf[..hn], 0, 128) {
                                 symbols.push(sym);
                             }
-                        }
                     }
                 }
             }

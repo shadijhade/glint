@@ -450,11 +450,10 @@ impl Explorer {
                             t.load = LoadState::Failed(failure.message.clone());
                         }
                     });
-                    if !options.silent {
-                        if let Some(notice) = failure_notice(&failure.message, &target, id, &options.select) {
+                    if !options.silent
+                        && let Some(notice) = failure_notice(&failure.message, &target, id, &options.select) {
                             cx.emit(ExplorerEvent::Notice(notice));
                         }
-                    }
                     self.tab_changed(id, cx);
                     // The tab stays where it was: what changed there meanwhile is read now.
                     self.reload_if_waiting(id, true, cx);
@@ -692,12 +691,11 @@ impl Explorer {
         let by_place = (per_folder && matches!(kind, FolderKind::Recent | FolderKind::Gallery | FolderKind::Downloads))
             .then(|| kind.def().view)
             .flatten();
-        if let Some(wanted) = own.or(by_place) {
-            if wanted != tab.view {
+        if let Some(wanted) = own.or(by_place)
+            && wanted != tab.view {
                 self.update_tab(id, |t| t.view = wanted);
                 cx.emit(ExplorerEvent::ViewChanged(id));
             }
-        }
     }
 
     /// Records the folder in the memory as the last one the app was in.
@@ -1045,15 +1043,13 @@ impl Explorer {
                 // Anyone waiting for it gets it now (and it's theirs: taken, so it's used once).
                 if let PrefetchState::Pending(waiting) =
                     std::mem::replace(&mut entry.state, PrefetchState::Ready(listed.clone()))
-                {
-                    if !waiting.is_empty() {
+                    && !waiting.is_empty() {
                         for waiter in waiting {
                             let _ = waiter.try_send((stamp, listed.clone()));
                         }
                         this.prefetched.remove(&key);
                         return;
                     }
-                }
                 // Its row can say what is in it now: said to who draws rows, tiles and cards, not to everyone.
                 if listed.is_some() {
                     cx.emit(ExplorerEvent::PrefetchReady);

@@ -469,13 +469,12 @@ impl RowFacts {
     /// again or a mark in it changed meanwhile.
     fn whole_arrived(&mut self, ticket: u64, asked: &[TagsAsk], read: Result<Vec<Marks>, String>, cx: &mut Context<Self>) {
         let mut changed = self.keep_marks(asked, read);
-        if let Some(store) = asked.first().and_then(|ask| self.stores.get_mut(&ask.folder)) {
-            if store.whole_inflight == Some(ticket) {
+        if let Some(store) = asked.first().and_then(|ask| self.stores.get_mut(&ask.folder))
+            && store.whole_inflight == Some(ticket) {
                 store.whole_inflight = None;
                 store.whole = true;
                 changed = true;
             }
-        }
         if changed {
             cx.notify();
         }

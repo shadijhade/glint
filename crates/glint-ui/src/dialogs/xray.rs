@@ -443,7 +443,7 @@ impl XRayDialog {
     }
 
     /// A bordered section of the body, named for a screen reader.
-    fn section(id: &'static str, label: SharedString, t: &theme::Tokens) -> impl IntoElement + ParentElement + Styled {
+    fn section(id: &'static str, label: SharedString, t: &theme::Tokens) -> impl IntoElement + ParentElement + Styled + use<> {
         Self::card()
             .id(id)
             .role(Role::Group)
@@ -934,7 +934,7 @@ impl XRayDialog {
             }))
     }
 
-    fn streams(&self, report: &FileXRayReport, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement {
+    fn streams(&self, report: &FileXRayReport, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let removing = self.xray.read(cx).removing.clone();
         let busy = removing.is_some();
         let label = t!("Hidden streams ({n})", n = report.streams.len());
@@ -990,7 +990,7 @@ impl XRayDialog {
         t: &theme::Tokens,
         mono: &SharedString,
         cx: &mut Context<Self>,
-    ) -> impl IntoElement {
+    ) -> impl IntoElement + use<> {
         let clean = stream.clean_name.clone();
         col()
             .id(("xray-stream", ix))

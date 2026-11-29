@@ -19,11 +19,10 @@ pub fn insight(folder: &str, changing: bool, pulse: Option<[u8; 30]>, drives: &[
     if folder.is_empty() {
         return None;
     }
-    if changing {
-        if let Some(pulse) = pulse {
+    if changing
+        && let Some(pulse) = pulse {
             return Some(Insight::Changing(pulse));
         }
-    }
     let lower = folder.to_lowercase();
     let drive = drives.iter().find(|drive| {
         let root = drive.path.to_lowercase();

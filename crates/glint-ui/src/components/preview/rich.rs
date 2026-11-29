@@ -138,12 +138,11 @@ impl Text {
         if text.is_empty() {
             return;
         }
-        if let Some(last) = self.spans.last_mut() {
-            if &last.style == style {
+        if let Some(last) = self.spans.last_mut()
+            && &last.style == style {
                 last.text.push_str(text);
                 return;
             }
-        }
         self.spans.push(Span {
             text: text.to_string(),
             style: style.clone(),

@@ -724,12 +724,11 @@ impl Sidebar {
             cx.notify();
         }
         // The folder shown, once the tree has a row for it.
-        if self.scroll_to_current {
-            if let Some(at) = self.rows.iter().position(|r| matches!(r, Row::Folder(f) if f.active)) {
+        if self.scroll_to_current
+            && let Some(at) = self.rows.iter().position(|r| matches!(r, Row::Folder(f) if f.active)) {
                 self.scroll_to_current = false;
                 self.list.scroll_to_reveal_item(self.line_of(at));
             }
-        }
     }
 
     /// The line row `ix` is drawn in.

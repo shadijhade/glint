@@ -1375,15 +1375,15 @@ pub fn footer<V: 'static>(
 
 /// A dialog's frame: the title as a group for screen readers, the folder under it, the body (which scrolls when
 /// the dialog is taller than the window), then the footer.
-pub fn shell(
+pub fn shell<B: IntoElement, F: IntoElement>(
     id: &'static str,
     title: SharedString,
     subtitle: SharedString,
-    body: impl IntoElement,
-    footer: impl IntoElement,
+    body: B,
+    footer: F,
     window: &Window,
     t: &theme::Tokens,
-) -> impl IntoElement {
+) -> impl IntoElement + use<B, F> {
     // The TypeScript's `max-h-[88vh]` for the whole modal: what the title, folder and buttons take is left out.
     let room = (window.viewport_size().height * 0.88 - px(190.)).max(px(160.));
     col()

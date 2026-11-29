@@ -312,11 +312,10 @@ impl<R: BufRead> Read for Zstd<R> {
                     return Ok(n);
                 }
                 // The frame is done: its checksum, when it has one, must match what was decoded.
-                if let (Some(stored), Some(computed)) = (self.decoder.get_checksum_from_data(), self.decoder.get_calculated_checksum()) {
-                    if stored != computed {
+                if let (Some(stored), Some(computed)) = (self.decoder.get_checksum_from_data(), self.decoder.get_calculated_checksum())
+                    && stored != computed {
                         return Err(io::Error::new(io::ErrorKind::InvalidData, "the Zstandard checksum doesn't match"));
                     }
-                }
                 self.in_frame = false;
             }
             // Another frame, or the end.

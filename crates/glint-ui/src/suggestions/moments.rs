@@ -165,8 +165,8 @@ pub fn after(seen: &mut Seen, moment: &Moment, now: Instant, settings: &Settings
                 return None;
             }
             // One kind of file, moved the same way again: a rule can do that.
-            if let (true, [ext]) = (*moved, exts.as_slice()) {
-                if !ext.is_empty() {
+            if let (true, [ext]) = (*moved, exts.as_slice())
+                && !ext.is_empty() {
                     seen.moves.push((from.clone(), dest.clone(), ext.clone()));
                     let again = seen
                         .moves
@@ -198,7 +198,6 @@ pub fn after(seen: &mut Seen, moment: &Moment, now: Instant, settings: &Settings
                         );
                     }
                 }
-            }
             if dual {
                 return None;
             }
@@ -379,11 +378,10 @@ pub fn noticed(moment: Moment, window: &mut Window, cx: &mut App) {
         return;
     }
     // A folder is offered to the Gallery once: the next time it is another folder, or nothing.
-    if let Moment::PhotoFolder { folder, .. } | Moment::PhotosElsewhere { folder, .. } = &moment {
-        if was_offered(cx, folder) {
+    if let Moment::PhotoFolder { folder, .. } | Moment::PhotosElsewhere { folder, .. } = &moment
+        && was_offered(cx, folder) {
             return;
         }
-    }
     let dual = explorer::try_explorer(cx).is_some_and(|explorer| explorer.read(cx).is_dual());
     let mut seen = if cx.has_global::<Seen>() {
         cx.remove_global::<Seen>()
@@ -397,11 +395,10 @@ pub fn noticed(moment: Moment, window: &mut Window, cx: &mut App) {
         About::Folder(folder) if suggestion.kind == Kind::GalleryFolder => Some(folder.clone()),
         _ => None,
     };
-    if super::raise(suggestion, window, cx) {
-        if let Some(folder) = offered {
+    if super::raise(suggestion, window, cx)
+        && let Some(folder) = offered {
             note_offered(cx, &folder);
         }
-    }
 }
 
 /// [`noticed`], from where there is no window at hand (the marks' change, Quick search): the main window's.

@@ -186,6 +186,9 @@ impl Gpu {
     /// # Safety
     /// Media Foundation is started on this thread.
     unsafe fn new() -> Result<Gpu, String> {
+        // SAFETY: Media Foundation is started on this thread (this function's contract); the device and its manager
+        // are made and used here.
+        unsafe {
         let failed = |what: &'static str| move |e: windows::core::Error| format!("{what}: {}", e.message());
         let (mut device, mut context) = (None, None);
         let flags = D3D11_CREATE_DEVICE_BGRA_SUPPORT | D3D11_CREATE_DEVICE_VIDEO_SUPPORT;
@@ -213,6 +216,7 @@ impl Gpu {
             manager,
             target: None,
         })
+        }
     }
 
     /// Textures of `size`, unless they are that size already.
@@ -220,6 +224,9 @@ impl Gpu {
     /// # Safety
     /// The device is the one made in [`Gpu::new`].
     unsafe fn retarget(&mut self, size: (u32, u32)) -> bool {
+        // SAFETY: the device is the one `Gpu::new` made (this function's contract), and the descriptions and out
+        // parameters are locals.
+        unsafe {
         if self.target.as_ref().is_some_and(|target| target.size == size) {
             return true;
         }
@@ -261,6 +268,7 @@ impl Gpu {
         } else {
             false
         }
+        }
     }
 }
 
@@ -274,6 +282,8 @@ unsafe fn make_device(
     device: &mut Option<ID3D11Device>,
     context: &mut Option<ID3D11DeviceContext>,
 ) -> Result<(), String> {
+    // SAFETY: plain FFI with out parameters the caller owns.
+    unsafe {
     D3D11CreateDevice(
         None::<&IDXGIAdapter>,
         driver,
@@ -286,6 +296,7 @@ unsafe fn make_device(
         Some(context),
     )
     .map_err(|e| e.message())
+    }
 }
 
 // ---- Media Foundation's callback -------------------------------------------------------------------------
@@ -331,6 +342,9 @@ impl<'a> Session<'a> {
     /// # Safety
     /// Media Foundation is started on this thread.
     unsafe fn open(path: &str, kind: Kind, callbacks: Sender<Msg>, link: &'a Link) -> Result<Session<'a>, String> {
+        // SAFETY: Media Foundation is started on this thread (this function's contract); every interface is made here
+        // and used on this thread.
+        unsafe {
         let failed = |what: &'static str| move |e: windows::core::Error| format!("{what}: {}", e.message());
         let video = kind == Kind::Video;
         let gpu = if video { Gpu::new().ok() } else { None };
@@ -391,6 +405,7 @@ impl<'a> Session<'a> {
             settle_until: None,
             closing: false,
         })
+        }
     }
 
     /// Serves messages until the view lets go, polling for pictures and the time as it goes.
@@ -630,6 +645,9 @@ impl<'a> Session<'a> {
     /// # Safety
     /// `gpu` and `target` are this session's, used on this thread.
     unsafe fn read_frame(&self, gpu: &Gpu, target: &Target) -> Option<Frame> {
+        // SAFETY: `gpu` and `target` are this session's and used on this thread (this function's contract); the mapped
+        // surface is read within its own pitch and height and unmapped again.
+        unsafe {
         let (width, height) = target.size;
         let area = RECT {
             left: 0,
@@ -663,6 +681,7 @@ impl<'a> Session<'a> {
         }
         let image = bgra_image(width, height, bytes)?;
         Some(Frame { image, width, height })
+        }
     }
 }
 

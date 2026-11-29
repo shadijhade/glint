@@ -876,11 +876,10 @@ impl MenuHost {
         } else {
             tab.rows.chosen(&tab.selection).into_iter().cloned().collect()
         };
-        if let Some(path) = target {
-            if !chosen.iter().any(|e| e.path == path) {
+        if let Some(path) = target
+            && !chosen.iter().any(|e| e.path == path) {
                 chosen = tab.rows.iter().find(|e| e.path == path).cloned().into_iter().collect();
             }
-        }
         chosen
     }
 

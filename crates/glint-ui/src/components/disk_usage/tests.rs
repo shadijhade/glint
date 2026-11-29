@@ -319,8 +319,8 @@ impl Env {
     fn wait_drawn(&mut self) {
         self.settle_until("the map is drawn", |env| {
             let view = env.view.clone();
-            let drawn_live = view.read_with(&env.visual, |v, cx| v.live(cx).is_some());
-            drawn_live
+            
+            view.read_with(&env.visual, |v, cx| v.live(cx).is_some())
         });
     }
 
@@ -1200,8 +1200,8 @@ fn the_labels_of_an_arabic_name_are_shaped_and_placed_at_the_start_edge(cx: &mut
     env.settle();
     let nodes = {
         let cache = env.view.read_with(&env.visual, |v, _| v.labels.clone());
-        let nodes = cache.borrow().nodes();
-        nodes
+        
+        cache.borrow().nodes()
     };
     assert!(!nodes.is_empty(), "labels are shaped on the first paint");
     let arabic = env.node("C:\\data\\تقرير.pdf") as u32;

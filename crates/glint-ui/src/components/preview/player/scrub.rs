@@ -296,8 +296,8 @@ impl Scrub {
         };
         cx.stop_propagation();
         let final_at = self.fraction(event.position.x).unwrap_or(current);
-        if let Some(seconds) = self.frames.as_ref().map(|f| f.seconds).filter(|s| *s > 0.) {
-            if let Some((start_sec, end_sec)) = clip_range(anchor, final_at, seconds) {
+        if let Some(seconds) = self.frames.as_ref().map(|f| f.seconds).filter(|s| *s > 0.)
+            && let Some((start_sec, end_sec)) = clip_range(anchor, final_at, seconds) {
                 let format = if event.modifiers.alt {
                     QuickClipFormat::Gif
                 } else {
@@ -310,18 +310,16 @@ impl Scrub {
                     format,
                 });
             }
-        }
         cx.notify();
     }
 }
 
 impl Drop for Scrub {
     fn drop(&mut self) {
-        if self.drawn {
-            if let Some(frames) = &self.frames {
+        if self.drawn
+            && let Some(frames) = &self.frames {
                 frames.images.iter().cloned().for_each(retire);
             }
-        }
     }
 }
 

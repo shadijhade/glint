@@ -434,11 +434,10 @@ impl Slot {
     /// The tree's counts, worked out again once they're [`COUNTED_FOR`] old.
     fn counts(&self) -> crate::tree::TreeStats {
         let mut counted = self.counted.lock().unwrap();
-        if let Some((at, stats)) = *counted {
-            if at.elapsed() < COUNTED_FOR {
+        if let Some((at, stats)) = *counted
+            && at.elapsed() < COUNTED_FOR {
                 return stats;
             }
-        }
         let stats = self.tree.read().unwrap().stats();
         *counted = Some((Instant::now(), stats));
         stats

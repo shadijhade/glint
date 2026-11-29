@@ -184,11 +184,10 @@ pub fn parents_first(batch: Vec<(u32, Option<RecordState>)>) -> Vec<(u32, Option
             mark[i] = OPEN;
             stack.push((i, true));
             for (parent, _) in batch[i].1.iter().flat_map(|s| s.names.iter()) {
-                if let Some(&j) = u32::try_from(split_ref(*parent).0).ok().and_then(|n| at.get(&n)) {
-                    if mark[j] == NEW {
+                if let Some(&j) = u32::try_from(split_ref(*parent).0).ok().and_then(|n| at.get(&n))
+                    && mark[j] == NEW {
                         stack.push((j, false));
                     }
-                }
             }
         }
     }
@@ -573,11 +572,10 @@ impl Tree {
             }
             let rec = self.recs.get(dir as usize).copied();
             // A record not in use yet may be a folder still to come; it keeps what's below it.
-            if let Some(r) = rec {
-                if r.used() && !r.dir() {
+            if let Some(r) = rec
+                && r.used() && !r.dir() {
                     return;
                 }
-            }
             let (f, d) = self.desc_counts.get(&dir).copied().unwrap_or((0, 0));
             let nf = (f as i64 + d_files).clamp(0, u32::MAX as i64) as u32;
             let nd = (d as i64 + d_folders).clamp(0, u32::MAX as i64) as u32;
@@ -757,7 +755,7 @@ impl Tree {
 
     /// How many items have a comment.
     pub fn comments(&self) -> u64 {
-        self.marks.iter().filter(|(&n, m)| !m.comment.is_empty() && self.in_use(n)).count() as u64
+        self.marks.iter().filter(|&(&n, m)| !m.comment.is_empty() && self.in_use(n)).count() as u64
     }
 
     fn in_use(&self, n: u32) -> bool {
@@ -808,8 +806,8 @@ impl Tree {
             if rec.dir() {
                 continue;
             }
-            if let Some(parent) = self.recs.get_mut(link.parent as usize) {
-                if parent.dir() {
+            if let Some(parent) = self.recs.get_mut(link.parent as usize)
+                && parent.dir() {
                     if rec.size() != 0 {
                         parent.set_size(parent.size() + rec.size());
                     }
@@ -817,7 +815,6 @@ impl Tree {
                         self.desc_counts.entry(link.parent).or_default().0 += 1;
                     }
                 }
-            }
         }
         // …then hands its total and counts to its parent, deepest folders first.
         let depths = self.depths();

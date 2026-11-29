@@ -316,11 +316,10 @@ pub struct SelectedCount(Option<(Rows, Selection, (usize, usize, u64))>);
 
 impl SelectedCount {
     fn of(&mut self, tab: &Tab) -> (usize, usize, u64) {
-        if let Some((rows, selection, counted)) = &self.0 {
-            if rows.same_lists(&tab.rows) && selection.same_paths(&tab.selection) {
+        if let Some((rows, selection, counted)) = &self.0
+            && rows.same_lists(&tab.rows) && selection.same_paths(&tab.selection) {
                 return *counted;
             }
-        }
         let counted = selected_of(tab);
         self.0 = Some((tab.rows.clone(), tab.selection.clone(), counted));
         counted

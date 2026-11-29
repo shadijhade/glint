@@ -724,14 +724,13 @@ impl Render for ColorWheelBar {
         // changes, never per frame.
         let side = disk_side(window.scale_factor());
         let step = disk_step(active_lightness);
-        if self.disk.as_ref().is_none_or(|d| d.side != side || d.step != step) {
-            if let Some(image) = rasterize_disk(side, step) {
+        if self.disk.as_ref().is_none_or(|d| d.side != side || d.step != step)
+            && let Some(image) = rasterize_disk(side, step) {
                 self.rasters += 1;
                 if let Some(old) = self.disk.replace(Disk { side, step, image }) {
                     let _ = window.drop_image(old.image);
                 }
             }
-        }
         let disk = self.disk.as_ref().map(|d| d.image.clone());
 
         // Window-level listeners that follow a drag outside the control it began on; they do nothing otherwise.

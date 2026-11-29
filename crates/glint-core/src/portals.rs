@@ -660,21 +660,26 @@ mod win {
     }
 
     unsafe fn callback_identity(info: &CF_CALLBACK_INFO) -> String {
+        // SAFETY: Cloud Files gives a callback its `FileIdentity` as a buffer of `FileIdentityLength` bytes that is
+        // valid for the callback.
+        unsafe {
         if info.FileIdentity.is_null() || info.FileIdentityLength == 0 {
             return String::new();
         }
-        // SAFETY: CfAPI passes valid `FileIdentity` buffer of length `FileIdentityLength`.
         let bytes = std::slice::from_raw_parts(info.FileIdentity as *const u8, info.FileIdentityLength as usize);
         String::from_utf8_lossy(bytes).into_owned()
+        }
     }
 
     unsafe fn callback_portal_id(info: &CF_CALLBACK_INFO) -> String {
+        // SAFETY: `CallbackContext` is null (checked) or points to the `String` leaked for the connection's lifetime.
+        unsafe {
         if info.CallbackContext.is_null() {
             return String::new();
         }
-        // SAFETY: CallbackContext points to leaked `String` owned for connection lifetime or static key.
         let s = &*(info.CallbackContext as *const String);
         s.clone()
+        }
     }
 
     fn transfer_chunk(
@@ -706,6 +711,9 @@ mod win {
     }
 
     unsafe extern "system" fn on_fetch_placeholders(info: *const CF_CALLBACK_INFO, _: *const CF_CALLBACK_PARAMETERS) {
+        // SAFETY: Cloud Files calls this with an `info` that is valid for the call; `op` and `params` are locals that
+        // outlive `CfExecute`.
+        unsafe {
         let info = &*info;
         let op = operation(info, CF_OPERATION_TYPE_TRANSFER_PLACEHOLDERS);
         let mut params = CF_OPERATION_PARAMETERS {
@@ -722,9 +730,13 @@ mod win {
             },
         };
         let _ = CfExecute(&op, &mut params);
+        }
     }
 
     unsafe extern "system" fn on_fetch_data(info: *const CF_CALLBACK_INFO, params: *const CF_CALLBACK_PARAMETERS) {
+        // SAFETY: Cloud Files calls this with `info` and `params` valid for the call, and `params` is a fetch-data
+        // callback's.
+        unsafe {
         let info = &*info;
         let fetch = (*params).Anonymous.FetchData;
         let offset = fetch.RequiredFileOffset as u64;
@@ -782,9 +794,13 @@ mod win {
                 want - sent,
             );
         }
+        }
     }
 
     unsafe extern "system" fn on_delete(info: *const CF_CALLBACK_INFO, _: *const CF_CALLBACK_PARAMETERS) {
+        // SAFETY: Cloud Files calls this with an `info` that is valid for the call; `op` and `params` are locals that
+        // outlive `CfExecute`.
+        unsafe {
         let info = &*info;
         let op = operation(info, CF_OPERATION_TYPE_ACK_DELETE);
         let mut params = CF_OPERATION_PARAMETERS {
@@ -797,9 +813,13 @@ mod win {
             },
         };
         let _ = CfExecute(&op, &mut params);
+        }
     }
 
     unsafe extern "system" fn on_rename(info: *const CF_CALLBACK_INFO, _: *const CF_CALLBACK_PARAMETERS) {
+        // SAFETY: Cloud Files calls this with an `info` that is valid for the call; `op` and `params` are locals that
+        // outlive `CfExecute`.
+        unsafe {
         let info = &*info;
         let op = operation(info, CF_OPERATION_TYPE_ACK_RENAME);
         let mut params = CF_OPERATION_PARAMETERS {
@@ -812,6 +832,7 @@ mod win {
             },
         };
         let _ = CfExecute(&op, &mut params);
+        }
     }
 
     pub(super) fn mount_and_connect(portal: &Portal) -> Result<(), String> {

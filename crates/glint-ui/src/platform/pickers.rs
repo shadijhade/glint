@@ -240,6 +240,9 @@ fn show(request: &Request) -> Result<Vec<String>, String> {
 /// # Safety
 /// UI thread; see [`show`].
 unsafe fn run(request: &Request) -> windows::core::Result<Vec<String>> {
+    // SAFETY: COM on the UI thread, in the apartment `show` entered (this function's contract); every interface is
+    // made here.
+    unsafe {
     let Request { kind, options } = request;
     // The open dialog is kept as it is when several results are wanted: only it has `GetResults`.
     let open: Option<IFileOpenDialog> = match kind {
@@ -320,6 +323,7 @@ unsafe fn run(request: &Request) -> windows::core::Result<Vec<String>> {
         _ => chosen.extend(path_of(&dialog.GetResult()?)),
     }
     Ok(chosen)
+    }
 }
 
 /// An item's file system path, freeing what COM allocated for it.
@@ -327,10 +331,13 @@ unsafe fn run(request: &Request) -> windows::core::Result<Vec<String>> {
 /// # Safety
 /// UI thread; see [`show`].
 unsafe fn path_of(item: &IShellItem) -> Option<String> {
+    // SAFETY: COM on the UI thread (this function's contract); the name COM allocated is freed once it is copied.
+    unsafe {
     let name = item.GetDisplayName(SIGDN_FILESYSPATH).ok()?;
     let path = name.to_string().ok();
     CoTaskMemFree(Some(name.0 as *const _));
     path
+    }
 }
 
 /// The extension a name typed without one gets: the first filter's first (not "everything").

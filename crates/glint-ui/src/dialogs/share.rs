@@ -215,11 +215,10 @@ impl Nearby {
     /// A model that sends `paths` (none: only looks and receives) through `backend`, and scans now.
     pub fn new(backend: Arc<dyn Backend>, paths: Vec<String>, cx: &mut Context<Self>) -> Self {
         let events = core_bridge::subscribe(cx, |this: &mut Nearby, event, cx| {
-            if let core_bridge::CoreEvent::NearbyReceived { from, path } = event {
-                if !path.is_empty() {
+            if let core_bridge::CoreEvent::NearbyReceived { from, path } = event
+                && !path.is_empty() {
                     this.on_received(from.clone(), path.clone(), cx);
                 }
-            }
         });
         let mut this = Self {
             backend,
@@ -309,12 +308,11 @@ impl Nearby {
         cx.spawn(async move |this, cx| {
             while let Ok(report) = reports.recv().await {
                 let updated = this.update(cx, |this, cx| {
-                    if this.generation == generation {
-                        if let Some(outgoing) = this.sending.as_mut() {
+                    if this.generation == generation
+                        && let Some(outgoing) = this.sending.as_mut() {
                             outgoing.progress = Some(report.into());
                             cx.notify();
                         }
-                    }
                 });
                 if updated.is_err() {
                     break;
@@ -649,7 +647,7 @@ impl ShareDialog {
             )
     }
 
-    fn receive_section(&self, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement {
+    fn receive_section(&self, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let nearby = self.nearby.read(cx);
         let receiving = nearby.receiving;
         let received = nearby.received.clone();

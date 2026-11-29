@@ -276,11 +276,10 @@ fn walk<'a>(nodes: &'a [Node], menus: &mut Vec<&'a str>, found: Found<'a, '_>) -
 pub fn keys(nodes: &[Node]) -> Vec<String> {
     let mut all: Vec<String> = Vec::new();
     walk(nodes, &mut Vec::new(), &mut |_, entry| {
-        if let Some(key) = entry.run.key() {
-            if !all.contains(&key) {
+        if let Some(key) = entry.run.key()
+            && !all.contains(&key) {
                 all.push(key);
             }
-        }
         true
     });
     all

@@ -409,16 +409,16 @@ impl AddressBar {
 
     /// A chevron, with the menu under it when it's the one open.
     #[allow(clippy::too_many_arguments)] // What one chevron is: where it hangs, what it opens, how it looks.
-    pub(super) fn chevron(
+    pub(super) fn chevron<I: Into<ElementId>>(
         &mut self,
-        id: impl Into<ElementId>,
+        id: I,
         label: SharedString,
         at: At,
         folder: String,
         active_child: Option<String>,
         t: &theme::Tokens,
         cx: &mut Context<Self>,
-    ) -> impl IntoElement {
+    ) -> impl IntoElement + use<I> {
         let open = self.flyout.as_ref().is_some_and(|f| f.at == at);
         let menu = self.flyout_menu(at, cx);
         // The arrow after a parent folder shows the same card as the folder's crumb, with what pressing it does.
@@ -503,7 +503,7 @@ impl AddressBar {
     }
 
     /// The menu itself, when it hangs at `at`: under its button, kept inside the window, over everything.
-    pub(super) fn flyout_menu(&mut self, at: At, cx: &mut Context<Self>) -> Option<impl IntoElement> {
+    pub(super) fn flyout_menu(&mut self, at: At, cx: &mut Context<Self>) -> Option<impl IntoElement + use<>> {
         if self.flyout.as_ref()?.at != at {
             return None;
         }

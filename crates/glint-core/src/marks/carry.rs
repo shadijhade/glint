@@ -23,11 +23,10 @@ fn streams_here(path: &str) -> bool {
         return caps::has_streams(path);
     };
     let key = folder.to_string_lossy().to_lowercase();
-    if let Some(&(answer, at)) = KNOWN.lock().unwrap_or_else(|e| e.into_inner()).as_ref().and_then(|m| m.get(&key)) {
-        if at.elapsed() < Duration::from_secs(10) {
+    if let Some(&(answer, at)) = KNOWN.lock().unwrap_or_else(|e| e.into_inner()).as_ref().and_then(|m| m.get(&key))
+        && at.elapsed() < Duration::from_secs(10) {
             return answer;
         }
-    }
     let answer = caps::has_streams(path);
     let mut known = KNOWN.lock().unwrap_or_else(|e| e.into_inner());
     let known = known.get_or_insert_with(HashMap::new);
@@ -359,11 +358,10 @@ mod tests {
             let watcher = scope.spawn(|| {
                 let mut seen = Vec::new();
                 while !stop.load(Ordering::Relaxed) {
-                    if let Ok(t) = std::fs::metadata(&watched).and_then(|m| m.modified()) {
-                        if seen.last() != Some(&t) {
+                    if let Ok(t) = std::fs::metadata(&watched).and_then(|m| m.modified())
+                        && seen.last() != Some(&t) {
                             seen.push(t);
                         }
-                    }
                     std::thread::yield_now();
                 }
                 seen

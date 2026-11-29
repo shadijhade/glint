@@ -338,11 +338,10 @@ impl Explorer {
             return;
         }
         self.ensure_inside_pump(cx);
-        if let Some(events) = &self.searching.inside_events {
-            if events.try_send(event.clone()).is_ok() {
+        if let Some(events) = &self.searching.inside_events
+            && events.try_send(event.clone()).is_ok() {
                 self.searching.inside_waiting += 1;
             }
-        }
     }
 
     /// Whether every event handed over has been applied (tests wait for it).

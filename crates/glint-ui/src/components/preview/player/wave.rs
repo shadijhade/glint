@@ -118,6 +118,9 @@ pub fn peaks_of(path: &str) -> Result<Vec<f32>, String> {
 /// # Safety
 /// Media Foundation is started on this thread.
 unsafe fn decode(path: &str) -> Result<Vec<f32>, String> {
+    // SAFETY: Media Foundation is started on this thread (this function's contract); `wide` is NUL-terminated and
+    // outlives the call, and each locked buffer is read up to the length the lock gives.
+    unsafe {
     let failed = |what: &'static str| move |e: windows::core::Error| format!("{what}: {}", e.message());
     let wide: Vec<u16> = path.encode_utf16().chain([0]).collect();
     let reader = MFCreateSourceReaderFromURL(PCWSTR(wide.as_ptr()), None).map_err(failed("Windows can't read this"))?;
@@ -182,6 +185,7 @@ unsafe fn decode(path: &str) -> Result<Vec<f32>, String> {
         Err("There was no sound to draw".into())
     } else {
         Ok(bars)
+    }
     }
 }
 

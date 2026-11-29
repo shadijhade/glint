@@ -301,11 +301,10 @@ fn measure(paths: &[String], stop: &AtomicBool) -> Measure {
         estimates: Vec::new(),
         stopped: walk.stopped,
     };
-    if walk.ntfs && !walk.stopped && bytes > 0 {
-        if let Some(ratios) = sample_ratios(paths, &walk.candidates) {
+    if walk.ntfs && !walk.stopped && bytes > 0
+        && let Some(ratios) = sample_ratios(paths, &walk.candidates) {
             measure.estimates = Algorithm::ALL.iter().zip(ratios).map(|(a, ratio)| Estimate { algorithm: a.name(), after: (bytes as f64 * ratio).round() as u64 }).collect();
         }
-    }
     measure
 }
 

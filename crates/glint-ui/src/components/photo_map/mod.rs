@@ -172,13 +172,11 @@ impl PhotoMapModel {
                 };
                 // What is already waiting goes with it; and a map that was just updated waits out the rest of the
                 // interval, so a fast scan doesn't redraw it a hundred times a second.
-                if !done {
-                    if let Some(wait) = last.map(|at| SHOW_EVERY.saturating_sub(at.elapsed())) {
-                        if !wait.is_zero() {
+                if !done
+                    && let Some(wait) = last.map(|at| SHOW_EVERY.saturating_sub(at.elapsed()))
+                        && !wait.is_zero() {
                             cx.background_executor().timer(wait).await;
                         }
-                    }
-                }
                 while let Ok(more) = receiver.try_recv() {
                     found.extend(more);
                 }

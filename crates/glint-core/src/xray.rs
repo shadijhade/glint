@@ -299,8 +299,8 @@ pub fn analyze_file(path: &str, full: bool, cancel: &AtomicBool) -> Result<FileX
     let mut entropy_sampled = 0usize;
     let mut bytes_hashed = 0u64;
 
-    if !meta.is_dir() && logical_size > 0 {
-        if let Ok(mut file) = File::open(Path::new(path)) {
+    if !meta.is_dir() && logical_size > 0
+        && let Ok(mut file) = File::open(Path::new(path)) {
             let mut buf = vec![0u8; 64 * 1024];
             while bytes_hashed < limit {
                 if cancel.load(Ordering::Relaxed) {
@@ -326,7 +326,6 @@ pub fn analyze_file(path: &str, full: bool, cancel: &AtomicBool) -> Result<FileX
                 }
             }
         }
-    }
 
     let mut entropy = 0.0f64;
     let mut byte_spectrum = [0.0f64; 16];

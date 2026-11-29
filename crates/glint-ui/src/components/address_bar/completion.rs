@@ -223,11 +223,10 @@ pub(super) fn suggest(ctx: &Ask<'_>) -> Vec<Suggestion> {
             starts.push(make());
         } else if entry.lower.contains(prefix.as_str()) {
             contains.push(make());
-        } else if typos {
-            if let Some(edits) = typo_distance(prefix, &entry.name) {
+        } else if typos
+            && let Some(edits) = typo_distance(prefix, &entry.name) {
                 close.push((make(), edits));
             }
-        }
         if starts.len() + contains.len() >= COLLECT {
             break;
         }

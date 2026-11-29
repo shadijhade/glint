@@ -789,7 +789,7 @@ impl AddressBar {
 
     /// Back's (or Forward's) button with what hangs on it: the folder it goes to read ahead while the pointer is on
     /// it, and its menu of places when that is open.
-    fn history_button(&mut self, button: Button, back: bool, cx: &mut Context<Self>) -> impl IntoElement {
+    fn history_button(&mut self, button: Button, back: bool, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let explorer = self.explorer.clone();
         div()
             .id(if back {
@@ -1127,7 +1127,7 @@ impl Render for AddressBar {
 
 impl AddressBar {
     /// The start of the bar's field: the crumbs, or the path being typed.
-    fn address_field(&mut self, t: &theme::Tokens, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn address_field(&mut self, t: &theme::Tokens, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let seen = self.seen.clone();
         let editing = seen.editing && self.editing;
         let inner = if editing {
@@ -1175,7 +1175,7 @@ impl AddressBar {
     }
 
     /// The path being typed, with the suggestions under it.
-    fn edit_area(&mut self, t: &theme::Tokens, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn edit_area(&mut self, t: &theme::Tokens, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let _ = window;
         let list = (!self.suggestions.is_empty()).then(|| self.suggestion_list(t, cx));
         div()
@@ -1202,7 +1202,7 @@ impl AddressBar {
     }
 
     /// "Path suggestions", with the keys that work in it, and one row for each.
-    fn suggestion_list(&mut self, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement {
+    fn suggestion_list(&mut self, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let rows: Vec<_> = self
             .suggestions
             .iter()
@@ -1661,7 +1661,7 @@ impl AddressBar {
         folded: bool,
         t: &theme::Tokens,
         cx: &mut Context<Self>,
-    ) -> impl IntoElement {
+    ) -> impl IntoElement + use<> {
         let title: SharedString = if crumb.archive {
             t!("An archive, opened like a folder (read-only)")
         } else if is_recycle_bin(&crumb.path) {

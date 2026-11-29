@@ -881,8 +881,8 @@ impl FileList {
         // stays there, so going to the grid and back comes back to the same place. Otherwise that item goes
         // under the pointer, where the grid had it (the first one the grid showed, with no pointer: to the top),
         // as near as the list's ends allow, which the list sees to.
-        if let Some((path, under)) = self.landing.take() {
-            if let Some(index) = view.rows.position_of(&path) {
+        if let Some((path, under)) = self.landing.take()
+            && let Some(index) = view.rows.position_of(&path) {
                 let row = f32::from(ROW_HEIGHT.to_pixels(window.rem_size()));
                 let line = layout_rows::line_of_row(&view.rows, index) as f32;
                 let scrolled = -f32::from(self.scroll.0.borrow().base_handle.offset().y);
@@ -894,18 +894,16 @@ impl FileList {
                 // The zoom keeps what the pointer is on in view, not what the keyboard is on.
                 self.restoring |= under.is_some();
             }
-        }
 
         // Scrolls the focused row into view when it moves; on the frame the scroll was restored, it stays
         // where it was left (the web's `restoring`, which only the first effect after mounting honoured).
         let restoring = std::mem::take(&mut self.restoring);
         if self.shown.scrolled_to != focus_index {
-            if !restoring {
-                if let Some(index) = focus_index {
+            if !restoring
+                && let Some(index) = focus_index {
                     let line = layout_rows::line_of_row(&view.rows, index);
                     self.scroll.scroll_to_item(line, ScrollStrategy::Nearest);
                 }
-            }
             self.shown.scrolled_to = focus_index;
             // The arrow keys landing on a folder read it ahead: Enter is likely next.
             self.prefetch = focus_index
@@ -1054,13 +1052,12 @@ impl FileList {
         }
         if ctrl {
             // Ctrl+Space adds the focused item to the selection, or takes it out.
-            if key == "space" {
-                if let Some(path) = at.and_then(|i| rows.get(i)).map(|entry| entry.path.clone()) {
+            if key == "space"
+                && let Some(path) = at.and_then(|i| rows.get(i)).map(|entry| entry.path.clone()) {
                     self.explorer
                         .update(cx, |explorer, cx| explorer.toggle_selected(&path, cx));
                     cx.stop_propagation();
                 }
-            }
             return;
         }
         if key == "escape" {
@@ -1288,14 +1285,12 @@ impl FileList {
             .is_some_and(|at| at.elapsed() < Duration::from_millis(600));
         if let (MouseButton::Left, true, false, Some((path, line))) =
             (event.button, event.click_count >= 2, after_expanding, spot)
-        {
-            if !in_archive_path(path) {
+            && !in_archive_path(path) {
                 cx.stop_propagation();
                 self.take_focus(window, cx);
                 self.open_at_line(path, *line, cx);
                 return;
             }
-        }
         self.row_down(row, event, window, cx);
         if event.button != MouseButton::Left {
             return;

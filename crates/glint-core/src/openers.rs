@@ -65,11 +65,10 @@ fn find(places: &[&str], exe: &str) -> Option<PathBuf> {
 
 /// The editors and terminals on this PC (cached briefly so repeated menu / palette opens avoid rescanning PATH).
 pub async fn openers() -> Result<Vec<Opener>, String> {
-    if let Some((at, list)) = CACHED.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
-        if at.elapsed() < CACHE_FOR {
+    if let Some((at, list)) = CACHED.lock().unwrap_or_else(|e| e.into_inner()).as_ref()
+        && at.elapsed() < CACHE_FOR {
             return Ok(list.clone());
         }
-    }
     blocking(|| {
         let path = std::env::var_os("PATH").unwrap_or_default();
         let path_dirs: Vec<PathBuf> = std::env::split_paths(&path).collect();

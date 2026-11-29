@@ -460,6 +460,8 @@ impl IDropTarget_Impl for Target_Impl {
 /// # Safety
 /// `data` must be a live data object.
 unsafe fn files(data: &IDataObject) -> Vec<String> {
+    // SAFETY: `data` is a live data object (this function's contract); the medium it hands out is released here.
+    unsafe {
     let format = FORMATETC {
         cfFormat: CF_HDROP.0,
         ptd: std::ptr::null_mut(),
@@ -481,6 +483,7 @@ unsafe fn files(data: &IDataObject) -> Vec<String> {
     }
     ReleaseStgMedium(&mut medium);
     paths
+    }
 }
 
 /// Hands the drag's data `bytes` in a format of its own; the data keeps the memory once it takes it.
@@ -488,6 +491,9 @@ unsafe fn files(data: &IDataObject) -> Vec<String> {
 /// # Safety
 /// `data` must be a live data object.
 unsafe fn set(data: &IDataObject, format: PCWSTR, bytes: &[u8]) {
+    // SAFETY: `data` is a live data object (this function's contract); the block is allocated here with room for
+    // `bytes` and freed here unless the data object takes it.
+    unsafe {
     let cf = RegisterClipboardFormatW(format);
     if cf == 0 {
         return;
@@ -517,14 +523,20 @@ unsafe fn set(data: &IDataObject, format: PCWSTR, bytes: &[u8]) {
     if data.SetData(&format, &medium, true).is_err() {
         let _ = GlobalFree(Some(global));
     }
+    }
 }
 
 unsafe fn set_dword(data: &IDataObject, format: PCWSTR, value: u32) {
+    // SAFETY: `data` is a live data object, as `set` asks.
+    unsafe {
     set(data, format, &value.to_ne_bytes());
+    }
 }
 
 /// The words on the dragged picture: `message` with `%1` for `insert`, beside the kind's icon.
 unsafe fn words(data: &IDataObject, kind: DROPIMAGETYPE, message: &str, insert: &str) {
+    // SAFETY: `data` is a live data object, as `set` asks; the description is a plain struct read as its own bytes.
+    unsafe {
     // The struct is packed: its text is made apart, then put in whole.
     let text = |text: &str| {
         let mut out = [0u16; 260];
@@ -543,6 +555,7 @@ unsafe fn words(data: &IDataObject, kind: DROPIMAGETYPE, message: &str, insert: 
         size_of::<DROPDESCRIPTION>(),
     );
     set(data, CFSTR_DROPDESCRIPTION, bytes);
+    }
 }
 
 // ---- Drag-out ---------------------------------------------------------------------------------------
@@ -558,7 +571,7 @@ pub fn drag_out(
     label: &str,
     paths: Vec<String>,
     copy_only: bool,
-) -> impl std::future::Future<Output = Result<String, String>> + 'static {
+) -> impl std::future::Future<Output = Result<String, String>> + 'static + use<> {
     use glint_core::host::Manager as _;
     let window = cx
         .try_global::<core_bridge::Core>()

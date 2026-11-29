@@ -295,11 +295,10 @@ pub fn ensure(path: &str) -> Result<Option<String>, Refusal> {
     };
     let password = secrets::read(&connection.id).unwrap_or_default();
     let tried = fingerprint(&connection.user, &password);
-    if let Some((_, was, refusal)) = lock(&REFUSED).get(&key) {
-        if *was == tried {
+    if let Some((_, was, refusal)) = lock(&REFUSED).get(&key)
+        && *was == tried {
             return Err(refusal.clone());
         }
-    }
     let kept = !connection.user.trim().is_empty() || !password.is_empty();
     match connect(&share, &connection.user, &password) {
         Ok(reached) => {
@@ -342,11 +341,10 @@ pub fn ensure(path: &str) -> Result<Option<String>, Refusal> {
 pub fn ensure_all<'a>(paths: impl IntoIterator<Item = &'a str>) -> Result<(), String> {
     let mut seen = HashSet::new();
     for path in paths {
-        if let Some(share) = share_of(path) {
-            if seen.insert(share.to_lowercase()) {
+        if let Some(share) = share_of(path)
+            && seen.insert(share.to_lowercase()) {
                 ensure(path).map_err(|r| r.message)?;
             }
-        }
     }
     Ok(())
 }
@@ -585,11 +583,10 @@ const RESOLVED_FOR: Duration = Duration::from_secs(120);
 /// What the name `server` resolves to, IPv4 first; nothing when it doesn't resolve within two seconds.
 fn resolve(server: &str) -> Vec<SocketAddr> {
     let key = server.to_lowercase();
-    if let Some((at, found)) = lock(&RESOLVED).get(&key) {
-        if at.elapsed() < RESOLVED_FOR {
+    if let Some((at, found)) = lock(&RESOLVED).get(&key)
+        && at.elapsed() < RESOLVED_FOR {
             return found.clone();
         }
-    }
     let (tx, rx) = mpsc::channel();
     let name = server.to_string();
     std::thread::spawn(move || {
@@ -772,11 +769,10 @@ fn learn(server: &str) {
 fn targets(server: &str) -> (Vec<IpAddr>, Option<Noted>) {
     let seen = noted(server);
     let mut found = addresses(server);
-    if let Some(ip) = seen.as_ref().and_then(|s| s.ip.parse::<IpAddr>().ok()) {
-        if !found.contains(&ip) {
+    if let Some(ip) = seen.as_ref().and_then(|s| s.ip.parse::<IpAddr>().ok())
+        && !found.contains(&ip) {
             found.push(ip);
         }
-    }
     (found, seen)
 }
 

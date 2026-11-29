@@ -69,10 +69,9 @@ fn bundle_tools(manifest_dir: &Path, out_dir: &Path) {
             (Ok(_), Err(_)) => false,
             (Err(_), _) => true,
         };
-        if !fresh {
-            if let Err(err) = fs::copy(&source, &target) {
+        if !fresh
+            && let Err(err) = fs::copy(&source, &target) {
                 println!("cargo:warning=couldn't put {tool}.exe next to Glint.exe: {err}");
             }
-        }
     }
 }

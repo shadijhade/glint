@@ -470,14 +470,13 @@ impl Aware {
                     let mut any = false;
                     let mut matched_sum = false;
                     for answer in batch {
-                        if let (Some(copied), glint_model::aware::Part::Sums(ref sums)) = (&this.copied, &answer.part) {
-                            if matches!(
+                        if let (Some(copied), glint_model::aware::Part::Sums(sums)) = (&this.copied, &answer.part)
+                            && matches!(
                                 glint_model::aware::verdict(sums, copied),
                                 Some(glint_model::aware::Verdict::Match(_))
                             ) {
                                 matched_sum = true;
                             }
-                        }
                         any |= this.cache.take(&answer.path, answer.part);
                     }
                     if matched_sum {

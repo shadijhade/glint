@@ -275,11 +275,10 @@ fn base() -> Result<Command, String> {
 /// Runs FFmpeg, turning its `out_time_us` into how far along `seconds` of output it is.
 fn run(command: Command, seconds: f64, part: &(dyn Fn(f32) + Sync)) -> Result<(), String> {
     actions::run_tool(command, "FFmpeg", &STOP, |line| {
-        if let Some(us) = line.strip_prefix("out_time_us=").and_then(|v| v.trim().parse::<f64>().ok()) {
-            if seconds > 0.0 {
+        if let Some(us) = line.strip_prefix("out_time_us=").and_then(|v| v.trim().parse::<f64>().ok())
+            && seconds > 0.0 {
                 part((us / 1e6 / seconds) as f32);
             }
-        }
     })
     .map(drop)
 }
@@ -448,11 +447,10 @@ fn loudness(file: &Path, info: &Probe, music: bool, part: &(dyn Fn(f32) + Sync),
     measure.args(["-nostdin", "-hide_banner", "-loglevel", "info", "-progress", "pipe:1", "-nostats", "-i"]).arg(file);
     measure.args(["-map", "0:a:0", "-af", &format!("{target}:print_format=json"), "-f", "null", "NUL"]);
     let said = actions::run_tool(measure, "FFmpeg", &STOP, |line| {
-        if let Some(us) = line.strip_prefix("out_time_us=").and_then(|v| v.trim().parse::<f64>().ok()) {
-            if info.duration > 0.0 {
+        if let Some(us) = line.strip_prefix("out_time_us=").and_then(|v| v.trim().parse::<f64>().ok())
+            && info.duration > 0.0 {
                 part((us / 1e6 / info.duration * 0.5) as f32);
             }
-        }
     })?;
     let measured = loudness_measured(&said.stderr).ok_or("FFmpeg didn't say how loud it is")?;
     let ext = file.extension().map(|e| e.to_string_lossy().to_ascii_lowercase()).unwrap_or_default();

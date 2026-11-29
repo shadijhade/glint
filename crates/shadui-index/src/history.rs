@@ -320,9 +320,9 @@ impl History {
             if let Some(path) = path() {
                 self.renaming.insert(r.file, (path, time));
             }
-        } else if new {
-            if let Some((from, _)) = self.renaming.remove(&r.file) {
-                if let Some(to) = path() {
+        } else if new
+            && let Some((from, _)) = self.renaming.remove(&r.file)
+                && let Some(to) = path() {
                     if set_aside(&to) {
                         // Deleted while something had it open: NTFS moves it aside first, and its
                         // delete there later is NTFS's own.
@@ -333,13 +333,10 @@ impl History {
                         self.moved(r, from, to, time, dir);
                     }
                 }
-            }
-        }
-        if r.reason & REASON_FILE_DELETE != 0 && r.reason & REASON_CLOSE != 0 {
-            if let Some(path) = path() {
+        if r.reason & REASON_FILE_DELETE != 0 && r.reason & REASON_CLOSE != 0
+            && let Some(path) = path() {
                 self.deleted(r.file, &r.name, r.attrs, path, time, dir);
             }
-        }
     }
 
     /// Forgets what's past: what was made over SCRATCH_MS ago, renames that never got a second

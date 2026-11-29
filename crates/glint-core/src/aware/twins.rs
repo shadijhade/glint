@@ -85,11 +85,10 @@ fn roots_cached(
 ) -> Option<Vec<String>> {
     {
         let held = known.lock().unwrap_or_else(|e| e.into_inner());
-        if let Some((at, roots)) = held.as_ref() {
-            if now.saturating_duration_since(*at) < ROOTS_FRESH {
+        if let Some((at, roots)) = held.as_ref()
+            && now.saturating_duration_since(*at) < ROOTS_FRESH {
                 return Some(roots.clone());
             }
-        }
     }
     let roots = read()?;
     *known.lock().unwrap_or_else(|e| e.into_inner()) = Some((now, roots.clone()));

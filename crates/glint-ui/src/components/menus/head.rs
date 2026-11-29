@@ -211,8 +211,8 @@ fn badge(label: SharedString, icon: IconName, tone: Tone, tip: Option<SharedStri
 fn badges(entry: &FileEntry, probed: Option<&Probed>, extras: &Extras) -> Vec<Badge> {
     let path = &entry.path;
     let mut all: Vec<Badge> = Vec::new();
-    if !entry.dir {
-        if let Some(probed) = probed {
+    if !entry.dir
+        && let Some(probed) = probed {
             if let Some(first) = probed.locked_by.as_ref().and_then(|names| names.first()) {
                 let names = probed.locked_by.iter().flatten().cloned().collect::<Vec<_>>().join(", ");
                 all.push(badge(
@@ -306,7 +306,6 @@ fn badges(entry: &FileEntry, probed: Option<&Probed>, extras: &Extras) -> Vec<Ba
                 ));
             }
         }
-    }
     match cloud_state(entry) {
         Some(CloudState::Online) => {
             all.push(badge(t!("Online only"), IconName::CloudOff, Tone::Plain, None, Run::Nothing));
@@ -328,8 +327,8 @@ fn badges(entry: &FileEntry, probed: Option<&Probed>, extras: &Extras) -> Vec<Ba
     if is_hidden(entry) {
         all.push(badge(t!("Hidden"), IconName::EyeOff, Tone::Plain, None, Run::Nothing));
     }
-    if !entry.dir {
-        if let Some(target) = probed.and_then(|probed| probed.target.as_ref()) {
+    if !entry.dir
+        && let Some(target) = probed.and_then(|probed| probed.target.as_ref()) {
             all.push(badge(
                 t!("Points to {name}", name = base_name(target)),
                 IconName::ExternalLink,
@@ -338,7 +337,6 @@ fn badges(entry: &FileEntry, probed: Option<&Probed>, extras: &Extras) -> Vec<Ba
                 Run::Ask(MenuEvent::OpenFileLocation { path: target.clone() }),
             ));
         }
-    }
     if let Some(word) = &extras.git {
         all.push(badge(word.clone(), IconName::GitBranch, Tone::Plain, None, Run::Nothing));
     }

@@ -453,11 +453,10 @@ pub fn normalize(input: &str) -> Result<String, String> {
         return Err("No folder given".into());
     }
     let mut text = expand_vars(trimmed);
-    if text == "~" || text.starts_with("~/") || text.starts_with("~\\") {
-        if let Some(home) = std::env::var_os("USERPROFILE").or_else(|| std::env::var_os("HOME")) {
+    if (text == "~" || text.starts_with("~/") || text.starts_with("~\\"))
+        && let Some(home) = std::env::var_os("USERPROFILE").or_else(|| std::env::var_os("HOME")) {
             text = format!("{}{}", home.to_string_lossy(), &text[1..]);
         }
-    }
     if cfg!(windows) {
         text = text.replace('/', "\\");
         // "C:" alone means "the current folder on C:", but people mean the drive.
@@ -1198,11 +1197,10 @@ pub fn decode_text(bytes: &[u8], truncated: bool) -> TextPreview {
 
 /// [`decode_text`], read as `encoding` when one's given (and known).
 fn decode_text_as(bytes: &[u8], truncated: bool, encoding: Option<&str>) -> TextPreview {
-    if let Some(label) = encoding {
-        if let Some(text) = crate::textenc::decode_as(bytes, label) {
+    if let Some(label) = encoding
+        && let Some(text) = crate::textenc::decode_as(bytes, label) {
             return TextPreview { text, truncated, binary: false, encoding: Some(label.to_string()), guessed: false };
         }
-    }
     let decoded = crate::textenc::decode(bytes, truncated);
     let shown = (decoded.encoding != "UTF-8" && !decoded.binary).then(|| decoded.encoding.to_string());
     TextPreview { text: decoded.text, truncated, binary: decoded.binary, encoding: shown, guessed: decoded.guessed }
@@ -1460,7 +1458,9 @@ mod tests {
 
     #[test]
     fn expands_variables() {
-        std::env::set_var("SHADUI_TEST_VAR", "X");
+        // SAFETY: sound on Windows, the one system this builds for: it keeps the environment behind its own lock, so a
+        // test on another thread may read it meanwhile.
+        unsafe { std::env::set_var("SHADUI_TEST_VAR", "X") };
         assert_eq!(expand_vars("%SHADUI_TEST_VAR%\\a"), "X\\a");
         assert_eq!(expand_vars("%NOPE_NOT_SET%\\a%"), "%NOPE_NOT_SET%\\a%");
         assert_eq!(expand_vars("100% done"), "100% done");

@@ -187,15 +187,14 @@ fn tokenize_stem(stem: &str) -> Vec<TokenSpan> {
             Some(_) => {}
         }
     }
-    if let Some(prev) = cur_kind {
-        if prev != CharKind::Sep {
+    if let Some(prev) = cur_kind
+        && prev != CharKind::Sep {
             out.push(TokenSpan {
                 text: stem[start..].to_string(),
                 byte_start: start,
                 byte_end: stem.len(),
             });
         }
-    }
     out
 }
 
@@ -424,14 +423,13 @@ fn parse_stem_candidates(example: &Example, max_input_tokens: usize) -> Vec<Cand
                 (DatePart::Month2, date.month2.as_str()),
                 (DatePart::Day2, date.day2.as_str()),
             ] {
-                if rest.starts_with(slice) {
-                    if let Some(next_idx) = boundaries[pos_idx + 1..]
+                if rest.starts_with(slice)
+                    && let Some(next_idx) = boundaries[pos_idx + 1..]
                         .iter()
                         .position(|&b| b == byte_at + slice.len())
                     {
                         transitions.push((pos_idx + 1 + next_idx, DraftAtom::Fixed(Atom::Date { part }), 2));
                     }
-                }
             }
         }
 
@@ -626,11 +624,10 @@ fn infer_extension_atom(examples: &[Example]) -> Option<Atom> {
     }
 
     // Check if every example wrote the exact same fixed non-empty extension (e.g. `.webp`).
-    if let Some((_, first_to)) = pairs.first() {
-        if !first_to.is_empty() && pairs.iter().all(|(_, t)| *t == *first_to) {
+    if let Some((_, first_to)) = pairs.first()
+        && !first_to.is_empty() && pairs.iter().all(|(_, t)| *t == *first_to) {
             return Some(Atom::Const(format!(".{first_to}")));
         }
-    }
 
     // Check if every example explicitly stripped extensions.
     if pairs.iter().all(|(_, t)| t.is_empty()) {

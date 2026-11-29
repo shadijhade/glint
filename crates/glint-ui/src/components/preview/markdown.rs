@@ -149,12 +149,11 @@ pub fn headings(source: &str) -> Vec<Heading> {
             let underline = !body.is_empty()
                 && (body.chars().all(|c| c == '=') || body.chars().all(|c| c == '-'))
                 && trimmed_end.trim_end() == trimmed_end.trim_end_matches([' ', '\t']);
-            if underline {
-                if let Some((range, text)) = previous.take() {
+            if underline
+                && let Some((range, text)) = previous.take() {
                     found.push((slug_of(text.trim()), range));
                     continue;
                 }
-            }
         }
         previous = if body.is_empty() || indent > 3 || body.starts_with(['>', '-', '*', '+', '|']) {
             None

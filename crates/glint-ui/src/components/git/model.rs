@@ -424,11 +424,10 @@ impl Git {
         self.watch_shown(cx);
         cx.notify();
         cx.emit(GitEvent::Changed(tab));
-        if let Some(next) = self.again.remove(&tab) {
-            if self.runs.get(&tab).is_some_and(|run| same_path(&run.folder, &next)) {
+        if let Some(next) = self.again.remove(&tab)
+            && self.runs.get(&tab).is_some_and(|run| same_path(&run.folder, &next)) {
                 self.refresh(tab, &next, false, cx);
             }
-        }
     }
 
     /// Takes Git off a tab (it closed, or shows something that isn't a folder on disk) (`forget`).

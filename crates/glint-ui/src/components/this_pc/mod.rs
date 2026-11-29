@@ -904,7 +904,7 @@ impl ThisPc {
         group: &SharedString,
         focus_within: bool,
         cx: &Context<Self>,
-    ) -> impl IntoElement {
+    ) -> impl IntoElement + use<> {
         let name = tile.title.clone();
         let eject_path = tile.path.clone();
         let eject_name = name.clone();

@@ -312,8 +312,8 @@ fn finish_removal(
 ) {
     window
         .spawn(cx, async move |cx| {
-            if let (true, Some(rclone)) = (sign_out, remote.rclone.clone()) {
-                if let Err(reason) = backend.rclone_delete(rclone).await {
+            if let (true, Some(rclone)) = (sign_out, remote.rclone.clone())
+                && let Err(reason) = backend.rclone_delete(rclone).await {
                     let _ = cx.update(|window, cx| {
                         window.push_notification(
                             Notification::error(reason).title(t!("Couldn't take it out of rclone")),
@@ -321,7 +321,6 @@ fn finish_removal(
                         )
                     });
                 }
-            }
             let _ = backend.secret_delete(remote.id.clone()).await;
             let _ = cx.update(|window, cx| {
                 let id = remote.id.clone();
@@ -717,8 +716,8 @@ impl Form {
         let secret = self.text(Field::Secret).to_string();
         let keeping = (!secret.is_empty()).then(|| self.backend.secret_set(made.id.clone(), secret));
         cx.spawn(async move |this, cx| {
-            if let Some(keeping) = keeping {
-                if let Err(reason) = keeping.await {
+            if let Some(keeping) = keeping
+                && let Err(reason) = keeping.await {
                     let _ = this.update(cx, |this, cx| {
                         this.saving = false;
                         cx.notify();
@@ -726,7 +725,6 @@ impl Form {
                     });
                     return;
                 }
-            }
             // Saved stays "saving": the dialog closes on it.
             let _ = this.update(cx, |_, cx| cx.emit(FormEvent::Saved(Box::new(made))));
         })
@@ -950,11 +948,10 @@ impl RemoteDialog {
         persistence::update_app(cx, |app| app.save_remote(made));
         push_to_core(cx);
         window.close_dialog(cx);
-        if new || self.open_after {
-            if let Some(tabs) = explorer::try_explorer(cx) {
+        if (new || self.open_after)
+            && let Some(tabs) = explorer::try_explorer(cx) {
                 tabs.update(cx, |e, cx| e.navigate(path, explorer::NavOptions::default(), cx));
             }
-        }
     }
 
     /// Makes or drops the embedded rclone steps to match the kind chosen.

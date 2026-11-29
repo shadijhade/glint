@@ -727,11 +727,10 @@ fn set_rules(app: &AppHandle, rules: Vec<Rule>, latest: impl Fn() -> bool) {
             continue;
         }
         let watcher = notify::recommended_watcher(|event: notify::Result<notify::Event>| {
-            if let Ok(event) = event {
-                if !matches!(event.kind, notify::EventKind::Remove(_) | notify::EventKind::Access(_)) {
+            if let Ok(event) = event
+                && !matches!(event.kind, notify::EventKind::Remove(_) | notify::EventKind::Access(_)) {
                     seen(event.paths);
                 }
-            }
         });
         if let Ok(mut watcher) = watcher {
             let mode = if rule.subfolders { RecursiveMode::Recursive } else { RecursiveMode::NonRecursive };

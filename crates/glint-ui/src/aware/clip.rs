@@ -69,11 +69,10 @@ pub(super) fn read(cx: &mut App) -> Task<Clip> {
     cx.spawn(async move |cx| {
         if let Some(main) = main {
             let files = core_bridge::run(glint_core::shell::clipboard_get_files(main)).await;
-            if let Ok(Ok(Some(files))) = files {
-                if let Some(clip) = files_clip(&files.paths, files.cut) {
+            if let Ok(Ok(Some(files))) = files
+                && let Some(clip) = files_clip(&files.paths, files.cut) {
                     return clip;
                 }
-            }
         }
         cx.update(|cx| from_system(cx))
     })

@@ -672,18 +672,16 @@ impl PaneHead {
 
     /// The panels' models change what is lit: follow each once it exists.
     fn follow_panels(&mut self, cx: &mut Context<Self>) {
-        if self.followed & 1 == 0 {
-            if let Some(model) = crate::components::photo_map::try_shared(cx) {
+        if self.followed & 1 == 0
+            && let Some(model) = crate::components::photo_map::try_shared(cx) {
                 self._subscriptions.push(cx.observe(&model, |_, _, cx| cx.notify()));
                 self.followed |= 1;
             }
-        }
-        if self.followed & 2 == 0 {
-            if let Some(model) = crate::components::time_machine::try_shared(cx) {
+        if self.followed & 2 == 0
+            && let Some(model) = crate::components::time_machine::try_shared(cx) {
                 self._subscriptions.push(cx.observe(&model, |_, _, cx| cx.notify()));
                 self.followed |= 2;
             }
-        }
         if self.followed & 4 == 0 {
             let model = crate::components::color_wheel::shared(cx);
             self._subscriptions.push(cx.observe(&model, |_, _, cx| cx.notify()));

@@ -386,8 +386,8 @@ pub fn plain_query_with(text: &str, labels: &[&str]) -> Option<Plain> {
                 break 'step 1;
             }
             let count = number_at(next);
-            if matches!(w, "last" | "past") {
-                if let (Some((num, "")), Some((unit, times, span))) = (count, after.and_then(age_unit)) {
+            if matches!(w, "last" | "past")
+                && let (Some((num, "")), Some((unit, times, span))) = (count, after.and_then(age_unit)) {
                     let n = js_round(num.parse::<f64>().unwrap_or(0.0) * times);
                     found.add(
                         &format!("dm:{}{unit}", number_to_string(n)),
@@ -395,7 +395,6 @@ pub fn plain_query_with(text: &str, labels: &[&str]) -> Option<Plain> {
                     );
                     break 'step 2;
                 }
-            }
             if w == "older" && next == Some("than") {
                 let n = number_at(after);
                 // The unit is stuck to the number ("2y" style words) or the word after it.
@@ -489,8 +488,8 @@ pub fn plain_query_with(text: &str, labels: &[&str]) -> Option<Plain> {
                 _ => {}
             }
             // Who made it: songs by an artist, photos taken with (or shot on) a camera.
-            if w == "by" && media == Some(Media::Music) {
-                if let Some(next_word) = next {
+            if w == "by" && media == Some(Media::Music)
+                && let Some(next_word) = next {
                     let who = if next_word == "the" && after.is_some() {
                         i + 2
                     } else {
@@ -501,7 +500,6 @@ pub fn plain_query_with(text: &str, labels: &[&str]) -> Option<Plain> {
                         break 'step who - i;
                     }
                 }
-            }
             // Marks: tagged work, labeled red, with a comment.
             if matches!(w, "tagged" | "labeled" | "labelled") && next.is_some() {
                 if w == "tagged" {
@@ -536,15 +534,13 @@ pub fn plain_query_with(text: &str, labels: &[&str]) -> Option<Plain> {
                     break 'step used;
                 }
             }
-            if w == "with" || w == "on" {
-                if let Some(next_word) = next {
-                    if !is_filler(next_word) && (matches!(prev, Some("taken" | "shot")) || media == Some(Media::Photo))
+            if (w == "with" || w == "on")
+                && let Some(next_word) = next
+                    && !is_filler(next_word) && (matches!(prev, Some("taken" | "shot")) || media == Some(Media::Photo))
                     {
                         found.add(&format!("camera:{next_word}"), &format!("taken with {}", words[i + 1]));
                         break 'step 1;
                     }
-                }
-            }
             // "named budget", "called budget": what follows is the name.
             if (w == "named" || w == "called") && next.is_some() {
                 names.push(words[i + 1]);

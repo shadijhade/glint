@@ -147,11 +147,10 @@ fn size(path: &Path) -> u64 {
 
 /// Gives `made` the date modified `original` has.
 fn keep_date(original: &Path, made: &Path) {
-    if let Ok(modified) = fs::metadata(original).and_then(|m| m.modified()) {
-        if let Ok(file) = File::options().write(true).open(made) {
+    if let Ok(modified) = fs::metadata(original).and_then(|m| m.modified())
+        && let Ok(file) = File::options().write(true).open(made) {
             let _ = file.set_modified(modified);
         }
-    }
 }
 
 /// A picture through rimage's `codec` (with its options), into `work`, its date modified kept.
@@ -273,11 +272,10 @@ fn encode(file: &Path, info: &crate::media_tools::Probe, encoder: &str, preset: 
     command.arg(&out);
     let seconds = info.duration;
     actions::run_tool(command, "FFmpeg", &STOP, |line| {
-        if let Some(us) = line.strip_prefix("out_time_us=").and_then(|v| v.trim().parse::<f64>().ok()) {
-            if seconds > 0.0 {
+        if let Some(us) = line.strip_prefix("out_time_us=").and_then(|v| v.trim().parse::<f64>().ok())
+            && seconds > 0.0 {
                 part((us / 1e6 / seconds).clamp(0.0, 1.0) as f32);
             }
-        }
     })?;
     Ok(out)
 }

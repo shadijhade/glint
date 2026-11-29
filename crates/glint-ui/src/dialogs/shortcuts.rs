@@ -262,8 +262,8 @@ pub fn sheet(quick_shortcut: Option<&str>) -> Vec<(Group, Vec<Row>)> {
                     None => rows.push((vec![label], binding.what)),
                 }
             }
-            if group == Group::Anywhere {
-                if let Some(keys) = quick_shortcut {
+            if group == Group::Anywhere
+                && let Some(keys) = quick_shortcut {
                     insert_before(
                         &mut rows,
                         "Settings",
@@ -271,7 +271,6 @@ pub fn sheet(quick_shortcut: Option<&str>) -> Vec<(Group, Vec<Row>)> {
                         glint_model::english!("Quick search, from any app"),
                     );
                 }
-            }
             for &(_, keys, what, before) in DOCUMENTED.iter().filter(|(in_group, ..)| *in_group == group) {
                 insert_before(&mut rows, before, vec![keys.to_string()], what);
             }

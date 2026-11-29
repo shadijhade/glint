@@ -524,11 +524,10 @@ impl Explorer {
             .and_then(|(ready, copies)| (ready == key).then_some(copies));
         let source = self.source.clone();
         cx.spawn(async move |this, cx| {
-            if let Some(copies) = ready {
-                if source.all_exist(copies.clone()).await {
+            if let Some(copies) = ready
+                && source.all_exist(copies.clone()).await {
                     return Ok(copies);
                 }
-            }
             extracting(&this, cx, paths, StagePurpose::Out)
                 .await
                 .map(|staged| staged.paths)

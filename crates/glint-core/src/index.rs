@@ -162,11 +162,10 @@ pub(crate) fn bundled() -> Result<std::path::PathBuf, String> {
     if service.exists() {
         return Ok(service);
     }
-    if cfg!(debug_assertions) {
-        if let Some(other) = ["..\\release", "..\\debug"].iter().map(|rel| exe.with_file_name(rel).join(shadui_index::SERVICE_EXE)).find(|p| p.exists()) {
+    if cfg!(debug_assertions)
+        && let Some(other) = ["..\\release", "..\\debug"].iter().map(|rel| exe.with_file_name(rel).join(shadui_index::SERVICE_EXE)).find(|p| p.exists()) {
             return Ok(other);
         }
-    }
     Err(format!("{} is missing next to the app; reinstall the app", shadui_index::SERVICE_EXE))
 }
 

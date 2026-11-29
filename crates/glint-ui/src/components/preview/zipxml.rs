@@ -148,13 +148,11 @@ fn xml_text(bytes: &[u8]) -> String {
     let head = String::from_utf8_lossy(&bytes[..bytes.len().min(200)]).to_ascii_lowercase();
     if let Some(at) = head.find("encoding=") {
         let rest = &head[at + 9..];
-        if let Some(quote) = rest.chars().next().filter(|c| *c == '"' || *c == '\'') {
-            if let Some(end) = rest[1..].find(quote) {
-                if let Some(text) = glint_core::textenc::decode_as(bytes, &rest[1..1 + end]) {
+        if let Some(quote) = rest.chars().next().filter(|c| *c == '"' || *c == '\'')
+            && let Some(end) = rest[1..].find(quote)
+                && let Some(text) = glint_core::textenc::decode_as(bytes, &rest[1..1 + end]) {
                     return text;
                 }
-            }
-        }
     }
     glint_core::textenc::decode(bytes, false).text
 }

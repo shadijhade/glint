@@ -116,11 +116,14 @@ mod imp {
 
     /// How many items the Recycle Bin holds, every drive's.
     unsafe fn count() -> i64 {
+        // SAFETY: `info` is a live local with its size set, as SHQueryRecycleBinW asks.
+        unsafe {
         let mut info = SHQUERYRBINFO { cbSize: size_of::<SHQUERYRBINFO>() as u32, ..Default::default() };
         if SHQueryRecycleBinW(PCWSTR::null(), &mut info).is_ok() {
             info.i64NumItems
         } else {
             -1
+        }
         }
     }
 

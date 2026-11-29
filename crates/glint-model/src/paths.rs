@@ -312,11 +312,10 @@ pub fn volume_of(path: &str) -> &str {
     }
     if let Some(rest) = path.strip_prefix("\\\\") {
         let mut parts = rest.splitn(3, '\\');
-        if let (Some(server), Some(share)) = (parts.next(), parts.next()) {
-            if !server.is_empty() && !share.is_empty() {
+        if let (Some(server), Some(share)) = (parts.next(), parts.next())
+            && !server.is_empty() && !share.is_empty() {
                 return path.get(..2 + server.len() + 1 + share.len()).unwrap_or("");
             }
-        }
     }
     ""
 }
@@ -581,11 +580,10 @@ pub fn extension_start(name: &str, dir: bool) -> Option<usize> {
         .any(|end| name[dot + 1..].eq_ignore_ascii_case(end));
     if ends_a_tar {
         // ".tar" right before it, with a name in front of that.
-        if let Some(tar) = name[..dot].len().checked_sub(4).filter(|&tar| tar > 0) {
-            if name.is_char_boundary(tar) && name[tar..dot].eq_ignore_ascii_case(".tar") {
+        if let Some(tar) = name[..dot].len().checked_sub(4).filter(|&tar| tar > 0)
+            && name.is_char_boundary(tar) && name[tar..dot].eq_ignore_ascii_case(".tar") {
                 return Some(tar);
             }
-        }
     }
     Some(dot)
 }

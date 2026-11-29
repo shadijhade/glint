@@ -91,7 +91,7 @@ mod ffi {
     // As dll.hpp lays them out.
     const _: () = assert!(std::mem::size_of::<OpenData>() == 176 && std::mem::size_of::<Header>() == 10244);
 
-    extern "system" {
+    unsafe extern "system" {
         pub fn RAROpenArchiveEx(data: *mut OpenData) -> *mut c_void;
         pub fn RARCloseArchive(handle: *mut c_void) -> i32;
         pub fn RARReadHeaderEx(handle: *mut c_void, header: *mut Header) -> i32;
@@ -565,7 +565,7 @@ impl RarSource {
                 }
                 Ok(Piece::Done(why)) => {
                     if let Some(why) = why {
-                        failed.extend(pass.iter().zip(&served).filter(|(_, &s)| !s).map(|(&(_, i), _)| (i, why.clone())));
+                        failed.extend(pass.iter().zip(&served).filter(|&(_, &s)| !s).map(|(&(_, i), _)| (i, why.clone())));
                         served.iter_mut().for_each(|s| *s = true);
                     }
                     break;
@@ -579,7 +579,7 @@ impl RarSource {
         drop(rx);
         let _ = worker.join();
         if !go {
-            failed.extend(pass.iter().zip(&served).filter(|(_, &s)| !s).map(|(&(_, i), _)| (i, Failure::Cancelled)));
+            failed.extend(pass.iter().zip(&served).filter(|&(_, &s)| !s).map(|(&(_, i), _)| (i, Failure::Cancelled)));
         }
         go
     }

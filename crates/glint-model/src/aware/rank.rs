@@ -90,13 +90,11 @@ fn rules(facts: &Facts, probed: Option<&Probed>, available: &[&str]) -> Vec<(&'s
         out.push(("do:run-in-sandbox", 7.5, Why::Unsigned));
     }
     // 7: a folder selected, or the folder that is open (its menu with nothing selected; `probed` is its own).
-    if matches!(shape, Shape::Folder | Shape::Nothing) {
-        if let Some(inside) = probed.and_then(|p| p.inside.as_ref()) {
-            if inside.done && inside.junk >= 500 * MB {
+    if matches!(shape, Shape::Folder | Shape::Nothing)
+        && let Some(inside) = probed.and_then(|p| p.inside.as_ref())
+            && inside.done && inside.junk >= 500 * MB {
                 out.push(("do:cleanup", 7.5, Why::BuildOutput(inside.junk)));
             }
-        }
-    }
     // 8
     if shape == Shape::Pdfs {
         out.push(("do:pdf:merge", 7.0, Why::Plain));

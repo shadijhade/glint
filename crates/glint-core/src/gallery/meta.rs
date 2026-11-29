@@ -359,13 +359,11 @@ pub fn parse_header(bytes: Vec<u8>, whole: bool) -> Option<Parsed> {
     out.taken = [ExifTag::DateTimeOriginal, ExifTag::CreateDate]
         .into_iter()
         .find_map(|t| get(t).and_then(date_of));
-    if let Some(g) = exif.gps_info() {
-        if let (Some(lat), Some(lon)) = (g.latitude_decimal(), g.longitude_decimal()) {
-            if lat != 0.0 || lon != 0.0 {
+    if let Some(g) = exif.gps_info()
+        && let (Some(lat), Some(lon)) = (g.latitude_decimal(), g.longitude_decimal())
+            && (lat != 0.0 || lon != 0.0) {
                 out.place = Some([lat, lon]);
             }
-        }
-    }
     let turned = get(ExifTag::Orientation)
         .and_then(|v| v.try_as_integer())
         .is_some_and(|o| (5..=8).contains(&o));

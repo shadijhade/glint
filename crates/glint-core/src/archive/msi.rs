@@ -144,14 +144,13 @@ fn path_of(key: &str, dirs: &HashMap<String, Dir>, standard: bool, name: impl Fn
     let mut seen = HashSet::new();
     let mut at = Some(key);
     while let Some(k) = at {
-        if standard {
-            if let Some(&(_, path)) = STANDARD_FOLDERS.iter().find(|(property, _)| *property == k) {
+        if standard
+            && let Some(&(_, path)) = STANDARD_FOLDERS.iter().find(|(property, _)| *property == k) {
                 if !path.is_empty() {
                     parts.push(path);
                 }
                 break;
             }
-        }
         // A loop in the parents: what was walked hangs from the top.
         if !seen.insert(k) {
             break;

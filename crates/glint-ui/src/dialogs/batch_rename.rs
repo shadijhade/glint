@@ -772,11 +772,10 @@ impl DiffCache {
     /// What `old` becomes as `new`, worked out the first time and kept.
     fn get(&mut self, old: &str, new: &str) -> Arc<CharDiff> {
         let key = Self::key(old, new);
-        if let Some((o, n, diff)) = self.diffs.get(&key) {
-            if o == old && n == new {
+        if let Some((o, n, diff)) = self.diffs.get(&key)
+            && o == old && n == new {
                 return diff.clone();
             }
-        }
         if self.diffs.len() >= Self::CAP {
             self.diffs.clear();
         }

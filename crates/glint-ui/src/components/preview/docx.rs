@@ -597,8 +597,8 @@ struct Reader<'a> {
 
 fn rels_of(arch: &Archive) -> HashMap<String, Rel> {
     let mut map = HashMap::new();
-    if let Some(xml) = arch.read_text("word/_rels/document.xml.rels") {
-        if let Some(doc) = parse_xml(&xml) {
+    if let Some(xml) = arch.read_text("word/_rels/document.xml.rels")
+        && let Some(doc) = parse_xml(&xml) {
             for rel in doc.root_element().children().filter(|c| c.is_element()) {
                 if let (Some(id), Some(target)) = (rel.attribute("Id"), rel.attribute("Target")) {
                     map.insert(
@@ -613,7 +613,6 @@ fn rels_of(arch: &Archive) -> HashMap<String, Rel> {
                 }
             }
         }
-    }
     map
 }
 

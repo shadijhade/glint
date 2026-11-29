@@ -86,11 +86,10 @@ fn judge(h: &mut DriveHealth) {
     if h.predicts_failure {
         bad.push("The drive predicts it will fail soon".to_string());
     }
-    if let (Some(spare), Some(threshold)) = (h.spare, h.spare_threshold) {
-        if threshold > 0 && spare < threshold {
+    if let (Some(spare), Some(threshold)) = (h.spare, h.spare_threshold)
+        && threshold > 0 && spare < threshold {
             bad.push(format!("Spare blocks are below the safe level ({spare}%)"));
         }
-    }
     if let Some(wear) = h.wear {
         if wear >= 100 {
             bad.push(format!("It has used {wear}% of its rated life"));
@@ -283,8 +282,8 @@ mod win {
         }
 
         // The temperature Windows reads, and the drive's warning level.
-        if let Some(t) = disk.property(STORAGE_DEVICE_TEMPERATURE_PROPERTY, &[], 512) {
-            if t.len() >= 32 && u16_at(&t, 12).unwrap_or(0) > 0 {
+        if let Some(t) = disk.property(STORAGE_DEVICE_TEMPERATURE_PROPERTY, &[], 512)
+            && t.len() >= 32 && u16_at(&t, 12).unwrap_or(0) > 0 {
                 h.readable = true;
                 let warning = u16_at(&t, 10).map(|w| w as i16 as i32).filter(|&w| w > 0);
                 h.temperature_warning = warning;
@@ -293,7 +292,6 @@ mod win {
                     h.temperature = now;
                 }
             }
-        }
 
         if h.bus == "nvme" {
             nvme(&disk, &mut h);

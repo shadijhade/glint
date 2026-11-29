@@ -314,11 +314,10 @@ impl LabelRows {
             Ok(after) => {
                 self.error = None;
                 // What was typed is the name now: the box stays (and keeps the keyboard).
-                if let (Some(label), Some(slot)) = (after.get(at), self.boxes.get_mut(at)) {
-                    if label.name == typed {
+                if let (Some(label), Some(slot)) = (after.get(at), self.boxes.get_mut(at))
+                    && label.name == typed {
                         slot.2 = typed;
                     }
-                }
                 if after != before {
                     apply(window, cx, before, after);
                 }
@@ -333,13 +332,12 @@ impl LabelRows {
         let name = state::settings(cx).labels.get(at).map(|l| l.name.clone());
         let typing = self.boxes.get(at).map(|(b, _, _)| b.clone()).filter(|b| b.read(cx).focus_handle(cx).is_focused(window));
         let mut did = false;
-        if let (Some(input), Some(name)) = (typing, name) {
-            if input.read(cx).value().as_ref() != name.as_str() || self.error.is_some() {
+        if let (Some(input), Some(name)) = (typing, name)
+            && (input.read(cx).value().as_ref() != name.as_str() || self.error.is_some()) {
                 input.update(cx, |input, cx| input.set_value(name, window, cx));
                 self.error = None;
                 did = true;
             }
-        }
         if self.picking.take().is_some() {
             did = true;
         }

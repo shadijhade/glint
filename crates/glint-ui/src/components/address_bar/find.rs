@@ -350,7 +350,7 @@ impl AddressBar {
         t: &theme::Tokens,
         window: &mut Window,
         cx: &mut Context<Self>,
-    ) -> impl IntoElement {
+    ) -> impl IntoElement + use<> {
         let seen = self.seen.clone();
         let rem = window.rem_size();
         let viewport = window.viewport_size();
@@ -368,12 +368,11 @@ impl AddressBar {
         } else {
             rem * 2. + px(2.)
         };
-        if let Some((was_open, prev_w)) = self.find_was_open {
-            if was_open != open {
+        if let Some((was_open, prev_w)) = self.find_was_open
+            && was_open != open {
                 self.find_prev_width = prev_w;
                 self.find_width_turn += 1;
             }
-        }
         self.find_was_open = Some((open, width));
         let rtl = i18n::is_rtl();
         let name = SharedString::from(seen.folder_name.clone());

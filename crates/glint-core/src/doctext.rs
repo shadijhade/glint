@@ -130,11 +130,10 @@ fn cut(label: String, text: String) -> Vec<(String, String)> {
             at -= 1;
         }
         // At a space, where there's one near the end.
-        if at < rest.len() {
-            if let Some(space) = rest[..at].rfind(' ').filter(|&s| s > at / 2) {
+        if at < rest.len()
+            && let Some(space) = rest[..at].rfind(' ').filter(|&s| s > at / 2) {
                 at = space + 1;
             }
-        }
         parts.push((label.clone(), rest[..at].trim().to_string()));
         rest = &rest[at..];
     }

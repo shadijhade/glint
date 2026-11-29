@@ -103,22 +103,19 @@ mod win {
     }
 
     fn probe_controller() -> Option<SimpleHapticsController> {
-        if let Ok(op) = VibrationDevice::GetDefaultAsync() {
-            if let Ok(dev) = op.join() {
-                if let Ok(ctrl) = dev.SimpleHapticsController() {
+        if let Ok(op) = VibrationDevice::GetDefaultAsync()
+            && let Ok(dev) = op.join()
+                && let Ok(ctrl) = dev.SimpleHapticsController() {
                     return Some(ctrl);
                 }
-            }
-        }
-        if let Ok(op) = VibrationDevice::FindAllAsync() {
-            if let Ok(list) = op.join() {
+        if let Ok(op) = VibrationDevice::FindAllAsync()
+            && let Ok(list) = op.join() {
                 for dev in list {
                     if let Ok(ctrl) = dev.SimpleHapticsController() {
                         return Some(ctrl);
                     }
                 }
             }
-        }
         None
     }
 

@@ -160,11 +160,10 @@ pub fn describe(signature: &Signature) -> Described {
     if let Some(at) = signature.signed_at.filter(|&at| at != 0) {
         details.push(t!("Signed {date}", date = format_full_date(at)));
     }
-    if signature.state != State::Valid {
-        if let Some(detail) = signature.detail.clone().filter(|d| !d.is_empty()) {
+    if signature.state != State::Valid
+        && let Some(detail) = signature.detail.clone().filter(|d| !d.is_empty()) {
             details.push(detail.into());
         }
-    }
     details.push(t!("Checked offline: certificates aren't looked up as revoked"));
     Described { text, tone, details }
 }

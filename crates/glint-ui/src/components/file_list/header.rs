@@ -206,11 +206,10 @@ impl FileList {
 
     /// A column's width now: being dragged, else as dragged before, else the usual one.
     pub(super) fn column_width(&self, name: Column, window: &Window, cx: &App) -> Pixels {
-        if let Some(resize) = self.resizing.as_ref().filter(|r| r.name == name) {
-            if let Some(now) = resize.now {
+        if let Some(resize) = self.resizing.as_ref().filter(|r| r.name == name)
+            && let Some(now) = resize.now {
                 return px(now);
             }
-        }
         match layout::saved_width(&state::settings(cx).columns, name) {
             Some(width) => px(width as f32),
             None => rems(layout::default_rems(name)).to_pixels(window.rem_size()),

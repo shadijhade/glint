@@ -1209,18 +1209,16 @@ fn current_hints(rig: &mut Rig) -> Vec<String> {
         window.render_frame(cx);
         let mut found = Vec::new();
         for i in 0..8_usize {
-            if let Some(item) = window.try_find(("address-recent", i)) {
-                if item.selected() == Some(true) {
+            if let Some(item) = window.try_find(("address-recent", i))
+                && item.selected() == Some(true) {
                     found.push(item.label().unwrap_or_default().to_string());
                 }
-            }
         }
         for i in 0..20_usize {
-            if let Some(item) = window.try_find(("address-offer", i)) {
-                if item.selected() == Some(true) {
+            if let Some(item) = window.try_find(("address-offer", i))
+                && item.selected() == Some(true) {
                     found.push(item.label().unwrap_or_default().to_string());
                 }
-            }
         }
         found
     })

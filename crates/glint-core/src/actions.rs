@@ -222,11 +222,10 @@ where
                     }
                 }
                 // A file in the original's place, once the original is in the Recycle Bin, has its marks.
-                if let ([only], Some((_, marks))) = (placed.as_slice(), kept.iter().find(|(k, _)| *k == i)) {
-                    if report.recycled.iter().any(|r| r.path.eq_ignore_ascii_case(&first)) {
+                if let ([only], Some((_, marks))) = (placed.as_slice(), kept.iter().find(|(k, _)| *k == i))
+                    && report.recycled.iter().any(|r| r.path.eq_ignore_ascii_case(&first)) {
                         crate::marks::carry::given(only, marks);
                     }
-                }
                 report.after += placed.iter().map(|p| fs::metadata(p).map_or(0, |m| m.len())).sum::<u64>();
                 report.before += job.inputs.iter().map(|p| fs::metadata(p).map_or(0, |m| m.len())).sum::<u64>();
                 report.made.extend(placed);

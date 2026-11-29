@@ -874,11 +874,10 @@ mod imp {
                             any = true;
                         }
                     }
-                    if any {
-                        if let Ok(array) = places.cast::<IObjectArray>() {
+                    if any
+                        && let Ok(array) = places.cast::<IObjectArray>() {
                             let _ = list.AppendCategory(w!("Folders"), &array);
                         }
-                    }
                 }
                 list.CommitList().map_err(|e| e.message())
             }

@@ -149,11 +149,10 @@ fn edge_digest(path: &str, size: u64) -> Option<(Option<FileId>, [u8; 32])> {
 
     if size > EDGE_BYTES {
         let tail_pos = size.saturating_sub(EDGE_BYTES);
-        if file.seek(SeekFrom::Start(tail_pos)).is_ok() {
-            if let Ok(tn) = file.read(&mut buf) {
+        if file.seek(SeekFrom::Start(tail_pos)).is_ok()
+            && let Ok(tn) = file.read(&mut buf) {
                 hasher.update(&buf[..tn]);
             }
-        }
     }
     Some((id, *hasher.finalize().as_bytes()))
 }
@@ -267,12 +266,11 @@ pub fn scan_duplicates(root: &str, min_bytes: u64, cancel: &AtomicBool) -> Resul
         let Some((phys_id, digest)) = edge else {
             continue;
         };
-        if let Some(id) = phys_id {
-            if !seen_ids.insert(id) {
+        if let Some(id) = phys_id
+            && !seen_ids.insert(id) {
                 hardlinks_skipped += 1;
                 continue;
             }
-        }
         by_edge.entry((cand.size, digest)).or_default().push(cand);
     }
 
@@ -425,11 +423,10 @@ pub fn link_group(keep: &str, duplicates: &[String]) -> Result<HardlinkResult, S
         if dup_meta.len() != keep_size {
             return Err(format!("“{dup}” changed size; aborting hardlink"));
         }
-        if let (Some(k_id), Some(d_id)) = (keep_id, File::open(dup).ok().and_then(|f| file_identity(&f))) {
-            if k_id == d_id {
+        if let (Some(k_id), Some(d_id)) = (keep_id, File::open(dup).ok().and_then(|f| file_identity(&f)))
+            && k_id == d_id {
                 continue;
             }
-        }
         if !same_content(keep, dup)? {
             return Err(format!("“{dup}” no longer has the same content as “{keep}”, so it was left as it is"));
         }

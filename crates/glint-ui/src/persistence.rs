@@ -321,11 +321,10 @@ impl Saver {
                         }
                         pending = Some(state);
                         // Past the longest wait: write now rather than keep waiting for quiet.
-                        if first_pending_at.elapsed() >= MAX_WAIT {
-                            if let Some(state) = pending.take() {
+                        if first_pending_at.elapsed() >= MAX_WAIT
+                            && let Some(state) = pending.take() {
                                 write(&state);
                             }
-                        }
                     }
                     Ok(Message::Changed) => {
                         if !settling && asked.is_none() {
@@ -481,11 +480,10 @@ pub fn init_at(cx: &mut App, path: PathBuf) {
             while asked.recv().await.is_ok() {
                 // Ends with the saver's worker, which closes the channel.
                 cx.update(|cx| {
-                    if let Some(p) = cx.try_global::<Persistence>() {
-                        if let Some(saver) = &p.saver {
+                    if let Some(p) = cx.try_global::<Persistence>()
+                        && let Some(saver) = &p.saver {
                             saver.write(p.app.clone());
                         }
-                    }
                 });
             }
         })
@@ -689,22 +687,20 @@ pub fn corrupt_file_set_aside(cx: &App) -> Option<&Path> {
 }
 
 fn save_soon(cx: &App) {
-    if let Some(p) = cx.try_global::<Persistence>() {
-        if let Some(saver) = &p.saver {
+    if let Some(p) = cx.try_global::<Persistence>()
+        && let Some(saver) = &p.saver {
             saver.changed();
         }
-    }
 }
 
 /// Writes the state now and waits, for places that exit without going through GPUI's quit. Blocks: call
 /// it from a background thread or just before the process ends.
 pub fn save_now(cx: &mut App) {
     sync_quietly(cx);
-    if let Some(p) = cx.try_global::<Persistence>() {
-        if let Some(saver) = &p.saver {
+    if let Some(p) = cx.try_global::<Persistence>()
+        && let Some(saver) = &p.saver {
             saver.flush(p.app.clone());
         }
-    }
 }
 
 // ---- The settings file (Settings → About: Export and Import) -------------------------------------
@@ -1060,11 +1056,10 @@ pub fn import_settings(state: &mut AppState, file: &SettingsFile, parts: &[Part]
 
     if has(Part::Settings) {
         let mut known = known_settings(file.part_value(Part::Settings));
-        if let Some(labels) = known.remove("labels") {
-            if file.part_value(Part::Labels).is_none() {
+        if let Some(labels) = known.remove("labels")
+            && file.part_value(Part::Labels).is_none() {
                 old_labels = Some(labels);
             }
-        }
         let base = if replace {
             Settings::default()
         } else {
@@ -1136,11 +1131,10 @@ pub fn import_settings(state: &mut AppState, file: &SettingsFile, parts: &[Part]
                     .iter()
                     .find(|p| p.to_lowercase() == path.to_lowercase())
                     .cloned();
-                if let (Some(here), false) = (here, name.is_empty()) {
-                    if pins.iter().any(|p| p.to_lowercase() == path.to_lowercase()) {
+                if let (Some(here), false) = (here, name.is_empty())
+                    && pins.iter().any(|p| p.to_lowercase() == path.to_lowercase()) {
                         state.pin_names.entry(here).or_insert(name);
                     }
-                }
             }
         }
         let pinned = &state.pinned;
@@ -1196,8 +1190,8 @@ pub fn import_settings(state: &mut AppState, file: &SettingsFile, parts: &[Part]
         state.history = all;
         did.push(format!("{} searches in the history", history.len()));
     }
-    if has(Part::Visits) {
-        if let Some(Value::Object(given)) = file.part_value(Part::Visits) {
+    if has(Part::Visits)
+        && let Some(Value::Object(given)) = file.part_value(Part::Visits) {
             let mut visits: OrderedMap<Visit> = if replace {
                 OrderedMap::new()
             } else {
@@ -1225,9 +1219,8 @@ pub fn import_settings(state: &mut AppState, file: &SettingsFile, parts: &[Part]
             state.visits = visits;
             did.push(format!("{} ranked folders", given.len()));
         }
-    }
-    if has(Part::FolderViews) {
-        if let Some(Value::Object(given)) = file.part_value(Part::FolderViews) {
+    if has(Part::FolderViews)
+        && let Some(Value::Object(given)) = file.part_value(Part::FolderViews) {
             let mut views: OrderedMap<FolderView> = if replace {
                 OrderedMap::new()
             } else {
@@ -1250,7 +1243,6 @@ pub fn import_settings(state: &mut AppState, file: &SettingsFile, parts: &[Part]
             state.folder_views = views;
             did.push(format!("{} folders' views", given.len()));
         }
-    }
     did
 }
 

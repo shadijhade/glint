@@ -207,14 +207,13 @@ pub(crate) fn start(cx: &mut App, request: launch::Request) {
                 crate::selftest::start(cx);
             }
             // After the app updated, instant search's service follows (once per start, quietly if it can).
-            if services.service_update {
-                if let Some(main) = main_window(cx) {
+            if services.service_update
+                && let Some(main) = main_window(cx) {
                     let _ = main.update(cx, |_, window, cx| {
                         crate::notices::service_update(window, cx);
                         crate::suggestions::offer(window, cx);
                     });
                 }
-            }
             if services.background {
                 start_background(cx);
             }
@@ -675,11 +674,10 @@ fn configure_tray(cx: &mut App, in_tray: bool) {
     let keep = settings.keep_in_tray || in_tray;
     // Not without the tray: Glint would start where nothing shows it.
     let with_windows = settings.start_with_windows && settings.keep_in_tray;
-    if let Some(TrayApplied(s, k, w)) = cx.try_global::<TrayApplied>() {
-        if *s == shortcut && *k == keep && *w == with_windows {
+    if let Some(TrayApplied(s, k, w)) = cx.try_global::<TrayApplied>()
+        && *s == shortcut && *k == keep && *w == with_windows {
             return;
         }
-    }
     let shortcut_changed = cx
         .try_global::<TrayApplied>()
         .is_none_or(|applied| applied.0 != shortcut);

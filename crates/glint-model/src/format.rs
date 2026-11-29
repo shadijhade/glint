@@ -110,11 +110,10 @@ fn plural_in(n: usize, word: &str, locale: Option<&str>, language: Language) -> 
     let s = if n == 1 { "" } else { "s" };
     if language != Language::En {
         // Arabic's two, few, many…: entries of the "other" text with the form as their context.
-        if let Some(form) = crate::i18n::count_form(language, n) {
-            if let Some(said) = crate::i18n::translate_form(language, form, &format!("{{n}} {word}s")) {
+        if let Some(form) = crate::i18n::count_form(language, n)
+            && let Some(said) = crate::i18n::translate_form(language, form, &format!("{{n}} {word}s")) {
                 return said.replace("{n}", &count);
             }
-        }
         let english = format!("{{n}} {word}{s}");
         let said = translate(language, &english);
         // The catalog's own text, even where it reads as the English does ("{n} PDF").

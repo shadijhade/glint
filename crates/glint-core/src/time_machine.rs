@@ -170,8 +170,8 @@ pub async fn folder_moments(folder: String) -> Result<Vec<Moment>, String> {
 /// Windows shadow copies of the drive that hold `folder` (non-admin via shadui-index or a device probe).
 fn vss_moments(folder: &str) -> Vec<Moment> {
     let mut moments = Vec::new();
-    if let Ok(norm) = fsx::normalize(folder) {
-        if let Some(drive) = norm.get(..2).filter(|d| d.ends_with(':')) {
+    if let Ok(norm) = fsx::normalize(folder)
+        && let Some(drive) = norm.get(..2).filter(|d| d.ends_with(':')) {
             let rest = norm[2..].trim_start_matches('\\');
             for snap in crate::versions::snapshots()
                 .into_iter()
@@ -198,7 +198,6 @@ fn vss_moments(folder: &str) -> Vec<Moment> {
                 }
             }
         }
-    }
     moments
 }
 

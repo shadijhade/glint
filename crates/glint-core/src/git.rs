@@ -130,7 +130,8 @@ fn on_network(path: &str) -> bool {
 /// run: filter drivers (`filter.<name>.clean` or `.process`) or `core.fsmonitor`.
 fn runs_programs(repo: &gix::Repository) -> bool {
     let config = repo.config_snapshot();
-    let runs = config.plumbing().sections().any(|section| {
+    
+    config.plumbing().sections().any(|section| {
         let own = matches!(
             section.meta().source,
             gix::config::Source::Local | gix::config::Source::Worktree
@@ -139,8 +140,7 @@ fn runs_programs(repo: &gix::Repository) -> bool {
         own && ((name.eq_ignore_ascii_case(b"filter")
             && (section.contains_value_name("clean") || section.contains_value_name("process")))
             || (name.eq_ignore_ascii_case(b"core") && section.contains_value_name("fsmonitor")))
-    });
-    runs
+    })
 }
 
 /// `folder` as a path from `root` with forward slashes ("src/lib"), "" for the root itself; None when
@@ -448,15 +448,14 @@ pub async fn git_view(
             runs.remove(&lane);
         }
         drop(runs);
-        if let (Ok(Some(view)), Some(generation)) = (&found, generation) {
-            if !view.partial {
+        if let (Ok(Some(view)), Some(generation)) = (&found, generation)
+            && !view.partial {
                 let mut cache = CACHE.lock().unwrap_or_else(|e| e.into_inner());
                 if cache.len() > 256 {
                     cache.clear();
                 }
                 cache.insert((key(&view.root), key(&folder)), (generation, view.clone()));
             }
-        }
         found
     })
     .await

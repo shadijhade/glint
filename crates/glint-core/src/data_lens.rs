@@ -221,11 +221,10 @@ pub fn parse_sqlite_file(path: &str) -> Result<SqliteInfo, String> {
                 let right_child = u32_be(&page1, 108).unwrap_or(0);
                 let mut child_pages = Vec::new();
                 for i in 0..cell_count.min(64) {
-                    if let Some(off) = u16_be(&page1, 112 + i * 2) {
-                        if let Some(pg) = u32_be(&page1, off as usize) {
+                    if let Some(off) = u16_be(&page1, 112 + i * 2)
+                        && let Some(pg) = u32_be(&page1, off as usize) {
                             child_pages.push(pg);
                         }
-                    }
                 }
                 if right_child > 1 {
                     child_pages.push(right_child);
@@ -236,11 +235,10 @@ pub fn parse_sqlite_file(path: &str) -> Result<SqliteInfo, String> {
                         continue;
                     }
                     let offset = (pg as u64 - 1) * (page_size as u64);
-                    if file.seek(SeekFrom::Start(offset)).is_ok() {
-                        if let Ok(rn) = file.read(&mut buf) {
+                    if file.seek(SeekFrom::Start(offset)).is_ok()
+                        && let Ok(rn) = file.read(&mut buf) {
                             parse_schema_leaf_page(&buf[..rn], 0, &mut objects);
                         }
-                    }
                 }
             }
             _ => {}

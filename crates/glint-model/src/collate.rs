@@ -16,7 +16,7 @@ pub fn compare_base_numeric(a: &str, b: &str) -> Ordering {
 }
 
 #[link(name = "kernel32")]
-extern "system" {
+unsafe extern "system" {
     // Declared here for its destination, which for a sort key is bytes (the `windows` crate's takes UTF-16).
     fn LCMapStringEx(
         locale: *const u16,

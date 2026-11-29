@@ -99,11 +99,10 @@ fn folders_deep(selected: &[FileEntry], answers: &[Option<Probed>]) -> Deep {
 /// What fits the selected files, from the first of the four rules that holds for every one of them.
 fn detail_of(answers: &[Option<Probed>]) -> Option<SharedString> {
     let all: Vec<&Probed> = answers.iter().map(Option::as_ref).collect::<Option<_>>()?;
-    if let [only] = all.as_slice() {
-        if let Some(media) = only.media.filter(|media| media.width > 0 && media.height > 0) {
+    if let [only] = all.as_slice()
+        && let Some(media) = only.media.filter(|media| media.width > 0 && media.height > 0) {
             return Some(size_of_picture(&media));
         }
-    }
     if all.iter().all(|probed| probed.media.is_some_and(|media| has_length(&media))) {
         let seconds: f64 = all.iter().filter_map(|probed| probed.media).map(|media| media.seconds).sum();
         return Some(length(seconds));
@@ -225,14 +224,13 @@ pub fn pieces(s: &Summary, deep: &Deep) -> Vec<Piece> {
 /// what is selected is said, and how much the folder holds is not.
 pub fn pieces_in(s: &Summary, deep: &Deep, brief: bool) -> Vec<Piece> {
     let mut out = pieces(s, deep);
-    if brief && s.selected > 0 {
-        if let Some(Piece::Text(head)) = out.first_mut() {
+    if brief && s.selected > 0
+        && let Some(Piece::Text(head)) = out.first_mut() {
             let selected = t!("{count} selected", count = format_count(s.selected));
             if let Some(from) = head.find(selected.as_ref()).and_then(|at| head.get(at..)) {
                 *head = from.to_string().into();
             }
         }
-    }
     out
 }
 

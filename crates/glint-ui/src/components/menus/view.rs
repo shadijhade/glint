@@ -344,11 +344,10 @@ impl MenuView {
     /// out of sight).
     #[cfg(test)]
     pub(super) fn reveal(&mut self, lv: usize, i: usize) {
-        if let (Some(level), Some(scroll)) = (self.levels.get(lv), self.scrolls.get(lv)) {
-            if let Some(child) = i.checked_sub(level.first_scrolled()) {
+        if let (Some(level), Some(scroll)) = (self.levels.get(lv), self.scrolls.get(lv))
+            && let Some(child) = i.checked_sub(level.first_scrolled()) {
                 scroll.scroll_to_item(child);
             }
-        }
     }
 
     /// The name of the flyout the keyboard is in, for tests.
@@ -488,11 +487,10 @@ impl MenuView {
     /// Opens the submenu at node `i` of column `lv` and moves the keyboard into it (Right, Enter, a click).
     fn enter(&mut self, lv: usize, i: usize, cx: &mut Context<Self>) {
         self.cancel_timers();
-        if let Some(level) = self.levels.get_mut(lv) {
-            if let Some(at) = level.stops().iter().position(|s| *s == Stop::Row(i)) {
+        if let Some(level) = self.levels.get_mut(lv)
+            && let Some(at) = level.stops().iter().position(|s| *s == Stop::Row(i)) {
                 level.at = Some(at);
             }
-        }
         let open = self.levels.get(lv + 1).is_some_and(|l| l.from == i);
         if !open {
             self.open_flyout(lv, i, cx);
@@ -546,11 +544,10 @@ impl MenuView {
                 _ => {}
             },
             Some(Stop::Button(i, j)) => {
-                if let Some(Node::Strip(entries) | Node::Swatches(entries)) = level.nodes.get(i) {
-                    if let Some(entry) = entries.get(j) {
+                if let Some(Node::Strip(entries) | Node::Swatches(entries)) = level.nodes.get(i)
+                    && let Some(entry) = entries.get(j) {
                         self.choose(entry.clone(), cx);
                     }
-                }
             }
             None => {}
         }
@@ -705,13 +702,12 @@ impl MenuView {
     /// Makes `stop` the place the keyboard is in column `lv`.
     fn set_at(&mut self, lv: usize, stop: Stop, cx: &mut Context<Self>) {
         let Some(level) = self.levels.get_mut(lv) else { return };
-        if let Some(at) = level.stops().iter().position(|s| *s == stop) {
-            if level.at != Some(at) || self.by_keys {
+        if let Some(at) = level.stops().iter().position(|s| *s == stop)
+            && (level.at != Some(at) || self.by_keys) {
                 level.at = Some(at);
                 self.by_keys = false;
                 cx.notify();
             }
-        }
     }
 
     /// The pointer is over `spot`: the keyboard follows it, a submenu's row opens its flyout after a moment,

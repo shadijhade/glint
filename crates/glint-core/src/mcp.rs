@@ -38,11 +38,10 @@ pub fn server() -> Option<i32> {
             Ok(message) => answer(&message),
             Err(e) => Some(json!({ "jsonrpc": "2.0", "id": null, "error": { "code": -32700, "message": format!("Not JSON: {e}") } })),
         };
-        if let Some(reply) = reply {
-            if writeln!(out, "{reply}").and_then(|_| out.flush()).is_err() {
+        if let Some(reply) = reply
+            && writeln!(out, "{reply}").and_then(|_| out.flush()).is_err() {
                 break;
             }
-        }
     }
     Some(0)
 }

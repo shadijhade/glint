@@ -438,13 +438,12 @@ pub async fn rclone_authorize(window: Window, help: String) -> Result<String, St
         let mut output = String::new();
         let mut opened = false;
         for line in lines {
-            if !opened {
-                if let Some(at) = line.find("http://127.0.0.1:") {
+            if !opened
+                && let Some(at) = line.find("http://127.0.0.1:") {
                     let url: String = line[at..].chars().take_while(|c| !c.is_whitespace()).collect();
                     window.emit(crate::host::Event::RcloneSignIn(url));
                     opened = true;
                 }
-            }
             output.push_str(&line);
             output.push('\n');
         }

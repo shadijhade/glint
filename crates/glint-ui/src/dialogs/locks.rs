@@ -390,7 +390,7 @@ impl LocksDialog {
         busy: bool,
         t: &theme::Tokens,
         cx: &mut Context<Self>,
-    ) -> impl IntoElement {
+    ) -> impl IntoElement + use<> {
         let tone = process_tone(&proc.kind, t);
         let badge = kind_badge(proc);
         let pid = proc.pid;

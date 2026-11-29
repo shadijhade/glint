@@ -36,11 +36,10 @@ fn lock_cache() -> MutexGuard<'static, Cache> {
     let mut guard = CACHE.lock().unwrap_or_else(|e| e.into_inner());
     if !guard.loaded {
         guard.loaded = true;
-        if let Some(path) = index_file() {
-            if let Ok(bytes) = std::fs::read(path) {
+        if let Some(path) = index_file()
+            && let Ok(bytes) = std::fs::read(path) {
                 guard.entries = decode_binary(&bytes);
             }
-        }
     }
     guard
 }
@@ -296,11 +295,10 @@ pub fn record_bgra(path: &str, modified: i64, width: u32, height: u32, bgra: &[u
     let key = path.to_lowercase();
     {
         let cache = lock_cache();
-        if let Some(existing) = cache.entries.get(&key) {
-            if existing.modified == modified {
+        if let Some(existing) = cache.entries.get(&key)
+            && existing.modified == modified {
                 return;
             }
-        }
     }
     let Some(palette) = extract_palette_bgra(width, height, bgra) else {
         return;
@@ -333,11 +331,10 @@ pub fn lookup_batch(items: &[(String, i64)]) -> HashMap<String, Palette3> {
     let mut out = HashMap::new();
     for (path, modified) in items {
         let key = path.to_lowercase();
-        if let Some(rec) = cache.entries.get(&key) {
-            if *modified == 0 || rec.modified == *modified {
+        if let Some(rec) = cache.entries.get(&key)
+            && (*modified == 0 || rec.modified == *modified) {
                 out.insert(key, rec.palette);
             }
-        }
     }
     out
 }
@@ -421,11 +418,10 @@ fn warm_with(
                         // A bug in a decoder mustn't take the whole warming down with it.
                         let outcome = std::panic::catch_unwind(|| crate::thumbs::win::outcome(path, 64, false))
                             .unwrap_or(Outcome::Nothing { lasting: false });
-                        if let Outcome::Found { pixels, .. } | Outcome::Smaller { pixels, .. } = outcome {
-                            if let Some(palette) = extract_palette_bgra(pixels.width, pixels.height, &pixels.bgra) {
+                        if let Outcome::Found { pixels, .. } | Outcome::Smaller { pixels, .. } = outcome
+                            && let Some(palette) = extract_palette_bgra(pixels.width, pixels.height, &pixels.bgra) {
                                 group.push((key.clone(), *modified, palette));
                             }
-                        }
                         if group.len() >= WARM_STREAM {
                             let _ = sender.send(std::mem::take(&mut group));
                         }

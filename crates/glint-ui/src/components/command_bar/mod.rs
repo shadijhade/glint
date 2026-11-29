@@ -947,12 +947,11 @@ impl Ease {
         if (target - n).abs() > 0.5 {
             self.going = Some((cur, n, now));
         }
-        if let Some((_, to, at)) = self.going {
-            if now.saturating_duration_since(at) >= EASE {
+        if let Some((_, to, at)) = self.going
+            && now.saturating_duration_since(at) >= EASE {
                 self.going = None;
                 self.shown = Some(to);
             }
-        }
         self.current(now)
     }
 

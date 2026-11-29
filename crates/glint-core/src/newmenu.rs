@@ -264,6 +264,9 @@ mod imp {
 
     /// A bitmap's pixels, top-down 32-bit BGRA.
     unsafe fn pixels(bitmap: HBITMAP, w: usize, h: usize) -> Option<Vec<u8>> {
+        // SAFETY: `bitmap` is a live bitmap of the caller's, and `bgra` has room for the `w` by `h` 32-bit pixels
+        // `info` asks GetDIBits for.
+        unsafe {
         let mut info = BITMAPINFO {
             bmiHeader: BITMAPINFOHEADER {
                 biSize: size_of::<BITMAPINFOHEADER>() as u32,
@@ -281,10 +284,14 @@ mod imp {
         let got = GetDIBits(dc, bitmap, 0, h as u32, Some(bgra.as_mut_ptr().cast()), &mut info, DIB_RGB_COLORS);
         let _ = DeleteDC(dc);
         (got != 0).then_some(bgra)
+        }
     }
 
     /// An icon's pixels: its colors with their alpha, or (an old icon without one) its mask's.
     unsafe fn icon_pixels(icon: HICON) -> Option<Pixels> {
+        // SAFETY: `icon` is a live icon of the caller's; the two bitmaps GetIconInfo makes are deleted before this
+        // returns.
+        unsafe {
         let mut info = ICONINFO::default();
         GetIconInfo(icon, &mut info).ok()?;
         let pixels = (|| {
@@ -311,6 +318,7 @@ mod imp {
         let _ = DeleteObject(HGDIOBJ(info.hbmColor.0));
         let _ = DeleteObject(HGDIOBJ(info.hbmMask.0));
         pixels
+        }
     }
 
     pub fn kinds() -> Vec<NewKind> {
@@ -416,7 +424,9 @@ mod tests {
     fn reads_menus_and_commands_as_explorer_does() {
         assert_eq!(without_access_key("&Shortcut"), "Shortcut");
         assert_eq!(without_access_key("Fish && &Chips"), "Fish & Chips");
-        std::env::set_var("GLINT_NEWMENU_TEST", r"C:\Apps");
+        // SAFETY: sound on Windows, the one system this builds for: it keeps the environment behind its own lock, so a
+        // test on another thread may read it meanwhile.
+        unsafe { std::env::set_var("GLINT_NEWMENU_TEST", r"C:\Apps") };
         assert_eq!(expand(r"%GLINT_NEWMENU_TEST%\app.exe %1 %NOT_SET_HERE%"), r"C:\Apps\app.exe %1 %NOT_SET_HERE%");
         assert_eq!(with_path(r#""%GLINT_NEWMENU_TEST%\a.exe" --new="%1""#, r"D:\x\New.gdoc"), r#""C:\Apps\a.exe" --new="D:\x\New.gdoc""#);
         assert_eq!(with_path("app.exe /new", r"D:\x\New.db"), r#"app.exe /new "D:\x\New.db""#);

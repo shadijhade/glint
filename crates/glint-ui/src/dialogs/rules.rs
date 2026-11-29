@@ -779,11 +779,10 @@ impl RuleEditor {
             Field::Below => {
                 let remotes = persistence::app(cx).map(|a| a.remotes.clone()).unwrap_or_default();
                 let (clouds, cloud, below) = cloud_of(&self.target, &remotes);
-                if let Some(cloud) = cloud.and_then(|ix| clouds.get(ix)) {
-                    if text != below {
+                if let Some(cloud) = cloud.and_then(|ix| clouds.get(ix))
+                    && text != below {
                         self.target = target_of(cloud, &text);
                     }
-                }
             }
             _ => {}
         }

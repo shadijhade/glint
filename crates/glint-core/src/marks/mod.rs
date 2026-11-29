@@ -126,11 +126,10 @@ fn find(path: &str, w: &World, sidecars: &Sidecars) -> (Marks, Option<Home>) {
             return (tidy(&line.marks), Some(Home::Beside));
         }
     }
-    if !w.ledger_empty() {
-        if let Some(line) = w.ledger().get(path).filter(|l| !l.marks.is_empty()) {
+    if !w.ledger_empty()
+        && let Some(line) = w.ledger().get(path).filter(|l| !l.marks.is_empty()) {
             return (tidy(&line.marks), Some(Home::Ledger));
         }
-    }
     (Marks::default(), None)
 }
 

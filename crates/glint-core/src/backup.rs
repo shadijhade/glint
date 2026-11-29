@@ -549,11 +549,10 @@ fn run_plan(plan: &Plan, progress: &dyn Fn(BackupProgress)) -> Result<LastRun, S
             "--path",
         ])
         .arg(&plan.source);
-    if let Ok((code, _, stderr)) = finish(forget, &STOP, |_| {}) {
-        if code != 0 {
+    if let Ok((code, _, stderr)) = finish(forget, &STOP, |_| {})
+        && code != 0 {
             last.error = Some(format!("Older backups weren't thinned out: {}", said(&stderr)));
         }
-    }
     // The repository's structure checked once a month.
     if now_ms() - plan.checked > 30 * 24 * 3600 * 1000 {
         progress(BackupProgress {

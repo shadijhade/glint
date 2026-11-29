@@ -127,7 +127,7 @@ impl Growth {
         for note in &self.notes {
             *per_epoch.entry(note.epoch).or_default() += 1;
         }
-        let mut kept: usize = per_epoch.iter().filter(|(&e, _)| e >= horizon).map(|(_, &n)| n).sum();
+        let mut kept: usize = per_epoch.iter().filter(|&(&e, _)| e >= horizon).map(|(_, &n)| n).sum();
         while kept > max_notes && horizon < epoch {
             kept -= per_epoch.get(&horizon).copied().unwrap_or(0);
             horizon += 1;

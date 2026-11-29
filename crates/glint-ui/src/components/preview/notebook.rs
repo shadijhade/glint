@@ -247,15 +247,14 @@ fn picture_of(data: &serde_json::Map<String, serde_json::Value>) -> Option<Pictu
         ("image/jpeg", ImageFormat::Jpeg),
         ("image/gif", ImageFormat::Gif),
     ] {
-        if let Some(text) = present(mime) {
-            if let Some(bytes) = base64_decode(&text).filter(|b| !b.is_empty()) {
+        if let Some(text) = present(mime)
+            && let Some(bytes) = base64_decode(&text).filter(|b| !b.is_empty()) {
                 let size = picture_size(format, &bytes);
                 return Some(Picture {
                     image: Arc::new(Image::from_bytes(format, bytes)),
                     size,
                 });
             }
-        }
     }
     let svg = present("image/svg+xml")?;
     let bytes = svg.into_bytes();

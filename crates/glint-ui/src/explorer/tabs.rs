@@ -386,14 +386,12 @@ impl Explorer {
         }
         let leaving = from != to && self.panes.get(from).is_some_and(|p| p.active == id);
         let mut next = None;
-        if leaving {
-            if let Some(source) = self.panes.get_mut(from) {
-                if let Some(active) = neighbour(&source.tabs, at) {
+        if leaving
+            && let Some(source) = self.panes.get_mut(from)
+                && let Some(active) = neighbour(&source.tabs, at) {
                     source.active = active;
                     next = Some(active);
                 }
-            }
-        }
         if let Some(next) = next {
             self.show_tab(next, cx);
         }

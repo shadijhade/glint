@@ -532,7 +532,7 @@ impl CopyQueue {
     }
 
     /// The question of a name that is taken: Replace it, Skip it, Keep both, and "for the rest too".
-    fn question(&self, id: u64, conflict: &str, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement {
+    fn question(&self, id: u64, conflict: &str, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let key = job_key(id);
         let all = self.all.contains(&id);
         let name = last_name(conflict).to_string();

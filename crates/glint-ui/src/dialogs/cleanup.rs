@@ -1569,11 +1569,10 @@ fn pick_item(
             let Some(to) = to.filter(|&to| to < handles.len()) else {
                 return;
             };
-            if to != at {
-                if let Some(next) = handles.get(to) {
+            if to != at
+                && let Some(next) = handles.get(to) {
                     window.focus(next, cx);
                 }
-            }
             if to != at || !on {
                 on_pick(to, window, cx);
             }
@@ -1944,7 +1943,7 @@ impl CleanupDialog {
     }
 
     /// The kinds, in their two sections.
-    fn nav(&self, snap: &Snap, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement {
+    fn nav(&self, snap: &Snap, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let model = self.model.read(cx);
         let mut nav = col()
             .id("cleanup-nav")
@@ -2114,7 +2113,7 @@ impl CleanupDialog {
     }
 
     /// What the kind looks for, and the options that shape it.
-    fn options_bar(&self, snap: &Snap, t: &theme::Tokens) -> impl IntoElement {
+    fn options_bar(&self, snap: &Snap, t: &theme::Tokens) -> impl IntoElement + use<> {
         let picker = match snap.kind {
             Kind::Big => {
                 Some(Self::select_row("cleanup-at-least", t!("At least"), &self.at_least, t).into_any_element())
@@ -2634,7 +2633,7 @@ impl CleanupDialog {
     }
 
     /// The summary, the quick ways to choose, None, and the big button.
-    fn footer(&self, snap: &Snap, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement {
+    fn footer(&self, snap: &Snap, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let ready = match &snap.outcome {
             Some(Outcome::Ready(ready)) if snap.ready && !ready.scan.items.is_empty() => Some(ready.clone()),
             _ => None,

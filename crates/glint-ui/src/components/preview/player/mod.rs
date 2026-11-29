@@ -477,11 +477,10 @@ impl PlayerView {
                 }
                 // The Trim bar's part ends here (`stopAtEnd`); the engine pauses at the very moment, this keeps
                 // the TypeScript's rule when the engine is a different one.
-                if let Some(end) = self.stop_sent {
-                    if self.playing && seconds >= end {
+                if let Some(end) = self.stop_sent
+                    && self.playing && seconds >= end {
                         self.send(Command::Pause);
                     }
-                }
             }
             Event::Playing(playing) => {
                 self.playing = playing;
@@ -495,11 +494,10 @@ impl PlayerView {
             }
             Event::Waiting(waiting) => self.waiting = waiting,
             Event::Frame => {
-                if let Some(frame) = self.engine.as_ref().and_then(|engine| engine.take_frame()) {
-                    if let Some(old) = self.frame.replace(frame) {
+                if let Some(frame) = self.engine.as_ref().and_then(|engine| engine.take_frame())
+                    && let Some(old) = self.frame.replace(frame) {
                         retire(old.image);
                     }
-                }
             }
             Event::Failed(why) => self.failed(why, window, cx),
         }

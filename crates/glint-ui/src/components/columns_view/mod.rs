@@ -485,11 +485,10 @@ impl ColumnsView {
     /// menu opens knowing it. Leaving before the wait is over asks nothing.
     fn rest_on_row(&mut self, which: Which, index: usize, hovered: bool, cx: &mut Context<Self>) {
         self.resting = None;
-        if hovered {
-            if let Some(entry) = self.side(which).entry(index).cloned() {
+        if hovered
+            && let Some(entry) = self.side(which).entry(index).cloned() {
                 self.resting = aware::rest_on(entry, cx);
             }
-        }
     }
 
     /// The right button on a row: the item's menu, the way the disk usage map asks for the menu of an item the

@@ -382,11 +382,10 @@ pub fn set_dir(dir: PathBuf) {
 /// Glint's data folder for a process of its own that isn't the app (the MCP server), as the app's is:
 /// so its downloaded tools, models and indexes are found there too.
 pub fn init_outside_app() {
-    if DIR.get().is_none() {
-        if let Some(data) = std::env::var_os("LOCALAPPDATA").and_then(|d| Some(PathBuf::from(d).join(identifier()?))) {
+    if DIR.get().is_none()
+        && let Some(data) = std::env::var_os("LOCALAPPDATA").and_then(|d| Some(PathBuf::from(d).join(identifier()?))) {
             set_dir(data.join("tools"));
         }
-    }
 }
 
 /// Where Glint keeps a tool it downloaded itself: `tools\<id>`.
@@ -515,11 +514,10 @@ pub fn version_of(path: &Path) -> Option<String> {
     static SEEN: std::sync::LazyLock<Mutex<Seen>> = std::sync::LazyLock::new(Mutex::default);
     let meta = fs::metadata(path).ok()?;
     let stamp = (meta.len(), meta.modified().ok());
-    if let Some((len, modified, version)) = SEEN.lock().unwrap_or_else(|e| e.into_inner()).get(path) {
-        if (*len, *modified) == stamp {
+    if let Some((len, modified, version)) = SEEN.lock().unwrap_or_else(|e| e.into_inner()).get(path)
+        && (*len, *modified) == stamp {
             return Some(version.clone());
         }
-    }
     let exe = path.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
     let version = ask_version(path, version_args(&exe))?;
     SEEN.lock().unwrap_or_else(|e| e.into_inner()).insert(path.to_path_buf(), (stamp.0, stamp.1, version.clone()));

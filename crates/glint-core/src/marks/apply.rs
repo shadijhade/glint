@@ -298,14 +298,13 @@ pub fn apply_labels(labels: &mut Vec<Label>, plan: &[LabelPlan]) {
             if label_of(labels, &label.name).is_some_and(|(other, _)| other != at) {
                 continue;
             }
-            if let Some(own) = labels.get_mut(at) {
-                if own.name != label.name {
+            if let Some(own) = labels.get_mut(at)
+                && own.name != label.name {
                     let old = std::mem::replace(&mut own.name, label.name.clone());
                     if !own.was.contains(&old) {
                         own.was.push(old);
                     }
                 }
-            }
         }
     }
 }

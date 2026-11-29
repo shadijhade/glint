@@ -592,11 +592,10 @@ impl DiskUsage {
             }
         }
         // Double-click opens a file the first click selected (not one that a click took you to).
-        if count >= 2 && !hover.rest && self.picked.as_deref() == map.paths.get(node).map(String::as_str) {
-            if let Some(entry) = shown.entry(node).cloned() {
+        if count >= 2 && !hover.rest && self.picked.as_deref() == map.paths.get(node).map(String::as_str)
+            && let Some(entry) = shown.entry(node).cloned() {
                 self.explorer.update(cx, |e, cx| e.open_entry(&entry, cx).detach());
             }
-        }
     }
 
     /// Right-click: the folder mapped has the folder's menu; any other item is selected (unless it is already)

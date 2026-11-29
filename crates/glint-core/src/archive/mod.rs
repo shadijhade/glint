@@ -1209,11 +1209,10 @@ fn locked_by(spot: &Spot) -> Option<String> {
     if matches!(spot.archive.source.problem(item), Some(Failure::Encrypted)) {
         return Some(spot.archive.path.clone());
     }
-    if let Err(Failure::EncryptedList(archive) | Failure::WrongPassword(archive)) = enter(&spot.archive, spot.node) {
-        if !archive.is_empty() {
+    if let Err(Failure::EncryptedList(archive) | Failure::WrongPassword(archive)) = enter(&spot.archive, spot.node)
+        && !archive.is_empty() {
             return Some(archive);
         }
-    }
     spot.archive.source.encrypted(item).then(|| spot.archive.path.clone())
 }
 

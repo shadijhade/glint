@@ -89,6 +89,9 @@ mod imp {
     use windows::Win32::UI::Shell::{IShellLinkW, ShellLink, SLGP_RAWPATH};
 
     unsafe fn target_with(link: &IShellLinkW, persist: &IPersistFile, shortcut: &Path) -> Option<String> {
+        // SAFETY: COM calls on interfaces the caller made on this thread; `path` is a local buffer and GetPath is
+        // given its length.
+        unsafe {
         persist.Load(&HSTRING::from(shortcut), STGM_READ).ok()?;
         let mut path = [0u16; 1024];
         link.GetPath(&mut path, std::ptr::null_mut(), SLGP_RAWPATH.0 as u32).ok()?;
@@ -96,6 +99,7 @@ mod imp {
         let text = String::from_utf16_lossy(&path[..len]);
         let expanded = super::expand(&text);
         (expanded.len() > 3 && (expanded.as_bytes().get(1) == Some(&b':') || expanded.starts_with(r"\\"))).then_some(expanded)
+        }
     }
 
     /// Where a shortcut points: a file or folder's path (None for one to something else, such as a
@@ -216,7 +220,9 @@ mod tests {
     #[test]
     fn reads_shortcuts_paths() {
         assert!(is_place("shell:recent") && !is_place(r"C:\Recent"));
-        std::env::set_var("GLINT_RECENT_TEST", r"D:\Data");
+        // SAFETY: sound on Windows, the one system this builds for: it keeps the environment behind its own lock, so a
+        // test on another thread may read it meanwhile.
+        unsafe { std::env::set_var("GLINT_RECENT_TEST", r"D:\Data") };
         assert_eq!(expand(r"%GLINT_RECENT_TEST%\a.txt"), r"D:\Data\a.txt");
         assert!(!reachable(r"\\server\share\a.txt"));
         assert!(reachable(r"C:\Windows"));

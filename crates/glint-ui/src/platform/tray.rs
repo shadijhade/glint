@@ -74,11 +74,10 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 /// Runs one of the wired callbacks, outside the lock so it may call back into this module.
 fn call(pick: impl Fn(&Callbacks) -> Arc<dyn Fn() + Send + Sync>) {
     let callback = lock(&CALLBACKS).as_ref().map(pick);
-    if let Some(callback) = callback {
-        if std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| callback())).is_err() {
+    if let Some(callback) = callback
+        && std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| callback())).is_err() {
             eprintln!("glint: a tray callback panicked");
         }
-    }
 }
 
 // ---- The hidden window ------------------------------------------------------------------------------------
@@ -416,11 +415,10 @@ fn listen(modifiers: u32, key: u32) -> Option<Listener> {
             let _ = tx.send(Some(GetCurrentThreadId()));
             // Until stop() posts WM_QUIT.
             while GetMessageW(&mut message, None, 0, 0).0 > 0 {
-                if message.message == WM_HOTKEY {
-                    if let Some(window) = window() {
+                if message.message == WM_HOTKEY
+                    && let Some(window) = window() {
                         let _ = PostMessageW(Some(window), WM_SHORTCUT, WPARAM(0), LPARAM(0));
                     }
-                }
             }
             let _ = UnregisterHotKey(None, 1);
         }

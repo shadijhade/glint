@@ -101,11 +101,10 @@ fn startup_dir(program: &Path) -> Option<PathBuf> {
     for line in text.lines().map(str::trim) {
         if line.starts_with('[') {
             inside = line.eq_ignore_ascii_case("[appdata]");
-        } else if let (true, Some((key, value))) = (inside, line.split_once('=')) {
-            if key.trim().eq_ignore_ascii_case("path") {
+        } else if let (true, Some((key, value))) = (inside, line.split_once('='))
+            && key.trim().eq_ignore_ascii_case("path") {
                 path = Some(value.trim().trim_matches('"').to_string());
             }
-        }
     }
     let path = path.filter(|p| !p.is_empty())?;
     let home = program.to_string_lossy();
