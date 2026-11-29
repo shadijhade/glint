@@ -212,7 +212,6 @@ pub(crate) fn start(cx: &mut App, request: launch::Request) {
             {
                 let _ = main.update(cx, |_, window, cx| {
                     crate::notices::service_update(window, cx);
-                    crate::suggestions::offer(window, cx);
                 });
             }
             if services.background {
@@ -565,8 +564,6 @@ fn open_settings_in_main(cx: &mut App, section: Option<&str>) {
 /// The shortcut, the tray menu's Quick search, a launch with `--quick-search`: the Quick Search window comes or goes.
 fn quick_search(cx: &mut App) {
     quick_search::toggle(cx);
-    // Used often, and Glint quits with its window: the suggestion to keep it in the tray comes at its moment.
-    crate::suggestions::moments::noticed_in_main(crate::suggestions::moments::Moment::ShortcutUsed, cx);
 }
 
 /// What core tells without being asked, said in the main window: a scheduled backup that finished.

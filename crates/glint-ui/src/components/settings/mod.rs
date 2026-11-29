@@ -3,8 +3,7 @@
 //! **How it shows.** A dialog of the window's dialog layer (54 rem wide, at most 85% of the window high): a side
 //! list on the left, with a search box over its pages in groups (Look, Browse, Search, Connect, Glint), and one page
 //! at a time on the right, under a header that says what the page is for. It opens on the Overview ([`overview`]):
-//! how Glint is set up (instant search, tools, clouds, updates, theme) and suggestions of what would make it better
-//! (`crate::suggestions`). [`open`] shows it and [`open_at`] opens the page with a section (`"settings-about"`,
+//! how Glint is set up (instant search, tools, clouds, updates, theme). [`open`] shows it and [`open_at`] opens the page with a section (`"settings-about"`,
 //! where an update installs). Escape or a click outside closes it. Wire it to `actions::OpenSettings`.
 //!
 //! **Search.** Typing in the box lists the settings whose names or other words match (`pages::find`); choosing one
@@ -146,12 +145,8 @@ pub struct SettingsView {
     pub(crate) about: Entity<about::About>,
     pub(crate) shells: Vec<Shell>,
     pub(crate) editors: Vec<Opener>,
-    /// The fixed drives' room, for the full-drive suggestion; None until core has said.
-    pub(crate) drives: Option<Vec<crate::suggestions::Room>>,
     /// Whether zoxide is on the PATH, for History's switch; false until core has looked.
     pub(crate) zoxide_found: bool,
-    /// An AI agent found on this PC whose settings don't name Glint, for the suggestion to connect it.
-    pub(crate) agent: Option<String>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -298,13 +293,10 @@ impl SettingsView {
             about,
             shells: Vec::new(),
             editors: Vec::new(),
-            drives: None,
-            agent: None,
             zoxide_found: false,
             _subscriptions: subscriptions,
         };
         this.load_shells_and_editors(window, cx);
-        this.load_drives(window, cx);
         this.look_for_zoxide(cx);
         this
     }

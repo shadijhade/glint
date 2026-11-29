@@ -446,20 +446,6 @@ pub fn set_marks(window: &mut Window, cx: &mut App, paths: Vec<String>, change: 
                     if let Some(step) = step {
                         offer_undo(said, step, window, cx);
                     }
-                    // A mark was made: what it may suggest (your own label names, finding it again).
-                    use crate::suggestions::moments::{Moment, noticed};
-                    match &change {
-                        Change::Label(Some(_)) => noticed(Moment::Labeled, window, cx),
-                        Change::Tags { add, .. } => {
-                            if let Some(tag) = add.first() {
-                                noticed(Moment::Tagged { tag: tag.clone() }, window, cx);
-                            }
-                        }
-                        Change::Comment(Some(text)) if !text.trim().is_empty() => {
-                            noticed(Moment::Commented, window, cx)
-                        }
-                        _ => {}
-                    }
                 }
                 let added = match (&change, &result) {
                     (Change::Tags { add, .. }, Ok(_)) if !add.is_empty() => add.clone(),

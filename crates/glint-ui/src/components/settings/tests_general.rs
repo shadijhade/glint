@@ -420,7 +420,7 @@ fn opening_at_about_shows_its_page_and_marks_it_on_the_left(cx: &mut TestAppCont
 }
 
 #[gpui_kit::test]
-fn the_overview_says_how_glint_is_set_up_and_suggests_indexing_every_drive(cx: &mut TestAppContext) {
+fn the_overview_says_how_glint_is_set_up(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let fake = Arc::new(Fake::new());
     let (mut visual, view) = open_settings(cx, &fake, None);
@@ -445,37 +445,9 @@ fn the_overview_says_how_glint_is_set_up_and_suggests_indexing_every_drive(cx: &
             "the {tile} tile"
         );
     }
-    // Instant search is off on the fake: the suggestion to index every drive leads the list.
-    assert_eq!(
-        role_of(&mut visual, "Find any file on every drive, instantly"),
-        Some(Role::Group)
-    );
-    // Its button turns it on (Windows would ask for approval).
-    click(&mut visual, "settings-button-suggestion-index-all-drives");
-    settle(&mut visual, |_| fake.calls().iter().any(|c| c == "index_enable"));
-    settle(&mut visual, |cx| !has(cx, "Find any file on every drive, instantly"));
     // A tile's name opens its page.
     click(&mut visual, "settings-tile-open-tools");
     assert_eq!(view.read_with(&visual, |v, _| v.page()), Page::Tools);
-}
-
-#[gpui_kit::test]
-fn a_suggestion_put_away_stays_away(cx: &mut TestAppContext) {
-    let _guard = testing::lock();
-    let fake = Arc::new(Fake::new());
-    let (mut visual, _) = open_settings(cx, &fake, None);
-    visual.update(|_, cx| state::update(cx, |s| s.quick_shortcut = Some("Ctrl+Alt+F".into())));
-    settle(&mut visual, |cx| has(cx, "Keep Quick search's shortcut working"));
-    click(&mut visual, "settings-suggestion-never-shortcut-needs-tray");
-    assert!(!has(&mut visual, "Keep Quick search's shortcut working"));
-    let put_away =
-        visual.update(|_, cx| crate::suggestions::dismissed(cx, crate::suggestions::Kind::ShortcutNeedsTray));
-    assert!(put_away, "kept in the saved notices");
-    // Its button does what it says: keep running in the tray.
-    visual.update(|_, cx| state::update(cx, |s| s.keep_in_tray = false));
-    settle(&mut visual, |cx| has(cx, "Find any file on every drive, instantly"));
-    click(&mut visual, "settings-button-suggestion-index-all-drives");
-    settle(&mut visual, |_| fake.calls().iter().any(|c| c == "index_enable"));
 }
 
 #[gpui_kit::test]

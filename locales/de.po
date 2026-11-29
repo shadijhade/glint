@@ -522,7 +522,7 @@ msgstr "Endgültig löschen"
 #: crates/glint-ui/src/dialogs/compress_in_place.rs
 #: crates/glint-ui/src/dialogs/marks_import.rs
 #: crates/glint-ui/src/dialogs/rules.rs crates/glint-ui/src/dialogs/tags.rs
-#: crates/glint-ui/src/notices.rs crates/glint-ui/src/suggestions/mod.rs
+#: crates/glint-ui/src/notices.rs
 msgid "Undo"
 msgstr "Rückgängig"
 
@@ -1162,7 +1162,7 @@ msgstr "„{name}“ herausnehmen"
 #: crates/glint-ui/src/dialogs/share.rs crates/glint-ui/src/dialogs/tags.rs
 #: crates/glint-ui/src/explorer/ops.rs crates/glint-ui/src/explorer/queue.rs
 #: crates/glint-ui/src/explorer/recycle.rs crates/glint-ui/src/notices.rs
-#: crates/glint-ui/src/suggestions/mod.rs crates/glint-ui/src/workspace.rs
+#: crates/glint-ui/src/workspace.rs
 msgid "{n} item"
 msgstr "{n} Element"
 
@@ -1184,7 +1184,7 @@ msgstr "{n} Element"
 #: crates/glint-ui/src/dialogs/share.rs crates/glint-ui/src/dialogs/tags.rs
 #: crates/glint-ui/src/explorer/ops.rs crates/glint-ui/src/explorer/queue.rs
 #: crates/glint-ui/src/explorer/recycle.rs crates/glint-ui/src/notices.rs
-#: crates/glint-ui/src/suggestions/mod.rs crates/glint-ui/src/workspace.rs
+#: crates/glint-ui/src/workspace.rs
 msgid "{n} items"
 msgstr "{n} Elemente"
 
@@ -7755,7 +7755,6 @@ msgstr "rclone wird gelesen…"
 
 #: crates/glint-ui/src/components/settings/clouds.rs
 #: crates/glint-ui/src/dialogs/cloud_setup.rs
-#: crates/glint-ui/src/suggestions/mod.rs
 msgid "Connect a cloud"
 msgstr "Cloud verbinden"
 
@@ -7815,7 +7814,6 @@ msgstr ""
 #: crates/glint-ui/src/components/settings/clouds.rs
 #: crates/glint-ui/src/components/settings/transfer.rs
 #: crates/glint-ui/src/dialogs/rules.rs
-#: crates/glint-ui/src/suggestions/moments.rs
 msgid "Folder rules"
 msgstr "Ordnerregeln"
 
@@ -8167,7 +8165,6 @@ msgstr ""
 
 #: crates/glint-ui/src/components/settings/general.rs
 #: crates/glint-ui/src/components/settings/pages.rs
-#: crates/glint-ui/src/suggestions/mod.rs
 msgid "Start with Windows"
 msgstr "Mit Windows starten"
 
@@ -8301,7 +8298,6 @@ msgstr "Ordner löschen"
 
 #: crates/glint-ui/src/components/settings/general.rs
 #: crates/glint-ui/src/components/settings/pages.rs
-#: crates/glint-ui/src/suggestions/mod.rs
 msgid "Share folder history with zoxide"
 msgstr "Ordnerverlauf mit zoxide teilen"
 
@@ -8833,7 +8829,6 @@ msgid "Not available on this PC"
 msgstr "Auf diesem PC nicht verfügbar"
 
 #: crates/glint-ui/src/components/settings/overview.rs
-#: crates/glint-ui/src/suggestions/mod.rs
 msgid "Index all drives"
 msgstr "Alle Laufwerke indizieren"
 
@@ -8884,36 +8879,6 @@ msgstr "Dunkel, unabhängig von Windows"
 #: crates/glint-ui/src/components/settings/overview.rs
 msgid "Open {page}"
 msgstr "{page} öffnen"
-
-#: crates/glint-ui/src/components/settings/overview.rs
-msgid "Nothing to suggest: Glint is set up well here."
-msgstr "Nichts vorzuschlagen: Glint ist hier gut eingerichtet."
-
-#: crates/glint-ui/src/components/settings/overview.rs
-#: crates/glint-ui/src/suggestions/toast.rs
-msgid "Don't suggest this again"
-msgstr "Das nicht mehr vorschlagen"
-
-#: crates/glint-ui/src/components/settings/overview.rs
-msgid "Don't suggest “{what}” again"
-msgstr "„{what}“ nicht mehr vorschlagen"
-
-#: crates/glint-ui/src/components/settings/overview.rs
-#: crates/glint-ui/src/components/settings/pages.rs
-msgid "Suggest these as I work"
-msgstr "Diese bei der Arbeit vorschlagen"
-
-#: crates/glint-ui/src/components/settings/overview.rs
-msgid ""
-"A notification now and then, at the moment one would help: a setting that "
-"fits, a quicker way. Off, they only wait here."
-msgstr ""
-"Hin und wieder eine Benachrichtigung, wenn sie hilft: eine passende "
-"Einstellung, ein schnellerer Weg. Aus: Sie warten nur hier."
-
-#: crates/glint-ui/src/components/settings/overview.rs
-msgid "Suggestions for you"
-msgstr "Vorschläge für Sie"
 
 #: crates/glint-ui/src/components/settings/pages.rs
 msgid "Look"
@@ -9702,7 +9667,6 @@ msgid "Files in this folder are changing. Press to see what."
 msgstr "Dateien in diesem Ordner ändern sich. Klicken, um zu sehen, welche."
 
 #: crates/glint-ui/src/components/status_bar/mod.rs
-#: crates/glint-ui/src/suggestions/mod.rs
 msgid "{drive} is nearly full"
 msgstr "{drive} ist fast voll"
 
@@ -16861,423 +16825,6 @@ msgstr ""
 msgid "Reading {name}… {percent}%"
 msgstr "{name} wird gelesen… {percent} %"
 
-#: crates/glint-ui/src/suggestions/mod.rs
-msgid "Find any file on every drive, instantly"
-msgstr "Jede Datei auf jedem Laufwerk sofort finden"
-
-#: crates/glint-ui/src/suggestions/mod.rs
-msgid ""
-"Instant search reads each drive's file table once and keeps up with every "
-"change, so any name is found as you type. Windows asks for administrator "
-"approval."
-msgstr ""
-"Die Sofortsuche liest die Dateitabelle jedes Laufwerks einmal und bleibt bei "
-"jeder Änderung auf dem Laufenden, sodass jeder Name beim Eingeben gefunden "
-"wird. Windows fragt nach der Administratorgenehmigung."
-
-#: crates/glint-ui/src/suggestions/mod.rs
-msgid ""
-"{free} free of {total}. See what takes the space, and clear what you don't "
-"need."
-msgstr ""
-"{free} frei von {total}. Sehen Sie, was den Platz belegt, und räumen Sie "
-"auf, was Sie nicht brauchen."
-
-#: crates/glint-ui/src/suggestions/mod.rs
-msgid "See what takes space"
-msgstr "Sehen, was Platz belegt"
-
-#: crates/glint-ui/src/suggestions/mod.rs
-msgid "A tool has an update"
-msgstr "Ein Tool hat ein Update"
-
-#: crates/glint-ui/src/suggestions/mod.rs
-msgid "{n} tools have updates"
-msgstr "{n} Tools haben Updates"
-
-#: crates/glint-ui/src/suggestions/mod.rs
-msgid ""
-"Newer versions Glint is tested with are ready: each is checked before it "
-"replaces the old one."
-msgstr ""
-"Neuere Versionen, mit denen Glint getestet ist, stehen bereit: Jede wird "
-"geprüft, bevor sie die alte ersetzt."
-
-#: crates/glint-ui/src/suggestions/mod.rs
-msgid "Update it"
-msgstr "Aktualisieren"
-
-#: crates/glint-ui/src/suggestions/mod.rs
-msgid "Update them"
-msgstr "Alle aktualisieren"
-
-#: crates/glint-ui/src/suggestions/mod.rs
-msgid "Bring your XYplorer labels, tags and comments"
-msgstr "Übernehmen Sie Ihre Labels, Tags und Kommentare aus XYplorer"
-
-#: crates/glint-ui/src/suggestions/mod.rs
-msgid ""
-"{n} marked in XYplorer. One press brings them here, with Undo; XYplorer's "
-"own file is only read."
-msgstr ""
-"{n} in XYplorer markiert. Ein Klick übernimmt sie hierher, mit Rückgängig; "
-"die eigene Datei von XYplorer wird nur gelesen."
-
-#: crates/glint-ui/src/suggestions/mod.rs
-msgid "Bring them in"
-msgstr "Übernehmen"
-
-#: crates/glint-ui/src/suggestions/mod.rs
-msgid "Look first…"
-msgstr "Erst ansehen…"
-
-#: crates/glint-ui/src/suggestions/mod.rs
-msgid "Keep in step with XYplorer"
-msgstr "Mit XYplorer synchron bleiben"
-
-#: crates/glint-ui/src/suggestions/mod.rs
-msgid ""
-"What you label, tag or comment in XYplorer from now on can show in Glint by "
-"itself, each time Glint comes to the front."
-msgstr ""
-"Was Sie ab jetzt in XYplorer mit Label, Tag oder Kommentar versehen, kann in "
-"Glint von selbst erscheinen, jedes Mal, wenn Glint in den Vordergrund kommt."
-
-#: crates/glint-ui/src/suggestions/mod.rs
-msgid ""
-"XYplorer is on this PC. What you label, tag or comment there can show in "
-"Glint too, each time Glint comes to the front."
-msgstr ""
-"XYplorer ist auf diesem PC. Was Sie dort mit Label, Tag oder Kommentar "
-"versehen, kann auch in Glint erscheinen, jedes Mal, wenn Glint in den "
-"Vordergrund kommt."
-
-#: crates/glint-ui/src/suggestions/mod.rs
-msgid "Follow XYplorer"
-msgstr "XYplorer folgen"
-
-#: crates/glint-ui/src/suggestions/mod.rs
-#: crates/glint-ui/src/suggestions/moments.rs
-msgid "Keep Quick search's shortcut working"
-msgstr "Die Tastenkombination der Schnellsuche weiter funktionsfähig halten"
-
-#: crates/glint-ui/src/suggestions/mod.rs
-#: crates/glint-ui/src/suggestions/moments.rs
-msgid ""
-"The shortcut only works while Glint runs. Kept in the tray, it's there even "
-"after you close the window."
-msgstr ""
-"Die Tastenkombination funktioniert nur, solange Glint läuft. Im Infobereich "
-"gehalten, ist sie auch nach dem Schließen des Fensters da."
-
-#: crates/glint-ui/src/suggestions/mod.rs
-#: crates/glint-ui/src/suggestions/moments.rs
-msgid "Keep it in the tray"
-msgstr "Im Infobereich behalten"
-
-#: crates/glint-ui/src/suggestions/mod.rs
-msgid "Have Glint ready when you sign in"
-msgstr "Glint beim Anmelden bereithalten"
-
-#: crates/glint-ui/src/suggestions/mod.rs
-msgid ""
-"It starts in the tray, so the first window and Quick search open at once."
-msgstr ""
-"Es startet im Infobereich, sodass das erste Fenster und die Schnellsuche "
-"sofort öffnen."
-
-#: crates/glint-ui/src/suggestions/mod.rs
-msgid "Windows is in dark mode"
-msgstr "Windows ist im dunklen Modus"
-
-#: crates/glint-ui/src/suggestions/mod.rs
-msgid "Windows is in light mode"
-msgstr "Windows ist im hellen Modus"
-
-#: crates/glint-ui/src/suggestions/mod.rs
-#: crates/glint-ui/src/suggestions/moments.rs
-msgid "Follow Windows' theme, and Glint changes with it, at night too."
-msgstr ""
-"Folgen Sie dem Design von Windows, und Glint wechselt mit, auch nachts."
-
-#: crates/glint-ui/src/suggestions/mod.rs
-#: crates/glint-ui/src/suggestions/moments.rs
-msgid "Follow Windows"
-msgstr "Windows folgen"
-
-#: crates/glint-ui/src/suggestions/mod.rs
-msgid ""
-"rclone is installed: Google Drive, OneDrive, Dropbox and 60 more can show "
-"here as folders."
-msgstr ""
-"rclone ist installiert: Google Drive, OneDrive, Dropbox und 60 weitere "
-"können hier als Ordner erscheinen."
-
-#: crates/glint-ui/src/suggestions/mod.rs
-msgid ""
-"zoxide is installed: the folders you cd to in a terminal can rank in Ctrl+K "
-"and Quick search, and z can find the folders you open here."
-msgstr ""
-"zoxide ist installiert: Die Ordner, in die Sie in einem Terminal mit cd "
-"wechseln, können in Ctrl+K und der Schnellsuche weiter oben stehen, und z "
-"kann die Ordner finden, die Sie hier öffnen."
-
-#: crates/glint-ui/src/suggestions/mod.rs
-msgid "Share history"
-msgstr "Verlauf teilen"
-
-#: crates/glint-ui/src/suggestions/mod.rs
-msgid "Let {agent} find your files"
-msgstr "{agent} Ihre Dateien finden lassen"
-
-#: crates/glint-ui/src/suggestions/mod.rs
-msgid ""
-"{agent} is on this PC. Through Glint it can search every drive in "
-"milliseconds, size folders and tidy up, asking you before it changes "
-"anything."
-msgstr ""
-"{agent} ist auf diesem PC. Über Glint kann es jedes Laufwerk in "
-"Millisekunden durchsuchen, Ordner vermessen und aufräumen, und fragt Sie, "
-"bevor es etwas ändert."
-
-#: crates/glint-ui/src/suggestions/mod.rs
-msgid "Connect it"
-msgstr "Verbinden"
-
-#: crates/glint-ui/src/suggestions/mod.rs
-msgid "Glint follows XYplorer. Settings → Files has the switch."
-msgstr ""
-"Glint folgt XYplorer. Unter Einstellungen → Dateien finden Sie den Schalter."
-
-#: crates/glint-ui/src/suggestions/mod.rs
-msgid ""
-"Glint stays in the tray when its window closes. Settings → Quick search "
-"changes it."
-msgstr ""
-"Glint bleibt im Infobereich, wenn sein Fenster geschlossen wird. Unter "
-"Einstellungen → Schnellsuche ändern Sie das."
-
-#: crates/glint-ui/src/suggestions/mod.rs
-msgid ""
-"Glint starts with Windows, in the tray. Settings → Quick search changes it."
-msgstr ""
-"Glint startet mit Windows im Infobereich. Unter Einstellungen → Schnellsuche "
-"ändern Sie das."
-
-#: crates/glint-ui/src/suggestions/mod.rs
-msgid "Glint follows Windows' light and dark mode"
-msgstr "Glint folgt dem hellen und dunklen Modus von Windows"
-
-#: crates/glint-ui/src/suggestions/mod.rs
-msgid ""
-"Folder history is shared with zoxide. Settings → History has the switch."
-msgstr ""
-"Der Ordnerverlauf wird mit zoxide geteilt. Unter Einstellungen → Verlauf "
-"finden Sie den Schalter."
-
-#: crates/glint-ui/src/suggestions/mod.rs
-msgid ""
-"Copies and moves go through Glint's queue from now on. Settings → Files "
-"changes it."
-msgstr ""
-"Kopieren und Verschieben laufen ab jetzt über die Warteschlange von Glint. "
-"Unter Einstellungen → Dateien ändern Sie das."
-
-#: crates/glint-ui/src/suggestions/mod.rs
-msgid ""
-"Glint asks before moving anything to the Recycle Bin. Settings → Files "
-"changes it."
-msgstr ""
-"Glint fragt nach, bevor es etwas in den Papierkorb verschiebt. Unter "
-"Einstellungen → Dateien ändern Sie das."
-
-#: crates/glint-ui/src/suggestions/mod.rs
-msgid "1 photo or video"
-msgstr "1 Foto oder Video"
-
-#: crates/glint-ui/src/suggestions/mod.rs
-msgid "{n} photos and videos"
-msgstr "{n} Fotos und Videos"
-
-#: crates/glint-ui/src/suggestions/moments.rs
-msgid "Renaming them one by one?"
-msgstr "Eins nach dem anderen umbenennen?"
-
-#: crates/glint-ui/src/suggestions/moments.rs
-msgid ""
-"Select several and press F2: Batch rename numbers them, swaps words and "
-"shows every new name before anything changes."
-msgstr ""
-"Wählen Sie mehrere aus und drücken Sie F2: Die Stapelumbenennung nummeriert "
-"sie, tauscht Wörter aus und zeigt jeden neuen Namen, bevor etwas geändert "
-"wird."
-
-#: crates/glint-ui/src/suggestions/moments.rs
-msgid "Rename these {n}…"
-msgstr "Diese {n} umbenennen…"
-
-#: crates/glint-ui/src/suggestions/moments.rs
-msgid "Always move {kind} files to “{to}”?"
-msgstr "{kind}-Dateien immer nach „{to}“ verschieben?"
-
-#: crates/glint-ui/src/suggestions/moments.rs
-msgid ""
-"That is {n} times from “{from}”. A folder rule does it by itself, and shows "
-"what it would move before you turn it on."
-msgstr ""
-"Das waren {n} Mal aus „{from}“. Eine Ordnerregel erledigt das von selbst und "
-"zeigt, was sie verschieben würde, bevor Sie sie einschalten."
-
-#: crates/glint-ui/src/suggestions/moments.rs
-msgid "Make it a rule…"
-msgstr "Daraus eine Regel machen…"
-
-#: crates/glint-ui/src/suggestions/moments.rs
-msgid "Back and forth between two folders?"
-msgstr "Immer hin und her zwischen zwei Ordnern?"
-
-#: crates/glint-ui/src/suggestions/moments.rs
-msgid ""
-"Put “{a}” and “{b}” side by side: drag across, or press F6 to go from one to "
-"the other."
-msgstr ""
-"Legen Sie „{a}“ und „{b}“ nebeneinander: Ziehen Sie hinüber, oder wechseln "
-"Sie mit F6 von einem zum anderen."
-
-#: crates/glint-ui/src/suggestions/moments.rs
-msgid "Open two panes"
-msgstr "Zwei Bereiche öffnen"
-
-#: crates/glint-ui/src/suggestions/moments.rs
-msgid "Long copies can wait their turn"
-msgstr "Lange Kopiervorgänge können warten, bis sie dran sind"
-
-#: crates/glint-ui/src/suggestions/moments.rs
-msgid ""
-"Glint's own queue copies one after another, can pause and go on, and checks "
-"every copy against its original."
-msgstr ""
-"Die eigene Warteschlange von Glint kopiert nacheinander, kann anhalten und "
-"fortsetzen und prüft jede Kopie gegen ihr Original."
-
-#: crates/glint-ui/src/suggestions/moments.rs
-msgid "Use the copy queue"
-msgstr "Kopierwarteschlange verwenden"
-
-#: crates/glint-ui/src/suggestions/moments.rs
-msgid "Deleted by accident?"
-msgstr "Versehentlich gelöscht?"
-
-#: crates/glint-ui/src/suggestions/moments.rs
-msgid "Glint can ask before it moves anything to the Recycle Bin."
-msgstr "Glint kann nachfragen, bevor es etwas in den Papierkorb verschiebt."
-
-#: crates/glint-ui/src/suggestions/moments.rs
-msgid "Ask first"
-msgstr "Erst fragen"
-
-#: crates/glint-ui/src/suggestions/moments.rs
-msgid "Just having a look?"
-msgstr "Nur mal reinschauen?"
-
-#: crates/glint-ui/src/suggestions/moments.rs
-msgid ""
-"Space shows a file without opening its app, and the arrow keys walk through "
-"the others."
-msgstr ""
-"Space zeigt eine Datei, ohne ihre App zu öffnen, und mit den Pfeiltasten "
-"gehen Sie durch die anderen."
-
-#: crates/glint-ui/src/suggestions/moments.rs
-msgid "Show me"
-msgstr "Zeig es mir"
-
-#: crates/glint-ui/src/suggestions/moments.rs
-msgid "Make the labels yours"
-msgstr "Machen Sie die Labels zu Ihren eigenen"
-
-#: crates/glint-ui/src/suggestions/moments.rs
-msgid ""
-"Red can be Urgent and Green can be Done: rename them, recolor them, add your "
-"own. Alt+1 to Alt+9 follow their order."
-msgstr ""
-"Rot kann Dringend sein und Grün Erledigt: Benennen Sie sie um, färben Sie "
-"sie um, fügen Sie eigene hinzu. Alt+1 bis Alt+9 folgen ihrer Reihenfolge."
-
-#: crates/glint-ui/src/suggestions/moments.rs
-msgid "Name the labels"
-msgstr "Labels benennen"
-
-#: crates/glint-ui/src/suggestions/moments.rs
-msgid "Find it again by its tag"
-msgstr "Per Tag wiederfinden"
-
-#: crates/glint-ui/src/suggestions/moments.rs
-msgid ""
-"{query} in the search box finds everything tagged like this, on every drive "
-"with instant search. label: and comment: work the same way."
-msgstr ""
-"{query} im Suchfeld findet alles, was so getaggt ist, auf jedem Laufwerk mit "
-"Sofortsuche. label: und comment: funktionieren genauso."
-
-#: crates/glint-ui/src/suggestions/moments.rs
-msgid "Find them"
-msgstr "Finden"
-
-#: crates/glint-ui/src/suggestions/moments.rs
-msgid "Find it again by its comment"
-msgstr "Per Kommentar wiederfinden"
-
-#: crates/glint-ui/src/suggestions/moments.rs
-msgid ""
-"A word of the comment in the search box finds the file, and has:comment "
-"lists everything you wrote a note on."
-msgstr ""
-"Ein Wort des Kommentars im Suchfeld findet die Datei, und has:comment listet "
-"alles auf, wozu Sie eine Notiz geschrieben haben."
-
-#: crates/glint-ui/src/suggestions/moments.rs
-msgid "Show “{name}” in the Gallery?"
-msgstr "„{name}“ im Katalog anzeigen?"
-
-#: crates/glint-ui/src/suggestions/moments.rs
-msgid ""
-"{n} here. The Gallery shows your photos and videos as one grid, newest "
-"first, and this folder isn't in it yet."
-msgstr ""
-"{n} hier. Der Katalog zeigt Ihre Fotos und Videos als ein Raster, die "
-"neuesten zuerst, und dieser Ordner ist noch nicht darin."
-
-#: crates/glint-ui/src/suggestions/moments.rs
-msgid "Add to the Gallery"
-msgstr "Zum Katalog hinzufügen"
-
-#: crates/glint-ui/src/suggestions/moments.rs
-msgid "“{name}” isn't in your Gallery"
-msgstr "„{name}“ ist nicht in Ihrem Katalog"
-
-#: crates/glint-ui/src/suggestions/moments.rs
-msgid ""
-"{n} are in {folder}. Add the folder and they show here with the rest, newest "
-"first."
-msgstr ""
-"{n} sind in {folder}. Fügen Sie den Ordner hinzu, dann erscheinen sie hier "
-"mit dem Rest, die neuesten zuerst."
-
-#: crates/glint-ui/src/suggestions/moments.rs
-msgid "Windows went dark"
-msgstr "Windows ist dunkel geworden"
-
-#: crates/glint-ui/src/suggestions/moments.rs
-msgid "Windows went light"
-msgstr "Windows ist hell geworden"
-
-#: crates/glint-ui/src/suggestions/moments.rs
-msgid "“{name}” is in the Gallery. Settings → Files lists its folders."
-msgstr ""
-"„{name}“ ist im Katalog. Unter Einstellungen → Dateien sind seine Ordner "
-"aufgelistet."
-
 #: crates/glint-ui/src/updater.rs
 msgid "Glint {version} is ready"
 msgstr "Glint {version} ist bereit"
@@ -17513,6 +17060,368 @@ msgstr ""
 #: crates/glint-ui/src/workspace.rs
 msgid "Properties are for files on disk"
 msgstr "Eigenschaften gibt es für Dateien auf dem Datenträger"
+
+#~ msgid "Nothing to suggest: Glint is set up well here."
+#~ msgstr "Nichts vorzuschlagen: Glint ist hier gut eingerichtet."
+
+#~ msgid "Don't suggest this again"
+#~ msgstr "Das nicht mehr vorschlagen"
+
+#~ msgid "Don't suggest “{what}” again"
+#~ msgstr "„{what}“ nicht mehr vorschlagen"
+
+#~ msgid "Suggest these as I work"
+#~ msgstr "Diese bei der Arbeit vorschlagen"
+
+#~ msgid ""
+#~ "A notification now and then, at the moment one would help: a setting that "
+#~ "fits, a quicker way. Off, they only wait here."
+#~ msgstr ""
+#~ "Hin und wieder eine Benachrichtigung, wenn sie hilft: eine passende "
+#~ "Einstellung, ein schnellerer Weg. Aus: Sie warten nur hier."
+
+#~ msgid "Suggestions for you"
+#~ msgstr "Vorschläge für Sie"
+
+#~ msgid "Find any file on every drive, instantly"
+#~ msgstr "Jede Datei auf jedem Laufwerk sofort finden"
+
+#~ msgid ""
+#~ "Instant search reads each drive's file table once and keeps up with every "
+#~ "change, so any name is found as you type. Windows asks for administrator "
+#~ "approval."
+#~ msgstr ""
+#~ "Die Sofortsuche liest die Dateitabelle jedes Laufwerks einmal und bleibt "
+#~ "bei jeder Änderung auf dem Laufenden, sodass jeder Name beim Eingeben "
+#~ "gefunden wird. Windows fragt nach der Administratorgenehmigung."
+
+#~ msgid ""
+#~ "{free} free of {total}. See what takes the space, and clear what you "
+#~ "don't need."
+#~ msgstr ""
+#~ "{free} frei von {total}. Sehen Sie, was den Platz belegt, und räumen Sie "
+#~ "auf, was Sie nicht brauchen."
+
+#~ msgid "See what takes space"
+#~ msgstr "Sehen, was Platz belegt"
+
+#~ msgid "A tool has an update"
+#~ msgstr "Ein Tool hat ein Update"
+
+#~ msgid "{n} tools have updates"
+#~ msgstr "{n} Tools haben Updates"
+
+#~ msgid ""
+#~ "Newer versions Glint is tested with are ready: each is checked before it "
+#~ "replaces the old one."
+#~ msgstr ""
+#~ "Neuere Versionen, mit denen Glint getestet ist, stehen bereit: Jede wird "
+#~ "geprüft, bevor sie die alte ersetzt."
+
+#~ msgid "Update it"
+#~ msgstr "Aktualisieren"
+
+#~ msgid "Update them"
+#~ msgstr "Alle aktualisieren"
+
+#~ msgid "Bring your XYplorer labels, tags and comments"
+#~ msgstr "Übernehmen Sie Ihre Labels, Tags und Kommentare aus XYplorer"
+
+#~ msgid ""
+#~ "{n} marked in XYplorer. One press brings them here, with Undo; XYplorer's "
+#~ "own file is only read."
+#~ msgstr ""
+#~ "{n} in XYplorer markiert. Ein Klick übernimmt sie hierher, mit "
+#~ "Rückgängig; die eigene Datei von XYplorer wird nur gelesen."
+
+#~ msgid "Bring them in"
+#~ msgstr "Übernehmen"
+
+#~ msgid "Look first…"
+#~ msgstr "Erst ansehen…"
+
+#~ msgid "Keep in step with XYplorer"
+#~ msgstr "Mit XYplorer synchron bleiben"
+
+#~ msgid ""
+#~ "What you label, tag or comment in XYplorer from now on can show in Glint "
+#~ "by itself, each time Glint comes to the front."
+#~ msgstr ""
+#~ "Was Sie ab jetzt in XYplorer mit Label, Tag oder Kommentar versehen, kann "
+#~ "in Glint von selbst erscheinen, jedes Mal, wenn Glint in den Vordergrund "
+#~ "kommt."
+
+#~ msgid ""
+#~ "XYplorer is on this PC. What you label, tag or comment there can show in "
+#~ "Glint too, each time Glint comes to the front."
+#~ msgstr ""
+#~ "XYplorer ist auf diesem PC. Was Sie dort mit Label, Tag oder Kommentar "
+#~ "versehen, kann auch in Glint erscheinen, jedes Mal, wenn Glint in den "
+#~ "Vordergrund kommt."
+
+#~ msgid "Follow XYplorer"
+#~ msgstr "XYplorer folgen"
+
+#~ msgid "Keep Quick search's shortcut working"
+#~ msgstr "Die Tastenkombination der Schnellsuche weiter funktionsfähig halten"
+
+#~ msgid ""
+#~ "The shortcut only works while Glint runs. Kept in the tray, it's there "
+#~ "even after you close the window."
+#~ msgstr ""
+#~ "Die Tastenkombination funktioniert nur, solange Glint läuft. Im "
+#~ "Infobereich gehalten, ist sie auch nach dem Schließen des Fensters da."
+
+#~ msgid "Keep it in the tray"
+#~ msgstr "Im Infobereich behalten"
+
+#~ msgid "Have Glint ready when you sign in"
+#~ msgstr "Glint beim Anmelden bereithalten"
+
+#~ msgid ""
+#~ "It starts in the tray, so the first window and Quick search open at once."
+#~ msgstr ""
+#~ "Es startet im Infobereich, sodass das erste Fenster und die Schnellsuche "
+#~ "sofort öffnen."
+
+#~ msgid "Windows is in dark mode"
+#~ msgstr "Windows ist im dunklen Modus"
+
+#~ msgid "Windows is in light mode"
+#~ msgstr "Windows ist im hellen Modus"
+
+#~ msgid "Follow Windows' theme, and Glint changes with it, at night too."
+#~ msgstr ""
+#~ "Folgen Sie dem Design von Windows, und Glint wechselt mit, auch nachts."
+
+#~ msgid "Follow Windows"
+#~ msgstr "Windows folgen"
+
+#~ msgid ""
+#~ "rclone is installed: Google Drive, OneDrive, Dropbox and 60 more can show "
+#~ "here as folders."
+#~ msgstr ""
+#~ "rclone ist installiert: Google Drive, OneDrive, Dropbox und 60 weitere "
+#~ "können hier als Ordner erscheinen."
+
+#~ msgid ""
+#~ "zoxide is installed: the folders you cd to in a terminal can rank in "
+#~ "Ctrl+K and Quick search, and z can find the folders you open here."
+#~ msgstr ""
+#~ "zoxide ist installiert: Die Ordner, in die Sie in einem Terminal mit cd "
+#~ "wechseln, können in Ctrl+K und der Schnellsuche weiter oben stehen, und z "
+#~ "kann die Ordner finden, die Sie hier öffnen."
+
+#~ msgid "Share history"
+#~ msgstr "Verlauf teilen"
+
+#~ msgid "Let {agent} find your files"
+#~ msgstr "{agent} Ihre Dateien finden lassen"
+
+#~ msgid ""
+#~ "{agent} is on this PC. Through Glint it can search every drive in "
+#~ "milliseconds, size folders and tidy up, asking you before it changes "
+#~ "anything."
+#~ msgstr ""
+#~ "{agent} ist auf diesem PC. Über Glint kann es jedes Laufwerk in "
+#~ "Millisekunden durchsuchen, Ordner vermessen und aufräumen, und fragt Sie, "
+#~ "bevor es etwas ändert."
+
+#~ msgid "Connect it"
+#~ msgstr "Verbinden"
+
+#~ msgid "Glint follows XYplorer. Settings → Files has the switch."
+#~ msgstr ""
+#~ "Glint folgt XYplorer. Unter Einstellungen → Dateien finden Sie den "
+#~ "Schalter."
+
+#~ msgid ""
+#~ "Glint stays in the tray when its window closes. Settings → Quick search "
+#~ "changes it."
+#~ msgstr ""
+#~ "Glint bleibt im Infobereich, wenn sein Fenster geschlossen wird. Unter "
+#~ "Einstellungen → Schnellsuche ändern Sie das."
+
+#~ msgid ""
+#~ "Glint starts with Windows, in the tray. Settings → Quick search changes "
+#~ "it."
+#~ msgstr ""
+#~ "Glint startet mit Windows im Infobereich. Unter Einstellungen → "
+#~ "Schnellsuche ändern Sie das."
+
+#~ msgid "Glint follows Windows' light and dark mode"
+#~ msgstr "Glint folgt dem hellen und dunklen Modus von Windows"
+
+#~ msgid ""
+#~ "Folder history is shared with zoxide. Settings → History has the switch."
+#~ msgstr ""
+#~ "Der Ordnerverlauf wird mit zoxide geteilt. Unter Einstellungen → Verlauf "
+#~ "finden Sie den Schalter."
+
+#~ msgid ""
+#~ "Copies and moves go through Glint's queue from now on. Settings → Files "
+#~ "changes it."
+#~ msgstr ""
+#~ "Kopieren und Verschieben laufen ab jetzt über die Warteschlange von "
+#~ "Glint. Unter Einstellungen → Dateien ändern Sie das."
+
+#~ msgid ""
+#~ "Glint asks before moving anything to the Recycle Bin. Settings → Files "
+#~ "changes it."
+#~ msgstr ""
+#~ "Glint fragt nach, bevor es etwas in den Papierkorb verschiebt. Unter "
+#~ "Einstellungen → Dateien ändern Sie das."
+
+#~ msgid "1 photo or video"
+#~ msgstr "1 Foto oder Video"
+
+#~ msgid "{n} photos and videos"
+#~ msgstr "{n} Fotos und Videos"
+
+#~ msgid "Renaming them one by one?"
+#~ msgstr "Eins nach dem anderen umbenennen?"
+
+#~ msgid ""
+#~ "Select several and press F2: Batch rename numbers them, swaps words and "
+#~ "shows every new name before anything changes."
+#~ msgstr ""
+#~ "Wählen Sie mehrere aus und drücken Sie F2: Die Stapelumbenennung "
+#~ "nummeriert sie, tauscht Wörter aus und zeigt jeden neuen Namen, bevor "
+#~ "etwas geändert wird."
+
+#~ msgid "Rename these {n}…"
+#~ msgstr "Diese {n} umbenennen…"
+
+#~ msgid "Always move {kind} files to “{to}”?"
+#~ msgstr "{kind}-Dateien immer nach „{to}“ verschieben?"
+
+#~ msgid ""
+#~ "That is {n} times from “{from}”. A folder rule does it by itself, and "
+#~ "shows what it would move before you turn it on."
+#~ msgstr ""
+#~ "Das waren {n} Mal aus „{from}“. Eine Ordnerregel erledigt das von selbst "
+#~ "und zeigt, was sie verschieben würde, bevor Sie sie einschalten."
+
+#~ msgid "Make it a rule…"
+#~ msgstr "Daraus eine Regel machen…"
+
+#~ msgid "Back and forth between two folders?"
+#~ msgstr "Immer hin und her zwischen zwei Ordnern?"
+
+#~ msgid ""
+#~ "Put “{a}” and “{b}” side by side: drag across, or press F6 to go from one "
+#~ "to the other."
+#~ msgstr ""
+#~ "Legen Sie „{a}“ und „{b}“ nebeneinander: Ziehen Sie hinüber, oder "
+#~ "wechseln Sie mit F6 von einem zum anderen."
+
+#~ msgid "Open two panes"
+#~ msgstr "Zwei Bereiche öffnen"
+
+#~ msgid "Long copies can wait their turn"
+#~ msgstr "Lange Kopiervorgänge können warten, bis sie dran sind"
+
+#~ msgid ""
+#~ "Glint's own queue copies one after another, can pause and go on, and "
+#~ "checks every copy against its original."
+#~ msgstr ""
+#~ "Die eigene Warteschlange von Glint kopiert nacheinander, kann anhalten "
+#~ "und fortsetzen und prüft jede Kopie gegen ihr Original."
+
+#~ msgid "Use the copy queue"
+#~ msgstr "Kopierwarteschlange verwenden"
+
+#~ msgid "Deleted by accident?"
+#~ msgstr "Versehentlich gelöscht?"
+
+#~ msgid "Glint can ask before it moves anything to the Recycle Bin."
+#~ msgstr "Glint kann nachfragen, bevor es etwas in den Papierkorb verschiebt."
+
+#~ msgid "Ask first"
+#~ msgstr "Erst fragen"
+
+#~ msgid "Just having a look?"
+#~ msgstr "Nur mal reinschauen?"
+
+#~ msgid ""
+#~ "Space shows a file without opening its app, and the arrow keys walk "
+#~ "through the others."
+#~ msgstr ""
+#~ "Space zeigt eine Datei, ohne ihre App zu öffnen, und mit den Pfeiltasten "
+#~ "gehen Sie durch die anderen."
+
+#~ msgid "Show me"
+#~ msgstr "Zeig es mir"
+
+#~ msgid "Make the labels yours"
+#~ msgstr "Machen Sie die Labels zu Ihren eigenen"
+
+#~ msgid ""
+#~ "Red can be Urgent and Green can be Done: rename them, recolor them, add "
+#~ "your own. Alt+1 to Alt+9 follow their order."
+#~ msgstr ""
+#~ "Rot kann Dringend sein und Grün Erledigt: Benennen Sie sie um, färben Sie "
+#~ "sie um, fügen Sie eigene hinzu. Alt+1 bis Alt+9 folgen ihrer Reihenfolge."
+
+#~ msgid "Name the labels"
+#~ msgstr "Labels benennen"
+
+#~ msgid "Find it again by its tag"
+#~ msgstr "Per Tag wiederfinden"
+
+#~ msgid ""
+#~ "{query} in the search box finds everything tagged like this, on every "
+#~ "drive with instant search. label: and comment: work the same way."
+#~ msgstr ""
+#~ "{query} im Suchfeld findet alles, was so getaggt ist, auf jedem Laufwerk "
+#~ "mit Sofortsuche. label: und comment: funktionieren genauso."
+
+#~ msgid "Find them"
+#~ msgstr "Finden"
+
+#~ msgid "Find it again by its comment"
+#~ msgstr "Per Kommentar wiederfinden"
+
+#~ msgid ""
+#~ "A word of the comment in the search box finds the file, and has:comment "
+#~ "lists everything you wrote a note on."
+#~ msgstr ""
+#~ "Ein Wort des Kommentars im Suchfeld findet die Datei, und has:comment "
+#~ "listet alles auf, wozu Sie eine Notiz geschrieben haben."
+
+#~ msgid "Show “{name}” in the Gallery?"
+#~ msgstr "„{name}“ im Katalog anzeigen?"
+
+#~ msgid ""
+#~ "{n} here. The Gallery shows your photos and videos as one grid, newest "
+#~ "first, and this folder isn't in it yet."
+#~ msgstr ""
+#~ "{n} hier. Der Katalog zeigt Ihre Fotos und Videos als ein Raster, die "
+#~ "neuesten zuerst, und dieser Ordner ist noch nicht darin."
+
+#~ msgid "Add to the Gallery"
+#~ msgstr "Zum Katalog hinzufügen"
+
+#~ msgid "“{name}” isn't in your Gallery"
+#~ msgstr "„{name}“ ist nicht in Ihrem Katalog"
+
+#~ msgid ""
+#~ "{n} are in {folder}. Add the folder and they show here with the rest, "
+#~ "newest first."
+#~ msgstr ""
+#~ "{n} sind in {folder}. Fügen Sie den Ordner hinzu, dann erscheinen sie "
+#~ "hier mit dem Rest, die neuesten zuerst."
+
+#~ msgid "Windows went dark"
+#~ msgstr "Windows ist dunkel geworden"
+
+#~ msgid "Windows went light"
+#~ msgstr "Windows ist hell geworden"
+
+#~ msgid "“{name}” is in the Gallery. Settings → Files lists its folders."
+#~ msgstr ""
+#~ "„{name}“ ist im Katalog. Unter Einstellungen → Dateien sind seine Ordner "
+#~ "aufgelistet."
 
 #~ msgid "Find duplicate files in this folder"
 #~ msgstr "Doppelte Dateien in diesem Ordner finden"

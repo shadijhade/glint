@@ -44,7 +44,6 @@ mod selftest;
 pub mod stage;
 mod startup;
 pub mod state;
-pub mod suggestions;
 pub mod theme;
 /// Glint keeping itself up to date: latest.json, the signed installer, the Update button.
 pub mod updater;

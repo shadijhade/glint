@@ -2,16 +2,13 @@
 //!
 //! Four tiles, each with what matters most and the one thing to do about it: Instant search (on, with how many
 //! files it knows, or Index all drives), Tools (how many are ready, Update all), Clouds (how many are connected) and
-//! Theme (System, Light or Dark, chosen right there). A tile's name opens its page. Under them, the suggestions that
-//! apply to this PC and what this run's moments brought (`crate::suggestions`), each with its button and a cross
-//! that puts it away, and the switch that lets them come up as notifications while you work.
+//! Theme (System, Light or Dark, chosen right there). A tile's name opens its page.
 
 use super::SettingsView;
 use super::backend::IndexState;
 use super::pages::Page;
 use super::widgets;
 use crate::kit::prelude::*;
-use crate::suggestions::{self, Facts, Kind, Suggestion};
 use crate::{state, t, theme};
 use glint_model::format::format_count;
 use glint_model::store::Theme;
@@ -35,14 +32,12 @@ enum Tone {
 impl SettingsView {
     /// The Overview page's body.
     pub(super) fn overview(&mut self, t: &theme::Tokens, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
-        let facts = self.facts(cx);
         let tiles = vec![
             self.instant_tile(t, cx),
             self.tools_tile(cx),
             self.clouds_tile(cx),
             self.theme_tile(cx),
         ];
-        let suggestions = suggestions::current(&facts, cx);
         let _ = window;
         col()
             .id("settings-overview")
@@ -58,23 +53,7 @@ impl SettingsView {
                     .gap(space(3.))
                     .children(tiles.into_iter().map(|tile| self.tile(tile, t, cx))),
             )
-            .child(self.suggestions_card(suggestions, t, cx))
             .into_any_element()
-    }
-
-    /// The facts the suggestions are worked out from, as Settings knows them now.
-    fn facts(&self, cx: &App) -> Facts {
-        let tools = self.tools.read(cx);
-        Facts {
-            index: self.instant.read(cx).info().map(|info| info.state),
-            tool_updates: tools.loaded().then(|| tools.counts().updates),
-            drives: self.drives.clone(),
-            rclone: tools.tool("rclone").map(|tool| tool.origin.is_some()),
-            clouds: self.clouds.read(cx).remotes().map(<[_]>::len),
-            zoxide: self.zoxide_found.then_some(true),
-            agent: self.agent.clone(),
-            ..Facts::from_settings(cx)
-        }
     }
 
     fn instant_tile(&self, t: &theme::Tokens, cx: &mut Context<Self>) -> Tile {
@@ -264,165 +243,5 @@ impl SettingsView {
             )
             .children(tile.action.map(|action| row_start().pt(space(0.5)).child(action)))
             .into_any_element()
-    }
-
-    /// The suggestions card: each with its sign, words, button and cross, or a line that all is well; then the
-    /// switch that lets them come up while you work.
-    fn suggestions_card(&self, list: Vec<Suggestion>, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
-        let mut rows: Vec<AnyElement> = if list.is_empty() {
-            vec![
-                row_start()
-                    .id("settings-suggestions-none")
-                    .role(Role::Status)
-                    .aria_label(t!("Nothing to suggest: Glint is set up well here."))
-                    .test_support()
-                    .gap(space(2.5))
-                    .px(space(4.))
-                    .py(space(3.))
-                    .text_color(t.muted_foreground)
-                    .child(icon(IconName::CircleCheck).size_4().flex_none().text_color(t.success))
-                    .child(t!("Nothing to suggest: Glint is set up well here."))
-                    .into_any_element(),
-            ]
-        } else {
-            list.into_iter()
-                .map(|suggestion| {
-                    let id = suggestion.kind.id();
-                    let kind = suggestion.kind;
-                    let doing = suggestion.clone();
-                    row_start()
-                        .id(widgets::id(&["settings-suggestion", id]))
-                        .role(Role::Group)
-                        .aria_label(suggestion.title.clone())
-                        .aria_description(suggestion.body.clone())
-                        .test_support()
-                        .gap(space(3.))
-                        .px(space(4.))
-                        .py(space(3.))
-                        .child(
-                            div()
-                                .size(space(8.))
-                                .flex_none()
-                                .flex()
-                                .items_center()
-                                .justify_center()
-                                .rounded_full()
-                                .bg(t.primary.opacity(0.12))
-                                .child(icon(kind.icon()).size_4().text_color(t.primary)),
-                        )
-                        .child(
-                            col()
-                                .flex_1()
-                                .min_w_0()
-                                .child(div().font_weight(FontWeight::MEDIUM).child(suggestion.title.clone()))
-                                .child(
-                                    div()
-                                        .text_size(theme::size::XS)
-                                        .text_color(t.muted_foreground)
-                                        .child(suggestion.body.clone()),
-                                ),
-                        )
-                        .children(suggestion.also.clone().map(|label| {
-                            let looking = suggestion.clone();
-                            widgets::button(&format!("suggestion-{id}-also"), label, None).on_click(cx.listener(
-                                move |_, _, window, cx| {
-                                    window.close_dialog(cx);
-                                    suggestions::act_also(&looking, window, cx);
-                                },
-                            ))
-                        }))
-                        .child(
-                            widgets::primary_button(&format!("suggestion-{id}"), suggestion.button.clone(), None)
-                                .on_click(cx.listener(move |this, _, window, cx| this.act_on(&doing, window, cx))),
-                        )
-                        .child(
-                            Button::new(widgets::id(&["settings-suggestion-never", id]))
-                                .ghost()
-                                .xsmall()
-                                .icon(IconName::X)
-                                .tooltip(t!("Don't suggest this again"))
-                                .accessibility_label(t!(
-                                    "Don't suggest “{what}” again",
-                                    what = suggestion.title.clone()
-                                ))
-                                .on_click(cx.listener(move |_, _, _, cx| {
-                                    suggestions::dismiss(cx, kind);
-                                    cx.notify();
-                                })),
-                        )
-                        .into_any_element()
-                })
-                .collect()
-        };
-        rows.push(
-            widgets::switch_row(
-                "tips",
-                t!("Suggest these as I work"),
-                Some(t!(
-                    "A notification now and then, at the moment one would help: a setting that fits, a quicker way. Off, they only wait here."
-                )),
-                state::settings(cx).tips,
-                false,
-                |on, _, cx| state::update(cx, |s| s.tips = on),
-                t,
-            )
-            .into_any_element(),
-        );
-        widgets::section("suggestions", t!("Suggestions for you"), None, rows, t)
-    }
-
-    /// A suggestion's button, from inside Settings: the ones about Settings' own pages stay in Settings.
-    fn act_on(&mut self, suggestion: &Suggestion, window: &mut Window, cx: &mut Context<Self>) {
-        match suggestion.kind {
-            Kind::ToolUpdates => self.tools.update(cx, |tools, cx| tools.update_all(window, cx)),
-            Kind::ConnectCloud => {
-                window.close_dialog(cx);
-                cx.emit(super::SettingsEvent::ConnectCloud);
-            }
-            Kind::IndexAllDrives => self.instant.update(cx, |instant, cx| instant.turn_on(window, cx)),
-            // Settings' own pages: shown here, not opened again.
-            Kind::ConnectAgent => {
-                self.show_page(Page::Agents, window, cx);
-                suggestions::settle(cx, suggestion.kind);
-            }
-            Kind::NameLabels => {
-                self.show_page(Page::Files, window, cx);
-                suggestions::settle(cx, suggestion.kind);
-            }
-            // What happens in the window behind: Settings gets out of its way first.
-            Kind::FullDrive
-            | Kind::BatchRename
-            | Kind::QuickLook
-            | Kind::TwoPanes
-            | Kind::FindMarks
-            | Kind::FolderRule
-            | Kind::GalleryFolder => {
-                window.close_dialog(cx);
-                suggestions::act(suggestion, window, cx);
-            }
-            _ => suggestions::act(suggestion, window, cx),
-        }
-        cx.notify();
-    }
-
-    /// Asks the PC once for what the suggestions need and only it can say: the fixed drives' room, XYplorer's
-    /// `tag.dat` (kept for `Facts::from_settings`), an AI agent that doesn't know Glint (nothing without core, as in
-    /// tests).
-    pub(super) fn load_drives(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if !cx.has_global::<crate::core_bridge::Core>() {
-            return;
-        }
-        let looking = suggestions::look(cx);
-        cx.spawn_in(window, async move |this, cx| {
-            let looked = looking.await;
-            this.update(cx, |this, cx| {
-                suggestions::know_xyplorer(cx, looked.xyplorer);
-                this.drives = looked.drives;
-                this.agent = looked.agent;
-                cx.notify();
-            })
-            .ok();
-        })
-        .detach();
     }
 }
