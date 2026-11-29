@@ -1,0 +1,249 @@
+name: CI
+
+# Runs on every push to master and on every pull request.
+#
+#   fmt      cargo fmt --check
+#   check    clippy with warnings denied, and the tests of glint-model, glint-core and shadui-index
+#   imports  a release build, then the check that it imports only what Windows 10 1809 has
+#   deny     cargo-deny (advisories, licenses, sources) and the third-party notices
+#   msrv     cargo check with the Rust version in Cargo.toml's rust-version
+#
+# glint-ui's tests open GPUI windows and have only been run on a developer PC. The ui-tests job runs them when the
+# workflow is started by hand with ui_tests set, so they can be tried on a hosted runner without failing pushes.
+#
+# msrv is skipped while Cargo.toml has no rust-version. To try a version before writing it there, start the
+# workflow by hand with the msrv input.
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      msrv:
+        description: "Rust version to try for rust-version (for example 1.95)"
+        type: string
+        required: false
+      ui_tests:
+        description: "Also run glint-ui's tests"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  fmt:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+        with:
+          toolchain: stable
+          components: rustfmt
+
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+
+  check:
+    name: clippy and tests
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
+
+      # rg.exe and fd.exe are not in git. glint-core's tests run them.
+      - name: Download rg and fd
+        run: node scripts/fetch-tools.mjs
+
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+        with:
+          toolchain: stable
+          components: clippy
+
+      - name: Rust cache
+        uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+        with:
+          workspaces: ". -> target/ui"
+
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
+      - name: Tests (glint-model, glint-core, shadui-index)
+        run: cargo test -p glint-model -p glint-core -p shadui-index --locked --no-fail-fast
+
+  ui-tests:
+    name: glint-ui tests (manual)
+    if: github.event_name == 'workflow_dispatch' && inputs.ui_tests
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
+
+      - name: Download rg and fd
+        run: node scripts/fetch-tools.mjs
+
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+        with:
+          toolchain: stable
+
+      - name: Rust cache
+        uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+        with:
+          workspaces: ". -> target/ui"
+
+      - name: Tests (glint-ui)
+        run: cargo test -p glint-ui --locked --no-fail-fast
+
+  imports:
+    name: Windows 10 imports
+    runs-on: windows-latest
+    timeout-minutes: 120
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
+
+      # The import check covers rg.exe and fd.exe too.
+      - name: Download rg and fd
+        run: node scripts/fetch-tools.mjs
+
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+        with:
+          toolchain: stable
+
+      - name: Rust cache
+        uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+        with:
+          workspaces: ". -> target/ui"
+
+      - name: Build Glint.exe and the instant search service
+        run: cargo build --release --locked -p glint -p shadui-index
+
+      - name: Check imports against Windows 10 1809
+        run: node scripts/check-imports.mjs
+
+  deny:
+    name: dependencies and licenses
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
+
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+        with:
+          toolchain: stable
+
+      # The same tools, versions and SHA-256 digests as release.yml. Update both together.
+      - name: Install cargo-deny and cargo-about
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $tools = "$env:RUNNER_TEMP\crate-tools"
+          New-Item -ItemType Directory -Path $tools -Force | Out-Null
+          $pinned = @(
+            @{ Repo = "EmbarkStudios/cargo-deny"; Tag = "0.20.2"; Sha256 = "975a22143262fd27476d19ee00c7af67978426e40e1dee94eed6bbade1cf87dc" },
+            @{ Repo = "EmbarkStudios/cargo-about"; Tag = "0.9.3"; Sha256 = "9e2942533ef1c592c4a70bdb384cae1550a3f5fc9ae40379b6662e3d2f16fe02" }
+          )
+          foreach ($tool in $pinned) {
+            $name = "$(Split-Path $tool.Repo -Leaf)-$($tool.Tag)-x86_64-pc-windows-msvc"
+            gh release download $tool.Tag --repo $tool.Repo --pattern "$name.tar.gz" --dir $tools
+            $got = (Get-FileHash "$tools\$name.tar.gz" -Algorithm SHA256).Hash.ToLower()
+            if ($got -ne $tool.Sha256) { throw "$name.tar.gz has SHA-256 $got, expected $($tool.Sha256)" }
+            # Windows' own tar: Git's tar reads C:\ as a remote host name.
+            & "$env:SystemRoot\System32\tar.exe" -xzf "$tools\$name.tar.gz" -C $tools
+            if (-not (Test-Path "$tools\$name\$(Split-Path $tool.Repo -Leaf).exe")) { throw "$name.tar.gz does not contain the program" }
+            Add-Content $env:GITHUB_PATH "$tools\$name"
+          }
+
+      - name: Check dependencies and license notices
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          cargo deny check
+          node scripts/licenses.mjs --check
+
+  msrv-version:
+    name: read rust-version
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.find.outputs.version }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # The msrv input when the workflow was started by hand with one, otherwise Cargo.toml's rust-version.
+      - name: Find the version to check
+        id: find
+        env:
+          TRY: ${{ inputs.msrv }}
+        run: |
+          version="$TRY"
+          if [ -z "$version" ]; then
+            version=$(sed -n 's/^rust-version *= *"\([^"]*\)".*/\1/p' Cargo.toml | head -n 1)
+          fi
+          if [ -n "$version" ] && ! printf '%s' "$version" | grep -Eq '^[0-9]+\.[0-9]+(\.[0-9]+)?$'; then
+            echo "::error::'$version' is not a Rust version"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  msrv:
+    name: rust-version ${{ needs.msrv-version.outputs.version }}
+    needs: msrv-version
+    if: needs.msrv-version.outputs.version != ''
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install Rust ${{ needs.msrv-version.outputs.version }}
+        uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+        with:
+          toolchain: ${{ needs.msrv-version.outputs.version }}
+
+      - name: Rust cache
+        uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+        with:
+          workspaces: ". -> target/ui"
+
+      - name: cargo check
+        run: cargo check --workspace --locked
