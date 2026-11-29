@@ -506,7 +506,7 @@ fn every_section_of_settings_has_every_control_named(cx: &mut TestAppContext) {
 
 // ---- The dialogs people open most ------------------------------------------------------------------------------
 
-use crate::dialogs::{self, batch_rename, cleanup, compare_files, history, metadata};
+use crate::dialogs::{batch_rename, cleanup, compare_files, history};
 use crate::kit::prelude::{Context, IntoElement, Render, Styled as _, Window, div};
 use std::sync::Arc;
 
@@ -749,63 +749,6 @@ fn comparing_two_files_has_every_control_named(cx: &mut TestAppContext) {
             );
         }
         sweep(&mut visual, &format!("Compare files{}", language(rtl)), 3);
-        testing::set_rtl(false);
-    }
-}
-
-#[gpui_kit::test]
-fn remove_personal_info_has_every_control_named(cx: &mut TestAppContext) {
-    use glint_core::actions::{Output, Progress, Report};
-    use glint_core::metadata::{MetaTask, Tag};
-    struct Photo;
-    impl metadata::Backend for Photo {
-        fn read(&self, _: String) -> dialogs::action_run::Fut<Vec<Tag>> {
-            Box::pin(async {
-                Ok(vec![
-                    Tag {
-                        group: "GPS".into(),
-                        name: "GPSLatitude".into(),
-                        value: "51.50722".into(),
-                        kind: "place",
-                    },
-                    Tag {
-                        group: "EXIF".into(),
-                        name: "Model".into(),
-                        value: "Pixel 8".into(),
-                        kind: "device",
-                    },
-                ])
-            })
-        }
-        fn run(
-            &self,
-            _: Vec<String>,
-            _: MetaTask,
-            _: Output,
-            _: glint_core::host::ipc::Channel<Progress>,
-        ) -> dialogs::action_run::Fut<Report> {
-            Box::pin(async { Err("nothing runs in a test".to_string()) })
-        }
-        fn cancel(&self) {}
-        fn tools(&self) -> Option<Arc<dyn crate::components::settings::Backend>> {
-            None
-        }
-    }
-    let _guard = testing::lock();
-    for rtl in [false, true] {
-        let mut visual = dialog_window(cx, rtl);
-        visual.update(|window, cx| {
-            metadata::open_with(
-                window,
-                cx,
-                Arc::new(Photo),
-                vec!["C:\\Photos\\a.jpg".to_string()],
-                metadata::Mode::Scrub,
-            );
-        });
-        settle(&mut visual);
-        settle(&mut visual);
-        sweep(&mut visual, &format!("Remove personal info{}", language(rtl)), 3);
         testing::set_rtl(false);
     }
 }

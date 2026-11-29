@@ -11,9 +11,6 @@
 //! **Git's Changes view** is offered while the Git model says the file has a change ([`git::has_changes_view`]);
 //! the frame follows the model, so the button comes and goes as the file's mark does.
 //!
-//! **The Query view.** A database's Rows button asks for it (`SqliteEvent::ShowQuery`): the frame keeps the SQL as the
-//! draft the Query view starts with and switches to it.
-//!
 //! **Compare** works on the pair the explorer would compare (Ctrl+M: [`crate::components::command_bar::Facts`]'s
 //! `pair`): two files selected, or one against the other pane's. It is read when the selection moves.
 
@@ -36,19 +33,15 @@ use super::shell::{PANE, QUICK_LOOK, ShellHost};
 use super::signature::SignatureChip;
 use super::small::SmallPreview;
 use super::sources::{Media, Sources, sources};
-use super::sqlite::{SqliteEvent, SqlitePreview};
 use crate::components::command_bar::{Facts, Pair};
 use crate::components::git::{self, ChangesView};
 use crate::components::menus::Node;
-use crate::dialogs::action_run::{Tooling, tools_model};
-use crate::dialogs::data_tools::{ProfileView, QueryView, core_backend};
 use crate::dialogs::password::{Unlocks, unlocks};
 use crate::dialogs::{compare_files, xray};
 use crate::explorer::{self, ExplorerEvent};
 use crate::kit::prelude::*;
 use crate::{state, t, theme};
 use glint_model::entries::{FileEntry, is_archived, is_closed, is_recycled, is_remote};
-use glint_model::paths::same_path;
 use gpui_kit::{ScrollHandle, Subscription, Task, canvas};
 
 thread_local! {
@@ -137,8 +130,6 @@ pub struct EntryView {
     changed: bool,
     /// The two files Compare would open, when there are two.
     pair: Option<Pair>,
-    /// The SQL a database's Rows button asked the Query view to start with: the file's path and the SQL.
-    draft: Option<(String, String)>,
     scroll: ScrollHandle,
     /// The Marks block above the details (none for an item in an archive, the Recycle Bin or on a remote).
     marks: Option<Entity<MarksBlock>>,
@@ -209,7 +200,6 @@ impl EntryView {
             maximized: false,
             changed,
             pair,
-            draft: None,
             scroll: ScrollHandle::new(),
             marks,
             more: None,
@@ -271,11 +261,6 @@ impl EntryView {
     /// The two files the Compare button opens, if it shows.
     pub fn compare_pair(&self) -> Option<&Pair> {
         self.pair.as_ref()
-    }
-
-    /// The SQL the Query view starts with, once a database's Rows button asked for it.
-    pub fn draft(&self) -> Option<&str> {
-        self.draft.as_ref().map(|(_, sql)| sql.as_str())
     }
 
     /// Whether the preview is all there: what the previewer reads is in (a picture decoded, a text read) and so
@@ -348,7 +333,6 @@ impl EntryView {
         page_of!(
             HexPreview,
             DataPreview,
-            SqlitePreview,
             SheetPreview,
             NotebookView,
             ProgramPreview,
@@ -420,21 +404,6 @@ impl EntryView {
             }
             Body::Data => cx.new(|cx| DataPreview::new(path, window, cx)).into(),
             Body::Hex => cx.new(|cx| HexPreview::new(path, window, cx)).into(),
-            Body::Sqlite => {
-                // The Rows button asks the frame for its Query view.
-                let view = cx.new(|cx| {
-                    let mut preview = SqlitePreview::new(path, window, cx);
-                    preview.set_query_in_frame(true);
-                    preview
-                });
-                self._body_events =
-                    Some(
-                        cx.subscribe_in(&view, window, |this, _, event: &SqliteEvent, _, cx| match event {
-                            SqliteEvent::ShowQuery { path, sql } => this.show_query(path.clone(), sql.clone(), cx),
-                        }),
-                    );
-                view.into()
-            }
             Body::Sheet => cx.new(|cx| SheetPreview::new(path, window, cx)).into(),
             Body::Notebook => cx.new(|cx| NotebookView::new(path, window, cx)).into(),
             Body::Program => {
@@ -468,22 +437,6 @@ impl EntryView {
                 view.into()
             }
             Body::Changes => cx.new(|cx| ChangesView::new(entry.clone(), cx)).into(),
-            Body::Query => {
-                let draft = self
-                    .draft
-                    .as_ref()
-                    .filter(|(draft_path, _)| same_path(draft_path, &path))
-                    .map(|(_, sql)| sql.clone());
-                let backend = core_backend(cx);
-                let tooling = Tooling::new(tools_model(window, cx));
-                cx.new(|cx| QueryView::new(vec![path], draft, backend, tooling, window, cx))
-                    .into()
-            }
-            Body::Profile => {
-                let backend = core_backend(cx);
-                let tooling = Tooling::new(tools_model(window, cx));
-                cx.new(|cx| ProfileView::new(path, backend, tooling, window, cx)).into()
-            }
             Body::Shell(fallback) => {
                 let under: AnyView = match fallback {
                     Fallback::Icon => plain(Plain::Icon, cx),
@@ -495,15 +448,6 @@ impl EntryView {
         };
         self.body = Some(body);
         cx.notify();
-    }
-
-    /// A database's Rows button: the Query view with `sql` written.
-    fn show_query(&mut self, path: String, sql: String, cx: &mut Context<Self>) {
-        self.draft = Some((path, sql));
-        self.chosen.update(cx, |chosen, cx| {
-            chosen.view = View::Query;
-            cx.notify();
-        });
     }
 
     fn open(&mut self, cx: &mut App) {

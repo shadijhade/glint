@@ -4,7 +4,6 @@
 //! is drawn ([`Body`]).
 
 use super::player::Kind as PlayerKind;
-use crate::dialogs::data_tools::DUCK_READS;
 use crate::t;
 use glint_model::entries::{FileEntry, is_archive_file, is_archived, is_closed, is_locked, is_online_only};
 use glint_model::file_types::{PreviewKind, data_format, is_known_type, is_markdown, kind_of};
@@ -13,13 +12,11 @@ use gpui_kit::SharedString;
 
 /// Word documents laid out without Office, up to a size (`DOCX_EXTS`, `DOCX_MAX`).
 const DOCX_EXTS: [&str; 4] = ["docx", "docm", "dotx", "dotm"];
-/// Databases (`SQLITE_EXTS`).
-const SQLITE: [&str; 6] = ["sqlite", "sqlite3", "db", "db3", "s3db", "sl3"];
 /// Plain tables.
 const TABULAR: [&str; 4] = ["csv", "tsv", "jsonl", "ndjson"];
-/// Workbooks and Parquet (`SHEET_EXTS`).
-const SHEETS: [&str; 11] = [
-    "xlsx", "xlsm", "xltx", "xltm", "xlam", "xlsb", "xls", "xla", "xlt", "ods", "parquet",
+/// Workbooks (`SHEET_EXTS`).
+const SHEETS: [&str; 10] = [
+    "xlsx", "xlsm", "xltx", "xltm", "xlam", "xlsb", "xls", "xla", "xlt", "ods",
 ];
 /// Programs and libraries (`PE_EXTS`).
 const PE: [&str; 11] = [
@@ -29,8 +26,7 @@ const PE: [&str; 11] = [
 const DOCX_MAX: u64 = 40 * 1024 * 1024;
 const DATA_MAX: u64 = 64 * 1024 * 1024;
 
-/// A file's other views (`View`): as it is, as written, what Git changed in it, SQL over it, each column of it
-/// described, or its bytes.
+/// A file's other views (`View`): as it is, as written, what Git changed in it, or its bytes.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum View {
     /// The file as it reads (Rendered, Tree) or as it is.
@@ -40,10 +36,6 @@ pub enum View {
     Source,
     /// What changed since the last commit (Git).
     Changes,
-    /// SQL over a table or a database, reading only.
-    Query,
-    /// Each column of a data file described from all its rows (DuckDB).
-    Profile,
     /// Its bytes, in hexadecimal.
     Hex,
 }
@@ -87,9 +79,7 @@ pub enum Body {
     Markdown,
     /// JSON, YAML and TOML as a tree, CSV and TSV as a table (`preview::data`).
     Data,
-    /// A SQLite database: its tables and SQL (`preview::sqlite`).
-    Sqlite,
-    /// A workbook or Parquet file as a table (`preview::sheet`).
+    /// A workbook as a table (`preview::sheet`).
     Sheet,
     /// A Jupyter notebook as it reads (`preview::notebook`).
     Notebook,
@@ -99,10 +89,6 @@ pub enum Body {
     Small(SmallKind),
     /// What Git changed in the file since the last commit (`git::changes`).
     Changes,
-    /// SQL over the file (`dialogs::data_tools::QueryView`).
-    Query,
-    /// Each column of the file described (`dialogs::data_tools::ProfileView`).
-    Profile,
     /// The bytes (`preview::hex`).
     Hex,
     /// Video or sound played with Media Foundation (`preview::player`; a copy first for one in an archive).
@@ -152,29 +138,18 @@ fn small_of(entry: &FileEntry) -> Option<SmallKind> {
     }
 }
 
-/// A workbook or Parquet file, read from disk (`sheet`).
+/// A workbook, read from disk (`sheet`).
 fn is_sheet(entry: &FileEntry) -> bool {
     readable(entry) && !is_archived(entry) && one_of(entry, &SHEETS)
 }
 
-/// A workbook, which Windows' previewer shows too (Excel's, with Office installed), but not Parquet (`workbook`).
+/// A workbook, which Windows' previewer shows too (Excel's, with Office installed) (`workbook`).
 fn is_workbook(entry: &FileEntry) -> bool {
-    is_sheet(entry) && entry.ext() != "parquet"
-}
-
-/// Tables and databases take SQL, from disk (`queryable`).
-pub fn is_queryable(entry: &FileEntry) -> bool {
-    readable(entry) && !is_archived(entry) && (is_sheet(entry) || one_of(entry, &TABULAR) || one_of(entry, &SQLITE))
-}
-
-/// Data files DuckDB describes column by column (`DUCK_READS`, except plain text).
-pub fn is_profilable(entry: &FileEntry) -> bool {
-    readable(entry) && !is_archived(entry) && entry.ext() != "txt" && DUCK_READS.contains(&entry.ext())
+    is_sheet(entry)
 }
 
 /// The views the header offers (more than one shows the "Show" group): the file as it reads, as written, what
-/// Git changed in it (`changed`: Git has a change for it, see `git::has_changes_view`), SQL over it, each column
-/// of it, its bytes (`views`).
+/// Git changed in it (`changed`: Git has a change for it, see `git::has_changes_view`), its bytes (`views`).
 pub fn views(entry: &FileEntry, changed: bool) -> Vec<ViewChoice> {
     let mut views = Vec::new();
     let notebook = is_notebook(entry);
@@ -232,16 +207,6 @@ pub fn views(entry: &FileEntry, changed: bool) -> Vec<ViewChoice> {
             t!("What changed since the last commit (Git)"),
         ));
     }
-    if is_queryable(entry) {
-        views.push(choice(View::Query, t!("Query"), t!("SQL over it, reading only")));
-    }
-    if is_profilable(entry) {
-        views.push(choice(
-            View::Profile,
-            t!("Profile"),
-            t!("Each column described from all its rows (DuckDB)"),
-        ));
-    }
     if readable(entry) {
         views.push(choice(View::Hex, t!("Hex"), t!("Its bytes, in hexadecimal")));
     }
@@ -268,8 +233,6 @@ pub fn choose(entry: &FileEntry, view: View) -> Body {
     // The views that are the same tool whatever the file is; `effective_view` only passes the ones it has.
     match view {
         View::Changes if !entry.dir && !archived => return Body::Changes,
-        View::Query if is_queryable(entry) => return Body::Query,
-        View::Profile if is_profilable(entry) => return Body::Profile,
         _ => {}
     }
     if entry.dir {
@@ -294,15 +257,12 @@ pub fn choose(entry: &FileEntry, view: View) -> Body {
     // In an archive, pictures, video, sound and PDFs are shown from a temp copy; text is read straight out of it.
     match kind_of(entry).preview {
         Some(PreviewKind::Image) => return Body::Picture,
-        // The player, with Trim, the waveform and the transcript (VideoPreview, AudioPreview).
+        // The player, with the waveform (VideoPreview, AudioPreview).
         Some(PreviewKind::Video) => return Body::Player(PlayerKind::Video),
         Some(PreviewKind::Audio) => return Body::Player(PlayerKind::Audio),
         // PDF pages drawn natively (PdfPreview).
         Some(PreviewKind::Pdf) => return Body::Pdf,
         _ => {}
-    }
-    if !archived && one_of(entry, &SQLITE) {
-        return Body::Sqlite;
     }
     if !archived && one_of(entry, &TABULAR) && data_format(entry).is_none() {
         return if source { Body::Text } else { Body::Data };
@@ -374,9 +334,7 @@ mod tests {
         assert_eq!(body("pack.zip"), Body::Archive);
         assert_eq!(body("tool.exe"), Body::Program);
         assert_eq!(body("lib.dll"), Body::Program);
-        assert_eq!(body("app.db"), Body::Sqlite);
         assert_eq!(body("book.xlsx"), Body::Sheet);
-        assert_eq!(body("rows.parquet"), Body::Sheet);
         assert_eq!(body("lab.ipynb"), Body::Notebook);
         assert_eq!(body("card.vcf"), Body::Small(SmallKind::Contact));
         assert_eq!(body("invite.ics"), Body::Small(SmallKind::Calendar));
@@ -478,9 +436,9 @@ mod tests {
         let mut big = file("C:\\x", "huge.json", 10, 1);
         big.size = 65 * 1024 * 1024;
         assert_eq!(choose(&big, View::File), Body::Text);
-        // No tree, but DuckDB reads a JSON file of any size: File, Profile and Hex.
+        // No tree: File and Hex.
         let order: Vec<_> = views(&big, false).into_iter().map(|v| v.view).collect();
-        assert_eq!(order, [View::File, View::Profile, View::Hex]);
+        assert_eq!(order, [View::File, View::Hex]);
     }
 
     fn labels(entry: &FileEntry, changed: bool) -> Vec<(View, String)> {
@@ -495,30 +453,14 @@ mod tests {
     }
 
     #[test]
-    fn a_workbook_has_a_table_and_windows_previewer_and_parquet_only_the_table() {
+    fn a_workbook_has_a_table_and_windows_previewer() {
         let book = file("C:\\x", "a.xlsx", 10, 1);
         assert_eq!(
             labels(&book, false),
-            pairs(&[
-                (View::File, "Table"),
-                (View::Source, "Previewer"),
-                (View::Query, "Query"),
-                (View::Hex, "Hex")
-            ])
+            pairs(&[(View::File, "Table"), (View::Source, "Previewer"), (View::Hex, "Hex")])
         );
         assert_eq!(choose(&book, View::File), Body::Sheet);
         assert_eq!(choose(&book, View::Source), Body::Shell(Fallback::Icon));
-        let parquet = file("C:\\x", "a.parquet", 10, 1);
-        assert_eq!(
-            labels(&parquet, false),
-            pairs(&[
-                (View::File, "Table"),
-                (View::Query, "Query"),
-                (View::Profile, "Profile"),
-                (View::Hex, "Hex")
-            ])
-        );
-        assert_eq!(choose(&parquet, View::Source), Body::Sheet);
     }
 
     #[test]
@@ -561,33 +503,6 @@ mod tests {
     }
 
     #[test]
-    fn tables_and_databases_take_sql_and_data_files_a_profile() {
-        let has = |name: &str, view: View| views(&file("C:\\x", name, 10, 1), false).iter().any(|v| v.view == view);
-        for name in ["a.csv", "a.tsv", "a.jsonl", "a.xlsx", "a.parquet", "a.sqlite", "a.db"] {
-            assert!(has(name, View::Query), "{name} takes SQL");
-        }
-        for name in ["a.json", "a.txt", "a.md", "a.exe"] {
-            assert!(!has(name, View::Query), "{name} takes no SQL");
-        }
-        for name in ["a.csv", "a.tsv", "a.json", "a.jsonl", "a.parquet", "a.psv", "a.tab"] {
-            assert!(has(name, View::Profile), "{name} is profiled");
-        }
-        for name in ["a.txt", "a.xlsx", "a.sqlite", "a.md"] {
-            assert!(!has(name, View::Profile), "{name} is not profiled");
-        }
-        let csv = file("C:\\x", "a.csv", 10, 1);
-        assert_eq!(choose(&csv, View::Query), Body::Query);
-        assert_eq!(choose(&csv, View::Profile), Body::Profile);
-        let db = file("C:\\x", "a.sqlite", 10, 1);
-        assert_eq!(choose(&db, View::Query), Body::Query);
-        // A view the file has not got is not drawn even when asked for.
-        assert_eq!(choose(&db, View::Profile), Body::Sqlite);
-        // Nothing inside an archive is read from disk.
-        let inside = marked("a.csv", attr::IN_ARCHIVE);
-        assert!(!views(&inside, false).iter().any(|v| v.view == View::Query));
-    }
-
-    #[test]
     fn a_changed_file_offers_what_changed_and_a_folder_or_archived_file_never_does() {
         let txt = file("C:\\x", "a.txt", 10, 1);
         assert_eq!(
@@ -598,20 +513,10 @@ mod tests {
         assert_eq!(effective_view(&txt, View::Changes, true), View::Changes);
         assert_eq!(effective_view(&txt, View::Changes, false), View::File);
         assert_eq!(choose(&txt, View::Changes), Body::Changes);
-        // Changes come before Query and Profile.
+        // Changes come before Hex.
         let csv = file("C:\\x", "a.csv", 10, 1);
         let order: Vec<_> = labels(&csv, true).into_iter().map(|(view, _)| view).collect();
-        assert_eq!(
-            order,
-            [
-                View::File,
-                View::Source,
-                View::Changes,
-                View::Query,
-                View::Profile,
-                View::Hex
-            ]
-        );
+        assert_eq!(order, [View::File, View::Source, View::Changes, View::Hex]);
         assert!(
             !views(&folder("C:\\x", "d"), true)
                 .iter()

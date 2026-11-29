@@ -109,14 +109,7 @@ fn a_picture_leads_with_open_then_its_own_section_then_organize_then_more() {
         ]
     );
     let more = labels(submenu(&menu, "More picture tools"));
-    for want in [
-        "Convert picture…",
-        "Copy the text in it",
-        "Make smaller…",
-        "Find similar colors",
-        "Remove personal info…",
-        "Change when it was taken…",
-    ] {
+    for want in ["Copy the text in it", "Find similar colors"] {
         assert!(more.contains(&want.to_string()), "{want} in {more:?}");
     }
 }
@@ -214,29 +207,12 @@ fn a_program_has_its_own_section_and_only_programs_run_in_the_sandbox() {
 #[test]
 fn each_kind_gets_a_heading_and_its_most_used_rows() {
     let _guard = english();
-    let video = item_menu(&[text("a.mp4")], &ctx());
-    assert!(labels(&video).contains(&"# Video".to_string()));
-    for want in ["Convert or shrink…", "Make a GIF…", "Take the sound out…"] {
-        assert!(top(&video).contains(&want.to_string()), "{want}");
-    }
-    let more = labels(submenu(&video, "More video tools"));
-    assert!(more.contains(&"Make subtitles…".to_string()) && more.contains(&"Even out the volume…".to_string()));
-    let song = item_menu(&[text("a.mp3")], &ctx());
-    assert!(labels(&song).contains(&"# Audio".to_string()));
-    assert!(top(&song).contains(&"Edit song details…".to_string()));
-    assert!(find(&song, "Make a GIF…").is_none() && find(&song, "Take the sound out…").is_none());
-    let pdf = item_menu(&[text("a.pdf"), text("b.pdf")], &ctx());
-    assert!(labels(&pdf).contains(&"# PDF".to_string()));
-    assert!(top(&pdf).contains(&"Merge 2 PDFs…".to_string()));
-    assert!(find(submenu(&pdf, "More PDF tools"), "Stamp…").is_some());
-    let docx = item_menu(&[text("report.docx")], &ctx());
-    assert!(labels(&docx).contains(&"# Document".to_string()));
-    assert!(top(&docx).contains(&"Convert document…".to_string()));
-    let data = item_menu(&[text("a.csv"), text("b.parquet")], &ctx());
-    assert!(labels(&data).contains(&"# Data".to_string()));
-    assert!(top(&data).contains(&"Query 2 files together…".to_string()));
+    let picture = item_menu(&[text("a.jpg")], &ctx());
+    assert!(labels(&picture).contains(&"# Picture".to_string()));
+    assert!(top(&picture).contains(&"Rotate right".to_string()));
     let iso = item_menu(&[text("os.iso")], &ctx());
     assert!(labels(&iso).contains(&"# Disk image".to_string()));
+    assert!(top(&iso).contains(&"Mount".to_string()));
     // A text file has no kind section at all.
     let plain = labels(&item_menu(&[text("a.txt")], &ctx()));
     assert!(!plain.iter().any(|l| l.starts_with("# ")), "{plain:?}");
@@ -276,41 +252,11 @@ fn nothing_the_old_menus_had_for_these_kinds_is_lost() {
                 "task:open-with",
                 "do:x-ray",
                 "do:copy-permalink",
-                "do:make-smaller",
-                "do:convert-pictures",
                 "do:copy-text-in",
                 "do:set-wallpaper",
                 "do:match-color",
                 "do:rotate:right",
                 "do:rotate:left",
-                "do:remove-personal-info",
-                "do:change-date-taken",
-            ],
-        ),
-        (
-            vec![text("a.mp4")],
-            vec![
-                "do:media:convert",
-                "do:media:gif",
-                "do:media:audio",
-                "do:media:subtitles",
-                "do:media:volume",
-                "do:make-smaller",
-            ],
-        ),
-        // A PDF's own "Make smaller" (do:pdf:optimize) is the one: the generic do:make-smaller is dropped there on
-        // purpose, as two near-identical rows in one menu confuse.
-        (
-            vec![text("a.pdf")],
-            vec![
-                "do:pdf:split",
-                "do:pdf:keep",
-                "do:pdf:rotate",
-                "do:pdf:optimize",
-                "do:pdf:images",
-                "do:pdf:encrypt",
-                "do:pdf:decrypt",
-                "do:pdf:stamp",
             ],
         ),
         (
@@ -368,11 +314,11 @@ fn two_files_of_one_kind_and_a_mix_show_what_applies_to_them() {
     let menu = item_menu(&[text("a.jpg"), text("b.png")], &ctx());
     let all = labels(&menu);
     assert!(all.contains(&"# Pictures".to_string()));
-    assert!(find(&menu, "Convert 2 pictures…").is_some());
+    assert!(find(&menu, "Rotate right").is_some());
     assert!(find(&menu, "Set as desktop background").is_none());
     assert!(find(&menu, "Rename 2 items…").is_some());
     let mixed = item_menu(&[text("a.jpg"), text("b.mp4")], &ctx());
-    assert!(find(&mixed, "Convert picture…").is_some() && find(&mixed, "Convert or shrink…").is_some());
+    assert!(labels(&mixed).contains(&"# Picture".to_string()) && find(&mixed, "Rotate right").is_some());
 }
 
 #[test]
@@ -550,17 +496,6 @@ fn typing_finds_rows_inside_more_and_ren_finds_rename_first() {
     );
     let found = filter::matches(&menu, "rotate left");
     assert!(found.iter().any(|f| f.entry.label == "Rotate left"));
-}
-
-#[test]
-fn a_pdf_has_one_make_smaller_and_a_mixed_selection_keeps_the_generic_one() {
-    let _guard = english();
-    let pdf = item_menu(&[text("a.pdf")], &ctx());
-    assert!(find(&pdf, "Make smaller").is_some() && find(&pdf, "Make smaller…").is_none());
-    let mixed = item_menu(&[text("a.pdf"), text("b.jpg")], &ctx());
-    assert!(find(&mixed, "Make smaller…").is_some());
-    let picture = item_menu(&[text("a.jpg")], &ctx());
-    assert!(top(&picture).len() <= 12);
 }
 
 #[gpui_kit::test]

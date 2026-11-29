@@ -582,42 +582,9 @@ pub fn drag_out(
     let window = cx
         .try_global::<core_bridge::Core>()
         .and_then(|core| core.app.window(label));
-    // Pictures only or videos only: the strip offers what the drop can deliver besides the files themselves
-    // (components/transform_strip.rs), and the drag runs with a drop source that reads Tab for it.
-    let offer = crate::components::transform_strip::offer(cx, &paths);
     async move {
         let window = window.ok_or_else(|| "this window isn't registered with core".to_string())?;
-        match offer {
-            None => core_bridge::run(glint_core::shell::start_drag(window, paths, Some(copy_only))).await?,
-            // The offer is dropped with the drag, which takes the strip down on every way out.
-            Some(offer) => {
-                core_bridge::run(glint_core::virtual_drag::start_switchable_drag(
-                    window,
-                    paths,
-                    copy_only,
-                    offer.switch.clone(),
-                ))
-                .await?
-            }
-        }
-    }
-}
-
-/// Starts a virtual drag-out (`CFSTR_FILEDESCRIPTORW` + lazy `CFSTR_FILECONTENTS` `TYMED_ISTREAM`)
-/// transforming `paths` on demand only when a drop target accepts them.
-pub fn drag_transformed(
-    cx: &App,
-    label: &str,
-    paths: Vec<String>,
-    transform: glint_core::virtual_drag::DragTransform,
-) -> impl std::future::Future<Output = Result<String, String>> + 'static {
-    use glint_core::host::Manager as _;
-    let window = cx
-        .try_global::<core_bridge::Core>()
-        .and_then(|core| core.app.window(label));
-    async move {
-        let window = window.ok_or_else(|| "this window isn't registered with core".to_string())?;
-        core_bridge::run(glint_core::virtual_drag::start_virtual_drag(window, paths, transform)).await?
+        core_bridge::run(glint_core::shell::start_drag(window, paths, Some(copy_only))).await?
     }
 }
 

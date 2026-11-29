@@ -514,19 +514,6 @@ pub fn tools_menu(f: &Facts, selected: &[FileEntry], fold: usize, sizing: bool) 
         MenuEvent::Cleanup { folder: folder.clone() },
         in_folder && !read_only,
     ));
-    let pictures: Vec<String> = paths
-        .iter()
-        .filter(|path| crate::dialogs::convert::can_convert(path))
-        .cloned()
-        .collect();
-    nodes.extend(ask(
-        t!("Convert the selected pictures…"),
-        IconName::ImageDown,
-        MenuEvent::ConvertPictures {
-            paths: pictures.clone(),
-        },
-        !pictures.is_empty(),
-    ));
     nodes.push(Node::Heading(t!("Share")));
     nodes.extend(ask(
         if paths.is_empty() {

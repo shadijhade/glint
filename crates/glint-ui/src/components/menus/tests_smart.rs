@@ -56,11 +56,6 @@ fn a_rows_key_is_its_command_task_or_event_in_kebab_case() {
         format: CompressFormat::SevenZ,
     });
     assert_eq!(compress.key().as_deref(), Some("do:compress:7z"));
-    let merge = Run::Ask(MenuEvent::PdfTools {
-        paths: vec![],
-        tool: PdfTool::Merge,
-    });
-    assert_eq!(merge.key().as_deref(), Some("do:pdf:merge"));
     let move_other = Run::Ask(MenuEvent::CopyToOtherPane {
         paths: vec![],
         moving: true,

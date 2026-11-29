@@ -1602,7 +1602,7 @@ impl Render for FileList {
                 _ => None,
             },
             drop_pill: match &drop_at {
-                Some(DropAt::Lego { path, recipe }) => Some((path.clone(), self.lego_words(path, recipe).to_string())),
+                Some(DropAt::Lego { path, recipe }) => Some((path.clone(), self.lego_words(recipe).to_string())),
                 _ => None,
             },
             lego_arming: self

@@ -456,12 +456,6 @@ pub async fn start_drag(window: Window, paths: Vec<String>, copy_only: Option<bo
     on_main(&window, move || imp::start_drag(owner, &paths, copy_only)).await
 }
 
-/// The shell's data object for `paths`, with the drag card (windows only; UI thread).
-#[cfg(windows)]
-pub(crate) fn drag_data(paths: &[String]) -> Result<windows::Win32::System::Com::IDataObject, String> {
-    imp::drag_data(paths)
-}
-
 /// Opens Windows Terminal in `path`, or a Command Prompt where Terminal isn't installed.
 pub async fn open_terminal(path: String) -> Result<(), String> {
     blocking(move || imp::open_terminal(&path)).await
@@ -1767,35 +1761,6 @@ mod imp {
                 ILFree(Some(pidl as *const _));
             }
             dragged
-        }
-    }
-
-    /// The shell's own data object for `paths` with the drag card on it, for a drag that brings its own drop
-    /// source (`virtual_drag`'s transform strip). UI thread, like `start_drag`.
-    pub fn drag_data(paths: &[String]) -> Result<IDataObject, String> {
-        // SAFETY: this is the UI thread, where OLE is initialized, as `attach_drag_image` needs. Each ID list comes
-        // from `ILCreateFromPathW` and is freed once below, after the data object is made from them (it keeps its own
-        // copies); none that is null is used.
-        unsafe {
-            let pidls: Vec<*mut ITEMIDLIST> = paths
-                .iter()
-                .map(|p| ILCreateFromPathW(&HSTRING::from(p.as_str())))
-                .collect();
-            let made = (|| {
-                if pidls.iter().any(|p| p.is_null()) {
-                    return Err("Some of these items no longer exist".to_string());
-                }
-                let list: Vec<*const ITEMIDLIST> = pidls.iter().map(|&p| p as *const _).collect();
-                let data: IDataObject = SHCreateShellItemArrayFromIDLists(&list)
-                    .and_then(|items| items.BindToHandler(None::<&IBindCtx>, &BHID_DataObject))
-                    .map_err(message)?;
-                attach_drag_image(&data, paths);
-                Ok(data)
-            })();
-            for pidl in pidls.into_iter().filter(|p| !p.is_null()) {
-                ILFree(Some(pidl as *const _));
-            }
-            made
         }
     }
 

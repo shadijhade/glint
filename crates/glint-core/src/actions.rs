@@ -1,5 +1,4 @@
-//! What the file actions share (Media studio, PDF tools, Convert data, Remove personal info, Encrypt):
-//! each is a list of jobs, a job being some files in (one video, or the PDFs to merge), made by the
+//! What a file action (Convert to UTF-8) is made of: a list of jobs, a job being some files in, made by the
 //! action's own code (a tool's process, or Rust) into a hidden work folder beside its first file, a few
 //! jobs at a time. Then what each job made is placed: next to its files with a suffix after the name,
 //! into a folder there, or in their place, the files it replaces recycled together first. The report says

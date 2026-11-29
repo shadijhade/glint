@@ -8,7 +8,7 @@
 //! why.
 
 use super::data::MenuData;
-use super::event::{CloudPin, CompressFormat, MediaTool, MenuEvent, PdfTool};
+use super::event::{CloudPin, CompressFormat, MenuEvent};
 use super::kinds::*; // includes `on_a_drive`
 use super::send_to;
 use super::spec::{Command, Entry, Node, Task, separator, visible_items, when};
@@ -94,23 +94,6 @@ pub fn item_menu(targets: &[FileEntry], c: &ItemCtx) -> Vec<Node> {
     };
     let why_no_other = Some(t!("The other pane shows nothing that can take items"));
     let browses = one.is_some_and(|e| e.dir || is_archive_file(e));
-    let pictures: Vec<&FileEntry> = targets.iter().filter(|e| can_convert(e)).collect();
-    let media: Vec<&FileEntry> = if fixed {
-        Vec::new()
-    } else {
-        targets.iter().filter(|e| is_media_file(e)).collect()
-    };
-    let videos: Vec<&FileEntry> = media.iter().copied().filter(|e| is_video_file(e)).collect();
-    let pdfs: Vec<&FileEntry> = if fixed {
-        Vec::new()
-    } else {
-        targets.iter().filter(|e| is_pdf_file(e)).collect()
-    };
-    let data_files: Vec<&FileEntry> = if fixed {
-        Vec::new()
-    } else {
-        targets.iter().filter(|e| is_data_file(e)).collect()
-    };
     let rotatable: Vec<&FileEntry> = if fixed {
         Vec::new()
     } else {
@@ -386,62 +369,9 @@ pub fn item_menu(targets: &[FileEntry], c: &ItemCtx) -> Vec<Node> {
         |e: &&FileEntry| !e.dir && on_disk(e) && !is_online_only(e) && TEXT_PICTURES.contains(&e.ext());
     let pic_count = targets
         .iter()
-        .filter(|e| can_convert(e) || can_rotate(e) || can_wallpaper(e) || readable_picture(e))
+        .filter(|e| is_picture_file(e) || can_rotate(e) || can_wallpaper(e) || readable_picture(e))
         .count();
     let any_picture = pic_count > 0;
-    let doc_count = targets
-        .iter()
-        .filter(|e| !fixed && (can_convert_doc(e) || is_office_file(e)))
-        .count();
-    let any_document = doc_count > 0;
-    let any_video = !videos.is_empty();
-    let any_pdf = !pdfs.is_empty();
-    // Make smaller works on pictures, videos, PDFs and Office files: it lives with the first of them there.
-    let shrinks = !fixed && targets.iter().any(can_shrink);
-    let shrink_home = if any_picture {
-        Some("picture")
-    } else if any_video {
-        Some("video")
-    } else if any_pdf {
-        Some("pdf")
-    } else if any_document {
-        Some("document")
-    } else {
-        None
-    };
-    let smaller_for = |home: &str| -> Option<Node> {
-        // Every item a PDF: the PDF tools' own "Make smaller" is the one, not a second near-twin.
-        let only_pdfs = targets.iter().all(|e| e.ext() == "pdf");
-        if shrinks && shrink_home == Some(home) && !(home == "pdf" && only_pdfs) {
-            Entry::ask(
-                t!("Make smaller…"),
-                IconName::Minimize2,
-                MenuEvent::MakeSmaller { paths: paths.clone() },
-            )
-            .node()
-        } else {
-            None
-        }
-    };
-    // Personal info and the date taken belong with pictures; for anything else they are under Clean up.
-    let personal_rows = || -> Vec<Option<Node>> {
-        vec![
-            when(!fixed && targets.iter().any(can_clean), || {
-                entry_node(Entry::ask(
-                    t!("Remove personal info…"),
-                    IconName::EyeOff,
-                    MenuEvent::RemovePersonalInfo { paths: paths.clone() },
-                ))
-            }),
-            when(!fixed && targets.iter().any(can_redate), || {
-                entry_node(Entry::ask(
-                    t!("Change when it was taken…"),
-                    IconName::CalendarClock,
-                    MenuEvent::ChangeDateTaken { paths: paths.clone() },
-                ))
-            }),
-        ]
-    };
     let mut sections: Vec<Option<Node>> = Vec::new();
 
     if any_picture {
@@ -481,20 +411,7 @@ pub fn item_menu(targets: &[FileEntry], c: &ItemCtx) -> Vec<Node> {
                 .node(),
             );
         }
-        let mut more: Vec<Option<Node>> = vec![
-            when(!pictures.is_empty(), || {
-                entry_node(Entry::ask(
-                    if pictures.len() > 1 {
-                        t!("Convert {n} pictures…", n = pictures.len())
-                    } else {
-                        t!("Convert picture…")
-                    },
-                    IconName::ImageDown,
-                    MenuEvent::ConvertPictures {
-                        paths: pictures.iter().map(|e| e.path.clone()).collect(),
-                    },
-                ))
-            }),
+        let more: Vec<Option<Node>> = vec![
             one.filter(readable_picture).and_then(|e| {
                 Entry::ask(
                     t!("Copy the text in it"),
@@ -503,8 +420,7 @@ pub fn item_menu(targets: &[FileEntry], c: &ItemCtx) -> Vec<Node> {
                 )
                 .node()
             }),
-            smaller_for("picture"),
-            one.filter(|e| can_convert(e)).and_then(|e| {
+            one.filter(|e| is_picture_file(e)).and_then(|e| {
                 Entry::ask(
                     t!("Find similar colors"),
                     IconName::Pipette,
@@ -513,120 +429,7 @@ pub fn item_menu(targets: &[FileEntry], c: &ItemCtx) -> Vec<Node> {
                 .node()
             }),
         ];
-        more.extend(personal_rows());
         sections.push(Some(Node::menu(more_picture_label(), IconName::Image, more)));
-    }
-
-    if any_video || media.iter().any(|e| !is_video_file(e)) {
-        let media_paths: Vec<String> = media.iter().map(|e| e.path.clone()).collect();
-        let tool = |label: SharedString, icon, tool| {
-            Entry::ask(
-                label,
-                icon,
-                MenuEvent::Media {
-                    paths: media_paths.clone(),
-                    tool,
-                },
-            )
-            .node()
-        };
-        let song_row = when(targets.iter().any(is_song), || {
-            entry_node(Entry::ask(
-                t!("Edit song details…"),
-                IconName::Music,
-                MenuEvent::EditSongs { paths: paths.clone() },
-            ))
-        });
-        if any_video {
-            sections.push(Some(Node::Heading(if videos.len() > 1 {
-                t!("Videos")
-            } else {
-                t!("Video")
-            })));
-            sections.push(
-                Entry::ask(
-                    if videos.len() > 1 {
-                        t!("Convert or shrink {n} videos…", n = videos.len())
-                    } else {
-                        t!("Convert or shrink…")
-                    },
-                    IconName::Film,
-                    MenuEvent::Media {
-                        paths: media_paths.clone(),
-                        tool: MediaTool::Convert,
-                    },
-                )
-                .node(),
-            );
-            sections.push(tool(t!("Make a GIF…"), IconName::Clapperboard, MediaTool::Gif));
-            sections.push(tool(t!("Take the sound out…"), IconName::AudioLines, MediaTool::Audio));
-            sections.push(song_row);
-            sections.push(Some(Node::menu(
-                more_video_label(),
-                IconName::Film,
-                vec![
-                    tool(t!("Make subtitles…"), IconName::Captions, MediaTool::Subtitles),
-                    tool(t!("Even out the volume…"), IconName::Volume2, MediaTool::Volume),
-                    smaller_for("video"),
-                ],
-            )));
-        } else {
-            sections.push(Some(Node::Heading(t!("Audio"))));
-            sections.push(song_row);
-            sections.push(tool(t!("Even out the volume…"), IconName::Volume2, MediaTool::Volume));
-            sections.push(Some(Node::menu(
-                more_audio_label(),
-                IconName::AudioLines,
-                vec![tool(t!("Make subtitles…"), IconName::Captions, MediaTool::Subtitles)],
-            )));
-        }
-    }
-
-    if any_pdf {
-        sections.push(Some(Node::Heading(t!("PDF"))));
-        sections.extend(pdf_section(&pdfs, smaller_for("pdf")));
-    }
-
-    if any_document {
-        sections.push(Some(Node::Heading(if doc_count > 1 {
-            t!("Documents")
-        } else {
-            t!("Document")
-        })));
-        sections.push(when(!fixed && targets.iter().any(can_convert_doc), || {
-            entry_node(Entry::ask(
-                t!("Convert document…"),
-                IconName::FileType,
-                MenuEvent::ConvertDocument { paths: paths.clone() },
-            ))
-        }));
-        sections.push(smaller_for("document"));
-    }
-
-    if !data_files.is_empty() {
-        sections.push(Some(Node::Heading(t!("Data"))));
-        sections.push(
-            Entry::ask(
-                t!("Convert data…"),
-                IconName::FileCog,
-                MenuEvent::ConvertData {
-                    paths: data_files.iter().map(|e| e.path.clone()).collect(),
-                },
-            )
-            .node(),
-        );
-        if data_files.len() > 1 {
-            sections.push(
-                Entry::ask(
-                    t!("Query {n} files together…", n = data_files.len()),
-                    IconName::Sigma,
-                    MenuEvent::QueryTogether {
-                        paths: data_files.iter().map(|e| e.path.clone()).collect(),
-                    },
-                )
-                .node(),
-            );
-        }
     }
 
     // Programs, scripts and installers: Windows asks for administrator approval, or a throwaway Windows tries it.
@@ -1007,19 +810,6 @@ pub fn item_menu(targets: &[FileEntry], c: &ItemCtx) -> Vec<Node> {
         )
         .node()
     })];
-    if !any_picture {
-        clean.extend(personal_rows());
-    }
-    if shrinks && shrink_home.is_none() {
-        clean.push(
-            Entry::ask(
-                t!("Make smaller…"),
-                IconName::Minimize2,
-                MenuEvent::MakeSmaller { paths: paths.clone() },
-            )
-            .node(),
-        );
-    }
     clean.push(separator());
     clean.push(one.filter(|e| !fixed && on_a_drive(&e.path)).and_then(|e| {
         Entry::ask(
@@ -1060,32 +850,15 @@ pub fn item_menu(targets: &[FileEntry], c: &ItemCtx) -> Vec<Node> {
     visible_items(m.into_iter().flatten().collect())
 }
 
-/// The kinds' "More … tools" submenus: what their sections keep a click further away.
+/// The "More picture tools" submenu: what the picture section keeps a click further away.
 fn more_picture_label() -> SharedString {
     t!("More picture tools")
 }
 
-fn more_video_label() -> SharedString {
-    t!("More video tools")
-}
-
-fn more_audio_label() -> SharedString {
-    t!("More audio tools")
-}
-
-fn more_pdf_label() -> SharedString {
-    t!("More PDF tools")
-}
-
 /// The names of the "More … tools" submenus, for the Suggested section (a copy of a row in one of them doesn't
 /// repeat the shelf's name).
-pub(super) fn kind_shelves() -> [SharedString; 4] {
-    [
-        more_picture_label(),
-        more_video_label(),
-        more_audio_label(),
-        more_pdf_label(),
-    ]
+pub(super) fn kind_shelves() -> [SharedString; 1] {
+    [more_picture_label()]
 }
 
 /// What Windows' Sandbox is offered for: programs, scripts and installers, and what Windows marked as
@@ -1104,51 +877,7 @@ fn runs_in_sandbox(e: &FileEntry, downloaded: bool) -> bool {
     if RUNNABLE.contains(&e.ext()) {
         return true;
     }
-    downloaded && !can_convert(e) && !can_wallpaper(e) && !is_media_file(e) && !PLAIN.contains(&e.ext())
-}
-
-/// A PDF's rows: the most used ones, then "More PDF tools" with the rest (and Make smaller, when it lives here).
-fn pdf_section(pdfs: &[&FileEntry], make_smaller: Option<Node>) -> Vec<Option<Node>> {
-    let paths: Vec<String> = pdfs.iter().map(|e| e.path.clone()).collect();
-    let tool = |label: SharedString, icon, tool| {
-        Entry::ask(
-            label,
-            icon,
-            MenuEvent::PdfTools {
-                paths: paths.clone(),
-                tool,
-            },
-        )
-        .node()
-    };
-    vec![
-        when(pdfs.len() > 1, || {
-            entry_node(Entry::ask(
-                t!("Merge {n} PDFs…", n = pdfs.len()),
-                IconName::FileStack,
-                MenuEvent::PdfTools {
-                    paths: paths.clone(),
-                    tool: PdfTool::Merge,
-                },
-            ))
-        }),
-        tool(t!("Split…"), IconName::Scissors, PdfTool::Split),
-        tool(t!("Keep or take out pages…"), IconName::FileText, PdfTool::Keep),
-        tool(t!("Make smaller"), IconName::Minimize2, PdfTool::Optimize),
-        Some(Node::menu(
-            more_pdf_label(),
-            IconName::FileText,
-            vec![
-                tool(t!("Turn pages…"), IconName::RotateCw, PdfTool::Rotate),
-                tool(t!("Save its pictures…"), IconName::Images, PdfTool::Images),
-                make_smaller,
-                separator(),
-                tool(t!("Add a password…"), IconName::KeyRound, PdfTool::Encrypt),
-                tool(t!("Take the password off…"), IconName::LockOpen, PdfTool::Decrypt),
-                tool(t!("Stamp…"), IconName::Stamp, PdfTool::Stamp),
-            ],
-        )),
-    ]
+    downloaded && !is_picture_file(e) && !can_wallpaper(e) && !is_media_file(e) && !PLAIN.contains(&e.ext())
 }
 
 /// The note that ends a menu in an archive: why what changes things is greyed out.

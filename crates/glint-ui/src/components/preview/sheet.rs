@@ -1,4 +1,4 @@
-//! Workbooks and Parquet files as tables.
+//! Workbooks as tables.
 //!
 //! - [`SheetPreview`]: the sheet read by glint-core, the sheets as tabs.
 //! - [`SheetSource`] (glint-core's `inspect_sheet`, in the background).
@@ -7,8 +7,8 @@
 //! - [`is_sheet_candidate`]: which files.
 //!
 //! glint-core reads one sheet at a time: its first 1,000 rows and 200 columns (an .xlsx or .xlsb sheet is
-//! streamed, so a big one isn't read whole), or a Parquet file's first 1,000 rows with each column's type. The
-//! header counts the rows the sheet has, not the ones read, and a note under the grid says how many were read.
+//! streamed, so a big one isn't read whole). The header counts the rows the sheet has, not the ones read, and a
+//! note under the grid says how many were read.
 //! The grid is the kit's `DataTable`, which draws only the rows on screen; the filter box matches any cell, and a
 //! click on a column's name sorts it (numbers by value in a number column, anything else by the user's language
 //! with digits read as numbers).
@@ -17,7 +17,7 @@
 //!
 //! Notes:
 //! - A cell's full text has no hover tooltip: a cell that doesn't fit ends in an ellipsis and the whole row is read by
-//!   screen readers. The Query view has the whole value.
+//!   screen readers.
 //! - The Previewer view of a workbook (Excel's own, with Office) is the frame's: it is `Body::Shell` in choose.rs.
 //! - The kit's `DataTable` cycles a column's sort descending, ascending, off.
 
@@ -34,20 +34,14 @@ use std::pin::Pin;
 use std::sync::Arc;
 use std::time::Instant;
 
-/// The extensions of workbooks and Parquet files (`SHEET_EXTS`).
-const SHEET_EXTS: [&str; 11] = [
-    "xlsx", "xlsm", "xltx", "xltm", "xlam", "xlsb", "xls", "xla", "xlt", "ods", "parquet",
+/// The extensions of workbooks (`SHEET_EXTS`).
+const SHEET_EXTS: [&str; 10] = [
+    "xlsx", "xlsm", "xltx", "xltm", "xlam", "xlsb", "xls", "xla", "xlt", "ods",
 ];
 
-/// Whether the file is a workbook or a Parquet file the preview reads, by its extension (for a file on disk).
+/// Whether the file is a workbook the preview reads, by its extension (for a file on disk).
 pub fn is_sheet_candidate(path: &str) -> bool {
     SHEET_EXTS.contains(&super::text::ext_of(path).as_str())
-}
-
-/// Whether the file is a workbook (the Previewer view is offered for these) and not Parquet.
-#[cfg(test)]
-pub fn is_workbook(path: &str) -> bool {
-    is_sheet_candidate(path) && super::text::ext_of(path) != "parquet"
 }
 
 /// Reads a sheet: the path and which sheet (None: the first one that isn't hidden).
@@ -57,14 +51,6 @@ pub type SheetSource =
 /// glint-core's `inspect_sheet`.
 pub fn core_sheet_source() -> SheetSource {
     Arc::new(|path, sheet| Box::pin(glint_core::sheet::inspect_sheet(path, sheet)))
-}
-
-/// A column's name with its type when the file has one ("price · DOUBLE"), for its tooltip and screen readers.
-pub fn column_title(name: &str, kind: Option<&str>) -> String {
-    match kind.filter(|k| !k.is_empty()) {
-        Some(kind) => format!("{name} · {kind}"),
-        None => name.to_string(),
-    }
 }
 
 /// The rows line of the header: `{cols} cols · {shown} of {total} rows` while a filter is on, else without
@@ -93,8 +79,6 @@ pub fn counts_text(columns: usize, shown: usize, total: usize, filtered: bool) -
 /// The grid's columns and rows for the kit's `DataTable`.
 struct Grid {
     table: Arc<TablePreview>,
-    /// A Parquet file's column types, in order (none for a workbook).
-    types: Arc<Vec<String>>,
     /// The rows shown, as indices into the table's.
     order: Vec<usize>,
     query: String,
@@ -104,9 +88,8 @@ struct Grid {
 }
 
 impl Grid {
-    fn new(table: Arc<TablePreview>, types: Arc<Vec<String>>, rem: Pixels) -> Self {
-        // A column is as wide as its widest cell in the first rows (and its name, type and icon), between 3 and
-        // 16 rems.
+    fn new(table: Arc<TablePreview>, rem: Pixels) -> Self {
+        // A column is as wide as its widest cell in the first rows (and its name and icon), between 3 and 16 rems.
         let widths = table
             .columns
             .iter()
@@ -119,12 +102,7 @@ impl Grid {
                     .map(|row| row.get(i).map_or(0, |cell| cell.chars().count()))
                     .max()
                     .unwrap_or(0)
-                    .max(
-                        column_title(&column.name, types.get(i).map(String::as_str))
-                            .chars()
-                            .count()
-                            + 4,
-                    )
+                    .max(column.name.chars().count() + 4)
                     .min(40);
                 rem * (widest as f32 * 0.42 + 1.75).clamp(3., 16.)
             })
@@ -132,7 +110,6 @@ impl Grid {
         let order = shown_rows(&table, "", None);
         Self {
             table,
-            types,
             order,
             query: String::new(),
             sort: None,
@@ -146,10 +123,6 @@ impl Grid {
             .and_then(|&i| self.table.rows.get(i))
             .and_then(|cells| cells.get(column))
             .map_or("", String::as_str)
-    }
-
-    fn kind(&self, column: usize) -> Option<&str> {
-        self.types.get(column).map(String::as_str)
     }
 }
 
@@ -171,7 +144,7 @@ impl TableDelegate for Grid {
                 .movable(false);
         }
         let column = &self.table.columns[ix - 1];
-        Column::new(format!("column-{ix}"), column_title(&column.name, self.kind(ix - 1)))
+        Column::new(format!("column-{ix}"), column.name.clone())
             .width(self.widths.get(ix - 1).copied().unwrap_or(px(120.)))
             .movable(false)
             .sortable()
@@ -210,7 +183,7 @@ impl TableDelegate for Grid {
             "boolean" => (IconName::ToggleLeft, theme::tailwind("emerald-500")),
             _ => (IconName::Type, theme::tailwind("sky-500")),
         };
-        let title: SharedString = column_title(&column.name, self.kind(ix - 1)).into();
+        let title: SharedString = column.name.clone().into();
         row_start()
             .id(("sheet-th", ix))
             .w_full()
@@ -229,13 +202,6 @@ impl TableDelegate for Grid {
                     .font_weight(FontWeight::SEMIBOLD)
                     .child(isolate(column.name.clone())),
             )
-            .children(self.kind(ix - 1).filter(|k| !k.is_empty()).map(|kind| {
-                div()
-                    .flex_none()
-                    .text_size(theme::size::XXS)
-                    .text_color(t.muted_foreground)
-                    .child(SharedString::from(kind.to_string()))
-            }))
             .into_any_element()
     }
 
@@ -307,7 +273,7 @@ enum Load {
     },
 }
 
-/// A workbook's sheet (with its others to pick from), or a Parquet file with its columns' types, as a table.
+/// A workbook's sheet (with its others to pick from), as a table.
 pub struct SheetPreview {
     path: String,
     source: SheetSource,
@@ -322,7 +288,7 @@ pub struct SheetPreview {
 }
 
 impl SheetPreview {
-    /// The previewer for the workbook or Parquet file at `path`. Reading happens in the background.
+    /// The previewer for the workbook at `path`. Reading happens in the background.
     pub fn new(path: String, window: &mut Window, cx: &mut Context<Self>) -> Self {
         Self::with_source(path, core_sheet_source(), window, cx)
     }
@@ -377,7 +343,7 @@ impl SheetPreview {
         }
     }
 
-    /// The names of the sheets there are to pick from (none for Parquet).
+    /// The names of the sheets there are to pick from.
     #[cfg(test)]
     pub fn sheet_names(&self) -> Vec<String> {
         match &self.load {
@@ -455,10 +421,9 @@ impl SheetPreview {
                         this.filter.update(cx, |filter, cx| filter.set_value("", window, cx));
                         let sheet = Arc::new(sheet);
                         let table = Arc::new(sheet.table.clone());
-                        let types = Arc::new(sheet.types.clone());
                         let rem = theme::rem_size(cx);
                         let grid = cx.new(|cx| {
-                            TableState::new(Grid::new(table, types, rem), window, cx)
+                            TableState::new(Grid::new(table, rem), window, cx)
                                 .col_movable(false)
                                 .row_selectable(true)
                         });
@@ -690,11 +655,11 @@ mod tests {
     }
 
     /// A sheet read: `names` are the sheets there are, `at` the one shown.
-    fn sheet_of(names: &[&str], at: usize, columns: Vec<TableColumn>, rows: Vec<Vec<String>>, types: &[&str]) -> Sheet {
+    fn sheet_of(names: &[&str], at: usize, columns: Vec<TableColumn>, rows: Vec<Vec<String>>) -> Sheet {
         let total = rows.len();
         Sheet {
             table: TablePreview {
-                format: if types.is_empty() { "XLSX" } else { "Parquet" }.into(),
+                format: "XLSX".into(),
                 delimiter: String::new(),
                 total_rows_sampled: total,
                 columns,
@@ -704,7 +669,6 @@ mod tests {
             },
             sheets: names.iter().map(|n| (*n).to_string()).collect(),
             sheet: at,
-            types: types.iter().map(|t| (*t).to_string()).collect(),
             total_rows: total as u64,
             total_cols: 3,
         }
@@ -732,7 +696,6 @@ mod tests {
                     0,
                     columns(&[("item", "text"), ("qty", "number"), ("paid", "boolean")]),
                     cells(&[&["pen", "10", "true"], &["book", "2", "false"], &["قلم", "300", "true"]]),
-                    &[],
                 )
             } else {
                 sheet_of(
@@ -740,7 +703,6 @@ mod tests {
                     1,
                     columns(&[("البند", "text"), ("الكمية", "number")]),
                     cells(&[&["دفتر", "5"], &["حقيبة", "9"]]),
-                    &[],
                 )
             };
             Box::pin(async move { Ok(read) })
@@ -788,29 +750,20 @@ mod tests {
     }
 
     #[test]
-    fn workbooks_and_parquet_are_told_by_their_extension() {
+    fn workbooks_are_told_by_their_extension() {
         for path in [
             "C:\\a\\x.xlsx",
             "C:\\a\\x.XLSM",
             "C:\\a\\x.xlsb",
             "C:\\a\\x.xls",
             "C:\\a\\x.ods",
-            "C:\\a\\x.parquet",
             "C:\\a\\x.xlam",
         ] {
             assert!(is_sheet_candidate(path), "{path}");
         }
         assert!(!is_sheet_candidate("C:\\a\\x.csv"));
         assert!(!is_sheet_candidate("C:\\a\\x.xlsx.bak"));
-        assert!(is_workbook("C:\\a\\x.xlsx"));
-        assert!(!is_workbook("C:\\a\\x.parquet"));
-    }
-
-    #[test]
-    fn a_columns_title_has_its_type_when_the_file_gives_one() {
-        assert_eq!(column_title("price", Some("DOUBLE")), "price · DOUBLE");
-        assert_eq!(column_title("price", Some("")), "price");
-        assert_eq!(column_title("السعر", None), "السعر");
+        assert!(!is_sheet_candidate("C:\\a\\x.parquet"));
     }
 
     #[test]
@@ -878,45 +831,11 @@ mod tests {
     }
 
     #[gpui_kit::test]
-    fn a_parquet_file_shows_its_columns_types_and_a_note_when_there_are_more_rows(cx: &mut TestAppContext) {
-        let _guard = testing::lock();
-        testing::set_rtl(false);
-        let source: SheetSource = Arc::new(|_, _| {
-            let mut read = sheet_of(
-                &[],
-                0,
-                columns(&[("id", "number"), ("name", "text")]),
-                (0..1000).map(|i| vec![i.to_string(), format!("row {i}")]).collect(),
-                &["INT64", "BYTE_ARRAY · String"],
-            );
-            read.table.truncated = true;
-            read.total_rows = 250_000;
-            Box::pin(async move { Ok(read) })
-        });
-        let (view, mut visual) = open(cx, "C:\\data\\events.parquet", source);
-        ready(&view, &mut visual, 0);
-        assert!(has(&mut visual, "Parquet"));
-        // The header counts the file's rows, not the 1,000 read, and a note says so.
-        assert!(has(&mut visual, "2 cols · 250,000 rows"));
-        assert!(has(
-            &mut visual,
-            "Showing the first 1,000 rows of 250,000. Open it to see the rest, or ask Query."
-        ));
-        // No sheets to pick from.
-        assert!(view.read_with(&visual, |v, _| v.sheet_names().is_empty()));
-        let tabs = visual.update(|window, _| window.find_all_by_role(Role::TabList).len());
-        assert_eq!(tabs, 0);
-        // A thousand rows exist; only the ones that fit are drawn.
-        let drawn = visual.update(|window, _| window.find_all_by_role(Role::Row).len());
-        assert!(drawn > 0 && drawn < 100, "{drawn} rows drawn");
-    }
-
-    #[gpui_kit::test]
     fn an_empty_sheet_and_a_failed_read_say_so(cx: &mut TestAppContext) {
         let _guard = testing::lock();
         testing::set_rtl(false);
         let empty: SheetSource = Arc::new(|_, _| {
-            let read = sheet_of(&["Sheet1"], 0, columns(&[]), Vec::new(), &[]);
+            let read = sheet_of(&["Sheet1"], 0, columns(&[]), Vec::new());
             Box::pin(async move { Ok(read) })
         });
         let (view, mut visual) = open(cx, "C:\\data\\blank.xlsx", empty);

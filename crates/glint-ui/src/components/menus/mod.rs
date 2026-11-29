@@ -81,7 +81,7 @@ mod tests_view;
 mod view;
 
 pub use data::{MenuData, Sources};
-pub use event::{CloudPin, CompressFormat, MediaTool, MenuEvent, PdfTool};
+pub use event::{CloudPin, CompressFormat, MenuEvent};
 pub use folder::{Connection, FolderCtx, FolderView, folder_menu, undo_label};
 pub use item::{ItemCtx, item_menu, open_in_menu, scripts_menu, shell_menu_fits};
 pub use kinds::on_disk;

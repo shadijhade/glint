@@ -56,7 +56,6 @@ mod tests_labels;
 #[cfg(test)]
 mod tests_services;
 
-pub(crate) use backend::fetch_channel;
 pub use backend::{Backend, CoreBackend, Fetch, Fut, IndexInfo, IndexState, Known, McpSetup, ToolInfo, Volume};
 pub use clouds::Request as CloudsRequest;
 pub use pages::Page;

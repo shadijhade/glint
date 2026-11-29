@@ -2742,17 +2742,17 @@ impl Ui {
 }
 
 #[gpui_kit::test]
-fn file_lego_hover_dwell_lights_target_and_emits_merge_pdf(cx: &mut TestAppContext) {
+fn file_lego_hover_dwell_lights_target_and_emits_compare(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let disk = FakeDisk::new();
     disk.folder(
-        "C:\\pdfs",
-        vec![file("C:\\pdfs", "a.pdf", 10, 0), file("C:\\pdfs", "b.pdf", 20, 0)],
+        "C:\\notes",
+        vec![file("C:\\notes", "a.txt", 10, 0), file("C:\\notes", "b.txt", 20, 0)],
     );
-    let mut ui = open(cx, &disk, "C:\\pdfs");
+    let mut ui = open(cx, &disk, "C:\\notes");
     let answers = DropAnswers::default();
     let row0 = ui.row_at(0).center();
-    let dragged = ["C:\\pdfs\\b.pdf"];
+    let dragged = ["C:\\notes\\b.txt"];
 
     // Before 250 ms dwell, dragging within the same folder does not activate Lego.
     assert_eq!(ui.over(&answers, &dragged, row0, DropEffect::Copy), Answer::Refuse);
@@ -2764,19 +2764,19 @@ fn file_lego_hover_dwell_lights_target_and_emits_merge_pdf(cx: &mut TestAppConte
 
     let answer = answers.get();
     assert!(
-        matches!(&answer, Answer::Accept(u) if u.copy == "Merge into a.pdf"),
-        "expected Merge into a.pdf, got {answer:?}"
+        matches!(&answer, Answer::Accept(u) if u.copy == "Compare with a.txt"),
+        "expected Compare with a.txt, got {answer:?}"
     );
     assert_eq!(
         ui.frame_of().drop_pill,
-        Some(("C:\\pdfs\\a.pdf".to_string(), "Merge into a.pdf".to_string()))
+        Some(("C:\\notes\\a.txt".to_string(), "Compare with a.txt".to_string()))
     );
 
     // Dropping executes the File Lego event rather than regular file copy.
     ui.dispatch(
         &answers,
         DropEvent::Drop {
-            paths: vec!["C:\\pdfs\\b.pdf".to_string()],
+            paths: vec!["C:\\notes\\b.txt".to_string()],
             x: f32::from(row0.x),
             y: f32::from(row0.y),
             effect: DropEffect::Copy,
@@ -2785,51 +2785,51 @@ fn file_lego_hover_dwell_lights_target_and_emits_merge_pdf(cx: &mut TestAppConte
     ui.frame();
     assert!(ui.events().iter().any(|ev| matches!(
         ev,
-        FileListEvent::FileLego(r) if r.verb == "Merge PDFs"
+        FileListEvent::FileLego(r) if r.verb == "Compare"
     )));
 }
 
 #[gpui_kit::test]
-fn file_lego_dwell_fills_a_ring_then_arms_with_the_cue_and_names_the_real_output(cx: &mut TestAppContext) {
+fn file_lego_dwell_fills_a_ring_then_arms_with_the_cue_and_names_what_it_fills(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let disk = FakeDisk::new();
     disk.folder(
-        r"C:\clips",
+        r"C:\pack",
         vec![
-            file(r"C:\clips", "clip.mp4", 10, 0),
-            file(r"C:\clips", "subs.srt", 20, 0),
+            file(r"C:\pack", "bundle.zip", 10, 0),
+            file(r"C:\pack", "notes.txt", 20, 0),
         ],
     );
-    let mut ui = open(cx, &disk, r"C:\clips");
+    let mut ui = open(cx, &disk, r"C:\pack");
     let answers = DropAnswers::default();
-    let video = ui.row_at(0).center();
-    let dragged = [r"C:\clips\subs.srt"];
+    let archive = ui.row_at(0).center();
+    let dragged = [r"C:\pack\notes.txt"];
     super::lego::SNAPS.with(|snaps| snaps.set(0));
 
-    // The pointer comes to rest on the video: the ring starts filling around the badge, and nothing is armed.
-    assert_eq!(ui.over(&answers, &dragged, video, DropEffect::Copy), Answer::Refuse);
+    // The pointer comes to rest on the archive: the ring starts filling around the badge, and nothing is armed.
+    assert_eq!(ui.over(&answers, &dragged, archive, DropEffect::Copy), Answer::Refuse);
     let arming = ui.frame_of().lego_arming.clone();
     assert_eq!(
         arming.as_ref().map(|(path, _)| path.as_str()),
-        Some(r"C:\clips\clip.mp4")
+        Some(r"C:\pack\bundle.zip")
     );
     assert_eq!(ui.frame_of().drop_pill, None);
     assert_eq!(super::lego::SNAPS.with(|snaps| snaps.get()), 0);
     // A move within the dwell doesn't restart it, nor arm it early.
     ui.visual.background_executor.advance_clock(Duration::from_millis(100));
-    assert_eq!(ui.over(&answers, &dragged, video, DropEffect::Copy), Answer::Refuse);
+    assert_eq!(ui.over(&answers, &dragged, archive, DropEffect::Copy), Answer::Refuse);
     assert_eq!(ui.frame_of().lego_arming, arming);
     assert_eq!(super::lego::SNAPS.with(|snaps| snaps.get()), 0);
 
-    // After the dwell: armed, the cue fires once, and the pill names the file the mux will make.
+    // After the dwell: armed, the cue fires once, and the pill names the archive the pack goes into.
     ui.visual.background_executor.advance_clock(Duration::from_millis(200));
     ui.frame();
     assert_eq!(super::lego::SNAPS.with(|snaps| snaps.get()), 1);
     assert_eq!(ui.frame_of().lego_arming, None);
-    let words = "Mux subtitles → clip_muxed.mp4";
+    let words = "Pack archive → bundle.zip";
     assert_eq!(
         ui.frame_of().drop_pill,
-        Some((r"C:\clips\clip.mp4".to_string(), words.to_string()))
+        Some((r"C:\pack\bundle.zip".to_string(), words.to_string()))
     );
     assert!(
         matches!(&answers.get(), Answer::Accept(u) if u.copy == words),
@@ -2840,8 +2840,8 @@ fn file_lego_dwell_fills_a_ring_then_arms_with_the_cue_and_names_the_real_output
     ui.dispatch(
         &answers,
         DropEvent::Over {
-            x: f32::from(video.x) + 1.,
-            y: f32::from(video.y),
+            x: f32::from(archive.x) + 1.,
+            y: f32::from(archive.y),
             effect: DropEffect::Copy,
         },
     );

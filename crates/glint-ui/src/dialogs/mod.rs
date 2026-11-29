@@ -35,38 +35,22 @@ pub mod comment;
 pub mod compare_files;
 /// Compressing in place with Windows' WOF.
 pub mod compress_in_place;
-/// Converting pictures.
-pub mod convert;
-/// Data tools: query, convert, profile.
-pub mod data_tools;
-/// Converting documents.
-pub mod doc_convert;
 /// A file's history.
 pub mod history;
 /// Export marks…
 pub mod marks_export;
 /// Import marks…
 pub mod marks_import;
-/// Media files: convert, trim, extract, subtitles.
-pub mod media;
 /// Media tools for several files.
 pub mod media_tools;
-/// A file's metadata, read and cleaned.
-pub mod metadata;
 /// A password asked for or set.
 pub mod password;
-/// PDF tools.
-pub mod pdf;
 /// Adding and editing a remote connection.
 pub mod remote;
 /// Sharing files: to phones and PCs nearby (LocalSend), and through Windows' own Share.
 pub mod share;
 /// The keyboard shortcuts sheet.
 pub mod shortcuts;
-/// Making files smaller.
-pub mod shrink;
-/// A song's tags.
-pub mod song;
 /// Tags for files and folders.
 pub mod tags;
 /// Recent changes on a drive.

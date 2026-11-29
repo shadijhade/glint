@@ -45,33 +45,13 @@ pub(crate) fn snap(cx: &App) {
     haptics::trigger(HapticCue::BasketSnap, state::try_settings(cx).is_none_or(|s| s.haptics));
 }
 
-/// What the pill says: the recipe's verb and the name of what it makes (the real one, once the disk has said it:
-/// `output`), or its own summary where it makes nothing (a comparison, a check).
-pub(crate) fn pill_text(recipe: &LegoRecipe, output: Option<&str>) -> SharedString {
-    match recipe.makes(output) {
+/// What the pill says: the recipe's verb and the name of what it fills, or its own summary where it fills nothing
+/// (a comparison, a check).
+pub(crate) fn pill_text(recipe: &LegoRecipe) -> SharedString {
+    match recipe.makes() {
         Some(name) => t!("{verb} → {name}", verb = recipe.verb, name = isolate(name)),
         None => SharedString::from(recipe.summary.clone()),
     }
-}
-
-/// Asks the disk, off the UI thread, for the real name a mux of `recipe` will make: `clip_muxed (2).mp4` when
-/// `clip_muxed.mp4` is taken. `done` takes the name back on the UI thread. None for recipes that make nothing.
-pub(crate) fn lookup_output<T: 'static>(
-    recipe: &LegoRecipe,
-    cx: &mut Context<T>,
-    done: impl FnOnce(&mut T, Option<String>, &mut Context<T>) + 'static,
-) -> Option<gpui_kit::Task<()>> {
-    let glint_model::file_lego::LegoAction::MuxMedia { video, .. } = &recipe.action else {
-        return None;
-    };
-    let video = video.clone();
-    Some(cx.spawn(async move |this, cx| {
-        let name = cx
-            .background_executor()
-            .spawn(async move { glint_core::file_lego::mux_output_name(&video) })
-            .await;
-        let _ = this.update(cx, |this, cx| done(this, name, cx));
-    }))
 }
 
 /// The ring on a round layer: faint all the way round, and `fraction` (0 to 1) of it lit from the top.
@@ -204,16 +184,11 @@ mod tests {
     use glint_model::file_lego::classify_drop;
 
     #[test]
-    fn the_pill_names_what_a_mux_makes_and_says_the_summary_otherwise() {
-        let mux = classify_drop(&[r"C:\v\subs.srt".into()], r"C:\v\clip.mp4", false).unwrap();
-        assert_eq!(pill_text(&mux, None), "Mux subtitles → clip_muxed.mp4");
-        // The name the disk gave wins over the one that would be made on an empty folder.
-        assert_eq!(
-            pill_text(&mux, Some("clip_muxed (2).mp4")),
-            "Mux subtitles → clip_muxed (2).mp4"
-        );
+    fn the_pill_names_what_a_pack_fills_and_says_the_summary_otherwise() {
+        let pack = classify_drop(&[r"C:\a\notes.txt".into()], r"C:\a\bundle.zip", false).unwrap();
+        assert_eq!(pill_text(&pack), "Pack archive → bundle.zip");
         let compare = classify_drop(&[r"C:\a\v2.rs".into()], r"C:\a\v1.rs", false).unwrap();
-        assert_eq!(pill_text(&compare, None), "Compare with v1.rs");
+        assert_eq!(pill_text(&compare), "Compare with v1.rs");
     }
 
     #[test]

@@ -5,38 +5,10 @@
 
 use glint_model::entries::{FileEntry, is_archived, is_closed, is_online_only, is_recycled, is_remote};
 
-/// What rimage reads (convert.rs's `READS`).
-const CONVERTS: &[&str] = &[
+/// Pictures, by their extensions.
+const PICTURES: &[&str] = &[
     "avif", "bmp", "ff", "hdr", "jpg", "jpeg", "jpe", "jfif", "jxl", "png", "ppm", "pgm", "pbm", "psd", "qoi", "svg",
     "tif", "tiff", "webp",
-];
-/// What ExifTool writes (metadata.rs), for "Remove personal info".
-const EXIFTOOL: &[&str] = &[
-    "jpg", "jpeg", "jpe", "png", "tif", "tiff", "webp", "heic", "heif", "avif", "jxl", "gif", "dng", "cr2", "cr3",
-    "nef", "arw", "orf", "rw2", "raf", "psd", "mp4", "m4v", "mov", "3gp", "m4a", "pdf",
-];
-/// Office's files, cleaned in Glint itself.
-const OFFICE: &[&str] = &["docx", "docm", "xlsx", "xlsm", "pptx", "pptm"];
-/// Photos and videos whose date taken can be set.
-const DATED: &[&str] = &[
-    "jpg", "jpeg", "jpe", "png", "tif", "tiff", "webp", "heic", "heif", "avif", "jxl", "dng", "cr2", "cr3", "nef",
-    "arw", "orf", "rw2", "raf", "mp4", "m4v", "mov", "3gp",
-];
-/// What DuckDB reads (data_lens.rs). `txt` is read but never offered a data menu.
-const DUCK_READS: &[&str] = &["csv", "tsv", "tab", "psv", "json", "jsonl", "ndjson", "parquet"];
-/// What pandoc reads (docconvert.rs's reader).
-const DOC_READS: &[&str] = &[
-    "docx", "odt", "md", "markdown", "mdown", "mkd", "html", "htm", "xhtml", "epub", "tex", "latex", "rtf", "rst",
-    "org", "textile", "ipynb", "typ", "fb2",
-];
-/// What Make smaller does something with (shrink.rs's `kind_of`).
-const SHRINKS: &[&str] = &[
-    "mp4", "m4v", "mov", "mkv", "webm", "avi", "wmv", "flv", "mts", "m2ts", "ts", "3gp", "mpg", "mpeg", "jpg", "jpeg",
-    "jpe", "jfif", "bmp", "png", "pdf", "docx", "docm", "pptx", "pptm", "xlsx", "xlsm",
-];
-/// What lofty reads and writes details in (songtags.rs).
-const SONGS: &[&str] = &[
-    "mp3", "flac", "m4a", "m4b", "aac", "ogg", "oga", "opus", "wav", "aif", "aiff", "ape", "wv", "mpc", "spx",
 ];
 /// What FFmpeg reads as video.
 const VIDEO: &[&str] = &[
@@ -76,62 +48,14 @@ fn readable(e: &FileEntry) -> bool {
     !is_archived(e) && !is_closed(e) && !is_recycled(e) && !is_online_only(e)
 }
 
-/// The extension of a name, lower case (a dot-file has one: ".gitignore" is "gitignore").
-fn ext_of(name: &str) -> String {
-    name.rfind('.')
-        .and_then(|dot| name.get(dot + 1..))
-        .unwrap_or("")
-        .to_lowercase()
-}
-
-/// A picture Convert can read.
-pub fn can_convert(e: &FileEntry) -> bool {
-    !e.dir && has(CONVERTS, e.ext()) && readable(e)
-}
-
-/// A PDF on disk, there to be read.
-pub fn is_pdf_file(e: &FileEntry) -> bool {
-    !e.dir && e.ext() == "pdf" && readable(e)
-}
-
-/// A data file DuckDB reads.
-pub fn is_data_file(e: &FileEntry) -> bool {
-    !e.dir && has(DUCK_READS, e.ext()) && readable(e)
-}
-
-/// A file whose personal info Glint can take out.
-pub fn can_clean(e: &FileEntry) -> bool {
-    !e.dir && readable(e) && (has(EXIFTOOL, e.ext()) || has(OFFICE, e.ext()))
-}
-
-/// A photo or video whose date taken can be set.
-pub fn can_redate(e: &FileEntry) -> bool {
-    !e.dir && readable(e) && has(DATED, e.ext())
-}
-
-/// A file Make smaller works on.
-pub fn can_shrink(e: &FileEntry) -> bool {
-    readable(e) && !e.dir && has(SHRINKS, &ext_of(&e.name))
+/// A picture, there to be read.
+pub fn is_picture_file(e: &FileEntry) -> bool {
+    !e.dir && has(PICTURES, e.ext()) && readable(e)
 }
 
 /// Files and folders Compress in place takes: on the PC itself.
 pub fn can_compress_in_place(e: &FileEntry) -> bool {
     readable(e) && !is_remote(e) && !e.path.starts_with("\\\\")
-}
-
-/// A document Convert document takes.
-pub fn can_convert_doc(e: &FileEntry) -> bool {
-    readable(e) && !e.dir && has(DOC_READS, &ext_of(&e.name))
-}
-
-/// An Office file (Word, Excel, PowerPoint) on disk, there to be read.
-pub fn is_office_file(e: &FileEntry) -> bool {
-    !e.dir && readable(e) && has(OFFICE, e.ext())
-}
-
-/// A song whose details Glint edits.
-pub fn is_song(e: &FileEntry) -> bool {
-    !e.dir && readable(e) && has(SONGS, &ext_of(&e.name))
 }
 
 /// A video FFmpeg reads, on disk.
@@ -161,26 +85,20 @@ mod tests {
     use glint_model::entries::attr;
 
     #[test]
-    fn pictures_pdfs_and_data_are_told_by_extension_and_where_they_are() {
-        assert!(can_convert(&file("C:\\x", "a.PNG", 1, 0)));
-        assert!(!can_convert(&file("C:\\x", "a.txt", 1, 0)));
-        assert!(!can_convert(&folder("C:\\x", "pics.png")));
-        assert!(is_pdf_file(&file("C:\\x", "a.pdf", 1, 0)));
-        assert!(is_data_file(&file("C:\\x", "a.csv", 1, 0)));
-        assert!(
-            !is_data_file(&file("C:\\x", "a.txt", 1, 0)),
-            "txt is read by DuckDB but never offered"
-        );
-        let mut inside = file("C:\\x", "a.pdf", 1, 0);
+    fn pictures_are_told_by_extension_and_where_they_are() {
+        assert!(is_picture_file(&file("C:\\x", "a.PNG", 1, 0)));
+        assert!(!is_picture_file(&file("C:\\x", "a.txt", 1, 0)));
+        assert!(!is_picture_file(&folder("C:\\x", "pics.png")));
+        let mut inside = file("C:\\x", "a.png", 1, 0);
         inside.attrs |= attr::IN_ARCHIVE;
         assert!(
-            !is_pdf_file(&inside),
+            !is_picture_file(&inside),
             "what is inside an archive is not there to be read"
         );
-        let mut placeholder = file("C:\\x", "a.pdf", 1, 0);
+        let mut placeholder = file("C:\\x", "a.png", 1, 0);
         placeholder.attrs |= attr::OFFLINE;
         assert!(
-            !is_pdf_file(&placeholder),
+            !is_picture_file(&placeholder),
             "a cloud placeholder would be downloaded to be read"
         );
     }
@@ -204,16 +122,5 @@ mod tests {
         let mut share = folder("C:\\x", "docs");
         share.path = "\\\\server\\share\\docs".into();
         assert!(!can_compress_in_place(&share));
-    }
-
-    #[test]
-    fn documents_songs_and_shrinkables_use_the_dialogs_lists() {
-        assert!(can_convert_doc(&file("C:\\x", "a.docx", 1, 0)));
-        assert!(!can_convert_doc(&file("C:\\x", "a.png", 1, 0)));
-        assert!(is_song(&file("C:\\x", "a.flac", 1, 0)));
-        assert!(can_shrink(&file("C:\\x", "a.mp4", 1, 0)));
-        assert!(!can_shrink(&file("C:\\x", "a.txt", 1, 0)));
-        assert!(can_clean(&file("C:\\x", "a.docx", 1, 0)) && can_redate(&file("C:\\x", "a.heic", 1, 0)));
-        assert!(!can_redate(&file("C:\\x", "a.pdf", 1, 0)));
     }
 }

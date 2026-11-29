@@ -1,97 +1,11 @@
-//! Engine actions for contextual file-on-file drops ("File Lego"): lossless media muxing
-//! (subtitles or audio into video via FFmpeg) and single-file checksum verification against a sums
-//! sidecar file.
+//! Engine actions for contextual file-on-file drops ("File Lego"): single-file checksum verification
+//! against a sums sidecar file.
 
-use crate::actions;
 use crate::checksums;
 use crate::fsx::blocking;
 use glint_model::aware::{Algo, SumsWant};
-use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
-
-/// Builds the FFmpeg argument list for lossless stream muxing of `track` into `video`.
-pub(crate) fn mux_args(video: &Path, track: &Path, out: &Path, is_subtitles: bool) -> Vec<OsString> {
-    let ext = out
-        .extension()
-        .map(|e| e.to_string_lossy().to_ascii_lowercase())
-        .unwrap_or_default();
-    let mut args: Vec<OsString> = vec![
-        "-y".into(),
-        "-i".into(),
-        video.into(),
-        "-i".into(),
-        track.into(),
-        "-map".into(),
-        "0".into(),
-        "-map".into(),
-        "1".into(),
-        "-c".into(),
-        "copy".into(),
-    ];
-    if is_subtitles && matches!(ext.as_str(), "mp4" | "m4v") {
-        args.extend(["-c:s".into(), "mov_text".into()]);
-    }
-    args.push(out.into());
-    args
-}
-
-/// Where the mux of `video` is written: beside it, as `<stem>_muxed.<ext>`, under a free name.
-fn mux_output_path(video: &Path) -> Result<PathBuf, String> {
-    let parent = video
-        .parent()
-        .ok_or_else(|| "Could not determine output folder".to_string())?;
-    let stem = video
-        .file_stem()
-        .map(|s| s.to_string_lossy().into_owned())
-        .unwrap_or_else(|| "video".to_string());
-    let ext = video
-        .extension()
-        .map(|e| e.to_string_lossy().into_owned())
-        .unwrap_or_else(|| "mp4".to_string());
-    let candidate = parent.join(format!("{stem}_muxed.{ext}"));
-    // `free_name` numbers from (2) whatever the name is, so it is asked only when the plain one is taken.
-    Ok(if candidate.exists() {
-        crate::queue::free_name(&candidate)
-    } else {
-        candidate
-    })
-}
-
-/// The file name a mux of `video` will make (`clip_muxed.mp4`, or `clip_muxed (2).mp4` when that is taken), for
-/// the drop's pill. Looks at the disk: call it off the UI thread.
-pub fn mux_output_name(video: &str) -> Option<String> {
-    let out = mux_output_path(Path::new(video)).ok()?;
-    out.file_name().map(|n| n.to_string_lossy().into_owned())
-}
-
-/// Losslessly muxes `track` (subtitles or audio) into `video`, writing a sibling `<stem>_muxed.<ext>`
-/// file without overwriting existing files. Returns the created file path.
-pub async fn mux_track(video: String, track: String, is_subtitles: bool) -> Result<String, String> {
-    blocking(move || mux_track_sync(Path::new(&video), Path::new(&track), is_subtitles)).await
-}
-
-fn mux_track_sync(video: &Path, track: &Path, is_subtitles: bool) -> Result<String, String> {
-    if !video.is_file() {
-        return Err(format!("Video file not found: {}", video.display()));
-    }
-    if !track.is_file() {
-        return Err(format!("Track file not found: {}", track.display()));
-    }
-    let out = mux_output_path(video)?;
-
-    let mut command = crate::tools::command("ffmpeg")?;
-    command.args(mux_args(video, track, &out, is_subtitles));
-    let stop = AtomicBool::new(false);
-    if let Err(err) = actions::run_tool(command, "FFmpeg", &stop, |_| {}) {
-        let _ = std::fs::remove_file(&out);
-        return Err(err);
-    }
-    if !out.is_file() {
-        return Err("FFmpeg did not create the muxed video".into());
-    }
-    Ok(out.to_string_lossy().into_owned())
-}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SingleCheckResult {
@@ -183,44 +97,6 @@ pub(crate) fn verify_single_sync(file: &Path, sums_file: &str) -> Result<SingleC
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn the_mux_names_its_output_beside_the_video_and_avoids_a_taken_name() {
-        let dir = std::env::temp_dir().join(format!("glint-mux-name-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let video = dir.join("clip.mp4");
-        assert_eq!(
-            mux_output_name(&video.to_string_lossy()).as_deref(),
-            Some("clip_muxed.mp4")
-        );
-        std::fs::write(dir.join("clip_muxed.mp4"), b"x").unwrap();
-        let next = mux_output_name(&video.to_string_lossy()).unwrap();
-        assert_ne!(next, "clip_muxed.mp4");
-        assert!(next.starts_with("clip_muxed") && next.ends_with(".mp4"), "{next}");
-        let _ = std::fs::remove_dir_all(&dir);
-    }
-
-    #[test]
-    fn builds_mux_arguments_for_mp4_subtitles_and_mkv_audio() {
-        let args_mp4 = mux_args(
-            Path::new(r"C:\v\clip.mp4"),
-            Path::new(r"C:\v\subs.srt"),
-            Path::new(r"C:\v\clip_muxed.mp4"),
-            true,
-        );
-        let strs: Vec<String> = args_mp4.iter().map(|s| s.to_string_lossy().into_owned()).collect();
-        assert!(strs.contains(&"mov_text".to_string()));
-        assert_eq!(strs.last().map(String::as_str), Some(r"C:\v\clip_muxed.mp4"));
-
-        let args_mkv = mux_args(
-            Path::new(r"C:\v\clip.mkv"),
-            Path::new(r"C:\v\audio.flac"),
-            Path::new(r"C:\v\clip_muxed.mkv"),
-            false,
-        );
-        let mkv_strs: Vec<String> = args_mkv.iter().map(|s| s.to_string_lossy().into_owned()).collect();
-        assert!(!mkv_strs.contains(&"mov_text".to_string()));
-    }
 
     #[test]
     fn verifies_single_file_against_sha256_sidecar() {

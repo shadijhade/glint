@@ -16,35 +16,6 @@ pub enum CompressFormat {
     TarZst,
 }
 
-/// Which of the media studio's tools was chosen.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum MediaTool {
-    /// "Convert or shrink…": MP4, HEVC, AV1, to fit a size.
-    Convert,
-    /// "Take the sound out…".
-    Audio,
-    /// "Make a GIF…".
-    Gif,
-    /// "Make subtitles…".
-    Subtitles,
-    /// "Even out the volume…".
-    Volume,
-}
-
-/// Which of the PDF tools was chosen.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum PdfTool {
-    Merge,
-    Split,
-    Keep,
-    Rotate,
-    Optimize,
-    Images,
-    Encrypt,
-    Decrypt,
-    Stamp,
-}
-
 /// Which way a cloud file is kept.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CloudPin {
@@ -169,22 +140,6 @@ pub enum MenuEvent {
     CompressInPlace { paths: Vec<String> },
     /// "Compress to > With a password…".
     CompressWithPassword { paths: Vec<String> },
-    /// "Make smaller…".
-    MakeSmaller { paths: Vec<String> },
-    /// "Convert picture…".
-    ConvertPictures { paths: Vec<String> },
-    /// One of the media studio's tools.
-    Media { paths: Vec<String>, tool: MediaTool },
-    /// "Edit song details…".
-    EditSongs { paths: Vec<String> },
-    /// "Convert document…".
-    ConvertDocument { paths: Vec<String> },
-    /// "Query N files together…".
-    QueryTogether { paths: Vec<String> },
-    /// "Convert data…".
-    ConvertData { paths: Vec<String> },
-    /// A PDF tool.
-    PdfTools { paths: Vec<String>, tool: PdfTool },
     /// "Set as desktop background".
     SetWallpaper { path: String },
     /// "Rotate right" / "Rotate left".
@@ -213,10 +168,6 @@ pub enum MenuEvent {
     // ---- Cleaning up and sharing ----
     /// "Clean up…".
     Cleanup { folder: String },
-    /// "Remove personal info…".
-    RemovePersonalInfo { paths: Vec<String> },
-    /// "Change when it was taken…".
-    ChangeDateTaken { paths: Vec<String> },
     /// "Share…": the Share dialog, with these files to send to a device nearby or through Windows.
     Share { paths: Vec<String> },
     /// "Copy permalink": copies an unbreakable `glint://` NTFS/ReFS file-ID URI for `path`.

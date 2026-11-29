@@ -171,8 +171,6 @@ pub struct Workspace {
     status: Entity<StatusBar>,
     /// The copy queue's panel (or its pill), over the bottom end of the window.
     queue: Entity<CopyQueue>,
-    /// What a drag of pictures or videos out of a pane delivers, while one is under way (docked at the end edge).
-    strip: Entity<crate::components::transform_strip::TransformStrip>,
     /// The item, background and folder menus, drawn over everything when one is open.
     menus: Entity<MenuHost>,
     /// Hop mode's layer (Alt+J), drawn over everything.
@@ -247,7 +245,6 @@ impl Workspace {
         let sidebar = cx.new(|cx| Sidebar::new(window, cx));
         let status = cx.new(|cx| StatusBar::new(window, cx));
         let queue = cx.new(|cx| CopyQueue::new(window, cx));
-        let strip = cx.new(crate::components::transform_strip::TransformStrip::new);
         let menus = cx.new(MenuHost::new);
         let hop = cx.new(|cx| HopOverlay::new(window, cx));
         let (first, first_subscriptions) = Self::build_pane(0, window, cx);
@@ -364,7 +361,6 @@ impl Workspace {
             sidebar,
             status,
             queue,
-            strip,
             menus,
             hop,
             settings_events: None,
@@ -1042,18 +1038,6 @@ impl Workspace {
             CommandBarEvent::RunTask { folder, command } => self
                 .terminal
                 .update(cx, |terminal, cx| terminal.run_task(folder, command, window, cx)),
-            CommandBarEvent::VirtualDrag { paths, transform } => {
-                let drag = dragdrop::drag_transformed(cx, MAIN, paths.clone(), transform.clone());
-                window
-                    .spawn(cx, async move |cx| {
-                        if let Err(err) = drag.await {
-                            let _ = cx.update(|window, cx| {
-                                window.push_notification(Notification::error(err).title(t!("Couldn't start drag")), cx);
-                            });
-                        }
-                    })
-                    .detach();
-            }
         }
     }
 
@@ -1267,88 +1251,16 @@ impl Workspace {
             FileGridEvent::ZoomOut { anchor } => self.zoom_view(pane, false, anchor.clone(), cx),
             FileGridEvent::Limit { inward } => self.bump(pane, *inward, window, cx),
             FileGridEvent::FileLego(recipe) => Self::run_file_lego(recipe.clone(), window, cx),
-            FileGridEvent::CopyVideoFrame { path, seconds } => {
-                let win = cx
-                    .try_global::<core_bridge::Core>()
-                    .and_then(|c| c.app.window(MAIN).or_else(|| c.app.windows().into_values().next()));
-                let (path, seconds) = (path.clone(), *seconds);
-                let stamp = crate::components::preview::player::engine::clock(seconds);
-                window
-                    .spawn(cx, async move |cx| {
-                        let Some(win) = win else {
-                            let _ = cx.update(|window, cx| {
-                                window.push_notification(
-                                    Notification::error(t!("Main window unavailable")).title(t!("Couldn't copy frame")),
-                                    cx,
-                                );
-                            });
-                            return;
-                        };
-                        let res = core_bridge::run(glint_core::scrub::copy_frame_to_clipboard(win, path, seconds))
-                            .await
-                            .and_then(|r| r);
-                        let _ = cx.update(|window, cx| match res {
-                            Ok(()) => window.push_notification(
-                                Notification::success(t!("Copied video frame at {time}", time = stamp)),
-                                cx,
-                            ),
-                            Err(err) => {
-                                window.push_notification(Notification::error(err).title(t!("Couldn't copy frame")), cx)
-                            }
-                        });
-                    })
-                    .detach();
-            }
-            FileGridEvent::SliceVideoClip {
-                path,
-                start_sec,
-                end_sec,
-                format,
-            } => {
-                let (path, start_sec, end_sec, format) = (path.clone(), *start_sec, *end_sec, *format);
-                window
-                    .spawn(cx, async move |cx| {
-                        let res = core_bridge::run(glint_core::scrub::slice_clip(path, start_sec, end_sec, format))
-                            .await
-                            .and_then(|r| r);
-                        let _ = cx.update(|window, cx| match res {
-                            Ok(out) => {
-                                let name = base_name(&out).to_string();
-                                let folder = glint_model::paths::parent_path(&out);
-                                Self::explorer(cx, |e, cx| {
-                                    e.remember_undo(
-                                        format!("slice {name}"),
-                                        explorer::UndoAction::Recycle(vec![out.clone()]),
-                                        cx,
-                                    );
-                                    e.reload_folder(&folder, cx);
-                                    e.flash_paths([out], cx);
-                                });
-                                window.push_notification(
-                                    Notification::success(t!("Created clip {name}", name = name)),
-                                    cx,
-                                );
-                            }
-                            Err(err) => {
-                                window.push_notification(Notification::error(err).title(t!("Couldn't slice clip")), cx)
-                            }
-                        });
-                    })
-                    .detach();
-            }
         }
     }
 
     /// Executes a contextual file-on-file drop recipe ("File Lego").
     fn run_file_lego(recipe: glint_model::file_lego::LegoRecipe, window: &mut Window, cx: &mut App) {
-        use glint_model::file_lego::{LegoAction, MuxKind};
+        use glint_model::file_lego::LegoAction;
         haptics::trigger(HapticCue::BasketSnap, state::try_settings(cx).is_none_or(|s| s.haptics));
         match recipe.action {
             LegoAction::CompareFiles { left, right } => {
                 dialogs::compare_files::open(window, cx, left, right);
-            }
-            LegoAction::MergePdf { files, .. } => {
-                dialogs::pdf::open(window, cx, files, dialogs::pdf::PdfMode::Merge);
             }
             LegoAction::PackArchive { files, target_archive } => {
                 let fmt = if target_archive.to_ascii_lowercase().ends_with(".7z") {
@@ -1359,35 +1271,6 @@ impl Workspace {
                 let mut all = vec![target_archive];
                 all.extend(files);
                 Self::compress(all, fmt, window, cx);
-            }
-            LegoAction::MuxMedia { video, track, kind } => {
-                let is_subs = matches!(kind, MuxKind::Subtitles);
-                window
-                    .spawn(cx, async move |cx| {
-                        let res = core_bridge::run(glint_core::file_lego::mux_track(video, track, is_subs))
-                            .await
-                            .and_then(|r| r);
-                        let _ = cx.update(|window, cx| match res {
-                            Ok(out) => {
-                                let name = glint_model::paths::base_name(&out).to_string();
-                                let folder = glint_model::paths::parent_path(&out);
-                                Self::explorer(cx, |e, cx| {
-                                    e.remember_undo(
-                                        format!("mux {name}"),
-                                        explorer::UndoAction::Recycle(vec![out.clone()]),
-                                        cx,
-                                    );
-                                    e.reload_folder(&folder, cx);
-                                    e.flash_paths([out], cx);
-                                });
-                                window.push_notification(Notification::success(t!("Created {name}", name = name)), cx);
-                            }
-                            Err(err) => {
-                                window.push_notification(Notification::error(err).title(t!("Couldn't mux media")), cx);
-                            }
-                        });
-                    })
-                    .detach();
             }
             LegoAction::VerifyChecksum { file, sums_file } => {
                 window
@@ -1586,24 +1469,6 @@ impl Workspace {
             }
             MenuEvent::CompressWithPassword { paths } => Self::compress_with_password(paths.clone(), window, cx),
             // Doing things to files.
-            MenuEvent::MakeSmaller { paths } => {
-                dialogs::shrink::open(window, cx, paths.clone(), |window, cx, folders| {
-                    Self::compress(folders, explorer::CompressFormat::SevenZ, window, cx)
-                })
-            }
-            MenuEvent::ConvertPictures { paths } => dialogs::convert::open(window, cx, paths.clone()),
-            MenuEvent::Media { paths, tool } => dialogs::media::open(window, cx, paths.clone(), *tool),
-            MenuEvent::EditSongs { paths } => dialogs::song::open(window, cx, paths.clone()),
-            MenuEvent::ConvertDocument { paths } => dialogs::doc_convert::open(window, cx, paths.clone(), None),
-            MenuEvent::QueryTogether { paths } => dialogs::data_tools::query_together(window, cx, paths.clone()),
-            MenuEvent::ConvertData { paths } => dialogs::data_tools::convert_data(window, cx, paths.clone()),
-            MenuEvent::PdfTools { paths, tool } => dialogs::pdf::open(window, cx, paths.clone(), (*tool).into()),
-            MenuEvent::RemovePersonalInfo { paths } => {
-                dialogs::metadata::open(window, cx, paths.clone(), dialogs::metadata::Mode::Scrub)
-            }
-            MenuEvent::ChangeDateTaken { paths } => {
-                dialogs::metadata::open(window, cx, paths.clone(), dialogs::metadata::Mode::Date)
-            }
             // Sharing: one dialog, for nearby devices and Windows' Share.
             MenuEvent::Share { paths } => {
                 dialogs::share::open(window, cx, paths.clone());
@@ -3015,7 +2880,6 @@ impl Render for Workspace {
             })
             // Over everything: the copy queue, then any open menu above it.
             .child(self.queue.clone())
-            .child(self.strip.clone())
             .child(self.menus.clone())
             .when_some(self.mark_menu.as_ref(), |root, menu| root.child(menu.element()))
             // Above all of it: hop mode's badges, while the mode is on.

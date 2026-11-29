@@ -175,13 +175,13 @@ mod tests {
     #[test]
     fn typing_the_submenu_and_the_row_finds_it_and_a_label_match_beats_a_path_only_one() {
         let nodes = vec![
-            submenu("PDF tools", false, vec![item("Add a password…", "p")]),
+            submenu("Compress to", false, vec![item("With a password…", "p")]),
             submenu("Passwords", false, vec![item("Open", "o")]),
             item("Password", "w"),
         ];
-        let found = matches(&nodes, "pdf pass");
-        assert_eq!(labels(&found), ["Add a password…"]);
-        assert_eq!(found[0].path.as_deref(), Some("PDF tools"));
+        let found = matches(&nodes, "compress pass");
+        assert_eq!(labels(&found), ["With a password…"]);
+        assert_eq!(found[0].path.as_deref(), Some("Compress to"));
 
         let found = matches(&nodes, "pass");
         assert!(found.len() >= 3, "{:?}", labels(&found));

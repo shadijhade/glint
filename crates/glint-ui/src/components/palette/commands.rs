@@ -5,7 +5,7 @@
 
 use crate::actions::{self, Binding};
 use crate::components::menus::kinds::*;
-use crate::components::menus::{CompressFormat, MediaTool, MenuEvent, PdfTool, smart};
+use crate::components::menus::{CompressFormat, MenuEvent, smart};
 use crate::explorer::{Drive, KnownId, TabId};
 use crate::kit::prelude::*;
 use crate::{i18n, t};
@@ -1214,8 +1214,6 @@ fn share_and_files(inputs: &Inputs, place: &Place) -> Vec<Command> {
     use IconName as I;
     let entries = inputs.chosen_entries.as_slice();
     let all = paths_of(entries);
-    let any = |test: fn(&FileEntry) -> bool| entries.iter().any(test);
-    let count = |test: fn(&FileEntry) -> bool| entries.iter().filter(|e| test(e)).count();
     let on_disk_only = !inputs.in_archive && !place.remote && !place.closed_items && !place.bin;
     let mut out: Vec<Command> = Vec::new();
     let mut add = |condition: bool, command: Command| {
@@ -1260,15 +1258,6 @@ fn share_and_files(inputs: &Inputs, place: &Place) -> Vec<Command> {
         );
     }
     add(
-        entries.iter().any(|e| can_shrink(e) || e.dir),
-        menu(
-            "shrink",
-            t!("Make the selection smaller: videos that look the same, photos, PDFs, Office files"),
-            I::Minimize2,
-            MenuEvent::MakeSmaller { paths: all.clone() },
-        ),
-    );
-    add(
         !entries.is_empty() && entries.iter().all(can_compress_in_place),
         menu(
             "compress-in-place",
@@ -1285,140 +1274,6 @@ fn share_and_files(inputs: &Inputs, place: &Place) -> Vec<Command> {
             I::FileCheck,
             Kind::Action,
             Run::ToUtf8(all.clone()),
-        ),
-    );
-    add(
-        any(can_convert_doc),
-        menu(
-            "convert-doc",
-            t!("Convert the selected documents: Word, PDF, Markdown, HTML, EPUB, PowerPoint…"),
-            I::FileType,
-            MenuEvent::ConvertDocument { paths: all.clone() },
-        ),
-    );
-    add(
-        any(is_song),
-        menu(
-            "song-details",
-            t!("Edit the selected songs' details: title, artist, album, track, cover"),
-            I::Music,
-            MenuEvent::EditSongs { paths: all.clone() },
-        ),
-    );
-    let media = |tool| MenuEvent::Media {
-        paths: all.clone(),
-        tool,
-    };
-    add(
-        any(is_media_file),
-        menu(
-            "media-volume",
-            t!("Even out the volume of the selected recordings and videos"),
-            I::Volume2,
-            media(MediaTool::Volume),
-        ),
-    );
-    add(
-        any(can_convert),
-        menu(
-            "convert",
-            t!("Convert the selected pictures: JPEG, PNG, WebP or AVIF, smaller"),
-            I::ImageDown,
-            MenuEvent::ConvertPictures { paths: all.clone() },
-        ),
-    );
-    add(
-        any(is_video_file),
-        menu(
-            "media-convert",
-            t!("Convert or shrink the selected videos (MP4, HEVC, AV1, to fit a size)"),
-            I::Film,
-            media(MediaTool::Convert),
-        ),
-    );
-    add(
-        any(is_media_file),
-        menu(
-            "media-audio",
-            t!("Take the sound out of the selected videos or recordings"),
-            I::AudioLines,
-            media(MediaTool::Audio),
-        ),
-    );
-    add(
-        any(is_video_file),
-        menu(
-            "media-gif",
-            t!("Make a GIF of the selected video"),
-            I::Clapperboard,
-            media(MediaTool::Gif),
-        ),
-    );
-    add(
-        any(can_clean),
-        menu(
-            "remove-personal-info",
-            t!("Remove personal info: where, who and with what, before sharing"),
-            I::EyeOff,
-            MenuEvent::RemovePersonalInfo { paths: all.clone() },
-        ),
-    );
-    add(
-        any(can_redate),
-        menu(
-            "date-taken",
-            t!("Change when the selected photos or videos were taken"),
-            I::CalendarClock,
-            MenuEvent::ChangeDateTaken { paths: all.clone() },
-        ),
-    );
-    add(
-        count(is_data_file) > 1,
-        menu(
-            "query-together",
-            t!("Query the selected data files together with SQL (DuckDB)"),
-            I::Sigma,
-            MenuEvent::QueryTogether { paths: all.clone() },
-        ),
-    );
-    add(
-        any(is_data_file),
-        menu(
-            "convert-data",
-            t!("Convert the selected data files: CSV, Parquet or JSON lines"),
-            I::FileCog,
-            MenuEvent::ConvertData { paths: all.clone() },
-        ),
-    );
-    let pdf = |tool| MenuEvent::PdfTools {
-        paths: all.clone(),
-        tool,
-    };
-    add(
-        count(is_pdf_file) > 1,
-        menu(
-            "pdf-merge",
-            t!("Merge the selected PDFs into one"),
-            I::FileStack,
-            pdf(PdfTool::Merge),
-        ),
-    );
-    add(
-        any(is_pdf_file),
-        menu(
-            "pdf-tools",
-            t!("PDF tools: split, pages, smaller, pictures, passwords, stamp"),
-            I::FileText,
-            pdf(PdfTool::Optimize),
-        ),
-    );
-    add(
-        any(is_media_file),
-        menu(
-            "media-subtitles",
-            t!("Make subtitles for the selected videos (heard on this PC)"),
-            I::Captions,
-            media(MediaTool::Subtitles),
         ),
     );
     out

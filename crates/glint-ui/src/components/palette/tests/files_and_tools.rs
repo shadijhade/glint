@@ -3,7 +3,7 @@
 
 use super::super::commands::{Command, Inputs, Run, actions, all};
 use crate::actions as keys;
-use crate::components::menus::{CompressFormat, MediaTool, MenuEvent, PdfTool};
+use crate::components::menus::{CompressFormat, MenuEvent};
 use crate::explorer::fake::{file, folder};
 use glint_core::openers::Opener;
 use glint_core::projects::{Task, TaskGroup};
@@ -83,19 +83,9 @@ fn emptying_the_recycle_bin_is_always_offered_and_asks_the_window_to_confirm() {
 }
 
 #[test]
-fn a_video_is_offered_the_media_tools_and_a_pdf_is_not() {
+fn a_video_is_offered_compress() {
     let commands = actions(&with_selected(&["clip.mp4"]));
     let p = path("clip.mp4");
-    assert_eq!(
-        menu_event(find(&commands, "media-convert").unwrap()),
-        MenuEvent::Media {
-            paths: vec![p.clone()],
-            tool: MediaTool::Convert
-        }
-    );
-    for id in ["media-gif", "media-audio", "media-subtitles", "media-volume", "shrink"] {
-        assert!(find(&commands, id).is_some(), "{id} applies to a video");
-    }
     assert_eq!(
         menu_event(find(&commands, "compress").unwrap()),
         MenuEvent::Compress {
@@ -103,15 +93,12 @@ fn a_video_is_offered_the_media_tools_and_a_pdf_is_not() {
             format: CompressFormat::Zip
         }
     );
-    for id in ["pdf-tools", "pdf-merge", "convert", "convert-data", "song-details"] {
-        assert!(find(&commands, id).is_none(), "{id} does not apply to a video");
-    }
 }
 
 #[test]
 fn nothing_selected_offers_none_of_the_selection_commands() {
     let commands = actions(&with_selected(&[]));
-    for id in ["compress", "shrink", "convert-doc", "copy-other"] {
+    for id in ["compress", "copy-other"] {
         assert!(find(&commands, id).is_none(), "{id}");
     }
     // With nothing chosen the folder is the subject.
@@ -119,22 +106,6 @@ fn nothing_selected_offers_none_of_the_selection_commands() {
         find(&commands, "defender").unwrap().label.as_ref(),
         "Scan this folder with Microsoft Defender"
     );
-}
-
-#[test]
-fn merging_pdfs_needs_two_and_data_queries_need_two() {
-    let one = actions(&with_selected(&["a.pdf", "a.csv"]));
-    assert!(find(&one, "pdf-tools").is_some() && find(&one, "convert-data").is_some());
-    assert!(find(&one, "pdf-merge").is_none() && find(&one, "query-together").is_none());
-    let two = actions(&with_selected(&["a.pdf", "b.pdf", "a.csv", "b.csv"]));
-    assert_eq!(
-        menu_event(find(&two, "pdf-merge").unwrap()),
-        MenuEvent::PdfTools {
-            paths: ["a.pdf", "b.pdf", "a.csv", "b.csv"].map(path).to_vec(),
-            tool: PdfTool::Merge
-        }
-    );
-    assert!(find(&two, "query-together").is_some());
 }
 
 #[test]

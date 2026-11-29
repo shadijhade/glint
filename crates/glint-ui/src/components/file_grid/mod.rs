@@ -136,15 +136,6 @@ pub enum FileGridEvent {
     Limit { inward: bool },
     /// Contextual file-on-file drop ("File Lego") was dropped onto a target file tile.
     FileLego(glint_model::file_lego::LegoRecipe),
-    /// Frame snatched (`C`) while scrubbing a video tile.
-    CopyVideoFrame { path: String, seconds: f64 },
-    /// Clip sliced (`Shift+Drag`, optional `Alt` for GIF) directly on a video tile.
-    SliceVideoClip {
-        path: String,
-        start_sec: f64,
-        end_sec: f64,
-        format: glint_core::scrub::QuickClipFormat,
-    },
 }
 
 impl EventEmitter<FileGridEvent> for FileGrid {}
@@ -210,16 +201,13 @@ struct GridLegoHover {
     ready: bool,
     /// Keys the badge's ring for this dwell.
     turn: u64,
-    /// The name the disk gave what the recipe makes (a mux's new file).
-    output: Option<String>,
     _timer: Task<()>,
-    _lookup: Option<Task<()>>,
 }
 
 impl GridLegoHover {
     /// What the pill says now.
     fn words(&self) -> SharedString {
-        lego::pill_text(&self.recipe, self.output.as_deref())
+        lego::pill_text(&self.recipe)
     }
 }
 
@@ -1002,22 +990,6 @@ impl FileGrid {
                     self.explorer.update(cx, |explorer, cx| explorer.select_only(None, cx));
                 }
             }
-            // Bare `c` while scrubbing a video tile snatches the frame under the cursor to the clipboard.
-            ("c", false, false)
-                if !modifiers.shift
-                    && self
-                        .scrub
-                        .current()
-                        .and_then(|(_, scrub)| scrub.read(cx).current_seconds())
-                        .is_some() =>
-            {
-                if let Some((path, scrub)) = self.scrub.current()
-                    && let Some(seconds) = scrub.read(cx).current_seconds()
-                {
-                    cx.stop_propagation();
-                    cx.emit(FileGridEvent::CopyVideoFrame { path, seconds });
-                }
-            }
             // Type-ahead: jump to the next name starting with what was typed; one letter repeated cycles.
             _ if !ctrl && !modifiers.alt => {
                 let typed = keystroke
@@ -1205,12 +1177,9 @@ impl FileGrid {
         }
     }
 
-    /// What the pill says for the recipe on `path`: the real output name where the dwell has found it.
-    fn lego_words(&self, path: &str, recipe: &glint_model::file_lego::LegoRecipe) -> SharedString {
-        match self.lego_hover.as_ref().filter(|h| h.path.eq_ignore_ascii_case(path)) {
-            Some(hover) => lego::pill_text(recipe, hover.output.as_deref()),
-            None => lego::pill_text(recipe, None),
-        }
+    /// What the pill says for `recipe`.
+    fn lego_words(&self, recipe: &glint_model::file_lego::LegoRecipe) -> SharedString {
+        lego::pill_text(recipe)
     }
 
     /// Files dragged over the grid moved (every grid hears every move): answer what a drop at the pointer would
@@ -1296,18 +1265,6 @@ impl FileGrid {
                             cx.notify();
                         });
                     });
-                    let lookup_path = target_path.clone();
-                    let lookup = lego::lookup_output(&recipe, cx, move |grid: &mut Self, name, cx| {
-                        if let Some(hover) = grid
-                            .lego_hover
-                            .as_mut()
-                            .filter(|h| h.path.eq_ignore_ascii_case(&lookup_path))
-                            && hover.output != name
-                        {
-                            hover.output = name;
-                            cx.notify();
-                        }
-                    });
                     self.lego_hover = Some(GridLegoHover {
                         path: target_path,
                         name: target_name,
@@ -1315,9 +1272,7 @@ impl FileGrid {
                         started: now,
                         ready: false,
                         turn: lego::next_turn(),
-                        output: None,
                         _timer: timer,
-                        _lookup: lookup,
                     });
                     // The ring starts filling now.
                     cx.notify();
@@ -1330,7 +1285,7 @@ impl FileGrid {
         }
 
         if let Some((path, name, recipe)) = active_lego {
-            let words = self.lego_words(&path, &recipe).to_string();
+            let words = self.lego_words(&recipe).to_string();
             drops::answer(
                 cx,
                 Answer::Accept(Under {
@@ -1768,9 +1723,7 @@ impl Render for FileGrid {
                 _ => None,
             },
             drop_pill: match &drop_over {
-                Some(DropOver::Lego { path, recipe }) => {
-                    Some((path.clone(), self.lego_words(path, recipe).to_string()))
-                }
+                Some(DropOver::Lego { path, recipe }) => Some((path.clone(), self.lego_words(recipe).to_string())),
                 _ => None,
             },
             lego_arming: self

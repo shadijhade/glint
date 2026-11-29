@@ -280,52 +280,10 @@ fn a_compare_label_keeps_an_arabic_name_whole() {
 #[test]
 fn files_get_the_tools_that_read_them() {
     let _guard = english();
-    let pdf = item_menu(&[text("a.pdf"), text("b.pdf")], &ctx());
-    assert_eq!(
-        labels(&pdf)
-            .into_iter()
-            .skip_while(|l| l != "# PDF")
-            .skip(1)
-            .take_while(|l| l != "-")
-            .collect::<Vec<_>>(),
-        [
-            "Merge 2 PDFs…",
-            "Split…",
-            "Keep or take out pages…",
-            "Make smaller",
-            "More PDF tools>",
-        ]
-    );
-    assert_eq!(
-        labels(submenu(&pdf, "More PDF tools")),
-        [
-            "Turn pages…",
-            "Save its pictures…",
-            "-",
-            "Add a password…",
-            "Take the password off…",
-            "Stamp…",
-        ]
-    );
-    let video = item_menu(&[text("a.mp4")], &ctx());
-    assert_eq!(
-        labels(submenu(&video, "More video tools")),
-        ["Make subtitles…", "Even out the volume…", "Make smaller…"]
-    );
-    let song = item_menu(&[text("a.mp3")], &ctx());
-    assert!(find(&song, "Make a GIF…").is_none() && find(&song, "Edit song details…").is_some());
     let picture = item_menu(&[text("a.jpg")], &ctx());
-    for want in [
-        "Convert picture…",
-        "Set as desktop background",
-        "Rotate right",
-        "Rotate left",
-        "Change when it was taken…",
-    ] {
+    for want in ["Set as desktop background", "Rotate right", "Rotate left"] {
         assert!(find(&picture, want).is_some(), "{want}");
     }
-    let data = item_menu(&[text("a.csv"), text("b.parquet")], &ctx());
-    assert!(find(&data, "Query 2 files together…").is_some() && find(&data, "Convert data…").is_some());
     let age = item_menu(&[text("a.txt.age")], &ctx());
     assert!(
         find(&age, "Decrypt…").is_none() && find(&age, "Encrypt…").is_none(),

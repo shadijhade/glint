@@ -18,7 +18,6 @@ msgstr "修改日期"
 #: crates/glint-model/src/columns.rs
 #: crates/glint-ui/src/components/file_grid/mod.rs
 #: crates/glint-ui/src/components/menus/folder.rs
-#: crates/glint-ui/src/dialogs/metadata.rs
 msgid "Date taken"
 msgstr "拍摄日期"
 
@@ -27,7 +26,6 @@ msgstr "拍摄日期"
 #: crates/glint-ui/src/components/file_grid/mod.rs
 #: crates/glint-ui/src/components/menus/folder.rs
 #: crates/glint-ui/src/components/preview/details.rs
-#: crates/glint-ui/src/dialogs/data_tools.rs
 msgid "Type"
 msgstr "类型"
 
@@ -35,7 +33,6 @@ msgstr "类型"
 #: crates/glint-ui/src/components/file_grid/mod.rs
 #: crates/glint-ui/src/components/menus/folder.rs
 #: crates/glint-ui/src/components/preview/details.rs
-#: crates/glint-ui/src/dialogs/convert.rs
 msgid "Size"
 msgstr "大小"
 
@@ -47,11 +44,11 @@ msgstr "尺寸"
 msgid "Duration"
 msgstr "时长"
 
-#: crates/glint-model/src/columns.rs crates/glint-ui/src/dialogs/song.rs
+#: crates/glint-model/src/columns.rs
 msgid "Artist"
 msgstr "艺术家"
 
-#: crates/glint-model/src/columns.rs crates/glint-ui/src/dialogs/song.rs
+#: crates/glint-model/src/columns.rs
 msgid "Album"
 msgstr "专辑"
 
@@ -88,13 +85,11 @@ msgstr "任意文件夹"
 #: crates/glint-ui/src/components/menus/item.rs
 #: crates/glint-ui/src/components/this_pc/mod.rs
 #: crates/glint-ui/src/dialogs/compare_files.rs
-#: crates/glint-ui/src/dialogs/pdf.rs crates/glint-ui/src/dialogs/song.rs
 #: crates/glint-ui/src/explorer/types.rs
 msgid "Pictures"
 msgstr "图片"
 
 #: crates/glint-model/src/columns.rs crates/glint-model/src/file_types.rs
-#: crates/glint-ui/src/components/menus/item.rs
 #: crates/glint-ui/src/components/this_pc/mod.rs
 #: crates/glint-ui/src/explorer/types.rs
 msgid "Videos"
@@ -102,7 +97,7 @@ msgstr "视频"
 
 #: crates/glint-model/src/columns.rs
 #: crates/glint-ui/src/components/this_pc/mod.rs
-#: crates/glint-ui/src/dialogs/media.rs crates/glint-ui/src/explorer/types.rs
+#: crates/glint-ui/src/explorer/types.rs
 msgid "Music"
 msgstr "音乐"
 
@@ -137,7 +132,6 @@ msgid "Images"
 msgstr "图片"
 
 #: crates/glint-model/src/file_types.rs
-#: crates/glint-ui/src/components/menus/item.rs
 msgid "Audio"
 msgstr "音频"
 
@@ -148,7 +142,6 @@ msgstr "压缩包"
 
 #: crates/glint-model/src/file_types.rs
 #: crates/glint-ui/src/components/address_bar/find.rs
-#: crates/glint-ui/src/components/menus/item.rs
 #: crates/glint-ui/src/components/this_pc/mod.rs
 #: crates/glint-ui/src/explorer/types.rs
 msgid "Documents"
@@ -284,7 +277,6 @@ msgstr "Parquet 文件"
 
 #. the Type column's words; % is the file's extension in capitals ("% image" reads "PNG image").
 #: crates/glint-model/src/file_types.rs
-#: crates/glint-ui/src/dialogs/doc_convert.rs
 msgid "E-book"
 msgstr "电子书"
 
@@ -341,8 +333,7 @@ msgstr "巨大"
 msgid "Nothing"
 msgstr "无"
 
-#: crates/glint-model/src/groups.rs crates/glint-ui/src/dialogs/media.rs
-#: crates/glint-ui/src/dialogs/remote.rs
+#: crates/glint-model/src/groups.rs crates/glint-ui/src/dialogs/remote.rs
 msgid "Kind"
 msgstr "类型"
 
@@ -350,7 +341,7 @@ msgstr "类型"
 msgid "Git status"
 msgstr "Git 状态"
 
-#: crates/glint-model/src/groups.rs crates/glint-ui/src/dialogs/pdf.rs
+#: crates/glint-model/src/groups.rs
 msgid "Later"
 msgstr "更晚"
 
@@ -649,7 +640,6 @@ msgstr "列表"
 #: crates/glint-ui/src/components/command_bar/menus.rs
 #: crates/glint-ui/src/components/file_list/header.rs
 #: crates/glint-ui/src/components/menus/folder.rs
-#: crates/glint-ui/src/dialogs/data_tools.rs
 msgid "Columns"
 msgstr "分栏"
 
@@ -1105,7 +1095,6 @@ msgid "changed in Git (git:new, git:staged…), here"
 msgstr "在 Git 中更改（git:new、git:staged…），此处"
 
 #: crates/glint-ui/src/components/basket_drawer.rs
-#: crates/glint-ui/src/workspace.rs
 msgid "Couldn't start drag"
 msgstr "无法开始拖拽"
 
@@ -1542,10 +1531,6 @@ msgid "Clean up this folder…"
 msgstr "清理此文件夹…"
 
 #: crates/glint-ui/src/components/command_bar/menus.rs
-msgid "Convert the selected pictures…"
-msgstr "转换选中的图片…"
-
-#: crates/glint-ui/src/components/command_bar/menus.rs
 #: crates/glint-ui/src/dialogs/share.rs
 msgid "Share"
 msgstr "分享"
@@ -1578,7 +1563,6 @@ msgid "Install {tool} to run these"
 msgstr "安装 {tool} 以运行这些"
 
 #: crates/glint-ui/src/components/command_bar/menus.rs
-#: crates/glint-ui/src/dialogs/action_run.rs
 #: crates/glint-ui/src/dialogs/check_sums.rs
 #: crates/glint-ui/src/dialogs/compress_in_place.rs
 msgid "and {n} more"
@@ -1612,7 +1596,6 @@ msgstr "工具"
 
 #: crates/glint-ui/src/components/command_bar/mod.rs
 #: crates/glint-ui/src/components/preview/data.rs
-#: crates/glint-ui/src/dialogs/data_tools.rs
 msgid "Run"
 msgstr "运行"
 
@@ -1732,22 +1715,6 @@ msgid "Delete ({0}) · {1} deletes permanently"
 msgstr "删除（{0}）· {1} 彻底删除"
 
 #: crates/glint-ui/src/components/command_bar/mod.rs
-msgid "Drag clean"
-msgstr "干净拖拽"
-
-#: crates/glint-ui/src/components/command_bar/mod.rs
-msgid "Drag out without EXIF, GPS, or camera metadata"
-msgstr "不带 EXIF、GPS 或相机元数据拖出"
-
-#: crates/glint-ui/src/components/command_bar/mod.rs
-msgid "Drag <10 MB"
-msgstr "拖出 <10 MB"
-
-#: crates/glint-ui/src/components/command_bar/mod.rs
-msgid "Drag a compressed <10 MB copy directly to another app"
-msgstr "将压缩后的 <10 MB 副本直接拖到另一应用"
-
-#: crates/glint-ui/src/components/command_bar/mod.rs
 msgid "Basket {n} · {size}"
 msgstr "收集篮 {n} · {size}"
 
@@ -1824,7 +1791,6 @@ msgstr "磁盘占用：显示是什么填满了此文件夹的地图，即时搜
 #: crates/glint-ui/src/components/pane_bars/mod.rs
 #: crates/glint-ui/src/components/preview/data.rs
 #: crates/glint-ui/src/components/settings/tools.rs
-#: crates/glint-ui/src/dialogs/action_run.rs
 #: crates/glint-ui/src/dialogs/check.rs crates/glint-ui/src/dialogs/cleanup.rs
 #: crates/glint-ui/src/dialogs/compress_in_place.rs
 #: crates/glint-ui/src/dialogs/marks_export.rs
@@ -2139,14 +2105,10 @@ msgstr "{state}：{files}（{size}）"
 #: crates/glint-ui/src/components/pane_head/mod.rs
 #: crates/glint-ui/src/components/preview/cards.rs
 #: crates/glint-ui/src/components/preview/pane.rs
-#: crates/glint-ui/src/dialogs/action_run.rs
 #: crates/glint-ui/src/dialogs/cleanup.rs
 #: crates/glint-ui/src/dialogs/compress_in_place.rs
-#: crates/glint-ui/src/dialogs/media.rs crates/glint-ui/src/dialogs/metadata.rs
-#: crates/glint-ui/src/dialogs/pdf.rs crates/glint-ui/src/dialogs/share.rs
-#: crates/glint-ui/src/dialogs/shrink.rs
-#: crates/glint-ui/src/dialogs/timeline.rs crates/glint-ui/src/explorer/undo.rs
-#: crates/glint-ui/src/notices.rs
+#: crates/glint-ui/src/dialogs/share.rs crates/glint-ui/src/dialogs/timeline.rs
+#: crates/glint-ui/src/explorer/undo.rs crates/glint-ui/src/notices.rs
 msgid "{n} file"
 msgstr "{n} 个文件"
 
@@ -2157,14 +2119,10 @@ msgstr "{n} 个文件"
 #: crates/glint-ui/src/components/pane_head/mod.rs
 #: crates/glint-ui/src/components/preview/cards.rs
 #: crates/glint-ui/src/components/preview/pane.rs
-#: crates/glint-ui/src/dialogs/action_run.rs
 #: crates/glint-ui/src/dialogs/cleanup.rs
 #: crates/glint-ui/src/dialogs/compress_in_place.rs
-#: crates/glint-ui/src/dialogs/media.rs crates/glint-ui/src/dialogs/metadata.rs
-#: crates/glint-ui/src/dialogs/pdf.rs crates/glint-ui/src/dialogs/share.rs
-#: crates/glint-ui/src/dialogs/shrink.rs
-#: crates/glint-ui/src/dialogs/timeline.rs crates/glint-ui/src/explorer/undo.rs
-#: crates/glint-ui/src/notices.rs
+#: crates/glint-ui/src/dialogs/share.rs crates/glint-ui/src/dialogs/timeline.rs
+#: crates/glint-ui/src/explorer/undo.rs crates/glint-ui/src/notices.rs
 msgid "{n} files"
 msgstr "{n} 个文件"
 
@@ -2229,7 +2187,6 @@ msgstr "暂停：复制到一半的文件在原处等待"
 #: crates/glint-ui/src/components/sidebar/mod.rs
 #: crates/glint-ui/src/components/sidebar/pins.rs
 #: crates/glint-ui/src/components/sidebar/workspaces.rs
-#: crates/glint-ui/src/dialogs/action_run.rs
 #: crates/glint-ui/src/dialogs/batch_rename.rs
 #: crates/glint-ui/src/dialogs/cloud_setup.rs
 #: crates/glint-ui/src/dialogs/comment.rs
@@ -2780,7 +2737,7 @@ msgstr "日期"
 #: crates/glint-ui/src/components/file_grid/mod.rs
 #: crates/glint-ui/src/components/file_list/header.rs
 #: crates/glint-ui/src/components/menus/folder.rs
-#: crates/glint-ui/src/dialogs/pdf.rs crates/glint-ui/src/dialogs/remote.rs
+#: crates/glint-ui/src/dialogs/remote.rs
 msgid "Name"
 msgstr "名称"
 
@@ -3041,7 +2998,6 @@ msgstr "正在准备合并"
 #: crates/glint-ui/src/components/file_list/states.rs
 #: crates/glint-ui/src/components/preview/text.rs
 #: crates/glint-ui/src/dialogs/compare_files.rs
-#: crates/glint-ui/src/dialogs/data_tools.rs
 msgid "Loading…"
 msgstr "正在加载…"
 
@@ -3913,7 +3869,7 @@ msgstr "1 个文件夹"
 #: crates/glint-ui/src/components/pane_head/mod.rs
 #: crates/glint-ui/src/components/preview/cards.rs
 #: crates/glint-ui/src/components/preview/pane.rs
-#: crates/glint-ui/src/dialogs/cleanup.rs crates/glint-ui/src/dialogs/shrink.rs
+#: crates/glint-ui/src/dialogs/cleanup.rs
 msgid "{n} folders"
 msgstr "{n} 个文件夹"
 
@@ -3926,10 +3882,8 @@ msgstr "{w} × {h}"
 msgid "1 page"
 msgstr "1 页"
 
-#. a count other than one: {n} is the number
 #: crates/glint-ui/src/components/menus/head.rs
 #: crates/glint-ui/src/components/status_bar/sentence.rs
-#: crates/glint-ui/src/dialogs/pdf.rs
 msgid "{n} pages"
 msgstr "{n} 页"
 
@@ -4076,18 +4030,6 @@ msgid "Open with {editor}"
 msgstr "用 {editor} 打开"
 
 #: crates/glint-ui/src/components/menus/item.rs
-msgid "Make smaller…"
-msgstr "缩小…"
-
-#: crates/glint-ui/src/components/menus/item.rs
-msgid "Remove personal info…"
-msgstr "移除个人信息…"
-
-#: crates/glint-ui/src/components/menus/item.rs
-msgid "Change when it was taken…"
-msgstr "更改拍摄时间…"
-
-#: crates/glint-ui/src/components/menus/item.rs
 #: crates/glint-ui/src/components/preview/rich.rs
 msgid "Picture"
 msgstr "图片"
@@ -4106,78 +4048,12 @@ msgid "Set as desktop background"
 msgstr "设为桌面背景"
 
 #: crates/glint-ui/src/components/menus/item.rs
-msgid "Convert {n} pictures…"
-msgstr "转换 {n} 张图片…"
-
-#: crates/glint-ui/src/components/menus/item.rs
-msgid "Convert picture…"
-msgstr "转换图片…"
-
-#: crates/glint-ui/src/components/menus/item.rs
 msgid "Copy the text in it"
 msgstr "复制其中的文本"
 
 #: crates/glint-ui/src/components/menus/item.rs
 msgid "Find similar colors"
 msgstr "查找相似颜色"
-
-#: crates/glint-ui/src/components/menus/item.rs
-msgid "Edit song details…"
-msgstr "编辑歌曲详情…"
-
-#: crates/glint-ui/src/components/menus/item.rs
-msgid "Video"
-msgstr "视频"
-
-#: crates/glint-ui/src/components/menus/item.rs
-msgid "Convert or shrink {n} videos…"
-msgstr "转换或压缩 {n} 个视频…"
-
-#: crates/glint-ui/src/components/menus/item.rs
-msgid "Convert or shrink…"
-msgstr "转换或压缩…"
-
-#: crates/glint-ui/src/components/menus/item.rs
-msgid "Make a GIF…"
-msgstr "制作 GIF…"
-
-#: crates/glint-ui/src/components/menus/item.rs
-msgid "Take the sound out…"
-msgstr "提取声音…"
-
-#: crates/glint-ui/src/components/menus/item.rs
-msgid "Make subtitles…"
-msgstr "制作字幕…"
-
-#: crates/glint-ui/src/components/menus/item.rs
-msgid "Even out the volume…"
-msgstr "均衡音量…"
-
-#: crates/glint-ui/src/components/menus/item.rs
-#: crates/glint-ui/src/dialogs/doc_convert.rs
-#: crates/glint-ui/src/dialogs/pdf.rs
-msgid "PDF"
-msgstr "PDF"
-
-#: crates/glint-ui/src/components/menus/item.rs
-msgid "Document"
-msgstr "文档"
-
-#: crates/glint-ui/src/components/menus/item.rs
-msgid "Convert document…"
-msgstr "转换文档…"
-
-#: crates/glint-ui/src/components/menus/item.rs
-msgid "Data"
-msgstr "数据"
-
-#: crates/glint-ui/src/components/menus/item.rs
-msgid "Convert data…"
-msgstr "转换数据…"
-
-#: crates/glint-ui/src/components/menus/item.rs
-msgid "Query {n} files together…"
-msgstr "用 SQL 一起查询 {n} 个文件…"
 
 #: crates/glint-ui/src/components/menus/item.rs
 msgid "Run as administrator"
@@ -4286,55 +4162,6 @@ msgstr "显示更多选项"
 #: crates/glint-ui/src/components/preview/picture.rs
 msgid "More picture tools"
 msgstr "更多图片工具"
-
-#: crates/glint-ui/src/components/menus/item.rs
-msgid "More video tools"
-msgstr "更多视频工具"
-
-#: crates/glint-ui/src/components/menus/item.rs
-msgid "More audio tools"
-msgstr "更多音频工具"
-
-#: crates/glint-ui/src/components/menus/item.rs
-msgid "More PDF tools"
-msgstr "更多 PDF 工具"
-
-#: crates/glint-ui/src/components/menus/item.rs
-msgid "Merge {n} PDFs…"
-msgstr "合并 {n} 个 PDF…"
-
-#: crates/glint-ui/src/components/menus/item.rs
-msgid "Split…"
-msgstr "拆分…"
-
-#: crates/glint-ui/src/components/menus/item.rs
-msgid "Keep or take out pages…"
-msgstr "保留或删除页面…"
-
-#: crates/glint-ui/src/components/menus/item.rs
-#: crates/glint-ui/src/dialogs/pdf.rs crates/glint-ui/src/dialogs/shrink.rs
-msgid "Make smaller"
-msgstr "缩小"
-
-#: crates/glint-ui/src/components/menus/item.rs
-msgid "Turn pages…"
-msgstr "旋转页面…"
-
-#: crates/glint-ui/src/components/menus/item.rs
-msgid "Save its pictures…"
-msgstr "保存其中的图片…"
-
-#: crates/glint-ui/src/components/menus/item.rs
-msgid "Add a password…"
-msgstr "添加密码…"
-
-#: crates/glint-ui/src/components/menus/item.rs
-msgid "Take the password off…"
-msgstr "移除密码…"
-
-#: crates/glint-ui/src/components/menus/item.rs
-msgid "Stamp…"
-msgstr "添加水印…"
 
 #: crates/glint-ui/src/components/menus/item.rs
 msgid "Read-only: inside an archive"
@@ -4910,12 +4737,6 @@ msgstr "在此解压“{name}”"
 
 #: crates/glint-ui/src/components/palette/commands.rs
 msgid ""
-"Make the selection smaller: videos that look the same, photos, PDFs, Office "
-"files"
-msgstr "缩小选中项：看起来相同的视频、照片、PDF、Office 文件"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid ""
 "Compress in place: the selection takes less space and still opens normally"
 msgstr "原地压缩：选中项占用更少空间且仍正常打开"
 
@@ -4924,63 +4745,6 @@ msgid ""
 "Convert the selected text files to UTF-8 (old Arabic, Cyrillic and other "
 "encodings)"
 msgstr "将选中的文本文件转换为 UTF-8（旧阿拉伯语、西里尔语等编码）"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid ""
-"Convert the selected documents: Word, PDF, Markdown, HTML, EPUB, PowerPoint…"
-msgstr "转换选中的文档：Word、PDF、Markdown、HTML、EPUB、PowerPoint…"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Edit the selected songs' details: title, artist, album, track, cover"
-msgstr "编辑选中歌曲的详情：标题、艺术家、专辑、音轨、封面"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Even out the volume of the selected recordings and videos"
-msgstr "均衡选中录音和视频的音量"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Convert the selected pictures: JPEG, PNG, WebP or AVIF, smaller"
-msgstr "转换选中的图片：JPEG、PNG、WebP 或 AVIF，更小"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Convert or shrink the selected videos (MP4, HEVC, AV1, to fit a size)"
-msgstr "转换或压缩选中的视频（MP4、HEVC、AV1，可适配大小）"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Take the sound out of the selected videos or recordings"
-msgstr "提取选中视频或录音中的声音"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Make a GIF of the selected video"
-msgstr "为选中的视频制作 GIF"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Remove personal info: where, who and with what, before sharing"
-msgstr "移除个人信息：分享前去除地点、人物和拍摄设备"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Change when the selected photos or videos were taken"
-msgstr "更改选中照片或视频的拍摄时间"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Query the selected data files together with SQL (DuckDB)"
-msgstr "用 SQL 一起查询选中的数据文件（DuckDB）"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Convert the selected data files: CSV, Parquet or JSON lines"
-msgstr "转换选中的数据文件：CSV、Parquet 或 JSON 行"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Merge the selected PDFs into one"
-msgstr "将选中的 PDF 合并为一个"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "PDF tools: split, pages, smaller, pictures, passwords, stamp"
-msgstr "PDF 工具：拆分、页面、缩小、图片、密码、水印"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Make subtitles for the selected videos (heard on this PC)"
-msgstr "为选中的视频制作字幕（在本机识别语音）"
 
 #: crates/glint-ui/src/components/palette/commands.rs
 msgid "Label: {name}"
@@ -5171,8 +4935,7 @@ msgstr "已保存"
 #: crates/glint-ui/src/components/sidebar/workspaces.rs
 #: crates/glint-ui/src/dialogs/comment.rs
 #: crates/glint-ui/src/dialogs/compare_files.rs
-#: crates/glint-ui/src/dialogs/remote.rs crates/glint-ui/src/dialogs/song.rs
-#: crates/glint-ui/src/dialogs/tags.rs
+#: crates/glint-ui/src/dialogs/remote.rs crates/glint-ui/src/dialogs/tags.rs
 msgid "Save"
 msgstr "保存"
 
@@ -5186,7 +4949,6 @@ msgstr "将此搜索保留在侧边栏，以便一键重新运行"
 
 #: crates/glint-ui/src/components/pane_bars/mod.rs
 #: crates/glint-ui/src/components/preview/frame.rs
-#: crates/glint-ui/src/dialogs/action_run.rs
 #: crates/glint-ui/src/dialogs/check.rs
 #: crates/glint-ui/src/dialogs/compress_in_place.rs
 #: crates/glint-ui/src/dialogs/history.rs
@@ -5276,7 +5038,7 @@ msgstr "已显示 {count} 个中的 {shown} 个"
 #: crates/glint-ui/src/components/pane_head/mod.rs
 #: crates/glint-ui/src/components/preview/cards.rs
 #: crates/glint-ui/src/components/preview/pane.rs
-#: crates/glint-ui/src/dialogs/cleanup.rs crates/glint-ui/src/dialogs/shrink.rs
+#: crates/glint-ui/src/dialogs/cleanup.rs
 msgid "{n} folder"
 msgstr "{n} 个文件夹"
 
@@ -5555,7 +5317,6 @@ msgid "This file is password-protected."
 msgstr "此文件受密码保护。"
 
 #: crates/glint-ui/src/components/preview/choose.rs
-#: crates/glint-ui/src/dialogs/doc_convert.rs
 msgid "Notebook"
 msgstr "笔记本"
 
@@ -5581,7 +5342,6 @@ msgstr "它包含的内容，如 Glint 所读"
 
 #: crates/glint-ui/src/components/preview/choose.rs
 #: crates/glint-ui/src/dialogs/compare_files.rs
-#: crates/glint-ui/src/dialogs/pdf.rs
 msgid "Text"
 msgstr "文本"
 
@@ -5638,22 +5398,6 @@ msgstr "更改"
 #: crates/glint-ui/src/components/preview/choose.rs
 msgid "What changed since the last commit (Git)"
 msgstr "自上次提交以来的更改（Git）"
-
-#: crates/glint-ui/src/components/preview/choose.rs
-msgid "Query"
-msgstr "查询"
-
-#: crates/glint-ui/src/components/preview/choose.rs
-msgid "SQL over it, reading only"
-msgstr "对其运行 SQL，仅读取"
-
-#: crates/glint-ui/src/components/preview/choose.rs
-msgid "Profile"
-msgstr "概况"
-
-#: crates/glint-ui/src/components/preview/choose.rs
-msgid "Each column described from all its rows (DuckDB)"
-msgstr "从所有行描述每一列（DuckDB）"
 
 #: crates/glint-ui/src/components/preview/choose.rs
 msgid "Hex"
@@ -5755,7 +5499,6 @@ msgstr "值"
 
 #: crates/glint-ui/src/components/preview/data.rs
 #: crates/glint-ui/src/components/preview/sheet.rs
-#: crates/glint-ui/src/dialogs/data_tools.rs
 msgid "No rows match."
 msgstr "没有匹配的行。"
 
@@ -5771,7 +5514,6 @@ msgstr "{cols} 列 · {total}{plus} 行中的 {shown} 行"
 
 #: crates/glint-ui/src/components/preview/data.rs
 #: crates/glint-ui/src/components/preview/sheet.rs
-#: crates/glint-ui/src/dialogs/data_tools.rs
 msgid "{cols} cols · {total}{plus} rows"
 msgstr "{cols} 列 · {total}{plus} 行"
 
@@ -5839,8 +5581,6 @@ msgstr "更多操作"
 
 #: crates/glint-ui/src/components/preview/frame.rs
 #: crates/glint-ui/src/components/settings/about.rs
-#: crates/glint-ui/src/dialogs/action_run.rs
-#: crates/glint-ui/src/dialogs/media_tools.rs
 #: crates/glint-ui/src/dialogs/share.rs crates/glint-ui/src/dialogs/versions.rs
 #: crates/glint-ui/src/notices.rs
 msgid "Show"
@@ -6032,7 +5772,7 @@ msgid "Find in this PDF"
 msgstr "在此 PDF 中查找"
 
 #: crates/glint-ui/src/components/preview/pdf.rs
-#: crates/glint-ui/src/dialogs/password.rs crates/glint-ui/src/dialogs/pdf.rs
+#: crates/glint-ui/src/dialogs/password.rs
 #: crates/glint-ui/src/dialogs/remote.rs
 msgid "Password"
 msgstr "密码"
@@ -6314,7 +6054,6 @@ msgid "Picture of {name}"
 msgstr "{name} 的图片"
 
 #: crates/glint-ui/src/components/preview/player/mod.rs
-#: crates/glint-ui/src/dialogs/song.rs
 msgid "Cover"
 msgstr "封面"
 
@@ -6520,7 +6259,6 @@ msgid "Table of {name}"
 msgstr "{name} 的表格"
 
 #: crates/glint-ui/src/components/preview/sheet.rs
-#: crates/glint-ui/src/components/preview/sqlite.rs
 msgid "Rows of {name}"
 msgstr "{name} 的行"
 
@@ -6653,7 +6391,6 @@ msgid "Organization"
 msgstr "组织"
 
 #: crates/glint-ui/src/components/preview/small.rs
-#: crates/glint-ui/src/dialogs/song.rs
 msgid "Title"
 msgstr "职位"
 
@@ -6694,12 +6431,10 @@ msgid "(no title)"
 msgstr "（无标题）"
 
 #: crates/glint-ui/src/components/preview/small.rs
-#: crates/glint-ui/src/dialogs/metadata.rs
 msgid "When"
 msgstr "时间"
 
 #: crates/glint-ui/src/components/preview/small.rs
-#: crates/glint-ui/src/dialogs/action_run.rs
 msgid "Where"
 msgstr "地点"
 
@@ -6722,99 +6457,6 @@ msgstr "联系人"
 #: crates/glint-ui/src/components/preview/small.rs
 msgid "Events"
 msgstr "事件"
-
-#: crates/glint-ui/src/components/preview/sqlite.rs
-msgid "Filter schema…"
-msgstr "筛选架构…"
-
-#: crates/glint-ui/src/components/preview/sqlite.rs
-msgid "on {table}"
-msgstr "在 {table} 上"
-
-#: crates/glint-ui/src/components/preview/sqlite.rs
-msgid "page #{page}"
-msgstr "第 {page} 页"
-
-#: crates/glint-ui/src/components/preview/sqlite.rs
-msgid "Rows"
-msgstr "行"
-
-#: crates/glint-ui/src/components/preview/sqlite.rs
-msgid "Its rows, in the Query view"
-msgstr "其行，在查询视图中"
-
-#: crates/glint-ui/src/components/preview/sqlite.rs
-msgid "Copy DDL statement"
-msgstr "复制 DDL 语句"
-
-#: crates/glint-ui/src/components/preview/sqlite.rs
-msgid "Copy DDL statement of {name}"
-msgstr "复制 {name} 的 DDL 语句"
-
-#: crates/glint-ui/src/components/preview/sqlite.rs
-msgid "Internal auto-index (no SQL statement)"
-msgstr "内部自动索引（无 SQL 语句）"
-
-#: crates/glint-ui/src/components/preview/sqlite.rs
-msgid "SQLite {version}"
-msgstr "SQLite {version}"
-
-#: crates/glint-ui/src/components/preview/sqlite.rs
-msgid "{mode} mode"
-msgstr "{mode} 模式"
-
-#: crates/glint-ui/src/components/preview/sqlite.rs
-msgid "Page size"
-msgstr "页大小"
-
-#: crates/glint-ui/src/components/preview/sqlite.rs
-#: crates/glint-ui/src/dialogs/pdf.rs
-msgid "Pages"
-msgstr "页"
-
-#: crates/glint-ui/src/components/preview/sqlite.rs
-msgid "Freelist"
-msgstr "空闲列表"
-
-#: crates/glint-ui/src/components/preview/sqlite.rs
-msgid "User version"
-msgstr "用户版本"
-
-#: crates/glint-ui/src/components/preview/sqlite.rs
-msgid "Database {name}"
-msgstr "数据库 {name}"
-
-#: crates/glint-ui/src/components/preview/sqlite.rs
-msgid "Reading the database…"
-msgstr "正在读取数据库…"
-
-#: crates/glint-ui/src/components/preview/sqlite.rs
-msgid "Schema"
-msgstr "架构"
-
-#: crates/glint-ui/src/components/preview/sqlite.rs
-msgid "Back to the tables and indexes"
-msgstr "返回表和索引"
-
-#: crates/glint-ui/src/components/preview/sqlite.rs
-msgid "Tables ({n})"
-msgstr "表（{n}）"
-
-#: crates/glint-ui/src/components/preview/sqlite.rs
-msgid "Indexes ({n})"
-msgstr "索引（{n}）"
-
-#: crates/glint-ui/src/components/preview/sqlite.rs
-msgid "Views & Triggers ({n})"
-msgstr "视图和触发器（{n}）"
-
-#: crates/glint-ui/src/components/preview/sqlite.rs
-msgid "No matching schema objects found."
-msgstr "未找到匹配的架构对象。"
-
-#: crates/glint-ui/src/components/preview/sqlite.rs
-msgid "Schema objects"
-msgstr "架构对象"
 
 #: crates/glint-ui/src/components/preview/text.rs
 msgid "Couldn't convert it to UTF-8"
@@ -7040,7 +6682,7 @@ msgid "Download the installer from GitHub"
 msgstr "从 GitHub 下载安装程序"
 
 #: crates/glint-ui/src/components/settings/about.rs
-#: crates/glint-ui/src/dialogs/media.rs crates/glint-ui/src/updater.rs
+#: crates/glint-ui/src/updater.rs
 msgid "Download"
 msgstr "下载"
 
@@ -7749,7 +7391,7 @@ msgid "Stops after this many files and folders"
 msgstr "达到这么多文件和文件夹后停止"
 
 #: crates/glint-ui/src/components/settings/general.rs
-#: crates/glint-ui/src/dialogs/cleanup.rs crates/glint-ui/src/dialogs/song.rs
+#: crates/glint-ui/src/dialogs/cleanup.rs
 msgid "None"
 msgstr "无"
 
@@ -8609,8 +8251,7 @@ msgid "Comes with Glint"
 msgstr "随 Glint 提供"
 
 #: crates/glint-ui/src/components/settings/tools.rs
-#: crates/glint-ui/src/dialogs/cleanup.rs crates/glint-ui/src/dialogs/media.rs
-#: crates/glint-ui/src/startup.rs
+#: crates/glint-ui/src/dialogs/cleanup.rs crates/glint-ui/src/startup.rs
 msgid "Starting"
 msgstr "正在启动"
 
@@ -9118,7 +8759,6 @@ msgid "Files being written"
 msgstr "正在写入的文件"
 
 #: crates/glint-ui/src/components/status_bar/activity.rs
-#: crates/glint-ui/src/components/transform_strip.rs
 msgid "and {count} more"
 msgstr "以及另外 {count} 个"
 
@@ -9165,7 +8805,6 @@ msgid "Copy selected paths (Ctrl+Shift+C)"
 msgstr "复制选中的路径（Ctrl+Shift+C）"
 
 #: crates/glint-ui/src/components/status_bar/mod.rs
-#: crates/glint-ui/src/dialogs/metadata.rs
 msgid "Changing"
 msgstr "正在更改"
 
@@ -9796,150 +9435,6 @@ msgstr "{drive} 的 Windows {kind}"
 msgid "Journal activity, {changes}"
 msgstr "日志活动，{changes}"
 
-#: crates/glint-ui/src/components/transform_strip.rs
-msgid "As they are"
-msgstr "保持原样"
-
-#: crates/glint-ui/src/components/transform_strip.rs
-msgid "Clean EXIF"
-msgstr "清除 EXIF"
-
-#: crates/glint-ui/src/components/transform_strip.rs
-msgid "WebP"
-msgstr "WebP"
-
-#: crates/glint-ui/src/components/transform_strip.rs
-msgid "PNG"
-msgstr "PNG"
-
-#: crates/glint-ui/src/components/transform_strip.rs
-msgid "Under {mb} MB"
-msgstr "{mb} MB 以内"
-
-#: crates/glint-ui/src/components/transform_strip.rs
-msgid "Extract MP3"
-msgstr "提取 MP3"
-
-#: crates/glint-ui/src/components/transform_strip.rs
-msgid "Drop the files themselves"
-msgstr "保留文件本身"
-
-#: crates/glint-ui/src/components/transform_strip.rs
-msgid "A copy without camera, place or editing details"
-msgstr "不含相机、地点或编辑详情的副本"
-
-#: crates/glint-ui/src/components/transform_strip.rs
-msgid "A copy as a WebP picture"
-msgstr "WebP 图片副本"
-
-#: crates/glint-ui/src/components/transform_strip.rs
-msgid "A copy as a PNG picture"
-msgstr "PNG 图片副本"
-
-#: crates/glint-ui/src/components/transform_strip.rs
-msgid "A smaller copy of the video"
-msgstr "更小的视频副本"
-
-#: crates/glint-ui/src/components/transform_strip.rs
-msgid "The sound as an MP3"
-msgstr "声音转为 MP3"
-
-#: crates/glint-ui/src/components/transform_strip.rs
-msgid "Drop as"
-msgstr "以…输出"
-
-#: crates/glint-ui/src/components/transform_strip.rs
-msgid "Tab changes it"
-msgstr "Tab 切换"
-
-#: crates/glint-ui/src/dialogs/action_run.rs
-msgid "nothing"
-msgstr "无"
-
-#: crates/glint-ui/src/dialogs/action_run.rs
-#: crates/glint-ui/src/dialogs/data_tools.rs
-#: crates/glint-ui/src/dialogs/media.rs crates/glint-ui/src/dialogs/shrink.rs
-msgid "file"
-msgstr "文件"
-
-#: crates/glint-ui/src/dialogs/action_run.rs
-#: crates/glint-ui/src/dialogs/data_tools.rs
-#: crates/glint-ui/src/dialogs/doc_convert.rs
-#: crates/glint-ui/src/dialogs/pdf.rs
-msgid "A name that's taken gets “(2)”, and Ctrl+Z takes it all back."
-msgstr "重名会加“(2)”，Ctrl+Z 可全部恢复。"
-
-#: crates/glint-ui/src/dialogs/action_run.rs
-msgid "Next to each {noun}, its name and"
-msgstr "每个 {noun} 旁，其名称和"
-
-#: crates/glint-ui/src/dialogs/action_run.rs
-msgid "Into a folder next to them:"
-msgstr "放入它们旁边的文件夹："
-
-#: crates/glint-ui/src/dialogs/action_run.rs
-msgid "In their place, the {noun}s moved to the Recycle Bin"
-msgstr "原处的 {noun} 被移到回收站"
-
-#: crates/glint-ui/src/dialogs/action_run.rs
-msgid "Added to the name"
-msgstr "添加到名称"
-
-#: crates/glint-ui/src/dialogs/action_run.rs
-#: crates/glint-ui/src/dialogs/batch_rename.rs
-msgid "Folder name"
-msgstr "文件夹名称"
-
-#: crates/glint-ui/src/dialogs/action_run.rs
-msgid "Less {what}"
-msgstr "减少 {what}"
-
-#: crates/glint-ui/src/dialogs/action_run.rs
-msgid "More {what}"
-msgstr "增加 {what}"
-
-#: crates/glint-ui/src/dialogs/action_run.rs
-msgid "{what} slider"
-msgstr "{what} 滑块"
-
-#: crates/glint-ui/src/dialogs/action_run.rs
-msgid " done"
-msgstr " 已完成"
-
-#: crates/glint-ui/src/dialogs/action_run.rs
-msgid "Made {what}"
-msgstr "已制作 {what}"
-
-#. a count of one: {n} is 1
-#: crates/glint-ui/src/dialogs/action_run.rs
-#: crates/glint-ui/src/dialogs/cleanup.rs crates/glint-ui/src/dialogs/song.rs
-msgid "{n} song"
-msgstr "{n} 首歌曲"
-
-#. a count other than one: {n} is the number
-#: crates/glint-ui/src/dialogs/action_run.rs
-#: crates/glint-ui/src/dialogs/cleanup.rs crates/glint-ui/src/dialogs/song.rs
-msgid "{n} songs"
-msgstr "{n} 首歌曲"
-
-#: crates/glint-ui/src/dialogs/action_run.rs
-msgid "Nothing was made"
-msgstr "未制作任何内容"
-
-#: crates/glint-ui/src/dialogs/action_run.rs
-msgid "{what} not done:"
-msgstr "未完成的 {what}："
-
-#: crates/glint-ui/src/dialogs/action_run.rs
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid " before it was stopped"
-msgstr " 在停止之前"
-
-#: crates/glint-ui/src/dialogs/action_run.rs
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "In {n} folders"
-msgstr "在 {n} 个文件夹中"
-
 #: crates/glint-ui/src/dialogs/batch_rename.rs
 msgid "Same case"
 msgstr "保持原样"
@@ -9987,6 +9482,10 @@ msgstr "001, 002…"
 #: crates/glint-ui/src/dialogs/batch_rename.rs
 msgid "YYYY-MM-DD"
 msgstr "YYYY-MM-DD"
+
+#: crates/glint-ui/src/dialogs/batch_rename.rs
+msgid "Folder name"
+msgstr "文件夹名称"
 
 #: crates/glint-ui/src/dialogs/batch_rename.rs
 msgid "The item's label"
@@ -10479,29 +9978,34 @@ msgid "{n} empty folders"
 msgstr "{n} 个空文件夹"
 
 #. a count of one: {n} is 1
-#: crates/glint-ui/src/dialogs/cleanup.rs
-#: crates/glint-ui/src/dialogs/convert.rs crates/glint-ui/src/dialogs/shrink.rs
-#: crates/glint-ui/src/notices.rs
+#: crates/glint-ui/src/dialogs/cleanup.rs crates/glint-ui/src/notices.rs
 msgid "{n} picture"
 msgstr "{n} 张图片"
 
 #. a count other than one: {n} is the number
-#: crates/glint-ui/src/dialogs/cleanup.rs
-#: crates/glint-ui/src/dialogs/convert.rs crates/glint-ui/src/dialogs/shrink.rs
-#: crates/glint-ui/src/notices.rs
+#: crates/glint-ui/src/dialogs/cleanup.rs crates/glint-ui/src/notices.rs
 msgid "{n} pictures"
 msgstr "{n} 张图片"
 
 #. a count of one: {n} is 1
-#: crates/glint-ui/src/dialogs/cleanup.rs crates/glint-ui/src/dialogs/shrink.rs
+#: crates/glint-ui/src/dialogs/cleanup.rs
 msgid "{n} video"
 msgstr "{n} 个视频"
 
 #. a count other than one: {n} is the number
-#: crates/glint-ui/src/dialogs/cleanup.rs crates/glint-ui/src/dialogs/media.rs
-#: crates/glint-ui/src/dialogs/shrink.rs
+#: crates/glint-ui/src/dialogs/cleanup.rs
 msgid "{n} videos"
 msgstr "{n} 个视频"
+
+#. a count of one: {n} is 1
+#: crates/glint-ui/src/dialogs/cleanup.rs
+msgid "{n} song"
+msgstr "{n} 首歌曲"
+
+#. a count other than one: {n} is the number
+#: crates/glint-ui/src/dialogs/cleanup.rs
+msgid "{n} songs"
+msgstr "{n} 首歌曲"
 
 #: crates/glint-ui/src/dialogs/cleanup.rs
 msgid "When its project last changed, leaving out its build output and caches"
@@ -10883,7 +10387,6 @@ msgstr "否"
 
 #: crates/glint-ui/src/dialogs/cloud_setup.rs
 #: crates/glint-ui/src/dialogs/marks_export.rs
-#: crates/glint-ui/src/dialogs/song.rs
 msgid "Choose…"
 msgstr "选择…"
 
@@ -11429,7 +10932,6 @@ msgid "Fastest to open"
 msgstr "打开最快"
 
 #: crates/glint-ui/src/dialogs/compress_in_place.rs
-#: crates/glint-ui/src/dialogs/shrink.rs
 msgid "Balanced"
 msgstr "均衡"
 
@@ -11456,6 +10958,10 @@ msgstr "节省最多；用于不常用的内容"
 #: crates/glint-ui/src/dialogs/compress_in_place.rs
 msgid "compressing {what} in place"
 msgstr "正在原地压缩 {what}"
+
+#: crates/glint-ui/src/dialogs/compress_in_place.rs
+msgid "In {n} folders"
+msgstr "在 {n} 个文件夹中"
 
 #: crates/glint-ui/src/dialogs/compress_in_place.rs
 msgid "Compress in place: {name}"
@@ -11540,6 +11046,10 @@ msgid "Nothing was compressed"
 msgstr "无任何压缩"
 
 #: crates/glint-ui/src/dialogs/compress_in_place.rs
+msgid " before it was stopped"
+msgstr " 在停止之前"
+
+#: crates/glint-ui/src/dialogs/compress_in_place.rs
 msgid "{before} → {after} on the drive ({sign}{changed}) · {time}"
 msgstr "{before} → {after} 在驱动器上（{sign}{changed}）· {time}"
 
@@ -11585,409 +11095,6 @@ msgstr "压缩"
 #: crates/glint-ui/src/dialogs/compress_in_place.rs
 msgid "Compress in place works on files and folders on this PC's drives"
 msgstr "原地压缩适用于此电脑驱动器上的文件和文件夹"
-
-#: crates/glint-ui/src/dialogs/convert.rs
-msgid "Photos, opened by everything (MozJPEG)"
-msgstr "照片，任何应用都可打开（MozJPEG）"
-
-#: crates/glint-ui/src/dialogs/convert.rs
-msgid "Lossless: screenshots and drawings (OxiPNG)"
-msgstr "无损：截图和绘图（OxiPNG）"
-
-#: crates/glint-ui/src/dialogs/convert.rs
-msgid "Smaller than JPEG, for the web"
-msgstr "比 JPEG 更小，用于网页"
-
-#: crates/glint-ui/src/dialogs/convert.rs
-msgid "The smallest, for newer apps and browsers"
-msgstr "最小，用于较新的应用和浏览器"
-
-#: crates/glint-ui/src/dialogs/convert.rs
-msgid "Keep their size"
-msgstr "保持其大小"
-
-#: crates/glint-ui/src/dialogs/convert.rs
-msgid "Longest side {n} px"
-msgstr "最长边 {n} 像素"
-
-#: crates/glint-ui/src/dialogs/convert.rs
-msgid "Convert “{name}”"
-msgstr "转换“{name}”"
-
-#: crates/glint-ui/src/dialogs/convert.rs
-msgid "Convert {n} pictures"
-msgstr "转换 {n} 张图片"
-
-#: crates/glint-ui/src/dialogs/convert.rs crates/glint-ui/src/dialogs/media.rs
-msgid "Quality"
-msgstr "质量"
-
-#: crates/glint-ui/src/dialogs/convert.rs
-msgid "picture"
-msgstr "图片"
-
-#: crates/glint-ui/src/dialogs/convert.rs
-msgid ""
-"A name that's taken gets “(2)”. Each keeps its picture's date modified, and "
-"Ctrl+Z takes it all back."
-msgstr "重名会加“(2)”。每个保留其图片的修改日期，Ctrl+Z 可全部恢复。"
-
-#: crates/glint-ui/src/dialogs/convert.rs
-#: crates/glint-ui/src/dialogs/data_tools.rs
-#: crates/glint-ui/src/dialogs/doc_convert.rs
-msgid "conversion of {what}"
-msgstr "{what} 的转换"
-
-#: crates/glint-ui/src/dialogs/convert.rs
-msgid "Converted {what}"
-msgstr "已转换 {what}"
-
-#: crates/glint-ui/src/dialogs/convert.rs
-msgid "Nothing was converted"
-msgstr "无任何转换"
-
-#: crates/glint-ui/src/dialogs/convert.rs
-msgid "{what} not converted:"
-msgstr "未转换的 {what}："
-
-#: crates/glint-ui/src/dialogs/convert.rs
-msgid ""
-"rimage converts pictures with the best encoders there are: MozJPEG, OxiPNG, "
-"WebP and AVIF."
-msgstr "rimage 用最优秀的编码器转换图片：MozJPEG、OxiPNG、WebP 和 AVIF。"
-
-#: crates/glint-ui/src/dialogs/convert.rs
-#: crates/glint-ui/src/dialogs/data_tools.rs
-#: crates/glint-ui/src/dialogs/doc_convert.rs
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "Into"
-msgstr "转换为"
-
-#: crates/glint-ui/src/dialogs/convert.rs
-#: crates/glint-ui/src/dialogs/data_tools.rs
-#: crates/glint-ui/src/dialogs/marks_export.rs
-#: crates/glint-ui/src/dialogs/media.rs crates/glint-ui/src/dialogs/password.rs
-msgid "Format"
-msgstr "格式"
-
-#: crates/glint-ui/src/dialogs/convert.rs
-msgid "Take out the camera, the place and when it was taken"
-msgstr "去除相机、地点和拍摄时间"
-
-#: crates/glint-ui/src/dialogs/convert.rs
-#: crates/glint-ui/src/dialogs/data_tools.rs
-#: crates/glint-ui/src/dialogs/doc_convert.rs
-msgid "Converting"
-msgstr "正在转换"
-
-#: crates/glint-ui/src/dialogs/convert.rs
-#: crates/glint-ui/src/dialogs/data_tools.rs
-#: crates/glint-ui/src/dialogs/doc_convert.rs
-msgid "Couldn't convert"
-msgstr "无法转换"
-
-#: crates/glint-ui/src/dialogs/convert.rs
-#: crates/glint-ui/src/dialogs/data_tools.rs
-#: crates/glint-ui/src/dialogs/doc_convert.rs
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "Convert"
-msgstr "转换"
-
-#: crates/glint-ui/src/dialogs/convert.rs
-msgid ""
-"Convert reads JPEG, PNG, WebP, AVIF, TIFF, BMP, PSD, SVG and JPEG XL files."
-msgstr "转换读取 JPEG、PNG、WebP、AVIF、TIFF、BMP、PSD、SVG 和 JPEG XL 文件。"
-
-#: crates/glint-ui/src/dialogs/convert.rs
-msgid "No pictures to convert"
-msgstr "没有可转换的图片"
-
-#: crates/glint-ui/src/dialogs/data_tools.rs
-msgid ""
-"DuckDB reads data files of any size where they are, in seconds, and "
-"describes every column. Nothing is uploaded."
-msgstr "DuckDB 在数秒内就地读取任意大小的数据文件，并描述每一列。不会上传任何内容。"
-
-#: crates/glint-ui/src/dialogs/data_tools.rs
-msgid "DuckDB runs the query, reading only"
-msgstr "DuckDB 运行查询，仅读取"
-
-#: crates/glint-ui/src/dialogs/data_tools.rs
-msgid "SQL"
-msgstr "SQL"
-
-#: crates/glint-ui/src/dialogs/data_tools.rs
-msgid "Run it (Ctrl+Enter)"
-msgstr "运行（Ctrl+Enter）"
-
-#: crates/glint-ui/src/dialogs/data_tools.rs
-msgid "Tables"
-msgstr "表"
-
-#: crates/glint-ui/src/dialogs/data_tools.rs
-msgid "Its first rows: {sql}"
-msgstr "其前几行：{sql}"
-
-#: crates/glint-ui/src/dialogs/data_tools.rs
-msgid "loaded in {ms} ms"
-msgstr "用时 {ms} 毫秒加载"
-
-#: crates/glint-ui/src/dialogs/data_tools.rs
-msgid "Answer"
-msgstr "答案"
-
-#: crates/glint-ui/src/dialogs/data_tools.rs
-msgid "The first 1,000 rows of the answer: LIMIT and OFFSET show others."
-msgstr "答案的前 1,000 行：LIMIT 和 OFFSET 显示其他。"
-
-#: crates/glint-ui/src/dialogs/data_tools.rs
-msgid "Loading it for SQL…"
-msgstr "正在加载以供 SQL 查询…"
-
-#: crates/glint-ui/src/dialogs/data_tools.rs
-msgid ""
-"DuckDB answers SQL over data files of any size, databases and workbooks. "
-"Install it and Query works on this one."
-msgstr "DuckDB 对任意大小的数据文件、数据库和工作簿回答 SQL。安装后，“查询”即可用于此文件。"
-
-#: crates/glint-ui/src/dialogs/data_tools.rs
-msgid "{n} files, queried together"
-msgstr "{n} 个文件，一起查询"
-
-#: crates/glint-ui/src/dialogs/data_tools.rs
-msgid "Query together"
-msgstr "一起查询"
-
-#: crates/glint-ui/src/dialogs/data_tools.rs
-msgid "Choose two or more CSV, JSON or Parquet files"
-msgstr "选择两个或更多 CSV、JSON 或 Parquet 文件"
-
-#: crates/glint-ui/src/dialogs/data_tools.rs
-msgid "Columns, Zstandard: far smaller and faster"
-msgstr "列式，Zstandard：小得多且更快"
-
-#: crates/glint-ui/src/dialogs/data_tools.rs
-msgid "Opens in Excel and everything"
-msgstr "可在 Excel 和一切中打开"
-
-#: crates/glint-ui/src/dialogs/data_tools.rs
-msgid "An object a line, for code"
-msgstr "每行一个对象，用于代码"
-
-#. a count other than one: {n} is the number
-#: crates/glint-ui/src/dialogs/data_tools.rs
-msgid "{n} data files"
-msgstr "{n} 个数据文件"
-
-#. a count of one: {n} is 1
-#: crates/glint-ui/src/dialogs/data_tools.rs
-msgid "{n} data file"
-msgstr "{n} 个数据文件"
-
-#: crates/glint-ui/src/dialogs/data_tools.rs
-msgid "Convert data: {what}"
-msgstr "转换数据：{what}"
-
-#: crates/glint-ui/src/dialogs/data_tools.rs
-msgid "No CSV, JSON or Parquet files chosen"
-msgstr "未选择 CSV、JSON 或 Parquet 文件"
-
-#: crates/glint-ui/src/dialogs/data_tools.rs
-msgid "Rows without a value"
-msgstr "无值的行"
-
-#: crates/glint-ui/src/dialogs/data_tools.rs
-msgid "About how many different values"
-msgstr "约有多少个不同值"
-
-#: crates/glint-ui/src/dialogs/data_tools.rs
-msgid "Lower quartile, median, upper quartile"
-msgstr "下四分位数、中位数、上四分位数"
-
-#: crates/glint-ui/src/dialogs/data_tools.rs
-msgid "Standard deviation {std}"
-msgstr "标准差 {std}"
-
-#: crates/glint-ui/src/dialogs/data_tools.rs
-msgid "Column"
-msgstr "列"
-
-#: crates/glint-ui/src/dialogs/data_tools.rs
-msgid "Missing"
-msgstr "缺失"
-
-#: crates/glint-ui/src/dialogs/data_tools.rs
-msgid "Distinct"
-msgstr "去重"
-
-#: crates/glint-ui/src/dialogs/data_tools.rs
-#: crates/glint-ui/src/dialogs/shrink.rs
-msgid "Smallest"
-msgstr "最小"
-
-#: crates/glint-ui/src/dialogs/data_tools.rs
-msgid "Largest"
-msgstr "最大"
-
-#: crates/glint-ui/src/dialogs/data_tools.rs
-msgid "Mean"
-msgstr "均值"
-
-#: crates/glint-ui/src/dialogs/data_tools.rs
-msgid "Quartiles"
-msgstr "四分位数"
-
-#: crates/glint-ui/src/dialogs/data_tools.rs
-msgid "Nothing to profile."
-msgstr "无可分析内容。"
-
-#: crates/glint-ui/src/dialogs/data_tools.rs
-msgid "Reading every row…"
-msgstr "正在读取每一行…"
-
-#: crates/glint-ui/src/dialogs/data_tools.rs
-msgid "{rows} · {columns} · read by DuckDB in {time}"
-msgstr "{rows} · {columns} · 用时 {time} 由 DuckDB 读取"
-
-#. a count of one: {n} is 1
-#: crates/glint-ui/src/dialogs/data_tools.rs
-msgid "{n} row"
-msgstr "{n} 行"
-
-#. a count other than one: {n} is the number
-#: crates/glint-ui/src/dialogs/data_tools.rs
-msgid "{n} rows"
-msgstr "{n} 行"
-
-#. a count of one: {n} is 1
-#: crates/glint-ui/src/dialogs/data_tools.rs
-msgid "{n} column"
-msgstr "{n} 列"
-
-#. a count other than one: {n} is the number
-#: crates/glint-ui/src/dialogs/data_tools.rs
-msgid "{n} columns"
-msgstr "{n} 列"
-
-#: crates/glint-ui/src/dialogs/doc_convert.rs
-msgid "Word"
-msgstr "Word"
-
-#: crates/glint-ui/src/dialogs/doc_convert.rs
-msgid "Typeset by Typst"
-msgstr "由 Typst 排版"
-
-#: crates/glint-ui/src/dialogs/doc_convert.rs
-msgid "Markdown"
-msgstr "Markdown"
-
-#: crates/glint-ui/src/dialogs/doc_convert.rs
-msgid "Web page"
-msgstr "网页"
-
-#: crates/glint-ui/src/dialogs/doc_convert.rs
-msgid ".html, pictures inside"
-msgstr ".html，含图片"
-
-#: crates/glint-ui/src/dialogs/doc_convert.rs
-msgid "OpenDocument"
-msgstr "OpenDocument"
-
-#: crates/glint-ui/src/dialogs/doc_convert.rs
-msgid "PowerPoint"
-msgstr "PowerPoint"
-
-#: crates/glint-ui/src/dialogs/doc_convert.rs
-msgid "Each heading a slide"
-msgstr "每个标题一页幻灯片"
-
-#: crates/glint-ui/src/dialogs/doc_convert.rs
-msgid "LaTeX"
-msgstr "LaTeX"
-
-#: crates/glint-ui/src/dialogs/doc_convert.rs
-msgid "Rich text"
-msgstr "富文本"
-
-#: crates/glint-ui/src/dialogs/doc_convert.rs
-msgid "Plain text"
-msgstr "纯文本"
-
-#: crates/glint-ui/src/dialogs/doc_convert.rs
-msgid "reStructuredText"
-msgstr "reStructuredText"
-
-#: crates/glint-ui/src/dialogs/doc_convert.rs
-msgid "Org"
-msgstr "Org"
-
-#: crates/glint-ui/src/dialogs/doc_convert.rs
-msgid "Typst"
-msgstr "Typst"
-
-#. a count other than one: {n} is the number
-#: crates/glint-ui/src/dialogs/doc_convert.rs
-msgid "{n} documents"
-msgstr "{n} 个文档"
-
-#: crates/glint-ui/src/dialogs/doc_convert.rs
-msgid "document"
-msgstr "文档"
-
-#. a count of one: {n} is 1
-#: crates/glint-ui/src/dialogs/doc_convert.rs
-msgid "{n} document"
-msgstr "{n} 个文档"
-
-#: crates/glint-ui/src/dialogs/doc_convert.rs
-msgid ""
-"pandoc converts documents on this PC, reading only the document it's given."
-msgstr "pandoc 在此电脑上转换文档，仅读取给定的文档。"
-
-#: crates/glint-ui/src/dialogs/doc_convert.rs
-msgid "Typst typesets the PDF, without LaTeX or Word."
-msgstr "Typst 排版 PDF，无需 LaTeX 或 Word。"
-
-#: crates/glint-ui/src/dialogs/doc_convert.rs
-msgid ""
-"Text, headings, lists, tables, pictures, footnotes and links come across"
-msgstr "文本、标题、列表、表格、图片、脚注和链接都会保留"
-
-#: crates/glint-ui/src/dialogs/doc_convert.rs
-msgid ""
-"; Word's exact page layout doesn't (an exact copy of a Word file is Word's "
-"Save as PDF)"
-msgstr "；但不会保留 Word 的确切页面布局（Word 文件的精确副本是 Word 的“另存为 PDF”）"
-
-#: crates/glint-ui/src/dialogs/doc_convert.rs
-msgid "Each heading becomes a slide."
-msgstr "每个标题成为一页幻灯片。"
-
-#: crates/glint-ui/src/dialogs/doc_convert.rs
-msgid "Pictures go into a folder beside each."
-msgstr "图片放入各自旁边的文件夹。"
-
-#: crates/glint-ui/src/dialogs/doc_convert.rs
-msgid "A document written right to left (Arabic, Hebrew) stays right to left."
-msgstr "从右到左书写的文档（阿拉伯语、希伯来语）保持从右到左。"
-
-#: crates/glint-ui/src/dialogs/doc_convert.rs
-msgid "What comes across"
-msgstr "会保留的内容"
-
-#: crates/glint-ui/src/dialogs/doc_convert.rs
-msgid "Convert {what}"
-msgstr "转换 {what}"
-
-#: crates/glint-ui/src/dialogs/doc_convert.rs
-msgid ""
-"Convert document takes Word, OpenDocument, Markdown, HTML, EPUB, LaTeX, RTF "
-"and other documents"
-msgstr "“转换文档”接受 Word、OpenDocument、Markdown、HTML、EPUB、LaTeX、RTF 和其他文档"
-
-#: crates/glint-ui/src/dialogs/doc_convert.rs
-msgid "Convert document"
-msgstr "转换文档"
 
 #: crates/glint-ui/src/dialogs/history.rs
 msgid "Renamed"
@@ -12161,6 +11268,11 @@ msgstr "导出标记"
 #: crates/glint-ui/src/dialogs/marks_export.rs
 msgid "Everything marked in “{name}” and below it, into one file."
 msgstr "将“{name}”及其下方所有标记导出到一个文件。"
+
+#: crates/glint-ui/src/dialogs/marks_export.rs
+#: crates/glint-ui/src/dialogs/password.rs
+msgid "Format"
+msgstr "格式"
 
 #: crates/glint-ui/src/dialogs/marks_export.rs
 msgid "Text that Import marks… reads on any PC"
@@ -12406,435 +11518,6 @@ msgstr "导入"
 msgid "Items"
 msgstr "项目"
 
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "Convert & shrink"
-msgstr "转换和压缩"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "Sound only"
-msgstr "仅声音"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "GIF"
-msgstr "GIF"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "Subtitles"
-msgstr "字幕"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "Even volume"
-msgstr "均衡音量"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "Take the sound out"
-msgstr "提取声音"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "Make it"
-msgstr "制作"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "Make subtitles"
-msgstr "制作字幕"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "Even it out"
-msgstr "均衡"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "conversion"
-msgstr "转换"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "sound taken out"
-msgstr "提取的声音"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "subtitles"
-msgstr "字幕"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "volume evened out"
-msgstr "均衡的音量"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "the end"
-msgstr "末尾"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "video"
-msgstr "视频"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "{verb} of {what}"
-msgstr "{what} 的 {verb}"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "Couldn't download the speech model"
-msgstr "无法下载语音模型"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "What to make"
-msgstr "制作什么"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid " at {fps} fps"
-msgstr " 每秒 {fps} 帧"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "{codec} sound"
-msgstr "{codec} 声音"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "MP4 (H.264)"
-msgstr "MP4 (H.264)"
-
-#: crates/glint-ui/src/dialogs/media.rs crates/glint-ui/src/dialogs/shrink.rs
-msgid "Plays everywhere"
-msgstr "处处可播放"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "MP4 (HEVC)"
-msgstr "MP4 (HEVC)"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "About half the size"
-msgstr "约一半大小"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "MP4 (AV1)"
-msgstr "MP4 (AV1)"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "No AV1 encoder here"
-msgstr "此处无 AV1 编码器"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "Smallest, newer devices"
-msgstr "最小，较新设备"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "Encoded with {name}."
-msgstr "用 {name} 编码。"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "Good"
-msgstr "良好"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "Small, fine to share"
-msgstr "小，适合分享"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "High"
-msgstr "高"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "Close to the original"
-msgstr "接近原始"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "Fit under a size"
-msgstr "适配某大小"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "For mail and chats"
-msgstr "用于邮件和聊天"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "{mb} MB"
-msgstr "{mb} MB"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "Megabytes"
-msgstr "兆字节"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "MB each"
-msgstr "每个 MB"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "Height"
-msgstr "高度"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "Keep it"
-msgstr "保留"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "2160p (4K) at most"
-msgstr "最多 2160p（4K）"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "1080p at most"
-msgstr "最多 1080p"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "720p at most"
-msgstr "最多 720p"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "480p at most"
-msgstr "最多 480p"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "The sound, as"
-msgstr "声音，作为"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "As it is"
-msgstr "保持原样"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "No quality lost, at once"
-msgstr "无损，即时"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "MP3"
-msgstr "MP3"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "M4A (AAC)"
-msgstr "M4A (AAC)"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "Phones and iTunes"
-msgstr "手机和 iTunes"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "Opus"
-msgstr "Opus"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "Smallest for speech"
-msgstr "语音最小"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "FLAC"
-msgstr "FLAC"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "Lossless"
-msgstr "无损"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "WAV"
-msgstr "WAV"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "Uncompressed, for editing"
-msgstr "未压缩，用于编辑"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "Works in every chat and page"
-msgstr "适用于每个聊天和页面"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "Animated WebP"
-msgstr "动画 WebP"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "This FFmpeg can't make WebP"
-msgstr "此 FFmpeg 无法制作 WebP"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "Far smaller, modern browsers"
-msgstr "小得多，现代浏览器"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "Width"
-msgstr "宽度"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "{w} pixels"
-msgstr "{w} 像素"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "Frames"
-msgstr "帧"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "Frames a second"
-msgstr "每秒帧数"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "{f} a second"
-msgstr "每秒 {f} 帧"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "Part"
-msgstr "部分"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "From"
-msgstr "从"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "to"
-msgstr "到"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "To"
-msgstr "到"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "Not a part of it"
-msgstr "不是它的一部分"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "Keep it short: a GIF of a few seconds is already a few megabytes."
-msgstr "保持简短：几秒钟的 GIF 就已有几兆字节。"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "Loud as"
-msgstr "响度"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "Speech and podcasts"
-msgstr "语音和播客"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "−16 LUFS, as podcast apps play"
-msgstr "−16 LUFS，如播客应用播放"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "−14 LUFS, as streaming services play"
-msgstr "−14 LUFS，如流媒体服务播放"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid ""
-"Measured first, then turned up or down in one even step (EBU R128), so "
-"recordings from different places sound as loud as each other without "
-"clipping. A video's picture is kept as it is."
-msgstr "先测量，然后按一个均匀档位调高或调低（EBU R128），使不同地点的录音听起来同样响而不过载。视频画面保持原样。"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "Language"
-msgstr "语言"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "As spoken"
-msgstr "按所听"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "In the language heard"
-msgstr "按所听语言"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "In English"
-msgstr "用英语"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "Translated as it's heard"
-msgstr "按所听翻译"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid ""
-"Heard on this PC by whisper.cpp (speech search's model); nothing is sent "
-"anywhere. Players find an .srt named like its video by themselves."
-msgstr "由 whisper.cpp（语音搜索的模型）在本机识别；不会发送任何内容到任何地方。播放器会自动找到与其视频同名的 .srt。"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "Subtitles need whisper.cpp and its speech model (60 MB)."
-msgstr "字幕需要 whisper.cpp 及其语音模型（60 MB）。"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "{what} without a video will be left out."
-msgstr "没有视频的 {what} 会被排除。"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "Listening to"
-msgstr "正在听取"
-
-#: crates/glint-ui/src/dialogs/media.rs crates/glint-ui/src/dialogs/pdf.rs
-msgid "Working on"
-msgstr "正在处理"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "Couldn't make it"
-msgstr "无法制作"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid ""
-"FFmpeg converts, shrinks and cuts videos and sound, with your graphics card "
-"when it can."
-msgstr "FFmpeg 转换、压缩和剪切视频和声音，尽可能用你的显卡。"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "Media: {title}"
-msgstr "媒体：{title}"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "No videos chosen"
-msgstr "未选择视频"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "No videos or recordings chosen"
-msgstr "未选择视频或录音"
-
-#: crates/glint-ui/src/dialogs/media_tools.rs
-msgid "Start of the part"
-msgstr "片段开始"
-
-#: crates/glint-ui/src/dialogs/media_tools.rs
-msgid "End of the part"
-msgstr "片段结束"
-
-#: crates/glint-ui/src/dialogs/media_tools.rs
-msgid "trim of “{name}”"
-msgstr "“{name}”的裁剪"
-
-#: crates/glint-ui/src/dialogs/media_tools.rs
-msgid "Saved the part, {long} long"
-msgstr "已保存片段，时长 {long}"
-
-#: crates/glint-ui/src/dialogs/media_tools.rs
-msgid "Couldn't trim it"
-msgstr "无法裁剪"
-
-#: crates/glint-ui/src/dialogs/media_tools.rs
-msgid "Trim"
-msgstr "裁剪"
-
-#: crates/glint-ui/src/dialogs/media_tools.rs
-msgid "Cut it to a part, saved as a new file beside it"
-msgstr "裁剪为片段，保存为旁边的新文件"
-
-#: crates/glint-ui/src/dialogs/media_tools.rs
-msgid "FFmpeg cuts videos and recordings without re-encoding them."
-msgstr "FFmpeg 剪切视频和录音，无需重新编码。"
-
-#: crates/glint-ui/src/dialogs/media_tools.rs
-msgid "{start} – {end} · keeps {kept}"
-msgstr "{start} – {end} · 保留 {kept}"
-
-#: crates/glint-ui/src/dialogs/media_tools.rs
-msgid "Exact"
-msgstr "精确"
-
-#: crates/glint-ui/src/dialogs/media_tools.rs
-msgid ""
-"Re-encodes the part, so it starts on the very frame (slower); otherwise it's "
-"copied as stored and starts at the keyframe at or before the start"
-msgstr "重新编码该片段，使其从确切帧开始（较慢）；否则按存储复制，从开始处或之前的关键帧开始"
-
-#: crates/glint-ui/src/dialogs/media_tools.rs
-msgid "Play the part"
-msgstr "播放片段"
-
-#: crates/glint-ui/src/dialogs/media_tools.rs
-msgid "{n}% · Stop"
-msgstr "{n}% · 停止"
-
-#: crates/glint-ui/src/dialogs/media_tools.rs
-msgid "Save trim"
-msgstr "保存裁剪"
-
-#: crates/glint-ui/src/dialogs/media_tools.rs
-msgid "Close trim"
-msgstr "关闭裁剪"
-
 #: crates/glint-ui/src/dialogs/media_tools.rs
 msgid "FFmpeg makes a copy that plays here, usually in seconds."
 msgstr "FFmpeg 制作可在此播放的副本，通常数秒内完成。"
@@ -12850,159 +11533,6 @@ msgstr "正在制作可播放的副本 · {n}%"
 #: crates/glint-ui/src/dialogs/media_tools.rs
 msgid "Make a copy that plays"
 msgstr "制作可播放的副本"
-
-#: crates/glint-ui/src/dialogs/metadata.rs
-msgid "Where it was"
-msgstr "其所在位置"
-
-#: crates/glint-ui/src/dialogs/metadata.rs
-msgid "Who made it"
-msgstr "制作者"
-
-#: crates/glint-ui/src/dialogs/metadata.rs
-msgid "The camera, phone or app"
-msgstr "相机、手机或应用"
-
-#: crates/glint-ui/src/dialogs/metadata.rs
-msgid "Its editing history"
-msgstr "其编辑历史"
-
-#: crates/glint-ui/src/dialogs/metadata.rs
-msgid "Everything else"
-msgstr "其他一切"
-
-#: crates/glint-ui/src/dialogs/metadata.rs
-msgid ""
-"A copy to share keeps the original as it is; in their place, Ctrl+Z puts the "
-"originals back."
-msgstr "用于分享的副本保持原始文件不变；在原地，Ctrl+Z 可恢复原始文件。"
-
-#: crates/glint-ui/src/dialogs/metadata.rs
-msgid "cleaning of {what}"
-msgstr "{what} 的清理"
-
-#: crates/glint-ui/src/dialogs/metadata.rs
-msgid "date change of {what}"
-msgstr "{what} 的日期更改"
-
-#: crates/glint-ui/src/dialogs/metadata.rs
-msgid "It carries no details to take out"
-msgstr "它不携带可去除的详情"
-
-#: crates/glint-ui/src/dialogs/metadata.rs
-msgid "{what} in it, {n} about where, who or with what"
-msgstr "其中 {what}，{n} 项关于地点、人物或设备"
-
-#. a count of one: {n} is 1
-#: crates/glint-ui/src/dialogs/metadata.rs
-msgid "{n} detail"
-msgstr "{n} 项详情"
-
-#. a count other than one: {n} is the number
-#: crates/glint-ui/src/dialogs/metadata.rs
-msgid "{n} details"
-msgstr "{n} 项详情"
-
-#: crates/glint-ui/src/dialogs/metadata.rs
-msgid "{kind} ({n})"
-msgstr "{kind}（{n}）"
-
-#: crates/glint-ui/src/dialogs/metadata.rs
-msgid ""
-"Takes out where a photo was taken, the camera and its serial number, names, "
-"the apps used and editing history. Pictures keep their orientation and "
-"colors; nothing in what they show changes."
-msgstr "去除照片拍摄地点、相机及其序列号、名称、所用应用和编辑历史。图片保持方向和颜色；其所显示内容无任何变化。"
-
-#: crates/glint-ui/src/dialogs/metadata.rs
-msgid "How"
-msgstr "如何"
-
-#: crates/glint-ui/src/dialogs/metadata.rs
-msgid "Move it"
-msgstr "移动它"
-
-#: crates/glint-ui/src/dialogs/metadata.rs
-msgid "A camera clock that was off: every one moved the same"
-msgstr "相机时钟不准：每个都移动了相同的量"
-
-#: crates/glint-ui/src/dialogs/metadata.rs
-msgid "Set it"
-msgstr "设置它"
-
-#: crates/glint-ui/src/dialogs/metadata.rs
-msgid "The same date and time for each"
-msgstr "每个相同的日期和时间"
-
-#: crates/glint-ui/src/dialogs/metadata.rs
-msgid "Taken"
-msgstr "拍摄"
-
-#: crates/glint-ui/src/dialogs/metadata.rs
-msgid "Not a date and time"
-msgstr "不是日期和时间"
-
-#: crates/glint-ui/src/dialogs/metadata.rs
-msgid "By"
-msgstr "按"
-
-#: crates/glint-ui/src/dialogs/metadata.rs
-msgid "Hours"
-msgstr "小时"
-
-#: crates/glint-ui/src/dialogs/metadata.rs
-msgid "hours"
-msgstr "小时"
-
-#: crates/glint-ui/src/dialogs/metadata.rs
-msgid "Minutes"
-msgstr "分钟"
-
-#: crates/glint-ui/src/dialogs/metadata.rs
-msgid "minutes (less than 0 for earlier)"
-msgstr "分钟（小于 0 表示更早）"
-
-#: crates/glint-ui/src/dialogs/metadata.rs
-msgid "Remove personal info: {what}"
-msgstr "移除个人信息：{what}"
-
-#: crates/glint-ui/src/dialogs/metadata.rs
-msgid "When it was taken: {what}"
-msgstr "拍摄时间：{what}"
-
-#: crates/glint-ui/src/dialogs/metadata.rs
-msgid "Cleaning"
-msgstr "正在清理"
-
-#: crates/glint-ui/src/dialogs/metadata.rs
-msgid "Couldn't change it"
-msgstr "无法更改"
-
-#: crates/glint-ui/src/dialogs/metadata.rs
-msgid ""
-"ExifTool reads and takes out what photos, videos and PDFs say about where, "
-"who and with what. Nothing is sent anywhere."
-msgstr "ExifTool 读取并去除照片、视频和 PDF 中关于地点、人物和设备的信息。不会发送任何内容到任何地方。"
-
-#: crates/glint-ui/src/dialogs/metadata.rs
-msgid "Remove personal info"
-msgstr "移除个人信息"
-
-#: crates/glint-ui/src/dialogs/metadata.rs
-msgid "Change the date"
-msgstr "更改日期"
-
-#: crates/glint-ui/src/dialogs/metadata.rs
-msgid "Photos, videos, PDFs and Office files."
-msgstr "照片、视频、PDF 和 Office 文件。"
-
-#: crates/glint-ui/src/dialogs/metadata.rs
-msgid "Nothing chosen that Glint can clean"
-msgstr "未选择 Glint 可清理的内容"
-
-#: crates/glint-ui/src/dialogs/metadata.rs
-msgid "No photos or videos chosen"
-msgstr "未选择照片或视频"
 
 #: crates/glint-ui/src/dialogs/password.rs
 msgid "Its password stays in memory until Glint closes."
@@ -13020,7 +11550,7 @@ msgstr "7z（名称也隐藏）"
 msgid "zip (names show)"
 msgstr "zip（名称可见）"
 
-#: crates/glint-ui/src/dialogs/password.rs crates/glint-ui/src/dialogs/pdf.rs
+#: crates/glint-ui/src/dialogs/password.rs
 msgid "The password again"
 msgstr "再次输入密码"
 
@@ -13041,198 +11571,6 @@ msgstr "两者不相同。"
 #: crates/glint-ui/src/dialogs/password.rs
 msgid "Compress {what} with a password"
 msgstr "带密码压缩 {what}"
-
-#: crates/glint-ui/src/dialogs/pdf.rs
-msgid "Merge"
-msgstr "合并"
-
-#: crates/glint-ui/src/dialogs/pdf.rs
-msgid "The PDFs as one, in the order below"
-msgstr "PDF 合并为一个，按下述顺序"
-
-#: crates/glint-ui/src/dialogs/pdf.rs
-msgid "Split"
-msgstr "拆分"
-
-#: crates/glint-ui/src/dialogs/pdf.rs
-msgid "Into parts of so many pages"
-msgstr "按页数拆分为多个部分"
-
-#: crates/glint-ui/src/dialogs/pdf.rs
-msgid "Keep pages"
-msgstr "保留页面"
-
-#: crates/glint-ui/src/dialogs/pdf.rs
-msgid "A new PDF of only the pages listed"
-msgstr "仅含所列页面的新 PDF"
-
-#: crates/glint-ui/src/dialogs/pdf.rs
-msgid "Take out pages"
-msgstr "删除页面"
-
-#: crates/glint-ui/src/dialogs/pdf.rs
-msgid "A new PDF without the pages listed"
-msgstr "不含所列页面的新 PDF"
-
-#: crates/glint-ui/src/dialogs/pdf.rs
-msgid "Turn pages"
-msgstr "旋转页面"
-
-#: crates/glint-ui/src/dialogs/pdf.rs
-msgid "Pages turned a quarter or half"
-msgstr "旋转四分之一或半圈的页面"
-
-#: crates/glint-ui/src/dialogs/pdf.rs
-msgid "What's repeated or unused taken out"
-msgstr "去除重复或未使用的内容"
-
-#: crates/glint-ui/src/dialogs/pdf.rs
-msgid "Every picture in it, as files"
-msgstr "其中的每张图片，作为文件"
-
-#: crates/glint-ui/src/dialogs/pdf.rs
-msgid "Add a password"
-msgstr "添加密码"
-
-#: crates/glint-ui/src/dialogs/pdf.rs
-msgid "Needed to open it (AES-256)"
-msgstr "打开时需要（AES-256）"
-
-#: crates/glint-ui/src/dialogs/pdf.rs
-msgid "Take the password off"
-msgstr "移除密码"
-
-#: crates/glint-ui/src/dialogs/pdf.rs
-msgid "With the password it has"
-msgstr "用其现有密码"
-
-#: crates/glint-ui/src/dialogs/pdf.rs
-msgid "Stamp"
-msgstr "水印"
-
-#: crates/glint-ui/src/dialogs/pdf.rs
-msgid "Text across every page: DRAFT, COPY…"
-msgstr "每页上的文字：DRAFT、COPY…"
-
-#: crates/glint-ui/src/dialogs/pdf.rs
-msgid "{name} parts"
-msgstr "{name} 部分"
-
-#: crates/glint-ui/src/dialogs/pdf.rs
-msgid "{name} pictures"
-msgstr "{name} 图片"
-
-#: crates/glint-ui/src/dialogs/pdf.rs
-msgid "Parts"
-msgstr "部分"
-
-#. a count other than one: {n} is the number
-#: crates/glint-ui/src/dialogs/pdf.rs crates/glint-ui/src/dialogs/shrink.rs
-msgid "{n} PDFs"
-msgstr "{n} 个 PDF"
-
-#: crates/glint-ui/src/dialogs/pdf.rs
-msgid "Pages in each part"
-msgstr "每部分的页数"
-
-#: crates/glint-ui/src/dialogs/pdf.rs
-msgid "Strength"
-msgstr "强度"
-
-#: crates/glint-ui/src/dialogs/pdf.rs
-msgid "All of them"
-msgstr "全部"
-
-#: crates/glint-ui/src/dialogs/pdf.rs
-msgid "Earlier"
-msgstr "更早"
-
-#: crates/glint-ui/src/dialogs/pdf.rs
-msgid "What to do"
-msgstr "做什么"
-
-#: crates/glint-ui/src/dialogs/pdf.rs
-msgid "The PDFs, in the order they merge"
-msgstr "PDF，按合并顺序"
-
-#: crates/glint-ui/src/dialogs/pdf.rs
-msgid "Named"
-msgstr "命名"
-
-#: crates/glint-ui/src/dialogs/pdf.rs
-msgid "Each part"
-msgstr "每部分"
-
-#: crates/glint-ui/src/dialogs/pdf.rs
-msgid "page: a PDF a page"
-msgstr "页：一页一个 PDF"
-
-#: crates/glint-ui/src/dialogs/pdf.rs
-msgid "pages"
-msgstr "页"
-
-#: crates/glint-ui/src/dialogs/pdf.rs
-msgid ""
-"Numbers and ranges with commas: 1-3, 5, 8- (to the end); even, odd, l (the "
-"last page)."
-msgstr "带逗号的数字和范围：1-3、5、8-（到末尾）；even、odd、l（最后一页）。"
-
-#: crates/glint-ui/src/dialogs/pdf.rs
-msgid "Turn"
-msgstr "旋转"
-
-#: crates/glint-ui/src/dialogs/pdf.rs
-msgid "A quarter clockwise"
-msgstr "顺时针四分之一"
-
-#: crates/glint-ui/src/dialogs/pdf.rs
-msgid "Upside down"
-msgstr "上下颠倒"
-
-#: crates/glint-ui/src/dialogs/pdf.rs
-msgid "A quarter anticlockwise"
-msgstr "逆时针四分之一"
-
-#: crates/glint-ui/src/dialogs/pdf.rs
-msgid "Again"
-msgstr "再次"
-
-#: crates/glint-ui/src/dialogs/pdf.rs
-msgid ""
-"Nobody can open it without this password, Glint included: keep it somewhere "
-"safe."
-msgstr "没有此密码，任何人都无法打开，Glint 也不例外：请妥善保存。"
-
-#: crates/glint-ui/src/dialogs/pdf.rs
-msgid "Stamp text"
-msgstr "水印文字"
-
-#: crates/glint-ui/src/dialogs/pdf.rs
-msgid "Across, corner to corner"
-msgstr "对角，从一角到另一角"
-
-#: crates/glint-ui/src/dialogs/pdf.rs
-msgid ""
-"pdfcpu merges, splits, shrinks and locks PDFs on this PC: nothing is "
-"uploaded anywhere."
-msgstr "pdfcpu 在此电脑上合并、拆分、缩小和锁定 PDF：不会上传任何内容到任何地方。"
-
-#: crates/glint-ui/src/dialogs/pdf.rs
-msgid "Couldn't do it"
-msgstr "无法执行"
-
-#. a count of one: {n} is 1
-#: crates/glint-ui/src/dialogs/pdf.rs
-msgid "{n} page"
-msgstr "{n} 页"
-
-#: crates/glint-ui/src/dialogs/pdf.rs
-msgid "PDF tools: {what}"
-msgstr "PDF 工具：{what}"
-
-#: crates/glint-ui/src/dialogs/pdf.rs
-msgid "No PDFs chosen"
-msgstr "未选择 PDF"
 
 #: crates/glint-ui/src/dialogs/remote.rs
 msgid ""
@@ -13729,273 +12067,6 @@ msgstr "快速搜索，来自任意应用"
 #: crates/glint-ui/src/dialogs/shortcuts.rs
 msgid "F1 or Ctrl+/ shows this sheet from anywhere in Glint"
 msgstr "在 Glint 任意位置按 F1 或 Ctrl+/ 显示此速查表"
-
-#: crates/glint-ui/src/dialogs/shrink.rs
-msgid "FFmpeg encodes the videos, on this PC."
-msgstr "FFmpeg 在此电脑上编码视频。"
-
-#: crates/glint-ui/src/dialogs/shrink.rs
-msgid "rimage makes photos and pictures smaller, on this PC."
-msgstr "rimage 在此电脑上缩小照片和图片。"
-
-#: crates/glint-ui/src/dialogs/shrink.rs
-msgid "pdfcpu makes PDFs smaller without changing what's on their pages."
-msgstr "pdfcpu 在不改变页面内容的情况下缩小 PDF。"
-
-#. a count of one: {n} is 1
-#: crates/glint-ui/src/dialogs/shrink.rs
-msgid "{n} photo"
-msgstr "{n} 张照片"
-
-#. a count other than one: {n} is the number
-#: crates/glint-ui/src/dialogs/shrink.rs
-msgid "{n} photos"
-msgstr "{n} 张照片"
-
-#. a count of one: {n} is 1
-#: crates/glint-ui/src/dialogs/shrink.rs
-msgid "{n} PDF"
-msgstr "{n} 个 PDF"
-
-#. a count of one: {n} is 1
-#: crates/glint-ui/src/dialogs/shrink.rs
-msgid "{n} Office file"
-msgstr "{n} 个 Office 文件"
-
-#. a count other than one: {n} is the number
-#: crates/glint-ui/src/dialogs/shrink.rs
-msgid "{n} Office files"
-msgstr "{n} 个 Office 文件"
-
-#: crates/glint-ui/src/dialogs/shrink.rs
-msgid ""
-"In their place, the originals go to the Recycle Bin, and Ctrl+Z takes it all "
-"back."
-msgstr "原处的原始文件进入回收站，Ctrl+Z 可全部恢复。"
-
-#: crates/glint-ui/src/dialogs/shrink.rs
-msgid "making {what} smaller"
-msgstr "正在缩小 {what}"
-
-#: crates/glint-ui/src/dialogs/shrink.rs
-msgid ""
-"“{name}” is a folder: compress it in place (it still opens normally), or "
-"into one smaller file."
-msgstr "“{name}”是文件夹：原地压缩（仍正常打开），或压缩为一个更小的文件。"
-
-#: crates/glint-ui/src/dialogs/shrink.rs
-msgid ""
-"{n} folders: compress them in place (they still open normally), or into "
-"smaller files."
-msgstr "{n} 个文件夹：原地压缩（仍正常打开），或压缩为更小的文件。"
-
-#: crates/glint-ui/src/dialogs/shrink.rs
-msgid "In place"
-msgstr "原地"
-
-#: crates/glint-ui/src/dialogs/shrink.rs
-msgid "Windows stores them compressed; they open as before"
-msgstr "Windows 以压缩方式存储；它们像以前一样打开"
-
-#: crates/glint-ui/src/dialogs/shrink.rs
-msgid "Compress to 7z"
-msgstr "压缩为 7z"
-
-#: crates/glint-ui/src/dialogs/shrink.rs
-msgid ""
-"Each file is made smaller by the best tool for its kind. Nothing that would "
-"come out bigger is kept, and every copy keeps its original's date."
-msgstr "每个文件由最适合其类型的工具缩小。不会保留任何变大的内容，每个副本保留其原始日期。"
-
-#: crates/glint-ui/src/dialogs/shrink.rs
-msgid "{what}: looks the same, smaller"
-msgstr "{what}：外观相同，更小"
-
-#: crates/glint-ui/src/dialogs/shrink.rs
-msgid "Video format"
-msgstr "视频格式"
-
-#: crates/glint-ui/src/dialogs/shrink.rs
-msgid "Smaller; phones, newer PCs"
-msgstr "更小；手机、较新的电脑"
-
-#: crates/glint-ui/src/dialogs/shrink.rs
-msgid "Needs FFmpeg's full build"
-msgstr "需要 FFmpeg 的完整构建"
-
-#: crates/glint-ui/src/dialogs/shrink.rs
-msgid "Smallest; newest devices"
-msgstr "最小；最新设备"
-
-#: crates/glint-ui/src/dialogs/shrink.rs
-msgid ""
-"Each video is encoded again at a quality that keeps it looking the same: it "
-"takes a while. An HDR video keeps its colours as HEVC or AV1."
-msgstr "每个视频以保持外观不变的质量重新编码：需要一些时间。HDR 视频以 HEVC 或 AV1 保持其色彩。"
-
-#: crates/glint-ui/src/dialogs/shrink.rs
-msgid "JPEG quality (pictures in Office files too)"
-msgstr "JPEG 质量（Office 文件中的图片也适用）"
-
-#: crates/glint-ui/src/dialogs/shrink.rs
-msgid "JPEG quality"
-msgstr "JPEG 质量"
-
-#: crates/glint-ui/src/dialogs/shrink.rs
-msgid "Quality {n}"
-msgstr "质量 {n}"
-
-#: crates/glint-ui/src/dialogs/shrink.rs
-msgid "Best"
-msgstr "最佳"
-
-#: crates/glint-ui/src/dialogs/shrink.rs
-msgid ""
-"PDFs are made smaller without changing anything on their pages: what pdfcpu "
-"can tidy, it does."
-msgstr "PDF 在不改变页面任何内容的情况下缩小：pdfcpu 能整理的都会整理。"
-
-#: crates/glint-ui/src/dialogs/shrink.rs
-msgid ""
-"PNGs are made smaller losslessly; BMPs become PNGs, the same picture at a "
-"fraction of the size."
-msgstr "PNG 无损缩小；BMP 转为 PNG，相同图片仅占一小部分大小。"
-
-#: crates/glint-ui/src/dialogs/shrink.rs
-msgid ""
-"Word, PowerPoint and Excel files get their pictures made smaller (at most "
-"3,000 pixels across); the rest of each file stays as it was."
-msgstr "Word、PowerPoint 和 Excel 文件中的图片被缩小（最多 3000 像素宽）；文件其余部分保持原样。"
-
-#: crates/glint-ui/src/dialogs/shrink.rs
-msgid "Making smaller"
-msgstr "正在缩小"
-
-#: crates/glint-ui/src/dialogs/shrink.rs
-msgid "Couldn't make them smaller"
-msgstr "无法缩小它们"
-
-#: crates/glint-ui/src/dialogs/shrink.rs
-msgid "Make smaller: {what}"
-msgstr "缩小：{what}"
-
-#: crates/glint-ui/src/dialogs/shrink.rs
-msgid ""
-"Make smaller works on videos, photos, PNGs, BMPs, PDFs, and Word, PowerPoint "
-"and Excel files"
-msgstr "“缩小”适用于视频、照片、PNG、BMP、PDF，以及 Word、PowerPoint 和 Excel 文件"
-
-#: crates/glint-ui/src/dialogs/song.rs
-msgid "Album artist"
-msgstr "专辑艺术家"
-
-#: crates/glint-ui/src/dialogs/song.rs
-msgid "Track"
-msgstr "音轨"
-
-#: crates/glint-ui/src/dialogs/song.rs
-msgid "Tracks in all"
-msgstr "总音轨数"
-
-#: crates/glint-ui/src/dialogs/song.rs
-msgid "Year"
-msgstr "年份"
-
-#: crates/glint-ui/src/dialogs/song.rs
-msgid "Genre"
-msgstr "流派"
-
-#: crates/glint-ui/src/dialogs/song.rs
-msgid "Choose a cover"
-msgstr "选择封面"
-
-#: crates/glint-ui/src/dialogs/song.rs
-msgid "Couldn't read the songs' details"
-msgstr "无法读取歌曲详情"
-
-#: crates/glint-ui/src/dialogs/song.rs
-msgid "(as each is)"
-msgstr "（各自保持原样）"
-
-#: crates/glint-ui/src/dialogs/song.rs
-msgid "details of {what}"
-msgstr "{what} 的详情"
-
-#: crates/glint-ui/src/dialogs/song.rs
-msgid "Couldn't choose a cover"
-msgstr "无法选择封面"
-
-#: crates/glint-ui/src/dialogs/song.rs
-msgid "Each has one"
-msgstr "每个都有"
-
-#: crates/glint-ui/src/dialogs/song.rs
-msgid "Some have one"
-msgstr "部分有"
-
-#: crates/glint-ui/src/dialogs/song.rs
-msgid "Taken out"
-msgstr "已去除"
-
-#: crates/glint-ui/src/dialogs/song.rs
-msgid "“{name}” becomes “{title}”"
-msgstr "“{name}”变为“{title}”"
-
-#: crates/glint-ui/src/dialogs/song.rs
-msgid ", track {n}"
-msgstr "，音轨 {n}"
-
-#: crates/glint-ui/src/dialogs/song.rs
-msgid "Take out"
-msgstr "去除"
-
-#: crates/glint-ui/src/dialogs/song.rs
-msgid "Couldn't read the songs' details: {why}"
-msgstr "无法读取歌曲详情：{why}"
-
-#: crates/glint-ui/src/dialogs/song.rs
-msgid "Reading their details…"
-msgstr "正在读取其详情…"
-
-#: crates/glint-ui/src/dialogs/song.rs
-msgid "{what} couldn't be read, and won't change."
-msgstr "无法读取的 {what} 不会更改。"
-
-#: crates/glint-ui/src/dialogs/song.rs
-msgid ""
-"Titles (and track numbers) from the file names, as in “03 - Artist - Title”"
-msgstr "标题（和音轨号）取自文件名，如“03 - Artist - Title”"
-
-#: crates/glint-ui/src/dialogs/song.rs
-msgid "Number the tracks 1 to {n}, in the files' name order"
-msgstr "按文件名称顺序将音轨编号为 1 到 {n}"
-
-#: crates/glint-ui/src/dialogs/song.rs
-msgid ""
-"An empty field takes that detail out. Each song is saved as a copy with its "
-"new details that takes its place, so Ctrl+Z puts them all back."
-msgstr "空字段会去除该详情。每首歌曲以带新详情的副本保存并替代原文件，Ctrl+Z 可全部恢复。"
-
-#: crates/glint-ui/src/dialogs/song.rs
-msgid "Details of {n} songs"
-msgstr "{n} 首歌曲的详情"
-
-#: crates/glint-ui/src/dialogs/song.rs
-msgid "Saving"
-msgstr "正在保存"
-
-#: crates/glint-ui/src/dialogs/song.rs
-msgid "Couldn't save their details"
-msgstr "无法保存其详情"
-
-#: crates/glint-ui/src/dialogs/song.rs
-msgid "Edit song details"
-msgstr "编辑歌曲详情"
-
-#: crates/glint-ui/src/dialogs/song.rs
-msgid ""
-"Edit song details works on MP3, FLAC, M4A, Ogg, Opus, WAV and AIFF files"
-msgstr "“编辑歌曲详情”适用于 MP3、FLAC、M4A、Ogg、Opus、WAV 和 AIFF 文件"
 
 #: crates/glint-ui/src/dialogs/tags.rs
 msgid "label of {what}"
@@ -15363,34 +13434,6 @@ msgid "Couldn't wake it"
 msgstr "无法唤醒它"
 
 #: crates/glint-ui/src/workspace.rs
-msgid "Main window unavailable"
-msgstr "主窗口不可用"
-
-#: crates/glint-ui/src/workspace.rs
-msgid "Couldn't copy frame"
-msgstr "无法复制帧"
-
-#: crates/glint-ui/src/workspace.rs
-msgid "Copied video frame at {time}"
-msgstr "已复制 {time} 处的视频帧"
-
-#: crates/glint-ui/src/workspace.rs
-msgid "Created clip {name}"
-msgstr "已创建片段 {name}"
-
-#: crates/glint-ui/src/workspace.rs
-msgid "Couldn't slice clip"
-msgstr "无法切片片段"
-
-#: crates/glint-ui/src/workspace.rs
-msgid "Created {name}"
-msgstr "已创建 {name}"
-
-#: crates/glint-ui/src/workspace.rs
-msgid "Couldn't mux media"
-msgstr "无法封装媒体"
-
-#: crates/glint-ui/src/workspace.rs
 msgid "Couldn't verify checksum"
 msgstr "无法校验校验和"
 
@@ -15472,6 +13515,1424 @@ msgstr "对于压缩包内的内容，预览窗格（Alt+P）显示其详情。"
 #: crates/glint-ui/src/workspace.rs
 msgid "Properties are for files on disk"
 msgstr "属性适用于磁盘上的文件"
+
+#~ msgid "Convert the selected pictures…"
+#~ msgstr "转换选中的图片…"
+
+#~ msgid "Drag clean"
+#~ msgstr "干净拖拽"
+
+#~ msgid "Drag out without EXIF, GPS, or camera metadata"
+#~ msgstr "不带 EXIF、GPS 或相机元数据拖出"
+
+#~ msgid "Drag <10 MB"
+#~ msgstr "拖出 <10 MB"
+
+#~ msgid "Drag a compressed <10 MB copy directly to another app"
+#~ msgstr "将压缩后的 <10 MB 副本直接拖到另一应用"
+
+#~ msgid "Make smaller…"
+#~ msgstr "缩小…"
+
+#~ msgid "Remove personal info…"
+#~ msgstr "移除个人信息…"
+
+#~ msgid "Change when it was taken…"
+#~ msgstr "更改拍摄时间…"
+
+#~ msgid "Convert {n} pictures…"
+#~ msgstr "转换 {n} 张图片…"
+
+#~ msgid "Convert picture…"
+#~ msgstr "转换图片…"
+
+#~ msgid "Edit song details…"
+#~ msgstr "编辑歌曲详情…"
+
+#~ msgid "Video"
+#~ msgstr "视频"
+
+#~ msgid "Convert or shrink {n} videos…"
+#~ msgstr "转换或压缩 {n} 个视频…"
+
+#~ msgid "Convert or shrink…"
+#~ msgstr "转换或压缩…"
+
+#~ msgid "Make a GIF…"
+#~ msgstr "制作 GIF…"
+
+#~ msgid "Take the sound out…"
+#~ msgstr "提取声音…"
+
+#~ msgid "Make subtitles…"
+#~ msgstr "制作字幕…"
+
+#~ msgid "Even out the volume…"
+#~ msgstr "均衡音量…"
+
+#~ msgid "PDF"
+#~ msgstr "PDF"
+
+#~ msgid "Document"
+#~ msgstr "文档"
+
+#~ msgid "Convert document…"
+#~ msgstr "转换文档…"
+
+#~ msgid "Data"
+#~ msgstr "数据"
+
+#~ msgid "Convert data…"
+#~ msgstr "转换数据…"
+
+#~ msgid "Query {n} files together…"
+#~ msgstr "用 SQL 一起查询 {n} 个文件…"
+
+#~ msgid "More video tools"
+#~ msgstr "更多视频工具"
+
+#~ msgid "More audio tools"
+#~ msgstr "更多音频工具"
+
+#~ msgid "More PDF tools"
+#~ msgstr "更多 PDF 工具"
+
+#~ msgid "Merge {n} PDFs…"
+#~ msgstr "合并 {n} 个 PDF…"
+
+#~ msgid "Split…"
+#~ msgstr "拆分…"
+
+#~ msgid "Keep or take out pages…"
+#~ msgstr "保留或删除页面…"
+
+#~ msgid "Make smaller"
+#~ msgstr "缩小"
+
+#~ msgid "Turn pages…"
+#~ msgstr "旋转页面…"
+
+#~ msgid "Save its pictures…"
+#~ msgstr "保存其中的图片…"
+
+#~ msgid "Add a password…"
+#~ msgstr "添加密码…"
+
+#~ msgid "Take the password off…"
+#~ msgstr "移除密码…"
+
+#~ msgid "Stamp…"
+#~ msgstr "添加水印…"
+
+#~ msgid ""
+#~ "Make the selection smaller: videos that look the same, photos, PDFs, "
+#~ "Office files"
+#~ msgstr "缩小选中项：看起来相同的视频、照片、PDF、Office 文件"
+
+#~ msgid ""
+#~ "Convert the selected documents: Word, PDF, Markdown, HTML, EPUB, "
+#~ "PowerPoint…"
+#~ msgstr "转换选中的文档：Word、PDF、Markdown、HTML、EPUB、PowerPoint…"
+
+#~ msgid "Edit the selected songs' details: title, artist, album, track, cover"
+#~ msgstr "编辑选中歌曲的详情：标题、艺术家、专辑、音轨、封面"
+
+#~ msgid "Even out the volume of the selected recordings and videos"
+#~ msgstr "均衡选中录音和视频的音量"
+
+#~ msgid "Convert the selected pictures: JPEG, PNG, WebP or AVIF, smaller"
+#~ msgstr "转换选中的图片：JPEG、PNG、WebP 或 AVIF，更小"
+
+#~ msgid ""
+#~ "Convert or shrink the selected videos (MP4, HEVC, AV1, to fit a size)"
+#~ msgstr "转换或压缩选中的视频（MP4、HEVC、AV1，可适配大小）"
+
+#~ msgid "Take the sound out of the selected videos or recordings"
+#~ msgstr "提取选中视频或录音中的声音"
+
+#~ msgid "Make a GIF of the selected video"
+#~ msgstr "为选中的视频制作 GIF"
+
+#~ msgid "Remove personal info: where, who and with what, before sharing"
+#~ msgstr "移除个人信息：分享前去除地点、人物和拍摄设备"
+
+#~ msgid "Change when the selected photos or videos were taken"
+#~ msgstr "更改选中照片或视频的拍摄时间"
+
+#~ msgid "Query the selected data files together with SQL (DuckDB)"
+#~ msgstr "用 SQL 一起查询选中的数据文件（DuckDB）"
+
+#~ msgid "Convert the selected data files: CSV, Parquet or JSON lines"
+#~ msgstr "转换选中的数据文件：CSV、Parquet 或 JSON 行"
+
+#~ msgid "Merge the selected PDFs into one"
+#~ msgstr "将选中的 PDF 合并为一个"
+
+#~ msgid "PDF tools: split, pages, smaller, pictures, passwords, stamp"
+#~ msgstr "PDF 工具：拆分、页面、缩小、图片、密码、水印"
+
+#~ msgid "Make subtitles for the selected videos (heard on this PC)"
+#~ msgstr "为选中的视频制作字幕（在本机识别语音）"
+
+#~ msgid "Query"
+#~ msgstr "查询"
+
+#~ msgid "SQL over it, reading only"
+#~ msgstr "对其运行 SQL，仅读取"
+
+#~ msgid "Profile"
+#~ msgstr "概况"
+
+#~ msgid "Each column described from all its rows (DuckDB)"
+#~ msgstr "从所有行描述每一列（DuckDB）"
+
+#~ msgid "Filter schema…"
+#~ msgstr "筛选架构…"
+
+#~ msgid "on {table}"
+#~ msgstr "在 {table} 上"
+
+#~ msgid "page #{page}"
+#~ msgstr "第 {page} 页"
+
+#~ msgid "Rows"
+#~ msgstr "行"
+
+#~ msgid "Its rows, in the Query view"
+#~ msgstr "其行，在查询视图中"
+
+#~ msgid "Copy DDL statement"
+#~ msgstr "复制 DDL 语句"
+
+#~ msgid "Copy DDL statement of {name}"
+#~ msgstr "复制 {name} 的 DDL 语句"
+
+#~ msgid "Internal auto-index (no SQL statement)"
+#~ msgstr "内部自动索引（无 SQL 语句）"
+
+#~ msgid "SQLite {version}"
+#~ msgstr "SQLite {version}"
+
+#~ msgid "{mode} mode"
+#~ msgstr "{mode} 模式"
+
+#~ msgid "Page size"
+#~ msgstr "页大小"
+
+#~ msgid "Pages"
+#~ msgstr "页"
+
+#~ msgid "Freelist"
+#~ msgstr "空闲列表"
+
+#~ msgid "User version"
+#~ msgstr "用户版本"
+
+#~ msgid "Database {name}"
+#~ msgstr "数据库 {name}"
+
+#~ msgid "Reading the database…"
+#~ msgstr "正在读取数据库…"
+
+#~ msgid "Schema"
+#~ msgstr "架构"
+
+#~ msgid "Back to the tables and indexes"
+#~ msgstr "返回表和索引"
+
+#~ msgid "Tables ({n})"
+#~ msgstr "表（{n}）"
+
+#~ msgid "Indexes ({n})"
+#~ msgstr "索引（{n}）"
+
+#~ msgid "Views & Triggers ({n})"
+#~ msgstr "视图和触发器（{n}）"
+
+#~ msgid "No matching schema objects found."
+#~ msgstr "未找到匹配的架构对象。"
+
+#~ msgid "Schema objects"
+#~ msgstr "架构对象"
+
+#~ msgid "As they are"
+#~ msgstr "保持原样"
+
+#~ msgid "Clean EXIF"
+#~ msgstr "清除 EXIF"
+
+#~ msgid "WebP"
+#~ msgstr "WebP"
+
+#~ msgid "PNG"
+#~ msgstr "PNG"
+
+#~ msgid "Under {mb} MB"
+#~ msgstr "{mb} MB 以内"
+
+#~ msgid "Extract MP3"
+#~ msgstr "提取 MP3"
+
+#~ msgid "Drop the files themselves"
+#~ msgstr "保留文件本身"
+
+#~ msgid "A copy without camera, place or editing details"
+#~ msgstr "不含相机、地点或编辑详情的副本"
+
+#~ msgid "A copy as a WebP picture"
+#~ msgstr "WebP 图片副本"
+
+#~ msgid "A copy as a PNG picture"
+#~ msgstr "PNG 图片副本"
+
+#~ msgid "A smaller copy of the video"
+#~ msgstr "更小的视频副本"
+
+#~ msgid "The sound as an MP3"
+#~ msgstr "声音转为 MP3"
+
+#~ msgid "Drop as"
+#~ msgstr "以…输出"
+
+#~ msgid "Tab changes it"
+#~ msgstr "Tab 切换"
+
+#~ msgid "nothing"
+#~ msgstr "无"
+
+#~ msgid "file"
+#~ msgstr "文件"
+
+#~ msgid "A name that's taken gets “(2)”, and Ctrl+Z takes it all back."
+#~ msgstr "重名会加“(2)”，Ctrl+Z 可全部恢复。"
+
+#~ msgid "Next to each {noun}, its name and"
+#~ msgstr "每个 {noun} 旁，其名称和"
+
+#~ msgid "Into a folder next to them:"
+#~ msgstr "放入它们旁边的文件夹："
+
+#~ msgid "In their place, the {noun}s moved to the Recycle Bin"
+#~ msgstr "原处的 {noun} 被移到回收站"
+
+#~ msgid "Added to the name"
+#~ msgstr "添加到名称"
+
+#~ msgid "Less {what}"
+#~ msgstr "减少 {what}"
+
+#~ msgid "More {what}"
+#~ msgstr "增加 {what}"
+
+#~ msgid "{what} slider"
+#~ msgstr "{what} 滑块"
+
+#~ msgid " done"
+#~ msgstr " 已完成"
+
+#~ msgid "Made {what}"
+#~ msgstr "已制作 {what}"
+
+#~ msgid "Nothing was made"
+#~ msgstr "未制作任何内容"
+
+#~ msgid "{what} not done:"
+#~ msgstr "未完成的 {what}："
+
+#~ msgid "Photos, opened by everything (MozJPEG)"
+#~ msgstr "照片，任何应用都可打开（MozJPEG）"
+
+#~ msgid "Lossless: screenshots and drawings (OxiPNG)"
+#~ msgstr "无损：截图和绘图（OxiPNG）"
+
+#~ msgid "Smaller than JPEG, for the web"
+#~ msgstr "比 JPEG 更小，用于网页"
+
+#~ msgid "The smallest, for newer apps and browsers"
+#~ msgstr "最小，用于较新的应用和浏览器"
+
+#~ msgid "Keep their size"
+#~ msgstr "保持其大小"
+
+#~ msgid "Longest side {n} px"
+#~ msgstr "最长边 {n} 像素"
+
+#~ msgid "Convert “{name}”"
+#~ msgstr "转换“{name}”"
+
+#~ msgid "Convert {n} pictures"
+#~ msgstr "转换 {n} 张图片"
+
+#~ msgid "Quality"
+#~ msgstr "质量"
+
+#~ msgid "picture"
+#~ msgstr "图片"
+
+#~ msgid ""
+#~ "A name that's taken gets “(2)”. Each keeps its picture's date modified, "
+#~ "and Ctrl+Z takes it all back."
+#~ msgstr "重名会加“(2)”。每个保留其图片的修改日期，Ctrl+Z 可全部恢复。"
+
+#~ msgid "conversion of {what}"
+#~ msgstr "{what} 的转换"
+
+#~ msgid "Converted {what}"
+#~ msgstr "已转换 {what}"
+
+#~ msgid "Nothing was converted"
+#~ msgstr "无任何转换"
+
+#~ msgid "{what} not converted:"
+#~ msgstr "未转换的 {what}："
+
+#~ msgid ""
+#~ "rimage converts pictures with the best encoders there are: MozJPEG, "
+#~ "OxiPNG, WebP and AVIF."
+#~ msgstr "rimage 用最优秀的编码器转换图片：MozJPEG、OxiPNG、WebP 和 AVIF。"
+
+#~ msgid "Into"
+#~ msgstr "转换为"
+
+#~ msgid "Take out the camera, the place and when it was taken"
+#~ msgstr "去除相机、地点和拍摄时间"
+
+#~ msgid "Converting"
+#~ msgstr "正在转换"
+
+#~ msgid "Couldn't convert"
+#~ msgstr "无法转换"
+
+#~ msgid "Convert"
+#~ msgstr "转换"
+
+#~ msgid ""
+#~ "Convert reads JPEG, PNG, WebP, AVIF, TIFF, BMP, PSD, SVG and JPEG XL "
+#~ "files."
+#~ msgstr "转换读取 JPEG、PNG、WebP、AVIF、TIFF、BMP、PSD、SVG 和 JPEG XL 文件。"
+
+#~ msgid "No pictures to convert"
+#~ msgstr "没有可转换的图片"
+
+#~ msgid ""
+#~ "DuckDB reads data files of any size where they are, in seconds, and "
+#~ "describes every column. Nothing is uploaded."
+#~ msgstr "DuckDB 在数秒内就地读取任意大小的数据文件，并描述每一列。不会上传任何内容。"
+
+#~ msgid "DuckDB runs the query, reading only"
+#~ msgstr "DuckDB 运行查询，仅读取"
+
+#~ msgid "SQL"
+#~ msgstr "SQL"
+
+#~ msgid "Run it (Ctrl+Enter)"
+#~ msgstr "运行（Ctrl+Enter）"
+
+#~ msgid "Tables"
+#~ msgstr "表"
+
+#~ msgid "Its first rows: {sql}"
+#~ msgstr "其前几行：{sql}"
+
+#~ msgid "loaded in {ms} ms"
+#~ msgstr "用时 {ms} 毫秒加载"
+
+#~ msgid "Answer"
+#~ msgstr "答案"
+
+#~ msgid "The first 1,000 rows of the answer: LIMIT and OFFSET show others."
+#~ msgstr "答案的前 1,000 行：LIMIT 和 OFFSET 显示其他。"
+
+#~ msgid "Loading it for SQL…"
+#~ msgstr "正在加载以供 SQL 查询…"
+
+#~ msgid ""
+#~ "DuckDB answers SQL over data files of any size, databases and workbooks. "
+#~ "Install it and Query works on this one."
+#~ msgstr "DuckDB 对任意大小的数据文件、数据库和工作簿回答 SQL。安装后，“查询”即可用于此文件。"
+
+#~ msgid "{n} files, queried together"
+#~ msgstr "{n} 个文件，一起查询"
+
+#~ msgid "Query together"
+#~ msgstr "一起查询"
+
+#~ msgid "Choose two or more CSV, JSON or Parquet files"
+#~ msgstr "选择两个或更多 CSV、JSON 或 Parquet 文件"
+
+#~ msgid "Columns, Zstandard: far smaller and faster"
+#~ msgstr "列式，Zstandard：小得多且更快"
+
+#~ msgid "Opens in Excel and everything"
+#~ msgstr "可在 Excel 和一切中打开"
+
+#~ msgid "An object a line, for code"
+#~ msgstr "每行一个对象，用于代码"
+
+#~ msgid "{n} data files"
+#~ msgstr "{n} 个数据文件"
+
+#~ msgid "{n} data file"
+#~ msgstr "{n} 个数据文件"
+
+#~ msgid "Convert data: {what}"
+#~ msgstr "转换数据：{what}"
+
+#~ msgid "No CSV, JSON or Parquet files chosen"
+#~ msgstr "未选择 CSV、JSON 或 Parquet 文件"
+
+#~ msgid "Rows without a value"
+#~ msgstr "无值的行"
+
+#~ msgid "About how many different values"
+#~ msgstr "约有多少个不同值"
+
+#~ msgid "Lower quartile, median, upper quartile"
+#~ msgstr "下四分位数、中位数、上四分位数"
+
+#~ msgid "Standard deviation {std}"
+#~ msgstr "标准差 {std}"
+
+#~ msgid "Column"
+#~ msgstr "列"
+
+#~ msgid "Missing"
+#~ msgstr "缺失"
+
+#~ msgid "Distinct"
+#~ msgstr "去重"
+
+#~ msgid "Smallest"
+#~ msgstr "最小"
+
+#~ msgid "Largest"
+#~ msgstr "最大"
+
+#~ msgid "Mean"
+#~ msgstr "均值"
+
+#~ msgid "Quartiles"
+#~ msgstr "四分位数"
+
+#~ msgid "Nothing to profile."
+#~ msgstr "无可分析内容。"
+
+#~ msgid "Reading every row…"
+#~ msgstr "正在读取每一行…"
+
+#~ msgid "{rows} · {columns} · read by DuckDB in {time}"
+#~ msgstr "{rows} · {columns} · 用时 {time} 由 DuckDB 读取"
+
+#~ msgid "{n} row"
+#~ msgstr "{n} 行"
+
+#~ msgid "{n} rows"
+#~ msgstr "{n} 行"
+
+#~ msgid "{n} column"
+#~ msgstr "{n} 列"
+
+#~ msgid "{n} columns"
+#~ msgstr "{n} 列"
+
+#~ msgid "Word"
+#~ msgstr "Word"
+
+#~ msgid "Typeset by Typst"
+#~ msgstr "由 Typst 排版"
+
+#~ msgid "Markdown"
+#~ msgstr "Markdown"
+
+#~ msgid "Web page"
+#~ msgstr "网页"
+
+#~ msgid ".html, pictures inside"
+#~ msgstr ".html，含图片"
+
+#~ msgid "OpenDocument"
+#~ msgstr "OpenDocument"
+
+#~ msgid "PowerPoint"
+#~ msgstr "PowerPoint"
+
+#~ msgid "Each heading a slide"
+#~ msgstr "每个标题一页幻灯片"
+
+#~ msgid "LaTeX"
+#~ msgstr "LaTeX"
+
+#~ msgid "Rich text"
+#~ msgstr "富文本"
+
+#~ msgid "Plain text"
+#~ msgstr "纯文本"
+
+#~ msgid "reStructuredText"
+#~ msgstr "reStructuredText"
+
+#~ msgid "Org"
+#~ msgstr "Org"
+
+#~ msgid "Typst"
+#~ msgstr "Typst"
+
+#~ msgid "{n} documents"
+#~ msgstr "{n} 个文档"
+
+#~ msgid "document"
+#~ msgstr "文档"
+
+#~ msgid "{n} document"
+#~ msgstr "{n} 个文档"
+
+#~ msgid ""
+#~ "pandoc converts documents on this PC, reading only the document it's "
+#~ "given."
+#~ msgstr "pandoc 在此电脑上转换文档，仅读取给定的文档。"
+
+#~ msgid "Typst typesets the PDF, without LaTeX or Word."
+#~ msgstr "Typst 排版 PDF，无需 LaTeX 或 Word。"
+
+#~ msgid ""
+#~ "Text, headings, lists, tables, pictures, footnotes and links come across"
+#~ msgstr "文本、标题、列表、表格、图片、脚注和链接都会保留"
+
+#~ msgid ""
+#~ "; Word's exact page layout doesn't (an exact copy of a Word file is "
+#~ "Word's Save as PDF)"
+#~ msgstr "；但不会保留 Word 的确切页面布局（Word 文件的精确副本是 Word 的“另存为 PDF”）"
+
+#~ msgid "Each heading becomes a slide."
+#~ msgstr "每个标题成为一页幻灯片。"
+
+#~ msgid "Pictures go into a folder beside each."
+#~ msgstr "图片放入各自旁边的文件夹。"
+
+#~ msgid ""
+#~ "A document written right to left (Arabic, Hebrew) stays right to left."
+#~ msgstr "从右到左书写的文档（阿拉伯语、希伯来语）保持从右到左。"
+
+#~ msgid "What comes across"
+#~ msgstr "会保留的内容"
+
+#~ msgid "Convert {what}"
+#~ msgstr "转换 {what}"
+
+#~ msgid ""
+#~ "Convert document takes Word, OpenDocument, Markdown, HTML, EPUB, LaTeX, "
+#~ "RTF and other documents"
+#~ msgstr "“转换文档”接受 Word、OpenDocument、Markdown、HTML、EPUB、LaTeX、RTF 和其他文档"
+
+#~ msgid "Convert document"
+#~ msgstr "转换文档"
+
+#~ msgid "Convert & shrink"
+#~ msgstr "转换和压缩"
+
+#~ msgid "Sound only"
+#~ msgstr "仅声音"
+
+#~ msgid "GIF"
+#~ msgstr "GIF"
+
+#~ msgid "Subtitles"
+#~ msgstr "字幕"
+
+#~ msgid "Even volume"
+#~ msgstr "均衡音量"
+
+#~ msgid "Take the sound out"
+#~ msgstr "提取声音"
+
+#~ msgid "Make it"
+#~ msgstr "制作"
+
+#~ msgid "Make subtitles"
+#~ msgstr "制作字幕"
+
+#~ msgid "Even it out"
+#~ msgstr "均衡"
+
+#~ msgid "conversion"
+#~ msgstr "转换"
+
+#~ msgid "sound taken out"
+#~ msgstr "提取的声音"
+
+#~ msgid "subtitles"
+#~ msgstr "字幕"
+
+#~ msgid "volume evened out"
+#~ msgstr "均衡的音量"
+
+#~ msgid "the end"
+#~ msgstr "末尾"
+
+#~ msgid "video"
+#~ msgstr "视频"
+
+#~ msgid "{verb} of {what}"
+#~ msgstr "{what} 的 {verb}"
+
+#~ msgid "Couldn't download the speech model"
+#~ msgstr "无法下载语音模型"
+
+#~ msgid "What to make"
+#~ msgstr "制作什么"
+
+#~ msgid " at {fps} fps"
+#~ msgstr " 每秒 {fps} 帧"
+
+#~ msgid "{codec} sound"
+#~ msgstr "{codec} 声音"
+
+#~ msgid "MP4 (H.264)"
+#~ msgstr "MP4 (H.264)"
+
+#~ msgid "Plays everywhere"
+#~ msgstr "处处可播放"
+
+#~ msgid "MP4 (HEVC)"
+#~ msgstr "MP4 (HEVC)"
+
+#~ msgid "About half the size"
+#~ msgstr "约一半大小"
+
+#~ msgid "MP4 (AV1)"
+#~ msgstr "MP4 (AV1)"
+
+#~ msgid "No AV1 encoder here"
+#~ msgstr "此处无 AV1 编码器"
+
+#~ msgid "Smallest, newer devices"
+#~ msgstr "最小，较新设备"
+
+#~ msgid "Encoded with {name}."
+#~ msgstr "用 {name} 编码。"
+
+#~ msgid "Good"
+#~ msgstr "良好"
+
+#~ msgid "Small, fine to share"
+#~ msgstr "小，适合分享"
+
+#~ msgid "High"
+#~ msgstr "高"
+
+#~ msgid "Close to the original"
+#~ msgstr "接近原始"
+
+#~ msgid "Fit under a size"
+#~ msgstr "适配某大小"
+
+#~ msgid "For mail and chats"
+#~ msgstr "用于邮件和聊天"
+
+#~ msgid "{mb} MB"
+#~ msgstr "{mb} MB"
+
+#~ msgid "Megabytes"
+#~ msgstr "兆字节"
+
+#~ msgid "MB each"
+#~ msgstr "每个 MB"
+
+#~ msgid "Height"
+#~ msgstr "高度"
+
+#~ msgid "Keep it"
+#~ msgstr "保留"
+
+#~ msgid "2160p (4K) at most"
+#~ msgstr "最多 2160p（4K）"
+
+#~ msgid "1080p at most"
+#~ msgstr "最多 1080p"
+
+#~ msgid "720p at most"
+#~ msgstr "最多 720p"
+
+#~ msgid "480p at most"
+#~ msgstr "最多 480p"
+
+#~ msgid "The sound, as"
+#~ msgstr "声音，作为"
+
+#~ msgid "As it is"
+#~ msgstr "保持原样"
+
+#~ msgid "No quality lost, at once"
+#~ msgstr "无损，即时"
+
+#~ msgid "MP3"
+#~ msgstr "MP3"
+
+#~ msgid "M4A (AAC)"
+#~ msgstr "M4A (AAC)"
+
+#~ msgid "Phones and iTunes"
+#~ msgstr "手机和 iTunes"
+
+#~ msgid "Opus"
+#~ msgstr "Opus"
+
+#~ msgid "Smallest for speech"
+#~ msgstr "语音最小"
+
+#~ msgid "FLAC"
+#~ msgstr "FLAC"
+
+#~ msgid "Lossless"
+#~ msgstr "无损"
+
+#~ msgid "WAV"
+#~ msgstr "WAV"
+
+#~ msgid "Uncompressed, for editing"
+#~ msgstr "未压缩，用于编辑"
+
+#~ msgid "Works in every chat and page"
+#~ msgstr "适用于每个聊天和页面"
+
+#~ msgid "Animated WebP"
+#~ msgstr "动画 WebP"
+
+#~ msgid "This FFmpeg can't make WebP"
+#~ msgstr "此 FFmpeg 无法制作 WebP"
+
+#~ msgid "Far smaller, modern browsers"
+#~ msgstr "小得多，现代浏览器"
+
+#~ msgid "Width"
+#~ msgstr "宽度"
+
+#~ msgid "{w} pixels"
+#~ msgstr "{w} 像素"
+
+#~ msgid "Frames"
+#~ msgstr "帧"
+
+#~ msgid "Frames a second"
+#~ msgstr "每秒帧数"
+
+#~ msgid "{f} a second"
+#~ msgstr "每秒 {f} 帧"
+
+#~ msgid "Part"
+#~ msgstr "部分"
+
+#~ msgid "From"
+#~ msgstr "从"
+
+#~ msgid "to"
+#~ msgstr "到"
+
+#~ msgid "To"
+#~ msgstr "到"
+
+#~ msgid "Not a part of it"
+#~ msgstr "不是它的一部分"
+
+#~ msgid "Keep it short: a GIF of a few seconds is already a few megabytes."
+#~ msgstr "保持简短：几秒钟的 GIF 就已有几兆字节。"
+
+#~ msgid "Loud as"
+#~ msgstr "响度"
+
+#~ msgid "Speech and podcasts"
+#~ msgstr "语音和播客"
+
+#~ msgid "−16 LUFS, as podcast apps play"
+#~ msgstr "−16 LUFS，如播客应用播放"
+
+#~ msgid "−14 LUFS, as streaming services play"
+#~ msgstr "−14 LUFS，如流媒体服务播放"
+
+#~ msgid ""
+#~ "Measured first, then turned up or down in one even step (EBU R128), so "
+#~ "recordings from different places sound as loud as each other without "
+#~ "clipping. A video's picture is kept as it is."
+#~ msgstr "先测量，然后按一个均匀档位调高或调低（EBU R128），使不同地点的录音听起来同样响而不过载。视频画面保持原样。"
+
+#~ msgid "Language"
+#~ msgstr "语言"
+
+#~ msgid "As spoken"
+#~ msgstr "按所听"
+
+#~ msgid "In the language heard"
+#~ msgstr "按所听语言"
+
+#~ msgid "In English"
+#~ msgstr "用英语"
+
+#~ msgid "Translated as it's heard"
+#~ msgstr "按所听翻译"
+
+#~ msgid ""
+#~ "Heard on this PC by whisper.cpp (speech search's model); nothing is sent "
+#~ "anywhere. Players find an .srt named like its video by themselves."
+#~ msgstr "由 whisper.cpp（语音搜索的模型）在本机识别；不会发送任何内容到任何地方。播放器会自动找到与其视频同名的 .srt。"
+
+#~ msgid "Subtitles need whisper.cpp and its speech model (60 MB)."
+#~ msgstr "字幕需要 whisper.cpp 及其语音模型（60 MB）。"
+
+#~ msgid "{what} without a video will be left out."
+#~ msgstr "没有视频的 {what} 会被排除。"
+
+#~ msgid "Listening to"
+#~ msgstr "正在听取"
+
+#~ msgid "Working on"
+#~ msgstr "正在处理"
+
+#~ msgid "Couldn't make it"
+#~ msgstr "无法制作"
+
+#~ msgid ""
+#~ "FFmpeg converts, shrinks and cuts videos and sound, with your graphics "
+#~ "card when it can."
+#~ msgstr "FFmpeg 转换、压缩和剪切视频和声音，尽可能用你的显卡。"
+
+#~ msgid "Media: {title}"
+#~ msgstr "媒体：{title}"
+
+#~ msgid "No videos chosen"
+#~ msgstr "未选择视频"
+
+#~ msgid "No videos or recordings chosen"
+#~ msgstr "未选择视频或录音"
+
+#~ msgid "Start of the part"
+#~ msgstr "片段开始"
+
+#~ msgid "End of the part"
+#~ msgstr "片段结束"
+
+#~ msgid "trim of “{name}”"
+#~ msgstr "“{name}”的裁剪"
+
+#~ msgid "Saved the part, {long} long"
+#~ msgstr "已保存片段，时长 {long}"
+
+#~ msgid "Couldn't trim it"
+#~ msgstr "无法裁剪"
+
+#~ msgid "Trim"
+#~ msgstr "裁剪"
+
+#~ msgid "Cut it to a part, saved as a new file beside it"
+#~ msgstr "裁剪为片段，保存为旁边的新文件"
+
+#~ msgid "FFmpeg cuts videos and recordings without re-encoding them."
+#~ msgstr "FFmpeg 剪切视频和录音，无需重新编码。"
+
+#~ msgid "{start} – {end} · keeps {kept}"
+#~ msgstr "{start} – {end} · 保留 {kept}"
+
+#~ msgid "Exact"
+#~ msgstr "精确"
+
+#~ msgid ""
+#~ "Re-encodes the part, so it starts on the very frame (slower); otherwise "
+#~ "it's copied as stored and starts at the keyframe at or before the start"
+#~ msgstr "重新编码该片段，使其从确切帧开始（较慢）；否则按存储复制，从开始处或之前的关键帧开始"
+
+#~ msgid "Play the part"
+#~ msgstr "播放片段"
+
+#~ msgid "{n}% · Stop"
+#~ msgstr "{n}% · 停止"
+
+#~ msgid "Save trim"
+#~ msgstr "保存裁剪"
+
+#~ msgid "Close trim"
+#~ msgstr "关闭裁剪"
+
+#~ msgid "Where it was"
+#~ msgstr "其所在位置"
+
+#~ msgid "Who made it"
+#~ msgstr "制作者"
+
+#~ msgid "The camera, phone or app"
+#~ msgstr "相机、手机或应用"
+
+#~ msgid "Its editing history"
+#~ msgstr "其编辑历史"
+
+#~ msgid "Everything else"
+#~ msgstr "其他一切"
+
+#~ msgid ""
+#~ "A copy to share keeps the original as it is; in their place, Ctrl+Z puts "
+#~ "the originals back."
+#~ msgstr "用于分享的副本保持原始文件不变；在原地，Ctrl+Z 可恢复原始文件。"
+
+#~ msgid "cleaning of {what}"
+#~ msgstr "{what} 的清理"
+
+#~ msgid "date change of {what}"
+#~ msgstr "{what} 的日期更改"
+
+#~ msgid "It carries no details to take out"
+#~ msgstr "它不携带可去除的详情"
+
+#~ msgid "{what} in it, {n} about where, who or with what"
+#~ msgstr "其中 {what}，{n} 项关于地点、人物或设备"
+
+#~ msgid "{n} detail"
+#~ msgstr "{n} 项详情"
+
+#~ msgid "{n} details"
+#~ msgstr "{n} 项详情"
+
+#~ msgid "{kind} ({n})"
+#~ msgstr "{kind}（{n}）"
+
+#~ msgid ""
+#~ "Takes out where a photo was taken, the camera and its serial number, "
+#~ "names, the apps used and editing history. Pictures keep their orientation "
+#~ "and colors; nothing in what they show changes."
+#~ msgstr "去除照片拍摄地点、相机及其序列号、名称、所用应用和编辑历史。图片保持方向和颜色；其所显示内容无任何变化。"
+
+#~ msgid "How"
+#~ msgstr "如何"
+
+#~ msgid "Move it"
+#~ msgstr "移动它"
+
+#~ msgid "A camera clock that was off: every one moved the same"
+#~ msgstr "相机时钟不准：每个都移动了相同的量"
+
+#~ msgid "Set it"
+#~ msgstr "设置它"
+
+#~ msgid "The same date and time for each"
+#~ msgstr "每个相同的日期和时间"
+
+#~ msgid "Taken"
+#~ msgstr "拍摄"
+
+#~ msgid "Not a date and time"
+#~ msgstr "不是日期和时间"
+
+#~ msgid "By"
+#~ msgstr "按"
+
+#~ msgid "Hours"
+#~ msgstr "小时"
+
+#~ msgid "hours"
+#~ msgstr "小时"
+
+#~ msgid "Minutes"
+#~ msgstr "分钟"
+
+#~ msgid "minutes (less than 0 for earlier)"
+#~ msgstr "分钟（小于 0 表示更早）"
+
+#~ msgid "Remove personal info: {what}"
+#~ msgstr "移除个人信息：{what}"
+
+#~ msgid "When it was taken: {what}"
+#~ msgstr "拍摄时间：{what}"
+
+#~ msgid "Cleaning"
+#~ msgstr "正在清理"
+
+#~ msgid "Couldn't change it"
+#~ msgstr "无法更改"
+
+#~ msgid ""
+#~ "ExifTool reads and takes out what photos, videos and PDFs say about "
+#~ "where, who and with what. Nothing is sent anywhere."
+#~ msgstr "ExifTool 读取并去除照片、视频和 PDF 中关于地点、人物和设备的信息。不会发送任何内容到任何地方。"
+
+#~ msgid "Remove personal info"
+#~ msgstr "移除个人信息"
+
+#~ msgid "Change the date"
+#~ msgstr "更改日期"
+
+#~ msgid "Photos, videos, PDFs and Office files."
+#~ msgstr "照片、视频、PDF 和 Office 文件。"
+
+#~ msgid "Nothing chosen that Glint can clean"
+#~ msgstr "未选择 Glint 可清理的内容"
+
+#~ msgid "No photos or videos chosen"
+#~ msgstr "未选择照片或视频"
+
+#~ msgid "Merge"
+#~ msgstr "合并"
+
+#~ msgid "The PDFs as one, in the order below"
+#~ msgstr "PDF 合并为一个，按下述顺序"
+
+#~ msgid "Split"
+#~ msgstr "拆分"
+
+#~ msgid "Into parts of so many pages"
+#~ msgstr "按页数拆分为多个部分"
+
+#~ msgid "Keep pages"
+#~ msgstr "保留页面"
+
+#~ msgid "A new PDF of only the pages listed"
+#~ msgstr "仅含所列页面的新 PDF"
+
+#~ msgid "Take out pages"
+#~ msgstr "删除页面"
+
+#~ msgid "A new PDF without the pages listed"
+#~ msgstr "不含所列页面的新 PDF"
+
+#~ msgid "Turn pages"
+#~ msgstr "旋转页面"
+
+#~ msgid "Pages turned a quarter or half"
+#~ msgstr "旋转四分之一或半圈的页面"
+
+#~ msgid "What's repeated or unused taken out"
+#~ msgstr "去除重复或未使用的内容"
+
+#~ msgid "Every picture in it, as files"
+#~ msgstr "其中的每张图片，作为文件"
+
+#~ msgid "Add a password"
+#~ msgstr "添加密码"
+
+#~ msgid "Needed to open it (AES-256)"
+#~ msgstr "打开时需要（AES-256）"
+
+#~ msgid "Take the password off"
+#~ msgstr "移除密码"
+
+#~ msgid "With the password it has"
+#~ msgstr "用其现有密码"
+
+#~ msgid "Stamp"
+#~ msgstr "水印"
+
+#~ msgid "Text across every page: DRAFT, COPY…"
+#~ msgstr "每页上的文字：DRAFT、COPY…"
+
+#~ msgid "{name} parts"
+#~ msgstr "{name} 部分"
+
+#~ msgid "{name} pictures"
+#~ msgstr "{name} 图片"
+
+#~ msgid "Parts"
+#~ msgstr "部分"
+
+#~ msgid "{n} PDFs"
+#~ msgstr "{n} 个 PDF"
+
+#~ msgid "Pages in each part"
+#~ msgstr "每部分的页数"
+
+#~ msgid "Strength"
+#~ msgstr "强度"
+
+#~ msgid "All of them"
+#~ msgstr "全部"
+
+#~ msgid "Earlier"
+#~ msgstr "更早"
+
+#~ msgid "What to do"
+#~ msgstr "做什么"
+
+#~ msgid "The PDFs, in the order they merge"
+#~ msgstr "PDF，按合并顺序"
+
+#~ msgid "Named"
+#~ msgstr "命名"
+
+#~ msgid "Each part"
+#~ msgstr "每部分"
+
+#~ msgid "page: a PDF a page"
+#~ msgstr "页：一页一个 PDF"
+
+#~ msgid "pages"
+#~ msgstr "页"
+
+#~ msgid ""
+#~ "Numbers and ranges with commas: 1-3, 5, 8- (to the end); even, odd, l "
+#~ "(the last page)."
+#~ msgstr "带逗号的数字和范围：1-3、5、8-（到末尾）；even、odd、l（最后一页）。"
+
+#~ msgid "Turn"
+#~ msgstr "旋转"
+
+#~ msgid "A quarter clockwise"
+#~ msgstr "顺时针四分之一"
+
+#~ msgid "Upside down"
+#~ msgstr "上下颠倒"
+
+#~ msgid "A quarter anticlockwise"
+#~ msgstr "逆时针四分之一"
+
+#~ msgid "Again"
+#~ msgstr "再次"
+
+#~ msgid ""
+#~ "Nobody can open it without this password, Glint included: keep it "
+#~ "somewhere safe."
+#~ msgstr "没有此密码，任何人都无法打开，Glint 也不例外：请妥善保存。"
+
+#~ msgid "Stamp text"
+#~ msgstr "水印文字"
+
+#~ msgid "Across, corner to corner"
+#~ msgstr "对角，从一角到另一角"
+
+#~ msgid ""
+#~ "pdfcpu merges, splits, shrinks and locks PDFs on this PC: nothing is "
+#~ "uploaded anywhere."
+#~ msgstr "pdfcpu 在此电脑上合并、拆分、缩小和锁定 PDF：不会上传任何内容到任何地方。"
+
+#~ msgid "Couldn't do it"
+#~ msgstr "无法执行"
+
+#~ msgid "{n} page"
+#~ msgstr "{n} 页"
+
+#~ msgid "PDF tools: {what}"
+#~ msgstr "PDF 工具：{what}"
+
+#~ msgid "No PDFs chosen"
+#~ msgstr "未选择 PDF"
+
+#~ msgid "FFmpeg encodes the videos, on this PC."
+#~ msgstr "FFmpeg 在此电脑上编码视频。"
+
+#~ msgid "rimage makes photos and pictures smaller, on this PC."
+#~ msgstr "rimage 在此电脑上缩小照片和图片。"
+
+#~ msgid "pdfcpu makes PDFs smaller without changing what's on their pages."
+#~ msgstr "pdfcpu 在不改变页面内容的情况下缩小 PDF。"
+
+#~ msgid "{n} photo"
+#~ msgstr "{n} 张照片"
+
+#~ msgid "{n} photos"
+#~ msgstr "{n} 张照片"
+
+#~ msgid "{n} PDF"
+#~ msgstr "{n} 个 PDF"
+
+#~ msgid "{n} Office file"
+#~ msgstr "{n} 个 Office 文件"
+
+#~ msgid "{n} Office files"
+#~ msgstr "{n} 个 Office 文件"
+
+#~ msgid ""
+#~ "In their place, the originals go to the Recycle Bin, and Ctrl+Z takes it "
+#~ "all back."
+#~ msgstr "原处的原始文件进入回收站，Ctrl+Z 可全部恢复。"
+
+#~ msgid "making {what} smaller"
+#~ msgstr "正在缩小 {what}"
+
+#~ msgid ""
+#~ "“{name}” is a folder: compress it in place (it still opens normally), or "
+#~ "into one smaller file."
+#~ msgstr "“{name}”是文件夹：原地压缩（仍正常打开），或压缩为一个更小的文件。"
+
+#~ msgid ""
+#~ "{n} folders: compress them in place (they still open normally), or into "
+#~ "smaller files."
+#~ msgstr "{n} 个文件夹：原地压缩（仍正常打开），或压缩为更小的文件。"
+
+#~ msgid "In place"
+#~ msgstr "原地"
+
+#~ msgid "Windows stores them compressed; they open as before"
+#~ msgstr "Windows 以压缩方式存储；它们像以前一样打开"
+
+#~ msgid "Compress to 7z"
+#~ msgstr "压缩为 7z"
+
+#~ msgid ""
+#~ "Each file is made smaller by the best tool for its kind. Nothing that "
+#~ "would come out bigger is kept, and every copy keeps its original's date."
+#~ msgstr "每个文件由最适合其类型的工具缩小。不会保留任何变大的内容，每个副本保留其原始日期。"
+
+#~ msgid "{what}: looks the same, smaller"
+#~ msgstr "{what}：外观相同，更小"
+
+#~ msgid "Video format"
+#~ msgstr "视频格式"
+
+#~ msgid "Smaller; phones, newer PCs"
+#~ msgstr "更小；手机、较新的电脑"
+
+#~ msgid "Needs FFmpeg's full build"
+#~ msgstr "需要 FFmpeg 的完整构建"
+
+#~ msgid "Smallest; newest devices"
+#~ msgstr "最小；最新设备"
+
+#~ msgid ""
+#~ "Each video is encoded again at a quality that keeps it looking the same: "
+#~ "it takes a while. An HDR video keeps its colours as HEVC or AV1."
+#~ msgstr "每个视频以保持外观不变的质量重新编码：需要一些时间。HDR 视频以 HEVC 或 AV1 保持其色彩。"
+
+#~ msgid "JPEG quality (pictures in Office files too)"
+#~ msgstr "JPEG 质量（Office 文件中的图片也适用）"
+
+#~ msgid "JPEG quality"
+#~ msgstr "JPEG 质量"
+
+#~ msgid "Quality {n}"
+#~ msgstr "质量 {n}"
+
+#~ msgid "Best"
+#~ msgstr "最佳"
+
+#~ msgid ""
+#~ "PDFs are made smaller without changing anything on their pages: what "
+#~ "pdfcpu can tidy, it does."
+#~ msgstr "PDF 在不改变页面任何内容的情况下缩小：pdfcpu 能整理的都会整理。"
+
+#~ msgid ""
+#~ "PNGs are made smaller losslessly; BMPs become PNGs, the same picture at a "
+#~ "fraction of the size."
+#~ msgstr "PNG 无损缩小；BMP 转为 PNG，相同图片仅占一小部分大小。"
+
+#~ msgid ""
+#~ "Word, PowerPoint and Excel files get their pictures made smaller (at most "
+#~ "3,000 pixels across); the rest of each file stays as it was."
+#~ msgstr "Word、PowerPoint 和 Excel 文件中的图片被缩小（最多 3000 像素宽）；文件其余部分保持原样。"
+
+#~ msgid "Making smaller"
+#~ msgstr "正在缩小"
+
+#~ msgid "Couldn't make them smaller"
+#~ msgstr "无法缩小它们"
+
+#~ msgid "Make smaller: {what}"
+#~ msgstr "缩小：{what}"
+
+#~ msgid ""
+#~ "Make smaller works on videos, photos, PNGs, BMPs, PDFs, and Word, "
+#~ "PowerPoint and Excel files"
+#~ msgstr "“缩小”适用于视频、照片、PNG、BMP、PDF，以及 Word、PowerPoint 和 Excel 文件"
+
+#~ msgid "Album artist"
+#~ msgstr "专辑艺术家"
+
+#~ msgid "Track"
+#~ msgstr "音轨"
+
+#~ msgid "Tracks in all"
+#~ msgstr "总音轨数"
+
+#~ msgid "Year"
+#~ msgstr "年份"
+
+#~ msgid "Genre"
+#~ msgstr "流派"
+
+#~ msgid "Choose a cover"
+#~ msgstr "选择封面"
+
+#~ msgid "Couldn't read the songs' details"
+#~ msgstr "无法读取歌曲详情"
+
+#~ msgid "(as each is)"
+#~ msgstr "（各自保持原样）"
+
+#~ msgid "details of {what}"
+#~ msgstr "{what} 的详情"
+
+#~ msgid "Couldn't choose a cover"
+#~ msgstr "无法选择封面"
+
+#~ msgid "Each has one"
+#~ msgstr "每个都有"
+
+#~ msgid "Some have one"
+#~ msgstr "部分有"
+
+#~ msgid "Taken out"
+#~ msgstr "已去除"
+
+#~ msgid "“{name}” becomes “{title}”"
+#~ msgstr "“{name}”变为“{title}”"
+
+#~ msgid ", track {n}"
+#~ msgstr "，音轨 {n}"
+
+#~ msgid "Take out"
+#~ msgstr "去除"
+
+#~ msgid "Couldn't read the songs' details: {why}"
+#~ msgstr "无法读取歌曲详情：{why}"
+
+#~ msgid "Reading their details…"
+#~ msgstr "正在读取其详情…"
+
+#~ msgid "{what} couldn't be read, and won't change."
+#~ msgstr "无法读取的 {what} 不会更改。"
+
+#~ msgid ""
+#~ "Titles (and track numbers) from the file names, as in “03 - Artist - "
+#~ "Title”"
+#~ msgstr "标题（和音轨号）取自文件名，如“03 - Artist - Title”"
+
+#~ msgid "Number the tracks 1 to {n}, in the files' name order"
+#~ msgstr "按文件名称顺序将音轨编号为 1 到 {n}"
+
+#~ msgid ""
+#~ "An empty field takes that detail out. Each song is saved as a copy with "
+#~ "its new details that takes its place, so Ctrl+Z puts them all back."
+#~ msgstr "空字段会去除该详情。每首歌曲以带新详情的副本保存并替代原文件，Ctrl+Z 可全部恢复。"
+
+#~ msgid "Details of {n} songs"
+#~ msgstr "{n} 首歌曲的详情"
+
+#~ msgid "Saving"
+#~ msgstr "正在保存"
+
+#~ msgid "Couldn't save their details"
+#~ msgstr "无法保存其详情"
+
+#~ msgid "Edit song details"
+#~ msgstr "编辑歌曲详情"
+
+#~ msgid ""
+#~ "Edit song details works on MP3, FLAC, M4A, Ogg, Opus, WAV and AIFF files"
+#~ msgstr "“编辑歌曲详情”适用于 MP3、FLAC、M4A、Ogg、Opus、WAV 和 AIFF 文件"
+
+#~ msgid "Main window unavailable"
+#~ msgstr "主窗口不可用"
+
+#~ msgid "Couldn't copy frame"
+#~ msgstr "无法复制帧"
+
+#~ msgid "Copied video frame at {time}"
+#~ msgstr "已复制 {time} 处的视频帧"
+
+#~ msgid "Created clip {name}"
+#~ msgstr "已创建片段 {name}"
+
+#~ msgid "Couldn't slice clip"
+#~ msgstr "无法切片片段"
+
+#~ msgid "Created {name}"
+#~ msgstr "已创建 {name}"
+
+#~ msgid "Couldn't mux media"
+#~ msgstr "无法封装媒体"
 
 #~ msgid "Back up…"
 #~ msgstr "备份…"

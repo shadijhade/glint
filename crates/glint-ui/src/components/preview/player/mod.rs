@@ -1,8 +1,7 @@
-//! Video and audio played with Media Foundation, with Trim, the waveform and scrubbing.
+//! Video and audio played with Media Foundation, with the waveform and scrubbing.
 //!
 //! - [`PlayerView`]: the picture, play, seek bar, time, volume, speed.
 //! - A file that can't play: the engine's [`Event::Failed`] and `media_tools::cant_play`.
-//! - `media_tools::trim_bar` is the Trim bar under the player, wired to the engine here.
 //! - [`wave`]: the waveform (Media Foundation decodes, [`PlayerView`] draws).
 //! - [`scrub::Scrub`]: scrubbing over a grid tile.
 //!
@@ -49,11 +48,11 @@ mod tests;
 pub mod wave;
 
 pub use engine::{Command, Engine, Event, Facts, Frame, Kind, Opened};
-pub use scrub::{Scrub, ScrubEvent};
+pub use scrub::Scrub;
 pub use sources::{PlayerSources, init_with, player_sources};
 
 use super::states::{Waiting, centered};
-use crate::dialogs::media_tools::{self, CantPlay, CantPlayEvent, TrimBar, TrimEvent};
+use crate::dialogs::media_tools::{self, CantPlay, CantPlayEvent};
 use crate::kit::prelude::*;
 use crate::{i18n, t, theme};
 use engine::{across, clock, next_speed, speed_label};
@@ -168,7 +167,7 @@ enum Drag {
 pub struct PlayerView {
     entry: FileEntry,
     kind: Kind,
-    /// On this PC's disk: Trim, the waveform and the transcript work only on such files.
+    /// On this PC's disk: the waveform works only on such files.
     local: bool,
     sources: PlayerSources,
     phase: Phase,
@@ -203,9 +202,6 @@ pub struct PlayerView {
     wave_focus: FocusHandle,
     /// The spinner for what takes a moment (copying out of an archive, the first frame).
     waiting_card: Entity<Waiting>,
-    trim: Option<Entity<TrimBar>>,
-    /// Where the engine was last told to pause by itself.
-    stop_sent: Option<f64>,
     tasks: Vec<Task<()>>,
     _events: Option<Task<()>>,
     _card: Option<Subscription>,
@@ -233,13 +229,7 @@ impl PlayerView {
                 cx,
             )
         });
-        let mut subscriptions = Vec::new();
-        let trim = local
-            .then(|| media_tools::trim_bar(window, cx, entry.path.clone(), entry.name.clone(), kind == Kind::Video));
-        if let Some(trim) = &trim {
-            subscriptions.push(cx.subscribe(trim, |this, _, event: &TrimEvent, cx| this.trim_asked(event, cx)));
-            subscriptions.push(cx.observe(trim, |this, _, cx| this.sync_stop(cx)));
-        }
+        let subscriptions = Vec::new();
         let mut view = PlayerView {
             kind,
             local,
@@ -271,8 +261,6 @@ impl PlayerView {
             volume_focus: cx.focus_handle(),
             wave_focus: cx.focus_handle(),
             waiting_card,
-            trim,
-            stop_sent: None,
             tasks: Vec::new(),
             _events: None,
             _card: None,
@@ -360,11 +348,6 @@ impl PlayerView {
         }
     }
 
-    /// The Trim bar (a file on this PC's disk has one).
-    pub fn trim(&self) -> Option<&Entity<TrimBar>> {
-        self.trim.as_ref()
-    }
-
     // ---- Starting --------------------------------------------------------------------------------------
 
     fn begin(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -446,7 +429,6 @@ impl PlayerView {
         self.ended = false;
         self.waiting = false;
         self.asked = (0, 0);
-        self.stop_sent = None;
         self.volume = 1.;
         self.muted = false;
         self.rate = 1.;
@@ -464,21 +446,10 @@ impl PlayerView {
             Event::Loaded(facts) => {
                 self.facts = facts;
                 self.loaded = true;
-                if let Some(trim) = &self.trim {
-                    trim.update(cx, |trim, cx| trim.set_duration(facts.duration, cx));
-                }
             }
             Event::Time(seconds) => {
                 if self.drag != Some(Drag::Seek) {
                     self.position = seconds;
-                }
-                // The Trim bar's part ends here; the engine pauses at the very moment, and this keeps the rule for an
-                // engine that doesn't.
-                if let Some(end) = self.stop_sent
-                    && self.playing
-                    && seconds >= end
-                {
-                    self.send(Command::Pause);
                 }
             }
             Event::Playing(playing) => {
@@ -622,28 +593,6 @@ impl PlayerView {
         self.rate = next_speed(self.rate);
         self.send(Command::Rate(self.rate));
         cx.notify();
-    }
-
-    /// The Trim bar asked for something.
-    fn trim_asked(&mut self, event: &TrimEvent, cx: &mut Context<Self>) {
-        match event {
-            TrimEvent::Seek(seconds) => self.seek(*seconds, cx),
-            TrimEvent::PlayPart { start, end } => {
-                self.stop_sent = Some(*end);
-                self.send(Command::StopAt(Some(*end)));
-                self.seek(*start, cx);
-                self.play(cx);
-            }
-        }
-    }
-
-    /// Tells the engine where the open Trim bar's part ends (it pauses there), or that there is none.
-    fn sync_stop(&mut self, cx: &mut Context<Self>) {
-        let stop = self.trim.as_ref().and_then(|trim| trim.read(cx).stop_at());
-        if stop != self.stop_sent {
-            self.stop_sent = stop;
-            self.send(Command::StopAt(stop));
-        }
     }
 
     /// Asks the engine for pictures the size they are drawn at, when that size has changed.
@@ -819,11 +768,6 @@ impl Render for PlayerView {
             .child(top)
             .child(controls)
             .children(wave)
-            .children(
-                self.trim
-                    .clone()
-                    .map(|trim| div().w_full().flex().justify_center().child(trim)),
-            )
             .into_any_element()
     }
 }

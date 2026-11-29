@@ -15,11 +15,9 @@ use super::sheet::SheetPreview;
 use super::shell::{self, PANE, QUICK_LOOK, ShellHost, State};
 use super::small::SmallPreview;
 use super::sources::{self, ArchiveFacts, Counts, Media, Native, Probe, Sources};
-use super::sqlite::{SqliteEvent, SqlitePreview};
 use crate::components::file_grid::thumbnail::{self, NoThumbs};
 use crate::components::git::model::{Fut, Source as GitSource, View as GitView};
 use crate::components::git::{self, ChangesView};
-use crate::dialogs::data_tools::{ProfileView, QueryView};
 use crate::explorer::fake::{FakeDisk, file, folder};
 use crate::explorer::{self, CompressFormat, Explorer, Measured, NavOptions};
 use crate::kit::prelude::*;
@@ -731,17 +729,12 @@ fn each_new_previewer_is_built_for_its_kind(cx: &mut TestAppContext) {
     env.select("sheet.xlsx");
     assert_eq!(env.body(), Some(Body::Sheet));
     assert!(env.body_as::<SheetPreview>().is_some());
-    env.select("rows.parquet");
-    assert_eq!(env.body(), Some(Body::Sheet));
     env.select("lab.ipynb");
     assert_eq!(env.body(), Some(Body::Notebook));
     assert!(env.body_as::<NotebookView>().is_some());
     env.select("tool.exe");
     assert_eq!(env.body(), Some(Body::Program));
     assert!(env.body_as::<ProgramPreview>().is_some());
-    env.select("base.sqlite");
-    assert_eq!(env.body(), Some(Body::Sqlite));
-    assert!(env.body_as::<SqlitePreview>().is_some());
     env.select("card.vcf");
     assert!(matches!(env.body(), Some(Body::Small(_))));
     assert!(env.body_as::<SmallPreview>().is_some());
@@ -761,8 +754,7 @@ fn a_workbook_shows_a_table_or_windows_previewer(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut env = setup(cx);
     env.select("sheet.xlsx");
-    assert!(env.has("Table") && env.has("Previewer") && env.has("Query") && env.has("Hex"));
-    assert!(!env.has("Profile"), "a workbook is not a DuckDB table");
+    assert!(env.has("Table") && env.has("Previewer") && env.has("Hex"));
     // Previewer is the second button: Windows' own, over the icon.
     env.click(("preview-view", 1usize));
     assert_eq!(env.body(), Some(Body::Shell(super::choose::Fallback::Icon)));
@@ -771,14 +763,6 @@ fn a_workbook_shows_a_table_or_windows_previewer(cx: &mut TestAppContext) {
             .logged()
             .contains(&format!("show {PANE} {}", env.path("sheet.xlsx")))
     );
-    // Parquet has no Previewer.
-    env.select("rows.parquet");
-    assert_eq!(
-        env.body(),
-        Some(Body::Sheet),
-        "the view is shown as the file as it is where it has none"
-    );
-    assert!(env.has("Profile") && !env.has("Previewer"));
     let view = env.visual.update(|_, cx| chosen(cx));
     view.update(&mut env.visual, |c, _| c.view = View::File);
 }
@@ -791,51 +775,6 @@ fn a_notebook_has_a_source_view_that_is_its_json(cx: &mut TestAppContext) {
     assert!(env.has("Notebook") && env.has("Source"));
     env.click(("preview-view", 1usize));
     assert_eq!(env.body(), Some(Body::Text));
-    let view = env.visual.update(|_, cx| chosen(cx));
-    view.update(&mut env.visual, |c, _| c.view = View::File);
-}
-
-#[gpui_kit::test]
-fn a_table_file_takes_sql_and_a_profile(cx: &mut TestAppContext) {
-    let _guard = testing::lock();
-    let mut env = setup(cx);
-    env.select("table.csv");
-    assert_eq!(env.body(), Some(Body::Data));
-    assert!(env.has("Table") && env.has("Text") && env.has("Query") && env.has("Profile") && env.has("Hex"));
-    // Table, Text, Query, Profile, Hex.
-    env.click(("preview-view", 2usize));
-    assert_eq!(env.body(), Some(Body::Query));
-    assert!(env.body_as::<QueryView>().is_some());
-    env.click(("preview-view", 3usize));
-    assert_eq!(env.body(), Some(Body::Profile));
-    assert!(env.body_as::<ProfileView>().is_some());
-    // A file with no Query view is shown as it is when the choice was Profile.
-    env.select("notes.txt");
-    assert_eq!(env.body(), Some(Body::Text));
-    let view = env.visual.update(|_, cx| chosen(cx));
-    view.update(&mut env.visual, |c, _| c.view = View::File);
-}
-
-#[gpui_kit::test]
-fn a_databases_rows_button_opens_the_query_view_with_its_sql(cx: &mut TestAppContext) {
-    let _guard = testing::lock();
-    let mut env = setup(cx);
-    env.select("base.sqlite");
-    assert!(env.has("Query"));
-    let preview = env.body_as::<SqlitePreview>().expect("a database is shown");
-    let sql = "SELECT * FROM notes LIMIT 1000".to_string();
-    let path = env.path("base.sqlite");
-    preview.update(&mut env.visual, |_, cx| {
-        cx.emit(SqliteEvent::ShowQuery {
-            path: path.clone(),
-            sql: sql.clone(),
-        })
-    });
-    env.visual.run_until_parked();
-    assert_eq!(env.body(), Some(Body::Query), "the frame switched to its Query view");
-    let frame = env.entry_view().expect("shown");
-    frame.read_with(&env.visual, |v, _| assert_eq!(v.draft(), Some(sql.as_str())));
-    assert!(env.body_as::<QueryView>().is_some());
     let view = env.visual.update(|_, cx| chosen(cx));
     view.update(&mut env.visual, |c, _| c.view = View::File);
 }

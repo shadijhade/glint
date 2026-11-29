@@ -796,10 +796,6 @@ fn the_tools_menu_speaks_of_the_selection_and_offers_its_tools_on_one_file() {
     let x_ray = entry(&nodes, "File X-Ray: hashes and hidden streams");
     assert!(!x_ray.disabled);
     assert_eq!(x_ray.run, Run::Ask(MenuEvent::XRay { path: one.path.clone() }));
-    assert!(
-        !entry(&nodes, "Convert the selected pictures…").disabled,
-        "a jpg converts"
-    );
     assert_eq!(
         entry(&nodes, "Share the selection…").run,
         Run::Ask(MenuEvent::Share {

@@ -32,8 +32,8 @@ A native Windows app written in Rust. Free, open source, and no account.
 -   **Any file on any drive, as you type.** Turn on instant search and a small service reads each NTFS drive's Master File Table once, the way Everything does, then follows every change: every `kernel32.dll` on three drives, among 3 million names, in 7.7 ms. Without it, fd streams results as it finds them.
 -   **One search for names and contents.** ripgrep reads inside the files from the same box, and a file found by what it holds is a row like any other, with the lines that matched under it. PDFs, Office documents and the text in pictures too.
 -   **Labels, tags and comments that stay with the file.** A colored label that says a status, tags, and a note on any file or folder, kept in the file itself, so they survive any program's renames, moves and copies. `label:`, `tag:` and `comment:` find them as you type, and XYplorer's come along in one press.
--   **A preview for nearly every file.** `Space` shows it full size: code, Markdown, PDFs, Word documents without Office, spreadsheets and databases you can query with SQL, videos, and every file's bytes.
--   **More to do with files.** Trim and shrink videos, merge and split PDFs, query CSV and Parquet files of any size, convert documents, take personal info out of photos, rename hundreds of files at once (by pattern or by example), and take it all back with `Ctrl+Z`.
+-   **A preview for nearly every file.** `Space` shows it full size: code, Markdown, PDFs, Word documents without Office, spreadsheets, videos, and every file's bytes.
+-   **More to do with files.** Rename hundreds of files at once (by pattern or by example), and take it all back with `Ctrl+Z`.
 -   **Folders with a past.** **Time Machine** (`Ctrl+Shift+H`) lays a folder's history out from Windows' shadow copies and its Git commits, and restores from it. A `glint://` link finds a file wherever it moves on its drive.
 -   **Tabs, two panes, a terminal and Git.** Each pane has its own tabs, two folders compare and sync down through every subfolder, a terminal under the files follows the folder you're in, and every file shows its Git status.
 -   **Still Windows.** Copy, move and delete run on Windows' own file engine, with its progress, *Replace or Skip*, Recycle Bin and UAC. The clipboard, drag and drop and Windows' own context menu work with File Explorer and every other app.
@@ -259,24 +259,20 @@ A tour of what Glint does. **Every feature, in detail: [docs/features.md](docs/f
 </table>
 
 -   **Code and text** with syntax colors, **Markdown** as GitHub shows it (math and Graphviz diagrams included), and **JSON, YAML and TOML** as trees you can filter with jq.
--   **Tables you can query.** CSV, Excel, OpenDocument and Parquet files and SQLite databases, with SQL that only reads (DuckDB answers it: one click installs it).
+-   **Tables.** CSV, Excel and OpenDocument files.
 -   **Documents without their apps.** Word documents laid out as pages, Jupyter notebooks, contacts and calendar invites.
--   **Photos, songs and videos** with where and when they were taken, covers and waveforms, and **Trim** for a video or a recording.
+-   **Photos, songs and videos** with where and when they were taken, covers and waveforms.
 -   **Every file's bytes** in a Hex view, and Windows' own previewers for the rest, as in File Explorer.
 
 [More about previews →](docs/features.md#previews-and-quick-look)
 
 ### More to do with files
 
--   **Media**, with FFmpeg: convert and shrink videos (to fit under 10, 25 or 50 MB, on the PC's own video encoder when it has one), take the sound out, make GIFs, even out loudness, and write **subtitles** from what's said, with whisper.cpp on your PC. On a video's tile in the grid, `C` copies a frame and `Shift`+drag cuts a clip.
--   **File Lego.** Drop one file onto another for what the two make together: PDFs merged, a sound track or subtitles added to a video, files packed into an archive, two files compared, a checksum checked.
--   **Drag clean.** Drag out a copy instead of the file: without its personal info, shrunk under a size, or as a WebP or PNG.
--   **Make smaller.** Videos re-encoded to look the same, smaller photos, PNGs, PDFs and the pictures inside Office files. Nothing that comes out bigger is kept.
--   **PDF tools** ([pdfcpu](https://github.com/pdfcpu/pdfcpu)), **data files of any size** ([DuckDB](https://duckdb.org)), **Convert document** ([pandoc](https://pandoc.org)) and **Convert pictures** ([rimage](https://github.com/vlad-salone/rimage)).
+-   **File Lego.** Drop one file onto another for what the two make together: files packed into an archive, two files compared, a checksum checked.
 -   **Archives and disk images open like folders.** Zip, 7z, RAR, tar and the rest, ISO, VHDX and WIM images and installers, read-only, with nothing extracted until a file's bytes are needed. Compress to zip, 7z or tar.zst, a zip or a 7z with a password.
--   **Remove personal info** from photos, videos, PDFs and Office files, **Compress in place** with Windows' own compression, and **Batch rename** with a live preview, by pattern or by example.
+-   **Compress in place** with Windows' own compression, and **Batch rename** with a live preview, by pattern or by example.
 
-[More about media, documents and data →](docs/features.md#media-documents-and-data) · [Archives →](docs/features.md#archives-and-disk-images)
+[More about media →](docs/features.md#media) · [Archives →](docs/features.md#archives-and-disk-images)
 
 ### Tools
 
@@ -338,7 +334,7 @@ A tour of what Glint does. **Every feature, in detail: [docs/features.md](docs/f
 | Find a file by name | Windows Search where it indexes, otherwise a walk through every folder | An index of every NTFS drive (opt-in), otherwise fd |
 | Search inside files | Indexed places and file types | ripgrep in any folder, with regex; the text in PDFs, Office documents and pictures too |
 | Labels, tags and comments | Tags, ratings and comments for some kinds of file (photos, Office documents), inside the file's own format | A label, tags and a comment on any file or folder, kept with it, found as you type with `label:`, `tag:` and `comment:` |
-| Preview | Preview pane | The same previewers, and Glint's own: Markdown, JSON and YAML trees with jq, tables with SQL, Word without Office, every file's bytes; Quick Look on `Space` |
+| Preview | Preview pane | The same previewers, and Glint's own: Markdown, JSON and YAML trees with jq, tables, Word without Office, every file's bytes; Quick Look on `Space` |
 | Git | Not shown | Each file's and folder's status, the branch in the address bar, and what changed in a file |
 | Compare two folders | Not available | Side by side, down through subfolders and by contents, with Sync |
 | Compare two files | Not available (`fc` in a terminal) | Side by side and edited: code by its structure, pictures with a pixel diff, any file byte by byte |
@@ -444,7 +440,6 @@ Agents that show apps (MCP Apps) draw `folder_sizes` and `largest_files` as a ma
 | `Ctrl+B` | Flat view: every file in this folder and its subfolders as one list (with a Folder column), until you press it again |
 | `Ctrl+Shift+H` | Time Machine: the folder's past, from shadow copies, Git commits and the change journal |
 | `Ctrl+Shift+G` | Photo World Map: the folder's photos on a map of where they were taken |
-| `C` · `Shift`+drag, on a video's tile in the grid | Copy the frame under the pointer · save that stretch as an MP4 clip (`Alt+Shift`+drag: a GIF) |
 | `Alt+P` | Show or hide the preview pane |
 | `Alt+J` | Hop mode: letters on every tab, crumb, place and visible file in both panes; type them to go there (`Backspace` takes a letter back, `Esc` leaves) |
 | `Ctrl+Shift+B` · `Alt+B` | Add the selection to the basket · open the basket's drawer |
@@ -507,7 +502,7 @@ Glint is Rust from end to end. [GPUI](https://www.gpui.rs/), the UI framework of
 -   **Archives**: [zip](https://github.com/zip-rs/zip2) reads a zip's central directory, served from memory in one read of the file's end (13 ms for 50,000 entries, where reading it from the file takes 150 ms), and [sevenz-rust2](https://github.com/hasenbanck/sevenz-rust2) reads a 7z's header, once Glint has checked how big it unpacks to. Tars and cabinets are read by Glint's own readers, and gzip, xz, bzip2, Zstandard, LZ4 and LZX by pure Rust decoders. RAR is read with RARLAB's UnRAR (C++), which only ever tests files and hands their bytes over; everything else is pure Rust. The entries become a tree of folders kept in memory, with safe Windows names and folder totals, and each listing reaches the list the same way as a folder's. A file is extracted only when it's previewed, opened or copied, cut off at its declared size, and copies out go through `IFileOperation` from a staging folder. See [docs/archives.md](docs/archives.md).
 -   **Inside files**: ripgrep's JSON output, streamed in batches, each file it names read once for its size and date so it is a row like any other. Documents are read by worker processes of Glint's own (pdf-extract for PDFs, their XML for the rest), each held to 1 GB and 30 seconds.
 -   **Git**: [gitoxide](https://github.com/GitoxideLabs/gitoxide) reads the repository inside Glint: status for the folder on screen and below it, stopped at 4 s, cached per folder and refreshed by one watcher per repository. Nothing is written to it, and a repository whose settings would run programs for status waits until you trust it.
--   **Previews of its own**: Markdown through [comrak](https://github.com/kivikakk/comrak), with the HTML in it cut down to what GitHub allows and never added to the page as HTML; JSON, YAML and TOML read with [jaq](https://github.com/01mf02/jaq)'s readers by a worker process of Glint's own, and jq filters run in jaq, both held to 1 GB and 10 seconds; workbooks through [calamine](https://github.com/tafia/calamine) and Parquet through the [parquet](https://github.com/apache/arrow-rs) crate; Query through DuckDB: a table file read where it is, a SQLite database attached read-only, a workbook's sheets copied to CSV for the length of the query.
+-   **Previews of its own**: Markdown through [comrak](https://github.com/kivikakk/comrak), with the HTML in it cut down to what GitHub allows and never added to the page as HTML; JSON, YAML and TOML read with [jaq](https://github.com/01mf02/jaq)'s readers by a worker process of Glint's own, and jq filters run in jaq, both held to 1 GB and 10 seconds; workbooks through [calamine](https://github.com/tafia/calamine).
 -   **Remote folders**: Glint's own S3 (signed requests) and WebDAV clients, over HTTPS whose certificates Windows checks; SFTP through Windows' own OpenSSH `sftp.exe`, a password handed over by Glint itself when it asks (never on a command line), and host keys checked against `~/.ssh/known_hosts` and a list of Glint's. Clouds through [rclone](https://rclone.org): one `rclone rcd` (its remote control) on 127.0.0.1, on a port and with a password of its own at each start, in a Windows job that ends it with Glint; sign-ins are rclone's own (`rclone authorize`, its page opened by Glint), kept in rclone's configuration. Listings reach the list the same way as a folder's. See [docs/remote.md](docs/remote.md).
 -   **Previews from Windows**: the file type's preview handler (`IPreviewHandler`), the one File Explorer uses, created out of process (Office's run in Word, Excel and PowerPoint; others in `prevhost.exe`) and drawing in a window over the preview pane. A thread of Glint's with its own COM apartment owns that window and talks to the handler, so the UI never waits on one, and a watchdog cancels a call that hangs. GPUI's window is a DirectComposition window that a handler's child window can't draw over, so the handler is hosted in an owned pop-up kept over the pane's rectangle, and Glint hides it while a menu, dialog or toast covers the pane.
 -   **Comparing folders**: Rust walks both trees side by side and answers with each top-level item's status and what Sync copies each way; files compare by date and size, or byte for byte when asked, reading both until they differ.
@@ -585,7 +580,7 @@ npm run test:signing
 -   [x] A terminal under the files that follows the folder shown
 -   [x] The Recycle Bin as a place: restore with Undo, delete for good, empty
 -   [x] Git status, the branch and what changed, in every folder of a repository
--   [x] Previews of Markdown, JSON and YAML trees with jq, workbooks and Parquet with SQL, and every file's bytes
+-   [x] Previews of Markdown, JSON and YAML trees with jq, workbooks, and every file's bytes
 -   [x] Searching inside PDFs and Office documents
 -   [x] Clean up, and duplicates cloned on ReFS and Dev Drives
 -   [x] Sending files to another PC, sharing a folder with a phone, and S3, WebDAV and SFTP folders

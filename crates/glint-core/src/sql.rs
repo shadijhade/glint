@@ -1,17 +1,15 @@
-//! SQL in the preview and for agents, reading only, answered by DuckDB (duck.rs, a tool Glint installs). What a file
+//! SQL for agents (mcp.rs), reading only, answered by DuckDB (duck.rs, a tool Glint installs). What a file
 //! is decides how DuckDB gets at it: a CSV, TSV, JSON-lines, JSON or Parquet file is read where it is (the table
 //! `data`); a SQLite database is attached read-only through DuckDB's `sqlite` extension (its own tables); a
 //! workbook's sheets are written as CSV files for the length of the query and read from those (a table named after
 //! each sheet, the first also `data`), then the copies are deleted. Without DuckDB there is no SQL, and the error
-//! says so, for the window to offer the install; the schema and the rows of a database, a workbook or a table file
-//! are shown without it (data_lens.rs, sheet.rs).
+//! says so.
 //!
-//! One statement at a time, and only one that reads (duck.rs locks the session down). A newer query stops the one
-//! running, and 1,000 rows come back. A workbook read stays in memory for the next query, until another one is.
+//! One statement at a time, and only one that reads (duck.rs locks the session down); 1,000 rows come back. A
+//! workbook read stays in memory for the next query, until another one is.
 
 use crate::data_lens::TableColumn;
 use crate::duck::{self, Source};
-use crate::fsx::blocking;
 use crate::sheet::{self, Cell, Loaded};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -30,16 +28,6 @@ struct Book {
 }
 
 static BOOK: Mutex<Option<Book>> = Mutex::new(None);
-/// The query running, for a newer one to stop.
-static RUNNING: Mutex<Option<Arc<AtomicBool>>> = Mutex::new(None);
-
-pub struct SqlTables {
-    pub tables: Vec<String>,
-    /// Who answers: always "DuckDB" now.
-    pub engine: &'static str,
-    /// Loading the file took this long (0 when it was loaded already, or needed no loading).
-    pub load_ms: f64,
-}
 
 pub struct SqlAnswer {
     pub engine: &'static str,
@@ -221,37 +209,7 @@ fn csv_of(sheet: &Loaded) -> String {
     out
 }
 
-/// The tables there are to query in a file, loading it.
-pub async fn sql_tables(path: String) -> Result<SqlTables, String> {
-    blocking(move || {
-        duck::available()?;
-        let prepared = prepare(&path)?;
-        let mut found = duck::tables_of(&prepared.source)?;
-        found.load_ms = found.load_ms.max(prepared.load_ms);
-        Ok(found)
-    })
-    .await
-}
-
-/// Runs one query that reads over a file (loading it first if it isn't), giving its first 1,000 rows.
-pub async fn sql_run(path: String, sql: String) -> Result<SqlAnswer, String> {
-    // A newer query stops the one running.
-    let stop = Arc::new(AtomicBool::new(false));
-    if let Some(older) = RUNNING.lock().unwrap_or_else(|e| e.into_inner()).replace(stop.clone()) {
-        older.store(true, Ordering::SeqCst);
-    }
-    blocking(move || {
-        let answer = run(&path, &sql, &stop);
-        let mut running = RUNNING.lock().unwrap_or_else(|e| e.into_inner());
-        if running.as_ref().is_some_and(|ours| Arc::ptr_eq(ours, &stop)) {
-            *running = None;
-        }
-        answer
-    })
-    .await
-}
-
-/// One query over a file, outside the preview's session (the MCP server's query_data).
+/// One query over a file (the MCP server's query_data).
 pub(crate) fn query_file(path: &str, sql: &str) -> Result<SqlAnswer, String> {
     run(path, sql, &AtomicBool::new(false))
 }
@@ -262,18 +220,10 @@ fn run(path: &str, sql: &str, stop: &AtomicBool) -> Result<SqlAnswer, String> {
     }
     duck::available()?;
     let prepared = prepare(path)?;
-    duck::query_over(&prepared.source, sql, stop)
-        .map(|answer| SqlAnswer {
-            load_ms: prepared.load_ms,
-            ..answer
-        })
-        .map_err(|e| {
-            if e == "cancelled" {
-                "The query was stopped for a newer one.".to_string()
-            } else {
-                e
-            }
-        })
+    duck::query_over(&prepared.source, sql, stop).map(|answer| SqlAnswer {
+        load_ms: prepared.load_ms,
+        ..answer
+    })
 }
 
 #[cfg(test)]

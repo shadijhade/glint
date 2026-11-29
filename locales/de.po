@@ -18,7 +18,6 @@ msgstr "Änderungsdatum"
 #: crates/glint-model/src/columns.rs
 #: crates/glint-ui/src/components/file_grid/mod.rs
 #: crates/glint-ui/src/components/menus/folder.rs
-#: crates/glint-ui/src/dialogs/metadata.rs
 msgid "Date taken"
 msgstr "Aufnahmedatum"
 
@@ -27,7 +26,6 @@ msgstr "Aufnahmedatum"
 #: crates/glint-ui/src/components/file_grid/mod.rs
 #: crates/glint-ui/src/components/menus/folder.rs
 #: crates/glint-ui/src/components/preview/details.rs
-#: crates/glint-ui/src/dialogs/data_tools.rs
 msgid "Type"
 msgstr "Typ"
 
@@ -35,7 +33,6 @@ msgstr "Typ"
 #: crates/glint-ui/src/components/file_grid/mod.rs
 #: crates/glint-ui/src/components/menus/folder.rs
 #: crates/glint-ui/src/components/preview/details.rs
-#: crates/glint-ui/src/dialogs/convert.rs
 msgid "Size"
 msgstr "Größe"
 
@@ -47,11 +44,11 @@ msgstr "Abmessungen"
 msgid "Duration"
 msgstr "Dauer"
 
-#: crates/glint-model/src/columns.rs crates/glint-ui/src/dialogs/song.rs
+#: crates/glint-model/src/columns.rs
 msgid "Artist"
 msgstr "Interpret"
 
-#: crates/glint-model/src/columns.rs crates/glint-ui/src/dialogs/song.rs
+#: crates/glint-model/src/columns.rs
 msgid "Album"
 msgstr "Album"
 
@@ -88,13 +85,11 @@ msgstr "Beliebiger Ordner"
 #: crates/glint-ui/src/components/menus/item.rs
 #: crates/glint-ui/src/components/this_pc/mod.rs
 #: crates/glint-ui/src/dialogs/compare_files.rs
-#: crates/glint-ui/src/dialogs/pdf.rs crates/glint-ui/src/dialogs/song.rs
 #: crates/glint-ui/src/explorer/types.rs
 msgid "Pictures"
 msgstr "Bilder"
 
 #: crates/glint-model/src/columns.rs crates/glint-model/src/file_types.rs
-#: crates/glint-ui/src/components/menus/item.rs
 #: crates/glint-ui/src/components/this_pc/mod.rs
 #: crates/glint-ui/src/explorer/types.rs
 msgid "Videos"
@@ -102,7 +97,7 @@ msgstr "Videos"
 
 #: crates/glint-model/src/columns.rs
 #: crates/glint-ui/src/components/this_pc/mod.rs
-#: crates/glint-ui/src/dialogs/media.rs crates/glint-ui/src/explorer/types.rs
+#: crates/glint-ui/src/explorer/types.rs
 msgid "Music"
 msgstr "Musik"
 
@@ -137,7 +132,6 @@ msgid "Images"
 msgstr "Bilder"
 
 #: crates/glint-model/src/file_types.rs
-#: crates/glint-ui/src/components/menus/item.rs
 msgid "Audio"
 msgstr "Audio"
 
@@ -148,7 +142,6 @@ msgstr "Archive"
 
 #: crates/glint-model/src/file_types.rs
 #: crates/glint-ui/src/components/address_bar/find.rs
-#: crates/glint-ui/src/components/menus/item.rs
 #: crates/glint-ui/src/components/this_pc/mod.rs
 #: crates/glint-ui/src/explorer/types.rs
 msgid "Documents"
@@ -284,7 +277,6 @@ msgstr "Parquet-Datei"
 
 #. the Type column's words; % is the file's extension in capitals ("% image" reads "PNG image").
 #: crates/glint-model/src/file_types.rs
-#: crates/glint-ui/src/dialogs/doc_convert.rs
 msgid "E-book"
 msgstr "E-Book"
 
@@ -341,8 +333,7 @@ msgstr "Riesig"
 msgid "Nothing"
 msgstr "Keine"
 
-#: crates/glint-model/src/groups.rs crates/glint-ui/src/dialogs/media.rs
-#: crates/glint-ui/src/dialogs/remote.rs
+#: crates/glint-model/src/groups.rs crates/glint-ui/src/dialogs/remote.rs
 msgid "Kind"
 msgstr "Art"
 
@@ -350,7 +341,7 @@ msgstr "Art"
 msgid "Git status"
 msgstr "Git-Status"
 
-#: crates/glint-model/src/groups.rs crates/glint-ui/src/dialogs/pdf.rs
+#: crates/glint-model/src/groups.rs
 msgid "Later"
 msgstr "Später"
 
@@ -661,7 +652,6 @@ msgstr "Liste"
 #: crates/glint-ui/src/components/command_bar/menus.rs
 #: crates/glint-ui/src/components/file_list/header.rs
 #: crates/glint-ui/src/components/menus/folder.rs
-#: crates/glint-ui/src/dialogs/data_tools.rs
 msgid "Columns"
 msgstr "Spalten"
 
@@ -1125,7 +1115,6 @@ msgid "changed in Git (git:new, git:staged…), here"
 msgstr "in Git geändert (git:new, git:staged…), hier"
 
 #: crates/glint-ui/src/components/basket_drawer.rs
-#: crates/glint-ui/src/workspace.rs
 msgid "Couldn't start drag"
 msgstr "Ziehen konnte nicht gestartet werden"
 
@@ -1564,10 +1553,6 @@ msgid "Clean up this folder…"
 msgstr "Diesen Ordner aufräumen…"
 
 #: crates/glint-ui/src/components/command_bar/menus.rs
-msgid "Convert the selected pictures…"
-msgstr "Ausgewählte Bilder konvertieren…"
-
-#: crates/glint-ui/src/components/command_bar/menus.rs
 #: crates/glint-ui/src/dialogs/share.rs
 msgid "Share"
 msgstr "Teilen"
@@ -1600,7 +1585,6 @@ msgid "Install {tool} to run these"
 msgstr "{tool} installieren, um diese auszuführen"
 
 #: crates/glint-ui/src/components/command_bar/menus.rs
-#: crates/glint-ui/src/dialogs/action_run.rs
 #: crates/glint-ui/src/dialogs/check_sums.rs
 #: crates/glint-ui/src/dialogs/compress_in_place.rs
 msgid "and {n} more"
@@ -1634,7 +1618,6 @@ msgstr "Tools"
 
 #: crates/glint-ui/src/components/command_bar/mod.rs
 #: crates/glint-ui/src/components/preview/data.rs
-#: crates/glint-ui/src/dialogs/data_tools.rs
 msgid "Run"
 msgstr "Ausführen"
 
@@ -1764,22 +1747,6 @@ msgid "Delete ({0}) · {1} deletes permanently"
 msgstr "Löschen ({0}) · {1} löscht endgültig"
 
 #: crates/glint-ui/src/components/command_bar/mod.rs
-msgid "Drag clean"
-msgstr "Bereinigt ziehen"
-
-#: crates/glint-ui/src/components/command_bar/mod.rs
-msgid "Drag out without EXIF, GPS, or camera metadata"
-msgstr "Ohne EXIF-, GPS- oder Kamera-Metadaten herausziehen"
-
-#: crates/glint-ui/src/components/command_bar/mod.rs
-msgid "Drag <10 MB"
-msgstr "Ziehen <10 MB"
-
-#: crates/glint-ui/src/components/command_bar/mod.rs
-msgid "Drag a compressed <10 MB copy directly to another app"
-msgstr "Eine komprimierte Kopie <10 MB direkt in eine andere App ziehen"
-
-#: crates/glint-ui/src/components/command_bar/mod.rs
 msgid "Basket {n} · {size}"
 msgstr "Korb {n} · {size}"
 
@@ -1867,7 +1834,6 @@ msgstr ""
 #: crates/glint-ui/src/components/pane_bars/mod.rs
 #: crates/glint-ui/src/components/preview/data.rs
 #: crates/glint-ui/src/components/settings/tools.rs
-#: crates/glint-ui/src/dialogs/action_run.rs
 #: crates/glint-ui/src/dialogs/check.rs crates/glint-ui/src/dialogs/cleanup.rs
 #: crates/glint-ui/src/dialogs/compress_in_place.rs
 #: crates/glint-ui/src/dialogs/marks_export.rs
@@ -2198,14 +2164,10 @@ msgstr "{state}: {files} ({size})"
 #: crates/glint-ui/src/components/pane_head/mod.rs
 #: crates/glint-ui/src/components/preview/cards.rs
 #: crates/glint-ui/src/components/preview/pane.rs
-#: crates/glint-ui/src/dialogs/action_run.rs
 #: crates/glint-ui/src/dialogs/cleanup.rs
 #: crates/glint-ui/src/dialogs/compress_in_place.rs
-#: crates/glint-ui/src/dialogs/media.rs crates/glint-ui/src/dialogs/metadata.rs
-#: crates/glint-ui/src/dialogs/pdf.rs crates/glint-ui/src/dialogs/share.rs
-#: crates/glint-ui/src/dialogs/shrink.rs
-#: crates/glint-ui/src/dialogs/timeline.rs crates/glint-ui/src/explorer/undo.rs
-#: crates/glint-ui/src/notices.rs
+#: crates/glint-ui/src/dialogs/share.rs crates/glint-ui/src/dialogs/timeline.rs
+#: crates/glint-ui/src/explorer/undo.rs crates/glint-ui/src/notices.rs
 msgid "{n} file"
 msgstr "{n} Datei"
 
@@ -2216,14 +2178,10 @@ msgstr "{n} Datei"
 #: crates/glint-ui/src/components/pane_head/mod.rs
 #: crates/glint-ui/src/components/preview/cards.rs
 #: crates/glint-ui/src/components/preview/pane.rs
-#: crates/glint-ui/src/dialogs/action_run.rs
 #: crates/glint-ui/src/dialogs/cleanup.rs
 #: crates/glint-ui/src/dialogs/compress_in_place.rs
-#: crates/glint-ui/src/dialogs/media.rs crates/glint-ui/src/dialogs/metadata.rs
-#: crates/glint-ui/src/dialogs/pdf.rs crates/glint-ui/src/dialogs/share.rs
-#: crates/glint-ui/src/dialogs/shrink.rs
-#: crates/glint-ui/src/dialogs/timeline.rs crates/glint-ui/src/explorer/undo.rs
-#: crates/glint-ui/src/notices.rs
+#: crates/glint-ui/src/dialogs/share.rs crates/glint-ui/src/dialogs/timeline.rs
+#: crates/glint-ui/src/explorer/undo.rs crates/glint-ui/src/notices.rs
 msgid "{n} files"
 msgstr "{n} Dateien"
 
@@ -2288,7 +2246,6 @@ msgstr "Anhalten: eine halb kopierte Datei wartet, wo sie ist"
 #: crates/glint-ui/src/components/sidebar/mod.rs
 #: crates/glint-ui/src/components/sidebar/pins.rs
 #: crates/glint-ui/src/components/sidebar/workspaces.rs
-#: crates/glint-ui/src/dialogs/action_run.rs
 #: crates/glint-ui/src/dialogs/batch_rename.rs
 #: crates/glint-ui/src/dialogs/cloud_setup.rs
 #: crates/glint-ui/src/dialogs/comment.rs
@@ -2869,7 +2826,7 @@ msgstr "Datum"
 #: crates/glint-ui/src/components/file_grid/mod.rs
 #: crates/glint-ui/src/components/file_list/header.rs
 #: crates/glint-ui/src/components/menus/folder.rs
-#: crates/glint-ui/src/dialogs/pdf.rs crates/glint-ui/src/dialogs/remote.rs
+#: crates/glint-ui/src/dialogs/remote.rs
 msgid "Name"
 msgstr "Name"
 
@@ -3132,7 +3089,6 @@ msgstr "Kombinieren wird vorbereitet"
 #: crates/glint-ui/src/components/file_list/states.rs
 #: crates/glint-ui/src/components/preview/text.rs
 #: crates/glint-ui/src/dialogs/compare_files.rs
-#: crates/glint-ui/src/dialogs/data_tools.rs
 msgid "Loading…"
 msgstr "Wird geladen…"
 
@@ -4055,7 +4011,7 @@ msgstr "1 Ordner"
 #: crates/glint-ui/src/components/pane_head/mod.rs
 #: crates/glint-ui/src/components/preview/cards.rs
 #: crates/glint-ui/src/components/preview/pane.rs
-#: crates/glint-ui/src/dialogs/cleanup.rs crates/glint-ui/src/dialogs/shrink.rs
+#: crates/glint-ui/src/dialogs/cleanup.rs
 msgid "{n} folders"
 msgstr "{n} Ordner"
 
@@ -4068,10 +4024,8 @@ msgstr "{w} × {h}"
 msgid "1 page"
 msgstr "1 Seite"
 
-#. a count other than one: {n} is the number
 #: crates/glint-ui/src/components/menus/head.rs
 #: crates/glint-ui/src/components/status_bar/sentence.rs
-#: crates/glint-ui/src/dialogs/pdf.rs
 msgid "{n} pages"
 msgstr "{n} Seiten"
 
@@ -4220,18 +4174,6 @@ msgid "Open with {editor}"
 msgstr "Mit {editor} öffnen"
 
 #: crates/glint-ui/src/components/menus/item.rs
-msgid "Make smaller…"
-msgstr "Verkleinern…"
-
-#: crates/glint-ui/src/components/menus/item.rs
-msgid "Remove personal info…"
-msgstr "Persönliche Informationen entfernen…"
-
-#: crates/glint-ui/src/components/menus/item.rs
-msgid "Change when it was taken…"
-msgstr "Aufnahmezeitpunkt ändern…"
-
-#: crates/glint-ui/src/components/menus/item.rs
 #: crates/glint-ui/src/components/preview/rich.rs
 msgid "Picture"
 msgstr "Bild"
@@ -4250,78 +4192,12 @@ msgid "Set as desktop background"
 msgstr "Als Desktophintergrund festlegen"
 
 #: crates/glint-ui/src/components/menus/item.rs
-msgid "Convert {n} pictures…"
-msgstr "{n} Bilder konvertieren…"
-
-#: crates/glint-ui/src/components/menus/item.rs
-msgid "Convert picture…"
-msgstr "Bild konvertieren…"
-
-#: crates/glint-ui/src/components/menus/item.rs
 msgid "Copy the text in it"
 msgstr "Den Text darin kopieren"
 
 #: crates/glint-ui/src/components/menus/item.rs
 msgid "Find similar colors"
 msgstr "Ähnliche Farben finden"
-
-#: crates/glint-ui/src/components/menus/item.rs
-msgid "Edit song details…"
-msgstr "Songdetails bearbeiten…"
-
-#: crates/glint-ui/src/components/menus/item.rs
-msgid "Video"
-msgstr "Video"
-
-#: crates/glint-ui/src/components/menus/item.rs
-msgid "Convert or shrink {n} videos…"
-msgstr "{n} Videos konvertieren oder verkleinern…"
-
-#: crates/glint-ui/src/components/menus/item.rs
-msgid "Convert or shrink…"
-msgstr "Konvertieren oder verkleinern…"
-
-#: crates/glint-ui/src/components/menus/item.rs
-msgid "Make a GIF…"
-msgstr "GIF erstellen…"
-
-#: crates/glint-ui/src/components/menus/item.rs
-msgid "Take the sound out…"
-msgstr "Ton entfernen…"
-
-#: crates/glint-ui/src/components/menus/item.rs
-msgid "Make subtitles…"
-msgstr "Untertitel erstellen…"
-
-#: crates/glint-ui/src/components/menus/item.rs
-msgid "Even out the volume…"
-msgstr "Lautstärke angleichen…"
-
-#: crates/glint-ui/src/components/menus/item.rs
-#: crates/glint-ui/src/dialogs/doc_convert.rs
-#: crates/glint-ui/src/dialogs/pdf.rs
-msgid "PDF"
-msgstr "PDF"
-
-#: crates/glint-ui/src/components/menus/item.rs
-msgid "Document"
-msgstr "Dokument"
-
-#: crates/glint-ui/src/components/menus/item.rs
-msgid "Convert document…"
-msgstr "Dokument konvertieren…"
-
-#: crates/glint-ui/src/components/menus/item.rs
-msgid "Data"
-msgstr "Daten"
-
-#: crates/glint-ui/src/components/menus/item.rs
-msgid "Convert data…"
-msgstr "Daten konvertieren…"
-
-#: crates/glint-ui/src/components/menus/item.rs
-msgid "Query {n} files together…"
-msgstr "{n} Dateien gemeinsam abfragen…"
 
 #: crates/glint-ui/src/components/menus/item.rs
 msgid "Run as administrator"
@@ -4430,55 +4306,6 @@ msgstr "Weitere Optionen anzeigen"
 #: crates/glint-ui/src/components/preview/picture.rs
 msgid "More picture tools"
 msgstr "Weitere Bildtools"
-
-#: crates/glint-ui/src/components/menus/item.rs
-msgid "More video tools"
-msgstr "Weitere Videotools"
-
-#: crates/glint-ui/src/components/menus/item.rs
-msgid "More audio tools"
-msgstr "Weitere Audiotools"
-
-#: crates/glint-ui/src/components/menus/item.rs
-msgid "More PDF tools"
-msgstr "Weitere PDF-Tools"
-
-#: crates/glint-ui/src/components/menus/item.rs
-msgid "Merge {n} PDFs…"
-msgstr "{n} PDFs zusammenführen…"
-
-#: crates/glint-ui/src/components/menus/item.rs
-msgid "Split…"
-msgstr "Aufteilen…"
-
-#: crates/glint-ui/src/components/menus/item.rs
-msgid "Keep or take out pages…"
-msgstr "Seiten behalten oder entfernen…"
-
-#: crates/glint-ui/src/components/menus/item.rs
-#: crates/glint-ui/src/dialogs/pdf.rs crates/glint-ui/src/dialogs/shrink.rs
-msgid "Make smaller"
-msgstr "Verkleinern"
-
-#: crates/glint-ui/src/components/menus/item.rs
-msgid "Turn pages…"
-msgstr "Seiten drehen…"
-
-#: crates/glint-ui/src/components/menus/item.rs
-msgid "Save its pictures…"
-msgstr "Bilder daraus speichern…"
-
-#: crates/glint-ui/src/components/menus/item.rs
-msgid "Add a password…"
-msgstr "Kennwort hinzufügen…"
-
-#: crates/glint-ui/src/components/menus/item.rs
-msgid "Take the password off…"
-msgstr "Kennwort entfernen…"
-
-#: crates/glint-ui/src/components/menus/item.rs
-msgid "Stamp…"
-msgstr "Stempel…"
 
 #: crates/glint-ui/src/components/menus/item.rs
 msgid "Read-only: inside an archive"
@@ -5069,13 +4896,6 @@ msgstr "„{name}“ hier entpacken"
 
 #: crates/glint-ui/src/components/palette/commands.rs
 msgid ""
-"Make the selection smaller: videos that look the same, photos, PDFs, Office "
-"files"
-msgstr ""
-"Auswahl verkleinern: Videos, die gleich aussehen, Fotos, PDFs, Office-Dateien"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid ""
 "Compress in place: the selection takes less space and still opens normally"
 msgstr ""
 "An Ort und Stelle komprimieren: Die Auswahl braucht weniger Platz und öffnet "
@@ -5088,70 +4908,6 @@ msgid ""
 msgstr ""
 "Ausgewählte Textdateien in UTF-8 konvertieren (alte arabische, kyrillische "
 "und andere Kodierungen)"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid ""
-"Convert the selected documents: Word, PDF, Markdown, HTML, EPUB, PowerPoint…"
-msgstr ""
-"Ausgewählte Dokumente konvertieren: Word, PDF, Markdown, HTML, EPUB, "
-"PowerPoint…"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Edit the selected songs' details: title, artist, album, track, cover"
-msgstr ""
-"Details der ausgewählten Songs bearbeiten: Titel, Interpret, Album, "
-"Titelnummer, Cover"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Even out the volume of the selected recordings and videos"
-msgstr "Lautstärke der ausgewählten Aufnahmen und Videos angleichen"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Convert the selected pictures: JPEG, PNG, WebP or AVIF, smaller"
-msgstr "Ausgewählte Bilder konvertieren: JPEG, PNG, WebP oder AVIF, kleiner"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Convert or shrink the selected videos (MP4, HEVC, AV1, to fit a size)"
-msgstr ""
-"Ausgewählte Videos konvertieren oder verkleinern (MP4, HEVC, AV1, auf eine "
-"bestimmte Größe)"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Take the sound out of the selected videos or recordings"
-msgstr "Ton aus den ausgewählten Videos oder Aufnahmen entfernen"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Make a GIF of the selected video"
-msgstr "Ein GIF aus dem ausgewählten Video erstellen"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Remove personal info: where, who and with what, before sharing"
-msgstr "Persönliche Informationen entfernen: wo, wer und womit, vor dem Teilen"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Change when the selected photos or videos were taken"
-msgstr "Aufnahmezeitpunkt der ausgewählten Fotos oder Videos ändern"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Query the selected data files together with SQL (DuckDB)"
-msgstr "Ausgewählte Datendateien gemeinsam mit SQL abfragen (DuckDB)"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Convert the selected data files: CSV, Parquet or JSON lines"
-msgstr "Ausgewählte Datendateien konvertieren: CSV, Parquet oder JSON Lines"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Merge the selected PDFs into one"
-msgstr "Ausgewählte PDFs zu einer zusammenführen"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "PDF tools: split, pages, smaller, pictures, passwords, stamp"
-msgstr "PDF-Tools: aufteilen, Seiten, verkleinern, Bilder, Kennwörter, Stempel"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Make subtitles for the selected videos (heard on this PC)"
-msgstr ""
-"Untertitel für die ausgewählten Videos erstellen (auf diesem PC erkannt)"
 
 #: crates/glint-ui/src/components/palette/commands.rs
 msgid "Label: {name}"
@@ -5346,8 +5102,7 @@ msgstr "Gespeichert"
 #: crates/glint-ui/src/components/sidebar/workspaces.rs
 #: crates/glint-ui/src/dialogs/comment.rs
 #: crates/glint-ui/src/dialogs/compare_files.rs
-#: crates/glint-ui/src/dialogs/remote.rs crates/glint-ui/src/dialogs/song.rs
-#: crates/glint-ui/src/dialogs/tags.rs
+#: crates/glint-ui/src/dialogs/remote.rs crates/glint-ui/src/dialogs/tags.rs
 msgid "Save"
 msgstr "Speichern"
 
@@ -5363,7 +5118,6 @@ msgstr ""
 
 #: crates/glint-ui/src/components/pane_bars/mod.rs
 #: crates/glint-ui/src/components/preview/frame.rs
-#: crates/glint-ui/src/dialogs/action_run.rs
 #: crates/glint-ui/src/dialogs/check.rs
 #: crates/glint-ui/src/dialogs/compress_in_place.rs
 #: crates/glint-ui/src/dialogs/history.rs
@@ -5461,7 +5215,7 @@ msgstr "{shown} von {count} angezeigt"
 #: crates/glint-ui/src/components/pane_head/mod.rs
 #: crates/glint-ui/src/components/preview/cards.rs
 #: crates/glint-ui/src/components/preview/pane.rs
-#: crates/glint-ui/src/dialogs/cleanup.rs crates/glint-ui/src/dialogs/shrink.rs
+#: crates/glint-ui/src/dialogs/cleanup.rs
 msgid "{n} folder"
 msgstr "{n} Ordner"
 
@@ -5748,7 +5502,6 @@ msgid "This file is password-protected."
 msgstr "Diese Datei ist kennwortgeschützt."
 
 #: crates/glint-ui/src/components/preview/choose.rs
-#: crates/glint-ui/src/dialogs/doc_convert.rs
 msgid "Notebook"
 msgstr "Notebook"
 
@@ -5774,7 +5527,6 @@ msgstr "Was darin steht, wie Glint es liest"
 
 #: crates/glint-ui/src/components/preview/choose.rs
 #: crates/glint-ui/src/dialogs/compare_files.rs
-#: crates/glint-ui/src/dialogs/pdf.rs
 msgid "Text"
 msgstr "Text"
 
@@ -5833,22 +5585,6 @@ msgstr "Änderungen"
 #: crates/glint-ui/src/components/preview/choose.rs
 msgid "What changed since the last commit (Git)"
 msgstr "Was sich seit dem letzten Commit geändert hat (Git)"
-
-#: crates/glint-ui/src/components/preview/choose.rs
-msgid "Query"
-msgstr "Abfrage"
-
-#: crates/glint-ui/src/components/preview/choose.rs
-msgid "SQL over it, reading only"
-msgstr "SQL darüber, nur lesend"
-
-#: crates/glint-ui/src/components/preview/choose.rs
-msgid "Profile"
-msgstr "Profil"
-
-#: crates/glint-ui/src/components/preview/choose.rs
-msgid "Each column described from all its rows (DuckDB)"
-msgstr "Jede Spalte aus allen ihren Zeilen beschrieben (DuckDB)"
 
 #: crates/glint-ui/src/components/preview/choose.rs
 msgid "Hex"
@@ -5952,7 +5688,6 @@ msgstr "Werte"
 
 #: crates/glint-ui/src/components/preview/data.rs
 #: crates/glint-ui/src/components/preview/sheet.rs
-#: crates/glint-ui/src/dialogs/data_tools.rs
 msgid "No rows match."
 msgstr "Keine Zeilen passen."
 
@@ -5968,7 +5703,6 @@ msgstr "{cols} Spalten · {shown} von {total}{plus} Zeilen"
 
 #: crates/glint-ui/src/components/preview/data.rs
 #: crates/glint-ui/src/components/preview/sheet.rs
-#: crates/glint-ui/src/dialogs/data_tools.rs
 msgid "{cols} cols · {total}{plus} rows"
 msgstr "{cols} Spalten · {total}{plus} Zeilen"
 
@@ -6038,8 +5772,6 @@ msgstr "Weitere Aktionen"
 
 #: crates/glint-ui/src/components/preview/frame.rs
 #: crates/glint-ui/src/components/settings/about.rs
-#: crates/glint-ui/src/dialogs/action_run.rs
-#: crates/glint-ui/src/dialogs/media_tools.rs
 #: crates/glint-ui/src/dialogs/share.rs crates/glint-ui/src/dialogs/versions.rs
 #: crates/glint-ui/src/notices.rs
 msgid "Show"
@@ -6233,7 +5965,7 @@ msgid "Find in this PDF"
 msgstr "In diesem PDF suchen"
 
 #: crates/glint-ui/src/components/preview/pdf.rs
-#: crates/glint-ui/src/dialogs/password.rs crates/glint-ui/src/dialogs/pdf.rs
+#: crates/glint-ui/src/dialogs/password.rs
 #: crates/glint-ui/src/dialogs/remote.rs
 msgid "Password"
 msgstr "Kennwort"
@@ -6525,7 +6257,6 @@ msgid "Picture of {name}"
 msgstr "Bild von {name}"
 
 #: crates/glint-ui/src/components/preview/player/mod.rs
-#: crates/glint-ui/src/dialogs/song.rs
 msgid "Cover"
 msgstr "Cover"
 
@@ -6731,7 +6462,6 @@ msgid "Table of {name}"
 msgstr "Tabelle von {name}"
 
 #: crates/glint-ui/src/components/preview/sheet.rs
-#: crates/glint-ui/src/components/preview/sqlite.rs
 msgid "Rows of {name}"
 msgstr "Zeilen von {name}"
 
@@ -6870,7 +6600,6 @@ msgid "Organization"
 msgstr "Organisation"
 
 #: crates/glint-ui/src/components/preview/small.rs
-#: crates/glint-ui/src/dialogs/song.rs
 msgid "Title"
 msgstr "Titel"
 
@@ -6911,12 +6640,10 @@ msgid "(no title)"
 msgstr "(kein Titel)"
 
 #: crates/glint-ui/src/components/preview/small.rs
-#: crates/glint-ui/src/dialogs/metadata.rs
 msgid "When"
 msgstr "Wann"
 
 #: crates/glint-ui/src/components/preview/small.rs
-#: crates/glint-ui/src/dialogs/action_run.rs
 msgid "Where"
 msgstr "Wo"
 
@@ -6939,99 +6666,6 @@ msgstr "Kontakte"
 #: crates/glint-ui/src/components/preview/small.rs
 msgid "Events"
 msgstr "Termine"
-
-#: crates/glint-ui/src/components/preview/sqlite.rs
-msgid "Filter schema…"
-msgstr "Schema filtern…"
-
-#: crates/glint-ui/src/components/preview/sqlite.rs
-msgid "on {table}"
-msgstr "auf {table}"
-
-#: crates/glint-ui/src/components/preview/sqlite.rs
-msgid "page #{page}"
-msgstr "Seite #{page}"
-
-#: crates/glint-ui/src/components/preview/sqlite.rs
-msgid "Rows"
-msgstr "Zeilen"
-
-#: crates/glint-ui/src/components/preview/sqlite.rs
-msgid "Its rows, in the Query view"
-msgstr "Seine Zeilen in der Abfrageansicht"
-
-#: crates/glint-ui/src/components/preview/sqlite.rs
-msgid "Copy DDL statement"
-msgstr "DDL-Anweisung kopieren"
-
-#: crates/glint-ui/src/components/preview/sqlite.rs
-msgid "Copy DDL statement of {name}"
-msgstr "DDL-Anweisung von {name} kopieren"
-
-#: crates/glint-ui/src/components/preview/sqlite.rs
-msgid "Internal auto-index (no SQL statement)"
-msgstr "Interner Autoindex (keine SQL-Anweisung)"
-
-#: crates/glint-ui/src/components/preview/sqlite.rs
-msgid "SQLite {version}"
-msgstr "SQLite {version}"
-
-#: crates/glint-ui/src/components/preview/sqlite.rs
-msgid "{mode} mode"
-msgstr "Modus: {mode}"
-
-#: crates/glint-ui/src/components/preview/sqlite.rs
-msgid "Page size"
-msgstr "Seitengröße"
-
-#: crates/glint-ui/src/components/preview/sqlite.rs
-#: crates/glint-ui/src/dialogs/pdf.rs
-msgid "Pages"
-msgstr "Seiten"
-
-#: crates/glint-ui/src/components/preview/sqlite.rs
-msgid "Freelist"
-msgstr "Freelist"
-
-#: crates/glint-ui/src/components/preview/sqlite.rs
-msgid "User version"
-msgstr "Benutzerversion"
-
-#: crates/glint-ui/src/components/preview/sqlite.rs
-msgid "Database {name}"
-msgstr "Datenbank {name}"
-
-#: crates/glint-ui/src/components/preview/sqlite.rs
-msgid "Reading the database…"
-msgstr "Datenbank wird gelesen…"
-
-#: crates/glint-ui/src/components/preview/sqlite.rs
-msgid "Schema"
-msgstr "Schema"
-
-#: crates/glint-ui/src/components/preview/sqlite.rs
-msgid "Back to the tables and indexes"
-msgstr "Zurück zu den Tabellen und Indizes"
-
-#: crates/glint-ui/src/components/preview/sqlite.rs
-msgid "Tables ({n})"
-msgstr "Tabellen ({n})"
-
-#: crates/glint-ui/src/components/preview/sqlite.rs
-msgid "Indexes ({n})"
-msgstr "Indizes ({n})"
-
-#: crates/glint-ui/src/components/preview/sqlite.rs
-msgid "Views & Triggers ({n})"
-msgstr "Ansichten & Trigger ({n})"
-
-#: crates/glint-ui/src/components/preview/sqlite.rs
-msgid "No matching schema objects found."
-msgstr "Keine passenden Schemaobjekte gefunden."
-
-#: crates/glint-ui/src/components/preview/sqlite.rs
-msgid "Schema objects"
-msgstr "Schemaobjekte"
 
 #: crates/glint-ui/src/components/preview/text.rs
 msgid "Couldn't convert it to UTF-8"
@@ -7259,7 +6893,7 @@ msgid "Download the installer from GitHub"
 msgstr "Installer von GitHub herunterladen"
 
 #: crates/glint-ui/src/components/settings/about.rs
-#: crates/glint-ui/src/dialogs/media.rs crates/glint-ui/src/updater.rs
+#: crates/glint-ui/src/updater.rs
 msgid "Download"
 msgstr "Herunterladen"
 
@@ -8021,7 +7655,7 @@ msgid "Stops after this many files and folders"
 msgstr "Stoppt nach so vielen Dateien und Ordnern"
 
 #: crates/glint-ui/src/components/settings/general.rs
-#: crates/glint-ui/src/dialogs/cleanup.rs crates/glint-ui/src/dialogs/song.rs
+#: crates/glint-ui/src/dialogs/cleanup.rs
 msgid "None"
 msgstr "Keine"
 
@@ -8945,8 +8579,7 @@ msgid "Comes with Glint"
 msgstr "Bei Glint dabei"
 
 #: crates/glint-ui/src/components/settings/tools.rs
-#: crates/glint-ui/src/dialogs/cleanup.rs crates/glint-ui/src/dialogs/media.rs
-#: crates/glint-ui/src/startup.rs
+#: crates/glint-ui/src/dialogs/cleanup.rs crates/glint-ui/src/startup.rs
 msgid "Starting"
 msgstr "Wird gestartet"
 
@@ -9469,7 +9102,6 @@ msgid "Files being written"
 msgstr "Dateien, die geschrieben werden"
 
 #: crates/glint-ui/src/components/status_bar/activity.rs
-#: crates/glint-ui/src/components/transform_strip.rs
 msgid "and {count} more"
 msgstr "und {count} weitere"
 
@@ -9516,7 +9148,6 @@ msgid "Copy selected paths (Ctrl+Shift+C)"
 msgstr "Ausgewählte Pfade kopieren (Ctrl+Shift+C)"
 
 #: crates/glint-ui/src/components/status_bar/mod.rs
-#: crates/glint-ui/src/dialogs/metadata.rs
 msgid "Changing"
 msgstr "Ändert sich"
 
@@ -10177,151 +9808,6 @@ msgstr "Windows {kind} von {drive}"
 msgid "Journal activity, {changes}"
 msgstr "Journalaktivität, {changes}"
 
-#: crates/glint-ui/src/components/transform_strip.rs
-msgid "As they are"
-msgstr "Unverändert"
-
-#: crates/glint-ui/src/components/transform_strip.rs
-msgid "Clean EXIF"
-msgstr "EXIF bereinigen"
-
-#: crates/glint-ui/src/components/transform_strip.rs
-msgid "WebP"
-msgstr "WebP"
-
-#: crates/glint-ui/src/components/transform_strip.rs
-msgid "PNG"
-msgstr "PNG"
-
-#: crates/glint-ui/src/components/transform_strip.rs
-msgid "Under {mb} MB"
-msgstr "Unter {mb} MB"
-
-#: crates/glint-ui/src/components/transform_strip.rs
-msgid "Extract MP3"
-msgstr "MP3 extrahieren"
-
-#: crates/glint-ui/src/components/transform_strip.rs
-msgid "Drop the files themselves"
-msgstr "Die Dateien selbst ablegen"
-
-#: crates/glint-ui/src/components/transform_strip.rs
-msgid "A copy without camera, place or editing details"
-msgstr "Eine Kopie ohne Kamera-, Orts- und Bearbeitungsdetails"
-
-#: crates/glint-ui/src/components/transform_strip.rs
-msgid "A copy as a WebP picture"
-msgstr "Eine Kopie als WebP-Bild"
-
-#: crates/glint-ui/src/components/transform_strip.rs
-msgid "A copy as a PNG picture"
-msgstr "Eine Kopie als PNG-Bild"
-
-#: crates/glint-ui/src/components/transform_strip.rs
-msgid "A smaller copy of the video"
-msgstr "Eine kleinere Kopie des Videos"
-
-#: crates/glint-ui/src/components/transform_strip.rs
-msgid "The sound as an MP3"
-msgstr "Der Ton als MP3"
-
-#: crates/glint-ui/src/components/transform_strip.rs
-msgid "Drop as"
-msgstr "Ablegen als"
-
-#: crates/glint-ui/src/components/transform_strip.rs
-msgid "Tab changes it"
-msgstr "Tab wechselt"
-
-#: crates/glint-ui/src/dialogs/action_run.rs
-msgid "nothing"
-msgstr "nichts"
-
-#: crates/glint-ui/src/dialogs/action_run.rs
-#: crates/glint-ui/src/dialogs/data_tools.rs
-#: crates/glint-ui/src/dialogs/media.rs crates/glint-ui/src/dialogs/shrink.rs
-msgid "file"
-msgstr "Datei"
-
-#: crates/glint-ui/src/dialogs/action_run.rs
-#: crates/glint-ui/src/dialogs/data_tools.rs
-#: crates/glint-ui/src/dialogs/doc_convert.rs
-#: crates/glint-ui/src/dialogs/pdf.rs
-msgid "A name that's taken gets “(2)”, and Ctrl+Z takes it all back."
-msgstr ""
-"Ein bereits vergebener Name bekommt „(2)“, und Ctrl+Z macht alles rückgängig."
-
-#: crates/glint-ui/src/dialogs/action_run.rs
-msgid "Next to each {noun}, its name and"
-msgstr "Neben jedem Original ({noun}): sein Name und"
-
-#: crates/glint-ui/src/dialogs/action_run.rs
-msgid "Into a folder next to them:"
-msgstr "In einen Ordner daneben:"
-
-#: crates/glint-ui/src/dialogs/action_run.rs
-msgid "In their place, the {noun}s moved to the Recycle Bin"
-msgstr "Stattdessen werden die Originale ({noun}) in den Papierkorb verschoben"
-
-#: crates/glint-ui/src/dialogs/action_run.rs
-msgid "Added to the name"
-msgstr "Zum Namen hinzugefügt"
-
-#: crates/glint-ui/src/dialogs/action_run.rs
-#: crates/glint-ui/src/dialogs/batch_rename.rs
-msgid "Folder name"
-msgstr "Ordnername"
-
-#: crates/glint-ui/src/dialogs/action_run.rs
-msgid "Less {what}"
-msgstr "Weniger {what}"
-
-#: crates/glint-ui/src/dialogs/action_run.rs
-msgid "More {what}"
-msgstr "Mehr {what}"
-
-#: crates/glint-ui/src/dialogs/action_run.rs
-msgid "{what} slider"
-msgstr "Regler für {what}"
-
-#: crates/glint-ui/src/dialogs/action_run.rs
-msgid " done"
-msgstr " fertig"
-
-#: crates/glint-ui/src/dialogs/action_run.rs
-msgid "Made {what}"
-msgstr "{what} erstellt"
-
-#. a count of one: {n} is 1
-#: crates/glint-ui/src/dialogs/action_run.rs
-#: crates/glint-ui/src/dialogs/cleanup.rs crates/glint-ui/src/dialogs/song.rs
-msgid "{n} song"
-msgstr "{n} Song"
-
-#. a count other than one: {n} is the number
-#: crates/glint-ui/src/dialogs/action_run.rs
-#: crates/glint-ui/src/dialogs/cleanup.rs crates/glint-ui/src/dialogs/song.rs
-msgid "{n} songs"
-msgstr "{n} Songs"
-
-#: crates/glint-ui/src/dialogs/action_run.rs
-msgid "Nothing was made"
-msgstr "Es wurde nichts erstellt"
-
-#: crates/glint-ui/src/dialogs/action_run.rs
-msgid "{what} not done:"
-msgstr "{what} nicht erledigt:"
-
-#: crates/glint-ui/src/dialogs/action_run.rs
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid " before it was stopped"
-msgstr " vor dem Abbruch"
-
-#: crates/glint-ui/src/dialogs/action_run.rs
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "In {n} folders"
-msgstr "In {n} Ordnern"
-
 #: crates/glint-ui/src/dialogs/batch_rename.rs
 msgid "Same case"
 msgstr "Gleiche Groß-/Kleinschreibung"
@@ -10369,6 +9855,10 @@ msgstr "001, 002…"
 #: crates/glint-ui/src/dialogs/batch_rename.rs
 msgid "YYYY-MM-DD"
 msgstr "YYYY-MM-DD"
+
+#: crates/glint-ui/src/dialogs/batch_rename.rs
+msgid "Folder name"
+msgstr "Ordnername"
 
 #: crates/glint-ui/src/dialogs/batch_rename.rs
 msgid "The item's label"
@@ -10895,29 +10385,34 @@ msgid "{n} empty folders"
 msgstr "{n} leere Ordner"
 
 #. a count of one: {n} is 1
-#: crates/glint-ui/src/dialogs/cleanup.rs
-#: crates/glint-ui/src/dialogs/convert.rs crates/glint-ui/src/dialogs/shrink.rs
-#: crates/glint-ui/src/notices.rs
+#: crates/glint-ui/src/dialogs/cleanup.rs crates/glint-ui/src/notices.rs
 msgid "{n} picture"
 msgstr "{n} Bild"
 
 #. a count other than one: {n} is the number
-#: crates/glint-ui/src/dialogs/cleanup.rs
-#: crates/glint-ui/src/dialogs/convert.rs crates/glint-ui/src/dialogs/shrink.rs
-#: crates/glint-ui/src/notices.rs
+#: crates/glint-ui/src/dialogs/cleanup.rs crates/glint-ui/src/notices.rs
 msgid "{n} pictures"
 msgstr "{n} Bilder"
 
 #. a count of one: {n} is 1
-#: crates/glint-ui/src/dialogs/cleanup.rs crates/glint-ui/src/dialogs/shrink.rs
+#: crates/glint-ui/src/dialogs/cleanup.rs
 msgid "{n} video"
 msgstr "{n} Video"
 
 #. a count other than one: {n} is the number
-#: crates/glint-ui/src/dialogs/cleanup.rs crates/glint-ui/src/dialogs/media.rs
-#: crates/glint-ui/src/dialogs/shrink.rs
+#: crates/glint-ui/src/dialogs/cleanup.rs
 msgid "{n} videos"
 msgstr "{n} Videos"
+
+#. a count of one: {n} is 1
+#: crates/glint-ui/src/dialogs/cleanup.rs
+msgid "{n} song"
+msgstr "{n} Song"
+
+#. a count other than one: {n} is the number
+#: crates/glint-ui/src/dialogs/cleanup.rs
+msgid "{n} songs"
+msgstr "{n} Songs"
 
 #: crates/glint-ui/src/dialogs/cleanup.rs
 msgid "When its project last changed, leaving out its build output and caches"
@@ -11315,7 +10810,6 @@ msgstr "Nein"
 
 #: crates/glint-ui/src/dialogs/cloud_setup.rs
 #: crates/glint-ui/src/dialogs/marks_export.rs
-#: crates/glint-ui/src/dialogs/song.rs
 msgid "Choose…"
 msgstr "Auswählen…"
 
@@ -11894,7 +11388,6 @@ msgid "Fastest to open"
 msgstr "Am schnellsten zu öffnen"
 
 #: crates/glint-ui/src/dialogs/compress_in_place.rs
-#: crates/glint-ui/src/dialogs/shrink.rs
 msgid "Balanced"
 msgstr "Ausgewogen"
 
@@ -11921,6 +11414,10 @@ msgstr "Meiste Ersparnis; für selten Genutztes"
 #: crates/glint-ui/src/dialogs/compress_in_place.rs
 msgid "compressing {what} in place"
 msgstr "{what} wird an Ort und Stelle komprimiert"
+
+#: crates/glint-ui/src/dialogs/compress_in_place.rs
+msgid "In {n} folders"
+msgstr "In {n} Ordnern"
 
 #: crates/glint-ui/src/dialogs/compress_in_place.rs
 msgid "Compress in place: {name}"
@@ -12011,6 +11508,10 @@ msgid "Nothing was compressed"
 msgstr "Es wurde nichts komprimiert"
 
 #: crates/glint-ui/src/dialogs/compress_in_place.rs
+msgid " before it was stopped"
+msgstr " vor dem Abbruch"
+
+#: crates/glint-ui/src/dialogs/compress_in_place.rs
 msgid "{before} → {after} on the drive ({sign}{changed}) · {time}"
 msgstr "{before} → {after} auf dem Laufwerk ({sign}{changed}) · {time}"
 
@@ -12064,432 +11565,6 @@ msgid "Compress in place works on files and folders on this PC's drives"
 msgstr ""
 "Direkt komprimieren funktioniert mit Dateien und Ordnern auf den Laufwerken "
 "dieses PCs"
-
-#: crates/glint-ui/src/dialogs/convert.rs
-msgid "Photos, opened by everything (MozJPEG)"
-msgstr "Fotos, von allem geöffnet (MozJPEG)"
-
-#: crates/glint-ui/src/dialogs/convert.rs
-msgid "Lossless: screenshots and drawings (OxiPNG)"
-msgstr "Verlustfrei: Screenshots und Zeichnungen (OxiPNG)"
-
-#: crates/glint-ui/src/dialogs/convert.rs
-msgid "Smaller than JPEG, for the web"
-msgstr "Kleiner als JPEG, für das Web"
-
-#: crates/glint-ui/src/dialogs/convert.rs
-msgid "The smallest, for newer apps and browsers"
-msgstr "Am kleinsten, für neuere Apps und Browser"
-
-#: crates/glint-ui/src/dialogs/convert.rs
-msgid "Keep their size"
-msgstr "Größe beibehalten"
-
-#: crates/glint-ui/src/dialogs/convert.rs
-msgid "Longest side {n} px"
-msgstr "Längste Seite {n} px"
-
-#: crates/glint-ui/src/dialogs/convert.rs
-msgid "Convert “{name}”"
-msgstr "„{name}“ konvertieren"
-
-#: crates/glint-ui/src/dialogs/convert.rs
-msgid "Convert {n} pictures"
-msgstr "{n} Bilder konvertieren"
-
-#: crates/glint-ui/src/dialogs/convert.rs crates/glint-ui/src/dialogs/media.rs
-msgid "Quality"
-msgstr "Qualität"
-
-#: crates/glint-ui/src/dialogs/convert.rs
-msgid "picture"
-msgstr "Bild"
-
-#: crates/glint-ui/src/dialogs/convert.rs
-msgid ""
-"A name that's taken gets “(2)”. Each keeps its picture's date modified, and "
-"Ctrl+Z takes it all back."
-msgstr ""
-"Ein bereits vergebener Name erhält „(2)“. Jede Datei behält das "
-"Änderungsdatum ihres Bildes, und mit Ctrl+Z machen Sie alles rückgängig."
-
-#: crates/glint-ui/src/dialogs/convert.rs
-#: crates/glint-ui/src/dialogs/data_tools.rs
-#: crates/glint-ui/src/dialogs/doc_convert.rs
-msgid "conversion of {what}"
-msgstr "Konvertierung von {what}"
-
-#: crates/glint-ui/src/dialogs/convert.rs
-msgid "Converted {what}"
-msgstr "{what} konvertiert"
-
-#: crates/glint-ui/src/dialogs/convert.rs
-msgid "Nothing was converted"
-msgstr "Nichts wurde konvertiert"
-
-#: crates/glint-ui/src/dialogs/convert.rs
-msgid "{what} not converted:"
-msgstr "{what} nicht konvertiert:"
-
-#: crates/glint-ui/src/dialogs/convert.rs
-msgid ""
-"rimage converts pictures with the best encoders there are: MozJPEG, OxiPNG, "
-"WebP and AVIF."
-msgstr ""
-"rimage konvertiert Bilder mit den besten verfügbaren Encodern: MozJPEG, "
-"OxiPNG, WebP und AVIF."
-
-#: crates/glint-ui/src/dialogs/convert.rs
-#: crates/glint-ui/src/dialogs/data_tools.rs
-#: crates/glint-ui/src/dialogs/doc_convert.rs
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "Into"
-msgstr "In"
-
-#: crates/glint-ui/src/dialogs/convert.rs
-#: crates/glint-ui/src/dialogs/data_tools.rs
-#: crates/glint-ui/src/dialogs/marks_export.rs
-#: crates/glint-ui/src/dialogs/media.rs crates/glint-ui/src/dialogs/password.rs
-msgid "Format"
-msgstr "Format"
-
-#: crates/glint-ui/src/dialogs/convert.rs
-msgid "Take out the camera, the place and when it was taken"
-msgstr "Kamera, Ort und Aufnahmezeitpunkt entfernen"
-
-#: crates/glint-ui/src/dialogs/convert.rs
-#: crates/glint-ui/src/dialogs/data_tools.rs
-#: crates/glint-ui/src/dialogs/doc_convert.rs
-msgid "Converting"
-msgstr "Wird konvertiert"
-
-#: crates/glint-ui/src/dialogs/convert.rs
-#: crates/glint-ui/src/dialogs/data_tools.rs
-#: crates/glint-ui/src/dialogs/doc_convert.rs
-msgid "Couldn't convert"
-msgstr "Konvertierung fehlgeschlagen"
-
-#: crates/glint-ui/src/dialogs/convert.rs
-#: crates/glint-ui/src/dialogs/data_tools.rs
-#: crates/glint-ui/src/dialogs/doc_convert.rs
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "Convert"
-msgstr "Konvertieren"
-
-#: crates/glint-ui/src/dialogs/convert.rs
-msgid ""
-"Convert reads JPEG, PNG, WebP, AVIF, TIFF, BMP, PSD, SVG and JPEG XL files."
-msgstr ""
-"Konvertieren liest JPEG-, PNG-, WebP-, AVIF-, TIFF-, BMP-, PSD-, SVG- und "
-"JPEG-XL-Dateien."
-
-#: crates/glint-ui/src/dialogs/convert.rs
-msgid "No pictures to convert"
-msgstr "Keine Bilder zu konvertieren"
-
-#: crates/glint-ui/src/dialogs/data_tools.rs
-msgid ""
-"DuckDB reads data files of any size where they are, in seconds, and "
-"describes every column. Nothing is uploaded."
-msgstr ""
-"DuckDB liest Datendateien beliebiger Größe direkt am Speicherort, in "
-"Sekunden, und beschreibt jede Spalte. Es wird nichts hochgeladen."
-
-#: crates/glint-ui/src/dialogs/data_tools.rs
-msgid "DuckDB runs the query, reading only"
-msgstr "DuckDB führt die Abfrage aus, nur lesend"
-
-#: crates/glint-ui/src/dialogs/data_tools.rs
-msgid "SQL"
-msgstr "SQL"
-
-#: crates/glint-ui/src/dialogs/data_tools.rs
-msgid "Run it (Ctrl+Enter)"
-msgstr "Ausführen (Ctrl+Enter)"
-
-#: crates/glint-ui/src/dialogs/data_tools.rs
-msgid "Tables"
-msgstr "Tabellen"
-
-#: crates/glint-ui/src/dialogs/data_tools.rs
-msgid "Its first rows: {sql}"
-msgstr "Die ersten Zeilen: {sql}"
-
-#: crates/glint-ui/src/dialogs/data_tools.rs
-msgid "loaded in {ms} ms"
-msgstr "in {ms} ms geladen"
-
-#: crates/glint-ui/src/dialogs/data_tools.rs
-msgid "Answer"
-msgstr "Ergebnis"
-
-#: crates/glint-ui/src/dialogs/data_tools.rs
-msgid "The first 1,000 rows of the answer: LIMIT and OFFSET show others."
-msgstr ""
-"Die ersten 1.000 Zeilen des Ergebnisses: Mit LIMIT und OFFSET sehen Sie "
-"weitere."
-
-#: crates/glint-ui/src/dialogs/data_tools.rs
-msgid "Loading it for SQL…"
-msgstr "Wird für SQL geladen…"
-
-#: crates/glint-ui/src/dialogs/data_tools.rs
-msgid ""
-"DuckDB answers SQL over data files of any size, databases and workbooks. "
-"Install it and Query works on this one."
-msgstr ""
-"DuckDB beantwortet SQL-Abfragen über Datendateien beliebiger Größe, "
-"Datenbanken und Arbeitsmappen. Installieren Sie es, dann funktioniert "
-"„Abfragen“ auch für diese Datei."
-
-#: crates/glint-ui/src/dialogs/data_tools.rs
-msgid "{n} files, queried together"
-msgstr "{n} Dateien, gemeinsam abgefragt"
-
-#: crates/glint-ui/src/dialogs/data_tools.rs
-msgid "Query together"
-msgstr "Gemeinsam abfragen"
-
-#: crates/glint-ui/src/dialogs/data_tools.rs
-msgid "Choose two or more CSV, JSON or Parquet files"
-msgstr "Wählen Sie zwei oder mehr CSV-, JSON- oder Parquet-Dateien aus"
-
-#: crates/glint-ui/src/dialogs/data_tools.rs
-msgid "Columns, Zstandard: far smaller and faster"
-msgstr "Spaltenbasiert, Zstandard: viel kleiner und schneller"
-
-#: crates/glint-ui/src/dialogs/data_tools.rs
-msgid "Opens in Excel and everything"
-msgstr "Öffnet sich in Excel und allem anderen"
-
-#: crates/glint-ui/src/dialogs/data_tools.rs
-msgid "An object a line, for code"
-msgstr "Ein Objekt pro Zeile, für Code"
-
-#. a count other than one: {n} is the number
-#: crates/glint-ui/src/dialogs/data_tools.rs
-msgid "{n} data files"
-msgstr "{n} Datendateien"
-
-#. a count of one: {n} is 1
-#: crates/glint-ui/src/dialogs/data_tools.rs
-msgid "{n} data file"
-msgstr "{n} Datendatei"
-
-#: crates/glint-ui/src/dialogs/data_tools.rs
-msgid "Convert data: {what}"
-msgstr "Daten konvertieren: {what}"
-
-#: crates/glint-ui/src/dialogs/data_tools.rs
-msgid "No CSV, JSON or Parquet files chosen"
-msgstr "Keine CSV-, JSON- oder Parquet-Dateien ausgewählt"
-
-#: crates/glint-ui/src/dialogs/data_tools.rs
-msgid "Rows without a value"
-msgstr "Zeilen ohne Wert"
-
-#: crates/glint-ui/src/dialogs/data_tools.rs
-msgid "About how many different values"
-msgstr "Ungefähre Anzahl verschiedener Werte"
-
-#: crates/glint-ui/src/dialogs/data_tools.rs
-msgid "Lower quartile, median, upper quartile"
-msgstr "Unteres Quartil, Median, oberes Quartil"
-
-#: crates/glint-ui/src/dialogs/data_tools.rs
-msgid "Standard deviation {std}"
-msgstr "Standardabweichung {std}"
-
-#: crates/glint-ui/src/dialogs/data_tools.rs
-msgid "Column"
-msgstr "Spalte"
-
-#: crates/glint-ui/src/dialogs/data_tools.rs
-msgid "Missing"
-msgstr "Fehlend"
-
-#: crates/glint-ui/src/dialogs/data_tools.rs
-msgid "Distinct"
-msgstr "Verschieden"
-
-#: crates/glint-ui/src/dialogs/data_tools.rs
-#: crates/glint-ui/src/dialogs/shrink.rs
-msgid "Smallest"
-msgstr "Kleinster"
-
-#: crates/glint-ui/src/dialogs/data_tools.rs
-msgid "Largest"
-msgstr "Größter"
-
-#: crates/glint-ui/src/dialogs/data_tools.rs
-msgid "Mean"
-msgstr "Mittelwert"
-
-#: crates/glint-ui/src/dialogs/data_tools.rs
-msgid "Quartiles"
-msgstr "Quartile"
-
-#: crates/glint-ui/src/dialogs/data_tools.rs
-msgid "Nothing to profile."
-msgstr "Nichts zu analysieren."
-
-#: crates/glint-ui/src/dialogs/data_tools.rs
-msgid "Reading every row…"
-msgstr "Jede Zeile wird gelesen…"
-
-#: crates/glint-ui/src/dialogs/data_tools.rs
-msgid "{rows} · {columns} · read by DuckDB in {time}"
-msgstr "{rows} · {columns} · von DuckDB in {time} gelesen"
-
-#. a count of one: {n} is 1
-#: crates/glint-ui/src/dialogs/data_tools.rs
-msgid "{n} row"
-msgstr "{n} Zeile"
-
-#. a count other than one: {n} is the number
-#: crates/glint-ui/src/dialogs/data_tools.rs
-msgid "{n} rows"
-msgstr "{n} Zeilen"
-
-#. a count of one: {n} is 1
-#: crates/glint-ui/src/dialogs/data_tools.rs
-msgid "{n} column"
-msgstr "{n} Spalte"
-
-#. a count other than one: {n} is the number
-#: crates/glint-ui/src/dialogs/data_tools.rs
-msgid "{n} columns"
-msgstr "{n} Spalten"
-
-#: crates/glint-ui/src/dialogs/doc_convert.rs
-msgid "Word"
-msgstr "Word"
-
-#: crates/glint-ui/src/dialogs/doc_convert.rs
-msgid "Typeset by Typst"
-msgstr "Gesetzt mit Typst"
-
-#: crates/glint-ui/src/dialogs/doc_convert.rs
-msgid "Markdown"
-msgstr "Markdown"
-
-#: crates/glint-ui/src/dialogs/doc_convert.rs
-msgid "Web page"
-msgstr "Webseite"
-
-#: crates/glint-ui/src/dialogs/doc_convert.rs
-msgid ".html, pictures inside"
-msgstr ".html, Bilder eingebettet"
-
-#: crates/glint-ui/src/dialogs/doc_convert.rs
-msgid "OpenDocument"
-msgstr "OpenDocument"
-
-#: crates/glint-ui/src/dialogs/doc_convert.rs
-msgid "PowerPoint"
-msgstr "PowerPoint"
-
-#: crates/glint-ui/src/dialogs/doc_convert.rs
-msgid "Each heading a slide"
-msgstr "Jede Überschrift eine Folie"
-
-#: crates/glint-ui/src/dialogs/doc_convert.rs
-msgid "LaTeX"
-msgstr "LaTeX"
-
-#: crates/glint-ui/src/dialogs/doc_convert.rs
-msgid "Rich text"
-msgstr "Rich Text"
-
-#: crates/glint-ui/src/dialogs/doc_convert.rs
-msgid "Plain text"
-msgstr "Nur Text"
-
-#: crates/glint-ui/src/dialogs/doc_convert.rs
-msgid "reStructuredText"
-msgstr "reStructuredText"
-
-#: crates/glint-ui/src/dialogs/doc_convert.rs
-msgid "Org"
-msgstr "Org"
-
-#: crates/glint-ui/src/dialogs/doc_convert.rs
-msgid "Typst"
-msgstr "Typst"
-
-#. a count other than one: {n} is the number
-#: crates/glint-ui/src/dialogs/doc_convert.rs
-msgid "{n} documents"
-msgstr "{n} Dokumente"
-
-#: crates/glint-ui/src/dialogs/doc_convert.rs
-msgid "document"
-msgstr "Dokument"
-
-#. a count of one: {n} is 1
-#: crates/glint-ui/src/dialogs/doc_convert.rs
-msgid "{n} document"
-msgstr "{n} Dokument"
-
-#: crates/glint-ui/src/dialogs/doc_convert.rs
-msgid ""
-"pandoc converts documents on this PC, reading only the document it's given."
-msgstr ""
-"pandoc konvertiert Dokumente auf diesem PC und liest nur das Dokument, das "
-"es erhält."
-
-#: crates/glint-ui/src/dialogs/doc_convert.rs
-msgid "Typst typesets the PDF, without LaTeX or Word."
-msgstr "Typst setzt die PDF-Datei, ohne LaTeX oder Word."
-
-#: crates/glint-ui/src/dialogs/doc_convert.rs
-msgid ""
-"Text, headings, lists, tables, pictures, footnotes and links come across"
-msgstr ""
-"Text, Überschriften, Listen, Tabellen, Bilder, Fußnoten und Links werden "
-"übernommen"
-
-#: crates/glint-ui/src/dialogs/doc_convert.rs
-msgid ""
-"; Word's exact page layout doesn't (an exact copy of a Word file is Word's "
-"Save as PDF)"
-msgstr ""
-"; das genaue Seitenlayout von Word nicht (eine exakte Kopie einer Word-Datei "
-"erhalten Sie mit Words „Speichern unter“ als PDF)"
-
-#: crates/glint-ui/src/dialogs/doc_convert.rs
-msgid "Each heading becomes a slide."
-msgstr "Jede Überschrift wird zu einer Folie."
-
-#: crates/glint-ui/src/dialogs/doc_convert.rs
-msgid "Pictures go into a folder beside each."
-msgstr "Bilder kommen in einen Ordner neben jeder Datei."
-
-#: crates/glint-ui/src/dialogs/doc_convert.rs
-msgid "A document written right to left (Arabic, Hebrew) stays right to left."
-msgstr ""
-"Ein von rechts nach links geschriebenes Dokument (Arabisch, Hebräisch) "
-"bleibt von rechts nach links."
-
-#: crates/glint-ui/src/dialogs/doc_convert.rs
-msgid "What comes across"
-msgstr "Was übernommen wird"
-
-#: crates/glint-ui/src/dialogs/doc_convert.rs
-msgid "Convert {what}"
-msgstr "{what} konvertieren"
-
-#: crates/glint-ui/src/dialogs/doc_convert.rs
-msgid ""
-"Convert document takes Word, OpenDocument, Markdown, HTML, EPUB, LaTeX, RTF "
-"and other documents"
-msgstr ""
-"Dokument konvertieren verarbeitet Word-, OpenDocument-, Markdown-, HTML-, "
-"EPUB-, LaTeX-, RTF- und andere Dokumente"
-
-#: crates/glint-ui/src/dialogs/doc_convert.rs
-msgid "Convert document"
-msgstr "Dokument konvertieren"
 
 #: crates/glint-ui/src/dialogs/history.rs
 msgid "Renamed"
@@ -12671,6 +11746,11 @@ msgstr "Markierungen exportieren"
 #: crates/glint-ui/src/dialogs/marks_export.rs
 msgid "Everything marked in “{name}” and below it, into one file."
 msgstr "Alles, was in „{name}“ und darunter markiert ist, in einer Datei."
+
+#: crates/glint-ui/src/dialogs/marks_export.rs
+#: crates/glint-ui/src/dialogs/password.rs
+msgid "Format"
+msgstr "Format"
 
 #: crates/glint-ui/src/dialogs/marks_export.rs
 msgid "Text that Import marks… reads on any PC"
@@ -12920,447 +12000,6 @@ msgstr "Importieren"
 msgid "Items"
 msgstr "Elemente"
 
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "Convert & shrink"
-msgstr "Konvertieren & verkleinern"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "Sound only"
-msgstr "Nur Ton"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "GIF"
-msgstr "GIF"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "Subtitles"
-msgstr "Untertitel"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "Even volume"
-msgstr "Gleichmäßige Lautstärke"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "Take the sound out"
-msgstr "Ton entfernen"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "Make it"
-msgstr "Erstellen"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "Make subtitles"
-msgstr "Untertitel erstellen"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "Even it out"
-msgstr "Angleichen"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "conversion"
-msgstr "Konvertierung"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "sound taken out"
-msgstr "Entfernen des Tons"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "subtitles"
-msgstr "Untertitel"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "volume evened out"
-msgstr "Lautstärkeangleichung"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "the end"
-msgstr "Ende"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "video"
-msgstr "Video"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "{verb} of {what}"
-msgstr "{verb} von {what}"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "Couldn't download the speech model"
-msgstr "Das Sprachmodell konnte nicht heruntergeladen werden"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "What to make"
-msgstr "Was erstellt wird"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid " at {fps} fps"
-msgstr " mit {fps} fps"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "{codec} sound"
-msgstr "{codec}-Ton"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "MP4 (H.264)"
-msgstr "MP4 (H.264)"
-
-#: crates/glint-ui/src/dialogs/media.rs crates/glint-ui/src/dialogs/shrink.rs
-msgid "Plays everywhere"
-msgstr "Läuft überall"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "MP4 (HEVC)"
-msgstr "MP4 (HEVC)"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "About half the size"
-msgstr "Etwa halb so groß"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "MP4 (AV1)"
-msgstr "MP4 (AV1)"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "No AV1 encoder here"
-msgstr "Hier ist kein AV1-Encoder vorhanden"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "Smallest, newer devices"
-msgstr "Am kleinsten, neuere Geräte"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "Encoded with {name}."
-msgstr "Kodiert mit {name}."
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "Good"
-msgstr "Gut"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "Small, fine to share"
-msgstr "Klein, gut zum Teilen"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "High"
-msgstr "Hoch"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "Close to the original"
-msgstr "Nah am Original"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "Fit under a size"
-msgstr "Unter eine Größe bringen"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "For mail and chats"
-msgstr "Für Mail und Chats"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "{mb} MB"
-msgstr "{mb} MB"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "Megabytes"
-msgstr "Megabyte"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "MB each"
-msgstr "MB pro Datei"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "Height"
-msgstr "Höhe"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "Keep it"
-msgstr "Beibehalten"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "2160p (4K) at most"
-msgstr "Höchstens 2160p (4K)"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "1080p at most"
-msgstr "Höchstens 1080p"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "720p at most"
-msgstr "Höchstens 720p"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "480p at most"
-msgstr "Höchstens 480p"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "The sound, as"
-msgstr "Ton als"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "As it is"
-msgstr "Unverändert"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "No quality lost, at once"
-msgstr "Ohne Qualitätsverlust, sofort"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "MP3"
-msgstr "MP3"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "M4A (AAC)"
-msgstr "M4A (AAC)"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "Phones and iTunes"
-msgstr "Smartphones und iTunes"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "Opus"
-msgstr "Opus"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "Smallest for speech"
-msgstr "Am kleinsten für Sprache"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "FLAC"
-msgstr "FLAC"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "Lossless"
-msgstr "Verlustfrei"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "WAV"
-msgstr "WAV"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "Uncompressed, for editing"
-msgstr "Unkomprimiert, zum Bearbeiten"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "Works in every chat and page"
-msgstr "Funktioniert in jedem Chat und auf jeder Seite"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "Animated WebP"
-msgstr "Animiertes WebP"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "This FFmpeg can't make WebP"
-msgstr "Dieses FFmpeg kann kein WebP erstellen"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "Far smaller, modern browsers"
-msgstr "Viel kleiner, moderne Browser"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "Width"
-msgstr "Breite"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "{w} pixels"
-msgstr "{w} Pixel"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "Frames"
-msgstr "Einzelbilder"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "Frames a second"
-msgstr "Bilder pro Sekunde"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "{f} a second"
-msgstr "{f} pro Sekunde"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "Part"
-msgstr "Ausschnitt"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "From"
-msgstr "Von"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "to"
-msgstr "bis"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "To"
-msgstr "Nach"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "Not a part of it"
-msgstr "Kein Teil davon"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "Keep it short: a GIF of a few seconds is already a few megabytes."
-msgstr ""
-"Halten Sie es kurz: Ein GIF von wenigen Sekunden hat schon einige Megabyte."
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "Loud as"
-msgstr "Lautstärke wie"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "Speech and podcasts"
-msgstr "Sprache und Podcasts"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "−16 LUFS, as podcast apps play"
-msgstr "−16 LUFS, wie Podcast-Apps abspielen"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "−14 LUFS, as streaming services play"
-msgstr "−14 LUFS, wie Streamingdienste abspielen"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid ""
-"Measured first, then turned up or down in one even step (EBU R128), so "
-"recordings from different places sound as loud as each other without "
-"clipping. A video's picture is kept as it is."
-msgstr ""
-"Zuerst gemessen, dann in einem gleichmäßigen Schritt lauter oder leiser "
-"gestellt (EBU R128), sodass Aufnahmen aus verschiedenen Quellen gleich laut "
-"klingen, ohne zu übersteuern. Das Bild eines Videos bleibt unverändert."
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "Language"
-msgstr "Sprache"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "As spoken"
-msgstr "Wie gesprochen"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "In the language heard"
-msgstr "In der gehörten Sprache"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "In English"
-msgstr "Auf Englisch"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "Translated as it's heard"
-msgstr "Übersetzt, wie gehört"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid ""
-"Heard on this PC by whisper.cpp (speech search's model); nothing is sent "
-"anywhere. Players find an .srt named like its video by themselves."
-msgstr ""
-"Auf diesem PC von whisper.cpp erkannt (dem Modell der Sprachsuche); nichts "
-"wird irgendwohin gesendet. Player finden eine .srt-Datei, die wie ihr Video "
-"heißt, von selbst."
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "Subtitles need whisper.cpp and its speech model (60 MB)."
-msgstr "Untertitel benötigen whisper.cpp und sein Sprachmodell (60 MB)."
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "{what} without a video will be left out."
-msgstr "{what} ohne Video wird ausgelassen."
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "Listening to"
-msgstr "Wird angehört"
-
-#: crates/glint-ui/src/dialogs/media.rs crates/glint-ui/src/dialogs/pdf.rs
-msgid "Working on"
-msgstr "Wird bearbeitet"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "Couldn't make it"
-msgstr "Konnte nicht erstellt werden"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid ""
-"FFmpeg converts, shrinks and cuts videos and sound, with your graphics card "
-"when it can."
-msgstr ""
-"FFmpeg konvertiert, verkleinert und schneidet Videos und Ton, wenn möglich "
-"mit Ihrer Grafikkarte."
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "Media: {title}"
-msgstr "Medien: {title}"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "No videos chosen"
-msgstr "Keine Videos ausgewählt"
-
-#: crates/glint-ui/src/dialogs/media.rs
-msgid "No videos or recordings chosen"
-msgstr "Keine Videos oder Aufnahmen ausgewählt"
-
-#: crates/glint-ui/src/dialogs/media_tools.rs
-msgid "Start of the part"
-msgstr "Anfang des Ausschnitts"
-
-#: crates/glint-ui/src/dialogs/media_tools.rs
-msgid "End of the part"
-msgstr "Ende des Ausschnitts"
-
-#: crates/glint-ui/src/dialogs/media_tools.rs
-msgid "trim of “{name}”"
-msgstr "Kürzen von „{name}“"
-
-#: crates/glint-ui/src/dialogs/media_tools.rs
-msgid "Saved the part, {long} long"
-msgstr "Der Ausschnitt, {long} lang, wurde gespeichert"
-
-#: crates/glint-ui/src/dialogs/media_tools.rs
-msgid "Couldn't trim it"
-msgstr "Kürzen fehlgeschlagen"
-
-#: crates/glint-ui/src/dialogs/media_tools.rs
-msgid "Trim"
-msgstr "Kürzen"
-
-#: crates/glint-ui/src/dialogs/media_tools.rs
-msgid "Cut it to a part, saved as a new file beside it"
-msgstr "Auf einen Ausschnitt kürzen, als neue Datei daneben gespeichert"
-
-#: crates/glint-ui/src/dialogs/media_tools.rs
-msgid "FFmpeg cuts videos and recordings without re-encoding them."
-msgstr "FFmpeg schneidet Videos und Aufnahmen, ohne sie neu zu kodieren."
-
-#: crates/glint-ui/src/dialogs/media_tools.rs
-msgid "{start} – {end} · keeps {kept}"
-msgstr "{start} – {end} · behält {kept}"
-
-#: crates/glint-ui/src/dialogs/media_tools.rs
-msgid "Exact"
-msgstr "Exakt"
-
-#: crates/glint-ui/src/dialogs/media_tools.rs
-msgid ""
-"Re-encodes the part, so it starts on the very frame (slower); otherwise it's "
-"copied as stored and starts at the keyframe at or before the start"
-msgstr ""
-"Kodiert den Ausschnitt neu, damit er genau auf dem Bild beginnt (langsamer); "
-"sonst wird er wie gespeichert kopiert und beginnt am Keyframe bei oder vor "
-"dem Start"
-
-#: crates/glint-ui/src/dialogs/media_tools.rs
-msgid "Play the part"
-msgstr "Ausschnitt abspielen"
-
-#: crates/glint-ui/src/dialogs/media_tools.rs
-msgid "{n}% · Stop"
-msgstr "{n} % · Stopp"
-
-#: crates/glint-ui/src/dialogs/media_tools.rs
-msgid "Save trim"
-msgstr "Gekürztes speichern"
-
-#: crates/glint-ui/src/dialogs/media_tools.rs
-msgid "Close trim"
-msgstr "Kürzen schließen"
-
 #: crates/glint-ui/src/dialogs/media_tools.rs
 msgid "FFmpeg makes a copy that plays here, usually in seconds."
 msgstr ""
@@ -13378,166 +12017,6 @@ msgstr "Abspielbare Kopie wird erstellt · {n} %"
 msgid "Make a copy that plays"
 msgstr "Abspielbare Kopie erstellen"
 
-#: crates/glint-ui/src/dialogs/metadata.rs
-msgid "Where it was"
-msgstr "Wo es war"
-
-#: crates/glint-ui/src/dialogs/metadata.rs
-msgid "Who made it"
-msgstr "Wer es erstellt hat"
-
-#: crates/glint-ui/src/dialogs/metadata.rs
-msgid "The camera, phone or app"
-msgstr "Die Kamera, das Smartphone oder die App"
-
-#: crates/glint-ui/src/dialogs/metadata.rs
-msgid "Its editing history"
-msgstr "Bearbeitungsverlauf"
-
-#: crates/glint-ui/src/dialogs/metadata.rs
-msgid "Everything else"
-msgstr "Alles andere"
-
-#: crates/glint-ui/src/dialogs/metadata.rs
-msgid ""
-"A copy to share keeps the original as it is; in their place, Ctrl+Z puts the "
-"originals back."
-msgstr ""
-"Eine Kopie zum Teilen lässt das Original unverändert; anstelle davon bringt "
-"Ctrl+Z die Originale zurück."
-
-#: crates/glint-ui/src/dialogs/metadata.rs
-msgid "cleaning of {what}"
-msgstr "Bereinigung von {what}"
-
-#: crates/glint-ui/src/dialogs/metadata.rs
-msgid "date change of {what}"
-msgstr "Datumsänderung von {what}"
-
-#: crates/glint-ui/src/dialogs/metadata.rs
-msgid "It carries no details to take out"
-msgstr "Es enthält keine Angaben, die entfernt werden könnten"
-
-#: crates/glint-ui/src/dialogs/metadata.rs
-msgid "{what} in it, {n} about where, who or with what"
-msgstr "{what} enthalten, {n} davon zu Ort, Person oder Gerät"
-
-#. a count of one: {n} is 1
-#: crates/glint-ui/src/dialogs/metadata.rs
-msgid "{n} detail"
-msgstr "{n} Angabe"
-
-#. a count other than one: {n} is the number
-#: crates/glint-ui/src/dialogs/metadata.rs
-msgid "{n} details"
-msgstr "{n} Angaben"
-
-#: crates/glint-ui/src/dialogs/metadata.rs
-msgid "{kind} ({n})"
-msgstr "{kind} ({n})"
-
-#: crates/glint-ui/src/dialogs/metadata.rs
-msgid ""
-"Takes out where a photo was taken, the camera and its serial number, names, "
-"the apps used and editing history. Pictures keep their orientation and "
-"colors; nothing in what they show changes."
-msgstr ""
-"Entfernt, wo ein Foto aufgenommen wurde, die Kamera mit Seriennummer, Namen, "
-"die verwendeten Apps und den Bearbeitungsverlauf. Bilder behalten "
-"Ausrichtung und Farben; nichts an dem, was sie zeigen, ändert sich."
-
-#: crates/glint-ui/src/dialogs/metadata.rs
-msgid "How"
-msgstr "Wie"
-
-#: crates/glint-ui/src/dialogs/metadata.rs
-msgid "Move it"
-msgstr "Verschieben"
-
-#: crates/glint-ui/src/dialogs/metadata.rs
-msgid "A camera clock that was off: every one moved the same"
-msgstr "Eine falsch gehende Kamerauhr: Alle werden gleich verschoben"
-
-#: crates/glint-ui/src/dialogs/metadata.rs
-msgid "Set it"
-msgstr "Festlegen"
-
-#: crates/glint-ui/src/dialogs/metadata.rs
-msgid "The same date and time for each"
-msgstr "Für jede Datei dasselbe Datum und dieselbe Uhrzeit"
-
-#: crates/glint-ui/src/dialogs/metadata.rs
-msgid "Taken"
-msgstr "Aufgenommen"
-
-#: crates/glint-ui/src/dialogs/metadata.rs
-msgid "Not a date and time"
-msgstr "Kein Datum mit Uhrzeit"
-
-#: crates/glint-ui/src/dialogs/metadata.rs
-msgid "By"
-msgstr "Um"
-
-#: crates/glint-ui/src/dialogs/metadata.rs
-msgid "Hours"
-msgstr "Stunden"
-
-#: crates/glint-ui/src/dialogs/metadata.rs
-msgid "hours"
-msgstr "Stunden"
-
-#: crates/glint-ui/src/dialogs/metadata.rs
-msgid "Minutes"
-msgstr "Minuten"
-
-#: crates/glint-ui/src/dialogs/metadata.rs
-msgid "minutes (less than 0 for earlier)"
-msgstr "Minuten (unter 0 für früher)"
-
-#: crates/glint-ui/src/dialogs/metadata.rs
-msgid "Remove personal info: {what}"
-msgstr "Persönliche Angaben entfernen: {what}"
-
-#: crates/glint-ui/src/dialogs/metadata.rs
-msgid "When it was taken: {what}"
-msgstr "Aufnahmezeitpunkt: {what}"
-
-#: crates/glint-ui/src/dialogs/metadata.rs
-msgid "Cleaning"
-msgstr "Bereinigung"
-
-#: crates/glint-ui/src/dialogs/metadata.rs
-msgid "Couldn't change it"
-msgstr "Änderung fehlgeschlagen"
-
-#: crates/glint-ui/src/dialogs/metadata.rs
-msgid ""
-"ExifTool reads and takes out what photos, videos and PDFs say about where, "
-"who and with what. Nothing is sent anywhere."
-msgstr ""
-"ExifTool liest aus, was Fotos, Videos und PDFs über Ort, Person und Gerät "
-"verraten, und entfernt es. Nichts wird irgendwohin gesendet."
-
-#: crates/glint-ui/src/dialogs/metadata.rs
-msgid "Remove personal info"
-msgstr "Persönliche Angaben entfernen"
-
-#: crates/glint-ui/src/dialogs/metadata.rs
-msgid "Change the date"
-msgstr "Datum ändern"
-
-#: crates/glint-ui/src/dialogs/metadata.rs
-msgid "Photos, videos, PDFs and Office files."
-msgstr "Fotos, Videos, PDFs und Office-Dateien."
-
-#: crates/glint-ui/src/dialogs/metadata.rs
-msgid "Nothing chosen that Glint can clean"
-msgstr "Nichts ausgewählt, was Glint bereinigen kann"
-
-#: crates/glint-ui/src/dialogs/metadata.rs
-msgid "No photos or videos chosen"
-msgstr "Keine Fotos oder Videos ausgewählt"
-
 #: crates/glint-ui/src/dialogs/password.rs
 msgid "Its password stays in memory until Glint closes."
 msgstr "Das Kennwort bleibt im Arbeitsspeicher, bis Glint geschlossen wird."
@@ -13554,7 +12033,7 @@ msgstr "7z (Namen ebenfalls verborgen)"
 msgid "zip (names show)"
 msgstr "zip (Namen sichtbar)"
 
-#: crates/glint-ui/src/dialogs/password.rs crates/glint-ui/src/dialogs/pdf.rs
+#: crates/glint-ui/src/dialogs/password.rs
 msgid "The password again"
 msgstr "Das Kennwort nochmal"
 
@@ -13577,204 +12056,6 @@ msgstr "Die beiden stimmen nicht überein."
 #: crates/glint-ui/src/dialogs/password.rs
 msgid "Compress {what} with a password"
 msgstr "{what} mit Kennwort komprimieren"
-
-#: crates/glint-ui/src/dialogs/pdf.rs
-msgid "Merge"
-msgstr "Zusammenführen"
-
-#: crates/glint-ui/src/dialogs/pdf.rs
-msgid "The PDFs as one, in the order below"
-msgstr "Die PDFs als eine Datei, in der Reihenfolge unten"
-
-#: crates/glint-ui/src/dialogs/pdf.rs
-msgid "Split"
-msgstr "Aufteilen"
-
-#: crates/glint-ui/src/dialogs/pdf.rs
-msgid "Into parts of so many pages"
-msgstr "In Teile mit dieser Seitenzahl"
-
-#: crates/glint-ui/src/dialogs/pdf.rs
-msgid "Keep pages"
-msgstr "Seiten behalten"
-
-#: crates/glint-ui/src/dialogs/pdf.rs
-msgid "A new PDF of only the pages listed"
-msgstr "Eine neue PDF nur mit den aufgeführten Seiten"
-
-#: crates/glint-ui/src/dialogs/pdf.rs
-msgid "Take out pages"
-msgstr "Seiten entfernen"
-
-#: crates/glint-ui/src/dialogs/pdf.rs
-msgid "A new PDF without the pages listed"
-msgstr "Eine neue PDF ohne die aufgeführten Seiten"
-
-#: crates/glint-ui/src/dialogs/pdf.rs
-msgid "Turn pages"
-msgstr "Seiten drehen"
-
-#: crates/glint-ui/src/dialogs/pdf.rs
-msgid "Pages turned a quarter or half"
-msgstr "Seiten um eine Viertel- oder halbe Drehung gedreht"
-
-#: crates/glint-ui/src/dialogs/pdf.rs
-msgid "What's repeated or unused taken out"
-msgstr "Wiederholtes und Ungenutztes entfernt"
-
-#: crates/glint-ui/src/dialogs/pdf.rs
-msgid "Every picture in it, as files"
-msgstr "Jedes Bild darin, als Dateien"
-
-#: crates/glint-ui/src/dialogs/pdf.rs
-msgid "Add a password"
-msgstr "Kennwort hinzufügen"
-
-#: crates/glint-ui/src/dialogs/pdf.rs
-msgid "Needed to open it (AES-256)"
-msgstr "Zum Öffnen erforderlich (AES-256)"
-
-#: crates/glint-ui/src/dialogs/pdf.rs
-msgid "Take the password off"
-msgstr "Kennwort entfernen"
-
-#: crates/glint-ui/src/dialogs/pdf.rs
-msgid "With the password it has"
-msgstr "Mit dem vorhandenen Kennwort"
-
-#: crates/glint-ui/src/dialogs/pdf.rs
-msgid "Stamp"
-msgstr "Stempel"
-
-#: crates/glint-ui/src/dialogs/pdf.rs
-msgid "Text across every page: DRAFT, COPY…"
-msgstr "Text über jede Seite: ENTWURF, KOPIE…"
-
-#: crates/glint-ui/src/dialogs/pdf.rs
-msgid "{name} parts"
-msgstr "{name} Teile"
-
-#: crates/glint-ui/src/dialogs/pdf.rs
-msgid "{name} pictures"
-msgstr "{name} Bilder"
-
-#: crates/glint-ui/src/dialogs/pdf.rs
-msgid "Parts"
-msgstr "Teile"
-
-#. a count other than one: {n} is the number
-#: crates/glint-ui/src/dialogs/pdf.rs crates/glint-ui/src/dialogs/shrink.rs
-msgid "{n} PDFs"
-msgstr "{n} PDFs"
-
-#: crates/glint-ui/src/dialogs/pdf.rs
-msgid "Pages in each part"
-msgstr "Seiten pro Teil"
-
-#: crates/glint-ui/src/dialogs/pdf.rs
-msgid "Strength"
-msgstr "Stärke"
-
-#: crates/glint-ui/src/dialogs/pdf.rs
-msgid "All of them"
-msgstr "Alle"
-
-#: crates/glint-ui/src/dialogs/pdf.rs
-msgid "Earlier"
-msgstr "Früher"
-
-#: crates/glint-ui/src/dialogs/pdf.rs
-msgid "What to do"
-msgstr "Was zu tun ist"
-
-#: crates/glint-ui/src/dialogs/pdf.rs
-msgid "The PDFs, in the order they merge"
-msgstr "Die PDFs in der Reihenfolge des Zusammenführens"
-
-#: crates/glint-ui/src/dialogs/pdf.rs
-msgid "Named"
-msgstr "Benannt"
-
-#: crates/glint-ui/src/dialogs/pdf.rs
-msgid "Each part"
-msgstr "Jeder Teil"
-
-#: crates/glint-ui/src/dialogs/pdf.rs
-msgid "page: a PDF a page"
-msgstr "Seite: eine PDF pro Seite"
-
-#: crates/glint-ui/src/dialogs/pdf.rs
-msgid "pages"
-msgstr "Seiten"
-
-#: crates/glint-ui/src/dialogs/pdf.rs
-msgid ""
-"Numbers and ranges with commas: 1-3, 5, 8- (to the end); even, odd, l (the "
-"last page)."
-msgstr ""
-"Zahlen und Bereiche, durch Kommas getrennt: 1-3, 5, 8- (bis zum Ende); even, "
-"odd, l (die letzte Seite)."
-
-#: crates/glint-ui/src/dialogs/pdf.rs
-msgid "Turn"
-msgstr "Drehen"
-
-#: crates/glint-ui/src/dialogs/pdf.rs
-msgid "A quarter clockwise"
-msgstr "Eine Vierteldrehung im Uhrzeigersinn"
-
-#: crates/glint-ui/src/dialogs/pdf.rs
-msgid "Upside down"
-msgstr "Auf den Kopf gestellt"
-
-#: crates/glint-ui/src/dialogs/pdf.rs
-msgid "A quarter anticlockwise"
-msgstr "Eine Vierteldrehung gegen den Uhrzeigersinn"
-
-#: crates/glint-ui/src/dialogs/pdf.rs
-msgid "Again"
-msgstr "Nochmal"
-
-#: crates/glint-ui/src/dialogs/pdf.rs
-msgid ""
-"Nobody can open it without this password, Glint included: keep it somewhere "
-"safe."
-msgstr ""
-"Ohne dieses Kennwort kann es niemand öffnen, auch Glint nicht: Bewahren Sie "
-"es sicher auf."
-
-#: crates/glint-ui/src/dialogs/pdf.rs
-msgid "Stamp text"
-msgstr "Stempeltext"
-
-#: crates/glint-ui/src/dialogs/pdf.rs
-msgid "Across, corner to corner"
-msgstr "Diagonal, von Ecke zu Ecke"
-
-#: crates/glint-ui/src/dialogs/pdf.rs
-msgid ""
-"pdfcpu merges, splits, shrinks and locks PDFs on this PC: nothing is "
-"uploaded anywhere."
-msgstr ""
-"pdfcpu führt PDFs zusammen, teilt sie auf, verkleinert und sperrt sie auf "
-"diesem PC: Nichts wird irgendwohin hochgeladen."
-
-#: crates/glint-ui/src/dialogs/pdf.rs
-msgid "Couldn't do it"
-msgstr "Es hat nicht geklappt"
-
-#. a count of one: {n} is 1
-#: crates/glint-ui/src/dialogs/pdf.rs
-msgid "{n} page"
-msgstr "{n} Seite"
-
-#: crates/glint-ui/src/dialogs/pdf.rs
-msgid "PDF tools: {what}"
-msgstr "PDF-Tools: {what}"
-
-#: crates/glint-ui/src/dialogs/pdf.rs
-msgid "No PDFs chosen"
-msgstr "Keine PDFs ausgewählt"
 
 #: crates/glint-ui/src/dialogs/remote.rs
 msgid ""
@@ -14319,298 +12600,6 @@ msgstr "Schnellsuche aus jeder App"
 #: crates/glint-ui/src/dialogs/shortcuts.rs
 msgid "F1 or Ctrl+/ shows this sheet from anywhere in Glint"
 msgstr "F1 oder Ctrl+/ zeigt diese Übersicht überall in Glint"
-
-#: crates/glint-ui/src/dialogs/shrink.rs
-msgid "FFmpeg encodes the videos, on this PC."
-msgstr "FFmpeg kodiert die Videos auf diesem PC."
-
-#: crates/glint-ui/src/dialogs/shrink.rs
-msgid "rimage makes photos and pictures smaller, on this PC."
-msgstr "rimage verkleinert Fotos und Bilder auf diesem PC."
-
-#: crates/glint-ui/src/dialogs/shrink.rs
-msgid "pdfcpu makes PDFs smaller without changing what's on their pages."
-msgstr "pdfcpu verkleinert PDFs, ohne zu ändern, was auf ihren Seiten steht."
-
-#. a count of one: {n} is 1
-#: crates/glint-ui/src/dialogs/shrink.rs
-msgid "{n} photo"
-msgstr "{n} Foto"
-
-#. a count other than one: {n} is the number
-#: crates/glint-ui/src/dialogs/shrink.rs
-msgid "{n} photos"
-msgstr "{n} Fotos"
-
-#. a count of one: {n} is 1
-#: crates/glint-ui/src/dialogs/shrink.rs
-msgid "{n} PDF"
-msgstr "{n} PDF"
-
-#. a count of one: {n} is 1
-#: crates/glint-ui/src/dialogs/shrink.rs
-msgid "{n} Office file"
-msgstr "{n} Office-Datei"
-
-#. a count other than one: {n} is the number
-#: crates/glint-ui/src/dialogs/shrink.rs
-msgid "{n} Office files"
-msgstr "{n} Office-Dateien"
-
-#: crates/glint-ui/src/dialogs/shrink.rs
-msgid ""
-"In their place, the originals go to the Recycle Bin, and Ctrl+Z takes it all "
-"back."
-msgstr ""
-"An ihrer Stelle kommen die Originale in den Papierkorb, und mit Ctrl+Z "
-"machen Sie alles rückgängig."
-
-#: crates/glint-ui/src/dialogs/shrink.rs
-msgid "making {what} smaller"
-msgstr "Verkleinern von {what}"
-
-#: crates/glint-ui/src/dialogs/shrink.rs
-msgid ""
-"“{name}” is a folder: compress it in place (it still opens normally), or "
-"into one smaller file."
-msgstr ""
-"„{name}“ ist ein Ordner: Komprimieren Sie ihn direkt (er lässt sich weiter "
-"normal öffnen) oder in eine kleinere Datei."
-
-#: crates/glint-ui/src/dialogs/shrink.rs
-msgid ""
-"{n} folders: compress them in place (they still open normally), or into "
-"smaller files."
-msgstr ""
-"{n} Ordner: Komprimieren Sie sie direkt (sie lassen sich weiter normal "
-"öffnen) oder in kleinere Dateien."
-
-#: crates/glint-ui/src/dialogs/shrink.rs
-msgid "In place"
-msgstr "Direkt"
-
-#: crates/glint-ui/src/dialogs/shrink.rs
-msgid "Windows stores them compressed; they open as before"
-msgstr "Windows speichert sie komprimiert; sie öffnen sich wie zuvor"
-
-#: crates/glint-ui/src/dialogs/shrink.rs
-msgid "Compress to 7z"
-msgstr "In 7z komprimieren"
-
-#: crates/glint-ui/src/dialogs/shrink.rs
-msgid ""
-"Each file is made smaller by the best tool for its kind. Nothing that would "
-"come out bigger is kept, and every copy keeps its original's date."
-msgstr ""
-"Jede Datei wird vom besten Werkzeug für ihre Art verkleinert. Nichts, was "
-"größer würde, wird behalten, und jede Kopie behält das Datum ihres Originals."
-
-#: crates/glint-ui/src/dialogs/shrink.rs
-msgid "{what}: looks the same, smaller"
-msgstr "{what}: sieht gleich aus, kleiner"
-
-#: crates/glint-ui/src/dialogs/shrink.rs
-msgid "Video format"
-msgstr "Videoformat"
-
-#: crates/glint-ui/src/dialogs/shrink.rs
-msgid "Smaller; phones, newer PCs"
-msgstr "Kleiner; Smartphones, neuere PCs"
-
-#: crates/glint-ui/src/dialogs/shrink.rs
-msgid "Needs FFmpeg's full build"
-msgstr "Benötigt den vollständigen Build von FFmpeg"
-
-#: crates/glint-ui/src/dialogs/shrink.rs
-msgid "Smallest; newest devices"
-msgstr "Am kleinsten; neueste Geräte"
-
-#: crates/glint-ui/src/dialogs/shrink.rs
-msgid ""
-"Each video is encoded again at a quality that keeps it looking the same: it "
-"takes a while. An HDR video keeps its colours as HEVC or AV1."
-msgstr ""
-"Jedes Video wird mit einer Qualität neu kodiert, bei der es gleich aussieht: "
-"Das dauert eine Weile. Ein HDR-Video behält seine Farben als HEVC oder AV1."
-
-#: crates/glint-ui/src/dialogs/shrink.rs
-msgid "JPEG quality (pictures in Office files too)"
-msgstr "JPEG-Qualität (auch Bilder in Office-Dateien)"
-
-#: crates/glint-ui/src/dialogs/shrink.rs
-msgid "JPEG quality"
-msgstr "JPEG-Qualität"
-
-#: crates/glint-ui/src/dialogs/shrink.rs
-msgid "Quality {n}"
-msgstr "Qualität {n}"
-
-#: crates/glint-ui/src/dialogs/shrink.rs
-msgid "Best"
-msgstr "Beste"
-
-#: crates/glint-ui/src/dialogs/shrink.rs
-msgid ""
-"PDFs are made smaller without changing anything on their pages: what pdfcpu "
-"can tidy, it does."
-msgstr ""
-"PDFs werden verkleinert, ohne etwas auf ihren Seiten zu ändern: Was pdfcpu "
-"aufräumen kann, räumt es auf."
-
-#: crates/glint-ui/src/dialogs/shrink.rs
-msgid ""
-"PNGs are made smaller losslessly; BMPs become PNGs, the same picture at a "
-"fraction of the size."
-msgstr ""
-"PNGs werden verlustfrei verkleinert; BMPs werden zu PNGs, dasselbe Bild in "
-"einem Bruchteil der Größe."
-
-#: crates/glint-ui/src/dialogs/shrink.rs
-msgid ""
-"Word, PowerPoint and Excel files get their pictures made smaller (at most "
-"3,000 pixels across); the rest of each file stays as it was."
-msgstr ""
-"In Word-, PowerPoint- und Excel-Dateien werden die Bilder verkleinert "
-"(höchstens 3.000 Pixel breit); der Rest jeder Datei bleibt, wie er war."
-
-#: crates/glint-ui/src/dialogs/shrink.rs
-msgid "Making smaller"
-msgstr "Wird verkleinert"
-
-#: crates/glint-ui/src/dialogs/shrink.rs
-msgid "Couldn't make them smaller"
-msgstr "Sie konnten nicht verkleinert werden"
-
-#: crates/glint-ui/src/dialogs/shrink.rs
-msgid "Make smaller: {what}"
-msgstr "Verkleinern: {what}"
-
-#: crates/glint-ui/src/dialogs/shrink.rs
-msgid ""
-"Make smaller works on videos, photos, PNGs, BMPs, PDFs, and Word, PowerPoint "
-"and Excel files"
-msgstr ""
-"Verkleinern funktioniert mit Videos, Fotos, PNGs, BMPs, PDFs sowie Word-, "
-"PowerPoint- und Excel-Dateien"
-
-#: crates/glint-ui/src/dialogs/song.rs
-msgid "Album artist"
-msgstr "Albuminterpret"
-
-#: crates/glint-ui/src/dialogs/song.rs
-msgid "Track"
-msgstr "Titelnummer"
-
-#: crates/glint-ui/src/dialogs/song.rs
-msgid "Tracks in all"
-msgstr "Titel insgesamt"
-
-#: crates/glint-ui/src/dialogs/song.rs
-msgid "Year"
-msgstr "Jahr"
-
-#: crates/glint-ui/src/dialogs/song.rs
-msgid "Genre"
-msgstr "Genre"
-
-#: crates/glint-ui/src/dialogs/song.rs
-msgid "Choose a cover"
-msgstr "Cover auswählen"
-
-#: crates/glint-ui/src/dialogs/song.rs
-msgid "Couldn't read the songs' details"
-msgstr "Die Details der Songs konnten nicht gelesen werden"
-
-#: crates/glint-ui/src/dialogs/song.rs
-msgid "(as each is)"
-msgstr "(wie bei jedem)"
-
-#: crates/glint-ui/src/dialogs/song.rs
-msgid "details of {what}"
-msgstr "Details von {what}"
-
-#: crates/glint-ui/src/dialogs/song.rs
-msgid "Couldn't choose a cover"
-msgstr "Das Cover konnte nicht ausgewählt werden"
-
-#: crates/glint-ui/src/dialogs/song.rs
-msgid "Each has one"
-msgstr "Jeder hat eines"
-
-#: crates/glint-ui/src/dialogs/song.rs
-msgid "Some have one"
-msgstr "Einige haben eines"
-
-#: crates/glint-ui/src/dialogs/song.rs
-msgid "Taken out"
-msgstr "Entfernt"
-
-#: crates/glint-ui/src/dialogs/song.rs
-msgid "“{name}” becomes “{title}”"
-msgstr "„{name}“ wird zu „{title}“"
-
-#: crates/glint-ui/src/dialogs/song.rs
-msgid ", track {n}"
-msgstr ", Titel {n}"
-
-#: crates/glint-ui/src/dialogs/song.rs
-msgid "Take out"
-msgstr "Entfernen"
-
-#: crates/glint-ui/src/dialogs/song.rs
-msgid "Couldn't read the songs' details: {why}"
-msgstr "Die Details der Songs konnten nicht gelesen werden: {why}"
-
-#: crates/glint-ui/src/dialogs/song.rs
-msgid "Reading their details…"
-msgstr "Details werden gelesen…"
-
-#: crates/glint-ui/src/dialogs/song.rs
-msgid "{what} couldn't be read, and won't change."
-msgstr "{what} konnte nicht gelesen werden und bleibt unverändert."
-
-#: crates/glint-ui/src/dialogs/song.rs
-msgid ""
-"Titles (and track numbers) from the file names, as in “03 - Artist - Title”"
-msgstr ""
-"Titel (und Titelnummern) aus den Dateinamen, wie in „03 - Interpret - Titel“"
-
-#: crates/glint-ui/src/dialogs/song.rs
-msgid "Number the tracks 1 to {n}, in the files' name order"
-msgstr ""
-"Die Titel von 1 bis {n} nummerieren, in der Namensreihenfolge der Dateien"
-
-#: crates/glint-ui/src/dialogs/song.rs
-msgid ""
-"An empty field takes that detail out. Each song is saved as a copy with its "
-"new details that takes its place, so Ctrl+Z puts them all back."
-msgstr ""
-"Ein leeres Feld entfernt diese Angabe. Jeder Song wird als Kopie mit seinen "
-"neuen Details gespeichert, die seinen Platz einnimmt, sodass Ctrl+Z alle "
-"zurückbringt."
-
-#: crates/glint-ui/src/dialogs/song.rs
-msgid "Details of {n} songs"
-msgstr "Details von {n} Songs"
-
-#: crates/glint-ui/src/dialogs/song.rs
-msgid "Saving"
-msgstr "Wird gespeichert"
-
-#: crates/glint-ui/src/dialogs/song.rs
-msgid "Couldn't save their details"
-msgstr "Die Details konnten nicht gespeichert werden"
-
-#: crates/glint-ui/src/dialogs/song.rs
-msgid "Edit song details"
-msgstr "Songdetails bearbeiten"
-
-#: crates/glint-ui/src/dialogs/song.rs
-msgid ""
-"Edit song details works on MP3, FLAC, M4A, Ogg, Opus, WAV and AIFF files"
-msgstr ""
-"Songdetails bearbeiten funktioniert mit MP3-, FLAC-, M4A-, Ogg-, Opus-, WAV- "
-"und AIFF-Dateien"
 
 #: crates/glint-ui/src/dialogs/tags.rs
 msgid "label of {what}"
@@ -16058,34 +14047,6 @@ msgid "Couldn't wake it"
 msgstr "Aufwecken nicht möglich"
 
 #: crates/glint-ui/src/workspace.rs
-msgid "Main window unavailable"
-msgstr "Hauptfenster nicht verfügbar"
-
-#: crates/glint-ui/src/workspace.rs
-msgid "Couldn't copy frame"
-msgstr "Das Einzelbild konnte nicht kopiert werden"
-
-#: crates/glint-ui/src/workspace.rs
-msgid "Copied video frame at {time}"
-msgstr "Videoeinzelbild bei {time} kopiert"
-
-#: crates/glint-ui/src/workspace.rs
-msgid "Created clip {name}"
-msgstr "Clip {name} erstellt"
-
-#: crates/glint-ui/src/workspace.rs
-msgid "Couldn't slice clip"
-msgstr "Der Clip konnte nicht ausgeschnitten werden"
-
-#: crates/glint-ui/src/workspace.rs
-msgid "Created {name}"
-msgstr "{name} erstellt"
-
-#: crates/glint-ui/src/workspace.rs
-msgid "Couldn't mux media"
-msgstr "Die Medien konnten nicht zusammengeführt werden"
-
-#: crates/glint-ui/src/workspace.rs
 msgid "Couldn't verify checksum"
 msgstr "Die Prüfsumme konnte nicht überprüft werden"
 
@@ -16170,6 +14131,1517 @@ msgstr ""
 #: crates/glint-ui/src/workspace.rs
 msgid "Properties are for files on disk"
 msgstr "Eigenschaften gibt es für Dateien auf dem Datenträger"
+
+#~ msgid "Convert the selected pictures…"
+#~ msgstr "Ausgewählte Bilder konvertieren…"
+
+#~ msgid "Drag clean"
+#~ msgstr "Bereinigt ziehen"
+
+#~ msgid "Drag out without EXIF, GPS, or camera metadata"
+#~ msgstr "Ohne EXIF-, GPS- oder Kamera-Metadaten herausziehen"
+
+#~ msgid "Drag <10 MB"
+#~ msgstr "Ziehen <10 MB"
+
+#~ msgid "Drag a compressed <10 MB copy directly to another app"
+#~ msgstr "Eine komprimierte Kopie <10 MB direkt in eine andere App ziehen"
+
+#~ msgid "Make smaller…"
+#~ msgstr "Verkleinern…"
+
+#~ msgid "Remove personal info…"
+#~ msgstr "Persönliche Informationen entfernen…"
+
+#~ msgid "Change when it was taken…"
+#~ msgstr "Aufnahmezeitpunkt ändern…"
+
+#~ msgid "Convert {n} pictures…"
+#~ msgstr "{n} Bilder konvertieren…"
+
+#~ msgid "Convert picture…"
+#~ msgstr "Bild konvertieren…"
+
+#~ msgid "Edit song details…"
+#~ msgstr "Songdetails bearbeiten…"
+
+#~ msgid "Video"
+#~ msgstr "Video"
+
+#~ msgid "Convert or shrink {n} videos…"
+#~ msgstr "{n} Videos konvertieren oder verkleinern…"
+
+#~ msgid "Convert or shrink…"
+#~ msgstr "Konvertieren oder verkleinern…"
+
+#~ msgid "Make a GIF…"
+#~ msgstr "GIF erstellen…"
+
+#~ msgid "Take the sound out…"
+#~ msgstr "Ton entfernen…"
+
+#~ msgid "Make subtitles…"
+#~ msgstr "Untertitel erstellen…"
+
+#~ msgid "Even out the volume…"
+#~ msgstr "Lautstärke angleichen…"
+
+#~ msgid "PDF"
+#~ msgstr "PDF"
+
+#~ msgid "Document"
+#~ msgstr "Dokument"
+
+#~ msgid "Convert document…"
+#~ msgstr "Dokument konvertieren…"
+
+#~ msgid "Data"
+#~ msgstr "Daten"
+
+#~ msgid "Convert data…"
+#~ msgstr "Daten konvertieren…"
+
+#~ msgid "Query {n} files together…"
+#~ msgstr "{n} Dateien gemeinsam abfragen…"
+
+#~ msgid "More video tools"
+#~ msgstr "Weitere Videotools"
+
+#~ msgid "More audio tools"
+#~ msgstr "Weitere Audiotools"
+
+#~ msgid "More PDF tools"
+#~ msgstr "Weitere PDF-Tools"
+
+#~ msgid "Merge {n} PDFs…"
+#~ msgstr "{n} PDFs zusammenführen…"
+
+#~ msgid "Split…"
+#~ msgstr "Aufteilen…"
+
+#~ msgid "Keep or take out pages…"
+#~ msgstr "Seiten behalten oder entfernen…"
+
+#~ msgid "Make smaller"
+#~ msgstr "Verkleinern"
+
+#~ msgid "Turn pages…"
+#~ msgstr "Seiten drehen…"
+
+#~ msgid "Save its pictures…"
+#~ msgstr "Bilder daraus speichern…"
+
+#~ msgid "Add a password…"
+#~ msgstr "Kennwort hinzufügen…"
+
+#~ msgid "Take the password off…"
+#~ msgstr "Kennwort entfernen…"
+
+#~ msgid "Stamp…"
+#~ msgstr "Stempel…"
+
+#~ msgid ""
+#~ "Make the selection smaller: videos that look the same, photos, PDFs, "
+#~ "Office files"
+#~ msgstr ""
+#~ "Auswahl verkleinern: Videos, die gleich aussehen, Fotos, PDFs, "
+#~ "Office-Dateien"
+
+#~ msgid ""
+#~ "Convert the selected documents: Word, PDF, Markdown, HTML, EPUB, "
+#~ "PowerPoint…"
+#~ msgstr ""
+#~ "Ausgewählte Dokumente konvertieren: Word, PDF, Markdown, HTML, EPUB, "
+#~ "PowerPoint…"
+
+#~ msgid "Edit the selected songs' details: title, artist, album, track, cover"
+#~ msgstr ""
+#~ "Details der ausgewählten Songs bearbeiten: Titel, Interpret, Album, "
+#~ "Titelnummer, Cover"
+
+#~ msgid "Even out the volume of the selected recordings and videos"
+#~ msgstr "Lautstärke der ausgewählten Aufnahmen und Videos angleichen"
+
+#~ msgid "Convert the selected pictures: JPEG, PNG, WebP or AVIF, smaller"
+#~ msgstr "Ausgewählte Bilder konvertieren: JPEG, PNG, WebP oder AVIF, kleiner"
+
+#~ msgid ""
+#~ "Convert or shrink the selected videos (MP4, HEVC, AV1, to fit a size)"
+#~ msgstr ""
+#~ "Ausgewählte Videos konvertieren oder verkleinern (MP4, HEVC, AV1, auf "
+#~ "eine bestimmte Größe)"
+
+#~ msgid "Take the sound out of the selected videos or recordings"
+#~ msgstr "Ton aus den ausgewählten Videos oder Aufnahmen entfernen"
+
+#~ msgid "Make a GIF of the selected video"
+#~ msgstr "Ein GIF aus dem ausgewählten Video erstellen"
+
+#~ msgid "Remove personal info: where, who and with what, before sharing"
+#~ msgstr ""
+#~ "Persönliche Informationen entfernen: wo, wer und womit, vor dem Teilen"
+
+#~ msgid "Change when the selected photos or videos were taken"
+#~ msgstr "Aufnahmezeitpunkt der ausgewählten Fotos oder Videos ändern"
+
+#~ msgid "Query the selected data files together with SQL (DuckDB)"
+#~ msgstr "Ausgewählte Datendateien gemeinsam mit SQL abfragen (DuckDB)"
+
+#~ msgid "Convert the selected data files: CSV, Parquet or JSON lines"
+#~ msgstr "Ausgewählte Datendateien konvertieren: CSV, Parquet oder JSON Lines"
+
+#~ msgid "Merge the selected PDFs into one"
+#~ msgstr "Ausgewählte PDFs zu einer zusammenführen"
+
+#~ msgid "PDF tools: split, pages, smaller, pictures, passwords, stamp"
+#~ msgstr ""
+#~ "PDF-Tools: aufteilen, Seiten, verkleinern, Bilder, Kennwörter, Stempel"
+
+#~ msgid "Make subtitles for the selected videos (heard on this PC)"
+#~ msgstr ""
+#~ "Untertitel für die ausgewählten Videos erstellen (auf diesem PC erkannt)"
+
+#~ msgid "Query"
+#~ msgstr "Abfrage"
+
+#~ msgid "SQL over it, reading only"
+#~ msgstr "SQL darüber, nur lesend"
+
+#~ msgid "Profile"
+#~ msgstr "Profil"
+
+#~ msgid "Each column described from all its rows (DuckDB)"
+#~ msgstr "Jede Spalte aus allen ihren Zeilen beschrieben (DuckDB)"
+
+#~ msgid "Filter schema…"
+#~ msgstr "Schema filtern…"
+
+#~ msgid "on {table}"
+#~ msgstr "auf {table}"
+
+#~ msgid "page #{page}"
+#~ msgstr "Seite #{page}"
+
+#~ msgid "Rows"
+#~ msgstr "Zeilen"
+
+#~ msgid "Its rows, in the Query view"
+#~ msgstr "Seine Zeilen in der Abfrageansicht"
+
+#~ msgid "Copy DDL statement"
+#~ msgstr "DDL-Anweisung kopieren"
+
+#~ msgid "Copy DDL statement of {name}"
+#~ msgstr "DDL-Anweisung von {name} kopieren"
+
+#~ msgid "Internal auto-index (no SQL statement)"
+#~ msgstr "Interner Autoindex (keine SQL-Anweisung)"
+
+#~ msgid "SQLite {version}"
+#~ msgstr "SQLite {version}"
+
+#~ msgid "{mode} mode"
+#~ msgstr "Modus: {mode}"
+
+#~ msgid "Page size"
+#~ msgstr "Seitengröße"
+
+#~ msgid "Pages"
+#~ msgstr "Seiten"
+
+#~ msgid "Freelist"
+#~ msgstr "Freelist"
+
+#~ msgid "User version"
+#~ msgstr "Benutzerversion"
+
+#~ msgid "Database {name}"
+#~ msgstr "Datenbank {name}"
+
+#~ msgid "Reading the database…"
+#~ msgstr "Datenbank wird gelesen…"
+
+#~ msgid "Schema"
+#~ msgstr "Schema"
+
+#~ msgid "Back to the tables and indexes"
+#~ msgstr "Zurück zu den Tabellen und Indizes"
+
+#~ msgid "Tables ({n})"
+#~ msgstr "Tabellen ({n})"
+
+#~ msgid "Indexes ({n})"
+#~ msgstr "Indizes ({n})"
+
+#~ msgid "Views & Triggers ({n})"
+#~ msgstr "Ansichten & Trigger ({n})"
+
+#~ msgid "No matching schema objects found."
+#~ msgstr "Keine passenden Schemaobjekte gefunden."
+
+#~ msgid "Schema objects"
+#~ msgstr "Schemaobjekte"
+
+#~ msgid "As they are"
+#~ msgstr "Unverändert"
+
+#~ msgid "Clean EXIF"
+#~ msgstr "EXIF bereinigen"
+
+#~ msgid "WebP"
+#~ msgstr "WebP"
+
+#~ msgid "PNG"
+#~ msgstr "PNG"
+
+#~ msgid "Under {mb} MB"
+#~ msgstr "Unter {mb} MB"
+
+#~ msgid "Extract MP3"
+#~ msgstr "MP3 extrahieren"
+
+#~ msgid "Drop the files themselves"
+#~ msgstr "Die Dateien selbst ablegen"
+
+#~ msgid "A copy without camera, place or editing details"
+#~ msgstr "Eine Kopie ohne Kamera-, Orts- und Bearbeitungsdetails"
+
+#~ msgid "A copy as a WebP picture"
+#~ msgstr "Eine Kopie als WebP-Bild"
+
+#~ msgid "A copy as a PNG picture"
+#~ msgstr "Eine Kopie als PNG-Bild"
+
+#~ msgid "A smaller copy of the video"
+#~ msgstr "Eine kleinere Kopie des Videos"
+
+#~ msgid "The sound as an MP3"
+#~ msgstr "Der Ton als MP3"
+
+#~ msgid "Drop as"
+#~ msgstr "Ablegen als"
+
+#~ msgid "Tab changes it"
+#~ msgstr "Tab wechselt"
+
+#~ msgid "nothing"
+#~ msgstr "nichts"
+
+#~ msgid "file"
+#~ msgstr "Datei"
+
+#~ msgid "A name that's taken gets “(2)”, and Ctrl+Z takes it all back."
+#~ msgstr ""
+#~ "Ein bereits vergebener Name bekommt „(2)“, und Ctrl+Z macht alles "
+#~ "rückgängig."
+
+#~ msgid "Next to each {noun}, its name and"
+#~ msgstr "Neben jedem Original ({noun}): sein Name und"
+
+#~ msgid "Into a folder next to them:"
+#~ msgstr "In einen Ordner daneben:"
+
+#~ msgid "In their place, the {noun}s moved to the Recycle Bin"
+#~ msgstr ""
+#~ "Stattdessen werden die Originale ({noun}) in den Papierkorb verschoben"
+
+#~ msgid "Added to the name"
+#~ msgstr "Zum Namen hinzugefügt"
+
+#~ msgid "Less {what}"
+#~ msgstr "Weniger {what}"
+
+#~ msgid "More {what}"
+#~ msgstr "Mehr {what}"
+
+#~ msgid "{what} slider"
+#~ msgstr "Regler für {what}"
+
+#~ msgid " done"
+#~ msgstr " fertig"
+
+#~ msgid "Made {what}"
+#~ msgstr "{what} erstellt"
+
+#~ msgid "Nothing was made"
+#~ msgstr "Es wurde nichts erstellt"
+
+#~ msgid "{what} not done:"
+#~ msgstr "{what} nicht erledigt:"
+
+#~ msgid "Photos, opened by everything (MozJPEG)"
+#~ msgstr "Fotos, von allem geöffnet (MozJPEG)"
+
+#~ msgid "Lossless: screenshots and drawings (OxiPNG)"
+#~ msgstr "Verlustfrei: Screenshots und Zeichnungen (OxiPNG)"
+
+#~ msgid "Smaller than JPEG, for the web"
+#~ msgstr "Kleiner als JPEG, für das Web"
+
+#~ msgid "The smallest, for newer apps and browsers"
+#~ msgstr "Am kleinsten, für neuere Apps und Browser"
+
+#~ msgid "Keep their size"
+#~ msgstr "Größe beibehalten"
+
+#~ msgid "Longest side {n} px"
+#~ msgstr "Längste Seite {n} px"
+
+#~ msgid "Convert “{name}”"
+#~ msgstr "„{name}“ konvertieren"
+
+#~ msgid "Convert {n} pictures"
+#~ msgstr "{n} Bilder konvertieren"
+
+#~ msgid "Quality"
+#~ msgstr "Qualität"
+
+#~ msgid "picture"
+#~ msgstr "Bild"
+
+#~ msgid ""
+#~ "A name that's taken gets “(2)”. Each keeps its picture's date modified, "
+#~ "and Ctrl+Z takes it all back."
+#~ msgstr ""
+#~ "Ein bereits vergebener Name erhält „(2)“. Jede Datei behält das "
+#~ "Änderungsdatum ihres Bildes, und mit Ctrl+Z machen Sie alles rückgängig."
+
+#~ msgid "conversion of {what}"
+#~ msgstr "Konvertierung von {what}"
+
+#~ msgid "Converted {what}"
+#~ msgstr "{what} konvertiert"
+
+#~ msgid "Nothing was converted"
+#~ msgstr "Nichts wurde konvertiert"
+
+#~ msgid "{what} not converted:"
+#~ msgstr "{what} nicht konvertiert:"
+
+#~ msgid ""
+#~ "rimage converts pictures with the best encoders there are: MozJPEG, "
+#~ "OxiPNG, WebP and AVIF."
+#~ msgstr ""
+#~ "rimage konvertiert Bilder mit den besten verfügbaren Encodern: MozJPEG, "
+#~ "OxiPNG, WebP und AVIF."
+
+#~ msgid "Into"
+#~ msgstr "In"
+
+#~ msgid "Take out the camera, the place and when it was taken"
+#~ msgstr "Kamera, Ort und Aufnahmezeitpunkt entfernen"
+
+#~ msgid "Converting"
+#~ msgstr "Wird konvertiert"
+
+#~ msgid "Couldn't convert"
+#~ msgstr "Konvertierung fehlgeschlagen"
+
+#~ msgid "Convert"
+#~ msgstr "Konvertieren"
+
+#~ msgid ""
+#~ "Convert reads JPEG, PNG, WebP, AVIF, TIFF, BMP, PSD, SVG and JPEG XL "
+#~ "files."
+#~ msgstr ""
+#~ "Konvertieren liest JPEG-, PNG-, WebP-, AVIF-, TIFF-, BMP-, PSD-, SVG- und "
+#~ "JPEG-XL-Dateien."
+
+#~ msgid "No pictures to convert"
+#~ msgstr "Keine Bilder zu konvertieren"
+
+#~ msgid ""
+#~ "DuckDB reads data files of any size where they are, in seconds, and "
+#~ "describes every column. Nothing is uploaded."
+#~ msgstr ""
+#~ "DuckDB liest Datendateien beliebiger Größe direkt am Speicherort, in "
+#~ "Sekunden, und beschreibt jede Spalte. Es wird nichts hochgeladen."
+
+#~ msgid "DuckDB runs the query, reading only"
+#~ msgstr "DuckDB führt die Abfrage aus, nur lesend"
+
+#~ msgid "SQL"
+#~ msgstr "SQL"
+
+#~ msgid "Run it (Ctrl+Enter)"
+#~ msgstr "Ausführen (Ctrl+Enter)"
+
+#~ msgid "Tables"
+#~ msgstr "Tabellen"
+
+#~ msgid "Its first rows: {sql}"
+#~ msgstr "Die ersten Zeilen: {sql}"
+
+#~ msgid "loaded in {ms} ms"
+#~ msgstr "in {ms} ms geladen"
+
+#~ msgid "Answer"
+#~ msgstr "Ergebnis"
+
+#~ msgid "The first 1,000 rows of the answer: LIMIT and OFFSET show others."
+#~ msgstr ""
+#~ "Die ersten 1.000 Zeilen des Ergebnisses: Mit LIMIT und OFFSET sehen Sie "
+#~ "weitere."
+
+#~ msgid "Loading it for SQL…"
+#~ msgstr "Wird für SQL geladen…"
+
+#~ msgid ""
+#~ "DuckDB answers SQL over data files of any size, databases and workbooks. "
+#~ "Install it and Query works on this one."
+#~ msgstr ""
+#~ "DuckDB beantwortet SQL-Abfragen über Datendateien beliebiger Größe, "
+#~ "Datenbanken und Arbeitsmappen. Installieren Sie es, dann funktioniert "
+#~ "„Abfragen“ auch für diese Datei."
+
+#~ msgid "{n} files, queried together"
+#~ msgstr "{n} Dateien, gemeinsam abgefragt"
+
+#~ msgid "Query together"
+#~ msgstr "Gemeinsam abfragen"
+
+#~ msgid "Choose two or more CSV, JSON or Parquet files"
+#~ msgstr "Wählen Sie zwei oder mehr CSV-, JSON- oder Parquet-Dateien aus"
+
+#~ msgid "Columns, Zstandard: far smaller and faster"
+#~ msgstr "Spaltenbasiert, Zstandard: viel kleiner und schneller"
+
+#~ msgid "Opens in Excel and everything"
+#~ msgstr "Öffnet sich in Excel und allem anderen"
+
+#~ msgid "An object a line, for code"
+#~ msgstr "Ein Objekt pro Zeile, für Code"
+
+#~ msgid "{n} data files"
+#~ msgstr "{n} Datendateien"
+
+#~ msgid "{n} data file"
+#~ msgstr "{n} Datendatei"
+
+#~ msgid "Convert data: {what}"
+#~ msgstr "Daten konvertieren: {what}"
+
+#~ msgid "No CSV, JSON or Parquet files chosen"
+#~ msgstr "Keine CSV-, JSON- oder Parquet-Dateien ausgewählt"
+
+#~ msgid "Rows without a value"
+#~ msgstr "Zeilen ohne Wert"
+
+#~ msgid "About how many different values"
+#~ msgstr "Ungefähre Anzahl verschiedener Werte"
+
+#~ msgid "Lower quartile, median, upper quartile"
+#~ msgstr "Unteres Quartil, Median, oberes Quartil"
+
+#~ msgid "Standard deviation {std}"
+#~ msgstr "Standardabweichung {std}"
+
+#~ msgid "Column"
+#~ msgstr "Spalte"
+
+#~ msgid "Missing"
+#~ msgstr "Fehlend"
+
+#~ msgid "Distinct"
+#~ msgstr "Verschieden"
+
+#~ msgid "Smallest"
+#~ msgstr "Kleinster"
+
+#~ msgid "Largest"
+#~ msgstr "Größter"
+
+#~ msgid "Mean"
+#~ msgstr "Mittelwert"
+
+#~ msgid "Quartiles"
+#~ msgstr "Quartile"
+
+#~ msgid "Nothing to profile."
+#~ msgstr "Nichts zu analysieren."
+
+#~ msgid "Reading every row…"
+#~ msgstr "Jede Zeile wird gelesen…"
+
+#~ msgid "{rows} · {columns} · read by DuckDB in {time}"
+#~ msgstr "{rows} · {columns} · von DuckDB in {time} gelesen"
+
+#~ msgid "{n} row"
+#~ msgstr "{n} Zeile"
+
+#~ msgid "{n} rows"
+#~ msgstr "{n} Zeilen"
+
+#~ msgid "{n} column"
+#~ msgstr "{n} Spalte"
+
+#~ msgid "{n} columns"
+#~ msgstr "{n} Spalten"
+
+#~ msgid "Word"
+#~ msgstr "Word"
+
+#~ msgid "Typeset by Typst"
+#~ msgstr "Gesetzt mit Typst"
+
+#~ msgid "Markdown"
+#~ msgstr "Markdown"
+
+#~ msgid "Web page"
+#~ msgstr "Webseite"
+
+#~ msgid ".html, pictures inside"
+#~ msgstr ".html, Bilder eingebettet"
+
+#~ msgid "OpenDocument"
+#~ msgstr "OpenDocument"
+
+#~ msgid "PowerPoint"
+#~ msgstr "PowerPoint"
+
+#~ msgid "Each heading a slide"
+#~ msgstr "Jede Überschrift eine Folie"
+
+#~ msgid "LaTeX"
+#~ msgstr "LaTeX"
+
+#~ msgid "Rich text"
+#~ msgstr "Rich Text"
+
+#~ msgid "Plain text"
+#~ msgstr "Nur Text"
+
+#~ msgid "reStructuredText"
+#~ msgstr "reStructuredText"
+
+#~ msgid "Org"
+#~ msgstr "Org"
+
+#~ msgid "Typst"
+#~ msgstr "Typst"
+
+#~ msgid "{n} documents"
+#~ msgstr "{n} Dokumente"
+
+#~ msgid "document"
+#~ msgstr "Dokument"
+
+#~ msgid "{n} document"
+#~ msgstr "{n} Dokument"
+
+#~ msgid ""
+#~ "pandoc converts documents on this PC, reading only the document it's "
+#~ "given."
+#~ msgstr ""
+#~ "pandoc konvertiert Dokumente auf diesem PC und liest nur das Dokument, "
+#~ "das es erhält."
+
+#~ msgid "Typst typesets the PDF, without LaTeX or Word."
+#~ msgstr "Typst setzt die PDF-Datei, ohne LaTeX oder Word."
+
+#~ msgid ""
+#~ "Text, headings, lists, tables, pictures, footnotes and links come across"
+#~ msgstr ""
+#~ "Text, Überschriften, Listen, Tabellen, Bilder, Fußnoten und Links werden "
+#~ "übernommen"
+
+#~ msgid ""
+#~ "; Word's exact page layout doesn't (an exact copy of a Word file is "
+#~ "Word's Save as PDF)"
+#~ msgstr ""
+#~ "; das genaue Seitenlayout von Word nicht (eine exakte Kopie einer "
+#~ "Word-Datei erhalten Sie mit Words „Speichern unter“ als PDF)"
+
+#~ msgid "Each heading becomes a slide."
+#~ msgstr "Jede Überschrift wird zu einer Folie."
+
+#~ msgid "Pictures go into a folder beside each."
+#~ msgstr "Bilder kommen in einen Ordner neben jeder Datei."
+
+#~ msgid ""
+#~ "A document written right to left (Arabic, Hebrew) stays right to left."
+#~ msgstr ""
+#~ "Ein von rechts nach links geschriebenes Dokument (Arabisch, Hebräisch) "
+#~ "bleibt von rechts nach links."
+
+#~ msgid "What comes across"
+#~ msgstr "Was übernommen wird"
+
+#~ msgid "Convert {what}"
+#~ msgstr "{what} konvertieren"
+
+#~ msgid ""
+#~ "Convert document takes Word, OpenDocument, Markdown, HTML, EPUB, LaTeX, "
+#~ "RTF and other documents"
+#~ msgstr ""
+#~ "Dokument konvertieren verarbeitet Word-, OpenDocument-, Markdown-, HTML-, "
+#~ "EPUB-, LaTeX-, RTF- und andere Dokumente"
+
+#~ msgid "Convert document"
+#~ msgstr "Dokument konvertieren"
+
+#~ msgid "Convert & shrink"
+#~ msgstr "Konvertieren & verkleinern"
+
+#~ msgid "Sound only"
+#~ msgstr "Nur Ton"
+
+#~ msgid "GIF"
+#~ msgstr "GIF"
+
+#~ msgid "Subtitles"
+#~ msgstr "Untertitel"
+
+#~ msgid "Even volume"
+#~ msgstr "Gleichmäßige Lautstärke"
+
+#~ msgid "Take the sound out"
+#~ msgstr "Ton entfernen"
+
+#~ msgid "Make it"
+#~ msgstr "Erstellen"
+
+#~ msgid "Make subtitles"
+#~ msgstr "Untertitel erstellen"
+
+#~ msgid "Even it out"
+#~ msgstr "Angleichen"
+
+#~ msgid "conversion"
+#~ msgstr "Konvertierung"
+
+#~ msgid "sound taken out"
+#~ msgstr "Entfernen des Tons"
+
+#~ msgid "subtitles"
+#~ msgstr "Untertitel"
+
+#~ msgid "volume evened out"
+#~ msgstr "Lautstärkeangleichung"
+
+#~ msgid "the end"
+#~ msgstr "Ende"
+
+#~ msgid "video"
+#~ msgstr "Video"
+
+#~ msgid "{verb} of {what}"
+#~ msgstr "{verb} von {what}"
+
+#~ msgid "Couldn't download the speech model"
+#~ msgstr "Das Sprachmodell konnte nicht heruntergeladen werden"
+
+#~ msgid "What to make"
+#~ msgstr "Was erstellt wird"
+
+#~ msgid " at {fps} fps"
+#~ msgstr " mit {fps} fps"
+
+#~ msgid "{codec} sound"
+#~ msgstr "{codec}-Ton"
+
+#~ msgid "MP4 (H.264)"
+#~ msgstr "MP4 (H.264)"
+
+#~ msgid "Plays everywhere"
+#~ msgstr "Läuft überall"
+
+#~ msgid "MP4 (HEVC)"
+#~ msgstr "MP4 (HEVC)"
+
+#~ msgid "About half the size"
+#~ msgstr "Etwa halb so groß"
+
+#~ msgid "MP4 (AV1)"
+#~ msgstr "MP4 (AV1)"
+
+#~ msgid "No AV1 encoder here"
+#~ msgstr "Hier ist kein AV1-Encoder vorhanden"
+
+#~ msgid "Smallest, newer devices"
+#~ msgstr "Am kleinsten, neuere Geräte"
+
+#~ msgid "Encoded with {name}."
+#~ msgstr "Kodiert mit {name}."
+
+#~ msgid "Good"
+#~ msgstr "Gut"
+
+#~ msgid "Small, fine to share"
+#~ msgstr "Klein, gut zum Teilen"
+
+#~ msgid "High"
+#~ msgstr "Hoch"
+
+#~ msgid "Close to the original"
+#~ msgstr "Nah am Original"
+
+#~ msgid "Fit under a size"
+#~ msgstr "Unter eine Größe bringen"
+
+#~ msgid "For mail and chats"
+#~ msgstr "Für Mail und Chats"
+
+#~ msgid "{mb} MB"
+#~ msgstr "{mb} MB"
+
+#~ msgid "Megabytes"
+#~ msgstr "Megabyte"
+
+#~ msgid "MB each"
+#~ msgstr "MB pro Datei"
+
+#~ msgid "Height"
+#~ msgstr "Höhe"
+
+#~ msgid "Keep it"
+#~ msgstr "Beibehalten"
+
+#~ msgid "2160p (4K) at most"
+#~ msgstr "Höchstens 2160p (4K)"
+
+#~ msgid "1080p at most"
+#~ msgstr "Höchstens 1080p"
+
+#~ msgid "720p at most"
+#~ msgstr "Höchstens 720p"
+
+#~ msgid "480p at most"
+#~ msgstr "Höchstens 480p"
+
+#~ msgid "The sound, as"
+#~ msgstr "Ton als"
+
+#~ msgid "As it is"
+#~ msgstr "Unverändert"
+
+#~ msgid "No quality lost, at once"
+#~ msgstr "Ohne Qualitätsverlust, sofort"
+
+#~ msgid "MP3"
+#~ msgstr "MP3"
+
+#~ msgid "M4A (AAC)"
+#~ msgstr "M4A (AAC)"
+
+#~ msgid "Phones and iTunes"
+#~ msgstr "Smartphones und iTunes"
+
+#~ msgid "Opus"
+#~ msgstr "Opus"
+
+#~ msgid "Smallest for speech"
+#~ msgstr "Am kleinsten für Sprache"
+
+#~ msgid "FLAC"
+#~ msgstr "FLAC"
+
+#~ msgid "Lossless"
+#~ msgstr "Verlustfrei"
+
+#~ msgid "WAV"
+#~ msgstr "WAV"
+
+#~ msgid "Uncompressed, for editing"
+#~ msgstr "Unkomprimiert, zum Bearbeiten"
+
+#~ msgid "Works in every chat and page"
+#~ msgstr "Funktioniert in jedem Chat und auf jeder Seite"
+
+#~ msgid "Animated WebP"
+#~ msgstr "Animiertes WebP"
+
+#~ msgid "This FFmpeg can't make WebP"
+#~ msgstr "Dieses FFmpeg kann kein WebP erstellen"
+
+#~ msgid "Far smaller, modern browsers"
+#~ msgstr "Viel kleiner, moderne Browser"
+
+#~ msgid "Width"
+#~ msgstr "Breite"
+
+#~ msgid "{w} pixels"
+#~ msgstr "{w} Pixel"
+
+#~ msgid "Frames"
+#~ msgstr "Einzelbilder"
+
+#~ msgid "Frames a second"
+#~ msgstr "Bilder pro Sekunde"
+
+#~ msgid "{f} a second"
+#~ msgstr "{f} pro Sekunde"
+
+#~ msgid "Part"
+#~ msgstr "Ausschnitt"
+
+#~ msgid "From"
+#~ msgstr "Von"
+
+#~ msgid "to"
+#~ msgstr "bis"
+
+#~ msgid "To"
+#~ msgstr "Nach"
+
+#~ msgid "Not a part of it"
+#~ msgstr "Kein Teil davon"
+
+#~ msgid "Keep it short: a GIF of a few seconds is already a few megabytes."
+#~ msgstr ""
+#~ "Halten Sie es kurz: Ein GIF von wenigen Sekunden hat schon einige "
+#~ "Megabyte."
+
+#~ msgid "Loud as"
+#~ msgstr "Lautstärke wie"
+
+#~ msgid "Speech and podcasts"
+#~ msgstr "Sprache und Podcasts"
+
+#~ msgid "−16 LUFS, as podcast apps play"
+#~ msgstr "−16 LUFS, wie Podcast-Apps abspielen"
+
+#~ msgid "−14 LUFS, as streaming services play"
+#~ msgstr "−14 LUFS, wie Streamingdienste abspielen"
+
+#~ msgid ""
+#~ "Measured first, then turned up or down in one even step (EBU R128), so "
+#~ "recordings from different places sound as loud as each other without "
+#~ "clipping. A video's picture is kept as it is."
+#~ msgstr ""
+#~ "Zuerst gemessen, dann in einem gleichmäßigen Schritt lauter oder leiser "
+#~ "gestellt (EBU R128), sodass Aufnahmen aus verschiedenen Quellen gleich "
+#~ "laut klingen, ohne zu übersteuern. Das Bild eines Videos bleibt "
+#~ "unverändert."
+
+#~ msgid "Language"
+#~ msgstr "Sprache"
+
+#~ msgid "As spoken"
+#~ msgstr "Wie gesprochen"
+
+#~ msgid "In the language heard"
+#~ msgstr "In der gehörten Sprache"
+
+#~ msgid "In English"
+#~ msgstr "Auf Englisch"
+
+#~ msgid "Translated as it's heard"
+#~ msgstr "Übersetzt, wie gehört"
+
+#~ msgid ""
+#~ "Heard on this PC by whisper.cpp (speech search's model); nothing is sent "
+#~ "anywhere. Players find an .srt named like its video by themselves."
+#~ msgstr ""
+#~ "Auf diesem PC von whisper.cpp erkannt (dem Modell der Sprachsuche); "
+#~ "nichts wird irgendwohin gesendet. Player finden eine .srt-Datei, die wie "
+#~ "ihr Video heißt, von selbst."
+
+#~ msgid "Subtitles need whisper.cpp and its speech model (60 MB)."
+#~ msgstr "Untertitel benötigen whisper.cpp und sein Sprachmodell (60 MB)."
+
+#~ msgid "{what} without a video will be left out."
+#~ msgstr "{what} ohne Video wird ausgelassen."
+
+#~ msgid "Listening to"
+#~ msgstr "Wird angehört"
+
+#~ msgid "Working on"
+#~ msgstr "Wird bearbeitet"
+
+#~ msgid "Couldn't make it"
+#~ msgstr "Konnte nicht erstellt werden"
+
+#~ msgid ""
+#~ "FFmpeg converts, shrinks and cuts videos and sound, with your graphics "
+#~ "card when it can."
+#~ msgstr ""
+#~ "FFmpeg konvertiert, verkleinert und schneidet Videos und Ton, wenn "
+#~ "möglich mit Ihrer Grafikkarte."
+
+#~ msgid "Media: {title}"
+#~ msgstr "Medien: {title}"
+
+#~ msgid "No videos chosen"
+#~ msgstr "Keine Videos ausgewählt"
+
+#~ msgid "No videos or recordings chosen"
+#~ msgstr "Keine Videos oder Aufnahmen ausgewählt"
+
+#~ msgid "Start of the part"
+#~ msgstr "Anfang des Ausschnitts"
+
+#~ msgid "End of the part"
+#~ msgstr "Ende des Ausschnitts"
+
+#~ msgid "trim of “{name}”"
+#~ msgstr "Kürzen von „{name}“"
+
+#~ msgid "Saved the part, {long} long"
+#~ msgstr "Der Ausschnitt, {long} lang, wurde gespeichert"
+
+#~ msgid "Couldn't trim it"
+#~ msgstr "Kürzen fehlgeschlagen"
+
+#~ msgid "Trim"
+#~ msgstr "Kürzen"
+
+#~ msgid "Cut it to a part, saved as a new file beside it"
+#~ msgstr "Auf einen Ausschnitt kürzen, als neue Datei daneben gespeichert"
+
+#~ msgid "FFmpeg cuts videos and recordings without re-encoding them."
+#~ msgstr "FFmpeg schneidet Videos und Aufnahmen, ohne sie neu zu kodieren."
+
+#~ msgid "{start} – {end} · keeps {kept}"
+#~ msgstr "{start} – {end} · behält {kept}"
+
+#~ msgid "Exact"
+#~ msgstr "Exakt"
+
+#~ msgid ""
+#~ "Re-encodes the part, so it starts on the very frame (slower); otherwise "
+#~ "it's copied as stored and starts at the keyframe at or before the start"
+#~ msgstr ""
+#~ "Kodiert den Ausschnitt neu, damit er genau auf dem Bild beginnt "
+#~ "(langsamer); sonst wird er wie gespeichert kopiert und beginnt am "
+#~ "Keyframe bei oder vor dem Start"
+
+#~ msgid "Play the part"
+#~ msgstr "Ausschnitt abspielen"
+
+#~ msgid "{n}% · Stop"
+#~ msgstr "{n} % · Stopp"
+
+#~ msgid "Save trim"
+#~ msgstr "Gekürztes speichern"
+
+#~ msgid "Close trim"
+#~ msgstr "Kürzen schließen"
+
+#~ msgid "Where it was"
+#~ msgstr "Wo es war"
+
+#~ msgid "Who made it"
+#~ msgstr "Wer es erstellt hat"
+
+#~ msgid "The camera, phone or app"
+#~ msgstr "Die Kamera, das Smartphone oder die App"
+
+#~ msgid "Its editing history"
+#~ msgstr "Bearbeitungsverlauf"
+
+#~ msgid "Everything else"
+#~ msgstr "Alles andere"
+
+#~ msgid ""
+#~ "A copy to share keeps the original as it is; in their place, Ctrl+Z puts "
+#~ "the originals back."
+#~ msgstr ""
+#~ "Eine Kopie zum Teilen lässt das Original unverändert; anstelle davon "
+#~ "bringt Ctrl+Z die Originale zurück."
+
+#~ msgid "cleaning of {what}"
+#~ msgstr "Bereinigung von {what}"
+
+#~ msgid "date change of {what}"
+#~ msgstr "Datumsänderung von {what}"
+
+#~ msgid "It carries no details to take out"
+#~ msgstr "Es enthält keine Angaben, die entfernt werden könnten"
+
+#~ msgid "{what} in it, {n} about where, who or with what"
+#~ msgstr "{what} enthalten, {n} davon zu Ort, Person oder Gerät"
+
+#~ msgid "{n} detail"
+#~ msgstr "{n} Angabe"
+
+#~ msgid "{n} details"
+#~ msgstr "{n} Angaben"
+
+#~ msgid "{kind} ({n})"
+#~ msgstr "{kind} ({n})"
+
+#~ msgid ""
+#~ "Takes out where a photo was taken, the camera and its serial number, "
+#~ "names, the apps used and editing history. Pictures keep their orientation "
+#~ "and colors; nothing in what they show changes."
+#~ msgstr ""
+#~ "Entfernt, wo ein Foto aufgenommen wurde, die Kamera mit Seriennummer, "
+#~ "Namen, die verwendeten Apps und den Bearbeitungsverlauf. Bilder behalten "
+#~ "Ausrichtung und Farben; nichts an dem, was sie zeigen, ändert sich."
+
+#~ msgid "How"
+#~ msgstr "Wie"
+
+#~ msgid "Move it"
+#~ msgstr "Verschieben"
+
+#~ msgid "A camera clock that was off: every one moved the same"
+#~ msgstr "Eine falsch gehende Kamerauhr: Alle werden gleich verschoben"
+
+#~ msgid "Set it"
+#~ msgstr "Festlegen"
+
+#~ msgid "The same date and time for each"
+#~ msgstr "Für jede Datei dasselbe Datum und dieselbe Uhrzeit"
+
+#~ msgid "Taken"
+#~ msgstr "Aufgenommen"
+
+#~ msgid "Not a date and time"
+#~ msgstr "Kein Datum mit Uhrzeit"
+
+#~ msgid "By"
+#~ msgstr "Um"
+
+#~ msgid "Hours"
+#~ msgstr "Stunden"
+
+#~ msgid "hours"
+#~ msgstr "Stunden"
+
+#~ msgid "Minutes"
+#~ msgstr "Minuten"
+
+#~ msgid "minutes (less than 0 for earlier)"
+#~ msgstr "Minuten (unter 0 für früher)"
+
+#~ msgid "Remove personal info: {what}"
+#~ msgstr "Persönliche Angaben entfernen: {what}"
+
+#~ msgid "When it was taken: {what}"
+#~ msgstr "Aufnahmezeitpunkt: {what}"
+
+#~ msgid "Cleaning"
+#~ msgstr "Bereinigung"
+
+#~ msgid "Couldn't change it"
+#~ msgstr "Änderung fehlgeschlagen"
+
+#~ msgid ""
+#~ "ExifTool reads and takes out what photos, videos and PDFs say about "
+#~ "where, who and with what. Nothing is sent anywhere."
+#~ msgstr ""
+#~ "ExifTool liest aus, was Fotos, Videos und PDFs über Ort, Person und Gerät "
+#~ "verraten, und entfernt es. Nichts wird irgendwohin gesendet."
+
+#~ msgid "Remove personal info"
+#~ msgstr "Persönliche Angaben entfernen"
+
+#~ msgid "Change the date"
+#~ msgstr "Datum ändern"
+
+#~ msgid "Photos, videos, PDFs and Office files."
+#~ msgstr "Fotos, Videos, PDFs und Office-Dateien."
+
+#~ msgid "Nothing chosen that Glint can clean"
+#~ msgstr "Nichts ausgewählt, was Glint bereinigen kann"
+
+#~ msgid "No photos or videos chosen"
+#~ msgstr "Keine Fotos oder Videos ausgewählt"
+
+#~ msgid "Merge"
+#~ msgstr "Zusammenführen"
+
+#~ msgid "The PDFs as one, in the order below"
+#~ msgstr "Die PDFs als eine Datei, in der Reihenfolge unten"
+
+#~ msgid "Split"
+#~ msgstr "Aufteilen"
+
+#~ msgid "Into parts of so many pages"
+#~ msgstr "In Teile mit dieser Seitenzahl"
+
+#~ msgid "Keep pages"
+#~ msgstr "Seiten behalten"
+
+#~ msgid "A new PDF of only the pages listed"
+#~ msgstr "Eine neue PDF nur mit den aufgeführten Seiten"
+
+#~ msgid "Take out pages"
+#~ msgstr "Seiten entfernen"
+
+#~ msgid "A new PDF without the pages listed"
+#~ msgstr "Eine neue PDF ohne die aufgeführten Seiten"
+
+#~ msgid "Turn pages"
+#~ msgstr "Seiten drehen"
+
+#~ msgid "Pages turned a quarter or half"
+#~ msgstr "Seiten um eine Viertel- oder halbe Drehung gedreht"
+
+#~ msgid "What's repeated or unused taken out"
+#~ msgstr "Wiederholtes und Ungenutztes entfernt"
+
+#~ msgid "Every picture in it, as files"
+#~ msgstr "Jedes Bild darin, als Dateien"
+
+#~ msgid "Add a password"
+#~ msgstr "Kennwort hinzufügen"
+
+#~ msgid "Needed to open it (AES-256)"
+#~ msgstr "Zum Öffnen erforderlich (AES-256)"
+
+#~ msgid "Take the password off"
+#~ msgstr "Kennwort entfernen"
+
+#~ msgid "With the password it has"
+#~ msgstr "Mit dem vorhandenen Kennwort"
+
+#~ msgid "Stamp"
+#~ msgstr "Stempel"
+
+#~ msgid "Text across every page: DRAFT, COPY…"
+#~ msgstr "Text über jede Seite: ENTWURF, KOPIE…"
+
+#~ msgid "{name} parts"
+#~ msgstr "{name} Teile"
+
+#~ msgid "{name} pictures"
+#~ msgstr "{name} Bilder"
+
+#~ msgid "Parts"
+#~ msgstr "Teile"
+
+#~ msgid "{n} PDFs"
+#~ msgstr "{n} PDFs"
+
+#~ msgid "Pages in each part"
+#~ msgstr "Seiten pro Teil"
+
+#~ msgid "Strength"
+#~ msgstr "Stärke"
+
+#~ msgid "All of them"
+#~ msgstr "Alle"
+
+#~ msgid "Earlier"
+#~ msgstr "Früher"
+
+#~ msgid "What to do"
+#~ msgstr "Was zu tun ist"
+
+#~ msgid "The PDFs, in the order they merge"
+#~ msgstr "Die PDFs in der Reihenfolge des Zusammenführens"
+
+#~ msgid "Named"
+#~ msgstr "Benannt"
+
+#~ msgid "Each part"
+#~ msgstr "Jeder Teil"
+
+#~ msgid "page: a PDF a page"
+#~ msgstr "Seite: eine PDF pro Seite"
+
+#~ msgid "pages"
+#~ msgstr "Seiten"
+
+#~ msgid ""
+#~ "Numbers and ranges with commas: 1-3, 5, 8- (to the end); even, odd, l "
+#~ "(the last page)."
+#~ msgstr ""
+#~ "Zahlen und Bereiche, durch Kommas getrennt: 1-3, 5, 8- (bis zum Ende); "
+#~ "even, odd, l (die letzte Seite)."
+
+#~ msgid "Turn"
+#~ msgstr "Drehen"
+
+#~ msgid "A quarter clockwise"
+#~ msgstr "Eine Vierteldrehung im Uhrzeigersinn"
+
+#~ msgid "Upside down"
+#~ msgstr "Auf den Kopf gestellt"
+
+#~ msgid "A quarter anticlockwise"
+#~ msgstr "Eine Vierteldrehung gegen den Uhrzeigersinn"
+
+#~ msgid "Again"
+#~ msgstr "Nochmal"
+
+#~ msgid ""
+#~ "Nobody can open it without this password, Glint included: keep it "
+#~ "somewhere safe."
+#~ msgstr ""
+#~ "Ohne dieses Kennwort kann es niemand öffnen, auch Glint nicht: Bewahren "
+#~ "Sie es sicher auf."
+
+#~ msgid "Stamp text"
+#~ msgstr "Stempeltext"
+
+#~ msgid "Across, corner to corner"
+#~ msgstr "Diagonal, von Ecke zu Ecke"
+
+#~ msgid ""
+#~ "pdfcpu merges, splits, shrinks and locks PDFs on this PC: nothing is "
+#~ "uploaded anywhere."
+#~ msgstr ""
+#~ "pdfcpu führt PDFs zusammen, teilt sie auf, verkleinert und sperrt sie auf "
+#~ "diesem PC: Nichts wird irgendwohin hochgeladen."
+
+#~ msgid "Couldn't do it"
+#~ msgstr "Es hat nicht geklappt"
+
+#~ msgid "{n} page"
+#~ msgstr "{n} Seite"
+
+#~ msgid "PDF tools: {what}"
+#~ msgstr "PDF-Tools: {what}"
+
+#~ msgid "No PDFs chosen"
+#~ msgstr "Keine PDFs ausgewählt"
+
+#~ msgid "FFmpeg encodes the videos, on this PC."
+#~ msgstr "FFmpeg kodiert die Videos auf diesem PC."
+
+#~ msgid "rimage makes photos and pictures smaller, on this PC."
+#~ msgstr "rimage verkleinert Fotos und Bilder auf diesem PC."
+
+#~ msgid "pdfcpu makes PDFs smaller without changing what's on their pages."
+#~ msgstr ""
+#~ "pdfcpu verkleinert PDFs, ohne zu ändern, was auf ihren Seiten steht."
+
+#~ msgid "{n} photo"
+#~ msgstr "{n} Foto"
+
+#~ msgid "{n} photos"
+#~ msgstr "{n} Fotos"
+
+#~ msgid "{n} PDF"
+#~ msgstr "{n} PDF"
+
+#~ msgid "{n} Office file"
+#~ msgstr "{n} Office-Datei"
+
+#~ msgid "{n} Office files"
+#~ msgstr "{n} Office-Dateien"
+
+#~ msgid ""
+#~ "In their place, the originals go to the Recycle Bin, and Ctrl+Z takes it "
+#~ "all back."
+#~ msgstr ""
+#~ "An ihrer Stelle kommen die Originale in den Papierkorb, und mit Ctrl+Z "
+#~ "machen Sie alles rückgängig."
+
+#~ msgid "making {what} smaller"
+#~ msgstr "Verkleinern von {what}"
+
+#~ msgid ""
+#~ "“{name}” is a folder: compress it in place (it still opens normally), or "
+#~ "into one smaller file."
+#~ msgstr ""
+#~ "„{name}“ ist ein Ordner: Komprimieren Sie ihn direkt (er lässt sich "
+#~ "weiter normal öffnen) oder in eine kleinere Datei."
+
+#~ msgid ""
+#~ "{n} folders: compress them in place (they still open normally), or into "
+#~ "smaller files."
+#~ msgstr ""
+#~ "{n} Ordner: Komprimieren Sie sie direkt (sie lassen sich weiter normal "
+#~ "öffnen) oder in kleinere Dateien."
+
+#~ msgid "In place"
+#~ msgstr "Direkt"
+
+#~ msgid "Windows stores them compressed; they open as before"
+#~ msgstr "Windows speichert sie komprimiert; sie öffnen sich wie zuvor"
+
+#~ msgid "Compress to 7z"
+#~ msgstr "In 7z komprimieren"
+
+#~ msgid ""
+#~ "Each file is made smaller by the best tool for its kind. Nothing that "
+#~ "would come out bigger is kept, and every copy keeps its original's date."
+#~ msgstr ""
+#~ "Jede Datei wird vom besten Werkzeug für ihre Art verkleinert. Nichts, was "
+#~ "größer würde, wird behalten, und jede Kopie behält das Datum ihres "
+#~ "Originals."
+
+#~ msgid "{what}: looks the same, smaller"
+#~ msgstr "{what}: sieht gleich aus, kleiner"
+
+#~ msgid "Video format"
+#~ msgstr "Videoformat"
+
+#~ msgid "Smaller; phones, newer PCs"
+#~ msgstr "Kleiner; Smartphones, neuere PCs"
+
+#~ msgid "Needs FFmpeg's full build"
+#~ msgstr "Benötigt den vollständigen Build von FFmpeg"
+
+#~ msgid "Smallest; newest devices"
+#~ msgstr "Am kleinsten; neueste Geräte"
+
+#~ msgid ""
+#~ "Each video is encoded again at a quality that keeps it looking the same: "
+#~ "it takes a while. An HDR video keeps its colours as HEVC or AV1."
+#~ msgstr ""
+#~ "Jedes Video wird mit einer Qualität neu kodiert, bei der es gleich "
+#~ "aussieht: Das dauert eine Weile. Ein HDR-Video behält seine Farben als "
+#~ "HEVC oder AV1."
+
+#~ msgid "JPEG quality (pictures in Office files too)"
+#~ msgstr "JPEG-Qualität (auch Bilder in Office-Dateien)"
+
+#~ msgid "JPEG quality"
+#~ msgstr "JPEG-Qualität"
+
+#~ msgid "Quality {n}"
+#~ msgstr "Qualität {n}"
+
+#~ msgid "Best"
+#~ msgstr "Beste"
+
+#~ msgid ""
+#~ "PDFs are made smaller without changing anything on their pages: what "
+#~ "pdfcpu can tidy, it does."
+#~ msgstr ""
+#~ "PDFs werden verkleinert, ohne etwas auf ihren Seiten zu ändern: Was "
+#~ "pdfcpu aufräumen kann, räumt es auf."
+
+#~ msgid ""
+#~ "PNGs are made smaller losslessly; BMPs become PNGs, the same picture at a "
+#~ "fraction of the size."
+#~ msgstr ""
+#~ "PNGs werden verlustfrei verkleinert; BMPs werden zu PNGs, dasselbe Bild "
+#~ "in einem Bruchteil der Größe."
+
+#~ msgid ""
+#~ "Word, PowerPoint and Excel files get their pictures made smaller (at most "
+#~ "3,000 pixels across); the rest of each file stays as it was."
+#~ msgstr ""
+#~ "In Word-, PowerPoint- und Excel-Dateien werden die Bilder verkleinert "
+#~ "(höchstens 3.000 Pixel breit); der Rest jeder Datei bleibt, wie er war."
+
+#~ msgid "Making smaller"
+#~ msgstr "Wird verkleinert"
+
+#~ msgid "Couldn't make them smaller"
+#~ msgstr "Sie konnten nicht verkleinert werden"
+
+#~ msgid "Make smaller: {what}"
+#~ msgstr "Verkleinern: {what}"
+
+#~ msgid ""
+#~ "Make smaller works on videos, photos, PNGs, BMPs, PDFs, and Word, "
+#~ "PowerPoint and Excel files"
+#~ msgstr ""
+#~ "Verkleinern funktioniert mit Videos, Fotos, PNGs, BMPs, PDFs sowie Word-, "
+#~ "PowerPoint- und Excel-Dateien"
+
+#~ msgid "Album artist"
+#~ msgstr "Albuminterpret"
+
+#~ msgid "Track"
+#~ msgstr "Titelnummer"
+
+#~ msgid "Tracks in all"
+#~ msgstr "Titel insgesamt"
+
+#~ msgid "Year"
+#~ msgstr "Jahr"
+
+#~ msgid "Genre"
+#~ msgstr "Genre"
+
+#~ msgid "Choose a cover"
+#~ msgstr "Cover auswählen"
+
+#~ msgid "Couldn't read the songs' details"
+#~ msgstr "Die Details der Songs konnten nicht gelesen werden"
+
+#~ msgid "(as each is)"
+#~ msgstr "(wie bei jedem)"
+
+#~ msgid "details of {what}"
+#~ msgstr "Details von {what}"
+
+#~ msgid "Couldn't choose a cover"
+#~ msgstr "Das Cover konnte nicht ausgewählt werden"
+
+#~ msgid "Each has one"
+#~ msgstr "Jeder hat eines"
+
+#~ msgid "Some have one"
+#~ msgstr "Einige haben eines"
+
+#~ msgid "Taken out"
+#~ msgstr "Entfernt"
+
+#~ msgid "“{name}” becomes “{title}”"
+#~ msgstr "„{name}“ wird zu „{title}“"
+
+#~ msgid ", track {n}"
+#~ msgstr ", Titel {n}"
+
+#~ msgid "Take out"
+#~ msgstr "Entfernen"
+
+#~ msgid "Couldn't read the songs' details: {why}"
+#~ msgstr "Die Details der Songs konnten nicht gelesen werden: {why}"
+
+#~ msgid "Reading their details…"
+#~ msgstr "Details werden gelesen…"
+
+#~ msgid "{what} couldn't be read, and won't change."
+#~ msgstr "{what} konnte nicht gelesen werden und bleibt unverändert."
+
+#~ msgid ""
+#~ "Titles (and track numbers) from the file names, as in “03 - Artist - "
+#~ "Title”"
+#~ msgstr ""
+#~ "Titel (und Titelnummern) aus den Dateinamen, wie in „03 - Interpret - "
+#~ "Titel“"
+
+#~ msgid "Number the tracks 1 to {n}, in the files' name order"
+#~ msgstr ""
+#~ "Die Titel von 1 bis {n} nummerieren, in der Namensreihenfolge der Dateien"
+
+#~ msgid ""
+#~ "An empty field takes that detail out. Each song is saved as a copy with "
+#~ "its new details that takes its place, so Ctrl+Z puts them all back."
+#~ msgstr ""
+#~ "Ein leeres Feld entfernt diese Angabe. Jeder Song wird als Kopie mit "
+#~ "seinen neuen Details gespeichert, die seinen Platz einnimmt, sodass "
+#~ "Ctrl+Z alle zurückbringt."
+
+#~ msgid "Details of {n} songs"
+#~ msgstr "Details von {n} Songs"
+
+#~ msgid "Saving"
+#~ msgstr "Wird gespeichert"
+
+#~ msgid "Couldn't save their details"
+#~ msgstr "Die Details konnten nicht gespeichert werden"
+
+#~ msgid "Edit song details"
+#~ msgstr "Songdetails bearbeiten"
+
+#~ msgid ""
+#~ "Edit song details works on MP3, FLAC, M4A, Ogg, Opus, WAV and AIFF files"
+#~ msgstr ""
+#~ "Songdetails bearbeiten funktioniert mit MP3-, FLAC-, M4A-, Ogg-, Opus-, "
+#~ "WAV- und AIFF-Dateien"
+
+#~ msgid "Main window unavailable"
+#~ msgstr "Hauptfenster nicht verfügbar"
+
+#~ msgid "Couldn't copy frame"
+#~ msgstr "Das Einzelbild konnte nicht kopiert werden"
+
+#~ msgid "Copied video frame at {time}"
+#~ msgstr "Videoeinzelbild bei {time} kopiert"
+
+#~ msgid "Created clip {name}"
+#~ msgstr "Clip {name} erstellt"
+
+#~ msgid "Couldn't slice clip"
+#~ msgstr "Der Clip konnte nicht ausgeschnitten werden"
+
+#~ msgid "Created {name}"
+#~ msgstr "{name} erstellt"
+
+#~ msgid "Couldn't mux media"
+#~ msgstr "Die Medien konnten nicht zusammengeführt werden"
 
 #~ msgid "Back up…"
 #~ msgstr "Sichern…"

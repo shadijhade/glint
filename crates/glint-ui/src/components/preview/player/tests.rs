@@ -4,7 +4,6 @@
 use super::fake::{self, Answers, Opening};
 use super::scrub::{Scrub, frames_of};
 use super::*;
-use crate::dialogs::media_tools::Handle;
 use crate::explorer::fake::file;
 use crate::testing;
 use glint_model::entries::attr;
@@ -416,45 +415,7 @@ fn a_song_with_no_cover_shows_its_icon_and_a_huge_recording_has_no_waveform(cx: 
 // ---- Trim -------------------------------------------------------------------------------------------------
 
 #[gpui_kit::test]
-fn the_trim_bar_seeks_and_plays_a_part_that_stops_at_its_end(cx: &mut TestAppContext) {
-    let _guard = testing::lock();
-    testing::set_rtl(false);
-    let mut env = open(cx, "clip.mp4", Kind::Video);
-    env.say([Event::Loaded(fake::film(60., 640, 360))]);
-    let trim = env.read(|v| v.trim().cloned()).expect("a local video has a Trim bar");
-    assert!(env.has_id("trim-open"));
-    env.click("trim-open");
-    // Open, the player must pause at the part's end.
-    assert!(env.opening.was_sent(&Command::StopAt(Some(60.))));
-    trim.update(&mut env.visual, |bar, cx| bar.move_handle(Handle::Start, 10., cx));
-    trim.update(&mut env.visual, |bar, cx| bar.move_handle(Handle::End, 20., cx));
-    env.settle();
-    assert_eq!(
-        env.opening.last(|c| matches!(c, Command::StopAt(_)).then(|| c.clone())),
-        Some(Command::StopAt(Some(20.)))
-    );
-    env.click("trim-play");
-    let sent = env.opening.sent();
-    let play = sent.iter().rposition(|c| *c == Command::Play).expect("it plays");
-    assert_eq!(sent[play - 1], Command::Seek(10.), "{sent:?}");
-    env.say([Event::Playing(true), Event::Time(15.)]);
-    assert!(!sent.contains(&Command::Pause));
-    let pauses = env.opening.sent().iter().filter(|c| **c == Command::Pause).count();
-    assert_eq!(pauses, 0, "not yet");
-    // Past the end of the part, it pauses.
-    env.say([Event::Time(20.2)]);
-    let pauses = env.opening.sent().iter().filter(|c| **c == Command::Pause).count();
-    assert_eq!(pauses, 1);
-    // Closing the bar lets it play on.
-    env.click("trim-close");
-    assert_eq!(
-        env.opening.last(|c| matches!(c, Command::StopAt(_)).then(|| c.clone())),
-        Some(Command::StopAt(None))
-    );
-}
-
-#[gpui_kit::test]
-fn a_file_in_an_archive_has_no_trim_or_waveform(cx: &mut TestAppContext) {
+fn a_file_in_an_archive_has_no_waveform(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     testing::set_rtl(false);
     let mut archived = entry("inside.mp3", 1000);
@@ -466,8 +427,7 @@ fn a_file_in_an_archive_has_no_trim_or_waveform(cx: &mut TestAppContext) {
     // It is the copy that plays.
     assert_eq!(env.opening.opened.borrow()[0].0, "C:\\tmp\\inside.mp3");
     env.say([Event::Loaded(fake::song(5.))]);
-    assert!(env.read(|v| v.trim().is_none() && v.waveform().is_none()));
-    assert!(!env.has_id("trim-open"));
+    assert!(env.read(|v| v.waveform().is_none()));
 }
 
 #[gpui_kit::test]

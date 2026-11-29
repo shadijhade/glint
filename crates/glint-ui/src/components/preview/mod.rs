@@ -76,8 +76,6 @@ pub mod signature;
 /// Contacts, calendars and design files.
 pub mod small;
 pub mod sources;
-/// SQLite databases: their tables and SQL.
-pub mod sqlite;
 pub mod states;
 #[cfg(test)]
 mod tests;

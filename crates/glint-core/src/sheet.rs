@@ -1,8 +1,7 @@
-//! Spreadsheets and Parquet files as the preview's tables, without Office: Excel's workbooks (.xlsx,
-//! .xlsm, .xlsb, .xls) and OpenDocument's (.ods) through calamine, a sheet at a time, and Parquet
-//! through the parquet crate, with its columns' types. The preview reads the first 1,000 rows and 200
-//! columns; an .xlsx or .xlsb sheet is streamed, so a big one isn't read whole. The Query view loads
-//! them whole (sql.rs), as typed cells.
+//! Spreadsheets as the preview's tables, without Office: Excel's workbooks (.xlsx, .xlsm, .xlsb, .xls) and
+//! OpenDocument's (.ods) through calamine, a sheet at a time. The preview reads the first 1,000 rows and 200
+//! columns; an .xlsx or .xlsb sheet is streamed, so a big one isn't read whole. SQL over a workbook loads it
+//! whole (sql.rs), as typed cells.
 
 use crate::data_lens::{TableColumn, TablePreview};
 use crate::fsx::blocking;
@@ -21,26 +20,20 @@ const MAX_WHOLE: u64 = 64 << 20;
 
 pub struct SheetPreview {
     pub table: TablePreview,
-    /// A workbook's sheets that aren't hidden, in order (none for Parquet), and the one shown.
+    /// A workbook's sheets that aren't hidden, in order, and the one shown.
     pub sheets: Vec<String>,
     pub sheet: usize,
-    /// Parquet: each column's type ("INT64", "BYTE_ARRAY · String"…), in order.
-    pub types: Vec<String>,
-    /// Rows and columns in all: the sheet's used range, or the Parquet file's rows.
+    /// Rows and columns in all: the sheet's used range.
     pub total_rows: u64,
     pub total_cols: u64,
 }
 
-/// A spreadsheet's sheet (the first one not hidden, unless `sheet` says which), or a Parquet file, as a table.
+/// A spreadsheet's sheet (the first one not hidden, unless `sheet` says which), as a table.
 pub async fn inspect_sheet(path: String, sheet: Option<usize>) -> Result<SheetPreview, String> {
     blocking(move || {
         let started = Instant::now();
         let ext = extension(&path);
-        let mut preview = if ext == "parquet" {
-            parquet_preview(&path)?
-        } else {
-            workbook_preview(&path, &ext, sheet)?
-        };
+        let mut preview = workbook_preview(&path, &ext, sheet)?;
         preview.table.elapsed_ms = started.elapsed().as_secs_f64() * 1000.0;
         Ok(preview)
     })
@@ -459,7 +452,6 @@ fn workbook_preview(path: &str, ext: &str, sheet: Option<usize>) -> Result<Sheet
         table,
         sheets,
         sheet: at,
-        types: Vec::new(),
         total_rows,
         total_cols: cols,
     })
@@ -482,139 +474,6 @@ pub(crate) fn load_workbook(path: &str, limit: usize) -> Result<Vec<Loaded>, Str
         });
     }
     Ok(tables)
-}
-
-/// A Parquet column's type: its physical type, and what it holds when the file says ("INT32 · Date").
-fn type_name(t: &parquet::schema::types::Type) -> String {
-    use parquet::basic::ConvertedType;
-    if !t.is_primitive() {
-        return match t.get_basic_info().converted_type() {
-            ConvertedType::LIST => "list".into(),
-            ConvertedType::MAP | ConvertedType::MAP_KEY_VALUE => "map".into(),
-            _ => "group".into(),
-        };
-    }
-    let physical = format!("{:?}", t.get_physical_type());
-    match t.get_basic_info().logical_type_ref() {
-        Some(logical) => format!("{physical} · {logical:?}")
-            .split(" {")
-            .next()
-            .unwrap_or(&physical)
-            .to_string(),
-        None => match t.get_basic_info().converted_type() {
-            ConvertedType::NONE => physical,
-            // Older writers mark text UTF8, newer ones String: shown alike.
-            ConvertedType::UTF8 => format!("{physical} · String"),
-            converted => format!("{physical} · {converted}"),
-        },
-    }
-}
-
-/// A Parquet file's columns (with their types), its first `limit` rows as cells, and its rows in all.
-type ParquetRead = (Vec<String>, Vec<parquet::schema::types::TypePtr>, Vec<Vec<Cell>>, u64);
-
-fn read_parquet(path: &str, limit: usize) -> Result<ParquetRead, String> {
-    use parquet::file::reader::{FileReader, SerializedFileReader};
-    use parquet::record::Field;
-    let friendly = |e: parquet::errors::ParquetError| {
-        let text = e.to_string();
-        if text.to_ascii_lowercase().contains("brotli") {
-            "This Parquet file is compressed with Brotli, which Glint doesn't read (Snappy, gzip, LZ4 and Zstandard it does).".to_string()
-        } else {
-            format!("This Parquet file can't be read: {text}")
-        }
-    };
-    let reader = SerializedFileReader::new(File::open(path).map_err(|e| e.to_string())?).map_err(friendly)?;
-    let meta = reader.metadata().file_metadata();
-    let total_rows = meta.num_rows().max(0) as u64;
-    let fields: Vec<_> = meta
-        .schema_descr()
-        .root_schema()
-        .get_fields()
-        .iter()
-        .take(MAX_COLS)
-        .cloned()
-        .collect();
-    let cell = |field: &Field| -> Cell {
-        match field {
-            Field::Null => Cell::Empty,
-            Field::Bool(b) => Cell::Bool(*b),
-            Field::Byte(i) => Cell::Int(*i as i64),
-            Field::Short(i) => Cell::Int(*i as i64),
-            Field::Int(i) => Cell::Int(*i as i64),
-            Field::Long(i) => Cell::Int(*i),
-            Field::UByte(i) => Cell::Int(*i as i64),
-            Field::UShort(i) => Cell::Int(*i as i64),
-            Field::UInt(i) => Cell::Int(*i as i64),
-            Field::ULong(i) => i64::try_from(*i).map(Cell::Int).unwrap_or(Cell::Float(*i as f64)),
-            Field::Float(f) => Cell::Float(*f as f64),
-            Field::Double(f) => Cell::Float(*f),
-            Field::Str(s) => Cell::Text(cut(s)),
-            Field::Bytes(b) => Cell::Text(match std::str::from_utf8(b.data()) {
-                Ok(s) => cut(s),
-                Err(_) => {
-                    b.data().iter().take(64).map(|x| format!("{x:02x}")).collect::<String>()
-                        + if b.data().len() > 64 { "…" } else { "" }
-                }
-            }),
-            other => Cell::Text(cut(&other.to_string())),
-        }
-    };
-    let mut rows = Vec::new();
-    for row in reader.get_row_iter(None).map_err(friendly)?.take(limit) {
-        let row = row.map_err(friendly)?;
-        rows.push(
-            row.get_column_iter()
-                .take(MAX_COLS)
-                .map(|(_, field)| cell(field))
-                .collect::<Vec<_>>(),
-        );
-    }
-    Ok((
-        fields.iter().map(|f| f.name().to_string()).collect(),
-        fields,
-        rows,
-        total_rows,
-    ))
-}
-
-fn parquet_preview(path: &str) -> Result<SheetPreview, String> {
-    use parquet::basic::Type as Physical;
-    let (names, fields, rows, total_rows) = read_parquet(path, MAX_ROWS)?;
-    let columns = names
-        .into_iter()
-        .zip(&fields)
-        .map(|(name, f)| {
-            let plain = f.get_basic_info().logical_type_ref().is_none()
-                && f.get_basic_info().converted_type() == parquet::basic::ConvertedType::NONE;
-            let kind = match (f.is_primitive().then(|| f.get_physical_type()), plain) {
-                (Some(Physical::BOOLEAN), _) => "boolean",
-                (Some(Physical::INT32 | Physical::INT64 | Physical::FLOAT | Physical::DOUBLE), true) => "number",
-                _ => "text",
-            };
-            TableColumn {
-                name,
-                kind: kind.into(),
-            }
-        })
-        .collect();
-    let shown = rows.len();
-    Ok(SheetPreview {
-        table: TablePreview {
-            format: "Parquet".into(),
-            delimiter: String::new(),
-            columns,
-            rows: rows.iter().map(|r| r.iter().map(Cell::display).collect()).collect(),
-            total_rows_sampled: shown,
-            truncated: total_rows > shown as u64,
-            elapsed_ms: 0.0,
-        },
-        sheets: Vec::new(),
-        sheet: 0,
-        types: fields.iter().map(|f| type_name(f)).collect(),
-        total_rows,
-        total_cols: fields.len() as u64,
-    })
 }
 
 #[cfg(test)]
@@ -690,54 +549,6 @@ mod tests {
         );
         assert_eq!(table.rows, [["1", ""], ["", "TRUE"]]);
         assert!(table.truncated);
-    }
-
-    #[test]
-    fn reads_a_parquet_file_with_its_types() {
-        use parquet::data_type::{ByteArray, ByteArrayType, DoubleType, Int32Type};
-        use parquet::file::properties::WriterProperties;
-        use parquet::file::writer::SerializedFileWriter;
-        use std::sync::Arc;
-        let dir = std::env::temp_dir().join(format!("glint-sheet-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let path = dir.join("t.parquet");
-        let schema = Arc::new(
-            parquet::schema::parser::parse_message_type(
-                "message t { REQUIRED BYTE_ARRAY name (UTF8); REQUIRED DOUBLE amount; REQUIRED INT32 day (DATE); }",
-            )
-            .unwrap(),
-        );
-        let props = Arc::new(
-            WriterProperties::builder()
-                .set_compression(parquet::basic::Compression::SNAPPY)
-                .build(),
-        );
-        let mut writer = SerializedFileWriter::new(File::create(&path).unwrap(), schema, props).unwrap();
-        let mut group = writer.next_row_group().unwrap();
-        let mut col = group.next_column().unwrap().unwrap();
-        col.typed::<ByteArrayType>()
-            .write_batch(&[ByteArray::from("a"), ByteArray::from("b")], None, None)
-            .unwrap();
-        col.close().unwrap();
-        let mut col = group.next_column().unwrap().unwrap();
-        col.typed::<DoubleType>().write_batch(&[0.0, 12.5], None, None).unwrap();
-        col.close().unwrap();
-        let mut col = group.next_column().unwrap().unwrap();
-        col.typed::<Int32Type>()
-            .write_batch(&[20454, 20455], None, None)
-            .unwrap();
-        col.close().unwrap();
-        group.close().unwrap();
-        writer.close().unwrap();
-        let read = parquet_preview(path.to_str().unwrap()).unwrap();
-        let _ = std::fs::remove_dir_all(&dir);
-        assert_eq!(read.types, ["BYTE_ARRAY · String", "DOUBLE", "INT32 · Date"]);
-        assert_eq!(
-            read.table.columns.iter().map(|c| c.kind.as_str()).collect::<Vec<_>>(),
-            ["text", "number", "text"]
-        );
-        assert_eq!(read.table.rows, [["a", "0", "2026-01-01"], ["b", "12.5", "2026-01-02"]]);
-        assert_eq!((read.total_rows, read.table.truncated), (2, false));
     }
 
     #[test]

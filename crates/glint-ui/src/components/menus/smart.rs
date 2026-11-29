@@ -4,7 +4,7 @@
 //! Everything here reads what it is given and nothing else, so it needs no window. A suggested row is a copy of
 //! a row the menu has further down: the menu's own rows are never moved, changed or removed.
 
-use super::event::{CloudPin, CompressFormat, MediaTool, MenuEvent, PdfTool};
+use super::event::{CloudPin, CompressFormat, MenuEvent};
 use super::spec::{Command, Entry, Head, Node, Run, Task};
 use crate::kit::prelude::*;
 use crate::t;
@@ -147,30 +147,6 @@ fn event_key(event: &MenuEvent) -> Option<String> {
         },
         MenuEvent::CompressInPlace { .. } => "do:compress-in-place",
         MenuEvent::CompressWithPassword { .. } => "do:compress-with-password",
-        MenuEvent::MakeSmaller { .. } => "do:make-smaller",
-        MenuEvent::ConvertPictures { .. } => "do:convert-pictures",
-        MenuEvent::Media { tool, .. } => match tool {
-            MediaTool::Convert => "do:media:convert",
-            MediaTool::Audio => "do:media:audio",
-            MediaTool::Gif => "do:media:gif",
-            MediaTool::Subtitles => "do:media:subtitles",
-            MediaTool::Volume => "do:media:volume",
-        },
-        MenuEvent::EditSongs { .. } => "do:edit-songs",
-        MenuEvent::ConvertDocument { .. } => "do:convert-document",
-        MenuEvent::QueryTogether { .. } => "do:query-together",
-        MenuEvent::ConvertData { .. } => "do:convert-data",
-        MenuEvent::PdfTools { tool, .. } => match tool {
-            PdfTool::Merge => "do:pdf:merge",
-            PdfTool::Split => "do:pdf:split",
-            PdfTool::Keep => "do:pdf:keep",
-            PdfTool::Rotate => "do:pdf:rotate",
-            PdfTool::Optimize => "do:pdf:optimize",
-            PdfTool::Images => "do:pdf:images",
-            PdfTool::Encrypt => "do:pdf:encrypt",
-            PdfTool::Decrypt => "do:pdf:decrypt",
-            PdfTool::Stamp => "do:pdf:stamp",
-        },
         MenuEvent::SetWallpaper { .. } => "do:set-wallpaper",
         MenuEvent::Rotate { clockwise, .. } => {
             if *clockwise {
@@ -192,8 +168,6 @@ fn event_key(event: &MenuEvent) -> Option<String> {
         MenuEvent::History { .. } => "do:history",
         MenuEvent::Defender { .. } => "do:defender",
         MenuEvent::Cleanup { .. } => "do:cleanup",
-        MenuEvent::RemovePersonalInfo { .. } => "do:remove-personal-info",
-        MenuEvent::ChangeDateTaken { .. } => "do:change-date-taken",
         MenuEvent::Share { .. } => "do:share",
         MenuEvent::CopyPermalink { .. } => "do:copy-permalink",
         MenuEvent::RunScript { script, .. } => {
