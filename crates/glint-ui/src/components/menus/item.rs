@@ -1025,24 +1025,14 @@ pub fn item_menu(targets: &[FileEntry], c: &ItemCtx) -> Vec<Node> {
         ],
     )));
     let folder_ok = folder_one.filter(|_| !fixed);
-    let mut clean: Vec<Option<Node>> = vec![
-        folder_ok.and_then(|e| {
-            Entry::ask(
-                t!("Find duplicate files"),
-                IconName::Files,
-                MenuEvent::Duplicates { folder: e.path.clone() },
-            )
-            .node()
-        }),
-        folder_ok.and_then(|e| {
-            Entry::ask(
-                t!("Clean up…"),
-                IconName::BrushCleaning,
-                MenuEvent::Cleanup { folder: e.path.clone() },
-            )
-            .node()
-        }),
-    ];
+    let mut clean: Vec<Option<Node>> = vec![folder_ok.and_then(|e| {
+        Entry::ask(
+            t!("Clean up…"),
+            IconName::BrushCleaning,
+            MenuEvent::Cleanup { folder: e.path.clone() },
+        )
+        .node()
+    })];
     if !any_picture {
         clean.extend(personal_rows());
     }

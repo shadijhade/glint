@@ -192,7 +192,6 @@ fn event_key(event: &MenuEvent) -> Option<String> {
         MenuEvent::OpenTimeMachine { .. } => "do:time-machine",
         MenuEvent::History { .. } => "do:history",
         MenuEvent::Defender { .. } => "do:defender",
-        MenuEvent::Duplicates { .. } => "do:duplicates",
         MenuEvent::Cleanup { .. } => "do:cleanup",
         MenuEvent::Rule { .. } => "do:rule",
         MenuEvent::RemovePersonalInfo { .. } => "do:remove-personal-info",

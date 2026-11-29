@@ -455,13 +455,6 @@ pub fn folder_menu(folder: &str, current: bool, c: &FolderCtx) -> Vec<Node> {
         vec![
             when(reads, || {
                 Node::Item(Entry::ask(
-                    t!("Find duplicate files"),
-                    IconName::Files,
-                    MenuEvent::Duplicates { folder: owned.clone() },
-                ))
-            }),
-            when(reads, || {
-                Node::Item(Entry::ask(
                     t!("Clean up…"),
                     IconName::BrushCleaning,
                     MenuEvent::Cleanup { folder: owned.clone() },

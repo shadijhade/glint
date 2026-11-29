@@ -117,7 +117,7 @@ const SAME_PRESS: Duration = Duration::from_millis(300);
 pub enum CommandBarEvent {
     /// A menu row chose something a dialog or another part does: hand it to the window's `MenuEvent` handler
     /// (`Workspace::on_menu_event`), which already knows every one the bar sends: the Tools menu's dialogs
-    /// (`XRay`, `Timeline`, `History`, `Duplicates`, `Cleanup`, `ConvertPictures`, `Rule`, `Share`,
+    /// (`XRay`, `Timeline`, `History`, `Cleanup`, `ConvertPictures`, `Rule`, `Share`,
     /// `Defender`), the New menu's kinds (`NewTextDocument`,
     /// `NewOfKind`), `Compare`, `EmptyRecycleBin` and `InstallTool` (a project needs a tool Glint can fetch).
     Menu(MenuEvent),
@@ -1173,7 +1173,7 @@ impl CommandBar {
                         IconName::Wrench,
                         t!("Tools"),
                         labels,
-                        t!("Tools: Terminal, File X-Ray, recent changes, duplicate files"),
+                        t!("Tools: Terminal, File X-Ray, recent changes"),
                     )
                     .on_click(cx.listener(|this, _, window, cx| this.show_tools(window, cx))),
                 )

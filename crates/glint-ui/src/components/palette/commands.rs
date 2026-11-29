@@ -1794,15 +1794,6 @@ fn inspect_and_clean(inputs: &Inputs, place: &Place) -> Vec<Command> {
     add(
         here,
         menu(
-            "duplicates",
-            t!("Find duplicate files in this folder"),
-            I::Files,
-            MenuEvent::Duplicates { folder: folder.clone() },
-        ),
-    );
-    add(
-        here,
-        menu(
             "cleanup",
             t!("Clean up this folder: build output and package caches"),
             I::BrushCleaning,

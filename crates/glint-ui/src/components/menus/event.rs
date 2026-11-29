@@ -213,8 +213,6 @@ pub enum MenuEvent {
     Defender { paths: Vec<String> },
 
     // ---- Cleaning up and sharing ----
-    /// "Find duplicate files".
-    Duplicates { folder: String },
     /// "Clean up…".
     Cleanup { folder: String },
     /// "A rule for this folder…".

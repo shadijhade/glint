@@ -509,12 +509,6 @@ pub fn tools_menu(f: &Facts, selected: &[FileEntry], fold: usize, sizing: bool) 
     ));
     nodes.push(Node::Heading(t!("Clean up")));
     nodes.extend(ask(
-        t!("Find duplicate files in this folder"),
-        IconName::Files,
-        MenuEvent::Duplicates { folder: folder.clone() },
-        in_folder,
-    ));
-    nodes.extend(ask(
         t!("Clean up this folder…"),
         IconName::BrushCleaning,
         MenuEvent::Cleanup { folder: folder.clone() },

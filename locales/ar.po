@@ -681,7 +681,6 @@ msgstr "الشبكة: الحجم المعتاد"
 #: crates/glint-ui/src/components/settings/tools.rs
 #: crates/glint-ui/src/components/sidebar/portals.rs
 #: crates/glint-ui/src/dialogs/check.rs crates/glint-ui/src/dialogs/cleanup.rs
-#: crates/glint-ui/src/dialogs/duplicates.rs
 #: crates/glint-ui/src/dialogs/history.rs
 #: crates/glint-ui/src/dialogs/timeline.rs
 #: crates/glint-ui/src/dialogs/versions.rs crates/glint-ui/src/dialogs/xray.rs
@@ -1010,7 +1009,6 @@ msgstr "لأعلى (Alt+Up)"
 
 #: crates/glint-ui/src/components/address_bar/mod.rs
 #: crates/glint-ui/src/dialogs/check.rs crates/glint-ui/src/dialogs/cleanup.rs
-#: crates/glint-ui/src/dialogs/duplicates.rs
 #: crates/glint-ui/src/dialogs/history.rs
 #: crates/glint-ui/src/dialogs/timeline.rs
 #: crates/glint-ui/src/dialogs/versions.rs crates/glint-ui/src/dialogs/xray.rs
@@ -1577,11 +1575,6 @@ msgid "Clean up"
 msgstr "تنظيف"
 
 #: crates/glint-ui/src/components/command_bar/menus.rs
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Find duplicate files in this folder"
-msgstr "البحث عن الملفات المكررة في هذا المجلد"
-
-#: crates/glint-ui/src/components/command_bar/menus.rs
 msgid "Clean up this folder…"
 msgstr "تنظيف هذا المجلد…"
 
@@ -1736,10 +1729,8 @@ msgstr "استخراج الكل: كل المحتوى إلى مجلد بجوار 
 
 #: crates/glint-ui/src/components/command_bar/mod.rs
 #, fuzzy
-#| msgid ""
-#| "Tools: Terminal, File X-Ray, what's locking, recent changes, duplicate "
-#| "files"
-msgid "Tools: Terminal, File X-Ray, recent changes, duplicate files"
+#| msgid "Tools: Terminal, File X-Ray, recent changes, duplicate files"
+msgid "Tools: Terminal, File X-Ray, recent changes"
 msgstr ""
 "الأدوات: الطرفية، X-Ray للملف، ما الذي يقفل، التغييرات الأخيرة، الملفات "
 "المكررة"
@@ -1893,7 +1884,6 @@ msgstr ""
 #: crates/glint-ui/src/dialogs/backup.rs crates/glint-ui/src/dialogs/check.rs
 #: crates/glint-ui/src/dialogs/cleanup.rs
 #: crates/glint-ui/src/dialogs/compress_in_place.rs
-#: crates/glint-ui/src/dialogs/duplicates.rs
 #: crates/glint-ui/src/dialogs/marks_export.rs
 #: crates/glint-ui/src/dialogs/media_tools.rs
 #: crates/glint-ui/src/dialogs/share.rs crates/glint-ui/src/notices.rs
@@ -2216,7 +2206,6 @@ msgstr "{state}: {files}، {size}"
 #: crates/glint-ui/src/dialogs/action_run.rs
 #: crates/glint-ui/src/dialogs/backup.rs crates/glint-ui/src/dialogs/cleanup.rs
 #: crates/glint-ui/src/dialogs/compress_in_place.rs
-#: crates/glint-ui/src/dialogs/duplicates.rs
 #: crates/glint-ui/src/dialogs/media.rs crates/glint-ui/src/dialogs/metadata.rs
 #: crates/glint-ui/src/dialogs/pdf.rs crates/glint-ui/src/dialogs/rules.rs
 #: crates/glint-ui/src/dialogs/share.rs crates/glint-ui/src/dialogs/shrink.rs
@@ -2236,7 +2225,6 @@ msgstr "ملف واحد"
 #: crates/glint-ui/src/dialogs/action_run.rs
 #: crates/glint-ui/src/dialogs/backup.rs crates/glint-ui/src/dialogs/cleanup.rs
 #: crates/glint-ui/src/dialogs/compress_in_place.rs
-#: crates/glint-ui/src/dialogs/duplicates.rs
 #: crates/glint-ui/src/dialogs/media.rs crates/glint-ui/src/dialogs/metadata.rs
 #: crates/glint-ui/src/dialogs/pdf.rs crates/glint-ui/src/dialogs/rules.rs
 #: crates/glint-ui/src/dialogs/share.rs crates/glint-ui/src/dialogs/shrink.rs
@@ -4023,12 +4011,6 @@ msgstr "تنظيف ومشاركة"
 
 #: crates/glint-ui/src/components/menus/folder.rs
 #: crates/glint-ui/src/components/menus/item.rs
-#: crates/glint-ui/src/components/this_pc/mod.rs
-msgid "Find duplicate files"
-msgstr "البحث عن الملفات المكررة"
-
-#: crates/glint-ui/src/components/menus/folder.rs
-#: crates/glint-ui/src/components/menus/item.rs
 msgid "Clean up…"
 msgstr "تنظيف…"
 
@@ -4265,7 +4247,6 @@ msgid "Open {n} items"
 msgstr "فتح {n} من العناصر"
 
 #: crates/glint-ui/src/components/menus/item.rs
-#: crates/glint-ui/src/dialogs/duplicates.rs
 #: crates/glint-ui/src/dialogs/timeline.rs
 msgid "Open file location"
 msgstr "فتح موقع الملف"
@@ -11692,14 +11673,12 @@ msgstr "{groups} · {spare} في النسخ الزائدة"
 
 #. a count of one: {n} is 1
 #: crates/glint-ui/src/dialogs/cleanup.rs
-#: crates/glint-ui/src/dialogs/duplicates.rs
 msgid "{n} group"
 msgstr "مجموعة واحدة"
 
 #. a count other than one: {n} is the number
 #. and in this language 100 to 102, 200 to 202…, and any of the next 4 forms left empty
 #: crates/glint-ui/src/dialogs/cleanup.rs
-#: crates/glint-ui/src/dialogs/duplicates.rs
 msgid "{n} groups"
 msgstr "{n} مجموعة"
 
@@ -11901,7 +11880,6 @@ msgid "Looking below “{folder}”…"
 msgstr "جارٍ البحث داخل «{folder}»…"
 
 #: crates/glint-ui/src/dialogs/cleanup.rs
-#: crates/glint-ui/src/dialogs/duplicates.rs
 msgid "Stopped before it finished"
 msgstr "توقف قبل أن ينتهي"
 
@@ -11951,7 +11929,6 @@ msgid ""
 msgstr "إعادة تسميتها بالامتداد الذي يدل على محتواها: يتراجع Ctrl+Z عن ذلك"
 
 #: crates/glint-ui/src/dialogs/cleanup.rs
-#: crates/glint-ui/src/dialogs/duplicates.rs
 msgid "Recycle"
 msgstr "نقل إلى سلة المحذوفات"
 
@@ -13299,344 +13276,6 @@ msgstr ""
 #: crates/glint-ui/src/dialogs/doc_convert.rs
 msgid "Convert document"
 msgstr "تحويل المستند"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Hard-link"
-msgstr "ربط ثابت"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Clone"
-msgstr "استنساخ"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Hard-link all ({n})"
-msgstr "ربط ثابت للكل ({n})"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Clone all ({n})"
-msgstr "استنساخ الكل ({n})"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid ""
-"Replace the other copies with hard links to the one you keep: the paths "
-"stay, the space is freed, and they become one file"
-msgstr ""
-"استبدال النسخ الأخرى بارتباطات ثابتة بالنسخة التي تحتفظ بها: تبقى المسارات، "
-"وتتحرر المساحة، وتصبح كلها ملفًا واحدًا"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid ""
-"Replace the other copies with block clones of the one you keep: the paths "
-"stay and the space is freed, and each stays a file of its own"
-msgstr ""
-"استبدال النسخ الأخرى باستنساخات كتلية من النسخة التي تحتفظ بها: تبقى "
-"المسارات وتتحرر المساحة، ويبقى كل منها ملفًا مستقلًا"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Couldn't hard-link the duplicates"
-msgstr "تعذر الربط الثابت للملفات المكررة"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Couldn't clone the duplicates"
-msgstr "تعذر استنساخ الملفات المكررة"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Couldn't hard-link “{name}”"
-msgstr "تعذر الربط الثابت للملف «{name}»"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Couldn't clone “{name}”"
-msgstr "تعذر استنساخ «{name}»"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "the other copy"
-msgstr "النسخة الأخرى"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "the {n} other copies"
-msgstr "النسخ الأخرى ({n})"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid ""
-"Replace {what} of “{name}” with hard links to it?\n"
-"\n"
-"Every path stays where it is and {freed} is freed, but they all become one "
-"file: changing any of them changes them all, and they share one set of dates "
-"and attributes. Each copy is compared byte for byte first."
-msgstr ""
-"هل تريد استبدال {what} من «{name}» بارتباطات ثابتة به؟\n"
-"\n"
-"يبقى كل مسار في مكانه وتتحرر مساحة {freed}، لكنها كلها تصبح ملفًا واحدًا: "
-"تغيير أي منها يغيرها كلها، وتشترك في مجموعة واحدة من التواريخ والسمات. "
-"تُقارن كل نسخة بايتًا بايتًا أولًا."
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid ""
-"Replace {what} of “{name}” with block clones of it?\n"
-"\n"
-"Every path stays where it is and {freed} is freed: the clones share its "
-"space on this drive until one of them changes, and each stays a file of its "
-"own, with its own dates. Each copy is compared byte for byte first, and its "
-"clone again before it takes its place."
-msgstr ""
-"هل تريد استبدال {what} من «{name}» باستنساخات كتلية منه؟\n"
-"\n"
-"يبقى كل مسار في مكانه وتتحرر مساحة {freed}: تتشارك الاستنساخات مساحته على "
-"محرك الأقراص هذا حتى يتغير أحدها، ويبقى كل منها ملفًا مستقلًا بتواريخه "
-"الخاصة. تُقارن كل نسخة بايتًا بايتًا أولًا، ثم يُقارن استنساخها مرة أخرى قبل "
-"أن يحل محلها."
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Hard-link duplicates"
-msgstr "ربط ثابت للملفات المكررة"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Clone duplicates"
-msgstr "استنساخ الملفات المكررة"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid ""
-"Replace all {files} duplicate files in {groups} groups with hard links to "
-"the copy you keep?\n"
-"\n"
-"Every path stays where it is and {freed} is freed, but each group becomes "
-"one file: changing any copy changes them all. Each copy is compared byte for "
-"byte first."
-msgstr ""
-"هل تريد استبدال كل الملفات المكررة ({files}) في كل المجموعات ({groups}) "
-"بارتباطات ثابتة بالنسخة التي تحتفظ بها؟\n"
-"\n"
-"يبقى كل مسار في مكانه وتتحرر مساحة {freed}، لكن كل مجموعة تصبح ملفًا واحدًا: "
-"تغيير أي نسخة يغيرها كلها. تُقارن كل نسخة بايتًا بايتًا أولًا."
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid ""
-"Replace all {files} duplicate files in {groups} groups with block clones of "
-"the copy you keep?\n"
-"\n"
-"Every path stays where it is and {freed} is freed: each group's clones share "
-"its space until one changes, and each stays a file of its own. Each copy is "
-"compared byte for byte first."
-msgstr ""
-"هل تريد استبدال كل الملفات المكررة ({files}) في كل المجموعات ({groups}) "
-"باستنساخات كتلية من النسخة التي تحتفظ بها؟\n"
-"\n"
-"يبقى كل مسار في مكانه وتتحرر مساحة {freed}: تتشارك استنساخات كل مجموعة "
-"مساحتها حتى يتغير أحدها، ويبقى كل منها ملفًا مستقلًا. تُقارن كل نسخة بايتًا "
-"بايتًا أولًا."
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Hard-link all duplicates"
-msgstr "ربط ثابت لكل الملفات المكررة"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Clone all duplicates"
-msgstr "استنساخ كل الملفات المكررة"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Hard-link all"
-msgstr "ربط ثابت للكل"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Clone all"
-msgstr "استنساخ الكل"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Linked {files} · reclaimed {size} in {time}"
-msgstr "تم ربط {files} · استُعيدت مساحة {size} في {time}"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Cloned {files} · reclaimed {size} in {time}"
-msgstr "تم استنساخ {files} · استُعيدت مساحة {size} في {time}"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Linked {files} · reclaimed {size}"
-msgstr "تم ربط {files} · استُعيدت مساحة {size}"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Cloned {files} · reclaimed {size}"
-msgstr "تم استنساخ {files} · استُعيدت مساحة {size}"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid ""
-"{files} scanned → {sizes} same-size → {edge} same start and end → {groups}"
-msgstr ""
-"تم فحص {files} → {sizes} بالحجم نفسه → {edge} بالبداية والنهاية نفسيهما → "
-"{groups}"
-
-#. a count of one: {n} is 1
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "{n} duplicate group"
-msgstr "مجموعة ملفات مكررة واحدة"
-
-#. a count other than one: {n} is the number
-#. and in this language 100 to 102, 200 to 202…, and any of the next 4 forms left empty
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "{n} duplicate groups"
-msgstr "{n} مجموعة ملفات مكررة"
-
-#. the count is 0: {n} may be left out
-msgctxt "zero"
-msgid "{n} duplicate groups"
-msgstr "لا مجموعات ملفات مكررة"
-
-#. the count is 2: {n} may be left out
-msgctxt "two"
-msgid "{n} duplicate groups"
-msgstr "مجموعتا ملفات مكررة"
-
-#. the count is 3 to 10, or 103 to 110…
-msgctxt "few"
-msgid "{n} duplicate groups"
-msgstr "{n} مجموعات ملفات مكررة"
-
-#. the count is 11 to 99, or 111 to 199…
-msgctxt "many"
-msgid "{n} duplicate groups"
-msgstr "{n} مجموعة ملفات مكررة"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "{n} already hard-linked, skipped"
-msgstr "تم تخطي ما هو مرتبط ارتباطًا ثابتًا بالفعل: {n}"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "this drive clones files, so copies can share their space"
-msgstr "محرك الأقراص هذا يستنسخ الملفات، لذا يمكن للنسخ أن تتشارك مساحتها"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid ""
-"On ReFS or a Dev Drive, a copy can be a clone of another file: it takes no "
-"space of its own until one of them changes"
-msgstr ""
-"على ReFS أو Dev Drive، يمكن أن تكون النسخة استنساخًا لملف آخر: لا تشغل مساحة "
-"خاصة بها حتى يتغير أحدهما"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "{size} each · {wasted} duplicate"
-msgstr "{size} لكل نسخة · {wasted} مكررة"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "{verb} the other copies of “{name}”"
-msgstr "{verb} للنسخ الأخرى من «{name}»"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Recycle the other copies of “{name}”"
-msgstr "نقل النسخ الأخرى من «{name}» إلى سلة المحذوفات"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "{size} each"
-msgstr "{size} لكل نسخة"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "{size} duplicate"
-msgstr "{size} مكررة"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Move non-kept copies to the Recycle Bin"
-msgstr "نقل النسخ غير المحتفظ بها إلى سلة المحذوفات"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Keep"
-msgstr "يُحتفظ بها"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Duplicate"
-msgstr "مكررة"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "This copy will be kept"
-msgstr "سيُحتفظ بهذه النسخة"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Click to keep this copy instead"
-msgstr "انقر للاحتفاظ بهذه النسخة بدلًا من ذلك"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "The copy to keep"
-msgstr "النسخة التي سيُحتفظ بها"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Keep {path}"
-msgstr "الاحتفاظ بالنسخة {path}"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Open file location of {path}"
-msgstr "فتح موقع الملف {path}"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Checked {files} in {time}."
-msgstr "تم فحص {files} في {time}."
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "{n} already-hardlinked files were skipped."
-msgstr "تم تخطي ملفات مرتبطة ارتباطًا ثابتًا بالفعل: {n}."
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "{size} reclaimable"
-msgstr "يمكن استعادة {size}"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Comparing sizes, then contents…"
-msgstr "جارٍ مقارنة الأحجام، ثم المحتويات…"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Scan again"
-msgstr "إعادة الفحص"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Couldn't scan for duplicates"
-msgstr "تعذر البحث عن الملفات المكررة"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "No duplicate files found"
-msgstr "لم يُعثر على ملفات مكررة"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Duplicate groups"
-msgstr "مجموعات الملفات المكررة"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "{groups} ({dups}) in {time}"
-msgstr "{groups} ({dups}) في {time}"
-
-#. a count of one: {n} is 1
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "{n} duplicate"
-msgstr "ملف مكرر واحد"
-
-#. a count other than one: {n} is the number
-#. and in this language 100 to 102, 200 to 202…, and any of the next 4 forms left empty
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "{n} duplicates"
-msgstr "{n} ملف مكرر"
-
-#. the count is 0: {n} may be left out
-msgctxt "zero"
-msgid "{n} duplicates"
-msgstr "لا ملفات مكررة"
-
-#. the count is 2: {n} may be left out
-msgctxt "two"
-msgid "{n} duplicates"
-msgstr "ملفان مكرران"
-
-#. the count is 3 to 10, or 103 to 110…
-msgctxt "few"
-msgid "{n} duplicates"
-msgstr "{n} ملفات مكررة"
-
-#. the count is 11 to 99, or 111 to 199…
-msgctxt "many"
-msgid "{n} duplicates"
-msgstr "{n} ملفًا مكررًا"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Recycle all"
-msgstr "نقل الكل إلى سلة المحذوفات"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Duplicate files in “{name}”"
-msgstr "الملفات المكررة في «{name}»"
 
 #: crates/glint-ui/src/dialogs/history.rs
 msgid "Renamed"
@@ -18293,6 +17932,251 @@ msgstr "لعنصر داخل أرشيف، يعرض جزء المعاينة (Alt+P
 #: crates/glint-ui/src/workspace.rs
 msgid "Properties are for files on disk"
 msgstr "الخصائص متاحة للملفات الموجودة على القرص"
+
+#~ msgid "Find duplicate files in this folder"
+#~ msgstr "البحث عن الملفات المكررة في هذا المجلد"
+
+#~ msgid "Tools: Terminal, File X-Ray, recent changes, duplicate files"
+#~ msgstr ""
+#~ "الأدوات: الطرفية، X-Ray للملف، ما الذي يقفل، التغييرات الأخيرة، الملفات "
+#~ "المكررة"
+
+#~ msgid "Find duplicate files"
+#~ msgstr "البحث عن الملفات المكررة"
+
+#~ msgid "Hard-link"
+#~ msgstr "ربط ثابت"
+
+#~ msgid "Clone"
+#~ msgstr "استنساخ"
+
+#~ msgid "Hard-link all ({n})"
+#~ msgstr "ربط ثابت للكل ({n})"
+
+#~ msgid "Clone all ({n})"
+#~ msgstr "استنساخ الكل ({n})"
+
+#~ msgid ""
+#~ "Replace the other copies with hard links to the one you keep: the paths "
+#~ "stay, the space is freed, and they become one file"
+#~ msgstr ""
+#~ "استبدال النسخ الأخرى بارتباطات ثابتة بالنسخة التي تحتفظ بها: تبقى "
+#~ "المسارات، وتتحرر المساحة، وتصبح كلها ملفًا واحدًا"
+
+#~ msgid ""
+#~ "Replace the other copies with block clones of the one you keep: the paths "
+#~ "stay and the space is freed, and each stays a file of its own"
+#~ msgstr ""
+#~ "استبدال النسخ الأخرى باستنساخات كتلية من النسخة التي تحتفظ بها: تبقى "
+#~ "المسارات وتتحرر المساحة، ويبقى كل منها ملفًا مستقلًا"
+
+#~ msgid "Couldn't hard-link the duplicates"
+#~ msgstr "تعذر الربط الثابت للملفات المكررة"
+
+#~ msgid "Couldn't clone the duplicates"
+#~ msgstr "تعذر استنساخ الملفات المكررة"
+
+#~ msgid "Couldn't hard-link “{name}”"
+#~ msgstr "تعذر الربط الثابت للملف «{name}»"
+
+#~ msgid "Couldn't clone “{name}”"
+#~ msgstr "تعذر استنساخ «{name}»"
+
+#~ msgid "the other copy"
+#~ msgstr "النسخة الأخرى"
+
+#~ msgid "the {n} other copies"
+#~ msgstr "النسخ الأخرى ({n})"
+
+#~ msgid ""
+#~ "Replace {what} of “{name}” with hard links to it?\n"
+#~ "\n"
+#~ "Every path stays where it is and {freed} is freed, but they all become "
+#~ "one file: changing any of them changes them all, and they share one set "
+#~ "of dates and attributes. Each copy is compared byte for byte first."
+#~ msgstr ""
+#~ "هل تريد استبدال {what} من «{name}» بارتباطات ثابتة به؟\n"
+#~ "\n"
+#~ "يبقى كل مسار في مكانه وتتحرر مساحة {freed}، لكنها كلها تصبح ملفًا واحدًا: "
+#~ "تغيير أي منها يغيرها كلها، وتشترك في مجموعة واحدة من التواريخ والسمات. "
+#~ "تُقارن كل نسخة بايتًا بايتًا أولًا."
+
+#~ msgid ""
+#~ "Replace {what} of “{name}” with block clones of it?\n"
+#~ "\n"
+#~ "Every path stays where it is and {freed} is freed: the clones share its "
+#~ "space on this drive until one of them changes, and each stays a file of "
+#~ "its own, with its own dates. Each copy is compared byte for byte first, "
+#~ "and its clone again before it takes its place."
+#~ msgstr ""
+#~ "هل تريد استبدال {what} من «{name}» باستنساخات كتلية منه؟\n"
+#~ "\n"
+#~ "يبقى كل مسار في مكانه وتتحرر مساحة {freed}: تتشارك الاستنساخات مساحته على "
+#~ "محرك الأقراص هذا حتى يتغير أحدها، ويبقى كل منها ملفًا مستقلًا بتواريخه "
+#~ "الخاصة. تُقارن كل نسخة بايتًا بايتًا أولًا، ثم يُقارن استنساخها مرة أخرى "
+#~ "قبل أن يحل محلها."
+
+#~ msgid "Hard-link duplicates"
+#~ msgstr "ربط ثابت للملفات المكررة"
+
+#~ msgid "Clone duplicates"
+#~ msgstr "استنساخ الملفات المكررة"
+
+#~ msgid ""
+#~ "Replace all {files} duplicate files in {groups} groups with hard links to "
+#~ "the copy you keep?\n"
+#~ "\n"
+#~ "Every path stays where it is and {freed} is freed, but each group becomes "
+#~ "one file: changing any copy changes them all. Each copy is compared byte "
+#~ "for byte first."
+#~ msgstr ""
+#~ "هل تريد استبدال كل الملفات المكررة ({files}) في كل المجموعات ({groups}) "
+#~ "بارتباطات ثابتة بالنسخة التي تحتفظ بها؟\n"
+#~ "\n"
+#~ "يبقى كل مسار في مكانه وتتحرر مساحة {freed}، لكن كل مجموعة تصبح ملفًا "
+#~ "واحدًا: تغيير أي نسخة يغيرها كلها. تُقارن كل نسخة بايتًا بايتًا أولًا."
+
+#~ msgid ""
+#~ "Replace all {files} duplicate files in {groups} groups with block clones "
+#~ "of the copy you keep?\n"
+#~ "\n"
+#~ "Every path stays where it is and {freed} is freed: each group's clones "
+#~ "share its space until one changes, and each stays a file of its own. Each "
+#~ "copy is compared byte for byte first."
+#~ msgstr ""
+#~ "هل تريد استبدال كل الملفات المكررة ({files}) في كل المجموعات ({groups}) "
+#~ "باستنساخات كتلية من النسخة التي تحتفظ بها؟\n"
+#~ "\n"
+#~ "يبقى كل مسار في مكانه وتتحرر مساحة {freed}: تتشارك استنساخات كل مجموعة "
+#~ "مساحتها حتى يتغير أحدها، ويبقى كل منها ملفًا مستقلًا. تُقارن كل نسخة "
+#~ "بايتًا بايتًا أولًا."
+
+#~ msgid "Hard-link all duplicates"
+#~ msgstr "ربط ثابت لكل الملفات المكررة"
+
+#~ msgid "Clone all duplicates"
+#~ msgstr "استنساخ كل الملفات المكررة"
+
+#~ msgid "Hard-link all"
+#~ msgstr "ربط ثابت للكل"
+
+#~ msgid "Clone all"
+#~ msgstr "استنساخ الكل"
+
+#~ msgid "Linked {files} · reclaimed {size} in {time}"
+#~ msgstr "تم ربط {files} · استُعيدت مساحة {size} في {time}"
+
+#~ msgid "Cloned {files} · reclaimed {size} in {time}"
+#~ msgstr "تم استنساخ {files} · استُعيدت مساحة {size} في {time}"
+
+#~ msgid "Linked {files} · reclaimed {size}"
+#~ msgstr "تم ربط {files} · استُعيدت مساحة {size}"
+
+#~ msgid "Cloned {files} · reclaimed {size}"
+#~ msgstr "تم استنساخ {files} · استُعيدت مساحة {size}"
+
+#~ msgid ""
+#~ "{files} scanned → {sizes} same-size → {edge} same start and end → {groups}"
+#~ msgstr ""
+#~ "تم فحص {files} → {sizes} بالحجم نفسه → {edge} بالبداية والنهاية نفسيهما → "
+#~ "{groups}"
+
+#~ msgid "{n} duplicate group"
+#~ msgstr "مجموعة ملفات مكررة واحدة"
+
+#~ msgid "{n} duplicate groups"
+#~ msgstr "{n} مجموعة ملفات مكررة"
+
+#~ msgid "{n} already hard-linked, skipped"
+#~ msgstr "تم تخطي ما هو مرتبط ارتباطًا ثابتًا بالفعل: {n}"
+
+#~ msgid "this drive clones files, so copies can share their space"
+#~ msgstr "محرك الأقراص هذا يستنسخ الملفات، لذا يمكن للنسخ أن تتشارك مساحتها"
+
+#~ msgid ""
+#~ "On ReFS or a Dev Drive, a copy can be a clone of another file: it takes "
+#~ "no space of its own until one of them changes"
+#~ msgstr ""
+#~ "على ReFS أو Dev Drive، يمكن أن تكون النسخة استنساخًا لملف آخر: لا تشغل "
+#~ "مساحة خاصة بها حتى يتغير أحدهما"
+
+#~ msgid "{size} each · {wasted} duplicate"
+#~ msgstr "{size} لكل نسخة · {wasted} مكررة"
+
+#~ msgid "{verb} the other copies of “{name}”"
+#~ msgstr "{verb} للنسخ الأخرى من «{name}»"
+
+#~ msgid "Recycle the other copies of “{name}”"
+#~ msgstr "نقل النسخ الأخرى من «{name}» إلى سلة المحذوفات"
+
+#~ msgid "{size} each"
+#~ msgstr "{size} لكل نسخة"
+
+#~ msgid "{size} duplicate"
+#~ msgstr "{size} مكررة"
+
+#~ msgid "Move non-kept copies to the Recycle Bin"
+#~ msgstr "نقل النسخ غير المحتفظ بها إلى سلة المحذوفات"
+
+#~ msgid "Keep"
+#~ msgstr "يُحتفظ بها"
+
+#~ msgid "Duplicate"
+#~ msgstr "مكررة"
+
+#~ msgid "This copy will be kept"
+#~ msgstr "سيُحتفظ بهذه النسخة"
+
+#~ msgid "Click to keep this copy instead"
+#~ msgstr "انقر للاحتفاظ بهذه النسخة بدلًا من ذلك"
+
+#~ msgid "The copy to keep"
+#~ msgstr "النسخة التي سيُحتفظ بها"
+
+#~ msgid "Keep {path}"
+#~ msgstr "الاحتفاظ بالنسخة {path}"
+
+#~ msgid "Open file location of {path}"
+#~ msgstr "فتح موقع الملف {path}"
+
+#~ msgid "Checked {files} in {time}."
+#~ msgstr "تم فحص {files} في {time}."
+
+#~ msgid "{n} already-hardlinked files were skipped."
+#~ msgstr "تم تخطي ملفات مرتبطة ارتباطًا ثابتًا بالفعل: {n}."
+
+#~ msgid "{size} reclaimable"
+#~ msgstr "يمكن استعادة {size}"
+
+#~ msgid "Comparing sizes, then contents…"
+#~ msgstr "جارٍ مقارنة الأحجام، ثم المحتويات…"
+
+#~ msgid "Scan again"
+#~ msgstr "إعادة الفحص"
+
+#~ msgid "Couldn't scan for duplicates"
+#~ msgstr "تعذر البحث عن الملفات المكررة"
+
+#~ msgid "No duplicate files found"
+#~ msgstr "لم يُعثر على ملفات مكررة"
+
+#~ msgid "Duplicate groups"
+#~ msgstr "مجموعات الملفات المكررة"
+
+#~ msgid "{groups} ({dups}) in {time}"
+#~ msgstr "{groups} ({dups}) في {time}"
+
+#~ msgid "{n} duplicate"
+#~ msgstr "ملف مكرر واحد"
+
+#~ msgid "{n} duplicates"
+#~ msgstr "{n} ملف مكرر"
+
+#~ msgid "Recycle all"
+#~ msgstr "نقل الكل إلى سلة المحذوفات"
+
+#~ msgid "Duplicate files in “{name}”"
+#~ msgstr "الملفات المكررة في «{name}»"
 
 #~ msgid "What's locking this folder?"
 #~ msgstr "ما الذي يقفل هذا المجلد؟"

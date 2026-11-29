@@ -247,7 +247,6 @@ fn the_drive_actions_say_which_drive_they_are_for_and_leave_it_closed(cx: &mut T
     let events = record(&mut visual, &view);
     // The drives follow the two folders, so C: is the drive at index 2.
     click(&mut visual, ("this-pc-recent", 2_usize));
-    click(&mut visual, ("this-pc-duplicates", 2_usize));
     assert_eq!(
         path(&mut visual, &explorer),
         THIS_PC,
@@ -257,10 +256,9 @@ fn the_drive_actions_say_which_drive_they_are_for_and_leave_it_closed(cx: &mut T
     assert!(
         matches!(
             raised.as_slice(),
-            [ThisPcEvent::RecentChanges { path: first }, ThisPcEvent::FindDuplicates { path: second }]
-                if first == "C:\\" && second == "C:\\"
+            [ThisPcEvent::RecentChanges { path }] if path == "C:\\"
         ),
-        "the two actions raised their events: {raised:?}"
+        "the action raised its event: {raised:?}"
     );
 }
 
@@ -339,7 +337,6 @@ fn a_fixed_drive_without_a_size_has_no_actions(cx: &mut TestAppContext) {
     assert_eq!(role_of(&mut visual, "Local Disk (D:)"), Some(Role::Button));
     assert!(!has(&mut visual, "Safely eject Local Disk (D:)"));
     assert!(!has(&mut visual, "Recent changes"));
-    assert!(!has(&mut visual, "Find duplicate files"));
 }
 
 #[gpui_kit::test]

@@ -17,7 +17,6 @@ pub mod compare;
 pub mod convert;
 pub mod crash;
 pub mod data_lens;
-pub mod dedup;
 pub mod defender;
 pub mod dialogs;
 pub mod docconvert;

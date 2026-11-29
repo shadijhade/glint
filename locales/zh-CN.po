@@ -674,7 +674,6 @@ msgstr "网格：常规大小"
 #: crates/glint-ui/src/components/settings/tools.rs
 #: crates/glint-ui/src/components/sidebar/portals.rs
 #: crates/glint-ui/src/dialogs/check.rs crates/glint-ui/src/dialogs/cleanup.rs
-#: crates/glint-ui/src/dialogs/duplicates.rs
 #: crates/glint-ui/src/dialogs/history.rs
 #: crates/glint-ui/src/dialogs/timeline.rs
 #: crates/glint-ui/src/dialogs/versions.rs crates/glint-ui/src/dialogs/xray.rs
@@ -1001,7 +1000,6 @@ msgstr "向上（Alt+↑）"
 
 #: crates/glint-ui/src/components/address_bar/mod.rs
 #: crates/glint-ui/src/dialogs/check.rs crates/glint-ui/src/dialogs/cleanup.rs
-#: crates/glint-ui/src/dialogs/duplicates.rs
 #: crates/glint-ui/src/dialogs/history.rs
 #: crates/glint-ui/src/dialogs/timeline.rs
 #: crates/glint-ui/src/dialogs/versions.rs crates/glint-ui/src/dialogs/xray.rs
@@ -1545,11 +1543,6 @@ msgid "Clean up"
 msgstr "清理"
 
 #: crates/glint-ui/src/components/command_bar/menus.rs
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Find duplicate files in this folder"
-msgstr "在此文件夹中查找重复文件"
-
-#: crates/glint-ui/src/components/command_bar/menus.rs
 msgid "Clean up this folder…"
 msgstr "清理此文件夹…"
 
@@ -1701,10 +1694,8 @@ msgstr "全部解压：将全部内容解压到压缩包旁的文件夹"
 
 #: crates/glint-ui/src/components/command_bar/mod.rs
 #, fuzzy
-#| msgid ""
-#| "Tools: Terminal, File X-Ray, what's locking, recent changes, duplicate "
-#| "files"
-msgid "Tools: Terminal, File X-Ray, recent changes, duplicate files"
+#| msgid "Tools: Terminal, File X-Ray, recent changes, duplicate files"
+msgid "Tools: Terminal, File X-Ray, recent changes"
 msgstr "工具：终端、文件 X-Ray、什么在锁定、最近更改、重复文件"
 
 #: crates/glint-ui/src/components/command_bar/mod.rs
@@ -1846,7 +1837,6 @@ msgstr "磁盘占用：显示是什么填满了此文件夹的地图，即时搜
 #: crates/glint-ui/src/dialogs/backup.rs crates/glint-ui/src/dialogs/check.rs
 #: crates/glint-ui/src/dialogs/cleanup.rs
 #: crates/glint-ui/src/dialogs/compress_in_place.rs
-#: crates/glint-ui/src/dialogs/duplicates.rs
 #: crates/glint-ui/src/dialogs/marks_export.rs
 #: crates/glint-ui/src/dialogs/media_tools.rs
 #: crates/glint-ui/src/dialogs/share.rs crates/glint-ui/src/notices.rs
@@ -2162,7 +2152,6 @@ msgstr "{state}：{files}（{size}）"
 #: crates/glint-ui/src/dialogs/action_run.rs
 #: crates/glint-ui/src/dialogs/backup.rs crates/glint-ui/src/dialogs/cleanup.rs
 #: crates/glint-ui/src/dialogs/compress_in_place.rs
-#: crates/glint-ui/src/dialogs/duplicates.rs
 #: crates/glint-ui/src/dialogs/media.rs crates/glint-ui/src/dialogs/metadata.rs
 #: crates/glint-ui/src/dialogs/pdf.rs crates/glint-ui/src/dialogs/rules.rs
 #: crates/glint-ui/src/dialogs/share.rs crates/glint-ui/src/dialogs/shrink.rs
@@ -2181,7 +2170,6 @@ msgstr "{n} 个文件"
 #: crates/glint-ui/src/dialogs/action_run.rs
 #: crates/glint-ui/src/dialogs/backup.rs crates/glint-ui/src/dialogs/cleanup.rs
 #: crates/glint-ui/src/dialogs/compress_in_place.rs
-#: crates/glint-ui/src/dialogs/duplicates.rs
 #: crates/glint-ui/src/dialogs/media.rs crates/glint-ui/src/dialogs/metadata.rs
 #: crates/glint-ui/src/dialogs/pdf.rs crates/glint-ui/src/dialogs/rules.rs
 #: crates/glint-ui/src/dialogs/share.rs crates/glint-ui/src/dialogs/shrink.rs
@@ -3874,12 +3862,6 @@ msgstr "清理与分享"
 
 #: crates/glint-ui/src/components/menus/folder.rs
 #: crates/glint-ui/src/components/menus/item.rs
-#: crates/glint-ui/src/components/this_pc/mod.rs
-msgid "Find duplicate files"
-msgstr "查找重复文件"
-
-#: crates/glint-ui/src/components/menus/folder.rs
-#: crates/glint-ui/src/components/menus/item.rs
 msgid "Clean up…"
 msgstr "清理…"
 
@@ -4072,7 +4054,6 @@ msgid "Open {n} items"
 msgstr "打开 {n} 个项目"
 
 #: crates/glint-ui/src/components/menus/item.rs
-#: crates/glint-ui/src/dialogs/duplicates.rs
 #: crates/glint-ui/src/dialogs/timeline.rs
 msgid "Open file location"
 msgstr "打开文件所在位置"
@@ -11027,13 +11008,11 @@ msgstr "{groups} · 额外副本中有 {spare}"
 
 #. a count of one: {n} is 1
 #: crates/glint-ui/src/dialogs/cleanup.rs
-#: crates/glint-ui/src/dialogs/duplicates.rs
 msgid "{n} group"
 msgstr "{n} 组"
 
 #. a count other than one: {n} is the number
 #: crates/glint-ui/src/dialogs/cleanup.rs
-#: crates/glint-ui/src/dialogs/duplicates.rs
 msgid "{n} groups"
 msgstr "{n} 组"
 
@@ -11192,7 +11171,6 @@ msgid "Looking below “{folder}”…"
 msgstr "正在查看“{folder}”下方…"
 
 #: crates/glint-ui/src/dialogs/cleanup.rs
-#: crates/glint-ui/src/dialogs/duplicates.rs
 msgid "Stopped before it finished"
 msgstr "在完成前停止"
 
@@ -11242,7 +11220,6 @@ msgid ""
 msgstr "重命名为表明其内容的扩展名：Ctrl+Z 可恢复"
 
 #: crates/glint-ui/src/dialogs/cleanup.rs
-#: crates/glint-ui/src/dialogs/duplicates.rs
 msgid "Recycle"
 msgstr "回收"
 
@@ -12416,285 +12393,6 @@ msgstr "“转换文档”接受 Word、OpenDocument、Markdown、HTML、EPUB、
 #: crates/glint-ui/src/dialogs/doc_convert.rs
 msgid "Convert document"
 msgstr "转换文档"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Hard-link"
-msgstr "硬链接"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Clone"
-msgstr "克隆"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Hard-link all ({n})"
-msgstr "全部硬链接（{n}）"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Clone all ({n})"
-msgstr "全部克隆（{n}）"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid ""
-"Replace the other copies with hard links to the one you keep: the paths "
-"stay, the space is freed, and they become one file"
-msgstr "用硬链接替换其他副本，指向你保留的那个：路径保留，空间释放，它们成为一个文件"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid ""
-"Replace the other copies with block clones of the one you keep: the paths "
-"stay and the space is freed, and each stays a file of its own"
-msgstr "用块克隆替换其他副本，指向你保留的那个：路径保留，空间释放，各自仍为独立文件"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Couldn't hard-link the duplicates"
-msgstr "无法硬链接重复项"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Couldn't clone the duplicates"
-msgstr "无法克隆重复项"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Couldn't hard-link “{name}”"
-msgstr "无法硬链接“{name}”"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Couldn't clone “{name}”"
-msgstr "无法克隆“{name}”"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "the other copy"
-msgstr "另一个副本"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "the {n} other copies"
-msgstr "另外 {n} 个副本"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid ""
-"Replace {what} of “{name}” with hard links to it?\n"
-"\n"
-"Every path stays where it is and {freed} is freed, but they all become one "
-"file: changing any of them changes them all, and they share one set of dates "
-"and attributes. Each copy is compared byte for byte first."
-msgstr ""
-"用指向它的硬链接替换“{name}”的 {what}？\n"
-"\n"
-"每个路径都保留原位并释放 {freed} 空间，但它们会合并为一个文件：更改其中任何一个都会更改全部，它们共享一套日期和属性。每个副本都会先逐字节比较。"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid ""
-"Replace {what} of “{name}” with block clones of it?\n"
-"\n"
-"Every path stays where it is and {freed} is freed: the clones share its "
-"space on this drive until one of them changes, and each stays a file of its "
-"own, with its own dates. Each copy is compared byte for byte first, and its "
-"clone again before it takes its place."
-msgstr ""
-"用块克隆替换“{name}”的 {what}？\n"
-"\n"
-"每个路径都保留原位并释放 {freed} "
-"空间：克隆在此驱动器上共享空间，直到其中一个更改，各自仍为独立文件，拥有自己的日期。每个副本都会先逐字节比较，且其克隆在就位前会再次比较。"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Hard-link duplicates"
-msgstr "硬链接重复项"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Clone duplicates"
-msgstr "克隆重复项"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid ""
-"Replace all {files} duplicate files in {groups} groups with hard links to "
-"the copy you keep?\n"
-"\n"
-"Every path stays where it is and {freed} is freed, but each group becomes "
-"one file: changing any copy changes them all. Each copy is compared byte for "
-"byte first."
-msgstr ""
-"用硬链接替换全部 {groups} 组中的 {files} 个重复文件，指向你保留的副本？\n"
-"\n"
-"每个路径都保留原位并释放 {freed} 空间，但每组会合并为一个文件：更改任何副本都会更改全部。每个副本都会先逐字节比较。"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid ""
-"Replace all {files} duplicate files in {groups} groups with block clones of "
-"the copy you keep?\n"
-"\n"
-"Every path stays where it is and {freed} is freed: each group's clones share "
-"its space until one changes, and each stays a file of its own. Each copy is "
-"compared byte for byte first."
-msgstr ""
-"用块克隆替换全部 {groups} 组中的 {files} 个重复文件，指向你保留的副本？\n"
-"\n"
-"每个路径都保留原位并释放 {freed} 空间：每组的克隆共享空间，直到其中一个更改，各自仍为独立文件。每个副本都会先逐字节比较。"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Hard-link all duplicates"
-msgstr "硬链接全部重复项"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Clone all duplicates"
-msgstr "克隆全部重复项"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Hard-link all"
-msgstr "全部硬链接"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Clone all"
-msgstr "全部克隆"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Linked {files} · reclaimed {size} in {time}"
-msgstr "已链接 {files} · 用时 {time} 回收 {size}"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Cloned {files} · reclaimed {size} in {time}"
-msgstr "已克隆 {files} · 用时 {time} 回收 {size}"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Linked {files} · reclaimed {size}"
-msgstr "已链接 {files} · 回收 {size}"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Cloned {files} · reclaimed {size}"
-msgstr "已克隆 {files} · 回收 {size}"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid ""
-"{files} scanned → {sizes} same-size → {edge} same start and end → {groups}"
-msgstr "扫描 {files} → 同大小 {sizes} → 首尾相同 {edge} → {groups}"
-
-#. a count of one: {n} is 1
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "{n} duplicate group"
-msgstr "{n} 个重复组"
-
-#. a count other than one: {n} is the number
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "{n} duplicate groups"
-msgstr "{n} 个重复组"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "{n} already hard-linked, skipped"
-msgstr "{n} 个已硬链接，已跳过"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "this drive clones files, so copies can share their space"
-msgstr "此驱动器可克隆文件，因此副本可共享空间"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid ""
-"On ReFS or a Dev Drive, a copy can be a clone of another file: it takes no "
-"space of its own until one of them changes"
-msgstr "在 ReFS 或 Dev Drive 上，副本可以是另一文件的克隆：在其中一个更改前不占用自身空间"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "{size} each · {wasted} duplicate"
-msgstr "每个 {size} · 重复 {wasted}"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "{verb} the other copies of “{name}”"
-msgstr "{verb}“{name}”的其他副本"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Recycle the other copies of “{name}”"
-msgstr "回收“{name}”的其他副本"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "{size} each"
-msgstr "每个 {size}"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "{size} duplicate"
-msgstr "重复 {size}"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Move non-kept copies to the Recycle Bin"
-msgstr "将未保留的副本移到回收站"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Keep"
-msgstr "保留"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Duplicate"
-msgstr "重复"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "This copy will be kept"
-msgstr "将保留此副本"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Click to keep this copy instead"
-msgstr "点击改为保留此副本"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "The copy to keep"
-msgstr "要保留的副本"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Keep {path}"
-msgstr "保留 {path}"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Open file location of {path}"
-msgstr "打开 {path} 的文件位置"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Checked {files} in {time}."
-msgstr "用时 {time} 检查了 {files}。"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "{n} already-hardlinked files were skipped."
-msgstr "已跳过 {n} 个已硬链接的文件。"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "{size} reclaimable"
-msgstr "可回收 {size}"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Comparing sizes, then contents…"
-msgstr "正在比较大小，然后内容…"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Scan again"
-msgstr "再次扫描"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Couldn't scan for duplicates"
-msgstr "无法扫描重复项"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "No duplicate files found"
-msgstr "未找到重复文件"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Duplicate groups"
-msgstr "重复组"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "{groups} ({dups}) in {time}"
-msgstr "{groups}（{dups}）用时 {time}"
-
-#. a count of one: {n} is 1
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "{n} duplicate"
-msgstr "{n} 个重复项"
-
-#. a count other than one: {n} is the number
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "{n} duplicates"
-msgstr "{n} 个重复项"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Recycle all"
-msgstr "全部回收"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Duplicate files in “{name}”"
-msgstr "“{name}”中的重复文件"
 
 #: crates/glint-ui/src/dialogs/history.rs
 msgid "Renamed"
@@ -16997,6 +16695,233 @@ msgstr "对于压缩包内的内容，预览窗格（Alt+P）显示其详情。"
 #: crates/glint-ui/src/workspace.rs
 msgid "Properties are for files on disk"
 msgstr "属性适用于磁盘上的文件"
+
+#~ msgid "Find duplicate files in this folder"
+#~ msgstr "在此文件夹中查找重复文件"
+
+#~ msgid "Tools: Terminal, File X-Ray, recent changes, duplicate files"
+#~ msgstr "工具：终端、文件 X-Ray、什么在锁定、最近更改、重复文件"
+
+#~ msgid "Find duplicate files"
+#~ msgstr "查找重复文件"
+
+#~ msgid "Hard-link"
+#~ msgstr "硬链接"
+
+#~ msgid "Clone"
+#~ msgstr "克隆"
+
+#~ msgid "Hard-link all ({n})"
+#~ msgstr "全部硬链接（{n}）"
+
+#~ msgid "Clone all ({n})"
+#~ msgstr "全部克隆（{n}）"
+
+#~ msgid ""
+#~ "Replace the other copies with hard links to the one you keep: the paths "
+#~ "stay, the space is freed, and they become one file"
+#~ msgstr "用硬链接替换其他副本，指向你保留的那个：路径保留，空间释放，它们成为一个文件"
+
+#~ msgid ""
+#~ "Replace the other copies with block clones of the one you keep: the paths "
+#~ "stay and the space is freed, and each stays a file of its own"
+#~ msgstr "用块克隆替换其他副本，指向你保留的那个：路径保留，空间释放，各自仍为独立文件"
+
+#~ msgid "Couldn't hard-link the duplicates"
+#~ msgstr "无法硬链接重复项"
+
+#~ msgid "Couldn't clone the duplicates"
+#~ msgstr "无法克隆重复项"
+
+#~ msgid "Couldn't hard-link “{name}”"
+#~ msgstr "无法硬链接“{name}”"
+
+#~ msgid "Couldn't clone “{name}”"
+#~ msgstr "无法克隆“{name}”"
+
+#~ msgid "the other copy"
+#~ msgstr "另一个副本"
+
+#~ msgid "the {n} other copies"
+#~ msgstr "另外 {n} 个副本"
+
+#~ msgid ""
+#~ "Replace {what} of “{name}” with hard links to it?\n"
+#~ "\n"
+#~ "Every path stays where it is and {freed} is freed, but they all become "
+#~ "one file: changing any of them changes them all, and they share one set "
+#~ "of dates and attributes. Each copy is compared byte for byte first."
+#~ msgstr ""
+#~ "用指向它的硬链接替换“{name}”的 {what}？\n"
+#~ "\n"
+#~ "每个路径都保留原位并释放 {freed} "
+#~ "空间，但它们会合并为一个文件：更改其中任何一个都会更改全部，它们共享一套日期和属性。每个副本都会先逐字节比较。"
+
+#~ msgid ""
+#~ "Replace {what} of “{name}” with block clones of it?\n"
+#~ "\n"
+#~ "Every path stays where it is and {freed} is freed: the clones share its "
+#~ "space on this drive until one of them changes, and each stays a file of "
+#~ "its own, with its own dates. Each copy is compared byte for byte first, "
+#~ "and its clone again before it takes its place."
+#~ msgstr ""
+#~ "用块克隆替换“{name}”的 {what}？\n"
+#~ "\n"
+#~ "每个路径都保留原位并释放 {freed} "
+#~ "空间：克隆在此驱动器上共享空间，直到其中一个更改，各自仍为独立文件，拥有自己的日期。每个副本都会先逐字节比较，且其克隆在就位前会再次比较。"
+
+#~ msgid "Hard-link duplicates"
+#~ msgstr "硬链接重复项"
+
+#~ msgid "Clone duplicates"
+#~ msgstr "克隆重复项"
+
+#~ msgid ""
+#~ "Replace all {files} duplicate files in {groups} groups with hard links to "
+#~ "the copy you keep?\n"
+#~ "\n"
+#~ "Every path stays where it is and {freed} is freed, but each group becomes "
+#~ "one file: changing any copy changes them all. Each copy is compared byte "
+#~ "for byte first."
+#~ msgstr ""
+#~ "用硬链接替换全部 {groups} 组中的 {files} 个重复文件，指向你保留的副本？\n"
+#~ "\n"
+#~ "每个路径都保留原位并释放 {freed} 空间，但每组会合并为一个文件：更改任何副本都会更改全部。每个副本都会先逐字节比较。"
+
+#~ msgid ""
+#~ "Replace all {files} duplicate files in {groups} groups with block clones "
+#~ "of the copy you keep?\n"
+#~ "\n"
+#~ "Every path stays where it is and {freed} is freed: each group's clones "
+#~ "share its space until one changes, and each stays a file of its own. Each "
+#~ "copy is compared byte for byte first."
+#~ msgstr ""
+#~ "用块克隆替换全部 {groups} 组中的 {files} 个重复文件，指向你保留的副本？\n"
+#~ "\n"
+#~ "每个路径都保留原位并释放 {freed} 空间：每组的克隆共享空间，直到其中一个更改，各自仍为独立文件。每个副本都会先逐字节比较。"
+
+#~ msgid "Hard-link all duplicates"
+#~ msgstr "硬链接全部重复项"
+
+#~ msgid "Clone all duplicates"
+#~ msgstr "克隆全部重复项"
+
+#~ msgid "Hard-link all"
+#~ msgstr "全部硬链接"
+
+#~ msgid "Clone all"
+#~ msgstr "全部克隆"
+
+#~ msgid "Linked {files} · reclaimed {size} in {time}"
+#~ msgstr "已链接 {files} · 用时 {time} 回收 {size}"
+
+#~ msgid "Cloned {files} · reclaimed {size} in {time}"
+#~ msgstr "已克隆 {files} · 用时 {time} 回收 {size}"
+
+#~ msgid "Linked {files} · reclaimed {size}"
+#~ msgstr "已链接 {files} · 回收 {size}"
+
+#~ msgid "Cloned {files} · reclaimed {size}"
+#~ msgstr "已克隆 {files} · 回收 {size}"
+
+#~ msgid ""
+#~ "{files} scanned → {sizes} same-size → {edge} same start and end → {groups}"
+#~ msgstr "扫描 {files} → 同大小 {sizes} → 首尾相同 {edge} → {groups}"
+
+#~ msgid "{n} duplicate group"
+#~ msgstr "{n} 个重复组"
+
+#~ msgid "{n} duplicate groups"
+#~ msgstr "{n} 个重复组"
+
+#~ msgid "{n} already hard-linked, skipped"
+#~ msgstr "{n} 个已硬链接，已跳过"
+
+#~ msgid "this drive clones files, so copies can share their space"
+#~ msgstr "此驱动器可克隆文件，因此副本可共享空间"
+
+#~ msgid ""
+#~ "On ReFS or a Dev Drive, a copy can be a clone of another file: it takes "
+#~ "no space of its own until one of them changes"
+#~ msgstr "在 ReFS 或 Dev Drive 上，副本可以是另一文件的克隆：在其中一个更改前不占用自身空间"
+
+#~ msgid "{size} each · {wasted} duplicate"
+#~ msgstr "每个 {size} · 重复 {wasted}"
+
+#~ msgid "{verb} the other copies of “{name}”"
+#~ msgstr "{verb}“{name}”的其他副本"
+
+#~ msgid "Recycle the other copies of “{name}”"
+#~ msgstr "回收“{name}”的其他副本"
+
+#~ msgid "{size} each"
+#~ msgstr "每个 {size}"
+
+#~ msgid "{size} duplicate"
+#~ msgstr "重复 {size}"
+
+#~ msgid "Move non-kept copies to the Recycle Bin"
+#~ msgstr "将未保留的副本移到回收站"
+
+#~ msgid "Keep"
+#~ msgstr "保留"
+
+#~ msgid "Duplicate"
+#~ msgstr "重复"
+
+#~ msgid "This copy will be kept"
+#~ msgstr "将保留此副本"
+
+#~ msgid "Click to keep this copy instead"
+#~ msgstr "点击改为保留此副本"
+
+#~ msgid "The copy to keep"
+#~ msgstr "要保留的副本"
+
+#~ msgid "Keep {path}"
+#~ msgstr "保留 {path}"
+
+#~ msgid "Open file location of {path}"
+#~ msgstr "打开 {path} 的文件位置"
+
+#~ msgid "Checked {files} in {time}."
+#~ msgstr "用时 {time} 检查了 {files}。"
+
+#~ msgid "{n} already-hardlinked files were skipped."
+#~ msgstr "已跳过 {n} 个已硬链接的文件。"
+
+#~ msgid "{size} reclaimable"
+#~ msgstr "可回收 {size}"
+
+#~ msgid "Comparing sizes, then contents…"
+#~ msgstr "正在比较大小，然后内容…"
+
+#~ msgid "Scan again"
+#~ msgstr "再次扫描"
+
+#~ msgid "Couldn't scan for duplicates"
+#~ msgstr "无法扫描重复项"
+
+#~ msgid "No duplicate files found"
+#~ msgstr "未找到重复文件"
+
+#~ msgid "Duplicate groups"
+#~ msgstr "重复组"
+
+#~ msgid "{groups} ({dups}) in {time}"
+#~ msgstr "{groups}（{dups}）用时 {time}"
+
+#~ msgid "{n} duplicate"
+#~ msgstr "{n} 个重复项"
+
+#~ msgid "{n} duplicates"
+#~ msgstr "{n} 个重复项"
+
+#~ msgid "Recycle all"
+#~ msgstr "全部回收"
+
+#~ msgid "Duplicate files in “{name}”"
+#~ msgstr "“{name}”中的重复文件"
 
 #~ msgid "What's locking this folder?"
 #~ msgstr "什么在锁定此文件夹？"

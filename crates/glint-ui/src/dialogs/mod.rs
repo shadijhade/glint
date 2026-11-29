@@ -43,8 +43,6 @@ pub mod convert;
 pub mod data_tools;
 /// Converting documents.
 pub mod doc_convert;
-/// Duplicate files.
-pub mod duplicates;
 /// A file's history.
 pub mod history;
 /// Export marks…

@@ -1479,7 +1479,6 @@ impl Workspace {
                 .menus
                 .update(cx, |menus, cx| menus.open_folder_menu(path, *position, window, cx)),
             ThisPcEvent::RecentChanges { path } => dialogs::timeline::open(window, cx, path.clone()),
-            ThisPcEvent::FindDuplicates { path } => dialogs::duplicates::open(window, cx, path.clone()),
             // The drive's tile: This PC already opened the drive in the tab; its map comes up.
             ThisPcEvent::DiskUsage { tab, .. } => {
                 if !disk_usage::shows(cx, *tab) {
@@ -1515,7 +1514,6 @@ impl Workspace {
             // A menu covers the preview pane: Windows' previewer (a window of its own) steps aside meanwhile.
             MenuEvent::Shown => preview::cover(cx),
             MenuEvent::Closed => preview::uncover(cx),
-            MenuEvent::Duplicates { folder } => dialogs::duplicates::open(window, cx, folder.clone()),
             MenuEvent::Timeline { folder } => dialogs::timeline::open(window, cx, folder.clone()),
             MenuEvent::OpenTimeMachine { folder } => {
                 let target = folder.clone();

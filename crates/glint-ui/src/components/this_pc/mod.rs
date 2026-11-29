@@ -5,7 +5,7 @@
 //! - [`KnownTile`]s, icons from `kit::known_icon`: the known folders.
 //! - [`DriveTile`], titles in [`drive_title`]: the drives.
 //! - `kit::capacity_bar`, `kit::free_of`, `kit::drive_icon`: a drive's space and icon.
-//! - [`ThisPcEvent`]s for the disk-usage map, recent changes and duplicates: the windows that own them show them.
+//! - [`ThisPcEvent`]s for the disk-usage map and recent changes: the windows that own them show them.
 //! - [`ThisPc::eject`], through `Explorer::eject`.
 //! - The totals line above the drives (`model::totals`).
 //! - [`ThisPc::drag_over_tile`] and [`ThisPc::drop_on_tile`]: files dropped on a tile.
@@ -13,7 +13,7 @@
 //! **Keyboard.** Every tile is a tab stop. Tab and Shift+Tab move between them; the arrows move one tile to
 //! the next or previous (reversed in Arabic) and up or down a row of its grid, and the page scrolls so the tile
 //! with the focus is in view. Home and End go to the first and last tile; Enter and Space open the tile. A
-//! tile's own buttons (eject, map, recent changes, duplicates) are tab stops of their own, and their Enter and
+//! tile's own buttons (eject, map, recent changes) are tab stops of their own, and their Enter and
 //! Space are theirs. Those buttons show when the tile is hovered or has the focus inside it.
 //!
 //! **Mouse.** A click opens the folder or drive in this pane; a middle click opens it in a new tab; a right
@@ -57,8 +57,6 @@ pub enum ThisPcEvent {
     ContextMenu { path: String, position: Point<Pixels> },
     /// "Recent changes" on a drive: its timeline.
     RecentChanges { path: String },
-    /// "Find duplicate files" on a drive.
-    FindDuplicates { path: String },
     /// "Map disk usage" on a drive: the drive was opened in `tab`; show that tab's usage map, unless it's on.
     DiskUsage { tab: TabId, path: String },
 }
@@ -881,7 +879,6 @@ impl ThisPc {
         let eject_name = name.clone();
         let usage_path = tile.path.clone();
         let recent_path = tile.path.clone();
-        let duplicates_path = tile.path.clone();
 
         let eject = model::is_ejectable(tile.kind).then(|| {
             let label = t!("Safely eject {name}", name = name.clone());
@@ -896,7 +893,7 @@ impl ThisPc {
                     this.eject(eject_path.clone(), eject_name.clone(), window, cx);
                 }))
         });
-        let (map, recent, duplicates) = if tile.total > 0 {
+        let (map, recent) = if tile.total > 0 {
             let map = Button::new(("this-pc-map", index))
                 .ghost()
                 .xsmall()
@@ -919,21 +916,9 @@ impl ThisPc {
                         path: recent_path.clone(),
                     });
                 }));
-            let duplicates = Button::new(("this-pc-duplicates", index))
-                .ghost()
-                .xsmall()
-                .icon(IconName::Files)
-                .accessibility_label(t!("Find duplicate files"))
-                .tooltip(t!("Find duplicate files"))
-                .on_click(cx.listener(move |_, _: &ClickEvent, _, cx| {
-                    cx.stop_propagation();
-                    cx.emit(ThisPcEvent::FindDuplicates {
-                        path: duplicates_path.clone(),
-                    });
-                }));
-            (Some(map), Some(recent), Some(duplicates))
+            (Some(map), Some(recent))
         } else {
-            (None, None, None)
+            (None, None)
         };
 
         row_start()
@@ -945,7 +930,6 @@ impl ThisPc {
             .children(eject)
             .children(map)
             .children(recent)
-            .children(duplicates)
     }
 }
 

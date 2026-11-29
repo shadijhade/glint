@@ -232,7 +232,7 @@ fn a_folder_can_be_pasted_into_pinned_opened_beside_and_in_a_terminal() {
     // A folder is not run, and a terminal and folder tools are its own.
     assert!(find(&menu, "Open with…").is_none() && find(&menu, "Run in Windows Sandbox").is_none());
     assert!(find(&menu, "File X-Ray").is_none());
-    assert!(find(&menu, "Find duplicate files").is_some() && find(&menu, "Recent changes").is_some());
+    assert!(find(&menu, "Recent changes").is_some());
     // Pinned folders offer to be unpinned, in the accent color.
     let pinned = ItemCtx {
         pinned: vec![docs.path.clone()],
@@ -872,7 +872,6 @@ fn the_folder_shown_has_paste_undo_new_and_the_folders_tools() {
     assert_eq!(
         labels(submenu(&menu, "Clean up & share")),
         [
-            "Find duplicate files",
             "Clean up…",
             "A rule for this folder…",
             "-",
@@ -1791,13 +1790,13 @@ fn the_folder_shown_dispatches_new_folder_and_select_all_and_tells_the_window_th
     ui.open_background(at(100., 10.));
     ui.click("More");
     ui.click("Clean up & share");
-    ui.click("Find duplicate files");
+    ui.click("Clean up…");
     assert_eq!(
         ui.events(),
         [
             MenuEvent::FolderSizes,
             MenuEvent::PasteQueued { folder: "C:\\x".into() },
-            MenuEvent::Duplicates { folder: "C:\\x".into() },
+            MenuEvent::Cleanup { folder: "C:\\x".into() },
         ]
     );
 }

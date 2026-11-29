@@ -673,7 +673,6 @@ msgstr ""
 #: crates/glint-ui/src/components/settings/tools.rs
 #: crates/glint-ui/src/components/sidebar/portals.rs
 #: crates/glint-ui/src/dialogs/check.rs crates/glint-ui/src/dialogs/cleanup.rs
-#: crates/glint-ui/src/dialogs/duplicates.rs
 #: crates/glint-ui/src/dialogs/history.rs
 #: crates/glint-ui/src/dialogs/timeline.rs
 #: crates/glint-ui/src/dialogs/versions.rs crates/glint-ui/src/dialogs/xray.rs
@@ -1000,7 +999,6 @@ msgstr ""
 
 #: crates/glint-ui/src/components/address_bar/mod.rs
 #: crates/glint-ui/src/dialogs/check.rs crates/glint-ui/src/dialogs/cleanup.rs
-#: crates/glint-ui/src/dialogs/duplicates.rs
 #: crates/glint-ui/src/dialogs/history.rs
 #: crates/glint-ui/src/dialogs/timeline.rs
 #: crates/glint-ui/src/dialogs/versions.rs crates/glint-ui/src/dialogs/xray.rs
@@ -1544,11 +1542,6 @@ msgid "Clean up"
 msgstr ""
 
 #: crates/glint-ui/src/components/command_bar/menus.rs
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Find duplicate files in this folder"
-msgstr ""
-
-#: crates/glint-ui/src/components/command_bar/menus.rs
 msgid "Clean up this folder…"
 msgstr ""
 
@@ -1699,7 +1692,7 @@ msgid "Extract all: everything into a folder next to the archive"
 msgstr ""
 
 #: crates/glint-ui/src/components/command_bar/mod.rs
-msgid "Tools: Terminal, File X-Ray, recent changes, duplicate files"
+msgid "Tools: Terminal, File X-Ray, recent changes"
 msgstr ""
 
 #: crates/glint-ui/src/components/command_bar/mod.rs
@@ -1841,7 +1834,6 @@ msgstr ""
 #: crates/glint-ui/src/dialogs/backup.rs crates/glint-ui/src/dialogs/check.rs
 #: crates/glint-ui/src/dialogs/cleanup.rs
 #: crates/glint-ui/src/dialogs/compress_in_place.rs
-#: crates/glint-ui/src/dialogs/duplicates.rs
 #: crates/glint-ui/src/dialogs/marks_export.rs
 #: crates/glint-ui/src/dialogs/media_tools.rs
 #: crates/glint-ui/src/dialogs/share.rs crates/glint-ui/src/notices.rs
@@ -2157,7 +2149,6 @@ msgstr ""
 #: crates/glint-ui/src/dialogs/action_run.rs
 #: crates/glint-ui/src/dialogs/backup.rs crates/glint-ui/src/dialogs/cleanup.rs
 #: crates/glint-ui/src/dialogs/compress_in_place.rs
-#: crates/glint-ui/src/dialogs/duplicates.rs
 #: crates/glint-ui/src/dialogs/media.rs crates/glint-ui/src/dialogs/metadata.rs
 #: crates/glint-ui/src/dialogs/pdf.rs crates/glint-ui/src/dialogs/rules.rs
 #: crates/glint-ui/src/dialogs/share.rs crates/glint-ui/src/dialogs/shrink.rs
@@ -2176,7 +2167,6 @@ msgstr ""
 #: crates/glint-ui/src/dialogs/action_run.rs
 #: crates/glint-ui/src/dialogs/backup.rs crates/glint-ui/src/dialogs/cleanup.rs
 #: crates/glint-ui/src/dialogs/compress_in_place.rs
-#: crates/glint-ui/src/dialogs/duplicates.rs
 #: crates/glint-ui/src/dialogs/media.rs crates/glint-ui/src/dialogs/metadata.rs
 #: crates/glint-ui/src/dialogs/pdf.rs crates/glint-ui/src/dialogs/rules.rs
 #: crates/glint-ui/src/dialogs/share.rs crates/glint-ui/src/dialogs/shrink.rs
@@ -3854,12 +3844,6 @@ msgstr ""
 
 #: crates/glint-ui/src/components/menus/folder.rs
 #: crates/glint-ui/src/components/menus/item.rs
-#: crates/glint-ui/src/components/this_pc/mod.rs
-msgid "Find duplicate files"
-msgstr ""
-
-#: crates/glint-ui/src/components/menus/folder.rs
-#: crates/glint-ui/src/components/menus/item.rs
 msgid "Clean up…"
 msgstr ""
 
@@ -4052,7 +4036,6 @@ msgid "Open {n} items"
 msgstr ""
 
 #: crates/glint-ui/src/components/menus/item.rs
-#: crates/glint-ui/src/dialogs/duplicates.rs
 #: crates/glint-ui/src/dialogs/timeline.rs
 msgid "Open file location"
 msgstr ""
@@ -10976,13 +10959,11 @@ msgstr ""
 
 #. a count of one: {n} is 1
 #: crates/glint-ui/src/dialogs/cleanup.rs
-#: crates/glint-ui/src/dialogs/duplicates.rs
 msgid "{n} group"
 msgstr ""
 
 #. a count other than one: {n} is the number
 #: crates/glint-ui/src/dialogs/cleanup.rs
-#: crates/glint-ui/src/dialogs/duplicates.rs
 msgid "{n} groups"
 msgstr ""
 
@@ -11141,7 +11122,6 @@ msgid "Looking below “{folder}”…"
 msgstr ""
 
 #: crates/glint-ui/src/dialogs/cleanup.rs
-#: crates/glint-ui/src/dialogs/duplicates.rs
 msgid "Stopped before it finished"
 msgstr ""
 
@@ -11191,7 +11171,6 @@ msgid ""
 msgstr ""
 
 #: crates/glint-ui/src/dialogs/cleanup.rs
-#: crates/glint-ui/src/dialogs/duplicates.rs
 msgid "Recycle"
 msgstr ""
 
@@ -12360,272 +12339,6 @@ msgstr ""
 
 #: crates/glint-ui/src/dialogs/doc_convert.rs
 msgid "Convert document"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Hard-link"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Clone"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Hard-link all ({n})"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Clone all ({n})"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid ""
-"Replace the other copies with hard links to the one you keep: the paths "
-"stay, the space is freed, and they become one file"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid ""
-"Replace the other copies with block clones of the one you keep: the paths "
-"stay and the space is freed, and each stays a file of its own"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Couldn't hard-link the duplicates"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Couldn't clone the duplicates"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Couldn't hard-link “{name}”"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Couldn't clone “{name}”"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "the other copy"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "the {n} other copies"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid ""
-"Replace {what} of “{name}” with hard links to it?\n"
-"\n"
-"Every path stays where it is and {freed} is freed, but they all become one "
-"file: changing any of them changes them all, and they share one set of dates "
-"and attributes. Each copy is compared byte for byte first."
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid ""
-"Replace {what} of “{name}” with block clones of it?\n"
-"\n"
-"Every path stays where it is and {freed} is freed: the clones share its "
-"space on this drive until one of them changes, and each stays a file of its "
-"own, with its own dates. Each copy is compared byte for byte first, and its "
-"clone again before it takes its place."
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Hard-link duplicates"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Clone duplicates"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid ""
-"Replace all {files} duplicate files in {groups} groups with hard links to "
-"the copy you keep?\n"
-"\n"
-"Every path stays where it is and {freed} is freed, but each group becomes "
-"one file: changing any copy changes them all. Each copy is compared byte for "
-"byte first."
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid ""
-"Replace all {files} duplicate files in {groups} groups with block clones of "
-"the copy you keep?\n"
-"\n"
-"Every path stays where it is and {freed} is freed: each group's clones share "
-"its space until one changes, and each stays a file of its own. Each copy is "
-"compared byte for byte first."
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Hard-link all duplicates"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Clone all duplicates"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Hard-link all"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Clone all"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Linked {files} · reclaimed {size} in {time}"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Cloned {files} · reclaimed {size} in {time}"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Linked {files} · reclaimed {size}"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Cloned {files} · reclaimed {size}"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid ""
-"{files} scanned → {sizes} same-size → {edge} same start and end → {groups}"
-msgstr ""
-
-#. a count of one: {n} is 1
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "{n} duplicate group"
-msgstr ""
-
-#. a count other than one: {n} is the number
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "{n} duplicate groups"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "{n} already hard-linked, skipped"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "this drive clones files, so copies can share their space"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid ""
-"On ReFS or a Dev Drive, a copy can be a clone of another file: it takes no "
-"space of its own until one of them changes"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "{size} each · {wasted} duplicate"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "{verb} the other copies of “{name}”"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Recycle the other copies of “{name}”"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "{size} each"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "{size} duplicate"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Move non-kept copies to the Recycle Bin"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Keep"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Duplicate"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "This copy will be kept"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Click to keep this copy instead"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "The copy to keep"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Keep {path}"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Open file location of {path}"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Checked {files} in {time}."
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "{n} already-hardlinked files were skipped."
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "{size} reclaimable"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Comparing sizes, then contents…"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Scan again"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Couldn't scan for duplicates"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "No duplicate files found"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Duplicate groups"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "{groups} ({dups}) in {time}"
-msgstr ""
-
-#. a count of one: {n} is 1
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "{n} duplicate"
-msgstr ""
-
-#. a count other than one: {n} is the number
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "{n} duplicates"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Recycle all"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Duplicate files in “{name}”"
 msgstr ""
 
 #: crates/glint-ui/src/dialogs/history.rs

@@ -752,7 +752,6 @@ fn the_tools_menu_grows_as_the_bar_folds_and_is_greyed_for_what_cant_be_done() {
             "Recent changes in this folder",
             "Moved and deleted: where did a file go?",
             "# Clean up",
-            "Find duplicate files in this folder",
             "Clean up this folder…",
             "Folder rules: sort out what comes in…",
             "# Share",
@@ -776,7 +775,7 @@ fn the_tools_menu_grows_as_the_bar_folds_and_is_greyed_for_what_cant_be_done() {
         assert!(!plain.iter().any(|row| row == gone), "{gone}");
     }
     assert!(!nodes.iter().any(|node| matches!(node, Node::Item(e) if e.disabled)));
-    assert!(!entry(&nodes, "Find duplicate files in this folder").disabled);
+    assert!(!entry(&nodes, "Clean up this folder…").disabled);
 
     // A running measure says Stop; the map says how to get back.
     let mut mapped = f.clone();

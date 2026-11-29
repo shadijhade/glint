@@ -686,7 +686,6 @@ msgstr "Raster: die übliche Größe"
 #: crates/glint-ui/src/components/settings/tools.rs
 #: crates/glint-ui/src/components/sidebar/portals.rs
 #: crates/glint-ui/src/dialogs/check.rs crates/glint-ui/src/dialogs/cleanup.rs
-#: crates/glint-ui/src/dialogs/duplicates.rs
 #: crates/glint-ui/src/dialogs/history.rs
 #: crates/glint-ui/src/dialogs/timeline.rs
 #: crates/glint-ui/src/dialogs/versions.rs crates/glint-ui/src/dialogs/xray.rs
@@ -1021,7 +1020,6 @@ msgstr "Nach oben (Alt+Up)"
 
 #: crates/glint-ui/src/components/address_bar/mod.rs
 #: crates/glint-ui/src/dialogs/check.rs crates/glint-ui/src/dialogs/cleanup.rs
-#: crates/glint-ui/src/dialogs/duplicates.rs
 #: crates/glint-ui/src/dialogs/history.rs
 #: crates/glint-ui/src/dialogs/timeline.rs
 #: crates/glint-ui/src/dialogs/versions.rs crates/glint-ui/src/dialogs/xray.rs
@@ -1567,11 +1565,6 @@ msgid "Clean up"
 msgstr "Aufräumen"
 
 #: crates/glint-ui/src/components/command_bar/menus.rs
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Find duplicate files in this folder"
-msgstr "Doppelte Dateien in diesem Ordner finden"
-
-#: crates/glint-ui/src/components/command_bar/menus.rs
 msgid "Clean up this folder…"
 msgstr "Diesen Ordner aufräumen…"
 
@@ -1729,10 +1722,8 @@ msgstr "Alle entpacken: alles in einen Ordner neben dem Archiv"
 
 #: crates/glint-ui/src/components/command_bar/mod.rs
 #, fuzzy
-#| msgid ""
-#| "Tools: Terminal, File X-Ray, what's locking, recent changes, duplicate "
-#| "files"
-msgid "Tools: Terminal, File X-Ray, recent changes, duplicate files"
+#| msgid "Tools: Terminal, File X-Ray, recent changes, duplicate files"
+msgid "Tools: Terminal, File X-Ray, recent changes"
 msgstr ""
 "Tools: Terminal, Datei-X-Ray, was blockiert, letzte Änderungen, doppelte "
 "Dateien"
@@ -1889,7 +1880,6 @@ msgstr ""
 #: crates/glint-ui/src/dialogs/backup.rs crates/glint-ui/src/dialogs/check.rs
 #: crates/glint-ui/src/dialogs/cleanup.rs
 #: crates/glint-ui/src/dialogs/compress_in_place.rs
-#: crates/glint-ui/src/dialogs/duplicates.rs
 #: crates/glint-ui/src/dialogs/marks_export.rs
 #: crates/glint-ui/src/dialogs/media_tools.rs
 #: crates/glint-ui/src/dialogs/share.rs crates/glint-ui/src/notices.rs
@@ -2221,7 +2211,6 @@ msgstr "{state}: {files} ({size})"
 #: crates/glint-ui/src/dialogs/action_run.rs
 #: crates/glint-ui/src/dialogs/backup.rs crates/glint-ui/src/dialogs/cleanup.rs
 #: crates/glint-ui/src/dialogs/compress_in_place.rs
-#: crates/glint-ui/src/dialogs/duplicates.rs
 #: crates/glint-ui/src/dialogs/media.rs crates/glint-ui/src/dialogs/metadata.rs
 #: crates/glint-ui/src/dialogs/pdf.rs crates/glint-ui/src/dialogs/rules.rs
 #: crates/glint-ui/src/dialogs/share.rs crates/glint-ui/src/dialogs/shrink.rs
@@ -2240,7 +2229,6 @@ msgstr "{n} Datei"
 #: crates/glint-ui/src/dialogs/action_run.rs
 #: crates/glint-ui/src/dialogs/backup.rs crates/glint-ui/src/dialogs/cleanup.rs
 #: crates/glint-ui/src/dialogs/compress_in_place.rs
-#: crates/glint-ui/src/dialogs/duplicates.rs
 #: crates/glint-ui/src/dialogs/media.rs crates/glint-ui/src/dialogs/metadata.rs
 #: crates/glint-ui/src/dialogs/pdf.rs crates/glint-ui/src/dialogs/rules.rs
 #: crates/glint-ui/src/dialogs/share.rs crates/glint-ui/src/dialogs/shrink.rs
@@ -4016,12 +4004,6 @@ msgstr "Aufräumen & teilen"
 
 #: crates/glint-ui/src/components/menus/folder.rs
 #: crates/glint-ui/src/components/menus/item.rs
-#: crates/glint-ui/src/components/this_pc/mod.rs
-msgid "Find duplicate files"
-msgstr "Doppelte Dateien finden"
-
-#: crates/glint-ui/src/components/menus/folder.rs
-#: crates/glint-ui/src/components/menus/item.rs
 msgid "Clean up…"
 msgstr "Aufräumen…"
 
@@ -4216,7 +4198,6 @@ msgid "Open {n} items"
 msgstr "{n} Elemente öffnen"
 
 #: crates/glint-ui/src/components/menus/item.rs
-#: crates/glint-ui/src/dialogs/duplicates.rs
 #: crates/glint-ui/src/dialogs/timeline.rs
 msgid "Open file location"
 msgstr "Dateispeicherort öffnen"
@@ -11471,13 +11452,11 @@ msgstr "{groups} · {spare} in zusätzlichen Kopien"
 
 #. a count of one: {n} is 1
 #: crates/glint-ui/src/dialogs/cleanup.rs
-#: crates/glint-ui/src/dialogs/duplicates.rs
 msgid "{n} group"
 msgstr "{n} Gruppe"
 
 #. a count other than one: {n} is the number
 #: crates/glint-ui/src/dialogs/cleanup.rs
-#: crates/glint-ui/src/dialogs/duplicates.rs
 msgid "{n} groups"
 msgstr "{n} Gruppen"
 
@@ -11640,7 +11619,6 @@ msgid "Looking below “{folder}”…"
 msgstr "„{folder}“ wird durchsucht…"
 
 #: crates/glint-ui/src/dialogs/cleanup.rs
-#: crates/glint-ui/src/dialogs/duplicates.rs
 msgid "Stopped before it finished"
 msgstr "Vor dem Ende gestoppt"
 
@@ -11694,7 +11672,6 @@ msgstr ""
 "es rückgängig"
 
 #: crates/glint-ui/src/dialogs/cleanup.rs
-#: crates/glint-ui/src/dialogs/duplicates.rs
 msgid "Recycle"
 msgstr "In den Papierkorb"
 
@@ -12940,308 +12917,6 @@ msgstr ""
 #: crates/glint-ui/src/dialogs/doc_convert.rs
 msgid "Convert document"
 msgstr "Dokument konvertieren"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Hard-link"
-msgstr "Hardlink"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Clone"
-msgstr "Klonen"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Hard-link all ({n})"
-msgstr "Alle als Hardlink ({n})"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Clone all ({n})"
-msgstr "Alle klonen ({n})"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid ""
-"Replace the other copies with hard links to the one you keep: the paths "
-"stay, the space is freed, and they become one file"
-msgstr ""
-"Die anderen Kopien durch Hardlinks auf die behaltene Datei ersetzen: Die "
-"Pfade bleiben, der Speicherplatz wird frei, und sie werden zu einer einzigen "
-"Datei"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid ""
-"Replace the other copies with block clones of the one you keep: the paths "
-"stay and the space is freed, and each stays a file of its own"
-msgstr ""
-"Die anderen Kopien durch Blockklone der behaltenen Datei ersetzen: Die Pfade "
-"bleiben, der Speicherplatz wird frei, und jede bleibt eine eigene Datei"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Couldn't hard-link the duplicates"
-msgstr "Die Duplikate konnten nicht per Hardlink verknüpft werden"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Couldn't clone the duplicates"
-msgstr "Die Duplikate konnten nicht geklont werden"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Couldn't hard-link “{name}”"
-msgstr "„{name}“ konnte nicht per Hardlink verknüpft werden"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Couldn't clone “{name}”"
-msgstr "„{name}“ konnte nicht geklont werden"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "the other copy"
-msgstr "die andere Kopie"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "the {n} other copies"
-msgstr "die {n} anderen Kopien"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid ""
-"Replace {what} of “{name}” with hard links to it?\n"
-"\n"
-"Every path stays where it is and {freed} is freed, but they all become one "
-"file: changing any of them changes them all, and they share one set of dates "
-"and attributes. Each copy is compared byte for byte first."
-msgstr ""
-"Für „{name}“: {what} durch Hardlinks auf diese Datei ersetzen?\n"
-"\n"
-"Jeder Pfad bleibt, wo er ist, und {freed} werden frei, aber alle werden zu "
-"einer einzigen Datei: Eine Änderung an einer wirkt sich auf alle aus, und "
-"sie haben gemeinsame Datums- und Attributwerte. Jede Kopie wird zuvor Byte "
-"für Byte verglichen."
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid ""
-"Replace {what} of “{name}” with block clones of it?\n"
-"\n"
-"Every path stays where it is and {freed} is freed: the clones share its "
-"space on this drive until one of them changes, and each stays a file of its "
-"own, with its own dates. Each copy is compared byte for byte first, and its "
-"clone again before it takes its place."
-msgstr ""
-"Für „{name}“: {what} durch Blockklone dieser Datei ersetzen?\n"
-"\n"
-"Jeder Pfad bleibt, wo er ist, und {freed} werden frei: Die Klone teilen sich "
-"ihren Speicherplatz auf diesem Laufwerk, bis einer davon geändert wird, und "
-"jeder bleibt eine eigene Datei mit eigenen Datumswerten. Jede Kopie wird "
-"zuvor Byte für Byte verglichen, und ihr Klon noch einmal, bevor er ihren "
-"Platz einnimmt."
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Hard-link duplicates"
-msgstr "Duplikate per Hardlink verknüpfen"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Clone duplicates"
-msgstr "Duplikate klonen"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid ""
-"Replace all {files} duplicate files in {groups} groups with hard links to "
-"the copy you keep?\n"
-"\n"
-"Every path stays where it is and {freed} is freed, but each group becomes "
-"one file: changing any copy changes them all. Each copy is compared byte for "
-"byte first."
-msgstr ""
-"Alle {files} doppelten Dateien in {groups} Gruppen durch Hardlinks auf die "
-"behaltene Kopie ersetzen?\n"
-"\n"
-"Jeder Pfad bleibt, wo er ist, und {freed} werden frei, aber jede Gruppe wird "
-"zu einer einzigen Datei: Eine Änderung an einer Kopie wirkt sich auf alle "
-"aus. Jede Kopie wird zuvor Byte für Byte verglichen."
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid ""
-"Replace all {files} duplicate files in {groups} groups with block clones of "
-"the copy you keep?\n"
-"\n"
-"Every path stays where it is and {freed} is freed: each group's clones share "
-"its space until one changes, and each stays a file of its own. Each copy is "
-"compared byte for byte first."
-msgstr ""
-"Alle {files} doppelten Dateien in {groups} Gruppen durch Blockklone der "
-"behaltenen Kopie ersetzen?\n"
-"\n"
-"Jeder Pfad bleibt, wo er ist, und {freed} werden frei: Die Klone jeder "
-"Gruppe teilen sich ihren Speicherplatz, bis einer geändert wird, und jeder "
-"bleibt eine eigene Datei. Jede Kopie wird zuvor Byte für Byte verglichen."
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Hard-link all duplicates"
-msgstr "Alle Duplikate per Hardlink verknüpfen"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Clone all duplicates"
-msgstr "Alle Duplikate klonen"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Hard-link all"
-msgstr "Alle als Hardlink"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Clone all"
-msgstr "Alle klonen"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Linked {files} · reclaimed {size} in {time}"
-msgstr "{files} verknüpft · {size} freigegeben in {time}"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Cloned {files} · reclaimed {size} in {time}"
-msgstr "{files} geklont · {size} freigegeben in {time}"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Linked {files} · reclaimed {size}"
-msgstr "{files} verknüpft · {size} freigegeben"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Cloned {files} · reclaimed {size}"
-msgstr "{files} geklont · {size} freigegeben"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid ""
-"{files} scanned → {sizes} same-size → {edge} same start and end → {groups}"
-msgstr ""
-"{files} durchsucht → {sizes} gleich groß → {edge} gleicher Anfang und "
-"gleiches Ende → {groups}"
-
-#. a count of one: {n} is 1
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "{n} duplicate group"
-msgstr "{n} Duplikatgruppe"
-
-#. a count other than one: {n} is the number
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "{n} duplicate groups"
-msgstr "{n} Duplikatgruppen"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "{n} already hard-linked, skipped"
-msgstr "{n} bereits per Hardlink verknüpft, übersprungen"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "this drive clones files, so copies can share their space"
-msgstr ""
-"Dieses Laufwerk klont Dateien, sodass Kopien sich Speicherplatz teilen können"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid ""
-"On ReFS or a Dev Drive, a copy can be a clone of another file: it takes no "
-"space of its own until one of them changes"
-msgstr ""
-"Auf ReFS oder einem Dev Drive kann eine Kopie ein Klon einer anderen Datei "
-"sein: Sie belegt keinen eigenen Speicherplatz, bis eine der beiden geändert "
-"wird"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "{size} each · {wasted} duplicate"
-msgstr "je {size} · {wasted} doppelt"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "{verb} the other copies of “{name}”"
-msgstr "{verb}: die anderen Kopien von „{name}“"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Recycle the other copies of “{name}”"
-msgstr "Die anderen Kopien von „{name}“ in den Papierkorb verschieben"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "{size} each"
-msgstr "je {size}"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "{size} duplicate"
-msgstr "{size} doppelt"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Move non-kept copies to the Recycle Bin"
-msgstr "Nicht behaltene Kopien in den Papierkorb verschieben"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Keep"
-msgstr "Behalten"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Duplicate"
-msgstr "Duplikat"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "This copy will be kept"
-msgstr "Diese Kopie wird behalten"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Click to keep this copy instead"
-msgstr "Klicken, um stattdessen diese Kopie zu behalten"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "The copy to keep"
-msgstr "Die zu behaltende Kopie"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Keep {path}"
-msgstr "{path} behalten"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Open file location of {path}"
-msgstr "Dateispeicherort von {path} öffnen"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Checked {files} in {time}."
-msgstr "{files} in {time} geprüft."
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "{n} already-hardlinked files were skipped."
-msgstr "{n} bereits per Hardlink verknüpfte Dateien wurden übersprungen."
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "{size} reclaimable"
-msgstr "{size} freigebbar"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Comparing sizes, then contents…"
-msgstr "Größen werden verglichen, dann Inhalte…"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Scan again"
-msgstr "Erneut durchsuchen"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Couldn't scan for duplicates"
-msgstr "Die Suche nach Duplikaten ist fehlgeschlagen"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "No duplicate files found"
-msgstr "Keine doppelten Dateien gefunden"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Duplicate groups"
-msgstr "Duplikatgruppen"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "{groups} ({dups}) in {time}"
-msgstr "{groups} ({dups}) in {time}"
-
-#. a count of one: {n} is 1
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "{n} duplicate"
-msgstr "{n} Duplikat"
-
-#. a count other than one: {n} is the number
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "{n} duplicates"
-msgstr "{n} Duplikate"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Recycle all"
-msgstr "Alle in den Papierkorb"
-
-#: crates/glint-ui/src/dialogs/duplicates.rs
-msgid "Duplicate files in “{name}”"
-msgstr "Doppelte Dateien in „{name}“"
 
 #: crates/glint-ui/src/dialogs/history.rs
 msgid "Renamed"
@@ -17838,6 +17513,260 @@ msgstr ""
 #: crates/glint-ui/src/workspace.rs
 msgid "Properties are for files on disk"
 msgstr "Eigenschaften gibt es für Dateien auf dem Datenträger"
+
+#~ msgid "Find duplicate files in this folder"
+#~ msgstr "Doppelte Dateien in diesem Ordner finden"
+
+#~ msgid "Tools: Terminal, File X-Ray, recent changes, duplicate files"
+#~ msgstr ""
+#~ "Tools: Terminal, Datei-X-Ray, was blockiert, letzte Änderungen, doppelte "
+#~ "Dateien"
+
+#~ msgid "Find duplicate files"
+#~ msgstr "Doppelte Dateien finden"
+
+#~ msgid "Hard-link"
+#~ msgstr "Hardlink"
+
+#~ msgid "Clone"
+#~ msgstr "Klonen"
+
+#~ msgid "Hard-link all ({n})"
+#~ msgstr "Alle als Hardlink ({n})"
+
+#~ msgid "Clone all ({n})"
+#~ msgstr "Alle klonen ({n})"
+
+#~ msgid ""
+#~ "Replace the other copies with hard links to the one you keep: the paths "
+#~ "stay, the space is freed, and they become one file"
+#~ msgstr ""
+#~ "Die anderen Kopien durch Hardlinks auf die behaltene Datei ersetzen: Die "
+#~ "Pfade bleiben, der Speicherplatz wird frei, und sie werden zu einer "
+#~ "einzigen Datei"
+
+#~ msgid ""
+#~ "Replace the other copies with block clones of the one you keep: the paths "
+#~ "stay and the space is freed, and each stays a file of its own"
+#~ msgstr ""
+#~ "Die anderen Kopien durch Blockklone der behaltenen Datei ersetzen: Die "
+#~ "Pfade bleiben, der Speicherplatz wird frei, und jede bleibt eine eigene "
+#~ "Datei"
+
+#~ msgid "Couldn't hard-link the duplicates"
+#~ msgstr "Die Duplikate konnten nicht per Hardlink verknüpft werden"
+
+#~ msgid "Couldn't clone the duplicates"
+#~ msgstr "Die Duplikate konnten nicht geklont werden"
+
+#~ msgid "Couldn't hard-link “{name}”"
+#~ msgstr "„{name}“ konnte nicht per Hardlink verknüpft werden"
+
+#~ msgid "Couldn't clone “{name}”"
+#~ msgstr "„{name}“ konnte nicht geklont werden"
+
+#~ msgid "the other copy"
+#~ msgstr "die andere Kopie"
+
+#~ msgid "the {n} other copies"
+#~ msgstr "die {n} anderen Kopien"
+
+#~ msgid ""
+#~ "Replace {what} of “{name}” with hard links to it?\n"
+#~ "\n"
+#~ "Every path stays where it is and {freed} is freed, but they all become "
+#~ "one file: changing any of them changes them all, and they share one set "
+#~ "of dates and attributes. Each copy is compared byte for byte first."
+#~ msgstr ""
+#~ "Für „{name}“: {what} durch Hardlinks auf diese Datei ersetzen?\n"
+#~ "\n"
+#~ "Jeder Pfad bleibt, wo er ist, und {freed} werden frei, aber alle werden "
+#~ "zu einer einzigen Datei: Eine Änderung an einer wirkt sich auf alle aus, "
+#~ "und sie haben gemeinsame Datums- und Attributwerte. Jede Kopie wird zuvor "
+#~ "Byte für Byte verglichen."
+
+#~ msgid ""
+#~ "Replace {what} of “{name}” with block clones of it?\n"
+#~ "\n"
+#~ "Every path stays where it is and {freed} is freed: the clones share its "
+#~ "space on this drive until one of them changes, and each stays a file of "
+#~ "its own, with its own dates. Each copy is compared byte for byte first, "
+#~ "and its clone again before it takes its place."
+#~ msgstr ""
+#~ "Für „{name}“: {what} durch Blockklone dieser Datei ersetzen?\n"
+#~ "\n"
+#~ "Jeder Pfad bleibt, wo er ist, und {freed} werden frei: Die Klone teilen "
+#~ "sich ihren Speicherplatz auf diesem Laufwerk, bis einer davon geändert "
+#~ "wird, und jeder bleibt eine eigene Datei mit eigenen Datumswerten. Jede "
+#~ "Kopie wird zuvor Byte für Byte verglichen, und ihr Klon noch einmal, "
+#~ "bevor er ihren Platz einnimmt."
+
+#~ msgid "Hard-link duplicates"
+#~ msgstr "Duplikate per Hardlink verknüpfen"
+
+#~ msgid "Clone duplicates"
+#~ msgstr "Duplikate klonen"
+
+#~ msgid ""
+#~ "Replace all {files} duplicate files in {groups} groups with hard links to "
+#~ "the copy you keep?\n"
+#~ "\n"
+#~ "Every path stays where it is and {freed} is freed, but each group becomes "
+#~ "one file: changing any copy changes them all. Each copy is compared byte "
+#~ "for byte first."
+#~ msgstr ""
+#~ "Alle {files} doppelten Dateien in {groups} Gruppen durch Hardlinks auf "
+#~ "die behaltene Kopie ersetzen?\n"
+#~ "\n"
+#~ "Jeder Pfad bleibt, wo er ist, und {freed} werden frei, aber jede Gruppe "
+#~ "wird zu einer einzigen Datei: Eine Änderung an einer Kopie wirkt sich auf "
+#~ "alle aus. Jede Kopie wird zuvor Byte für Byte verglichen."
+
+#~ msgid ""
+#~ "Replace all {files} duplicate files in {groups} groups with block clones "
+#~ "of the copy you keep?\n"
+#~ "\n"
+#~ "Every path stays where it is and {freed} is freed: each group's clones "
+#~ "share its space until one changes, and each stays a file of its own. Each "
+#~ "copy is compared byte for byte first."
+#~ msgstr ""
+#~ "Alle {files} doppelten Dateien in {groups} Gruppen durch Blockklone der "
+#~ "behaltenen Kopie ersetzen?\n"
+#~ "\n"
+#~ "Jeder Pfad bleibt, wo er ist, und {freed} werden frei: Die Klone jeder "
+#~ "Gruppe teilen sich ihren Speicherplatz, bis einer geändert wird, und "
+#~ "jeder bleibt eine eigene Datei. Jede Kopie wird zuvor Byte für Byte "
+#~ "verglichen."
+
+#~ msgid "Hard-link all duplicates"
+#~ msgstr "Alle Duplikate per Hardlink verknüpfen"
+
+#~ msgid "Clone all duplicates"
+#~ msgstr "Alle Duplikate klonen"
+
+#~ msgid "Hard-link all"
+#~ msgstr "Alle als Hardlink"
+
+#~ msgid "Clone all"
+#~ msgstr "Alle klonen"
+
+#~ msgid "Linked {files} · reclaimed {size} in {time}"
+#~ msgstr "{files} verknüpft · {size} freigegeben in {time}"
+
+#~ msgid "Cloned {files} · reclaimed {size} in {time}"
+#~ msgstr "{files} geklont · {size} freigegeben in {time}"
+
+#~ msgid "Linked {files} · reclaimed {size}"
+#~ msgstr "{files} verknüpft · {size} freigegeben"
+
+#~ msgid "Cloned {files} · reclaimed {size}"
+#~ msgstr "{files} geklont · {size} freigegeben"
+
+#~ msgid ""
+#~ "{files} scanned → {sizes} same-size → {edge} same start and end → {groups}"
+#~ msgstr ""
+#~ "{files} durchsucht → {sizes} gleich groß → {edge} gleicher Anfang und "
+#~ "gleiches Ende → {groups}"
+
+#~ msgid "{n} duplicate group"
+#~ msgstr "{n} Duplikatgruppe"
+
+#~ msgid "{n} duplicate groups"
+#~ msgstr "{n} Duplikatgruppen"
+
+#~ msgid "{n} already hard-linked, skipped"
+#~ msgstr "{n} bereits per Hardlink verknüpft, übersprungen"
+
+#~ msgid "this drive clones files, so copies can share their space"
+#~ msgstr ""
+#~ "Dieses Laufwerk klont Dateien, sodass Kopien sich Speicherplatz teilen "
+#~ "können"
+
+#~ msgid ""
+#~ "On ReFS or a Dev Drive, a copy can be a clone of another file: it takes "
+#~ "no space of its own until one of them changes"
+#~ msgstr ""
+#~ "Auf ReFS oder einem Dev Drive kann eine Kopie ein Klon einer anderen "
+#~ "Datei sein: Sie belegt keinen eigenen Speicherplatz, bis eine der beiden "
+#~ "geändert wird"
+
+#~ msgid "{size} each · {wasted} duplicate"
+#~ msgstr "je {size} · {wasted} doppelt"
+
+#~ msgid "{verb} the other copies of “{name}”"
+#~ msgstr "{verb}: die anderen Kopien von „{name}“"
+
+#~ msgid "Recycle the other copies of “{name}”"
+#~ msgstr "Die anderen Kopien von „{name}“ in den Papierkorb verschieben"
+
+#~ msgid "{size} each"
+#~ msgstr "je {size}"
+
+#~ msgid "{size} duplicate"
+#~ msgstr "{size} doppelt"
+
+#~ msgid "Move non-kept copies to the Recycle Bin"
+#~ msgstr "Nicht behaltene Kopien in den Papierkorb verschieben"
+
+#~ msgid "Keep"
+#~ msgstr "Behalten"
+
+#~ msgid "Duplicate"
+#~ msgstr "Duplikat"
+
+#~ msgid "This copy will be kept"
+#~ msgstr "Diese Kopie wird behalten"
+
+#~ msgid "Click to keep this copy instead"
+#~ msgstr "Klicken, um stattdessen diese Kopie zu behalten"
+
+#~ msgid "The copy to keep"
+#~ msgstr "Die zu behaltende Kopie"
+
+#~ msgid "Keep {path}"
+#~ msgstr "{path} behalten"
+
+#~ msgid "Open file location of {path}"
+#~ msgstr "Dateispeicherort von {path} öffnen"
+
+#~ msgid "Checked {files} in {time}."
+#~ msgstr "{files} in {time} geprüft."
+
+#~ msgid "{n} already-hardlinked files were skipped."
+#~ msgstr "{n} bereits per Hardlink verknüpfte Dateien wurden übersprungen."
+
+#~ msgid "{size} reclaimable"
+#~ msgstr "{size} freigebbar"
+
+#~ msgid "Comparing sizes, then contents…"
+#~ msgstr "Größen werden verglichen, dann Inhalte…"
+
+#~ msgid "Scan again"
+#~ msgstr "Erneut durchsuchen"
+
+#~ msgid "Couldn't scan for duplicates"
+#~ msgstr "Die Suche nach Duplikaten ist fehlgeschlagen"
+
+#~ msgid "No duplicate files found"
+#~ msgstr "Keine doppelten Dateien gefunden"
+
+#~ msgid "Duplicate groups"
+#~ msgstr "Duplikatgruppen"
+
+#~ msgid "{groups} ({dups}) in {time}"
+#~ msgstr "{groups} ({dups}) in {time}"
+
+#~ msgid "{n} duplicate"
+#~ msgstr "{n} Duplikat"
+
+#~ msgid "{n} duplicates"
+#~ msgstr "{n} Duplikate"
+
+#~ msgid "Recycle all"
+#~ msgstr "Alle in den Papierkorb"
+
+#~ msgid "Duplicate files in “{name}”"
+#~ msgstr "Doppelte Dateien in „{name}“"
 
 #~ msgid "What's locking this folder?"
 #~ msgstr "Was blockiert diesen Ordner?"

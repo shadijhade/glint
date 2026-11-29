@@ -329,14 +329,7 @@ fn a_closed_folder_a_search_and_an_archive_take_the_tools_away() {
     let mut shut = tools_inputs();
     shut.shut = true;
     let commands = actions(&shut);
-    for id in [
-        "terminal",
-        "open-in-vscode",
-        "timeline",
-        "duplicates",
-        "cleanup",
-        "rule-here",
-    ] {
+    for id in ["terminal", "open-in-vscode", "timeline", "cleanup", "rule-here"] {
         assert!(find(&commands, id).is_none(), "{id} in a closed folder");
     }
     assert!(find(&commands, "scripts-folder").is_some() && find(&commands, "history").is_some());
@@ -383,10 +376,6 @@ fn the_folders_own_tools_ask_about_the_folder() {
     let commands = actions(&with_selected(&[]));
     let folder_event = |id: &str| menu_event(find(&commands, id).unwrap_or_else(|| panic!("{id} is listed")));
     assert_eq!(folder_event("timeline"), MenuEvent::Timeline { folder: HERE.into() });
-    assert_eq!(
-        folder_event("duplicates"),
-        MenuEvent::Duplicates { folder: HERE.into() }
-    );
     assert_eq!(folder_event("cleanup"), MenuEvent::Cleanup { folder: HERE.into() });
     assert_eq!(folder_event("rule-here"), MenuEvent::Rule { folder: HERE.into() });
     assert_eq!(

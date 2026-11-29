@@ -123,7 +123,7 @@ fn make_link(source: &str, dest: &str) -> Result<Made, String> {
             // A drive that keeps no hardlinks clones the file where it can, else takes a shortcut (FAT, exFAT);
             // any other failure is told.
             Err(e) if unsupported(&e) => {
-                if without_hardlinks(crate::dedup::clones_supported(dest)) == Kind::Clone {
+                if without_hardlinks(clones_supported(dest)) == Kind::Clone {
                     reflink_copy::reflink(source, &link).map_err(|e| format!("{source}: {}", fsx::file_error(e)))?;
                     return Ok(made(&link, Kind::Clone));
                 }
@@ -229,6 +229,13 @@ fn remove_link(path: &Path) -> io::Result<()> {
     } else {
         std::fs::remove_file(path)
     }
+}
+
+/// Whether `path`'s volume clones blocks (ReFS, a Dev Drive): a file's clone shares its space until
+/// either changes.
+fn clones_supported(path: &str) -> bool {
+    reflink_copy::check_reflink_support(path, path)
+        .is_ok_and(|support| support == reflink_copy::ReflinkSupport::Supported)
 }
 
 #[cfg(test)]
