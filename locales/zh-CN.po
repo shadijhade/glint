@@ -1120,8 +1120,8 @@ msgstr "取出“{name}”"
 #: crates/glint-ui/src/dialogs/check.rs crates/glint-ui/src/dialogs/comment.rs
 #: crates/glint-ui/src/dialogs/marks_export.rs
 #: crates/glint-ui/src/dialogs/marks_import.rs
-#: crates/glint-ui/src/dialogs/share.rs crates/glint-ui/src/dialogs/tags.rs
-#: crates/glint-ui/src/explorer/ops.rs crates/glint-ui/src/explorer/queue.rs
+#: crates/glint-ui/src/dialogs/tags.rs crates/glint-ui/src/explorer/ops.rs
+#: crates/glint-ui/src/explorer/queue.rs
 #: crates/glint-ui/src/explorer/recycle.rs crates/glint-ui/src/notices.rs
 #: crates/glint-ui/src/workspace.rs
 msgid "{n} item"
@@ -1142,8 +1142,8 @@ msgstr "{n} 个项目"
 #: crates/glint-ui/src/dialogs/compress_in_place.rs
 #: crates/glint-ui/src/dialogs/marks_export.rs
 #: crates/glint-ui/src/dialogs/marks_import.rs
-#: crates/glint-ui/src/dialogs/share.rs crates/glint-ui/src/dialogs/tags.rs
-#: crates/glint-ui/src/explorer/ops.rs crates/glint-ui/src/explorer/queue.rs
+#: crates/glint-ui/src/dialogs/tags.rs crates/glint-ui/src/explorer/ops.rs
+#: crates/glint-ui/src/explorer/queue.rs
 #: crates/glint-ui/src/explorer/recycle.rs crates/glint-ui/src/notices.rs
 #: crates/glint-ui/src/workspace.rs
 msgid "{n} items"
@@ -1522,16 +1522,11 @@ msgid "Clean up this folder…"
 msgstr "清理此文件夹…"
 
 #: crates/glint-ui/src/components/command_bar/menus.rs
-#: crates/glint-ui/src/dialogs/share.rs
 msgid "Share"
 msgstr "分享"
 
 #: crates/glint-ui/src/components/command_bar/menus.rs
-#: crates/glint-ui/src/components/menus/folder.rs
-msgid "Share this folder…"
-msgstr "分享此文件夹…"
-
-#: crates/glint-ui/src/components/command_bar/menus.rs
+#: crates/glint-ui/src/components/palette/commands.rs
 msgid "Share the selection…"
 msgstr "分享选中项…"
 
@@ -1770,8 +1765,7 @@ msgstr "磁盘占用：显示是什么填满了此文件夹的地图，即时搜
 #: crates/glint-ui/src/dialogs/check.rs crates/glint-ui/src/dialogs/cleanup.rs
 #: crates/glint-ui/src/dialogs/compress_in_place.rs
 #: crates/glint-ui/src/dialogs/marks_export.rs
-#: crates/glint-ui/src/dialogs/media_tools.rs
-#: crates/glint-ui/src/dialogs/share.rs crates/glint-ui/src/notices.rs
+#: crates/glint-ui/src/dialogs/media_tools.rs crates/glint-ui/src/notices.rs
 #: crates/glint-ui/src/startup.rs
 msgid "Stop"
 msgstr "停止"
@@ -2083,8 +2077,8 @@ msgstr "{state}：{files}（{size}）"
 #: crates/glint-ui/src/components/preview/pane.rs
 #: crates/glint-ui/src/dialogs/cleanup.rs
 #: crates/glint-ui/src/dialogs/compress_in_place.rs
-#: crates/glint-ui/src/dialogs/share.rs crates/glint-ui/src/dialogs/timeline.rs
-#: crates/glint-ui/src/explorer/undo.rs crates/glint-ui/src/notices.rs
+#: crates/glint-ui/src/dialogs/timeline.rs crates/glint-ui/src/explorer/undo.rs
+#: crates/glint-ui/src/notices.rs
 msgid "{n} file"
 msgstr "{n} 个文件"
 
@@ -2097,8 +2091,8 @@ msgstr "{n} 个文件"
 #: crates/glint-ui/src/components/preview/pane.rs
 #: crates/glint-ui/src/dialogs/cleanup.rs
 #: crates/glint-ui/src/dialogs/compress_in_place.rs
-#: crates/glint-ui/src/dialogs/share.rs crates/glint-ui/src/dialogs/timeline.rs
-#: crates/glint-ui/src/explorer/undo.rs crates/glint-ui/src/notices.rs
+#: crates/glint-ui/src/dialogs/timeline.rs crates/glint-ui/src/explorer/undo.rs
+#: crates/glint-ui/src/notices.rs
 msgid "{n} files"
 msgstr "{n} 个文件"
 
@@ -3786,11 +3780,6 @@ msgstr "复制永久链接"
 
 #: crates/glint-ui/src/components/menus/folder.rs
 #: crates/glint-ui/src/components/menus/item.rs
-msgid "Share…"
-msgstr "分享…"
-
-#: crates/glint-ui/src/components/menus/folder.rs
-#: crates/glint-ui/src/components/menus/item.rs
 #: crates/glint-ui/src/components/menus/smart.rs
 msgid "More"
 msgstr "更多"
@@ -3956,6 +3945,10 @@ msgstr "重命名 {n} 个项目…"
 #: crates/glint-ui/src/components/status_bar/mod.rs
 msgid "Copy paths"
 msgstr "复制路径"
+
+#: crates/glint-ui/src/components/menus/item.rs
+msgid "Share…"
+msgstr "分享…"
 
 #: crates/glint-ui/src/components/menus/item.rs
 msgid "Open {n} items"
@@ -4220,8 +4213,7 @@ msgstr "恢复显示的 {n} 个项目"
 msgid "Folder menu"
 msgstr "文件夹菜单"
 
-#: crates/glint-ui/src/components/menus/mod.rs
-#: crates/glint-ui/src/dialogs/share.rs
+#: crates/glint-ui/src/components/menus/mod.rs crates/glint-ui/src/workspace.rs
 msgid "Windows didn't answer"
 msgstr "Windows 无响应"
 
@@ -4679,15 +4671,6 @@ msgstr "重命名工作区：{name}"
 #: crates/glint-ui/src/components/palette/commands.rs
 msgid "Delete workspace: {name}"
 msgstr "删除工作区：{name}"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Share: send to phones and computers nearby (LocalSend), or receive"
-msgstr "分享：发送到附近的手机和电脑（LocalSend），或接收"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid ""
-"Share the selection: send it to a phone nearby (LocalSend) or through Windows"
-msgstr "分享选中项：将其发送到附近的手机（LocalSend）或通过 Windows"
 
 #: crates/glint-ui/src/components/palette/commands.rs
 msgid "Compress the selection to a zip file"
@@ -5517,8 +5500,7 @@ msgstr "更多操作"
 
 #: crates/glint-ui/src/components/preview/frame.rs
 #: crates/glint-ui/src/components/settings/about.rs
-#: crates/glint-ui/src/dialogs/share.rs crates/glint-ui/src/dialogs/versions.rs
-#: crates/glint-ui/src/notices.rs
+#: crates/glint-ui/src/dialogs/versions.rs crates/glint-ui/src/notices.rs
 msgid "Show"
 msgstr "显示"
 
@@ -10108,7 +10090,7 @@ msgstr "正在查看“{folder}”下方…"
 msgid "Stopped before it finished"
 msgstr "在完成前停止"
 
-#: crates/glint-ui/src/dialogs/cleanup.rs crates/glint-ui/src/dialogs/share.rs
+#: crates/glint-ui/src/dialogs/cleanup.rs
 msgid "Look again"
 msgstr "再次查看"
 
@@ -11737,126 +11719,6 @@ msgstr "其文件夹以只读方式打开；你打开或复制的内容会被下
 msgid "Open “{share}” read-only"
 msgstr "以只读方式打开“{share}”"
 
-#: crates/glint-ui/src/dialogs/share.rs
-msgid "Couldn't look for devices"
-msgstr "无法查找设备"
-
-#: crates/glint-ui/src/dialogs/share.rs
-msgid "Couldn't send to {alias}"
-msgstr "无法发送到 {alias}"
-
-#: crates/glint-ui/src/dialogs/share.rs
-msgid "Couldn't open Windows' Share"
-msgstr "无法打开 Windows 的“共享”"
-
-#: crates/glint-ui/src/dialogs/share.rs
-msgid "Couldn't start receiving"
-msgstr "无法开始接收"
-
-#: crates/glint-ui/src/dialogs/share.rs
-msgid "Through LocalSend, on this network"
-msgstr "通过 LocalSend，在此网络上"
-
-#: crates/glint-ui/src/dialogs/share.rs
-msgid "To send “{name}”"
-msgstr "发送“{name}”"
-
-#: crates/glint-ui/src/dialogs/share.rs
-msgid "To send {items}"
-msgstr "发送 {items}"
-
-#: crates/glint-ui/src/dialogs/share.rs
-msgid "Sent {files} to {alias}"
-msgstr "已将 {files} 发送到 {alias}"
-
-#: crates/glint-ui/src/dialogs/share.rs
-msgid "{alias} already had them"
-msgstr "{alias} 已有它们"
-
-#: crates/glint-ui/src/dialogs/share.rs
-msgid "{done} of {total} · {bytes} of {all}"
-msgstr "{total} 中的 {done} · {all} 中的 {bytes}"
-
-#: crates/glint-ui/src/dialogs/share.rs
-msgid "Waiting for them to say yes…"
-msgstr "等待对方确认…"
-
-#: crates/glint-ui/src/dialogs/share.rs
-msgid "Device"
-msgstr "设备"
-
-#: crates/glint-ui/src/dialogs/share.rs
-msgid "{percent}%"
-msgstr "{percent}%"
-
-#: crates/glint-ui/src/dialogs/share.rs
-msgid "Send"
-msgstr "发送"
-
-#: crates/glint-ui/src/dialogs/share.rs
-msgid ""
-"No device answered. Open LocalSend on the phone (same Wi-Fi), then look "
-"again."
-msgstr "没有设备响应。在手机上打开 LocalSend（同一 Wi-Fi），然后再次查找。"
-
-#: crates/glint-ui/src/dialogs/share.rs
-msgid "Devices nearby"
-msgstr "附近的设备"
-
-#: crates/glint-ui/src/dialogs/share.rs
-msgid "Looking on this network…"
-msgstr "正在此网络上查找…"
-
-#: crates/glint-ui/src/dialogs/share.rs
-msgid ""
-"Or choose an app or a contact in Windows' own Share, such as Outlook, Teams "
-"or Phone Link."
-msgstr "或在 Windows 自身的“共享”中选择应用或联系人，如 Outlook、Teams 或 Phone Link。"
-
-#: crates/glint-ui/src/dialogs/share.rs
-msgid "Windows' Share…"
-msgstr "Windows 的“共享”…"
-
-#: crates/glint-ui/src/dialogs/share.rs
-msgid ""
-"This PC shows up in LocalSend as “Glint on this PC” (port {port}). What's "
-"sent goes into Downloads\\LocalSend. If Windows asks, allow Glint on private "
-"networks."
-msgstr ""
-"此电脑在 LocalSend 中显示为“Glint on this PC”（端口 {port}）。发送的内容进入 "
-"Downloads\\LocalSend。若 Windows 询问，请在专用网络上允许 Glint。"
-
-#: crates/glint-ui/src/dialogs/share.rs
-msgid ""
-"This PC shows up in their LocalSend lists, and what they send goes into "
-"Downloads\\LocalSend."
-msgstr "此电脑显示在它们的 LocalSend 列表中，它们发送的内容进入 Downloads\\LocalSend。"
-
-#: crates/glint-ui/src/dialogs/share.rs
-msgid "Let them send to this PC while this is open"
-msgstr "此窗口打开时允许它们发送到此电脑"
-
-#: crates/glint-ui/src/dialogs/share.rs
-msgid "Received"
-msgstr "已接收"
-
-#: crates/glint-ui/src/dialogs/share.rs
-msgid "{name} from {from}"
-msgstr "来自 {from} 的 {name}"
-
-#: crates/glint-ui/src/dialogs/share.rs
-msgid " from {from}"
-msgstr " 来自 {from}"
-
-#: crates/glint-ui/src/dialogs/share.rs
-msgid ""
-"Devices with the LocalSend app open (Android, iPhone, Mac, Linux, Windows), "
-"on the same Wi-Fi or network. Nothing goes through the internet; the other "
-"device asks its person before it takes anything."
-msgstr ""
-"打开 LocalSend 应用的设备（Android、iPhone、Mac、Linux、Windows），位于同一 Wi-Fi "
-"或网络。不经过互联网；对方设备在接收前会询问其使用者。"
-
 #: crates/glint-ui/src/dialogs/shortcuts.rs
 msgid "Tabs and panes"
 msgstr "标签页和窗格"
@@ -13261,6 +13123,10 @@ msgid "Unblocked"
 msgstr "已解除阻止"
 
 #: crates/glint-ui/src/workspace.rs
+msgid "Couldn't open Windows' Share"
+msgstr "无法打开 Windows 的“共享”"
+
+#: crates/glint-ui/src/workspace.rs
 msgid "Copied unbreakable link"
 msgstr "已复制永久链接"
 
@@ -13324,6 +13190,108 @@ msgstr "对于压缩包内的内容，预览窗格（Alt+P）显示其详情。"
 #: crates/glint-ui/src/workspace.rs
 msgid "Properties are for files on disk"
 msgstr "属性适用于磁盘上的文件"
+
+#~ msgid "Share this folder…"
+#~ msgstr "分享此文件夹…"
+
+#~ msgid "Share: send to phones and computers nearby (LocalSend), or receive"
+#~ msgstr "分享：发送到附近的手机和电脑（LocalSend），或接收"
+
+#~ msgid ""
+#~ "Share the selection: send it to a phone nearby (LocalSend) or through "
+#~ "Windows"
+#~ msgstr "分享选中项：将其发送到附近的手机（LocalSend）或通过 Windows"
+
+#~ msgid "Couldn't look for devices"
+#~ msgstr "无法查找设备"
+
+#~ msgid "Couldn't send to {alias}"
+#~ msgstr "无法发送到 {alias}"
+
+#~ msgid "Couldn't start receiving"
+#~ msgstr "无法开始接收"
+
+#~ msgid "Through LocalSend, on this network"
+#~ msgstr "通过 LocalSend，在此网络上"
+
+#~ msgid "To send “{name}”"
+#~ msgstr "发送“{name}”"
+
+#~ msgid "To send {items}"
+#~ msgstr "发送 {items}"
+
+#~ msgid "Sent {files} to {alias}"
+#~ msgstr "已将 {files} 发送到 {alias}"
+
+#~ msgid "{alias} already had them"
+#~ msgstr "{alias} 已有它们"
+
+#~ msgid "{done} of {total} · {bytes} of {all}"
+#~ msgstr "{total} 中的 {done} · {all} 中的 {bytes}"
+
+#~ msgid "Waiting for them to say yes…"
+#~ msgstr "等待对方确认…"
+
+#~ msgid "Device"
+#~ msgstr "设备"
+
+#~ msgid "{percent}%"
+#~ msgstr "{percent}%"
+
+#~ msgid "Send"
+#~ msgstr "发送"
+
+#~ msgid ""
+#~ "No device answered. Open LocalSend on the phone (same Wi-Fi), then look "
+#~ "again."
+#~ msgstr "没有设备响应。在手机上打开 LocalSend（同一 Wi-Fi），然后再次查找。"
+
+#~ msgid "Devices nearby"
+#~ msgstr "附近的设备"
+
+#~ msgid "Looking on this network…"
+#~ msgstr "正在此网络上查找…"
+
+#~ msgid ""
+#~ "Or choose an app or a contact in Windows' own Share, such as Outlook, "
+#~ "Teams or Phone Link."
+#~ msgstr "或在 Windows 自身的“共享”中选择应用或联系人，如 Outlook、Teams 或 Phone Link。"
+
+#~ msgid "Windows' Share…"
+#~ msgstr "Windows 的“共享”…"
+
+#~ msgid ""
+#~ "This PC shows up in LocalSend as “Glint on this PC” (port {port}). What's "
+#~ "sent goes into Downloads\\LocalSend. If Windows asks, allow Glint on "
+#~ "private networks."
+#~ msgstr ""
+#~ "此电脑在 LocalSend 中显示为“Glint on this PC”（端口 {port}）。发送的内容进入 "
+#~ "Downloads\\LocalSend。若 Windows 询问，请在专用网络上允许 Glint。"
+
+#~ msgid ""
+#~ "This PC shows up in their LocalSend lists, and what they send goes into "
+#~ "Downloads\\LocalSend."
+#~ msgstr "此电脑显示在它们的 LocalSend 列表中，它们发送的内容进入 Downloads\\LocalSend。"
+
+#~ msgid "Let them send to this PC while this is open"
+#~ msgstr "此窗口打开时允许它们发送到此电脑"
+
+#~ msgid "Received"
+#~ msgstr "已接收"
+
+#~ msgid "{name} from {from}"
+#~ msgstr "来自 {from} 的 {name}"
+
+#~ msgid " from {from}"
+#~ msgstr " 来自 {from}"
+
+#~ msgid ""
+#~ "Devices with the LocalSend app open (Android, iPhone, Mac, Linux, "
+#~ "Windows), on the same Wi-Fi or network. Nothing goes through the "
+#~ "internet; the other device asks its person before it takes anything."
+#~ msgstr ""
+#~ "打开 LocalSend 应用的设备（Android、iPhone、Mac、Linux、Windows），位于同一 Wi-Fi "
+#~ "或网络。不经过互联网；对方设备在接收前会询问其使用者。"
 
 #~ msgid "The terminal, under the files (it follows the folder shown)"
 #~ msgstr "终端，位于文件下方（跟随显示的文件夹）"

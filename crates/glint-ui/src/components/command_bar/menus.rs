@@ -494,19 +494,15 @@ pub fn tools_menu(f: &Facts, selected: &[FileEntry], fold: usize, sizing: bool) 
         MenuEvent::Cleanup { folder: folder.clone() },
         in_folder && !read_only,
     ));
-    nodes.push(Node::Heading(t!("Share")));
-    nodes.extend(ask(
-        if paths.is_empty() {
-            t!("Share this folder…")
-        } else {
-            t!("Share the selection…")
-        },
-        IconName::Share2,
-        MenuEvent::Share {
-            paths: paths_or_folder.clone(),
-        },
-        !f.bin && (!paths.is_empty() || in_folder),
-    ));
+    // Windows' Share takes files, not folders.
+    if !f.bin && !selected.is_empty() && selected.iter().all(|e| !e.dir) {
+        nodes.push(Node::Heading(t!("Share")));
+        nodes.push(Node::Item(Entry::ask(
+            t!("Share the selection…"),
+            IconName::Share2,
+            MenuEvent::Share { paths: paths.clone() },
+        )));
+    }
     nodes.push(Node::Heading(t!("Check")));
     nodes.extend(ask(
         if paths.is_empty() {

@@ -47,8 +47,6 @@ pub mod media_tools;
 pub mod password;
 /// Adding and editing a remote connection.
 pub mod remote;
-/// Sharing files: to phones and PCs nearby (LocalSend), and through Windows' own Share.
-pub mod share;
 /// The keyboard shortcuts sheet.
 pub mod shortcuts;
 /// Tags for files and folders.

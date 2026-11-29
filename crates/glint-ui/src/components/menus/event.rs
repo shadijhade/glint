@@ -168,7 +168,7 @@ pub enum MenuEvent {
     // ---- Cleaning up and sharing ----
     /// "Clean up…".
     Cleanup { folder: String },
-    /// "Share…": the Share dialog, with these files to send to a device nearby or through Windows.
+    /// "Share…": Windows' own Share flyout, for these files.
     Share { paths: Vec<String> },
     /// "Copy permalink": copies an unbreakable `glint://` NTFS/ReFS file-ID URI for `path`.
     CopyPermalink { path: String },

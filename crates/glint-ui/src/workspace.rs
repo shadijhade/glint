@@ -1404,10 +1404,7 @@ impl Workspace {
             }
             MenuEvent::CompressWithPassword { paths } => Self::compress_with_password(paths.clone(), window, cx),
             // Doing things to files.
-            // Sharing: one dialog, for nearby devices and Windows' Share.
-            MenuEvent::Share { paths } => {
-                dialogs::share::open(window, cx, paths.clone());
-            }
+            MenuEvent::Share { paths } => Self::windows_share(paths.clone(), window, cx),
             MenuEvent::CopyPermalink { path } => Self::copy_permalink(path.clone(), window, cx),
             // Opening, showing, Recent.
             MenuEvent::OpenWithItsApp {
@@ -1506,6 +1503,33 @@ impl Workspace {
     }
 
     /// "Copy permalink": builds an unbreakable `glint://` NTFS/ReFS file-ID URI and copies it to the clipboard.
+    /// Windows' own Share flyout for `paths` (files), or a notice that says why it didn't open.
+    fn windows_share(paths: Vec<String>, window: &mut Window, cx: &mut Context<Self>) {
+        let owner = cx.try_global::<core_bridge::Core>().and_then(|core| {
+            core.app
+                .window(MAIN)
+                .or_else(|| core.app.windows().into_values().next())
+        });
+        cx.spawn_in(window, async move |_, cx| {
+            let shared = match owner {
+                // glint-core runs the flyout on the UI thread's message pump, not in a GPUI callback.
+                Some(owner) => core_bridge::run(glint_core::shell::windows_share(owner, paths))
+                    .await
+                    .and_then(|r| r),
+                None => Err(t!("Windows didn't answer").to_string()),
+            };
+            if let Err(reason) = shared {
+                let _ = cx.update(|window, cx| {
+                    window.push_notification(
+                        Notification::error(reason).title(t!("Couldn't open Windows' Share")),
+                        cx,
+                    );
+                });
+            }
+        })
+        .detach();
+    }
+
     fn copy_permalink(path: String, window: &mut Window, cx: &mut Context<Self>) {
         cx.spawn_in(window, async move |_, cx| {
             let link = cx

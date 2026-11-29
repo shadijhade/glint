@@ -1198,15 +1198,12 @@ fn share_and_files(inputs: &Inputs, place: &Place) -> Vec<Command> {
             out.push(command);
         }
     };
+    // Windows' Share takes files, not folders.
     add(
-        true,
+        on_disk_only && !entries.is_empty() && entries.iter().all(|e| !e.dir),
         menu(
             "share",
-            if entries.is_empty() {
-                t!("Share: send to phones and computers nearby (LocalSend), or receive")
-            } else {
-                t!("Share the selection: send it to a phone nearby (LocalSend) or through Windows")
-            },
+            t!("Share the selection…"),
             I::Share2,
             MenuEvent::Share { paths: all.clone() },
         ),

@@ -298,7 +298,7 @@ A tour of what Glint does. **Every feature, in detail: [docs/features.md](docs/f
 <p align="center"><img src="screenshots/time-machine.png" alt="Time Machine on a Git repository: a timeline with a tick for every stop, and the files the chosen commit changed, each with Compare and Restore" width="76%"></p>
 
 -   **Clouds and servers.** Google Drive, OneDrive, Dropbox and 60 more open as folders through [rclone](https://rclone.org), signed in to from Glint; S3 buckets, WebDAV and SFTP servers too, and any of them can show in File Explorer, on demand.
--   **Share.** Send files to phones and computers nearby with LocalSend, or through Windows' own Share, from one dialog.
+-   **Share.** Files through Windows' own Share.
 -   **Time Machine** (`Ctrl+Shift+H`): a folder's past on one timeline, from shadow copies, Git commits and the drive's change journal, with what was deleted, changed or added since, and **Restore**.
 -   **A copy queue** with pause and resume, where each copy is read back and compared with its original.
 
@@ -339,7 +339,6 @@ A tour of what Glint does. **Every feature, in detail: [docs/features.md](docs/f
 | A search from anywhere | Windows Search in the Start menu | `Ctrl+Alt+F`: every drive's names, answered by the index as you type |
 | Tabs and panes | Tabs (Windows 11) | Tabs in each pane, and two panes side by side |
 | A terminal | Open in Terminal, in a window of its own | Under the files, following the folder you're in |
-| Send files to other devices | Nearby sharing, to Windows PCs close by | LocalSend: phones and computers nearby, Windows, Android, iPhone, Mac and Linux, and Windows' own Share, from one dialog |
 | Cloud and server storage | OneDrive; WebDAV and FTP as network locations | Google Drive, OneDrive, Dropbox and 60 more clouds, S3, WebDAV and SFTP, opened like folders |
 | Duplicate files | Not found | Found by size, then content; recycled, hard-linked or block-cloned |
 | Space to free | Disk Cleanup: Windows' own temporary files and caches | Below any folder: build output and package caches, empty folders, leftovers and big files |

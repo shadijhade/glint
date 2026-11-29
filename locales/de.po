@@ -1140,8 +1140,8 @@ msgstr "„{name}“ herausnehmen"
 #: crates/glint-ui/src/dialogs/check.rs crates/glint-ui/src/dialogs/comment.rs
 #: crates/glint-ui/src/dialogs/marks_export.rs
 #: crates/glint-ui/src/dialogs/marks_import.rs
-#: crates/glint-ui/src/dialogs/share.rs crates/glint-ui/src/dialogs/tags.rs
-#: crates/glint-ui/src/explorer/ops.rs crates/glint-ui/src/explorer/queue.rs
+#: crates/glint-ui/src/dialogs/tags.rs crates/glint-ui/src/explorer/ops.rs
+#: crates/glint-ui/src/explorer/queue.rs
 #: crates/glint-ui/src/explorer/recycle.rs crates/glint-ui/src/notices.rs
 #: crates/glint-ui/src/workspace.rs
 msgid "{n} item"
@@ -1162,8 +1162,8 @@ msgstr "{n} Element"
 #: crates/glint-ui/src/dialogs/compress_in_place.rs
 #: crates/glint-ui/src/dialogs/marks_export.rs
 #: crates/glint-ui/src/dialogs/marks_import.rs
-#: crates/glint-ui/src/dialogs/share.rs crates/glint-ui/src/dialogs/tags.rs
-#: crates/glint-ui/src/explorer/ops.rs crates/glint-ui/src/explorer/queue.rs
+#: crates/glint-ui/src/dialogs/tags.rs crates/glint-ui/src/explorer/ops.rs
+#: crates/glint-ui/src/explorer/queue.rs
 #: crates/glint-ui/src/explorer/recycle.rs crates/glint-ui/src/notices.rs
 #: crates/glint-ui/src/workspace.rs
 msgid "{n} items"
@@ -1544,16 +1544,11 @@ msgid "Clean up this folder…"
 msgstr "Diesen Ordner aufräumen…"
 
 #: crates/glint-ui/src/components/command_bar/menus.rs
-#: crates/glint-ui/src/dialogs/share.rs
 msgid "Share"
 msgstr "Teilen"
 
 #: crates/glint-ui/src/components/command_bar/menus.rs
-#: crates/glint-ui/src/components/menus/folder.rs
-msgid "Share this folder…"
-msgstr "Diesen Ordner teilen…"
-
-#: crates/glint-ui/src/components/command_bar/menus.rs
+#: crates/glint-ui/src/components/palette/commands.rs
 msgid "Share the selection…"
 msgstr "Auswahl teilen…"
 
@@ -1811,8 +1806,7 @@ msgstr ""
 #: crates/glint-ui/src/dialogs/check.rs crates/glint-ui/src/dialogs/cleanup.rs
 #: crates/glint-ui/src/dialogs/compress_in_place.rs
 #: crates/glint-ui/src/dialogs/marks_export.rs
-#: crates/glint-ui/src/dialogs/media_tools.rs
-#: crates/glint-ui/src/dialogs/share.rs crates/glint-ui/src/notices.rs
+#: crates/glint-ui/src/dialogs/media_tools.rs crates/glint-ui/src/notices.rs
 #: crates/glint-ui/src/startup.rs
 msgid "Stop"
 msgstr "Beenden"
@@ -2140,8 +2134,8 @@ msgstr "{state}: {files} ({size})"
 #: crates/glint-ui/src/components/preview/pane.rs
 #: crates/glint-ui/src/dialogs/cleanup.rs
 #: crates/glint-ui/src/dialogs/compress_in_place.rs
-#: crates/glint-ui/src/dialogs/share.rs crates/glint-ui/src/dialogs/timeline.rs
-#: crates/glint-ui/src/explorer/undo.rs crates/glint-ui/src/notices.rs
+#: crates/glint-ui/src/dialogs/timeline.rs crates/glint-ui/src/explorer/undo.rs
+#: crates/glint-ui/src/notices.rs
 msgid "{n} file"
 msgstr "{n} Datei"
 
@@ -2154,8 +2148,8 @@ msgstr "{n} Datei"
 #: crates/glint-ui/src/components/preview/pane.rs
 #: crates/glint-ui/src/dialogs/cleanup.rs
 #: crates/glint-ui/src/dialogs/compress_in_place.rs
-#: crates/glint-ui/src/dialogs/share.rs crates/glint-ui/src/dialogs/timeline.rs
-#: crates/glint-ui/src/explorer/undo.rs crates/glint-ui/src/notices.rs
+#: crates/glint-ui/src/dialogs/timeline.rs crates/glint-ui/src/explorer/undo.rs
+#: crates/glint-ui/src/notices.rs
 msgid "{n} files"
 msgstr "{n} Dateien"
 
@@ -3926,11 +3920,6 @@ msgstr "Permalink kopieren"
 
 #: crates/glint-ui/src/components/menus/folder.rs
 #: crates/glint-ui/src/components/menus/item.rs
-msgid "Share…"
-msgstr "Teilen…"
-
-#: crates/glint-ui/src/components/menus/folder.rs
-#: crates/glint-ui/src/components/menus/item.rs
 #: crates/glint-ui/src/components/menus/smart.rs
 msgid "More"
 msgstr "Mehr"
@@ -4098,6 +4087,10 @@ msgstr "{n} Elemente umbenennen…"
 #: crates/glint-ui/src/components/status_bar/mod.rs
 msgid "Copy paths"
 msgstr "Pfade kopieren"
+
+#: crates/glint-ui/src/components/menus/item.rs
+msgid "Share…"
+msgstr "Teilen…"
 
 #: crates/glint-ui/src/components/menus/item.rs
 msgid "Open {n} items"
@@ -4362,8 +4355,7 @@ msgstr "Die {n} angezeigten Elemente wiederherstellen"
 msgid "Folder menu"
 msgstr "Ordnermenü"
 
-#: crates/glint-ui/src/components/menus/mod.rs
-#: crates/glint-ui/src/dialogs/share.rs
+#: crates/glint-ui/src/components/menus/mod.rs crates/glint-ui/src/workspace.rs
 msgid "Windows didn't answer"
 msgstr "Windows hat nicht geantwortet"
 
@@ -4832,19 +4824,6 @@ msgstr "Arbeitsbereich umbenennen: {name}"
 #: crates/glint-ui/src/components/palette/commands.rs
 msgid "Delete workspace: {name}"
 msgstr "Arbeitsbereich löschen: {name}"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Share: send to phones and computers nearby (LocalSend), or receive"
-msgstr ""
-"Teilen: an Telefone und Computer in der Nähe senden (LocalSend) oder "
-"empfangen"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid ""
-"Share the selection: send it to a phone nearby (LocalSend) or through Windows"
-msgstr ""
-"Auswahl teilen: an ein Telefon in der Nähe senden (LocalSend) oder über "
-"Windows"
 
 #: crates/glint-ui/src/components/palette/commands.rs
 msgid "Compress the selection to a zip file"
@@ -5706,8 +5685,7 @@ msgstr "Weitere Aktionen"
 
 #: crates/glint-ui/src/components/preview/frame.rs
 #: crates/glint-ui/src/components/settings/about.rs
-#: crates/glint-ui/src/dialogs/share.rs crates/glint-ui/src/dialogs/versions.rs
-#: crates/glint-ui/src/notices.rs
+#: crates/glint-ui/src/dialogs/versions.rs crates/glint-ui/src/notices.rs
 msgid "Show"
 msgstr "Anzeigen"
 
@@ -10509,7 +10487,7 @@ msgstr "„{folder}“ wird durchsucht…"
 msgid "Stopped before it finished"
 msgstr "Vor dem Ende gestoppt"
 
-#: crates/glint-ui/src/dialogs/cleanup.rs crates/glint-ui/src/dialogs/share.rs
+#: crates/glint-ui/src/dialogs/cleanup.rs
 msgid "Look again"
 msgstr "Erneut suchen"
 
@@ -12246,134 +12224,6 @@ msgstr ""
 msgid "Open “{share}” read-only"
 msgstr "„{share}“ schreibgeschützt öffnen"
 
-#: crates/glint-ui/src/dialogs/share.rs
-msgid "Couldn't look for devices"
-msgstr "Die Suche nach Geräten ist fehlgeschlagen"
-
-#: crates/glint-ui/src/dialogs/share.rs
-msgid "Couldn't send to {alias}"
-msgstr "Senden an {alias} fehlgeschlagen"
-
-#: crates/glint-ui/src/dialogs/share.rs
-msgid "Couldn't open Windows' Share"
-msgstr "Das Teilen von Windows konnte nicht geöffnet werden"
-
-#: crates/glint-ui/src/dialogs/share.rs
-msgid "Couldn't start receiving"
-msgstr "Der Empfang konnte nicht gestartet werden"
-
-#: crates/glint-ui/src/dialogs/share.rs
-msgid "Through LocalSend, on this network"
-msgstr "Über LocalSend, in diesem Netzwerk"
-
-#: crates/glint-ui/src/dialogs/share.rs
-msgid "To send “{name}”"
-msgstr "Zum Senden von „{name}“"
-
-#: crates/glint-ui/src/dialogs/share.rs
-msgid "To send {items}"
-msgstr "Zum Senden von {items}"
-
-#: crates/glint-ui/src/dialogs/share.rs
-msgid "Sent {files} to {alias}"
-msgstr "{files} an {alias} gesendet"
-
-#: crates/glint-ui/src/dialogs/share.rs
-msgid "{alias} already had them"
-msgstr "{alias} hatte sie bereits"
-
-#: crates/glint-ui/src/dialogs/share.rs
-msgid "{done} of {total} · {bytes} of {all}"
-msgstr "{done} von {total} · {bytes} von {all}"
-
-#: crates/glint-ui/src/dialogs/share.rs
-msgid "Waiting for them to say yes…"
-msgstr "Warten auf die Zusage…"
-
-#: crates/glint-ui/src/dialogs/share.rs
-msgid "Device"
-msgstr "Gerät"
-
-#: crates/glint-ui/src/dialogs/share.rs
-msgid "{percent}%"
-msgstr "{percent} %"
-
-#: crates/glint-ui/src/dialogs/share.rs
-msgid "Send"
-msgstr "Senden"
-
-#: crates/glint-ui/src/dialogs/share.rs
-msgid ""
-"No device answered. Open LocalSend on the phone (same Wi-Fi), then look "
-"again."
-msgstr ""
-"Kein Gerät hat geantwortet. Öffnen Sie LocalSend auf dem Smartphone (im "
-"selben WLAN) und suchen Sie erneut."
-
-#: crates/glint-ui/src/dialogs/share.rs
-msgid "Devices nearby"
-msgstr "Geräte in der Nähe"
-
-#: crates/glint-ui/src/dialogs/share.rs
-msgid "Looking on this network…"
-msgstr "Suche in diesem Netzwerk…"
-
-#: crates/glint-ui/src/dialogs/share.rs
-msgid ""
-"Or choose an app or a contact in Windows' own Share, such as Outlook, Teams "
-"or Phone Link."
-msgstr ""
-"Oder wählen Sie im Teilen von Windows eine App oder einen Kontakt, etwa "
-"Outlook, Teams oder Phone Link."
-
-#: crates/glint-ui/src/dialogs/share.rs
-msgid "Windows' Share…"
-msgstr "Teilen von Windows…"
-
-#: crates/glint-ui/src/dialogs/share.rs
-msgid ""
-"This PC shows up in LocalSend as “Glint on this PC” (port {port}). What's "
-"sent goes into Downloads\\LocalSend. If Windows asks, allow Glint on private "
-"networks."
-msgstr ""
-"Dieser PC erscheint in LocalSend als „Glint on this PC“ (Port {port}). "
-"Gesendetes landet in Downloads\\LocalSend. Wenn Windows fragt, erlauben Sie "
-"Glint in privaten Netzwerken."
-
-#: crates/glint-ui/src/dialogs/share.rs
-msgid ""
-"This PC shows up in their LocalSend lists, and what they send goes into "
-"Downloads\\LocalSend."
-msgstr ""
-"Dieser PC erscheint in deren LocalSend-Listen, und was sie senden, landet in "
-"Downloads\\LocalSend."
-
-#: crates/glint-ui/src/dialogs/share.rs
-msgid "Let them send to this PC while this is open"
-msgstr "Anderen erlauben, an diesen PC zu senden, solange dies geöffnet ist"
-
-#: crates/glint-ui/src/dialogs/share.rs
-msgid "Received"
-msgstr "Empfangen"
-
-#: crates/glint-ui/src/dialogs/share.rs
-msgid "{name} from {from}"
-msgstr "{name} von {from}"
-
-#: crates/glint-ui/src/dialogs/share.rs
-msgid " from {from}"
-msgstr " von {from}"
-
-#: crates/glint-ui/src/dialogs/share.rs
-msgid ""
-"Devices with the LocalSend app open (Android, iPhone, Mac, Linux, Windows), "
-"on the same Wi-Fi or network. Nothing goes through the internet; the other "
-"device asks its person before it takes anything."
-msgstr ""
-"Geräte mit geöffneter LocalSend-App (Android, iPhone, Mac, Linux, Windows) "
-"im selben WLAN oder Netzwerk. Nichts läuft über das Internet; das andere "
-"Gerät fragt seinen Benutzer, bevor es etwas annimmt."
-
 #: crates/glint-ui/src/dialogs/shortcuts.rs
 msgid "Tabs and panes"
 msgstr "Registerkarten und Bereiche"
@@ -13855,6 +13705,10 @@ msgid "Unblocked"
 msgstr "Blockierung aufgehoben"
 
 #: crates/glint-ui/src/workspace.rs
+msgid "Couldn't open Windows' Share"
+msgstr "Das Teilen von Windows konnte nicht geöffnet werden"
+
+#: crates/glint-ui/src/workspace.rs
 msgid "Copied unbreakable link"
 msgstr "Dauerhafter Link kopiert"
 
@@ -13919,6 +13773,120 @@ msgstr ""
 #: crates/glint-ui/src/workspace.rs
 msgid "Properties are for files on disk"
 msgstr "Eigenschaften gibt es für Dateien auf dem Datenträger"
+
+#~ msgid "Share this folder…"
+#~ msgstr "Diesen Ordner teilen…"
+
+#~ msgid "Share: send to phones and computers nearby (LocalSend), or receive"
+#~ msgstr ""
+#~ "Teilen: an Telefone und Computer in der Nähe senden (LocalSend) oder "
+#~ "empfangen"
+
+#~ msgid ""
+#~ "Share the selection: send it to a phone nearby (LocalSend) or through "
+#~ "Windows"
+#~ msgstr ""
+#~ "Auswahl teilen: an ein Telefon in der Nähe senden (LocalSend) oder über "
+#~ "Windows"
+
+#~ msgid "Couldn't look for devices"
+#~ msgstr "Die Suche nach Geräten ist fehlgeschlagen"
+
+#~ msgid "Couldn't send to {alias}"
+#~ msgstr "Senden an {alias} fehlgeschlagen"
+
+#~ msgid "Couldn't start receiving"
+#~ msgstr "Der Empfang konnte nicht gestartet werden"
+
+#~ msgid "Through LocalSend, on this network"
+#~ msgstr "Über LocalSend, in diesem Netzwerk"
+
+#~ msgid "To send “{name}”"
+#~ msgstr "Zum Senden von „{name}“"
+
+#~ msgid "To send {items}"
+#~ msgstr "Zum Senden von {items}"
+
+#~ msgid "Sent {files} to {alias}"
+#~ msgstr "{files} an {alias} gesendet"
+
+#~ msgid "{alias} already had them"
+#~ msgstr "{alias} hatte sie bereits"
+
+#~ msgid "{done} of {total} · {bytes} of {all}"
+#~ msgstr "{done} von {total} · {bytes} von {all}"
+
+#~ msgid "Waiting for them to say yes…"
+#~ msgstr "Warten auf die Zusage…"
+
+#~ msgid "Device"
+#~ msgstr "Gerät"
+
+#~ msgid "{percent}%"
+#~ msgstr "{percent} %"
+
+#~ msgid "Send"
+#~ msgstr "Senden"
+
+#~ msgid ""
+#~ "No device answered. Open LocalSend on the phone (same Wi-Fi), then look "
+#~ "again."
+#~ msgstr ""
+#~ "Kein Gerät hat geantwortet. Öffnen Sie LocalSend auf dem Smartphone (im "
+#~ "selben WLAN) und suchen Sie erneut."
+
+#~ msgid "Devices nearby"
+#~ msgstr "Geräte in der Nähe"
+
+#~ msgid "Looking on this network…"
+#~ msgstr "Suche in diesem Netzwerk…"
+
+#~ msgid ""
+#~ "Or choose an app or a contact in Windows' own Share, such as Outlook, "
+#~ "Teams or Phone Link."
+#~ msgstr ""
+#~ "Oder wählen Sie im Teilen von Windows eine App oder einen Kontakt, etwa "
+#~ "Outlook, Teams oder Phone Link."
+
+#~ msgid "Windows' Share…"
+#~ msgstr "Teilen von Windows…"
+
+#~ msgid ""
+#~ "This PC shows up in LocalSend as “Glint on this PC” (port {port}). What's "
+#~ "sent goes into Downloads\\LocalSend. If Windows asks, allow Glint on "
+#~ "private networks."
+#~ msgstr ""
+#~ "Dieser PC erscheint in LocalSend als „Glint on this PC“ (Port {port}). "
+#~ "Gesendetes landet in Downloads\\LocalSend. Wenn Windows fragt, erlauben "
+#~ "Sie Glint in privaten Netzwerken."
+
+#~ msgid ""
+#~ "This PC shows up in their LocalSend lists, and what they send goes into "
+#~ "Downloads\\LocalSend."
+#~ msgstr ""
+#~ "Dieser PC erscheint in deren LocalSend-Listen, und was sie senden, landet "
+#~ "in Downloads\\LocalSend."
+
+#~ msgid "Let them send to this PC while this is open"
+#~ msgstr "Anderen erlauben, an diesen PC zu senden, solange dies geöffnet ist"
+
+#~ msgid "Received"
+#~ msgstr "Empfangen"
+
+#~ msgid "{name} from {from}"
+#~ msgstr "{name} von {from}"
+
+#~ msgid " from {from}"
+#~ msgstr " von {from}"
+
+#~ msgid ""
+#~ "Devices with the LocalSend app open (Android, iPhone, Mac, Linux, "
+#~ "Windows), on the same Wi-Fi or network. Nothing goes through the "
+#~ "internet; the other device asks its person before it takes anything."
+#~ msgstr ""
+#~ "Geräte mit geöffneter LocalSend-App (Android, iPhone, Mac, Linux, "
+#~ "Windows) im selben WLAN oder Netzwerk. Nichts läuft über das Internet; "
+#~ "das andere Gerät fragt seinen Benutzer, bevor es etwas annimmt."
 
 #~ msgid "The terminal, under the files (it follows the folder shown)"
 #~ msgstr "Das Terminal unter den Dateien (es folgt dem angezeigten Ordner)"

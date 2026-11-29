@@ -750,8 +750,6 @@ fn the_tools_menu_grows_as_the_bar_folds_and_is_greyed_for_what_cant_be_done() {
             "Moved and deleted: where did a file go?",
             "# Clean up",
             "Clean up this folder…",
-            "# Share",
-            "Share this folder…",
             "# Check",
             "Scan this folder with Microsoft Defender",
         ]

@@ -315,16 +315,10 @@ fn scans_name_the_selection_and_remote_places_get_none() {
 fn connections_are_always_there_and_share_follows_the_selection() {
     let commands = actions(&Inputs::default());
     assert!(matches!(&find(&commands, "add-remote").unwrap().run, Run::AddRemote));
-    assert_eq!(
-        find(&commands, "share").unwrap().label.as_ref(),
-        "Share: send to phones and computers nearby (LocalSend), or receive"
-    );
+    assert!(find(&commands, "share").is_none(), "nothing chosen, nothing to share");
     let commands = actions(&with_selected(&["a.txt"]));
     let share = find(&commands, "share").unwrap();
-    assert_eq!(
-        share.label.as_ref(),
-        "Share the selection: send it to a phone nearby (LocalSend) or through Windows"
-    );
+    assert_eq!(share.label.as_ref(), "Share the selection…");
     assert_eq!(
         menu_event(share),
         MenuEvent::Share {

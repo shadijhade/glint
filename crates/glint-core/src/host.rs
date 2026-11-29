@@ -83,8 +83,6 @@ pub enum Event {
     CopyQueue(Vec<crate::queue::JobView>),
     /// rclone has its sign-in page ready at this address (`rclone.rs`).
     RcloneSignIn(String),
-    /// A file came from a nearby device (`localsend.rs`): who sent it, and where it was saved.
-    NearbyReceived { from: String, path: String },
     /// The Gallery read the dates of more of its pictures (`gallery.rs`).
     GalleryDated,
 }

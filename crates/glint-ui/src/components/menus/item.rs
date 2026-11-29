@@ -161,7 +161,8 @@ pub fn item_menu(targets: &[FileEntry], c: &ItemCtx) -> Vec<Node> {
         IconName::ClipboardCopy,
         Command::CopyPath,
     ));
-    if !fixed {
+    // Windows' Share takes files, not folders.
+    if !fixed && targets.iter().all(|e| !e.dir) {
         strip.push(Entry::ask(
             t!("Share…"),
             IconName::Share2,

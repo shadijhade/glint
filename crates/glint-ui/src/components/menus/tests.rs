@@ -192,7 +192,7 @@ fn a_folder_can_be_pasted_into_pinned_opened_beside_and_in_a_terminal() {
     let all = labels(&menu);
     assert_eq!(
         all[0],
-        "[Cut|Copy|Paste into folder|Rename|Copy path|Share…|Pin to sidebar|Delete]"
+        "[Cut|Copy|Paste into folder|Rename|Copy path|Pin to sidebar|Delete]"
     );
     in_order(
         &all,
@@ -248,7 +248,7 @@ fn several_items_get_plural_labels_and_only_what_works_on_many() {
     let more = folder("C:\\x", "more");
     let menu = item_menu(&[docs.clone(), more], &ctx());
     let all = labels(&menu);
-    assert_eq!(all[0], "[Cut|Copy|Rename 2 items…|Copy paths|Share…|Delete]");
+    assert_eq!(all[0], "[Cut|Copy|Rename 2 items…|Copy paths|Delete]");
     assert!(all.contains(&"Open 2 folders in new tabs".to_string()), "{all:?}");
     assert!(find(&menu, "Quick Look").is_none() && find(&menu, "Properties").is_none());
     assert!(find(&menu, "Rename items in this folder…").is_none());
@@ -798,7 +798,7 @@ fn the_folder_shown_has_paste_undo_new_and_the_folders_tools() {
     assert_eq!(find(&menu, "Undo the copy").map(|e| e.disabled), Some(false));
     assert_eq!(
         labels(submenu(&menu, "Clean up & share")),
-        ["Clean up…", "-", "Copy permalink", "Share this folder…",]
+        ["Clean up…", "-", "Copy permalink"]
     );
     assert_eq!(
         labels(submenu(&menu, "Inspect & check")),
@@ -857,14 +857,13 @@ fn a_place_or_tile_opens_pastes_into_and_pins_but_has_no_new_or_select_all() {
     assert!(
         matches!(find(&menu, "Paste into folder").map(|e| &e.run), Some(Run::Ask(MenuEvent::PasteInto { folder })) if folder == "C:\\x\\docs")
     );
-    // Pinned: the strip says unpin. And the folder's own "Share…" has the short words.
+    // Pinned: the strip says unpin.
     let pinned = FolderCtx {
         pinned: vec!["C:\\x\\docs".into()],
         ..FolderCtx::default()
     };
     let menu = folder_menu("C:\\x\\docs", false, &pinned);
     assert_eq!(find(&menu, "Unpin from sidebar").map(|e| e.active), Some(true));
-    assert!(find(&menu, "Share…").is_some());
 }
 
 #[test]
@@ -1565,7 +1564,7 @@ fn a_menu_not_on_the_selected_item_is_for_that_item_alone(cx: &mut TestAppContex
     ui.open_menu(Some(DOCS), Some(at(100., 10.)), false);
     assert_eq!(
         labels(&ui.nodes())[0],
-        "[Cut|Copy|Paste into folder|Rename|Copy path|Share…|Pin to sidebar|Delete]"
+        "[Cut|Copy|Paste into folder|Rename|Copy path|Pin to sidebar|Delete]"
     );
     ui.press("escape");
     // On one of several selected, it is for all of them.

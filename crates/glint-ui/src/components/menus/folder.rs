@@ -465,19 +465,6 @@ pub fn folder_menu(folder: &str, current: bool, c: &FolderCtx) -> Vec<Node> {
                     MenuEvent::CopyPermalink { path: owned.clone() },
                 ))
             }),
-            when(reads && folder_path, || {
-                Node::Item(Entry::ask(
-                    if current {
-                        t!("Share this folder…")
-                    } else {
-                        t!("Share…")
-                    },
-                    IconName::Share2,
-                    MenuEvent::Share {
-                        paths: vec![owned.clone()],
-                    },
-                ))
-            }),
         ],
     )));
     m.push(Some(Node::menu(t!("More"), IconName::Ellipsis, more)));

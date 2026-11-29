@@ -84,14 +84,6 @@ encoding_rs = "0.8"
 zip = { version = "9.0.4", default-features = false, features = ["deflate-flate2-zlib-rs", "deflate64", "bzip2", "lzma", "xz", "ppmd", "legacy-zip", "aes-crypto"] }
 sevenz-rust2 = { version = "0.24.0", default-features = false, features = ["bzip2", "ppmd", "deflate", "lz4", "aes256", "compress"] }
 ruzstd = "0.9.1"
-# Nearby (localsend.rs): the LocalSend protocol's small HTTP server and its multicast, with what Glint has already.
-hyper = { version = "1.12", features = ["server", "http1"] }
-hyper-util = { version = "0.1", features = ["tokio"] }
-http-body-util = "0.1"
-bytes = "1"
-tokio-util = { version = "0.7", features = ["io"] }
-futures-util = { version = "0.3", default-features = false }
-socket2 = "0.6"
 # Compress to tar.zst (with ruzstd's encoder).
 tar = { version = "0.4", default-features = false }
 # Tar and single compressed files (.gz, .xz, .bz2, .lz4), all pure Rust: the first three are already

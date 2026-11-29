@@ -295,8 +295,8 @@ fn nothing_the_old_menus_had_for_these_kinds_is_lost() {
         let menu = item_menu(&targets, &ctx());
         let have = keys(&menu);
         for key in common.iter().chain(extra.iter()) {
-            // Paste into is a folder's; the rest are every item's.
-            if *key == "do:paste-into" && !targets[0].dir {
+            // Paste into is a folder's, Share a file's (Windows' Share takes files); the rest are every item's.
+            if (*key == "do:paste-into" && !targets[0].dir) || (*key == "do:share" && targets[0].dir) {
                 continue;
             }
             assert!(
@@ -446,7 +446,6 @@ fn the_folder_menu_keeps_the_rows_the_old_one_had_somewhere() {
         "do:history",
         "do:defender",
         "do:cleanup",
-        "do:share",
         "task:open-in-file-explorer",
         "task:open-terminal",
         "task:show-properties",
