@@ -71,7 +71,6 @@ actions!(
         GridReset,
         DiskUsage,
         ToggleTimeMachine,
-        TogglePhotoMap,
         FreezeOrder,
         // The file list
         OpenItem,
@@ -349,12 +348,6 @@ pub static BINDINGS: &[Binding] = &[
         "Workspace",
         FreezeOrder,
         "Freeze order: keep this folder's list where it is while files change (again: sort once)"
-    ),
-    bind!(
-        "ctrl-shift-g",
-        "Workspace",
-        TogglePhotoMap,
-        "Photo World Map: view geotagged photos on an offline vector map"
     ),
     bind!("ctrl-shift-2", "Workspace", GridView, "Grid"),
     bind!("ctrl-shift-6", "Workspace", ListView, "List"),

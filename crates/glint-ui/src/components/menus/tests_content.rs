@@ -98,7 +98,7 @@ fn a_picture_leads_with_open_then_its_own_section_then_organize_then_more() {
             "Rotate right",
             "Rotate left",
             "Set as desktop background",
-            "More picture tools>",
+            "Copy the text in it",
             "-",
             "Move or copy to>",
             "Compress to>",
@@ -108,10 +108,6 @@ fn a_picture_leads_with_open_then_its_own_section_then_organize_then_more() {
             "Show more options",
         ]
     );
-    let more = labels(submenu(&menu, "More picture tools"));
-    for want in ["Copy the text in it", "Find similar colors"] {
-        assert!(more.contains(&want.to_string()), "{want} in {more:?}");
-    }
 }
 
 #[test]
@@ -254,7 +250,6 @@ fn nothing_the_old_menus_had_for_these_kinds_is_lost() {
                 "do:copy-permalink",
                 "do:copy-text-in",
                 "do:set-wallpaper",
-                "do:match-color",
                 "do:rotate:right",
                 "do:rotate:left",
             ],

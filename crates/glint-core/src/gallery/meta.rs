@@ -1,4 +1,4 @@
-//! What the Gallery and the Photo Map know of each photo and video, kept in one file (`gallery-meta.bin`, with
+//! What the Gallery knows of each photo and video, kept in one file (`gallery-meta.bin`, with
 //! Glint's data): when it was taken, where, and how big it is, each read once from the file's EXIF and kept by
 //! path with the size and date the file had, so a changed file is noticed and read again. It replaces
 //! `gallery-dates.json` and `gallery-geo.json`, which held the same photos twice and were rewritten whole as JSON.

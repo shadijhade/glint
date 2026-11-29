@@ -575,7 +575,6 @@ fn unblock_comes_right_after_the_sandbox_and_only_for_a_blocked_file_that_can_ch
 fn a_picture_on_disk_can_have_its_text_copied_and_other_things_cannot() {
     let _guard = english();
     let picture = item_menu(&[text("shot.png")], &ctx());
-    assert!(labels(submenu(&picture, "More picture tools")).contains(&"Copy the text in it".to_string()));
     assert_eq!(
         find(&picture, "Copy the text in it").map(|e| e.run.clone()),
         Some(Run::Ask(MenuEvent::CopyTextIn {

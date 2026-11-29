@@ -144,10 +144,6 @@ pub enum MenuEvent {
     SetWallpaper { path: String },
     /// "Rotate right" / "Rotate left".
     Rotate { paths: Vec<String>, clockwise: bool },
-    /// "Find similar colors": opens the OKLab Color Wheel anchored on this picture's dominant color.
-    MatchColor { path: String },
-    /// Opens or closes the OKLab Color Wheel filter bar in the active tab.
-    ToggleColorWheel,
     /// "Always keep on this device" / "Free up space".
     CloudPin { paths: Vec<String>, state: CloudPin },
 

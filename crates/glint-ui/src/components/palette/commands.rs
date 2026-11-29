@@ -569,21 +569,6 @@ pub fn actions_with(inputs: &Inputs, labels: &[String]) -> Vec<Command> {
             Box::new(actions::ToggleTimeMachine)
         }),
     );
-    push(
-        (in_folder || glint_model::paths::is_gallery(&inputs.path)) && !inputs.finding && !inputs.in_archive,
-        Command::action("photo-map", t!("Photo World Map"), I::Globe, || {
-            Box::new(actions::TogglePhotoMap)
-        }),
-    );
-    push(
-        in_folder || inputs.finding,
-        menu(
-            "color-wheel",
-            t!("Color Wheel: surf photos by color"),
-            I::Pipette,
-            MenuEvent::ToggleColorWheel,
-        ),
-    );
     let tile = inputs.tile_size.unwrap_or(TileSize::Medium);
     push(
         grid && zoom_tiles(tile.as_str(), 1) != tile,

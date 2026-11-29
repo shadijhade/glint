@@ -59,6 +59,8 @@ const RETIRED: &[&str] = &[
     "tools/uv",
     "tools/bun",
     "tools/nushell",
+    // The Color Wheel's palette of each picture (color_index.rs), made from thumbnails.
+    "color-palettes.bin",
 ];
 
 /// Under Glint's roaming data folder (beside `state.json`), as [`RETIRED`] is under the local one.

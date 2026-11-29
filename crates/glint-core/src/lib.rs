@@ -11,7 +11,6 @@ pub mod bench;
 pub mod calc;
 pub mod checksums;
 pub mod cleanup;
-pub mod color_index;
 pub mod compare;
 pub mod crash;
 pub mod data_lens;

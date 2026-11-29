@@ -154,8 +154,6 @@ fn event_key(event: &MenuEvent) -> Option<String> {
                 "do:rotate:left"
             }
         }
-        MenuEvent::MatchColor { .. } => "do:match-color",
-        MenuEvent::ToggleColorWheel => "do:color-wheel",
         MenuEvent::CloudPin { state, .. } => match state {
             CloudPin::Keep => "do:cloud:keep",
             CloudPin::Free => "do:cloud:free",
@@ -279,14 +277,12 @@ pub fn row_for(nodes: &[Node], key: &str) -> Option<Entry> {
 
 /// The submenus that only shelve rows away, whose names a copy of their rows doesn't repeat.
 fn shelves() -> Vec<SharedString> {
-    let mut all = vec![
+    vec![
         t!("More"),
         t!("Inspect & check"),
         t!("Clean up"),
         t!("Clean up & share"),
-    ];
-    all.extend(super::item::kind_shelves());
-    all
+    ]
 }
 
 /// How many rows a menu's top level has: rows and submenus (not the strip's buttons, headings or lines).

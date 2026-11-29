@@ -141,9 +141,9 @@ A tour of what Glint does. **Every feature, in detail: [docs/features.md](docs/f
 -   **Instant folders.** One Win32 pass reads every name, size, date and attribute, Rust sorts them in natural order (`img9` before `img10`), and only the rows on screen are drawn.
 -   **A size for every folder**, in the list as it opens with instant search on, or one click away with pdu, with a bar showing how each compares with the biggest.
 -   **Disk usage map.** A treemap like WizTree's, six levels deep, colored by kind of file, by age, or by what grew in the last day, week or month.
--   **A head on every folder.** What's in it (*6 folders · 15 files · 13 MB*), a chip for each kind of file to show only those, **Map**, **Colors** and **History** when they'd show something, and a soft wash of light behind the window in the color of the place you're in.
+-   **A head on every folder.** What's in it (*6 folders · 15 files · 13 MB*), a chip for each kind of file to show only those, **History** when it would show something, and a soft wash of light behind the window in the color of the place you're in.
 -   **It answers before you ask.** Rest the pointer on a folder and its row says what's in it: Glint has read it by then, so opening it takes a frame.
--   **List, grid, columns and gallery.** Windows' own thumbnails in five tile sizes, a Columns view (`Ctrl+Shift+9`), **Group by** kind, date, size, type or Git status, a Gallery of your photos and videos by month, and a **Photo World Map** (`Ctrl+Shift+G`) of where they were taken, drawn offline.
+-   **List, grid, columns and gallery.** Windows' own thumbnails in five tile sizes, a Columns view (`Ctrl+Shift+9`), **Group by** kind, date, size, type or Git status, and a Gallery of your photos and videos by month.
 
 [More about browsing →](docs/features.md#browsing)
 
@@ -173,12 +173,10 @@ A tour of what Glint does. **Every feature, in detail: [docs/features.md](docs/f
 <td align="center">Instant search over every NTFS drive</td>
 </tr>
 <tr>
-<td width="50%"><img src="screenshots/search.gif" alt="A word typed in the search box: the files with it in their names and in their comments come up as it is typed, and Enter adds the files with it inside them"></td>
-<td width="50%"><img src="screenshots/color-wheel.gif" alt="The pointer drags round the Color Wheel, and the photos closest to each color come first"></td>
+<td colspan="2"><img src="screenshots/search.gif" alt="A word typed in the search box: the files with it in their names and in their comments come up as it is typed, and Enter adds the files with it inside them" width="100%"></td>
 </tr>
 <tr>
-<td align="center">Names turn up as you type, <b>Enter</b> looks inside the files</td>
-<td align="center"><b>Color Wheel</b>: the pictures closest to a color</td>
+<td colspan="2" align="center">Names turn up as you type, <b>Enter</b> looks inside the files</td>
 </tr>
 </table>
 
@@ -186,7 +184,6 @@ A tour of what Glint does. **Every feature, in detail: [docs/features.md](docs/f
 -   **Instant search**, when you turn it on: an index of every NTFS drive, kept current from the change journal, so names, folder sizes and maps answer from memory in milliseconds ([how it works, and its security model](docs/instant-search.md)).
 -   **Filters, or plain words.** `ext:pdf size:>10mb dm:7d`, `taken:2024 camera:canon`, `artist:`, `tag:work`, `label:important`, `comment:lacp`, `git:changed`… or type `pdfs from last week over 5 mb` and Glint shows the filters it read. Typos are forgiven: `reprot` finds *Q3 Report.pdf*.
 -   **Inside documents and pictures.** The text in PDFs, Word, Excel, PowerPoint, OpenDocument and EPUB files without Office, and in screenshots and scans through Windows' OCR.
--   **By color.** The **Color Wheel** ranks a folder's pictures by how close their colors come to the one you pick, and **Find similar colors** starts from a picture.
 -   **Quick search from anywhere.** `Ctrl+Alt+F` in any app opens a search box over every drive, answered by the index as you type.
 
 [More about search →](docs/features.md#search)
@@ -225,12 +222,10 @@ A tour of what Glint does. **Every feature, in detail: [docs/features.md](docs/f
 <td align="center"><b>Ctrl+Shift+2</b>: the grid, with Windows' thumbnails</td>
 </tr>
 <tr>
-<td width="50%"><img src="screenshots/hop-mode.gif" alt="Alt+J puts a letter on every tab, place and file; typing one goes there"></td>
-<td width="50%"><img src="screenshots/photo-map.gif" alt="The Photo World Map: a pin of photos at every place they were taken, the trip drawn between them, a group's photos in a strip, and the years to pick from"></td>
+<td colspan="2"><img src="screenshots/hop-mode.gif" alt="Alt+J puts a letter on every tab, place and file; typing one goes there" width="100%"></td>
 </tr>
 <tr>
-<td align="center"><b>Alt+J</b>: Hop mode, letters on everything in sight</td>
-<td align="center"><b>Ctrl+Shift+G</b>: where the photos were taken</td>
+<td colspan="2" align="center"><b>Alt+J</b>: Hop mode, letters on everything in sight</td>
 </tr>
 </table>
 
@@ -386,7 +381,7 @@ Agents that show apps (MCP Apps) draw `folder_sizes` and `largest_files` as a ma
 | `F2` | Rename (several selected: batch rename) |
 | `Alt+1`…`Alt+9` · `Alt+T` · `Alt+N` | A label (`Alt+0`: none) · the tags · the comment |
 | `Ctrl+Z` | Undo the last copy, move, rename, delete or new item |
-| `Ctrl+Shift+H` · `Ctrl+Shift+G` | Time Machine for the folder · Photo World Map |
+| `Ctrl+Shift+H` | Time Machine for the folder |
 | `Alt+J` | Hop mode: letters on everything in sight, type them to go there |
 
 <details>
@@ -434,7 +429,6 @@ Agents that show apps (MCP Apps) draw `folder_sizes` and `largest_files` as a ma
 | `Ctrl+H` | Show or hide hidden items |
 | `Ctrl+B` | Flat view: every file in this folder and its subfolders as one list (with a Folder column), until you press it again |
 | `Ctrl+Shift+H` | Time Machine: the folder's past, from shadow copies, Git commits and the change journal |
-| `Ctrl+Shift+G` | Photo World Map: the folder's photos on a map of where they were taken |
 | `Alt+P` | Show or hide the preview pane |
 | `Alt+J` | Hop mode: letters on every tab, crumb, place and visible file in both panes; type them to go there (`Backspace` takes a letter back, `Esc` leaves) |
 | `Ctrl+Shift+B` · `Alt+B` | Add the selection to the basket · open the basket's drawer |

@@ -6,8 +6,6 @@
 pub mod address_bar;
 /// The basket's drawer: what it holds, and what to do with it.
 pub mod basket_drawer;
-/// 120 FPS OKLab Color-Wheel Photo Surfing bar.
-pub mod color_wheel;
 /// Columns: the folders down to the one open, side by side.
 pub mod columns_view;
 /// The command bar under the address bar: New, Cut, Copy, Paste, Rename, Delete, Sort, View....
@@ -42,8 +40,6 @@ pub mod pane_head;
 pub mod panel_header;
 /// The card a tab or a breadcrumb the pointer rests on shows: what its folder holds.
 pub mod peek_card;
-/// Offline 120 FPS interactive vector Photo World Map.
-pub mod photo_map;
 /// The preview pane and Quick Look.
 pub mod preview;
 /// The Quick Search window: the shortcut's and the tray's search.

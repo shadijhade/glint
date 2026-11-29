@@ -28,8 +28,6 @@ use std::time::Duration;
 const ROWS_IN_BACKGROUND: usize = 5_000;
 /// How long a flashed path stays highlighted.
 const FLASH_FOR: Duration = Duration::from_millis(1200);
-/// How long the Color Wheel's warming waits between merging the palettes it has made into the tab's (and ranking).
-const WARM_MERGE_EVERY: Duration = Duration::from_millis(60);
 
 /// A tab Ctrl+Shift+T can bring back.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -515,122 +513,6 @@ impl Explorer {
         self.tab_changed(id, cx);
     }
 
-    /// Sets or clears the live OKLab color-wheel filter on a tab, loading cached palettes immediately
-    /// and warming any uncached image entries in the background.
-    pub fn set_color_filter(
-        &mut self,
-        filter: Option<glint_model::oklab::ColorFilter>,
-        tab: Option<TabId>,
-        cx: &mut Context<Self>,
-    ) {
-        let id = tab.unwrap_or_else(|| self.active_tab_id());
-        let Some(t) = self.tabs.get(&id) else {
-            return;
-        };
-        if t.color_filter == filter {
-            return;
-        }
-        let had_palettes = !t.color_palettes.is_empty();
-        self.update_tab(id, |t| t.color_filter = filter);
-        if filter.is_some() && !had_palettes {
-            self.warm_color_palettes(id, cx);
-        } else {
-            self.rebuild_rows(id, cx);
-            self.tab_changed(id, cx);
-        }
-    }
-
-    /// Loads the cached OKLab palettes of the images in `id` and warms the uncached ones, all off the UI thread (the
-    /// first time, the cache is read from disk). The warming stops when another one starts for the tab, or once the
-    /// tab shows another folder: its photos are no longer on screen.
-    pub fn warm_color_palettes(&mut self, id: TabId, cx: &mut Context<Self>) {
-        let Some(t) = self.tabs.get(&id) else {
-            return;
-        };
-        let items: Vec<(String, i64)> = t
-            .entries()
-            .iter()
-            .filter(|e| !e.dir)
-            .map(|e| (e.path.clone(), e.modified))
-            .collect();
-        if items.is_empty() {
-            return;
-        }
-        let folder = t.path.clone();
-        let stop = Arc::new(std::sync::atomic::AtomicBool::new(false));
-        self.update_tab(id, |t| {
-            if let Some(old) = t.color_warm.replace(stop.clone()) {
-                old.store(true, std::sync::atomic::Ordering::Relaxed);
-            }
-        });
-        // Still wanted: no newer warming, and the tab still on the folder.
-        let wanted = move |this: &Self, stop: &std::sync::atomic::AtomicBool| {
-            !stop.load(std::sync::atomic::Ordering::Relaxed)
-                && this
-                    .tabs
-                    .get(&id)
-                    .is_some_and(|t| glint_model::paths::same_path(&t.path, &folder))
-        };
-        cx.spawn(async move |this, cx| {
-            let (items, cached) = cx
-                .background_executor()
-                .spawn(async move {
-                    let cached = glint_core::color_index::lookup_batch(&items);
-                    (items, cached)
-                })
-                .await;
-            let needs_warm = cached.len() < items.len();
-            let shown = this.update(cx, |this, cx| {
-                if !wanted(this, &stop) {
-                    return false;
-                }
-                this.update_tab(id, |t| {
-                    t.color_palettes = Arc::new(cached);
-                    t.color_palettes_rev = t.color_palettes_rev.wrapping_add(1).max(1);
-                });
-                this.rebuild_rows(id, cx);
-                this.tab_changed(id, cx);
-                true
-            });
-            if !needs_warm || !matches!(shown, Ok(true)) {
-                return;
-            }
-            // The palettes come in groups as they are made, so the photos that match show while the rest are still
-            // being read; groups that arrive close together are merged and ranked once.
-            let (sender, receiver) = async_channel::unbounded();
-            let working = stop.clone();
-            let work = cx.background_executor().spawn(async move {
-                glint_core::color_index::warm_missing_streaming(&items, &working, |batch| {
-                    let _ = sender.try_send(batch);
-                });
-            });
-            while let Ok(mut merged) = receiver.recv().await {
-                while let Ok(more) = receiver.try_recv() {
-                    merged.extend(more);
-                }
-                let alive = this.update(cx, |this, cx| {
-                    if !wanted(this, &stop) {
-                        return false;
-                    }
-                    this.update_tab(id, |t| {
-                        Arc::make_mut(&mut t.color_palettes).extend(merged);
-                        t.color_palettes_rev = t.color_palettes_rev.wrapping_add(1).max(1);
-                    });
-                    this.rebuild_rows(id, cx);
-                    this.tab_changed(id, cx);
-                    true
-                });
-                if !matches!(alive, Ok(true)) {
-                    stop.store(true, std::sync::atomic::Ordering::Relaxed);
-                    break;
-                }
-                cx.background_executor().timer(WARM_MERGE_EVERY).await;
-            }
-            work.await;
-        })
-        .detach();
-    }
-
     // ---- Flash, scroll, timing --------------------------------------------------------------------------
 
     /// Briefly highlights items that just arrived: created, pasted, dropped, renamed or revealed.
@@ -853,11 +735,6 @@ impl Explorer {
                     expanded: find.inside.expanded.clone(),
                     lines: tab.view == ViewMode::List,
                 }),
-            color: tab.color_filter.map(|filter| super::rows::RowColor {
-                filter,
-                palettes: tab.color_palettes.clone(),
-                rev: tab.color_palettes_rev,
-            }),
             // Only while something reads them (`explorer::marked` hands them in).
             marked: tab
                 .marked
@@ -957,13 +834,7 @@ impl Explorer {
         use std::sync::atomic::Ordering::Relaxed;
         let seq = tab.rows_seq.fetch_add(1, Relaxed) + 1;
         let newest = tab.rows_seq.clone();
-        // Drop the palettes Arc in the cached `rows_spec` (which only needs `rev` and `filter` for PartialEq)
-        // so `tab.color_palettes` keeps strong_count == 1 and `Arc::make_mut` mutates in place while warming.
-        let mut stored_spec = spec.clone();
-        if let Some(color) = &mut stored_spec.color {
-            color.palettes = Arc::new(std::collections::HashMap::new());
-        }
-        tab.rows_spec = Some(stored_spec);
+        tab.rows_spec = Some(spec.clone());
         let now = now_ms();
         let heavy = source.len() > ROWS_IN_BACKGROUND && !is_plain(&spec);
         if !heavy {
@@ -1049,7 +920,6 @@ fn is_plain(spec: &RowSpec) -> bool {
         && spec.filter.trim().is_empty()
         && spec.group == GroupBy::None
         && spec.diffs.is_none()
-        && spec.color.is_none()
 }
 
 /// A listing of more entries than this is let go of on a background thread ([`let_go`]).

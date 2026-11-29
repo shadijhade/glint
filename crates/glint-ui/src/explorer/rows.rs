@@ -93,23 +93,6 @@ impl PartialEq for RowInside {
     }
 }
 
-/// Active OKLab color filter and extracted image palettes for 120 FPS photo surfing.
-#[derive(Clone, Debug)]
-pub struct RowColor {
-    pub filter: glint_model::oklab::ColorFilter,
-    pub palettes: Arc<std::collections::HashMap<String, glint_model::oklab::Palette3>>,
-    /// Monotonic revision bumped when a tab's palette map changes (0 falls back to `Arc::ptr_eq`).
-    pub rev: u64,
-}
-
-impl PartialEq for RowColor {
-    fn eq(&self, other: &Self) -> bool {
-        self.filter == other.filter
-            && self.rev == other.rev
-            && (self.rev != 0 || Arc::ptr_eq(&self.palettes, &other.palettes))
-    }
-}
-
 /// Everything that decides which rows a listing makes, and in what order. Two equal specs make equal rows.
 #[derive(Clone, Debug, PartialEq)]
 pub struct RowSpec {
@@ -134,8 +117,6 @@ pub struct RowSpec {
     /// A search's findings inside files: the files found by their contents alone stay whatever the box's words say
     /// of their names; in the list their lines go under their rows, and those files under a header of their own.
     pub inside: Option<RowInside>,
-    /// Active OKLab color filter and cached palettes for sorting matching photos closest-first.
-    pub color: Option<RowColor>,
     /// The entries' marks, set only while the filter holds a marks key or the sort or the group is by a mark, and
     /// once every row's marks are read (`explorer::marked`).
     pub marked: Option<RowFileMarks>,
@@ -157,7 +138,6 @@ impl Default for RowSpec {
             git: None,
             diffs: None,
             inside: None,
-            color: None,
             marked: None,
         }
     }
@@ -429,19 +409,6 @@ impl Rows {
     }
 }
 
-/// The key a photo's palette is stored under: its path in lower case (`color_index`'s keys). Built in `buf`, which is
-/// reused, so a pass over a listing allocates once; non-ASCII paths take `to_lowercase`'s own rules.
-pub(crate) fn palette_key<'a>(path: &str, buf: &'a mut String) -> &'a str {
-    buf.clear();
-    if path.is_ascii() {
-        buf.push_str(path);
-        buf.make_ascii_lowercase();
-    } else {
-        buf.push_str(&path.to_lowercase());
-    }
-    buf
-}
-
 /// Whether a filter or a grouping reads the folder's Git marks (`git:` in the box, Group by Git).
 pub fn reads_git(filter: &str, group: GroupBy) -> bool {
     group == GroupBy::Git || filter.to_lowercase().contains("git:")
@@ -486,14 +453,9 @@ pub fn build_rows_while(entries: &Arc<[FileEntry]>, spec: &RowSpec, now: i64, wa
     };
     let mut hidden = 0usize;
     let diffs = spec.diffs.as_ref().map(|d| &d.comparison.diffs);
-    let max_color_dist_sq = spec.color.as_ref().map(|rc| rc.filter.max_dist * rc.filter.max_dist);
-    let narrowing = test.is_some() || !spec.show_hidden || diffs.is_some() || spec.color.is_some();
+    let narrowing = test.is_some() || !spec.show_hidden || diffs.is_some();
 
     let mut order: Option<Vec<u32>> = None;
-    // With a color filter every kept entry's distance to the target, measured once here, so ranking is a sort of
-    // plain numbers (no lookups or allocations in the comparator).
-    let mut distances: Vec<f32> = Vec::new();
-    let mut key_buf = String::new();
     if narrowing {
         let mut kept = Vec::new();
         for (i, entry) in entries.iter().enumerate() {
@@ -507,20 +469,6 @@ pub fn build_rows_while(entries: &Arc<[FileEntry]>, spec: &RowSpec, now: i64, wa
             if diffs.is_some_and(|d| d.get(&entry.lower) == Some(&glint_model::entries::DiffStatus::Same)) {
                 continue;
             }
-            let mut distance = 0.0f32;
-            if let (Some(rc), Some(max_sq)) = (&spec.color, max_color_dist_sq) {
-                if entry.dir {
-                    continue;
-                }
-                let Some(pal) = rc.palettes.get(palette_key(&entry.path, &mut key_buf)) else {
-                    continue;
-                };
-                let dist = rc.filter.score(pal);
-                if dist > max_sq {
-                    continue;
-                }
-                distance = dist;
-            }
             // The box's words are looked for in names here; a file found by what is in it needn't be named so
             // (the search's filters were applied to it when it was found).
             let by_contents = spec
@@ -531,12 +479,9 @@ pub fn build_rows_while(entries: &Arc<[FileEntry]>, spec: &RowSpec, now: i64, wa
                 continue;
             }
             kept.push(u32::try_from(i).unwrap_or(u32::MAX));
-            if spec.color.is_some() {
-                distances.push(distance);
-            }
         }
         // Nothing was left out and the order is the engine's: the listing is the rows.
-        if kept.len() != entries.len() || !by_default || spec.color.is_some() {
+        if kept.len() != entries.len() || !by_default {
             order = Some(kept);
         }
     } else if !by_default {
@@ -559,15 +504,7 @@ pub fn build_rows_while(entries: &Arc<[FileEntry]>, spec: &RowSpec, now: i64, wa
             }
         }
     });
-    if spec.color.is_some() {
-        if let Some(order) = order.as_mut() {
-            // Closest first; the sort is stable, so equals keep the listing's order.
-            let mut ranked: Vec<(u32, f32)> = order.iter().copied().zip(distances.iter().copied()).collect();
-            ranked.sort_by(|a, b| a.1.total_cmp(&b.1));
-            order.clear();
-            order.extend(ranked.into_iter().map(|(i, _)| i));
-        }
-    } else if !by_default {
+    if !by_default {
         if !wanted() {
             return Rows::identity(entries.clone());
         }
@@ -1622,222 +1559,5 @@ mod tests {
             "{} rows, name sort: comparing names {before:.2} ms, name keys {after:.2} ms",
             entries.len()
         );
-    }
-
-    #[test]
-    fn color_filter_drops_non_matching_and_ranks_closest_first() {
-        use glint_model::oklab::{ColorFilter, Palette3, srgb_to_oklab};
-        let entries: Arc<[FileEntry]> = Arc::from(vec![
-            with_details(
-                RawEntry {
-                    name: "blue.jpg".into(),
-                    ..Default::default()
-                },
-                "C:\\pics",
-            ),
-            with_details(
-                RawEntry {
-                    name: "red.jpg".into(),
-                    ..Default::default()
-                },
-                "C:\\pics",
-            ),
-            with_details(
-                RawEntry {
-                    name: "orange.jpg".into(),
-                    ..Default::default()
-                },
-                "C:\\pics",
-            ),
-        ]);
-        let mut palettes = std::collections::HashMap::new();
-        palettes.insert(
-            r"c:\pics\blue.jpg".to_string(),
-            Palette3 {
-                colors: [srgb_to_oklab(20, 80, 240); 3],
-                weights: [1.0, 0.0, 0.0],
-            },
-        );
-        palettes.insert(
-            r"c:\pics\red.jpg".to_string(),
-            Palette3 {
-                colors: [srgb_to_oklab(240, 30, 30); 3],
-                weights: [1.0, 0.0, 0.0],
-            },
-        );
-        palettes.insert(
-            r"c:\pics\orange.jpg".to_string(),
-            Palette3 {
-                colors: [srgb_to_oklab(240, 120, 40); 3],
-                weights: [1.0, 0.0, 0.0],
-            },
-        );
-        let spec = RowSpec {
-            color: Some(RowColor {
-                filter: ColorFilter {
-                    max_dist: 0.20,
-                    ..ColorFilter::new(srgb_to_oklab(245, 25, 25))
-                },
-                palettes: Arc::new(palettes),
-                rev: 0,
-            }),
-            ..RowSpec::default()
-        };
-        let rows = build_rows(&entries, &spec, 0);
-        let names: Vec<&str> = rows.iter().map(|e| e.name.as_str()).collect();
-        assert_eq!(names, vec!["red.jpg", "orange.jpg"]);
-    }
-
-    /// 100,000 photos with palettes, half of them within tolerance: the rows the way 0.15 made them (a lowercase
-    /// path per kept entry and two per comparison) and the way they are made now. Prints both; they must agree.
-    /// `cargo test -p glint-ui --lib color_rows_cost_little -- --nocapture` (release shows the real gap).
-    #[test]
-    fn color_rows_cost_little() {
-        use glint_model::oklab::{ColorFilter, Palette3, palette_distance_sq, srgb_to_oklab};
-        let n = 100_000usize;
-        let mut list = Vec::with_capacity(n);
-        let mut palettes = std::collections::HashMap::with_capacity(n);
-        let mut seed = 0x2545_f491_u32;
-        let mut next = move || {
-            seed ^= seed << 13;
-            seed ^= seed >> 17;
-            seed ^= seed << 5;
-            (seed % 1000) as f32 / 1000.0
-        };
-        for i in 0..n {
-            let name = format!("IMG_{i:06}.JPG");
-            let entry = with_details(
-                RawEntry {
-                    name: name.clone(),
-                    ..Default::default()
-                },
-                "C:\\Pics\\Trip",
-            );
-            palettes.insert(
-                entry.path.to_lowercase(),
-                Palette3 {
-                    colors: [
-                        glint_model::oklab::Oklab {
-                            l: 0.3 + next() * 0.5,
-                            a: next() * 0.4 - 0.2,
-                            b: next() * 0.4 - 0.2,
-                        },
-                        srgb_to_oklab(0, 0, 0),
-                        srgb_to_oklab(255, 255, 255),
-                    ],
-                    weights: [0.6, 0.3, 0.1],
-                },
-            );
-            list.push(entry);
-        }
-        let entries: Arc<[FileEntry]> = Arc::from(list);
-        let palettes = Arc::new(palettes);
-        let filter = ColorFilter::new(srgb_to_oklab(180, 120, 90));
-        let spec = RowSpec {
-            color: Some(RowColor {
-                filter,
-                palettes: palettes.clone(),
-                rev: 0,
-            }),
-            ..RowSpec::default()
-        };
-        let old = || -> Vec<u32> {
-            let max_sq = filter.max_dist * filter.max_dist;
-            let mut order: Vec<u32> = Vec::new();
-            for (i, e) in entries.iter().enumerate() {
-                let Some(p) = palettes.get(&e.path.to_lowercase()) else {
-                    continue;
-                };
-                if palette_distance_sq(p, filter.target) <= max_sq {
-                    order.push(i as u32);
-                }
-            }
-            order.sort_by(|&a, &b| {
-                let da = palettes
-                    .get(&entries[a as usize].path.to_lowercase())
-                    .map_or(f32::INFINITY, |p| palette_distance_sq(p, filter.target));
-                let db = palettes
-                    .get(&entries[b as usize].path.to_lowercase())
-                    .map_or(f32::INFINITY, |p| palette_distance_sq(p, filter.target));
-                da.total_cmp(&db)
-            });
-            order
-        };
-        let best = |work: &dyn Fn() -> usize| {
-            (0..3)
-                .map(|_| {
-                    let started = std::time::Instant::now();
-                    std::hint::black_box(work());
-                    started.elapsed().as_secs_f64() * 1000.0
-                })
-                .fold(f64::MAX, f64::min)
-        };
-        let want = old();
-        let rows = build_rows(&entries, &spec, 0);
-        assert!(!want.is_empty() && want.len() < n);
-        assert_eq!(rows.len(), want.len());
-        for (row, &i) in rows.iter().zip(&want) {
-            assert_eq!(row.path, entries[i as usize].path);
-        }
-        let before = best(&|| old().len());
-        let after = best(&|| build_rows(&entries, &spec, 0).len());
-        println!(
-            "{n} photos, {} kept: color rows 0.15 way {before:.1} ms, now {after:.1} ms",
-            want.len()
-        );
-    }
-
-    /// A chord keeps the photos that have any of its colors, or all of them, ranked by the best or the worst.
-    #[test]
-    fn a_color_chord_keeps_photos_with_any_or_all_of_its_colors() {
-        use glint_model::oklab::{ChordMode, ColorFilter, Palette3, srgb_to_oklab};
-        let photo = |name: &str| {
-            with_details(
-                RawEntry {
-                    name: name.into(),
-                    ..Default::default()
-                },
-                "C:\\pics",
-            )
-        };
-        let entries: Arc<[FileEntry]> = Arc::from(vec![photo("beach.jpg"), photo("sunset.jpg"), photo("forest.jpg")]);
-        let (orange, purple) = (srgb_to_oklab(240, 140, 30), srgb_to_oklab(80, 30, 120));
-        let palette = |colors: [glint_model::oklab::Oklab; 3]| Palette3 {
-            colors,
-            weights: [0.6, 0.3, 0.1],
-        };
-        let mut palettes = std::collections::HashMap::new();
-        palettes.insert(
-            "c:\\pics\\sunset.jpg".to_string(),
-            palette([orange, purple, srgb_to_oklab(10, 10, 20)]),
-        );
-        palettes.insert(
-            "c:\\pics\\beach.jpg".to_string(),
-            palette([orange, srgb_to_oklab(20, 150, 150), srgb_to_oklab(240, 230, 210)]),
-        );
-        palettes.insert(
-            "c:\\pics\\forest.jpg".to_string(),
-            palette([srgb_to_oklab(20, 90, 30); 3]),
-        );
-        let palettes = Arc::new(palettes);
-        let names = |mode: ChordMode| {
-            let spec = RowSpec {
-                color: Some(RowColor {
-                    filter: ColorFilter {
-                        mode,
-                        ..ColorFilter::new(orange).with_added(purple)
-                    },
-                    palettes: palettes.clone(),
-                    rev: 0,
-                }),
-                ..RowSpec::default()
-            };
-            let rows = build_rows(&entries, &spec, 0);
-            rows.iter().map(|e| e.name.clone()).collect::<Vec<_>>()
-        };
-        assert_eq!(names(ChordMode::All), vec!["sunset.jpg"], "only the sunset has both");
-        let any = names(ChordMode::Any);
-        assert_eq!(any.len(), 2, "the forest has neither: {any:?}");
-        assert!(any.contains(&"sunset.jpg".to_string()) && any.contains(&"beach.jpg".to_string()));
     }
 }

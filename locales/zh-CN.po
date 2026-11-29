@@ -623,10 +623,6 @@ msgid ""
 msgstr "冻结顺序：文件变化时保持此文件夹列表不动（再次：重新排序一次）"
 
 #: crates/glint-ui/src/actions.rs
-msgid "Photo World Map: view geotagged photos on an offline vector map"
-msgstr "照片世界地图：在离线矢量地图上查看带地理位置的照片"
-
-#: crates/glint-ui/src/actions.rs
 msgid "Grid"
 msgstr "网格"
 
@@ -1166,7 +1162,6 @@ msgid "Open a folder here first: it takes what the basket holds"
 msgstr "请先在此打开一个文件夹：它会接收收集篮中的内容"
 
 #: crates/glint-ui/src/components/basket_drawer.rs
-#: crates/glint-ui/src/components/color_wheel.rs
 msgid "Clear"
 msgstr "清除"
 
@@ -1224,75 +1219,6 @@ msgstr "收集篮"
 #: crates/glint-ui/src/components/basket_drawer.rs
 msgid "In the basket ({n})"
 msgstr "收集篮中（{n}）"
-
-#: crates/glint-ui/src/components/color_wheel.rs
-msgid "OKLab color wheel"
-msgstr "OKLab 色轮"
-
-#: crates/glint-ui/src/components/color_wheel.rs
-msgid ""
-"Click or drag to pick a color; the mouse wheel changes lightness, Shift and "
-"the wheel the tolerance"
-msgstr "点击或拖动选取颜色；鼠标滚轮改变亮度，Shift 加滚轮改变容差"
-
-#: crates/glint-ui/src/components/color_wheel.rs
-msgid "Lightness"
-msgstr "亮度"
-
-#: crates/glint-ui/src/components/color_wheel.rs
-msgid "Tolerance"
-msgstr "容差"
-
-#: crates/glint-ui/src/components/color_wheel.rs
-msgid "Color {n}: #{hex}"
-msgstr "颜色 {n}：#{hex}"
-
-#: crates/glint-ui/src/components/color_wheel.rs
-msgid "Remove color {n}"
-msgstr "移除颜色 {n}"
-
-#: crates/glint-ui/src/components/color_wheel.rs
-msgid "Add a color"
-msgstr "添加颜色"
-
-#: crates/glint-ui/src/components/color_wheel.rs
-msgid "Add a color: photos can match a combination of colors"
-msgstr "添加颜色：照片可匹配多种颜色的组合"
-
-#: crates/glint-ui/src/components/color_wheel.rs
-msgid "Any"
-msgstr "任一"
-
-#: crates/glint-ui/src/components/color_wheel.rs
-msgid "Photos that have at least one of the colors"
-msgstr "至少含其中一种颜色的照片"
-
-#: crates/glint-ui/src/components/color_wheel.rs
-#: crates/glint-ui/src/components/time_machine/mod.rs
-#: crates/glint-ui/src/dialogs/cleanup.rs
-#: crates/glint-ui/src/dialogs/compare_files.rs
-msgid "All"
-msgstr "全部"
-
-#: crates/glint-ui/src/components/color_wheel.rs
-msgid "Photos that have every one of the colors"
-msgstr "含全部这些颜色的照片"
-
-#: crates/glint-ui/src/components/color_wheel.rs
-msgid "{n} matching photos"
-msgstr "{n} 张匹配的照片"
-
-#: crates/glint-ui/src/components/color_wheel.rs
-msgid "Click or drag on the wheel ({indexed}/{total} palettes ready)"
-msgstr "在色轮上点击或拖动（已就绪 {indexed}/{total} 个调色板）"
-
-#: crates/glint-ui/src/components/color_wheel.rs
-msgid "Clear the color: show every photo again"
-msgstr "清除颜色：再次显示所有照片"
-
-#: crates/glint-ui/src/components/color_wheel.rs
-msgid "Color Wheel"
-msgstr "色轮"
 
 #: crates/glint-ui/src/components/columns_view/mod.rs
 #: crates/glint-ui/src/components/file_list/pointer.rs
@@ -2778,10 +2704,6 @@ msgid "comment: {first}"
 msgstr "注释：{first}"
 
 #: crates/glint-ui/src/components/file_grid/tile.rs
-msgid "Use #{hex} from {name}"
-msgstr "使用 {name} 的 #{hex}"
-
-#: crates/glint-ui/src/components/file_grid/tile.rs
 #: crates/glint-ui/src/components/file_list/cells.rs
 msgid "Available when online"
 msgstr "联机时可用"
@@ -3198,7 +3120,6 @@ msgid "April"
 msgstr "四月"
 
 #: crates/glint-ui/src/components/gallery_months/mod.rs
-#: crates/glint-ui/src/components/photo_map/scrubber.rs
 msgid "May"
 msgstr "五月"
 
@@ -4020,10 +3941,6 @@ msgid "Copy the text in it"
 msgstr "复制其中的文本"
 
 #: crates/glint-ui/src/components/menus/item.rs
-msgid "Find similar colors"
-msgstr "查找相似颜色"
-
-#: crates/glint-ui/src/components/menus/item.rs
 msgid "Run as administrator"
 msgstr "以管理员身份运行"
 
@@ -4125,11 +4042,6 @@ msgstr "检查此文件夹中的文件"
 #: crates/glint-ui/src/components/menus/item.rs
 msgid "Show more options"
 msgstr "显示更多选项"
-
-#: crates/glint-ui/src/components/menus/item.rs
-#: crates/glint-ui/src/components/preview/picture.rs
-msgid "More picture tools"
-msgstr "更多图片工具"
 
 #: crates/glint-ui/src/components/menus/item.rs
 msgid "Read-only: inside an archive"
@@ -4431,15 +4343,6 @@ msgstr "以列表显示"
 #: crates/glint-ui/src/components/palette/commands.rs
 msgid "Show as a grid, with thumbnails"
 msgstr "以网格（带缩略图）显示"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-#: crates/glint-ui/src/components/photo_map/mod.rs
-msgid "Photo World Map"
-msgstr "照片世界地图"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Color Wheel: surf photos by color"
-msgstr "色轮：按颜色浏览照片"
 
 #: crates/glint-ui/src/components/palette/commands.rs
 msgid "Zoom in: larger tiles"
@@ -4898,48 +4801,10 @@ msgid "Closed folder"
 msgstr "已关闭的文件夹"
 
 #: crates/glint-ui/src/components/pane_head/lenses.rs
-msgid "Map {count}+"
-msgstr "映射 {count}+"
-
-#: crates/glint-ui/src/components/pane_head/lenses.rs
-msgid "Map {count}"
-msgstr "映射 {count}"
-
-#: crates/glint-ui/src/components/pane_head/lenses.rs
-msgid "Map"
-msgstr "映射"
-
-#: crates/glint-ui/src/components/pane_head/lenses.rs
-#: crates/glint-ui/src/components/preview/picture.rs
-#: crates/glint-ui/src/components/settings/labels.rs
-msgid "Colors"
-msgstr "颜色"
-
-#: crates/glint-ui/src/components/pane_head/lenses.rs
 #: crates/glint-ui/src/components/settings/general.rs
 #: crates/glint-ui/src/components/settings/pages.rs
 msgid "History"
 msgstr "历史"
-
-#: crates/glint-ui/src/components/pane_head/lenses.rs
-msgid "Photo map: {count} or more photos with a place (Ctrl+Shift+G)"
-msgstr "照片地图：{count} 张或更多带地点的照片（Ctrl+Shift+G）"
-
-#: crates/glint-ui/src/components/pane_head/lenses.rs
-msgid "Photo map: 1 photo with a place (Ctrl+Shift+G)"
-msgstr "照片地图：1 张带地点的照片（Ctrl+Shift+G）"
-
-#: crates/glint-ui/src/components/pane_head/lenses.rs
-msgid "Photo map: {count} photos with a place (Ctrl+Shift+G)"
-msgstr "照片地图：{count} 张带地点的照片（Ctrl+Shift+G）"
-
-#: crates/glint-ui/src/components/pane_head/lenses.rs
-msgid "Photo map (Ctrl+Shift+G)"
-msgstr "照片地图（Ctrl+Shift+G）"
-
-#: crates/glint-ui/src/components/pane_head/lenses.rs
-msgid "Color wheel: find photos by color"
-msgstr "色轮：按颜色查找照片"
 
 #: crates/glint-ui/src/components/pane_head/lenses.rs
 msgid "Time Machine: scrub back through this folder's history (Ctrl+Shift+H)"
@@ -5008,176 +4873,6 @@ msgstr "关闭 {title}（Esc）"
 #: crates/glint-ui/src/components/panel_header.rs
 msgid "Close {title}"
 msgstr "关闭 {title}"
-
-#: crates/glint-ui/src/components/photo_map/drawer.rs
-msgid "Opens the photo"
-msgstr "打开该照片"
-
-#: crates/glint-ui/src/components/photo_map/drawer.rs
-msgid "Reveal"
-msgstr "显示位置"
-
-#: crates/glint-ui/src/components/photo_map/drawer.rs
-msgid "Reveal {name} in its folder"
-msgstr "在其文件夹中显示 {name}"
-
-#: crates/glint-ui/src/components/photo_map/drawer.rs
-msgid "Close selection"
-msgstr "关闭选中"
-
-#: crates/glint-ui/src/components/photo_map/mod.rs
-msgid "1 photo near {place}"
-msgstr "{place} 附近的 1 张照片"
-
-#: crates/glint-ui/src/components/photo_map/mod.rs
-msgid "{n} photos near {place}"
-msgstr "{place} 附近的 {n} 张照片"
-
-#: crates/glint-ui/src/components/photo_map/mod.rs
-msgid "1 photo near {lat}, {lon}"
-msgstr "{lat}，{lon} 附近的 1 张照片"
-
-#: crates/glint-ui/src/components/photo_map/mod.rs
-msgid "{n} photos near {lat}, {lon}"
-msgstr "{lat}，{lon} 附近的 {n} 张照片"
-
-#: crates/glint-ui/src/components/photo_map/mod.rs
-msgid "Looking for photos with a place…"
-msgstr "正在查找带地点的照片…"
-
-#: crates/glint-ui/src/components/photo_map/mod.rs
-msgid "Looking… {n} photos with a place so far"
-msgstr "正在查找… 目前找到 {n} 张带地点的照片"
-
-#: crates/glint-ui/src/components/photo_map/mod.rs
-msgid "{n} of {total} photos with a place"
-msgstr "{total} 张带地点照片中的 {n} 张"
-
-#: crates/glint-ui/src/components/photo_map/mod.rs
-msgid "{n} photos with a place"
-msgstr "{n} 张带地点的照片"
-
-#: crates/glint-ui/src/components/photo_map/mod.rs
-msgid "Fit all photos"
-msgstr "显示全部照片"
-
-#: crates/glint-ui/src/components/photo_map/mod.rs
-#: crates/glint-ui/src/components/preview/pdf.rs
-#: crates/glint-ui/src/dialogs/compare_files.rs
-msgid "Zoom in"
-msgstr "放大"
-
-#: crates/glint-ui/src/components/photo_map/mod.rs
-#: crates/glint-ui/src/components/preview/pdf.rs
-msgid "Zoom in (+)"
-msgstr "放大（+）"
-
-#: crates/glint-ui/src/components/photo_map/mod.rs
-#: crates/glint-ui/src/components/preview/pdf.rs
-#: crates/glint-ui/src/dialogs/compare_files.rs
-msgid "Zoom out"
-msgstr "缩小"
-
-#: crates/glint-ui/src/components/photo_map/mod.rs
-#: crates/glint-ui/src/components/preview/pdf.rs
-msgid "Zoom out (-)"
-msgstr "缩小（-）"
-
-#: crates/glint-ui/src/components/photo_map/mod.rs
-msgid "Show the whole world"
-msgstr "显示整个世界"
-
-#: crates/glint-ui/src/components/photo_map/mod.rs
-msgid "Show the whole world (0)"
-msgstr "显示整个世界（0）"
-
-#: crates/glint-ui/src/components/photo_map/mod.rs
-msgid "Interactive offline world map of geotagged photos"
-msgstr "带地理位置照片的交互式离线世界地图"
-
-#: crates/glint-ui/src/components/photo_map/mod.rs
-msgid "No photos with a place here"
-msgstr "此处没有带地点的照片"
-
-#: crates/glint-ui/src/components/photo_map/mod.rs
-msgid "Pictures that know where they were taken show up as pins."
-msgstr "知道自己拍摄地点的照片会以图钉显示。"
-
-#: crates/glint-ui/src/components/photo_map/scrubber.rs
-msgid "Jan"
-msgstr "1 月"
-
-#: crates/glint-ui/src/components/photo_map/scrubber.rs
-msgid "Feb"
-msgstr "2 月"
-
-#: crates/glint-ui/src/components/photo_map/scrubber.rs
-msgid "Mar"
-msgstr "3 月"
-
-#: crates/glint-ui/src/components/photo_map/scrubber.rs
-msgid "Apr"
-msgstr "4 月"
-
-#: crates/glint-ui/src/components/photo_map/scrubber.rs
-msgid "Jun"
-msgstr "6 月"
-
-#: crates/glint-ui/src/components/photo_map/scrubber.rs
-msgid "Jul"
-msgstr "7 月"
-
-#: crates/glint-ui/src/components/photo_map/scrubber.rs
-msgid "Aug"
-msgstr "8 月"
-
-#: crates/glint-ui/src/components/photo_map/scrubber.rs
-msgid "Sep"
-msgstr "9 月"
-
-#: crates/glint-ui/src/components/photo_map/scrubber.rs
-msgid "Oct"
-msgstr "10 月"
-
-#: crates/glint-ui/src/components/photo_map/scrubber.rs
-msgid "Nov"
-msgstr "11 月"
-
-#: crates/glint-ui/src/components/photo_map/scrubber.rs
-msgid "Dec"
-msgstr "12 月"
-
-#: crates/glint-ui/src/components/photo_map/scrubber.rs
-msgid "{year}, {n} photos"
-msgstr "{year} 年，{n} 张照片"
-
-#: crates/glint-ui/src/components/photo_map/scrubber.rs
-msgid "{n} photos in {year}"
-msgstr "{year} 年的 {n} 张照片"
-
-#: crates/glint-ui/src/components/photo_map/scrubber.rs
-msgid "{month} {year}, {n} photos"
-msgstr "{month} {year}，{n} 张照片"
-
-#: crates/glint-ui/src/components/photo_map/scrubber.rs
-msgid "{n} photos in {month} {year}"
-msgstr "{month} {year} 年的 {n} 张照片"
-
-#: crates/glint-ui/src/components/photo_map/scrubber.rs
-msgid "Time range"
-msgstr "时间范围"
-
-#: crates/glint-ui/src/components/photo_map/scrubber.rs
-msgid "All time"
-msgstr "全部时间"
-
-#: crates/glint-ui/src/components/photo_map/scrubber.rs
-msgid "Arcs"
-msgstr "弧线"
-
-#: crates/glint-ui/src/components/photo_map/scrubber.rs
-msgid "Draw dashed arcs between the places in the order they were visited"
-msgstr "按访问顺序在地点之间绘制虚线弧线"
 
 #: crates/glint-ui/src/components/preview/cards.rs
 msgid "This file is online-only. Opening it downloads it."
@@ -5799,6 +5494,24 @@ msgid "Page {n} of {count}"
 msgstr "第 {n} 页，共 {count} 页"
 
 #: crates/glint-ui/src/components/preview/pdf.rs
+#: crates/glint-ui/src/dialogs/compare_files.rs
+msgid "Zoom out"
+msgstr "缩小"
+
+#: crates/glint-ui/src/components/preview/pdf.rs
+msgid "Zoom out (-)"
+msgstr "缩小（-）"
+
+#: crates/glint-ui/src/components/preview/pdf.rs
+#: crates/glint-ui/src/dialogs/compare_files.rs
+msgid "Zoom in"
+msgstr "放大"
+
+#: crates/glint-ui/src/components/preview/pdf.rs
+msgid "Zoom in (+)"
+msgstr "放大（+）"
+
+#: crates/glint-ui/src/components/preview/pdf.rs
 msgid "Fit width"
 msgstr "适应宽度"
 
@@ -5912,6 +5625,11 @@ msgid ""
 msgstr "原地顺时针旋转四分之一圈（照片保持画质：仅方向改变）"
 
 #: crates/glint-ui/src/components/preview/picture.rs
+#: crates/glint-ui/src/components/settings/labels.rs
+msgid "Colors"
+msgstr "颜色"
+
+#: crates/glint-ui/src/components/preview/picture.rs
 msgid ""
 "A magnifier that shows each pixel's color: click the picture to copy it "
 "(#RRGGBB)"
@@ -5946,6 +5664,10 @@ msgstr "缩放：{zoom}×"
 #: crates/glint-ui/src/components/preview/picture.rs
 msgid "Click to reset zoom to 1×"
 msgstr "点击将缩放重置为 1×"
+
+#: crates/glint-ui/src/components/preview/picture.rs
+msgid "More picture tools"
+msgstr "更多图片工具"
 
 #: crates/glint-ui/src/components/preview/picture.rs
 msgid "Backdrop: {name}"
@@ -9147,6 +8869,12 @@ msgstr "更新的快照（右箭头）"
 #: crates/glint-ui/src/components/time_machine/mod.rs
 msgid "Scanning snapshots, Git commits, and backups…"
 msgstr "正在扫描快照、Git 提交和备份…"
+
+#: crates/glint-ui/src/components/time_machine/mod.rs
+#: crates/glint-ui/src/dialogs/cleanup.rs
+#: crates/glint-ui/src/dialogs/compare_files.rs
+msgid "All"
+msgstr "全部"
 
 #: crates/glint-ui/src/components/time_machine/mod.rs
 msgid "Time Machine position"
@@ -13135,10 +12863,6 @@ msgid "Couldn't copy permalink"
 msgstr "无法复制永久链接"
 
 #: crates/glint-ui/src/workspace.rs
-msgid "Couldn't extract color palette for this image"
-msgstr "无法提取此图片的调色板"
-
-#: crates/glint-ui/src/workspace.rs
 msgid "Copied the text in the picture"
 msgstr "已复制图片中的文本"
 
@@ -13190,6 +12914,206 @@ msgstr "对于压缩包内的内容，预览窗格（Alt+P）显示其详情。"
 #: crates/glint-ui/src/workspace.rs
 msgid "Properties are for files on disk"
 msgstr "属性适用于磁盘上的文件"
+
+#~ msgid "Photo World Map: view geotagged photos on an offline vector map"
+#~ msgstr "照片世界地图：在离线矢量地图上查看带地理位置的照片"
+
+#~ msgid "OKLab color wheel"
+#~ msgstr "OKLab 色轮"
+
+#~ msgid ""
+#~ "Click or drag to pick a color; the mouse wheel changes lightness, Shift "
+#~ "and the wheel the tolerance"
+#~ msgstr "点击或拖动选取颜色；鼠标滚轮改变亮度，Shift 加滚轮改变容差"
+
+#~ msgid "Lightness"
+#~ msgstr "亮度"
+
+#~ msgid "Tolerance"
+#~ msgstr "容差"
+
+#~ msgid "Color {n}: #{hex}"
+#~ msgstr "颜色 {n}：#{hex}"
+
+#~ msgid "Remove color {n}"
+#~ msgstr "移除颜色 {n}"
+
+#~ msgid "Add a color"
+#~ msgstr "添加颜色"
+
+#~ msgid "Add a color: photos can match a combination of colors"
+#~ msgstr "添加颜色：照片可匹配多种颜色的组合"
+
+#~ msgid "Any"
+#~ msgstr "任一"
+
+#~ msgid "Photos that have at least one of the colors"
+#~ msgstr "至少含其中一种颜色的照片"
+
+#~ msgid "Photos that have every one of the colors"
+#~ msgstr "含全部这些颜色的照片"
+
+#~ msgid "{n} matching photos"
+#~ msgstr "{n} 张匹配的照片"
+
+#~ msgid "Click or drag on the wheel ({indexed}/{total} palettes ready)"
+#~ msgstr "在色轮上点击或拖动（已就绪 {indexed}/{total} 个调色板）"
+
+#~ msgid "Clear the color: show every photo again"
+#~ msgstr "清除颜色：再次显示所有照片"
+
+#~ msgid "Color Wheel"
+#~ msgstr "色轮"
+
+#~ msgid "Use #{hex} from {name}"
+#~ msgstr "使用 {name} 的 #{hex}"
+
+#~ msgid "Find similar colors"
+#~ msgstr "查找相似颜色"
+
+#~ msgid "Photo World Map"
+#~ msgstr "照片世界地图"
+
+#~ msgid "Color Wheel: surf photos by color"
+#~ msgstr "色轮：按颜色浏览照片"
+
+#~ msgid "Map {count}+"
+#~ msgstr "映射 {count}+"
+
+#~ msgid "Map {count}"
+#~ msgstr "映射 {count}"
+
+#~ msgid "Map"
+#~ msgstr "映射"
+
+#~ msgid "Photo map: {count} or more photos with a place (Ctrl+Shift+G)"
+#~ msgstr "照片地图：{count} 张或更多带地点的照片（Ctrl+Shift+G）"
+
+#~ msgid "Photo map: 1 photo with a place (Ctrl+Shift+G)"
+#~ msgstr "照片地图：1 张带地点的照片（Ctrl+Shift+G）"
+
+#~ msgid "Photo map: {count} photos with a place (Ctrl+Shift+G)"
+#~ msgstr "照片地图：{count} 张带地点的照片（Ctrl+Shift+G）"
+
+#~ msgid "Photo map (Ctrl+Shift+G)"
+#~ msgstr "照片地图（Ctrl+Shift+G）"
+
+#~ msgid "Color wheel: find photos by color"
+#~ msgstr "色轮：按颜色查找照片"
+
+#~ msgid "Opens the photo"
+#~ msgstr "打开该照片"
+
+#~ msgid "Reveal"
+#~ msgstr "显示位置"
+
+#~ msgid "Reveal {name} in its folder"
+#~ msgstr "在其文件夹中显示 {name}"
+
+#~ msgid "Close selection"
+#~ msgstr "关闭选中"
+
+#~ msgid "1 photo near {place}"
+#~ msgstr "{place} 附近的 1 张照片"
+
+#~ msgid "{n} photos near {place}"
+#~ msgstr "{place} 附近的 {n} 张照片"
+
+#~ msgid "1 photo near {lat}, {lon}"
+#~ msgstr "{lat}，{lon} 附近的 1 张照片"
+
+#~ msgid "{n} photos near {lat}, {lon}"
+#~ msgstr "{lat}，{lon} 附近的 {n} 张照片"
+
+#~ msgid "Looking for photos with a place…"
+#~ msgstr "正在查找带地点的照片…"
+
+#~ msgid "Looking… {n} photos with a place so far"
+#~ msgstr "正在查找… 目前找到 {n} 张带地点的照片"
+
+#~ msgid "{n} of {total} photos with a place"
+#~ msgstr "{total} 张带地点照片中的 {n} 张"
+
+#~ msgid "{n} photos with a place"
+#~ msgstr "{n} 张带地点的照片"
+
+#~ msgid "Fit all photos"
+#~ msgstr "显示全部照片"
+
+#~ msgid "Show the whole world"
+#~ msgstr "显示整个世界"
+
+#~ msgid "Show the whole world (0)"
+#~ msgstr "显示整个世界（0）"
+
+#~ msgid "Interactive offline world map of geotagged photos"
+#~ msgstr "带地理位置照片的交互式离线世界地图"
+
+#~ msgid "No photos with a place here"
+#~ msgstr "此处没有带地点的照片"
+
+#~ msgid "Pictures that know where they were taken show up as pins."
+#~ msgstr "知道自己拍摄地点的照片会以图钉显示。"
+
+#~ msgid "Jan"
+#~ msgstr "1 月"
+
+#~ msgid "Feb"
+#~ msgstr "2 月"
+
+#~ msgid "Mar"
+#~ msgstr "3 月"
+
+#~ msgid "Apr"
+#~ msgstr "4 月"
+
+#~ msgid "Jun"
+#~ msgstr "6 月"
+
+#~ msgid "Jul"
+#~ msgstr "7 月"
+
+#~ msgid "Aug"
+#~ msgstr "8 月"
+
+#~ msgid "Sep"
+#~ msgstr "9 月"
+
+#~ msgid "Oct"
+#~ msgstr "10 月"
+
+#~ msgid "Nov"
+#~ msgstr "11 月"
+
+#~ msgid "Dec"
+#~ msgstr "12 月"
+
+#~ msgid "{year}, {n} photos"
+#~ msgstr "{year} 年，{n} 张照片"
+
+#~ msgid "{n} photos in {year}"
+#~ msgstr "{year} 年的 {n} 张照片"
+
+#~ msgid "{month} {year}, {n} photos"
+#~ msgstr "{month} {year}，{n} 张照片"
+
+#~ msgid "{n} photos in {month} {year}"
+#~ msgstr "{month} {year} 年的 {n} 张照片"
+
+#~ msgid "Time range"
+#~ msgstr "时间范围"
+
+#~ msgid "All time"
+#~ msgstr "全部时间"
+
+#~ msgid "Arcs"
+#~ msgstr "弧线"
+
+#~ msgid "Draw dashed arcs between the places in the order they were visited"
+#~ msgstr "按访问顺序在地点之间绘制虚线弧线"
+
+#~ msgid "Couldn't extract color palette for this image"
+#~ msgstr "无法提取此图片的调色板"
 
 #~ msgid "Share this folder…"
 #~ msgstr "分享此文件夹…"

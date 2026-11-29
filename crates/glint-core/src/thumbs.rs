@@ -543,10 +543,6 @@ fn work(shared: &Shared, makes: bool) {
                 for reply in replies {
                     let _ = reply.try_send(thumb.clone());
                 }
-                // The photo's palette is made after the tiles have their picture, by the color index's own thread.
-                if let Some(pixels) = &thumb.pixels {
-                    crate::color_index::offer(&task.path, task.key.modified, pixels);
-                }
             }
             // On to a single thread that makes thumbnails (never waking lookup-only threads).
             None => shared.makers.notify_one(),

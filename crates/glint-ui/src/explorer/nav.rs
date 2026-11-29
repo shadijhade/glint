@@ -588,9 +588,6 @@ impl Explorer {
                 tab.filter.clear();
                 tab.find = None;
                 tab.renaming = None;
-                tab.color_filter = None;
-                tab.color_palettes = std::sync::Arc::new(std::collections::HashMap::new());
-                tab.color_palettes_rev = tab.color_palettes_rev.wrapping_add(1).max(1);
             }
             match (restore, left) {
                 (Some(visit), left) => {

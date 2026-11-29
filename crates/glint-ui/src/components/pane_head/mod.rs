@@ -24,7 +24,7 @@ use crate::{t, theme};
 use glint_core::marks::MarkedIn;
 use glint_model::format::{format_count, format_size, plural};
 use glint_model::marks::{Label, Marks, shown};
-use lenses::{Lens, Looked, Places};
+use lenses::Lens;
 use std::cell::Cell;
 use std::collections::{HashMap, HashSet};
 use std::future::Future;
@@ -64,14 +64,10 @@ pub struct Head {
     pub kinds: Vec<Category>,
     /// The search box's text: the chip whose filter it is, is lit.
     pub filter: String,
-    /// True when the tab is backed by a real folder on disk (enables Time Machine / Map tools).
+    /// True when the tab is backed by a real folder on disk (enables Time Machine).
     pub is_folder: bool,
     /// True when the tab is displaying the unified Photo & Video Gallery (`shell:Gallery`).
     pub is_gallery: bool,
-    /// How many pictures the folder's make-up counts (the Colors lens wants a dozen).
-    pub images: usize,
-    /// How many pictures and videos it counts (the Map lens looks into them for places, if there are any).
-    pub media: usize,
     /// A folder on disk (not in an archive): the only kind whose marks are counted.
     pub real: bool,
     /// The labels the items are shown with, each with how many; empty until that is known.
@@ -196,8 +192,6 @@ impl Head {
         Some(Head {
             tab: tab.id,
             path: tab.path.clone(),
-            images: lenses::images_of(&kinds),
-            media: lenses::media_of(&kinds),
             glyph: glyph_of(explorer, Some(tab)),
             title: name_of(explorer, Some(tab)).into(),
             facts: facts(tab, &kinds),
@@ -216,9 +210,6 @@ impl Head {
 /// Weak pointer to a listing's entries (keeps `let_go` able to free big listings off the UI thread).
 type WeakEntries = std::sync::Weak<[glint_model::entries::FileEntry]>;
 
-/// A picture to look into for a place: its path, size and last-write time.
-pub type Picture = (String, u64, i64);
-
 /// A question to core about a folder, answered off the UI thread.
 pub type Call<T> = Arc<dyn Fn(String) -> Pin<Box<dyn Future<Output = Result<T, String>> + Send>> + Send + Sync>;
 
@@ -231,8 +222,6 @@ pub struct Probes {
     pub beside: Call<u64>,
     /// Moves the marks beside the files of a folder into the files; how many moved.
     pub move_in: Call<u64>,
-    /// How many of these files (path, size, modified) say where they were taken.
-    pub places: Arc<dyn Fn(Vec<Picture>) -> usize + Send + Sync>,
     /// Whether Time Machine would have something to scrub in this folder.
     pub history: Arc<dyn Fn(String) -> bool + Send + Sync>,
 }
@@ -259,7 +248,6 @@ impl Probes {
                         .and_then(|r| r)
                 })
             }),
-            places: Arc::new(|files| glint_core::gallery::probe::geo_count(&files)),
             history: Arc::new(|folder| glint_core::lens::has_history(&folder)),
         }
     }
@@ -271,7 +259,6 @@ impl Probes {
             marks_in: Arc::new(|_| Box::pin(async { Ok(Some(Vec::new())) })),
             beside: Arc::new(|_| Box::pin(async { Ok(0) })),
             move_in: Arc::new(|_| Box::pin(async { Ok(0) })),
-            places: Arc::new(|_| 0),
             history: Arc::new(|_| false),
         }
     }
@@ -291,18 +278,13 @@ pub struct PaneHead {
     /// How wide the chips' and buttons' place was when last drawn, in pixels (0 until it has been).
     room: Rc<Cell<f32>>,
     probes: Probes,
-    /// What the pictures of each folder say of where they were taken, by path (the last answer, kept while the
-    /// next listing is read so the button doesn't blink).
-    places: HashMap<String, Places>,
-    /// The listing that was last looked into.
-    looked: Option<Looked>,
     /// Whether each folder has a history, and when that was learned.
     history: HashMap<String, (bool, Instant)>,
     history_asked: HashSet<String>,
     /// The buttons that came to be known after the place was drawn: they fade in (the others are just there).
     fresh: Vec<Lens>,
-    /// The panels' models already followed (a bit each: map, time machine, color wheel).
-    followed: u8,
+    /// Whether Time Machine's model is followed already.
+    followed: bool,
     /// The rows' marks, for a folder the index doesn't know (read in one go, up to [`MARKS_BY_ROWS` items).
     facts: Entity<RowFacts>,
     /// The place whose marks and beside-count were asked for.
@@ -380,12 +362,10 @@ impl PaneHead {
             labels_stale: true,
             labels_seen: Vec::new(),
             counted: None,
-            places: HashMap::new(),
-            looked: None,
             history: HashMap::new(),
             history_asked: HashSet::new(),
             fresh: Vec::new(),
-            followed: 0,
+            followed: false,
             _subscriptions: subscriptions,
         }
     }
@@ -610,9 +590,8 @@ impl PaneHead {
         .detach();
     }
 
-    /// Asks what the smart buttons need once the folder's listing is in: whether pictures here have places, and
-    /// whether the folder has a history. Each runs on a background thread; the answer is kept and the head
-    /// redrawn, with the button fading in if it is new.
+    /// Asks what the smart button needs once the folder's listing is in: whether the folder has a history. It runs
+    /// on a background thread; the answer is kept and the head redrawn, with the button fading in if it is new.
     fn ask(&mut self, cx: &mut Context<Self>) {
         let Some(head) = self.head.as_ref() else {
             return;
@@ -631,53 +610,14 @@ impl PaneHead {
         let Some(head) = self.head.as_ref() else {
             return;
         };
-        let (tab, path, media, is_folder) = (head.tab, head.path.clone(), head.media, head.is_folder);
-        let Some((entries, loading)) = self
+        let (tab, path, is_folder) = (head.tab, head.path.clone(), head.is_folder);
+        let listed = self
             .explorer
             .read(cx)
             .tab(tab)
-            .map(|tab| (tab.shared_entries(), tab.loading))
-        else {
+            .is_some_and(|tab| !tab.loading && tab.shared_entries().is_some());
+        if !listed {
             return;
-        };
-        let Some(entries) = entries.filter(|_| !loading) else {
-            return;
-        };
-        // Places: only where there are pictures, and once per listing.
-        if media == 0 {
-            self.places.remove(&path);
-            self.looked = None;
-        } else if !self.looked.as_ref().is_some_and(|looked| looked.is(&path, &entries)) {
-            self.looked = Some(Looked {
-                path: path.clone(),
-                entries: Arc::downgrade(&entries),
-            });
-            let places = self.probes.places.clone();
-            let key = path.clone();
-            cx.spawn(async move |this, cx| {
-                let found = cx
-                    .background_spawn(async move {
-                        let (files, more) = lenses::pictures_of(&entries);
-                        if files.is_empty() {
-                            return Places::default();
-                        }
-                        Places {
-                            count: places(files),
-                            more,
-                        }
-                    })
-                    .await;
-                this.update(cx, |this, cx| {
-                    let before = this.places.get(&key).is_some_and(|p| p.count > 0);
-                    if found.count > 0 && !before {
-                        this.fresh.push(Lens::Map);
-                    }
-                    this.places.insert(key, found);
-                    cx.notify();
-                })
-                .ok();
-            })
-            .detach();
         }
         // History: once per folder, kept a minute.
         let known = self
@@ -705,34 +645,20 @@ impl PaneHead {
         }
     }
 
-    /// The panels' models change what is lit: follow each once it exists.
+    /// Time Machine's model changes what is lit: follow it once it exists.
     fn follow_panels(&mut self, cx: &mut Context<Self>) {
-        if self.followed & 1 == 0
-            && let Some(model) = crate::components::photo_map::try_shared(cx)
-        {
-            self._subscriptions.push(cx.observe(&model, |_, _, cx| cx.notify()));
-            self.followed |= 1;
-        }
-        if self.followed & 2 == 0
+        if !self.followed
             && let Some(model) = crate::components::time_machine::try_shared(cx)
         {
             self._subscriptions.push(cx.observe(&model, |_, _, cx| cx.notify()));
-            self.followed |= 2;
-        }
-        if self.followed & 4 == 0 {
-            let model = crate::components::color_wheel::shared(cx);
-            self._subscriptions.push(cx.observe(&model, |_, _, cx| cx.notify()));
-            self.followed |= 4;
+            self.followed = true;
         }
     }
 
     /// The smart buttons to draw now, each with whether its panel is open (it is then lit, and stays).
     fn lenses_now(&self, head: &Head, cx: &App) -> Vec<(Lens, bool)> {
         let on_disk = head.is_folder || head.is_gallery;
-        let places = self.places.get(&head.path).copied().unwrap_or_default();
         let open = |lens: Lens| match lens {
-            Lens::Map => crate::components::photo_map::shows(cx, head.tab),
-            Lens::Colors => crate::components::color_wheel::is_shown(cx, head.tab),
             Lens::History => crate::components::time_machine::shows(cx, head.tab),
         };
         Lens::ALL
@@ -741,8 +667,6 @@ impl PaneHead {
                 let open = open(lens);
                 let offered = on_disk
                     && match lens {
-                        Lens::Map => places.count > 0,
-                        Lens::Colors => lenses::colors_fit(head),
                         Lens::History => head.is_folder && self.history.get(&head.path).is_some_and(|(has, _)| *has),
                     };
                 (offered || open).then_some((lens, open))
@@ -752,16 +676,14 @@ impl PaneHead {
 
     /// One smart button: a pill with the lens's icon and word, lit while its panel is open, fading in when it has
     /// just become known.
-    fn lens_pill(&self, lens: Lens, open: bool, head: &Head, places: Places, cx: &mut Context<Self>) -> AnyElement {
+    fn lens_pill(&self, lens: Lens, open: bool, head: &Head, cx: &mut Context<Self>) -> AnyElement {
         let tab = head.tab;
         let (icon, label, tip) = (
             match lens {
-                Lens::Map => IconName::Globe,
-                Lens::Colors => IconName::Pipette,
                 Lens::History => IconName::RotateCcwClock,
             },
-            lens.label(places.count, places.more),
-            lens.tip(places.count, places.more),
+            lens.label(),
+            lens.tip(),
         );
         let button = pill::pill((lens.id(), self.pane), open, cx)
             .icon(Icon::new(icon))
@@ -770,8 +692,6 @@ impl PaneHead {
             .tooltip(tip)
             .on_click(cx.listener(move |_, _, _, cx| {
                 match lens {
-                    Lens::Map => crate::components::photo_map::toggle(cx, tab),
-                    Lens::Colors => crate::components::color_wheel::toggle(cx, tab),
                     Lens::History => crate::components::time_machine::toggle(cx, tab),
                 }
                 cx.notify();
@@ -998,11 +918,10 @@ impl Render for PaneHead {
         // frame; the chips that don't fit go to a second line, which isn't shown: a pane too narrow for all of
         // them shows the commonest whole, never half of one.
         let lenses = self.lenses_now(&head, cx);
-        let places = self.places.get(&head.path).copied().unwrap_or_default();
         let gap = f32::from(rem) * 0.375;
         let pills_room: f32 = lenses
             .iter()
-            .map(|(lens, _)| (lens.width_rems(places.count, places.more) * f32::from(rem)) + gap)
+            .map(|(lens, _)| (lens.width_rems() * f32::from(rem)) + gap)
             .sum();
         // Never measured: the whole window is the most there can be (what doesn't fit wraps out of sight).
         let room = match self.room.get() {
@@ -1037,7 +956,7 @@ impl Render for PaneHead {
             );
         let pills = lenses
             .iter()
-            .map(|&(lens, open)| self.lens_pill(lens, open, &head, places, cx))
+            .map(|&(lens, open)| self.lens_pill(lens, open, &head, cx))
             .collect::<Vec<_>>();
         let end = row_start()
             .id("pane-head-end")

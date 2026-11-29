@@ -177,10 +177,10 @@ fn the_band_is_the_whole_width_and_no_part_is_too_thin_to_see() {
 
 // ---- The smart buttons ----------------------------------------------------------------------------------------
 
-use super::lenses::{Lens, MAP_LOOKS};
+use super::lenses::Lens;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-/// Folders for the buttons: no pictures, three, twenty, a few with places, and a repository.
+/// Folders for the buttons: no pictures, three, twenty, five, and a repository.
 fn photo_disk() -> FakeDisk {
     let disk = FakeDisk::new();
     disk.folder("C:\\Empty", Vec::new());
@@ -203,22 +203,13 @@ fn photo_disk() -> FakeDisk {
 /// How many times each probe was asked.
 #[derive(Clone, Default)]
 struct Asked {
-    places: Arc<AtomicUsize>,
     history: Arc<AtomicUsize>,
 }
 
-/// Probes that say every picture of "C:\Trip" has a place and that "C:\Repo" has a history, and count the asks.
+/// Probes that say "C:\Repo" has a history, and count the asks.
 fn answer(asked: &Asked) -> Probes {
-    let (places, history) = (asked.places.clone(), asked.history.clone());
+    let history = asked.history.clone();
     Probes {
-        places: Arc::new(move |files| {
-            places.fetch_add(1, Ordering::SeqCst);
-            if files.iter().any(|(path, ..)| path.starts_with("C:\\Trip")) {
-                files.len()
-            } else {
-                0
-            }
-        }),
         history: Arc::new(move |folder| {
             history.fetch_add(1, Ordering::SeqCst);
             folder == "C:\\Repo"
@@ -262,49 +253,12 @@ fn drawn(visual: &mut VisualTestContext, lens: Lens) -> bool {
 #[gpui_kit::test]
 fn an_empty_folder_and_a_few_pictures_have_no_smart_buttons(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let (head, mut visual, asked) = open_photos(cx);
-    go(&mut visual, "C:\\Empty");
-    assert!(lenses_of(&head, &mut visual).is_empty());
-    // Nothing to look into: no picture was opened to ask.
-    assert_eq!(
-        asked.places.load(Ordering::SeqCst),
-        0,
-        "a folder without pictures does no work"
-    );
-    go(&mut visual, "C:\\Three");
-    assert!(lenses_of(&head, &mut visual).is_empty());
-    assert!(!drawn(&mut visual, Lens::Map) && !drawn(&mut visual, Lens::Colors));
-    // A folder of files only: no pictures to look into.
-    go(&mut visual, "C:\\Docs");
-    assert!(lenses_of(&head, &mut visual).is_empty());
-    assert_eq!(
-        asked.places.load(Ordering::SeqCst),
-        1,
-        "only the folder with pictures was looked into"
-    );
-}
-
-#[gpui_kit::test]
-fn twenty_pictures_without_places_offer_colors_and_with_places_the_map_too(cx: &mut TestAppContext) {
-    let _guard = testing::lock();
     let (head, mut visual, _) = open_photos(cx);
-    go(&mut visual, "C:\\Twenty");
-    assert_eq!(lenses_of(&head, &mut visual), [Lens::Colors]);
-    assert!(drawn(&mut visual, Lens::Colors) && !drawn(&mut visual, Lens::Map));
-    // Five pictures with places: the map, but too few to surf by color.
-    go(&mut visual, "C:\\Trip");
-    assert_eq!(lenses_of(&head, &mut visual), [Lens::Map]);
-    // The pill says how many, and so does its tooltip.
-    let label = visual.update(|window, cx| {
-        window.render_frame(cx);
-        window.find((Lens::Map.id(), 0usize)).label().map(str::to_string)
-    });
-    assert_eq!(
-        label.as_deref(),
-        Some("Photo map: 5 photos with a place (Ctrl+Shift+G)")
-    );
-    assert_eq!(&*Lens::Map.label(5, false), "Map 5");
-    assert_eq!(&*Lens::Map.label(MAP_LOOKS, true), "Map 400+");
+    for folder in ["C:\\Empty", "C:\\Three", "C:\\Docs"] {
+        go(&mut visual, folder);
+        assert!(lenses_of(&head, &mut visual).is_empty(), "{folder}");
+        assert!(!drawn(&mut visual, Lens::History), "{folder}");
+    }
 }
 
 #[gpui_kit::test]
@@ -339,40 +293,34 @@ fn a_folder_with_a_history_offers_it_once_known_and_not_before(cx: &mut TestAppC
 }
 
 #[gpui_kit::test]
-fn the_gallery_always_offers_colors(cx: &mut TestAppContext) {
-    let _guard = testing::lock();
-    let (head, mut visual, _) = open_photos(cx);
-    go(&mut visual, "C:\\Three");
-    let mut said = visual
-        .update(|_, cx| head.update(cx, |head, cx| head.head(cx).cloned()))
-        .expect("a head");
-    assert!(!lenses::colors_fit(&said));
-    said.is_gallery = true;
-    said.is_folder = false;
-    assert!(lenses::colors_fit(&said));
-}
-
-#[gpui_kit::test]
 fn a_panel_that_is_open_keeps_its_pill_lit(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let (head, mut visual, _) = open_photos(cx);
     go(&mut visual, "C:\\Docs");
     assert!(lenses_of(&head, &mut visual).is_empty());
     let tab = visual.update(|_, cx| explorer::explorer(cx).read(cx).active_tab_id());
+    // Time Machine over a source that finds nothing: the tests have no core.
     visual.update(|_, cx| {
-        crate::components::photo_map::init_with(cx, Arc::new(|_, _| {}));
-        crate::components::photo_map::set(cx, tab, true);
-        let wheel = crate::components::color_wheel::shared(cx);
-        wheel.update(cx, |wheel, cx| wheel.set_shown(tab, true, None, cx));
+        use crate::components::time_machine::{self, Source};
+        time_machine::init_with(
+            cx,
+            Source {
+                moments: Arc::new(|_, _| Box::pin(async { Ok(()) })),
+                inspect: Arc::new(|_, _| Box::pin(async { Ok(Vec::new()) })),
+                restore: Arc::new(|_, _, _| Box::pin(async { Err(String::new()) })),
+                stage: Arc::new(|_| Box::pin(async { Err(String::new()) })),
+            },
+        );
+        time_machine::set(cx, tab, true);
     });
     visual.run_until_parked();
-    assert_eq!(lenses_of(&head, &mut visual), [Lens::Map, Lens::Colors]);
-    assert!(drawn(&mut visual, Lens::Map) && drawn(&mut visual, Lens::Colors));
+    assert_eq!(lenses_of(&head, &mut visual), [Lens::History]);
+    assert!(drawn(&mut visual, Lens::History));
     // Pressing the lit pill closes the panel, and with nothing to show the pill goes.
-    visual.update(|window, cx| window.click((Lens::Map.id(), 0usize), cx));
+    visual.update(|window, cx| window.click((Lens::History.id(), 0usize), cx));
     visual.run_until_parked();
-    assert!(!visual.update(|_, cx| crate::components::photo_map::shows(cx, tab)));
-    assert_eq!(lenses_of(&head, &mut visual), [Lens::Colors]);
+    assert!(!visual.update(|_, cx| crate::components::time_machine::shows(cx, tab)));
+    assert!(lenses_of(&head, &mut visual).is_empty());
 }
 
 #[gpui_kit::test]
@@ -411,9 +359,9 @@ fn an_arrival_is_a_different_place_not_a_refresh_or_a_search(cx: &mut TestAppCon
 fn the_chips_are_there_on_the_first_frame_and_the_buttons_are_mirrored(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let (head, mut visual, _) = open_photos(cx);
-    go(&mut visual, "C:\\Trip");
+    go(&mut visual, "C:\\Repo");
     // Before anything has been measured the chips already show (the room is the window's, and what doesn't fit
-    // wraps out of sight): one frame, and the Images chip is there.
+    // wraps out of sight): one frame, and the first chip is there.
     let chip = visual.update(|window, cx| {
         window.render_frame(cx);
         window.try_find(("pane-head-chip", 0usize)).is_some()
@@ -425,7 +373,7 @@ fn the_chips_are_there_on_the_first_frame_and_the_buttons_are_mirrored(cx: &mut 
     let (pill, title) = visual.update(|window, cx| {
         window.render_frame(cx);
         (
-            window.find((Lens::Map.id(), 0usize)).bounds(),
+            window.find((Lens::History.id(), 0usize)).bounds(),
             window.find("pane-head-title").bounds(),
         )
     });

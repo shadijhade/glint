@@ -3,30 +3,24 @@
 //! when each was taken. Instant search's index lists them at once where it covers the folders; else
 //! they're walked. When each was taken comes from what it says (a photo's EXIF, a video's recording
 //! date), read once and kept by path, size and date (gallery-meta.bin, with Glint's data: `meta.rs`, which
-//! also holds where each was taken and how big it is, for the Photo Map), so the gallery opens at once the
-//! next time; while new ones are read, in the background, they're dated when they were modified, and the app
+//! also holds where each was taken and how big it is), so the gallery opens at once the next time; while new ones are read, in the background, they're dated when they were modified, and the app
 //! is told once they're done ("gallery-dated").
 
 use crate::fsx::{self, Entry};
 use crate::host::{AppHandle, Event};
-use glint_model::world_map::GeoPhoto;
-use meta::{F_DATE, F_GEO, Job, Meta, Records};
+use meta::{F_DATE, Job, Meta, Records};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{LazyLock, Mutex, MutexGuard};
 use std::time::Instant;
 
 pub mod meta;
-pub mod probe;
 
 /// Gallery's path in Glint.
 pub const PLACE: &str = "shell:Gallery";
 
 /// The most it lists.
 const MOST: usize = 200_000;
-
-/// The most photos the map looks into (a folder's, or the Gallery's).
-const GEO_CAP: usize = 100_000;
 
 /// What a photo or a video is, by its extension: the pictures cameras and phones make, and videos.
 const KINDS: &[&str] = &[
@@ -232,89 +226,6 @@ fn date(unread: Vec<Job>) {
     if let Some(app) = app {
         app.emit(Event::GalleryDated);
     }
-}
-
-/// The files the map looks into for `folder` (or all Gallery folders for `shell:Gallery`).
-fn geo_entries(folder: &str) -> Vec<Entry> {
-    if is_place(folder) {
-        let mut folders = state().folders.clone();
-        folders.retain(|f| Path::new(f).is_dir());
-        files(&folders).into_iter().take(GEO_CAP).collect()
-    } else if Path::new(folder).is_dir() {
-        walk_capped(&[folder.to_string()], GEO_CAP)
-    } else {
-        Vec::new()
-    }
-}
-
-fn geo_photo(path: &str, size: u64, modified: i64, meta: &Meta) -> Option<GeoPhoto> {
-    let [lat, lon] = meta.place()?;
-    let name = path.rsplit(['\\', '/']).next().unwrap_or(path);
-    Some(GeoPhoto {
-        path: path.into(),
-        name: name.into(),
-        lat,
-        lon,
-        taken: if meta.taken > 0 { meta.taken } else { modified },
-        size,
-        modified,
-    })
-}
-
-/// Finds the photos and videos with a place in `folder` (or all Gallery folders for `shell:Gallery`) and hands
-/// them to `emit` as they are found: first every one the cache already knows, at once, then the ones read
-/// now, a batch every ~100 ms while the scan runs. `emit` may be called from several threads.
-pub fn geo_photos_stream(folder: &str, emit: &(dyn Fn(Vec<GeoPhoto>) + Sync)) {
-    let entries = geo_entries(folder);
-    let mut known = Vec::new();
-    let mut unread = Vec::new();
-    with_records(|records| {
-        for e in &entries {
-            let Some(path) = e.path.as_ref() else {
-                continue;
-            };
-            match records.get(&lower(path)) {
-                Some(m) if m.is_of(e.size, e.modified) && m.flags & F_GEO != 0 => {
-                    known.extend(geo_photo(path, e.size, e.modified, m));
-                }
-                _ => unread.push(Job {
-                    path: path.clone(),
-                    size: e.size,
-                    modified: e.modified,
-                }),
-            }
-        }
-    });
-    if !known.is_empty() {
-        emit(known);
-    }
-    if unread.is_empty() {
-        return;
-    }
-    meta::scan(&unread, &|rows| {
-        keep(&unread, &rows);
-        let found: Vec<GeoPhoto> = rows
-            .iter()
-            .filter_map(|(i, m)| {
-                let job = unread.get(*i)?;
-                geo_photo(&job.path, job.size, job.modified, m)
-            })
-            .collect();
-        if !found.is_empty() {
-            emit(found);
-        }
-    });
-}
-
-/// [`geo_photos_stream`], waiting for all of them: newest first.
-pub fn geo_photos_in(folder: &str) -> Vec<GeoPhoto> {
-    let all = Mutex::new(Vec::new());
-    geo_photos_stream(folder, &|mut batch| {
-        all.lock().unwrap_or_else(|e| e.into_inner()).append(&mut batch)
-    });
-    let mut out = all.into_inner().unwrap_or_else(|e| e.into_inner());
-    out.sort_by_key(|p| std::cmp::Reverse(p.taken));
-    out
 }
 
 // ---- Photos the Gallery doesn't show ---------------------------------------------------------------------------
@@ -605,32 +516,6 @@ mod tests {
             .collect();
         names.sort();
         assert_eq!(names, ["a.jpg", "b.MP4"]);
-        let _ = std::fs::remove_dir_all(&dir);
-    }
-
-    #[test]
-    fn a_plain_folder_gives_only_its_geotagged_photos_and_streams_them() {
-        let dir = std::env::temp_dir().join(format!("glint-geo-test-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
-        std::fs::write(dir.join("notes.txt"), "plain").unwrap();
-        std::fs::write(dir.join("empty.jpg"), "not exif").unwrap();
-        assert!(geo_photos_in(&dir.to_string_lossy()).is_empty());
-
-        let tokyo = meta::tests::test_jpeg("2022:03:04 05:06:07", Some((35.6762, 139.6503)), (800, 600), 3_000);
-        let plain = meta::tests::test_jpeg("2022:03:05 05:06:07", None, (800, 600), 3_000);
-        std::fs::write(dir.join("tokyo.jpg"), tokyo).unwrap();
-        std::fs::write(dir.join("nowhere.jpg"), plain).unwrap();
-        let batches = Mutex::new(Vec::new());
-        geo_photos_stream(&dir.to_string_lossy(), &|batch| batches.lock().unwrap().push(batch));
-        let batches = batches.into_inner().unwrap();
-        let all: Vec<&GeoPhoto> = batches.iter().flatten().collect();
-        assert_eq!(all.len(), 1);
-        assert_eq!(&*all[0].name, "tokyo.jpg");
-        assert!((all[0].lat - 35.6762).abs() < 1e-3 && (all[0].lon - 139.6503).abs() < 1e-3);
-        assert!(all[0].taken > 0 && all[0].size > 0 && all[0].modified > 0);
-        // The same photo as a list, newest first.
-        assert_eq!(geo_photos_in(&dir.to_string_lossy()).len(), 1);
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

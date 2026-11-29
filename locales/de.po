@@ -635,10 +635,6 @@ msgstr ""
 "Dateien ändern (erneut: einmal sortieren)"
 
 #: crates/glint-ui/src/actions.rs
-msgid "Photo World Map: view geotagged photos on an offline vector map"
-msgstr "Fotoweltkarte: Fotos mit Geotags auf einer Offline-Vektorkarte ansehen"
-
-#: crates/glint-ui/src/actions.rs
 msgid "Grid"
 msgstr "Raster"
 
@@ -1186,7 +1182,6 @@ msgid "Open a folder here first: it takes what the basket holds"
 msgstr "Öffnen Sie zuerst einen Ordner: Er nimmt auf, was der Korb enthält"
 
 #: crates/glint-ui/src/components/basket_drawer.rs
-#: crates/glint-ui/src/components/color_wheel.rs
 msgid "Clear"
 msgstr "Leeren"
 
@@ -1244,77 +1239,6 @@ msgstr "Korb"
 #: crates/glint-ui/src/components/basket_drawer.rs
 msgid "In the basket ({n})"
 msgstr "Im Korb ({n})"
-
-#: crates/glint-ui/src/components/color_wheel.rs
-msgid "OKLab color wheel"
-msgstr "OKLab-Farbrad"
-
-#: crates/glint-ui/src/components/color_wheel.rs
-msgid ""
-"Click or drag to pick a color; the mouse wheel changes lightness, Shift and "
-"the wheel the tolerance"
-msgstr ""
-"Klicken oder ziehen, um eine Farbe zu wählen; das Mausrad ändert die "
-"Helligkeit, Umschalt und Mausrad die Toleranz"
-
-#: crates/glint-ui/src/components/color_wheel.rs
-msgid "Lightness"
-msgstr "Helligkeit"
-
-#: crates/glint-ui/src/components/color_wheel.rs
-msgid "Tolerance"
-msgstr "Toleranz"
-
-#: crates/glint-ui/src/components/color_wheel.rs
-msgid "Color {n}: #{hex}"
-msgstr "Farbe {n}: #{hex}"
-
-#: crates/glint-ui/src/components/color_wheel.rs
-msgid "Remove color {n}"
-msgstr "Farbe {n} entfernen"
-
-#: crates/glint-ui/src/components/color_wheel.rs
-msgid "Add a color"
-msgstr "Farbe hinzufügen"
-
-#: crates/glint-ui/src/components/color_wheel.rs
-msgid "Add a color: photos can match a combination of colors"
-msgstr "Farbe hinzufügen: Fotos können zu einer Farbkombination passen"
-
-#: crates/glint-ui/src/components/color_wheel.rs
-msgid "Any"
-msgstr "Beliebig"
-
-#: crates/glint-ui/src/components/color_wheel.rs
-msgid "Photos that have at least one of the colors"
-msgstr "Fotos mit mindestens einer der Farben"
-
-#: crates/glint-ui/src/components/color_wheel.rs
-#: crates/glint-ui/src/components/time_machine/mod.rs
-#: crates/glint-ui/src/dialogs/cleanup.rs
-#: crates/glint-ui/src/dialogs/compare_files.rs
-msgid "All"
-msgstr "Alle"
-
-#: crates/glint-ui/src/components/color_wheel.rs
-msgid "Photos that have every one of the colors"
-msgstr "Fotos mit allen Farben"
-
-#: crates/glint-ui/src/components/color_wheel.rs
-msgid "{n} matching photos"
-msgstr "{n} passende Fotos"
-
-#: crates/glint-ui/src/components/color_wheel.rs
-msgid "Click or drag on the wheel ({indexed}/{total} palettes ready)"
-msgstr "Auf dem Rad klicken oder ziehen ({indexed}/{total} Paletten bereit)"
-
-#: crates/glint-ui/src/components/color_wheel.rs
-msgid "Clear the color: show every photo again"
-msgstr "Farbe entfernen: wieder alle Fotos anzeigen"
-
-#: crates/glint-ui/src/components/color_wheel.rs
-msgid "Color Wheel"
-msgstr "Farbrad"
 
 #: crates/glint-ui/src/components/columns_view/mod.rs
 #: crates/glint-ui/src/components/file_list/pointer.rs
@@ -2865,10 +2789,6 @@ msgid "comment: {first}"
 msgstr "Kommentar: {first}"
 
 #: crates/glint-ui/src/components/file_grid/tile.rs
-msgid "Use #{hex} from {name}"
-msgstr "#{hex} aus {name} verwenden"
-
-#: crates/glint-ui/src/components/file_grid/tile.rs
 #: crates/glint-ui/src/components/file_list/cells.rs
 msgid "Available when online"
 msgstr "Online verfügbar"
@@ -3322,7 +3242,6 @@ msgid "April"
 msgstr "April"
 
 #: crates/glint-ui/src/components/gallery_months/mod.rs
-#: crates/glint-ui/src/components/photo_map/scrubber.rs
 msgid "May"
 msgstr "Mai"
 
@@ -4162,10 +4081,6 @@ msgid "Copy the text in it"
 msgstr "Den Text darin kopieren"
 
 #: crates/glint-ui/src/components/menus/item.rs
-msgid "Find similar colors"
-msgstr "Ähnliche Farben finden"
-
-#: crates/glint-ui/src/components/menus/item.rs
 msgid "Run as administrator"
 msgstr "Als Administrator ausführen"
 
@@ -4267,11 +4182,6 @@ msgstr "Dateien in diesem Ordner prüfen"
 #: crates/glint-ui/src/components/menus/item.rs
 msgid "Show more options"
 msgstr "Weitere Optionen anzeigen"
-
-#: crates/glint-ui/src/components/menus/item.rs
-#: crates/glint-ui/src/components/preview/picture.rs
-msgid "More picture tools"
-msgstr "Weitere Bildtools"
 
 #: crates/glint-ui/src/components/menus/item.rs
 msgid "Read-only: inside an archive"
@@ -4573,15 +4483,6 @@ msgstr "Als Liste anzeigen"
 #: crates/glint-ui/src/components/palette/commands.rs
 msgid "Show as a grid, with thumbnails"
 msgstr "Als Raster mit Miniaturansichten anzeigen"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-#: crates/glint-ui/src/components/photo_map/mod.rs
-msgid "Photo World Map"
-msgstr "Fotoweltkarte"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Color Wheel: surf photos by color"
-msgstr "Farbrad: Fotos nach Farbe durchstöbern"
 
 #: crates/glint-ui/src/components/palette/commands.rs
 msgid "Zoom in: larger tiles"
@@ -5068,48 +4969,10 @@ msgid "Closed folder"
 msgstr "Geschlossener Ordner"
 
 #: crates/glint-ui/src/components/pane_head/lenses.rs
-msgid "Map {count}+"
-msgstr "Karte {count}+"
-
-#: crates/glint-ui/src/components/pane_head/lenses.rs
-msgid "Map {count}"
-msgstr "Karte {count}"
-
-#: crates/glint-ui/src/components/pane_head/lenses.rs
-msgid "Map"
-msgstr "Karte"
-
-#: crates/glint-ui/src/components/pane_head/lenses.rs
-#: crates/glint-ui/src/components/preview/picture.rs
-#: crates/glint-ui/src/components/settings/labels.rs
-msgid "Colors"
-msgstr "Farben"
-
-#: crates/glint-ui/src/components/pane_head/lenses.rs
 #: crates/glint-ui/src/components/settings/general.rs
 #: crates/glint-ui/src/components/settings/pages.rs
 msgid "History"
 msgstr "Verlauf"
-
-#: crates/glint-ui/src/components/pane_head/lenses.rs
-msgid "Photo map: {count} or more photos with a place (Ctrl+Shift+G)"
-msgstr "Fotokarte: {count} oder mehr Fotos mit Ort (Ctrl+Shift+G)"
-
-#: crates/glint-ui/src/components/pane_head/lenses.rs
-msgid "Photo map: 1 photo with a place (Ctrl+Shift+G)"
-msgstr "Fotokarte: 1 Foto mit Ort (Ctrl+Shift+G)"
-
-#: crates/glint-ui/src/components/pane_head/lenses.rs
-msgid "Photo map: {count} photos with a place (Ctrl+Shift+G)"
-msgstr "Fotokarte: {count} Fotos mit Ort (Ctrl+Shift+G)"
-
-#: crates/glint-ui/src/components/pane_head/lenses.rs
-msgid "Photo map (Ctrl+Shift+G)"
-msgstr "Fotokarte (Ctrl+Shift+G)"
-
-#: crates/glint-ui/src/components/pane_head/lenses.rs
-msgid "Color wheel: find photos by color"
-msgstr "Farbrad: Fotos nach Farbe finden"
 
 #: crates/glint-ui/src/components/pane_head/lenses.rs
 msgid "Time Machine: scrub back through this folder's history (Ctrl+Shift+H)"
@@ -5179,178 +5042,6 @@ msgstr "{title} schließen (Esc)"
 #: crates/glint-ui/src/components/panel_header.rs
 msgid "Close {title}"
 msgstr "{title} schließen"
-
-#: crates/glint-ui/src/components/photo_map/drawer.rs
-msgid "Opens the photo"
-msgstr "Öffnet das Foto"
-
-#: crates/glint-ui/src/components/photo_map/drawer.rs
-msgid "Reveal"
-msgstr "Anzeigen"
-
-#: crates/glint-ui/src/components/photo_map/drawer.rs
-msgid "Reveal {name} in its folder"
-msgstr "{name} in seinem Ordner anzeigen"
-
-#: crates/glint-ui/src/components/photo_map/drawer.rs
-msgid "Close selection"
-msgstr "Auswahl schließen"
-
-#: crates/glint-ui/src/components/photo_map/mod.rs
-msgid "1 photo near {place}"
-msgstr "1 Foto in der Nähe von {place}"
-
-#: crates/glint-ui/src/components/photo_map/mod.rs
-msgid "{n} photos near {place}"
-msgstr "{n} Fotos in der Nähe von {place}"
-
-#: crates/glint-ui/src/components/photo_map/mod.rs
-msgid "1 photo near {lat}, {lon}"
-msgstr "1 Foto in der Nähe von {lat}, {lon}"
-
-#: crates/glint-ui/src/components/photo_map/mod.rs
-msgid "{n} photos near {lat}, {lon}"
-msgstr "{n} Fotos in der Nähe von {lat}, {lon}"
-
-#: crates/glint-ui/src/components/photo_map/mod.rs
-msgid "Looking for photos with a place…"
-msgstr "Fotos mit Ort werden gesucht…"
-
-#: crates/glint-ui/src/components/photo_map/mod.rs
-msgid "Looking… {n} photos with a place so far"
-msgstr "Suche läuft… bisher {n} Fotos mit Ort"
-
-#: crates/glint-ui/src/components/photo_map/mod.rs
-msgid "{n} of {total} photos with a place"
-msgstr "{n} von {total} Fotos mit Ort"
-
-#: crates/glint-ui/src/components/photo_map/mod.rs
-msgid "{n} photos with a place"
-msgstr "{n} Fotos mit Ort"
-
-#: crates/glint-ui/src/components/photo_map/mod.rs
-msgid "Fit all photos"
-msgstr "Alle Fotos einpassen"
-
-#: crates/glint-ui/src/components/photo_map/mod.rs
-#: crates/glint-ui/src/components/preview/pdf.rs
-#: crates/glint-ui/src/dialogs/compare_files.rs
-msgid "Zoom in"
-msgstr "Vergrößern"
-
-#: crates/glint-ui/src/components/photo_map/mod.rs
-#: crates/glint-ui/src/components/preview/pdf.rs
-msgid "Zoom in (+)"
-msgstr "Vergrößern (+)"
-
-#: crates/glint-ui/src/components/photo_map/mod.rs
-#: crates/glint-ui/src/components/preview/pdf.rs
-#: crates/glint-ui/src/dialogs/compare_files.rs
-msgid "Zoom out"
-msgstr "Verkleinern"
-
-#: crates/glint-ui/src/components/photo_map/mod.rs
-#: crates/glint-ui/src/components/preview/pdf.rs
-msgid "Zoom out (-)"
-msgstr "Verkleinern (-)"
-
-#: crates/glint-ui/src/components/photo_map/mod.rs
-msgid "Show the whole world"
-msgstr "Die ganze Welt anzeigen"
-
-#: crates/glint-ui/src/components/photo_map/mod.rs
-msgid "Show the whole world (0)"
-msgstr "Die ganze Welt anzeigen (0)"
-
-#: crates/glint-ui/src/components/photo_map/mod.rs
-msgid "Interactive offline world map of geotagged photos"
-msgstr "Interaktive Offline-Weltkarte mit Fotos mit Geotags"
-
-#: crates/glint-ui/src/components/photo_map/mod.rs
-msgid "No photos with a place here"
-msgstr "Hier keine Fotos mit Ort"
-
-#: crates/glint-ui/src/components/photo_map/mod.rs
-msgid "Pictures that know where they were taken show up as pins."
-msgstr "Bilder, die wissen, wo sie aufgenommen wurden, erscheinen als Pins."
-
-#: crates/glint-ui/src/components/photo_map/scrubber.rs
-msgid "Jan"
-msgstr "Jan"
-
-#: crates/glint-ui/src/components/photo_map/scrubber.rs
-msgid "Feb"
-msgstr "Feb"
-
-#: crates/glint-ui/src/components/photo_map/scrubber.rs
-msgid "Mar"
-msgstr "Mär"
-
-#: crates/glint-ui/src/components/photo_map/scrubber.rs
-msgid "Apr"
-msgstr "Apr"
-
-#: crates/glint-ui/src/components/photo_map/scrubber.rs
-msgid "Jun"
-msgstr "Jun"
-
-#: crates/glint-ui/src/components/photo_map/scrubber.rs
-msgid "Jul"
-msgstr "Jul"
-
-#: crates/glint-ui/src/components/photo_map/scrubber.rs
-msgid "Aug"
-msgstr "Aug"
-
-#: crates/glint-ui/src/components/photo_map/scrubber.rs
-msgid "Sep"
-msgstr "Sep"
-
-#: crates/glint-ui/src/components/photo_map/scrubber.rs
-msgid "Oct"
-msgstr "Okt"
-
-#: crates/glint-ui/src/components/photo_map/scrubber.rs
-msgid "Nov"
-msgstr "Nov"
-
-#: crates/glint-ui/src/components/photo_map/scrubber.rs
-msgid "Dec"
-msgstr "Dez"
-
-#: crates/glint-ui/src/components/photo_map/scrubber.rs
-msgid "{year}, {n} photos"
-msgstr "{year}, {n} Fotos"
-
-#: crates/glint-ui/src/components/photo_map/scrubber.rs
-msgid "{n} photos in {year}"
-msgstr "{n} Fotos in {year}"
-
-#: crates/glint-ui/src/components/photo_map/scrubber.rs
-msgid "{month} {year}, {n} photos"
-msgstr "{month} {year}, {n} Fotos"
-
-#: crates/glint-ui/src/components/photo_map/scrubber.rs
-msgid "{n} photos in {month} {year}"
-msgstr "{n} Fotos im {month} {year}"
-
-#: crates/glint-ui/src/components/photo_map/scrubber.rs
-msgid "Time range"
-msgstr "Zeitraum"
-
-#: crates/glint-ui/src/components/photo_map/scrubber.rs
-msgid "All time"
-msgstr "Gesamte Zeit"
-
-#: crates/glint-ui/src/components/photo_map/scrubber.rs
-msgid "Arcs"
-msgstr "Bögen"
-
-#: crates/glint-ui/src/components/photo_map/scrubber.rs
-msgid "Draw dashed arcs between the places in the order they were visited"
-msgstr ""
-"Gestrichelte Bögen zwischen den Orten in der Reihenfolge ihres Besuchs "
-"zeichnen"
 
 #: crates/glint-ui/src/components/preview/cards.rs
 msgid "This file is online-only. Opening it downloads it."
@@ -5987,6 +5678,24 @@ msgid "Page {n} of {count}"
 msgstr "Seite {n} von {count}"
 
 #: crates/glint-ui/src/components/preview/pdf.rs
+#: crates/glint-ui/src/dialogs/compare_files.rs
+msgid "Zoom out"
+msgstr "Verkleinern"
+
+#: crates/glint-ui/src/components/preview/pdf.rs
+msgid "Zoom out (-)"
+msgstr "Verkleinern (-)"
+
+#: crates/glint-ui/src/components/preview/pdf.rs
+#: crates/glint-ui/src/dialogs/compare_files.rs
+msgid "Zoom in"
+msgstr "Vergrößern"
+
+#: crates/glint-ui/src/components/preview/pdf.rs
+msgid "Zoom in (+)"
+msgstr "Vergrößern (+)"
+
+#: crates/glint-ui/src/components/preview/pdf.rs
 msgid "Fit width"
 msgstr "Breite anpassen"
 
@@ -6106,6 +5815,11 @@ msgstr ""
 "seine Qualität: nur die Ausrichtung ändert sich)"
 
 #: crates/glint-ui/src/components/preview/picture.rs
+#: crates/glint-ui/src/components/settings/labels.rs
+msgid "Colors"
+msgstr "Farben"
+
+#: crates/glint-ui/src/components/preview/picture.rs
 msgid ""
 "A magnifier that shows each pixel's color: click the picture to copy it "
 "(#RRGGBB)"
@@ -6143,6 +5857,10 @@ msgstr "Zoom: {zoom}×"
 #: crates/glint-ui/src/components/preview/picture.rs
 msgid "Click to reset zoom to 1×"
 msgstr "Klicken, um den Zoom auf 1× zurückzusetzen"
+
+#: crates/glint-ui/src/components/preview/picture.rs
+msgid "More picture tools"
+msgstr "Weitere Bildtools"
 
 #: crates/glint-ui/src/components/preview/picture.rs
 msgid "Backdrop: {name}"
@@ -9496,6 +9214,12 @@ msgstr "Neuerer Snapshot (Pfeil rechts)"
 #: crates/glint-ui/src/components/time_machine/mod.rs
 msgid "Scanning snapshots, Git commits, and backups…"
 msgstr "Snapshots, Git-Commits und Sicherungen werden durchsucht…"
+
+#: crates/glint-ui/src/components/time_machine/mod.rs
+#: crates/glint-ui/src/dialogs/cleanup.rs
+#: crates/glint-ui/src/dialogs/compare_files.rs
+msgid "All"
+msgstr "Alle"
 
 #: crates/glint-ui/src/components/time_machine/mod.rs
 msgid "Time Machine position"
@@ -13717,10 +13441,6 @@ msgid "Couldn't copy permalink"
 msgstr "Der dauerhafte Link konnte nicht kopiert werden"
 
 #: crates/glint-ui/src/workspace.rs
-msgid "Couldn't extract color palette for this image"
-msgstr "Die Farbpalette dieses Bildes konnte nicht extrahiert werden"
-
-#: crates/glint-ui/src/workspace.rs
 msgid "Copied the text in the picture"
 msgstr "Der Text im Bild wurde kopiert"
 
@@ -13773,6 +13493,211 @@ msgstr ""
 #: crates/glint-ui/src/workspace.rs
 msgid "Properties are for files on disk"
 msgstr "Eigenschaften gibt es für Dateien auf dem Datenträger"
+
+#~ msgid "Photo World Map: view geotagged photos on an offline vector map"
+#~ msgstr ""
+#~ "Fotoweltkarte: Fotos mit Geotags auf einer Offline-Vektorkarte ansehen"
+
+#~ msgid "OKLab color wheel"
+#~ msgstr "OKLab-Farbrad"
+
+#~ msgid ""
+#~ "Click or drag to pick a color; the mouse wheel changes lightness, Shift "
+#~ "and the wheel the tolerance"
+#~ msgstr ""
+#~ "Klicken oder ziehen, um eine Farbe zu wählen; das Mausrad ändert die "
+#~ "Helligkeit, Umschalt und Mausrad die Toleranz"
+
+#~ msgid "Lightness"
+#~ msgstr "Helligkeit"
+
+#~ msgid "Tolerance"
+#~ msgstr "Toleranz"
+
+#~ msgid "Color {n}: #{hex}"
+#~ msgstr "Farbe {n}: #{hex}"
+
+#~ msgid "Remove color {n}"
+#~ msgstr "Farbe {n} entfernen"
+
+#~ msgid "Add a color"
+#~ msgstr "Farbe hinzufügen"
+
+#~ msgid "Add a color: photos can match a combination of colors"
+#~ msgstr "Farbe hinzufügen: Fotos können zu einer Farbkombination passen"
+
+#~ msgid "Any"
+#~ msgstr "Beliebig"
+
+#~ msgid "Photos that have at least one of the colors"
+#~ msgstr "Fotos mit mindestens einer der Farben"
+
+#~ msgid "Photos that have every one of the colors"
+#~ msgstr "Fotos mit allen Farben"
+
+#~ msgid "{n} matching photos"
+#~ msgstr "{n} passende Fotos"
+
+#~ msgid "Click or drag on the wheel ({indexed}/{total} palettes ready)"
+#~ msgstr "Auf dem Rad klicken oder ziehen ({indexed}/{total} Paletten bereit)"
+
+#~ msgid "Clear the color: show every photo again"
+#~ msgstr "Farbe entfernen: wieder alle Fotos anzeigen"
+
+#~ msgid "Color Wheel"
+#~ msgstr "Farbrad"
+
+#~ msgid "Use #{hex} from {name}"
+#~ msgstr "#{hex} aus {name} verwenden"
+
+#~ msgid "Find similar colors"
+#~ msgstr "Ähnliche Farben finden"
+
+#~ msgid "Photo World Map"
+#~ msgstr "Fotoweltkarte"
+
+#~ msgid "Color Wheel: surf photos by color"
+#~ msgstr "Farbrad: Fotos nach Farbe durchstöbern"
+
+#~ msgid "Map {count}+"
+#~ msgstr "Karte {count}+"
+
+#~ msgid "Map {count}"
+#~ msgstr "Karte {count}"
+
+#~ msgid "Map"
+#~ msgstr "Karte"
+
+#~ msgid "Photo map: {count} or more photos with a place (Ctrl+Shift+G)"
+#~ msgstr "Fotokarte: {count} oder mehr Fotos mit Ort (Ctrl+Shift+G)"
+
+#~ msgid "Photo map: 1 photo with a place (Ctrl+Shift+G)"
+#~ msgstr "Fotokarte: 1 Foto mit Ort (Ctrl+Shift+G)"
+
+#~ msgid "Photo map: {count} photos with a place (Ctrl+Shift+G)"
+#~ msgstr "Fotokarte: {count} Fotos mit Ort (Ctrl+Shift+G)"
+
+#~ msgid "Photo map (Ctrl+Shift+G)"
+#~ msgstr "Fotokarte (Ctrl+Shift+G)"
+
+#~ msgid "Color wheel: find photos by color"
+#~ msgstr "Farbrad: Fotos nach Farbe finden"
+
+#~ msgid "Opens the photo"
+#~ msgstr "Öffnet das Foto"
+
+#~ msgid "Reveal"
+#~ msgstr "Anzeigen"
+
+#~ msgid "Reveal {name} in its folder"
+#~ msgstr "{name} in seinem Ordner anzeigen"
+
+#~ msgid "Close selection"
+#~ msgstr "Auswahl schließen"
+
+#~ msgid "1 photo near {place}"
+#~ msgstr "1 Foto in der Nähe von {place}"
+
+#~ msgid "{n} photos near {place}"
+#~ msgstr "{n} Fotos in der Nähe von {place}"
+
+#~ msgid "1 photo near {lat}, {lon}"
+#~ msgstr "1 Foto in der Nähe von {lat}, {lon}"
+
+#~ msgid "{n} photos near {lat}, {lon}"
+#~ msgstr "{n} Fotos in der Nähe von {lat}, {lon}"
+
+#~ msgid "Looking for photos with a place…"
+#~ msgstr "Fotos mit Ort werden gesucht…"
+
+#~ msgid "Looking… {n} photos with a place so far"
+#~ msgstr "Suche läuft… bisher {n} Fotos mit Ort"
+
+#~ msgid "{n} of {total} photos with a place"
+#~ msgstr "{n} von {total} Fotos mit Ort"
+
+#~ msgid "{n} photos with a place"
+#~ msgstr "{n} Fotos mit Ort"
+
+#~ msgid "Fit all photos"
+#~ msgstr "Alle Fotos einpassen"
+
+#~ msgid "Show the whole world"
+#~ msgstr "Die ganze Welt anzeigen"
+
+#~ msgid "Show the whole world (0)"
+#~ msgstr "Die ganze Welt anzeigen (0)"
+
+#~ msgid "Interactive offline world map of geotagged photos"
+#~ msgstr "Interaktive Offline-Weltkarte mit Fotos mit Geotags"
+
+#~ msgid "No photos with a place here"
+#~ msgstr "Hier keine Fotos mit Ort"
+
+#~ msgid "Pictures that know where they were taken show up as pins."
+#~ msgstr "Bilder, die wissen, wo sie aufgenommen wurden, erscheinen als Pins."
+
+#~ msgid "Jan"
+#~ msgstr "Jan"
+
+#~ msgid "Feb"
+#~ msgstr "Feb"
+
+#~ msgid "Mar"
+#~ msgstr "Mär"
+
+#~ msgid "Apr"
+#~ msgstr "Apr"
+
+#~ msgid "Jun"
+#~ msgstr "Jun"
+
+#~ msgid "Jul"
+#~ msgstr "Jul"
+
+#~ msgid "Aug"
+#~ msgstr "Aug"
+
+#~ msgid "Sep"
+#~ msgstr "Sep"
+
+#~ msgid "Oct"
+#~ msgstr "Okt"
+
+#~ msgid "Nov"
+#~ msgstr "Nov"
+
+#~ msgid "Dec"
+#~ msgstr "Dez"
+
+#~ msgid "{year}, {n} photos"
+#~ msgstr "{year}, {n} Fotos"
+
+#~ msgid "{n} photos in {year}"
+#~ msgstr "{n} Fotos in {year}"
+
+#~ msgid "{month} {year}, {n} photos"
+#~ msgstr "{month} {year}, {n} Fotos"
+
+#~ msgid "{n} photos in {month} {year}"
+#~ msgstr "{n} Fotos im {month} {year}"
+
+#~ msgid "Time range"
+#~ msgstr "Zeitraum"
+
+#~ msgid "All time"
+#~ msgstr "Gesamte Zeit"
+
+#~ msgid "Arcs"
+#~ msgstr "Bögen"
+
+#~ msgid "Draw dashed arcs between the places in the order they were visited"
+#~ msgstr ""
+#~ "Gestrichelte Bögen zwischen den Orten in der Reihenfolge ihres Besuchs "
+#~ "zeichnen"
+
+#~ msgid "Couldn't extract color palette for this image"
+#~ msgstr "Die Farbpalette dieses Bildes konnte nicht extrahiert werden"
 
 #~ msgid "Share this folder…"
 #~ msgstr "Diesen Ordner teilen…"

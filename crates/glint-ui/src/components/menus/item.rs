@@ -412,25 +412,14 @@ pub fn item_menu(targets: &[FileEntry], c: &ItemCtx) -> Vec<Node> {
                 .node(),
             );
         }
-        let more: Vec<Option<Node>> = vec![
-            one.filter(readable_picture).and_then(|e| {
-                Entry::ask(
-                    t!("Copy the text in it"),
-                    IconName::ScanText,
-                    MenuEvent::CopyTextIn { path: e.path.clone() },
-                )
-                .node()
-            }),
-            one.filter(|e| is_picture_file(e)).and_then(|e| {
-                Entry::ask(
-                    t!("Find similar colors"),
-                    IconName::Pipette,
-                    MenuEvent::MatchColor { path: e.path.clone() },
-                )
-                .node()
-            }),
-        ];
-        sections.push(Some(Node::menu(more_picture_label(), IconName::Image, more)));
+        sections.push(one.filter(readable_picture).and_then(|e| {
+            Entry::ask(
+                t!("Copy the text in it"),
+                IconName::ScanText,
+                MenuEvent::CopyTextIn { path: e.path.clone() },
+            )
+            .node()
+        }));
     }
 
     // Programs, scripts and installers: Windows asks for administrator approval, or a throwaway Windows tries it.
@@ -843,17 +832,6 @@ pub fn item_menu(targets: &[FileEntry], c: &ItemCtx) -> Vec<Node> {
         m.push(closed_note());
     }
     visible_items(m.into_iter().flatten().collect())
-}
-
-/// The "More picture tools" submenu: what the picture section keeps a click further away.
-fn more_picture_label() -> SharedString {
-    t!("More picture tools")
-}
-
-/// The names of the "More … tools" submenus, for the Suggested section (a copy of a row in one of them doesn't
-/// repeat the shelf's name).
-pub(super) fn kind_shelves() -> [SharedString; 1] {
-    [more_picture_label()]
 }
 
 /// What Windows' Sandbox is offered for: programs, scripts and installers, and what Windows marked as

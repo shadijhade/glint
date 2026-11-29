@@ -21,7 +21,6 @@
 //! - The window's background material (Mica) follows the theme: while it is on, chrome is see-through.
 
 use crate::components::address_bar::{AddressBar, AddressBarEvent};
-use crate::components::color_wheel::{self, ColorWheelBar, ColorWheelEvent};
 use crate::components::columns_view::ColumnsView;
 use crate::components::command_bar::{CommandBar, CommandBarEvent, keys_of};
 use crate::components::compare_bar::CompareBar;
@@ -37,7 +36,6 @@ use crate::components::hop::{self, HopOverlay};
 use crate::components::menus::{self, MenuEvent, MenuHost, Node};
 use crate::components::pane_bars::PaneBars;
 use crate::components::pane_head::PaneHead;
-use crate::components::photo_map::{self, PhotoMapEvent, PhotoMapView};
 use crate::components::preview::{self, PreviewPane};
 use crate::components::settings::SettingsEvent;
 use crate::components::sidebar::{Sidebar, SidebarEvent, SidebarRequest};
@@ -127,8 +125,6 @@ struct PaneViews {
     usage: Entity<DiskUsage>,
     /// Live Folder Time-Machine Scrubber, while the tab shows it (`time_machine::visible`).
     time_machine: Entity<TimeMachineView>,
-    /// Offline 120 FPS interactive vector Photo World Map (`photo_map::visible`).
-    photo_map: Entity<PhotoMapView>,
     /// The folder above and the focused folder on each side of the list, in the Columns view.
     columns: Entity<ColumnsView>,
     /// The Gallery's months, at the end edge of its list or grid.
@@ -139,8 +135,6 @@ struct PaneViews {
     compare: Entity<CompareBar>,
     /// The search bar and the closed-folder bar above the pane (above the compare bar).
     bars: Entity<PaneBars>,
-    /// Live OKLab Color Wheel filter bar above the pane when open.
-    color_wheel: Entity<ColorWheelBar>,
     /// The folder's name, large, with what is in it and a chip for each kind, at the top of the pane.
     head: Entity<PaneHead>,
 }
@@ -151,7 +145,6 @@ enum Shown {
     ThisPc,
     DiskUsage,
     TimeMachine,
-    PhotoMap,
     Grid,
     List,
     /// The list between the folder above and the focused folder.
@@ -272,8 +265,6 @@ impl Workspace {
         subscriptions.push(cx.observe_in(&usage, window, |this, _, window, cx| this.follow_panes(window, cx)));
         let tm = time_machine::shared(cx);
         subscriptions.push(cx.observe_in(&tm, window, |this, _, window, cx| this.follow_panes(window, cx)));
-        let pm = photo_map::shared(cx);
-        subscriptions.push(cx.observe_in(&pm, window, |this, _, window, cx| this.follow_panes(window, cx)));
         // Back in front: Windows' "Animation effects" switch is read again (someone who turns it off in Settings
         // comes back to a Glint that has stopped moving).
         subscriptions.push(cx.observe_window_activation(window, |_, window, cx| {
@@ -385,13 +376,11 @@ impl Workspace {
             this_pc: cx.new(|cx| ThisPc::new(pane, window, cx)),
             usage: cx.new(|cx| DiskUsage::new(pane, window, cx)),
             time_machine: cx.new(|cx| TimeMachineView::new(pane, window, cx)),
-            photo_map: cx.new(|cx| PhotoMapView::new(pane, window, cx)),
             columns,
             months: cx.new(|cx| GalleryMonths::new(pane, window, cx)),
             frequent: cx.new(|cx| FrequentFolders::new(pane, window, cx)),
             compare: cx.new(|cx| CompareBar::new(pane, window, cx)),
             bars: cx.new(|cx| PaneBars::new(pane, window, cx)),
-            color_wheel: cx.new(|cx| ColorWheelBar::new(pane, window, cx)),
             head: cx.new(|cx| PaneHead::new(pane, window, cx)),
         };
         // Where the pane draws an item, for what opens out of one (Quick Look).
@@ -434,15 +423,6 @@ impl Workspace {
                 Self::on_time_machine_event(event, window, cx)
             }),
         );
-        subscriptions.push(cx.subscribe_in(&views.photo_map, window, move |_, _, event, _, cx| {
-            Self::on_photo_map_event(event, cx)
-        }));
-        // The Color Wheel closed (its x, Escape): the files have the keyboard back.
-        subscriptions.push(cx.subscribe_in(
-            &views.color_wheel,
-            window,
-            |this, _, _: &ColorWheelEvent, window, cx| this.focus_files(window, cx),
-        ));
         // A right-click on a frequent folder: the shared folder menu, as on This PC's tiles.
         subscriptions.push(cx.subscribe_in(
             &views.frequent,
@@ -487,8 +467,6 @@ impl Workspace {
             Shown::DiskUsage
         } else if time_machine::visible(cx, tab.id) {
             Shown::TimeMachine
-        } else if photo_map::visible(cx, tab.id) {
-            Shown::PhotoMap
         } else if tab.view == ViewMode::Grid {
             Shown::Grid
         } else if tab.view == ViewMode::Columns {
@@ -598,7 +576,6 @@ impl Workspace {
             Some(Shown::Grid) => views.grid.read(cx).focus_handle().contains_focused(window, cx),
             Some(Shown::DiskUsage) => views.usage.read(cx).focus_handle().contains_focused(window, cx),
             Some(Shown::TimeMachine) => views.time_machine.read(cx).focus_handle().contains_focused(window, cx),
-            Some(Shown::PhotoMap) => views.photo_map.read(cx).focus_handle().contains_focused(window, cx),
             Some(Shown::ThisPc) => self.focus.is_focused(window) || views.this_pc.read(cx).has_focus(window),
             None => false,
         }
@@ -649,10 +626,6 @@ impl Workspace {
             }
             Some(Shown::TimeMachine) => {
                 let handle = views.time_machine.read(cx).focus_handle().clone();
-                window.focus(&handle, cx);
-            }
-            Some(Shown::PhotoMap) => {
-                let handle = views.photo_map.read(cx).focus_handle().clone();
                 window.focus(&handle, cx);
             }
             Some(Shown::Grid) => {
@@ -877,7 +850,6 @@ impl Workspace {
         let tab = explorer::explorer(cx).read(cx).active_tab_id();
         disk_usage::set(cx, tab, false);
         time_machine::set(cx, tab, false);
-        photo_map::set(cx, tab, false);
         Self::explorer(cx, |e, cx| e.set_view(view, None, cx));
     }
 
@@ -886,7 +858,6 @@ impl Workspace {
         let tab = explorer::explorer(cx).read(cx).active_tab_id();
         if Self::can_map(cx) {
             time_machine::set(cx, tab, false);
-            photo_map::set(cx, tab, false);
             disk_usage::toggle(cx, tab);
         }
     }
@@ -896,34 +867,7 @@ impl Workspace {
         let tab = explorer::explorer(cx).read(cx).active_tab_id();
         if Self::can_map(cx) {
             disk_usage::set(cx, tab, false);
-            photo_map::set(cx, tab, false);
             time_machine::toggle(cx, tab);
-        }
-    }
-
-    /// Offline Vector Photo World Map, or back to the file list, for the active tab.
-    fn toggle_photo_map(cx: &mut App) {
-        let tab = explorer::explorer(cx).read(cx).active_tab_id();
-        if Self::can_photo_map(cx) {
-            disk_usage::set(cx, tab, false);
-            time_machine::set(cx, tab, false);
-            photo_map::toggle(cx, tab);
-        }
-    }
-
-    fn on_photo_map_event(event: &PhotoMapEvent, cx: &mut App) {
-        let tab = explorer::explorer(cx).read(cx).active_tab_id();
-        match event {
-            PhotoMapEvent::Reveal { path } => {
-                photo_map::set(cx, tab, false);
-                Self::reveal(path, cx);
-            }
-            PhotoMapEvent::Open { path } => {
-                let path = path.clone();
-                Self::explorer(cx, move |e, cx| {
-                    e.open_on_disk(&path, explorer::OpenHow::Default, cx).detach()
-                });
-            }
         }
     }
 
@@ -955,16 +899,6 @@ impl Workspace {
         explorer
             .active_tab()
             .is_some_and(|tab| tab.find.is_none() && glint_model::paths::is_folder_path(&tab.path))
-    }
-
-    /// Whether the active tab can show the Photo World Map (any folder on disk or Gallery).
-    fn can_photo_map(cx: &App) -> bool {
-        let explorer = explorer::explorer(cx);
-        let explorer = explorer.read(cx);
-        explorer.active_tab().is_some_and(|tab| {
-            tab.find.is_none()
-                && (glint_model::paths::is_folder_path(&tab.path) || glint_model::paths::is_gallery(&tab.path))
-        })
     }
 
     // ---- The command bar, requests, tools -----------------------------------------------------------------------
@@ -1453,11 +1387,6 @@ impl Workspace {
             MenuEvent::Rotate { paths, clockwise } => {
                 Self::explorer(cx, |e, cx| e.rotate_pictures(paths.clone(), *clockwise, cx).detach())
             }
-            MenuEvent::MatchColor { path } => Self::match_color(path.clone(), window, cx),
-            MenuEvent::ToggleColorWheel => {
-                let tab = explorer::explorer(cx).read(cx).active_tab_id();
-                color_wheel::toggle(cx, tab);
-            }
             MenuEvent::CloudPin { paths, state } => {
                 let state = match state {
                     menus::CloudPin::Keep => explorer::PinState::Keep,
@@ -1545,36 +1474,6 @@ impl Workspace {
                     Err(reason) => Notification::error(reason).title(t!("Couldn't copy permalink")),
                 };
                 window.push_notification(notice, cx);
-            });
-        })
-        .detach();
-    }
-
-    /// "Find similar colors": samples the picture's dominant OKLab color and opens the Color Wheel filter.
-    fn match_color(path: String, window: &mut Window, cx: &mut Context<Self>) {
-        let (tab, modified) = {
-            let exp = explorer::explorer(cx).read(cx);
-            let tab = exp.active_tab_id();
-            let modified = exp
-                .tab(tab)
-                .and_then(|t| t.entries().iter().find(|e| e.path == path).map(|e| e.modified))
-                .unwrap_or(0);
-            (tab, modified)
-        };
-        cx.spawn_in(window, async move |_, cx| {
-            let color = cx
-                .background_executor()
-                .spawn(async move { glint_core::color_index::dominant_color_of(&path, modified) })
-                .await;
-            let _ = cx.update(|window, cx| match color {
-                Some(oklab) => {
-                    explorer::explorer(cx).update(cx, |e, cx| e.warm_color_palettes(tab, cx));
-                    color_wheel::open_with(cx, tab, oklab);
-                }
-                None => window.push_notification(
-                    Notification::info(t!("Couldn't extract color palette for this image")),
-                    cx,
-                ),
             });
         })
         .detach();
@@ -1680,18 +1579,6 @@ impl Workspace {
             dialogs::versions::Request::CompareFolders { now, then } => {
                 Self::explorer(cx, |e, cx| e.compare_with_version(&now, &then, cx).detach())
             }
-        });
-    }
-
-    /// Shows `path` in the active tab: its folder, with it selected.
-    fn reveal(path: &str, cx: &mut App) {
-        let folder = glint_model::paths::parent_path(path);
-        let target = explorer::LaunchTarget {
-            path: folder,
-            select: Some(path.to_string()),
-        };
-        Self::explorer(cx, |e, cx| {
-            e.open_requested(vec![target], cx);
         });
     }
 
@@ -2256,7 +2143,6 @@ impl Workspace {
             Some(Shown::ThisPc) => views.this_pc.clone().into_any_element(),
             Some(Shown::DiskUsage) => views.usage.clone().into_any_element(),
             Some(Shown::TimeMachine) => views.time_machine.clone().into_any_element(),
-            Some(Shown::PhotoMap) => views.photo_map.clone().into_any_element(),
             Some(Shown::Columns) => views.columns.clone().into_any_element(),
             Some(Shown::Grid) => views.grid.clone().into_any_element(),
             Some(Shown::List) | None => views.list.clone().into_any_element(),
@@ -2309,7 +2195,6 @@ impl Workspace {
             .when(headed, |view| view.child(div().flex_none().child(views.head.clone())))
             .child(div().flex_none().child(views.bars.clone()))
             .child(div().flex_none().child(views.compare.clone()))
-            .child(div().flex_none().child(views.color_wheel.clone()))
             .child(div().flex_1().min_h_0().child(view));
         // On its stage: going into a folder, out of one, or anywhere else flies there.
         let view = stage::stage(&self.stages[pane].hand, self.stages[pane].cue.clone(), view);
@@ -2701,7 +2586,6 @@ impl Render for Workspace {
             )
             .on_action(cx.listener(|_, _: &actions::DiskUsage, _, cx| Self::toggle_disk_usage(cx)))
             .on_action(cx.listener(|_, _: &actions::ToggleTimeMachine, _, cx| Self::toggle_time_machine(cx)))
-            .on_action(cx.listener(|_, _: &actions::TogglePhotoMap, _, cx| Self::toggle_photo_map(cx)))
             .on_action(
                 cx.listener(|_, _: &actions::FreezeOrder, _, cx| Self::explorer(cx, |e, cx| e.toggle_frozen(None, cx))),
             )
@@ -3431,22 +3315,6 @@ mod tests {
         assert_eq!(shown(&mut visual), Some(Shown::List));
         let tab = visual.update(|_, cx| explorer::explorer(cx).read(cx).active_tab_id());
         assert!(!visual.update(|_, cx| time_machine::shows(cx, tab)));
-    }
-
-    #[gpui_kit::test]
-    fn toggle_photo_map_shows_map_and_list_view_returns_to_files(cx: &mut TestAppContext) {
-        let _guard = testing::lock();
-        let mut visual = open(cx, false);
-        let shown = |visual: &mut VisualTestContext| visual.update(|_, cx| Workspace::shown_in(0, cx));
-        assert_eq!(shown(&mut visual), Some(Shown::List));
-        visual.dispatch_action(actions::TogglePhotoMap);
-        visual.run_until_parked();
-        assert_eq!(shown(&mut visual), Some(Shown::PhotoMap));
-        visual.dispatch_action(actions::ListView);
-        visual.run_until_parked();
-        assert_eq!(shown(&mut visual), Some(Shown::List));
-        let tab = visual.update(|_, cx| explorer::explorer(cx).read(cx).active_tab_id());
-        assert!(!visual.update(|_, cx| photo_map::shows(cx, tab)));
     }
 
     #[gpui_kit::test]
