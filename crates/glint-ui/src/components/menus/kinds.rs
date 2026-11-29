@@ -134,16 +134,6 @@ pub fn is_song(e: &FileEntry) -> bool {
     !e.dir && readable(e) && has(SONGS, &ext_of(&e.name))
 }
 
-/// A folder Back up takes: one on this PC's drives.
-pub fn can_back_up(e: &FileEntry) -> bool {
-    let mut chars = e.path.chars();
-    let drive_path = matches!(
-        (chars.next(), chars.next(), chars.next()),
-        (Some(letter), Some(':'), Some('\\')) if letter.is_ascii_alphabetic()
-    );
-    e.dir && readable(e) && drive_path
-}
-
 /// A video FFmpeg reads, on disk.
 pub fn is_video_file(e: &FileEntry) -> bool {
     !e.dir && readable(e) && has(VIDEO, e.ext())
@@ -210,12 +200,9 @@ mod tests {
     }
 
     #[test]
-    fn back_up_wants_a_drive_folder() {
-        assert!(can_back_up(&folder("C:\\x", "docs")));
-        assert!(!can_back_up(&file("C:\\x", "a.txt", 1, 0)));
+    fn compress_in_place_wants_a_drive_folder() {
         let mut share = folder("C:\\x", "docs");
         share.path = "\\\\server\\share\\docs".into();
-        assert!(!can_back_up(&share));
         assert!(!can_compress_in_place(&share));
     }
 

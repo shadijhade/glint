@@ -37,9 +37,9 @@ fn in_a_shadow_copy(folder: &str) -> bool {
         .any(|root| crate::fsx::stat(&format!("{root}{rest}")).is_some_and(|s| s.dir))
 }
 
-/// Whether `folder` has something for Time Machine to scrub: a Git repository with a commit that holds it, a
-/// backup plan that covers it, or a shadow copy that has it. (The change journal isn't asked: it is the slowest
+/// Whether `folder` has something for Time Machine to scrub: a Git repository with a commit that holds it, or a
+/// shadow copy that has it. (The change journal isn't asked: it is the slowest
 /// source and rarely the only one.)
 pub fn has_history(folder: &str) -> bool {
-    crate::git::folder_has_commits(folder) || crate::backup::has_plan_for(folder) || in_a_shadow_copy(folder)
+    crate::git::folder_has_commits(folder) || in_a_shadow_copy(folder)
 }

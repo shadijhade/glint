@@ -1,7 +1,6 @@
 //! Pure data model and diff logic for the Live Folder Time-Machine Scrubber.
 //!
-//! Unifies snapshots from Windows Shadow Copies (VSS), Git commits, restic backups, and the
-//! NTFS USN journal into a single timeline of [`Moment`]s and [`TimeEntry`] diffs.
+//! Unifies snapshots from Windows Shadow Copies (VSS), Git commits and the NTFS USN journal into a single timeline of [`Moment`]s and [`TimeEntry`] diffs.
 
 use crate::entries::{FileEntry, natural_compare};
 use std::collections::{HashMap, HashSet};
@@ -11,7 +10,6 @@ use std::collections::{HashMap, HashSet};
 pub enum MomentSource {
     VssShadow,
     GitCommit,
-    ResticBackup,
     UsnActivity,
 }
 
@@ -21,7 +19,6 @@ impl MomentSource {
         match self {
             MomentSource::VssShadow => "Windows Restore",
             MomentSource::GitCommit => "Git",
-            MomentSource::ResticBackup => "Backup",
             MomentSource::UsnActivity => "Journal",
         }
     }
@@ -39,8 +36,6 @@ pub struct Moment {
     pub shadow_path: Option<String>,
     pub commit_oid: Option<String>,
     pub repo_root: Option<String>,
-    pub plan_id: Option<String>,
-    pub snapshot_id: Option<String>,
 }
 
 /// How an entry at a past [`Moment`] compares to the live folder today.
@@ -60,12 +55,6 @@ pub enum RestoreSource {
         repo: String,
         oid: String,
         rel_path: String,
-    },
-    Restic {
-        plan_id: String,
-        snapshot: String,
-        path: String,
-        dir: bool,
     },
     UsnMoved {
         now_path: Option<String>,
@@ -227,14 +216,12 @@ mod tests {
             shadow_path: None,
             commit_oid: None,
             repo_root: None,
-            plan_id: None,
-            snapshot_id: None,
         };
         let merged = merge_moments(vec![
             m("c1", 100, MomentSource::GitCommit),
             m("c2", 300, MomentSource::VssShadow),
             m("c1", 100, MomentSource::GitCommit),
-            m("c3", 200, MomentSource::ResticBackup),
+            m("c3", 200, MomentSource::UsnActivity),
         ]);
         let ids: Vec<&str> = merged.iter().map(|x| x.id.as_str()).collect();
         assert_eq!(ids, ["c2", "c3", "c1"]);

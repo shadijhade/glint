@@ -1604,7 +1604,6 @@ impl Workspace {
             MenuEvent::ChangeDateTaken { paths } => {
                 dialogs::metadata::open(window, cx, paths.clone(), dialogs::metadata::Mode::Date)
             }
-            MenuEvent::BackUp { folder } => dialogs::backup::open(window, cx, folder.clone()),
             // Sharing: one dialog, for nearby devices and Windows' Share.
             MenuEvent::Share { paths } => {
                 dialogs::share::open(window, cx, paths.clone());

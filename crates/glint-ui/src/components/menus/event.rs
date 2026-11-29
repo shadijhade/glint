@@ -171,8 +171,6 @@ pub enum MenuEvent {
     CompressWithPassword { paths: Vec<String> },
     /// "Make smaller…".
     MakeSmaller { paths: Vec<String> },
-    /// "Back up…" a folder.
-    BackUp { folder: String },
     /// "Convert picture…".
     ConvertPictures { paths: Vec<String> },
     /// One of the media studio's tools.

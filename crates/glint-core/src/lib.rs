@@ -6,7 +6,6 @@ pub mod actions;
 pub mod agents;
 pub mod archive;
 pub mod aware;
-pub mod backup;
 pub mod batch_rename;
 pub mod bench;
 pub mod calc;

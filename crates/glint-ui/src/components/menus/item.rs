@@ -947,16 +947,6 @@ pub fn item_menu(targets: &[FileEntry], c: &ItemCtx) -> Vec<Node> {
             .node(),
         );
     }
-    if let Some(e) = one.filter(|e| can_back_up(e)) {
-        more.push(
-            Entry::ask(
-                t!("Back up…"),
-                IconName::DatabaseBackup,
-                MenuEvent::BackUp { folder: e.path.clone() },
-            )
-            .node(),
-        );
-    }
     if let Some(e) = folder_one.filter(|_| !fixed) {
         more.push(
             Entry::ask(

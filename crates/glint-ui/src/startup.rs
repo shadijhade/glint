@@ -7,7 +7,7 @@
 //! they meet: a service exposes calls and events, and the wiring between them lives here and nowhere else.
 //!
 //! **A secondary window** (a second Glint.exe, `platform::secondary`) goes through the same [`start`] and brings up
-//! only what [`services`] says: no core notices, tray, shortcut, Jump List, taskbar buttons, later launches, hidden
+//! only what [`services`] says: no tray, shortcut, Jump List, taskbar buttons, later launches, hidden
 //! Quick Search window, self-test or service update; the window is placed where its command line says instead of
 //! where the main window was, and it closes when the main process ends. What it keeps is nothing: see
 //! `platform::secondary` and `persistence`.
@@ -64,10 +64,7 @@ pub(crate) fn start(cx: &mut App, request: launch::Request) {
     // Instant search's state for the status bar (it polls core's index service in the background).
     crate::components::status_bar::init(cx);
     start_quick_search(cx);
-    if services.notices {
-        hear_core_notices(cx);
-    }
-    glint_core::startup::mark("quick search, notices");
+    glint_core::startup::mark("quick search");
     start_explorer(cx);
     glint_core::startup::mark("explorer");
     // The disk usage maps, reading glint-core (after the explorer, whose tabs they follow).
@@ -226,12 +223,10 @@ pub(crate) fn start(cx: &mut App, request: launch::Request) {
 }
 
 /// What [`start`] brings up. The main window has all of it; a secondary window none (the main process keeps
-/// core's notices, the tray and the shortcut, the Jump List, the later launches and the service; the self-test is
+/// the tray and the shortcut, the Jump List, the later launches and the service; the self-test is
 /// the main window's too).
 #[derive(Debug, PartialEq, Eq)]
 struct Services {
-    /// What core says unasked, said in the main window.
-    notices: bool,
     /// The tray icon, the global shortcut and Start with Windows.
     tray: bool,
     /// The taskbar's Jump List.
@@ -253,7 +248,6 @@ struct Services {
 fn services(secondary: bool) -> Services {
     let main = !secondary;
     Services {
-        notices: main,
         tray: main,
         jump_list: main,
         thumb_buttons: main,
@@ -266,13 +260,12 @@ fn services(secondary: bool) -> Services {
 }
 
 /// What starts once the first folder is shown, once per process and a moment after it: the remotes shown in File
-/// Explorer answering it again, folders backed up daily or weekly, and Ctrl+Alt+G taking the file dialog in front to
-/// the folder shown. Each starts its own thread, off the UI thread. First, what removed features left in the data
+/// Explorer answering it again, and Ctrl+Alt+G taking the file dialog in front to the folder shown. Each starts its own thread, off the UI thread. First, what removed features left in the data
 /// folder is deleted (`retired::sweep`).
 fn start_background(cx: &mut App) {
-    let Some(app) = cx.try_global::<core_bridge::Core>().map(|core| core.app.clone()) else {
+    if !cx.has_global::<core_bridge::Core>() {
         return;
-    };
+    }
     cx.spawn(async move |cx| {
         cx.background_executor().timer(BACKGROUND_AFTER).await;
         std::thread::spawn(move || {
@@ -280,7 +273,6 @@ fn start_background(cx: &mut App) {
             glint_core::tools::sweep();
             glint_core::ondemand::start();
             glint_core::permalinks::claim_protocol();
-            glint_core::backup::start_scheduler(app);
             glint_core::dialogs::listen();
         });
     })
@@ -562,19 +554,6 @@ fn open_settings_in_main(cx: &mut App, section: Option<&str>) {
 /// The shortcut, the tray menu's Quick search, a launch with `--quick-search`: the Quick Search window comes or goes.
 fn quick_search(cx: &mut App) {
     quick_search::toggle(cx);
-}
-
-/// What core tells without being asked, said in the main window: a scheduled backup that finished.
-fn hear_core_notices(cx: &mut App) {
-    let Some(events) = cx.try_global::<core_bridge::Core>().map(|core| core.events.clone()) else {
-        return;
-    };
-    cx.subscribe(&events, |_, event: &core_bridge::CoreEvent, cx| {
-        if let core_bridge::CoreEvent::BackupFinished(finished) = event {
-            crate::dialogs::backup::tell_finished(finished, |note| notify(cx, note));
-        }
-    })
-    .detach();
 }
 
 /// The Quick Search window's hub: "show it in Glint" opens the folder (or the file's folder, the file selected)
@@ -1376,7 +1355,6 @@ mod tests {
     #[test]
     fn a_secondary_window_brings_up_none_of_the_main_windows_services() {
         let none = Services {
-            notices: false,
             tray: false,
             jump_list: false,
             thumb_buttons: false,
@@ -1389,8 +1367,7 @@ mod tests {
         assert_eq!(services(true), none);
         let all = services(false);
         assert!(
-            all.notices
-                && all.tray
+            all.tray
                 && all.jump_list
                 && all.thumb_buttons
                 && all.later_launches

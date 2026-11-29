@@ -34,7 +34,7 @@ A native Windows app written in Rust. Free, open source, and no account.
 -   **Labels, tags and comments that stay with the file.** A colored label that says a status, tags, and a note on any file or folder, kept in the file itself, so they survive any program's renames, moves and copies. `label:`, `tag:` and `comment:` find them as you type, and XYplorer's come along in one press.
 -   **A preview for nearly every file.** `Space` shows it full size: code, Markdown, PDFs, Word documents without Office, spreadsheets and databases you can query with SQL, videos, and every file's bytes.
 -   **More to do with files.** Trim and shrink videos, merge and split PDFs, query CSV and Parquet files of any size, convert documents, take personal info out of photos, rename hundreds of files at once (by pattern or by example), and take it all back with `Ctrl+Z`.
--   **Folders with a past.** **Time Machine** (`Ctrl+Shift+H`) lays a folder's history out from Windows' shadow copies, its Git commits and its backups, and restores from it. A `glint://` link finds a file wherever it moves on its drive.
+-   **Folders with a past.** **Time Machine** (`Ctrl+Shift+H`) lays a folder's history out from Windows' shadow copies and its Git commits, and restores from it. A `glint://` link finds a file wherever it moves on its drive.
 -   **Tabs, two panes, a terminal and Git.** Each pane has its own tabs, two folders compare and sync down through every subfolder, a terminal under the files follows the folder you're in, and every file shows its Git status.
 -   **Still Windows.** Copy, move and delete run on Windows' own file engine, with its progress, *Replace or Skip*, Recycle Bin and UAC. The clipboard, drag and drop and Windows' own context menu work with File Explorer and every other app.
 -   **AI agents use it too.** Through its [MCP server](#ai-agents), Claude, Copilot, Cursor and other agents find files on every drive in milliseconds, measure folders and search inside files.
@@ -303,11 +303,10 @@ A tour of what Glint does. **Every feature, in detail: [docs/features.md](docs/f
 
 -   **Clouds and servers.** Google Drive, OneDrive, Dropbox and 60 more open as folders through [rclone](https://rclone.org), signed in to from Glint; S3 buckets, WebDAV and SFTP servers too, and any of them can show in File Explorer, on demand.
 -   **Share.** Send files to phones and computers nearby with LocalSend, or through Windows' own Share, from one dialog.
--   **Backups.** A folder backed up with restic, encrypted, every day or week; your backups and Windows' restore points show in **Previous versions**.
--   **Time Machine** (`Ctrl+Shift+H`): a folder's past on one timeline, from shadow copies, Git commits, restic backups and the drive's change journal, with what was deleted, changed or added since, and **Restore**.
+-   **Time Machine** (`Ctrl+Shift+H`): a folder's past on one timeline, from shadow copies, Git commits and the drive's change journal, with what was deleted, changed or added since, and **Restore**.
 -   **A copy queue** with pause and resume, where each copy is read back and compared with its original.
 
-[More about remotes, sending and backups →](docs/features.md#files-in-other-places)
+[More about remotes and sending →](docs/features.md#files-in-other-places)
 
 ### For developers
 
@@ -352,7 +351,7 @@ A tour of what Glint does. **Every feature, in detail: [docs/features.md](docs/f
 | Space to free | Disk Cleanup: Windows' own temporary files and caches | Below any folder: build output and package caches, empty folders, leftovers and big files |
 | A file in use | *The action can't be completed*, sometimes naming the program | The programs holding it open, and **End** to close one |
 | Where did a file go? | Not shown | What was renamed, moved and deleted in the last 30 days, with where it is now |
-| A folder's past | Previous versions, one item at a time | Time Machine: shadow copies, Git commits, backups and the change journal on one timeline, with Restore |
+| A folder's past | Previous versions, one item at a time | Time Machine: shadow copies, Git commits and the change journal on one timeline, with Restore |
 | A link to a file | A shortcut, which breaks when the file moves | A `glint://` link that follows it through renames and moves on its drive |
 | Renaming many files | One name for all, numbered (1), (2)… | Patterns, numbering, dates, find and replace, or by example, with a preview and Undo |
 | Checksums | Not shown (PowerShell's `Get-FileHash`) | SHA-256, BLAKE3 and CRC32 in the File X-Ray, compared with one you paste |
@@ -443,7 +442,7 @@ Agents that show apps (MCP Apps) draw `folder_sizes` and `largest_files` as a ma
 | `F5` / `Ctrl+R` | Refresh |
 | `Ctrl+H` | Show or hide hidden items |
 | `Ctrl+B` | Flat view: every file in this folder and its subfolders as one list (with a Folder column), until you press it again |
-| `Ctrl+Shift+H` | Time Machine: the folder's past, from shadow copies, Git commits, backups and the change journal |
+| `Ctrl+Shift+H` | Time Machine: the folder's past, from shadow copies, Git commits and the change journal |
 | `Ctrl+Shift+G` | Photo World Map: the folder's photos on a map of where they were taken |
 | `C` · `Shift`+drag, on a video's tile in the grid | Copy the frame under the pointer · save that stretch as an MP4 clip (`Alt+Shift`+drag: a GIF) |
 | `Alt+P` | Show or hide the preview pane |
@@ -519,7 +518,7 @@ Glint is Rust from end to end. [GPUI](https://www.gpui.rs/), the UI framework of
 -   **Tabs and panes**: every tab keeps its own state, and its name searches and pdu runs go in a lane of their own in Rust, so tabs and panes never stop each other's work.
 -   **Opening folders from Windows**: per-user shell verbs under `HKEY_CURRENT_USER\Software\Classes` (no administrator rights) run `Glint.exe "%V"`, and a later launch hands its folders to the window that's open (a named mutex decides which copy is first; the later one sends its folders to the first's hidden message window as `WM_COPYDATA` and ends). What Glint can't open goes back to File Explorer before any window shows. See [docs/explorer-integration.md](docs/explorer-integration.md).
 -   **Instant search**: a Windows service in Rust ([`crates/shadui-index`](crates/shadui-index), built as `shadui-index.exe`) that reads each NTFS volume's Master File Table in one sequential pass and follows its USN journal. See [docs/instant-search.md](docs/instant-search.md).
--   **Time Machine**: the folder's shadow copies (as Previous versions finds them), its Git history read by gitoxide, its restic snapshots and the drive's change journal, merged into one timeline and compared with the folder as it is now. A file a restore would replace goes to the Recycle Bin first.
+-   **Time Machine**: the folder's shadow copies (as Previous versions finds them), its Git history read by gitoxide and the drive's change journal, merged into one timeline and compared with the folder as it is now. A file a restore would replace goes to the Recycle Bin first.
 -   **Links**: a `glint://` link holds the file's ID and its volume's serial number, opened again with `OpenFileById` wherever the file has moved on that volume; the instant search index finds the ID next, and the path saved in the link comes last, looked at only on this PC's own drives. Only the installed copy (or the Microsoft Store's, through its package) answers the links.
 
 </details>

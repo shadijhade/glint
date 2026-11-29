@@ -148,7 +148,6 @@ fn event_key(event: &MenuEvent) -> Option<String> {
         MenuEvent::CompressInPlace { .. } => "do:compress-in-place",
         MenuEvent::CompressWithPassword { .. } => "do:compress-with-password",
         MenuEvent::MakeSmaller { .. } => "do:make-smaller",
-        MenuEvent::BackUp { .. } => "do:back-up",
         MenuEvent::ConvertPictures { .. } => "do:convert-pictures",
         MenuEvent::Media { tool, .. } => match tool {
             MediaTool::Convert => "do:media:convert",

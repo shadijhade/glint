@@ -19,8 +19,6 @@ use crate::kit::prelude::*;
 
 /// What the file-action dialogs share: where results go, runs, Undo.
 pub mod action_run;
-/// Backups with restic.
-pub mod backup;
 /// Renaming several items at once.
 pub mod batch_rename;
 /// Scanning files with Microsoft Defender.

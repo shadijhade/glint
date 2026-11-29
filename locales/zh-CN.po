@@ -1825,8 +1825,7 @@ msgstr "磁盘占用：显示是什么填满了此文件夹的地图，即时搜
 #: crates/glint-ui/src/components/preview/data.rs
 #: crates/glint-ui/src/components/settings/tools.rs
 #: crates/glint-ui/src/dialogs/action_run.rs
-#: crates/glint-ui/src/dialogs/backup.rs crates/glint-ui/src/dialogs/check.rs
-#: crates/glint-ui/src/dialogs/cleanup.rs
+#: crates/glint-ui/src/dialogs/check.rs crates/glint-ui/src/dialogs/cleanup.rs
 #: crates/glint-ui/src/dialogs/compress_in_place.rs
 #: crates/glint-ui/src/dialogs/marks_export.rs
 #: crates/glint-ui/src/dialogs/media_tools.rs
@@ -2141,7 +2140,7 @@ msgstr "{state}：{files}（{size}）"
 #: crates/glint-ui/src/components/preview/cards.rs
 #: crates/glint-ui/src/components/preview/pane.rs
 #: crates/glint-ui/src/dialogs/action_run.rs
-#: crates/glint-ui/src/dialogs/backup.rs crates/glint-ui/src/dialogs/cleanup.rs
+#: crates/glint-ui/src/dialogs/cleanup.rs
 #: crates/glint-ui/src/dialogs/compress_in_place.rs
 #: crates/glint-ui/src/dialogs/media.rs crates/glint-ui/src/dialogs/metadata.rs
 #: crates/glint-ui/src/dialogs/pdf.rs crates/glint-ui/src/dialogs/share.rs
@@ -2159,7 +2158,7 @@ msgstr "{n} 个文件"
 #: crates/glint-ui/src/components/preview/cards.rs
 #: crates/glint-ui/src/components/preview/pane.rs
 #: crates/glint-ui/src/dialogs/action_run.rs
-#: crates/glint-ui/src/dialogs/backup.rs crates/glint-ui/src/dialogs/cleanup.rs
+#: crates/glint-ui/src/dialogs/cleanup.rs
 #: crates/glint-ui/src/dialogs/compress_in_place.rs
 #: crates/glint-ui/src/dialogs/media.rs crates/glint-ui/src/dialogs/metadata.rs
 #: crates/glint-ui/src/dialogs/pdf.rs crates/glint-ui/src/dialogs/share.rs
@@ -2249,7 +2248,6 @@ msgid "Cancel: what's copied stays, a file half-copied goes"
 msgstr "取消：已复制的保留，复制到一半的舍弃"
 
 #: crates/glint-ui/src/components/copy_queue/mod.rs
-#: crates/glint-ui/src/dialogs/backup.rs
 msgid "{title}: {n}%"
 msgstr "{title}：{n}%"
 
@@ -4273,10 +4271,6 @@ msgid "Rename items in this folder…"
 msgstr "重命名此文件夹中的项目…"
 
 #: crates/glint-ui/src/components/menus/item.rs
-msgid "Back up…"
-msgstr "备份…"
-
-#: crates/glint-ui/src/components/menus/item.rs
 msgid "File X-Ray"
 msgstr "文件 X-Ray"
 
@@ -4916,12 +4910,6 @@ msgstr "在此解压“{name}”"
 
 #: crates/glint-ui/src/components/palette/commands.rs
 msgid ""
-"Back up the selected folder: to a drive or a cloud, encrypted, daily or "
-"weekly"
-msgstr "备份选中的文件夹：到驱动器或云，加密，每日或每周"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid ""
 "Make the selection smaller: videos that look the same, photos, PDFs, Office "
 "files"
 msgstr "缩小选中项：看起来相同的视频、照片、PDF、Office 文件"
@@ -5199,7 +5187,7 @@ msgstr "将此搜索保留在侧边栏，以便一键重新运行"
 #: crates/glint-ui/src/components/pane_bars/mod.rs
 #: crates/glint-ui/src/components/preview/frame.rs
 #: crates/glint-ui/src/dialogs/action_run.rs
-#: crates/glint-ui/src/dialogs/backup.rs crates/glint-ui/src/dialogs/check.rs
+#: crates/glint-ui/src/dialogs/check.rs
 #: crates/glint-ui/src/dialogs/compress_in_place.rs
 #: crates/glint-ui/src/dialogs/history.rs
 #: crates/glint-ui/src/dialogs/marks_export.rs
@@ -6044,7 +6032,6 @@ msgid "Find in this PDF"
 msgstr "在此 PDF 中查找"
 
 #: crates/glint-ui/src/components/preview/pdf.rs
-#: crates/glint-ui/src/dialogs/backup.rs
 #: crates/glint-ui/src/dialogs/password.rs crates/glint-ui/src/dialogs/pdf.rs
 #: crates/glint-ui/src/dialogs/remote.rs
 msgid "Password"
@@ -6707,7 +6694,6 @@ msgid "(no title)"
 msgstr "（无标题）"
 
 #: crates/glint-ui/src/components/preview/small.rs
-#: crates/glint-ui/src/dialogs/backup.rs
 #: crates/glint-ui/src/dialogs/metadata.rs
 msgid "When"
 msgstr "时间"
@@ -8391,7 +8377,6 @@ msgid "Overview"
 msgstr "概览"
 
 #: crates/glint-ui/src/components/settings/overview.rs
-#: crates/glint-ui/src/dialogs/backup.rs
 msgid "Looking…"
 msgstr "正在查看…"
 
@@ -8624,8 +8609,8 @@ msgid "Comes with Glint"
 msgstr "随 Glint 提供"
 
 #: crates/glint-ui/src/components/settings/tools.rs
-#: crates/glint-ui/src/dialogs/backup.rs crates/glint-ui/src/dialogs/cleanup.rs
-#: crates/glint-ui/src/dialogs/media.rs crates/glint-ui/src/startup.rs
+#: crates/glint-ui/src/dialogs/cleanup.rs crates/glint-ui/src/dialogs/media.rs
+#: crates/glint-ui/src/startup.rs
 msgid "Starting"
 msgstr "正在启动"
 
@@ -9670,17 +9655,8 @@ msgid "Git"
 msgstr "Git"
 
 #: crates/glint-ui/src/components/time_machine/mod.rs
-msgid "Backup"
-msgstr "备份"
-
-#: crates/glint-ui/src/components/time_machine/mod.rs
 msgid "Journal"
 msgstr "日志"
-
-#: crates/glint-ui/src/components/time_machine/mod.rs
-#: crates/glint-ui/src/dialogs/backup.rs
-msgid "Backups"
-msgstr "备份"
 
 #: crates/glint-ui/src/components/time_machine/mod.rs
 msgid "Deleted since"
@@ -9815,10 +9791,6 @@ msgstr "Git 提交 {id}"
 #: crates/glint-ui/src/components/time_machine/rail.rs
 msgid "Windows {kind} of {drive}"
 msgstr "{drive} 的 Windows {kind}"
-
-#: crates/glint-ui/src/components/time_machine/rail.rs
-msgid "{label}"
-msgstr "{label}"
 
 #: crates/glint-ui/src/components/time_machine/rail.rs
 msgid "Journal activity, {changes}"
@@ -9967,237 +9939,6 @@ msgstr " 在停止之前"
 #: crates/glint-ui/src/dialogs/compress_in_place.rs
 msgid "In {n} folders"
 msgstr "在 {n} 个文件夹中"
-
-#: crates/glint-ui/src/dialogs/backup.rs
-#: crates/glint-ui/src/dialogs/versions.rs
-msgid "{name} (a cloud)"
-msgstr "{name}（云盘）"
-
-#: crates/glint-ui/src/dialogs/backup.rs
-msgid "Backing up"
-msgstr "正在备份"
-
-#: crates/glint-ui/src/dialogs/backup.rs
-msgid "Setting up the backup"
-msgstr "正在设置备份"
-
-#: crates/glint-ui/src/dialogs/backup.rs
-msgid "Tidying older backups"
-msgstr "正在整理较旧的备份"
-
-#: crates/glint-ui/src/dialogs/backup.rs
-msgid "Checking the backups"
-msgstr "正在检查备份"
-
-#: crates/glint-ui/src/dialogs/backup.rs
-msgid "The backup didn't finish"
-msgstr "备份未完成"
-
-#: crates/glint-ui/src/dialogs/backup.rs
-msgid "Where to back up"
-msgstr "备份到哪里"
-
-#: crates/glint-ui/src/dialogs/backup.rs
-msgid "At least 8 characters"
-msgstr "至少 8 个字符"
-
-#: crates/glint-ui/src/dialogs/backup.rs crates/glint-ui/src/dialogs/pdf.rs
-msgid "Again"
-msgstr "再次"
-
-#: crates/glint-ui/src/dialogs/backup.rs
-msgid "The backups made so far stay where they are."
-msgstr "目前已完成的备份保留在原处。"
-
-#: crates/glint-ui/src/dialogs/backup.rs
-msgid "“{name}” isn't backed up any more"
-msgstr "“{name}”不再备份"
-
-#: crates/glint-ui/src/dialogs/backup.rs
-msgid "When I ask"
-msgstr "当我要求时"
-
-#: crates/glint-ui/src/dialogs/backup.rs
-msgid "Every day"
-msgstr "每天"
-
-#: crates/glint-ui/src/dialogs/backup.rs
-msgid "While Glint runs"
-msgstr "Glint 运行时"
-
-#: crates/glint-ui/src/dialogs/backup.rs
-msgid "Every week"
-msgstr "每周"
-
-#: crates/glint-ui/src/dialogs/backup.rs
-msgid "{stage} · {done} of {total} files, {bytes} of {size}"
-msgstr "{stage} · {total} 个文件中的 {done} 个，{size} 中的 {bytes}"
-
-#: crates/glint-ui/src/dialogs/backup.rs
-msgid "Back up"
-msgstr "备份"
-
-#: crates/glint-ui/src/dialogs/backup.rs
-msgid "Backed up {n} files, {size}"
-msgstr "已备份 {n} 个文件，{size}"
-
-#: crates/glint-ui/src/dialogs/backup.rs
-msgid "{new}, {changed}; {size} added · {seconds} s"
-msgstr "{new}、{changed}；新增 {size} · {seconds} 秒"
-
-#. a count of one: {n} is 1
-#: crates/glint-ui/src/dialogs/backup.rs
-msgid "{n} new file"
-msgstr "{n} 个新文件"
-
-#. a count other than one: {n} is the number
-#: crates/glint-ui/src/dialogs/backup.rs
-msgid "{n} new files"
-msgstr "{n} 个新文件"
-
-#. a count of one: {n} is 1
-#: crates/glint-ui/src/dialogs/backup.rs
-msgid "{n} changed file"
-msgstr "{n} 个已更改文件"
-
-#. a count other than one: {n} is the number
-#: crates/glint-ui/src/dialogs/backup.rs
-msgid "{n} changed files"
-msgstr "{n} 个已更改文件"
-
-#: crates/glint-ui/src/dialogs/backup.rs
-msgid "Nothing had changed since the last backup · {seconds} s"
-msgstr "自上次备份以来无变化 · {seconds} 秒"
-
-#: crates/glint-ui/src/dialogs/backup.rs
-msgid "{what} couldn't be read (an app holds it open):"
-msgstr "无法读取 {what}（应用正占用它）："
-
-#: crates/glint-ui/src/dialogs/backup.rs
-msgid "{what} couldn't be read (an app holds them open):"
-msgstr "无法读取 {what}（应用正占用它们）："
-
-#: crates/glint-ui/src/dialogs/backup.rs
-msgid ""
-"restic backs folders up, encrypted, each backup adding only what changed."
-msgstr "restic 对文件夹进行加密备份，每次备份仅添加更改的内容。"
-
-#: crates/glint-ui/src/dialogs/backup.rs
-msgid " · last backup {date}, {n} files, {size}"
-msgstr " · 上次备份 {date}，{n} 个文件，{size}"
-
-#: crates/glint-ui/src/dialogs/backup.rs
-msgid " · last try {date}"
-msgstr " · 上次尝试 {date}"
-
-#: crates/glint-ui/src/dialogs/backup.rs
-msgid "Backed up to {where}"
-msgstr "已备份到 {where}"
-
-#: crates/glint-ui/src/dialogs/backup.rs
-msgid "Back up now"
-msgstr "立即备份"
-
-#: crates/glint-ui/src/dialogs/backup.rs
-msgid ""
-"Glint keeps 7 daily, 4 weekly and 12 monthly backups, and checks them once a "
-"month. They show in Previous versions, beside Windows' own."
-msgstr "Glint 保留 7 个每日、4 个每周和 12 个每月备份，并每月检查一次。它们显示在“早期版本”中，位于 Windows 自身的版本旁。"
-
-#: crates/glint-ui/src/dialogs/backup.rs
-msgid "Stop backing up"
-msgstr "停止备份"
-
-#: crates/glint-ui/src/dialogs/backup.rs
-msgid "Back up “{name}”"
-msgstr "备份“{name}”"
-
-#: crates/glint-ui/src/dialogs/backup.rs
-msgid "No place chosen yet"
-msgstr "尚未选择位置"
-
-#: crates/glint-ui/src/dialogs/backup.rs
-#: crates/glint-ui/src/dialogs/cloud_setup.rs
-#: crates/glint-ui/src/dialogs/marks_export.rs
-#: crates/glint-ui/src/dialogs/song.rs
-msgid "Choose…"
-msgstr "选择…"
-
-#: crates/glint-ui/src/dialogs/backup.rs
-msgid "rclone reaches the clouds you've added in Remote."
-msgstr "rclone 可到达你在“远程”中添加的云盘。"
-
-#: crates/glint-ui/src/dialogs/backup.rs
-msgid ""
-"No cloud has been added yet: add one under Remote in the sidebar, then come "
-"back."
-msgstr "尚未添加云盘：先在侧边栏的“远程”下添加一个，然后再回来。"
-
-#: crates/glint-ui/src/dialogs/backup.rs
-msgid "Cloud"
-msgstr "云盘"
-
-#: crates/glint-ui/src/dialogs/backup.rs
-msgid ""
-"Each backup adds only what changed since the last, encrypted, so even a "
-"cloud sees nothing but scrambled data. Earlier backups of every file stay to "
-"go back to."
-msgstr "每次备份仅添加自上次以来更改的内容，且加密，因此即使云盘也只能看到乱码数据。每个文件的早期备份都保留，可随时回溯。"
-
-#: crates/glint-ui/src/dialogs/backup.rs crates/glint-ui/src/dialogs/media.rs
-msgid "To"
-msgstr "到"
-
-#: crates/glint-ui/src/dialogs/backup.rs
-msgid "A drive or folder"
-msgstr "驱动器或文件夹"
-
-#: crates/glint-ui/src/dialogs/backup.rs
-msgid "A USB drive, another disk, a network folder"
-msgstr "USB 驱动器、另一块磁盘、网络文件夹"
-
-#: crates/glint-ui/src/dialogs/backup.rs crates/glint-ui/src/dialogs/remote.rs
-msgid "A cloud"
-msgstr "云盘"
-
-#: crates/glint-ui/src/dialogs/backup.rs
-msgid "One added in Remote (rclone)"
-msgstr "在“远程”中添加的（rclone）"
-
-#: crates/glint-ui/src/dialogs/backup.rs
-#: crates/glint-ui/src/dialogs/password.rs crates/glint-ui/src/dialogs/pdf.rs
-msgid "The password again"
-msgstr "再次输入密码"
-
-#: crates/glint-ui/src/dialogs/backup.rs
-msgid ""
-"Without this password nobody can read the backup, Glint neither. It's kept "
-"in Windows Credential Manager on this PC: write it down somewhere else too. "
-"An existing backup at that place opens with its own password."
-msgstr ""
-"没有此密码，任何人都无法读取备份，Glint 也不例外。它保存在此电脑的 Windows "
-"凭据管理器中：也请抄写到别处。该位置已有的备份用其自己的密码打开。"
-
-#: crates/glint-ui/src/dialogs/backup.rs
-msgid "From here"
-msgstr "从此处"
-
-#: crates/glint-ui/src/dialogs/backup.rs
-msgid ""
-"Files an app keeps open (Outlook's mailbox, say) are skipped and listed."
-msgstr "应用保持打开的文件（如 Outlook 的邮箱）会被跳过并列在列表中。"
-
-#: crates/glint-ui/src/dialogs/backup.rs
-msgid "Glint's core isn't running"
-msgstr "Glint 的核心未运行"
-
-#: crates/glint-ui/src/dialogs/backup.rs
-msgid "Backed up “{name}”"
-msgstr "已备份“{name}”"
-
-#: crates/glint-ui/src/dialogs/backup.rs
-msgid "Couldn't back up “{name}”"
-msgstr "无法备份“{name}”"
 
 #: crates/glint-ui/src/dialogs/batch_rename.rs
 msgid "Same case"
@@ -11139,6 +10880,12 @@ msgstr "是"
 #: crates/glint-ui/src/dialogs/cloud_setup.rs
 msgid "No"
 msgstr "否"
+
+#: crates/glint-ui/src/dialogs/cloud_setup.rs
+#: crates/glint-ui/src/dialogs/marks_export.rs
+#: crates/glint-ui/src/dialogs/song.rs
+msgid "Choose…"
+msgstr "选择…"
 
 #: crates/glint-ui/src/dialogs/cloud_setup.rs
 msgid "Needed"
@@ -12928,6 +12675,10 @@ msgid "to"
 msgstr "到"
 
 #: crates/glint-ui/src/dialogs/media.rs
+msgid "To"
+msgstr "到"
+
+#: crates/glint-ui/src/dialogs/media.rs
 msgid "Not a part of it"
 msgstr "不是它的一部分"
 
@@ -13269,6 +13020,10 @@ msgstr "7z（名称也隐藏）"
 msgid "zip (names show)"
 msgstr "zip（名称可见）"
 
+#: crates/glint-ui/src/dialogs/password.rs crates/glint-ui/src/dialogs/pdf.rs
+msgid "The password again"
+msgstr "再次输入密码"
+
 #: crates/glint-ui/src/dialogs/password.rs
 msgid "Compress with a password"
 msgstr "带密码压缩"
@@ -13439,6 +13194,10 @@ msgid "A quarter anticlockwise"
 msgstr "逆时针四分之一"
 
 #: crates/glint-ui/src/dialogs/pdf.rs
+msgid "Again"
+msgstr "再次"
+
+#: crates/glint-ui/src/dialogs/pdf.rs
 msgid ""
 "Nobody can open it without this password, Glint included: keep it somewhere "
 "safe."
@@ -13498,6 +13257,10 @@ msgstr "保留在 rclone 中"
 #: crates/glint-ui/src/dialogs/remote.rs
 msgid "Couldn't take it out of rclone"
 msgstr "无法从 rclone 移除"
+
+#: crates/glint-ui/src/dialogs/remote.rs
+msgid "A cloud"
+msgstr "云盘"
 
 #: crates/glint-ui/src/dialogs/remote.rs
 msgid "Google Drive, OneDrive, Dropbox and 60 more"
@@ -14479,22 +14242,6 @@ msgid "Couldn't open “{name}”"
 msgstr "无法打开“{name}”"
 
 #: crates/glint-ui/src/dialogs/versions.rs
-msgid "Getting it out of the backup to compare…"
-msgstr "正在从备份取出以比较…"
-
-#: crates/glint-ui/src/dialogs/versions.rs
-msgid "Getting it out of the backup…"
-msgstr "正在从备份取出…"
-
-#: crates/glint-ui/src/dialogs/versions.rs
-msgid "Couldn't get it out of the backup"
-msgstr "无法从备份取出"
-
-#: crates/glint-ui/src/dialogs/versions.rs
-msgid "Restoring from the backup…"
-msgstr "正在从备份恢复…"
-
-#: crates/glint-ui/src/dialogs/versions.rs
 msgid "Couldn't open System Protection"
 msgstr "无法打开系统保护"
 
@@ -14571,14 +14318,6 @@ msgid "gone now"
 msgstr "现已不存在"
 
 #: crates/glint-ui/src/dialogs/versions.rs
-msgid "Backed up to {place}"
-msgstr "备份到 {place}"
-
-#: crates/glint-ui/src/dialogs/versions.rs
-msgid "Open a copy of it as it was"
-msgstr "打开它原来的副本"
-
-#: crates/glint-ui/src/dialogs/versions.rs
 msgid ""
 "As Windows' shadow copies kept it: restore points and backups. They're "
 "read-only; restoring copies out of them."
@@ -14606,10 +14345,6 @@ msgstr "系统保护…"
 #: crates/glint-ui/src/dialogs/versions.rs
 msgid "Previous versions"
 msgstr "早期版本"
-
-#: crates/glint-ui/src/dialogs/versions.rs
-msgid "Glint's backups"
-msgstr "Glint 的备份"
 
 #: crates/glint-ui/src/dialogs/versions.rs
 msgid "Previous versions of “{name}”"
@@ -15737,6 +15472,200 @@ msgstr "对于压缩包内的内容，预览窗格（Alt+P）显示其详情。"
 #: crates/glint-ui/src/workspace.rs
 msgid "Properties are for files on disk"
 msgstr "属性适用于磁盘上的文件"
+
+#~ msgid "Back up…"
+#~ msgstr "备份…"
+
+#~ msgid ""
+#~ "Back up the selected folder: to a drive or a cloud, encrypted, daily or "
+#~ "weekly"
+#~ msgstr "备份选中的文件夹：到驱动器或云，加密，每日或每周"
+
+#~ msgid "Backup"
+#~ msgstr "备份"
+
+#~ msgid "Backups"
+#~ msgstr "备份"
+
+#~ msgid "{label}"
+#~ msgstr "{label}"
+
+#~ msgid "{name} (a cloud)"
+#~ msgstr "{name}（云盘）"
+
+#~ msgid "Backing up"
+#~ msgstr "正在备份"
+
+#~ msgid "Setting up the backup"
+#~ msgstr "正在设置备份"
+
+#~ msgid "Tidying older backups"
+#~ msgstr "正在整理较旧的备份"
+
+#~ msgid "Checking the backups"
+#~ msgstr "正在检查备份"
+
+#~ msgid "The backup didn't finish"
+#~ msgstr "备份未完成"
+
+#~ msgid "Where to back up"
+#~ msgstr "备份到哪里"
+
+#~ msgid "At least 8 characters"
+#~ msgstr "至少 8 个字符"
+
+#~ msgid "The backups made so far stay where they are."
+#~ msgstr "目前已完成的备份保留在原处。"
+
+#~ msgid "“{name}” isn't backed up any more"
+#~ msgstr "“{name}”不再备份"
+
+#~ msgid "When I ask"
+#~ msgstr "当我要求时"
+
+#~ msgid "Every day"
+#~ msgstr "每天"
+
+#~ msgid "While Glint runs"
+#~ msgstr "Glint 运行时"
+
+#~ msgid "Every week"
+#~ msgstr "每周"
+
+#~ msgid "{stage} · {done} of {total} files, {bytes} of {size}"
+#~ msgstr "{stage} · {total} 个文件中的 {done} 个，{size} 中的 {bytes}"
+
+#~ msgid "Back up"
+#~ msgstr "备份"
+
+#~ msgid "Backed up {n} files, {size}"
+#~ msgstr "已备份 {n} 个文件，{size}"
+
+#~ msgid "{new}, {changed}; {size} added · {seconds} s"
+#~ msgstr "{new}、{changed}；新增 {size} · {seconds} 秒"
+
+#~ msgid "{n} new file"
+#~ msgstr "{n} 个新文件"
+
+#~ msgid "{n} new files"
+#~ msgstr "{n} 个新文件"
+
+#~ msgid "{n} changed file"
+#~ msgstr "{n} 个已更改文件"
+
+#~ msgid "{n} changed files"
+#~ msgstr "{n} 个已更改文件"
+
+#~ msgid "Nothing had changed since the last backup · {seconds} s"
+#~ msgstr "自上次备份以来无变化 · {seconds} 秒"
+
+#~ msgid "{what} couldn't be read (an app holds it open):"
+#~ msgstr "无法读取 {what}（应用正占用它）："
+
+#~ msgid "{what} couldn't be read (an app holds them open):"
+#~ msgstr "无法读取 {what}（应用正占用它们）："
+
+#~ msgid ""
+#~ "restic backs folders up, encrypted, each backup adding only what changed."
+#~ msgstr "restic 对文件夹进行加密备份，每次备份仅添加更改的内容。"
+
+#~ msgid " · last backup {date}, {n} files, {size}"
+#~ msgstr " · 上次备份 {date}，{n} 个文件，{size}"
+
+#~ msgid " · last try {date}"
+#~ msgstr " · 上次尝试 {date}"
+
+#~ msgid "Backed up to {where}"
+#~ msgstr "已备份到 {where}"
+
+#~ msgid "Back up now"
+#~ msgstr "立即备份"
+
+#~ msgid ""
+#~ "Glint keeps 7 daily, 4 weekly and 12 monthly backups, and checks them "
+#~ "once a month. They show in Previous versions, beside Windows' own."
+#~ msgstr ""
+#~ "Glint 保留 7 个每日、4 个每周和 12 个每月备份，并每月检查一次。它们显示在“早期版本”中，位于 Windows 自身的版本旁。"
+
+#~ msgid "Stop backing up"
+#~ msgstr "停止备份"
+
+#~ msgid "Back up “{name}”"
+#~ msgstr "备份“{name}”"
+
+#~ msgid "No place chosen yet"
+#~ msgstr "尚未选择位置"
+
+#~ msgid "rclone reaches the clouds you've added in Remote."
+#~ msgstr "rclone 可到达你在“远程”中添加的云盘。"
+
+#~ msgid ""
+#~ "No cloud has been added yet: add one under Remote in the sidebar, then "
+#~ "come back."
+#~ msgstr "尚未添加云盘：先在侧边栏的“远程”下添加一个，然后再回来。"
+
+#~ msgid "Cloud"
+#~ msgstr "云盘"
+
+#~ msgid ""
+#~ "Each backup adds only what changed since the last, encrypted, so even a "
+#~ "cloud sees nothing but scrambled data. Earlier backups of every file stay "
+#~ "to go back to."
+#~ msgstr "每次备份仅添加自上次以来更改的内容，且加密，因此即使云盘也只能看到乱码数据。每个文件的早期备份都保留，可随时回溯。"
+
+#~ msgid "A drive or folder"
+#~ msgstr "驱动器或文件夹"
+
+#~ msgid "A USB drive, another disk, a network folder"
+#~ msgstr "USB 驱动器、另一块磁盘、网络文件夹"
+
+#~ msgid "One added in Remote (rclone)"
+#~ msgstr "在“远程”中添加的（rclone）"
+
+#~ msgid ""
+#~ "Without this password nobody can read the backup, Glint neither. It's "
+#~ "kept in Windows Credential Manager on this PC: write it down somewhere "
+#~ "else too. An existing backup at that place opens with its own password."
+#~ msgstr ""
+#~ "没有此密码，任何人都无法读取备份，Glint 也不例外。它保存在此电脑的 Windows "
+#~ "凭据管理器中：也请抄写到别处。该位置已有的备份用其自己的密码打开。"
+
+#~ msgid "From here"
+#~ msgstr "从此处"
+
+#~ msgid ""
+#~ "Files an app keeps open (Outlook's mailbox, say) are skipped and listed."
+#~ msgstr "应用保持打开的文件（如 Outlook 的邮箱）会被跳过并列在列表中。"
+
+#~ msgid "Glint's core isn't running"
+#~ msgstr "Glint 的核心未运行"
+
+#~ msgid "Backed up “{name}”"
+#~ msgstr "已备份“{name}”"
+
+#~ msgid "Couldn't back up “{name}”"
+#~ msgstr "无法备份“{name}”"
+
+#~ msgid "Getting it out of the backup to compare…"
+#~ msgstr "正在从备份取出以比较…"
+
+#~ msgid "Getting it out of the backup…"
+#~ msgstr "正在从备份取出…"
+
+#~ msgid "Couldn't get it out of the backup"
+#~ msgstr "无法从备份取出"
+
+#~ msgid "Restoring from the backup…"
+#~ msgstr "正在从备份恢复…"
+
+#~ msgid "Backed up to {place}"
+#~ msgstr "备份到 {place}"
+
+#~ msgid "Open a copy of it as it was"
+#~ msgstr "打开它原来的副本"
+
+#~ msgid "Glint's backups"
+#~ msgstr "Glint 的备份"
 
 #~ msgid "Archive"
 #~ msgstr "压缩包"

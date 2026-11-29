@@ -1258,17 +1258,6 @@ fn share_and_files(inputs: &Inputs, place: &Place) -> Vec<Command> {
                 MenuEvent::ExtractHere { path: one.path.clone() },
             ),
         );
-        add(
-            can_back_up(one),
-            menu(
-                "backup",
-                t!("Back up the selected folder: to a drive or a cloud, encrypted, daily or weekly"),
-                I::DatabaseBackup,
-                MenuEvent::BackUp {
-                    folder: one.path.clone(),
-                },
-            ),
-        );
     }
     add(
         entries.iter().any(|e| can_shrink(e) || e.dir),

@@ -141,8 +141,6 @@ mod tests {
             shadow_path: None,
             commit_oid: None,
             repo_root: None,
-            plan_id: None,
-            snapshot_id: None,
         }
     }
 

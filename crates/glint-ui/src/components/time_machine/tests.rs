@@ -23,8 +23,6 @@ fn moment(id: &str, ts: i64, source: MomentSource) -> Moment {
         shadow_path: matches!(source, MomentSource::VssShadow).then(|| format!("\\\\?\\shadow\\{id}")),
         commit_oid: matches!(source, MomentSource::GitCommit).then(|| id.to_string()),
         repo_root: matches!(source, MomentSource::GitCommit).then(|| "C:\\Work".to_string()),
-        plan_id: None,
-        snapshot_id: None,
     }
 }
 

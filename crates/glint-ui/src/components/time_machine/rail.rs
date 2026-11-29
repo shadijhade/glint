@@ -88,22 +88,20 @@ pub fn density(times: &[i64]) -> [f32; BARS] {
     smooth
 }
 
-/// A stop's color on the rail: Git blue, Windows Restore purple, backups amber, the journal the muted gray.
-/// The three hues are the ones Glint's places use (`theme::place_tone`), which read on both themes.
+/// A stop's color on the rail: Git blue, Windows Restore purple, the journal the muted gray.
+/// The two hues are among the ones Glint's places use (`theme::place_tone`), which read on both themes.
 pub fn source_color(source: MomentSource, t: &theme::Tokens) -> Hsla {
     match source {
         MomentSource::GitCommit => rgb(0x3b82f6).into(),
         MomentSource::VssShadow => rgb(0x8b5cf6).into(),
-        MomentSource::ResticBackup => rgb(0xf59e0b).into(),
         MomentSource::UsnActivity => t.muted_foreground,
     }
 }
 
 /// The order the sources are listed in (chips and the like): the ones with the most to say first.
-pub const SOURCES: [MomentSource; 4] = [
+pub const SOURCES: [MomentSource; 3] = [
     MomentSource::GitCommit,
     MomentSource::VssShadow,
-    MomentSource::ResticBackup,
     MomentSource::UsnActivity,
 ];
 
@@ -157,7 +155,6 @@ pub fn stop_name(m: &Moment, now_ms: i64) -> SharedString {
             kind = m.label.to_lowercase(),
             drive = m.detail.clone()
         ),
-        MomentSource::ResticBackup => t!("{label}", label = m.label.clone()),
         MomentSource::UsnActivity => t!("Journal activity, {changes}", changes = m.detail.clone()),
     }
     .to_string();
@@ -231,8 +228,6 @@ mod tests {
             shadow_path: None,
             commit_oid: None,
             repo_root: None,
-            plan_id: None,
-            snapshot_id: None,
         };
         assert_eq!(
             stop_name(&m, m.timestamp_ms + 2 * 3_600_000),

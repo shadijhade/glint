@@ -1822,8 +1822,7 @@ msgstr ""
 #: crates/glint-ui/src/components/preview/data.rs
 #: crates/glint-ui/src/components/settings/tools.rs
 #: crates/glint-ui/src/dialogs/action_run.rs
-#: crates/glint-ui/src/dialogs/backup.rs crates/glint-ui/src/dialogs/check.rs
-#: crates/glint-ui/src/dialogs/cleanup.rs
+#: crates/glint-ui/src/dialogs/check.rs crates/glint-ui/src/dialogs/cleanup.rs
 #: crates/glint-ui/src/dialogs/compress_in_place.rs
 #: crates/glint-ui/src/dialogs/marks_export.rs
 #: crates/glint-ui/src/dialogs/media_tools.rs
@@ -2138,7 +2137,7 @@ msgstr ""
 #: crates/glint-ui/src/components/preview/cards.rs
 #: crates/glint-ui/src/components/preview/pane.rs
 #: crates/glint-ui/src/dialogs/action_run.rs
-#: crates/glint-ui/src/dialogs/backup.rs crates/glint-ui/src/dialogs/cleanup.rs
+#: crates/glint-ui/src/dialogs/cleanup.rs
 #: crates/glint-ui/src/dialogs/compress_in_place.rs
 #: crates/glint-ui/src/dialogs/media.rs crates/glint-ui/src/dialogs/metadata.rs
 #: crates/glint-ui/src/dialogs/pdf.rs crates/glint-ui/src/dialogs/share.rs
@@ -2156,7 +2155,7 @@ msgstr ""
 #: crates/glint-ui/src/components/preview/cards.rs
 #: crates/glint-ui/src/components/preview/pane.rs
 #: crates/glint-ui/src/dialogs/action_run.rs
-#: crates/glint-ui/src/dialogs/backup.rs crates/glint-ui/src/dialogs/cleanup.rs
+#: crates/glint-ui/src/dialogs/cleanup.rs
 #: crates/glint-ui/src/dialogs/compress_in_place.rs
 #: crates/glint-ui/src/dialogs/media.rs crates/glint-ui/src/dialogs/metadata.rs
 #: crates/glint-ui/src/dialogs/pdf.rs crates/glint-ui/src/dialogs/share.rs
@@ -2246,7 +2245,6 @@ msgid "Cancel: what's copied stays, a file half-copied goes"
 msgstr ""
 
 #: crates/glint-ui/src/components/copy_queue/mod.rs
-#: crates/glint-ui/src/dialogs/backup.rs
 msgid "{title}: {n}%"
 msgstr ""
 
@@ -4255,10 +4253,6 @@ msgid "Rename items in this folder…"
 msgstr ""
 
 #: crates/glint-ui/src/components/menus/item.rs
-msgid "Back up…"
-msgstr ""
-
-#: crates/glint-ui/src/components/menus/item.rs
 msgid "File X-Ray"
 msgstr ""
 
@@ -4897,12 +4891,6 @@ msgstr ""
 
 #: crates/glint-ui/src/components/palette/commands.rs
 msgid ""
-"Back up the selected folder: to a drive or a cloud, encrypted, daily or "
-"weekly"
-msgstr ""
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid ""
 "Make the selection smaller: videos that look the same, photos, PDFs, Office "
 "files"
 msgstr ""
@@ -5180,7 +5168,7 @@ msgstr ""
 #: crates/glint-ui/src/components/pane_bars/mod.rs
 #: crates/glint-ui/src/components/preview/frame.rs
 #: crates/glint-ui/src/dialogs/action_run.rs
-#: crates/glint-ui/src/dialogs/backup.rs crates/glint-ui/src/dialogs/check.rs
+#: crates/glint-ui/src/dialogs/check.rs
 #: crates/glint-ui/src/dialogs/compress_in_place.rs
 #: crates/glint-ui/src/dialogs/history.rs
 #: crates/glint-ui/src/dialogs/marks_export.rs
@@ -6025,7 +6013,6 @@ msgid "Find in this PDF"
 msgstr ""
 
 #: crates/glint-ui/src/components/preview/pdf.rs
-#: crates/glint-ui/src/dialogs/backup.rs
 #: crates/glint-ui/src/dialogs/password.rs crates/glint-ui/src/dialogs/pdf.rs
 #: crates/glint-ui/src/dialogs/remote.rs
 msgid "Password"
@@ -6688,7 +6675,6 @@ msgid "(no title)"
 msgstr ""
 
 #: crates/glint-ui/src/components/preview/small.rs
-#: crates/glint-ui/src/dialogs/backup.rs
 #: crates/glint-ui/src/dialogs/metadata.rs
 msgid "When"
 msgstr ""
@@ -8353,7 +8339,6 @@ msgid "Overview"
 msgstr ""
 
 #: crates/glint-ui/src/components/settings/overview.rs
-#: crates/glint-ui/src/dialogs/backup.rs
 msgid "Looking…"
 msgstr ""
 
@@ -8586,8 +8571,8 @@ msgid "Comes with Glint"
 msgstr ""
 
 #: crates/glint-ui/src/components/settings/tools.rs
-#: crates/glint-ui/src/dialogs/backup.rs crates/glint-ui/src/dialogs/cleanup.rs
-#: crates/glint-ui/src/dialogs/media.rs crates/glint-ui/src/startup.rs
+#: crates/glint-ui/src/dialogs/cleanup.rs crates/glint-ui/src/dialogs/media.rs
+#: crates/glint-ui/src/startup.rs
 msgid "Starting"
 msgstr ""
 
@@ -9621,16 +9606,7 @@ msgid "Git"
 msgstr ""
 
 #: crates/glint-ui/src/components/time_machine/mod.rs
-msgid "Backup"
-msgstr ""
-
-#: crates/glint-ui/src/components/time_machine/mod.rs
 msgid "Journal"
-msgstr ""
-
-#: crates/glint-ui/src/components/time_machine/mod.rs
-#: crates/glint-ui/src/dialogs/backup.rs
-msgid "Backups"
 msgstr ""
 
 #: crates/glint-ui/src/components/time_machine/mod.rs
@@ -9765,10 +9741,6 @@ msgstr ""
 
 #: crates/glint-ui/src/components/time_machine/rail.rs
 msgid "Windows {kind} of {drive}"
-msgstr ""
-
-#: crates/glint-ui/src/components/time_machine/rail.rs
-msgid "{label}"
 msgstr ""
 
 #: crates/glint-ui/src/components/time_machine/rail.rs
@@ -9917,235 +9889,6 @@ msgstr ""
 #: crates/glint-ui/src/dialogs/action_run.rs
 #: crates/glint-ui/src/dialogs/compress_in_place.rs
 msgid "In {n} folders"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/backup.rs
-#: crates/glint-ui/src/dialogs/versions.rs
-msgid "{name} (a cloud)"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/backup.rs
-msgid "Backing up"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/backup.rs
-msgid "Setting up the backup"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/backup.rs
-msgid "Tidying older backups"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/backup.rs
-msgid "Checking the backups"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/backup.rs
-msgid "The backup didn't finish"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/backup.rs
-msgid "Where to back up"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/backup.rs
-msgid "At least 8 characters"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/backup.rs crates/glint-ui/src/dialogs/pdf.rs
-msgid "Again"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/backup.rs
-msgid "The backups made so far stay where they are."
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/backup.rs
-msgid "“{name}” isn't backed up any more"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/backup.rs
-msgid "When I ask"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/backup.rs
-msgid "Every day"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/backup.rs
-msgid "While Glint runs"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/backup.rs
-msgid "Every week"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/backup.rs
-msgid "{stage} · {done} of {total} files, {bytes} of {size}"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/backup.rs
-msgid "Back up"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/backup.rs
-msgid "Backed up {n} files, {size}"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/backup.rs
-msgid "{new}, {changed}; {size} added · {seconds} s"
-msgstr ""
-
-#. a count of one: {n} is 1
-#: crates/glint-ui/src/dialogs/backup.rs
-msgid "{n} new file"
-msgstr ""
-
-#. a count other than one: {n} is the number
-#: crates/glint-ui/src/dialogs/backup.rs
-msgid "{n} new files"
-msgstr ""
-
-#. a count of one: {n} is 1
-#: crates/glint-ui/src/dialogs/backup.rs
-msgid "{n} changed file"
-msgstr ""
-
-#. a count other than one: {n} is the number
-#: crates/glint-ui/src/dialogs/backup.rs
-msgid "{n} changed files"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/backup.rs
-msgid "Nothing had changed since the last backup · {seconds} s"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/backup.rs
-msgid "{what} couldn't be read (an app holds it open):"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/backup.rs
-msgid "{what} couldn't be read (an app holds them open):"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/backup.rs
-msgid ""
-"restic backs folders up, encrypted, each backup adding only what changed."
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/backup.rs
-msgid " · last backup {date}, {n} files, {size}"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/backup.rs
-msgid " · last try {date}"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/backup.rs
-msgid "Backed up to {where}"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/backup.rs
-msgid "Back up now"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/backup.rs
-msgid ""
-"Glint keeps 7 daily, 4 weekly and 12 monthly backups, and checks them once a "
-"month. They show in Previous versions, beside Windows' own."
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/backup.rs
-msgid "Stop backing up"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/backup.rs
-msgid "Back up “{name}”"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/backup.rs
-msgid "No place chosen yet"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/backup.rs
-#: crates/glint-ui/src/dialogs/cloud_setup.rs
-#: crates/glint-ui/src/dialogs/marks_export.rs
-#: crates/glint-ui/src/dialogs/song.rs
-msgid "Choose…"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/backup.rs
-msgid "rclone reaches the clouds you've added in Remote."
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/backup.rs
-msgid ""
-"No cloud has been added yet: add one under Remote in the sidebar, then come "
-"back."
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/backup.rs
-msgid "Cloud"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/backup.rs
-msgid ""
-"Each backup adds only what changed since the last, encrypted, so even a "
-"cloud sees nothing but scrambled data. Earlier backups of every file stay to "
-"go back to."
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/backup.rs crates/glint-ui/src/dialogs/media.rs
-msgid "To"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/backup.rs
-msgid "A drive or folder"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/backup.rs
-msgid "A USB drive, another disk, a network folder"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/backup.rs crates/glint-ui/src/dialogs/remote.rs
-msgid "A cloud"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/backup.rs
-msgid "One added in Remote (rclone)"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/backup.rs
-#: crates/glint-ui/src/dialogs/password.rs crates/glint-ui/src/dialogs/pdf.rs
-msgid "The password again"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/backup.rs
-msgid ""
-"Without this password nobody can read the backup, Glint neither. It's kept "
-"in Windows Credential Manager on this PC: write it down somewhere else too. "
-"An existing backup at that place opens with its own password."
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/backup.rs
-msgid "From here"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/backup.rs
-msgid ""
-"Files an app keeps open (Outlook's mailbox, say) are skipped and listed."
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/backup.rs
-msgid "Glint's core isn't running"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/backup.rs
-msgid "Backed up “{name}”"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/backup.rs
-msgid "Couldn't back up “{name}”"
 msgstr ""
 
 #: crates/glint-ui/src/dialogs/batch_rename.rs
@@ -11087,6 +10830,12 @@ msgstr ""
 
 #: crates/glint-ui/src/dialogs/cloud_setup.rs
 msgid "No"
+msgstr ""
+
+#: crates/glint-ui/src/dialogs/cloud_setup.rs
+#: crates/glint-ui/src/dialogs/marks_export.rs
+#: crates/glint-ui/src/dialogs/song.rs
+msgid "Choose…"
 msgstr ""
 
 #: crates/glint-ui/src/dialogs/cloud_setup.rs
@@ -12873,6 +12622,10 @@ msgid "to"
 msgstr ""
 
 #: crates/glint-ui/src/dialogs/media.rs
+msgid "To"
+msgstr ""
+
+#: crates/glint-ui/src/dialogs/media.rs
 msgid "Not a part of it"
 msgstr ""
 
@@ -13214,6 +12967,10 @@ msgstr ""
 msgid "zip (names show)"
 msgstr ""
 
+#: crates/glint-ui/src/dialogs/password.rs crates/glint-ui/src/dialogs/pdf.rs
+msgid "The password again"
+msgstr ""
+
 #: crates/glint-ui/src/dialogs/password.rs
 msgid "Compress with a password"
 msgstr ""
@@ -13384,6 +13141,10 @@ msgid "A quarter anticlockwise"
 msgstr ""
 
 #: crates/glint-ui/src/dialogs/pdf.rs
+msgid "Again"
+msgstr ""
+
+#: crates/glint-ui/src/dialogs/pdf.rs
 msgid ""
 "Nobody can open it without this password, Glint included: keep it somewhere "
 "safe."
@@ -13442,6 +13203,10 @@ msgstr ""
 
 #: crates/glint-ui/src/dialogs/remote.rs
 msgid "Couldn't take it out of rclone"
+msgstr ""
+
+#: crates/glint-ui/src/dialogs/remote.rs
+msgid "A cloud"
 msgstr ""
 
 #: crates/glint-ui/src/dialogs/remote.rs
@@ -14410,22 +14175,6 @@ msgid "Couldn't open “{name}”"
 msgstr ""
 
 #: crates/glint-ui/src/dialogs/versions.rs
-msgid "Getting it out of the backup to compare…"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/versions.rs
-msgid "Getting it out of the backup…"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/versions.rs
-msgid "Couldn't get it out of the backup"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/versions.rs
-msgid "Restoring from the backup…"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/versions.rs
 msgid "Couldn't open System Protection"
 msgstr ""
 
@@ -14502,14 +14251,6 @@ msgid "gone now"
 msgstr ""
 
 #: crates/glint-ui/src/dialogs/versions.rs
-msgid "Backed up to {place}"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/versions.rs
-msgid "Open a copy of it as it was"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/versions.rs
 msgid ""
 "As Windows' shadow copies kept it: restore points and backups. They're "
 "read-only; restoring copies out of them."
@@ -14536,10 +14277,6 @@ msgstr ""
 
 #: crates/glint-ui/src/dialogs/versions.rs
 msgid "Previous versions"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/versions.rs
-msgid "Glint's backups"
 msgstr ""
 
 #: crates/glint-ui/src/dialogs/versions.rs

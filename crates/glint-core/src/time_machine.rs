@@ -1,7 +1,7 @@
 //! Live Folder Time-Machine Scrubber engine.
 //!
-//! Unifies Windows shadow copies (`versions.rs`), Git commits (`git.rs`), restic backups
-//! (`backup.rs`), and the NTFS USN journal (`shadui-index`) into a single timeline per folder.
+//! Unifies Windows shadow copies (`versions.rs`), Git commits (`git.rs`) and the NTFS USN journal
+//! (`shadui-index`) into a single timeline per folder.
 
 use crate::fsx::{self, blocking};
 use crate::host::Window;
@@ -98,8 +98,6 @@ fn usn_moments(folder: &str) -> Vec<Moment> {
                 shadow_path: None,
                 commit_oid: None,
                 repo_root: None,
-                plan_id: None,
-                snapshot_id: None,
             })
             .collect()
     }
@@ -110,52 +108,18 @@ fn usn_moments(folder: &str) -> Vec<Moment> {
 /// [`merge_moments`], whose order depends only on the moments, so the timeline reads the same whichever came first.
 pub type MomentSink = Arc<dyn Fn(Vec<Moment>) + Send + Sync>;
 
-/// Streams every historical moment available for `folder` to `sink`: Windows shadow copies, Git commits, the
-/// NTFS USN journal and the configured restic backups, all asked at the same time, each reported the moment it
-/// is known. Returns when every source has answered.
+/// Streams every historical moment available for `folder` to `sink`: Windows shadow copies, Git commits and the
+/// NTFS USN journal, each reported the moment it is known. Returns when every source has answered.
 pub async fn stream_moments(folder: String, sink: MomentSink) -> Result<(), String> {
-    // Restic starts first: it is the slowest (a process per plan) and has nothing to wait for.
-    let restic = crate::backup::has_plan_for(&folder).then(|| {
-        let folder = folder.clone();
-        let sink = sink.clone();
-        crate::host::async_runtime::spawn(async move {
-            if let Ok(backups) = crate::backup::backup_versions(folder).await {
-                let moments: Vec<Moment> = backups
-                    .into_iter()
-                    .map(|b| Moment {
-                        id: format!("restic-{}-{}", b.plan, b.snapshot),
-                        timestamp_ms: b.time,
-                        label: format!("Backup {}", b.snapshot),
-                        detail: b.repository,
-                        source: MomentSource::ResticBackup,
-                        shadow_path: None,
-                        commit_oid: None,
-                        repo_root: None,
-                        plan_id: Some(b.plan),
-                        snapshot_id: Some(b.snapshot),
-                    })
-                    .collect();
-                if !moments.is_empty() {
-                    sink(moments);
-                }
-            }
-        })
-    });
-
-    let local_folder = folder;
     blocking(move || {
-        stream_local_moments(&local_folder, &*sink);
+        stream_local_moments(&folder, &*sink);
         Ok(())
     })
-    .await?;
-    if let Some(restic) = restic {
-        let _ = restic.await;
-    }
-    Ok(())
+    .await
 }
 
-/// Collects all historical moments available for `folder` across VSS shadow copies, Git commits,
-/// configured restic backups, and the NTFS USN journal, newest first, once every source has answered.
+/// Collects all historical moments available for `folder` across VSS shadow copies, Git commits and the NTFS
+/// USN journal, newest first, once every source has answered.
 pub async fn folder_moments(folder: String) -> Result<Vec<Moment>, String> {
     let all = Arc::new(Mutex::new(Vec::new()));
     let sink: MomentSink = {
@@ -193,8 +157,6 @@ fn vss_moments(folder: &str) -> Vec<Moment> {
                     shadow_path: Some(at),
                     commit_oid: None,
                     repo_root: None,
-                    plan_id: None,
-                    snapshot_id: None,
                 });
             }
         }
@@ -221,8 +183,6 @@ fn git_moments(folder: &str) -> Vec<Moment> {
                 shadow_path: None,
                 commit_oid: Some(oid),
                 repo_root: Some(repo_root),
-                plan_id: None,
-                snapshot_id: None,
             }
         })
         .collect()
@@ -286,26 +246,6 @@ pub(crate) fn inspect_moment_sync(folder: &str, moment: &Moment) -> Result<Vec<T
                     repo: repo_root.to_string(),
                     oid: oid.to_string(),
                     rel_path,
-                }
-            }))
-        }
-        MomentSource::ResticBackup => {
-            let plan_id = moment
-                .plan_id
-                .as_deref()
-                .ok_or_else(|| "Missing backup plan".to_string())?;
-            let snap = moment
-                .snapshot_id
-                .as_deref()
-                .ok_or_else(|| "Missing backup snapshot".to_string())?;
-            let then_raw = crate::backup::list_folder_in_snapshot(plan_id, snap, folder)?;
-            let then_entries = to_model_entries(folder, then_raw);
-            Ok(diff_entries(&then_entries, &now_entries, |entry| {
-                RestoreSource::Restic {
-                    plan_id: plan_id.to_string(),
-                    snapshot: snap.to_string(),
-                    path: join_path(folder, &entry.name),
-                    dir: entry.dir,
                 }
             }))
         }
@@ -394,12 +334,6 @@ pub async fn restore_item(window: Window, folder: String, item: TimeEntry, repla
     let dest = join_path(&folder, &item.name);
     match item.restore {
         RestoreSource::ShadowPath(from) => crate::versions::restore_version(window, from, dest, replace).await,
-        RestoreSource::Restic {
-            plan_id,
-            snapshot,
-            path,
-            dir,
-        } => crate::backup::backup_restore(window, plan_id, snapshot, path, dir, replace, "restored".to_string()).await,
         RestoreSource::GitBlob { repo, oid, rel_path } => {
             let owner = crate::shell::owner(&window);
             blocking(move || {
@@ -421,7 +355,7 @@ pub async fn restore_item(window: Window, folder: String, item: TimeEntry, repla
             blocking(move || {
                 let Some(cur) = now_path.filter(|p| Path::new(p).exists()) else {
                     return Err(format!(
-                        "“{}” is no longer at its moved or recycled path (no shadow copy or backup snapshot held it)",
+                        "“{}” is no longer at its moved or recycled path (no shadow copy held it)",
                         Path::new(&was_path)
                             .file_name()
                             .map(|n| n.to_string_lossy())
@@ -454,12 +388,6 @@ pub async fn stage_item(item: TimeEntry) -> Result<String, String> {
     }
     match item.restore {
         RestoreSource::ShadowPath(path) => crate::versions::version_copy(path).await,
-        RestoreSource::Restic {
-            plan_id,
-            snapshot,
-            path,
-            dir,
-        } => crate::backup::backup_open(plan_id, snapshot, path, dir).await,
         RestoreSource::GitBlob { repo, oid, rel_path } => {
             let name = item.name.clone();
             blocking(move || {

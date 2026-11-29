@@ -216,7 +216,6 @@ fn a_folder_can_be_pasted_into_pinned_opened_beside_and_in_a_terminal() {
             "Open in new window",
             "Show in File Explorer",
             "Scripts>",
-            "Back up…",
             "Search here",
             "Inspect & check>",
         ],

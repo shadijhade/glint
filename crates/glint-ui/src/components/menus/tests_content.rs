@@ -154,7 +154,6 @@ fn a_folder_leads_with_open_a_tab_the_side_by_side_view_and_a_terminal() {
         "Quick Look",
         "Open in new window",
         "Show in File Explorer",
-        "Back up…",
         "Search here",
     ] {
         assert!(more.contains(&want.to_string()), "{want} in {more:?}");
@@ -340,7 +339,6 @@ fn nothing_the_old_menus_had_for_these_kinds_is_lost() {
                 "task:open-in-other-pane",
                 "task:open-terminal",
                 "do:open-in-new-window",
-                "do:back-up",
                 "do:search-text",
                 "do:timeline",
                 "do:cleanup",

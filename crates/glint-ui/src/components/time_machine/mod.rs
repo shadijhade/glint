@@ -1,5 +1,5 @@
-//! Live Folder Time-Machine Scrubber: unifies Windows shadow copies (VSS), Git commits, restic backups,
-//! and NTFS USN journal activity into a single chronological scrubber inside any pane.
+//! Live Folder Time-Machine Scrubber: unifies Windows shadow copies (VSS), Git commits and NTFS USN journal
+//! activity into a single chronological scrubber inside any pane.
 //!
 //! State is per tab in [`TimeMachineModel`] (mirroring `disk_usage`), initialized lazily and doing zero
 //! background work while hidden. Closing the view clears cached moments and diff entries immediately.
@@ -616,8 +616,7 @@ impl TimeMachineModel {
         .detach();
     }
 
-    /// Reads the stops either side of the one on screen, so the next arrow key finds them kept. Backups are
-    /// left out: reading one starts a restic process, too much to spend on a stop nobody may step to.
+    /// Reads the stops either side of the one on screen, so the next arrow key finds them kept.
     fn prefetch(&mut self, tab: TabId, cx: &mut Context<Self>) {
         let Some(state) = self.tabs.get(&tab) else {
             return;
@@ -635,7 +634,6 @@ impl TimeMachineModel {
             .flatten()
             .filter_map(|v| visible.get(v))
             .map(|&i| state.moments[i].clone())
-            .filter(|m| m.source != MomentSource::ResticBackup)
             .collect::<Vec<_>>();
         for moment in next {
             let key = Key::new(&folder, &moment);
@@ -985,16 +983,7 @@ fn source_label(source: MomentSource) -> SharedString {
     match source {
         MomentSource::VssShadow => t!("Windows Restore"),
         MomentSource::GitCommit => t!("Git"),
-        MomentSource::ResticBackup => t!("Backup"),
         MomentSource::UsnActivity => t!("Journal"),
-    }
-}
-
-/// The source's chip label (plural for backups, as the chips read "All · Git · Windows Restore · Backups · Journal").
-fn chip_label(source: MomentSource) -> SharedString {
-    match source {
-        MomentSource::ResticBackup => t!("Backups"),
-        other => source_label(other),
     }
 }
 
@@ -1143,7 +1132,7 @@ impl Render for TimeMachineView {
                 );
                 for (n, source) in present.iter().copied().enumerate() {
                     let color = rail::source_color(source, &t);
-                    let label = chip_label(source);
+                    let label = source_label(source);
                     let count = state.moments.iter().filter(|m| m.source == source).count();
                     row = row.child(
                         pill(

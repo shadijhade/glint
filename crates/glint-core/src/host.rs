@@ -87,8 +87,6 @@ pub enum Event {
     NearbyReceived { from: String, path: String },
     /// The Gallery read the dates of more of its pictures (`gallery.rs`).
     GalleryDated,
-    /// A scheduled backup ran (`backup.rs`).
-    BackupFinished(crate::backup::Finished),
 }
 
 type EventSink = dyn Fn(Event) + Send + Sync;

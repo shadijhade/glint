@@ -1,7 +1,7 @@
-//! Previous versions of a file or folder: Windows' shadow copies (restore points) and Glint's own backups.
+//! Previous versions of a file or folder: Windows' shadow copies (restore points).
 //!
 //! - [`Versions`] (model) and [`open`].
-//! - [`Source`]: the versions, restoring one, a copy of one, and the backups.
+//! - [`Source`]: the versions, restoring one, a copy of one.
 //! - The model teaches `glint_model::paths::set_shadow_name` each version's name.
 //! - [`VersionsDialog`]: the view.
 //! - Notifications (with Show) are raised by the view from [`VersionsEvent`].
@@ -15,7 +15,6 @@
 
 use crate::kit::prelude::*;
 use crate::{core_bridge, t, theme};
-use glint_core::backup::BackupVersion;
 use glint_core::host::Manager as _;
 use glint_core::versions::Version;
 use glint_model::format::{format_full_date, format_size};
@@ -32,18 +31,12 @@ type Fut<T> = Pin<Box<dyn Future<Output = Result<T, String>> + Send>>;
 pub struct Source {
     /// Shadow copies that have the path (`previous_versions`).
     pub previous: Arc<dyn Fn(String) -> Fut<Vec<Version>> + Send + Sync>,
-    /// Glint's backups that hold the path (`backup_versions`).
-    pub backups: Arc<dyn Fn(String) -> Fut<Vec<BackupVersion>> + Send + Sync>,
     /// `restore(from, to, replace)`: copies a version out; where it went.
     pub restore: Arc<dyn Fn(String, String, bool) -> Fut<String> + Send + Sync>,
     /// A version file copied to a temp folder, for its app to open.
     pub version_copy: Arc<dyn Fn(String) -> Fut<String> + Send + Sync>,
     /// Opens a file as a double-click does.
     pub open_item: Arc<dyn Fn(String) -> Fut<()> + Send + Sync>,
-    /// `backup_open(backup, path)`: the item as it was, made in a temp folder; where.
-    pub backup_open: Arc<dyn Fn(BackupVersion, String) -> Fut<String> + Send + Sync>,
-    /// `backup_restore(backup, path, replace, label)`: where it went.
-    pub backup_restore: Arc<dyn Fn(BackupVersion, String, bool, String) -> Fut<String> + Send + Sync>,
 }
 
 /// glint-core's functions, as a [`Source`]. The ones that need a window for shell dialogs use the main one;
@@ -55,10 +48,9 @@ pub fn core_source(cx: &App) -> Source {
             .or_else(|| core.app.windows().into_values().next())
     });
     let need = move || host.clone().ok_or_else(|| "Windows didn't answer".to_string());
-    let (h1, h2, h3) = (need.clone(), need.clone(), need);
+    let (h1, h2) = (need.clone(), need);
     Source {
         previous: Arc::new(|path| Box::pin(glint_core::versions::previous_versions(path))),
-        backups: Arc::new(|path| Box::pin(glint_core::backup::backup_versions(path))),
         restore: Arc::new(move |from, to, replace| {
             let window = h1();
             Box::pin(async move { glint_core::versions::restore_version(window?, from, to, replace).await })
@@ -67,13 +59,6 @@ pub fn core_source(cx: &App) -> Source {
         open_item: Arc::new(move |path| {
             let window = h2();
             Box::pin(async move { glint_core::shell::open_item(window?, path).await.map(drop) })
-        }),
-        backup_open: Arc::new(|b, path| Box::pin(glint_core::backup::backup_open(b.plan, b.snapshot, path, b.dir))),
-        backup_restore: Arc::new(move |b, path, replace, label| {
-            let window = h3();
-            Box::pin(async move {
-                glint_core::backup::backup_restore(window?, b.plan, b.snapshot, path, b.dir, replace, label).await
-            })
         }),
     }
 }
@@ -94,19 +79,6 @@ pub fn when(v: &Version) -> SharedString {
     }
 }
 
-/// Where a backup is, in words.
-pub fn place_of(repository: &str) -> SharedString {
-    match repository.strip_prefix("rclone:") {
-        Some(rest) => t!("{name} (a cloud)", name = rest.split(':').next().unwrap_or(rest)),
-        None => repository.to_string().into(),
-    }
-}
-
-/// "backup 2026-11-09", for a restored copy's name (the local date).
-pub fn backup_label(time_ms: i64) -> String {
-    format!("backup {}", super::batch_rename::iso_date(time_ms))
-}
-
 // ---- The model --------------------------------------------------------------------------------------------
 
 /// Where the list stands.
@@ -120,26 +92,18 @@ pub enum State {
 /// Said by the model; the view turns each into a notification or an action.
 #[derive(Clone, Debug)]
 pub enum VersionsEvent {
-    /// A busy toast: `Copying out “x”…`, `Getting it out of the backup…`.
+    /// A busy toast: `Copying out “x”…`.
     Working(String),
     /// Restored: `Restored “name”` (replace, with the Recycle Bin note) or `Restored a copy: “name”`, and Show.
     Restored { replace: bool, name: String, at: String },
     /// Something failed: `title` with the reason as description.
     Failed { title: String, reason: String },
-    /// A folder or file out of a backup is ready in `made`; the view opens it in a tab or compares it.
-    BackupMade {
-        backup: BackupVersion,
-        made: String,
-        compare: bool,
-    },
 }
 
 /// The versions of one path.
 pub struct Versions {
     path: String,
     versions: Vec<Version>,
-    backups: Vec<BackupVersion>,
-    backup_error: Option<SharedString>,
     state: State,
     /// Bumped by every load; an older answer is dropped.
     generation: u64,
@@ -154,8 +118,6 @@ impl Versions {
         let mut this = Self {
             path,
             versions: Vec::new(),
-            backups: Vec::new(),
-            backup_error: None,
             state: State::Loading,
             generation: 0,
             source,
@@ -172,42 +134,17 @@ impl Versions {
         &self.versions
     }
 
-    pub fn backups(&self) -> &[BackupVersion] {
-        &self.backups
-    }
-
     pub fn state(&self) -> &State {
         &self.state
     }
 
-    /// Reads the shadow copies and, alongside, Glint's backups. Both run on core's runtime.
+    /// Reads the shadow copies, on core's runtime.
     pub fn load(&mut self, cx: &mut Context<Self>) {
         self.generation += 1;
         let generation = self.generation;
         self.state = State::Loading;
         cx.notify();
-        let backups = (self.source.backups)(self.path.clone());
         let previous = (self.source.previous)(self.path.clone());
-        cx.spawn(async move |this, cx| {
-            let backups = core_bridge::run(backups).await.and_then(|inner| inner);
-            let _ = this.update(cx, |this, cx| {
-                if this.generation != generation {
-                    return;
-                }
-                match backups {
-                    Ok(list) => {
-                        this.backups = list;
-                        this.backup_error = None;
-                    }
-                    Err(reason) => {
-                        this.backups = Vec::new();
-                        this.backup_error = Some(reason.into());
-                    }
-                }
-                cx.notify();
-            });
-        })
-        .detach();
         let drive = self.path.get(..2).unwrap_or("").to_uppercase();
         cx.spawn(async move |this, cx| {
             let result = core_bridge::run(previous).await.and_then(|inner| inner);
@@ -285,69 +222,6 @@ impl Versions {
         .detach();
     }
 
-    /// Takes a file or folder out of a backup into a temp folder. A file that is only being opened is opened
-    /// here; a folder, or anything being compared, is handed to the view as [`VersionsEvent::BackupMade`].
-    pub fn backup_open(&mut self, backup: &BackupVersion, compare: bool, cx: &mut Context<Self>) {
-        cx.emit(VersionsEvent::Working(
-            if compare {
-                t!("Getting it out of the backup to compare…")
-            } else {
-                t!("Getting it out of the backup…")
-            }
-            .to_string(),
-        ));
-        let (source, path, backup) = (self.source.clone(), self.path.clone(), backup.clone());
-        cx.spawn(async move |this, cx| {
-            let result = core_bridge::run({
-                let (source, backup) = (source.clone(), backup.clone());
-                async move {
-                    let made = (source.backup_open)(backup.clone(), path).await?;
-                    if !compare && !backup.dir {
-                        (source.open_item)(made.clone()).await?;
-                    }
-                    Ok::<_, String>(made)
-                }
-            })
-            .await
-            .and_then(|inner| inner);
-            let _ = this.update(cx, |_, cx| match result {
-                Ok(made) if compare || backup.dir => cx.emit(VersionsEvent::BackupMade { backup, made, compare }),
-                Ok(_) => {}
-                Err(reason) => cx.emit(VersionsEvent::Failed {
-                    title: t!("Couldn't get it out of the backup").to_string(),
-                    reason,
-                }),
-            });
-        })
-        .detach();
-    }
-
-    /// Restores from a backup: over what's there (it goes to the Recycle Bin) or as a dated copy beside it.
-    pub fn restore_backup(&mut self, backup: &BackupVersion, replace: bool, cx: &mut Context<Self>) {
-        cx.emit(VersionsEvent::Working(t!("Restoring from the backup…").to_string()));
-        let path = self.path.clone();
-        let work_path = path;
-        let this = cx.weak_entity();
-        let source = self.source.clone();
-        let (backup, label) = (backup.clone(), backup_label(backup.time));
-        cx.spawn(async move |_, cx| {
-            let work = (source.backup_restore)(backup, work_path.clone(), replace, label);
-            let result = core_bridge::run(work).await.and_then(|inner| inner);
-            let _ = this.update(cx, |_, cx| match result {
-                Ok(at) => cx.emit(VersionsEvent::Restored {
-                    replace,
-                    name: base_name(if replace { &work_path } else { &at }).to_string(),
-                    at,
-                }),
-                Err(reason) => cx.emit(VersionsEvent::Failed {
-                    title: t!("Couldn't restore it").to_string(),
-                    reason,
-                }),
-            });
-        })
-        .detach();
-    }
-
     /// Opens Windows' System Protection settings (the empty state's button).
     pub fn open_system_protection(&mut self, cx: &mut Context<Self>) {
         let work = (self.source.open_item)("C:\\Windows\\System32\\SystemPropertiesProtection.exe".to_string());
@@ -406,7 +280,7 @@ type OnRequest = Rc<dyn Fn(Request, &mut Window, &mut App)>;
 pub struct VersionsDialog {
     versions: Entity<Versions>,
     on_request: OnRequest,
-    /// The row asking "Replace what's there now?" (a version's path, or a backup's snapshot).
+    /// The row asking "Replace what's there now?" (a version's path).
     replacing: Option<String>,
     _subscriptions: Vec<Subscription>,
 }
@@ -422,7 +296,7 @@ impl VersionsDialog {
         let events = cx.subscribe_in(
             &versions,
             window,
-            move |_, versions, event: &VersionsEvent, window, cx| match event {
+            move |_, _, event: &VersionsEvent, window, cx| match event {
                 VersionsEvent::Working(text) => {
                     window.push_notification(Notification::info(SharedString::from(text.clone())), cx)
                 }
@@ -461,24 +335,6 @@ impl VersionsDialog {
                     Notification::error(SharedString::from(reason.clone())).title(SharedString::from(title.clone())),
                     cx,
                 ),
-                VersionsEvent::BackupMade { backup, made, compare } => {
-                    let now = versions.read(cx).path().to_string();
-                    let what = match (*compare, backup.dir) {
-                        (true, true) => Request::CompareFolders {
-                            now,
-                            then: made.clone(),
-                        },
-                        (true, false) => Request::CompareFiles {
-                            then: made.clone(),
-                            now,
-                        },
-                        (false, _) => Request::OpenFolderInNewTab(made.clone()),
-                    };
-                    if *compare {
-                        window.close_dialog(cx);
-                    }
-                    request(what, window, cx);
-                }
             },
         );
         Self {
@@ -716,128 +572,6 @@ impl VersionsDialog {
             )
             .child(actions)
     }
-
-    fn backup_row(
-        &self,
-        ix: usize,
-        b: &BackupVersion,
-        t: &theme::Tokens,
-        cx: &mut Context<Self>,
-    ) -> impl IntoElement + use<> {
-        let id = 1000 + ix;
-        let when = SharedString::from(format_full_date(b.time));
-        let place = t!("Backed up to {place}", place = place_of(&b.repository));
-        let replacing = self.replacing.as_deref() == Some(b.snapshot.as_str());
-        let actions: AnyElement = if replacing {
-            let b = b.clone();
-            self.replace_question(
-                id,
-                t,
-                move |this, _, cx| this.versions.update(cx, |m, cx| m.restore_backup(&b, true, cx)),
-                cx,
-            )
-            .into_any_element()
-        } else {
-            let open = {
-                let b = b.clone();
-                Self::action(
-                    ("versions-open", id),
-                    if b.dir {
-                        IconName::FolderOpen
-                    } else {
-                        IconName::ExternalLink
-                    },
-                    t!("Open"),
-                    if b.dir {
-                        t!("Open the folder as it was, in a new tab")
-                    } else {
-                        t!("Open a copy of it as it was")
-                    },
-                )
-                .on_click(
-                    cx.listener(move |this, _, _, cx| this.versions.update(cx, |m, cx| m.backup_open(&b, false, cx))),
-                )
-            };
-            let compare = {
-                let b = b.clone();
-                Self::action(
-                    ("versions-compare", id),
-                    IconName::Columns2,
-                    t!("Compare"),
-                    if b.dir {
-                        t!("This folder now beside how it was, compared")
-                    } else {
-                        t!("What changed in it since")
-                    },
-                )
-                .on_click(
-                    cx.listener(move |this, _, _, cx| this.versions.update(cx, |m, cx| m.backup_open(&b, true, cx))),
-                )
-            };
-            let copy =
-                {
-                    let b = b.clone();
-                    Self::action(
-                        ("versions-copy", id),
-                        IconName::Copy,
-                        t!("Restore a copy"),
-                        t!("Copy it out beside what's there now, under a new name"),
-                    )
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.versions.update(cx, |m, cx| m.restore_backup(&b, false, cx))
-                    }))
-                };
-            let restore = (!b.dir).then(|| {
-                let snapshot = b.snapshot.clone();
-                Self::action(
-                    ("versions-restore", id),
-                    IconName::ArchiveRestore,
-                    t!("Restore"),
-                    t!("Put it back in place of what's there now"),
-                )
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    this.replacing = Some(snapshot.clone());
-                    cx.notify();
-                }))
-            });
-            row()
-                .flex_none()
-                .gap(space(1.))
-                .child(open)
-                .child(compare)
-                .child(copy)
-                .children(restore)
-                .into_any_element()
-        };
-        row_start()
-            .id(("versions-backup", ix))
-            .role(Role::Group)
-            .aria_label(format!("{when}. {place}"))
-            .test_support()
-            .gap(space(3.))
-            .px(space(3.))
-            .py(space(2.))
-            .rounded(theme::size::RADIUS)
-            .border_1()
-            .border_color(t.border)
-            .bg(t.card.opacity(0.4))
-            .child(
-                col()
-                    .flex_1()
-                    .min_w_0()
-                    .align_start()
-                    .child(div().font_weight(FontWeight::MEDIUM).child(when))
-                    .child(
-                        div()
-                            .max_w_full()
-                            .truncate()
-                            .text_size(theme::size::XS)
-                            .text_color(t.muted_foreground)
-                            .child(place),
-                    ),
-            )
-            .child(actions)
-    }
 }
 
 impl Render for VersionsDialog {
@@ -846,8 +580,6 @@ impl Render for VersionsDialog {
         let model = self.versions.read(cx);
         let path = model.path().to_string();
         let versions = model.versions().to_vec();
-        let backups = model.backups().to_vec();
-        let backup_error = model.backup_error.clone();
         let state = model.state().clone();
         let name = Self::name_of(&path);
         let near = versions.iter().any(|v| !v.exact);
@@ -867,7 +599,7 @@ impl Render for VersionsDialog {
             .accessibility_label(t!("Refresh"))
             .on_click(cx.listener(|this, _, _, cx| this.versions.update(cx, |m, cx| m.load(cx))));
 
-        let nothing = state == State::Ready && versions.is_empty() && backups.is_empty();
+        let nothing = state == State::Ready && versions.is_empty();
         let status: Option<AnyElement> = match &state {
             State::Loading if versions.is_empty() => Some(
                 col()
@@ -941,33 +673,6 @@ impl Render for VersionsDialog {
                 )
         });
 
-        let backups_section = (!backups.is_empty() || backup_error.is_some()).then(|| {
-            col()
-                .id("versions-backups")
-                .role(Role::Group)
-                .aria_label(t!("Glint's backups"))
-                .test_support()
-                .gap(space(1.))
-                .mt(space(3.))
-                .child(
-                    align_row(1.5)
-                        .px(space(1.))
-                        .text_size(theme::size::XS)
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .text_color(t.muted_foreground)
-                        .child(icon(IconName::DatabaseBackup).size_3p5())
-                        .child(t!("Glint's backups")),
-                )
-                .children(backup_error.map(|e| {
-                    div()
-                        .px(space(1.))
-                        .text_size(theme::size::XS)
-                        .text_color(t.destructive)
-                        .child(e)
-                }))
-                .children(backups.iter().enumerate().map(|(ix, b)| self.backup_row(ix, b, &t, cx)))
-        });
-
         col()
             .id("versions")
             .role(Role::Group)
@@ -984,7 +689,7 @@ impl Render for VersionsDialog {
                     .min_h(rems(12.))
                     .max_h(rems(28.))
                     .overflow_y_scroll()
-                    .child(col().children(status).children(list).children(backups_section)),
+                    .child(col().children(status).children(list)),
             )
             .children(near.then(|| {
                 div()
@@ -1057,22 +762,11 @@ mod tests {
         }
     }
 
-    fn backup(dir: bool) -> BackupVersion {
-        BackupVersion {
-            plan: "docs".into(),
-            repository: "rclone:gdrive:backups".into(),
-            snapshot: "abc123".into(),
-            time: 1_699_964_000_000,
-            dir,
-        }
-    }
-
     #[derive(Default)]
     struct Calls {
         restores: Vec<(String, String, bool)>,
         opened: Vec<String>,
         copies: Vec<String>,
-        backup_restores: Vec<(String, bool, String)>,
     }
 
     struct Fake {
@@ -1080,20 +774,12 @@ mod tests {
         calls: Arc<Mutex<Calls>>,
     }
 
-    fn fake(
-        versions: Result<Vec<Version>, String>,
-        backups: Result<Vec<BackupVersion>, String>,
-        restore_fails: bool,
-    ) -> Fake {
+    fn fake(versions: Result<Vec<Version>, String>, restore_fails: bool) -> Fake {
         let calls = Arc::new(Mutex::new(Calls::default()));
-        let (c1, c2, c3, c5) = (calls.clone(), calls.clone(), calls.clone(), calls.clone());
+        let (c1, c2, c3) = (calls.clone(), calls.clone(), calls.clone());
         let source = Source {
             previous: Arc::new(move |_| {
                 let answer = versions.clone();
-                Box::pin(async move { answer })
-            }),
-            backups: Arc::new(move |_| {
-                let answer = backups.clone();
                 Box::pin(async move { answer })
             }),
             restore: Arc::new(move |from, to, replace| {
@@ -1115,18 +801,6 @@ mod tests {
             open_item: Arc::new(move |path| {
                 c3.lock().unwrap().opened.push(path);
                 Box::pin(async { Ok(()) })
-            }),
-            backup_open: Arc::new(move |_, _| Box::pin(async { Ok("C:\\Temp\\backup\\report.docx".to_string()) })),
-            backup_restore: Arc::new(move |b, path, replace, label| {
-                c5.lock().unwrap().backup_restores.push((path, replace, label));
-                let dir = b.dir;
-                Box::pin(async move {
-                    Ok(if dir {
-                        "C:\\Docs".to_string()
-                    } else {
-                        "C:\\Docs\\report (backup).docx".to_string()
-                    })
-                })
             }),
         };
         Fake { source, calls }
@@ -1196,13 +870,8 @@ mod tests {
     }
 
     #[test]
-    fn words_dates_and_places_follow_the_typescript() {
+    fn words_and_dates() {
         let _guard = testing::lock();
-        assert_eq!(backup_label(0), "backup 1970-01-01");
-        // Midday in Greenwich, so any zone near it is still on the same date.
-        assert_eq!(backup_label(1_699_964_000_000), "backup 2023-11-14");
-        assert_eq!(place_of("rclone:gdrive:backups"), "gdrive (a cloud)");
-        assert_eq!(place_of("D:\\Backups"), "D:\\Backups");
         let exact = version(1, false, true, false);
         let near = version(1, false, false, false);
         assert_eq!(when(&exact), format_full_date(exact.created));
@@ -1213,7 +882,7 @@ mod tests {
     }
 
     #[gpui_kit::test]
-    fn lists_versions_and_backups_with_labelled_rows(cx: &mut TestAppContext) {
+    fn lists_versions_with_labelled_rows(cx: &mut TestAppContext) {
         let _guard = testing::lock();
         let mut visual = window(cx);
         let (a, b, c) = (
@@ -1221,11 +890,7 @@ mod tests {
             version(2, false, false, false),
             version(3, false, true, true),
         );
-        let fake = fake(
-            Ok(vec![a.clone(), b.clone(), c.clone()]),
-            Ok(vec![backup(false)]),
-            false,
-        );
+        let fake = fake(Ok(vec![a.clone(), b.clone(), c.clone()]), false);
         open_fake(&mut visual, FILE, fake.source);
         visual.update(|window, cx| {
             assert!(window.has_active_dialog(cx));
@@ -1235,11 +900,6 @@ mod tests {
         settle(&mut visual, "the rows", |cx| has(cx, &row_label(&c)));
         assert_eq!(role_of(&mut visual, &row_label(&a)), Some(Role::Group));
         assert_eq!(role_of(&mut visual, &row_label(&b)), Some(Role::Group));
-        assert_eq!(role_of(&mut visual, "Glint's backups"), Some(Role::Group));
-        assert!(has(
-            &mut visual,
-            &format!("{}. Backed up to gdrive (a cloud)", format_full_date(1_699_964_000_000))
-        ));
         // The shadow copies were named for tabs and crumbs.
         assert!(glint_model::paths::shadow_name(&a.path).starts_with("C: on "));
     }
@@ -1249,7 +909,7 @@ mod tests {
         let _guard = testing::lock();
         let mut visual = window(cx);
         let v = version(1, false, true, false);
-        let fake = fake(Ok(vec![v.clone()]), Ok(vec![]), false);
+        let fake = fake(Ok(vec![v.clone()]), false);
         let calls = fake.calls.clone();
         open_fake(&mut visual, FILE, fake.source);
         settle(&mut visual, "the row", |cx| has(cx, &row_label(&v)));
@@ -1291,7 +951,7 @@ mod tests {
         let _guard = testing::lock();
         let mut visual = window(cx);
         let v = version(1, false, true, true);
-        let fake = fake(Ok(vec![v.clone()]), Ok(vec![]), true);
+        let fake = fake(Ok(vec![v.clone()]), true);
         let calls = fake.calls.clone();
         open_fake(&mut visual, FILE, fake.source);
         settle(&mut visual, "the row", |cx| has(cx, &row_label(&v)));
@@ -1310,7 +970,7 @@ mod tests {
         let _guard = testing::lock();
         let mut visual = window(cx);
         let (file, folder) = (version(1, false, true, false), version(2, true, true, false));
-        let fake = fake(Ok(vec![file.clone(), folder.clone()]), Ok(vec![]), false);
+        let fake = fake(Ok(vec![file.clone(), folder.clone()]), false);
         let calls = fake.calls.clone();
         let requests = open_fake(&mut visual, FILE, fake.source);
         settle(&mut visual, "the rows", |cx| has(cx, &row_label(&folder)));
@@ -1340,59 +1000,10 @@ mod tests {
     }
 
     #[gpui_kit::test]
-    fn backups_open_compare_and_restore_as_the_typescript_did(cx: &mut TestAppContext) {
-        let _guard = testing::lock();
-        let mut visual = window(cx);
-        let fake = fake(Ok(vec![]), Ok(vec![backup(false)]), false);
-        let calls = fake.calls.clone();
-        let requests = open_fake(&mut visual, FILE, fake.source);
-        settle(&mut visual, "the backup row", |cx| has(cx, "Glint's backups"));
-
-        // A file opens straight away from the temp folder.
-        click(&mut visual, ("versions-open", 1000));
-        settle(&mut visual, "the open", |_| !calls.lock().unwrap().opened.is_empty());
-        assert_eq!(
-            calls.lock().unwrap().opened,
-            vec!["C:\\Temp\\backup\\report.docx".to_string()]
-        );
-        assert!(requests.borrow().is_empty());
-
-        // Restore a copy is named for the backup's day.
-        click(&mut visual, ("versions-copy", 1000));
-        settle(&mut visual, "the restore", |_| {
-            !calls.lock().unwrap().backup_restores.is_empty()
-        });
-        assert_eq!(
-            calls.lock().unwrap().backup_restores[0],
-            (FILE.to_string(), false, "backup 2023-11-14".to_string())
-        );
-        // Replace asks first.
-        click(&mut visual, ("versions-restore", 1000));
-        assert_eq!(calls.lock().unwrap().backup_restores.len(), 1);
-        click(&mut visual, ("versions-replace", 1000));
-        settle(&mut visual, "the replace", |_| {
-            calls.lock().unwrap().backup_restores.len() == 2
-        });
-        assert!(calls.lock().unwrap().backup_restores[1].1);
-
-        // Compare closes the dialog and compares the made file with the one now.
-        click(&mut visual, ("versions-compare", 1000));
-        settle(&mut visual, "the compare request", |_| !requests.borrow().is_empty());
-        assert_eq!(
-            *requests.borrow(),
-            vec![Request::CompareFiles {
-                then: "C:\\Temp\\backup\\report.docx".into(),
-                now: FILE.into()
-            }]
-        );
-        visual.update(|window, cx| assert!(!window.has_active_dialog(cx)));
-    }
-
-    #[gpui_kit::test]
     fn nothing_kept_says_so_and_offers_system_protection(cx: &mut TestAppContext) {
         let _guard = testing::lock();
         let mut visual = window(cx);
-        let fake = fake(Ok(vec![]), Ok(vec![]), false);
+        let fake = fake(Ok(vec![]), false);
         let calls = fake.calls.clone();
         open_fake(&mut visual, FILE, fake.source);
         let label = "No earlier version of “report.docx” is kept on this PC.";
@@ -1416,7 +1027,7 @@ mod tests {
         let _guard = testing::lock();
         let mut visual = window(cx);
         let reason = "Previous versions are for what's on this PC's drives";
-        let fake = fake(Err(reason.into()), Ok(vec![]), false);
+        let fake = fake(Err(reason.into()), false);
         open_fake(&mut visual, "\\\\server\\share\\a.txt", fake.source);
         settle(&mut visual, "the error", |cx| has(cx, reason));
         assert_eq!(role_of(&mut visual, reason), Some(Role::Alert));
@@ -1431,9 +1042,9 @@ mod tests {
     fn escape_closes_it_and_an_empty_path_opens_nothing(cx: &mut TestAppContext) {
         let _guard = testing::lock();
         let mut visual = window(cx);
-        open_fake(&mut visual, "", fake(Ok(vec![]), Ok(vec![]), false).source);
+        open_fake(&mut visual, "", fake(Ok(vec![]), false).source);
         visual.update(|window, cx| assert!(!window.has_active_dialog(cx)));
-        open_fake(&mut visual, FILE, fake(Ok(vec![]), Ok(vec![]), false).source);
+        open_fake(&mut visual, FILE, fake(Ok(vec![]), false).source);
         visual.run_until_parked();
         visual.update(|window, cx| {
             assert!(window.has_active_dialog(cx));
@@ -1451,7 +1062,7 @@ mod tests {
         let mut visual = window(cx);
         testing::set_rtl(true);
         let v = version(1, false, true, false);
-        let fake = fake(Ok(vec![v.clone()]), Ok(vec![]), false);
+        let fake = fake(Ok(vec![v.clone()]), false);
         open_fake(&mut visual, "C:\\مستندات\\تقرير.docx", fake.source);
         settle(&mut visual, "the row", |cx| has(cx, &row_label(&v)));
         assert_eq!(role_of(&mut visual, &row_label(&v)), Some(Role::Group));
