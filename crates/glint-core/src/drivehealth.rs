@@ -193,12 +193,14 @@ fn letters_by_disk() -> Vec<(String, u32)> {
         }
         .is_ok();
         let _ = unsafe { CloseHandle(handle) };
-        if ok && got >= 32 && u32::from_le_bytes(buf[0..4].try_into().unwrap()) >= 1 {
-            // The first extent starts at offset 8 (8-byte aligned): its disk number.
-            out.push((
-                format!("{letter}:\\"),
-                u32::from_le_bytes(buf[8..12].try_into().unwrap()),
-            ));
+        let u32_at = |at: usize| buf[at..].first_chunk().map(|bytes| u32::from_le_bytes(*bytes));
+        // The count of extents, then the first extent at offset 8 (8-byte aligned): its disk number.
+        if ok
+            && got >= 32
+            && u32_at(0).is_some_and(|extents| extents >= 1)
+            && let Some(disk) = u32_at(8)
+        {
+            out.push((format!("{letter}:\\"), disk));
         }
     }
     out

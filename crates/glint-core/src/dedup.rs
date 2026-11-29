@@ -309,14 +309,14 @@ pub fn scan_duplicates(root: &str, min_bytes: u64, cancel: &AtomicBool) -> Resul
                     if cancel.load(Ordering::Relaxed) {
                         break;
                     }
-                    let next = work.lock().unwrap().next();
+                    let next = work.lock().unwrap_or_else(|e| e.into_inner()).next();
                     let Some(cand) = next else { break };
                     let Some(digest) = full_digest(&cand.path) else {
                         continue;
                     };
                     by_full
                         .lock()
-                        .unwrap()
+                        .unwrap_or_else(|e| e.into_inner())
                         .entry((cand.size, digest))
                         .or_default()
                         .push(cand);
@@ -329,7 +329,7 @@ pub fn scan_duplicates(root: &str, min_bytes: u64, cancel: &AtomicBool) -> Resul
         return Err("cancelled".into());
     }
 
-    let full_map = Arc::try_unwrap(by_full).unwrap().into_inner().unwrap();
+    let full_map = std::mem::take(&mut *by_full.lock().unwrap_or_else(|e| e.into_inner()));
     let mut groups: Vec<DuplicateGroup> = full_map
         .into_iter()
         .filter(|(_, list)| list.len() >= 2)

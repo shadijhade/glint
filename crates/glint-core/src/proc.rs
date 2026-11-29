@@ -48,8 +48,8 @@ impl Slot {
     /// Stops `pid` unless a newer run already replaced it.
     pub fn kill_if(&self, pid: u32) {
         let mut current = self.lock();
-        if current.as_ref().map(Child::id) == Some(pid) {
-            stop(current.take().unwrap());
+        if let Some(child) = current.take_if(|child| child.id() == pid) {
+            stop(child);
         }
     }
 
@@ -57,10 +57,8 @@ impl Slot {
     /// replaced instead.
     pub fn finish(&self, pid: u32) -> Option<std::process::ExitStatus> {
         let mut current = self.lock();
-        if current.as_ref().map(Child::id) != Some(pid) {
-            return None;
-        }
-        current.take().unwrap().wait().ok()
+        let mut child = current.take_if(|child| child.id() == pid)?;
+        child.wait().ok()
     }
 }
 

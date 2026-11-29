@@ -1137,10 +1137,11 @@ fn hash(path: &Path, from_disk: bool, job: &Job) -> Result<blake3::Hash, String>
     let mut file = options.open(path).map_err(|e| e.to_string())?;
     BUF.with(|slot| {
         let mut guard = slot.borrow_mut();
-        if guard.is_none() {
-            *guard = Some(AlignedBuf::new()?);
+        let buffer = match &mut *guard {
+            Some(buffer) => buffer,
+            empty => empty.insert(AlignedBuf::new()?),
         }
-        let buffer = guard.as_mut().unwrap().as_mut_slice();
+        .as_mut_slice();
         let mut hasher = blake3::Hasher::new();
         loop {
             if job.stop() {

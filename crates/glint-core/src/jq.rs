@@ -277,9 +277,10 @@ fn query(path: String, format: String, filter: String) -> Result<Queried, String
     let me = QUERIES.fetch_add(1, Ordering::Relaxed) + 1;
     // The query before this one, if any, ends here.
     *running() = Some((me, job));
-    let values = values_of(child.stdout.take().expect("piped"));
-    let message = text_of(child.stderr.take().expect("piped"), 16 << 10);
-    let mut stdin = child.stdin.take().expect("piped");
+    // The three were asked for as pipes just above, so each is there to take.
+    let values = values_of(child.stdout.take().expect("stdout is a pipe"));
+    let message = text_of(child.stderr.take().expect("stderr is a pipe"), 16 << 10);
+    let mut stdin = child.stdin.take().expect("stdin is a pipe");
     std::thread::spawn(move || {
         // Either way the pipe closes after, so the run sees the end of its input.
         let _ = if as_is {

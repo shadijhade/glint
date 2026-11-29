@@ -1007,8 +1007,10 @@ fn check_7z_header(reader: &mut (impl Read + Seek), password: bool) -> Result<bo
     if &start[..6] != b"7z\xBC\xAF\x27\x1C" {
         return Err(Failure::Damaged("it isn't a 7z archive".into()));
     }
-    let offset = u64::from_le_bytes(start[12..20].try_into().unwrap());
-    let size = u64::from_le_bytes(start[20..28].try_into().unwrap());
+    let u64_at = |at: usize| start[at..].first_chunk().map(|bytes| u64::from_le_bytes(*bytes));
+    let (Some(offset), Some(size)) = (u64_at(12), u64_at(20)) else {
+        return Err(Failure::Damaged("it ends before its header".into()));
+    };
     if size == 0 {
         // An empty archive, or one still being written: sevenz-rust2 looks for the header itself.
         return Ok(false);
