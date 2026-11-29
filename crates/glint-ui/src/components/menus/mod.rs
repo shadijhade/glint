@@ -7,7 +7,7 @@
 //! - [`MenuView`] ([`view`]), shown by [`MenuHost`]: the popover and its keys.
 //! - [`item_menu`] ([`item`]): the menu of items, and of items in the Recycle Bin.
 //! - [`folder_menu`] ([`folder`]): a folder's menu.
-//! - `folder::new_items`, [`open_in_menu`], [`scripts_menu`]: the New, Open in and Scripts submenus.
+//! - `folder::new_items`, [`open_in_menu`]: the New and Open in submenus.
 //! - [`MenuHost::open_list_menu`], [`MenuHost::open_background_menu`], [`MenuHost::open_folder_menu`]: opening a menu
 //!   for a row, the empty part, or a place.
 //! - [`MenuHost::show_windows_menu`], [`shell_menu_fits`]: Windows' own menu.
@@ -29,7 +29,7 @@
 //! - **"Show more options"** (and Shift+right-click) shows Windows' own menu through
 //!   `glint_core::shellmenu::shell_menu`, posted to the UI thread's message window by `core_bridge::run`, never
 //!   inside a GPUI callback. Rename and Delete come back from it and run as Glint's own, with Undo.
-//! - **Everything whose part isn't built** (share, compress, inspect, scripts, tags, the dialogs of the tools)
+//! - **Everything whose part isn't built** (share, compress, inspect, tags, the dialogs of the tools)
 //!   is a [`MenuEvent`] naming what was chosen and for which paths. [`MenuHost`] emits it.
 //!
 //! # Wiring
@@ -83,7 +83,7 @@ mod view;
 pub use data::{MenuData, Sources};
 pub use event::{CloudPin, CompressFormat, MenuEvent};
 pub use folder::{Connection, FolderCtx, FolderView, folder_menu, undo_label};
-pub use item::{ItemCtx, item_menu, open_in_menu, scripts_menu, shell_menu_fits};
+pub use item::{ItemCtx, item_menu, open_in_menu, shell_menu_fits};
 pub use kinds::on_disk;
 pub use spec::{Badge, Command, Entry, Head, HeadPicture, Node, Run, Task, Tone, key_text, visible_items};
 pub use view::{MenuView, MenuViewEvent};
@@ -247,7 +247,7 @@ fn folder_entry(path: &str) -> FileEntry {
 impl EventEmitter<MenuEvent> for MenuHost {}
 
 impl MenuHost {
-    /// A host that reads the editors, scripts and New kinds from glint-core.
+    /// A host that reads the editors and New kinds from glint-core.
     pub fn new(cx: &mut Context<Self>) -> Self {
         Self::with_sources(Sources::core(), cx)
     }
@@ -483,28 +483,20 @@ impl MenuHost {
         }
     }
 
-    /// Reads the editors, scripts and New kinds in the background (at most every ten seconds unless `force`).
+    /// Reads the editors and New kinds in the background (at most every ten seconds unless `force`).
     fn read_lists(&mut self, force: bool, cx: &mut Context<Self>) {
         if !force && self.read_at.is_some_and(|at| at.elapsed() < FRESH_FOR) {
             return;
         }
         self.read_at = Some(Instant::now());
-        let (openers, scripts, kinds) = (
-            (self.sources.openers)(),
-            (self.sources.scripts)(),
-            (self.sources.new_kinds)(),
-        );
+        let (openers, kinds) = ((self.sources.openers)(), (self.sources.new_kinds)());
         cx.spawn(async move |this, cx| {
             let openers = core_bridge::run(openers).await.and_then(|r| r);
-            let scripts = core_bridge::run(scripts).await.and_then(|r| r);
             let kinds = core_bridge::run(kinds).await.and_then(|r| r);
             let _ = this.update(cx, |this, _| {
                 // A read that failed leaves the list as it was.
                 if let Ok(list) = openers {
                     this.data.openers = list;
-                }
-                if let Ok(list) = scripts {
-                    this.data.scripts = list;
                 }
                 if let Ok(list) = kinds {
                     this.data.new_kinds = list;

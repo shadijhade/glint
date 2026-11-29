@@ -220,34 +220,6 @@ fn browse_buttons_pick_a_folder_into_the_setting_and_cancel_changes_nothing(cx: 
 }
 
 #[gpui_kit::test]
-fn terminal_shells_found_are_the_choices_and_the_first_is_chosen_until_one_is(cx: &mut TestAppContext) {
-    let _guard = testing::lock();
-    let fake = Arc::new(Fake::new());
-    let (mut visual, _) = open_settings(cx, &fake, None);
-    go_to(&mut visual, "terminal");
-    let checked = |cx: &mut VisualTestContext, i: usize| {
-        cx.update(|window, cx| {
-            window.render_frame(cx);
-            window.find(format!("settings-choice-terminal-shell-{i}")).checked()
-        })
-    };
-    // Nothing chosen yet (""), so the first shell found shows as the one.
-    assert_eq!(settings(&mut visual).terminal_shell, "");
-    assert_eq!(
-        (checked(&mut visual, 0), checked(&mut visual, 1)),
-        (Some(true), Some(false))
-    );
-    click(&mut visual, "settings-choice-terminal-shell-1");
-    assert_eq!(settings(&mut visual).terminal_shell, "cmd");
-    assert_eq!(
-        (checked(&mut visual, 0), checked(&mut visual, 1)),
-        (Some(false), Some(true))
-    );
-    click(&mut visual, "settings-switch-terminal-follow");
-    assert!(!settings(&mut visual).terminal_follow);
-}
-
-#[gpui_kit::test]
 fn reset_asks_first_and_only_a_yes_restores_the_defaults(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let fake = Arc::new(Fake::new());

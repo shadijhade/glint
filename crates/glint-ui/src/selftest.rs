@@ -34,27 +34,6 @@ pub(crate) fn start(cx: &mut App) {
         crate::state::update(cx, |settings| settings.show_preview_pane = true);
         return;
     }
-    // `term:<folder>`: the terminal pane open in the folder, a command typed into it, left open for a look.
-    if let Some(folder) = script.strip_prefix("term:") {
-        let folder = folder.to_string();
-        cx.spawn(async move |cx| {
-            cx.background_executor().timer(Duration::from_millis(800)).await;
-            cx.update(|cx| {
-                let Some(terminal) = startup::main_workspace(cx).map(|w| w.read(cx).terminal()) else {
-                    return;
-                };
-                if let Some(main) = startup::main_window(cx) {
-                    let _ = main.update(cx, |_, window, cx| {
-                        terminal.update(cx, |pane, cx| {
-                            pane.run_task(&folder, "echo hello from Glint's terminal && dir", window, cx)
-                        })
-                    });
-                }
-            });
-        })
-        .detach();
-        return;
-    }
     // `look15:window|<folder>`: Open in new window on the folder (a secondary Glint process). `look15:search|<folder>|
     // <query>`: the folder searched for the query, with the search bar over the pane. Both left open for a look.
     if let Some(rest) = script.strip_prefix("look15:") {

@@ -43,7 +43,6 @@ use crate::components::settings::SettingsEvent;
 use crate::components::sidebar::{Sidebar, SidebarEvent, SidebarRequest};
 use crate::components::status_bar::{Insight, StatusBar, StatusBarEvent};
 use crate::components::tab_strip::{PaneDropZone, TabStrip, menu as tab_menu};
-use crate::components::terminal::{TerminalPane, TerminalPaneEvent};
 use crate::components::this_pc::{ThisPc, ThisPcEvent};
 use crate::components::time_machine::{self, TimeMachineEvent, TimeMachineView};
 use crate::components::{palette, settings};
@@ -191,12 +190,8 @@ pub struct Workspace {
     sidebar_drag: Option<(Pixels, Pixels)>,
     /// The light behind the window: the hue it has, and the one it is leaving.
     light: Light,
-    /// The terminal pane under the panes (Ctrl+`), drawn only while it is open.
-    terminal: Entity<TerminalPane>,
     /// Whether the bar was last told folder sizes are being measured.
     sizing: bool,
-    /// The extra tools' state, for installing one a menu or a script asks for (made at first use).
-    tools: Option<Entity<settings::tools::Tools>>,
     /// Each pane's README card above its files, with the README's path, while the folder has one.
     readmes: [Option<(String, Entity<ReadmeCard>)>; 2],
     /// Each pane's README as last looked for, with the listing it was looked for in: the explorer changes on every
@@ -254,19 +249,6 @@ impl Workspace {
         command_bar.update(cx, |bar, cx| bar.set_side_room(DOCK_SIDE_ROOM, cx));
         subscriptions.push(cx.subscribe_in(&command_bar, window, Self::on_command_bar_event));
         subscriptions.push(cx.subscribe_in(&status, window, Self::on_status_bar_event));
-        // The terminal pane: the window lays out again as it opens, closes or gains a tab; closed, the keyboard goes
-        // back to the files.
-        let terminal = cx.new(|cx| TerminalPane::new(window, cx));
-        subscriptions.push(cx.observe(&terminal, |_, _, cx| cx.notify()));
-        subscriptions.push(
-            cx.subscribe_in(
-                &terminal,
-                window,
-                |this, _, event: &TerminalPaneEvent, window, cx| match event {
-                    TerminalPaneEvent::Hidden => this.focus_files(window, cx),
-                },
-            ),
-        );
 
         subscriptions.push(cx.subscribe_in(&address, window, Self::on_address_event));
         subscriptions.push(cx.subscribe_in(&sidebar, window, Self::on_sidebar_event));
@@ -370,9 +352,7 @@ impl Workspace {
             sidebar_width: SIDEBAR_START,
             sidebar_drag: None,
             light: Light::default(),
-            terminal,
             sizing: false,
-            tools: None,
             readmes: [None, None],
             readmes_found: [None, None],
             shown: [None, None],
@@ -485,11 +465,6 @@ impl Workspace {
             self.panes[pane] = Some(views);
             self._subscriptions.extend(subscriptions);
         }
-    }
-
-    /// The terminal pane (the self-test opens it and types into it).
-    pub fn terminal(&self) -> Entity<TerminalPane> {
-        self.terminal.clone()
     }
 
     /// Whether the copy queue still has a copy or move going (quitting asks first).
@@ -1034,56 +1009,16 @@ impl Workspace {
             CommandBarEvent::FolderSizes { stop } => {
                 Self::explorer(cx, |e, cx| if *stop { e.stop_sizes() } else { e.calc_sizes(cx) })
             }
-            // A project's task typed into the terminal pane, in the project's folder.
-            CommandBarEvent::RunTask { folder, command } => self
-                .terminal
-                .update(cx, |terminal, cx| terminal.run_task(folder, command, window, cx)),
         }
     }
 
-    /// What the explorer asks of the window: another window, the terminal, a tool installed.
+    /// What the explorer asks of the window: another window.
     fn on_request(&mut self, request: explorer::Request, window: &mut Window, cx: &mut Context<Self>) {
         match request {
             // Another Glint.exe in secondary mode on the folder, centred (`open_window`); the tab strip asks for
             // one at a drop point itself. A failure says so in this window.
             explorer::Request::NewWindow { path } => secondary::open_window(window, cx, &path, None, |_, _| {}),
-            // A script run in a terminal tab of its own.
-            explorer::Request::Terminal(job) => self
-                .terminal
-                .update(cx, |terminal, cx| terminal.run_job(&job, window, cx)),
-            explorer::Request::InstallTool { tool } => self.install_tool(tool, window, cx),
         }
-    }
-
-    /// Installs one of the extra tools (Settings' Tools does it, with its progress and its result notices).
-    fn install_tool(&mut self, tool: String, window: &mut Window, cx: &mut Context<Self>) {
-        // A shell or runtime Glint only finds on the PATH (uv, Bun, just, Nushell, zoxide): it isn't downloaded, so
-        // the notice says how to get it.
-        if let Some(runtime) = glint_core::tools::runtime(&tool) {
-            window.push_notification(
-                Notification::info(t!(
-                    "Glint doesn't download it: install it yourself (winget install {package}) and Glint finds it on your PATH.",
-                    package = runtime.winget
-                ))
-                .title(t!("{name} isn't installed", name = runtime.name)),
-                cx,
-            );
-            return;
-        }
-        let tools = match &self.tools {
-            Some(tools) => tools.clone(),
-            None => {
-                let Some(core) = cx.try_global::<core_bridge::Core>() else {
-                    return;
-                };
-                let backend: std::sync::Arc<dyn settings::Backend> =
-                    std::sync::Arc::new(settings::CoreBackend::new(core.app.clone()));
-                let tools = cx.new(|cx| settings::tools::Tools::new(backend, window, cx));
-                self.tools = Some(tools.clone());
-                tools
-            }
-        };
-        tools.update(cx, |tools, cx| tools.install(tool, window, cx));
     }
 
     /// Whether `path` is inside an archive or on a remote connection (opening it extracts a copy first).
@@ -1535,11 +1470,6 @@ impl Workspace {
                 Self::explorer(cx, |e, cx| e.cloud_pin(paths.clone(), state, cx).detach())
             }
             // Scripts and tools.
-            MenuEvent::RunScript { script, cwd, paths } => {
-                Self::explorer(cx, |e, cx| e.run_script(script, cwd, paths.clone(), cx).detach())
-            }
-            MenuEvent::InstallTool { tool } => self.install_tool(tool.clone(), window, cx),
-            MenuEvent::OpenScriptsFolder => Self::explorer(cx, |e, cx| e.open_scripts_folder(cx).detach()),
             // File Explorer's on-demand folders.
             MenuEvent::ShowOnDemand { id, name } => Self::explorer(cx, |e, cx| e.show_on_demand(id, name, cx).detach()),
             MenuEvent::HideOnDemand { id } => Self::explorer(cx, |e, cx| e.hide_on_demand(id, cx).detach()),
@@ -2450,12 +2380,6 @@ impl Workspace {
         } else {
             self.pane(0, cx)
         };
-        // The terminal pane sits under the panes, in their column (it draws nothing while closed).
-        let files = col()
-            .size_full()
-            .child(div().flex_1().min_h_0().child(files))
-            .child(div().flex_none().child(self.terminal.clone()))
-            .into_any_element();
         let files = match &self.preview {
             None => files,
             Some(pane) => {
@@ -2638,18 +2562,6 @@ pub fn run_menu_command(event: MenuEvent, window: &mut Window, cx: &mut App) {
     }
 }
 
-/// Types a project's task into the main window's terminal pane, in the project's folder (the Ctrl+K palette's
-/// "Run <task>", as the command bar's Run menu does). Does nothing before the main window exists.
-pub fn run_task(folder: String, command: String, window: &mut Window, cx: &mut App) {
-    if let Some(main) = crate::startup::main_workspace(cx) {
-        main.update(cx, |workspace, cx| {
-            workspace
-                .terminal
-                .update(cx, |terminal, cx| terminal.run_task(&folder, &command, window, cx))
-        });
-    }
-}
-
 /// The notice that an archived item has no Properties.
 struct ArchivePropertiesToast;
 
@@ -2763,9 +2675,6 @@ impl Render for Workspace {
                     Self::explorer(cx, |e, cx| e.toggle_compare_panes(cx))
                 }),
             )
-            .on_action(cx.listener(|this, _: &actions::ToggleTerminal, window, cx| {
-                this.terminal.update(cx, |terminal, cx| terminal.toggle(window, cx))
-            }))
             .on_action(cx.listener(|_, _: &actions::DiskUsage, _, cx| Self::toggle_disk_usage(cx)))
             .on_action(cx.listener(|_, _: &actions::ToggleTimeMachine, _, cx| Self::toggle_time_machine(cx)))
             .on_action(cx.listener(|_, _: &actions::TogglePhotoMap, _, cx| Self::toggle_photo_map(cx)))

@@ -19,8 +19,7 @@
 //! | Restore, Delete for good (Recycle Bin) | `Explorer::restore_recycled`; the Delete action (the workspace purges) |
 //! | Empty the Recycle Bin | [`MenuEvent::EmptyRecycleBin`] (the window asks first) |
 //! | Extract all (archive) | `Explorer::extract_here` |
-//! | Tools | the Tools menu: dialogs by [`CommandBarEvent::Menu`], Terminal here by the `ToggleTerminal` action |
-//! | Run | the project's tasks (`glint_core::projects`): [`CommandBarEvent::RunTask`] |
+//! | Tools | the Tools menu: dialogs by [`CommandBarEvent::Menu`] |
 //! | List, Grid, Columns, tile sizes | `Explorer::set_view` after taking the disk usage map off; the sizes set `tile_size` |
 //! | Disk usage, the palette | the `DiskUsage` and `CommandPalette` actions |
 //! | Folder sizes | [`CommandBarEvent::FolderSizes`] |
@@ -81,7 +80,6 @@ use crate::kit::prelude::*;
 use crate::platform::dragdrop::{Answer, Under};
 use crate::theme::{self, Tokens};
 use crate::{aware, i18n, state, t};
-use glint_core::projects::TaskGroup;
 use glint_model::aware::Clip;
 use glint_model::format::plural;
 use glint_model::grid::{TileSize, zoom_tiles};
@@ -128,13 +126,6 @@ pub enum CommandBarEvent {
         /// Stop what is running.
         stop: bool,
     },
-    /// Run a project's task in the terminal pane, in the project's folder, typed as it'd be typed.
-    RunTask {
-        /// The project's folder.
-        folder: String,
-        /// What is typed at the prompt.
-        command: String,
-    },
 }
 
 type Fut<T> = Pin<Box<dyn Future<Output = Result<T, String>> + Send>>;
@@ -142,8 +133,6 @@ type Fut<T> = Pin<Box<dyn Future<Output = Result<T, String>> + Send>>;
 /// What the bar reads and starts that isn't the explorer: glint-core in the app, fakes in tests.
 #[derive(Clone)]
 pub struct Sources {
-    /// What a folder and the folders above it can run.
-    pub tasks: Rc<dyn Fn(String) -> Fut<Vec<TaskGroup>>>,
     /// Opens a terminal window in a folder.
     pub terminal: Rc<dyn Fn(String) -> Fut<()>>,
 }
@@ -152,15 +141,13 @@ impl Sources {
     /// glint-core.
     pub fn core() -> Sources {
         Sources {
-            tasks: Rc::new(|folder| Box::pin(glint_core::projects::project_tasks(folder))),
             terminal: Rc::new(|folder| Box::pin(glint_core::shell::open_terminal(folder))),
         }
     }
 
-    /// Nothing runs and no terminal opens (tests).
+    /// No terminal opens (tests).
     pub fn empty() -> Sources {
         Sources {
-            tasks: Rc::new(|_| Box::pin(async { Ok(Vec::new()) })),
             terminal: Rc::new(|_| Box::pin(async { Ok(()) })),
         }
     }
@@ -177,18 +164,6 @@ struct Measured {
     /// The fold and the signature the painted frame was drawn with.
     fold: Cell<usize>,
     signature: Cell<u64>,
-}
-
-/// The project tasks of the folder shown.
-#[derive(Default)]
-struct Tasks {
-    /// The folder `groups` are for.
-    folder: Option<String>,
-    groups: Vec<TaskGroup>,
-    /// What each folder could run, as last read (a folder opened again shows its Run menu at once).
-    known: HashMap<String, Vec<TaskGroup>>,
-    /// Numbers the reads, so one that comes back late is dropped.
-    seq: u64,
 }
 
 /// A menu on screen.
@@ -225,7 +200,6 @@ pub struct CommandBar {
     anchors: Rc<RefCell<HashMap<&'static str, Bounds<Pixels>>>>,
     /// Folder sizes are being measured (the window says so).
     sizing: bool,
-    tasks: Tasks,
     menu: Option<OpenMenu>,
     /// The next step the menus would put forward for the selection (the island's slot), if there is one.
     step: Option<Suggested>,
@@ -249,7 +223,7 @@ pub struct CommandBar {
 impl EventEmitter<CommandBarEvent> for CommandBar {}
 
 impl CommandBar {
-    /// The bar for the explorer's active tab, reading project tasks and opening terminals through glint-core.
+    /// The bar for the explorer's active tab, opening terminals through glint-core.
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         Self::with_sources(window, cx, Sources::core())
     }
@@ -299,7 +273,6 @@ impl CommandBar {
             was_pinned: false,
             anchors: Rc::new(RefCell::new(HashMap::new())),
             sizing: false,
-            tasks: Tasks::default(),
             menu: None,
             step: None,
             step_turn: 0,
@@ -321,11 +294,6 @@ impl CommandBar {
     /// How far the bar is folded now: 0 shows every label, 6 is the narrowest.
     pub fn fold(&self) -> usize {
         self.folding.fold()
-    }
-
-    /// The project tasks of the folder shown, as last read.
-    pub fn tasks(&self) -> &[TaskGroup] {
-        &self.tasks.groups
     }
 
     /// Whether a menu of the bar is open.
@@ -370,7 +338,7 @@ impl CommandBar {
 
     // ---- Reading ---------------------------------------------------------------------------------------------
 
-    /// Makes the facts again, and reads the folder's project tasks if the folder changed.
+    /// Makes the facts again.
     fn refresh(&mut self, cx: &mut Context<Self>) {
         self.dirty = false;
         let facts = {
@@ -380,7 +348,6 @@ impl CommandBar {
                 .is_some_and(|tab| tab.find.is_none() && disk_usage::shows(cx, tab.id));
             Facts::read(explorer, mapped, state::settings(cx))
         };
-        let wanted = facts.can_run_tasks().then(|| facts.path.clone());
         let clip = aware::try_shared(cx)
             .map(|aware| aware.read(cx).clip().clone())
             .unwrap_or_default();
@@ -401,35 +368,6 @@ impl CommandBar {
         }
         self.step = step;
         self.facts = facts;
-        if wanted != self.tasks.folder {
-            self.read_tasks(wanted, cx);
-        }
-    }
-
-    /// Shows what `folder` could run when it was last read, and reads it again in the background.
-    fn read_tasks(&mut self, folder: Option<String>, cx: &mut Context<Self>) {
-        self.tasks.seq += 1;
-        self.tasks.groups = folder
-            .as_ref()
-            .and_then(|folder| self.tasks.known.get(&folder.to_lowercase()))
-            .cloned()
-            .unwrap_or_default();
-        self.tasks.folder = folder.clone();
-        let Some(folder) = folder else { return };
-        let (seq, key) = (self.tasks.seq, folder.to_lowercase());
-        let reading = (self.sources.tasks)(folder);
-        cx.spawn(async move |this, cx| {
-            let got = core_bridge::run(reading).await.and_then(|read| read);
-            let _ = this.update(cx, |this, cx| {
-                // A read that failed leaves the tasks as they were.
-                if let (true, Ok(groups)) = (this.tasks.seq == seq, got) {
-                    this.tasks.known.insert(key, groups.clone());
-                    this.tasks.groups = groups;
-                    cx.notify();
-                }
-            });
-        })
-        .detach();
     }
 
     /// What the measurements depend on: the buttons there are, the text size and the language. When it changes
@@ -446,7 +384,6 @@ impl CommandBar {
             f.closed,
             f.bin,
             f.whole_archive.is_some(),
-            !self.tasks.groups.is_empty(),
             self.sizing,
             i18n::is_rtl(),
             (rem * 10.) as u32,
@@ -539,23 +476,12 @@ impl CommandBar {
                 let stop = self.sizing;
                 cx.emit(CommandBarEvent::FolderSizes { stop })
             }
-            Pick::TerminalPane => action(Box::new(actions::ToggleTerminal), self, window, cx),
             Pick::CopyToOther => self
                 .explorer
                 .update(cx, |e, cx| e.copy_to_other_pane(false, None, cx).detach()),
             Pick::MoveToOther => self
                 .explorer
                 .update(cx, |e, cx| e.copy_to_other_pane(true, None, cx).detach()),
-            Pick::Task { group, task } => {
-                let chosen = self
-                    .tasks
-                    .groups
-                    .get(group)
-                    .and_then(|g| g.tasks.get(task).map(|task| (g.folder.clone(), task.command.clone())));
-                if let Some((folder, command)) = chosen {
-                    cx.emit(CommandBarEvent::RunTask { folder, command });
-                }
-            }
         }
     }
 
@@ -693,11 +619,6 @@ impl CommandBar {
         let selected = facts::selected_entries(self.explorer.read(cx));
         let nodes = menus::tools_menu(&self.facts, &selected, self.folding.fold(), self.sizing);
         self.open_menu("tools", nodes, t!("Tools"), window, cx);
-    }
-
-    fn show_tasks(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let nodes = menus::tasks_menu(&self.tasks.groups);
-        self.open_menu("tasks", nodes, t!("Run"), window, cx);
     }
 
     /// Opens the basket's drawer over its pill, or closes it (Alt+B, the pill). With nothing in the basket it says
@@ -1163,32 +1084,12 @@ impl CommandBar {
                         IconName::Wrench,
                         t!("Tools"),
                         labels,
-                        t!("Tools: Terminal, File X-Ray, recent changes"),
+                        t!("Tools: File X-Ray, recent changes"),
                     )
                     .on_click(cx.listener(|this, _, window, cx| this.show_tools(window, cx))),
                 )
                 .into_any_element(),
             );
-        }
-        if !self.tasks.groups.is_empty() && f.can_run_tasks() {
-            tools.push(fade(
-                "run-in",
-                0,
-                self.anchored(
-                    "tasks",
-                    menu_word(
-                        cx,
-                        t,
-                        "run",
-                        IconName::Play,
-                        t!("Run"),
-                        labels,
-                        t!("Run: this project's scripts, recipes and commands, in the terminal under the files"),
-                    )
-                    .on_click(cx.listener(|this, _, window, cx| this.show_tasks(window, cx))),
-                ),
-                cx,
-            ));
         }
         clusters.push(tools);
         let mut group = group;

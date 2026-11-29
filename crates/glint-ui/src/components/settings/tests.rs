@@ -4,7 +4,7 @@
 use super::backend::{Backend, Fut, IndexInfo, IndexState, Known, McpSetup, ToolInfo, Volume};
 use super::*;
 use crate::testing;
-use glint_core::{agents, openers, rclone, term, verbs};
+use glint_core::{agents, openers, rclone, verbs};
 use glint_model::store::{Backdrop, Theme};
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
 use gpui_kit::{TestAppContext, VisualTestContext};
@@ -213,21 +213,6 @@ impl Backend for Fake {
 
     fn zoxide_installed(&self) -> Fut<bool> {
         ready(Ok(*lock(&self.zoxide_installed)))
-    }
-
-    fn shells(&self) -> Fut<Vec<term::Shell>> {
-        ready(Ok(vec![
-            term::Shell {
-                id: "pwsh",
-                name: "PowerShell 7",
-                path: "C:\\pwsh.exe".into(),
-            },
-            term::Shell {
-                id: "cmd",
-                name: "Command Prompt",
-                path: "C:\\cmd.exe".into(),
-            },
-        ]))
     }
 
     fn mcp_setup(&self) -> Fut<McpSetup> {
@@ -528,7 +513,6 @@ fn settings_opens_as_a_named_dialog_with_every_section_listed(cx: &mut TestAppCo
         ("appearance", "Appearance"),
         ("files", "Files"),
         ("history", "History"),
-        ("terminal", "Terminal"),
         ("instant-search", "Instant search"),
         ("find-files-by-name", "Find files"),
         ("quick-search", "Quick search"),

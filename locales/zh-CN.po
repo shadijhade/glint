@@ -722,10 +722,6 @@ msgid "Swap the panes"
 msgstr "交换两个窗格"
 
 #: crates/glint-ui/src/actions.rs
-msgid "The terminal, under the files (it follows the folder shown)"
-msgstr "终端，位于文件下方（跟随显示的文件夹）"
-
-#: crates/glint-ui/src/actions.rs
 msgid "Match case, inside files"
 msgstr "区分大小写，文件内容内"
 
@@ -1488,11 +1484,6 @@ msgid "Folder sizes"
 msgstr "文件夹大小"
 
 #: crates/glint-ui/src/components/command_bar/menus.rs
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Terminal here, under the files"
-msgstr "此处的终端，位于文件下方"
-
-#: crates/glint-ui/src/components/command_bar/menus.rs
 #: crates/glint-ui/src/components/menus/folder.rs
 #: crates/glint-ui/src/components/menus/item.rs
 #: crates/glint-ui/src/components/palette/commands.rs
@@ -1559,10 +1550,6 @@ msgid "Scan the selection with Microsoft Defender"
 msgstr "用 Microsoft Defender 扫描选中项"
 
 #: crates/glint-ui/src/components/command_bar/menus.rs
-msgid "Install {tool} to run these"
-msgstr "安装 {tool} 以运行这些"
-
-#: crates/glint-ui/src/components/command_bar/menus.rs
 #: crates/glint-ui/src/dialogs/check_sums.rs
 #: crates/glint-ui/src/dialogs/compress_in_place.rs
 msgid "and {n} more"
@@ -1593,11 +1580,6 @@ msgstr "网格中的磁贴大小"
 #: crates/glint-ui/src/components/settings/tools.rs
 msgid "Tools"
 msgstr "工具"
-
-#: crates/glint-ui/src/components/command_bar/mod.rs
-#: crates/glint-ui/src/components/preview/data.rs
-msgid "Run"
-msgstr "运行"
 
 #: crates/glint-ui/src/components/command_bar/mod.rs
 msgid "Ctrl+Shift+B puts the selection in it, from any folder."
@@ -1668,15 +1650,9 @@ msgstr "全部解压：将全部内容解压到压缩包旁的文件夹"
 
 #: crates/glint-ui/src/components/command_bar/mod.rs
 #, fuzzy
-#| msgid "Tools: Terminal, File X-Ray, recent changes, duplicate files"
-msgid "Tools: Terminal, File X-Ray, recent changes"
+#| msgid "Tools: Terminal, File X-Ray, recent changes"
+msgid "Tools: File X-Ray, recent changes"
 msgstr "工具：终端、文件 X-Ray、什么在锁定、最近更改、重复文件"
-
-#: crates/glint-ui/src/components/command_bar/mod.rs
-msgid ""
-"Run: this project's scripts, recipes and commands, in the terminal under the "
-"files"
-msgstr "运行：此项目的脚本、配方和命令，在文件下方的终端中"
 
 #. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
 #: crates/glint-ui/src/components/command_bar/mod.rs
@@ -2660,7 +2636,6 @@ msgid "the Recycle Bin"
 msgstr "回收站"
 
 #: crates/glint-ui/src/components/file_grid/empty.rs
-#: crates/glint-ui/src/components/palette/commands.rs
 msgid "this folder"
 msgstr "此文件夹"
 
@@ -4192,19 +4167,6 @@ msgid "Open in"
 msgstr "在…中打开"
 
 #: crates/glint-ui/src/components/menus/item.rs
-msgid "{name}: install {tool} to run it"
-msgstr "{name}：安装 {tool} 以运行它"
-
-#: crates/glint-ui/src/components/menus/item.rs
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Open the Scripts folder"
-msgstr "打开脚本文件夹"
-
-#: crates/glint-ui/src/components/menus/item.rs
-msgid "Scripts"
-msgstr "脚本"
-
-#: crates/glint-ui/src/components/menus/item.rs
 #: crates/glint-ui/src/components/palette/commands.rs
 msgid "No label"
 msgstr "无颜色标签"
@@ -4777,36 +4739,6 @@ msgstr "将选中项复制到另一窗格"
 #: crates/glint-ui/src/components/palette/commands.rs
 msgid "Move the selection to the other pane"
 msgstr "将选中项移动到另一窗格"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Run {command}"
-msgstr "运行 {command}"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "installs what it needs first"
-msgstr "会先安装所需内容"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "on the {items}"
-msgstr "对 {items}"
-
-#. a count of one: {n} is 1
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "{n} selected item"
-msgstr "{n} 个选中项目"
-
-#. a count other than one: {n} is the number
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "{n} selected items"
-msgstr "{n} 个选中项目"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "on {name}"
-msgstr "对 {name}"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Script: {name}"
-msgstr "脚本：{name}"
 
 #: crates/glint-ui/src/components/palette/commands.rs
 msgid "Open this folder in {name}"
@@ -5424,6 +5356,10 @@ msgstr "已复制 {what}"
 #: crates/glint-ui/src/components/preview/data.rs
 msgid "value"
 msgstr "值"
+
+#: crates/glint-ui/src/components/preview/data.rs
+msgid "Run"
+msgstr "运行"
 
 #: crates/glint-ui/src/components/preview/data.rs
 msgid "Run the filter (Enter); Esc clears it"
@@ -7497,33 +7433,6 @@ msgstr "文本搜索跳过"
 
 #: crates/glint-ui/src/components/settings/general.rs
 #: crates/glint-ui/src/components/settings/pages.rs
-msgid "Shell"
-msgstr "Shell"
-
-#: crates/glint-ui/src/components/settings/general.rs
-msgid ""
-"New terminals start it. Ctrl+` opens one under the files, in the folder shown"
-msgstr "新终端启动它。Ctrl+` 在文件下方、显示的文件夹中打开一个"
-
-#: crates/glint-ui/src/components/settings/general.rs
-#: crates/glint-ui/src/components/settings/pages.rs
-msgid "Follow the folder shown"
-msgstr "跟随显示的文件夹"
-
-#: crates/glint-ui/src/components/settings/general.rs
-msgid ""
-"A cd in the terminal opens that folder here, and a folder opened here is "
-"cd'd to while the shell waits at its prompt"
-msgstr "终端中的 cd 会在此打开该文件夹，而在此打开的文件夹会在 shell 停在提示符时被 cd 到"
-
-#: crates/glint-ui/src/components/settings/general.rs
-#: crates/glint-ui/src/components/settings/pages.rs
-#: crates/glint-ui/src/components/terminal/mod.rs
-msgid "Terminal"
-msgstr "终端"
-
-#: crates/glint-ui/src/components/settings/general.rs
-#: crates/glint-ui/src/components/settings/pages.rs
 msgid "Save search history"
 msgstr "保存搜索历史"
 
@@ -8138,10 +8047,6 @@ msgstr "文件夹显示什么、如何打开，以及复制"
 #: crates/glint-ui/src/components/settings/pages.rs
 msgid "Where you've been, and what Glint remembers of it"
 msgstr "你去过哪里，以及 Glint 记住了什么"
-
-#: crates/glint-ui/src/components/settings/pages.rs
-msgid "The terminal under the files"
-msgstr "文件下方的终端"
 
 #: crates/glint-ui/src/components/settings/pages.rs
 msgid "Every drive's files found as you type, kept up to date as they change"
@@ -9164,70 +9069,6 @@ msgstr "关闭其他标签页"
 #: crates/glint-ui/src/components/tab_strip/mod.rs
 msgid "Close this pane"
 msgstr "关闭此窗格"
-
-#: crates/glint-ui/src/components/terminal/mod.rs
-msgid "New terminal with another shell"
-msgstr "用另一个 shell 新建终端"
-
-#: crates/glint-ui/src/components/terminal/mod.rs
-msgid "Close this terminal"
-msgstr "关闭此终端"
-
-#: crates/glint-ui/src/components/terminal/mod.rs
-msgid "Close (ends its shell)"
-msgstr "关闭（结束其 shell）"
-
-#: crates/glint-ui/src/components/terminal/mod.rs
-msgid "Terminals"
-msgstr "终端"
-
-#: crates/glint-ui/src/components/terminal/mod.rs
-msgid ""
-"Following: a cd in the terminal opens that folder here, and a folder opened "
-"here is cd'd to (when the shell is at its prompt). Click to stop."
-msgstr "跟随：终端中的 cd 会在此打开该文件夹，而在此打开的文件夹会被 cd 到（当 shell 停在提示符时）。点击停止。"
-
-#: crates/glint-ui/src/components/terminal/mod.rs
-msgid ""
-"Not following: click so the terminal and the folder shown go where the other "
-"goes"
-msgstr "未跟随：点击使终端和显示的文件夹互相跟随"
-
-#: crates/glint-ui/src/components/terminal/mod.rs
-msgid "Hide the terminal (Ctrl+`): its shells keep running"
-msgstr "隐藏终端（Ctrl+`）：其 shell 继续运行"
-
-#: crates/glint-ui/src/components/terminal/mod.rs
-msgid "New terminal here"
-msgstr "在此新建终端"
-
-#: crates/glint-ui/src/components/terminal/mod.rs
-msgid "Follow"
-msgstr "跟随"
-
-#: crates/glint-ui/src/components/terminal/mod.rs
-msgid ""
-"Right-to-left text can look out of order here: a terminal draws one letter "
-"in each cell."
-msgstr "从右到左的文字在此可能顺序错乱：终端每个单元格只绘制一个字符。"
-
-#: crates/glint-ui/src/components/terminal/mod.rs
-msgid "Dismiss"
-msgstr "关闭"
-
-#: crates/glint-ui/src/components/terminal/mod.rs
-msgid "Terminal height"
-msgstr "终端高度"
-
-#: crates/glint-ui/src/components/terminal/view.rs
-msgid ""
-"The terminal draws one letter per cell, so right-to-left text can look out "
-"of order."
-msgstr "终端每个单元格只绘制一个字符，因此从右到左的文字可能顺序错乱。"
-
-#: crates/glint-ui/src/components/terminal/view.rs
-msgid "Paste the path into %1"
-msgstr "将路径粘贴到 %1"
 
 #: crates/glint-ui/src/components/this_pc/mod.rs
 msgid "Not ready"
@@ -13059,10 +12900,6 @@ msgid "Couldn't calculate folder sizes"
 msgstr "无法计算文件夹大小"
 
 #: crates/glint-ui/src/notices.rs
-msgid "Couldn't open the Scripts folder"
-msgstr "无法打开“脚本”文件夹"
-
-#: crates/glint-ui/src/notices.rs
 msgid "Couldn't show it in File Explorer"
 msgstr "无法在文件资源管理器中显示"
 
@@ -13128,24 +12965,6 @@ msgstr "其文件在应用打开时下载，Glint 运行时如此。那里为只
 #: crates/glint-ui/src/notices.rs
 msgid "“{name}” is in File Explorer"
 msgstr "“{name}”在文件资源管理器中"
-
-#: crates/glint-ui/src/notices.rs
-msgid ""
-"The {paths} paths take {length} characters, and a command line holds about "
-"{longest}. Choose fewer, or run it on their folder."
-msgstr "{paths} 个路径共 {length} 个字符，而命令行约可容纳 {longest}。请选择更少，或对其文件夹运行。"
-
-#: crates/glint-ui/src/notices.rs
-msgid "Too much for “{name}”'s command line"
-msgstr "对“{name}”的命令行来说过多"
-
-#: crates/glint-ui/src/notices.rs
-msgid "It may have been moved or deleted."
-msgstr "它可能已被移动或删除。"
-
-#: crates/glint-ui/src/notices.rs
-msgid "Couldn't find the script “{name}”"
-msgstr "无法找到脚本“{name}”"
 
 #: crates/glint-ui/src/platform/preview_host.rs
 msgid "Windows' previewers don't run while Glint runs as administrator."
@@ -13420,16 +13239,6 @@ msgid "Restored {name}"
 msgstr "已恢复 {name}"
 
 #: crates/glint-ui/src/workspace.rs
-msgid ""
-"Glint doesn't download it: install it yourself (winget install {package}) "
-"and Glint finds it on your PATH."
-msgstr "Glint 不下载它：请自行安装（winget install {package}），Glint 会在你的 PATH 上找到它。"
-
-#: crates/glint-ui/src/workspace.rs
-msgid "{name} isn't installed"
-msgstr "{name} 未安装"
-
-#: crates/glint-ui/src/workspace.rs
 msgid "Couldn't wake it"
 msgstr "无法唤醒它"
 
@@ -13515,6 +13324,150 @@ msgstr "对于压缩包内的内容，预览窗格（Alt+P）显示其详情。"
 #: crates/glint-ui/src/workspace.rs
 msgid "Properties are for files on disk"
 msgstr "属性适用于磁盘上的文件"
+
+#~ msgid "The terminal, under the files (it follows the folder shown)"
+#~ msgstr "终端，位于文件下方（跟随显示的文件夹）"
+
+#~ msgid "Terminal here, under the files"
+#~ msgstr "此处的终端，位于文件下方"
+
+#~ msgid "Install {tool} to run these"
+#~ msgstr "安装 {tool} 以运行这些"
+
+#~ msgid "Tools: Terminal, File X-Ray, recent changes"
+#~ msgstr "工具：终端、文件 X-Ray、什么在锁定、最近更改、重复文件"
+
+#~ msgid ""
+#~ "Run: this project's scripts, recipes and commands, in the terminal under "
+#~ "the files"
+#~ msgstr "运行：此项目的脚本、配方和命令，在文件下方的终端中"
+
+#~ msgid "{name}: install {tool} to run it"
+#~ msgstr "{name}：安装 {tool} 以运行它"
+
+#~ msgid "Open the Scripts folder"
+#~ msgstr "打开脚本文件夹"
+
+#~ msgid "Scripts"
+#~ msgstr "脚本"
+
+#~ msgid "Run {command}"
+#~ msgstr "运行 {command}"
+
+#~ msgid "installs what it needs first"
+#~ msgstr "会先安装所需内容"
+
+#~ msgid "on the {items}"
+#~ msgstr "对 {items}"
+
+#~ msgid "{n} selected item"
+#~ msgstr "{n} 个选中项目"
+
+#~ msgid "{n} selected items"
+#~ msgstr "{n} 个选中项目"
+
+#~ msgid "on {name}"
+#~ msgstr "对 {name}"
+
+#~ msgid "Script: {name}"
+#~ msgstr "脚本：{name}"
+
+#~ msgid "Shell"
+#~ msgstr "Shell"
+
+#~ msgid ""
+#~ "New terminals start it. Ctrl+` opens one under the files, in the folder "
+#~ "shown"
+#~ msgstr "新终端启动它。Ctrl+` 在文件下方、显示的文件夹中打开一个"
+
+#~ msgid "Follow the folder shown"
+#~ msgstr "跟随显示的文件夹"
+
+#~ msgid ""
+#~ "A cd in the terminal opens that folder here, and a folder opened here is "
+#~ "cd'd to while the shell waits at its prompt"
+#~ msgstr "终端中的 cd 会在此打开该文件夹，而在此打开的文件夹会在 shell 停在提示符时被 cd 到"
+
+#~ msgid "Terminal"
+#~ msgstr "终端"
+
+#~ msgid "The terminal under the files"
+#~ msgstr "文件下方的终端"
+
+#~ msgid "New terminal with another shell"
+#~ msgstr "用另一个 shell 新建终端"
+
+#~ msgid "Close this terminal"
+#~ msgstr "关闭此终端"
+
+#~ msgid "Close (ends its shell)"
+#~ msgstr "关闭（结束其 shell）"
+
+#~ msgid "Terminals"
+#~ msgstr "终端"
+
+#~ msgid ""
+#~ "Following: a cd in the terminal opens that folder here, and a folder "
+#~ "opened here is cd'd to (when the shell is at its prompt). Click to stop."
+#~ msgstr "跟随：终端中的 cd 会在此打开该文件夹，而在此打开的文件夹会被 cd 到（当 shell 停在提示符时）。点击停止。"
+
+#~ msgid ""
+#~ "Not following: click so the terminal and the folder shown go where the "
+#~ "other goes"
+#~ msgstr "未跟随：点击使终端和显示的文件夹互相跟随"
+
+#~ msgid "Hide the terminal (Ctrl+`): its shells keep running"
+#~ msgstr "隐藏终端（Ctrl+`）：其 shell 继续运行"
+
+#~ msgid "New terminal here"
+#~ msgstr "在此新建终端"
+
+#~ msgid "Follow"
+#~ msgstr "跟随"
+
+#~ msgid ""
+#~ "Right-to-left text can look out of order here: a terminal draws one "
+#~ "letter in each cell."
+#~ msgstr "从右到左的文字在此可能顺序错乱：终端每个单元格只绘制一个字符。"
+
+#~ msgid "Dismiss"
+#~ msgstr "关闭"
+
+#~ msgid "Terminal height"
+#~ msgstr "终端高度"
+
+#~ msgid ""
+#~ "The terminal draws one letter per cell, so right-to-left text can look "
+#~ "out of order."
+#~ msgstr "终端每个单元格只绘制一个字符，因此从右到左的文字可能顺序错乱。"
+
+#~ msgid "Paste the path into %1"
+#~ msgstr "将路径粘贴到 %1"
+
+#~ msgid "Couldn't open the Scripts folder"
+#~ msgstr "无法打开“脚本”文件夹"
+
+#~ msgid ""
+#~ "The {paths} paths take {length} characters, and a command line holds "
+#~ "about {longest}. Choose fewer, or run it on their folder."
+#~ msgstr "{paths} 个路径共 {length} 个字符，而命令行约可容纳 {longest}。请选择更少，或对其文件夹运行。"
+
+#~ msgid "Too much for “{name}”'s command line"
+#~ msgstr "对“{name}”的命令行来说过多"
+
+#~ msgid "It may have been moved or deleted."
+#~ msgstr "它可能已被移动或删除。"
+
+#~ msgid "Couldn't find the script “{name}”"
+#~ msgstr "无法找到脚本“{name}”"
+
+#~ msgid ""
+#~ "Glint doesn't download it: install it yourself (winget install {package}) "
+#~ "and Glint finds it on your PATH."
+#~ msgstr "Glint 不下载它：请自行安装（winget install {package}），Glint 会在你的 PATH 上找到它。"
+
+#~ msgid "{name} isn't installed"
+#~ msgstr "{name} 未安装"
 
 #~ msgid "Convert the selected pictures…"
 #~ msgstr "转换选中的图片…"

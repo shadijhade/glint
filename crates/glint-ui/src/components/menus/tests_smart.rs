@@ -66,12 +66,6 @@ fn a_rows_key_is_its_command_task_or_event_in_kebab_case() {
     assert_eq!(Run::Ask(MenuEvent::Closed).key(), None);
     let new_of = Run::Ask(MenuEvent::NewOfKind { ext: ".DOCX".into() });
     assert_eq!(new_of.key().as_deref(), Some("do:new:.docx"));
-    let script = Run::Ask(MenuEvent::RunScript {
-        script: "C:\\Scripts\\Tidy.PS1".into(),
-        cwd: "C:\\x".into(),
-        paths: vec![],
-    });
-    assert_eq!(script.key().as_deref(), Some("do:script:tidy.ps1"));
 }
 
 #[test]

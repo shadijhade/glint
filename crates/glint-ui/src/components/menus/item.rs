@@ -20,7 +20,7 @@ use glint_model::entries::{
     is_cloud_file, is_online_only, is_recycled, is_remote,
 };
 use glint_model::marks::shown;
-use glint_model::paths::{is_folder_path, is_gallery, is_recent, is_recycle_bin, parent_path, same_path};
+use glint_model::paths::{is_gallery, is_recent, is_recycle_bin, parent_path, same_path};
 
 /// The pictures Windows' text recognition reads.
 const TEXT_PICTURES: &[&str] = &["png", "jpg", "jpeg", "jpe", "bmp", "gif", "tif", "tiff", "webp"];
@@ -731,12 +731,6 @@ pub fn item_menu(targets: &[FileEntry], c: &ItemCtx) -> Vec<Node> {
         more.push(Some(open_in_menu(&e.path, &c.data)));
     }
     if !fixed {
-        let cwd = if is_folder_path(&c.folder) {
-            c.folder.clone()
-        } else {
-            paths.first().map(|p| parent_path(p)).unwrap_or_default()
-        };
-        more.push(Some(scripts_menu(&cwd, &paths, &c.data)));
         more.push(Some(marks_menu(&paths, &c.data)));
     }
     if one.is_some() && !c.find && !fixed {
@@ -997,44 +991,6 @@ pub fn open_in_menu(path: &str, data: &MenuData) -> Node {
             })
             .collect(),
     )
-}
-
-/// The Scripts menu: each script, run on `paths` in `cwd`, then the folder they're in.
-pub fn scripts_menu(cwd: &str, paths: &[String], data: &MenuData) -> Node {
-    let mut items: Vec<Option<Node>> = data
-        .scripts
-        .iter()
-        .map(|script| match &script.missing {
-            Some(tool) => Entry::ask(
-                t!("{name}: install {tool} to run it", name = script.name, tool = tool),
-                IconName::Download,
-                MenuEvent::InstallTool { tool: tool.clone() },
-            )
-            .node(),
-            None => Entry::ask(
-                SharedString::from(script.name.clone()),
-                IconName::ScrollText,
-                MenuEvent::RunScript {
-                    script: script.path.clone(),
-                    cwd: cwd.to_string(),
-                    paths: paths.to_vec(),
-                },
-            )
-            .node(),
-        })
-        .collect();
-    if !items.is_empty() {
-        items.push(separator());
-    }
-    items.push(
-        Entry::ask(
-            t!("Open the Scripts folder"),
-            IconName::FolderCog,
-            MenuEvent::OpenScriptsFolder,
-        )
-        .node(),
-    );
-    Node::menu(t!("Scripts"), IconName::ScrollText, items)
 }
 
 /// The labels' dots: one entry a label, in the settings' order, checked when every item is

@@ -18,7 +18,6 @@ pub(super) struct Harness {
 /// An Arabic folder, an Arabic file and an Arabic script, so every name that is shown is also shown right to left.
 const REPORTS: &str = "C:\\a\\تقارير";
 const REPORT: &str = "C:\\a\\تقرير.pdf";
-const SCRIPT: &str = "C:\\Scripts\\تنظيف.ps1";
 
 pub(super) fn harness(cx: &mut TestAppContext) -> Harness {
     cx.update(testing::init);
@@ -148,16 +147,6 @@ impl Harness {
     /// How many times a folder was listed from the disk.
     pub fn listed(&self, path: &str) -> usize {
         self.disk.listed().iter().filter(|p| p.as_str() == path).count()
-    }
-}
-
-fn script(name: &str, path: &str, missing: Option<&str>) -> Script {
-    Script {
-        name: name.into(),
-        path: path.into(),
-        program: "C:\\bin\\pwsh.exe".into(),
-        args: vec!["-File".into(), path.into()],
-        missing: missing.map(str::to_string),
     }
 }
 
@@ -511,101 +500,6 @@ fn cloud_pins_are_set_told_and_read_again_and_each_failure_has_its_own_words(cx:
         h.listed("C:\\a"),
         before + 3,
         "a failure changed nothing, so nothing is read again"
-    );
-}
-
-// ---- Scripts -----------------------------------------------------------------------------------------------------
-
-#[gpui_kit::test]
-fn a_script_runs_in_the_terminal_with_its_arguments_then_the_paths_chosen(cx: &mut TestAppContext) {
-    let _guard = testing::lock();
-    let h = harness(cx);
-    h.disk.set_scripts("C:\\Scripts", vec![script("تنظيف", SCRIPT, None)]);
-    let paths = vec![REPORT.to_string(), "C:\\a\\one.txt".to_string()];
-    // The menu hands over the path as it listed it; a different case is the same file.
-    h.task(cx, |e, cx| {
-        e.run_script("c:\\scripts\\تنظيف.ps1", "C:\\a", paths.clone(), cx)
-    });
-    let requests = h.requests();
-    assert_eq!(
-        requests,
-        [Request::Terminal(TerminalJob {
-            cwd: "C:\\a".into(),
-            title: "تنظيف".into(),
-            program: "C:\\bin\\pwsh.exe".into(),
-            args: vec!["-File".into(), SCRIPT.into(), REPORT.into(), "C:\\a\\one.txt".into()],
-        })]
-    );
-    let Request::Terminal(job) = &requests[0] else {
-        panic!("a terminal job");
-    };
-    assert_eq!(
-        job.line("pwsh"),
-        format!("& 'C:\\bin\\pwsh.exe' '-File' '{SCRIPT}' '{REPORT}' 'C:\\a\\one.txt'\r")
-    );
-    assert!(h.said().is_empty());
-}
-
-#[gpui_kit::test]
-fn a_script_whose_tool_is_missing_asks_for_it_instead_of_running(cx: &mut TestAppContext) {
-    let _guard = testing::lock();
-    let h = harness(cx);
-    h.disk
-        .set_scripts("C:\\Scripts", vec![script("تنظيف", SCRIPT, Some("uv"))]);
-    h.task(cx, |e, cx| e.run_script(SCRIPT, "C:\\a", vec![], cx));
-    assert_eq!(h.requests(), [Request::InstallTool { tool: "uv".into() }]);
-}
-
-#[gpui_kit::test]
-fn a_selection_too_big_for_a_command_line_is_refused_with_the_numbers(cx: &mut TestAppContext) {
-    let _guard = testing::lock();
-    let h = harness(cx);
-    h.disk.set_scripts("C:\\Scripts", vec![script("تنظيف", SCRIPT, None)]);
-    // 12 characters and 3 more each: 15 * 534 = 8010 is over 8000; 15 * 533 = 7995 is not.
-    let many = |n: usize| vec!["C:\\a\\one.txt".to_string(); n];
-    h.task(cx, |e, cx| e.run_script(SCRIPT, "C:\\a", many(533), cx));
-    assert_eq!(h.requests().len(), 1, "533 paths fit");
-    h.task(cx, |e, cx| e.run_script(SCRIPT, "C:\\a", many(534), cx));
-    assert_eq!(h.requests().len(), 1, "534 paths do not");
-    assert_eq!(
-        h.said(),
-        [ActionNotice::ScriptTooLong {
-            name: "تنظيف".into(),
-            paths: 534,
-            length: 8010,
-            longest: 8000
-        }]
-    );
-}
-
-#[gpui_kit::test]
-fn a_script_that_is_gone_says_so(cx: &mut TestAppContext) {
-    let _guard = testing::lock();
-    let h = harness(cx);
-    h.task(cx, |e, cx| e.run_script(SCRIPT, "C:\\a", vec![], cx));
-    assert_eq!(h.said(), [ActionNotice::ScriptGone { path: SCRIPT.into() }]);
-    assert!(h.requests().is_empty());
-}
-
-#[gpui_kit::test]
-fn the_scripts_folder_opens_in_the_tab_and_a_failure_is_told(cx: &mut TestAppContext) {
-    let _guard = testing::lock();
-    let h = harness(cx);
-    assert!(h.go(cx, "C:\\a"));
-    h.disk.set_scripts("C:\\Scripts", vec![]);
-    assert!(h.task(cx, |e, cx| e.open_scripts_folder(cx)));
-    assert_eq!(h.path(cx), "C:\\Scripts");
-
-    h.disk
-        .fail_action("scripts_folder", "Glint's data folder isn't available");
-    assert!(!h.task(cx, |e, cx| e.open_scripts_folder(cx)));
-    assert_eq!(h.path(cx), "C:\\Scripts");
-    assert_eq!(
-        h.said(),
-        [ActionNotice::Failed {
-            what: ActionFailure::ScriptsFolder,
-            message: "Glint's data folder isn't available".into()
-        }]
     );
 }
 

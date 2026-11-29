@@ -173,18 +173,6 @@ pub enum MenuEvent {
     /// "Copy permalink": copies an unbreakable `glint://` NTFS/ReFS file-ID URI for `path`.
     CopyPermalink { path: String },
 
-    // ---- Scripts ----
-    /// A script of the Scripts folder, run on these paths in `cwd`: the script's file.
-    RunScript {
-        script: String,
-        cwd: String,
-        paths: Vec<String>,
-    },
-    /// A script whose tool isn't installed: install it: the tool's id.
-    InstallTool { tool: String },
-    /// "Open the Scripts folder".
-    OpenScriptsFolder,
-
     // ---- Connections ----
     /// "Edit the connection…".
     EditConnection { id: String },

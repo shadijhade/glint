@@ -20,8 +20,7 @@
 //!
 //! The commands that do things to files and the tools do what their menu items do: [`commands::Run::Menu`] hands
 //! the same [`MenuEvent`](crate::components::menus::MenuEvent) to the main window
-//! ([`crate::workspace::run_menu_command`]); "Run <task>" types the task into the terminal pane
-//! ([`crate::workspace::run_task`]); the commands that only change the explorer or a setting (Even out the panes,
+//! ([`crate::workspace::run_menu_command`]); the commands that only change the explorer or a setting (Even out the panes,
 //! Invert selection, Get access, Move the tab) are [`commands::Change`]s. "Convert the selected text files to
 //! UTF-8" is [`commands::Run::ToUtf8`]: it runs [`crate::components::preview::text::convert_to_utf8`], the same
 //! call as the text preview's encoding menu, and offers Undo.
@@ -61,15 +60,11 @@ pub type CalcSource = Arc<dyn Fn(String) -> Pin<Box<dyn Future<Output = Result<S
 pub type ZoxideSource =
     Arc<dyn Fn() -> Pin<Box<dyn Future<Output = Result<Option<Vec<(String, f64)>>, String>> + Send>> + Send + Sync>;
 
-/// What the tools of the folder are, read in the background: the scripts, the editors, the projects' tasks.
+/// What the tools of the folder are, read in the background: the editors.
 #[derive(Clone, Debug, Default)]
 pub struct Tools {
-    /// The Scripts folder's scripts.
-    pub scripts: Vec<glint_core::scripts::Script>,
     /// The editors and terminals found on this PC.
     pub openers: Vec<glint_core::openers::Opener>,
-    /// What the folder's projects can run.
-    pub tasks: Vec<glint_core::projects::TaskGroup>,
 }
 
 /// Reads the [`Tools`] for a folder.
@@ -82,7 +77,7 @@ pub struct Sources {
     pub calc: CalcSource,
     /// zoxide's folders, asked for when history is shared with it (Settings → History).
     pub zoxide: ZoxideSource,
-    /// The scripts, editors and tasks, asked for when the palette opens.
+    /// The editors, asked for when the palette opens.
     pub tools: ToolsSource,
     /// How long to wait after a key before asking the calculator.
     pub debounce: Duration,
@@ -94,20 +89,11 @@ impl Sources {
         Sources {
             calc: Arc::new(|expression| Box::pin(glint_core::calc::calculate(expression))),
             zoxide: Arc::new(|| Box::pin(glint_core::zoxide::zoxide_folders())),
-            tools: Arc::new(|folder| {
+            tools: Arc::new(|_| {
                 Box::pin(async move {
-                    let scripts = glint_core::host::async_runtime::spawn(glint_core::scripts::scripts_list());
                     let openers = glint_core::host::async_runtime::spawn(glint_core::openers::openers());
-                    let tasks = glint_core::host::async_runtime::spawn(glint_core::projects::project_tasks(folder));
                     Tools {
-                        scripts: scripts
-                            .await
-                            .ok()
-                            .and_then(Result::ok)
-                            .map(|found| found.scripts)
-                            .unwrap_or_default(),
                         openers: openers.await.ok().and_then(Result::ok).unwrap_or_default(),
-                        tasks: tasks.await.ok().and_then(Result::ok).unwrap_or_default(),
                     }
                 })
             }),
@@ -206,7 +192,7 @@ impl Palette {
         })
     }
 
-    /// Reads the scripts, editors and tasks (each time the palette opens) and adds their commands to the list.
+    /// Reads the editors (each time the palette opens) and adds their commands to the list.
     fn ask_tools(&self, cx: &mut Context<Self>) -> Task<()> {
         let asking = (self.sources.tools)(self.inputs.path.clone());
         cx.spawn(async move |this, cx| {
@@ -214,9 +200,7 @@ impl Palette {
                 return;
             };
             this.update(cx, |this, cx| {
-                this.inputs.scripts = tools.scripts;
                 this.inputs.openers = tools.openers;
-                this.inputs.tasks = tools.tasks;
                 this.all = commands::all_with(&this.inputs, &this.labels);
                 this.remake_results();
                 cx.notify();
@@ -609,13 +593,6 @@ fn carry_out(run: Run, shape: Shape, window: &mut Window, cx: &mut App) {
         Run::Saved(saved) => {
             explorer(cx).update(cx, |e, cx| e.run_saved_search(saved, cx).detach());
         }
-        // Nothing the palette can call runs a task in the terminal pane yet, so it's given none (`Sources::core`);
-        // this is what it does with one.
-        Run::Task { folder, command } => {
-            window.defer(cx, move |window, cx| {
-                crate::workspace::run_task(folder, command, window, cx)
-            });
-        }
         Run::OpenIn { opener, name, path } => report(
             t!("Couldn't open it in {name}", name = name),
             glint_core::openers::open_in(opener, path),
@@ -796,9 +773,7 @@ pub fn read_inputs(cx: &mut App) -> Inputs {
             .into_iter()
             .map(|w| (w.id, w.name, w.current))
             .collect(),
-        scripts: Vec::new(),
         openers: Vec::new(),
-        tasks: Vec::new(),
         unlisted: tab.is_some_and(|t| t.no_access().is_some() && t.shared_entries().is_none()),
         can_get_access: tab.is_some_and(|t| t.no_access().is_some_and(|n| !n.remote && !n.refused)),
         uneven: settings.dual_split.is_some(),

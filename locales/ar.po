@@ -729,10 +729,6 @@ msgid "Swap the panes"
 msgstr "تبديل الجزأين"
 
 #: crates/glint-ui/src/actions.rs
-msgid "The terminal, under the files (it follows the folder shown)"
-msgstr "الطرفية، أسفل الملفات (تتبع المجلد المعروض)"
-
-#: crates/glint-ui/src/actions.rs
 msgid "Match case, inside files"
 msgstr "مطابقة حالة الأحرف، داخل الملفات"
 
@@ -1520,11 +1516,6 @@ msgid "Folder sizes"
 msgstr "أحجام المجلدات"
 
 #: crates/glint-ui/src/components/command_bar/menus.rs
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Terminal here, under the files"
-msgstr "الطرفية هنا، أسفل الملفات"
-
-#: crates/glint-ui/src/components/command_bar/menus.rs
 #: crates/glint-ui/src/components/menus/folder.rs
 #: crates/glint-ui/src/components/menus/item.rs
 #: crates/glint-ui/src/components/palette/commands.rs
@@ -1591,10 +1582,6 @@ msgid "Scan the selection with Microsoft Defender"
 msgstr "فحص المحدد باستخدام Microsoft Defender"
 
 #: crates/glint-ui/src/components/command_bar/menus.rs
-msgid "Install {tool} to run these"
-msgstr "ثبّت {tool} لتشغيل هذه"
-
-#: crates/glint-ui/src/components/command_bar/menus.rs
 #: crates/glint-ui/src/dialogs/check_sums.rs
 #: crates/glint-ui/src/dialogs/compress_in_place.rs
 msgid "and {n} more"
@@ -1625,11 +1612,6 @@ msgstr "حجم المربعات في الشبكة"
 #: crates/glint-ui/src/components/settings/tools.rs
 msgid "Tools"
 msgstr "الأدوات"
-
-#: crates/glint-ui/src/components/command_bar/mod.rs
-#: crates/glint-ui/src/components/preview/data.rs
-msgid "Run"
-msgstr "تشغيل"
 
 #: crates/glint-ui/src/components/command_bar/mod.rs
 msgid "Ctrl+Shift+B puts the selection in it, from any folder."
@@ -1703,19 +1685,11 @@ msgstr "استخراج الكل: كل المحتوى إلى مجلد بجوار 
 
 #: crates/glint-ui/src/components/command_bar/mod.rs
 #, fuzzy
-#| msgid "Tools: Terminal, File X-Ray, recent changes, duplicate files"
-msgid "Tools: Terminal, File X-Ray, recent changes"
+#| msgid "Tools: Terminal, File X-Ray, recent changes"
+msgid "Tools: File X-Ray, recent changes"
 msgstr ""
 "الأدوات: الطرفية، X-Ray للملف، ما الذي يقفل، التغييرات الأخيرة، الملفات "
 "المكررة"
-
-#: crates/glint-ui/src/components/command_bar/mod.rs
-msgid ""
-"Run: this project's scripts, recipes and commands, in the terminal under the "
-"files"
-msgstr ""
-"تشغيل: البرامج النصية والوصفات والأوامر الخاصة بهذا المشروع، في الطرفية أسفل "
-"الملفات"
 
 #. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
 #: crates/glint-ui/src/components/command_bar/mod.rs
@@ -2754,7 +2728,6 @@ msgid "the Recycle Bin"
 msgstr "سلة المحذوفات"
 
 #: crates/glint-ui/src/components/file_grid/empty.rs
-#: crates/glint-ui/src/components/palette/commands.rs
 msgid "this folder"
 msgstr "هذا المجلد"
 
@@ -4343,19 +4316,6 @@ msgid "Open in"
 msgstr "فتح في"
 
 #: crates/glint-ui/src/components/menus/item.rs
-msgid "{name}: install {tool} to run it"
-msgstr "{name}: ثبّت {tool} لتشغيله"
-
-#: crates/glint-ui/src/components/menus/item.rs
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Open the Scripts folder"
-msgstr "فتح مجلد البرامج النصية"
-
-#: crates/glint-ui/src/components/menus/item.rs
-msgid "Scripts"
-msgstr "البرامج النصية"
-
-#: crates/glint-ui/src/components/menus/item.rs
 #: crates/glint-ui/src/components/palette/commands.rs
 msgid "No label"
 msgstr "بلا تصنيف"
@@ -4935,57 +4895,6 @@ msgstr "نسخ المحدد إلى الجزء الآخر"
 #: crates/glint-ui/src/components/palette/commands.rs
 msgid "Move the selection to the other pane"
 msgstr "نقل المحدد إلى الجزء الآخر"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Run {command}"
-msgstr "تشغيل {command}"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "installs what it needs first"
-msgstr "يثبّت ما يحتاج إليه أولًا"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "on the {items}"
-msgstr "على {items}"
-
-#. a count of one: {n} is 1
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "{n} selected item"
-msgstr "عنصر محدد واحد"
-
-#. a count other than one: {n} is the number
-#. and in this language 100 to 102, 200 to 202…, and any of the next 4 forms left empty
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "{n} selected items"
-msgstr "{n} عنصر محدد"
-
-#. the count is 0: {n} may be left out
-msgctxt "zero"
-msgid "{n} selected items"
-msgstr "لا عناصر محددة"
-
-#. the count is 2: {n} may be left out
-msgctxt "two"
-msgid "{n} selected items"
-msgstr "عنصرين محددين"
-
-#. the count is 3 to 10, or 103 to 110…
-msgctxt "few"
-msgid "{n} selected items"
-msgstr "{n} عناصر محددة"
-
-#. the count is 11 to 99, or 111 to 199…
-msgctxt "many"
-msgid "{n} selected items"
-msgstr "{n} عنصرًا محددًا"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "on {name}"
-msgstr "على {name}"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Script: {name}"
-msgstr "برنامج نصي: {name}"
 
 #: crates/glint-ui/src/components/palette/commands.rs
 msgid "Open this folder in {name}"
@@ -5635,6 +5544,10 @@ msgstr "تم نسخ {what}"
 #: crates/glint-ui/src/components/preview/data.rs
 msgid "value"
 msgstr "القيمة"
+
+#: crates/glint-ui/src/components/preview/data.rs
+msgid "Run"
+msgstr "تشغيل"
 
 #: crates/glint-ui/src/components/preview/data.rs
 msgid "Run the filter (Enter); Esc clears it"
@@ -7763,36 +7676,6 @@ msgstr "ما يتخطاه البحث في النص"
 
 #: crates/glint-ui/src/components/settings/general.rs
 #: crates/glint-ui/src/components/settings/pages.rs
-msgid "Shell"
-msgstr "واجهة الأوامر"
-
-#: crates/glint-ui/src/components/settings/general.rs
-msgid ""
-"New terminals start it. Ctrl+` opens one under the files, in the folder shown"
-msgstr ""
-"تشغّلها الطرفيات الجديدة. يفتح Ctrl+` طرفية أسفل الملفات، في المجلد المعروض"
-
-#: crates/glint-ui/src/components/settings/general.rs
-#: crates/glint-ui/src/components/settings/pages.rs
-msgid "Follow the folder shown"
-msgstr "تتبّع المجلد المعروض"
-
-#: crates/glint-ui/src/components/settings/general.rs
-msgid ""
-"A cd in the terminal opens that folder here, and a folder opened here is "
-"cd'd to while the shell waits at its prompt"
-msgstr ""
-"يفتح الأمر cd في الطرفية ذلك المجلد هنا، وتنتقل الطرفية بالأمر cd إلى المجلد "
-"الذي يُفتح هنا أثناء انتظار واجهة الأوامر عند موجّهها"
-
-#: crates/glint-ui/src/components/settings/general.rs
-#: crates/glint-ui/src/components/settings/pages.rs
-#: crates/glint-ui/src/components/terminal/mod.rs
-msgid "Terminal"
-msgstr "الطرفية"
-
-#: crates/glint-ui/src/components/settings/general.rs
-#: crates/glint-ui/src/components/settings/pages.rs
 msgid "Save search history"
 msgstr "حفظ سجل البحث"
 
@@ -8453,10 +8336,6 @@ msgstr "ما تعرضه المجلدات، وكيف تُفتح، والنسخ"
 #: crates/glint-ui/src/components/settings/pages.rs
 msgid "Where you've been, and what Glint remembers of it"
 msgstr "الأماكن التي زرتها، وما يتذكره Glint منها"
-
-#: crates/glint-ui/src/components/settings/pages.rs
-msgid "The terminal under the files"
-msgstr "الطرفية أسفل الملفات"
 
 #: crates/glint-ui/src/components/settings/pages.rs
 msgid "Every drive's files found as you type, kept up to date as they change"
@@ -9544,78 +9423,6 @@ msgstr "إغلاق علامات التبويب الأخرى"
 #: crates/glint-ui/src/components/tab_strip/mod.rs
 msgid "Close this pane"
 msgstr "إغلاق هذا الجزء"
-
-#: crates/glint-ui/src/components/terminal/mod.rs
-msgid "New terminal with another shell"
-msgstr "طرفية جديدة بواجهة أوامر أخرى"
-
-#: crates/glint-ui/src/components/terminal/mod.rs
-msgid "Close this terminal"
-msgstr "إغلاق هذه الطرفية"
-
-#: crates/glint-ui/src/components/terminal/mod.rs
-msgid "Close (ends its shell)"
-msgstr "إغلاق (ينهي واجهة الأوامر)"
-
-#: crates/glint-ui/src/components/terminal/mod.rs
-msgid "Terminals"
-msgstr "الطرفيات"
-
-#: crates/glint-ui/src/components/terminal/mod.rs
-msgid ""
-"Following: a cd in the terminal opens that folder here, and a folder opened "
-"here is cd'd to (when the shell is at its prompt). Click to stop."
-msgstr ""
-"التتبع قيد التشغيل: يفتح الأمر cd في الطرفية ذلك المجلد هنا، وتنتقل الطرفية "
-"بالأمر cd إلى المجلد الذي يُفتح هنا (عندما تكون واجهة الأوامر عند موجّهها). "
-"انقر للإيقاف."
-
-#: crates/glint-ui/src/components/terminal/mod.rs
-msgid ""
-"Not following: click so the terminal and the folder shown go where the other "
-"goes"
-msgstr ""
-"التتبع متوقف: انقر لتنتقل الطرفية والمجلد المعروض كلٌّ إلى حيث ينتقل الآخر"
-
-#: crates/glint-ui/src/components/terminal/mod.rs
-msgid "Hide the terminal (Ctrl+`): its shells keep running"
-msgstr "إخفاء الطرفية (Ctrl+`): تستمر واجهات الأوامر فيها في العمل"
-
-#: crates/glint-ui/src/components/terminal/mod.rs
-msgid "New terminal here"
-msgstr "طرفية جديدة هنا"
-
-#: crates/glint-ui/src/components/terminal/mod.rs
-msgid "Follow"
-msgstr "تتبّع"
-
-#: crates/glint-ui/src/components/terminal/mod.rs
-msgid ""
-"Right-to-left text can look out of order here: a terminal draws one letter "
-"in each cell."
-msgstr ""
-"قد يبدو النص المكتوب من اليمين إلى اليسار بترتيب خاطئ هنا: فالطرفية ترسم "
-"حرفًا واحدًا في كل خلية."
-
-#: crates/glint-ui/src/components/terminal/mod.rs
-msgid "Dismiss"
-msgstr "تجاهل"
-
-#: crates/glint-ui/src/components/terminal/mod.rs
-msgid "Terminal height"
-msgstr "ارتفاع الطرفية"
-
-#: crates/glint-ui/src/components/terminal/view.rs
-msgid ""
-"The terminal draws one letter per cell, so right-to-left text can look out "
-"of order."
-msgstr ""
-"ترسم الطرفية حرفًا واحدًا في كل خلية، لذا قد يبدو النص المكتوب من اليمين إلى "
-"اليسار بترتيب خاطئ."
-
-#: crates/glint-ui/src/components/terminal/view.rs
-msgid "Paste the path into %1"
-msgstr "لصق المسار في %1"
 
 #: crates/glint-ui/src/components/this_pc/mod.rs
 msgid "Not ready"
@@ -13883,10 +13690,6 @@ msgid "Couldn't calculate folder sizes"
 msgstr "تعذر حساب أحجام المجلدات"
 
 #: crates/glint-ui/src/notices.rs
-msgid "Couldn't open the Scripts folder"
-msgstr "تعذر فتح مجلد البرامج النصية"
-
-#: crates/glint-ui/src/notices.rs
 msgid "Couldn't show it in File Explorer"
 msgstr "تعذر إظهاره في مستكشف الملفات"
 
@@ -13955,26 +13758,6 @@ msgstr ""
 #: crates/glint-ui/src/notices.rs
 msgid "“{name}” is in File Explorer"
 msgstr "«{name}» موجود في مستكشف الملفات"
-
-#: crates/glint-ui/src/notices.rs
-msgid ""
-"The {paths} paths take {length} characters, and a command line holds about "
-"{longest}. Choose fewer, or run it on their folder."
-msgstr ""
-"عدد أحرف المسارات ({paths}): {length}، وسطر الأوامر يتسع لنحو {longest}. "
-"اختر عددًا أقل، أو شغّله على مجلدها."
-
-#: crates/glint-ui/src/notices.rs
-msgid "Too much for “{name}”'s command line"
-msgstr "أكثر مما يتسع له سطر أوامر «{name}»"
-
-#: crates/glint-ui/src/notices.rs
-msgid "It may have been moved or deleted."
-msgstr "ربما نُقل أو حُذف."
-
-#: crates/glint-ui/src/notices.rs
-msgid "Couldn't find the script “{name}”"
-msgstr "تعذر العثور على البرنامج النصي «{name}»"
 
 #: crates/glint-ui/src/platform/preview_host.rs
 msgid "Windows' previewers don't run while Glint runs as administrator."
@@ -14263,18 +14046,6 @@ msgid "Restored {name}"
 msgstr "تمت استعادة {name}"
 
 #: crates/glint-ui/src/workspace.rs
-msgid ""
-"Glint doesn't download it: install it yourself (winget install {package}) "
-"and Glint finds it on your PATH."
-msgstr ""
-"لا ينزّله Glint: ثبّته بنفسك (winget install {package}) وسيعثر عليه Glint في "
-"PATH."
-
-#: crates/glint-ui/src/workspace.rs
-msgid "{name} isn't installed"
-msgstr "{name} غير مثبت"
-
-#: crates/glint-ui/src/workspace.rs
 msgid "Couldn't wake it"
 msgstr "تعذّر إيقاظه"
 
@@ -14360,6 +14131,170 @@ msgstr "لعنصر داخل أرشيف، يعرض جزء المعاينة (Alt+P
 #: crates/glint-ui/src/workspace.rs
 msgid "Properties are for files on disk"
 msgstr "الخصائص متاحة للملفات الموجودة على القرص"
+
+#~ msgid "The terminal, under the files (it follows the folder shown)"
+#~ msgstr "الطرفية، أسفل الملفات (تتبع المجلد المعروض)"
+
+#~ msgid "Terminal here, under the files"
+#~ msgstr "الطرفية هنا، أسفل الملفات"
+
+#~ msgid "Install {tool} to run these"
+#~ msgstr "ثبّت {tool} لتشغيل هذه"
+
+#~ msgid "Tools: Terminal, File X-Ray, recent changes"
+#~ msgstr ""
+#~ "الأدوات: الطرفية، X-Ray للملف، ما الذي يقفل، التغييرات الأخيرة، الملفات "
+#~ "المكررة"
+
+#~ msgid ""
+#~ "Run: this project's scripts, recipes and commands, in the terminal under "
+#~ "the files"
+#~ msgstr ""
+#~ "تشغيل: البرامج النصية والوصفات والأوامر الخاصة بهذا المشروع، في الطرفية "
+#~ "أسفل الملفات"
+
+#~ msgid "{name}: install {tool} to run it"
+#~ msgstr "{name}: ثبّت {tool} لتشغيله"
+
+#~ msgid "Open the Scripts folder"
+#~ msgstr "فتح مجلد البرامج النصية"
+
+#~ msgid "Scripts"
+#~ msgstr "البرامج النصية"
+
+#~ msgid "Run {command}"
+#~ msgstr "تشغيل {command}"
+
+#~ msgid "installs what it needs first"
+#~ msgstr "يثبّت ما يحتاج إليه أولًا"
+
+#~ msgid "on the {items}"
+#~ msgstr "على {items}"
+
+#~ msgid "{n} selected item"
+#~ msgstr "عنصر محدد واحد"
+
+#~ msgid "{n} selected items"
+#~ msgstr "{n} عنصر محدد"
+
+#~ msgid "on {name}"
+#~ msgstr "على {name}"
+
+#~ msgid "Script: {name}"
+#~ msgstr "برنامج نصي: {name}"
+
+#~ msgid "Shell"
+#~ msgstr "واجهة الأوامر"
+
+#~ msgid ""
+#~ "New terminals start it. Ctrl+` opens one under the files, in the folder "
+#~ "shown"
+#~ msgstr ""
+#~ "تشغّلها الطرفيات الجديدة. يفتح Ctrl+` طرفية أسفل الملفات، في المجلد "
+#~ "المعروض"
+
+#~ msgid "Follow the folder shown"
+#~ msgstr "تتبّع المجلد المعروض"
+
+#~ msgid ""
+#~ "A cd in the terminal opens that folder here, and a folder opened here is "
+#~ "cd'd to while the shell waits at its prompt"
+#~ msgstr ""
+#~ "يفتح الأمر cd في الطرفية ذلك المجلد هنا، وتنتقل الطرفية بالأمر cd إلى "
+#~ "المجلد الذي يُفتح هنا أثناء انتظار واجهة الأوامر عند موجّهها"
+
+#~ msgid "Terminal"
+#~ msgstr "الطرفية"
+
+#~ msgid "The terminal under the files"
+#~ msgstr "الطرفية أسفل الملفات"
+
+#~ msgid "New terminal with another shell"
+#~ msgstr "طرفية جديدة بواجهة أوامر أخرى"
+
+#~ msgid "Close this terminal"
+#~ msgstr "إغلاق هذه الطرفية"
+
+#~ msgid "Close (ends its shell)"
+#~ msgstr "إغلاق (ينهي واجهة الأوامر)"
+
+#~ msgid "Terminals"
+#~ msgstr "الطرفيات"
+
+#~ msgid ""
+#~ "Following: a cd in the terminal opens that folder here, and a folder "
+#~ "opened here is cd'd to (when the shell is at its prompt). Click to stop."
+#~ msgstr ""
+#~ "التتبع قيد التشغيل: يفتح الأمر cd في الطرفية ذلك المجلد هنا، وتنتقل "
+#~ "الطرفية بالأمر cd إلى المجلد الذي يُفتح هنا (عندما تكون واجهة الأوامر عند "
+#~ "موجّهها). انقر للإيقاف."
+
+#~ msgid ""
+#~ "Not following: click so the terminal and the folder shown go where the "
+#~ "other goes"
+#~ msgstr ""
+#~ "التتبع متوقف: انقر لتنتقل الطرفية والمجلد المعروض كلٌّ إلى حيث ينتقل الآخر"
+
+#~ msgid "Hide the terminal (Ctrl+`): its shells keep running"
+#~ msgstr "إخفاء الطرفية (Ctrl+`): تستمر واجهات الأوامر فيها في العمل"
+
+#~ msgid "New terminal here"
+#~ msgstr "طرفية جديدة هنا"
+
+#~ msgid "Follow"
+#~ msgstr "تتبّع"
+
+#~ msgid ""
+#~ "Right-to-left text can look out of order here: a terminal draws one "
+#~ "letter in each cell."
+#~ msgstr ""
+#~ "قد يبدو النص المكتوب من اليمين إلى اليسار بترتيب خاطئ هنا: فالطرفية ترسم "
+#~ "حرفًا واحدًا في كل خلية."
+
+#~ msgid "Dismiss"
+#~ msgstr "تجاهل"
+
+#~ msgid "Terminal height"
+#~ msgstr "ارتفاع الطرفية"
+
+#~ msgid ""
+#~ "The terminal draws one letter per cell, so right-to-left text can look "
+#~ "out of order."
+#~ msgstr ""
+#~ "ترسم الطرفية حرفًا واحدًا في كل خلية، لذا قد يبدو النص المكتوب من اليمين "
+#~ "إلى اليسار بترتيب خاطئ."
+
+#~ msgid "Paste the path into %1"
+#~ msgstr "لصق المسار في %1"
+
+#~ msgid "Couldn't open the Scripts folder"
+#~ msgstr "تعذر فتح مجلد البرامج النصية"
+
+#~ msgid ""
+#~ "The {paths} paths take {length} characters, and a command line holds "
+#~ "about {longest}. Choose fewer, or run it on their folder."
+#~ msgstr ""
+#~ "عدد أحرف المسارات ({paths}): {length}، وسطر الأوامر يتسع لنحو {longest}. "
+#~ "اختر عددًا أقل، أو شغّله على مجلدها."
+
+#~ msgid "Too much for “{name}”'s command line"
+#~ msgstr "أكثر مما يتسع له سطر أوامر «{name}»"
+
+#~ msgid "It may have been moved or deleted."
+#~ msgstr "ربما نُقل أو حُذف."
+
+#~ msgid "Couldn't find the script “{name}”"
+#~ msgstr "تعذر العثور على البرنامج النصي «{name}»"
+
+#~ msgid ""
+#~ "Glint doesn't download it: install it yourself (winget install {package}) "
+#~ "and Glint finds it on your PATH."
+#~ msgstr ""
+#~ "لا ينزّله Glint: ثبّته بنفسك (winget install {package}) وسيعثر عليه Glint "
+#~ "في PATH."
+
+#~ msgid "{name} isn't installed"
+#~ msgstr "{name} غير مثبت"
 
 #~ msgid "Convert the selected pictures…"
 #~ msgstr "تحويل الصور المحددة…"

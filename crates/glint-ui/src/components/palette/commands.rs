@@ -10,16 +10,14 @@ use crate::explorer::{Drive, KnownId, TabId};
 use crate::kit::prelude::*;
 use crate::{i18n, t};
 use glint_core::openers::Opener;
-use glint_core::projects::TaskGroup;
-use glint_core::scripts::Script;
 use glint_model::entries::{FileEntry, is_archive_file, is_archived, is_closed};
 use glint_model::file_types::PreviewKind;
-use glint_model::format::{format_count, format_size, plural};
+use glint_model::format::{format_count, format_size};
 use glint_model::grid::{TILE_SIZES, TileSize, zoom_tiles};
 use glint_model::groups::{GROUP_BYS, GroupBy};
 use glint_model::paths::{
     GALLERY, RECENT, RECYCLE_BIN, THIS_PC, base_name, is_folder_path, is_gallery, is_recent, is_recycle_bin,
-    is_remote_path, parent_path,
+    is_remote_path,
 };
 use glint_model::rank::{Visit, frecency, fuzzy_indices, fuzzy_score};
 use glint_model::store::{RemoteConnection, RemoteKind, SavedSearch, Theme};
@@ -108,14 +106,6 @@ pub enum Run {
     Menu(MenuEvent),
     /// A saved search: its folder opens in the active tab with its query searched.
     Saved(SavedSearch),
-    /// A project's task, typed into the terminal pane in the project's folder (through
-    /// [`crate::workspace::run_task`]).
-    Task {
-        /// The project's folder.
-        folder: String,
-        /// The command line.
-        command: String,
-    },
     /// A folder opened in an editor or a terminal found on this PC.
     OpenIn {
         /// The opener's id.
@@ -305,12 +295,8 @@ pub struct Inputs {
     pub saved_searches: Vec<SavedSearch>,
     /// Named workspaces: id, name, and whether the window shows that layout now.
     pub workspaces: Vec<(String, String, bool)>,
-    /// The scripts of the Scripts folder (read in the background when the palette opens).
-    pub scripts: Vec<Script>,
     /// The editors and terminals found on this PC (read in the background).
     pub openers: Vec<Opener>,
-    /// What this folder's projects can run (read in the background).
-    pub tasks: Vec<TaskGroup>,
     /// The folder is closed to this account and nothing of it was listed (`shut && !listing`): nothing to measure.
     pub unlisted: bool,
     /// Windows' Get access can open the closed folder (it isn't on another computer, nor refused).
@@ -909,15 +895,6 @@ pub fn actions_with(inputs: &Inputs, labels: &[String]) -> Vec<Command> {
             Box::new(actions::CopyPath)
         }),
     );
-    push(
-        true,
-        Command::action(
-            "terminal-pane",
-            t!("Terminal here, under the files"),
-            I::SquareTerminal,
-            || Box::new(actions::ToggleTerminal),
-        ),
-    );
     for command in tools(inputs, &place) {
         push(true, command);
     }
@@ -1438,10 +1415,9 @@ fn to_the_other_pane(inputs: &Inputs, place: &Place) -> Vec<Command> {
     out
 }
 
-/// Terminal, the project's tasks, scripts, editors, File Explorer.
+/// Terminal, editors, File Explorer.
 fn tools(inputs: &Inputs, place: &Place) -> Vec<Command> {
     use IconName as I;
-    let entries = inputs.chosen_entries.as_slice();
     let path = inputs.path.as_str();
     let mut out: Vec<Command> = Vec::new();
     if place.writable && !place.shut {
@@ -1453,73 +1429,6 @@ fn tools(inputs: &Inputs, place: &Place) -> Vec<Command> {
             Run::Terminal(path.to_string()),
         ));
     }
-    // What this folder's projects can run, as the Run menu has them.
-    if place.writable && !place.shut && !inputs.finding {
-        for group in inputs.tasks.iter().filter(|g| g.missing.is_none()) {
-            for task in &group.tasks {
-                out.push(Command::new(
-                    format!("run:{}:{}", group.folder, task.command),
-                    t!("Run {command}", command = task.command),
-                    I::Play,
-                    Kind::Action,
-                    Run::Task {
-                        folder: group.folder.clone(),
-                        command: task.command.clone(),
-                    },
-                ));
-            }
-        }
-    }
-    if !inputs.in_archive
-        && !place.remote
-        && !place.shut
-        && !place.closed_items
-        && !place.bin
-        && (place.in_folder || !entries.is_empty())
-    {
-        let on: Vec<String> = if entries.is_empty() {
-            vec![path.to_string()]
-        } else {
-            paths_of(entries)
-        };
-        let cwd = if place.in_folder {
-            path.to_string()
-        } else {
-            on.first().map(|first| parent_path(first)).unwrap_or_default()
-        };
-        for script in &inputs.scripts {
-            let detail = if script.missing.is_some() {
-                t!("installs what it needs first")
-            } else if entries.len() > 1 {
-                t!("on the {items}", items = plural(entries.len(), "selected item"))
-            } else {
-                t!(
-                    "on {name}",
-                    name = entries
-                        .first()
-                        .map_or_else(|| t!("this folder").to_string(), |e| e.name.clone())
-                )
-            };
-            let mut command = menu(
-                &format!("script:{}", script.path),
-                t!("Script: {name}", name = script.name),
-                I::ScrollText,
-                MenuEvent::RunScript {
-                    script: script.path.clone(),
-                    cwd: cwd.clone(),
-                    paths: on.clone(),
-                },
-            );
-            command.detail = Some(detail);
-            out.push(command);
-        }
-    }
-    out.push(menu(
-        "scripts-folder",
-        t!("Open the Scripts folder"),
-        I::FolderCog,
-        MenuEvent::OpenScriptsFolder,
-    ));
     if place.writable && !place.shut {
         for opener in &inputs.openers {
             out.push(Command::new(

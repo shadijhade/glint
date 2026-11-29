@@ -45,7 +45,6 @@ actions!(
         ComparePanes,
         OtherPane,
         SwapPanes,
-        ToggleTerminal,
         // Navigation and search
         CommandPalette,
         // Alt+J: badges of letters on everything in sight, typed to jump there.
@@ -403,12 +402,6 @@ pub static BINDINGS: &[Binding] = &[
     bind!("ctrl-shift-m", "Workspace", ComparePanes, "Compare the panes"),
     bind!("f6", "Workspace", OtherPane, "The other pane"),
     bind!("ctrl-shift-u", "Workspace", SwapPanes, "Swap the panes"),
-    bind!(
-        "ctrl-`",
-        "Workspace",
-        ToggleTerminal,
-        "The terminal, under the files (it follows the folder shown)"
-    ),
     // The search box: how its words are matched inside files
     bind!("alt-c", "AddressFind", TextMatchCase, "Match case, inside files"),
     bind!("alt-w", "AddressFind", TextWholeWord, "Whole words, inside files"),

@@ -58,8 +58,6 @@ pub mod sidebar;
 pub mod status_bar;
 /// The tabs in the title bar.
 pub mod tab_strip;
-/// The terminal pane: shells in tabs under the files.
-pub mod terminal;
 /// This PC: drives and their space.
 pub mod this_pc;
 /// Live Folder Time-Machine Scrubber: shadow copies, Git commits, backups, and USN activity on a timeline.

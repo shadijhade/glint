@@ -412,12 +412,6 @@ pub struct Settings {
     pub dual_split: Option<f64>,
     /// Git repositories (their roots) trusted to run the programs their own settings name.
     pub git_trusted: Vec<String>,
-    /// The terminal pane's shell ("" picks the first found: PowerShell 7, Windows PowerShell, cmd).
-    pub terminal_shell: String,
-    /// The terminal pane's height in pixels (None: the default).
-    pub terminal_height: Option<f64>,
-    /// Whether the terminal and the folder shown follow each other.
-    pub terminal_follow: bool,
     /// The disk-usage map's Growth colors: what grew in the last this many days (1, 7 or 30).
     pub growth_days: u32,
     /// A folder's README.md above its list, and whether it's open (or folded to its title).
@@ -545,9 +539,6 @@ impl Default for Settings {
             preview_width: None,
             dual_split: None,
             git_trusted: Vec::new(),
-            terminal_shell: String::new(),
-            terminal_height: None,
-            terminal_follow: true,
             growth_days: 7,
             show_readme: true,
             readme_open: false,
@@ -864,9 +855,6 @@ lenient_deserialize!(Settings {
     "previewWidth" => preview_width,
     "dualSplit" => dual_split,
     "gitTrusted" => git_trusted,
-    "terminalShell" => terminal_shell,
-    "terminalHeight" => terminal_height,
-    "terminalFollow" => terminal_follow,
     "growthDays" => growth_days,
     "showReadme" => show_readme,
     "readmeOpen" => readme_open,
@@ -1273,8 +1261,7 @@ mod tests {
                 r#""findRespectIgnore":false,"findMaxResults":50000,"findExclusions":["node_modules",".git"],"#,
                 r#""quickShortcut":"Ctrl+Alt+F","keepInTray":false,"startWithWindows":false,"#,
                 r#""compareSubfolders":false,"compareContents":false,"columns":{{}},"previewWidth":null,"#,
-                r#""dualSplit":null,"gitTrusted":[],"terminalShell":"","terminalHeight":null,"#,
-                r#""terminalFollow":true,"growthDays":7,"showReadme":true,"readmeOpen":false,"#,
+                r#""dualSplit":null,"gitTrusted":[],"growthDays":7,"showReadme":true,"readmeOpen":false,"#,
                 r#""zoxide":false,"suggest":true,"learn":true,"autoUpdate":true,"haptics":true,"#,
                 r#""labels":[{{"name":"Red","color":15680580}},{{"name":"Orange","color":16347926}},"#,
                 r#"{{"name":"Yellow","color":15381256}},{{"name":"Green","color":2278750}},"#,

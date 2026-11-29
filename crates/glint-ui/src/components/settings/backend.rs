@@ -11,7 +11,7 @@
 use crate::core_bridge;
 use crate::platform::pickers::{self, Filter, Options};
 use glint_core::host::{self, Manager as _};
-use glint_core::{agents, openers, rclone, term, verbs};
+use glint_core::{agents, openers, rclone, verbs};
 use std::future::Future;
 use std::pin::Pin;
 
@@ -189,9 +189,8 @@ pub trait Backend: Send + Sync + 'static {
     fn rclone_remotes(&self) -> Fut<Vec<rclone::Remote>>;
     fn rclone_unlock(&self, password: String) -> Fut<()>;
     fn rclone_delete(&self, name: String) -> Fut<()>;
-    // Editors, shells, agents, File Explorer.
+    // Editors, agents, File Explorer.
     fn openers(&self) -> Fut<Vec<openers::Opener>>;
-    fn shells(&self) -> Fut<Vec<term::Shell>>;
     /// Whether zoxide is on the PATH (History's switch waits for it).
     fn zoxide_installed(&self) -> Fut<bool>;
     fn mcp_setup(&self) -> Fut<McpSetup>;
@@ -324,10 +323,6 @@ impl Backend for CoreBackend {
 
     fn zoxide_installed(&self) -> Fut<bool> {
         on_core(async { Ok(glint_core::zoxide::zoxide_installed().await) })
-    }
-
-    fn shells(&self) -> Fut<Vec<term::Shell>> {
-        on_core(term::term_shells())
     }
 
     fn mcp_setup(&self) -> Fut<McpSetup> {

@@ -195,10 +195,6 @@ pub trait Source {
     fn folder_sizes(&self, path: &str, lane: &str, index_only: bool) -> Fut<Result<Measured, String>>;
     /// Stops the lane's measuring. Not waited for.
     fn cancel_folder_sizes(&self, lane: &str);
-    /// The scripts in Glint's Scripts folder.
-    fn scripts(&self) -> Fut<Result<Vec<Script>, String>>;
-    /// The Scripts folder, made with a script to start from the first time.
-    fn scripts_folder(&self) -> Fut<Result<String, String>>;
     /// The remotes shown in File Explorer on demand (`ondemand_list`).
     fn on_demand_list(&self) -> Fut<Vec<OnDemand>>;
     /// Shows a remote in File Explorer on demand: its folder there (`ondemand_mount`).
@@ -844,16 +840,6 @@ impl Source for CoreSource {
                 glint_core::sizes::cancel_folder_sizes(state, lane);
             }
         });
-    }
-
-    fn scripts(&self) -> Fut<Result<Vec<Script>, String>> {
-        let running = core_bridge::run(glint_core::scripts::scripts_list());
-        Box::pin(async move { Ok(running.await??.scripts) })
-    }
-
-    fn scripts_folder(&self) -> Fut<Result<String, String>> {
-        let running = core_bridge::run(glint_core::scripts::scripts_folder());
-        Box::pin(async move { running.await? })
     }
 
     fn on_demand_list(&self) -> Fut<Vec<OnDemand>> {

@@ -1,5 +1,5 @@
 //! The sections of Settings that are settings and nothing else (or a picker and a list): Appearance, Files, Find files
-//! by name, Quick search, Search text, Text search skips, Terminal, Check and History. Each control reads
+//! by name, Quick search, Search text, Text search skips, Check and History. Each control reads
 //! `state::settings` and writes through `state::update`.
 
 use super::SettingsView;
@@ -229,7 +229,6 @@ impl SettingsView {
             "ai-agents" => self.agents.clone().into_any_element(),
             "search-text-ripgrep" => self.search_text(&s, t, cx),
             "text-search-skips" => self.text_skips(&s, t, cx),
-            "terminal" => self.terminal(&s, t, cx),
             "clouds" => self.clouds.clone().into_any_element(),
             "tools" => self.tools.clone().into_any_element(),
             "history" => self.history(&s, t, cx),
@@ -804,40 +803,6 @@ impl SettingsView {
             .child(self.exclusions.clone())
             .into_any_element()];
         widgets::section("text-search-skips", t!("Text search skips"), remove_all, rows, t)
-    }
-
-    fn terminal(&self, s: &Settings, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
-        let current = self
-            .shells
-            .iter()
-            .find(|shell| shell.id == s.terminal_shell)
-            .or_else(|| self.shells.first())
-            .map(|shell| shell.id.to_string())
-            .unwrap_or_default();
-        let options: Vec<(String, SharedString)> = self
-            .shells
-            .iter()
-            .map(|shell| (shell.id.to_string(), SharedString::from(shell.name)))
-            .collect();
-        let rows = vec![
-            self.choice(
-                named("terminal-shell", t!("Shell"), Some(t!("New terminals start it. Ctrl+` opens one under the files, in the folder shown"))),
-                current,
-                options,
-                |s, v| s.terminal_shell = v,
-                t,
-                cx,
-            ),
-            self.flag(
-                "terminal-follow",
-                t!("Follow the folder shown"),
-                Some(t!("A cd in the terminal opens that folder here, and a folder opened here is cd'd to while the shell waits at its prompt")),
-                s.terminal_follow,
-                |s, v| s.terminal_follow = v,
-                t,
-            ),
-        ];
-        widgets::section("terminal", t!("Terminal"), None, rows, t)
     }
 
     fn history(&self, s: &Settings, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {

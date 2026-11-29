@@ -133,10 +133,9 @@ pub(crate) fn init_with(cx: &mut App, housekeeping: bool) {
     })
     .detach();
 
-    // At quit, the engine finishes its archive work and closes the shells.
+    // At quit, the engine finishes its archive work.
     cx.on_app_quit(|_| async {
         glint_core::archive::finish();
-        glint_core::term::close_all();
     })
     .detach();
 

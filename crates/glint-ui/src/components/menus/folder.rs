@@ -7,7 +7,7 @@
 
 use super::data::MenuData;
 use super::event::MenuEvent;
-use super::item::{closed_note, open_in_menu, read_only_note, remote_note, scripts_menu};
+use super::item::{closed_note, open_in_menu, read_only_note, remote_note};
 use super::kinds::on_a_drive;
 use super::spec::{Command, Entry, Node, Task, is_this_pc, separator, visible_items, when};
 use crate::explorer::{NoAccess, TabId};
@@ -375,9 +375,6 @@ pub fn folder_menu(folder: &str, current: bool, c: &FolderCtx) -> Vec<Node> {
     ];
     more.push(when(reads && !c.data.openers.is_empty(), || {
         open_in_menu(folder, &c.data)
-    }));
-    more.push(when(reads && folder_path, || {
-        scripts_menu(folder, std::slice::from_ref(&owned), &c.data)
     }));
     more.push(separator());
     more.push(when(current, || {

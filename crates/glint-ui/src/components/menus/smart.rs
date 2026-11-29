@@ -10,7 +10,6 @@ use crate::kit::prelude::*;
 use crate::t;
 use glint_model::aware::{Pick, Shape, Why};
 use glint_model::format::format_size;
-use glint_model::paths::base_name;
 
 /// How many rows Suggested holds at most.
 pub const MOST: usize = 2;
@@ -170,11 +169,6 @@ fn event_key(event: &MenuEvent) -> Option<String> {
         MenuEvent::Cleanup { .. } => "do:cleanup",
         MenuEvent::Share { .. } => "do:share",
         MenuEvent::CopyPermalink { .. } => "do:copy-permalink",
-        MenuEvent::RunScript { script, .. } => {
-            return Some(format!("do:script:{}", base_name(script).to_lowercase()));
-        }
-        MenuEvent::InstallTool { .. } => "do:install-tool",
-        MenuEvent::OpenScriptsFolder => "do:open-scripts-folder",
         MenuEvent::EditConnection { .. } => "do:edit-connection",
         MenuEvent::RemoveConnection { .. } => "do:remove-connection",
         MenuEvent::ShowOnDemand { .. } => "do:show-on-demand",

@@ -15,8 +15,6 @@ use super::types::TabId;
 use std::collections::HashMap;
 use std::sync::Arc;
 
-pub use glint_core::scripts::Script;
-
 // ---- Asking glint-core -------------------------------------------------------------------------------------
 
 /// Which way cloud files are kept.
@@ -134,29 +132,6 @@ pub struct SizedLine<'a> {
 
 // ---- Things the workspace is asked to do --------------------------------------------------------------------
 
-/// A run in the terminal pane: what a shell is typed to run a script. The terminal makes the line for the shell of its
-/// tab with [`TerminalJob::line`].
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct TerminalJob {
-    /// The folder the terminal tab starts in.
-    pub cwd: String,
-    /// The tab's title: the script's name.
-    pub title: String,
-    /// What runs it (a Windows path).
-    pub program: String,
-    /// Its arguments: the script among them, then the paths chosen.
-    pub args: Vec<String>,
-}
-
-impl TerminalJob {
-    /// What the shell called `shell` ("pwsh", "powershell", "cmd", "bash", "nu"…) is typed to run it, Enter
-    /// included (`glint_model::cd::run_line`).
-    pub fn line(&self, shell: &str) -> String {
-        let args: Vec<&str> = self.args.iter().map(String::as_str).collect();
-        glint_model::cd::run_line(shell, &self.program, &args)
-    }
-}
-
 /// Work for the workspace: what a menu action needs a window or a part the explorer doesn't own for. Carried by
 /// [`ExplorerEvent::Request`](super::ExplorerEvent::Request).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -164,11 +139,6 @@ pub enum Request {
     /// Open a window of its own on this folder (`open_window`), as Ctrl+N and "Open in new window" do. The
     /// path is always a folder (a file or This PC's gets the home folder).
     NewWindow { path: String },
-    /// Run a script in a new terminal tab.
-    Terminal(TerminalJob),
-    /// The script needs a tool that isn't installed: the tool's id. Settings' `Tools::install` shows its progress and
-    /// says `{name} is installed` or `Couldn't install {name}`.
-    InstallTool { tool: String },
 }
 
 // ---- Telling the person -------------------------------------------------------------------------------------
@@ -197,8 +167,6 @@ pub enum ActionFailure {
     CloudKept,
     /// `Couldn't calculate folder sizes`.
     FolderSizes,
-    /// `Couldn't open the Scripts folder`.
-    ScriptsFolder,
     /// `Couldn't show it in File Explorer` (on demand).
     ShowOnDemand,
     /// `Couldn't take it out of File Explorer` (on demand).
@@ -234,45 +202,11 @@ pub enum ActionNotice {
     /// Glint runs. It's read-only there.`, with a button `Open` that calls
     /// [`Explorer::open_in_file_explorer`](super::Explorer::open_in_file_explorer) with `folder`.
     OnDemandShown { name: String, folder: String },
-    /// Error: `Too much for “{name}”'s command line`, description `The {format_count(paths)} paths take
-    /// {format_count(length)} characters, and a command line holds about {format_count(longest)}. Choose
-    /// fewer, or run it on their folder.` (`longest` is 8000.)
-    ScriptTooLong {
-        name: String,
-        paths: usize,
-        length: usize,
-        longest: usize,
-    },
-    /// Error: `Couldn't find the script “{name of the path}”`, description `It may have been moved
-    /// or deleted.`
-    ScriptGone { path: String },
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn a_script_is_typed_to_each_shell_with_its_arguments_quoted() {
-        let job = TerminalJob {
-            cwd: "C:\\x".into(),
-            title: "tidy".into(),
-            program: "C:\\bin\\pwsh.exe".into(),
-            args: vec![
-                "-File".into(),
-                "C:\\Scripts\\tidy.ps1".into(),
-                "C:\\It's here\\تقرير.pdf".into(),
-            ],
-        };
-        assert_eq!(
-            job.line("pwsh"),
-            "& 'C:\\bin\\pwsh.exe' '-File' 'C:\\Scripts\\tidy.ps1' 'C:\\It''s here\\تقرير.pdf'\r"
-        );
-        assert_eq!(
-            job.line("cmd"),
-            "\"C:\\bin\\pwsh.exe\" \"-File\" \"C:\\Scripts\\tidy.ps1\" \"C:\\It's here\\تقرير.pdf\"\r"
-        );
-    }
 
     #[test]
     fn a_size_run_tells_its_total_only_once_it_is_over() {

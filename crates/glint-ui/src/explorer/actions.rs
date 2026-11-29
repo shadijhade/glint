@@ -16,9 +16,6 @@ use glint_model::paths::{base_name, is_folder_path, parent_path};
 use gpui_kit::{AsyncApp, Context, Task, WeakEntity};
 use std::collections::HashMap;
 
-/// About what cmd's prompt takes on one line; what's chosen goes on it.
-pub const LONGEST_COMMAND_LINE: usize = 8000;
-
 /// Windows' own program that turns optional features on, which Run in Windows Sandbox points to.
 const OPTIONAL_FEATURES: &str = "C:\\Windows\\System32\\OptionalFeatures.exe";
 
@@ -268,86 +265,6 @@ impl Explorer {
             } else {
                 // A failure is told, and the folder is not read again (it did not change).
                 this.update(cx, |this, cx| this.say(notice, cx)).ok();
-            }
-        })
-    }
-
-    // ---- Scripts ---------------------------------------------------------------------------------------------
-
-    /// A script of the Scripts folder, run on `paths` in `cwd`: `script` is the script's file. A script whose tool
-    /// isn't installed asks for it ([`Request::InstallTool`]); one that would not fit on a command line says so
-    /// ([`ActionNotice::ScriptTooLong`]); otherwise the terminal runs it ([`Request::Terminal`]), in a new tab titled
-    /// with the script's name.
-    #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
-    pub fn run_script(&mut self, script: &str, cwd: &str, paths: Vec<String>, cx: &mut Context<Self>) -> Task<()> {
-        let listing = self.source.scripts();
-        let (script, cwd) = (script.to_string(), cwd.to_string());
-        cx.spawn(async move |this, cx| {
-            let found = listing.await.ok().and_then(|list| {
-                list.into_iter()
-                    .find(|s| glint_model::paths::same_path(&s.path, &script))
-            });
-            this.update(cx, |this, cx| this.script_found(found, script, cwd, paths, cx))
-                .ok();
-        })
-    }
-
-    fn script_found(
-        &mut self,
-        found: Option<Script>,
-        asked: String,
-        cwd: String,
-        paths: Vec<String>,
-        cx: &mut Context<Self>,
-    ) {
-        let Some(script) = found else {
-            self.say(ActionNotice::ScriptGone { path: asked }, cx);
-            return;
-        };
-        if let Some(tool) = script.missing {
-            cx.emit(ExplorerEvent::Request(Request::InstallTool { tool }));
-            return;
-        }
-        // Counted in UTF-16 units, and 3 for the quotes and a space each.
-        let length: usize = paths.iter().map(|p| p.encode_utf16().count() + 3).sum();
-        if length > LONGEST_COMMAND_LINE {
-            self.say(
-                ActionNotice::ScriptTooLong {
-                    name: script.name,
-                    paths: paths.len(),
-                    length,
-                    longest: LONGEST_COMMAND_LINE,
-                },
-                cx,
-            );
-            return;
-        }
-        let mut args = script.args;
-        args.extend(paths);
-        // The workspace's terminal pane opens a tab for the job and types `TerminalJob::line(shell)` once its
-        // shell is up.
-        cx.emit(ExplorerEvent::Request(Request::Terminal(TerminalJob {
-            cwd,
-            title: script.name,
-            program: script.program,
-            args,
-        })));
-    }
-
-    /// "Open the Scripts folder": shown in the active tab, made with a script to start from the first time. Resolves
-    /// whether it opened; failing says `Couldn't open the Scripts folder`.
-    #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
-    pub fn open_scripts_folder(&mut self, cx: &mut Context<Self>) -> Task<bool> {
-        let making = self.source.scripts_folder();
-        cx.spawn(async move |this, cx| match making.await {
-            Ok(folder) => match this.update(cx, |this, cx| this.navigate_task(folder, NavOptions::default(), cx)) {
-                Ok(navigation) => navigation.await,
-                Err(_) => false,
-            },
-            Err(message) => {
-                this.update(cx, |this, cx| this.failed(ActionFailure::ScriptsFolder, message, cx))
-                    .ok();
-                false
             }
         })
     }

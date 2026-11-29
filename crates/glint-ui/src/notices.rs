@@ -699,7 +699,7 @@ struct SandboxToast;
 struct RecentToast;
 
 /// What the menus' other actions say: opening, Windows Sandbox, the desktop background, Recent, what's kept
-/// on this device, File Explorer's on-demand folders, scripts.
+/// on this device, File Explorer's on-demand folders.
 pub fn action(notice: &ActionNotice, window: &mut Window, cx: &mut App) {
     let note = match notice {
         ActionNotice::Failed { what, message } => {
@@ -714,7 +714,6 @@ pub fn action(notice: &ActionNotice, window: &mut Window, cx: &mut App) {
                 ActionFailure::FreeUpSpace => t!("Couldn't free up space"),
                 ActionFailure::CloudKept => t!("Couldn't change what's kept on this device"),
                 ActionFailure::FolderSizes => t!("Couldn't calculate folder sizes"),
-                ActionFailure::ScriptsFolder => t!("Couldn't open the Scripts folder"),
                 ActionFailure::ShowOnDemand => t!("Couldn't show it in File Explorer"),
                 ActionFailure::HideOnDemand => t!("Couldn't take it out of File Explorer"),
             };
@@ -746,8 +745,9 @@ pub fn action(notice: &ActionNotice, window: &mut Window, cx: &mut App) {
         ActionNotice::WallpaperSet { path } => {
             Notification::success(t!("“{name}” is now your desktop background", name = name_of(path)))
         }
-        ActionNotice::RotateFailed { count, detail } => Notification::error(detail.clone())
-            .title(t!("Couldn't rotate {what}", what = plural(*count, "picture"))),
+        ActionNotice::RotateFailed { count, detail } => {
+            Notification::error(detail.clone()).title(t!("Couldn't rotate {what}", what = plural(*count, "picture")))
+        }
         ActionNotice::TookOutOfRecent { paths } => {
             let message = match paths.as_slice() {
                 [one] => t!("Took “{name}” out of Recent", name = name_of(one)),
@@ -774,26 +774,14 @@ pub fn action(notice: &ActionNotice, window: &mut Window, cx: &mut App) {
             .title(t!("“{name}” is in File Explorer", name = name.clone()))
             .action(move |_, _, _| {
                 let folder = folder.clone();
-                Button::new("open-on-demand").label(t!("Open")).on_click(move |_, _, cx| {
-                    let folder = folder.clone();
-                    explorer::explorer(cx).update(cx, |e, cx| e.open_in_file_explorer(&folder, cx).detach());
-                })
+                Button::new("open-on-demand")
+                    .label(t!("Open"))
+                    .on_click(move |_, _, cx| {
+                        let folder = folder.clone();
+                        explorer::explorer(cx).update(cx, |e, cx| e.open_in_file_explorer(&folder, cx).detach());
+                    })
             })
         }
-        ActionNotice::ScriptTooLong {
-            name,
-            paths,
-            length,
-            longest,
-        } => Notification::error(t!(
-            "The {paths} paths take {length} characters, and a command line holds about {longest}. Choose fewer, or run it on their folder.",
-            paths = format_count(*paths),
-            length = format_count(*length),
-            longest = format_count(*longest)
-        ))
-        .title(t!("Too much for “{name}”'s command line", name = name.clone())),
-        ActionNotice::ScriptGone { path } => Notification::error(t!("It may have been moved or deleted."))
-            .title(t!("Couldn't find the script “{name}”", name = name_of(path))),
     };
     window.push_notification(note, cx);
 }

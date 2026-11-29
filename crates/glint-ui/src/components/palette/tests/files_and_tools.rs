@@ -6,8 +6,6 @@ use crate::actions as keys;
 use crate::components::menus::{CompressFormat, MenuEvent};
 use crate::explorer::fake::{file, folder};
 use glint_core::openers::Opener;
-use glint_core::projects::{Task, TaskGroup};
-use glint_core::scripts::Script;
 use glint_model::store::SavedSearch;
 
 const HERE: &str = "C:\\work";
@@ -173,22 +171,6 @@ fn the_other_pane_gets_copies_and_moves_of_the_selection() {
 
 fn tools_inputs() -> Inputs {
     let mut inputs = with_selected(&["notes.txt"]);
-    inputs.scripts = vec![
-        Script {
-            name: "Tidy".into(),
-            path: "C:\\scripts\\tidy.ps1".into(),
-            program: "pwsh".into(),
-            args: Vec::new(),
-            missing: None,
-        },
-        Script {
-            name: "Fetch".into(),
-            path: "C:\\scripts\\fetch.py".into(),
-            program: "python".into(),
-            args: Vec::new(),
-            missing: Some("python".into()),
-        },
-    ];
     inputs.openers = vec![
         Opener {
             id: "vscode",
@@ -203,28 +185,6 @@ fn tools_inputs() -> Inputs {
             path: "wt.exe".into(),
         },
     ];
-    inputs.tasks = vec![
-        TaskGroup {
-            folder: HERE.into(),
-            source: "npm".into(),
-            tasks: vec![Task {
-                name: "build".into(),
-                command: "npm run build".into(),
-                detail: String::new(),
-            }],
-            missing: None,
-        },
-        TaskGroup {
-            folder: HERE.into(),
-            source: "bun".into(),
-            tasks: vec![Task {
-                name: "dev".into(),
-                command: "bun run dev".into(),
-                detail: String::new(),
-            }],
-            missing: Some("bun".into()),
-        },
-    ];
     inputs
 }
 
@@ -233,13 +193,6 @@ fn the_tools_of_a_folder_you_can_change_are_offered() {
     let commands = actions(&tools_inputs());
     assert!(matches!(&find(&commands, "terminal").unwrap().run, Run::Terminal(p) if p == HERE));
     assert!(matches!(&find(&commands, "explorer").unwrap().run, Run::FileExplorer(p) if p == HERE));
-    let task = find(&commands, &format!("run:{HERE}:npm run build")).expect("a task of the folder");
-    assert_eq!(task.label.as_ref(), "Run npm run build");
-    assert!(matches!(&task.run, Run::Task { folder, command } if folder == HERE && command == "npm run build"));
-    assert!(
-        find(&commands, &format!("run:{HERE}:bun run dev")).is_none(),
-        "a task whose tool is missing is left out"
-    );
     let editor = find(&commands, "open-in-vscode").unwrap();
     assert_eq!(editor.label.as_ref(), "Open this folder in VS Code");
     assert!(matches!(
@@ -247,52 +200,6 @@ fn the_tools_of_a_folder_you_can_change_are_offered() {
         Run::OpenIn { opener, name, path } if opener == "vscode" && name == "VS Code" && path == HERE
     ));
     assert!(find(&commands, "open-in-wt").is_some());
-    assert_eq!(
-        menu_event(find(&commands, "scripts-folder").unwrap()),
-        MenuEvent::OpenScriptsFolder
-    );
-}
-
-#[test]
-fn scripts_run_on_the_selection_in_the_folder_and_say_what_they_run_on() {
-    let commands = actions(&tools_inputs());
-    let tidy = find(&commands, "script:C:\\scripts\\tidy.ps1").unwrap();
-    assert_eq!(tidy.label.as_ref(), "Script: Tidy");
-    assert_eq!(tidy.detail.as_deref(), Some("on notes.txt"));
-    assert_eq!(
-        menu_event(tidy),
-        MenuEvent::RunScript {
-            script: "C:\\scripts\\tidy.ps1".into(),
-            cwd: HERE.into(),
-            paths: vec![path("notes.txt")]
-        }
-    );
-    let fetch = find(&commands, "script:C:\\scripts\\fetch.py").unwrap();
-    assert_eq!(fetch.detail.as_deref(), Some("installs what it needs first"));
-    // Nothing selected: the folder; several: their number.
-    let mut inputs = tools_inputs();
-    inputs.chosen_entries.clear();
-    inputs.selected.clear();
-    inputs.chosen = false;
-    let commands = actions(&inputs);
-    assert_eq!(
-        find(&commands, "script:C:\\scripts\\tidy.ps1")
-            .unwrap()
-            .detail
-            .as_deref(),
-        Some("on this folder")
-    );
-    let mut inputs = tools_inputs();
-    inputs.chosen_entries.push(file(HERE, "more.txt", 1, 0));
-    inputs.selected.push(path("more.txt"));
-    let commands = actions(&inputs);
-    assert_eq!(
-        find(&commands, "script:C:\\scripts\\tidy.ps1")
-            .unwrap()
-            .detail
-            .as_deref(),
-        Some("on the 2 selected items")
-    );
 }
 
 #[test]
@@ -303,11 +210,10 @@ fn a_closed_folder_a_search_and_an_archive_take_the_tools_away() {
     for id in ["terminal", "open-in-vscode", "timeline", "cleanup"] {
         assert!(find(&commands, id).is_none(), "{id} in a closed folder");
     }
-    assert!(find(&commands, "scripts-folder").is_some() && find(&commands, "history").is_some());
+    assert!(find(&commands, "history").is_some());
     let mut finding = tools_inputs();
     finding.finding = true;
     let commands = actions(&finding);
-    assert!(find(&commands, &format!("run:{HERE}:npm run build")).is_none());
     assert!(find(&commands, "paste-queued").is_none());
     let mut archive = tools_inputs();
     archive.in_archive = true;

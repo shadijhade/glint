@@ -35,7 +35,7 @@ A native Windows app written in Rust. Free, open source, and no account.
 -   **A preview for nearly every file.** `Space` shows it full size: code, Markdown, PDFs, Word documents without Office, spreadsheets, videos, and every file's bytes.
 -   **More to do with files.** Rename hundreds of files at once (by pattern or by example), and take it all back with `Ctrl+Z`.
 -   **Folders with a past.** **Time Machine** (`Ctrl+Shift+H`) lays a folder's history out from Windows' shadow copies and its Git commits, and restores from it. A `glint://` link finds a file wherever it moves on its drive.
--   **Tabs, two panes, a terminal and Git.** Each pane has its own tabs, two folders compare and sync down through every subfolder, a terminal under the files follows the folder you're in, and every file shows its Git status.
+-   **Tabs, two panes and Git.** Each pane has its own tabs, two folders compare and sync down through every subfolder, and every file shows its Git status.
 -   **Still Windows.** Copy, move and delete run on Windows' own file engine, with its progress, *Replace or Skip*, Recycle Bin and UAC. The clipboard, drag and drop and Windows' own context menu work with File Explorer and every other app.
 -   **AI agents use it too.** Through its [MCP server](#ai-agents), Claude, Copilot, Cursor and other agents find files on every drive in milliseconds, measure folders and search inside files.
 
@@ -307,8 +307,6 @@ A tour of what Glint does. **Every feature, in detail: [docs/features.md](docs/f
 ### For developers
 
 -   **Git at a glance.** Every file's and folder's status, the branch in the address bar and what changed in a file, read by gitoxide (Git needn't be installed).
--   **A terminal under the files** (`` Ctrl+` ``) that follows the folder you're in: PowerShell, Command Prompt, Nushell, Git Bash or WSL.
--   **Run a project's scripts** (npm, pnpm, Yarn, Bun, just, Cargo, uv), and your own scripts on what's selected.
 -   **Open in** VS Code, Cursor, Zed or your terminal.
 
 [More for developers →](docs/features.md#for-developers)
@@ -386,7 +384,6 @@ Agents that show apps (MCP Apps) draw `folder_sizes` and `largest_files` as a ma
 | `Ctrl+Alt+F` | Quick search over every drive, from any app |
 | `Ctrl+T` · `Ctrl+W` · `Ctrl+Shift+T` | New tab · close it · bring the last one back |
 | `Ctrl+Shift+D` · `F6` | Two panes · switch between them |
-| `` Ctrl+` `` | The terminal under the files |
 | `F2` | Rename (several selected: batch rename) |
 | `Alt+1`…`Alt+9` · `Alt+T` · `Alt+N` | A label (`Alt+0`: none) · the tags · the comment |
 | `Ctrl+Z` | Undo the last copy, move, rename, delete or new item |
@@ -415,7 +412,6 @@ Agents that show apps (MCP Apps) draw `folder_sizes` and `largest_files` as a ma
 | `Ctrl+Shift+U` | Swap the panes |
 | `Ctrl+M` | Compare two selected files (or one selected in each pane) |
 | `F6` | Switch to the other pane |
-| `` Ctrl+` `` | Show or hide the terminal under the files (the first one opens in the folder shown) |
 | `Alt+Left` / `Backspace` / mouse button 4 · `Alt+Right` / mouse button 5 · `Alt+Up` | Back · Forward · Up |
 | `Ctrl+L` / `Alt+D` / `F4` | Type a path in the address bar |
 | `Ctrl+F` / `Ctrl+E` / `F3` | Search: typing filters (and searches subfolders, where instant search covers them), `Enter` searches subfolders, `Esc` clears |
@@ -577,7 +573,6 @@ npm run test:signing
 -   [x] Quick search from anywhere (`Ctrl+Alt+F`), the tray, and starting with Windows
 -   [x] Word, Excel, PowerPoint and font previews through Windows' previewers
 -   [x] Comparing folders down through subfolders and by contents, with Sync
--   [x] A terminal under the files that follows the folder shown
 -   [x] The Recycle Bin as a place: restore with Undo, delete for good, empty
 -   [x] Git status, the branch and what changed, in every folder of a repository
 -   [x] Previews of Markdown, JSON and YAML trees with jq, workbooks, and every file's bytes

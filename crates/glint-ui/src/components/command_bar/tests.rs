@@ -1,13 +1,12 @@
 //! Headless tests of the command bar: the buttons' states for a folder, a selection, an archive and the Recycle
 //! Bin; what a click does; folding at narrow widths; the menus; and the Arabic interface. A fake disk stands
-//! behind the explorer and a fake source behind the project tasks.
+//! behind the explorer.
 
 use super::*;
 use crate::components::menus::{Entry, Task};
 use crate::explorer::fake::{FakeDisk, file, folder};
 use crate::explorer::{NavOptions, TabId};
 use crate::testing;
-use glint_core::projects::{Task as ProjectTask, TaskGroup};
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
 use gpui_kit::{TestAppContext, VisualTestContext};
 
@@ -48,7 +47,6 @@ impl Render for Host {
             TogglePreview,
             DualPane,
             ComparePanes,
-            ToggleTerminal,
             CompareFiles,
         )
         .child(self.bar.clone())
@@ -746,7 +744,6 @@ fn the_tools_menu_grows_as_the_bar_folds_and_is_greyed_for_what_cant_be_done() {
     assert_eq!(
         plain,
         [
-            "Terminal here, under the files",
             "Open in Terminal",
             "# Inspect",
             "Recent changes in this folder",
@@ -943,56 +940,6 @@ fn the_edits_menu_has_what_the_folded_buttons_had_with_their_conditions() {
 }
 
 #[test]
-fn a_project_menu_lists_tasks_under_the_projects_and_offers_the_tool_a_project_needs() {
-    let _guard = testing::lock();
-    testing::set_rtl(false);
-    let groups = vec![
-        TaskGroup {
-            folder: "C:\\Work\\app".into(),
-            source: "npm".into(),
-            tasks: vec![
-                ProjectTask {
-                    name: "build".into(),
-                    command: "npm run build".into(),
-                    detail: "vite build".into(),
-                },
-                ProjectTask {
-                    name: "test".into(),
-                    command: "npm run test".into(),
-                    detail: String::new(),
-                },
-            ],
-            missing: None,
-        },
-        TaskGroup {
-            folder: "C:\\Work".into(),
-            source: "just".into(),
-            tasks: vec![],
-            missing: Some("just".into()),
-        },
-    ];
-    let nodes = menus::tasks_menu(&groups);
-    assert_eq!(
-        labels(&nodes),
-        [
-            "# app · npm",
-            "build: vite build",
-            "test",
-            "# Work · just",
-            "Install just to run these"
-        ]
-    );
-    assert_eq!(
-        Pick::of(&entry(&nodes, "test").run),
-        Some(Pick::Task { group: 0, task: 1 })
-    );
-    assert_eq!(
-        entry(&nodes, "Install just to run these").run,
-        Run::Ask(MenuEvent::InstallTool { tool: "just".into() })
-    );
-}
-
-#[test]
 fn a_pick_survives_being_carried_in_a_run() {
     let picks = [
         Pick::Hidden,
@@ -1009,10 +956,8 @@ fn a_pick_survives_being_carried_in_a_run() {
         Pick::Palette,
         Pick::DiskUsage,
         Pick::FolderSizes,
-        Pick::TerminalPane,
         Pick::CopyToOther,
         Pick::MoveToOther,
-        Pick::Task { group: 3, task: 12 },
     ];
     for pick in picks {
         assert_eq!(Pick::of(&pick.run()), Some(pick.clone()), "{pick:?}");
@@ -1077,61 +1022,6 @@ fn a_tools_row_hands_its_dialog_to_the_window_as_a_menu_event(cx: &mut TestAppCo
     );
     rig.clear();
     assert!(!rig.bar.read_with(&rig.cx, |bar, _| bar.menu_open()));
-    testing::set_rtl(false);
-}
-
-// ---- Project tasks ---------------------------------------------------------------------------------------------
-
-fn tasks_source() -> Sources {
-    let mut sources = Sources::empty();
-    sources.tasks = Rc::new(|folder| {
-        Box::pin(async move {
-            Ok(if folder == "C:\\Work" {
-                vec![TaskGroup {
-                    folder,
-                    source: "npm".into(),
-                    tasks: vec![ProjectTask {
-                        name: "build".into(),
-                        command: "npm run build".into(),
-                        detail: String::new(),
-                    }],
-                    missing: None,
-                }]
-            } else {
-                Vec::new()
-            })
-        })
-    });
-    sources
-}
-
-#[gpui_kit::test]
-fn a_run_button_appears_for_a_project_and_a_task_goes_to_the_window(cx: &mut TestAppContext) {
-    let _guard = testing::lock();
-    let mut rig = open_with(cx, false, 1000., tasks_source());
-    rig.go("C:\\Other");
-    assert!(!rig.present("Run"));
-    rig.go("C:\\Work");
-    for _ in 0..16 {
-        rig.cx.run_until_parked();
-        std::thread::sleep(Duration::from_millis(5));
-    }
-    rig.settle();
-    assert!(rig.present("Run"), "the project's tasks were read");
-    rig.click("run");
-    assert!(rig.bar.read_with(&rig.cx, |bar, _| bar.menu_open()));
-    // The first row past the heading is the task.
-    rig.press("enter");
-    assert_eq!(
-        rig.events(),
-        [CommandBarEvent::RunTask {
-            folder: "C:\\Work".into(),
-            command: "npm run build".into()
-        }]
-    );
-    // Back in a folder with nothing to run, it goes again.
-    rig.go("C:\\Other");
-    assert!(!rig.present("Run"));
     testing::set_rtl(false);
 }
 
@@ -1384,7 +1274,6 @@ fn the_tooltips_name_the_keys_the_bindings_table_gives_each_action() {
         &actions::GridSmaller,
         &actions::GridReset,
         &actions::CompareFiles,
-        &actions::ToggleTerminal,
     ] {
         assert!(keys_of(action).is_some(), "{} has no key", action.name());
     }

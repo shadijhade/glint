@@ -31,8 +31,7 @@ serde_json = { workspace = true }
 image = { version = "0.25", default-features = false }
 zip = { version = "9.0.4", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 roxmltree = "0.20"
-# The terminal; Markdown.
-alacritty_terminal = { version = "=0.26.0" }
+# Markdown.
 markdown = { version = "1.0.0" }
 # Already in the build (the index service's self-update, glint-core's downloads): the updater checks the installer's
 # minisign signature with the key the releases are signed with, and downloads over rustls.

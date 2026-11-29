@@ -138,9 +138,8 @@ impl Facts {
         }
     }
 
-    /// The tools of a folder you may read and change are offered (the Tools menu, Run): not in a read-only
-    /// place, not while searching.
-    pub fn can_run_tasks(&self) -> bool {
+    /// A folder you may read and change: not a read-only place, not a search's results.
+    fn writable_folder(&self) -> bool {
         self.in_folder && !self.read_only && !self.find
     }
 
@@ -152,12 +151,12 @@ impl Facts {
 
     /// Disk usage's map and Folder sizes are for a folder on disk you may read.
     pub fn can_map(&self) -> bool {
-        self.can_run_tasks() || (self.mapped && self.in_folder)
+        self.writable_folder() || (self.mapped && self.in_folder)
     }
 
     /// Folder sizes: a folder with folders in it (or sizes being measured, so they can be stopped).
     pub fn can_size(&self, sizing: bool) -> bool {
-        self.can_run_tasks() && (self.has_folders || sizing)
+        self.writable_folder() && (self.has_folders || sizing)
     }
 
     /// The views can be chosen here.

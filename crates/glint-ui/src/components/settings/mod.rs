@@ -62,7 +62,7 @@ pub use pages::Page;
 
 use crate::kit::prelude::*;
 use crate::{core_bridge, dialogs, persistence, state, t, theme};
-use glint_core::{openers::Opener, term::Shell};
+use glint_core::openers::Opener;
 use glint_model::store::Settings;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -140,7 +140,6 @@ pub struct SettingsView {
     pub(crate) tools: Entity<tools::Tools>,
     pub(crate) integration: Entity<integration::FileExplorerRows>,
     pub(crate) about: Entity<about::About>,
-    pub(crate) shells: Vec<Shell>,
     pub(crate) editors: Vec<Opener>,
     /// Whether zoxide is on the PATH, for History's switch; false until core has looked.
     pub(crate) zoxide_found: bool,
@@ -287,12 +286,11 @@ impl SettingsView {
             tools,
             integration,
             about,
-            shells: Vec::new(),
             editors: Vec::new(),
             zoxide_found: false,
             _subscriptions: subscriptions,
         };
-        this.load_shells_and_editors(window, cx);
+        this.load_editors(window, cx);
         this.look_for_zoxide(cx);
         this
     }
@@ -324,14 +322,12 @@ impl SettingsView {
         }
     }
 
-    /// Looks for the shells the terminal can start and the editors to open files with.
-    fn load_shells_and_editors(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let shells = self.backend.shells();
+    /// Looks for the editors to open files with.
+    fn load_editors(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let editors = self.backend.openers();
         cx.spawn_in(window, async move |this, cx| {
-            let (shells, editors) = (shells.await, editors.await);
+            let editors = editors.await;
             this.update(cx, |this, cx| {
-                this.shells = shells.unwrap_or_default();
                 this.editors = editors
                     .unwrap_or_default()
                     .into_iter()

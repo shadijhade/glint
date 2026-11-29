@@ -734,10 +734,6 @@ msgid "Swap the panes"
 msgstr "Bereiche tauschen"
 
 #: crates/glint-ui/src/actions.rs
-msgid "The terminal, under the files (it follows the folder shown)"
-msgstr "Das Terminal unter den Dateien (es folgt dem angezeigten Ordner)"
-
-#: crates/glint-ui/src/actions.rs
 msgid "Match case, inside files"
 msgstr "Groß-/Kleinschreibung beachten, in Dateien"
 
@@ -1510,11 +1506,6 @@ msgid "Folder sizes"
 msgstr "Ordnergrößen"
 
 #: crates/glint-ui/src/components/command_bar/menus.rs
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Terminal here, under the files"
-msgstr "Terminal hier, unter den Dateien"
-
-#: crates/glint-ui/src/components/command_bar/menus.rs
 #: crates/glint-ui/src/components/menus/folder.rs
 #: crates/glint-ui/src/components/menus/item.rs
 #: crates/glint-ui/src/components/palette/commands.rs
@@ -1581,10 +1572,6 @@ msgid "Scan the selection with Microsoft Defender"
 msgstr "Auswahl mit Microsoft Defender überprüfen"
 
 #: crates/glint-ui/src/components/command_bar/menus.rs
-msgid "Install {tool} to run these"
-msgstr "{tool} installieren, um diese auszuführen"
-
-#: crates/glint-ui/src/components/command_bar/menus.rs
 #: crates/glint-ui/src/dialogs/check_sums.rs
 #: crates/glint-ui/src/dialogs/compress_in_place.rs
 msgid "and {n} more"
@@ -1615,11 +1602,6 @@ msgstr "Kachelgröße im Raster"
 #: crates/glint-ui/src/components/settings/tools.rs
 msgid "Tools"
 msgstr "Tools"
-
-#: crates/glint-ui/src/components/command_bar/mod.rs
-#: crates/glint-ui/src/components/preview/data.rs
-msgid "Run"
-msgstr "Ausführen"
 
 #: crates/glint-ui/src/components/command_bar/mod.rs
 msgid "Ctrl+Shift+B puts the selection in it, from any folder."
@@ -1696,19 +1678,11 @@ msgstr "Alle entpacken: alles in einen Ordner neben dem Archiv"
 
 #: crates/glint-ui/src/components/command_bar/mod.rs
 #, fuzzy
-#| msgid "Tools: Terminal, File X-Ray, recent changes, duplicate files"
-msgid "Tools: Terminal, File X-Ray, recent changes"
+#| msgid "Tools: Terminal, File X-Ray, recent changes"
+msgid "Tools: File X-Ray, recent changes"
 msgstr ""
 "Tools: Terminal, Datei-X-Ray, was blockiert, letzte Änderungen, doppelte "
 "Dateien"
-
-#: crates/glint-ui/src/components/command_bar/mod.rs
-msgid ""
-"Run: this project's scripts, recipes and commands, in the terminal under the "
-"files"
-msgstr ""
-"Ausführen: die Skripte, Rezepte und Befehle dieses Projekts im Terminal "
-"unter den Dateien"
 
 #. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
 #: crates/glint-ui/src/components/command_bar/mod.rs
@@ -2747,7 +2721,6 @@ msgid "the Recycle Bin"
 msgstr "dem Papierkorb"
 
 #: crates/glint-ui/src/components/file_grid/empty.rs
-#: crates/glint-ui/src/components/palette/commands.rs
 msgid "this folder"
 msgstr "diesem Ordner"
 
@@ -4336,19 +4309,6 @@ msgid "Open in"
 msgstr "Öffnen in"
 
 #: crates/glint-ui/src/components/menus/item.rs
-msgid "{name}: install {tool} to run it"
-msgstr "{name}: {tool} installieren, um es auszuführen"
-
-#: crates/glint-ui/src/components/menus/item.rs
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Open the Scripts folder"
-msgstr "Skripte-Ordner öffnen"
-
-#: crates/glint-ui/src/components/menus/item.rs
-msgid "Scripts"
-msgstr "Skripte"
-
-#: crates/glint-ui/src/components/menus/item.rs
 #: crates/glint-ui/src/components/palette/commands.rs
 msgid "No label"
 msgstr "Kein Label"
@@ -4940,36 +4900,6 @@ msgstr "Auswahl in den anderen Bereich kopieren"
 #: crates/glint-ui/src/components/palette/commands.rs
 msgid "Move the selection to the other pane"
 msgstr "Auswahl in den anderen Bereich verschieben"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Run {command}"
-msgstr "{command} ausführen"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "installs what it needs first"
-msgstr "installiert zuerst, was es braucht"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "on the {items}"
-msgstr "für {items}"
-
-#. a count of one: {n} is 1
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "{n} selected item"
-msgstr "{n} ausgewähltes Element"
-
-#. a count other than one: {n} is the number
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "{n} selected items"
-msgstr "{n} ausgewählte Elemente"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "on {name}"
-msgstr "für {name}"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Script: {name}"
-msgstr "Skript: {name}"
 
 #: crates/glint-ui/src/components/palette/commands.rs
 msgid "Open this folder in {name}"
@@ -5613,6 +5543,10 @@ msgstr "{what} kopiert"
 #: crates/glint-ui/src/components/preview/data.rs
 msgid "value"
 msgstr "Wert"
+
+#: crates/glint-ui/src/components/preview/data.rs
+msgid "Run"
+msgstr "Ausführen"
 
 #: crates/glint-ui/src/components/preview/data.rs
 msgid "Run the filter (Enter); Esc clears it"
@@ -7772,38 +7706,6 @@ msgstr "Textsuche überspringt"
 
 #: crates/glint-ui/src/components/settings/general.rs
 #: crates/glint-ui/src/components/settings/pages.rs
-msgid "Shell"
-msgstr "Shell"
-
-#: crates/glint-ui/src/components/settings/general.rs
-msgid ""
-"New terminals start it. Ctrl+` opens one under the files, in the folder shown"
-msgstr ""
-"Neue Terminals starten sie. Ctrl+` öffnet eines unter den Dateien, im "
-"angezeigten Ordner"
-
-#: crates/glint-ui/src/components/settings/general.rs
-#: crates/glint-ui/src/components/settings/pages.rs
-msgid "Follow the folder shown"
-msgstr "Dem angezeigten Ordner folgen"
-
-#: crates/glint-ui/src/components/settings/general.rs
-msgid ""
-"A cd in the terminal opens that folder here, and a folder opened here is "
-"cd'd to while the shell waits at its prompt"
-msgstr ""
-"Ein cd im Terminal öffnet diesen Ordner hier, und ein hier geöffneter Ordner "
-"wird per cd angesteuert, während die Shell an ihrer Eingabeaufforderung "
-"wartet"
-
-#: crates/glint-ui/src/components/settings/general.rs
-#: crates/glint-ui/src/components/settings/pages.rs
-#: crates/glint-ui/src/components/terminal/mod.rs
-msgid "Terminal"
-msgstr "Terminal"
-
-#: crates/glint-ui/src/components/settings/general.rs
-#: crates/glint-ui/src/components/settings/pages.rs
 msgid "Save search history"
 msgstr "Suchverlauf speichern"
 
@@ -8457,10 +8359,6 @@ msgstr "Was Ordner zeigen, wie sie sich öffnen und das Kopieren"
 #: crates/glint-ui/src/components/settings/pages.rs
 msgid "Where you've been, and what Glint remembers of it"
 msgstr "Wo Sie gewesen sind und was Glint davon behält"
-
-#: crates/glint-ui/src/components/settings/pages.rs
-msgid "The terminal under the files"
-msgstr "Das Terminal unter den Dateien"
 
 #: crates/glint-ui/src/components/settings/pages.rs
 msgid "Every drive's files found as you type, kept up to date as they change"
@@ -9522,79 +9420,6 @@ msgstr "Andere Registerkarten schließen"
 #: crates/glint-ui/src/components/tab_strip/mod.rs
 msgid "Close this pane"
 msgstr "Diesen Bereich schließen"
-
-#: crates/glint-ui/src/components/terminal/mod.rs
-msgid "New terminal with another shell"
-msgstr "Neues Terminal mit anderer Shell"
-
-#: crates/glint-ui/src/components/terminal/mod.rs
-msgid "Close this terminal"
-msgstr "Dieses Terminal schließen"
-
-#: crates/glint-ui/src/components/terminal/mod.rs
-msgid "Close (ends its shell)"
-msgstr "Schließen (beendet die Shell)"
-
-#: crates/glint-ui/src/components/terminal/mod.rs
-msgid "Terminals"
-msgstr "Terminals"
-
-#: crates/glint-ui/src/components/terminal/mod.rs
-msgid ""
-"Following: a cd in the terminal opens that folder here, and a folder opened "
-"here is cd'd to (when the shell is at its prompt). Click to stop."
-msgstr ""
-"Folgen: Ein cd im Terminal öffnet diesen Ordner hier, und ein hier "
-"geöffneter Ordner wird per cd angesteuert (wenn die Shell an ihrer "
-"Eingabeaufforderung wartet). Klicken zum Beenden."
-
-#: crates/glint-ui/src/components/terminal/mod.rs
-msgid ""
-"Not following: click so the terminal and the folder shown go where the other "
-"goes"
-msgstr ""
-"Folgt nicht: Klicken, damit Terminal und angezeigter Ordner dem jeweils "
-"anderen folgen"
-
-#: crates/glint-ui/src/components/terminal/mod.rs
-msgid "Hide the terminal (Ctrl+`): its shells keep running"
-msgstr "Terminal ausblenden (Ctrl+`): Seine Shells laufen weiter"
-
-#: crates/glint-ui/src/components/terminal/mod.rs
-msgid "New terminal here"
-msgstr "Neues Terminal hier"
-
-#: crates/glint-ui/src/components/terminal/mod.rs
-msgid "Follow"
-msgstr "Folgen"
-
-#: crates/glint-ui/src/components/terminal/mod.rs
-msgid ""
-"Right-to-left text can look out of order here: a terminal draws one letter "
-"in each cell."
-msgstr ""
-"Rechts-nach-links-Text kann hier durcheinander erscheinen: Ein Terminal "
-"zeichnet jeden Buchstaben in eine eigene Zelle."
-
-#: crates/glint-ui/src/components/terminal/mod.rs
-msgid "Dismiss"
-msgstr "Ausblenden"
-
-#: crates/glint-ui/src/components/terminal/mod.rs
-msgid "Terminal height"
-msgstr "Terminalhöhe"
-
-#: crates/glint-ui/src/components/terminal/view.rs
-msgid ""
-"The terminal draws one letter per cell, so right-to-left text can look out "
-"of order."
-msgstr ""
-"Ein Terminal zeichnet jeden Buchstaben in eine eigene Zelle, daher kann "
-"Rechts-nach-links-Text durcheinander erscheinen."
-
-#: crates/glint-ui/src/components/terminal/view.rs
-msgid "Paste the path into %1"
-msgstr "Pfad in %1 einfügen"
 
 #: crates/glint-ui/src/components/this_pc/mod.rs
 msgid "Not ready"
@@ -13627,10 +13452,6 @@ msgid "Couldn't calculate folder sizes"
 msgstr "Ordnergrößen konnten nicht berechnet werden"
 
 #: crates/glint-ui/src/notices.rs
-msgid "Couldn't open the Scripts folder"
-msgstr "Der Ordner „Scripts“ konnte nicht geöffnet werden"
-
-#: crates/glint-ui/src/notices.rs
 msgid "Couldn't show it in File Explorer"
 msgstr "Es konnte nicht im Datei-Explorer angezeigt werden"
 
@@ -13702,27 +13523,6 @@ msgstr ""
 #: crates/glint-ui/src/notices.rs
 msgid "“{name}” is in File Explorer"
 msgstr "„{name}“ ist im Datei-Explorer"
-
-#: crates/glint-ui/src/notices.rs
-msgid ""
-"The {paths} paths take {length} characters, and a command line holds about "
-"{longest}. Choose fewer, or run it on their folder."
-msgstr ""
-"Die {paths} Pfade umfassen {length} Zeichen, und eine Befehlszeile fasst "
-"etwa {longest}. Wählen Sie weniger aus oder führen Sie es für ihren Ordner "
-"aus."
-
-#: crates/glint-ui/src/notices.rs
-msgid "Too much for “{name}”'s command line"
-msgstr "Zu viel für die Befehlszeile von „{name}“"
-
-#: crates/glint-ui/src/notices.rs
-msgid "It may have been moved or deleted."
-msgstr "Es wurde möglicherweise verschoben oder gelöscht."
-
-#: crates/glint-ui/src/notices.rs
-msgid "Couldn't find the script “{name}”"
-msgstr "Das Skript „{name}“ wurde nicht gefunden"
 
 #: crates/glint-ui/src/platform/preview_host.rs
 msgid "Windows' previewers don't run while Glint runs as administrator."
@@ -14031,18 +13831,6 @@ msgid "Restored {name}"
 msgstr "{name} wiederhergestellt"
 
 #: crates/glint-ui/src/workspace.rs
-msgid ""
-"Glint doesn't download it: install it yourself (winget install {package}) "
-"and Glint finds it on your PATH."
-msgstr ""
-"Glint lädt es nicht herunter: Installieren Sie es selbst (winget install "
-"{package}), dann findet Glint es in Ihrem PATH."
-
-#: crates/glint-ui/src/workspace.rs
-msgid "{name} isn't installed"
-msgstr "{name} ist nicht installiert"
-
-#: crates/glint-ui/src/workspace.rs
 msgid "Couldn't wake it"
 msgstr "Aufwecken nicht möglich"
 
@@ -14131,6 +13919,173 @@ msgstr ""
 #: crates/glint-ui/src/workspace.rs
 msgid "Properties are for files on disk"
 msgstr "Eigenschaften gibt es für Dateien auf dem Datenträger"
+
+#~ msgid "The terminal, under the files (it follows the folder shown)"
+#~ msgstr "Das Terminal unter den Dateien (es folgt dem angezeigten Ordner)"
+
+#~ msgid "Terminal here, under the files"
+#~ msgstr "Terminal hier, unter den Dateien"
+
+#~ msgid "Install {tool} to run these"
+#~ msgstr "{tool} installieren, um diese auszuführen"
+
+#~ msgid "Tools: Terminal, File X-Ray, recent changes"
+#~ msgstr ""
+#~ "Tools: Terminal, Datei-X-Ray, was blockiert, letzte Änderungen, doppelte "
+#~ "Dateien"
+
+#~ msgid ""
+#~ "Run: this project's scripts, recipes and commands, in the terminal under "
+#~ "the files"
+#~ msgstr ""
+#~ "Ausführen: die Skripte, Rezepte und Befehle dieses Projekts im Terminal "
+#~ "unter den Dateien"
+
+#~ msgid "{name}: install {tool} to run it"
+#~ msgstr "{name}: {tool} installieren, um es auszuführen"
+
+#~ msgid "Open the Scripts folder"
+#~ msgstr "Skripte-Ordner öffnen"
+
+#~ msgid "Scripts"
+#~ msgstr "Skripte"
+
+#~ msgid "Run {command}"
+#~ msgstr "{command} ausführen"
+
+#~ msgid "installs what it needs first"
+#~ msgstr "installiert zuerst, was es braucht"
+
+#~ msgid "on the {items}"
+#~ msgstr "für {items}"
+
+#~ msgid "{n} selected item"
+#~ msgstr "{n} ausgewähltes Element"
+
+#~ msgid "{n} selected items"
+#~ msgstr "{n} ausgewählte Elemente"
+
+#~ msgid "on {name}"
+#~ msgstr "für {name}"
+
+#~ msgid "Script: {name}"
+#~ msgstr "Skript: {name}"
+
+#~ msgid "Shell"
+#~ msgstr "Shell"
+
+#~ msgid ""
+#~ "New terminals start it. Ctrl+` opens one under the files, in the folder "
+#~ "shown"
+#~ msgstr ""
+#~ "Neue Terminals starten sie. Ctrl+` öffnet eines unter den Dateien, im "
+#~ "angezeigten Ordner"
+
+#~ msgid "Follow the folder shown"
+#~ msgstr "Dem angezeigten Ordner folgen"
+
+#~ msgid ""
+#~ "A cd in the terminal opens that folder here, and a folder opened here is "
+#~ "cd'd to while the shell waits at its prompt"
+#~ msgstr ""
+#~ "Ein cd im Terminal öffnet diesen Ordner hier, und ein hier geöffneter "
+#~ "Ordner wird per cd angesteuert, während die Shell an ihrer "
+#~ "Eingabeaufforderung wartet"
+
+#~ msgid "Terminal"
+#~ msgstr "Terminal"
+
+#~ msgid "The terminal under the files"
+#~ msgstr "Das Terminal unter den Dateien"
+
+#~ msgid "New terminal with another shell"
+#~ msgstr "Neues Terminal mit anderer Shell"
+
+#~ msgid "Close this terminal"
+#~ msgstr "Dieses Terminal schließen"
+
+#~ msgid "Close (ends its shell)"
+#~ msgstr "Schließen (beendet die Shell)"
+
+#~ msgid "Terminals"
+#~ msgstr "Terminals"
+
+#~ msgid ""
+#~ "Following: a cd in the terminal opens that folder here, and a folder "
+#~ "opened here is cd'd to (when the shell is at its prompt). Click to stop."
+#~ msgstr ""
+#~ "Folgen: Ein cd im Terminal öffnet diesen Ordner hier, und ein hier "
+#~ "geöffneter Ordner wird per cd angesteuert (wenn die Shell an ihrer "
+#~ "Eingabeaufforderung wartet). Klicken zum Beenden."
+
+#~ msgid ""
+#~ "Not following: click so the terminal and the folder shown go where the "
+#~ "other goes"
+#~ msgstr ""
+#~ "Folgt nicht: Klicken, damit Terminal und angezeigter Ordner dem jeweils "
+#~ "anderen folgen"
+
+#~ msgid "Hide the terminal (Ctrl+`): its shells keep running"
+#~ msgstr "Terminal ausblenden (Ctrl+`): Seine Shells laufen weiter"
+
+#~ msgid "New terminal here"
+#~ msgstr "Neues Terminal hier"
+
+#~ msgid "Follow"
+#~ msgstr "Folgen"
+
+#~ msgid ""
+#~ "Right-to-left text can look out of order here: a terminal draws one "
+#~ "letter in each cell."
+#~ msgstr ""
+#~ "Rechts-nach-links-Text kann hier durcheinander erscheinen: Ein Terminal "
+#~ "zeichnet jeden Buchstaben in eine eigene Zelle."
+
+#~ msgid "Dismiss"
+#~ msgstr "Ausblenden"
+
+#~ msgid "Terminal height"
+#~ msgstr "Terminalhöhe"
+
+#~ msgid ""
+#~ "The terminal draws one letter per cell, so right-to-left text can look "
+#~ "out of order."
+#~ msgstr ""
+#~ "Ein Terminal zeichnet jeden Buchstaben in eine eigene Zelle, daher kann "
+#~ "Rechts-nach-links-Text durcheinander erscheinen."
+
+#~ msgid "Paste the path into %1"
+#~ msgstr "Pfad in %1 einfügen"
+
+#~ msgid "Couldn't open the Scripts folder"
+#~ msgstr "Der Ordner „Scripts“ konnte nicht geöffnet werden"
+
+#~ msgid ""
+#~ "The {paths} paths take {length} characters, and a command line holds "
+#~ "about {longest}. Choose fewer, or run it on their folder."
+#~ msgstr ""
+#~ "Die {paths} Pfade umfassen {length} Zeichen, und eine Befehlszeile fasst "
+#~ "etwa {longest}. Wählen Sie weniger aus oder führen Sie es für ihren "
+#~ "Ordner aus."
+
+#~ msgid "Too much for “{name}”'s command line"
+#~ msgstr "Zu viel für die Befehlszeile von „{name}“"
+
+#~ msgid "It may have been moved or deleted."
+#~ msgstr "Es wurde möglicherweise verschoben oder gelöscht."
+
+#~ msgid "Couldn't find the script “{name}”"
+#~ msgstr "Das Skript „{name}“ wurde nicht gefunden"
+
+#~ msgid ""
+#~ "Glint doesn't download it: install it yourself (winget install {package}) "
+#~ "and Glint finds it on your PATH."
+#~ msgstr ""
+#~ "Glint lädt es nicht herunter: Installieren Sie es selbst (winget install "
+#~ "{package}), dann findet Glint es in Ihrem PATH."
+
+#~ msgid "{name} isn't installed"
+#~ msgstr "{name} ist nicht installiert"
 
 #~ msgid "Convert the selected pictures…"
 #~ msgstr "Ausgewählte Bilder konvertieren…"

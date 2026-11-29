@@ -175,7 +175,6 @@ fn a_file_gets_the_typescripts_items_in_its_order() {
             "Show in File Explorer",
             "Previous versions…",
             "-",
-            "Scripts>",
             "Marks>",
             "Rename items in this folder…",
             "-",
@@ -215,7 +214,6 @@ fn a_folder_can_be_pasted_into_pinned_opened_beside_and_in_a_terminal() {
             "Quick Look",
             "Open in new window",
             "Show in File Explorer",
-            "Scripts>",
             "Search here",
             "Inspect & check>",
         ],
@@ -306,7 +304,7 @@ fn files_get_the_tools_that_read_them() {
 }
 
 #[test]
-fn editors_scripts_and_devices_come_from_what_was_read() {
+fn editors_come_from_what_was_read() {
     let _guard = english();
     let mut c = ctx();
     c.editor_path = "C:\\Tools\\Code.exe".into();
@@ -317,34 +315,9 @@ fn editors_scripts_and_devices_come_from_what_was_read() {
         terminal: false,
         path: "C:\\Code.exe".into(),
     }];
-    c.data.scripts = vec![
-        glint_core::scripts::Script {
-            name: "Hash".into(),
-            path: "C:\\scripts\\hash.ps1".into(),
-            program: "pwsh".into(),
-            args: vec![],
-            missing: None,
-        },
-        glint_core::scripts::Script {
-            name: "Lint".into(),
-            path: "C:\\scripts\\lint.sh".into(),
-            program: "sh".into(),
-            args: vec![],
-            missing: Some("shellcheck".into()),
-        },
-    ];
     let menu = item_menu(&[text("alpha.txt")], &c);
     assert!(find(&menu, "Open with Code").is_some());
     assert_eq!(labels(submenu(&menu, "Open in")), ["VS Code"]);
-    assert_eq!(
-        labels(submenu(&menu, "Scripts")),
-        [
-            "Hash",
-            "Lint: install shellcheck to run it",
-            "-",
-            "Open the Scripts folder"
-        ]
-    );
     // With no editor found there is no "Open in" at all.
     assert!(find(&item_menu(&[text("alpha.txt")], &ctx()), "Open in").is_none());
 }
@@ -592,7 +565,6 @@ fn inside_an_archive_changes_are_greyed_out_and_a_note_says_why() {
         "Properties",
         "Show more options",
         "Show in File Explorer",
-        "Scripts",
         "Marks",
         "Compress to",
     ] {
@@ -793,8 +765,6 @@ fn the_folder_shown_has_paste_undo_new_and_the_folders_tools() {
         labels(submenu(&menu, "More")),
         [
             "Open in File Explorer",
-            "-",
-            "Scripts>",
             "-",
             "Paste with the copy queue",
             "-",
@@ -1136,13 +1106,6 @@ fn every_icon_the_menus_draw_is_in_the_embedded_assets() {
             path: String::new(),
         },
     ];
-    c.data.scripts = vec![glint_core::scripts::Script {
-        name: "x".into(),
-        path: String::new(),
-        program: String::new(),
-        args: vec![],
-        missing: Some("t".into()),
-    }];
     let mut found: Vec<IconName> = vec![
         IconName::Check,
         IconName::ChevronLeft,

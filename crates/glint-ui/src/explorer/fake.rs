@@ -153,8 +153,6 @@ struct ActionFake {
     indexed: HashSet<String>,
     /// What a folder measures to when a test says so (lower-case keys).
     measured: HashMap<String, Measured>,
-    scripts: Vec<Script>,
-    scripts_folder: Option<String>,
     mounts: Vec<OnDemand>,
     /// The next call of this kind ("sandbox", "reveal"...) fails with this.
     fail: HashMap<&'static str, String>,
@@ -692,7 +690,7 @@ impl FakeDisk {
     // ---- Menu actions ------------------------------------------------------------------------------------
 
     /// The next call of this kind fails with `message`: "sandbox", "shell_open", "reveal", "forget_recent",
-    /// "wallpaper", "pin", "sizes", "export", "scripts_folder", "mount", "unmount".
+    /// "wallpaper", "pin", "sizes", "export", "mount", "unmount".
     pub fn fail_action(&self, kind: &'static str, message: &str) {
         self.state.borrow_mut().act.fail.insert(kind, message.to_string());
     }
@@ -721,13 +719,6 @@ impl FakeDisk {
         let (gate, wait) = async_channel::bounded(1);
         self.state.borrow_mut().act.sizes_gate = Some(wait);
         gate
-    }
-
-    /// The scripts in the Scripts folder, and where that folder is.
-    pub fn set_scripts(&self, folder: &str, scripts: Vec<Script>) {
-        let mut state = self.state.borrow_mut();
-        state.act.scripts = scripts;
-        state.act.scripts_folder = Some(folder.to_string());
     }
 
     /// The remotes shown in File Explorer on demand.
@@ -1814,22 +1805,6 @@ impl Source for FakeDisk {
 
     fn cancel_folder_sizes(&self, lane: &str) {
         self.state.borrow_mut().act.sizes_stopped.push(lane.to_string());
-    }
-
-    fn scripts(&self) -> Fut<Result<Vec<Script>, String>> {
-        let scripts = self.state.borrow().act.scripts.clone();
-        Box::pin(async move { Ok(scripts) })
-    }
-
-    fn scripts_folder(&self) -> Fut<Result<String, String>> {
-        let state = self.state.clone();
-        Box::pin(async move {
-            if let Some(message) = failure(&state, "scripts_folder") {
-                return Err(message);
-            }
-            let folder = state.borrow().act.scripts_folder.clone();
-            Ok(folder.unwrap_or_else(|| "C:\\Glint\\scripts".to_string()))
-        })
     }
 
     fn on_demand_list(&self) -> Fut<Vec<OnDemand>> {

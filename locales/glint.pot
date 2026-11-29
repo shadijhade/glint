@@ -721,10 +721,6 @@ msgid "Swap the panes"
 msgstr ""
 
 #: crates/glint-ui/src/actions.rs
-msgid "The terminal, under the files (it follows the folder shown)"
-msgstr ""
-
-#: crates/glint-ui/src/actions.rs
 msgid "Match case, inside files"
 msgstr ""
 
@@ -1487,11 +1483,6 @@ msgid "Folder sizes"
 msgstr ""
 
 #: crates/glint-ui/src/components/command_bar/menus.rs
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Terminal here, under the files"
-msgstr ""
-
-#: crates/glint-ui/src/components/command_bar/menus.rs
 #: crates/glint-ui/src/components/menus/folder.rs
 #: crates/glint-ui/src/components/menus/item.rs
 #: crates/glint-ui/src/components/palette/commands.rs
@@ -1558,10 +1549,6 @@ msgid "Scan the selection with Microsoft Defender"
 msgstr ""
 
 #: crates/glint-ui/src/components/command_bar/menus.rs
-msgid "Install {tool} to run these"
-msgstr ""
-
-#: crates/glint-ui/src/components/command_bar/menus.rs
 #: crates/glint-ui/src/dialogs/check_sums.rs
 #: crates/glint-ui/src/dialogs/compress_in_place.rs
 msgid "and {n} more"
@@ -1591,11 +1578,6 @@ msgstr ""
 #: crates/glint-ui/src/components/settings/pages.rs
 #: crates/glint-ui/src/components/settings/tools.rs
 msgid "Tools"
-msgstr ""
-
-#: crates/glint-ui/src/components/command_bar/mod.rs
-#: crates/glint-ui/src/components/preview/data.rs
-msgid "Run"
 msgstr ""
 
 #: crates/glint-ui/src/components/command_bar/mod.rs
@@ -1666,13 +1648,7 @@ msgid "Extract all: everything into a folder next to the archive"
 msgstr ""
 
 #: crates/glint-ui/src/components/command_bar/mod.rs
-msgid "Tools: Terminal, File X-Ray, recent changes"
-msgstr ""
-
-#: crates/glint-ui/src/components/command_bar/mod.rs
-msgid ""
-"Run: this project's scripts, recipes and commands, in the terminal under the "
-"files"
+msgid "Tools: File X-Ray, recent changes"
 msgstr ""
 
 #. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
@@ -2654,7 +2630,6 @@ msgid "the Recycle Bin"
 msgstr ""
 
 #: crates/glint-ui/src/components/file_grid/empty.rs
-#: crates/glint-ui/src/components/palette/commands.rs
 msgid "this folder"
 msgstr ""
 
@@ -4174,19 +4149,6 @@ msgid "Open in"
 msgstr ""
 
 #: crates/glint-ui/src/components/menus/item.rs
-msgid "{name}: install {tool} to run it"
-msgstr ""
-
-#: crates/glint-ui/src/components/menus/item.rs
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Open the Scripts folder"
-msgstr ""
-
-#: crates/glint-ui/src/components/menus/item.rs
-msgid "Scripts"
-msgstr ""
-
-#: crates/glint-ui/src/components/menus/item.rs
 #: crates/glint-ui/src/components/palette/commands.rs
 msgid "No label"
 msgstr ""
@@ -4757,36 +4719,6 @@ msgstr ""
 
 #: crates/glint-ui/src/components/palette/commands.rs
 msgid "Move the selection to the other pane"
-msgstr ""
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Run {command}"
-msgstr ""
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "installs what it needs first"
-msgstr ""
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "on the {items}"
-msgstr ""
-
-#. a count of one: {n} is 1
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "{n} selected item"
-msgstr ""
-
-#. a count other than one: {n} is the number
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "{n} selected items"
-msgstr ""
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "on {name}"
-msgstr ""
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Script: {name}"
 msgstr ""
 
 #: crates/glint-ui/src/components/palette/commands.rs
@@ -5404,6 +5336,10 @@ msgstr ""
 
 #: crates/glint-ui/src/components/preview/data.rs
 msgid "value"
+msgstr ""
+
+#: crates/glint-ui/src/components/preview/data.rs
+msgid "Run"
 msgstr ""
 
 #: crates/glint-ui/src/components/preview/data.rs
@@ -7464,33 +7400,6 @@ msgstr ""
 
 #: crates/glint-ui/src/components/settings/general.rs
 #: crates/glint-ui/src/components/settings/pages.rs
-msgid "Shell"
-msgstr ""
-
-#: crates/glint-ui/src/components/settings/general.rs
-msgid ""
-"New terminals start it. Ctrl+` opens one under the files, in the folder shown"
-msgstr ""
-
-#: crates/glint-ui/src/components/settings/general.rs
-#: crates/glint-ui/src/components/settings/pages.rs
-msgid "Follow the folder shown"
-msgstr ""
-
-#: crates/glint-ui/src/components/settings/general.rs
-msgid ""
-"A cd in the terminal opens that folder here, and a folder opened here is "
-"cd'd to while the shell waits at its prompt"
-msgstr ""
-
-#: crates/glint-ui/src/components/settings/general.rs
-#: crates/glint-ui/src/components/settings/pages.rs
-#: crates/glint-ui/src/components/terminal/mod.rs
-msgid "Terminal"
-msgstr ""
-
-#: crates/glint-ui/src/components/settings/general.rs
-#: crates/glint-ui/src/components/settings/pages.rs
 msgid "Save search history"
 msgstr ""
 
@@ -8099,10 +8008,6 @@ msgstr ""
 
 #: crates/glint-ui/src/components/settings/pages.rs
 msgid "Where you've been, and what Glint remembers of it"
-msgstr ""
-
-#: crates/glint-ui/src/components/settings/pages.rs
-msgid "The terminal under the files"
 msgstr ""
 
 #: crates/glint-ui/src/components/settings/pages.rs
@@ -9114,70 +9019,6 @@ msgstr ""
 
 #: crates/glint-ui/src/components/tab_strip/mod.rs
 msgid "Close this pane"
-msgstr ""
-
-#: crates/glint-ui/src/components/terminal/mod.rs
-msgid "New terminal with another shell"
-msgstr ""
-
-#: crates/glint-ui/src/components/terminal/mod.rs
-msgid "Close this terminal"
-msgstr ""
-
-#: crates/glint-ui/src/components/terminal/mod.rs
-msgid "Close (ends its shell)"
-msgstr ""
-
-#: crates/glint-ui/src/components/terminal/mod.rs
-msgid "Terminals"
-msgstr ""
-
-#: crates/glint-ui/src/components/terminal/mod.rs
-msgid ""
-"Following: a cd in the terminal opens that folder here, and a folder opened "
-"here is cd'd to (when the shell is at its prompt). Click to stop."
-msgstr ""
-
-#: crates/glint-ui/src/components/terminal/mod.rs
-msgid ""
-"Not following: click so the terminal and the folder shown go where the other "
-"goes"
-msgstr ""
-
-#: crates/glint-ui/src/components/terminal/mod.rs
-msgid "Hide the terminal (Ctrl+`): its shells keep running"
-msgstr ""
-
-#: crates/glint-ui/src/components/terminal/mod.rs
-msgid "New terminal here"
-msgstr ""
-
-#: crates/glint-ui/src/components/terminal/mod.rs
-msgid "Follow"
-msgstr ""
-
-#: crates/glint-ui/src/components/terminal/mod.rs
-msgid ""
-"Right-to-left text can look out of order here: a terminal draws one letter "
-"in each cell."
-msgstr ""
-
-#: crates/glint-ui/src/components/terminal/mod.rs
-msgid "Dismiss"
-msgstr ""
-
-#: crates/glint-ui/src/components/terminal/mod.rs
-msgid "Terminal height"
-msgstr ""
-
-#: crates/glint-ui/src/components/terminal/view.rs
-msgid ""
-"The terminal draws one letter per cell, so right-to-left text can look out "
-"of order."
-msgstr ""
-
-#: crates/glint-ui/src/components/terminal/view.rs
-msgid "Paste the path into %1"
 msgstr ""
 
 #: crates/glint-ui/src/components/this_pc/mod.rs
@@ -12985,10 +12826,6 @@ msgid "Couldn't calculate folder sizes"
 msgstr ""
 
 #: crates/glint-ui/src/notices.rs
-msgid "Couldn't open the Scripts folder"
-msgstr ""
-
-#: crates/glint-ui/src/notices.rs
 msgid "Couldn't show it in File Explorer"
 msgstr ""
 
@@ -13052,24 +12889,6 @@ msgstr ""
 
 #: crates/glint-ui/src/notices.rs
 msgid "“{name}” is in File Explorer"
-msgstr ""
-
-#: crates/glint-ui/src/notices.rs
-msgid ""
-"The {paths} paths take {length} characters, and a command line holds about "
-"{longest}. Choose fewer, or run it on their folder."
-msgstr ""
-
-#: crates/glint-ui/src/notices.rs
-msgid "Too much for “{name}”'s command line"
-msgstr ""
-
-#: crates/glint-ui/src/notices.rs
-msgid "It may have been moved or deleted."
-msgstr ""
-
-#: crates/glint-ui/src/notices.rs
-msgid "Couldn't find the script “{name}”"
 msgstr ""
 
 #: crates/glint-ui/src/platform/preview_host.rs
@@ -13342,16 +13161,6 @@ msgstr ""
 
 #: crates/glint-ui/src/workspace.rs
 msgid "Restored {name}"
-msgstr ""
-
-#: crates/glint-ui/src/workspace.rs
-msgid ""
-"Glint doesn't download it: install it yourself (winget install {package}) "
-"and Glint finds it on your PATH."
-msgstr ""
-
-#: crates/glint-ui/src/workspace.rs
-msgid "{name} isn't installed"
 msgstr ""
 
 #: crates/glint-ui/src/workspace.rs

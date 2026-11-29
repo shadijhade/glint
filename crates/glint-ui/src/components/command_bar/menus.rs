@@ -19,7 +19,6 @@ use crate::components::menus::{Command, Entry, MenuEvent, Node, Run, Task, key_t
 use crate::explorer::NewKind;
 use crate::kit::prelude::*;
 use crate::{i18n, t};
-use glint_core::projects::TaskGroup;
 use glint_model::entries::FileEntry;
 use glint_model::grid::{TILE_SIZES, TileSize, zoom_tiles};
 use glint_model::paths::base_name;
@@ -92,14 +91,10 @@ pub enum Pick {
     DiskUsage,
     /// Measure every folder's size here, or stop.
     FolderSizes,
-    /// The terminal pane under the files.
-    TerminalPane,
     /// Copy the selection into the other pane's folder.
     CopyToOther,
     /// Move it there.
     MoveToOther,
-    /// Run a project task: its group in the bar's list, then the task in the group.
-    Task { group: usize, task: usize },
 }
 
 impl Pick {
@@ -124,10 +119,8 @@ impl Pick {
             Pick::Palette => "palette".into(),
             Pick::DiskUsage => "disk-usage".into(),
             Pick::FolderSizes => "folder-sizes".into(),
-            Pick::TerminalPane => "terminal-pane".into(),
             Pick::CopyToOther => "copy-other".into(),
             Pick::MoveToOther => "move-other".into(),
-            Pick::Task { group, task } => format!("task:{group}:{task}"),
         }
     }
 
@@ -151,18 +144,11 @@ impl Pick {
             "palette" => Pick::Palette,
             "disk-usage" => Pick::DiskUsage,
             "folder-sizes" => Pick::FolderSizes,
-            "terminal-pane" => Pick::TerminalPane,
             "copy-other" => Pick::CopyToOther,
             "move-other" => Pick::MoveToOther,
             other => {
-                if let Some(size) = other.strip_prefix("tiles:") {
-                    Pick::Tiles(TILE_SIZES.iter().find(|spec| spec.size.as_str() == size)?.size)
-                } else {
-                    let mut parts = other.strip_prefix("task:")?.split(':');
-                    let group = parts.next()?.parse().ok()?;
-                    let task = parts.next()?.parse().ok()?;
-                    Pick::Task { group, task }
-                }
+                let size = other.strip_prefix("tiles:")?;
+                Pick::Tiles(TILE_SIZES.iter().find(|spec| spec.size.as_str() == size)?.size)
             }
         })
     }
@@ -471,12 +457,6 @@ pub fn tools_menu(f: &Facts, selected: &[FileEntry], fold: usize, sizing: bool) 
             nodes.push(Node::Separator);
         }
     }
-    nodes.push(Node::Item(picked(
-        t!("Terminal here, under the files"),
-        IconName::SquareTerminal,
-        Pick::TerminalPane,
-        Some(&crate::actions::ToggleTerminal),
-    )));
     if in_folder {
         nodes.push(Node::Item(Entry::new(
             t!("Open in Terminal"),
@@ -547,43 +527,6 @@ pub fn tools_menu(f: &Facts, selected: &[FileEntry], fold: usize, sizing: bool) 
         kept.push(node.clone());
     }
     kept
-}
-
-// ---- Run --------------------------------------------------------------------------------------------------
-
-/// The Run menu: each project's tasks under its name, nearest first; an install for what a project needs that
-/// isn't there.
-pub fn tasks_menu(groups: &[TaskGroup]) -> Vec<Node> {
-    let mut nodes = Vec::new();
-    for (g, group) in groups.iter().enumerate() {
-        let name = match base_name(&group.folder) {
-            "" => group.folder.as_str(),
-            name => name,
-        };
-        nodes.push(Node::Heading(format!("{name} · {}", group.source).into()));
-        match &group.missing {
-            Some(tool) => nodes.push(Node::Item(Entry::ask(
-                t!("Install {tool} to run these", tool = tool),
-                IconName::Download,
-                MenuEvent::InstallTool { tool: tool.clone() },
-            ))),
-            None => {
-                for (k, task) in group.tasks.iter().enumerate() {
-                    let label = if task.detail.is_empty() {
-                        task.name.clone()
-                    } else {
-                        format!("{}: {}", task.name, task.detail)
-                    };
-                    nodes.push(Node::Item(Entry::new(
-                        label.into(),
-                        IconName::Play,
-                        Pick::Task { group: g, task: k }.run(),
-                    )));
-                }
-            }
-        }
-    }
-    nodes
 }
 
 // ---- The basket ------------------------------------------------------------------------------------------------
