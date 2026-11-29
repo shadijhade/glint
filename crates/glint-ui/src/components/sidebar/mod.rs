@@ -19,8 +19,7 @@
 //! the explorer's; the pinned folders, saved searches and connections are the saved state's; the folder tree
 //! settings are the settings'. The view observes all three.
 //!
-//! **Also here:** the Portals section ([`portals`]: the live portals mounted under Glint portals, their menu, and a
-//! change notice from glint-core) and the Workspaces button at the top ([`workspaces`]: the window's tabs and panes
+//! **Also here:** the Workspaces button at the top ([`workspaces`]: the window's tabs and panes
 //! kept under a name, switched to from its menu or from Ctrl+K).
 //!
 //! **Compact, since 0.17.** The list's items are [`rows::Line`]s, not rows: Quick access is tiles, two to a line
@@ -33,7 +32,6 @@
 
 mod drop;
 pub mod pins;
-mod portals;
 mod rows;
 mod tree;
 pub mod workspaces;
@@ -53,10 +51,9 @@ use glint_model::format::{format_size, plural};
 use glint_model::marks::Label as MarkLabel;
 use glint_model::paths::{RECYCLE_BIN, THIS_PC, same_path};
 use glint_model::store::{RemoteConnection, RemoteKind, SavedSearch};
-use portals::{PortalChanges, PortalWork, PortalsSource};
 use rows::{
-    Glyph, Inputs, Label, LabelRow, Line, Place, PortalItem, Row, Space, build_rows, count_key, is_label,
-    lines as lay_out, reads_files, shown_labels, shown_tags,
+    Glyph, Inputs, Label, LabelRow, Line, Place, Row, Space, build_rows, count_key, is_label, lines as lay_out,
+    reads_files, shown_labels, shown_tags,
 };
 /// What a press on a label or a tag runs (the window's tests run it as the sidebar would).
 pub(crate) use rows::{label_search, tag_search};
@@ -168,25 +165,12 @@ pub struct Sources {
     pub marks: MarksSource,
     /// What has a tag (its menu's *Rename everywhere…* and *Take off every file…*).
     pub tagged: TaggedSource,
-    /// The live portals mounted now.
-    pub portals: PortalsSource,
-    /// Told whenever one is mounted or unmounted.
-    pub portal_changes: PortalChanges,
-    /// Reads a portal's source again (by its id).
-    pub portal_refresh: PortalWork,
-    /// Unmounts a portal (by its id).
-    pub portal_unmount: PortalWork,
 }
 
 impl Sources {
     /// glint-core.
     pub fn core() -> Sources {
-        let (portals, portal_changes, portal_refresh, portal_unmount) = Sources::core_portals();
         Sources {
-            portals,
-            portal_changes,
-            portal_refresh,
-            portal_unmount,
             subfolders: core_subfolders(),
             cloud_space: Arc::new(|remote, root| {
                 Box::pin(async move {
@@ -292,7 +276,6 @@ struct Seen {
     pin_names: BTreeMap<String, String>,
     saved: Vec<SavedSearch>,
     remotes: Vec<RemoteConnection>,
-    portals: Vec<PortalItem>,
     labels: Vec<MarkLabel>,
 }
 
@@ -336,9 +319,6 @@ pub struct Sidebar {
     last_listing: Option<std::sync::Weak<[FileEntry]>>,
     last_saved: Vec<SavedSearch>,
     last_drives: Option<Arc<[crate::explorer::Drive]>>,
-    /// The live portals mounted, as last read, and the menu of one while it is open.
-    portals: Vec<PortalItem>,
-    portal_menu: Option<crate::components::tab_strip::menu::Popup>,
     /// Whether the list had more below its last row at the last frame: the edge fades while it has.
     fade_below: bool,
     /// Whether the rail was wide enough at the last frame for a drive's line to say how much is free. Read in
@@ -426,8 +406,6 @@ impl Sidebar {
             last_listing: None,
             last_saved: Vec::new(),
             last_drives: None,
-            portals: Vec::new(),
-            portal_menu: None,
             workspace_menu: None,
             workspace_bounds: Rc::default(),
             fade_below: false,
@@ -457,8 +435,6 @@ impl Sidebar {
                 .ok();
             });
         });
-        this.portals = (this.sources.portals)();
-        this.watch_portals(cx);
         this.read_tags(cx);
         this.refresh(cx);
         this
@@ -591,7 +567,6 @@ impl Sidebar {
             pin_names: &pin_names,
             saved: &saved,
             remotes: &remotes,
-            portals: &self.portals,
             labels: &label_rows,
             tags: &shown,
             folder_tree,
@@ -620,7 +595,6 @@ impl Sidebar {
             pin_names,
             saved,
             remotes,
-            portals: self.portals.clone(),
             labels,
         });
     }
@@ -654,8 +628,7 @@ impl Sidebar {
             (None, None) => true,
             _ => false,
         };
-        kept && seen.portals == self.portals
-            && same_listing
+        kept && same_listing
             && seen.labels == s.labels
             && seen.path == e.current_path()
             && Arc::ptr_eq(&seen.known, e.known_folders())
@@ -900,9 +873,6 @@ impl Sidebar {
             Row::Label(label) => cx.emit(SidebarEvent::RunSavedSearch(label_search(&label.name))),
             Row::Tag(tag) => cx.emit(SidebarEvent::RunSavedSearch(tag_search(&tag.name))),
             Row::AddConnection => cx.emit(SidebarEvent::AddConnection),
-            Row::Portal(p) => self
-                .explorer
-                .update(cx, |e, cx| e.navigate(p.path, NavOptions::default(), cx)),
             // A title that opens nothing folds its section, where it folds.
             Row::Heading {
                 title, folded: Some(_), ..
@@ -940,7 +910,7 @@ impl Sidebar {
         if let Some(target) = self
             .rows
             .get(ix)
-            .filter(|r| matches!(r, Row::Place(_) | Row::Folder(_) | Row::Portal(_)))
+            .filter(|r| matches!(r, Row::Place(_) | Row::Folder(_)))
             .and_then(Row::target)
         {
             let target = target.to_string();
@@ -985,7 +955,7 @@ impl Sidebar {
 
     /// Asks for the shared folder menu on row `ix` (a place or a tree folder) at `position`.
     fn open_menu(&mut self, ix: usize, position: Point<Pixels>, window: &mut Window, cx: &mut Context<Self>) {
-        if self.open_portal_menu(ix, position, window, cx) || self.open_tag_menu(ix, position, window, cx) {
+        if self.open_tag_menu(ix, position, window, cx) {
             return;
         }
         if let Some(path) = self
@@ -1011,7 +981,6 @@ impl Sidebar {
             tab_menu::row(t!("Rename everywhere…"), IconName::Tag, "rename", name.clone()).node(),
             tab_menu::row(t!("Take off every file…"), IconName::Eraser, "take-off", name).node(),
         ];
-        self.portal_menu = None;
         self.workspace_menu = None;
         self.tag_menu = tab_menu::Popup::open(
             nodes.into_iter().flatten().collect(),
@@ -1432,7 +1401,6 @@ impl Sidebar {
             Row::Search(s) => self.draw_search(ix, s, &t, focused, cx),
             Row::Label(label) => self.draw_label(ix, label, &t, focused, cx),
             Row::Tag(tag) => self.draw_tag(ix, tag, &t, focused, cx),
-            Row::Portal(portal) => self.draw_portal(ix, portal, &t, focused, cx),
             Row::AddConnection => self.draw_add(ix, &t, focused, cx),
         }
     }
@@ -2536,11 +2504,6 @@ impl Render for Sidebar {
                         .size_full(),
                     )
                     .children(fade),
-            )
-            .children(
-                self.portal_menu
-                    .as_ref()
-                    .map(crate::components::tab_strip::menu::Popup::element),
             )
             .children(
                 self.workspace_menu

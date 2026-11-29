@@ -51,7 +51,6 @@ pub mod openers;
 pub mod pdf_tools;
 pub mod pe;
 pub mod permalinks;
-pub mod portals;
 pub mod proc;
 pub mod projects;
 pub mod queue;
@@ -735,7 +734,7 @@ pub fn worker() -> Option<i32> {
         .or_else(remote::askpass)
         .or_else(mcp::server)
         .or_else(tools::cli)
-        .or_else(portals::cli)
+        .or_else(retired::cli)
 }
 
 #[cfg(test)]

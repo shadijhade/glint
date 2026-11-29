@@ -447,7 +447,6 @@ msgstr "未更改"
 #: crates/glint-ui/src/components/menus/item.rs
 #: crates/glint-ui/src/components/preview/frame.rs
 #: crates/glint-ui/src/components/preview/pdf.rs
-#: crates/glint-ui/src/components/sidebar/portals.rs
 #: crates/glint-ui/src/components/tab_strip/mod.rs
 #: crates/glint-ui/src/dialogs/password.rs
 #: crates/glint-ui/src/dialogs/versions.rs crates/glint-ui/src/notices.rs
@@ -670,7 +669,6 @@ msgstr "网格：常规大小"
 #: crates/glint-ui/src/components/menus/folder.rs
 #: crates/glint-ui/src/components/palette/commands.rs
 #: crates/glint-ui/src/components/settings/tools.rs
-#: crates/glint-ui/src/components/sidebar/portals.rs
 #: crates/glint-ui/src/dialogs/check.rs crates/glint-ui/src/dialogs/cleanup.rs
 #: crates/glint-ui/src/dialogs/history.rs
 #: crates/glint-ui/src/dialogs/timeline.rs
@@ -3761,7 +3759,6 @@ msgstr "在侧边栏中重命名…"
 
 #: crates/glint-ui/src/components/menus/folder.rs
 #: crates/glint-ui/src/components/menus/item.rs
-#: crates/glint-ui/src/components/sidebar/portals.rs
 msgid "Copy path"
 msgstr "复制路径"
 
@@ -4200,16 +4197,6 @@ msgstr "解除阻止"
 #: crates/glint-ui/src/components/menus/item.rs
 msgid "Program"
 msgstr "程序"
-
-#: crates/glint-ui/src/components/menus/item.rs
-#: crates/glint-ui/src/components/sidebar/portals.rs
-msgid "Archive"
-msgstr "压缩包"
-
-#: crates/glint-ui/src/components/menus/item.rs
-#: crates/glint-ui/src/components/time_machine/mod.rs
-msgid "Mount as live folder"
-msgstr "挂载为活动文件夹"
 
 #: crates/glint-ui/src/components/menus/item.rs
 msgid "Mount"
@@ -5084,22 +5071,6 @@ msgstr "清理此文件夹：构建输出和包缓存"
 #: crates/glint-ui/src/components/palette/commands.rs
 msgid "Copy unbreakable permalink"
 msgstr "复制永久链接"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Mount archive “{name}” as live folder"
-msgstr "将压缩包“{name}”挂载为活动文件夹"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Search Portal"
-msgstr "搜索门户"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Mount current folder view as live portal"
-msgstr "将当前文件夹视图挂载为活动门户"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Unmount live portal: {name}"
-msgstr "卸载活动门户：{name}"
 
 #: crates/glint-ui/src/components/palette/commands.rs
 msgid "Type a sum: 3 ft to cm, 1 GiB / (3 MB/s) to s, 0x1F + 1"
@@ -8517,7 +8488,6 @@ msgid "Browse"
 msgstr "浏览"
 
 #: crates/glint-ui/src/components/settings/pages.rs
-#: crates/glint-ui/src/components/sidebar/portals.rs
 #: crates/glint-ui/src/dialogs/shortcuts.rs
 msgid "Search"
 msgstr "搜索"
@@ -8804,9 +8774,6 @@ msgstr "设置文件"
 #: crates/glint-ui/src/components/settings/transfer.rs
 #, fuzzy
 #| msgid ""
-#| "Settings, pinned folders, saved searches, connections and folder rules, "
-#| "to bring to another PC. Never a password: those stay with Windows and "
-#| "rclone."
 msgid ""
 "Settings, pinned folders, saved searches and connections, to bring to "
 "another PC. Never a password: those stay with Windows and rclone."
@@ -8999,48 +8966,6 @@ msgstr "侧边栏中的名称"
 msgid "Leave it empty to use its own name."
 msgstr "留空则使用其原名。"
 
-#: crates/glint-ui/src/components/sidebar/portals.rs
-msgid "Unmount"
-msgstr "卸载"
-
-#: crates/glint-ui/src/components/sidebar/portals.rs
-msgid "Portal"
-msgstr "门户"
-
-#: crates/glint-ui/src/components/sidebar/portals.rs
-#: crates/glint-ui/src/workspace.rs
-msgid "Copied the path"
-msgstr "已复制路径"
-
-#: crates/glint-ui/src/components/sidebar/portals.rs
-msgid "Unmounted {name}"
-msgstr "已卸载 {name}"
-
-#: crates/glint-ui/src/components/sidebar/portals.rs
-msgid "Refreshed {name}"
-msgstr "已刷新 {name}"
-
-#: crates/glint-ui/src/components/sidebar/portals.rs
-msgid "Couldn't unmount {name}"
-msgstr "无法卸载 {name}"
-
-#: crates/glint-ui/src/components/sidebar/portals.rs
-msgid "Couldn't refresh {name}"
-msgstr "无法刷新 {name}"
-
-#: crates/glint-ui/src/components/sidebar/portals.rs
-msgid "Git commit"
-msgstr "Git 提交"
-
-#: crates/glint-ui/src/components/sidebar/portals.rs
-#: crates/glint-ui/src/components/time_machine/mod.rs
-msgid "Backup"
-msgstr "备份"
-
-#: crates/glint-ui/src/components/sidebar/portals.rs
-msgid "Unmount {name}"
-msgstr "卸载 {name}"
-
 #: crates/glint-ui/src/components/sidebar/rows.rs
 msgid "Quick access"
 msgstr "快速访问"
@@ -9052,10 +8977,6 @@ msgstr "固定"
 #: crates/glint-ui/src/components/sidebar/rows.rs
 msgid "Searches"
 msgstr "搜索"
-
-#: crates/glint-ui/src/components/sidebar/rows.rs
-msgid "Portals"
-msgstr "门户"
 
 #: crates/glint-ui/src/components/sidebar/rows.rs
 msgid "Remote"
@@ -9749,6 +9670,10 @@ msgid "Git"
 msgstr "Git"
 
 #: crates/glint-ui/src/components/time_machine/mod.rs
+msgid "Backup"
+msgstr "备份"
+
+#: crates/glint-ui/src/components/time_machine/mod.rs
 msgid "Journal"
 msgstr "日志"
 
@@ -9800,10 +9725,6 @@ msgstr "仍在查找更多…"
 #: crates/glint-ui/src/components/time_machine/mod.rs
 msgid "{deleted} deleted · {modified} modified · {unchanged} unchanged"
 msgstr "删除 {deleted} · 修改 {modified} · 未变 {unchanged}"
-
-#: crates/glint-ui/src/components/time_machine/mod.rs
-msgid "Mount snapshot as live folder"
-msgstr "将快照挂载为活动文件夹"
 
 #: crates/glint-ui/src/components/time_machine/mod.rs
 msgid "Changes only"
@@ -15693,14 +15614,6 @@ msgid "Restored {name}"
 msgstr "已恢复 {name}"
 
 #: crates/glint-ui/src/workspace.rs
-msgid "Mounted live portal at {path}"
-msgstr "已在 {path} 挂载活动门户"
-
-#: crates/glint-ui/src/workspace.rs
-msgid "Couldn't mount live portal"
-msgstr "无法挂载活动门户"
-
-#: crates/glint-ui/src/workspace.rs
 msgid ""
 "Glint doesn't download it: install it yourself (winget install {package}) "
 "and Glint finds it on your PATH."
@@ -15753,14 +15666,6 @@ msgid ""
 msgstr "彻底删除回收站中的所有内容？此后无法恢复。"
 
 #: crates/glint-ui/src/workspace.rs
-msgid "Unmounted live portal"
-msgstr "已卸载活动门户"
-
-#: crates/glint-ui/src/workspace.rs
-msgid "Couldn't unmount live portal"
-msgstr "无法卸载活动门户"
-
-#: crates/glint-ui/src/workspace.rs
 msgid "Couldn't unblock it"
 msgstr "无法解除阻止"
 
@@ -15791,6 +15696,10 @@ msgstr "Windows 在图片中未找到文本"
 #: crates/glint-ui/src/workspace.rs
 msgid "Couldn't read the picture"
 msgstr "无法读取图片"
+
+#: crates/glint-ui/src/workspace.rs
+msgid "Copied the path"
+msgstr "已复制路径"
 
 #: crates/glint-ui/src/workspace.rs
 msgid "Copied {n} paths"
@@ -15828,6 +15737,66 @@ msgstr "对于压缩包内的内容，预览窗格（Alt+P）显示其详情。"
 #: crates/glint-ui/src/workspace.rs
 msgid "Properties are for files on disk"
 msgstr "属性适用于磁盘上的文件"
+
+#~ msgid "Archive"
+#~ msgstr "压缩包"
+
+#~ msgid "Mount as live folder"
+#~ msgstr "挂载为活动文件夹"
+
+#~ msgid "Mount archive “{name}” as live folder"
+#~ msgstr "将压缩包“{name}”挂载为活动文件夹"
+
+#~ msgid "Search Portal"
+#~ msgstr "搜索门户"
+
+#~ msgid "Mount current folder view as live portal"
+#~ msgstr "将当前文件夹视图挂载为活动门户"
+
+#~ msgid "Unmount live portal: {name}"
+#~ msgstr "卸载活动门户：{name}"
+
+#~ msgid "Unmount"
+#~ msgstr "卸载"
+
+#~ msgid "Portal"
+#~ msgstr "门户"
+
+#~ msgid "Unmounted {name}"
+#~ msgstr "已卸载 {name}"
+
+#~ msgid "Refreshed {name}"
+#~ msgstr "已刷新 {name}"
+
+#~ msgid "Couldn't unmount {name}"
+#~ msgstr "无法卸载 {name}"
+
+#~ msgid "Couldn't refresh {name}"
+#~ msgstr "无法刷新 {name}"
+
+#~ msgid "Git commit"
+#~ msgstr "Git 提交"
+
+#~ msgid "Unmount {name}"
+#~ msgstr "卸载 {name}"
+
+#~ msgid "Portals"
+#~ msgstr "门户"
+
+#~ msgid "Mount snapshot as live folder"
+#~ msgstr "将快照挂载为活动文件夹"
+
+#~ msgid "Mounted live portal at {path}"
+#~ msgstr "已在 {path} 挂载活动门户"
+
+#~ msgid "Couldn't mount live portal"
+#~ msgstr "无法挂载活动门户"
+
+#~ msgid "Unmounted live portal"
+#~ msgstr "已卸载活动门户"
+
+#~ msgid "Couldn't unmount live portal"
+#~ msgstr "无法卸载活动门户"
 
 #~ msgid "Folder rules: sort out what comes in…"
 #~ msgstr "文件夹规则：整理新进入的内容…"

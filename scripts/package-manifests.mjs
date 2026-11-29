@@ -197,7 +197,7 @@ const scoop = {
             "if ($cmd -eq 'uninstall' -and (Get-Service ShadUIRipgrepIndex -ErrorAction SilentlyContinue)) {",
             "    Start-Process \"$dir\\shadui-index.exe\" -ArgumentList uninstall -Verb RunAs -Wait",
             "}",
-            "# Live Portals and the remotes shown in File Explorer: no program would be left to fill their placeholders in.",
+            "# The live portals of 0.15 to 0.18 and the remotes shown in File Explorer: no program would be left to fill their placeholders in.",
             "if ($cmd -eq 'uninstall') { Start-Process \"$dir\\Glint.exe\" -ArgumentList 'portals', 'remove' -Wait }",
             ...removeExplorerVerbs.trim().split("\n"),
         ],

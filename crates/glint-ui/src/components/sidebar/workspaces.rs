@@ -505,7 +505,6 @@ impl Sidebar {
                 each("delete"),
             )));
         }
-        self.portal_menu = None;
         self.workspace_menu = tab_menu::Popup::open(
             nodes.into_iter().flatten().collect(),
             t!("Workspaces"),

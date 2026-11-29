@@ -34,7 +34,7 @@ A native Windows app written in Rust. Free, open source, and no account.
 -   **Labels, tags and comments that stay with the file.** A colored label that says a status, tags, and a note on any file or folder, kept in the file itself, so they survive any program's renames, moves and copies. `label:`, `tag:` and `comment:` find them as you type, and XYplorer's come along in one press.
 -   **A preview for nearly every file.** `Space` shows it full size: code, Markdown, PDFs, Word documents without Office, spreadsheets and databases you can query with SQL, videos, and every file's bytes.
 -   **More to do with files.** Trim and shrink videos, merge and split PDFs, query CSV and Parquet files of any size, convert documents, take personal info out of photos, rename hundreds of files at once (by pattern or by example), and take it all back with `Ctrl+Z`.
--   **Folders with a past.** **Time Machine** (`Ctrl+Shift+H`) lays a folder's history out from Windows' shadow copies, its Git commits and its backups, and restores from it. **Live portals** open an archive, a Git commit or a backup as a real folder any app can use, and a `glint://` link finds a file wherever it moves on its drive.
+-   **Folders with a past.** **Time Machine** (`Ctrl+Shift+H`) lays a folder's history out from Windows' shadow copies, its Git commits and its backups, and restores from it. A `glint://` link finds a file wherever it moves on its drive.
 -   **Tabs, two panes, a terminal and Git.** Each pane has its own tabs, two folders compare and sync down through every subfolder, a terminal under the files follows the folder you're in, and every file shows its Git status.
 -   **Still Windows.** Copy, move and delete run on Windows' own file engine, with its progress, *Replace or Skip*, Recycle Bin and UAC. The clipboard, drag and drop and Windows' own context menu work with File Explorer and every other app.
 -   **AI agents use it too.** Through its [MCP server](#ai-agents), Claude, Copilot, Cursor and other agents find files on every drive in milliseconds, measure folders and search inside files.
@@ -305,7 +305,6 @@ A tour of what Glint does. **Every feature, in detail: [docs/features.md](docs/f
 -   **Share.** Send files to phones and computers nearby with LocalSend, or through Windows' own Share, from one dialog.
 -   **Backups.** A folder backed up with restic, encrypted, every day or week; your backups and Windows' restore points show in **Previous versions**.
 -   **Time Machine** (`Ctrl+Shift+H`): a folder's past on one timeline, from shadow copies, Git commits, restic backups and the drive's change journal, with what was deleted, changed or added since, and **Restore**.
--   **Live portals.** An archive, a saved search, a Git commit or a restic snapshot as a real folder in your user folder, through Windows' Cloud Files API: any app opens what's in it, read from the source only when needed.
 -   **A copy queue** with pause and resume, where each copy is read back and compared with its original.
 
 [More about remotes, sending and backups →](docs/features.md#files-in-other-places)
@@ -354,7 +353,6 @@ A tour of what Glint does. **Every feature, in detail: [docs/features.md](docs/f
 | A file in use | *The action can't be completed*, sometimes naming the program | The programs holding it open, and **End** to close one |
 | Where did a file go? | Not shown | What was renamed, moved and deleted in the last 30 days, with where it is now |
 | A folder's past | Previous versions, one item at a time | Time Machine: shadow copies, Git commits, backups and the change journal on one timeline, with Restore |
-| Archives and commits as folders | Zip files, inside File Explorer only | Live portals: an archive, a Git commit or a backup as a real folder every app can open |
 | A link to a file | A shortcut, which breaks when the file moves | A `glint://` link that follows it through renames and moves on its drive |
 | Renaming many files | One name for all, numbered (1), (2)… | Patterns, numbering, dates, find and replace, or by example, with a preview and Undo |
 | Checksums | Not shown (PowerShell's `Get-FileHash`) | SHA-256, BLAKE3 and CRC32 in the File X-Ray, compared with one you paste |
@@ -522,7 +520,6 @@ Glint is Rust from end to end. [GPUI](https://www.gpui.rs/), the UI framework of
 -   **Opening folders from Windows**: per-user shell verbs under `HKEY_CURRENT_USER\Software\Classes` (no administrator rights) run `Glint.exe "%V"`, and a later launch hands its folders to the window that's open (a named mutex decides which copy is first; the later one sends its folders to the first's hidden message window as `WM_COPYDATA` and ends). What Glint can't open goes back to File Explorer before any window shows. See [docs/explorer-integration.md](docs/explorer-integration.md).
 -   **Instant search**: a Windows service in Rust ([`crates/shadui-index`](crates/shadui-index), built as `shadui-index.exe`) that reads each NTFS volume's Master File Table in one sequential pass and follows its USN journal. See [docs/instant-search.md](docs/instant-search.md).
 -   **Time Machine**: the folder's shadow copies (as Previous versions finds them), its Git history read by gitoxide, its restic snapshots and the drive's change journal, merged into one timeline and compared with the folder as it is now. A file a restore would replace goes to the Recycle Bin first.
--   **Live portals**: Windows' Cloud Files API, the one OneDrive uses. Each portal is a sync root of its own under `%USERPROFILE%\Glint portals`, its placeholders made from the archive's, the search's, the commit's or the snapshot's listing, and a file's bytes are read from that source when an app first opens it. Glint connects the portals again as it starts, and `Glint.exe portals remove` (which the uninstallers run) takes them out of Windows.
 -   **Links**: a `glint://` link holds the file's ID and its volume's serial number, opened again with `OpenFileById` wherever the file has moved on that volume; the instant search index finds the ID next, and the path saved in the link comes last, looked at only on this PC's own drives. Only the installed copy (or the Microsoft Store's, through its package) answers the links.
 
 </details>

@@ -75,7 +75,7 @@ pub async fn ondemand_unmount(id: String) -> Result<(), String> {
     .await
 }
 
-/// Takes every remote out of File Explorer, for the uninstallers (`Glint.exe portals remove`, portals.rs).
+/// Takes every remote out of File Explorer, for the uninstallers (`Glint.exe portals remove`, retired.rs).
 pub fn remove_all() {
     let mounts = saved();
     for mount in &mounts {

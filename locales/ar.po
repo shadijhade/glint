@@ -447,7 +447,6 @@ msgstr "غير معدّل"
 #: crates/glint-ui/src/components/menus/item.rs
 #: crates/glint-ui/src/components/preview/frame.rs
 #: crates/glint-ui/src/components/preview/pdf.rs
-#: crates/glint-ui/src/components/sidebar/portals.rs
 #: crates/glint-ui/src/components/tab_strip/mod.rs
 #: crates/glint-ui/src/dialogs/password.rs
 #: crates/glint-ui/src/dialogs/versions.rs crates/glint-ui/src/notices.rs
@@ -677,7 +676,6 @@ msgstr "الشبكة: الحجم المعتاد"
 #: crates/glint-ui/src/components/menus/folder.rs
 #: crates/glint-ui/src/components/palette/commands.rs
 #: crates/glint-ui/src/components/settings/tools.rs
-#: crates/glint-ui/src/components/sidebar/portals.rs
 #: crates/glint-ui/src/dialogs/check.rs crates/glint-ui/src/dialogs/cleanup.rs
 #: crates/glint-ui/src/dialogs/history.rs
 #: crates/glint-ui/src/dialogs/timeline.rs
@@ -3889,7 +3887,6 @@ msgstr "إعادة تسمية في الشريط الجانبي…"
 
 #: crates/glint-ui/src/components/menus/folder.rs
 #: crates/glint-ui/src/components/menus/item.rs
-#: crates/glint-ui/src/components/sidebar/portals.rs
 msgid "Copy path"
 msgstr "نسخ المسار"
 
@@ -4372,16 +4369,6 @@ msgstr "إلغاء الحظر"
 #: crates/glint-ui/src/components/menus/item.rs
 msgid "Program"
 msgstr "برنامج"
-
-#: crates/glint-ui/src/components/menus/item.rs
-#: crates/glint-ui/src/components/sidebar/portals.rs
-msgid "Archive"
-msgstr "أرشيف"
-
-#: crates/glint-ui/src/components/menus/item.rs
-#: crates/glint-ui/src/components/time_machine/mod.rs
-msgid "Mount as live folder"
-msgstr "تحميل كمجلد حي"
 
 #: crates/glint-ui/src/components/menus/item.rs
 msgid "Mount"
@@ -5291,22 +5278,6 @@ msgstr "تنظيف هذا المجلد: مخرجات البناء وذاكرة �
 #: crates/glint-ui/src/components/palette/commands.rs
 msgid "Copy unbreakable permalink"
 msgstr "نسخ رابط دائم لا ينقطع"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Mount archive “{name}” as live folder"
-msgstr "تحميل الأرشيف «{name}» كمجلد حي"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Search Portal"
-msgstr "بوابة بحث"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Mount current folder view as live portal"
-msgstr "تحميل عرض المجلد الحالي كبوابة حية"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Unmount live portal: {name}"
-msgstr "إلغاء تحميل البوابة الحية: {name}"
 
 #: crates/glint-ui/src/components/palette/commands.rs
 msgid "Type a sum: 3 ft to cm, 1 GiB / (3 MB/s) to s, 0x1F + 1"
@@ -8860,7 +8831,6 @@ msgid "Browse"
 msgstr "التصفح"
 
 #: crates/glint-ui/src/components/settings/pages.rs
-#: crates/glint-ui/src/components/sidebar/portals.rs
 #: crates/glint-ui/src/dialogs/shortcuts.rs
 msgid "Search"
 msgstr "البحث"
@@ -9153,9 +9123,6 @@ msgstr "ملف الإعدادات"
 #: crates/glint-ui/src/components/settings/transfer.rs
 #, fuzzy
 #| msgid ""
-#| "Settings, pinned folders, saved searches, connections and folder rules, "
-#| "to bring to another PC. Never a password: those stay with Windows and "
-#| "rclone."
 msgid ""
 "Settings, pinned folders, saved searches and connections, to bring to "
 "another PC. Never a password: those stay with Windows and rclone."
@@ -9352,48 +9319,6 @@ msgstr "الاسم في الشريط الجانبي"
 msgid "Leave it empty to use its own name."
 msgstr "اتركه فارغًا لاستخدام اسمه الأصلي."
 
-#: crates/glint-ui/src/components/sidebar/portals.rs
-msgid "Unmount"
-msgstr "إلغاء التحميل"
-
-#: crates/glint-ui/src/components/sidebar/portals.rs
-msgid "Portal"
-msgstr "بوابة"
-
-#: crates/glint-ui/src/components/sidebar/portals.rs
-#: crates/glint-ui/src/workspace.rs
-msgid "Copied the path"
-msgstr "تم نسخ المسار"
-
-#: crates/glint-ui/src/components/sidebar/portals.rs
-msgid "Unmounted {name}"
-msgstr "تم إلغاء تحميل {name}"
-
-#: crates/glint-ui/src/components/sidebar/portals.rs
-msgid "Refreshed {name}"
-msgstr "تم تحديث {name}"
-
-#: crates/glint-ui/src/components/sidebar/portals.rs
-msgid "Couldn't unmount {name}"
-msgstr "تعذّر إلغاء تحميل {name}"
-
-#: crates/glint-ui/src/components/sidebar/portals.rs
-msgid "Couldn't refresh {name}"
-msgstr "تعذّر تحديث {name}"
-
-#: crates/glint-ui/src/components/sidebar/portals.rs
-msgid "Git commit"
-msgstr "إيداع Git"
-
-#: crates/glint-ui/src/components/sidebar/portals.rs
-#: crates/glint-ui/src/components/time_machine/mod.rs
-msgid "Backup"
-msgstr "نسخة احتياطية"
-
-#: crates/glint-ui/src/components/sidebar/portals.rs
-msgid "Unmount {name}"
-msgstr "إلغاء تحميل {name}"
-
 #: crates/glint-ui/src/components/sidebar/rows.rs
 msgid "Quick access"
 msgstr "الوصول السريع"
@@ -9405,10 +9330,6 @@ msgstr "المثبّتة"
 #: crates/glint-ui/src/components/sidebar/rows.rs
 msgid "Searches"
 msgstr "عمليات البحث"
-
-#: crates/glint-ui/src/components/sidebar/rows.rs
-msgid "Portals"
-msgstr "البوابات"
 
 #: crates/glint-ui/src/components/sidebar/rows.rs
 msgid "Remote"
@@ -10167,6 +10088,10 @@ msgid "Git"
 msgstr "Git"
 
 #: crates/glint-ui/src/components/time_machine/mod.rs
+msgid "Backup"
+msgstr "نسخة احتياطية"
+
+#: crates/glint-ui/src/components/time_machine/mod.rs
 msgid "Journal"
 msgstr "سجل التغييرات"
 
@@ -10218,10 +10143,6 @@ msgstr "جارٍ البحث عن المزيد…"
 #: crates/glint-ui/src/components/time_machine/mod.rs
 msgid "{deleted} deleted · {modified} modified · {unchanged} unchanged"
 msgstr "المحذوفة: {deleted} · المعدّلة: {modified} · دون تغيير: {unchanged}"
-
-#: crates/glint-ui/src/components/time_machine/mod.rs
-msgid "Mount snapshot as live folder"
-msgstr "تحميل اللقطة كمجلد حي"
 
 #: crates/glint-ui/src/components/time_machine/mod.rs
 msgid "Changes only"
@@ -16842,14 +16763,6 @@ msgid "Restored {name}"
 msgstr "تمت استعادة {name}"
 
 #: crates/glint-ui/src/workspace.rs
-msgid "Mounted live portal at {path}"
-msgstr "تم تحميل البوابة الحية في {path}"
-
-#: crates/glint-ui/src/workspace.rs
-msgid "Couldn't mount live portal"
-msgstr "تعذر تحميل البوابة الحية"
-
-#: crates/glint-ui/src/workspace.rs
 msgid ""
 "Glint doesn't download it: install it yourself (winget install {package}) "
 "and Glint finds it on your PATH."
@@ -16904,14 +16817,6 @@ msgid ""
 msgstr "هل تريد حذف كل ما في سلة المحذوفات نهائيًا؟ لا يمكن استعادته بعد ذلك."
 
 #: crates/glint-ui/src/workspace.rs
-msgid "Unmounted live portal"
-msgstr "تم إلغاء تحميل البوابة الحية"
-
-#: crates/glint-ui/src/workspace.rs
-msgid "Couldn't unmount live portal"
-msgstr "تعذر إلغاء تحميل البوابة الحية"
-
-#: crates/glint-ui/src/workspace.rs
 msgid "Couldn't unblock it"
 msgstr "تعذر إلغاء حظره"
 
@@ -16942,6 +16847,10 @@ msgstr "لم يعثر Windows على نص في الصورة"
 #: crates/glint-ui/src/workspace.rs
 msgid "Couldn't read the picture"
 msgstr "تعذرت قراءة الصورة"
+
+#: crates/glint-ui/src/workspace.rs
+msgid "Copied the path"
+msgstr "تم نسخ المسار"
 
 #: crates/glint-ui/src/workspace.rs
 msgid "Copied {n} paths"
@@ -16979,6 +16888,66 @@ msgstr "لعنصر داخل أرشيف، يعرض جزء المعاينة (Alt+P
 #: crates/glint-ui/src/workspace.rs
 msgid "Properties are for files on disk"
 msgstr "الخصائص متاحة للملفات الموجودة على القرص"
+
+#~ msgid "Archive"
+#~ msgstr "أرشيف"
+
+#~ msgid "Mount as live folder"
+#~ msgstr "تحميل كمجلد حي"
+
+#~ msgid "Mount archive “{name}” as live folder"
+#~ msgstr "تحميل الأرشيف «{name}» كمجلد حي"
+
+#~ msgid "Search Portal"
+#~ msgstr "بوابة بحث"
+
+#~ msgid "Mount current folder view as live portal"
+#~ msgstr "تحميل عرض المجلد الحالي كبوابة حية"
+
+#~ msgid "Unmount live portal: {name}"
+#~ msgstr "إلغاء تحميل البوابة الحية: {name}"
+
+#~ msgid "Unmount"
+#~ msgstr "إلغاء التحميل"
+
+#~ msgid "Portal"
+#~ msgstr "بوابة"
+
+#~ msgid "Unmounted {name}"
+#~ msgstr "تم إلغاء تحميل {name}"
+
+#~ msgid "Refreshed {name}"
+#~ msgstr "تم تحديث {name}"
+
+#~ msgid "Couldn't unmount {name}"
+#~ msgstr "تعذّر إلغاء تحميل {name}"
+
+#~ msgid "Couldn't refresh {name}"
+#~ msgstr "تعذّر تحديث {name}"
+
+#~ msgid "Git commit"
+#~ msgstr "إيداع Git"
+
+#~ msgid "Unmount {name}"
+#~ msgstr "إلغاء تحميل {name}"
+
+#~ msgid "Portals"
+#~ msgstr "البوابات"
+
+#~ msgid "Mount snapshot as live folder"
+#~ msgstr "تحميل اللقطة كمجلد حي"
+
+#~ msgid "Mounted live portal at {path}"
+#~ msgstr "تم تحميل البوابة الحية في {path}"
+
+#~ msgid "Couldn't mount live portal"
+#~ msgstr "تعذر تحميل البوابة الحية"
+
+#~ msgid "Unmounted live portal"
+#~ msgstr "تم إلغاء تحميل البوابة الحية"
+
+#~ msgid "Couldn't unmount live portal"
+#~ msgstr "تعذر إلغاء تحميل البوابة الحية"
 
 #~ msgid "Folder rules: sort out what comes in…"
 #~ msgstr "قواعد المجلدات: ترتيب ما يصل…"

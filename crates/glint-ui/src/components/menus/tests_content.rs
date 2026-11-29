@@ -57,7 +57,6 @@ fn suggested_never_repeats_a_row_the_menu_leads_with_and_holds_two_at_most() {
     let picks = [
         pick("do:extract-here"),
         pick("do:open-with-its-app"),
-        pick("do:pin-portal"),
         pick("do:compress:zip"),
         pick("do:defender"),
     ];
@@ -74,11 +73,14 @@ fn suggested_never_repeats_a_row_the_menu_leads_with_and_holds_two_at_most() {
         .iter()
         .position(|l| l == "# Suggested")
         .expect("a Suggested section");
-    assert_eq!(&all[at + 1..at + 3], ["Mount as live folder", "Compress to › Zip file"]);
+    assert_eq!(
+        &all[at + 1..at + 3],
+        ["Compress to › Zip file", "Scan with Microsoft Defender"]
+    );
     assert_eq!(all.iter().filter(|l| *l == "Extract here").count(), 1, "{all:?}");
-    // It sits under the rows the menu leads with, above the kind's section.
+    // It sits under the rows the menu leads with.
     let open = all.iter().position(|l| l == "Open").unwrap();
-    assert!(open < at && at < all.iter().position(|l| l == "# Archive").unwrap());
+    assert!(open < at);
 }
 
 #[test]
@@ -165,8 +167,6 @@ fn an_archive_has_extract_here_right_after_open_and_its_app_after_that() {
     let menu = item_menu(&[text("pack.zip")], &ctx());
     let rows = top(&menu);
     assert_eq!(&rows[..4], ["Open", "Extract here", "Open with its app", "Quick Look"]);
-    assert!(labels(&menu).contains(&"# Archive".to_string()));
-    assert!(find(&menu, "Mount as live folder").is_some());
     // The tab and the app picker are one More away.
     let more = labels(submenu(&menu, "More"));
     assert!(more.contains(&"Open in new tab".to_string()) && more.contains(&"Open with…".to_string()));
@@ -327,7 +327,6 @@ fn nothing_the_old_menus_had_for_these_kinds_is_lost() {
             vec![
                 "do:extract-here",
                 "do:open-with-its-app",
-                "do:pin-portal",
                 "task:open-in-new-tabs",
                 "task:open-with",
             ],

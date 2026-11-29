@@ -189,7 +189,7 @@ Var OldDesktopShortcut
     ${If} $R0 == $R1
       DeleteRegKey HKCU "Software\Classes\glint"
     ${EndIf}
-    ; Live Portals and the remotes shown in File Explorer (portals.rs): no program would be left to fill
+    ; The live portals of 0.15 to 0.18 and the remotes shown in File Explorer (retired.rs): no program would be left to fill
     ; their placeholders in.
     ExecWait '"$INSTDIR\${MAINBINARYNAME}.exe" portals remove'
     nsExec::ExecToStack 'sc.exe query ShadUIRipgrepIndex'

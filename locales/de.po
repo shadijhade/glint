@@ -447,7 +447,6 @@ msgstr "Unverändert"
 #: crates/glint-ui/src/components/menus/item.rs
 #: crates/glint-ui/src/components/preview/frame.rs
 #: crates/glint-ui/src/components/preview/pdf.rs
-#: crates/glint-ui/src/components/sidebar/portals.rs
 #: crates/glint-ui/src/components/tab_strip/mod.rs
 #: crates/glint-ui/src/dialogs/password.rs
 #: crates/glint-ui/src/dialogs/versions.rs crates/glint-ui/src/notices.rs
@@ -682,7 +681,6 @@ msgstr "Raster: die übliche Größe"
 #: crates/glint-ui/src/components/menus/folder.rs
 #: crates/glint-ui/src/components/palette/commands.rs
 #: crates/glint-ui/src/components/settings/tools.rs
-#: crates/glint-ui/src/components/sidebar/portals.rs
 #: crates/glint-ui/src/dialogs/check.rs crates/glint-ui/src/dialogs/cleanup.rs
 #: crates/glint-ui/src/dialogs/history.rs
 #: crates/glint-ui/src/dialogs/timeline.rs
@@ -3903,7 +3901,6 @@ msgstr "In der Seitenleiste umbenennen…"
 
 #: crates/glint-ui/src/components/menus/folder.rs
 #: crates/glint-ui/src/components/menus/item.rs
-#: crates/glint-ui/src/components/sidebar/portals.rs
 msgid "Copy path"
 msgstr "Pfad kopieren"
 
@@ -4344,16 +4341,6 @@ msgstr "Blockierung aufheben"
 #: crates/glint-ui/src/components/menus/item.rs
 msgid "Program"
 msgstr "Programm"
-
-#: crates/glint-ui/src/components/menus/item.rs
-#: crates/glint-ui/src/components/sidebar/portals.rs
-msgid "Archive"
-msgstr "Archiv"
-
-#: crates/glint-ui/src/components/menus/item.rs
-#: crates/glint-ui/src/components/time_machine/mod.rs
-msgid "Mount as live folder"
-msgstr "Als Live-Ordner einbinden"
 
 #: crates/glint-ui/src/components/menus/item.rs
 msgid "Mount"
@@ -5257,22 +5244,6 @@ msgstr "Diesen Ordner aufräumen: Build-Ausgaben und Paket-Caches"
 #: crates/glint-ui/src/components/palette/commands.rs
 msgid "Copy unbreakable permalink"
 msgstr "Unzerbrechlichen Permalink kopieren"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Mount archive “{name}” as live folder"
-msgstr "Archiv „{name}“ als Live-Ordner einbinden"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Search Portal"
-msgstr "Portal durchsuchen"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Mount current folder view as live portal"
-msgstr "Aktuelle Ordneransicht als Live-Portal einbinden"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Unmount live portal: {name}"
-msgstr "Live-Portal trennen: {name}"
 
 #: crates/glint-ui/src/components/palette/commands.rs
 msgid "Type a sum: 3 ft to cm, 1 GiB / (3 MB/s) to s, 0x1F + 1"
@@ -8846,7 +8817,6 @@ msgid "Browse"
 msgstr "Durchsuchen"
 
 #: crates/glint-ui/src/components/settings/pages.rs
-#: crates/glint-ui/src/components/sidebar/portals.rs
 #: crates/glint-ui/src/dialogs/shortcuts.rs
 msgid "Search"
 msgstr "Suche"
@@ -9146,9 +9116,6 @@ msgstr "Einstellungsdatei"
 #: crates/glint-ui/src/components/settings/transfer.rs
 #, fuzzy
 #| msgid ""
-#| "Settings, pinned folders, saved searches, connections and folder rules, "
-#| "to bring to another PC. Never a password: those stay with Windows and "
-#| "rclone."
 msgid ""
 "Settings, pinned folders, saved searches and connections, to bring to "
 "another PC. Never a password: those stay with Windows and rclone."
@@ -9345,48 +9312,6 @@ msgstr "Name in der Seitenleiste"
 msgid "Leave it empty to use its own name."
 msgstr "Leer lassen, um den eigenen Namen zu verwenden."
 
-#: crates/glint-ui/src/components/sidebar/portals.rs
-msgid "Unmount"
-msgstr "Trennen"
-
-#: crates/glint-ui/src/components/sidebar/portals.rs
-msgid "Portal"
-msgstr "Portal"
-
-#: crates/glint-ui/src/components/sidebar/portals.rs
-#: crates/glint-ui/src/workspace.rs
-msgid "Copied the path"
-msgstr "Pfad kopiert"
-
-#: crates/glint-ui/src/components/sidebar/portals.rs
-msgid "Unmounted {name}"
-msgstr "{name} getrennt"
-
-#: crates/glint-ui/src/components/sidebar/portals.rs
-msgid "Refreshed {name}"
-msgstr "{name} aktualisiert"
-
-#: crates/glint-ui/src/components/sidebar/portals.rs
-msgid "Couldn't unmount {name}"
-msgstr "{name} konnte nicht getrennt werden"
-
-#: crates/glint-ui/src/components/sidebar/portals.rs
-msgid "Couldn't refresh {name}"
-msgstr "{name} konnte nicht aktualisiert werden"
-
-#: crates/glint-ui/src/components/sidebar/portals.rs
-msgid "Git commit"
-msgstr "Git-Commit"
-
-#: crates/glint-ui/src/components/sidebar/portals.rs
-#: crates/glint-ui/src/components/time_machine/mod.rs
-msgid "Backup"
-msgstr "Sicherung"
-
-#: crates/glint-ui/src/components/sidebar/portals.rs
-msgid "Unmount {name}"
-msgstr "{name} trennen"
-
 #: crates/glint-ui/src/components/sidebar/rows.rs
 msgid "Quick access"
 msgstr "Schnellzugriff"
@@ -9398,10 +9323,6 @@ msgstr "Angeheftet"
 #: crates/glint-ui/src/components/sidebar/rows.rs
 msgid "Searches"
 msgstr "Suchen"
-
-#: crates/glint-ui/src/components/sidebar/rows.rs
-msgid "Portals"
-msgstr "Portale"
 
 #: crates/glint-ui/src/components/sidebar/rows.rs
 msgid "Remote"
@@ -10128,6 +10049,10 @@ msgid "Git"
 msgstr "Git"
 
 #: crates/glint-ui/src/components/time_machine/mod.rs
+msgid "Backup"
+msgstr "Sicherung"
+
+#: crates/glint-ui/src/components/time_machine/mod.rs
 msgid "Journal"
 msgstr "Journal"
 
@@ -10179,10 +10104,6 @@ msgstr "Die Suche nach weiteren läuft noch…"
 #: crates/glint-ui/src/components/time_machine/mod.rs
 msgid "{deleted} deleted · {modified} modified · {unchanged} unchanged"
 msgstr "{deleted} gelöscht · {modified} geändert · {unchanged} unverändert"
-
-#: crates/glint-ui/src/components/time_machine/mod.rs
-msgid "Mount snapshot as live folder"
-msgstr "Snapshot als Live-Ordner einbinden"
 
 #: crates/glint-ui/src/components/time_machine/mod.rs
 msgid "Changes only"
@@ -16402,14 +16323,6 @@ msgid "Restored {name}"
 msgstr "{name} wiederhergestellt"
 
 #: crates/glint-ui/src/workspace.rs
-msgid "Mounted live portal at {path}"
-msgstr "Live-Portal eingebunden unter {path}"
-
-#: crates/glint-ui/src/workspace.rs
-msgid "Couldn't mount live portal"
-msgstr "Das Live-Portal konnte nicht eingebunden werden"
-
-#: crates/glint-ui/src/workspace.rs
 msgid ""
 "Glint doesn't download it: install it yourself (winget install {package}) "
 "and Glint finds it on your PATH."
@@ -16466,14 +16379,6 @@ msgstr ""
 "wiederherstellen."
 
 #: crates/glint-ui/src/workspace.rs
-msgid "Unmounted live portal"
-msgstr "Live-Portal ausgehängt"
-
-#: crates/glint-ui/src/workspace.rs
-msgid "Couldn't unmount live portal"
-msgstr "Das Live-Portal konnte nicht ausgehängt werden"
-
-#: crates/glint-ui/src/workspace.rs
 msgid "Couldn't unblock it"
 msgstr "Die Blockierung konnte nicht aufgehoben werden"
 
@@ -16504,6 +16409,10 @@ msgstr "Windows hat im Bild keinen Text gefunden"
 #: crates/glint-ui/src/workspace.rs
 msgid "Couldn't read the picture"
 msgstr "Das Bild konnte nicht gelesen werden"
+
+#: crates/glint-ui/src/workspace.rs
+msgid "Copied the path"
+msgstr "Pfad kopiert"
 
 #: crates/glint-ui/src/workspace.rs
 msgid "Copied {n} paths"
@@ -16542,6 +16451,66 @@ msgstr ""
 #: crates/glint-ui/src/workspace.rs
 msgid "Properties are for files on disk"
 msgstr "Eigenschaften gibt es für Dateien auf dem Datenträger"
+
+#~ msgid "Archive"
+#~ msgstr "Archiv"
+
+#~ msgid "Mount as live folder"
+#~ msgstr "Als Live-Ordner einbinden"
+
+#~ msgid "Mount archive “{name}” as live folder"
+#~ msgstr "Archiv „{name}“ als Live-Ordner einbinden"
+
+#~ msgid "Search Portal"
+#~ msgstr "Portal durchsuchen"
+
+#~ msgid "Mount current folder view as live portal"
+#~ msgstr "Aktuelle Ordneransicht als Live-Portal einbinden"
+
+#~ msgid "Unmount live portal: {name}"
+#~ msgstr "Live-Portal trennen: {name}"
+
+#~ msgid "Unmount"
+#~ msgstr "Trennen"
+
+#~ msgid "Portal"
+#~ msgstr "Portal"
+
+#~ msgid "Unmounted {name}"
+#~ msgstr "{name} getrennt"
+
+#~ msgid "Refreshed {name}"
+#~ msgstr "{name} aktualisiert"
+
+#~ msgid "Couldn't unmount {name}"
+#~ msgstr "{name} konnte nicht getrennt werden"
+
+#~ msgid "Couldn't refresh {name}"
+#~ msgstr "{name} konnte nicht aktualisiert werden"
+
+#~ msgid "Git commit"
+#~ msgstr "Git-Commit"
+
+#~ msgid "Unmount {name}"
+#~ msgstr "{name} trennen"
+
+#~ msgid "Portals"
+#~ msgstr "Portale"
+
+#~ msgid "Mount snapshot as live folder"
+#~ msgstr "Snapshot als Live-Ordner einbinden"
+
+#~ msgid "Mounted live portal at {path}"
+#~ msgstr "Live-Portal eingebunden unter {path}"
+
+#~ msgid "Couldn't mount live portal"
+#~ msgstr "Das Live-Portal konnte nicht eingebunden werden"
+
+#~ msgid "Unmounted live portal"
+#~ msgstr "Live-Portal ausgehängt"
+
+#~ msgid "Couldn't unmount live portal"
+#~ msgstr "Das Live-Portal konnte nicht ausgehängt werden"
 
 #~ msgid "Folder rules: sort out what comes in…"
 #~ msgstr "Ordnerregeln: Neues automatisch sortieren…"

@@ -1813,55 +1813,6 @@ fn inspect_and_clean(inputs: &Inputs, place: &Place) -> Vec<Command> {
                 MenuEvent::CopyPermalink { path: sel.clone() },
             ),
         );
-        let name = base_name(sel).to_string();
-        if glint_core::archive::is_archive_name(sel) {
-            add(
-                on_disk_only,
-                menu(
-                    "mount-portal-archive",
-                    t!("Mount archive “{name}” as live folder", name = name),
-                    I::Pin,
-                    MenuEvent::PinPortal {
-                        name: base_name(sel).to_string(),
-                        source: glint_core::portals::PortalSource::Archive {
-                            archive_path: sel.clone(),
-                        },
-                    },
-                ),
-            );
-        }
-    }
-    if inputs.finding {
-        let root = folder.clone();
-        let label_name = if root.is_empty() {
-            t!("Search Portal").to_string()
-        } else {
-            format!("Search {}", base_name(&root))
-        };
-        add(
-            true,
-            menu(
-                "mount-portal-search",
-                t!("Mount current folder view as live portal"),
-                I::Pin,
-                MenuEvent::PinPortal {
-                    name: label_name,
-                    source: glint_core::portals::PortalSource::SavedSearch {
-                        query: String::new(),
-                        root,
-                    },
-                },
-            ),
-        );
-    }
-    for portal in glint_core::portals::portals_list() {
-        let cmd_id = format!("unmount-portal-{}", portal.id);
-        out.push(menu(
-            &cmd_id,
-            t!("Unmount live portal: {name}", name = portal.name),
-            I::PinOff,
-            MenuEvent::UnpinPortal { id: portal.id },
-        ));
     }
     out
 }

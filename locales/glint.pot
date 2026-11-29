@@ -446,7 +446,6 @@ msgstr ""
 #: crates/glint-ui/src/components/menus/item.rs
 #: crates/glint-ui/src/components/preview/frame.rs
 #: crates/glint-ui/src/components/preview/pdf.rs
-#: crates/glint-ui/src/components/sidebar/portals.rs
 #: crates/glint-ui/src/components/tab_strip/mod.rs
 #: crates/glint-ui/src/dialogs/password.rs
 #: crates/glint-ui/src/dialogs/versions.rs crates/glint-ui/src/notices.rs
@@ -669,7 +668,6 @@ msgstr ""
 #: crates/glint-ui/src/components/menus/folder.rs
 #: crates/glint-ui/src/components/palette/commands.rs
 #: crates/glint-ui/src/components/settings/tools.rs
-#: crates/glint-ui/src/components/sidebar/portals.rs
 #: crates/glint-ui/src/dialogs/check.rs crates/glint-ui/src/dialogs/cleanup.rs
 #: crates/glint-ui/src/dialogs/history.rs
 #: crates/glint-ui/src/dialogs/timeline.rs
@@ -3743,7 +3741,6 @@ msgstr ""
 
 #: crates/glint-ui/src/components/menus/folder.rs
 #: crates/glint-ui/src/components/menus/item.rs
-#: crates/glint-ui/src/components/sidebar/portals.rs
 msgid "Copy path"
 msgstr ""
 
@@ -4181,16 +4178,6 @@ msgstr ""
 
 #: crates/glint-ui/src/components/menus/item.rs
 msgid "Program"
-msgstr ""
-
-#: crates/glint-ui/src/components/menus/item.rs
-#: crates/glint-ui/src/components/sidebar/portals.rs
-msgid "Archive"
-msgstr ""
-
-#: crates/glint-ui/src/components/menus/item.rs
-#: crates/glint-ui/src/components/time_machine/mod.rs
-msgid "Mount as live folder"
 msgstr ""
 
 #: crates/glint-ui/src/components/menus/item.rs
@@ -5064,22 +5051,6 @@ msgstr ""
 
 #: crates/glint-ui/src/components/palette/commands.rs
 msgid "Copy unbreakable permalink"
-msgstr ""
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Mount archive “{name}” as live folder"
-msgstr ""
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Search Portal"
-msgstr ""
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Mount current folder view as live portal"
-msgstr ""
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Unmount live portal: {name}"
 msgstr ""
 
 #: crates/glint-ui/src/components/palette/commands.rs
@@ -8479,7 +8450,6 @@ msgid "Browse"
 msgstr ""
 
 #: crates/glint-ui/src/components/settings/pages.rs
-#: crates/glint-ui/src/components/sidebar/portals.rs
 #: crates/glint-ui/src/dialogs/shortcuts.rs
 msgid "Search"
 msgstr ""
@@ -8953,48 +8923,6 @@ msgstr ""
 msgid "Leave it empty to use its own name."
 msgstr ""
 
-#: crates/glint-ui/src/components/sidebar/portals.rs
-msgid "Unmount"
-msgstr ""
-
-#: crates/glint-ui/src/components/sidebar/portals.rs
-msgid "Portal"
-msgstr ""
-
-#: crates/glint-ui/src/components/sidebar/portals.rs
-#: crates/glint-ui/src/workspace.rs
-msgid "Copied the path"
-msgstr ""
-
-#: crates/glint-ui/src/components/sidebar/portals.rs
-msgid "Unmounted {name}"
-msgstr ""
-
-#: crates/glint-ui/src/components/sidebar/portals.rs
-msgid "Refreshed {name}"
-msgstr ""
-
-#: crates/glint-ui/src/components/sidebar/portals.rs
-msgid "Couldn't unmount {name}"
-msgstr ""
-
-#: crates/glint-ui/src/components/sidebar/portals.rs
-msgid "Couldn't refresh {name}"
-msgstr ""
-
-#: crates/glint-ui/src/components/sidebar/portals.rs
-msgid "Git commit"
-msgstr ""
-
-#: crates/glint-ui/src/components/sidebar/portals.rs
-#: crates/glint-ui/src/components/time_machine/mod.rs
-msgid "Backup"
-msgstr ""
-
-#: crates/glint-ui/src/components/sidebar/portals.rs
-msgid "Unmount {name}"
-msgstr ""
-
 #: crates/glint-ui/src/components/sidebar/rows.rs
 msgid "Quick access"
 msgstr ""
@@ -9005,10 +8933,6 @@ msgstr ""
 
 #: crates/glint-ui/src/components/sidebar/rows.rs
 msgid "Searches"
-msgstr ""
-
-#: crates/glint-ui/src/components/sidebar/rows.rs
-msgid "Portals"
 msgstr ""
 
 #: crates/glint-ui/src/components/sidebar/rows.rs
@@ -9697,6 +9621,10 @@ msgid "Git"
 msgstr ""
 
 #: crates/glint-ui/src/components/time_machine/mod.rs
+msgid "Backup"
+msgstr ""
+
+#: crates/glint-ui/src/components/time_machine/mod.rs
 msgid "Journal"
 msgstr ""
 
@@ -9747,10 +9675,6 @@ msgstr ""
 
 #: crates/glint-ui/src/components/time_machine/mod.rs
 msgid "{deleted} deleted · {modified} modified · {unchanged} unchanged"
-msgstr ""
-
-#: crates/glint-ui/src/components/time_machine/mod.rs
-msgid "Mount snapshot as live folder"
 msgstr ""
 
 #: crates/glint-ui/src/components/time_machine/mod.rs
@@ -15613,14 +15537,6 @@ msgid "Restored {name}"
 msgstr ""
 
 #: crates/glint-ui/src/workspace.rs
-msgid "Mounted live portal at {path}"
-msgstr ""
-
-#: crates/glint-ui/src/workspace.rs
-msgid "Couldn't mount live portal"
-msgstr ""
-
-#: crates/glint-ui/src/workspace.rs
 msgid ""
 "Glint doesn't download it: install it yourself (winget install {package}) "
 "and Glint finds it on your PATH."
@@ -15673,14 +15589,6 @@ msgid ""
 msgstr ""
 
 #: crates/glint-ui/src/workspace.rs
-msgid "Unmounted live portal"
-msgstr ""
-
-#: crates/glint-ui/src/workspace.rs
-msgid "Couldn't unmount live portal"
-msgstr ""
-
-#: crates/glint-ui/src/workspace.rs
 msgid "Couldn't unblock it"
 msgstr ""
 
@@ -15710,6 +15618,10 @@ msgstr ""
 
 #: crates/glint-ui/src/workspace.rs
 msgid "Couldn't read the picture"
+msgstr ""
+
+#: crates/glint-ui/src/workspace.rs
+msgid "Copied the path"
 msgstr ""
 
 #: crates/glint-ui/src/workspace.rs

@@ -971,32 +971,10 @@ impl Workspace {
             TimeMachineEvent::Compare { current, staged } => {
                 dialogs::compare_files::open(window, cx, staged.clone(), current.clone());
             }
-            TimeMachineEvent::PinPortal { name, source } => {
-                Self::pin_portal(name.clone(), source.clone(), window, cx);
-            }
             TimeMachineEvent::Error { title, message } => {
                 window.push_notification(Notification::error(message.clone()).title(title.clone()), cx);
             }
         }
-    }
-
-    fn pin_portal(name: String, source: glint_core::portals::PortalSource, window: &mut Window, cx: &mut App) {
-        window
-            .spawn(cx, async move |cx| {
-                let res = core_bridge::run(glint_core::portals::portal_mount(name, source))
-                    .await
-                    .and_then(|r| r);
-                let _ = cx.update(|window, cx| match res {
-                    Ok(portal) => window.push_notification(
-                        Notification::success(t!("Mounted live portal at {path}", path = portal.mount_path)),
-                        cx,
-                    ),
-                    Err(err) => {
-                        window.push_notification(Notification::error(err).title(t!("Couldn't mount live portal")), cx)
-                    }
-                });
-            })
-            .detach();
     }
 
     /// Whether the active tab can show a map: a folder on a drive, no search running in it.
@@ -1701,24 +1679,6 @@ impl Workspace {
             // File Explorer's on-demand folders.
             MenuEvent::ShowOnDemand { id, name } => Self::explorer(cx, |e, cx| e.show_on_demand(id, name, cx).detach()),
             MenuEvent::HideOnDemand { id } => Self::explorer(cx, |e, cx| e.hide_on_demand(id, cx).detach()),
-            MenuEvent::PinPortal { name, source } => Self::pin_portal(name.clone(), source.clone(), window, cx),
-            MenuEvent::UnpinPortal { id } => {
-                let id = id.clone();
-                window
-                    .spawn(cx, async move |cx| {
-                        let res = core_bridge::run(glint_core::portals::portal_unmount(id))
-                            .await
-                            .and_then(|r| r);
-                        let _ = cx.update(|window, cx| match res {
-                            Ok(()) => window.push_notification(Notification::success(t!("Unmounted live portal")), cx),
-                            Err(err) => window.push_notification(
-                                Notification::error(err).title(t!("Couldn't unmount live portal")),
-                                cx,
-                            ),
-                        });
-                    })
-                    .detach();
-            }
             // What Glint knows.
             MenuEvent::Unblock { paths } => Self::unblock(paths.clone(), window, cx),
             MenuEvent::CopyTextIn { path } => Self::copy_text_in(path.clone(), window, cx),

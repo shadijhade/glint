@@ -732,11 +732,6 @@ pub enum TimeMachineEvent {
     Restored { folder: String, path: String },
     /// A historical file version was staged for side-by-side comparison with `current`.
     Compare { current: String, staged: String },
-    /// Mount the selected Git commit or backup snapshot as a live CfAPI portal folder.
-    PinPortal {
-        name: String,
-        source: glint_core::portals::PortalSource,
-    },
     /// An operation failed.
     Error { title: SharedString, message: String },
 }
@@ -1400,49 +1395,9 @@ impl Render for TimeMachineView {
                                     ),
                             )
                             .child({
-                                let portal_source =
-                                    match (&m.source, &m.repo_root, &m.commit_oid, &m.plan_id, &m.snapshot_id) {
-                                        (MomentSource::GitCommit, Some(repo), Some(rev), _, _) => Some((
-                                            format!("{} {}", glint_model::paths::base_name(&state.folder), m.detail),
-                                            glint_core::portals::PortalSource::GitCommit {
-                                                repo_root: repo.clone(),
-                                                rev: rev.clone(),
-                                                subfolder: state.folder.clone(),
-                                            },
-                                        )),
-                                        (MomentSource::ResticBackup, _, _, Some(plan), Some(snap)) => Some((
-                                            format!(
-                                                "{} backup {}",
-                                                glint_model::paths::base_name(&state.folder),
-                                                m.detail
-                                            ),
-                                            glint_core::portals::PortalSource::ResticSnapshot {
-                                                plan_id: plan.clone(),
-                                                snapshot_id: snap.clone(),
-                                                subfolder: state.folder.clone(),
-                                            },
-                                        )),
-                                        _ => None,
-                                    };
                                 row_start()
                                     .items_center()
                                     .gap(space(1.))
-                                    .when_some(portal_source, |r, (name, source)| {
-                                        r.child(
-                                            Button::new("tm-mount-portal")
-                                                .compact()
-                                                .ghost()
-                                                .icon(Icon::new(IconName::Pin))
-                                                .label(t!("Mount as live folder"))
-                                                .accessibility_label(t!("Mount snapshot as live folder"))
-                                                .on_click(cx.listener(move |_, _, _, cx| {
-                                                    cx.emit(TimeMachineEvent::PinPortal {
-                                                        name: name.clone(),
-                                                        source: source.clone(),
-                                                    });
-                                                })),
-                                        )
-                                    })
                                     .child(make_filter("tm-filter-all", FilterKind::All, t!("All")))
                                     .child(make_filter(
                                         "tm-filter-changes",

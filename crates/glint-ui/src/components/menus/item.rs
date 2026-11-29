@@ -665,22 +665,6 @@ pub fn item_menu(targets: &[FileEntry], c: &ItemCtx) -> Vec<Node> {
         sections.extend(program_rows);
     }
 
-    if let Some(e) = archive_file.filter(|_| !fixed && !remote) {
-        sections.push(Some(Node::Heading(t!("Archive"))));
-        sections.push(
-            Entry::ask(
-                t!("Mount as live folder"),
-                IconName::Pin,
-                MenuEvent::PinPortal {
-                    name: e.name.clone(),
-                    source: glint_core::portals::PortalSource::Archive {
-                        archive_path: e.path.clone(),
-                    },
-                },
-            )
-            .node(),
-        );
-    }
     if let Some(e) = one.filter(|e| is_disk_image(e) && !fixed) {
         sections.push(Some(Node::Heading(t!("Disk image"))));
         sections.push(Entry::ask(t!("Mount"), IconName::Disc3, MenuEvent::Mount { path: e.path.clone() }).node());

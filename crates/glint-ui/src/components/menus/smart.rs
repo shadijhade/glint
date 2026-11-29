@@ -206,8 +206,6 @@ fn event_key(event: &MenuEvent) -> Option<String> {
         MenuEvent::RemoveConnection { .. } => "do:remove-connection",
         MenuEvent::ShowOnDemand { .. } => "do:show-on-demand",
         MenuEvent::HideOnDemand { .. } => "do:hide-on-demand",
-        MenuEvent::PinPortal { .. } => "do:pin-portal",
-        MenuEvent::UnpinPortal { .. } => "do:unpin-portal",
         MenuEvent::Unblock { .. } => "do:unblock",
         MenuEvent::CopyTextIn { .. } => "do:copy-text-in",
         MenuEvent::SendTo { moving, .. } => {

@@ -279,7 +279,6 @@ fn start_background(cx: &mut App) {
             glint_core::retired::sweep();
             glint_core::tools::sweep();
             glint_core::ondemand::start();
-            glint_core::portals::start();
             glint_core::permalinks::claim_protocol();
             glint_core::backup::start_scheduler(app);
             glint_core::dialogs::listen();

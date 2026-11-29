@@ -245,13 +245,6 @@ pub enum MenuEvent {
     ShowOnDemand { id: String, name: String },
     /// "Stop showing in File Explorer".
     HideOnDemand { id: String },
-    /// Mounts an archive, search, commit, or backup snapshot as a live CfAPI portal folder.
-    PinPortal {
-        name: String,
-        source: glint_core::portals::PortalSource,
-    },
-    /// Unmounts an active CfAPI live portal folder.
-    UnpinPortal { id: String },
 
     // ---- What Glint knows ----
     /// "Unblock": takes Windows' "downloaded" mark off these files.

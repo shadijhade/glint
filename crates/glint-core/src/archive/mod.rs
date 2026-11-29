@@ -1124,46 +1124,6 @@ pub async fn archive_extract(path: String, purpose: String) -> Result<String, St
     .await
 }
 
-/// Lists every entry inside `archive_path` recursively as `(rel_path, dir, size, modified)`.
-pub(crate) fn portal_list(archive_path: &str) -> Result<Vec<(String, bool, u64, i64)>, String> {
-    let spot = spot(archive_path)
-        .ok_or_else(|| "Not an archive".to_string())?
-        .map_err(|e| e.message())?;
-    let tree = &spot.archive.tree;
-    let mut out = Vec::new();
-    let mut stack: Vec<(u32, String)> = Vec::new();
-    for &c in spot.node().children.iter().rev() {
-        stack.push((c, String::new()));
-    }
-    while let Some((idx, prefix)) = stack.pop() {
-        let node = tree.node(idx);
-        let rel = if prefix.is_empty() {
-            node.name.to_string()
-        } else {
-            format!("{prefix}\\{}", node.name)
-        };
-        out.push((rel.clone(), node.dir, node.size, node.modified));
-        if node.dir {
-            for &c in node.children.iter().rev() {
-                stack.push((c, rel.clone()));
-            }
-        }
-    }
-    Ok(out)
-}
-
-/// Synchronously extracts a single file inside an archive (`archive_path\rel_path`) to a temp file.
-pub(crate) fn portal_extract(archive_path: &str, rel_path: &str) -> Result<String, String> {
-    let clean = rel_path.trim_start_matches(['\\', '/']).replace('/', "\\");
-    let joined = glint_model::paths::join_path(archive_path, &clean);
-    let spot = spot(&joined)
-        .ok_or_else(|| "Entry not found in archive".to_string())?
-        .map_err(|e| e.message())?;
-    guarded(|| copy_of(&spot.archive, spot.node, Purpose::Open))
-        .map(|p| p.to_string_lossy().into_owned())
-        .map_err(|e| e.message())
-}
-
 /// Keeps `password` for the archive `path` goes into, once it opens what's there: the archive's list
 /// of files when that's encrypted, or the password-protected file `path` is. One that doesn't is
 /// forgotten again. Passwords stay in memory, until Glint closes.

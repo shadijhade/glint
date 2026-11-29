@@ -1,7 +1,7 @@
-//! The chrome's own menus (a tab's, a pane's, a portal's, the workspaces'), drawn as `MenuView`s like every other
+//! The chrome's own menus (a tab's, a pane's, the workspaces'), drawn as `MenuView`s like every other
 //! menu in the window.
 //!
-//! These menus run closures of their own (they act on a tab, a portal, a workspace), while a `MenuView` hands back
+//! These menus run closures of their own (they act on a tab or a workspace), while a `MenuView` hands back
 //! plain data (a [`Run`]). So each row carries a [`pick`]: a tag and an argument wrapped as a `Run`, and whoever
 //! opened the menu reads it back with [`Chose::tag`] and does the work. Nothing outside the chrome ever sees such a
 //! run, because the menu's events come to the chrome alone (never to the window's menu host).
@@ -16,7 +16,7 @@ use gpui_kit::AnyView;
 /// What a chrome row's [`Run`] is marked with, so that it can't be taken for anything a menu host does.
 const OPENER: &str = "chrome";
 
-/// The run of a chrome row: `tag` says what to do, `arg` which tab, portal or workspace it is for.
+/// The run of a chrome row: `tag` says what to do, `arg` which tab or workspace it is for.
 pub(crate) fn pick(tag: &str, arg: impl Into<String>) -> Run {
     Run::Do(Task::OpenIn {
         opener: OPENER.to_string(),
