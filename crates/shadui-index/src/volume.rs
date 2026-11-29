@@ -73,7 +73,7 @@ impl Drop for AlignedBuf {
 }
 
 /// A stretch of the $MFT: (offset in the $MFT, offset on disk, length), in bytes.
-type Extent = (u64, u64, u64);
+pub(crate) type Extent = (u64, u64, u64);
 
 /// Where the journal stands.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -333,19 +333,7 @@ impl Volume {
     }
 
     fn byte_extents(&self, extents: &[(u64, Option<u64>, Vec<Run>)]) -> Vec<Extent> {
-        let cluster = self.cluster();
-        let mut out = Vec::new();
-        for (vcn, _, runs) in extents {
-            let mut at = vcn * cluster;
-            for run in runs {
-                let len = run.clusters * cluster;
-                if let Some(lcn) = run.lcn {
-                    out.push((at, lcn * cluster, len));
-                }
-                at += len;
-            }
-        }
-        out
+        byte_extents(self.cluster(), extents)
     }
 
     /// Fills `buf` with the $MFT's bytes from `start`, whichever extents they're in.
@@ -550,7 +538,12 @@ impl Volume {
             let len = (run.clusters * self.cluster()) as usize;
             match run.lcn {
                 // Reads come in whole 4 KiB units; only the run's own bytes belong to the attribute.
-                Some(lcn) => out.extend_from_slice(&self.read_clusters(lcn * self.cluster(), len as u64)?[..len]),
+                Some(lcn) => {
+                    let at = lcn
+                        .checked_mul(self.cluster())
+                        .ok_or_else(|| io::Error::other("an attribute list lies past any volume's end"))?;
+                    out.extend_from_slice(&self.read_clusters(at, len as u64)?[..len])
+                }
                 None => out.resize(out.len() + len, 0),
             }
         }
@@ -686,15 +679,45 @@ impl Waiter {
     }
 }
 
+/// Where a file's extents lie in bytes, from its runs in clusters of `cluster` bytes (sparse runs take room in
+/// the file and none on the disk). Every extent ends inside what a u64 can say, in the file and on the disk: a
+/// run that would not is damage, and it and the runs after it map nothing (the hole fails the scan, as any hole
+/// in the $MFT does).
+pub(crate) fn byte_extents(cluster: u64, extents: &[(u64, Option<u64>, Vec<Run>)]) -> Vec<Extent> {
+    let mut out = Vec::new();
+    for (vcn, _, runs) in extents {
+        let Some(mut at) = vcn.checked_mul(cluster) else {
+            continue;
+        };
+        for run in runs {
+            let Some((len, end)) = run
+                .clusters
+                .checked_mul(cluster)
+                .and_then(|len| Some((len, at.checked_add(len)?)))
+            else {
+                break;
+            };
+            if let Some(lcn) = run.lcn {
+                let Some(disk) = lcn.checked_mul(cluster).filter(|disk| disk.checked_add(len).is_some()) else {
+                    break;
+                };
+                out.push((at, disk, len));
+            }
+            at = end;
+        }
+    }
+    out
+}
+
 /// Whether an extension record belongs to the $MFT itself (record 0), so its $DATA runs are the
 /// $MFT's: a damaged attribute list mustn't map in some other file's.
-fn extends_mft(record: &[u8]) -> bool {
+pub(crate) fn extends_mft(record: &[u8]) -> bool {
     record::header(record).is_some_and(|h| split_ref(h.base).0 == 0)
 }
 
 /// Adds one scanned record to the index being built: a base record as itself, an extension record's
 /// names and data size to its base record.
-fn merge(builder: &mut Builder, number: u64, parsed: Parsed) {
+pub(crate) fn merge(builder: &mut Builder, number: u64, parsed: Parsed) {
     if !parsed.in_use || number >= u32::MAX as u64 {
         return;
     }
@@ -759,4 +782,30 @@ fn ioctl(handle: &Handle, code: u32, input: &[u8], output: &mut [u8]) -> io::Res
     }
     .map_err(os_error)?;
     Ok(returned as usize)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn runs_that_end_past_a_u64_map_nothing() {
+        // A record the `mft_record` fuzz target found: its data is said to start at a cluster whose byte offset
+        // no u64 holds. The entry checks every extent it is given.
+        crate::fuzzing::mft_record(include_bytes!("../tests/data/fuzz/mft-record-vcn-overflow.bin"));
+        let run = |lcn, clusters| Run { lcn, clusters };
+        let extents = [
+            // The extent's own start doesn't fit.
+            (u64::MAX, None, vec![run(Some(1), 1)]),
+            // The second run's length doesn't: it and the run after it are left out.
+            (
+                0,
+                Some(8192),
+                vec![run(Some(4), 2), run(None, u64::MAX), run(Some(9), 1)],
+            ),
+            // The place on the disk doesn't.
+            (2, None, vec![run(Some(u64::MAX), 1)]),
+        ];
+        assert_eq!(byte_extents(4096, &extents), [(0, 4 * 4096, 2 * 4096)]);
+    }
 }

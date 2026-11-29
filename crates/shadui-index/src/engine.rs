@@ -1913,7 +1913,7 @@ const MARKS_FIELD_MAX: usize = 64 << 10;
 
 /// Marks beside a snapshot (little-endian): "GLINTMRK", version 1, a count, then each record's number, label,
 /// tags and comment (each a length and its bytes), then the far records: a count and their numbers.
-fn encode_marks(marks: &HashMap<u32, Marked>, far: &HashSet<u32>) -> Vec<u8> {
+pub(crate) fn encode_marks(marks: &HashMap<u32, Marked>, far: &HashSet<u32>) -> Vec<u8> {
     let mut out = Vec::with_capacity(32 + marks.len() * 28 + far.len() * 4);
     out.extend_from_slice(b"GLINTMRK");
     out.extend_from_slice(&1u32.to_le_bytes());
@@ -1956,7 +1956,7 @@ fn load_marks(path: &Path) -> (HashMap<u32, Marked>, HashSet<u32>) {
         .unwrap_or_default()
 }
 
-fn read_marks(bytes: &[u8]) -> Option<(HashMap<u32, Marked>, HashSet<u32>)> {
+pub(crate) fn read_marks(bytes: &[u8]) -> Option<(HashMap<u32, Marked>, HashSet<u32>)> {
     struct Reader<'a>(&'a [u8]);
     impl<'a> Reader<'a> {
         fn take(&mut self, n: usize) -> Option<&'a [u8]> {
@@ -1998,16 +1998,20 @@ fn read_marks(bytes: &[u8]) -> Option<(HashMap<u32, Marked>, HashSet<u32>)> {
     Some((marks, far))
 }
 
-/// The tags 0.16 kept beside a snapshot ("GLINTTAG", a count, then each record's number, length and text):
-/// read when there is no marks file yet.
+/// The tags 0.16 kept beside a snapshot, read when there is no marks file yet.
 fn load_tags(path: &Path) -> HashMap<u32, Box<str>> {
+    fs::read(path).map(|bytes| read_tags(&bytes)).unwrap_or_default()
+}
+
+/// A 0.16 tags file's records ("GLINTTAG", a count, then each record's number, length and text), as far as they
+/// go: a record cut short ends them.
+pub(crate) fn read_tags(bytes: &[u8]) -> HashMap<u32, Box<str>> {
     let mut tags = HashMap::new();
-    let Ok(bytes) = fs::read(path) else { return tags };
     if bytes.get(..8) != Some(b"GLINTTAG") {
         return tags;
     }
     let mut at = 16;
-    while let (Some(n), Some(len)) = (le::u32_at(&bytes, at), le::u32_at(&bytes, at + 4)) {
+    while let (Some(n), Some(len)) = (le::u32_at(bytes, at), le::u32_at(bytes, at + 4)) {
         let len = len as usize;
         let Some(text) = bytes.get(at + 8..at + 8 + len) else {
             break;

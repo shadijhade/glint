@@ -46,18 +46,27 @@ pub fn parse_boot_sector(b: &[u8]) -> Result<Geometry, String> {
     if b.get(3..11) != Some(b"NTFS    ".as_slice()) {
         return Err("not an NTFS boot sector".into());
     }
-    let bytes_per_sector = u16_at(b, 0x0B).unwrap_or(0) as u32;
+    let (Some(bytes_per_sector), Some(&spc), Some(total_sectors), Some(mft_lcn), Some(&clusters_per_record)) = (
+        u16_at(b, 0x0B),
+        b.get(0x0D),
+        u64_at(b, 0x28),
+        u64_at(b, 0x30),
+        b.get(0x40),
+    ) else {
+        return Err("an NTFS boot sector cut short".into());
+    };
+    let (bytes_per_sector, spc) = (bytes_per_sector as u32, spc as u32);
     // Above 0x80 the count is a negative power of two (clusters past 64 KiB).
-    let spc = b[0x0D] as u32;
     let sectors_per_cluster = if spc <= 0x80 {
         spc
     } else {
         1u32.checked_shl(256 - spc).unwrap_or(0)
     };
-    let bytes_per_cluster = bytes_per_sector * sectors_per_cluster;
-    let clusters_per_record = b[0x40] as i8;
+    // A size too big for a u32 is 0, which the checks below refuse.
+    let bytes_per_cluster = bytes_per_sector.checked_mul(sectors_per_cluster).unwrap_or(0);
+    let clusters_per_record = clusters_per_record as i8;
     let record_size = if clusters_per_record > 0 {
-        bytes_per_cluster * clusters_per_record as u32
+        bytes_per_cluster.checked_mul(clusters_per_record as u32).unwrap_or(0)
     } else {
         1u32.checked_shl(clusters_per_record.unsigned_abs() as u32).unwrap_or(0)
     };
@@ -65,8 +74,8 @@ pub fn parse_boot_sector(b: &[u8]) -> Result<Geometry, String> {
         bytes_per_sector,
         bytes_per_cluster,
         record_size,
-        mft_lcn: u64_at(b, 0x30).unwrap_or(0),
-        total_sectors: u64_at(b, 0x28).unwrap_or(0),
+        mft_lcn,
+        total_sectors,
     };
     let sane = [512, 1024, 2048, 4096].contains(&bytes_per_sector)
         && bytes_per_cluster.is_power_of_two()
@@ -120,7 +129,9 @@ pub fn parse_runs(mapping: &[u8]) -> Result<Vec<Run>, String> {
                 clusters: clusters as u64,
             }
         } else {
-            lcn += field(off_size, true);
+            lcn = lcn
+                .checked_add(field(off_size, true))
+                .ok_or("data run past any volume's end")?;
             if lcn < 0 {
                 return Err("data run before the volume start".into());
             }
@@ -223,7 +234,8 @@ pub fn comment_text(value: &[u8]) -> Option<String> {
         Err(_) => String::from_utf8_lossy(head).into_owned(),
     };
     let text = text.replace("\r\n", "\n");
-    let text = text.trim_end();
+    // Each byte that isn't UTF-8 became a three-byte U+FFFD: the cap is on what is kept, so it is cut again.
+    let text = cut(&text, COMMENT_KEPT).trim_end();
     (!text.is_empty()).then(|| text.to_string())
 }
 
@@ -927,6 +939,44 @@ pub(crate) mod tests {
         assert_eq!(parse_boot_sector(&boot).unwrap().bytes_per_cluster, 2 << 20);
         boot[3] = b'X';
         assert!(parse_boot_sector(&boot).is_err());
+    }
+
+    #[test]
+    fn a_boot_sector_cut_short_or_with_sizes_past_a_u32_is_refused() {
+        // Two inputs the `ntfs_parts` fuzz target found: the signature is there, the fields after it are not.
+        let cut: [&[u8]; 2] = [
+            include_bytes!("../tests/data/fuzz/boot-sector-12-bytes.bin"),
+            include_bytes!("../tests/data/fuzz/boot-sector-22-bytes.bin"),
+        ];
+        for sector in cut {
+            assert!(parse_boot_sector(sector).is_err());
+        }
+        // 65,535-byte sectors, 2^31 of them to a cluster, 127 clusters to a record.
+        let mut boot = vec![0u8; 512];
+        boot[3..11].copy_from_slice(b"NTFS    ");
+        boot[0x0B..0x0D].copy_from_slice(&u16::MAX.to_le_bytes());
+        boot[0x0D] = 0xE1;
+        boot[0x30] = 1;
+        boot[0x40] = 127;
+        assert!(parse_boot_sector(&boot).is_err());
+    }
+
+    #[test]
+    fn run_offsets_that_add_up_past_an_i64_are_refused() {
+        // An input the `ntfs_parts` fuzz target found.
+        assert!(parse_runs(include_bytes!("../tests/data/fuzz/runs-offset-overflow.bin")).is_err());
+        // The same by hand: two runs, each 2^63 - 1 clusters further on.
+        let far = [0x81, 1, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x7F];
+        assert_eq!(parse_runs(&[&far[..], &[0]].concat()).map(|runs| runs.len()), Ok(1));
+        assert!(parse_runs(&[&far[..], &far[..], &[0]].concat()).is_err());
+    }
+
+    #[test]
+    fn a_comment_that_is_not_utf8_keeps_to_its_cap() {
+        // Every byte becomes a three-byte U+FFFD: the 4 KB are of what is kept.
+        let comment = comment_text(&[0xFF; COMMENT_KEPT]).unwrap();
+        assert!(comment.len() <= COMMENT_KEPT && comment.len() > COMMENT_KEPT - 3);
+        assert!(comment.chars().all(|c| c == char::REPLACEMENT_CHARACTER));
     }
 
     /// Speed of parsing many records the way a drive scan does: each has a long name and its DOS alias.

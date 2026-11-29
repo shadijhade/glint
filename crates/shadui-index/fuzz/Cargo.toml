@@ -1,0 +1,100 @@
+# The fuzz targets for the index's parsers: docs/fuzzing.md says how to run them. A crate of its own, outside
+# the workspace, because libFuzzer needs a nightly compiler: the repository's build, tests and lock file know
+# nothing of it.
+[package]
+name = "shadui-index-fuzz"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+shadui-index = { path = ".." }
+
+[workspace]
+
+# What the targets share (src/lib.rs).
+[lib]
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "mft_record"
+path = "fuzz_targets/mft_record.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "mft_scan"
+path = "fuzz_targets/mft_scan.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "ntfs_parts"
+path = "fuzz_targets/ntfs_parts.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "usn_page"
+path = "fuzz_targets/usn_page.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "refs_journal"
+path = "fuzz_targets/refs_journal.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "refs_ids"
+path = "fuzz_targets/refs_ids.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "refs_listing"
+path = "fuzz_targets/refs_listing.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "snapshot"
+path = "fuzz_targets/snapshot.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "history_file"
+path = "fuzz_targets/history_file.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "marks_file"
+path = "fuzz_targets/marks_file.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "far_streams"
+path = "fuzz_targets/far_streams.rs"
+test = false
+doc = false
+bench = false

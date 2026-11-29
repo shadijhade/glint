@@ -2,7 +2,7 @@
 [workspace]
 resolver = "3"
 members = ["crates/glint-model", "crates/glint-core", "crates/glint-ui", "crates/glint", "crates/shadui-index"]
-exclude = ["vendor"]
+exclude = ["vendor", "crates/shadui-index/fuzz"]
 
 [workspace.package]
 version = "0.18.2"
@@ -13,6 +13,8 @@ publish = false
 # What every crate here is held to (each has `[lints] workspace = true`).
 [workspace.lints.rust]
 unsafe_op_in_unsafe_fn = "deny"
+# `--cfg fuzzing` is how cargo-fuzz builds the index's fuzz targets (crates/shadui-index/fuzz).
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(fuzzing)'] }
 
 # Outside the tests (clippy.toml lets them), what can fail is handled, and an invariant says why it holds
 # with `expect`.

@@ -100,10 +100,10 @@ pub fn touched(records: &[UsnRecord], since: Option<i64>) -> Vec<u32> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
-    fn record(usn: i64, file: u64, parent: u64, reason: u32, name: &str) -> Vec<u8> {
+    pub(crate) fn record(usn: i64, file: u64, parent: u64, reason: u32, name: &str) -> Vec<u8> {
         let units: Vec<u16> = name.encode_utf16().collect();
         let len = (60 + 2 * units.len() + 7) & !7;
         let mut r = vec![0u8; len];

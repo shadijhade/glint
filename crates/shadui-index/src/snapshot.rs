@@ -21,7 +21,7 @@ const MAGIC: &[u8; 8] = b"SHUIIDX\0";
 const FORMAT: u32 = 5;
 /// The format before names were shared, still read: they're shared once it's loaded.
 const UNSHARED: u32 = 4;
-const HEADER: usize = 8 + 4 + 4 + 8 * 4 + 8 * 5;
+pub(crate) const HEADER: usize = 8 + 4 + 4 + 8 * 4 + 8 * 5;
 const REC: usize = 28;
 const LINK: usize = 20;
 const MARK: usize = 24;
@@ -190,8 +190,8 @@ pub fn load(path: &Path) -> Result<(Tree, Meta), String> {
     decode_from(io::BufReader::with_capacity(1 << 20, file), len)
 }
 
-#[cfg(test)]
-fn decode(bytes: &[u8]) -> Result<(Tree, Meta), String> {
+#[cfg(any(test, fuzzing))]
+pub(crate) fn decode(bytes: &[u8]) -> Result<(Tree, Meta), String> {
     decode_from(bytes, bytes.len() as u64)
 }
 

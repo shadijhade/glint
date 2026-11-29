@@ -44,7 +44,7 @@ pub struct Ids {
 }
 
 impl Ids {
-    fn with_root(root: u128) -> Ids {
+    pub(crate) fn with_root(root: u128) -> Ids {
         Ids {
             root,
             ..Default::default()
@@ -94,21 +94,23 @@ impl Ids {
     pub fn load(path: &Path) -> io::Result<Ids> {
         let mut bytes = Vec::new();
         fs::File::open(path)?.read_to_end(&mut bytes)?;
-        let bad = || io::Error::new(io::ErrorKind::InvalidData, "not a file of record ids");
+        Ids::decode(&bytes).ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "not a file of record ids"))
+    }
+
+    /// What `save` wrote; None for anything else, a count the bytes can't hold among it.
+    pub(crate) fn decode(bytes: &[u8]) -> Option<Ids> {
         if bytes.get(..8) != Some(b"GLINTIDS") {
-            return Err(bad());
+            return None;
         }
-        let count = le::u64_at(&bytes, 8).ok_or_else(bad)? as usize;
+        let count = usize::try_from(le::u64_at(bytes, 8)?).ok()?;
         if count.checked_mul(16).and_then(|ids| ids.checked_add(32)) != Some(bytes.len()) {
-            return Err(bad());
+            return None;
         }
-        let root = le::u128_at(&bytes, 16).ok_or_else(bad)?;
-        let mut ids = Ids::with_root(root);
-        for chunk in bytes[32..].as_chunks::<16>().0 {
-            let id = u128::from_le_bytes(*chunk);
-            ids.number(id);
+        let mut ids = Ids::with_root(le::u128_at(bytes, 16)?);
+        for chunk in bytes.get(32..)?.as_chunks::<16>().0 {
+            ids.number(u128::from_le_bytes(*chunk));
         }
-        Ok(ids)
+        Some(ids)
     }
 }
 
@@ -165,7 +167,7 @@ fn open_dir(path: &str) -> io::Result<Handle> {
 }
 
 /// One entry of a folder, as the walk finds it.
-struct Found {
+pub(crate) struct Found {
     parent: u128,
     id: u128,
     name: String,
@@ -190,44 +192,62 @@ fn list(path: &str, parent: u128, out: &mut Vec<Found>, subfolders: &mut Vec<(St
         }
         class = FileIdExtdDirectoryInfo;
         let raw = unsafe { std::slice::from_raw_parts(buf.as_ptr().cast::<u8>(), bytes) };
-        let mut at = 0usize;
-        // An entry Windows cut short ends the buffer: what came before it is kept.
-        while let Some(entry) = raw.get(at..) {
-            let (Some(next), Some(modified), Some(size), Some(attrs), Some(name_len), Some(id)) = (
-                le::u32_at(entry, 0),
-                le::i64_at(entry, 24),
-                le::i64_at(entry, 40),
-                le::u32_at(entry, 56),
-                le::u32_at(entry, 60),
-                le::u128_at(entry, 72),
-            ) else {
-                break;
-            };
-            let next = next as usize;
-            let Some(name) = entry.get(88..88 + name_len as usize) else {
-                break;
-            };
-            let units: Vec<u16> = name.as_chunks::<2>().0.iter().map(|c| u16::from_le_bytes(*c)).collect();
-            let name = String::from_utf16_lossy(&units);
-            if name != "." && name != ".." {
-                let dir = attrs & FILE_ATTRIBUTE_DIRECTORY != 0;
-                if dir && attrs & FILE_ATTRIBUTE_REPARSE_POINT == 0 {
-                    subfolders.push((format!("{}\\{name}", path.trim_end_matches('\\')), id));
-                }
-                out.push(Found {
-                    parent,
-                    id,
-                    attrs,
-                    size: if dir { 0 } else { size.max(0) as u64 },
-                    modified,
-                    name,
-                });
+        entries(raw, path, parent, out, subfolders);
+    }
+}
+
+/// Where an entry's name starts (`FILE_ID_EXTD_DIR_INFO`: the next entry's offset, dates, sizes, attributes, the
+/// name's length in bytes, the 128-bit id at 72, then the name).
+const ENTRY_NAME: usize = 88;
+
+/// Reads the entries of folder `path` (whose id is `parent`) from one buffer of them into `out`, and its
+/// subfolders into `subfolders`.
+pub(crate) fn entries(
+    raw: &[u8],
+    path: &str,
+    parent: u128,
+    out: &mut Vec<Found>,
+    subfolders: &mut Vec<(String, u128)>,
+) {
+    let mut at = 0usize;
+    // An entry Windows cut short ends the buffer: what came before it is kept.
+    while let Some(entry) = raw.get(at..) {
+        let (Some(next), Some(modified), Some(size), Some(attrs), Some(name_len), Some(id)) = (
+            le::u32_at(entry, 0),
+            le::i64_at(entry, 24),
+            le::i64_at(entry, 40),
+            le::u32_at(entry, 56),
+            le::u32_at(entry, 60),
+            le::u128_at(entry, 72),
+        ) else {
+            break;
+        };
+        let (next, name_len) = (next as usize, name_len as usize);
+        let Some(name) = entry.get(ENTRY_NAME..ENTRY_NAME + name_len) else {
+            break;
+        };
+        let units: Vec<u16> = name.as_chunks::<2>().0.iter().map(|c| u16::from_le_bytes(*c)).collect();
+        let name = String::from_utf16_lossy(&units);
+        if name != "." && name != ".." {
+            let dir = attrs & FILE_ATTRIBUTE_DIRECTORY != 0;
+            if dir && attrs & FILE_ATTRIBUTE_REPARSE_POINT == 0 {
+                subfolders.push((format!("{}\\{name}", path.trim_end_matches('\\')), id));
             }
-            if next == 0 {
-                break;
-            }
-            at += next;
+            out.push(Found {
+                parent,
+                id,
+                attrs,
+                size: if dir { 0 } else { size.max(0) as u64 },
+                modified,
+                name,
+            });
         }
+        // The next entry starts after this one's name. An offset that says otherwise would read the same bytes
+        // again as other entries, each with a name of its own to keep: the walk ends there.
+        if next < ENTRY_NAME + name_len {
+            break;
+        }
+        at += next;
     }
 }
 
@@ -339,6 +359,11 @@ pub fn scan(letter: char, progress: &(dyn Fn(u64, u64) -> bool + Sync)) -> io::R
 /// latest name and folder. Returns the page's new length.
 pub fn translate_page(page: &mut [u8], len: usize, ids: &mut Ids) -> usize {
     let len = len.min(page.len());
+    // The next USN comes first, in 8 bytes. A page without even that has no records to rewrite, and stays as
+    // short as it is.
+    if len < 8 {
+        return len;
+    }
     let (mut read, mut write) = (8usize, 8usize);
     while read + 76 <= len {
         let Some(rec_len) = le::u32_at(page, read) else { break };
@@ -495,10 +520,10 @@ fn name_from_path(file: &Handle, letter: char, ids: &mut Ids) -> Option<(u32, St
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
-    fn v3(usn: i64, file: u128, parent: u128, reason: u32, name: &str) -> Vec<u8> {
+    pub(crate) fn v3(usn: i64, file: u128, parent: u128, reason: u32, name: &str) -> Vec<u8> {
         let units: Vec<u8> = name.encode_utf16().flat_map(|u| u.to_le_bytes()).collect();
         let len = (76 + units.len()).div_ceil(8) * 8;
         let mut r = vec![0u8; len];
@@ -557,6 +582,30 @@ mod tests {
         let loaded = Ids::load(&path);
         let _ = fs::remove_file(&path);
         assert_eq!(loaded.err().map(|e| e.kind()), Some(io::ErrorKind::InvalidData));
+    }
+
+    #[test]
+    fn a_page_shorter_than_its_head_stays_as_short() {
+        // The `refs_journal` fuzz target's first find: no bytes at all came back as a page of 8, which the
+        // index would have read out of what the buffer held before.
+        for len in 0..8 {
+            let mut page = vec![0xAB; len];
+            assert_eq!(translate_page(&mut page, len, &mut Ids::with_root(1)), len);
+        }
+        let mut page = vec![0u8; 64];
+        assert_eq!(translate_page(&mut page, 3, &mut Ids::with_root(1)), 3);
+    }
+
+    #[test]
+    fn an_entry_whose_next_is_inside_it_ends_the_listing() {
+        let mut raw = vec![0u8; 256];
+        raw[0..4].copy_from_slice(&8u32.to_le_bytes());
+        raw[60..64].copy_from_slice(&2u32.to_le_bytes());
+        raw[88] = b'a';
+        let (mut found, mut subfolders) = (Vec::new(), Vec::new());
+        entries(&raw, r"\\?\R:\", 1, &mut found, &mut subfolders);
+        // The zeroes 8 bytes on are not read as another entry, one with no name.
+        assert_eq!(found.iter().map(|f| f.name.as_str()).collect::<Vec<_>>(), ["a"]);
     }
 
     #[test]

@@ -182,7 +182,7 @@ fn mark_of(name: &str) -> Option<usize> {
 
 /// Walks `FILE_STREAM_INFO` entries (next offset u32, name length in bytes u32, two sizes of 8 bytes, the name),
 /// every offset and length checked against `bytes`.
-fn walk_listing(bytes: &[u8]) -> [bool; 3] {
+pub(crate) fn walk_listing(bytes: &[u8]) -> [bool; 3] {
     let mut found = [false; 3];
     let mut off = 0usize;
     while let (Some(next), Some(len)) = (le32(bytes, off), off.checked_add(4).and_then(|at| le32(bytes, at))) {
@@ -237,7 +237,7 @@ fn header(bytes: &[u8]) -> Option<Header> {
 }
 
 /// Where a walk reads a file's streams from: `BackupRead` and `BackupSeek`, or a fake.
-trait Backup {
+pub(crate) trait Backup {
     /// Reads up to `buf.len()` bytes; 0 at the end or when it fails.
     fn read(&mut self, buf: &mut [u8]) -> usize;
     /// Moves over up to `n` bytes, never out of the stream it is in; how many it moved (0: it can't).
@@ -259,7 +259,7 @@ fn fill(src: &mut dyn Backup, buf: &mut [u8]) -> usize {
 /// The marks in a file's streams: the three `glint.*` ones read to their caps, everything else sought over. A
 /// header that lies (cut short, a name past the end, a size past what can be moved over) ends the walk and what
 /// was read before it stands.
-fn collect(src: &mut dyn Backup) -> Marked {
+pub(crate) fn collect(src: &mut dyn Backup) -> Marked {
     let mut bytes: [Vec<u8>; 3] = Default::default();
     'streams: for _ in 0..STREAMS_MAX {
         let mut head = [0u8; HEADER];
@@ -886,6 +886,14 @@ mod tests {
         let mut long = piece(4, "a", 1, b"");
         long[16..20].copy_from_slice(&u32::MAX.to_le_bytes());
         assert_eq!(header(&long), None);
+    }
+
+    #[test]
+    fn a_comment_stream_that_is_not_utf8_keeps_to_its_cap() {
+        // Streams the `far_streams` fuzz target found: the comment's bytes aren't UTF-8, and each used to be
+        // kept as three.
+        let marked = walked(include_bytes!("../tests/data/fuzz/streams-comment-not-utf8.bin").to_vec());
+        assert!(!marked.comment.is_empty() && marked.comment.len() <= COMMENT_KEPT);
     }
 
     #[test]

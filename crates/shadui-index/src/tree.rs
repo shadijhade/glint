@@ -633,8 +633,11 @@ impl Tree {
         // The size first: names kept get the difference, names added below the new size.
         if !state.dir {
             self.desc_counts.remove(&n);
-            let delta = state.size as i64 - if used { self.recs[n as usize].size() as i64 } else { 0 };
-            self.recs[n as usize].set_size(state.size);
+            // What a record keeps of a size stops at MAX_SIZE, so that is what its folders gain or lose: a damaged
+            // record can claim any size at all, and the difference of two kept sizes always fits.
+            let size = state.size.min(MAX_SIZE);
+            let delta = size as i64 - if used { self.recs[n as usize].size() as i64 } else { 0 };
+            self.recs[n as usize].set_size(size);
             if used && delta != 0 {
                 let parents: Vec<u32> = self.links_of(n).map(|id| self.links[id as usize].parent).collect();
                 for parent in parents {
@@ -2371,6 +2374,26 @@ mod tests {
             .collect();
         paths.sort();
         paths
+    }
+
+    #[test]
+    fn a_size_no_drive_holds_leaves_the_totals_right() {
+        // Records the `mft_scan` fuzz target found: a file's size, read again as a change, is past what an i64
+        // holds. The entry reads them into an index and takes them again as changes.
+        #[cfg(windows)]
+        crate::fuzzing::mft_scan(include_bytes!("../tests/data/fuzz/mft-scan-size-past-i64.bin"));
+        let mut tree = sample();
+        let before = size(&tree, 20);
+        let huge = |bytes: u64| file(bytes, &[(20, "huge.bin")]);
+        tree.set_record(90, &huge(7));
+        for bytes in [1 << 63, u64::MAX, (1 << 63) + 3] {
+            tree.set_record(90, &huge(bytes));
+            // What is kept stops at MAX_SIZE, the file's size and its folders' totals.
+            assert_eq!((size(&tree, 90), size(&tree, 20)), (MAX_SIZE, MAX_SIZE));
+        }
+        tree.set_record(90, &huge(7));
+        tree.recompute_totals();
+        assert_eq!(size(&tree, 20), before + 7);
     }
 
     #[test]

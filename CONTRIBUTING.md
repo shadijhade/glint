@@ -114,6 +114,7 @@ Five crates make a workspace (`Cargo.toml`): `crates/glint` is `Glint.exe` (a th
 
 -   **Logic** in `glint-model` and `glint-core` is tested with plain unit tests.
 -   **Views** are tested headless on GPUI's test platform: `testing::init(cx)`, `testing::open_window(cx, …)`, `let _guard = testing::lock();` in every test that renders (language and direction are process-wide), and `window.render_frame(cx)` before querying. A model takes its data from a `Source` the test replaces, so no test touches the real engine ([docs/architecture/ui.md](docs/architecture/ui.md#building-a-view)).
+-   **The index's parsers** (file records, the change journal, snapshots: whatever the service reads that it did not write) each have a fuzz target, and an input that once broke one is kept as a test: [docs/fuzzing.md](docs/fuzzing.md).
 -   **The real app** is driven by `tests\e2e\run.ps1` with real clicks and keys ([tests/e2e/README.md](tests/e2e/README.md)).
 -   **A change made for speed is measured** before and after, in the real app where it can be (`GLINT_FRAME_LOG=1`, `GLINT_BENCH_START`, `npm run bench`), and the numbers go in its commit.
 

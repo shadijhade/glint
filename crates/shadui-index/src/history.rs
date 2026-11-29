@@ -718,7 +718,7 @@ pub fn load(path: &Path) -> Result<History, String> {
     decode(&fs::read(path).map_err(|e| e.to_string())?)
 }
 
-fn decode(bytes: &[u8]) -> Result<History, String> {
+pub(crate) fn decode(bytes: &[u8]) -> Result<History, String> {
     let bad = || "history damaged".to_string();
     if bytes.len() < 40 || &bytes[..8] != MAGIC || bytes[8..12] != FORMAT.to_le_bytes() {
         return Err("not a history of this format".into());

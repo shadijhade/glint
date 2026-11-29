@@ -1,0 +1,6 @@
+# What a fuzzing session leaves: the build (when it isn't sent elsewhere), the inputs it grew and the ones that failed.
+target/
+corpus/
+artifacts/
+coverage/
+Cargo.lock
