@@ -116,12 +116,6 @@ fn nothing_selected_offers_none_of_the_selection_commands() {
     }
     // With nothing chosen the folder is the subject.
     assert_eq!(
-        menu_event(find(&commands, "who-locks").unwrap()),
-        MenuEvent::Locks {
-            paths: vec![HERE.into()]
-        }
-    );
-    assert_eq!(
         find(&commands, "defender").unwrap().label.as_ref(),
         "Scan this folder with Microsoft Defender"
     );
@@ -434,18 +428,8 @@ fn history_comparing_and_undo_use_actions_when_they_have_them() {
 }
 
 #[test]
-fn locks_and_scans_name_the_selection_and_remote_places_get_none() {
+fn scans_name_the_selection_and_remote_places_get_none() {
     let commands = actions(&with_selected(&["a.txt"]));
-    assert_eq!(
-        menu_event(find(&commands, "who-locks").unwrap()),
-        MenuEvent::Locks {
-            paths: vec![path("a.txt")]
-        }
-    );
-    assert_eq!(
-        find(&commands, "who-locks").unwrap().label.as_ref(),
-        "What's locking the selection?"
-    );
     assert_eq!(
         menu_event(find(&commands, "defender").unwrap()),
         MenuEvent::Defender {

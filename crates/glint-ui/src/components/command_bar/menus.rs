@@ -495,18 +495,6 @@ pub fn tools_menu(f: &Facts, selected: &[FileEntry], fold: usize, sizing: bool) 
         file.is_some(),
     ));
     nodes.extend(ask(
-        if paths.is_empty() {
-            t!("What's locking this folder?")
-        } else {
-            t!("What's locking the selection?")
-        },
-        IconName::Lock,
-        MenuEvent::Locks {
-            paths: paths_or_folder.clone(),
-        },
-        in_folder || !paths.is_empty(),
-    ));
-    nodes.extend(ask(
         t!("Recent changes in this folder"),
         IconName::FileClock,
         MenuEvent::Timeline { folder: folder.clone() },

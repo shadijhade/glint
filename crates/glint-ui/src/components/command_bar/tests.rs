@@ -749,7 +749,6 @@ fn the_tools_menu_grows_as_the_bar_folds_and_is_greyed_for_what_cant_be_done() {
             "Terminal here, under the files",
             "Open in Terminal",
             "# Inspect",
-            "What's locking this folder?",
             "Recent changes in this folder",
             "Moved and deleted: where did a file go?",
             "# Clean up",
@@ -799,12 +798,6 @@ fn the_tools_menu_speaks_of_the_selection_and_offers_its_tools_on_one_file() {
     let x_ray = entry(&nodes, "File X-Ray: hashes and hidden streams");
     assert!(!x_ray.disabled);
     assert_eq!(x_ray.run, Run::Ask(MenuEvent::XRay { path: one.path.clone() }));
-    assert_eq!(
-        entry(&nodes, "What's locking the selection?").run,
-        Run::Ask(MenuEvent::Locks {
-            paths: vec![one.path.clone()]
-        })
-    );
     assert!(
         !entry(&nodes, "Convert the selected pictures…").disabled,
         "a jpg converts"

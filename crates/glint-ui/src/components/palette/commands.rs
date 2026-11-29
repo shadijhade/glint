@@ -1815,19 +1815,6 @@ fn inspect_and_clean(inputs: &Inputs, place: &Place) -> Vec<Command> {
         vec![folder.clone()]
     };
     add(
-        on_disk_only && (place.in_folder || chosen),
-        menu(
-            "who-locks",
-            if chosen {
-                t!("What's locking the selection?")
-            } else {
-                t!("What's locking this folder?")
-            },
-            I::Lock,
-            MenuEvent::Locks { paths: targets.clone() },
-        ),
-    );
-    add(
         on_disk_only && !place.closed_items && (place.in_folder || chosen),
         menu(
             "defender",

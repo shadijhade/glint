@@ -47,8 +47,6 @@ pub mod doc_convert;
 pub mod duplicates;
 /// A file's history.
 pub mod history;
-/// What holds a file open, and stopping it.
-pub mod locks;
 /// Export marks…
 pub mod marks_export;
 /// Import marks…

@@ -466,18 +466,24 @@ pub fn visible_items(items: Vec<Node>) -> Vec<Node> {
         })
         .map(|(_, node)| node.clone())
         .collect();
-    headed
-        .iter()
-        .enumerate()
-        .filter(|(i, node)| {
-            !matches!(node, Node::Separator)
-                || (*i > 0
-                    && *i + 1 < headed.len()
-                    && !matches!(headed[i - 1], Node::Separator | Node::Strip(_) | Node::Head(_))
-                    && !matches!(headed[i + 1], Node::Heading(_)))
-        })
-        .map(|(_, node)| node.clone())
-        .collect()
+    // A line only between two items: not first, not after another line, a strip or the head, not before a heading,
+    // and not last (lines left at the end by items that were dropped all go).
+    let mut lined: Vec<Node> = Vec::with_capacity(headed.len());
+    for (i, node) in headed.iter().enumerate() {
+        if matches!(node, Node::Separator)
+            && (lined
+                .last()
+                .is_none_or(|before| matches!(before, Node::Separator | Node::Strip(_) | Node::Head(_)))
+                || matches!(headed.get(i + 1), Some(Node::Heading(_))))
+        {
+            continue;
+        }
+        lined.push(node.clone());
+    }
+    while matches!(lined.last(), Some(Node::Separator)) {
+        lined.pop();
+    }
+    lined
 }
 
 /// This PC's own menu is one row.
@@ -581,6 +587,18 @@ mod tests {
             Node::Separator,
         ]);
         assert_eq!(labels(&shown), ["a", "-", "b"]);
+    }
+
+    #[test]
+    fn lines_left_at_the_end_by_dropped_items_all_go() {
+        let empty = || Node::Menu {
+            label: "Empty".into(),
+            icon: None,
+            disabled: false,
+            items: vec![],
+        };
+        let shown = visible_items(vec![item("a"), Node::Separator, empty(), Node::Separator, empty()]);
+        assert_eq!(labels(&shown), ["a"]);
     }
 
     #[test]

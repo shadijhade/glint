@@ -1014,13 +1014,6 @@ pub fn item_menu(targets: &[FileEntry], c: &ItemCtx) -> Vec<Node> {
                 )
                 .node()
             }),
-            when(archived.is_none() && !remote, || {
-                entry_node(Entry::ask(
-                    t!("What's locking this?"),
-                    IconName::Lock,
-                    MenuEvent::Locks { paths: paths.clone() },
-                ))
-            }),
             separator(),
             when(!fixed, || {
                 entry_node(Entry::ask(

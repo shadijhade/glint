@@ -1601,9 +1601,6 @@ impl Workspace {
             MenuEvent::NewOfKind { ext } => Self::new_of_kind(ext, cx),
             MenuEvent::PreviousVersions { path } => Self::previous_versions(path.clone(), window, cx),
             MenuEvent::History { folder } => dialogs::history::open(window, cx, folder),
-            MenuEvent::Locks { paths } => {
-                dialogs::locks::open(window, cx, paths.clone(), |exe, _, cx| Self::reveal(&exe, cx))
-            }
             MenuEvent::EditTags { paths } => dialogs::tags::open(window, cx, paths.clone()),
             MenuEvent::SetTags { paths, add, remove } => {
                 dialogs::tags::set_tags(window, cx, paths.clone(), add.clone(), remove.clone())

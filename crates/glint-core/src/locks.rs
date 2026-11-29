@@ -1,8 +1,5 @@
-//! Kernel-assisted lock inspection ("Who is locking this?") via Windows Restart Manager (`rstrtmgr.dll`)
-//! and Win32 process inspection. Identifies processes holding open handles to a file or files inside a
-//! folder in a few milliseconds, with zero background overhead when idle.
-
-use crate::fsx::blocking;
+//! Which processes hold a file, or files inside a folder, open: Windows' Restart Manager (`rstrtmgr.dll`) and
+//! Win32 process inspection, in a few milliseconds. The menu's facts use it ("In use by Word").
 
 #[derive(Clone, Debug)]
 pub struct LockingProcess {
@@ -25,17 +22,9 @@ pub struct LockReport {
     pub elapsed_ms: f64,
 }
 
-pub async fn who_locks(paths: Vec<String>) -> Result<LockReport, String> {
-    blocking(move || imp::who_locks(paths)).await
-}
-
-/// [`who_locks`] on the calling thread: for the aware probes, which run on threads of their own.
+/// Who has `paths` open, on the calling thread: the aware probes run on threads of their own.
 pub fn who_locks_now(paths: Vec<String>) -> Result<LockReport, String> {
     imp::who_locks(paths)
-}
-
-pub async fn stop_locking_process(pid: u32, start_time_low: u32, start_time_high: u32) -> Result<(), String> {
-    blocking(move || imp::stop_locking_process(pid, start_time_low, start_time_high)).await
 }
 
 #[cfg(windows)]
@@ -50,8 +39,7 @@ mod imp {
     use std::time::Instant;
     use windows::Win32::Foundation::{CloseHandle, ERROR_MORE_DATA, ERROR_SUCCESS, FILETIME};
     use windows::Win32::System::Threading::{
-        GetProcessTimes, OpenProcess, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_TERMINATE,
-        QueryFullProcessImageNameW, TerminateProcess,
+        OpenProcess, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW,
     };
     use windows::core::PWSTR;
 
@@ -386,37 +374,6 @@ mod imp {
         })
     }
 
-    pub fn stop_locking_process(pid: u32, start_time_low: u32, start_time_high: u32) -> Result<(), String> {
-        if pid == 0 || pid == std::process::id() {
-            return Err("Refusing to stop this process".into());
-        }
-        // SAFETY: the process handle is used only between its `OpenProcess` and its `CloseHandle`, which every way out
-        // of the block reaches; the four times are locals the call fills.
-        unsafe {
-            let handle = OpenProcess(PROCESS_TERMINATE | PROCESS_QUERY_LIMITED_INFORMATION, false, pid)
-                .map_err(|e| format!("Couldn't open process {pid}: {}", e.message()))?;
-
-            // Verify process creation time so a recycled PID is never terminated by mistake.
-            if start_time_low != 0 || start_time_high != 0 {
-                let mut created = FILETIME::default();
-                let mut exited = FILETIME::default();
-                let mut kernel = FILETIME::default();
-                let mut user = FILETIME::default();
-                if GetProcessTimes(handle, &mut created, &mut exited, &mut kernel, &mut user).is_ok()
-                    && (created.dwLowDateTime != start_time_low || created.dwHighDateTime != start_time_high)
-                {
-                    let _ = CloseHandle(handle);
-                    return Err("The process already exited".into());
-                }
-            }
-
-            let result =
-                TerminateProcess(handle, 1).map_err(|e| format!("Couldn't stop process {pid}: {}", e.message()));
-            let _ = CloseHandle(handle);
-            result
-        }
-    }
-
     #[cfg(test)]
     mod tests {
         use super::*;
@@ -486,9 +443,5 @@ mod imp {
             files_checked: 0,
             elapsed_ms: 0.0,
         })
-    }
-
-    pub fn stop_locking_process(_: u32, _: u32, _: u32) -> Result<(), String> {
-        Err("Only available on Windows".into())
     }
 }

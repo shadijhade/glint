@@ -241,7 +241,7 @@ msgid "% source file"
 msgstr "ملف مصدر %"
 
 #. the Type column's words; % is the file's extension in capitals ("% image" reads "PNG image").
-#: crates/glint-model/src/file_types.rs crates/glint-ui/src/dialogs/locks.rs
+#: crates/glint-model/src/file_types.rs
 msgid "Application"
 msgstr "تطبيق"
 
@@ -682,7 +682,7 @@ msgstr "الشبكة: الحجم المعتاد"
 #: crates/glint-ui/src/components/sidebar/portals.rs
 #: crates/glint-ui/src/dialogs/check.rs crates/glint-ui/src/dialogs/cleanup.rs
 #: crates/glint-ui/src/dialogs/duplicates.rs
-#: crates/glint-ui/src/dialogs/history.rs crates/glint-ui/src/dialogs/locks.rs
+#: crates/glint-ui/src/dialogs/history.rs
 #: crates/glint-ui/src/dialogs/timeline.rs
 #: crates/glint-ui/src/dialogs/versions.rs crates/glint-ui/src/dialogs/xray.rs
 msgid "Refresh"
@@ -1011,7 +1011,7 @@ msgstr "لأعلى (Alt+Up)"
 #: crates/glint-ui/src/components/address_bar/mod.rs
 #: crates/glint-ui/src/dialogs/check.rs crates/glint-ui/src/dialogs/cleanup.rs
 #: crates/glint-ui/src/dialogs/duplicates.rs
-#: crates/glint-ui/src/dialogs/history.rs crates/glint-ui/src/dialogs/locks.rs
+#: crates/glint-ui/src/dialogs/history.rs
 #: crates/glint-ui/src/dialogs/timeline.rs
 #: crates/glint-ui/src/dialogs/versions.rs crates/glint-ui/src/dialogs/xray.rs
 msgid "Refresh (F5)"
@@ -1171,7 +1171,6 @@ msgstr "عنصر واحد"
 #: crates/glint-ui/src/dialogs/batch_rename.rs
 #: crates/glint-ui/src/dialogs/check.rs crates/glint-ui/src/dialogs/comment.rs
 #: crates/glint-ui/src/dialogs/compress_in_place.rs
-#: crates/glint-ui/src/dialogs/locks.rs
 #: crates/glint-ui/src/dialogs/marks_export.rs
 #: crates/glint-ui/src/dialogs/marks_import.rs
 #: crates/glint-ui/src/dialogs/share.rs crates/glint-ui/src/dialogs/tags.rs
@@ -1563,16 +1562,6 @@ msgstr "X-Ray للملف: قيم التجزئة والتدفقات المخفي�
 
 #: crates/glint-ui/src/components/command_bar/menus.rs
 #: crates/glint-ui/src/components/palette/commands.rs
-msgid "What's locking this folder?"
-msgstr "ما الذي يقفل هذا المجلد؟"
-
-#: crates/glint-ui/src/components/command_bar/menus.rs
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "What's locking the selection?"
-msgstr "ما الذي يقفل المحدد؟"
-
-#: crates/glint-ui/src/components/command_bar/menus.rs
-#: crates/glint-ui/src/components/palette/commands.rs
 msgid "Recent changes in this folder"
 msgstr "التغييرات الأخيرة في هذا المجلد"
 
@@ -1746,8 +1735,11 @@ msgid "Extract all: everything into a folder next to the archive"
 msgstr "استخراج الكل: كل المحتوى إلى مجلد بجوار الأرشيف"
 
 #: crates/glint-ui/src/components/command_bar/mod.rs
-msgid ""
-"Tools: Terminal, File X-Ray, what's locking, recent changes, duplicate files"
+#, fuzzy
+#| msgid ""
+#| "Tools: Terminal, File X-Ray, what's locking, recent changes, duplicate "
+#| "files"
+msgid "Tools: Terminal, File X-Ray, recent changes, duplicate files"
 msgstr ""
 "الأدوات: الطرفية، X-Ray للملف، ما الذي يقفل، التغييرات الأخيرة، الملفات "
 "المكررة"
@@ -2225,10 +2217,9 @@ msgstr "{state}: {files}، {size}"
 #: crates/glint-ui/src/dialogs/backup.rs crates/glint-ui/src/dialogs/cleanup.rs
 #: crates/glint-ui/src/dialogs/compress_in_place.rs
 #: crates/glint-ui/src/dialogs/duplicates.rs
-#: crates/glint-ui/src/dialogs/locks.rs crates/glint-ui/src/dialogs/media.rs
-#: crates/glint-ui/src/dialogs/metadata.rs crates/glint-ui/src/dialogs/pdf.rs
-#: crates/glint-ui/src/dialogs/rules.rs crates/glint-ui/src/dialogs/share.rs
-#: crates/glint-ui/src/dialogs/shrink.rs
+#: crates/glint-ui/src/dialogs/media.rs crates/glint-ui/src/dialogs/metadata.rs
+#: crates/glint-ui/src/dialogs/pdf.rs crates/glint-ui/src/dialogs/rules.rs
+#: crates/glint-ui/src/dialogs/share.rs crates/glint-ui/src/dialogs/shrink.rs
 #: crates/glint-ui/src/dialogs/timeline.rs crates/glint-ui/src/explorer/undo.rs
 #: crates/glint-ui/src/notices.rs
 msgid "{n} file"
@@ -2246,10 +2237,9 @@ msgstr "ملف واحد"
 #: crates/glint-ui/src/dialogs/backup.rs crates/glint-ui/src/dialogs/cleanup.rs
 #: crates/glint-ui/src/dialogs/compress_in_place.rs
 #: crates/glint-ui/src/dialogs/duplicates.rs
-#: crates/glint-ui/src/dialogs/locks.rs crates/glint-ui/src/dialogs/media.rs
-#: crates/glint-ui/src/dialogs/metadata.rs crates/glint-ui/src/dialogs/pdf.rs
-#: crates/glint-ui/src/dialogs/rules.rs crates/glint-ui/src/dialogs/share.rs
-#: crates/glint-ui/src/dialogs/shrink.rs
+#: crates/glint-ui/src/dialogs/media.rs crates/glint-ui/src/dialogs/metadata.rs
+#: crates/glint-ui/src/dialogs/pdf.rs crates/glint-ui/src/dialogs/rules.rs
+#: crates/glint-ui/src/dialogs/share.rs crates/glint-ui/src/dialogs/shrink.rs
 #: crates/glint-ui/src/dialogs/timeline.rs crates/glint-ui/src/explorer/undo.rs
 #: crates/glint-ui/src/notices.rs
 msgid "{n} files"
@@ -2342,7 +2332,6 @@ msgstr "إيقاف مؤقت: ينتظر الملف المنسوخ جزئيًا �
 #: crates/glint-ui/src/dialogs/comment.rs
 #: crates/glint-ui/src/dialogs/compare_files.rs
 #: crates/glint-ui/src/dialogs/compress_in_place.rs
-#: crates/glint-ui/src/dialogs/locks.rs
 #: crates/glint-ui/src/dialogs/marks_export.rs
 #: crates/glint-ui/src/dialogs/marks_import.rs
 #: crates/glint-ui/src/dialogs/mod.rs crates/glint-ui/src/dialogs/password.rs
@@ -4021,11 +4010,6 @@ msgstr "فحص وتدقيق"
 #: crates/glint-ui/src/dialogs/timeline.rs
 msgid "Recent changes"
 msgstr "التغييرات الأخيرة"
-
-#: crates/glint-ui/src/components/menus/folder.rs
-#: crates/glint-ui/src/components/menus/item.rs
-msgid "What's locking this?"
-msgstr "ما الذي يقفل هذا؟"
 
 #: crates/glint-ui/src/components/menus/folder.rs
 #: crates/glint-ui/src/components/menus/item.rs
@@ -13825,189 +13809,6 @@ msgid "What was renamed, moved and deleted on the drives instant search covers"
 msgstr ""
 "ما أُعيدت تسميته ونُقل وحُذف على محركات الأقراص التي يشملها البحث الفوري"
 
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "Service: {name}"
-msgstr "خدمة: {name}"
-
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "Console"
-msgstr "وحدة التحكم"
-
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "Service"
-msgstr "خدمة"
-
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "Explorer"
-msgstr "المستكشف"
-
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "System critical"
-msgstr "حرج للنظام"
-
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "What's locking “{name}”"
-msgstr "ما الذي يقفل «{name}»"
-
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "What's locking {n} items"
-msgstr "ما الذي يقفل العناصر ({n})"
-
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "{programs} · {files} checked in {time}"
-msgstr "{programs} · تم فحص {files} في {time}"
-
-#. a count of one: {n} is 1
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "{n} program"
-msgstr "برنامج واحد"
-
-#. a count other than one: {n} is the number
-#. and in this language 100 to 102, 200 to 202…, and any of the next 4 forms left empty
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "{n} programs"
-msgstr "{n} برنامج"
-
-#. the count is 0: {n} may be left out
-msgctxt "zero"
-msgid "{n} programs"
-msgstr "لا برامج"
-
-#. the count is 2: {n} may be left out
-msgctxt "two"
-msgid "{n} programs"
-msgstr "برنامجان"
-
-#. the count is 3 to 10, or 103 to 110…
-msgctxt "few"
-msgid "{n} programs"
-msgstr "{n} برامج"
-
-#. the count is 11 to 99, or 111 to 199…
-msgctxt "many"
-msgid "{n} programs"
-msgstr "{n} برنامجًا"
-
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "Ended {name} (PID {pid})"
-msgstr "تم إنهاء {name} (PID {pid})"
-
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "Ended 1 process"
-msgstr "تم إنهاء عملية واحدة"
-
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "Ended {n} processes"
-msgstr "تم إنهاء عمليات ({n})"
-
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "Couldn't end {name}"
-msgstr "تعذر إنهاء {name}"
-
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "End locking process"
-msgstr "إنهاء العملية القافلة"
-
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "End “{name}” (PID {pid}) to release its file handles?"
-msgstr "هل تريد إنهاء «{name}» (PID {pid}) لتحرير مؤشرات ملفاته؟"
-
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "Unsaved work in that process may be lost."
-msgstr "قد يُفقد العمل غير المحفوظ في تلك العملية."
-
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "End process"
-msgstr "إنهاء العملية"
-
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "End all locking processes"
-msgstr "إنهاء كل العمليات القافلة"
-
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "End {programs} ({names})?"
-msgstr "هل تريد إنهاء {programs} ({names})؟"
-
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid ""
-"Unsaved work in them may be lost. File Explorer and services are left "
-"running; end those one at a time."
-msgstr ""
-"قد يُفقد العمل غير المحفوظ فيها. يُترك مستكشف الملفات والخدمات قيد التشغيل؛ "
-"أنهِها واحدًا تلو الآخر."
-
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "End all"
-msgstr "إنهاء الكل"
-
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "Reveal executable in Glint"
-msgstr "إظهار الملف التنفيذي في Glint"
-
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "Reveal executable in Glint: {name}"
-msgstr "إظهار الملف التنفيذي في Glint: {name}"
-
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "Copy executable path"
-msgstr "نسخ مسار الملف التنفيذي"
-
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "Copy executable path: {name}"
-msgstr "نسخ مسار الملف التنفيذي: {name}"
-
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "Copied executable path"
-msgstr "تم نسخ مسار الملف التنفيذي"
-
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "End {name} (PID {pid})"
-msgstr "إنهاء {name} (PID {pid})"
-
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "End"
-msgstr "إنهاء"
-
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "PID {pid}"
-msgstr "PID {pid}"
-
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "Looking for apps that have it open…"
-msgstr "جارٍ البحث عن التطبيقات التي تفتحه…"
-
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "Couldn't find out what's using it"
-msgstr "تعذرت معرفة ما يستخدمه"
-
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "Nothing is using it"
-msgstr "لا شيء يستخدمه"
-
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "Nothing is using them"
-msgstr "لا شيء يستخدمها"
-
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "There are no files in it to check."
-msgstr "لا توجد فيه ملفات لفحصها."
-
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "No program has the file open right now."
-msgstr "لا يفتح أي برنامج الملف حاليًا."
-
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "No program has any of the {n} files open right now."
-msgstr "لا يفتح أي برنامج أيًا من الملفات ({n}) حاليًا."
-
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "Programs using it"
-msgstr "البرامج التي تستخدمه"
-
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "End all ({n})"
-msgstr "إنهاء الكل ({n})"
-
 #: crates/glint-ui/src/dialogs/marks_export.rs
 msgid "Export marks"
 msgstr "تصدير العلامات"
@@ -18492,6 +18293,143 @@ msgstr "لعنصر داخل أرشيف، يعرض جزء المعاينة (Alt+P
 #: crates/glint-ui/src/workspace.rs
 msgid "Properties are for files on disk"
 msgstr "الخصائص متاحة للملفات الموجودة على القرص"
+
+#~ msgid "What's locking this folder?"
+#~ msgstr "ما الذي يقفل هذا المجلد؟"
+
+#~ msgid "What's locking the selection?"
+#~ msgstr "ما الذي يقفل المحدد؟"
+
+#~ msgid ""
+#~ "Tools: Terminal, File X-Ray, what's locking, recent changes, duplicate "
+#~ "files"
+#~ msgstr ""
+#~ "الأدوات: الطرفية، X-Ray للملف، ما الذي يقفل، التغييرات الأخيرة، الملفات "
+#~ "المكررة"
+
+#~ msgid "What's locking this?"
+#~ msgstr "ما الذي يقفل هذا؟"
+
+#~ msgid "Service: {name}"
+#~ msgstr "خدمة: {name}"
+
+#~ msgid "Console"
+#~ msgstr "وحدة التحكم"
+
+#~ msgid "Service"
+#~ msgstr "خدمة"
+
+#~ msgid "Explorer"
+#~ msgstr "المستكشف"
+
+#~ msgid "System critical"
+#~ msgstr "حرج للنظام"
+
+#~ msgid "What's locking “{name}”"
+#~ msgstr "ما الذي يقفل «{name}»"
+
+#~ msgid "What's locking {n} items"
+#~ msgstr "ما الذي يقفل العناصر ({n})"
+
+#~ msgid "{programs} · {files} checked in {time}"
+#~ msgstr "{programs} · تم فحص {files} في {time}"
+
+#~ msgid "{n} program"
+#~ msgstr "برنامج واحد"
+
+#~ msgid "{n} programs"
+#~ msgstr "{n} برنامج"
+
+#~ msgid "Ended {name} (PID {pid})"
+#~ msgstr "تم إنهاء {name} (PID {pid})"
+
+#~ msgid "Ended 1 process"
+#~ msgstr "تم إنهاء عملية واحدة"
+
+#~ msgid "Ended {n} processes"
+#~ msgstr "تم إنهاء عمليات ({n})"
+
+#~ msgid "Couldn't end {name}"
+#~ msgstr "تعذر إنهاء {name}"
+
+#~ msgid "End locking process"
+#~ msgstr "إنهاء العملية القافلة"
+
+#~ msgid "End “{name}” (PID {pid}) to release its file handles?"
+#~ msgstr "هل تريد إنهاء «{name}» (PID {pid}) لتحرير مؤشرات ملفاته؟"
+
+#~ msgid "Unsaved work in that process may be lost."
+#~ msgstr "قد يُفقد العمل غير المحفوظ في تلك العملية."
+
+#~ msgid "End process"
+#~ msgstr "إنهاء العملية"
+
+#~ msgid "End all locking processes"
+#~ msgstr "إنهاء كل العمليات القافلة"
+
+#~ msgid "End {programs} ({names})?"
+#~ msgstr "هل تريد إنهاء {programs} ({names})؟"
+
+#~ msgid ""
+#~ "Unsaved work in them may be lost. File Explorer and services are left "
+#~ "running; end those one at a time."
+#~ msgstr ""
+#~ "قد يُفقد العمل غير المحفوظ فيها. يُترك مستكشف الملفات والخدمات قيد "
+#~ "التشغيل؛ أنهِها واحدًا تلو الآخر."
+
+#~ msgid "End all"
+#~ msgstr "إنهاء الكل"
+
+#~ msgid "Reveal executable in Glint"
+#~ msgstr "إظهار الملف التنفيذي في Glint"
+
+#~ msgid "Reveal executable in Glint: {name}"
+#~ msgstr "إظهار الملف التنفيذي في Glint: {name}"
+
+#~ msgid "Copy executable path"
+#~ msgstr "نسخ مسار الملف التنفيذي"
+
+#~ msgid "Copy executable path: {name}"
+#~ msgstr "نسخ مسار الملف التنفيذي: {name}"
+
+#~ msgid "Copied executable path"
+#~ msgstr "تم نسخ مسار الملف التنفيذي"
+
+#~ msgid "End {name} (PID {pid})"
+#~ msgstr "إنهاء {name} (PID {pid})"
+
+#~ msgid "End"
+#~ msgstr "إنهاء"
+
+#~ msgid "PID {pid}"
+#~ msgstr "PID {pid}"
+
+#~ msgid "Looking for apps that have it open…"
+#~ msgstr "جارٍ البحث عن التطبيقات التي تفتحه…"
+
+#~ msgid "Couldn't find out what's using it"
+#~ msgstr "تعذرت معرفة ما يستخدمه"
+
+#~ msgid "Nothing is using it"
+#~ msgstr "لا شيء يستخدمه"
+
+#~ msgid "Nothing is using them"
+#~ msgstr "لا شيء يستخدمها"
+
+#~ msgid "There are no files in it to check."
+#~ msgstr "لا توجد فيه ملفات لفحصها."
+
+#~ msgid "No program has the file open right now."
+#~ msgstr "لا يفتح أي برنامج الملف حاليًا."
+
+#~ msgid "No program has any of the {n} files open right now."
+#~ msgstr "لا يفتح أي برنامج أيًا من الملفات ({n}) حاليًا."
+
+#~ msgid "Programs using it"
+#~ msgstr "البرامج التي تستخدمه"
+
+#~ msgid "End all ({n})"
+#~ msgstr "إنهاء الكل ({n})"
 
 #~ msgid "Drive health"
 #~ msgstr "سلامة محرك الأقراص"

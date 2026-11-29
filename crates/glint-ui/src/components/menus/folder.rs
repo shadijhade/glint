@@ -437,15 +437,6 @@ pub fn folder_menu(folder: &str, current: bool, c: &FolderCtx) -> Vec<Node> {
                     MenuEvent::Timeline { folder: owned.clone() },
                 ))
             }),
-            when(!in_archive, || {
-                Node::Item(Entry::ask(
-                    t!("What's locking this?"),
-                    IconName::Lock,
-                    MenuEvent::Locks {
-                        paths: vec![owned.clone()],
-                    },
-                ))
-            }),
             separator(),
             when(reads, || {
                 Node::Item(Entry::ask(

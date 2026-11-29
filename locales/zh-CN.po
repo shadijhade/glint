@@ -241,7 +241,7 @@ msgid "% source file"
 msgstr "% 源代码文件"
 
 #. the Type column's words; % is the file's extension in capitals ("% image" reads "PNG image").
-#: crates/glint-model/src/file_types.rs crates/glint-ui/src/dialogs/locks.rs
+#: crates/glint-model/src/file_types.rs
 msgid "Application"
 msgstr "应用程序"
 
@@ -675,7 +675,7 @@ msgstr "网格：常规大小"
 #: crates/glint-ui/src/components/sidebar/portals.rs
 #: crates/glint-ui/src/dialogs/check.rs crates/glint-ui/src/dialogs/cleanup.rs
 #: crates/glint-ui/src/dialogs/duplicates.rs
-#: crates/glint-ui/src/dialogs/history.rs crates/glint-ui/src/dialogs/locks.rs
+#: crates/glint-ui/src/dialogs/history.rs
 #: crates/glint-ui/src/dialogs/timeline.rs
 #: crates/glint-ui/src/dialogs/versions.rs crates/glint-ui/src/dialogs/xray.rs
 msgid "Refresh"
@@ -1002,7 +1002,7 @@ msgstr "向上（Alt+↑）"
 #: crates/glint-ui/src/components/address_bar/mod.rs
 #: crates/glint-ui/src/dialogs/check.rs crates/glint-ui/src/dialogs/cleanup.rs
 #: crates/glint-ui/src/dialogs/duplicates.rs
-#: crates/glint-ui/src/dialogs/history.rs crates/glint-ui/src/dialogs/locks.rs
+#: crates/glint-ui/src/dialogs/history.rs
 #: crates/glint-ui/src/dialogs/timeline.rs
 #: crates/glint-ui/src/dialogs/versions.rs crates/glint-ui/src/dialogs/xray.rs
 msgid "Refresh (F5)"
@@ -1161,7 +1161,6 @@ msgstr "{n} 个项目"
 #: crates/glint-ui/src/dialogs/batch_rename.rs
 #: crates/glint-ui/src/dialogs/check.rs crates/glint-ui/src/dialogs/comment.rs
 #: crates/glint-ui/src/dialogs/compress_in_place.rs
-#: crates/glint-ui/src/dialogs/locks.rs
 #: crates/glint-ui/src/dialogs/marks_export.rs
 #: crates/glint-ui/src/dialogs/marks_import.rs
 #: crates/glint-ui/src/dialogs/share.rs crates/glint-ui/src/dialogs/tags.rs
@@ -1531,16 +1530,6 @@ msgstr "文件 X-Ray：哈希和隐藏流"
 
 #: crates/glint-ui/src/components/command_bar/menus.rs
 #: crates/glint-ui/src/components/palette/commands.rs
-msgid "What's locking this folder?"
-msgstr "什么在锁定此文件夹？"
-
-#: crates/glint-ui/src/components/command_bar/menus.rs
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "What's locking the selection?"
-msgstr "什么在锁定选中项？"
-
-#: crates/glint-ui/src/components/command_bar/menus.rs
-#: crates/glint-ui/src/components/palette/commands.rs
 msgid "Recent changes in this folder"
 msgstr "此文件夹的最近更改"
 
@@ -1711,8 +1700,11 @@ msgid "Extract all: everything into a folder next to the archive"
 msgstr "全部解压：将全部内容解压到压缩包旁的文件夹"
 
 #: crates/glint-ui/src/components/command_bar/mod.rs
-msgid ""
-"Tools: Terminal, File X-Ray, what's locking, recent changes, duplicate files"
+#, fuzzy
+#| msgid ""
+#| "Tools: Terminal, File X-Ray, what's locking, recent changes, duplicate "
+#| "files"
+msgid "Tools: Terminal, File X-Ray, recent changes, duplicate files"
 msgstr "工具：终端、文件 X-Ray、什么在锁定、最近更改、重复文件"
 
 #: crates/glint-ui/src/components/command_bar/mod.rs
@@ -2171,10 +2163,9 @@ msgstr "{state}：{files}（{size}）"
 #: crates/glint-ui/src/dialogs/backup.rs crates/glint-ui/src/dialogs/cleanup.rs
 #: crates/glint-ui/src/dialogs/compress_in_place.rs
 #: crates/glint-ui/src/dialogs/duplicates.rs
-#: crates/glint-ui/src/dialogs/locks.rs crates/glint-ui/src/dialogs/media.rs
-#: crates/glint-ui/src/dialogs/metadata.rs crates/glint-ui/src/dialogs/pdf.rs
-#: crates/glint-ui/src/dialogs/rules.rs crates/glint-ui/src/dialogs/share.rs
-#: crates/glint-ui/src/dialogs/shrink.rs
+#: crates/glint-ui/src/dialogs/media.rs crates/glint-ui/src/dialogs/metadata.rs
+#: crates/glint-ui/src/dialogs/pdf.rs crates/glint-ui/src/dialogs/rules.rs
+#: crates/glint-ui/src/dialogs/share.rs crates/glint-ui/src/dialogs/shrink.rs
 #: crates/glint-ui/src/dialogs/timeline.rs crates/glint-ui/src/explorer/undo.rs
 #: crates/glint-ui/src/notices.rs
 msgid "{n} file"
@@ -2191,10 +2182,9 @@ msgstr "{n} 个文件"
 #: crates/glint-ui/src/dialogs/backup.rs crates/glint-ui/src/dialogs/cleanup.rs
 #: crates/glint-ui/src/dialogs/compress_in_place.rs
 #: crates/glint-ui/src/dialogs/duplicates.rs
-#: crates/glint-ui/src/dialogs/locks.rs crates/glint-ui/src/dialogs/media.rs
-#: crates/glint-ui/src/dialogs/metadata.rs crates/glint-ui/src/dialogs/pdf.rs
-#: crates/glint-ui/src/dialogs/rules.rs crates/glint-ui/src/dialogs/share.rs
-#: crates/glint-ui/src/dialogs/shrink.rs
+#: crates/glint-ui/src/dialogs/media.rs crates/glint-ui/src/dialogs/metadata.rs
+#: crates/glint-ui/src/dialogs/pdf.rs crates/glint-ui/src/dialogs/rules.rs
+#: crates/glint-ui/src/dialogs/share.rs crates/glint-ui/src/dialogs/shrink.rs
 #: crates/glint-ui/src/dialogs/timeline.rs crates/glint-ui/src/explorer/undo.rs
 #: crates/glint-ui/src/notices.rs
 msgid "{n} files"
@@ -2267,7 +2257,6 @@ msgstr "暂停：复制到一半的文件在原处等待"
 #: crates/glint-ui/src/dialogs/comment.rs
 #: crates/glint-ui/src/dialogs/compare_files.rs
 #: crates/glint-ui/src/dialogs/compress_in_place.rs
-#: crates/glint-ui/src/dialogs/locks.rs
 #: crates/glint-ui/src/dialogs/marks_export.rs
 #: crates/glint-ui/src/dialogs/marks_import.rs
 #: crates/glint-ui/src/dialogs/mod.rs crates/glint-ui/src/dialogs/password.rs
@@ -3872,11 +3861,6 @@ msgstr "检查与核对"
 #: crates/glint-ui/src/dialogs/timeline.rs
 msgid "Recent changes"
 msgstr "最近更改"
-
-#: crates/glint-ui/src/components/menus/folder.rs
-#: crates/glint-ui/src/components/menus/item.rs
-msgid "What's locking this?"
-msgstr "什么在锁定此？"
 
 #: crates/glint-ui/src/components/menus/folder.rs
 #: crates/glint-ui/src/components/menus/item.rs
@@ -12877,166 +12861,6 @@ msgstr "已移动和已删除"
 msgid "What was renamed, moved and deleted on the drives instant search covers"
 msgstr "在即时搜索覆盖的驱动器上被重命名、移动和删除的内容"
 
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "Service: {name}"
-msgstr "服务：{name}"
-
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "Console"
-msgstr "控制台"
-
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "Service"
-msgstr "服务"
-
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "Explorer"
-msgstr "资源管理器"
-
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "System critical"
-msgstr "系统关键"
-
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "What's locking “{name}”"
-msgstr "什么在锁定“{name}”"
-
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "What's locking {n} items"
-msgstr "什么在锁定 {n} 个项目"
-
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "{programs} · {files} checked in {time}"
-msgstr "{programs} · 用时 {time} 检查了 {files}"
-
-#. a count of one: {n} is 1
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "{n} program"
-msgstr "{n} 个程序"
-
-#. a count other than one: {n} is the number
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "{n} programs"
-msgstr "{n} 个程序"
-
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "Ended {name} (PID {pid})"
-msgstr "已结束 {name}（PID {pid}）"
-
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "Ended 1 process"
-msgstr "已结束 1 个进程"
-
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "Ended {n} processes"
-msgstr "已结束 {n} 个进程"
-
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "Couldn't end {name}"
-msgstr "无法结束 {name}"
-
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "End locking process"
-msgstr "结束锁定进程"
-
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "End “{name}” (PID {pid}) to release its file handles?"
-msgstr "结束“{name}”（PID {pid}）以释放其文件句柄？"
-
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "Unsaved work in that process may be lost."
-msgstr "该进程中未保存的工作可能会丢失。"
-
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "End process"
-msgstr "结束进程"
-
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "End all locking processes"
-msgstr "结束所有锁定进程"
-
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "End {programs} ({names})?"
-msgstr "结束 {programs}（{names}）？"
-
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid ""
-"Unsaved work in them may be lost. File Explorer and services are left "
-"running; end those one at a time."
-msgstr "它们中未保存的工作可能会丢失。文件资源管理器和系统服务保持运行；请逐个结束。"
-
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "End all"
-msgstr "全部结束"
-
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "Reveal executable in Glint"
-msgstr "在 Glint 中显示可执行文件"
-
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "Reveal executable in Glint: {name}"
-msgstr "在 Glint 中显示可执行文件：{name}"
-
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "Copy executable path"
-msgstr "复制可执行文件路径"
-
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "Copy executable path: {name}"
-msgstr "复制可执行文件路径：{name}"
-
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "Copied executable path"
-msgstr "已复制可执行文件路径"
-
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "End {name} (PID {pid})"
-msgstr "结束 {name}（PID {pid}）"
-
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "End"
-msgstr "结束"
-
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "PID {pid}"
-msgstr "PID {pid}"
-
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "Looking for apps that have it open…"
-msgstr "正在查找打开它的应用…"
-
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "Couldn't find out what's using it"
-msgstr "无法查清什么在使用它"
-
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "Nothing is using it"
-msgstr "无任何程序使用它"
-
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "Nothing is using them"
-msgstr "无任何程序使用它们"
-
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "There are no files in it to check."
-msgstr "其中没有可检查的文件。"
-
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "No program has the file open right now."
-msgstr "当前没有程序打开该文件。"
-
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "No program has any of the {n} files open right now."
-msgstr "当前没有程序打开 {n} 个文件中的任何一个。"
-
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "Programs using it"
-msgstr "使用它的程序"
-
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "End all ({n})"
-msgstr "全部结束（{n}）"
-
 #: crates/glint-ui/src/dialogs/marks_export.rs
 msgid "Export marks"
 msgstr "导出标记"
@@ -17173,6 +16997,139 @@ msgstr "对于压缩包内的内容，预览窗格（Alt+P）显示其详情。"
 #: crates/glint-ui/src/workspace.rs
 msgid "Properties are for files on disk"
 msgstr "属性适用于磁盘上的文件"
+
+#~ msgid "What's locking this folder?"
+#~ msgstr "什么在锁定此文件夹？"
+
+#~ msgid "What's locking the selection?"
+#~ msgstr "什么在锁定选中项？"
+
+#~ msgid ""
+#~ "Tools: Terminal, File X-Ray, what's locking, recent changes, duplicate "
+#~ "files"
+#~ msgstr "工具：终端、文件 X-Ray、什么在锁定、最近更改、重复文件"
+
+#~ msgid "What's locking this?"
+#~ msgstr "什么在锁定此？"
+
+#~ msgid "Service: {name}"
+#~ msgstr "服务：{name}"
+
+#~ msgid "Console"
+#~ msgstr "控制台"
+
+#~ msgid "Service"
+#~ msgstr "服务"
+
+#~ msgid "Explorer"
+#~ msgstr "资源管理器"
+
+#~ msgid "System critical"
+#~ msgstr "系统关键"
+
+#~ msgid "What's locking “{name}”"
+#~ msgstr "什么在锁定“{name}”"
+
+#~ msgid "What's locking {n} items"
+#~ msgstr "什么在锁定 {n} 个项目"
+
+#~ msgid "{programs} · {files} checked in {time}"
+#~ msgstr "{programs} · 用时 {time} 检查了 {files}"
+
+#~ msgid "{n} program"
+#~ msgstr "{n} 个程序"
+
+#~ msgid "{n} programs"
+#~ msgstr "{n} 个程序"
+
+#~ msgid "Ended {name} (PID {pid})"
+#~ msgstr "已结束 {name}（PID {pid}）"
+
+#~ msgid "Ended 1 process"
+#~ msgstr "已结束 1 个进程"
+
+#~ msgid "Ended {n} processes"
+#~ msgstr "已结束 {n} 个进程"
+
+#~ msgid "Couldn't end {name}"
+#~ msgstr "无法结束 {name}"
+
+#~ msgid "End locking process"
+#~ msgstr "结束锁定进程"
+
+#~ msgid "End “{name}” (PID {pid}) to release its file handles?"
+#~ msgstr "结束“{name}”（PID {pid}）以释放其文件句柄？"
+
+#~ msgid "Unsaved work in that process may be lost."
+#~ msgstr "该进程中未保存的工作可能会丢失。"
+
+#~ msgid "End process"
+#~ msgstr "结束进程"
+
+#~ msgid "End all locking processes"
+#~ msgstr "结束所有锁定进程"
+
+#~ msgid "End {programs} ({names})?"
+#~ msgstr "结束 {programs}（{names}）？"
+
+#~ msgid ""
+#~ "Unsaved work in them may be lost. File Explorer and services are left "
+#~ "running; end those one at a time."
+#~ msgstr "它们中未保存的工作可能会丢失。文件资源管理器和系统服务保持运行；请逐个结束。"
+
+#~ msgid "End all"
+#~ msgstr "全部结束"
+
+#~ msgid "Reveal executable in Glint"
+#~ msgstr "在 Glint 中显示可执行文件"
+
+#~ msgid "Reveal executable in Glint: {name}"
+#~ msgstr "在 Glint 中显示可执行文件：{name}"
+
+#~ msgid "Copy executable path"
+#~ msgstr "复制可执行文件路径"
+
+#~ msgid "Copy executable path: {name}"
+#~ msgstr "复制可执行文件路径：{name}"
+
+#~ msgid "Copied executable path"
+#~ msgstr "已复制可执行文件路径"
+
+#~ msgid "End {name} (PID {pid})"
+#~ msgstr "结束 {name}（PID {pid}）"
+
+#~ msgid "End"
+#~ msgstr "结束"
+
+#~ msgid "PID {pid}"
+#~ msgstr "PID {pid}"
+
+#~ msgid "Looking for apps that have it open…"
+#~ msgstr "正在查找打开它的应用…"
+
+#~ msgid "Couldn't find out what's using it"
+#~ msgstr "无法查清什么在使用它"
+
+#~ msgid "Nothing is using it"
+#~ msgstr "无任何程序使用它"
+
+#~ msgid "Nothing is using them"
+#~ msgstr "无任何程序使用它们"
+
+#~ msgid "There are no files in it to check."
+#~ msgstr "其中没有可检查的文件。"
+
+#~ msgid "No program has the file open right now."
+#~ msgstr "当前没有程序打开该文件。"
+
+#~ msgid "No program has any of the {n} files open right now."
+#~ msgstr "当前没有程序打开 {n} 个文件中的任何一个。"
+
+#~ msgid "Programs using it"
+#~ msgstr "使用它的程序"
+
+#~ msgid "End all ({n})"
+#~ msgstr "全部结束（{n}）"
 
 #~ msgid "Drive health"
 #~ msgstr "驱动器健康"

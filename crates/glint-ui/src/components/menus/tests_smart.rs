@@ -440,12 +440,7 @@ fn each_badge_alone_has_its_label_tone_and_run() {
         ("In use by Word", IconName::Lock, Tone::Warn)
     );
     assert_eq!(b[0].tip.as_deref(), Some("Word, Excel"));
-    assert_eq!(
-        b[0].run,
-        Run::Ask(MenuEvent::Locks {
-            paths: vec![path.clone()]
-        })
-    );
+    assert_eq!(b[0].run, Run::Nothing);
     assert!(
         badge_of(&entry, locked(&[]), None).is_empty(),
         "nobody has it open: nothing to say"

@@ -191,7 +191,6 @@ fn event_key(event: &MenuEvent) -> Option<String> {
         MenuEvent::Timeline { .. } => "do:timeline",
         MenuEvent::OpenTimeMachine { .. } => "do:time-machine",
         MenuEvent::History { .. } => "do:history",
-        MenuEvent::Locks { .. } => "do:locks",
         MenuEvent::Defender { .. } => "do:defender",
         MenuEvent::Duplicates { .. } => "do:duplicates",
         MenuEvent::Cleanup { .. } => "do:cleanup",

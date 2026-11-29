@@ -240,7 +240,7 @@ msgid "% source file"
 msgstr ""
 
 #. the Type column's words; % is the file's extension in capitals ("% image" reads "PNG image").
-#: crates/glint-model/src/file_types.rs crates/glint-ui/src/dialogs/locks.rs
+#: crates/glint-model/src/file_types.rs
 msgid "Application"
 msgstr ""
 
@@ -674,7 +674,7 @@ msgstr ""
 #: crates/glint-ui/src/components/sidebar/portals.rs
 #: crates/glint-ui/src/dialogs/check.rs crates/glint-ui/src/dialogs/cleanup.rs
 #: crates/glint-ui/src/dialogs/duplicates.rs
-#: crates/glint-ui/src/dialogs/history.rs crates/glint-ui/src/dialogs/locks.rs
+#: crates/glint-ui/src/dialogs/history.rs
 #: crates/glint-ui/src/dialogs/timeline.rs
 #: crates/glint-ui/src/dialogs/versions.rs crates/glint-ui/src/dialogs/xray.rs
 msgid "Refresh"
@@ -1001,7 +1001,7 @@ msgstr ""
 #: crates/glint-ui/src/components/address_bar/mod.rs
 #: crates/glint-ui/src/dialogs/check.rs crates/glint-ui/src/dialogs/cleanup.rs
 #: crates/glint-ui/src/dialogs/duplicates.rs
-#: crates/glint-ui/src/dialogs/history.rs crates/glint-ui/src/dialogs/locks.rs
+#: crates/glint-ui/src/dialogs/history.rs
 #: crates/glint-ui/src/dialogs/timeline.rs
 #: crates/glint-ui/src/dialogs/versions.rs crates/glint-ui/src/dialogs/xray.rs
 msgid "Refresh (F5)"
@@ -1160,7 +1160,6 @@ msgstr ""
 #: crates/glint-ui/src/dialogs/batch_rename.rs
 #: crates/glint-ui/src/dialogs/check.rs crates/glint-ui/src/dialogs/comment.rs
 #: crates/glint-ui/src/dialogs/compress_in_place.rs
-#: crates/glint-ui/src/dialogs/locks.rs
 #: crates/glint-ui/src/dialogs/marks_export.rs
 #: crates/glint-ui/src/dialogs/marks_import.rs
 #: crates/glint-ui/src/dialogs/share.rs crates/glint-ui/src/dialogs/tags.rs
@@ -1530,16 +1529,6 @@ msgstr ""
 
 #: crates/glint-ui/src/components/command_bar/menus.rs
 #: crates/glint-ui/src/components/palette/commands.rs
-msgid "What's locking this folder?"
-msgstr ""
-
-#: crates/glint-ui/src/components/command_bar/menus.rs
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "What's locking the selection?"
-msgstr ""
-
-#: crates/glint-ui/src/components/command_bar/menus.rs
-#: crates/glint-ui/src/components/palette/commands.rs
 msgid "Recent changes in this folder"
 msgstr ""
 
@@ -1710,8 +1699,7 @@ msgid "Extract all: everything into a folder next to the archive"
 msgstr ""
 
 #: crates/glint-ui/src/components/command_bar/mod.rs
-msgid ""
-"Tools: Terminal, File X-Ray, what's locking, recent changes, duplicate files"
+msgid "Tools: Terminal, File X-Ray, recent changes, duplicate files"
 msgstr ""
 
 #: crates/glint-ui/src/components/command_bar/mod.rs
@@ -2170,10 +2158,9 @@ msgstr ""
 #: crates/glint-ui/src/dialogs/backup.rs crates/glint-ui/src/dialogs/cleanup.rs
 #: crates/glint-ui/src/dialogs/compress_in_place.rs
 #: crates/glint-ui/src/dialogs/duplicates.rs
-#: crates/glint-ui/src/dialogs/locks.rs crates/glint-ui/src/dialogs/media.rs
-#: crates/glint-ui/src/dialogs/metadata.rs crates/glint-ui/src/dialogs/pdf.rs
-#: crates/glint-ui/src/dialogs/rules.rs crates/glint-ui/src/dialogs/share.rs
-#: crates/glint-ui/src/dialogs/shrink.rs
+#: crates/glint-ui/src/dialogs/media.rs crates/glint-ui/src/dialogs/metadata.rs
+#: crates/glint-ui/src/dialogs/pdf.rs crates/glint-ui/src/dialogs/rules.rs
+#: crates/glint-ui/src/dialogs/share.rs crates/glint-ui/src/dialogs/shrink.rs
 #: crates/glint-ui/src/dialogs/timeline.rs crates/glint-ui/src/explorer/undo.rs
 #: crates/glint-ui/src/notices.rs
 msgid "{n} file"
@@ -2190,10 +2177,9 @@ msgstr ""
 #: crates/glint-ui/src/dialogs/backup.rs crates/glint-ui/src/dialogs/cleanup.rs
 #: crates/glint-ui/src/dialogs/compress_in_place.rs
 #: crates/glint-ui/src/dialogs/duplicates.rs
-#: crates/glint-ui/src/dialogs/locks.rs crates/glint-ui/src/dialogs/media.rs
-#: crates/glint-ui/src/dialogs/metadata.rs crates/glint-ui/src/dialogs/pdf.rs
-#: crates/glint-ui/src/dialogs/rules.rs crates/glint-ui/src/dialogs/share.rs
-#: crates/glint-ui/src/dialogs/shrink.rs
+#: crates/glint-ui/src/dialogs/media.rs crates/glint-ui/src/dialogs/metadata.rs
+#: crates/glint-ui/src/dialogs/pdf.rs crates/glint-ui/src/dialogs/rules.rs
+#: crates/glint-ui/src/dialogs/share.rs crates/glint-ui/src/dialogs/shrink.rs
 #: crates/glint-ui/src/dialogs/timeline.rs crates/glint-ui/src/explorer/undo.rs
 #: crates/glint-ui/src/notices.rs
 msgid "{n} files"
@@ -2266,7 +2252,6 @@ msgstr ""
 #: crates/glint-ui/src/dialogs/comment.rs
 #: crates/glint-ui/src/dialogs/compare_files.rs
 #: crates/glint-ui/src/dialogs/compress_in_place.rs
-#: crates/glint-ui/src/dialogs/locks.rs
 #: crates/glint-ui/src/dialogs/marks_export.rs
 #: crates/glint-ui/src/dialogs/marks_import.rs
 #: crates/glint-ui/src/dialogs/mod.rs crates/glint-ui/src/dialogs/password.rs
@@ -3855,11 +3840,6 @@ msgstr ""
 #: crates/glint-ui/src/components/this_pc/mod.rs
 #: crates/glint-ui/src/dialogs/timeline.rs
 msgid "Recent changes"
-msgstr ""
-
-#: crates/glint-ui/src/components/menus/folder.rs
-#: crates/glint-ui/src/components/menus/item.rs
-msgid "What's locking this?"
 msgstr ""
 
 #: crates/glint-ui/src/components/menus/folder.rs
@@ -12811,166 +12791,6 @@ msgstr ""
 
 #: crates/glint-ui/src/dialogs/history.rs
 msgid "What was renamed, moved and deleted on the drives instant search covers"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "Service: {name}"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "Console"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "Service"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "Explorer"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "System critical"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "What's locking “{name}”"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "What's locking {n} items"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "{programs} · {files} checked in {time}"
-msgstr ""
-
-#. a count of one: {n} is 1
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "{n} program"
-msgstr ""
-
-#. a count other than one: {n} is the number
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "{n} programs"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "Ended {name} (PID {pid})"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "Ended 1 process"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "Ended {n} processes"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "Couldn't end {name}"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "End locking process"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "End “{name}” (PID {pid}) to release its file handles?"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "Unsaved work in that process may be lost."
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "End process"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "End all locking processes"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "End {programs} ({names})?"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid ""
-"Unsaved work in them may be lost. File Explorer and services are left "
-"running; end those one at a time."
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "End all"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "Reveal executable in Glint"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "Reveal executable in Glint: {name}"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "Copy executable path"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "Copy executable path: {name}"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "Copied executable path"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "End {name} (PID {pid})"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "End"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "PID {pid}"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "Looking for apps that have it open…"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "Couldn't find out what's using it"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "Nothing is using it"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "Nothing is using them"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "There are no files in it to check."
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "No program has the file open right now."
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "No program has any of the {n} files open right now."
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "Programs using it"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/locks.rs
-msgid "End all ({n})"
 msgstr ""
 
 #: crates/glint-ui/src/dialogs/marks_export.rs

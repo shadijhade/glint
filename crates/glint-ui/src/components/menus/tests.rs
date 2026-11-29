@@ -67,6 +67,13 @@ pub(super) fn submenu<'a>(nodes: &'a [Node], label: &str) -> &'a [Node] {
     deep(nodes, label).unwrap_or_else(|| panic!("no submenu {label:?} in {:?}", labels(nodes)))
 }
 
+/// Whether a submenu called `label` is anywhere in `nodes`.
+pub(super) fn has_submenu(nodes: &[Node], label: &str) -> bool {
+    nodes
+        .iter()
+        .any(|node| matches!(node, Node::Menu { label: l, items, .. } if l == label || has_submenu(items, label)))
+}
+
 /// Asserts that `wanted` appear in `got` in that order (other lines may lie between).
 pub(super) fn in_order(got: &[String], wanted: &[&str]) {
     let mut at = 0;
@@ -148,12 +155,7 @@ fn a_file_gets_the_typescripts_items_in_its_order() {
     assert_eq!(find(&menu, "Delete").map(|e| e.danger), Some(true));
     assert_eq!(
         labels(submenu(&menu, "Inspect & check")),
-        [
-            "File X-Ray",
-            "What's locking this?",
-            "-",
-            "Scan with Microsoft Defender",
-        ]
+        ["File X-Ray", "-", "Scan with Microsoft Defender",]
     );
     assert_eq!(
         labels(submenu(&menu, "Compress to")),
@@ -880,12 +882,7 @@ fn the_folder_shown_has_paste_undo_new_and_the_folders_tools() {
     );
     assert_eq!(
         labels(submenu(&menu, "Inspect & check")),
-        [
-            "Recent changes",
-            "What's locking this?",
-            "-",
-            "Scan with Microsoft Defender",
-        ]
+        ["Recent changes", "-", "Scan with Microsoft Defender",]
     );
 }
 
@@ -1040,7 +1037,10 @@ fn a_folder_windows_keeps_closed_leads_with_get_access_and_greys_out_changes() {
         "nothing was listed"
     );
     assert!(find(&menu, "Search here").is_none() && find(&menu, "Open in Terminal").is_none());
-    assert_eq!(labels(submenu(&menu, "Inspect & check")), ["What's locking this?"]);
+    assert!(
+        !has_submenu(&menu, "Inspect & check"),
+        "nothing to inspect in a folder that can't be read"
+    );
     // Windows refused outright (even administrators): no Get access to offer.
     if let Some(view) = &mut c.view {
         view.no_access = Some(NoAccess {

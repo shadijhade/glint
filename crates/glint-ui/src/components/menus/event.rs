@@ -209,8 +209,6 @@ pub enum MenuEvent {
     OpenTimeMachine { folder: String },
     /// "Moved and deleted here".
     History { folder: String },
-    /// "What's locking this?".
-    Locks { paths: Vec<String> },
     /// "Scan with Microsoft Defender".
     Defender { paths: Vec<String> },
 

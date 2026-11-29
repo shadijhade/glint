@@ -234,9 +234,7 @@ fn badges(entry: &FileEntry, probed: Option<&Probed>, extras: &Extras) -> Vec<Ba
                 IconName::Lock,
                 Tone::Warn,
                 Some(names.into()),
-                Run::Ask(MenuEvent::Locks {
-                    paths: vec![path.clone()],
-                }),
+                Run::Nothing,
             ));
         }
         let x_ray = || Run::Ask(MenuEvent::XRay { path: path.clone() });
