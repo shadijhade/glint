@@ -67,10 +67,9 @@ pub enum Error {
     #[error(transparent)]
     Sheet(#[from] crate::sheet::Error),
     #[error(transparent)]
+    Ocr(#[from] crate::ocr::Error),
+    #[error(transparent)]
     Io(#[from] io::Error),
-    /// From `ocr`, whose errors are still text.
-    #[error("{0}")]
-    Other(String),
 }
 
 // The worker: reads a path a line on its standard input, answers a line of JSON for each.
@@ -127,8 +126,7 @@ pub fn read(path: &str) -> Result<Lines, Error> {
         "xlsx" | "xlsm" | "xlsb" | "xls" | "ods" => sheets(path)?,
         "epub" => epub(path)?,
         // Images too (OCR): the text Windows reads in a picture, a line each.
-        ext if crate::ocr::PICTURES.contains(&ext) => crate::ocr::lines(path)
-            .map_err(Error::Other)?
+        ext if crate::ocr::PICTURES.contains(&ext) => crate::ocr::lines(path)?
             .into_iter()
             .enumerate()
             .map(|(i, line)| (format!("line {}", i + 1), line))

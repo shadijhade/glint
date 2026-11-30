@@ -3,9 +3,22 @@
 //! read in its workers (doctext.rs). On a thread of the multithreaded apartment, where its async calls
 //! are waited for, as thumbs.rs reads PDFs.
 
+use crate::host::async_runtime::{JoinError, spawn_blocking};
+use crate::shell::WindowsError;
 use windows::Win32::Foundation::E_FAIL;
 use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx};
 use windows::core::HSTRING;
+
+/// Why the text in a picture couldn't be read.
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    #[error("Windows has no OCR language installed: Settings → Time & language → Language adds one with a language")]
+    NoLanguage,
+    #[error("Windows couldn't read this picture: {0}")]
+    Unreadable(WindowsError),
+    #[error(transparent)]
+    Task(#[from] JoinError),
+}
 
 /// The pictures OCR reads: what Windows decodes (WebP, HEIC and AVIF with Microsoft's extensions for them).
 pub const PICTURES: &[&str] = &[
@@ -14,7 +27,7 @@ pub const PICTURES: &[&str] = &[
 
 /// The lines of text in a picture, as Windows reads them (turned as its EXIF says, made smaller first if
 /// it's bigger than OCR takes).
-pub fn lines(path: &str) -> Result<Vec<String>, String> {
+pub fn lines(path: &str) -> Result<Vec<String>, Error> {
     use windows::Graphics::Imaging::{
         BitmapAlphaMode, BitmapDecoder, BitmapPixelFormat, BitmapTransform, ColorManagementMode, ExifOrientationMode,
     };
@@ -68,17 +81,14 @@ pub fn lines(path: &str) -> Result<Vec<String>, String> {
     });
     match read {
         Ok(Some(lines)) => Ok(lines),
-        Ok(None) => Err(
-            "Windows has no OCR language installed: Settings → Time & language → Language adds one with a language"
-                .into(),
-        ),
-        Err(e) => Err(format!("Windows couldn't read this picture: {}", e.message())),
+        Ok(None) => Err(Error::NoLanguage),
+        Err(e) => Err(Error::Unreadable(e.into())),
     }
 }
 
 /// A picture's text, a line each, for Copy text.
-pub async fn ocr_text(path: String) -> Result<Vec<String>, String> {
-    crate::fsx::blocking(move || lines(&path)).await
+pub async fn ocr_text(path: String) -> Result<Vec<String>, Error> {
+    spawn_blocking(move || lines(&path)).await?
 }
 
 #[cfg(test)]
@@ -106,7 +116,7 @@ mod tests {
         }
         match lines(png.to_str().unwrap()) {
             Ok(lines) => assert_eq!(lines, ["Glint reads pictures", "Invoice 2026-10-24"]),
-            Err(e) if e.contains("no OCR language") => eprintln!("skipped: {e}"),
+            Err(e @ Error::NoLanguage) => eprintln!("skipped: {e}"),
             Err(e) => panic!("{e}"),
         }
         assert!(lines(dir.join("missing.png").to_str().unwrap()).is_err());

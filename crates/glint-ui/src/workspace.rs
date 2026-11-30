@@ -1432,7 +1432,7 @@ impl Workspace {
         cx.spawn_in(window, async move |_, cx| {
             let lines = core_bridge::run(glint_core::ocr::ocr_text(path))
                 .await
-                .and_then(|inner| inner);
+                .and_then(|inner| inner.map_err(|e| e.to_string()));
             let _ = cx.update(|window, cx| {
                 let notice = match lines {
                     Ok(lines) if lines.iter().any(|line| !line.trim().is_empty()) => {
