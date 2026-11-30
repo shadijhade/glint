@@ -452,13 +452,13 @@ impl Tree {
     fn push_name(&mut self, name: &str) -> (u32, u16, u16) {
         let at = self.names.len() as u32;
         // NTFS names are at most 255 UTF-16 units, so 765 bytes of UTF-8.
-        let name = &name[..floor_char_boundary(name, u16::MAX as usize / 4)];
+        let (name, _) = name.split_at(name.floor_char_boundary(u16::MAX as usize / 4));
         make_room(&mut self.names, 2 + 2 * name.len());
         self.names.extend_from_slice(name.as_bytes());
         let mut flags = LINK_USED;
         if !name.is_ascii() {
             let folded = fold(name);
-            let folded = &folded[..floor_char_boundary(&folded, u16::MAX as usize / 4)];
+            let (folded, _) = folded.split_at(folded.floor_char_boundary(u16::MAX as usize / 4));
             self.names.extend_from_slice(&(folded.len() as u16).to_le_bytes());
             self.names.extend_from_slice(folded.as_bytes());
             flags |= LINK_FOLDED;
@@ -2137,14 +2137,6 @@ fn slot_of(stored: &[u8], slots: usize) -> usize {
         (h.rotate_left(5) ^ u64::from_le_bytes(*w)).wrapping_mul(K)
     });
     (hash >> (64 - slots.trailing_zeros())) as usize
-}
-
-/// The largest index at or below `max` that starts a character.
-fn floor_char_boundary(text: &str, max: usize) -> usize {
-    if max >= text.len() {
-        return text.len();
-    }
-    (0..=max).rev().find(|&i| text.is_char_boundary(i)).unwrap_or(0)
 }
 
 #[cfg(test)]

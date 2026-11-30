@@ -2034,16 +2034,13 @@ pub(crate) fn read_tags(bytes: &[u8]) -> HashMap<u32, Box<str>> {
 /// The drive letter and the path below its root, for `C:\Users\me` or `\\?\C:\Users\me`.
 pub fn split_drive(path: &str) -> Option<(char, &str)> {
     let path = path.strip_prefix(r"\\?\").unwrap_or(path);
-    let bytes = path.as_bytes();
-    if bytes.len() < 2 || !bytes[0].is_ascii_alphabetic() || bytes[1] != b':' {
-        return None;
-    }
-    let rest = &path[2..];
+    let (drive, rest) = path.split_once(':')?;
+    let letter = drive.parse::<char>().ok().filter(char::is_ascii_alphabetic)?;
     // "C:docs" means "docs in C:'s current folder", which a service can't know.
     if !(rest.is_empty() || rest.starts_with(['\\', '/'])) {
         return None;
     }
-    Some((bytes[0].to_ascii_uppercase() as char, rest))
+    Some((letter.to_ascii_uppercase(), rest))
 }
 
 #[cfg(test)]

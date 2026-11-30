@@ -7,6 +7,7 @@ mod worker;
 
 use super::Failure;
 use super::tree::{ENCRYPTED, Item, UNREADABLE};
+use glint_model::cut::Cut;
 use std::collections::HashMap;
 use std::io::{self, Read};
 use std::os::windows::ffi::OsStrExt;
@@ -87,28 +88,21 @@ fn first_volume(path: &Path) -> PathBuf {
     // ASCII lower case only, which keeps every byte where it was: places found in `lower` are cut from `name`
     // (`to_lowercase` changes some characters' lengths: İ, ẞ, the Kelvin sign).
     let lower = name.to_ascii_lowercase();
-    if let Some(stem) = lower.strip_suffix(".rar") {
-        if let Some(at) = stem.rfind(".part") {
-            let digits = &stem[at + 5..];
-            if !digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit()) {
-                let first = format!("{}{}1.rar", &name[..at + 5], "0".repeat(digits.len() - 1));
-                let candidate = path.with_file_name(first);
-                if candidate.is_file() {
-                    return candidate;
-                }
-            }
-        }
-    } else if lower.len() > 4
-        && lower.as_bytes()[lower.len() - 4] == b'.'
-        && lower.as_bytes()[lower.len() - 3] == b'r'
-        && lower[lower.len() - 2..].bytes().all(|b| b.is_ascii_digit())
-    {
-        let candidate = path.with_file_name(format!("{}.rar", &name[..name.len() - 4]));
-        if candidate.is_file() {
-            return candidate;
-        }
-    }
-    path.to_path_buf()
+    let number = |text: &str| !text.is_empty() && text.bytes().all(|b| b.is_ascii_digit());
+    let first = if let Some(stem) = lower.strip_suffix(".rar") {
+        stem.rsplit_once(".part")
+            .filter(|(_, part)| number(part))
+            .map(|(_, part)| format!("{}{:0>2$}.rar", name.cut(..stem.len() - part.len()), 1, part.len()))
+    } else {
+        lower
+            .rsplit_once(".r")
+            .filter(|(stem, part)| !stem.is_empty() && part.len() == 2 && number(part))
+            .map(|(stem, _)| format!("{}.rar", name.cut(..stem.len())))
+    };
+    first
+        .map(|first| path.with_file_name(first))
+        .filter(|first| first.is_file())
+        .unwrap_or_else(|| path.to_path_buf())
 }
 
 /// What a worker is asked of the archive `first` begins.

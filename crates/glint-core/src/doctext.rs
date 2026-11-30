@@ -143,18 +143,16 @@ fn cut(label: String, text: String) -> Vec<(String, String)> {
     let mut parts = Vec::new();
     let mut rest = text.as_str();
     while !rest.is_empty() {
-        let mut at = rest.len().min(MAX_LINE);
-        while !rest.is_char_boundary(at) {
-            at -= 1;
-        }
+        let mut at = rest.floor_char_boundary(MAX_LINE);
         // At a space, where there's one near the end.
         if at < rest.len()
-            && let Some(space) = rest[..at].rfind(' ').filter(|&s| s > at / 2)
+            && let Some(space) = rest.split_at(at).0.rfind(' ').filter(|&s| s > at / 2)
         {
             at = space + 1;
         }
-        parts.push((label.clone(), rest[..at].trim().to_string()));
-        rest = &rest[at..];
+        let (part, after) = rest.split_at(at);
+        parts.push((label.clone(), part.trim().to_string()));
+        rest = after;
     }
     parts
 }

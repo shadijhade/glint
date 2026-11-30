@@ -1,6 +1,8 @@
 //! Glint's engine: everything that isn't a window. `host` is its side of the app: the handle the window makes at start,
 //! with its events, states, windows and folders.
 
+#![cfg_attr(test, allow(clippy::string_slice))]
+
 pub mod access;
 pub mod actions;
 pub mod archive;
@@ -67,6 +69,7 @@ pub mod zoxide;
 
 use crate::host::{State, Window};
 use fsx::blocking;
+use glint_model::cut::Cut;
 use proc::{Lanes, Slot};
 use std::fs;
 use std::io::{BufRead, BufReader, Read};
@@ -475,17 +478,11 @@ fn cut_long(found: &mut TextMatch) {
         return;
     };
     let first = found.hits.first().map_or(0, |&(start, _)| start).min(text.len());
-    let boundary_at_or_before = |mut at: usize| {
-        while at > 0 && !text.is_char_boundary(at) {
-            at -= 1;
-        }
-        at
-    };
-    let from = boundary_at_or_before(first.saturating_sub(CUT_BEFORE));
-    let to = boundary_at_or_before(first.saturating_add(CUT_AFTER).min(text.len()));
+    let from = text.floor_char_boundary(first.saturating_sub(CUT_BEFORE));
+    let to = text.floor_char_boundary(first.saturating_add(CUT_AFTER));
     let head = if from > 0 { "…" } else { "" };
     let tail = if to < text.len() { "…" } else { "" };
-    let shown = format!("{head}{}{tail}", &text[from..to]);
+    let shown = format!("{head}{}{tail}", text.cut(from..to));
     found.hits.retain_mut(|(start, end)| {
         if *start < from || *end > to {
             return false;

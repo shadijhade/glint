@@ -541,20 +541,28 @@ pub fn extension_start(name: &str, dir: bool) -> Option<usize> {
     if dir {
         return None;
     }
-    let dot = name.rfind('.').filter(|&dot| dot > 0)?;
+    let (stem, extension) = name.rsplit_once('.').filter(|(stem, _)| !stem.is_empty())?;
     let ends_a_tar = COMPOUND_EXTENSION_ENDS
         .iter()
-        .any(|end| name[dot + 1..].eq_ignore_ascii_case(end));
-    if ends_a_tar {
-        // ".tar" right before it, with a name in front of that.
-        if let Some(tar) = name[..dot].len().checked_sub(4).filter(|&tar| tar > 0)
-            && name.is_char_boundary(tar)
-            && name[tar..dot].eq_ignore_ascii_case(".tar")
-        {
-            return Some(tar);
-        }
+        .any(|end| extension.eq_ignore_ascii_case(end));
+    // ".tar" right before it, with a name in front of that.
+    if ends_a_tar
+        && let Some((front, tar)) = stem.split_at_checked(stem.len().saturating_sub(4))
+        && !front.is_empty()
+        && tar.eq_ignore_ascii_case(".tar")
+    {
+        return Some(front.len());
     }
-    Some(dot)
+    Some(stem.len())
+}
+
+/// A name and its extension, without its dot (see [`extension_start`]).
+pub fn split_extension(name: &str, dir: bool) -> (&str, &str) {
+    extension_start(name, dir)
+        .and_then(|dot| name.split_at_checked(dot))
+        .map_or((name, ""), |(stem, extension)| {
+            (stem, extension.trim_start_matches('.'))
+        })
 }
 
 #[cfg(test)]

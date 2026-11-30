@@ -8,6 +8,7 @@
 
 use crate::fsx::{self, Entry};
 use crate::host::{AppHandle, Event};
+use glint_model::cut::after_prefix;
 use meta::{F_DATE, Job, Meta, Records};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -321,10 +322,7 @@ fn camera_files(_drives: &[String]) -> Option<Vec<String>> {
 /// Whether `path` is `folder` or below it (any case, either slash at the end of `folder`).
 fn is_under(path: &str, folder: &str) -> bool {
     let folder = folder.trim_end_matches(['\\', '/']);
-    path.len() >= folder.len()
-        && path.is_char_boundary(folder.len())
-        && path[..folder.len()].eq_ignore_ascii_case(folder)
-        && matches!(path.as_bytes().get(folder.len()), None | Some(b'\\' | b'/'))
+    after_prefix(path, folder).is_some_and(|below| below.is_empty() || below.starts_with(['\\', '/']))
 }
 
 /// [`elsewhere`]'s answer for these files: each is counted for every folder above it, then, from each drive down,

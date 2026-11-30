@@ -14,11 +14,11 @@ fn in_a_shadow_copy(folder: &str) -> bool {
     let Ok(norm) = crate::fsx::normalize(folder) else {
         return false;
     };
-    let Some(drive) = norm.get(..2).filter(|d| d.ends_with(':')) else {
+    let Some((drive, rest)) = norm.split_at_checked(2).filter(|(drive, _)| drive.ends_with(':')) else {
         return false;
     };
     let drive = drive.to_ascii_uppercase();
-    let rest = norm[2..].trim_start_matches('\\');
+    let rest = rest.trim_start_matches('\\');
     let known = SHADOWS.lock().unwrap_or_else(|e| e.into_inner()).get(&drive).cloned();
     let roots = known.unwrap_or_else(|| {
         let roots: Vec<String> = crate::versions::snapshots()

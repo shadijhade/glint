@@ -895,7 +895,10 @@ pub(crate) mod win {
         let Some(ext) = Path::new(path).extension().and_then(|e| e.to_str()) else {
             return false;
         };
-        let Some(idx) = BUILT_IN.iter().position(|e| e[1..].eq_ignore_ascii_case(ext)) else {
+        let Some(idx) = BUILT_IN
+            .iter()
+            .position(|e| e.trim_start_matches('.').eq_ignore_ascii_case(ext))
+        else {
             return false;
         };
         *KNOWN[idx].get_or_init(|| {
@@ -918,7 +921,10 @@ pub(crate) mod win {
         let Some(ext) = Path::new(path).extension().and_then(|e| e.to_str()) else {
             return false;
         };
-        let Some(idx) = OWN.iter().position(|e| e[1..].eq_ignore_ascii_case(ext)) else {
+        let Some(idx) = OWN
+            .iter()
+            .position(|e| e.trim_start_matches('.').eq_ignore_ascii_case(ext))
+        else {
             return false;
         };
         *KNOWN[idx].get_or_init(|| {

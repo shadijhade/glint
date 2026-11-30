@@ -22,6 +22,9 @@ unexpected_cfgs = { level = "warn", check-cfg = ['cfg(fuzzing)'] }
 # with `expect`.
 [workspace.lints.clippy]
 unwrap_used = "deny"
+# `&text[a..b]` panics when an end is inside a character (issue #12). glint-model's `cut`, `split_once`,
+# `strip_prefix` and the like don't. Tests may slice: each crate allows it there.
+string_slice = "deny"
 # Every `unsafe` block says why it is sound, and every `unsafe fn` what its caller owes it (clippy.toml has the
 # private ones looked at too).
 undocumented_unsafe_blocks = "deny"

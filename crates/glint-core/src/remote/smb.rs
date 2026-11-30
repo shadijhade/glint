@@ -24,6 +24,7 @@
 //!   it with a Wake-on-LAN packet ([`wake`]), and the folder opens when it answers ([`answers`]).
 
 use super::{Connection, connections, secrets};
+use glint_model::cut::after_prefix;
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 use std::hash::{Hash, Hasher};
@@ -201,10 +202,7 @@ pub fn share_of(path: &str) -> Option<String> {
 /// Glint's path for it (`\\nas\photos\2024`); None when it names no share.
 pub fn address(typed: &str) -> Option<String> {
     let typed = typed.trim();
-    let rest = match typed.get(..6) {
-        Some(scheme) if scheme.eq_ignore_ascii_case("smb://") => &typed[6..],
-        _ => typed,
-    };
+    let rest = after_prefix(typed, "smb://").unwrap_or(typed);
     let names: Vec<&str> = rest
         .split(['\\', '/'])
         .filter(|n| !n.trim().is_empty())
@@ -260,7 +258,7 @@ fn fingerprint(user: &str, password: &str) -> u64 {
 
 /// `path` on the share reached instead of the one it names; None when it's the same.
 fn rebase(path: &str, share: &str, reached: &str) -> Option<String> {
-    (!share.eq_ignore_ascii_case(reached)).then(|| format!("{reached}{}", &path[share.len().min(path.len())..]))
+    (!share.eq_ignore_ascii_case(reached)).then(|| format!("{reached}{}", path.get(share.len()..).unwrap_or_default()))
 }
 
 /// Before Glint reads or changes `path`: when it's on a share a connection is for, signs in to that share with the
@@ -925,10 +923,7 @@ fn unhex(text: &str) -> Option<[u8; 6]> {
     if digits.len() != 12 {
         return None;
     }
-    let mut mac = [0u8; 6];
-    for (i, byte) in mac.iter_mut().enumerate() {
-        *byte = u8::from_str_radix(&digits[i * 2..i * 2 + 2], 16).ok()?;
-    }
+    let [_, _, mac @ ..] = u64::from_str_radix(&digits, 16).ok()?.to_be_bytes();
     Some(mac)
 }
 

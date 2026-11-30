@@ -32,6 +32,7 @@ pub(crate) mod tree;
 
 use crate::fsx::{self, Entry, InArchive, Resolved, ms_since};
 use crate::host::ipc::Channel;
+use glint_model::cut::Cut;
 pub use read::Format;
 use read::{ItemIndex, Source};
 use shadui_index::proto::{NO_PARENT, UsageNode};
@@ -207,11 +208,11 @@ pub fn locate(path: &str) -> Option<Located> {
     let any_sniffed = !state().sniffed.is_empty();
     let mut start = 0;
     loop {
-        let end = path[start..].find(['\\', '/']).map_or(path.len(), |i| start + i);
-        let claimed = Format::claimed(&path[start..end]).map(|(format, _)| format);
+        let end = path.cut(start..).find(['\\', '/']).map_or(path.len(), |i| start + i);
+        let claimed = Format::claimed(path.cut(start..end)).map(|(format, _)| format);
         let format = match claimed {
-            Some(format) => fsx::stat(&path[..end]).is_some_and(|e| !e.dir).then_some(format),
-            None if any_sniffed => sniffed(&path[..end]),
+            Some(format) => fsx::stat(path.cut(..end)).is_some_and(|e| !e.dir).then_some(format),
+            None if any_sniffed => sniffed(path.cut(..end)),
             None => None,
         };
         if let Some(format) = format {
@@ -221,7 +222,7 @@ pub fn locate(path: &str) -> Option<Located> {
                 .trim_matches(['\\', '/'])
                 .replace('/', "\\");
             return Some(Located {
-                outer: path[..end].to_string(),
+                outer: path.cut(..end).to_string(),
                 inner,
                 format,
             });
@@ -261,7 +262,7 @@ fn detect_file(path: &Path) -> Option<Format> {
 pub fn sniff(path: &str) -> bool {
     let mut end = path.trim_end_matches(['\\', '/']).len();
     loop {
-        let prefix = &path[..end];
+        let prefix = path.cut(..end);
         if let Some(found) = fsx::stat(prefix) {
             if found.dir || Format::claimed(prefix).is_some() {
                 return false;
@@ -737,7 +738,7 @@ fn prefix(path: &str, parts: usize) -> &str {
         } else if separator && in_part {
             in_part = false;
             if seen == parts {
-                return &path[..i];
+                return path.cut(..i);
             }
         }
     }
@@ -1510,12 +1511,8 @@ pub(crate) fn extract_beside(
 
 /// A compressed tar's name without its ".tar" ("photos" for the "photos.tar" of photos.tar.gz).
 fn without_tar(stem: &str) -> &str {
-    match stem
-        .len()
-        .checked_sub(4)
-        .and_then(|at| stem.get(at..).map(|end| (at, end)))
-    {
-        Some((at, end)) if at > 0 && end.eq_ignore_ascii_case(".tar") => &stem[..at],
+    match stem.split_at_checked(stem.len().saturating_sub(4)) {
+        Some((name, end)) if !name.is_empty() && end.eq_ignore_ascii_case(".tar") => name,
         _ => stem,
     }
 }

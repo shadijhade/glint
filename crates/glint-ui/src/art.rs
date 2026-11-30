@@ -17,6 +17,7 @@
 
 use crate::kit::IconName;
 use crate::theme;
+use glint_model::cut::Cut;
 use glint_model::file_types::{Icon as KindIcon, Kind};
 use gpui_kit::prelude::*;
 use gpui_kit::{App, DevicePixels, Div, Hsla, ObjectFit, Pixels, RenderImage, Rgba, SvgSize, div, img, px, size};
@@ -166,9 +167,9 @@ fn glyph(mark: IconName, cx: &App) -> Option<Arc<str>> {
     let read = cx.asset_source().load(&mark.path()).ok().flatten().and_then(|bytes| {
         let svg = std::str::from_utf8(&bytes).ok()?;
         let open = svg.find("<svg")?;
-        let start = open + svg[open..].find('>')? + 1;
+        let start = open + svg.cut(open..).find('>')? + 1;
         let end = svg.rfind("</svg>")?;
-        (start <= end).then(|| Arc::<str>::from(svg[start..end].trim()))
+        (start <= end).then(|| Arc::<str>::from(svg.cut(start..end).trim()))
     });
     GLYPHS.with(|glyphs| glyphs.borrow_mut().insert(mark, read.clone()));
     read

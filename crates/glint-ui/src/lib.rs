@@ -16,6 +16,8 @@
 //! main window (hidden, placed, shown), the first folders and later launches. startup.rs is where the
 //! services meet.
 
+#![cfg_attr(test, allow(clippy::string_slice))]
+
 pub mod actions;
 /// Glint's own pictures: folders, pages, chips, and the light behind the window.
 pub mod art;

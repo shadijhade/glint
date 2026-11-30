@@ -34,6 +34,7 @@ use crate::dialogs::action_run::tools_model;
 use crate::kit::prelude::*;
 use crate::{actions, core_bridge, t, theme};
 use glint_core::data_lens::TablePreview;
+use glint_model::cut::Cut;
 use glint_model::file_types::{DataFormat, data_format};
 use glint_model::format::format_count;
 use glint_model::json_tree::{
@@ -629,7 +630,7 @@ impl DataTree {
         let Some(row) = self.rows.iter().find(|row| row.id == id).cloned() else {
             return;
         };
-        let prefix = &row.id[..row.id.find(':').map_or(0, |at| at + 1)];
+        let prefix = row.id.cut(..row.id.find(':').map_or(0, |at| at + 1));
         let mut open = std::mem::take(&mut self.open);
         if let Some(value) = value_at(self.values(), row.root, &row.steps) {
             let mut budget = OPEN_ALL;

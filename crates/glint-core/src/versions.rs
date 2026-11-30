@@ -4,6 +4,7 @@
 //! itself when Glint runs as an administrator, or else are found by name. A copy is read-only; restoring
 //! copies out of it, and a replaced item goes to the Recycle Bin first.
 
+use glint_model::cut::after_prefix;
 use shadui_index::shadow::{DEVICES, Snapshot};
 use std::path::{Path, PathBuf};
 
@@ -24,23 +25,14 @@ pub struct Version {
     pub gone: bool,
 }
 
-/// What follows `\\?\GLOBALROOT\Device\` (in any case) in `path`; None when it doesn't start so. The prefix is
-/// compared as bytes: a path's first 22 bytes can end inside a character (`\\nas\share\公司`, #12).
+/// What follows `DEVICES` (in any case) in `path`; None when it doesn't start so.
 fn after_devices(path: &str) -> Option<&str> {
-    let head = path.as_bytes().get(..DEVICES.len())?;
-    // Matched, the prefix is ASCII, so the rest starts on a char boundary.
-    head.eq_ignore_ascii_case(DEVICES.as_bytes())
-        .then(|| path.get(DEVICES.len()..))
-        .flatten()
+    after_prefix(path, DEVICES)
 }
 
-/// Whether a path is in a shadow copy (\\?\GLOBALROOT\Device\HarddiskVolumeShadowCopyN\…).
+/// Whether a path is in a shadow copy (`HarddiskVolumeShadowCopyN`, below `DEVICES`).
 pub fn is_shadow(path: &str) -> bool {
-    after_devices(path).is_some_and(|rest| {
-        rest.as_bytes()
-            .get(..SHADOW_COPY.len())
-            .is_some_and(|name| name.eq_ignore_ascii_case(SHADOW_COPY.as_bytes()))
-    })
+    after_devices(path).is_some_and(|rest| after_prefix(rest, SHADOW_COPY).is_some())
 }
 
 /// The start of a shadow copy's device name.
@@ -72,12 +64,11 @@ pub fn snapshots() -> Vec<Snapshot> {
 pub async fn previous_versions(path: String) -> Result<Vec<Version>, String> {
     crate::fsx::blocking(move || {
         let path = crate::fsx::normalize(&path)?;
-        let drive = path
-            .get(..2)
-            .filter(|d| d.ends_with(':'))
-            .ok_or("Previous versions are for what's on this PC's drives")?
-            .to_ascii_uppercase();
-        let rest = path[2..].trim_start_matches('\\').to_string();
+        let (drive, rest) = path
+            .split_at_checked(2)
+            .filter(|(drive, _)| drive.ends_with(':'))
+            .ok_or("Previous versions are for what's on this PC's drives")?;
+        let (drive, rest) = (drive.to_ascii_uppercase(), rest.trim_start_matches('\\'));
         let now = crate::fsx::stat(&path);
         let mut out: Vec<Version> = Vec::new();
         for snapshot in snapshots().into_iter().filter(|s| s.drive.eq_ignore_ascii_case(&drive)) {

@@ -455,7 +455,13 @@ struct PathTerm {
 /// Whether a query term matches against the item's path rather than its base name alone: any term
 /// containing a path separator (`\` or `/`) or starting with `path:`.
 pub fn is_path_term(term: &str) -> bool {
-    term.contains(['\\', '/']) || term.get(..5).is_some_and(|p| p.eq_ignore_ascii_case("path:"))
+    term.contains(['\\', '/']) || after_path_key(term).is_some()
+}
+
+/// What follows `path:` (in any case), in a term that starts with it.
+fn after_path_key(term: &str) -> Option<&str> {
+    let (key, rest) = term.split_at_checked(5)?;
+    key.eq_ignore_ascii_case("path:").then_some(rest)
 }
 
 /// Normalizes a path term (`/` to `\`, strips `path:` and `\\?\`, collapses duplicate slashes, and
@@ -464,11 +470,7 @@ pub fn clean_term(term: &str) -> String {
     if !is_path_term(term) {
         return term.to_string();
     }
-    let rest = if term.get(..5).is_some_and(|p| p.eq_ignore_ascii_case("path:")) {
-        &term[5..]
-    } else {
-        term
-    };
+    let rest = after_path_key(term).unwrap_or(term);
     let rest = rest.strip_prefix(r"\\?\").unwrap_or(rest);
     let mut out = String::with_capacity(rest.len());
     let mut prev_slash = false;
@@ -492,18 +494,12 @@ pub fn clean_term(term: &str) -> String {
 
 /// Splits a drive prefix (`C:` or `C:\Users\me`) into the uppercase drive letter and the path below the root.
 pub fn split_drive_term(term: &str) -> Option<(char, &str)> {
-    let bytes = term.as_bytes();
-    if bytes.len() < 2 || !bytes[0].is_ascii_alphabetic() || bytes[1] != b':' {
-        return None;
-    }
-    let rest = &term[2..];
+    let (drive, rest) = term.split_once(':')?;
+    let letter = drive.parse::<char>().ok().filter(char::is_ascii_alphabetic)?;
     if !(rest.is_empty() || rest.starts_with(['\\', '/'])) {
         return None;
     }
-    Some((
-        bytes[0].to_ascii_uppercase() as char,
-        rest.trim_start_matches(['\\', '/']),
-    ))
+    Some((letter.to_ascii_uppercase(), rest.trim_start_matches(['\\', '/'])))
 }
 
 /// A parsed query: every term must match.
@@ -1205,8 +1201,9 @@ fn seconds(text: &str) -> Option<u64> {
     let at = text
         .find(|c: char| !(c.is_ascii_digit() || c == '.'))
         .unwrap_or(text.len());
-    let number: f64 = text[..at].parse().ok()?;
-    let unit = match text[at..].to_ascii_lowercase().as_str() {
+    let (number, unit) = text.split_at(at);
+    let number: f64 = number.parse().ok()?;
+    let unit = match unit.to_ascii_lowercase().as_str() {
         "" | "s" | "sec" => 1.0,
         "m" | "min" => 60.0,
         "h" | "hr" => 3600.0,
@@ -1358,8 +1355,9 @@ fn size(text: &str) -> Option<u64> {
     let at = text
         .find(|c: char| !(c.is_ascii_digit() || c == '.'))
         .unwrap_or(text.len());
-    let number: f64 = text[..at].parse().ok()?;
-    let unit: u64 = match text[at..].to_ascii_lowercase().as_str() {
+    let (number, unit) = text.split_at(at);
+    let number: f64 = number.parse().ok()?;
+    let unit: u64 = match unit.to_ascii_lowercase().as_str() {
         "" | "b" => 1,
         "k" | "kb" => 1 << 10,
         "m" | "mb" => 1 << 20,
@@ -1373,8 +1371,9 @@ fn size(text: &str) -> Option<u64> {
 /// "12h", "7d", "2w" or "1y", in seconds.
 fn duration(text: &str) -> Option<u64> {
     let at = text.find(|c: char| !c.is_ascii_digit()).unwrap_or(text.len());
-    let number: u64 = text[..at].parse().ok()?;
-    let unit = match text[at..].to_ascii_lowercase().as_str() {
+    let (number, unit) = text.split_at(at);
+    let number: u64 = number.parse().ok()?;
+    let unit = match unit.to_ascii_lowercase().as_str() {
         "h" => 3600,
         "d" => 86_400,
         "w" => 7 * 86_400,

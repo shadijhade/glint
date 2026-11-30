@@ -95,8 +95,7 @@ pub fn to_fixed(x: f64, digits: usize) -> String {
     // The exact decimal expansion: an f64 has at most 1074 fraction digits, so this many is exact.
     let exact = format!("{:.1100}", x.abs());
     let (whole, fraction) = exact.split_once('.').unwrap_or((exact.as_str(), ""));
-    let kept = &fraction[..digits.min(fraction.len())];
-    let rest = &fraction[digits.min(fraction.len())..];
+    let (kept, rest) = fraction.split_at(digits.min(fraction.len()));
     // Round half up on the exact digits: the first dropped digit 5 or more rounds up.
     let round_up = rest.as_bytes().first().is_some_and(|d| *d >= b'5');
     let mut number: Vec<u8> = whole.bytes().chain(kept.bytes()).collect();

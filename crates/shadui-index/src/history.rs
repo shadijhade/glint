@@ -210,9 +210,10 @@ fn join(folder: &str, name: &str) -> String {
 
 /// The folder a path is in (`C:\` for what's right in the root).
 pub fn parent_of(path: &str) -> &str {
-    match path.rfind('\\') {
-        Some(at) if at <= 2 => &path[..at + 1],
-        Some(at) => &path[..at],
+    match path.rsplit_once('\\') {
+        // The root keeps its separator.
+        Some((folder, name)) if folder.len() <= 2 => path.strip_suffix(name).unwrap_or(path),
+        Some((folder, _)) => folder,
         None => path,
     }
 }

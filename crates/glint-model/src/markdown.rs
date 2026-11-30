@@ -127,11 +127,10 @@ pub fn markdown_title(text: &str) -> String {
     let mut lines: Vec<&str> = Vec::new();
     let mut rest = text;
     while lines.len() < 300 {
-        match rest.find('\n') {
-            Some(at) => {
-                let line = &rest[..at];
+        match rest.split_once('\n') {
+            Some((line, after)) => {
                 lines.push(line.strip_suffix('\r').unwrap_or(line));
-                rest = &rest[at + 1..];
+                rest = after;
             }
             None => {
                 lines.push(rest);

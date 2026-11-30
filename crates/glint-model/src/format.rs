@@ -9,6 +9,7 @@
 //! Dates are local time: "Today" and "Yesterday" are judged against the local midnight. Those two words go through the
 //! i18n catalog for the given `Language`, and so do [`plural`]'s counts.
 
+use crate::cut::Cut;
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::fmt::Write as _;
@@ -495,11 +496,11 @@ impl DigitGroups {
         }
         let mut from = 0;
         for &cut in cuts[..cut_count].iter().rev() {
-            out.push_str(&digits[from..cut]);
+            out.push_str(digits.cut(from..cut));
             out.push_str(&self.separator);
             from = cut;
         }
-        out.push_str(&digits[from..]);
+        out.push_str(digits.cut(from..));
     }
 }
 

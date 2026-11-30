@@ -3,6 +3,7 @@
 //! that takes over half a second is given up on. Currencies say they aren't available: they'd need
 //! exchange rates fetched from the internet, which Glint doesn't do for this.
 
+use glint_model::cut::Cut;
 use std::time::{Duration, Instant};
 
 /// What an answer may be: longer ones are cut there.
@@ -22,7 +23,7 @@ pub fn answer(expression: &str) -> Result<String, String> {
     let result = fend_core::evaluate_with_interrupt(expression, &mut context, &Deadline(Instant::now()))?;
     let text = result.get_main_result();
     Ok(match text.char_indices().nth(MAX_ANSWER) {
-        Some((at, _)) => format!("{}…", &text[..at]),
+        Some((at, _)) => format!("{}…", text.cut(..at)),
         None => text.to_string(),
     })
 }

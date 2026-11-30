@@ -135,9 +135,9 @@ pub async fn folder_moments(folder: String) -> Result<Vec<Moment>, String> {
 fn vss_moments(folder: &str) -> Vec<Moment> {
     let mut moments = Vec::new();
     if let Ok(norm) = fsx::normalize(folder)
-        && let Some(drive) = norm.get(..2).filter(|d| d.ends_with(':'))
+        && let Some((drive, rest)) = norm.split_at_checked(2).filter(|(drive, _)| drive.ends_with(':'))
     {
-        let rest = norm[2..].trim_start_matches('\\');
+        let rest = rest.trim_start_matches('\\');
         for snap in crate::versions::snapshots()
             .into_iter()
             .filter(|s| s.drive.eq_ignore_ascii_case(drive))

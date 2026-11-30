@@ -8,6 +8,7 @@
 //! never panics.
 
 use super::{Label, MAX_LABELS, Marks};
+use crate::cut::Cut;
 use serde_json::Value;
 use std::collections::HashMap;
 
@@ -138,7 +139,7 @@ fn capped(text: &str, max: usize) -> (&str, usize) {
         return (text, 0);
     }
     let cut = text.as_bytes()[..=max].iter().rposition(|b| *b == b'\n').unwrap_or(0);
-    (&text[..cut], 1)
+    (text.cut(..cut), 1)
 }
 
 /// The lines of a text that aren't empty, without their line ends.

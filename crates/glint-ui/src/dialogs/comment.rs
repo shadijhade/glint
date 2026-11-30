@@ -109,9 +109,8 @@ impl CommentDialog {
                 if let InputEvent::PressEnter { secondary: true, .. } = event {
                     let (text, at) = (comment.read(cx).value().to_string(), comment.read(cx).cursor());
                     let cleaned = text
-                        .get(..at)
-                        .and_then(|before| before.strip_suffix('\n'))
-                        .map(|before| format!("{before}{}", &text[at..]));
+                        .split_at_checked(at)
+                        .and_then(|(before, after)| Some(format!("{}{after}", before.strip_suffix('\n')?)));
                     let text = cleaned.unwrap_or(text);
                     this.save_text(text, window, cx);
                 }

@@ -59,13 +59,11 @@ fn expand_start(raw: &str, env: &dyn Fn(&str) -> Option<String>) -> Option<Strin
         // "~" or "~\…" ("~name" is a name that happens to start with a tilde).
         (env("USERPROFILE")?, rest)
     } else {
-        let inner = raw.strip_prefix('%')?;
-        let end = inner.find('%')?;
-        let name = &inner[..end];
+        let (name, rest) = raw.strip_prefix('%')?.split_once('%')?;
         if name.is_empty() {
             return None;
         }
-        (env(name)?, &inner[end + 1..])
+        (env(name)?, rest)
     };
     // The variable's folder, then a separator or nothing; "%NAME%x" is not that folder.
     if !(rest.is_empty() || rest.starts_with(['\\', '/'])) {

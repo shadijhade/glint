@@ -3,6 +3,7 @@
 //! time with the next place they differ.
 
 use crate::fsx::{blocking, ms_since};
+use glint_model::cut::Cut;
 use std::collections::HashMap;
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
@@ -64,7 +65,7 @@ fn utf16_at(line: &str, at: usize) -> u32 {
         .rev()
         .find(|&i| line.is_char_boundary(i))
         .unwrap_or(0);
-    line[..at].encode_utf16().count() as u32
+    line.cut(..at).encode_utf16().count() as u32
 }
 
 fn normalize_line(line: &str, options: CompareOptions) -> String {
@@ -145,7 +146,7 @@ fn refine_pair(
     (rs, re): Span,
     ignore_case: bool,
 ) -> (Option<Span>, Option<Span>, bool) {
-    let (lt, rt) = (&left[ls..le], &right[rs..re]);
+    let (lt, rt) = (left.cut(ls..le), right.cut(rs..re));
     let mut p_chars = 0usize;
     let mut p_l = 0usize;
     let mut p_r = 0usize;
@@ -158,7 +159,7 @@ fn refine_pair(
             break;
         }
     }
-    let (lt_rem, rt_rem) = (&lt[p_l..], &rt[p_r..]);
+    let (lt_rem, rt_rem) = (lt.cut(p_l..), rt.cut(p_r..));
     let mut s_chars = 0usize;
     let mut s_l = 0usize;
     let mut s_r = 0usize;
@@ -201,9 +202,9 @@ fn line_spans(left: &str, right: &str, options: CompareOptions) -> (Vec<[u32; 2]
     let mut dp = vec![0u16; (n + 1) * (m + 1)];
     let stride = m + 1;
     for i in (0..n).rev() {
-        let lt = &left_eff[ltoks[i].0..ltoks[i].1];
+        let lt = left_eff.cut(ltoks[i].0..ltoks[i].1);
         for j in (0..m).rev() {
-            let rt = &right_eff[rtoks[j].0..rtoks[j].1];
+            let rt = right_eff.cut(rtoks[j].0..rtoks[j].1);
             dp[i * stride + j] = if tokens_eq(lt, rt, options) {
                 dp[(i + 1) * stride + (j + 1)] + 1
             } else {
@@ -215,8 +216,8 @@ fn line_spans(left: &str, right: &str, options: CompareOptions) -> (Vec<[u32; 2]
     let (mut i, mut j) = (0, 0);
     let mut meaningful_match = false;
     while i < n && j < m {
-        let lt = &left_eff[ltoks[i].0..ltoks[i].1];
-        let rt = &right_eff[rtoks[j].0..rtoks[j].1];
+        let lt = left_eff.cut(ltoks[i].0..ltoks[i].1);
+        let rt = right_eff.cut(rtoks[j].0..rtoks[j].1);
         if tokens_eq(lt, rt, options) {
             if !lt.chars().all(char::is_whitespace) {
                 meaningful_match = true;
@@ -251,7 +252,7 @@ fn line_spans(left: &str, right: &str, options: CompareOptions) -> (Vec<[u32; 2]
         };
         let push_span = |spans: &mut Vec<[u32; 2]>, text: &str, range: Option<(usize, usize)>| {
             let Some((s, e)) = range else { return };
-            if options.ignore_whitespace == IgnoreWhitespace::All && text[s..e].chars().all(char::is_whitespace) {
+            if options.ignore_whitespace == IgnoreWhitespace::All && text.cut(s..e).chars().all(char::is_whitespace) {
                 return;
             }
             let (u_start, u_end) = (utf16_at(text, s), utf16_at(text, e));

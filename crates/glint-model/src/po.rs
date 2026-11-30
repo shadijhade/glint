@@ -330,7 +330,7 @@ pub fn placeholders(text: &str) -> Vec<String> {
                 && end > i + 1
                 && bytes[end] == b'}'
             {
-                let placeholder = &text[i..=end];
+                let placeholder = text.get(i..=end).unwrap_or_default();
                 if !found.iter().any(|f| f == placeholder) {
                     found.push(placeholder.to_string());
                 }
@@ -340,7 +340,11 @@ pub fn placeholders(text: &str) -> Vec<String> {
         } else if bytes[i] == b'%' {
             // "%1" (filled in by Windows), or a lone "%" (a file's extension, "% image": the Type column).
             let digit = i + 1 < bytes.len() && bytes[i + 1].is_ascii_digit();
-            let placeholder = if digit { &text[i..i + 2] } else { "%" };
+            let placeholder = if digit {
+                text.get(i..i + 2).unwrap_or_default()
+            } else {
+                "%"
+            };
             if !found.iter().any(|f| f == placeholder) {
                 found.push(placeholder.to_string());
             }

@@ -299,10 +299,7 @@ impl Simulation {
 /// A file's name split into the part the rules work on and its extension: folders have no extension, and a dot at the
 /// very start (".gitignore") starts the name rather than an extension.
 pub fn split_stem_ext(name: &str, dir: bool) -> (&str, &str) {
-    match glint_model::paths::extension_start(name, dir) {
-        Some(dot) => (&name[..dot], &name[dot + 1..]),
-        None => (name, ""),
-    }
+    glint_model::paths::split_extension(name, dir)
 }
 
 /// The words of `text` for the case options: a lower-case letter or digit followed by a capital splits

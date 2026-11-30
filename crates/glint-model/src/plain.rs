@@ -221,12 +221,8 @@ fn number_at(word: Option<&str>) -> Option<(&str, &str)> {
             end += 1 + frac;
         }
     }
-    let unit = &w[end..];
-    if unit.bytes().all(|c| c.is_ascii_lowercase()) {
-        Some((&w[..end], unit))
-    } else {
-        None
-    }
+    w.split_at_checked(end)
+        .filter(|(_, unit)| unit.bytes().all(|c| c.is_ascii_lowercase()))
 }
 
 /// Whether files of this kind have a date they were taken.
@@ -242,8 +238,7 @@ struct Found {
 
 impl Found {
     fn add(&mut self, filter: &str, chip: &str) {
-        let key_end = filter.find(':').unwrap_or(filter.len());
-        let key = &filter[..key_end];
+        let (key, value) = filter.split_once(':').unwrap_or((filter, ""));
         let at = self
             .filters
             .iter()
@@ -255,7 +250,7 @@ impl Found {
             }
             Some(at) if key == "ext" => {
                 self.filters[at].push(';');
-                self.filters[at].push_str(&filter[4..]);
+                self.filters[at].push_str(value);
                 self.chips[at].push_str(" or ");
                 self.chips[at].push_str(chip);
             }
@@ -280,9 +275,9 @@ pub fn plain_query_with(text: &str, labels: &[&str]) -> Option<Plain> {
         .iter()
         .map(|w| {
             let l = w.to_lowercase();
-            match l.chars().last() {
-                Some(',' | ';' | '.' | '!') => l[..l.len() - 1].to_string(),
-                _ => l,
+            match l.strip_suffix([',', ';', '.', '!']) {
+                Some(word) => word.to_string(),
+                None => l,
             }
         })
         .collect();

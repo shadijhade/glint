@@ -5,7 +5,8 @@
 //! embedded dates (`YYYYMMDD` or `YYYY-MM-DD`), sequential numbering, literal separators, and
 //! extension casing. Pure Rust, bounded search, sub-millisecond on typical batches.
 
-use crate::paths::extension_start;
+use crate::cut::Cut;
+use crate::paths::{extension_start, split_extension};
 use std::collections::HashSet;
 
 /// One user-provided before/after example at row `index` of the batch.
@@ -130,10 +131,7 @@ struct ParsedName<'a> {
 
 impl<'a> ParsedName<'a> {
     fn parse(name: &'a str) -> Self {
-        let (stem, ext) = match extension_start(name, false) {
-            Some(dot) => (&name[..dot], &name[dot + 1..]),
-            None => (name, ""),
-        };
+        let (stem, ext) = split_extension(name, false);
         let tokens = tokenize_stem(stem);
         let date = detect_date(stem, &tokens);
         Self {
@@ -176,7 +174,7 @@ fn tokenize_stem(stem: &str) -> Vec<TokenSpan> {
             Some(prev) if prev != kind => {
                 if prev != CharKind::Sep {
                     out.push(TokenSpan {
-                        text: stem[start..idx].to_string(),
+                        text: stem.cut(start..idx).to_string(),
                         byte_start: start,
                         byte_end: idx,
                     });
@@ -191,7 +189,7 @@ fn tokenize_stem(stem: &str) -> Vec<TokenSpan> {
         && prev != CharKind::Sep
     {
         out.push(TokenSpan {
-            text: stem[start..].to_string(),
+            text: stem.cut(start..).to_string(),
             byte_start: start,
             byte_end: stem.len(),
         });
@@ -213,8 +211,8 @@ fn detect_date(stem: &str, tokens: &[TokenSpan]) -> Option<ParsedDate> {
             && win[1].text.bytes().all(|b| b.is_ascii_digit())
             && win[2].text.bytes().all(|b| b.is_ascii_digit())
         {
-            let sep1 = &stem[win[0].byte_end..win[1].byte_start];
-            let sep2 = &stem[win[1].byte_end..win[2].byte_start];
+            let sep1 = stem.cut(win[0].byte_end..win[1].byte_start);
+            let sep2 = stem.cut(win[1].byte_end..win[2].byte_start);
             if matches!(sep1, "-" | "_" | ".") && sep1 == sep2 {
                 let y = win[0].text.parse::<u32>().unwrap_or(0);
                 let m = win[1].text.parse::<u32>().unwrap_or(0);
@@ -232,14 +230,14 @@ fn detect_date(stem: &str, tokens: &[TokenSpan]) -> Option<ParsedDate> {
     // Compact 8-digit YYYYMMDD token.
     for tok in tokens {
         if tok.text.len() == 8 && tok.text.bytes().all(|b| b.is_ascii_digit()) {
-            let y = tok.text[..4].parse::<u32>().unwrap_or(0);
-            let m = tok.text[4..6].parse::<u32>().unwrap_or(0);
-            let d = tok.text[6..8].parse::<u32>().unwrap_or(0);
+            let y = tok.text.cut(..4).parse::<u32>().unwrap_or(0);
+            let m = tok.text.cut(4..6).parse::<u32>().unwrap_or(0);
+            let d = tok.text.cut(6..8).parse::<u32>().unwrap_or(0);
             if valid_ymd(y, m, d) {
                 return Some(ParsedDate {
-                    year4: tok.text[..4].to_string(),
-                    month2: tok.text[4..6].to_string(),
-                    day2: tok.text[6..8].to_string(),
+                    year4: tok.text.cut(..4).to_string(),
+                    month2: tok.text.cut(4..6).to_string(),
+                    day2: tok.text.cut(6..8).to_string(),
                 });
             }
         }
@@ -289,7 +287,7 @@ fn render_token_range(
     }
     match sep {
         None => {
-            let raw = &parsed.stem[parsed.tokens[s].byte_start..parsed.tokens[e].byte_end];
+            let raw = parsed.stem.cut(parsed.tokens[s].byte_start..parsed.tokens[e].byte_end);
             Some(match case {
                 CaseTransform::Keep => raw.to_string(),
                 CaseTransform::Lower => raw.to_lowercase(),
@@ -301,7 +299,7 @@ fn render_token_range(
                         .fold(String::new(), |mut acc, (offset, tok)| {
                             if offset > 0 {
                                 let prev_end = parsed.tokens[s + offset - 1].byte_end;
-                                acc.push_str(&parsed.stem[prev_end..tok.byte_start]);
+                                acc.push_str(parsed.stem.cut(prev_end..tok.byte_start));
                             }
                             acc.push_str(&apply_case(&tok.text, CaseTransform::Title));
                             acc
@@ -376,10 +374,7 @@ fn matching_cases(raw: &str, target: &str) -> Vec<CaseTransform> {
 
 fn parse_stem_candidates(example: &Example, max_input_tokens: usize) -> Vec<Candidate> {
     let parsed_from = ParsedName::parse(&example.from);
-    let (to_stem, _) = match extension_start(&example.to, false) {
-        Some(dot) => (&example.to[..dot], &example.to[dot + 1..]),
-        None => (example.to.as_str(), ""),
-    };
+    let (to_stem, _) = split_extension(&example.to, false);
 
     let boundaries: Vec<usize> = to_stem.char_indices().map(|(i, _)| i).chain([to_stem.len()]).collect();
     let n_pos = boundaries.len();
@@ -412,7 +407,7 @@ fn parse_stem_candidates(example: &Example, max_input_tokens: usize) -> Vec<Cand
             continue;
         }
         let byte_at = boundaries[pos_idx];
-        let rest = &to_stem[byte_at..];
+        let rest = to_stem.cut(byte_at..);
 
         // Gather all structural transitions starting at `byte_at`.
         let mut transitions: Vec<(usize, DraftAtom, u32)> = Vec::new();
@@ -439,7 +434,7 @@ fn parse_stem_candidates(example: &Example, max_input_tokens: usize) -> Vec<Cand
             let neg = (i as isize) - (tok_len as isize);
             for (next_rel, _) in boundaries[pos_idx + 1..].iter().enumerate() {
                 let end_byte = boundaries[pos_idx + 1 + next_rel];
-                let slice = &to_stem[byte_at..end_byte];
+                let slice = to_stem.cut(byte_at..end_byte);
                 if slice.len() > tok.text.len().saturating_mul(2).max(8) {
                     break;
                 }
@@ -537,7 +532,7 @@ fn parse_stem_candidates(example: &Example, max_input_tokens: usize) -> Vec<Cand
         // 4. Sequence slot on contiguous ASCII digit runs.
         let digit_bytes = rest.bytes().take_while(u8::is_ascii_digit).count();
         if digit_bytes > 0 && digit_bytes <= 6 {
-            let digits = &rest[..digit_bytes];
+            let digits = rest.cut(..digit_bytes);
             if let Ok(val0) = digits.parse::<i64>() {
                 let target_end = byte_at + digit_bytes;
                 if let Some(rel) = boundaries[pos_idx + 1..].iter().position(|&b| b == target_end) {
@@ -556,7 +551,7 @@ fn parse_stem_candidates(example: &Example, max_input_tokens: usize) -> Vec<Cand
 
         // 5. Fallback: consume one character as literal Const (coalescing adjacent Consts).
         let next_pos = pos_idx + 1;
-        let next_ch = &to_stem[byte_at..boundaries[next_pos]];
+        let next_ch = to_stem.cut(byte_at..boundaries[next_pos]);
         for cand in &cur_bucket {
             for (target_pos, draft_atom, step_cost) in &transitions {
                 let mut atoms = cand.atoms.clone();
@@ -602,10 +597,7 @@ fn infer_extension_atom(examples: &[Example]) -> Option<Atom> {
         .iter()
         .map(|ex| {
             let from_ext = ParsedName::parse(&ex.from).ext;
-            let to_ext = match extension_start(&ex.to, false) {
-                Some(dot) => &ex.to[dot + 1..],
-                None => "",
-            };
+            let (_, to_ext) = split_extension(&ex.to, false);
             (from_ext, to_ext)
         })
         .collect();

@@ -155,13 +155,16 @@ fn json_safe(line: &str) -> std::borrow::Cow<'_, str> {
             escaped = !escaped && c == '\\';
         } else if c == '"' {
             in_string = true;
-        } else if let Some(word) = ["-Infinity", "Infinity", "NaN"].iter().find(|w| rest.starts_with(**w)) {
+        } else if let Some(after) = ["-Infinity", "Infinity", "NaN"]
+            .iter()
+            .find_map(|w| rest.strip_prefix(w))
+        {
             out.push_str("null");
-            rest = &rest[word.len()..];
+            rest = after;
             continue;
         }
         out.push(c);
-        rest = &rest[c.len_utf8()..];
+        rest = rest.strip_prefix(c).unwrap_or_default();
     }
     out.into()
 }

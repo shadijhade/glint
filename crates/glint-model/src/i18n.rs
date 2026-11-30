@@ -21,6 +21,7 @@
 //! up when they're drawn, through a variable. [`english!`](crate::english) marks them where they're written,
 //! so the extractor finds them; [`crate::format::plural`]'s nouns it finds by themselves.
 
+use crate::cut::Cut;
 use std::borrow::Cow;
 use std::collections::HashMap;
 use std::path::Path;
@@ -271,13 +272,13 @@ pub fn t<'a>(language: Language, text: &'a str, vars: &[(&str, &str)]) -> Cow<'a
         let mut last = 0;
         while i < bytes.len() {
             if bytes[i] == b'{'
-                && let Some(rel_end) = out[i + 1..].find(['}', '{'])
+                && let Some(rel_end) = out.cut(i + 1..).find(['}', '{'])
             {
                 let end = i + 1 + rel_end;
                 if bytes[end] == b'}' {
-                    let key = &out[i + 1..end];
+                    let key = out.cut(i + 1..end);
                     if let Some((_, value)) = vars.iter().find(|(name, _)| *name == key) {
-                        filled.push_str(&out[last..i]);
+                        filled.push_str(out.cut(last..i));
                         filled.push_str(value);
                         i = end + 1;
                         last = i;
@@ -290,7 +291,7 @@ pub fn t<'a>(language: Language, text: &'a str, vars: &[(&str, &str)]) -> Cow<'a
             }
             i += 1;
         }
-        filled.push_str(&out[last..]);
+        filled.push_str(out.cut(last..));
         return Cow::Owned(filled);
     }
     // Rare chained case: a replacement value itself contains `{other}` to be filled by a later pair.
@@ -321,8 +322,7 @@ fn stretch(text: &str) -> String {
     if core.is_empty() {
         return text.to_owned();
     }
-    let lead = &text[..text.len() - text.trim_start().len()];
-    let tail = &text[text.trim_end().len()..];
+    let (lead, tail) = text.split_once(core).unwrap_or_default();
     let mut out = String::with_capacity(text.len() * 2 + 8);
     out.push_str(lead);
     out.push('[');

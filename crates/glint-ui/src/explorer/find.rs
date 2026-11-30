@@ -35,6 +35,7 @@ use super::find_types::*;
 use super::model::{Explorer, Prefs};
 use super::tab::Selection;
 use super::types::*;
+use glint_model::cut::after_prefix;
 use glint_model::entries::{FileEntry, terms};
 use glint_model::paths::{THIS_PC, is_folder_path, is_recycle_bin};
 use glint_model::store::SavedSearch;
@@ -90,10 +91,7 @@ fn no_entries() -> Arc<[FileEntry]> {
 
 /// `w` without a leading `path:` (any case) and without a leading `\\?\`.
 fn bare_term(word: &str) -> &str {
-    let word = match word.get(..5) {
-        Some(head) if head.eq_ignore_ascii_case("path:") => &word[5..],
-        _ => word,
-    };
+    let word = after_prefix(word, "path:").unwrap_or(word);
     word.strip_prefix("\\\\?\\").unwrap_or(word)
 }
 

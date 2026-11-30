@@ -527,10 +527,11 @@ pub fn normalize(input: &str) -> Result<String, String> {
         return Err("No folder given".into());
     }
     let mut text = expand_vars(trimmed);
-    if (text == "~" || text.starts_with("~/") || text.starts_with("~\\"))
+    if let Some(below) = text.strip_prefix('~')
+        && (below.is_empty() || below.starts_with(['/', '\\']))
         && let Some(home) = std::env::var_os("USERPROFILE").or_else(|| std::env::var_os("HOME"))
     {
-        text = format!("{}{}", home.to_string_lossy(), &text[1..]);
+        text = format!("{}{below}", home.to_string_lossy());
     }
     if cfg!(windows) {
         text = text.replace('/', "\\");
@@ -550,8 +551,10 @@ pub fn normalize(input: &str) -> Result<String, String> {
     while path.len() > 1 && path.ends_with(['\\', '/']) && !is_drive_root(&path) {
         path.pop();
     }
-    if path.as_bytes().get(1) == Some(&b':') {
-        path[..1].make_ascii_uppercase();
+    if path.as_bytes().get(1) == Some(&b':')
+        && let Some(letter) = path.get_mut(..1)
+    {
+        letter.make_ascii_uppercase();
     }
     Ok(path)
 }
@@ -564,17 +567,17 @@ fn is_drive_root(path: &str) -> bool {
 pub(crate) fn expand_vars(text: &str) -> String {
     let mut out = String::new();
     let mut rest = text;
-    while let Some(start) = rest.find('%') {
-        let after = &rest[start + 1..];
-        let Some(end) = after.find('%') else { break };
-        match std::env::var(&after[..end]) {
-            Ok(value) if end > 0 => {
-                out.push_str(&rest[..start]);
+    while let Some((before, after)) = rest.split_once('%')
+        && let Some((name, beyond)) = after.split_once('%')
+    {
+        out.push_str(before);
+        match std::env::var(name) {
+            Ok(value) if !name.is_empty() => {
                 out.push_str(&value);
-                rest = &after[end + 1..];
+                rest = beyond;
             }
             _ => {
-                out.push_str(&rest[..=start]);
+                out.push('%');
                 rest = after;
             }
         }

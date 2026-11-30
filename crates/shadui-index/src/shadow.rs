@@ -224,7 +224,7 @@ mod imp {
             .split(|&c| c == 0)
             .map(String::from_utf16_lossy)
             .find(|p| p.len() == 3 && p.ends_with(":\\"))
-            .map(|p| p[..2].to_ascii_uppercase())
+            .map(|p| p.trim_end_matches('\\').to_ascii_uppercase())
             .unwrap_or_default()
     }
 

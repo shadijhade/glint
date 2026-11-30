@@ -816,6 +816,7 @@ mod inner {
 #[cfg(windows)]
 mod imp {
     use super::{Clip, ClipboardFiles, Done, FileOp, Performed};
+    use glint_model::cut::after_prefix;
     use std::cell::RefCell;
     use std::collections::HashSet;
     use std::ffi::OsStr;
@@ -2049,14 +2050,8 @@ mod imp {
     pub fn open_terminal(path: &str) -> Result<(), String> {
         const CREATE_NEW_CONSOLE: u32 = 0x10;
         // WSL2 path (`\\wsl.localhost\Ubuntu\...`): launch the Linux distribution directly at that folder.
-        let lower = path.to_ascii_lowercase();
-        if let Some(rest) = lower
-            .strip_prefix(r"\\wsl.localhost\")
-            .or_else(|| lower.strip_prefix(r"\\wsl$\"))
-        {
-            let distro_len = rest.find('\\').unwrap_or(rest.len());
-            let prefix_len = path.len() - rest.len();
-            let distro = &path[prefix_len..prefix_len + distro_len];
+        if let Some(rest) = after_prefix(path, r"\\wsl.localhost\").or_else(|| after_prefix(path, r"\\wsl$\")) {
+            let distro = rest.split('\\').next().unwrap_or_default();
             if !distro.is_empty() {
                 if Command::new("wt.exe")
                     .args(["-d", path, "wsl.exe", "-d", distro])

@@ -7,6 +7,8 @@
 //! The pure parts (record parsing, the index, queries, snapshots, the wire format) build and test on
 //! any OS; reading volumes, the service and the pipe are Windows-only.
 
+#![cfg_attr(test, allow(clippy::string_slice))]
+
 /// What the fuzz targets in `fuzz/` run (docs/fuzzing.md).
 #[cfg(any(test, fuzzing))]
 pub mod fuzzing;

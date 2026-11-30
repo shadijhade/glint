@@ -9,6 +9,7 @@
 use crate::fsx::{blocking, ms_since};
 use crate::host::{State, Window};
 use gix::bstr::{BStr, BString, ByteSlice};
+use glint_model::cut::after_prefix;
 use glint_model::paths::path_key;
 use notify::{RecommendedWatcher, RecursiveMode, Watcher};
 use std::collections::{HashMap, HashSet};
@@ -153,9 +154,7 @@ fn inside(root: &Path, folder: &Path) -> Option<String> {
     if folder.eq_ignore_ascii_case(root) {
         return Some(String::new());
     }
-    let rest = folder
-        .get(root.len()..)
-        .filter(|rest| rest.starts_with('\\') && folder[..root.len()].eq_ignore_ascii_case(root))?;
+    let rest = after_prefix(folder, root).filter(|rest| rest.starts_with('\\'))?;
     Some(rest.trim_start_matches('\\').replace('\\', "/"))
 }
 

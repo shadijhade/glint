@@ -11,6 +11,7 @@
 //! looked at: merely checking whether a `\\server\share` path exists makes Windows sign in to that
 //! server with the user's account. Links are made for files on those drives only.
 
+use glint_model::cut::after_prefix;
 use glint_model::paths::percent_decode;
 use std::fmt::Write as _;
 
@@ -42,13 +43,7 @@ pub fn format_uri(link: &Permalink) -> String {
 
 /// Parses a `glint://open?...` URI cleanly (case-insensitive scheme and host).
 pub fn parse_uri(uri: &str) -> Option<Permalink> {
-    let trimmed = uri.trim();
-    // `get`, not `[..8]`: the first 8 bytes can end inside a character.
-    let rest = match trimmed.get(..8) {
-        Some(scheme) if scheme.eq_ignore_ascii_case("glint://") => &trimmed[8..],
-        _ => return None,
-    };
-    let (_, query) = rest.split_once('?')?;
+    let (_, query) = after_prefix(uri.trim(), "glint://")?.split_once('?')?;
     let mut volume_serial = None;
     let mut frn = None;
     let mut hint = String::new();
@@ -60,22 +55,9 @@ pub fn parse_uri(uri: &str) -> Option<Permalink> {
             "vol" => volume_serial = u32::from_str_radix(v, 16).ok(),
             "id" => frn = u64::from_str_radix(v, 16).ok(),
             "hint" => hint = String::from_utf8_lossy(&percent_decode(&v.replace('+', " "))).into_owned(),
-            // 32 hex digits, one byte each: ASCII, so the two-digit slices below fall between characters.
-            "oid" if v.len() == 32 && v.is_ascii() => {
-                let mut bytes = [0u8; 16];
-                if bytes
-                    .iter_mut()
-                    .enumerate()
-                    .all(|(i, slot)| match u8::from_str_radix(&v[i * 2..i * 2 + 2], 16) {
-                        Ok(b) => {
-                            *slot = b;
-                            true
-                        }
-                        Err(_) => false,
-                    })
-                {
-                    object_id = Some(bytes);
-                }
+            // 16 bytes, as 32 hexadecimal digits.
+            "oid" if v.len() == 32 && v.bytes().all(|b| b.is_ascii_hexdigit()) => {
+                object_id = u128::from_str_radix(v, 16).ok().map(u128::to_be_bytes);
             }
             _ => {}
         }

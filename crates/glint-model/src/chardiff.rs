@@ -10,6 +10,8 @@
 //! The pieces are text, not positions: a view draws them as styled runs and lets the text system place them, which is
 //! what keeps Arabic and Hebrew names right.
 
+use crate::cut::Cut;
+
 /// What happens to a piece of text.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Edit {
@@ -79,12 +81,12 @@ fn clusters(text: &str) -> Vec<&str> {
     let mut start = 0;
     for (at, c) in text.char_indices() {
         if at > 0 && !sticks(c) {
-            out.push(&text[start..at]);
+            out.push(text.cut(start..at));
             start = at;
         }
     }
     if start < text.len() {
-        out.push(&text[start..]);
+        out.push(text.cut(start..));
     }
     out
 }

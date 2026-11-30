@@ -232,11 +232,7 @@ fn is_stream(name: &[u8], stream: &str) -> bool {
 
 /// The longest start of `text` that is at most `max` bytes and ends on a character.
 fn cut(text: &str, max: usize) -> &str {
-    let mut end = max.min(text.len());
-    while !text.is_char_boundary(end) {
-        end -= 1;
-    }
-    &text[..end]
+    text.split_at(text.floor_char_boundary(max)).0
 }
 
 /// A file's label from its label stream: the first line with anything in it, trimmed, at most 256 bytes.

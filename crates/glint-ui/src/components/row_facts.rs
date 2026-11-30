@@ -697,8 +697,7 @@ impl RowFacts {
 fn common_parent<'a>(paths: impl Iterator<Item = &'a str>) -> Option<String> {
     let mut found: Option<&str> = None;
     for path in paths {
-        let at = path.rfind(['\\', '/'])?;
-        let parent = &path[..at];
+        let (parent, _) = path.rsplit_once(['\\', '/'])?;
         match found {
             Some(known) if !known.eq_ignore_ascii_case(parent) => return None,
             _ => found = Some(parent),

@@ -407,9 +407,10 @@ fn version_in(text: &str) -> Option<String> {
         line.split(|c: char| c.is_whitespace() || "(),:".contains(c))
             .find_map(|word| {
                 let word = word.trim_start_matches(['v', 'V']);
-                let number = word[..word
-                    .find(|c: char| !c.is_ascii_digit() && c != '.')
-                    .unwrap_or(word.len())]
+                let number = word
+                    .split(|c: char| !c.is_ascii_digit() && c != '.')
+                    .next()
+                    .unwrap_or_default()
                     .trim_end_matches('.');
                 let parts: Vec<&str> = number.split('.').collect();
                 (parts.len() >= 2 && parts.iter().all(|p| !p.is_empty())).then(|| number.to_string())

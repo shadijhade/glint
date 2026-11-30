@@ -2,6 +2,7 @@
 //! streams and folder can't be written, and an import's items that weren't there. Held in memory by path in
 //! lower case, written at the end of the call that changed it (a call is a moment).
 
+use glint_model::cut::Cut;
 use glint_model::marks::lines::LEDGER_MAX_BYTES;
 use glint_model::marks::{Line, Marks, Why, read_ledger, write_ledger};
 use glint_model::paths::path_key;
@@ -71,8 +72,8 @@ fn is_away(line: &Line) -> bool {
 /// The folder an item's path is in, in lower case and without an end separator.
 fn parent_key(path: &str) -> String {
     let t = path.trim_end_matches(['\\', '/']);
-    t.rfind(['\\', '/'])
-        .map(|i| t[..i].trim_end_matches(['\\', '/']).to_lowercase())
+    t.rsplit_once(['\\', '/'])
+        .map(|(folder, _)| folder.trim_end_matches(['\\', '/']).to_lowercase())
         .unwrap_or_default()
 }
 
@@ -257,7 +258,7 @@ impl Ledger {
                     seen += c.to_lowercase().map(char::len_utf8).sum::<usize>();
                     done
                 })
-                .map_or("", |(i, _)| &line.name[i..]);
+                .map_or("", |(i, _)| line.name.cut(i..));
             let name = format!("{to}{below}");
             if moved {
                 self.take(&line.name);

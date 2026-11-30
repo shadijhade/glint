@@ -116,8 +116,8 @@ pub fn comment_brief(comment: &str) -> std::borrow::Cow<'_, str> {
     if comment.len() <= MOST {
         return comment.into();
     }
-    let cut = (0..=MOST).rev().find(|&at| comment.is_char_boundary(at)).unwrap_or(0);
-    format!("{}…", &comment[..cut]).into()
+    let (brief, _) = comment.split_at(comment.floor_char_boundary(MOST));
+    format!("{brief}…").into()
 }
 
 /// What any marks become before they are kept: one-line label (cut to `LABEL_CAP`), trimmed tags without

@@ -91,12 +91,10 @@ impl Drop for Local {
 
 /// Whether `path` is a folder on a drive of this PC (not a share, not a link to somewhere else).
 fn local_folder(path: &str) -> Result<(), Failure> {
-    let bytes = path.as_bytes();
-    if bytes.len() < 3 || !bytes[0].is_ascii_alphabetic() || &bytes[1..3] != b":\\" {
-        return Err(Failure::NotAFolder);
-    }
+    let a_root = |root: &&str| root.starts_with(|c: char| c.is_ascii_alphabetic()) && root.ends_with(":\\");
+    let root = path.get(..3).filter(a_root).ok_or(Failure::NotAFolder)?;
     // SAFETY: the wide string ends in a NUL, and the temporary that holds it lives until the call has returned.
-    if unsafe { GetDriveTypeW(PCWSTR(wide(&path[..3]).as_ptr())) } == DRIVE_REMOTE {
+    if unsafe { GetDriveTypeW(PCWSTR(wide(root).as_ptr())) } == DRIVE_REMOTE {
         return Err(Failure::NotAFolder);
     }
     // SAFETY: the wide string ends in a NUL, and the temporary that holds it lives until the call has returned.

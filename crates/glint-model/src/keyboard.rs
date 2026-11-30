@@ -69,14 +69,13 @@ fn term_of(term: &str) -> Cow<'_, str> {
         Some(rest) => (true, rest),
         None => (false, term),
     };
-    let Some(at) = rest.find([':', '：']) else {
+    let Some((key, value)) = rest.split_once([':', '：']) else {
         return Cow::Borrowed(term);
     };
-    let Some(key) = key_of(&rest[..at]) else {
+    let Some(key) = key_of(key) else {
         return Cow::Borrowed(term);
     };
-    let colon = rest[at..].chars().next().map_or(1, char::len_utf8);
-    let value = value_of(key, &rest[at + colon..]);
+    let value = value_of(key, value);
     Cow::Owned(format!("{}{key}:{value}", if not { "!" } else { "" }))
 }
 

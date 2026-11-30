@@ -5,6 +5,7 @@
 //! Byte offsets: rg reports where each hit sits as UTF-8 byte offsets, so `segments` works on bytes. The text it
 //! returns is split on char boundaries, so the UI can use it directly.
 
+use crate::cut::Cut;
 use regex::{NoExpand, Regex, RegexBuilder};
 
 use crate::js::is_js_space;
@@ -165,9 +166,9 @@ pub fn replace_text(
         } else {
             nl
         };
-        out.push_str(&replace(&rest[..line_end]));
-        out.push_str(&rest[line_end..=nl]);
-        rest = &rest[nl + 1..];
+        out.push_str(&replace(rest.cut(..line_end)));
+        out.push_str(rest.cut(line_end..=nl));
+        rest = rest.cut(nl + 1..);
     }
     out.push_str(&replace(rest));
     Ok(out)
@@ -179,11 +180,11 @@ fn replace_all_expanded(pattern: &Regex, text: &str, template: &str) -> String {
     let mut last = 0;
     for caps in pattern.captures_iter(text) {
         let Some(whole) = caps.get(0) else { continue };
-        out.push_str(&text[last..whole.start()]);
+        out.push_str(text.cut(last..whole.start()));
         out.push_str(&expand_js_template(template, text, &caps, pattern));
         last = whole.end();
     }
-    out.push_str(&text[last..]);
+    out.push_str(text.cut(last..));
     out
 }
 
@@ -213,11 +214,11 @@ fn expand_js_template(template: &str, input: &str, caps: &regex::Captures, patte
                 i += 2;
             }
             '`' => {
-                out.push_str(&input[..whole.start()]);
+                out.push_str(input.cut(..whole.start()));
                 i += 2;
             }
             '\'' => {
-                out.push_str(&input[whole.end()..]);
+                out.push_str(input.cut(whole.end()..));
                 i += 2;
             }
             d @ '0'..='9' => {
@@ -309,10 +310,9 @@ fn js_slice_back(text: &str, units: usize) -> String {
 /// dropped.
 fn decode_piece(bytes: &[u8]) -> String {
     let text = String::from_utf8_lossy(bytes).into_owned();
-    if text.starts_with('\u{feff}') {
-        text['\u{feff}'.len_utf8()..].to_string()
-    } else {
-        text
+    match text.strip_prefix('\u{feff}') {
+        Some(rest) => rest.to_string(),
+        None => text,
     }
 }
 

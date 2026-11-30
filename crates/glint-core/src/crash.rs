@@ -5,6 +5,7 @@
 //! Known limit: no backtrace, as release builds carry no symbols. `debug = "line-tables-only"` in the release profile
 //! and `std::backtrace::Backtrace::force_capture()` here would give one, if reports need more.
 
+use glint_model::cut::Cut;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
@@ -47,7 +48,14 @@ fn write(info: &std::panic::PanicHookInfo) -> std::io::Result<()> {
 pub fn last() -> Option<String> {
     let text = std::fs::read_to_string(LOG.get()?).ok()?;
     let at = text.rfind("--- ")?;
-    Some(text[at..].chars().take(4000).collect::<String>().trim_end().to_string())
+    Some(
+        text.cut(at..)
+            .chars()
+            .take(4000)
+            .collect::<String>()
+            .trim_end()
+            .to_string(),
+    )
 }
 
 #[cfg(test)]

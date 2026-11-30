@@ -22,6 +22,7 @@ use crate::kit::prelude::*;
 use crate::kit::{TextView, TextViewState};
 use crate::{actions, core_bridge, t, theme};
 use glint_core::fsx::TextPreview as TextRead;
+use glint_model::cut::Cut;
 use glint_model::markdown::safe_href;
 use glint_model::paths::{linked_path, parent_path, percent_decode, volume_of};
 use gpui_kit::{Image, ImageFormat, ImageSource, Resource, SharedUri, Task, WeakEntity};
@@ -70,13 +71,13 @@ fn plain_heading(text: &str) -> String {
     let mut rest = text;
     while let Some(c) = rest.chars().next() {
         // [text](url) and ![alt](url): the text.
-        if c == '[' || (c == '!' && rest[1..].starts_with('[')) {
+        if c == '[' || (c == '!' && rest.cut(1..).starts_with('[')) {
             let open = if c == '!' { 1 } else { 0 };
-            if let Some(close) = rest[open..].find("](") {
-                let label = &rest[open + 1..open + close];
-                if let Some(end) = rest[open + close..].find(')') {
+            if let Some(close) = rest.cut(open..).find("](") {
+                let label = rest.cut(open + 1..open + close);
+                if let Some(end) = rest.cut(open + close..).find(')') {
                     out.push_str(label);
-                    rest = &rest[open + close + end + 1..];
+                    rest = rest.cut(open + close + end + 1..);
                     continue;
                 }
             }
@@ -84,7 +85,7 @@ fn plain_heading(text: &str) -> String {
         if !matches!(c, '*' | '`' | '~') {
             out.push(c);
         }
-        rest = &rest[c.len_utf8()..];
+        rest = rest.cut(c.len_utf8()..);
     }
     out
 }
@@ -101,7 +102,7 @@ pub fn headings(source: &str) -> Vec<Heading> {
         at += line.len();
         let trimmed_end = line.trim_end_matches(['\n', '\r']);
         let indent = trimmed_end.len() - trimmed_end.trim_start_matches(' ').len();
-        let body = &trimmed_end[indent..];
+        let body = trimmed_end.cut(indent..);
         // Code fences hide what is inside them.
         let fence_char = body.chars().next().filter(|c| matches!(c, '`' | '~'));
         if let Some(fc) = fence_char {
@@ -109,7 +110,7 @@ pub fn headings(source: &str) -> Vec<Heading> {
             if run >= 3 && indent <= 3 {
                 match fence {
                     None => fence = Some((fc, run)),
-                    Some((open, n)) if open == fc && run >= n && body[run..].trim().is_empty() => fence = None,
+                    Some((open, n)) if open == fc && run >= n && body.cut(run..).trim().is_empty() => fence = None,
                     _ => {}
                 }
                 previous = None;
@@ -122,16 +123,16 @@ pub fn headings(source: &str) -> Vec<Heading> {
         if indent <= 3 {
             // ATX: 1 to 6 #, then a space.
             let hashes = body.chars().take_while(|&c| c == '#').count();
-            if (1..=6).contains(&hashes) && (body.len() == hashes || body[hashes..].starts_with([' ', '\t'])) {
-                let text_start = hashes + body[hashes..].len() - body[hashes..].trim_start().len();
-                let mut text = body[text_start.min(body.len())..].trim_end();
+            if (1..=6).contains(&hashes) && (body.len() == hashes || body.cut(hashes..).starts_with([' ', '\t'])) {
+                let text_start = hashes + body.cut(hashes..).len() - body.cut(hashes..).trim_start().len();
+                let mut text = body.cut(text_start.min(body.len())..).trim_end();
                 // A closing run of #s.
                 let without = text.trim_end_matches('#');
                 if without.len() < text.len() && (without.is_empty() || without.ends_with([' ', '\t'])) {
                     text = without.trim_end();
                 }
                 if !text.is_empty() {
-                    let from = start + indent + (body.len() - body[text_start.min(body.len())..].len());
+                    let from = start + indent + (body.len() - body.cut(text_start.min(body.len())..).len());
                     found.push((slug_of(text), from..from + text.len()));
                 }
                 previous = None;

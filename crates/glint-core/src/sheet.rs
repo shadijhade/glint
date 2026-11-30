@@ -6,6 +6,7 @@
 use crate::data_lens::{TableColumn, TablePreview};
 use crate::fsx::blocking;
 use calamine::{Data, DataRef, Dimensions, ExcelDateTime, Ods, Reader, SheetVisible, Xls, Xlsb, Xlsx};
+use glint_model::cut::Cut;
 use std::fs::File;
 use std::io::BufReader;
 use std::path::Path;
@@ -180,7 +181,7 @@ fn date(d: &ExcelDateTime) -> String {
 
 pub(crate) fn cut(text: &str) -> String {
     match text.char_indices().nth(MAX_CELL) {
-        Some((at, _)) => format!("{}…", &text[..at]),
+        Some((at, _)) => format!("{}…", text.cut(..at)),
         None => text.to_string(),
     }
 }

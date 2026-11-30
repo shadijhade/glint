@@ -249,8 +249,8 @@ pub fn offer_undo(report: &Report, what: &str, window: &mut Window, cx: &mut App
         return;
     };
     let mut label = what.to_string();
-    if let Some(first) = label.get(..1) {
-        label = first.to_uppercase() + &label[1..];
+    if let Some(first) = label.get_mut(..1) {
+        first.make_ascii_uppercase();
     }
     let key = step.0 as usize;
     let note = Notification::success(SharedString::from(label))

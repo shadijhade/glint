@@ -325,7 +325,8 @@ impl MarkedBy {
         for (key, line) in &self.ledger {
             let under = roots
                 .iter()
-                .any(|r| key.len() > r.len() && key.starts_with(r.as_str()) && key[r.len()..].starts_with(['\\', '/']));
+                .filter_map(|root| key.strip_prefix(root.as_str()))
+                .any(|below| below.starts_with(['\\', '/']));
             let marks = tidy(&line.marks);
             if !under || seen.contains(key) || marks.is_empty() || !self.wanted.accepts(&marks) {
                 continue;

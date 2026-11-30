@@ -2,6 +2,7 @@
 //! folder, or where its `Startup.ini` says (`[Appdata] Path=…`). XYplorer's files are only read: opened with
 //! sharing that lets XYplorer write, read whole, and closed again; never written, moved or locked.
 
+use glint_model::cut::Cut;
 use glint_model::marks::xyplorer::{self, XY_MAX_BYTES};
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -128,7 +129,12 @@ fn startup_dir(program: &Path) -> Option<PathBuf> {
     // (`to_lowercase` changes some characters' lengths: İ, ẞ, the Kelvin sign).
     let lower = path.to_ascii_lowercase();
     let path = match lower.find("<xypath>") {
-        Some(at) => format!("{}{}{}", &path[..at], home.trim_end_matches('\\'), &path[at + 8..]),
+        Some(at) => format!(
+            "{}{}{}",
+            path.cut(..at),
+            home.trim_end_matches('\\'),
+            path.cut(at + 8..)
+        ),
         None => path,
     };
     let path = PathBuf::from(crate::fsx::expand_vars(&path));

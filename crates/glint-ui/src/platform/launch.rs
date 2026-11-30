@@ -26,6 +26,7 @@
 
 use crate::platform::shell_window;
 use glint_core::{archive, fsx};
+use glint_model::cut::after_prefix;
 use glint_model::paths::percent_decode;
 use gpui_kit::{App, AppContext as _, Context, Entity, EventEmitter, Global, Window};
 use serde::{Deserialize, Serialize};
@@ -127,18 +128,18 @@ fn parse_explorer_switch(
     let mut rest = arg;
     loop {
         let trimmed = rest.trim_start_matches([' ', ',']);
-        let l = trimmed.to_ascii_lowercase();
         // A switch ends at a comma, a space or the end: `/e` isn't `/explore`.
-        let Some((switch, selects)) = [("/select", true), ("/root", false), ("/e", false), ("/n", false)]
+        let Some((after, selects)) = [("/select", true), ("/root", false), ("/e", false), ("/n", false)]
             .into_iter()
-            .find(|(switch, _)| {
-                l.starts_with(switch) && matches!(l.as_bytes().get(switch.len()), None | Some(b',' | b' '))
+            .find_map(|(switch, selects)| {
+                let after = after_prefix(trimmed, switch)?;
+                (after.is_empty() || after.starts_with([',', ' '])).then_some((after, selects))
             })
         else {
             break;
         };
         force_select |= selects;
-        rest = &trimmed[switch.len()..];
+        rest = after;
     }
     if rest.len() == arg.len() {
         return None;
@@ -329,11 +330,8 @@ fn is_shell_location(arg: &str) -> bool {
         return true;
     }
     // A scheme is two or more letters, digits, "+", "-" or "." before a colon; "C:" is a drive.
-    arg.find(':').is_some_and(|colon| {
-        colon > 1
-            && arg[..colon]
-                .chars()
-                .all(|c| c.is_ascii_alphanumeric() || "+-.".contains(c))
+    arg.split_once(':').is_some_and(|(scheme, _)| {
+        scheme.len() > 1 && scheme.chars().all(|c| c.is_ascii_alphanumeric() || "+-.".contains(c))
     })
 }
 
