@@ -4,11 +4,14 @@
 //! a workbook whole (doctext.rs), as typed cells.
 
 use crate::data_lens::{TableColumn, TablePreview};
-use crate::fsx::blocking;
-use calamine::{Data, DataRef, Dimensions, ExcelDateTime, Ods, Reader, SheetVisible, Xls, Xlsb, Xlsx};
+use crate::host::async_runtime::{JoinError, spawn_blocking};
+use calamine::{
+    Data, DataRef, Dimensions, ExcelDateTime, Ods, OdsError, Reader, SheetVisible, Xls, XlsError, Xlsb, XlsbError,
+    Xlsx, XlsxError,
+};
 use glint_model::cut::Cut;
 use std::fs::File;
-use std::io::BufReader;
+use std::io::{self, BufReader};
 use std::path::Path;
 use std::time::Instant;
 
@@ -18,6 +21,29 @@ const MAX_COLS: usize = 200;
 const MAX_CELL: usize = 2000;
 /// .xls and .ods sheets are read whole, so not past this size.
 const MAX_WHOLE: u64 = 64 << 20;
+
+/// Why a spreadsheet couldn't be read.
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    #[error("Not a spreadsheet: .{0}")]
+    NotASpreadsheet(String),
+    #[error("This workbook is over {} MB, too big to preview: open it to read it.", MAX_WHOLE >> 20)]
+    TooBig,
+    #[error("This workbook has no sheet to show.")]
+    NoSheet,
+    #[error("This workbook can't be read: {0}")]
+    Xlsx(XlsxError),
+    #[error("This workbook can't be read: {0}")]
+    Xlsb(XlsbError),
+    #[error("This workbook can't be read: {0}")]
+    Xls(XlsError),
+    #[error("This workbook can't be read: {0}")]
+    Ods(OdsError),
+    #[error(transparent)]
+    Io(#[from] io::Error),
+    #[error(transparent)]
+    Task(#[from] JoinError),
+}
 
 pub struct SheetPreview {
     pub table: TablePreview,
@@ -30,15 +56,15 @@ pub struct SheetPreview {
 }
 
 /// A spreadsheet's sheet (the first one not hidden, unless `sheet` says which), as a table.
-pub async fn inspect_sheet(path: String, sheet: Option<usize>) -> Result<SheetPreview, String> {
-    blocking(move || {
+pub async fn inspect_sheet(path: String, sheet: Option<usize>) -> Result<SheetPreview, Error> {
+    spawn_blocking(move || {
         let started = Instant::now();
         let ext = extension(&path);
         let mut preview = workbook_preview(&path, &ext, sheet)?;
         preview.table.elapsed_ms = started.elapsed().as_secs_f64() * 1000.0;
         Ok(preview)
     })
-    .await
+    .await?
 }
 
 pub(crate) fn extension(path: &str) -> String {
@@ -343,35 +369,26 @@ enum Book {
     Ods(Ods<BufReader<File>>),
 }
 
-fn read_err(e: &dyn std::fmt::Display) -> String {
-    format!("This workbook can't be read: {e}")
-}
-
 impl Book {
-    fn open(path: &str, ext: &str) -> Result<Book, String> {
-        let file = || File::open(path).map(BufReader::new).map_err(|e| e.to_string());
+    fn open(path: &str, ext: &str) -> Result<Book, Error> {
+        let file = || File::open(path).map(BufReader::new);
         // .xls and .ods are read whole.
-        let small = || -> Result<(), String> {
-            match std::fs::metadata(path) {
-                Ok(m) if m.len() > MAX_WHOLE => Err(format!(
-                    "This workbook is over {} MB, too big to preview: open it to read it.",
-                    MAX_WHOLE >> 20
-                )),
-                _ => Ok(()),
-            }
+        let small = || match std::fs::metadata(path) {
+            Ok(m) if m.len() > MAX_WHOLE => Err(Error::TooBig),
+            _ => Ok(()),
         };
         Ok(match ext {
-            "xlsx" | "xlsm" | "xltx" | "xltm" | "xlam" => Book::Xlsx(Xlsx::new(file()?).map_err(|e| read_err(&e))?),
-            "xlsb" => Book::Xlsb(Xlsb::new(file()?).map_err(|e| read_err(&e))?),
+            "xlsx" | "xlsm" | "xltx" | "xltm" | "xlam" => Book::Xlsx(Xlsx::new(file()?).map_err(Error::Xlsx)?),
+            "xlsb" => Book::Xlsb(Xlsb::new(file()?).map_err(Error::Xlsb)?),
             "xls" | "xla" | "xlt" => {
                 small()?;
-                Book::Xls(Xls::new(file()?).map_err(|e| read_err(&e))?)
+                Book::Xls(Xls::new(file()?).map_err(Error::Xls)?)
             }
             "ods" => {
                 small()?;
-                Book::Ods(Ods::new(file()?).map_err(|e| read_err(&e))?)
+                Book::Ods(Ods::new(file()?).map_err(Error::Ods)?)
             }
-            other => return Err(format!("Not a spreadsheet: .{other}")),
+            other => return Err(Error::NotASpreadsheet(other.to_string())),
         })
     }
 
@@ -400,14 +417,14 @@ impl Book {
     }
 
     /// A sheet's first `limit` rows (and a header), and its rows and columns in all.
-    fn grid(&mut self, name: &str, limit: usize) -> Result<(Grid, u64, u64), String> {
+    fn grid(&mut self, name: &str, limit: usize) -> Result<(Grid, u64, u64), Error> {
         macro_rules! streamed {
-            ($book:expr) => {{
-                let mut cells = $book.worksheet_cells_reader(name).map_err(|e| read_err(&e))?;
+            ($book:expr, $error:path) => {{
+                let mut cells = $book.worksheet_cells_reader(name).map_err($error)?;
                 let dims = cells.dimensions();
                 let (rows, cols) = rows_in(&dims);
                 let mut grid = Grid::new(dims.start, limit);
-                while let Some(c) = cells.next_cell().map_err(|e| read_err(&e))? {
+                while let Some(c) = cells.next_cell().map_err($error)? {
                     if !grid.put(c.get_position(), Value::from(c.get_value())) {
                         break;
                     }
@@ -416,8 +433,8 @@ impl Book {
             }};
         }
         macro_rules! whole {
-            ($book:expr) => {{
-                let range = $book.worksheet_range(name).map_err(|e| read_err(&e))?;
+            ($book:expr, $error:path) => {{
+                let range = $book.worksheet_range(name).map_err($error)?;
                 let (rows, cols) = range.get_size();
                 let mut grid = Grid::new(range.start().unwrap_or((0, 0)), limit);
                 'cells: for (r, row) in range.rows().enumerate() {
@@ -434,19 +451,19 @@ impl Book {
             }};
         }
         Ok(match self {
-            Book::Xlsx(b) => streamed!(b),
-            Book::Xlsb(b) => streamed!(b),
-            Book::Xls(b) => whole!(b),
-            Book::Ods(b) => whole!(b),
+            Book::Xlsx(b) => streamed!(b, Error::Xlsx),
+            Book::Xlsb(b) => streamed!(b, Error::Xlsb),
+            Book::Xls(b) => whole!(b, Error::Xls),
+            Book::Ods(b) => whole!(b, Error::Ods),
         })
     }
 }
 
-fn workbook_preview(path: &str, ext: &str, sheet: Option<usize>) -> Result<SheetPreview, String> {
+fn workbook_preview(path: &str, ext: &str, sheet: Option<usize>) -> Result<SheetPreview, Error> {
     let mut book = Book::open(path, ext)?;
     let sheets = book.sheets();
     let at = sheet.unwrap_or(0).min(sheets.len().saturating_sub(1));
-    let name = sheets.get(at).cloned().ok_or("This workbook has no sheet to show.")?;
+    let name = sheets.get(at).cloned().ok_or(Error::NoSheet)?;
     let (grid, rows, cols) = book.grid(&name, MAX_ROWS)?;
     let (table, total_rows) = grid.table(book.format(), rows);
     Ok(SheetPreview {
@@ -459,7 +476,7 @@ fn workbook_preview(path: &str, ext: &str, sheet: Option<usize>) -> Result<Sheet
 }
 
 /// Every sheet one can see, whole (up to `limit` rows each), for SQL.
-pub(crate) fn load_workbook(path: &str, limit: usize) -> Result<Vec<Loaded>, String> {
+pub(crate) fn load_workbook(path: &str, limit: usize) -> Result<Vec<Loaded>, Error> {
     let mut book = Book::open(path, &extension(path))?;
     let mut tables = Vec::new();
     for name in book.sheets() {
@@ -510,6 +527,24 @@ mod tests {
             Cell::of(Value::Iso("2026-01-02T08:30:00")),
             Cell::Text("2026-01-02 08:30:00".into())
         );
+    }
+
+    #[test]
+    fn says_why_a_workbook_cannot_be_read() {
+        let dir = std::env::temp_dir().join(format!("glint-sheet-errors-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let open = |name: &str| workbook_preview(&dir.join(name).to_string_lossy(), &extension(name), None);
+        for name in ["bad.xlsx", "bad.xlsb", "bad.xls", "bad.ods"] {
+            std::fs::write(dir.join(name), "not a workbook").unwrap();
+            let error = open(name).err().unwrap().to_string();
+            assert!(error.starts_with("This workbook can't be read: "), "{name}: {error}");
+        }
+        let big = File::create(dir.join("big.xls")).unwrap();
+        big.set_len(MAX_WHOLE + 1).unwrap();
+        assert!(matches!(open("big.xls"), Err(Error::TooBig)));
+        assert!(matches!(open("missing.xlsx"), Err(Error::Io(_))));
+        assert!(matches!(open("notes.txt"), Err(Error::NotASpreadsheet(ext)) if ext == "txt"));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

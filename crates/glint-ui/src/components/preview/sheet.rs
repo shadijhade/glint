@@ -38,7 +38,13 @@ pub type SheetSource =
 
 /// glint-core's `inspect_sheet`.
 pub fn core_sheet_source() -> SheetSource {
-    Arc::new(|path, sheet| Box::pin(glint_core::sheet::inspect_sheet(path, sheet)))
+    Arc::new(|path, sheet| {
+        Box::pin(async move {
+            glint_core::sheet::inspect_sheet(path, sheet)
+                .await
+                .map_err(|e| e.to_string())
+        })
+    })
 }
 
 /// The rows line of the header: `{cols} cols · {shown} of {total} rows` while a filter is on, else without
