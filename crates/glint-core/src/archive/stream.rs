@@ -39,7 +39,7 @@ impl Scan {
 }
 
 /// Stop, as an error. Not `ErrorKind::Interrupted`: `io::copy` would try again forever.
-fn stopped() -> io::Error {
+pub fn stopped() -> io::Error {
     io::Error::other(CANCELLED)
 }
 
@@ -466,9 +466,9 @@ impl<R: Read> Read for CountedTake<R> {
 }
 
 /// Bytes read through, passed on to the progress callback, which stops the copy by returning false.
-struct Progress<'a> {
-    skipped: &'a mut dyn FnMut(u64) -> bool,
-    stop: bool,
+pub struct Progress<'a> {
+    pub skipped: &'a mut dyn FnMut(u64) -> bool,
+    pub stop: bool,
 }
 
 impl io::Write for Progress<'_> {

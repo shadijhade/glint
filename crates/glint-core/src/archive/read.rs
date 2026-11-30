@@ -1263,15 +1263,17 @@ impl SevenZSource {
                     }
                 } else {
                     // Read through what's not wanted: what comes after it in the block depends on it.
-                    let mut sink = Counted {
+                    let mut sink = stream::Progress {
                         skipped: &mut *skipped,
                         stop: false,
                     };
-                    io::copy(&mut reader.take(entry.size), &mut sink)?;
+                    let copied = io::copy(&mut reader.take(entry.size), &mut sink);
+                    // Checked before the error, because a stop is also an error but isn't damage or a wrong password.
                     if sink.stop {
                         stopped = true;
                         return Ok(false);
                     }
+                    copied?;
                 }
                 Ok(index < last)
             };
@@ -1470,25 +1472,6 @@ impl CabSource {
             }
         }
         failed
-    }
-}
-
-/// Counts bytes read through (they cost time too) and passes them on to the progress callback.
-struct Counted<'a> {
-    skipped: &'a mut dyn FnMut(u64) -> bool,
-    stop: bool,
-}
-
-impl io::Write for Counted<'_> {
-    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
-        if !(self.skipped)(buf.len() as u64) {
-            self.stop = true;
-            return Err(io::Error::new(io::ErrorKind::Interrupted, "stopped"));
-        }
-        Ok(buf.len())
-    }
-    fn flush(&mut self) -> io::Result<()> {
-        Ok(())
     }
 }
 

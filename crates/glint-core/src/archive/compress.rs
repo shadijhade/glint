@@ -3,7 +3,7 @@
 //! or a 7z can be password-protected with AES-256; a 7z's file names are encrypted too, so nothing of
 //! what's in it shows without the password. File Explorer's own Compress to can't encrypt.
 
-use super::Skipped;
+use super::{Skipped, stream};
 use glint_model::marks::BESIDE_NAME;
 use glint_model::marks::lines::{Beside, Line, write_beside};
 use std::collections::BTreeMap;
@@ -322,7 +322,7 @@ struct Counted<'a, R> {
 impl<R: Read> Read for Counted<'_, R> {
     fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
         if self.cancel.load(Ordering::Relaxed) {
-            return Err(std::io::Error::new(std::io::ErrorKind::Interrupted, "cancelled"));
+            return Err(stream::stopped());
         }
         let n = self.inner.read(buf)?;
         *self.done += n as u64;
@@ -910,8 +910,24 @@ mod tests {
             .read_to_string(&mut text)
             .unwrap();
         assert_eq!(text, "hello hello hello");
-        for format in [Format::Zip, Format::SevenZ] {
-            let stopped = compress_as(&paths, &dest, format, None, &AtomicBool::new(true), &mut |_, _| {});
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_cancel_ends_each_format() {
+        let dir = scratch("cancel");
+        fs::write(dir.join("a.txt"), "a").unwrap();
+        for format in [Format::Zip, Format::SevenZ, Format::TarZst] {
+            let paths = [dir.join("a.txt").to_string_lossy().into_owned()];
+            let dest = dir.join("out");
+            let (sender, result) = std::sync::mpsc::channel();
+            std::thread::spawn(move || {
+                let cancel = AtomicBool::new(true);
+                sender.send(compress_as(&paths, &dest, format, None, &cancel, &mut |_, _| {}))
+            });
+            let stopped = result
+                .recv_timeout(std::time::Duration::from_secs(60))
+                .unwrap_or_else(|_| panic!("{format:?}: still running a minute after the cancel"));
             assert!(matches!(stopped, Err(Error::Cancelled)), "{format:?}: {stopped:?}");
         }
         fs::remove_dir_all(&dir).unwrap();

@@ -1651,6 +1651,31 @@ fn reads_what_7zip_made() {
 }
 
 #[test]
+fn a_stop_ends_reading_through_a_7z_block() {
+    let dir = scratch("stop7z");
+    let found = spot(&format!("{}\\日本語.txt", fixture("real.7z", &dir)))
+        .unwrap()
+        .unwrap();
+    let item = found.node().item as ItemIndex;
+    let mut stopped = false;
+    let failed = found.archive.source.read_each(
+        &found.archive.file,
+        &[item],
+        &mut |_, _| panic!("the file was read after the stop"),
+        &mut |_| {
+            assert!(!stopped, "it went on after the stop");
+            stopped = true;
+            false
+        },
+    );
+    assert!(stopped, "nothing was read through before the file");
+    assert!(
+        matches!(failed[..], [(i, Failure::Cancelled)] if i == item),
+        "{failed:?}"
+    );
+}
+
+#[test]
 fn reads_solid_7z_blocks_once_for_thumbnails() {
     let dir = scratch("solid");
     let path = dir.join("pics.7z");
