@@ -8,7 +8,6 @@ use crate::update::{self, UpdateError, Updater};
 use crate::win::{self, Handle, SecurityDescriptor, os_error, wide};
 use std::collections::VecDeque;
 use std::io::{self, Read, Write};
-use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 use std::thread::{self, JoinHandle};
@@ -402,19 +401,10 @@ impl WorkerPool {
                     self.updater.as_deref(),
                 )
             };
-            // A panic closes its own connection, and this worker continues. If the thread ended, `active` and
-            // `total_workers` would stay too high: the service would run out of connections, and `shutdown` would
-            // never return.
-            let answered = catch_unwind(AssertUnwindSafe(answer));
+            // A panic only closes its own connection. If it ended this thread, `active` and `total_workers` would
+            // stay too high. The service would then run out of connections, and `shutdown` would never return.
+            self.engine.log.catch("answering a request", answer);
             self.active.fetch_sub(1, Ordering::SeqCst);
-            if let Err(panic) = answered {
-                let text = panic.downcast_ref::<&str>().copied();
-                let text = text.or_else(|| panic.downcast_ref::<String>().map(String::as_str));
-                self.engine.log.line(&format!(
-                    "answering a request panicked: {}",
-                    text.unwrap_or("no message")
-                ));
-            }
         }
         let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
         state.total_workers = state.total_workers.saturating_sub(1);

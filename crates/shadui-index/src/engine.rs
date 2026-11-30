@@ -18,6 +18,7 @@ use rayon::prelude::*;
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::io::{self, Write};
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, RwLock};
@@ -47,6 +48,8 @@ const RECOUNT_EVERY: Duration = Duration::from_secs(60 * 60);
 /// Maximum time hourly recount/compaction defers while interactive requests are active.
 const MAX_RECOUNT_DEFER: Duration = Duration::from_secs(5 * 60);
 const RETRY_AFTER: Duration = Duration::from_secs(30);
+/// The wait after a panic. The same data can cause another one, and reading a whole drive takes a while.
+const RETRY_AFTER_PANIC: Duration = Duration::from_secs(10 * 60);
 /// Results per frame.
 const BATCH: usize = 4096;
 /// Even a search with no limit stops here: more than any list can show.
@@ -413,6 +416,18 @@ impl Log {
             let _ = file.write_all(line.as_bytes());
         }
     }
+
+    /// Runs `work`. If it panics, this logs the panic and returns `None`, so the calling thread can continue.
+    pub fn catch<T>(&self, what: &str, work: impl FnOnce() -> T) -> Option<T> {
+        let panic = match catch_unwind(AssertUnwindSafe(work)) {
+            Ok(done) => return Some(done),
+            Err(panic) => panic,
+        };
+        let text = panic.downcast_ref::<&str>().copied();
+        let text = text.or_else(|| panic.downcast_ref::<String>().map(String::as_str));
+        self.line(&format!("{what} panicked: {}", text.unwrap_or("no message")));
+        None
+    }
 }
 
 /// A map's frame, what its items held at a mark (when asked), and its summary.
@@ -487,6 +502,8 @@ enum Restart {
     Rescan(String),
     /// Something failed (the drive went away, a read error…): try again in a while.
     Retry(String),
+    /// A panic, which can leave the index damaged: drop it, and try again after a longer wait.
+    Panicked,
 }
 
 struct RequestGuard<'a>(&'a std::sync::atomic::AtomicUsize);
@@ -536,7 +553,7 @@ impl Engine {
         let watcher = engine.clone();
         let handle = thread::spawn(move || {
             while !watcher.stop.sleep(Duration::from_secs(60)) {
-                watcher.discover();
+                watcher.log.catch("looking for drives", || watcher.discover());
             }
         });
         engine.workers.lock().unwrap_or_else(|e| e.into_inner()).push(handle);
@@ -547,7 +564,12 @@ impl Engine {
             let far = engine.clone();
             thread::spawn(move || {
                 while !far.stop.is_set() {
-                    if far.far_round() == 0 && far.stop.sleep(Duration::from_secs(1)) {
+                    let rest = match far.log.catch("reading marks", || far.far_round()) {
+                        Some(0) => Duration::from_secs(1),
+                        Some(_) => continue,
+                        None => RETRY_AFTER_PANIC,
+                    };
+                    if far.stop.sleep(rest) {
                         break;
                     }
                 }
@@ -644,10 +666,21 @@ impl Engine {
     }
 
     fn worker(&self, slot: &Slot) {
+        self.keep_following(slot, RETRY_AFTER_PANIC, |rescan| self.follow(slot, rescan));
+    }
+
+    /// Calls `follow` until the service stops, and again each time it fails. `follow` is told whether to read the
+    /// drive again instead of loading its snapshot.
+    fn keep_following(&self, slot: &Slot, after_panic: Duration, mut follow: impl FnMut(bool) -> Result<(), Restart>) {
         let mut rescan = false;
         let mut last_rescan: Option<Instant> = None;
+        let mut panicked = false;
         while !self.stop.is_set() {
-            match self.follow(slot, rescan) {
+            let followed = self
+                .log
+                .catch(&format!("indexing {}:", slot.letter), || follow(rescan))
+                .unwrap_or(Err(Restart::Panicked));
+            let (why, wait) = match followed {
                 Ok(()) => return,
                 Err(Restart::Rescan(why)) => {
                     self.log.line(&format!("{}: {why}; reading the MFT again", slot.letter));
@@ -659,24 +692,26 @@ impl Engine {
                         return;
                     }
                     (rescan, last_rescan) = (true, Some(Instant::now()));
+                    continue;
                 }
-                Err(Restart::Retry(why)) => {
-                    self.log.line(&format!(
-                        "{}: {why}; trying again in {}s",
-                        slot.letter,
-                        RETRY_AFTER.as_secs()
-                    ));
-                    slot.ready.store(false, Ordering::SeqCst);
-                    *slot.tree.write().unwrap_or_else(|e| e.into_inner()) = Tree::default();
-                    {
-                        let mut status = slot.status.lock().unwrap_or_else(|e| e.into_inner());
-                        status.state = "error".into();
-                        status.error = Some(why);
-                    }
-                    if self.stop.sleep(RETRY_AFTER) {
-                        return;
-                    }
+                Err(Restart::Retry(why)) => (why, RETRY_AFTER),
+                Err(Restart::Panicked) => {
+                    // The snapshot is tried first, because reading the drive again loses the record of what grew.
+                    (rescan, panicked) = (panicked, true);
+                    ("the index panicked (see service.log)".to_string(), after_panic)
                 }
+            };
+            self.log
+                .line(&format!("{}: {why}; trying again in {}s", slot.letter, wait.as_secs()));
+            slot.ready.store(false, Ordering::SeqCst);
+            *slot.tree.write().unwrap_or_else(|e| e.into_inner()) = Tree::default();
+            {
+                let mut status = slot.status.lock().unwrap_or_else(|e| e.into_inner());
+                status.state = "error".into();
+                status.error = Some(why);
+            }
+            if self.stop.sleep(wait) {
+                return;
             }
         }
     }
@@ -2670,6 +2705,36 @@ mod tests {
         request.query = "tag:netplan".into();
         let (hits, done) = ask(&engine, &request);
         assert_eq!((hits.len(), done), (2, (2, false, false)));
+    }
+
+    #[test]
+    fn after_a_panic_the_snapshot_is_tried_and_then_the_whole_drive() {
+        let engine = marked_engine();
+        let slot = engine.slots.read().unwrap()[0].clone();
+        let mut seen = Vec::new();
+        engine.keep_following(&slot, Duration::ZERO, |rescan| {
+            // Nothing after the second call may panic here, or this would never return.
+            let mut tree = slot.tree.write().unwrap_or_else(|e| e.into_inner());
+            let error = slot.status.lock().unwrap_or_else(|e| e.into_inner()).error.clone();
+            seen.push((rescan, slot.ready.load(Ordering::SeqCst), tree.stats().files, error));
+            if seen.len() <= 2 {
+                tree.recs.clear();
+                panic!("on purpose, with the index half changed");
+            }
+            Ok(())
+        });
+        let error = Some("the index panicked (see service.log)".to_string());
+        assert_eq!(
+            seen,
+            [
+                (false, true, 6, None),
+                (false, false, 0, error.clone()),
+                (true, false, 0, error)
+            ]
+        );
+        // Other work that panics is caught too.
+        assert_eq!(engine.log.catch("a test", || 5), Some(5));
+        assert_eq!(engine.log.catch("a test", || -> u32 { panic!("on purpose") }), None);
     }
 
     #[test]
