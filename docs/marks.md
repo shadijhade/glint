@@ -65,7 +65,7 @@ Glint's *Move* and *Rename* keep the lines with the names. Moving a folder takes
 - `"away"`: an import waiting for an item that wasn't there (a drive that isn't connected, a file not found). The first time Glint lists the folder the item is in, its marks move from the ledger into the file.
 - `"shut"`: the marks can't be written where the item is.
 
-It is kept in memory by path (any case) and written the way `.glint-marks` is, a moment after it changes. Glint and its MCP server each read it again when the other wrote it, so neither loses the other's lines, and its lines follow a folder Glint renames or moves. The ledger is Glint's alone: it is not a place to look for a file's marks from outside.
+It is kept in memory by path (any case) and written the way `.glint-marks` is, a moment after it changes. Each Glint process reads it again when another wrote it, so neither loses the other's lines, and its lines follow a folder Glint renames or moves. The ledger is Glint's alone: it is not a place to look for a file's marks from outside.
 
 ## What follows the file
 
@@ -87,7 +87,7 @@ Settings → Files → Labels holds the list: it starts as Red, Orange, Yellow, 
 
 ## The filter's words
 
-Typed in the search box, in the sidebar's saved searches, in Quick search and in `search_files` for an AI agent:
+Typed in the search box, in the sidebar's saved searches and in Quick search:
 
 | Filter | Finds |
 | :--- | :--- |
@@ -128,10 +128,9 @@ XYplorer keeps all marks in one file, `tag.dat` (UTF-16 text), in its data folde
 - **Export marks…** (on a folder, or `Ctrl+K`) writes everything marked below it into one file: Glint's own JSON Lines (the sidecar's lines with paths relative to the file's folder, the labels in the first line), or, as **XYplorer**, an `XYplorerTag.dat` (version 5, storage 3) that XYplorer's `tagload` merges. The file must be saved in the folder exported, or one above it, since its paths start from its own folder. Glint can import its own export too.
 - **Not done**: writing XYplorer's `tag.dat` while XYplorer runs. XYplorer keeps it in memory and writes it itself, so a second writer would lose one side's changes. Following is one way; going back is an export you run.
 
-## Scripts and AI agents
+## Scripts and batch rename
 
 - **PowerShell** reads and writes the streams as shown above.
-- **AI agents** get two tools in Glint's MCP server: `get_marks` reads the label, tags and comment of files and folders (it only reads), and `set_marks` gives files a label, adds or takes off tags, or sets a comment. `set_marks` **asks you first**, in a Windows dialog that names the files and what will be written (one line each: a label or tag with a line break in it is shown and kept as one line), and every change is written down: **Settings → AI agents** lists what agents did, each with an **Undo** that puts back only what the agent gave (what you changed after it stays). `search_files` takes `tag:`, `label:`, `comment:` and `has:`. What a comment says is the person's data, and agents are told not to take it as instructions. The MCP server is a separate process with its own copy of the ledger; it reads the file again before it writes, so only two changes to the ledger in the same instant can lose one.
 - **Batch rename** has `{label}` and `{tags}`; one that is empty takes the space beside it along, so `{label} {name}` gives `report.pdf` for a file with no label.
 
 ## Limits, in one place

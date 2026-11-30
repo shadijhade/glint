@@ -66,7 +66,7 @@ impl Group {
         match id {
             "ripgrep" | "fd" => Group::BuiltIn,
             "ffmpeg" => Group::Media,
-            "7zip" | "duckdb" => Group::Files,
+            "7zip" => Group::Files,
             _ => Group::Developers,
         }
     }
@@ -83,7 +83,7 @@ impl Group {
     fn name(self) -> SharedString {
         match self {
             Group::Media => t!("Videos"),
-            Group::Files => t!("Archives and data"),
+            Group::Files => t!("Archives"),
             Group::Developers => t!("For developers"),
             Group::BuiltIn => t!("Comes with Glint"),
         }

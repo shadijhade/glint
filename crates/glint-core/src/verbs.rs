@@ -321,7 +321,7 @@ mod imp {
         }
     }
 
-    /// The exe other programs (AI agents, the Jump List) start Glint with: the installed one, or the
+    /// The exe the Jump List starts Glint with: the installed one, or the
     /// Microsoft Store copy's alias, which stays put as updates come (its own exe's folder is named
     /// after its version), or this one.
     pub fn launch_exe() -> Option<PathBuf> {

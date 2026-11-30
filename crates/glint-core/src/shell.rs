@@ -253,16 +253,6 @@ pub(crate) fn recycle(owner: isize, paths: Vec<String>) -> Result<Performed, Str
     )
 }
 
-/// A move, rename or Undo an AI agent asked for (and you allowed: agents.rs), through Windows' file engine.
-pub(crate) fn agent_op(owner: isize, op: FileOp) -> Result<Performed, String> {
-    imp::file_op(owner, op)
-}
-
-/// Puts items back from the Recycle Bin, with no window to ask from.
-pub(crate) fn restore(items: Vec<Back>) -> Result<Performed, String> {
-    imp::file_op(0, FileOp::Restore { items })
-}
-
 /// The files on the clipboard (copied or cut), if any; what extracted copies may not be deleted for. Asked off the
 /// UI thread, so while another app holds the clipboard it is tried again a few times with a moment between: a
 /// clipboard that is busy isn't one with nothing on it.

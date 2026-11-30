@@ -226,7 +226,6 @@ impl SettingsView {
             ),
             "find-files-by-name" => self.find(&s, t, cx),
             "quick-search" => self.quick_search(&s, t, cx),
-            "ai-agents" => self.agents.clone().into_any_element(),
             "search-text-ripgrep" => self.search_text(&s, t, cx),
             "text-search-skips" => self.text_skips(&s, t, cx),
             "tools" => self.tools.clone().into_any_element(),

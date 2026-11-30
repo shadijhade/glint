@@ -138,6 +138,7 @@ msgstr "Audio"
 
 #: crates/glint-model/src/file_types.rs
 #: crates/glint-ui/src/components/settings/general.rs
+#: crates/glint-ui/src/components/settings/tools.rs
 msgid "Archives"
 msgstr "Archive"
 
@@ -501,7 +502,6 @@ msgstr "Endgültig löschen"
 
 #: crates/glint-ui/src/actions.rs
 #: crates/glint-ui/src/components/menus/folder.rs
-#: crates/glint-ui/src/components/settings/agents.rs
 #: crates/glint-ui/src/components/settings/general.rs
 #: crates/glint-ui/src/components/settings/labels.rs
 #: crates/glint-ui/src/dialogs/action_run.rs
@@ -521,7 +521,6 @@ msgstr "Alles auswählen"
 #: crates/glint-ui/src/components/command_bar/menus.rs
 #: crates/glint-ui/src/components/menus/item.rs
 #: crates/glint-ui/src/components/settings/about.rs
-#: crates/glint-ui/src/components/settings/agents.rs
 #: crates/glint-ui/src/dialogs/marks_import.rs
 msgid "Copy"
 msgstr "Kopieren"
@@ -6064,129 +6063,6 @@ msgstr ""
 msgid "About"
 msgstr "Info"
 
-#: crates/glint-ui/src/components/settings/agents.rs
-msgid "Claude Code"
-msgstr "Claude Code"
-
-#: crates/glint-ui/src/components/settings/agents.rs
-msgid "VS Code"
-msgstr "VS Code"
-
-#: crates/glint-ui/src/components/settings/agents.rs
-msgid "Claude Desktop, Cursor and others"
-msgstr "Claude Desktop, Cursor und andere"
-
-#: crates/glint-ui/src/components/settings/agents.rs
-msgid "Run this in a terminal"
-msgstr "Führen Sie dies in einem Terminal aus"
-
-#: crates/glint-ui/src/components/settings/agents.rs
-msgid "Run this in PowerShell: Copilot's agent mode can then use Glint"
-msgstr ""
-"Führen Sie dies in PowerShell aus: Danach kann der Agentmodus von Copilot "
-"Glint verwenden"
-
-#: crates/glint-ui/src/components/settings/agents.rs
-msgid "Add this to the mcpServers in their settings"
-msgstr "Fügen Sie dies in den Einstellungen zu den mcpServers hinzu"
-
-#: crates/glint-ui/src/components/settings/agents.rs
-msgid "Glint is in Windows' agent registry"
-msgstr "Glint ist in der Agentenregistrierung von Windows eingetragen"
-
-#: crates/glint-ui/src/components/settings/agents.rs
-msgid "Couldn't add Glint to Windows' agent registry"
-msgstr ""
-"Glint konnte nicht in die Agentenregistrierung von Windows eingetragen werden"
-
-#: crates/glint-ui/src/components/settings/agents.rs
-msgid "Undone"
-msgstr "Rückgängig gemacht"
-
-#: crates/glint-ui/src/components/settings/agents.rs
-msgid "Couldn't undo it"
-msgstr "Konnte nicht rückgängig gemacht werden"
-
-#: crates/glint-ui/src/components/settings/agents.rs
-msgid ""
-"AI agents that speak the Model Context Protocol can ask Glint to find files "
-"by name on every drive in milliseconds (with instant search on), measure "
-"folders (as a map, in agents that show apps), list the biggest files, say "
-"what was moved or deleted lately, search text inside files and read the "
-"labels, tags and comments you gave files."
-msgstr ""
-"KI-Agenten, die das Model Context Protocol sprechen, können Glint bitten, "
-"Dateien auf allen Laufwerken in Millisekunden nach Namen zu finden (mit "
-"eingeschalteter Sofortsuche), Ordner zu vermessen (als Karte, in Agenten, "
-"die Apps anzeigen), die größten Dateien aufzulisten, zu sagen, was zuletzt "
-"verschoben oder gelöscht wurde, Text in Dateien zu suchen und die Labels, "
-"Tags und Kommentare zu lesen, die Sie Dateien gegeben haben."
-
-#: crates/glint-ui/src/components/settings/agents.rs
-msgid ""
-"They can also ask to move, rename, make folders, recycle and label, tag or "
-"comment files: Glint asks you first each time, in a Windows dialog naming "
-"exactly what will happen, and lists what was done below, with Undo. Once "
-"told how, the agent starts Glint for itself, and sees the names and text it "
-"asks for."
-msgstr ""
-"Sie können auch darum bitten, Dateien zu verschieben, umzubenennen, Ordner "
-"zu erstellen, in den Papierkorb zu verschieben und mit Labels, Tags oder "
-"Kommentaren zu versehen: Glint fragt jedes Mal vorher in einem "
-"Windows-Dialog nach, der genau nennt, was geschehen wird, und listet unten "
-"auf, was getan wurde, mit „Rückgängig“. Sobald der Agent weiß, wie, startet "
-"er Glint selbst und sieht die Namen und den Text, die er anfordert."
-
-#: crates/glint-ui/src/components/settings/agents.rs
-msgid "Windows' agent registry"
-msgstr "Agentenregistrierung von Windows"
-
-#: crates/glint-ui/src/components/settings/agents.rs
-msgid ""
-"Adds Glint to the agents Windows itself knows (odr.exe), so its agents and "
-"the apps using them find Glint without setup."
-msgstr ""
-"Trägt Glint bei den Agenten ein, die Windows selbst kennt (odr.exe), damit "
-"dessen Agenten und die Apps, die sie verwenden, Glint ohne Einrichtung "
-"finden."
-
-#: crates/glint-ui/src/components/settings/agents.rs
-msgid ""
-"Newer Windows builds have one (odr.exe): then Glint can be added to it here."
-msgstr ""
-"Neuere Windows-Builds haben eine (odr.exe): Dann kann Glint hier eingetragen "
-"werden."
-
-#: crates/glint-ui/src/components/settings/agents.rs
-msgid "Add Glint"
-msgstr "Glint hinzufügen"
-
-#: crates/glint-ui/src/components/settings/agents.rs
-msgid "{name}'s setup"
-msgstr "Einrichtung von {name}"
-
-#: crates/glint-ui/src/components/settings/agents.rs
-msgid "Copy {what}"
-msgstr "{what} kopieren"
-
-#: crates/glint-ui/src/components/settings/agents.rs
-#: crates/glint-ui/src/notices.rs
-msgid "Copied {what}"
-msgstr "{what} kopiert"
-
-#: crates/glint-ui/src/components/settings/agents.rs
-msgid "What agents did"
-msgstr "Was Agenten getan haben"
-
-#: crates/glint-ui/src/components/settings/agents.rs
-msgid "Undo {what}"
-msgstr "{what} rückgängig machen"
-
-#: crates/glint-ui/src/components/settings/agents.rs
-#: crates/glint-ui/src/components/settings/pages.rs
-msgid "AI agents"
-msgstr "KI-Agenten"
-
 #: crates/glint-ui/src/components/settings/backend.rs
 #: crates/glint-ui/src/components/status_bar/index.rs
 msgid "Instant search isn't available here"
@@ -7186,10 +7062,6 @@ msgid "Search"
 msgstr "Suche"
 
 #: crates/glint-ui/src/components/settings/pages.rs
-msgid "Connect"
-msgstr "Verbinden"
-
-#: crates/glint-ui/src/components/settings/pages.rs
 msgid "Find files"
 msgstr "Dateien finden"
 
@@ -7226,10 +7098,6 @@ msgstr "Ein Suchfeld von überall, mit einer Tastenkombination Ihrer Wahl"
 #: crates/glint-ui/src/components/settings/pages.rs
 msgid "Searching what files say, and what to leave out"
 msgstr "Suchen, was in Dateien steht, und was ausgelassen wird"
-
-#: crates/glint-ui/src/components/settings/pages.rs
-msgid "What AI agents may do through Glint's MCP server"
-msgstr "Was KI-Agenten über den MCP-Server von Glint tun dürfen"
 
 #: crates/glint-ui/src/components/settings/pages.rs
 msgid "The programs Glint drives, installed and kept up to date here"
@@ -7300,10 +7168,6 @@ msgid ""
 msgstr ""
 "Lädt {name} {version} aus der eigenen Veröffentlichung herunter und prüft "
 "es, bevor etwas ausgeführt wird"
-
-#: crates/glint-ui/src/components/settings/tools.rs
-msgid "Archives and data"
-msgstr "Archive und Daten"
 
 #: crates/glint-ui/src/components/settings/tools.rs
 msgid "For developers"
@@ -10735,6 +10599,10 @@ msgid "Cut {what}"
 msgstr "{what} ausgeschnitten"
 
 #: crates/glint-ui/src/notices.rs
+msgid "Copied {what}"
+msgstr "{what} kopiert"
+
+#: crates/glint-ui/src/notices.rs
 msgid "Emptied the Recycle Bin"
 msgstr "Papierkorb geleert"
 
@@ -11456,6 +11324,114 @@ msgstr ""
 #: crates/glint-ui/src/workspace.rs
 msgid "Properties are for files on disk"
 msgstr "Eigenschaften gibt es für Dateien auf dem Datenträger"
+
+#~ msgid "Claude Code"
+#~ msgstr "Claude Code"
+
+#~ msgid "VS Code"
+#~ msgstr "VS Code"
+
+#~ msgid "Claude Desktop, Cursor and others"
+#~ msgstr "Claude Desktop, Cursor und andere"
+
+#~ msgid "Run this in a terminal"
+#~ msgstr "Führen Sie dies in einem Terminal aus"
+
+#~ msgid "Run this in PowerShell: Copilot's agent mode can then use Glint"
+#~ msgstr ""
+#~ "Führen Sie dies in PowerShell aus: Danach kann der Agentmodus von Copilot "
+#~ "Glint verwenden"
+
+#~ msgid "Add this to the mcpServers in their settings"
+#~ msgstr "Fügen Sie dies in den Einstellungen zu den mcpServers hinzu"
+
+#~ msgid "Glint is in Windows' agent registry"
+#~ msgstr "Glint ist in der Agentenregistrierung von Windows eingetragen"
+
+#~ msgid "Couldn't add Glint to Windows' agent registry"
+#~ msgstr ""
+#~ "Glint konnte nicht in die Agentenregistrierung von Windows eingetragen "
+#~ "werden"
+
+#~ msgid "Undone"
+#~ msgstr "Rückgängig gemacht"
+
+#~ msgid "Couldn't undo it"
+#~ msgstr "Konnte nicht rückgängig gemacht werden"
+
+#~ msgid ""
+#~ "AI agents that speak the Model Context Protocol can ask Glint to find "
+#~ "files by name on every drive in milliseconds (with instant search on), "
+#~ "measure folders (as a map, in agents that show apps), list the biggest "
+#~ "files, say what was moved or deleted lately, search text inside files and "
+#~ "read the labels, tags and comments you gave files."
+#~ msgstr ""
+#~ "KI-Agenten, die das Model Context Protocol sprechen, können Glint bitten, "
+#~ "Dateien auf allen Laufwerken in Millisekunden nach Namen zu finden (mit "
+#~ "eingeschalteter Sofortsuche), Ordner zu vermessen (als Karte, in Agenten, "
+#~ "die Apps anzeigen), die größten Dateien aufzulisten, zu sagen, was "
+#~ "zuletzt verschoben oder gelöscht wurde, Text in Dateien zu suchen und die "
+#~ "Labels, Tags und Kommentare zu lesen, die Sie Dateien gegeben haben."
+
+#~ msgid ""
+#~ "They can also ask to move, rename, make folders, recycle and label, tag "
+#~ "or comment files: Glint asks you first each time, in a Windows dialog "
+#~ "naming exactly what will happen, and lists what was done below, with "
+#~ "Undo. Once told how, the agent starts Glint for itself, and sees the "
+#~ "names and text it asks for."
+#~ msgstr ""
+#~ "Sie können auch darum bitten, Dateien zu verschieben, umzubenennen, "
+#~ "Ordner zu erstellen, in den Papierkorb zu verschieben und mit Labels, "
+#~ "Tags oder Kommentaren zu versehen: Glint fragt jedes Mal vorher in einem "
+#~ "Windows-Dialog nach, der genau nennt, was geschehen wird, und listet "
+#~ "unten auf, was getan wurde, mit „Rückgängig“. Sobald der Agent weiß, wie, "
+#~ "startet er Glint selbst und sieht die Namen und den Text, die er "
+#~ "anfordert."
+
+#~ msgid "Windows' agent registry"
+#~ msgstr "Agentenregistrierung von Windows"
+
+#~ msgid ""
+#~ "Adds Glint to the agents Windows itself knows (odr.exe), so its agents "
+#~ "and the apps using them find Glint without setup."
+#~ msgstr ""
+#~ "Trägt Glint bei den Agenten ein, die Windows selbst kennt (odr.exe), "
+#~ "damit dessen Agenten und die Apps, die sie verwenden, Glint ohne "
+#~ "Einrichtung finden."
+
+#~ msgid ""
+#~ "Newer Windows builds have one (odr.exe): then Glint can be added to it "
+#~ "here."
+#~ msgstr ""
+#~ "Neuere Windows-Builds haben eine (odr.exe): Dann kann Glint hier "
+#~ "eingetragen werden."
+
+#~ msgid "Add Glint"
+#~ msgstr "Glint hinzufügen"
+
+#~ msgid "{name}'s setup"
+#~ msgstr "Einrichtung von {name}"
+
+#~ msgid "Copy {what}"
+#~ msgstr "{what} kopieren"
+
+#~ msgid "What agents did"
+#~ msgstr "Was Agenten getan haben"
+
+#~ msgid "Undo {what}"
+#~ msgstr "{what} rückgängig machen"
+
+#~ msgid "AI agents"
+#~ msgstr "KI-Agenten"
+
+#~ msgid "Connect"
+#~ msgstr "Verbinden"
+
+#~ msgid "What AI agents may do through Glint's MCP server"
+#~ msgstr "Was KI-Agenten über den MCP-Server von Glint tun dürfen"
+
+#~ msgid "Archives and data"
+#~ msgstr "Archive und Daten"
 
 #~ msgid "Photos, videos and music"
 #~ msgstr "Fotos, Videos und Musik"

@@ -3,7 +3,6 @@
 
 pub mod access;
 pub mod actions;
-pub mod agents;
 pub mod archive;
 pub mod aware;
 pub mod batch_rename;
@@ -16,7 +15,6 @@ pub mod crash;
 pub mod data_lens;
 pub mod dialogs;
 pub mod doctext;
-pub mod duck;
 pub mod file_lego;
 pub mod filediff;
 pub mod find;
@@ -32,7 +30,6 @@ pub mod links;
 pub mod locks;
 /// A label, tags and a comment on files and folders, in the file where it can be (docs/marks.md).
 pub mod marks;
-pub mod mcp;
 pub mod media;
 pub mod media_tools;
 #[cfg(windows)]
@@ -53,7 +50,6 @@ pub mod shell;
 pub mod shellmenu;
 pub mod sign;
 pub mod sizes;
-pub mod sql;
 pub mod startup;
 pub mod tags;
 pub mod textenc;
@@ -688,15 +684,14 @@ pub fn store_copy() -> bool {
 }
 
 /// Glint started by itself as a helper: reading a JSON, YAML or TOML file for its tree (jq), measuring folder
-/// sizes (pdu's engine), the benchmark CLI, the document reader for Documents search,
-/// the MCP server an AI agent starts, or the installer's tool installs. Its exit code once it has answered;
+/// sizes (pdu's engine), the benchmark CLI, the document reader for Documents search, or the installer's tool
+/// installs. Its exit code once it has answered;
 /// `None` for the app.
 pub fn worker() -> Option<i32> {
     jq::worker()
         .or_else(sizes::worker)
         .or_else(bench::cli)
         .or_else(doctext::worker)
-        .or_else(mcp::server)
         .or_else(tools::cli)
         .or_else(retired::cli)
 }

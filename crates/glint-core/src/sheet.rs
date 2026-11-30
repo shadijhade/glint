@@ -1,7 +1,7 @@
 //! Spreadsheets as the preview's tables, without Office: Excel's workbooks (.xlsx, .xlsm, .xlsb, .xls) and
 //! OpenDocument's (.ods) through calamine, a sheet at a time. The preview reads the first 1,000 rows and 200
-//! columns; an .xlsx or .xlsb sheet is streamed, so a big one isn't read whole. SQL over a workbook loads it
-//! whole (sql.rs), as typed cells.
+//! columns; an .xlsx or .xlsb sheet is streamed, so a big one isn't read whole. Searching inside documents loads
+//! a workbook whole (doctext.rs), as typed cells.
 
 use crate::data_lens::{TableColumn, TablePreview};
 use crate::fsx::blocking;

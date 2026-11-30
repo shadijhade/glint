@@ -122,8 +122,7 @@ pub fn wait_stopped() {
 }
 
 /// Starts a bundled tool's `command` in a Windows job that ends it when Glint ends, however Glint ends: an rg
-/// or fd still running after Glint was closed or killed (a search going on, or one an AI agent asked for) held
-/// its exe, and an update's setup couldn't write it ("Error opening file for writing"). Only rg and fd go in it:
+/// or fd still running after Glint was closed or killed (a search going on) held its exe, and an update's setup couldn't write it ("Error opening file for writing"). Only rg and fd go in it:
 /// a winget install mustn't be cut off because Glint closed.
 pub fn spawn_tool(command: &mut Command) -> std::io::Result<Child> {
     let child = command.spawn()?;

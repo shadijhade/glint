@@ -137,6 +137,7 @@ msgstr ""
 
 #: crates/glint-model/src/file_types.rs
 #: crates/glint-ui/src/components/settings/general.rs
+#: crates/glint-ui/src/components/settings/tools.rs
 msgid "Archives"
 msgstr ""
 
@@ -498,7 +499,6 @@ msgstr ""
 
 #: crates/glint-ui/src/actions.rs
 #: crates/glint-ui/src/components/menus/folder.rs
-#: crates/glint-ui/src/components/settings/agents.rs
 #: crates/glint-ui/src/components/settings/general.rs
 #: crates/glint-ui/src/components/settings/labels.rs
 #: crates/glint-ui/src/dialogs/action_run.rs
@@ -518,7 +518,6 @@ msgstr ""
 #: crates/glint-ui/src/components/command_bar/menus.rs
 #: crates/glint-ui/src/components/menus/item.rs
 #: crates/glint-ui/src/components/settings/about.rs
-#: crates/glint-ui/src/components/settings/agents.rs
 #: crates/glint-ui/src/dialogs/marks_import.rs
 msgid "Copy"
 msgstr ""
@@ -5852,109 +5851,6 @@ msgstr ""
 msgid "About"
 msgstr ""
 
-#: crates/glint-ui/src/components/settings/agents.rs
-msgid "Claude Code"
-msgstr ""
-
-#: crates/glint-ui/src/components/settings/agents.rs
-msgid "VS Code"
-msgstr ""
-
-#: crates/glint-ui/src/components/settings/agents.rs
-msgid "Claude Desktop, Cursor and others"
-msgstr ""
-
-#: crates/glint-ui/src/components/settings/agents.rs
-msgid "Run this in a terminal"
-msgstr ""
-
-#: crates/glint-ui/src/components/settings/agents.rs
-msgid "Run this in PowerShell: Copilot's agent mode can then use Glint"
-msgstr ""
-
-#: crates/glint-ui/src/components/settings/agents.rs
-msgid "Add this to the mcpServers in their settings"
-msgstr ""
-
-#: crates/glint-ui/src/components/settings/agents.rs
-msgid "Glint is in Windows' agent registry"
-msgstr ""
-
-#: crates/glint-ui/src/components/settings/agents.rs
-msgid "Couldn't add Glint to Windows' agent registry"
-msgstr ""
-
-#: crates/glint-ui/src/components/settings/agents.rs
-msgid "Undone"
-msgstr ""
-
-#: crates/glint-ui/src/components/settings/agents.rs
-msgid "Couldn't undo it"
-msgstr ""
-
-#: crates/glint-ui/src/components/settings/agents.rs
-msgid ""
-"AI agents that speak the Model Context Protocol can ask Glint to find files "
-"by name on every drive in milliseconds (with instant search on), measure "
-"folders (as a map, in agents that show apps), list the biggest files, say "
-"what was moved or deleted lately, search text inside files and read the "
-"labels, tags and comments you gave files."
-msgstr ""
-
-#: crates/glint-ui/src/components/settings/agents.rs
-msgid ""
-"They can also ask to move, rename, make folders, recycle and label, tag or "
-"comment files: Glint asks you first each time, in a Windows dialog naming "
-"exactly what will happen, and lists what was done below, with Undo. Once "
-"told how, the agent starts Glint for itself, and sees the names and text it "
-"asks for."
-msgstr ""
-
-#: crates/glint-ui/src/components/settings/agents.rs
-msgid "Windows' agent registry"
-msgstr ""
-
-#: crates/glint-ui/src/components/settings/agents.rs
-msgid ""
-"Adds Glint to the agents Windows itself knows (odr.exe), so its agents and "
-"the apps using them find Glint without setup."
-msgstr ""
-
-#: crates/glint-ui/src/components/settings/agents.rs
-msgid ""
-"Newer Windows builds have one (odr.exe): then Glint can be added to it here."
-msgstr ""
-
-#: crates/glint-ui/src/components/settings/agents.rs
-msgid "Add Glint"
-msgstr ""
-
-#: crates/glint-ui/src/components/settings/agents.rs
-msgid "{name}'s setup"
-msgstr ""
-
-#: crates/glint-ui/src/components/settings/agents.rs
-msgid "Copy {what}"
-msgstr ""
-
-#: crates/glint-ui/src/components/settings/agents.rs
-#: crates/glint-ui/src/notices.rs
-msgid "Copied {what}"
-msgstr ""
-
-#: crates/glint-ui/src/components/settings/agents.rs
-msgid "What agents did"
-msgstr ""
-
-#: crates/glint-ui/src/components/settings/agents.rs
-msgid "Undo {what}"
-msgstr ""
-
-#: crates/glint-ui/src/components/settings/agents.rs
-#: crates/glint-ui/src/components/settings/pages.rs
-msgid "AI agents"
-msgstr ""
-
 #: crates/glint-ui/src/components/settings/backend.rs
 #: crates/glint-ui/src/components/status_bar/index.rs
 msgid "Instant search isn't available here"
@@ -6873,10 +6769,6 @@ msgid "Search"
 msgstr ""
 
 #: crates/glint-ui/src/components/settings/pages.rs
-msgid "Connect"
-msgstr ""
-
-#: crates/glint-ui/src/components/settings/pages.rs
 msgid "Find files"
 msgstr ""
 
@@ -6910,10 +6802,6 @@ msgstr ""
 
 #: crates/glint-ui/src/components/settings/pages.rs
 msgid "Searching what files say, and what to leave out"
-msgstr ""
-
-#: crates/glint-ui/src/components/settings/pages.rs
-msgid "What AI agents may do through Glint's MCP server"
 msgstr ""
 
 #: crates/glint-ui/src/components/settings/pages.rs
@@ -6977,10 +6865,6 @@ msgstr ""
 msgid ""
 "Downloads {name} {version} from its own release and checks it before "
 "anything runs"
-msgstr ""
-
-#: crates/glint-ui/src/components/settings/tools.rs
-msgid "Archives and data"
 msgstr ""
 
 #: crates/glint-ui/src/components/settings/tools.rs
@@ -10264,6 +10148,10 @@ msgstr ""
 
 #: crates/glint-ui/src/notices.rs
 msgid "Cut {what}"
+msgstr ""
+
+#: crates/glint-ui/src/notices.rs
+msgid "Copied {what}"
 msgstr ""
 
 #: crates/glint-ui/src/notices.rs

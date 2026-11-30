@@ -93,31 +93,6 @@ fn a_tool_installs_from_its_row_and_is_ready_after(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn agents_copy_their_setup_and_undo_what_they_did(cx: &mut TestAppContext) {
-    let _guard = testing::lock();
-    let fake = Arc::new(Fake::new());
-    let (mut visual, view) = open_settings(cx, &fake, None);
-    go_to(&mut visual, "ai-agents");
-    settle(&mut visual, |cx| {
-        label_of(cx, "settings-agent-text-claude-code").is_some()
-    });
-    reveal(&mut visual, &view, "settings-button-agents-copy-claude-code");
-    click(&mut visual, "settings-button-agents-copy-claude-code");
-    assert_eq!(
-        text_of(visual.update(|_, cx| cx.read_from_clipboard())).as_deref(),
-        Some("claude mcp add glint -- \"C:\\Glint.exe\" mcp")
-    );
-    // What agents did is listed with Undo, and Windows' registry is offered.
-    assert!(has(&mut visual, "What agents did"));
-    reveal(&mut visual, &view, "settings-button-agents-undo-7");
-    click(&mut visual, "settings-button-agents-undo-7");
-    settle(&mut visual, |_| fake.calls().contains(&"agent_undo 7".to_string()));
-    reveal(&mut visual, &view, "settings-button-agents-register");
-    click(&mut visual, "settings-button-agents-register");
-    settle(&mut visual, |_| fake.calls().contains(&"agents_register".to_string()));
-}
-
-#[gpui_kit::test]
 fn file_explorer_switches_change_together(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let fake = Arc::new(Fake::new());

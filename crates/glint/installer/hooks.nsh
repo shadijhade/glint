@@ -102,7 +102,7 @@ Var OldDesktopShortcut
 !macroend
 
 ; rg and fd beside Glint, left running by a Glint that ended without stopping them (a search still going when
-; it was closed or killed, or one an AI agent's Glint asked for), hold their files, and the setup couldn't write
+; it was closed or killed), hold their files, and the setup couldn't write
 ; them ("Error opening file for writing: ...\rg.exe"): updates stopped there. After Glint itself is closed
 ; (CheckIfAppIsRunning), Restart Manager finds the processes using exactly these files, so other programs' own
 ; rg.exe (VS Code's) are left alone, and ends them without asking: they're Glint's helpers, and the next search

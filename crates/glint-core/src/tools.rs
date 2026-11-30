@@ -139,21 +139,6 @@ pub static TOOLS: &[Tool] = &[
         ),
         used_for: "jq filters over JSON, YAML and TOML files, in their preview (jq, rewritten in Rust)",
     },
-    Tool {
-        id: "duckdb",
-        name: "DuckDB",
-        exe: "duckdb",
-        package: "duckdb.cli",
-        bundled: false,
-        winget: "",
-        release: release(
-            "2.0.0",
-            "https://github.com/duckdb/duckdb/releases/download/v2.0.0/duckdb-cli-windows-amd64.tar.gz",
-            "91663c2f36c2a334b0e5e639006d8c29c29e013af0c477d80bb931df68870312",
-            "duckdb.exe",
-        ),
-        used_for: "SQL over CSV, JSON and Parquet files of any size, SQLite databases and workbooks, for AI agents through Glint's MCP server",
-    },
     // winget's installs it for every user (UAC); the release's installer is a 7z self-extractor whose
     // payload Glint unpacks itself: 7z.exe and the 7z.dll that reads every format.
     Tool {
@@ -232,7 +217,7 @@ pub fn set_dir(dir: PathBuf) {
     let _ = DIR.set(dir);
 }
 
-/// Glint's data folder for a process of its own that isn't the app (the MCP server), as the app's is:
+/// Glint's data folder for a process of its own that isn't the app (an uninstaller's clean-up), as the app's is:
 /// so its downloaded tools, models and indexes are found there too.
 pub fn init_outside_app() {
     if DIR.get().is_none()
@@ -1402,7 +1387,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("glint-tools-version-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
-        let program = dir.join("duckdb.exe");
+        let program = dir.join("jaq.exe");
         fs::write(&program, b"not a program").unwrap();
         assert_eq!(recorded_version(&program), None);
         fs::write(dir.join(VERSION_FILE), "2.0.0\r\n").unwrap();
@@ -1684,34 +1669,27 @@ mod tests {
         .unwrap();
         assert_eq!(fs::read(dir.join("difftastic").join("jaq.exe")).unwrap(), b"jaq");
         assert!(!dir.join("difftastic").join("difft.exe").exists());
-        // A tarball (DuckDB's): "./duckdb.exe" in it, gzip-compressed.
+        // A tarball: "./prog.exe" in it, gzip-compressed.
         let mut tar = tar::Builder::new(Vec::new());
         let mut header = tar::Header::new_gnu();
         header.set_size(4);
         header.set_mode(0o755);
         header.set_cksum();
-        tar.append_data(&mut header, "./duckdb.exe", &b"duck"[..]).unwrap();
+        tar.append_data(&mut header, "./prog.exe", &b"prog"[..]).unwrap();
         let mut gz = flate2::write::GzEncoder::new(
-            File::create(dir.join("duckdb-win.tar.gz")).unwrap(),
+            File::create(dir.join("prog-win.tar.gz")).unwrap(),
             flate2::Compression::default(),
         );
         gz.write_all(&tar.into_inner().unwrap()).unwrap();
         gz.finish().unwrap();
         unpack_tarball(
-            &dir.join("duckdb-win.tar.gz"),
-            &[("duckdb.exe", "duckdb.exe")],
-            &dir.join("duckdb"),
+            &dir.join("prog-win.tar.gz"),
+            &[("prog.exe", "prog.exe")],
+            &dir.join("prog"),
         )
         .unwrap();
-        assert_eq!(fs::read(dir.join("duckdb").join("duckdb.exe")).unwrap(), b"duck");
-        assert!(
-            unpack_tarball(
-                &dir.join("duckdb-win.tar.gz"),
-                &[("other.exe", "y.exe")],
-                &dir.join("y")
-            )
-            .is_err()
-        );
+        assert_eq!(fs::read(dir.join("prog").join("prog.exe")).unwrap(), b"prog");
+        assert!(unpack_tarball(&dir.join("prog-win.tar.gz"), &[("other.exe", "y.exe")], &dir.join("y")).is_err());
         fs::remove_dir_all(&dir).unwrap();
     }
 

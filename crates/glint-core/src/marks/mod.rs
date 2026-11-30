@@ -44,7 +44,7 @@ pub fn set_labels(labels: Vec<Label>) {
     *LABELS.write().unwrap_or_else(|e| e.into_inner()) = Some(labels);
 }
 
-/// The PC's labels: the seven of `default_labels()` until the interface says (the MCP server never does). A list
+/// The PC's labels: the seven of `default_labels()` until the interface says. A list
 /// the person emptied stays empty: no color tag becomes a label then.
 pub fn labels() -> Vec<Label> {
     LABELS
@@ -341,7 +341,7 @@ pub async fn marks_put(items: Vec<(String, Marks)>) -> Result<Vec<Outcome>, Stri
     .await
 }
 
-/// Each path's marks, synchronously (MCP's tools, the rules' thread, the archive writer): `marks_read`'s twin.
+/// Each path's marks, synchronously (the archive writer): `marks_read`'s twin.
 /// A folder's `.glint-marks` is read once a call.
 pub fn read_many(paths: &[String]) -> Vec<Marks> {
     real(|w| read_all(paths, w))

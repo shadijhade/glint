@@ -24,8 +24,8 @@
 //!   the tray). Restart now asks what quitting asks (a copy running), saves, stops the tools and
 //!   runs the setup program with its progress showing, which starts Glint again (`/P /UPDATE /R`, read by the
 //!   installer: crates/glint/installer).
-//! - Nothing installs by itself while another Glint process is running that this one didn't start (an AI agent's
-//!   MCP server), or while Windows signs out or shuts down.
+//! - Nothing installs by itself while another Glint process is running that this one didn't start, or while
+//!   Windows signs out or shuts down.
 //! - A copy Scoop installed updates through Scoop (`scoop update glint` once Glint has quit, then Glint starts
 //!   again: [`scoop`]), so Scoop and what reads it (UniGetUI) know the new version. A Scoop copy beside the setup
 //!   program's copy is brought along after the setup's copy updated itself.
@@ -805,8 +805,8 @@ pub trait Launcher: Send + Sync + 'static {
     /// Starts `program` with `args` in `dir`, with no window and apart from Glint, so that it outlives it (the
     /// Scoop helper).
     fn spawn_hidden(&self, program: &Path, args: &[OsString], dir: &Path) -> Result<(), String>;
-    /// Whether another process runs this same Glint.exe that this one didn't start (an AI agent's MCP server):
-    /// the setup program would close it, so nothing installs by itself meanwhile.
+    /// Whether another process runs this same Glint.exe that this one didn't start: the setup program would
+    /// close it, so nothing installs by itself meanwhile.
     fn others_running(&self) -> bool;
     /// Whether Windows is signing out or shutting down: no installer starts then.
     fn session_ending(&self) -> bool;
@@ -4296,7 +4296,7 @@ pub(crate) mod tests {
         install(cx, &rig);
         settle(cx, |cx| read(cx, &rig, |u| *u.install_state() == Install::Ready));
         assert!(!quit_installs(cx, &rig));
-        // On, but Windows is signing out, or an agent's MCP server runs this Glint.exe.
+        // On, but Windows is signing out, or another process runs this Glint.exe.
         cx.update(|cx| rig.updater.update(cx, |u, cx| u.set_auto(true, cx)));
         *lock(&rig.launched.ending) = true;
         assert!(!quit_installs(cx, &rig));

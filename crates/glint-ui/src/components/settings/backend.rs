@@ -5,13 +5,13 @@
 //! service, the registry or a dialog. [`CoreBackend`] is the real one; every call returns a future that is
 //! driven on core's runtime through `core_bridge::run`, so the UI thread never waits.
 //!
-//! Core hands back some answers as types with private fields (`ToolStatus`, `tools::Progress`, `mcp::Setup`, the
-//! index's volumes). Those cross here as JSON and become the plain types below.
+//! Core hands back some answers as types with private fields (`ToolStatus`, `tools::Progress`, the index's
+//! volumes). Those cross here as JSON and become the plain types below.
 
 use crate::core_bridge;
 use crate::platform::pickers::{self, Filter, Options};
 use glint_core::host::{self, Manager as _};
-use glint_core::{agents, openers, verbs};
+use glint_core::{openers, verbs};
 use std::future::Future;
 use std::pin::Pin;
 
@@ -149,14 +149,6 @@ impl ToolInfo {
     }
 }
 
-/// How AI agents that speak MCP are told to start Glint's server (`McpSetup`).
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct McpSetup {
-    pub claude_code: String,
-    pub vscode: String,
-    pub json: String,
-}
-
 /// Where Windows keeps a folder Settings suggests.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Known {
@@ -184,15 +176,10 @@ pub trait Backend: Send + Sync + 'static {
     fn tool_remove(&self, id: String) -> Fut<()>;
     /// Stops the install of the tool `id`.
     fn cancel_install(&self, id: String);
-    // Editors, agents, File Explorer.
+    // Editors, File Explorer.
     fn openers(&self) -> Fut<Vec<openers::Opener>>;
     /// Whether zoxide is on the PATH (History's switch waits for it).
     fn zoxide_installed(&self) -> Fut<bool>;
-    fn mcp_setup(&self) -> Fut<McpSetup>;
-    fn agents_registry_available(&self) -> Fut<bool>;
-    fn agents_register(&self) -> Fut<String>;
-    fn agent_actions(&self) -> Fut<Vec<agents::Action>>;
-    fn agent_undo(&self, id: u64) -> Fut<()>;
     fn explorer_integration(&self) -> Fut<verbs::Integration>;
     fn set_explorer_integration(&self, menu: bool, by_default: bool, win_e: Option<bool>) -> Fut<verbs::Integration>;
     fn diagnostics(&self) -> Fut<String>;
@@ -302,37 +289,6 @@ impl Backend for CoreBackend {
 
     fn zoxide_installed(&self) -> Fut<bool> {
         on_core(async { Ok(glint_core::zoxide::zoxide_installed().await) })
-    }
-
-    fn mcp_setup(&self) -> Fut<McpSetup> {
-        on_core(async {
-            let setup = glint_core::mcp::mcp_setup()?;
-            Ok(McpSetup {
-                claude_code: setup.claude_code,
-                vscode: setup.vscode,
-                json: setup.json,
-            })
-        })
-    }
-
-    fn agents_registry_available(&self) -> Fut<bool> {
-        on_core(async { Ok(agents::agents_registry_available()) })
-    }
-
-    fn agents_register(&self) -> Fut<String> {
-        on_core(agents::agents_register())
-    }
-
-    fn agent_actions(&self) -> Fut<Vec<agents::Action>> {
-        on_core(async { Ok(agents::agent_actions()) })
-    }
-
-    fn agent_undo(&self, id: u64) -> Fut<()> {
-        let app = self.app.clone();
-        on_core(async move {
-            let window = Self::window(&app)?;
-            agents::agent_undo(window, id).await
-        })
     }
 
     fn explorer_integration(&self) -> Fut<verbs::Integration> {

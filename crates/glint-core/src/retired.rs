@@ -2,9 +2,10 @@
 //! learned, paired devices' key and pairings, and the built-in Typst's previews; 0.13's retired tools; 0.14's book
 //! reader's saved places and the mail viewer's saved attachments; 0.14's content index; the live portals of 0.15 to
 //! 0.18 and the remotes shown in File Explorer until 0.18; the tools and Whisper's model that features removed after
-//! 0.18 downloaded. [`sweep`] deletes exactly those, once per start, on a background thread (startup.rs in
-//! glint-ui), and nothing else.
+//! 0.18 downloaded, and what the MCP server kept. [`sweep`] deletes exactly those, once per start, on a
+//! background thread (startup.rs in glint-ui), and nothing else.
 
+use std::ffi::OsString;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -61,7 +62,8 @@ const RETIRED: &[&str] = &[
     "tools/nushell",
     // Tools of features removed after 0.18, as Glint downloaded them: Czkawka (Clean up's look-alikes), whisper.cpp
     // and its model (subtitles), rimage, pdfcpu, ExifTool, pandoc and Typst (converting and cleaning files),
-    // restic (Back up) and rclone (clouds). One installed with winget is the person's own.
+    // restic (Back up), rclone (clouds) and DuckDB (the MCP server's queries). One installed with winget is the
+    // person's own.
     "tools/czkawka",
     "tools/whisper",
     "models/whisper-base",
@@ -73,6 +75,10 @@ const RETIRED: &[&str] = &[
     "tools/typst",
     "tools/restic",
     "tools/rclone",
+    "tools/duckdb",
+    // The MCP server (mcp.rs, agents.rs): what agents changed, and the manifest for Windows' agent registry.
+    "agent-actions.json",
+    "mcp",
     // The Color Wheel's palette of each picture (color_index.rs), made from thumbnails.
     "color-palettes.bin",
 ];
@@ -187,20 +193,28 @@ fn forget_sync_root(path: &str) {
 #[cfg(not(windows))]
 fn forget_sync_root(_: &str) {}
 
-/// `Glint.exe portals remove`, which the setup's and Scoop's uninstallers run (not their updates): what's left of the
-/// live portals and the remotes shown in File Explorer leaves Windows ([`sweep_sync_roots`]), as no program would be
-/// left to fill their placeholders in.
+/// The command lines of removed features that are still run:
+///
+/// - `Glint.exe portals remove`, by the setup's and Scoop's uninstallers (not their updates): what's left of the live
+///   portals and the remotes shown in File Explorer leaves Windows ([`sweep_sync_roots`]), as no program would be
+///   left to fill their placeholders in.
+/// - `Glint.exe mcp`, by an AI agent still set up to start the MCP server: it ends with an error instead of opening
+///   a window each time the agent starts.
 pub fn cli() -> Option<i32> {
-    let mut args = std::env::args().skip(1);
-    if args.next().as_deref() != Some("portals") {
-        return None;
+    let args: Vec<OsString> = std::env::args_os().skip(1).collect();
+    match args.iter().map(|arg| arg.to_str()).collect::<Vec<_>>().as_slice() {
+        [Some("portals"), Some("remove")] => {
+            crate::tools::init_outside_app();
+            sweep_sync_roots();
+            Some(0)
+        }
+        [Some("portals"), ..] => Some(2),
+        [Some("mcp"), ..] => {
+            eprintln!("Glint no longer has an MCP server: remove glint from this agent's MCP servers.");
+            Some(1)
+        }
+        _ => None,
     }
-    if args.next().as_deref() != Some("remove") || args.next().is_some() {
-        return Some(2);
-    }
-    crate::tools::init_outside_app();
-    sweep_sync_roots();
-    Some(0)
 }
 
 #[cfg(test)]
@@ -237,13 +251,20 @@ mod tests {
         }
         for tool in [
             "sendme", "dufs", "ast-grep", "onefetch", "tokei", "zoxide", "just", "uv", "bun", "nushell", "rclone",
+            "duckdb",
         ] {
             fs::create_dir_all(data.join("tools").join(tool)).unwrap();
             fs::write(data.join("tools").join(tool).join(format!("{tool}.exe")), "x").unwrap();
         }
         fs::create_dir_all(data.join("typst-previews").join("ab12")).unwrap();
         fs::write(data.join("typst-previews").join("ab12").join("1.png"), "p").unwrap();
-        for file in ["photos.jsonl", "speech.jsonl", "media-ai.json", "devices.json"] {
+        for file in [
+            "photos.jsonl",
+            "speech.jsonl",
+            "media-ai.json",
+            "devices.json",
+            "agent-actions.json",
+        ] {
             fs::write(data.join(file), "{}").unwrap();
         }
         // The book reader's places live in the roaming folder, which has state.json in it.
@@ -261,11 +282,14 @@ mod tests {
         fs::create_dir_all(data.join("content").join("meta")).unwrap();
         fs::write(data.join("content").join("meta").join("segment.idx"), "i").unwrap();
         fs::write(data.join("content.json"), "{}").unwrap();
+        // The manifest the MCP server's registration wrote.
+        fs::create_dir_all(data.join("mcp")).unwrap();
+        fs::write(data.join("mcp").join("manifest.json"), "{}").unwrap();
         fs::write(data.join("state.json"), "{}").unwrap();
 
         let gone = sweep_in(&data, RETIRED);
 
-        assert_eq!(gone.len(), 23, "{gone:?}");
+        assert_eq!(gone.len(), 26, "{gone:?}");
         assert_eq!(sweep_in(&roaming, RETIRED_ROAMING), [roaming.join("books.json")]);
         // A mail attachment saved to the temp folder, with the mark Windows puts on files from the internet.
         let temp = std::env::temp_dir().join(format!("glint-retired-temp-{}", std::process::id()));

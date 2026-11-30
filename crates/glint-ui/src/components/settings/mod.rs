@@ -14,7 +14,7 @@
 //! and what core said last.
 //!
 //! - [`widgets`]: sections, rows, switches and segmented choices.
-//! - [`pattern::PatternEditor`], [`instant::InstantSearch`], [`agents::Agents`], [`tools::Tools`] and
+//! - [`pattern::PatternEditor`], [`instant::InstantSearch`], [`tools::Tools`] and
 //!   [`integration::FileExplorerRows`]: the sections with more to them than settings.
 //! - [`about::About`], [`transfer::Transfer`]: About, with updates and the settings file.
 //! - `general.rs`, methods of [`SettingsView`]: the other sections.
@@ -24,7 +24,6 @@
 //! registers the hotkey.
 
 pub mod about;
-pub mod agents;
 mod backend;
 mod general;
 pub mod instant;
@@ -52,7 +51,7 @@ mod tests_labels;
 #[cfg(test)]
 mod tests_services;
 
-pub use backend::{Backend, CoreBackend, Fetch, Fut, IndexInfo, IndexState, Known, McpSetup, ToolInfo, Volume};
+pub use backend::{Backend, CoreBackend, Fetch, Fut, IndexInfo, IndexState, Known, ToolInfo, Volume};
 pub use pages::Page;
 
 use crate::kit::prelude::*;
@@ -122,7 +121,6 @@ pub struct SettingsView {
     pub(crate) find_exclusions: Entity<pattern::PatternEditor>,
     pub(crate) exclusions: Entity<pattern::PatternEditor>,
     pub(crate) instant: Entity<instant::InstantSearch>,
-    pub(crate) agents: Entity<agents::Agents>,
     pub(crate) tools: Entity<tools::Tools>,
     pub(crate) integration: Entity<integration::FileExplorerRows>,
     pub(crate) about: Entity<about::About>,
@@ -173,10 +171,6 @@ impl SettingsView {
         let instant = {
             let backend = backend.clone();
             cx.new(|cx| instant::InstantSearch::new(backend, store, window, cx))
-        };
-        let agents = {
-            let backend = backend.clone();
-            cx.new(|cx| agents::Agents::new(backend, window, cx))
         };
         let tools = {
             let backend = backend.clone();
@@ -252,7 +246,6 @@ impl SettingsView {
             find_exclusions,
             exclusions,
             instant,
-            agents,
             tools,
             integration,
             about,

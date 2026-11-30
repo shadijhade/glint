@@ -25,7 +25,6 @@ pub enum Page {
     Find,
     Quick,
     Inside,
-    Agents,
     Tools,
     About,
 }
@@ -37,7 +36,6 @@ pub enum Group {
     Look,
     Browse,
     Search,
-    Connect,
     Glint,
 }
 
@@ -49,7 +47,6 @@ impl Group {
             Group::Look => Some(t!("Look")),
             Group::Browse => Some(t!("Browse")),
             Group::Search => Some(t!("Search")),
-            Group::Connect => Some(t!("Connect")),
             Group::Glint => Some(t!("Glint")),
         }
     }
@@ -57,7 +54,7 @@ impl Group {
 
 impl Page {
     /// Every page, in the list's order.
-    pub const ALL: [Page; 11] = [
+    pub const ALL: [Page; 10] = [
         Page::Overview,
         Page::Appearance,
         Page::Files,
@@ -66,7 +63,6 @@ impl Page {
         Page::Find,
         Page::Quick,
         Page::Inside,
-        Page::Agents,
         Page::Tools,
         Page::About,
     ];
@@ -82,7 +78,6 @@ impl Page {
             Page::Find => "find-files-by-name",
             Page::Quick => "quick-search",
             Page::Inside => "search-text-ripgrep",
-            Page::Agents => "ai-agents",
             Page::Tools => "tools",
             Page::About => "about",
         }
@@ -99,7 +94,6 @@ impl Page {
             Page::Find => t!("Find files"),
             Page::Quick => t!("Quick search"),
             Page::Inside => t!("Inside files"),
-            Page::Agents => t!("AI agents"),
             Page::Tools => t!("Tools"),
             Page::About => t!("About"),
         }
@@ -116,7 +110,6 @@ impl Page {
             Page::Find => IconName::FileSearch,
             Page::Quick => IconName::Search,
             Page::Inside => IconName::TextSearch,
-            Page::Agents => IconName::Sparkles,
             Page::Tools => IconName::Wrench,
             Page::About => IconName::Info,
         }
@@ -133,7 +126,6 @@ impl Page {
             Page::Find => t!("Finding files by name where instant search doesn't reach"),
             Page::Quick => t!("A search box from anywhere, on a shortcut of yours"),
             Page::Inside => t!("Searching what files say, and what to leave out"),
-            Page::Agents => t!("What AI agents may do through Glint's MCP server"),
             Page::Tools => t!("The programs Glint drives, installed and kept up to date here"),
             Page::About => t!("Version, updates, your settings file and help"),
         }
@@ -145,7 +137,6 @@ impl Page {
             Page::Appearance => Group::Look,
             Page::Files | Page::History => Group::Browse,
             Page::Instant | Page::Find | Page::Quick | Page::Inside => Group::Search,
-            Page::Agents => Group::Connect,
             Page::Tools | Page::About => Group::Glint,
         }
     }
@@ -161,7 +152,6 @@ impl Page {
             Page::Find => &["find-files-by-name"],
             Page::Quick => &["quick-search"],
             Page::Inside => &["search-text-ripgrep", "text-search-skips"],
-            Page::Agents => &["ai-agents"],
             Page::Tools => &["tools"],
             Page::About => &["about"],
         }
@@ -369,14 +359,9 @@ pub const SEARCH: &[Entry] = &[
         "index indexing everything drives ntfs mft service fast search",
     ),
     entry(
-        Page::Agents,
-        glint_model::english!("AI agents"),
-        "mcp claude copilot agent ai",
-    ),
-    entry(
         Page::Tools,
         glint_model::english!("Tools"),
-        "ffmpeg 7-zip duckdb difftastic jaq install update programs",
+        "ffmpeg 7-zip difftastic jaq install update programs",
     ),
     entry(
         Page::About,

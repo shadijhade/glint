@@ -1,10 +1,10 @@
 //! Settings' tests: headless windows, a fake backend (so nothing touches the real service, registry or
 //! dialogs), what is drawn, what clicks and keys do to `state::settings`, and the Arabic interface.
 
-use super::backend::{Backend, Fut, IndexInfo, IndexState, Known, McpSetup, ToolInfo, Volume};
+use super::backend::{Backend, Fut, IndexInfo, IndexState, Known, ToolInfo, Volume};
 use super::*;
 use crate::testing;
-use glint_core::{agents, openers, verbs};
+use glint_core::{openers, verbs};
 use glint_model::store::{Backdrop, Theme};
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
 use gpui_kit::{TestAppContext, VisualTestContext};
@@ -46,7 +46,7 @@ impl Fake {
             tools: Mutex::new(vec![
                 tool("rg", "ripgrep", Some("bundled")),
                 tool("jaq", "jaq", None),
-                tool("duckdb", "DuckDB", None),
+                tool("7zip", "7-Zip", None),
             ]),
             zoxide_installed: Mutex::new(false),
             picks: Mutex::new(VecDeque::new()),
@@ -168,41 +168,6 @@ impl Backend for Fake {
 
     fn zoxide_installed(&self) -> Fut<bool> {
         ready(Ok(*lock(&self.zoxide_installed)))
-    }
-
-    fn mcp_setup(&self) -> Fut<McpSetup> {
-        ready(Ok(McpSetup {
-            claude_code: "claude mcp add glint -- \"C:\\Glint.exe\" mcp".into(),
-            vscode: "code --add-mcp '{}'".into(),
-            json: "{\n  \"mcpServers\": {}\n}".into(),
-        }))
-    }
-
-    fn agents_registry_available(&self) -> Fut<bool> {
-        ready(Ok(true))
-    }
-
-    fn agents_register(&self) -> Fut<String> {
-        self.said("agents_register");
-        ready(Ok("added".into()))
-    }
-
-    fn agent_actions(&self) -> Fut<Vec<agents::Action>> {
-        ready(Ok(vec![agents::Action {
-            id: 7,
-            at: 1_700_000_000_000,
-            kind: "move".into(),
-            summary: "Moved 2 files to Archive".into(),
-            items: vec![("C:\\a.txt".into(), Some("C:\\Archive\\a.txt".into()))],
-            undone: false,
-            marks: Vec::new(),
-            marks_after: Vec::new(),
-        }]))
-    }
-
-    fn agent_undo(&self, id: u64) -> Fut<()> {
-        self.said(format!("agent_undo {id}"));
-        ready(Ok(()))
     }
 
     fn explorer_integration(&self) -> Fut<verbs::Integration> {
@@ -472,7 +437,6 @@ fn settings_opens_as_a_named_dialog_with_every_section_listed(cx: &mut TestAppCo
         ("find-files-by-name", "Find files"),
         ("quick-search", "Quick search"),
         ("search-text-ripgrep", "Inside files"),
-        ("ai-agents", "AI agents"),
         ("tools", "Tools"),
         ("about", "About"),
     ] {

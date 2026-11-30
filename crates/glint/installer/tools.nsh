@@ -23,16 +23,15 @@
   !insertmacro ${ROW} 3 ffmpeg "FFmpeg" 3 tool ffmpeg gyan.ffmpeg \
     "Playing videos the preview can't" \
     "FFmpeg reads almost any video and sound. When the preview can't play a video, Glint makes a copy that plays with it. It's a large download, and an FFmpeg already on this PC is used instead."
-  !insertmacro ${ROW} 4 duckdb "DuckDB" 3 tool duckdb duckdb.cli \
-    "SQL over data files of any size" \
-    "DuckDB reads CSV, JSON and Parquet files where they are, however big. AI agents query data files with it through Glint's MCP server, reading only."
-  !insertmacro ${ROW} 5 7zip "7-Zip" 3 tool 7z 7zip.7zip     "Disk images and installers opened like folders"     "7-Zip reads ISO, VHD and VHDX, VMDK, DMG, WIM, ext4 and APFS images, installers and Linux packages. Glint opens them like folders, so you see what an installer holds without running it."
+  !insertmacro ${ROW} 4 7zip "7-Zip" 3 tool 7z 7zip.7zip \
+    "Disk images and installers opened like folders" \
+    "7-Zip reads ISO, VHD and VHDX, VMDK, DMG, WIM, ext4 and APFS images, installers and Linux packages. Glint opens them like folders, so you see what an installer holds without running it."
 !macroend
 
 !macro GLINT_TOOL_GROUPS GROUP
   !insertmacro ${GROUP} 1 "Glint's own"
   !insertmacro ${GROUP} 2 "Code and projects"
-  !insertmacro ${GROUP} 3 "Data and media"
+  !insertmacro ${GROUP} 3 "Media and archives"
 !macroend
 
 ; The list view's messages and flags NSIS doesn't define, as numbers (System::Call takes no expressions).

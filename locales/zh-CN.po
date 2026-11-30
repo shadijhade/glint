@@ -138,6 +138,7 @@ msgstr "音频"
 
 #: crates/glint-model/src/file_types.rs
 #: crates/glint-ui/src/components/settings/general.rs
+#: crates/glint-ui/src/components/settings/tools.rs
 msgid "Archives"
 msgstr "压缩包"
 
@@ -499,7 +500,6 @@ msgstr "彻底删除"
 
 #: crates/glint-ui/src/actions.rs
 #: crates/glint-ui/src/components/menus/folder.rs
-#: crates/glint-ui/src/components/settings/agents.rs
 #: crates/glint-ui/src/components/settings/general.rs
 #: crates/glint-ui/src/components/settings/labels.rs
 #: crates/glint-ui/src/dialogs/action_run.rs
@@ -519,7 +519,6 @@ msgstr "全选"
 #: crates/glint-ui/src/components/command_bar/menus.rs
 #: crates/glint-ui/src/components/menus/item.rs
 #: crates/glint-ui/src/components/settings/about.rs
-#: crates/glint-ui/src/components/settings/agents.rs
 #: crates/glint-ui/src/dialogs/marks_import.rs
 msgid "Copy"
 msgstr "复制"
@@ -5864,114 +5863,6 @@ msgstr "将所有设置重置为默认值？你的搜索历史会保留。"
 msgid "About"
 msgstr "关于"
 
-#: crates/glint-ui/src/components/settings/agents.rs
-msgid "Claude Code"
-msgstr "Claude Code"
-
-#: crates/glint-ui/src/components/settings/agents.rs
-msgid "VS Code"
-msgstr "VS Code"
-
-#: crates/glint-ui/src/components/settings/agents.rs
-msgid "Claude Desktop, Cursor and others"
-msgstr "Claude Desktop、Cursor 等"
-
-#: crates/glint-ui/src/components/settings/agents.rs
-msgid "Run this in a terminal"
-msgstr "在终端中运行"
-
-#: crates/glint-ui/src/components/settings/agents.rs
-msgid "Run this in PowerShell: Copilot's agent mode can then use Glint"
-msgstr "在 PowerShell 中运行：Copilot 的 agent 模式随后可使用 Glint"
-
-#: crates/glint-ui/src/components/settings/agents.rs
-msgid "Add this to the mcpServers in their settings"
-msgstr "将此项添加到其设置中的 mcpServers"
-
-#: crates/glint-ui/src/components/settings/agents.rs
-msgid "Glint is in Windows' agent registry"
-msgstr "Glint 已在 Windows 的 agent 注册表中"
-
-#: crates/glint-ui/src/components/settings/agents.rs
-msgid "Couldn't add Glint to Windows' agent registry"
-msgstr "无法将 Glint 添加到 Windows 的 agent 注册表"
-
-#: crates/glint-ui/src/components/settings/agents.rs
-msgid "Undone"
-msgstr "已撤销"
-
-#: crates/glint-ui/src/components/settings/agents.rs
-msgid "Couldn't undo it"
-msgstr "无法撤销"
-
-#: crates/glint-ui/src/components/settings/agents.rs
-msgid ""
-"AI agents that speak the Model Context Protocol can ask Glint to find files "
-"by name on every drive in milliseconds (with instant search on), measure "
-"folders (as a map, in agents that show apps), list the biggest files, say "
-"what was moved or deleted lately, search text inside files and read the "
-"labels, tags and comments you gave files."
-msgstr ""
-"支持 Model Context Protocol 的 AI agent 可以要求 Glint "
-"在毫秒级按名称查找每个驱动器上的文件（开启即时搜索）、测量文件夹（在可显示应用的地图中显示为地图）、列出最大的文件、说明最近移动或删除了什么、搜索文件内文本，并读取你给文件的颜色标签、标签和注释。"
-
-#: crates/glint-ui/src/components/settings/agents.rs
-msgid ""
-"They can also ask to move, rename, make folders, recycle and label, tag or "
-"comment files: Glint asks you first each time, in a Windows dialog naming "
-"exactly what will happen, and lists what was done below, with Undo. Once "
-"told how, the agent starts Glint for itself, and sees the names and text it "
-"asks for."
-msgstr ""
-"它们还可以要求移动、重命名、新建文件夹、回收以及给文件加颜色标签、标签或注释：每次 Glint 都会先在 Windows "
-"对话框中确切说明将要发生的事情，并在下方列出已完成的操作，可撤销。一旦被告知如何操作，agent 会自行启动 Glint，并查看它请求的名称和文本。"
-
-#: crates/glint-ui/src/components/settings/agents.rs
-msgid "Windows' agent registry"
-msgstr "Windows 的 agent 注册表"
-
-#: crates/glint-ui/src/components/settings/agents.rs
-msgid ""
-"Adds Glint to the agents Windows itself knows (odr.exe), so its agents and "
-"the apps using them find Glint without setup."
-msgstr ""
-"将 Glint 添加到 Windows 自身所知的 agent（odr.exe），这样其 agent 和使用它们的应用无需设置即可找到 Glint。"
-
-#: crates/glint-ui/src/components/settings/agents.rs
-msgid ""
-"Newer Windows builds have one (odr.exe): then Glint can be added to it here."
-msgstr "较新的 Windows 构建有（odr.exe）：然后可在此将 Glint 添加进去。"
-
-#: crates/glint-ui/src/components/settings/agents.rs
-msgid "Add Glint"
-msgstr "添加 Glint"
-
-#: crates/glint-ui/src/components/settings/agents.rs
-msgid "{name}'s setup"
-msgstr "{name} 的设置"
-
-#: crates/glint-ui/src/components/settings/agents.rs
-msgid "Copy {what}"
-msgstr "复制 {what}"
-
-#: crates/glint-ui/src/components/settings/agents.rs
-#: crates/glint-ui/src/notices.rs
-msgid "Copied {what}"
-msgstr "已复制 {what}"
-
-#: crates/glint-ui/src/components/settings/agents.rs
-msgid "What agents did"
-msgstr "agent 做了什么"
-
-#: crates/glint-ui/src/components/settings/agents.rs
-msgid "Undo {what}"
-msgstr "撤销 {what}"
-
-#: crates/glint-ui/src/components/settings/agents.rs
-#: crates/glint-ui/src/components/settings/pages.rs
-msgid "AI agents"
-msgstr "AI agent"
-
 #: crates/glint-ui/src/components/settings/backend.rs
 #: crates/glint-ui/src/components/status_bar/index.rs
 msgid "Instant search isn't available here"
@@ -6897,10 +6788,6 @@ msgid "Search"
 msgstr "搜索"
 
 #: crates/glint-ui/src/components/settings/pages.rs
-msgid "Connect"
-msgstr "连接"
-
-#: crates/glint-ui/src/components/settings/pages.rs
 msgid "Find files"
 msgstr "查找文件"
 
@@ -6935,10 +6822,6 @@ msgstr "来自任意位置的搜索框，用你的快捷键"
 #: crates/glint-ui/src/components/settings/pages.rs
 msgid "Searching what files say, and what to leave out"
 msgstr "搜索文件内容，以及排除什么"
-
-#: crates/glint-ui/src/components/settings/pages.rs
-msgid "What AI agents may do through Glint's MCP server"
-msgstr "AI agent 可通过 Glint 的 MCP 服务器做什么"
 
 #: crates/glint-ui/src/components/settings/pages.rs
 msgid "The programs Glint drives, installed and kept up to date here"
@@ -7002,10 +6885,6 @@ msgid ""
 "Downloads {name} {version} from its own release and checks it before "
 "anything runs"
 msgstr "从自己的发布下载 {name} {version}，并在任何内容运行前校验"
-
-#: crates/glint-ui/src/components/settings/tools.rs
-msgid "Archives and data"
-msgstr "压缩包和数据"
 
 #: crates/glint-ui/src/components/settings/tools.rs
 msgid "For developers"
@@ -10303,6 +10182,10 @@ msgid "Cut {what}"
 msgstr "已剪切 {what}"
 
 #: crates/glint-ui/src/notices.rs
+msgid "Copied {what}"
+msgstr "已复制 {what}"
+
+#: crates/glint-ui/src/notices.rs
 msgid "Emptied the Recycle Bin"
 msgstr "已清空回收站"
 
@@ -10978,6 +10861,97 @@ msgstr "对于压缩包内的内容，预览窗格（Alt+P）显示其详情。"
 #: crates/glint-ui/src/workspace.rs
 msgid "Properties are for files on disk"
 msgstr "属性适用于磁盘上的文件"
+
+#~ msgid "Claude Code"
+#~ msgstr "Claude Code"
+
+#~ msgid "VS Code"
+#~ msgstr "VS Code"
+
+#~ msgid "Claude Desktop, Cursor and others"
+#~ msgstr "Claude Desktop、Cursor 等"
+
+#~ msgid "Run this in a terminal"
+#~ msgstr "在终端中运行"
+
+#~ msgid "Run this in PowerShell: Copilot's agent mode can then use Glint"
+#~ msgstr "在 PowerShell 中运行：Copilot 的 agent 模式随后可使用 Glint"
+
+#~ msgid "Add this to the mcpServers in their settings"
+#~ msgstr "将此项添加到其设置中的 mcpServers"
+
+#~ msgid "Glint is in Windows' agent registry"
+#~ msgstr "Glint 已在 Windows 的 agent 注册表中"
+
+#~ msgid "Couldn't add Glint to Windows' agent registry"
+#~ msgstr "无法将 Glint 添加到 Windows 的 agent 注册表"
+
+#~ msgid "Undone"
+#~ msgstr "已撤销"
+
+#~ msgid "Couldn't undo it"
+#~ msgstr "无法撤销"
+
+#~ msgid ""
+#~ "AI agents that speak the Model Context Protocol can ask Glint to find "
+#~ "files by name on every drive in milliseconds (with instant search on), "
+#~ "measure folders (as a map, in agents that show apps), list the biggest "
+#~ "files, say what was moved or deleted lately, search text inside files and "
+#~ "read the labels, tags and comments you gave files."
+#~ msgstr ""
+#~ "支持 Model Context Protocol 的 AI agent 可以要求 Glint "
+#~ "在毫秒级按名称查找每个驱动器上的文件（开启即时搜索）、测量文件夹（在可显示应用的地图中显示为地图）、列出最大的文件、说明最近移动或删除了什么、搜索文件内文本，并读取你给文件的颜色标签、标签和注释。"
+
+#~ msgid ""
+#~ "They can also ask to move, rename, make folders, recycle and label, tag "
+#~ "or comment files: Glint asks you first each time, in a Windows dialog "
+#~ "naming exactly what will happen, and lists what was done below, with "
+#~ "Undo. Once told how, the agent starts Glint for itself, and sees the "
+#~ "names and text it asks for."
+#~ msgstr ""
+#~ "它们还可以要求移动、重命名、新建文件夹、回收以及给文件加颜色标签、标签或注释：每次 Glint 都会先在 Windows "
+#~ "对话框中确切说明将要发生的事情，并在下方列出已完成的操作，可撤销。一旦被告知如何操作，agent 会自行启动 Glint，并查看它请求的名称和文本。"
+
+#~ msgid "Windows' agent registry"
+#~ msgstr "Windows 的 agent 注册表"
+
+#~ msgid ""
+#~ "Adds Glint to the agents Windows itself knows (odr.exe), so its agents "
+#~ "and the apps using them find Glint without setup."
+#~ msgstr ""
+#~ "将 Glint 添加到 Windows 自身所知的 agent（odr.exe），这样其 agent 和使用它们的应用无需设置即可找到 Glint。"
+
+#~ msgid ""
+#~ "Newer Windows builds have one (odr.exe): then Glint can be added to it "
+#~ "here."
+#~ msgstr "较新的 Windows 构建有（odr.exe）：然后可在此将 Glint 添加进去。"
+
+#~ msgid "Add Glint"
+#~ msgstr "添加 Glint"
+
+#~ msgid "{name}'s setup"
+#~ msgstr "{name} 的设置"
+
+#~ msgid "Copy {what}"
+#~ msgstr "复制 {what}"
+
+#~ msgid "What agents did"
+#~ msgstr "agent 做了什么"
+
+#~ msgid "Undo {what}"
+#~ msgstr "撤销 {what}"
+
+#~ msgid "AI agents"
+#~ msgstr "AI agent"
+
+#~ msgid "Connect"
+#~ msgstr "连接"
+
+#~ msgid "What AI agents may do through Glint's MCP server"
+#~ msgstr "AI agent 可通过 Glint 的 MCP 服务器做什么"
+
+#~ msgid "Archives and data"
+#~ msgstr "压缩包和数据"
 
 #~ msgid "Photos, videos and music"
 #~ msgstr "照片、视频和音乐"

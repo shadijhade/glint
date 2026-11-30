@@ -204,22 +204,6 @@ fn pdu_sizes(path: &str) -> Result<Command, String> {
     worker_command(2, 0.0, &[path])
 }
 
-/// A folder's total, each folder in it with its own, and which engine measured them.
-pub(crate) type Measured = (u64, Vec<(String, u64)>, &'static str);
-
-/// The total of `path` and of each folder in it, for a caller that can wait (an agent asking, mcp.rs):
-/// the index's answer, or pdu's.
-pub(crate) fn measure(path: &str) -> Result<Measured, String> {
-    if let Some((total, sizes)) = index_sizes(path) {
-        return Ok((total, sizes, "index"));
-    }
-    let output = pdu_sizes(path)?
-        .output()
-        .map_err(|e| format!("Couldn't start measuring: {e}"))?;
-    let (total, sizes) = parse(&String::from_utf8_lossy(&output.stdout))?;
-    Ok((total, sizes, "pdu"))
-}
-
 /// Sizes of every subfolder of `path`. With `index_only`, fails instead of running pdu when the
 /// index can't answer (for sizing every folder as it opens, which only makes sense when it's instant).
 /// Each tab asks in its own `lane`, so sizing a folder in one pane doesn't stop the other's.

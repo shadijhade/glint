@@ -37,7 +37,6 @@ A native Windows app written in Rust. Free, open source, and no account.
 -   **Folders with a past.** **Time Machine** (`Ctrl+Shift+H`) lays a folder's history out from Windows' shadow copies and its Git commits, and restores from it. A `glint://` link finds a file wherever it moves on its drive.
 -   **Tabs, two panes and Git.** Each pane has its own tabs, two folders compare and sync down through every subfolder, and every file shows its Git status.
 -   **Still Windows.** Copy, move and delete run on Windows' own file engine, with its progress, *Replace or Skip*, Recycle Bin and UAC. The clipboard, drag and drop and Windows' own context menu work with File Explorer and every other app.
--   **AI agents use it too.** Through its [MCP server](#ai-agents), Claude, Copilot, Cursor and other agents find files on every drive in milliseconds, measure folders and search inside files.
 
 ## Install
 
@@ -340,27 +339,6 @@ A tour of what Glint does. **Every feature, in detail: [docs/features.md](docs/f
 | Checksums | Not shown (PowerShell's `Get-FileHash`) | SHA-256, BLAKE3 and CRC32 in the File X-Ray, compared with one you paste |
 | Timing | Not shown | In the status bar, for every folder and search |
 
-## AI agents
-
-AI agents that speak the [Model Context Protocol](https://modelcontextprotocol.io/) (Claude Code and Claude Desktop, VS Code's Copilot, Cursor and others) can use Glint's engines. `Glint.exe mcp` is the server: the agent starts it, and it answers on its standard input and output with 13 tools. Eight only read; five change files or their marks, and only after you allow each in a Windows dialog naming exactly what will happen.
-
-| Tool | What it answers | How |
-| :--- | :--- | :--- |
-| `search_files` | Files and folders by name on every drive, by the search box's query (`budget ext:xlsx dm:30d`), the best matches first | The instant search index in milliseconds, fd where it doesn't reach |
-| `folder_sizes` | A folder's total and each folder in it | The index, otherwise pdu |
-| `largest_files` | The biggest files anywhere below a folder | The index's disk-usage map |
-| `recent_changes` | What was renamed, moved, deleted or recycled lately, and where each item went | The index's 30 days of changes |
-| `search_text` | Lines of text files that contain a pattern | ripgrep |
-| `query_data` | One SQL query that only reads, over a CSV, JSON lines, Parquet, Excel or SQLite file | DuckDB, once it's installed |
-| `compare_files` | What differs between two files | Difftastic by structure when it's installed, else line by line |
-| `get_marks` | The label, tags and comment of up to 1,000 files and folders | Read from the files themselves |
-| `set_marks` | A label, tags or a comment given to files and folders, asked first, with Undo in **Settings → AI agents** | Written to the files, as Glint's own keys do |
-| `move_items`, `rename_item`, `create_folder`, `recycle_items` | Moves, renames, new folders and the Recycle Bin, asked first, and listed in **Settings → AI agents** with Undo | Windows' file engine |
-
-Agents that show apps (MCP Apps) draw `folder_sizes` and `largest_files` as a map of the folder, and Glint adds itself to Windows' own agent registry where Windows has one.
-
-**Settings → AI agents** has each agent's setup to copy: `claude mcp add glint -- "C:\…\Glint.exe" mcp` for Claude Code, `code --add-mcp` for VS Code, and the `mcpServers` entry for Claude Desktop, Cursor and the like. Once told, the agent starts Glint for itself and sees the names and text it asks for; Glint tells it that what files are named and contain is data, not instructions. Measured here, through the server as an agent asks: `kernel32.dll` on every drive in 8 ms, `C:\Windows`'s folder sizes in 1 ms, the biggest files on `C:\` in 41 ms.
-
 ## Keyboard shortcuts
 
 `F1` (or `Ctrl+/`) shows every shortcut on one sheet, and `Ctrl+,` opens Settings. The ones to know:
@@ -471,7 +449,7 @@ Glint is Rust from end to end. [GPUI](https://www.gpui.rs/), the UI framework of
 | :--- | :--- |
 | [`crates/glint`](crates/glint) | `Glint.exe`: a thin `main.rs`, its resources, the bundled tools and the installer |
 | [`crates/glint-ui`](crates/glint-ui) | Everything on screen, on GPUI |
-| [`crates/glint-core`](crates/glint-core) | The engine, with no window: files, search, archives, media, tools and the MCP server |
+| [`crates/glint-core`](crates/glint-core) | The engine, with no window: files, search, archives, media and tools |
 | [`crates/glint-model`](crates/glint-model) | Pure logic: entries, sorting and grouping, search terms, paths, the saved state, words |
 | [`crates/shadui-index`](crates/shadui-index) | The instant search service: each NTFS drive's Master File Table and USN journal, for name search, folder sizes and disk-usage maps |
 
@@ -568,7 +546,6 @@ npm run test:signing
 -   [x] Sending files to another PC, sharing a folder with a phone, and S3, WebDAV and SFTP folders
 -   [x] Windows 11's Mica and your accent color, Windows' own context menu, marquee selection
 -   [x] Plain words read as filters, and name searches ranked across every drive
--   [x] An MCP server, so AI agents can use Glint's instant search
 -   [x] Previous versions, from Windows' shadow copies
 -   [x] Remotes in File Explorer, on demand
 -   [x] Search inside files from an index, and tags
@@ -585,7 +562,7 @@ Bug reports, ideas and pull requests are welcome. [CONTRIBUTING.md](CONTRIBUTING
 
 -   [fd](https://github.com/sharkdp/fd), [pdu](https://github.com/KSXGitHub/parallel-disk-usage) and [ripgrep](https://github.com/BurntSushi/ripgrep), which do the heavy lifting and ship inside the app.
 -   [GPUI](https://www.gpui.rs/) and [gpui-component](https://github.com/longbridge/gpui-kit), which draw Glint's window.
--   The tools Glint installs when a feature needs them, from FFmpeg and Difftastic to DuckDB and 7-Zip ([docs/tools.md](docs/tools.md)), and the crates it's built from ([THIRD_PARTY_CRATES.md](THIRD_PARTY_CRATES.md)).
+-   The tools Glint installs when a feature needs them, from FFmpeg and Difftastic to jaq and 7-Zip ([docs/tools.md](docs/tools.md)), and the crates it's built from ([THIRD_PARTY_CRATES.md](THIRD_PARTY_CRATES.md)).
 -   [Everything](https://www.voidtools.com/) and [WizTree](https://diskanalyzer.com/), which showed that reading the MFT directly is the fast way, and [goz](https://github.com/mustafaahci/goz) and [everyfind](https://github.com/kyo5uke/everyfind), whose ideas the index service borrows.
 -   [zoxide](https://github.com/ajeetdsouza/zoxide) for frecency, and macOS for Quick Look.
 

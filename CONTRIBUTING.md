@@ -64,7 +64,6 @@ Five crates make a workspace (`Cargo.toml`): `crates/glint` is `Glint.exe` (a th
 | `crates/glint-core/src/thumbs.rs` | Thumbnails from Windows' thumbnail cache (`IShellItemImageFactory`, `IThumbnailCache`) on worker threads, in a queue per tab |
 | `crates/glint-core/src/watch.rs` | Live folders: notify watches the folders on screen |
 | `crates/glint-core/src/verbs.rs`, `crates/glint-core/src/access.rs`, `crates/glint-ui/src/platform/launch.rs` | Folders from the command line and later launches (one copy runs at a time), File Explorer's *Open in Glint* entries and Win+E ([docs/explorer-integration.md](docs/explorer-integration.md)), and Get access for folders Windows keeps you out of |
-| `crates/glint-core/src/mcp.rs`, `crates/glint-core/src/agents.rs`, `crates/glint-core/src/sql.rs`, `crates/glint-core/src/duck.rs` | The Model Context Protocol server AI agents start (`Glint.exe mcp`): its tools over the index, fd, pdu, ripgrep and DuckDB, and Settings → AI agents' setups |
 | `crates/glint-core/src/shellmenu.rs` | Windows' own context menu (Show more options): the shell's `IContextMenu`, with the messages its submenus need while it's open |
 | `crates/glint-ui/src/theme.rs`, `crates/glint-model/src/color.rs` | Windows 11's Mica and the accent color; colors as the theme's tokens |
 | `crates/glint-core/src/openers.rs`, `crates/glint-core/src/calc.rs`, `crates/glint-core/src/zoxide.rs` | Open in… (the editors and terminals found), the calculator in `Ctrl+K` (fend), and folder history shared with zoxide |
