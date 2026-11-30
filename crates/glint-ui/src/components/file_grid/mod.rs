@@ -80,7 +80,7 @@ use glint_model::grid::{
     GridLayout, Point as ContentPoint, grid_columns, grid_move, keep_place, marquee_hits, place_of, tile_layout,
     top_of, zoom_tiles,
 };
-use glint_model::paths::{droppable, is_gallery, is_recent, is_recycle_bin, is_remote_path};
+use glint_model::paths::{droppable, is_gallery, is_recent, is_recycle_bin};
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
@@ -1157,10 +1157,6 @@ impl FileGrid {
             }
             None => return None,
         };
-        // A remote place takes no drop here (its transfers have their own way in).
-        if is_remote_path(&dest) {
-            return None;
-        }
         // Where they all are already, or into one of them: nothing to do there.
         let nothing = !dragged.is_empty() && !is_recycle_bin(&dest) && droppable(dragged, &dest).is_empty();
         (!nothing).then_some((dest, over))
@@ -1517,8 +1513,8 @@ impl Render for FileGrid {
         let cut = explorer.cut_paths().clone();
         let saved = explorer.saved_scroll(tab_id, &format!("{view_key}:grid"));
         let located = search || recycled;
-        // Rows read marks in a folder, a search or Recent; not in the Recycle Bin, the Gallery, an archive or a remote.
-        let marked = !(recycled || gallery || archive || is_remote_path(&tab.path));
+        // Rows read marks in a folder, a search or Recent; not in the Recycle Bin, the Gallery or an archive.
+        let marked = !(recycled || gallery || archive);
         // The sizes "Folder sizes" measured for this folder (a search's results come from many folders).
         let run = explorer.size_run(&tab.path).filter(|_| !search);
         let (sizes, measuring) = (run.map(|run| run.sizes.clone()), run.is_some_and(|run| run.running));

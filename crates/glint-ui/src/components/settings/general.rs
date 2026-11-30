@@ -229,7 +229,6 @@ impl SettingsView {
             "ai-agents" => self.agents.clone().into_any_element(),
             "search-text-ripgrep" => self.search_text(&s, t, cx),
             "text-search-skips" => self.text_skips(&s, t, cx),
-            "clouds" => self.clouds.clone().into_any_element(),
             "tools" => self.tools.clone().into_any_element(),
             "history" => self.history(&s, t, cx),
             "about" => self.about.clone().into_any_element(),

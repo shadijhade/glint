@@ -332,7 +332,7 @@ msgstr "巨大"
 msgid "Nothing"
 msgstr "无"
 
-#: crates/glint-model/src/groups.rs crates/glint-ui/src/dialogs/remote.rs
+#: crates/glint-model/src/groups.rs
 msgid "Kind"
 msgstr "类型"
 
@@ -1026,10 +1026,6 @@ msgstr "压缩包，以文件夹方式打开（只读）"
 #: crates/glint-ui/src/components/address_bar/mod.rs
 msgid "What you deleted, to restore or delete for good"
 msgstr "你删除的内容，可恢复或彻底删除"
-
-#: crates/glint-ui/src/components/address_bar/mod.rs
-msgid "A remote connection, opened read-only"
-msgstr "远程连接，以只读方式打开"
 
 #: crates/glint-ui/src/components/address_bar/search.rs
 msgid "of a type (ext:jpg,png for more)"
@@ -2067,7 +2063,6 @@ msgstr "暂停：复制到一半的文件在原处等待"
 #: crates/glint-ui/src/components/sidebar/pins.rs
 #: crates/glint-ui/src/components/sidebar/workspaces.rs
 #: crates/glint-ui/src/dialogs/batch_rename.rs
-#: crates/glint-ui/src/dialogs/cloud_setup.rs
 #: crates/glint-ui/src/dialogs/comment.rs
 #: crates/glint-ui/src/dialogs/compare_files.rs
 #: crates/glint-ui/src/dialogs/compress_in_place.rs
@@ -2942,10 +2937,6 @@ msgid "Get access"
 msgstr "获取访问权限"
 
 #: crates/glint-ui/src/components/file_list/states.rs
-msgid "Open read-only"
-msgstr "以只读方式打开"
-
-#: crates/glint-ui/src/components/file_list/states.rs
 #: crates/glint-ui/src/dialogs/remote.rs
 msgid "Sign in to {server}"
 msgstr "登录到 {server}"
@@ -3019,11 +3010,8 @@ msgstr "Windows 已用其他账户登录到 {server}"
 #: crates/glint-ui/src/components/file_list/states.rs
 msgid ""
 "Windows lets this PC use one account per server, and File Explorer or a "
-"mapped drive already uses another one there. Glint can open “{share}” "
-"read-only on its own, or sign out there and try again."
-msgstr ""
-"Windows 让这台电脑对每台服务器只使用一个账户，而文件资源管理器或某个映射的驱动器已经在那里使用了另一个账户。Glint "
-"可以自行以只读方式打开“{share}”，你也可以在那里注销后重试。"
+"mapped drive already uses another one there. Sign out there and try again."
+msgstr "Windows 让这台电脑对每台服务器只使用一个账户，而文件资源管理器或某个映射的驱动器已经在那里使用了另一个账户。请在那里注销后重试。"
 
 #: crates/glint-ui/src/components/file_list/states.rs
 msgid "Windows won't sign in to {server} as a guest"
@@ -3032,20 +3020,17 @@ msgstr "Windows 不会以来宾身份登录到 {server}"
 #: crates/glint-ui/src/components/file_list/states.rs
 msgid ""
 "{server} lets in guests only, which Windows 11 24H2 and later refuse to keep "
-"this PC safe. Glint can open “{share}” read-only on its own, without "
-"changing Windows, or you can give {server} an account and sign in with it."
+"this PC safe. Give {server} an account and sign in with it."
 msgstr ""
-"{server} 只允许来宾访问，而 Windows 11 24H2 及更高版本为了保护这台电脑会拒绝这种访问。Glint "
-"可以自行以只读方式打开“{share}”，无需更改 Windows；你也可以在 {server} 上创建一个账户并用它登录。"
+"{server} 只允许来宾访问，而 Windows 11 24H2 及更高版本为了保护这台电脑会拒绝这种访问。请在 {server} "
+"上创建一个账户并用它登录。"
 
 #: crates/glint-ui/src/components/file_list/states.rs
 msgid ""
 "{server} lets in guests only, which this edition of Windows refuses to keep "
-"this PC safe. Glint can open “{share}” read-only on its own, without "
-"changing Windows, or you can give {server} an account and sign in with it."
+"this PC safe. Give {server} an account and sign in with it."
 msgstr ""
-"{server} 只允许来宾访问，而此版本的 Windows 为了保护这台电脑会拒绝这种访问。Glint "
-"可以自行以只读方式打开“{share}”，无需更改 Windows；你也可以在 {server} 上创建一个账户并用它登录。"
+"{server} 只允许来宾访问，而此版本的 Windows 为了保护这台电脑会拒绝这种访问。请在 {server} 上创建一个账户并用它登录。"
 
 #: crates/glint-ui/src/components/file_list/states.rs
 msgid "Sign in with an account…"
@@ -3058,11 +3043,9 @@ msgstr "Windows 不会登录到 {server}"
 #: crates/glint-ui/src/components/file_list/states.rs
 msgid ""
 "{server} doesn't sign what it sends, which Windows 11 24H2 and later "
-"require. Turn on SMB signing in {server}'s settings, or Glint can open "
-"“{share}” read-only on its own, without changing Windows."
+"require. Turn on SMB signing in {server}'s settings."
 msgstr ""
-"{server} 不对其发送的内容签名，而 Windows 11 24H2 及更高版本要求签名。请在 {server} 的设置中打开 SMB "
-"签名，或者让 Glint 自行以只读方式打开“{share}”，无需更改 Windows。"
+"{server} 不对其发送的内容签名，而 Windows 11 24H2 及更高版本要求签名。请在 {server} 的设置中打开 SMB 签名。"
 
 #: crates/glint-ui/src/components/file_list/states.rs
 msgid "Waking {server}…"
@@ -3594,12 +3577,9 @@ msgid "Nothing to undo"
 msgstr "没有可撤销的"
 
 #: crates/glint-ui/src/components/menus/folder.rs
-msgid "Stop showing in File Explorer"
-msgstr "停止在文件资源管理器中显示"
-
-#: crates/glint-ui/src/components/menus/folder.rs
-msgid "Show in File Explorer, on demand"
-msgstr "按需在文件资源管理器中显示"
+#: crates/glint-ui/src/components/menus/item.rs
+msgid "Paste into folder"
+msgstr "粘贴到文件夹"
 
 #: crates/glint-ui/src/components/menus/folder.rs
 msgid "Edit the connection…"
@@ -3608,11 +3588,6 @@ msgstr "编辑连接…"
 #: crates/glint-ui/src/components/menus/folder.rs
 msgid "Remove the connection…"
 msgstr "移除连接…"
-
-#: crates/glint-ui/src/components/menus/folder.rs
-#: crates/glint-ui/src/components/menus/item.rs
-msgid "Paste into folder"
-msgstr "粘贴到文件夹"
 
 #: crates/glint-ui/src/components/menus/folder.rs
 #: crates/glint-ui/src/components/menus/item.rs
@@ -3824,10 +3799,6 @@ msgstr "隐藏"
 #: crates/glint-ui/src/components/menus/head.rs
 msgid "Points to {name}"
 msgstr "指向 {name}"
-
-#: crates/glint-ui/src/components/menus/item.rs
-msgid "Read-only: on a remote connection"
-msgstr "只读：在远程连接上"
 
 #: crates/glint-ui/src/components/menus/item.rs
 msgid "The other pane shows nothing that can take items"
@@ -4513,11 +4484,10 @@ msgid "Keyboard shortcuts"
 msgstr "键盘快捷键"
 
 #: crates/glint-ui/src/components/palette/commands.rs
-msgid ""
-"Add a remote connection: a cloud (Google Drive, OneDrive, Dropbox and 60 "
-"more), an S3 bucket, a WebDAV or an SFTP server"
-msgstr ""
-"添加远程连接：云（Google Drive、OneDrive、Dropbox 等 60 余种）、S3 存储桶、WebDAV 或 SFTP 服务器"
+#: crates/glint-ui/src/components/sidebar/mod.rs
+#: crates/glint-ui/src/dialogs/remote.rs
+msgid "Add a remote connection"
+msgstr "添加远程连接"
 
 #: crates/glint-ui/src/components/palette/commands.rs
 #: crates/glint-ui/src/components/sidebar/workspaces.rs
@@ -5479,12 +5449,6 @@ msgid "Light"
 msgstr "浅色"
 
 #: crates/glint-ui/src/components/preview/picture.rs
-#: crates/glint-ui/src/components/preview/player/mod.rs
-#: crates/glint-ui/src/components/settings/about.rs
-msgid "Downloading…"
-msgstr "正在下载…"
-
-#: crates/glint-ui/src/components/preview/picture.rs
 #: crates/glint-ui/src/dialogs/compare_files.rs
 msgid "This image can't be shown here"
 msgstr "此图片无法在此显示"
@@ -5843,6 +5807,10 @@ msgid "Downloading {percent}%"
 msgstr "正在下载 {percent}%"
 
 #: crates/glint-ui/src/components/settings/about.rs
+msgid "Downloading…"
+msgstr "正在下载…"
+
+#: crates/glint-ui/src/components/settings/about.rs
 msgid "Glint updates through Scoop, then starts again"
 msgstr "Glint 通过 Scoop 更新，然后重新启动"
 
@@ -6138,7 +6106,6 @@ msgstr "此处即时搜索不可用"
 #: crates/glint-ui/src/components/settings/backend.rs
 #: crates/glint-ui/src/components/status_bar/index.rs
 #: crates/glint-ui/src/dialogs/action_run.rs
-#: crates/glint-ui/src/dialogs/cloud_setup.rs
 #: crates/glint-ui/src/explorer/source.rs
 msgid "Glint's window isn't open"
 msgstr "Glint 窗口未打开"
@@ -6150,200 +6117,6 @@ msgstr "导入设置"
 #: crates/glint-ui/src/components/settings/backend.rs
 msgid "Export settings"
 msgstr "导出设置"
-
-#: crates/glint-ui/src/components/settings/clouds.rs
-msgid "Google Drive"
-msgstr "Google Drive"
-
-#: crates/glint-ui/src/components/settings/clouds.rs
-msgid "OneDrive"
-msgstr "OneDrive"
-
-#: crates/glint-ui/src/components/settings/clouds.rs
-msgid "Dropbox"
-msgstr "Dropbox"
-
-#: crates/glint-ui/src/components/settings/clouds.rs
-msgid "Box"
-msgstr "Box"
-
-#: crates/glint-ui/src/components/settings/clouds.rs
-msgid "pCloud"
-msgstr "pCloud"
-
-#: crates/glint-ui/src/components/settings/clouds.rs
-msgid "MEGA"
-msgstr "MEGA"
-
-#: crates/glint-ui/src/components/settings/clouds.rs
-msgid "Proton Drive"
-msgstr "Proton Drive"
-
-#: crates/glint-ui/src/components/settings/clouds.rs
-msgid "iCloud Drive"
-msgstr "iCloud Drive"
-
-#: crates/glint-ui/src/components/settings/clouds.rs
-msgid "Amazon S3 and compatible"
-msgstr "Amazon S3 及兼容"
-
-#: crates/glint-ui/src/components/settings/clouds.rs
-msgid "Backblaze B2"
-msgstr "Backblaze B2"
-
-#: crates/glint-ui/src/components/settings/clouds.rs
-msgid "Azure Blob Storage"
-msgstr "Azure Blob Storage"
-
-#: crates/glint-ui/src/components/settings/clouds.rs
-msgid "Azure Files"
-msgstr "Azure Files"
-
-#: crates/glint-ui/src/components/settings/clouds.rs
-msgid "Google Cloud Storage"
-msgstr "Google Cloud Storage"
-
-#: crates/glint-ui/src/components/settings/clouds.rs
-msgid "Google Photos"
-msgstr "Google Photos"
-
-#: crates/glint-ui/src/components/settings/clouds.rs
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid "SFTP"
-msgstr "SFTP"
-
-#: crates/glint-ui/src/components/settings/clouds.rs
-msgid "FTP"
-msgstr "FTP"
-
-#: crates/glint-ui/src/components/settings/clouds.rs
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid "Windows share (SMB)"
-msgstr "Windows 共享（SMB）"
-
-#: crates/glint-ui/src/components/settings/clouds.rs
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid "WebDAV"
-msgstr "WebDAV"
-
-#: crates/glint-ui/src/components/settings/clouds.rs
-msgid "A website's files (HTTP)"
-msgstr "网站文件（HTTP）"
-
-#: crates/glint-ui/src/components/settings/clouds.rs
-msgid "A folder on this PC"
-msgstr "此电脑上的文件夹"
-
-#: crates/glint-ui/src/components/settings/clouds.rs
-msgid "Yandex Disk"
-msgstr "Yandex Disk"
-
-#: crates/glint-ui/src/components/settings/clouds.rs
-msgid "Encrypted folder (rclone crypt)"
-msgstr "加密文件夹（rclone crypt）"
-
-#: crates/glint-ui/src/components/settings/clouds.rs
-msgid ""
-"Sign out of “{name}”? It goes from rclone's configuration with its sign-in, "
-"so rclone in a terminal loses it too. Nothing on {service} changes."
-msgstr ""
-"退出“{name}”的登录？它会连同登录信息一起从 rclone 的配置中移除，因此终端里的 rclone 也会丢失它。{service} "
-"上的任何内容都不会改变。"
-
-#: crates/glint-ui/src/components/settings/clouds.rs
-msgid ""
-"Sign out of “{name}”? It goes from rclone's configuration with its sign-in, "
-"so rclone in a terminal loses it too, and its place in the sidebar goes. "
-"Nothing on {service} changes."
-msgstr ""
-"退出“{name}”的登录？它会连同登录信息一起从 rclone 的配置中移除，因此终端里的 rclone "
-"也会丢失它，其在侧边栏中的位置也会消失。{service} 上的任何内容都不会改变。"
-
-#: crates/glint-ui/src/components/settings/clouds.rs
-msgid ""
-"Sign out of “{name}”? It goes from rclone's configuration with its sign-in, "
-"so rclone in a terminal loses it too, and its places in the sidebar go. "
-"Nothing on {service} changes."
-msgstr ""
-"退出“{name}”的登录？它会连同登录信息一起从 rclone 的配置中移除，因此终端里的 rclone "
-"也会丢失它，其在侧边栏中的位置也会消失。{service} 上的任何内容都不会改变。"
-
-#: crates/glint-ui/src/components/settings/clouds.rs
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid "Sign out"
-msgstr "退出登录"
-
-#: crates/glint-ui/src/components/settings/clouds.rs
-msgid "Couldn't sign out of “{name}”"
-msgstr "无法退出“{name}”的登录"
-
-#: crates/glint-ui/src/components/settings/clouds.rs
-msgid ""
-"Google Drive, OneDrive, Dropbox and 60 more clouds open like folders with "
-"rclone, and Folder rules can keep folders in sync with them."
-msgstr ""
-"Google Drive、OneDrive、Dropbox 等 60 余种云盘可通过 rclone 像文件夹一样打开，文件夹规则可让文件夹与它们保持同步。"
-
-#: crates/glint-ui/src/components/settings/clouds.rs
-#: crates/glint-ui/src/components/settings/pages.rs
-#: crates/glint-ui/src/components/settings/tools.rs
-msgid "Clouds"
-msgstr "云盘"
-
-#: crates/glint-ui/src/components/settings/clouds.rs
-msgid "Its configuration, shared with rclone in your terminals: {config}"
-msgstr "其配置，与终端中的 rclone 共享：{config}"
-
-#: crates/glint-ui/src/components/settings/clouds.rs
-msgid "Reading rclone…"
-msgstr "正在读取 rclone…"
-
-#: crates/glint-ui/src/components/settings/clouds.rs
-#: crates/glint-ui/src/dialogs/cloud_setup.rs
-msgid "Connect a cloud"
-msgstr "连接云盘"
-
-#: crates/glint-ui/src/components/settings/clouds.rs
-msgid "Its configuration is encrypted"
-msgstr "其配置已加密"
-
-#: crates/glint-ui/src/components/settings/clouds.rs
-msgid "Its password unlocks it until Glint closes"
-msgstr "其密码在 Glint 关闭前可解锁"
-
-#: crates/glint-ui/src/components/settings/clouds.rs
-#: crates/glint-ui/src/dialogs/cloud_setup.rs
-msgid "rclone's configuration password"
-msgstr "rclone 的配置密码"
-
-#: crates/glint-ui/src/components/settings/clouds.rs
-#: crates/glint-ui/src/dialogs/cloud_setup.rs
-msgid "Unlock"
-msgstr "解锁"
-
-#: crates/glint-ui/src/components/settings/clouds.rs
-msgid "In the sidebar"
-msgstr "在侧边栏中"
-
-#: crates/glint-ui/src/components/settings/clouds.rs
-msgid "Show in the sidebar"
-msgstr "在侧边栏中显示"
-
-#: crates/glint-ui/src/components/settings/clouds.rs
-msgid "Show {name} in the sidebar"
-msgstr "在侧边栏中显示 {name}"
-
-#: crates/glint-ui/src/components/settings/clouds.rs
-msgid "Sign out of “{name}”"
-msgstr "退出“{name}”的登录"
-
-#: crates/glint-ui/src/components/settings/clouds.rs
-msgid "Take it out of rclone's configuration, with its sign-in"
-msgstr "连同其登录信息一起从 rclone 的配置中移除"
-
-#: crates/glint-ui/src/components/settings/clouds.rs
-msgid "No clouds yet: Connect a cloud signs in to one."
-msgstr "还没有云盘：连接云盘以登录一个。"
 
 #: crates/glint-ui/src/components/settings/general.rs
 msgid "Binaries"
@@ -7264,24 +7037,6 @@ msgid "Update all"
 msgstr "全部更新"
 
 #: crates/glint-ui/src/components/settings/overview.rs
-msgid "rclone isn't installed yet"
-msgstr "rclone 尚未安装"
-
-#: crates/glint-ui/src/components/settings/overview.rs
-msgid "None connected"
-msgstr "未连接"
-
-#: crates/glint-ui/src/components/settings/overview.rs
-msgid "{n} connected"
-msgstr "已连接 {n} 个"
-
-#: crates/glint-ui/src/components/settings/overview.rs
-#: crates/glint-ui/src/components/settings/pages.rs
-#: crates/glint-ui/src/dialogs/cloud_setup.rs
-msgid "Connect"
-msgstr "连接"
-
-#: crates/glint-ui/src/components/settings/overview.rs
 msgid "Follows Windows"
 msgstr "跟随 Windows"
 
@@ -7309,6 +7064,10 @@ msgstr "浏览"
 #: crates/glint-ui/src/dialogs/shortcuts.rs
 msgid "Search"
 msgstr "搜索"
+
+#: crates/glint-ui/src/components/settings/pages.rs
+msgid "Connect"
+msgstr "连接"
 
 #: crates/glint-ui/src/components/settings/pages.rs
 msgid "Find files"
@@ -7345,10 +7104,6 @@ msgstr "来自任意位置的搜索框，用你的快捷键"
 #: crates/glint-ui/src/components/settings/pages.rs
 msgid "Searching what files say, and what to leave out"
 msgstr "搜索文件内容，以及排除什么"
-
-#: crates/glint-ui/src/components/settings/pages.rs
-msgid "Google Drive, OneDrive, Dropbox and more, as folders"
-msgstr "Google Drive、OneDrive、Dropbox 等，作为文件夹"
 
 #: crates/glint-ui/src/components/settings/pages.rs
 msgid "What AI agents may do through Glint's MCP server"
@@ -7428,6 +7183,10 @@ msgstr "文档和 PDF"
 #: crates/glint-ui/src/components/settings/tools.rs
 msgid "Archives, backups and data"
 msgstr "压缩包、备份和数据"
+
+#: crates/glint-ui/src/components/settings/tools.rs
+msgid "Clouds"
+msgstr "云盘"
 
 #: crates/glint-ui/src/components/settings/tools.rs
 msgid "For developers"
@@ -7548,8 +7307,8 @@ msgid "every option here"
 msgstr "此处的每个选项"
 
 #: crates/glint-ui/src/components/settings/transfer.rs
-msgid "without their passwords and keys; a cloud only by its name in rclone"
-msgstr "不含其密码和密钥；云盘仅按 rclone 中的名称"
+msgid "without their passwords"
+msgstr "不含其密码"
 
 #: crates/glint-ui/src/components/settings/transfer.rs
 msgid "their columns, sort and list or grid"
@@ -7584,12 +7343,10 @@ msgid "Settings file"
 msgstr "设置文件"
 
 #: crates/glint-ui/src/components/settings/transfer.rs
-#, fuzzy
-#| msgid ""
 msgid ""
 "Settings, pinned folders, saved searches and connections, to bring to "
-"another PC. Never a password: those stay with Windows and rclone."
-msgstr "设置、固定文件夹、保存的搜索、连接和文件夹规则，用于带到另一台电脑。绝不含密码：密码保留在 Windows 和 rclone 中。"
+"another PC. Never a password: those stay with Windows."
+msgstr "设置、固定文件夹、保存的搜索和连接，用于带到另一台电脑。绝不含密码：密码保留在 Windows 中。"
 
 #: crates/glint-ui/src/components/settings/transfer.rs
 msgid "Export…"
@@ -7723,11 +7480,6 @@ msgid "What's tagged “{tag}”"
 msgstr "标记为“{tag}”的内容"
 
 #: crates/glint-ui/src/components/sidebar/mod.rs
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid "Add a remote connection"
-msgstr "添加远程连接"
-
-#: crates/glint-ui/src/components/sidebar/mod.rs
 msgid ""
 "Add a remote connection: a cloud (Google Drive, OneDrive, Dropbox and 60 "
 "more), an S3 bucket, a WebDAV server or an SFTP server"
@@ -7789,10 +7541,6 @@ msgstr "固定"
 #: crates/glint-ui/src/components/sidebar/rows.rs
 msgid "Searches"
 msgstr "搜索"
-
-#: crates/glint-ui/src/components/sidebar/rows.rs
-msgid "Remote"
-msgstr "远程"
 
 #: crates/glint-ui/src/components/sidebar/workspaces.rs
 msgid "Saved workspace {name}"
@@ -9141,197 +8889,6 @@ msgstr "清理 {folder}"
 msgid "Clean up “{folder}”"
 msgstr "清理“{folder}”"
 
-#: crates/glint-ui/src/dialogs/cloud_setup.rs
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid "Connected: there's nothing there yet"
-msgstr "已连接：那里还没有内容"
-
-#: crates/glint-ui/src/dialogs/cloud_setup.rs
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid "Connected: 1 item at its top"
-msgstr "已连接：其顶部有 1 个项目"
-
-#: crates/glint-ui/src/dialogs/cloud_setup.rs
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid "Connected: {n} items at its top"
-msgstr "已连接：其顶部有 {n} 个项目"
-
-#: crates/glint-ui/src/dialogs/cloud_setup.rs
-msgid "Unlocking rclone's configuration…"
-msgstr "正在解锁 rclone 的配置…"
-
-#: crates/glint-ui/src/dialogs/cloud_setup.rs
-msgid "Setting up {service}…"
-msgstr "正在设置 {service}…"
-
-#: crates/glint-ui/src/dialogs/cloud_setup.rs
-msgid "Asking rclone…"
-msgstr "正在询问 rclone…"
-
-#: crates/glint-ui/src/dialogs/cloud_setup.rs
-msgid "rclone stopped before it was set up"
-msgstr "rclone 在设置完成前停止"
-
-#: crates/glint-ui/src/dialogs/cloud_setup.rs
-msgid "Signed in. Finishing {service}…"
-msgstr "已登录。正在完成 {service}…"
-
-#: crates/glint-ui/src/dialogs/cloud_setup.rs
-msgid "Looking inside…"
-msgstr "正在查看内部…"
-
-#: crates/glint-ui/src/dialogs/cloud_setup.rs
-msgid "Yes"
-msgstr "是"
-
-#: crates/glint-ui/src/dialogs/cloud_setup.rs
-msgid "No"
-msgstr "否"
-
-#: crates/glint-ui/src/dialogs/cloud_setup.rs
-#: crates/glint-ui/src/dialogs/marks_export.rs
-msgid "Choose…"
-msgstr "选择…"
-
-#: crates/glint-ui/src/dialogs/cloud_setup.rs
-msgid "Needed"
-msgstr "必需"
-
-#: crates/glint-ui/src/dialogs/cloud_setup.rs
-msgid "Optional"
-msgstr "可选"
-
-#: crates/glint-ui/src/dialogs/cloud_setup.rs
-msgid "Looking for rclone…"
-msgstr "正在查找 rclone…"
-
-#: crates/glint-ui/src/dialogs/cloud_setup.rs
-msgid "rclone signs in to your clouds and reads them for Glint."
-msgstr "rclone 登录你的云盘并为 Glint 读取。"
-
-#: crates/glint-ui/src/dialogs/cloud_setup.rs
-msgid ""
-"Glint reaches Google Drive, OneDrive, Dropbox, Box, MEGA, S3 and 60 more "
-"clouds through rclone, a free program that's been doing it for years. It's "
-"not on this PC yet."
-msgstr ""
-"Glint 通过 rclone（一个免费程序，已运行多年）访问 Google Drive、OneDrive、Dropbox、Box、MEGA、S3 等 "
-"60 余种云盘。它尚未安装在此电脑上。"
-
-#: crates/glint-ui/src/dialogs/cloud_setup.rs
-msgid "I've installed it"
-msgstr "我已安装"
-
-#: crates/glint-ui/src/dialogs/cloud_setup.rs
-msgid ""
-"Your rclone configuration is encrypted. Its password unlocks it until Glint "
-"closes ({config})."
-msgstr "你的 rclone 配置已加密。其密码在 Glint 关闭前可解锁（{config}）。"
-
-#: crates/glint-ui/src/dialogs/cloud_setup.rs
-msgid ""
-"Your rclone configuration is encrypted. Its password unlocks it until Glint "
-"closes."
-msgstr "你的 rclone 配置已加密。其密码在 Glint 关闭前可解锁。"
-
-#: crates/glint-ui/src/dialogs/cloud_setup.rs
-msgid "rclone asks:"
-msgstr "rclone 询问："
-
-#: crates/glint-ui/src/dialogs/cloud_setup.rs
-msgid ""
-"Sign in to {service} in your browser, and allow rclone there. This carries "
-"on by itself once you have."
-msgstr "在浏览器中登录 {service}，并允许 rclone。完成后会自动继续。"
-
-#: crates/glint-ui/src/dialogs/cloud_setup.rs
-msgid "Open the sign-in page again"
-msgstr "再次打开登录页面"
-
-#: crates/glint-ui/src/dialogs/cloud_setup.rs
-msgid "Unlock it"
-msgstr "解锁它"
-
-#: crates/glint-ui/src/dialogs/cloud_setup.rs
-msgid "Its name in Glint"
-msgstr "它在 Glint 中的名称"
-
-#: crates/glint-ui/src/dialogs/cloud_setup.rs
-msgid ""
-"It opens read-only, like Glint's other remotes: what you open or copy out is "
-"downloaded. Folder rules can keep a folder of yours in sync with it."
-msgstr "它以只读方式打开，如同 Glint 的其他远程连接：你打开或复制出来的内容会被下载。文件夹规则可让你的文件夹与它保持同步。"
-
-#: crates/glint-ui/src/dialogs/cloud_setup.rs
-msgid "Signs in in your browser"
-msgstr "在浏览器中登录"
-
-#: crates/glint-ui/src/dialogs/cloud_setup.rs
-msgid "Search {n} services"
-msgstr "搜索 {n} 个服务"
-
-#: crates/glint-ui/src/dialogs/cloud_setup.rs
-msgid "Already in rclone {version}"
-msgstr "已在 rclone {version} 中"
-
-#: crates/glint-ui/src/dialogs/cloud_setup.rs
-msgid "Already in rclone"
-msgstr "已在 rclone 中"
-
-#: crates/glint-ui/src/dialogs/cloud_setup.rs
-msgid "Which cloud?"
-msgstr "哪个云盘？"
-
-#: crates/glint-ui/src/dialogs/cloud_setup.rs
-msgid "Or connect another"
-msgstr "或连接另一个"
-
-#: crates/glint-ui/src/dialogs/cloud_setup.rs
-msgid "Search services"
-msgstr "搜索服务"
-
-#: crates/glint-ui/src/dialogs/cloud_setup.rs
-msgid "Services"
-msgstr "服务"
-
-#: crates/glint-ui/src/dialogs/cloud_setup.rs
-msgid ""
-"Optional: rclone signs in as its own app otherwise. Google is retiring "
-"rclone's shared one for Drive, so yours keeps working."
-msgstr ""
-"可选：否则 rclone 会以自己的应用登录。Google 正在淘汰 rclone 用于 Drive 的共享应用，因此你自己的应用可继续工作。"
-
-#: crates/glint-ui/src/dialogs/cloud_setup.rs
-msgid "Optional: rclone signs in as its own app otherwise."
-msgstr "可选：否则 rclone 会以自己的应用登录。"
-
-#: crates/glint-ui/src/dialogs/cloud_setup.rs
-msgid "My own app (client ID)"
-msgstr "我自己的应用（客户端 ID）"
-
-#: crates/glint-ui/src/dialogs/cloud_setup.rs
-msgid ""
-"You sign in on {service}'s own page, in your browser: Glint never sees your "
-"password. rclone keeps the sign-in in its configuration."
-msgstr "你在浏览器中、在 {service} 自己的页面上登录：Glint 永远不会看到你的密码。rclone 将登录信息保留在其配置中。"
-
-#: crates/glint-ui/src/dialogs/cloud_setup.rs
-msgid "Other clouds"
-msgstr "其他云盘"
-
-#: crates/glint-ui/src/dialogs/cloud_setup.rs
-msgid "Sign in"
-msgstr "登录"
-
-#: crates/glint-ui/src/dialogs/cloud_setup.rs
-msgid "Continue"
-msgstr "继续"
-
-#: crates/glint-ui/src/dialogs/cloud_setup.rs
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid "Add and open"
-msgstr "添加并打开"
-
 #: crates/glint-ui/src/dialogs/comment.rs
 msgid "{used} of 64 KB"
 msgstr "64 KB 中的 {used}"
@@ -10090,6 +9647,10 @@ msgid "A file XYplorer's tagload brings in"
 msgstr "XYplorer 的 tagload 导入的文件"
 
 #: crates/glint-ui/src/dialogs/marks_export.rs
+msgid "Choose…"
+msgstr "选择…"
+
+#: crates/glint-ui/src/dialogs/marks_export.rs
 msgid ""
 "Keep the file in “{name}” or a folder above it: the paths in it are written "
 "from where it is"
@@ -10376,6 +9937,18 @@ msgid "Compress {what} with a password"
 msgstr "带密码压缩 {what}"
 
 #: crates/glint-ui/src/dialogs/remote.rs
+msgid "Connected: there's nothing there yet"
+msgstr "已连接：那里还没有内容"
+
+#: crates/glint-ui/src/dialogs/remote.rs
+msgid "Connected: 1 item at its top"
+msgstr "已连接：其顶部有 1 个项目"
+
+#: crates/glint-ui/src/dialogs/remote.rs
+msgid "Connected: {n} items at its top"
+msgstr "已连接：其顶部有 {n} 个项目"
+
+#: crates/glint-ui/src/dialogs/remote.rs
 msgid ""
 "Remove the connection “{name}”? Its secret goes from Credential Manager; "
 "nothing on it changes."
@@ -10386,54 +9959,8 @@ msgid "Remove the connection"
 msgstr "移除连接"
 
 #: crates/glint-ui/src/dialogs/remote.rs
-msgid ""
-"Sign out of it as well? “{name}” goes from rclone's configuration, with its "
-"sign-in, so rclone in a terminal loses it too."
-msgstr "也退出其登录？“{name}”会连同登录信息一起从 rclone 的配置中移除，因此终端里的 rclone 也会丢失它。"
-
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid "Keep it in rclone"
-msgstr "保留在 rclone 中"
-
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid "Couldn't take it out of rclone"
-msgstr "无法从 rclone 移除"
-
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid "A cloud"
-msgstr "云盘"
-
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid "Google Drive, OneDrive, Dropbox and 60 more"
-msgstr "Google Drive、OneDrive、Dropbox 等 60 余种"
-
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid "S3-compatible storage"
-msgstr "S3 兼容存储"
-
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid "Amazon S3, Cloudflare R2, Backblaze B2, MinIO…"
-msgstr "Amazon S3、Cloudflare R2、Backblaze B2、MinIO…"
-
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid "Nextcloud, a NAS, dufs…"
-msgstr "Nextcloud、NAS、dufs…"
-
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid "A server you reach with SSH"
-msgstr "通过 SSH 访问的服务器"
-
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid "A NAS or another PC: read and write, through Windows"
-msgstr "NAS 或另一台电脑：通过 Windows 读写"
-
-#: crates/glint-ui/src/dialogs/remote.rs
 msgid "Couldn't keep the secret in Credential Manager"
 msgstr "无法将密钥保留在凭据管理器"
-
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid "Photos backup"
-msgstr "照片备份"
 
 #: crates/glint-ui/src/dialogs/remote.rs
 msgid "My NAS"
@@ -10444,149 +9971,12 @@ msgid "Kept in Credential Manager: type to change it"
 msgstr "保留在凭据管理器中：输入以更改"
 
 #: crates/glint-ui/src/dialogs/remote.rs
-msgid "https://cloud.example.com/remote.php/dav/files/you/"
-msgstr "https://cloud.example.com/remote.php/dav/files/you/"
-
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid "us-east-1"
-msgstr "us-east-1"
-
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid "nas.local"
-msgstr "nas.local"
-
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid "22"
-msgstr "22"
-
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid "~/.ssh/id_ed25519"
-msgstr "~/.ssh/id_ed25519"
-
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid ""
-"For a server Windows won't sign in to: one that lets in guests only, doesn't "
-"sign what it sends, or already has another account signed in. Windows' "
-"settings stay as they are."
-msgstr "适用于 Windows 不会登录的服务器：只允许来宾访问、不对发送内容签名，或已有其他账户登录的服务器。Windows 的设置保持不变。"
-
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid ""
-"rclone opens the share on its own. Install it once, then add the connection."
-msgstr "rclone 会自行打开该共享。安装一次，然后添加连接。"
-
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid "Read-only, through rclone"
-msgstr "只读，通过 rclone"
-
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid "Edit “{name}”"
-msgstr "编辑“{name}”"
-
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid "Connecting a cloud isn't part of this build."
-msgstr "连接云盘不属于此构建。"
-
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid "Through rclone: sign in once, then open it like a folder"
-msgstr "通过 rclone：登录一次，然后像文件夹一样打开"
-
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid "In rclone"
-msgstr "在 rclone 中"
-
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid ""
-"The remote it opens, in rclone's configuration: rclone keeps its sign-in."
-msgstr "它打开的远程，在 rclone 的配置中：rclone 保留其登录信息。"
-
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid "Folder on it"
-msgstr "其上的文件夹"
-
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid "Where it opens; empty for its top."
-msgstr "打开位置；为空表示其顶部。"
-
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid ""
-"Empty for Amazon S3. R2: https://<account>.r2.cloudflarestorage.com · B2: "
-"https://s3.<region>.backblazeb2.com"
-msgstr ""
-"Amazon S3 为空。R2：https://<account>.r2.cloudflarestorage.com · "
-"B2：https://s3.<region>.backblazeb2.com"
-
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid "Region"
-msgstr "区域"
-
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid "R2 takes “auto”."
-msgstr "R2 使用“auto”。"
-
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid "Bucket"
-msgstr "存储桶"
-
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid "Access key ID"
-msgstr "访问密钥 ID"
-
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid "Empty for a public bucket."
-msgstr "公共存储桶为空。"
-
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid "Secret access key"
-msgstr "秘密访问密钥"
-
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid "Folder in it"
-msgstr "其中的文件夹"
-
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid "Where it opens; empty for the bucket's top."
-msgstr "打开位置；为空表示存储桶顶部。"
-
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid "Server"
-msgstr "服务器"
-
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid "Its name or address; a name ~/.ssh/config knows will do."
-msgstr "其名称或地址；~/.ssh/config 中已知的名称即可。"
-
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid "Port"
-msgstr "端口"
+msgid "The share, or a folder in it, as File Explorer's address bar takes it."
+msgstr "共享，或其中的文件夹，写法与文件资源管理器地址栏相同。"
 
 #: crates/glint-ui/src/dialogs/remote.rs
 msgid "User name"
 msgstr "用户名"
-
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid ""
-"Or a key's passphrase. Empty to sign in as ssh does: with your SSH agent, or "
-"your keys in ~/.ssh."
-msgstr "或密钥的密码短语。留空则按 ssh 方式登录：用你的 SSH agent，或 ~/.ssh 中的密钥。"
-
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid "Key file"
-msgstr "密钥文件"
-
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid "Empty for ssh's own choice."
-msgstr "留空则用 ssh 自己的选择。"
-
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid ""
-"Where it opens: below the folder it signs in to, or from / when it starts "
-"with one."
-msgstr "打开位置：其登录文件夹下方，或开始时从 / 开始。"
-
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid "The share, or a folder in it, as File Explorer's address bar takes it."
-msgstr "共享，或其中的文件夹，写法与文件资源管理器地址栏相同。"
 
 #: crates/glint-ui/src/dialogs/remote.rs
 msgid ""
@@ -10595,76 +9985,8 @@ msgid ""
 msgstr "留空则以你的身份登录，或使用 Windows 已为该服务器保存的登录信息。NAS 自己的账户可写作 NAS\\name。"
 
 #: crates/glint-ui/src/dialogs/remote.rs
-msgid "Empty for a server that doesn't ask."
-msgstr "对不询问的服务器留空。"
-
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid "Where it opens; empty for the address's own."
-msgstr "打开位置；为空表示地址自身的。"
-
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid ""
-"Downloads each picture shown (up to 16 MB), which a paid bucket charges for."
-msgstr "下载每张显示的图片（最多 16 MB），付费存储桶会对此收费。"
-
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid "Downloads each picture shown (up to 16 MB)."
-msgstr "下载每张显示的图片（最多 16 MB）。"
-
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid "Thumbnails of pictures in the grid"
-msgstr "网格中图片的缩略图"
-
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid "Glint hasn't seen this server before. Its host key:"
-msgstr "Glint 此前未见过此服务器。其主机密钥："
-
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid ""
-"Trust it only if that's the server's: whoever runs it can tell you (on the "
-"server, ssh-keygen -lf on its key). Glint keeps it in a list of its own, and "
-"won't connect if it ever changes."
-msgstr ""
-"仅当那是该服务器的密钥时才信任：运行者可以告诉你（在服务器上对其密钥运行 ssh-keygen -lf）。Glint "
-"将其保留在自己的列表中，一旦更改就不会连接。"
-
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid "Trust it and test again"
-msgstr "信任并再次测试"
-
-#: crates/glint-ui/src/dialogs/remote.rs
 msgid "Connecting…"
 msgstr "正在连接…"
-
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid ""
-"Glint only reads it: nothing there is changed. Its sign-in stays with "
-"rclone, never in Glint's settings."
-msgstr "Glint 仅读取它：其中的内容不会更改。其登录信息保留在 rclone 中，绝不会在 Glint 的设置中。"
-
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid ""
-"Glint only reads it: nothing there is changed. The secret access key stays "
-"in Windows Credential Manager, never in Glint's settings."
-msgstr "Glint 仅读取它：其中的内容不会更改。秘密访问密钥保留在 Windows 凭据管理器中，绝不会在 Glint 的设置中。"
-
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid ""
-"Glint only reads it: nothing there is changed. The password stays in Windows "
-"Credential Manager, never in Glint's settings, and reaches ssh (Windows' "
-"own) only when it asks."
-msgstr ""
-"Glint 仅读取它：其中的内容不会更改。密码保留在 Windows 凭据管理器中，绝不会在 Glint 的设置中，仅在 ssh（Windows "
-"自身的）询问时提供给 ssh。"
-
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid ""
-"rclone's own SMB client reads it, and Windows' settings stay as they are. "
-"Glint only reads it: nothing there is changed. The password stays in Windows "
-"Credential Manager, never in Glint's settings."
-msgstr ""
-"由 rclone 自带的 SMB 客户端读取，Windows 的设置保持不变。Glint 只读取它：那里的内容不会被更改。密码保留在 Windows "
-"凭据管理器中，绝不会在 Glint 的设置中。"
 
 #: crates/glint-ui/src/dialogs/remote.rs
 msgid ""
@@ -10676,14 +9998,12 @@ msgstr ""
 "的设置中。"
 
 #: crates/glint-ui/src/dialogs/remote.rs
-msgid ""
-"Glint only reads it: nothing there is changed. The password stays in Windows "
-"Credential Manager, never in Glint's settings."
-msgstr "Glint 仅读取它：其中的内容不会更改。密码保留在 Windows 凭据管理器中，绝不会在 Glint 的设置中。"
-
-#: crates/glint-ui/src/dialogs/remote.rs
 msgid "Test"
 msgstr "测试"
+
+#: crates/glint-ui/src/dialogs/remote.rs
+msgid "Add and open"
+msgstr "添加并打开"
 
 #: crates/glint-ui/src/dialogs/remote.rs
 msgid ""
@@ -10692,12 +10012,8 @@ msgid ""
 msgstr "像这台电脑上的文件夹一样打开：可读写、复制和拖放，与别处无异"
 
 #: crates/glint-ui/src/dialogs/remote.rs
-msgid "Its folders open read-only; what you open or copy is downloaded"
-msgstr "其文件夹以只读方式打开；你打开或复制的内容会被下载"
-
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid "Open “{share}” read-only"
-msgstr "以只读方式打开“{share}”"
+msgid "Edit “{name}”"
+msgstr "编辑“{name}”"
 
 #: crates/glint-ui/src/dialogs/shortcuts.rs
 msgid "Tabs and panes"
@@ -11287,12 +10603,6 @@ msgid "Your {kind} app is making it"
 msgstr "你的 {kind} 应用正在制作"
 
 #: crates/glint-ui/src/notices.rs
-msgid ""
-"Remote connections are read-only: open a folder in the other pane to copy "
-"into"
-msgstr "远程连接为只读：在另一窗格打开一个文件夹以复制进去"
-
-#: crates/glint-ui/src/notices.rs
 msgid "Archives are read-only: open a folder in the other pane to copy into"
 msgstr "压缩包为只读：在另一窗格打开一个文件夹以复制进去"
 
@@ -11447,10 +10757,6 @@ msgid "Extracting {what} from the archive"
 msgstr "正在从压缩包解压 {what}"
 
 #: crates/glint-ui/src/notices.rs
-msgid "Downloading {what}"
-msgstr "正在下载 {what}"
-
-#: crates/glint-ui/src/notices.rs
 msgid "Extracting “{name}”"
 msgstr "正在解压“{name}”"
 
@@ -11479,10 +10785,6 @@ msgid "{files} couldn't be extracted"
 msgstr "无法解压 {files}"
 
 #: crates/glint-ui/src/notices.rs
-msgid "{files} couldn't be downloaded"
-msgstr "无法下载 {files}"
-
-#: crates/glint-ui/src/notices.rs
 msgid " and {n} more"
 msgstr " 以及另外 {n} 个"
 
@@ -11493,10 +10795,6 @@ msgstr "无法压缩 {what}"
 #: crates/glint-ui/src/notices.rs
 msgid "Couldn't extract {what}"
 msgstr "无法解压 {what}"
-
-#: crates/glint-ui/src/notices.rs
-msgid "Couldn't download {what}"
-msgstr "无法下载 {what}"
 
 #: crates/glint-ui/src/notices.rs
 msgid "Couldn't mount “{name}”"
@@ -11555,14 +10853,6 @@ msgid "Couldn't calculate folder sizes"
 msgstr "无法计算文件夹大小"
 
 #: crates/glint-ui/src/notices.rs
-msgid "Couldn't show it in File Explorer"
-msgstr "无法在文件资源管理器中显示"
-
-#: crates/glint-ui/src/notices.rs
-msgid "Couldn't take it out of File Explorer"
-msgstr "无法从文件资源管理器移除"
-
-#: crates/glint-ui/src/notices.rs
 msgid "Couldn't rotate {what}"
 msgstr "无法旋转 {what}"
 
@@ -11595,16 +10885,6 @@ msgstr "从 {items} 释放空间"
 #: crates/glint-ui/src/notices.rs
 msgid "{items} no longer always kept on this device"
 msgstr "{items} 不再始终保留在此设备上"
-
-#: crates/glint-ui/src/notices.rs
-msgid ""
-"Its files download when an app opens them, while Glint runs. It's read-only "
-"there."
-msgstr "其文件在应用打开时下载，Glint 运行时如此。那里为只读。"
-
-#: crates/glint-ui/src/notices.rs
-msgid "“{name}” is in File Explorer"
-msgstr "“{name}”在文件资源管理器中"
 
 #: crates/glint-ui/src/platform/preview_host.rs
 msgid "Windows' previewers don't run while Glint runs as administrator."
@@ -11749,16 +11029,6 @@ msgstr "恢复某个项目即可再次使用：它会回到被删除时所在的
 #: crates/glint-ui/src/startup.rs
 msgid "In the Recycle Bin"
 msgstr "在回收站中"
-
-#: crates/glint-ui/src/startup.rs
-msgid ""
-"Glint opens them to look and to copy out. To change what's on one, use its "
-"own app or website."
-msgstr "Glint 打开它们以查看和复制出来。要更改其中一个的内容，请使用其自身的应用或网站。"
-
-#: crates/glint-ui/src/startup.rs
-msgid "Remote connections are read-only here"
-msgstr "此处远程连接为只读"
 
 #: crates/glint-ui/src/startup.rs
 msgid ""
@@ -11964,6 +11234,597 @@ msgstr "对于压缩包内的内容，预览窗格（Alt+P）显示其详情。"
 #: crates/glint-ui/src/workspace.rs
 msgid "Properties are for files on disk"
 msgstr "属性适用于磁盘上的文件"
+
+#~ msgid "A remote connection, opened read-only"
+#~ msgstr "远程连接，以只读方式打开"
+
+#~ msgid "Open read-only"
+#~ msgstr "以只读方式打开"
+
+#~ msgid ""
+#~ "Windows lets this PC use one account per server, and File Explorer or a "
+#~ "mapped drive already uses another one there. Glint can open “{share}” "
+#~ "read-only on its own, or sign out there and try again."
+#~ msgstr ""
+#~ "Windows 让这台电脑对每台服务器只使用一个账户，而文件资源管理器或某个映射的驱动器已经在那里使用了另一个账户。Glint "
+#~ "可以自行以只读方式打开“{share}”，你也可以在那里注销后重试。"
+
+#~ msgid ""
+#~ "{server} lets in guests only, which Windows 11 24H2 and later refuse to "
+#~ "keep this PC safe. Glint can open “{share}” read-only on its own, without "
+#~ "changing Windows, or you can give {server} an account and sign in with it."
+#~ msgstr ""
+#~ "{server} 只允许来宾访问，而 Windows 11 24H2 及更高版本为了保护这台电脑会拒绝这种访问。Glint "
+#~ "可以自行以只读方式打开“{share}”，无需更改 Windows；你也可以在 {server} 上创建一个账户并用它登录。"
+
+#~ msgid ""
+#~ "{server} lets in guests only, which this edition of Windows refuses to "
+#~ "keep this PC safe. Glint can open “{share}” read-only on its own, without "
+#~ "changing Windows, or you can give {server} an account and sign in with it."
+#~ msgstr ""
+#~ "{server} 只允许来宾访问，而此版本的 Windows 为了保护这台电脑会拒绝这种访问。Glint "
+#~ "可以自行以只读方式打开“{share}”，无需更改 Windows；你也可以在 {server} 上创建一个账户并用它登录。"
+
+#~ msgid ""
+#~ "{server} doesn't sign what it sends, which Windows 11 24H2 and later "
+#~ "require. Turn on SMB signing in {server}'s settings, or Glint can open "
+#~ "“{share}” read-only on its own, without changing Windows."
+#~ msgstr ""
+#~ "{server} 不对其发送的内容签名，而 Windows 11 24H2 及更高版本要求签名。请在 {server} 的设置中打开 SMB "
+#~ "签名，或者让 Glint 自行以只读方式打开“{share}”，无需更改 Windows。"
+
+#~ msgid "Stop showing in File Explorer"
+#~ msgstr "停止在文件资源管理器中显示"
+
+#~ msgid "Show in File Explorer, on demand"
+#~ msgstr "按需在文件资源管理器中显示"
+
+#~ msgid "Read-only: on a remote connection"
+#~ msgstr "只读：在远程连接上"
+
+#~ msgid ""
+#~ "Add a remote connection: a cloud (Google Drive, OneDrive, Dropbox and 60 "
+#~ "more), an S3 bucket, a WebDAV or an SFTP server"
+#~ msgstr ""
+#~ "添加远程连接：云（Google Drive、OneDrive、Dropbox 等 60 余种）、S3 存储桶、WebDAV 或 SFTP 服务器"
+
+#~ msgid "Google Drive"
+#~ msgstr "Google Drive"
+
+#~ msgid "OneDrive"
+#~ msgstr "OneDrive"
+
+#~ msgid "Dropbox"
+#~ msgstr "Dropbox"
+
+#~ msgid "Box"
+#~ msgstr "Box"
+
+#~ msgid "pCloud"
+#~ msgstr "pCloud"
+
+#~ msgid "MEGA"
+#~ msgstr "MEGA"
+
+#~ msgid "Proton Drive"
+#~ msgstr "Proton Drive"
+
+#~ msgid "iCloud Drive"
+#~ msgstr "iCloud Drive"
+
+#~ msgid "Amazon S3 and compatible"
+#~ msgstr "Amazon S3 及兼容"
+
+#~ msgid "Backblaze B2"
+#~ msgstr "Backblaze B2"
+
+#~ msgid "Azure Blob Storage"
+#~ msgstr "Azure Blob Storage"
+
+#~ msgid "Azure Files"
+#~ msgstr "Azure Files"
+
+#~ msgid "Google Cloud Storage"
+#~ msgstr "Google Cloud Storage"
+
+#~ msgid "Google Photos"
+#~ msgstr "Google Photos"
+
+#~ msgid "SFTP"
+#~ msgstr "SFTP"
+
+#~ msgid "FTP"
+#~ msgstr "FTP"
+
+#~ msgid "Windows share (SMB)"
+#~ msgstr "Windows 共享（SMB）"
+
+#~ msgid "WebDAV"
+#~ msgstr "WebDAV"
+
+#~ msgid "A website's files (HTTP)"
+#~ msgstr "网站文件（HTTP）"
+
+#~ msgid "A folder on this PC"
+#~ msgstr "此电脑上的文件夹"
+
+#~ msgid "Yandex Disk"
+#~ msgstr "Yandex Disk"
+
+#~ msgid "Encrypted folder (rclone crypt)"
+#~ msgstr "加密文件夹（rclone crypt）"
+
+#~ msgid ""
+#~ "Sign out of “{name}”? It goes from rclone's configuration with its "
+#~ "sign-in, so rclone in a terminal loses it too. Nothing on {service} "
+#~ "changes."
+#~ msgstr ""
+#~ "退出“{name}”的登录？它会连同登录信息一起从 rclone 的配置中移除，因此终端里的 rclone 也会丢失它。{service} "
+#~ "上的任何内容都不会改变。"
+
+#~ msgid ""
+#~ "Sign out of “{name}”? It goes from rclone's configuration with its "
+#~ "sign-in, so rclone in a terminal loses it too, and its place in the "
+#~ "sidebar goes. Nothing on {service} changes."
+#~ msgstr ""
+#~ "退出“{name}”的登录？它会连同登录信息一起从 rclone 的配置中移除，因此终端里的 rclone "
+#~ "也会丢失它，其在侧边栏中的位置也会消失。{service} 上的任何内容都不会改变。"
+
+#~ msgid ""
+#~ "Sign out of “{name}”? It goes from rclone's configuration with its "
+#~ "sign-in, so rclone in a terminal loses it too, and its places in the "
+#~ "sidebar go. Nothing on {service} changes."
+#~ msgstr ""
+#~ "退出“{name}”的登录？它会连同登录信息一起从 rclone 的配置中移除，因此终端里的 rclone "
+#~ "也会丢失它，其在侧边栏中的位置也会消失。{service} 上的任何内容都不会改变。"
+
+#~ msgid "Sign out"
+#~ msgstr "退出登录"
+
+#~ msgid "Couldn't sign out of “{name}”"
+#~ msgstr "无法退出“{name}”的登录"
+
+#~ msgid ""
+#~ "Google Drive, OneDrive, Dropbox and 60 more clouds open like folders with "
+#~ "rclone, and Folder rules can keep folders in sync with them."
+#~ msgstr ""
+#~ "Google Drive、OneDrive、Dropbox 等 60 余种云盘可通过 rclone "
+#~ "像文件夹一样打开，文件夹规则可让文件夹与它们保持同步。"
+
+#~ msgid "Its configuration, shared with rclone in your terminals: {config}"
+#~ msgstr "其配置，与终端中的 rclone 共享：{config}"
+
+#~ msgid "Reading rclone…"
+#~ msgstr "正在读取 rclone…"
+
+#~ msgid "Connect a cloud"
+#~ msgstr "连接云盘"
+
+#~ msgid "Its configuration is encrypted"
+#~ msgstr "其配置已加密"
+
+#~ msgid "Its password unlocks it until Glint closes"
+#~ msgstr "其密码在 Glint 关闭前可解锁"
+
+#~ msgid "rclone's configuration password"
+#~ msgstr "rclone 的配置密码"
+
+#~ msgid "Unlock"
+#~ msgstr "解锁"
+
+#~ msgid "In the sidebar"
+#~ msgstr "在侧边栏中"
+
+#~ msgid "Show in the sidebar"
+#~ msgstr "在侧边栏中显示"
+
+#~ msgid "Show {name} in the sidebar"
+#~ msgstr "在侧边栏中显示 {name}"
+
+#~ msgid "Sign out of “{name}”"
+#~ msgstr "退出“{name}”的登录"
+
+#~ msgid "Take it out of rclone's configuration, with its sign-in"
+#~ msgstr "连同其登录信息一起从 rclone 的配置中移除"
+
+#~ msgid "No clouds yet: Connect a cloud signs in to one."
+#~ msgstr "还没有云盘：连接云盘以登录一个。"
+
+#~ msgid "rclone isn't installed yet"
+#~ msgstr "rclone 尚未安装"
+
+#~ msgid "None connected"
+#~ msgstr "未连接"
+
+#~ msgid "{n} connected"
+#~ msgstr "已连接 {n} 个"
+
+#~ msgid "Google Drive, OneDrive, Dropbox and more, as folders"
+#~ msgstr "Google Drive、OneDrive、Dropbox 等，作为文件夹"
+
+#~ msgid "without their passwords and keys; a cloud only by its name in rclone"
+#~ msgstr "不含其密码和密钥；云盘仅按 rclone 中的名称"
+
+#~ msgid ""
+#~ "Settings, pinned folders, saved searches and connections, to bring to "
+#~ "another PC. Never a password: those stay with Windows and rclone."
+#~ msgstr "设置、固定文件夹、保存的搜索、连接和文件夹规则，用于带到另一台电脑。绝不含密码：密码保留在 Windows 和 rclone 中。"
+
+#~ msgid "Remote"
+#~ msgstr "远程"
+
+#~ msgid "Unlocking rclone's configuration…"
+#~ msgstr "正在解锁 rclone 的配置…"
+
+#~ msgid "Setting up {service}…"
+#~ msgstr "正在设置 {service}…"
+
+#~ msgid "Asking rclone…"
+#~ msgstr "正在询问 rclone…"
+
+#~ msgid "rclone stopped before it was set up"
+#~ msgstr "rclone 在设置完成前停止"
+
+#~ msgid "Signed in. Finishing {service}…"
+#~ msgstr "已登录。正在完成 {service}…"
+
+#~ msgid "Looking inside…"
+#~ msgstr "正在查看内部…"
+
+#~ msgid "Yes"
+#~ msgstr "是"
+
+#~ msgid "No"
+#~ msgstr "否"
+
+#~ msgid "Needed"
+#~ msgstr "必需"
+
+#~ msgid "Optional"
+#~ msgstr "可选"
+
+#~ msgid "Looking for rclone…"
+#~ msgstr "正在查找 rclone…"
+
+#~ msgid "rclone signs in to your clouds and reads them for Glint."
+#~ msgstr "rclone 登录你的云盘并为 Glint 读取。"
+
+#~ msgid ""
+#~ "Glint reaches Google Drive, OneDrive, Dropbox, Box, MEGA, S3 and 60 more "
+#~ "clouds through rclone, a free program that's been doing it for years. "
+#~ "It's not on this PC yet."
+#~ msgstr ""
+#~ "Glint 通过 rclone（一个免费程序，已运行多年）访问 Google Drive、OneDrive、Dropbox、Box、MEGA、S3 "
+#~ "等 60 余种云盘。它尚未安装在此电脑上。"
+
+#~ msgid "I've installed it"
+#~ msgstr "我已安装"
+
+#~ msgid ""
+#~ "Your rclone configuration is encrypted. Its password unlocks it until "
+#~ "Glint closes ({config})."
+#~ msgstr "你的 rclone 配置已加密。其密码在 Glint 关闭前可解锁（{config}）。"
+
+#~ msgid ""
+#~ "Your rclone configuration is encrypted. Its password unlocks it until "
+#~ "Glint closes."
+#~ msgstr "你的 rclone 配置已加密。其密码在 Glint 关闭前可解锁。"
+
+#~ msgid "rclone asks:"
+#~ msgstr "rclone 询问："
+
+#~ msgid ""
+#~ "Sign in to {service} in your browser, and allow rclone there. This "
+#~ "carries on by itself once you have."
+#~ msgstr "在浏览器中登录 {service}，并允许 rclone。完成后会自动继续。"
+
+#~ msgid "Open the sign-in page again"
+#~ msgstr "再次打开登录页面"
+
+#~ msgid "Unlock it"
+#~ msgstr "解锁它"
+
+#~ msgid "Its name in Glint"
+#~ msgstr "它在 Glint 中的名称"
+
+#~ msgid ""
+#~ "It opens read-only, like Glint's other remotes: what you open or copy out "
+#~ "is downloaded. Folder rules can keep a folder of yours in sync with it."
+#~ msgstr "它以只读方式打开，如同 Glint 的其他远程连接：你打开或复制出来的内容会被下载。文件夹规则可让你的文件夹与它保持同步。"
+
+#~ msgid "Signs in in your browser"
+#~ msgstr "在浏览器中登录"
+
+#~ msgid "Search {n} services"
+#~ msgstr "搜索 {n} 个服务"
+
+#~ msgid "Already in rclone {version}"
+#~ msgstr "已在 rclone {version} 中"
+
+#~ msgid "Already in rclone"
+#~ msgstr "已在 rclone 中"
+
+#~ msgid "Which cloud?"
+#~ msgstr "哪个云盘？"
+
+#~ msgid "Or connect another"
+#~ msgstr "或连接另一个"
+
+#~ msgid "Search services"
+#~ msgstr "搜索服务"
+
+#~ msgid "Services"
+#~ msgstr "服务"
+
+#~ msgid ""
+#~ "Optional: rclone signs in as its own app otherwise. Google is retiring "
+#~ "rclone's shared one for Drive, so yours keeps working."
+#~ msgstr ""
+#~ "可选：否则 rclone 会以自己的应用登录。Google 正在淘汰 rclone 用于 Drive 的共享应用，因此你自己的应用可继续工作。"
+
+#~ msgid "Optional: rclone signs in as its own app otherwise."
+#~ msgstr "可选：否则 rclone 会以自己的应用登录。"
+
+#~ msgid "My own app (client ID)"
+#~ msgstr "我自己的应用（客户端 ID）"
+
+#~ msgid ""
+#~ "You sign in on {service}'s own page, in your browser: Glint never sees "
+#~ "your password. rclone keeps the sign-in in its configuration."
+#~ msgstr "你在浏览器中、在 {service} 自己的页面上登录：Glint 永远不会看到你的密码。rclone 将登录信息保留在其配置中。"
+
+#~ msgid "Other clouds"
+#~ msgstr "其他云盘"
+
+#~ msgid "Sign in"
+#~ msgstr "登录"
+
+#~ msgid "Continue"
+#~ msgstr "继续"
+
+#~ msgid ""
+#~ "Sign out of it as well? “{name}” goes from rclone's configuration, with "
+#~ "its sign-in, so rclone in a terminal loses it too."
+#~ msgstr "也退出其登录？“{name}”会连同登录信息一起从 rclone 的配置中移除，因此终端里的 rclone 也会丢失它。"
+
+#~ msgid "Keep it in rclone"
+#~ msgstr "保留在 rclone 中"
+
+#~ msgid "Couldn't take it out of rclone"
+#~ msgstr "无法从 rclone 移除"
+
+#~ msgid "A cloud"
+#~ msgstr "云盘"
+
+#~ msgid "Google Drive, OneDrive, Dropbox and 60 more"
+#~ msgstr "Google Drive、OneDrive、Dropbox 等 60 余种"
+
+#~ msgid "S3-compatible storage"
+#~ msgstr "S3 兼容存储"
+
+#~ msgid "Amazon S3, Cloudflare R2, Backblaze B2, MinIO…"
+#~ msgstr "Amazon S3、Cloudflare R2、Backblaze B2、MinIO…"
+
+#~ msgid "Nextcloud, a NAS, dufs…"
+#~ msgstr "Nextcloud、NAS、dufs…"
+
+#~ msgid "A server you reach with SSH"
+#~ msgstr "通过 SSH 访问的服务器"
+
+#~ msgid "A NAS or another PC: read and write, through Windows"
+#~ msgstr "NAS 或另一台电脑：通过 Windows 读写"
+
+#~ msgid "Photos backup"
+#~ msgstr "照片备份"
+
+#~ msgid "https://cloud.example.com/remote.php/dav/files/you/"
+#~ msgstr "https://cloud.example.com/remote.php/dav/files/you/"
+
+#~ msgid "us-east-1"
+#~ msgstr "us-east-1"
+
+#~ msgid "nas.local"
+#~ msgstr "nas.local"
+
+#~ msgid "22"
+#~ msgstr "22"
+
+#~ msgid "~/.ssh/id_ed25519"
+#~ msgstr "~/.ssh/id_ed25519"
+
+#~ msgid ""
+#~ "For a server Windows won't sign in to: one that lets in guests only, "
+#~ "doesn't sign what it sends, or already has another account signed in. "
+#~ "Windows' settings stay as they are."
+#~ msgstr ""
+#~ "适用于 Windows 不会登录的服务器：只允许来宾访问、不对发送内容签名，或已有其他账户登录的服务器。Windows 的设置保持不变。"
+
+#~ msgid ""
+#~ "rclone opens the share on its own. Install it once, then add the "
+#~ "connection."
+#~ msgstr "rclone 会自行打开该共享。安装一次，然后添加连接。"
+
+#~ msgid "Read-only, through rclone"
+#~ msgstr "只读，通过 rclone"
+
+#~ msgid "Connecting a cloud isn't part of this build."
+#~ msgstr "连接云盘不属于此构建。"
+
+#~ msgid "Through rclone: sign in once, then open it like a folder"
+#~ msgstr "通过 rclone：登录一次，然后像文件夹一样打开"
+
+#~ msgid "In rclone"
+#~ msgstr "在 rclone 中"
+
+#~ msgid ""
+#~ "The remote it opens, in rclone's configuration: rclone keeps its sign-in."
+#~ msgstr "它打开的远程，在 rclone 的配置中：rclone 保留其登录信息。"
+
+#~ msgid "Folder on it"
+#~ msgstr "其上的文件夹"
+
+#~ msgid "Where it opens; empty for its top."
+#~ msgstr "打开位置；为空表示其顶部。"
+
+#~ msgid ""
+#~ "Empty for Amazon S3. R2: https://<account>.r2.cloudflarestorage.com · B2: "
+#~ "https://s3.<region>.backblazeb2.com"
+#~ msgstr ""
+#~ "Amazon S3 为空。R2：https://<account>.r2.cloudflarestorage.com · "
+#~ "B2：https://s3.<region>.backblazeb2.com"
+
+#~ msgid "Region"
+#~ msgstr "区域"
+
+#~ msgid "R2 takes “auto”."
+#~ msgstr "R2 使用“auto”。"
+
+#~ msgid "Bucket"
+#~ msgstr "存储桶"
+
+#~ msgid "Access key ID"
+#~ msgstr "访问密钥 ID"
+
+#~ msgid "Empty for a public bucket."
+#~ msgstr "公共存储桶为空。"
+
+#~ msgid "Secret access key"
+#~ msgstr "秘密访问密钥"
+
+#~ msgid "Folder in it"
+#~ msgstr "其中的文件夹"
+
+#~ msgid "Where it opens; empty for the bucket's top."
+#~ msgstr "打开位置；为空表示存储桶顶部。"
+
+#~ msgid "Server"
+#~ msgstr "服务器"
+
+#~ msgid "Its name or address; a name ~/.ssh/config knows will do."
+#~ msgstr "其名称或地址；~/.ssh/config 中已知的名称即可。"
+
+#~ msgid "Port"
+#~ msgstr "端口"
+
+#~ msgid ""
+#~ "Or a key's passphrase. Empty to sign in as ssh does: with your SSH agent, "
+#~ "or your keys in ~/.ssh."
+#~ msgstr "或密钥的密码短语。留空则按 ssh 方式登录：用你的 SSH agent，或 ~/.ssh 中的密钥。"
+
+#~ msgid "Key file"
+#~ msgstr "密钥文件"
+
+#~ msgid "Empty for ssh's own choice."
+#~ msgstr "留空则用 ssh 自己的选择。"
+
+#~ msgid ""
+#~ "Where it opens: below the folder it signs in to, or from / when it starts "
+#~ "with one."
+#~ msgstr "打开位置：其登录文件夹下方，或开始时从 / 开始。"
+
+#~ msgid "Empty for a server that doesn't ask."
+#~ msgstr "对不询问的服务器留空。"
+
+#~ msgid "Where it opens; empty for the address's own."
+#~ msgstr "打开位置；为空表示地址自身的。"
+
+#~ msgid ""
+#~ "Downloads each picture shown (up to 16 MB), which a paid bucket charges "
+#~ "for."
+#~ msgstr "下载每张显示的图片（最多 16 MB），付费存储桶会对此收费。"
+
+#~ msgid "Downloads each picture shown (up to 16 MB)."
+#~ msgstr "下载每张显示的图片（最多 16 MB）。"
+
+#~ msgid "Thumbnails of pictures in the grid"
+#~ msgstr "网格中图片的缩略图"
+
+#~ msgid "Glint hasn't seen this server before. Its host key:"
+#~ msgstr "Glint 此前未见过此服务器。其主机密钥："
+
+#~ msgid ""
+#~ "Trust it only if that's the server's: whoever runs it can tell you (on "
+#~ "the server, ssh-keygen -lf on its key). Glint keeps it in a list of its "
+#~ "own, and won't connect if it ever changes."
+#~ msgstr ""
+#~ "仅当那是该服务器的密钥时才信任：运行者可以告诉你（在服务器上对其密钥运行 ssh-keygen -lf）。Glint "
+#~ "将其保留在自己的列表中，一旦更改就不会连接。"
+
+#~ msgid "Trust it and test again"
+#~ msgstr "信任并再次测试"
+
+#~ msgid ""
+#~ "Glint only reads it: nothing there is changed. Its sign-in stays with "
+#~ "rclone, never in Glint's settings."
+#~ msgstr "Glint 仅读取它：其中的内容不会更改。其登录信息保留在 rclone 中，绝不会在 Glint 的设置中。"
+
+#~ msgid ""
+#~ "Glint only reads it: nothing there is changed. The secret access key "
+#~ "stays in Windows Credential Manager, never in Glint's settings."
+#~ msgstr "Glint 仅读取它：其中的内容不会更改。秘密访问密钥保留在 Windows 凭据管理器中，绝不会在 Glint 的设置中。"
+
+#~ msgid ""
+#~ "Glint only reads it: nothing there is changed. The password stays in "
+#~ "Windows Credential Manager, never in Glint's settings, and reaches ssh "
+#~ "(Windows' own) only when it asks."
+#~ msgstr ""
+#~ "Glint 仅读取它：其中的内容不会更改。密码保留在 Windows 凭据管理器中，绝不会在 Glint 的设置中，仅在 ssh（Windows "
+#~ "自身的）询问时提供给 ssh。"
+
+#~ msgid ""
+#~ "rclone's own SMB client reads it, and Windows' settings stay as they are. "
+#~ "Glint only reads it: nothing there is changed. The password stays in "
+#~ "Windows Credential Manager, never in Glint's settings."
+#~ msgstr ""
+#~ "由 rclone 自带的 SMB 客户端读取，Windows 的设置保持不变。Glint 只读取它：那里的内容不会被更改。密码保留在 "
+#~ "Windows 凭据管理器中，绝不会在 Glint 的设置中。"
+
+#~ msgid ""
+#~ "Glint only reads it: nothing there is changed. The password stays in "
+#~ "Windows Credential Manager, never in Glint's settings."
+#~ msgstr "Glint 仅读取它：其中的内容不会更改。密码保留在 Windows 凭据管理器中，绝不会在 Glint 的设置中。"
+
+#~ msgid "Its folders open read-only; what you open or copy is downloaded"
+#~ msgstr "其文件夹以只读方式打开；你打开或复制的内容会被下载"
+
+#~ msgid "Open “{share}” read-only"
+#~ msgstr "以只读方式打开“{share}”"
+
+#~ msgid ""
+#~ "Remote connections are read-only: open a folder in the other pane to copy "
+#~ "into"
+#~ msgstr "远程连接为只读：在另一窗格打开一个文件夹以复制进去"
+
+#~ msgid "Downloading {what}"
+#~ msgstr "正在下载 {what}"
+
+#~ msgid "{files} couldn't be downloaded"
+#~ msgstr "无法下载 {files}"
+
+#~ msgid "Couldn't download {what}"
+#~ msgstr "无法下载 {what}"
+
+#~ msgid "Couldn't show it in File Explorer"
+#~ msgstr "无法在文件资源管理器中显示"
+
+#~ msgid "Couldn't take it out of File Explorer"
+#~ msgstr "无法从文件资源管理器移除"
+
+#~ msgid ""
+#~ "Its files download when an app opens them, while Glint runs. It's "
+#~ "read-only there."
+#~ msgstr "其文件在应用打开时下载，Glint 运行时如此。那里为只读。"
+
+#~ msgid "“{name}” is in File Explorer"
+#~ msgstr "“{name}”在文件资源管理器中"
+
+#~ msgid ""
+#~ "Glint opens them to look and to copy out. To change what's on one, use "
+#~ "its own app or website."
+#~ msgstr "Glint 打开它们以查看和复制出来。要更改其中一个的内容，请使用其自身的应用或网站。"
+
+#~ msgid "Remote connections are read-only here"
+#~ msgstr "此处远程连接为只读"
 
 #~ msgid "{stage} {done} of {total}…"
 #~ msgstr "{stage} {total} 中的 {done}…"

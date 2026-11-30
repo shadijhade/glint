@@ -46,14 +46,10 @@ pub fn begin() {
     });
 }
 
-/// A plain folder's listing, and its stamp; None for anything that isn't one (archives, remotes, the Recycle
-/// Bin…: those are read when asked).
+/// A plain folder's listing, and its stamp; None for anything that isn't one (archives, the Recycle Bin…: those are
+/// read when asked).
 fn read(path: &str) -> Option<Warm> {
-    if crate::remote::is_remote(path)
-        || crate::recycle::is_place(path)
-        || crate::recent::is_place(path)
-        || crate::gallery::is_place(path)
-    {
+    if crate::recycle::is_place(path) || crate::recent::is_place(path) || crate::gallery::is_place(path) {
         return None;
     }
     let stamp = crate::fsx::folder_stamp(path.to_string()).ok()?;
@@ -67,7 +63,6 @@ fn read(path: &str) -> Option<Warm> {
             entries,
             elapsed,
             from_index: false,
-            remote: false,
             archive: None,
         },
         stamp,

@@ -404,8 +404,8 @@ pub enum BusyEvent {
 /// Why a copy into the other pane can't happen.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum OtherPane {
-    /// `{Remote connections|Archives} are read-only: open a folder in the other pane to copy into`
-    ReadOnly { remote: bool },
+    /// `Archives are read-only: open a folder in the other pane to copy into`
+    ReadOnly,
     /// `Windows keeps the other pane's folder closed: open another one there to copy into`
     Closed,
     /// `Open a folder in the other pane first`

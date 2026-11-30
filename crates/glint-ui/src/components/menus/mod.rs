@@ -46,7 +46,7 @@
 //!    - `ThisPcEvent::ContextMenu { path, position }` -> `open_folder_menu(&path, position, ..)`.
 //!    - The sidebar has a menu of its own (`components/sidebar/menu.rs`) with the places' items; the shared one is
 //!      `open_folder_menu`, once `SidebarEvent` can ask for it.
-//! 4. Keep `MenuHost::update_data` (tags, on-demand connections) current from the parts that own them. What Undo
+//! 4. Keep `MenuHost::update_data` (tags) current from the parts that own them. What Undo
 //!    would take back is read from the explorer (`next_undo`) each time a folder menu opens.
 
 mod data;
@@ -94,8 +94,8 @@ use crate::explorer::{NavOptions, try_explorer};
 use crate::kit::prelude::*;
 use crate::{aware, i18n, persistence, state, t};
 use glint_model::aware::{Facts, Pick, Probed, Shape};
-use glint_model::entries::{FileEntry, GitMark, is_archived, is_closed, is_recycled, is_remote};
-use glint_model::paths::{base_name, is_folder_path, is_remote_path, is_root, remote_id_of};
+use glint_model::entries::{FileEntry, GitMark, is_archived, is_closed, is_recycled};
+use glint_model::paths::{base_name, is_folder_path};
 use gpui_kit::{Anchor, anchored, deferred};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
@@ -371,9 +371,7 @@ impl MenuHost {
         let paths: Vec<String> = chosen.iter().map(|e| e.path.clone()).collect();
         let ext = glint_model::aware::shared_ext(chosen);
         let folders_only = chosen.iter().all(|e| e.dir);
-        let movable = !chosen
-            .iter()
-            .any(|e| is_archived(e) || is_closed(e) || is_remote(e) || is_recycled(e));
+        let movable = !chosen.iter().any(|e| is_archived(e) || is_closed(e) || is_recycled(e));
         ctx.places = match (&ext, folders_only && movable) {
             (Some(ext), _) if movable => aware::places_for(cx, ext),
             (None, true) => aware::places_for(cx, ""),
@@ -467,7 +465,7 @@ impl MenuHost {
         &self.data
     }
 
-    /// Changes what the menus read (tags, on-demand connections), for the parts that own them.
+    /// Changes what the menus read (tags), for the parts that own them.
     pub fn update_data(&mut self, change: impl FnOnce(&mut MenuData)) {
         change(&mut self.data);
     }
@@ -966,24 +964,15 @@ impl MenuHost {
         ctx.data.undo = try_explorer(cx).and_then(|e| e.read(cx).next_undo().map(|(_, label)| label.to_string()));
         if let Some(app) = persistence::app(cx) {
             ctx.pinned = app.pinned.clone();
-            // The top of a remote connection can be edited and removed, and so can a Windows share's (its own path).
-            let connection = |r: &glint_model::store::RemoteConnection| Connection {
-                id: r.id.clone(),
-                name: r.name.clone(),
-            };
-            if is_remote_path(folder) && is_root(folder) {
-                let id = remote_id_of(folder).to_lowercase();
-                ctx.remote = app.remotes.iter().find(|r| r.id.to_lowercase() == id).map(connection);
-            } else {
-                ctx.remote = app
-                    .remotes
-                    .iter()
-                    .find(|r| {
-                        r.kind == glint_model::store::RemoteKind::Smb
-                            && glint_model::paths::same_path(&r.endpoint, folder)
-                    })
-                    .map(connection);
-            }
+            // The top of a Windows share's connection (its own path) can be edited and removed.
+            ctx.remote = app
+                .remotes
+                .iter()
+                .find(|r| glint_model::paths::same_path(&r.endpoint, folder))
+                .map(|r| Connection {
+                    id: r.id.clone(),
+                    name: r.name.clone(),
+                });
         }
         ctx
     }

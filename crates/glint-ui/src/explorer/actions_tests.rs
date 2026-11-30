@@ -335,7 +335,7 @@ fn rename_items_in_this_folder_says_when_the_folder_is_read_only(cx: &mut TestAp
         .archive_folder(outer, outer, vec![file(outer, "inner.txt", 1, 1)]);
     assert!(h.go(cx, outer));
     h.run(cx, |e, cx| e.batch_rename_folder(cx));
-    assert_eq!(h.notices(), [Notice::ReadOnly { remote: false }]);
+    assert_eq!(h.notices(), [Notice::ReadOnly]);
     assert!(!h.events().iter().any(|e| matches!(e, ExplorerEvent::BatchRename(_))));
 }
 
@@ -466,62 +466,3 @@ fn cloud_pins_are_set_told_and_read_again_and_each_failure_has_its_own_words(cx:
 }
 
 // ---- Remotes in File Explorer, on demand --------------------------------------------------------------------
-
-#[gpui_kit::test]
-fn a_remote_is_shown_in_file_explorer_then_hidden_and_the_list_follows(cx: &mut TestAppContext) {
-    let _guard = testing::lock();
-    let h = harness(cx);
-    assert!(h.read(cx, |e| e.on_demand().is_empty()));
-    h.task(cx, |e, cx| e.show_on_demand("nas", "مخزن", cx));
-    let folder = "C:\\Users\\me\\Glint remotes\\مخزن".to_string();
-    assert_eq!(
-        h.read(cx, |e| e.on_demand().to_vec()),
-        [OnDemand {
-            id: "nas".into(),
-            folder: folder.clone()
-        }]
-    );
-    assert_eq!(
-        h.said(),
-        [ActionNotice::OnDemandShown {
-            name: "مخزن".into(),
-            folder
-        }]
-    );
-    assert!(h.events().contains(&ExplorerEvent::OnDemandChanged));
-
-    h.task(cx, |e, cx| e.hide_on_demand("nas", cx));
-    assert!(h.read(cx, |e| e.on_demand().is_empty()));
-    assert_eq!(h.said().len(), 1, "taking it away says nothing");
-}
-
-#[gpui_kit::test]
-fn showing_or_hiding_a_remote_that_fails_says_why_and_the_list_is_read_at_start(cx: &mut TestAppContext) {
-    let _guard = testing::lock();
-    let h = harness(cx);
-    h.disk.set_mounts(vec![OnDemand {
-        id: "ftp".into(),
-        folder: "C:\\Users\\me\\Glint remotes\\ftp".into(),
-    }]);
-    h.task(cx, |e, cx| e.refresh_on_demand(cx));
-    assert_eq!(h.read(cx, |e| e.on_demand().len()), 1);
-
-    h.disk.fail_action("mount", "The cloud files provider isn't running");
-    h.task(cx, |e, cx| e.show_on_demand("nas", "NAS", cx));
-    h.disk.fail_action("unmount", "Still in use");
-    h.task(cx, |e, cx| e.hide_on_demand("ftp", cx));
-    assert_eq!(
-        h.said(),
-        [
-            ActionNotice::Failed {
-                what: ActionFailure::ShowOnDemand,
-                message: "The cloud files provider isn't running".into()
-            },
-            ActionNotice::Failed {
-                what: ActionFailure::HideOnDemand,
-                message: "Still in use".into()
-            },
-        ]
-    );
-    assert_eq!(h.read(cx, |e| e.on_demand().len()), 1, "nothing changed");
-}

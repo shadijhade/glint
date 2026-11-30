@@ -6,7 +6,7 @@
 use super::rows::Row;
 use crate::platform::dragdrop::Under;
 use crate::t;
-use glint_model::paths::{droppable, in_archive_path, is_gallery, is_recent, is_recycle_bin, is_remote_path};
+use glint_model::paths::{droppable, in_archive_path, is_gallery, is_recent, is_recycle_bin};
 
 /// Where a drop on a row goes.
 #[derive(Clone, Debug, PartialEq)]
@@ -18,7 +18,7 @@ pub(super) enum Target {
 }
 
 /// What a drop on `row` would do, or `None` for a row that takes no files: This PC (a title), Recent and
-/// Gallery (views, not folders), a pinned folder in an archive and a cloud, server or other remote (read-only).
+/// Gallery (views, not folders), and a pinned folder in an archive (read-only).
 pub(super) fn target_of(row: &Row) -> Option<Target> {
     let path = match row {
         Row::Place(p) => &p.path,
@@ -28,7 +28,7 @@ pub(super) fn target_of(row: &Row) -> Option<Target> {
     if is_recycle_bin(path) {
         return Some(Target::Bin);
     }
-    if is_recent(path) || is_gallery(path) || in_archive_path(path) || is_remote_path(path) {
+    if is_recent(path) || is_gallery(path) || in_archive_path(path) {
         return None;
     }
     Some(Target::Folder(path.clone()))
@@ -58,10 +58,9 @@ pub(super) fn under(row: &Row, name: &str, dragged: &[String]) -> Option<Under> 
 mod tests {
     use super::super::rows::{Folder, Glyph, Label, Place};
     use super::*;
-    use glint_model::paths::{GALLERY, RECENT, RECYCLE_BIN, REMOTE};
-    use glint_model::store::RemoteKind;
+    use glint_model::paths::{GALLERY, RECENT, RECYCLE_BIN};
 
-    fn place(glyph: Glyph, path: &str, remote: Option<&str>) -> Row {
+    fn place(glyph: Glyph, path: &str) -> Row {
         Row::Place(Place {
             glyph,
             label: Label::Plain("x".into()),
@@ -71,7 +70,7 @@ mod tests {
             tree: None,
             capacity: None,
             eject: None,
-            remote: remote.map(str::to_string),
+            remote: None,
             gutter: false,
             tile: false,
         })
@@ -93,34 +92,17 @@ mod tests {
     #[test]
     fn folders_drives_and_the_bin_take_files_and_views_do_not() {
         assert_eq!(
-            target_of(&place(Glyph::Folder, "D:\\Work", None)),
+            target_of(&place(Glyph::Folder, "D:\\Work")),
             Some(Target::Folder("D:\\Work".into()))
         );
         assert_eq!(
             target_of(&folder("C:\\Users\\me\\Documents")),
             Some(Target::Folder("C:\\Users\\me\\Documents".into()))
         );
-        assert_eq!(
-            target_of(&place(Glyph::RecycleBin, RECYCLE_BIN, None)),
-            Some(Target::Bin)
-        );
-        assert_eq!(target_of(&place(Glyph::Recent, RECENT, None)), None);
-        assert_eq!(target_of(&place(Glyph::Gallery, GALLERY, None)), None);
+        assert_eq!(target_of(&place(Glyph::RecycleBin, RECYCLE_BIN)), Some(Target::Bin));
+        assert_eq!(target_of(&place(Glyph::Recent, RECENT)), None);
+        assert_eq!(target_of(&place(Glyph::Gallery, GALLERY)), None);
         assert_eq!(target_of(&Row::AddConnection), None);
-    }
-
-    #[test]
-    fn remotes_are_read_only_but_a_paired_pc_is_sent_to() {
-        let path = format!("{REMOTE}nas");
-        assert_eq!(
-            target_of(&place(
-                Glyph::Remote(RemoteKind::Sftp, String::new()),
-                &path,
-                Some("nas")
-            )),
-            None
-        );
-        assert_eq!(target_of(&folder(&format!("{path}\\docs"))), None);
     }
 
     #[test]
@@ -129,7 +111,7 @@ mod tests {
         assert_eq!(under(&folder("D:\\Work"), "Work", &dragged), None, "already there");
         let into = under(&folder("D:\\Other"), "Other", &dragged);
         assert!(matches!(&into, Some(u) if u.name == "Other" && !u.always_move));
-        let bin = under(&place(Glyph::RecycleBin, RECYCLE_BIN, None), "Recycle Bin", &dragged);
+        let bin = under(&place(Glyph::RecycleBin, RECYCLE_BIN), "Recycle Bin", &dragged);
         assert!(matches!(&bin, Some(u) if u.always_move));
     }
 }

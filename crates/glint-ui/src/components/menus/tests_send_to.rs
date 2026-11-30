@@ -204,10 +204,6 @@ fn an_item_inside_an_archive_has_no_move_or_copy_to() {
     let menu = item_menu(&[inside], &c);
     let all = labels(&menu);
     assert!(!all.contains(&"Move or copy to>".to_string()), "{all:?}");
-    // …nor an item on a remote connection.
-    let there = with_attrs(text("a.txt"), attr::REMOTE);
-    let all = labels(&item_menu(&[there], &ctx()));
-    assert!(!all.contains(&"Move or copy to>".to_string()), "{all:?}");
 }
 
 // ---- In a window, with what was learned ----------------------------------------------------------------------

@@ -3,7 +3,7 @@
 //! The extension lists are the dialogs' own (each dialog checks what it's given again) and must stay in step with
 //! them.
 
-use glint_model::entries::{FileEntry, is_archived, is_closed, is_online_only, is_recycled, is_remote};
+use glint_model::entries::{FileEntry, is_archived, is_closed, is_online_only, is_recycled};
 
 /// Pictures, by their extensions.
 const PICTURES: &[&str] = &[
@@ -19,10 +19,9 @@ fn has(list: &[&str], ext: &str) -> bool {
     list.contains(&ext)
 }
 
-/// On disk, where Windows' own tools can reach it: not in an archive, a remote, the Recycle Bin or a closed
-/// folder.
+/// On disk, where Windows' own tools can reach it: not in an archive, the Recycle Bin or a closed folder.
 pub fn on_disk(e: &FileEntry) -> bool {
-    !is_archived(e) && !is_remote(e) && !is_recycled(e) && !is_closed(e)
+    !is_archived(e) && !is_recycled(e) && !is_closed(e)
 }
 
 /// A path that starts with a drive letter and a backslash.
@@ -46,7 +45,7 @@ pub fn is_picture_file(e: &FileEntry) -> bool {
 
 /// Files and folders Compress in place takes: on the PC itself.
 pub fn can_compress_in_place(e: &FileEntry) -> bool {
-    readable(e) && !is_remote(e) && !e.path.starts_with("\\\\")
+    readable(e) && !e.path.starts_with("\\\\")
 }
 
 /// A picture Windows can set as the desktop background.
@@ -90,9 +89,6 @@ mod tests {
         assert!(!can_wallpaper(&file("C:\\x", "a.svg", 1, 0)));
         assert!(can_rotate(&file("C:\\x", "a.png", 1, 0)));
         assert!(!can_rotate(&file("C:\\x", "a.gif", 1, 0)));
-        let mut remote = file("C:\\x", "a.jpg", 1, 0);
-        remote.attrs |= attr::REMOTE;
-        assert!(!can_wallpaper(&remote) && !can_rotate(&remote));
     }
 
     #[test]

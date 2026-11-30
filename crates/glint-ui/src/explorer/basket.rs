@@ -9,7 +9,7 @@ use super::model::Explorer;
 use super::ops_types::*;
 use super::queue::queue_in;
 use super::types::*;
-use glint_model::paths::{in_archive_path, is_recycle_bin, is_remote_path, parent_path, same_path};
+use glint_model::paths::{in_archive_path, is_recycle_bin, parent_path, same_path};
 use gpui_kit::{Context, Task};
 
 impl Explorer {
@@ -25,12 +25,12 @@ impl Explorer {
     }
 
     /// Adds `paths` to the basket (Ctrl+Shift+B). What is in it already, and what can't be moved or copied from
-    /// where it is (inside an archive, on a remote connection, in the Recycle Bin), is left out. Says how many
+    /// where it is (inside an archive, in the Recycle Bin), is left out. Says how many
     /// were added.
     pub fn add_to_basket(&mut self, paths: Vec<String>, cx: &mut Context<Self>) {
         let mut added = 0;
         for path in paths {
-            if path.is_empty() || is_remote_path(&path) || in_archive_path(&path) || is_recycle_bin(&path) {
+            if path.is_empty() || in_archive_path(&path) || is_recycle_bin(&path) {
                 continue;
             }
             if self.ops.basket.iter().any(|held| same_path(held, &path)) {

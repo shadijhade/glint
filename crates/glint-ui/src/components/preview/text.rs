@@ -195,11 +195,10 @@ pub(super) fn entry_of(path: &str) -> glint_model::entries::FileEntry {
     )
 }
 
-/// Whether the file is read out of an archive or from a remote: its parent is in an archive, or it is on a connection.
-/// A zip file itself is a file like any other.
+/// Whether the file is read out of an archive: its parent is in one. A zip file itself is a file like any other.
 pub(super) fn is_archived_path(path: &str) -> bool {
-    use glint_model::paths::{in_archive_path, is_remote_path, parent_path};
-    is_remote_path(path) || in_archive_path(&parent_path(path))
+    use glint_model::paths::{in_archive_path, parent_path};
+    in_archive_path(&parent_path(path))
 }
 
 /// What is still being read (`Waiting`): nothing at first, a spinner once it has taken a moment.
@@ -340,7 +339,6 @@ pub fn can_convert_to_utf8(path: &str, encoding: Option<&str>) -> bool {
     let entry = entry_of(path);
     let local = !is_archived_path(path)
         && !glint_model::entries::is_recycled(&entry)
-        && !glint_model::entries::is_remote(&entry)
         && !glint_model::entries::is_closed(&entry);
     local && encoding.is_some_and(|label| !label.eq_ignore_ascii_case("utf-8"))
 }

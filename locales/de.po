@@ -332,7 +332,7 @@ msgstr "Riesig"
 msgid "Nothing"
 msgstr "Keine"
 
-#: crates/glint-model/src/groups.rs crates/glint-ui/src/dialogs/remote.rs
+#: crates/glint-model/src/groups.rs
 msgid "Kind"
 msgstr "Art"
 
@@ -1046,10 +1046,6 @@ msgstr "Ein Archiv, wie ein Ordner geöffnet (schreibgeschützt)"
 #: crates/glint-ui/src/components/address_bar/mod.rs
 msgid "What you deleted, to restore or delete for good"
 msgstr "Was Sie gelöscht haben, zum Wiederherstellen oder endgültigen Löschen"
-
-#: crates/glint-ui/src/components/address_bar/mod.rs
-msgid "A remote connection, opened read-only"
-msgstr "Eine Remoteverbindung, schreibgeschützt geöffnet"
 
 #: crates/glint-ui/src/components/address_bar/search.rs
 msgid "of a type (ext:jpg,png for more)"
@@ -2122,7 +2118,6 @@ msgstr "Anhalten: eine halb kopierte Datei wartet, wo sie ist"
 #: crates/glint-ui/src/components/sidebar/pins.rs
 #: crates/glint-ui/src/components/sidebar/workspaces.rs
 #: crates/glint-ui/src/dialogs/batch_rename.rs
-#: crates/glint-ui/src/dialogs/cloud_setup.rs
 #: crates/glint-ui/src/dialogs/comment.rs
 #: crates/glint-ui/src/dialogs/compare_files.rs
 #: crates/glint-ui/src/dialogs/compress_in_place.rs
@@ -3040,10 +3035,6 @@ msgid "Get access"
 msgstr "Zugriff erhalten"
 
 #: crates/glint-ui/src/components/file_list/states.rs
-msgid "Open read-only"
-msgstr "Schreibgeschützt öffnen"
-
-#: crates/glint-ui/src/components/file_list/states.rs
 #: crates/glint-ui/src/dialogs/remote.rs
 msgid "Sign in to {server}"
 msgstr "Bei {server} anmelden"
@@ -3131,13 +3122,11 @@ msgstr "Windows ist bei {server} als jemand anderes angemeldet"
 #: crates/glint-ui/src/components/file_list/states.rs
 msgid ""
 "Windows lets this PC use one account per server, and File Explorer or a "
-"mapped drive already uses another one there. Glint can open “{share}” "
-"read-only on its own, or sign out there and try again."
+"mapped drive already uses another one there. Sign out there and try again."
 msgstr ""
 "Windows erlaubt diesem PC ein Konto pro Server, und der Datei-Explorer oder "
-"ein verbundenes Laufwerk verwendet dort bereits ein anderes. Glint kann "
-"„{share}“ selbst schreibgeschützt öffnen, oder Sie melden sich dort ab und "
-"versuchen es erneut."
+"ein verbundenes Laufwerk verwendet dort bereits ein anderes. Melden Sie sich "
+"dort ab und versuchen Sie es erneut."
 
 #: crates/glint-ui/src/components/file_list/states.rs
 msgid "Windows won't sign in to {server} as a guest"
@@ -3146,24 +3135,20 @@ msgstr "Windows meldet sich bei {server} nicht als Gast an"
 #: crates/glint-ui/src/components/file_list/states.rs
 msgid ""
 "{server} lets in guests only, which Windows 11 24H2 and later refuse to keep "
-"this PC safe. Glint can open “{share}” read-only on its own, without "
-"changing Windows, or you can give {server} an account and sign in with it."
+"this PC safe. Give {server} an account and sign in with it."
 msgstr ""
 "{server} lässt nur Gäste herein, was Windows 11 24H2 und neuer zum Schutz "
-"dieses PCs ablehnen. Glint kann „{share}“ selbst schreibgeschützt öffnen, "
-"ohne Windows zu ändern, oder Sie geben {server} ein Konto und melden sich "
-"damit an."
+"dieses PCs ablehnen. Geben Sie {server} ein Konto und melden Sie sich damit "
+"an."
 
 #: crates/glint-ui/src/components/file_list/states.rs
 msgid ""
 "{server} lets in guests only, which this edition of Windows refuses to keep "
-"this PC safe. Glint can open “{share}” read-only on its own, without "
-"changing Windows, or you can give {server} an account and sign in with it."
+"this PC safe. Give {server} an account and sign in with it."
 msgstr ""
 "{server} lässt nur Gäste herein, was diese Edition von Windows zum Schutz "
-"dieses PCs ablehnt. Glint kann „{share}“ selbst schreibgeschützt öffnen, "
-"ohne Windows zu ändern, oder Sie geben {server} ein Konto und melden sich "
-"damit an."
+"dieses PCs ablehnt. Geben Sie {server} ein Konto und melden Sie sich damit "
+"an."
 
 #: crates/glint-ui/src/components/file_list/states.rs
 msgid "Sign in with an account…"
@@ -3176,13 +3161,11 @@ msgstr "Windows meldet sich nicht bei {server} an"
 #: crates/glint-ui/src/components/file_list/states.rs
 msgid ""
 "{server} doesn't sign what it sends, which Windows 11 24H2 and later "
-"require. Turn on SMB signing in {server}'s settings, or Glint can open "
-"“{share}” read-only on its own, without changing Windows."
+"require. Turn on SMB signing in {server}'s settings."
 msgstr ""
 "{server} signiert nicht, was es sendet, was Windows 11 24H2 und neuer "
 "verlangen. Schalten Sie in den Einstellungen von {server} die SMB-Signierung "
-"ein, oder Glint öffnet „{share}“ selbst schreibgeschützt, ohne Windows zu "
-"ändern."
+"ein."
 
 #: crates/glint-ui/src/components/file_list/states.rs
 msgid "Waking {server}…"
@@ -3732,12 +3715,9 @@ msgid "Nothing to undo"
 msgstr "Nichts rückgängig zu machen"
 
 #: crates/glint-ui/src/components/menus/folder.rs
-msgid "Stop showing in File Explorer"
-msgstr "Nicht mehr im Datei-Explorer anzeigen"
-
-#: crates/glint-ui/src/components/menus/folder.rs
-msgid "Show in File Explorer, on demand"
-msgstr "Im Datei-Explorer anzeigen, bei Bedarf"
+#: crates/glint-ui/src/components/menus/item.rs
+msgid "Paste into folder"
+msgstr "In Ordner einfügen"
 
 #: crates/glint-ui/src/components/menus/folder.rs
 msgid "Edit the connection…"
@@ -3746,11 +3726,6 @@ msgstr "Verbindung bearbeiten…"
 #: crates/glint-ui/src/components/menus/folder.rs
 msgid "Remove the connection…"
 msgstr "Verbindung entfernen…"
-
-#: crates/glint-ui/src/components/menus/folder.rs
-#: crates/glint-ui/src/components/menus/item.rs
-msgid "Paste into folder"
-msgstr "In Ordner einfügen"
 
 #: crates/glint-ui/src/components/menus/folder.rs
 #: crates/glint-ui/src/components/menus/item.rs
@@ -3964,10 +3939,6 @@ msgstr "Ausgeblendet"
 #: crates/glint-ui/src/components/menus/head.rs
 msgid "Points to {name}"
 msgstr "Verweist auf {name}"
-
-#: crates/glint-ui/src/components/menus/item.rs
-msgid "Read-only: on a remote connection"
-msgstr "Schreibgeschützt: bei einer Remoteverbindung"
 
 #: crates/glint-ui/src/components/menus/item.rs
 msgid "The other pane shows nothing that can take items"
@@ -4663,12 +4634,10 @@ msgid "Keyboard shortcuts"
 msgstr "Tastenkombinationen"
 
 #: crates/glint-ui/src/components/palette/commands.rs
-msgid ""
-"Add a remote connection: a cloud (Google Drive, OneDrive, Dropbox and 60 "
-"more), an S3 bucket, a WebDAV or an SFTP server"
-msgstr ""
-"Remoteverbindung hinzufügen: eine Cloud (Google Drive, OneDrive, Dropbox und "
-"60 weitere), ein S3-Bucket, ein WebDAV- oder ein SFTP-Server"
+#: crates/glint-ui/src/components/sidebar/mod.rs
+#: crates/glint-ui/src/dialogs/remote.rs
+msgid "Add a remote connection"
+msgstr "Remoteverbindung hinzufügen"
 
 #: crates/glint-ui/src/components/palette/commands.rs
 #: crates/glint-ui/src/components/sidebar/workspaces.rs
@@ -5667,12 +5636,6 @@ msgid "Light"
 msgstr "Hell"
 
 #: crates/glint-ui/src/components/preview/picture.rs
-#: crates/glint-ui/src/components/preview/player/mod.rs
-#: crates/glint-ui/src/components/settings/about.rs
-msgid "Downloading…"
-msgstr "Wird heruntergeladen…"
-
-#: crates/glint-ui/src/components/preview/picture.rs
 #: crates/glint-ui/src/dialogs/compare_files.rs
 msgid "This image can't be shown here"
 msgstr "Dieses Bild kann hier nicht angezeigt werden"
@@ -6039,6 +6002,10 @@ msgid "Downloading {percent}%"
 msgstr "Wird heruntergeladen: {percent} %"
 
 #: crates/glint-ui/src/components/settings/about.rs
+msgid "Downloading…"
+msgstr "Wird heruntergeladen…"
+
+#: crates/glint-ui/src/components/settings/about.rs
 msgid "Glint updates through Scoop, then starts again"
 msgstr "Glint wird über Scoop aktualisiert und startet dann neu"
 
@@ -6356,7 +6323,6 @@ msgstr "Die Sofortsuche ist hier nicht verfügbar"
 #: crates/glint-ui/src/components/settings/backend.rs
 #: crates/glint-ui/src/components/status_bar/index.rs
 #: crates/glint-ui/src/dialogs/action_run.rs
-#: crates/glint-ui/src/dialogs/cloud_setup.rs
 #: crates/glint-ui/src/explorer/source.rs
 msgid "Glint's window isn't open"
 msgstr "Das Fenster von Glint ist nicht geöffnet"
@@ -6368,204 +6334,6 @@ msgstr "Einstellungen importieren"
 #: crates/glint-ui/src/components/settings/backend.rs
 msgid "Export settings"
 msgstr "Einstellungen exportieren"
-
-#: crates/glint-ui/src/components/settings/clouds.rs
-msgid "Google Drive"
-msgstr "Google Drive"
-
-#: crates/glint-ui/src/components/settings/clouds.rs
-msgid "OneDrive"
-msgstr "OneDrive"
-
-#: crates/glint-ui/src/components/settings/clouds.rs
-msgid "Dropbox"
-msgstr "Dropbox"
-
-#: crates/glint-ui/src/components/settings/clouds.rs
-msgid "Box"
-msgstr "Box"
-
-#: crates/glint-ui/src/components/settings/clouds.rs
-msgid "pCloud"
-msgstr "pCloud"
-
-#: crates/glint-ui/src/components/settings/clouds.rs
-msgid "MEGA"
-msgstr "MEGA"
-
-#: crates/glint-ui/src/components/settings/clouds.rs
-msgid "Proton Drive"
-msgstr "Proton Drive"
-
-#: crates/glint-ui/src/components/settings/clouds.rs
-msgid "iCloud Drive"
-msgstr "iCloud Drive"
-
-#: crates/glint-ui/src/components/settings/clouds.rs
-msgid "Amazon S3 and compatible"
-msgstr "Amazon S3 und kompatible"
-
-#: crates/glint-ui/src/components/settings/clouds.rs
-msgid "Backblaze B2"
-msgstr "Backblaze B2"
-
-#: crates/glint-ui/src/components/settings/clouds.rs
-msgid "Azure Blob Storage"
-msgstr "Azure Blob Storage"
-
-#: crates/glint-ui/src/components/settings/clouds.rs
-msgid "Azure Files"
-msgstr "Azure Files"
-
-#: crates/glint-ui/src/components/settings/clouds.rs
-msgid "Google Cloud Storage"
-msgstr "Google Cloud Storage"
-
-#: crates/glint-ui/src/components/settings/clouds.rs
-msgid "Google Photos"
-msgstr "Google Fotos"
-
-#: crates/glint-ui/src/components/settings/clouds.rs
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid "SFTP"
-msgstr "SFTP"
-
-#: crates/glint-ui/src/components/settings/clouds.rs
-msgid "FTP"
-msgstr "FTP"
-
-#: crates/glint-ui/src/components/settings/clouds.rs
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid "Windows share (SMB)"
-msgstr "Windows-Freigabe (SMB)"
-
-#: crates/glint-ui/src/components/settings/clouds.rs
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid "WebDAV"
-msgstr "WebDAV"
-
-#: crates/glint-ui/src/components/settings/clouds.rs
-msgid "A website's files (HTTP)"
-msgstr "Dateien einer Website (HTTP)"
-
-#: crates/glint-ui/src/components/settings/clouds.rs
-msgid "A folder on this PC"
-msgstr "Ein Ordner auf diesem PC"
-
-#: crates/glint-ui/src/components/settings/clouds.rs
-msgid "Yandex Disk"
-msgstr "Yandex Disk"
-
-#: crates/glint-ui/src/components/settings/clouds.rs
-msgid "Encrypted folder (rclone crypt)"
-msgstr "Verschlüsselter Ordner (rclone crypt)"
-
-#: crates/glint-ui/src/components/settings/clouds.rs
-msgid ""
-"Sign out of “{name}”? It goes from rclone's configuration with its sign-in, "
-"so rclone in a terminal loses it too. Nothing on {service} changes."
-msgstr ""
-"Von „{name}“ abmelden? Es wird samt Anmeldung aus der Konfiguration von "
-"rclone entfernt, sodass auch rclone in einem Terminal es verliert. Auf "
-"{service} ändert sich nichts."
-
-#: crates/glint-ui/src/components/settings/clouds.rs
-msgid ""
-"Sign out of “{name}”? It goes from rclone's configuration with its sign-in, "
-"so rclone in a terminal loses it too, and its place in the sidebar goes. "
-"Nothing on {service} changes."
-msgstr ""
-"Von „{name}“ abmelden? Es wird samt Anmeldung aus der Konfiguration von "
-"rclone entfernt, sodass auch rclone in einem Terminal es verliert, und sein "
-"Platz in der Seitenleiste verschwindet. Auf {service} ändert sich nichts."
-
-#: crates/glint-ui/src/components/settings/clouds.rs
-msgid ""
-"Sign out of “{name}”? It goes from rclone's configuration with its sign-in, "
-"so rclone in a terminal loses it too, and its places in the sidebar go. "
-"Nothing on {service} changes."
-msgstr ""
-"Von „{name}“ abmelden? Es wird samt Anmeldung aus der Konfiguration von "
-"rclone entfernt, sodass auch rclone in einem Terminal es verliert, und seine "
-"Plätze in der Seitenleiste verschwinden. Auf {service} ändert sich nichts."
-
-#: crates/glint-ui/src/components/settings/clouds.rs
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid "Sign out"
-msgstr "Abmelden"
-
-#: crates/glint-ui/src/components/settings/clouds.rs
-msgid "Couldn't sign out of “{name}”"
-msgstr "Abmeldung von „{name}“ fehlgeschlagen"
-
-#: crates/glint-ui/src/components/settings/clouds.rs
-msgid ""
-"Google Drive, OneDrive, Dropbox and 60 more clouds open like folders with "
-"rclone, and Folder rules can keep folders in sync with them."
-msgstr ""
-"Google Drive, OneDrive, Dropbox und 60 weitere Clouds öffnen sich mit rclone "
-"wie Ordner, und Ordnerregeln können Ordner mit ihnen synchron halten."
-
-#: crates/glint-ui/src/components/settings/clouds.rs
-#: crates/glint-ui/src/components/settings/pages.rs
-#: crates/glint-ui/src/components/settings/tools.rs
-msgid "Clouds"
-msgstr "Clouds"
-
-#: crates/glint-ui/src/components/settings/clouds.rs
-msgid "Its configuration, shared with rclone in your terminals: {config}"
-msgstr "Seine Konfiguration, geteilt mit rclone in Ihren Terminals: {config}"
-
-#: crates/glint-ui/src/components/settings/clouds.rs
-msgid "Reading rclone…"
-msgstr "rclone wird gelesen…"
-
-#: crates/glint-ui/src/components/settings/clouds.rs
-#: crates/glint-ui/src/dialogs/cloud_setup.rs
-msgid "Connect a cloud"
-msgstr "Cloud verbinden"
-
-#: crates/glint-ui/src/components/settings/clouds.rs
-msgid "Its configuration is encrypted"
-msgstr "Seine Konfiguration ist verschlüsselt"
-
-#: crates/glint-ui/src/components/settings/clouds.rs
-msgid "Its password unlocks it until Glint closes"
-msgstr "Mit seinem Kennwort ist sie entsperrt, bis Glint geschlossen wird"
-
-#: crates/glint-ui/src/components/settings/clouds.rs
-#: crates/glint-ui/src/dialogs/cloud_setup.rs
-msgid "rclone's configuration password"
-msgstr "Konfigurationskennwort von rclone"
-
-#: crates/glint-ui/src/components/settings/clouds.rs
-#: crates/glint-ui/src/dialogs/cloud_setup.rs
-msgid "Unlock"
-msgstr "Entsperren"
-
-#: crates/glint-ui/src/components/settings/clouds.rs
-msgid "In the sidebar"
-msgstr "In der Seitenleiste"
-
-#: crates/glint-ui/src/components/settings/clouds.rs
-msgid "Show in the sidebar"
-msgstr "In der Seitenleiste anzeigen"
-
-#: crates/glint-ui/src/components/settings/clouds.rs
-msgid "Show {name} in the sidebar"
-msgstr "{name} in der Seitenleiste anzeigen"
-
-#: crates/glint-ui/src/components/settings/clouds.rs
-msgid "Sign out of “{name}”"
-msgstr "Von „{name}“ abmelden"
-
-#: crates/glint-ui/src/components/settings/clouds.rs
-msgid "Take it out of rclone's configuration, with its sign-in"
-msgstr "Mit der Anmeldung aus der Konfiguration von rclone entfernen"
-
-#: crates/glint-ui/src/components/settings/clouds.rs
-msgid "No clouds yet: Connect a cloud signs in to one."
-msgstr "Noch keine Clouds: „Cloud verbinden“ meldet bei einer an."
 
 #: crates/glint-ui/src/components/settings/general.rs
 msgid "Binaries"
@@ -7564,24 +7332,6 @@ msgid "Update all"
 msgstr "Alle aktualisieren"
 
 #: crates/glint-ui/src/components/settings/overview.rs
-msgid "rclone isn't installed yet"
-msgstr "rclone ist noch nicht installiert"
-
-#: crates/glint-ui/src/components/settings/overview.rs
-msgid "None connected"
-msgstr "Keine verbunden"
-
-#: crates/glint-ui/src/components/settings/overview.rs
-msgid "{n} connected"
-msgstr "{n} verbunden"
-
-#: crates/glint-ui/src/components/settings/overview.rs
-#: crates/glint-ui/src/components/settings/pages.rs
-#: crates/glint-ui/src/dialogs/cloud_setup.rs
-msgid "Connect"
-msgstr "Verbinden"
-
-#: crates/glint-ui/src/components/settings/overview.rs
 msgid "Follows Windows"
 msgstr "Folgt Windows"
 
@@ -7609,6 +7359,10 @@ msgstr "Durchsuchen"
 #: crates/glint-ui/src/dialogs/shortcuts.rs
 msgid "Search"
 msgstr "Suche"
+
+#: crates/glint-ui/src/components/settings/pages.rs
+msgid "Connect"
+msgstr "Verbinden"
 
 #: crates/glint-ui/src/components/settings/pages.rs
 msgid "Find files"
@@ -7647,10 +7401,6 @@ msgstr "Ein Suchfeld von überall, mit einer Tastenkombination Ihrer Wahl"
 #: crates/glint-ui/src/components/settings/pages.rs
 msgid "Searching what files say, and what to leave out"
 msgstr "Suchen, was in Dateien steht, und was ausgelassen wird"
-
-#: crates/glint-ui/src/components/settings/pages.rs
-msgid "Google Drive, OneDrive, Dropbox and more, as folders"
-msgstr "Google Drive, OneDrive, Dropbox und mehr, als Ordner"
 
 #: crates/glint-ui/src/components/settings/pages.rs
 msgid "What AI agents may do through Glint's MCP server"
@@ -7737,6 +7487,10 @@ msgstr "Dokumente und PDFs"
 #: crates/glint-ui/src/components/settings/tools.rs
 msgid "Archives, backups and data"
 msgstr "Archive, Sicherungen und Daten"
+
+#: crates/glint-ui/src/components/settings/tools.rs
+msgid "Clouds"
+msgstr "Clouds"
 
 #: crates/glint-ui/src/components/settings/tools.rs
 msgid "For developers"
@@ -7860,9 +7614,8 @@ msgid "every option here"
 msgstr "jede Option hier"
 
 #: crates/glint-ui/src/components/settings/transfer.rs
-msgid "without their passwords and keys; a cloud only by its name in rclone"
-msgstr ""
-"ohne ihre Kennwörter und Schlüssel; eine Cloud nur mit ihrem Namen in rclone"
+msgid "without their passwords"
+msgstr "ohne ihre Kennwörter"
 
 #: crates/glint-ui/src/components/settings/transfer.rs
 msgid "their columns, sort and list or grid"
@@ -7897,15 +7650,12 @@ msgid "Settings file"
 msgstr "Einstellungsdatei"
 
 #: crates/glint-ui/src/components/settings/transfer.rs
-#, fuzzy
-#| msgid ""
 msgid ""
 "Settings, pinned folders, saved searches and connections, to bring to "
-"another PC. Never a password: those stay with Windows and rclone."
+"another PC. Never a password: those stay with Windows."
 msgstr ""
-"Einstellungen, angeheftete Ordner, gespeicherte Suchen, Verbindungen und "
-"Ordnerregeln, zur Mitnahme auf einen anderen PC. Nie ein Kennwort: Diese "
-"bleiben bei Windows und rclone."
+"Einstellungen, angeheftete Ordner, gespeicherte Suchen und Verbindungen, zur "
+"Mitnahme auf einen anderen PC. Nie ein Kennwort: Diese bleiben bei Windows."
 
 #: crates/glint-ui/src/components/settings/transfer.rs
 msgid "Export…"
@@ -8039,11 +7789,6 @@ msgid "What's tagged “{tag}”"
 msgstr "Dateien mit dem Tag „{tag}“"
 
 #: crates/glint-ui/src/components/sidebar/mod.rs
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid "Add a remote connection"
-msgstr "Remoteverbindung hinzufügen"
-
-#: crates/glint-ui/src/components/sidebar/mod.rs
 msgid ""
 "Add a remote connection: a cloud (Google Drive, OneDrive, Dropbox and 60 "
 "more), an S3 bucket, a WebDAV server or an SFTP server"
@@ -8106,10 +7851,6 @@ msgstr "Angeheftet"
 #: crates/glint-ui/src/components/sidebar/rows.rs
 msgid "Searches"
 msgstr "Suchen"
-
-#: crates/glint-ui/src/components/sidebar/rows.rs
-msgid "Remote"
-msgstr "Remote"
 
 #: crates/glint-ui/src/components/sidebar/workspaces.rs
 msgid "Saved workspace {name}"
@@ -9512,211 +9253,6 @@ msgstr "{folder} aufräumen"
 msgid "Clean up “{folder}”"
 msgstr "„{folder}“ aufräumen"
 
-#: crates/glint-ui/src/dialogs/cloud_setup.rs
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid "Connected: there's nothing there yet"
-msgstr "Verbunden: Dort ist noch nichts"
-
-#: crates/glint-ui/src/dialogs/cloud_setup.rs
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid "Connected: 1 item at its top"
-msgstr "Verbunden: 1 Element oben"
-
-#: crates/glint-ui/src/dialogs/cloud_setup.rs
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid "Connected: {n} items at its top"
-msgstr "Verbunden: {n} Elemente oben"
-
-#: crates/glint-ui/src/dialogs/cloud_setup.rs
-msgid "Unlocking rclone's configuration…"
-msgstr "Konfiguration von rclone wird entsperrt…"
-
-#: crates/glint-ui/src/dialogs/cloud_setup.rs
-msgid "Setting up {service}…"
-msgstr "{service} wird eingerichtet…"
-
-#: crates/glint-ui/src/dialogs/cloud_setup.rs
-msgid "Asking rclone…"
-msgstr "rclone wird gefragt…"
-
-#: crates/glint-ui/src/dialogs/cloud_setup.rs
-msgid "rclone stopped before it was set up"
-msgstr "rclone wurde vor der Einrichtung beendet"
-
-#: crates/glint-ui/src/dialogs/cloud_setup.rs
-msgid "Signed in. Finishing {service}…"
-msgstr "Angemeldet. {service} wird abgeschlossen…"
-
-#: crates/glint-ui/src/dialogs/cloud_setup.rs
-msgid "Looking inside…"
-msgstr "Inhalt wird angesehen…"
-
-#: crates/glint-ui/src/dialogs/cloud_setup.rs
-msgid "Yes"
-msgstr "Ja"
-
-#: crates/glint-ui/src/dialogs/cloud_setup.rs
-msgid "No"
-msgstr "Nein"
-
-#: crates/glint-ui/src/dialogs/cloud_setup.rs
-#: crates/glint-ui/src/dialogs/marks_export.rs
-msgid "Choose…"
-msgstr "Auswählen…"
-
-#: crates/glint-ui/src/dialogs/cloud_setup.rs
-msgid "Needed"
-msgstr "Erforderlich"
-
-#: crates/glint-ui/src/dialogs/cloud_setup.rs
-msgid "Optional"
-msgstr "Optional"
-
-#: crates/glint-ui/src/dialogs/cloud_setup.rs
-msgid "Looking for rclone…"
-msgstr "rclone wird gesucht…"
-
-#: crates/glint-ui/src/dialogs/cloud_setup.rs
-msgid "rclone signs in to your clouds and reads them for Glint."
-msgstr "rclone meldet sich bei Ihren Clouds an und liest sie für Glint."
-
-#: crates/glint-ui/src/dialogs/cloud_setup.rs
-msgid ""
-"Glint reaches Google Drive, OneDrive, Dropbox, Box, MEGA, S3 and 60 more "
-"clouds through rclone, a free program that's been doing it for years. It's "
-"not on this PC yet."
-msgstr ""
-"Glint erreicht Google Drive, OneDrive, Dropbox, Box, MEGA, S3 und 60 weitere "
-"Clouds über rclone, ein kostenloses Programm, das das seit Jahren tut. Es "
-"ist noch nicht auf diesem PC."
-
-#: crates/glint-ui/src/dialogs/cloud_setup.rs
-msgid "I've installed it"
-msgstr "Ich habe es installiert"
-
-#: crates/glint-ui/src/dialogs/cloud_setup.rs
-msgid ""
-"Your rclone configuration is encrypted. Its password unlocks it until Glint "
-"closes ({config})."
-msgstr ""
-"Ihre rclone-Konfiguration ist verschlüsselt. Ihr Kennwort entsperrt sie, bis "
-"Glint geschlossen wird ({config})."
-
-#: crates/glint-ui/src/dialogs/cloud_setup.rs
-msgid ""
-"Your rclone configuration is encrypted. Its password unlocks it until Glint "
-"closes."
-msgstr ""
-"Ihre rclone-Konfiguration ist verschlüsselt. Ihr Kennwort entsperrt sie, bis "
-"Glint geschlossen wird."
-
-#: crates/glint-ui/src/dialogs/cloud_setup.rs
-msgid "rclone asks:"
-msgstr "rclone fragt:"
-
-#: crates/glint-ui/src/dialogs/cloud_setup.rs
-msgid ""
-"Sign in to {service} in your browser, and allow rclone there. This carries "
-"on by itself once you have."
-msgstr ""
-"Melden Sie sich in Ihrem Browser bei {service} an und erlauben Sie dort "
-"rclone. Danach geht es von allein weiter."
-
-#: crates/glint-ui/src/dialogs/cloud_setup.rs
-msgid "Open the sign-in page again"
-msgstr "Anmeldeseite erneut öffnen"
-
-#: crates/glint-ui/src/dialogs/cloud_setup.rs
-msgid "Unlock it"
-msgstr "Entsperren"
-
-#: crates/glint-ui/src/dialogs/cloud_setup.rs
-msgid "Its name in Glint"
-msgstr "Name in Glint"
-
-#: crates/glint-ui/src/dialogs/cloud_setup.rs
-msgid ""
-"It opens read-only, like Glint's other remotes: what you open or copy out is "
-"downloaded. Folder rules can keep a folder of yours in sync with it."
-msgstr ""
-"Sie öffnet sich schreibgeschützt, wie die anderen Remotes von Glint: Was Sie "
-"öffnen oder herauskopieren, wird heruntergeladen. Mit Ordnerregeln können "
-"Sie einen Ihrer Ordner damit synchron halten."
-
-#: crates/glint-ui/src/dialogs/cloud_setup.rs
-msgid "Signs in in your browser"
-msgstr "Anmeldung im Browser"
-
-#: crates/glint-ui/src/dialogs/cloud_setup.rs
-msgid "Search {n} services"
-msgstr "{n} Dienste durchsuchen"
-
-#: crates/glint-ui/src/dialogs/cloud_setup.rs
-msgid "Already in rclone {version}"
-msgstr "Schon in rclone {version}"
-
-#: crates/glint-ui/src/dialogs/cloud_setup.rs
-msgid "Already in rclone"
-msgstr "Schon in rclone"
-
-#: crates/glint-ui/src/dialogs/cloud_setup.rs
-msgid "Which cloud?"
-msgstr "Welche Cloud?"
-
-#: crates/glint-ui/src/dialogs/cloud_setup.rs
-msgid "Or connect another"
-msgstr "Oder eine andere verbinden"
-
-#: crates/glint-ui/src/dialogs/cloud_setup.rs
-msgid "Search services"
-msgstr "Dienste durchsuchen"
-
-#: crates/glint-ui/src/dialogs/cloud_setup.rs
-msgid "Services"
-msgstr "Dienste"
-
-#: crates/glint-ui/src/dialogs/cloud_setup.rs
-msgid ""
-"Optional: rclone signs in as its own app otherwise. Google is retiring "
-"rclone's shared one for Drive, so yours keeps working."
-msgstr ""
-"Optional: Sonst meldet sich rclone als eigene App an. Google stellt die "
-"gemeinsame App von rclone für Drive ein, damit Ihre weiterhin funktioniert."
-
-#: crates/glint-ui/src/dialogs/cloud_setup.rs
-msgid "Optional: rclone signs in as its own app otherwise."
-msgstr "Optional: Sonst meldet sich rclone als eigene App an."
-
-#: crates/glint-ui/src/dialogs/cloud_setup.rs
-msgid "My own app (client ID)"
-msgstr "Meine eigene App (Client-ID)"
-
-#: crates/glint-ui/src/dialogs/cloud_setup.rs
-msgid ""
-"You sign in on {service}'s own page, in your browser: Glint never sees your "
-"password. rclone keeps the sign-in in its configuration."
-msgstr ""
-"Sie melden sich auf der eigenen Seite von {service} in Ihrem Browser an: "
-"Glint sieht Ihr Kennwort nie. rclone behält die Anmeldung in seiner "
-"Konfiguration."
-
-#: crates/glint-ui/src/dialogs/cloud_setup.rs
-msgid "Other clouds"
-msgstr "Andere Clouds"
-
-#: crates/glint-ui/src/dialogs/cloud_setup.rs
-msgid "Sign in"
-msgstr "Anmelden"
-
-#: crates/glint-ui/src/dialogs/cloud_setup.rs
-msgid "Continue"
-msgstr "Weiter"
-
-#: crates/glint-ui/src/dialogs/cloud_setup.rs
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid "Add and open"
-msgstr "Hinzufügen und öffnen"
-
 #: crates/glint-ui/src/dialogs/comment.rs
 msgid "{used} of 64 KB"
 msgstr "{used} von 64 KB"
@@ -10516,6 +10052,10 @@ msgid "A file XYplorer's tagload brings in"
 msgstr "Eine Datei, die tagload von XYplorer einliest"
 
 #: crates/glint-ui/src/dialogs/marks_export.rs
+msgid "Choose…"
+msgstr "Auswählen…"
+
+#: crates/glint-ui/src/dialogs/marks_export.rs
 msgid ""
 "Keep the file in “{name}” or a folder above it: the paths in it are written "
 "from where it is"
@@ -10809,6 +10349,18 @@ msgid "Compress {what} with a password"
 msgstr "{what} mit Kennwort komprimieren"
 
 #: crates/glint-ui/src/dialogs/remote.rs
+msgid "Connected: there's nothing there yet"
+msgstr "Verbunden: Dort ist noch nichts"
+
+#: crates/glint-ui/src/dialogs/remote.rs
+msgid "Connected: 1 item at its top"
+msgstr "Verbunden: 1 Element oben"
+
+#: crates/glint-ui/src/dialogs/remote.rs
+msgid "Connected: {n} items at its top"
+msgstr "Verbunden: {n} Elemente oben"
+
+#: crates/glint-ui/src/dialogs/remote.rs
 msgid ""
 "Remove the connection “{name}”? Its secret goes from Credential Manager; "
 "nothing on it changes."
@@ -10821,58 +10373,10 @@ msgid "Remove the connection"
 msgstr "Verbindung entfernen"
 
 #: crates/glint-ui/src/dialogs/remote.rs
-msgid ""
-"Sign out of it as well? “{name}” goes from rclone's configuration, with its "
-"sign-in, so rclone in a terminal loses it too."
-msgstr ""
-"Auch davon abmelden? „{name}“ wird samt Anmeldung aus der Konfiguration von "
-"rclone entfernt, sodass auch rclone in einem Terminal sie verliert."
-
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid "Keep it in rclone"
-msgstr "In rclone behalten"
-
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid "Couldn't take it out of rclone"
-msgstr "Es konnte nicht aus rclone entfernt werden"
-
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid "A cloud"
-msgstr "Eine Cloud"
-
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid "Google Drive, OneDrive, Dropbox and 60 more"
-msgstr "Google Drive, OneDrive, Dropbox und 60 weitere"
-
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid "S3-compatible storage"
-msgstr "S3-kompatibler Speicher"
-
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid "Amazon S3, Cloudflare R2, Backblaze B2, MinIO…"
-msgstr "Amazon S3, Cloudflare R2, Backblaze B2, MinIO…"
-
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid "Nextcloud, a NAS, dufs…"
-msgstr "Nextcloud, ein NAS, dufs…"
-
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid "A server you reach with SSH"
-msgstr "Ein Server, den Sie über SSH erreichen"
-
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid "A NAS or another PC: read and write, through Windows"
-msgstr "Ein NAS oder ein anderer PC: lesen und schreiben, über Windows"
-
-#: crates/glint-ui/src/dialogs/remote.rs
 msgid "Couldn't keep the secret in Credential Manager"
 msgstr ""
 "Das Geheimnis konnte nicht in der Anmeldeinformationsverwaltung gespeichert "
 "werden"
-
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid "Photos backup"
-msgstr "Fotosicherung"
 
 #: crates/glint-ui/src/dialogs/remote.rs
 msgid "My NAS"
@@ -10883,162 +10387,14 @@ msgid "Kept in Credential Manager: type to change it"
 msgstr "In der Anmeldeinformationsverwaltung gespeichert: Zum Ändern eingeben"
 
 #: crates/glint-ui/src/dialogs/remote.rs
-msgid "https://cloud.example.com/remote.php/dav/files/you/"
-msgstr "https://cloud.example.com/remote.php/dav/files/you/"
-
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid "us-east-1"
-msgstr "us-east-1"
-
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid "nas.local"
-msgstr "nas.local"
-
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid "22"
-msgstr "22"
-
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid "~/.ssh/id_ed25519"
-msgstr "~/.ssh/id_ed25519"
-
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid ""
-"For a server Windows won't sign in to: one that lets in guests only, doesn't "
-"sign what it sends, or already has another account signed in. Windows' "
-"settings stay as they are."
-msgstr ""
-"Für einen Server, bei dem sich Windows nicht anmeldet: einen, der nur Gäste "
-"hereinlässt, nicht signiert, was er sendet, oder bei dem schon ein anderes "
-"Konto angemeldet ist. Die Einstellungen von Windows bleiben, wie sie sind."
-
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid ""
-"rclone opens the share on its own. Install it once, then add the connection."
-msgstr ""
-"rclone öffnet die Freigabe selbst. Installieren Sie es einmal und fügen Sie "
-"dann die Verbindung hinzu."
-
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid "Read-only, through rclone"
-msgstr "Schreibgeschützt, über rclone"
-
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid "Edit “{name}”"
-msgstr "„{name}“ bearbeiten"
-
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid "Connecting a cloud isn't part of this build."
-msgstr "Das Verbinden einer Cloud ist nicht Teil dieser Version."
-
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid "Through rclone: sign in once, then open it like a folder"
-msgstr "Über rclone: einmal anmelden, dann wie einen Ordner öffnen"
-
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid "In rclone"
-msgstr "In rclone"
-
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid ""
-"The remote it opens, in rclone's configuration: rclone keeps its sign-in."
-msgstr ""
-"Das Remote, das geöffnet wird, in der Konfiguration von rclone: rclone "
-"behält die Anmeldung."
-
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid "Folder on it"
-msgstr "Ordner darauf"
-
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid "Where it opens; empty for its top."
-msgstr "Wo es sich öffnet; leer für die oberste Ebene."
-
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid ""
-"Empty for Amazon S3. R2: https://<account>.r2.cloudflarestorage.com · B2: "
-"https://s3.<region>.backblazeb2.com"
-msgstr ""
-"Leer für Amazon S3. R2: https://<account>.r2.cloudflarestorage.com · B2: "
-"https://s3.<region>.backblazeb2.com"
-
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid "Region"
-msgstr "Region"
-
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid "R2 takes “auto”."
-msgstr "R2 verwendet „auto“."
-
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid "Bucket"
-msgstr "Bucket"
-
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid "Access key ID"
-msgstr "Zugriffsschlüssel-ID"
-
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid "Empty for a public bucket."
-msgstr "Leer für einen öffentlichen Bucket."
-
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid "Secret access key"
-msgstr "Geheimer Zugriffsschlüssel"
-
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid "Folder in it"
-msgstr "Ordner darin"
-
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid "Where it opens; empty for the bucket's top."
-msgstr "Wo es sich öffnet; leer für die oberste Ebene des Buckets."
-
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid "Server"
-msgstr "Server"
-
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid "Its name or address; a name ~/.ssh/config knows will do."
-msgstr "Name oder Adresse; ein Name, den ~/.ssh/config kennt, genügt."
-
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid "Port"
-msgstr "Port"
-
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid "User name"
-msgstr "Benutzername"
-
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid ""
-"Or a key's passphrase. Empty to sign in as ssh does: with your SSH agent, or "
-"your keys in ~/.ssh."
-msgstr ""
-"Oder die Passphrase eines Schlüssels. Leer, um sich wie bei ssh anzumelden: "
-"mit Ihrem SSH-Agent oder Ihren Schlüsseln in ~/.ssh."
-
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid "Key file"
-msgstr "Schlüsseldatei"
-
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid "Empty for ssh's own choice."
-msgstr "Leer für die eigene Wahl von ssh."
-
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid ""
-"Where it opens: below the folder it signs in to, or from / when it starts "
-"with one."
-msgstr ""
-"Wo es sich öffnet: unterhalb des Ordners, in dem man angemeldet wird, oder "
-"ab /, wenn es mit einem beginnt."
-
-#: crates/glint-ui/src/dialogs/remote.rs
 msgid "The share, or a folder in it, as File Explorer's address bar takes it."
 msgstr ""
 "Die Freigabe oder ein Ordner darin, so wie die Adressleiste des "
 "Datei-Explorers sie annimmt."
+
+#: crates/glint-ui/src/dialogs/remote.rs
+msgid "User name"
+msgstr "Benutzername"
 
 #: crates/glint-ui/src/dialogs/remote.rs
 msgid ""
@@ -11049,88 +10405,8 @@ msgstr ""
 "schon tut. Ein eigenes Konto des NAS kann NAS\\name lauten."
 
 #: crates/glint-ui/src/dialogs/remote.rs
-msgid "Empty for a server that doesn't ask."
-msgstr "Leer für einen Server, der nicht fragt."
-
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid "Where it opens; empty for the address's own."
-msgstr "Wo es sich öffnet; leer für die Standardeinstellung der Adresse."
-
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid ""
-"Downloads each picture shown (up to 16 MB), which a paid bucket charges for."
-msgstr ""
-"Lädt jedes angezeigte Bild herunter (bis zu 16 MB), was ein "
-"kostenpflichtiger Bucket berechnet."
-
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid "Downloads each picture shown (up to 16 MB)."
-msgstr "Lädt jedes angezeigte Bild herunter (bis zu 16 MB)."
-
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid "Thumbnails of pictures in the grid"
-msgstr "Miniaturansichten von Bildern im Raster"
-
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid "Glint hasn't seen this server before. Its host key:"
-msgstr "Glint kennt diesen Server noch nicht. Sein Host-Schlüssel:"
-
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid ""
-"Trust it only if that's the server's: whoever runs it can tell you (on the "
-"server, ssh-keygen -lf on its key). Glint keeps it in a list of its own, and "
-"won't connect if it ever changes."
-msgstr ""
-"Vertrauen Sie ihm nur, wenn er dem Server gehört: Wer ihn betreibt, kann es "
-"Ihnen sagen (auf dem Server: ssh-keygen -lf auf seinen Schlüssel). Glint "
-"speichert ihn in einer eigenen Liste und verbindet sich nicht mehr, falls er "
-"sich je ändert."
-
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid "Trust it and test again"
-msgstr "Vertrauen und erneut testen"
-
-#: crates/glint-ui/src/dialogs/remote.rs
 msgid "Connecting…"
 msgstr "Verbindung wird hergestellt…"
-
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid ""
-"Glint only reads it: nothing there is changed. Its sign-in stays with "
-"rclone, never in Glint's settings."
-msgstr ""
-"Glint liest nur: Dort wird nichts geändert. Die Anmeldung bleibt bei rclone, "
-"nie in den Einstellungen von Glint."
-
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid ""
-"Glint only reads it: nothing there is changed. The secret access key stays "
-"in Windows Credential Manager, never in Glint's settings."
-msgstr ""
-"Glint liest nur: Dort wird nichts geändert. Der geheime Zugriffsschlüssel "
-"bleibt in der Windows-Anmeldeinformationsverwaltung, nie in den "
-"Einstellungen von Glint."
-
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid ""
-"Glint only reads it: nothing there is changed. The password stays in Windows "
-"Credential Manager, never in Glint's settings, and reaches ssh (Windows' "
-"own) only when it asks."
-msgstr ""
-"Glint liest nur: Dort wird nichts geändert. Das Kennwort bleibt in der "
-"Windows-Anmeldeinformationsverwaltung, nie in den Einstellungen von Glint, "
-"und erreicht ssh (das von Windows) nur auf Nachfrage."
-
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid ""
-"rclone's own SMB client reads it, and Windows' settings stay as they are. "
-"Glint only reads it: nothing there is changed. The password stays in Windows "
-"Credential Manager, never in Glint's settings."
-msgstr ""
-"Der eigene SMB-Client von rclone liest sie, und die Einstellungen von "
-"Windows bleiben, wie sie sind. Glint liest sie nur: Dort wird nichts "
-"geändert. Das Kennwort bleibt in der Windows-Anmeldeinformationsverwaltung, "
-"nie in den Einstellungen von Glint."
 
 #: crates/glint-ui/src/dialogs/remote.rs
 msgid ""
@@ -11143,16 +10419,12 @@ msgstr ""
 "Windows-Anmeldeinformationsverwaltung, nie in den Einstellungen von Glint."
 
 #: crates/glint-ui/src/dialogs/remote.rs
-msgid ""
-"Glint only reads it: nothing there is changed. The password stays in Windows "
-"Credential Manager, never in Glint's settings."
-msgstr ""
-"Glint liest nur: Dort wird nichts geändert. Das Kennwort bleibt in der "
-"Windows-Anmeldeinformationsverwaltung, nie in den Einstellungen von Glint."
-
-#: crates/glint-ui/src/dialogs/remote.rs
 msgid "Test"
 msgstr "Testen"
+
+#: crates/glint-ui/src/dialogs/remote.rs
+msgid "Add and open"
+msgstr "Hinzufügen und öffnen"
 
 #: crates/glint-ui/src/dialogs/remote.rs
 msgid ""
@@ -11163,14 +10435,8 @@ msgstr ""
 "ziehen wie überall sonst"
 
 #: crates/glint-ui/src/dialogs/remote.rs
-msgid "Its folders open read-only; what you open or copy is downloaded"
-msgstr ""
-"Die Ordner werden schreibgeschützt geöffnet; was Sie öffnen oder kopieren, "
-"wird heruntergeladen"
-
-#: crates/glint-ui/src/dialogs/remote.rs
-msgid "Open “{share}” read-only"
-msgstr "„{share}“ schreibgeschützt öffnen"
+msgid "Edit “{name}”"
+msgstr "„{name}“ bearbeiten"
 
 #: crates/glint-ui/src/dialogs/shortcuts.rs
 msgid "Tabs and panes"
@@ -11782,14 +11048,6 @@ msgid "Your {kind} app is making it"
 msgstr "Ihre {kind}-App erstellt es"
 
 #: crates/glint-ui/src/notices.rs
-msgid ""
-"Remote connections are read-only: open a folder in the other pane to copy "
-"into"
-msgstr ""
-"Remoteverbindungen sind schreibgeschützt: Öffnen Sie einen Ordner im anderen "
-"Bereich, um dorthin zu kopieren"
-
-#: crates/glint-ui/src/notices.rs
 msgid "Archives are read-only: open a folder in the other pane to copy into"
 msgstr ""
 "Archive sind schreibgeschützt: Öffnen Sie einen Ordner im anderen Bereich, "
@@ -11953,10 +11211,6 @@ msgid "Extracting {what} from the archive"
 msgstr "{what} wird aus dem Archiv entpackt"
 
 #: crates/glint-ui/src/notices.rs
-msgid "Downloading {what}"
-msgstr "{what} wird heruntergeladen"
-
-#: crates/glint-ui/src/notices.rs
 msgid "Extracting “{name}”"
 msgstr "„{name}“ wird entpackt"
 
@@ -11985,10 +11239,6 @@ msgid "{files} couldn't be extracted"
 msgstr "{files} konnten nicht entpackt werden"
 
 #: crates/glint-ui/src/notices.rs
-msgid "{files} couldn't be downloaded"
-msgstr "{files} konnten nicht heruntergeladen werden"
-
-#: crates/glint-ui/src/notices.rs
 msgid " and {n} more"
 msgstr " und {n} weitere"
 
@@ -11999,10 +11249,6 @@ msgstr "{what} konnte nicht komprimiert werden"
 #: crates/glint-ui/src/notices.rs
 msgid "Couldn't extract {what}"
 msgstr "{what} konnte nicht entpackt werden"
-
-#: crates/glint-ui/src/notices.rs
-msgid "Couldn't download {what}"
-msgstr "{what} konnte nicht heruntergeladen werden"
 
 #: crates/glint-ui/src/notices.rs
 msgid "Couldn't mount “{name}”"
@@ -12061,14 +11307,6 @@ msgid "Couldn't calculate folder sizes"
 msgstr "Ordnergrößen konnten nicht berechnet werden"
 
 #: crates/glint-ui/src/notices.rs
-msgid "Couldn't show it in File Explorer"
-msgstr "Es konnte nicht im Datei-Explorer angezeigt werden"
-
-#: crates/glint-ui/src/notices.rs
-msgid "Couldn't take it out of File Explorer"
-msgstr "Es konnte nicht aus dem Datei-Explorer entfernt werden"
-
-#: crates/glint-ui/src/notices.rs
 msgid "Couldn't rotate {what}"
 msgstr "{what} konnte nicht gedreht werden"
 
@@ -12101,18 +11339,6 @@ msgstr "Speicherplatz wird durch {items} freigegeben"
 #: crates/glint-ui/src/notices.rs
 msgid "{items} no longer always kept on this device"
 msgstr "{items} nicht mehr immer auf diesem Gerät behalten"
-
-#: crates/glint-ui/src/notices.rs
-msgid ""
-"Its files download when an app opens them, while Glint runs. It's read-only "
-"there."
-msgstr ""
-"Seine Dateien werden heruntergeladen, wenn eine App sie öffnet, solange "
-"Glint läuft. Dort ist es schreibgeschützt."
-
-#: crates/glint-ui/src/notices.rs
-msgid "“{name}” is in File Explorer"
-msgstr "„{name}“ ist im Datei-Explorer"
 
 #: crates/glint-ui/src/platform/preview_host.rs
 msgid "Windows' previewers don't run while Glint runs as administrator."
@@ -12279,18 +11505,6 @@ msgstr ""
 #: crates/glint-ui/src/startup.rs
 msgid "In the Recycle Bin"
 msgstr "Im Papierkorb"
-
-#: crates/glint-ui/src/startup.rs
-msgid ""
-"Glint opens them to look and to copy out. To change what's on one, use its "
-"own app or website."
-msgstr ""
-"Glint öffnet sie zum Ansehen und zum Herauskopieren. Um etwas darin zu "
-"ändern, verwenden Sie die zugehörige App oder Website."
-
-#: crates/glint-ui/src/startup.rs
-msgid "Remote connections are read-only here"
-msgstr "Remoteverbindungen sind hier schreibgeschützt"
 
 #: crates/glint-ui/src/startup.rs
 msgid ""
@@ -12509,6 +11723,668 @@ msgstr ""
 #: crates/glint-ui/src/workspace.rs
 msgid "Properties are for files on disk"
 msgstr "Eigenschaften gibt es für Dateien auf dem Datenträger"
+
+#~ msgid "A remote connection, opened read-only"
+#~ msgstr "Eine Remoteverbindung, schreibgeschützt geöffnet"
+
+#~ msgid "Open read-only"
+#~ msgstr "Schreibgeschützt öffnen"
+
+#~ msgid ""
+#~ "Windows lets this PC use one account per server, and File Explorer or a "
+#~ "mapped drive already uses another one there. Glint can open “{share}” "
+#~ "read-only on its own, or sign out there and try again."
+#~ msgstr ""
+#~ "Windows erlaubt diesem PC ein Konto pro Server, und der Datei-Explorer "
+#~ "oder ein verbundenes Laufwerk verwendet dort bereits ein anderes. Glint "
+#~ "kann „{share}“ selbst schreibgeschützt öffnen, oder Sie melden sich dort "
+#~ "ab und versuchen es erneut."
+
+#~ msgid ""
+#~ "{server} lets in guests only, which Windows 11 24H2 and later refuse to "
+#~ "keep this PC safe. Glint can open “{share}” read-only on its own, without "
+#~ "changing Windows, or you can give {server} an account and sign in with it."
+#~ msgstr ""
+#~ "{server} lässt nur Gäste herein, was Windows 11 24H2 und neuer zum Schutz "
+#~ "dieses PCs ablehnen. Glint kann „{share}“ selbst schreibgeschützt öffnen, "
+#~ "ohne Windows zu ändern, oder Sie geben {server} ein Konto und melden sich "
+#~ "damit an."
+
+#~ msgid ""
+#~ "{server} lets in guests only, which this edition of Windows refuses to "
+#~ "keep this PC safe. Glint can open “{share}” read-only on its own, without "
+#~ "changing Windows, or you can give {server} an account and sign in with it."
+#~ msgstr ""
+#~ "{server} lässt nur Gäste herein, was diese Edition von Windows zum Schutz "
+#~ "dieses PCs ablehnt. Glint kann „{share}“ selbst schreibgeschützt öffnen, "
+#~ "ohne Windows zu ändern, oder Sie geben {server} ein Konto und melden sich "
+#~ "damit an."
+
+#~ msgid ""
+#~ "{server} doesn't sign what it sends, which Windows 11 24H2 and later "
+#~ "require. Turn on SMB signing in {server}'s settings, or Glint can open "
+#~ "“{share}” read-only on its own, without changing Windows."
+#~ msgstr ""
+#~ "{server} signiert nicht, was es sendet, was Windows 11 24H2 und neuer "
+#~ "verlangen. Schalten Sie in den Einstellungen von {server} die "
+#~ "SMB-Signierung ein, oder Glint öffnet „{share}“ selbst schreibgeschützt, "
+#~ "ohne Windows zu ändern."
+
+#~ msgid "Stop showing in File Explorer"
+#~ msgstr "Nicht mehr im Datei-Explorer anzeigen"
+
+#~ msgid "Show in File Explorer, on demand"
+#~ msgstr "Im Datei-Explorer anzeigen, bei Bedarf"
+
+#~ msgid "Read-only: on a remote connection"
+#~ msgstr "Schreibgeschützt: bei einer Remoteverbindung"
+
+#~ msgid ""
+#~ "Add a remote connection: a cloud (Google Drive, OneDrive, Dropbox and 60 "
+#~ "more), an S3 bucket, a WebDAV or an SFTP server"
+#~ msgstr ""
+#~ "Remoteverbindung hinzufügen: eine Cloud (Google Drive, OneDrive, Dropbox "
+#~ "und 60 weitere), ein S3-Bucket, ein WebDAV- oder ein SFTP-Server"
+
+#~ msgid "Google Drive"
+#~ msgstr "Google Drive"
+
+#~ msgid "OneDrive"
+#~ msgstr "OneDrive"
+
+#~ msgid "Dropbox"
+#~ msgstr "Dropbox"
+
+#~ msgid "Box"
+#~ msgstr "Box"
+
+#~ msgid "pCloud"
+#~ msgstr "pCloud"
+
+#~ msgid "MEGA"
+#~ msgstr "MEGA"
+
+#~ msgid "Proton Drive"
+#~ msgstr "Proton Drive"
+
+#~ msgid "iCloud Drive"
+#~ msgstr "iCloud Drive"
+
+#~ msgid "Amazon S3 and compatible"
+#~ msgstr "Amazon S3 und kompatible"
+
+#~ msgid "Backblaze B2"
+#~ msgstr "Backblaze B2"
+
+#~ msgid "Azure Blob Storage"
+#~ msgstr "Azure Blob Storage"
+
+#~ msgid "Azure Files"
+#~ msgstr "Azure Files"
+
+#~ msgid "Google Cloud Storage"
+#~ msgstr "Google Cloud Storage"
+
+#~ msgid "Google Photos"
+#~ msgstr "Google Fotos"
+
+#~ msgid "SFTP"
+#~ msgstr "SFTP"
+
+#~ msgid "FTP"
+#~ msgstr "FTP"
+
+#~ msgid "Windows share (SMB)"
+#~ msgstr "Windows-Freigabe (SMB)"
+
+#~ msgid "WebDAV"
+#~ msgstr "WebDAV"
+
+#~ msgid "A website's files (HTTP)"
+#~ msgstr "Dateien einer Website (HTTP)"
+
+#~ msgid "A folder on this PC"
+#~ msgstr "Ein Ordner auf diesem PC"
+
+#~ msgid "Yandex Disk"
+#~ msgstr "Yandex Disk"
+
+#~ msgid "Encrypted folder (rclone crypt)"
+#~ msgstr "Verschlüsselter Ordner (rclone crypt)"
+
+#~ msgid ""
+#~ "Sign out of “{name}”? It goes from rclone's configuration with its "
+#~ "sign-in, so rclone in a terminal loses it too. Nothing on {service} "
+#~ "changes."
+#~ msgstr ""
+#~ "Von „{name}“ abmelden? Es wird samt Anmeldung aus der Konfiguration von "
+#~ "rclone entfernt, sodass auch rclone in einem Terminal es verliert. Auf "
+#~ "{service} ändert sich nichts."
+
+#~ msgid ""
+#~ "Sign out of “{name}”? It goes from rclone's configuration with its "
+#~ "sign-in, so rclone in a terminal loses it too, and its place in the "
+#~ "sidebar goes. Nothing on {service} changes."
+#~ msgstr ""
+#~ "Von „{name}“ abmelden? Es wird samt Anmeldung aus der Konfiguration von "
+#~ "rclone entfernt, sodass auch rclone in einem Terminal es verliert, und "
+#~ "sein Platz in der Seitenleiste verschwindet. Auf {service} ändert sich "
+#~ "nichts."
+
+#~ msgid ""
+#~ "Sign out of “{name}”? It goes from rclone's configuration with its "
+#~ "sign-in, so rclone in a terminal loses it too, and its places in the "
+#~ "sidebar go. Nothing on {service} changes."
+#~ msgstr ""
+#~ "Von „{name}“ abmelden? Es wird samt Anmeldung aus der Konfiguration von "
+#~ "rclone entfernt, sodass auch rclone in einem Terminal es verliert, und "
+#~ "seine Plätze in der Seitenleiste verschwinden. Auf {service} ändert sich "
+#~ "nichts."
+
+#~ msgid "Sign out"
+#~ msgstr "Abmelden"
+
+#~ msgid "Couldn't sign out of “{name}”"
+#~ msgstr "Abmeldung von „{name}“ fehlgeschlagen"
+
+#~ msgid ""
+#~ "Google Drive, OneDrive, Dropbox and 60 more clouds open like folders with "
+#~ "rclone, and Folder rules can keep folders in sync with them."
+#~ msgstr ""
+#~ "Google Drive, OneDrive, Dropbox und 60 weitere Clouds öffnen sich mit "
+#~ "rclone wie Ordner, und Ordnerregeln können Ordner mit ihnen synchron "
+#~ "halten."
+
+#~ msgid "Its configuration, shared with rclone in your terminals: {config}"
+#~ msgstr ""
+#~ "Seine Konfiguration, geteilt mit rclone in Ihren Terminals: {config}"
+
+#~ msgid "Reading rclone…"
+#~ msgstr "rclone wird gelesen…"
+
+#~ msgid "Connect a cloud"
+#~ msgstr "Cloud verbinden"
+
+#~ msgid "Its configuration is encrypted"
+#~ msgstr "Seine Konfiguration ist verschlüsselt"
+
+#~ msgid "Its password unlocks it until Glint closes"
+#~ msgstr "Mit seinem Kennwort ist sie entsperrt, bis Glint geschlossen wird"
+
+#~ msgid "rclone's configuration password"
+#~ msgstr "Konfigurationskennwort von rclone"
+
+#~ msgid "Unlock"
+#~ msgstr "Entsperren"
+
+#~ msgid "In the sidebar"
+#~ msgstr "In der Seitenleiste"
+
+#~ msgid "Show in the sidebar"
+#~ msgstr "In der Seitenleiste anzeigen"
+
+#~ msgid "Show {name} in the sidebar"
+#~ msgstr "{name} in der Seitenleiste anzeigen"
+
+#~ msgid "Sign out of “{name}”"
+#~ msgstr "Von „{name}“ abmelden"
+
+#~ msgid "Take it out of rclone's configuration, with its sign-in"
+#~ msgstr "Mit der Anmeldung aus der Konfiguration von rclone entfernen"
+
+#~ msgid "No clouds yet: Connect a cloud signs in to one."
+#~ msgstr "Noch keine Clouds: „Cloud verbinden“ meldet bei einer an."
+
+#~ msgid "rclone isn't installed yet"
+#~ msgstr "rclone ist noch nicht installiert"
+
+#~ msgid "None connected"
+#~ msgstr "Keine verbunden"
+
+#~ msgid "{n} connected"
+#~ msgstr "{n} verbunden"
+
+#~ msgid "Google Drive, OneDrive, Dropbox and more, as folders"
+#~ msgstr "Google Drive, OneDrive, Dropbox und mehr, als Ordner"
+
+#~ msgid "without their passwords and keys; a cloud only by its name in rclone"
+#~ msgstr ""
+#~ "ohne ihre Kennwörter und Schlüssel; eine Cloud nur mit ihrem Namen in "
+#~ "rclone"
+
+#~ msgid ""
+#~ "Settings, pinned folders, saved searches and connections, to bring to "
+#~ "another PC. Never a password: those stay with Windows and rclone."
+#~ msgstr ""
+#~ "Einstellungen, angeheftete Ordner, gespeicherte Suchen, Verbindungen und "
+#~ "Ordnerregeln, zur Mitnahme auf einen anderen PC. Nie ein Kennwort: Diese "
+#~ "bleiben bei Windows und rclone."
+
+#~ msgid "Remote"
+#~ msgstr "Remote"
+
+#~ msgid "Unlocking rclone's configuration…"
+#~ msgstr "Konfiguration von rclone wird entsperrt…"
+
+#~ msgid "Setting up {service}…"
+#~ msgstr "{service} wird eingerichtet…"
+
+#~ msgid "Asking rclone…"
+#~ msgstr "rclone wird gefragt…"
+
+#~ msgid "rclone stopped before it was set up"
+#~ msgstr "rclone wurde vor der Einrichtung beendet"
+
+#~ msgid "Signed in. Finishing {service}…"
+#~ msgstr "Angemeldet. {service} wird abgeschlossen…"
+
+#~ msgid "Looking inside…"
+#~ msgstr "Inhalt wird angesehen…"
+
+#~ msgid "Yes"
+#~ msgstr "Ja"
+
+#~ msgid "No"
+#~ msgstr "Nein"
+
+#~ msgid "Needed"
+#~ msgstr "Erforderlich"
+
+#~ msgid "Optional"
+#~ msgstr "Optional"
+
+#~ msgid "Looking for rclone…"
+#~ msgstr "rclone wird gesucht…"
+
+#~ msgid "rclone signs in to your clouds and reads them for Glint."
+#~ msgstr "rclone meldet sich bei Ihren Clouds an und liest sie für Glint."
+
+#~ msgid ""
+#~ "Glint reaches Google Drive, OneDrive, Dropbox, Box, MEGA, S3 and 60 more "
+#~ "clouds through rclone, a free program that's been doing it for years. "
+#~ "It's not on this PC yet."
+#~ msgstr ""
+#~ "Glint erreicht Google Drive, OneDrive, Dropbox, Box, MEGA, S3 und 60 "
+#~ "weitere Clouds über rclone, ein kostenloses Programm, das das seit Jahren "
+#~ "tut. Es ist noch nicht auf diesem PC."
+
+#~ msgid "I've installed it"
+#~ msgstr "Ich habe es installiert"
+
+#~ msgid ""
+#~ "Your rclone configuration is encrypted. Its password unlocks it until "
+#~ "Glint closes ({config})."
+#~ msgstr ""
+#~ "Ihre rclone-Konfiguration ist verschlüsselt. Ihr Kennwort entsperrt sie, "
+#~ "bis Glint geschlossen wird ({config})."
+
+#~ msgid ""
+#~ "Your rclone configuration is encrypted. Its password unlocks it until "
+#~ "Glint closes."
+#~ msgstr ""
+#~ "Ihre rclone-Konfiguration ist verschlüsselt. Ihr Kennwort entsperrt sie, "
+#~ "bis Glint geschlossen wird."
+
+#~ msgid "rclone asks:"
+#~ msgstr "rclone fragt:"
+
+#~ msgid ""
+#~ "Sign in to {service} in your browser, and allow rclone there. This "
+#~ "carries on by itself once you have."
+#~ msgstr ""
+#~ "Melden Sie sich in Ihrem Browser bei {service} an und erlauben Sie dort "
+#~ "rclone. Danach geht es von allein weiter."
+
+#~ msgid "Open the sign-in page again"
+#~ msgstr "Anmeldeseite erneut öffnen"
+
+#~ msgid "Unlock it"
+#~ msgstr "Entsperren"
+
+#~ msgid "Its name in Glint"
+#~ msgstr "Name in Glint"
+
+#~ msgid ""
+#~ "It opens read-only, like Glint's other remotes: what you open or copy out "
+#~ "is downloaded. Folder rules can keep a folder of yours in sync with it."
+#~ msgstr ""
+#~ "Sie öffnet sich schreibgeschützt, wie die anderen Remotes von Glint: Was "
+#~ "Sie öffnen oder herauskopieren, wird heruntergeladen. Mit Ordnerregeln "
+#~ "können Sie einen Ihrer Ordner damit synchron halten."
+
+#~ msgid "Signs in in your browser"
+#~ msgstr "Anmeldung im Browser"
+
+#~ msgid "Search {n} services"
+#~ msgstr "{n} Dienste durchsuchen"
+
+#~ msgid "Already in rclone {version}"
+#~ msgstr "Schon in rclone {version}"
+
+#~ msgid "Already in rclone"
+#~ msgstr "Schon in rclone"
+
+#~ msgid "Which cloud?"
+#~ msgstr "Welche Cloud?"
+
+#~ msgid "Or connect another"
+#~ msgstr "Oder eine andere verbinden"
+
+#~ msgid "Search services"
+#~ msgstr "Dienste durchsuchen"
+
+#~ msgid "Services"
+#~ msgstr "Dienste"
+
+#~ msgid ""
+#~ "Optional: rclone signs in as its own app otherwise. Google is retiring "
+#~ "rclone's shared one for Drive, so yours keeps working."
+#~ msgstr ""
+#~ "Optional: Sonst meldet sich rclone als eigene App an. Google stellt die "
+#~ "gemeinsame App von rclone für Drive ein, damit Ihre weiterhin "
+#~ "funktioniert."
+
+#~ msgid "Optional: rclone signs in as its own app otherwise."
+#~ msgstr "Optional: Sonst meldet sich rclone als eigene App an."
+
+#~ msgid "My own app (client ID)"
+#~ msgstr "Meine eigene App (Client-ID)"
+
+#~ msgid ""
+#~ "You sign in on {service}'s own page, in your browser: Glint never sees "
+#~ "your password. rclone keeps the sign-in in its configuration."
+#~ msgstr ""
+#~ "Sie melden sich auf der eigenen Seite von {service} in Ihrem Browser an: "
+#~ "Glint sieht Ihr Kennwort nie. rclone behält die Anmeldung in seiner "
+#~ "Konfiguration."
+
+#~ msgid "Other clouds"
+#~ msgstr "Andere Clouds"
+
+#~ msgid "Sign in"
+#~ msgstr "Anmelden"
+
+#~ msgid "Continue"
+#~ msgstr "Weiter"
+
+#~ msgid ""
+#~ "Sign out of it as well? “{name}” goes from rclone's configuration, with "
+#~ "its sign-in, so rclone in a terminal loses it too."
+#~ msgstr ""
+#~ "Auch davon abmelden? „{name}“ wird samt Anmeldung aus der Konfiguration "
+#~ "von rclone entfernt, sodass auch rclone in einem Terminal sie verliert."
+
+#~ msgid "Keep it in rclone"
+#~ msgstr "In rclone behalten"
+
+#~ msgid "Couldn't take it out of rclone"
+#~ msgstr "Es konnte nicht aus rclone entfernt werden"
+
+#~ msgid "A cloud"
+#~ msgstr "Eine Cloud"
+
+#~ msgid "Google Drive, OneDrive, Dropbox and 60 more"
+#~ msgstr "Google Drive, OneDrive, Dropbox und 60 weitere"
+
+#~ msgid "S3-compatible storage"
+#~ msgstr "S3-kompatibler Speicher"
+
+#~ msgid "Amazon S3, Cloudflare R2, Backblaze B2, MinIO…"
+#~ msgstr "Amazon S3, Cloudflare R2, Backblaze B2, MinIO…"
+
+#~ msgid "Nextcloud, a NAS, dufs…"
+#~ msgstr "Nextcloud, ein NAS, dufs…"
+
+#~ msgid "A server you reach with SSH"
+#~ msgstr "Ein Server, den Sie über SSH erreichen"
+
+#~ msgid "A NAS or another PC: read and write, through Windows"
+#~ msgstr "Ein NAS oder ein anderer PC: lesen und schreiben, über Windows"
+
+#~ msgid "Photos backup"
+#~ msgstr "Fotosicherung"
+
+#~ msgid "https://cloud.example.com/remote.php/dav/files/you/"
+#~ msgstr "https://cloud.example.com/remote.php/dav/files/you/"
+
+#~ msgid "us-east-1"
+#~ msgstr "us-east-1"
+
+#~ msgid "nas.local"
+#~ msgstr "nas.local"
+
+#~ msgid "22"
+#~ msgstr "22"
+
+#~ msgid "~/.ssh/id_ed25519"
+#~ msgstr "~/.ssh/id_ed25519"
+
+#~ msgid ""
+#~ "For a server Windows won't sign in to: one that lets in guests only, "
+#~ "doesn't sign what it sends, or already has another account signed in. "
+#~ "Windows' settings stay as they are."
+#~ msgstr ""
+#~ "Für einen Server, bei dem sich Windows nicht anmeldet: einen, der nur "
+#~ "Gäste hereinlässt, nicht signiert, was er sendet, oder bei dem schon ein "
+#~ "anderes Konto angemeldet ist. Die Einstellungen von Windows bleiben, wie "
+#~ "sie sind."
+
+#~ msgid ""
+#~ "rclone opens the share on its own. Install it once, then add the "
+#~ "connection."
+#~ msgstr ""
+#~ "rclone öffnet die Freigabe selbst. Installieren Sie es einmal und fügen "
+#~ "Sie dann die Verbindung hinzu."
+
+#~ msgid "Read-only, through rclone"
+#~ msgstr "Schreibgeschützt, über rclone"
+
+#~ msgid "Connecting a cloud isn't part of this build."
+#~ msgstr "Das Verbinden einer Cloud ist nicht Teil dieser Version."
+
+#~ msgid "Through rclone: sign in once, then open it like a folder"
+#~ msgstr "Über rclone: einmal anmelden, dann wie einen Ordner öffnen"
+
+#~ msgid "In rclone"
+#~ msgstr "In rclone"
+
+#~ msgid ""
+#~ "The remote it opens, in rclone's configuration: rclone keeps its sign-in."
+#~ msgstr ""
+#~ "Das Remote, das geöffnet wird, in der Konfiguration von rclone: rclone "
+#~ "behält die Anmeldung."
+
+#~ msgid "Folder on it"
+#~ msgstr "Ordner darauf"
+
+#~ msgid "Where it opens; empty for its top."
+#~ msgstr "Wo es sich öffnet; leer für die oberste Ebene."
+
+#~ msgid ""
+#~ "Empty for Amazon S3. R2: https://<account>.r2.cloudflarestorage.com · B2: "
+#~ "https://s3.<region>.backblazeb2.com"
+#~ msgstr ""
+#~ "Leer für Amazon S3. R2: https://<account>.r2.cloudflarestorage.com · B2: "
+#~ "https://s3.<region>.backblazeb2.com"
+
+#~ msgid "Region"
+#~ msgstr "Region"
+
+#~ msgid "R2 takes “auto”."
+#~ msgstr "R2 verwendet „auto“."
+
+#~ msgid "Bucket"
+#~ msgstr "Bucket"
+
+#~ msgid "Access key ID"
+#~ msgstr "Zugriffsschlüssel-ID"
+
+#~ msgid "Empty for a public bucket."
+#~ msgstr "Leer für einen öffentlichen Bucket."
+
+#~ msgid "Secret access key"
+#~ msgstr "Geheimer Zugriffsschlüssel"
+
+#~ msgid "Folder in it"
+#~ msgstr "Ordner darin"
+
+#~ msgid "Where it opens; empty for the bucket's top."
+#~ msgstr "Wo es sich öffnet; leer für die oberste Ebene des Buckets."
+
+#~ msgid "Server"
+#~ msgstr "Server"
+
+#~ msgid "Its name or address; a name ~/.ssh/config knows will do."
+#~ msgstr "Name oder Adresse; ein Name, den ~/.ssh/config kennt, genügt."
+
+#~ msgid "Port"
+#~ msgstr "Port"
+
+#~ msgid ""
+#~ "Or a key's passphrase. Empty to sign in as ssh does: with your SSH agent, "
+#~ "or your keys in ~/.ssh."
+#~ msgstr ""
+#~ "Oder die Passphrase eines Schlüssels. Leer, um sich wie bei ssh "
+#~ "anzumelden: mit Ihrem SSH-Agent oder Ihren Schlüsseln in ~/.ssh."
+
+#~ msgid "Key file"
+#~ msgstr "Schlüsseldatei"
+
+#~ msgid "Empty for ssh's own choice."
+#~ msgstr "Leer für die eigene Wahl von ssh."
+
+#~ msgid ""
+#~ "Where it opens: below the folder it signs in to, or from / when it starts "
+#~ "with one."
+#~ msgstr ""
+#~ "Wo es sich öffnet: unterhalb des Ordners, in dem man angemeldet wird, "
+#~ "oder ab /, wenn es mit einem beginnt."
+
+#~ msgid "Empty for a server that doesn't ask."
+#~ msgstr "Leer für einen Server, der nicht fragt."
+
+#~ msgid "Where it opens; empty for the address's own."
+#~ msgstr "Wo es sich öffnet; leer für die Standardeinstellung der Adresse."
+
+#~ msgid ""
+#~ "Downloads each picture shown (up to 16 MB), which a paid bucket charges "
+#~ "for."
+#~ msgstr ""
+#~ "Lädt jedes angezeigte Bild herunter (bis zu 16 MB), was ein "
+#~ "kostenpflichtiger Bucket berechnet."
+
+#~ msgid "Downloads each picture shown (up to 16 MB)."
+#~ msgstr "Lädt jedes angezeigte Bild herunter (bis zu 16 MB)."
+
+#~ msgid "Thumbnails of pictures in the grid"
+#~ msgstr "Miniaturansichten von Bildern im Raster"
+
+#~ msgid "Glint hasn't seen this server before. Its host key:"
+#~ msgstr "Glint kennt diesen Server noch nicht. Sein Host-Schlüssel:"
+
+#~ msgid ""
+#~ "Trust it only if that's the server's: whoever runs it can tell you (on "
+#~ "the server, ssh-keygen -lf on its key). Glint keeps it in a list of its "
+#~ "own, and won't connect if it ever changes."
+#~ msgstr ""
+#~ "Vertrauen Sie ihm nur, wenn er dem Server gehört: Wer ihn betreibt, kann "
+#~ "es Ihnen sagen (auf dem Server: ssh-keygen -lf auf seinen Schlüssel). "
+#~ "Glint speichert ihn in einer eigenen Liste und verbindet sich nicht mehr, "
+#~ "falls er sich je ändert."
+
+#~ msgid "Trust it and test again"
+#~ msgstr "Vertrauen und erneut testen"
+
+#~ msgid ""
+#~ "Glint only reads it: nothing there is changed. Its sign-in stays with "
+#~ "rclone, never in Glint's settings."
+#~ msgstr ""
+#~ "Glint liest nur: Dort wird nichts geändert. Die Anmeldung bleibt bei "
+#~ "rclone, nie in den Einstellungen von Glint."
+
+#~ msgid ""
+#~ "Glint only reads it: nothing there is changed. The secret access key "
+#~ "stays in Windows Credential Manager, never in Glint's settings."
+#~ msgstr ""
+#~ "Glint liest nur: Dort wird nichts geändert. Der geheime Zugriffsschlüssel "
+#~ "bleibt in der Windows-Anmeldeinformationsverwaltung, nie in den "
+#~ "Einstellungen von Glint."
+
+#~ msgid ""
+#~ "Glint only reads it: nothing there is changed. The password stays in "
+#~ "Windows Credential Manager, never in Glint's settings, and reaches ssh "
+#~ "(Windows' own) only when it asks."
+#~ msgstr ""
+#~ "Glint liest nur: Dort wird nichts geändert. Das Kennwort bleibt in der "
+#~ "Windows-Anmeldeinformationsverwaltung, nie in den Einstellungen von "
+#~ "Glint, und erreicht ssh (das von Windows) nur auf Nachfrage."
+
+#~ msgid ""
+#~ "rclone's own SMB client reads it, and Windows' settings stay as they are. "
+#~ "Glint only reads it: nothing there is changed. The password stays in "
+#~ "Windows Credential Manager, never in Glint's settings."
+#~ msgstr ""
+#~ "Der eigene SMB-Client von rclone liest sie, und die Einstellungen von "
+#~ "Windows bleiben, wie sie sind. Glint liest sie nur: Dort wird nichts "
+#~ "geändert. Das Kennwort bleibt in der "
+#~ "Windows-Anmeldeinformationsverwaltung, nie in den Einstellungen von Glint."
+
+#~ msgid ""
+#~ "Glint only reads it: nothing there is changed. The password stays in "
+#~ "Windows Credential Manager, never in Glint's settings."
+#~ msgstr ""
+#~ "Glint liest nur: Dort wird nichts geändert. Das Kennwort bleibt in der "
+#~ "Windows-Anmeldeinformationsverwaltung, nie in den Einstellungen von Glint."
+
+#~ msgid "Its folders open read-only; what you open or copy is downloaded"
+#~ msgstr ""
+#~ "Die Ordner werden schreibgeschützt geöffnet; was Sie öffnen oder "
+#~ "kopieren, wird heruntergeladen"
+
+#~ msgid "Open “{share}” read-only"
+#~ msgstr "„{share}“ schreibgeschützt öffnen"
+
+#~ msgid ""
+#~ "Remote connections are read-only: open a folder in the other pane to copy "
+#~ "into"
+#~ msgstr ""
+#~ "Remoteverbindungen sind schreibgeschützt: Öffnen Sie einen Ordner im "
+#~ "anderen Bereich, um dorthin zu kopieren"
+
+#~ msgid "Downloading {what}"
+#~ msgstr "{what} wird heruntergeladen"
+
+#~ msgid "{files} couldn't be downloaded"
+#~ msgstr "{files} konnten nicht heruntergeladen werden"
+
+#~ msgid "Couldn't download {what}"
+#~ msgstr "{what} konnte nicht heruntergeladen werden"
+
+#~ msgid "Couldn't show it in File Explorer"
+#~ msgstr "Es konnte nicht im Datei-Explorer angezeigt werden"
+
+#~ msgid "Couldn't take it out of File Explorer"
+#~ msgstr "Es konnte nicht aus dem Datei-Explorer entfernt werden"
+
+#~ msgid ""
+#~ "Its files download when an app opens them, while Glint runs. It's "
+#~ "read-only there."
+#~ msgstr ""
+#~ "Seine Dateien werden heruntergeladen, wenn eine App sie öffnet, solange "
+#~ "Glint läuft. Dort ist es schreibgeschützt."
+
+#~ msgid "“{name}” is in File Explorer"
+#~ msgstr "„{name}“ ist im Datei-Explorer"
+
+#~ msgid ""
+#~ "Glint opens them to look and to copy out. To change what's on one, use "
+#~ "its own app or website."
+#~ msgstr ""
+#~ "Glint öffnet sie zum Ansehen und zum Herauskopieren. Um etwas darin zu "
+#~ "ändern, verwenden Sie die zugehörige App oder Website."
+
+#~ msgid "Remote connections are read-only here"
+#~ msgstr "Remoteverbindungen sind hier schreibgeschützt"
 
 #~ msgid "{stage} {done} of {total}…"
 #~ msgstr "{stage} {done} von {total}…"

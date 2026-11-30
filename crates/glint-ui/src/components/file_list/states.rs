@@ -576,11 +576,10 @@ impl FileList {
     }
 
     /// A Windows share Windows won't open, for a reason Glint can help with (glint-core's remote/smb.rs): why, in
-    /// words for this Windows, and what fits: signing in right here, opening it read-only through rclone (which
-    /// leaves Windows' settings as they are), waking its server.
+    /// words for this Windows, and what fits: signing in right here, or waking its server.
     fn share_view(&self, view: &TabView, trouble: Trouble, t: &Tokens, cx: &mut Context<Self>) -> AnyElement {
         let path = view.path.clone();
-        let (server, share) = share_names(&path, cx);
+        let (server, share) = share_names(&path);
         let tab = view.id;
         let sign_in = |label: SharedString, primary: bool, cx: &mut Context<Self>| {
             let path = path.clone();
@@ -591,21 +590,6 @@ impl FileList {
                 .label(label)
                 .on_click(cx.listener(move |_, _, _, cx| {
                     cx.emit(FileListEvent::SignInToShare { path: path.clone() });
-                }))
-                .into_any_element()
-        };
-        let guest = trouble == Trouble::GuestOnly;
-        let read_only = |cx: &mut Context<Self>| {
-            let path = path.clone();
-            Button::new("file-list-share-read-only")
-                .small()
-                .icon(IconName::Eye)
-                .label(t!("Open read-only"))
-                .on_click(cx.listener(move |_, _, _, cx| {
-                    cx.emit(FileListEvent::OpenShareReadOnly {
-                        path: path.clone(),
-                        guest,
-                    });
                 }))
                 .into_any_element()
         };
@@ -695,38 +679,34 @@ impl FileList {
                 IconName::User,
                 t!("Windows is signed in to {server} as someone else", server = server),
                 t!(
-                    "Windows lets this PC use one account per server, and File Explorer or a mapped drive already uses another one there. Glint can open “{share}” read-only on its own, or sign out there and try again.",
-                    share = share
+                    "Windows lets this PC use one account per server, and File Explorer or a mapped drive already uses another one there. Sign out there and try again."
                 ),
-                vec![read_only(cx), try_again(cx)],
+                vec![try_again(cx)],
             ),
             Trouble::GuestOnly => (
                 IconName::User,
                 t!("Windows won't sign in to {server} as a guest", server = server),
                 if strict {
                     t!(
-                        "{server} lets in guests only, which Windows 11 24H2 and later refuse to keep this PC safe. Glint can open “{share}” read-only on its own, without changing Windows, or you can give {server} an account and sign in with it.",
-                        server = server,
-                        share = share
+                        "{server} lets in guests only, which Windows 11 24H2 and later refuse to keep this PC safe. Give {server} an account and sign in with it.",
+                        server = server
                     )
                 } else {
                     t!(
-                        "{server} lets in guests only, which this edition of Windows refuses to keep this PC safe. Glint can open “{share}” read-only on its own, without changing Windows, or you can give {server} an account and sign in with it.",
-                        server = server,
-                        share = share
+                        "{server} lets in guests only, which this edition of Windows refuses to keep this PC safe. Give {server} an account and sign in with it.",
+                        server = server
                     )
                 },
-                vec![read_only(cx), sign_in(t!("Sign in with an account…"), false, cx)],
+                vec![sign_in(t!("Sign in with an account…"), false, cx)],
             ),
             Trouble::Unsigned => (
                 IconName::ShieldCheck,
                 t!("Windows won't sign in to {server}", server = server),
                 t!(
-                    "{server} doesn't sign what it sends, which Windows 11 24H2 and later require. Turn on SMB signing in {server}'s settings, or Glint can open “{share}” read-only on its own, without changing Windows.",
-                    server = server,
-                    share = share
+                    "{server} doesn't sign what it sends, which Windows 11 24H2 and later require. Turn on SMB signing in {server}'s settings.",
+                    server = server
                 ),
-                vec![read_only(cx), try_again(cx)],
+                vec![try_again(cx)],
             ),
             Trouble::Asleep { wakeable } => {
                 let waking = Waking::since(&server, cx).is_some_and(|at| at.elapsed() < WAKING_FOR);
@@ -787,25 +767,10 @@ impl FileList {
     }
 }
 
-/// The server and share a share's page names: from its path, or (opened through rclone, at `remote:<id>`) from its
-/// connection's address.
-fn share_names(path: &str, cx: &App) -> (String, String) {
-    let address = match glint_model::paths::is_remote_path(path) {
-        true => {
-            let id = glint_model::paths::remote_id_of(path).to_lowercase();
-            crate::persistence::app(cx)
-                .and_then(|app| {
-                    app.remotes
-                        .iter()
-                        .find(|r| r.id.to_lowercase() == id)
-                        .map(|r| r.endpoint.clone())
-                })
-                .unwrap_or_else(|| path.to_string())
-        }
-        false => path.to_string(),
-    };
-    let server = glint_core::remote::smb::server_of(&address).to_string();
-    let share = glint_core::remote::smb::share_of(&address)
+/// The server and share a share's page names, from its path.
+fn share_names(path: &str) -> (String, String) {
+    let server = glint_core::remote::smb::server_of(path).to_string();
+    let share = glint_core::remote::smb::share_of(path)
         .map(|s| base_name(&s).to_string())
         .filter(|s| !s.is_empty())
         .unwrap_or_else(|| server.clone());

@@ -4,7 +4,7 @@
 //! - [`tree::Tree`] and its functions: the folder tree's data.
 //! - `Row::Folder` rows, drawn by [`Sidebar::draw_folder`]: the tree's folders.
 //! - [`Sidebar::on_key_down`]: the keys.
-//! - [`Sidebar::ask_cloud_space`], [`Sidebar::recount`]: a cloud's space, and the saved searches' counts.
+//! - [`Sidebar::recount`]: the saved searches' counts.
 //! - [`rows::shown_tags`], [`Sidebar::read_tags`], [`Sidebar::draw_tag`]: the tags.
 //! - [`SidebarRequest::ContextMenu`]: a place's menu is the window's shared menu.
 //! - [`drop::target_of`], [`Sidebar::drag_over`], [`Sidebar::drop_on`]: files dropped on a row.
@@ -50,23 +50,21 @@ use glint_model::file_types::kind_of;
 use glint_model::format::{format_size, plural};
 use glint_model::marks::Label as MarkLabel;
 use glint_model::paths::{RECYCLE_BIN, THIS_PC, same_path};
-use glint_model::store::{RemoteConnection, RemoteKind, SavedSearch};
+use glint_model::store::{RemoteConnection, SavedSearch};
 use rows::{
-    Glyph, Inputs, Label, LabelRow, Line, Place, Row, Space, build_rows, count_key, is_label, lines as lay_out,
-    reads_files, shown_labels, shown_tags,
+    Glyph, Inputs, Label, LabelRow, Line, Place, Row, build_rows, count_key, is_label, lines as lay_out, reads_files,
+    shown_labels, shown_tags,
 };
 /// What a press on a label or a tag runs (the window's tests run it as the sidebar would).
 pub(crate) use rows::{label_search, tag_search};
 use std::cell::Cell;
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap};
 use std::future::Future;
 use std::pin::Pin;
 use std::rc::Rc;
 use std::sync::Arc;
-use std::time::{Duration, Instant};
 use theme::{KindTone, Tokens};
 
-pub use rows::{remote_path, remote_where};
 pub use tree::{Kids, Subfolder, SubfolderSource, Tree, core_subfolders, key_of, reveal_chain};
 
 /// Rows the list draws beyond the visible ones, so scrolling doesn't show blanks.
@@ -87,9 +85,6 @@ const FREE_SHOWN_FROM: f32 = 17.;
 /// Spacing units ([`space`]): how far in a tree folder's icon is below a place (`pl-[38px]`), and a step a level.
 const TREE_INDENT: f32 = 9.5;
 const TREE_STEP: f32 = 3.5;
-
-/// How long a cloud's space is reused before its service is asked again.
-const SPACE_FRESH_FOR: Duration = Duration::from_secs(10 * 60);
 
 /// What the sidebar asks its owner to do. The window wires each to the part that does it.
 #[derive(Clone, Debug, PartialEq)]
@@ -117,11 +112,6 @@ pub enum SidebarRequest {
     /// `components::menus::MenuHost::open_folder_menu(&path, position, ..)`.
     ContextMenu { path: String, position: Point<Pixels> },
 }
-
-/// A cloud's space from its service: its rclone remote's name and the folder in it. Total and free bytes, or
-/// `None` where the service does not say.
-pub type CloudSpaceSource =
-    Arc<dyn Fn(String, String) -> Pin<Box<dyn Future<Output = Result<Option<Space>, String>> + Send>> + Send + Sync>;
 
 /// How many items a saved search finds now, as text ("1,000+"), from instant search: the query and the folders
 /// searched. `None` where the index cannot say.
@@ -155,8 +145,6 @@ pub const MOST_TAGGED: usize = 100_000;
 pub struct Sources {
     /// The folders in a folder, for the tree.
     pub subfolders: SubfolderSource,
-    /// How full a cloud is.
-    pub cloud_space: CloudSpaceSource,
     /// What a saved search finds.
     pub saved_count: SavedCountSource,
     /// The tags on the drives instant search covers.
@@ -172,16 +160,6 @@ impl Sources {
     pub fn core() -> Sources {
         Sources {
             subfolders: core_subfolders(),
-            cloud_space: Arc::new(|remote, root| {
-                Box::pin(async move {
-                    let found = glint_core::rclone::rclone_about(remote, root).await?;
-                    Ok(found.and_then(|s| {
-                        let total = s.total.filter(|t| *t != 0)?;
-                        let free = s.free.unwrap_or_else(|| total.saturating_sub(s.used.unwrap_or(0)));
-                        Some((total, free))
-                    }))
-                })
-            }),
             saved_count: Arc::new(|query, roots| {
                 Box::pin(async move {
                     let found = glint_core::index::index_count(query, roots, 1000).await?;
@@ -279,12 +257,12 @@ struct Seen {
     labels: Vec<MarkLabel>,
 }
 
-/// The active tab's listing, when it is a folder the tree can hold (not in an archive, not on a remote).
+/// The active tab's listing, when it is a folder the tree can hold (not in an archive).
 fn tree_listing(explorer: &Explorer) -> Option<&crate::explorer::Listed> {
     explorer
         .active_tab()
         .and_then(|t| t.listing.as_ref())
-        .filter(|l| l.archive.is_none() && !l.remote)
+        .filter(|l| l.archive.is_none())
 }
 
 /// The places and the folder tree.
@@ -299,10 +277,6 @@ pub struct Sidebar {
     /// The row the keyboard is on, drawn with a ring while the sidebar has focus.
     cursor: Option<usize>,
     tree: Tree,
-    /// Cloud space by connection id, when it was asked, and who is being asked.
-    spaces: HashMap<String, Space>,
-    spaces_at: HashMap<String, Instant>,
-    asking: HashSet<String>,
     /// Saved searches' counts, by [`count_key`].
     counts: HashMap<String, String>,
     /// Every tag instant search lists, with its count (empty where it lists none), and how many times it was asked
@@ -393,9 +367,6 @@ impl Sidebar {
             lines: Vec::new(),
             cursor: None,
             tree: Tree::default(),
-            spaces: HashMap::new(),
-            spaces_at: HashMap::new(),
-            asking: HashSet::new(),
             counts: HashMap::new(),
             indexed_tags: Vec::new(),
             indexed_labels: Vec::new(),
@@ -538,9 +509,6 @@ impl Sidebar {
             self.last_drives = Some(drives.clone());
             self.recount(cx);
         }
-        for remote in &remotes {
-            self.ask_cloud_space(remote, cx);
-        }
 
         // Instant search's tags, else the ones used here lately.
         // A tag that is a label's name is listed under Labels, so it doesn't take a place among the twelve.
@@ -573,7 +541,6 @@ impl Sidebar {
             tiles,
             folded: &folded,
             tree: &self.tree,
-            spaces: &self.spaces,
             counts: &self.counts,
         });
         self.set_rows(built, cx);
@@ -751,38 +718,7 @@ impl Sidebar {
         .detach();
     }
 
-    // ---- Clouds and counts ------------------------------------------------------------------------------
-
-    /// How full a cloud of rclone's is, where its service says; asked again after ten minutes. An answer of "can't
-    /// say", or an error, is kept as long as a good one, so a service that refuses is not asked at every redraw.
-    fn ask_cloud_space(&mut self, remote: &glint_model::store::RemoteConnection, cx: &mut Context<Self>) {
-        let Some(rclone) = remote.rclone.clone().filter(|_| remote.kind == RemoteKind::Rclone) else {
-            return;
-        };
-        if self
-            .spaces_at
-            .get(&remote.id)
-            .is_some_and(|at| at.elapsed() < SPACE_FRESH_FOR)
-            || !self.asking.insert(remote.id.clone())
-        {
-            return;
-        }
-        let id = remote.id.clone();
-        let reading = (self.sources.cloud_space)(rclone, remote.root.clone());
-        cx.spawn(async move |this, cx| {
-            let found = core_bridge::run(reading).await.and_then(|inner| inner);
-            let _ = this.update(cx, |this, cx| {
-                this.asking.remove(&id);
-                this.spaces_at.insert(id.clone(), Instant::now());
-                match found {
-                    Ok(Some(space)) => this.spaces.insert(id, space),
-                    _ => this.spaces.remove(&id),
-                };
-                this.refresh(cx);
-            });
-        })
-        .detach();
-    }
+    // ---- Counts ------------------------------------------------------------------------------
 
     /// Asks instant search how many items each saved search finds now. Searches whose filters read the files can't be
     /// counted by the index and show nothing.
@@ -1632,22 +1568,6 @@ impl Sidebar {
             Glyph::Folder => IconName::Folder,
             Glyph::Drive(kind) => drive_icon(*kind),
             Glyph::RecycleBin => IconName::Trash,
-            Glyph::Remote(kind, service) => match kind {
-                // Services reached over a network protocol rather than a company's cloud: a server's icon.
-                RemoteKind::Rclone => {
-                    if matches!(
-                        service.as_str(),
-                        "sftp" | "ftp" | "smb" | "webdav" | "http" | "hdfs" | "seafile"
-                    ) {
-                        IconName::Server
-                    } else {
-                        IconName::Cloud
-                    }
-                }
-                RemoteKind::S3 => IconName::Database,
-                RemoteKind::Sftp => IconName::SquareTerminal,
-                RemoteKind::Webdav | RemoteKind::Smb => IconName::Server,
-            },
         }
     }
 
@@ -1663,7 +1583,6 @@ impl Sidebar {
             Glyph::Drive(DriveKind::Wsl) => Place::Wsl,
             Glyph::Drive(_) => Place::Drive,
             Glyph::RecycleBin => Place::RecycleBin,
-            Glyph::Remote(..) => Place::Remote,
         };
         crate::art::chip(across, theme::place_tone(place, cx), Self::glyph_icon(glyph), cx)
     }

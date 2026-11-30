@@ -291,7 +291,7 @@ A tour of what Glint does. **Every feature, in detail: [docs/features.md](docs/f
 
 <p align="center"><img src="screenshots/time-machine.png" alt="Time Machine on a Git repository: a timeline with a tick for every stop, and the files the chosen commit changed, each with Compare and Restore" width="76%"></p>
 
--   **Clouds and servers.** Google Drive, OneDrive, Dropbox and 60 more open as folders through [rclone](https://rclone.org), signed in to from Glint; S3 buckets, WebDAV and SFTP servers too, and any of them can show in File Explorer, on demand.
+-   **Windows shares.** A NAS's or another PC's share, signed in to by Glint with Windows' own SMB client: no drive letter, the password in Credential Manager.
 -   **Share.** Files through Windows' own Share.
 -   **Time Machine** (`Ctrl+Shift+H`): a folder's past on one timeline, from shadow copies, Git commits and the drive's change journal, with what was deleted, changed or added since, and **Restore**.
 -   **A copy queue** with pause and resume, where each copy is read back and compared with its original.
@@ -333,7 +333,6 @@ A tour of what Glint does. **Every feature, in detail: [docs/features.md](docs/f
 | A search from anywhere | Windows Search in the Start menu | `Ctrl+Alt+F`: every drive's names, answered by the index as you type |
 | Tabs and panes | Tabs (Windows 11) | Tabs in each pane, and two panes side by side |
 | A terminal | Open in Terminal, in a window of its own | Under the files, following the folder you're in |
-| Cloud and server storage | OneDrive; WebDAV and FTP as network locations | Google Drive, OneDrive, Dropbox and 60 more clouds, S3, WebDAV and SFTP, opened like folders |
 | Duplicate files | Not found | Found by size, then content; recycled, hard-linked or block-cloned |
 | Space to free | Disk Cleanup: Windows' own temporary files and caches | Below any folder: build output and package caches, empty folders, leftovers and big files |
 | A file in use | *The action can't be completed*, sometimes naming the program | The programs holding it open, and **End** to close one |
@@ -475,7 +474,7 @@ Glint is Rust from end to end. [GPUI](https://www.gpui.rs/), the UI framework of
 | :--- | :--- |
 | [`crates/glint`](crates/glint) | `Glint.exe`: a thin `main.rs`, its resources, the bundled tools and the installer |
 | [`crates/glint-ui`](crates/glint-ui) | Everything on screen, on GPUI |
-| [`crates/glint-core`](crates/glint-core) | The engine, with no window: files, search, archives, media, clouds, tools and the MCP server |
+| [`crates/glint-core`](crates/glint-core) | The engine, with no window: files, search, archives, media, tools and the MCP server |
 | [`crates/glint-model`](crates/glint-model) | Pure logic: entries, sorting and grouping, search terms, paths, the saved state, words |
 | [`crates/shadui-index`](crates/shadui-index) | The instant search service: each NTFS drive's Master File Table and USN journal, for name search, folder sizes and disk-usage maps |
 
@@ -491,7 +490,7 @@ Glint is Rust from end to end. [GPUI](https://www.gpui.rs/), the UI framework of
 -   **Inside files**: ripgrep's JSON output, streamed in batches, each file it names read once for its size and date so it is a row like any other. Documents are read by worker processes of Glint's own (pdf-extract for PDFs, their XML for the rest), each held to 1 GB and 30 seconds.
 -   **Git**: [gitoxide](https://github.com/GitoxideLabs/gitoxide) reads the repository inside Glint: status for the folder on screen and below it, stopped at 4 s, cached per folder and refreshed by one watcher per repository. Nothing is written to it, and a repository whose settings would run programs for status waits until you trust it.
 -   **Previews of its own**: Markdown through [comrak](https://github.com/kivikakk/comrak), with the HTML in it cut down to what GitHub allows and never added to the page as HTML; JSON, YAML and TOML read with [jaq](https://github.com/01mf02/jaq)'s readers by a worker process of Glint's own, and jq filters run in jaq, both held to 1 GB and 10 seconds; workbooks through [calamine](https://github.com/tafia/calamine).
--   **Remote folders**: Glint's own S3 (signed requests) and WebDAV clients, over HTTPS whose certificates Windows checks; SFTP through Windows' own OpenSSH `sftp.exe`, a password handed over by Glint itself when it asks (never on a command line), and host keys checked against `~/.ssh/known_hosts` and a list of Glint's. Clouds through [rclone](https://rclone.org): one `rclone rcd` (its remote control) on 127.0.0.1, on a port and with a password of its own at each start, in a Windows job that ends it with Glint; sign-ins are rclone's own (`rclone authorize`, its page opened by Glint), kept in rclone's configuration. Listings reach the list the same way as a folder's. See [docs/remote.md](docs/remote.md).
+-   **Windows shares**: Windows' own SMB client (`WNetAddConnection2`, with no drive letter), signed in to once a session with the connection's user name and the password Credential Manager keeps. See [docs/remote.md](docs/remote.md).
 -   **Previews from Windows**: the file type's preview handler (`IPreviewHandler`), the one File Explorer uses, created out of process (Office's run in Word, Excel and PowerPoint; others in `prevhost.exe`) and drawing in a window over the preview pane. A thread of Glint's with its own COM apartment owns that window and talks to the handler, so the UI never waits on one, and a watchdog cancels a call that hangs. GPUI's window is a DirectComposition window that a handler's child window can't draw over, so the handler is hosted in an owned pop-up kept over the pane's rectangle, and Glint hides it while a menu, dialog or toast covers the pane.
 -   **Comparing folders**: Rust walks both trees side by side and answers with each top-level item's status and what Sync copies each way; files compare by date and size, or byte for byte when asked, reading both until they differ.
 -   **Quick search**: `RegisterHotKey` on a thread of its own, and a second, borderless window of the app that searches as Files does.

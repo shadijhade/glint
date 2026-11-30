@@ -76,7 +76,7 @@ pub enum MenuEvent {
         editor: String,
         extract_first: bool,
     },
-    /// "Open with…" on a file in an archive or on a remote: extract it, then show Windows' picker.
+    /// "Open with…" on a file in an archive: extract it, then show Windows' picker.
     OpenWithPicker { path: String },
     /// "Previous versions…" of a file, or "Previous versions of this folder".
     PreviousVersions { path: String },
@@ -170,10 +170,6 @@ pub enum MenuEvent {
     EditConnection { id: String },
     /// "Remove the connection…".
     RemoveConnection { id: String },
-    /// "Show in File Explorer, on demand".
-    ShowOnDemand { id: String, name: String },
-    /// "Stop showing in File Explorer".
-    HideOnDemand { id: String },
 
     // ---- What Glint knows ----
     /// "Unblock": takes Windows' "downloaded" mark off these files.

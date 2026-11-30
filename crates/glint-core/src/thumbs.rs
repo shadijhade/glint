@@ -570,8 +570,8 @@ pub async fn thumbnail(
 
 /// The same, as a prefetch: for what the grid will show once it scrolls on. It waits behind every real
 /// request, is made on a few threads only, becomes a real request when the same thumbnail is asked for
-/// with [`thumbnail`], and goes with [`cancel_prefetches`]. A file in an archive or on a remote, which
-/// would cost a copy or a download, is left for when it is really shown (the answer is "none yet").
+/// with [`thumbnail`], and goes with [`cancel_prefetches`]. A file in an archive, which would cost a
+/// copy, is left for when it is really shown (the answer is "none yet").
 #[expect(clippy::too_many_arguments, reason = "one argument per field of a thumbnail request")]
 pub async fn thumbnail_ahead(
     state: State<'_, Thumbs>,
@@ -609,32 +609,8 @@ async fn request(
     }
     // A file in an archive: the thumbnail is made of a temp copy of it (extracted once, within a
     // budget); one that can't be extracted has none.
-    // A picture on a remote: made of a download, where its connection allows (until it does, asked
-    // again next time); nothing else there has one.
-    if ahead && (crate::remote::is_remote(&path) || crate::archive::maybe_inside(&path)) {
+    if ahead && crate::archive::maybe_inside(&path) {
         return Ok(Thumb::none(false).answer(ThumbFrom::Cache));
-    }
-    if crate::remote::is_remote(&path) {
-        if !crate::remote::thumbnails_allowed(&path) {
-            return Ok(Thumb::none(false).answer(ThumbFrom::Cache));
-        }
-        return match crate::remote::thumbnail_source(&path, bytes as u64).await {
-            Some(copy) => {
-                Box::pin(request(
-                    state,
-                    copy,
-                    size,
-                    modified,
-                    bytes,
-                    cached_only,
-                    lane,
-                    seq,
-                    ahead,
-                ))
-                .await
-            }
-            None => Ok(Thumb::none(true).answer(ThumbFrom::Cache)),
-        };
     }
     // A file in an archive is drawn from a copy of it; the check looks at the disk, so it's made on a blocking thread,
     // and only for a path whose names say it could be in one.

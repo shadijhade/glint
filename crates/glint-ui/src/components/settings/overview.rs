@@ -1,8 +1,8 @@
 //! Settings → Overview, the page Settings opens on: how Glint is set up at a glance, and what would make it better.
 //!
-//! Four tiles, each with what matters most and the one thing to do about it: Instant search (on, with how many
-//! files it knows, or Index all drives), Tools (how many are ready, Update all), Clouds (how many are connected) and
-//! Theme (System, Light or Dark, chosen right there). A tile's name opens its page.
+//! Three tiles, each with what matters most and the one thing to do about it: Instant search (on, with how many
+//! files it knows, or Index all drives), Tools (how many are ready, Update all) and Theme (System, Light or Dark,
+//! chosen right there). A tile's name opens its page.
 
 use super::SettingsView;
 use super::backend::IndexState;
@@ -32,12 +32,7 @@ enum Tone {
 impl SettingsView {
     /// The Overview page's body.
     pub(super) fn overview(&mut self, t: &theme::Tokens, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
-        let tiles = vec![
-            self.instant_tile(t, cx),
-            self.tools_tile(cx),
-            self.clouds_tile(cx),
-            self.theme_tile(cx),
-        ];
+        let tiles = vec![self.instant_tile(t, cx), self.tools_tile(cx), self.theme_tile(cx)];
         let _ = window;
         col()
             .id("settings-overview")
@@ -126,27 +121,6 @@ impl SettingsView {
         });
         Tile {
             page: Page::Tools,
-            value,
-            tone,
-            action,
-        }
-    }
-
-    fn clouds_tile(&self, cx: &mut Context<Self>) -> Tile {
-        let rclone = self.tools.read(cx).tool("rclone").map(|tool| tool.origin.is_some());
-        let (value, tone) = match (rclone, self.clouds.read(cx).remotes().map(<[_]>::len)) {
-            (Some(false), _) => (t!("rclone isn't installed yet"), Tone::Plain),
-            (_, Some(0)) => (t!("None connected"), Tone::Plain),
-            (_, Some(n)) => (t!("{n} connected", n = n), Tone::Good),
-            _ => (t!("Looking…"), Tone::Plain),
-        };
-        let action = Some(
-            widgets::button("overview-clouds", t!("Connect"), Some(IconName::Cloud))
-                .on_click(cx.listener(|this, _, window, cx| this.show_page(Page::Clouds, window, cx)))
-                .into_any_element(),
-        );
-        Tile {
-            page: Page::Clouds,
             value,
             tone,
             action,

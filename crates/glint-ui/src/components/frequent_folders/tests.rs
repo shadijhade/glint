@@ -40,11 +40,10 @@ fn the_most_frecent_folders_come_first_and_only_folders_count() {
         ("C:\\new", visit(1, NOW)),
         // Seen now, three times: 3 x 4.
         ("C:\\hot", visit(3, NOW)),
-        // Not folders on disk: Recent, This PC's own empty path, the Recycle Bin and a remote connection.
+        // Not folders on disk: Recent, This PC's own empty path and the Recycle Bin.
         ("shell:Recent", visit(99, NOW)),
         ("", visit(99, NOW)),
         ("shell:RecycleBinFolder", visit(99, NOW)),
-        ("remote:nas/", visit(99, NOW)),
     ]);
     assert_eq!(frequent(&map, NOW), ["C:\\hot", "C:\\new", "C:\\old"]);
 }

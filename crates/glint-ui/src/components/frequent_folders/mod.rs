@@ -34,9 +34,7 @@ use crate::kit::prelude::*;
 use crate::platform::dragdrop::{Answer, DropEffect};
 use crate::{drops, theme};
 use crate::{i18n, t};
-use glint_model::paths::{
-    base_name, droppable, in_archive_path, is_folder_path, is_recent, is_remote_path, parent_path,
-};
+use glint_model::paths::{base_name, droppable, in_archive_path, is_folder_path, is_recent, parent_path};
 use glint_model::rank::{Visit, frecency};
 use glint_model::store::OrderedMap;
 use std::cell::Cell;
@@ -184,10 +182,10 @@ impl FrequentFolders {
         });
     }
 
-    /// Whether a drop of `paths` on the folder is taken: not into a read-only place (a remote connection, an
-    /// archive), and not where every file already is.
+    /// Whether a drop of `paths` on the folder is taken: not into an archive (read-only), and not where every file
+    /// already is.
     fn drop_accepted(paths: &[String], dest: &str) -> bool {
-        !is_remote_path(dest) && !in_archive_path(dest) && !droppable(paths, dest).is_empty()
+        !in_archive_path(dest) && !droppable(paths, dest).is_empty()
     }
 
     /// Files dragged over tile `index`: says what a drop would do, and lights the tile while it is taken.

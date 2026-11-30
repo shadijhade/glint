@@ -293,11 +293,6 @@ impl Tab {
         self.listing.as_ref().and_then(|l| l.archive.as_ref())
     }
 
-    /// Whether the tab shows a remote connection's folder: read-only, its files downloaded to be read.
-    pub fn is_remote(&self) -> bool {
-        glint_model::paths::is_remote_path(&self.path)
-    }
-
     /// Whether Windows keeps the folder closed to this account.
     pub fn is_closed(&self) -> bool {
         matches!(self.load, LoadState::NoAccess(_))

@@ -5,9 +5,7 @@
 //! comparison).
 
 use crate::archives::archive_in_path;
-use crate::paths::{
-    base_name, is_gallery, is_recent, is_recycle_bin, is_remote_path, is_shadow_path, parent_path, same_path,
-};
+use crate::paths::{base_name, is_gallery, is_recent, is_recycle_bin, is_shadow_path, parent_path, same_path};
 
 /// Deterministic action proposed when dropping file(s) onto another file.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -104,8 +102,7 @@ fn is_text_or_code(path: &str) -> bool {
 }
 
 fn is_virtual_or_readonly_location(path: &str) -> bool {
-    is_remote_path(path)
-        || is_recycle_bin(path)
+    is_recycle_bin(path)
         || is_gallery(path)
         || is_recent(path)
         || is_shadow_path(path)
@@ -115,7 +112,7 @@ fn is_virtual_or_readonly_location(path: &str) -> bool {
 /// Classifies dropping `sources` onto a non-directory item at `target_path`.
 ///
 /// Returns `None` if `target_is_dir`, `sources` is empty, `target_path` is among `sources`, or
-/// the target resides in an archive, remote, or virtual shell location.
+/// the target resides in an archive or a virtual shell location.
 pub fn classify_drop(sources: &[String], target_path: &str, target_is_dir: bool) -> Option<LegoRecipe> {
     if target_is_dir || sources.is_empty() || target_path.is_empty() {
         return None;

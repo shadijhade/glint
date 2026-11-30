@@ -11,7 +11,7 @@
 use crate::core_bridge;
 use crate::platform::pickers::{self, Filter, Options};
 use glint_core::host::{self, Manager as _};
-use glint_core::{agents, openers, rclone, verbs};
+use glint_core::{agents, openers, verbs};
 use std::future::Future;
 use std::pin::Pin;
 
@@ -184,11 +184,6 @@ pub trait Backend: Send + Sync + 'static {
     fn tool_remove(&self, id: String) -> Fut<()>;
     /// Stops the install of `id` (a tool's, or "whisper-model").
     fn cancel_install(&self, id: String);
-    // rclone's clouds.
-    fn rclone_status(&self) -> Fut<rclone::Status>;
-    fn rclone_remotes(&self) -> Fut<Vec<rclone::Remote>>;
-    fn rclone_unlock(&self, password: String) -> Fut<()>;
-    fn rclone_delete(&self, name: String) -> Fut<()>;
     // Editors, agents, File Explorer.
     fn openers(&self) -> Fut<Vec<openers::Opener>>;
     /// Whether zoxide is on the PATH (History's switch waits for it).
@@ -299,22 +294,6 @@ impl Backend for CoreBackend {
     fn cancel_install(&self, id: String) {
         let installs = self.app.state::<glint_core::tools::Installs>();
         glint_core::tools::tool_cancel_install(id, installs);
-    }
-
-    fn rclone_status(&self) -> Fut<rclone::Status> {
-        on_core(rclone::rclone_status())
-    }
-
-    fn rclone_remotes(&self) -> Fut<Vec<rclone::Remote>> {
-        on_core(rclone::rclone_remotes())
-    }
-
-    fn rclone_unlock(&self, password: String) -> Fut<()> {
-        on_core(rclone::rclone_unlock(password))
-    }
-
-    fn rclone_delete(&self, name: String) -> Fut<()> {
-        on_core(rclone::rclone_delete(name))
     }
 
     fn openers(&self) -> Fut<Vec<openers::Opener>> {

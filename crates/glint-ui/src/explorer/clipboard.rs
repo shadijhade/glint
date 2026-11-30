@@ -10,7 +10,7 @@ use super::ops::{notify_failed, run_op_busy};
 use super::ops_types::*;
 use super::queue::queue_in;
 use super::types::*;
-use glint_model::paths::{THIS_PC, base_name, is_folder_path, is_remote_path, join_path, same_path};
+use glint_model::paths::{THIS_PC, base_name, is_folder_path, join_path, same_path};
 use gpui_kit::{AsyncApp, Context, Task, WeakEntity};
 use std::collections::HashSet;
 use std::sync::Arc;
@@ -35,8 +35,8 @@ impl Explorer {
         cx.notify();
     }
 
-    /// Ctrl+C and Ctrl+X: puts `paths` on the clipboard. Cut items show dimmed. From an archive or a remote connection,
-    /// files are extracted first ([`ArchiveJob::ToClipboard`]); they can't be cut. The Recycle Bin and folders Windows
+    /// Ctrl+C and Ctrl+X: puts `paths` on the clipboard. Cut items show dimmed. From an archive, files are extracted
+    /// first ([`ArchiveJob::ToClipboard`]); they can't be cut. The Recycle Bin and folders Windows
     /// keeps closed say so instead.
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
     pub fn copy_to_clipboard(&mut self, paths: Vec<String>, cut: bool, cx: &mut Context<Self>) -> Task<()> {
@@ -51,7 +51,7 @@ impl Explorer {
             self.recycled_notice(cx);
             return Task::ready(());
         }
-        if self.archive_of(None).is_some() || self.remote_of(None) {
+        if self.archive_of(None).is_some() {
             if cut {
                 self.read_only_notice(None, cx);
             } else {
@@ -167,10 +167,6 @@ impl Explorer {
     /// Checks that `dest` can be pasted into, saying why not if it can't; the active tab's id if it can.
     pub(super) fn paste_target(&mut self, dest: &str, cx: &mut Context<Self>) -> Option<TabId> {
         let tab = self.active_tab_id();
-        if is_remote_path(dest) {
-            self.read_only_notice(Some(tab), cx);
-            return None;
-        }
         if !is_folder_path(dest) {
             return None;
         }
@@ -191,11 +187,6 @@ impl Explorer {
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
     pub fn paste_queued(&mut self, dest: Option<&str>, cx: &mut Context<Self>) -> Task<()> {
         let dest = dest.map_or_else(|| self.current_path().to_string(), str::to_string);
-        if is_remote_path(&dest) {
-            let tab = self.active_tab_id();
-            self.read_only_notice(Some(tab), cx);
-            return Task::ready(());
-        }
         if !is_folder_path(&dest) {
             return Task::ready(());
         }

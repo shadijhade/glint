@@ -302,7 +302,7 @@ fn named_inside(path: &str) -> bool {
 
 /// Whether files can't be written into `path`: an archive, or a folder in one.
 pub fn is_read_only(path: &str) -> bool {
-    crate::remote::is_remote(path) || locate(path).is_some()
+    locate(path).is_some()
 }
 
 /// One file out of a gzip-compressed tar (a tool's release, checked already): its bytes. `member` is
@@ -798,7 +798,6 @@ pub fn list(path: &str, started: Instant) -> Option<Result<fsx::Listing, String>
                     entries,
                     elapsed: ms_since(started),
                     from_index: false,
-                    remote: false,
                     archive: Some(archive),
                 })
             })
@@ -1104,10 +1103,6 @@ pub fn finish() {
 /// A file in an archive extracted to a temp copy: to preview it (`purpose` "preview", within a
 /// budget) or open it ("open"). The copy is read-only: changes to it can't go back into the archive.
 pub async fn archive_extract(path: String, purpose: String) -> Result<String, String> {
-    // A remote's file is downloaded, as an archive's is extracted.
-    if crate::remote::is_remote(&path) {
-        return crate::remote::copy_of(&path, &purpose).await;
-    }
     let purpose = if purpose == "open" {
         Purpose::Open
     } else {
@@ -1351,12 +1346,6 @@ pub async fn archive_stage(
     lane: String,
     on_progress: Channel<StageProgress>,
 ) -> Result<Staged, String> {
-    if paths.iter().any(|p| crate::remote::is_remote(p)) {
-        return in_lane(lane, move |cancel| {
-            crate::host::async_runtime::block_on(crate::remote::stage(&paths, &purpose, cancel, &on_progress))
-        })
-        .await;
-    }
     in_lane(lane, move |cancel| {
         stage(&paths, &purpose, cancel, &on_progress).map_err(|e| e.message())
     })

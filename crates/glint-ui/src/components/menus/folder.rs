@@ -7,7 +7,7 @@
 
 use super::data::MenuData;
 use super::event::MenuEvent;
-use super::item::{closed_note, open_in_menu, read_only_note, remote_note};
+use super::item::{closed_note, open_in_menu, read_only_note};
 use super::kinds::on_a_drive;
 use super::spec::{Command, Entry, Node, Task, is_this_pc, separator, visible_items, when};
 use crate::explorer::{NoAccess, TabId};
@@ -16,7 +16,7 @@ use crate::{i18n, t};
 use glint_model::entries::{InArchive, Sort, SortKey};
 use glint_model::grid::{TILE_SIZES, TileSize};
 use glint_model::groups::{GROUP_BYS, GroupBy};
-use glint_model::paths::{in_archive_path, is_folder_path, is_recycle_bin, is_remote_path};
+use glint_model::paths::{in_archive_path, is_folder_path, is_recycle_bin};
 use glint_model::store::ViewMode;
 
 /// What is known of the folder when it is the one open in a pane.
@@ -154,63 +154,6 @@ pub fn folder_menu(folder: &str, current: bool, c: &FolderCtx) -> Vec<Node> {
         Entry::command(undo_label(&c.data), IconName::Undo2, Command::Undo)
             .disabled_because(c.data.undo.is_none(), &Some(t!("Nothing to undo")))
     };
-
-    // A remote's folder: read-only; its connection is changed from its top.
-    if is_remote_path(folder) {
-        let remote = c.remote.as_ref();
-        let mut m: Vec<Option<Node>> = vec![
-            when(!current, || Node::Item(open_entry(&owned))),
-            when(!current, || Node::Item(open_in_new_tab_entry(&owned))),
-            when(current && view.is_some(), || Node::Item(select_all(false))),
-            when(current, || Node::Item(refresh())),
-            separator(),
-            copy_path().node(),
-            when(remote.is_none(), || Node::Item(pin())),
-            name_pin(),
-        ];
-        if let Some(r) = remote {
-            m.push(separator());
-            // As OneDrive does: in File Explorer and every app's Open dialog, each file downloaded when it's read.
-            m.push(
-                if c.data.on_demand.iter().any(|id| id == &r.id) {
-                    Entry::ask(
-                        t!("Stop showing in File Explorer"),
-                        IconName::EyeOff,
-                        MenuEvent::HideOnDemand { id: r.id.clone() },
-                    )
-                } else {
-                    Entry::ask(
-                        t!("Show in File Explorer, on demand"),
-                        IconName::AppWindow,
-                        MenuEvent::ShowOnDemand {
-                            id: r.id.clone(),
-                            name: r.name.clone(),
-                        },
-                    )
-                }
-                .node(),
-            );
-            m.push(
-                Entry::ask(
-                    t!("Edit the connection…"),
-                    IconName::PlugZap,
-                    MenuEvent::EditConnection { id: r.id.clone() },
-                )
-                .node(),
-            );
-            m.push(
-                Entry::ask(
-                    t!("Remove the connection…"),
-                    IconName::Trash,
-                    MenuEvent::RemoveConnection { id: r.id.clone() },
-                )
-                .node(),
-            );
-        }
-        m.push(separator());
-        m.push(remote_note());
-        return visible_items(m.into_iter().flatten().collect());
-    }
 
     // The Recycle Bin: its items go back, or for good.
     if is_recycle_bin(folder) {

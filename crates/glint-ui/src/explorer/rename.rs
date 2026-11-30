@@ -63,7 +63,7 @@ impl Explorer {
         let Some(tab) = self.tabs.get(&id) else {
             return;
         };
-        if tab.archive().is_some() || self.remote_of(Some(id)) {
+        if tab.archive().is_some() {
             self.read_only_notice(Some(id), cx);
             return;
         }

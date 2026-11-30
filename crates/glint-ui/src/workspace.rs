@@ -37,7 +37,6 @@ use crate::components::menus::{self, MenuEvent, MenuHost, Node};
 use crate::components::pane_bars::PaneBars;
 use crate::components::pane_head::PaneHead;
 use crate::components::preview::{self, PreviewPane};
-use crate::components::settings::SettingsEvent;
 use crate::components::sidebar::{Sidebar, SidebarEvent, SidebarRequest};
 use crate::components::status_bar::{Insight, StatusBar, StatusBarEvent};
 use crate::components::tab_strip::{PaneDropZone, TabStrip, menu as tab_menu};
@@ -167,8 +166,6 @@ pub struct Workspace {
     menus: Entity<MenuHost>,
     /// Hop mode's layer (Alt+J), drawn over everything.
     hop: Entity<HopOverlay>,
-    /// The open Settings view's events, while it is open.
-    settings_events: Option<Subscription>,
     /// The preview pane at the end edge, while the setting shows it: dropped while hidden, since Windows'
     /// previewers are windows of their own that go only with it.
     preview: Option<Entity<PreviewPane>>,
@@ -306,17 +303,6 @@ impl Workspace {
                 // The menus' other actions say how they went; a few ask the window for something.
                 ExplorerEvent::Action(notice) => notices::action(notice, window, cx),
                 ExplorerEvent::Request(request) => this.on_request(request.clone(), window, cx),
-                // File Explorer's on-demand folders changed: the menus offer Show or Hide by them.
-                ExplorerEvent::OnDemandChanged => {
-                    let ids: Vec<String> = explorer::explorer(cx)
-                        .read(cx)
-                        .on_demand()
-                        .iter()
-                        .map(|m| m.id.clone())
-                        .collect();
-                    this.menus
-                        .update(cx, |menus, _| menus.update_data(|data| data.on_demand = ids));
-                }
                 // Opening an item in the Recycle Bin asks for Quick Look through the explorer's flag.
                 ExplorerEvent::TabChanged(_) | ExplorerEvent::SelectionChanged(_) | ExplorerEvent::TabsChanged => {
                     preview::quick_look::sync(window, cx)
@@ -336,7 +322,6 @@ impl Workspace {
             queue,
             menus,
             hop,
-            settings_events: None,
             preview: None,
             panes: [Some(first), None],
             command_bar,
@@ -955,13 +940,12 @@ impl Workspace {
         }
     }
 
-    /// Whether `path` is inside an archive or on a remote connection (opening it extracts a copy first).
-    fn needs_a_copy(path: &str, cx: &App) -> bool {
-        path.starts_with(glint_model::paths::REMOTE)
-            || explorer::explorer(cx)
-                .read(cx)
-                .active_tab()
-                .is_some_and(|tab| tab.archive().is_some())
+    /// Whether the active tab shows a folder in an archive (opening a file there extracts a copy first).
+    fn in_an_archive(cx: &App) -> bool {
+        explorer::explorer(cx)
+            .read(cx)
+            .active_tab()
+            .is_some_and(|tab| tab.archive().is_some())
     }
 
     // ---- The views' events ----------------------------------------------------------------------------------
@@ -1041,9 +1025,6 @@ impl Workspace {
             }
             FileListEvent::ShowProperties { path } => Self::show_properties(path.clone(), cx),
             FileListEvent::SignInToShare { path } => dialogs::remote::sign_in_to_share(window, cx, path.clone()),
-            FileListEvent::OpenShareReadOnly { path, guest } => {
-                dialogs::remote::open_share_read_only(window, cx, path.clone(), *guest)
-            }
             FileListEvent::WakeServer { path } => Self::wake_server(path.clone(), window, cx),
             FileListEvent::CommitRename { name, .. } => {
                 Self::explorer(cx, |e, cx| e.commit_rename_in(tab, name, cx).detach())
@@ -1355,7 +1336,7 @@ impl Workspace {
                     .detach()
             }),
             MenuEvent::OpenWithPicker { path } => {
-                if Self::needs_a_copy(path, cx) {
+                if Self::in_an_archive(cx) {
                     Self::open_archived(path, explorer::OpenHow::Picker, cx)
                 } else {
                     Self::explorer(cx, |e, cx| e.open_on_disk(path, explorer::OpenHow::Picker, cx).detach())
@@ -1394,9 +1375,6 @@ impl Workspace {
                 Self::explorer(cx, |e, cx| e.cloud_pin(paths.clone(), state, cx).detach())
             }
             // Scripts and tools.
-            // File Explorer's on-demand folders.
-            MenuEvent::ShowOnDemand { id, name } => Self::explorer(cx, |e, cx| e.show_on_demand(id, name, cx).detach()),
-            MenuEvent::HideOnDemand { id } => Self::explorer(cx, |e, cx| e.hide_on_demand(id, cx).detach()),
             // What Glint knows.
             MenuEvent::Unblock { paths } => Self::unblock(paths.clone(), window, cx),
             MenuEvent::CopyTextIn { path } => Self::copy_text_in(path.clone(), window, cx),
@@ -1667,7 +1645,7 @@ impl Workspace {
         window.push_notification(Notification::success(message), cx);
     }
 
-    /// Settings, with what it hands back (connecting a cloud) answered here.
+    /// Settings, at its top.
     fn open_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.open_settings_at(None, window, cx)
     }
@@ -1678,13 +1656,7 @@ impl Workspace {
         if settings::handed_to_main(window, cx, section) {
             return;
         }
-        let view = settings::open_at(window, cx, section);
-        self.settings_events =
-            Some(
-                cx.subscribe_in(&view, window, |_, _, event: &SettingsEvent, window, cx| match event {
-                    SettingsEvent::ConnectCloud => dialogs::cloud_setup::open(window, cx),
-                }),
-            );
+        settings::open_at(window, cx, section);
     }
 
     /// "Properties" on an item: Windows' own dialog, which runs beside the window.

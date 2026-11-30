@@ -719,12 +719,6 @@ fn a_checksum_files_menu_has_check_files_in_this_folder_only_for_the_kinds_that_
     assert!(has("pack.sha256") && has("PACK.SHA512") && has("sums.b3sum"));
     assert!(has("pack.md5") && has("pack.sha1") && has("pack.md5sum") && has("pack.sha1sum"));
     assert!(!has("notes.txt") && !has("SHA256SUMS"));
-    let mut remote = text("pack.sha256");
-    remote.attrs |= attr::REMOTE;
-    assert!(
-        !keys(&item_menu(&[remote], &ctx())).iter().any(|k| k == "do:check-sums"),
-        "not on a remote"
-    );
 }
 
 #[test]

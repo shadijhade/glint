@@ -20,7 +20,7 @@ use crate::dialogs::tags::{self, TagsChanged, set_marks, shared_tags, tag_color}
 use crate::kit::prelude::*;
 use crate::kit::{Textarea, TextareaState};
 use crate::{core_bridge, state, t, theme};
-use glint_model::entries::{FileEntry, is_archived, is_recycled, is_remote};
+use glint_model::entries::{FileEntry, is_archived, is_recycled};
 use glint_model::marks::{COMMENT_CAP, Change, Home, Marks, shown};
 use gpui_kit::{Subscription, Task, actions};
 use std::collections::HashMap;
@@ -86,10 +86,10 @@ fn ensure_bound(cx: &mut App) {
     ]);
 }
 
-/// Whether the block is shown for this item: not inside an archive, in the Recycle Bin or on another computer
-/// (the rows don't read those either).
+/// Whether the block is shown for this item: not inside an archive or in the Recycle Bin (the rows don't read those
+/// either).
 pub fn applies(entry: &FileEntry) -> bool {
-    !is_archived(entry) && !is_recycled(entry) && !is_remote(entry)
+    !is_archived(entry) && !is_recycled(entry)
 }
 
 /// What the items share, as the block draws it.

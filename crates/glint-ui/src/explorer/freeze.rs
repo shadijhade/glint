@@ -162,7 +162,6 @@ impl Explorer {
                 && tab.find.is_none()
                 && tab.path != THIS_PC
                 && tab.archive().is_none()
-                && !tab.is_remote()
                 && !tab.is_recycle_bin()
                 && !glint_model::paths::is_recent(&tab.path)
                 && !glint_model::paths::is_gallery(&tab.path)

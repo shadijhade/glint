@@ -79,8 +79,8 @@ fn expand_start(raw: &str, env: &dyn Fn(&str) -> Option<String>) -> Option<Strin
     Some(format!("{value}{rest}"))
 }
 
-/// Whether `dir` is a place a listing makes sense for: "C:\…" or "\\server\share…". Anything else (a bare
-/// "remote:" id, "shell:…") is not listed while typing.
+/// Whether `dir` is a place a listing makes sense for: "C:\…" or "\\server\share…". Anything else ("shell:…")
+/// is not listed while typing.
 pub(super) fn lists_folder(dir: &str) -> bool {
     let b = dir.as_bytes();
     if b.len() >= 3 && b[0].is_ascii_alphabetic() && b[1] == b':' && (b[2] == b'\\' || b[2] == b'/') {
@@ -112,7 +112,6 @@ pub(super) enum Look {
     Recent,
     Gallery,
     RecycleBin,
-    Remote,
     /// This PC (a place in Back's and Forward's menus).
     ThisPc,
     /// A search's results (a place in Back's and Forward's menus).
@@ -341,7 +340,6 @@ mod tests {
         assert!(!lists_folder("C:"));
         assert!(!lists_folder("\\\\server\\"));
         assert!(!lists_folder("\\\\server\\\\x"));
-        assert!(!lists_folder("remote:photos\\"));
         assert!(!lists_folder(""));
     }
 

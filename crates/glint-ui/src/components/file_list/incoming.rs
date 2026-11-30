@@ -6,8 +6,8 @@
 //! place under the pointer. The drop itself is the explorer's `drop_files`.
 //!
 //! Refused: an archive (read-only), a folder Windows keeps closed, the Recycle Bin's items (but the Recycle Bin itself
-//! takes files, to recycle them), and where the files already are or into themselves. A remote's folder is refused at
-//! the pointer too, and so are Recent and the Gallery, which are searches and not folders.
+//! takes files, to recycle them), and where the files already are or into themselves. Recent and the Gallery are
+//! refused at the pointer too: they are searches, not folders.
 
 use super::cells::drop_path;
 use super::lego;
@@ -18,7 +18,7 @@ use crate::kit::prelude::*;
 use crate::platform::dragdrop::{Answer, DropEffect, Under};
 use crate::t;
 use glint_model::file_lego::{LegoRecipe, classify_drop};
-use glint_model::paths::{THIS_PC, droppable, is_gallery, is_recent, is_recycle_bin, is_remote_path};
+use glint_model::paths::{THIS_PC, droppable, is_gallery, is_recent, is_recycle_bin};
 use std::time::{Duration, Instant};
 
 /// How long the pointer must pause over a file row before File Lego offers to combine them,
@@ -122,9 +122,6 @@ impl FileList {
                 (DropAt::Folder, tab.path.clone())
             }
         };
-        if is_remote_path(&dest) {
-            return None;
-        }
         // Where they all are already, or into one of them: nothing to do there.
         if !is_recycle_bin(&dest) && droppable(dragged, &dest).is_empty() {
             return None;

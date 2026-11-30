@@ -21,7 +21,7 @@ use crate::dialogs::{batch_rename, compare_files};
 use crate::explorer::{self, CompressFormat, Explorer, ExplorerEvent, Rows, Selection, Tab};
 use crate::kit::prelude::*;
 use crate::{state, t, theme};
-use glint_model::entries::{FileEntry, is_archived, is_closed, is_recycled, is_remote};
+use glint_model::entries::{FileEntry, is_archived, is_closed, is_recycled};
 use glint_model::file_types::kind_of;
 use glint_model::format::{format_count, format_date, format_size, plural};
 use glint_model::paths::{THIS_PC, base_name, is_gallery, is_recent, is_recycle_bin};
@@ -101,7 +101,7 @@ pub struct Many {
     pub newest: i64,
     pub deck: Vec<FileEntry>,
     pub paths: Vec<String>,
-    /// None is in an archive, the Recycle Bin, on a remote or closed: they can be renamed and zipped.
+    /// None is in an archive, the Recycle Bin or closed: they can be renamed and zipped.
     pub writable: bool,
 }
 
@@ -158,7 +158,7 @@ pub fn resolve(rows: &Rows, selection: &Selection) -> Shown {
                 if many.deck.len() < DECK {
                     many.deck.push(entry.clone());
                 }
-                many.writable &= !(is_archived(entry) || is_recycled(entry) || is_remote(entry) || is_closed(entry));
+                many.writable &= !(is_archived(entry) || is_recycled(entry) || is_closed(entry));
                 // Paths are only kept for the Marks block (capped at MARKS_FOR) and two-file compare;
                 // large selections (e.g. Ctrl+A on 100k files) read paths from Explorer on click instead.
                 if many.count <= MARKS_FOR {
@@ -378,7 +378,7 @@ impl PreviewPane {
                 if self.deck_watch.is_none() {
                     self.deck_watch = Some(cx.observe(&self.thumbs, |_, _, cx| cx.notify()));
                 }
-                // The Marks block of all of them (not for items in an archive, the Recycle Bin, a remote), up to
+                // The Marks block of all of them (not for items in an archive or the Recycle Bin), up to
                 // `MARKS_FOR`: the block reads the marks of every item it is about.
                 let want =
                     (many.writable && many.count <= MARKS_FOR && !many.paths.is_empty()).then(|| many.paths.clone());

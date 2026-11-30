@@ -134,12 +134,11 @@ fn drop_into(env: &mut Env, tile: Option<usize>) -> Option<String> {
 }
 
 #[gpui_kit::test]
-fn nothing_is_dropped_into_the_gallery_recent_or_a_remote_place(cx: &mut TestAppContext) {
+fn nothing_is_dropped_into_the_gallery_or_recent(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let disk = disk(0);
     disk.folder(GALLERY, vec![]);
     disk.folder(RECENT, vec![]);
-    disk.folder("remote:abc", vec![folder("remote:abc", "sub")]);
     let mut env = env(cx, &disk, plain());
     // A folder tile takes it, and so does the folder itself.
     assert_eq!(drop_into(&mut env, Some(0)).as_deref(), Some("C:\\x\\docs"));
@@ -149,8 +148,4 @@ fn nothing_is_dropped_into_the_gallery_recent_or_a_remote_place(cx: &mut TestApp
         env.go(place);
         assert_eq!(drop_into(&mut env, None), None, "{place}");
     }
-    // A remote folder, and a folder tile in it.
-    env.go("remote:abc");
-    assert_eq!(drop_into(&mut env, None), None);
-    assert_eq!(drop_into(&mut env, Some(0)), None);
 }

@@ -3,7 +3,6 @@
 
 use super::*;
 use glint_model::entries::{is_archive_file, is_hidden};
-use glint_model::paths::REMOTE;
 use std::ops::Range;
 
 /// A menu with more items than this has a box to filter them.
@@ -83,7 +82,7 @@ fn folder_items(entries: &[FileEntry], show_hidden: bool) -> Vec<Suggestion> {
 
 impl AddressBar {
     /// What the menu after "This PC" lists: every drive, the known folders, Recent, Gallery, the Recycle Bin
-    /// and the remote connections.
+    /// and the Windows shares with a connection.
     fn roots(&self, cx: &App) -> Vec<Suggestion> {
         let place = |name: SharedString, path: &str, look| Suggestion {
             name: name.to_string(),
@@ -122,11 +121,13 @@ impl AddressBar {
             Look::RecycleBin,
         ));
         if let Some(app) = crate::persistence::app(cx) {
-            items.extend(
-                app.remotes
-                    .iter()
-                    .map(|r| place(r.name.clone().into(), &format!("{REMOTE}{}", r.id), Look::Remote)),
-            );
+            items.extend(app.remotes.iter().map(|r| {
+                place(
+                    r.name.clone().into(),
+                    &r.endpoint,
+                    Look::Drive(crate::explorer::DriveKind::Network),
+                )
+            }));
         }
         items
     }
@@ -188,8 +189,6 @@ impl AddressBar {
             Look::Recent
         } else if is_gallery(path) {
             Look::Gallery
-        } else if is_remote_path(path) {
-            Look::Remote
         } else if let Some(drive) = self.seen.drives.iter().find(|d| same_path(&d.path, path)) {
             Look::Drive(drive.kind)
         } else if let Some(known) = self.seen.known.iter().find(|k| same_path(&k.path, path)) {

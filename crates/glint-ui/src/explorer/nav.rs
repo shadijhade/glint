@@ -853,23 +853,6 @@ impl Explorer {
         .detach();
     }
 
-    /// A remote connection was removed: the tabs showing its folders go to This PC. `id` is the connection's id.
-    pub fn leave_remote(&mut self, id: &str, cx: &mut Context<Self>) {
-        let id = id.to_lowercase();
-        if id.is_empty() {
-            return;
-        }
-        let leaving: Vec<TabId> = self
-            .tabs
-            .values()
-            .filter(|t| glint_model::paths::remote_id_of(&t.path).to_lowercase() == id)
-            .map(|t| t.id)
-            .collect();
-        for tab in leaving {
-            self.navigate(THIS_PC, NavOptions::in_tab(tab), cx);
-        }
-    }
-
     /// Sends the tabs showing `folder` or a folder in it to This PC: a Windows share's connection was removed.
     pub fn leave_place(&mut self, folder: &str, cx: &mut Context<Self>) {
         let top = folder.trim_end_matches('\\').to_lowercase();

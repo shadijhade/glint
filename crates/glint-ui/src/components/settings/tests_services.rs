@@ -1,11 +1,10 @@
 //! Tests of the sections that talk to the PC through the backend: instant search, photos and
-//! recordings, devices, tools, clouds, agents, the settings file, File Explorer's switches and About.
+//! recordings, devices, tools, agents, the settings file, File Explorer's switches and About.
 
 use super::backend::{IndexState, Known};
 use super::tests::*;
 use super::*;
 use crate::testing;
-use glint_core::rclone;
 use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{ClipboardItem, TestAppContext, VisualTestContext};
 use std::sync::Arc;
@@ -20,10 +19,6 @@ fn label_of(cx: &mut VisualTestContext, id: &str) -> Option<String> {
         window.render_frame(cx);
         window.try_find(id).and_then(|e| e.label().map(str::to_string))
     })
-}
-
-fn saved_remotes(cx: &mut VisualTestContext) -> Vec<glint_model::store::RemoteConnection> {
-    cx.update(|_, cx| persistence::app(cx).map(|app| app.remotes.clone()).unwrap_or_default())
 }
 
 #[gpui_kit::test]
@@ -85,93 +80,16 @@ fn instant_search_failing_to_start_keeps_offering_it(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn tools_install_with_progress_and_clouds_wait_for_rclone(cx: &mut TestAppContext) {
+fn a_tool_installs_from_its_row_and_is_ready_after(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let fake = Arc::new(Fake::new());
-    lock(&fake.remotes).push(rclone::Remote {
-        name: "سحابتي".into(),
-        kind: "drive".into(),
-        provider: String::new(),
-    });
-    let (mut visual, view) = open_settings(cx, &fake, None);
-    go_to(&mut visual, "clouds");
-    // Without rclone the Clouds card says why it's wanted and offers to install it.
-    assert!(has(
-        &mut visual,
-        "Google Drive, OneDrive, Dropbox and 60 more clouds open like folders with rclone, and Folder rules can keep folders in sync with them."
-    ));
-    click(&mut visual, "settings-button-needed-rclone-install");
-    settle(&mut visual, |_| {
-        fake.calls().contains(&"tool_install rclone".to_string())
-    });
-    // Once it's there the card reads rclone: its version, its configuration and the remotes found.
-    settle(&mut visual, |cx| has(cx, "rclone 1.68.0"));
-    assert!(has(&mut visual, "سحابتي"));
-    assert!(label_of(&mut visual, "settings-button-clouds-connect").is_some());
-    // Show in the sidebar saves a connection for the remote, named for it.
-    click(&mut visual, "settings-button-clouds-show-0");
-    let saved = saved_remotes(&mut visual);
-    assert_eq!(saved.len(), 1);
-    assert_eq!(saved[0].rclone.as_deref(), Some("سحابتي"));
-    assert_eq!(saved[0].service.as_deref(), Some("drive"));
-    assert_eq!(saved[0].kind, glint_model::store::RemoteKind::Rclone);
+    let (mut visual, _view) = open_settings(cx, &fake, None);
+    go_to(&mut visual, "tools");
+    click(&mut visual, "settings-button-tool-jaq-install");
+    settle(&mut visual, |_| fake.calls().contains(&"tool_install jaq".to_string()));
     settle(&mut visual, |cx| {
-        label_of(cx, "settings-button-clouds-show-0").is_none()
+        label_of(cx, "settings-button-tool-jaq-install").is_none()
     });
-    assert!(has(&mut visual, "Sign out of “سحابتي”"));
-    // Sign out asks first; Cancel changes nothing; OK deletes it from rclone and the sidebar.
-    click(&mut visual, "settings-button-clouds-sign-out-0");
-    click(&mut visual, "settings-confirm-cancel");
-    assert!(!fake.calls().iter().any(|c| c.starts_with("rclone_delete")));
-    click(&mut visual, "settings-button-clouds-sign-out-0");
-    click(&mut visual, "settings-confirm-ok");
-    settle(&mut visual, |_| {
-        fake.calls().contains(&"rclone_delete سحابتي".to_string())
-    });
-    settle(&mut visual, |cx| saved_remotes(cx).is_empty());
-    settle(&mut visual, |cx| {
-        has(cx, "No clouds yet: Connect a cloud signs in to one.")
-    });
-    // Connect a cloud closes Settings and asks the app for the connect dialog.
-    let asked = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
-    let heard = asked.clone();
-    visual.update(|_, cx| {
-        cx.subscribe(&view, move |_, event: &SettingsEvent, _| {
-            heard.borrow_mut().push(*event)
-        })
-        .detach();
-    });
-    click(&mut visual, "settings-button-clouds-connect");
-    visual.run_until_parked();
-    assert_eq!(*asked.borrow(), vec![SettingsEvent::ConnectCloud]);
-    visual.update(|window, cx| assert!(!window.has_active_dialog(cx), "Settings goes first"));
-}
-
-#[gpui_kit::test]
-fn a_locked_rclone_asks_for_its_password_and_a_wrong_one_says_so(cx: &mut TestAppContext) {
-    let _guard = testing::lock();
-    let fake = Arc::new(Fake::new());
-    *lock(&fake.rclone_installed) = true;
-    *lock(&fake.rclone_locked) = true;
-    let (mut visual, view) = open_settings(cx, &fake, None);
-    go_to(&mut visual, "clouds");
-    settle(&mut visual, |cx| has(cx, "Its configuration is encrypted"));
-    let clouds = visual.update(|_, cx| view.read(cx).clouds.clone());
-    // The password box is masked and named; Unlock waits for something typed.
-    assert_eq!(
-        visual.update(|window, cx| {
-            window.render_frame(cx);
-            window.find("settings-button-clouds-unlock").disabled()
-        }),
-        Some(true)
-    );
-    let password = visual.update(|_, cx| clouds.read(cx).password_input().clone());
-    type_into(&mut visual, &password, "wrong");
-    click(&mut visual, "settings-button-clouds-unlock");
-    settle(&mut visual, |cx| has(cx, "That isn't its password"));
-    type_into(&mut visual, &password, "right");
-    click(&mut visual, "settings-button-clouds-unlock");
-    settle(&mut visual, |cx| !has(cx, "Its configuration is encrypted"));
 }
 
 #[gpui_kit::test]

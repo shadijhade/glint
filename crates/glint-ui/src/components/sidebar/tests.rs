@@ -12,6 +12,7 @@ use gpui_kit::{TestAppContext, VisualTestContext};
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::Mutex;
+use std::time::Duration;
 
 const HOME: &str = "C:\\Users\\me";
 const DOCS: &str = "C:\\Users\\me\\Documents";
@@ -26,7 +27,6 @@ type TagsChange = (Vec<String>, Vec<String>, Vec<String>);
 struct Fakes {
     folders: Mutex<HashMap<String, Vec<Subfolder>>>,
     asked: Mutex<Vec<(String, bool)>>,
-    cloud: Mutex<Option<Space>>,
     count: Mutex<Option<String>>,
     /// The tags instant search lists (an error where it is off), and how many times it was asked.
     tags: Mutex<Result<Vec<(String, u64)>, String>>,
@@ -46,7 +46,6 @@ impl Default for Fakes {
         Fakes {
             folders: Mutex::default(),
             asked: Mutex::default(),
-            cloud: Mutex::default(),
             count: Mutex::default(),
             tags: Mutex::new(Err("Instant search is off".to_string())),
             tags_asked: Mutex::default(),
@@ -75,7 +74,7 @@ impl tags::Backend for NoTags {
 
 impl Fakes {
     fn sources(self: &Arc<Self>) -> Sources {
-        let (a, b, c, d) = (self.clone(), self.clone(), self.clone(), self.clone());
+        let (a, c, d) = (self.clone(), self.clone(), self.clone());
         let (i, j) = (self.clone(), self.clone());
         Sources {
             subfolders: Arc::new(move |path, hidden| {
@@ -87,10 +86,6 @@ impl Fakes {
                         None => Err("The system cannot find the path specified".to_string()),
                     }
                 })
-            }),
-            cloud_space: Arc::new(move |_, _| {
-                let b = b.clone();
-                Box::pin(async move { Ok(*b.cloud.lock().unwrap()) })
             }),
             saved_count: Arc::new(move |_, _| {
                 let c = c.clone();
@@ -1289,49 +1284,27 @@ fn setting_a_tag_reads_the_counts_again_labels_included(cx: &mut TestAppContext)
 }
 
 #[gpui_kit::test]
-fn connections_show_their_cloud_space_and_the_add_button_asks_for_the_dialog(cx: &mut TestAppContext) {
+fn a_shares_connection_is_listed_with_the_drives_and_the_add_button_asks_for_the_dialog(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut w = world(cx, "remotes");
-    *w.fakes.cloud.lock().unwrap() = Some((2000, 500));
-    let remotes = vec![
-        RemoteConnection {
-            id: "gd".into(),
-            name: "My Drive".into(),
-            kind: RemoteKind::Rclone,
-            rclone: Some("gd".into()),
-            service: Some("drive".into()),
-            ..Default::default()
-        },
-        RemoteConnection {
-            id: "nas".into(),
-            name: "NAS".into(),
-            kind: RemoteKind::Sftp,
-            host: Some("nas.local".into()),
-            ..Default::default()
-        },
-    ];
+    let remotes = vec![RemoteConnection {
+        id: "nas".into(),
+        name: "NAS".into(),
+        endpoint: "\\\\nas\\photos".into(),
+        ..Default::default()
+    }];
     w.cx.update(|_, cx| persistence::update_app(cx, |app| app.remotes = remotes));
-    w.settle(|w| {
-        w.rows()
-            .iter()
-            .any(|r| matches!(r, Row::Place(p) if p.remote.as_deref() == Some("gd") && p.capacity.is_some()))
-    });
+    w.settle(|w| w.names().contains(&"NAS".to_string()));
     let names = w.names();
-    let remote = names.iter().position(|n| n == "# Remote").unwrap();
-    assert_eq!(names[remote + 1..], ["My Drive", "NAS", "+ add"]);
-    // Only the rclone connection has a cloud space to ask for; the SFTP one shows none.
-    assert!(
-        w.rows()
-            .iter()
-            .all(|r| !matches!(r, Row::Place(p) if p.remote.as_deref() == Some("nas") && p.capacity.is_some()))
-    );
+    assert!(!names.contains(&"# Remote".to_string()), "{names:?}");
+    assert_eq!(names.last().map(String::as_str), Some("+ add"));
     w.click("Add a remote connection");
     assert_eq!(w.events.borrow().last(), Some(&SidebarEvent::AddConnection));
-    // A connection's menu is the shared folder menu, asked of the window for the connection's top.
+    // A connection's menu is the shared folder menu, asked of the window for the share.
     let id = w.id_of("NAS");
     w.cx.update(|window, cx| window.right_click(id, cx));
     assert!(
-        matches!(w.requests.borrow().last(), Some(SidebarRequest::ContextMenu { path, .. }) if path == "remote:nas"),
+        matches!(w.requests.borrow().last(), Some(SidebarRequest::ContextMenu { path, .. }) if path == "\\\\nas\\photos"),
         "{:?}",
         w.requests.borrow()
     );
@@ -1544,26 +1517,16 @@ fn files_dropped_on_a_place_or_a_tree_folder_are_copied_or_moved_into_it(cx: &mu
 }
 
 #[gpui_kit::test]
-fn views_remotes_and_titles_refuse_files_and_the_bin_takes_them(cx: &mut TestAppContext) {
+fn views_and_titles_refuse_files_and_the_bin_takes_them(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut w = world(cx, "drop-refuse");
-    let remotes = vec![RemoteConnection {
-        id: "nas".into(),
-        name: "NAS".into(),
-        kind: RemoteKind::Sftp,
-        host: Some("nas.local".into()),
-        ..Default::default()
-    }];
-    w.cx.update(|_, cx| persistence::update_app(cx, |app| app.remotes = remotes));
-    w.settle(|w| w.names().contains(&"NAS".to_string()));
     w.disk.folder("D:\\Inbox", vec![file("D:\\Inbox", "a.txt", 3, 1)]);
     let files = vec!["D:\\Inbox\\a.txt".to_string()];
     let answers = DropAnswers::default();
-    // Recent, Gallery, a read-only remote and the This PC title take nothing.
+    // Recent, Gallery and the This PC title take nothing.
     for (key, id) in [
         ("p:shell:Recent", "place"),
         ("p:shell:Gallery", "place"),
-        ("p:remote:nas", "place"),
         ("h:This PC", "heading"),
     ] {
         let ix = w.row_of(key.to_string());
@@ -1593,10 +1556,6 @@ fn the_icons_the_sidebar_draws_are_in_the_embedded_assets(_cx: &mut TestAppConte
         IconName::FolderOpen,
         IconName::Trash,
         IconName::Unplug,
-        IconName::Cloud,
-        IconName::Database,
-        IconName::Server,
-        IconName::SquareTerminal,
         IconName::Monitor,
         IconName::ChevronDown,
         IconName::ChevronLeft,

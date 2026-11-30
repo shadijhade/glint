@@ -408,7 +408,7 @@ fn the_overview_says_how_glint_is_set_up(cx: &mut TestAppContext) {
         said(cx, "instant-search").as_deref() == Some("Off: names are searched drive by drive")
     });
     assert_eq!(view.read_with(&visual, |v, _| v.page()), Page::Overview);
-    for tile in ["instant-search", "tools", "clouds", "appearance"] {
+    for tile in ["instant-search", "tools", "appearance"] {
         assert!(
             visual.update(|window, cx| {
                 window.render_frame(cx);

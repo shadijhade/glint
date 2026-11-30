@@ -244,7 +244,6 @@ impl Summary {
             selected_files,
             selected_bytes,
             writable: tab.archive().is_none()
-                && !tab.is_remote()
                 && !tab.is_closed()
                 && !tab.is_recycle_bin()
                 && !glint_model::paths::is_recent(&tab.path)
@@ -755,7 +754,6 @@ mod tests {
             elapsed: 1.5,
             archive: None,
             from_index: false,
-            remote: false,
         });
         tab
     }

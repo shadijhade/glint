@@ -1069,7 +1069,6 @@ pub enum Place {
     Drive,
     Wsl,
     RecycleBin,
-    Remote,
 }
 
 /// A place's color. Home is the accent (it is the place the others are in); the rest are fixed.
@@ -1087,7 +1086,6 @@ pub fn place_tone(place: Place, cx: &App) -> Hsla {
         Place::Known(K::Videos) => 0x6366f1,
         Place::Drive | Place::RecycleBin => 0x64748b,
         Place::Wsl => 0xea580c,
-        Place::Remote => 0x14b8a6,
     };
     rgb(hex).into()
 }

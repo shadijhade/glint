@@ -34,10 +34,9 @@ rayon = "1.12"
 # worker copy of Glint (sizes.rs), so a run no longer wanted ends with its process. Without its command
 # line (clap). It replaced the bundled pdu.exe at its author's suggestion (KSXGitHub/parallel-disk-usage#461).
 parallel-disk-usage = { version = "0.24.0", default-features = false }
-# Remote connections' URLs (remote/), as reqwest already has them.
-percent-encoding = "2"
+# The host a downloaded file came from, in the smart menu's facts (aware/file.rs), as reqwest already has it.
 url = "2"
-# The engine's async runtime (host.rs), and SFTP's runs waited on off its threads (remote/sftp.rs).
+# The engine's async runtime (host.rs).
 tokio = { version = "1", features = ["rt", "rt-multi-thread", "time", "sync", "fs", "io-util", "net"] }
 crc32fast = "1.5"
 blake3 = "1.8"
@@ -53,15 +52,13 @@ jaq-fmts = { version = "0.1", default-features = false, features = ["yaml", "tom
 # Spreadsheets without Office (Excel's .xlsx/.xlsb/.xls, OpenDocument's .ods), as tables.
 calamine = "0.38"
 # Photo, video and music details: EXIF and video tracks (nom-exif, pure Rust, fuzzed) and audio tags
-# (lofty); chrono reads a camera's local time as this PC's, base64 makes a cover a data: URL (both are
-# in the build through them).
+# (lofty); chrono reads a camera's local time as this PC's (in the build through them).
 nom-exif = "3.8"
 lofty = "0.25"
 # A picture's size in pixels from its header, when it has no EXIF to say it (PNG, GIF, BMP, WebP…), for
 # width: and height: filters. Pure Rust, no dependencies.
 imagesize = "0.15"
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
-base64 = "0.22"
 # The calculator in Ctrl+K (= 3 ft to cm): fend, a units-aware calculator in pure Rust with no
 # dependencies (1.2 MB; numbat, planned first, was 3.3 MB).
 fend-core = "1.5"
@@ -146,7 +143,7 @@ windows = { version = "0.62", features = [
     "Win32_Graphics_Gdi",
     # Photo search reads pictures with Windows' own codecs (photos.rs).
     "Win32_Graphics_Imaging",
-    # Files On-Demand for remotes (ondemand.rs).
+    # The sync roots the live portals and the remotes shown in File Explorer left, forgotten (retired.rs).
     "Win32_Storage_CloudFilters",
     "Win32_System_CorrelationVector",
     # A server's shares, listed at \\server (fsx.rs): NetShareEnum's answer is freed with NetApiBufferFree.
@@ -176,7 +173,7 @@ windows = { version = "0.62", features = [
     "Win32_System_Memory",
     "Win32_System_Ole",
     "Win32_System_Registry",
-    # The local time (remote/sftp.rs).
+    # How long ago this process started, for the start's timings (startup.rs).
     "Win32_System_SystemInformation",
     # Files dragged onto the window: which keys are held (dragdrop.rs).
     "Win32_System_SystemServices",

@@ -62,7 +62,7 @@ impl ListError {
 #[derive(Debug)]
 pub enum Listing {
     /// A folder, sorted folders first in natural order: on disk (or a server's shares, or what the index has of a
-    /// closed folder), in an archive, or on a remote connection.
+    /// closed folder) or in an archive.
     Folder {
         /// The folder as listed: made absolute, and where a link pointed when the link itself wouldn't list.
         path: String,
@@ -73,8 +73,6 @@ pub enum Listing {
         /// Listed from instant search's index: Windows keeps the folder closed to this account, so it's read-only
         /// and nothing in it opens.
         from_index: bool,
-        /// A folder on a remote connection: read-only, its files downloaded to be read.
-        remote: bool,
         /// A folder in an archive (read-only): where the archive is in `path`, and how its list was read.
         archive: Option<InArchive>,
     },
@@ -94,25 +92,13 @@ pub enum Listing {
 /// the archive. A link Windows won't list, such as "Documents and Settings" (kept for old apps, it lets no one
 /// look inside), lists where it points; a folder Windows keeps this user out of lists what instant search's index
 /// has in it, if it can. The Recycle Bin (`recycle::PLACE`), Recent (`recent::PLACE`) and the Gallery list their
-/// items, each with a path of its own, and a remote connection's folder (`remote:<id>\…`) what's in it there.
+/// items, each with a path of its own.
 pub async fn list_folder<T, F>(path: String, shape: F) -> Result<T, ListError>
 where
     T: Send + 'static,
     F: FnOnce(Listing) -> T + Send + 'static,
 {
     let asked = path.clone();
-    if crate::remote::is_remote(path.trim()) {
-        // A share opened through rclone that refuses its account says so as one opened through Windows would.
-        let listing = crate::remote::listing(path.trim(), Instant::now()).await.map_err(|e| {
-            match crate::remote::refused(path.trim(), &e) {
-                Some(refusal) => share_error(path.trim(), refusal),
-                None => ListError::other(path.trim(), e),
-            }
-        })?;
-        return crate::host::async_runtime::spawn_blocking(move || shape(listing))
-            .await
-            .map_err(|e| ListError::other(&asked, e.to_string()));
-    }
     crate::host::async_runtime::spawn_blocking(move || {
         // Read already, as Glint started (startup.rs), and the folder is as it was then.
         // Checked inside spawn_blocking because startup::take runs a stat (`folder_stamp`) on disk.
@@ -125,7 +111,7 @@ where
     .map_err(|e| ListError::other(&asked, e.to_string()))?
 }
 
-/// The blocking part of `list_folder`: everything but a remote's folder.
+/// The blocking part of `list_folder`.
 fn read_listing(path: String) -> Result<Listing, ListError> {
     let started = Instant::now();
     if crate::recycle::is_place(path.trim()) {
@@ -169,7 +155,6 @@ fn read_listing(path: String) -> Result<Listing, ListError> {
             entries,
             elapsed: ms_since(started),
             from_index: false,
-            remote: false,
             archive: None,
         });
     }
@@ -220,7 +205,6 @@ fn read_listing(path: String) -> Result<Listing, ListError> {
         entries,
         elapsed: ms_since(started),
         from_index,
-        remote: false,
         archive: None,
     })
 }
@@ -469,9 +453,6 @@ pub struct Resolved {
 /// Checks a typed or pasted location; a file resolves too, so the caller can open its folder. An
 /// archive is a folder, as are the folders in it.
 pub async fn resolve_path(path: String) -> Result<Resolved, String> {
-    if crate::remote::is_remote(path.trim()) {
-        return crate::remote::resolve(path.trim()).await;
-    }
     blocking(move || {
         if crate::recycle::is_place(path.trim()) {
             return Ok(Resolved {
@@ -541,10 +522,6 @@ pub(crate) fn describe(e: &io::Error) -> String {
 /// Turns what someone typed or pasted into an absolute path: quotes trimmed, %VARS% and ~ expanded,
 /// "c:" made "C:\", slashes flipped, and no trailing separator except on drive roots.
 pub fn normalize(input: &str) -> Result<String, String> {
-    // Not a path on disk, and one Windows would read as a file's stream ("remote" with ":<id>").
-    if crate::remote::is_remote(input.trim()) {
-        return Err("That's on a remote connection, which Glint only reads".into());
-    }
     let trimmed = input.trim().trim_matches('"').trim();
     if trimmed.is_empty() {
         return Err("No folder given".into());
@@ -1467,11 +1444,6 @@ pub async fn read_text_preview(
     max_bytes: usize,
     encoding: Option<String>,
 ) -> Result<TextPreview, String> {
-    // A remote's file: its first bytes, asked for as a range.
-    if crate::remote::is_remote(&path) {
-        let (bytes, truncated) = crate::remote::read_prefix(&path, max_bytes.clamp(1024, 4 << 20)).await?;
-        return Ok(decode_text_as(&bytes, truncated, encoding.as_deref()));
-    }
     blocking(move || {
         let limit = max_bytes.clamp(1024, 4 << 20);
         if let Some(read) = crate::archive::read_prefix(&path, limit) {
@@ -1888,7 +1860,6 @@ mod tests {
             r"\\.\pipe",
             r"\\",
             r"C:\",
-            "remote:x",
         ] {
             assert_eq!(server_of(not), None, "{not}");
         }
@@ -1969,7 +1940,6 @@ mod tests {
             path: listed,
             entries,
             from_index,
-            remote,
             archive,
             ..
         }) = read_listing(path.clone())
@@ -1977,7 +1947,7 @@ mod tests {
             panic!("a folder on disk comes as its entries");
         };
         assert_eq!(listed, normalize(&path).unwrap());
-        assert!(!from_index && !remote && archive.is_none());
+        assert!(!from_index && archive.is_none());
         // Sorted as the list shows them: folders first, then natural order.
         assert_eq!(
             entries.iter().map(|e| e.name.as_str()).collect::<Vec<_>>(),

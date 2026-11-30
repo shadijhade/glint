@@ -116,8 +116,6 @@ pub enum Doing {
     Extracting(Subject),
     /// `Extracting {what} from the archive` (copying out of an archive: the other pane, the clipboard, a drag).
     ExtractingFromArchive(Subject),
-    /// `Downloading {what}` (the same, from a remote connection).
-    Downloading(Subject),
     /// `Extracting “{name}”` (a file in an archive, to open it). No Stop, no progress.
     ExtractingFile(String),
     /// `Mounting “{name}”`. No Stop, no progress.
@@ -131,7 +129,7 @@ impl Doing {
     pub fn stoppable(&self) -> bool {
         matches!(
             self,
-            Doing::Compressing(_) | Doing::Extracting(_) | Doing::ExtractingFromArchive(_) | Doing::Downloading(_)
+            Doing::Compressing(_) | Doing::Extracting(_) | Doing::ExtractingFromArchive(_)
         )
     }
 
@@ -148,8 +146,6 @@ pub enum SkippedVerb {
     Added,
     /// `extracted`.
     Extracted,
-    /// `downloaded`.
-    Downloaded,
 }
 
 /// What failed, for the error notices' titles (`toast.error(title, { description: String(e) })`).
@@ -159,8 +155,6 @@ pub enum ArchiveFailure {
     Compress(Subject),
     /// `Couldn't extract {what}`
     Extract(Subject),
-    /// `Couldn't download {what}`
-    Download(Subject),
     /// `Couldn't drag these items`
     Drag,
     /// `Couldn't mount “{name}”`
@@ -265,8 +259,7 @@ mod tests {
     #[test]
     fn only_staging_work_can_be_stopped_and_it_shows_sooner() {
         let subject = Subject::Many(2);
-        assert!(Doing::Compressing(subject.clone()).stoppable());
-        assert!(Doing::Downloading(subject).stoppable());
+        assert!(Doing::Compressing(subject).stoppable());
         assert!(!Doing::Mounting("a.iso".into()).stoppable());
         assert!(
             Doing::Extracting(Subject::One("a.zip".into())).shows_after() < Doing::CopyingOut("a".into()).shows_after()

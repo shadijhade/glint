@@ -17,8 +17,8 @@ use super::model::Explorer;
 use super::ops_types::*;
 use super::source::{CompressRequest, Fut, Source};
 use super::types::*;
-use glint_model::entries::{FileEntry, is_archived, is_closed, is_remote};
-use glint_model::paths::{base_name, is_remote_path, parent_path, same_path};
+use glint_model::entries::{FileEntry, is_archived, is_closed};
+use glint_model::paths::{base_name, parent_path, same_path};
 use gpui_kit::{AsyncApp, Context, Task, WeakEntity};
 use std::collections::HashMap;
 
@@ -219,8 +219,8 @@ fn skipped_notice(skipped: &[Skipped], verb: SkippedVerb) -> ArchiveNotice {
     }
 }
 
-/// Extracts `paths` (in an archive) for Windows' file engine to copy, or downloads them (on a remote), with
-/// progress once it takes a moment and a Stop button (`extracting`).
+/// Extracts `paths` (in an archive) for Windows' file engine to copy, with progress once it takes a moment and a
+/// Stop button (`extracting`).
 async fn extracting(
     this: &WeakEntity<Explorer>,
     cx: &mut AsyncApp,
@@ -228,19 +228,11 @@ async fn extracting(
     purpose: StagePurpose,
 ) -> Result<Staged, String> {
     let subject = Subject::of(&paths);
-    let (doing, verb, failure) = if paths.iter().any(|p| is_remote_path(p)) {
-        (
-            Doing::Downloading(subject.clone()),
-            SkippedVerb::Downloaded,
-            ArchiveFailure::Download(subject),
-        )
-    } else {
-        (
-            Doing::ExtractingFromArchive(subject.clone()),
-            SkippedVerb::Extracted,
-            ArchiveFailure::Extract(subject),
-        )
-    };
+    let (doing, verb, failure) = (
+        Doing::ExtractingFromArchive(subject.clone()),
+        SkippedVerb::Extracted,
+        ArchiveFailure::Extract(subject),
+    );
     staging(this, cx, doing, verb, failure, move |source, lane, sink| {
         source.stage(paths, purpose, lane, sink)
     })
@@ -280,7 +272,7 @@ impl Explorer {
     /// 7z can have a `password` (the caller asks for it: `dialogs::password::ask_compress_password`). Ctrl+Z takes
     /// it back.
     ///
-    /// Items in an archive or on a remote say the archive is read-only; items in a folder Windows keeps closed say
+    /// Items in an archive say the archive is read-only; items in a folder Windows keeps closed say
     /// so. Where the archive is made outside the folder on screen, [`ArchiveNotice::Compressed`] says so.
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
     pub fn compress(
@@ -298,10 +290,7 @@ impl Explorer {
         // An archive file on disk can be compressed; what is inside one can't (core says so too). A path the tab
         // doesn't list is judged by the tab.
         let unlisted = entries.iter().any(Option::is_none);
-        if paths.iter().any(|p| is_remote_path(p))
-            || entries.iter().flatten().any(is_archived)
-            || (unlisted && (self.archive_of(Some(tab)).is_some() || self.remote_of(Some(tab))))
-        {
+        if entries.iter().flatten().any(is_archived) || (unlisted && self.archive_of(Some(tab)).is_some()) {
             self.read_only_notice(Some(tab), cx);
             return Task::ready(());
         }
@@ -452,8 +441,7 @@ impl Explorer {
 // ---- Copying out of an archive ------------------------------------------------------------------------------
 
 impl Explorer {
-    /// Does the work [`ExplorerEvent::FromArchive`] asks for: extracts the items (downloads them, from a remote), then
-    /// finishes the job.
+    /// Does the work [`ExplorerEvent::FromArchive`] asks for: extracts the items, then finishes the job.
     ///
     /// - [`ArchiveJob::CopyTo`]: stages, copies the copies into the other pane's folder through Windows' file engine
     ///   (progress, *Replace or Skip*) and shows them there ([`Explorer::copy_staged`]), then removes the staged copies.
@@ -497,7 +485,7 @@ impl Explorer {
         })
     }
 
-    /// Dragging items out of an archive (or off a remote connection): they are extracted first (Windows' drag
+    /// Dragging items out of an archive: they are extracted first (Windows' drag
     /// carries files), and the copies' paths come back. The caller then drags them as copies, as
     /// `platform::dragdrop::drag_out(cx, workspace::MAIN, copies, true)`; if that answers `"released"` (the button
     /// came up while they were being made), call [`Explorer::drag_released`], and if it fails
@@ -548,40 +536,25 @@ impl Explorer {
 // ---- Opening ---------------------------------------------------------------------------------------------------
 
 impl Explorer {
-    /// Opens a file in an archive with its app: a read-only temporary copy of it, so changes can't be lost silently. A
-    /// remote's file is downloaded first, with how far it has come and a Stop button. Failing says
-    /// `Notice::CouldNotOpenFile`.
+    /// Opens a file in an archive with its app: a read-only temporary copy of it, so changes can't be lost silently.
+    /// Failing says `Notice::CouldNotOpenFile`.
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
     pub fn open_archived(&mut self, entry: &FileEntry, cx: &mut Context<Self>) -> Task<()> {
         self.open_archived_with(entry, OpenHow::Default, cx)
     }
 
-    /// "Open with" an app of your choice (or the editor in Settings) for a file in an archive or on a remote: the
-    /// temporary copy is opened the way `how` says.
+    /// "Open with" an app of your choice (or the editor in Settings) for a file in an archive: the temporary copy is
+    /// opened the way `how` says.
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
     pub fn open_archived_with(&mut self, entry: &FileEntry, how: OpenHow, cx: &mut Context<Self>) -> Task<()> {
         let path = entry.path.clone();
         let name = entry.name.clone();
-        let remote = is_remote(entry);
         cx.spawn(async move |this, cx| {
-            let copy = if remote {
-                // Downloaded (with how far, and Stop), read-only, then opened; a failed download says so itself.
-                let downloaded = extracting(&this, cx, vec![path.clone()], StagePurpose::Open).await;
-                match downloaded {
-                    Ok(staged) => staged
-                        .paths
-                        .into_iter()
-                        .next()
-                        .ok_or_else(|| "Nothing was downloaded".to_string()),
-                    Err(_) => return,
-                }
-            } else {
-                let from = path.clone();
-                busy_work(&this, cx, Doing::ExtractingFile(name), move |source| {
-                    source.extract_file(&from)
-                })
-                .await
-            };
+            let from = path.clone();
+            let copy = busy_work(&this, cx, Doing::ExtractingFile(name), move |source| {
+                source.extract_file(&from)
+            })
+            .await;
             let opened = match copy {
                 Ok(copy) => open_copy(&this, cx, &copy, &how).await,
                 Err(message) => Err(message),

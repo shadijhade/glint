@@ -39,13 +39,6 @@ impl PinState {
     }
 }
 
-/// A remote shown in File Explorer on demand: its connection, and its folder there (`OnDemand`).
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct OnDemand {
-    pub id: String,
-    pub folder: String,
-}
-
 /// What measuring a folder came to.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Measured {
@@ -163,10 +156,6 @@ pub enum ActionFailure {
     CloudKept,
     /// `Couldn't calculate folder sizes`.
     FolderSizes,
-    /// `Couldn't show it in File Explorer` (on demand).
-    ShowOnDemand,
-    /// `Couldn't take it out of File Explorer` (on demand).
-    HideOnDemand,
 }
 
 /// What the menu actions tell the person. Carried by [`ExplorerEvent::Action`](super::ExplorerEvent::Action):
@@ -187,10 +176,6 @@ pub enum ActionNotice {
     /// from {items}` (Free) or `{items} no longer always kept on this device` (Auto). `items` is `“{name}”`
     /// for one path, else `plural(count, "item")`.
     CloudPinned { state: PinState, paths: Vec<String> },
-    /// Success: `“{name}” is in File Explorer`, description `Its files download when an app opens them, while
-    /// Glint runs. It's read-only there.`, with a button `Open` that calls
-    /// [`Explorer::open_in_file_explorer`](super::Explorer::open_in_file_explorer) with `folder`.
-    OnDemandShown { name: String, folder: String },
 }
 
 #[cfg(test)]

@@ -6,7 +6,7 @@
 
 use super::model::Explorer;
 use super::types::*;
-use glint_model::entries::{FileEntry, is_archive_file, is_archived, is_closed, is_recycled, is_remote};
+use glint_model::entries::{FileEntry, is_archive_file, is_archived, is_closed, is_recycled};
 use glint_model::paths::{
     GALLERY, RECENT, RECYCLE_BIN, THIS_PC, is_gallery, is_recent, is_recycle_bin, is_shadow_path, parent_path,
     same_path,
@@ -17,11 +17,7 @@ use super::source::Access;
 
 /// Whether `entry` is a disc or virtual-disk image Windows can mount as a drive (.iso, .img, .vhd, .vhdx).
 pub fn is_disk_image(entry: &FileEntry) -> bool {
-    !entry.dir
-        && !is_archived(entry)
-        && !is_remote(entry)
-        && !is_recycled(entry)
-        && ["iso", "img", "vhd", "vhdx"].contains(&entry.ext())
+    !entry.dir && !is_archived(entry) && !is_recycled(entry) && ["iso", "img", "vhd", "vhdx"].contains(&entry.ext())
 }
 
 impl Explorer {
@@ -47,10 +43,9 @@ impl Explorer {
         cx.emit(ExplorerEvent::Notice(Notice::InRecycleBin));
     }
 
-    /// Archives and remotes open read-only: says so when something would change one.
-    pub fn read_only_notice(&mut self, tab: Option<TabId>, cx: &mut Context<Self>) {
-        let remote = self.remote_of(tab);
-        cx.emit(ExplorerEvent::Notice(Notice::ReadOnly { remote }));
+    /// Archives open read-only: says so when something would change one.
+    pub fn read_only_notice(&mut self, _tab: Option<TabId>, cx: &mut Context<Self>) {
+        cx.emit(ExplorerEvent::Notice(Notice::ReadOnly));
     }
 
     /// Opens a file with its app, as a double-click in File Explorer does; a shortcut to a folder opens the

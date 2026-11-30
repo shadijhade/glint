@@ -36,7 +36,7 @@ use crate::dialogs::{compare_files, xray};
 use crate::explorer::{self, ExplorerEvent};
 use crate::kit::prelude::*;
 use crate::{state, t, theme};
-use glint_model::entries::{FileEntry, is_archived, is_closed, is_recycled, is_remote};
+use glint_model::entries::{FileEntry, is_archived, is_closed, is_recycled};
 use gpui_kit::{ScrollHandle, Subscription, Task, canvas};
 
 thread_local! {
@@ -126,7 +126,7 @@ pub struct EntryView {
     /// The two files Compare would open, when there are two.
     pair: Option<Pair>,
     scroll: ScrollHandle,
-    /// The Marks block above the details (none for an item in an archive, the Recycle Bin or on a remote).
+    /// The Marks block above the details (none for an item in an archive or the Recycle Bin).
     marks: Option<Entity<MarksBlock>>,
     /// The header's "…" menu while it is open.
     more: Option<OpenMore>,
@@ -422,7 +422,7 @@ impl EntryView {
 
     /// Whether File Explorer can be asked to show the item.
     fn can_reveal(&self) -> bool {
-        !is_recycled(&self.entry) && !is_remote(&self.entry)
+        !is_recycled(&self.entry)
     }
 
     /// The rare actions the header's "…" holds, most used first. Empty when none applies here.

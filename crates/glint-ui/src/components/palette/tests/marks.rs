@@ -281,7 +281,6 @@ fn export_marks_takes_the_tabs_folder_or_the_one_selected_folder_and_not_where_m
         finding: true,
         ..selected_in(HERE, Vec::new())
     }));
-    assert!(missing(selected_in(r"remote:abc\x", Vec::new())));
     assert!(missing(selected_in("", Vec::new())));
 }
 

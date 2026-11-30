@@ -1,7 +1,7 @@
 //! What removed features left on users' PCs: 0.12's photo, speech and meaning search's downloads and what they
 //! learned, paired devices' key and pairings, and the built-in Typst's previews; 0.13's retired tools; 0.14's book
 //! reader's saved places and the mail viewer's saved attachments; 0.14's content index; the live portals of 0.15 to
-//! 0.18. [`sweep`] deletes exactly those, once per start, on a background thread (startup.rs in glint-ui), and
+//! 0.18 and the remotes shown in File Explorer until 0.18. [`sweep`] deletes exactly those, once per start, on a background thread (startup.rs in glint-ui), and
 //! nothing else. Whisper's model
 //! (`models\whisper-base`) stays: Media's Subtitles still uses it (whisper.rs).
 
@@ -76,7 +76,7 @@ const RETIRED_TEMP: &[&str] = &["Glint attachments"];
 
 /// Deletes what the removed features left in Glint's data folders, if they're there.
 pub fn sweep() {
-    sweep_portals();
+    sweep_sync_roots();
     if let Some(data) = crate::tools::data_dir() {
         sweep_in(&data, RETIRED);
     }
@@ -110,31 +110,39 @@ fn sweep_in(data: &Path, retired: &[&str]) -> Vec<PathBuf> {
     gone
 }
 
-/// A live portal as `portals.json` listed it: only where it was mounted.
+/// A Cloud Files sync root as its list kept it: where it was (`portals.json`'s `mountPath`, `ondemand.json`'s
+/// `folder`).
 #[derive(serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct OldPortal {
+struct OldRoot {
+    #[serde(alias = "folder")]
     mount_path: String,
 }
 
-/// The live portals of 0.15 to 0.18: each was a Cloud Files sync root under `%USERPROFILE%\Glint portals`, listed in
-/// `portals.json` in the local data folder. Windows forgets each one, its folder goes when it is a direct child of the
-/// portals folder, then the list goes, and the portals folder once it is empty. What a portal showed stays where it is.
-fn sweep_portals() {
-    let Some(file) = crate::tools::data_dir().map(|d| d.join("portals.json")) else {
+/// The live portals of 0.15 to 0.18 and the remotes shown in File Explorer until 0.18 ([`sweep_list`]).
+fn sweep_sync_roots() {
+    sweep_list("portals.json", "Glint portals");
+    sweep_list("ondemand.json", "Glint remotes");
+}
+
+/// Sync roots of one kind: each was in a folder of its own under `%USERPROFILE%\<parent>`, listed in `list` in the
+/// local data folder. Windows forgets each one, its folder goes when it is a direct child of the parent folder, then
+/// the list goes, and the parent folder once it is empty. What a portal showed stays where it is.
+fn sweep_list(list: &str, parent: &str) {
+    let Some(file) = crate::tools::data_dir().map(|d| d.join(list)) else {
         return;
     };
     let Ok(bytes) = fs::read(&file) else {
         return;
     };
-    let root = std::env::var_os("USERPROFILE").map(|home| PathBuf::from(home).join("Glint portals"));
-    for portal in serde_json::from_slice::<Vec<OldPortal>>(&bytes).unwrap_or_default() {
-        forget_sync_root(&portal.mount_path);
+    let root = std::env::var_os("USERPROFILE").map(|home| PathBuf::from(home).join(parent));
+    for old in serde_json::from_slice::<Vec<OldRoot>>(&bytes).unwrap_or_default() {
+        forget_sync_root(&old.mount_path);
         if root
             .as_deref()
-            .is_some_and(|root| is_portal_folder(&portal.mount_path, root))
+            .is_some_and(|root| is_sync_root_folder(&old.mount_path, root))
         {
-            let _ = fs::remove_dir_all(&portal.mount_path);
+            let _ = fs::remove_dir_all(&old.mount_path);
         }
     }
     let _ = fs::remove_file(&file);
@@ -144,9 +152,9 @@ fn sweep_portals() {
     }
 }
 
-/// Whether `mount_path` is a folder Glint made for a portal: a direct child of the portals folder. The path comes from
-/// `portals.json`, which anything can edit: a path anywhere else is never deleted.
-fn is_portal_folder(mount_path: &str, root: &Path) -> bool {
+/// Whether `mount_path` is a folder Glint made for a sync root: a direct child of `root`. The path comes from a list
+/// anything can edit: a path anywhere else is never deleted.
+fn is_sync_root_folder(mount_path: &str, root: &Path) -> bool {
     let path = Path::new(mount_path);
     let same = |a: &Path, b: &Path| a.to_string_lossy().eq_ignore_ascii_case(&b.to_string_lossy());
     path.parent().is_some_and(|parent| same(parent, root))
@@ -165,9 +173,9 @@ fn forget_sync_root(path: &str) {
 #[cfg(not(windows))]
 fn forget_sync_root(_: &str) {}
 
-/// `Glint.exe portals remove`, which the setup's and Scoop's uninstallers run (not their updates): the live portals
-/// and the remotes shown in File Explorer (ondemand.rs) leave Windows, as no program would be left to fill their
-/// placeholders in.
+/// `Glint.exe portals remove`, which the setup's and Scoop's uninstallers run (not their updates): what's left of the
+/// live portals and the remotes shown in File Explorer leaves Windows ([`sweep_sync_roots`]), as no program would be
+/// left to fill their placeholders in.
 pub fn cli() -> Option<i32> {
     let mut args = std::env::args().skip(1);
     if args.next().as_deref() != Some("portals") {
@@ -177,8 +185,7 @@ pub fn cli() -> Option<i32> {
         return Some(2);
     }
     crate::tools::init_outside_app();
-    sweep_portals();
-    crate::ondemand::remove_all();
+    sweep_sync_roots();
     Some(0)
 }
 
@@ -189,15 +196,15 @@ mod tests {
     #[test]
     fn only_a_folder_made_for_a_portal_is_ever_deleted() {
         let root = Path::new("C:\\Users\\me\\Glint portals");
-        assert!(is_portal_folder("C:\\Users\\me\\Glint portals\\Repo", root));
-        assert!(is_portal_folder("c:\\users\\ME\\glint portals\\تقارير", root));
+        assert!(is_sync_root_folder("C:\\Users\\me\\Glint portals\\Repo", root));
+        assert!(is_sync_root_folder("c:\\users\\ME\\glint portals\\تقارير", root));
         // A hand-edited portals.json must not turn the sweep into "delete my documents".
-        assert!(!is_portal_folder("C:\\Users\\me\\Documents", root));
-        assert!(!is_portal_folder("C:\\Users\\me\\Glint portals", root));
-        assert!(!is_portal_folder("C:\\Users\\me\\Glint portals\\a\\b", root));
-        assert!(!is_portal_folder("C:\\Users\\me\\Glint portals\\..", root));
-        assert!(!is_portal_folder("C:\\", root));
-        assert!(!is_portal_folder("", root));
+        assert!(!is_sync_root_folder("C:\\Users\\me\\Documents", root));
+        assert!(!is_sync_root_folder("C:\\Users\\me\\Glint portals", root));
+        assert!(!is_sync_root_folder("C:\\Users\\me\\Glint portals\\a\\b", root));
+        assert!(!is_sync_root_folder("C:\\Users\\me\\Glint portals\\..", root));
+        assert!(!is_sync_root_folder("C:\\", root));
+        assert!(!is_sync_root_folder("", root));
     }
 
     #[test]
@@ -241,7 +248,6 @@ mod tests {
         fs::write(data.join("content").join("meta").join("segment.idx"), "i").unwrap();
         fs::write(data.join("content.json"), "{}").unwrap();
         fs::write(data.join("state.json"), "{}").unwrap();
-        fs::write(data.join("ondemand.json"), "[]").unwrap();
 
         let gone = sweep_in(&data, RETIRED);
 
@@ -266,7 +272,6 @@ mod tests {
             "models/mine",
             "tools/jaq",
             "state.json",
-            "ondemand.json",
         ] {
             assert!(data.join(kept).exists(), "{kept} went");
         }

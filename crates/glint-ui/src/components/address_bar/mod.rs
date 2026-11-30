@@ -44,9 +44,7 @@ use crate::kit::prelude::*;
 use crate::{i18n, state, t, theme};
 use completion::{Ask, Look, Suggestion, Typed};
 use glint_model::entries::FileEntry;
-use glint_model::paths::{
-    THIS_PC, crumbs, in_archive_path, is_gallery, is_recent, is_recycle_bin, is_remote_path, same_path,
-};
+use glint_model::paths::{THIS_PC, crumbs, in_archive_path, is_gallery, is_recent, is_recycle_bin, same_path};
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -90,8 +88,6 @@ struct CrumbView {
     path: String,
     /// An archive on the way, opened like a folder.
     archive: bool,
-    /// The top of a remote connection.
-    remote_top: bool,
     /// The Recycle Bin, Recent or the Gallery: nothing to go into below.
     place: bool,
     /// The drive this root is, for its icon in the "…" menu.
@@ -161,14 +157,12 @@ fn place_name(name: &str) -> String {
 
 impl Seen {
     /// Whether [`Seen::of`] would give what this is, worked out without making it (no crumbs, no names): the
-    /// explorer changes on every key press, and the bar is told each time. A remote's crumbs take its connection's
-    /// name, which can change under the same path, so a remote is always made again.
+    /// explorer changes on every key press, and the bar is told each time.
     fn still(&self, explorer: &Explorer) -> bool {
         let tab = explorer.active_tab();
         let path = tab.map_or(THIS_PC, |t| t.path.as_str());
         self.tab == explorer.active_tab_id()
             && self.path == path
-            && !is_remote_path(path)
             && Place::same(&self.back, tab.and_then(|t| t.back.last()))
             && Place::same(&self.forward, tab.and_then(|t| t.forward.first()))
             && self.loading == tab.is_some_and(|t| t.loading)
@@ -198,7 +192,7 @@ impl Seen {
                 let drive = (i == 0)
                     .then(|| drives.iter().find(|d| same_path(&d.path, &crumb.path)))
                     .flatten();
-                // A drive by its name; a place by its own; a remote by its connection's name.
+                // A drive by its name; a place by its own.
                 let name = if i != 0 {
                     // A known folder ("Desktop") by the name the sidebar gives it, in the interface's language.
                     if explorer.known_id_of(&crumb.path).is_some() {
@@ -208,8 +202,6 @@ impl Seen {
                     }
                 } else if place {
                     place_name(&crumb.name)
-                } else if is_remote_path(&crumb.path) {
-                    explorer.tab_name(&crumb.path)
                 } else if let Some(drive) = drive {
                     explorer::drive_name(drive)
                 } else {
@@ -219,7 +211,6 @@ impl Seen {
                     name,
                     path: crumb.path.clone(),
                     archive: is_archive(&crumb.path),
-                    remote_top: i == 0 && is_remote_path(&crumb.path),
                     place,
                     drive: drive.map(|d| d.kind),
                 }
@@ -941,9 +932,6 @@ fn look_icon(look: Look, across: Pixels, cx: &App) -> AnyElement {
         )
         .flex_none()
         .into_any_element(),
-        Look::Remote => crate::art::chip(across, theme::place_tone(theme::Place::Remote, cx), IconName::Cloud, cx)
-            .flex_none()
-            .into_any_element(),
         Look::File => icon(IconName::File)
             .size(across)
             .flex_none()
@@ -1665,8 +1653,6 @@ impl AddressBar {
             t!("An archive, opened like a folder (read-only)")
         } else if is_recycle_bin(&crumb.path) {
             t!("What you deleted, to restore or delete for good")
-        } else if crumb.remote_top {
-            t!("A remote connection, opened read-only")
         } else {
             crumb.path.clone().into()
         };
@@ -1674,8 +1660,8 @@ impl AddressBar {
         let name = crumb.name.clone();
         // A parent folder says what it holds when the pointer rests on it (the one you are in is on the page).
         let peek = (!last).then(|| self.crumb_peek(crumb, None)).flatten();
-        // A folder on disk takes files, and can be dragged out: not an archive, a remote, This PC, the Recycle
-        // Bin, Recent or the Gallery.
+        // A folder on disk takes files, and can be dragged out: not an archive, This PC, the Recycle Bin, Recent or
+        // the Gallery.
         let writable = crumb_takes_files(crumb);
         let (press_path, move_path) = (crumb.path.clone(), crumb.path.clone());
         let button = div()
@@ -1767,9 +1753,6 @@ impl AddressBar {
             .when(crumb.archive, |b| {
                 b.child(look_icon(Look::Archive, theme::rem_size(cx) * 0.875, cx))
             })
-            .when(crumb.remote_top, |b| {
-                b.child(icon(IconName::Cloud).size_3p5().flex_none().text_color(t.primary))
-            })
             .child(div().min_w_0().truncate().child(isolate(name)));
         // Hop mode (Alt+J): a crumb on show is a target, and a hint on it opens its folder, as a click does (the
         // keyboard goes back to where it was).
@@ -1814,7 +1797,7 @@ impl AddressBar {
 
 impl AddressBar {
     /// The card a crumb (or its arrow, with the `hint` that says what pressing it does) asks for: a folder on disk,
-    /// whose listing may be known already. Crumbs of places that are no folder, archives and remotes have none.
+    /// whose listing may be known already. Crumbs of places that are no folder and archives have none.
     fn crumb_peek(&self, crumb: &CrumbView, hint: Option<SharedString>) -> Option<peek_card::Target> {
         crumb_takes_files(crumb).then(|| peek_card::Target {
             key: SharedString::from(format!("crumb-{}", crumb.path)),
@@ -1831,12 +1814,11 @@ impl AddressBar {
     }
 }
 
-/// Whether a folder crumb takes files dropped on it and can be dragged out: a folder on disk, not an archive, a
-/// remote, This PC, the Recycle Bin, Recent or the Gallery.
+/// Whether a folder crumb takes files dropped on it and can be dragged out: a folder on disk, not an archive, This
+/// PC, the Recycle Bin, Recent or the Gallery.
 fn crumb_takes_files(crumb: &CrumbView) -> bool {
     !crumb.archive
         && !in_archive_path(&crumb.path)
-        && !is_remote_path(&crumb.path)
         && !is_recycle_bin(&crumb.path)
         && !is_recent(&crumb.path)
         && !is_gallery(&crumb.path)

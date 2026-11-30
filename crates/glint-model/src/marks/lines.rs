@@ -38,7 +38,7 @@ pub struct Line {
 pub enum Why {
     /// An import waiting for an item that was not there (a drive not connected, a file not found).
     Away,
-    /// Neither the item's streams nor its folder can be written (a read-only share, an archive, a remote).
+    /// Neither the item's streams nor its folder can be written (a read-only share, an archive).
     Shut,
 }
 

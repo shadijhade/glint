@@ -193,12 +193,6 @@ pub trait Source {
     fn folder_sizes(&self, path: &str, lane: &str, index_only: bool) -> Fut<Result<Measured, String>>;
     /// Stops the lane's measuring. Not waited for.
     fn cancel_folder_sizes(&self, lane: &str);
-    /// The remotes shown in File Explorer on demand (`ondemand_list`).
-    fn on_demand_list(&self) -> Fut<Vec<OnDemand>>;
-    /// Shows a remote in File Explorer on demand: its folder there (`ondemand_mount`).
-    fn on_demand_mount(&self, id: &str, name: &str) -> Fut<Result<String, String>>;
-    /// Stops showing a remote in File Explorer (`ondemand_unmount`).
-    fn on_demand_unmount(&self, id: &str) -> Fut<Result<(), String>>;
 }
 
 // ---- Core ------------------------------------------------------------------------------------------------
@@ -243,7 +237,6 @@ fn shape(listing: glint_core::fsx::Listing) -> Listed {
             entries,
             elapsed,
             from_index,
-            remote,
             archive,
         } => {
             let row = |entry| core_bridge::file_entry(entry, &path, None);
@@ -265,7 +258,6 @@ fn shape(listing: glint_core::fsx::Listing) -> Listed {
                     read_ms: a.read_ms,
                 }),
                 from_index,
-                remote,
             }
         }
         Listing::Items {
@@ -285,7 +277,6 @@ fn shape(listing: glint_core::fsx::Listing) -> Listed {
                 elapsed,
                 archive: None,
                 from_index: false,
-                remote: false,
             }
         }
     }
@@ -835,34 +826,6 @@ impl Source for CoreSource {
         });
     }
 
-    fn on_demand_list(&self) -> Fut<Vec<OnDemand>> {
-        let running =
-            core_bridge::run(async { glint_core::fsx::blocking(|| Ok(glint_core::ondemand::ondemand_list())).await });
-        Box::pin(async move {
-            running
-                .await
-                .ok()
-                .and_then(Result::ok)
-                .unwrap_or_default()
-                .into_iter()
-                .map(|mount| OnDemand {
-                    id: mount.id,
-                    folder: mount.folder,
-                })
-                .collect()
-        })
-    }
-
-    fn on_demand_mount(&self, id: &str, name: &str) -> Fut<Result<String, String>> {
-        let running = core_bridge::run(glint_core::ondemand::ondemand_mount(id.to_string(), name.to_string()));
-        Box::pin(async move { running.await? })
-    }
-
-    fn on_demand_unmount(&self, id: &str) -> Fut<Result<(), String>> {
-        let running = core_bridge::run(glint_core::ondemand::ondemand_unmount(id.to_string()));
-        Box::pin(async move { running.await? })
-    }
-
     fn effect(&self, effect: Effect) {
         match effect {
             Effect::ReportFolder(path) => glint_core::dialogs::report_folder(path),
@@ -1030,16 +993,15 @@ mod tests {
     }
 
     fn folder(path: &str, entries: Vec<Entry>) -> Listing {
-        in_place(path, entries, false, None)
+        in_place(path, entries, None)
     }
 
-    fn in_place(path: &str, entries: Vec<Entry>, remote: bool, archive: Option<InArchive>) -> Listing {
+    fn in_place(path: &str, entries: Vec<Entry>, archive: Option<InArchive>) -> Listing {
         Listing::Folder {
             path: path.to_string(),
             entries,
             elapsed: 2.5,
             from_index: false,
-            remote,
             archive,
         }
     }
@@ -1057,7 +1019,7 @@ mod tests {
         ];
         let shaped = shape(folder("C:\\Work", entries));
         assert_eq!(shaped.path, "C:\\Work");
-        assert_eq!((shaped.elapsed, shaped.from_index, shaped.remote), (2.5, false, false));
+        assert_eq!((shaped.elapsed, shaped.from_index), (2.5, false));
         assert!(shaped.archive.is_none());
         let names: Vec<(&str, &str, &str)> = shaped
             .entries
@@ -1098,7 +1060,6 @@ mod tests {
             entries,
             elapsed: 0.0,
             from_index: true,
-            remote: false,
             archive: None,
         });
         assert_eq!(shaped.entries.len(), count);
@@ -1113,7 +1074,7 @@ mod tests {
     }
 
     #[test]
-    fn a_folder_in_an_archive_or_on_a_remote_says_so() {
+    fn a_folder_in_an_archive_says_so() {
         let archive = InArchive {
             path: "C:\\a.zip".into(),
             outer: "C:\\a.zip".into(),
@@ -1125,7 +1086,6 @@ mod tests {
         let shaped = shape(in_place(
             "C:\\a.zip\\docs",
             vec![entry("inside.txt", false, 3, 0)],
-            false,
             Some(archive),
         ));
         assert_eq!(shaped.entries[0].path, "C:\\a.zip\\docs\\inside.txt");
@@ -1134,8 +1094,6 @@ mod tests {
             (archive.path.as_str(), archive.format, archive.entries, archive.cached),
             ("C:\\a.zip", "zip", 7, true)
         );
-        let remote = shape(in_place("remote:abc\\photos", Vec::new(), true, None));
-        assert!(remote.remote && remote.archive.is_none());
     }
 
     /// The Recycle Bin's items keep their own paths, and each says where it was deleted from.

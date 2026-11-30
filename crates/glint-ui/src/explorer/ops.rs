@@ -11,9 +11,7 @@ use super::model::{Explorer, Prefs};
 use super::ops_types::*;
 use super::types::*;
 use glint_model::format::plural;
-use glint_model::paths::{
-    base_name, is_folder_path, is_recycle_bin, is_remote_path, join_path, parent_path, same_path,
-};
+use glint_model::paths::{base_name, is_folder_path, is_recycle_bin, join_path, parent_path, same_path};
 use gpui_kit::{AsyncApp, Context, Task, WeakEntity};
 use std::collections::HashSet;
 use std::time::Duration;
@@ -302,7 +300,7 @@ impl Explorer {
     }
 
     /// Dual-pane view: copies (or moves) items (the selection by default) to the folder open in the other pane, through
-    /// Windows' file engine. From an archive or a remote connection the archive part extracts them first
+    /// Windows' file engine. From an archive the archive part extracts them first
     /// ([`ArchiveJob::CopyTo`]).
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
     pub fn copy_to_other_pane(&mut self, move_: bool, paths: Option<Vec<String>>, cx: &mut Context<Self>) -> Task<()> {
@@ -315,9 +313,7 @@ impl Explorer {
                 .map(|p| p.active)
                 .and_then(|id| self.tabs.get(&id));
             let why = match other {
-                Some(other) if other.archive().is_some() || other.is_remote() => OtherPane::ReadOnly {
-                    remote: other.is_remote(),
-                },
+                Some(other) if other.archive().is_some() => OtherPane::ReadOnly,
                 Some(other) if other.is_closed() => OtherPane::Closed,
                 _ => OtherPane::NoFolder,
             };
@@ -332,7 +328,7 @@ impl Explorer {
             self.recycled_notice(cx);
             return Task::ready(());
         }
-        if self.archive_of(Some(tab_id)).is_some() || self.remote_of(Some(tab_id)) {
+        if self.archive_of(Some(tab_id)).is_some() {
             if move_ {
                 self.read_only_notice(Some(tab_id), cx);
             } else if !paths.is_empty() {
@@ -382,11 +378,6 @@ impl Explorer {
     /// and the drag's picture, are the drag and drop part's.
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
     pub fn drop_files(&mut self, paths: Vec<String>, dest: &str, move_: bool, cx: &mut Context<Self>) -> Task<()> {
-        if is_remote_path(dest) {
-            let tab = self.active_tab_id();
-            self.read_only_notice(Some(tab), cx);
-            return Task::ready(());
-        }
         let dest = dest.to_string();
         if is_recycle_bin(&dest) {
             let count = paths.len();
@@ -477,7 +468,7 @@ impl Explorer {
             return Task::ready(());
         }
         let tab = self.active_tab_id();
-        if self.archive_of(Some(tab)).is_some() || self.remote_of(Some(tab)) {
+        if self.archive_of(Some(tab)).is_some() {
             self.read_only_notice(Some(tab), cx);
             return Task::ready(());
         }

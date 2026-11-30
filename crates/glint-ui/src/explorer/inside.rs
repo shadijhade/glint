@@ -28,7 +28,7 @@ use super::find_types::*;
 use super::model::{Explorer, Prefs};
 use super::types::*;
 use glint_model::entries::{FileEntry, matcher, terms};
-use glint_model::paths::{THIS_PC, in_archive_path, is_folder_path, is_recycle_bin, is_remote_path, is_root};
+use glint_model::paths::{THIS_PC, in_archive_path, is_folder_path, is_recycle_bin, is_root};
 use glint_model::store::SearchOptions;
 use glint_model::text::{self, RgMatch, Submatch};
 use gpui_kit::{Context, Task};
@@ -134,14 +134,10 @@ pub fn inside_filters(query: &str) -> String {
         .join(" ")
 }
 
-/// Whether what is inside the files of `scope` can be searched: a folder on disk (not This PC, an archive, a
-/// remote connection or the Recycle Bin).
+/// Whether what is inside the files of `scope` can be searched: a folder on disk (not This PC, an archive or the
+/// Recycle Bin).
 pub fn can_search_inside(scope: &str) -> bool {
-    scope != THIS_PC
-        && is_folder_path(scope)
-        && !is_remote_path(scope)
-        && !is_recycle_bin(scope)
-        && !in_archive_path(scope)
+    scope != THIS_PC && is_folder_path(scope) && !is_recycle_bin(scope) && !in_archive_path(scope)
 }
 
 /// Whether a search from `scope` looks inside the files without being asked: any folder but a drive's top, whose

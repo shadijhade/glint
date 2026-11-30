@@ -555,107 +555,32 @@ impl Default for Settings {
     }
 }
 
-/// What a remote connection talks to.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum RemoteKind {
-    S3,
-    Webdav,
-    Sftp,
-    Rclone,
-    /// A Windows share (`\\nas\photos`), signed in to through Windows' own SMB client: its folders are at its own
-    /// path, read and write, not at `remote:<id>`.
-    Smb,
-}
-
-impl RemoteKind {
-    /// The word it's saved as ("s3", "webdav", "sftp", "rclone", "smb"), which glint-core's connections take.
-    pub fn as_str(self) -> &'static str {
-        match self {
-            RemoteKind::S3 => "s3",
-            RemoteKind::Webdav => "webdav",
-            RemoteKind::Sftp => "sftp",
-            RemoteKind::Rclone => "rclone",
-            RemoteKind::Smb => "smb",
-        }
-    }
-}
-
-impl RemoteConnection {
-    /// Where the connection's folders start: a Windows share's own path (its address), else `remote:<id>` (a share
-    /// opened through rclone included).
-    pub fn place(&self) -> String {
-        match self.kind {
-            RemoteKind::Smb if !self.through_rclone() => self.endpoint.clone(),
-            _ => format!("{}{}", crate::paths::REMOTE, self.id),
-        }
-    }
-
-    /// A Windows share opened through rclone, read-only, rather than through Windows.
-    pub fn through_rclone(&self) -> bool {
-        self.kind == RemoteKind::Smb && self.via_rclone == Some(true)
-    }
-}
-
-/// A remote connection (remote/), as its folders are reached at `remote:<id>`: no secret, which Windows
-/// Credential Manager keeps. `id` is made from the first name it's given, and kept through renames.
-#[derive(Debug, Clone, PartialEq, Serialize)]
-#[serde(rename_all = "camelCase")]
+/// A connection to a Windows share (remote/smb.rs in glint-core): no password, which Windows Credential Manager keeps.
+/// `id` is made from the first name it's given, and kept through renames.
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct RemoteConnection {
     pub id: String,
     pub name: String,
-    pub kind: RemoteKind,
-    /// S3: the service's address (Amazon's, from the region, when empty); WebDAV: the server's URL.
+    /// The share's path (`\\nas\photos`, or a folder in it), where its folders start.
     pub endpoint: String,
-    pub region: String,
-    pub bucket: String,
-    /// S3's access key ID; WebDAV's and SFTP's user name.
+    /// The user name to sign in with: "" for this account, or what Windows keeps for the server.
     pub user: String,
-    /// SFTP: the server (a name ~/.ssh/config knows will do).
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub host: Option<String>,
-    /// SFTP: its port (22 when 0).
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub port: Option<u32>,
-    /// SFTP: a key file ("" for ssh's own choice).
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub key: Option<String>,
-    /// The folder on it to start at.
-    pub root: String,
-    /// Pictures in the grid get thumbnails, which downloads each one shown (up to 16 MB): off unless asked for.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub thumbnails: Option<bool>,
-    /// rclone: the remote's name in rclone's configuration.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub rclone: Option<String>,
-    /// rclone: the remote's type there ("drive", "onedrive"...).
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub service: Option<String>,
-    /// A Windows share opened through rclone, read-only, where Windows won't sign in to it (guests only, no signing,
-    /// another account signed in already): its folders are then at `remote:<id>`, like the other connections'.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub via_rclone: Option<bool>,
 }
 
-impl Default for RemoteConnection {
-    fn default() -> Self {
-        RemoteConnection {
-            id: String::new(),
-            name: String::new(),
-            kind: RemoteKind::S3,
-            endpoint: String::new(),
-            region: String::new(),
-            bucket: String::new(),
-            user: String::new(),
-            host: None,
-            port: None,
-            key: None,
-            root: String::new(),
-            thumbnails: None,
-            rclone: None,
-            service: None,
-            via_rclone: None,
-        }
+/// The kind a saved connection says it is: a Windows share's. Older versions had other kinds too (S3, WebDAV, SFTP
+/// and rclone's clouds, gone after 0.18; a paired PC's folders, gone in 0.12) and read the kind to tell them apart.
+const SHARE: &str = "smb";
+
+impl Serialize for RemoteConnection {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        use serde::ser::SerializeStruct as _;
+        let mut out = serializer.serialize_struct("RemoteConnection", 5)?;
+        out.serialize_field("id", &self.id)?;
+        out.serialize_field("name", &self.name)?;
+        out.serialize_field("kind", SHARE)?;
+        out.serialize_field("endpoint", &self.endpoint)?;
+        out.serialize_field("user", &self.user)?;
+        out.end()
     }
 }
 
@@ -868,21 +793,14 @@ lenient_deserialize!(Settings {
     "sidebarTiles" => sidebar_tiles,
     "sidebarFolded" => sidebar_folded,
 });
-/// Kinds of remote connection Glint no longer has: a paired PC's folders ("device"), gone with paired devices in
-/// 0.12. A saved one loads as nothing ([`load_persisted`] drops it); any other kind it doesn't know loads as S3.
-const RETIRED_REMOTE_KINDS: &[&str] = &["device"];
-
 impl<'de> Deserialize<'de> for RemoteConnection {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let value = serde_json::Value::deserialize(deserializer)?;
-        let retired = value
-            .get("kind")
-            .and_then(serde_json::Value::as_str)
-            .is_some_and(|kind| RETIRED_REMOTE_KINDS.contains(&kind));
-        if retired {
-            return Ok(RemoteConnection::default());
-        }
         let mut out = RemoteConnection::default();
+        // A connection of another kind loads as nothing, which `parse_persisted` drops.
+        if value.get("kind").and_then(serde_json::Value::as_str) != Some(SHARE) {
+            return Ok(out);
+        }
         if let serde_json::Value::Object(mut map) = value {
             macro_rules! field {
                 ($($json:literal => $field:ident),*) => {$(
@@ -893,23 +811,7 @@ impl<'de> Deserialize<'de> for RemoteConnection {
                     }
                 )*};
             }
-            field!(
-                "id" => id,
-                "name" => name,
-                "kind" => kind,
-                "endpoint" => endpoint,
-                "region" => region,
-                "bucket" => bucket,
-                "user" => user,
-                "host" => host,
-                "port" => port,
-                "key" => key,
-                "root" => root,
-                "thumbnails" => thumbnails,
-                "rclone" => rclone,
-                "service" => service,
-                "viaRclone" => via_rclone
-            );
+            field!("id" => id, "name" => name, "endpoint" => endpoint, "user" => user);
         }
         Ok(out)
     }
@@ -977,7 +879,7 @@ pub fn parse_persisted(text: &str) -> Option<AppState> {
     else {
         return None;
     };
-    // A connection of a retired kind loads with no id: it goes (see `RETIRED_REMOTE_KINDS`).
+    // A connection that isn't a share's loads with no id: it goes (see `SHARE`).
     state.remotes.retain(|remote| !remote.id.is_empty());
     // A workspace entry that wasn't one (damaged, or from a newer Glint) loads as an empty shell: it goes too.
     state.workspaces.retain(|w| !w.id.is_empty() && !w.name.is_empty());
@@ -1222,20 +1124,6 @@ mod tests {
     use super::*;
     const HOUR: i64 = 3_600_000;
 
-    /// glint-core takes a choice by the word it's saved as: the two must never drift apart.
-    #[test]
-    fn choices_are_handed_to_core_as_the_words_they_are_saved_as() {
-        for kind in [
-            RemoteKind::S3,
-            RemoteKind::Webdav,
-            RemoteKind::Sftp,
-            RemoteKind::Rclone,
-            RemoteKind::Smb,
-        ] {
-            assert_eq!(serde_json::to_value(kind).unwrap(), kind.as_str());
-        }
-    }
-
     const DEFAULT_EXCLUSIONS: &str = concat!(
         r#"["node_modules",".git","dist","build","bin","obj",".vs",".idea","#,
         r#""__pycache__",".cache","vendor","packages",".nuget","coverage","#,
@@ -1393,16 +1281,6 @@ mod tests {
 
     #[test]
     fn optional_fields_round_trip_and_stay_out_when_unset() {
-        let remote = RemoteConnection {
-            id: "r1".into(),
-            kind: RemoteKind::Sftp,
-            host: Some("box".into()),
-            port: Some(0),
-            ..Default::default()
-        };
-        let json = serde_json::to_string(&remote).unwrap();
-        assert!(json.contains(r#""kind":"sftp""#) && json.contains(r#""host":"box""#) && !json.contains("thumbnails"));
-        assert_eq!(serde_json::from_str::<RemoteConnection>(&json).unwrap(), remote);
         let mut state = AppState::default();
         state.settings.columns.size = Some(120.5);
         state.settings.start_folder = StartFolder::ThisPc;
@@ -1455,50 +1333,17 @@ mod tests {
     }
 
     #[test]
-    fn a_windows_shares_connection_opens_at_its_own_path_and_the_others_at_remote_id() {
+    fn a_windows_shares_connection_is_saved_as_older_versions_read_it() {
         let share = RemoteConnection {
             id: "nshare".into(),
             name: "nShare".into(),
-            kind: RemoteKind::Smb,
             endpoint: "\\\\192.168.1.6\\share".into(),
-            ..Default::default()
+            user: "ali".into(),
         };
-        assert_eq!(share.place(), "\\\\192.168.1.6\\share");
-        let bucket = RemoteConnection {
-            id: "photos".into(),
-            ..Default::default()
-        };
-        assert_eq!(bucket.place(), "remote:photos");
-        // Kept as "smb", and read back as one.
         let text = serde_json::to_string(&share).expect("json");
         assert!(text.contains(r#""kind":"smb""#), "{text}");
         let back: RemoteConnection = serde_json::from_str(&text).expect("read back");
         assert_eq!(back, share);
-        assert!(
-            !text.contains("viaRclone"),
-            "nothing said of the route Windows takes: {text}"
-        );
-        // Opened through rclone where Windows won't, it's at remote:<id> like the others, and kept so.
-        let around = RemoteConnection {
-            via_rclone: Some(true),
-            ..share.clone()
-        };
-        assert!(around.through_rclone() && !share.through_rclone());
-        assert_eq!(around.place(), "remote:nshare");
-        let text = serde_json::to_string(&around).expect("json");
-        assert!(text.contains(r#""viaRclone":true"#), "{text}");
-        assert_eq!(
-            serde_json::from_str::<RemoteConnection>(&text).expect("read back"),
-            around
-        );
-        assert!(
-            !RemoteConnection {
-                via_rclone: Some(true),
-                ..bucket
-            }
-            .through_rclone(),
-            "only a share goes around Windows"
-        );
     }
 
     #[test]
@@ -1680,7 +1525,7 @@ mod tests {
     fn wrong_shaped_parts_load_as_defaults() {
         let text = r#"{"state":{"settings":"oops","options":[1],"history":[{"query":"q","timestamp":"x"}],
             "session":{"dual":true,"panes":[{"paths":["C:\\"],"views":["list","tiles"]}]},
-            "remotes":[{"id":"r","kind":"ftp","port":"22"}]},"version":0}"#;
+            "remotes":[{"id":"r","kind":"smb","user":22}]},"version":0}"#;
         let s = load_persisted(text);
         assert_eq!(s.settings, Settings::default());
         assert_eq!(s.options, SearchOptions::default());
@@ -1690,9 +1535,7 @@ mod tests {
         assert!(session.dual);
         assert_eq!(session.panes[0].paths, vec!["C:\\".to_string()]);
         assert_eq!(session.panes[0].views, None);
-        assert_eq!(s.remotes[0].id, "r");
-        assert_eq!(s.remotes[0].kind, RemoteKind::S3);
-        assert_eq!(s.remotes[0].port, None);
+        assert_eq!((s.remotes[0].id.as_str(), s.remotes[0].user.as_str()), ("r", ""));
     }
 
     #[test]
@@ -1709,14 +1552,25 @@ mod tests {
     }
 
     #[test]
-    fn a_paired_pcs_connection_saved_by_an_older_glint_goes() {
+    fn connections_of_kinds_glint_no_longer_has_go() {
         let text = r#"{"state":{"remotes":[
             {"id":"laptop","name":"Laptop","kind":"device","host":"abc123"},
-            {"id":"nas","name":"NAS","kind":"sftp","host":"nas.local"}]},"version":0}"#;
+            {"id":"box","name":"Box","kind":"sftp","host":"nas.local"},
+            {"id":"bucket","kind":"s3","bucket":"photos"},
+            {"id":"dav","kind":"webdav","endpoint":"https://nas/dav/"},
+            {"id":"drive","kind":"rclone","rclone":"gdrive"},
+            {"id":"nas","name":"NAS","kind":"smb","endpoint":"\\\\nas\\photos","viaRclone":true}]},"version":0}"#;
         let s = load_persisted(text);
-        assert_eq!(s.remotes.len(), 1);
-        assert_eq!((s.remotes[0].id.as_str(), s.remotes[0].kind), ("nas", RemoteKind::Sftp));
-        assert_eq!(s.remotes[0].host.as_deref(), Some("nas.local"));
+        // A share once opened through rclone is a share like any.
+        assert_eq!(
+            s.remotes,
+            [RemoteConnection {
+                id: "nas".into(),
+                name: "NAS".into(),
+                endpoint: "\\\\nas\\photos".into(),
+                user: String::new(),
+            }]
+        );
     }
 
     #[test]

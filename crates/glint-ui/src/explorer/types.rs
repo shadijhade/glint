@@ -4,8 +4,7 @@
 
 use glint_model::entries::{FileEntry, InArchive};
 use glint_model::paths::{
-    THIS_PC, base_name, is_gallery, is_recent, is_recycle_bin, is_remote_path, is_root, is_shadow_path, remote_id_of,
-    same_path, shadow_name,
+    THIS_PC, base_name, is_gallery, is_recent, is_recycle_bin, is_root, is_shadow_path, same_path, shadow_name,
 };
 use std::fmt;
 use std::sync::Arc;
@@ -169,14 +168,10 @@ pub fn drive_name(drive: &Drive) -> String {
 }
 
 /// "This PC", "Recycle Bin", a drive's name, or the folder's. The fixed names ("This PC", "Recycle Bin", "Recent",
-/// "Gallery") are in the interface's language; a folder's own name is as it is. `remote_name` says what a remote
-/// connection's top is called (its connection's name, or its id for one that's gone).
-pub fn tab_name(path: &str, drives: &[Drive], remote_name: &dyn Fn(&str) -> String) -> String {
+/// "Gallery") are in the interface's language; a folder's own name is as it is.
+pub fn tab_name(path: &str, drives: &[Drive]) -> String {
     if path == THIS_PC {
         return crate::t!("This PC").to_string();
-    }
-    if is_remote_path(path) && is_root(path) {
-        return remote_name(path);
     }
     if is_recycle_bin(path) {
         return crate::t!("Recycle Bin").to_string();
@@ -197,11 +192,6 @@ pub fn tab_name(path: &str, drives: &[Drive], remote_name: &dyn Fn(&str) -> Stri
         Some(drive) => drive_name(drive),
         None => path.to_string(),
     }
-}
-
-/// The id of a remote connection's path, for [`tab_name`]'s fallback.
-pub fn remote_id(path: &str) -> String {
-    remote_id_of(path).to_string()
 }
 
 // ---- Listings --------------------------------------------------------------------------------------------
@@ -230,7 +220,7 @@ impl ListFailure {
 }
 
 /// "denied": Windows doesn't let this account open the folder; a share's trouble the folder view helps with (signing in,
-/// opening it read-only, waking its server: glint-core's remote/smb.rs); anything else is said in the message.
+/// waking its server: glint-core's remote/smb.rs); anything else is said in the message.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FailureKind {
     Denied,
@@ -251,8 +241,6 @@ pub struct Listed {
     pub archive: Option<InArchive>,
     /// Listed from instant search's index: Windows keeps the folder closed to this account.
     pub from_index: bool,
-    /// A folder on a remote connection (read-only, downloaded to be read).
-    pub remote: bool,
 }
 
 impl Listed {
@@ -262,8 +250,6 @@ impl Listed {
             Engine::Archive(archive.format)
         } else if self.from_index {
             Engine::Index
-        } else if self.remote {
-            Engine::Remote
         } else if is_recycle_bin(&self.path) || is_recent(&self.path) || is_gallery(&self.path) {
             Engine::Place
         } else {
@@ -281,8 +267,6 @@ pub enum Engine {
     Archive(&'static str),
     /// Instant search's index (a folder Windows keeps closed to this account).
     Index,
-    /// A remote connection.
-    Remote,
     /// The Recycle Bin, Recent or the Gallery.
     Place,
     /// This PC: no listing, the drives are shown.
@@ -298,8 +282,8 @@ pub struct NoAccess {
     pub refused: bool,
     /// Get access gave this account permission, yet a rule in the folder's permissions denies it.
     pub still_denied: bool,
-    /// A Windows share Windows won't open, and why, when the folder view can help: a sign-in right there, opening it
-    /// read-only through rclone, waking its server.
+    /// A Windows share Windows won't open, and why, when the folder view can help: a sign-in right there, or waking
+    /// its server.
     pub share: Option<glint_core::remote::smb::Trouble>,
 }
 
@@ -469,8 +453,8 @@ pub enum Notice {
     },
     /// `In the Recycle Bin`: restore an item to use it again.
     InRecycleBin,
-    /// `Remote connections are read-only here` / `Archives are read-only`.
-    ReadOnly { remote: bool },
+    /// `Archives are read-only`.
+    ReadOnly,
     /// `Couldn't open “{name}”` for a file that wouldn't open.
     CouldNotOpenFile { path: String, message: String },
     /// `Couldn't get access to “{name}”` (not shown for "cancelled").
@@ -571,8 +555,6 @@ pub enum ExplorerEvent {
     /// A folder's sizes were measured, started, stopped or came with an archive's listing
     /// ([`Explorer::size_run`](super::Explorer::size_run)). The list, grid, status bar and preview redraw.
     SizesChanged { path: String },
-    /// The remotes shown in File Explorer on demand changed ([`Explorer::on_demand`](super::Explorer::on_demand)).
-    OnDemandChanged,
     /// A file was opened with its app (its path): the suggestions count a look through a folder.
     Opened(String),
     /// Items were copied or moved from the folder `from` into `dest`: their kinds (extensions in lower case, "" for

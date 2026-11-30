@@ -577,25 +577,6 @@ fn inside_an_archive_changes_are_greyed_out_and_a_note_says_why() {
 }
 
 #[test]
-fn on_a_remote_connection_nothing_changes_and_a_note_says_so() {
-    let _guard = english();
-    let there = with_attrs(text("a.txt"), attr::REMOTE);
-    let menu = item_menu(&[there], &ctx());
-    let all = labels(&menu);
-    assert_eq!(
-        all.last().map(String::as_str),
-        Some("Read-only: on a remote connection")
-    );
-    assert_eq!(find(&menu, "Cut").map(|e| e.disabled), Some(true));
-    assert!(find(&menu, "Show in File Explorer").is_none() && find(&menu, "Properties").is_none());
-    assert!(find(&menu, "Show more options").is_none());
-    assert!(
-        find(&menu, "Open with…").is_some(),
-        "its file is downloaded to be opened"
-    );
-}
-
-#[test]
 fn in_a_folder_windows_keeps_closed_only_folders_open_and_a_note_says_so() {
     let _guard = english();
     let listed = with_attrs(text("a.txt"), attr::CLOSED);
@@ -663,7 +644,6 @@ fn a_menu_has_no_stray_lines_whatever_the_items() {
         vec![folder("C:\\x", "docs")],
         vec![text("a.mp4"), text("b.mp3")],
         vec![with_attrs(text("a.txt"), attr::IN_ARCHIVE)],
-        vec![with_attrs(text("a.txt"), attr::REMOTE)],
         vec![with_attrs(text("a.txt"), attr::CLOSED)],
     ];
     for targets in samples {
@@ -689,7 +669,6 @@ fn windows_own_menu_fits_files_on_disk_in_one_folder() {
     assert!(!shell_menu_fits(&[]));
     assert!(!shell_menu_fits(&[text("a.txt"), file("C:\\y", "b.txt", 1, 0)]));
     assert!(!shell_menu_fits(&[with_attrs(text("a.txt"), attr::IN_ARCHIVE)]));
-    assert!(!shell_menu_fits(&[with_attrs(text("a.txt"), attr::REMOTE)]));
     assert!(!shell_menu_fits(&[with_attrs(text("a.txt"), attr::CLOSED)]));
     assert!(!shell_menu_fits(&[with_attrs(text("a.txt"), attr::RECYCLED)]));
 }
@@ -1027,43 +1006,6 @@ fn this_pc_has_only_refresh_and_the_recycle_bin_has_its_own_menu() {
 }
 
 #[test]
-fn a_remote_connections_top_can_be_edited_and_shown_in_file_explorer() {
-    let _guard = english();
-    let top = "remote:cloud".to_string();
-    let mut c = FolderCtx {
-        remote: Some(Connection {
-            id: "cloud".into(),
-            name: "My cloud".into(),
-        }),
-        ..FolderCtx::default()
-    };
-    let menu = folder_menu(&top, false, &c);
-    assert_eq!(
-        labels(&menu),
-        [
-            "Open",
-            "Open in new tab",
-            "-",
-            "Copy path",
-            "-",
-            "Show in File Explorer, on demand",
-            "Edit the connection…",
-            "Remove the connection…",
-            "-",
-            "Read-only: on a remote connection",
-        ]
-    );
-    // Mounted: it says how to stop.
-    c.data.on_demand = vec!["cloud".into()];
-    let menu = folder_menu(&top, false, &c);
-    assert!(find(&menu, "Stop showing in File Explorer").is_some());
-    // A folder inside a remote can be pinned.
-    let inside = "remote:cloud\\docs".to_string();
-    let menu = folder_menu(&inside, false, &FolderCtx::default());
-    assert!(find(&menu, "Pin to sidebar").is_some());
-}
-
-#[test]
 fn every_icon_the_menus_draw_is_in_the_embedded_assets() {
     use gpui_kit::AssetSource as _;
     use gpui_kit::assets::AllAssets;
@@ -1118,7 +1060,6 @@ fn every_icon_the_menus_draw_is_in_the_embedded_assets() {
         vec![folder("C:\\x", "docs")],
         vec![cloud],
         vec![with_attrs(text("a.txt"), attr::IN_ARCHIVE)],
-        vec![with_attrs(text("a.txt"), attr::REMOTE)],
         vec![with_attrs(text("a.txt"), attr::CLOSED)],
         vec![with_attrs(text("a.txt"), attr::RECYCLED)],
     ] {
@@ -1145,7 +1086,6 @@ fn every_icon_the_menus_draw_is_in_the_embedded_assets() {
     ] {
         icons(&folder_menu(path, current, &folder_ctx), &mut found);
     }
-    icons(&folder_menu("remote:r", false, &folder_ctx), &mut found);
     assert!(found.len() > 100);
     for name in found {
         let path = name.path();

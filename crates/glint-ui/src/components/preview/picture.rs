@@ -3,7 +3,7 @@
 //!
 //! The file is read and decoded on a background thread (GPUI's own decoders: PNG, JPEG with its EXIF turn, GIF and WebP
 //! with their frames, BMP, TIFF, ICO, Netpbm and SVG). A picture those can't read (HEIC, AVIF, RAW, PSD…) is shown from
-//! Windows' own thumbnail of it, large. A picture in an archive or on a remote is copied out to a temp file first. Only
+//! Windows' own thumbnail of it, large. A picture in an archive is copied out to a temp file first. Only
 //! the picture on screen is held: when the view goes, its image is let go of the GPU's atlas by the next frame
 //! ([`release_retired`]).
 //!
@@ -18,7 +18,7 @@ use crate::components::menus::Node;
 use crate::explorer;
 use crate::kit::prelude::*;
 use crate::{t, theme};
-use glint_model::entries::{FileEntry, is_archived, is_closed, is_recycled, is_remote};
+use glint_model::entries::{FileEntry, is_archived, is_closed, is_recycled};
 use gpui_kit::{
     Bounds, ClipboardItem, Image, ImageFormat, MouseButton, ObjectFit, RenderImage, ScrollEvent, Size,
     StyledImage as _, Task, anchored, canvas, deferred, fill, img, point, size,
@@ -186,18 +186,7 @@ pub struct PictureView {
 impl PictureView {
     /// The picture of `entry`; its decoding starts at once, off the UI thread.
     pub fn new(entry: FileEntry, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let waiting = cx.new(|cx| {
-            Waiting::new(
-                is_archived(&entry).then(|| {
-                    if is_remote(&entry) {
-                        t!("Downloading…")
-                    } else {
-                        t!("Extracting from the archive…")
-                    }
-                }),
-                cx,
-            )
-        });
+        let waiting = cx.new(|cx| Waiting::new(is_archived(&entry).then(|| t!("Extracting from the archive…")), cx));
         let mut view = PictureView {
             entry,
             sources: sources(cx),
@@ -289,7 +278,7 @@ impl PictureView {
     }
 
     fn local(&self) -> bool {
-        !is_archived(&self.entry) && !is_remote(&self.entry) && !is_recycled(&self.entry) && !is_closed(&self.entry)
+        !is_archived(&self.entry) && !is_recycled(&self.entry) && !is_closed(&self.entry)
     }
 
     fn rotatable(&self) -> bool {
@@ -308,7 +297,7 @@ impl PictureView {
         let entry = self.entry.clone();
         let renderer = cx.svg_renderer();
         self.task = Some(cx.spawn(async move |this, cx| {
-            // A picture in an archive or on a remote is shown from a temp copy.
+            // A picture in an archive is shown from a temp copy.
             let path = if is_archived(&entry) {
                 match (sources.extract)(&entry.path).await {
                     Ok(path) => path,

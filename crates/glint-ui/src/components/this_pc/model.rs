@@ -6,7 +6,7 @@
 
 use crate::components::status_bar::index::{Index, State};
 use crate::explorer::{Drive, DriveKind};
-use glint_model::paths::{droppable, in_archive_path, is_remote_path};
+use glint_model::paths::{droppable, in_archive_path};
 
 /// The folders' cards are at least 10.5rem wide, with the same gap between them as the drives' (every card of a
 /// section the same width, the row shared out between them, the last row left-aligned: see [`card_width`]).
@@ -87,10 +87,9 @@ pub fn is_ejectable(kind: DriveKind) -> bool {
 }
 
 /// Whether a drop of `paths` on the tile at `dest` is taken. Not on a CD or DVD drive (`disc`: its disc is read-only),
-/// not into a place that is read-only (a remote connection, an archive), and not where every file already is, so the
-/// tile doesn't light for them.
+/// not into an archive (read-only), and not where every file already is, so the tile doesn't light for them.
 pub fn drop_accepted(paths: &[String], dest: &str, disc: bool) -> bool {
-    !disc && !is_remote_path(dest) && !in_archive_path(dest) && !droppable(paths, dest).is_empty()
+    !disc && !in_archive_path(dest) && !droppable(paths, dest).is_empty()
 }
 
 /// Where the focus goes from a tile. The view maps the arrow keys to these, reversing left and right in

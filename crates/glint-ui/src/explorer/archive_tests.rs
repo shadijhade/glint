@@ -342,7 +342,7 @@ fn compress_inside_an_archive_or_a_closed_folder_says_why_and_asks_nothing(cx: &
     h.task(cx, |e, cx| {
         e.compress(vec![format!("{ARCHIVE_DIR}\\inner.txt")], CompressFormat::Zip, None, cx)
     });
-    assert_eq!(h.notices(), [Notice::ReadOnly { remote: false }]);
+    assert_eq!(h.notices(), [Notice::ReadOnly]);
 
     assert!(h.go(cx, "C:\\locked"));
     h.task(cx, |e, cx| {
@@ -350,13 +350,9 @@ fn compress_inside_an_archive_or_a_closed_folder_says_why_and_asks_nothing(cx: &
     });
     assert!(matches!(&h.notices()[1], Notice::Closed { path, .. } if path == "C:\\locked"));
 
-    // A remote connection's files are read-only too, and nothing at all does nothing.
-    h.task(cx, |e, cx| {
-        e.compress(vec!["remote:srv\\x.txt".into()], CompressFormat::Zip, None, cx)
-    });
-    assert_eq!(h.notices().len(), 3);
+    // Nothing at all does nothing.
     h.task(cx, |e, cx| e.compress(Vec::new(), CompressFormat::Zip, None, cx));
-    assert_eq!(h.notices().len(), 3);
+    assert_eq!(h.notices().len(), 2);
     assert!(h.disk.compressions().is_empty());
     assert!(h.said().is_empty());
 }
@@ -728,40 +724,6 @@ fn copying_from_an_archive_to_the_clipboard_extracts_first_and_puts_the_copies_o
     assert!(h.disk.unstaged().is_empty());
 }
 
-#[gpui_kit::test]
-fn files_from_a_remote_connection_are_downloaded_and_said_so(cx: &mut TestAppContext) {
-    let _guard = testing::lock();
-    let h = harness(cx);
-    assert!(h.go(cx, "C:\\a"));
-    let gate = h.disk.hold_stages();
-    let job = h.explorer.update(cx, |e, cx| {
-        e.run_archive_job(
-            ArchiveJob::ToClipboard {
-                paths: vec!["remote:srv\\a.txt".into(), "remote:srv\\b.txt".into()],
-            },
-            cx,
-        )
-    });
-    cx.run_until_parked();
-    cx.executor().advance_clock(Duration::from_millis(450));
-    cx.run_until_parked();
-    assert!(h.said().iter().any(|n| matches!(
-        n,
-        ArchiveNotice::Shown {
-            doing: Doing::Downloading(Subject::Many(2)),
-            ..
-        }
-    )));
-    h.disk.fail_archive_next("The connection dropped");
-    gate.close();
-    cx.foreground_executor().block_test(job);
-    cx.run_until_parked();
-    assert!(h.said().contains(&ArchiveNotice::Failed {
-        what: ArchiveFailure::Download(Subject::Many(2)),
-        message: "The connection dropped".into(),
-    }));
-}
-
 // ---- Dragging out of an archive ------------------------------------------------------------------------------------
 
 #[gpui_kit::test]
@@ -958,56 +920,6 @@ fn a_file_that_will_not_extract_or_open_says_it_could_not_be_opened(cx: &mut Tes
     h.task(cx, |e, cx| e.open_archived(&entry, cx));
     assert_eq!(h.notices().len(), 2);
     assert!(matches!(&h.notices()[1], Notice::CouldNotOpenFile { message, .. } if message == "No app is associated"));
-}
-
-#[gpui_kit::test]
-fn a_remote_download_shows_progress_and_stop_and_its_failure_is_told_once(cx: &mut TestAppContext) {
-    let _guard = testing::lock();
-    let h = harness(cx);
-    let entry = archived(&h, cx, "ملف.txt");
-    let gate = h.disk.hold_stages();
-    let mut remote = entry.clone();
-    remote.attrs |= attr::REMOTE;
-    remote.path = "remote:srv\\ملف.txt".into();
-    let opening = h.explorer.update(cx, |e, cx| e.open_archived(&remote, cx));
-    cx.run_until_parked();
-    cx.executor().advance_clock(Duration::from_millis(450));
-    cx.run_until_parked();
-    // A remote file is downloaded with progress and Stop.
-    assert!(h.said().iter().any(|n| matches!(
-        n,
-        ArchiveNotice::Shown { doing: Doing::Downloading(Subject::One(name)), .. } if name == "ملف.txt"
-    )));
-    assert_eq!(h.disk.stages()[0].purpose, StagePurpose::Open);
-    h.disk.fail_archive_next("The connection dropped");
-    gate.close();
-    cx.foreground_executor().block_test(opening);
-    cx.run_until_parked();
-    // Its failure was told by the download itself, not as a second "couldn't open".
-    assert!(h.said().iter().any(|n| matches!(
-        n,
-        ArchiveNotice::Failed {
-            what: ArchiveFailure::Download(_),
-            ..
-        }
-    )));
-    assert!(h.notices().is_empty());
-    assert!(h.disk.opened().is_empty());
-}
-
-#[gpui_kit::test]
-fn a_remote_file_is_downloaded_then_opened(cx: &mut TestAppContext) {
-    let _guard = testing::lock();
-    let h = harness(cx);
-    // The fake lists the remote file in a folder of its own; core downloads it as it stages an archive's.
-    h.disk.folder("remote:srv", vec![file("remote:srv", "ملف.txt", 5, 5)]);
-    let mut remote = file("remote:srv", "ملف.txt", 5, 5);
-    remote.attrs |= attr::REMOTE | attr::IN_ARCHIVE;
-    h.task(cx, |e, cx| e.open_archived(&remote, cx));
-    assert_eq!(h.disk.stages()[0].purpose, StagePurpose::Open);
-    let opened = h.disk.opened();
-    assert_eq!(opened.len(), 1);
-    assert!(opened[0].0.starts_with(STAGE_ROOT) && opened[0].0.ends_with("ملف.txt"));
 }
 
 // ---- Disk images ----------------------------------------------------------------------------------------------------

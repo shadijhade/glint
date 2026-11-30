@@ -3,9 +3,8 @@
 //! [`item_menu`] only reads: it is given the items and the facts about the pane they are in ([`ItemCtx`]) and returns
 //! the menu as data. Choosing an item is [`Run`](super::spec::Run)'s business.
 //!
-//! "fixed" below means inside an archive, listed from the index in a folder Windows keeps closed, or on a remote
-//! connection: nothing changes there, so what would is greyed out or left off, and the menu ends with a note saying
-//! why.
+//! "fixed" below means inside an archive or listed from the index in a folder Windows keeps closed: nothing changes
+//! there, so what would is greyed out or left off, and the menu ends with a note saying why.
 
 use super::data::MenuData;
 use super::event::{CloudPin, CompressFormat, MenuEvent};
@@ -17,7 +16,7 @@ use crate::kit::prelude::*;
 use crate::t;
 use glint_model::entries::{
     CloudState, FileEntry, InArchive, attr, cloud_state, is_archive_file, is_archived, is_browsable, is_closed,
-    is_cloud_file, is_online_only, is_recycled, is_remote,
+    is_cloud_file, is_online_only, is_recycled,
 };
 use glint_model::marks::shown;
 use glint_model::paths::{is_gallery, is_recent, is_recycle_bin, parent_path, same_path};
@@ -79,14 +78,10 @@ pub fn item_menu(targets: &[FileEntry], c: &ItemCtx) -> Vec<Node> {
     let archived = targets.iter().any(is_archived).then(|| c.archive.clone()).flatten();
     // Listed from the index (Windows keeps their folder closed): nothing changes, and only folders open.
     let closed = targets.iter().any(is_closed);
-    // On a remote: read-only, and downloaded to be opened or copied, as an archive's are extracted.
-    let remote = targets.iter().any(is_remote);
-    let fixed = archived.is_some() || closed || remote;
+    let fixed = archived.is_some() || closed;
     // Why what changes things is greyed out: the first cause that holds.
     let why_fixed: Option<SharedString> = if archived.is_some() {
         Some(t!("Nothing changes inside an archive"))
-    } else if remote {
-        Some(t!("Read-only: on a remote connection"))
     } else if closed {
         Some(t!("Windows keeps this folder closed"))
     } else {
@@ -334,7 +329,7 @@ pub fn item_menu(targets: &[FileEntry], c: &ItemCtx) -> Vec<Node> {
     }
     // A file: choose the app, or the editor Settings names, then a look at it.
     if let Some(e) = one.filter(|e| !e.dir && !closed && !is_archive_file(e)) {
-        let run = if archived.is_some() || remote {
+        let run = if archived.is_some() {
             Entry::ask(
                 t!("Open with…"),
                 IconName::AppWindow,
@@ -353,7 +348,7 @@ pub fn item_menu(targets: &[FileEntry], c: &ItemCtx) -> Vec<Node> {
                 MenuEvent::OpenWithEditor {
                     path: e.path.clone(),
                     editor: c.editor_path.trim().to_string(),
-                    extract_first: archived.is_some() || remote,
+                    extract_first: archived.is_some(),
                 },
             )
             .node(),
@@ -423,7 +418,7 @@ pub fn item_menu(targets: &[FileEntry], c: &ItemCtx) -> Vec<Node> {
     }
 
     // Programs, scripts and installers: Windows asks for administrator approval.
-    let loose = |e: &&FileEntry| !e.dir && !closed && archived.is_none() && !remote && !is_recycle_bin(&c.folder);
+    let loose = |e: &&FileEntry| !e.dir && !closed && archived.is_none() && !is_recycle_bin(&c.folder);
     let program_rows: Vec<Option<Node>> = vec![
         one.filter(|e| loose(e) && is_program(&e.name)).and_then(|e| {
             Entry::task(
@@ -631,7 +626,7 @@ pub fn item_menu(targets: &[FileEntry], c: &ItemCtx) -> Vec<Node> {
             .node(),
         );
         more.push(
-            if archived.is_some() || remote {
+            if archived.is_some() {
                 Entry::ask(
                     t!("Open with…"),
                     IconName::AppWindow,
@@ -667,7 +662,7 @@ pub fn item_menu(targets: &[FileEntry], c: &ItemCtx) -> Vec<Node> {
     if folder_one.is_some() {
         more.push(Entry::command(t!("Quick Look"), IconName::Eye, Command::QuickLook).node());
     }
-    if let Some(e) = folder_one.filter(|e| archived.is_none() && !remote && !closed && !is_recycled(e)) {
+    if let Some(e) = folder_one.filter(|e| archived.is_none() && !closed && !is_recycled(e)) {
         more.push(
             Entry::ask(
                 t!("Open in new window"),
@@ -678,27 +673,25 @@ pub fn item_menu(targets: &[FileEntry], c: &ItemCtx) -> Vec<Node> {
             .node(),
         );
     }
-    if !remote {
-        more.push(
-            match &archived {
-                Some(archive) => Entry::ask(
-                    t!("Show the archive in File Explorer"),
-                    IconName::FolderSearch,
-                    MenuEvent::RevealArchive {
-                        archive: archive.outer.clone(),
-                    },
-                ),
-                None => Entry::ask(
-                    t!("Show in File Explorer"),
-                    IconName::FolderSearch,
-                    MenuEvent::RevealInFileExplorer { paths: paths.clone() },
-                ),
-            }
-            .node(),
-        );
-    }
+    more.push(
+        match &archived {
+            Some(archive) => Entry::ask(
+                t!("Show the archive in File Explorer"),
+                IconName::FolderSearch,
+                MenuEvent::RevealArchive {
+                    archive: archive.outer.clone(),
+                },
+            ),
+            None => Entry::ask(
+                t!("Show in File Explorer"),
+                IconName::FolderSearch,
+                MenuEvent::RevealInFileExplorer { paths: paths.clone() },
+            ),
+        }
+        .node(),
+    );
     // As File Explorer's Previous Versions: what Windows' restore points and backups kept of it.
-    if let Some(e) = one.filter(|e| !closed && archived.is_none() && !remote && on_a_drive(&e.path)) {
+    if let Some(e) = one.filter(|e| !closed && archived.is_none() && on_a_drive(&e.path)) {
         more.push(
             Entry::ask(
                 t!("Previous versions…"),
@@ -792,7 +785,7 @@ pub fn item_menu(targets: &[FileEntry], c: &ItemCtx) -> Vec<Node> {
     m.push(separator());
 
     // ---- The end ------------------------------------------------------------------------------------------------
-    if one.is_some() && archived.is_none() && !remote {
+    if one.is_some() && archived.is_none() {
         m.push(Entry::command(t!("Properties"), IconName::Info, Command::Properties).node());
     }
     if shell_menu_fits(targets) {
@@ -809,9 +802,6 @@ pub fn item_menu(targets: &[FileEntry], c: &ItemCtx) -> Vec<Node> {
     if archived.is_some() {
         m.push(read_only_note());
     }
-    if remote {
-        m.push(remote_note());
-    }
     if closed {
         m.push(closed_note());
     }
@@ -823,24 +813,17 @@ pub fn read_only_note() -> Option<Node> {
     Entry::note(t!("Read-only: inside an archive"), IconName::PencilOff).node()
 }
 
-/// On a remote connection: why nothing changes.
-pub fn remote_note() -> Option<Node> {
-    Entry::note(t!("Read-only: on a remote connection"), IconName::PencilOff).node()
-}
-
 /// In a folder listed from the index: why nothing opens or changes.
 pub fn closed_note() -> Option<Node> {
     Entry::note(t!("Read-only: Windows keeps this folder closed"), IconName::FolderLock).node()
 }
 
-/// Whether Windows' own menu has these: on disk (not in an archive, a remote or the Recycle Bin), and all
+/// Whether Windows' own menu has these: on disk (not in an archive or the Recycle Bin), and all
 /// in one folder.
 pub fn shell_menu_fits(targets: &[FileEntry]) -> bool {
     let Some(first) = targets.first() else { return false };
     let folder = parent_path(&first.path);
-    !targets
-        .iter()
-        .any(|t| is_archived(t) || is_closed(t) || is_remote(t) || is_recycled(t))
+    !targets.iter().any(|t| is_archived(t) || is_closed(t) || is_recycled(t))
         && targets.iter().all(|t| same_path(&parent_path(&t.path), &folder))
 }
 

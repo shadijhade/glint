@@ -288,18 +288,6 @@ fn history_comparing_and_undo_use_actions_when_they_have_them() {
 }
 
 #[test]
-fn remote_places_get_no_file_tools() {
-    let remote = Inputs {
-        path: glint_model::paths::REMOTE.to_string() + "work",
-        ..with_selected(&["a.txt"])
-    };
-    let commands = actions(&remote);
-    for id in ["who-locks", "defender", "compress", "terminal"] {
-        assert!(find(&commands, id).is_none(), "{id} on a remote");
-    }
-}
-
-#[test]
 fn connections_are_always_there_and_share_follows_the_selection() {
     let commands = actions(&Inputs::default());
     assert!(matches!(&find(&commands, "add-remote").unwrap().run, Run::AddRemote));

@@ -27,8 +27,6 @@ pub mod attr {
     pub const OFFLINE: u32 = 0x1000;
     /// In an archive: password-protected.
     pub const ENCRYPTED: u32 = 0x4000;
-    /// On a remote connection (with `IN_ARCHIVE`, as its files are read through copies too): see remote/.
-    pub const REMOTE: u32 = 0x0400_0000;
     pub const RECALL_ON_OPEN: u32 = 0x40000;
     /// Cloud files (OneDrive...): always kept on this device.
     pub const PINNED: u32 = 0x80000;
@@ -162,26 +160,20 @@ pub struct InArchive {
     pub read_ms: f64,
 }
 
-/// An archive file (on disk or in another archive) Enter opens like a folder: a zip, a 7z... (On a remote it's a
-/// file like any: Glint doesn't look inside archives there.)
+/// An archive file (on disk or in another archive) Enter opens like a folder: a zip, a 7z...
 pub fn is_archive_file(e: &FileEntry) -> bool {
-    !e.dir && e.attrs & attr::REMOTE == 0 && is_browsed_ext(e.ext())
+    !e.dir && is_browsed_ext(e.ext())
 }
 
 /// A file that's an archive by another name (a .docx, a .jar...): Enter opens it in its app, "Open as archive"
 /// looks inside.
 pub fn is_browsable(e: &FileEntry) -> bool {
-    !e.dir && e.attrs & attr::REMOTE == 0 && is_on_request_ext(e.ext())
+    !e.dir && is_on_request_ext(e.ext())
 }
 
 /// Something inside an archive: read-only, and extracted to be opened or copied.
 pub fn is_archived(e: &FileEntry) -> bool {
     e.attrs & attr::IN_ARCHIVE != 0
-}
-
-/// On a remote connection: read-only, and downloaded to be opened, previewed or copied (it's `is_archived` too).
-pub fn is_remote(e: &FileEntry) -> bool {
-    e.attrs & attr::REMOTE != 0
 }
 
 /// Listed from the index, in a folder Windows keeps closed to this account: read-only, and it can't be opened.
@@ -1962,7 +1954,6 @@ mod tests {
         assert!(!is_archived(&entry("plain.txt")) && is_archived(&with("a", attr::IN_ARCHIVE)));
         assert!(is_hidden(&with("a", attr::HIDDEN)) && !is_hidden(&entry("a")));
         assert!(is_locked(&with("a", attr::IN_ARCHIVE | attr::ENCRYPTED)) && is_locked(&with("a", attr::UNREADABLE)));
-        assert!(!is_remote(&entry("a")) && is_remote(&with("a", attr::REMOTE)));
     }
 
     #[test]
@@ -1973,30 +1964,6 @@ mod tests {
         assert!(is_browsable(&entry("setup.msi")) && !is_archive_file(&entry("setup.msi")));
         assert!(is_browsable(&entry("report.DOCX")) && is_browsable(&entry("lib.jar")));
         assert!(!is_browsable(&entry("x.zip")) && !is_browsable(&entry("dir.docx/")));
-    }
-
-    #[test]
-    fn a_remote_file_is_read_only_and_not_looked_into() {
-        let remote = with_details(
-            RawEntry {
-                name: "beach.zip".into(),
-                size: 3,
-                attrs: attr::IN_ARCHIVE | attr::REMOTE,
-                ..RawEntry::default()
-            },
-            "remote:photos",
-        );
-        assert_eq!(remote.path, "remote:photos\\beach.zip");
-        assert!(is_remote(&remote) && is_archived(&remote));
-        // An archive there is a file like any: Glint doesn't look inside archives on a remote.
-        assert!(!is_archive_file(&remote));
-        let docx = FileEntry {
-            name: "a.docx".into(),
-            lower: "a.docx".into(),
-            ext_at: ext_start("a.docx", false),
-            ..remote
-        };
-        assert!(!is_browsable(&docx));
     }
 
     #[test]

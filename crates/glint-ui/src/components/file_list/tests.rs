@@ -657,7 +657,7 @@ fn a_share_that_wants_a_password_offers_a_sign_in_right_there(cx: &mut TestAppCo
 }
 
 #[gpui_kit::test]
-fn a_share_windows_wont_sign_in_to_opens_read_only_around_it(cx: &mut TestAppContext) {
+fn a_share_windows_wont_sign_in_to_says_why_and_what_helps(cx: &mut TestAppContext) {
     use glint_core::remote::smb::Trouble;
     let _guard = testing::lock();
     let disk = FakeDisk::new();
@@ -669,13 +669,6 @@ fn a_share_windows_wont_sign_in_to_opens_read_only_around_it(cx: &mut TestAppCon
         Some(Role::Group)
     );
     assert_eq!(ui.role_of("Sign in with an account…"), Some(Role::Button));
-    ui.visual
-        .update(|window, cx| window.click("file-list-share-read-only", cx));
-    ui.frame();
-    assert!(
-        matches!(ui.events.borrow().last(), Some(FileListEvent::OpenShareReadOnly { path, guest: true }) if path == share),
-        "a guest-only server opens read-only with nothing to type"
-    );
     for (trouble, heading) in [
         (Trouble::Unsigned, "Windows won't sign in to 192.168.1.6"),
         (
@@ -687,17 +680,7 @@ fn a_share_windows_wont_sign_in_to_opens_read_only_around_it(cx: &mut TestAppCon
         ui.explorer.update(&mut ui.visual, |e, cx| e.reload(None, cx).detach());
         ui.frame();
         assert_eq!(ui.role_of(heading), Some(Role::Group), "{trouble:?}");
-        assert_eq!(ui.role_of("Open read-only"), Some(Role::Button), "{trouble:?}");
-        ui.visual
-            .update(|window, cx| window.click("file-list-share-read-only", cx));
-        ui.frame();
-        assert!(
-            matches!(
-                ui.events.borrow().last(),
-                Some(FileListEvent::OpenShareReadOnly { guest: false, .. })
-            ),
-            "{trouble:?}: an account may be needed, so the dialog asks"
-        );
+        assert_eq!(ui.role_of("Try again"), Some(Role::Button), "{trouble:?}");
     }
 }
 

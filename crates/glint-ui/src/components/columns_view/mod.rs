@@ -51,8 +51,7 @@ use glint_model::entries::{FileEntry, is_archive_file, is_archived, is_hidden, i
 use glint_model::file_types::kind_of;
 use glint_model::format::format_count;
 use glint_model::paths::{
-    THIS_PC, base_name, droppable, in_archive_path, is_folder_path, is_recycle_bin, is_remote_path, is_root,
-    parent_path, same_path,
+    THIS_PC, base_name, droppable, in_archive_path, is_folder_path, is_recycle_bin, is_root, parent_path, same_path,
 };
 use gpui_kit::{ScrollStrategy, UniformListScrollHandle};
 use std::cell::Cell;
@@ -618,7 +617,7 @@ impl ColumnsView {
                 (DropOver::Column(which), folder)
             }
         };
-        if is_remote_path(&dest) || in_archive_path(&dest) {
+        if in_archive_path(&dest) {
             return None;
         }
         // Where they all are already, or into one of them: nothing to do there.

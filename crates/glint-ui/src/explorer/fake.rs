@@ -152,7 +152,6 @@ struct ActionFake {
     indexed: HashSet<String>,
     /// What a folder measures to when a test says so (lower-case keys).
     measured: HashMap<String, Measured>,
-    mounts: Vec<OnDemand>,
     /// The next call of this kind ("reveal"...) fails with this.
     fail: HashMap<&'static str, String>,
     /// Pictures that can't be turned (lower-case keys), with the reason.
@@ -720,11 +719,6 @@ impl FakeDisk {
         gate
     }
 
-    /// The remotes shown in File Explorer on demand.
-    pub fn set_mounts(&self, mounts: Vec<OnDemand>) {
-        self.state.borrow_mut().act.mounts = mounts;
-    }
-
     /// Paths opened as the shell's `open` does.
     pub fn shell_opened(&self) -> Vec<String> {
         self.state.borrow().act.shell_opened.clone()
@@ -833,7 +827,7 @@ fn copy_tree(state: &mut State, source: &FileEntry, folder: &str, name: &str) ->
             dir: source.dir,
             size: source.size,
             modified: source.modified,
-            attrs: source.attrs & !(attr::RECYCLED | attr::IN_ARCHIVE | attr::REMOTE),
+            attrs: source.attrs & !(attr::RECYCLED | attr::IN_ARCHIVE),
             ..Default::default()
         },
         folder,
@@ -1132,7 +1126,6 @@ impl Source for FakeDisk {
                     elapsed: 1.5,
                     archive: folder.archive.clone(),
                     from_index: folder.from_index,
-                    remote: false,
                 }),
                 None => Err(ListFailure::other(&path, "The system cannot find the path specified")),
             }
@@ -1787,41 +1780,6 @@ impl Source for FakeDisk {
 
     fn cancel_folder_sizes(&self, lane: &str) {
         self.state.borrow_mut().act.sizes_stopped.push(lane.to_string());
-    }
-
-    fn on_demand_list(&self) -> Fut<Vec<OnDemand>> {
-        let mounts = self.state.borrow().act.mounts.clone();
-        Box::pin(async move { mounts })
-    }
-
-    fn on_demand_mount(&self, id: &str, name: &str) -> Fut<Result<String, String>> {
-        let state = self.state.clone();
-        let (id, name) = (id.to_string(), name.to_string());
-        Box::pin(async move {
-            if let Some(message) = failure(&state, "mount") {
-                return Err(message);
-            }
-            let folder = format!("C:\\Users\\me\\Glint remotes\\{name}");
-            let mut state = state.borrow_mut();
-            state.act.mounts.retain(|m| m.id != id);
-            state.act.mounts.push(OnDemand {
-                id,
-                folder: folder.clone(),
-            });
-            Ok(folder)
-        })
-    }
-
-    fn on_demand_unmount(&self, id: &str) -> Fut<Result<(), String>> {
-        let state = self.state.clone();
-        let id = id.to_string();
-        Box::pin(async move {
-            if let Some(message) = failure(&state, "unmount") {
-                return Err(message);
-            }
-            state.borrow_mut().act.mounts.retain(|m| m.id != id);
-            Ok(())
-        })
     }
 
     fn search_index(&self) -> Fut<Option<SearchIndex>> {

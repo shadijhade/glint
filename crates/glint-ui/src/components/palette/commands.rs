@@ -17,10 +17,9 @@ use glint_model::grid::{TILE_SIZES, TileSize, zoom_tiles};
 use glint_model::groups::{GROUP_BYS, GroupBy};
 use glint_model::paths::{
     GALLERY, RECENT, RECYCLE_BIN, THIS_PC, base_name, is_folder_path, is_gallery, is_recent, is_recycle_bin,
-    is_remote_path,
 };
 use glint_model::rank::{Visit, frecency, fuzzy_indices, fuzzy_score};
-use glint_model::store::{RemoteConnection, RemoteKind, SavedSearch, Theme};
+use glint_model::store::{RemoteConnection, SavedSearch, Theme};
 use std::collections::{HashMap, HashSet};
 use std::ops::Range;
 
@@ -372,14 +371,6 @@ fn used_folders(inputs: &Inputs, scores: &UsedScores, limit: usize) -> Vec<Strin
     scored.into_iter().take(limit).map(|(_, path)| path.clone()).collect()
 }
 
-fn remote_icon(remote: &RemoteConnection) -> IconName {
-    match remote.kind {
-        RemoteKind::S3 => IconName::Cloud,
-        RemoteKind::Sftp => IconName::SquareTerminal,
-        _ => IconName::Server,
-    }
-}
-
 /// The folders on offer: pinned, known, used, drives, remotes.
 pub fn folders(inputs: &Inputs) -> Vec<Command> {
     let scores = UsedScores::new(inputs);
@@ -427,11 +418,11 @@ pub fn folders(inputs: &Inputs) -> Vec<Command> {
         );
     }
     for remote in &inputs.remotes {
-        // A Windows share at its own path; any other connection at `remote:<id>`.
+        // A Windows share, at its own path.
         add(
-            &remote.place(),
+            &remote.endpoint,
             remote.name.clone().into(),
-            remote_icon(remote),
+            IconName::Server,
             0.5,
             None,
         );
@@ -473,9 +464,8 @@ pub fn actions_with(inputs: &Inputs, labels: &[String]) -> Vec<Command> {
     // The Recycle Bin is a place, not a folder: what's done to folders isn't done to it.
     let bin = is_recycle_bin(path) && !inputs.finding;
     let in_folder = is_folder_path(path);
-    let remote = is_remote_path(path);
     let writable = in_folder && !inputs.in_archive;
-    let can_grid = in_folder || bin || remote || inputs.finding;
+    let can_grid = in_folder || bin || inputs.finding;
     let grid = can_grid && inputs.grid;
     let place = Place::of(inputs);
     let mut out: Vec<Command> = Vec::new();
@@ -819,7 +809,7 @@ pub fn actions_with(inputs: &Inputs, labels: &[String]) -> Vec<Command> {
         }),
     );
     push(
-        (in_folder || remote) && !inputs.finding,
+        in_folder && !inputs.finding,
         Command::change(
             "open-other",
             if inputs.dual {
@@ -1050,9 +1040,7 @@ pub fn actions_with(inputs: &Inputs, labels: &[String]) -> Vec<Command> {
         true,
         Command::new(
             "add-remote",
-            t!(
-                "Add a remote connection: a cloud (Google Drive, OneDrive, Dropbox and 60 more), an S3 bucket, a WebDAV or an SFTP server"
-            ),
+            t!("Add a remote connection"),
             I::PlugZap,
             Kind::Action,
             Run::AddRemote,
@@ -1125,8 +1113,6 @@ struct Place {
     bin: bool,
     /// A folder on disk.
     in_folder: bool,
-    /// A remote connection's folder.
-    remote: bool,
     /// A folder where things can be made and changed: on disk, not inside an archive.
     writable: bool,
     /// Windows keeps this account out of the folder.
@@ -1144,7 +1130,6 @@ impl Place {
         Place {
             bin: is_recycle_bin(path) && !inputs.finding,
             in_folder,
-            remote: is_remote_path(path),
             writable: in_folder && !inputs.in_archive,
             shut: inputs.shut,
             closed_items: inputs.chosen_entries.iter().any(is_closed),
@@ -1176,7 +1161,7 @@ fn share_and_files(inputs: &Inputs, place: &Place) -> Vec<Command> {
     use IconName as I;
     let entries = inputs.chosen_entries.as_slice();
     let all = paths_of(entries);
-    let on_disk_only = !inputs.in_archive && !place.remote && !place.closed_items && !place.bin;
+    let on_disk_only = !inputs.in_archive && !place.closed_items && !place.bin;
     let mut out: Vec<Command> = Vec::new();
     let mut add = |condition: bool, command: Command| {
         if condition {
@@ -1242,7 +1227,7 @@ fn share_and_files(inputs: &Inputs, place: &Place) -> Vec<Command> {
 /// the menus' own events, which the workspace hands to `marking`.
 fn marks(inputs: &Inputs, place: &Place, labels: &[String]) -> Vec<Command> {
     use IconName as I;
-    if !inputs.chosen || inputs.in_archive || place.remote || place.bin {
+    if !inputs.chosen || inputs.in_archive || place.bin {
         return Vec::new();
     }
     let paths = inputs.selected.clone();
@@ -1334,7 +1319,7 @@ fn marks(inputs: &Inputs, place: &Place, labels: &[String]) -> Vec<Command> {
 /// else the one the tab shows.
 fn marks_files(inputs: &Inputs, place: &Place) -> Vec<Command> {
     use IconName as I;
-    let on_disk = !inputs.in_archive && !place.remote && !place.bin && !place.closed_items;
+    let on_disk = !inputs.in_archive && !place.bin && !place.closed_items;
     let source = match inputs.chosen_entries.as_slice() {
         [only] if on_disk && !only.dir && !is_archived(only) && smart::is_marks_file(&only.name) => {
             Some(only.path.clone())
@@ -1349,7 +1334,7 @@ fn marks_files(inputs: &Inputs, place: &Place) -> Vec<Command> {
     );
     import.detail = Some(t!("From XYplorer's tag.dat or a Glint marks file"));
     let mut out = vec![import];
-    if place.in_folder && !inputs.in_archive && !place.remote && !place.bin && !inputs.finding {
+    if place.in_folder && !inputs.in_archive && !place.bin && !inputs.finding {
         let folder = match inputs.chosen_entries.as_slice() {
             [only] if only.dir && !is_archived(only) => only.path.clone(),
             _ => inputs.path.clone(),
@@ -1383,7 +1368,7 @@ fn to_the_other_pane(inputs: &Inputs, place: &Place) -> Vec<Command> {
             },
         ));
     }
-    if !inputs.in_archive && !place.remote && !place.shut && !place.bin {
+    if !inputs.in_archive && !place.shut && !place.bin {
         out.push(menu(
             "move-other",
             t!("Move the selection to the other pane"),
@@ -1453,7 +1438,7 @@ fn inspect_and_clean(inputs: &Inputs, place: &Place) -> Vec<Command> {
     use IconName as I;
     let folder = inputs.path.clone();
     let chosen = inputs.chosen;
-    let on_disk_only = !inputs.in_archive && !place.remote;
+    let on_disk_only = !inputs.in_archive;
     let here = place.writable && !place.shut;
     let mut out: Vec<Command> = Vec::new();
     let mut add = |condition: bool, command: Command| {

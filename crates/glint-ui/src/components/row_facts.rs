@@ -44,7 +44,6 @@ use glint_model::entries::SortKey;
 use glint_model::entries::{FileEntry, MediaFacts, is_archived, is_recycled};
 use glint_model::format::{format_date, format_full_date};
 use glint_model::marks::Marks;
-use glint_model::paths::is_remote_path;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
@@ -120,9 +119,9 @@ pub fn has_details(entry: &FileEntry) -> bool {
 }
 
 /// Whether the files behind `entry` can be asked for their tags: not an item inside an archive, not one in the
-/// Recycle Bin (its path is not where the file is), not one on a remote connection.
+/// Recycle Bin (its path is not where the file is).
 fn on_this_disk(entry: &FileEntry) -> bool {
-    !is_archived(entry) && !is_recycled(entry) && !is_remote_path(&entry.path)
+    !is_archived(entry) && !is_recycled(entry)
 }
 
 /// Whether `path` is on another computer (a share, `\\server\share\…`, or a mapped network drive). A row there
@@ -1256,7 +1255,6 @@ mod tests {
         assert!(on_network(r"\\?\UNC\server\share\a.txt"));
         assert!(!on_network(r"\\?\C:\x\a.txt"), "a long local path");
         assert!(!on_network(r"C:\x\a.txt"), "this PC's system drive");
-        assert!(!on_network("remote:abc/a.txt"));
     }
 
     // ---- The model, on fakes ----------------------------------------------------------------------------

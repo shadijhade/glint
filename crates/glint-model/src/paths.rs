@@ -1,4 +1,4 @@
-//! Glint's path rules: roots, parents, crumbs, remote and archive paths, This PC, the Recycle Bin and
+//! Glint's path rules: roots, parents, crumbs, archive paths, This PC, the Recycle Bin and
 //! shadow copies. Paths are plain strings with Windows rules (either separator, case-insensitive).
 //!
 //! The patterns are written out by hand, with their details exact: a digit is ASCII only, case is
@@ -32,33 +32,6 @@ pub const GALLERY: &str = "shell:Gallery";
 /// Whether `path` is the Gallery (any case).
 pub fn is_gallery(path: &str) -> bool {
     path.eq_ignore_ascii_case("shell:gallery")
-}
-
-/// A remote connection's folders (remote/): `remote:<id>` and below, read-only, their files downloaded
-/// to be read.
-pub const REMOTE: &str = "remote:";
-
-/// What follows `REMOTE` at the start of `path` (any case), if it starts with it.
-fn after_remote(path: &str) -> Option<&str> {
-    let head = path.as_bytes().get(..REMOTE.len())?;
-    if head.eq_ignore_ascii_case(REMOTE.as_bytes()) {
-        // The first 7 bytes are ASCII, so this is a char boundary.
-        path.get(REMOTE.len()..)
-    } else {
-        None
-    }
-}
-
-/// Whether `path` is a remote connection's (starts with `remote:`, any case).
-pub fn is_remote_path(path: &str) -> bool {
-    after_remote(path).is_some()
-}
-
-/// The id of the connection a remote path is on ("" for any other path).
-pub fn remote_id_of(path: &str) -> &str {
-    after_remote(path)
-        .and_then(|rest| rest.split(['\\', '/']).next())
-        .unwrap_or("")
 }
 
 /// On another computer: a share or a folder in one (`\\nas\photos\2024`), or a server's list of shares (`\\nas`).
@@ -171,10 +144,10 @@ pub fn shadow_name(path: &str) -> String {
     })
 }
 
-/// A folder on this PC (on disk, or in an archive) rather than This PC, the Recycle Bin or a remote:
+/// A folder on this PC (on disk, or in an archive) rather than This PC, the Recycle Bin, Recent or the Gallery:
 /// what's in it has its path, for other tools too.
 pub fn is_folder_path(path: &str) -> bool {
-    path != THIS_PC && !is_recycle_bin(path) && !is_recent(path) && !is_gallery(path) && !is_remote_path(path)
+    path != THIS_PC && !is_recycle_bin(path) && !is_recent(path) && !is_gallery(path)
 }
 
 fn is_separator(c: char) -> bool {
@@ -198,7 +171,7 @@ fn is_bare_drive(path: &str) -> bool {
 }
 
 /// "C:\", "C:", "\\server\share", "\\server" (its shares) and "/" are roots, and so are the Recycle Bin,
-/// Recent and a remote's top (This PC is above them).
+/// Recent and the Gallery (This PC is above them).
 pub fn is_root(path: &str) -> bool {
     // C:, C:\ or C:/
     let drive = path.strip_suffix(is_separator).unwrap_or(path);
@@ -222,14 +195,7 @@ pub fn is_root(path: &str) -> bool {
             return true;
         }
     }
-    if path == "/" || is_recycle_bin(path) || is_recent(path) || is_gallery(path) {
-        return true;
-    }
-    // remote:<id> or remote:<id>\
-    after_remote(path).is_some_and(|rest| {
-        let id = rest.strip_suffix(is_separator).unwrap_or(rest);
-        !id.is_empty() && !id.contains(is_separator)
-    })
+    path == "/" || is_recycle_bin(path) || is_recent(path) || is_gallery(path)
 }
 
 /// Joins a folder and a name with the folder's own kind of separator (a `/` folder keeps `/`).
@@ -488,17 +454,6 @@ pub fn crumbs_with(path: &str, name_of_shadow: impl Fn(&str) -> String) -> Vec<C
     if is_gallery(path) {
         return vec![crumb("Gallery", GALLERY)];
     }
-    // A remote's top is named for its connection's id (the address bar shows the connection's name).
-    if let Some(rest) = after_remote(path) {
-        let mut parts = names_in(rest).into_iter();
-        let id = parts.next().unwrap_or_default();
-        let mut trail = vec![Crumb {
-            name: id.clone(),
-            path: format!("{REMOTE}{id}"),
-        }];
-        extend_trail(&mut trail, parts.collect());
-        return trail;
-    }
     // A shadow copy's top is named for its drive and when it was taken.
     let shadow = shadow_root_of(path);
     if !shadow.is_empty() {
@@ -657,7 +612,6 @@ mod tests {
             "\\\\",
             THIS_PC,
             RECYCLE_BIN,
-            "remote:nas\\a",
         ] {
             assert!(!is_network_path(local), "{local}");
         }
@@ -781,37 +735,6 @@ mod tests {
                 name: "Recycle Bin".into(),
                 path: RECYCLE_BIN.into()
             }]
-        );
-    }
-
-    #[test]
-    fn remote_connections() {
-        assert!(is_remote_path("remote:photos") && is_remote_path("REMOTE:photos\\2024"));
-        assert!(!is_remote_path("C:\\remote:x") && !is_remote_path("rem"));
-        assert_eq!(remote_id_of("remote:photos\\2024\\a.jpg"), "photos");
-        assert_eq!(remote_id_of("C:\\photos"), "");
-        assert!(is_root("remote:photos") && is_root("remote:photos\\") && !is_root("remote:photos\\2024"));
-        assert_eq!(parent_path("remote:photos\\2024\\beach"), "remote:photos\\2024");
-        assert_eq!(parent_path("remote:photos\\2024"), "remote:photos");
-        assert_eq!(parent_path("remote:photos"), THIS_PC);
-        assert_eq!(join_path("remote:photos", "2024"), "remote:photos\\2024");
-        assert!(!is_folder_path("remote:photos") && !is_folder_path("remote:photos\\2024"));
-        assert_eq!(
-            crumbs("remote:photos\\2024\\beach"),
-            vec![
-                Crumb {
-                    name: "photos".into(),
-                    path: "remote:photos".into()
-                },
-                Crumb {
-                    name: "2024".into(),
-                    path: "remote:photos\\2024".into()
-                },
-                Crumb {
-                    name: "beach".into(),
-                    path: "remote:photos\\2024\\beach".into()
-                },
-            ]
         );
     }
 

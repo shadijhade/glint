@@ -1774,8 +1774,7 @@ fn tab_names_follow_the_typescript() {
             free: 0,
         },
     ];
-    let remote = |path: &str| format!("remote:{}", path.len());
-    let name = |path: &str| tab_name(path, &drives, &remote);
+    let name = |path: &str| tab_name(path, &drives);
     assert_eq!(name(""), "This PC");
     assert_eq!(name("shell:RecycleBinFolder"), "Recycle Bin");
     assert_eq!(name("shell:recent"), "Recent");
@@ -1811,11 +1810,12 @@ fn tab_names_follow_the_typescript() {
 }
 
 #[gpui_kit::test]
-fn start_runs_once_and_removing_a_remote_sends_its_tabs_to_this_pc(cx: &mut TestAppContext) {
+fn start_runs_once_and_removing_a_share_sends_its_tabs_to_this_pc(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let h = harness(cx);
     standard_disk(&h.disk);
-    h.disk.folder("remote:nas", vec![file("remote:nas", "movie.mkv", 5, 5)]);
+    h.disk
+        .folder("\\\\nas\\films", vec![file("\\\\nas\\films", "movie.mkv", 5, 5)]);
     h.disk.set_known(vec![KnownFolder {
         id: KnownId::Home,
         name: "Home",
@@ -1827,9 +1827,8 @@ fn start_runs_once_and_removing_a_remote_sends_its_tabs_to_this_pc(cx: &mut Test
     let again = h.explorer.update(cx, |e, cx| e.init_explorer(Vec::new(), cx));
     cx.foreground_executor().block_test(again);
     let reads = h.disk.listed().len();
-    assert!(h.go(cx, "remote:nas"));
-    assert!(h.read(cx, |e| e.remote_of(None)));
-    h.run(cx, |e, cx| e.leave_remote("NAS", cx));
+    assert!(h.go(cx, "\\\\nas\\films"));
+    h.run(cx, |e, cx| e.leave_place("\\\\NAS\\Films", cx));
     assert_eq!(h.path(cx), "");
     assert!(h.disk.listed().len() > reads);
 }

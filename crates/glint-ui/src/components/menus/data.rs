@@ -32,8 +32,6 @@ pub struct MenuData {
     /// What Undo would take back, in a few words ("copy"), or None when there is nothing to undo.
     /// The host fills it from the explorer each time a folder menu opens.
     pub undo: Option<String>,
-    /// Folders of a remote connection shown in File Explorer on demand: connection ids.
-    pub on_demand: Vec<String>,
 }
 
 impl MenuData {

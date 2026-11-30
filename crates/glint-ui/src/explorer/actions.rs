@@ -16,16 +16,13 @@ use glint_model::paths::{base_name, is_folder_path, parent_path};
 use gpui_kit::{AsyncApp, Context, Task, WeakEntity};
 use std::collections::HashMap;
 
-/// What the menu actions keep in the [`Explorer`](super::Explorer): the folder sizes measured (`sizes.rs`) and
-/// the remotes shown in File Explorer on demand.
+/// What the menu actions keep in the [`Explorer`](super::Explorer): the folder sizes measured (`sizes.rs`).
 #[derive(Default)]
 pub(super) struct ActionState {
     /// Folder sizes by the folder's path (lower case, no trailing separator).
     pub sizes: HashMap<String, SizeRun>,
     /// Counts runs and sizes' versions; never reused.
     pub run_seq: u64,
-    /// The remotes shown in File Explorer now.
-    pub on_demand: Vec<OnDemand>,
 }
 
 impl Explorer {
@@ -43,7 +40,7 @@ impl Explorer {
     /// `OpenWithItsApp`, `OpenWithEditor` and `OpenWithPicker` with `extract_first` false): its app as a
     /// double-click opens it ([`Explorer::open_file`]; a shortcut to a folder opens that folder), the editor in
     /// Settings, or Windows' app picker. Failing says `Couldn't open the file` (the editor) or `Couldn't open the
-    /// app picker`. (A file in an archive or on a remote goes through [`Explorer::open_archived_with`].)
+    /// app picker`. (A file in an archive goes through [`Explorer::open_archived_with`].)
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
     pub fn open_on_disk(&mut self, path: &str, how: OpenHow, cx: &mut Context<Self>) -> Task<()> {
         let failure = match &how {
@@ -64,7 +61,7 @@ impl Explorer {
         })
     }
 
-    /// The "Open" button of [`ActionNotice::OnDemandShown`], and any other that opens a folder in File Explorer.
+    /// Opens a folder in File Explorer.
     /// Failing says `Couldn't open File Explorer`.
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
     pub fn open_in_file_explorer(&mut self, path: &str, cx: &mut Context<Self>) -> Task<()> {
@@ -144,11 +141,10 @@ impl Explorer {
     }
 
     /// "Rename items in this folder…": the batch rename opens with every row of the folder shown
-    /// ([`ExplorerEvent::BatchRename`]). Archives, remotes, closed folders and the Recycle Bin say they can't be
-    /// changed.
+    /// ([`ExplorerEvent::BatchRename`]). Archives, closed folders and the Recycle Bin say they can't be changed.
     pub fn batch_rename_folder(&mut self, cx: &mut Context<Self>) {
         let id = self.active_tab_id();
-        if self.archive_of(Some(id)).is_some() || self.remote_of(Some(id)) {
+        if self.archive_of(Some(id)).is_some() {
             self.read_only_notice(Some(id), cx);
             return;
         }
@@ -236,72 +232,6 @@ impl Explorer {
             } else {
                 // A failure is told, and the folder is not read again (it did not change).
                 this.update(cx, |this, cx| this.say(notice, cx)).ok();
-            }
-        })
-    }
-
-    // ---- Remotes in File Explorer, on demand --------------------------------------------------------------
-
-    /// The remotes shown in File Explorer on demand, as last read: the folder menu offers "Stop showing in File
-    /// Explorer" for these connections (fill `MenuData::on_demand` with their ids).
-    pub fn on_demand(&self) -> &[OnDemand] {
-        &self.actions.on_demand
-    }
-
-    /// Reads which remotes are shown in File Explorer; [`ExplorerEvent::OnDemandChanged`] when that differs. Call it at
-    /// start.
-    #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
-    pub fn refresh_on_demand(&mut self, cx: &mut Context<Self>) -> Task<()> {
-        let listing = self.source.on_demand_list();
-        cx.spawn(async move |this, cx| {
-            let mounts = listing.await;
-            this.update(cx, |this, cx| {
-                if this.actions.on_demand != mounts {
-                    this.actions.on_demand = mounts;
-                    cx.emit(ExplorerEvent::OnDemandChanged);
-                    cx.notify();
-                }
-            })
-            .ok();
-        })
-    }
-
-    /// "Show in File Explorer, on demand": the remote `id`, called `name`, as a folder of placeholders in File Explorer
-    /// and every app's Open dialog. Says [`ActionNotice::OnDemandShown`] or why not.
-    #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
-    pub fn show_on_demand(&mut self, id: &str, name: &str, cx: &mut Context<Self>) -> Task<()> {
-        let mounting = self.source.on_demand_mount(id, name);
-        let name = name.to_string();
-        cx.spawn(async move |this, cx| match mounting.await {
-            Ok(folder) => {
-                if let Ok(refreshing) = this.update(cx, |this, cx| this.refresh_on_demand(cx)) {
-                    refreshing.await;
-                }
-                this.update(cx, |this, cx| {
-                    this.say(ActionNotice::OnDemandShown { name, folder }, cx)
-                })
-                .ok();
-            }
-            Err(message) => {
-                this.update(cx, |this, cx| this.failed(ActionFailure::ShowOnDemand, message, cx))
-                    .ok();
-            }
-        })
-    }
-
-    /// "Stop showing in File Explorer": its placeholders go (what's on the remote stays). Says nothing unless it fails.
-    #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
-    pub fn hide_on_demand(&mut self, id: &str, cx: &mut Context<Self>) -> Task<()> {
-        let unmounting = self.source.on_demand_unmount(id);
-        cx.spawn(async move |this, cx| match unmounting.await {
-            Ok(()) => {
-                if let Ok(refreshing) = this.update(cx, |this, cx| this.refresh_on_demand(cx)) {
-                    refreshing.await;
-                }
-            }
-            Err(message) => {
-                this.update(cx, |this, cx| this.failed(ActionFailure::HideOnDemand, message, cx))
-                    .ok();
             }
         })
     }

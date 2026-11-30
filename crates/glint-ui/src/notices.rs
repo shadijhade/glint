@@ -142,12 +142,7 @@ pub fn show(notice: &OpNotice, window: &mut Window, cx: &mut App) {
             Notification::error(t!("A name can't contain any of these characters: \\ / : * ? \" < > |"))
         }
         OpNotice::OtherPane(why) => Notification::info(match why {
-            OtherPane::ReadOnly { remote: true } => {
-                t!("Remote connections are read-only: open a folder in the other pane to copy into")
-            }
-            OtherPane::ReadOnly { remote: false } => {
-                t!("Archives are read-only: open a folder in the other pane to copy into")
-            }
+            OtherPane::ReadOnly => t!("Archives are read-only: open a folder in the other pane to copy into"),
             OtherPane::Closed => {
                 t!("Windows keeps the other pane's folder closed: open another one there to copy into")
             }
@@ -508,7 +503,6 @@ fn doing(what: &Doing) -> SharedString {
         Doing::Compressing(what) => t!("Compressing {what}", what = subject(what)),
         Doing::Extracting(what) => t!("Extracting {what}", what = subject(what)),
         Doing::ExtractingFromArchive(what) => t!("Extracting {what} from the archive", what = subject(what)),
-        Doing::Downloading(what) => t!("Downloading {what}", what = subject(what)),
         Doing::ExtractingFile(name) => t!("Extracting “{name}”", name = name.clone()),
         Doing::Mounting(name) => t!("Mounting “{name}”", name = name.clone()),
         Doing::CopyingOut(name) => t!("Copying out “{name}”", name = name.clone()),
@@ -579,7 +573,6 @@ pub fn archive(notice: &ArchiveNotice, window: &mut Window, cx: &mut App) {
             let title = match verb {
                 SkippedVerb::Added => t!("{files} couldn't be added", files = files),
                 SkippedVerb::Extracted => t!("{files} couldn't be extracted", files = files),
-                SkippedVerb::Downloaded => t!("{files} couldn't be downloaded", files = files),
             };
             let mut listed = names
                 .iter()
@@ -606,7 +599,6 @@ pub fn archive(notice: &ArchiveNotice, window: &mut Window, cx: &mut App) {
             let title = match what {
                 ArchiveFailure::Compress(what) => t!("Couldn't compress {what}", what = subject(what)),
                 ArchiveFailure::Extract(what) => t!("Couldn't extract {what}", what = subject(what)),
-                ArchiveFailure::Download(what) => t!("Couldn't download {what}", what = subject(what)),
                 ArchiveFailure::Drag => t!("Couldn't drag these items"),
                 ArchiveFailure::Mount(name) => t!("Couldn't mount “{name}”", name = name.clone()),
             };
@@ -710,8 +702,6 @@ pub fn action(notice: &ActionNotice, window: &mut Window, cx: &mut App) {
                 ActionFailure::FreeUpSpace => t!("Couldn't free up space"),
                 ActionFailure::CloudKept => t!("Couldn't change what's kept on this device"),
                 ActionFailure::FolderSizes => t!("Couldn't calculate folder sizes"),
-                ActionFailure::ShowOnDemand => t!("Couldn't show it in File Explorer"),
-                ActionFailure::HideOnDemand => t!("Couldn't take it out of File Explorer"),
             };
             Notification::error(message.clone()).title(title)
         }
@@ -738,22 +728,6 @@ pub fn action(notice: &ActionNotice, window: &mut Window, cx: &mut App) {
                 PinState::Auto => t!("{items} no longer always kept on this device", items = what),
             };
             Notification::success(capitalized(message.to_string()))
-        }
-        ActionNotice::OnDemandShown { name, folder } => {
-            let folder = folder.clone();
-            Notification::success(t!(
-                "Its files download when an app opens them, while Glint runs. It's read-only there."
-            ))
-            .title(t!("“{name}” is in File Explorer", name = name.clone()))
-            .action(move |_, _, _| {
-                let folder = folder.clone();
-                Button::new("open-on-demand")
-                    .label(t!("Open"))
-                    .on_click(move |_, _, cx| {
-                        let folder = folder.clone();
-                        explorer::explorer(cx).update(cx, |e, cx| e.open_in_file_explorer(&folder, cx).detach());
-                    })
-            })
         }
     };
     window.push_notification(note, cx);

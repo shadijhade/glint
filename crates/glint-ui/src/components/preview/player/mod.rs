@@ -56,7 +56,7 @@ use crate::dialogs::media_tools::{self, CantPlay, CantPlayEvent};
 use crate::kit::prelude::*;
 use crate::{i18n, t, theme};
 use engine::{across, clock, next_speed, speed_label};
-use glint_model::entries::{FileEntry, is_archived, is_remote};
+use glint_model::entries::{FileEntry, is_archived};
 use glint_model::file_types::{kind_of, type_label};
 use gpui_kit::{
     ClickEvent, KeyBinding, MouseButton, MouseMoveEvent, MouseUpEvent, ObjectFit, Pixels, RenderImage, Size,
@@ -216,19 +216,8 @@ impl PlayerView {
         bind_keys(cx);
         let sources = player_sources(cx);
         let archived = is_archived(&entry);
-        let local = !archived && !is_remote(&entry);
-        let waiting_card = cx.new(|cx| {
-            Waiting::new(
-                archived.then(|| {
-                    if is_remote(&entry) {
-                        t!("Downloading…")
-                    } else {
-                        t!("Extracting from the archive…")
-                    }
-                }),
-                cx,
-            )
-        });
+        let local = !archived;
+        let waiting_card = cx.new(|cx| Waiting::new(archived.then(|| t!("Extracting from the archive…")), cx));
         let subscriptions = Vec::new();
         let mut view = PlayerView {
             kind,

@@ -3,7 +3,7 @@
 //! **How it shows.** A dialog of the window's dialog layer (54 rem wide, at most 85% of the window high): a side
 //! list on the left, with a search box over its pages in groups (Look, Browse, Search, Connect, Glint), and one page
 //! at a time on the right, under a header that says what the page is for. It opens on the Overview ([`overview`]):
-//! how Glint is set up (instant search, tools, clouds, updates, theme). [`open`] shows it and [`open_at`] opens the page with a section (`"settings-about"`,
+//! how Glint is set up (instant search, tools, updates, theme). [`open`] shows it and [`open_at`] opens the page with a section (`"settings-about"`,
 //! where an update installs). Escape or a click outside closes it. Wire it to `actions::OpenSettings`.
 //!
 //! **Search.** Typing in the box lists the settings whose names or other words match (`pages::find`); choosing one
@@ -14,20 +14,18 @@
 //! and what core said last.
 //!
 //! - [`widgets`]: sections, rows, switches and segmented choices.
-//! - [`pattern::PatternEditor`], [`instant::InstantSearch`], [`agents::Agents`], [`clouds::Clouds`], [`tools::Tools`]
-//!   and [`integration::FileExplorerRows`]: the sections with more to them than settings.
+//! - [`pattern::PatternEditor`], [`instant::InstantSearch`], [`agents::Agents`], [`tools::Tools`] and
+//!   [`integration::FileExplorerRows`]: the sections with more to them than settings.
 //! - [`about::About`], [`transfer::Transfer`]: About, with updates and the settings file.
 //! - `general.rs`, methods of [`SettingsView`]: the other sections.
 //! - [`backend::Backend`] (a fake in the tests): the calls to core and Windows' dialogs.
 //!
-//! The connect-a-cloud and folder-rules dialogs are asked for with a [`SettingsEvent`] after Settings closes
-//! itself. Which shortcut another app holds is told to the view with [`SettingsView::set_quick_taken`] by whoever
+//! Which shortcut another app holds is told to the view with [`SettingsView::set_quick_taken`] by whoever
 //! registers the hotkey.
 
 pub mod about;
 pub mod agents;
 mod backend;
-pub mod clouds;
 mod general;
 pub mod instant;
 pub mod integration;
@@ -57,7 +55,6 @@ mod tests_labels;
 mod tests_services;
 
 pub use backend::{Backend, CoreBackend, Fetch, Fut, IndexInfo, IndexState, Known, McpSetup, ToolInfo, Volume};
-pub use clouds::Request as CloudsRequest;
 pub use pages::Page;
 
 use crate::kit::prelude::*;
@@ -74,14 +71,6 @@ pub const ABOUT: &str = "settings-about";
 const MARKED_FOR: Duration = Duration::from_millis(2600);
 /// How long a section that was asked for is kept at the top of its page while the page settles.
 const SECTION_HELD: Duration = Duration::from_millis(600);
-
-/// What Settings asks of the rest of the app. It closes itself first ("Settings sits above everything: it goes first");
-/// the workspace opens the dialog asked for.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum SettingsEvent {
-    /// Clouds → Connect a cloud: the dialog that connects one.
-    ConnectCloud,
-}
 
 /// The open Settings, so a second request doesn't stack another on it.
 struct Open(WeakEntity<SettingsView>);
@@ -136,7 +125,6 @@ pub struct SettingsView {
     pub(crate) exclusions: Entity<pattern::PatternEditor>,
     pub(crate) instant: Entity<instant::InstantSearch>,
     pub(crate) agents: Entity<agents::Agents>,
-    pub(crate) clouds: Entity<clouds::Clouds>,
     pub(crate) tools: Entity<tools::Tools>,
     pub(crate) integration: Entity<integration::FileExplorerRows>,
     pub(crate) about: Entity<about::About>,
@@ -145,8 +133,6 @@ pub struct SettingsView {
     pub(crate) zoxide_found: bool,
     _subscriptions: Vec<Subscription>,
 }
-
-impl EventEmitter<SettingsEvent> for SettingsView {}
 
 impl SettingsView {
     /// Settings over `backend`, on the page with `section` ("settings-about") or the Overview. `store` is whether this
@@ -198,11 +184,6 @@ impl SettingsView {
             let backend = backend.clone();
             cx.new(|cx| tools::Tools::new(backend, window, cx))
         };
-        let clouds = {
-            let backend = backend.clone();
-            let tools = tools.clone();
-            cx.new(|cx| clouds::Clouds::new(backend, tools, window, cx))
-        };
         let integration = {
             let backend = backend.clone();
             cx.new(|cx| integration::FileExplorerRows::new(backend, window, cx))
@@ -249,15 +230,7 @@ impl SettingsView {
             cx.observe_global::<persistence::Persistence>(|_, cx| cx.notify()),
             cx.observe(&tools, |_, _, cx| cx.notify()),
             cx.observe(&instant, |_, _, cx| cx.notify()),
-            cx.observe(&clouds, |_, _, cx| cx.notify()),
             cx.observe(&about, |_, _, cx| cx.notify()),
-            cx.subscribe_in(&clouds, window, |_, _, request: &clouds::Request, window, cx| {
-                // Settings goes first; the dialog asked for opens in its place.
-                window.close_dialog(cx);
-                cx.emit(match request {
-                    clouds::Request::Connect => SettingsEvent::ConnectCloud,
-                });
-            }),
         ];
         subscriptions.shrink_to_fit();
         widgets::mark(None);
@@ -282,7 +255,6 @@ impl SettingsView {
             exclusions,
             instant,
             agents,
-            clouds,
             tools,
             integration,
             about,
@@ -860,8 +832,8 @@ pub fn open(window: &mut Window, cx: &mut App) -> Entity<SettingsView> {
     open_at(window, cx, None)
 }
 
-/// Opens Settings scrolled to `section` ("settings-about"; [`ABOUT`]). The returned view emits
-/// [`SettingsEvent`]s the app answers, and takes [`SettingsView::set_quick_taken`].
+/// Opens Settings scrolled to `section` ("settings-about"; [`ABOUT`]). The returned view takes
+/// [`SettingsView::set_quick_taken`].
 pub fn open_at(window: &mut Window, cx: &mut App, section: Option<&str>) -> Entity<SettingsView> {
     let backend = app_backend(cx);
     open_with(window, cx, backend, glint_core::store_copy(), section)

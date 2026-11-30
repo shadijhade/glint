@@ -20,7 +20,7 @@ pub struct Facts {
     pub ext: Option<String>,
     /// The first target's name, lower case ("" for none).
     pub first_name: String,
-    /// Nothing can change: in an archive, on a remote, in a folder Windows keeps closed, in the Recycle Bin.
+    /// Nothing can change: in an archive, in a folder Windows keeps closed, in the Recycle Bin.
     pub fixed: bool,
     /// What is on the clipboard.
     pub clip: Clip,

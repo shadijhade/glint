@@ -4,7 +4,7 @@
 use super::backend::{Backend, Fut, IndexInfo, IndexState, Known, McpSetup, ToolInfo, Volume};
 use super::*;
 use crate::testing;
-use glint_core::{agents, openers, rclone, verbs};
+use glint_core::{agents, openers, verbs};
 use glint_model::store::{Backdrop, Theme};
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
 use gpui_kit::{TestAppContext, VisualTestContext};
@@ -25,10 +25,7 @@ pub struct Fake {
     pub calls: Mutex<Vec<String>>,
     pub index: Mutex<IndexInfo>,
     pub tools: Mutex<Vec<ToolInfo>>,
-    pub rclone_installed: Mutex<bool>,
     pub zoxide_installed: Mutex<bool>,
-    pub rclone_locked: Mutex<bool>,
-    pub remotes: Mutex<Vec<rclone::Remote>>,
     /// The next answers of the pickers, in order (`None` is "cancelled").
     pub picks: Mutex<VecDeque<Option<String>>>,
     pub integration_available: bool,
@@ -51,10 +48,7 @@ impl Fake {
                 tool("jaq", "jaq", None),
                 tool("rclone", "rclone", None),
             ]),
-            rclone_installed: Mutex::new(false),
             zoxide_installed: Mutex::new(false),
-            rclone_locked: Mutex::new(false),
-            remotes: Mutex::new(Vec::new()),
             picks: Mutex::new(VecDeque::new()),
             integration_available: true,
             fail_next: Mutex::new(None),
@@ -129,14 +123,7 @@ impl Backend for Fake {
     }
 
     fn tools_status(&self) -> Fut<Vec<ToolInfo>> {
-        let mut tools = lock(&self.tools).clone();
-        if *lock(&self.rclone_installed) {
-            for tool in tools.iter_mut().filter(|t| t.id == "rclone") {
-                tool.origin = Some("installed".into());
-                tool.version = Some("1.68.0".into());
-            }
-        }
-        ready(Ok(tools))
+        ready(Ok(lock(&self.tools).clone()))
     }
 
     fn tool_install(&self, id: String, progress: async_channel::Sender<backend::Fetch>) -> Fut<()> {
@@ -146,9 +133,6 @@ impl Backend for Fake {
             done: 1,
             total: 2,
         });
-        if id == "rclone" {
-            *lock(&self.rclone_installed) = true;
-        }
         for tool in lock(&self.tools).iter_mut().filter(|t| t.id == id) {
             tool.origin = Some("downloaded".into());
             tool.removable = true;
@@ -163,35 +147,6 @@ impl Backend for Fake {
 
     fn cancel_install(&self, id: String) {
         self.said(format!("cancel_install {id}"));
-    }
-
-    fn rclone_status(&self) -> Fut<rclone::Status> {
-        ready(Ok(rclone::Status {
-            installed: *lock(&self.rclone_installed),
-            version: Some("1.68.0".into()),
-            config: Some("C:\\Users\\me\\rclone.conf".into()),
-            locked: *lock(&self.rclone_locked),
-        }))
-    }
-
-    fn rclone_remotes(&self) -> Fut<Vec<rclone::Remote>> {
-        ready(Ok(lock(&self.remotes).clone()))
-    }
-
-    fn rclone_unlock(&self, password: String) -> Fut<()> {
-        self.said(format!("rclone_unlock {password}"));
-        if password == "right" {
-            *lock(&self.rclone_locked) = false;
-            ready(Ok(()))
-        } else {
-            ready(Err("That isn't its password".into()))
-        }
-    }
-
-    fn rclone_delete(&self, name: String) -> Fut<()> {
-        self.said(format!("rclone_delete {name}"));
-        lock(&self.remotes).retain(|r| r.name != name);
-        ready(Ok(()))
     }
 
     fn openers(&self) -> Fut<Vec<openers::Opener>> {
@@ -517,7 +472,6 @@ fn settings_opens_as_a_named_dialog_with_every_section_listed(cx: &mut TestAppCo
         ("find-files-by-name", "Find files"),
         ("quick-search", "Quick search"),
         ("search-text-ripgrep", "Inside files"),
-        ("clouds", "Clouds"),
         ("ai-agents", "AI agents"),
         ("tools", "Tools"),
         ("about", "About"),

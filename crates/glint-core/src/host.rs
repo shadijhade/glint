@@ -81,8 +81,6 @@ pub enum Event {
     Search(crate::SearchEvent),
     /// The copy queue's jobs as they are now (`queue.rs`).
     CopyQueue(Vec<crate::queue::JobView>),
-    /// rclone has its sign-in page ready at this address (`rclone.rs`).
-    RcloneSignIn(String),
     /// The Gallery read the dates of more of its pictures (`gallery.rs`).
     GalleryDated,
 }

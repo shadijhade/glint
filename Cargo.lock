@@ -3491,7 +3491,6 @@ dependencies = [
 name = "glint-core"
 version = "0.18.2"
 dependencies = [
- "base64 0.22.1",
  "blake3",
  "bzip2",
  "cab",
@@ -3517,7 +3516,6 @@ dependencies = [
  "notify",
  "parallel-disk-usage",
  "pdf-extract",
- "percent-encoding",
  "png 0.18.1",
  "quick-xml 0.42.0",
  "rayon",

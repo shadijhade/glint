@@ -258,7 +258,6 @@ fn hidden_items_are_excluded_when_show_hidden_is_false() {
         path: "C:\\b".into(),
         entries: vec![shown, hidden].into(),
         archive: None,
-        remote: false,
         elapsed: 0.,
         from_index: false,
     };

@@ -31,9 +31,7 @@ pub fn part_label(part: Part) -> SharedString {
 pub fn part_note(part: Part) -> Option<SharedString> {
     match part {
         Part::Settings => Some(t!("every option here")),
-        Part::Remotes => Some(t!(
-            "without their passwords and keys; a cloud only by its name in rclone"
-        )),
+        Part::Remotes => Some(t!("without their passwords")),
         Part::FolderViews => Some(t!("their columns, sort and list or grid")),
         Part::Labels => Some(t!("with the tags used lately")),
         Part::Pinned | Part::SavedSearches | Part::History | Part::Visits => None,
@@ -231,7 +229,7 @@ impl Render for Transfer {
         let language = crate::i18n::language();
         let mut block = col().child(widgets::setting_row(
             t!("Settings file"),
-            Some(t!("Settings, pinned folders, saved searches and connections, to bring to another PC. Never a password: those stay with Windows and rclone.")),
+            Some(t!("Settings, pinned folders, saved searches and connections, to bring to another PC. Never a password: those stay with Windows.")),
             vec![
                 widgets::button("transfer-export", t!("Export…"), Some(IconName::FileDown))
                     .on_click(cx.listener(|this, _, window, cx| this.export(window, cx)))

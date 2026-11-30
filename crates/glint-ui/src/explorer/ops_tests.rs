@@ -359,9 +359,6 @@ fn pasting_where_nothing_can_be_pasted_does_nothing(cx: &mut TestAppContext) {
     assert!(h.go(cx, glint_model::paths::RECYCLE_BIN));
     h.task(cx, |e, cx| e.paste(None, cx));
     assert!(h.disk.ops().is_empty());
-    // A remote connection is read-only.
-    h.task(cx, |e, cx| e.paste(Some("remote:abc\\x"), cx));
-    assert!(matches!(h.notices().last(), Some(Notice::ReadOnly { .. })));
     // A folder Windows keeps closed says so.
     h.disk.folder("C:\\secret", vec![]);
     h.disk.deny("C:\\secret");
@@ -414,7 +411,6 @@ fn the_basket_gathers_items_from_any_folder_once_and_leaves_out_what_cannot_be_m
                 "c:\\A\\ONE.txt".into(),
                 "C:\\b\\b1.txt".into(),
                 "C:\\x\\pack.zip\\in.txt".into(),
-                "remote:abc\\f.txt".into(),
             ],
             cx,
         )
@@ -581,8 +577,7 @@ fn paste_as_link_into_a_place_that_cannot_hold_files_does_nothing(cx: &mut TestA
     let _guard = testing::lock();
     let h = harness(cx);
     h.disk.set_clipboard(&["C:\\a\\one.txt"], false);
-    h.task(cx, |e, cx| e.paste_as_links(Some("remote:abc\\x"), cx));
-    assert!(matches!(h.notices().last(), Some(Notice::ReadOnly { .. })));
+    h.task(cx, |e, cx| e.paste_as_links(Some(glint_model::paths::RECYCLE_BIN), cx));
     assert!(h.disk.linked().is_empty());
 }
 
@@ -646,9 +641,6 @@ fn paste_queued_adds_the_clipboard_to_the_copy_queue_and_a_cut_empties_it(cx: &m
         what: Failing::Queue(QueueKind::Copy),
         message: "“C:\\a” can't go into itself".into()
     }));
-    // Remote connections are read-only.
-    h.task(cx, |e, cx| e.paste_queued(Some("remote:abc\\x"), cx));
-    assert!(matches!(h.notices().last(), Some(Notice::ReadOnly { .. })));
 }
 
 #[gpui_kit::test]
@@ -961,12 +953,6 @@ fn a_drop_that_would_do_nothing_does_nothing(cx: &mut TestAppContext) {
     h.task(cx, |e, cx| e.drop_files(vec!["C:\\a".into()], "C:\\a\\sub", true, cx));
     assert!(h.disk.ops().is_empty());
     assert!(h.said().is_empty());
-    // A remote connection is read-only.
-    h.task(cx, |e, cx| {
-        e.drop_files(vec!["C:\\a\\one.txt".into()], "remote:abc\\x", false, cx)
-    });
-    assert!(matches!(h.notices().last(), Some(Notice::ReadOnly { .. })));
-    assert!(h.disk.ops().is_empty());
 }
 
 #[gpui_kit::test]

@@ -85,7 +85,6 @@ pub(crate) fn start(cx: &mut App, request: launch::Request) {
         glint_core::marks::settle::start();
         cx.on_app_quit(|_| async { glint_core::marks::settle::stop() }).detach();
     }
-    explorer::explorer(cx).update(cx, |e, cx| e.refresh_on_demand(cx).detach());
     // The saved remote connections, handed to core so their folders open.
     crate::dialogs::remote::push_to_core(cx);
     // Starting in the tray needs the tray icon immediately; normal starts defer tray & Jump List
@@ -271,7 +270,6 @@ fn start_background(cx: &mut App) {
         std::thread::spawn(move || {
             glint_core::retired::sweep();
             glint_core::tools::sweep();
-            glint_core::ondemand::start();
             glint_core::permalinks::claim_protocol();
             glint_core::dialogs::listen();
         });
@@ -850,11 +848,7 @@ fn notice_for(notice: &explorer::Notice) -> Option<Notification> {
             "Restore an item to use it again: it goes back to the folder it was deleted from."
         ))
         .title(t!("In the Recycle Bin")),
-        Notice::ReadOnly { remote: true } => Notification::info(t!(
-            "Glint opens them to look and to copy out. To change what's on one, use its own app or website."
-        ))
-        .title(t!("Remote connections are read-only here")),
-        Notice::ReadOnly { remote: false } => Notification::info(t!(
+        Notice::ReadOnly => Notification::info(t!(
             "Glint opens archives to look inside and copy out. To change what's in one, copy it out first."
         ))
         .title(t!("Archives are read-only")),
@@ -1464,7 +1458,7 @@ mod tests {
         let _guard = testing::lock();
         let mut w = world(cx);
         w.say(Notice::InRecycleBin);
-        w.say(Notice::ReadOnly { remote: false });
+        w.say(Notice::ReadOnly);
         w.say(Notice::Message("Can't find “x”.".into()));
         assert_eq!(w.notifications(), 3);
         assert!(!w.dialog());

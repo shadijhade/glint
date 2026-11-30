@@ -3,8 +3,8 @@
 //! rg and fd come with Glint (and pdu's engine is built in); the others install when a feature needs them, from the
 //! tool's own pinned release (winget only when that can't be had). The page sorts them by what they're for, says
 //! how many are ready and how many have an update, updates them all with one button, and shows an install's
-//! progress as a bar under its row. Clouds also reads this model (is rclone there?) and draws [`needed`], the card
-//! that offers to install a missing tool.
+//! progress as a bar under its row. [`needed`] draws the card that offers to install a missing tool, for the dialogs
+//! that run one.
 
 use super::backend::{Backend, Fetch, ToolInfo};
 use super::widgets::{self, bad, good};

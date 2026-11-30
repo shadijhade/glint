@@ -33,7 +33,7 @@ use crate::platform::secondary;
 use crate::theme::Tokens;
 use crate::{i18n, state, t, theme};
 use glint_model::paths::{
-    THIS_PC, in_archive_path, is_gallery, is_recent, is_recycle_bin, is_remote_path, is_root, is_shadow_path, same_path,
+    THIS_PC, in_archive_path, is_gallery, is_recent, is_recycle_bin, is_root, is_shadow_path, same_path,
 };
 use std::cell::Cell;
 use std::collections::HashMap;
@@ -93,7 +93,6 @@ pub(crate) enum Glyph {
     RecycleBin,
     Recent,
     Gallery,
-    Cloud,
     Folder,
     /// Home, Documents…: the folder in the place's own color.
     Known(explorer::KnownId),
@@ -109,7 +108,6 @@ impl Glyph {
             Glyph::RecycleBin => IconName::Trash,
             Glyph::Recent => IconName::Clock,
             Glyph::Gallery => IconName::Images,
-            Glyph::Cloud => IconName::Cloud,
             Glyph::Folder => IconName::Folder,
             Glyph::Drive(kind) => drive_icon(kind),
         }
@@ -129,7 +127,6 @@ impl Glyph {
             Glyph::RecycleBin => theme::place_tone(Place::RecycleBin, cx),
             Glyph::Recent => theme::place_tone(Place::Recent, cx),
             Glyph::Gallery => theme::place_tone(Place::Gallery, cx),
-            Glyph::Cloud => theme::place_tone(Place::Remote, cx),
             Glyph::Drive(DriveKind::Wsl) => theme::place_tone(Place::Wsl, cx),
             Glyph::Drive(_) => theme::place_tone(Place::Drive, cx),
         };
@@ -149,8 +146,8 @@ struct TabData {
     glyph: Glyph,
     /// A loading folder or a running search: the icon pulses.
     busy: bool,
-    /// The folder files dropped on the tab go into: not a search, an archive, a closed folder, a remote
-    /// (read-only), This PC, Recent or the Gallery.
+    /// The folder files dropped on the tab go into: not a search, an archive, a closed folder, This PC, Recent or the
+    /// Gallery.
     drop_into: Option<String>,
     /// The folder the tab's peek card is about, when it has one: a tab on a folder, not a search or a place that
     /// is no folder (This PC, the Recycle Bin, Recent, the Gallery).
@@ -204,7 +201,7 @@ pub(crate) fn name_of(explorer: &Explorer, tab: Option<&Tab>) -> String {
         t!("Recent").to_string()
     } else if is_gallery(path) {
         t!("Gallery").to_string()
-    } else if is_root(path) && !is_remote_path(path) && !is_shadow_path(path) {
+    } else if is_root(path) && !is_shadow_path(path) {
         match explorer.drives().iter().find(|d| same_path(&d.path, path)) {
             Some(drive) => drive_title(drive),
             None => path.to_string(),
@@ -227,8 +224,6 @@ pub(crate) fn glyph_of(explorer: &Explorer, tab: Option<&Tab>) -> Glyph {
         Glyph::Recent
     } else if is_gallery(path) {
         Glyph::Gallery
-    } else if is_remote_path(path) && is_root(path) {
-        Glyph::Cloud
     } else if let Some(known) = explorer.known_folders().iter().find(|k| same_path(&k.path, path)) {
         Glyph::Known(known.id)
     } else if !is_root(path) {
@@ -279,7 +274,6 @@ fn tab_data(explorer: &Explorer, id: TabId) -> TabData {
                     && !t.listing.as_ref().is_some_and(|l| l.archive.is_some())
                     && !t.is_closed()
                     && !in_archive_path(&t.path)
-                    && !is_remote_path(&t.path)
                     && !is_recent(&t.path)
                     && !is_gallery(&t.path)
             })

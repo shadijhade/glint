@@ -24,7 +24,7 @@ use glint_model::aware::habits::day_of;
 use glint_model::aware::{
     Clip, CopiedHash, Facts, HASH_CAP, Habits, Pick, Place, Probed, Shape, SumsWant, Want, rank, shared_ext,
 };
-use glint_model::entries::{FileEntry, is_archived, is_closed, is_recycled, is_remote};
+use glint_model::entries::{FileEntry, is_archived, is_closed, is_recycled};
 use model::{Cache, Roots};
 use pulse::Pulses;
 use std::rc::Rc;
@@ -600,7 +600,7 @@ pub fn facts(cx: &App, targets: &[FileEntry]) -> Facts {
         first_name: targets.first().map(|entry| entry.lower.clone()).unwrap_or_default(),
         fixed: targets
             .iter()
-            .any(|entry| is_archived(entry) || is_remote(entry) || is_closed(entry) || is_recycled(entry)),
+            .any(|entry| is_archived(entry) || is_closed(entry) || is_recycled(entry)),
         clip: try_shared(cx)
             .map(|aware| aware.read(cx).clip().clone())
             .unwrap_or_default(),

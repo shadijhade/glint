@@ -8,10 +8,10 @@ use super::tree::{Kids, Tree};
 use crate::explorer::{Drive, DriveKind, KnownFolder, KnownId, drive_name};
 use glint_model::marks::{Label as MarkLabel, label_of};
 use glint_model::paths::{
-    GALLERY, RECENT, RECYCLE_BIN, REMOTE, THIS_PC, base_name, in_archive_path, is_gallery, is_network_path, is_recent,
-    is_remote_path, join_path, same_path, share_root,
+    GALLERY, RECENT, RECYCLE_BIN, THIS_PC, base_name, in_archive_path, is_gallery, is_network_path, is_recent,
+    join_path, same_path, share_root,
 };
-use glint_model::store::{RemoteConnection, RemoteKind, SavedSearch};
+use glint_model::store::{RemoteConnection, SavedSearch};
 use gpui_kit::SharedString;
 use std::collections::{BTreeMap, HashMap};
 
@@ -25,8 +25,6 @@ pub enum Glyph {
     Folder,
     Drive(DriveKind),
     RecycleBin,
-    /// A remote connection: its kind, and rclone's service.
-    Remote(RemoteKind, String),
 }
 
 /// A place's name: one of Glint's own (translated when drawn) or a folder's or connection's (as it is).
@@ -274,9 +272,6 @@ impl Row {
     }
 }
 
-/// How full a cloud is: its total and free bytes.
-pub type Space = (u64, u64);
-
 /// Everything the list is made from.
 pub struct Inputs<'a> {
     /// The folder shown (`""` for This PC).
@@ -299,8 +294,6 @@ pub struct Inputs<'a> {
     /// The sections folded to their titles (`settings.sidebar_folded`).
     pub folded: &'a [String],
     pub tree: &'a Tree,
-    /// Cloud space by connection id.
-    pub spaces: &'a HashMap<String, Space>,
     /// Saved searches' counts, by [`count_key`].
     pub counts: &'a HashMap<String, String>,
 }
@@ -328,88 +321,11 @@ pub fn count_key(search: &SavedSearch) -> String {
     format!("{}\n{}", search.folder, search.query)
 }
 
-/// A place the folder tree can open: a folder on a drive or a share, not in an archive or on a remote (`opens`).
+/// A place the folder tree can open: a folder on a drive or a share, not in an archive (`opens`).
 pub fn opens(path: &str) -> bool {
     let b = path.as_bytes();
     let drive = b.len() >= 3 && b[0].is_ascii_alphabetic() && b[1] == b':' && b[2] == b'\\';
-    (drive || path.starts_with("\\\\")) && !in_archive_path(path) && !is_remote_path(path)
-}
-
-/// A connection's folder at its top.
-pub fn remote_path(remote: &RemoteConnection) -> String {
-    format!("{REMOTE}{}", remote.id)
-}
-
-/// A service's name: "Google Drive" for "drive", else the service's own word (without rclone's own descriptions, which
-/// need the provider list).
-fn service_name(kind: &str) -> String {
-    match kind {
-        "drive" => "Google Drive",
-        "onedrive" => "OneDrive",
-        "dropbox" => "Dropbox",
-        "box" => "Box",
-        "pcloud" => "pCloud",
-        "mega" => "MEGA",
-        "protondrive" => "Proton Drive",
-        "iclouddrive" => "iCloud Drive",
-        "s3" => "Amazon S3 and compatible",
-        "b2" => "Backblaze B2",
-        "azureblob" => "Azure Blob Storage",
-        "azurefiles" => "Azure Files",
-        "google cloud storage" => "Google Cloud Storage",
-        "google photos" => "Google Photos",
-        "sftp" => "SFTP",
-        "ftp" => "FTP",
-        "smb" => "Windows share (SMB)",
-        "webdav" => "WebDAV",
-        "http" => "A website's files (HTTP)",
-        "local" => "A folder on this PC",
-        "yandex" => "Yandex Disk",
-        "crypt" => "Encrypted folder (rclone crypt)",
-        other => other,
-    }
-    .to_string()
-}
-
-/// Where a connection goes, in a few words: the sidebar's tooltip. English.
-pub fn remote_where(r: &RemoteConnection) -> String {
-    let root = r.root.trim();
-    let folder = if root.is_empty() {
-        String::new()
-    } else {
-        format!(", in {root}")
-    };
-    match r.kind {
-        RemoteKind::Rclone => format!(
-            "{} through rclone (its remote “{}”){folder}",
-            service_name(r.service.as_deref().unwrap_or("")),
-            r.rclone.as_deref().unwrap_or("")
-        ),
-        RemoteKind::Sftp => {
-            let user = if r.user.is_empty() {
-                String::new()
-            } else {
-                format!("{}@", r.user)
-            };
-            let port = match r.port {
-                Some(p) if p != 0 && p != 22 => format!(":{p}"),
-                _ => String::new(),
-            };
-            format!("SFTP at {user}{}{port}{folder}", r.host.as_deref().unwrap_or(""))
-        }
-        RemoteKind::S3 => {
-            let endpoint = r.endpoint.trim();
-            let at = if endpoint.is_empty() {
-                let region = r.region.trim();
-                format!("Amazon S3 ({})", if region.is_empty() { "us-east-1" } else { region })
-            } else {
-                endpoint.to_string()
-            };
-            format!("S3 bucket “{}” at {at}{folder}", r.bucket)
-        }
-        RemoteKind::Webdav => format!("WebDAV at {}{folder}", r.endpoint),
-        RemoteKind::Smb => r.endpoint.clone(),
-    }
+    (drive || path.starts_with("\\\\")) && !in_archive_path(path)
 }
 
 /// Whether a search's filters read the files, which the index can't count. `tag:` and `label:` are not among them: the
@@ -582,11 +498,10 @@ pub fn build_rows(i: &Inputs) -> Vec<Row> {
         }));
         // Windows shares with a connection (a user name and password Glint signs in with): below the Recycle Bin, as a
         // network drive is drawn, by their name, the path in the tooltip; their menu edits and removes them.
-        let connected: Vec<&RemoteConnection> = i.remotes.iter().filter(|r| r.kind == RemoteKind::Smb).collect();
+        let connected: Vec<&RemoteConnection> = i.remotes.iter().collect();
         for r in &connected {
-            // Opened through rclone (Windows won't sign in to it), it's at remote:<id>, read-only, with no tree.
-            let place = r.place();
-            let tree = (!r.through_rclone()).then(|| tree_of(&place)).flatten();
+            let place = r.endpoint.clone();
+            let tree = tree_of(&place);
             let has_tree = tree.is_some();
             rows.push(Row::Place(Place {
                 glyph: Glyph::Drive(DriveKind::Network),
@@ -656,34 +571,7 @@ pub fn build_rows(i: &Inputs) -> Vec<Row> {
         }
     }
 
-    // Remote connections: a title only once there is one (a Windows share is with the drives). The way to add one is
-    // always the last row.
-    let remote_folded = is_folded("Remote");
-    let remotes: Vec<&RemoteConnection> = i.remotes.iter().filter(|r| r.kind != RemoteKind::Smb).collect();
-    if !remotes.is_empty() {
-        rows.push(heading(glint_model::english!("Remote"), Some(remote_folded)));
-    }
-    for r in remotes.into_iter().filter(|_| !remote_folded) {
-        let path = remote_path(r);
-        let space = i.spaces.get(&r.id).copied();
-        let where_ = remote_where(r);
-        rows.push(Row::Place(Place {
-            glyph: Glyph::Remote(r.kind, r.service.clone().unwrap_or_default()),
-            label: Label::Plain(r.name.clone().into()),
-            active: here(&path),
-            detail: match space {
-                Some((total, free)) => format!("{where_}\n{}", crate::kit::free_of(total, free)).into(),
-                None => where_.into(),
-            },
-            path,
-            tree: None,
-            capacity: space,
-            eject: None,
-            remote: Some(r.id.clone()),
-            gutter: i.folder_tree,
-            tile: false,
-        }));
-    }
+    // The way to add a connection (a Windows share, drawn with the drives) is always the last row.
     rows.push(Row::AddConnection);
     rows
 }
@@ -847,11 +735,11 @@ mod tests {
         }
     }
 
-    fn remote(id: &str, name: &str, kind: RemoteKind) -> RemoteConnection {
+    fn share(id: &str, name: &str, endpoint: &str) -> RemoteConnection {
         RemoteConnection {
             id: id.into(),
             name: name.into(),
-            kind,
+            endpoint: endpoint.into(),
             ..Default::default()
         }
     }
@@ -866,7 +754,6 @@ mod tests {
         labels: Vec<LabelRow>,
         tags: Vec<Tag>,
         tree: Tree,
-        spaces: HashMap<String, Space>,
         counts: HashMap<String, String>,
         /// Quick access as tiles (a list unless a test says so: the tree's tests hang folders from its places).
         tiles: bool,
@@ -891,11 +778,10 @@ mod tests {
                     query: "invoice".into(),
                     folder: THIS_PC.into(),
                 }],
-                remotes: vec![remote("nas", "My NAS", RemoteKind::Sftp)],
+                remotes: Vec::new(),
                 labels: Vec::new(),
                 tags: Vec::new(),
                 tree: Tree::default(),
-                spaces: HashMap::new(),
                 counts: HashMap::new(),
                 tiles: false,
                 folded: Vec::new(),
@@ -917,7 +803,6 @@ mod tests {
                 tiles: self.tiles,
                 folded: &self.folded,
                 tree: &self.tree,
-                spaces: &self.spaces,
                 counts: &self.counts,
             })
         }
@@ -962,8 +847,6 @@ mod tests {
                 "Recycle Bin",
                 "# Searches",
                 "? invoice",
-                "# Remote",
-                "My NAS",
                 "+ add",
             ]
         );
@@ -1043,15 +926,13 @@ mod tests {
     }
 
     #[test]
-    fn a_windows_shares_connection_sits_below_the_recycle_bin_by_its_name_and_not_under_remote() {
-        let share = "\\\\192.168.1.6\\share";
+    fn a_windows_shares_connection_sits_below_the_recycle_bin_by_its_name() {
+        let address = "\\\\192.168.1.6\\share";
         let mut world = World::new();
-        let mut nas = remote("nshare", "nShare", RemoteKind::Smb);
-        nas.endpoint = share.into();
-        world.remotes.push(nas);
+        world.remotes.push(share("nshare", "nShare", address));
         // Pinned as well: listed once, as the connection.
-        world.pinned = vec![share.to_string(), "\\\\nas\\photos".to_string()];
-        let rows = world.rows(share, true);
+        world.pinned = vec![address.to_string(), "\\\\nas\\photos".to_string()];
+        let rows = world.rows(address, true);
         let text = describe(&rows);
         let at = |name: &str| {
             text.iter()
@@ -1062,9 +943,7 @@ mod tests {
             text[at("Recycle Bin")..at("# Searches")],
             ["Recycle Bin", "nShare", "photos (\\\\nas)"]
         );
-        // The Remote section keeps the other connections.
-        assert_eq!(text[at("# Remote")..at("+ add")], ["# Remote", "My NAS"]);
-        let Some(Row::Place(place)) = rows.iter().find(|r| r.key() == format!("p:{share}")) else {
+        let Some(Row::Place(place)) = rows.iter().find(|r| r.key() == format!("p:{address}")) else {
             panic!("no row for the share");
         };
         assert_eq!(place.glyph, Glyph::Drive(DriveKind::Network));
@@ -1073,29 +952,13 @@ mod tests {
             Some("nshare"),
             "its menu edits and removes the connection"
         );
-        assert_eq!(place.detail.as_ref(), share);
+        assert_eq!(place.detail.as_ref(), address);
         assert!(place.active && place.tree.is_some());
-        // Only shares: no Remote title, the way to add one still last.
-        world.remotes.retain(|r| r.kind == RemoteKind::Smb);
-        let text = describe(&world.rows("", true));
-        assert!(!text.contains(&"# Remote".to_string()) && text.contains(&"nShare".to_string()));
-        assert_eq!(text.last().map(String::as_str), Some("+ add"));
-        // Opened through rclone where Windows won't sign in: the same row, at remote:<id>, read-only, with no tree;
-        // the pinned path is still listed once.
-        world.remotes[0].via_rclone = Some(true);
-        let rows = world.rows("remote:nshare", true);
-        let text = describe(&rows);
-        assert_eq!(text.iter().filter(|t| *t == "nShare").count(), 1, "{text:?}");
-        let Some(Row::Place(place)) = rows.iter().find(|r| r.key() == "p:remote:nshare") else {
-            panic!("no row for the share through rclone: {text:?}");
-        };
-        assert!(place.active && place.tree.is_none());
+        // The way to add one is still last.
         assert_eq!(
-            place.detail.as_ref(),
-            share,
-            "its address is still what the tooltip says"
+            describe(&world.rows("", true)).last().map(String::as_str),
+            Some("+ add")
         );
-        assert_eq!(place.remote.as_deref(), Some("nshare"));
     }
 
     #[test]
@@ -1366,67 +1229,11 @@ mod tests {
     }
 
     #[test]
-    fn connections_say_where_they_go_and_show_their_space() {
-        let mut world = World::new();
-        world.remotes = vec![
-            RemoteConnection {
-                host: Some("nas.local".into()),
-                user: "me".into(),
-                port: Some(2222),
-                root: "/srv".into(),
-                ..remote("nas", "My NAS", RemoteKind::Sftp)
-            },
-            RemoteConnection {
-                rclone: Some("gd".into()),
-                service: Some("drive".into()),
-                ..remote("gd", "Drive", RemoteKind::Rclone)
-            },
-        ];
-        world.spaces.insert("gd".into(), (2000, 500));
-        let rows = world.rows("remote:gd", true);
-        let places: Vec<_> = rows
-            .iter()
-            .filter_map(|r| match r {
-                Row::Place(p) if p.remote.is_some() => Some(p.clone()),
-                _ => None,
-            })
-            .collect();
-        assert_eq!(places[0].path, "remote:nas");
-        assert_eq!(places[0].detail, "SFTP at me@nas.local:2222, in /srv");
-        assert!(
-            places[1].active && !places[0].active,
-            "the connection's top is the folder shown"
-        );
-        assert_eq!(
-            places[1].detail,
-            "Google Drive through rclone (its remote “gd”)\n500 B free of 2.0 KB"
-        );
-        assert_eq!(places[1].capacity, Some((2000, 500)));
-        assert!(places[1].tree.is_none(), "a connection's folders are not in the tree");
-        assert_eq!(
-            remote_where(&RemoteConnection {
-                bucket: "b".into(),
-                region: " ".into(),
-                ..remote("s", "S", RemoteKind::S3)
-            }),
-            "S3 bucket “b” at Amazon S3 (us-east-1)"
-        );
-        assert_eq!(
-            remote_where(&RemoteConnection {
-                endpoint: "https://dav.example/x".into(),
-                ..remote("w", "W", RemoteKind::Webdav)
-            }),
-            "WebDAV at https://dav.example/x"
-        );
-    }
-
-    #[test]
     fn only_folders_on_drives_and_shares_open_in_the_tree() {
         assert!(opens("C:\\Users"));
         assert!(opens("c:\\"));
         assert!(opens("\\\\server\\share\\x"));
         assert!(!opens("C:"));
-        assert!(!opens("remote:nas"));
         assert!(!opens("shell:Recent"));
         assert!(!opens(""));
     }
@@ -1512,7 +1319,6 @@ mod tests {
             ("This PC", "Recycle Bin"),
             ("Tags", "# work"),
             ("Searches", "? invoice"),
-            ("Remote", "My NAS"),
         ] {
             world.folded = vec![title.to_string()];
             let rows = world.rows("", true);
@@ -1543,20 +1349,6 @@ mod tests {
                 ..
             }
         )));
-    }
-
-    #[test]
-    fn remote_has_a_title_only_once_there_is_a_connection() {
-        let mut world = World::new();
-        assert!(describe(&world.rows("", true)).contains(&"# Remote".to_string()));
-        world.remotes.clear();
-        let text = describe(&world.rows("", true));
-        assert!(!text.contains(&"# Remote".to_string()));
-        assert_eq!(
-            text.last().map(String::as_str),
-            Some("+ add"),
-            "the way to add one is always there"
-        );
     }
 
     #[test]

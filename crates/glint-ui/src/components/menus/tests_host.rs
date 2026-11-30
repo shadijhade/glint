@@ -627,11 +627,6 @@ fn a_greyed_row_says_why() {
         Some(None),
         "what works says nothing"
     );
-    let there = item_menu(&[with_attrs(text("a.txt"), attr::REMOTE)], &ctx());
-    assert_eq!(
-        find(&there, "Cut").and_then(|e| e.why_not.as_deref()),
-        Some("Read-only: on a remote connection")
-    );
     let shut = item_menu(&[with_attrs(text("a.txt"), attr::CLOSED)], &ctx());
     assert_eq!(
         find(&shut, "Cut").and_then(|e| e.why_not.as_deref()),

@@ -134,8 +134,6 @@ pub struct Explorer {
     pub(super) known_reading: Option<super::source::Fut<Vec<KnownFolder>>>,
     /// The Gallery's folders last handed to glint-core ([`Explorer::push_gallery_folders`]).
     pub(super) gallery_sent: Option<Vec<String>>,
-    /// Remote connections' names by lower-case id, for [`tab_name`] (the remotes part sets them).
-    pub(super) remote_names: HashMap<String, String>,
     /// The address bar is being typed in (reset by anything that changes the folder shown).
     pub editing_address: bool,
     /// The Space-bar preview is open (closed by anything that changes the focused item's tab).
@@ -169,7 +167,7 @@ pub struct Explorer {
     pub(super) searching: super::find::Searching,
     /// Archive work in progress (compressing, extracting, staging copy-outs) and the drag that is ready.
     pub(super) archives: super::archive::ArchiveState,
-    /// The menu actions' state: the folder sizes measured, the remotes shown in File Explorer.
+    /// The menu actions' state: the folder sizes measured.
     pub(super) actions: super::actions::ActionState,
     /// Compare panes: each pane's answer ([`Explorer::comparison_of`]).
     pub(super) compare: super::compare::CompareState,
@@ -207,7 +205,6 @@ impl Explorer {
             known: Arc::from(Vec::new()),
             known_reading: None,
             gallery_sent: None,
-            remote_names: HashMap::new(),
             editing_address: false,
             quick_look: false,
             flashed: Arc::new(HashSet::new()),
@@ -317,11 +314,6 @@ impl Explorer {
         self.tab_or_active(tab)?.archive()
     }
 
-    /// Whether a tab (the active tab by default) shows a remote connection's folder.
-    pub fn remote_of(&self, tab: Option<TabId>) -> bool {
-        self.tab_or_active(tab).is_some_and(|t| t.is_remote())
-    }
-
     /// Whether Windows keeps a tab's folder closed to this account.
     pub fn closed_of(&self, tab: Option<TabId>) -> bool {
         self.tab_or_active(tab).is_some_and(|t| t.is_closed())
@@ -388,10 +380,7 @@ impl Explorer {
         {
             return crate::t!(id.name()).to_string();
         }
-        tab_name(path, &self.drives, &|p| {
-            let id = remote_id(p);
-            self.remote_names.get(&id.to_lowercase()).cloned().unwrap_or(id)
-        })
+        tab_name(path, &self.drives)
     }
 
     /// What the explorer keeps between runs (see [`Memory`]).

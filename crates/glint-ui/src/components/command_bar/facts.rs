@@ -115,7 +115,7 @@ impl Facts {
             flat: explorer.is_flat(tab.id),
             can_flat: explorer.can_flatten(tab.id),
             view: tab.view,
-            read_only: archive.is_some() || closed || bin || tab.is_remote(),
+            read_only: archive.is_some() || closed || bin,
             closed,
             bin,
             in_folder: is_folder_path(&tab.path),

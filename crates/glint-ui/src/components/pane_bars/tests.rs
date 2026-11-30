@@ -439,7 +439,6 @@ fn from_index(no_access: Option<NoAccess>) -> Tab {
         elapsed: 0.0,
         archive: None,
         from_index: true,
-        remote: false,
     });
     if let Some(no_access) = no_access {
         tab.load = LoadState::NoAccess(no_access);

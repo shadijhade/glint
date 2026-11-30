@@ -3,7 +3,7 @@
 //! Pure: nothing here reads the disk or the clock.
 
 use super::probed::Want;
-use crate::entries::{FileEntry, is_archive_file, is_archived, is_closed, is_online_only, is_recycled, is_remote};
+use crate::entries::{FileEntry, is_archive_file, is_archived, is_closed, is_online_only, is_recycled};
 use crate::file_types::{TYPE_GROUPS, type_group};
 
 /// What a menu's targets (or the selection) are: what the suggestions and the habits are kept under.
@@ -209,12 +209,7 @@ fn on_a_drive(path: &str) -> bool {
 
 /// What is worth asking about `entry`: nothing for what isn't a plain file or folder on one of this PC's drives.
 pub fn want_for(entry: &FileEntry) -> Want {
-    if is_archived(entry)
-        || is_remote(entry)
-        || is_recycled(entry)
-        || is_closed(entry)
-        || is_online_only(entry)
-        || !on_a_drive(&entry.path)
+    if is_archived(entry) || is_recycled(entry) || is_closed(entry) || is_online_only(entry) || !on_a_drive(&entry.path)
     {
         return Want::default();
     }
@@ -401,13 +396,7 @@ mod tests {
 
     #[test]
     fn want_for_asks_nothing_for_what_is_not_a_plain_file_on_a_drive() {
-        for bits in [
-            attr::IN_ARCHIVE,
-            attr::REMOTE,
-            attr::RECYCLED,
-            attr::CLOSED,
-            attr::OFFLINE,
-        ] {
+        for bits in [attr::IN_ARCHIVE, attr::RECYCLED, attr::CLOSED, attr::OFFLINE] {
             let mut e = file("a.txt", 5000);
             e.attrs = bits;
             assert_eq!(want_for(&e), Want::default(), "attrs {bits:#x}");

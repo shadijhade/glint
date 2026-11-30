@@ -4,10 +4,9 @@
 //! letter, nothing in File Explorer, and Windows doesn't bring it back at the next logon, so Glint signs in again,
 //! once a session, the first time it lists, opens or changes something there ([`ensure`]).
 //!
-//! The user name is the connection's; the password is in Windows Credential Manager with the other connections'
-//! secrets ("<app>/remote/<id>"), never in Glint's settings. With neither, Windows signs in as this account, or
-//! with what it already keeps for that server. Unlike the other connections, a share has no `remote:<id>` path:
-//! its folders are `\\server\share\…`, so everything Glint does with files works there, read and write.
+//! The user name is the connection's; the password is in Windows Credential Manager ("<app>/remote/<id>"), never in
+//! Glint's settings. With neither, Windows signs in as this account, or with what it already keeps for that server.
+//! A share's folders are `\\server\share\…`, so everything Glint does with files works there, read and write.
 //!
 //! Where Windows' client stops, Glint goes on:
 //! - **Another account on the same server.** Windows lets a logon session reach a server with one account at a time
@@ -19,22 +18,18 @@
 //! - **Why, said plainly** ([`Trouble`]): a share that wants a user name and password, an account that's locked or
 //!   off, a server that lets in guests only or doesn't sign what it sends (Windows 11 24H2 and later refuse both, and
 //!   guests are refused by Windows' Pro editions before it too), a server that doesn't answer. The folder view offers
-//!   what fits: signing in right there, opening it read-only through rclone, which reaches it on its own and leaves
-//!   Windows' settings as they are (the connection's `via_rclone`), or waking it.
+//!   what fits: signing in right there, or waking it.
 //! - **A sleeping NAS.** Once a share has opened, Glint notes its server's address and network card. When the server
 //!   later doesn't answer, Glint says so at once ([`asleep`]) rather than after Windows' half-minute wait, can wake
 //!   it with a Wake-on-LAN packet ([`wake`]), and the folder opens when it answers ([`answers`]).
 
-use super::{Connection, secrets, state};
+use super::{Connection, connections, secrets};
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 use std::hash::{Hash, Hasher};
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr, TcpStream, ToSocketAddrs, UdpSocket};
 use std::sync::{LazyLock, Mutex, MutexGuard, mpsc};
 use std::time::{Duration, Instant};
-
-/// The kind connections of a Windows share have.
-pub const KIND: &str = "smb";
 
 fn lock<T>(mutex: &'static Mutex<T>) -> MutexGuard<'static, T> {
     mutex.lock().unwrap_or_else(|e| e.into_inner())
@@ -139,11 +134,6 @@ impl Trouble {
         Self::ALL.iter().copied().find(|t| t.kind() == kind)
     }
 
-    /// Glint can open the share read-only on its own, through rclone, where Windows won't.
-    pub fn around(self) -> bool {
-        matches!(self, Trouble::GuestOnly | Trouble::Unsigned | Trouble::OtherAccount)
-    }
-
     /// About the account tried: what was tried isn't tried again until it changes.
     fn about_account(self) -> bool {
         matches!(
@@ -243,17 +233,11 @@ fn share_of_connection(connection: &Connection) -> Option<String> {
     address(&connection.endpoint).and_then(|a| share_of(&a))
 }
 
-/// The connection of the kind "smb" that's for `share` (compared in any case): the one added for it, else one for
+/// The connection that's for `share` (compared in any case): the one added for it, else one for
 /// the share of that name on another name of its server (an address it has, or the name it has): a tab left there
 /// after Windows was signed in to the server as someone else, or the address typed for a share added by name.
-/// Connections opened through rclone aren't signed in to through Windows.
 fn connection_for(share: &str) -> Option<Connection> {
-    let connections: Vec<Connection> = state()
-        .connections
-        .iter()
-        .filter(|c| c.kind == KIND && !c.via_rclone)
-        .cloned()
-        .collect();
+    let connections: Vec<Connection> = self::connections().clone();
     if let Some(found) = connections
         .iter()
         .find(|c| share_of_connection(c).is_some_and(|s| s.eq_ignore_ascii_case(share)))
@@ -354,11 +338,7 @@ pub fn ensure_all<'a>(paths: impl IntoIterator<Item = &'a str>) -> Result<(), St
 /// Forgets that Glint signed in to the shares of these connections and signs out of them (Windows' connection, not
 /// anything open there), so the next use signs in with what they say now; and forgets what was refused.
 pub(crate) fn forget(connections: &[Connection]) {
-    let ids: HashSet<&str> = connections
-        .iter()
-        .filter(|c| c.kind == KIND)
-        .map(|c| c.id.as_str())
-        .collect();
+    let ids: HashSet<&str> = connections.iter().map(|c| c.id.as_str()).collect();
     if ids.is_empty() {
         return;
     }
@@ -376,20 +356,13 @@ pub(crate) fn forget(connections: &[Connection]) {
     }
 }
 
-/// The connections of the kind "smb" that are gone from `now`, or changed in it (another share or user name, or now
-/// opened through rclone or Windows instead).
+/// The connections that are gone from `now`, or changed in it (another share or user name).
 pub(crate) fn changed(before: &[Connection], now: &[Connection]) -> Vec<Connection> {
     before
         .iter()
-        .filter(|c| c.kind == KIND)
         .filter(|c| {
-            !now.iter().any(|n| {
-                n.id == c.id
-                    && n.kind == KIND
-                    && n.endpoint == c.endpoint
-                    && n.user == c.user
-                    && n.via_rclone == c.via_rclone
-            })
+            !now.iter()
+                .any(|n| n.id == c.id && n.endpoint == c.endpoint && n.user == c.user)
         })
         .cloned()
         .collect()
@@ -959,59 +932,6 @@ fn unhex(text: &str) -> Option<[u8; 6]> {
     Some(mac)
 }
 
-// ---- Through rclone ------------------------------------------------------------------------------------------------
-
-/// A share's connection opened through rclone, read-only, where Windows won't sign in (guests only, no signing,
-/// another account already signed in): rclone's own SMB client reaches the server, and Windows' settings stay as
-/// they are. The server, the share and the folder in it, and the account (`DOMAIN\name` split; a guest without one).
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Rclone {
-    pub host: String,
-    pub share_path: String,
-    pub user: String,
-    pub domain: String,
-}
-
-impl Rclone {
-    pub fn of(connection: &Connection) -> Result<Rclone, String> {
-        let path = address(&connection.endpoint)
-            .ok_or("Which share? Its address goes in the connection, as \\\\server\\share")?;
-        let names: Vec<&str> = path.trim_start_matches('\\').split('\\').collect();
-        let host = match ip_of(names[0]) {
-            Some(IpAddr::V6(v6)) => v6.to_string(),
-            _ => names[0].to_string(),
-        };
-        let typed = connection.user.trim();
-        let (domain, user) = match typed.split_once('\\') {
-            Some((domain, user)) => (domain.trim().to_string(), user.trim().to_string()),
-            None => (String::new(), typed.to_string()),
-        };
-        Ok(Rclone {
-            host,
-            share_path: names[1..].join("/"),
-            user: if user.is_empty() { "guest".into() } else { user },
-            domain,
-        })
-    }
-
-    /// rclone's on-the-fly remote for it, with the password rclone obscured (`obscured`, empty for none):
-    /// `:smb,host="nas",user="guest":photos`. Values are quoted, quotes in them doubled.
-    pub fn remote(&self, obscured: &str) -> String {
-        let quote = |value: &str| format!("\"{}\"", value.replace('"', "\"\""));
-        let mut options = vec![
-            format!("host={}", quote(&self.host)),
-            format!("user={}", quote(&self.user)),
-        ];
-        if !self.domain.is_empty() {
-            options.push(format!("domain={}", quote(&self.domain)));
-        }
-        if !obscured.is_empty() {
-            options.push(format!("pass={}", quote(obscured)));
-        }
-        format!(":smb,{}", options.join(","))
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1030,7 +950,6 @@ mod tests {
             r"\\.\pipe\x",
             r"\\wsl.localhost\Ubuntu\home",
             r"C:\Users",
-            "remote:nas",
             "",
         ] {
             assert_eq!(share_of(not_one), None, "{not_one}");
@@ -1063,10 +982,8 @@ mod tests {
     fn a_connection_that_changed_or_went_is_told_apart_from_one_that_did_not() {
         let share = |id: &str, endpoint: &str, user: &str| Connection {
             id: id.into(),
-            kind: KIND.into(),
             endpoint: endpoint.into(),
             user: user.into(),
-            ..Default::default()
         };
         let before = vec![
             share("a", r"\\nas\a", "me"),
@@ -1074,19 +991,13 @@ mod tests {
             share("c", r"\\nas\c", ""),
             share("d", r"\\nas\d", ""),
         ];
-        let mut now = vec![
+        let now = vec![
             share("a", r"\\nas\a", "me"),
             share("b", r"\\nas\b", "you"),
             share("d", r"\\nas\d", ""),
         ];
-        now[0].name = "Renamed".into();
-        now[2].via_rclone = true;
         let gone: Vec<String> = changed(&before, &now).into_iter().map(|c| c.id).collect();
-        assert_eq!(
-            gone,
-            ["b", "c", "d"],
-            "a rename keeps the sign-in; another user, a removal or opening it through rclone doesn't"
-        );
+        assert_eq!(gone, ["b", "c"], "another user or a removal signs out");
     }
 
     #[test]
@@ -1118,8 +1029,6 @@ mod tests {
             );
         }
         assert_eq!(Trouble::from_kind("denied"), None);
-        assert!(Trouble::GuestOnly.around() && Trouble::Unsigned.around() && Trouble::OtherAccount.around());
-        assert!(!Trouble::WrongPassword.around() && !Trouble::Asleep { wakeable: true }.around());
         let said = refusal(r"\\nas\photos", 1272);
         assert_eq!(said.trouble, Some(Trouble::GuestOnly));
         assert_eq!(
@@ -1204,29 +1113,6 @@ mod tests {
         assert_eq!(unhex("00:11"), None);
     }
 
-    #[test]
-    fn a_share_opened_through_rclone_is_rclones_own_remote() {
-        let connection = |endpoint: &str, user: &str| Connection {
-            id: "nas".into(),
-            kind: KIND.into(),
-            endpoint: endpoint.into(),
-            user: user.into(),
-            via_rclone: true,
-            ..Default::default()
-        };
-        let guest = Rclone::of(&connection(r"\\192.168.1.6\share", "")).unwrap();
-        assert_eq!(guest.remote(""), r#":smb,host="192.168.1.6",user="guest""#);
-        assert_eq!(guest.share_path, "share");
-        let named = Rclone::of(&connection(r"\\nas\photos\2024", r"NAS\ali")).unwrap();
-        assert_eq!(named.share_path, "photos/2024");
-        assert_eq!(
-            named.remote("c2VjcmV0"),
-            r#":smb,host="nas",user="ali",domain="NAS",pass="c2VjcmV0""#
-        );
-        let odd = Rclone::of(&connection(r"\\fe80--1.ipv6-literal.net\a", "say \"hi\"")).unwrap();
-        assert_eq!(odd.remote(""), r#":smb,host="fe80::1",user="say ""hi""""#);
-    }
-
     /// Windows' own SMB client on this PC's own admin share, as this account (no user name, no password), then the
     /// reasons it gives for a share that isn't there and an account that isn't, and the account tried by another
     /// name of the server once Windows is signed in to it as this one. Talks to Windows' network stack and signs out
@@ -1239,7 +1125,6 @@ mod tests {
         let share = format!(r"\\localhost\{}$", drive.trim_end_matches(':'));
         let connection = Connection {
             id: "smb-test".into(),
-            kind: KIND.into(),
             endpoint: share.clone(),
             ..Default::default()
         };

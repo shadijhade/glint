@@ -25,8 +25,6 @@ pub mod batch_rename;
 pub mod check_sums;
 /// Cleaning up a drive or folder.
 pub mod cleanup;
-/// Connecting a cloud through rclone.
-pub mod cloud_setup;
 /// Edit comment…
 pub mod comment;
 /// Comparing two files and merging their changes.

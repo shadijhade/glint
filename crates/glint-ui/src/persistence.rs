@@ -738,11 +738,7 @@ pub const PARTS: [(Part, &str, Option<&str>); 8] = [
     (Part::Settings, "Settings", Some("every option here")),
     (Part::Pinned, "Pinned folders", None),
     (Part::SavedSearches, "Saved searches", None),
-    (
-        Part::Remotes,
-        "Remote connections",
-        Some("without their passwords and keys; a cloud only by its name in rclone"),
-    ),
+    (Part::Remotes, "Remote connections", Some("without their passwords")),
     (Part::History, "Search history", None),
     (Part::Visits, "Folders Ctrl+K ranks", None),
     (
@@ -1155,9 +1151,13 @@ pub fn import_settings(state: &mut AppState, file: &SettingsFile, parts: &[Part]
         did.push(format!("{} saved searches", searches.len()));
     }
     if has(Part::Remotes) {
+        // A connection of a kind Glint no longer has reads as one with no id: it's left out.
         let remotes: Vec<RemoteConnection> = list(file.part_value(Part::Remotes), |v| {
             is_str(v, "id") && is_str(v, "name") && is_str(v, "kind")
-        });
+        })
+        .into_iter()
+        .filter(|r: &RemoteConnection| !r.id.is_empty())
+        .collect();
         state.remotes = merged(&state.remotes, replace, &remotes, |kept, n| {
             !kept.iter().any(|k| k.id == n.id)
         });
@@ -1238,7 +1238,7 @@ pub fn import_settings(state: &mut AppState, file: &SettingsFile, parts: &[Part]
 #[cfg(test)]
 mod tests {
     use super::*;
-    use glint_model::store::{RemoteKind, Theme};
+    use glint_model::store::Theme;
 
     /// A fresh folder per test.
     fn temp_dir(name: &str) -> PathBuf {
@@ -1257,9 +1257,9 @@ mod tests {
             folder: "C:\\Code".into(),
         }];
         s.remotes = vec![RemoteConnection {
-            id: "s3-a".into(),
+            id: "nas".into(),
             name: "A".into(),
-            kind: RemoteKind::S3,
+            endpoint: "\\\\nas\\photos".into(),
             ..Default::default()
         }];
         s.history = vec![HistoryItem {
@@ -1735,7 +1735,8 @@ mod tests {
                 "settings":{"theme":"light","language":5,"nonsense":true,"showHidden":true},
                 "pinned":["c:\\work","D:\\new",7],
                 "savedSearches":[{"query":"*.rs","folder":"c:\\CODE"},{"query":"x","folder":"E:\\"},{"query":1}],
-                "remotes":[{"id":"s3-a","name":"Other","kind":"s3"},{"id":"w","name":"W","kind":"webdav"}],
+                "remotes":[{"id":"nas","name":"Other","kind":"smb","endpoint":"\\\\nas\\photos"},
+                    {"id":"w","name":"W","kind":"smb","endpoint":"\\\\pc\\w"},{"id":"b","name":"B","kind":"s3"}],
                 "history":[{"query":"a","path":"C:\\","timestamp":900},{"query":"b","path":"C:\\","timestamp":500}],
                 "visits":{"C:\\Work":{"count":9,"last":10},"C:\\New":{"count":1,"last":2},"bad":{"count":"x"}},
                 "folderViews":{"C:\\Pics":{"at":5,"view":"grid"},"C:\\NoAt":{"view":"grid"}}}"#,
@@ -1767,7 +1768,7 @@ mod tests {
             "the same search in other letters isn't added twice"
         );
         assert_eq!(did[1], "2 saved searches");
-        assert_eq!(state.remotes.len(), 2);
+        assert_eq!(state.remotes.len(), 2, "an S3 bucket's connection isn't taken");
         assert_eq!(state.remotes[0].name, "A", "what's here is kept where both have it");
         let times: Vec<i64> = state.history.iter().map(|h| h.timestamp).collect();
         assert_eq!(
