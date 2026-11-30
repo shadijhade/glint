@@ -32,7 +32,6 @@ pub fn read_many(asks: &[Ask]) -> Option<Vec<Option<Got>>> {
 }
 
 /// Reads every file's slices through a thread-reused I/O ring; skips `GetFileInformationByHandle` when `!want_id`.
-#[cfg(windows)]
 pub fn read_many_opts(asks: &[Ask], want_id: bool) -> Option<Vec<Option<Got>>> {
     use std::cell::RefCell;
     use windows::Win32::Foundation::{CloseHandle, GENERIC_READ, HANDLE, S_OK};
@@ -215,7 +214,6 @@ pub fn read_many_opts(asks: &[Ask], want_id: bool) -> Option<Vec<Option<Got>>> {
 }
 
 /// The I/O ring's functions (Windows 11 and later), as ioringapi.h declares them.
-#[cfg(windows)]
 mod ring_fns {
     use windows::Win32::Storage::FileSystem::{
         HIORING, IORING_BUFFER_REF, IORING_CQE, IORING_CREATE_FLAGS, IORING_HANDLE_REF, IORING_SQE_FLAGS,
@@ -238,7 +236,6 @@ mod ring_fns {
     pub type Found = unsafe extern "system" fn() -> isize;
 }
 
-#[cfg(windows)]
 struct RingApi {
     create: ring_fns::Create,
     build_read: ring_fns::BuildRead,
@@ -248,7 +245,6 @@ struct RingApi {
 }
 
 /// The I/O ring's functions, found once; None on Windows 10, which has none.
-#[cfg(windows)]
 fn ring_api() -> Option<&'static RingApi> {
     // SAFETY: each function is looked up by its documented name in the I/O ring's API set DLL, which stays loaded for
     // the life of the process, and cast to the type `ring_fns` gives it from ioringapi.h.
@@ -274,17 +270,10 @@ fn ring_api() -> Option<&'static RingApi> {
     API.as_ref()
 }
 
-#[cfg(not(windows))]
-pub fn read_many_opts(_asks: &[Ask], _want_id: bool) -> Option<Vec<Option<Got>>> {
-    None
-}
-
-#[cfg(windows)]
 trait EncodeWideNull {
     fn encode_wide_null(&self) -> Vec<u16>;
 }
 
-#[cfg(windows)]
 impl EncodeWideNull for std::ffi::OsStr {
     fn encode_wide_null(&self) -> Vec<u16> {
         use std::os::windows::ffi::OsStrExt;
@@ -293,7 +282,6 @@ impl EncodeWideNull for std::ffi::OsStr {
 }
 
 #[cfg(test)]
-#[cfg(windows)]
 mod tests {
     use super::*;
 

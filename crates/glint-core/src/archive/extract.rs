@@ -56,7 +56,7 @@ fn session() -> Result<&'static Path, Failure> {
         .map_err(|e| Failure::Io(e.clone()))
 }
 
-#[cfg(all(windows, not(test)))]
+#[cfg(not(test))]
 fn lock_file(path: &Path) -> io::Result<File> {
     use std::os::windows::fs::OpenOptionsExt;
     fs::OpenOptions::new()
@@ -68,7 +68,7 @@ fn lock_file(path: &Path) -> io::Result<File> {
 }
 
 /// Tests delete their whole temp folder when they're done, lock included.
-#[cfg(any(not(windows), test))]
+#[cfg(test)]
 fn lock_file(path: &Path) -> io::Result<File> {
     File::create(path)
 }
@@ -172,7 +172,6 @@ pub fn finish() {
 }
 
 /// Free space on the drive `dir` is on.
-#[cfg(windows)]
 pub fn free_space(dir: &Path) -> Option<u64> {
     use std::os::windows::ffi::OsStrExt;
     use windows::Win32::Storage::FileSystem::GetDiskFreeSpaceExW;
@@ -182,11 +181,6 @@ pub fn free_space(dir: &Path) -> Option<u64> {
     // SAFETY: `wide` ends in a NUL and outlives the call; `free` is a local the call writes.
     unsafe { GetDiskFreeSpaceExW(PCWSTR(wide.as_ptr()), Some(&mut free), None, None) }.ok()?;
     Some(free)
-}
-
-#[cfg(not(windows))]
-pub fn free_space(_: &Path) -> Option<u64> {
-    None
 }
 
 /// Fails unless `bytes` fit on the drive `dir` is on, with room to spare.

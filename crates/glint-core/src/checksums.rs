@@ -16,7 +16,6 @@ use std::sync::atomic::{AtomicBool, Ordering};
 const PIECE: usize = 1024 * 1024;
 
 /// MD5 and SHA-1 by Windows' CNG, a piece at a time. Every failure is a `None`, never a panic.
-#[cfg(windows)]
 mod cng {
     use windows::Win32::Security::Cryptography::{
         BCRYPT_ALG_HANDLE, BCRYPT_HASH_HANDLE, BCRYPT_MD5_ALGORITHM, BCRYPT_OPEN_ALGORITHM_PROVIDER_FLAGS,
@@ -89,24 +88,6 @@ mod cng {
                 let _ = BCryptDestroyHash(self.hash);
                 let _ = BCryptCloseAlgorithmProvider(self.provider, 0);
             }
-        }
-    }
-}
-
-/// MD5 and SHA-1 where there is no CNG: nothing can be made.
-#[cfg(not(windows))]
-mod cng {
-    pub struct Hasher;
-
-    impl Hasher {
-        pub fn new(_md5: bool) -> Option<Hasher> {
-            None
-        }
-        pub fn update(&mut self, _piece: &[u8]) -> bool {
-            false
-        }
-        pub fn finish(self) -> Option<Vec<u8>> {
-            None
         }
     }
 }

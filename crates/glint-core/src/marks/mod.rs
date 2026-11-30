@@ -417,7 +417,6 @@ pub struct MarkedIn {
 /// some item's marks. The index knows the files' own streams; marks beside the files or in the ledger are added.
 pub async fn marks_in(folder: String) -> Result<Option<Vec<MarkedIn>>, String> {
     blocking(move || {
-        #[cfg(windows)]
         let items = shadui_index::client::marks_in(&folder).ok().map(|items| {
             let mut items = items
                 .into_iter()
@@ -431,11 +430,6 @@ pub async fn marks_in(folder: String) -> Result<Option<Vec<MarkedIn>>, String> {
             real(|w| kept_elsewhere(&folder, &mut items, w));
             items
         });
-        #[cfg(not(windows))]
-        let items = {
-            let _ = folder;
-            None
-        };
         Ok(items)
     })
     .await
@@ -483,7 +477,6 @@ pub async fn marks_move_in(folder: String) -> Result<u64, String> {
 /// Every label and tag in use, and how many items have a comment.
 pub async fn marks_all() -> Result<Counts, String> {
     blocking(|| {
-        #[cfg(windows)]
         let index = shadui_index::client::marks()
             .map(|c| Counts {
                 labels: c.labels,
@@ -491,8 +484,6 @@ pub async fn marks_all() -> Result<Counts, String> {
                 comments: c.comments,
             })
             .unwrap_or_default();
-        #[cfg(not(windows))]
-        let index = Counts::default();
         let lines: Vec<Line> = if ledger::shared_empty().load(Ordering::Relaxed) {
             Vec::new()
         } else {
@@ -779,15 +770,12 @@ mod tests {
             (Some("a.txt"), Some("Red"), Some(1_000))
         );
         assert_eq!(lines.next(), None);
-        #[cfg(windows)]
-        {
-            use std::os::windows::fs::MetadataExt;
-            assert_ne!(
-                std::fs::metadata(dir.join(".glint-marks")).unwrap().file_attributes() & 2,
-                0,
-                "hidden"
-            );
-        }
+        use std::os::windows::fs::MetadataExt;
+        assert_ne!(
+            std::fs::metadata(dir.join(".glint-marks")).unwrap().file_attributes() & 2,
+            0,
+            "hidden"
+        );
         assert_eq!(read_all(std::slice::from_ref(&path), &w), vec![marked("Red")]);
         assert!(streams::read(&path).is_none());
         let _ = std::fs::remove_dir_all(&dir);
@@ -995,7 +983,6 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    #[cfg(windows)]
     #[test]
     fn a_drive_itself_cannot_be_marked() {
         let dir = folder();

@@ -408,10 +408,7 @@ fn ms_of(meta: &std::fs::Metadata) -> i64 {
 /// A file's size, date and attributes, for what fd found.
 fn stat_file(path: &str) -> Option<(u64, i64, u32)> {
     let meta = std::fs::symlink_metadata(path).ok().filter(|m| m.is_file())?;
-    #[cfg(windows)]
     let attrs = std::os::windows::fs::MetadataExt::file_attributes(&meta);
-    #[cfg(not(windows))]
-    let attrs = 0;
     Some((meta.len(), ms_of(&meta), attrs))
 }
 
@@ -460,7 +457,6 @@ pub fn cancel_cleanup(lane: String) {
 /// Runs each of `queries` on the index below `root`, handing it every hit. What below `root` it
 /// can't answer for (for fd), or None when the service isn't this version (an older one reads
 /// "folder:" as part of a name) or answers for none of it.
-#[cfg(windows)]
 fn index_search(
     root: &str,
     queries: &[String],
@@ -508,18 +504,6 @@ fn index_search(
         }
     }
     Some(skipped.unwrap_or_default())
-}
-
-#[cfg(not(windows))]
-fn index_search(
-    _: &str,
-    _: &[String],
-    _: bool,
-    _: &[&str],
-    _: &AtomicBool,
-    _: impl FnMut(shadui_index::proto::Hit),
-) -> Option<Vec<String>> {
-    None
 }
 
 /// What fd prints for `flags` (and `pattern`) below `roots`, in one run, not looking into
@@ -932,7 +916,6 @@ fn find_empty(root: &str, run: &Run, use_index: bool) -> Result<Report, String> 
 /// Whether a file can't go now: a program has it open without letting it be deleted (as Office has
 /// its ~$ owner files), or this account may not delete it. Asked as deleting asks, for DELETE
 /// access, so nothing is read (an online-only OneDrive file isn't downloaded).
-#[cfg(windows)]
 fn held(path: &str) -> bool {
     use std::os::windows::fs::OpenOptionsExt;
     const DELETE: u32 = 0x0001_0000;
@@ -944,11 +927,6 @@ fn held(path: &str) -> bool {
         .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT)
         .open(path)
         .is_err()
-}
-
-#[cfg(not(windows))]
-fn held(_: &str) -> bool {
-    false
 }
 
 /// What programs left behind below `root`, biggest first, less what a program still has open.
@@ -1237,7 +1215,6 @@ mod tests {
         );
     }
 
-    #[cfg(windows)]
     #[test]
     fn dates_a_project_by_its_own_files() {
         use std::os::windows::fs::OpenOptionsExt;
@@ -1324,7 +1301,6 @@ mod tests {
         );
     }
 
-    #[cfg(windows)]
     #[test]
     fn leaves_out_files_a_program_has_open() {
         use std::os::windows::fs::OpenOptionsExt;

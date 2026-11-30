@@ -715,13 +715,10 @@ fn walk(folder: &Path, search: &DocSearch, run: u64, paths: mpsc::SyncSender<Pat
                         if kind.is_symlink() || (!is_dir && !is_document(&name, search)) || skips.skip(&name, is_dir) {
                             continue;
                         }
-                        #[cfg(windows)]
                         let attributes = {
                             use std::os::windows::fs::MetadataExt;
                             entry.metadata().map_or(0, |m| m.file_attributes())
                         };
-                        #[cfg(not(windows))]
-                        let attributes = 0u32;
                         if (name.starts_with('.') || attributes & 0x2 != 0) && !search.everything {
                             continue;
                         }

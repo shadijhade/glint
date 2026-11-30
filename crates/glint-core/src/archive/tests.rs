@@ -1864,7 +1864,6 @@ fn maps_what_fills_an_archive() {
 }
 
 /// Names from old Windows zip tools are in the PC's OEM code page, as File Explorer reads them.
-#[cfg(windows)]
 #[test]
 fn reads_names_in_the_oem_code_page() {
     // SAFETY: the call takes nothing and returns a number.

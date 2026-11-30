@@ -150,7 +150,6 @@ fn run_with(seam: &Seam, labels: &[Label], file: &Path, stop: &dyn Fn() -> bool)
 }
 
 /// The drives the service covers (ready), as it names them; None when it isn't there or isn't this version.
-#[cfg(windows)]
 fn index_drives() -> Option<Vec<String>> {
     if !crate::find::same_service() {
         return None;
@@ -167,7 +166,6 @@ fn index_drives() -> Option<Vec<String>> {
 }
 
 /// What the index lists on `drive` tagged with one of `names`. None when it didn't answer for the drive.
-#[cfg(windows)]
 fn index_list(drive: &str, names: &[String]) -> Option<Vec<String>> {
     use shadui_index::client::{self, Event};
     let request = shadui_index::proto::SearchRequest {
@@ -194,16 +192,6 @@ fn index_list(drive: &str, names: &[String]) -> Option<Vec<String>> {
         true
     });
     (ran.is_ok() && answered).then_some(found)
-}
-
-#[cfg(not(windows))]
-fn index_drives() -> Option<Vec<String>> {
-    None
-}
-
-#[cfg(not(windows))]
-fn index_list(_: &str, _: &[String]) -> Option<Vec<String>> {
-    None
 }
 
 #[cfg(test)]

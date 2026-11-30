@@ -863,7 +863,7 @@ mod inner {
                 assert_eq!(names.len(), 2, "{names:?}");
                 assert!(names.iter().all(|n| !n.contains("link")), "{names:?}");
                 let _ = std::fs::remove_dir(&link);
-            } // else a junction can't be made here (not Windows, or no right): nothing to assert
+            } // else a junction can't be made here (no right): nothing to assert
             let _ = std::fs::remove_dir_all(&src);
             let _ = std::fs::remove_dir_all(&outside);
         }

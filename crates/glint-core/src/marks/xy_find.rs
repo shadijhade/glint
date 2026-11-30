@@ -19,14 +19,10 @@ pub fn base_of(tag_dat: &Path) -> Option<PathBuf> {
 /// A file read whole, at most `cap` bytes plus one (so the caller can tell it was more). Opened for reading with
 /// every kind of sharing, so XYplorer can write while this reads; closed when it returns.
 pub(crate) fn read_shared(path: &Path, cap: usize) -> std::io::Result<Vec<u8>> {
+    use std::os::windows::fs::OpenOptionsExt;
     let mut options = std::fs::OpenOptions::new();
-    options.read(true);
-    #[cfg(windows)]
-    {
-        use std::os::windows::fs::OpenOptionsExt;
-        // FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE.
-        options.share_mode(7);
-    }
+    // FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE.
+    options.read(true).share_mode(7);
     let mut bytes = Vec::new();
     options.open(path)?.take(cap as u64 + 1).read_to_end(&mut bytes)?;
     Ok(bytes)
@@ -44,7 +40,6 @@ pub(crate) fn modified_ms(path: &Path) -> i64 {
 
 /// The folders where Windows says an `XYplorer.exe` is (App Paths and the uninstall entries), each with the
 /// program in it. Registry reads only.
-#[cfg(windows)]
 fn programs() -> Vec<PathBuf> {
     use windows::Win32::Foundation::{ERROR_NO_MORE_ITEMS, ERROR_SUCCESS};
     use windows::Win32::System::Registry::{
@@ -153,11 +148,6 @@ fn programs() -> Vec<PathBuf> {
         new
     });
     found
-}
-
-#[cfg(not(windows))]
-fn programs() -> Vec<PathBuf> {
-    Vec::new()
 }
 
 #[cfg(test)]

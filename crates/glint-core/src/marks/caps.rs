@@ -2,7 +2,6 @@
 //! named streams (`GetVolumeInformationByHandleW`'s `FILE_NAMED_STREAMS`).
 
 /// Whether the volume `path` is on keeps named streams; false when it can't be asked.
-#[cfg(windows)]
 pub fn has_streams(path: &str) -> bool {
     use std::os::windows::fs::OpenOptionsExt;
     use std::os::windows::io::AsRawHandle;
@@ -37,13 +36,7 @@ pub fn has_streams(path: &str) -> bool {
     asked.is_ok() && flags & FILE_NAMED_STREAMS != 0
 }
 
-#[cfg(not(windows))]
-pub fn has_streams(_path: &str) -> bool {
-    false
-}
-
 #[cfg(test)]
-#[cfg(windows)]
 mod tests {
     use super::*;
 

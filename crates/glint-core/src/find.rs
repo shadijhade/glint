@@ -85,17 +85,11 @@ struct Run {
     fd: Slot,
 }
 
-#[cfg(windows)]
 type IndexCancel = shadui_index::client::Cancel;
-#[cfg(not(windows))]
-#[derive(Default)]
-struct IndexCancel;
-
 impl Run {
     fn end(&self) {
         self.stop.store(true, Ordering::SeqCst);
         // The service's answer isn't waited for: its pipe closes now, and the service stops scanning for it.
-        #[cfg(windows)]
         self.index.cancel();
         self.fd.kill();
     }
@@ -379,7 +373,6 @@ impl<'a> Out<'a> {
     }
 
     /// An entry the index found, with how (0: by its name).
-    #[cfg(windows)]
     fn push_hit(&mut self, entry: Entry, by: u8) {
         if let Some(path) = entry.path.as_ref().filter(|_| by != 0) {
             self.marked.push((path.clone(), by));
@@ -432,7 +425,6 @@ struct Answered {
 }
 
 /// Asks the index service. None when it isn't running, isn't allowed, or covers none of `roots`.
-#[cfg(windows)]
 fn search_index(
     roots: &[String],
     query: &str,
@@ -474,7 +466,6 @@ fn search_index(
 }
 
 /// The request for the index. `marks` is whether the service is known to read it.
-#[cfg(windows)]
 fn index_request(
     roots: &[String],
     query: &str,
@@ -495,7 +486,6 @@ fn index_request(
 }
 
 /// A batch of the index's hits becomes entries; the ones found by a comment or a tag are told as `Marked`.
-#[cfg(windows)]
 fn add_hits(hits: Vec<shadui_index::proto::Hit>, out: &mut Out) {
     for hit in hits {
         let name = hit.path.rsplit('\\').next().unwrap_or(&hit.path).to_string();
@@ -517,7 +507,6 @@ fn add_hits(hits: Vec<shadui_index::proto::Hit>, out: &mut Out) {
 /// Whether the running service is this app's version (so it reads every filter this app knows). Asked before
 /// every search with a filter or a path (as each key is typed), and the service counts every record to answer,
 /// so the answer is kept a minute; a service that didn't answer is asked again next time.
-#[cfg(windows)]
 pub(crate) fn same_service() -> bool {
     static KNOWN: std::sync::Mutex<Option<(bool, std::time::Instant)>> = std::sync::Mutex::new(None);
     const KNOWN_FOR: std::time::Duration = std::time::Duration::from_secs(60);
@@ -534,11 +523,6 @@ pub(crate) fn same_service() -> bool {
     same
 }
 
-#[cfg(not(windows))]
-pub(crate) fn same_service() -> bool {
-    false
-}
-
 /// Whether the running service reads all of a query: an older one reads ext: and the like, and paths
 /// (src\lib, path:docs), as part of a name and finds nothing, so fd answers those until it's updated.
 /// Asking it can wait on its pipe.
@@ -549,18 +533,6 @@ pub(crate) fn service_reads(terms: &[String], filters: &Filters) -> bool {
 /// A query of names alone, which every version of the service reads.
 fn any_service_reads(terms: &[String], filters: &Filters) -> bool {
     filters.is_empty() && !terms.iter().any(|t| shadui_index::query::is_path_term(t))
-}
-
-#[cfg(not(windows))]
-fn search_index(
-    _: &[String],
-    _: &str,
-    _: &FindOptions,
-    _: &AtomicBool,
-    _: &IndexCancel,
-    _: &mut Out,
-) -> Option<Answered> {
-    None
 }
 
 /// Searches `roots` with fd, streaming what it finds. Returns whether it hit `options.max_results`.
@@ -962,7 +934,6 @@ mod tests {
         assert!(fd_args(&fd, &["C:\\".to_string()], &options()).is_ok());
     }
 
-    #[cfg(windows)]
     #[test]
     fn the_request_says_marks_only_when_asked_to() {
         let roots = vec![r"C:\".to_string()];
@@ -975,7 +946,6 @@ mod tests {
         assert!(index_request(&roots, "lacp", &options(), true).marks);
     }
 
-    #[cfg(windows)]
     fn sent(hits: Vec<shadui_index::proto::Hit>) -> Vec<FindEvent> {
         let events = Arc::new(Mutex::new(Vec::new()));
         let seen = events.clone();
@@ -990,7 +960,6 @@ mod tests {
         events.lock().unwrap_or_else(|e| e.into_inner()).clone()
     }
 
-    #[cfg(windows)]
     fn hit(path: &str, by: u8) -> shadui_index::proto::Hit {
         shadui_index::proto::Hit {
             path: path.into(),
@@ -1002,7 +971,6 @@ mod tests {
         }
     }
 
-    #[cfg(windows)]
     #[test]
     fn a_batch_with_a_hit_by_comment_says_so_before_it_is_found_and_one_without_only_found() {
         use shadui_index::proto::{HIT_BY_COMMENT, HIT_BY_TAG};

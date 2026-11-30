@@ -169,7 +169,6 @@ pub fn text(path: &str, stop: &AtomicBool) -> Option<Text> {
 /// The reader's calls are waited on, which Windows allows only in the multithreaded apartment. The probe lanes'
 /// threads are in it already (`pool::begin_thread`), so there the work runs where it is; any other thread (a
 /// lane that couldn't be made, a test) gets a scoped thread of its own, as ocr.rs does.
-#[cfg(windows)]
 pub fn pages(path: &str) -> Option<u32> {
     use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx};
     use windows::core::HSTRING;
@@ -195,7 +194,6 @@ pub fn pages(path: &str) -> Option<u32> {
 }
 
 /// The page count of the PDF at `path`; `Ok(None)` when it has a password. Must run in the MTA.
-#[cfg(windows)]
 fn count_pages(path: &windows::core::HSTRING) -> windows::core::Result<Option<u32>> {
     use windows::Data::Pdf::PdfDocument;
     use windows::Storage::StorageFile;
@@ -206,11 +204,6 @@ fn count_pages(path: &windows::core::HSTRING) -> windows::core::Result<Option<u3
         return Ok(None);
     }
     Ok(Some(document.PageCount()?))
-}
-
-#[cfg(not(windows))]
-pub fn pages(_path: &str) -> Option<u32> {
-    None
 }
 
 /// Where a shortcut points.
@@ -238,7 +231,6 @@ pub fn opens_with(path: &str) -> Option<String> {
     name
 }
 
-#[cfg(windows)]
 fn friendly_name(ext: &str) -> Option<String> {
     use windows::Win32::UI::Shell::{ASSOCF_NONE, ASSOCSTR_FRIENDLYAPPNAME, AssocQueryStringW};
     use windows::core::{HSTRING, PCWSTR, PWSTR};
@@ -265,11 +257,6 @@ fn friendly_name(ext: &str) -> Option<String> {
     let name = String::from_utf16_lossy(buf.get(..end)?);
     let name = name.trim();
     (!name.is_empty()).then(|| name.to_string())
-}
-
-#[cfg(not(windows))]
-fn friendly_name(_ext: &str) -> Option<String> {
-    None
 }
 
 #[cfg(test)]
@@ -416,7 +403,6 @@ startxref
         pdf.into_bytes()
     }
 
-    #[cfg(windows)]
     #[test]
     fn a_pdfs_pages_are_counted_on_a_lane_thread_and_on_any_other() {
         let dir = Scratch::new();

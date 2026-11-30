@@ -49,20 +49,10 @@ fn state_of(status: i32) -> &'static str {
     }
 }
 
-#[cfg(windows)]
 pub fn verify(path: &str) -> Signature {
     imp::verify(path)
 }
 
-#[cfg(not(windows))]
-pub fn verify(_: &str) -> Signature {
-    Signature {
-        state: "unknown",
-        ..Default::default()
-    }
-}
-
-#[cfg(windows)]
 mod imp {
     use super::{Signature, state_of};
     use std::os::windows::io::AsRawHandle;

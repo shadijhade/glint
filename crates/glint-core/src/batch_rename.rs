@@ -39,7 +39,6 @@ pub async fn batch_rename(ops: Vec<RenamePair>) -> Result<BatchRenameResult, Str
 
 /// Renames without replacing anything at `to` (std's rename would): if something appeared there after
 /// the checks, the batch rolls back instead of overwriting it.
-#[cfg(windows)]
 pub(crate) fn move_no_replace(from: &Path, to: &Path) -> io::Result<()> {
     use crate::fsx::wide;
     use windows::Win32::Storage::FileSystem::{MOVE_FILE_FLAGS, MoveFileExW};
@@ -48,14 +47,6 @@ pub(crate) fn move_no_replace(from: &Path, to: &Path) -> io::Result<()> {
     // As a Win32 error, so a name that's taken is AlreadyExists.
     // SAFETY: `from` and `to` are NUL-terminated (`fsx::wide`) and outlive the call.
     unsafe { MoveFileExW(PCWSTR(from.as_ptr()), PCWSTR(to.as_ptr()), MOVE_FILE_FLAGS(0)) }.map_err(crate::fsx::io_error)
-}
-
-#[cfg(not(windows))]
-pub(crate) fn move_no_replace(from: &Path, to: &Path) -> io::Result<()> {
-    if to.exists() {
-        return Err(io::Error::new(io::ErrorKind::AlreadyExists, "already exists"));
-    }
-    std::fs::rename(from, to)
 }
 
 fn is_reserved_dos_name(stem: &str) -> bool {

@@ -15,7 +15,6 @@ pub async fn shell_menu(window: Window, paths: Vec<String>, x: f64, y: f64) -> R
         .map_err(|e| e.to_string())?
 }
 
-#[cfg(windows)]
 mod imp {
     use std::cell::RefCell;
     use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, WPARAM};
@@ -190,12 +189,5 @@ mod imp {
         .ok()?;
         let len = name.iter().position(|&c| c == 0)?;
         (len > 0).then(|| String::from_utf16_lossy(&name[..len]).to_ascii_lowercase())
-    }
-}
-
-#[cfg(not(windows))]
-mod imp {
-    pub fn show(_: isize, _: &[String], _: i32, _: i32) -> Result<String, String> {
-        Err("Only on Windows".into())
     }
 }

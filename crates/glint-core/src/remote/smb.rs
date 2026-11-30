@@ -169,14 +169,7 @@ pub fn trouble_of(code: u32) -> Option<Trouble> {
 /// Windows 11 24H2 or later, which requires SMB signing by default and signs in as a guest on no edition: the folder
 /// view says so when a server lets in guests only or doesn't sign.
 pub fn strict_windows() -> bool {
-    #[cfg(windows)]
-    {
-        windows_version::OsVersion::current().build >= 26100
-    }
-    #[cfg(not(windows))]
-    {
-        false
-    }
+    windows_version::OsVersion::current().build >= 26100
 }
 
 /// Windows' answers that mean the server didn't answer, or wasn't found: ERROR_BAD_NETPATH, ERROR_UNEXP_NET_ERR,
@@ -440,17 +433,10 @@ pub fn refusal(share: &str, code: u32) -> Refusal {
 
 /// Windows' own words for an error code.
 fn message_of(code: u32) -> String {
-    #[cfg(windows)]
-    {
-        windows::core::Error::from_hresult(windows::Win32::Foundation::WIN32_ERROR(code).to_hresult())
-            .message()
-            .trim_end_matches(['.', ' ', '\r', '\n'])
-            .to_string()
-    }
-    #[cfg(not(windows))]
-    {
-        format!("error {code}")
-    }
+    windows::core::Error::from_hresult(windows::Win32::Foundation::WIN32_ERROR(code).to_hresult())
+        .message()
+        .trim_end_matches(['.', ' ', '\r', '\n'])
+        .to_string()
 }
 
 /// Why Windows wouldn't list `path` (its error `code`), when it's on a share or names a server: the trouble the
@@ -472,7 +458,6 @@ pub fn listing_refused(path: &str, code: u32) -> Option<Refusal> {
 /// Signs in to `share` (`\\server\share`) with Windows' SMB client, deviceless and not remembered: with `user` and
 /// `password`, or with neither as this account (or what Windows keeps for the server). Returns the share as reached:
 /// itself, or the same share on another name of its server when Windows was signed in there as someone else.
-#[cfg(windows)]
 pub fn connect(share: &str, user: &str, password: &str) -> Result<String, Refusal> {
     let user = user.trim();
     // Neither: this account's sign-in, or what Windows keeps for the server.
@@ -497,13 +482,7 @@ pub fn connect(share: &str, user: &str, password: &str) -> Result<String, Refusa
     }
 }
 
-#[cfg(not(windows))]
-pub fn connect(_share: &str, _user: &str, _password: &str) -> Result<String, Refusal> {
-    Err(Refusal::from("Windows shares open on Windows".to_string()))
-}
-
 /// `WNetAddConnection2` for `share`, deviceless and not remembered: Windows' answer.
-#[cfg(windows)]
 fn add(share: &str, user: &str, password: &str, own: bool) -> u32 {
     use windows::Win32::NetworkManagement::WNet::{
         CONNECT_TEMPORARY, NETRESOURCEW, RESOURCETYPE_DISK, WNetAddConnection2W,
@@ -533,15 +512,11 @@ fn add(share: &str, user: &str, password: &str, own: bool) -> u32 {
 
 /// Signs out of `share`'s deviceless connections in this session; a drive letter mapped to it stays, and so does
 /// anything open there (Windows then keeps the connection until it's closed).
-#[cfg(windows)]
 pub fn disconnect(share: &str) {
     use windows::Win32::NetworkManagement::WNet::{NET_CONNECT_FLAGS, WNetCancelConnection2W};
     // SAFETY: the string lives through the call.
     let _ = unsafe { WNetCancelConnection2W(&windows::core::HSTRING::from(share), NET_CONNECT_FLAGS(0), false) };
 }
-
-#[cfg(not(windows))]
-pub fn disconnect(_share: &str) {}
 
 // ---- Another name of the same server ------------------------------------------------------------------------------
 
@@ -898,7 +873,6 @@ fn probe(targets: &[IpAddr], wait: Duration) -> bool {
 }
 
 /// The network card of `ip` on this PC's network, by ARP; None off it, or when nothing answers.
-#[cfg(windows)]
 fn mac_of(ip: Ipv4Addr) -> Option<[u8; 6]> {
     use windows::Win32::NetworkManagement::IpHelper::SendARP;
     let mut mac = [0u8; 8];
@@ -907,11 +881,6 @@ fn mac_of(ip: Ipv4Addr) -> Option<[u8; 6]> {
     let status = unsafe { SendARP(u32::from_ne_bytes(ip.octets()), 0, mac.as_mut_ptr().cast(), &mut length) };
     let card: [u8; 6] = mac[..6].try_into().ok()?;
     (status == 0 && length >= 6 && card != [0; 6]).then_some(card)
-}
-
-#[cfg(not(windows))]
-fn mac_of(_ip: Ipv4Addr) -> Option<[u8; 6]> {
-    None
 }
 
 fn hex(bytes: &[u8]) -> String {
@@ -1112,7 +1081,6 @@ mod tests {
     /// reasons it gives for a share that isn't there and an account that isn't, and the account tried by another
     /// name of the server once Windows is signed in to it as this one. Talks to Windows' network stack and signs out
     /// of what it signed in to: `cargo test -p glint-core --lib -- --ignored this_pcs_own_share`.
-    #[cfg(windows)]
     #[test]
     #[ignore]
     fn windows_signs_in_to_this_pcs_own_share_and_says_why_not_for_others() {

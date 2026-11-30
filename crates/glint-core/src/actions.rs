@@ -346,9 +346,7 @@ pub fn run_tool(
         .stderr(Stdio::piped());
     crate::proc::no_window(&mut command);
     let mut child = command.spawn().map_err(|e| format!("Couldn't start {name}: {e}"))?;
-    #[cfg(windows)]
     let job = crate::proc::Job::ending().ok();
-    #[cfg(windows)]
     if let Some(job) = &job {
         let _ = job.assign(&child);
     }
@@ -419,7 +417,6 @@ pub fn run_tool(
 }
 
 /// Hides a work folder, which only lasts as long as its action.
-#[cfg(windows)]
 pub fn hide(folder: &Path) {
     use windows::Win32::Storage::FileSystem::{FILE_ATTRIBUTE_HIDDEN, SetFileAttributesW};
     use windows::core::HSTRING;
@@ -427,9 +424,6 @@ pub fn hide(folder: &Path) {
     // pointer.
     let _ = unsafe { SetFileAttributesW(&HSTRING::from(folder.as_os_str()), FILE_ATTRIBUTE_HIDDEN) };
 }
-
-#[cfg(not(windows))]
-pub fn hide(_: &Path) {}
 
 /// `path`'s name with another extension (`ext` without the dot), in `folder`.
 pub fn renamed(folder: &Path, path: &Path, ext: &str) -> PathBuf {

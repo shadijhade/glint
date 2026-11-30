@@ -69,16 +69,9 @@ fn with_lead(lead: &str, rest: &str) -> String {
 
 /// Whether a directory entry is a link or a junction: never walked into.
 fn is_link(md: &std::fs::Metadata) -> bool {
-    #[cfg(windows)]
-    {
-        use std::os::windows::fs::MetadataExt;
-        const REPARSE_POINT: u32 = 0x400;
-        md.file_attributes() & REPARSE_POINT != 0 || md.is_symlink()
-    }
-    #[cfg(not(windows))]
-    {
-        md.is_symlink()
-    }
+    use std::os::windows::fs::MetadataExt;
+    const REPARSE_POINT: u32 = 0x400;
+    md.file_attributes() & REPARSE_POINT != 0 || md.is_symlink()
 }
 
 /// Every item below `root`, files and folders, without following a link; a `.glint-marks` is no item.
@@ -416,7 +409,6 @@ mod tests {
         let _ = std::fs::remove_dir_all(&out);
     }
 
-    #[cfg(windows)]
     #[test]
     fn a_junction_or_link_inside_the_root_is_not_walked_into() {
         let (root, other, out) = (folder(), folder(), folder());

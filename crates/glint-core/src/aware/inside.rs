@@ -83,7 +83,6 @@ fn is_junk(folder: &Path, name: &str) -> bool {
 
 /// The index's answer for `path`, when it covers it: the sizes, with the files and folders below counted in
 /// the service (one pass over its names, nothing sent but the counts).
-#[cfg(windows)]
 fn from_index(path: &str) -> Option<Inside> {
     let sizes = shadui_index::client::sizes_counted(path).ok()?;
     let junk = sizes
@@ -109,7 +108,6 @@ fn from_index(path: &str) -> Option<Inside> {
 
 /// The files below `path` by a search of the index, for a service from before `Sizes` counted them: None when
 /// the index doesn't cover the folder, 0 when there are more than `MOST_FILES_FROM_INDEX`.
-#[cfg(windows)]
 fn files_by_search(path: &str) -> Option<u64> {
     use shadui_index::client::{self, Event};
     use shadui_index::proto::SearchRequest;
@@ -141,11 +139,6 @@ fn files_by_search(path: &str) -> Option<u64> {
         return None;
     }
     files
-}
-
-#[cfg(not(windows))]
-fn from_index(_path: &str) -> Option<Inside> {
-    None
 }
 
 /// The counts of a walk, shared by its tasks. Each only ever grows, so a report is never lower than the one
@@ -211,19 +204,9 @@ impl Drop for NotifyOnDrop<'_> {
 /// Links, junctions and cloud placeholders are never followed: junctions loop, and a placeholder read would
 /// download it.
 fn is_link(meta: &std::fs::Metadata) -> bool {
-    if meta.file_type().is_symlink() {
-        return true;
-    }
-    #[cfg(windows)]
-    {
-        use std::os::windows::fs::MetadataExt;
-        const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x400;
-        meta.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0
-    }
-    #[cfg(not(windows))]
-    {
-        false
-    }
+    use std::os::windows::fs::MetadataExt;
+    const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x400;
+    meta.file_type().is_symlink() || meta.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0
 }
 
 /// Counts what is in `dir`, one task for each folder below it. `in_junk`: `dir` is inside a junk folder;

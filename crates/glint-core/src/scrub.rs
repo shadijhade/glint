@@ -18,7 +18,6 @@ pub async fn video_frames(path: String, count: u32, width: u32) -> Result<VideoF
     blocking(move || frames(&path, count.clamp(1, 24), width.clamp(32, 512))).await
 }
 
-#[cfg(windows)]
 fn frames(path: &str, count: u32, width: u32) -> Result<VideoFrames, String> {
     use windows::Win32::Media::MediaFoundation::*;
     use windows::core::{GUID, PCWSTR};
@@ -129,11 +128,6 @@ fn frames(path: &str, count: u32, width: u32) -> Result<VideoFrames, String> {
         }
         result
     }
-}
-
-#[cfg(not(windows))]
-fn frames(_path: &str, _count: u32, _width: u32) -> Result<VideoFrames, String> {
-    Err("Needs Windows".into())
 }
 
 /// BGRX rows (`stride` bytes apart, bottom up when negative) to `out_w`×`out_h` opaque BGRA, each pixel the

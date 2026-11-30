@@ -181,29 +181,19 @@ struct Quiet(bool);
 
 impl Quiet {
     fn begin() -> Quiet {
-        #[cfg(windows)]
-        {
-            use windows::Win32::System::Threading::{
-                GetCurrentThread, SetThreadPriority, THREAD_MODE_BACKGROUND_BEGIN,
-            };
-            // SAFETY: the handle is this thread's own pseudo-handle.
-            Quiet(unsafe { SetThreadPriority(GetCurrentThread(), THREAD_MODE_BACKGROUND_BEGIN) }.is_ok())
-        }
-        #[cfg(not(windows))]
-        Quiet(false)
+        use windows::Win32::System::Threading::{GetCurrentThread, SetThreadPriority, THREAD_MODE_BACKGROUND_BEGIN};
+        // SAFETY: the handle is this thread's own pseudo-handle.
+        Quiet(unsafe { SetThreadPriority(GetCurrentThread(), THREAD_MODE_BACKGROUND_BEGIN) }.is_ok())
     }
 }
 
 impl Drop for Quiet {
     fn drop(&mut self) {
-        #[cfg(windows)]
         if self.0 {
             use windows::Win32::System::Threading::{GetCurrentThread, SetThreadPriority, THREAD_MODE_BACKGROUND_END};
             // SAFETY: the same thread that began background mode ends it.
             let _ = unsafe { SetThreadPriority(GetCurrentThread(), THREAD_MODE_BACKGROUND_END) };
         }
-        #[cfg(not(windows))]
-        let _ = self.0;
     }
 }
 

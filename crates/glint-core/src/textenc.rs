@@ -117,10 +117,7 @@ fn guess(bytes: &[u8], truncated: bool) -> &'static Encoding {
 /// aren't Unicode (what old files on this PC were most likely saved in).
 fn region_hint() -> Option<&'static [u8]> {
     // SAFETY: the call takes nothing and returns a number.
-    #[cfg(windows)]
     let page = unsafe { windows::Win32::Globalization::GetACP() };
-    #[cfg(not(windows))]
-    let page = 1252u32;
     Some(match page {
         1256 => b"eg",
         1251 => b"ru",

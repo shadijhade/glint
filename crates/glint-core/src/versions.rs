@@ -45,18 +45,13 @@ pub fn is_shadow_root(path: &str) -> bool {
 
 /// Every shadow copy: the service's answer (exact times), VSS's (as an administrator), or found by name.
 pub fn snapshots() -> Vec<Snapshot> {
-    #[cfg(windows)]
-    {
-        if let Ok(all) = shadui_index::client::snapshots() {
-            return all;
-        }
-        if let Ok(all) = shadui_index::shadow::list() {
-            return all;
-        }
-        shadui_index::shadow::probe()
+    if let Ok(all) = shadui_index::client::snapshots() {
+        return all;
     }
-    #[cfg(not(windows))]
-    Vec::new()
+    if let Ok(all) = shadui_index::shadow::list() {
+        return all;
+    }
+    shadui_index::shadow::probe()
 }
 
 /// A file or folder in each shadow copy that has it, newest first: a file only where it differs from

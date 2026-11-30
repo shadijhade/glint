@@ -175,7 +175,6 @@ fn short(folder: &str) -> String {
 
 /// Name search (as typed and with a typo) over every fixed drive, and a folder's size, through the
 /// instant search service, end to end as the app asks (the pipe included). Skipped when it isn't running.
-#[cfg(windows)]
 fn index(runs: usize, add: &mut impl FnMut(String, (f64, f64, u64))) {
     use shadui_index::client::{self, Event};
     if client::status().is_err() {
@@ -219,10 +218,6 @@ fn index(runs: usize, add: &mut impl FnMut(String, (f64, f64, u64))) {
     );
 }
 
-#[cfg(not(windows))]
-fn index(_: usize, _: &mut impl FnMut(String, (f64, f64, u64))) {}
-
-#[cfg(windows)]
 fn fixed_drives() -> Vec<String> {
     use windows::Win32::Storage::FileSystem::{GetDriveTypeW, GetLogicalDrives};
     use windows::core::HSTRING;
@@ -290,7 +285,6 @@ fn copy_all(files: &[PathBuf], to: &Path, threads: usize) -> u64 {
     copied.into_inner()
 }
 
-#[cfg(windows)]
 fn copy_file(from: &Path, to: &Path) -> bool {
     use windows::Win32::Storage::FileSystem::{COPY_FILE_COPY_SYMLINK, CopyFileExW};
     use windows::core::HSTRING;
@@ -307,11 +301,6 @@ fn copy_file(from: &Path, to: &Path) -> bool {
         )
     }
     .is_ok()
-}
-
-#[cfg(not(windows))]
-fn copy_file(from: &Path, to: &Path) -> bool {
-    std::fs::copy(from, to).is_ok()
 }
 
 #[cfg(test)]

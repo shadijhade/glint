@@ -240,7 +240,6 @@ fn clones_supported(path: &str) -> bool {
 }
 
 #[cfg(test)]
-#[cfg(windows)]
 mod tests {
     use super::*;
 

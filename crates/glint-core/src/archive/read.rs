@@ -625,7 +625,6 @@ pub(super) fn zip_name(raw: &[u8], utf8: bool) -> String {
     oem_name(raw)
 }
 
-#[cfg(windows)]
 fn oem_name(raw: &[u8]) -> String {
     use windows::Win32::Globalization::{CP_OEMCP, MULTI_BYTE_TO_WIDE_CHAR_FLAGS, MultiByteToWideChar};
     let flags = MULTI_BYTE_TO_WIDE_CHAR_FLAGS(0);
@@ -638,11 +637,6 @@ fn oem_name(raw: &[u8]) -> String {
     // SAFETY: the output slice is the `len` units the first call asked for.
     let written = unsafe { MultiByteToWideChar(CP_OEMCP, flags, raw, Some(&mut wide)) };
     String::from_utf16_lossy(&wide[..written.max(0) as usize])
-}
-
-#[cfg(not(windows))]
-fn oem_name(raw: &[u8]) -> String {
-    String::from_utf8_lossy(raw).into_owned()
 }
 
 /// The exact modification time from a zip entry's extra fields, when it has one: NTFS (0x000a,
@@ -717,7 +711,6 @@ fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
 }
 
 /// How far ahead of UTC this PC's clock is at that local time, in milliseconds.
-#[cfg(windows)]
 fn local_offset_ms(t: &zip::DateTime) -> i64 {
     use windows::Win32::Foundation::{FILETIME, SYSTEMTIME};
     use windows::Win32::System::Time::{SystemTimeToFileTime, TzSpecificLocalTimeToSystemTime};
@@ -741,11 +734,6 @@ fn local_offset_ms(t: &zip::DateTime) -> i64 {
     }
     let ticks = |f: FILETIME| ((f.dwHighDateTime as i64) << 32) | f.dwLowDateTime as i64;
     (ticks(a) - ticks(b)) / 10_000
-}
-
-#[cfg(not(windows))]
-fn local_offset_ms(_: &zip::DateTime) -> i64 {
-    0
 }
 
 impl ZipSource {

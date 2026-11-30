@@ -91,7 +91,6 @@ pub async fn recent_forget(paths: Vec<String>) -> Result<(), String> {
     .await
 }
 
-#[cfg(windows)]
 mod imp {
     use super::{Entry, MOST};
     use std::collections::HashSet;
@@ -211,23 +210,6 @@ mod imp {
     }
 }
 
-#[cfg(not(windows))]
-mod imp {
-    use super::Entry;
-    use std::collections::HashSet;
-    use std::path::{Path, PathBuf};
-
-    pub fn target(_shortcut: &Path) -> Option<String> {
-        None
-    }
-
-    pub fn forget(_shortcuts: &[(PathBuf, i64)], _wanted: &HashSet<String>) {}
-
-    pub fn items(_shortcuts: &[(PathBuf, i64)]) -> Vec<Entry> {
-        Vec::new()
-    }
-}
-
 /// Whether a path's drive is one that answers now: a local drive that's there; a share is taken as
 /// reachable only while its computer answers File Explorer's own check (fsx::on_other_computer's
 /// shares are left out, as asking one that's gone can take half a minute).
@@ -253,7 +235,6 @@ mod tests {
         assert!(reachable(r"C:\Windows"));
     }
 
-    #[cfg(windows)]
     #[test]
     #[ignore = "reads this account's Recent Items"]
     fn lists_this_accounts_recent_items() {

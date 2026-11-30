@@ -96,7 +96,6 @@ fn files(folders: &[String]) -> Vec<Entry> {
     found
 }
 
-#[cfg(windows)]
 fn from_index(folders: &[String]) -> Option<Vec<Entry>> {
     use shadui_index::client::{self, Event};
     let query = format!("ext:{}", KINDS.join(";"));
@@ -134,11 +133,6 @@ fn from_index(folders: &[String]) -> Option<Vec<Entry>> {
     })
     .ok()?;
     whole.then_some(found)
-}
-
-#[cfg(not(windows))]
-fn from_index(_folders: &[String]) -> Option<Vec<Entry>> {
-    None
 }
 
 /// Every photo and video below the folders, walked (hidden and system folders, and links, left out).

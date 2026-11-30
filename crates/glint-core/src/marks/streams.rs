@@ -6,7 +6,6 @@
 use glint_model::marks::Marks;
 
 /// The marks in `path`'s streams; None when it has no `glint.*` stream, or they can't be read.
-#[cfg(windows)]
 pub fn read(path: &str) -> Option<Marks> {
     use glint_model::marks::{COMMENT_CAP, LABEL_CAP};
     if is_root(path) {
@@ -29,7 +28,6 @@ pub fn read(path: &str) -> Option<Marks> {
 }
 
 /// Writes `marks` into `path`'s streams, each alone (an empty one's stream goes), with the file's dates kept.
-#[cfg(windows)]
 pub fn write(path: &str, marks: &Marks) -> Result<(), String> {
     use glint_model::marks::{COMMENT_CAP, LABEL_CAP, TAGS_CAP};
     use std::io::Write;
@@ -108,27 +106,14 @@ pub fn write(path: &str, marks: &Marks) -> Result<(), String> {
     result
 }
 
-#[cfg(not(windows))]
-pub fn read(_path: &str) -> Option<Marks> {
-    None
-}
-
-#[cfg(not(windows))]
-pub fn write(_path: &str, _marks: &Marks) -> Result<(), String> {
-    Err("Marks in the file need Windows".into())
-}
-
-#[cfg(windows)]
 use glint_model::marks::{STREAM_COMMENT, STREAM_LABEL, STREAM_TAGS};
 
 /// The path of one of the item's streams, as `tags::stream_of` makes it.
-#[cfg(windows)]
 fn stream_of(path: &str, stream: &str) -> String {
     format!("{}:{stream}", path.trim_end_matches(['\\', '/']))
 }
 
 /// A drive's root (`C:\`, `\\server\share\`): it takes no marks.
-#[cfg(windows)]
 fn is_root(path: &str) -> bool {
     let p = path.trim_end_matches(['\\', '/']);
     if let Some(unc) = p.strip_prefix(r"\\") {
@@ -139,14 +124,12 @@ fn is_root(path: &str) -> bool {
 }
 
 /// The label from a stream's bytes: its first line with anything in it.
-#[cfg(windows)]
 fn label_of(bytes: &[u8]) -> Option<String> {
     let text = String::from_utf8_lossy(bytes);
     text.lines().map(str::trim).find(|l| !l.is_empty()).map(str::to_string)
 }
 
 /// The comment from a stream's bytes (cut at the cap, so a broken last character goes).
-#[cfg(windows)]
 fn comment_of(bytes: &[u8]) -> Option<String> {
     let text = match std::str::from_utf8(bytes) {
         Ok(t) => t.to_string(),
@@ -159,7 +142,6 @@ fn comment_of(bytes: &[u8]) -> Option<String> {
 }
 
 /// At most `cap` bytes of one of the item's streams.
-#[cfg(windows)]
 fn read_stream(path: &str, stream: &str, cap: usize) -> Option<Vec<u8>> {
     use std::io::Read;
     let mut bytes = Vec::new();
@@ -172,7 +154,6 @@ fn read_stream(path: &str, stream: &str, cap: usize) -> Option<Vec<u8>> {
 }
 
 /// Which of [tags, label, comment] the item has a stream for: one query of its stream listing.
-#[cfg(windows)]
 fn listing(path: &str) -> Option<[bool; 3]> {
     use std::os::windows::fs::OpenOptionsExt;
     use std::os::windows::io::AsRawHandle;
@@ -234,7 +215,6 @@ fn listing(path: &str) -> Option<[bool; 3]> {
 }
 
 /// Whether `raw` (a stream's name as `FILE_STREAM_INFO` gives it: UTF-16LE) is `:{stream}:$DATA`, in any case.
-#[cfg(windows)]
 fn names_stream(raw: &[u8], stream: &str) -> bool {
     let (units, rest) = raw.as_chunks::<2>();
     let wanted = [":", stream, ":$DATA"].into_iter().flat_map(str::bytes);
@@ -246,7 +226,6 @@ fn names_stream(raw: &[u8], stream: &str) -> bool {
 }
 
 /// Walks `FILE_STREAM_INFO` entries: next offset (u32), name length in bytes (u32), two sizes (i64 each), the name.
-#[cfg(windows)]
 fn walk(bytes: &[u8]) -> [bool; 3] {
     let u32_at = |at: usize| {
         bytes
@@ -277,7 +256,6 @@ fn walk(bytes: &[u8]) -> [bool; 3] {
 }
 
 #[cfg(test)]
-#[cfg(windows)]
 mod tests {
     use super::*;
     use crate::marks::caps;

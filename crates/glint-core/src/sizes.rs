@@ -186,16 +186,10 @@ fn parse(json: &str) -> Result<(u64, Vec<(String, u64)>), String> {
 
 /// The index's answer for `path`, if its service runs and has the folder. Junctions and links are
 /// resolved first: the index knows each folder by its real path.
-#[cfg(windows)]
 fn index_sizes(path: &str) -> Option<(u64, Vec<(String, u64)>)> {
     let real = std::fs::canonicalize(path).ok()?;
     let sizes = shadui_index::client::sizes(&real.to_string_lossy()).ok()?;
     Some((sizes.total, sizes.sizes))
-}
-
-#[cfg(not(windows))]
-fn index_sizes(_: &str) -> Option<(u64, Vec<(String, u64)>)> {
-    None
 }
 
 /// The worker measuring what's in `path`, one level deep (files come too: the list takes folders' sizes
@@ -276,7 +270,6 @@ pub fn cancel_folder_sizes(state: State<AppState>, lane: String) {
 mod tests {
     use super::*;
 
-    #[cfg(windows)]
     #[test]
     fn parses_pdu_json() {
         let json = r#" {"schema-version":"2026-04-02","pdu":"0.24.0","unit":"bytes","tree":{"name":"C:\\repo","size":12076482,"children":[{"name":".git","size":5778575,"children":[]},{"name":"src","size":92090,"children":[]}]}}"#;

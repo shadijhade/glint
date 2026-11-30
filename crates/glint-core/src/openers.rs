@@ -191,7 +191,6 @@ pub async fn open_in(id: String, path: String) -> Result<(), String> {
         let mut command = Command::new(program);
         command.args(args);
         // yazi on its own needs a console of its own.
-        #[cfg(windows)]
         if id == "yazi" && wt.is_none() {
             use std::os::windows::process::CommandExt;
             command.creation_flags(0x10);

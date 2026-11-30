@@ -86,7 +86,6 @@ fn delete_ads(path: &str, stream_name: &str) -> Result<(), String> {
 // Alternate Data Streams
 // ---------------------------------------------------------------------------
 
-#[cfg(windows)]
 pub(crate) fn list_streams(path: &str) -> Vec<NtfsStream> {
     use std::os::windows::ffi::OsStrExt;
     use windows::Win32::Storage::FileSystem::{
@@ -146,11 +145,6 @@ pub(crate) fn list_streams(path: &str) -> Vec<NtfsStream> {
         let _ = unsafe { FindClose(handle) };
     }
     streams
-}
-
-#[cfg(not(windows))]
-pub(crate) fn list_streams(_path: &str) -> Vec<NtfsStream> {
-    Vec::new()
 }
 
 /// The zone Windows marked a downloaded file with (3: the internet, 4: restricted sites), if it was;

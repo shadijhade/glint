@@ -107,7 +107,6 @@ const RETIRED_TEMP: &[&str] = &[
 pub fn sweep() {
     sweep_sync_roots();
     // Windows keeps a packaged copy's registry writes to itself. The Store's copy declared its handler instead.
-    #[cfg(windows)]
     if !crate::packaged() {
         let _ = sweep_link_handler(r"Software\Classes", crate::verbs::installed_exe().as_deref());
     }
@@ -195,7 +194,6 @@ fn is_sync_root_folder(mount_path: &str, root: &Path) -> bool {
         && path.file_name().is_some_and(|name| name != "." && name != "..")
 }
 
-#[cfg(windows)]
 fn forget_sync_root(path: &str) {
     use windows::Win32::Storage::CloudFilters::CfUnregisterSyncRoot;
     use windows::core::PCWSTR;
@@ -204,16 +202,11 @@ fn forget_sync_root(path: &str) {
     let _ = unsafe { CfUnregisterSyncRoot(PCWSTR(wide.as_ptr())) };
 }
 
-#[cfg(not(windows))]
-fn forget_sync_root(_: &str) {}
-
 /// The value that tells Glint's handler from one another app registered.
-#[cfg(windows)]
 const LINK_HANDLER: &str = "URL:Glint link";
 
 /// Removes Glint's handler of `glint://` links under `classes` if it runs `this_copy` or a program that is gone. One
 /// that runs another copy stays, because an older Glint still opens its links.
-#[cfg(windows)]
 fn sweep_link_handler(classes: &str, this_copy: Option<&Path>) -> std::io::Result<()> {
     use crate::verbs::reg;
     let key = format!(r"{classes}\glint");
@@ -234,7 +227,7 @@ fn sweep_link_handler(classes: &str, this_copy: Option<&Path>) -> std::io::Resul
 }
 
 /// The handler as Glint 0.15 to 0.18 registered it, for the tests here and those of the uninstallers (verbs.rs).
-#[cfg(all(windows, test))]
+#[cfg(test)]
 pub(crate) fn register_link_handler(classes: &str, exe: &Path) -> std::io::Result<()> {
     use crate::verbs::reg;
     let key = format!(r"{classes}\glint");
@@ -277,7 +270,6 @@ pub fn cli() -> Option<i32> {
 mod tests {
     use super::*;
 
-    #[cfg(windows)]
     #[test]
     fn the_link_handler_goes_only_when_it_is_ours_or_its_program_is_gone() {
         use crate::verbs::reg;

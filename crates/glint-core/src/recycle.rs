@@ -87,7 +87,6 @@ pub async fn recycle_empty(window: crate::host::Window) -> Result<bool, String> 
     fsx::blocking(move || imp::empty(owner)).await
 }
 
-#[cfg(windows)]
 mod imp {
     use windows::Win32::Foundation::{E_ABORT, ERROR_CANCELLED, HWND};
     use windows::Win32::System::Com::{CoTaskMemFree, IBindCtx};
@@ -165,17 +164,6 @@ mod imp {
             }
         })
         .map_err(|e| e.to_string())?
-    }
-}
-
-#[cfg(not(windows))]
-mod imp {
-    pub fn recycled() -> Result<Vec<String>, String> {
-        Ok(Vec::new())
-    }
-
-    pub fn empty(_: isize) -> Result<bool, String> {
-        Err("This is only available on Windows".into())
     }
 }
 

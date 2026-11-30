@@ -44,10 +44,7 @@ fn gather(path: &Path, name: String, out: &mut Vec<Item>, skipped: &mut Vec<Skip
             });
         }
     };
-    #[cfg(windows)]
     let link = std::os::windows::fs::MetadataExt::file_attributes(&meta) & 0x400 != 0; // FILE_ATTRIBUTE_REPARSE_POINT
-    #[cfg(not(windows))]
-    let link = meta.file_type().is_symlink();
     if meta.is_dir() || (link && path.is_dir()) {
         if link {
             return;
@@ -87,38 +84,29 @@ fn gather(path: &Path, name: String, out: &mut Vec<Item>, skipped: &mut Vec<Skip
 
 /// The zip's date for a file: local time, as the format keeps it (1980 to 2107).
 fn zip_time(modified: SystemTime) -> Option<zip::DateTime> {
-    #[cfg(windows)]
-    {
-        use windows::Win32::Foundation::{FILETIME, SYSTEMTIME};
-        use windows::Win32::System::Time::{FileTimeToSystemTime, SystemTimeToTzSpecificLocalTime};
-        let ticks =
-            modified.duration_since(SystemTime::UNIX_EPOCH).ok()?.as_nanos() as u64 / 100 + 116_444_736_000_000_000;
-        let filetime = FILETIME {
-            dwLowDateTime: ticks as u32,
-            dwHighDateTime: (ticks >> 32) as u32,
-        };
-        let (mut utc, mut local) = (SYSTEMTIME::default(), SYSTEMTIME::default());
-        // SAFETY: each call reads one local structure and writes another; all three are alive and of the types the
-        // calls take.
-        unsafe {
-            FileTimeToSystemTime(&filetime, &mut utc).ok()?;
-            SystemTimeToTzSpecificLocalTime(None, &utc, &mut local).ok()?;
-        }
-        zip::DateTime::from_date_and_time(
-            local.wYear,
-            local.wMonth as u8,
-            local.wDay as u8,
-            local.wHour as u8,
-            local.wMinute as u8,
-            local.wSecond as u8,
-        )
-        .ok()
+    use windows::Win32::Foundation::{FILETIME, SYSTEMTIME};
+    use windows::Win32::System::Time::{FileTimeToSystemTime, SystemTimeToTzSpecificLocalTime};
+    let ticks = modified.duration_since(SystemTime::UNIX_EPOCH).ok()?.as_nanos() as u64 / 100 + 116_444_736_000_000_000;
+    let filetime = FILETIME {
+        dwLowDateTime: ticks as u32,
+        dwHighDateTime: (ticks >> 32) as u32,
+    };
+    let (mut utc, mut local) = (SYSTEMTIME::default(), SYSTEMTIME::default());
+    // SAFETY: each call reads one local structure and writes another; all three are alive and of the types the
+    // calls take.
+    unsafe {
+        FileTimeToSystemTime(&filetime, &mut utc).ok()?;
+        SystemTimeToTzSpecificLocalTime(None, &utc, &mut local).ok()?;
     }
-    #[cfg(not(windows))]
-    {
-        let _ = modified;
-        None
-    }
+    zip::DateTime::from_date_and_time(
+        local.wYear,
+        local.wMonth as u8,
+        local.wDay as u8,
+        local.wHour as u8,
+        local.wMinute as u8,
+        local.wSecond as u8,
+    )
+    .ok()
 }
 
 /// The `.glint-marks` of each folder of the archive that has a marked item, as (its name in the archive,

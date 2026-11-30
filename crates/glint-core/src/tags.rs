@@ -43,7 +43,6 @@ fn parse(text: &str) -> Vec<String> {
 #[cfg(test)]
 fn write(path: &str, tags: &[String]) -> Result<(), String> {
     use std::io::Write;
-    #[cfg(windows)]
     let times = keep_times(path);
     let result = if tags.is_empty() {
         match fs::remove_file(stream_of(path)) {
@@ -55,7 +54,6 @@ fn write(path: &str, tags: &[String]) -> Result<(), String> {
             .and_then(|mut f| f.write_all(format!("{}\n", tags.join("\n")).as_bytes()))
             .map_err(|e| e.to_string())
     };
-    #[cfg(windows)]
     if let Some(restore) = times {
         restore();
     }
@@ -64,7 +62,6 @@ fn write(path: &str, tags: &[String]) -> Result<(), String> {
 
 /// The file's dates now, and a way to put them back (writing a stream moves "Date modified"). The marks'
 /// streams are written under it too (`marks::streams`).
-#[cfg(windows)]
 pub(crate) fn keep_times(path: &str) -> Option<impl FnOnce()> {
     use std::os::windows::fs::OpenOptionsExt;
     use std::os::windows::io::AsRawHandle;
@@ -127,18 +124,10 @@ pub async fn tags_set(
 /// Every tag on the drives instant search covers, with how many items have it, most used first; Err
 /// when instant search is off (or from before tags).
 pub async fn tags_all() -> Result<Vec<(String, u64)>, String> {
-    #[cfg(windows)]
-    {
-        blocking(|| shadui_index::client::tags().map_err(|e| e.to_string())).await
-    }
-    #[cfg(not(windows))]
-    {
-        Err("Instant search needs Windows".into())
-    }
+    blocking(|| shadui_index::client::tags().map_err(|e| e.to_string())).await
 }
 
 #[cfg(test)]
-#[cfg(windows)]
 mod tests {
     use super::*;
 

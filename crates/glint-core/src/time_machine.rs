@@ -38,64 +38,56 @@ fn day_bucket(ts_ms: i64) -> i64 {
 }
 
 fn usn_moments(folder: &str) -> Vec<Moment> {
-    #[cfg(not(windows))]
-    {
-        let _ = folder;
-        Vec::new()
+    let clean = folder.trim_end_matches(['\\', '/']);
+    if clean.len() < 3 {
+        return Vec::new();
     }
-    #[cfg(windows)]
-    {
-        let clean = folder.trim_end_matches(['\\', '/']);
-        if clean.len() < 3 {
-            return Vec::new();
-        }
-        let now_ms = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map(|d| d.as_millis() as i64)
-            .unwrap_or(0);
-        let since = now_ms.saturating_sub(30 * 86_400_000);
-        let Ok(ans) = shadui_index::client::history(&shadui_index::proto::HistoryRequest {
-            query: clean.to_string(),
-            since,
-            max: 500,
-        }) else {
-            return Vec::new();
+    let now_ms = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis() as i64)
+        .unwrap_or(0);
+    let since = now_ms.saturating_sub(30 * 86_400_000);
+    let Ok(ans) = shadui_index::client::history(&shadui_index::proto::HistoryRequest {
+        query: clean.to_string(),
+        since,
+        max: 500,
+    }) else {
+        return Vec::new();
+    };
+    let prefix = format!("{clean}\\").to_lowercase();
+    let mut by_day: HashMap<i64, (i64, usize)> = HashMap::new();
+    for ev in ans.events {
+        let p_lower = ev.path.to_lowercase();
+        let Some(rest) = p_lower.strip_prefix(&prefix) else {
+            continue;
         };
-        let prefix = format!("{clean}\\").to_lowercase();
-        let mut by_day: HashMap<i64, (i64, usize)> = HashMap::new();
-        for ev in ans.events {
-            let p_lower = ev.path.to_lowercase();
-            let Some(rest) = p_lower.strip_prefix(&prefix) else {
-                continue;
-            };
-            if rest.is_empty() || rest.contains('\\') {
-                continue;
-            }
-            if matches!(
-                ev.kind,
-                shadui_index::proto::Kind::Deleted
-                    | shadui_index::proto::Kind::Recycled
-                    | shadui_index::proto::Kind::Moved
-                    | shadui_index::proto::Kind::Renamed
-            ) {
-                let day = day_bucket(ev.time);
-                let slot = by_day.entry(day).or_insert((ev.time, 0));
-                slot.0 = slot.0.max(ev.time);
-                slot.1 += 1;
-            }
+        if rest.is_empty() || rest.contains('\\') {
+            continue;
         }
-        by_day
-            .into_iter()
-            .map(|(day, (latest, count))| Moment {
-                id: format!("usn-{day}"),
-                timestamp_ms: latest,
-                label: "Journal activity".to_string(),
-                detail: format!("{count} change(s)"),
-                source: MomentSource::UsnActivity,
-                shadow_path: None,
-            })
-            .collect()
+        if matches!(
+            ev.kind,
+            shadui_index::proto::Kind::Deleted
+                | shadui_index::proto::Kind::Recycled
+                | shadui_index::proto::Kind::Moved
+                | shadui_index::proto::Kind::Renamed
+        ) {
+            let day = day_bucket(ev.time);
+            let slot = by_day.entry(day).or_insert((ev.time, 0));
+            slot.0 = slot.0.max(ev.time);
+            slot.1 += 1;
+        }
     }
+    by_day
+        .into_iter()
+        .map(|(day, (latest, count))| Moment {
+            id: format!("usn-{day}"),
+            timestamp_ms: latest,
+            label: "Journal activity".to_string(),
+            detail: format!("{count} change(s)"),
+            source: MomentSource::UsnActivity,
+            shadow_path: None,
+        })
+        .collect()
 }
 
 /// Receives a batch of moments as soon as one source has them. Batches arrive in whatever order the sources
@@ -184,79 +176,71 @@ pub(crate) fn inspect_moment_sync(folder: &str, moment: &Moment) -> Result<Vec<T
 }
 
 fn inspect_usn_moment(folder: &str, moment: &Moment, now_entries: &[FileEntry]) -> Result<Vec<TimeEntry>, String> {
-    #[cfg(not(windows))]
-    {
-        let _ = (folder, moment, now_entries);
-        Ok(Vec::new())
-    }
-    #[cfg(windows)]
-    {
-        let clean = folder.trim_end_matches(['\\', '/']);
-        let day = day_bucket(moment.timestamp_ms);
-        let ans = shadui_index::client::history(&shadui_index::proto::HistoryRequest {
-            query: clean.to_string(),
-            since: day,
-            max: 500,
-        })
-        .map_err(|e| e.to_string())?;
-        let prefix = format!("{clean}\\").to_lowercase();
-        let mut synthetic_then = now_entries.to_vec();
-        let mut usn_targets: HashMap<String, (Option<String>, String)> = HashMap::new();
+    let clean = folder.trim_end_matches(['\\', '/']);
+    let day = day_bucket(moment.timestamp_ms);
+    let ans = shadui_index::client::history(&shadui_index::proto::HistoryRequest {
+        query: clean.to_string(),
+        since: day,
+        max: 500,
+    })
+    .map_err(|e| e.to_string())?;
+    let prefix = format!("{clean}\\").to_lowercase();
+    let mut synthetic_then = now_entries.to_vec();
+    let mut usn_targets: HashMap<String, (Option<String>, String)> = HashMap::new();
 
-        for ev in ans.events {
-            if day_bucket(ev.time) != day {
-                continue;
-            }
-            let p_lower = ev.path.to_lowercase();
-            let Some(rest) = p_lower.strip_prefix(&prefix) else {
-                continue;
-            };
-            if rest.is_empty() || rest.contains('\\') {
-                continue;
-            }
-            if !matches!(
-                ev.kind,
-                shadui_index::proto::Kind::Deleted
-                    | shadui_index::proto::Kind::Recycled
-                    | shadui_index::proto::Kind::Moved
-                    | shadui_index::proto::Kind::Renamed
-            ) {
-                continue;
-            }
-            let name = ev.path.rsplit('\\').next().unwrap_or(&ev.path).to_string();
-            let key = name.to_lowercase();
-            if usn_targets.contains_key(&key) {
-                continue;
-            }
-            if !now_entries.iter().any(|n| n.name.eq_ignore_ascii_case(&name)) {
-                synthetic_then.push(with_details(
-                    RawEntry {
-                        name,
-                        dir: ev.dir,
-                        size: 0,
-                        modified: ev.time,
-                        ..RawEntry::default()
-                    },
-                    folder,
-                ));
-            }
-            usn_targets.insert(key, (ev.now.or(ev.to), ev.path));
+    for ev in ans.events {
+        if day_bucket(ev.time) != day {
+            continue;
         }
-
-        Ok(diff_entries(&synthetic_then, now_entries, |entry| {
-            if let Some((now_path, was_path)) = usn_targets.get(&entry.name.to_lowercase()) {
-                RestoreSource::UsnMoved {
-                    now_path: now_path.clone(),
-                    was_path: was_path.clone(),
-                }
-            } else {
-                RestoreSource::UsnMoved {
-                    now_path: Some(entry.path.clone()),
-                    was_path: entry.path.clone(),
-                }
-            }
-        }))
+        let p_lower = ev.path.to_lowercase();
+        let Some(rest) = p_lower.strip_prefix(&prefix) else {
+            continue;
+        };
+        if rest.is_empty() || rest.contains('\\') {
+            continue;
+        }
+        if !matches!(
+            ev.kind,
+            shadui_index::proto::Kind::Deleted
+                | shadui_index::proto::Kind::Recycled
+                | shadui_index::proto::Kind::Moved
+                | shadui_index::proto::Kind::Renamed
+        ) {
+            continue;
+        }
+        let name = ev.path.rsplit('\\').next().unwrap_or(&ev.path).to_string();
+        let key = name.to_lowercase();
+        if usn_targets.contains_key(&key) {
+            continue;
+        }
+        if !now_entries.iter().any(|n| n.name.eq_ignore_ascii_case(&name)) {
+            synthetic_then.push(with_details(
+                RawEntry {
+                    name,
+                    dir: ev.dir,
+                    size: 0,
+                    modified: ev.time,
+                    ..RawEntry::default()
+                },
+                folder,
+            ));
+        }
+        usn_targets.insert(key, (ev.now.or(ev.to), ev.path));
     }
+
+    Ok(diff_entries(&synthetic_then, now_entries, |entry| {
+        if let Some((now_path, was_path)) = usn_targets.get(&entry.name.to_lowercase()) {
+            RestoreSource::UsnMoved {
+                now_path: now_path.clone(),
+                was_path: was_path.clone(),
+            }
+        } else {
+            RestoreSource::UsnMoved {
+                now_path: Some(entry.path.clone()),
+                was_path: entry.path.clone(),
+            }
+        }
+    }))
 }
 
 /// Restores `item` back into `folder` (either beside existing items or replacing via Recycle Bin).

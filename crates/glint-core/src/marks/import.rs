@@ -346,7 +346,6 @@ fn whole(raw: &str, c: &Ctx) -> Made {
 }
 
 /// The local drives' letters (fixed, removable, RAM): where a `?:` path is looked for.
-#[cfg(windows)]
 fn local_drives() -> Vec<char> {
     use windows::Win32::Storage::FileSystem::{GetDriveTypeW, GetLogicalDrives};
     use windows::core::PCWSTR;
@@ -363,14 +362,8 @@ fn local_drives() -> Vec<char> {
         .collect()
 }
 
-#[cfg(not(windows))]
-fn local_drives() -> Vec<char> {
-    Vec::new()
-}
-
 /// The root (`D:\`) of the local drive whose volume serial number is `serial`. XYplorer's storage 4 names drives
 /// by it.
-#[cfg(windows)]
 fn serial_root(serial: u32) -> Option<String> {
     use windows::Win32::Storage::FileSystem::GetVolumeInformationW;
     use windows::core::HSTRING;
@@ -386,11 +379,6 @@ fn serial_root(serial: u32) -> Option<String> {
             };
             read.is_ok() && found == serial
         })
-}
-
-#[cfg(not(windows))]
-fn serial_root(_: u32) -> Option<String> {
-    None
 }
 
 /// The drive or the server's share a path is on, as a root (`C:\`, `\\server\share\`); None for a path that is on neither.
@@ -439,12 +427,9 @@ fn roots_up(roots: &[String], check: Arc<dyn Fn(&str) -> bool + Send + Sync>, wa
 
 /// Whether a root is there: no "no disk in the drive" box for an empty card reader.
 fn root_answers(root: &str) -> bool {
-    #[cfg(windows)]
-    {
-        use windows::Win32::System::Diagnostics::Debug::{SEM_FAILCRITICALERRORS, SetThreadErrorMode};
-        // SAFETY: sets this thread's error mode and nothing else.
-        let _ = unsafe { SetThreadErrorMode(SEM_FAILCRITICALERRORS, None) };
-    }
+    use windows::Win32::System::Diagnostics::Debug::{SEM_FAILCRITICALERRORS, SetThreadErrorMode};
+    // SAFETY: sets this thread's error mode and nothing else.
+    let _ = unsafe { SetThreadErrorMode(SEM_FAILCRITICALERRORS, None) };
     std::fs::metadata(root).is_ok()
 }
 
@@ -460,59 +445,51 @@ fn real_history() -> impl Fn(&str) -> Option<String> {
     }
     let state = std::sync::Mutex::new(Asked::default());
     move |old: &str| {
-        #[cfg(windows)]
-        {
-            use shadui_index::proto::HistoryRequest;
-            if !crate::find::same_service() {
-                return None;
-            }
-            let now_ms = std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .ok()
-                .and_then(|d| i64::try_from(d.as_millis()).ok())
-                .unwrap_or(0);
-            let ask = |query: &str, into: &mut HashMap<String, String>| -> Option<bool> {
-                let request = HistoryRequest {
-                    query: query.to_string(),
-                    since: now_ms - 30 * 86_400_000,
-                    max: 10_000,
-                };
-                let answer = shadui_index::client::history(&request).ok()?;
-                // Newest first: the first event for a path says where it went last.
-                for e in answer.events {
-                    if let Some(now) = e.now.filter(|n| *n != e.path) {
-                        into.entry(e.path.to_lowercase()).or_insert(now);
-                    }
-                }
-                Some(answer.limited)
+        use shadui_index::proto::HistoryRequest;
+        if !crate::find::same_service() {
+            return None;
+        }
+        let now_ms = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .ok()
+            .and_then(|d| i64::try_from(d.as_millis()).ok())
+            .unwrap_or(0);
+        let ask = |query: &str, into: &mut HashMap<String, String>| -> Option<bool> {
+            let request = HistoryRequest {
+                query: query.to_string(),
+                since: now_ms - 30 * 86_400_000,
+                max: 10_000,
             };
-            let mut s = state.lock().unwrap_or_else(|e| e.into_inner());
-            if s.known.is_none() {
-                let mut known = HashMap::new();
-                s.full = ask("", &mut known).unwrap_or(false);
-                s.known = Some(known);
+            let answer = shadui_index::client::history(&request).ok()?;
+            // Newest first: the first event for a path says where it went last.
+            for e in answer.events {
+                if let Some(now) = e.now.filter(|n| *n != e.path) {
+                    into.entry(e.path.to_lowercase()).or_insert(now);
+                }
             }
-            let key = old.to_lowercase();
-            if let Some(now) = s.known.as_ref().and_then(|k| k.get(&key)) {
-                return Some(now.clone());
-            }
-            let folder = key.rsplit_once('\\').map(|(f, _)| f.to_string())?;
-            if !s.full || s.folders.len() >= HISTORY_FOLDERS || !s.folders.insert(folder.clone()) {
-                return None;
-            }
-            let mut more = HashMap::new();
-            ask(&folder, &mut more);
-            let found = more.get(&key).cloned();
-            if let Some(known) = s.known.as_mut() {
-                known.extend(more);
-            }
-            found
+            Some(answer.limited)
+        };
+        let mut s = state.lock().unwrap_or_else(|e| e.into_inner());
+        if s.known.is_none() {
+            let mut known = HashMap::new();
+            s.full = ask("", &mut known).unwrap_or(false);
+            s.known = Some(known);
         }
-        #[cfg(not(windows))]
-        {
-            let _ = (old, &state);
-            None
+        let key = old.to_lowercase();
+        if let Some(now) = s.known.as_ref().and_then(|k| k.get(&key)) {
+            return Some(now.clone());
         }
+        let folder = key.rsplit_once('\\').map(|(f, _)| f.to_string())?;
+        if !s.full || s.folders.len() >= HISTORY_FOLDERS || !s.folders.insert(folder.clone()) {
+            return None;
+        }
+        let mut more = HashMap::new();
+        ask(&folder, &mut more);
+        let found = more.get(&key).cloned();
+        if let Some(known) = s.known.as_mut() {
+            known.extend(more);
+        }
+        found
     }
 }
 

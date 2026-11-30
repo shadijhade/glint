@@ -16,7 +16,6 @@ pub fn report_folder(path: String) {
     *FOLDER.lock().unwrap_or_else(|e| e.into_inner()) = path;
 }
 
-#[cfg(windows)]
 mod win {
     use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
     use windows::Win32::UI::Input::KeyboardAndMouse::VK_RETURN;
@@ -137,18 +136,15 @@ mod win {
 
 /// Quick search is being summoned: the file dialog in front, if one is, is remembered for it.
 pub fn note_dialog() {
-    #[cfg(windows)]
-    {
-        let front = win::foreground();
-        DIALOG.store(
-            if win::is_file_dialog(front) {
-                front.0 as isize
-            } else {
-                0
-            },
-            Ordering::SeqCst,
-        );
-    }
+    let front = win::foreground();
+    DIALOG.store(
+        if win::is_file_dialog(front) {
+            front.0 as isize
+        } else {
+            0
+        },
+        Ordering::SeqCst,
+    );
 }
 
 /// Whether quick search was summoned over a file dialog (which a folder chosen in it then goes to).
@@ -162,14 +158,11 @@ pub fn quick_jump(folder: String) -> Result<bool, String> {
     if dialog == 0 {
         return Ok(false);
     }
-    #[cfg(windows)]
-    {
-        let hwnd = windows::Win32::Foundation::HWND(dialog as *mut _);
-        if !win::is_file_dialog(hwnd) {
-            return Ok(false);
-        }
-        win::jump(hwnd, &folder)?;
+    let hwnd = windows::Win32::Foundation::HWND(dialog as *mut _);
+    if !win::is_file_dialog(hwnd) {
+        return Ok(false);
     }
+    win::jump(hwnd, &folder)?;
     Ok(true)
 }
 
@@ -177,7 +170,6 @@ pub fn quick_jump(folder: String) -> Result<bool, String> {
 pub fn listen() {
     // SAFETY: the hot key is registered to this thread (no window), whose own queue the loop reads; `message` is a
     // local the call fills.
-    #[cfg(windows)]
     std::thread::spawn(|| unsafe {
         use windows::Win32::UI::Input::KeyboardAndMouse::{MOD_ALT, MOD_CONTROL, MOD_NOREPEAT, RegisterHotKey};
         use windows::Win32::UI::WindowsAndMessaging::{GetMessageW, MSG, WM_HOTKEY};

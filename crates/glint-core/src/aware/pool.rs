@@ -39,7 +39,6 @@ pub fn in_mta() -> bool {
 
 /// What a lane's thread does first: COM (shortcuts and the PDF reader need it), and for the quiet lane the
 /// efficiency mode and background priority. Older Windows may refuse either: the answers are ignored.
-#[cfg(windows)]
 fn begin_thread(lane: Lane) {
     use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx};
     use windows::Win32::System::Threading::{
@@ -70,9 +69,6 @@ fn begin_thread(lane: Lane) {
         }
     }
 }
-
-#[cfg(not(windows))]
-fn begin_thread(_lane: Lane) {}
 
 fn build(lane: Lane) -> Option<rayon::ThreadPool> {
     let name = match lane {
@@ -155,7 +151,6 @@ mod tests {
         }
     }
 
-    #[cfg(windows)]
     #[test]
     fn the_lanes_threads_are_in_the_multithreaded_apartment_and_others_are_not() {
         assert!(!in_mta());

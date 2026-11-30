@@ -59,7 +59,6 @@ fn with_path(command: &str, path: &str) -> String {
     }
 }
 
-#[cfg(windows)]
 mod imp {
     use super::{NewKind, with_path, without_access_key};
     use crate::thumbs::Pixels;
@@ -553,19 +552,6 @@ mod imp {
     }
 }
 
-#[cfg(not(windows))]
-mod imp {
-    use super::NewKind;
-
-    pub fn kinds() -> Vec<NewKind> {
-        Vec::new()
-    }
-
-    pub fn make(_folder: &str, _ext: &str) -> Result<Option<String>, String> {
-        Err("Only on Windows".into())
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -591,7 +577,6 @@ mod tests {
         );
     }
 
-    #[cfg(windows)]
     #[test]
     #[ignore = "reads this PC's registry"]
     fn lists_this_pcs_kinds() {

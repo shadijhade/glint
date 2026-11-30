@@ -138,7 +138,6 @@ fn ms_between(from: Instant, to: Instant) -> f64 {
 }
 
 /// Milliseconds since Windows made this process (its creation time against the clock now).
-#[cfg(windows)]
 fn process_age_ms() -> Option<f64> {
     use windows::Win32::Foundation::FILETIME;
     use windows::Win32::System::SystemInformation::GetSystemTimePreciseAsFileTime;
@@ -156,11 +155,6 @@ fn process_age_ms() -> Option<f64> {
     let now = unsafe { GetSystemTimePreciseAsFileTime() };
     // FILETIME counts 100 ns.
     Some(ticks(now).saturating_sub(ticks(made)) as f64 / 10_000.0)
-}
-
-#[cfg(not(windows))]
-fn process_age_ms() -> Option<f64> {
-    None
 }
 
 #[cfg(test)]

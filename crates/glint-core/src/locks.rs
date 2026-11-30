@@ -27,7 +27,6 @@ pub fn who_locks_now(paths: Vec<String>) -> Result<LockReport, String> {
     imp::who_locks(paths)
 }
 
-#[cfg(windows)]
 mod imp {
     use super::{LockReport, LockingProcess};
     use std::collections::{HashMap, VecDeque};
@@ -437,19 +436,5 @@ mod imp {
                 "Restart Manager should detect child PID {pid} holding locked.txt"
             );
         }
-    }
-}
-
-#[cfg(not(windows))]
-mod imp {
-    use super::{LockReport, LockingProcess};
-
-    pub fn who_locks(paths: Vec<String>) -> Result<LockReport, String> {
-        Ok(LockReport {
-            paths,
-            processes: Vec::<LockingProcess>::new(),
-            files_checked: 0,
-            elapsed_ms: 0.0,
-        })
     }
 }

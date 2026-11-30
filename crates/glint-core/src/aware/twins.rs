@@ -74,16 +74,13 @@ pub fn twins(path: &str, size: u64, stop: &AtomicBool) -> Option<Vec<String>> {
 
 /// How long the drives the index has ready are remembered: a look at one file asks the service once, not once
 /// for every file looked at (a drive that starts scanning meanwhile is noticed within this long).
-#[cfg(windows)]
 const ROOTS_FRESH: std::time::Duration = std::time::Duration::from_secs(20);
 
 /// The drive roots last read from the index service, and when.
-#[cfg(windows)]
 type KnownRoots = std::sync::Mutex<Option<(std::time::Instant, Vec<String>)>>;
 
 /// The roots in `known` when they were read less than [`ROOTS_FRESH`] before `now`; otherwise what `read` finds,
 /// remembered when it is something. `read` runs with nothing locked.
-#[cfg(windows)]
 fn roots_cached(
     known: &KnownRoots,
     now: std::time::Instant,
@@ -104,7 +101,6 @@ fn roots_cached(
 
 /// The drives the index has finished scanning, as search roots; None when the service can't say, a drive is
 /// still being scanned (a "no copy" would be a guess) or none is ready.
-#[cfg(windows)]
 fn ready_roots() -> Option<Vec<String>> {
     use shadui_index::client;
     let status = client::status().ok()?;
@@ -121,7 +117,6 @@ fn ready_roots() -> Option<Vec<String>> {
 }
 
 /// The index's files of exactly `size` bytes other than `path`, in its order; None when it can't say.
-#[cfg(windows)]
 fn same_size(path: &str, size: u64) -> Option<Vec<String>> {
     use shadui_index::client::{self, Event};
     use shadui_index::proto::SearchRequest;
@@ -160,11 +155,6 @@ fn same_size(path: &str, size: u64) -> Option<Vec<String>> {
         return None;
     }
     Some(found)
-}
-
-#[cfg(not(windows))]
-fn same_size(_path: &str, _size: u64) -> Option<Vec<String>> {
-    None
 }
 
 enum Sampled {
@@ -326,7 +316,6 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 
-    #[cfg(windows)]
     #[test]
     fn the_drives_are_asked_of_the_service_once_in_a_while_not_for_every_file() {
         use std::cell::Cell;
@@ -347,7 +336,6 @@ mod tests {
         assert_eq!(asked.get(), 2, "asked again once the answer is old");
     }
 
-    #[cfg(windows)]
     #[test]
     fn a_service_that_cannot_say_is_asked_again_next_time() {
         use std::cell::Cell;

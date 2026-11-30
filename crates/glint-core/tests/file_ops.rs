@@ -1,7 +1,6 @@
 //! Glint's file operations on real files, through Windows' copy engine: what each one changes and which items it
 //! reports. Each test has its own folder. When the test ends, even if it fails, that folder and everything the test
 //! put in the Recycle Bin are deleted.
-#![cfg(windows)]
 #![expect(
     clippy::unwrap_used,
     reason = "clippy.toml allows it in the tests themselves, but not in the functions they share"

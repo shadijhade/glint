@@ -32,7 +32,6 @@ pub mod locks;
 pub mod marks;
 pub mod media;
 pub mod media_tools;
-#[cfg(windows)]
 pub mod mfapi;
 pub mod newmenu;
 pub mod ocr;
@@ -102,7 +101,6 @@ pub fn replace_contents(path: &std::path::Path, content: &[u8]) -> std::io::Resu
     };
     let written = file.write_all(content).and_then(|()| file.sync_all());
     drop(file);
-    #[cfg(windows)]
     let written = written.and_then(|()| {
         use windows::Win32::Storage::FileSystem::{REPLACEFILE_IGNORE_MERGE_ERRORS, ReplaceFileW};
         use windows::core::{HSTRING, PCWSTR};
@@ -123,8 +121,6 @@ pub fn replace_contents(path: &std::path::Path, content: &[u8]) -> std::io::Resu
         }
         .map_err(std::io::Error::from)
     });
-    #[cfg(not(windows))]
-    let written = written.and_then(|()| fs::rename(&temp, path));
     if written.is_err() {
         if path.exists() {
             let _ = fs::remove_file(&temp);
@@ -159,7 +155,6 @@ pub async fn diagnostics(app: crate::host::AppHandle) -> Result<String, String> 
             "Scoop or portable"
         };
         let mut out = format!("Glint {version} ({kind})\n");
-        #[cfg(windows)]
         let _ = writeln!(out, "{}", shadui_index::windows_version());
         for tool in tools::TOOLS {
             let found = proc::locate(tool.exe);
@@ -206,7 +201,6 @@ pub async fn diagnostics(app: crate::host::AppHandle) -> Result<String, String> 
             }
             out.push('\n');
         }
-        #[cfg(windows)]
         if let Some(log) = shadui_index::log_path() {
             let _ = writeln!(out, "Service log (administrators can open it): {}", log.display());
         }
@@ -630,7 +624,6 @@ pub fn installed_by_setup() -> bool {
 /// package: the Microsoft Store's, which Windows keeps up to date. Windows keeps such a copy's writes
 /// to the current user's registry to itself, so File Explorer's entries and the Run key can't be set
 /// from it.
-#[cfg(windows)]
 pub fn package_family() -> Option<&'static str> {
     use windows::Win32::{Foundation::ERROR_SUCCESS, Storage::Packaging::Appx::GetCurrentPackageFamilyName};
     static FAMILY: std::sync::OnceLock<Option<String>> = std::sync::OnceLock::new();
@@ -647,11 +640,6 @@ pub fn package_family() -> Option<&'static str> {
         .as_deref()
 }
 
-#[cfg(not(windows))]
-pub fn package_family() -> Option<&'static str> {
-    None
-}
-
 pub fn packaged() -> bool {
     package_family().is_some()
 }
@@ -660,7 +648,6 @@ pub fn packaged() -> bool {
 /// Program Files\WindowsApps): the instant search service it turns on goes once that package does
 /// (shadui_index::store). A test package installed from its folder (npm run msix -- --try) isn't one,
 /// so taking it out leaves the service where it is.
-#[cfg(windows)]
 pub fn store_package() -> Option<&'static str> {
     let family = package_family()?;
     let apps = std::path::Path::new(&std::env::var_os("ProgramFiles")?).join("WindowsApps");

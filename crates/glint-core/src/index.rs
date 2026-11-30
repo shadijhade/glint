@@ -7,8 +7,8 @@ use crate::host::Window;
 
 #[derive(Default)]
 pub struct IndexInfo {
-    /// "on", "off" (not installed), "stopped", "noAccess" (turned on for another user), "untrusted"
-    /// (something else holds the service's pipe), or "unsupported" (not Windows).
+    /// "on", "off" (not installed), "stopped", "noAccess" (turned on for another user) or "untrusted"
+    /// (something else holds the service's pipe).
     pub state: &'static str,
     /// The running service's version and this app's, to offer an update when they differ.
     pub version: Option<String>,
@@ -17,7 +17,6 @@ pub struct IndexInfo {
     pub error: Option<String>,
 }
 
-#[cfg(windows)]
 pub(crate) fn info() -> IndexInfo {
     use shadui_index::client::{self, Error};
     use std::sync::atomic::{AtomicBool, Ordering};
@@ -65,15 +64,6 @@ pub(crate) fn info() -> IndexInfo {
     info
 }
 
-#[cfg(not(windows))]
-pub(crate) fn info() -> IndexInfo {
-    IndexInfo {
-        state: "unsupported",
-        app_version: shadui_index::VERSION,
-        ..Default::default()
-    }
-}
-
 pub async fn index_status() -> Result<IndexInfo, String> {
     blocking(|| Ok(info())).await
 }
@@ -81,43 +71,35 @@ pub async fn index_status() -> Result<IndexInfo, String> {
 /// How many items a saved search finds below `roots`, from the index (the sidebar's counts): up to
 /// `max`, and whether there are more. None when the index doesn't cover them or doesn't run.
 pub async fn index_count(query: String, roots: Vec<String>, max: usize) -> Result<Option<(u64, bool)>, String> {
-    #[cfg(windows)]
-    {
-        blocking(move || {
-            use shadui_index::client::{self, Event};
-            let request = shadui_index::proto::SearchRequest {
-                query,
-                roots,
-                hidden: false,
-                exclude: Vec::new(),
-                max_results: Some(max.clamp(1, 100_000)),
-                fuzzy: false,
-                rank: false,
-                marks: false,
-                count_only: true,
-            };
-            let mut answer = None;
-            let mut covered = false;
-            let _ = client::search(&request, |event| {
-                match event {
-                    Event::Plan { indexed, skipped } => {
-                        covered = !indexed.is_empty() && skipped.is_empty();
-                        return covered;
-                    }
-                    Event::Done { count, limited, .. } => answer = Some((count, limited)),
-                    Event::Hits(_) => {}
+    blocking(move || {
+        use shadui_index::client::{self, Event};
+        let request = shadui_index::proto::SearchRequest {
+            query,
+            roots,
+            hidden: false,
+            exclude: Vec::new(),
+            max_results: Some(max.clamp(1, 100_000)),
+            fuzzy: false,
+            rank: false,
+            marks: false,
+            count_only: true,
+        };
+        let mut answer = None;
+        let mut covered = false;
+        let _ = client::search(&request, |event| {
+            match event {
+                Event::Plan { indexed, skipped } => {
+                    covered = !indexed.is_empty() && skipped.is_empty();
+                    return covered;
                 }
-                true
-            });
-            Ok(answer.filter(|_| covered))
-        })
-        .await
-    }
-    #[cfg(not(windows))]
-    {
-        let _ = (query, roots, max);
-        Ok(None)
-    }
+                Event::Done { count, limited, .. } => answer = Some((count, limited)),
+                Event::Hits(_) => {}
+            }
+            true
+        });
+        Ok(answer.filter(|_| covered))
+    })
+    .await
 }
 
 /// What was renamed, moved and deleted on the drives instant search covers, newest first: since
@@ -128,29 +110,21 @@ pub use shadui_index::proto::{HistoryAnswer, HistoryEvent, Kind as HistoryKind};
 pub use shadui_index::update::newer;
 
 pub async fn index_history(query: String, since: f64, max: u32) -> Result<HistoryAnswer, String> {
-    #[cfg(windows)]
-    {
-        use shadui_index::client::{Error, history};
-        use shadui_index::proto::HistoryRequest;
-        blocking(move || {
-            match history(&HistoryRequest {
-                query,
-                since: since as i64,
-                max,
-            }) {
-                Ok(answer) => Ok(answer),
-                Err(Error::Io(e)) if e.kind() == std::io::ErrorKind::UnexpectedEof => Err("tooOld".into()),
-                Err(Error::NotRunning) => Err("off".into()),
-                Err(e) => Err(e.to_string()),
-            }
-        })
-        .await
-    }
-    #[cfg(not(windows))]
-    {
-        let _ = (query, since, max);
-        Err("off".into())
-    }
+    use shadui_index::client::{Error, history};
+    use shadui_index::proto::HistoryRequest;
+    blocking(move || {
+        match history(&HistoryRequest {
+            query,
+            since: since as i64,
+            max,
+        }) {
+            Ok(answer) => Ok(answer),
+            Err(Error::Io(e)) if e.kind() == std::io::ErrorKind::UnexpectedEof => Err("tooOld".into()),
+            Err(Error::NotRunning) => Err("off".into()),
+            Err(e) => Err(e.to_string()),
+        }
+    })
+    .await
 }
 
 /// Every entry listed from the index, in a folder Windows keeps closed to this user: read-only, and
@@ -160,7 +134,6 @@ pub const CLOSED: u32 = 0x8000_0000;
 /// What's right inside a folder Windows keeps this user out of, from the index (which the service
 /// reads as the system): None when instant search is off, hasn't got the drive, or is from before it
 /// could list folders.
-#[cfg(windows)]
 pub(crate) fn listing(path: &str) -> Option<Vec<crate::fsx::Entry>> {
     let hits = shadui_index::client::list(path).ok()?;
     let entries = hits.into_iter().map(|hit| {
@@ -178,15 +151,9 @@ pub(crate) fn listing(path: &str) -> Option<Vec<crate::fsx::Entry>> {
     Some(entries.collect())
 }
 
-#[cfg(not(windows))]
-pub(crate) fn listing(_: &str) -> Option<Vec<crate::fsx::Entry>> {
-    None
-}
-
 /// The service executable that ships next to the app's own. A dev build (`tauri dev` builds only the
 /// app) also takes one from the other build profile's folder. Whatever this returns is installed as a
 /// LocalSystem service (or run elevated to get into a folder), so release builds never look anywhere else.
-#[cfg(windows)]
 pub(crate) fn bundled() -> Result<std::path::PathBuf, String> {
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
     let service = exe.with_file_name(shadui_index::SERVICE_EXE);
@@ -275,18 +242,10 @@ pub async fn index_enable(window: Window) -> Result<IndexInfo, String> {
 
 /// Stops and removes the service and its index files, after the UAC prompt.
 pub async fn index_disable(window: Window) -> Result<IndexInfo, String> {
-    #[cfg(windows)]
-    {
-        let owner = window.hwnd().ok().map(|h| h.0 as isize);
-        blocking(move || {
-            shadui_index::client::disable(&bundled()?, owner).map_err(|e| e.to_string())?;
-            Ok(info())
-        })
-        .await
-    }
-    #[cfg(not(windows))]
-    {
-        let _ = window;
-        Err("Instant search needs Windows and NTFS".into())
-    }
+    let owner = window.hwnd().ok().map(|h| h.0 as isize);
+    blocking(move || {
+        shadui_index::client::disable(&bundled()?, owner).map_err(|e| e.to_string())?;
+        Ok(info())
+    })
+    .await
 }

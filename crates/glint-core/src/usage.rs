@@ -46,7 +46,6 @@ enum Indexed {
 
 /// Asks the index for its map of `path`. Junctions and links are resolved first: the index knows each
 /// folder by its real path.
-#[cfg(windows)]
 fn index_usage(path: &str, depth: u32, max_items: u32, since: Option<i64>) -> Indexed {
     use shadui_index::client::{Error, usage};
     use shadui_index::proto::UsageRequest;
@@ -63,11 +62,6 @@ fn index_usage(path: &str, depth: u32, max_items: u32, since: Option<i64>) -> In
         Err(Error::Io(e)) if e.kind() == std::io::ErrorKind::UnexpectedEof => Indexed::TooOld,
         Err(_) => Indexed::No,
     }
-}
-
-#[cfg(not(windows))]
-fn index_usage(_: &str, _: u32, _: u32, _: Option<i64>) -> Indexed {
-    Indexed::No
 }
 
 /// Maps `path` down to `depth` levels with at most `max_items` items (the biggest); with `since` (Unix ms), what

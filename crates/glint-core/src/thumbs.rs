@@ -474,14 +474,11 @@ impl Thumbs {
     /// Starts the worker threads a moment after the app opens (once its first folder is up), so the
     /// first thumbnails don't wait for the shell to load its thumbnail cache: about 50 ms, once.
     pub fn warm_up(&self) {
-        #[cfg(windows)]
-        {
-            let shared = self.0.clone();
-            std::thread::spawn(move || {
-                std::thread::sleep(std::time::Duration::from_secs(1));
-                start(&shared);
-            });
-        }
+        let shared = self.0.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_secs(1));
+            start(&shared);
+        });
     }
 }
 
@@ -498,7 +495,6 @@ fn workers() -> (usize, usize) {
     (2, (cores / 2).clamp(2, 8))
 }
 
-#[cfg(windows)]
 fn start(shared: &Arc<Shared>) {
     shared.started.call_once(|| {
         let (lookups, makers) = workers();
@@ -512,7 +508,6 @@ fn start(shared: &Arc<Shared>) {
     });
 }
 
-#[cfg(windows)]
 fn work(shared: &Shared, makes: bool) {
     win::init_thread(makes);
     win::warm_up();
@@ -604,9 +599,6 @@ async fn request(
         modified: modified as i64,
         bytes: bytes as u64,
     };
-    if !cfg!(windows) {
-        return Ok(Thumb::none(true).answer(ThumbFrom::Cache));
-    }
     // A file in an archive: the thumbnail is made of a temp copy of it (extracted once, within a
     // budget); one that can't be extracted has none.
     if ahead && crate::archive::maybe_inside(&path) {
@@ -647,7 +639,6 @@ async fn request(
             shared.idle_lookups.load(std::sync::atomic::Ordering::Relaxed) > 0,
         )
     };
-    #[cfg(windows)]
     start(shared);
     if wake_lookup {
         shared.work.notify_one();
@@ -720,7 +711,6 @@ pub fn straighten_alpha(bgra: &mut [u8]) {
     }
 }
 
-#[cfg(windows)]
 pub(crate) mod win {
     use super::{Outcome, Pixels, from_smaller_size, straighten_alpha};
     use std::path::Path;
@@ -1545,7 +1535,6 @@ mod tests {
 
     /// Windows' answers for real files: a wallpaper Windows ships (made once, then from its cache), and
     /// files that have no thumbnail.
-    #[cfg(windows)]
     #[test]
     fn reads_windows_thumbnails() {
         win::init_thread(false);
@@ -1575,7 +1564,6 @@ mod tests {
         ));
     }
 
-    #[cfg(windows)]
     #[test]
     fn draws_a_pdfs_first_page() {
         // A one-page PDF (200 × 100 points, a filled rectangle), its cross-references worked out as it's written.

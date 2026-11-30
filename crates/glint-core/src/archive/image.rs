@@ -237,9 +237,7 @@ impl ImageSource {
             .stdout(Stdio::piped())
             .stderr(Stdio::null());
         let mut child = command.spawn().map_err(|e| Failure::Io(e.to_string()))?;
-        #[cfg(windows)]
         let job = crate::proc::Job::ending().ok();
-        #[cfg(windows)]
         if let Some(job) = &job {
             let _ = job.assign(&child);
         }

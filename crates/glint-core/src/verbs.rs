@@ -56,11 +56,9 @@ pub fn repair(app: &AppHandle) {
     imp::repair(app);
 }
 
-#[cfg(windows)]
 pub(crate) use imp::reg;
 /// The current user's registry and the exe its entries run, for the Run key too (Start with Windows), the Jump
 /// List and the tray's File Explorer entries.
-#[cfg(windows)]
 pub use imp::{installed_exe, launch_exe};
 
 /// Whether a double-click on a folder opens it in Glint (its entry is the folders' default): then File Explorer's
@@ -69,7 +67,6 @@ pub fn folders_open_here() -> bool {
     imp::folders_open_here()
 }
 
-#[cfg(windows)]
 mod imp {
     use super::Integration;
     use crate::host::AppHandle;
@@ -951,25 +948,5 @@ mod imp {
             assert_eq!(reg::get_string(&folders, "").as_deref(), Some("ThirdApp"));
             assert!(!reg::exists(&verbs.key(FOLDERS)));
         }
-    }
-}
-
-#[cfg(not(windows))]
-mod imp {
-    use super::Integration;
-    use crate::host::AppHandle;
-
-    pub fn status(_app: &AppHandle) -> Integration {
-        Integration::default()
-    }
-
-    pub fn set(_app: &AppHandle, _menu: bool, _by_default: bool, _win_e: Option<bool>) -> Result<(), String> {
-        Err("File Explorer is Windows'".into())
-    }
-
-    pub fn repair(_app: &AppHandle) {}
-
-    pub fn folders_open_here() -> bool {
-        false
     }
 }
