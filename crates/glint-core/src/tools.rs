@@ -4,20 +4,85 @@
 //! on GitHub, pinned by its SHA-256 and checked before anything is unpacked. Their arguments are built in
 //! Rust from typed options, like rg's and fd's. (pdu's engine is built in: sizes.rs.)
 
+use crate::archive;
 use crate::checksums::hex;
-use crate::fsx::blocking;
 use crate::host::State;
+use crate::host::async_runtime::{JoinError, spawn_blocking};
 use crate::host::ipc::Channel;
 use crate::proc::{self, Lanes, Origin};
 use sha2::{Digest, Sha256};
 use std::collections::HashMap;
 use std::fs::{self, File};
-use std::io::{Read, Write};
+use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
+
+/// Why something in this module failed. The window shows the text, and so does the installer ([`cli`]).
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    #[error("No tool is called {0}")]
+    Unknown(String),
+    #[error("{0} isn't installed. Settings → Tools installs it.")]
+    NotInstalled(&'static str),
+    #[error("{0} was installed, but Glint can't find it yet (restarting Glint may help)")]
+    NotFound(&'static str),
+    #[error("cancelled")]
+    Cancelled,
+    /// Why each way to install a tool failed, in the order they were tried.
+    #[error("{}", joined(.0))]
+    AllFailed(Vec<Error>),
+    /// What winget said last, or why it didn't run.
+    #[error("winget: {0}")]
+    Winget(String),
+    #[error("Glint's data folder isn't available")]
+    NoDataFolder,
+    /// The server couldn't be reached.
+    #[error("Couldn't download {name}: {error}")]
+    Unreachable { name: &'static str, error: reqwest::Error },
+    /// The server answered with an error.
+    #[error("Couldn't download {name}: {error}")]
+    Refused { name: &'static str, error: reqwest::Error },
+    #[error("The download of {name} broke off: {error}")]
+    BrokeOff { name: &'static str, error: reqwest::Error },
+    /// The server said how big it is.
+    #[error("{0}'s download is bigger than expected, so it wasn't downloaded")]
+    TooBig(&'static str),
+    #[error("{0}'s download is bigger than expected, so it was stopped")]
+    GrewTooBig(&'static str),
+    #[error("The download didn't match {0}'s published checksum, so it was thrown away")]
+    WrongChecksum(&'static str),
+    #[error("The download holds no 7z archive Glint can open")]
+    NoArchive,
+    #[error("{0} isn't in the download")]
+    NotInDownload(String),
+    #[error("{0} is too big")]
+    FileTooBig(String),
+    #[error("The copy there now is in use, so it can't be replaced yet ({0})")]
+    InUse(io::Error),
+    #[error("Glint didn't download {0}, so it leaves it alone")]
+    NotDownloaded(&'static str),
+    #[error("Couldn't remove {name} (is it running?): {error}")]
+    NotRemoved { name: &'static str, error: io::Error },
+    /// The HTTP client couldn't be made.
+    #[error(transparent)]
+    Client(reqwest::Error),
+    #[error(transparent)]
+    Zip(#[from] zip::result::ZipError),
+    #[error(transparent)]
+    Tar(#[from] archive::MemberError),
+    #[error(transparent)]
+    Io(#[from] io::Error),
+    #[error(transparent)]
+    Task(#[from] JoinError),
+}
+
+fn joined(errors: &[Error]) -> String {
+    let texts: Vec<String> = errors.iter().map(Error::to_string).collect();
+    texts.join("; then ")
+}
 
 /// A program Glint can use, and where it comes from: winget, where the PC has it and winget has the tool
 /// (so it's on PATH, where terminals find it too), else the tool's own release, so every tool installs on
@@ -191,10 +256,9 @@ pub fn folder_of(id: &str) -> Option<PathBuf> {
 }
 
 /// A tool, ready to run without a console window; an error that says it isn't installed otherwise.
-pub fn command(id: &str) -> Result<Command, String> {
-    let tool = get(id).ok_or_else(|| format!("No tool is called {id}"))?;
-    let (exe, _) = proc::locate(tool.exe)
-        .ok_or_else(|| format!("{} isn't installed. Settings → Tools installs it.", tool.name))?;
+pub fn command(id: &str) -> Result<Command, Error> {
+    let tool = get(id).ok_or_else(|| Error::Unknown(id.into()))?;
+    let (exe, _) = proc::locate(tool.exe).ok_or(Error::NotInstalled(tool.name))?;
     let mut command = Command::new(exe);
     proc::no_window(&mut command);
     Ok(command)
@@ -280,9 +344,9 @@ fn older(have: &str, pinned: &str) -> bool {
 }
 
 /// Every tool, where it runs from and its version (each asked at once, so a slow one doesn't hold the rest).
-pub async fn tools_status() -> Result<Vec<ToolStatus>, String> {
-    blocking(|| {
-        Ok(std::thread::scope(|scope| {
+pub async fn tools_status() -> Result<Vec<ToolStatus>, JoinError> {
+    spawn_blocking(|| {
+        std::thread::scope(|scope| {
             TOOLS
                 .iter()
                 .map(|tool| scope.spawn(move || status(tool)))
@@ -290,7 +354,7 @@ pub async fn tools_status() -> Result<Vec<ToolStatus>, String> {
                 .into_iter()
                 .filter_map(|h| h.join().ok())
                 .collect()
-        }))
+        })
     })
     .await
 }
@@ -420,7 +484,7 @@ pub async fn tool_install(
     id: String,
     on_progress: Channel<Progress>,
     installs: State<'_, Installs>,
-) -> Result<ToolStatus, String> {
+) -> Result<ToolStatus, Error> {
     install(&id, on_progress, &installs).await
 }
 
@@ -428,15 +492,15 @@ pub(crate) async fn install(
     id: &str,
     on_progress: Channel<Progress>,
     installs: &Installs,
-) -> Result<ToolStatus, String> {
-    let tool = get(id).ok_or_else(|| format!("No tool is called {id}"))?;
+) -> Result<ToolStatus, Error> {
+    let tool = get(id).ok_or_else(|| Error::Unknown(id.into()))?;
     // The ways to get it, in order (None is its release). The release first: the version Glint is tested with,
     // checked against its SHA-256, for this account alone (no administrator prompt, no winget source to refresh),
     // and Glint knows what it put there. winget went first until 0.12 and made most of the trouble people wrote
     // about: slow, now and then a prompt, a newer version than Glint knows, and a copy on PATH that the one Glint
     // downloaded earlier stood in front of, so Update never ended. winget is tried only when the release can't be
     // had (a network that blocks GitHub), and never over a copy Glint downloaded, which would still stand in front.
-    let downloaded = blocking(move || Ok(matches!(proc::locate(tool.exe), Some((_, Origin::Downloaded))))).await?;
+    let downloaded = spawn_blocking(move || matches!(proc::locate(tool.exe), Some((_, Origin::Downloaded)))).await?;
     let mut ways: Vec<Option<PathBuf>> = vec![None];
     if !tool.bundled && !downloaded && !tool.winget.is_empty() {
         ways.extend(winget().map(Some));
@@ -456,11 +520,11 @@ pub(crate) async fn install(
         };
         match tried {
             Ok(found) => return Ok(found),
-            Err(e) if e == "cancelled" => return Err(e),
+            Err(Error::Cancelled) => return Err(Error::Cancelled),
             Err(e) => failed.push(e),
         }
     }
-    Err(failed.join("; then "))
+    Err(Error::AllFailed(failed))
 }
 
 /// Installs a tool with winget; its status, once Glint finds it.
@@ -469,11 +533,11 @@ async fn with_winget(
     winget: PathBuf,
     progress: Channel<Progress>,
     installs: &Installs,
-) -> Result<ToolStatus, String> {
+) -> Result<ToolStatus, Error> {
     let lane = installs.winget.clone();
-    blocking(move || winget_install(&winget, tool.winget, &lane, tool.id, &progress))
+    spawn_blocking(move || winget_install(&winget, tool.winget, &lane, tool.id, &progress))
         .await
-        .map_err(|e| if e == "cancelled" { e } else { format!("winget: {e}") })?;
+        .map_err(|e| Error::Winget(e.to_string()))??;
     found(tool).await
 }
 
@@ -482,7 +546,7 @@ async fn from_release(
     tool: &'static Tool,
     progress: &Channel<Progress>,
     installs: &Installs,
-) -> Result<ToolStatus, String> {
+) -> Result<ToolStatus, Error> {
     let stop = installs.begin(tool.id);
     let done = download(tool, &stop, progress).await;
     installs.end(tool.id);
@@ -491,14 +555,11 @@ async fn from_release(
 }
 
 /// A tool's status once it's installed, or an error when Glint can't find it yet.
-async fn found(tool: &'static Tool) -> Result<ToolStatus, String> {
+async fn found(tool: &'static Tool) -> Result<ToolStatus, Error> {
     proc::forget_locations();
-    let found = blocking(move || Ok(status(tool))).await?;
+    let found = spawn_blocking(move || status(tool)).await?;
     if found.origin.is_none() {
-        return Err(format!(
-            "{} was installed, but Glint can't find it yet (restarting Glint may help)",
-            tool.name
-        ));
+        return Err(Error::NotFound(tool.name));
     }
     Ok(found)
 }
@@ -530,7 +591,7 @@ fn winget_install(
     lanes: &Lanes,
     lane: &str,
     progress: &Channel<Progress>,
-) -> Result<(), String> {
+) -> Result<(), Error> {
     // For this account where the package allows it (portable ones always do); else as the package installs.
     match run_winget(
         winget,
@@ -545,14 +606,14 @@ fn winget_install(
         }) => run_winget(winget, &["install", "--id", package], lanes, lane, progress),
         other => other,
     }
-    .map_err(|ended| ended.said)
+    .map_err(|ended| ended.error)
 }
 
 /// How a winget run that didn't succeed ended: its exit code (None when it didn't run or was stopped),
-/// and its last line of text, past its progress bars.
+/// and why. When it ran, that's its last line of text, past its progress bars.
 struct Ended {
     code: Option<i32>,
-    said: String,
+    error: Error,
 }
 
 /// Runs winget, reporting what it says as progress.
@@ -581,7 +642,7 @@ fn run_winget(
     proc::no_window(&mut winget);
     let mut child = winget.spawn().map_err(|e| Ended {
         code: None,
-        said: format!("winget isn't available on this PC ({e})"),
+        error: Error::Winget(format!("winget isn't available on this PC ({e})")),
     })?;
     let stdout = child.stdout.take();
     let slot = lanes.slot(lane);
@@ -624,15 +685,15 @@ fn run_winget(
         Some(status) if status.success() => Ok(()),
         Some(status) => Err(Ended {
             code: status.code(),
-            said: if said.is_empty() {
+            error: Error::Winget(if said.is_empty() {
                 format!("winget stopped with {status}")
             } else {
                 said
-            },
+            }),
         }),
         None => Err(Ended {
             code: None,
-            said: "cancelled".into(),
+            error: Error::Cancelled,
         }),
     }
 }
@@ -663,7 +724,7 @@ const MAX_DOWNLOAD: u64 = 512 << 20;
 
 /// Downloads a tool's release into its own folder in Glint's tools folder: the program, under the tool's
 /// name, and anything it needs beside it.
-async fn download(tool: &'static Tool, stop: &AtomicBool, progress: &Channel<Progress>) -> Result<(), String> {
+async fn download(tool: &'static Tool, stop: &AtomicBool, progress: &Channel<Progress>) -> Result<(), Error> {
     let release = &tool.release;
     let temp = fetch(release.url, release.sha256, tool.id, tool.name, stop, progress).await?;
     let _ = progress.send(Progress {
@@ -671,10 +732,10 @@ async fn download(tool: &'static Tool, stop: &AtomicBool, progress: &Channel<Pro
         done: 0,
         total: 0,
     });
-    let into = DIR.get().ok_or("Glint's data folder isn't available")?.join(tool.id);
+    let into = DIR.get().ok_or(Error::NoDataFolder)?.join(tool.id);
     let folder = into.clone();
     let file = temp.clone();
-    let unpacked = blocking(move || {
+    let unpacked = spawn_blocking(move || {
         let program = format!("{}.exe", tool.exe);
         let files: Vec<(&str, &str)> = std::iter::once((release.member, program.as_str()))
             .chain(release.with.iter().map(|m| (*m, m.rsplit('/').next().unwrap_or(m))))
@@ -691,7 +752,7 @@ async fn download(tool: &'static Tool, stop: &AtomicBool, progress: &Channel<Pro
     })
     .await;
     let _ = fs::remove_file(&temp);
-    unpacked?;
+    unpacked??;
     // Which release is there, so its version is known without running it ([`VERSION_FILE`]).
     let _ = fs::write(folder.join(VERSION_FILE), release.version);
     Ok(())
@@ -704,83 +765,71 @@ pub(crate) async fn fetch(
     url: &str,
     sha256: &str,
     id: &str,
-    name: &str,
+    name: &'static str,
     stop: &AtomicBool,
     progress: &Channel<Progress>,
-) -> Result<PathBuf, String> {
-    let dir = DIR.get().ok_or("Glint's data folder isn't available")?.clone();
-    fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+) -> Result<PathBuf, Error> {
+    let dir = DIR.get().ok_or(Error::NoDataFolder)?.clone();
+    fs::create_dir_all(&dir)?;
     let temp = dir.join(format!(".{id}-{}.download", std::process::id()));
     // As the PC finds the address first, then over IPv4 alone when that couldn't connect or broke off.
     let mut fetched = fetch_into(&temp, url, name, false, stop, progress).await;
-    if matches!(fetched, Err(Fetch::Network(_))) {
+    if matches!(fetched, Err(Error::Unreachable { .. } | Error::BrokeOff { .. })) {
         fetched = fetch_into(&temp, url, name, true, stop, progress).await;
     }
-    match fetched {
-        Ok(digest) if hex(&digest).eq_ignore_ascii_case(sha256) => Ok(temp),
-        other => {
-            let _ = fs::remove_file(&temp);
-            Err(match other {
-                Err(Fetch::Network(e) | Fetch::Failed(e)) => e,
-                Ok(_) => format!("The download didn't match {name}'s published checksum, so it was thrown away"),
-            })
-        }
-    }
-}
-
-/// Why a download didn't finish: the network, worth another try over IPv4, or anything else.
-enum Fetch {
-    Network(String),
-    Failed(String),
+    let error = match fetched {
+        Ok(digest) if hex(&digest).eq_ignore_ascii_case(sha256) => return Ok(temp),
+        Ok(_) => Error::WrongChecksum(name),
+        Err(e) => e,
+    };
+    let _ = fs::remove_file(&temp);
+    Err(error)
 }
 
 /// Downloads `url` into `temp` with progress: its SHA-256.
 async fn fetch_into(
     temp: &Path,
     url: &str,
-    name: &str,
+    name: &'static str,
     ipv4: bool,
     stop: &AtomicBool,
     progress: &Channel<Progress>,
-) -> Result<sha2::digest::Output<Sha256>, Fetch> {
-    let client = client(ipv4).map_err(Fetch::Failed)?;
-    let mut response = match client.get(url).send().await {
-        Ok(response) => response
-            .error_for_status()
-            .map_err(|e| Fetch::Failed(format!("Couldn't download {name}: {e}")))?,
-        Err(e) => return Err(Fetch::Network(format!("Couldn't download {name}: {e}"))),
-    };
+) -> Result<sha2::digest::Output<Sha256>, Error> {
+    let request = client(ipv4).map_err(Error::Client)?.get(url);
+    let response = request
+        .send()
+        .await
+        .map_err(|error| Error::Unreachable { name, error })?;
+    let mut response = response
+        .error_for_status()
+        .map_err(|error| Error::Refused { name, error })?;
     let total = response.content_length().unwrap_or(0);
     if total > MAX_DOWNLOAD {
-        return Err(Fetch::Failed(format!(
-            "{name}'s download is bigger than expected, so it wasn't downloaded"
-        )));
+        return Err(Error::TooBig(name));
     }
     let _ = progress.send(Progress {
         stage: "Downloading".into(),
         done: 0,
         total,
     });
-    let mut file = File::create(temp).map_err(|e| Fetch::Failed(e.to_string()))?;
+    let mut file = File::create(temp)?;
     let mut hasher = Sha256::new();
     let (mut done, mut told) = (0u64, Instant::now());
     loop {
         let chunk = match response.chunk().await {
             Ok(Some(chunk)) => chunk,
             Ok(None) => break,
-            Err(e) => return Err(Fetch::Network(format!("The download of {name} broke off: {e}"))),
+            Err(error) => return Err(Error::BrokeOff { name, error }),
         };
         if stop.load(Ordering::SeqCst) {
-            return Err(Fetch::Failed("cancelled".to_string()));
+            return Err(Error::Cancelled);
         }
         done += chunk.len() as u64;
         if done > MAX_DOWNLOAD {
-            return Err(Fetch::Failed(format!(
-                "{name}'s download is bigger than expected, so it was stopped"
-            )));
+            return Err(Error::GrewTooBig(name));
         }
         hasher.update(&chunk);
-        file.write_all(&chunk).map_err(|e| Fetch::Failed(e.to_string()))?;
+        file.write_all(&chunk)?;
         if told.elapsed() > Duration::from_millis(100) {
             let _ = progress.send(Progress {
                 stage: "Downloading".into(),
@@ -790,7 +839,7 @@ async fn fetch_into(
             told = Instant::now();
         }
     }
-    file.sync_all().map_err(|e| Fetch::Failed(e.to_string()))?;
+    file.sync_all()?;
     Ok(hasher.finalize())
 }
 
@@ -803,7 +852,7 @@ pub fn install_tls_provider() {
 /// The HTTP client Glint downloads with: the TLS the updater uses, and the PC's proxy. With `ipv4`, it
 /// connects over IPv4 alone, as a network whose IPv6 is broken (connections reset, or never answered)
 /// still gets through that way.
-pub(crate) fn client(ipv4: bool) -> Result<reqwest::Client, String> {
+pub(crate) fn client(ipv4: bool) -> reqwest::Result<reqwest::Client> {
     install_tls_provider();
     let builder = reqwest::Client::builder()
         .user_agent(concat!("Glint/", env!("CARGO_PKG_VERSION")))
@@ -813,7 +862,7 @@ pub(crate) fn client(ipv4: bool) -> Result<reqwest::Client, String> {
     } else {
         builder
     };
-    builder.build().map_err(|e| e.to_string())
+    builder.build()
 }
 
 /// Finds a name's IPv4 addresses only.
@@ -823,7 +872,7 @@ impl reqwest::dns::Resolve for Ipv4Only {
     fn resolve(&self, name: reqwest::dns::Name) -> reqwest::dns::Resolving {
         let host = name.as_str().to_string();
         Box::pin(async move {
-            let found = crate::host::async_runtime::spawn_blocking(move || {
+            let found = spawn_blocking(move || {
                 use std::net::ToSocketAddrs;
                 (host.as_str(), 0)
                     .to_socket_addrs()
@@ -845,8 +894,8 @@ pub(crate) fn data_dir() -> Option<PathBuf> {
 
 /// Takes only the files named, `(member, name)`, out of a checked release zip, into a fresh folder that
 /// then replaces the old one.
-pub(crate) fn unpack(zip: &Path, files: &[(&str, &str)], into: &Path) -> Result<(), String> {
-    let mut archive = zip::ZipArchive::new(File::open(zip).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
+pub(crate) fn unpack(zip: &Path, files: &[(&str, &str)], into: &Path) -> Result<(), Error> {
+    let mut archive = zip::ZipArchive::new(File::open(zip)?)?;
     fresh_folder(into, |fresh| {
         for (member, name) in files {
             // A folder (named with a "/" at its end): all of it, as it is below its name.
@@ -862,10 +911,10 @@ pub(crate) fn unpack(zip: &Path, files: &[(&str, &str)], into: &Path) -> Result<
                         .and_then(Result::ok)
                         .is_some_and(|n| n.eq_ignore_ascii_case(&wanted))
                 })
-                .ok_or_else(|| format!("{member} isn't in the download"))?;
-            let mut entry = archive.by_index(index).map_err(|e| e.to_string())?;
-            let mut out = File::create(fresh.join(name)).map_err(|e| e.to_string())?;
-            std::io::copy(&mut (&mut entry).take(MAX_DOWNLOAD), &mut out).map_err(|e| e.to_string())?;
+                .ok_or_else(|| Error::NotInDownload(member.to_string()))?;
+            let mut entry = archive.by_index(index)?;
+            let mut out = File::create(fresh.join(name))?;
+            io::copy(&mut (&mut entry).take(MAX_DOWNLOAD), &mut out)?;
         }
         Ok(())
     })
@@ -877,7 +926,7 @@ fn unpack_folder<R: Read + std::io::Seek>(
     archive: &mut zip::ZipArchive<R>,
     folder: &str,
     fresh: &Path,
-) -> Result<(), String> {
+) -> Result<(), Error> {
     let prefix = format!("{}/", folder.replace('\\', "/").trim_end_matches('/'));
     let leaf = prefix
         .trim_end_matches('/')
@@ -888,7 +937,7 @@ fn unpack_folder<R: Read + std::io::Seek>(
     let depth = prefix.matches('/').count();
     let mut found = 0;
     for i in 0..archive.len() {
-        let mut entry = archive.by_index(i).map_err(|e| e.to_string())?;
+        let mut entry = archive.by_index(i)?;
         let Ok(name) = entry.name().map(|n| n.replace('\\', "/")) else {
             continue;
         };
@@ -902,26 +951,26 @@ fn unpack_folder<R: Read + std::io::Seek>(
         let relative: PathBuf = inside.components().skip(depth).collect();
         let target = fresh.join(&leaf).join(relative);
         if entry.is_dir() {
-            fs::create_dir_all(&target).map_err(|e| e.to_string())?;
+            fs::create_dir_all(&target)?;
             continue;
         }
         if let Some(parent) = target.parent() {
-            fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+            fs::create_dir_all(parent)?;
         }
-        let mut out = File::create(&target).map_err(|e| e.to_string())?;
-        std::io::copy(&mut (&mut entry).take(MAX_DOWNLOAD), &mut out).map_err(|e| e.to_string())?;
+        let mut out = File::create(&target)?;
+        io::copy(&mut (&mut entry).take(MAX_DOWNLOAD), &mut out)?;
         found += 1;
     }
     if found == 0 {
-        return Err(format!("{folder} isn't in the download"));
+        return Err(Error::NotInDownload(folder.into()));
     }
     Ok(())
 }
 
 /// The files named, `(member, name)`, out of a checked 7z self-extractor (7-Zip's own installer): the 7z
 /// archive after its program, read with Glint's own 7z reader. Nothing in it runs.
-fn unpack_sfx(exe: &Path, files: &[(&str, &str)], into: &Path) -> Result<(), String> {
-    let bytes = fs::read(exe).map_err(|e| e.to_string())?;
+fn unpack_sfx(exe: &Path, files: &[(&str, &str)], into: &Path) -> Result<(), Error> {
+    let bytes = fs::read(exe)?;
     // The signature's bytes also appear in the self-extractor's own code (it looks for them): the
     // archive is at the first place they start one that opens.
     let mut reader = bytes
@@ -935,16 +984,16 @@ fn unpack_sfx(exe: &Path, files: &[(&str, &str)], into: &Path) -> Result<(), Str
             )
             .ok()
         })
-        .ok_or("The download holds no 7z archive Glint can open")?;
+        .ok_or(Error::NoArchive)?;
     fresh_folder(into, |fresh| {
         for (member, name) in files {
             let data = reader
                 .read_file(member)
-                .map_err(|_| format!("{member} isn't in the download"))?;
+                .map_err(|_| Error::NotInDownload(member.to_string()))?;
             if data.len() as u64 > MAX_DOWNLOAD {
-                return Err(format!("{member} is too big"));
+                return Err(Error::FileTooBig(member.to_string()));
             }
-            fs::write(fresh.join(name), data).map_err(|e| e.to_string())?;
+            fs::write(fresh.join(name), data)?;
         }
         Ok(())
     })
@@ -952,21 +1001,21 @@ fn unpack_sfx(exe: &Path, files: &[(&str, &str)], into: &Path) -> Result<(), Str
 
 /// Takes only the files named, `(member, name)`, out of a checked release tarball (.tar.gz), into a fresh
 /// folder that then replaces the old one.
-fn unpack_tarball(tarball: &Path, files: &[(&str, &str)], into: &Path) -> Result<(), String> {
+fn unpack_tarball(tarball: &Path, files: &[(&str, &str)], into: &Path) -> Result<(), Error> {
     fresh_folder(into, |fresh| {
         for (member, name) in files {
-            let bytes = crate::archive::tar_gz_member(tarball, member, MAX_DOWNLOAD).map_err(|e| e.to_string())?;
-            fs::write(fresh.join(name), bytes).map_err(|e| e.to_string())?;
+            let bytes = archive::tar_gz_member(tarball, member, MAX_DOWNLOAD)?;
+            fs::write(fresh.join(name), bytes)?;
         }
         Ok(())
     })
 }
 
 /// Fills a fresh folder beside `into`, which then replaces it; one that couldn't be filled is removed.
-fn fresh_folder(into: &Path, fill: impl FnOnce(&Path) -> Result<(), String>) -> Result<(), String> {
+fn fresh_folder(into: &Path, fill: impl FnOnce(&Path) -> Result<(), Error>) -> Result<(), Error> {
     let fresh = into.with_extension("new");
     let _ = fs::remove_dir_all(&fresh);
-    fs::create_dir_all(&fresh).map_err(|e| e.to_string())?;
+    fs::create_dir_all(&fresh)?;
     if let Err(e) = fill(&fresh) {
         let _ = fs::remove_dir_all(&fresh);
         return Err(e);
@@ -975,11 +1024,10 @@ fn fresh_folder(into: &Path, fill: impl FnOnce(&Path) -> Result<(), String>) -> 
 }
 
 /// Puts a checked download that's the program itself in place, in a fresh folder that then replaces the old one.
-fn place(download: &Path, into: &Path, exe: &str) -> Result<(), String> {
+fn place(download: &Path, into: &Path, exe: &str) -> Result<(), Error> {
     fresh_folder(into, |fresh| {
-        fs::copy(download, fresh.join(format!("{exe}.exe")))
-            .map(|_| ())
-            .map_err(|e| e.to_string())
+        fs::copy(download, fresh.join(format!("{exe}.exe")))?;
+        Ok(())
     })
 }
 
@@ -988,24 +1036,23 @@ fn place(download: &Path, into: &Path, exe: &str) -> Result<(), String> {
 /// making), with the files before it already gone. When the folder itself can't be moved, because a program in it
 /// is running, its files are moved aside one by one (Windows lets a running program's file be renamed, not
 /// deleted) and the fresh ones take their place. What can't be deleted yet is swept at the next start ([`sweep`]).
-fn replace(into: &Path, fresh: &Path) -> Result<(), String> {
+fn replace(into: &Path, fresh: &Path) -> Result<(), Error> {
     if fs::symlink_metadata(into).is_err() {
-        return fs::rename(fresh, into).map_err(|e| e.to_string());
+        return Ok(fs::rename(fresh, into)?);
     }
     let aside = aside_of(into);
     let _ = fs::remove_dir_all(&aside);
     if fs::rename(into, &aside).is_ok() {
         if let Err(e) = fs::rename(fresh, into) {
             let _ = fs::rename(&aside, into);
-            return Err(e.to_string());
+            return Err(e.into());
         }
         let _ = fs::remove_dir_all(&aside);
         return Ok(());
     }
-    let in_use = |e: std::io::Error| format!("The copy there now is in use, so it can't be replaced yet ({e})");
-    fs::create_dir_all(&aside).map_err(|e| e.to_string())?;
+    fs::create_dir_all(&aside)?;
     let mut moved: Vec<std::ffi::OsString> = Vec::new();
-    let mut step = || -> std::io::Result<()> {
+    let mut step = || -> io::Result<()> {
         for entry in fs::read_dir(into)? {
             let name = entry?.file_name();
             fs::rename(into.join(&name), aside.join(&name))?;
@@ -1024,7 +1071,7 @@ fn replace(into: &Path, fresh: &Path) -> Result<(), String> {
             let _ = fs::rename(aside.join(name), into.join(name));
         }
         let _ = fs::remove_dir_all(fresh);
-        return Err(in_use(e));
+        return Err(Error::InUse(e));
     }
     let _ = fs::remove_dir(fresh);
     let _ = fs::remove_dir_all(&aside);
@@ -1069,18 +1116,18 @@ fn sweep_in(dir: &Path, settled: Duration) {
 
 /// Removes a copy Glint downloaded. One installed with winget may be the person's own, used outside
 /// Glint too, so it's theirs to uninstall.
-pub async fn tool_remove(id: String) -> Result<ToolStatus, String> {
-    let tool = get(&id).ok_or_else(|| format!("No tool is called {id}"))?;
-    blocking(move || {
+pub async fn tool_remove(id: String) -> Result<ToolStatus, Error> {
+    let tool = get(&id).ok_or(Error::Unknown(id))?;
+    spawn_blocking(move || {
         if !matches!(proc::locate(tool.exe), Some((_, Origin::Downloaded))) {
-            return Err(format!("Glint didn't download {}, so it leaves it alone", tool.name));
+            return Err(Error::NotDownloaded(tool.name));
         }
-        let folder = folder_of(tool.id).ok_or("Glint's data folder isn't available")?;
-        fs::remove_dir_all(&folder).map_err(|e| format!("Couldn't remove {} (is it running?): {e}", tool.name))?;
+        let folder = folder_of(tool.id).ok_or(Error::NoDataFolder)?;
+        fs::remove_dir_all(&folder).map_err(|error| Error::NotRemoved { name: tool.name, error })?;
         proc::forget_locations();
         Ok(status(tool))
     })
-    .await
+    .await?
 }
 
 /// `Glint.exe tools install <id>…`: installs tools as Settings → Tools does, for the installer's Extra
@@ -1122,13 +1169,23 @@ pub fn cli() -> Option<i32> {
                     false
                 }
                 Err(e) => {
-                    say(&format!("Couldn't install {id}: {e}"));
+                    say(&format!("Couldn't install {id}: {}", reason(&e)));
                     true
                 }
             },
         )
         .count();
     Some(i32::from(failed > 0))
+}
+
+/// What `tools install` says after "Couldn't install <id>:".
+fn reason(error: &Error) -> String {
+    match error {
+        Error::Unknown(id) => format!("no tool is called {id}"),
+        // Nothing else cancels an install here ([`install_here`]).
+        Error::Cancelled => "it stopped making progress, so it was stopped".into(),
+        error => error.to_string(),
+    }
 }
 
 /// Glint's local data folder (LOCALAPPDATA\<identifier>), known before the app is (startup.rs).
@@ -1150,7 +1207,7 @@ fn identifier() -> Option<String> {
 
 /// Installs one for `tools install`, and what to say once it's done. One that stops making progress for
 /// a few minutes (a download that stalled, winget waiting on something) is stopped.
-async fn install_here(id: &str, installs: &Arc<Installs>, status: Option<StatusLine>) -> Result<String, String> {
+async fn install_here(id: &str, installs: &Arc<Installs>, status: Option<StatusLine>) -> Result<String, Error> {
     const STALLED: Duration = Duration::from_secs(300);
     let heard = Arc::new(Mutex::new(Instant::now()));
     let done = Arc::new(AtomicBool::new(false));
@@ -1168,8 +1225,8 @@ async fn install_here(id: &str, installs: &Arc<Installs>, status: Option<StatusL
     }
     let progress = said_as_it_goes(status, heard);
     let result = {
-        let tool = get(id).ok_or_else(|| format!("no tool is called {id}"))?;
-        match blocking(move || Ok(proc::locate(tool.exe))).await? {
+        let tool = get(id).ok_or_else(|| Error::Unknown(id.into()))?;
+        match spawn_blocking(move || proc::locate(tool.exe)).await? {
             Some((path, _)) => Ok(format!("{} is on this PC already ({})", tool.name, path.display())),
             None => install(id, progress, installs).await.map(|found| match found.version {
                 Some(version) => format!("{} {version} is installed", tool.name),
@@ -1178,13 +1235,7 @@ async fn install_here(id: &str, installs: &Arc<Installs>, status: Option<StatusL
         }
     };
     done.store(true, Ordering::SeqCst);
-    result.map_err(|e| {
-        if e == "cancelled" {
-            "it stopped making progress, so it was stopped".to_string()
-        } else {
-            e
-        }
-    })
+    result
 }
 
 /// A progress channel for `tools install`: each new stage is said once (a download's size too), and
@@ -1533,6 +1584,24 @@ mod tests {
     }
 
     #[test]
+    fn says_why_an_install_failed() {
+        let winget = Error::Winget("No package found matching input criteria.".into());
+        let failed = Error::AllFailed(vec![Error::WrongChecksum("FFmpeg"), winget]);
+        assert_eq!(
+            failed.to_string(),
+            "The download didn't match FFmpeg's published checksum, so it was thrown away; \
+             then winget: No package found matching input criteria."
+        );
+        // The installer's own words for two of them.
+        assert_eq!(reason(&Error::Unknown("nope".into())), "no tool is called nope");
+        assert_eq!(
+            reason(&Error::Cancelled),
+            "it stopped making progress, so it was stopped"
+        );
+        assert_eq!(reason(&Error::NoDataFolder), "Glint's data folder isn't available");
+    }
+
+    #[test]
     fn unpacks_only_the_program_and_replaces_the_old_copy() {
         let dir = std::env::temp_dir().join(format!("glint-tools-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
@@ -1561,7 +1630,8 @@ mod tests {
             "the old copy's folder was replaced"
         );
         assert!(!dir.join("evil.exe").exists() && !std::env::temp_dir().join("evil.exe").exists());
-        assert!(unpack(&zip_path, &[("missing.exe", "x.exe")], &dir.join("x")).is_err());
+        let missing = unpack(&zip_path, &[("missing.exe", "x.exe")], &dir.join("x"));
+        assert!(matches!(missing, Err(Error::NotInDownload(name)) if name == "missing.exe"));
         assert!(
             !dir.join("x.new").exists(),
             "a folder that couldn't be filled is removed"
@@ -1616,7 +1686,8 @@ mod tests {
         )
         .unwrap();
         assert_eq!(fs::read(dir.join("prog").join("prog.exe")).unwrap(), b"prog");
-        assert!(unpack_tarball(&dir.join("prog-win.tar.gz"), &[("other.exe", "y.exe")], &dir.join("y")).is_err());
+        let missing = unpack_tarball(&dir.join("prog-win.tar.gz"), &[("other.exe", "y.exe")], &dir.join("y"));
+        assert!(matches!(missing, Err(Error::Tar(archive::MemberError::NotFound(name))) if name == "other.exe"));
         fs::remove_dir_all(&dir).unwrap();
     }
 

@@ -252,7 +252,7 @@ fn query(path: String, format: String, filter: String) -> Result<Queried, String
         worker.arg(WORKER_ARG);
         worker
     } else {
-        let mut jaq = crate::tools::command("jaq")?;
+        let mut jaq = crate::tools::command("jaq").map_err(|e| e.to_string())?;
         jaq.args([
             "--from",
             &format,

@@ -251,7 +251,7 @@ impl Backend for CoreBackend {
 
     fn tools_status(&self) -> Fut<Vec<ToolInfo>> {
         core_bridge::call(async {
-            let tools = glint_core::tools::tools_status().await?;
+            let tools = glint_core::tools::tools_status().await.map_err(|e| e.to_string())?;
             Ok(tools.iter().map(ToolInfo::of).collect())
         })
     }
@@ -263,11 +263,17 @@ impl Backend for CoreBackend {
             glint_core::tools::tool_install(id, fetch_channel(progress), installs)
                 .await
                 .map(drop)
+                .map_err(|e| e.to_string())
         })
     }
 
     fn tool_remove(&self, id: String) -> Fut<()> {
-        core_bridge::call(async move { glint_core::tools::tool_remove(id).await.map(drop) })
+        core_bridge::call(async move {
+            glint_core::tools::tool_remove(id)
+                .await
+                .map(drop)
+                .map_err(|e| e.to_string())
+        })
     }
 
     fn cancel_install(&self, id: String) {

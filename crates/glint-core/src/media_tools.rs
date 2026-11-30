@@ -26,7 +26,7 @@ pub fn media_cancel() {
 }
 
 fn ffmpeg() -> Result<Command, String> {
-    crate::tools::command("ffmpeg")
+    crate::tools::command("ffmpeg").map_err(|e| e.to_string())
 }
 
 /// ffprobe, from beside the FFmpeg that runs (every FFmpeg build has it), else any on the PC.
