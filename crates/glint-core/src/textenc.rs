@@ -166,7 +166,7 @@ pub async fn text_to_utf8(
             },
             |job, _part, work| {
                 let path = &job.inputs[0];
-                let bytes = std::fs::read(path).map_err(crate::fsx::file_error)?;
+                let bytes = std::fs::read(path).map_err(|e| crate::fsx::file_error(&e))?;
                 let text = match &encoding {
                     Some(label) => {
                         decode_as(&bytes, label).ok_or_else(|| format!("Glint doesn't know the encoding “{label}”"))?
@@ -188,7 +188,7 @@ pub async fn text_to_utf8(
                     out.extend_from_slice(&[0xEF, 0xBB, 0xBF]);
                 }
                 out.extend_from_slice(text.as_bytes());
-                std::fs::write(&made, out).map_err(crate::fsx::file_error)?;
+                std::fs::write(&made, out).map_err(|e| crate::fsx::file_error(&e))?;
                 if let Ok(modified) = std::fs::metadata(path).and_then(|m| m.modified()) {
                     let _ = std::fs::File::options()
                         .write(true)

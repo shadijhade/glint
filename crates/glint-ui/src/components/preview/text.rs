@@ -286,7 +286,13 @@ pub type TextSource =
 
 /// glint-core's `read_text_preview`, as a [`TextSource`] (the first [`TEXT_BYTES`] of the file).
 pub fn core_text_source() -> TextSource {
-    Arc::new(|path, encoding| Box::pin(glint_core::fsx::read_text_preview(path, TEXT_BYTES, encoding)))
+    Arc::new(|path, encoding| {
+        Box::pin(async move {
+            glint_core::fsx::read_text_preview(path, TEXT_BYTES, encoding)
+                .await
+                .map_err(|e| e.to_string())
+        })
+    })
 }
 
 // ---- Convert to UTF-8 --------------------------------------------------------------------------------------

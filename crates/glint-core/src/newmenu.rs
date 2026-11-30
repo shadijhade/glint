@@ -463,7 +463,9 @@ mod imp {
             return Err("That name isn't allowed".into());
         }
         match entry.how {
-            How::Empty => crate::fsx::create_numbered(folder, &name, false).map(Some),
+            How::Empty => crate::fsx::create_numbered(folder, &name, false)
+                .map(Some)
+                .map_err(|e| e.to_string()),
             How::Copy(template) => written(folder, &name, |file| {
                 std::io::copy(&mut std::fs::File::open(&template)?, file).map(|_| ())
             }),

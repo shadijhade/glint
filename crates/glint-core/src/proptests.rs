@@ -92,7 +92,7 @@ proptest! {
     fn a_path_in_any_script_stays_as_it_is(names in prop::collection::vec("[a-z公司ملفéẞ😀]{1,12}", 1..4)) {
         for start in [r"C:\", r"\\192.168.1.6\share\", r"\\nas\"] {
             let path = format!("{start}{}", names.join(r"\"));
-            prop_assert_eq!(normalize(&path), Ok(path));
+            prop_assert_eq!(normalize(&path).ok(), Some(path));
         }
     }
 

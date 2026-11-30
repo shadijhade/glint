@@ -94,7 +94,7 @@ fn free_in(dest: &Path, name: &str, dir: bool) -> Result<PathBuf, String> {
 }
 
 fn make_link(source: &str, dest: &str) -> Result<Made, String> {
-    let meta = std::fs::metadata(source).map_err(|e| format!("{source}: {}", fsx::file_error(e)))?;
+    let meta = std::fs::metadata(source).map_err(|e| format!("{source}: {}", fsx::file_error(&e)))?;
     let name = Path::new(source)
         .file_name()
         .map(|n| n.to_string_lossy().into_owned())
@@ -124,11 +124,11 @@ fn make_link(source: &str, dest: &str) -> Result<Made, String> {
             // any other failure is told.
             Err(e) if unsupported(&e) => {
                 if without_hardlinks(clones_supported(dest)) == Kind::Clone {
-                    reflink_copy::reflink(source, &link).map_err(|e| format!("{source}: {}", fsx::file_error(e)))?;
+                    reflink_copy::reflink(source, &link).map_err(|e| format!("{source}: {}", fsx::file_error(&e)))?;
                     return Ok(made(&link, Kind::Clone));
                 }
             }
-            Err(e) => return Err(format!("{source}: {}", fsx::file_error(e))),
+            Err(e) => return Err(format!("{source}: {}", fsx::file_error(&e))),
         }
     }
     let link = free_in(dest_path, &format!("{name}.lnk"), false)?;
@@ -202,7 +202,7 @@ fn shortcut(target: &str, link: &Path) -> Result<(), String> {
 /// stops the rest and is told.
 pub fn remove_links(paths: &[String]) -> Result<(), String> {
     for path in paths {
-        remove_link(Path::new(path)).map_err(|e| format!("{path}: {}", fsx::file_error(e)))?;
+        remove_link(Path::new(path)).map_err(|e| format!("{path}: {}", fsx::file_error(&e)))?;
     }
     Ok(())
 }

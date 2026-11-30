@@ -201,7 +201,8 @@ impl Sources {
                     .try_state::<glint_core::AppState>()
                     .ok_or_else(|| "Glint's search isn't ready yet".to_string())?;
                 let roots: Vec<String> = glint_core::fsx::list_drives()
-                    .await?
+                    .await
+                    .map_err(|e| e.to_string())?
                     .into_iter()
                     .filter(|d| matches!(d.kind, "fixed" | "removable"))
                     .map(|d| d.path)

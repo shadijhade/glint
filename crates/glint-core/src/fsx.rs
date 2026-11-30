@@ -1,6 +1,7 @@
 //! File-system access for the explorer: one Win32 enumeration pass per folder (names, sizes,
 //! dates and attributes all come with it), natural folders-first sorting, drives and previews.
 
+use crate::host::async_runtime::{JoinError, spawn_blocking};
 #[cfg(test)]
 use std::cmp::Ordering;
 use std::io::{self, Read};
@@ -20,7 +21,41 @@ pub struct Entry {
     pub attrs: u32,
 }
 
-/// Runs blocking file-system work off the async runtime's worker threads.
+/// Why an operation in this module failed. The window shows the text.
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    #[error("No folder given")]
+    NoFolder,
+    #[error("Can't find “{0}”. Check the spelling and try again.")]
+    NotFound(String),
+    /// Someone stopped reading an archive, so there is nothing to show.
+    #[error("cancelled")]
+    Cancelled,
+    #[error("Can't open “{path}”. {reason}")]
+    Archive { path: String, reason: String },
+    #[error("{}", READ_ONLY)]
+    ReadOnlyArchive,
+    #[error("That name isn't allowed")]
+    BadName,
+    #[error("Couldn't find a free name")]
+    NoFreeName,
+    /// A folder couldn't be read.
+    #[error("{}", describe(.0))]
+    Folder(#[source] io::Error),
+    /// A file couldn't be read or written.
+    #[error("{}", file_error(.0))]
+    File(#[source] io::Error),
+    #[error(transparent)]
+    Io(#[from] io::Error),
+    #[error(transparent)]
+    Task(#[from] JoinError),
+    /// An error from `remote::smb` or `archive`, where errors are still text.
+    #[error("{0}")]
+    Other(String),
+}
+
+/// Runs blocking file-system work off the async runtime's worker threads. This is for modules whose errors are still
+/// text. With typed errors, `spawn_blocking(f).await?` does the same.
 pub async fn blocking<T, F>(f: F) -> Result<T, String>
 where
     T: Send + 'static,
@@ -123,7 +158,7 @@ fn read_listing(path: String) -> Result<Listing, ListError> {
     if crate::gallery::is_place(path.trim()) {
         return crate::gallery::listing(started).map_err(|e| ListError::other(crate::gallery::PLACE, e));
     }
-    let path = normalize(&path).map_err(|e| ListError::other(&path, e))?;
+    let path = normalize(&path).map_err(|e| ListError::other(&path, e.to_string()))?;
     if let Some(listing) = crate::archive::list(&path, started) {
         return listing.map_err(|e| ListError::other(&path, e));
     }
@@ -228,10 +263,8 @@ fn refused_share(path: &str, e: &io::Error) -> Option<ListError> {
 
 /// A folder's own last-write time, in ms: every add, delete and rename in it changes it. Prefetched
 /// listings are used only while it's as it was when they were read.
-pub fn folder_stamp(path: String) -> Result<f64, String> {
-    let modified = std::fs::metadata(normalize(&path)?)
-        .and_then(|m| m.modified())
-        .map_err(|e| e.to_string())?;
+pub fn folder_stamp(path: String) -> Result<f64, Error> {
+    let modified = std::fs::metadata(normalize(&path)?)?.modified()?;
     Ok(modified
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0.0, |d| d.as_secs_f64() * 1000.0))
@@ -259,12 +292,10 @@ impl DirCounts {
 /// Counts what a folder holds (the preview of a selected folder) when it's a folder on disk that can be read: as
 /// it's read, neither sorted nor packed into a listing. `None` for anything else (an archive, a remote, a place,
 /// one Windows keeps closed), which the caller lists and counts.
-pub async fn count_dir(path: String) -> Result<Option<DirCounts>, String> {
-    blocking(move || {
-        let Ok(dir) = normalize(path.trim()) else {
-            return Ok(None);
-        };
-        Ok(win::count_dir_raw(&dir).ok())
+pub async fn count_dir(path: String) -> Result<Option<DirCounts>, JoinError> {
+    spawn_blocking(move || {
+        let dir = normalize(path.trim()).ok()?;
+        win::count_dir_raw(&dir).ok()
     })
     .await
 }
@@ -279,14 +310,14 @@ pub struct Subfolder {
 /// The folders in `path` for the sidebar's tree, in the list's order (hidden and system ones only when
 /// asked), each with whether it has folders of its own: told within a fifth of a second for the first
 /// ones, as File Explorer's tree does.
-pub async fn list_subfolders(path: String, hidden: bool) -> Result<Vec<Subfolder>, String> {
-    blocking(move || {
+pub async fn list_subfolders(path: String, hidden: bool) -> Result<Vec<Subfolder>, Error> {
+    spawn_blocking(move || {
         let path = normalize(&path)?;
         // On a share reached by another name of its server, its folders are read there (the names are the same).
         let path = crate::remote::smb::ensure(&path)
-            .map_err(|r| r.message)?
+            .map_err(|refusal| Error::Other(refusal.message))?
             .unwrap_or(path);
-        let mut entries = win::read_subdirs(&path, hidden).map_err(|e| describe(&e))?;
+        let mut entries = win::read_subdirs(&path, hidden).map_err(Error::Folder)?;
         sort_entries(&mut entries);
         let until = Instant::now() + std::time::Duration::from_millis(200);
         Ok(entries
@@ -299,7 +330,7 @@ pub async fn list_subfolders(path: String, hidden: bool) -> Result<Vec<Subfolder
             })
             .collect())
     })
-    .await
+    .await?
 }
 
 /// Where a junction or symbolic link to a folder points, made absolute; None for anything else.
@@ -421,8 +452,8 @@ pub struct Resolved {
 
 /// Checks a typed or pasted location; a file resolves too, so the caller can open its folder. An
 /// archive is a folder, as are the folders in it.
-pub async fn resolve_path(path: String) -> Result<Resolved, String> {
-    blocking(move || {
+pub async fn resolve_path(path: String) -> Result<Resolved, Error> {
+    spawn_blocking(move || {
         if crate::recycle::is_place(path.trim()) {
             return Ok(Resolved {
                 path: crate::recycle::PLACE.into(),
@@ -435,12 +466,14 @@ pub async fn resolve_path(path: String) -> Result<Resolved, String> {
         if crate::remote::smb::asleep(&path).is_some() {
             return Ok(Resolved { path, dir: true });
         }
-        // A first read stopped (a big .tar.gz) is "cancelled" as it is: there's nothing to report.
-        let archive_error = |e: String| {
-            if e == "cancelled" {
-                e
+        let archive_error = |reason: String| {
+            if reason == "cancelled" {
+                Error::Cancelled
             } else {
-                format!("Can't open “{path}”. {e}")
+                Error::Archive {
+                    path: path.clone(),
+                    reason,
+                }
             }
         };
         if let Some(found) = crate::archive::resolve(&path) {
@@ -460,15 +493,15 @@ pub async fn resolve_path(path: String) -> Result<Resolved, String> {
                 Some(entry) => Ok(Resolved { dir: entry.dir, path }),
                 // Its folder can't be looked into either: opened as a folder, which says why.
                 None if e.kind() == io::ErrorKind::PermissionDenied => Ok(Resolved { dir: true, path }),
-                None => Err(format!("Can't find “{path}”. Check the spelling and try again.")),
+                None => Err(Error::NotFound(path)),
             },
         }
     })
-    .await
+    .await?
 }
 
 /// Why a file couldn't be read, in words (the preview pane shows it).
-pub(crate) fn file_error(e: io::Error) -> String {
+pub(crate) fn file_error(e: &io::Error) -> String {
     match e.kind() {
         io::ErrorKind::NotFound => "This file doesn't exist (anymore).".into(),
         io::ErrorKind::PermissionDenied => "You don't have permission to read this file.".into(),
@@ -490,10 +523,10 @@ pub(crate) fn describe(e: &io::Error) -> String {
 
 /// Turns what someone typed or pasted into an absolute path: quotes trimmed, %VARS% and ~ expanded,
 /// "c:" made "C:\", slashes flipped, and no trailing separator except on drive roots.
-pub fn normalize(input: &str) -> Result<String, String> {
+pub fn normalize(input: &str) -> Result<String, Error> {
     let trimmed = input.trim().trim_matches('"').trim();
     if trimmed.is_empty() {
-        return Err("No folder given".into());
+        return Err(Error::NoFolder);
     }
     let mut text = expand_vars(trimmed);
     if let Some(below) = text.strip_prefix('~')
@@ -511,10 +544,7 @@ pub fn normalize(input: &str) -> Result<String, String> {
     if crate::versions::is_shadow_root(&text) {
         return Ok(format!("{}\\", text.trim_end_matches('\\')));
     }
-    let mut path = std::path::absolute(&text)
-        .map_err(|e| e.to_string())?
-        .to_string_lossy()
-        .into_owned();
+    let mut path = std::path::absolute(&text)?.to_string_lossy().into_owned();
     while path.len() > 1 && path.ends_with(['\\', '/']) && !is_drive_root(&path) {
         path.pop();
     }
@@ -1174,8 +1204,8 @@ pub struct Drive {
     pub free: u64,
 }
 
-pub async fn list_drives() -> Result<Vec<Drive>, String> {
-    blocking(|| Ok(drives())).await
+pub async fn list_drives() -> Result<Vec<Drive>, JoinError> {
+    spawn_blocking(drives).await
 }
 
 pub(crate) fn drives() -> Vec<Drive> {
@@ -1336,27 +1366,23 @@ pub struct TextPreview {
 
 /// The start of a file as text for the preview pane: in its own encoding (detected, or `encoding` when
 /// one's chosen), and binary files are detected, not decoded.
-pub async fn read_text_preview(
-    path: String,
-    max_bytes: usize,
-    encoding: Option<String>,
-) -> Result<TextPreview, String> {
-    blocking(move || {
+pub async fn read_text_preview(path: String, max_bytes: usize, encoding: Option<String>) -> Result<TextPreview, Error> {
+    spawn_blocking(move || {
         let limit = max_bytes.clamp(1024, 4 << 20);
         if let Some(read) = crate::archive::read_prefix(&path, limit) {
-            let (bytes, truncated) = read?;
+            let (bytes, truncated) = read.map_err(Error::Other)?;
             return Ok(decode_text_as(&bytes, truncated, encoding.as_deref()));
         }
-        let file = std::fs::File::open(&path).map_err(file_error)?;
+        let file = std::fs::File::open(&path).map_err(Error::File)?;
         let mut bytes = Vec::new();
         file.take(limit as u64 + 1)
             .read_to_end(&mut bytes)
-            .map_err(file_error)?;
+            .map_err(Error::File)?;
         let truncated = bytes.len() > limit;
         bytes.truncate(limit);
         Ok(decode_text_as(&bytes, truncated, encoding.as_deref()))
     })
-    .await
+    .await?
 }
 
 #[cfg(test)]
@@ -1389,17 +1415,17 @@ fn decode_text_as(bytes: &[u8], truncated: bool, encoding: Option<&str>) -> Text
 }
 
 /// Creates a folder or an empty file in `parent`, numbering the name like Explorer ("New folder (2)") if it's taken.
-pub async fn create_entry(parent: String, name: String, dir: bool) -> Result<String, String> {
-    blocking(move || create_numbered(&parent, &name, dir)).await
+pub async fn create_entry(parent: String, name: String, dir: bool) -> Result<String, Error> {
+    spawn_blocking(move || create_numbered(&parent, &name, dir)).await?
 }
 
 /// What [`create_entry`] does, for Compress (a zip) and Extract here (a folder) too.
-pub fn create_numbered(parent: &str, name: &str, dir: bool) -> Result<String, String> {
+pub fn create_numbered(parent: &str, name: &str, dir: bool) -> Result<String, Error> {
     if name.is_empty() || name.contains(['\\', '/', ':']) || name == "." || name == ".." {
-        return Err("That name isn't allowed".into());
+        return Err(Error::BadName);
     }
     if crate::archive::is_read_only(parent) {
-        return Err(READ_ONLY.into());
+        return Err(Error::ReadOnlyArchive);
     }
     for n in 1..10_000 {
         let path = Path::new(parent).join(numbered(name, dir, n));
@@ -1415,10 +1441,10 @@ pub fn create_numbered(parent: &str, name: &str, dir: bool) -> Result<String, St
         match created {
             Ok(()) => return Ok(path.to_string_lossy().into_owned()),
             Err(e) if e.kind() == io::ErrorKind::AlreadyExists => continue,
-            Err(e) => return Err(e.to_string()),
+            Err(e) => return Err(e.into()),
         }
     }
-    Err("Couldn't find a free name".into())
+    Err(Error::NoFreeName)
 }
 
 /// `name`, or its `n`th form: "name (2).txt" (a folder's whole name is its stem).
@@ -1719,7 +1745,7 @@ mod tests {
         assert_eq!(normalize(" \"C:/Windows/\" ").unwrap(), "C:\\Windows");
         assert_eq!(normalize("C:\\Windows\\System32\\..").unwrap(), "C:\\Windows");
         assert_eq!(normalize("C:\\").unwrap(), "C:\\");
-        assert!(normalize("  ").is_err());
+        assert!(matches!(normalize("  "), Err(Error::NoFolder)));
         let shadow = r"\\?\GLOBALROOT\Device\HarddiskVolumeShadowCopy3\";
         assert_eq!(normalize(shadow).unwrap(), shadow);
         assert_eq!(normalize(shadow.trim_end_matches('\\')).unwrap(), shadow);

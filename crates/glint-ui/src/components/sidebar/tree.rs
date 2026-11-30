@@ -38,7 +38,9 @@ pub type SubfolderSource =
 pub fn core_subfolders() -> SubfolderSource {
     Arc::new(|path, hidden| {
         Box::pin(async move {
-            let found = glint_core::fsx::list_subfolders(path, hidden).await?;
+            let found = glint_core::fsx::list_subfolders(path, hidden)
+                .await
+                .map_err(|e| e.to_string())?;
             Ok(found
                 .into_iter()
                 .map(|f| Subfolder {

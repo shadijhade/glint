@@ -977,7 +977,7 @@ fn copy_plain(from: &Path, to: &Path) -> Result<(), String> {
             )
         };
     }
-    res.map_err(|e| crate::fsx::file_error(crate::fsx::io_error(e)))
+    res.map_err(|e| crate::fsx::file_error(&crate::fsx::io_error(e)))
 }
 
 /// What a copy's progress routine is given: the job, and the bytes done before this file.
@@ -1068,7 +1068,7 @@ fn copy_file(from: &Path, to: &Path, job: &Job, done: &AtomicU64, base: u64) -> 
     match result {
         Ok(()) => Ok(()),
         Err(_) if job.stop() => Err("cancelled".into()),
-        Err(e) => Err(crate::fsx::file_error(crate::fsx::io_error(e))),
+        Err(e) => Err(crate::fsx::file_error(&crate::fsx::io_error(e))),
     }
 }
 

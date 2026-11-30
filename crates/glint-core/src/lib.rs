@@ -266,7 +266,7 @@ pub fn text_current(ticket: u64) -> bool {
 /// The folder a text search runs in (absolute, with %VARS% and ~ expanded), once it's known to be
 /// there. Looking can take seconds on a sleeping share, so it's never done on the UI thread.
 pub fn text_folder(path: &str) -> Result<String, String> {
-    let folder = fsx::normalize(path)?;
+    let folder = fsx::normalize(path).map_err(|e| e.to_string())?;
     if std::fs::metadata(&folder).is_err() {
         return Err(format!("Can't find “{folder}”. Check the folder path and try again."));
     }

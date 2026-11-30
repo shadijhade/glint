@@ -2643,6 +2643,7 @@ dependencies = [
  "sha2 0.10.9",
  "shadui-index",
  "tar",
+ "thiserror 2.0.21",
  "tokio",
  "unrar_sys",
  "url",

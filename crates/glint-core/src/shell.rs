@@ -302,10 +302,10 @@ pub async fn clipboard_paste_file(window: Window, folder: String) -> Result<Opti
             },
             Clip::Text(text) => (format!("Pasted text {stamp}.txt"), text.into_bytes()),
         };
-        let path = crate::fsx::create_numbered(&folder, &name, false)?;
+        let path = crate::fsx::create_numbered(&folder, &name, false).map_err(|e| e.to_string())?;
         if let Err(e) = std::fs::write(&path, &bytes) {
             let _ = std::fs::remove_file(&path);
-            return Err(crate::fsx::file_error(e));
+            return Err(crate::fsx::file_error(&e));
         }
         Ok(Some(path))
     })

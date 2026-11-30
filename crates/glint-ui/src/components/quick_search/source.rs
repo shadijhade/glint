@@ -128,7 +128,7 @@ impl Source for CoreSource {
     fn drives(&self) -> Fut<Vec<String>> {
         let running = core_bridge::run(glint_core::fsx::list_drives());
         Box::pin(async move {
-            let drives = running.await.and_then(|listed| listed).unwrap_or_default();
+            let drives = running.await.ok().and_then(Result::ok).unwrap_or_default();
             drives
                 .into_iter()
                 .filter(|drive| drive.kind == "fixed" || drive.kind == "removable")

@@ -63,7 +63,7 @@ pub fn snapshots() -> Vec<Snapshot> {
 /// the copy after it (and from now), a folder in every copy.
 pub async fn previous_versions(path: String) -> Result<Vec<Version>, String> {
     crate::fsx::blocking(move || {
-        let path = crate::fsx::normalize(&path)?;
+        let path = crate::fsx::normalize(&path).map_err(|e| e.to_string())?;
         let (drive, rest) = path
             .split_at_checked(2)
             .filter(|(drive, _)| drive.ends_with(':'))
@@ -114,7 +114,7 @@ pub async fn restore_version(
         if !is_shadow(&from) {
             return Err("That isn't a previous version".into());
         }
-        let to = crate::fsx::normalize(&to)?;
+        let to = crate::fsx::normalize(&to).map_err(|e| e.to_string())?;
         let mut target = PathBuf::from(&to);
         if std::fs::symlink_metadata(&target).is_ok() {
             if replace {
@@ -265,8 +265,8 @@ mod tests {
         assert_eq!(stamp(r"\\192.168.1.6\share\公司相关"), "copy");
         assert!(is_shadow(r"\\?\GLOBALROOT\Device\HarddiskVolumeShadowCopy3\公司相关"));
         assert_eq!(
-            crate::fsx::normalize(r"\\192.168.1.6\share\公司相关\").as_deref(),
-            Ok(r"\\192.168.1.6\share\公司相关")
+            crate::fsx::normalize(r"\\192.168.1.6\share\公司相关\").unwrap(),
+            r"\\192.168.1.6\share\公司相关"
         );
     }
 

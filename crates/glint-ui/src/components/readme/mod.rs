@@ -61,7 +61,13 @@ struct Read {
 
 /// Where a README is read: the folder's text source in the app, a fake in tests.
 fn core_source() -> TextSource {
-    Arc::new(|path, encoding| Box::pin(glint_core::fsx::read_text_preview(path, README_BYTES, encoding)))
+    Arc::new(|path, encoding| {
+        Box::pin(async move {
+            glint_core::fsx::read_text_preview(path, README_BYTES, encoding)
+                .await
+                .map_err(|e| e.to_string())
+        })
+    })
 }
 
 /// A source that hands back what was already read, so the Markdown view doesn't read the file twice.

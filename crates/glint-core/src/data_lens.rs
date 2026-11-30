@@ -91,7 +91,7 @@ fn infer_column_kind(rows: &[Vec<String>], col_idx: usize) -> String {
 pub fn parse_tabular_file(path: &str, max_bytes: usize) -> Result<TablePreview, String> {
     let start = Instant::now();
     let limit = max_bytes.clamp(16 * 1024, 1024 * 1024);
-    let file = File::open(path).map_err(crate::fsx::file_error)?;
+    let file = File::open(path).map_err(|e| crate::fsx::file_error(&e))?;
     let mut bytes = Vec::new();
     file.take(limit as u64 + 1)
         .read_to_end(&mut bytes)

@@ -124,8 +124,8 @@ pub struct Sources {
 }
 
 /// A core future's answer when it is itself a `Result`: both layers' errors as one.
-fn flat<T>(answer: Result<Result<T, String>, String>) -> Result<T, String> {
-    answer.and_then(|inner| inner)
+fn flat<T, E: ToString>(answer: Result<Result<T, E>, String>) -> Result<T, String> {
+    answer?.map_err(|error| error.to_string())
 }
 
 impl Sources {
@@ -149,7 +149,10 @@ impl Sources {
                 let path = path.to_string();
                 let running = core_bridge::run(async move {
                     // A folder on disk is counted as it's read; anything else is listed, then counted.
-                    let counted = match glint_core::fsx::count_dir(path.clone()).await? {
+                    let counted = match glint_core::fsx::count_dir(path.clone())
+                        .await
+                        .map_err(|e| e.to_string())?
+                    {
                         Some(counted) => counted,
                         None => glint_core::fsx::list_folder(path, |listing| {
                             let (glint_core::fsx::Listing::Folder { entries, .. }
@@ -163,7 +166,7 @@ impl Sources {
                         .await
                         .map_err(|e| e.message)?,
                     };
-                    Ok(Counts {
+                    Ok::<_, String>(Counts {
                         folders: counted.folders,
                         files: counted.files,
                         bytes: counted.bytes,
@@ -226,7 +229,7 @@ impl Sources {
                 let running = core_bridge::run(glint_core::fsx::read_text_preview(path.to_string(), 1, None));
                 Box::pin(async move {
                     match running.await {
-                        Ok(Err(reason)) => Some(reason),
+                        Ok(Err(reason)) => Some(reason.to_string()),
                         _ => None,
                     }
                 })

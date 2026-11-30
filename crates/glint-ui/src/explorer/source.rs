@@ -312,7 +312,7 @@ impl Source for CoreSource {
     fn drives(&self) -> Fut<Result<Vec<Drive>, String>> {
         let running = core_bridge::run(glint_core::fsx::list_drives());
         Box::pin(async move {
-            let drives = running.await??;
+            let drives = running.await?.map_err(|e| e.to_string())?;
             Ok(drives.into_iter().map(Drive::from).collect())
         })
     }
@@ -325,7 +325,7 @@ impl Source for CoreSource {
     fn resolve(&self, text: &str) -> Fut<Result<Resolved, String>> {
         let running = core_bridge::run(glint_core::fsx::resolve_path(text.to_string()));
         Box::pin(async move {
-            let found = running.await??;
+            let found = running.await?.map_err(|e| e.to_string())?;
             Ok(Resolved {
                 path: found.path,
                 dir: found.dir,
@@ -453,7 +453,7 @@ impl Source for CoreSource {
 
     fn create_entry(&self, parent: &str, name: &str, dir: bool) -> Fut<Result<String, String>> {
         let running = core_bridge::run(glint_core::fsx::create_entry(parent.to_string(), name.to_string(), dir));
-        Box::pin(async move { running.await? })
+        Box::pin(async move { running.await?.map_err(|e| e.to_string()) })
     }
 
     fn new_kinds(&self) -> Fut<Result<Vec<NewKind>, String>> {

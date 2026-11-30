@@ -125,7 +125,7 @@ pub fn destination(first: &Path, made: &Path, output: &Output) -> (PathBuf, Stri
 pub fn place(made: &Path, folder: &Path, name: &str) -> Result<String, String> {
     fs::create_dir_all(folder).map_err(|e| format!("{}: {e}", folder.display()))?;
     // A file of the name, made new (so nothing's overwritten), that the rename then replaces.
-    let to = fsx::create_numbered(&folder.to_string_lossy(), name, false)?;
+    let to = fsx::create_numbered(&folder.to_string_lossy(), name, false).map_err(|e| e.to_string())?;
     if let Err(e) = fs::rename(made, &to) {
         let _ = fs::remove_file(&to);
         // Another drive than the work folder's (it never is, but a link may say so): copy instead.
@@ -133,7 +133,7 @@ pub fn place(made: &Path, folder: &Path, name: &str) -> Result<String, String> {
             let _ = fs::remove_file(made);
             return Ok(to);
         }
-        return Err(fsx::file_error(e));
+        return Err(fsx::file_error(&e));
     }
     Ok(to)
 }

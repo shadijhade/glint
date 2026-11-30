@@ -1398,7 +1398,7 @@ pub async fn archive_compress(
         return Err("A tar can't be password-protected: choose zip or 7z".into());
     }
     in_lane(lane, move |cancel| {
-        let zip = fsx::create_numbered(&folder, &name, false)?;
+        let zip = fsx::create_numbered(&folder, &name, false).map_err(|e| e.to_string())?;
         match compress::compress_as(
             &paths,
             Path::new(&zip),
@@ -1461,7 +1461,7 @@ pub(crate) fn extract_beside(
         .collect();
     let parent = parent.to_string_lossy();
     if let (Format::Single(_), [(top, name)]) = (spot.archive.format, tops.as_slice()) {
-        let file = fsx::create_numbered(&parent, name, false)?;
+        let file = fsx::create_numbered(&parent, name, false).map_err(|e| e.to_string())?;
         let named = Path::new(&file)
             .file_name()
             .map(|n| n.to_string_lossy().into_owned())
@@ -1492,7 +1492,8 @@ pub(crate) fn extract_beside(
         };
     }
     let tops: Vec<String> = tops.into_iter().map(|(top, _)| top).collect();
-    let folder = fsx::create_numbered(&parent, without_tar(&stem.to_string_lossy()), true)?;
+    let folder =
+        fsx::create_numbered(&parent, without_tar(&stem.to_string_lossy()), true).map_err(|e| e.to_string())?;
     match guarded(|| stage_into(Path::new(&folder), &tops, None, cancel, on_progress)) {
         Ok(staged) if !staged.paths.is_empty() => Ok(Staged { folder, ..staged }),
         other => {
