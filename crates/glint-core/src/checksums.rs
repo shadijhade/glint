@@ -5,10 +5,11 @@
 //! BLAKE3, which the engine already builds for File X-Ray. MD5 and SHA-1, which no such
 //! crate makes, are made by Windows' own CNG (`bcrypt.dll`).
 
+use crate::host::async_runtime::{JoinError, spawn_blocking};
 use glint_model::aware::{Algo, Sums, SumsWant};
 use rayon::prelude::*;
 use sha2::{Digest, Sha256, Sha512};
-use std::io::Read;
+use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -309,11 +310,23 @@ enum Outcome {
     Stopped,
 }
 
-/// Checks every file the sums file at `sums_file` lists, in its folder. Err for what can't be checked at all (not
-/// a sums file Glint can check, can't be read, stopped).
-pub fn check(sums_file: &str, stop: &AtomicBool) -> Result<Report, String> {
-    let algo = algo_of(sums_file).ok_or_else(|| "Glint can't check this kind of checksum file".to_string())?;
-    let bytes = std::fs::read(sums_file).map_err(|e| format!("Couldn't read the checksum file: {e}"))?;
+/// Why a checksum file couldn't be checked at all.
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    #[error("Glint can't check this kind of checksum file")]
+    UnknownKind,
+    #[error("Couldn't read the checksum file: {0}")]
+    Read(io::Error),
+    #[error("Stopped")]
+    Stopped,
+    #[error(transparent)]
+    Task(#[from] JoinError),
+}
+
+/// Checks every file the sums file at `sums_file` lists, in its folder.
+pub fn check(sums_file: &str, stop: &AtomicBool) -> Result<Report, Error> {
+    let algo = algo_of(sums_file).ok_or(Error::UnknownKind)?;
+    let bytes = std::fs::read(sums_file).map_err(Error::Read)?;
     // A real sums file is a few kilobytes; one of megabytes lists a very large folder, and that is fine too.
     let text = String::from_utf8_lossy(&bytes);
     let (lines, skipped) = parse(&text, algo);
@@ -340,7 +353,7 @@ pub fn check(sums_file: &str, stop: &AtomicBool) -> Result<Report, String> {
         })
         .collect();
     if outcomes.iter().any(|outcome| matches!(outcome, Outcome::Stopped)) {
-        return Err("Stopped".to_string());
+        return Err(Error::Stopped);
     }
     let mut report = Report {
         algo: Some(algo),
@@ -362,8 +375,8 @@ pub fn check(sums_file: &str, stop: &AtomicBool) -> Result<Report, String> {
 
 /// [`check`] on a thread of the engine's, for a window to wait for (nothing here is slow enough to hold the UI
 /// thread, and nothing here is asked to be stopped: closing the window just stops waiting).
-pub async fn check_sums(sums_file: String) -> Result<Report, String> {
-    crate::fsx::blocking(move || check(&sums_file, &AtomicBool::new(false))).await
+pub async fn check_sums(sums_file: String) -> Result<Report, Error> {
+    spawn_blocking(move || check(&sums_file, &AtomicBool::new(false))).await?
 }
 
 #[cfg(test)]
@@ -586,9 +599,10 @@ mod tests {
         let bad = dir.write("y.md5", b"900150983cd24fb0d6963f7d28e17f73  abc.txt\n");
         assert_eq!(check(&bad, &never()).expect("a sums file").mismatched, ["abc.txt"]);
         let txt = dir.write("x.txt", b"x");
-        assert!(check(&txt, &never()).is_err(), "not a checksum file");
-        assert!(check(&dir.0.join("gone.sha256").to_string_lossy(), &never()).is_err());
+        assert!(matches!(check(&txt, &never()), Err(Error::UnknownKind)));
+        let gone = check(&dir.0.join("gone.sha256").to_string_lossy(), &never());
+        assert!(matches!(gone, Err(Error::Read(_))), "{gone:?}");
         let sums = dir.write("s.sha256", format!("{SHA256_ABC}  abc.txt\n").as_bytes());
-        assert_eq!(check(&sums, &AtomicBool::new(true)), Err("Stopped".to_string()));
+        assert!(matches!(check(&sums, &AtomicBool::new(true)), Err(Error::Stopped)));
     }
 }

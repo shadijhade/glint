@@ -38,7 +38,7 @@ pub fn open(window: &mut Window, cx: &mut App, path: String) {
     let checking = core_bridge::run(glint_core::checksums::check_sums(path));
     let handle = window.window_handle();
     cx.spawn(async move |cx| {
-        let result = checking.await.and_then(|inner| inner);
+        let result = checking.await.and_then(|inner| inner.map_err(|e| e.to_string()));
         let _ = handle.update(cx, |_, window, cx| {
             window.remove_notification::<CheckingToast>(cx);
             let note = match result {
