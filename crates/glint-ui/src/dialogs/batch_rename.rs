@@ -639,7 +639,13 @@ pub struct Source {
 /// glint-core's `batch_rename` and `media_details_many`, as a [`Source`].
 pub fn core_source() -> Source {
     Source {
-        rename: Arc::new(|pairs| Box::pin(glint_core::batch_rename::batch_rename(pairs))),
+        rename: Arc::new(|pairs| {
+            Box::pin(async {
+                glint_core::batch_rename::batch_rename(pairs)
+                    .await
+                    .map_err(|e| e.to_string())
+            })
+        }),
         details: Arc::new(|paths| {
             Box::pin(async move {
                 let found = glint_core::media::media_details_many(paths).await?;

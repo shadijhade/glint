@@ -30,7 +30,7 @@ impl UndoRunner for CoreRunner {
             })
             .collect();
         let call = core_bridge::run(glint_core::batch_rename::batch_rename(pairs));
-        Box::pin(async move { call.await.and_then(|inner| inner).map(|_| ()) })
+        Box::pin(async move { call.await?.map(drop).map_err(|e| e.to_string()) })
     }
 
     fn remove_links(&self, paths: Vec<String>) -> UndoFut<Result<(), String>> {

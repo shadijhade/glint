@@ -5,7 +5,7 @@
 //! (`readme.md -> README.md`). By staging all participating paths through deterministic sibling
 //! temporary names on the same volume, the entire batch succeeds or rolls back cleanly.
 
-use crate::fsx::blocking;
+use crate::host::async_runtime::{JoinError, spawn_blocking};
 use std::collections::HashSet;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -28,13 +28,47 @@ pub struct BatchRenameResult {
     pub elapsed_ms: f64,
 }
 
-pub async fn batch_rename(ops: Vec<RenamePair>) -> Result<BatchRenameResult, String> {
-    blocking(move || {
+/// Why a batch wasn't renamed. A failed rename is rolled back.
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    #[error("Source item does not exist: {0}")]
+    NotFound(String),
+    #[error("Invalid destination path: {0}")]
+    BadDestination(String),
+    #[error("File name cannot be empty.")]
+    EmptyName,
+    #[error("“{0}” cannot end with a space or period on Windows.")]
+    BadEnd(String),
+    #[error("“{0}” contains characters not allowed in Windows file names.")]
+    BadCharacters(String),
+    #[error("“{0}” is a reserved Windows device name.")]
+    ReservedName(String),
+    #[error("“{0}” would move to another folder.")]
+    OtherFolder(String),
+    #[error("Duplicate source path in batch: {0}")]
+    SameSource(String),
+    #[error("Two items would be renamed to the same name: {0}")]
+    SameName(String),
+    #[error("“{0}” already exists in this folder.")]
+    NameTaken(String),
+    #[error("Cannot determine parent folder of {0}")]
+    NoFolder(String),
+    /// An item couldn't be renamed to its temporary name.
+    #[error("Couldn't stage “{path}”: {error}")]
+    Stage { path: String, error: io::Error },
+    #[error("Couldn't rename to “{}”: {error}", path.display())]
+    Rename { path: PathBuf, error: io::Error },
+    #[error(transparent)]
+    Task(#[from] JoinError),
+}
+
+pub async fn batch_rename(ops: Vec<RenamePair>) -> Result<BatchRenameResult, Error> {
+    spawn_blocking(move || {
         // A preview handler may hold one of them open.
         crate::host::previews::release(&ops.iter().map(|op| op.from.clone()).collect::<Vec<_>>());
         execute_batch_rename(ops)
     })
-    .await
+    .await?
 }
 
 /// Renames without replacing anything at `to` (std's rename would): if something appeared there after
@@ -77,29 +111,27 @@ fn is_reserved_dos_name(stem: &str) -> bool {
     )
 }
 
-fn validate_filename(name: &str) -> Result<(), String> {
+fn validate_filename(name: &str) -> Result<(), Error> {
     if name.is_empty() || name == "." || name == ".." {
-        return Err("File name cannot be empty.".into());
+        return Err(Error::EmptyName);
     }
     if name.ends_with(' ') || name.ends_with('.') {
-        return Err(format!("“{name}” cannot end with a space or period on Windows."));
+        return Err(Error::BadEnd(name.into()));
     }
     if name
         .chars()
         .any(|c| matches!(c, '<' | '>' | ':' | '"' | '/' | '\\' | '|' | '?' | '*') || (c as u32) < 32)
     {
-        return Err(format!(
-            "“{name}” contains characters not allowed in Windows file names."
-        ));
+        return Err(Error::BadCharacters(name.into()));
     }
     let stem = name.split('.').next().unwrap_or(name);
     if is_reserved_dos_name(stem) {
-        return Err(format!("“{name}” is a reserved Windows device name."));
+        return Err(Error::ReservedName(name.into()));
     }
     Ok(())
 }
 
-pub fn execute_batch_rename(ops: Vec<RenamePair>) -> Result<BatchRenameResult, String> {
+pub fn execute_batch_rename(ops: Vec<RenamePair>) -> Result<BatchRenameResult, Error> {
     let started = Instant::now();
     // Only a pair that is the same byte for byte is left out: a change of case is still a rename.
     let active: Vec<RenamePair> = ops.into_iter().filter(|p| p.from != p.to).collect();
@@ -118,26 +150,26 @@ pub fn execute_batch_rename(ops: Vec<RenamePair>) -> Result<BatchRenameResult, S
         let from_path = Path::new(&pair.from);
         let to_path = Path::new(&pair.to);
         if !from_path.exists() {
-            return Err(format!("Source item does not exist: {}", pair.from));
+            return Err(Error::NotFound(pair.from.clone()));
         }
         let to_name = to_path
             .file_name()
             .and_then(|n| n.to_str())
-            .ok_or_else(|| format!("Invalid destination path: {}", pair.to))?;
+            .ok_or_else(|| Error::BadDestination(pair.to.clone()))?;
         validate_filename(to_name)?;
         // A rename, not a move: every item stays in its folder.
         let folder = |p: &Path| p.parent().map(|f| f.to_string_lossy().to_lowercase());
         if folder(from_path).is_none() || folder(from_path) != folder(to_path) {
-            return Err(format!("“{to_name}” would move to another folder."));
+            return Err(Error::OtherFolder(to_name.into()));
         }
 
         let src_key = pair.from.to_lowercase();
         let dst_key = pair.to.to_lowercase();
         if !source_keys.insert(src_key) {
-            return Err(format!("Duplicate source path in batch: {}", pair.from));
+            return Err(Error::SameSource(pair.from.clone()));
         }
         if !target_keys.insert(dst_key) {
-            return Err(format!("Two items would be renamed to the same name: {to_name}"));
+            return Err(Error::SameName(to_name.into()));
         }
     }
 
@@ -148,7 +180,7 @@ pub fn execute_batch_rename(ops: Vec<RenamePair>) -> Result<BatchRenameResult, S
             let to_name = Path::new(&pair.to)
                 .file_name()
                 .map_or(pair.to.as_str(), |n| n.to_str().unwrap_or(&pair.to));
-            return Err(format!("“{to_name}” already exists in this folder."));
+            return Err(Error::NameTaken(to_name.into()));
         }
     }
 
@@ -160,9 +192,7 @@ pub fn execute_batch_rename(ops: Vec<RenamePair>) -> Result<BatchRenameResult, S
     for (idx, pair) in active.iter().enumerate() {
         let from_path = PathBuf::from(&pair.from);
         let to_path = PathBuf::from(&pair.to);
-        let parent = from_path
-            .parent()
-            .ok_or_else(|| format!("Cannot determine parent folder of {}", pair.from))?;
+        let parent = from_path.parent().ok_or_else(|| Error::NoFolder(pair.from.clone()))?;
         let mut attempt = 0u32;
         let temp_path = loop {
             let candidate = parent.join(format!(".glint-ren-{pid}-{batch_id}-{idx}-{attempt}.tmp"));
@@ -172,12 +202,15 @@ pub fn execute_batch_rename(ops: Vec<RenamePair>) -> Result<BatchRenameResult, S
             attempt += 1;
         };
 
-        if let Err(e) = move_no_replace(&from_path, &temp_path) {
+        if let Err(error) = move_no_replace(&from_path, &temp_path) {
             // Roll back all Phase 1 moves completed so far.
             for (orig, tmp, _) in staged.iter().rev() {
                 let _ = move_no_replace(tmp, orig);
             }
-            return Err(format!("Couldn't stage “{}”: {e}", pair.from));
+            return Err(Error::Stage {
+                path: pair.from.clone(),
+                error,
+            });
         }
         staged.push((from_path, temp_path, to_path));
     }
@@ -185,7 +218,7 @@ pub fn execute_batch_rename(ops: Vec<RenamePair>) -> Result<BatchRenameResult, S
     // Phase 2: Move all temporary sibling names to their final destinations.
     let mut completed = 0usize;
     for (_, temp_path, to_path) in &staged {
-        if let Err(e) = move_no_replace(temp_path, to_path) {
+        if let Err(error) = move_no_replace(temp_path, to_path) {
             // Roll back Phase 2 moves that already finished back to temp, then all temps back to original.
             for (_, tmp, dst) in staged[..completed].iter().rev() {
                 let _ = move_no_replace(dst, tmp);
@@ -193,7 +226,10 @@ pub fn execute_batch_rename(ops: Vec<RenamePair>) -> Result<BatchRenameResult, S
             for (orig, tmp, _) in staged.iter().rev() {
                 let _ = move_no_replace(tmp, orig);
             }
-            return Err(format!("Couldn't rename to “{}”: {e}", to_path.display()));
+            return Err(Error::Rename {
+                path: to_path.clone(),
+                error,
+            });
         }
         completed += 1;
     }
@@ -231,7 +267,7 @@ mod tests {
             to: dir.join("elsewhere").join("note.txt").to_string_lossy().into_owned(),
         }])
         .unwrap_err();
-        assert!(err.contains("another folder"), "{err}");
+        assert!(matches!(&err, Error::OtherFolder(name) if name == "note.txt"), "{err}");
         assert!(file.exists());
 
         let _ = fs::remove_dir_all(&dir);
