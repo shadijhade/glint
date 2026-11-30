@@ -5,6 +5,21 @@
 
 use glint_model::marks::Marks;
 
+/// Why marks couldn't be written into a file's streams.
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    #[error("A label's name can be 256 bytes at most")]
+    LongLabel,
+    #[error("These are more tags than a file can hold (4 KB)")]
+    TooManyTags,
+    #[error("A comment can be 64 KB at most")]
+    LongComment,
+    #[error("A drive itself can't be marked")]
+    Drive,
+    #[error(transparent)]
+    Io(#[from] std::io::Error),
+}
+
 /// The marks in `path`'s streams; None when it has no `glint.*` stream, or they can't be read.
 pub fn read(path: &str) -> Option<Marks> {
     use glint_model::marks::{COMMENT_CAP, LABEL_CAP};
@@ -28,11 +43,11 @@ pub fn read(path: &str) -> Option<Marks> {
 }
 
 /// Writes `marks` into `path`'s streams, each alone (an empty one's stream goes), with the file's dates kept.
-pub fn write(path: &str, marks: &Marks) -> Result<(), String> {
+pub fn write(path: &str, marks: &Marks) -> Result<(), Error> {
     use glint_model::marks::{COMMENT_CAP, LABEL_CAP, TAGS_CAP};
     use std::io::Write;
     if marks.label.as_ref().is_some_and(|l| l.len() > LABEL_CAP) {
-        return Err("A label's name can be 256 bytes at most".into());
+        return Err(Error::LongLabel);
     }
     let tags: Vec<String> = marks
         .tags
@@ -46,13 +61,13 @@ pub fn write(path: &str, marks: &Marks) -> Result<(), String> {
         Some(format!("{}\n", tags.join("\n")))
     };
     if tags_text.as_ref().is_some_and(|t| t.len() > TAGS_CAP) {
-        return Err("These are more tags than a file can hold (4 KB)".into());
+        return Err(Error::TooManyTags);
     }
     if marks.comment.as_ref().is_some_and(|c| c.len() > COMMENT_CAP) {
-        return Err("A comment can be 64 KB at most".into());
+        return Err(Error::LongComment);
     }
     if is_root(path) {
-        return Err("A drive itself can't be marked".into());
+        return Err(Error::Drive);
     }
     // What is written always reads back: a label is one line, a comment has plain line ends.
     let label_text = marks
@@ -96,7 +111,7 @@ pub fn write(path: &str, marks: &Marks) -> Result<(), String> {
             Some(text) => std::fs::File::create(&target).and_then(|mut f| f.write_all(text.as_bytes())),
         };
         if let Err(e) = done {
-            result = Err(e.to_string());
+            result = Err(e.into());
             break;
         }
     }
@@ -442,7 +457,7 @@ mod tests {
             },
         )
         .unwrap_err();
-        assert!(e.contains("64 KB"), "{e}");
+        assert_eq!(e.to_string(), "A comment can be 64 KB at most");
         assert!(fs::File::open(format!("{path}:glint.comment")).is_err());
         let e = write(
             &path,
@@ -452,7 +467,7 @@ mod tests {
             },
         )
         .unwrap_err();
-        assert!(e.contains("256 bytes"), "{e}");
+        assert_eq!(e.to_string(), "A label's name can be 256 bytes at most");
         let e = write(
             &path,
             &Marks {
@@ -461,7 +476,7 @@ mod tests {
             },
         )
         .unwrap_err();
-        assert!(e.contains("4 KB"), "{e}");
+        assert_eq!(e.to_string(), "These are more tags than a file can hold (4 KB)");
     }
 
     #[test]

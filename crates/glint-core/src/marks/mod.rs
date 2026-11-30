@@ -27,7 +27,7 @@ pub use import::{
     At, ImportOptions, ImportPlan, ImportReport, LabelPlan, Planned, Progress, import_apply, import_plan,
 };
 
-use crate::fsx::blocking;
+use crate::host::async_runtime::{JoinError, spawn_blocking};
 use glint_model::marks::{COMMENT_CAP, Label, Line, TAGS_CAP, Why, default_labels, settled, tidy};
 use ledger::Ledger;
 use std::collections::HashMap;
@@ -215,15 +215,15 @@ fn work_with(items: Vec<(String, Change)>, w: &World, labels: &[Label]) -> Vec<O
         });
 
         let Some((folder, name)) = split(&path) else {
-            out[i].after = Err("A drive itself can't be marked".into());
+            out[i].after = Err(streams::Error::Drive.to_string());
             continue;
         };
         if after.tags.iter().map(|t| t.len() + 1).sum::<usize>() > TAGS_CAP {
-            out[i].after = Err("These are more tags than a file can hold (4 KB)".into());
+            out[i].after = Err(streams::Error::TooManyTags.to_string());
             continue;
         }
         if after.comment.as_ref().is_some_and(|c| c.len() > COMMENT_CAP) {
-            out[i].after = Err("A comment can be 64 KB at most".into());
+            out[i].after = Err(streams::Error::LongComment.to_string());
             continue;
         }
         if after == before {
@@ -263,7 +263,7 @@ fn work_with(items: Vec<(String, Change)>, w: &World, labels: &[Label]) -> Vec<O
                 }
                 // A later home would be hidden behind the marks the streams hold.
                 Err(e) if streams::read(&path).is_some() => {
-                    out[i].after = Err(e);
+                    out[i].after = Err(e.to_string());
                     continue;
                 }
                 Err(_) => {}
@@ -316,28 +316,18 @@ fn work_with(items: Vec<(String, Change)>, w: &World, labels: &[Label]) -> Vec<O
 }
 
 /// Each path's marks, for the rows on screen (one per path, in order).
-pub async fn marks_read(paths: Vec<String>) -> Result<Vec<Marks>, String> {
-    blocking(move || Ok(real(|w| read_all(&paths, w)))).await
+pub async fn marks_read(paths: Vec<String>) -> Result<Vec<Marks>, JoinError> {
+    spawn_blocking(move || real(|w| read_all(&paths, w))).await
 }
 
 /// Changes each path's marks, in its home: what each had before, and after with where it is now, or why not.
-pub async fn marks_set(paths: Vec<String>, change: Change) -> Result<Vec<Outcome>, String> {
-    blocking(move || {
-        Ok(real(|w| {
-            work(paths.into_iter().map(|p| (p, change.clone())).collect(), w)
-        }))
-    })
-    .await
+pub async fn marks_set(paths: Vec<String>, change: Change) -> Result<Vec<Outcome>, JoinError> {
+    spawn_blocking(move || real(|w| work(paths.into_iter().map(|p| (p, change.clone())).collect(), w))).await
 }
 
 /// Gives each path exactly these marks (undo, paste, an import's batch).
-pub async fn marks_put(items: Vec<(String, Marks)>) -> Result<Vec<Outcome>, String> {
-    blocking(move || {
-        Ok(real(|w| {
-            work(items.into_iter().map(|(p, m)| (p, Change::Put(m))).collect(), w)
-        }))
-    })
-    .await
+pub async fn marks_put(items: Vec<(String, Marks)>) -> Result<Vec<Outcome>, JoinError> {
+    spawn_blocking(move || real(|w| work(items.into_iter().map(|(p, m)| (p, Change::Put(m))).collect(), w))).await
 }
 
 /// Each path's marks, synchronously (the archive writer): `marks_read`'s twin.
@@ -415,9 +405,9 @@ pub struct MarkedIn {
 /// The marked items right inside `folder`, from the index's memory (the head's chips, a sort from the index):
 /// None where instant search doesn't cover the folder, isn't running, is older than marks, or is still reading
 /// some item's marks. The index knows the files' own streams; marks beside the files or in the ledger are added.
-pub async fn marks_in(folder: String) -> Result<Option<Vec<MarkedIn>>, String> {
-    blocking(move || {
-        let items = shadui_index::client::marks_in(&folder).ok().map(|items| {
+pub async fn marks_in(folder: String) -> Result<Option<Vec<MarkedIn>>, JoinError> {
+    spawn_blocking(move || {
+        shadui_index::client::marks_in(&folder).ok().map(|items| {
             let mut items = items
                 .into_iter()
                 .map(|c| MarkedIn {
@@ -429,8 +419,7 @@ pub async fn marks_in(folder: String) -> Result<Option<Vec<MarkedIn>>, String> {
                 .collect();
             real(|w| kept_elsewhere(&folder, &mut items, w));
             items
-        });
-        Ok(items)
+        })
     })
     .await
 }
@@ -465,18 +454,18 @@ fn kept_elsewhere(folder: &str, items: &mut Vec<MarkedIn>, w: &World) {
 }
 
 /// How many items of `folder` have their marks beside them though the drive keeps streams.
-pub async fn marks_beside(folder: String) -> Result<u64, String> {
-    blocking(move || Ok(beside::waiting_in(&folder))).await
+pub async fn marks_beside(folder: String) -> Result<u64, JoinError> {
+    spawn_blocking(move || beside::waiting_in(&folder)).await
 }
 
 /// Moves the marks beside the files of `folder` into the files; how many moved.
-pub async fn marks_move_in(folder: String) -> Result<u64, String> {
-    blocking(move || beside::move_in(&folder)).await
+pub async fn marks_move_in(folder: String) -> Result<u64, beside::Error> {
+    spawn_blocking(move || beside::move_in(&folder)).await?
 }
 
 /// Every label and tag in use, and how many items have a comment.
-pub async fn marks_all() -> Result<Counts, String> {
-    blocking(|| {
+pub async fn marks_all() -> Result<Counts, JoinError> {
+    spawn_blocking(|| {
         let index = shadui_index::client::marks()
             .map(|c| Counts {
                 labels: c.labels,
@@ -494,7 +483,7 @@ pub async fn marks_all() -> Result<Counts, String> {
                 .cloned()
                 .collect()
         };
-        Ok(merge(index, lines.into_iter()))
+        merge(index, lines.into_iter())
     })
     .await
 }

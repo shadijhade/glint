@@ -232,20 +232,24 @@ impl Probes {
         use glint_core::marks;
         Probes {
             marks_in: Arc::new(|folder| {
-                Box::pin(async move { crate::core_bridge::run(marks::marks_in(folder)).await.and_then(|r| r) })
+                Box::pin(async move {
+                    crate::core_bridge::run(marks::marks_in(folder))
+                        .await?
+                        .map_err(|e| e.to_string())
+                })
             }),
             beside: Arc::new(|folder| {
                 Box::pin(async move {
                     crate::core_bridge::run(marks::marks_beside(folder))
-                        .await
-                        .and_then(|r| r)
+                        .await?
+                        .map_err(|e| e.to_string())
                 })
             }),
             move_in: Arc::new(|folder| {
                 Box::pin(async move {
                     crate::core_bridge::run(marks::marks_move_in(folder))
-                        .await
-                        .and_then(|r| r)
+                        .await?
+                        .map_err(|e| e.to_string())
                 })
             }),
             history: Arc::new(|folder| glint_core::lens::has_history(&folder)),

@@ -11,9 +11,9 @@
 //! A journal: `{"glint-import":1,"source":…,"at":…}`, then one ledger-format line an item that changed, holding its
 //! marks before (a line with `"none":true` where it had none).
 
-use super::import::{At, ImportOptions, ImportPlan, ImportReport, LabelPlan, Planned, Progress};
+use super::import::{At, ImportOptions, ImportPlan, ImportReport, LabelPlan, PlanError, Planned, Progress};
 use super::{World, read_all, real, work};
-use crate::fsx::blocking;
+use crate::host::async_runtime::{JoinError, spawn_blocking};
 use crate::host::ipc::Channel;
 use glint_model::format::now_ms;
 use glint_model::marks::{
@@ -31,6 +31,19 @@ const BATCH: usize = 200;
 const KEEP_DAYS: u64 = 30;
 /// More of a journal or of `xyplorer.json` is never read.
 const MAX_READ: u64 = 64 << 20;
+
+/// Why an import couldn't be taken back.
+#[derive(Debug, thiserror::Error)]
+pub enum TakeBackError {
+    #[error("Glint's data folder isn't available")]
+    NoDataFolder,
+    #[error("That is not one of Glint's import journals")]
+    NotAJournal,
+    #[error("The journal can't be read")]
+    Unreadable,
+    #[error(transparent)]
+    Task(#[from] JoinError),
+}
 
 /// The last import that can still be taken back (Settings → Files → Marks).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -364,7 +377,7 @@ fn apply_in(
     w: &World,
     known: &BTreeMap<String, Item>,
     gone: &[(String, Item)],
-) -> Result<Done, String> {
+) -> Done {
     let _quiet = Quiet::begin();
     if let Some(d) = data {
         clean_journals(d);
@@ -411,7 +424,7 @@ fn apply_in(
         say(count);
     }
     done.report.journal = journal.path();
-    Ok(done)
+    done
 }
 
 /// One batch: what each item gets, written once a folder (the homes') and once in the ledger; the journal lines
@@ -535,29 +548,24 @@ fn batch(
 }
 
 /// Applies `plan`, saying how far it is (the blocking part of `import_apply`).
-pub fn apply(plan: ImportPlan, progress: &Channel<Progress>) -> Result<ImportReport, String> {
+pub fn apply(plan: ImportPlan, progress: &Channel<Progress>) -> ImportReport {
     let data = crate::tools::data_dir();
     real(|w| import_in(&plan, Some(progress), data.as_deref(), w))
 }
 
-fn import_in(
-    plan: &ImportPlan,
-    progress: Option<&Channel<Progress>>,
-    data: Option<&Path>,
-    w: &World,
-) -> Result<ImportReport, String> {
+fn import_in(plan: &ImportPlan, progress: Option<&Channel<Progress>>, data: Option<&Path>, w: &World) -> ImportReport {
     let mut memory = data.map(load).unwrap_or_default();
     let known = memory
         .sources
         .get(&path_key(&plan.source))
         .map(|s| s.items.clone())
         .unwrap_or_default();
-    let done = apply_in(plan, progress, data, w, &known, &[])?;
+    let done = apply_in(plan, progress, data, w, &known, &[]);
     if let Some(d) = data {
         remember(&mut memory, plan, done.applied, &[]);
         save(d, &memory);
     }
-    Ok(done.report)
+    done.report
 }
 
 /// The newest journal in `data`'s imports folder, as `last_import` answers.
@@ -601,13 +609,13 @@ pub fn last_import() -> Option<LastImport> {
 }
 
 /// Puts back what the import with this journal changed: each item's marks as they were before it.
-pub async fn import_take_back(journal: String) -> Result<Vec<Outcome>, String> {
+pub async fn import_take_back(journal: String) -> Result<Vec<Outcome>, TakeBackError> {
     let data = crate::tools::data_dir();
-    blocking(move || real(|w| take_back_in(&journal, data.as_deref(), w))).await
+    spawn_blocking(move || real(|w| take_back_in(&journal, data.as_deref(), w))).await?
 }
 
-fn take_back_in(journal: &str, data: Option<&Path>, w: &World) -> Result<Vec<Outcome>, String> {
-    let data = data.ok_or("Glint's data folder isn't available")?;
+fn take_back_in(journal: &str, data: Option<&Path>, w: &World) -> Result<Vec<Outcome>, TakeBackError> {
+    let data = data.ok_or(TakeBackError::NoDataFolder)?;
     // A journal is only read from where Glint keeps them.
     let path = Path::new(journal);
     let inside = match (path.canonicalize(), data.join("imports").canonicalize()) {
@@ -615,9 +623,9 @@ fn take_back_in(journal: &str, data: Option<&Path>, w: &World) -> Result<Vec<Out
         _ => false,
     };
     if !inside {
-        return Err("That is not one of Glint's import journals".into());
+        return Err(TakeBackError::NotAJournal);
     }
-    let text = read_capped(path).ok_or("The journal can't be read")?;
+    let text = read_capped(path).ok_or(TakeBackError::Unreadable)?;
     // The first line is the journal's own header, which a line reader leaves out; a line cut short is left out too.
     let lines = read_ledger(&text);
     let outcomes = put_all(
@@ -666,35 +674,35 @@ fn changed_source(data: &Path) -> Option<(String, ImportOptions)> {
 
 /// Following XYplorer: one `stat` of the source that was brought in; when it changed since, what is new
 /// or changed in it comes in. None when nothing is followed or nothing changed.
-pub async fn follow() -> Result<Option<Followed>, String> {
+pub async fn follow() -> Result<Option<Followed>, PlanError> {
     follow_in(None).await
 }
 
 /// [`follow`], planned with Glint's labels as they are now (`have`, from Settings) and not as they were at the
 /// import: a label renamed in Glint since is matched by its new name and `was`, and one XYplorer gained since is
 /// named new in `Followed::labels`.
-pub async fn follow_with(have: Vec<Label>) -> Result<Option<Followed>, String> {
+pub async fn follow_with(have: Vec<Label>) -> Result<Option<Followed>, PlanError> {
     follow_in(Some(have)).await
 }
 
-async fn follow_in(have: Option<Vec<Label>>) -> Result<Option<Followed>, String> {
+async fn follow_in(have: Option<Vec<Label>>) -> Result<Option<Followed>, PlanError> {
     let Some(data) = crate::tools::data_dir() else {
         return Ok(None);
     };
     let d = data.clone();
-    let Some((source, mut options)) = blocking(move || Ok(changed_source(&d))).await? else {
+    let Some((source, mut options)) = spawn_blocking(move || changed_source(&d)).await? else {
         return Ok(None);
     };
     if let Some(have) = have {
         options.have = have;
     }
     let plan = super::import::import_plan(source, options).await?;
-    blocking(move || real(|w| follow_plan(&plan, &data, w))).await
+    Ok(spawn_blocking(move || real(|w| follow_plan(&plan, &data, w))).await?)
 }
 
 /// What following does with a plan that was just made of the source: the items new or changed since are applied,
 /// and what is remembered whose line is gone loses its marks where they are still what the source gave.
-fn follow_plan(plan: &ImportPlan, data: &Path, w: &World) -> Result<Option<Followed>, String> {
+fn follow_plan(plan: &ImportPlan, data: &Path, w: &World) -> Option<Followed> {
     let mut memory = load(data);
     let known = memory
         .sources
@@ -720,22 +728,22 @@ fn follow_plan(plan: &ImportPlan, data: &Path, w: &World) -> Result<Option<Follo
         .filter(|(k, _)| !present.contains(*k))
         .map(|(k, v)| (k.clone(), v.clone()))
         .collect();
-    let done = apply_in(&fresh, None, Some(data), w, &known, &gone)?;
+    let done = apply_in(&fresh, None, Some(data), w, &known, &gone);
     let forget: Vec<String> = gone.into_iter().map(|(k, _)| k).collect();
     remember(&mut memory, plan, done.applied, &forget);
     save(data, &memory);
     let (came, gone) = (done.report.marked, done.gone);
     if came + gone == 0 {
-        return Ok(None);
+        return None;
     }
     let paths = done.report.befores.into_iter().map(|(p, _)| p).collect();
-    Ok(Some(Followed {
+    Some(Followed {
         source: plan.source.clone(),
         came,
         gone,
         paths,
         labels: plan.labels.clone(),
-    }))
+    })
 }
 
 #[cfg(test)]
@@ -797,7 +805,7 @@ mod tests {
         }
 
         fn import(&self, plan: &ImportPlan) -> ImportReport {
-            import_in(plan, None, Some(&self.data), &self.w()).unwrap()
+            import_in(plan, None, Some(&self.data), &self.w())
         }
 
         fn journals(&self) -> Vec<PathBuf> {
@@ -935,7 +943,7 @@ mod tests {
             sink.lock().unwrap().push(m);
             Ok(())
         });
-        let report = import_in(&p, Some(&channel), Some(&r.data), &r.w()).unwrap();
+        let report = import_in(&p, Some(&channel), Some(&r.data), &r.w());
         assert_eq!(
             (report.marked, report.waiting, report.missing, report.kept_comments),
             (3, 0, 0, 0)
@@ -1102,7 +1110,8 @@ mod tests {
         // A journal from anywhere else is refused.
         let other = r.root.join("other.jsonl");
         std::fs::write(&other, std::fs::read(&last.journal).unwrap()).unwrap();
-        assert!(take_back_in(&other.to_string_lossy(), Some(&r.data), &r.w()).is_err());
+        let refused = take_back_in(&other.to_string_lossy(), Some(&r.data), &r.w());
+        assert!(matches!(refused, Err(TakeBackError::NotAJournal)), "{refused:?}");
         assert_eq!(r.read(&[&a]), vec![label("Imp")]);
 
         let outcomes = take_back_in(&last.journal, Some(&r.data), &r.w()).unwrap();
@@ -1161,8 +1170,7 @@ mod tests {
                 None,
                 Some(&r.data),
                 &w,
-            )
-            .unwrap();
+            );
             assert_eq!(report.marked, 1);
             assert_eq!(streams::read(&b), Some(label("Blue")));
             assert_eq!(std::fs::metadata(&b).unwrap().modified().unwrap(), modified);
@@ -1191,8 +1199,7 @@ mod tests {
                 },
                 &r.data,
                 &r.w()
-            )
-            .unwrap(),
+            ),
             None
         );
 
@@ -1209,7 +1216,7 @@ mod tests {
             vec![here(&a, label("One")), here(&b, label("Two")), here(&e, label("New"))],
         );
         second.options.meet = Meet::Replace;
-        let followed = follow_plan(&second, &r.data, &r.w()).unwrap().expect("something came");
+        let followed = follow_plan(&second, &r.data, &r.w()).expect("something came");
         assert_eq!((followed.came, followed.gone), (2, 1));
         let mut paths = followed.paths.clone();
         paths.sort();
@@ -1226,7 +1233,7 @@ mod tests {
         );
         // What was followed is the new state: the source is as it is now, and a second look finds nothing.
         assert!(changed_source(&r.data).is_none());
-        assert_eq!(follow_plan(&second, &r.data, &r.w()).unwrap(), None);
+        assert_eq!(follow_plan(&second, &r.data, &r.w()), None);
         assert!(
             !load(&r.data)
                 .sources
@@ -1333,7 +1340,7 @@ mod tests {
             (red.name.as_str(), red.to.as_str(), red.new, red.takes_name),
             ("红色", "红色", false, false)
         );
-        let followed = follow_plan(&second, &r.data, &r.w()).unwrap().expect("something came");
+        let followed = follow_plan(&second, &r.data, &r.w()).expect("something came");
         assert_eq!(followed.labels, second.labels);
         let sky = followed
             .labels
@@ -1378,7 +1385,7 @@ mod tests {
                 now: 1_000,
             };
             let started = std::time::Instant::now();
-            let report = import_in(&p, None, Some(&r.data), &w).unwrap();
+            let report = import_in(&p, None, Some(&r.data), &w);
             println!(
                 "10,000 items, streams {streams}: {} ms, marked {}",
                 started.elapsed().as_millis(),

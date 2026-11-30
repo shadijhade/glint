@@ -292,7 +292,7 @@ impl Ledger {
     /// Writes it if it changed (`write_ledger`, `crate::replace_contents`); with no lines the file is removed. If
     /// another process wrote the file since it was read, its lines are read first and this one's changes go over
     /// them (the file is written whole, so a line it holds that we never touched stays).
-    pub fn save(&mut self) -> Result<(), String> {
+    pub fn save(&mut self) -> std::io::Result<()> {
         if !self.changed {
             return Ok(());
         }
@@ -304,14 +304,14 @@ impl Ledger {
             let text = write_ledger(&lines);
             if text.is_empty() {
                 match std::fs::remove_file(path) {
-                    Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e.to_string()),
+                    Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e),
                     _ => {}
                 }
             } else {
                 if let Some(folder) = path.parent() {
                     let _ = std::fs::create_dir_all(folder);
                 }
-                crate::replace_contents(path, text.as_bytes()).map_err(|e| e.to_string())?;
+                crate::replace_contents(path, text.as_bytes())?;
             }
         }
         self.changed = false;

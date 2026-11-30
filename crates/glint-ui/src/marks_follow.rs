@@ -52,8 +52,8 @@ pub fn init(cx: &mut App) {
         Rc::new(|have| {
             Box::pin(async {
                 core_bridge::run(glint_core::marks::apply::follow_with(have))
-                    .await
-                    .and_then(|answer| answer)
+                    .await?
+                    .map_err(|e| e.to_string())
             })
         }),
     );

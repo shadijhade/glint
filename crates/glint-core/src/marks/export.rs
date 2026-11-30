@@ -2,7 +2,7 @@
 //! `XYplorerTag.dat` that XYplorer's `tagload` merges.
 
 use super::{Sidecars, World, find, real};
-use crate::fsx::blocking;
+use crate::host::async_runtime::{JoinError, spawn_blocking};
 use glint_model::marks::lines::{Export, Line, write_export};
 use glint_model::marks::xyplorer::{self, XyItem};
 use glint_model::marks::{BESIDE_NAME, Label, MAX_LABELS, Marks, default_labels, label_of};
@@ -21,24 +21,40 @@ pub enum Format {
     Xyplorer,
 }
 
+/// Why an export couldn't be written.
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    #[error("Stopped")]
+    Stopped,
+    #[error("Glint never writes XYplorer's own tag.dat: choose another name, and load it there with tagload")]
+    TagDat,
+    /// The file would be outside the folder to export (named here) and every folder above it.
+    #[error("Keep the file in “{0}” or a folder above it: the paths in it are written from where it is")]
+    Outside(String),
+    #[error(transparent)]
+    Io(#[from] std::io::Error),
+    #[error(transparent)]
+    Task(#[from] JoinError),
+}
+
 /// The color of a label XYplorer's file gets for a label this PC's list lacks.
 const XY_GRAY: u32 = 0xB5_B5B5;
 
 /// Writes the marks of everything below `root` to `to`; how many items were written.
-pub async fn marks_export(root: String, to: String, format: Format) -> Result<u64, String> {
+pub async fn marks_export(root: String, to: String, format: Format) -> Result<u64, Error> {
     marks_export_with(root, to, format, default_labels(), Arc::new(AtomicBool::new(false))).await
 }
 
 /// [`marks_export`] with the labels of the PC (the interface hands them in: core has no settings) and a flag
-/// that ends it with `Err("Stopped")` when set, leaving nothing behind.
+/// that ends it with [`Error::Stopped`] when set, leaving nothing behind.
 pub async fn marks_export_with(
     root: String,
     to: String,
     format: Format,
     labels: Vec<Label>,
     stop: Arc<AtomicBool>,
-) -> Result<u64, String> {
-    blocking(move || real(|w| export_in(&root, &to, format, &labels, &stop, w))).await
+) -> Result<u64, Error> {
+    spawn_blocking(move || real(|w| export_in(&root, &to, format, &labels, &stop, w))).await?
 }
 
 /// What `path` is below `folder`, as a marks file writes it (`Sub\Photos`; empty for `folder` itself), compared in
@@ -75,11 +91,11 @@ fn is_link(md: &std::fs::Metadata) -> bool {
 }
 
 /// Every item below `root`, files and folders, without following a link; a `.glint-marks` is no item.
-fn walk(root: &Path, stop: &AtomicBool) -> Result<Vec<PathBuf>, String> {
+fn walk(root: &Path, stop: &AtomicBool) -> Result<Vec<PathBuf>, Error> {
     let (mut items, mut todo) = (Vec::new(), vec![root.to_path_buf()]);
     while let Some(dir) = todo.pop() {
         if stop.load(Ordering::Relaxed) {
-            return Err("Stopped".into());
+            return Err(Error::Stopped);
         }
         // A folder that can't be read is skipped.
         let Ok(entries) = std::fs::read_dir(&dir) else { continue };
@@ -104,12 +120,10 @@ fn export_in(
     labels: &[Label],
     stop: &AtomicBool,
     w: &World,
-) -> Result<u64, String> {
+) -> Result<u64, Error> {
     let name = Path::new(to).file_name().map(|n| n.to_string_lossy().to_lowercase());
     if name.as_deref() == Some("tag.dat") {
-        return Err(
-            "Glint never writes XYplorer's own tag.dat: choose another name, and load it there with tagload".into(),
-        );
+        return Err(Error::TagDat);
     }
     // A drive's root keeps its separator: `C:` alone is the drive's current folder.
     let trimmed = root.trim_end_matches(['\\', '/']);
@@ -128,13 +142,11 @@ fn export_in(
         let name = Path::new(&root)
             .file_name()
             .map_or_else(|| root.clone(), |n| n.to_string_lossy().into_owned());
-        return Err(format!(
-            "Keep the file in “{name}” or a folder above it: the paths in it are written from where it is"
-        ));
+        return Err(Error::Outside(name));
     };
     let stopped = || stop.load(Ordering::Relaxed);
     if stopped() {
-        return Err("Stopped".into());
+        return Err(Error::Stopped);
     }
     let items = walk(Path::new(&root), stop)?;
 
@@ -157,7 +169,7 @@ fn export_in(
         })
         .collect();
     if stopped() {
-        return Err("Stopped".into());
+        return Err(Error::Stopped);
     }
 
     // What waits in the ledger for an item that isn't there.
@@ -230,17 +242,17 @@ fn export_in(
 }
 
 /// Writes `bytes` whole or not at all: to a temporary file beside `to` that then takes its name.
-fn put(to: &str, bytes: &[u8], stop: &AtomicBool) -> Result<(), String> {
+fn put(to: &str, bytes: &[u8], stop: &AtomicBool) -> Result<(), Error> {
     let to = Path::new(to);
     let tmp = to.with_file_name(format!(
         "{}.glint-tmp",
         to.file_name().unwrap_or_default().to_string_lossy()
     ));
-    let done = std::fs::write(&tmp, bytes).map_err(|e| e.to_string()).and_then(|()| {
+    let done = std::fs::write(&tmp, bytes).map_err(Error::from).and_then(|()| {
         if stop.load(Ordering::Relaxed) {
-            return Err("Stopped".to_string());
+            return Err(Error::Stopped);
         }
-        std::fs::rename(&tmp, to).map_err(|e| e.to_string())
+        Ok(std::fs::rename(&tmp, to)?)
     });
     if done.is_err() {
         let _ = std::fs::remove_file(&tmp);
@@ -322,6 +334,7 @@ mod tests {
             &AtomicBool::new(false),
             w,
         )
+        .map_err(|e| e.to_string())
     }
 
     fn two_labels() -> Vec<Label> {
@@ -458,7 +471,7 @@ mod tests {
             &stop,
             &w,
         );
-        assert_eq!(got, Err("Stopped".to_string()));
+        assert!(matches!(got, Err(Error::Stopped)), "{got:?}");
         assert!(!to.exists() && !root.join("e.jsonl.glint-tmp").exists());
         assert_eq!(std::fs::read_dir(&out).unwrap().flatten().count(), 0);
         let _ = std::fs::remove_dir_all(&root);

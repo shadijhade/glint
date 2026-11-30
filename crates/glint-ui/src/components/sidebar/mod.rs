@@ -175,6 +175,7 @@ impl Sources {
                     glint_core::marks::marks_all()
                         .await
                         .map(|counts| (counts.labels, counts.tags))
+                        .map_err(|e| e.to_string())
                 })
             }),
             // Needs the app handle, which `Sidebar::new` gives it ([`Sources::core_tagged`]).

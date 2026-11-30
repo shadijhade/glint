@@ -4,6 +4,7 @@
 //! XYplorer's files are only read.
 
 use super::xy_find;
+use crate::host::async_runtime::{JoinError, spawn_blocking};
 use crate::host::ipc::Channel;
 use glint_model::marks::lines::read_export;
 use glint_model::marks::xyplorer::{self, XY_MAX_BYTES};
@@ -12,6 +13,20 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, mpsc};
 use std::time::{Duration, Instant};
+
+/// Why an import couldn't be planned.
+#[derive(Debug, thiserror::Error)]
+pub enum PlanError {
+    #[error("Couldn't read this file: {0}")]
+    Unreadable(std::io::Error),
+    #[error("This file is too big to be a tag database (64 MB at most)")]
+    TooBig,
+    /// It isn't a file Glint can import. The text is from glint-model, where errors are still text.
+    #[error("{0}")]
+    Format(String),
+    #[error(transparent)]
+    Task(#[from] JoinError),
+}
 
 /// What the person chose in the preview.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -113,8 +128,8 @@ pub struct ImportReport {
 }
 
 /// Reads `source` and plans the import, finding each item (reading only: nothing is written, anywhere).
-pub async fn import_plan(source: String, options: ImportOptions) -> Result<ImportPlan, String> {
-    crate::fsx::blocking(move || {
+pub async fn import_plan(source: String, options: ImportOptions) -> Result<ImportPlan, PlanError> {
+    spawn_blocking(move || {
         let history = real_history();
         let env = Env {
             cap: XY_MAX_BYTES,
@@ -124,7 +139,7 @@ pub async fn import_plan(source: String, options: ImportOptions) -> Result<Impor
         };
         plan(&source, options, &env)
     })
-    .await
+    .await?
 }
 
 /// What the plan asks of the world, so a test can say where XYplorer is, which drive has a serial and where the
@@ -502,11 +517,11 @@ fn is_glint_export(bytes: &[u8]) -> bool {
 }
 
 /// Reads `source` and plans what importing it would do. Reads only.
-fn plan(source: &str, options: ImportOptions, env: &Env) -> Result<ImportPlan, String> {
+fn plan(source: &str, options: ImportOptions, env: &Env) -> Result<ImportPlan, PlanError> {
     let path = Path::new(source);
-    let bytes = xy_find::read_shared(path, env.cap).map_err(|e| format!("Couldn't read this file: {e}"))?;
+    let bytes = xy_find::read_shared(path, env.cap).map_err(PlanError::Unreadable)?;
     if bytes.len() > env.cap {
-        return Err("This file is too big to be a tag database (64 MB at most)".into());
+        return Err(PlanError::TooBig);
     }
     let mut plan = ImportPlan {
         source: source.to_string(),
@@ -517,7 +532,7 @@ fn plan(source: &str, options: ImportOptions, env: &Env) -> Result<ImportPlan, S
     // 1. Read: the source's labels, its items as written, how its paths are written.
     let (labels, items, storage): (Vec<SrcLabel>, Vec<Src>, u32) = if is_glint_export(&bytes) {
         let text = String::from_utf8_lossy(bytes.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(&bytes)).into_owned();
-        let export = read_export(&text)?;
+        let export = read_export(&text).map_err(PlanError::Format)?;
         let labels = export
             .labels
             .iter()
@@ -539,7 +554,7 @@ fn plan(source: &str, options: ImportOptions, env: &Env) -> Result<ImportPlan, S
             .collect();
         (labels, items, 3)
     } else {
-        let file = xyplorer::read(&bytes)?;
+        let file = xyplorer::read(&bytes).map_err(PlanError::Format)?;
         plan.version = file.version;
         plan.extras = file.extras.clone();
         let labels = file
@@ -656,7 +671,7 @@ fn plan(source: &str, options: ImportOptions, env: &Env) -> Result<ImportPlan, S
 
 /// [`import_plan`]'s work for another module's test: no index history, no XYplorer folder, no drive by serial.
 #[cfg(test)]
-pub(super) fn plan_here(source: &Path, options: ImportOptions) -> Result<ImportPlan, String> {
+pub(super) fn plan_here(source: &Path, options: ImportOptions) -> Result<ImportPlan, PlanError> {
     let env = Env {
         cap: XY_MAX_BYTES,
         base_of: &|_| None,
@@ -667,8 +682,8 @@ pub(super) fn plan_here(source: &Path, options: ImportOptions) -> Result<ImportP
 }
 
 /// Applies `plan` in batches on background threads, saying how far it is.
-pub async fn import_apply(plan: ImportPlan, progress: Channel<Progress>) -> Result<ImportReport, String> {
-    crate::fsx::blocking(move || super::apply::apply(plan, &progress)).await
+pub async fn import_apply(plan: ImportPlan, progress: Channel<Progress>) -> Result<ImportReport, JoinError> {
+    spawn_blocking(move || super::apply::apply(plan, &progress)).await
 }
 
 #[cfg(test)]
@@ -720,7 +735,7 @@ mod tests {
         options: ImportOptions,
         cap: usize,
         history: &dyn Fn(&str) -> Option<String>,
-    ) -> Result<ImportPlan, String> {
+    ) -> Result<ImportPlan, PlanError> {
         let env = Env {
             cap,
             base_of: &|_| None,
@@ -730,7 +745,7 @@ mod tests {
         plan(&text(source), options, &env)
     }
 
-    fn plan_of(source: &Path, options: ImportOptions) -> Result<ImportPlan, String> {
+    fn plan_of(source: &Path, options: ImportOptions) -> Result<ImportPlan, PlanError> {
         plan_with(source, options, XY_MAX_BYTES, &no_history)
     }
 
@@ -1159,8 +1174,12 @@ mod tests {
         // Over the cap: refused with words, and read no further than one byte past it.
         let big = put(&dir, "big.dat", &[b'x'; 5000]);
         let e = plan_with(&big, defaults(), 1000, &no_history).unwrap_err();
-        assert!(e.contains("too big") && e.contains("64 MB"), "{e}");
-        assert!(plan_of(&dir.join("missing.dat"), defaults()).is_err());
+        assert_eq!(
+            e.to_string(),
+            "This file is too big to be a tag database (64 MB at most)"
+        );
+        let missing = plan_of(&dir.join("missing.dat"), defaults());
+        assert!(matches!(missing, Err(PlanError::Unreadable(_))), "{missing:?}");
         let _ = std::fs::remove_dir_all(&dir);
     }
 

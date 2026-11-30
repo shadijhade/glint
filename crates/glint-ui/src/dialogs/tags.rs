@@ -232,19 +232,23 @@ impl Backend for CoreBackend {
     }
 
     fn read_marks(&self, paths: Vec<String>) -> Fut<Vec<Marks>> {
-        Box::pin(glint_core::marks::marks_read(paths))
+        Box::pin(async { glint_core::marks::marks_read(paths).await.map_err(|e| e.to_string()) })
     }
 
     fn set_marks(&self, paths: Vec<String>, change: Change) -> Fut<Vec<Outcome>> {
-        Box::pin(glint_core::marks::marks_set(paths, change))
+        Box::pin(async {
+            glint_core::marks::marks_set(paths, change)
+                .await
+                .map_err(|e| e.to_string())
+        })
     }
 
     fn put_marks(&self, items: Vec<(String, Marks)>) -> Fut<Vec<Outcome>> {
-        Box::pin(glint_core::marks::marks_put(items))
+        Box::pin(async { glint_core::marks::marks_put(items).await.map_err(|e| e.to_string()) })
     }
 
     fn marks_in(&self, folder: String) -> Fut<Option<Vec<glint_core::marks::MarkedIn>>> {
-        Box::pin(glint_core::marks::marks_in(folder))
+        Box::pin(async { glint_core::marks::marks_in(folder).await.map_err(|e| e.to_string()) })
     }
 }
 
@@ -511,7 +515,12 @@ const MOST_ROWS_LOOKED_AT: usize = 2000;
 
 /// The app's source: every tag in use on this PC, from the index and the ledger.
 pub fn core_source() -> Source {
-    Box::new(|| Box::pin(async { glint_core::marks::marks_all().await.map(|counts| counts.tags) }))
+    Box::new(|| {
+        Box::pin(async {
+            let counts = glint_core::marks::marks_all().await.map_err(|e| e.to_string())?;
+            Ok(counts.tags)
+        })
+    })
 }
 
 /// The tags used by the rows of the tab the keyboard is in (lower case), from what `RowFacts` holds: nothing is read.

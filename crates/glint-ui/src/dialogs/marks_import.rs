@@ -81,11 +81,13 @@ impl Backend for CoreBackend {
     }
 
     fn plan(&self, source: String, options: ImportOptions) -> Fut<ImportPlan> {
-        core_bridge::call(glint_core::marks::import_plan(source, options))
+        let planning = glint_core::marks::import_plan(source, options);
+        core_bridge::call(async move { planning.await.map_err(|e| e.to_string()) })
     }
 
     fn apply(&self, plan: ImportPlan, progress: Channel<Progress>) -> Fut<ImportReport> {
-        core_bridge::call(glint_core::marks::import_apply(plan, progress))
+        let applying = glint_core::marks::import_apply(plan, progress);
+        core_bridge::call(async move { applying.await.map_err(|e| e.to_string()) })
     }
 }
 

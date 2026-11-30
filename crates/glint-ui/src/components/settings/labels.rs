@@ -188,8 +188,8 @@ impl Source for CoreSource {
     fn take_back(&self, journal: String) -> Fut<Vec<String>> {
         Box::pin(async move {
             let outcomes = core_bridge::run(glint_core::marks::import_take_back(journal))
-                .await
-                .and_then(|r| r)?;
+                .await?
+                .map_err(|e| e.to_string())?;
             Ok(outcomes
                 .into_iter()
                 .filter(|o| o.after.is_ok())

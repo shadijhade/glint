@@ -101,7 +101,8 @@ pub(crate) fn keep_times(path: &str) -> Option<impl FnOnce()> {
 /// Each path's tags, for the rows on screen.
 pub async fn tags_read(paths: Vec<String>) -> Result<Vec<Vec<String>>, String> {
     Ok(crate::marks::marks_read(paths)
-        .await?
+        .await
+        .map_err(|e| e.to_string())?
         .into_iter()
         .map(|m| m.tags)
         .collect())
@@ -114,7 +115,9 @@ pub async fn tags_set(
     add: Vec<String>,
     remove: Vec<String>,
 ) -> Result<Vec<(String, String)>, String> {
-    let outcomes = crate::marks::marks_set(paths, crate::marks::Change::Tags { add, remove }).await?;
+    let outcomes = crate::marks::marks_set(paths, crate::marks::Change::Tags { add, remove })
+        .await
+        .map_err(|e| e.to_string())?;
     Ok(outcomes
         .into_iter()
         .filter_map(|o| o.after.err().map(|why| (o.path, why)))

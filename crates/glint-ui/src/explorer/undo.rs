@@ -41,7 +41,7 @@ impl UndoRunner for CoreRunner {
     fn put_marks(&self, items: Vec<(String, Marks)>) -> UndoFut<Result<(), String>> {
         let call = core_bridge::run(glint_core::marks::marks_put(items));
         Box::pin(async move {
-            let outcomes = call.await.and_then(|inner| inner)?;
+            let outcomes = call.await?.map_err(|e| e.to_string())?;
             // The first item that couldn't be put back, with its words.
             match outcomes
                 .iter()

@@ -1,12 +1,24 @@
 //! The second home: `.glint-marks`, a hidden JSON Lines file in the item's folder, for drives without streams.
 //! Written whole through `replace_contents`; read on any drive, capped.
 
+use crate::host::async_runtime::JoinError;
 use glint_model::marks::lines::BESIDE_MAX_BYTES;
 use glint_model::marks::{BESIDE_NAME, Beside, Line, Marks, read_beside, write_beside};
 use std::collections::{HashMap, HashSet};
-use std::io::Read;
+use std::io::{self, Read};
 use std::path::Path;
 use std::sync::Mutex;
+
+/// Why marks couldn't be kept beside a folder's items, or moved into them.
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    #[error("This folder can't keep marks beside its items")]
+    NotAFolder,
+    #[error(transparent)]
+    Io(#[from] io::Error),
+    #[error(transparent)]
+    Task(#[from] JoinError),
+}
 
 /// Writes of one process don't interleave: held from the read to the write.
 static WRITING: Mutex<()> = Mutex::new(());
@@ -70,9 +82,9 @@ pub fn line<'a>(beside: &'a Beside, name: &str) -> Option<&'a Line> {
 }
 
 /// Gives each named item of `folder` these marks, in one read and one write: empty marks take the line away.
-pub fn change(folder: &Path, changes: &[(String, Marks)], at: i64) -> Result<(), String> {
+pub fn change(folder: &Path, changes: &[(String, Marks)], at: i64) -> Result<(), Error> {
     if !folder.is_dir() {
-        return Err("This folder can't keep marks beside its items".into());
+        return Err(Error::NotAFolder);
     }
     let _held = WRITING.lock().unwrap_or_else(|e| e.into_inner());
     let was = read(folder).unwrap_or_default();
@@ -154,11 +166,11 @@ pub fn change(folder: &Path, changes: &[(String, Marks)], at: i64) -> Result<(),
     let text = write_beside(&now);
     if text.is_empty() {
         return match std::fs::remove_file(&path) {
-            Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e.to_string()),
+            Err(e) if e.kind() != io::ErrorKind::NotFound => Err(e.into()),
             _ => Ok(()),
         };
     }
-    crate::replace_contents(&path, text.as_bytes()).map_err(|e| e.to_string())?;
+    crate::replace_contents(&path, text.as_bytes())?;
     crate::actions::hide(&path);
     Ok(())
 }
@@ -192,7 +204,7 @@ fn waiting(folder: &Path) -> Vec<(String, Marks)> {
 ///
 /// An item that can't be written (read-only, in use) keeps its line and isn't counted. A line also holds keys a
 /// later version wrote (`Line::rest`): they leave with the line, since the streams have no place for them.
-pub fn move_in(folder: &str) -> Result<u64, String> {
+pub fn move_in(folder: &str) -> Result<u64, Error> {
     let folder = Path::new(folder);
     let mut moved: Vec<(String, Marks)> = Vec::new();
     for (name, marks) in waiting(folder) {
@@ -278,7 +290,7 @@ mod tests {
         three_lines(&dir);
         let a = path(&dir, "a.txt");
         let before = std::fs::metadata(&a).unwrap().modified().unwrap();
-        assert_eq!(move_in(&dir.to_string_lossy()), Ok(1));
+        assert_eq!(move_in(&dir.to_string_lossy()).unwrap(), 1);
         assert_eq!(streams::read(&a), Some(marks("a.txt")));
         assert_eq!(std::fs::metadata(&a).unwrap().modified().unwrap(), before);
         assert_eq!(std::fs::read(&a).unwrap(), b"hello");
@@ -301,7 +313,7 @@ mod tests {
         std::fs::write(dir.join("a.txt"), b"x").unwrap();
         change(&dir, &[("a.txt".into(), marks("A"))], 5).unwrap();
         assert!(dir.join(BESIDE_NAME).exists());
-        assert_eq!(move_in(&dir.to_string_lossy()), Ok(1));
+        assert_eq!(move_in(&dir.to_string_lossy()).unwrap(), 1);
         assert!(!dir.join(BESIDE_NAME).exists());
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -327,7 +339,7 @@ mod tests {
         )]
         perms.set_readonly(false);
         std::fs::set_permissions(&b, perms).unwrap();
-        assert_eq!(answer, Ok(1));
+        assert_eq!(answer.unwrap(), 1);
         assert_eq!(streams::read(&path(&dir, "a.txt")), Some(marks("A")));
         assert_eq!(streams::read(&path(&dir, "b.txt")), None);
         assert_eq!(names(&dir), vec!["b.txt".to_string()]);
@@ -339,7 +351,7 @@ mod tests {
         let dir = folder();
         std::fs::write(dir.join("a.txt"), b"x").unwrap();
         assert_eq!(waiting_in(&dir.to_string_lossy()), 0);
-        assert_eq!(move_in(&dir.to_string_lossy()), Ok(0));
+        assert_eq!(move_in(&dir.to_string_lossy()).unwrap(), 0);
         assert!(!dir.join(BESIDE_NAME).exists());
         assert_eq!(streams::read(&path(&dir, "a.txt")), None);
         let _ = std::fs::remove_dir_all(&dir);
