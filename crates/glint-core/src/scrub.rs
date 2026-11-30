@@ -2,7 +2,8 @@
 //! frames come from Windows' own Media Foundation (the codecs File Explorer and Photos use), read at
 //! evenly spaced points, and made the tile's size, in the BGRA the window draws.
 
-use crate::fsx::blocking;
+use crate::host::async_runtime::{JoinError, spawn_blocking};
+use crate::shell::WindowsError;
 
 /// A video's frames for scrubbing, evenly spaced: each `width` x `height` pixels of opaque BGRA rows.
 pub struct VideoFrames {
@@ -13,12 +14,27 @@ pub struct VideoFrames {
     pub frames: Vec<Vec<u8>>,
 }
 
-/// `count` frames of the video at `path`, evenly spaced, each `width` pixels wide.
-pub async fn video_frames(path: String, count: u32, width: u32) -> Result<VideoFrames, String> {
-    blocking(move || frames(&path, count.clamp(1, 24), width.clamp(32, 512))).await
+/// Why a video's frames couldn't be read.
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    /// `what` says what failed.
+    #[error("{what}: {error}")]
+    Windows { what: &'static str, error: WindowsError },
+    /// Windows gave no attributes, and no error.
+    #[error("Media Foundation")]
+    NoAttributes,
+    #[error("The video has no picture")]
+    NoPicture,
+    #[error(transparent)]
+    Task(#[from] JoinError),
 }
 
-fn frames(path: &str, count: u32, width: u32) -> Result<VideoFrames, String> {
+/// `count` frames of the video at `path`, evenly spaced, each `width` pixels wide.
+pub async fn video_frames(path: String, count: u32, width: u32) -> Result<VideoFrames, Error> {
+    spawn_blocking(move || frames(&path, count.clamp(1, 24), width.clamp(32, 512))).await?
+}
+
+fn frames(path: &str, count: u32, width: u32) -> Result<VideoFrames, Error> {
     use windows::Win32::Media::MediaFoundation::*;
     use windows::core::{GUID, PCWSTR};
     // Looked up, not linked (mfapi.rs): Windows' N editions have no Media Foundation.
@@ -26,7 +42,7 @@ fn frames(path: &str, count: u32, width: u32) -> Result<VideoFrames, String> {
     use windows::Win32::System::Com::StructuredStorage::PROPVARIANT;
     use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx, CoUninitialize};
 
-    let failed = |what: &'static str| move |e: windows::core::Error| format!("{what}: {}", e.message());
+    let failed = |what: &'static str| move |e: windows::core::Error| Error::Windows { what, error: e.into() };
     // SAFETY: COM and Media Foundation are started here and stopped below on every way out of the closure that does the
     // work, on this one thread, where every interface is made and used. The path ends in a NUL and outlives the
     // reader's creation. `at` and `len` are what a successful `Lock` wrote: `len` bytes that stay valid until `Unlock`,
@@ -35,10 +51,10 @@ fn frames(path: &str, count: u32, width: u32) -> Result<VideoFrames, String> {
         let com = CoInitializeEx(None, COINIT_MULTITHREADED).is_ok();
         crate::mfapi::keep_started();
         MFStartup(MF_VERSION, MFSTARTUP_LITE).map_err(failed("Media Foundation didn't start"))?;
-        let result = (|| -> Result<VideoFrames, String> {
+        let result = (|| -> Result<VideoFrames, Error> {
             let mut attributes = None;
             MFCreateAttributes(&mut attributes, 1).map_err(failed("Media Foundation"))?;
-            let attributes = attributes.ok_or("Media Foundation")?;
+            let attributes = attributes.ok_or(Error::NoAttributes)?;
             // Decoded straight to RGB, whatever the video's own format.
             attributes
                 .SetUINT32(&MF_SOURCE_READER_ENABLE_VIDEO_PROCESSING, 1)
@@ -63,7 +79,7 @@ fn frames(path: &str, count: u32, width: u32) -> Result<VideoFrames, String> {
                 .map_err(failed("Media Foundation"))?;
             let (src_w, src_h) = ((size >> 32) as usize, (size & 0xFFFF_FFFF) as usize);
             if src_w == 0 || src_h == 0 {
-                return Err("The video has no picture".into());
+                return Err(Error::NoPicture);
             }
             // A negative stride: the rows come bottom up.
             let stride = current
