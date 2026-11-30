@@ -7,7 +7,7 @@ use std::ops::{Deref, DerefMut};
 use std::os::windows::ffi::OsStrExt;
 use std::os::windows::io::IntoRawHandle;
 use std::path::PathBuf;
-use windows::Win32::Foundation::{CloseHandle, ERROR_SUCCESS, HANDLE, HLOCAL, LocalFree};
+use windows::Win32::Foundation::{CloseHandle, ERROR_SUCCESS, HANDLE, HLOCAL, LocalFree, MAX_PATH};
 use windows::Win32::Security::Authorization::{
     ConvertSidToStringSidW, ConvertStringSecurityDescriptorToSecurityDescriptorW, ConvertStringSidToSidW,
     GetSecurityInfo, SDDL_REVISION_1, SE_KERNEL_OBJECT,
@@ -17,7 +17,9 @@ use windows::Win32::Security::{
     PSECURITY_DESCRIPTOR, PSID, SE_PRIVILEGE_ENABLED, SECURITY_ATTRIBUTES, SECURITY_MAX_SID_SIZE, TOKEN_ACCESS_MASK,
     TOKEN_ADJUST_PRIVILEGES, TOKEN_ELEVATION, TOKEN_PRIVILEGES, TOKEN_QUERY, TOKEN_USER, TokenElevation, TokenUser,
 };
-use windows::Win32::Storage::FileSystem::{FILE_INFO_BY_HANDLE_CLASS, GetFileInformationByHandleEx};
+use windows::Win32::Storage::FileSystem::{
+    FILE_INFO_BY_HANDLE_CLASS, GetDriveTypeW, GetFileInformationByHandleEx, GetLogicalDrives, GetVolumeInformationW,
+};
 use windows::Win32::System::Com::CoTaskMemFree;
 use windows::Win32::System::Registry::{
     HKEY, HKEY_LOCAL_MACHINE, KEY_READ, KEY_WRITE, REG_MULTI_SZ, REG_OPTION_NON_VOLATILE, REG_ROUTINE_FLAGS, REG_SZ,
@@ -140,6 +142,49 @@ pub fn file_information(
 ) -> windows::core::Result<()> {
     // SAFETY: `file` is open, and `buf` is passed with its length. It is aligned for every class.
     unsafe { GetFileInformationByHandleEx(file.0, class, buf.as_mut_ptr().cast(), buf.len() as u32) }
+}
+
+/// What `GetDriveTypeW` returns for a fixed drive and for a network drive.
+pub const DRIVE_FIXED: u32 = 3;
+pub const DRIVE_REMOTE: u32 = 4;
+
+/// The type of the drive whose root folder is `root`, such as `C:\`.
+pub fn drive_type(root: &str) -> u32 {
+    let root = wide(root);
+    // SAFETY: `root` ends in a NUL and outlives the call.
+    unsafe { GetDriveTypeW(PCWSTR(root.as_ptr())) }
+}
+
+/// The letters of the fixed drives.
+pub fn fixed_drives() -> impl Iterator<Item = char> {
+    // SAFETY: the call takes nothing and returns a bit mask.
+    let letters = unsafe { GetLogicalDrives() };
+    ('A'..='Z')
+        .enumerate()
+        .filter(move |(i, _)| letters & (1 << i) != 0)
+        .map(|(_, letter)| letter)
+        .filter(|letter| drive_type(&format!(r"{letter}:\")) == DRIVE_FIXED)
+}
+
+/// The serial number and file system ("NTFS") of the volume whose root folder is `root`.
+pub fn volume_information(root: &str) -> io::Result<(u32, String)> {
+    let root = wide(root);
+    let mut serial = 0;
+    let mut name = [0u16; MAX_PATH as usize + 1];
+    // SAFETY: `root` ends in a NUL and outlives the call. `serial` is a local, and `name` is passed with its length.
+    unsafe {
+        GetVolumeInformationW(
+            PCWSTR(root.as_ptr()),
+            None,
+            Some(&mut serial),
+            None,
+            None,
+            Some(&mut name),
+        )
+    }
+    .map_err(os_error)?;
+    let name = name.split(|&unit| unit == 0).next().unwrap_or_default();
+    Ok((serial, String::from_utf16_lossy(name)))
 }
 
 /// Memory that Windows allocated with `LocalAlloc`, freed when dropped.

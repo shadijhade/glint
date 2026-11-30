@@ -9,28 +9,23 @@ use crate::le;
 use crate::record::{self, Geometry, Parsed, Run};
 use crate::refs;
 use crate::tree::{Builder, RecordState, Tree, split_ref};
-use crate::win::{AlignedBuf, Handle, os_error, wide};
+use crate::win::{self, AlignedBuf, Handle, os_error};
 use rayon::prelude::*;
 use std::fs::OpenOptions;
 use std::io;
 use std::os::windows::fs::OpenOptionsExt;
 use std::path::Path;
 use std::sync::mpsc;
-use windows::Win32::Foundation::MAX_PATH;
-use windows::Win32::Storage::FileSystem::{
-    FILE_FLAG_NO_BUFFERING, GetDriveTypeW, GetLogicalDrives, GetVolumeInformationW, ReadFile,
-};
+use windows::Win32::Storage::FileSystem::{FILE_FLAG_NO_BUFFERING, ReadFile};
 use windows::Win32::System::IO::{CancelIoEx, DeviceIoControl, OVERLAPPED};
 use windows::Win32::System::Ioctl::{
     CREATE_USN_JOURNAL_DATA, FSCTL_CREATE_USN_JOURNAL, FSCTL_GET_NTFS_FILE_RECORD, FSCTL_GET_NTFS_VOLUME_DATA,
     FSCTL_QUERY_USN_JOURNAL, FSCTL_READ_USN_JOURNAL, NTFS_FILE_RECORD_INPUT_BUFFER, NTFS_VOLUME_DATA_BUFFER,
     READ_USN_JOURNAL_DATA_V1, USN_JOURNAL_DATA_V0,
 };
-use windows::core::PCWSTR;
 
 /// Bytes per sequential read of the $MFT.
 const CHUNK: u64 = 8 << 20;
-const DRIVE_FIXED: u32 = 3;
 const ERROR_INVALID_PARAMETER: i32 = 87;
 const ERROR_JOURNAL_DELETE_IN_PROGRESS: i32 = 1178;
 const ERROR_JOURNAL_NOT_ACTIVE: i32 = 1179;
@@ -65,29 +60,12 @@ pub struct Volume {
     refs: Option<std::sync::Mutex<refs::Ids>>,
 }
 
-/// The file system a drive letter's volume has ("NTFS", "ReFS"…).
-fn file_system(letter: char) -> Option<String> {
-    let root = wide(format!(r"{letter}:\"));
-    let mut fs = [0u16; MAX_PATH as usize + 1];
-    // SAFETY: `root` ends in a NUL and outlives the call; the buffer goes as a slice, with its length.
-    unsafe { GetVolumeInformationW(PCWSTR(root.as_ptr()), None, None, None, None, Some(&mut fs)) }.ok()?;
-    Some(String::from_utf16_lossy(&fs).trim_end_matches('\0').to_string())
-}
-
 /// Local fixed drives the index reads, by letter: NTFS, and ReFS (Dev Drives).
 pub fn fixed_indexed_drives() -> Vec<char> {
-    // SAFETY: the call takes nothing and returns a bit mask.
-    let mask = unsafe { GetLogicalDrives() };
-    (0..26u8)
-        .filter(|i| mask & (1 << i) != 0)
-        .map(|i| (b'A' + i) as char)
-        .filter(|&letter| {
-            let root = wide(format!(r"{letter}:\"));
-            // SAFETY: `root` ends in a NUL and outlives the call.
-            if unsafe { GetDriveTypeW(PCWSTR(root.as_ptr())) } != DRIVE_FIXED {
-                return false;
-            }
-            matches!(file_system(letter).as_deref(), Some("NTFS" | "ReFS"))
+    win::fixed_drives()
+        .filter(|letter| {
+            win::volume_information(&format!(r"{letter}:\"))
+                .is_ok_and(|(_, file_system)| matches!(file_system.as_str(), "NTFS" | "ReFS"))
         })
         .collect()
 }
@@ -106,14 +84,10 @@ impl Volume {
         // with no padding.
         let bytes = unsafe { as_bytes_mut(&mut data) };
         if let Err(e) = ioctl(&handle, FSCTL_GET_NTFS_VOLUME_DATA, NO_INPUT, bytes) {
-            if file_system(letter).as_deref() != Some("ReFS") {
-                return Err(e);
-            }
-            let root = wide(format!(r"{letter}:\"));
-            let mut serial = 0u32;
-            // SAFETY: `root` ends in a NUL and outlives the call; `serial` is a local the call writes.
-            unsafe { GetVolumeInformationW(PCWSTR(root.as_ptr()), None, Some(&mut serial), None, None, None) }
-                .map_err(os_error)?;
+            let serial = match win::volume_information(&format!(r"{letter}:\")) {
+                Ok((serial, file_system)) if file_system == "ReFS" => serial,
+                _ => return Err(e),
+            };
             let geometry = Geometry {
                 bytes_per_sector: 0,
                 bytes_per_cluster: 0,

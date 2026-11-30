@@ -51,15 +51,15 @@ pub use imp::{ListError, list, probe};
 #[cfg(windows)]
 mod imp {
     use super::{DEVICES, Snapshot, sorted};
+    use crate::win::{self, wide};
+    use std::os::windows::fs::MetadataExt;
     use windows::Wdk::Foundation::OBJECT_ATTRIBUTES;
     use windows::Wdk::Storage::FileSystem::{NtOpenDirectoryObject, NtQueryDirectoryObject};
     use windows::Win32::Foundation::{
         CloseHandle, E_ACCESSDENIED, HANDLE, NTSTATUS, OBJECT_ATTRIBUTE_FLAGS, UNICODE_STRING,
     };
     use windows::Win32::Storage::FileSystem::{
-        FIND_FIRST_EX_LARGE_FETCH, FindClose, FindExInfoBasic, FindExSearchNameMatch, FindFirstFileExW,
-        FindFirstVolumeW, FindNextFileW, FindNextVolumeW, FindVolumeClose, GetDriveTypeW, GetLogicalDrives,
-        GetVolumeInformationW, GetVolumePathNamesForVolumeNameW, WIN32_FIND_DATAW,
+        FindFirstVolumeW, FindNextVolumeW, FindVolumeClose, GetVolumePathNamesForVolumeNameW,
     };
     use windows::Win32::Storage::Vss::{
         IVssSnapshotMgmt, VSS_OBJECT_PROP, VSS_OBJECT_SNAPSHOT, VSS_SNAPSHOT_PROP, VssSnapshotMgmt,
@@ -75,11 +75,6 @@ mod imp {
     const STATUS_MORE_ENTRIES: NTSTATUS = NTSTATUS(0x105);
     const DIRECTORY_QUERY: u32 = 1;
     const OBJ_CASE_INSENSITIVE: OBJECT_ATTRIBUTE_FLAGS = OBJECT_ATTRIBUTE_FLAGS(0x40);
-    const DRIVE_FIXED: u32 = 3;
-
-    fn wide(text: &str) -> Vec<u16> {
-        text.encode_utf16().chain([0]).collect()
-    }
 
     fn unix_ms(filetime: i64) -> i64 {
         if filetime <= 0 {
@@ -231,9 +226,8 @@ mod imp {
     /// Without an administrator: the copies' devices by name, each matched to its drive by serial number
     /// (a copy has its volume's) and dated by the newest entry at its top.
     pub fn probe() -> Vec<Snapshot> {
-        let drives: Vec<(u32, String)> = fixed_drives()
-            .into_iter()
-            .filter_map(|d| serial(&format!("{d}\\")).map(|s| (s, d)))
+        let drives: Vec<(u32, String)> = win::fixed_drives()
+            .filter_map(|letter| Some((serial(&format!(r"{letter}:\"))?, format!("{letter}:"))))
             .collect();
         let mut out = Vec::new();
         for name in shadow_devices() {
@@ -254,23 +248,8 @@ mod imp {
         sorted(out)
     }
 
-    fn fixed_drives() -> Vec<String> {
-        // SAFETY: the call takes nothing and returns a bit mask.
-        let mask = unsafe { GetLogicalDrives() };
-        (0..26u8)
-            .filter(|i| mask & (1 << i) != 0)
-            .map(|i| format!("{}:", (b'A' + i) as char))
-            // SAFETY: the root ends in a NUL, and the temporary that holds it lives until the call has returned.
-            .filter(|d| unsafe { GetDriveTypeW(PCWSTR(wide(&format!("{d}\\")).as_ptr())) } == DRIVE_FIXED)
-            .collect()
-    }
-
     fn serial(root: &str) -> Option<u32> {
-        let mut serial = 0u32;
-        let path = wide(root);
-        // SAFETY: `path` ends in a NUL and outlives the call; `serial` is a local the call writes.
-        unsafe { GetVolumeInformationW(PCWSTR(path.as_ptr()), None, Some(&mut serial), None, None, None) }.ok()?;
-        Some(serial)
+        win::volume_information(root).ok().map(|(serial, _)| serial)
     }
 
     /// An entry of an object directory (OBJECT_DIRECTORY_INFORMATION).
@@ -352,33 +331,9 @@ mod imp {
     /// The newest last-written time among what's at a copy's top (System Volume Information, where VSS
     /// writes as it takes one, among them): when the copy was taken, or a little before.
     fn newest_entry(root: &str) -> i64 {
-        let pattern = wide(&format!("{root}*"));
-        let mut data = WIN32_FIND_DATAW::default();
-        let mut newest = 0i64;
-        // SAFETY: `pattern` ends in a NUL and outlives the call; `data` is a `WIN32_FIND_DATAW`, the structure
-        // `FindExInfoBasic` fills; `find` is used only between `FindFirstFileExW` and `FindClose`, both here.
-        unsafe {
-            let Ok(find) = FindFirstFileExW(
-                PCWSTR(pattern.as_ptr()),
-                FindExInfoBasic,
-                &mut data as *mut _ as *mut _,
-                FindExSearchNameMatch,
-                None,
-                FIND_FIRST_EX_LARGE_FETCH,
-            ) else {
-                return 0;
-            };
-            loop {
-                newest = newest.max(
-                    ((data.ftLastWriteTime.dwHighDateTime as i64) << 32) | data.ftLastWriteTime.dwLowDateTime as i64,
-                );
-                if FindNextFileW(find, &mut data).is_err() {
-                    break;
-                }
-            }
-            let _ = FindClose(find);
-        }
-        unix_ms(newest)
+        let entries = std::fs::read_dir(root).into_iter().flatten().flatten();
+        let written = entries.filter_map(|entry| Some(entry.metadata().ok()?.last_write_time() as i64));
+        unix_ms(written.max().unwrap_or(0))
     }
 }
 

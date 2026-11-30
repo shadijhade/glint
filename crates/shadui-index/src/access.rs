@@ -19,15 +19,13 @@ use windows::Win32::Security::{
     PSECURITY_DESCRIPTOR, SE_DACL_PROTECTED, SUB_CONTAINERS_AND_OBJECTS_INHERIT, UNPROTECTED_DACL_SECURITY_INFORMATION,
 };
 use windows::Win32::Storage::FileSystem::{
-    FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_REPARSE_POINT, FILE_GENERIC_EXECUTE, FILE_GENERIC_READ, GetDriveTypeW,
+    FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_REPARSE_POINT, FILE_GENERIC_EXECUTE, FILE_GENERIC_READ,
     GetFileAttributesW, INVALID_FILE_ATTRIBUTES,
 };
 use windows::core::{PCWSTR, PWSTR};
 
 /// "Read & execute" on a folder's Security tab: open it and its subfolders, read and run its files.
 const READ_AND_EXECUTE: u32 = FILE_GENERIC_READ.0 | FILE_GENERIC_EXECUTE.0;
-/// GetDriveTypeW's DRIVE_REMOTE.
-const DRIVE_REMOTE: u32 = 4;
 
 #[derive(Debug, thiserror::Error)]
 pub enum Failure {
@@ -79,8 +77,7 @@ fn win32(error: WIN32_ERROR) -> Result<(), Failure> {
 fn local_folder(path: &str) -> Result<(), Failure> {
     let a_root = |root: &&str| root.starts_with(|c: char| c.is_ascii_alphabetic()) && root.ends_with(":\\");
     let root = path.get(..3).filter(a_root).ok_or(Failure::NotAFolder)?;
-    // SAFETY: the wide string ends in a NUL, and the temporary that holds it lives until the call has returned.
-    if unsafe { GetDriveTypeW(PCWSTR(wide(root).as_ptr())) } == DRIVE_REMOTE {
+    if win::drive_type(root) == win::DRIVE_REMOTE {
         return Err(Failure::NotAFolder);
     }
     // SAFETY: the wide string ends in a NUL, and the temporary that holds it lives until the call has returned.
