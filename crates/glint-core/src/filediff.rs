@@ -601,7 +601,8 @@ fn prev_difference(left: &str, right: &str, before: u64) -> Result<Option<u64>, 
         Ok(got)
     };
     while end > 0 {
-        let start = end.saturating_sub(chunk_size as u64) & !15;
+        // The start of a row, rounded up. Rounded down, the read could be up to 15 bytes longer than the buffers.
+        let start = end.saturating_sub(chunk_size as u64).next_multiple_of(16);
         let len = (end - start) as usize;
         let (n, m) = (
             fill(&mut a, size_a, start, len, &mut x)?,
@@ -740,6 +741,27 @@ mod tests {
                 "{error}"
             );
         }
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn looks_back_from_an_end_inside_a_row() {
+        let dir = std::env::temp_dir().join(format!("glint-filediff-back-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let (a, b) = (dir.join("a.bin"), dir.join("b.bin"));
+        let bytes = vec![7u8; (2 << 20) + 5];
+        fs::write(&a, &bytes).unwrap();
+        let (left, right) = (a.to_string_lossy(), b.to_string_lossy());
+        // The window asks past the end when both files got shorter after it read their sizes. Each of these bytes is
+        // at an end of the file, or beside where one read ends and the next starts.
+        for at in [0, 15, 16, (1 << 20) + 15, (1 << 20) + 16, (2 << 20) + 4] {
+            let mut changed = bytes.clone();
+            changed[at] = 8;
+            fs::write(&b, changed).unwrap();
+            assert_eq!(prev_difference(&left, &right, u64::MAX).unwrap(), Some(at as u64));
+        }
+        fs::write(&b, &bytes[..2 << 20]).unwrap();
+        assert_eq!(prev_difference(&left, &right, u64::MAX).unwrap(), Some(2 << 20));
         let _ = fs::remove_dir_all(&dir);
     }
 
