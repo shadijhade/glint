@@ -63,7 +63,13 @@ impl Source {
     /// glint-core's timeline.
     pub fn core() -> Self {
         Self {
-            scan: Arc::new(|root, window_ms| Box::pin(glint_core::timeline::scan_timeline(root, window_ms))),
+            scan: Arc::new(|root, window_ms| {
+                Box::pin(async move {
+                    glint_core::timeline::scan_timeline(root, window_ms)
+                        .await
+                        .map_err(|e| e.to_string())
+                })
+            }),
             stop: Arc::new(glint_core::timeline::cancel_timeline),
         }
     }

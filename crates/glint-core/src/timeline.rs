@@ -6,7 +6,8 @@
 //!    (e.g. last 15m, 1h, 24h, 7d) in milliseconds, ranking the fastest-growing subfolders and listing
 //!    every file touched in chronological order.
 
-use crate::fsx::{self, blocking};
+use crate::fsx;
+use crate::host::async_runtime::{JoinError, spawn_blocking};
 use glint_model::format::now_ms;
 use std::collections::{HashMap, VecDeque};
 use std::path::Path;
@@ -106,6 +107,17 @@ pub fn record_notify_event(event: &notify::Event) {
     }
 }
 
+/// Why the recent changes in a folder couldn't be listed.
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    #[error("Folder does not exist")]
+    NotFound,
+    #[error("cancelled")]
+    Cancelled,
+    #[error(transparent)]
+    Task(#[from] JoinError),
+}
+
 static CANCEL: AtomicBool = AtomicBool::new(false);
 
 /// Closing Recent changes stops its scan.
@@ -113,15 +125,15 @@ pub fn cancel_timeline() {
     CANCEL.store(true, Ordering::Relaxed);
 }
 
-pub async fn scan_timeline(root: String, window_ms: i64) -> Result<TimelineReport, String> {
+pub async fn scan_timeline(root: String, window_ms: i64) -> Result<TimelineReport, Error> {
     CANCEL.store(false, Ordering::Relaxed);
-    blocking(move || build_timeline(&root, window_ms, &CANCEL)).await
+    spawn_blocking(move || build_timeline(&root, window_ms, &CANCEL)).await?
 }
 
-pub fn build_timeline(root: &str, window_ms: i64, cancel: &AtomicBool) -> Result<TimelineReport, String> {
+pub fn build_timeline(root: &str, window_ms: i64, cancel: &AtomicBool) -> Result<TimelineReport, Error> {
     let start = Instant::now();
     if !Path::new(root).exists() {
-        return Err("Folder does not exist".into());
+        return Err(Error::NotFound);
     }
 
     let now = now_ms();
@@ -140,7 +152,7 @@ pub fn build_timeline(root: &str, window_ms: i64, cancel: &AtomicBool) -> Result
 
     while let Some(dir) = queue.pop_front() {
         if cancel.load(Ordering::Relaxed) {
-            return Err("cancelled".into());
+            return Err(Error::Cancelled);
         }
         if files_scanned >= MAX_SCAN_FILES {
             break;
@@ -262,6 +274,9 @@ mod tests {
         assert_eq!(report.total_bytes_changed, 4096);
         assert_eq!(report.entries[0].name, "app.log");
         assert_eq!(report.hot_folders.len(), 1);
+
+        let stopped = build_timeline(&dir.to_string_lossy(), 3_600_000, &AtomicBool::new(true));
+        assert!(matches!(stopped, Err(Error::Cancelled)));
 
         let _ = std::fs::remove_dir_all(&dir);
     }
