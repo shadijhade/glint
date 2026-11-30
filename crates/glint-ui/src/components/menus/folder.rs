@@ -377,27 +377,13 @@ pub fn folder_menu(folder: &str, current: bool, c: &FolderCtx) -> Vec<Node> {
             ))
         })],
     )));
-    more.push(Some(Node::menu(
-        t!("Clean up & share"),
-        IconName::BrushCleaning,
-        vec![
-            when(reads, || {
-                Node::Item(Entry::ask(
-                    t!("Clean up…"),
-                    IconName::BrushCleaning,
-                    MenuEvent::Cleanup { folder: owned.clone() },
-                ))
-            }),
-            separator(),
-            when(reads && folder_path && on_a_drive(folder), || {
-                Node::Item(Entry::ask(
-                    t!("Copy permalink"),
-                    IconName::Link,
-                    MenuEvent::CopyPermalink { path: owned.clone() },
-                ))
-            }),
-        ],
-    )));
+    more.push(when(reads, || {
+        Node::Item(Entry::ask(
+            t!("Clean up…"),
+            IconName::BrushCleaning,
+            MenuEvent::Cleanup { folder: owned.clone() },
+        ))
+    }));
     m.push(Some(Node::menu(t!("More"), IconName::Ellipsis, more)));
     m.push(separator());
     m.push(

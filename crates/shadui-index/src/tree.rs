@@ -1000,16 +1000,6 @@ impl Tree {
         true
     }
 
-    /// Resolves a 64-bit NTFS/ReFS File Reference Number back to its current relative path below the volume root.
-    pub fn path_of_frn(&self, frn: u64) -> Option<String> {
-        let (number, seq) = split_ref(frn);
-        let idx = u32::try_from(number).ok()?;
-        let rec = self
-            .rec(idx)
-            .filter(|r| r.used() && (seq == 0 || r.seq() == seq) && r.first_link != NONE)?;
-        self.path(rec.first_link, &mut HashMap::new())
-    }
-
     fn name_is(&self, id: u32, lower: &str) -> bool {
         match self.folded(id) {
             Some(folded) => folded == lower.as_bytes(),
@@ -3781,19 +3771,6 @@ mod tests {
         tree.compact();
         assert!(tree.names.len() < arena);
         assert_eq!(find(&tree, "*", ROOT, true, &[]), before);
-    }
-
-    #[test]
-    fn path_of_frn_survives_rename_and_move_and_rejects_stale_sequence() {
-        let mut tree = sample();
-        let frn = make_ref(24, 1);
-        assert_eq!(tree.path_of_frn(frn).as_deref(), Some(r"Users\me\docs\b.pdf"));
-        // Rename and move record 24 under C:\Data (dir 30) while keeping seq=1.
-        tree.set_record(24, &file(10 * KB, &[(30, "moved.pdf")]));
-        assert_eq!(tree.path_of_frn(frn).as_deref(), Some(r"Data\moved.pdf"));
-        // Stale sequence number must be rejected cleanly.
-        assert_eq!(tree.path_of_frn(make_ref(24, 2)), None);
-        assert_eq!(tree.path_of_frn(make_ref(999, 1)), None);
     }
 
     /// What `search_marks` finds for `query`'s names and filters and these `words`: each path with how it was found.

@@ -1318,7 +1318,6 @@ impl Workspace {
             MenuEvent::CompressWithPassword { paths } => Self::compress_with_password(paths.clone(), window, cx),
             // Doing things to files.
             MenuEvent::Share { paths } => Self::windows_share(paths.clone(), window, cx),
-            MenuEvent::CopyPermalink { path } => Self::copy_permalink(path.clone(), window, cx),
             // Opening, showing, Recent.
             MenuEvent::OpenWithItsApp {
                 path,
@@ -1406,7 +1405,6 @@ impl Workspace {
         .detach();
     }
 
-    /// "Copy permalink": builds an unbreakable `glint://` NTFS/ReFS file-ID URI and copies it to the clipboard.
     /// Windows' own Share flyout for `paths` (files), or a notice that says why it didn't open.
     fn windows_share(paths: Vec<String>, window: &mut Window, cx: &mut Context<Self>) {
         let owner = cx.try_global::<core_bridge::Core>().and_then(|core| {
@@ -1430,26 +1428,6 @@ impl Workspace {
                     );
                 });
             }
-        })
-        .detach();
-    }
-
-    fn copy_permalink(path: String, window: &mut Window, cx: &mut Context<Self>) {
-        cx.spawn_in(window, async move |_, cx| {
-            let link = cx
-                .background_executor()
-                .spawn(async move { glint_core::permalinks::create_permalink(&path) })
-                .await;
-            let _ = cx.update(|window, cx| {
-                let notice = match link {
-                    Ok(uri) => {
-                        cx.write_to_clipboard(ClipboardItem::new_string(uri));
-                        Notification::success(t!("Copied unbreakable link"))
-                    }
-                    Err(reason) => Notification::error(reason).title(t!("Couldn't copy permalink")),
-                };
-                window.push_notification(notice, cx);
-            });
         })
         .detach();
     }

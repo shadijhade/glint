@@ -19,7 +19,7 @@ use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, RwLock};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -436,7 +436,6 @@ pub enum FolderError {
 /// One drive's index and how it's doing.
 struct Slot {
     letter: char,
-    serial32: AtomicU32,
     tree: RwLock<Tree>,
     ready: AtomicBool,
     status: Mutex<VolumeStatus>,
@@ -459,7 +458,6 @@ impl Slot {
     fn new(letter: char, tree: Tree, ready: bool, status: VolumeStatus) -> Slot {
         Slot {
             letter,
-            serial32: AtomicU32::new(0),
             tree: RwLock::new(tree),
             ready: AtomicBool::new(ready),
             status: Mutex::new(status),
@@ -803,7 +801,6 @@ impl Engine {
             status.error = None;
             status.progress = status.progress_total;
         }
-        slot.serial32.store(volume.serial as u32, Ordering::SeqCst);
         slot.ready.store(true, Ordering::SeqCst);
         let stats = slot.tree.read().unwrap_or_else(|e| e.into_inner()).stats();
         self.log.line(&format!(
@@ -1616,25 +1613,6 @@ impl Engine {
             oldest,
             elapsed: ms(started),
         }
-    }
-
-    /// Resolves `(volume_serial, frn)` across all ready indexed volumes.
-    pub fn resolve_id(&self, volume_serial: u32, frn: u64) -> Option<String> {
-        let _req = self.begin_request();
-        let slots = self.slots.read().unwrap_or_else(|e| e.into_inner()).clone();
-        for slot in slots {
-            if !slot.ready.load(Ordering::SeqCst) {
-                continue;
-            }
-            if slot.serial32.load(Ordering::SeqCst) != volume_serial {
-                continue;
-            }
-            let tree = slot.tree.read().unwrap_or_else(|e| e.into_inner());
-            if let Some(rel) = tree.path_of_frn(frn) {
-                return Some(format!("{}:\\{}", slot.letter, rel));
-            }
-        }
-        None
     }
 }
 

@@ -1398,7 +1398,6 @@ msgid "Moved and deleted: where did a file go?"
 msgstr "已移动和已删除：文件去了哪里？"
 
 #: crates/glint-ui/src/components/command_bar/menus.rs
-#: crates/glint-ui/src/components/menus/item.rs
 msgid "Clean up"
 msgstr "清理"
 
@@ -3589,18 +3588,9 @@ msgid "Recent changes"
 msgstr "最近更改"
 
 #: crates/glint-ui/src/components/menus/folder.rs
-msgid "Clean up & share"
-msgstr "清理与分享"
-
-#: crates/glint-ui/src/components/menus/folder.rs
 #: crates/glint-ui/src/components/menus/item.rs
 msgid "Clean up…"
 msgstr "清理…"
-
-#: crates/glint-ui/src/components/menus/folder.rs
-#: crates/glint-ui/src/components/menus/item.rs
-msgid "Copy permalink"
-msgstr "复制永久链接"
 
 #: crates/glint-ui/src/components/menus/folder.rs
 #: crates/glint-ui/src/components/menus/item.rs
@@ -4408,10 +4398,6 @@ msgstr "比较“{left}”和“{right}”"
 #: crates/glint-ui/src/components/palette/commands.rs
 msgid "Clean up this folder: build output and package caches"
 msgstr "清理此文件夹：构建输出和包缓存"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Copy unbreakable permalink"
-msgstr "复制永久链接"
 
 #: crates/glint-ui/src/components/palette/commands.rs
 msgid "Go to {path}"
@@ -10558,14 +10544,6 @@ msgid "Couldn't open Windows' Share"
 msgstr "无法打开 Windows 的“共享”"
 
 #: crates/glint-ui/src/workspace.rs
-msgid "Copied unbreakable link"
-msgstr "已复制永久链接"
-
-#: crates/glint-ui/src/workspace.rs
-msgid "Couldn't copy permalink"
-msgstr "无法复制永久链接"
-
-#: crates/glint-ui/src/workspace.rs
 msgid "Copied the text in the picture"
 msgstr "已复制图片中的文本"
 
@@ -10617,6 +10595,21 @@ msgstr "对于压缩包内的内容，预览窗格（Alt+P）显示其详情。"
 #: crates/glint-ui/src/workspace.rs
 msgid "Properties are for files on disk"
 msgstr "属性适用于磁盘上的文件"
+
+#~ msgid "Clean up & share"
+#~ msgstr "清理与分享"
+
+#~ msgid "Copy permalink"
+#~ msgstr "复制永久链接"
+
+#~ msgid "Copy unbreakable permalink"
+#~ msgstr "复制永久链接"
+
+#~ msgid "Copied unbreakable link"
+#~ msgstr "已复制永久链接"
+
+#~ msgid "Couldn't copy permalink"
+#~ msgstr "无法复制永久链接"
 
 #~ msgid "Share folder history with zoxide"
 #~ msgstr "与 zoxide 共享文件夹历史"

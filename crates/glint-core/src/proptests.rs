@@ -1,9 +1,8 @@
-//! Property tests for paths, `glint://` links and archive entry names. Issue #12 was a path sliced inside a character
+//! Property tests for paths, share addresses and archive entry names. Issue #12 was a path sliced inside a character
 //! in [`normalize`].
 
 use crate::archive::tree::{clean_name, clean_path};
 use crate::fsx::{expand_vars, normalize};
-use crate::permalinks::{Permalink, format_uri, parse_uri};
 use crate::remote::smb::{address, share_of};
 use crate::versions::{is_shadow, is_shadow_root};
 use proptest::prelude::*;
@@ -47,11 +46,6 @@ fn any_text() -> impl Strategy<Value = String> {
         r"\\192.168.1.6\share\",
         r"\\?\GLOBALROOT\Device\",
         r"\\?\globalroot\device\HarddiskVolumeShadowCopy1\",
-        "glint://open?",
-        "vol=1a",
-        "&id=ff",
-        "&hint=",
-        "&oid=0123456789abcdef0123456789ABCDEF",
         "smb://",
         "nas",
         "CON",
@@ -110,15 +104,7 @@ proptest! {
     }
 
     #[test]
-    fn a_link_reads_back(volume_serial: u32, frn: u64, hint in any_text(), object_id: Option<[u8; 16]>) {
-        let link = Permalink { volume_serial, frn, hint, object_id };
-        prop_assert_eq!(parse_uri(&format_uri(&link)), Some(link));
-    }
-
-    #[test]
-    fn any_link_and_address_can_be_read(text in any_text()) {
-        parse_uri(&text);
-        parse_uri(&format!("glint://open?{text}"));
+    fn any_address_can_be_read(text in any_text()) {
         if let Some(path) = address(&text) {
             prop_assert!(share_of(&path).is_some(), "{}", path);
         }

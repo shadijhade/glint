@@ -259,9 +259,9 @@ fn services(secondary: bool) -> Services {
     }
 }
 
-/// What starts once the first folder is shown, once per process and a moment after it: the remotes shown in File
-/// Explorer answering it again, and Ctrl+Alt+G taking the file dialog in front to the folder shown. Each starts its own thread, off the UI thread. First, what removed features left in the data
-/// folder is deleted (`retired::sweep`).
+/// What runs once per process, on a thread of its own, a moment after the first folder is shown. What removed
+/// features left behind is deleted first (`retired::sweep`). Then Ctrl+Alt+G is set up, which takes the file dialog
+/// in front to the folder shown.
 fn start_background(cx: &mut App) {
     if !cx.has_global::<core_bridge::Core>() {
         return;
@@ -271,7 +271,6 @@ fn start_background(cx: &mut App) {
         std::thread::spawn(move || {
             glint_core::retired::sweep();
             glint_core::tools::sweep();
-            glint_core::permalinks::claim_protocol();
             glint_core::dialogs::listen();
         });
     })

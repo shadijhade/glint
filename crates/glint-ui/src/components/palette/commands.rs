@@ -1385,11 +1385,10 @@ fn tools(inputs: &Inputs, place: &Place) -> Vec<Command> {
     out
 }
 
-/// X-Ray, comparing, the folder's history, duplicates, cleaning up, locks, scans.
+/// X-Ray, comparing, the folder's history and cleaning up.
 fn inspect_and_clean(inputs: &Inputs, place: &Place) -> Vec<Command> {
     use IconName as I;
     let folder = inputs.path.clone();
-    let chosen = inputs.chosen;
     let on_disk_only = !inputs.in_archive;
     let here = place.writable && !place.shut;
     let mut out: Vec<Command> = Vec::new();
@@ -1448,26 +1447,6 @@ fn inspect_and_clean(inputs: &Inputs, place: &Place) -> Vec<Command> {
             MenuEvent::Cleanup { folder: folder.clone() },
         ),
     );
-    add(
-        !chosen && on_disk_only && place.in_folder && super::super::menus::kinds::on_a_drive(&folder),
-        menu(
-            "copy-permalink",
-            t!("Copy unbreakable permalink"),
-            I::Link,
-            MenuEvent::CopyPermalink { path: folder.clone() },
-        ),
-    );
-    if let Some(sel) = chosen.then(|| inputs.selected.first()).flatten() {
-        add(
-            on_disk_only && inputs.selected.len() == 1 && super::super::menus::kinds::on_a_drive(sel),
-            menu(
-                "copy-permalink",
-                t!("Copy unbreakable permalink"),
-                I::Link,
-                MenuEvent::CopyPermalink { path: sel.clone() },
-            ),
-        );
-    }
     out
 }
 

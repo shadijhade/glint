@@ -1427,7 +1427,6 @@ msgid "Moved and deleted: where did a file go?"
 msgstr "ما نُقل وحُذف: أين ذهب ملف؟"
 
 #: crates/glint-ui/src/components/command_bar/menus.rs
-#: crates/glint-ui/src/components/menus/item.rs
 msgid "Clean up"
 msgstr "تنظيف"
 
@@ -3710,18 +3709,9 @@ msgid "Recent changes"
 msgstr "التغييرات الأخيرة"
 
 #: crates/glint-ui/src/components/menus/folder.rs
-msgid "Clean up & share"
-msgstr "تنظيف ومشاركة"
-
-#: crates/glint-ui/src/components/menus/folder.rs
 #: crates/glint-ui/src/components/menus/item.rs
 msgid "Clean up…"
 msgstr "تنظيف…"
-
-#: crates/glint-ui/src/components/menus/folder.rs
-#: crates/glint-ui/src/components/menus/item.rs
-msgid "Copy permalink"
-msgstr "نسخ الرابط الدائم"
 
 #: crates/glint-ui/src/components/menus/folder.rs
 #: crates/glint-ui/src/components/menus/item.rs
@@ -4557,10 +4547,6 @@ msgstr "مقارنة «{left}» و«{right}»"
 #: crates/glint-ui/src/components/palette/commands.rs
 msgid "Clean up this folder: build output and package caches"
 msgstr "تنظيف هذا المجلد: مخرجات البناء وذاكرة التخزين المؤقت للحزم"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Copy unbreakable permalink"
-msgstr "نسخ رابط دائم لا ينقطع"
 
 #: crates/glint-ui/src/components/palette/commands.rs
 msgid "Go to {path}"
@@ -11144,14 +11130,6 @@ msgid "Couldn't open Windows' Share"
 msgstr "تعذر فتح «مشاركة» في Windows"
 
 #: crates/glint-ui/src/workspace.rs
-msgid "Copied unbreakable link"
-msgstr "تم نسخ الرابط الدائم"
-
-#: crates/glint-ui/src/workspace.rs
-msgid "Couldn't copy permalink"
-msgstr "تعذر نسخ الرابط الدائم"
-
-#: crates/glint-ui/src/workspace.rs
 msgid "Copied the text in the picture"
 msgstr "تم نسخ النص الموجود في الصورة"
 
@@ -11203,6 +11181,21 @@ msgstr "لعنصر داخل أرشيف، يعرض جزء المعاينة (Alt+P
 #: crates/glint-ui/src/workspace.rs
 msgid "Properties are for files on disk"
 msgstr "الخصائص متاحة للملفات الموجودة على القرص"
+
+#~ msgid "Clean up & share"
+#~ msgstr "تنظيف ومشاركة"
+
+#~ msgid "Copy permalink"
+#~ msgstr "نسخ الرابط الدائم"
+
+#~ msgid "Copy unbreakable permalink"
+#~ msgstr "نسخ رابط دائم لا ينقطع"
+
+#~ msgid "Copied unbreakable link"
+#~ msgstr "تم نسخ الرابط الدائم"
+
+#~ msgid "Couldn't copy permalink"
+#~ msgstr "تعذر نسخ الرابط الدائم"
 
 #~ msgid "Share folder history with zoxide"
 #~ msgstr "مشاركة سجل المجلدات مع zoxide"

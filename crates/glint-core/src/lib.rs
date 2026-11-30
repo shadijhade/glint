@@ -38,7 +38,6 @@ pub mod mfapi;
 pub mod newmenu;
 pub mod ocr;
 pub mod openers;
-pub mod permalinks;
 pub mod proc;
 #[cfg(test)]
 mod proptests;

@@ -368,9 +368,24 @@ fn local_drives() -> Vec<char> {
     Vec::new()
 }
 
+/// The root (`D:\`) of the local drive whose volume serial number is `serial`. XYplorer's storage 4 names drives
+/// by it.
 #[cfg(windows)]
 fn serial_root(serial: u32) -> Option<String> {
-    crate::permalinks::win::find_volume_root_by_serial(serial)
+    use windows::Win32::Storage::FileSystem::GetVolumeInformationW;
+    use windows::core::HSTRING;
+    local_drives()
+        .into_iter()
+        .map(|letter| format!("{letter}:\\"))
+        .find(|root| {
+            let mut found = 0;
+            // SAFETY: the root is a NUL-terminated `HSTRING` that lives until the call returns, and `found` is a
+            // local the call writes.
+            let read = unsafe {
+                GetVolumeInformationW(&HSTRING::from(root.as_str()), None, Some(&mut found), None, None, None)
+            };
+            read.is_ok() && found == serial
+        })
 }
 
 #[cfg(not(windows))]

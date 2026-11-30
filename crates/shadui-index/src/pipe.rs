@@ -719,12 +719,6 @@ fn answer_connection(
                     Err(why) => Message::error(why),
                 },
             ),
-            Request::ResolveId { volume_serial, frn } => proto::write_message(
-                &mut io,
-                &Message::Resolved {
-                    path: engine.resolve_id(volume_serial, frn),
-                },
-            ),
             Request::Update { signature, size } => {
                 close_after = true;
                 match receive_update(&mut io, &signature, size, updater) {

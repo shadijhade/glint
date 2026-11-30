@@ -170,8 +170,8 @@ Var OldDesktopShortcut
   System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
 !macroend
 
-; Uninstalling the app removes File Explorer's entries for it, starting with Windows, glint:// links, the
-; Live Portals, and the service and its index files (an update keeps them all).
+; Uninstalling the app removes File Explorer's entries for it, starting with Windows, what glint://
+; links and Live Portals left, and the service and its index files (an update keeps them all).
 !macro NSIS_HOOK_PREUNINSTALL
   ${If} $UpdateMode <> 1
     !insertmacro GLINT_REMOVE_EXPLORER_VERBS
@@ -183,7 +183,7 @@ Var OldDesktopShortcut
     ${If} $R0 == $R1
       DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "${PRODUCTNAME}"
     ${EndIf}
-    ; glint:// links (permalinks.rs in glint-core), where they open this copy.
+    ; The handler of the glint:// links of 0.15 to 0.18 (retired.rs), where it opens this copy.
     ReadRegStr $R0 HKCU "Software\Classes\glint\shell\open\command" ""
     StrCpy $R0 $R0 $R2
     ${If} $R0 == $R1

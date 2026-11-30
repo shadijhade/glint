@@ -2,9 +2,10 @@
 //! learned, paired devices' key and pairings, and the built-in Typst's previews; 0.13's retired tools; 0.14's book
 //! reader's saved places and the mail viewer's saved attachments; 0.14's content index; the live portals of 0.15 to
 //! 0.18 and the remotes shown in File Explorer until 0.18; the tools and Whisper's model that features removed after
-//! 0.18 downloaded, and what the MCP server kept. [`sweep`] deletes exactly those, once per start, on a
-//! background thread (startup.rs in glint-ui), and nothing else.
+//! 0.18 downloaded, what the MCP server kept, and the handler of the `glint://` links of 0.15 to 0.18. [`sweep`]
+//! deletes exactly those, once per start, on a background thread (startup.rs in glint-ui), and nothing else.
 
+use glint_model::cut::after_prefix;
 use std::ffi::OsString;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -94,9 +95,14 @@ const RETIRED_ROAMING: &[&str] = &[
 /// marked as from the internet), one folder a time. Whatever is still open in an app stays until Windows clears it.
 const RETIRED_TEMP: &[&str] = &["Glint attachments"];
 
-/// Deletes what the removed features left in Glint's data folders, if they're there.
+/// Deletes what the removed features left in Glint's data folders, if they're there, and the links' handler.
 pub fn sweep() {
     sweep_sync_roots();
+    // Windows keeps a packaged copy's registry writes to itself. The Store's copy declared its handler instead.
+    #[cfg(windows)]
+    if !crate::packaged() {
+        let _ = sweep_link_handler(r"Software\Classes", crate::verbs::installed_exe().as_deref());
+    }
     if let Some(data) = crate::tools::data_dir() {
         sweep_in(&data, RETIRED);
     }
@@ -193,6 +199,48 @@ fn forget_sync_root(path: &str) {
 #[cfg(not(windows))]
 fn forget_sync_root(_: &str) {}
 
+/// The value that tells Glint's handler from one another app registered.
+#[cfg(windows)]
+const LINK_HANDLER: &str = "URL:Glint link";
+
+/// Removes Glint's handler of `glint://` links under `classes` if it runs `this_copy` or a program that is gone. One
+/// that runs another copy stays, because an older Glint still opens its links.
+#[cfg(windows)]
+fn sweep_link_handler(classes: &str, this_copy: Option<&Path>) -> std::io::Result<()> {
+    use crate::verbs::reg;
+    let key = format!(r"{classes}\glint");
+    if reg::get_string(&key, "").as_deref() != Some(LINK_HANDLER) {
+        return Ok(());
+    }
+    let command = reg::get_string(&format!(r"{key}\shell\open\command"), "").unwrap_or_default();
+    // The command is the program in quotes, then "%1".
+    let program = command.strip_prefix('"').and_then(|rest| rest.split('"').next());
+    let Some(program) = program.map(Path::new) else {
+        return Ok(());
+    };
+    let ours = this_copy.is_some_and(|exe| exe.as_os_str().eq_ignore_ascii_case(program.as_os_str()));
+    if ours || !program.exists() {
+        reg::delete_tree(&key)?;
+    }
+    Ok(())
+}
+
+/// The handler as Glint 0.15 to 0.18 registered it, for the tests here and those of the uninstallers (verbs.rs).
+#[cfg(all(windows, test))]
+pub(crate) fn register_link_handler(classes: &str, exe: &Path) -> std::io::Result<()> {
+    use crate::verbs::reg;
+    let key = format!(r"{classes}\glint");
+    let command = format!("\"{}\" \"%1\"", exe.display());
+    reg::set_string(&key, "", LINK_HANDLER)?;
+    reg::set_string(&key, "URL Protocol", "")?;
+    reg::set_string(&format!(r"{key}\shell\open\command"), "", &command)
+}
+
+/// Whether `arg` is a `glint://` link, which an old handler still passes to Glint.
+pub fn is_link(arg: &str) -> bool {
+    after_prefix(arg, "glint://").is_some()
+}
+
 /// The command lines of removed features that are still run:
 ///
 /// - `Glint.exe portals remove`, by the setup's and Scoop's uninstallers (not their updates): what's left of the live
@@ -220,6 +268,45 @@ pub fn cli() -> Option<i32> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(windows)]
+    #[test]
+    fn the_link_handler_goes_only_when_it_is_ours_or_its_program_is_gone() {
+        use crate::verbs::reg;
+        let classes = format!(r"Software\GlintTests-links-{}", std::process::id());
+        let key = format!(r"{classes}\glint");
+        let this = std::env::current_exe().unwrap();
+        let other = Path::new(r"C:\Windows\explorer.exe");
+        let gone = Path::new(r"C:\Gone\Glint-glint-test.exe");
+
+        // Nothing registered.
+        sweep_link_handler(&classes, Some(&this)).unwrap();
+        for (exe, this_copy, stays) in [
+            (&*this, Some(&*this), false),
+            (gone, None, false),
+            // Another copy that is there keeps its handler, whether this copy is installed or not.
+            (other, Some(&*this), true),
+            (&*this, None, true),
+        ] {
+            register_link_handler(&classes, exe).unwrap();
+            sweep_link_handler(&classes, this_copy).unwrap();
+            assert_eq!(reg::exists(&key), stays, "{exe:?} with {this_copy:?}");
+        }
+        // Another app's handler of the same name is never touched.
+        register_link_handler(&classes, gone).unwrap();
+        reg::set_string(&key, "", "URL:Another app").unwrap();
+        sweep_link_handler(&classes, Some(&this)).unwrap();
+        assert!(reg::exists(&key));
+        reg::delete_tree(&classes).unwrap();
+    }
+
+    #[test]
+    fn only_glints_links_are_links() {
+        assert!(is_link("glint://open?vol=1&id=2") && is_link("GLINT://open"));
+        for other in [r"C:\glint", "glint:", "http://glint", r"D:\公司相关", ""] {
+            assert!(!is_link(other), "{other}");
+        }
+    }
 
     #[test]
     fn only_a_folder_made_for_a_portal_is_ever_deleted() {

@@ -59,11 +59,6 @@ pub enum Request {
     /// Windows' shadow copies of every volume, through VSS, which lists them only for an administrator
     /// (shadow.rs): Snapshots. A service from before closes the pipe on it.
     Snapshots,
-    /// Resolves an NTFS/ReFS volume serial + 64-bit File Reference Number back to a full path.
-    ResolveId {
-        volume_serial: u32,
-        frn: u64,
-    },
     /// Every label and tag on the indexed drives with how many items have it, and how many items have a
     /// comment (Marks). A service from before closes the pipe on it.
     Marks,
@@ -197,10 +192,6 @@ pub enum Message {
     /// Windows' shadow copies, newest first.
     Snapshots {
         snapshots: Vec<crate::shadow::Snapshot>,
-    },
-    /// Resolved path for a `(volume_serial, frn)` query.
-    Resolved {
-        path: Option<String>,
     },
     /// Every label and every tag, most used first, with how many items have it, and how many have a comment.
     Marks(MarkCounts),

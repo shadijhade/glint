@@ -922,8 +922,8 @@ mod imp {
             reg::set_string(&format!(r"{folders}\OtherApp\command"), "", r#""C:\Other.exe" "%1""#).unwrap();
             let before = reg::dump(&scratch.0);
             verbs.set(true, true).unwrap();
-            // The glint:// handler a Scoop copy points at itself as it starts (permalinks.rs).
-            crate::permalinks::claim_protocol_in(&verbs.classes, Some(&verbs.exe)).unwrap();
+            // The handler of glint:// links that a Scoop copy of 0.15 to 0.18 registered.
+            crate::retired::register_link_handler(&verbs.classes, &verbs.exe).unwrap();
             let on = reg::dump(&scratch.0);
             scoop("update");
             assert_eq!(reg::dump(&scratch.0), on);
@@ -936,7 +936,7 @@ mod imp {
                 ..scratch.verbs()
             };
             setup.set(true, true).unwrap();
-            crate::permalinks::claim_protocol_in(&setup.classes, Some(&setup.exe)).unwrap();
+            crate::retired::register_link_handler(&setup.classes, &setup.exe).unwrap();
             let on = reg::dump(&scratch.0);
             scoop("uninstall");
             assert_eq!(reg::dump(&scratch.0), on);

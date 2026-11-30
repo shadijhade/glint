@@ -1397,7 +1397,6 @@ msgid "Moved and deleted: where did a file go?"
 msgstr ""
 
 #: crates/glint-ui/src/components/command_bar/menus.rs
-#: crates/glint-ui/src/components/menus/item.rs
 msgid "Clean up"
 msgstr ""
 
@@ -3577,17 +3576,8 @@ msgid "Recent changes"
 msgstr ""
 
 #: crates/glint-ui/src/components/menus/folder.rs
-msgid "Clean up & share"
-msgstr ""
-
-#: crates/glint-ui/src/components/menus/folder.rs
 #: crates/glint-ui/src/components/menus/item.rs
 msgid "Clean up…"
-msgstr ""
-
-#: crates/glint-ui/src/components/menus/folder.rs
-#: crates/glint-ui/src/components/menus/item.rs
-msgid "Copy permalink"
 msgstr ""
 
 #: crates/glint-ui/src/components/menus/folder.rs
@@ -4395,10 +4385,6 @@ msgstr ""
 
 #: crates/glint-ui/src/components/palette/commands.rs
 msgid "Clean up this folder: build output and package caches"
-msgstr ""
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Copy unbreakable permalink"
 msgstr ""
 
 #: crates/glint-ui/src/components/palette/commands.rs
@@ -10526,14 +10512,6 @@ msgstr ""
 
 #: crates/glint-ui/src/workspace.rs
 msgid "Couldn't open Windows' Share"
-msgstr ""
-
-#: crates/glint-ui/src/workspace.rs
-msgid "Copied unbreakable link"
-msgstr ""
-
-#: crates/glint-ui/src/workspace.rs
-msgid "Couldn't copy permalink"
 msgstr ""
 
 #: crates/glint-ui/src/workspace.rs

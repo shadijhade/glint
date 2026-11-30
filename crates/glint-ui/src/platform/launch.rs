@@ -91,6 +91,10 @@ impl Request {
             if arg.is_empty() || arg.starts_with('-') {
                 continue;
             }
+            // A link of 0.15 to 0.18, which only starts Glint now.
+            if glint_core::retired::is_link(arg.trim_matches('"')) {
+                continue;
+            }
             // Explorer-style flags: `/select,"C:\path"`, `/select, C:\path`, `/e,/select,C:\path`, `/root,C:\path`
             if let Some((path_arg, force_select)) = parse_explorer_switch(arg, &mut iter) {
                 if path_arg.is_empty() {
@@ -163,18 +167,6 @@ fn target_with_mode(arg: &str, cwd: &Path, force_select: bool) -> Result<Target,
     // File Explorer passes a drive as "C:\" in quotes, which the command line reads as C:" since a
     // backslash before a quote escapes it.
     let arg = arg.trim_matches('"');
-    // `get`, not `[..8]`: a path's first 8 bytes can end inside a character (D:\公司相关).
-    let permalink = |text: &str| {
-        text.get(..8)
-            .is_some_and(|scheme| scheme.eq_ignore_ascii_case("glint://"))
-    };
-    if permalink(arg) {
-        let resolved = glint_core::permalinks::resolve_permalink(arg)?;
-        if permalink(&resolved) {
-            return Err(resolved);
-        }
-        return target_with_mode(&resolved, cwd, force_select);
-    }
     if let Some(virtual_target) = resolve_virtual_location(arg) {
         return Ok(virtual_target);
     }
@@ -1043,11 +1035,16 @@ mod tests {
         );
         // Options are left out.
         assert_eq!(parse(&["--flag", "-x", ""]), Request::default());
+        // So are the links of 0.15 to 0.18, which would otherwise go to File Explorer.
+        assert_eq!(
+            parse(&["glint://open?vol=1&id=2", "\"GLINT://open\""]),
+            Request::default()
+        );
         let _ = fs::remove_dir_all(&dir);
     }
 
-    /// A folder whose name's 8th byte falls inside a character (相 is bytes 6..9 of 公司相关): opened, where looking
-    /// for "glint://" in its first 8 bytes used to panic.
+    /// A folder whose name's 8th byte falls inside a character (相 is bytes 6..9 of 公司相关). Opening one used to
+    /// panic (issue #12).
     #[test]
     fn folders_named_in_wide_characters() {
         let dir = scratch("wide");
@@ -1440,33 +1437,5 @@ mod tests {
             events.borrow().as_slice(),
             [LaunchEvent::Open(vec![folder]), LaunchEvent::Reveal(vec![item])]
         );
-    }
-
-    #[test]
-    fn glint_permalink_uri_resolves_after_move_and_rename() {
-        let root = std::env::temp_dir().join(format!("glint-launch-link-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&root);
-        let dir_a = root.join("one");
-        let dir_b = root.join("two");
-        std::fs::create_dir_all(&dir_a).unwrap();
-        std::fs::create_dir_all(&dir_b).unwrap();
-
-        let src = dir_a.join("report.txt");
-        std::fs::write(&src, b"hello permalink").unwrap();
-        let uri = glint_core::permalinks::create_permalink(&src.to_string_lossy()).unwrap();
-        let moved = dir_b.join("final report.txt");
-        std::fs::rename(&src, &moved).unwrap();
-
-        let resolved = target(&uri, &root).expect("glint:// resolves to moved file");
-        assert_eq!(
-            std::fs::canonicalize(&resolved.path).unwrap(),
-            std::fs::canonicalize(&dir_b).unwrap()
-        );
-        assert_eq!(
-            resolved.select.as_deref().map(|p| std::fs::canonicalize(p).unwrap()),
-            Some(std::fs::canonicalize(&moved).unwrap())
-        );
-
-        let _ = std::fs::remove_dir_all(&root);
     }
 }

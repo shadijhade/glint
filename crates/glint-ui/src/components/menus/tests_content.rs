@@ -196,7 +196,6 @@ fn nothing_the_old_menus_had_for_these_kinds_is_lost() {
             vec![
                 "task:open-with",
                 "do:x-ray",
-                "do:copy-permalink",
                 "do:copy-text-in",
                 "do:set-wallpaper",
                 "do:rotate:right",
@@ -204,10 +203,7 @@ fn nothing_the_old_menus_had_for_these_kinds_is_lost() {
             ],
         ),
         (vec![text("setup.exe")], vec!["task:run-as-admin", "do:x-ray"]),
-        (
-            vec![text("a.txt")],
-            vec!["task:open-with", "do:x-ray", "do:copy-permalink"],
-        ),
+        (vec![text("a.txt")], vec!["task:open-with", "do:x-ray"]),
         (
             vec![text("pack.zip")],
             vec![

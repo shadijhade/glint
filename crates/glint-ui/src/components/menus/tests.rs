@@ -158,7 +158,6 @@ fn a_file_gets_its_items_in_order() {
         labels(submenu(&menu, "Compress to")),
         ["Zip file", "7z file", "tar.zst file", "-", "With a password…"]
     );
-    assert_eq!(labels(submenu(&menu, "Clean up")), ["Copy permalink"]);
     assert_eq!(
         labels(submenu(&menu, "More")),
         [
@@ -169,7 +168,6 @@ fn a_file_gets_its_items_in_order() {
             "Rename items in this folder…",
             "-",
             "Inspect & check>",
-            "Clean up>",
         ]
     );
 }
@@ -742,7 +740,7 @@ fn the_folder_shown_has_paste_undo_new_and_the_folders_tools() {
             "Previous versions of this folder",
             "-",
             "Inspect & check>",
-            "Clean up & share>",
+            "Clean up…",
         ]
     );
     assert_eq!(find(&menu, "Paste").and_then(|e| e.hint.as_deref()), Some("Ctrl+V"));
@@ -765,10 +763,6 @@ fn the_folder_shown_has_paste_undo_new_and_the_folders_tools() {
     with_undo.data.undo = Some("copy".into());
     let menu = folder_menu("C:\\x", true, &with_undo);
     assert_eq!(find(&menu, "Undo the copy").map(|e| e.disabled), Some(false));
-    assert_eq!(
-        labels(submenu(&menu, "Clean up & share")),
-        ["Clean up…", "-", "Copy permalink"]
-    );
     assert_eq!(labels(submenu(&menu, "Inspect & check")), ["Recent changes"]);
 }
 
@@ -1629,7 +1623,6 @@ fn the_folder_shown_dispatches_new_folder_and_select_all_and_tells_the_window_th
     ui.click("Paste with the copy queue");
     ui.open_background(at(100., 10.));
     ui.click("More");
-    ui.click("Clean up & share");
     ui.click("Clean up…");
     assert_eq!(
         ui.events(),

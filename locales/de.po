@@ -1417,7 +1417,6 @@ msgid "Moved and deleted: where did a file go?"
 msgstr "Verschoben und gelöscht: wohin ist eine Datei verschwunden?"
 
 #: crates/glint-ui/src/components/command_bar/menus.rs
-#: crates/glint-ui/src/components/menus/item.rs
 msgid "Clean up"
 msgstr "Aufräumen"
 
@@ -3724,18 +3723,9 @@ msgid "Recent changes"
 msgstr "Letzte Änderungen"
 
 #: crates/glint-ui/src/components/menus/folder.rs
-msgid "Clean up & share"
-msgstr "Aufräumen & teilen"
-
-#: crates/glint-ui/src/components/menus/folder.rs
 #: crates/glint-ui/src/components/menus/item.rs
 msgid "Clean up…"
 msgstr "Aufräumen…"
-
-#: crates/glint-ui/src/components/menus/folder.rs
-#: crates/glint-ui/src/components/menus/item.rs
-msgid "Copy permalink"
-msgstr "Permalink kopieren"
 
 #: crates/glint-ui/src/components/menus/folder.rs
 #: crates/glint-ui/src/components/menus/item.rs
@@ -4557,10 +4547,6 @@ msgstr "„{left}“ und „{right}“ vergleichen"
 #: crates/glint-ui/src/components/palette/commands.rs
 msgid "Clean up this folder: build output and package caches"
 msgstr "Diesen Ordner aufräumen: Build-Ausgaben und Paket-Caches"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Copy unbreakable permalink"
-msgstr "Unzerbrechlichen Permalink kopieren"
 
 #: crates/glint-ui/src/components/palette/commands.rs
 msgid "Go to {path}"
@@ -11000,14 +10986,6 @@ msgid "Couldn't open Windows' Share"
 msgstr "Das Teilen von Windows konnte nicht geöffnet werden"
 
 #: crates/glint-ui/src/workspace.rs
-msgid "Copied unbreakable link"
-msgstr "Dauerhafter Link kopiert"
-
-#: crates/glint-ui/src/workspace.rs
-msgid "Couldn't copy permalink"
-msgstr "Der dauerhafte Link konnte nicht kopiert werden"
-
-#: crates/glint-ui/src/workspace.rs
 msgid "Copied the text in the picture"
 msgstr "Der Text im Bild wurde kopiert"
 
@@ -11060,6 +11038,21 @@ msgstr ""
 #: crates/glint-ui/src/workspace.rs
 msgid "Properties are for files on disk"
 msgstr "Eigenschaften gibt es für Dateien auf dem Datenträger"
+
+#~ msgid "Clean up & share"
+#~ msgstr "Aufräumen & teilen"
+
+#~ msgid "Copy permalink"
+#~ msgstr "Permalink kopieren"
+
+#~ msgid "Copy unbreakable permalink"
+#~ msgstr "Unzerbrechlichen Permalink kopieren"
+
+#~ msgid "Copied unbreakable link"
+#~ msgstr "Dauerhafter Link kopiert"
+
+#~ msgid "Couldn't copy permalink"
+#~ msgstr "Der dauerhafte Link konnte nicht kopiert werden"
 
 #~ msgid "Share folder history with zoxide"
 #~ msgstr "Ordnerverlauf mit zoxide teilen"

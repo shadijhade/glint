@@ -153,7 +153,6 @@ fn event_key(event: &MenuEvent) -> Option<String> {
         MenuEvent::History { .. } => "do:history",
         MenuEvent::Cleanup { .. } => "do:cleanup",
         MenuEvent::Share { .. } => "do:share",
-        MenuEvent::CopyPermalink { .. } => "do:copy-permalink",
         MenuEvent::EditConnection { .. } => "do:edit-connection",
         MenuEvent::RemoveConnection { .. } => "do:remove-connection",
         MenuEvent::Unblock { .. } => "do:unblock",

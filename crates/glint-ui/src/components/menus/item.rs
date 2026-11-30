@@ -753,25 +753,14 @@ pub fn item_menu(targets: &[FileEntry], c: &ItemCtx) -> Vec<Node> {
             }),
         ],
     )));
-    let folder_ok = folder_one.filter(|_| !fixed);
-    let mut clean: Vec<Option<Node>> = vec![folder_ok.and_then(|e| {
+    more.push(folder_one.filter(|_| !fixed).and_then(|e| {
         Entry::ask(
             t!("Clean up…"),
             IconName::BrushCleaning,
             MenuEvent::Cleanup { folder: e.path.clone() },
         )
         .node()
-    })];
-    clean.push(separator());
-    clean.push(one.filter(|e| !fixed && on_a_drive(&e.path)).and_then(|e| {
-        Entry::ask(
-            t!("Copy permalink"),
-            IconName::Link,
-            MenuEvent::CopyPermalink { path: e.path.clone() },
-        )
-        .node()
     }));
-    more.push(Some(Node::menu(t!("Clean up"), IconName::BrushCleaning, clean)));
     m.push(Some(Node::menu(t!("More"), IconName::Ellipsis, more)));
     m.push(separator());
 

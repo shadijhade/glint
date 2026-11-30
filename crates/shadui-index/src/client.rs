@@ -431,16 +431,6 @@ pub fn snapshots() -> Result<Vec<crate::shadow::Snapshot>, Error> {
     })
 }
 
-/// Resolves `(volume_serial, frn)` through the running index service, returning None when not indexed.
-pub fn resolve_id(volume_serial: u32, frn: u64) -> Result<Option<String>, Error> {
-    call_pooled(
-        |pipe| match answer_ref(pipe, &Request::ResolveId { volume_serial, frn })? {
-            Message::Resolved { path } => Ok(path),
-            _ => Err(unexpected()),
-        },
-    )
-}
-
 /// Hands the running service a later build of itself: `exe`, the service executable that ships with the
 /// app, and `signature`, its .sig file's text (update.rs). Ok(Some(version)) once the service has taken
 /// it and is restarting into it; Ok(None) from a service from before it could update itself, which

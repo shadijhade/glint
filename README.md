@@ -34,7 +34,7 @@ A native Windows app written in Rust. Free, open source, and no account.
 -   **Labels, tags and comments that stay with the file.** A colored label that says a status, tags, and a note on any file or folder, kept in the file itself, so they survive any program's renames, moves and copies. `label:`, `tag:` and `comment:` find them as you type, and XYplorer's come along.
 -   **A preview for nearly every file.** `Space` shows it full size: code, Markdown, PDFs, spreadsheets, videos, and every file's bytes.
 -   **More to do with files.** Rename hundreds of files at once (by pattern or by example), and take it all back with `Ctrl+Z`.
--   **Folders with a past.** **Time Machine** (`Ctrl+Shift+H`) lays a folder's history out from Windows' shadow copies and its Git commits, and restores from it. A `glint://` link finds a file wherever it moves on its drive.
+-   **Folders with a past.** **Time Machine** (`Ctrl+Shift+H`) lays a folder's history out from Windows' shadow copies and its Git commits, and restores from it.
 -   **Tabs, two panes and Git.** Each pane has its own tabs, two folders compare and sync down through every subfolder, and every file shows its Git status.
 -   **Still Windows.** Copy, move and delete run on Windows' own file engine, with its progress, *Replace or Skip*, Recycle Bin and UAC. The clipboard, drag and drop and Windows' own context menu work with File Explorer and every other app.
 
@@ -309,7 +309,6 @@ A tour of what Glint does. **Every feature, in detail: [docs/features.md](docs/f
 -   **Windows' own menu** on `Shift`+right-click, Properties and Open with, and OneDrive's sync marks.
 -   **Mica and your accent color**, the Recycle Bin as a place, and the taskbar button's jump list.
 -   **Open in Glint** from File Explorer, `Win+E` and folders that open in Glint by default (installer copy), and `Ctrl+Alt+G` to take any file dialog to Glint's folder.
--   **Links that follow a file.** **Copy permalink** gives a `glint://` link that still opens the file after it's renamed or moved on the same drive.
 -   **A touchpad that taps back**, on haptic Precision Touchpads: light taps for zoom steps, the end of a list and a matching checksum.
 -   **Settings that find themselves.** An Overview of how Glint is set up, and a search box for any setting.
 
@@ -334,7 +333,6 @@ A tour of what Glint does. **Every feature, in detail: [docs/features.md](docs/f
 | A file in use | *The action can't be completed*, sometimes naming the program | Its menu names the program that has it open |
 | Where did a file go? | Not shown | What was renamed, moved and deleted in the last 30 days, with where it is now |
 | A folder's past | Previous versions, one item at a time | Time Machine: shadow copies, Git commits and the change journal on one timeline, with Restore |
-| A link to a file | A shortcut, which breaks when the file moves | A `glint://` link that follows it through renames and moves on its drive |
 | Renaming many files | One name for all, numbered (1), (2)… | Patterns, numbering, dates, find and replace, or by example, with a preview and Undo |
 | Checksums | Not shown (PowerShell's `Get-FileHash`) | SHA-256, BLAKE3 and CRC32 in the File X-Ray, compared with one you paste |
 | Timing | Not shown | In the status bar, for every folder and search |
@@ -475,7 +473,6 @@ Glint is Rust from end to end. [GPUI](https://www.gpui.rs/), the UI framework of
 -   **Opening folders from Windows**: per-user shell verbs under `HKEY_CURRENT_USER\Software\Classes` (no administrator rights) run `Glint.exe "%V"`, and a later launch hands its folders to the window that's open (a named mutex decides which copy is first; the later one sends its folders to the first's hidden message window as `WM_COPYDATA` and ends). What Glint can't open goes back to File Explorer before any window shows. See [docs/explorer-integration.md](docs/explorer-integration.md).
 -   **Instant search**: a Windows service in Rust ([`crates/shadui-index`](crates/shadui-index), built as `shadui-index.exe`) that reads each NTFS volume's Master File Table in one sequential pass and follows its USN journal. See [docs/instant-search.md](docs/instant-search.md).
 -   **Time Machine**: the folder's shadow copies (as Previous versions finds them), its Git history read by gitoxide and the drive's change journal, merged into one timeline and compared with the folder as it is now. A file a restore would replace goes to the Recycle Bin first.
--   **Links**: a `glint://` link holds the file's ID and its volume's serial number, opened again with `OpenFileById` wherever the file has moved on that volume; the instant search index finds the ID next, and the path saved in the link comes last, looked at only on this PC's own drives. Only the installed copy (or the Microsoft Store's, through its package) answers the links.
 
 </details>
 
@@ -517,7 +514,7 @@ npm run test:signing
 -   [ ] Code-signed installers (the SignPath Foundation invited a new application once Glint is better known)
 -   [x] 0.17: a label, tags and a comment on every file and folder, XYplorer's brought along, and a sidebar that is all in sight
 -   [x] 0.16: a quieter window, right-click menus by importance, Hop mode, named workspaces, the basket's drawer, and a faster Time Machine
--   [x] 0.15: Time Machine, links that follow a file, rename by example, and File Lego
+-   [x] 0.15: Time Machine, rename by example, and File Lego
 -   [x] 0.14: quicker, sharper and lighter: Back that remembers searches, Flat view, matched checksums, and 11 MB less
 -   [x] 0.13: a right-click menu and a dock that know what you picked, and Settings reworked
 -   [x] 0.12: smaller and quieter, with what the move to a native window had stopped running again

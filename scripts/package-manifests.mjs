@@ -100,8 +100,8 @@ ${footer("defaultLocale")}`,
 // once it has quit, then it starts again (crates/glint-ui/src/updater/scoop.rs), so Scoop's record stays right.
 // Uninstalling it (not updating: Scoop's $cmd tells them apart) does what the setup's uninstaller does.
 //
-// File Explorer's entries and glint:// links: a Scoop copy adds them running Glint through the app's `current`
-// link, which updates keep (crates/glint-core/src/verbs.rs, permalinks.rs). Uninstalling takes them out as the
+// File Explorer's entries, and the handler of glint:// links that 0.15 to 0.18 registered: a Scoop copy adds them
+// running Glint through the app's `current` link, which updates keep (crates/glint-core/src/verbs.rs, retired.rs). Uninstalling takes them out as the
 // setup's uninstaller does for its copies (crates/glint/installer/hooks.nsh); verbs.rs tests it against what
 // turning the options on and starting Glint add.
 const removeExplorerVerbs = String.raw`
@@ -160,7 +160,7 @@ if ($cmd -eq 'uninstall') {
         Add-Type -Namespace GlintScoop -Name Shell -MemberDefinition '[DllImport("shell32.dll")] public static extern void SHChangeNotify(int eventId, uint flags, IntPtr item1, IntPtr item2);'
         [GlintScoop.Shell]::SHChangeNotify(0x08000000, 0, [IntPtr]::Zero, [IntPtr]::Zero)
     }
-    # glint:// links (permalinks.rs), where they open this copy.
+    # The handler of the glint:// links of 0.15 to 0.18 (retired.rs), where it opens this copy.
     $command = $classes.OpenSubKey('glint\shell\open\command')
     if ($command) {
         $ours = "$($command.GetValue(''))".StartsWith($exe, 'OrdinalIgnoreCase')

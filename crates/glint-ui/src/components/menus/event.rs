@@ -160,8 +160,6 @@ pub enum MenuEvent {
     Cleanup { folder: String },
     /// "Share…": Windows' own Share flyout, for these files.
     Share { paths: Vec<String> },
-    /// "Copy permalink": copies an unbreakable `glint://` NTFS/ReFS file-ID URI for `path`.
-    CopyPermalink { path: String },
 
     // ---- Connections ----
     /// "Edit the connection…".
