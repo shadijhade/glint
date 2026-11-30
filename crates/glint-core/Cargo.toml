@@ -86,7 +86,7 @@ tar = { version = "0.4", default-features = false }
 # in the build through zip-rs (zlib-rs, libbz2-rs-sys, lzma-rust2); lz4_flex is new.
 flate2 = { version = "1.1", default-features = false, features = ["zlib-rs"] }
 bzip2 = "0.6"
-lzma-rust2 = { version = "0.22", default-features = false, features = ["std", "xz"] }
+lzma-rust2 = { version = "0.25", default-features = false, features = ["std", "xz"] }
 lz4_flex = "0.14"
 # Cabinets' LZX blocks (Glint reads cabinets itself; MSZIP is flate2's). Pure Rust, no dependencies.
 lzxd = "0.2.7"
@@ -108,7 +108,7 @@ cab = "0.6"
 # names, PAX headers, links) and .xz files.
 sevenz-rust2 = { version = "0.24.0", default-features = false, features = ["bzip2", "ppmd", "deflate", "lz4", "aes256", "zstd", "compress"] }
 tar = { version = "0.4", default-features = false }
-lzma-rust2 = { version = "0.22", default-features = false, features = ["std", "xz", "encoder"] }
+lzma-rust2 = { version = "0.25", default-features = false, features = ["std", "xz", "encoder"] }
 
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
 # Downloading the optional tools winget doesn't have (tools.rs): the HTTP client and TLS the updater

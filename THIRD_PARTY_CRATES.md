@@ -8,7 +8,7 @@ This file is made by [cargo-about](https://github.com/EmbarkStudios/cargo-about)
 | :--- | ---: |
 | MIT License | 525 |
 | BSD 3-Clause "New" or "Revised" License | 36 |
-| Apache License 2.0 | 33 |
+| Apache License 2.0 | 32 |
 | Unicode License v3 | 24 |
 | ISC License | 23 |
 | MIT No Attribution | 4 |
@@ -742,7 +742,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ## Apache License 2.0
 
-[lzma-rust2 0.22.0](https://github.com/hasenbanck/lzma-rust2/), [lzma-rust2 0.23.0](https://github.com/hasenbanck/lzma-rust2/), [lzma-rust2 0.25.0](https://github.com/hasenbanck/lzma-rust2/), [sevenz-rust2 0.24.2](https://github.com/hasenbanck/sevenz-rust)
+[lzma-rust2 0.23.0](https://github.com/hasenbanck/lzma-rust2/), [lzma-rust2 0.25.0](https://github.com/hasenbanck/lzma-rust2/), [sevenz-rust2 0.24.2](https://github.com/hasenbanck/sevenz-rust)
 
 ````text
                                  Apache License

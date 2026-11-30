@@ -3508,7 +3508,7 @@ dependencies = [
  "jaq-json",
  "lofty",
  "lz4_flex",
- "lzma-rust2 0.22.0",
+ "lzma-rust2 0.25.0",
  "lzxd",
  "memchr",
  "msi",
@@ -5800,15 +5800,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ecbdfe44b1bd960b68170b417450a628c43f7cf56bb3c5317e61cb230ee7f226"
 dependencies = [
  "twox-hash",
-]
-
-[[package]]
-name = "lzma-rust2"
-version = "0.22.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7277c9742229dc25243236d578b6471a798c554512c6f6a04365ec2e87c2a3bb"
-dependencies = [
- "sha2 0.11.1",
 ]
 
 [[package]]
