@@ -791,7 +791,9 @@ impl Source for CoreSource {
             let state = app
                 .try_state::<glint_core::AppState>()
                 .ok_or_else(|| "Glint's folder sizes aren't ready yet".to_string())?;
-            glint_core::sizes::folder_sizes(state, path, Some(index_only), lane).await
+            glint_core::sizes::folder_sizes(state, path, Some(index_only), lane)
+                .await
+                .map_err(|e| e.to_string())
         });
         Box::pin(async move {
             let found = running.await??;

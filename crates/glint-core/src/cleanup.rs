@@ -37,13 +37,8 @@ pub enum Error {
     StartFd(io::Error),
     #[error("Failed to open fd's output")]
     FdOutput,
-    #[error("Couldn't start measuring: {0}")]
-    StartMeasuring(io::Error),
-    #[error("Couldn't read the sizes")]
-    MeasuringOutput,
-    /// From `sizes`, whose errors are still text.
-    #[error("{0}")]
-    Other(String),
+    #[error(transparent)]
+    Sizes(#[from] crate::sizes::Error),
     #[error(transparent)]
     Task(#[from] JoinError),
 }
@@ -581,15 +576,13 @@ fn fd_paths(
 fn sizes(paths: &[String], run: &Run) -> Result<HashMap<String, u64>, Error> {
     let mut sizes = HashMap::new();
     for chunk in paths.chunks(100) {
-        let mut command = crate::sizes::worker_command(2, 0.0, chunk).map_err(Error::Other)?;
-        let mut child = command.spawn().map_err(Error::StartMeasuring)?;
-        let mut stdout = child.stdout.take().ok_or(Error::MeasuringOutput)?;
+        let (child, mut stdout) = crate::sizes::start_worker(2, 0.0, chunk)?;
         let pid = run.child.replace(child);
         let mut json = String::new();
         let _ = stdout.read_to_string(&mut json);
         run.child.finish(pid);
         run.stopped()?;
-        let tree = crate::sizes::parse_tree(&json).map_err(Error::Other)?;
+        let tree = crate::sizes::parse_tree(&json)?;
         // Several paths are children of a "(total)", each by its path as asked; one is the tree itself.
         let nodes = if tree.name == "(total)" && chunk.len() > 1 {
             tree.children

@@ -3,14 +3,40 @@
 //! worker copy of Glint: [`worker`].
 
 use crate::AppState;
-use crate::fsx::{blocking, ms_since};
+use crate::archive::Failure;
+use crate::fsx::ms_since;
 use crate::host::State;
+use crate::host::async_runtime::{JoinError, spawn_blocking};
 use serde::{Deserialize, Serialize};
 use std::ffi::OsStr;
-use std::io::Read;
+use std::io::{self, Read};
 use std::path::PathBuf;
-use std::process::{Command, Stdio};
+use std::process::{Child, ChildStdout, Command, Stdio};
 use std::time::Instant;
+
+/// Why a folder couldn't be measured.
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    /// Stop, or a newer measurement in the same tab.
+    #[error("cancelled")]
+    Cancelled,
+    /// Only the index was asked, and it couldn't answer.
+    #[error("not indexed")]
+    NotIndexed,
+    #[error("Glint can't find its own program to measure with: {0}")]
+    NoProgram(io::Error),
+    #[error("Couldn't start measuring: {0}")]
+    Start(io::Error),
+    #[error("Couldn't read the sizes")]
+    NoOutput,
+    #[error("Unexpected sizes from the worker: {0}")]
+    Unexpected(serde_json::Error),
+    /// A folder in an archive.
+    #[error(transparent)]
+    Archive(#[from] Failure),
+    #[error(transparent)]
+    Task(#[from] JoinError),
+}
 
 pub struct FolderSizes {
     pub path: String,
@@ -42,10 +68,10 @@ struct Output {
 }
 
 /// The worker's whole tree.
-pub(crate) fn parse_tree(json: &str) -> Result<Node, String> {
+pub(crate) fn parse_tree(json: &str) -> Result<Node, Error> {
     serde_json::from_str::<Output>(json.trim())
         .map(|o| o.tree)
-        .map_err(|e| format!("Unexpected sizes from the worker: {e}"))
+        .map_err(Error::Unexpected)
 }
 
 const WORKER_ARG: &str = "--sizes-worker";
@@ -67,20 +93,12 @@ pub fn worker() -> Option<i32> {
     };
     let tree = measure_tree(paths, max_depth, min_ratio);
     let mut out = std::io::BufWriter::new(std::io::stdout().lock());
-    let written = serde_json::to_writer(
-        &mut out,
-        &Output {
-            unit: "bytes".into(),
-            tree,
-        },
-    )
-    .map_err(|e| e.to_string());
-    Some(
-        match written.and_then(|_| std::io::Write::flush(&mut out).map_err(|e| e.to_string())) {
-            Ok(()) => 0,
-            Err(_) => 1,
-        },
-    )
+    let output = Output {
+        unit: "bytes".into(),
+        tree,
+    };
+    let written = serde_json::to_writer(&mut out, &output).is_ok() && std::io::Write::flush(&mut out).is_ok();
+    Some(if written { 0 } else { 1 })
 }
 
 /// The worker's command line after `--sizes-worker`: pdu's `--max-depth` (a whole number, 1 or more) and
@@ -162,8 +180,8 @@ fn measure_tree(paths: Vec<PathBuf>, max_depth: u64, min_ratio: f32) -> Node {
 
 /// Glint itself as the sizing worker ([`worker`]), measuring `paths` `max_depth` levels down and leaving out
 /// what's under `min_ratio` of the whole (pdu's options of the same names); its tree comes on stdout.
-pub(crate) fn worker_command<P: AsRef<OsStr>>(max_depth: u32, min_ratio: f32, paths: &[P]) -> Result<Command, String> {
-    let exe = std::env::current_exe().map_err(|e| format!("Glint can't find its own program to measure with: {e}"))?;
+fn worker_command<P: AsRef<OsStr>>(max_depth: u32, min_ratio: f32, paths: &[P]) -> Result<Command, Error> {
+    let exe = std::env::current_exe().map_err(Error::NoProgram)?;
     let mut command = Command::new(exe);
     crate::proc::no_window(&mut command);
     command
@@ -178,7 +196,20 @@ pub(crate) fn worker_command<P: AsRef<OsStr>>(max_depth: u32, min_ratio: f32, pa
     Ok(command)
 }
 
-fn parse(json: &str) -> Result<(u64, Vec<(String, u64)>), String> {
+/// Starts the sizing worker ([`worker_command`]). Its tree comes on the pipe.
+pub(crate) fn start_worker<P: AsRef<OsStr>>(
+    max_depth: u32,
+    min_ratio: f32,
+    paths: &[P],
+) -> Result<(Child, ChildStdout), Error> {
+    let mut child = worker_command(max_depth, min_ratio, paths)?
+        .spawn()
+        .map_err(Error::Start)?;
+    let stdout = child.stdout.take().ok_or(Error::NoOutput)?;
+    Ok((child, stdout))
+}
+
+fn parse(json: &str) -> Result<(u64, Vec<(String, u64)>), Error> {
     let root = parse_tree(json)?;
     let sizes = root.children.iter().map(|c| (c.name.clone(), c.size)).collect();
     Ok((root.size, sizes))
@@ -194,8 +225,8 @@ fn index_sizes(path: &str) -> Option<(u64, Vec<(String, u64)>)> {
 
 /// The worker measuring what's in `path`, one level deep (files come too: the list takes folders' sizes
 /// only), in bytes, nothing left out.
-fn pdu_sizes(path: &str) -> Result<Command, String> {
-    worker_command(2, 0.0, &[path])
+fn pdu_sizes(path: &str) -> Result<(Child, ChildStdout), Error> {
+    start_worker(2, 0.0, &[path])
 }
 
 /// Sizes of every subfolder of `path`. With `index_only`, fails instead of running pdu when the
@@ -206,14 +237,14 @@ pub async fn folder_sizes(
     path: String,
     index_only: Option<bool>,
     lane: String,
-) -> Result<FolderSizes, String> {
+) -> Result<FolderSizes, Error> {
     let started = Instant::now();
     let slot = state.sizes.slot(&lane);
     let asked = path.clone();
     // A folder in an archive: the archive's own list of entries has every size.
-    if let Some(found) = blocking(move || Ok(crate::archive::folder_sizes(&asked))).await? {
+    if let Some(found) = spawn_blocking(move || crate::archive::folder_sizes(&asked)).await? {
         slot.kill();
-        let (total, sizes, engine) = found.map_err(|e| e.to_string())?;
+        let (total, sizes, engine) = found?;
         return Ok(FolderSizes {
             path,
             total,
@@ -223,7 +254,7 @@ pub async fn folder_sizes(
         });
     }
     let asked = path.clone();
-    if let Some((total, sizes)) = blocking(move || Ok(index_sizes(&asked))).await? {
+    if let Some((total, sizes)) = spawn_blocking(move || index_sizes(&asked)).await? {
         // A pdu run still going in this tab is for a folder no longer wanted.
         slot.kill();
         return Ok(FolderSizes {
@@ -235,19 +266,16 @@ pub async fn folder_sizes(
         });
     }
     if index_only == Some(true) {
-        return Err("not indexed".into());
+        return Err(Error::NotIndexed);
     }
     // Started on a blocking thread too: Windows takes its time to start a program, and the runtime has few threads.
-    blocking(move || {
-        let mut child = pdu_sizes(&path)?
-            .spawn()
-            .map_err(|e| format!("Couldn't start measuring: {e}"))?;
-        let mut stdout = child.stdout.take().ok_or("Couldn't read the sizes")?;
+    spawn_blocking(move || {
+        let (child, mut stdout) = pdu_sizes(&path)?;
         let pid = slot.replace(child);
         let mut json = String::new();
         let _ = stdout.read_to_string(&mut json);
         if slot.finish(pid).is_none() {
-            return Err("cancelled".into());
+            return Err(Error::Cancelled);
         }
         let (total, sizes) = parse(&json)?;
         Ok(FolderSizes {
@@ -258,7 +286,7 @@ pub async fn folder_sizes(
             engine: "pdu",
         })
     })
-    .await
+    .await?
 }
 
 /// Stops the tab's sizing (Stop, or the tab closed).
@@ -276,7 +304,7 @@ mod tests {
         let (total, sizes) = parse(json).unwrap();
         assert_eq!(total, 12_076_482);
         assert_eq!(sizes, [(".git".to_string(), 5_778_575), ("src".to_string(), 92_090)]);
-        assert!(parse("").is_err());
+        assert!(matches!(parse(""), Err(Error::Unexpected(_))));
     }
 
     /// A folder of known sizes: big\ (a 3000-byte file and deep\, 500 more), small\ (10), and a 100-byte file.

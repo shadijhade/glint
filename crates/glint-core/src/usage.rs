@@ -124,9 +124,7 @@ pub async fn disk_usage(
     } else {
         1.0 / (max_items as f32 * 5.0)
     };
-    let mut command = sizes::worker_command(depth + 1, ratio, &[&path])?;
-    let mut child = command.spawn().map_err(|e| format!("Couldn't start measuring: {e}"))?;
-    let mut stdout = child.stdout.take().ok_or("Couldn't read the sizes")?;
+    let (child, mut stdout) = sizes::start_worker(depth + 1, ratio, &[&path]).map_err(|e| e.to_string())?;
     let pid = slot.replace(child);
     blocking(move || {
         let mut json = String::new();
@@ -134,7 +132,8 @@ pub async fn disk_usage(
         if slot.finish(pid).is_none() {
             return Err("cancelled".into());
         }
-        let mut nodes = biggest(pdu_nodes(sizes::parse_tree(&json)?, &path), max_items as usize);
+        let tree = sizes::parse_tree(&json).map_err(|e| e.to_string())?;
+        let mut nodes = biggest(pdu_nodes(tree, &path), max_items as usize);
         let own = fill_in(&mut nodes);
         let (nodes, limited) = without_folder_entries(nodes.into_iter().map(|(node, _)| node).collect(), &own, depth);
         let elapsed = ms_since(started);
