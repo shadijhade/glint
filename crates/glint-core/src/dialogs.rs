@@ -11,12 +11,23 @@ static FOLDER: Mutex<String> = Mutex::new(String::new());
 /// The file dialog that was in front when quick search was summoned (its window handle), or 0.
 static DIALOG: AtomicIsize = AtomicIsize::new(0);
 
+/// Why a file dialog couldn't be put in a folder.
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    #[error("That dialog has no file name box")]
+    NoNameBox,
+    /// The dialog couldn't be sent Enter.
+    #[error(transparent)]
+    Windows(#[from] windows::core::Error),
+}
+
 /// The page tells which folder its tab shows (on every navigation).
 pub fn report_folder(path: String) {
     *FOLDER.lock().unwrap_or_else(|e| e.into_inner()) = path;
 }
 
 mod win {
+    use super::Error;
     use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
     use windows::Win32::UI::Input::KeyboardAndMouse::VK_RETURN;
     use windows::Win32::UI::WindowsAndMessaging::{
@@ -96,8 +107,8 @@ mod win {
     }
 
     /// Puts `dialog` in `folder`, then gives its file name box back what it held.
-    pub fn jump(dialog: HWND, folder: &str) -> Result<(), String> {
-        let edit = name_box(dialog).ok_or("That dialog has no file name box")?;
+    pub fn jump(dialog: HWND, folder: &str) -> Result<(), Error> {
+        let edit = name_box(dialog).ok_or(Error::NoNameBox)?;
         // SAFETY: every text sent ends in a NUL and is alive while its message is handled (`SendMessageW` returns only
         // then; the thread owns `kept`). `kept` is one unit longer than the length asked for and `WM_GETTEXT` is told
         // its size, so it ends in a NUL. The posted messages carry no pointers, and a handle whose window is gone makes
@@ -114,14 +125,13 @@ mod win {
             let path: Vec<u16> = folder.encode_utf16().chain([0]).collect();
             let _ = SetForegroundWindow(dialog);
             SendMessageW(edit, WM_SETTEXT, None, Some(LPARAM(path.as_ptr() as isize)));
-            PostMessageW(Some(edit), WM_KEYDOWN, WPARAM(VK_RETURN.0 as usize), LPARAM(0)).map_err(|e| e.to_string())?;
+            PostMessageW(Some(edit), WM_KEYDOWN, WPARAM(VK_RETURN.0 as usize), LPARAM(0))?;
             PostMessageW(
                 Some(edit),
                 WM_KEYUP,
                 WPARAM(VK_RETURN.0 as usize),
                 LPARAM(0xC000_0001u32 as isize),
-            )
-            .map_err(|e| e.to_string())?;
+            )?;
             // Once the dialog has moved there, the name typed before (a Save As's) is back.
             let edit_handle = edit.0 as isize;
             std::thread::spawn(move || {
@@ -153,7 +163,7 @@ pub fn quick_dialog() -> bool {
 }
 
 /// Puts the file dialog quick search was summoned over in `folder`; false when there was none.
-pub fn quick_jump(folder: String) -> Result<bool, String> {
+pub fn quick_jump(folder: String) -> Result<bool, Error> {
     let dialog = DIALOG.swap(0, Ordering::SeqCst);
     if dialog == 0 {
         return Ok(false);

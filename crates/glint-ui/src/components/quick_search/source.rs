@@ -196,10 +196,8 @@ impl Source for CoreSource {
 
     fn jump(&self, folder: String) -> Fut<bool> {
         // It talks to another app's window, which may be slow to answer: a blocking thread.
-        let running = core_bridge::run(async move {
-            glint_core::fsx::blocking(move || glint_core::dialogs::quick_jump(folder)).await
-        });
-        Box::pin(async move { running.await.and_then(|jumped| jumped).unwrap_or(false) })
+        let running = glint_core::host::async_runtime::spawn_blocking(move || glint_core::dialogs::quick_jump(folder));
+        Box::pin(async move { running.await.ok().and_then(Result::ok).unwrap_or(false) })
     }
 
     fn drag(&self, cx: &gpui_kit::App, paths: Vec<String>) -> Fut<Result<String, String>> {
