@@ -12,20 +12,20 @@
 
 use crate::le;
 use crate::tree::{Builder, FIRST_USER_RECORD, ROOT, RecordState, Tree, make_ref};
-use crate::win::{self, Handle, os_error};
+use crate::win::{self, AlignedBuf, Handle, os_error};
 use std::collections::{HashMap, VecDeque};
 use std::fs;
 use std::io::{self, Read, Write};
-use std::os::windows::fs::OpenOptionsExt;
+use std::os::windows::fs::{MetadataExt, OpenOptionsExt};
+use std::os::windows::io::FromRawHandle;
 use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Condvar, Mutex, mpsc};
 use windows::Win32::Foundation::ERROR_NO_MORE_FILES;
 use windows::Win32::Storage::FileSystem::{
-    ExtendedFileIdType, FILE_BASIC_INFO, FILE_FLAG_BACKUP_SEMANTICS, FILE_ID_128, FILE_ID_DESCRIPTOR,
-    FILE_ID_DESCRIPTOR_0, FILE_ID_INFO, FILE_LIST_DIRECTORY, FILE_READ_ATTRIBUTES, FILE_SHARE_DELETE, FILE_SHARE_READ,
-    FILE_SHARE_WRITE, FILE_STANDARD_INFO, FileBasicInfo, FileIdExtdDirectoryInfo, FileIdExtdDirectoryRestartInfo,
-    FileIdInfo, FileNameInfo, FileStandardInfo, GetFileInformationByHandleEx, OpenFileById, SYNCHRONIZE,
+    ExtendedFileIdType, FILE_FLAG_BACKUP_SEMANTICS, FILE_ID_128, FILE_ID_DESCRIPTOR, FILE_ID_DESCRIPTOR_0,
+    FILE_ID_INFO, FILE_LIST_DIRECTORY, FILE_READ_ATTRIBUTES, FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE,
+    FileIdExtdDirectoryInfo, FileIdExtdDirectoryRestartInfo, FileIdInfo, FileNameInfo, OpenFileById, SYNCHRONIZE,
 };
 
 const FILE_ATTRIBUTE_DIRECTORY: u32 = 0x10;
@@ -116,8 +116,12 @@ impl Ids {
     }
 }
 
-fn file_id(id: &FILE_ID_128) -> u128 {
-    u128::from_le_bytes(id.Identifier)
+/// The 128-bit id of an open folder.
+fn id_of(folder: &Handle) -> io::Result<u128> {
+    let mut info = AlignedBuf::new(size_of::<FILE_ID_INFO>());
+    win::file_information(folder, FileIdInfo, &mut info).map_err(os_error)?;
+    // `FILE_ID_INFO` holds the volume's serial number, in 8 bytes, and then the id.
+    le::u128_at(&info, 8).ok_or_else(|| io::ErrorKind::InvalidData.into())
 }
 
 fn open_dir(path: &str) -> io::Result<Handle> {
@@ -141,23 +145,15 @@ pub(crate) struct Found {
 /// Lists one folder; its subfolders (path, id) go to `subfolders`.
 fn list(path: &str, parent: u128, out: &mut Vec<Found>, subfolders: &mut Vec<(String, u128)>) -> io::Result<()> {
     let handle = open_dir(path)?;
-    let mut buf = vec![0u64; 8192]; // 64 KB, 8-byte aligned
+    let mut buf = AlignedBuf::new(64 << 10);
     let mut class = FileIdExtdDirectoryRestartInfo;
     loop {
-        let bytes = buf.len() * 8;
-        // SAFETY: `handle` is the open folder; the buffer is the `bytes` the call is told, aligned to 8 as an array of
-        // `u64`.
-        if let Err(e) = unsafe { GetFileInformationByHandleEx(handle.0, class, buf.as_mut_ptr().cast(), bytes as u32) }
-        {
-            if e.code() == ERROR_NO_MORE_FILES.to_hresult() {
-                return Ok(());
-            }
-            return Err(os_error(e));
+        match win::file_information(&handle, class, &mut buf) {
+            Ok(()) => entries(&buf, path, parent, out, subfolders),
+            Err(e) if e.code() == ERROR_NO_MORE_FILES.to_hresult() => return Ok(()),
+            Err(e) => return Err(os_error(e)),
         }
         class = FileIdExtdDirectoryInfo;
-        // SAFETY: the same buffer seen as bytes: a `u64` has no padding and a `u8` no alignment.
-        let raw = unsafe { std::slice::from_raw_parts(buf.as_ptr().cast::<u8>(), bytes) };
-        entries(raw, path, parent, out, subfolders);
     }
 }
 
@@ -222,21 +218,7 @@ pub fn scan(letter: char, progress: &(dyn Fn(u64, u64) -> bool + Sync)) -> io::R
     // The service has this privilege. It lets the walk open folders that belong to other users.
     let _ = win::enable_privilege("SeBackupPrivilege");
     let root_path = format!(r"\\?\{letter}:\");
-    let root = {
-        let handle = open_dir(&root_path)?;
-        let mut info = FILE_ID_INFO::default();
-        // SAFETY: `handle` is the open folder, and `info` a local of the size passed, the structure `FileIdInfo` fills.
-        unsafe {
-            GetFileInformationByHandleEx(
-                handle.0,
-                FileIdInfo,
-                (&mut info as *mut FILE_ID_INFO).cast(),
-                size_of::<FILE_ID_INFO>() as u32,
-            )
-        }
-        .map_err(os_error)?;
-        file_id(&info.FileId)
-    };
+    let root = id_of(&open_dir(&root_path)?)?;
     // Folders wait in one queue for the threads; each sends what it found to the collector here.
     struct Queue {
         folders: VecDeque<(String, u128)>,
@@ -420,9 +402,9 @@ pub fn record_state(volume: &Handle, letter: char, ids: &mut Ids, number: u32) -
             },
         },
     };
-    // SAFETY: `volume` is the caller's open handle; `descriptor` is a local with its size set; no security attributes
-    // are passed.
-    let file = match unsafe {
+    // SAFETY: `volume` is the caller's open handle, `descriptor` is a local with its size set, and no security
+    // attributes are passed. Only the `File` owns the new handle.
+    let opened = unsafe {
         OpenFileById(
             volume.0,
             &descriptor,
@@ -431,36 +413,20 @@ pub fn record_state(volume: &Handle, letter: char, ids: &mut Ids, number: u32) -
             None,
             FILE_FLAG_BACKUP_SEMANTICS,
         )
-    } {
-        Ok(handle) => Handle(handle),
+        .map(|file| fs::File::from_raw_handle(file.0))
+    };
+    let file = match opened {
+        Ok(file) => file,
         // Deleted (or never there): out of the index.
         Err(e) if matches!(e.code().0 as u32 & 0xFFFF, 2 | 3 | 87 | 1168) => return Ok(None),
         Err(e) => return Err(os_error(e)),
     };
-    let mut basic = FILE_BASIC_INFO::default();
-    let mut standard = FILE_STANDARD_INFO::default();
-    // SAFETY: `file` was just opened; `basic` and `standard` are locals of the sizes passed, the structures the two
-    // classes fill.
-    unsafe {
-        GetFileInformationByHandleEx(
-            file.0,
-            FileBasicInfo,
-            (&mut basic as *mut FILE_BASIC_INFO).cast(),
-            size_of::<FILE_BASIC_INFO>() as u32,
-        )
-        .map_err(os_error)?;
-        GetFileInformationByHandleEx(
-            file.0,
-            FileStandardInfo,
-            (&mut standard as *mut FILE_STANDARD_INFO).cast(),
-            size_of::<FILE_STANDARD_INFO>() as u32,
-        )
-        .map_err(os_error)?;
-    }
-    let dir = standard.Directory;
+    let metadata = file.metadata()?;
+    let attrs = metadata.file_attributes();
+    let dir = attrs & FILE_ATTRIBUTE_DIRECTORY != 0;
     let named = match ids.names.get(&number).cloned() {
         Some(named) => Some(named),
-        None => name_from_path(&file, letter, ids),
+        None => name_from_path(&file.into(), letter, ids),
     };
     let names = named
         .map(|(parent, name)| vec![(make_ref(parent, if parent == ROOT { ROOT_SEQ } else { 1 }), name)])
@@ -468,9 +434,9 @@ pub fn record_state(volume: &Handle, letter: char, ids: &mut Ids, number: u32) -
     Ok(Some(RecordState {
         seq: if number == ROOT { ROOT_SEQ } else { 1 },
         dir,
-        attrs: basic.FileAttributes,
-        modified: basic.LastWriteTime,
-        size: if dir { 0 } else { standard.EndOfFile.max(0) as u64 },
+        attrs,
+        modified: metadata.last_write_time() as i64,
+        size: if dir { 0 } else { metadata.file_size() },
         names,
         ..Default::default()
     }))
@@ -478,30 +444,16 @@ pub fn record_state(volume: &Handle, letter: char, ids: &mut Ids, number: u32) -
 
 /// A file's name and folder from its own path, when the journal didn't say.
 fn name_from_path(file: &Handle, letter: char, ids: &mut Ids) -> Option<(u32, String)> {
-    let mut buf = vec![0u32; 2048];
-    // SAFETY: `file` is the caller's open handle; the buffer is the `buf.len() * 4` bytes the call is told, aligned to
-    // 4 as an array of `u32`.
-    unsafe { GetFileInformationByHandleEx(file.0, FileNameInfo, buf.as_mut_ptr().cast(), (buf.len() * 4) as u32) }
-        .ok()?;
-    let len = *buf.first()? as usize / 2;
-    // SAFETY: the name starts 4 bytes in, after its length (`FILE_NAME_INFO`), aligned for `u16` there; the length is
-    // held to the 4094 units the buffer has after those 4 bytes.
-    let units = unsafe { std::slice::from_raw_parts(buf.as_ptr().add(1).cast::<u16>(), len.min(4094)) };
-    let path = String::from_utf16_lossy(units);
+    let mut info = AlignedBuf::new(8192);
+    win::file_information(file, FileNameInfo, &mut info).ok()?;
+    // `FILE_NAME_INFO` holds the name's length in bytes, in 4 bytes, and then the name.
+    let len = le::u32_at(&info, 0)? as usize;
+    let units = info.get(4..4 + len)?.as_chunks::<2>().0.iter();
+    let units: Vec<u16> = units.map(|unit| u16::from_le_bytes(*unit)).collect();
+    let path = String::from_utf16_lossy(&units);
     let (folder, name) = path.rsplit_once('\\')?;
     let folder = open_dir(&format!(r"\\?\{letter}:{}\", folder)).ok()?;
-    let mut info = FILE_ID_INFO::default();
-    // SAFETY: `folder` was just opened, and `info` is a local of the size passed, the structure `FileIdInfo` fills.
-    unsafe {
-        GetFileInformationByHandleEx(
-            folder.0,
-            FileIdInfo,
-            (&mut info as *mut FILE_ID_INFO).cast(),
-            size_of::<FILE_ID_INFO>() as u32,
-        )
-    }
-    .ok()?;
-    Some((ids.number(file_id(&info.FileId)), name.to_string()))
+    Some((ids.number(id_of(&folder).ok()?), name.to_string()))
 }
 
 #[cfg(test)]
@@ -548,7 +500,8 @@ pub(crate) mod tests {
         let state = record_state(&folder, letter, &mut ids, file).unwrap().unwrap();
         assert!(sub.dir && sub.size == 0 && sub.names[0].1 == "sub");
         assert!(!state.dir && state.size == 5 && state.names[0].1 == "ünï.txt");
-        assert_eq!(state.modified, found[1].modified);
+        assert_eq!((state.modified, state.attrs), (found[1].modified, found[1].attrs));
+        assert_eq!((sub.modified, sub.attrs), (found[0].modified, found[0].attrs));
         assert_eq!(state.names[0].0, sub.names[0].0, "both are in the same folder");
 
         let missing = ids.number(u128::MAX >> 1);

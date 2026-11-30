@@ -3,6 +3,7 @@
 use std::ffi::{OsStr, c_void};
 use std::fs::File;
 use std::io;
+use std::ops::{Deref, DerefMut};
 use std::os::windows::ffi::OsStrExt;
 use std::os::windows::io::IntoRawHandle;
 use std::path::PathBuf;
@@ -16,6 +17,7 @@ use windows::Win32::Security::{
     PSECURITY_DESCRIPTOR, PSID, SE_PRIVILEGE_ENABLED, SECURITY_ATTRIBUTES, SECURITY_MAX_SID_SIZE, TOKEN_ACCESS_MASK,
     TOKEN_ADJUST_PRIVILEGES, TOKEN_ELEVATION, TOKEN_PRIVILEGES, TOKEN_QUERY, TOKEN_USER, TokenElevation, TokenUser,
 };
+use windows::Win32::Storage::FileSystem::{FILE_INFO_BY_HANDLE_CLASS, GetFileInformationByHandleEx};
 use windows::Win32::System::Com::CoTaskMemFree;
 use windows::Win32::System::Registry::{
     HKEY, HKEY_LOCAL_MACHINE, KEY_READ, KEY_WRITE, REG_MULTI_SZ, REG_OPTION_NON_VOLATILE, REG_ROUTINE_FLAGS, REG_SZ,
@@ -97,6 +99,47 @@ impl From<File> for Handle {
     fn from(file: File) -> Self {
         Handle(HANDLE(file.into_raw_handle()))
     }
+}
+
+/// A zeroed buffer aligned to 4096 bytes. Unbuffered reads and the structures Windows fills need an aligned one.
+pub struct AlignedBuf {
+    /// 4095 bytes longer than the buffer, which starts at the first aligned byte.
+    memory: Vec<u8>,
+    start: usize,
+    len: usize,
+}
+
+impl AlignedBuf {
+    const ALIGN: usize = 4096;
+
+    pub fn new(len: usize) -> Self {
+        let memory = vec![0; len + Self::ALIGN - 1];
+        let start = memory.as_ptr().align_offset(Self::ALIGN);
+        AlignedBuf { memory, start, len }
+    }
+}
+
+impl Deref for AlignedBuf {
+    type Target = [u8];
+    fn deref(&self) -> &[u8] {
+        &self.memory[self.start..self.start + self.len]
+    }
+}
+
+impl DerefMut for AlignedBuf {
+    fn deref_mut(&mut self) -> &mut [u8] {
+        &mut self.memory[self.start..self.start + self.len]
+    }
+}
+
+/// Fills `buf` with the information that `class` names about an open file.
+pub fn file_information(
+    file: &Handle,
+    class: FILE_INFO_BY_HANDLE_CLASS,
+    buf: &mut AlignedBuf,
+) -> windows::core::Result<()> {
+    // SAFETY: `file` is open, and `buf` is passed with its length. It is aligned for every class.
+    unsafe { GetFileInformationByHandleEx(file.0, class, buf.as_mut_ptr().cast(), buf.len() as u32) }
 }
 
 /// Memory that Windows allocated with `LocalAlloc`, freed when dropped.
@@ -464,6 +507,17 @@ mod tests {
     fn builds_security_descriptors() {
         assert!(SecurityDescriptor::from_sddl("D:P(A;;GA;;;SY)(A;;GA;;;BA)(A;;0x12019b;;;S-1-5-11)").is_ok());
         assert!(SecurityDescriptor::from_sddl("D:P(A;;GA;;;not-a-sid)").is_err());
+    }
+
+    #[test]
+    fn buffers_are_aligned_and_zeroed() {
+        for len in [0, 1, 4096, 10_000, 8 << 20] {
+            let mut buf = AlignedBuf::new(len);
+            assert!(buf.as_ptr().addr().is_multiple_of(4096));
+            assert!(buf.len() == len && buf.iter().all(|&b| b == 0));
+            buf.fill(1);
+            assert!(buf.iter().all(|&b| b == 1));
+        }
     }
 
     #[test]

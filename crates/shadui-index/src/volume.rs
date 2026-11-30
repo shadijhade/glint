@@ -9,12 +9,10 @@ use crate::le;
 use crate::record::{self, Geometry, Parsed, Run};
 use crate::refs;
 use crate::tree::{Builder, RecordState, Tree, split_ref};
-use crate::win::{Handle, os_error, wide};
+use crate::win::{AlignedBuf, Handle, os_error, wide};
 use rayon::prelude::*;
-use std::alloc::{Layout, alloc_zeroed, dealloc};
 use std::fs::OpenOptions;
 use std::io;
-use std::ops::{Deref, DerefMut};
 use std::os::windows::fs::OpenOptionsExt;
 use std::path::Path;
 use std::sync::mpsc;
@@ -37,51 +35,6 @@ const ERROR_INVALID_PARAMETER: i32 = 87;
 const ERROR_JOURNAL_DELETE_IN_PROGRESS: i32 = 1178;
 const ERROR_JOURNAL_NOT_ACTIVE: i32 = 1179;
 const ERROR_JOURNAL_ENTRY_DELETED: i32 = 1181;
-
-/// Heap memory aligned for unbuffered reads.
-pub struct AlignedBuf {
-    ptr: *mut u8,
-    layout: Layout,
-}
-
-// SAFETY: the buffer is bytes this value alone owns, as a `Vec<u8>` owns its own: nothing about it belongs to one
-// thread.
-unsafe impl Send for AlignedBuf {}
-
-impl AlignedBuf {
-    pub fn new(len: usize) -> Self {
-        // 4096 is a power of two, and a read buffer is megabytes: far below the sizes a layout refuses.
-        let layout = Layout::from_size_align(len.max(4096), 4096).expect("a read buffer's size fits a layout");
-        // SAFETY: the layout's size is at least 4096, never zero.
-        let ptr = unsafe { alloc_zeroed(layout) };
-        assert!(!ptr.is_null(), "out of memory for a {}-byte read buffer", layout.size());
-        AlignedBuf { ptr, layout }
-    }
-}
-
-impl Deref for AlignedBuf {
-    type Target = [u8];
-    fn deref(&self) -> &[u8] {
-        // SAFETY: `ptr` is the `layout.size()` zeroed bytes `new` allocated (it never keeps a null), owned by `self`
-        // and borrowed with it.
-        unsafe { std::slice::from_raw_parts(self.ptr, self.layout.size()) }
-    }
-}
-
-impl DerefMut for AlignedBuf {
-    fn deref_mut(&mut self) -> &mut [u8] {
-        // SAFETY: `ptr` is the `layout.size()` zeroed bytes `new` allocated (it never keeps a null), owned by `self`
-        // alone, which is borrowed mutably for as long as the slice.
-        unsafe { std::slice::from_raw_parts_mut(self.ptr, self.layout.size()) }
-    }
-}
-
-impl Drop for AlignedBuf {
-    fn drop(&mut self) {
-        // SAFETY: `ptr` and `layout` are the ones `new` allocated with, and nothing borrows the bytes any more.
-        unsafe { dealloc(self.ptr, self.layout) }
-    }
-}
 
 /// A stretch of the $MFT: (offset in the $MFT, offset on disk, length), in bytes.
 pub(crate) type Extent = (u64, u64, u64);

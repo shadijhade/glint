@@ -19,7 +19,7 @@
 
 use crate::record::{COMMENT_KEPT, comment_text, label_text, tags_text};
 use crate::tree::{Marked, Tree, make_ref};
-use crate::win::Handle;
+use crate::win::{self, AlignedBuf, Handle};
 use std::ffi::c_void;
 use std::os::windows::fs::OpenOptionsExt;
 use std::sync::RwLock;
@@ -34,7 +34,6 @@ use windows::Win32::Foundation::{
 use windows::Win32::Storage::FileSystem::{
     BackupRead, BackupSeek, FILE_ACCESS_RIGHTS, FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT,
     FILE_FLAGS_AND_ATTRIBUTES, FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE, FileStreamInfo,
-    GetFileInformationByHandleEx,
 };
 use windows::Win32::System::IO::IO_STATUS_BLOCK;
 use windows::core::PWSTR;
@@ -143,16 +142,9 @@ fn open_ref(root: &Handle, reference: u64, access: u32) -> Opened {
 fn listing(file: &Handle) -> Option<[bool; 3]> {
     let mut size = 4096usize;
     while size <= 256 * 1024 {
-        // A Vec<u64> keeps the buffer aligned to 8 bytes, as the call wants.
-        let mut buf = vec![0u64; size / 8];
-        // SAFETY: the buffer is `size` bytes long and the handle is open for the call.
-        let got = unsafe { GetFileInformationByHandleEx(file.0, FileStreamInfo, buf.as_mut_ptr().cast(), size as u32) };
-        match got {
-            Ok(()) => {
-                // SAFETY: the same buffer seen as bytes: u64 has no padding and u8 no alignment.
-                let bytes = unsafe { std::slice::from_raw_parts(buf.as_ptr().cast::<u8>(), size) };
-                return Some(walk_listing(bytes));
-            }
+        let mut buf = AlignedBuf::new(size);
+        match win::file_information(file, FileStreamInfo, &mut buf) {
+            Ok(()) => return Some(walk_listing(&buf)),
             Err(e) if e.code() == ERROR_MORE_DATA.to_hresult() => size *= 4,
             // An item with no streams at all.
             Err(e) if e.code() == ERROR_HANDLE_EOF.to_hresult() => return Some([false; 3]),
