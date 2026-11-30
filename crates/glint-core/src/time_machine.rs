@@ -3,14 +3,45 @@
 //! Unifies Windows shadow copies (`versions.rs`) and the NTFS USN journal (`shadui-index`) into a single
 //! timeline per folder.
 
-use crate::fsx::{self, blocking};
+use crate::fsx;
 use crate::host::Window;
+use crate::host::async_runtime::{JoinError, spawn_blocking};
+use crate::shell;
 use glint_model::entries::{FileEntry, RawEntry, with_details};
 use glint_model::paths::join_path;
 use glint_model::time_machine::{Moment, MomentSource, RestoreSource, TimeEntry, diff_entries};
 use std::collections::HashMap;
+use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+
+/// Why a folder couldn't be looked at as it was, or an item couldn't be restored or opened.
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    #[error("Missing shadow copy path")]
+    NoShadowPath,
+    #[error("Couldn't read shadow copy: {0}")]
+    ReadShadow(io::Error),
+    #[error("“{0}” is no longer at its moved or recycled path (no shadow copy held it)")]
+    Gone(String),
+    #[error("Copy moved folders directly from their current location")]
+    MovedFolder,
+    #[error("Couldn't restore it: {0}")]
+    Copy(io::Error),
+    #[error("Only files can be staged for preview or comparison")]
+    NotAFile,
+    #[error("File content is no longer on disk in the USN journal")]
+    NotOnDisk,
+    /// From `versions`, whose errors are still text.
+    #[error("{0}")]
+    Version(String),
+    #[error(transparent)]
+    Index(#[from] shadui_index::client::Error),
+    #[error(transparent)]
+    Recycle(#[from] shell::Error),
+    #[error(transparent)]
+    Task(#[from] JoinError),
+}
 
 fn to_model_entries(folder: &str, raw: Vec<fsx::Entry>) -> Vec<FileEntry> {
     raw.into_iter()
@@ -97,12 +128,8 @@ pub type MomentSink = Arc<dyn Fn(Vec<Moment>) + Send + Sync>;
 
 /// Streams every historical moment available for `folder` to `sink`: Windows shadow copies and the NTFS USN
 /// journal, each reported the moment it is known. Returns when both have answered.
-pub async fn stream_moments(folder: String, sink: MomentSink) -> Result<(), String> {
-    blocking(move || {
-        stream_local_moments(&folder, &*sink);
-        Ok(())
-    })
-    .await
+pub async fn stream_moments(folder: String, sink: MomentSink) -> Result<(), JoinError> {
+    spawn_blocking(move || stream_local_moments(&folder, &*sink)).await
 }
 
 /// Windows shadow copies of the drive that hold `folder` (non-admin via shadui-index or a device probe).
@@ -151,21 +178,18 @@ fn stream_local_moments(folder: &str, sink: &(dyn Fn(Vec<Moment>) + Sync)) {
 }
 
 /// Inspects `folder` at `moment`, returning entries diffed against the live folder today.
-pub async fn inspect_moment(folder: String, moment: Moment) -> Result<Vec<TimeEntry>, String> {
-    blocking(move || inspect_moment_sync(&folder, &moment)).await
+pub async fn inspect_moment(folder: String, moment: Moment) -> Result<Vec<TimeEntry>, Error> {
+    spawn_blocking(move || inspect_moment_sync(&folder, &moment)).await?
 }
 
-pub(crate) fn inspect_moment_sync(folder: &str, moment: &Moment) -> Result<Vec<TimeEntry>, String> {
+pub(crate) fn inspect_moment_sync(folder: &str, moment: &Moment) -> Result<Vec<TimeEntry>, Error> {
     let now_raw = fsx::read_dir(folder).unwrap_or_default();
     let now_entries = to_model_entries(folder, now_raw);
 
     match moment.source {
         MomentSource::VssShadow => {
-            let shadow_path = moment
-                .shadow_path
-                .as_deref()
-                .ok_or_else(|| "Missing shadow copy path".to_string())?;
-            let then_raw = fsx::read_dir(shadow_path).map_err(|e| format!("Couldn't read shadow copy: {e}"))?;
+            let shadow_path = moment.shadow_path.as_deref().ok_or(Error::NoShadowPath)?;
+            let then_raw = fsx::read_dir(shadow_path).map_err(Error::ReadShadow)?;
             let then_entries = to_model_entries(shadow_path, then_raw);
             Ok(diff_entries(&then_entries, &now_entries, |entry| {
                 RestoreSource::ShadowPath(entry.path.clone())
@@ -175,15 +199,14 @@ pub(crate) fn inspect_moment_sync(folder: &str, moment: &Moment) -> Result<Vec<T
     }
 }
 
-fn inspect_usn_moment(folder: &str, moment: &Moment, now_entries: &[FileEntry]) -> Result<Vec<TimeEntry>, String> {
+fn inspect_usn_moment(folder: &str, moment: &Moment, now_entries: &[FileEntry]) -> Result<Vec<TimeEntry>, Error> {
     let clean = folder.trim_end_matches(['\\', '/']);
     let day = day_bucket(moment.timestamp_ms);
     let ans = shadui_index::client::history(&shadui_index::proto::HistoryRequest {
         query: clean.to_string(),
         since: day,
         max: 500,
-    })
-    .map_err(|e| e.to_string())?;
+    })?;
     let prefix = format!("{clean}\\").to_lowercase();
     let mut synthetic_then = now_entries.to_vec();
     let mut usn_targets: HashMap<String, (Option<String>, String)> = HashMap::new();
@@ -244,55 +267,47 @@ fn inspect_usn_moment(folder: &str, moment: &Moment, now_entries: &[FileEntry]) 
 }
 
 /// Restores `item` back into `folder` (either beside existing items or replacing via Recycle Bin).
-pub async fn restore_item(window: Window, folder: String, item: TimeEntry, replace: bool) -> Result<String, String> {
+pub async fn restore_item(window: Window, folder: String, item: TimeEntry, replace: bool) -> Result<String, Error> {
     let dest = join_path(&folder, &item.name);
     match item.restore {
-        RestoreSource::ShadowPath(from) => crate::versions::restore_version(window, from, dest, replace).await,
+        RestoreSource::ShadowPath(from) => crate::versions::restore_version(window, from, dest, replace)
+            .await
+            .map_err(Error::Version),
         RestoreSource::UsnMoved { now_path, was_path } => {
-            let owner = crate::shell::owner(&window);
-            blocking(move || {
+            let owner = shell::owner(&window);
+            spawn_blocking(move || {
                 let Some(cur) = now_path.filter(|p| Path::new(p).exists()) else {
-                    return Err(format!(
-                        "“{}” is no longer at its moved or recycled path (no shadow copy held it)",
-                        Path::new(&was_path)
-                            .file_name()
-                            .map(|n| n.to_string_lossy())
-                            .unwrap_or_default()
-                    ));
+                    let name = Path::new(&was_path).file_name().unwrap_or_default();
+                    return Err(Error::Gone(name.to_string_lossy().into_owned()));
                 };
                 let mut target = PathBuf::from(&dest);
                 if target.exists() {
                     if replace {
-                        crate::shell::recycle(owner, vec![dest.clone()]).map_err(|e| e.to_string())?;
+                        shell::recycle(owner, vec![dest.clone()])?;
                     } else {
                         target = crate::queue::free_name(&target);
                     }
                 }
                 if Path::new(&cur).is_dir() {
-                    return Err("Copy moved folders directly from their current location".into());
+                    return Err(Error::MovedFolder);
                 }
-                std::fs::copy(&cur, &target).map_err(|e| format!("Couldn't restore it: {e}"))?;
+                std::fs::copy(&cur, &target).map_err(Error::Copy)?;
                 Ok(target.to_string_lossy().into_owned())
             })
-            .await
+            .await?
         }
     }
 }
 
 /// A file to read `item` from for Compare with today, Quick Look, or Drag-out: a read-only copy out of a shadow
 /// copy, or the file itself where the journal says it is now.
-pub async fn stage_item(item: TimeEntry) -> Result<String, String> {
+pub async fn stage_item(item: TimeEntry) -> Result<String, Error> {
     if item.dir {
-        return Err("Only files can be staged for preview or comparison".into());
+        return Err(Error::NotAFile);
     }
     match item.restore {
-        RestoreSource::ShadowPath(path) => crate::versions::version_copy(path).await,
-        RestoreSource::UsnMoved { now_path, .. } => {
-            let Some(cur) = now_path.filter(|p| Path::new(p).is_file()) else {
-                return Err("File content is no longer on disk in the USN journal".into());
-            };
-            Ok(cur)
-        }
+        RestoreSource::ShadowPath(path) => crate::versions::version_copy(path).await.map_err(Error::Version),
+        RestoreSource::UsnMoved { now_path, .. } => now_path.filter(|p| Path::new(p).is_file()).ok_or(Error::NotOnDisk),
     }
 }
 
@@ -337,7 +352,8 @@ mod tests {
             shadow_path: None,
             ..moment
         };
-        assert!(inspect_moment_sync(&now.to_string_lossy(), &lost).is_err());
+        let lost = inspect_moment_sync(&now.to_string_lossy(), &lost);
+        assert!(matches!(lost, Err(Error::NoShadowPath)), "{lost:?}");
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }

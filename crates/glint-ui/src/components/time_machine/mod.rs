@@ -87,14 +87,14 @@ impl Source {
                 Box::pin(async move {
                     core_bridge::run(glint_core::time_machine::stream_moments(folder, sink))
                         .await
-                        .and_then(|r| r)
+                        .and_then(|r| r.map_err(|e| e.to_string()))
                 })
             }),
             inspect: Arc::new(|folder, moment| {
                 Box::pin(async move {
                     core_bridge::run(glint_core::time_machine::inspect_moment(folder, moment))
                         .await
-                        .and_then(|r| r)
+                        .and_then(|r| r.map_err(|e| e.to_string()))
                 })
             }),
             restore: Arc::new(move |folder, item, replace| {
@@ -103,14 +103,14 @@ impl Source {
                     let window = win.ok_or_else(|| "Main window handle unavailable".to_string())?;
                     core_bridge::run(glint_core::time_machine::restore_item(window, folder, item, replace))
                         .await
-                        .and_then(|r| r)
+                        .and_then(|r| r.map_err(|e| e.to_string()))
                 })
             }),
             stage: Arc::new(|item| {
                 Box::pin(async move {
                     core_bridge::run(glint_core::time_machine::stage_item(item))
                         .await
-                        .and_then(|r| r)
+                        .and_then(|r| r.map_err(|e| e.to_string()))
                 })
             }),
         }
