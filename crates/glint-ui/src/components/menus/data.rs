@@ -71,7 +71,7 @@ impl Sources {
     /// glint-core.
     pub fn core() -> Sources {
         Sources {
-            openers: Arc::new(|| Box::pin(glint_core::openers::openers())),
+            openers: Arc::new(|| Box::pin(async { glint_core::openers::openers().await.map_err(|e| e.to_string()) })),
             new_kinds: Arc::new(|| {
                 Box::pin(async { glint_core::newmenu::new_kinds().await.map_err(|e| e.to_string()) })
             }),

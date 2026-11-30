@@ -2,7 +2,8 @@
 //! Terminal, WezTerm, and yazi, which runs in a terminal), each where its installer puts it or on the
 //! PATH; and opening a folder or a file in one, the way it takes one.
 
-use crate::fsx::blocking;
+use crate::host::async_runtime::{JoinError, spawn_blocking};
+use std::io;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::{LazyLock, Mutex};
@@ -118,13 +119,13 @@ fn find(places: &[&str], exe: &str) -> Option<PathBuf> {
 }
 
 /// The editors and terminals on this PC (cached briefly so repeated menu / palette opens avoid rescanning PATH).
-pub async fn openers() -> Result<Vec<Opener>, String> {
+pub async fn openers() -> Result<Vec<Opener>, JoinError> {
     if let Some((at, list)) = CACHED.lock().unwrap_or_else(|e| e.into_inner()).as_ref()
         && at.elapsed() < CACHE_FOR
     {
         return Ok(list.clone());
     }
-    blocking(|| {
+    spawn_blocking(|| {
         let path = std::env::var_os("PATH").unwrap_or_default();
         let path_dirs: Vec<PathBuf> = std::env::split_paths(&path).collect();
         let found: Vec<Opener> = KNOWN
@@ -139,7 +140,7 @@ pub async fn openers() -> Result<Vec<Opener>, String> {
             })
             .collect();
         *CACHED.lock().unwrap_or_else(|e| e.into_inner()) = Some((Instant::now(), found.clone()));
-        Ok(found)
+        found
     })
     .await
 }
@@ -173,11 +174,24 @@ fn command_for(id: &str, exe: &Path, path: &str, dir: bool, terminal_at: Option<
     }
 }
 
+/// Why something couldn't be opened in an editor or terminal.
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    #[error("No such program")]
+    Unknown,
+    #[error("{0} isn't installed anymore")]
+    NotInstalled(&'static str),
+    #[error("Couldn't start {name}: {error}")]
+    Start { name: &'static str, error: io::Error },
+    #[error(transparent)]
+    Task(#[from] JoinError),
+}
+
 /// Opens `path` (a folder or a file) in the editor or terminal `id`.
-pub async fn open_in(id: String, path: String) -> Result<(), String> {
-    blocking(move || {
-        let &(_, name, _, places, exe) = KNOWN.iter().find(|k| k.0 == id).ok_or("No such program")?;
-        let at = find(places, exe).ok_or_else(|| format!("{name} isn't installed anymore"))?;
+pub async fn open_in(id: String, path: String) -> Result<(), Error> {
+    spawn_blocking(move || {
+        let &(_, name, _, places, exe) = KNOWN.iter().find(|k| k.0 == id).ok_or(Error::Unknown)?;
+        let at = find(places, exe).ok_or(Error::NotInstalled(name))?;
         let dir = Path::new(&path).is_dir();
         let wt = if id == "yazi" {
             KNOWN
@@ -195,12 +209,9 @@ pub async fn open_in(id: String, path: String) -> Result<(), String> {
             use std::os::windows::process::CommandExt;
             command.creation_flags(0x10);
         }
-        command
-            .spawn()
-            .map(drop)
-            .map_err(|e| format!("Couldn't start {name}: {e}"))
+        command.spawn().map(drop).map_err(|error| Error::Start { name, error })
     })
-    .await
+    .await?
 }
 
 #[cfg(test)]

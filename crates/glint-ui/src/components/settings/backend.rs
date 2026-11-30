@@ -282,7 +282,7 @@ impl Backend for CoreBackend {
     }
 
     fn openers(&self) -> Fut<Vec<openers::Opener>> {
-        core_bridge::call(openers::openers())
+        core_bridge::call(async { openers::openers().await.map_err(|e| e.to_string()) })
     }
 
     fn explorer_integration(&self) -> Fut<verbs::Integration> {
