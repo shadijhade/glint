@@ -701,6 +701,7 @@ impl Source for CoreSource {
                 }
             }
             .map(drop)
+            .map_err(|e| e.to_string())
         });
         Box::pin(async move { running.await.and_then(|started| started) })
     }

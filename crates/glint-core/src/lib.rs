@@ -63,12 +63,12 @@ pub mod versions;
 pub mod watch;
 pub mod xray;
 
+use crate::host::async_runtime::{JoinError, spawn_blocking};
 use crate::host::{State, Window};
-use fsx::blocking;
 use glint_model::cut::Cut;
 use proc::{Lanes, Slot};
 use std::fs;
-use std::io::{BufRead, BufReader, Read};
+use std::io::{self, BufRead, BufReader, Read};
 use std::process::Stdio;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::thread;
@@ -141,10 +141,10 @@ pub static QUICK_AT_START: std::sync::atomic::AtomicBool = std::sync::atomic::At
 
 /// What a bug report needs (Settings → About → Copy diagnostics): versions, where the tools come
 /// from, and instant search's state. No file names, beyond what an error may quote.
-pub async fn diagnostics(app: crate::host::AppHandle) -> Result<String, String> {
+pub async fn diagnostics(app: crate::host::AppHandle) -> Result<String, JoinError> {
     use std::fmt::Write;
     let version = app.package_info().version.to_string();
-    blocking(move || {
+    spawn_blocking(move || {
         let kind = if cfg!(debug_assertions) {
             "dev build"
         } else if packaged() {
@@ -207,7 +207,7 @@ pub async fn diagnostics(app: crate::host::AppHandle) -> Result<String, String> 
         if let Some(panic) = crash::last() {
             let _ = writeln!(out, "Last panic:\n{panic}");
         }
-        Ok(out)
+        out
     })
     .await
 }
@@ -257,12 +257,37 @@ pub fn text_current(ticket: u64) -> bool {
     TEXT_SEARCH.load(Ordering::SeqCst) == ticket
 }
 
+/// Why a text or Documents search couldn't start.
+#[derive(Debug, thiserror::Error)]
+pub enum SearchError {
+    /// A newer search, or Stop, came first.
+    #[error("cancelled")]
+    Cancelled,
+    #[error("Can't find “{0}”. Check the folder path and try again.")]
+    NotFound(String),
+    #[error("Failed to start ripgrep: {0}")]
+    StartRipgrep(io::Error),
+    #[error("Failed to open stdout")]
+    NoStdout,
+    #[error("Failed to open stderr")]
+    NoStderr,
+    #[error(transparent)]
+    Fsx(#[from] fsx::Error),
+    #[error(transparent)]
+    NoRipgrep(#[from] proc::Missing),
+    /// The query of a Documents search isn't a valid pattern.
+    #[error(transparent)]
+    Pattern(#[from] regex::Error),
+    #[error(transparent)]
+    Task(#[from] JoinError),
+}
+
 /// The folder a text search runs in (absolute, with %VARS% and ~ expanded), once it's known to be
 /// there. Looking can take seconds on a sleeping share, so it's never done on the UI thread.
-pub fn text_folder(path: &str) -> Result<String, String> {
-    let folder = fsx::normalize(path).map_err(|e| e.to_string())?;
+pub fn text_folder(path: &str) -> Result<String, SearchError> {
+    let folder = fsx::normalize(path)?;
     if std::fs::metadata(&folder).is_err() {
-        return Err(format!("Can't find “{folder}”. Check the folder path and try again."));
+        return Err(SearchError::NotFound(folder));
     }
     Ok(folder)
 }
@@ -355,23 +380,23 @@ pub async fn run_ripgrep_batched(
     search_id: String,
     max_results: Option<usize>,
     state: State<'_, AppState>,
-) -> Result<String, String> {
+) -> Result<String, SearchError> {
     let ticket = TEXT_SEARCH.fetch_add(1, Ordering::SeqCst) + 1;
     let search = state.search.clone();
-    fsx::blocking(move || {
+    spawn_blocking(move || {
         let folder = text_folder(&request.path)?;
-        let mut command = proc::tool("rg").map_err(|e| e.to_string())?;
+        let mut command = proc::tool("rg")?;
         command
             .args(rg_args(&request, &folder))
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
 
-        let child = proc::spawn_tool(&mut command).map_err(|e| format!("Failed to start ripgrep: {e}"))?;
+        let child = proc::spawn_tool(&mut command).map_err(SearchError::StartRipgrep)?;
         stream_search(window, search_id, child, max_results, search, ticket)?;
         Ok(folder)
     })
-    .await
+    .await?
 }
 
 /// The longest match line sent as ripgrep wrote it. Its JSON printer ignores --max-columns, so a hit in a
@@ -493,10 +518,10 @@ pub async fn run_doc_search(
     search_id: String,
     max_results: Option<usize>,
     state: State<'_, AppState>,
-) -> Result<String, String> {
+) -> Result<String, SearchError> {
     let ticket = TEXT_SEARCH.fetch_add(1, Ordering::SeqCst) + 1;
     let search = state.search.clone();
-    fsx::blocking(move || doc_search(window, request, search_id, max_results, search, ticket)).await
+    spawn_blocking(move || doc_search(window, request, search_id, max_results, search, ticket)).await?
 }
 
 pub fn doc_search(
@@ -506,11 +531,11 @@ pub fn doc_search(
     max_results: Option<usize>,
     search: Slot,
     ticket: u64,
-) -> Result<String, String> {
+) -> Result<String, SearchError> {
     let folder = text_folder(&request.path)?;
-    let pattern = doctext::pattern(&request).map_err(|e| e.to_string())?;
+    let pattern = doctext::pattern(&request)?;
     if !text_current(ticket) {
-        return Err("cancelled".into());
+        return Err(SearchError::Cancelled);
     }
     search.kill();
     let run = doctext::begin();
@@ -542,11 +567,13 @@ pub fn stream_search(
     max_results: Option<usize>,
     search: proc::Slot,
     ticket: u64,
-) -> Result<(), String> {
-    let stdout = child.stdout.take().ok_or("Failed to open stdout")?;
-    let mut stderr = child.stderr.take().ok_or("Failed to open stderr")?;
+) -> Result<(), SearchError> {
+    let stdout = child.stdout.take().ok_or(SearchError::NoStdout)?;
+    let mut stderr = child.stderr.take().ok_or(SearchError::NoStderr)?;
     // Replaces (and stops) any search still running.
-    let pid = search.replace_if(child, || text_current(ticket)).ok_or("cancelled")?;
+    let pid = search
+        .replace_if(child, || text_current(ticket))
+        .ok_or(SearchError::Cancelled)?;
     doctext::cancel();
 
     // Drain stderr on its own thread so a chatty search can never block stdout.

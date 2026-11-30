@@ -299,7 +299,8 @@ impl Backend for CoreBackend {
     }
 
     fn diagnostics(&self) -> Fut<String> {
-        core_bridge::call(glint_core::diagnostics(self.app.clone()))
+        let gathering = glint_core::diagnostics(self.app.clone());
+        core_bridge::call(async move { gathering.await.map_err(|e| e.to_string()) })
     }
 
     fn pick_folder(&self, title: String, start: Option<String>, owner: isize) -> Fut<Option<String>> {
