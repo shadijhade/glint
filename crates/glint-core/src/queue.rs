@@ -920,7 +920,6 @@ fn ask(job: &Job, path: &Path) -> Option<Answer> {
     }
 }
 
-#[cfg(windows)]
 fn rename(from: &Path, to: &Path) -> std::io::Result<()> {
     use windows::Win32::Storage::FileSystem::{MOVE_FILE_FLAGS, MoveFileExW};
     use windows::core::PCWSTR;
@@ -928,11 +927,6 @@ fn rename(from: &Path, to: &Path) -> std::io::Result<()> {
     // Not MOVEFILE_COPY_ALLOWED: across drives it fails, and the queue copies instead.
     // SAFETY: `a` and `b` are NUL-terminated (`fsx::wide`) and outlive the call.
     unsafe { MoveFileExW(PCWSTR(a.as_ptr()), PCWSTR(b.as_ptr()), MOVE_FILE_FLAGS(0)) }.map_err(crate::fsx::io_error)
-}
-
-#[cfg(not(windows))]
-fn rename(from: &Path, to: &Path) -> std::io::Result<()> {
-    std::fs::rename(from, to)
 }
 
 /// Files under this size are copied several at a time.
@@ -947,7 +941,6 @@ static FORCE_WORKERS: std::sync::atomic::AtomicUsize = std::sync::atomic::Atomic
 
 /// Copies one small file with Windows' CopyFileEx, without progress (its streams, attributes and dates
 /// go too; a link is copied as the link).
-#[cfg(windows)]
 fn copy_plain(from: &Path, to: &Path) -> Result<(), String> {
     use windows::Win32::Foundation::ERROR_PATH_NOT_FOUND;
     use windows::Win32::Storage::FileSystem::{COPY_FILE_COPY_SYMLINK, CopyFileExW};
@@ -987,11 +980,6 @@ fn copy_plain(from: &Path, to: &Path) -> Result<(), String> {
     res.map_err(|e| crate::fsx::file_error(crate::fsx::io_error(e)))
 }
 
-#[cfg(not(windows))]
-fn copy_plain(from: &Path, to: &Path) -> Result<(), String> {
-    std::fs::copy(from, to).map(drop).map_err(|e| e.to_string())
-}
-
 /// What a copy's progress routine is given: the job, and the bytes done before this file.
 struct Progress<'a> {
     job: &'a Job,
@@ -1004,7 +992,6 @@ struct Progress<'a> {
 ///
 /// # Safety
 /// For `CopyFileExW` to call: `data` must be the `Progress` that `copy_file` passed with it, alive for the copy.
-#[cfg(windows)]
 unsafe extern "system" fn progress(
     _total: i64,
     transferred: i64,
@@ -1040,7 +1027,6 @@ unsafe extern "system" fn progress(
 
 /// Copies one file with Windows' CopyFileEx (its streams, attributes and dates go too; a link is copied
 /// as the link). "cancelled" when the job is.
-#[cfg(windows)]
 fn copy_file(from: &Path, to: &Path, job: &Job, done: &AtomicU64, base: u64) -> Result<(), String> {
     use windows::Win32::Foundation::ERROR_PATH_NOT_FOUND;
     use windows::Win32::Storage::FileSystem::{COPY_FILE_COPY_SYMLINK, CopyFileExW};
@@ -1084,16 +1070,6 @@ fn copy_file(from: &Path, to: &Path, job: &Job, done: &AtomicU64, base: u64) -> 
         Err(_) if job.stop() => Err("cancelled".into()),
         Err(e) => Err(crate::fsx::file_error(crate::fsx::io_error(e))),
     }
-}
-
-#[cfg(not(windows))]
-fn copy_file(from: &Path, to: &Path, job: &Job, done: &AtomicU64, base: u64) -> Result<(), String> {
-    if job.stop() {
-        return Err("cancelled".into());
-    }
-    let n = std::fs::copy(from, to).map_err(|e| e.to_string())?;
-    done.store(base + n, Ordering::Relaxed);
-    Ok(())
 }
 
 /// Whether a copy reads the same as its original: the copy read from the disk itself (past Windows'
@@ -1143,13 +1119,10 @@ fn hash(path: &Path, from_disk: bool, job: &Job) -> Result<blake3::Hash, String>
     options.read(true);
     // FILE_FLAG_NO_BUFFERING reads whole sectors into a buffer aligned to them: a page-aligned one, in
     // a multiple of 4 KB.
-    #[cfg(windows)]
     if from_disk {
         use std::os::windows::fs::OpenOptionsExt;
         options.custom_flags(0x2000_0000);
     }
-    #[cfg(not(windows))]
-    let _ = from_disk;
     let mut file = options.open(path).map_err(|e| e.to_string())?;
     BUF.with(|slot| {
         let mut guard = slot.borrow_mut();

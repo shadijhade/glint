@@ -72,17 +72,10 @@ pub struct ClipboardFiles {
     pub cut: bool,
 }
 
-#[cfg(windows)]
 pub(crate) fn owner(window: &Window) -> isize {
     window.hwnd().map_or(0, |h| h.0 as isize)
 }
 
-#[cfg(not(windows))]
-pub(crate) fn owner(_: &Window) -> isize {
-    0
-}
-
-#[cfg(windows)]
 pub use imp::in_sta;
 
 /// Runs `f` on the UI thread, which owns the window and has COM set up.
@@ -522,18 +515,12 @@ mod inner {
         !reparse_point(entry)
     }
 
-    #[cfg(windows)]
     fn reparse_point(entry: &std::fs::DirEntry) -> bool {
         use std::os::windows::fs::MetadataExt;
         const REPARSE_POINT: u32 = 0x400;
         entry
             .metadata()
             .map_or(true, |m| m.file_attributes() & REPARSE_POINT != 0)
-    }
-
-    #[cfg(not(windows))]
-    fn reparse_point(_: &std::fs::DirEntry) -> bool {
-        false
     }
 
     /// The folders under `root` (not `root` itself) with marks of their own, as `read` says.
@@ -617,7 +604,6 @@ mod inner {
     /// it isn't there yet). A handle is on the volume the path really leads to, so a mounted folder is on the
     /// volume mounted there; two shares are told apart by their serials (one share is one volume). When either
     /// can't be asked the answer is no: the folders are read, which costs a walk and loses nothing.
-    #[cfg(windows)]
     pub fn same_volume(a: &str, b: &str) -> bool {
         use std::os::windows::fs::OpenOptionsExt;
         use std::os::windows::io::AsRawHandle;
@@ -641,11 +627,6 @@ mod inner {
             Some(info.dwVolumeSerialNumber)
         };
         matches!((serial(a), serial(b)), (Some(x), Some(y)) if x == y)
-    }
-
-    #[cfg(not(windows))]
-    pub fn same_volume(_: &str, _: &str) -> bool {
-        false
     }
 
     #[cfg(test)]
@@ -813,7 +794,6 @@ mod inner {
     }
 }
 
-#[cfg(windows)]
 mod imp {
     use super::{Clip, ClipboardFiles, Done, FileOp, Performed};
     use glint_model::cut::after_prefix;
@@ -2419,110 +2399,6 @@ mod imp {
     }
 }
 
-#[cfg(not(windows))]
-mod imp {
-    use super::{Clip, ClipboardFiles, FileOp, Performed};
-
-    const WINDOWS_ONLY: &str = "This is only available on Windows";
-
-    pub fn file_op(_: isize, op: FileOp) -> Result<Performed, String> {
-        let result = match op {
-            FileOp::Rename { path, name } => {
-                let to = std::path::Path::new(&path).with_file_name(name);
-                if to.exists() {
-                    return Err("Something with that name already exists".into());
-                }
-                std::fs::rename(&path, to)
-            }
-            FileOp::Delete {
-                paths, permanent: true, ..
-            } => paths.iter().try_for_each(|p| {
-                let path = std::path::Path::new(p);
-                if path.is_dir() {
-                    std::fs::remove_dir_all(path)
-                } else {
-                    std::fs::remove_file(path)
-                }
-            }),
-            _ => return Err(WINDOWS_ONLY.into()),
-        };
-        result
-            .map(|_| Performed {
-                completed: true,
-                items: Vec::new(),
-            })
-            .map_err(|e| e.to_string())
-    }
-
-    pub fn set_clipboard_files(_: isize, _: &[String], _: bool) -> Result<(), String> {
-        Err(WINDOWS_ONLY.into())
-    }
-
-    pub fn clipboard_files(_: isize) -> Result<Option<ClipboardFiles>, String> {
-        Ok(None)
-    }
-
-    pub fn clipboard_content(_: isize) -> Result<Option<Clip>, String> {
-        Ok(None)
-    }
-
-    pub fn clear_clipboard(_: isize) -> Result<(), String> {
-        Ok(())
-    }
-
-    pub fn show_properties(_: isize, _: &str) -> Result<(), String> {
-        Err(WINDOWS_ONLY.into())
-    }
-
-    pub fn open_with(_: isize, _: String) -> Result<(), String> {
-        Err(WINDOWS_ONLY.into())
-    }
-
-    pub fn run_as_admin(_: isize, _: String) -> Result<(), String> {
-        Err(WINDOWS_ONLY.into())
-    }
-
-    pub fn open_item(_: isize, _: String) -> Result<Option<String>, String> {
-        Err(WINDOWS_ONLY.into())
-    }
-
-    pub fn start_drag(_: isize, _: &[String], _: bool) -> Result<String, String> {
-        Err(WINDOWS_ONLY.into())
-    }
-
-    pub fn open_terminal(_: &str) -> Result<(), String> {
-        Err(WINDOWS_ONLY.into())
-    }
-
-    pub fn windows_share(_: isize, _: &[String]) -> Result<(), String> {
-        Err(WINDOWS_ONLY.into())
-    }
-
-    pub fn eject_drive(_: isize, _: &str) -> Result<(), String> {
-        Err(WINDOWS_ONLY.into())
-    }
-
-    pub fn mount_disk_image(_: isize, _: &str) -> Result<Option<String>, String> {
-        Err(WINDOWS_ONLY.into())
-    }
-
-    pub fn mounts_by_default(_: &str) -> bool {
-        false
-    }
-
-    pub fn set_cloud_pin(_: &[String], _: bool) -> Result<(), String> {
-        Err(WINDOWS_ONLY.into())
-    }
-
-    pub fn set_desktop_wallpaper(_: &str) -> Result<(), String> {
-        Err(WINDOWS_ONLY.into())
-    }
-
-    pub fn rotate_image(_: &str, _: bool) -> Result<(), String> {
-        Err(WINDOWS_ONLY.into())
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2606,7 +2482,6 @@ mod tests {
         assert_eq!(dib_pixels_at(&paletted), Some(40 + 4 * 256));
     }
 
-    #[cfg(windows)]
     #[test]
     fn quarter_turns_go_round() {
         for start in 1..=8 {
@@ -2626,7 +2501,6 @@ mod tests {
         assert_eq!(imp::turn(0, false), 8);
     }
 
-    #[cfg(windows)]
     #[test]
     fn draws_drag_preview_card_with_badge() {
         let side = 96;

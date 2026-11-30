@@ -264,19 +264,7 @@ pub async fn count_dir(path: String) -> Result<Option<DirCounts>, String> {
         let Ok(dir) = normalize(path.trim()) else {
             return Ok(None);
         };
-        #[cfg(windows)]
-        {
-            Ok(win::count_dir_raw(&dir).ok())
-        }
-        #[cfg(not(windows))]
-        {
-            let Ok(entries) = read_dir(&dir) else { return Ok(None) };
-            let mut counts = DirCounts::default();
-            for entry in &entries {
-                counts.add(entry.dir, entry.size);
-            }
-            Ok(Some(counts))
-        }
+        Ok(win::count_dir_raw(&dir).ok())
     })
     .await
 }
@@ -298,14 +286,7 @@ pub async fn list_subfolders(path: String, hidden: bool) -> Result<Vec<Subfolder
         let path = crate::remote::smb::ensure(&path)
             .map_err(|r| r.message)?
             .unwrap_or(path);
-        #[cfg(windows)]
         let mut entries = win::read_subdirs(&path, hidden).map_err(|e| describe(&e))?;
-        #[cfg(not(windows))]
-        let mut entries = {
-            let mut entries = read_dir(&path).map_err(|e| describe(&e))?;
-            entries.retain(|e| e.dir && (hidden || e.attrs & 0x6 == 0));
-            entries
-        };
         sort_entries(&mut entries);
         let until = Instant::now() + std::time::Duration::from_millis(200);
         Ok(entries
@@ -336,7 +317,6 @@ fn link_target(path: &str) -> Option<String> {
 }
 
 /// On a network share or a mapped network drive: that computer decides who may open what.
-#[cfg(windows)]
 pub fn on_other_computer(path: &str) -> bool {
     use windows::Win32::Storage::FileSystem::GetDriveTypeW;
     use windows::core::PCWSTR;
@@ -349,11 +329,6 @@ pub fn on_other_computer(path: &str) -> bool {
         .is_some_and(|root| unsafe { GetDriveTypeW(PCWSTR(win::wide_str(root).as_ptr())) } == DRIVE_REMOTE)
 }
 
-#[cfg(not(windows))]
-pub fn on_other_computer(_: &str) -> bool {
-    false
-}
-
 /// The server `path` names on its own (`\\nas`, as File Explorer opens it to show its shares); None
 /// for a share or anything below one, and for `\\?\` and `\\.\` paths.
 fn server_of(path: &str) -> Option<&str> {
@@ -363,7 +338,6 @@ fn server_of(path: &str) -> Option<&str> {
 
 /// The folders `server` shares, as File Explorer lists them; its administrative ones (C$, ADMIN$) are
 /// marked hidden, and show with hidden files.
-#[cfg(windows)]
 fn shares(server: &str) -> io::Result<Vec<Entry>> {
     use windows::Win32::NetworkManagement::NetManagement::{MAX_PREFERRED_LENGTH, NERR_Success, NetApiBufferFree};
     use windows::Win32::Storage::FileSystem::{NetShareEnum, SHARE_INFO_1, STYPE_DISKTREE, STYPE_MASK, STYPE_SPECIAL};
@@ -419,11 +393,6 @@ fn shares(server: &str) -> io::Result<Vec<Entry>> {
         unsafe { NetApiBufferFree(Some(buffer as *const _)) };
     }
     entries
-}
-
-#[cfg(not(windows))]
-fn shares(_: &str) -> io::Result<Vec<Entry>> {
-    Err(io::ErrorKind::Unsupported.into())
 }
 
 /// Where a folder in an archive is: the archive opened like a folder, and how its list of entries was read.
@@ -533,12 +502,10 @@ pub fn normalize(input: &str) -> Result<String, String> {
     {
         text = format!("{}{below}", home.to_string_lossy());
     }
-    if cfg!(windows) {
-        text = text.replace('/', "\\");
-        // "C:" alone means "the current folder on C:", but people mean the drive.
-        if text.len() == 2 && text.ends_with(':') {
-            text.push('\\');
-        }
+    text = text.replace('/', "\\");
+    // "C:" alone means "the current folder on C:", but people mean the drive.
+    if text.len() == 2 && text.ends_with(':') {
+        text.push('\\');
     }
     // A shadow copy's top (versions.rs) is a root like "C:\\", its closing backslash kept.
     if crate::versions::is_shadow_root(&text) {
@@ -724,14 +691,11 @@ pub fn entry_for_path(path: &str, dir_hint: bool) -> Entry {
     entry
 }
 
-#[cfg(all(windows, test))]
+#[cfg(test)]
 use win::name_of;
-#[cfg(windows)]
 pub use win::{has_subfolder, probe, read_dir, stat, stat_sized};
-#[cfg(windows)]
 pub(crate) use win::{io_error, wide};
 
-#[cfg(windows)]
 mod win {
     use super::Entry;
     use std::ffi::OsStr;
@@ -1199,61 +1163,6 @@ mod win {
     }
 }
 
-#[cfg(not(windows))]
-pub fn has_subfolder(dir: &str, hidden: bool) -> Option<bool> {
-    let entries = std::fs::read_dir(dir).ok()?;
-    Some(entries.flatten().any(|e| {
-        e.file_type().is_ok_and(|t| t.is_dir()) && (hidden || !e.file_name().to_string_lossy().starts_with('.'))
-    }))
-}
-
-#[cfg(not(windows))]
-pub fn read_dir(dir: &str) -> io::Result<Vec<Entry>> {
-    let mut entries = Vec::new();
-    for item in std::fs::read_dir(dir)?.flatten() {
-        let name = item.file_name().to_string_lossy().into_owned();
-        let meta = item.metadata().ok();
-        entries.push(portable_entry(name, meta.as_ref()));
-    }
-    Ok(entries)
-}
-
-#[cfg(not(windows))]
-pub fn probe(dir: &str) -> io::Result<()> {
-    std::fs::read_dir(dir).map(|_| ())
-}
-
-#[cfg(not(windows))]
-pub fn stat(path: &str) -> Option<Entry> {
-    stat_sized(path).map(|(entry, _)| entry)
-}
-
-#[cfg(not(windows))]
-pub fn stat_sized(path: &str) -> Option<(Entry, u64)> {
-    let meta = std::fs::symlink_metadata(path).ok()?;
-    let name = Path::new(path).file_name()?.to_string_lossy().into_owned();
-    Some((portable_entry(name, Some(&meta)), meta.len()))
-}
-
-#[cfg(not(windows))]
-fn portable_entry(name: String, meta: Option<&std::fs::Metadata>) -> Entry {
-    let modified = meta
-        .and_then(|m| m.modified().ok())
-        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
-        .map_or(0, |d| d.as_millis() as i64);
-    // Dotfiles get Windows' hidden bit, so "show hidden items" works the same everywhere.
-    let attrs = if name.starts_with('.') { 0x2 } else { 0 };
-    let dir = meta.is_some_and(|m| m.is_dir());
-    Entry {
-        name,
-        path: None,
-        dir,
-        size: if dir { 0 } else { meta.map_or(0, |m| m.len()) },
-        modified,
-        attrs,
-    }
-}
-
 pub struct Drive {
     /// Root path, e.g. "C:\".
     pub path: String,
@@ -1269,7 +1178,6 @@ pub async fn list_drives() -> Result<Vec<Drive>, String> {
     blocking(|| Ok(drives())).await
 }
 
-#[cfg(windows)]
 pub(crate) fn drives() -> Vec<Drive> {
     use std::sync::mpsc;
     use std::time::Duration;
@@ -1316,7 +1224,6 @@ pub(crate) fn drives() -> Vec<Drive> {
 
 /// Installed WSL Linux distributions (`\\wsl.localhost\<name>`), read directly from the registry in
 /// sub-millisecond time without waking the WSL2 VM.
-#[cfg(windows)]
 fn wsl_distros() -> Vec<Drive> {
     use windows::Win32::System::Registry::{
         HKEY, HKEY_CURRENT_USER, KEY_READ, RegCloseKey, RegEnumKeyExW, RegOpenKeyExW,
@@ -1362,7 +1269,6 @@ fn wsl_distros() -> Vec<Drive> {
     distros
 }
 
-#[cfg(windows)]
 fn drive_info(letter: char) -> Drive {
     use windows::Win32::NetworkManagement::WNet::WNetGetConnectionW;
     use windows::Win32::Storage::FileSystem::{GetDiskFreeSpaceExW, GetDriveTypeW, GetVolumeInformationW};
@@ -1416,18 +1322,6 @@ fn drive_info(letter: char) -> Drive {
         total,
         free,
     }
-}
-
-#[cfg(not(windows))]
-fn drives() -> Vec<Drive> {
-    vec![Drive {
-        path: "/".into(),
-        label: "Root".into(),
-        kind: "fixed",
-        fs: String::new(),
-        total: 0,
-        free: 0,
-    }]
 }
 
 pub struct TextPreview {
@@ -1559,7 +1453,6 @@ mod tests {
         entries.into_iter().map(|e| e.name).collect()
     }
 
-    #[cfg(windows)]
     #[test]
     fn names_from_units_are_the_lossy_ones() {
         let samples = [
@@ -1583,7 +1476,6 @@ mod tests {
     }
 
     /// What reading a name costs, as it was and as it is, over 100,000 ASCII names. Prints the numbers.
-    #[cfg(windows)]
     #[test]
     fn names_from_units_cost_little() {
         let names: Vec<Vec<u16>> = (0..100_000)
@@ -1605,7 +1497,6 @@ mod tests {
     }
 
     /// Reading folders for real (FOLDERS=a;b), and a made-up one of 100,000 files when MAKE=1. Prints the best of 9.
-    #[cfg(windows)]
     #[test]
     #[ignore]
     fn read_dir_speed_on_real_folders() {
@@ -1822,7 +1713,6 @@ mod tests {
         assert_eq!(expand_vars("100% done"), "100% done");
     }
 
-    #[cfg(windows)]
     #[test]
     fn normalizes_paths() {
         assert_eq!(normalize("c:").unwrap(), "C:\\");
