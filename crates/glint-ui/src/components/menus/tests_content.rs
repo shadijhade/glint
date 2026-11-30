@@ -178,7 +178,7 @@ fn nothing_the_old_menus_had_for_these_kinds_is_lost() {
         "cmd:quick-look",
         "do:copy-to-choose",
         "do:move-to-choose",
-        // `do:tags` stays a key in smart.rs, but no row has it now: the dots and Marks have replaced the colors.
+        // No row has `do:tags` now: the dots and Marks have replaced the colors.
         "do:edit-tags",
         "do:compress:zip",
         "do:compress:7z",

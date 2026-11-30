@@ -1,7 +1,7 @@
 //! What the dock's end notices about the folder shown: it is changing now, or its drive is nearly full.
 //!
 //! Only what is known is said: no pulse, no "Changing now"; no drive found for the folder, no word about
-//! space. The same numbers as the suggestion "C: is nearly full" (`suggestions.rs`) decide what is nearly full.
+//! space.
 
 use crate::explorer::{Drive, DriveKind};
 

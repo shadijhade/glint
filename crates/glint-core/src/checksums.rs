@@ -2,7 +2,7 @@
 //!
 //! Aware uses [`digest`] to compare a file with a checksum copied from a download page; the "Check files in this
 //! folder" row uses [`check`] on a `.sha256`, `.sha512` or `.b3sum` file. Hashing is RustCrypto's SHA-2 and
-//! BLAKE3, which the engine already builds for File X-Ray and the duplicate finder. MD5 and SHA-1, which no such
+//! BLAKE3, which the engine already builds for File X-Ray. MD5 and SHA-1, which no such
 //! crate makes, are made by Windows' own CNG (`bcrypt.dll`).
 
 use glint_model::aware::{Algo, Sums, SumsWant};

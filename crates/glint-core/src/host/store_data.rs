@@ -19,8 +19,7 @@ use std::path::Path;
 const DONE: &str = ".filled-from-shared";
 
 /// What in the local folder isn't carried across: the web view's folder that versions before 0.10 left (nothing
-/// reads it), downloaded updates, and the content index (made again when asked for, and not to be
-/// copied while a setup copy may be writing it).
+/// reads it), downloaded updates, and the content index older versions made.
 const NOT_COPIED: &[&str] = &["EBWebView", "updates", "content"];
 
 /// A folder bigger than this isn't copied: what is that big here is a cache or a tool that downloads again.

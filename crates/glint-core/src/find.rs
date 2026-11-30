@@ -241,7 +241,7 @@ fn fd_side(query: &str) -> (String, Wanted) {
 struct MarkedBy {
     wanted: Wanted,
     folders: Mutex<HashMap<String, Arc<OnceLock<Option<Beside>>>>>,
-    /// By path as `key_of` makes it.
+    /// By path as `path_key` makes it.
     ledger: HashMap<String, Line>,
     #[cfg(test)]
     sidecar_reads: AtomicUsize,
@@ -317,7 +317,7 @@ impl MarkedBy {
     }
 
     /// The ledger's items under `roots` that the filter wants and whose names hold `names`, which
-    /// `seen` (keyed by `key_of`) doesn't have yet: what fd can't see.
+    /// `seen` (keyed by `path_key`) doesn't have yet: what fd can't see.
     fn ledger_adds(&self, roots: &[String], names: &[String], seen: &HashSet<String>) -> Vec<Entry> {
         let matcher = NameMatcher::from_terms(names.to_vec());
         let roots: Vec<String> = roots.iter().map(|r| path_key(r)).collect();

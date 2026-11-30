@@ -1,5 +1,5 @@
-//! Properties that hold whatever the text: paths as people type them and links carry them, and names as archives hold
-//! them. Issue #12 was a path cut inside a character in [`normalize`].
+//! Property tests for paths, `glint://` links and archive entry names. Issue #12 was a path sliced inside a character
+//! in [`normalize`].
 
 use crate::archive::tree::{clean_name, clean_path};
 use crate::fsx::{expand_vars, normalize};

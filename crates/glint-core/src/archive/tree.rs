@@ -94,8 +94,8 @@ pub fn clean_name(raw: &str) -> Option<String> {
     Some(name)
 }
 
-/// Cuts a name to the 255 UTF-16 units NTFS allows, then takes off the dots and spaces at its end, which Windows
-/// drops: in that order, as the cut can leave one there.
+/// Truncates a name to the 255 UTF-16 units NTFS allows, then trims trailing dots and spaces, which Windows strips.
+/// The trim comes second because truncating can leave one at the end.
 fn fit(name: &mut String) {
     let mut units = 0;
     let past = name.char_indices().find(|(_, c)| {
@@ -400,7 +400,7 @@ mod tests {
                 .count(),
             254
         );
-        // The cut can leave a dot or a space at the end too.
+        // Truncating must not leave a trailing dot or space.
         assert_eq!(clean_name(&format!("a{}b", " .".repeat(150))).as_deref(), Some("a"));
         assert_eq!(clean_name(&format!("{}a", ".".repeat(255))), None);
         assert_eq!(

@@ -15,9 +15,6 @@
 //! A big file is read 64 KB at a time, a window as soon as a row of it is drawn, and only the 256 windows nearest the
 //! rows on screen are kept. A page of rows is [`PAGE_ROWS`] long: GPUI places rows with 32-bit pixels, which are exact
 //! only up to 16 million of them, so a page can't be a million rows.
-//!
-//! The program header's own screen is `program.rs`, which brings the signature chip; the PE source, tabs and
-//! filters it uses stay here.
 
 use super::text::{big_icon, is_archived_path, note_centered, page_list, redraw_after_delay, waiting};
 use crate::kit::prelude::*;
@@ -1225,22 +1222,11 @@ mod tests {
         testing::set_rtl(false);
     }
 
-    // ---- The program's header
-
     #[test]
     fn every_icon_the_hex_views_draw_is_embedded() {
         use gpui_kit::AssetSource as _;
         use gpui_kit::assets::AllAssets;
-        for name in [
-            IconName::ChevronLeft,
-            IconName::ChevronRight,
-            IconName::ShieldCheck,
-            IconName::Cpu,
-            IconName::Zap,
-            IconName::Layers,
-            IconName::Search,
-            IconName::ClipboardCopy,
-        ] {
+        for name in [IconName::ChevronLeft, IconName::ChevronRight] {
             let path = name.path();
             assert!(matches!(AllAssets.load(&path), Ok(Some(_))), "{path} is not embedded");
         }

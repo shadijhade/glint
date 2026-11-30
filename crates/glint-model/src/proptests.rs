@@ -1,5 +1,5 @@
-//! Properties that hold whatever the text: the functions here cut paths, names and what people type. Issue #12 was a
-//! path cut inside a character.
+//! Property tests for functions that split paths, names and typed text. Issue #12 was a path sliced inside a
+//! character.
 
 use crate::chardiff;
 use crate::entries::{natural_compare, terms};

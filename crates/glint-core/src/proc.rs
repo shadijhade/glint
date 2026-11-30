@@ -285,8 +285,8 @@ unsafe impl Send for Job {}
 unsafe impl Sync for Job {}
 
 impl Job {
-    /// One that also holds its process to `memory` and to no child processes of its own: jq's, and
-    /// Documents search's workers (doctext.rs).
+    /// One that also holds its process to `memory` and to no child processes of its own: jq's, the RAR
+    /// worker's and Documents search's workers' (doctext.rs).
     pub(crate) fn new(memory: usize) -> Result<Self, String> {
         use windows::Win32::System::JobObjects::*;
         // SAFETY: the job handle is new and owned by `job` (closed when it drops, also on the error path); `info` is a
@@ -311,7 +311,7 @@ impl Job {
         }
     }
 
-    /// One that only ends what it holds: a send's or a share's (share.rs), which mustn't outlive Glint.
+    /// One that only ends what it holds: programs that mustn't outlive Glint.
     pub(crate) fn ending() -> Result<Self, String> {
         use windows::Win32::System::JobObjects::*;
         // SAFETY: the job handle is new and owned by `job` (closed when it drops, also on the error path); `info` is a
@@ -353,8 +353,8 @@ impl Drop for Job {
     }
 }
 
-/// This process's arguments, without its own path. Half of a surrogate pair, which Windows allows in a name, becomes
-/// U+FFFD (`std::env::args` panics on it).
+/// The command-line arguments without the program path. Invalid Unicode, which Windows allows in paths, becomes
+/// U+FFFD. `std::env::args` panics on it.
 pub fn args() -> impl Iterator<Item = String> {
     std::env::args_os()
         .skip(1)
