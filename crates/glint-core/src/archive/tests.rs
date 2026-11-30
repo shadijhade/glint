@@ -512,7 +512,9 @@ fn names_what_it_cannot_read() {
     let z = text(&zip);
     let top = listing(&z);
     assert!(top.items.iter().find(|i| i.0 == "song.bin").unwrap().3 & UNREADABLE != 0);
-    let error = copy(&format!("{z}\\song.bin"), Purpose::Preview).unwrap_err().message();
+    let error = copy(&format!("{z}\\song.bin"), Purpose::Preview)
+        .unwrap_err()
+        .to_string();
     assert!(error.contains("MP3"), "{error}");
     assert_eq!(
         fs::read_to_string(copy(&format!("{z}\\ok.txt"), Purpose::Preview).unwrap()).unwrap(),
@@ -1036,7 +1038,7 @@ fn reads_cabinets() {
     );
     let error = copy(&format!("{q}\\dir0\\file000.txt"), Purpose::Preview)
         .unwrap_err()
-        .message();
+        .to_string();
     assert!(error.contains("Quantum"), "{error}");
     assert_eq!(
         fs::read(copy(&format!("{q}\\stored.bin"), Purpose::Preview).unwrap()).unwrap(),
@@ -1093,7 +1095,7 @@ fn reads_what_makecab_made() {
         );
         let error = copy(&format!("{cabinet}\\{name}"), Purpose::Preview)
             .unwrap_err()
-            .message();
+            .to_string();
         assert!(error.contains("split across several cabinet files"), "{error}");
     }
 }
@@ -1319,7 +1321,7 @@ fn opens_installer_packages_as_what_they_install() {
     );
     let error = copy(&format!("{x}\\Windows\\System32\\helper.dll"), Purpose::Preview)
         .unwrap_err()
-        .message();
+        .to_string();
     assert!(
         error.contains("missing.cab") && error.contains("isn't next to the package"),
         "{error}"
@@ -1357,14 +1359,14 @@ fn opens_installer_packages_as_what_they_install() {
         Purpose::Preview,
     )
     .unwrap_err()
-    .message();
+    .to_string();
     assert!(error.contains("isn't the size"), "{error}");
     let error = copy(
         &format!("{l}\\Program Files (x86)\\Contoso App\\bin\\tool.dll"),
         Purpose::Preview,
     )
     .unwrap_err()
-    .message();
+    .to_string();
     assert!(
         error.contains("PFiles\\Contoso App\\bin\\tool.dll") && error.contains("isn't there"),
         "{error}"
@@ -1426,7 +1428,7 @@ fn reads_rar_archives() {
     // Its link's target is its data, which UnRAR passes on only to make the link itself.
     let error = copy(&format!("{rar4}\\testlink"), Purpose::Preview)
         .unwrap_err()
-        .message();
+        .to_string();
     assert!(error.contains("symbolic link"), "{error}");
     // RAR 5, and a solid one: all of it in one pass, the last file alone, and the start of one.
     let rar5 = fixture("rar5.rar", &dir);
@@ -1503,7 +1505,7 @@ fn reads_rar_archives() {
     assert!(listing(&first).items[0].3 & UNREADABLE != 0);
     let error = copy(&format!("{first}\\LibarchiveAddingTest.html"), Purpose::Preview)
         .unwrap_err()
-        .message();
+        .to_string();
     assert!(
         error.contains("rar4-volumes.part3.rar") && error.contains("isn't there"),
         "{error}"
@@ -1520,11 +1522,11 @@ fn says_when_entries_are_password_protected() {
         assert!(docs.items[0].3 & ENCRYPTED != 0, "{name} marks it");
         let error = copy(&format!("{archive}\\docs\\readme.txt"), Purpose::Preview).unwrap_err();
         assert!(matches!(error, Failure::Encrypted), "{name}: {error:?}");
-        assert!(error.message().contains("password-protected"));
+        assert!(error.to_string().contains("password-protected"));
         assert!(
             stage_all(&[format!("{archive}\\docs")])
                 .unwrap_err()
-                .message()
+                .to_string()
                 .contains("password-protected")
         );
     }

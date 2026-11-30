@@ -447,7 +447,11 @@ mod tests {
     fn knows_the_methods() {
         assert_eq!(Method::of(0x1503), Method::Lzx(21));
         assert_eq!(Method::of(1), Method::MsZip);
-        assert!(Method::of(2).problem().is_some_and(|p| p.message().contains("Quantum")));
+        assert!(
+            Method::of(2)
+                .problem()
+                .is_some_and(|p| p.to_string().contains("Quantum"))
+        );
         assert!(
             Method::of(0x1603).problem().is_some(),
             "a 22-bit LZX window is past what cabinets use"

@@ -424,7 +424,7 @@ impl Read for Entry<'_> {
                 Ok(Frame::Say(Say::End(Some(why)))) => {
                     self.ended = true;
                     let why = failure_with(&why, self.locked);
-                    return Err(io::Error::new(io::ErrorKind::InvalidData, why.message()));
+                    return Err(io::Error::new(io::ErrorKind::InvalidData, why.to_string()));
                 }
                 _ => {
                     self.ended = true;

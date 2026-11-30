@@ -60,36 +60,48 @@ const CACHE_NODES: usize = 3_000_000;
 /// Extracted copies for previews, thumbnails and opening, kept for reuse while the app runs.
 const COPIES_KEPT: usize = 2_000;
 
-/// Why something in an archive couldn't be read or extracted.
-#[derive(Debug, Clone)]
+/// Why something in an archive couldn't be read or extracted. The text is a sentence about the entry or the archive.
+#[derive(Debug, Clone, thiserror::Error)]
 pub enum Failure {
     /// The entry is password-protected, and its archive has no password yet.
+    #[error("It's password-protected: its preview takes the password.")]
     Encrypted,
     /// A 7z or RAR whose list of entries is itself encrypted: the archive as the UI writes it, once
     /// `opened` knows it.
+    #[error("This archive is password-protected, its list of files included.")]
     EncryptedList(String),
     /// The password given for the archive doesn't open it: the archive as the UI writes it, when it's
     /// its list of entries that didn't open.
+    #[error("The password doesn't open it.")]
     WrongPassword(String),
     /// Compressed with a method Glint doesn't have ("MP3", "Quantum").
+    #[error("It's compressed with {0}, which Glint can't read.")]
     Unsupported(String),
     /// Something else Glint doesn't read ("it's a sparse file…").
+    #[error("Glint can't read it: {0}.")]
     Unreadable(String),
+    #[error("The archive is damaged: {0}.")]
     Damaged(String),
+    #[error("Glint won't extract it, because it looks like a zip bomb: {0}.")]
     Bomb(String),
     /// Bigger (or deeper in a solid block) than `what` may extract.
-    TooBig {
-        size: u64,
-        what: &'static str,
-    },
-    NoSpace {
-        need: u64,
-        free: u64,
-    },
+    #[error("It's too big to {what} from inside the archive ({}). Copy it out first.", size_text(*.size))]
+    TooBig { size: u64, what: &'static str },
+    #[error("There isn't enough free space: it needs {}, and {} is free.", size_text(*.need), size_text(*.free))]
+    NoSpace { need: u64, free: u64 },
+    #[error(
+        "This archive has {} entries, more than Glint opens ({}).",
+        count_text(*.0 as u64),
+        count_text(read::MAX_ENTRIES as u64)
+    )]
     TooManyEntries(usize),
+    #[error("It isn't there (anymore).")]
     NotFound,
+    #[error("It's a file, not a folder.")]
     NotAFolder,
+    #[error("cancelled")]
     Cancelled,
+    #[error("{0}")]
     Io(String),
 }
 
@@ -105,37 +117,6 @@ impl Failure {
             io::ErrorKind::NotFound => Failure::NotFound,
             io::ErrorKind::UnexpectedEof => Failure::Damaged("it ends too early (is it complete?)".into()),
             _ => Failure::Io(e.to_string()),
-        }
-    }
-
-    /// What to tell the user, as a sentence about the entry or archive in question.
-    pub fn message(&self) -> String {
-        match self {
-            Failure::Encrypted => "It's password-protected: its preview takes the password.".into(),
-            Failure::EncryptedList(_) => "This archive is password-protected, its list of files included.".into(),
-            Failure::WrongPassword(_) => "The password doesn't open it.".into(),
-            Failure::Unsupported(what) => format!("It's compressed with {what}, which Glint can't read."),
-            Failure::Unreadable(what) => format!("Glint can't read it: {what}."),
-            Failure::Damaged(what) => format!("The archive is damaged: {what}."),
-            Failure::Bomb(what) => format!("Glint won't extract it, because it looks like a zip bomb: {what}."),
-            Failure::TooBig { size, what } => format!(
-                "It's too big to {what} from inside the archive ({}). Copy it out first.",
-                size_text(*size)
-            ),
-            Failure::NoSpace { need, free } => format!(
-                "There isn't enough free space: it needs {}, and {} is free.",
-                size_text(*need),
-                size_text(*free)
-            ),
-            Failure::TooManyEntries(n) => format!(
-                "This archive has {} entries, more than Glint opens ({}).",
-                count_text(*n as u64),
-                count_text(read::MAX_ENTRIES as u64)
-            ),
-            Failure::NotFound => "It isn't there (anymore).".into(),
-            Failure::NotAFolder => "It's a file, not a folder.".into(),
-            Failure::Cancelled => "cancelled".into(),
-            Failure::Io(text) => text.clone(),
         }
     }
 
@@ -321,7 +302,7 @@ pub(crate) fn tar_gz_member(file: &Path, member: &str, limit: u64) -> Result<Vec
         10_000,
         &mut |r: &mut io::Cursor<&[u8]>, n| tar::read_through(r, n),
     )
-    .map_err(|e| e.message())?;
+    .map_err(|e| e.to_string())?;
     let plain = |path: &str| path.replace('\\', "/").trim_start_matches("./").to_ascii_lowercase();
     let wanted = plain(member);
     match entries.iter().find(|e| plain(&e.item.path) == wanted).map(|e| &e.data) {
@@ -802,7 +783,7 @@ pub fn list(path: &str, started: Instant) -> Option<Result<fsx::Listing, String>
                     archive: Some(archive),
                 })
             })
-            .map_err(|e| e.message()),
+            .map_err(|e| e.to_string()),
     )
 }
 
@@ -816,7 +797,7 @@ pub fn resolve(path: &str) -> Option<Result<Resolved, String>> {
                 path: path.to_string(),
                 dir: spot.node().dir || is_archive_name(&spot.node().name),
             })
-            .map_err(|e| e.message()),
+            .map_err(|e| e.to_string()),
     )
 }
 
@@ -827,7 +808,7 @@ pub fn read_prefix(path: &str, limit: usize) -> Option<Result<(Vec<u8>, bool), S
     }
     let found = spot(path)?;
     let read = found.and_then(|spot| guarded(|| head_of(&spot.archive, spot.node, limit)));
-    Some(read.map_err(|e| e.message()))
+    Some(read.map_err(|e| e.to_string()))
 }
 
 /// The first `limit` bytes of the file `node` of `archive`, and whether there's more.
@@ -898,7 +879,7 @@ pub fn folder_sizes(path: &str) -> Option<Result<Sizes, String>> {
                     .collect();
                 Ok((n.size, sizes, archive.format.label()))
             })
-            .map_err(|e| e.message()),
+            .map_err(|e| e.to_string()),
     )
 }
 
@@ -975,7 +956,7 @@ pub fn search(
                 }
                 Ok((archive.format.label(), false))
             })
-            .map_err(|e| e.message()),
+            .map_err(|e| e.to_string()),
     )
 }
 
@@ -1070,7 +1051,7 @@ pub fn usage(path: &str, depth: u32, max_items: u32) -> Option<Result<Usage, Str
                 }
                 Ok((nodes, limited, archive.format))
             })
-            .map_err(|e| e.message()),
+            .map_err(|e| e.to_string()),
     )
 }
 
@@ -1085,7 +1066,7 @@ pub fn thumbnail_source(path: &str) -> Option<Result<String, String>> {
         found
             .and_then(|spot| guarded(|| copy_of(&spot.archive, spot.node, Purpose::Thumbnail)))
             .map(|p| p.to_string_lossy().into_owned())
-            .map_err(|e| e.message()),
+            .map_err(|e| e.to_string()),
     )
 }
 
@@ -1112,10 +1093,10 @@ pub async fn archive_extract(path: String, purpose: String) -> Result<String, St
     fsx::blocking(move || {
         let spot = spot(&path)
             .ok_or("That isn't in an archive")?
-            .map_err(|e| e.message())?;
+            .map_err(|e| e.to_string())?;
         guarded(|| copy_of(&spot.archive, spot.node, purpose))
             .map(|p| p.to_string_lossy().into_owned())
-            .map_err(|e| e.message())
+            .map_err(|e| e.to_string())
     })
     .await
 }
@@ -1124,7 +1105,7 @@ pub async fn archive_extract(path: String, purpose: String) -> Result<String, St
 /// of files when that's encrypted, or the password-protected file `path` is. One that doesn't is
 /// forgotten again. Passwords stay in memory, until Glint closes.
 pub async fn archive_unlock(path: String, password: String) -> Result<(), String> {
-    fsx::blocking(move || guarded(|| unlock(&path, &password)).map_err(|e| e.message())).await
+    fsx::blocking(move || guarded(|| unlock(&path, &password)).map_err(|e| e.to_string())).await
 }
 
 fn unlock(path: &str, password: &str) -> Result<(), Failure> {
@@ -1282,12 +1263,14 @@ pub async fn archive_peek(path: String) -> Result<Peek, String> {
         }
         let spot = spot(&path)
             .ok_or("It isn't an archive Glint reads")?
-            .map_err(|e| e.message())?;
+            .map_err(|e| e.to_string())?;
         let (archive, node) = if spot.node().dir {
             (spot.archive.clone(), spot.node)
         } else {
             (
-                guarded(|| enter(&spot.archive, spot.node)).map_err(|e| e.message())?.0,
+                guarded(|| enter(&spot.archive, spot.node))
+                    .map_err(|e| e.to_string())?
+                    .0,
                 ROOT,
             )
         };
@@ -1348,7 +1331,7 @@ pub async fn archive_stage(
     on_progress: Channel<StageProgress>,
 ) -> Result<Staged, String> {
     in_lane(lane, move |cancel| {
-        stage(&paths, &purpose, cancel, &on_progress).map_err(|e| e.message())
+        stage(&paths, &purpose, cancel, &on_progress).map_err(|e| e.to_string())
     })
     .await
 }
@@ -1447,11 +1430,11 @@ pub(crate) fn extract_beside(
 ) -> Result<Staged, String> {
     let archive = Path::new(path);
     let (Some(parent), Some(stem)) = (archive.parent(), archive.file_stem()) else {
-        return Err(Failure::NotFound.message());
+        return Err(Failure::NotFound.to_string());
     };
     let spot = spot(path)
-        .ok_or_else(|| Failure::NotFound.message())?
-        .map_err(|e| e.message())?;
+        .ok_or_else(|| Failure::NotFound.to_string())?
+        .map_err(|e| e.to_string())?;
     let tree = &spot.archive.tree;
     let tops: Vec<(String, &str)> = tree
         .node(spot.node)
@@ -1485,8 +1468,8 @@ pub(crate) fn extract_beside(
                         .skipped
                         .into_iter()
                         .next()
-                        .map_or_else(|| Failure::NotFound.message(), |s| s.reason),
-                    Err(e) => e.message(),
+                        .map_or_else(|| Failure::NotFound.to_string(), |s| s.reason),
+                    Err(e) => e.to_string(),
                 })
             }
         };
@@ -1504,7 +1487,7 @@ pub(crate) fn extract_beside(
                     .into_iter()
                     .next()
                     .map_or_else(|| "The archive is empty".into(), |s| s.reason),
-                Err(e) => e.message(),
+                Err(e) => e.to_string(),
             })
         }
     }
@@ -1609,7 +1592,7 @@ fn stage_into(
             Err(e) => {
                 skipped.push(Skipped {
                     path: job.path.clone(),
-                    reason: e.message(),
+                    reason: e.to_string(),
                 });
                 false
             }
@@ -1687,7 +1670,7 @@ fn stage_into(
             if let Some(job) = by_item.get(&item) {
                 skipped.push(Skipped {
                     path: job.path.clone(),
-                    reason: e.message(),
+                    reason: e.to_string(),
                 });
             }
         }
