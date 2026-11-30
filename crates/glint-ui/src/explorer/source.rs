@@ -441,7 +441,7 @@ impl Source for CoreSource {
 
     fn paste_as_links(&self, sources: Vec<String>, dest: String) -> Fut<Result<glint_core::links::Report, String>> {
         let running = core_bridge::run(glint_core::links::paste_as_links(sources, dest));
-        Box::pin(async move { running.await? })
+        Box::pin(async move { running.await?.map_err(|e| e.to_string()) })
     }
 
     fn recycle_empty(&self) -> Fut<Result<bool, String>> {

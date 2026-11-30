@@ -35,7 +35,7 @@ impl UndoRunner for CoreRunner {
 
     fn remove_links(&self, paths: Vec<String>) -> UndoFut<Result<(), String>> {
         let call = core_bridge::run(glint_core::links::undo_links(paths));
-        Box::pin(async move { call.await.and_then(|inner| inner) })
+        Box::pin(async move { call.await?.map_err(|e| e.to_string()) })
     }
 
     fn put_marks(&self, items: Vec<(String, Marks)>) -> UndoFut<Result<(), String>> {

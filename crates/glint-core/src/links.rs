@@ -12,12 +12,49 @@
 //! its own, which may have been changed since, so the app takes it back to the Recycle Bin rather than here.
 
 use crate::fsx;
+use crate::host::async_runtime::{JoinError, spawn_blocking};
+use crate::shell::{self, WindowsError};
 use std::io;
 use std::path::{Path, PathBuf};
 
 /// `FILE_ATTRIBUTE_DIRECTORY` and `FILE_ATTRIBUTE_REPARSE_POINT`.
 const DIRECTORY: u32 = 0x10;
 const REPARSE_POINT: u32 = 0x400;
+
+/// Why an item couldn't be linked to, or a link couldn't be removed.
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    #[error("A drive can't be linked to")]
+    Drive,
+    #[error("{path}: {}", fsx::file_error(error))]
+    Item { path: String, error: io::Error },
+    /// There's no free name for the link.
+    #[error(transparent)]
+    Name(#[from] fsx::Error),
+    #[error("Couldn't start mklink: {0}")]
+    StartMklink(io::Error),
+    /// Has what mklink printed.
+    #[error("This drive can't hold a junction (only NTFS and ReFS can), or Windows refused it: {0}")]
+    Junction(String),
+    #[error("Windows can't make a shortcut: {0}")]
+    NoShortcut(WindowsError),
+    #[error("{path}: {error}")]
+    Shortcut { path: String, error: WindowsError },
+    #[error(transparent)]
+    Shell(#[from] shell::Error),
+    #[error(transparent)]
+    Task(#[from] JoinError),
+}
+
+impl Error {
+    /// Says which item an error is about.
+    fn item(path: &str) -> impl FnOnce(io::Error) -> Error {
+        move |error| Error::Item {
+            path: path.to_string(),
+            error,
+        }
+    }
+}
 
 /// What kind of link was made.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -53,13 +90,13 @@ pub struct Report {
 }
 
 /// Links every source into `dest`, on a thread of its own. Nothing is replaced.
-pub async fn paste_as_links(sources: Vec<String>, dest: String) -> Result<Report, String> {
-    fsx::blocking(move || Ok(make_links(&sources, &dest))).await
+pub async fn paste_as_links(sources: Vec<String>, dest: String) -> Result<Report, JoinError> {
+    spawn_blocking(move || make_links(&sources, &dest)).await
 }
 
 /// Takes links made by [`paste_as_links`] away again, each by its own kind of removal (see the module's note).
-pub async fn undo_links(paths: Vec<String>) -> Result<(), String> {
-    fsx::blocking(move || remove_links(&paths)).await
+pub async fn undo_links(paths: Vec<String>) -> Result<(), Error> {
+    spawn_blocking(move || remove_links(&paths)).await?
 }
 
 /// The synchronous work of [`paste_as_links`].
@@ -68,7 +105,7 @@ pub fn make_links(sources: &[String], dest: &str) -> Report {
     for source in sources {
         match make_link(source, dest) {
             Ok(made) => report.made.push(made),
-            Err(why) => report.failed.push((source.clone(), why)),
+            Err(why) => report.failed.push((source.clone(), why.to_string())),
         }
     }
     report
@@ -86,19 +123,19 @@ fn same_drive(a: &str, b: &str) -> bool {
 }
 
 /// The first name in `dest` for `name` that nothing (not even a broken link) has.
-fn free_in(dest: &Path, name: &str, dir: bool) -> Result<PathBuf, String> {
+fn free_in(dest: &Path, name: &str, dir: bool) -> Result<PathBuf, fsx::Error> {
     (1..10_000)
         .map(|n| dest.join(fsx::numbered(name, dir, n)))
         .find(|candidate| std::fs::symlink_metadata(candidate).is_err())
-        .ok_or_else(|| "Couldn't find a free name".to_string())
+        .ok_or(fsx::Error::NoFreeName)
 }
 
-fn make_link(source: &str, dest: &str) -> Result<Made, String> {
-    let meta = std::fs::metadata(source).map_err(|e| format!("{source}: {}", fsx::file_error(&e)))?;
+fn make_link(source: &str, dest: &str) -> Result<Made, Error> {
+    let meta = std::fs::metadata(source).map_err(Error::item(source))?;
     let name = Path::new(source)
         .file_name()
         .map(|n| n.to_string_lossy().into_owned())
-        .ok_or_else(|| "A drive can't be linked to".to_string())?;
+        .ok_or(Error::Drive)?;
     let dest_path = Path::new(dest);
     let made = |link: &Path, kind| Made {
         path: link.to_string_lossy().into_owned(),
@@ -124,11 +161,11 @@ fn make_link(source: &str, dest: &str) -> Result<Made, String> {
             // any other failure is told.
             Err(e) if unsupported(&e) => {
                 if without_hardlinks(clones_supported(dest)) == Kind::Clone {
-                    reflink_copy::reflink(source, &link).map_err(|e| format!("{source}: {}", fsx::file_error(&e)))?;
+                    reflink_copy::reflink(source, &link).map_err(Error::item(source))?;
                     return Ok(made(&link, Kind::Clone));
                 }
             }
-            Err(e) => return Err(format!("{source}: {}", fsx::file_error(&e))),
+            Err(e) => return Err(Error::item(source)(e)),
         }
     }
     let link = free_in(dest_path, &format!("{name}.lnk"), false)?;
@@ -148,7 +185,7 @@ fn unsupported(e: &io::Error) -> bool {
 }
 
 /// `mklink /J link target`. A drive that can't hold a junction (FAT, exFAT, a share) is told in plain words.
-fn junction(target: &str, link: &Path) -> Result<(), String> {
+fn junction(target: &str, link: &Path) -> Result<(), Error> {
     use std::os::windows::process::CommandExt;
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
     let output = std::process::Command::new("cmd")
@@ -159,7 +196,7 @@ fn junction(target: &str, link: &Path) -> Result<(), String> {
         .arg(target)
         .creation_flags(CREATE_NO_WINDOW)
         .output()
-        .map_err(|e| format!("Couldn't start mklink: {e}"))?;
+        .map_err(Error::StartMklink)?;
     if output.status.success() {
         return Ok(());
     }
@@ -169,41 +206,44 @@ fn junction(target: &str, link: &Path) -> Result<(), String> {
     } else {
         said
     };
-    Err(format!(
-        "This drive can't hold a junction (only NTFS and ReFS can), or Windows refused it: {said}"
-    ))
+    Err(Error::Junction(said))
 }
 
 /// Writes a `.lnk` at `link` that points at `target`.
-fn shortcut(target: &str, link: &Path) -> Result<(), String> {
+fn shortcut(target: &str, link: &Path) -> Result<(), Error> {
     use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance, IPersistFile};
     use windows::Win32::UI::Shell::{IShellLinkW, ShellLink};
     use windows::core::{HSTRING, Interface};
     let (target, link) = (target.to_string(), link.to_path_buf());
     // SAFETY: this runs on `in_sta`'s thread, where COM is initialized; the interfaces are the live ones just made, and
     // every string is a NUL-terminated `HSTRING` that lives until its call returns.
-    crate::shell::in_sta(move || unsafe {
-        let shell_link: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER)
-            .map_err(|e| format!("Windows can't make a shortcut: {}", e.message()))?;
+    shell::in_sta(move || unsafe {
+        let shell_link: IShellLinkW =
+            CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER).map_err(|e| Error::NoShortcut(e.into()))?;
         shell_link
             .SetPath(&HSTRING::from(target.as_str()))
-            .map_err(|e| format!("{target}: {}", e.message()))?;
+            .map_err(|e| Error::Shortcut {
+                path: target.clone(),
+                error: e.into(),
+            })?;
         if let Some(folder) = Path::new(&target).parent().filter(|_| Path::new(&target).is_file()) {
             let _ = shell_link.SetWorkingDirectory(&HSTRING::from(folder));
         }
         shell_link
             .cast::<IPersistFile>()
             .and_then(|file| file.Save(&HSTRING::from(link.as_path()), true))
-            .map_err(|e| format!("{}: {}", link.display(), e.message()))
-    })
-    .map_err(|e| e.to_string())?
+            .map_err(|e| Error::Shortcut {
+                path: link.display().to_string(),
+                error: e.into(),
+            })
+    })?
 }
 
 /// Removes the links at `paths`, and only the links (see the module's note). The first that can't be removed
 /// stops the rest and is told.
-pub fn remove_links(paths: &[String]) -> Result<(), String> {
+pub fn remove_links(paths: &[String]) -> Result<(), Error> {
     for path in paths {
-        remove_link(Path::new(path)).map_err(|e| format!("{path}: {}", fsx::file_error(&e)))?;
+        remove_link(Path::new(path)).map_err(Error::item(path))?;
     }
     Ok(())
 }
