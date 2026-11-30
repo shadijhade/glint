@@ -90,6 +90,7 @@ msgid "Pictures"
 msgstr "Bilder"
 
 #: crates/glint-model/src/columns.rs crates/glint-model/src/file_types.rs
+#: crates/glint-ui/src/components/settings/tools.rs
 #: crates/glint-ui/src/components/this_pc/mod.rs
 #: crates/glint-ui/src/explorer/types.rs
 msgid "Videos"
@@ -7305,20 +7306,8 @@ msgstr ""
 "es, bevor etwas ausgeführt wird"
 
 #: crates/glint-ui/src/components/settings/tools.rs
-msgid "Photos, videos and music"
-msgstr "Fotos, Videos und Musik"
-
-#: crates/glint-ui/src/components/settings/tools.rs
-msgid "Documents and PDFs"
-msgstr "Dokumente und PDFs"
-
-#: crates/glint-ui/src/components/settings/tools.rs
-msgid "Archives, backups and data"
-msgstr "Archive, Sicherungen und Daten"
-
-#: crates/glint-ui/src/components/settings/tools.rs
-msgid "Clouds"
-msgstr "Clouds"
+msgid "Archives and data"
+msgstr "Archive und Daten"
 
 #: crates/glint-ui/src/components/settings/tools.rs
 msgid "For developers"
@@ -11471,6 +11460,18 @@ msgstr ""
 #: crates/glint-ui/src/workspace.rs
 msgid "Properties are for files on disk"
 msgstr "Eigenschaften gibt es für Dateien auf dem Datenträger"
+
+#~ msgid "Photos, videos and music"
+#~ msgstr "Fotos, Videos und Musik"
+
+#~ msgid "Documents and PDFs"
+#~ msgstr "Dokumente und PDFs"
+
+#~ msgid "Archives, backups and data"
+#~ msgstr "Archive, Sicherungen und Daten"
+
+#~ msgid "Clouds"
+#~ msgstr "Clouds"
 
 #~ msgid "Copy the change to the right"
 #~ msgstr "Änderung nach rechts kopieren"

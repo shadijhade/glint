@@ -89,6 +89,7 @@ msgid "Pictures"
 msgstr ""
 
 #: crates/glint-model/src/columns.rs crates/glint-model/src/file_types.rs
+#: crates/glint-ui/src/components/settings/tools.rs
 #: crates/glint-ui/src/components/this_pc/mod.rs
 #: crates/glint-ui/src/explorer/types.rs
 msgid "Videos"
@@ -6979,19 +6980,7 @@ msgid ""
 msgstr ""
 
 #: crates/glint-ui/src/components/settings/tools.rs
-msgid "Photos, videos and music"
-msgstr ""
-
-#: crates/glint-ui/src/components/settings/tools.rs
-msgid "Documents and PDFs"
-msgstr ""
-
-#: crates/glint-ui/src/components/settings/tools.rs
-msgid "Archives, backups and data"
-msgstr ""
-
-#: crates/glint-ui/src/components/settings/tools.rs
-msgid "Clouds"
+msgid "Archives and data"
 msgstr ""
 
 #: crates/glint-ui/src/components/settings/tools.rs

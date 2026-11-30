@@ -5,7 +5,7 @@
 ; when that can't be downloaded), so every one installs on any PC,
 ; the installer keeps no downloads of its own. tools.rs's tests check this list against TOOLS.
 ; installer.nsi inserts the page after the folder page, and NSIS_HOOK_POSTINSTALL (hooks.nsh) installs
-; what was picked: on the page, or with /TOOLS=jaq,uv on the command line (silent installs too).
+; what was picked: on the page, or with /TOOLS=difftastic,jaq on the command line (silent installs too).
 
 ; Every row, in order: its index, its id (tools.rs's), name, group, kind (service or tool),
 ; program and winget package folder (to tell whether it's on this PC already), what Glint uses
@@ -14,49 +14,25 @@
   !insertmacro ${ROW} 0 instant-search "Instant search" 1 service "" "" \
     "Finds any file on every drive as you type" \
     "Glint's own index of your NTFS drives, like Everything's: any file on any drive found in milliseconds, best matches first. It runs as a Windows service, so Windows asks for administrator approval."
-  !insertmacro ${ROW} 1 czkawka "Czkawka" 2 tool windows_czkawka_cli qarmin.czkawka.cli \
-    "Look-alike pictures, videos and music" \
-    "Czkawka finds similar and broken files. Clean up uses it for look-alike pictures, videos and music, broken files and files with the wrong extension."
-  !insertmacro ${ROW} 2 ffmpeg "FFmpeg" 2 tool ffmpeg gyan.ffmpeg \
-    "Reading videos, for look-alike videos" \
-    "FFmpeg reads almost any video and sound. Clean up uses it to compare videos. It's a large download, and an FFmpeg already on this PC is used instead."
-  !insertmacro ${ROW} 3 rimage "rimage" 2 tool rimage rimage \
-    "Converting pictures to JPEG, PNG, WebP or AVIF" \
-    "rimage converts and shrinks pictures. Convert pictures… uses it to make JPEG, PNG, WebP or AVIF files, smaller if you ask."
-  !insertmacro ${ROW} 4 difftastic "Difftastic" 3 tool difft wilfred.difftastic \
+  !insertmacro ${ROW} 1 difftastic "Difftastic" 2 tool difft wilfred.difftastic \
     "Comparing code by its structure" \
     "Difftastic compares code by its syntax. Compare two files then shows what changed in the code, not which lines moved."
-  !insertmacro ${ROW} 5 jaq "jaq" 3 tool jaq 01mf02.jaq \
+  !insertmacro ${ROW} 2 jaq "jaq" 2 tool jaq 01mf02.jaq \
     "jq filters in JSON, YAML and TOML previews" \
     "jaq is jq, rewritten in Rust. The preview of a JSON, YAML or TOML file can then filter it with jq."
-  !insertmacro ${ROW} 6 rclone "rclone" 4 tool rclone rclone.rclone \
-    "Google Drive, OneDrive, Dropbox and 60 more clouds" \
-    "rclone reaches more than 60 cloud storage services. Glint then opens Google Drive, OneDrive, Dropbox, Box, MEGA, S3 and the rest like folders, signs you in to them, and keeps folders in sync with them."
-  !insertmacro ${ROW} 7 whisper "whisper.cpp" 1 tool whisper-cli whisper \
-    "Subtitles for videos and recordings" \
-    "whisper.cpp runs OpenAI's Whisper on this PC. Media's Subtitles then writes what's said in videos and recordings, in any language; its model downloads the first time."
-  !insertmacro ${ROW} 8 pdfcpu "pdfcpu" 5 tool pdfcpu pdfcpu     "PDF tools: merge, split, pages, smaller, passwords"     "pdfcpu works on PDFs on this PC: merging and splitting them, keeping, taking out and turning pages, making them smaller, saving their pictures, adding or taking off a password and stamping them. Nothing is uploaded."
-  !insertmacro ${ROW} 9 duckdb "DuckDB" 5 tool duckdb duckdb.cli     "SQL over data files of any size"     "DuckDB reads CSV, JSON and Parquet files where they are, however big: Query, Profile (every column described), Query together and Convert data use it, reading only."
-  !insertmacro ${ROW} 10 exiftool "ExifTool" 5 tool exiftool oliverbetz.exiftool     "Remove personal info from photos, videos and PDFs"     "ExifTool reads and changes what files say about themselves. Remove personal info takes out where a photo was taken, the camera's serial number, names and editing history before you share; it also changes when photos were taken."
-  !insertmacro ${ROW} 11 7zip "7-Zip" 5 tool 7z 7zip.7zip     "Disk images and installers opened like folders"     "7-Zip reads ISO, VHD and VHDX, VMDK, DMG, WIM, ext4 and APFS images, installers and Linux packages. Glint opens them like folders, so you see what an installer holds without running it."
-  !insertmacro ${ROW} 12 pandoc "pandoc" 5 tool pandoc johnmacfarlane.pandoc \
-    "Convert document: Word, Markdown, HTML, EPUB and more" \
-    "pandoc turns documents into one another: Word, OpenDocument, Markdown, HTML, EPUB, LaTeX, RTF and more, and Markdown into PowerPoint. It runs sandboxed: it reads only the document it's given."
-  !insertmacro ${ROW} 13 typst "Typst" 5 tool typst typst.typst \
-    "Convert document: PDFs without LaTeX or Word" \
-    "Typst typesets documents. Convert document makes its PDFs with it, from what pandoc writes, without LaTeX or Word."
-  !insertmacro ${ROW} 14 restic "restic" 6 tool restic restic.restic \
-    "Back up folders to a drive, a network folder or a cloud" \
-    "restic backs up folders, encrypted, each backup adding only what changed. Glint backs up to a USB drive, a network folder or any cloud Remote reaches, and shows the backups in Previous versions."
+  !insertmacro ${ROW} 3 ffmpeg "FFmpeg" 3 tool ffmpeg gyan.ffmpeg \
+    "Playing videos the preview can't" \
+    "FFmpeg reads almost any video and sound. When the preview can't play a video, Glint makes a copy that plays with it. It's a large download, and an FFmpeg already on this PC is used instead."
+  !insertmacro ${ROW} 4 duckdb "DuckDB" 3 tool duckdb duckdb.cli \
+    "SQL over data files of any size" \
+    "DuckDB reads CSV, JSON and Parquet files where they are, however big. AI agents query data files with it through Glint's MCP server, reading only."
+  !insertmacro ${ROW} 5 7zip "7-Zip" 3 tool 7z 7zip.7zip     "Disk images and installers opened like folders"     "7-Zip reads ISO, VHD and VHDX, VMDK, DMG, WIM, ext4 and APFS images, installers and Linux packages. Glint opens them like folders, so you see what an installer holds without running it."
 !macroend
 
 !macro GLINT_TOOL_GROUPS GROUP
   !insertmacro ${GROUP} 1 "Glint's own"
-  !insertmacro ${GROUP} 2 "Clean up and pictures"
-  !insertmacro ${GROUP} 3 "Code and projects"
-  !insertmacro ${GROUP} 4 "Clouds"
-  !insertmacro ${GROUP} 5 "Documents, data and media"
-  !insertmacro ${GROUP} 6 "Backups"
+  !insertmacro ${GROUP} 2 "Code and projects"
+  !insertmacro ${GROUP} 3 "Data and media"
 !macroend
 
 ; The list view's messages and flags NSIS doesn't define, as numbers (System::Call takes no expressions).
@@ -405,7 +381,7 @@ Var GlintFailed
 !macroend
 
 ; Checks the tools that come with Glint, then installs what was picked, after Glint itself
-; (NSIS_HOOK_POSTINSTALL): on the page, or on the command line with /TOOLS=jaq,uv and, as before,
+; (NSIS_HOOK_POSTINSTALL): on the page, or on the command line with /TOOLS=difftastic,jaq and, as before,
 ; /INSTANTSEARCH. The finish page then says what didn't install.
 !macro GLINT_INSTALL_TOOLS
   StrCpy $GlintFailed ""

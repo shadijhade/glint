@@ -1,9 +1,9 @@
 //! What removed features left on users' PCs: 0.12's photo, speech and meaning search's downloads and what they
 //! learned, paired devices' key and pairings, and the built-in Typst's previews; 0.13's retired tools; 0.14's book
 //! reader's saved places and the mail viewer's saved attachments; 0.14's content index; the live portals of 0.15 to
-//! 0.18 and the remotes shown in File Explorer until 0.18. [`sweep`] deletes exactly those, once per start, on a background thread (startup.rs in glint-ui), and
-//! nothing else. Whisper's model
-//! (`models\whisper-base`) stays: Media's Subtitles still uses it (whisper.rs).
+//! 0.18 and the remotes shown in File Explorer until 0.18; the tools and Whisper's model that features removed after
+//! 0.18 downloaded. [`sweep`] deletes exactly those, once per start, on a background thread (startup.rs in
+//! glint-ui), and nothing else.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -59,6 +59,20 @@ const RETIRED: &[&str] = &[
     "tools/uv",
     "tools/bun",
     "tools/nushell",
+    // Tools of features removed after 0.18, as Glint downloaded them: Czkawka (Clean up's look-alikes), whisper.cpp
+    // and its model (subtitles), rimage, pdfcpu, ExifTool, pandoc and Typst (converting and cleaning files),
+    // restic (Back up) and rclone (clouds). One installed with winget is the person's own.
+    "tools/czkawka",
+    "tools/whisper",
+    "models/whisper-base",
+    "models/whisper-base.new",
+    "tools/rimage",
+    "tools/pdfcpu",
+    "tools/exiftool",
+    "tools/pandoc",
+    "tools/typst",
+    "tools/restic",
+    "tools/rclone",
     // The Color Wheel's palette of each picture (color_index.rs), made from thumbnails.
     "color-palettes.bin",
 ];
@@ -222,7 +236,7 @@ mod tests {
             fs::write(models.join(folder).join("sub").join("weights.bin"), "w").unwrap();
         }
         for tool in [
-            "sendme", "dufs", "ast-grep", "onefetch", "tokei", "zoxide", "just", "uv", "bun", "nushell",
+            "sendme", "dufs", "ast-grep", "onefetch", "tokei", "zoxide", "just", "uv", "bun", "nushell", "rclone",
         ] {
             fs::create_dir_all(data.join("tools").join(tool)).unwrap();
             fs::write(data.join("tools").join(tool).join(format!("{tool}.exe")), "x").unwrap();
@@ -238,7 +252,7 @@ mod tests {
         fs::create_dir_all(&roaming).unwrap();
         fs::write(roaming.join("books.json"), "{}").unwrap();
         fs::write(roaming.join("state.json"), "{}").unwrap();
-        // What stays: Subtitles' model, the tools, the state, a model of someone else's.
+        // Whisper's model goes too; what stays: the tools in use, the state, a model of someone else's.
         fs::create_dir_all(models.join("whisper-base")).unwrap();
         fs::write(models.join("whisper-base").join("ggml-base-q5_1.bin"), "m").unwrap();
         fs::create_dir_all(models.join("mine")).unwrap();
@@ -251,7 +265,7 @@ mod tests {
 
         let gone = sweep_in(&data, RETIRED);
 
-        assert_eq!(gone.len(), 21, "{gone:?}");
+        assert_eq!(gone.len(), 23, "{gone:?}");
         assert_eq!(sweep_in(&roaming, RETIRED_ROAMING), [roaming.join("books.json")]);
         // A mail attachment saved to the temp folder, with the mark Windows puts on files from the internet.
         let temp = std::env::temp_dir().join(format!("glint-retired-temp-{}", std::process::id()));
@@ -267,12 +281,7 @@ mod tests {
         for relative in RETIRED {
             assert!(!data.join(relative).exists(), "{relative} is still there");
         }
-        for kept in [
-            "models/whisper-base/ggml-base-q5_1.bin",
-            "models/mine",
-            "tools/jaq",
-            "state.json",
-        ] {
+        for kept in ["models/mine", "tools/jaq", "state.json"] {
             assert!(data.join(kept).exists(), "{kept} went");
         }
         assert!(

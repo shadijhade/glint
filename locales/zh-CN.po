@@ -90,6 +90,7 @@ msgid "Pictures"
 msgstr "图片"
 
 #: crates/glint-model/src/columns.rs crates/glint-model/src/file_types.rs
+#: crates/glint-ui/src/components/settings/tools.rs
 #: crates/glint-ui/src/components/this_pc/mod.rs
 #: crates/glint-ui/src/explorer/types.rs
 msgid "Videos"
@@ -7005,20 +7006,8 @@ msgid ""
 msgstr "从自己的发布下载 {name} {version}，并在任何内容运行前校验"
 
 #: crates/glint-ui/src/components/settings/tools.rs
-msgid "Photos, videos and music"
-msgstr "照片、视频和音乐"
-
-#: crates/glint-ui/src/components/settings/tools.rs
-msgid "Documents and PDFs"
-msgstr "文档和 PDF"
-
-#: crates/glint-ui/src/components/settings/tools.rs
-msgid "Archives, backups and data"
-msgstr "压缩包、备份和数据"
-
-#: crates/glint-ui/src/components/settings/tools.rs
-msgid "Clouds"
-msgstr "云盘"
+msgid "Archives and data"
+msgstr "压缩包和数据"
 
 #: crates/glint-ui/src/components/settings/tools.rs
 msgid "For developers"
@@ -10991,6 +10980,18 @@ msgstr "对于压缩包内的内容，预览窗格（Alt+P）显示其详情。"
 #: crates/glint-ui/src/workspace.rs
 msgid "Properties are for files on disk"
 msgstr "属性适用于磁盘上的文件"
+
+#~ msgid "Photos, videos and music"
+#~ msgstr "照片、视频和音乐"
+
+#~ msgid "Documents and PDFs"
+#~ msgstr "文档和 PDF"
+
+#~ msgid "Archives, backups and data"
+#~ msgstr "压缩包、备份和数据"
+
+#~ msgid "Clouds"
+#~ msgstr "云盘"
 
 #~ msgid "Copy the change to the right"
 #~ msgstr "将更改复制到右侧"

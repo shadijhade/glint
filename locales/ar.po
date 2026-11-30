@@ -90,6 +90,7 @@ msgid "Pictures"
 msgstr "الصور"
 
 #: crates/glint-model/src/columns.rs crates/glint-model/src/file_types.rs
+#: crates/glint-ui/src/components/settings/tools.rs
 #: crates/glint-ui/src/components/this_pc/mod.rs
 #: crates/glint-ui/src/explorer/types.rs
 msgid "Videos"
@@ -7286,20 +7287,8 @@ msgid ""
 msgstr "ينزّل {name} {version} من إصداره الرسمي ويتحقق منه قبل تشغيل أي شيء"
 
 #: crates/glint-ui/src/components/settings/tools.rs
-msgid "Photos, videos and music"
-msgstr "الصور ومقاطع الفيديو والموسيقى"
-
-#: crates/glint-ui/src/components/settings/tools.rs
-msgid "Documents and PDFs"
-msgstr "المستندات وملفات PDF"
-
-#: crates/glint-ui/src/components/settings/tools.rs
-msgid "Archives, backups and data"
-msgstr "الأرشيفات والنسخ الاحتياطية والبيانات"
-
-#: crates/glint-ui/src/components/settings/tools.rs
-msgid "Clouds"
-msgstr "السحابات"
+msgid "Archives and data"
+msgstr "الأرشيفات والبيانات"
 
 #: crates/glint-ui/src/components/settings/tools.rs
 msgid "For developers"
@@ -11602,6 +11591,18 @@ msgstr "لعنصر داخل أرشيف، يعرض جزء المعاينة (Alt+P
 #: crates/glint-ui/src/workspace.rs
 msgid "Properties are for files on disk"
 msgstr "الخصائص متاحة للملفات الموجودة على القرص"
+
+#~ msgid "Photos, videos and music"
+#~ msgstr "الصور ومقاطع الفيديو والموسيقى"
+
+#~ msgid "Documents and PDFs"
+#~ msgstr "المستندات وملفات PDF"
+
+#~ msgid "Archives, backups and data"
+#~ msgstr "الأرشيفات والنسخ الاحتياطية والبيانات"
+
+#~ msgid "Clouds"
+#~ msgstr "السحابات"
 
 #~ msgid "Copy the change to the right"
 #~ msgstr "نسخ التغيير إلى الجزء الثاني"

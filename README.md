@@ -512,7 +512,7 @@ The tools that ship inside Glint:
 | [fd](https://github.com/sharkdp/fd) | 10.5.2 | Finding files by name | MIT or Apache-2.0 |
 | [pdu](https://github.com/KSXGitHub/parallel-disk-usage) | 0.24.0 | Folder sizes and disk-usage maps (its engine, built into `Glint.exe`) | Apache-2.0 |
 
-The others, from FFmpeg to rclone, install with one click when a feature needs them: [docs/tools.md](docs/tools.md).
+The others, from FFmpeg to 7-Zip, install with one click when a feature needs them: [docs/tools.md](docs/tools.md).
 
 ## Build from source
 
@@ -588,7 +588,7 @@ Bug reports, ideas and pull requests are welcome. [CONTRIBUTING.md](CONTRIBUTING
 
 -   [fd](https://github.com/sharkdp/fd), [pdu](https://github.com/KSXGitHub/parallel-disk-usage) and [ripgrep](https://github.com/BurntSushi/ripgrep), which do the heavy lifting and ship inside the app.
 -   [GPUI](https://www.gpui.rs/) and [gpui-component](https://github.com/longbridge/gpui-kit), which draw Glint's window.
--   The tools Glint installs when a feature needs them, from FFmpeg and rclone to Czkawka, Difftastic and restic ([docs/tools.md](docs/tools.md)), and the crates it's built from ([THIRD_PARTY_CRATES.md](THIRD_PARTY_CRATES.md)).
+-   The tools Glint installs when a feature needs them, from FFmpeg and Difftastic to DuckDB and 7-Zip ([docs/tools.md](docs/tools.md)), and the crates it's built from ([THIRD_PARTY_CRATES.md](THIRD_PARTY_CRATES.md)).
 -   [Everything](https://www.voidtools.com/) and [WizTree](https://diskanalyzer.com/), which showed that reading the MFT directly is the fast way, and [goz](https://github.com/mustafaahci/goz) and [everyfind](https://github.com/kyo5uke/everyfind), whose ideas the index service borrows.
 -   [zoxide](https://github.com/ajeetdsouza/zoxide) for frecency, and macOS for Quick Look.
 

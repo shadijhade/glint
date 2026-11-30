@@ -92,21 +92,6 @@ pub static TOOLS: &[Tool] = &[
         used_for: "Finding files by name where instant search doesn't",
     },
     Tool {
-        id: "czkawka",
-        name: "Czkawka",
-        exe: "windows_czkawka_cli",
-        package: "qarmin.czkawka.cli",
-        bundled: false,
-        winget: "qarmin.czkawka.cli",
-        release: release(
-            "12.0.2",
-            "https://github.com/qarmin/czkawka/releases/download/12.0.2/windows_czkawka_cli.exe",
-            "eb7c2009d2dd49cf5202acbd65370caece0a3f819b9515e727cedb1ec088ed1a",
-            "",
-        ),
-        used_for: "Look-alike pictures, videos and music, broken files and wrong extensions in Clean up",
-    },
-    Tool {
         id: "difftastic",
         name: "Difftastic",
         exe: "difft",
@@ -121,8 +106,8 @@ pub static TOOLS: &[Tool] = &[
         ),
         used_for: "Comparing code by its structure (Compare two files): what changed in it, not its layout",
     },
-    // Any FFmpeg found is used; a new install is the smaller build, which reads every common video. Czkawka
-    // runs ffprobe beside it too.
+    // Any FFmpeg found is used; a new install is the smaller build, which reads every common video. The ffprobe
+    // beside it says what a video holds.
     Tool {
         id: "ffmpeg",
         name: "FFmpeg",
@@ -137,37 +122,7 @@ pub static TOOLS: &[Tool] = &[
             member: "ffmpeg-9.0.2-essentials_build/bin/ffmpeg.exe",
             with: &["ffmpeg-9.0.2-essentials_build/bin/ffprobe.exe"],
         },
-        used_for: "Reading videos for Clean up's look-alike videos",
-    },
-    // Its CPU build: ggml picks the build of its CPU code that this PC's processor runs fastest.
-    Tool {
-        id: "whisper",
-        name: "whisper.cpp",
-        exe: "whisper-cli",
-        package: "whisper",
-        bundled: false,
-        winget: "",
-        release: Release {
-            version: "b5454",
-            url: "https://github.com/ggml-org/whisper.cpp/releases/download/b5454/whisper-bin-x64.zip",
-            sha256: "6ba69e3482d7826214f90a6a9c84ca07782aec1e1d0c6a7c30c994fd5d816ccb",
-            member: "Release/whisper-cli.exe",
-            with: &[
-                "Release/whisper.dll",
-                "Release/ggml.dll",
-                "Release/ggml-base.dll",
-                "Release/ggml-cpu-x64.dll",
-                "Release/ggml-cpu-sse42.dll",
-                "Release/ggml-cpu-sandybridge.dll",
-                "Release/ggml-cpu-haswell.dll",
-                "Release/ggml-cpu-skylakex.dll",
-                "Release/ggml-cpu-cannonlake.dll",
-                "Release/ggml-cpu-cascadelake.dll",
-                "Release/ggml-cpu-icelake.dll",
-                "Release/ggml-cpu-alderlake.dll",
-            ],
-        },
-        used_for: "Subtitles for videos and recordings (Media), heard on this PC",
+        used_for: "A copy that plays of a video the preview can't play",
     },
     Tool {
         id: "jaq",
@@ -185,51 +140,6 @@ pub static TOOLS: &[Tool] = &[
         used_for: "jq filters over JSON, YAML and TOML files, in their preview (jq, rewritten in Rust)",
     },
     Tool {
-        id: "rimage",
-        name: "rimage",
-        exe: "rimage",
-        package: "rimage",
-        bundled: false,
-        winget: "",
-        release: release(
-            "0.14.0",
-            "https://github.com/vlad-salone/rimage/releases/download/v0.14.0/rimage-0.14.0-x86_64-pc-windows-msvc.zip",
-            "93667bd6140b9845f72abc3849d22dd25b9c33ae0d8b08ffb86835c81afbcf25",
-            "rimage-0.14.0-x86_64-pc-windows-msvc/rimage.exe",
-        ),
-        used_for: "Converting pictures to JPEG, PNG, WebP or AVIF, smaller if asked (Convert pictures…)",
-    },
-    Tool {
-        id: "rclone",
-        name: "rclone",
-        exe: "rclone",
-        package: "rclone.rclone",
-        bundled: false,
-        winget: "Rclone.Rclone",
-        release: release(
-            "1.76.0",
-            "https://github.com/rclone/rclone/releases/download/v1.76.0/rclone-v1.76.0-windows-amd64.zip",
-            "8b4fd2737ade4e70c057ef4a49deb7cffe94b0fb9d7587c189d149823f21a1dc",
-            "rclone-v1.76.0-windows-amd64/rclone.exe",
-        ),
-        used_for: "Google Drive, OneDrive, Dropbox and 60 more clouds as folders, signed in to from Glint, and folders kept in sync with them by Folder rules",
-    },
-    Tool {
-        id: "pdfcpu",
-        name: "pdfcpu",
-        exe: "pdfcpu",
-        package: "pdfcpu",
-        bundled: false,
-        winget: "",
-        release: release(
-            "0.16.4",
-            "https://github.com/pdfcpu/pdfcpu/releases/download/v0.16.4/pdfcpu_0.16.4_Windows_x86_64.zip",
-            "faf6c51d6f54d96a8c1ad5beee02143460b8ae97bd9630cbab1a253adaa43558",
-            "pdfcpu_0.16.4_Windows_x86_64/pdfcpu.exe",
-        ),
-        used_for: "PDF tools: merging, splitting, turning and taking out pages, making PDFs smaller, their pictures, passwords and stamps",
-    },
-    Tool {
         id: "duckdb",
         name: "DuckDB",
         exe: "duckdb",
@@ -242,25 +152,7 @@ pub static TOOLS: &[Tool] = &[
             "91663c2f36c2a334b0e5e639006d8c29c29e013af0c477d80bb931df68870312",
             "duckdb.exe",
         ),
-        used_for: "SQL over CSV, JSON and Parquet files of any size, read where they are, and over SQLite databases and workbooks; data files queried together, their columns' profile, and converting them",
-    },
-    // The Windows build is Perl with ExifTool beside it: the program and its exiftool_files folder.
-    // exiftool.org keeps only the newest version, so the pin points at SourceForge, which keeps them all.
-    Tool {
-        id: "exiftool",
-        name: "ExifTool",
-        exe: "exiftool",
-        package: "oliverbetz.exiftool",
-        bundled: false,
-        winget: "",
-        release: Release {
-            version: "13.61",
-            url: "https://downloads.sourceforge.net/project/exiftool/exiftool-13.61_64.zip",
-            sha256: "ab75b37515385a753aa60a58f68ffffe1ff81e43b319df9540978fb19e0580e5",
-            member: "exiftool-13.61_64/exiftool(-k).exe",
-            with: &["exiftool-13.61_64/exiftool_files/"],
-        },
-        used_for: "Taking the place, the camera, names and history out of photos, videos, PDFs and Office files before they're shared, and editing when a photo was taken",
+        used_for: "SQL over CSV, JSON and Parquet files of any size, SQLite databases and workbooks, for AI agents through Glint's MCP server",
     },
     // winget's installs it for every user (UAC); the release's installer is a 7z self-extractor whose
     // payload Glint unpacks itself: 7z.exe and the 7z.dll that reads every format.
@@ -279,51 +171,6 @@ pub static TOOLS: &[Tool] = &[
             with: &["7z.dll"],
         },
         used_for: "Disk images and installers opened like folders: ISO, VHD and VHDX, VMDK, DMG, WIM, ext4 and APFS images, installers, Debian and RPM packages",
-    },
-    Tool {
-        id: "pandoc",
-        name: "pandoc",
-        exe: "pandoc",
-        package: "johnmacfarlane.pandoc",
-        bundled: false,
-        winget: "JohnMacFarlane.Pandoc",
-        release: release(
-            "3.13",
-            "https://github.com/jgm/pandoc/releases/download/3.13/pandoc-3.13-windows-x86_64.zip",
-            "23e1f2e978a3df80db8bf65c9c59534f41a23140480cfb4f783a882ab7dc6a4e",
-            "pandoc-3.13/pandoc.exe",
-        ),
-        used_for: "Convert document: Word, OpenDocument, Markdown, HTML, EPUB, LaTeX, RTF and more into one another, run sandboxed",
-    },
-    Tool {
-        id: "typst",
-        name: "Typst",
-        exe: "typst",
-        package: "typst.typst",
-        bundled: false,
-        winget: "Typst.Typst",
-        release: release(
-            "0.15.1",
-            "https://github.com/typst/typst/releases/download/v0.15.1/typst-x86_64-pc-windows-msvc.zip",
-            "19ce3551153c2fe7ee9fa2f95208310c8f4d3209fedb699e0333faf8913f6736",
-            "typst-x86_64-pc-windows-msvc/typst.exe",
-        ),
-        used_for: "Convert document's PDFs: what pandoc writes, typeset without LaTeX or Word",
-    },
-    Tool {
-        id: "restic",
-        name: "restic",
-        exe: "restic",
-        package: "restic.restic",
-        bundled: false,
-        winget: "restic.restic",
-        release: release(
-            "0.19.1",
-            "https://github.com/restic/restic/releases/download/v0.19.1/restic_0.19.1_windows_amd64.zip",
-            "da948ad707ed690426473aaba2046cd61f8f90f6f0e7dab6be0d5796531de67d",
-            "restic_0.19.1_windows_amd64.exe",
-        ),
-        used_for: "Back up: folders copied to a drive, a network folder or a cloud, encrypted, each backup adding only what changed, browsed in Previous versions",
     },
 ];
 
@@ -353,34 +200,6 @@ pub static RUNTIMES: &[Runtime] = &[
         name: "zoxide",
         exe: "zoxide",
         winget: "ajeetdsouza.zoxide",
-    },
-    // A justfile's recipes in the Run menu.
-    Runtime {
-        id: "just",
-        name: "just",
-        exe: "just",
-        winget: "Casey.Just",
-    },
-    // Python scripts and projects.
-    Runtime {
-        id: "uv",
-        name: "uv",
-        exe: "uv",
-        winget: "astral-sh.uv",
-    },
-    // TypeScript and JavaScript scripts.
-    Runtime {
-        id: "bun",
-        name: "Bun",
-        exe: "bun",
-        winget: "Oven-sh.Bun",
-    },
-    // Nushell scripts, and a shell for the terminal.
-    Runtime {
-        id: "nushell",
-        name: "Nushell",
-        exe: "nu",
-        winget: "Nushell.Nushell",
     },
 ];
 
@@ -501,8 +320,8 @@ fn recorded_version(program: &Path) -> Option<String> {
     (!version.is_empty() && version.len() < 40).then(|| version.to_string())
 }
 
-/// Whether version `have` is older than `pinned`, comparing their numbers in order ("0.9.10" < "0.10.0",
-/// whisper.cpp's "b5000" < "b5454"). Versions without numbers are only told apart by being different.
+/// Whether version `have` is older than `pinned`, comparing their numbers in order ("0.9.10" < "0.10.0", "b5000"
+/// < "b5454"). Versions without numbers are only told apart by being different.
 fn older(have: &str, pinned: &str) -> bool {
     let numbers = |v: &str| -> Vec<u64> {
         v.split(|c: char| !c.is_ascii_digit())
@@ -548,15 +367,13 @@ pub async fn tools_status() -> Result<Vec<ToolStatus>, String> {
     .await
 }
 
-/// What a program is asked to say its version: `--version` for most. restic and pdfcpu have a `version`
-/// command (both answer `--version` with "unknown flag"), ExifTool's is `-ver` (`--version` prints its manual),
-/// and 7-Zip shows its banner when run with nothing (`--version` is an "Unknown switch" with no banner).
+/// What a program is asked to say its version: `--version` for most. 7-Zip shows its banner when run with nothing
+/// (`--version` is an "Unknown switch" with no banner).
 fn version_args(exe: &str) -> &'static [&'static str] {
-    match exe.to_ascii_lowercase().as_str() {
-        "restic" | "pdfcpu" => &["version"],
-        "exiftool" => &["-ver"],
-        "7z" => &[],
-        _ => &["--version"],
+    if exe.eq_ignore_ascii_case("7z") {
+        &[]
+    } else {
+        &["--version"]
     }
 }
 
@@ -1242,8 +1059,8 @@ fn place(download: &Path, into: &Path, exe: &str) -> Result<(), String> {
 }
 
 /// Puts the filled `fresh` folder where `into` is. The old copy goes aside first and is deleted after, so an update
-/// never leaves half a tool: deleting it in place stopped at the first file in use (an rclone mount, a backup
-/// running), with the files before it already gone. When the folder itself can't be moved, because a program in it
+/// never leaves half a tool: deleting it in place stopped at the first file in use (a copy FFmpeg was still
+/// making), with the files before it already gone. When the folder itself can't be moved, because a program in it
 /// is running, its files are moved aside one by one (Windows lets a running program's file be renamed, not
 /// deleted) and the fresh ones take their place. What can't be deleted yet is swept at the next start ([`sweep`]).
 fn replace(into: &Path, fresh: &Path) -> Result<(), String> {
@@ -1569,19 +1386,17 @@ mod tests {
         assert!(!older("0.10.0", "0.9.10"));
         assert!(!older("0.19.1", "0.19.1"));
         assert!(!older("3.14", "3.13"), "a newer copy isn't offered the older pin");
-        assert!(older("b5000", "b5454"), "whisper.cpp's build numbers");
+        assert!(older("b5000", "b5454"), "build numbers");
         assert!(!older("b5454", "b5454"));
-        assert!(older("13.6", "13.61"), "ExifTool's minor numbers are numbers too");
+        assert!(older("13.6", "13.61"), "minor numbers are numbers too");
     }
 
     #[test]
     fn asks_each_program_for_its_version_the_way_it_answers() {
-        // restic and pdfcpu answer --version with "unknown flag", ExifTool prints its manual, 7-Zip says nothing.
-        assert_eq!(version_args("restic"), &["version"]);
-        assert_eq!(version_args("pdfcpu"), &["version"]);
-        assert_eq!(version_args("exiftool"), &["-ver"]);
+        // 7-Zip says its version only when run with nothing.
         assert!(version_args("7z").is_empty());
-        assert_eq!(version_args("rclone"), &["--version"]);
+        assert!(version_args("7Z").is_empty());
+        assert_eq!(version_args("difft"), &["--version"]);
         assert_eq!(
             version_in("restic 0.19.1 compiled with go1.26.4 on windows/amd64").as_deref(),
             Some("0.19.1")
@@ -1602,11 +1417,11 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("glint-tools-version-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
-        let program = dir.join("restic.exe");
+        let program = dir.join("duckdb.exe");
         fs::write(&program, b"not a program").unwrap();
         assert_eq!(recorded_version(&program), None);
-        fs::write(dir.join(VERSION_FILE), "0.19.1\r\n").unwrap();
-        assert_eq!(recorded_version(&program).as_deref(), Some("0.19.1"));
+        fs::write(dir.join(VERSION_FILE), "2.0.0\r\n").unwrap();
+        assert_eq!(recorded_version(&program).as_deref(), Some("2.0.0"));
         let _ = fs::remove_dir_all(&dir);
     }
 
@@ -1619,7 +1434,7 @@ mod tests {
         let system = std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".into());
         fs::copy(Path::new(&system).join(r"System32\PING.EXE"), into.join("pinger.exe")).unwrap();
         fs::write(into.join("old.txt"), "old").unwrap();
-        // The old copy runs while the new one goes in, as an rclone mount or a backup would.
+        // The old copy runs while the new one goes in, as FFmpeg making a copy would.
         let mut running = Command::new(into.join("pinger.exe"))
             .args(["-n", "6", "127.0.0.1"])
             .stdout(Stdio::null())
@@ -1693,13 +1508,8 @@ mod tests {
     fn every_tool_installs_without_winget() {
         for tool in TOOLS {
             let release = &tool.release;
-            // GitHub releases; ExifTool's own site keeps only its newest version, SourceForge keeps them all.
             let github = release.url.starts_with("https://github.com/") && release.url.contains("/releases/download/");
-            let sourceforge = tool.id == "exiftool"
-                && release
-                    .url
-                    .starts_with("https://downloads.sourceforge.net/project/exiftool/");
-            assert!(github || sourceforge, "{}'s release is on GitHub", tool.id);
+            assert!(github, "{}'s release is on GitHub", tool.id);
             assert!(
                 release.url.contains(release.version),
                 "{}'s address is its version's",
@@ -1797,12 +1607,11 @@ mod tests {
             );
             assert!(!runtime.winget.is_empty(), "{} has no package to name", runtime.id);
         }
-        assert_eq!(runtime("nushell").map(|r| r.exe), Some("nu"));
         assert!(runtime("sendme").is_none());
         // A runtime that isn't on this PC says how to get it.
         assert_eq!(
-            not_installed(runtime("uv").unwrap()),
-            "uv isn't installed. Glint uses the one on your PATH: winget install astral-sh.uv"
+            not_installed(runtime("zoxide").unwrap()),
+            "zoxide isn't installed. Glint uses the one on your PATH: winget install ajeetdsouza.zoxide"
         );
         assert!(runtime_command("nothing").unwrap_err().contains("No runtime"));
     }

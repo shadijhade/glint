@@ -46,7 +46,7 @@ impl Fake {
             tools: Mutex::new(vec![
                 tool("rg", "ripgrep", Some("bundled")),
                 tool("jaq", "jaq", None),
-                tool("rclone", "rclone", None),
+                tool("duckdb", "DuckDB", None),
             ]),
             zoxide_installed: Mutex::new(false),
             picks: Mutex::new(VecDeque::new()),

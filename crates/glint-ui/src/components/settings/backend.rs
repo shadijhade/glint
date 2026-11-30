@@ -182,7 +182,7 @@ pub trait Backend: Send + Sync + 'static {
     fn tools_status(&self) -> Fut<Vec<ToolInfo>>;
     fn tool_install(&self, id: String, progress: async_channel::Sender<Fetch>) -> Fut<()>;
     fn tool_remove(&self, id: String) -> Fut<()>;
-    /// Stops the install of `id` (a tool's, or "whisper-model").
+    /// Stops the install of the tool `id`.
     fn cancel_install(&self, id: String);
     // Editors, agents, File Explorer.
     fn openers(&self) -> Fut<Vec<openers::Opener>>;

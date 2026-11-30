@@ -247,14 +247,8 @@ fn find(name: &str, package: &str, downloaded: Option<&std::path::Path>) -> Opti
             .flat_map(|home| [home.join(r"scoop\shims"), home.join(r".cargo\bin")]),
     );
     dirs.extend(env("ProgramData").map(|d| d.join(r"chocolatey\bin")));
-    // Programs whose own installers don't put them on PATH: 7-Zip's and ExifTool's (winget's OliverBetz.ExifTool),
-    // and pandoc's per-user MSI before this session's PATH has it.
-    dirs.extend(
-        env("ProgramFiles")
-            .into_iter()
-            .flat_map(|d| [d.join("7-Zip"), d.join("ExifTool")]),
-    );
-    dirs.extend(env("LOCALAPPDATA").map(|d| d.join("Pandoc")));
+    // 7-Zip's own installer doesn't put it on PATH.
+    dirs.extend(env("ProgramFiles").map(|d| d.join("7-Zip")));
     if let Some(found) = dirs.iter().map(|d| d.join(&file)).find(|p| p.is_file()) {
         return Some((found, Origin::Installed));
     }

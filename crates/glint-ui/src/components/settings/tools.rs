@@ -52,32 +52,21 @@ pub fn install_hint(tool: &ToolInfo) -> SharedString {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Group {
     Media,
-    Documents,
     Files,
-    Clouds,
     Developers,
     BuiltIn,
 }
 
 impl Group {
     /// The groups in the order the page shows them.
-    pub const ALL: [Group; 6] = [
-        Group::Media,
-        Group::Documents,
-        Group::Files,
-        Group::Clouds,
-        Group::Developers,
-        Group::BuiltIn,
-    ];
+    pub const ALL: [Group; 4] = [Group::Media, Group::Files, Group::Developers, Group::BuiltIn];
 
     /// The group a tool is in, by its id.
     pub fn of(id: &str) -> Group {
         match id {
             "ripgrep" | "fd" => Group::BuiltIn,
-            "ffmpeg" | "whisper" | "czkawka" | "rimage" | "exiftool" => Group::Media,
-            "pdfcpu" | "pandoc" | "typst" => Group::Documents,
-            "7zip" | "restic" | "duckdb" => Group::Files,
-            "rclone" => Group::Clouds,
+            "ffmpeg" => Group::Media,
+            "7zip" | "duckdb" => Group::Files,
             _ => Group::Developers,
         }
     }
@@ -85,9 +74,7 @@ impl Group {
     fn slot(self) -> &'static str {
         match self {
             Group::Media => "media",
-            Group::Documents => "documents",
             Group::Files => "files",
-            Group::Clouds => "clouds",
             Group::Developers => "developers",
             Group::BuiltIn => "built-in",
         }
@@ -95,10 +82,8 @@ impl Group {
 
     fn name(self) -> SharedString {
         match self {
-            Group::Media => t!("Photos, videos and music"),
-            Group::Documents => t!("Documents and PDFs"),
-            Group::Files => t!("Archives, backups and data"),
-            Group::Clouds => t!("Clouds"),
+            Group::Media => t!("Videos"),
+            Group::Files => t!("Archives and data"),
             Group::Developers => t!("For developers"),
             Group::BuiltIn => t!("Comes with Glint"),
         }
@@ -107,9 +92,7 @@ impl Group {
     fn icon(self) -> IconName {
         match self {
             Group::Media => IconName::Film,
-            Group::Documents => IconName::FileText,
             Group::Files => IconName::Archive,
-            Group::Clouds => IconName::Cloud,
             Group::Developers => IconName::SquareTerminal,
             Group::BuiltIn => IconName::Zap,
         }

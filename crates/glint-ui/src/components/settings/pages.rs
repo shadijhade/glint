@@ -376,7 +376,7 @@ pub const SEARCH: &[Entry] = &[
     entry(
         Page::Tools,
         glint_model::english!("Tools"),
-        "ffmpeg pandoc restic rclone 7-zip pdfcpu exiftool install update programs",
+        "ffmpeg 7-zip duckdb difftastic jaq install update programs",
     ),
     entry(
         Page::About,
