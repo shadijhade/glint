@@ -4,7 +4,7 @@
 //! RAW formats; its header for the size otherwise), a video's size, date, length and place (its track's
 //! metadata), a song's tags, length and cover (lofty: MP3, FLAC, M4A, Ogg, Opus, WAV, AIFF…).
 
-use crate::fsx::blocking;
+use crate::host::async_runtime::{JoinError, spawn_blocking};
 use chrono::{Local, NaiveDateTime, TimeZone};
 use lofty::prelude::*;
 use nom_exif::{EntryValue, ExifDateTime, ExifTag, MediaKind, MediaParser, MediaSource, TrackInfoTag};
@@ -79,8 +79,8 @@ fn kind_of(path: &str) -> Option<&'static str> {
 }
 
 /// A photo's, video's or song's details; None for other files, or when it says nothing.
-pub async fn media_details(path: String) -> Result<Option<MediaDetails>, String> {
-    blocking(move || Ok(details_kept(&path))).await
+pub async fn media_details(path: String) -> Result<Option<MediaDetails>, JoinError> {
+    spawn_blocking(move || details_kept(&path)).await
 }
 
 /// The last songs' details as read with their covers, by path, size and date: a song's preview asks twice (its
@@ -120,8 +120,8 @@ fn details_kept(path: &str) -> Option<MediaDetails> {
 }
 
 /// Many files' details at once, without covers (batch rename, the Date taken sort), four at a time.
-pub async fn media_details_many(paths: Vec<String>) -> Result<Vec<Option<MediaDetails>>, String> {
-    blocking(move || {
+pub async fn media_details_many(paths: Vec<String>) -> Result<Vec<Option<MediaDetails>>, JoinError> {
+    spawn_blocking(move || {
         // JPEGs keep what's asked of them in their first bytes: with many, those are read all at once
         // through an I/O ring (ioring.rs) and parsed from memory; a header longer than that, and every
         // other kind, is read from its file.
@@ -175,7 +175,7 @@ pub async fn media_details_many(paths: Vec<String>) -> Result<Vec<Option<MediaDe
             parts.into_iter().flat_map(|h| h.join().unwrap_or_default()).collect()
         });
         known.extend(read);
-        Ok((0..paths.len()).map(|i| known.remove(&i).flatten()).collect())
+        (0..paths.len()).map(|i| known.remove(&i).flatten()).collect()
     })
     .await
 }

@@ -648,7 +648,9 @@ pub fn core_source() -> Source {
         }),
         details: Arc::new(|paths| {
             Box::pin(async move {
-                let found = glint_core::media::media_details_many(paths).await?;
+                let found = glint_core::media::media_details_many(paths)
+                    .await
+                    .map_err(|e| e.to_string())?;
                 Ok(found.into_iter().map(|d| d.map(Media::from)).collect())
             })
         }),

@@ -170,7 +170,9 @@ pub struct CoreMedia;
 impl MediaSource for CoreMedia {
     fn read(&self, paths: Vec<String>) -> Fut<Vec<Option<MediaFacts>>> {
         Box::pin(async move {
-            let found = glint_core::media::media_details_many(paths).await?;
+            let found = glint_core::media::media_details_many(paths)
+                .await
+                .map_err(|e| e.to_string())?;
             Ok(found.iter().map(|details| details.as_ref().map(facts_of)).collect())
         })
     }
