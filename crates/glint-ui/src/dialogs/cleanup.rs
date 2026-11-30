@@ -106,6 +106,7 @@ pub fn core_source() -> Source {
                 glint_core::cleanup::cleanup_scan(root, mode, lane)
                     .await
                     .map(Scan::from)
+                    .map_err(|e| e.to_string())
             })
         }),
         cancel: Arc::new(glint_core::cleanup::cancel_cleanup),

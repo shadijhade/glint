@@ -12,17 +12,39 @@
 //! Windows' own folder, the Recycle Bin and System Volume Information are left out. Nothing is
 //! removed here: the UI recycles what's chosen, which Ctrl+Z takes back.
 
-use crate::fsx::{blocking, ms_since};
+use crate::fsx::ms_since;
+use crate::host::async_runtime::{JoinError, spawn_blocking};
 use crate::proc::Slot;
 use serde::Serialize;
 use std::cmp::Reverse;
 use std::collections::{HashMap, HashSet};
-use std::io::{BufRead, BufReader, Read};
+use std::io::{self, BufRead, BufReader, Read};
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::sync::atomic::{AtomicBool, AtomicI64, AtomicUsize, Ordering};
 use std::sync::{Arc, LazyLock, Mutex};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
+
+/// Why a scan ended without a report.
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    /// Stop, or a newer scan in the same tab.
+    #[error("cancelled")]
+    Cancelled,
+    #[error("Failed to start fd: {0}")]
+    StartFd(io::Error),
+    #[error("Failed to open fd's output")]
+    FdOutput,
+    #[error("Couldn't start measuring: {0}")]
+    StartMeasuring(io::Error),
+    #[error("Couldn't read the sizes")]
+    MeasuringOutput,
+    /// From `proc` and `sizes`, whose errors are still text.
+    #[error("{0}")]
+    Other(String),
+    #[error(transparent)]
+    Task(#[from] JoinError),
+}
 
 /// What tells a folder of build output or cache from any folder of that name.
 #[derive(Debug, Clone, Copy)]
@@ -423,9 +445,9 @@ struct Run {
 }
 
 impl Run {
-    fn stopped(&self) -> Result<(), String> {
+    fn stopped(&self) -> Result<(), Error> {
         if self.stop.load(Ordering::Relaxed) {
-            Err("cancelled".into())
+            Err(Error::Cancelled)
         } else {
             Ok(())
         }
@@ -514,8 +536,8 @@ fn fd_paths(
     roots: &[String],
     skip: &[&str],
     run: &Run,
-) -> Result<Vec<String>, String> {
-    let mut command = crate::proc::tool("fd")?;
+) -> Result<Vec<String>, Error> {
+    let mut command = crate::proc::tool("fd").map_err(Error::Other)?;
     command
         .args(["--color=never", "--absolute-path", "--no-ignore"])
         .args(flags);
@@ -536,8 +558,8 @@ fn fd_paths(
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::null());
-    let mut child = crate::proc::spawn_tool(&mut command).map_err(|e| format!("Failed to start fd: {e}"))?;
-    let stdout = child.stdout.take().ok_or("Failed to open fd's output")?;
+    let mut child = crate::proc::spawn_tool(&mut command).map_err(Error::StartFd)?;
+    let stdout = child.stdout.take().ok_or(Error::FdOutput)?;
     let pid = run.child.replace(child);
     let mut found = Vec::new();
     for line in BufReader::new(stdout).lines() {
@@ -554,18 +576,18 @@ fn fd_paths(
 
 /// Sizes of `paths` (full paths) with pdu's engine in the sizing worker (sizes.rs): a run per hundred, so
 /// the command line stays short.
-fn sizes(paths: &[String], run: &Run) -> Result<HashMap<String, u64>, String> {
+fn sizes(paths: &[String], run: &Run) -> Result<HashMap<String, u64>, Error> {
     let mut sizes = HashMap::new();
     for chunk in paths.chunks(100) {
-        let mut command = crate::sizes::worker_command(2, 0.0, chunk)?;
-        let mut child = command.spawn().map_err(|e| format!("Couldn't start measuring: {e}"))?;
-        let mut stdout = child.stdout.take().ok_or("Couldn't read the sizes")?;
+        let mut command = crate::sizes::worker_command(2, 0.0, chunk).map_err(Error::Other)?;
+        let mut child = command.spawn().map_err(Error::StartMeasuring)?;
+        let mut stdout = child.stdout.take().ok_or(Error::MeasuringOutput)?;
         let pid = run.child.replace(child);
         let mut json = String::new();
         let _ = stdout.read_to_string(&mut json);
         run.child.finish(pid);
         run.stopped()?;
-        let tree = crate::sizes::parse_tree(&json)?;
+        let tree = crate::sizes::parse_tree(&json).map_err(Error::Other)?;
         // Several paths are children of a "(total)", each by its path as asked; one is the tree itself.
         let nodes = if tree.name == "(total)" && chunk.len() > 1 {
             tree.children
@@ -680,7 +702,7 @@ fn projects_changed(projects: &[PathBuf], skip: &HashSet<String>, stop: &AtomicB
 }
 
 /// Developer junk below `root`, biggest first.
-fn find_junk(root: &str, run: &Run, use_index: bool) -> Result<Report, String> {
+fn find_junk(root: &str, run: &Run, use_index: bool) -> Result<Report, Error> {
     let started = Instant::now();
     let mut engines = Engines::default();
     let names = names();
@@ -823,7 +845,7 @@ fn empty_from_index(root: &str, run: &Run) -> Option<(Vec<Dated>, Vec<String>)> 
 
 /// Empty folders from fd: the ones with nothing in them at all, then up from each while a folder
 /// holds only empty ones. Hidden folders aren't looked into, nor counted as empty.
-fn empty_from_fd(roots: &[String], run: &Run) -> Result<Vec<Dated>, String> {
+fn empty_from_fd(roots: &[String], run: &Run) -> Result<Vec<Dated>, Error> {
     let leaves = fd_paths(&["--type=directory", "--type=empty"], None, roots, &[], run)?;
     let tops: Vec<String> = roots.iter().map(|r| folder_key(r)).collect();
     let mut empty: HashSet<String> = leaves.iter().map(|p| p.to_lowercase()).collect();
@@ -864,7 +886,7 @@ fn empty_from_fd(roots: &[String], run: &Run) -> Result<Vec<Dated>, String> {
 }
 
 /// Empty folders below `root` (not `root` itself), outermost only, each checked on disk.
-fn find_empty(root: &str, run: &Run, use_index: bool) -> Result<Report, String> {
+fn find_empty(root: &str, run: &Run, use_index: bool) -> Result<Report, Error> {
     let started = Instant::now();
     let mut engines = Engines::default();
     let mut found = Vec::new();
@@ -930,7 +952,7 @@ fn held(path: &str) -> bool {
 }
 
 /// What programs left behind below `root`, biggest first, less what a program still has open.
-fn find_leftovers(root: &str, run: &Run, use_index: bool) -> Result<Report, String> {
+fn find_leftovers(root: &str, run: &Run, use_index: bool) -> Result<Report, Error> {
     let started = Instant::now();
     let mut engines = Engines::default();
     let mut found: HashMap<String, Found> = HashMap::new();
@@ -998,7 +1020,7 @@ const NOT_FOR_BIG: &[&str] = &["AppData"];
 /// Files of `at_least` bytes or more below `root`, biggest first, less Windows' own (the page file,
 /// the hibernation file: system files). Hidden folders and [`NOT_FOR_BIG`] aren't looked into:
 /// what's big there is a program's, not a file to recycle.
-fn find_big(root: &str, at_least: u64, run: &Run, use_index: bool) -> Result<Report, String> {
+fn find_big(root: &str, at_least: u64, run: &Run, use_index: bool) -> Result<Report, Error> {
     let started = Instant::now();
     let mut engines = Engines::default();
     let mut items = Vec::new();
@@ -1044,7 +1066,7 @@ fn find_big(root: &str, at_least: u64, run: &Run, use_index: bool) -> Result<Rep
     Ok(report(items, false, engines, 0, started))
 }
 
-fn scan(root: &str, mode: Mode, run: &Run, use_index: bool) -> Result<Report, String> {
+fn scan(root: &str, mode: Mode, run: &Run, use_index: bool) -> Result<Report, Error> {
     match mode {
         Mode::Junk => find_junk(root, run, use_index),
         Mode::Empty => find_empty(root, run, use_index),
@@ -1055,9 +1077,9 @@ fn scan(root: &str, mode: Mode, run: &Run, use_index: bool) -> Result<Report, St
 
 /// What Clean up's `mode` finds below `root`, for the tab `lane` (a newer scan there, or Stop, ends
 /// it). Nothing is removed.
-pub async fn cleanup_scan(root: String, mode: Mode, lane: String) -> Result<Report, String> {
+pub async fn cleanup_scan(root: String, mode: Mode, lane: String) -> Result<Report, Error> {
     let run = start(&lane);
-    blocking(move || {
+    spawn_blocking(move || {
         let report = scan(&root, mode, &run, true);
         let mut runs = RUNS.lock().unwrap_or_else(|e| e.into_inner());
         if runs.get(&lane).is_some_and(|r| Arc::ptr_eq(&r.stop, &run.stop)) {
@@ -1065,7 +1087,7 @@ pub async fn cleanup_scan(root: String, mode: Mode, lane: String) -> Result<Repo
         }
         report
     })
-    .await
+    .await?
 }
 
 #[cfg(test)]
@@ -1317,6 +1339,17 @@ mod tests {
         assert!(held(&path));
         drop(open);
         assert!(!held(&path));
+    }
+
+    #[test]
+    fn a_stopped_scan_is_cancelled() {
+        let run = Run::default();
+        run.stop.store(true, Ordering::Relaxed);
+        let dir = Scratch::new("stopped");
+        for mode in [Mode::Junk, Mode::Empty, Mode::Temporary, Mode::Big { at_least: 1 }] {
+            let stopped = scan(&dir.root(), mode, &run, false);
+            assert!(matches!(stopped, Err(Error::Cancelled)), "{stopped:?}");
+        }
     }
 
     #[test]
