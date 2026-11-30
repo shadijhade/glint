@@ -170,7 +170,7 @@ fn each_command_runs_what_it_names_on_the_selected_paths() {
 
 /// Opens the palette over `inputs` (as `open_with` does over what it reads).
 fn open_over(w: &mut World, inputs: Inputs, labels: Vec<String>) {
-    let sources: Sources = w.sources(Vec::new());
+    let sources: Sources = w.sources();
     w.cx.update(|window, cx| {
         super::super::keys::ensure_bound(cx);
         let view = cx.new(|cx| Palette::new(inputs, sources, window, cx));
@@ -178,7 +178,7 @@ fn open_over(w: &mut World, inputs: Inputs, labels: Vec<String>) {
         window.open_dialog(cx, move |dialog, _window, _cx| dialog.p_0().child(view.clone()));
     });
     w.cx.run_until_parked();
-    // What came back from the background (tools, zoxide) listed the commands again, without the labels.
+    // What came back from the background (the tools) listed the commands again, without the labels.
     w.give_labels(&labels);
 }
 

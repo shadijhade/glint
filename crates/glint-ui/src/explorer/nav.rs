@@ -7,7 +7,6 @@
 //! dropped: it changes nothing, and its `Task` resolves `false`.
 
 use super::model::Explorer;
-use super::source::Effect;
 use super::types::*;
 use crate::startup::ReadingNote;
 use glint_model::archives::needs_password;
@@ -572,8 +571,6 @@ impl Explorer {
         let keep_history = !options.no_history && was_ready && !same;
         // The place the tab leaves, as it is now: Back brings it back.
         let left = (was_ready && (keep_history || restore.is_some())).then(|| state.visit());
-        let has_listing = listing.is_some();
-        let archived = listing.as_ref().is_some_and(|l| l.archive.is_some());
         // The folder left: a big one's entries are freed away from this thread.
         super::model::let_go(state.shared_entries(), cx);
         self.update_tab(id, |tab| {
@@ -631,10 +628,6 @@ impl Explorer {
             }
             if remembered {
                 cx.emit(ExplorerEvent::MemoryChanged);
-            }
-            // A folder on disk (not one in an archive) for zoxide too, when history is shared with it.
-            if is_folder_path(&path) && has_listing && !archived && super::model::Prefs::one(cx, |s| s.zoxide) {
-                self.source.effect(Effect::ZoxideAdd(path.clone()));
             }
             if path == THIS_PC {
                 self.refresh_drives(cx).detach();

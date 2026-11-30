@@ -201,62 +201,29 @@ pub fn status_line(engine: &str, fuzzy: bool, count: usize, limited: bool, elaps
 
 // ---- Folders you use most ---------------------------------------------------------------------------------
 
-/// How much a folder is used: its visits here (frecency) and its zoxide score, together.
-fn used_score(path: &str, visits: &HashMap<&str, Visit>, zoxide: &HashMap<String, f64>, now: i64) -> f64 {
-    visits.get(path).map_or(0.0, |visit| frecency(visit, now))
-        + zoxide.get(&path.to_lowercase()).copied().unwrap_or(0.0)
-}
-
-/// The folders used most, here and (shared) in terminals, best first. `visits` are Glint's, in the order they were
-/// first made; `zoxide` is zoxide's list with scores. A folder both know (whatever the case) is listed once, under
-/// Glint's spelling, in the place it came first; zoxide's folders only add what Glint doesn't know.
+/// The folders used most, best first. A folder visited under several spellings (in upper and lower case) is listed once,
+/// under the last one.
 ///
 /// The command palette ranks the folders it offers the same way, with its own copy.
-pub fn used_folders<'a>(
-    visits: impl IntoIterator<Item = (&'a str, Visit)>,
-    zoxide: &[(String, f64)],
-    limit: usize,
-    now: i64,
-) -> Vec<String> {
-    let visits: Vec<(&str, Visit)> = visits.into_iter().collect();
-    let by_path: HashMap<&str, Visit> = visits.iter().copied().collect();
-    let scores: HashMap<String, f64> = zoxide
-        .iter()
-        .map(|(path, score)| (path.to_lowercase(), *score))
-        .collect();
-    // Lower-case spelling → place in `all`.
+pub fn used_folders<'a>(visits: impl IntoIterator<Item = (&'a str, Visit)>, limit: usize, now: i64) -> Vec<String> {
+    // Lower-case spelling → place in `folders`.
     let mut place: HashMap<String, usize> = HashMap::new();
-    let mut all: Vec<String> = Vec::new();
-    let mut put = |path: &str, replace: bool| {
-        let key = path.to_lowercase();
-        match place.get(&key) {
-            Some(&at) => {
-                if let (true, Some(slot)) = (replace, all.get_mut(at)) {
-                    *slot = path.to_string();
-                }
-            }
-            None => {
-                place.insert(key, all.len());
-                all.push(path.to_string());
-            }
+    let mut folders: Vec<(&str, f64)> = Vec::new();
+    for (path, visit) in visits {
+        let folder = (path, frecency(&visit, now));
+        let at = *place.entry(path.to_lowercase()).or_insert(folders.len());
+        match folders.get_mut(at) {
+            Some(slot) => *slot = folder,
+            None => folders.push(folder),
         }
-    };
-    for (path, _) in &visits {
-        put(path, true);
     }
-    // zoxide's folders only add what Glint doesn't know already.
-    for (path, _) in zoxide {
-        put(path, false);
-    }
-    let mut ranked: Vec<(String, f64)> = all
+    // A stable sort, best first.
+    folders.sort_by(|a, b| b.1.total_cmp(&a.1));
+    folders
         .into_iter()
-        .map(|path| {
-            let score = used_score(&path, &by_path, &scores, now);
-            (path, score)
-        })
-        .collect();
-    ranked.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal));
-    ranked.into_iter().take(limit).map(|(path, _)| path).collect()
+        .take(limit)
+        .map(|(path, _)| path.to_string())
+        .collect()
 }
 
 /// A used folder as a result row: a folder, named by its last part (the whole path for a drive).
@@ -441,35 +408,20 @@ mod tests {
     }
 
     #[test]
-    fn used_folders_add_visits_and_zoxide_scores_once_per_folder() {
+    fn used_folders_are_listed_once_and_the_most_used_first() {
         let now = 10 * 24 * 3_600_000;
         let day = |n: i64| now - n * 24 * 3_600_000;
+        let visit = |count, last| Visit { count, last };
         let visits = [
-            (
-                r"C:\Work",
-                Visit {
-                    count: 10,
-                    last: day(30),
-                },
-            ), // 2.5
-            (r"C:\Photos", Visit { count: 1, last: day(0) }), // 4 (opened within the hour)
-            (
-                r"C:\Old",
-                Visit {
-                    count: 1,
-                    last: day(30),
-                },
-            ), // 0.25
+            (r"C:\Work", visit(10, day(30))),  // 2.5
+            (r"C:\Photos", visit(1, day(30))), // 0.25, and replaced by the next spelling
+            (r"C:\Old", visit(1, day(30))),    // 0.25
+            (r"c:\photos", visit(1, day(0))),  // 4 (opened within the hour)
         ];
-        let zoxide = vec![
-            ("c:\\photos".to_string(), 3.0),    // the same folder in another case: 7 together
-            (r"D:\Elsewhere".to_string(), 4.0), // zoxide's alone
-            (r"E:\Cold".to_string(), 0.1),
-        ];
-        let used = used_folders(visits, &zoxide, 3, now);
-        assert_eq!(used, [r"C:\Photos", r"D:\Elsewhere", r"C:\Work"]);
+        assert_eq!(used_folders(visits, 8, now), [r"c:\photos", r"C:\Work", r"C:\Old"]);
+        assert_eq!(used_folders(visits, 1, now), [r"c:\photos"]);
         // Ties keep the order the folders came in.
-        let tie = used_folders([(r"C:\A", Visit::default()), (r"C:\B", Visit::default())], &[], 8, now);
+        let tie = used_folders([(r"C:\A", Visit::default()), (r"C:\B", Visit::default())], 8, now);
         assert_eq!(tie, [r"C:\A", r"C:\B"]);
     }
 

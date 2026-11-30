@@ -6462,27 +6462,6 @@ msgstr ""
 msgid "Clear folders"
 msgstr "Ordner löschen"
 
-#: crates/glint-ui/src/components/settings/general.rs
-#: crates/glint-ui/src/components/settings/pages.rs
-msgid "Share folder history with zoxide"
-msgstr "Ordnerverlauf mit zoxide teilen"
-
-#: crates/glint-ui/src/components/settings/general.rs
-msgid ""
-"Ctrl+K and quick search rank the folders you cd to in a terminal too, and z "
-"there finds the folders you open here"
-msgstr ""
-"Ctrl+K und die Schnellsuche reihen auch die Ordner ein, in die Sie in einem "
-"Terminal per cd wechseln, und z findet dort die Ordner, die Sie hier öffnen"
-
-#: crates/glint-ui/src/components/settings/general.rs
-msgid ""
-"zoxide, the smarter cd for terminals, isn't installed: Glint uses the one on "
-"your PATH (winget install ajeetdsouza.zoxide)"
-msgstr ""
-"zoxide, das klügere cd für Terminals, ist nicht installiert: Glint verwendet "
-"das in Ihrem PATH (winget install ajeetdsouza.zoxide)"
-
 #: crates/glint-ui/src/components/settings/instant.rs
 #: crates/glint-ui/src/notices.rs
 msgid "Instant search is updated"
@@ -11081,6 +11060,24 @@ msgstr ""
 #: crates/glint-ui/src/workspace.rs
 msgid "Properties are for files on disk"
 msgstr "Eigenschaften gibt es für Dateien auf dem Datenträger"
+
+#~ msgid "Share folder history with zoxide"
+#~ msgstr "Ordnerverlauf mit zoxide teilen"
+
+#~ msgid ""
+#~ "Ctrl+K and quick search rank the folders you cd to in a terminal too, and "
+#~ "z there finds the folders you open here"
+#~ msgstr ""
+#~ "Ctrl+K und die Schnellsuche reihen auch die Ordner ein, in die Sie in "
+#~ "einem Terminal per cd wechseln, und z findet dort die Ordner, die Sie "
+#~ "hier öffnen"
+
+#~ msgid ""
+#~ "zoxide, the smarter cd for terminals, isn't installed: Glint uses the one "
+#~ "on your PATH (winget install ajeetdsouza.zoxide)"
+#~ msgstr ""
+#~ "zoxide, das klügere cd für Terminals, ist nicht installiert: Glint "
+#~ "verwendet das in Ihrem PATH (winget install ajeetdsouza.zoxide)"
 
 #~ msgid "Command palette: folders and commands (= and a sum works it out)"
 #~ msgstr ""

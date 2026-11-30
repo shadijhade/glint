@@ -168,49 +168,6 @@ pub fn by_exe(exe: &str) -> Option<&'static Tool> {
     TOOLS.iter().find(|t| t.exe.eq_ignore_ascii_case(exe))
 }
 
-/// A shell or runtime Glint uses when it is on this PC's PATH, and never downloads, updates or removes: the
-/// ones people install for themselves. Without it the feature that wants it says how to get it and carries on.
-pub struct Runtime {
-    pub id: &'static str,
-    pub name: &'static str,
-    /// Its file name, without `.exe`.
-    pub exe: &'static str,
-    /// Its winget package, for the hint that says how to install it.
-    pub winget: &'static str,
-}
-
-pub static RUNTIMES: &[Runtime] = &[
-    // Folder history shared with the terminals' `z` (Settings → History).
-    Runtime {
-        id: "zoxide",
-        name: "zoxide",
-        exe: "zoxide",
-        winget: "ajeetdsouza.zoxide",
-    },
-];
-
-pub fn runtime(id: &str) -> Option<&'static Runtime> {
-    RUNTIMES.iter().find(|r| r.id == id)
-}
-
-/// A runtime found on this PC's PATH (or where winget and Scoop put programs), ready to run without a console
-/// window; an error that says how to install it otherwise.
-pub fn runtime_command(id: &str) -> Result<Command, String> {
-    let runtime = runtime(id).ok_or_else(|| format!("No runtime is called {id}"))?;
-    let (exe, _) = proc::locate(runtime.exe).ok_or_else(|| not_installed(runtime))?;
-    let mut command = Command::new(exe);
-    proc::no_window(&mut command);
-    Ok(command)
-}
-
-/// What to say of a runtime that isn't on this PC: Glint doesn't download it, so how to get it.
-fn not_installed(runtime: &Runtime) -> String {
-    format!(
-        "{} isn't installed. Glint uses the one on your PATH: winget install {}",
-        runtime.name, runtime.winget
-    )
-}
-
 /// Glint's own tools folder: `tools` in the app's local data folder, per user. Set at start.
 static DIR: OnceLock<PathBuf> = OnceLock::new();
 
@@ -1554,34 +1511,6 @@ mod tests {
             offered, expected,
             "installer/tools.nsh's rows (id, kind, program, package) differ from TOOLS"
         );
-    }
-
-    /// The runtimes are found on PATH only: none is also a tool Glint downloads, each says how to install it, and
-    /// one that isn't there is reported with that hint rather than a download.
-    #[test]
-    fn the_runtimes_are_looked_for_on_path_and_never_downloaded() {
-        for (i, runtime) in RUNTIMES.iter().enumerate() {
-            assert!(
-                RUNTIMES[i + 1..]
-                    .iter()
-                    .all(|other| other.id != runtime.id && other.exe != runtime.exe),
-                "{} is listed twice",
-                runtime.id
-            );
-            assert!(
-                get(runtime.id).is_none() && by_exe(runtime.exe).is_none(),
-                "{} is a tool too",
-                runtime.id
-            );
-            assert!(!runtime.winget.is_empty(), "{} has no package to name", runtime.id);
-        }
-        assert!(runtime("sendme").is_none());
-        // A runtime that isn't on this PC says how to get it.
-        assert_eq!(
-            not_installed(runtime("zoxide").unwrap()),
-            "zoxide isn't installed. Glint uses the one on your PATH: winget install ajeetdsouza.zoxide"
-        );
-        assert!(runtime_command("nothing").unwrap_err().contains("No runtime"));
     }
 
     #[test]

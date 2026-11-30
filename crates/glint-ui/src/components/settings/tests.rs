@@ -25,7 +25,6 @@ pub struct Fake {
     pub calls: Mutex<Vec<String>>,
     pub index: Mutex<IndexInfo>,
     pub tools: Mutex<Vec<ToolInfo>>,
-    pub zoxide_installed: Mutex<bool>,
     /// The next answers of the pickers, in order (`None` is "cancelled").
     pub picks: Mutex<VecDeque<Option<String>>>,
     pub integration_available: bool,
@@ -48,7 +47,6 @@ impl Fake {
                 tool("jaq", "jaq", None),
                 tool("7zip", "7-Zip", None),
             ]),
-            zoxide_installed: Mutex::new(false),
             picks: Mutex::new(VecDeque::new()),
             integration_available: true,
             fail_next: Mutex::new(None),
@@ -164,10 +162,6 @@ impl Backend for Fake {
                 path: "C:\\wt.exe".into(),
             },
         ]))
-    }
-
-    fn zoxide_installed(&self) -> Fut<bool> {
-        ready(Ok(*lock(&self.zoxide_installed)))
     }
 
     fn explorer_integration(&self) -> Fut<verbs::Integration> {

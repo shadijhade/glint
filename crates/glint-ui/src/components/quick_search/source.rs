@@ -63,9 +63,6 @@ pub trait Source {
     /// Ends the search in flight, if there is one.
     fn cancel(&self);
 
-    /// zoxide's folders with their scores, empty when it isn't installed.
-    fn zoxide(&self) -> Fut<Vec<(String, f64)>>;
-
     /// Opens a file with its app, a program, a folder in File Explorer's way: `Some(folder)` when the item was a
     /// shortcut to a folder, for Glint to open.
     fn open(&self, path: String) -> Fut<Result<Option<String>, String>>;
@@ -181,18 +178,6 @@ impl Source for CoreSource {
                 glint_core::find::cancel_find(state, LANE.to_string());
             }
         });
-    }
-
-    fn zoxide(&self) -> Fut<Vec<(String, f64)>> {
-        let running = core_bridge::run(glint_core::zoxide::zoxide_folders());
-        Box::pin(async move {
-            running
-                .await
-                .and_then(|listed| listed)
-                .ok()
-                .flatten()
-                .unwrap_or_default()
-        })
     }
 
     fn open(&self, path: String) -> Fut<Result<Option<String>, String>> {

@@ -6448,27 +6448,6 @@ msgstr "تعرض لوحة الأوامر (Ctrl+K) المجلدات الأكثر 
 msgid "Clear folders"
 msgstr "مسح المجلدات"
 
-#: crates/glint-ui/src/components/settings/general.rs
-#: crates/glint-ui/src/components/settings/pages.rs
-msgid "Share folder history with zoxide"
-msgstr "مشاركة سجل المجلدات مع zoxide"
-
-#: crates/glint-ui/src/components/settings/general.rs
-msgid ""
-"Ctrl+K and quick search rank the folders you cd to in a terminal too, and z "
-"there finds the folders you open here"
-msgstr ""
-"يرتّب Ctrl+K والبحث السريع المجلدات التي تنتقل إليها بالأمر cd في الطرفية "
-"أيضًا، ويعثر الأمر z هناك على المجلدات التي تفتحها هنا"
-
-#: crates/glint-ui/src/components/settings/general.rs
-msgid ""
-"zoxide, the smarter cd for terminals, isn't installed: Glint uses the one on "
-"your PATH (winget install ajeetdsouza.zoxide)"
-msgstr ""
-"zoxide، الأمر cd الأذكى للطرفيات، غير مثبّت: يستخدم Glint النسخة الموجودة في "
-"PATH (winget install ajeetdsouza.zoxide)"
-
 #: crates/glint-ui/src/components/settings/instant.rs
 #: crates/glint-ui/src/notices.rs
 msgid "Instant search is updated"
@@ -11224,6 +11203,23 @@ msgstr "لعنصر داخل أرشيف، يعرض جزء المعاينة (Alt+P
 #: crates/glint-ui/src/workspace.rs
 msgid "Properties are for files on disk"
 msgstr "الخصائص متاحة للملفات الموجودة على القرص"
+
+#~ msgid "Share folder history with zoxide"
+#~ msgstr "مشاركة سجل المجلدات مع zoxide"
+
+#~ msgid ""
+#~ "Ctrl+K and quick search rank the folders you cd to in a terminal too, and "
+#~ "z there finds the folders you open here"
+#~ msgstr ""
+#~ "يرتّب Ctrl+K والبحث السريع المجلدات التي تنتقل إليها بالأمر cd في الطرفية "
+#~ "أيضًا، ويعثر الأمر z هناك على المجلدات التي تفتحها هنا"
+
+#~ msgid ""
+#~ "zoxide, the smarter cd for terminals, isn't installed: Glint uses the one "
+#~ "on your PATH (winget install ajeetdsouza.zoxide)"
+#~ msgstr ""
+#~ "zoxide، الأمر cd الأذكى للطرفيات، غير مثبّت: يستخدم Glint النسخة الموجودة "
+#~ "في PATH (winget install ajeetdsouza.zoxide)"
 
 #~ msgid "Command palette: folders and commands (= and a sum works it out)"
 #~ msgstr "لوحة الأوامر: المجلدات والأوامر (اكتب = وعملية حسابية لحساب ناتجها)"

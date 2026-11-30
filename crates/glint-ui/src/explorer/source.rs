@@ -49,8 +49,6 @@ pub enum Effect {
     /// The first folder was painted: with `GLINT_BENCH_START` set, the time since start is written and Glint
     /// quits (`bench_first_folder`, startup.rs; a no-op otherwise).
     BenchFirstFolder,
-    /// A folder opened goes to zoxide, when history is shared with it (`zoxide_add`).
-    ZoxideAdd(String),
 }
 
 /// Everything the explorer reads from or tells to the outside world.
@@ -823,7 +821,6 @@ impl Source for CoreSource {
                 glint_core::host::async_runtime::spawn_blocking(move || glint_core::startup::startup_hint(paths));
             }
             Effect::BenchFirstFolder => glint_core::startup::bench_first_folder(self.app.clone()),
-            Effect::ZoxideAdd(path) => glint_core::zoxide::zoxide_add(path),
         }
     }
 }

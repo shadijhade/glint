@@ -410,8 +410,6 @@ pub struct Settings {
     /// A folder's README.md above its list, and whether it's open (or folded to its title).
     pub show_readme: bool,
     pub readme_open: bool,
-    /// Folder history shared with zoxide, when it's installed.
-    pub zoxide: bool,
     /// Updates download in the background and install on quitting Glint or after a start with Windows (Settings →
     /// About); off, Glint only says a new version is out.
     pub auto_update: bool,
@@ -531,7 +529,6 @@ impl Default for Settings {
             growth_days: 7,
             show_readme: true,
             readme_open: false,
-            zoxide: false,
             auto_update: true,
             haptics: true,
             labels: default_labels(),
@@ -762,7 +759,6 @@ lenient_deserialize!(Settings {
     "growthDays" => growth_days,
     "showReadme" => show_readme,
     "readmeOpen" => readme_open,
-    "zoxide" => zoxide,
     "autoUpdate" => auto_update,
     "haptics" => haptics,
     "labels" => labels,
@@ -1126,7 +1122,7 @@ mod tests {
                 r#""quickShortcut":"Ctrl+Alt+F","keepInTray":false,"startWithWindows":false,"#,
                 r#""compareSubfolders":false,"compareContents":false,"columns":{{}},"previewWidth":null,"#,
                 r#""dualSplit":null,"gitTrusted":[],"growthDays":7,"showReadme":true,"readmeOpen":false,"#,
-                r#""zoxide":false,"autoUpdate":true,"haptics":true,"#,
+                r#""autoUpdate":true,"haptics":true,"#,
                 r#""labels":[{{"name":"Red","color":15680580}},{{"name":"Orange","color":16347926}},"#,
                 r#"{{"name":"Yellow","color":15381256}},{{"name":"Green","color":2278750}},"#,
                 r#"{{"name":"Blue","color":3900150}},{{"name":"Purple","color":11032055}},"#,

@@ -66,7 +66,7 @@ Five crates make a workspace (`Cargo.toml`): `crates/glint` is `Glint.exe` (a th
 | `crates/glint-core/src/verbs.rs`, `crates/glint-core/src/access.rs`, `crates/glint-ui/src/platform/launch.rs` | Folders from the command line and later launches (one copy runs at a time), File Explorer's *Open in Glint* entries and Win+E ([docs/explorer-integration.md](docs/explorer-integration.md)), and Get access for folders Windows keeps you out of |
 | `crates/glint-core/src/shellmenu.rs` | Windows' own context menu (Show more options): the shell's `IContextMenu`, with the messages its submenus need while it's open |
 | `crates/glint-ui/src/theme.rs`, `crates/glint-model/src/color.rs` | Windows 11's Mica and the accent color; colors as the theme's tokens |
-| `crates/glint-core/src/openers.rs`, `crates/glint-core/src/zoxide.rs` | Open in… (the editors and terminals found), and folder history shared with zoxide |
+| `crates/glint-core/src/openers.rs` | Open in… (the editors and terminals found) |
 | `crates/shadui-index/`, `crates/glint-core/src/index.rs` | The opt-in instant-search service (NTFS MFT + USN journal): names, folder sizes, maps, what grew and what moved ([docs/instant-search.md](docs/instant-search.md)); turning it on and off from the app |
 | `crates/glint/binaries/` | `pinned.json`: the versions and SHA-256 digests of the bundled `rg` and `fd`. `node scripts/fetch-tools.mjs` downloads the programs here; they are not in git |
 | `crates/glint/installer/` | The NSIS installer: its pages, hooks, look and artwork, and the **Extra tools** page ([crates/glint/installer/README.md](crates/glint/installer/README.md), [docs/releasing.md](docs/releasing.md#the-installer)) |

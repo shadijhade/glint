@@ -50,8 +50,8 @@ const RETIRED: &[&str] = &[
     // 0.14's sendme and dufs (Send to another PC, Share on this network), as Glint downloaded them.
     "tools/sendme",
     "tools/dufs",
-    // 0.14's ast-grep, onefetch and tokei (gone), and zoxide, just, uv, Bun and Nushell, which Glint now finds on the
-    // PATH and no longer downloads. One installed with winget or Scoop is the person's own.
+    // 0.14's ast-grep, onefetch, tokei, zoxide, just, uv, Bun and Nushell, as Glint downloaded them. One installed
+    // with winget or Scoop is the person's own.
     "tools/ast-grep",
     "tools/onefetch",
     "tools/tokei",

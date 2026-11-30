@@ -1641,11 +1641,9 @@ fn the_folder_shown_is_told_to_the_outside_world(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let h = harness(cx);
     standard_disk(&h.disk);
-    cx.update(|cx| crate::state::update(cx, |s| s.zoxide = true));
     assert!(h.go(cx, "C:\\a"));
     let effects = h.disk.effects();
     assert!(effects.contains(&Effect::ReportFolder("C:\\a".into())));
-    assert!(effects.contains(&Effect::ZoxideAdd("C:\\a".into())));
     // The hint for the next start comes a moment after the folders stop changing.
     assert!(!effects.iter().any(|e| matches!(e, Effect::StartupHint(_))));
     cx.executor().advance_clock(Duration::from_millis(1600));
@@ -1664,7 +1662,6 @@ fn the_folder_shown_is_told_to_the_outside_world(cx: &mut TestAppContext) {
             .count(),
         1
     );
-    cx.update(|cx| crate::state::update(cx, |s| s.zoxide = false));
 }
 
 #[gpui_kit::test]

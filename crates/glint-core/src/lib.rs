@@ -65,7 +65,6 @@ pub mod verbs;
 pub mod versions;
 pub mod watch;
 pub mod xray;
-pub mod zoxide;
 
 use crate::host::{State, Window};
 use fsx::blocking;

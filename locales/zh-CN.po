@@ -6224,24 +6224,6 @@ msgstr "命令面板（Ctrl+K）优先提供你最常用的文件夹"
 msgid "Clear folders"
 msgstr "清除文件夹"
 
-#: crates/glint-ui/src/components/settings/general.rs
-#: crates/glint-ui/src/components/settings/pages.rs
-msgid "Share folder history with zoxide"
-msgstr "与 zoxide 共享文件夹历史"
-
-#: crates/glint-ui/src/components/settings/general.rs
-msgid ""
-"Ctrl+K and quick search rank the folders you cd to in a terminal too, and z "
-"there finds the folders you open here"
-msgstr "Ctrl+K 和快速搜索也会对你在终端中 cd 到的文件夹排序，而 z 会找到你在此打开的文件夹"
-
-#: crates/glint-ui/src/components/settings/general.rs
-msgid ""
-"zoxide, the smarter cd for terminals, isn't installed: Glint uses the one on "
-"your PATH (winget install ajeetdsouza.zoxide)"
-msgstr ""
-"zoxide（更智能的终端 cd）未安装：Glint 使用你 PATH 上的（winget install ajeetdsouza.zoxide）"
-
 #: crates/glint-ui/src/components/settings/instant.rs
 #: crates/glint-ui/src/notices.rs
 msgid "Instant search is updated"
@@ -10635,6 +10617,20 @@ msgstr "对于压缩包内的内容，预览窗格（Alt+P）显示其详情。"
 #: crates/glint-ui/src/workspace.rs
 msgid "Properties are for files on disk"
 msgstr "属性适用于磁盘上的文件"
+
+#~ msgid "Share folder history with zoxide"
+#~ msgstr "与 zoxide 共享文件夹历史"
+
+#~ msgid ""
+#~ "Ctrl+K and quick search rank the folders you cd to in a terminal too, and "
+#~ "z there finds the folders you open here"
+#~ msgstr "Ctrl+K 和快速搜索也会对你在终端中 cd 到的文件夹排序，而 z 会找到你在此打开的文件夹"
+
+#~ msgid ""
+#~ "zoxide, the smarter cd for terminals, isn't installed: Glint uses the one "
+#~ "on your PATH (winget install ajeetdsouza.zoxide)"
+#~ msgstr ""
+#~ "zoxide（更智能的终端 cd）未安装：Glint 使用你 PATH 上的（winget install ajeetdsouza.zoxide）"
 
 #~ msgid "Command palette: folders and commands (= and a sum works it out)"
 #~ msgstr "命令面板：文件夹和命令（输入 = 加一个算式可计算）"

@@ -447,7 +447,6 @@ fn the_main_window_in_arabic_has_every_control_named(cx: &mut TestAppContext) {
 fn quiet_palette() -> crate::components::palette::Sources {
     use crate::components::palette::{Sources, Tools};
     Sources {
-        zoxide: std::sync::Arc::new(|| Box::pin(async { Ok(None) })),
         tools: std::sync::Arc::new(|_| Box::pin(async { Tools::default() })),
     }
 }

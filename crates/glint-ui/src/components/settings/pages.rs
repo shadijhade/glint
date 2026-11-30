@@ -314,11 +314,6 @@ pub const SEARCH: &[Entry] = &[
         glint_model::english!("Keep up to"),
         "history length limit",
     ),
-    entry(
-        Page::History,
-        glint_model::english!("Share folder history with zoxide"),
-        "zoxide terminal cd jump",
-    ),
     // Find files
     entry(
         Page::Find,

@@ -178,8 +178,6 @@ pub trait Backend: Send + Sync + 'static {
     fn cancel_install(&self, id: String);
     // Editors, File Explorer.
     fn openers(&self) -> Fut<Vec<openers::Opener>>;
-    /// Whether zoxide is on the PATH (History's switch waits for it).
-    fn zoxide_installed(&self) -> Fut<bool>;
     fn explorer_integration(&self) -> Fut<verbs::Integration>;
     fn set_explorer_integration(&self, menu: bool, by_default: bool, win_e: Option<bool>) -> Fut<verbs::Integration>;
     fn diagnostics(&self) -> Fut<String>;
@@ -279,10 +277,6 @@ impl Backend for CoreBackend {
 
     fn openers(&self) -> Fut<Vec<openers::Opener>> {
         core_bridge::call(openers::openers())
-    }
-
-    fn zoxide_installed(&self) -> Fut<bool> {
-        core_bridge::call(async { Ok(glint_core::zoxide::zoxide_installed().await) })
     }
 
     fn explorer_integration(&self) -> Fut<verbs::Integration> {

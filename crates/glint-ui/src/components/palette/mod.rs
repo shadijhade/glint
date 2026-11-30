@@ -7,7 +7,7 @@
 //! - [`commands::Command`], [`commands::all`]: the commands.
 //! - [`commands::results`], [`commands::rank`]: the ranking, and "Go to" for text that looks like a path.
 //! - [`commands::highlight_ranges`]: the matched letters, drawn by the view.
-//! - [`commands`] ranks the folders used, with zoxide's folders from [`Sources`].
+//! - [`commands`] ranks the folders used. [`Sources`] finds the editors.
 //!
 //! It is a dialog (the kit's dialog layer: the window behind is covered, Escape closes, focus returns where it was),
 //! without a title, placed near the top. The keys inside it (arrows, Enter, Escape, Tab) are bound here, not in
@@ -47,10 +47,6 @@ const TOP: f32 = 0.12;
 /// Rows seen at once before the list scrolls.
 const MOST_ROWS: usize = 11;
 
-/// zoxide's folders and their scores, or none when it isn't installed.
-pub type ZoxideSource =
-    Arc<dyn Fn() -> Pin<Box<dyn Future<Output = Result<Option<Vec<(String, f64)>>, String>> + Send>> + Send + Sync>;
-
 /// What the tools of the folder are, read in the background: the editors.
 #[derive(Clone, Debug, Default)]
 pub struct Tools {
@@ -64,17 +60,14 @@ pub type ToolsSource = Arc<dyn Fn(String) -> Pin<Box<dyn Future<Output = Tools> 
 /// Where the palette gets what takes work: glint-core in the app, fakes in tests.
 #[derive(Clone)]
 pub struct Sources {
-    /// zoxide's folders, asked for when history is shared with it (Settings → History).
-    pub zoxide: ZoxideSource,
     /// The editors, asked for when the palette opens.
     pub tools: ToolsSource,
 }
 
 impl Sources {
-    /// glint-core's `zoxide::zoxide_folders` and its openers.
+    /// glint-core's openers.
     pub fn core() -> Self {
         Sources {
-            zoxide: Arc::new(|| Box::pin(glint_core::zoxide::zoxide_folders())),
             tools: Arc::new(|_| {
                 Box::pin(async move {
                     let openers = glint_core::host::async_runtime::spawn(glint_core::openers::openers());
@@ -110,13 +103,12 @@ pub struct Palette {
     /// The highlighted result.
     active: usize,
     scroll: UniformListScrollHandle,
-    _zoxide_task: Option<Task<()>>,
     _tools_task: Option<Task<()>>,
     _subscription: Subscription,
 }
 
 impl Palette {
-    /// A palette over `inputs`, its box focused. Asks for zoxide's folders when `inputs` says they're shared.
+    /// A palette over `inputs`, its box focused.
     pub fn new(inputs: Inputs, sources: Sources, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let input = cx.new(|cx| InputState::new(window, cx).placeholder(t!("Type a folder, a path or a command…")));
         let subscription = cx.subscribe_in(&input, window, |this, _, event: &InputEvent, _, cx| {
@@ -139,37 +131,16 @@ impl Palette {
             rows: Vec::new(),
             active: 0,
             scroll: UniformListScrollHandle::new(),
-            _zoxide_task: None,
             _tools_task: None,
             _subscription: subscription,
         };
         palette.remake_results();
-        if state::settings(cx).zoxide {
-            palette._zoxide_task = Some(palette.ask_zoxide(cx));
-        }
         palette._tools_task = Some(palette.ask_tools(cx));
         // The dialog layer takes the focus when it opens; the box takes it from there.
         window.defer(cx, move |window, cx| {
             input.update(cx, |input, cx| input.focus(window, cx));
         });
         palette
-    }
-
-    /// Reads zoxide's folders again (each time the palette opens) and adds them to the list.
-    fn ask_zoxide(&self, cx: &mut Context<Self>) -> Task<()> {
-        let asking = (self.sources.zoxide)();
-        cx.spawn(async move |this, cx| {
-            let folders = core_bridge::run(asking).await.and_then(|r| r).ok().flatten();
-            if let Some(folders) = folders {
-                this.update(cx, |this, cx| {
-                    this.inputs.zoxide = folders;
-                    this.all = commands::all_with(&this.inputs, &this.labels);
-                    this.remake_results();
-                    cx.notify();
-                })
-                .ok();
-            }
-        })
     }
 
     /// Reads the editors (each time the palette opens) and adds their commands to the list.
@@ -679,7 +650,6 @@ pub fn read_inputs(cx: &mut App) -> Inputs {
                     .collect()
             })
             .unwrap_or_default(),
-        zoxide: Vec::new(),
         show_hidden: settings.show_hidden,
         show_preview: settings.show_preview_pane,
         tile_size: Some(settings.tile_size),

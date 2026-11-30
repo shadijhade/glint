@@ -8,7 +8,7 @@
 //! - [`window`]: [`prepare`], [`warm`], [`summon`], [`toggle`], [`hide`], [`close`].
 //! - [`Source`] (core in the app, a fake in tests) finds, opens and drags; see [`source`].
 //! - [`search`]: the words, the ranking and the status text.
-//! - [`search::used_folders`], the zoxide list the view keeps: the folders offered before anything is typed.
+//! - [`search::used_folders`]: the folders offered before anything is typed.
 //! - [`QuickSearchEvent::Reveal`]: show an item in Glint.
 //!
 //! # What start-up wires
@@ -152,8 +152,6 @@ pub struct QuickSearch {
     found: Vec<FileEntry>,
     /// The folders used most, shown before anything is typed.
     recent: Vec<FileEntry>,
-    /// zoxide's folders with their scores (empty while history isn't shared with it).
-    zoxide: Vec<(String, f64)>,
     /// The drives searched, read when summoned.
     roots: Vec<String>,
     status: SharedString,
@@ -209,7 +207,6 @@ impl QuickSearch {
             over_dialog: false,
             found: Vec::new(),
             recent: Vec::new(),
-            zoxide: Vec::new(),
             roots: Vec::new(),
             status: SharedString::default(),
             busy: false,
@@ -255,20 +252,6 @@ impl QuickSearch {
             input.focus(window, cx);
             input.select_all(window, cx);
         });
-        if state::settings(cx).zoxide {
-            let asked = self.source.zoxide();
-            cx.spawn(async move |this, cx| {
-                let folders = asked.await;
-                this.update(cx, |this, cx| {
-                    this.zoxide = folders;
-                    this.refresh_recent(cx);
-                })
-                .ok();
-            })
-            .detach();
-        } else if !self.zoxide.is_empty() {
-            self.zoxide.clear();
-        }
         let asked = self.source.drives();
         cx.spawn(async move |this, cx| {
             let drives = asked.await;
@@ -306,7 +289,7 @@ impl QuickSearch {
 
     // ---- The folders used most -------------------------------------------------------------------------
 
-    /// Recomputes the folders shown before anything is typed: Glint's visits and zoxide's folders together.
+    /// Recomputes the folders shown before anything is typed, from the visits.
     fn refresh_recent(&mut self, cx: &mut Context<Self>) {
         let now = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
@@ -314,7 +297,7 @@ impl QuickSearch {
         let visits: Vec<(&str, Visit)> = persistence::app(cx)
             .map(|saved| saved.visits.iter().map(|(path, visit)| (path, *visit)).collect())
             .unwrap_or_default();
-        let folders = used_folders(visits, &self.zoxide, USED_FOLDERS, now);
+        let folders = used_folders(visits, USED_FOLDERS, now);
         let recent: Vec<FileEntry> = folders.iter().map(|path| folder_entry(path)).collect();
         if recent != self.recent {
             self.recent = recent;

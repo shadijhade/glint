@@ -334,7 +334,7 @@ fn world(cx: &mut TestAppContext, name: &str) -> World {
 }
 
 impl World {
-    /// Lets background work (the listing, zoxide's folders on core's runtime) come back until `done`.
+    /// Lets background work (the listing, the editors on core's runtime) come back until `done`.
     fn settle(&mut self, mut done: impl FnMut(&mut World) -> bool) {
         for _ in 0..400 {
             self.cx.run_until_parked();
@@ -352,19 +352,15 @@ impl World {
         })
     }
 
-    /// Sources that share these zoxide folders.
-    fn sources(&self, zoxide: Vec<(String, f64)>) -> Sources {
+    /// Sources that find no editors.
+    fn sources(&self) -> Sources {
         Sources {
-            zoxide: Arc::new(move || {
-                let folders = zoxide.clone();
-                Box::pin(async move { Ok(Some(folders)) })
-            }),
             tools: Arc::new(|_| Box::pin(async { Tools::default() })),
         }
     }
 
     fn open(&mut self) {
-        let sources = self.sources(Vec::new());
+        let sources = self.sources();
         self.open_with(sources);
     }
 
@@ -527,17 +523,6 @@ fn typed_paths_are_gone_to(cx: &mut TestAppContext) {
     assert_eq!(w.results()[0], format!("Go to {DOCUMENTS}"));
     w.press("enter");
     w.settle(|w| w.path() == DOCUMENTS);
-}
-
-#[gpui_kit::test]
-fn zoxides_folders_join_the_list_when_history_is_shared(cx: &mut TestAppContext) {
-    let _guard = testing::lock();
-    let mut w = world(cx, "zoxide");
-    w.cx.update(|_, cx| state::update(cx, |s| s.zoxide = true));
-    let sources = w.sources(vec![("C:\\shared\\notes".into(), 12.)]);
-    w.open_with(sources);
-    w.settle(|w| w.results().iter().any(|r| r == "notes"));
-    w.cx.update(|_, cx| state::update(cx, |s| s.zoxide = false));
 }
 
 #[gpui_kit::test]

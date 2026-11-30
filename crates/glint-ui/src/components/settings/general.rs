@@ -805,7 +805,6 @@ impl SettingsView {
 
     fn history(&self, s: &Settings, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
         let (searches, visited) = persistence::app(cx).map_or((0, 0), |app| (app.history.len(), app.visits.len()));
-        let zoxide = self.zoxide_found;
         let rows = vec![
             self.flag(
                 "save-search-history",
@@ -830,15 +829,23 @@ impl SettingsView {
             ),
             setting_row(
                 if searches == 1 {
-                    t!("{n} search in the history", n = glint_model::format::format_count(searches))
+                    t!(
+                        "{n} search in the history",
+                        n = glint_model::format::format_count(searches)
+                    )
                 } else {
-                    t!("{n} searches in the history", n = glint_model::format::format_count(searches))
+                    t!(
+                        "{n} searches in the history",
+                        n = glint_model::format::format_count(searches)
+                    )
                 },
                 None,
-                vec![widgets::button("history-clear", t!("Clear history"), None)
-                    .disabled(searches == 0)
-                    .on_click(|_, window, cx| clear_with_undo(Clear::History, window, cx))
-                    .into_any_element()],
+                vec![
+                    widgets::button("history-clear", t!("Clear history"), None)
+                        .disabled(searches == 0)
+                        .on_click(|_, window, cx| clear_with_undo(Clear::History, window, cx))
+                        .into_any_element(),
+                ],
                 t,
             )
             .into_any_element(),
@@ -849,28 +856,12 @@ impl SettingsView {
                     t!("{n} folders remembered", n = glint_model::format::format_count(visited))
                 },
                 Some(t!("The command palette (Ctrl+K) offers the folders you use most first")),
-                vec![widgets::button("visits-clear", t!("Clear folders"), None)
-                    .disabled(visited == 0)
-                    .on_click(|_, window, cx| clear_with_undo(Clear::Visits, window, cx))
-                    .into_any_element()],
-                t,
-            )
-            .into_any_element(),
-            widgets::switch_row(
-                "zoxide",
-                t!("Share folder history with zoxide"),
-                Some(if zoxide {
-                    t!("Ctrl+K and quick search rank the folders you cd to in a terminal too, and z there finds the folders you open here")
-                } else {
-                    t!("zoxide, the smarter cd for terminals, isn't installed: Glint uses the one on your PATH (winget install ajeetdsouza.zoxide)")
-                }),
-                s.zoxide,
-                !zoxide && !s.zoxide,
-                |on, _, cx| {
-                    // Nothing is refreshed here: the palette and quick search ask for zoxide's folders each time they
-                    // open, while this setting is on.
-                    state::update(cx, |s| s.zoxide = on)
-                },
+                vec![
+                    widgets::button("visits-clear", t!("Clear folders"), None)
+                        .disabled(visited == 0)
+                        .on_click(|_, window, cx| clear_with_undo(Clear::Visits, window, cx))
+                        .into_any_element(),
+                ],
                 t,
             )
             .into_any_element(),

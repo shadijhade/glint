@@ -253,8 +253,6 @@ pub struct Inputs {
     pub remotes: Vec<RemoteConnection>,
     /// How often and how lately folders were opened.
     pub visits: Vec<(String, Visit)>,
-    /// zoxide's folders and scores, when history is shared with it.
-    pub zoxide: Vec<(String, f64)>,
     /// The settings that change what is offered.
     pub show_hidden: bool,
     /// See `show_hidden`.
@@ -311,51 +309,37 @@ pub struct ArchiveTop {
     pub single_file: bool,
 }
 
-/// How much each folder is used: its visits here (frecency) and its zoxide score, together. Built once per list: asked
-/// for every candidate folder with a scan of both lists each time, opening the palette with a few thousand visits and
-/// zoxide entries lowercased millions of strings.
-struct UsedScores<'a> {
-    /// The first visit of each exact path (as `find` took it).
-    visits: HashMap<&'a str, f64>,
-    /// The first zoxide score of each lowercased path.
-    zoxide: HashMap<String, f64>,
-}
+/// The frecency of each folder visited. Made once per list, because looking through every visit for each folder offered
+/// is slow with thousands of them.
+struct UsedScores<'a>(HashMap<&'a str, f64>);
 
 impl<'a> UsedScores<'a> {
     fn new(inputs: &'a Inputs) -> Self {
-        let mut visits = HashMap::with_capacity(inputs.visits.len());
+        let mut scores = HashMap::with_capacity(inputs.visits.len());
         for (path, visit) in &inputs.visits {
-            visits
+            // The first visit of each exact path counts.
+            scores
                 .entry(path.as_str())
                 .or_insert_with(|| frecency(visit, inputs.now));
         }
-        let mut zoxide = HashMap::with_capacity(inputs.zoxide.len());
-        for (path, score) in &inputs.zoxide {
-            zoxide.entry(path.to_lowercase()).or_insert(*score);
-        }
-        UsedScores { visits, zoxide }
+        UsedScores(scores)
     }
 
     fn of(&self, path: &str) -> f64 {
-        self.visits.get(path).copied().unwrap_or(0.) + self.zoxide.get(&path.to_lowercase()).copied().unwrap_or(0.)
+        self.0.get(path).copied().unwrap_or(0.)
     }
 }
 
-/// The folders used most, here and (shared) in terminals, best first.
+/// The folders used most, best first.
 fn used_folders(inputs: &Inputs, scores: &UsedScores, limit: usize) -> Vec<String> {
-    let mut all: Vec<&String> = Vec::new();
     let mut seen = HashSet::new();
-    for path in inputs
+    let mut scored: Vec<(f64, &String)> = inputs
         .visits
         .iter()
-        .map(|(p, _)| p)
-        .chain(inputs.zoxide.iter().map(|(p, _)| p))
-    {
-        if seen.insert(path.to_lowercase()) {
-            all.push(path);
-        }
-    }
-    let mut scored: Vec<(f64, &String)> = all.into_iter().map(|path| (scores.of(path), path)).collect();
+        .map(|(path, _)| path)
+        .filter(|path| seen.insert(path.to_lowercase()))
+        .map(|path| (scores.of(path), path))
+        .collect();
     // A stable sort, best first.
     scored.sort_by(|a, b| b.0.total_cmp(&a.0));
     scored.into_iter().take(limit).map(|(_, path)| path.clone()).collect()

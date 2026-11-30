@@ -23,7 +23,6 @@ struct Log {
 struct FakeSource {
     drives: Vec<String>,
     corpus: Vec<FileEntry>,
-    zoxide: Vec<(String, f64)>,
     open_answer: Result<Option<String>, String>,
     dialog: bool,
     jump_answer: bool,
@@ -41,7 +40,6 @@ impl FakeSource {
                 folder(r"D:\Work\Reports"),
                 file(r"C:\Users\me\notes.txt", 12),
             ],
-            zoxide: Vec::new(),
             open_answer: Ok(None),
             dialog: false,
             jump_answer: true,
@@ -89,11 +87,6 @@ impl Source for FakeSource {
 
     fn cancel(&self) {
         self.log.borrow_mut().cancelled += 1;
-    }
-
-    fn zoxide(&self) -> Fut<Vec<(String, f64)>> {
-        let folders = self.zoxide.clone();
-        Box::pin(async move { folders })
     }
 
     fn open(&self, path: String) -> Fut<Result<Option<String>, String>> {
@@ -509,15 +502,22 @@ fn escape_puts_the_window_away_and_so_does_losing_the_foreground(cx: &mut TestAp
 #[gpui_kit::test]
 fn before_anything_is_typed_the_folders_used_most_are_offered(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut source = FakeSource::new();
-    source.zoxide = vec![(r"C:\Users\me\Projects".into(), 9.0), (r"D:\Work".into(), 3.0)];
-    let mut rig = rig(cx, false, source);
-    // History is shared with zoxide (the setting is read each time the window is summoned).
+    let mut rig = rig(cx, false, FakeSource::new());
+    // The visits are read each time the window is summoned.
+    let saved = std::env::temp_dir().join(format!("glint-quick-search-test-{}.json", std::process::id()));
+    let _ = std::fs::remove_file(&saved);
     rig.visual.update(|window, cx| {
-        state::update(cx, |s| s.zoxide = true);
+        persistence::init_at(cx, saved.clone());
+        persistence::update_app(cx, |app| {
+            let last = glint_model::format::now_ms();
+            for (path, count) in [(r"D:\Work", 3), (r"C:\Users\me\Projects", 9)] {
+                app.visits.insert(path.to_string(), Visit { count, last });
+            }
+        });
         rig.view.update(cx, |quick, cx| quick.shown(window, cx));
     });
     rig.settle();
+    let _ = std::fs::remove_file(&saved);
     assert!(rig.has("Folders you use most"));
     assert_eq!(rig.rows(), ["Projects", "Work"]);
     assert_eq!(rig.role("Projects"), Some(Role::ListBoxOption));
