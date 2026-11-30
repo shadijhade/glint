@@ -7,7 +7,7 @@ Glint ships these programs unmodified, as separate executables next to the app. 
 | [ripgrep](https://github.com/BurntSushi/ripgrep) (`rg.exe`) | 15.2.0 | Searching inside files | MIT (dual-licensed MIT or Unlicense) |
 | [fd](https://github.com/sharkdp/fd) (`fd.exe`) | 10.5.2 | Finding files by name | MIT (dual-licensed MIT or Apache-2.0) |
 
-Every Rust crate compiled into the app is listed with its license's text in [THIRD_PARTY_CRATES.md](THIRD_PARTY_CRATES.md), which the installer carries too (made by [cargo-about](https://github.com/EmbarkStudios/cargo-about): `npm run licenses`). npm packages bundled into the UI keep their own licenses; see `package-lock.json`. [foliate-js](https://github.com/johnfactotum/foliate-js) (the e-book reader, MIT, Copyright (c) 2022 John Factotum) is copied into `src/vendor/foliate` at a pinned commit, with its license file beside it. The crates that read archives and compressed files are also listed under [Archive support](#archive-support-compiled-into-the-app), with the license texts their terms ask to be passed on.
+Every Rust crate compiled into the app is listed with its license's text in [THIRD_PARTY_CRATES.md](THIRD_PARTY_CRATES.md), which the installer carries too (made by [cargo-about](https://github.com/EmbarkStudios/cargo-about): `npm run licenses`). The crates that read archives and compressed files are also listed under [Archive support](#archive-support-compiled-into-the-app), with the license texts their terms ask to be passed on.
 
 ## ripgrep
 
@@ -273,18 +273,18 @@ pdu's engine, the [parallel-disk-usage](https://github.com/KSXGitHub/parallel-di
 
 | Crate | Version | Used for | License |
 | :--- | :--- | :--- | :--- |
-| [zip](https://github.com/zip-rs/zip2) | 9.0.4 | Reading zip archives | MIT |
-| [sevenz-rust2](https://github.com/hasenbanck/sevenz-rust2) | 0.24.0 | Reading 7z archives | Apache-2.0 |
-| [lzma-rust2](https://github.com/hasenbanck/lzma-rust2) | 0.22.0 | LZMA, LZMA2 and XZ (.xz files too) | Apache-2.0 |
-| [flate2](https://github.com/rust-lang/flate2-rs) and [zlib-rs](https://github.com/trifectatechfoundation/zlib-rs) | 1.1.10, 0.6.8 | Deflate, and gzip (.gz files) | MIT or Apache-2.0; Zlib |
+| [zip](https://github.com/zip-rs/zip2) | 9.5.0 | Reading zip archives | MIT |
+| [sevenz-rust2](https://github.com/hasenbanck/sevenz-rust2) | 0.24.2 | Reading 7z archives | Apache-2.0 |
+| [lzma-rust2](https://github.com/hasenbanck/lzma-rust2) | 0.23.0 and 0.25.0 | LZMA, LZMA2 and XZ (.xz files too) | Apache-2.0 |
+| [flate2](https://github.com/rust-lang/flate2-rs) and [zlib-rs](https://github.com/trifectatechfoundation/zlib-rs) | 1.1.11, 0.6.8 | Deflate, and gzip (.gz files) | MIT or Apache-2.0; Zlib |
 | [deflate64](https://github.com/anatawa12/deflate64-rs) | 0.1.12 | Deflate64 (zip) | MIT |
-| [bzip2](https://github.com/trifectatechfoundation/bzip2-rs) and [libbz2-rs-sys](https://github.com/trifectatechfoundation/libbzip2-rs) | 0.6.1, 0.2.5 | BZip2 (.bz2 files too) | MIT or Apache-2.0; bzip2-1.0.6 |
+| [bzip2](https://github.com/trifectatechfoundation/bzip2-rs) and [libbz2-rs-sys](https://github.com/trifectatechfoundation/libbzip2-rs) | 0.6.1, 0.2.6 | BZip2 (.bz2 files too) | MIT or Apache-2.0; bzip2-1.0.6 |
 | [ruzstd](https://github.com/KillingSpark/zstd-rs) | 0.9.1 | Zstandard (zip entries, 7z blocks, .zst files) | MIT |
 | [lz4_flex](https://github.com/PSeitz/lz4_flex) | 0.14.0 | LZ4 (7z blocks, .lz4 files) | MIT |
 | [lzxd](https://github.com/Lonami/lzxd) | 0.2.7 | LZX (cabinets) | MIT or Apache-2.0 |
 | [msi](https://github.com/mdsteele/rust-msi) and [cfb](https://github.com/mdsteele/rust-cfb) | 0.10.0, 0.14.0 | Windows Installer packages' tables and streams | MIT |
 | UnRAR (through [unrar_sys](https://github.com/muja/unrar.rs)) | 7.1.0 (unrar_sys 0.5.8) | RAR archives | UnRAR license (below); unrar_sys MIT or Apache-2.0 |
-| [ppmd-rust](https://github.com/hasenbanck/ppmd-rust) | 1.5.0 | PPMd | CC0-1.0 or MIT-0 |
+| [ppmd-rust](https://github.com/hasenbanck/ppmd-rust) | 1.5.2 | PPMd | CC0-1.0 or MIT-0 |
 | [bitstream-io](https://github.com/tuffy/bitstream-io) | 4.10.0 | Shrink, Reduce and Implode (very old zips) | MIT or Apache-2.0 |
 
 The Apache License 2.0 is reproduced in full under [pdu](#pdu) above; CC0 and MIT-0 ask for no notice. This software uses bzip2 by Julian Seward, as its license appreciates being told.
@@ -544,345 +544,19 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 | Crate | Version | Used for | License |
 | :--- | :--- | :--- | :--- |
 | [gitoxide](https://github.com/GitoxideLabs/gitoxide) (`gix` and its `gix-*` crates) | 0.90.0 | Ships the line diff below | MIT or Apache-2.0 |
-| [gix-imara-diff](https://github.com/GitoxideLabs/gitoxide) (imara-diff, as gitoxide ships it) | 0.3.2 | Line diffs | Apache-2.0 |
+| [gix-imara-diff](https://github.com/GitoxideLabs/gitoxide) (imara-diff, as gitoxide ships it) | 0.3.3 | Line diffs | Apache-2.0 |
 
 The Apache License 2.0 is reproduced in full under [pdu](#pdu) above.
-
-## Terminal (compiled into the app)
-
-| Package | Version | Used for | License |
-| :--- | :--- | :--- | :--- |
-| [ghostty-web](https://github.com/coder/ghostty-web), with [Ghostty](https://github.com/ghostty-org/ghostty)'s terminal emulator built in as WebAssembly | 0.4.0 | Drawing the terminal under the files | MIT |
-| [xterm.js](https://github.com/xtermjs/xterm.js) (`@xterm/xterm`, `@xterm/addon-fit`) | 6.0.0, 0.11.0 | Drawing it when ghostty-web can't start | MIT |
-| [portable-pty](https://github.com/wezterm/wezterm) (from WezTerm) | 0.9.0 | Running shells in a Windows pseudo console | MIT |
-
-### ghostty-web
-
-```text
-MIT License
-
-Copyright (c) 2025 Coder
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-```
-
-### Ghostty
-
-```text
-MIT License
-
-Copyright (c) 2024 Mitchell Hashimoto, Ghostty contributors
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-```
-
-### xterm.js
-
-```text
-Copyright (c) 2017-2019, The xterm.js authors (https://github.com/xtermjs/xterm.js)
-Copyright (c) 2014-2016, SourceLair Private Company (https://www.sourcelair.com)
-Copyright (c) 2012-2013, Christopher Jeffrey (https://github.com/chjj/)
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in
-all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
-THE SOFTWARE.
-```
-
-`@xterm/addon-fit` carries the same license, as "Copyright (c) 2019, The xterm.js authors".
-
-### portable-pty
-
-```text
-MIT License
-
-Copyright (c) 2018 Wez Furlong
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-```
 
 ## Previews (compiled into the app)
 
 | Crate | Version | Used for | License |
 | :--- | :--- | :--- | :--- |
-| [comrak](https://github.com/kivikakk/comrak) | 0.57.0 | Markdown previews (GitHub's flavor) | BSD-2-Clause |
-| [calamine](https://github.com/tafia/calamine) | 0.37.0 | Excel and OpenDocument workbooks as tables | MIT |
-| [parquet](https://github.com/apache/arrow-rs) (Apache Arrow's, for Rust) | 60.0.0 | Parquet files as tables | Apache-2.0 |
-| [Zstandard](https://github.com/facebook/zstd) (through `zstd-sys`) | 1.5.7 | Parquet's Zstandard pages | BSD-3-Clause |
-| [snap](https://github.com/BurntSushi/rust-snappy) | 1.1.2 | Parquet's Snappy pages | BSD-3-Clause |
+| [calamine](https://github.com/tafia/calamine) | 0.38.0 | Excel and OpenDocument workbooks as tables | MIT |
 | [nom-exif](https://github.com/mindeng/nom-exif) | 3.8.0 | Photos' EXIF and videos' details | MIT |
-| [lofty](https://github.com/Serial-ATA/lofty-rs) | 0.25.4 | Songs' tags and covers | MIT or Apache-2.0 |
+| [lofty](https://github.com/Serial-ATA/lofty-rs) | 0.25.5 | Songs' tags and covers | MIT or Apache-2.0 |
 | [imagesize](https://github.com/Roughsketch/imagesize) | 0.15.0 | Pictures' sizes in pixels, for width: and height: | MIT |
 | [jaq](https://github.com/01mf02/jaq)'s readers (`jaq-json`, `jaq-fmts`, with `jaq-core` and `jaq-std`) | jaq-json 2.0.3, jaq-fmts 0.1.1 | Reading JSON, YAML and TOML for their tree (jq filters run in the jaq program, installed on demand) | MIT |
-
-### comrak
-
-```text
-Copyright (c) 2017–2025, Comrak contributors
-
-All rights reserved.
-
-Redistribution and use in source and binary forms, with or without
-modification, are permitted provided that the following conditions are met:
-
-    * Redistributions of source code must retain the above copyright
-      notice, this list of conditions and the following disclaimer.
-
-    * Redistributions in binary form must reproduce the above
-      copyright notice, this list of conditions and the following
-      disclaimer in the documentation and/or other materials provided
-      with the distribution.
-
-THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
-"AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
-LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
-A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
-OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
-SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
-LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
-DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
-THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
-(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
-OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
-
------
-
-cmark-gfm
-
-derived from https://github.com/github/cmark
-
-Copyright (c) 2014, John MacFarlane
-
-All rights reserved.
-
-Redistribution and use in source and binary forms, with or without
-modification, are permitted provided that the following conditions are met:
-
-    * Redistributions of source code must retain the above copyright
-      notice, this list of conditions and the following disclaimer.
-
-    * Redistributions in binary form must reproduce the above
-      copyright notice, this list of conditions and the following
-      disclaimer in the documentation and/or other materials provided
-      with the distribution.
-
-THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
-"AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
-LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
-A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
-OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
-SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
-LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
-DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
-THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
-(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
-OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
-
------
-
-houdini.h, houdini_href_e.c, houdini_html_e.c, houdini_html_u.c
-
-derive from https://github.com/vmg/houdini (with some modifications)
-
-Copyright (C) 2012 Vicent Martí
-
-Permission is hereby granted, free of charge, to any person obtaining a copy of
-this software and associated documentation files (the "Software"), to deal in
-the Software without restriction, including without limitation the rights to
-use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies
-of the Software, and to permit persons to whom the Software is furnished to do
-so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-
------
-
-buffer.h, buffer.c, chunk.h
-
-are derived from code (C) 2012 Github, Inc.
-
-Permission is hereby granted, free of charge, to any person obtaining a copy of
-this software and associated documentation files (the "Software"), to deal in
-the Software without restriction, including without limitation the rights to
-use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies
-of the Software, and to permit persons to whom the Software is furnished to do
-so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-
------
-
-utf8.c and utf8.c
-
-are derived from utf8proc
-(<http://www.public-software-group.org/utf8proc>),
-(C) 2009 Public Software Group e. V., Berlin, Germany.
-
-Permission is hereby granted, free of charge, to any person obtaining a
-copy of this software and associated documentation files (the "Software"),
-to deal in the Software without restriction, including without limitation
-the rights to use, copy, modify, merge, publish, distribute, sublicense,
-and/or sell copies of the Software, and to permit persons to whom the
-Software is furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in
-all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
-FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
-DEALINGS IN THE SOFTWARE.
-
------
-
-The normalization code in normalize.py was derived from the
-markdowntest project, Copyright 2013 Karl Dubost:
-
-The MIT License (MIT)
-
-Copyright (c) 2013 Karl Dubost
-
-Permission is hereby granted, free of charge, to any person obtaining
-a copy of this software and associated documentation files (the
-"Software"), to deal in the Software without restriction, including
-without limitation the rights to use, copy, modify, merge, publish,
-distribute, sublicense, and/or sell copies of the Software, and to
-permit persons to whom the Software is furnished to do so, subject to
-the following conditions:
-
-The above copyright notice and this permission notice shall be
-included in all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
-EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
-MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
-NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE
-LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
-OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
-WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
-
------
-
-The CommonMark spec (test/spec.txt) is
-
-Copyright (C) 2014-15 John MacFarlane
-
-Released under the Creative Commons CC-BY-SA 4.0 license:
-<http://creativecommons.org/licenses/by-sa/4.0/>.
-
------
-
-The test software in test/ is
-
-Copyright (c) 2014, John MacFarlane
-
-All rights reserved.
-
-Redistribution and use in source and binary forms, with or without
-modification, are permitted provided that the following conditions are met:
-
-    * Redistributions of source code must retain the above copyright
-      notice, this list of conditions and the following disclaimer.
-
-    * Redistributions in binary form must reproduce the above
-      copyright notice, this list of conditions and the following
-      disclaimer in the documentation and/or other materials provided
-      with the distribution.
-
-THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
-"AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
-LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
-A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
-OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
-SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
-LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
-DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
-THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
-(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
-OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
-```
 
 ### jaq
 
@@ -940,93 +614,6 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
-```
-
-### parquet
-
-Licensed under the Apache License 2.0, reproduced in full under [pdu](#pdu) above. Its NOTICE:
-
-```text
-Apache Arrow
-Copyright 2016-2026 The Apache Software Foundation
-
-This product includes software developed at
-The Apache Software Foundation (http://www.apache.org/).
-
-This product includes software from the chronoutil crate (MIT)
- * Copyright (c) 2020-2022 Oliver Margetts
- * https://github.com/olliemath/chronoutil
-
-This product includes software from the compact-thrift project (Apache 2.0)
- * Copyright Jörn Horstmann
- * https://github.com/jhorstmann/compact-thrift
-```
-
-### Zstandard
-
-```text
-BSD License
-
-For Zstandard software
-
-Copyright (c) Meta Platforms, Inc. and affiliates. All rights reserved.
-
-Redistribution and use in source and binary forms, with or without modification,
-are permitted provided that the following conditions are met:
-
- * Redistributions of source code must retain the above copyright notice, this
-   list of conditions and the following disclaimer.
-
- * Redistributions in binary form must reproduce the above copyright notice,
-   this list of conditions and the following disclaimer in the documentation
-   and/or other materials provided with the distribution.
-
- * Neither the name Facebook, nor Meta, nor the names of its contributors may
-   be used to endorse or promote products derived from this software without
-   specific prior written permission.
-
-THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
-ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
-WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
-DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR
-ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
-(INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
-LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON
-ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
-(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
-SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
-```
-
-### snap
-
-```text
-Copyright 2011, The Snappy-Rust Authors. All rights reserved.
-
-Redistribution and use in source and binary forms, with or without
-modification, are permitted provided that the following conditions are
-met:
-
-    * Redistributions of source code must retain the above copyright
-notice, this list of conditions and the following disclaimer.
-    * Redistributions in binary form must reproduce the above
-copyright notice, this list of conditions and the following disclaimer
-in the documentation and/or other materials provided with the
-distribution.
-    * Neither the name of the copyright holder nor the names of its
-contributors may be used to endorse or promote products derived from
-this software without specific prior written permission.
-
-THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
-"AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
-LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
-A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
-OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
-SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
-LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
-DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
-THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
-(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
-OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
 ### nom-exif
@@ -1170,50 +757,10 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## Meaning search (its model downloaded when first used)
-
-Text mode's Meaning search ranks passages with a model the installer doesn't include: Glint downloads it from Hugging Face (or from [a copy on Glint's GitHub releases](https://github.com/shadijhade/glint/releases/tag/potion-base-8M-bf8b056), the same files, where Hugging Face can't be reached) the first time it's asked to (**Download it** on its card, or **Settings → Tools**), pinned to one revision and checked against each file's SHA-256, into its own data folder. The model's tokenizer and the arithmetic that uses it are Glint's own code, with two crates compiled into the app.
-
-| Model or crate | Version | Used for | License |
-| :--- | :--- | :--- | :--- |
-| [potion-base-8M](https://huggingface.co/minishlab/potion-base-8M), from [Minish Lab](https://github.com/MinishLab/model2vec)'s Model2Vec: static embeddings distilled from BAAI's [bge-base-en-v1.5](https://huggingface.co/BAAI/bge-base-en-v1.5) | revision `bf8b056` | A vector for each word piece, averaged into a passage's meaning | MIT (as its model card declares) |
-| [unicode-normalization](https://github.com/unicode-rs/unicode-normalization) | 0.1.26 | Taking accents off letters, as the model's tokenizer does | MIT or Apache-2.0 |
-| [unicode-properties](https://github.com/unicode-rs/unicode-properties) | 0.1.4 | Telling letters from punctuation and invisible characters, as the tokenizer does | MIT or Apache-2.0 |
-
-### unicode-normalization and unicode-properties
-
-```text
-Copyright (c) 2015 The Rust Project Developers
-
-Permission is hereby granted, free of charge, to any
-person obtaining a copy of this software and associated
-documentation files (the "Software"), to deal in the
-Software without restriction, including without
-limitation the rights to use, copy, modify, merge,
-publish, distribute, sublicense, and/or sell copies of
-the Software, and to permit persons to whom the Software
-is furnished to do so, subject to the following
-conditions:
-
-The above copyright notice and this permission notice
-shall be included in all copies or substantial portions
-of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
-ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
-TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
-PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
-SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
-CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
-OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
-IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
-DEALINGS IN THE SOFTWARE.
-```
-
 ## Block clones (compiled into the app)
 
 | Crate | Version | Used for | License |
 | :--- | :--- | :--- | :--- |
-| [reflink-copy](https://github.com/cargo-bins/reflink-copy) | 0.1.30 | Find duplicates' Clone on ReFS and Dev Drives | MIT or Apache-2.0 |
+| [reflink-copy](https://github.com/cargo-bins/reflink-copy) | 0.1.32 | Cloning a file where a drive has no hard links, and telling which drives can clone (ReFS, Dev Drives) | MIT or Apache-2.0 |
 
 The Apache License 2.0 is reproduced in full under [pdu](#pdu) above.
