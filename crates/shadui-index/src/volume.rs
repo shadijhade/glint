@@ -12,14 +12,15 @@ use crate::tree::{Builder, RecordState, Tree, split_ref};
 use crate::win::{Handle, os_error, wide};
 use rayon::prelude::*;
 use std::alloc::{Layout, alloc_zeroed, dealloc};
+use std::fs::OpenOptions;
 use std::io;
 use std::ops::{Deref, DerefMut};
+use std::os::windows::fs::OpenOptionsExt;
 use std::path::Path;
 use std::sync::mpsc;
-use windows::Win32::Foundation::{GENERIC_READ, GENERIC_WRITE, MAX_PATH};
+use windows::Win32::Foundation::MAX_PATH;
 use windows::Win32::Storage::FileSystem::{
-    CreateFileW, FILE_FLAG_NO_BUFFERING, FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE, GetDriveTypeW,
-    GetLogicalDrives, GetVolumeInformationW, OPEN_EXISTING, ReadFile,
+    FILE_FLAG_NO_BUFFERING, GetDriveTypeW, GetLogicalDrives, GetVolumeInformationW, ReadFile,
 };
 use windows::Win32::System::IO::{CancelIoEx, DeviceIoControl, OVERLAPPED};
 use windows::Win32::System::Ioctl::{
@@ -138,23 +139,15 @@ pub fn fixed_indexed_drives() -> Vec<char> {
         .collect()
 }
 
+/// Opens the volume itself, which needs an administrator. Other programs can keep using it.
+fn open_volume(letter: char, options: &OpenOptions) -> io::Result<Handle> {
+    options.open(format!(r"\\.\{letter}:")).map(Handle::from)
+}
+
 impl Volume {
     pub fn open(letter: char) -> io::Result<Volume> {
-        let path = wide(format!(r"\\.\{letter}:"));
-        // SAFETY: `path` ends in a NUL and outlives the call; no security attributes and no template are passed.
-        let handle = unsafe {
-            CreateFileW(
-                PCWSTR(path.as_ptr()),
-                GENERIC_READ.0,
-                FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
-                None,
-                OPEN_EXISTING,
-                FILE_FLAG_NO_BUFFERING,
-                None,
-            )
-        }
-        .map_err(os_error)?;
-        let handle = Handle(handle);
+        let unbuffered = FILE_FLAG_NO_BUFFERING.0;
+        let handle = open_volume(letter, OpenOptions::new().read(true).custom_flags(unbuffered))?;
         let mut data = NTFS_VOLUME_DATA_BUFFER::default();
         // SAFETY: `NTFS_VOLUME_DATA_BUFFER` is integers alone (five of 64 bits, four of 32, five of 64): 96 bytes
         // with no padding.
@@ -603,45 +596,19 @@ impl Volume {
     /// Turns the journal on, with Windows' own default size (32 MiB). That changes the volume, so it
     /// takes a handle with write access.
     pub fn create_journal(&self) -> io::Result<()> {
-        let path = wide(format!(r"\\.\{}:", self.letter));
-        // SAFETY: `path` ends in a NUL and outlives the call; no security attributes and no template are passed.
-        let handle = unsafe {
-            CreateFileW(
-                PCWSTR(path.as_ptr()),
-                (GENERIC_READ | GENERIC_WRITE).0,
-                FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
-                None,
-                OPEN_EXISTING,
-                Default::default(),
-                None,
-            )
-        }
-        .map_err(os_error)?;
+        let handle = open_volume(self.letter, OpenOptions::new().read(true).write(true))?;
         let input = CREATE_USN_JOURNAL_DATA {
             MaximumSize: 32 << 20,
             AllocationDelta: 8 << 20,
         };
-        ioctl(&Handle(handle), FSCTL_CREATE_USN_JOURNAL, Some(&input), &mut []).map(|_| ())
+        ioctl(&handle, FSCTL_CREATE_USN_JOURNAL, Some(&input), &mut []).map(|_| ())
     }
 
     /// A second handle on the volume for waiting on the journal (`Waiter`): a blocking read holds its handle's
     /// file object, so it can't share the one the index reads records through.
     pub fn waiter(&self) -> io::Result<Waiter> {
-        let path = wide(format!(r"\\.\{}:", self.letter));
-        // SAFETY: `path` ends in a NUL and outlives the call; no security attributes and no template are passed.
-        let handle = unsafe {
-            CreateFileW(
-                PCWSTR(path.as_ptr()),
-                GENERIC_READ.0,
-                FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
-                None,
-                OPEN_EXISTING,
-                Default::default(),
-                None,
-            )
-        }
-        .map_err(os_error)?;
-        Ok(Waiter { handle: Handle(handle) })
+        let handle = open_volume(self.letter, OpenOptions::new().read(true))?;
+        Ok(Waiter { handle })
     }
 
     /// Reads journal records from `start` into `buf`; returns the bytes filled (the next USN, then
@@ -832,22 +799,19 @@ fn ioctl<I>(handle: &Handle, code: u32, input: Option<&I>, output: &mut [u8]) ->
 mod tests {
     use super::*;
     use crate::record::tests::RecordBuilder;
-    use std::os::windows::fs::OpenOptionsExt;
-    use std::os::windows::io::IntoRawHandle;
-    use windows::Win32::Foundation::HANDLE;
 
     /// Writes `disk` to a file, opens it with the flags a drive is opened with, and passes it to `work` as a volume
     /// with 1 KB clusters and records.
     fn with_volume<T>(tag: &str, disk: &[u8], mft_lcn: u64, work: impl FnOnce(&Volume) -> T) -> T {
         let path = std::env::temp_dir().join(format!("shadui-index-volume-{tag}-{}", std::process::id()));
         std::fs::write(&path, disk).unwrap();
-        let file = std::fs::OpenOptions::new()
+        let file = OpenOptions::new()
             .read(true)
             .custom_flags(FILE_FLAG_NO_BUFFERING.0)
             .open(&path)
             .unwrap();
         let volume = Volume {
-            handle: Handle(HANDLE(file.into_raw_handle())),
+            handle: file.into(),
             letter: 'T',
             geometry: Geometry {
                 bytes_per_sector: 512,

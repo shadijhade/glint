@@ -16,15 +16,16 @@ use crate::win::{Handle, os_error, wide};
 use std::collections::{HashMap, VecDeque};
 use std::fs;
 use std::io::{self, Read, Write};
+use std::os::windows::fs::OpenOptionsExt;
 use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Condvar, Mutex, mpsc};
 use windows::Win32::Foundation::{ERROR_NO_MORE_FILES, HANDLE};
 use windows::Win32::Storage::FileSystem::{
-    CreateFileW, ExtendedFileIdType, FILE_BASIC_INFO, FILE_FLAG_BACKUP_SEMANTICS, FILE_ID_128, FILE_ID_DESCRIPTOR,
+    ExtendedFileIdType, FILE_BASIC_INFO, FILE_FLAG_BACKUP_SEMANTICS, FILE_ID_128, FILE_ID_DESCRIPTOR,
     FILE_ID_DESCRIPTOR_0, FILE_ID_INFO, FILE_LIST_DIRECTORY, FILE_READ_ATTRIBUTES, FILE_SHARE_DELETE, FILE_SHARE_READ,
     FILE_SHARE_WRITE, FILE_STANDARD_INFO, FileBasicInfo, FileIdExtdDirectoryInfo, FileIdExtdDirectoryRestartInfo,
-    FileIdInfo, FileNameInfo, FileStandardInfo, GetFileInformationByHandleEx, OPEN_EXISTING, OpenFileById, SYNCHRONIZE,
+    FileIdInfo, FileNameInfo, FileStandardInfo, GetFileInformationByHandleEx, OpenFileById, SYNCHRONIZE,
 };
 use windows::core::PCWSTR;
 
@@ -154,21 +155,11 @@ fn enable_backup_privilege() {
 }
 
 fn open_dir(path: &str) -> io::Result<Handle> {
-    let path = wide(path);
-    // SAFETY: `path` ends in a NUL and outlives the call; no security attributes and no template are passed.
-    unsafe {
-        CreateFileW(
-            PCWSTR(path.as_ptr()),
-            (FILE_LIST_DIRECTORY | SYNCHRONIZE).0,
-            FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
-            None,
-            OPEN_EXISTING,
-            FILE_FLAG_BACKUP_SEMANTICS,
-            None,
-        )
-    }
-    .map(Handle)
-    .map_err(os_error)
+    fs::OpenOptions::new()
+        .access_mode((FILE_LIST_DIRECTORY | SYNCHRONIZE).0)
+        .custom_flags(FILE_FLAG_BACKUP_SEMANTICS.0)
+        .open(path)
+        .map(Handle::from)
 }
 
 /// One entry of a folder, as the walk finds it.
@@ -565,6 +556,40 @@ pub(crate) mod tests {
         r[74..76].copy_from_slice(&76u16.to_le_bytes());
         r[76..76 + units.len()].copy_from_slice(&units);
         r
+    }
+
+    #[test]
+    fn lists_a_folder_and_reads_its_items_by_id() {
+        // NTFS supports the same calls as ReFS, so this reads a temporary folder.
+        let dir = std::env::temp_dir().join(format!("shadui-index-refs-{}", std::process::id()));
+        fs::create_dir_all(dir.join("sub")).unwrap();
+        fs::write(dir.join("ünï.txt"), b"12345").unwrap();
+        let path = fs::canonicalize(&dir).unwrap().to_string_lossy().into_owned();
+        let letter = path.strip_prefix(r"\\?\").unwrap().chars().next().unwrap();
+        let folder = open_dir(&path).unwrap();
+
+        let (mut found, mut subfolders) = (Vec::new(), Vec::new());
+        list(&path, 7, &mut found, &mut subfolders).unwrap();
+        found.sort_by(|a, b| a.name.cmp(&b.name));
+        let items: Vec<(&str, u64, u128)> = found.iter().map(|f| (f.name.as_str(), f.size, f.parent)).collect();
+        assert_eq!(items, [("sub", 0, 7), ("ünï.txt", 5, 7)]);
+        assert_eq!(subfolders, [(format!(r"{path}\sub"), found[0].id)]);
+
+        let mut ids = Ids::with_root(1);
+        let (sub, file) = (ids.number(found[0].id), ids.number(found[1].id));
+        let sub = record_state(&folder, letter, &mut ids, sub).unwrap().unwrap();
+        let state = record_state(&folder, letter, &mut ids, file).unwrap().unwrap();
+        assert!(sub.dir && sub.size == 0 && sub.names[0].1 == "sub");
+        assert!(!state.dir && state.size == 5 && state.names[0].1 == "ünï.txt");
+        assert_eq!(state.modified, found[1].modified);
+        assert_eq!(state.names[0].0, sub.names[0].0, "both are in the same folder");
+
+        let missing = ids.number(u128::MAX >> 1);
+        assert!(record_state(&folder, letter, &mut ids, missing).unwrap().is_none());
+        let missing = open_dir(&format!(r"{path}\missing")).map(drop);
+        assert_eq!(missing.unwrap_err().kind(), io::ErrorKind::NotFound);
+        drop(folder);
+        fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

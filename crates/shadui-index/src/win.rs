@@ -1,8 +1,10 @@
 //! Small safe wrappers over the Win32 calls the service, the installer and the client share.
 
 use std::ffi::OsStr;
+use std::fs::File;
 use std::io;
 use std::os::windows::ffi::OsStrExt;
+use std::os::windows::io::IntoRawHandle;
 use std::path::PathBuf;
 use windows::Win32::Foundation::{CloseHandle, ERROR_SUCCESS, HANDLE, HLOCAL, LocalFree};
 use windows::Win32::Security::Authorization::{
@@ -87,6 +89,12 @@ impl Drop for Handle {
                 let _ = CloseHandle(self.0);
             }
         }
+    }
+}
+
+impl From<File> for Handle {
+    fn from(file: File) -> Self {
+        Handle(HANDLE(file.into_raw_handle()))
     }
 }
 

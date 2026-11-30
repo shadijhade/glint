@@ -22,7 +22,6 @@ use crate::tree::{Marked, Tree, make_ref};
 use crate::win::Handle;
 use std::ffi::c_void;
 use std::os::windows::fs::OpenOptionsExt;
-use std::os::windows::io::IntoRawHandle;
 use std::sync::RwLock;
 use windows::Wdk::Foundation::OBJECT_ATTRIBUTES;
 use windows::Wdk::Storage::FileSystem::{
@@ -58,12 +57,12 @@ const MARKS: [(&str, u64); 3] = [
 
 /// The root of drive `letter` (`X:\`) itself, opened for its attributes alone with every share mode.
 fn root_handle(letter: char) -> Option<Handle> {
-    let file = std::fs::OpenOptions::new()
+    std::fs::OpenOptions::new()
         .access_mode(FILE_READ_ATTRIBUTES)
         .custom_flags(FILE_FLAG_BACKUP_SEMANTICS.0 | FILE_FLAG_OPEN_REPARSE_POINT.0)
         .open(format!("{letter}:\\"))
-        .ok()?;
-    Some(Handle(HANDLE(file.into_raw_handle())))
+        .map(Handle::from)
+        .ok()
 }
 
 /// What opening an item by its reference came to.
@@ -580,7 +579,7 @@ mod tests {
                 .custom_flags(FILE_FLAG_OVERLAPPED.0)
                 .open(path)
                 .ok()?;
-            let file = Handle(HANDLE(file.into_raw_handle()));
+            let file = Handle::from(file);
             // SAFETY: a plain event, closed by its `Handle`.
             let event = Handle(unsafe { CreateEventW(None, true, false, windows::core::PCWSTR::null()) }.ok()?);
             let mut over = Box::new(OVERLAPPED {

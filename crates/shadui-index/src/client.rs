@@ -8,17 +8,16 @@ use crate::proto::{
     Request, SearchRequest, Sizes, Status, UsageMap, UsageRequest,
 };
 use crate::win::{self, Handle, os_error, wide};
+use std::fs::OpenOptions;
 use std::io;
+use std::os::windows::fs::OpenOptionsExt;
 use std::path::Path;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 use windows::Win32::Foundation::{
-    CloseHandle, ERROR_ACCESS_DENIED, ERROR_CANCELLED, ERROR_FILE_NOT_FOUND, ERROR_PIPE_BUSY, GENERIC_READ,
-    GENERIC_WRITE, HANDLE, HWND,
+    ERROR_ACCESS_DENIED, ERROR_CANCELLED, ERROR_FILE_NOT_FOUND, ERROR_PIPE_BUSY, HWND, WIN32_ERROR,
 };
-use windows::Win32::Storage::FileSystem::{
-    CreateFileW, FILE_SHARE_NONE, OPEN_EXISTING, SECURITY_IDENTIFICATION, SECURITY_SQOS_PRESENT,
-};
+use windows::Win32::Storage::FileSystem::{FILE_SHARE_NONE, SECURITY_IDENTIFICATION};
 use windows::Win32::System::IO::CancelSynchronousIo;
 use windows::Win32::System::Pipes::WaitNamedPipeW;
 use windows::Win32::System::Services::{
@@ -74,37 +73,34 @@ pub fn connect() -> Result<Handle, Error> {
 }
 
 pub(crate) fn connect_to(name: &str, trust: &dyn Fn(&str) -> bool) -> Result<Handle, Error> {
-    let name = wide(name);
     for _ in 0..4 {
-        // SAFETY: `name` ends in a NUL and outlives the call; no security attributes and no template are passed.
-        let opened = unsafe {
-            // Identification only: the service can see who's asking, never act as them.
-            CreateFileW(
-                PCWSTR(name.as_ptr()),
-                (GENERIC_READ | GENERIC_WRITE).0,
-                FILE_SHARE_NONE,
-                None,
-                OPEN_EXISTING,
-                SECURITY_SQOS_PRESENT | SECURITY_IDENTIFICATION,
-                None,
-            )
-        };
-        match opened {
-            Ok(handle) => {
-                let handle = Handle(handle);
+        // Identification only: the service can see who's asking, never act as them.
+        let opened = OpenOptions::new()
+            .read(true)
+            .write(true)
+            .share_mode(FILE_SHARE_NONE.0)
+            .security_qos_flags(SECURITY_IDENTIFICATION.0)
+            .open(name);
+        let error = match opened {
+            Ok(pipe) => {
+                let handle = Handle::from(pipe);
                 let owner = win::owner_of(handle.0).map_err(Error::Io)?;
                 if !trust(&owner) {
                     return Err(Error::Untrusted(owner));
                 }
                 return Ok(handle);
             }
-            // SAFETY: `name` ends in a NUL and outlives the call.
-            Err(e) if e.code() == ERROR_PIPE_BUSY.to_hresult() => unsafe {
-                let _ = WaitNamedPipeW(PCWSTR(name.as_ptr()), 500);
-            },
-            Err(e) if e.code() == ERROR_FILE_NOT_FOUND.to_hresult() => return Err(Error::NotRunning),
-            Err(e) if e.code() == ERROR_ACCESS_DENIED.to_hresult() => return Err(Error::NoAccess),
-            Err(e) => return Err(Error::Io(os_error(e))),
+            Err(e) => e,
+        };
+        match error.raw_os_error().map(|code| WIN32_ERROR(code as u32)) {
+            Some(ERROR_PIPE_BUSY) => {
+                let name = wide(name);
+                // SAFETY: `name` ends in a NUL and outlives the call.
+                let _ = unsafe { WaitNamedPipeW(PCWSTR(name.as_ptr()), 500) };
+            }
+            Some(ERROR_FILE_NOT_FOUND) => return Err(Error::NotRunning),
+            Some(ERROR_ACCESS_DENIED) => return Err(Error::NoAccess),
+            _ => return Err(Error::Io(error)),
         }
     }
     Err(Error::Io(io::Error::new(
@@ -522,8 +518,8 @@ pub struct Cancel(std::sync::Mutex<CancelState>);
 #[derive(Default)]
 struct CancelState {
     cancelled: bool,
-    /// The thread waiting for the service's answer, while it waits: a handle of its own, closed when it's done.
-    reader: Option<isize>,
+    /// The thread waiting for the service's answer, while it waits.
+    reader: Option<Handle>,
 }
 
 impl Cancel {
@@ -532,12 +528,9 @@ impl Cancel {
     pub fn cancel(&self) {
         let mut state = self.0.lock().unwrap_or_else(|e| e.into_inner());
         state.cancelled = true;
-        if let Some(reader) = state.reader {
-            // SAFETY: `reader` is a thread handle `reading` opened, and `Reading`'s drop closes it under this same
-            // lock, which is held here: it is still open.
-            unsafe {
-                let _ = CancelSynchronousIo(HANDLE(reader as *mut _));
-            }
+        if let Some(reader) = &state.reader {
+            // SAFETY: `reader` is an open thread handle, and the lock keeps it open during the call.
+            let _ = unsafe { CancelSynchronousIo(reader.0) };
         }
     }
 
@@ -552,30 +545,21 @@ impl Cancel {
             return None;
         }
         // SAFETY: the calls take no pointers: a handle to this thread is asked for.
-        let thread = unsafe { OpenThread(THREAD_TERMINATE, false, GetCurrentThreadId()) }.ok();
-        state.reader = thread.map(|t| t.0 as isize);
-        Some(Reading { cancel: self, thread })
+        let thread = unsafe { OpenThread(THREAD_TERMINATE, false, GetCurrentThreadId()) };
+        state.reader = thread.ok().map(Handle);
+        Some(Reading { cancel: self })
     }
 }
 
 /// See [`Cancel::reading`].
 struct Reading<'a> {
     cancel: &'a Cancel,
-    thread: Option<HANDLE>,
 }
 
 impl Drop for Reading<'_> {
     fn drop(&mut self) {
-        // Under the lock, so `cancel` never uses the handle once it's closed.
-        let mut state = self.cancel.0.lock().unwrap_or_else(|e| e.into_inner());
-        state.reader = None;
-        if let Some(thread) = self.thread.take() {
-            // SAFETY: the handle is the one `reading` opened; `state.reader` was emptied under the lock just above, so
-            // `cancel` can't use it after this, and it is closed once.
-            unsafe {
-                let _ = CloseHandle(thread);
-            }
-        }
+        // Closes the handle under the lock, so `cancel` never uses a closed one.
+        self.cancel.0.lock().unwrap_or_else(|e| e.into_inner()).reader = None;
     }
 }
 
