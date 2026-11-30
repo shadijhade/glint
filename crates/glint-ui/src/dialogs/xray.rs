@@ -30,7 +30,11 @@ pub struct CoreBackend;
 
 impl Backend for CoreBackend {
     fn inspect(&self, path: String, full: bool) -> Fut<FileXRayReport> {
-        Box::pin(glint_core::xray::inspect_file_xray(path, Some(full)))
+        Box::pin(async move {
+            glint_core::xray::inspect_file_xray(path, Some(full))
+                .await
+                .map_err(|e| e.to_string())
+        })
     }
     fn cancel(&self) {
         glint_core::xray::cancel_xray();

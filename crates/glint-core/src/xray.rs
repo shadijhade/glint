@@ -2,10 +2,10 @@
 //! the menus and the preview read and Unblock takes off.
 
 use crate::checksums::hex;
-use crate::fsx::blocking;
+use crate::host::async_runtime::{JoinError, spawn_blocking};
 use sha2::{Digest, Sha256};
 use std::fs::{self, File};
-use std::io::Read;
+use std::io::{self, Read};
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Instant;
@@ -43,6 +43,23 @@ pub struct FileXRayReport {
     pub elapsed_ms: f64,
 }
 
+/// Why a file couldn't be hashed, or a stream couldn't be removed.
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    #[error("cancelled")]
+    Cancelled,
+    #[error("Invalid NTFS stream name.")]
+    BadName,
+    #[error("This file has no “:{0}” stream.")]
+    NoStream(String),
+    #[error("Couldn't remove stream “:{name}”: {error}")]
+    Remove { name: String, error: io::Error },
+    #[error(transparent)]
+    Io(#[from] io::Error),
+    #[error(transparent)]
+    Task(#[from] JoinError),
+}
+
 static CANCEL: AtomicBool = AtomicBool::new(false);
 
 /// Closing X-Ray stops a full hash of a big file.
@@ -50,13 +67,13 @@ pub fn cancel_xray() {
     CANCEL.store(true, Ordering::Relaxed);
 }
 
-pub async fn inspect_file_xray(path: String, full: Option<bool>) -> Result<FileXRayReport, String> {
+pub async fn inspect_file_xray(path: String, full: Option<bool>) -> Result<FileXRayReport, Error> {
     CANCEL.store(false, Ordering::Relaxed);
-    blocking(move || analyze_file(&path, full.unwrap_or(false), &CANCEL)).await
+    spawn_blocking(move || analyze_file(&path, full.unwrap_or(false), &CANCEL)).await?
 }
 
-pub async fn remove_ntfs_stream(path: String, stream_name: String) -> Result<(), String> {
-    blocking(move || delete_ads(&path, &stream_name)).await
+pub async fn remove_ntfs_stream(path: String, stream_name: String) -> Result<(), Error> {
+    spawn_blocking(move || delete_ads(&path, &stream_name)).await?
 }
 
 fn clean_stream_name(name: &str) -> &str {
@@ -67,19 +84,22 @@ fn clean_stream_name(name: &str) -> &str {
 
 /// Deletes one named stream, and only one the file really has: a name that NTFS would read as the
 /// file's own data (`::$DATA`, `:$DATA`…) can never get here and delete the file instead.
-fn delete_ads(path: &str, stream_name: &str) -> Result<(), String> {
+fn delete_ads(path: &str, stream_name: &str) -> Result<(), Error> {
     let clean = clean_stream_name(stream_name);
     if clean.is_empty() || clean.contains([':', '\\', '/']) || clean.eq_ignore_ascii_case("$DATA") {
-        return Err("Invalid NTFS stream name.".into());
+        return Err(Error::BadName);
     }
     if !list_streams(path)
         .iter()
         .any(|s| s.clean_name.eq_ignore_ascii_case(clean))
     {
-        return Err(format!("This file has no “:{clean}” stream."));
+        return Err(Error::NoStream(clean.into()));
     }
     let full_stream_path = format!("{path}:{clean}");
-    fs::remove_file(&full_stream_path).map_err(|e| format!("Couldn't remove stream “:{clean}”: {e}"))
+    fs::remove_file(&full_stream_path).map_err(|error| Error::Remove {
+        name: clean.into(),
+        error,
+    })
 }
 
 // ---------------------------------------------------------------------------
@@ -193,9 +213,9 @@ fn parse_zone_identifier(text: &str) -> Option<ZoneIdentifier> {
     })
 }
 
-pub fn analyze_file(path: &str, full: bool, cancel: &AtomicBool) -> Result<FileXRayReport, String> {
+pub fn analyze_file(path: &str, full: bool, cancel: &AtomicBool) -> Result<FileXRayReport, Error> {
     let started = Instant::now();
-    let meta = fs::metadata(path).map_err(|e| e.to_string())?;
+    let meta = fs::metadata(path)?;
     let logical_size = meta.len();
     let limit = if full { u64::MAX } else { MAX_HASH_BYTES };
     let mut sha256 = Sha256::new();
@@ -209,7 +229,7 @@ pub fn analyze_file(path: &str, full: bool, cancel: &AtomicBool) -> Result<FileX
         let mut buf = vec![0u8; 64 * 1024];
         while bytes_hashed < limit {
             if cancel.load(Ordering::Relaxed) {
-                return Err("cancelled".into());
+                return Err(Error::Cancelled);
             }
             let n = match file.read(&mut buf) {
                 Ok(0) => break,
@@ -256,6 +276,8 @@ mod tests {
             "6437b3ac38465133ffb63b75273a8db548c558465d79db03fd359c6cd5bd9d85"
         );
         assert!(report.hashes_complete);
+        let stopped = analyze_file(&abc.to_string_lossy(), false, &AtomicBool::new(true));
+        assert!(matches!(stopped, Err(Error::Cancelled)), "{stopped:?}");
         let digits = dir.join("digits.txt");
         fs::write(&digits, b"123456789").unwrap();
         assert_eq!(
@@ -275,9 +297,15 @@ mod tests {
         let file = dir.join("keep.txt");
         fs::write(&file, b"still here").unwrap();
         let path = file.to_string_lossy();
-        for name in ["::$DATA", ":$DATA", "$DATA", "", ":", "Zone.Identifier", "x:y"] {
-            assert!(delete_ads(&path, name).is_err(), "{name:?} should be refused");
+        for name in ["::$DATA", ":$DATA", "$DATA", "", ":", "x:y"] {
+            let refused = delete_ads(&path, name);
+            assert!(matches!(refused, Err(Error::BadName)), "{name:?}: {refused:?}");
         }
+        let missing = delete_ads(&path, "Zone.Identifier");
+        assert!(
+            matches!(&missing, Err(Error::NoStream(name)) if name == "Zone.Identifier"),
+            "{missing:?}"
+        );
         assert_eq!(fs::read(&file).unwrap(), b"still here");
         let _ = fs::remove_dir_all(&dir);
     }
