@@ -4,11 +4,13 @@
 //! The H.264 encoder: the PC's hardware one (NVIDIA's NVENC, Intel's Quick Sync, AMD's AMF) when FFmpeg has it and
 //! a test frame goes through, else x264. It's found once a session.
 
-use crate::actions;
-use crate::fsx::blocking;
+use crate::actions::{self, ToolError};
+use crate::host::async_runtime::{JoinError, spawn_blocking};
 use crate::host::ipc::Channel;
+use crate::tools;
 use std::ffi::OsString;
 use std::fs;
+use std::io;
 use std::path::Path;
 use std::process::Command;
 use std::sync::Mutex;
@@ -19,24 +21,46 @@ use std::sync::atomic::{AtomicBool, Ordering};
 const PLAYS_VIDEO: &[&str] = &["h264", "vp8", "vp9", "av1"];
 const PLAYS_AUDIO: &[&str] = &["aac", "mp3", "opus", "vorbis", "flac", "pcm_s16le", "pcm_f32le"];
 
+/// Why a video or recording couldn't be read, or a copy that plays couldn't be made.
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    #[error("FFmpeg finds no video or sound in it")]
+    NothingToPlay,
+    #[error("Couldn't start ffprobe: {0}")]
+    StartFfprobe(io::Error),
+    #[error("Couldn't start FFmpeg: {0}")]
+    StartFfmpeg(io::Error),
+    /// The last line ffprobe printed.
+    #[error("{0}")]
+    Ffprobe(String),
+    #[error(transparent)]
+    Tool(#[from] tools::Error),
+    #[error(transparent)]
+    Run(#[from] ToolError),
+    #[error(transparent)]
+    Io(#[from] io::Error),
+    #[error(transparent)]
+    Task(#[from] JoinError),
+}
+
 static STOP: AtomicBool = AtomicBool::new(false);
 
 pub fn media_cancel() {
     STOP.store(true, Ordering::SeqCst);
 }
 
-fn ffmpeg() -> Result<Command, String> {
-    crate::tools::command("ffmpeg").map_err(|e| e.to_string())
+fn ffmpeg() -> Result<Command, tools::Error> {
+    tools::command("ffmpeg")
 }
 
 /// ffprobe, from beside the FFmpeg that runs (every FFmpeg build has it), else any on the PC.
-pub(crate) fn ffprobe() -> Result<Command, String> {
+pub(crate) fn ffprobe() -> Result<Command, tools::Error> {
     let beside = crate::proc::locate("ffmpeg")
         .map(|(exe, _)| exe.with_file_name("ffprobe.exe"))
         .filter(|p| p.is_file());
     let exe = beside
         .or_else(|| crate::proc::locate("ffprobe").map(|(p, _)| p))
-        .ok_or("FFmpeg isn't installed. Settings → Tools installs it.")?;
+        .ok_or(tools::Error::NotInstalled("FFmpeg"))?;
     let mut command = Command::new(exe);
     crate::proc::no_window(&mut command);
     Ok(command)
@@ -62,7 +86,7 @@ pub struct Probe {
     pub playable: bool,
 }
 
-pub fn probe(path: &Path) -> Result<Probe, String> {
+pub fn probe(path: &Path) -> Result<Probe, Error> {
     let mut command = ffprobe()?;
     command
         .args([
@@ -75,14 +99,11 @@ pub fn probe(path: &Path) -> Result<Probe, String> {
             "--",
         ])
         .arg(path);
-    let done = command.output().map_err(|e| format!("Couldn't start ffprobe: {e}"))?;
+    let done = command.output().map_err(Error::StartFfprobe)?;
     if !done.status.success() {
-        return Err(String::from_utf8_lossy(&done.stderr)
-            .lines()
-            .last()
-            .unwrap_or("ffprobe couldn't read it")
-            .trim()
-            .to_string());
+        let said = String::from_utf8_lossy(&done.stderr);
+        let last = said.lines().last().unwrap_or("ffprobe couldn't read it");
+        return Err(Error::Ffprobe(last.trim().to_string()));
     }
     let ext = path
         .extension()
@@ -145,13 +166,13 @@ fn rate(text: &str) -> Option<f64> {
 static H264: Mutex<Option<String>> = Mutex::new(None);
 
 /// The H.264 encoder to convert with on this PC: the first hardware one that works, else x264.
-fn h264_encoder() -> Result<String, String> {
+fn h264_encoder() -> Result<String, Error> {
     if let Some(known) = H264.lock().unwrap_or_else(|e| e.into_inner()).clone() {
         return Ok(known);
     }
     let mut list = ffmpeg()?;
     list.args(["-hide_banner", "-encoders"]);
-    let done = list.output().map_err(|e| format!("Couldn't start FFmpeg: {e}"))?;
+    let done = list.output().map_err(Error::StartFfmpeg)?;
     let names: Vec<String> = String::from_utf8_lossy(&done.stdout)
         .lines()
         .filter_map(|l| l.split_whitespace().nth(1).map(str::to_string))
@@ -192,7 +213,7 @@ fn test_encoder(name: &str) -> bool {
 }
 
 /// FFmpeg with what every run gets: no prompts, quiet, progress as key=value lines on stdout.
-fn base() -> Result<Command, String> {
+fn base() -> Result<Command, tools::Error> {
     let mut command = ffmpeg()?;
     command.args([
         "-nostdin",
@@ -208,7 +229,7 @@ fn base() -> Result<Command, String> {
 }
 
 /// Runs FFmpeg, turning its `out_time_us` into how far along `seconds` of output it is.
-fn run(command: Command, seconds: f64, part: &(dyn Fn(f32) + Sync)) -> Result<(), String> {
+fn run(command: Command, seconds: f64, part: &(dyn Fn(f32) + Sync)) -> Result<(), ToolError> {
     actions::run_tool(command, "FFmpeg", &STOP, |line| {
         if let Some(us) = line
             .strip_prefix("out_time_us=")
@@ -219,7 +240,6 @@ fn run(command: Command, seconds: f64, part: &(dyn Fn(f32) + Sync)) -> Result<()
         }
     })
     .map(drop)
-    .map_err(|e| e.to_string())
 }
 
 /// The arguments of the H.264 encoder `encoder`, for a copy that is quick to make and looks as it should.
@@ -240,16 +260,16 @@ fn h264_args(encoder: &str) -> Vec<OsString> {
 /// its streams remuxed into MP4 as they are when their codecs are among those taken to play, else
 /// converted (H.264 and AAC, 1080p at most, quickly). What it says on the way is how far along it
 /// is.
-pub async fn media_playable(path: String, on_progress: Channel<f32>) -> Result<String, String> {
+pub async fn media_playable(path: String, on_progress: Channel<f32>) -> Result<String, Error> {
     STOP.store(false, Ordering::SeqCst);
-    blocking(move || playable(Path::new(&path), &|p| drop(on_progress.send(p)))).await
+    spawn_blocking(move || playable(Path::new(&path), &|p| drop(on_progress.send(p)))).await?
 }
 
-fn playable(path: &Path, part: &(dyn Fn(f32) + Sync)) -> Result<String, String> {
-    let meta = fs::metadata(path).map_err(|e| e.to_string())?;
+fn playable(path: &Path, part: &(dyn Fn(f32) + Sync)) -> Result<String, Error> {
+    let meta = fs::metadata(path)?;
     let info = probe(path)?;
     if info.video.is_empty() && info.audio.is_empty() {
-        return Err("FFmpeg finds no video or sound in it".into());
+        return Err(Error::NothingToPlay);
     }
     let modified = meta
         .modified()
@@ -265,7 +285,7 @@ fn playable(path: &Path, part: &(dyn Fn(f32) + Sync)) -> Result<String, String> 
         ))
     );
     let dir = std::env::temp_dir().join("Glint").join("playable");
-    fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    fs::create_dir_all(&dir)?;
     let audio_only = info.video.is_empty();
     let out = dir.join(format!("{key}.{}", if audio_only { "m4a" } else { "mp4" }));
     if out.is_file() {
@@ -296,9 +316,9 @@ fn playable(path: &Path, part: &(dyn Fn(f32) + Sync)) -> Result<String, String> 
     command.args(["-movflags", "+faststart"]).arg(&partial);
     if let Err(e) = run(command, info.duration, part) {
         let _ = fs::remove_file(&partial);
-        return Err(e);
+        return Err(e.into());
     }
-    fs::rename(&partial, &out).map_err(|e| e.to_string())?;
+    fs::rename(&partial, &out)?;
     Ok(out.to_string_lossy().into_owned())
 }
 
