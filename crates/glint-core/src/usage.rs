@@ -89,7 +89,7 @@ pub async fn disk_usage(
     let asked = path.clone();
     if let Some(found) = blocking(move || Ok(crate::archive::usage(&asked, depth, max_items))).await? {
         slot.kill();
-        let (nodes, limited, format) = found?;
+        let (nodes, limited, format) = found.map_err(|e| e.to_string())?;
         let elapsed = ms_since(started);
         return Ok(Measured {
             path,

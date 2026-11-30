@@ -219,7 +219,7 @@ pub async fn folder_sizes(
     // A folder in an archive: the archive's own list of entries has every size.
     if let Some(found) = blocking(move || Ok(crate::archive::folder_sizes(&asked))).await? {
         slot.kill();
-        let (total, sizes, engine) = found?;
+        let (total, sizes, engine) = found.map_err(|e| e.to_string())?;
         return Ok(FolderSizes {
             path,
             total,

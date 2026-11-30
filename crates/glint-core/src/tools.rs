@@ -955,7 +955,7 @@ fn unpack_sfx(exe: &Path, files: &[(&str, &str)], into: &Path) -> Result<(), Str
 fn unpack_tarball(tarball: &Path, files: &[(&str, &str)], into: &Path) -> Result<(), String> {
     fresh_folder(into, |fresh| {
         for (member, name) in files {
-            let bytes = crate::archive::tar_gz_member(tarball, member, MAX_DOWNLOAD)?;
+            let bytes = crate::archive::tar_gz_member(tarball, member, MAX_DOWNLOAD).map_err(|e| e.to_string())?;
             fs::write(fresh.join(name), bytes).map_err(|e| e.to_string())?;
         }
         Ok(())

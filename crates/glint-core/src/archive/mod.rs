@@ -31,6 +31,7 @@ mod tar;
 pub(crate) mod tree;
 
 use crate::fsx::{self, Entry, InArchive, Resolved, ms_since};
+use crate::host::async_runtime::{JoinError, spawn_blocking};
 use crate::host::ipc::Channel;
 use glint_model::cut::Cut;
 pub use read::Format;
@@ -128,6 +129,44 @@ impl Failure {
             other => other,
         }
     }
+}
+
+/// Why an operation on an archive failed. The window shows the text.
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    #[error(transparent)]
+    Failure(#[from] Failure),
+    #[error("That isn't in an archive")]
+    NotInArchive,
+    #[error("It isn't an archive Glint reads")]
+    NotAnArchive,
+    #[error("The archive is empty")]
+    Empty,
+    #[error("A tar can't be password-protected: choose zip or 7z")]
+    TarPassword,
+    #[error("That isn't a folder Glint extracted to")]
+    NotExtracted,
+    /// The new file or folder couldn't be made, or it would have been inside an archive.
+    #[error(transparent)]
+    Fsx(#[from] fsx::Error),
+    #[error(transparent)]
+    Task(#[from] JoinError),
+    /// An error from `compress`, where errors are still text.
+    #[error("{0}")]
+    Compress(String),
+}
+
+/// Why [`tar_gz_member`] couldn't read a file from a tool's release.
+#[derive(Debug, thiserror::Error)]
+pub enum MemberError {
+    #[error("{0} isn't in the download")]
+    NotFound(String),
+    #[error("{0} is cut short in the download")]
+    CutShort(String),
+    #[error(transparent)]
+    Failure(#[from] Failure),
+    #[error(transparent)]
+    Io(#[from] io::Error),
 }
 
 /// "1.5 GB", like the UI's sizes.
@@ -289,28 +328,24 @@ pub fn is_read_only(path: &str) -> bool {
 
 /// One file out of a gzip-compressed tar (a tool's release, checked already): its bytes. `member` is
 /// its path in the tar, "./" in front or not; at most `limit` bytes of the tar are read.
-pub(crate) fn tar_gz_member(file: &Path, member: &str, limit: u64) -> Result<Vec<u8>, String> {
+pub(crate) fn tar_gz_member(file: &Path, member: &str, limit: u64) -> Result<Vec<u8>, MemberError> {
     let mut tar = Vec::new();
-    flate2::read::GzDecoder::new(io::BufReader::new(
-        std::fs::File::open(file).map_err(|e| e.to_string())?,
-    ))
-    .take(limit)
-    .read_to_end(&mut tar)
-    .map_err(|e| e.to_string())?;
+    flate2::read::GzDecoder::new(io::BufReader::new(std::fs::File::open(file)?))
+        .take(limit)
+        .read_to_end(&mut tar)?;
     let entries = tar::walk(
         &mut io::Cursor::new(&tar[..]),
         10_000,
         &mut |r: &mut io::Cursor<&[u8]>, n| tar::read_through(r, n),
-    )
-    .map_err(|e| e.to_string())?;
+    )?;
     let plain = |path: &str| path.replace('\\', "/").trim_start_matches("./").to_ascii_lowercase();
     let wanted = plain(member);
     match entries.iter().find(|e| plain(&e.item.path) == wanted).map(|e| &e.data) {
         Some(tar::Data::At { offset, size }) => tar
             .get(*offset as usize..(*offset + *size) as usize)
             .map(<[u8]>::to_vec)
-            .ok_or_else(|| format!("{member} is cut short in the download")),
-        _ => Err(format!("{member} isn't in the download")),
+            .ok_or_else(|| MemberError::CutShort(member.into())),
+        _ => Err(MemberError::NotFound(member.into())),
     }
 }
 
@@ -732,83 +767,74 @@ fn parts(path: &str) -> usize {
 
 /// Lists a folder in an archive (or an archive's top) for `fsx::list_folder`. None when `path` doesn't go into an
 /// archive.
-pub fn list(path: &str, started: Instant) -> Option<Result<fsx::Listing, String>> {
+pub fn list(path: &str, started: Instant) -> Option<Result<fsx::Listing, Failure>> {
     let found = spot(path)?;
-    Some(
-        found
-            .and_then(|mut spot| {
-                if !spot.node().dir {
-                    // An archive inside an archive is a folder too.
-                    let (inside, was_cached) = guarded(|| enter(&spot.archive, spot.node))?;
-                    if !was_cached {
-                        spot.read_ms += inside.read_ms;
-                    }
-                    spot = Spot {
-                        cached: spot.cached && was_cached,
-                        read_ms: spot.read_ms,
-                        archive: inside,
-                        node: ROOT,
-                    };
+    Some(found.and_then(|mut spot| {
+        if !spot.node().dir {
+            // An archive inside an archive is a folder too.
+            let (inside, was_cached) = guarded(|| enter(&spot.archive, spot.node))?;
+            if !was_cached {
+                spot.read_ms += inside.read_ms;
+            }
+            spot = Spot {
+                cached: spot.cached && was_cached,
+                read_ms: spot.read_ms,
+                archive: inside,
+                node: ROOT,
+            };
+        }
+        let tree = &spot.archive.tree;
+        let entries = spot
+            .node()
+            .children
+            .iter()
+            .map(|&c| {
+                let node = tree.node(c);
+                fsx::Entry {
+                    name: node.name.to_string(),
+                    path: None,
+                    dir: node.dir,
+                    size: node.size,
+                    modified: node.modified,
+                    attrs: node.attrs,
                 }
-                let tree = &spot.archive.tree;
-                let entries = spot
-                    .node()
-                    .children
-                    .iter()
-                    .map(|&c| {
-                        let node = tree.node(c);
-                        fsx::Entry {
-                            name: node.name.to_string(),
-                            path: None,
-                            dir: node.dir,
-                            size: node.size,
-                            modified: node.modified,
-                            attrs: node.attrs,
-                        }
-                    })
-                    .collect();
-                let archive = InArchive {
-                    path: prefix(path, parts(&spot.archive.path)).to_string(),
-                    outer: prefix(path, parts(&spot.archive.outer)).to_string(),
-                    format: spot.archive.format.label(),
-                    entries: tree.len() as u32,
-                    cached: spot.cached,
-                    read_ms: spot.read_ms,
-                };
-                Ok(fsx::Listing::Folder {
-                    path: path.to_string(),
-                    entries,
-                    elapsed: ms_since(started),
-                    from_index: false,
-                    archive: Some(archive),
-                })
             })
-            .map_err(|e| e.to_string()),
-    )
+            .collect();
+        let archive = InArchive {
+            path: prefix(path, parts(&spot.archive.path)).to_string(),
+            outer: prefix(path, parts(&spot.archive.outer)).to_string(),
+            format: spot.archive.format.label(),
+            entries: tree.len() as u32,
+            cached: spot.cached,
+            read_ms: spot.read_ms,
+        };
+        Ok(fsx::Listing::Folder {
+            path: path.to_string(),
+            entries,
+            elapsed: ms_since(started),
+            from_index: false,
+            archive: Some(archive),
+        })
+    }))
 }
 
 /// Checks a typed path that goes into an archive: the archive file itself and its folders are
 /// folders. None when it doesn't go into one.
-pub fn resolve(path: &str) -> Option<Result<Resolved, String>> {
+pub fn resolve(path: &str) -> Option<Result<Resolved, Failure>> {
     let found = spot(path)?;
-    Some(
-        found
-            .map(|spot| Resolved {
-                path: path.to_string(),
-                dir: spot.node().dir || is_archive_name(&spot.node().name),
-            })
-            .map_err(|e| e.to_string()),
-    )
+    Some(found.map(|spot| Resolved {
+        path: path.to_string(),
+        dir: spot.node().dir || is_archive_name(&spot.node().name),
+    }))
 }
 
 /// The first `limit` bytes of a file in an archive (and whether there's more), for text previews.
-pub fn read_prefix(path: &str, limit: usize) -> Option<Result<(Vec<u8>, bool), String>> {
+pub fn read_prefix(path: &str, limit: usize) -> Option<Result<(Vec<u8>, bool), Failure>> {
     if !is_inside(path) {
         return None;
     }
     let found = spot(path)?;
-    let read = found.and_then(|spot| guarded(|| head_of(&spot.archive, spot.node, limit)));
-    Some(read.map_err(|e| e.to_string()))
+    Some(found.and_then(|spot| guarded(|| head_of(&spot.archive, spot.node, limit))))
 }
 
 /// The first `limit` bytes of the file `node` of `archive`, and whether there's more.
@@ -859,28 +885,24 @@ pub type Sizes = (u64, Vec<(String, u64)>, &'static str);
 
 /// Every subfolder's total, from the archive's own sizes, for `sizes::folder_sizes`. None when
 /// `path` doesn't go into an archive.
-pub fn folder_sizes(path: &str) -> Option<Result<Sizes, String>> {
+pub fn folder_sizes(path: &str) -> Option<Result<Sizes, Failure>> {
     let found = spot(path)?;
-    Some(
-        found
-            .and_then(|spot| {
-                let (archive, node) = if spot.node().dir {
-                    (spot.archive.clone(), spot.node)
-                } else {
-                    (guarded(|| enter(&spot.archive, spot.node))?.0, ROOT)
-                };
-                let n = archive.tree.node(node);
-                let sizes = n
-                    .children
-                    .iter()
-                    .map(|&c| archive.tree.node(c))
-                    .filter(|c| c.dir)
-                    .map(|c| (c.name.to_string(), c.size))
-                    .collect();
-                Ok((n.size, sizes, archive.format.label()))
-            })
-            .map_err(|e| e.to_string()),
-    )
+    Some(found.and_then(|spot| {
+        let (archive, node) = if spot.node().dir {
+            (spot.archive.clone(), spot.node)
+        } else {
+            (guarded(|| enter(&spot.archive, spot.node))?.0, ROOT)
+        };
+        let n = archive.tree.node(node);
+        let sizes = n
+            .children
+            .iter()
+            .map(|&c| archive.tree.node(c))
+            .filter(|c| c.dir)
+            .map(|c| (c.name.to_string(), c.size))
+            .collect();
+        Ok((n.size, sizes, archive.format.label()))
+    }))
 }
 
 /// Searches a folder in an archive and the folders in it by name, with the meaning fd's search has
@@ -894,70 +916,64 @@ pub fn search(
     max: Option<usize>,
     stop: &AtomicBool,
     push: &mut dyn FnMut(Entry),
-) -> Option<Result<(&'static str, bool), String>> {
+) -> Option<Result<(&'static str, bool), Failure>> {
     let found = spot(root)?;
-    Some(
-        found
-            .and_then(|spot| {
-                let (archive, start) = if spot.node().dir {
-                    (spot.archive.clone(), spot.node)
-                } else {
-                    (guarded(|| enter(&spot.archive, spot.node))?.0, ROOT)
-                };
-                // find_files has checked the query: it reads, and asks for something.
-                let (names, filters) = parse(query).map_err(|e| Failure::Unsupported(e.to_string()))?;
-                let matcher = NameMatcher::from_terms(names);
-                let now = std::time::SystemTime::now()
-                    .duration_since(std::time::UNIX_EPOCH)
-                    .map_or(0, |d| d.as_millis() as i64);
-                let excludes = Excludes::new(exclude);
-                let max = max.filter(|&m| m > 0).unwrap_or(usize::MAX);
-                let base = root.trim_end_matches(['\\', '/']);
-                let mut found = 0;
-                let mut stack: Vec<(u32, String)> = vec![(start, base.to_string())];
-                while let Some((folder, path)) = stack.pop() {
-                    if stop.load(Ordering::Relaxed) {
-                        break;
-                    }
-                    for &child in archive.tree.node(folder).children.iter() {
-                        let c = archive.tree.node(child);
-                        let folded = (!c.name.is_ascii()).then(|| fold(&c.name));
-                        let folded = folded.as_deref().map(str::as_bytes);
-                        if (!hidden && is_hidden(c.attrs, c.name.as_bytes()))
-                            || excludes.name(c.name.as_bytes(), folded)
-                        {
-                            continue;
-                        }
-                        let full = format!("{path}\\{}", c.name);
-                        let full_folded = (matcher.has_paths() && !full.is_ascii()).then(|| fold(&full));
-                        if matcher.matches_in(
-                            c.name.as_bytes(),
-                            folded,
-                            full_folded.as_deref().unwrap_or(&full).as_bytes(),
-                        ) && filters.accepts(c.name.as_bytes(), folded, c.dir, c.size, (now - c.modified) / 1000)
-                        {
-                            if found == max {
-                                return Ok((archive.format.label(), true));
-                            }
-                            found += 1;
-                            push(Entry {
-                                name: c.name.to_string(),
-                                path: Some(full.clone()),
-                                dir: c.dir,
-                                size: c.size,
-                                modified: c.modified,
-                                attrs: c.attrs,
-                            });
-                        }
-                        if c.dir {
-                            stack.push((child, full));
-                        }
-                    }
+    Some(found.and_then(|spot| {
+        let (archive, start) = if spot.node().dir {
+            (spot.archive.clone(), spot.node)
+        } else {
+            (guarded(|| enter(&spot.archive, spot.node))?.0, ROOT)
+        };
+        // find_files has checked the query: it reads, and asks for something.
+        let (names, filters) = parse(query).map_err(|e| Failure::Unsupported(e.to_string()))?;
+        let matcher = NameMatcher::from_terms(names);
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_millis() as i64);
+        let excludes = Excludes::new(exclude);
+        let max = max.filter(|&m| m > 0).unwrap_or(usize::MAX);
+        let base = root.trim_end_matches(['\\', '/']);
+        let mut found = 0;
+        let mut stack: Vec<(u32, String)> = vec![(start, base.to_string())];
+        while let Some((folder, path)) = stack.pop() {
+            if stop.load(Ordering::Relaxed) {
+                break;
+            }
+            for &child in archive.tree.node(folder).children.iter() {
+                let c = archive.tree.node(child);
+                let folded = (!c.name.is_ascii()).then(|| fold(&c.name));
+                let folded = folded.as_deref().map(str::as_bytes);
+                if (!hidden && is_hidden(c.attrs, c.name.as_bytes())) || excludes.name(c.name.as_bytes(), folded) {
+                    continue;
                 }
-                Ok((archive.format.label(), false))
-            })
-            .map_err(|e| e.to_string()),
-    )
+                let full = format!("{path}\\{}", c.name);
+                let full_folded = (matcher.has_paths() && !full.is_ascii()).then(|| fold(&full));
+                if matcher.matches_in(
+                    c.name.as_bytes(),
+                    folded,
+                    full_folded.as_deref().unwrap_or(&full).as_bytes(),
+                ) && filters.accepts(c.name.as_bytes(), folded, c.dir, c.size, (now - c.modified) / 1000)
+                {
+                    if found == max {
+                        return Ok((archive.format.label(), true));
+                    }
+                    found += 1;
+                    push(Entry {
+                        name: c.name.to_string(),
+                        path: Some(full.clone()),
+                        dir: c.dir,
+                        size: c.size,
+                        modified: c.modified,
+                        attrs: c.attrs,
+                    });
+                }
+                if c.dir {
+                    stack.push((child, full));
+                }
+            }
+        }
+        Ok((archive.format.label(), false))
+    }))
 }
 
 /// A map's items, whether smaller ones were left out, and the archive's format (the engine).
@@ -968,96 +984,92 @@ pub type Usage = (Vec<UsageNode>, bool, Format);
 /// together and biggest first, empty ones left out, `depth` levels down. When there are more than
 /// `max_items`, the biggest are kept (with the folders they're in), and the flag says so. Also gives
 /// the archive's format, the engine that answered.
-pub fn usage(path: &str, depth: u32, max_items: u32) -> Option<Result<Usage, String>> {
+pub fn usage(path: &str, depth: u32, max_items: u32) -> Option<Result<Usage, Failure>> {
     let found = spot(path)?;
-    Some(
-        found
-            .and_then(|spot| {
-                let (archive, top) = if spot.node().dir {
-                    (spot.archive.clone(), spot.node)
-                } else {
-                    (guarded(|| enter(&spot.archive, spot.node))?.0, ROOT)
-                };
-                let tree = &archive.tree;
-                let mut within = Vec::new();
-                let mut queue = std::collections::VecDeque::from([(top, 0u32)]);
-                while let Some((node, level)) = queue.pop_front() {
-                    if level >= depth {
-                        continue;
-                    }
-                    for &child in &tree.node(node).children {
-                        let c = tree.node(child);
-                        if c.size > 0 {
-                            within.push(child);
-                            if c.dir {
-                                queue.push_back((child, level + 1));
-                            }
-                        }
+    Some(found.and_then(|spot| {
+        let (archive, top) = if spot.node().dir {
+            (spot.archive.clone(), spot.node)
+        } else {
+            (guarded(|| enter(&spot.archive, spot.node))?.0, ROOT)
+        };
+        let tree = &archive.tree;
+        let mut within = Vec::new();
+        let mut queue = std::collections::VecDeque::from([(top, 0u32)]);
+        while let Some((node, level)) = queue.pop_front() {
+            if level >= depth {
+                continue;
+            }
+            for &child in &tree.node(node).children {
+                let c = tree.node(child);
+                if c.size > 0 {
+                    within.push(child);
+                    if c.dir {
+                        queue.push_back((child, level + 1));
                     }
                 }
-                let limited = within.len() > max_items as usize;
-                if limited {
-                    within.sort_unstable_by_key(|&n| std::cmp::Reverse(tree.node(n).size));
-                    within.truncate(max_items as usize);
+            }
+        }
+        let limited = within.len() > max_items as usize;
+        if limited {
+            within.sort_unstable_by_key(|&n| std::cmp::Reverse(tree.node(n).size));
+            within.truncate(max_items as usize);
+        }
+        // What's kept, and the folders it's in (a folder is never smaller than what's in it,
+        // but ties at the cut could leave one out).
+        let mut keep = std::collections::HashSet::new();
+        for n in within {
+            let mut at = n;
+            while at != top && keep.insert(at) {
+                at = tree.node(at).parent;
+            }
+        }
+        let t = tree.node(top);
+        let mut nodes = vec![UsageNode {
+            parent: NO_PARENT,
+            name: String::new(),
+            dir: true,
+            size: t.size,
+            modified: t.modified,
+            attrs: t.attrs,
+        }];
+        let mut queue = std::collections::VecDeque::from([(top, 0u32)]);
+        while let Some((node, at)) = queue.pop_front() {
+            let mut children: Vec<u32> = tree
+                .node(node)
+                .children
+                .iter()
+                .copied()
+                .filter(|c| keep.contains(c))
+                .collect();
+            children.sort_by(|&a, &b| {
+                tree.node(b)
+                    .size
+                    .cmp(&tree.node(a).size)
+                    .then_with(|| tree.node(a).name.cmp(&tree.node(b).name))
+            });
+            for child in children {
+                let c = tree.node(child);
+                let index = nodes.len() as u32;
+                nodes.push(UsageNode {
+                    parent: at,
+                    name: c.name.to_string(),
+                    dir: c.dir,
+                    size: c.size,
+                    modified: c.modified,
+                    attrs: c.attrs,
+                });
+                if c.dir {
+                    queue.push_back((child, index));
                 }
-                // What's kept, and the folders it's in (a folder is never smaller than what's in it,
-                // but ties at the cut could leave one out).
-                let mut keep = std::collections::HashSet::new();
-                for n in within {
-                    let mut at = n;
-                    while at != top && keep.insert(at) {
-                        at = tree.node(at).parent;
-                    }
-                }
-                let t = tree.node(top);
-                let mut nodes = vec![UsageNode {
-                    parent: NO_PARENT,
-                    name: String::new(),
-                    dir: true,
-                    size: t.size,
-                    modified: t.modified,
-                    attrs: t.attrs,
-                }];
-                let mut queue = std::collections::VecDeque::from([(top, 0u32)]);
-                while let Some((node, at)) = queue.pop_front() {
-                    let mut children: Vec<u32> = tree
-                        .node(node)
-                        .children
-                        .iter()
-                        .copied()
-                        .filter(|c| keep.contains(c))
-                        .collect();
-                    children.sort_by(|&a, &b| {
-                        tree.node(b)
-                            .size
-                            .cmp(&tree.node(a).size)
-                            .then_with(|| tree.node(a).name.cmp(&tree.node(b).name))
-                    });
-                    for child in children {
-                        let c = tree.node(child);
-                        let index = nodes.len() as u32;
-                        nodes.push(UsageNode {
-                            parent: at,
-                            name: c.name.to_string(),
-                            dir: c.dir,
-                            size: c.size,
-                            modified: c.modified,
-                            attrs: c.attrs,
-                        });
-                        if c.dir {
-                            queue.push_back((child, index));
-                        }
-                    }
-                }
-                Ok((nodes, limited, archive.format))
-            })
-            .map_err(|e| e.to_string()),
-    )
+            }
+        }
+        Ok((nodes, limited, archive.format))
+    }))
 }
 
 /// For `thumbs`: the temp copy of a file in an archive to make a thumbnail from. None when `path`
 /// isn't in an archive; an error when there's none to make (too big, encrypted…).
-pub fn thumbnail_source(path: &str) -> Option<Result<String, String>> {
+pub fn thumbnail_source(path: &str) -> Option<Result<String, Failure>> {
     if !is_inside(path) {
         return None;
     }
@@ -1065,8 +1077,7 @@ pub fn thumbnail_source(path: &str) -> Option<Result<String, String>> {
     Some(
         found
             .and_then(|spot| guarded(|| copy_of(&spot.archive, spot.node, Purpose::Thumbnail)))
-            .map(|p| p.to_string_lossy().into_owned())
-            .map_err(|e| e.to_string()),
+            .map(|p| p.to_string_lossy().into_owned()),
     )
 }
 
@@ -1084,28 +1095,25 @@ pub fn finish() {
 
 /// A file in an archive extracted to a temp copy: to preview it (`purpose` "preview", within a
 /// budget) or open it ("open"). The copy is read-only: changes to it can't go back into the archive.
-pub async fn archive_extract(path: String, purpose: String) -> Result<String, String> {
+pub async fn archive_extract(path: String, purpose: String) -> Result<String, Error> {
     let purpose = if purpose == "open" {
         Purpose::Open
     } else {
         Purpose::Preview
     };
-    fsx::blocking(move || {
-        let spot = spot(&path)
-            .ok_or("That isn't in an archive")?
-            .map_err(|e| e.to_string())?;
-        guarded(|| copy_of(&spot.archive, spot.node, purpose))
-            .map(|p| p.to_string_lossy().into_owned())
-            .map_err(|e| e.to_string())
+    spawn_blocking(move || {
+        let spot = spot(&path).ok_or(Error::NotInArchive)??;
+        let copy = guarded(|| copy_of(&spot.archive, spot.node, purpose))?;
+        Ok(copy.to_string_lossy().into_owned())
     })
-    .await
+    .await?
 }
 
 /// Keeps `password` for the archive `path` goes into, once it opens what's there: the archive's list
 /// of files when that's encrypted, or the password-protected file `path` is. One that doesn't is
 /// forgotten again. Passwords stay in memory, until Glint closes.
-pub async fn archive_unlock(path: String, password: String) -> Result<(), String> {
-    fsx::blocking(move || guarded(|| unlock(&path, &password)).map_err(|e| e.to_string())).await
+pub async fn archive_unlock(path: String, password: String) -> Result<(), Error> {
+    Ok(spawn_blocking(move || guarded(|| unlock(&path, &password))).await??)
 }
 
 fn unlock(path: &str, password: &str) -> Result<(), Failure> {
@@ -1243,9 +1251,9 @@ pub struct Peek {
     pub unpacked: Option<u64>,
 }
 
-pub async fn archive_peek(path: String) -> Result<Peek, String> {
-    fsx::blocking(move || {
-        let found = locate(&path).ok_or("It isn't an archive Glint reads")?;
+pub async fn archive_peek(path: String) -> Result<Peek, Error> {
+    spawn_blocking(move || {
+        let found = locate(&path).ok_or(Error::NotAnArchive)?;
         // A big compressed stream on disk that isn't in memory yet: only what its
         // name and size say.
         let stream = matches!(found.format, Format::Tar(c) | Format::Single(c) if c != codec::Codec::Plain);
@@ -1261,18 +1269,11 @@ pub async fn archive_peek(path: String) -> Result<Peek, String> {
                 });
             }
         }
-        let spot = spot(&path)
-            .ok_or("It isn't an archive Glint reads")?
-            .map_err(|e| e.to_string())?;
+        let spot = spot(&path).ok_or(Error::NotAnArchive)??;
         let (archive, node) = if spot.node().dir {
             (spot.archive.clone(), spot.node)
         } else {
-            (
-                guarded(|| enter(&spot.archive, spot.node))
-                    .map_err(|e| e.to_string())?
-                    .0,
-                ROOT,
-            )
+            (guarded(|| enter(&spot.archive, spot.node))?.0, ROOT)
         };
         let packed = if found.inner.is_empty() {
             fsx::stat(&found.outer).map_or(0, |e| e.size)
@@ -1286,7 +1287,7 @@ pub async fn archive_peek(path: String) -> Result<Peek, String> {
             unpacked: Some(archive.tree.node(node).size),
         })
     })
-    .await
+    .await?
 }
 
 /// A file that couldn't be had (password-protected, damaged…), with the reason.
@@ -1329,25 +1330,22 @@ pub async fn archive_stage(
     purpose: String,
     lane: String,
     on_progress: Channel<StageProgress>,
-) -> Result<Staged, String> {
-    in_lane(lane, move |cancel| {
-        stage(&paths, &purpose, cancel, &on_progress).map_err(|e| e.to_string())
-    })
-    .await
+) -> Result<Staged, Error> {
+    in_lane(lane, move |cancel| Ok(stage(&paths, &purpose, cancel, &on_progress)?)).await
 }
 
 /// Runs `work` with a Cancel of its own for the tab `lane` (`cancel_archive_stage`); a newer run in
 /// the tab cancels it.
 async fn in_lane<T: Send + 'static>(
     lane: String,
-    work: impl FnOnce(&AtomicBool) -> Result<T, String> + Send + 'static,
-) -> Result<T, String> {
+    work: impl FnOnce(&AtomicBool) -> Result<T, Error> + Send + 'static,
+) -> Result<T, Error> {
     let cancel = Arc::new(AtomicBool::new(false));
     if let Some(previous) = state().stages.insert(lane.clone(), cancel.clone()) {
         previous.store(true, Ordering::SeqCst);
     }
     let ours = cancel.clone();
-    let result = fsx::blocking(move || work(&cancel)).await;
+    let result = spawn_blocking(move || work(&cancel)).await;
     // Unless a newer run in the tab took its place (its Cancel must keep working).
     let mut guard = state();
     if guard
@@ -1357,7 +1355,7 @@ async fn in_lane<T: Send + 'static>(
     {
         guard.stages.remove(&lane);
     }
-    result
+    result?
 }
 
 /// Compress to zip: `paths` (files and folders on disk) into a new zip in `folder` named `name`,
@@ -1372,16 +1370,16 @@ pub async fn archive_compress(
     format: Option<compress::Format>,
     password: Option<String>,
     on_progress: Channel<StageProgress>,
-) -> Result<Staged, String> {
+) -> Result<Staged, Error> {
     if is_read_only(&folder) || paths.iter().any(|p| is_inside(p)) {
-        return Err(fsx::READ_ONLY.into());
+        return Err(fsx::Error::ReadOnlyArchive.into());
     }
     let format = format.unwrap_or(compress::Format::Zip);
     if password.is_some() && format == compress::Format::TarZst {
-        return Err("A tar can't be password-protected: choose zip or 7z".into());
+        return Err(Error::TarPassword);
     }
     in_lane(lane, move |cancel| {
-        let zip = fsx::create_numbered(&folder, &name, false).map_err(|e| e.to_string())?;
+        let zip = fsx::create_numbered(&folder, &name, false)?;
         match compress::compress_as(
             &paths,
             Path::new(&zip),
@@ -1400,7 +1398,7 @@ pub async fn archive_compress(
             }),
             Err(e) => {
                 let _ = std::fs::remove_file(&zip);
-                Err(e)
+                Err(Error::Compress(e))
             }
         }
     })
@@ -1417,7 +1415,7 @@ pub async fn archive_extract_here(
     path: String,
     lane: String,
     on_progress: Channel<StageProgress>,
-) -> Result<Staged, String> {
+) -> Result<Staged, Error> {
     in_lane(lane, move |cancel| extract_beside(&path, cancel, &on_progress)).await
 }
 
@@ -1427,14 +1425,12 @@ pub(crate) fn extract_beside(
     path: &str,
     cancel: &AtomicBool,
     on_progress: &Channel<StageProgress>,
-) -> Result<Staged, String> {
+) -> Result<Staged, Error> {
     let archive = Path::new(path);
     let (Some(parent), Some(stem)) = (archive.parent(), archive.file_stem()) else {
-        return Err(Failure::NotFound.to_string());
+        return Err(Failure::NotFound.into());
     };
-    let spot = spot(path)
-        .ok_or_else(|| Failure::NotFound.to_string())?
-        .map_err(|e| e.to_string())?;
+    let spot = spot(path).ok_or(Failure::NotFound)??;
     let tree = &spot.archive.tree;
     let tops: Vec<(String, &str)> = tree
         .node(spot.node)
@@ -1444,7 +1440,7 @@ pub(crate) fn extract_beside(
         .collect();
     let parent = parent.to_string_lossy();
     if let (Format::Single(_), [(top, name)]) = (spot.archive.format, tops.as_slice()) {
-        let file = fsx::create_numbered(&parent, name, false).map_err(|e| e.to_string())?;
+        let file = fsx::create_numbered(&parent, name, false)?;
         let named = Path::new(&file)
             .file_name()
             .map(|n| n.to_string_lossy().into_owned())
@@ -1468,15 +1464,15 @@ pub(crate) fn extract_beside(
                         .skipped
                         .into_iter()
                         .next()
-                        .map_or_else(|| Failure::NotFound.to_string(), |s| s.reason),
-                    Err(e) => e.to_string(),
+                        .map_or(Failure::NotFound, |s| Failure::Io(s.reason))
+                        .into(),
+                    Err(e) => e.into(),
                 })
             }
         };
     }
     let tops: Vec<String> = tops.into_iter().map(|(top, _)| top).collect();
-    let folder =
-        fsx::create_numbered(&parent, without_tar(&stem.to_string_lossy()), true).map_err(|e| e.to_string())?;
+    let folder = fsx::create_numbered(&parent, without_tar(&stem.to_string_lossy()), true)?;
     match guarded(|| stage_into(Path::new(&folder), &tops, None, cancel, on_progress)) {
         Ok(staged) if !staged.paths.is_empty() => Ok(Staged { folder, ..staged }),
         other => {
@@ -1486,8 +1482,8 @@ pub(crate) fn extract_beside(
                     .skipped
                     .into_iter()
                     .next()
-                    .map_or_else(|| "The archive is empty".into(), |s| s.reason),
-                Err(e) => e.to_string(),
+                    .map_or(Error::Empty, |s| Failure::Io(s.reason).into()),
+                Err(e) => e.into(),
             })
         }
     }
@@ -1709,16 +1705,16 @@ pub fn cancel_archive_stage(lane: String) {
 }
 
 /// Deletes a staging folder once Windows' file engine has copied what's in it.
-pub async fn archive_unstage(folder: String) -> Result<(), String> {
-    fsx::blocking(move || {
+pub async fn archive_unstage(folder: String) -> Result<(), Error> {
+    spawn_blocking(move || {
         let path = PathBuf::from(&folder);
         if !extract::is_ours(&path) {
-            return Err("That isn't a folder Glint extracted to".into());
+            return Err(Error::NotExtracted);
         }
         extract::remove_tree(&path);
         Ok(())
     })
-    .await
+    .await?
 }
 
 #[cfg(test)]

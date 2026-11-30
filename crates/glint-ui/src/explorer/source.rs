@@ -488,7 +488,7 @@ impl Source for CoreSource {
             lane.to_string(),
             progress_channel(progress),
         ));
-        Box::pin(async move { running.await? })
+        Box::pin(async move { running.await?.map_err(|e| e.to_string()) })
     }
 
     fn compress(&self, request: CompressRequest, lane: &str, progress: ProgressSink) -> Fut<Result<Staged, String>> {
@@ -506,7 +506,7 @@ impl Source for CoreSource {
             request.password,
             progress_channel(progress),
         ));
-        Box::pin(async move { running.await? })
+        Box::pin(async move { running.await?.map_err(|e| e.to_string()) })
     }
 
     fn extract_here(&self, path: &str, lane: &str, progress: ProgressSink) -> Fut<Result<Staged, String>> {
@@ -515,7 +515,7 @@ impl Source for CoreSource {
             lane.to_string(),
             progress_channel(progress),
         ));
-        Box::pin(async move { running.await? })
+        Box::pin(async move { running.await?.map_err(|e| e.to_string()) })
     }
 
     fn cancel_stage(&self, lane: &str) {
@@ -524,7 +524,7 @@ impl Source for CoreSource {
 
     fn unstage(&self, folder: &str) -> Fut<Result<(), String>> {
         let running = core_bridge::run(glint_core::archive::archive_unstage(folder.to_string()));
-        Box::pin(async move { running.await? })
+        Box::pin(async move { running.await?.map_err(|e| e.to_string()) })
     }
 
     fn extract_file(&self, path: &str) -> Fut<Result<String, String>> {
@@ -532,7 +532,7 @@ impl Source for CoreSource {
             path.to_string(),
             "open".to_string(),
         ));
-        Box::pin(async move { running.await? })
+        Box::pin(async move { running.await?.map_err(|e| e.to_string()) })
     }
 
     fn mount_image(&self, path: &str) -> Fut<Result<Option<String>, String>> {

@@ -740,9 +740,9 @@ pub async fn find_files(
                             out.started(engine);
                             limited = hit_limit;
                         }
-                        Err(message) => {
+                        Err(e) => {
                             out.flush();
-                            tell(&on_event, FindEvent::Error { message });
+                            tell(&on_event, FindEvent::Error { message: e.to_string() });
                         }
                     }
                     out.flush();

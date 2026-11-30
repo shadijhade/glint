@@ -42,7 +42,11 @@ pub struct CoreBackend;
 
 impl Backend for CoreBackend {
     fn unlock(&self, path: String, password: String) -> Fut<()> {
-        Box::pin(glint_core::archive::archive_unlock(path, password))
+        Box::pin(async move {
+            glint_core::archive::archive_unlock(path, password)
+                .await
+                .map_err(|e| e.to_string())
+        })
     }
 }
 

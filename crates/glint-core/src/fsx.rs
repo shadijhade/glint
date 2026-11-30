@@ -1,6 +1,7 @@
 //! File-system access for the explorer: one Win32 enumeration pass per folder (names, sizes,
 //! dates and attributes all come with it), natural folders-first sorting, drives and previews.
 
+use crate::archive;
 use crate::host::async_runtime::{JoinError, spawn_blocking};
 #[cfg(test)]
 use std::cmp::Ordering;
@@ -31,8 +32,11 @@ pub enum Error {
     /// Someone stopped reading an archive, so there is nothing to show.
     #[error("cancelled")]
     Cancelled,
-    #[error("Can't open “{path}”. {reason}")]
-    Archive { path: String, reason: String },
+    #[error("Can't open “{path}”. {error}")]
+    Archive { path: String, error: archive::Failure },
+    /// A file in an archive couldn't be read.
+    #[error(transparent)]
+    InArchive(#[from] archive::Failure),
     #[error("{}", READ_ONLY)]
     ReadOnlyArchive,
     #[error("That name isn't allowed")]
@@ -49,7 +53,7 @@ pub enum Error {
     Io(#[from] io::Error),
     #[error(transparent)]
     Task(#[from] JoinError),
-    /// An error from `remote::smb` or `archive`, where errors are still text.
+    /// An error from `remote::smb`, where errors are still text.
     #[error("{0}")]
     Other(String),
 }
@@ -160,7 +164,7 @@ fn read_listing(path: String) -> Result<Listing, ListError> {
     }
     let path = normalize(&path).map_err(|e| ListError::other(&path, e.to_string()))?;
     if let Some(listing) = crate::archive::list(&path, started) {
-        return listing.map_err(|e| ListError::other(&path, e));
+        return listing.map_err(|e| ListError::other(&path, e.to_string()));
     }
     // A server noted before that doesn't answer now is said to be asleep at once, not after Windows' half-minute try.
     if let Some(refusal) = crate::remote::smb::asleep(&path) {
@@ -223,7 +227,7 @@ fn read_listing(path: String) -> Result<Listing, ListError> {
             .then(|| crate::archive::list(&path, started))
             .flatten()
         {
-            Some(listing) => return listing.map_err(|e| ListError::other(&path, e)),
+            Some(listing) => return listing.map_err(|e| ListError::other(&path, e.to_string())),
             // A share Windows wouldn't open: why, in words the folder view can act on (a sign-in, a guest-only
             // server, one that's asleep…).
             None => return Err(refused_share(&path, &e).unwrap_or_else(|| ListError::other(&path, describe(&e)))),
@@ -466,15 +470,12 @@ pub async fn resolve_path(path: String) -> Result<Resolved, Error> {
         if crate::remote::smb::asleep(&path).is_some() {
             return Ok(Resolved { path, dir: true });
         }
-        let archive_error = |reason: String| {
-            if reason == "cancelled" {
-                Error::Cancelled
-            } else {
-                Error::Archive {
-                    path: path.clone(),
-                    reason,
-                }
-            }
+        let archive_error = |error| match error {
+            archive::Failure::Cancelled => Error::Cancelled,
+            error => Error::Archive {
+                path: path.clone(),
+                error,
+            },
         };
         if let Some(found) = crate::archive::resolve(&path) {
             return found.map_err(archive_error);
@@ -485,7 +486,7 @@ pub async fn resolve_path(path: String) -> Result<Resolved, Error> {
                 path,
             }),
             Err(_) if crate::archive::sniff(&path) => crate::archive::resolve(&path)
-                .unwrap_or_else(|| Err(format!("Can't find “{path}”.")))
+                .unwrap_or_else(|| Err(archive::Failure::Io(format!("Can't find “{path}”."))))
                 .map_err(archive_error),
             Err(e) => match stat(&path) {
                 // Seen from its folder, but its own permissions keep this user out (C:\PerfLogs): it
@@ -1370,7 +1371,7 @@ pub async fn read_text_preview(path: String, max_bytes: usize, encoding: Option<
     spawn_blocking(move || {
         let limit = max_bytes.clamp(1024, 4 << 20);
         if let Some(read) = crate::archive::read_prefix(&path, limit) {
-            let (bytes, truncated) = read.map_err(Error::Other)?;
+            let (bytes, truncated) = read?;
             return Ok(decode_text_as(&bytes, truncated, encoding.as_deref()));
         }
         let file = std::fs::File::open(&path).map_err(Error::File)?;

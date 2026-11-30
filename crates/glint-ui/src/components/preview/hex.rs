@@ -64,7 +64,13 @@ pub struct HexSource {
 pub fn core_hex_source() -> HexSource {
     HexSource {
         bytes: Arc::new(|path, offset, len| Box::pin(glint_core::filediff::file_bytes(path, offset, len))),
-        copy: Arc::new(|path| Box::pin(glint_core::archive::archive_extract(path, "preview".to_string()))),
+        copy: Arc::new(|path| {
+            Box::pin(async move {
+                glint_core::archive::archive_extract(path, "preview".to_string())
+                    .await
+                    .map_err(|e| e.to_string())
+            })
+        }),
     }
 }
 

@@ -717,13 +717,13 @@ fn extracts_here_next_to_the_archive() {
     let bad = dir.join("noise.bin.xz");
     fs::write(&bad, damaged(&noise)).unwrap();
     let error = here(&bad).unwrap_err();
-    assert!(error.contains("damaged"), "{error}");
+    assert!(error.to_string().contains("damaged"), "{error}");
     assert!(!dir.join("noise.bin").exists());
     // A tar.xz damaged the same way doesn't open: its first read goes on to the checksum at its end.
     let bad = dir.join("noise.tar.xz");
     fs::write(&bad, damaged(&write_tar(&[("noise.bin", &noise)]))).unwrap();
     let error = list(&text(&bad), Instant::now()).unwrap().unwrap_err();
-    assert!(error.contains("damaged"), "{error}");
+    assert!(matches!(error, Failure::Damaged(_)), "{error}");
 }
 
 /// A tar.zst of a 128 MB file of zeros, in about 4 KB: a frame of the tar header as a raw block, then
@@ -758,7 +758,7 @@ fn refuses_stream_bombs_and_stops_when_asked() {
     fs::write(&path, zstd_bomb()).unwrap();
     assert!(fs::metadata(&path).unwrap().len() < 8 << 10);
     let error = list(&text(&path), Instant::now()).unwrap().unwrap_err();
-    assert!(error.contains("zip bomb"), "{error}");
+    assert!(matches!(error, Failure::Bomb(_)), "{error}");
     // A first read stopped: it says so, and nothing is kept.
     let gz = dir.join("big.tar.gz");
     fs::write(
@@ -1400,7 +1400,7 @@ fn opens_installer_packages_as_what_they_install() {
         },
     );
     let error = list(&text(&patch), Instant::now()).unwrap().unwrap_err();
-    assert!(error.contains("patch"), "{error}");
+    assert!(error.to_string().contains("patch"), "{error}");
     // Nor is a patch, or another compound file, found by its bytes.
     let other = dir.join("fix.bin");
     fs::copy(&patch, &other).unwrap();
@@ -1479,7 +1479,7 @@ fn reads_rar_archives() {
     }
     for name in ["rar4-encrypted-names.rar", "rar5-encrypted-names.rar"] {
         let error = list(&fixture(name, &dir), Instant::now()).unwrap().unwrap_err();
-        assert!(error.contains("password-protected"), "{name}: {error}");
+        assert!(error.to_string().contains("password-protected"), "{name}: {error}");
     }
     // A hard link reads its target's bytes.
     let links = fixture("rar5-hardlink.rar", &dir);
@@ -1533,7 +1533,7 @@ fn says_when_entries_are_password_protected() {
     // A 7z whose list of files is encrypted too can't even be listed.
     let hidden = fixture("encrypted-list.7z", &dir);
     let error = list(&hidden, Instant::now()).unwrap().unwrap_err();
-    assert!(error.contains("password-protected"), "{error}");
+    assert!(error.to_string().contains("password-protected"), "{error}");
 }
 
 #[test]
@@ -1563,6 +1563,7 @@ fn opens_password_protected_entries_with_their_password() {
         list(&hidden, Instant::now())
             .unwrap()
             .unwrap_err()
+            .to_string()
             .contains("password-protected"),
         "still locked"
     );
@@ -1813,7 +1814,9 @@ fn never_falls_over_on_damaged_archives() {
     fs::write(&fake, b"this is not a zip file at all").unwrap();
     let error = list(&text(&fake), Instant::now()).unwrap().unwrap_err();
     assert!(
-        error.contains("list of files, at the end of the file, is missing"),
+        error
+            .to_string()
+            .contains("list of files, at the end of the file, is missing"),
         "{error}"
     );
     let fake = dir.join("fake.7z");
