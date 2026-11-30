@@ -10,7 +10,9 @@ pub async fn shell_menu(window: Window, paths: Vec<String>, x: f64, y: f64) -> R
     let owner = crate::shell::owner(&window);
     let scale = window.scale_factor().unwrap_or(1.0);
     let (x, y) = ((x * scale).round() as i32, (y * scale).round() as i32);
-    crate::shell::on_main(&window, move || imp::show(owner, &paths, x, y)).await
+    crate::shell::on_main(&window, move || imp::show(owner, &paths, x, y))
+        .await
+        .map_err(|e| e.to_string())?
 }
 
 #[cfg(windows)]

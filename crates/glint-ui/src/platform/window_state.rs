@@ -883,6 +883,7 @@ mod imp {
                 list.CommitList().map_err(|e| e.message())
             }
         })
+        .map_err(|e| e.to_string())?
     }
 
     // ---- Taskbar progress ----

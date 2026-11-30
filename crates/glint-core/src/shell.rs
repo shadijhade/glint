@@ -3,10 +3,12 @@
 //! opening files as a double-click there does, the file clipboard shared with Explorer, Properties,
 //! Open with and the terminal.
 
-use crate::archive;
-use crate::fsx::blocking;
-use crate::host::Window;
+use crate::host::async_runtime::{JoinError, spawn_blocking};
+use crate::host::{self, Window};
+use crate::{archive, fsx};
 use serde::Serialize;
+use std::io;
+use windows::core::HRESULT;
 
 pub enum FileOp {
     Copy {
@@ -72,6 +74,89 @@ pub struct ClipboardFiles {
     pub cut: bool,
 }
 
+/// The code and the message of an error from Windows. A `windows::core::Error` can also hold a COM object, which must
+/// not outlive the COM apartment it comes from. [`in_sta`] returns errors after it has closed its apartment.
+#[derive(Debug, thiserror::Error)]
+#[error("{message}")]
+pub struct WindowsError {
+    pub code: HRESULT,
+    pub message: String,
+}
+
+impl From<windows::core::Error> for WindowsError {
+    fn from(e: windows::core::Error) -> Self {
+        Self {
+            code: e.code(),
+            message: e.message(),
+        }
+    }
+}
+
+/// Why an operation in this module failed. The window shows the text.
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    #[error("Previous versions are read-only: copy what you need out of them")]
+    ReadOnlyShadowCopy,
+    /// Windows couldn't find an item or the folder it goes to.
+    #[error("{path}: {error}")]
+    Item { path: String, error: WindowsError },
+    /// The folder of an item to restore couldn't be made again.
+    #[error("{path}: {error}")]
+    Folder { path: String, error: io::Error },
+    /// Another app has the clipboard open.
+    #[error("Another app is using the clipboard. Try again.")]
+    ClipboardBusy,
+    #[error("Out of memory")]
+    OutOfMemory,
+    #[error("Windows couldn't show the properties")]
+    NoProperties,
+    #[error("Windows doesn't let your account open it.")]
+    AccessDenied,
+    #[error("It isn't there anymore.")]
+    NotFound,
+    #[error("Some of these items no longer exist")]
+    ItemsNotFound,
+    #[error("Couldn't open a terminal: {0}")]
+    Terminal(io::Error),
+    #[error("Only a drive with a letter can be ejected")]
+    NotADrive,
+    #[error("Windows didn't eject it: something on it may still be open")]
+    NotEjected,
+    #[error("Can't find “{0}”")]
+    CloudFileNotFound(String),
+    /// Whether a cloud file stays on this PC couldn't be changed.
+    #[error("“{path}”: {error}")]
+    CloudPin { path: String, error: WindowsError },
+    #[error("Image rotation failed")]
+    RotationPanicked,
+    /// What [`in_sta`] ran panicked.
+    #[error("The operation failed unexpectedly")]
+    Panicked,
+    #[error(transparent)]
+    Windows(WindowsError),
+    #[error(transparent)]
+    Fsx(#[from] fsx::Error),
+    #[error(transparent)]
+    Io(#[from] io::Error),
+    #[error(transparent)]
+    Task(#[from] JoinError),
+    /// The UI thread can't be reached.
+    #[error(transparent)]
+    Host(#[from] host::Error),
+    /// The UI thread didn't run what it was given.
+    #[error(transparent)]
+    NoAnswer(#[from] tokio::sync::oneshot::error::RecvError),
+    /// An error from `remote::smb` or `versions`, where errors are still text.
+    #[error("{0}")]
+    Other(String),
+}
+
+impl From<windows::core::Error> for Error {
+    fn from(e: windows::core::Error) -> Self {
+        Self::Windows(e.into())
+    }
+}
+
 pub(crate) fn owner(window: &Window) -> isize {
     window.hwnd().map_or(0, |h| h.0 as isize)
 }
@@ -79,23 +164,18 @@ pub(crate) fn owner(window: &Window) -> isize {
 pub use imp::in_sta;
 
 /// Runs `f` on the UI thread, which owns the window and has COM set up.
-pub(crate) async fn on_main<T, F>(window: &Window, f: F) -> Result<T, String>
+pub(crate) async fn on_main<T, F>(window: &Window, f: F) -> Result<T, Error>
 where
     T: Send + 'static,
-    F: FnOnce() -> Result<T, String> + Send + 'static,
+    F: FnOnce() -> T + Send + 'static,
 {
     // Awaited, not waited for on a pool thread: a dialog on the UI thread (a drag, Windows' menu) can stay up long.
     let (tx, rx) = tokio::sync::oneshot::channel();
-    window
-        .run_on_main_thread(move || {
-            let _ = tx.send(f());
-        })
-        .map_err(|e| e.to_string())?;
-    rx.await.map_err(|e| e.to_string())?
+    window.run_on_main_thread(move || {
+        let _ = tx.send(f());
+    })?;
+    Ok(rx.await?)
 }
-
-/// What a clipboard call says when another app had the clipboard open for all of its tries.
-pub(crate) const CLIPBOARD_BUSY: &str = "Another app is using the clipboard. Try again.";
 
 /// How long a clipboard call keeps trying while another app holds the clipboard. Clipboard managers, Windows' own
 /// clipboard history and editors all open it the moment something is copied, one after another, so Paste right
@@ -118,23 +198,23 @@ fn clipboard_pause(waited: std::time::Duration, last: Option<std::time::Duration
 
 /// Tries `attempt` until it is done with something other than a busy clipboard or [`CLIPBOARD_PATIENCE`] is spent,
 /// waiting with `pause` between tries.
-async fn patiently<T, A, AF, P, PF>(mut attempt: A, mut pause: P) -> Result<T, String>
+async fn patiently<T, A, AF, P, PF>(mut attempt: A, mut pause: P) -> Result<T, Error>
 where
     A: FnMut() -> AF,
-    AF: std::future::Future<Output = Result<T, String>>,
+    AF: std::future::Future<Output = Result<T, Error>>,
     P: FnMut(std::time::Duration) -> PF,
     PF: std::future::Future<Output = ()>,
 {
     let (mut waited, mut last) = (std::time::Duration::ZERO, None);
     loop {
         match attempt().await {
-            Err(e) if e == CLIPBOARD_BUSY => match clipboard_pause(waited, last) {
+            Err(Error::ClipboardBusy) => match clipboard_pause(waited, last) {
                 Some(wait) => {
                     pause(wait).await;
                     waited += wait;
                     last = Some(wait);
                 }
-                None => return Err(e),
+                None => return Err(Error::ClipboardBusy),
             },
             done => return done,
         }
@@ -143,19 +223,15 @@ where
 
 /// A clipboard call on the UI thread (see [`on_main`]), tried again while another app holds the clipboard. A try
 /// never waits on the UI thread; the waits between tries are spent off it.
-async fn on_main_clipboard<T, F>(window: &Window, f: F) -> Result<T, String>
+async fn on_main_clipboard<T, F>(window: &Window, f: F) -> Result<T, Error>
 where
     T: Send + 'static,
-    F: Fn() -> Result<T, String> + Clone + Send + 'static,
+    F: Fn() -> Result<T, Error> + Clone + Send + 'static,
 {
     patiently(
-        || on_main(window, f.clone()),
+        || async { on_main(window, f.clone()).await? },
         |wait| async move {
-            let _ = blocking(move || {
-                std::thread::sleep(wait);
-                Ok(())
-            })
-            .await;
+            let _ = spawn_blocking(move || std::thread::sleep(wait)).await;
         },
     )
     .await
@@ -164,9 +240,9 @@ where
 /// Says what became of each item, for undoing it. Nothing is written into a zip or 7z archive, or
 /// taken out of one this way (Windows' own zip folders would): archives open read-only, and what's
 /// copied out of them is extracted first (`archive::archive_stage`).
-pub async fn file_op(window: Window, op: FileOp) -> Result<Performed, String> {
+pub async fn file_op(window: Window, op: FileOp) -> Result<Performed, Error> {
     let owner = owner(&window);
-    blocking(move || {
+    spawn_blocking(move || {
         // A Windows share Glint has a connection for is signed in to first (remote/smb.rs).
         let touched: Vec<&str> = match &op {
             FileOp::Copy { sources, dest } | FileOp::Move { sources, dest } => {
@@ -179,7 +255,7 @@ pub async fn file_op(window: Window, op: FileOp) -> Result<Performed, String> {
                 .flat_map(|b| [b.path.as_str(), b.folder.as_str()])
                 .collect(),
         };
-        crate::remote::smb::ensure_all(touched)?;
+        crate::remote::smb::ensure_all(touched).map_err(Error::Other)?;
         let touches_archive = match &op {
             FileOp::Copy { sources, dest } | FileOp::Move { sources, dest } => {
                 archive::is_read_only(dest) || sources.iter().any(|s| archive::is_inside(s))
@@ -191,7 +267,7 @@ pub async fn file_op(window: Window, op: FileOp) -> Result<Performed, String> {
                 .any(|b| archive::is_inside(&b.path) || archive::is_read_only(&b.folder)),
         };
         if touches_archive {
-            return Err(crate::fsx::READ_ONLY.into());
+            return Err(fsx::Error::ReadOnlyArchive.into());
         }
         // A shadow copy (previous versions: versions.rs) can't change, and Windows' file engine can't
         // read from one: what's copied out of it is copied here.
@@ -206,17 +282,17 @@ pub async fn file_op(window: Window, op: FileOp) -> Result<Performed, String> {
                 .any(|b| shadow(&b.folder) || (!matches!(op, FileOp::CopyInto { .. }) && shadow(&b.path))),
         };
         if changes_shadow {
-            return Err("Previous versions are read-only: copy what you need out of them".into());
+            return Err(Error::ReadOnlyShadowCopy);
         }
         if let FileOp::Copy { sources, dest } = &op
             && sources.iter().any(|s| shadow(s))
         {
-            return crate::versions::copy_out(sources, dest);
+            return crate::versions::copy_out(sources, dest).map_err(Error::Other);
         }
         if let FileOp::CopyInto { items } = &op
             && items.iter().any(|b| shadow(&b.path))
         {
-            return crate::versions::copy_into(items);
+            return crate::versions::copy_into(items).map_err(Error::Other);
         }
         // A preview handler may hold the file open: what's moved, renamed or deleted goes from the preview first.
         let leaving: Vec<String> = match &op {
@@ -231,11 +307,11 @@ pub async fn file_op(window: Window, op: FileOp) -> Result<Performed, String> {
         }
         imp::file_op(owner, op)
     })
-    .await
+    .await?
 }
 
 /// Moves `paths` to the Recycle Bin without asking first (pictures Convert replaced): where each went.
-pub(crate) fn recycle(owner: isize, paths: Vec<String>) -> Result<Performed, String> {
+pub(crate) fn recycle(owner: isize, paths: Vec<String>) -> Result<Performed, Error> {
     imp::file_op(
         owner,
         FileOp::Delete {
@@ -253,7 +329,7 @@ pub fn clipboard_paths() -> Vec<String> {
     let mut tries = 0;
     loop {
         match imp::clipboard_files(0) {
-            Err(busy) if busy == CLIPBOARD_BUSY && tries < 3 => {
+            Err(Error::ClipboardBusy) if tries < 3 => {
                 tries += 1;
                 std::thread::sleep(std::time::Duration::from_millis(5));
             }
@@ -263,13 +339,13 @@ pub fn clipboard_paths() -> Vec<String> {
 }
 
 /// Puts files on the clipboard the way Explorer does, so they can be pasted there too.
-pub async fn clipboard_set_files(window: Window, paths: Vec<String>, cut: bool) -> Result<(), String> {
+pub async fn clipboard_set_files(window: Window, paths: Vec<String>, cut: bool) -> Result<(), Error> {
     let owner = owner(&window);
     on_main_clipboard(&window, move || imp::set_clipboard_files(owner, &paths, cut)).await
 }
 
 /// Files copied or cut here or in Explorer, if the clipboard holds any.
-pub async fn clipboard_get_files(window: Window) -> Result<Option<ClipboardFiles>, String> {
+pub async fn clipboard_get_files(window: Window) -> Result<Option<ClipboardFiles>, Error> {
     let owner = owner(&window);
     on_main_clipboard(&window, move || imp::clipboard_files(owner)).await
 }
@@ -287,12 +363,12 @@ pub enum Clip {
 /// "Pasted image <date and time>.png" (a bitmap Glint can't make a PNG of, .bmp) or "Pasted text
 /// <date and time>.txt" (UTF-8), with " (2)" and so on when that's taken. The file made, or None when
 /// there's nothing to paste.
-pub async fn clipboard_paste_file(window: Window, folder: String) -> Result<Option<String>, String> {
+pub async fn clipboard_paste_file(window: Window, folder: String) -> Result<Option<String>, Error> {
     let owner = owner(&window);
     let Some(clip) = on_main_clipboard(&window, move || imp::clipboard_content(owner)).await? else {
         return Ok(None);
     };
-    blocking(move || {
+    spawn_blocking(move || {
         let stamp = chrono::Local::now().format("%Y-%m-%d %H%M%S");
         let (name, bytes) = match clip {
             Clip::Png(png) => (format!("Pasted image {stamp}.png"), png),
@@ -302,14 +378,14 @@ pub async fn clipboard_paste_file(window: Window, folder: String) -> Result<Opti
             },
             Clip::Text(text) => (format!("Pasted text {stamp}.txt"), text.into_bytes()),
         };
-        let path = crate::fsx::create_numbered(&folder, &name, false).map_err(|e| e.to_string())?;
+        let path = fsx::create_numbered(&folder, &name, false)?;
         if let Err(e) = std::fs::write(&path, &bytes) {
             let _ = std::fs::remove_file(&path);
-            return Err(crate::fsx::file_error(&e));
+            return Err(fsx::Error::File(e).into());
         }
         Ok(Some(path))
     })
-    .await
+    .await?
 }
 
 /// A DIB (a BITMAPINFOHEADER, or its V4 or V5 form, then the pixels) as a .bmp file: the file header
@@ -396,92 +472,92 @@ fn dib_to_png(dib: &[u8]) -> Option<Vec<u8>> {
     Some(png)
 }
 
-pub async fn clipboard_clear(window: Window) -> Result<(), String> {
+pub async fn clipboard_clear(window: Window) -> Result<(), Error> {
     let owner = owner(&window);
     on_main_clipboard(&window, move || imp::clear_clipboard(owner)).await
 }
 
 /// Explorer's Properties dialog.
-pub async fn show_properties(window: Window, path: String) -> Result<(), String> {
+pub async fn show_properties(window: Window, path: String) -> Result<(), Error> {
     let owner = owner(&window);
-    on_main(&window, move || imp::show_properties(owner, &path)).await
+    on_main(&window, move || imp::show_properties(owner, &path)).await?
 }
 
 /// Opens a file as a double-click in File Explorer does: the shell's own default action, from a
 /// thread with COM set up and the window as owner, so app-store apps, programs that ask for
 /// administrator approval and shortcuts all open as they do there, and a type no app opens yet gets
 /// Windows' app picker. A shortcut to a folder comes back as that folder, for the tab to open.
-pub async fn open_item(window: Window, path: String) -> Result<Option<String>, String> {
+pub async fn open_item(window: Window, path: String) -> Result<Option<String>, Error> {
     let owner = owner(&window);
-    blocking(move || imp::open_item(owner, path)).await
+    spawn_blocking(move || imp::open_item(owner, path)).await?
 }
 
 /// Windows' "Open with" app picker.
-pub async fn open_with(window: Window, path: String) -> Result<(), String> {
+pub async fn open_with(window: Window, path: String) -> Result<(), Error> {
     let owner = owner(&window);
-    blocking(move || imp::open_with(owner, path)).await
+    spawn_blocking(move || imp::open_with(owner, path)).await?
 }
 
 /// Runs a program or script as administrator, as File Explorer's "Run as administrator" does: Windows
 /// asks for approval, and declining it is no error. It starts in the folder it's in.
-pub async fn run_as_admin(window: Window, path: String) -> Result<(), String> {
+pub async fn run_as_admin(window: Window, path: String) -> Result<(), Error> {
     let owner = owner(&window);
-    blocking(move || imp::run_as_admin(owner, path)).await
+    spawn_blocking(move || imp::run_as_admin(owner, path)).await?
 }
 
 /// Drags files out of the window (into Explorer, a mail, a chat…) with the shell's own drag data,
 /// as Explorer does. Must start while the mouse button is down; resolves once the drop or cancel
 /// happens with "copy", "move", "link" or "none", or with "released" when the button was already up.
 /// `copy_only` offers only a copy (files extracted from an archive, which are copies anyway).
-pub async fn start_drag(window: Window, paths: Vec<String>, copy_only: Option<bool>) -> Result<String, String> {
+pub async fn start_drag(window: Window, paths: Vec<String>, copy_only: Option<bool>) -> Result<String, Error> {
     let owner = owner(&window);
     let copy_only = copy_only.unwrap_or(false);
-    on_main(&window, move || imp::start_drag(owner, &paths, copy_only)).await
+    on_main(&window, move || imp::start_drag(owner, &paths, copy_only)).await?
 }
 
 /// Opens Windows Terminal in `path`, or a Command Prompt where Terminal isn't installed.
-pub async fn open_terminal(path: String) -> Result<(), String> {
-    blocking(move || imp::open_terminal(&path)).await
+pub async fn open_terminal(path: String) -> Result<(), Error> {
+    spawn_blocking(move || imp::open_terminal(&path)).await?
 }
 
 /// Opens the native Windows 11 Share flyout (Nearby Sharing, Phone Link, Outlook, Teams…) for `paths`.
-pub async fn windows_share(window: Window, paths: Vec<String>) -> Result<(), String> {
+pub async fn windows_share(window: Window, paths: Vec<String>) -> Result<(), Error> {
     let owner = owner(&window);
-    on_main(&window, move || imp::windows_share(owner, &paths)).await
+    on_main(&window, move || imp::windows_share(owner, &paths)).await?
 }
 
 /// Ejects a drive: a USB drive made safe to remove, a mounted disc image, a disc.
-pub async fn eject_drive(window: Window, path: String) -> Result<(), String> {
+pub async fn eject_drive(window: Window, path: String) -> Result<(), Error> {
     let owner = owner(&window);
-    blocking(move || imp::eject_drive(owner, &path)).await
+    spawn_blocking(move || imp::eject_drive(owner, &path)).await?
 }
 
 /// Mounts a `.iso`, `.img`, `.vhd` or `.vhdx` image as a drive: the drive (`"F:\\"`), if one shows up.
-pub async fn mount_disk_image(window: Window, path: String) -> Result<Option<String>, String> {
+pub async fn mount_disk_image(window: Window, path: String) -> Result<Option<String>, Error> {
     let owner = owner(&window);
-    blocking(move || imp::mount_disk_image(owner, &path)).await
+    spawn_blocking(move || imp::mount_disk_image(owner, &path)).await?
 }
 
 /// Whether opening a disc or disk image mounts it (Windows' own Mount is its default app).
-pub async fn mounts_by_default(path: String) -> Result<bool, String> {
-    blocking(move || Ok(imp::mounts_by_default(&path))).await
+pub async fn mounts_by_default(path: String) -> Result<bool, JoinError> {
+    spawn_blocking(move || imp::mounts_by_default(&path)).await
 }
 
 /// Cloud files (OneDrive's, iCloud's, Dropbox's): `state` "keep" keeps them on this device (Always keep
 /// on this device), "free" frees up their space (online only), and "auto" leaves them on this device
 /// until Windows frees up space. Their app does it, told by their attributes.
-pub async fn set_cloud_pin(paths: Vec<String>, state: String) -> Result<(), String> {
-    blocking(move || imp::set_cloud_pin(&paths, &state)).await
+pub async fn set_cloud_pin(paths: Vec<String>, state: String) -> Result<(), Error> {
+    spawn_blocking(move || imp::set_cloud_pin(&paths, &state)).await?
 }
 
 /// Sets `path` as the Windows desktop wallpaper (`SPI_SETDESKWALLPAPER`).
-pub async fn set_desktop_wallpaper(path: String) -> Result<(), String> {
-    blocking(move || imp::set_desktop_wallpaper(&path)).await
+pub async fn set_desktop_wallpaper(path: String) -> Result<(), Error> {
+    spawn_blocking(move || imp::set_desktop_wallpaper(&path)).await?
 }
 
 /// Turns a picture a quarter clockwise, or back, in place (a JPEG by its EXIF orientation, losslessly).
-pub async fn rotate_image(path: String, clockwise: bool) -> Result<(), String> {
-    blocking(move || imp::rotate_image(&path, clockwise)).await
+pub async fn rotate_image(path: String, clockwise: bool) -> Result<(), Error> {
+    spawn_blocking(move || imp::rotate_image(&path, clockwise)).await?
 }
 
 /// The folders inside a folder that Windows copied or moved to another drive: its engine takes a
@@ -795,7 +871,7 @@ mod inner {
 }
 
 mod imp {
-    use super::{Clip, ClipboardFiles, Done, FileOp, Performed};
+    use super::{Clip, ClipboardFiles, Done, Error, FileOp, Performed};
     use glint_model::cut::after_prefix;
     use std::cell::RefCell;
     use std::collections::HashSet;
@@ -907,39 +983,35 @@ mod imp {
         })
     }
 
-    fn message(e: windows::core::Error) -> String {
-        e.message()
-    }
-
     fn hwnd(owner: isize) -> HWND {
         HWND(owner as *mut _)
     }
 
     /// Runs `f` on a fresh single-threaded COM apartment, which the shell's dialogs need.
-    pub fn in_sta<T: Send + 'static>(f: impl FnOnce() -> Result<T, String> + Send + 'static) -> Result<T, String> {
+    pub fn in_sta<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> Result<T, Error> {
         // SAFETY: COM is initialized on this new thread and, once that has succeeded, uninitialized on it after `f`,
         // which is all else the thread does.
         std::thread::spawn(move || unsafe {
-            CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE)
-                .ok()
-                .map_err(message)?;
+            CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE).ok()?;
             let result = f();
             CoUninitialize();
-            result
+            Ok(result)
         })
         .join()
-        .map_err(|_| "The operation failed unexpectedly".to_string())?
+        .map_err(|_| Error::Panicked)?
     }
 
     /// The shell item for `path`.
     ///
     /// # Safety
     /// Must be called on a thread where COM is initialized.
-    unsafe fn item(path: &str) -> Result<IShellItem, String> {
+    unsafe fn item(path: &str) -> Result<IShellItem, Error> {
         // SAFETY: the path is a NUL-terminated HSTRING that lives through the call.
         unsafe {
-            SHCreateItemFromParsingName(&HSTRING::from(path), None::<&IBindCtx>)
-                .map_err(|e| format!("{path}: {}", e.message()))
+            SHCreateItemFromParsingName(&HSTRING::from(path), None::<&IBindCtx>).map_err(|e| Error::Item {
+                path: path.into(),
+                error: e.into(),
+            })
         }
     }
 
@@ -951,7 +1023,7 @@ mod imp {
         })
     }
 
-    pub fn file_op(owner: isize, op: FileOp) -> Result<Performed, String> {
+    pub fn file_op(owner: isize, op: FileOp) -> Result<Performed, Error> {
         // Marks kept beside the files or on this PC, and not in them, go where the items went (marks::carry). An
         // item in the Recycle Bin keeps its line where it was, for when it comes back.
         let moved = match &op {
@@ -985,7 +1057,7 @@ mod imp {
         let inside = super::inner::read_before_move(&going, &super::inner::same_volume, &crate::marks::carry::taken);
         // SAFETY: `perform`'s contract: this is `in_sta`'s thread, a single-threaded apartment, and `owner` is the
         // caller's window or zero.
-        let performed = in_sta(move || unsafe { perform(owner, op) })?;
+        let performed = in_sta(move || unsafe { perform(owner, op) })??;
         if let Some(moved) = moved {
             let pairs: Vec<(String, String)> = performed
                 .items
@@ -1168,21 +1240,19 @@ mod imp {
     /// # Safety
     /// Must be called on a thread in a single-threaded COM apartment (`in_sta`); `owner` must be zero or a window
     /// handle.
-    unsafe fn perform(owner: isize, op: FileOp) -> Result<Performed, String> {
+    unsafe fn perform(owner: isize, op: FileOp) -> Result<Performed, Error> {
         // SAFETY: COM calls on this thread's apartment, on interfaces made here; `owner` is zero or a window of the
         // caller's.
         unsafe {
             // Either way, what's left of an item in the Recycle Bin is its `$I` record, which goes too.
             let restoring = matches!(op, FileOp::Restore { .. });
             let purging = matches!(op, FileOp::Purge { .. });
-            let fo: IFileOperation = CoCreateInstance(&FileOperation, None, CLSCTX_ALL).map_err(message)?;
+            let fo: IFileOperation = CoCreateInstance(&FileOperation, None, CLSCTX_ALL)?;
             if owner != 0 {
-                fo.SetOwnerWindow(hwnd(owner)).map_err(message)?;
+                fo.SetOwnerWindow(hwnd(owner))?;
             }
             let track = ComObject::new(Track::default());
-            let cookie = fo
-                .Advise(&track.to_interface::<IFileOperationProgressSink>())
-                .map_err(message)?;
+            let cookie = fo.Advise(&track.to_interface::<IFileOperationProgressSink>())?;
             let sink = None::<&IFileOperationProgressSink>;
             let none = FILEOPERATION_FLAGS(0);
             // The items asked for: the engine reports what's inside folders too.
@@ -1196,51 +1266,48 @@ mod imp {
             };
             match op {
                 FileOp::MoveBack { items } | FileOp::Restore { items } => {
-                    fo.SetOperationFlags(FOF_ALLOWUNDO | FOF_NOCONFIRMMKDIR)
-                        .map_err(message)?;
+                    fo.SetOperationFlags(FOF_ALLOWUNDO | FOF_NOCONFIRMMKDIR)?;
                     for back in &items {
                         // As File Explorer restores: into the folder it was deleted from, made again if it's gone.
                         if restoring && !Path::new(&back.folder).exists() {
-                            std::fs::create_dir_all(&back.folder).map_err(|e| format!("{}: {e}", back.folder))?;
+                            std::fs::create_dir_all(&back.folder).map_err(|error| Error::Folder {
+                                path: back.folder.clone(),
+                                error,
+                            })?;
                         }
                         fo.MoveItem(
                             &item(&back.path)?,
                             &item(&back.folder)?,
                             &HSTRING::from(back.name.as_str()),
                             sink,
-                        )
-                        .map_err(message)?;
+                        )?;
                     }
                 }
                 FileOp::Purge { paths } => {
-                    fo.SetOperationFlags(FOF_NOCONFIRMATION).map_err(message)?;
+                    fo.SetOperationFlags(FOF_NOCONFIRMATION)?;
                     for path in &paths {
-                        fo.DeleteItem(&item(path)?, sink).map_err(message)?;
+                        fo.DeleteItem(&item(path)?, sink)?;
                     }
                 }
                 FileOp::CopyInto { items } => {
-                    fo.SetOperationFlags(FOF_ALLOWUNDO | FOF_NOCONFIRMMKDIR)
-                        .map_err(message)?;
+                    fo.SetOperationFlags(FOF_ALLOWUNDO | FOF_NOCONFIRMMKDIR)?;
                     for each in &items {
                         fo.CopyItem(
                             &item(&each.path)?,
                             &item(&each.folder)?,
                             &HSTRING::from(each.name.as_str()),
                             sink,
-                        )
-                        .map_err(message)?;
+                        )?;
                     }
                 }
                 FileOp::Copy { sources, dest } => {
                     // Pasting into the folder the files came from makes "name - Copy" duplicates, like Explorer.
                     let duplicate = sources.iter().all(|s| parent_is(s, &dest));
                     let rename = if duplicate { FOF_RENAMEONCOLLISION } else { none };
-                    fo.SetOperationFlags(FOF_ALLOWUNDO | FOF_NOCONFIRMMKDIR | rename)
-                        .map_err(message)?;
+                    fo.SetOperationFlags(FOF_ALLOWUNDO | FOF_NOCONFIRMMKDIR | rename)?;
                     let folder = item(&dest)?;
                     for source in &sources {
-                        fo.CopyItem(&item(source)?, &folder, PCWSTR::null(), sink)
-                            .map_err(message)?;
+                        fo.CopyItem(&item(source)?, &folder, PCWSTR::null(), sink)?;
                     }
                 }
                 FileOp::Move { sources, dest } => {
@@ -1252,12 +1319,10 @@ mod imp {
                             items: Vec::new(),
                         });
                     }
-                    fo.SetOperationFlags(FOF_ALLOWUNDO | FOF_NOCONFIRMMKDIR)
-                        .map_err(message)?;
+                    fo.SetOperationFlags(FOF_ALLOWUNDO | FOF_NOCONFIRMMKDIR)?;
                     let folder = item(&dest)?;
                     for source in &sources {
-                        fo.MoveItem(&item(source)?, &folder, PCWSTR::null(), sink)
-                            .map_err(message)?;
+                        fo.MoveItem(&item(source)?, &folder, PCWSTR::null(), sink)?;
                     }
                 }
                 FileOp::Delete {
@@ -1273,15 +1338,14 @@ mod imp {
                             FOF_ALLOWUNDO | FOFX_RECYCLEONDELETE | FOF_NOCONFIRMATION | FOF_WANTNUKEWARNING
                         }
                     };
-                    fo.SetOperationFlags(flags).map_err(message)?;
+                    fo.SetOperationFlags(flags)?;
                     for path in &paths {
-                        fo.DeleteItem(&item(path)?, sink).map_err(message)?;
+                        fo.DeleteItem(&item(path)?, sink)?;
                     }
                 }
                 FileOp::Rename { path, name } => {
-                    fo.SetOperationFlags(FOF_ALLOWUNDO).map_err(message)?;
-                    fo.RenameItem(&item(&path)?, &HSTRING::from(name), sink)
-                        .map_err(message)?;
+                    fo.SetOperationFlags(FOF_ALLOWUNDO)?;
+                    fo.RenameItem(&item(&path)?, &HSTRING::from(name), sink)?;
                 }
             }
             let done = Arc::new((Mutex::new(false), Condvar::new()));
@@ -1296,7 +1360,7 @@ mod imp {
                 Err(e) if e.code() == ERROR_CANCELLED.to_hresult() || e.code().0 == COPYENGINE_E_USER_CANCELLED => {
                     false
                 }
-                Err(e) => return Err(message(e)),
+                Err(e) => return Err(e.into()),
             };
             // The items asked for as a set (same path in any ASCII case, with or without a trailing backslash): the
             // engine reports every item inside the folders too, and a big delete compared each with every one asked.
@@ -1326,36 +1390,36 @@ mod imp {
     /// # Safety
     /// `owner` must be zero or a window handle. When this succeeds the clipboard is open, and the caller has to close
     /// it (`CloseClipboard`).
-    unsafe fn open_clipboard(owner: isize) -> Result<(), String> {
+    unsafe fn open_clipboard(owner: isize) -> Result<(), Error> {
         // SAFETY: `owner` is zero or a live window, as OpenClipboard asks.
-        unsafe { OpenClipboard(Some(hwnd(owner))).map_err(|_| super::CLIPBOARD_BUSY.into()) }
+        unsafe { OpenClipboard(Some(hwnd(owner))).map_err(|_| Error::ClipboardBusy) }
     }
 
     /// Hands a copy of `bytes` to the clipboard, which owns the memory once SetClipboardData succeeds.
     ///
     /// # Safety
     /// The clipboard must be open, by this thread (`open_clipboard`).
-    unsafe fn put(format: u32, bytes: &[u8]) -> Result<(), String> {
+    unsafe fn put(format: u32, bytes: &[u8]) -> Result<(), Error> {
         // SAFETY: the clipboard is open, which is the caller's part; the block is allocated here with room for
         // `bytes`, locked while it is filled, and freed here unless the clipboard takes it.
         unsafe {
-            let handle = GlobalAlloc(GMEM_MOVEABLE, bytes.len()).map_err(message)?;
+            let handle = GlobalAlloc(GMEM_MOVEABLE, bytes.len())?;
             let ptr = GlobalLock(handle) as *mut u8;
             if ptr.is_null() {
                 let _ = GlobalFree(Some(handle));
-                return Err("Out of memory".into());
+                return Err(Error::OutOfMemory);
             }
             std::ptr::copy_nonoverlapping(bytes.as_ptr(), ptr, bytes.len());
             let _ = GlobalUnlock(handle);
             if let Err(e) = SetClipboardData(format, Some(HANDLE(handle.0))) {
                 let _ = GlobalFree(Some(handle));
-                return Err(message(e));
+                return Err(e.into());
             }
             Ok(())
         }
     }
 
-    pub fn set_clipboard_files(owner: isize, paths: &[String], cut: bool) -> Result<(), String> {
+    pub fn set_clipboard_files(owner: isize, paths: &[String], cut: bool) -> Result<(), Error> {
         // CF_HDROP is a DROPFILES header followed by double-NUL-terminated UTF-16 paths.
         let header = DROPFILES {
             pFiles: size_of::<DROPFILES>() as u32,
@@ -1386,7 +1450,7 @@ mod imp {
             let drop_effect = RegisterClipboardFormatW(w!("Preferred DropEffect"));
             open_clipboard(owner)?;
             let result = EmptyClipboard()
-                .map_err(message)
+                .map_err(Error::from)
                 .and_then(|_| put(CF_HDROP.0 as u32, &data))
                 .and_then(|_| put(drop_effect, &effect.to_le_bytes()));
             let _ = CloseClipboard();
@@ -1394,7 +1458,7 @@ mod imp {
         }
     }
 
-    pub fn clipboard_files(owner: isize) -> Result<Option<ClipboardFiles>, String> {
+    pub fn clipboard_files(owner: isize) -> Result<Option<ClipboardFiles>, Error> {
         // SAFETY: the clipboard is opened before `read_clipboard_files` is called (a failure to open returns first) and
         // closed after it.
         unsafe {
@@ -1457,7 +1521,7 @@ mod imp {
     /// What's on the clipboard to paste as a file when it holds no files: a "PNG" first (what browsers
     /// and the Snipping Tool add to a picture), then text (Excel's cells come with a picture of
     /// themselves), then a bitmap (a screenshot).
-    pub fn clipboard_content(owner: isize) -> Result<Option<Clip>, String> {
+    pub fn clipboard_content(owner: isize) -> Result<Option<Clip>, Error> {
         // SAFETY: the format's name is a NUL-terminated literal; the clipboard is opened before `read_clip` is called
         // (a failure to open returns first) and closed after it.
         unsafe {
@@ -1508,11 +1572,11 @@ mod imp {
     ///
     /// # Safety
     /// The clipboard must be open, by this thread, until this returns.
-    unsafe fn read_clipboard_files() -> Result<ClipboardFiles, String> {
+    unsafe fn read_clipboard_files() -> Result<ClipboardFiles, Error> {
         // SAFETY: the clipboard is open, which is the caller's part; each buffer is as long as DragQueryFileW said the
         // path is, plus its NUL.
         unsafe {
-            let drop = HDROP(GetClipboardData(CF_HDROP.0 as u32).map_err(message)?.0);
+            let drop = HDROP(GetClipboardData(CF_HDROP.0 as u32)?.0);
             let count = DragQueryFileW(drop, u32::MAX, None);
             let mut paths = Vec::with_capacity(count as usize);
             for i in 0..count {
@@ -1542,17 +1606,17 @@ mod imp {
         }
     }
 
-    pub fn clear_clipboard(owner: isize) -> Result<(), String> {
+    pub fn clear_clipboard(owner: isize) -> Result<(), Error> {
         // SAFETY: the clipboard is opened before it is emptied (a failure to open returns first) and closed after.
         unsafe {
             open_clipboard(owner)?;
-            let result = EmptyClipboard().map_err(message);
+            let result = EmptyClipboard();
             let _ = CloseClipboard();
-            result
+            Ok(result?)
         }
     }
 
-    pub fn show_properties(owner: isize, path: &str) -> Result<(), String> {
+    pub fn show_properties(owner: isize, path: &str) -> Result<(), Error> {
         let shown =
             // SAFETY: the path is a NUL-terminated `HSTRING` that lives until the call returns; the owner window goes
             // by value.
@@ -1560,14 +1624,14 @@ mod imp {
         if shown.as_bool() {
             Ok(())
         } else {
-            Err("Windows couldn't show the properties".into())
+            Err(Error::NoProperties)
         }
     }
 
-    pub fn open_with(owner: isize, path: String) -> Result<(), String> {
+    pub fn open_with(owner: isize, path: String) -> Result<(), Error> {
         // SAFETY: `pick_app`'s contract: this is `in_sta`'s thread, a single-threaded apartment, and `owner` is the
         // caller's window or zero.
-        in_sta(move || unsafe { pick_app(owner, &path) })
+        in_sta(move || unsafe { pick_app(owner, &path) })?
     }
 
     /// The app picker, which opens the file with what's picked (and can make it the default).
@@ -1575,7 +1639,7 @@ mod imp {
     /// # Safety
     /// Must be called on a thread in a single-threaded COM apartment (`in_sta`); `owner` must be zero or a window
     /// handle.
-    unsafe fn pick_app(owner: isize, path: &str) -> Result<(), String> {
+    unsafe fn pick_app(owner: isize, path: &str) -> Result<(), Error> {
         // SAFETY: `file` outlives the dialog that reads it, and `owner` is zero or a window of the caller's.
         unsafe {
             let file = HSTRING::from(path);
@@ -1585,13 +1649,13 @@ mod imp {
                 oaifInFlags: OAIF_ALLOW_REGISTRATION | OAIF_REGISTER_EXT | OAIF_EXEC,
             };
             match SHOpenWithDialog(Some(hwnd(owner)), &info) {
-                Err(e) if e.code() != ERROR_CANCELLED.to_hresult() => Err(message(e)),
+                Err(e) if e.code() != ERROR_CANCELLED.to_hresult() => Err(e.into()),
                 _ => Ok(()),
             }
         }
     }
 
-    pub fn open_item(owner: isize, path: String) -> Result<Option<String>, String> {
+    pub fn open_item(owner: isize, path: String) -> Result<Option<String>, Error> {
         // SAFETY: this is `in_sta`'s thread, a single-threaded apartment, as `shortcut_folder`, the shell's verbs and
         // `pick_app` need. `info` has its size set and points to `file`, a NUL-terminated `HSTRING` that outlives both
         // calls it is given to.
@@ -1623,21 +1687,19 @@ mod imp {
                 // Declined, such as an administrator approval.
                 Err(e) if e.code() == ERROR_CANCELLED.to_hresult() => Ok(None),
                 Err(e) if e.code() == ERROR_NO_ASSOCIATION.to_hresult() => pick_app(owner, &path).map(|()| None),
-                Err(e) if e.code() == ERROR_ACCESS_DENIED.to_hresult() => {
-                    Err("Windows doesn't let your account open it.".into())
-                }
+                Err(e) if e.code() == ERROR_ACCESS_DENIED.to_hresult() => Err(Error::AccessDenied),
                 Err(e)
                     if e.code() == ERROR_FILE_NOT_FOUND.to_hresult()
                         || e.code() == ERROR_PATH_NOT_FOUND.to_hresult() =>
                 {
-                    Err("It isn't there anymore.".into())
+                    Err(Error::NotFound)
                 }
-                Err(e) => Err(message(e)),
+                Err(e) => Err(e.into()),
             }
-        })
+        })?
     }
 
-    pub fn run_as_admin(owner: isize, path: String) -> Result<(), String> {
+    pub fn run_as_admin(owner: isize, path: String) -> Result<(), Error> {
         // SAFETY: this is `in_sta`'s thread. `info` has its size set and points to a NUL-terminated literal and to
         // `file` and `folder`, NUL-terminated `HSTRING`s that outlive the call.
         in_sta(move || unsafe {
@@ -1655,10 +1717,10 @@ mod imp {
             };
             match ShellExecuteExW(&mut info) {
                 // Declined at Windows' approval prompt.
-                Err(e) if e.code() != ERROR_CANCELLED.to_hresult() => Err(message(e)),
+                Err(e) if e.code() != ERROR_CANCELLED.to_hresult() => Err(e.into()),
                 _ => Ok(()),
             }
-        })
+        })?
     }
 
     /// Where a shortcut points, when that's a folder (not a file, nor a place such as This PC).
@@ -1682,7 +1744,7 @@ mod imp {
     }
 
     /// Runs on the UI thread (OLE is initialized there and the drag loop needs it).
-    pub fn start_drag(owner: isize, paths: &[String], copy_only: bool) -> Result<String, String> {
+    pub fn start_drag(owner: isize, paths: &[String], copy_only: bool) -> Result<String, Error> {
         // SAFETY: this is the UI thread, where OLE is initialized, as `attach_drag_image` and the drag loop need. Each
         // ID list comes from `ILCreateFromPathW` and is freed once below, after the data object made from them (which
         // keeps its own copies) is done with; none that is null is used.
@@ -1703,20 +1765,19 @@ mod imp {
                 .collect();
             let dragged = (|| {
                 if pidls.iter().any(|p| p.is_null()) {
-                    return Err("Some of these items no longer exist".to_string());
+                    return Err(Error::ItemsNotFound);
                 }
                 let list: Vec<*const ITEMIDLIST> = pidls.iter().map(|&p| p as *const _).collect();
                 // The shell's data object carries every format Explorer offers (file list, shell IDs…).
                 let data: IDataObject = SHCreateShellItemArrayFromIDLists(&list)
-                    .and_then(|items| items.BindToHandler(None::<&IBindCtx>, &BHID_DataObject))
-                    .map_err(message)?;
+                    .and_then(|items| items.BindToHandler(None::<&IBindCtx>, &BHID_DataObject))?;
                 attach_drag_image(&data, paths);
                 let allowed = if copy_only {
                     DROPEFFECT_COPY
                 } else {
                     DROPEFFECT_COPY | DROPEFFECT_MOVE | DROPEFFECT_LINK
                 };
-                let effect = SHDoDragDrop(Some(hwnd(owner)), &data, None::<&IDropSource>, allowed).map_err(message)?;
+                let effect = SHDoDragDrop(Some(hwnd(owner)), &data, None::<&IDropSource>, allowed)?;
                 Ok(if effect.0 & DROPEFFECT_MOVE.0 != 0 {
                     "move"
                 } else if effect.0 & DROPEFFECT_COPY.0 != 0 {
@@ -2027,7 +2088,7 @@ mod imp {
         }
     }
 
-    pub fn open_terminal(path: &str) -> Result<(), String> {
+    pub fn open_terminal(path: &str) -> Result<(), Error> {
         const CREATE_NEW_CONSOLE: u32 = 0x10;
         // WSL2 path (`\\wsl.localhost\Ubuntu\...`): launch the Linux distribution directly at that folder.
         if let Some(rest) = after_prefix(path, r"\\wsl.localhost\").or_else(|| after_prefix(path, r"\\wsl$\")) {
@@ -2058,7 +2119,7 @@ mod imp {
             .creation_flags(CREATE_NEW_CONSOLE)
             .spawn()
             .map(|_| ())
-            .map_err(|e| format!("Couldn't open a terminal: {e}"))
+            .map_err(Error::Terminal)
     }
 
     /// Runs one of the shell's own verbs on `paths` (in one folder) as their right-click menu does:
@@ -2068,7 +2129,7 @@ mod imp {
     /// # Safety
     /// Must be called on a thread where COM is initialized, in a single-threaded apartment when the verb shows a
     /// window; `owner` must be zero or a window handle.
-    unsafe fn context_verb(owner: isize, paths: &[String], verb: &std::ffi::CStr, wait: bool) -> Result<(), String> {
+    unsafe fn context_verb(owner: isize, paths: &[String], verb: &std::ffi::CStr, wait: bool) -> Result<(), Error> {
         // SAFETY: COM calls on this thread's apartment; the ID lists made here are freed before this returns, and
         // `verb` is NUL-terminated.
         unsafe {
@@ -2080,15 +2141,14 @@ mod imp {
                 .iter()
                 .map(|p| ILCreateFromPathW(&HSTRING::from(p.as_str())))
                 .collect();
-            let result = (|| -> Result<(), String> {
+            let result = (|| -> Result<(), Error> {
                 if pidls.is_empty() || pidls.iter().any(|p| p.is_null()) {
-                    return Err("Some of these items no longer exist".into());
+                    return Err(Error::ItemsNotFound);
                 }
                 let list: Vec<*const ITEMIDLIST> = pidls.iter().map(|&p| p as *const _).collect();
                 let menu: IContextMenu = SHCreateShellItemArrayFromIDLists(&list)
-                    .and_then(|items| items.BindToHandler(None::<&IBindCtx>, &BHID_SFUIObject))
-                    .map_err(message)?;
-                let popup = CreatePopupMenu().map_err(message)?;
+                    .and_then(|items| items.BindToHandler(None::<&IBindCtx>, &BHID_SFUIObject))?;
+                let popup = CreatePopupMenu()?;
                 let _ = menu.QueryContextMenu(popup, 0, 1, 0x7FFF, CMF_NORMAL);
                 let info = CMINVOKECOMMANDINFO {
                     cbSize: size_of::<CMINVOKECOMMANDINFO>() as u32,
@@ -2099,9 +2159,9 @@ mod imp {
                     nShow: SW_SHOWNORMAL.0,
                     ..Default::default()
                 };
-                let invoked = menu.InvokeCommand(&info).map_err(message);
+                let invoked = menu.InvokeCommand(&info);
                 let _ = DestroyMenu(popup);
-                invoked
+                Ok(invoked?)
             })();
             for pidl in pidls {
                 if !pidl.is_null() {
@@ -2112,7 +2172,7 @@ mod imp {
         }
     }
 
-    pub fn windows_share(owner: isize, paths: &[String]) -> Result<(), String> {
+    pub fn windows_share(owner: isize, paths: &[String]) -> Result<(), Error> {
         // SAFETY: `context_verb`'s contract is the caller's here: Share is asked for from the UI thread, where COM is
         // initialized; `owner` is its window or zero.
         unsafe { context_verb(owner, paths, c"Windows.ModernShare", false) }
@@ -2121,7 +2181,7 @@ mod imp {
     /// Ejects a drive as its right-click menu's Eject does: a USB drive is made safe to remove, a
     /// disc image unmounted, a disc drive opened. Windows tells why it can't (a file on it is still
     /// open) in a message of its own; this waits for the drive, or its disc, to go.
-    pub fn eject_drive(owner: isize, path: &str) -> Result<(), String> {
+    pub fn eject_drive(owner: isize, path: &str) -> Result<(), Error> {
         use windows::Win32::Storage::FileSystem::{GetLogicalDrives, GetVolumeInformationW};
 
         let letter = path
@@ -2129,14 +2189,12 @@ mod imp {
             .first()
             .copied()
             .filter(|l| l.is_ascii_alphabetic() && path.as_bytes().get(1) == Some(&b':'));
-        let letter = letter
-            .ok_or("Only a drive with a letter can be ejected")?
-            .to_ascii_uppercase();
+        let letter = letter.ok_or(Error::NotADrive)?.to_ascii_uppercase();
         let root = format!("{}:\\", letter as char);
         let item = root.clone();
         // SAFETY: `context_verb`'s contract: this is `in_sta`'s thread, a single-threaded apartment, and `owner` is the
         // caller's window or zero.
-        in_sta(move || unsafe { context_verb(owner, &[item], c"eject", true) })?;
+        in_sta(move || unsafe { context_verb(owner, &[item], c"eject", true) })??;
         let bit = 1u32 << (letter - b'A');
         let wide = HSTRING::from(root.as_str());
         for _ in 0..50 {
@@ -2149,7 +2207,7 @@ mod imp {
             }
             std::thread::sleep(Duration::from_millis(100));
         }
-        Err("Windows didn't eject it: something on it may still be open".into())
+        Err(Error::NotEjected)
     }
 
     /// Whether Windows' own Mount is what opening `path` (a disc or disk image) does, rather than
@@ -2189,7 +2247,7 @@ mod imp {
     /// Mounts a disc or disk image and returns its drive (`"F:\"`), if one shows up. A disc image is
     /// attached read-only the way File Explorer's Mount does it (no administrator needed), without the
     /// File Explorer window Mount opens; a VHD goes through Windows' own Mount, which asks for one.
-    pub fn mount_disk_image(owner: isize, path: &str) -> Result<Option<String>, String> {
+    pub fn mount_disk_image(owner: isize, path: &str) -> Result<Option<String>, Error> {
         use windows::Win32::Storage::FileSystem::GetLogicalDrives;
 
         // SAFETY: the call takes nothing and returns a bit mask.
@@ -2204,7 +2262,7 @@ mod imp {
             let item = path.to_string();
             // SAFETY: `context_verb`'s contract: this is `in_sta`'s thread, a single-threaded apartment, and `owner` is
             // the caller's window or zero.
-            in_sta(move || unsafe { context_verb(owner, &[item], c"mount", true) })?;
+            in_sta(move || unsafe { context_verb(owner, &[item], c"mount", true) })??;
         }
         for _ in 0..40 {
             // SAFETY: the call takes nothing and returns a bit mask.
@@ -2218,7 +2276,7 @@ mod imp {
     }
 
     /// Attaches an ISO (or a CD .img) read-only, for good: it stays mounted until it's ejected.
-    fn attach_disc_image(path: &str) -> Result<(), String> {
+    fn attach_disc_image(path: &str) -> Result<(), Error> {
         use windows::Win32::Foundation::CloseHandle;
         use windows::Win32::Storage::Vhd::{
             ATTACH_VIRTUAL_DISK_FLAG_PERMANENT_LIFETIME, ATTACH_VIRTUAL_DISK_FLAG_READ_ONLY,
@@ -2244,8 +2302,7 @@ mod imp {
                 &mut disk,
             )
         }
-        .ok()
-        .map_err(message)?;
+        .ok()?;
         let parameters = ATTACH_VIRTUAL_DISK_PARAMETERS {
             Version: ATTACH_VIRTUAL_DISK_VERSION_1,
             ..Default::default()
@@ -2253,16 +2310,14 @@ mod imp {
         let flags = ATTACH_VIRTUAL_DISK_FLAG_READ_ONLY | ATTACH_VIRTUAL_DISK_FLAG_PERMANENT_LIFETIME;
         // SAFETY: `disk` was just opened by `OpenVirtualDisk`; `parameters` is a local with its version set, and no
         // security descriptor or `OVERLAPPED` is passed.
-        let attached = unsafe { AttachVirtualDisk(disk, None, flags, 0, Some(&parameters), None) }
-            .ok()
-            .map_err(message);
+        let attached = unsafe { AttachVirtualDisk(disk, None, flags, 0, Some(&parameters), None) }.ok();
         // SAFETY: `disk` was opened above and is closed once, here (the disk stays attached: it was asked to outlive
         // the handle).
         let _ = unsafe { CloseHandle(disk) };
-        attached
+        Ok(attached?)
     }
 
-    pub fn set_cloud_pin(paths: &[String], state: &str) -> Result<(), String> {
+    pub fn set_cloud_pin(paths: &[String], state: &str) -> Result<(), Error> {
         use windows::Win32::Storage::FileSystem::{
             FILE_FLAGS_AND_ATTRIBUTES, GetFileAttributesW, INVALID_FILE_ATTRIBUTES, SetFileAttributesW,
         };
@@ -2280,16 +2335,20 @@ mod imp {
             unsafe {
                 let cur = GetFileAttributesW(PCWSTR(wide.as_ptr()));
                 if cur == INVALID_FILE_ATTRIBUTES {
-                    return Err(format!("Can't find “{path}”"));
+                    return Err(Error::CloudFileNotFound(path.clone()));
                 }
-                SetFileAttributesW(PCWSTR(wide.as_ptr()), FILE_FLAGS_AND_ATTRIBUTES((cur | set) & !clear))
-                    .map_err(|e| format!("“{path}”: {}", e.message()))?;
+                SetFileAttributesW(PCWSTR(wide.as_ptr()), FILE_FLAGS_AND_ATTRIBUTES((cur | set) & !clear)).map_err(
+                    |e| Error::CloudPin {
+                        path: path.clone(),
+                        error: e.into(),
+                    },
+                )?;
             }
         }
         Ok(())
     }
 
-    pub fn set_desktop_wallpaper(path: &str) -> Result<(), String> {
+    pub fn set_desktop_wallpaper(path: &str) -> Result<(), Error> {
         use windows::Win32::UI::WindowsAndMessaging::{
             SPI_SETDESKWALLPAPER, SPIF_SENDCHANGE, SPIF_UPDATEINIFILE, SystemParametersInfoW,
         };
@@ -2302,15 +2361,15 @@ mod imp {
                 0,
                 Some(wide.as_ptr() as *mut _),
                 SPIF_UPDATEINIFILE | SPIF_SENDCHANGE,
-            )
-            .map_err(|e| e.message())
+            )?;
         }
+        Ok(())
     }
 
     /// Turns a picture a quarter in place. A JPEG turns by its EXIF orientation, which Windows,
     /// browsers and photo apps follow, so its pixels aren't encoded again (each time loses quality);
     /// the others (PNG, BMP, TIFF) are lossless, and their pixels turn.
-    pub fn rotate_image(path: &str, clockwise: bool) -> Result<(), String> {
+    pub fn rotate_image(path: &str, clockwise: bool) -> Result<(), Error> {
         use windows::Foundation::{PropertyType, PropertyValue};
         use windows::Graphics::Imaging::{
             BitmapDecoder, BitmapEncoder, BitmapPropertySet, BitmapRotation, BitmapTypedValue,
@@ -2322,7 +2381,7 @@ mod imp {
         let path_str = path.to_string();
         let bytes = std::thread::scope(|scope| {
             scope
-                .spawn(|| -> windows::core::Result<Vec<u8>> {
+                .spawn(|| -> Result<Vec<u8>, Error> {
                     // SAFETY: the call takes no pointer of ours: it puts this thread, made for this work, in the
                     // multithreaded apartment the calls below need.
                     unsafe {
@@ -2359,10 +2418,9 @@ mod imp {
                     Ok(buf)
                 })
                 .join()
-                .map_err(|_| "Image rotation failed".to_string())?
-                .map_err(|e| e.message())
-        })?;
-        crate::replace_contents(Path::new(path), &bytes).map_err(|e| e.to_string())
+                .map_err(|_| Error::RotationPanicked)
+        })??;
+        Ok(crate::replace_contents(Path::new(path), &bytes)?)
     }
 
     /// A photo's EXIF orientation, as Windows' property system reads it: 1 (as taken) when it has none.
@@ -2534,15 +2592,15 @@ mod tests {
     fn a_clipboard_call_is_tried_again_while_busy_and_not_after_another_error() {
         use std::cell::Cell;
         use std::time::Duration;
-        let run = |busy_for: usize, then: Result<u8, String>| {
+        let run = |busy_for: usize, then: fn() -> Result<u8, Error>| {
             let (tries, waited) = (Cell::new(0usize), Cell::new(Duration::ZERO));
             let answer = crate::host::async_runtime::block_on(patiently(
                 || {
                     tries.set(tries.get() + 1);
                     let answer = if tries.get() <= busy_for {
-                        Err(CLIPBOARD_BUSY.to_string())
+                        Err(Error::ClipboardBusy)
                     } else {
-                        then.clone()
+                        then()
                     };
                     async move { answer }
                 },
@@ -2554,15 +2612,16 @@ mod tests {
             (answer, tries.get(), waited.get())
         };
         // Held by another app for three tries, then free: the fourth try reads it.
-        assert_eq!(run(3, Ok(7)), (Ok(7), 4, Duration::from_millis(5 + 10 + 20)));
+        let (answer, tries, waited) = run(3, || Ok(7));
+        assert!(matches!(answer, Ok(7)), "{answer:?}");
+        assert_eq!((tries, waited), (4, Duration::from_millis(5 + 10 + 20)));
         // Another error is said at once.
-        assert_eq!(
-            run(0, Err("Out of memory".into())),
-            (Err("Out of memory".into()), 1, Duration::ZERO)
-        );
+        let (answer, tries, waited) = run(0, || Err(Error::OutOfMemory));
+        assert!(matches!(answer, Err(Error::OutOfMemory)), "{answer:?}");
+        assert_eq!((tries, waited), (1, Duration::ZERO));
         // Held for good: tried for the whole patience, then said.
-        let (answer, tries, waited) = run(usize::MAX, Ok(0));
-        assert_eq!(answer, Err(CLIPBOARD_BUSY.to_string()));
+        let (answer, tries, waited) = run(usize::MAX, || Ok(0));
+        assert!(matches!(answer, Err(Error::ClipboardBusy)), "{answer:?}");
         assert!(tries > 5);
         assert_eq!(waited, CLIPBOARD_PATIENCE);
     }

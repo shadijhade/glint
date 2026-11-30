@@ -1094,14 +1094,16 @@ impl MenuHost {
     }
 
     /// Runs a core call without waiting, and tells the person `what` failed if it did.
-    fn report(
+    fn report<E: ToString + Send + 'static>(
         what: SharedString,
-        work: impl std::future::Future<Output = Result<(), String>> + Send + 'static,
+        work: impl std::future::Future<Output = Result<(), E>> + Send + 'static,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         cx.spawn_in(window, async move |_, cx| {
-            let result = core_bridge::run(work).await.and_then(|inner| inner);
+            let result = core_bridge::run(work)
+                .await
+                .and_then(|inner| inner.map_err(|e| e.to_string()));
             if let Err(reason) = result {
                 let _ = cx.update(|window, cx| {
                     window.push_notification(Notification::error(reason).title(what), cx);

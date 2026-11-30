@@ -584,7 +584,9 @@ pub fn drag_out(
         .and_then(|core| core.app.window(label));
     async move {
         let window = window.ok_or_else(|| "this window isn't registered with core".to_string())?;
-        core_bridge::run(glint_core::shell::start_drag(window, paths, Some(copy_only))).await?
+        core_bridge::run(glint_core::shell::start_drag(window, paths, Some(copy_only)))
+            .await?
+            .map_err(|e| e.to_string())
     }
 }
 

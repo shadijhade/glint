@@ -22,7 +22,7 @@ pub struct NewKind {
 
 /// The kinds File Explorer's New menu has on this PC, in its order.
 pub async fn new_kinds() -> Result<Vec<NewKind>, String> {
-    blocking(|| crate::shell::in_sta(|| Ok(imp::kinds()))).await
+    blocking(|| crate::shell::in_sta(imp::kinds).map_err(|e| e.to_string())).await
 }
 
 /// Makes a file of the kind with extension `ext` in `folder`, named as File Explorer names it ("New
@@ -595,7 +595,7 @@ mod tests {
     #[test]
     #[ignore = "reads this PC's registry"]
     fn lists_this_pcs_kinds() {
-        let kinds = crate::shell::in_sta(|| Ok(imp::kinds())).unwrap();
+        let kinds = crate::shell::in_sta(imp::kinds).unwrap();
         for kind in &kinds {
             println!(
                 "{} {} {} icon {}",

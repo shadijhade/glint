@@ -185,7 +185,7 @@ impl Source for CoreSource {
             return Box::pin(async { Err("Quick Search has no window to open it from".to_string()) });
         };
         let running = core_bridge::run(glint_core::shell::open_item(window, path));
-        Box::pin(async move { running.await.and_then(|opened| opened) })
+        Box::pin(async move { running.await?.map_err(|e| e.to_string()) })
     }
 
     fn over_dialog(&self) -> bool {

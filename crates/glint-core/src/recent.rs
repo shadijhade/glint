@@ -60,13 +60,13 @@ pub fn link_target(shortcut: &std::path::Path) -> Option<String> {
         return imp::target(shortcut);
     }
     let shortcut = shortcut.to_path_buf();
-    crate::shell::in_sta(move || Ok(imp::target(&shortcut))).ok().flatten()
+    crate::shell::in_sta(move || imp::target(&shortcut)).ok().flatten()
 }
 
 /// Recent as a listing: each item at its own path, newest first.
 pub fn listing(started: Instant) -> Result<fsx::Listing, String> {
     let entries = if kept() {
-        crate::shell::in_sta(|| Ok(imp::items(&shortcuts())))?
+        crate::shell::in_sta(|| imp::items(&shortcuts())).map_err(|e| e.to_string())?
     } else {
         Vec::new()
     };
@@ -85,8 +85,8 @@ pub async fn recent_forget(paths: Vec<String>) -> Result<(), String> {
         crate::shell::in_sta(move || {
             let wanted: std::collections::HashSet<String> = paths.iter().map(|p| p.to_lowercase()).collect();
             imp::forget(&shortcuts(), &wanted);
-            Ok(())
         })
+        .map_err(|e| e.to_string())
     })
     .await
 }
@@ -257,7 +257,7 @@ mod tests {
     #[test]
     #[ignore = "reads this account's Recent Items"]
     fn lists_this_accounts_recent_items() {
-        let items = crate::shell::in_sta(|| Ok(imp::items(&shortcuts()))).unwrap();
+        let items = crate::shell::in_sta(|| imp::items(&shortcuts())).unwrap();
         for item in items.iter().take(10) {
             println!("{} {} {}", item.modified, item.dir, item.path.as_deref().unwrap_or(""));
         }

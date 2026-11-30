@@ -534,15 +534,18 @@ fn carry_out(run: Run, window: &mut Window, cx: &mut App) {
 }
 
 /// Runs a core call without waiting, and tells the person `what` failed if it did.
-fn report(
+fn report<E: ToString + Send + 'static>(
     what: SharedString,
-    work: impl Future<Output = Result<(), String>> + Send + 'static,
+    work: impl Future<Output = Result<(), E>> + Send + 'static,
     window: &mut Window,
     cx: &mut App,
 ) {
     window
         .spawn(cx, async move |cx| {
-            if let Err(reason) = core_bridge::run(work).await.and_then(|inner| inner) {
+            let result = core_bridge::run(work)
+                .await
+                .and_then(|inner| inner.map_err(|e| e.to_string()));
+            if let Err(reason) = result {
                 let _ = cx.update(|window, cx| {
                     window.push_notification(Notification::error(reason).title(what), cx);
                 });

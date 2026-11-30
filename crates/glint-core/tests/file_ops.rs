@@ -7,10 +7,10 @@
     reason = "clippy.toml allows it in the tests themselves, but not in the functions they share"
 )]
 
-use glint_core::fsx::{Listing, READ_ONLY};
+use glint_core::fsx::{self, Listing};
 use glint_core::host::{AppHandle, Window, async_runtime};
 use glint_core::recycle;
-use glint_core::shell::{Back, FileOp, Performed, file_op};
+use glint_core::shell::{Back, Error, FileOp, Performed, file_op};
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -19,7 +19,7 @@ use std::time::{Duration, Instant};
 
 /// Runs an operation as the window does. These tests never need a dialog, and nobody could answer one, so this fails
 /// after a minute instead of waiting for an answer.
-fn run(op: FileOp) -> Result<Performed, String> {
+fn run(op: FileOp) -> Result<Performed, Error> {
     let app = AppHandle::new(|_| {}, |task| task(), |_| {});
     let window = Window::new(app, "test", 0, || true, || true, || 1.0);
     let (sender, result) = mpsc::channel();
@@ -355,7 +355,10 @@ fn a_missing_item_stops_the_whole_operation() {
         ("delete for good", FileOp::Purge { paths: strings(&both) }),
     ] {
         let error = run(op).unwrap_err();
-        assert!(error.starts_with(&format!("{missing}: ")), "{name}: {error}");
+        assert!(
+            matches!(&error, Error::Item { path, .. } if *path == missing),
+            "{name}: {error:?}"
+        );
     }
     assert_eq!(names(&folder.path("")), ["note.txt", "to"]);
     assert!(names(&to).is_empty());
@@ -408,7 +411,11 @@ fn archives_cannot_be_changed() {
     refused.push(("copy out", copy(&[&item], &to)));
     refused.push(("copy out under a new name", FileOp::CopyInto { items }));
     for (name, op) in refused {
-        assert_eq!(run(op).unwrap_err(), READ_ONLY, "{name}");
+        let error = run(op).unwrap_err();
+        assert!(
+            matches!(error, Error::Fsx(fsx::Error::ReadOnlyArchive)),
+            "{name}: {error:?}"
+        );
     }
     assert_eq!(fs::read(&archive).unwrap(), before);
     assert_eq!(read(&note), "a note");
@@ -428,7 +435,7 @@ fn shadow_copies_cannot_be_changed() {
     let item = r"\\?\GLOBALROOT\Device\HarddiskVolumeShadowCopy999\Users\item.txt";
     for (name, op) in changes(item, &note, &to) {
         let error = run(op).unwrap_err();
-        assert!(error.starts_with("Previous versions are read-only"), "{name}: {error}");
+        assert!(matches!(error, Error::ReadOnlyShadowCopy), "{name}: {error:?}");
     }
     assert_eq!(read(&note), "a note");
     assert!(names(&to).is_empty());

@@ -118,7 +118,7 @@ pub async fn restore_version(
         let mut target = PathBuf::from(&to);
         if std::fs::symlink_metadata(&target).is_ok() {
             if replace {
-                crate::shell::recycle(owner, vec![to.clone()]).map(drop)?;
+                crate::shell::recycle(owner, vec![to.clone()]).map_err(|e| e.to_string())?;
             } else {
                 target = crate::queue::free_name(&target);
             }
@@ -197,7 +197,7 @@ pub fn copy_into(items: &[crate::shell::Back]) -> Result<crate::shell::Performed
     for item in items {
         let target = Path::new(&item.folder).join(&item.name);
         if std::fs::symlink_metadata(&target).is_ok() {
-            crate::shell::recycle(0, vec![target.to_string_lossy().into_owned()]).map(drop)?;
+            crate::shell::recycle(0, vec![target.to_string_lossy().into_owned()]).map_err(|e| e.to_string())?;
         }
         std::fs::create_dir_all(&item.folder).map_err(|e| e.to_string())?;
         copy_tree(Path::new(&item.path), &target).map_err(|e| format!("Couldn't copy {}: {e}", item.name))?;

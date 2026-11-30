@@ -58,7 +58,12 @@ pub fn core_source(cx: &App) -> Source {
         version_copy: Arc::new(|path| Box::pin(glint_core::versions::version_copy(path))),
         open_item: Arc::new(move |path| {
             let window = h2();
-            Box::pin(async move { glint_core::shell::open_item(window?, path).await.map(drop) })
+            Box::pin(async move {
+                glint_core::shell::open_item(window?, path)
+                    .await
+                    .map(drop)
+                    .map_err(|e| e.to_string())
+            })
         }),
     }
 }

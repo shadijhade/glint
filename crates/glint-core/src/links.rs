@@ -196,6 +196,7 @@ fn shortcut(target: &str, link: &Path) -> Result<(), String> {
             .and_then(|file| file.Save(&HSTRING::from(link.as_path()), true))
             .map_err(|e| format!("{}: {}", link.display(), e.message()))
     })
+    .map_err(|e| e.to_string())?
 }
 
 /// Removes the links at `paths`, and only the links (see the module's note). The first that can't be removed

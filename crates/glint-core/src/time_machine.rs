@@ -279,7 +279,7 @@ pub async fn restore_item(window: Window, folder: String, item: TimeEntry, repla
                 let mut target = PathBuf::from(&dest);
                 if target.exists() {
                     if replace {
-                        crate::shell::recycle(owner, vec![dest.clone()]).map(drop)?;
+                        crate::shell::recycle(owner, vec![dest.clone()]).map_err(|e| e.to_string())?;
                     } else {
                         target = crate::queue::free_name(&target);
                     }

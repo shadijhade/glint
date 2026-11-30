@@ -338,7 +338,7 @@ impl Source for CoreSource {
             return Box::pin(async { Err("Glint has no window to open it from".to_string()) });
         };
         let running = core_bridge::run(glint_core::shell::open_item(window, path.to_string()));
-        Box::pin(async move { running.await? })
+        Box::pin(async move { running.await?.map_err(|e| e.to_string()) })
     }
 
     fn grant_access(&self, path: &str) -> Fut<Result<Access, String>> {
@@ -375,7 +375,7 @@ impl Source for CoreSource {
         };
         let running = core_bridge::run(glint_core::shell::file_op(window, core_op(op)));
         Box::pin(async move {
-            let done = running.await??;
+            let done = running.await?.map_err(|e| e.to_string())?;
             Ok(Performed {
                 completed: done.completed,
                 items: done
@@ -406,7 +406,7 @@ impl Source for CoreSource {
             return Box::pin(async { Err("Glint has no window to reach the clipboard from".to_string()) });
         };
         let running = core_bridge::run(glint_core::shell::clipboard_set_files(window, paths, cut));
-        Box::pin(async move { running.await? })
+        Box::pin(async move { running.await?.map_err(|e| e.to_string()) })
     }
 
     fn clipboard_get_files(&self) -> Fut<Result<Option<ClipboardFiles>, String>> {
@@ -415,7 +415,8 @@ impl Source for CoreSource {
         };
         let running = core_bridge::run(glint_core::shell::clipboard_get_files(window));
         Box::pin(async move {
-            Ok(running.await??.map(|files| ClipboardFiles {
+            let files = running.await?.map_err(|e| e.to_string())?;
+            Ok(files.map(|files| ClipboardFiles {
                 paths: files.paths,
                 cut: files.cut,
             }))
@@ -427,7 +428,7 @@ impl Source for CoreSource {
             return Box::pin(async { Err("Glint has no window to reach the clipboard from".to_string()) });
         };
         let running = core_bridge::run(glint_core::shell::clipboard_clear(window));
-        Box::pin(async move { running.await? })
+        Box::pin(async move { running.await?.map_err(|e| e.to_string()) })
     }
 
     fn clipboard_paste_file(&self, folder: &str) -> Fut<Result<Option<String>, String>> {
@@ -435,7 +436,7 @@ impl Source for CoreSource {
             return Box::pin(async { Err("Glint has no window to reach the clipboard from".to_string()) });
         };
         let running = core_bridge::run(glint_core::shell::clipboard_paste_file(window, folder.to_string()));
-        Box::pin(async move { running.await? })
+        Box::pin(async move { running.await?.map_err(|e| e.to_string()) })
     }
 
     fn paste_as_links(&self, sources: Vec<String>, dest: String) -> Fut<Result<glint_core::links::Report, String>> {
@@ -471,7 +472,7 @@ impl Source for CoreSource {
             return Box::pin(async { Err("Glint has no window to eject from".to_string()) });
         };
         let running = core_bridge::run(glint_core::shell::eject_drive(window, path.to_string()));
-        Box::pin(async move { running.await? })
+        Box::pin(async move { running.await?.map_err(|e| e.to_string()) })
     }
 
     fn stage(
@@ -539,7 +540,7 @@ impl Source for CoreSource {
             return Box::pin(async { Err("Glint has no window to mount from".to_string()) });
         };
         let running = core_bridge::run(glint_core::shell::mount_disk_image(window, path.to_string()));
-        Box::pin(async move { running.await? })
+        Box::pin(async move { running.await?.map_err(|e| e.to_string()) })
     }
 
     fn mounts_by_default(&self, path: &str) -> Fut<bool> {
@@ -584,7 +585,7 @@ impl Source for CoreSource {
                     return Box::pin(async { Err("Glint has no window to ask from".to_string()) });
                 };
                 let running = core_bridge::run(glint_core::shell::open_with(window, path));
-                Box::pin(async move { running.await? })
+                Box::pin(async move { running.await?.map_err(|e| e.to_string()) })
             }
             // The program starts on a blocking thread; it isn't waited for.
             OpenHow::Editor(editor) | OpenHow::EditorAt { editor, .. } => {
@@ -771,17 +772,17 @@ impl Source for CoreSource {
 
     fn set_wallpaper(&self, path: &str) -> Fut<Result<(), String>> {
         let running = core_bridge::run(glint_core::shell::set_desktop_wallpaper(path.to_string()));
-        Box::pin(async move { running.await? })
+        Box::pin(async move { running.await?.map_err(|e| e.to_string()) })
     }
 
     fn rotate_image(&self, path: &str, clockwise: bool) -> Fut<Result<(), String>> {
         let running = core_bridge::run(glint_core::shell::rotate_image(path.to_string(), clockwise));
-        Box::pin(async move { running.await? })
+        Box::pin(async move { running.await?.map_err(|e| e.to_string()) })
     }
 
     fn set_cloud_pin(&self, paths: Vec<String>, state: PinState) -> Fut<Result<(), String>> {
         let running = core_bridge::run(glint_core::shell::set_cloud_pin(paths, state.as_str().to_string()));
-        Box::pin(async move { running.await? })
+        Box::pin(async move { running.await?.map_err(|e| e.to_string()) })
     }
 
     fn folder_sizes(&self, path: &str, lane: &str, index_only: bool) -> Fut<Result<Measured, String>> {

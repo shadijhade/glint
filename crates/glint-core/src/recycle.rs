@@ -129,6 +129,7 @@ mod imp {
             }
             Ok(paths)
         })
+        .map_err(|e| e.to_string())?
     }
 
     /// How many items the Recycle Bin holds, every drive's.
@@ -163,6 +164,7 @@ mod imp {
                 Err(e) => Err(e.message()),
             }
         })
+        .map_err(|e| e.to_string())?
     }
 }
 
