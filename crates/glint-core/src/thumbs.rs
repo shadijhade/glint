@@ -16,7 +16,7 @@
 //! moves on, and every thumbnail goes back as its pixels, kept in memory here too (shared, not copied).
 
 use crate::host::State;
-use crate::host::async_runtime::{Sender, channel};
+use crate::host::async_runtime::{JoinError, Sender, channel, spawn_blocking};
 use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, Once};
 
@@ -38,6 +38,16 @@ pub struct Thumbnail {
     pub from: ThumbFrom,
     /// Milliseconds the shell spent on it.
     pub ms: f32,
+}
+
+/// Why a request got no answer.
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    /// The request was dropped.
+    #[error("cancelled")]
+    Cancelled,
+    #[error(transparent)]
+    Task(#[from] JoinError),
 }
 
 /// Thumbnails kept here once made: about 800 tiles' worth at the grid's medium size and 100 at its
@@ -548,7 +558,7 @@ fn work(shared: &Shared, makes: bool) {
 /// One item's thumbnail at `size` device pixels (the UI asks for a few steps, so sizes are shared).
 /// `modified` and `bytes` are the file's, from its listing, so a file
 /// that changed isn't answered from memory. Waits in `lane` (the tab asking) as request `seq`, until
-/// it's answered or dropped ("cancelled").
+/// it's answered or dropped ([`Error::Cancelled`]).
 #[expect(clippy::too_many_arguments, reason = "one argument per field of a thumbnail request")]
 pub async fn thumbnail(
     state: State<'_, Thumbs>,
@@ -559,7 +569,7 @@ pub async fn thumbnail(
     cached_only: bool,
     lane: String,
     seq: u32,
-) -> Result<Thumbnail, String> {
+) -> Result<Thumbnail, Error> {
     request(state, path, size, modified, bytes, cached_only, lane, seq, false).await
 }
 
@@ -577,7 +587,7 @@ pub async fn thumbnail_ahead(
     cached_only: bool,
     lane: String,
     seq: u32,
-) -> Result<Thumbnail, String> {
+) -> Result<Thumbnail, Error> {
     request(state, path, size, modified, bytes, cached_only, lane, seq, true).await
 }
 
@@ -592,7 +602,7 @@ async fn request(
     lane: String,
     seq: u32,
     ahead: bool,
-) -> Result<Thumbnail, String> {
+) -> Result<Thumbnail, Error> {
     let key = Key {
         path: path.to_lowercase(),
         size: size.clamp(16, 1024),
@@ -608,7 +618,7 @@ async fn request(
     // and only for a path whose names say it could be in one.
     let path = if crate::archive::maybe_inside(&path) {
         let asked = path.clone();
-        match crate::fsx::blocking(move || Ok(crate::archive::thumbnail_source(&asked))).await? {
+        match spawn_blocking(move || crate::archive::thumbnail_source(&asked)).await? {
             None => path,
             Some(Ok(copy)) => copy,
             Some(Err(_)) => return Ok(Thumb::none(true).answer(ThumbFrom::Cache)),
@@ -647,30 +657,23 @@ async fn request(
     }
     match answer.recv().await {
         Some(thumb) => Ok(thumb.answer(thumb.source)),
-        None => Err("cancelled".into()),
+        None => Err(Error::Cancelled),
     }
 }
 
 /// Drops `lane`'s requests up to number `up_to` for `paths` (they scrolled out of view), or all of
 /// them (its folder changed, or the tab closed).
-pub async fn cancel_thumbnails(
-    state: State<'_, Thumbs>,
-    lane: String,
-    paths: Option<Vec<String>>,
-    up_to: u32,
-) -> Result<(), String> {
+pub async fn cancel_thumbnails(state: State<'_, Thumbs>, lane: String, paths: Option<Vec<String>>, up_to: u32) {
     let paths: Option<HashSet<String>> = paths.map(|p| p.iter().map(|p| p.to_lowercase()).collect());
-    // Dropping the replies answers their requests with "cancelled".
+    // Dropping the replies answers their requests with `Error::Cancelled`.
     let dropped = state.0.lock().cancel(&lane, paths.as_ref(), up_to);
     drop(dropped);
-    Ok(())
 }
 
 /// Drops the prefetches of `lane` (the grid scrolled the other way, or moved on), and only those.
-pub async fn cancel_prefetches(state: State<'_, Thumbs>, lane: String) -> Result<(), String> {
+pub async fn cancel_prefetches(state: State<'_, Thumbs>, lane: String) {
     let dropped = state.0.lock().cancel_ahead(&lane);
     drop(dropped);
-    Ok(())
 }
 
 /// A thumbnail's pixels: top-down rows of straight-alpha BGRA, as the window draws them.

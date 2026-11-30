@@ -222,6 +222,7 @@ impl Sources {
                         0,
                     )
                     .await
+                    .map_err(|e| e.to_string())
                 });
                 Box::pin(async move { flat(running.await) })
             }),

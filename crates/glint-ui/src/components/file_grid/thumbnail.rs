@@ -145,7 +145,7 @@ impl ThumbSource for CoreThumbs {
             }
         });
         // Two layers: the core task may panic (outer Err), the thumbnail may not come (inner Err).
-        Box::pin(async move { running.await.and_then(|answer| answer) })
+        Box::pin(async move { running.await.and_then(|answer| answer.map_err(|e| e.to_string())) })
     }
 
     fn cancel(&self, lane: &str, paths: Option<Vec<String>>, up_to: u32) {
@@ -155,7 +155,7 @@ impl ThumbSource for CoreThumbs {
         // It only drops the waits (a lock and a few moves), but it is core's, so it runs on core's runtime.
         drop(glint_core::host::async_runtime::spawn(async move {
             let state = app.state::<glint_core::thumbs::Thumbs>();
-            let _ = glint_core::thumbs::cancel_thumbnails(state, lane, paths, up_to).await;
+            glint_core::thumbs::cancel_thumbnails(state, lane, paths, up_to).await;
         }));
     }
 
@@ -165,7 +165,7 @@ impl ThumbSource for CoreThumbs {
         let lane = lane.to_string();
         drop(glint_core::host::async_runtime::spawn(async move {
             let state = app.state::<glint_core::thumbs::Thumbs>();
-            let _ = glint_core::thumbs::cancel_prefetches(state, lane).await;
+            glint_core::thumbs::cancel_prefetches(state, lane).await;
         }));
     }
 }
