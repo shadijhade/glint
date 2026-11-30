@@ -5,6 +5,7 @@
 
 use crate::host::async_runtime::{JoinError, spawn_blocking};
 use crate::host::{self, Window};
+use crate::remote::smb::Refusal;
 use crate::{archive, fsx};
 use serde::Serialize;
 use std::io;
@@ -146,7 +147,10 @@ pub enum Error {
     /// The UI thread didn't run what it was given.
     #[error(transparent)]
     NoAnswer(#[from] tokio::sync::oneshot::error::RecvError),
-    /// An error from `remote::smb` or `versions`, where errors are still text.
+    /// Windows couldn't sign in to a share.
+    #[error(transparent)]
+    Share(#[from] Refusal),
+    /// An error from `versions`, where errors are still text.
     #[error("{0}")]
     Other(String),
 }
@@ -255,7 +259,7 @@ pub async fn file_op(window: Window, op: FileOp) -> Result<Performed, Error> {
                 .flat_map(|b| [b.path.as_str(), b.folder.as_str()])
                 .collect(),
         };
-        crate::remote::smb::ensure_all(touched).map_err(Error::Other)?;
+        crate::remote::smb::ensure_all(touched)?;
         let touches_archive = match &op {
             FileOp::Copy { sources, dest } | FileOp::Move { sources, dest } => {
                 archive::is_read_only(dest) || sources.iter().any(|s| archive::is_inside(s))

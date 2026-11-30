@@ -4,6 +4,8 @@
 
 pub mod smb;
 
+use crate::host::async_runtime::spawn_blocking;
+use crate::shell::WindowsError;
 use std::sync::{LazyLock, Mutex, MutexGuard, OnceLock};
 
 /// A connection to a Windows share, as the app's settings have it (no password).
@@ -46,7 +48,7 @@ fn with_id(id: &str) -> Vec<Connection> {
 }
 
 /// Keeps a connection's password in Credential Manager.
-pub fn remote_secret_set(id: String, secret: String) -> Result<(), String> {
+pub fn remote_secret_set(id: String, secret: String) -> Result<(), WindowsError> {
     secrets::write(&id, &secret)?;
     // The share signs in again with the new password.
     smb::forget(&with_id(&id));
@@ -65,9 +67,9 @@ pub fn remote_secret_saved(id: String) -> bool {
 
 /// Tries a connection as it's typed (with `secret`, or the one kept when there's none): says what's at its top, or
 /// why it didn't connect. Windows' sign-in waits on the network: off the async threads.
-pub async fn remote_test(connection: Connection, secret: Option<String>) -> Result<String, String> {
+pub async fn remote_test(connection: Connection, secret: Option<String>) -> Result<String, smb::TestError> {
     let secret = secret.unwrap_or_else(|| secrets::read(&connection.id).unwrap_or_default());
-    crate::fsx::blocking(move || smb::test(&connection, &secret)).await
+    spawn_blocking(move || smb::test(&connection, &secret)).await?
 }
 
 /// The app's name, for its secrets' names in Credential Manager (a test copy's stay apart).
@@ -79,6 +81,7 @@ pub fn init(app: &str) {
 
 /// Connections' secrets, in Windows Credential Manager as generic credentials "<app>/remote/<id>".
 pub(crate) mod secrets {
+    use super::WindowsError;
     use windows::Win32::Security::Credentials::{
         CRED_PERSIST_LOCAL_MACHINE, CRED_TYPE_GENERIC, CREDENTIALW, CredDeleteW, CredFree, CredReadW, CredWriteW,
     };
@@ -89,7 +92,7 @@ pub(crate) mod secrets {
         format!("{}/remote/{id}", super::APP.get().map_or("Glint", String::as_str))
     }
 
-    pub fn write(id: &str, secret: &str) -> Result<(), String> {
+    pub fn write(id: &str, secret: &str) -> Result<(), WindowsError> {
         write_target(&target(id), secret)
     }
 
@@ -97,11 +100,11 @@ pub(crate) mod secrets {
         read_target(&target(id))
     }
 
-    pub fn delete(id: &str) -> Result<(), String> {
+    pub fn delete(id: &str) -> Result<(), WindowsError> {
         delete_target(&target(id))
     }
 
-    pub fn write_target(target: &str, secret: &str) -> Result<(), String> {
+    pub fn write_target(target: &str, secret: &str) -> Result<(), WindowsError> {
         let user = HSTRING::from(target.rsplit('/').next().unwrap_or(target));
         let target = HSTRING::from(target);
         let blob = secret.as_bytes().to_vec();
@@ -116,7 +119,7 @@ pub(crate) mod secrets {
         };
         // SAFETY: `target`, `user` and `blob` outlive the call, which copies them: the two names end in a NUL and the
         // blob goes with its length. The `*mut` casts are what the structure asks for; `CredWriteW` only reads.
-        unsafe { CredWriteW(&credential, 0) }.map_err(|e| e.message())
+        unsafe { CredWriteW(&credential, 0) }.map_err(WindowsError::from)
     }
 
     pub fn read_target(target: &str) -> Option<String> {
@@ -141,8 +144,8 @@ pub(crate) mod secrets {
         String::from_utf8(bytes).ok()
     }
 
-    pub fn delete_target(target: &str) -> Result<(), String> {
+    pub fn delete_target(target: &str) -> Result<(), WindowsError> {
         // SAFETY: the target is a NUL-terminated `HSTRING` that lives until the call returns.
-        unsafe { CredDeleteW(&HSTRING::from(target), CRED_TYPE_GENERIC, None) }.map_err(|e| e.message())
+        unsafe { CredDeleteW(&HSTRING::from(target), CRED_TYPE_GENERIC, None) }.map_err(WindowsError::from)
     }
 }

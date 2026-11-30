@@ -1049,7 +1049,10 @@ impl Workspace {
             .spawn(cx, async move |cx| {
                 if let Err(reason) = waking.await {
                     let _ = cx.update(|window, cx| {
-                        window.push_notification(Notification::error(reason).title(t!("Couldn't wake it")), cx)
+                        window.push_notification(
+                            Notification::error(reason.to_string()).title(t!("Couldn't wake it")),
+                            cx,
+                        )
                     });
                 }
             })

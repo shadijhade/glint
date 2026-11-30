@@ -24,10 +24,12 @@
 //!   it with a Wake-on-LAN packet ([`wake`]), and the folder opens when it answers ([`answers`]).
 
 use super::{Connection, connections, secrets};
+use crate::host::async_runtime::JoinError;
 use glint_model::cut::after_prefix;
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 use std::hash::{Hash, Hasher};
+use std::io;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr, TcpStream, ToSocketAddrs, UdpSocket};
 use std::sync::{LazyLock, Mutex, MutexGuard, mpsc};
 use std::time::{Duration, Instant};
@@ -56,7 +58,8 @@ static REFUSED: LazyLock<Mutex<HashMap<String, Tried>>> = LazyLock::new(Default:
 
 /// Why Glint couldn't sign in to a share or open it, said for people, and the kind of trouble it is when the folder
 /// view can do something about it.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
+#[error("{message}")]
 pub struct Refusal {
     pub trouble: Option<Trouble>,
     pub message: String,
@@ -68,10 +71,18 @@ impl Refusal {
     }
 }
 
-impl From<String> for Refusal {
-    fn from(message: String) -> Self {
-        Refusal { trouble: None, message }
-    }
+/// Why a connection that was tried doesn't work ([`test`]).
+#[derive(Debug, thiserror::Error)]
+pub enum TestError {
+    #[error("Which share? Its address goes in the connection, as \\\\server\\share")]
+    NoShare,
+    #[error(transparent)]
+    Refused(#[from] Refusal),
+    /// Windows signed in, but the folder couldn't be read.
+    #[error("{}", crate::fsx::describe(.0))]
+    Folder(#[source] io::Error),
+    #[error(transparent)]
+    Task(#[from] JoinError),
 }
 
 /// What kind of trouble Windows has opening a share, when the folder view can help with it.
@@ -314,13 +325,13 @@ pub fn ensure(path: &str) -> Result<Option<String>, Refusal> {
 }
 
 /// [`ensure`] for each share among `paths`, once each.
-pub fn ensure_all<'a>(paths: impl IntoIterator<Item = &'a str>) -> Result<(), String> {
+pub fn ensure_all<'a>(paths: impl IntoIterator<Item = &'a str>) -> Result<(), Refusal> {
     let mut seen = HashSet::new();
     for path in paths {
         if let Some(share) = share_of(path)
             && seen.insert(share.to_lowercase())
         {
-            ensure(path).map_err(|r| r.message)?;
+            ensure(path)?;
         }
     }
     Ok(())
@@ -361,10 +372,9 @@ pub(crate) fn changed(before: &[Connection], now: &[Connection]) -> Vec<Connecti
 
 /// Tries a share's connection as typed: signs in with `password` (Glint's own earlier sign-in to it signed out
 /// first, so these are the ones tried) and says what's at its top, or why it didn't connect.
-pub fn test(connection: &Connection, password: &str) -> Result<String, String> {
-    let path =
-        address(&connection.endpoint).ok_or("Which share? Its address goes in the connection, as \\\\server\\share")?;
-    let share = share_of(&path).ok_or("Which share? Its address goes in the connection, as \\\\server\\share")?;
+pub fn test(connection: &Connection, password: &str) -> Result<String, TestError> {
+    let path = address(&connection.endpoint).ok_or(TestError::NoShare)?;
+    let share = share_of(&path).ok_or(TestError::NoShare)?;
     if !connection.id.is_empty() {
         forget(std::slice::from_ref(connection));
     }
@@ -374,10 +384,7 @@ pub fn test(connection: &Connection, password: &str) -> Result<String, String> {
         disconnect(&earlier.reached);
     }
     lock(&REFUSED).remove(&share.to_lowercase());
-    let reached = match connect(&share, &connection.user, password) {
-        Ok(reached) => reached,
-        Err(refusal) => return Err(refusal.message),
-    };
+    let reached = connect(&share, &connection.user, password)?;
     lock(&SIGNED_IN).insert(
         share.to_lowercase(),
         Signed {
@@ -386,7 +393,7 @@ pub fn test(connection: &Connection, password: &str) -> Result<String, String> {
         },
     );
     let at = rebase(&path, &share, &reached).unwrap_or(path);
-    let items = std::fs::read_dir(&at).map_err(|e| crate::fsx::describe(&e))?.count();
+    let items = std::fs::read_dir(&at).map_err(TestError::Folder)?.count();
     Ok(match items {
         0 => "Connected: there's nothing there yet".into(),
         1 => "Connected: 1 item at its top".into(),
@@ -803,17 +810,26 @@ pub fn answers(server: &str) -> bool {
     matches!(knock(server), Knock::Answered)
 }
 
+/// Why a wake-up couldn't be sent ([`wake`]).
+#[derive(Debug, thiserror::Error)]
+pub enum WakeError {
+    #[error("Glint hasn't seen {0}'s network card yet")]
+    NoCard(String),
+    #[error("Glint hasn't seen {0}'s address yet")]
+    NoAddress(String),
+    #[error("Glint couldn't send the wake-up: {0}")]
+    Socket(io::Error),
+    #[error("Glint couldn't send the wake-up on this network")]
+    NotSent,
+}
+
 /// Wakes `server` with a Wake-on-LAN packet to its noted network card: on this PC's network (sent from the address
 /// this PC reaches it by), to its /24 network and straight to its address, on ports 9 and 7.
-pub fn wake(server: &str) -> Result<(), String> {
-    let seen = noted(server)
-        .filter(|s| !s.mac.is_empty())
-        .ok_or_else(|| format!("Glint hasn't seen {server}'s network card yet"))?;
-    let mac = unhex(&seen.mac).ok_or_else(|| format!("Glint hasn't seen {server}'s network card yet"))?;
-    let ip: Ipv4Addr = seen
-        .ip
-        .parse()
-        .map_err(|_| format!("Glint hasn't seen {server}'s address yet"))?;
+pub fn wake(server: &str) -> Result<(), WakeError> {
+    let no_card = || WakeError::NoCard(server.to_string());
+    let seen = noted(server).filter(|s| !s.mac.is_empty()).ok_or_else(no_card)?;
+    let mac = unhex(&seen.mac).ok_or_else(no_card)?;
+    let ip: Ipv4Addr = seen.ip.parse().map_err(|_| WakeError::NoAddress(server.to_string()))?;
     lock(&ANSWERED).remove(&server.to_lowercase());
     send_wake(ip, mac)
 }
@@ -827,7 +843,7 @@ pub fn magic_packet(mac: [u8; 6]) -> [u8; 102] {
     packet
 }
 
-fn send_wake(ip: Ipv4Addr, mac: [u8; 6]) -> Result<(), String> {
+fn send_wake(ip: Ipv4Addr, mac: [u8; 6]) -> Result<(), WakeError> {
     let packet = magic_packet(mac);
     // The address this PC reaches the server's network by (a UDP "connection" sends nothing), so a broadcast leaves
     // on that network rather than the default one.
@@ -835,10 +851,8 @@ fn send_wake(ip: Ipv4Addr, mac: [u8; 6]) -> Result<(), String> {
         .and_then(|s| s.connect((ip, 9)).and_then(|()| s.local_addr()))
         .map(|a| a.ip())
         .unwrap_or(IpAddr::V4(Ipv4Addr::UNSPECIFIED));
-    let socket = UdpSocket::bind((local, 0)).map_err(|e| format!("Glint couldn't send the wake-up: {e}"))?;
-    socket
-        .set_broadcast(true)
-        .map_err(|e| format!("Glint couldn't send the wake-up: {e}"))?;
+    let socket = UdpSocket::bind((local, 0)).map_err(WakeError::Socket)?;
+    socket.set_broadcast(true).map_err(WakeError::Socket)?;
     let [a, b, c, _] = ip.octets();
     let mut sent = false;
     for target in [Ipv4Addr::BROADCAST, Ipv4Addr::new(a, b, c, 255), ip] {
@@ -846,8 +860,7 @@ fn send_wake(ip: Ipv4Addr, mac: [u8; 6]) -> Result<(), String> {
             sent |= socket.send_to(&packet, (target, port)).is_ok();
         }
     }
-    sent.then_some(())
-        .ok_or_else(|| "Glint couldn't send the wake-up on this network".into())
+    sent.then_some(()).ok_or(WakeError::NotSent)
 }
 
 /// Whether anything answers at `targets` as an SMB server over TCP (445, or 139 for SMB over NetBIOS) within
@@ -1108,6 +1121,17 @@ mod tests {
         );
         disconnect(&share);
         lock(&SIGNED_IN).clear();
+    }
+
+    #[test]
+    fn says_why_a_connection_or_a_server_cannot_be_tried() {
+        let said = test(&Connection::default(), "").unwrap_err().to_string();
+        assert_eq!(
+            said,
+            r"Which share? Its address goes in the connection, as \\server\share"
+        );
+        let said = wake("no-such-server-for-glint").unwrap_err().to_string();
+        assert_eq!(said, "Glint hasn't seen no-such-server-for-glint's network card yet");
     }
 
     /// A server that isn't there is told apart from one that doesn't answer, quickly.

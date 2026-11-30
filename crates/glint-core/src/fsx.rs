@@ -3,6 +3,7 @@
 
 use crate::archive;
 use crate::host::async_runtime::{JoinError, spawn_blocking};
+use crate::remote::smb::Refusal;
 #[cfg(test)]
 use std::cmp::Ordering;
 use std::io::{self, Read};
@@ -53,9 +54,9 @@ pub enum Error {
     Io(#[from] io::Error),
     #[error(transparent)]
     Task(#[from] JoinError),
-    /// An error from `remote::smb`, where errors are still text.
-    #[error("{0}")]
-    Other(String),
+    /// Windows couldn't sign in to a share.
+    #[error(transparent)]
+    Share(#[from] Refusal),
 }
 
 /// Runs blocking file-system work off the async runtime's worker threads. This is for modules whose errors are still
@@ -249,7 +250,7 @@ fn read_listing(path: String) -> Result<Listing, ListError> {
 }
 
 /// A share's (or a server's) refusal as a listing's error: the trouble's word for the folder view, and why.
-fn share_error(path: &str, refusal: crate::remote::smb::Refusal) -> ListError {
+fn share_error(path: &str, refusal: Refusal) -> ListError {
     ListError {
         kind: refusal.trouble.map_or("other", |t| t.kind()),
         message: refusal.message,
@@ -318,9 +319,7 @@ pub async fn list_subfolders(path: String, hidden: bool) -> Result<Vec<Subfolder
     spawn_blocking(move || {
         let path = normalize(&path)?;
         // On a share reached by another name of its server, its folders are read there (the names are the same).
-        let path = crate::remote::smb::ensure(&path)
-            .map_err(|refusal| Error::Other(refusal.message))?
-            .unwrap_or(path);
+        let path = crate::remote::smb::ensure(&path)?.unwrap_or(path);
         let mut entries = win::read_subdirs(&path, hidden).map_err(Error::Folder)?;
         sort_entries(&mut entries);
         let until = Instant::now() + std::time::Duration::from_millis(200);

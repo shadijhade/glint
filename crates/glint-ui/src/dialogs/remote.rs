@@ -58,7 +58,8 @@ pub struct CoreBackend;
 
 impl Backend for CoreBackend {
     fn test(&self, connection: RemoteConnection, secret: Option<String>) -> Fut<String> {
-        core_bridge::call(glint_core::remote::remote_test(to_core(&connection), secret))
+        let trying = glint_core::remote::remote_test(to_core(&connection), secret);
+        core_bridge::call(async move { trying.await.map_err(|e| e.to_string()) })
     }
 
     fn secret_saved(&self, id: String) -> Fut<bool> {
@@ -66,7 +67,7 @@ impl Backend for CoreBackend {
     }
 
     fn secret_set(&self, id: String, secret: String) -> Fut<()> {
-        core_bridge::call(async move { glint_core::remote::remote_secret_set(id, secret) })
+        core_bridge::call(async move { glint_core::remote::remote_secret_set(id, secret).map_err(|e| e.to_string()) })
     }
 
     fn secret_delete(&self, id: String) -> Fut<()> {

@@ -8,6 +8,7 @@
 
 use crate::host::async_runtime::{JoinError, spawn_blocking};
 use crate::host::{AppHandle, Event};
+use crate::remote::smb::Refusal;
 use glint_model::format::now_ms;
 use std::collections::VecDeque;
 use std::io;
@@ -29,9 +30,9 @@ pub enum Error {
     NoJob,
     #[error(transparent)]
     Task(#[from] JoinError),
-    /// An error from `remote::smb`, where errors are still text.
-    #[error("{0}")]
-    Other(String),
+    /// Windows couldn't sign in to a share.
+    #[error(transparent)]
+    Share(#[from] Refusal),
 }
 
 /// Why a file wasn't copied or checked.
@@ -240,7 +241,7 @@ fn add(app: AppHandle, kind: String, sources: Vec<String>, dest: String, verify:
         return Err(Error::UnknownKind(kind));
     }
     // A Windows share Glint has a connection for is signed in to first (remote/smb.rs).
-    crate::remote::smb::ensure_all(sources.iter().map(String::as_str).chain([dest.as_str()])).map_err(Error::Other)?;
+    crate::remote::smb::ensure_all(sources.iter().map(String::as_str).chain([dest.as_str()]))?;
     if !Path::new(&dest).is_dir() {
         return Err(Error::NotAFolder(dest));
     }
