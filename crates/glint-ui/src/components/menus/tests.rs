@@ -156,14 +156,7 @@ fn a_file_gets_its_items_in_order() {
     assert_eq!(labels(submenu(&menu, "Inspect & check")), ["File X-Ray"]);
     assert_eq!(
         labels(submenu(&menu, "Compress to")),
-        [
-            "Zip file",
-            "7z file",
-            "tar.zst file",
-            "In place (still opens normally)…",
-            "-",
-            "With a password…"
-        ]
+        ["Zip file", "7z file", "tar.zst file", "-", "With a password…"]
     );
     assert_eq!(labels(submenu(&menu, "Clean up")), ["Copy permalink"]);
     assert_eq!(

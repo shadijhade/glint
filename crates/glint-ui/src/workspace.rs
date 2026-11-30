@@ -1215,7 +1215,6 @@ impl Workspace {
             MenuEvent::Cleanup { folder } => dialogs::cleanup::open(window, cx, folder),
             MenuEvent::XRay { path } => dialogs::xray::open(window, cx, path.clone()),
             MenuEvent::CheckSums { path } => dialogs::check_sums::open(window, cx, path.clone()),
-            MenuEvent::CompressInPlace { paths } => dialogs::compress_in_place::open(window, cx, paths.clone()),
             MenuEvent::Restore { paths } => Self::explorer(cx, |e, cx| {
                 let entries: Vec<_> = e
                     .active_tab()

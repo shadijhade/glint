@@ -134,8 +134,6 @@ pub enum MenuEvent {
     BatchRenameFolder,
     /// "Compress to" a format.
     Compress { paths: Vec<String>, format: CompressFormat },
-    /// "Compress to > In place…".
-    CompressInPlace { paths: Vec<String> },
     /// "Compress to > With a password…".
     CompressWithPassword { paths: Vec<String> },
     /// "Set as desktop background".

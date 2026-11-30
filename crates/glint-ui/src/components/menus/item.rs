@@ -534,13 +534,6 @@ pub fn item_menu(targets: &[FileEntry], c: &ItemCtx) -> Vec<Node> {
                 compress(t!("Zip file"), CompressFormat::Zip),
                 compress(t!("7z file"), CompressFormat::SevenZ),
                 compress(t!("tar.zst file"), CompressFormat::TarZst),
-                when(targets.iter().all(can_compress_in_place), || {
-                    entry_node(Entry::ask(
-                        t!("In place (still opens normally)…"),
-                        IconName::Shrink,
-                        MenuEvent::CompressInPlace { paths: paths.clone() },
-                    ))
-                }),
                 separator(),
                 Entry::ask(
                     t!("With a password…"),

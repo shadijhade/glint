@@ -1186,15 +1186,6 @@ fn share_and_files(inputs: &Inputs, place: &Place) -> Vec<Command> {
         );
     }
     add(
-        !entries.is_empty() && entries.iter().all(can_compress_in_place),
-        menu(
-            "compress-in-place",
-            t!("Compress in place: the selection takes less space and still opens normally"),
-            I::Shrink,
-            MenuEvent::CompressInPlace { paths: all.clone() },
-        ),
-    );
-    add(
         converts_to_utf8(entries),
         Command::new(
             "to-utf8",

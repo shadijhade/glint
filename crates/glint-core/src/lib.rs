@@ -65,7 +65,6 @@ pub mod usage;
 pub mod verbs;
 pub mod versions;
 pub mod watch;
-pub mod wof;
 pub mod xray;
 pub mod zoxide;
 

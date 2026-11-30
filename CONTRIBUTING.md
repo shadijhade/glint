@@ -57,7 +57,7 @@ Five crates make a workspace (`Cargo.toml`): `crates/glint` is `Glint.exe` (a th
 | `crates/glint-core/src/git.rs`, `crates/glint-ui/src/components/git/` | Git status in folders, the branch, `git:` filters and a changed file's changes, read with gitoxide (nothing written), and a folder's README card |
 | `crates/glint-core/src/doctext.rs`, `crates/glint-core/src/ocr.rs` | The search inside files: documents (PDF, Office, OpenDocument, EPUB, read in worker processes) and text in pictures (Windows' OCR) |
 | `crates/glint-core/src/cleanup.rs`, `crates/glint-core/src/batch_rename.rs` | Clean up and batch rename |
-| `crates/glint-core/src/media_tools.rs`, `crates/glint-core/src/wof.rs` | A copy that plays of a video the preview can't play (FFmpeg), and compress in place (WOF) |
+| `crates/glint-core/src/media_tools.rs` | A copy that plays of a video the preview can't play (FFmpeg) |
 | `crates/glint-core/src/xray.rs`, `crates/glint-core/src/sign.rs`, `crates/glint-core/src/locks.rs`, `crates/glint-core/src/timeline.rs` | The File X-Ray's checksums and the download mark, a program's signature, the programs holding a file open (Restart Manager) and recent changes |
 | `crates/glint-core/src/remote/` | Windows shares (SMB) as connections, their passwords in Credential Manager ([docs/remote.md](docs/remote.md)) |
 | `crates/glint-ui/src/components/quick_search/`, `crates/glint-ui/src/platform/tray.rs` | Quick search from anywhere: the shortcut, its window, the tray and starting with Windows |

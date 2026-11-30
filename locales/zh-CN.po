@@ -504,7 +504,6 @@ msgstr "彻底删除"
 #: crates/glint-ui/src/components/settings/labels.rs
 #: crates/glint-ui/src/dialogs/action_run.rs
 #: crates/glint-ui/src/dialogs/batch_rename.rs
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
 #: crates/glint-ui/src/dialogs/marks_import.rs
 #: crates/glint-ui/src/dialogs/tags.rs crates/glint-ui/src/notices.rs
 msgid "Undo"
@@ -1115,7 +1114,6 @@ msgstr "{n} 个项目"
 #: crates/glint-ui/src/components/status_bar/summary.rs
 #: crates/glint-ui/src/dialogs/batch_rename.rs
 #: crates/glint-ui/src/dialogs/comment.rs
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
 #: crates/glint-ui/src/dialogs/marks_export.rs
 #: crates/glint-ui/src/dialogs/marks_import.rs
 #: crates/glint-ui/src/dialogs/tags.rs crates/glint-ui/src/explorer/ops.rs
@@ -1419,7 +1417,6 @@ msgstr "分享选中项…"
 
 #: crates/glint-ui/src/components/command_bar/menus.rs
 #: crates/glint-ui/src/dialogs/check_sums.rs
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
 msgid "and {n} more"
 msgstr "以及另外 {n} 个"
 
@@ -1634,7 +1631,6 @@ msgstr "磁盘占用：显示是什么填满了此文件夹的地图，即时搜
 #: crates/glint-ui/src/components/preview/data.rs
 #: crates/glint-ui/src/components/settings/tools.rs
 #: crates/glint-ui/src/dialogs/cleanup.rs
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
 #: crates/glint-ui/src/dialogs/marks_export.rs
 #: crates/glint-ui/src/dialogs/media_tools.rs crates/glint-ui/src/notices.rs
 #: crates/glint-ui/src/startup.rs
@@ -1947,9 +1943,7 @@ msgstr "{state}：{files}（{size}）"
 #: crates/glint-ui/src/components/preview/cards.rs
 #: crates/glint-ui/src/components/preview/pane.rs
 #: crates/glint-ui/src/dialogs/cleanup.rs
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-#: crates/glint-ui/src/dialogs/timeline.rs crates/glint-ui/src/explorer/undo.rs
-#: crates/glint-ui/src/notices.rs
+#: crates/glint-ui/src/dialogs/timeline.rs crates/glint-ui/src/notices.rs
 msgid "{n} file"
 msgstr "{n} 个文件"
 
@@ -1961,9 +1955,7 @@ msgstr "{n} 个文件"
 #: crates/glint-ui/src/components/preview/cards.rs
 #: crates/glint-ui/src/components/preview/pane.rs
 #: crates/glint-ui/src/dialogs/cleanup.rs
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-#: crates/glint-ui/src/dialogs/timeline.rs crates/glint-ui/src/explorer/undo.rs
-#: crates/glint-ui/src/notices.rs
+#: crates/glint-ui/src/dialogs/timeline.rs crates/glint-ui/src/notices.rs
 msgid "{n} files"
 msgstr "{n} 个文件"
 
@@ -1980,7 +1972,6 @@ msgid "{n} checked"
 msgstr "已检查 {n} 个"
 
 #: crates/glint-ui/src/components/copy_queue/job.rs
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
 msgid "{done} of {total}"
 msgstr "{done} / {total}"
 
@@ -2030,7 +2021,6 @@ msgstr "暂停：复制到一半的文件在原处等待"
 #: crates/glint-ui/src/components/sidebar/workspaces.rs
 #: crates/glint-ui/src/dialogs/batch_rename.rs
 #: crates/glint-ui/src/dialogs/comment.rs
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
 #: crates/glint-ui/src/dialogs/marks_export.rs
 #: crates/glint-ui/src/dialogs/marks_import.rs
 #: crates/glint-ui/src/dialogs/mod.rs crates/glint-ui/src/dialogs/password.rs
@@ -3897,10 +3887,6 @@ msgid "tar.zst file"
 msgstr "tar.zst 文件"
 
 #: crates/glint-ui/src/components/menus/item.rs
-msgid "In place (still opens normally)…"
-msgstr "原地（仍可正常打开）…"
-
-#: crates/glint-ui/src/components/menus/item.rs
 msgid "With a password…"
 msgstr "带密码…"
 
@@ -4375,11 +4361,6 @@ msgstr "在此解压“{name}”"
 
 #: crates/glint-ui/src/components/palette/commands.rs
 msgid ""
-"Compress in place: the selection takes less space and still opens normally"
-msgstr "原地压缩：选中项占用更少空间且仍正常打开"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid ""
 "Convert the selected text files to UTF-8 (old Arabic, Cyrillic and other "
 "encodings)"
 msgstr "将选中的文本文件转换为 UTF-8（旧阿拉伯语、西里尔语等编码）"
@@ -4556,7 +4537,6 @@ msgstr "将此搜索保留在侧边栏，以便一键重新运行"
 
 #: crates/glint-ui/src/components/pane_bars/mod.rs
 #: crates/glint-ui/src/components/preview/frame.rs
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
 #: crates/glint-ui/src/dialogs/history.rs
 #: crates/glint-ui/src/dialogs/marks_export.rs
 #: crates/glint-ui/src/dialogs/marks_import.rs
@@ -5293,7 +5273,6 @@ msgstr "深色"
 #: crates/glint-ui/src/components/preview/picture.rs
 #: crates/glint-ui/src/components/settings/general.rs
 #: crates/glint-ui/src/components/settings/overview.rs
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
 msgid "Light"
 msgstr "浅色"
 
@@ -8898,175 +8877,6 @@ msgstr "交换两侧"
 msgid "Compare {a} and {b}"
 msgstr "比较 {a} 和 {b}"
 
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "Fastest to open"
-msgstr "打开最快"
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "Balanced"
-msgstr "均衡"
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "Windows' own default"
-msgstr "Windows 自身的默认"
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "Strong"
-msgstr "强"
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "A little more saved"
-msgstr "多节省一些"
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "Strongest"
-msgstr "最强"
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "Most saved; for things used rarely"
-msgstr "节省最多；用于不常用的内容"
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "compressing {what} in place"
-msgstr "正在原地压缩 {what}"
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "In {n} folders"
-msgstr "在 {n} 个文件夹中"
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "Compress in place: {name}"
-msgstr "原地压缩：{name}"
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "How hard"
-msgstr "压缩强度"
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "About {size} saved"
-msgstr "约节省 {size}"
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "{files} to compress, {size} in all"
-msgstr "{files} 待压缩，共 {size}"
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "{files} compressed already: {size} taking {on_disk}"
-msgstr "{files} 已压缩：{size} 占用 {on_disk}"
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid ""
-"{files} left alone: photos, videos, archives and other kinds that are "
-"compressed inside, tiny files, links and online-only files"
-msgstr "保持原样的 {files}：照片、视频、压缩包和其他内部已压缩的类型、小文件、链接和仅联机文件"
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid ""
-"About {size} saved ({percent}%), measured on a sample. {hint}. Ctrl+Z "
-"decompresses them."
-msgstr "约节省 {size}（{percent}%），按样本测量。{hint}。Ctrl+Z 解压它们。"
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "{hint}. Ctrl+Z decompresses them."
-msgstr "{hint}。Ctrl+Z 解压它们。"
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "What is there"
-msgstr "现有的"
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid ""
-"{files} here are compressed this way. Decompressing needs as much free space "
-"as they'll take."
-msgstr "此处 {files} 以这种方式压缩。解压需要与它们占用相同的可用空间。"
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "Decompress"
-msgstr "解压"
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "Decompressing"
-msgstr "正在解压"
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "Compressing"
-msgstr "正在压缩"
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "back"
-msgstr "返回"
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "saved"
-msgstr "已节省"
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "Decompressed {files}"
-msgstr "已解压 {files}"
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "Compressed {files}"
-msgstr "已压缩 {files}"
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "Nothing was decompressed"
-msgstr "无任何解压"
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "Nothing was compressed"
-msgstr "无任何压缩"
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid " before it was stopped"
-msgstr " 在停止之前"
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "{before} → {after} on the drive ({sign}{changed}) · {time}"
-msgstr "{before} → {after} 在驱动器上（{sign}{changed}）· {time}"
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "{files} wouldn't get smaller, so Windows left them as they were."
-msgstr "{files} 不会变小，因此 Windows 保持原样。"
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "{files} not done:"
-msgstr "未完成的 {files}："
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid ""
-"Windows stores the files compressed and decompresses them as they're read, "
-"so they open as before, just taking less space. Best for apps, games, tools "
-"and old projects; a file an app changes is stored whole again."
-msgstr ""
-"Windows 以压缩方式存储文件，读取时解压，因此它们像以前一样打开，只是占用更少空间。最适合应用、游戏、工具和旧项目；应用更改过的文件会整体重新存储。"
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "Measuring what's there…"
-msgstr "正在测量现有内容…"
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid ""
-"Compress in place works on NTFS drives only: this drive is formatted another "
-"way."
-msgstr "原地压缩仅适用于 NTFS 驱动器：此驱动器格式不同。"
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "Couldn't decompress them"
-msgstr "无法解压它们"
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "Couldn't compress them"
-msgstr "无法压缩它们"
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-#: crates/glint-ui/src/dialogs/password.rs
-msgid "Compress"
-msgstr "压缩"
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "Compress in place works on files and folders on this PC's drives"
-msgstr "原地压缩适用于此电脑驱动器上的文件和文件夹"
-
 #: crates/glint-ui/src/dialogs/history.rs
 msgid "Renamed"
 msgstr "已重命名"
@@ -9542,6 +9352,10 @@ msgstr "AES-256。Glint 不保留密码：没有它，压缩包中的任何内�
 #: crates/glint-ui/src/dialogs/password.rs
 msgid "The two aren't the same."
 msgstr "两者不相同。"
+
+#: crates/glint-ui/src/dialogs/password.rs
+msgid "Compress"
+msgstr "压缩"
 
 #: crates/glint-ui/src/dialogs/password.rs
 msgid "Compress {what} with a password"
@@ -10108,10 +9922,6 @@ msgstr "移动到 %1"
 #: crates/glint-ui/src/explorer/in_comments.rs
 msgid "tags: {list}"
 msgstr "标签：{list}"
-
-#: crates/glint-ui/src/explorer/undo.rs
-msgid "Couldn't decompress {what}"
-msgstr "无法解压 {what}"
 
 #: crates/glint-ui/src/kit.rs
 msgid "{free} free of {total}"
@@ -10849,6 +10659,144 @@ msgstr "对于压缩包内的内容，预览窗格（Alt+P）显示其详情。"
 #: crates/glint-ui/src/workspace.rs
 msgid "Properties are for files on disk"
 msgstr "属性适用于磁盘上的文件"
+
+#~ msgid "In place (still opens normally)…"
+#~ msgstr "原地（仍可正常打开）…"
+
+#~ msgid ""
+#~ "Compress in place: the selection takes less space and still opens normally"
+#~ msgstr "原地压缩：选中项占用更少空间且仍正常打开"
+
+#~ msgid "Fastest to open"
+#~ msgstr "打开最快"
+
+#~ msgid "Balanced"
+#~ msgstr "均衡"
+
+#~ msgid "Windows' own default"
+#~ msgstr "Windows 自身的默认"
+
+#~ msgid "Strong"
+#~ msgstr "强"
+
+#~ msgid "A little more saved"
+#~ msgstr "多节省一些"
+
+#~ msgid "Strongest"
+#~ msgstr "最强"
+
+#~ msgid "Most saved; for things used rarely"
+#~ msgstr "节省最多；用于不常用的内容"
+
+#~ msgid "compressing {what} in place"
+#~ msgstr "正在原地压缩 {what}"
+
+#~ msgid "In {n} folders"
+#~ msgstr "在 {n} 个文件夹中"
+
+#~ msgid "Compress in place: {name}"
+#~ msgstr "原地压缩：{name}"
+
+#~ msgid "How hard"
+#~ msgstr "压缩强度"
+
+#~ msgid "About {size} saved"
+#~ msgstr "约节省 {size}"
+
+#~ msgid "{files} to compress, {size} in all"
+#~ msgstr "{files} 待压缩，共 {size}"
+
+#~ msgid "{files} compressed already: {size} taking {on_disk}"
+#~ msgstr "{files} 已压缩：{size} 占用 {on_disk}"
+
+#~ msgid ""
+#~ "{files} left alone: photos, videos, archives and other kinds that are "
+#~ "compressed inside, tiny files, links and online-only files"
+#~ msgstr "保持原样的 {files}：照片、视频、压缩包和其他内部已压缩的类型、小文件、链接和仅联机文件"
+
+#~ msgid ""
+#~ "About {size} saved ({percent}%), measured on a sample. {hint}. Ctrl+Z "
+#~ "decompresses them."
+#~ msgstr "约节省 {size}（{percent}%），按样本测量。{hint}。Ctrl+Z 解压它们。"
+
+#~ msgid "{hint}. Ctrl+Z decompresses them."
+#~ msgstr "{hint}。Ctrl+Z 解压它们。"
+
+#~ msgid "What is there"
+#~ msgstr "现有的"
+
+#~ msgid ""
+#~ "{files} here are compressed this way. Decompressing needs as much free "
+#~ "space as they'll take."
+#~ msgstr "此处 {files} 以这种方式压缩。解压需要与它们占用相同的可用空间。"
+
+#~ msgid "Decompress"
+#~ msgstr "解压"
+
+#~ msgid "Decompressing"
+#~ msgstr "正在解压"
+
+#~ msgid "Compressing"
+#~ msgstr "正在压缩"
+
+#~ msgid "back"
+#~ msgstr "返回"
+
+#~ msgid "saved"
+#~ msgstr "已节省"
+
+#~ msgid "Decompressed {files}"
+#~ msgstr "已解压 {files}"
+
+#~ msgid "Compressed {files}"
+#~ msgstr "已压缩 {files}"
+
+#~ msgid "Nothing was decompressed"
+#~ msgstr "无任何解压"
+
+#~ msgid "Nothing was compressed"
+#~ msgstr "无任何压缩"
+
+#~ msgid " before it was stopped"
+#~ msgstr " 在停止之前"
+
+#~ msgid "{before} → {after} on the drive ({sign}{changed}) · {time}"
+#~ msgstr "{before} → {after} 在驱动器上（{sign}{changed}）· {time}"
+
+#~ msgid "{files} wouldn't get smaller, so Windows left them as they were."
+#~ msgstr "{files} 不会变小，因此 Windows 保持原样。"
+
+#~ msgid "{files} not done:"
+#~ msgstr "未完成的 {files}："
+
+#~ msgid ""
+#~ "Windows stores the files compressed and decompresses them as they're "
+#~ "read, so they open as before, just taking less space. Best for apps, "
+#~ "games, tools and old projects; a file an app changes is stored whole "
+#~ "again."
+#~ msgstr ""
+#~ "Windows "
+#~ "以压缩方式存储文件，读取时解压，因此它们像以前一样打开，只是占用更少空间。最适合应用、游戏、工具和旧项目；应用更改过的文件会整体重新存储。"
+
+#~ msgid "Measuring what's there…"
+#~ msgstr "正在测量现有内容…"
+
+#~ msgid ""
+#~ "Compress in place works on NTFS drives only: this drive is formatted "
+#~ "another way."
+#~ msgstr "原地压缩仅适用于 NTFS 驱动器：此驱动器格式不同。"
+
+#~ msgid "Couldn't decompress them"
+#~ msgstr "无法解压它们"
+
+#~ msgid "Couldn't compress them"
+#~ msgstr "无法压缩它们"
+
+#~ msgid "Compress in place works on files and folders on this PC's drives"
+#~ msgstr "原地压缩适用于此电脑驱动器上的文件和文件夹"
+
+#~ msgid "Couldn't decompress {what}"
+#~ msgstr "无法解压 {what}"
 
 #~ msgid "Claude Code"
 #~ msgstr "Claude Code"

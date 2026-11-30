@@ -504,7 +504,6 @@ msgstr "حذف نهائي"
 #: crates/glint-ui/src/components/settings/labels.rs
 #: crates/glint-ui/src/dialogs/action_run.rs
 #: crates/glint-ui/src/dialogs/batch_rename.rs
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
 #: crates/glint-ui/src/dialogs/marks_import.rs
 #: crates/glint-ui/src/dialogs/tags.rs crates/glint-ui/src/notices.rs
 msgid "Undo"
@@ -1124,7 +1123,6 @@ msgstr "عنصر واحد"
 #: crates/glint-ui/src/components/status_bar/summary.rs
 #: crates/glint-ui/src/dialogs/batch_rename.rs
 #: crates/glint-ui/src/dialogs/comment.rs
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
 #: crates/glint-ui/src/dialogs/marks_export.rs
 #: crates/glint-ui/src/dialogs/marks_import.rs
 #: crates/glint-ui/src/dialogs/tags.rs crates/glint-ui/src/explorer/ops.rs
@@ -1448,7 +1446,6 @@ msgstr "مشاركة المحدد…"
 
 #: crates/glint-ui/src/components/command_bar/menus.rs
 #: crates/glint-ui/src/dialogs/check_sums.rs
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
 msgid "and {n} more"
 msgstr "و{n} غيرها"
 
@@ -1674,7 +1671,6 @@ msgstr ""
 #: crates/glint-ui/src/components/preview/data.rs
 #: crates/glint-ui/src/components/settings/tools.rs
 #: crates/glint-ui/src/dialogs/cleanup.rs
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
 #: crates/glint-ui/src/dialogs/marks_export.rs
 #: crates/glint-ui/src/dialogs/media_tools.rs crates/glint-ui/src/notices.rs
 #: crates/glint-ui/src/startup.rs
@@ -1994,9 +1990,7 @@ msgstr "{state}: {files}، {size}"
 #: crates/glint-ui/src/components/preview/cards.rs
 #: crates/glint-ui/src/components/preview/pane.rs
 #: crates/glint-ui/src/dialogs/cleanup.rs
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-#: crates/glint-ui/src/dialogs/timeline.rs crates/glint-ui/src/explorer/undo.rs
-#: crates/glint-ui/src/notices.rs
+#: crates/glint-ui/src/dialogs/timeline.rs crates/glint-ui/src/notices.rs
 msgid "{n} file"
 msgstr "ملف واحد"
 
@@ -2009,9 +2003,7 @@ msgstr "ملف واحد"
 #: crates/glint-ui/src/components/preview/cards.rs
 #: crates/glint-ui/src/components/preview/pane.rs
 #: crates/glint-ui/src/dialogs/cleanup.rs
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-#: crates/glint-ui/src/dialogs/timeline.rs crates/glint-ui/src/explorer/undo.rs
-#: crates/glint-ui/src/notices.rs
+#: crates/glint-ui/src/dialogs/timeline.rs crates/glint-ui/src/notices.rs
 msgid "{n} files"
 msgstr "{n} ملف"
 
@@ -2048,7 +2040,6 @@ msgid "{n} checked"
 msgstr "تم التحقق: {n}"
 
 #: crates/glint-ui/src/components/copy_queue/job.rs
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
 msgid "{done} of {total}"
 msgstr "{done} من {total}"
 
@@ -2098,7 +2089,6 @@ msgstr "إيقاف مؤقت: ينتظر الملف المنسوخ جزئيًا �
 #: crates/glint-ui/src/components/sidebar/workspaces.rs
 #: crates/glint-ui/src/dialogs/batch_rename.rs
 #: crates/glint-ui/src/dialogs/comment.rs
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
 #: crates/glint-ui/src/dialogs/marks_export.rs
 #: crates/glint-ui/src/dialogs/marks_import.rs
 #: crates/glint-ui/src/dialogs/mod.rs crates/glint-ui/src/dialogs/password.rs
@@ -4041,10 +4031,6 @@ msgid "tar.zst file"
 msgstr "ملف tar.zst"
 
 #: crates/glint-ui/src/components/menus/item.rs
-msgid "In place (still opens normally)…"
-msgstr "في مكانها (تُفتح كالمعتاد)…"
-
-#: crates/glint-ui/src/components/menus/item.rs
 msgid "With a password…"
 msgstr "بكلمة مرور…"
 
@@ -4522,11 +4508,6 @@ msgstr "استخراج «{name}» هنا"
 
 #: crates/glint-ui/src/components/palette/commands.rs
 msgid ""
-"Compress in place: the selection takes less space and still opens normally"
-msgstr "ضغط في المكان: يشغل المحدد مساحة أقل ويُفتح كالمعتاد"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid ""
 "Convert the selected text files to UTF-8 (old Arabic, Cyrillic and other "
 "encodings)"
 msgstr ""
@@ -4707,7 +4688,6 @@ msgstr "الاحتفاظ بهذا البحث في الشريط الجانبي، 
 
 #: crates/glint-ui/src/components/pane_bars/mod.rs
 #: crates/glint-ui/src/components/preview/frame.rs
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
 #: crates/glint-ui/src/dialogs/history.rs
 #: crates/glint-ui/src/dialogs/marks_export.rs
 #: crates/glint-ui/src/dialogs/marks_import.rs
@@ -5476,7 +5456,6 @@ msgstr "داكن"
 #: crates/glint-ui/src/components/preview/picture.rs
 #: crates/glint-ui/src/components/settings/general.rs
 #: crates/glint-ui/src/components/settings/overview.rs
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
 msgid "Light"
 msgstr "فاتح"
 
@@ -9336,186 +9315,6 @@ msgstr "تبديل الجانبين"
 msgid "Compare {a} and {b}"
 msgstr "مقارنة {a} و{b}"
 
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "Fastest to open"
-msgstr "الأسرع في الفتح"
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "Balanced"
-msgstr "متوازن"
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "Windows' own default"
-msgstr "افتراضي Windows"
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "Strong"
-msgstr "قوي"
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "A little more saved"
-msgstr "توفير أكبر قليلًا"
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "Strongest"
-msgstr "الأقوى"
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "Most saved; for things used rarely"
-msgstr "أكبر توفير؛ لما يُستخدم نادرًا"
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "compressing {what} in place"
-msgstr "الضغط في المكان ({what})"
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "In {n} folders"
-msgstr "في مجلدات عددها {n}"
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "Compress in place: {name}"
-msgstr "الضغط في المكان: {name}"
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "How hard"
-msgstr "قوة الضغط"
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "About {size} saved"
-msgstr "توفير نحو {size}"
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "{files} to compress, {size} in all"
-msgstr "للضغط: {files}، بإجمالي {size}"
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "{files} compressed already: {size} taking {on_disk}"
-msgstr "مضغوطة بالفعل: {files}، {size} تشغل {on_disk}"
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid ""
-"{files} left alone: photos, videos, archives and other kinds that are "
-"compressed inside, tiny files, links and online-only files"
-msgstr ""
-"متروكة كما هي: {files}، من صور ومقاطع فيديو وأرشيفات وأنواع أخرى مضغوطة "
-"داخليًا، وملفات صغيرة جدًا، وارتباطات، وملفات متوفرة عبر الإنترنت فقط"
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid ""
-"About {size} saved ({percent}%), measured on a sample. {hint}. Ctrl+Z "
-"decompresses them."
-msgstr ""
-"توفير نحو {size} ({percent}%)، مقيسًا على عينة. {hint}. يفك Ctrl+Z ضغطها."
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "{hint}. Ctrl+Z decompresses them."
-msgstr "{hint}. يفك Ctrl+Z ضغطها."
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "What is there"
-msgstr "ما هو موجود"
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid ""
-"{files} here are compressed this way. Decompressing needs as much free space "
-"as they'll take."
-msgstr ""
-"مضغوطة بهذه الطريقة هنا: {files}. ويحتاج فك الضغط إلى مساحة فارغة بقدر ما "
-"ستشغله."
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "Decompress"
-msgstr "فك الضغط"
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "Decompressing"
-msgstr "جارٍ فك الضغط"
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "Compressing"
-msgstr "جارٍ الضغط"
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "back"
-msgstr "مُستعادة"
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "saved"
-msgstr "موفَّرة"
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "Decompressed {files}"
-msgstr "تم فك الضغط: {files}"
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "Compressed {files}"
-msgstr "تم الضغط: {files}"
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "Nothing was decompressed"
-msgstr "لم يُفك ضغط أي شيء"
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "Nothing was compressed"
-msgstr "لم يُضغط أي شيء"
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid " before it was stopped"
-msgstr " قبل إيقافه"
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "{before} → {after} on the drive ({sign}{changed}) · {time}"
-msgstr "{before} → {after} على محرك الأقراص ({sign}{changed}) · {time}"
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "{files} wouldn't get smaller, so Windows left them as they were."
-msgstr "تركها Windows كما كانت لأن حجمها لن يصغر: {files}."
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "{files} not done:"
-msgstr "لم يكتمل ما يلي ({files}):"
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid ""
-"Windows stores the files compressed and decompresses them as they're read, "
-"so they open as before, just taking less space. Best for apps, games, tools "
-"and old projects; a file an app changes is stored whole again."
-msgstr ""
-"يخزّن Windows الملفات مضغوطة ويفك ضغطها عند قراءتها، فتُفتح كما كانت، لكنها "
-"تشغل مساحة أقل. وهذا أفضل للتطبيقات والألعاب والأدوات والمشاريع القديمة؛ أما "
-"الملف الذي يغيّره تطبيق فيُخزَّن كاملًا من جديد."
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "Measuring what's there…"
-msgstr "جارٍ قياس المحتويات…"
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid ""
-"Compress in place works on NTFS drives only: this drive is formatted another "
-"way."
-msgstr ""
-"يعمل الضغط في المكان على محركات أقراص NTFS فقط: محرك الأقراص هذا مهيأ بنظام "
-"ملفات آخر."
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "Couldn't decompress them"
-msgstr "تعذر إلغاء ضغطها"
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "Couldn't compress them"
-msgstr "تعذر ضغطها"
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-#: crates/glint-ui/src/dialogs/password.rs
-msgid "Compress"
-msgstr "ضغط"
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "Compress in place works on files and folders on this PC's drives"
-msgstr ""
-"يعمل الضغط في المكان على الملفات والمجلدات الموجودة على محركات أقراص هذا "
-"الكمبيوتر"
-
 #: crates/glint-ui/src/dialogs/history.rs
 msgid "Renamed"
 msgstr "معاد تسميته"
@@ -10087,6 +9886,10 @@ msgstr ""
 #: crates/glint-ui/src/dialogs/password.rs
 msgid "The two aren't the same."
 msgstr "كلمتا المرور غير متطابقتين."
+
+#: crates/glint-ui/src/dialogs/password.rs
+msgid "Compress"
+msgstr "ضغط"
 
 #: crates/glint-ui/src/dialogs/password.rs
 msgid "Compress {what} with a password"
@@ -10672,10 +10475,6 @@ msgstr "نقل إلى %1"
 #: crates/glint-ui/src/explorer/in_comments.rs
 msgid "tags: {list}"
 msgstr "الوسوم: {list}"
-
-#: crates/glint-ui/src/explorer/undo.rs
-msgid "Couldn't decompress {what}"
-msgstr "تعذر إلغاء ضغط {what}"
 
 #: crates/glint-ui/src/kit.rs
 msgid "{free} free of {total}"
@@ -11449,6 +11248,154 @@ msgstr "لعنصر داخل أرشيف، يعرض جزء المعاينة (Alt+P
 #: crates/glint-ui/src/workspace.rs
 msgid "Properties are for files on disk"
 msgstr "الخصائص متاحة للملفات الموجودة على القرص"
+
+#~ msgid "In place (still opens normally)…"
+#~ msgstr "في مكانها (تُفتح كالمعتاد)…"
+
+#~ msgid ""
+#~ "Compress in place: the selection takes less space and still opens normally"
+#~ msgstr "ضغط في المكان: يشغل المحدد مساحة أقل ويُفتح كالمعتاد"
+
+#~ msgid "Fastest to open"
+#~ msgstr "الأسرع في الفتح"
+
+#~ msgid "Balanced"
+#~ msgstr "متوازن"
+
+#~ msgid "Windows' own default"
+#~ msgstr "افتراضي Windows"
+
+#~ msgid "Strong"
+#~ msgstr "قوي"
+
+#~ msgid "A little more saved"
+#~ msgstr "توفير أكبر قليلًا"
+
+#~ msgid "Strongest"
+#~ msgstr "الأقوى"
+
+#~ msgid "Most saved; for things used rarely"
+#~ msgstr "أكبر توفير؛ لما يُستخدم نادرًا"
+
+#~ msgid "compressing {what} in place"
+#~ msgstr "الضغط في المكان ({what})"
+
+#~ msgid "In {n} folders"
+#~ msgstr "في مجلدات عددها {n}"
+
+#~ msgid "Compress in place: {name}"
+#~ msgstr "الضغط في المكان: {name}"
+
+#~ msgid "How hard"
+#~ msgstr "قوة الضغط"
+
+#~ msgid "About {size} saved"
+#~ msgstr "توفير نحو {size}"
+
+#~ msgid "{files} to compress, {size} in all"
+#~ msgstr "للضغط: {files}، بإجمالي {size}"
+
+#~ msgid "{files} compressed already: {size} taking {on_disk}"
+#~ msgstr "مضغوطة بالفعل: {files}، {size} تشغل {on_disk}"
+
+#~ msgid ""
+#~ "{files} left alone: photos, videos, archives and other kinds that are "
+#~ "compressed inside, tiny files, links and online-only files"
+#~ msgstr ""
+#~ "متروكة كما هي: {files}، من صور ومقاطع فيديو وأرشيفات وأنواع أخرى مضغوطة "
+#~ "داخليًا، وملفات صغيرة جدًا، وارتباطات، وملفات متوفرة عبر الإنترنت فقط"
+
+#~ msgid ""
+#~ "About {size} saved ({percent}%), measured on a sample. {hint}. Ctrl+Z "
+#~ "decompresses them."
+#~ msgstr ""
+#~ "توفير نحو {size} ({percent}%)، مقيسًا على عينة. {hint}. يفك Ctrl+Z ضغطها."
+
+#~ msgid "{hint}. Ctrl+Z decompresses them."
+#~ msgstr "{hint}. يفك Ctrl+Z ضغطها."
+
+#~ msgid "What is there"
+#~ msgstr "ما هو موجود"
+
+#~ msgid ""
+#~ "{files} here are compressed this way. Decompressing needs as much free "
+#~ "space as they'll take."
+#~ msgstr ""
+#~ "مضغوطة بهذه الطريقة هنا: {files}. ويحتاج فك الضغط إلى مساحة فارغة بقدر ما "
+#~ "ستشغله."
+
+#~ msgid "Decompress"
+#~ msgstr "فك الضغط"
+
+#~ msgid "Decompressing"
+#~ msgstr "جارٍ فك الضغط"
+
+#~ msgid "Compressing"
+#~ msgstr "جارٍ الضغط"
+
+#~ msgid "back"
+#~ msgstr "مُستعادة"
+
+#~ msgid "saved"
+#~ msgstr "موفَّرة"
+
+#~ msgid "Decompressed {files}"
+#~ msgstr "تم فك الضغط: {files}"
+
+#~ msgid "Compressed {files}"
+#~ msgstr "تم الضغط: {files}"
+
+#~ msgid "Nothing was decompressed"
+#~ msgstr "لم يُفك ضغط أي شيء"
+
+#~ msgid "Nothing was compressed"
+#~ msgstr "لم يُضغط أي شيء"
+
+#~ msgid " before it was stopped"
+#~ msgstr " قبل إيقافه"
+
+#~ msgid "{before} → {after} on the drive ({sign}{changed}) · {time}"
+#~ msgstr "{before} → {after} على محرك الأقراص ({sign}{changed}) · {time}"
+
+#~ msgid "{files} wouldn't get smaller, so Windows left them as they were."
+#~ msgstr "تركها Windows كما كانت لأن حجمها لن يصغر: {files}."
+
+#~ msgid "{files} not done:"
+#~ msgstr "لم يكتمل ما يلي ({files}):"
+
+#~ msgid ""
+#~ "Windows stores the files compressed and decompresses them as they're "
+#~ "read, so they open as before, just taking less space. Best for apps, "
+#~ "games, tools and old projects; a file an app changes is stored whole "
+#~ "again."
+#~ msgstr ""
+#~ "يخزّن Windows الملفات مضغوطة ويفك ضغطها عند قراءتها، فتُفتح كما كانت، "
+#~ "لكنها تشغل مساحة أقل. وهذا أفضل للتطبيقات والألعاب والأدوات والمشاريع "
+#~ "القديمة؛ أما الملف الذي يغيّره تطبيق فيُخزَّن كاملًا من جديد."
+
+#~ msgid "Measuring what's there…"
+#~ msgstr "جارٍ قياس المحتويات…"
+
+#~ msgid ""
+#~ "Compress in place works on NTFS drives only: this drive is formatted "
+#~ "another way."
+#~ msgstr ""
+#~ "يعمل الضغط في المكان على محركات أقراص NTFS فقط: محرك الأقراص هذا مهيأ "
+#~ "بنظام ملفات آخر."
+
+#~ msgid "Couldn't decompress them"
+#~ msgstr "تعذر إلغاء ضغطها"
+
+#~ msgid "Couldn't compress them"
+#~ msgstr "تعذر ضغطها"
+
+#~ msgid "Compress in place works on files and folders on this PC's drives"
+#~ msgstr ""
+#~ "يعمل الضغط في المكان على الملفات والمجلدات الموجودة على محركات أقراص هذا "
+#~ "الكمبيوتر"
+
+#~ msgid "Couldn't decompress {what}"
+#~ msgstr "تعذر إلغاء ضغط {what}"
 
 #~ msgid "Claude Code"
 #~ msgstr "Claude Code"

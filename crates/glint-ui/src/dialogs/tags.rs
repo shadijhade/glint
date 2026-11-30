@@ -360,7 +360,7 @@ fn change_words(change: &Change, n: usize) -> (String, SharedString) {
     }
 }
 
-/// Says what changed, with an Undo button that takes the step back as Ctrl+Z would (as compress in place does).
+/// Says what changed, with an Undo button that takes the step back as Ctrl+Z would.
 fn offer_undo(said: SharedString, step: UndoId, window: &mut Window, cx: &mut App) {
     let key = step.0 as usize;
     let note = Notification::success(said)

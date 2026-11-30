@@ -671,7 +671,6 @@ mod tests {
             IconName::ShieldCheck,
             IconName::ShieldQuestionMark,
             IconName::ShieldX,
-            IconName::Shrink,
             IconName::Sigma,
             IconName::SlidersHorizontal,
             IconName::Smartphone,

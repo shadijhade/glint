@@ -133,7 +133,6 @@ fn event_key(event: &MenuEvent) -> Option<String> {
             CompressFormat::SevenZ => "do:compress:7z",
             CompressFormat::TarZst => "do:compress:tar-zst",
         },
-        MenuEvent::CompressInPlace { .. } => "do:compress-in-place",
         MenuEvent::CompressWithPassword { .. } => "do:compress-with-password",
         MenuEvent::SetWallpaper { .. } => "do:set-wallpaper",
         MenuEvent::Rotate { clockwise, .. } => {

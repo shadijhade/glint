@@ -8,9 +8,8 @@ use super::model::Explorer;
 use super::ops_state::{UNDO_MOST, UndoStep};
 use super::ops_types::*;
 use super::types::*;
-use crate::{core_bridge, t};
+use crate::core_bridge;
 use glint_core::batch_rename::RenamePair;
-use glint_model::format::plural;
 use glint_model::marks::Marks;
 use glint_model::paths::base_name;
 #[cfg(test)]
@@ -18,7 +17,7 @@ use gpui_kit::App;
 use gpui_kit::{Context, Global, Task};
 use std::sync::Arc;
 
-/// glint-core, doing the steps that are not Windows' file engine: the batch renamer and `wof_undo`.
+/// glint-core, running the steps that are not Windows' file engine.
 struct CoreRunner;
 
 impl UndoRunner for CoreRunner {
@@ -53,32 +52,6 @@ impl UndoRunner for CoreRunner {
             }
         })
     }
-
-    fn wof_undo(&self, id: u64) -> UndoFut<Result<WofUndone, String>> {
-        // Nobody watches an undo's progress here; the channel only has to outlive the call.
-        let (channel, progress) = core_bridge::stream::<glint_core::wof::Progress>();
-        let call = core_bridge::run(glint_core::wof::wof_undo(id, channel));
-        Box::pin(async move {
-            let _progress = progress;
-            call.await.and_then(|inner| inner).map(|report| WofUndone {
-                failed_count: report.failed_count,
-                first_failure: report.failed.first().map(|(_, why)| why.clone()),
-            })
-        })
-    }
-}
-
-/// What a taken-back compression says: files that wouldn't decompress stay compressed, so the undo didn't come all the
-/// way, and the person is told how many and why (`Couldn't decompress {n} files` with the first reason).
-fn wof_outcome(undone: WofUndone) -> Result<(), String> {
-    if undone.failed_count == 0 {
-        return Ok(());
-    }
-    let head = t!("Couldn't decompress {what}", what = plural(undone.failed_count, "file"));
-    Err(match undone.first_failure {
-        Some(why) => format!("{head}: {why}"),
-        None => head.to_string(),
-    })
 }
 
 /// The runner a test installed (the app has none: it uses [`CoreRunner`]).
@@ -87,7 +60,7 @@ struct RunnerOverride(Arc<dyn UndoRunner>);
 impl Global for RunnerOverride {}
 
 impl Explorer {
-    /// Sets where the steps that are not Windows' file engine (a batch rename, a compression in place) are
+    /// Sets where the steps that are not Windows' file engine (a batch rename, for example) are
     /// taken back. Tests pass a fake; the app never calls this.
     #[cfg(test)]
     pub fn set_undo_runner(cx: &mut App, runner: Arc<dyn UndoRunner>) {
@@ -120,17 +93,6 @@ impl Explorer {
     /// may have used the step up).
     pub fn has_undo(&self, step: UndoId) -> bool {
         self.ops.undo.iter().any(|s| s.id == step)
-    }
-
-    /// Drops `step` without taking it back, for work that does it itself and must not be done twice (the
-    /// compress dialog's own Undo button, which shows the progress). Whether it was there.
-    pub fn forget_undo(&mut self, step: UndoId, cx: &mut Context<Self>) -> bool {
-        let Some(at) = self.ops.undo.iter().position(|s| s.id == step) else {
-            return false;
-        };
-        self.ops.undo.remove(at);
-        cx.emit(ExplorerEvent::UndoChanged);
-        true
     }
 
     /// Takes back the last copy, move, rename, deletion or new item (Ctrl+Z), or `step` if it is still there to
@@ -167,9 +129,6 @@ impl Explorer {
                 let done = match run {
                     UndoRun::File(op) => source.file_op(op).await.map(|_| ()),
                     UndoRun::RenameBatch(pairs) => runner.rename_batch(pairs).await,
-                    // Files that wouldn't decompress stay compressed: the undo didn't come all the way, and the person
-                    // is told which ("Couldn't decompress {n} files").
-                    UndoRun::Wof(id) => runner.wof_undo(id).await.and_then(wof_outcome),
                     UndoRun::RemoveLinks(paths) => runner.remove_links(paths).await,
                     UndoRun::Marks(items) => runner.put_marks(items).await,
                     // Settings are the interface's: no file, no runner.
@@ -334,6 +293,10 @@ mod tests {
         ])
     }
 
+    fn links() -> UndoAction {
+        UndoAction::RemoveLinks(vec!["C:\\a\\link".into()])
+    }
+
     type Rig = (FakeDisk, gpui_kit::Entity<Explorer>, std::sync::Arc<FakeUndoRunner>);
 
     fn explorer_in_a(cx: &mut TestAppContext) -> Rig {
@@ -376,11 +339,11 @@ mod tests {
     }
 
     #[test]
-    fn a_batch_and_a_compression_are_not_file_operations() {
+    fn a_batch_and_removed_links_are_not_file_operations() {
         assert!(batch().ops().is_empty());
-        assert!(UndoAction::Wof(3).ops().is_empty());
-        assert_eq!(UndoAction::Wof(3).op(), None);
-        assert_eq!(UndoAction::Wof(3).runs(), [UndoRun::Wof(3)]);
+        assert!(links().ops().is_empty());
+        assert_eq!(links().op(), None);
+        assert!(matches!(links().runs().as_slice(), [UndoRun::RemoveLinks(_)]));
         match batch().runs().as_slice() {
             [UndoRun::RenameBatch(pairs)] => assert_eq!(pairs.len(), 2),
             other => panic!("{other:?}"),
@@ -405,7 +368,7 @@ mod tests {
             in_folders.renamed_folders(),
             ["C:\\a", "C:\\b", "C:\\تقارير"].map(String::from)
         );
-        assert!(UndoAction::Wof(1).renamed_folders().is_empty());
+        assert!(links().renamed_folders().is_empty());
         let nested = UndoAction::Sequence(vec![batch(), UndoAction::Recycle(vec![])]);
         assert_eq!(nested.renamed_folders(), ["C:\\a".to_string()]);
     }
@@ -454,16 +417,16 @@ mod tests {
                 cx,
             );
             e.remember_undo("rename of 2 items", batch(), cx);
-            e.remember_undo("compressing 3 files in place", UndoAction::Wof(9), cx);
+            e.remember_undo("links to 3 items", links(), cx);
         });
         let next = |cx: &TestAppContext| explorer.read_with(cx, |e, _| e.next_undo().map(|(_, l)| l.to_string()));
         // Newest first, one Ctrl+Z each.
-        assert_eq!(next(cx).as_deref(), Some("compressing 3 files in place"));
+        assert_eq!(next(cx).as_deref(), Some("links to 3 items"));
         for expected in [Some("rename of 2 items"), Some("copy of 1 item"), None] {
             undo_now(cx, &explorer, None);
             assert_eq!(next(cx).as_deref(), expected);
         }
-        assert_eq!(runner.wof_asked(), [9]);
+        assert_eq!(runner.links_removed().len(), 1);
         assert_eq!(runner.renamed().len(), 1);
         // The copy was recycled last, after both of the newer steps.
         assert!(matches!(disk.ops().as_slice(), [FileOp::Delete { .. }]));
@@ -476,12 +439,12 @@ mod tests {
         let (first, second) = explorer.update(cx, |e, cx| {
             (
                 e.remember_undo("extensions of 2 files", batch(), cx),
-                e.remember_undo("compressing 1 file in place", UndoAction::Wof(4), cx),
+                e.remember_undo("link to 1 item", links(), cx),
             )
         });
         undo_now(cx, &explorer, Some(first));
         assert_eq!(runner.renamed().len(), 1);
-        assert!(runner.wof_asked().is_empty());
+        assert!(runner.links_removed().is_empty());
         assert!(explorer.read_with(cx, |e, _| e.has_undo(second) && !e.has_undo(first)));
     }
 
@@ -498,49 +461,6 @@ mod tests {
             message: "“one.txt” is taken".into()
         }));
         assert!(explorer.read_with(cx, |e, _| e.next_undo().is_none()));
-    }
-
-    #[gpui_kit::test]
-    fn ctrl_z_decompresses_what_a_run_compressed_and_tells_the_files_that_wouldnt(cx: &mut TestAppContext) {
-        let _guard = testing::lock();
-        let (_disk, explorer, runner) = explorer_in_a(cx);
-        let told = told_by(cx, &explorer);
-        explorer.update(cx, |e, cx| {
-            e.remember_undo("compressing 5 files in place", UndoAction::Wof(7), cx);
-        });
-        undo_now(cx, &explorer, None);
-        assert_eq!(runner.wof_asked(), [7]);
-        assert!(told.borrow().contains(&OpNotice::Undid {
-            label: "compressing 5 files in place".into()
-        }));
-
-        // Two files stayed compressed: that is said, with the first reason.
-        *runner.undone.lock().unwrap() = WofUndone {
-            failed_count: 2,
-            first_failure: Some("Access is denied".into()),
-        };
-        explorer.update(cx, |e, cx| {
-            e.remember_undo("compressing 5 files in place", UndoAction::Wof(8), cx);
-        });
-        undo_now(cx, &explorer, None);
-        assert_eq!(runner.wof_asked(), [7, 8]);
-        assert!(told.borrow().contains(&OpNotice::UndoFailed {
-            label: "compressing 5 files in place".into(),
-            message: "Couldn't decompress 2 files: Access is denied".into()
-        }));
-    }
-
-    #[gpui_kit::test]
-    fn forgetting_a_step_drops_it_without_running_it(cx: &mut TestAppContext) {
-        let _guard = testing::lock();
-        let (_disk, explorer, runner) = explorer_in_a(cx);
-        let id = explorer.update(cx, |e, cx| {
-            e.remember_undo("compressing 1 file in place", UndoAction::Wof(2), cx)
-        });
-        assert!(explorer.update(cx, |e, cx| e.forget_undo(id, cx)));
-        assert!(!explorer.update(cx, |e, cx| e.forget_undo(id, cx)));
-        assert!(explorer.read_with(cx, |e, _| e.next_undo().is_none()));
-        assert!(runner.wof_asked().is_empty());
     }
 
     fn marks_step() -> UndoAction {

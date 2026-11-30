@@ -43,11 +43,6 @@ pub fn is_picture_file(e: &FileEntry) -> bool {
     !e.dir && has(PICTURES, e.ext()) && readable(e)
 }
 
-/// Files and folders Compress in place takes: on the PC itself.
-pub fn can_compress_in_place(e: &FileEntry) -> bool {
-    readable(e) && !e.path.starts_with("\\\\")
-}
-
 /// A picture Windows can set as the desktop background.
 pub fn can_wallpaper(e: &FileEntry) -> bool {
     !e.dir && on_disk(e) && has(WALLPAPER, e.ext())
@@ -96,12 +91,5 @@ mod tests {
         assert!(!can_wallpaper(&file("C:\\x", "a.svg", 1, 0)));
         assert!(can_rotate(&file("C:\\x", "a.png", 1, 0)));
         assert!(!can_rotate(&file("C:\\x", "a.gif", 1, 0)));
-    }
-
-    #[test]
-    fn compress_in_place_wants_a_drive_folder() {
-        let mut share = folder("C:\\x", "docs");
-        share.path = "\\\\server\\share\\docs".into();
-        assert!(!can_compress_in_place(&share));
     }
 }

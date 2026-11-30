@@ -262,7 +262,7 @@ A tour of what Glint does. **Every feature, in detail: [docs/features.md](docs/f
 
 -   **File Lego.** Drop one file onto another for what the two make together: files packed into an archive, two files compared, a checksum checked.
 -   **Archives and disk images open like folders.** Zip, 7z, RAR, tar and the rest, ISO, VHDX and WIM images and installers, read-only, with nothing extracted until a file's bytes are needed. Compress to zip, 7z or tar.zst, a zip or a 7z with a password.
--   **Compress in place** with Windows' own compression, and **Batch rename** with a live preview, by pattern or by example.
+-   **Batch rename** with a live preview, by pattern or by example.
 
 [More about media →](docs/features.md#media) · [Archives →](docs/features.md#archives-and-disk-images)
 

@@ -37,8 +37,8 @@ pub fn matches(nodes: &[Node], query: &str) -> Vec<Found> {
     let mut found: Vec<Found> = kept
         .into_iter()
         .filter_map(|(entry, path)| {
-            // Letters close together only: a menu's rows are short, and letters scattered across one ("pass" in
-            // "In place (still opens normally)") are not what was meant.
+            // Only letters close together count. A menu's rows are short, so letters scattered across one are not
+            // what was meant.
             let by_label = fuzzy_score(query, &entry.label, true).map(|score| score + 2.0);
             let by_path = path
                 .as_ref()

@@ -747,10 +747,6 @@
             "WTHelperProvDataFromStateData",
             "WinVerifyTrust"
         ],
-        "wofutil.dll": [
-            "WofIsExternalFile",
-            "WofSetFileDataLocation"
-        ],
         "ws2_32.dll": [
             "WSAGetLastError",
             "WSAIoctl",

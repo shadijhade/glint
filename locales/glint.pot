@@ -503,7 +503,6 @@ msgstr ""
 #: crates/glint-ui/src/components/settings/labels.rs
 #: crates/glint-ui/src/dialogs/action_run.rs
 #: crates/glint-ui/src/dialogs/batch_rename.rs
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
 #: crates/glint-ui/src/dialogs/marks_import.rs
 #: crates/glint-ui/src/dialogs/tags.rs crates/glint-ui/src/notices.rs
 msgid "Undo"
@@ -1114,7 +1113,6 @@ msgstr ""
 #: crates/glint-ui/src/components/status_bar/summary.rs
 #: crates/glint-ui/src/dialogs/batch_rename.rs
 #: crates/glint-ui/src/dialogs/comment.rs
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
 #: crates/glint-ui/src/dialogs/marks_export.rs
 #: crates/glint-ui/src/dialogs/marks_import.rs
 #: crates/glint-ui/src/dialogs/tags.rs crates/glint-ui/src/explorer/ops.rs
@@ -1418,7 +1416,6 @@ msgstr ""
 
 #: crates/glint-ui/src/components/command_bar/menus.rs
 #: crates/glint-ui/src/dialogs/check_sums.rs
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
 msgid "and {n} more"
 msgstr ""
 
@@ -1633,7 +1630,6 @@ msgstr ""
 #: crates/glint-ui/src/components/preview/data.rs
 #: crates/glint-ui/src/components/settings/tools.rs
 #: crates/glint-ui/src/dialogs/cleanup.rs
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
 #: crates/glint-ui/src/dialogs/marks_export.rs
 #: crates/glint-ui/src/dialogs/media_tools.rs crates/glint-ui/src/notices.rs
 #: crates/glint-ui/src/startup.rs
@@ -1946,9 +1942,7 @@ msgstr ""
 #: crates/glint-ui/src/components/preview/cards.rs
 #: crates/glint-ui/src/components/preview/pane.rs
 #: crates/glint-ui/src/dialogs/cleanup.rs
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-#: crates/glint-ui/src/dialogs/timeline.rs crates/glint-ui/src/explorer/undo.rs
-#: crates/glint-ui/src/notices.rs
+#: crates/glint-ui/src/dialogs/timeline.rs crates/glint-ui/src/notices.rs
 msgid "{n} file"
 msgstr ""
 
@@ -1960,9 +1954,7 @@ msgstr ""
 #: crates/glint-ui/src/components/preview/cards.rs
 #: crates/glint-ui/src/components/preview/pane.rs
 #: crates/glint-ui/src/dialogs/cleanup.rs
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-#: crates/glint-ui/src/dialogs/timeline.rs crates/glint-ui/src/explorer/undo.rs
-#: crates/glint-ui/src/notices.rs
+#: crates/glint-ui/src/dialogs/timeline.rs crates/glint-ui/src/notices.rs
 msgid "{n} files"
 msgstr ""
 
@@ -1979,7 +1971,6 @@ msgid "{n} checked"
 msgstr ""
 
 #: crates/glint-ui/src/components/copy_queue/job.rs
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
 msgid "{done} of {total}"
 msgstr ""
 
@@ -2029,7 +2020,6 @@ msgstr ""
 #: crates/glint-ui/src/components/sidebar/workspaces.rs
 #: crates/glint-ui/src/dialogs/batch_rename.rs
 #: crates/glint-ui/src/dialogs/comment.rs
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
 #: crates/glint-ui/src/dialogs/marks_export.rs
 #: crates/glint-ui/src/dialogs/marks_import.rs
 #: crates/glint-ui/src/dialogs/mod.rs crates/glint-ui/src/dialogs/password.rs
@@ -3885,10 +3875,6 @@ msgid "tar.zst file"
 msgstr ""
 
 #: crates/glint-ui/src/components/menus/item.rs
-msgid "In place (still opens normally)…"
-msgstr ""
-
-#: crates/glint-ui/src/components/menus/item.rs
 msgid "With a password…"
 msgstr ""
 
@@ -4363,11 +4349,6 @@ msgstr ""
 
 #: crates/glint-ui/src/components/palette/commands.rs
 msgid ""
-"Compress in place: the selection takes less space and still opens normally"
-msgstr ""
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid ""
 "Convert the selected text files to UTF-8 (old Arabic, Cyrillic and other "
 "encodings)"
 msgstr ""
@@ -4544,7 +4525,6 @@ msgstr ""
 
 #: crates/glint-ui/src/components/pane_bars/mod.rs
 #: crates/glint-ui/src/components/preview/frame.rs
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
 #: crates/glint-ui/src/dialogs/history.rs
 #: crates/glint-ui/src/dialogs/marks_export.rs
 #: crates/glint-ui/src/dialogs/marks_import.rs
@@ -5281,7 +5261,6 @@ msgstr ""
 #: crates/glint-ui/src/components/preview/picture.rs
 #: crates/glint-ui/src/components/settings/general.rs
 #: crates/glint-ui/src/components/settings/overview.rs
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
 msgid "Light"
 msgstr ""
 
@@ -8870,174 +8849,6 @@ msgstr ""
 msgid "Compare {a} and {b}"
 msgstr ""
 
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "Fastest to open"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "Balanced"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "Windows' own default"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "Strong"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "A little more saved"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "Strongest"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "Most saved; for things used rarely"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "compressing {what} in place"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "In {n} folders"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "Compress in place: {name}"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "How hard"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "About {size} saved"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "{files} to compress, {size} in all"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "{files} compressed already: {size} taking {on_disk}"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid ""
-"{files} left alone: photos, videos, archives and other kinds that are "
-"compressed inside, tiny files, links and online-only files"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid ""
-"About {size} saved ({percent}%), measured on a sample. {hint}. Ctrl+Z "
-"decompresses them."
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "{hint}. Ctrl+Z decompresses them."
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "What is there"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid ""
-"{files} here are compressed this way. Decompressing needs as much free space "
-"as they'll take."
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "Decompress"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "Decompressing"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "Compressing"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "back"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "saved"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "Decompressed {files}"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "Compressed {files}"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "Nothing was decompressed"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "Nothing was compressed"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid " before it was stopped"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "{before} → {after} on the drive ({sign}{changed}) · {time}"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "{files} wouldn't get smaller, so Windows left them as they were."
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "{files} not done:"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid ""
-"Windows stores the files compressed and decompresses them as they're read, "
-"so they open as before, just taking less space. Best for apps, games, tools "
-"and old projects; a file an app changes is stored whole again."
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "Measuring what's there…"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid ""
-"Compress in place works on NTFS drives only: this drive is formatted another "
-"way."
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "Couldn't decompress them"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "Couldn't compress them"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-#: crates/glint-ui/src/dialogs/password.rs
-msgid "Compress"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "Compress in place works on files and folders on this PC's drives"
-msgstr ""
-
 #: crates/glint-ui/src/dialogs/history.rs
 msgid "Renamed"
 msgstr ""
@@ -9512,6 +9323,10 @@ msgstr ""
 
 #: crates/glint-ui/src/dialogs/password.rs
 msgid "The two aren't the same."
+msgstr ""
+
+#: crates/glint-ui/src/dialogs/password.rs
+msgid "Compress"
 msgstr ""
 
 #: crates/glint-ui/src/dialogs/password.rs
@@ -10076,10 +9891,6 @@ msgstr ""
 
 #: crates/glint-ui/src/explorer/in_comments.rs
 msgid "tags: {list}"
-msgstr ""
-
-#: crates/glint-ui/src/explorer/undo.rs
-msgid "Couldn't decompress {what}"
 msgstr ""
 
 #: crates/glint-ui/src/kit.rs

@@ -506,7 +506,6 @@ msgstr "Endgültig löschen"
 #: crates/glint-ui/src/components/settings/labels.rs
 #: crates/glint-ui/src/dialogs/action_run.rs
 #: crates/glint-ui/src/dialogs/batch_rename.rs
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
 #: crates/glint-ui/src/dialogs/marks_import.rs
 #: crates/glint-ui/src/dialogs/tags.rs crates/glint-ui/src/notices.rs
 msgid "Undo"
@@ -1135,7 +1134,6 @@ msgstr "{n} Element"
 #: crates/glint-ui/src/components/status_bar/summary.rs
 #: crates/glint-ui/src/dialogs/batch_rename.rs
 #: crates/glint-ui/src/dialogs/comment.rs
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
 #: crates/glint-ui/src/dialogs/marks_export.rs
 #: crates/glint-ui/src/dialogs/marks_import.rs
 #: crates/glint-ui/src/dialogs/tags.rs crates/glint-ui/src/explorer/ops.rs
@@ -1439,7 +1437,6 @@ msgstr "Auswahl teilen…"
 
 #: crates/glint-ui/src/components/command_bar/menus.rs
 #: crates/glint-ui/src/dialogs/check_sums.rs
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
 msgid "and {n} more"
 msgstr "und {n} weitere"
 
@@ -1671,7 +1668,6 @@ msgstr ""
 #: crates/glint-ui/src/components/preview/data.rs
 #: crates/glint-ui/src/components/settings/tools.rs
 #: crates/glint-ui/src/dialogs/cleanup.rs
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
 #: crates/glint-ui/src/dialogs/marks_export.rs
 #: crates/glint-ui/src/dialogs/media_tools.rs crates/glint-ui/src/notices.rs
 #: crates/glint-ui/src/startup.rs
@@ -2000,9 +1996,7 @@ msgstr "{state}: {files} ({size})"
 #: crates/glint-ui/src/components/preview/cards.rs
 #: crates/glint-ui/src/components/preview/pane.rs
 #: crates/glint-ui/src/dialogs/cleanup.rs
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-#: crates/glint-ui/src/dialogs/timeline.rs crates/glint-ui/src/explorer/undo.rs
-#: crates/glint-ui/src/notices.rs
+#: crates/glint-ui/src/dialogs/timeline.rs crates/glint-ui/src/notices.rs
 msgid "{n} file"
 msgstr "{n} Datei"
 
@@ -2014,9 +2008,7 @@ msgstr "{n} Datei"
 #: crates/glint-ui/src/components/preview/cards.rs
 #: crates/glint-ui/src/components/preview/pane.rs
 #: crates/glint-ui/src/dialogs/cleanup.rs
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-#: crates/glint-ui/src/dialogs/timeline.rs crates/glint-ui/src/explorer/undo.rs
-#: crates/glint-ui/src/notices.rs
+#: crates/glint-ui/src/dialogs/timeline.rs crates/glint-ui/src/notices.rs
 msgid "{n} files"
 msgstr "{n} Dateien"
 
@@ -2033,7 +2025,6 @@ msgid "{n} checked"
 msgstr "{n} geprüft"
 
 #: crates/glint-ui/src/components/copy_queue/job.rs
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
 msgid "{done} of {total}"
 msgstr "{done} von {total}"
 
@@ -2083,7 +2074,6 @@ msgstr "Anhalten: eine halb kopierte Datei wartet, wo sie ist"
 #: crates/glint-ui/src/components/sidebar/workspaces.rs
 #: crates/glint-ui/src/dialogs/batch_rename.rs
 #: crates/glint-ui/src/dialogs/comment.rs
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
 #: crates/glint-ui/src/dialogs/marks_export.rs
 #: crates/glint-ui/src/dialogs/marks_import.rs
 #: crates/glint-ui/src/dialogs/mod.rs crates/glint-ui/src/dialogs/password.rs
@@ -4035,10 +4025,6 @@ msgid "tar.zst file"
 msgstr "tar.zst-Datei"
 
 #: crates/glint-ui/src/components/menus/item.rs
-msgid "In place (still opens normally)…"
-msgstr "An Ort und Stelle (öffnet sich weiter normal)…"
-
-#: crates/glint-ui/src/components/menus/item.rs
 msgid "With a password…"
 msgstr "Mit Kennwort…"
 
@@ -4523,13 +4509,6 @@ msgstr "„{name}“ hier entpacken"
 
 #: crates/glint-ui/src/components/palette/commands.rs
 msgid ""
-"Compress in place: the selection takes less space and still opens normally"
-msgstr ""
-"An Ort und Stelle komprimieren: Die Auswahl braucht weniger Platz und öffnet "
-"sich weiter normal"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid ""
 "Convert the selected text files to UTF-8 (old Arabic, Cyrillic and other "
 "encodings)"
 msgstr ""
@@ -4714,7 +4693,6 @@ msgstr ""
 
 #: crates/glint-ui/src/components/pane_bars/mod.rs
 #: crates/glint-ui/src/components/preview/frame.rs
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
 #: crates/glint-ui/src/dialogs/history.rs
 #: crates/glint-ui/src/dialogs/marks_export.rs
 #: crates/glint-ui/src/dialogs/marks_import.rs
@@ -5478,7 +5456,6 @@ msgstr "Dunkel"
 #: crates/glint-ui/src/components/preview/picture.rs
 #: crates/glint-ui/src/components/settings/general.rs
 #: crates/glint-ui/src/components/settings/overview.rs
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
 msgid "Light"
 msgstr "Hell"
 
@@ -9255,189 +9232,6 @@ msgstr "Seiten tauschen"
 msgid "Compare {a} and {b}"
 msgstr "{a} und {b} vergleichen"
 
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "Fastest to open"
-msgstr "Am schnellsten zu öffnen"
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "Balanced"
-msgstr "Ausgewogen"
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "Windows' own default"
-msgstr "Standard von Windows"
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "Strong"
-msgstr "Stark"
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "A little more saved"
-msgstr "Etwas mehr gespart"
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "Strongest"
-msgstr "Am stärksten"
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "Most saved; for things used rarely"
-msgstr "Meiste Ersparnis; für selten Genutztes"
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "compressing {what} in place"
-msgstr "{what} wird an Ort und Stelle komprimiert"
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "In {n} folders"
-msgstr "In {n} Ordnern"
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "Compress in place: {name}"
-msgstr "An Ort und Stelle komprimieren: {name}"
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "How hard"
-msgstr "Wie stark"
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "About {size} saved"
-msgstr "Etwa {size} gespart"
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "{files} to compress, {size} in all"
-msgstr "{files} zu komprimieren, {size} insgesamt"
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "{files} compressed already: {size} taking {on_disk}"
-msgstr "{files} bereits komprimiert: {size} belegen {on_disk}"
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid ""
-"{files} left alone: photos, videos, archives and other kinds that are "
-"compressed inside, tiny files, links and online-only files"
-msgstr ""
-"{files} unberührt: Fotos, Videos, Archive und andere Arten, die innen schon "
-"komprimiert sind, winzige Dateien, Verknüpfungen und Dateien nur online"
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid ""
-"About {size} saved ({percent}%), measured on a sample. {hint}. Ctrl+Z "
-"decompresses them."
-msgstr ""
-"Etwa {size} gespart ({percent} %), an einer Stichprobe gemessen. {hint}. "
-"Ctrl+Z dekomprimiert sie."
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "{hint}. Ctrl+Z decompresses them."
-msgstr "{hint}. Ctrl+Z dekomprimiert sie."
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "What is there"
-msgstr "Was vorhanden ist"
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid ""
-"{files} here are compressed this way. Decompressing needs as much free space "
-"as they'll take."
-msgstr ""
-"{files} hier sind auf diese Weise komprimiert. Das Dekomprimieren braucht so "
-"viel freien Platz, wie sie dann belegen."
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "Decompress"
-msgstr "Dekomprimieren"
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "Decompressing"
-msgstr "Wird dekomprimiert"
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "Compressing"
-msgstr "Wird komprimiert"
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "back"
-msgstr "zurück"
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "saved"
-msgstr "gespart"
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "Decompressed {files}"
-msgstr "{files} dekomprimiert"
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "Compressed {files}"
-msgstr "{files} komprimiert"
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "Nothing was decompressed"
-msgstr "Es wurde nichts dekomprimiert"
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "Nothing was compressed"
-msgstr "Es wurde nichts komprimiert"
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid " before it was stopped"
-msgstr " vor dem Abbruch"
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "{before} → {after} on the drive ({sign}{changed}) · {time}"
-msgstr "{before} → {after} auf dem Laufwerk ({sign}{changed}) · {time}"
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "{files} wouldn't get smaller, so Windows left them as they were."
-msgstr ""
-"{files} würden nicht kleiner, daher hat Windows sie unverändert gelassen."
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "{files} not done:"
-msgstr "{files} nicht erledigt:"
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid ""
-"Windows stores the files compressed and decompresses them as they're read, "
-"so they open as before, just taking less space. Best for apps, games, tools "
-"and old projects; a file an app changes is stored whole again."
-msgstr ""
-"Windows speichert die Dateien komprimiert und dekomprimiert sie beim Lesen, "
-"sodass sie sich wie zuvor öffnen, nur mit weniger Platzbedarf. Am besten für "
-"Apps, Spiele, Tools und alte Projekte; eine Datei, die eine App ändert, wird "
-"wieder vollständig gespeichert."
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "Measuring what's there…"
-msgstr "Vorhandenes wird gemessen…"
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid ""
-"Compress in place works on NTFS drives only: this drive is formatted another "
-"way."
-msgstr ""
-"Direkt komprimieren funktioniert nur auf NTFS-Laufwerken: Dieses Laufwerk "
-"ist anders formatiert."
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "Couldn't decompress them"
-msgstr "Sie konnten nicht dekomprimiert werden"
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "Couldn't compress them"
-msgstr "Sie konnten nicht komprimiert werden"
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-#: crates/glint-ui/src/dialogs/password.rs
-msgid "Compress"
-msgstr "Komprimieren"
-
-#: crates/glint-ui/src/dialogs/compress_in_place.rs
-msgid "Compress in place works on files and folders on this PC's drives"
-msgstr ""
-"Direkt komprimieren funktioniert mit Dateien und Ordnern auf den Laufwerken "
-"dieses PCs"
-
 #: crates/glint-ui/src/dialogs/history.rs
 msgid "Renamed"
 msgstr "Umbenannt"
@@ -9928,6 +9722,10 @@ msgstr ""
 #: crates/glint-ui/src/dialogs/password.rs
 msgid "The two aren't the same."
 msgstr "Die beiden stimmen nicht überein."
+
+#: crates/glint-ui/src/dialogs/password.rs
+msgid "Compress"
+msgstr "Komprimieren"
 
 #: crates/glint-ui/src/dialogs/password.rs
 msgid "Compress {what} with a password"
@@ -10523,10 +10321,6 @@ msgstr "Nach %1 verschieben"
 #: crates/glint-ui/src/explorer/in_comments.rs
 msgid "tags: {list}"
 msgstr "Tags: {list}"
-
-#: crates/glint-ui/src/explorer/undo.rs
-msgid "Couldn't decompress {what}"
-msgstr "{what} konnte nicht dekomprimiert werden"
 
 #: crates/glint-ui/src/kit.rs
 msgid "{free} free of {total}"
@@ -11312,6 +11106,160 @@ msgstr ""
 #: crates/glint-ui/src/workspace.rs
 msgid "Properties are for files on disk"
 msgstr "Eigenschaften gibt es für Dateien auf dem Datenträger"
+
+#~ msgid "In place (still opens normally)…"
+#~ msgstr "An Ort und Stelle (öffnet sich weiter normal)…"
+
+#~ msgid ""
+#~ "Compress in place: the selection takes less space and still opens normally"
+#~ msgstr ""
+#~ "An Ort und Stelle komprimieren: Die Auswahl braucht weniger Platz und "
+#~ "öffnet sich weiter normal"
+
+#~ msgid "Fastest to open"
+#~ msgstr "Am schnellsten zu öffnen"
+
+#~ msgid "Balanced"
+#~ msgstr "Ausgewogen"
+
+#~ msgid "Windows' own default"
+#~ msgstr "Standard von Windows"
+
+#~ msgid "Strong"
+#~ msgstr "Stark"
+
+#~ msgid "A little more saved"
+#~ msgstr "Etwas mehr gespart"
+
+#~ msgid "Strongest"
+#~ msgstr "Am stärksten"
+
+#~ msgid "Most saved; for things used rarely"
+#~ msgstr "Meiste Ersparnis; für selten Genutztes"
+
+#~ msgid "compressing {what} in place"
+#~ msgstr "{what} wird an Ort und Stelle komprimiert"
+
+#~ msgid "In {n} folders"
+#~ msgstr "In {n} Ordnern"
+
+#~ msgid "Compress in place: {name}"
+#~ msgstr "An Ort und Stelle komprimieren: {name}"
+
+#~ msgid "How hard"
+#~ msgstr "Wie stark"
+
+#~ msgid "About {size} saved"
+#~ msgstr "Etwa {size} gespart"
+
+#~ msgid "{files} to compress, {size} in all"
+#~ msgstr "{files} zu komprimieren, {size} insgesamt"
+
+#~ msgid "{files} compressed already: {size} taking {on_disk}"
+#~ msgstr "{files} bereits komprimiert: {size} belegen {on_disk}"
+
+#~ msgid ""
+#~ "{files} left alone: photos, videos, archives and other kinds that are "
+#~ "compressed inside, tiny files, links and online-only files"
+#~ msgstr ""
+#~ "{files} unberührt: Fotos, Videos, Archive und andere Arten, die innen "
+#~ "schon komprimiert sind, winzige Dateien, Verknüpfungen und Dateien nur "
+#~ "online"
+
+#~ msgid ""
+#~ "About {size} saved ({percent}%), measured on a sample. {hint}. Ctrl+Z "
+#~ "decompresses them."
+#~ msgstr ""
+#~ "Etwa {size} gespart ({percent} %), an einer Stichprobe gemessen. {hint}. "
+#~ "Ctrl+Z dekomprimiert sie."
+
+#~ msgid "{hint}. Ctrl+Z decompresses them."
+#~ msgstr "{hint}. Ctrl+Z dekomprimiert sie."
+
+#~ msgid "What is there"
+#~ msgstr "Was vorhanden ist"
+
+#~ msgid ""
+#~ "{files} here are compressed this way. Decompressing needs as much free "
+#~ "space as they'll take."
+#~ msgstr ""
+#~ "{files} hier sind auf diese Weise komprimiert. Das Dekomprimieren braucht "
+#~ "so viel freien Platz, wie sie dann belegen."
+
+#~ msgid "Decompress"
+#~ msgstr "Dekomprimieren"
+
+#~ msgid "Decompressing"
+#~ msgstr "Wird dekomprimiert"
+
+#~ msgid "Compressing"
+#~ msgstr "Wird komprimiert"
+
+#~ msgid "back"
+#~ msgstr "zurück"
+
+#~ msgid "saved"
+#~ msgstr "gespart"
+
+#~ msgid "Decompressed {files}"
+#~ msgstr "{files} dekomprimiert"
+
+#~ msgid "Compressed {files}"
+#~ msgstr "{files} komprimiert"
+
+#~ msgid "Nothing was decompressed"
+#~ msgstr "Es wurde nichts dekomprimiert"
+
+#~ msgid "Nothing was compressed"
+#~ msgstr "Es wurde nichts komprimiert"
+
+#~ msgid " before it was stopped"
+#~ msgstr " vor dem Abbruch"
+
+#~ msgid "{before} → {after} on the drive ({sign}{changed}) · {time}"
+#~ msgstr "{before} → {after} auf dem Laufwerk ({sign}{changed}) · {time}"
+
+#~ msgid "{files} wouldn't get smaller, so Windows left them as they were."
+#~ msgstr ""
+#~ "{files} würden nicht kleiner, daher hat Windows sie unverändert gelassen."
+
+#~ msgid "{files} not done:"
+#~ msgstr "{files} nicht erledigt:"
+
+#~ msgid ""
+#~ "Windows stores the files compressed and decompresses them as they're "
+#~ "read, so they open as before, just taking less space. Best for apps, "
+#~ "games, tools and old projects; a file an app changes is stored whole "
+#~ "again."
+#~ msgstr ""
+#~ "Windows speichert die Dateien komprimiert und dekomprimiert sie beim "
+#~ "Lesen, sodass sie sich wie zuvor öffnen, nur mit weniger Platzbedarf. Am "
+#~ "besten für Apps, Spiele, Tools und alte Projekte; eine Datei, die eine "
+#~ "App ändert, wird wieder vollständig gespeichert."
+
+#~ msgid "Measuring what's there…"
+#~ msgstr "Vorhandenes wird gemessen…"
+
+#~ msgid ""
+#~ "Compress in place works on NTFS drives only: this drive is formatted "
+#~ "another way."
+#~ msgstr ""
+#~ "Direkt komprimieren funktioniert nur auf NTFS-Laufwerken: Dieses Laufwerk "
+#~ "ist anders formatiert."
+
+#~ msgid "Couldn't decompress them"
+#~ msgstr "Sie konnten nicht dekomprimiert werden"
+
+#~ msgid "Couldn't compress them"
+#~ msgstr "Sie konnten nicht komprimiert werden"
+
+#~ msgid "Compress in place works on files and folders on this PC's drives"
+#~ msgstr ""
+#~ "Direkt komprimieren funktioniert mit Dateien und Ordnern auf den "
+#~ "Laufwerken dieses PCs"
+
+#~ msgid "Couldn't decompress {what}"
+#~ msgstr "{what} konnte nicht dekomprimiert werden"
 
 #~ msgid "Claude Code"
 #~ msgstr "Claude Code"

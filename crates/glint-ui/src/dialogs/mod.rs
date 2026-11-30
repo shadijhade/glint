@@ -29,8 +29,6 @@ pub mod cleanup;
 pub mod comment;
 /// Comparing two files and merging their changes.
 pub mod compare_files;
-/// Compressing in place with Windows' WOF.
-pub mod compress_in_place;
 /// A file's history.
 pub mod history;
 /// Export marks…
