@@ -39,6 +39,7 @@ use crate::actions;
 use crate::components::command_bar::keyed;
 use crate::components::git::Tone;
 use crate::components::menus::{Entry, MenuView, MenuViewEvent, Node, Run, Task, on_disk};
+use crate::components::pane_bars::end_group;
 use crate::components::preview;
 use crate::explorer::{Comparison, Explorer, explorer};
 use crate::kit::prelude::*;
@@ -539,16 +540,6 @@ fn frame(
         .bg(t.primary.opacity(0.05))
         .text_size(theme::size::XS)
         .text_start()
-}
-
-/// The group at the end of the bar (`ms-auto`).
-fn end_group() -> Div {
-    let group = row_start().flex_none().gap(space(1.));
-    if i18n::is_rtl() {
-        group.mr_auto()
-    } else {
-        group.ml_auto()
-    }
 }
 
 /// The text of a pair's button: Compare “a” ↔ “b”.

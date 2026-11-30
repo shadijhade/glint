@@ -1491,7 +1491,7 @@ impl AddressBar {
                     let name = this.seen.crumbs[i].name.clone();
                     crate::drops::answer(
                         cx,
-                        crate::platform::dragdrop::Answer::Accept(crate::components::tab_strip::drop_words(&name)),
+                        crate::platform::dragdrop::Answer::Accept(crate::drops::into_folder(&name, false)),
                     );
                 }
                 if this.drop_over != under {

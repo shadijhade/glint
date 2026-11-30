@@ -33,8 +33,7 @@
 //!   take this arm too (the fallback for them is `Body::Icon` today).
 //! - **When the selection moves.** The frame builds a new body for a new file and drops the old one, which stops
 //!   it; nothing is called. (A body kept for the same file needs nothing either.)
-//! - **Frames.** Call [`release_retired`] from the pane's render beside `picture::release_retired`: it lets the
-//!   pictures of views that have gone go of the GPU.
+//! - **Frames.** A frame no longer shown goes to `picture::retire`, which lets it go of the GPU.
 //! - **The grid.** A tile that shows a video lays a [`scrub::Scrub`] over itself (see its notes).
 
 pub mod engine;
@@ -51,6 +50,7 @@ pub use engine::{Command, Engine, Event, Facts, Frame, Kind, Opened};
 pub use scrub::Scrub;
 pub use sources::{PlayerSources, init_with, player_sources};
 
+use super::picture::{release_retired, retire};
 use super::states::{Waiting, centered};
 use crate::dialogs::media_tools::{self, CantPlay, CantPlayEvent};
 use crate::kit::prelude::*;
@@ -62,7 +62,7 @@ use gpui_kit::{
     ClickEvent, KeyBinding, MouseButton, MouseMoveEvent, MouseUpEvent, ObjectFit, Pixels, RenderImage, Size,
     StyledImage as _, Task, actions, canvas, img,
 };
-use std::cell::{Cell, RefCell};
+use std::cell::Cell;
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -92,24 +92,6 @@ const SEEK_BIG: f64 = 10.;
 const VOLUME_STEP: f64 = 0.1;
 /// The width of a recording's controls and waveform (`max-w-sm`).
 const NARROW: f32 = 96.;
-
-thread_local! {
-    /// Pictures whose view has gone, until a frame can let them go of the GPU's atlas.
-    static RETIRED: RefCell<Vec<Arc<RenderImage>>> = const { RefCell::new(Vec::new()) };
-}
-
-/// Hands a picture that is no longer shown over to be let go of the GPU's atlas by the next frame.
-pub(crate) fn retire(image: Arc<RenderImage>) {
-    RETIRED.with(|retired| retired.borrow_mut().push(image));
-}
-
-/// Lets pictures that are no longer shown go of the GPU's atlas. Call once per frame from a view that has the
-/// window (the pane's render does, beside `picture::release_retired`).
-pub fn release_retired(window: &mut Window) {
-    for image in RETIRED.with(|retired| std::mem::take(&mut *retired.borrow_mut())) {
-        window.drop_image(image).ok();
-    }
-}
 
 struct Bound;
 

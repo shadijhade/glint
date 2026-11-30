@@ -2,9 +2,9 @@
 //! Recent when Windows keeps nothing. They mirror the list's (`file_list/tests/find_states.rs`).
 
 use super::super::*;
-use super::set_services;
 use crate::components::file_grid::thumbnail::tests::Fake;
 use crate::components::file_grid::thumbnail::{self, ThumbSource};
+use crate::components::file_list::asks::set_services;
 use crate::explorer::fake::{FakeDisk, FindCall, file, folder};
 use crate::explorer::{NavOptions, ViewMode, Wider};
 use crate::testing;

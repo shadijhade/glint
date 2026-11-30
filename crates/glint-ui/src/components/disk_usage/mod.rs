@@ -73,14 +73,14 @@ mod words;
 #[cfg(test)]
 mod tests;
 
-use crate::explorer::{Explorer, NavOptions, TabId, explorer};
+use crate::explorer::{Explorer, NavOptions, Tab, TabId, explorer};
 use crate::kit::prelude::*;
 use crate::platform::dragdrop::{Answer, DropEffect, Under};
 use crate::{drops, i18n, t};
 use colors::{ColorMode, MapColors};
 use glint_model::entries::FileEntry;
 use glint_model::format::{format_duration, format_size};
-use glint_model::paths::{droppable, is_folder_path, is_recycle_bin, same_path};
+use glint_model::paths::{droppable, is_recycle_bin, same_path};
 use model::{Shown, Usage};
 use plan::{LabelCache, Plan, Want};
 use std::cell::{Cell, RefCell};
@@ -99,11 +99,7 @@ pub fn shows(cx: &App, tab: TabId) -> bool {
 /// Whether the tab's pane should draw its map: the tab shows it and its folder is a real folder (not This PC, the
 /// Recycle Bin, Recent, a remote, or a search's results).
 pub fn visible(cx: &App, tab: TabId) -> bool {
-    shows(cx, tab)
-        && explorer(cx)
-            .read(cx)
-            .tab(tab)
-            .is_some_and(|t| t.find.is_none() && is_folder_path(&t.path))
+    shows(cx, tab) && explorer(cx).read(cx).tab(tab).is_some_and(Tab::shows_a_folder)
 }
 
 /// Shows the tab's folder as a map (`on`), or as a list again.
@@ -666,12 +662,7 @@ impl DiskUsage {
 
     /// The words on the drag's picture for a drop into `dest`.
     fn drop_words(&self, dest: &str, cx: &App) -> Under {
-        Under {
-            name: self.explorer.read(cx).tab_name(dest),
-            copy: t!("Copy to %1").to_string(),
-            moves: t!("Move to %1").to_string(),
-            always_move: is_recycle_bin(dest),
-        }
+        drops::into_folder(self.explorer.read(cx).tab_name(dest), is_recycle_bin(dest))
     }
 
     /// Files dragged over the window moved (every listener hears every move): when the pointer is over the map,

@@ -3,67 +3,13 @@
 use super::{FileList, FileListEvent, TabView};
 use crate::explorer::{LoadState, TabId, Wider};
 use crate::kit::prelude::*;
-use crate::platform::pickers::{self, Options};
 use crate::theme::Tokens;
-use crate::{core_bridge, state, t, theme};
+use crate::{state, t, theme};
 use glint_core::remote::smb::Trouble;
-use glint_model::paths::{THIS_PC, base_name, is_gallery, same_path};
-use std::sync::Arc;
+use glint_model::paths::{THIS_PC, base_name};
 use std::time::{Duration, Instant};
 
-/// How long what Windows said about keeping recent items is trusted before Recent asks again.
-const RECENT_FRESH: Duration = Duration::from_secs(5);
-
-/// Opens the folder picker: the dialog's title and the owner window in, the chosen folder out.
-type PickFolder = Arc<dyn Fn(String, isize) -> pickers::Fut<Result<Option<String>, String>> + Send + Sync>;
-
-/// What the empty states ask of the PC. Tests put their own in with `set_services`.
-#[derive(Clone)]
-struct Services {
-    /// A folder the person picks (`None`: cancelled), given the dialog's title and the owner window.
-    pick_folder: PickFolder,
-    /// Whether Windows keeps recently opened items. Blocks (the registry), so it runs off the UI thread.
-    recent_kept: Arc<dyn Fn() -> bool + Send + Sync>,
-}
-
-impl Default for Services {
-    fn default() -> Self {
-        Services {
-            pick_folder: Arc::new(|title, owner| pickers::open_folder(Options::new().title(title).owner(owner))),
-            recent_kept: Arc::new(glint_core::recent::recent_kept),
-        }
-    }
-}
-
-impl Global for Services {}
-
-/// Instead of the PC's own: the folder picker and the answer about Recent (tests).
-#[cfg(test)]
-pub(super) fn set_services(
-    cx: &mut App,
-    pick_folder: impl Fn(String, isize) -> pickers::Fut<Result<Option<String>, String>> + Send + Sync + 'static,
-    recent_kept: impl Fn() -> bool + Send + Sync + 'static,
-) {
-    cx.set_global(Services {
-        pick_folder: Arc::new(pick_folder),
-        recent_kept: Arc::new(recent_kept),
-    });
-    cx.set_global(RecentKnown::default());
-}
-
-fn services(cx: &App) -> Services {
-    cx.try_global::<Services>().cloned().unwrap_or_default()
-}
-
-/// What Windows last said about keeping recent items, and whether the question is out.
-#[derive(Default)]
-struct RecentKnown {
-    kept: Option<(bool, Instant)>,
-    asking: bool,
-}
-
-impl Global for RecentKnown {}
-
+use super::asks::{add_gallery_folder, recent_is_off};
 use super::calm::{after_a_beat, centered, faded, title};
 
 impl FileList {
@@ -240,65 +186,6 @@ impl FileList {
             .update(cx, |explorer, cx| explorer.run_find_in(tab, query, wider, cx).detach());
     }
 
-    /// "Add a folder" in the empty Gallery: a folder picked is added to Settings' gallery folders, and the Gallery
-    /// is read again.
-    fn add_gallery_folder(&mut self, tab: TabId, window: &mut Window, cx: &mut Context<Self>) {
-        let owner = core_bridge::hwnd_of(window).map_or(0, |h| h.0 as isize);
-        let picked = (services(cx).pick_folder)(t!("A folder for the gallery").to_string(), owner);
-        let explorer = self.explorer.clone();
-        cx.spawn(async move |_, cx| {
-            let Ok(Some(folder)) = picked.await else {
-                return;
-            };
-            cx.update(|cx| {
-                state::update(cx, |settings| {
-                    if !settings.gallery_folders.iter().any(|f| same_path(f, &folder)) {
-                        settings.gallery_folders.push(folder);
-                    }
-                });
-                explorer.update(cx, |explorer, cx| {
-                    let here = explorer
-                        .tab(tab)
-                        .is_some_and(|t| is_gallery(&t.path) && t.find.is_none());
-                    if here {
-                        explorer.reload(Some(tab), cx).detach();
-                    }
-                });
-            })
-        })
-        .detach();
-    }
-
-    /// Whether Windows is set not to keep recently opened items. Asked off the UI thread; until it answers (and
-    /// while the answer is older than a few seconds) the last answer stands, "kept" at first.
-    fn recent_is_off(&self, cx: &mut Context<Self>) -> bool {
-        if !cx.has_global::<RecentKnown>() {
-            cx.set_global(RecentKnown::default());
-        }
-        let known = cx.global::<RecentKnown>();
-        let off = known.kept.is_some_and(|(kept, _)| !kept);
-        let stale = known.kept.is_none_or(|(_, at)| at.elapsed() > RECENT_FRESH);
-        if stale && !known.asking {
-            cx.global_mut::<RecentKnown>().asking = true;
-            let ask = services(cx).recent_kept;
-            cx.spawn(async move |this, cx| {
-                let kept = cx.background_spawn(async move { ask() }).await;
-                this.update(cx, |_, cx| {
-                    let known = cx.global_mut::<RecentKnown>();
-                    let changed = known.kept.is_none_or(|(was, _)| was != kept);
-                    known.kept = Some((kept, Instant::now()));
-                    known.asking = false;
-                    if changed {
-                        cx.notify();
-                    }
-                })
-                .ok();
-            })
-            .detach();
-        }
-        off
-    }
-
     /// A spinner and a word (`Searching…`).
     fn busy(&self, t: &Tokens, text: SharedString, id: &'static str, cx: &App) -> AnyElement {
         // A folder that opens in a blink never shows it: it comes in after a beat, so there is no spinner flash
@@ -375,13 +262,13 @@ impl FileList {
                         .small()
                         .icon(IconName::FolderPlus)
                         .label(t!("Add a folder"))
-                        .on_click(cx.listener(move |this, _, window, cx| this.add_gallery_folder(tab, window, cx))),
+                        .on_click(move |_, window, cx| add_gallery_folder(tab, window, cx)),
                 )
                 .test_support()
                 .into_any_element();
         }
         if view.recent && view.entries == 0 {
-            let off = self.recent_is_off(cx);
+            let off = recent_is_off(cx);
             let heading = if off {
                 t!("Windows doesn't keep recently opened items")
             } else {

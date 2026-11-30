@@ -46,7 +46,6 @@
 use crate::actions;
 use crate::components::preview::picture;
 use crate::components::settings::tools::Tools;
-use crate::components::settings::{Backend as SettingsBackend, CoreBackend as SettingsCoreBackend};
 use crate::core_bridge::{self, pixels_of};
 use crate::kit::prelude::*;
 use crate::{t, theme};
@@ -3531,15 +3530,8 @@ pub fn open(window: &mut Window, cx: &mut App, left: String, right: String) {
 
 /// [`open`] with each file's label and whether it is a temp copy, and what to do once the comparison is gone.
 pub fn open_sides(window: &mut Window, cx: &mut App, left: Side, right: Side, on_close: Option<OnClose>) {
-    let tools = tools_for(window, cx);
+    let tools = super::action_run::tools_model(window, cx);
     open_with(window, cx, Arc::new(CoreBackend), tools, left, right, on_close);
-}
-
-/// The tools model the Difftastic button reads (none without core).
-fn tools_for(window: &mut Window, cx: &mut App) -> Option<Entity<Tools>> {
-    let core = cx.try_global::<core_bridge::Core>()?;
-    let backend: Arc<dyn SettingsBackend> = Arc::new(SettingsCoreBackend::new(core.app.clone()));
-    Some(cx.new(|cx| Tools::new(backend, window, cx)))
 }
 
 /// [`open_sides`] for a given backend (tests pass a fake).

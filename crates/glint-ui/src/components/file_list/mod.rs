@@ -34,6 +34,8 @@
 //! a marquee that selects the rows it crosses. `incoming.rs`: files dropped onto the list. `thumbs.rs`: pictures
 //! in the icon cell.
 
+/// What the empty places ask of the PC.
+pub(crate) mod asks;
 pub(crate) mod calm;
 mod cells;
 pub mod diff;

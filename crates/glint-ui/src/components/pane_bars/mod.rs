@@ -328,7 +328,7 @@ impl PaneBars {
 // ---- Drawing --------------------------------------------------------------------------------------------------
 
 /// The group at the end of the bar (`ms-auto`).
-fn end_group() -> Div {
+pub(crate) fn end_group() -> Div {
     let group = row_start().flex_none().gap(space(1.));
     if i18n::is_rtl() {
         group.mr_auto()

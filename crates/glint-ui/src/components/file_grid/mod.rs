@@ -1165,12 +1165,7 @@ impl FileGrid {
     /// The words on the drag's picture for a drop into `dest`, and whether it always moves.
     fn drop_words(&self, dest: &str, cx: &App) -> Under {
         // The fixed names ("This PC", "Recycle Bin"...) are translated; a folder's name is as it is.
-        Under {
-            name: self.explorer.read(cx).tab_name(dest),
-            copy: t!("Copy to %1").to_string(),
-            moves: t!("Move to %1").to_string(),
-            always_move: is_recycle_bin(dest),
-        }
+        drops::into_folder(self.explorer.read(cx).tab_name(dest), is_recycle_bin(dest))
     }
 
     /// What the pill says for `recipe`.
@@ -1792,7 +1787,7 @@ impl Render for FileGrid {
                 .then(|| empty::Empty::of(&filter, recycled, listed, archive, diff_same, place)),
         };
         if let Some(empty::Empty::Recent { off }) = &mut empty {
-            *off = self.recent_is_off(cx);
+            *off = crate::components::file_list::asks::recent_is_off(cx);
         }
 
         let body = div()

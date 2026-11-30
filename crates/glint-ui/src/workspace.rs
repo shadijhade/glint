@@ -2452,7 +2452,6 @@ impl Render for Workspace {
         // it, but with the pane hidden, the picture a closed Quick Look showed (a photo is hundreds of MB decoded)
         // stayed until the next preview was drawn.
         crate::components::preview::picture::release_retired(window);
-        crate::components::preview::player::release_retired(window);
         for image in crate::art::take_evicted() {
             window.drop_image(image).ok();
         }

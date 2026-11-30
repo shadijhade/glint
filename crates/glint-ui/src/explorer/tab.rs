@@ -10,7 +10,7 @@ use super::types::*;
 use glint_model::columns::{ColumnId, FolderKind};
 use glint_model::entries::{FileEntry, GitMarks, Sort, SortKey};
 use glint_model::groups::GroupBy;
-use glint_model::paths::THIS_PC;
+use glint_model::paths::{THIS_PC, is_folder_path};
 use std::collections::HashSet;
 use std::sync::Arc;
 use std::time::Instant;
@@ -218,6 +218,11 @@ pub struct Tab {
 }
 
 impl Tab {
+    /// Whether it shows a real folder: not This PC, the Recycle Bin, Recent, a remote, or a search's results.
+    pub fn shows_a_folder(&self) -> bool {
+        self.find.is_none() && is_folder_path(&self.path)
+    }
+
     /// A tab that opens `path` when it's first shown, as `view`, with `select` selected.
     pub fn blank(id: TabId, path: &str, view: ViewMode, select: Option<&str>) -> Tab {
         Tab {

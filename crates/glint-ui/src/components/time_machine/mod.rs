@@ -23,7 +23,7 @@ mod tests;
 
 use crate::components::panel_header::{Header, panel_header, tool_button};
 use crate::core_bridge;
-use crate::explorer::{ExplorerEvent, TabId, explorer};
+use crate::explorer::{ExplorerEvent, Tab, TabId, explorer};
 use crate::kit::prelude::*;
 use crate::platform::haptics::{self, HapticCue};
 use crate::{i18n, state, t, theme};
@@ -702,11 +702,7 @@ pub fn shows(cx: &App, tab: TabId) -> bool {
 
 /// Whether `pane`'s tab should draw Time Machine instead of files (`shows(tab)` and showing a real folder).
 pub fn visible(cx: &App, tab: TabId) -> bool {
-    shows(cx, tab)
-        && explorer(cx)
-            .read(cx)
-            .tab(tab)
-            .is_some_and(|t| t.find.is_none() && is_folder_path(&t.path))
+    shows(cx, tab) && explorer(cx).read(cx).tab(tab).is_some_and(Tab::shows_a_folder)
 }
 
 /// Shows or hides Time Machine for `tab`.

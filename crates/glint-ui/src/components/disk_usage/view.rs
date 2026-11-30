@@ -7,6 +7,7 @@ use super::plan::{self, FOLDERS, Overlay};
 use super::words::{self, Style};
 use super::{DiskUsage, DiskUsageEvent, Drawn};
 use crate::actions;
+use crate::components::file_list::calm::centered;
 use crate::explorer::TabId;
 use crate::kit::prelude::*;
 use crate::{state, t, theme};
@@ -17,19 +18,6 @@ use std::time::Duration;
 
 /// The seconds in "Measuring … 12 s" tick this often.
 const TICK: Duration = Duration::from_millis(500);
-
-fn centered(t: &theme::Tokens, id: &'static str) -> Stateful<Div> {
-    col()
-        .id(id)
-        .size_full()
-        .items_center()
-        .justify_center()
-        .gap(space(2.))
-        .p(space(6.))
-        .text_size(theme::size::SM)
-        .text_color(t.muted_foreground)
-        .text_center()
-}
 
 impl DiskUsage {
     /// Redraws every half second while pdu measures, so "Measuring … 12 s" counts (`Elapsed`).

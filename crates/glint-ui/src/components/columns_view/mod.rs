@@ -629,12 +629,7 @@ impl ColumnsView {
 
     /// What a folder is called on the dragged picture, with the words for copying and moving into it.
     fn drop_words(&self, dest: &str, cx: &App) -> Under {
-        Under {
-            name: explorer(cx).read(cx).tab_name(dest),
-            copy: t!("Copy to %1").to_string(),
-            moves: t!("Move to %1").to_string(),
-            always_move: is_recycle_bin(dest),
-        }
+        drops::into_folder(explorer(cx).read(cx).tab_name(dest), is_recycle_bin(dest))
     }
 
     /// Files are dragged over the window (every listener hears every move): when the pointer is over this column's

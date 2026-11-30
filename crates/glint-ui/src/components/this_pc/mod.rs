@@ -40,7 +40,6 @@ mod model;
 mod tests;
 
 use crate::components::status_bar::index::{IndexModel, shared_model};
-use crate::components::tab_strip::drop_words;
 use crate::explorer::{Drive, DriveKind, ExplorerEvent, KnownId, NavOptions, TabId};
 use crate::kit::prelude::*;
 use crate::platform::dragdrop::{Answer, DropEffect};
@@ -478,7 +477,7 @@ impl ThisPc {
         }
         let paths = drops::paths(event.drag(cx));
         if model::drop_accepted(&paths, dest, disc) {
-            drops::answer(cx, Answer::Accept(drop_words(name)));
+            drops::answer(cx, Answer::Accept(drops::into_folder(name, false)));
             if self.drop_over.get() != Some(index) {
                 self.drop_over.set(Some(index));
                 cx.notify();

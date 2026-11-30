@@ -444,6 +444,21 @@ pub fn ltr_unit(text: impl Into<SharedString>) -> SharedString {
     }
 }
 
+/// After this frame (the focus isn't changed mid-render), gives the keyboard to `view` when nothing has it, or when
+/// what has it is `input`, a box that has gone. Focus the person moved anywhere else stays there.
+pub fn take_focus_back(view: &gpui_kit::FocusHandle, input: gpui_kit::FocusHandle, window: &mut Window, cx: &mut App) {
+    let view = view.clone();
+    window.defer(cx, move |window, cx| {
+        let free = match window.focused(cx) {
+            None => true,
+            Some(focused) => focused == input || view.contains_focused(window, cx),
+        };
+        if free && !view.is_focused(window) {
+            view.focus(window, cx);
+        }
+    });
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -1205,24 +1205,6 @@ msgid "Couldn't drag these items"
 msgstr ""
 
 #: crates/glint-ui/src/components/columns_view/mod.rs
-#: crates/glint-ui/src/components/disk_usage/mod.rs
-#: crates/glint-ui/src/components/file_grid/mod.rs
-#: crates/glint-ui/src/components/file_list/incoming.rs
-#: crates/glint-ui/src/components/sidebar/drop.rs
-#: crates/glint-ui/src/components/tab_strip/mod.rs
-msgid "Copy to %1"
-msgstr ""
-
-#: crates/glint-ui/src/components/columns_view/mod.rs
-#: crates/glint-ui/src/components/disk_usage/mod.rs
-#: crates/glint-ui/src/components/file_grid/mod.rs
-#: crates/glint-ui/src/components/file_list/incoming.rs
-#: crates/glint-ui/src/components/sidebar/drop.rs
-#: crates/glint-ui/src/components/tab_strip/mod.rs
-msgid "Move to %1"
-msgstr ""
-
-#: crates/glint-ui/src/components/columns_view/mod.rs
 msgid "{name}, in the folder above"
 msgstr ""
 
@@ -2570,12 +2552,6 @@ msgstr ""
 msgid "Drop files here, or paste them with Ctrl+V."
 msgstr ""
 
-#: crates/glint-ui/src/components/file_grid/empty.rs
-#: crates/glint-ui/src/components/file_list/states.rs
-#: crates/glint-ui/src/components/settings/general.rs
-msgid "A folder for the gallery"
-msgstr ""
-
 #: crates/glint-ui/src/components/file_grid/mod.rs
 #: crates/glint-ui/src/components/file_list/header.rs
 msgid "Date deleted"
@@ -2688,6 +2664,11 @@ msgstr ""
 #: crates/glint-ui/src/components/file_grid/tile.rs
 #: crates/glint-ui/src/components/file_list/cells.rs
 msgid "Compressed in a way Glint can't read"
+msgstr ""
+
+#: crates/glint-ui/src/components/file_list/asks.rs
+#: crates/glint-ui/src/components/settings/general.rs
+msgid "A folder for the gallery"
 msgstr ""
 
 #: crates/glint-ui/src/components/file_list/cells.rs
@@ -4887,11 +4868,6 @@ msgstr ""
 
 #: crates/glint-ui/src/components/preview/data.rs
 #: crates/glint-ui/src/components/preview/sheet.rs
-msgid "No rows match."
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/data.rs
-#: crates/glint-ui/src/components/preview/sheet.rs
 msgid "Filter rows…"
 msgstr ""
 
@@ -5500,6 +5476,10 @@ msgstr ""
 msgid ""
 "Showing the first {count} rows of {total}. Open it to see the rest, or ask "
 "Query."
+msgstr ""
+
+#: crates/glint-ui/src/components/preview/table.rs
+msgid "No rows match."
 msgstr ""
 
 #: crates/glint-ui/src/components/preview/text.rs
@@ -10084,6 +10064,14 @@ msgstr ""
 
 #: crates/glint-ui/src/dialogs/xray.rs
 msgid "SHA-256, BLAKE3 and CRC32 of the first 256 MB"
+msgstr ""
+
+#: crates/glint-ui/src/drops.rs
+msgid "Copy to %1"
+msgstr ""
+
+#: crates/glint-ui/src/drops.rs
+msgid "Move to %1"
 msgstr ""
 
 #: crates/glint-ui/src/explorer/in_comments.rs

@@ -4,8 +4,8 @@
 //! words on the drag picture ([`Under`]), so the rules are tested without a window.
 
 use super::rows::Row;
+use crate::drops::into_folder;
 use crate::platform::dragdrop::Under;
-use crate::t;
 use glint_model::paths::{droppable, in_archive_path, is_gallery, is_recent, is_recycle_bin};
 
 /// Where a drop on a row goes.
@@ -39,18 +39,8 @@ pub(super) fn target_of(row: &Row) -> Option<Target> {
 /// is nothing to do. `name` is the row's name as the person reads it.
 pub(super) fn under(row: &Row, name: &str, dragged: &[String]) -> Option<Under> {
     match target_of(row)? {
-        Target::Folder(dest) => (!droppable(dragged, &dest).is_empty()).then(|| Under {
-            name: name.to_string(),
-            copy: t!("Copy to %1").to_string(),
-            moves: t!("Move to %1").to_string(),
-            always_move: false,
-        }),
-        Target::Bin => Some(Under {
-            name: name.to_string(),
-            copy: t!("Copy to %1").to_string(),
-            moves: t!("Move to %1").to_string(),
-            always_move: true,
-        }),
+        Target::Folder(dest) => (!droppable(dragged, &dest).is_empty()).then(|| into_folder(name, false)),
+        Target::Bin => Some(into_folder(name, true)),
     }
 }
 

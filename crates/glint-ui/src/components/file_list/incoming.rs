@@ -16,7 +16,6 @@ use super::{FileList, FileListEvent, ROW_HEIGHT};
 use crate::drops;
 use crate::kit::prelude::*;
 use crate::platform::dragdrop::{Answer, DropEffect, Under};
-use crate::t;
 use glint_model::file_lego::{LegoRecipe, classify_drop};
 use glint_model::paths::{THIS_PC, droppable, is_gallery, is_recent, is_recycle_bin};
 use std::time::{Duration, Instant};
@@ -252,13 +251,7 @@ impl FileList {
         if let Some((_, dest)) = &found {
             drops::answer(
                 cx,
-                Answer::Accept(Under {
-                    name: self.drop_name(dest, cx),
-                    copy: t!("Copy to %1").to_string(),
-                    moves: t!("Move to %1").to_string(),
-                    // The Recycle Bin: a drop there always deletes.
-                    always_move: is_recycle_bin(dest),
-                }),
+                Answer::Accept(drops::into_folder(self.drop_name(dest, cx), is_recycle_bin(dest))),
             );
         }
         let place = found.map(|(place, _)| place);

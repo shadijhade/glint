@@ -6,6 +6,7 @@
 
 use super::{FileList, FileListEvent};
 use crate::kit::prelude::*;
+use crate::kit::take_focus_back;
 use crate::{actions, t};
 
 actions!(
@@ -107,16 +108,7 @@ impl FileList {
     pub(super) fn end_rename(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(rename) = self.rename.take() else { return };
         let input = rename.state.read(cx).focus_handle(cx);
-        // After this frame: the focus isn't changed mid-render.
-        cx.defer_in(window, move |this, window, cx| {
-            let holds_nothing = match window.focused(cx) {
-                None => true,
-                Some(focused) => focused == input || this.focus.contains_focused(window, cx),
-            };
-            if holds_nothing && !this.focus.is_focused(window) {
-                this.focus.focus(window, cx);
-            }
-        });
+        take_focus_back(&self.focus, input, window, cx);
     }
 
     /// Enter or leaving the box commits what is typed; Escape cancels (`finish`). Says it once.

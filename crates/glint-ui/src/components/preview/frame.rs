@@ -481,7 +481,6 @@ impl Render for EntryView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         // Pictures, frames and drawings of views that are gone leave the GPU atlas.
         release_retired(window);
-        super::player::release_retired(window);
         let t = theme::tokens(cx).clone();
         let prefix = self.place.prefix();
         let entry = self.entry.clone();

@@ -1206,24 +1206,6 @@ msgid "Couldn't drag these items"
 msgstr "无法拖动这些项目"
 
 #: crates/glint-ui/src/components/columns_view/mod.rs
-#: crates/glint-ui/src/components/disk_usage/mod.rs
-#: crates/glint-ui/src/components/file_grid/mod.rs
-#: crates/glint-ui/src/components/file_list/incoming.rs
-#: crates/glint-ui/src/components/sidebar/drop.rs
-#: crates/glint-ui/src/components/tab_strip/mod.rs
-msgid "Copy to %1"
-msgstr "复制到 %1"
-
-#: crates/glint-ui/src/components/columns_view/mod.rs
-#: crates/glint-ui/src/components/disk_usage/mod.rs
-#: crates/glint-ui/src/components/file_grid/mod.rs
-#: crates/glint-ui/src/components/file_list/incoming.rs
-#: crates/glint-ui/src/components/sidebar/drop.rs
-#: crates/glint-ui/src/components/tab_strip/mod.rs
-msgid "Move to %1"
-msgstr "移动到 %1"
-
-#: crates/glint-ui/src/components/columns_view/mod.rs
 msgid "{name}, in the folder above"
 msgstr "{name}，位于上级文件夹"
 
@@ -2574,12 +2556,6 @@ msgstr "此文件夹为空"
 msgid "Drop files here, or paste them with Ctrl+V."
 msgstr "将文件拖到这里，或用 Ctrl+V 粘贴。"
 
-#: crates/glint-ui/src/components/file_grid/empty.rs
-#: crates/glint-ui/src/components/file_list/states.rs
-#: crates/glint-ui/src/components/settings/general.rs
-msgid "A folder for the gallery"
-msgstr "用于图库的文件夹"
-
 #: crates/glint-ui/src/components/file_grid/mod.rs
 #: crates/glint-ui/src/components/file_list/header.rs
 msgid "Date deleted"
@@ -2693,6 +2669,11 @@ msgstr "受密码保护"
 #: crates/glint-ui/src/components/file_list/cells.rs
 msgid "Compressed in a way Glint can't read"
 msgstr "以 Glint 无法读取的方式压缩"
+
+#: crates/glint-ui/src/components/file_list/asks.rs
+#: crates/glint-ui/src/components/settings/general.rs
+msgid "A folder for the gallery"
+msgstr "用于图库的文件夹"
 
 #: crates/glint-ui/src/components/file_list/cells.rs
 msgid "1 more matching line"
@@ -4899,11 +4880,6 @@ msgstr "值"
 
 #: crates/glint-ui/src/components/preview/data.rs
 #: crates/glint-ui/src/components/preview/sheet.rs
-msgid "No rows match."
-msgstr "没有匹配的行。"
-
-#: crates/glint-ui/src/components/preview/data.rs
-#: crates/glint-ui/src/components/preview/sheet.rs
 msgid "Filter rows…"
 msgstr "筛选行…"
 
@@ -5513,6 +5489,10 @@ msgid ""
 "Showing the first {count} rows of {total}. Open it to see the rest, or ask "
 "Query."
 msgstr "显示 {total} 行中的前 {count} 行。打开以查看其余，或使用查询。"
+
+#: crates/glint-ui/src/components/preview/table.rs
+msgid "No rows match."
+msgstr "没有匹配的行。"
 
 #: crates/glint-ui/src/components/preview/text.rs
 msgid "Couldn't convert it to UTF-8"
@@ -10116,6 +10096,14 @@ msgstr "整个文件的 SHA-256、BLAKE3 和 CRC32"
 #: crates/glint-ui/src/dialogs/xray.rs
 msgid "SHA-256, BLAKE3 and CRC32 of the first 256 MB"
 msgstr "前 256 MB 的 SHA-256、BLAKE3 和 CRC32"
+
+#: crates/glint-ui/src/drops.rs
+msgid "Copy to %1"
+msgstr "复制到 %1"
+
+#: crates/glint-ui/src/drops.rs
+msgid "Move to %1"
+msgstr "移动到 %1"
 
 #: crates/glint-ui/src/explorer/in_comments.rs
 msgid "tags: {list}"

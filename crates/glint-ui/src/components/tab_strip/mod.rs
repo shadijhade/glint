@@ -28,7 +28,7 @@ use crate::components::menus::{Entry, Node};
 use crate::components::peek_card::{self, PeekHost};
 use crate::explorer::{self, Drive, DriveKind, Explorer, Pane, Tab, TabId};
 use crate::kit::prelude::*;
-use crate::platform::dragdrop::{Answer, DropEffect, Under};
+use crate::platform::dragdrop::{Answer, DropEffect};
 use crate::platform::secondary;
 use crate::theme::Tokens;
 use crate::{i18n, state, t, theme};
@@ -287,17 +287,6 @@ fn tab_data(explorer: &Explorer, id: TabId) -> TabData {
                     && !is_gallery(&t.path)
             })
             .map(|t| t.path.clone()),
-    }
-}
-
-/// What the drag's picture says a drop on a folder does ("Copy to Documents", "Move to Documents"): the words
-/// are Glint's, `%1` stands for the name. The address bar's crumbs use it too.
-pub(crate) fn drop_words(name: &str) -> Under {
-    Under {
-        name: name.to_string(),
-        copy: t!("Copy to %1").to_string(),
-        moves: t!("Move to %1").to_string(),
-        always_move: false,
     }
 }
 
@@ -1092,7 +1081,7 @@ impl TabStrip {
                 if inside {
                     this.spring_to(Some(id), cx);
                     if drop_into.is_some() {
-                        crate::drops::answer(cx, Answer::Accept(drop_words(&over_name)));
+                        crate::drops::answer(cx, Answer::Accept(crate::drops::into_folder(&over_name, false)));
                     }
                 } else if this.spring == Some(id) {
                     this.spring_to(None, cx);

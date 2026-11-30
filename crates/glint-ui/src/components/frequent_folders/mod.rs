@@ -28,7 +28,6 @@
 #[cfg(test)]
 mod tests;
 
-use crate::components::tab_strip::drop_words;
 use crate::explorer::{NavOptions, Tab, explorer};
 use crate::kit::prelude::*;
 use crate::platform::dragdrop::{Answer, DropEffect};
@@ -199,7 +198,7 @@ impl FrequentFolders {
         }
         let paths = drops::paths(event.drag(cx));
         if Self::drop_accepted(&paths, &tile.path) {
-            drops::answer(cx, Answer::Accept(drop_words(&tile.name)));
+            drops::answer(cx, Answer::Accept(drops::into_folder(tile.name.to_string(), false)));
             if self.drop_over.get() != Some(index) {
                 self.drop_over.set(Some(index));
                 cx.notify();

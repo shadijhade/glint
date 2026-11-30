@@ -1226,24 +1226,6 @@ msgid "Couldn't drag these items"
 msgstr "Diese Elemente konnten nicht gezogen werden"
 
 #: crates/glint-ui/src/components/columns_view/mod.rs
-#: crates/glint-ui/src/components/disk_usage/mod.rs
-#: crates/glint-ui/src/components/file_grid/mod.rs
-#: crates/glint-ui/src/components/file_list/incoming.rs
-#: crates/glint-ui/src/components/sidebar/drop.rs
-#: crates/glint-ui/src/components/tab_strip/mod.rs
-msgid "Copy to %1"
-msgstr "Nach %1 kopieren"
-
-#: crates/glint-ui/src/components/columns_view/mod.rs
-#: crates/glint-ui/src/components/disk_usage/mod.rs
-#: crates/glint-ui/src/components/file_grid/mod.rs
-#: crates/glint-ui/src/components/file_list/incoming.rs
-#: crates/glint-ui/src/components/sidebar/drop.rs
-#: crates/glint-ui/src/components/tab_strip/mod.rs
-msgid "Move to %1"
-msgstr "Nach %1 verschieben"
-
-#: crates/glint-ui/src/components/columns_view/mod.rs
 msgid "{name}, in the folder above"
 msgstr "{name}, im Ordner darüber"
 
@@ -2657,12 +2639,6 @@ msgstr "Dieser Ordner ist leer"
 msgid "Drop files here, or paste them with Ctrl+V."
 msgstr "Dateien hier ablegen oder mit Ctrl+V einfügen."
 
-#: crates/glint-ui/src/components/file_grid/empty.rs
-#: crates/glint-ui/src/components/file_list/states.rs
-#: crates/glint-ui/src/components/settings/general.rs
-msgid "A folder for the gallery"
-msgstr "Ein Ordner für den Katalog"
-
 #: crates/glint-ui/src/components/file_grid/mod.rs
 #: crates/glint-ui/src/components/file_list/header.rs
 msgid "Date deleted"
@@ -2776,6 +2752,11 @@ msgstr "Kennwortgeschützt"
 #: crates/glint-ui/src/components/file_list/cells.rs
 msgid "Compressed in a way Glint can't read"
 msgstr "Auf eine Weise komprimiert, die Glint nicht lesen kann"
+
+#: crates/glint-ui/src/components/file_list/asks.rs
+#: crates/glint-ui/src/components/settings/general.rs
+msgid "A folder for the gallery"
+msgstr "Ein Ordner für den Katalog"
 
 #: crates/glint-ui/src/components/file_list/cells.rs
 msgid "1 more matching line"
@@ -5075,11 +5056,6 @@ msgstr "Werte"
 
 #: crates/glint-ui/src/components/preview/data.rs
 #: crates/glint-ui/src/components/preview/sheet.rs
-msgid "No rows match."
-msgstr "Keine Zeilen passen."
-
-#: crates/glint-ui/src/components/preview/data.rs
-#: crates/glint-ui/src/components/preview/sheet.rs
 msgid "Filter rows…"
 msgstr "Zeilen filtern…"
 
@@ -5705,6 +5681,10 @@ msgid ""
 msgstr ""
 "Die ersten {count} von {total} Zeilen werden angezeigt. Öffnen Sie die "
 "Datei, um den Rest zu sehen, oder fragen Sie Query."
+
+#: crates/glint-ui/src/components/preview/table.rs
+msgid "No rows match."
+msgstr "Keine Zeilen passen."
 
 #: crates/glint-ui/src/components/preview/text.rs
 msgid "Couldn't convert it to UTF-8"
@@ -10531,6 +10511,14 @@ msgstr "SHA-256, BLAKE3 und CRC32 der ganzen Datei"
 #: crates/glint-ui/src/dialogs/xray.rs
 msgid "SHA-256, BLAKE3 and CRC32 of the first 256 MB"
 msgstr "SHA-256, BLAKE3 und CRC32 der ersten 256 MB"
+
+#: crates/glint-ui/src/drops.rs
+msgid "Copy to %1"
+msgstr "Nach %1 kopieren"
+
+#: crates/glint-ui/src/drops.rs
+msgid "Move to %1"
+msgstr "Nach %1 verschieben"
 
 #: crates/glint-ui/src/explorer/in_comments.rs
 msgid "tags: {list}"

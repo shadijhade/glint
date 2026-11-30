@@ -1235,24 +1235,6 @@ msgid "Couldn't drag these items"
 msgstr "تعذّر سحب هذه العناصر"
 
 #: crates/glint-ui/src/components/columns_view/mod.rs
-#: crates/glint-ui/src/components/disk_usage/mod.rs
-#: crates/glint-ui/src/components/file_grid/mod.rs
-#: crates/glint-ui/src/components/file_list/incoming.rs
-#: crates/glint-ui/src/components/sidebar/drop.rs
-#: crates/glint-ui/src/components/tab_strip/mod.rs
-msgid "Copy to %1"
-msgstr "نسخ إلى %1"
-
-#: crates/glint-ui/src/components/columns_view/mod.rs
-#: crates/glint-ui/src/components/disk_usage/mod.rs
-#: crates/glint-ui/src/components/file_grid/mod.rs
-#: crates/glint-ui/src/components/file_list/incoming.rs
-#: crates/glint-ui/src/components/sidebar/drop.rs
-#: crates/glint-ui/src/components/tab_strip/mod.rs
-msgid "Move to %1"
-msgstr "نقل إلى %1"
-
-#: crates/glint-ui/src/components/columns_view/mod.rs
 msgid "{name}, in the folder above"
 msgstr "{name}، في المجلد الأعلى"
 
@@ -2661,12 +2643,6 @@ msgstr "هذا المجلد فارغ"
 msgid "Drop files here, or paste them with Ctrl+V."
 msgstr "أفلت الملفات هنا، أو الصقها بـ Ctrl+V."
 
-#: crates/glint-ui/src/components/file_grid/empty.rs
-#: crates/glint-ui/src/components/file_list/states.rs
-#: crates/glint-ui/src/components/settings/general.rs
-msgid "A folder for the gallery"
-msgstr "مجلد للمعرض"
-
 #: crates/glint-ui/src/components/file_grid/mod.rs
 #: crates/glint-ui/src/components/file_list/header.rs
 msgid "Date deleted"
@@ -2780,6 +2756,11 @@ msgstr "محمي بكلمة مرور"
 #: crates/glint-ui/src/components/file_list/cells.rs
 msgid "Compressed in a way Glint can't read"
 msgstr "مضغوط بطريقة لا يستطيع Glint قراءتها"
+
+#: crates/glint-ui/src/components/file_list/asks.rs
+#: crates/glint-ui/src/components/settings/general.rs
+msgid "A folder for the gallery"
+msgstr "مجلد للمعرض"
 
 #: crates/glint-ui/src/components/file_list/cells.rs
 msgid "1 more matching line"
@@ -5080,11 +5061,6 @@ msgstr "القيم"
 
 #: crates/glint-ui/src/components/preview/data.rs
 #: crates/glint-ui/src/components/preview/sheet.rs
-msgid "No rows match."
-msgstr "لا صفوف مطابقة."
-
-#: crates/glint-ui/src/components/preview/data.rs
-#: crates/glint-ui/src/components/preview/sheet.rs
 msgid "Filter rows…"
 msgstr "تصفية الصفوف…"
 
@@ -5700,6 +5676,10 @@ msgid ""
 msgstr ""
 "الصفوف المعروضة: أول {count} من {total}. افتحه لرؤية البقية، أو استخدم عرض "
 "الاستعلام."
+
+#: crates/glint-ui/src/components/preview/table.rs
+msgid "No rows match."
+msgstr "لا صفوف مطابقة."
 
 #: crates/glint-ui/src/components/preview/text.rs
 msgid "Couldn't convert it to UTF-8"
@@ -10680,6 +10660,14 @@ msgstr "SHA-256 وBLAKE3 وCRC32 للملف كاملًا"
 #: crates/glint-ui/src/dialogs/xray.rs
 msgid "SHA-256, BLAKE3 and CRC32 of the first 256 MB"
 msgstr "SHA-256 وBLAKE3 وCRC32 لأول 256 MB"
+
+#: crates/glint-ui/src/drops.rs
+msgid "Copy to %1"
+msgstr "نسخ إلى %1"
+
+#: crates/glint-ui/src/drops.rs
+msgid "Move to %1"
+msgstr "نقل إلى %1"
 
 #: crates/glint-ui/src/explorer/in_comments.rs
 msgid "tags: {list}"

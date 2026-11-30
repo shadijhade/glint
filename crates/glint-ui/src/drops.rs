@@ -13,7 +13,8 @@
 //!   says what it does (copy, move or link), [`paths`] gives the files as strings. An effect of `None` never
 //!   reaches a view: a refused drop isn't handed over.
 
-use crate::platform::dragdrop::{Answer, DropAnswers, DropEffect, DropEvent};
+use crate::platform::dragdrop::{Answer, DropAnswers, DropEffect, DropEvent, Under};
+use crate::t;
 use gpui_kit::{App, ExternalPaths, FileDropEvent, Global, PlatformInput, Window, point, px};
 
 /// The drag in progress over a window: what a drop would do, and where the views' answers go.
@@ -85,6 +86,17 @@ pub(crate) fn dispatch(event: DropEvent, answers: &DropAnswers, window: &mut Win
         }
     };
     window.dispatch_event(PlatformInput::FileDrop(input), cx);
+}
+
+/// What the dragged picture says for a drop into the folder called `name`: "Copy to Documents", "Move to
+/// Documents". `always_move`: the Recycle Bin, where every drop moves.
+pub fn into_folder(name: impl Into<String>, always_move: bool) -> Under {
+    Under {
+        name: name.into(),
+        copy: t!("Copy to %1").to_string(),
+        moves: t!("Move to %1").to_string(),
+        always_move,
+    }
 }
 
 #[cfg(test)]

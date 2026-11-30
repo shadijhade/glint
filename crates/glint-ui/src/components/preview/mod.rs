@@ -65,6 +65,8 @@ pub mod sheet;
 pub mod shell;
 pub mod sources;
 pub mod states;
+/// The table of the data and workbook previews.
+mod table;
 #[cfg(test)]
 mod tests;
 

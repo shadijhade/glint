@@ -51,6 +51,11 @@ thread_local! {
     static RETIRED: RefCell<Vec<Arc<RenderImage>>> = const { RefCell::new(Vec::new()) };
 }
 
+/// Hands over a picture that is no longer shown, which the next frame lets go of the GPU's atlas.
+pub(crate) fn retire(image: Arc<RenderImage>) {
+    RETIRED.with(|retired| retired.borrow_mut().push(image));
+}
+
 /// Lets pictures that are no longer shown go of the GPU's atlas. Call once per frame from a view that has the
 /// window (the pane's render does).
 pub fn release_retired(window: &mut Window) {
@@ -97,7 +102,7 @@ fn checker_tile(checks: Hsla) -> Arc<RenderImage> {
             image::RgbaImage::from_raw(TILE, TILE, buf).expect("the buffer holds TILE x TILE RGBA pixels"),
         )]));
         if let Some((_, old)) = slot.replace((on, image.clone())) {
-            RETIRED.with(|retired| retired.borrow_mut().push(old));
+            retire(old);
         }
         image
     })
@@ -370,7 +375,7 @@ impl PictureView {
     /// The picture on screen goes to the retired list, to be let go of the GPU.
     fn retire(&mut self) {
         if let Load::Ready(ready) = std::mem::replace(&mut self.load, Load::Loading) {
-            RETIRED.with(|retired| retired.borrow_mut().push(ready.image));
+            retire(ready.image);
         }
     }
 
