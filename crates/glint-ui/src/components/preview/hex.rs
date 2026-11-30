@@ -63,7 +63,13 @@ pub struct HexSource {
 /// glint-core's `file_bytes` (at most 1 MB a read) and `archive_extract`.
 pub fn core_hex_source() -> HexSource {
     HexSource {
-        bytes: Arc::new(|path, offset, len| Box::pin(glint_core::filediff::file_bytes(path, offset, len))),
+        bytes: Arc::new(|path, offset, len| {
+            Box::pin(async move {
+                glint_core::filediff::file_bytes(path, offset, len)
+                    .await
+                    .map_err(|e| e.to_string())
+            })
+        }),
         copy: Arc::new(|path| {
             Box::pin(async move {
                 glint_core::archive::archive_extract(path, "preview".to_string())

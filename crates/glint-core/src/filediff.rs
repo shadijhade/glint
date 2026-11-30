@@ -2,11 +2,12 @@
 //! changed in the code, not its layout) or a line diff otherwise; and bytes, a window of each at a
 //! time with the next place they differ.
 
-use crate::fsx::{blocking, ms_since};
+use crate::fsx::ms_since;
+use crate::host::async_runtime::{JoinError, spawn_blocking};
 use glint_model::cut::Cut;
 use std::collections::HashMap;
 use std::fs::File;
-use std::io::{Read, Seek, SeekFrom};
+use std::io::{self, Read, Seek, SeekFrom};
 use std::process::Stdio;
 use std::time::{Duration, Instant};
 
@@ -16,6 +17,17 @@ const TEXT_BYTES: u64 = 8 << 20;
 const DIFFTASTIC_TIME: Duration = Duration::from_secs(5);
 /// The most Difftastic may say.
 const DIFFTASTIC_OUTPUT: usize = 8 << 20;
+
+/// Why a file couldn't be read, to compare it or show its bytes.
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    #[error("Couldn't open {path}: {error}")]
+    Open { path: String, error: io::Error },
+    #[error(transparent)]
+    Io(#[from] io::Error),
+    #[error(transparent)]
+    Task(#[from] JoinError),
+}
 
 /// Two files side by side, as text.
 #[derive(Debug, Default)]
@@ -430,20 +442,25 @@ fn by_difftastic(left: &str, right: &str, compare: &mut TextCompare) -> bool {
     true
 }
 
-fn read_capped(path: &str) -> Result<(Vec<u8>, bool), String> {
-    let file = File::open(path).map_err(|e| format!("Couldn't open {path}: {e}"))?;
-    let size = file.metadata().map_err(|e| e.to_string())?.len();
+fn open(path: &str) -> Result<File, Error> {
+    File::open(path).map_err(|error| Error::Open {
+        path: path.to_string(),
+        error,
+    })
+}
+
+fn read_capped(path: &str) -> Result<(Vec<u8>, bool), Error> {
+    let file = open(path)?;
+    let size = file.metadata()?.len();
     if size > TEXT_BYTES {
         return Ok((Vec::new(), true));
     }
     let mut bytes = Vec::with_capacity(size as usize);
-    file.take(TEXT_BYTES)
-        .read_to_end(&mut bytes)
-        .map_err(|e| e.to_string())?;
+    file.take(TEXT_BYTES).read_to_end(&mut bytes)?;
     Ok((bytes, false))
 }
 
-fn compare_text(left: &str, right: &str, options: CompareOptions) -> Result<TextCompare, String> {
+fn compare_text(left: &str, right: &str, options: CompareOptions) -> Result<TextCompare, Error> {
     let started = Instant::now();
     let mut compare = TextCompare::default();
     let ((left_bytes, left_big), (right_bytes, right_big)) = (read_capped(left)?, read_capped(right)?);
@@ -474,19 +491,16 @@ pub async fn compare_text_files(
     left: String,
     right: String,
     options: Option<CompareOptions>,
-) -> Result<TextCompare, String> {
-    blocking(move || compare_text(&left, &right, options.unwrap_or_default())).await
+) -> Result<TextCompare, Error> {
+    spawn_blocking(move || compare_text(&left, &right, options.unwrap_or_default())).await?
 }
 
-fn read_at(path: &str, offset: u64, len: usize) -> Result<(u64, Vec<u8>), String> {
-    let mut file = File::open(path).map_err(|e| format!("Couldn't open {path}: {e}"))?;
-    let size = file.metadata().map_err(|e| e.to_string())?.len();
-    file.seek(SeekFrom::Start(offset.min(size)))
-        .map_err(|e| e.to_string())?;
+fn read_at(path: &str, offset: u64, len: usize) -> Result<(u64, Vec<u8>), Error> {
+    let mut file = open(path)?;
+    let size = file.metadata()?.len();
+    file.seek(SeekFrom::Start(offset.min(size)))?;
     let mut bytes = Vec::with_capacity(len);
-    file.take(len as u64)
-        .read_to_end(&mut bytes)
-        .map_err(|e| e.to_string())?;
+    file.take(len as u64).read_to_end(&mut bytes)?;
     Ok((size, bytes))
 }
 
@@ -500,8 +514,8 @@ pub struct BytesWindow {
 }
 
 /// `len` bytes of each file from `offset` (at most 1 MB), for the hex view.
-pub async fn compare_bytes(left: String, right: String, offset: u64, len: u32) -> Result<BytesWindow, String> {
-    blocking(move || {
+pub async fn compare_bytes(left: String, right: String, offset: u64, len: u32) -> Result<BytesWindow, Error> {
+    spawn_blocking(move || {
         let len = len.min(1 << 20) as usize;
         let ((left_size, left), (right_size, right)) = (read_at(&left, offset, len)?, read_at(&right, offset, len)?);
         Ok(BytesWindow {
@@ -511,30 +525,30 @@ pub async fn compare_bytes(left: String, right: String, offset: u64, len: u32) -
             right,
         })
     })
-    .await
+    .await?
 }
 
 /// `len` bytes of a file from `offset` (at most 1 MB), for the preview's hex view, and its size.
-pub async fn file_bytes(path: String, offset: u64, len: u32) -> Result<(u64, Vec<u8>), String> {
-    blocking(move || read_at(&path, offset, len.min(1 << 20) as usize)).await
+pub async fn file_bytes(path: String, offset: u64, len: u32) -> Result<(u64, Vec<u8>), Error> {
+    spawn_blocking(move || read_at(&path, offset, len.min(1 << 20) as usize)).await?
 }
 
 /// The first offset at or after `from` where the files differ (a byte, or one ending before the
 /// other); None when they're the same from there on.
-fn next_difference(left: &str, right: &str, from: u64) -> Result<Option<u64>, String> {
-    let open = |path: &str| -> Result<File, String> {
-        let mut file = File::open(path).map_err(|e| format!("Couldn't open {path}: {e}"))?;
-        file.seek(SeekFrom::Start(from)).map_err(|e| e.to_string())?;
+fn next_difference(left: &str, right: &str, from: u64) -> Result<Option<u64>, Error> {
+    let open_at = |path: &str| -> Result<File, Error> {
+        let mut file = open(path)?;
+        file.seek(SeekFrom::Start(from))?;
         Ok(file)
     };
-    let (mut a, mut b) = (open(left)?, open(right)?);
+    let (mut a, mut b) = (open_at(left)?, open_at(right)?);
     let (mut x, mut y) = (vec![0u8; 1 << 20], vec![0u8; 1 << 20]);
     let mut at = from;
     loop {
-        let fill = |file: &mut File, buf: &mut [u8]| -> Result<usize, String> {
+        let fill = |file: &mut File, buf: &mut [u8]| -> io::Result<usize> {
             let mut got = 0;
             while got < buf.len() {
-                match file.read(&mut buf[got..]).map_err(|e| e.to_string())? {
+                match file.read(&mut buf[got..])? {
                     0 => break,
                     n => got += n,
                 }
@@ -558,16 +572,12 @@ fn next_difference(left: &str, right: &str, from: u64) -> Result<Option<u64>, St
 
 /// The last offset before `before` where the files differ (the first differing byte in that 16-byte
 /// row); None when they're the same up to `before`.
-fn prev_difference(left: &str, right: &str, before: u64) -> Result<Option<u64>, String> {
+fn prev_difference(left: &str, right: &str, before: u64) -> Result<Option<u64>, Error> {
     if before == 0 {
         return Ok(None);
     }
-    let mut a = File::open(left).map_err(|e| format!("Couldn't open {left}: {e}"))?;
-    let mut b = File::open(right).map_err(|e| format!("Couldn't open {right}: {e}"))?;
-    let (size_a, size_b) = (
-        a.metadata().map_err(|e| e.to_string())?.len(),
-        b.metadata().map_err(|e| e.to_string())?.len(),
-    );
+    let (mut a, mut b) = (open(left)?, open(right)?);
+    let (size_a, size_b) = (a.metadata()?.len(), b.metadata()?.len());
     let max_size = size_a.max(size_b);
     let mut end = before.min(max_size);
     if end == 0 {
@@ -575,15 +585,15 @@ fn prev_difference(left: &str, right: &str, before: u64) -> Result<Option<u64>, 
     }
     let chunk_size = 1usize << 20;
     let (mut x, mut y) = (vec![0u8; chunk_size], vec![0u8; chunk_size]);
-    let fill = |file: &mut File, size: u64, start: u64, len: usize, buf: &mut [u8]| -> Result<usize, String> {
+    let fill = |file: &mut File, size: u64, start: u64, len: usize, buf: &mut [u8]| -> io::Result<usize> {
         if start >= size {
             return Ok(0);
         }
-        file.seek(SeekFrom::Start(start)).map_err(|e| e.to_string())?;
+        file.seek(SeekFrom::Start(start))?;
         let want = len.min((size - start) as usize);
         let mut got = 0;
         while got < want {
-            match file.read(&mut buf[got..want]).map_err(|e| e.to_string())? {
+            match file.read(&mut buf[got..want])? {
                 0 => break,
                 n => got += n,
             }
@@ -613,12 +623,12 @@ fn prev_difference(left: &str, right: &str, before: u64) -> Result<Option<u64>, 
     Ok(None)
 }
 
-pub async fn next_byte_difference(left: String, right: String, from: u64) -> Result<Option<u64>, String> {
-    blocking(move || next_difference(&left, &right, from)).await
+pub async fn next_byte_difference(left: String, right: String, from: u64) -> Result<Option<u64>, Error> {
+    spawn_blocking(move || next_difference(&left, &right, from)).await?
 }
 
-pub async fn prev_byte_difference(left: String, right: String, before: u64) -> Result<Option<u64>, String> {
-    blocking(move || prev_difference(&left, &right, before)).await
+pub async fn prev_byte_difference(left: String, right: String, before: u64) -> Result<Option<u64>, Error> {
+    spawn_blocking(move || prev_difference(&left, &right, before)).await?
 }
 
 #[cfg(test)]
@@ -712,6 +722,24 @@ mod tests {
         assert_eq!(prev_difference(&a, &c, 112).unwrap(), Some(100));
         assert_eq!(next_difference(&a, &a, 0).unwrap(), None);
         assert_eq!(prev_difference(&a, &a, 3 << 20).unwrap(), None);
+        // Whichever file can't be opened is the one named.
+        let missing = dir.join("missing.bin").to_string_lossy().into_owned();
+        for failed in [
+            next_difference(&a, &missing, 0),
+            prev_difference(&missing, &a, 1),
+            read_at(&missing, 0, 1).map(|_| None),
+            compare_text(&a, &missing, CompareOptions::default()).map(|_| None),
+        ] {
+            let error = failed.unwrap_err();
+            assert!(
+                matches!(&error, Error::Open { path, .. } if *path == missing),
+                "{error:?}"
+            );
+            assert!(
+                error.to_string().starts_with(&format!("Couldn't open {missing}: ")),
+                "{error}"
+            );
+        }
         let _ = fs::remove_dir_all(&dir);
     }
 

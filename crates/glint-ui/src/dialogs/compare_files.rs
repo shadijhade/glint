@@ -48,7 +48,7 @@ use crate::components::settings::tools::Tools;
 use crate::core_bridge::{self, pixels_of};
 use crate::kit::prelude::*;
 use crate::{t, theme};
-use glint_core::filediff::{CompareOptions, IgnoreWhitespace, TextCompare};
+use glint_core::filediff::{self, CompareOptions, IgnoreWhitespace, TextCompare};
 use glint_model::file_types::{PreviewKind, kind_of};
 use glint_model::format::{format_count, format_duration, format_size, plural};
 use glint_model::hex::{byte_char, hex, parse_offset};
@@ -136,34 +136,30 @@ pub trait Backend: Send + Sync + 'static {
 /// glint-core.
 pub struct CoreBackend;
 
+/// glint-core's answer, with its error as text.
+fn answer<T: 'static>(answer: impl Future<Output = Result<T, filediff::Error>> + Send + 'static) -> Fut<T> {
+    Box::pin(async move { answer.await.map_err(|e| e.to_string()) })
+}
+
 impl Backend for CoreBackend {
     fn compare_text(&self, left: &str, right: &str, options: CompareOptions) -> Fut<TextCompare> {
-        Box::pin(glint_core::filediff::compare_text_files(
-            left.to_string(),
-            right.to_string(),
-            Some(options),
-        ))
+        let (left, right) = (left.to_string(), right.to_string());
+        answer(filediff::compare_text_files(left, right, Some(options)))
     }
 
     fn bytes(&self, left: &str, right: &str, offset: u64, len: u32) -> Fut<BytesWindow> {
         let (left, right) = (left.to_string(), right.to_string());
-        Box::pin(glint_core::filediff::compare_bytes(left, right, offset, len))
+        answer(filediff::compare_bytes(left, right, offset, len))
     }
 
     fn next_difference(&self, left: &str, right: &str, from: u64) -> Fut<Option<u64>> {
-        Box::pin(glint_core::filediff::next_byte_difference(
-            left.to_string(),
-            right.to_string(),
-            from,
-        ))
+        let (left, right) = (left.to_string(), right.to_string());
+        answer(filediff::next_byte_difference(left, right, from))
     }
 
     fn prev_difference(&self, left: &str, right: &str, before: u64) -> Fut<Option<u64>> {
-        Box::pin(glint_core::filediff::prev_byte_difference(
-            left.to_string(),
-            right.to_string(),
-            before,
-        ))
+        let (left, right) = (left.to_string(), right.to_string());
+        answer(filediff::prev_byte_difference(left, right, before))
     }
 }
 
