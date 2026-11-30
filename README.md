@@ -234,7 +234,7 @@ A tour of what Glint does. **Every feature, in detail: [docs/features.md](docs/f
 -   **Two panes.** Drag between them, compare them down through every subfolder and by contents, and **Sync**.
 -   **Compare two files** (`Ctrl+M`): text side by side with the words that changed marked, code by its structure with Difftastic, pictures with a swipe, an onion skin or a pixel diff, anything else byte by byte.
 -   **Thumbnails that never hold up the folder**, from Windows' own cache (30 in 71 ms), and made on several threads when Windows hasn't seen a photo yet.
--   **`Ctrl+K` for everything else.** Every command, the folders you use most (ranked by frecency, like zoxide), paths, and `=` to work out a sum, units and all.
+-   **`Ctrl+K` for everything else.** Every command, the folders you use most (ranked by frecency, like zoxide), and paths.
 
 [More about tabs and panes →](docs/features.md#tabs-and-two-panes)
 
@@ -366,7 +366,7 @@ A tour of what Glint does. **Every feature, in detail: [docs/features.md](docs/f
 | :--- | :--- |
 | `Enter` | Open the selection (an archive opens like a folder) |
 | `Space` | Quick Look: the focused item full size. Arrows move through the folder, `PageUp`/`PageDown` scroll it; `Space` or `Esc` closes |
-| `Ctrl+K` / `Ctrl+P` | Command palette: folders you use, paths and every command (`=` and a sum works it out) |
+| `Ctrl+K` / `Ctrl+P` | Command palette: folders you use, paths and every command |
 | `Shift`+right-click | Windows' own context menu (also **Show more options** in Glint's) |
 | `Tab` in the search box | Put in the filters the plain words stand for (`pdfs over 5 mb` → `ext:pdf size:>5mb`) |
 | `Ctrl+T` / `Ctrl+W` | New tab on this folder / close the tab |

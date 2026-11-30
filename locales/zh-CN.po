@@ -452,8 +452,8 @@ msgid "Quick Look"
 msgstr "快速预览"
 
 #: crates/glint-ui/src/actions.rs
-msgid "Command palette: folders and commands (= and a sum works it out)"
-msgstr "命令面板：文件夹和命令（输入 = 加一个算式可计算）"
+msgid "Command palette: folders and commands"
+msgstr "命令面板：文件夹和命令"
 
 #: crates/glint-ui/src/actions.rs
 msgid "Search this folder and its subfolders: names, and inside the files"
@@ -4414,32 +4414,12 @@ msgid "Copy unbreakable permalink"
 msgstr "复制永久链接"
 
 #: crates/glint-ui/src/components/palette/commands.rs
-msgid "Type a sum: 3 ft to cm, 1 GiB / (3 MB/s) to s, 0x1F + 1"
-msgstr "输入算式：3 ft to cm、1 GiB / (3 MB/s) to s、0x1F + 1"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Enter copies"
-msgstr "按 Enter 复制"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Hexadecimal"
-msgstr "十六进制"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Binary"
-msgstr "二进制"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "{count} bytes"
-msgstr "{count} 字节"
-
-#: crates/glint-ui/src/components/palette/commands.rs
 msgid "Go to {path}"
 msgstr "转到 {path}"
 
 #: crates/glint-ui/src/components/palette/mod.rs
-msgid "Type a folder, a path or a command… (= for a sum)"
-msgstr "输入文件夹、路径或命令…（输入 = 表示算式）"
+msgid "Type a folder, a path or a command…"
+msgstr "输入文件夹、路径或命令…"
 
 #: crates/glint-ui/src/components/palette/mod.rs
 msgid "Go to"
@@ -4457,10 +4437,6 @@ msgstr "命令或文件夹"
 #: crates/glint-ui/src/components/quick_search/mod.rs
 msgid "Results"
 msgstr "结果"
-
-#: crates/glint-ui/src/components/palette/mod.rs
-msgid "Copied {text}"
-msgstr "已复制 {text}"
 
 #: crates/glint-ui/src/components/pane_bars/mod.rs
 msgid "all drives"
@@ -10659,6 +10635,30 @@ msgstr "对于压缩包内的内容，预览窗格（Alt+P）显示其详情。"
 #: crates/glint-ui/src/workspace.rs
 msgid "Properties are for files on disk"
 msgstr "属性适用于磁盘上的文件"
+
+#~ msgid "Command palette: folders and commands (= and a sum works it out)"
+#~ msgstr "命令面板：文件夹和命令（输入 = 加一个算式可计算）"
+
+#~ msgid "Type a sum: 3 ft to cm, 1 GiB / (3 MB/s) to s, 0x1F + 1"
+#~ msgstr "输入算式：3 ft to cm、1 GiB / (3 MB/s) to s、0x1F + 1"
+
+#~ msgid "Enter copies"
+#~ msgstr "按 Enter 复制"
+
+#~ msgid "Hexadecimal"
+#~ msgstr "十六进制"
+
+#~ msgid "Binary"
+#~ msgstr "二进制"
+
+#~ msgid "{count} bytes"
+#~ msgstr "{count} 字节"
+
+#~ msgid "Type a folder, a path or a command… (= for a sum)"
+#~ msgstr "输入文件夹、路径或命令…（输入 = 表示算式）"
+
+#~ msgid "Copied {text}"
+#~ msgstr "已复制 {text}"
 
 #~ msgid "In place (still opens normally)…"
 #~ msgstr "原地（仍可正常打开）…"

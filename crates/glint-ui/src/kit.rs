@@ -508,7 +508,6 @@ mod tests {
             IconName::Box,
             IconName::Braces,
             IconName::BrushCleaning,
-            IconName::Calculator,
             IconName::CalendarClock,
             IconName::CalendarDays,
             IconName::Captions,

@@ -171,14 +171,14 @@ pub static BINDINGS: &[Binding] = &[
         "ctrl-k",
         "Workspace",
         CommandPalette,
-        "Command palette: folders and commands (= and a sum works it out)"
+        "Command palette: folders and commands"
     ),
     // Ctrl+P opens the palette too.
     bind!(
         "ctrl-p",
         "Workspace",
         CommandPalette,
-        "Command palette: folders and commands (= and a sum works it out)"
+        "Command palette: folders and commands"
     ),
     bind!(
         "ctrl-f",

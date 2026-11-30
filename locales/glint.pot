@@ -451,7 +451,7 @@ msgid "Quick Look"
 msgstr ""
 
 #: crates/glint-ui/src/actions.rs
-msgid "Command palette: folders and commands (= and a sum works it out)"
+msgid "Command palette: folders and commands"
 msgstr ""
 
 #: crates/glint-ui/src/actions.rs
@@ -4402,31 +4402,11 @@ msgid "Copy unbreakable permalink"
 msgstr ""
 
 #: crates/glint-ui/src/components/palette/commands.rs
-msgid "Type a sum: 3 ft to cm, 1 GiB / (3 MB/s) to s, 0x1F + 1"
-msgstr ""
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Enter copies"
-msgstr ""
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Hexadecimal"
-msgstr ""
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Binary"
-msgstr ""
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "{count} bytes"
-msgstr ""
-
-#: crates/glint-ui/src/components/palette/commands.rs
 msgid "Go to {path}"
 msgstr ""
 
 #: crates/glint-ui/src/components/palette/mod.rs
-msgid "Type a folder, a path or a command… (= for a sum)"
+msgid "Type a folder, a path or a command…"
 msgstr ""
 
 #: crates/glint-ui/src/components/palette/mod.rs
@@ -4444,10 +4424,6 @@ msgstr ""
 #: crates/glint-ui/src/components/palette/mod.rs
 #: crates/glint-ui/src/components/quick_search/mod.rs
 msgid "Results"
-msgstr ""
-
-#: crates/glint-ui/src/components/palette/mod.rs
-msgid "Copied {text}"
 msgstr ""
 
 #: crates/glint-ui/src/components/pane_bars/mod.rs

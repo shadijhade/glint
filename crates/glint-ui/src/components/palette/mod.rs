@@ -1,15 +1,12 @@
-//! Ctrl+K: commands, folders by frecency, the calculator.
+//! Ctrl+K: commands, and folders by frecency.
 //!
 //! Type a few letters of a folder you have been to or of a command and Enter takes you there or does it. Text that
-//! looks like a path (`C:\…`, `\\server`, `~`, `%APPDATA%`, `.\…`) gets a "Go to" line first. `=` and a sum is
-//! worked out by the calculator as you type (calc.rs in glint-core), its answer the one result, and Enter copies it.
+//! looks like a path (`C:\…`, `\\server`, `~`, `%APPDATA%`, `.\…`) gets a "Go to" line first.
 //!
 //! - [`Palette`], opened with [`open`] / [`toggle`].
 //! - [`commands::Command`], [`commands::all`]: the commands.
-//! - [`commands::results`], [`commands::rank`]: the ranking, "Go to" for text that looks like a
-//!   path, and `=`.
+//! - [`commands::results`], [`commands::rank`]: the ranking, and "Go to" for text that looks like a path.
 //! - [`commands::highlight_ranges`]: the matched letters, drawn by the view.
-//! - A [`Sources::calc`] (core's `calc::calculate`): the calculator.
 //! - [`commands`] ranks the folders used, with zoxide's folders from [`Sources`].
 //!
 //! It is a dialog (the kit's dialog layer: the window behind is covered, Escape closes, focus returns where it was),
@@ -37,15 +34,12 @@ use crate::components::command_bar::Facts;
 use crate::explorer::{NavOptions, explorer};
 use crate::kit::prelude::*;
 use crate::{core_bridge, persistence, state, t, theme};
-use gpui_kit::{ClipboardItem, HighlightStyle, ScrollStrategy, StyledText, Task, UniformListScrollHandle, WeakEntity};
+use gpui_kit::{HighlightStyle, ScrollStrategy, StyledText, Task, UniformListScrollHandle, WeakEntity};
 use std::future::Future;
 use std::ops::Range;
 use std::pin::Pin;
 use std::sync::Arc;
-use std::time::Duration;
 
-/// How long after the last key the calculator is asked: typing a long sum asks once.
-const CALC_DEBOUNCE: Duration = Duration::from_millis(60);
 /// The palette's width.
 const WIDTH: f32 = 640.;
 /// How far from the top it sits, of the window's height.
@@ -53,8 +47,6 @@ const TOP: f32 = 0.12;
 /// Rows seen at once before the list scrolls.
 const MOST_ROWS: usize = 11;
 
-/// Works out an expression in the background (the calculator).
-pub type CalcSource = Arc<dyn Fn(String) -> Pin<Box<dyn Future<Output = Result<String, String>> + Send>> + Send + Sync>;
 /// zoxide's folders and their scores, or none when it isn't installed.
 pub type ZoxideSource =
     Arc<dyn Fn() -> Pin<Box<dyn Future<Output = Result<Option<Vec<(String, f64)>>, String>> + Send>> + Send + Sync>;
@@ -72,21 +64,16 @@ pub type ToolsSource = Arc<dyn Fn(String) -> Pin<Box<dyn Future<Output = Tools> 
 /// Where the palette gets what takes work: glint-core in the app, fakes in tests.
 #[derive(Clone)]
 pub struct Sources {
-    /// The calculator.
-    pub calc: CalcSource,
     /// zoxide's folders, asked for when history is shared with it (Settings → History).
     pub zoxide: ZoxideSource,
     /// The editors, asked for when the palette opens.
     pub tools: ToolsSource,
-    /// How long to wait after a key before asking the calculator.
-    pub debounce: Duration,
 }
 
 impl Sources {
-    /// glint-core's `calc::calculate` and `zoxide::zoxide_folders`.
+    /// glint-core's `zoxide::zoxide_folders` and its openers.
     pub fn core() -> Self {
         Sources {
-            calc: Arc::new(|expression| Box::pin(glint_core::calc::calculate(expression))),
             zoxide: Arc::new(|| Box::pin(glint_core::zoxide::zoxide_folders())),
             tools: Arc::new(|_| {
                 Box::pin(async move {
@@ -96,7 +83,6 @@ impl Sources {
                     }
                 })
             }),
-            debounce: CALC_DEBOUNCE,
         }
     }
 }
@@ -124,8 +110,6 @@ pub struct Palette {
     /// The highlighted result.
     active: usize,
     scroll: UniformListScrollHandle,
-    answer: Option<commands::Answer>,
-    calc_task: Option<Task<()>>,
     _zoxide_task: Option<Task<()>>,
     _tools_task: Option<Task<()>>,
     _subscription: Subscription,
@@ -134,8 +118,7 @@ pub struct Palette {
 impl Palette {
     /// A palette over `inputs`, its box focused. Asks for zoxide's folders when `inputs` says they're shared.
     pub fn new(inputs: Inputs, sources: Sources, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let input = cx
-            .new(|cx| InputState::new(window, cx).placeholder(t!("Type a folder, a path or a command… (= for a sum)")));
+        let input = cx.new(|cx| InputState::new(window, cx).placeholder(t!("Type a folder, a path or a command…")));
         let subscription = cx.subscribe_in(&input, window, |this, _, event: &InputEvent, _, cx| {
             if matches!(event, InputEvent::Change) {
                 this.typed(cx);
@@ -156,8 +139,6 @@ impl Palette {
             rows: Vec::new(),
             active: 0,
             scroll: UniformListScrollHandle::new(),
-            answer: None,
-            calc_task: None,
             _zoxide_task: None,
             _tools_task: None,
             _subscription: subscription,
@@ -213,7 +194,7 @@ impl Palette {
         self.input.read(cx).value()
     }
 
-    /// The box changed: new results from the top, and the calculator asked if it's a sum.
+    /// The box changed: new results from the top.
     fn typed(&mut self, cx: &mut Context<Self>) {
         let text = self.text(cx);
         if text == self.query {
@@ -221,42 +202,14 @@ impl Palette {
         }
         self.query = text;
         self.active = 0;
-        self.calc_task = None;
-        if let Some(expression) = commands::expression_of(&self.query).filter(|e| !e.is_empty()) {
-            let already = self.answer.as_ref().is_some_and(|a| a.expression == expression);
-            if !already {
-                self.calc_task = Some(self.ask_calculator(expression, cx));
-            }
-        }
         self.remake_results();
         self.scroll.scroll_to_item(0, ScrollStrategy::Top);
         cx.notify();
     }
 
-    /// Works `expression` out in the background and, if it's still the sum in the box, shows the answer.
-    fn ask_calculator(&self, expression: String, cx: &mut Context<Self>) -> Task<()> {
-        let (calc, debounce) = (self.sources.calc.clone(), self.sources.debounce);
-        cx.spawn(async move |this, cx| {
-            if !debounce.is_zero() {
-                cx.background_executor().timer(debounce).await;
-            }
-            let outcome = core_bridge::run(calc(expression.clone())).await.and_then(|r| r);
-            let (text, ok) = match outcome {
-                Ok(text) => (text, true),
-                Err(reason) => (reason, false),
-            };
-            this.update(cx, |this, cx| {
-                this.answer = Some(commands::Answer { expression, text, ok });
-                this.remake_results();
-                cx.notify();
-            })
-            .ok();
-        })
-    }
-
     /// Ranks again for the box's text, keeping the highlight on the same row when it still exists.
     fn remake_results(&mut self) {
-        self.results = commands::results(&self.all, &self.query, self.answer.as_ref());
+        self.results = commands::results(&self.all, &self.query);
         self.rows = rows_for(&self.results, self.query.trim().is_empty());
         self.active = self.active.min(self.results.len().saturating_sub(1));
     }
@@ -308,11 +261,7 @@ impl Palette {
                 let active = *item == self.active;
                 let item = *item;
                 // A match in the label is highlighted; a folder's path, where the letters must be close together.
-                let typed = if commands::expression_of(&self.query).is_some() {
-                    SharedString::default()
-                } else {
-                    self.query.clone()
-                };
+                let typed = self.query.clone();
                 let tone = command.tone.and_then(theme::tailwind).unwrap_or(t.muted_foreground);
                 let highlight = |text: &SharedString, tight: bool| {
                     let ranges: Vec<(Range<usize>, HighlightStyle)> = if command.id == "go" {
@@ -434,7 +383,7 @@ fn rows_for(results: &[Command], empty: bool) -> Vec<Row> {
     let mut rows = Vec::with_capacity(results.len() + 2);
     for (i, command) in results.iter().enumerate() {
         let new_kind = i == 0 || results[i - 1].kind != command.kind;
-        if empty && new_kind && !is_calculator(command) {
+        if empty && new_kind {
             rows.push(Row::Header(if command.kind == Kind::Folder {
                 glint_model::english!("Go to")
             } else {
@@ -444,10 +393,6 @@ fn rows_for(results: &[Command], empty: bool) -> Vec<Row> {
         rows.push(Row::Item(i));
     }
     rows
-}
-
-fn is_calculator(command: &Command) -> bool {
-    command.id.starts_with("calc")
 }
 
 impl Render for Palette {
@@ -561,16 +506,11 @@ impl Render for Palette {
 /// Does what a result says. The palette is already closed, so the keyboard is back where it was.
 fn carry_out(run: Run, window: &mut Window, cx: &mut App) {
     match run {
-        Run::Nothing => {}
         Run::Navigate(path) => {
             explorer(cx).update(cx, |e, cx| e.navigate(path, NavOptions::default(), cx));
         }
         Run::GoTo(text) => {
             explorer(cx).update(cx, |e, cx| e.go_to(&text, cx).detach());
-        }
-        Run::Copy(text) => {
-            cx.write_to_clipboard(ClipboardItem::new_string(text.clone()));
-            window.push_notification(Notification::success(t!("Copied {text}", text = text)), cx);
         }
         // Dispatched once the palette's layer is gone, so the action reaches the view that had the keyboard.
         Run::Action(make) => {

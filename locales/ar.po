@@ -452,8 +452,8 @@ msgid "Quick Look"
 msgstr "نظرة سريعة"
 
 #: crates/glint-ui/src/actions.rs
-msgid "Command palette: folders and commands (= and a sum works it out)"
-msgstr "لوحة الأوامر: المجلدات والأوامر (اكتب = وعملية حسابية لحساب ناتجها)"
+msgid "Command palette: folders and commands"
+msgstr "لوحة الأوامر: المجلدات والأوامر"
 
 #: crates/glint-ui/src/actions.rs
 msgid "Search this folder and its subfolders: names, and inside the files"
@@ -4563,32 +4563,12 @@ msgid "Copy unbreakable permalink"
 msgstr "نسخ رابط دائم لا ينقطع"
 
 #: crates/glint-ui/src/components/palette/commands.rs
-msgid "Type a sum: 3 ft to cm, 1 GiB / (3 MB/s) to s, 0x1F + 1"
-msgstr "اكتب عملية حسابية: 3 ft to cm، 1 GiB / (3 MB/s) to s، 0x1F + 1"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Enter copies"
-msgstr "Enter للنسخ"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Hexadecimal"
-msgstr "ست عشري"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Binary"
-msgstr "ثنائي"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "{count} bytes"
-msgstr "{count} بايت"
-
-#: crates/glint-ui/src/components/palette/commands.rs
 msgid "Go to {path}"
 msgstr "الانتقال إلى {path}"
 
 #: crates/glint-ui/src/components/palette/mod.rs
-msgid "Type a folder, a path or a command… (= for a sum)"
-msgstr "اكتب مجلدًا أو مسارًا أو أمرًا… (= لعملية حسابية)"
+msgid "Type a folder, a path or a command…"
+msgstr "اكتب مجلدًا أو مسارًا أو أمرًا…"
 
 #: crates/glint-ui/src/components/palette/mod.rs
 msgid "Go to"
@@ -4606,10 +4586,6 @@ msgstr "أمر أو مجلد"
 #: crates/glint-ui/src/components/quick_search/mod.rs
 msgid "Results"
 msgstr "النتائج"
-
-#: crates/glint-ui/src/components/palette/mod.rs
-msgid "Copied {text}"
-msgstr "تم نسخ {text}"
 
 #: crates/glint-ui/src/components/pane_bars/mod.rs
 msgid "all drives"
@@ -11248,6 +11224,30 @@ msgstr "لعنصر داخل أرشيف، يعرض جزء المعاينة (Alt+P
 #: crates/glint-ui/src/workspace.rs
 msgid "Properties are for files on disk"
 msgstr "الخصائص متاحة للملفات الموجودة على القرص"
+
+#~ msgid "Command palette: folders and commands (= and a sum works it out)"
+#~ msgstr "لوحة الأوامر: المجلدات والأوامر (اكتب = وعملية حسابية لحساب ناتجها)"
+
+#~ msgid "Type a sum: 3 ft to cm, 1 GiB / (3 MB/s) to s, 0x1F + 1"
+#~ msgstr "اكتب عملية حسابية: 3 ft to cm، 1 GiB / (3 MB/s) to s، 0x1F + 1"
+
+#~ msgid "Enter copies"
+#~ msgstr "Enter للنسخ"
+
+#~ msgid "Hexadecimal"
+#~ msgstr "ست عشري"
+
+#~ msgid "Binary"
+#~ msgstr "ثنائي"
+
+#~ msgid "{count} bytes"
+#~ msgstr "{count} بايت"
+
+#~ msgid "Type a folder, a path or a command… (= for a sum)"
+#~ msgstr "اكتب مجلدًا أو مسارًا أو أمرًا… (= لعملية حسابية)"
+
+#~ msgid "Copied {text}"
+#~ msgstr "تم نسخ {text}"
 
 #~ msgid "In place (still opens normally)…"
 #~ msgstr "في مكانها (تُفتح كالمعتاد)…"

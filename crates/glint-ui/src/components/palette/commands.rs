@@ -1,4 +1,4 @@
-//! What Ctrl+K lists and how it ranks it: the commands, the folders you use, the calculator's answers.
+//! What Ctrl+K lists and how it ranks it: the commands and the folders you use.
 //!
 //! Everything here is plain data and plain functions, so the ranking and the lists are tested without a
 //! window. A [`Command`] says what it does as a [`Run`] value (not a closure), which the view carries out.
@@ -12,7 +12,6 @@ use crate::{i18n, t};
 use glint_core::openers::Opener;
 use glint_model::entries::{FileEntry, is_archive_file, is_archived, is_closed};
 use glint_model::file_types::PreviewKind;
-use glint_model::format::{format_count, format_size};
 use glint_model::grid::{TILE_SIZES, TileSize, zoom_tiles};
 use glint_model::groups::{GROUP_BYS, GroupBy};
 use glint_model::paths::{
@@ -86,14 +85,10 @@ pub enum WorkspaceDo {
 /// What choosing a result does. The view carries it out after closing the palette.
 #[derive(Clone, Debug)]
 pub enum Run {
-    /// Nothing (the calculator's hint, an answer that failed).
-    Nothing,
     /// Open this folder in the active tab.
     Navigate(String),
     /// Open what was typed (a path, "~", "%APPDATA%"…) in the active tab.
     GoTo(String),
-    /// Put this text on the clipboard and say so.
-    Copy(String),
     /// Run an action, as its key would.
     Action(ActionMaker),
     /// Something with no action.
@@ -1524,16 +1519,8 @@ pub fn looks_like_path(text: &str) -> bool {
     after_dots.is_some_and(|rest| rest.starts_with(['\\', '/']))
 }
 
-/// The query as an expression, when it begins with `=` (`expression`): `Some("")` for a bare `=`.
-pub fn expression_of(query: &str) -> Option<String> {
-    let rest = query
-        .trim_start_matches(glint_model::js::is_js_space)
-        .strip_prefix('=')?;
-    Some(rest.trim_matches(glint_model::js::is_js_space).to_string())
-}
-
-/// The commands that match `query`, best first, as the list shows them (without the calculator, and without
-/// "Go to"; see [`results`]).
+/// The commands that match `query`, best first, as the list shows them (without "Go to"; see
+/// [`results`]).
 ///
 /// Nothing typed: the folders used most, then every command. Otherwise a match in the label counts more than
 /// one only in a folder's path, where the letters typed must be close together (in a long path they'd turn up
@@ -1569,86 +1556,6 @@ pub fn rank(commands: &[Command], query: &str) -> Vec<Command> {
     scored.into_iter().take(MOST_MATCHES).map(|(_, c)| c.clone()).collect()
 }
 
-/// An expression's answer, or why there is none.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Answer {
-    /// The expression it answers (a later answer for an older expression isn't shown).
-    pub expression: String,
-    /// The value, or the reason.
-    pub text: String,
-    /// Whether it is a value.
-    pub ok: bool,
-}
-
-/// The calculator's rows for `expression` (what follows the `=`): the hint for a bare `=`, a wait or the
-/// reason for a failure, or the answer, with its hexadecimal, binary and byte-size forms for a whole number.
-pub fn calculator_rows(expression: &str, answer: Option<&Answer>) -> Vec<Command> {
-    let calc =
-        |id: &str, label: SharedString| Command::new(id, label, IconName::Calculator, Kind::Action, Run::Nothing);
-    if expression.is_empty() {
-        return vec![calc(
-            "calc",
-            t!("Type a sum: 3 ft to cm, 1 GiB / (3 MB/s) to s, 0x1F + 1"),
-        )];
-    }
-    let shown = answer.filter(|a| a.expression == expression);
-    let Some(shown) = shown.filter(|a| a.ok) else {
-        let mut row = calc(
-            "calc",
-            shown.map_or_else(|| SharedString::from("…"), |a| a.text.clone().into()),
-        );
-        row.detail = shown.map(|_| expression.to_string().into());
-        return vec![row];
-    };
-    let copies = |id: &str, label: String, detail: SharedString, icon: IconName| {
-        let mut row = Command::new(id, label.clone(), icon, Kind::Action, Run::Copy(label));
-        row.detail = Some(detail);
-        row.shortcut = Some(t!("Enter copies"));
-        row
-    };
-    let mut rows = vec![copies(
-        "calc",
-        format!("= {}", shown.text),
-        expression.to_string().into(),
-        IconName::Calculator,
-    )];
-    // The first row copies the bare value, not "= value".
-    rows[0].run = Run::Copy(shown.text.clone());
-    let clean: String = shown
-        .text
-        .chars()
-        .filter(|c| !matches!(c, ',' | '_') && !glint_model::js::is_js_space(*c))
-        .collect();
-    let digits = clean.strip_prefix(['+', '-']).unwrap_or(&clean);
-    let whole = !digits.is_empty() && digits.chars().all(|c| c.is_ascii_digit());
-    // Number.isSafeInteger: up to 2^53 - 1.
-    let parsed = if whole { clean.parse::<i64>().ok() } else { None };
-    if let Some(n) = parsed.filter(|n| (0..=9_007_199_254_740_991).contains(n)) {
-        let n = n as u64; // 0 <= n by the filter above
-        rows.push(copies(
-            "calc-hex",
-            format!("0x{n:X}"),
-            t!("Hexadecimal"),
-            IconName::Hash,
-        ));
-        if n <= 0xffff_ffff {
-            rows.push(copies("calc-bin", format!("0b{n:b}"), t!("Binary"), IconName::Binary));
-        }
-        if n >= 1024 {
-            rows.push(copies(
-                "calc-bytes",
-                format_size(n),
-                t!(
-                    "{count} bytes",
-                    count = format_count(usize::try_from(n).unwrap_or(usize::MAX))
-                ),
-                IconName::HardDrive,
-            ));
-        }
-    }
-    rows
-}
-
 /// The "Go to <text>" row for typed text that looks like a path.
 pub fn go_row(text: &str) -> Command {
     Command::new(
@@ -1660,12 +1567,8 @@ pub fn go_row(text: &str) -> Command {
     )
 }
 
-/// What the list shows for `query`: the calculator's rows after an `=`; otherwise [`rank`]'s matches, with "Go
-/// to" first when the text looks like a path.
-pub fn results(commands: &[Command], query: &str, answer: Option<&Answer>) -> Vec<Command> {
-    if let Some(expression) = expression_of(query) {
-        return calculator_rows(&expression, answer);
-    }
+/// What the list shows for `query`: [`rank`]'s matches, with "Go to" first when the text looks like a path.
+pub fn results(commands: &[Command], query: &str) -> Vec<Command> {
     let q = query.trim_matches(glint_model::js::is_js_space);
     let found = rank(commands, q);
     if !looks_like_path(q) {

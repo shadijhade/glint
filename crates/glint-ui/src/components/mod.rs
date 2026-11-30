@@ -30,7 +30,7 @@ pub mod git;
 pub mod hop;
 /// The item, background and folder menus, and Windows' own menu.
 pub mod menus;
-/// Ctrl+K: commands, folders by frecency, the calculator.
+/// Ctrl+K: commands, and folders by frecency.
 pub mod palette;
 /// The search bar and the closed-folder bar over each pane.
 pub mod pane_bars;

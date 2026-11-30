@@ -452,9 +452,8 @@ msgid "Quick Look"
 msgstr "Schnellansicht"
 
 #: crates/glint-ui/src/actions.rs
-msgid "Command palette: folders and commands (= and a sum works it out)"
-msgstr ""
-"Befehlspalette: Ordner und Befehle (mit = und einer Rechnung wird gerechnet)"
+msgid "Command palette: folders and commands"
+msgstr "Befehlspalette: Ordner und Befehle"
 
 #: crates/glint-ui/src/actions.rs
 msgid "Search this folder and its subfolders: names, and inside the files"
@@ -4564,32 +4563,12 @@ msgid "Copy unbreakable permalink"
 msgstr "Unzerbrechlichen Permalink kopieren"
 
 #: crates/glint-ui/src/components/palette/commands.rs
-msgid "Type a sum: 3 ft to cm, 1 GiB / (3 MB/s) to s, 0x1F + 1"
-msgstr "Eine Rechnung eingeben: 3 ft to cm, 1 GiB / (3 MB/s) to s, 0x1F + 1"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Enter copies"
-msgstr "Enter kopiert"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Hexadecimal"
-msgstr "Hexadezimal"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Binary"
-msgstr "Binär"
-
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "{count} bytes"
-msgstr "{count} Bytes"
-
-#: crates/glint-ui/src/components/palette/commands.rs
 msgid "Go to {path}"
 msgstr "Zu {path} wechseln"
 
 #: crates/glint-ui/src/components/palette/mod.rs
-msgid "Type a folder, a path or a command… (= for a sum)"
-msgstr "Ordner, Pfad oder Befehl eingeben… (= für eine Rechnung)"
+msgid "Type a folder, a path or a command…"
+msgstr "Ordner, Pfad oder Befehl eingeben…"
 
 #: crates/glint-ui/src/components/palette/mod.rs
 msgid "Go to"
@@ -4607,10 +4586,6 @@ msgstr "Befehl oder Ordner"
 #: crates/glint-ui/src/components/quick_search/mod.rs
 msgid "Results"
 msgstr "Ergebnisse"
-
-#: crates/glint-ui/src/components/palette/mod.rs
-msgid "Copied {text}"
-msgstr "{text} kopiert"
 
 #: crates/glint-ui/src/components/pane_bars/mod.rs
 msgid "all drives"
@@ -11106,6 +11081,32 @@ msgstr ""
 #: crates/glint-ui/src/workspace.rs
 msgid "Properties are for files on disk"
 msgstr "Eigenschaften gibt es für Dateien auf dem Datenträger"
+
+#~ msgid "Command palette: folders and commands (= and a sum works it out)"
+#~ msgstr ""
+#~ "Befehlspalette: Ordner und Befehle (mit = und einer Rechnung wird "
+#~ "gerechnet)"
+
+#~ msgid "Type a sum: 3 ft to cm, 1 GiB / (3 MB/s) to s, 0x1F + 1"
+#~ msgstr "Eine Rechnung eingeben: 3 ft to cm, 1 GiB / (3 MB/s) to s, 0x1F + 1"
+
+#~ msgid "Enter copies"
+#~ msgstr "Enter kopiert"
+
+#~ msgid "Hexadecimal"
+#~ msgstr "Hexadezimal"
+
+#~ msgid "Binary"
+#~ msgstr "Binär"
+
+#~ msgid "{count} bytes"
+#~ msgstr "{count} Bytes"
+
+#~ msgid "Type a folder, a path or a command… (= for a sum)"
+#~ msgstr "Ordner, Pfad oder Befehl eingeben… (= für eine Rechnung)"
+
+#~ msgid "Copied {text}"
+#~ msgstr "{text} kopiert"
 
 #~ msgid "In place (still opens normally)…"
 #~ msgstr "An Ort und Stelle (öffnet sich weiter normal)…"

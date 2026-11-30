@@ -1,8 +1,8 @@
 //! Tests of the palette: what is ranked and listed (plain data), and, in a headless window over a fake disk,
 //! what is drawn and what keys and clicks do: a command dispatches its action, a folder opens in the active
-//! tab, the calculator's answer is copied, Escape closes, an Arabic name.
+//! tab, Escape closes, an Arabic name.
 
-use super::commands::{self, Answer, Command, Inputs, Kind, Run};
+use super::commands::{self, Command, Inputs, Kind, Run};
 use super::*;
 use crate::actions;
 use crate::explorer::fake::{FakeDisk, file, folder};
@@ -13,7 +13,6 @@ use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
 use gpui_kit::{TestAppContext, VisualTestContext};
 use std::cell::RefCell;
 use std::rc::Rc;
-use std::sync::Mutex;
 
 const NOW: i64 = 1_800_000_000_000;
 const DAY: i64 = 86_400_000;
@@ -194,82 +193,11 @@ fn typed_locations_get_a_go_to_line_first() {
         assert!(!commands::looks_like_path(text), "{text}");
     }
     let all = commands::all(&inputs());
-    let shown = commands::results(&all, "C:\\Users", None);
+    let shown = commands::results(&all, "C:\\Users");
     assert_eq!(shown[0].id, "go");
     assert_eq!(shown[0].label, "Go to C:\\Users");
     assert!(matches!(&shown[0].run, Run::GoTo(text) if text == "C:\\Users"));
-    assert!(commands::results(&all, "dl", None).iter().all(|c| c.id != "go"));
-}
-
-#[test]
-fn the_equals_sign_makes_the_calculators_rows() {
-    let _guard = testing::lock();
-    assert_eq!(commands::expression_of("= 3 ft"), Some("3 ft".into()));
-    assert_eq!(commands::expression_of("  ="), Some(String::new()));
-    assert_eq!(commands::expression_of("3 = 3"), None);
-    let all = commands::all(&inputs());
-
-    // A bare `=`: the hint.
-    let hint = commands::results(&all, "=", None);
-    assert_eq!(hint.len(), 1);
-    assert!(hint[0].label.starts_with("Type a sum:") && matches!(hint[0].run, Run::Nothing));
-    // Waiting for the answer.
-    assert_eq!(commands::results(&all, "= 1+1", None)[0].label, "…");
-    // An answer for an older sum isn't shown.
-    let old = Answer {
-        expression: "1+".into(),
-        text: "2".into(),
-        ok: true,
-    };
-    assert_eq!(commands::results(&all, "= 1+1", Some(&old))[0].label, "…");
-    // A failure says why, with the sum.
-    let bad = Answer {
-        expression: "oops".into(),
-        text: "unknown identifier".into(),
-        ok: false,
-    };
-    let failed = commands::results(&all, "= oops", Some(&bad));
-    assert_eq!(failed.len(), 1);
-    assert_eq!(failed[0].label, "unknown identifier");
-    assert_eq!(failed[0].detail.as_deref(), Some("oops"));
-    assert!(matches!(failed[0].run, Run::Nothing));
-
-    // A value: Enter copies it; a whole number also comes in hexadecimal, binary and as a size.
-    let big = Answer {
-        expression: "1024*4".into(),
-        text: "4,096".into(),
-        ok: true,
-    };
-    let rows = commands::results(&all, "= 1024*4", Some(&big));
-    assert_eq!(rows[0].label, "= 4,096");
-    assert_eq!(rows[0].detail.as_deref(), Some("1024*4"));
-    assert_eq!(rows[0].shortcut.as_deref(), Some("Enter copies"));
-    assert!(matches!(&rows[0].run, Run::Copy(text) if text == "4,096"));
-    let labels: Vec<_> = rows.iter().map(|r| r.label.to_string()).collect();
-    assert_eq!(labels, ["= 4,096", "0x1000", "0b1000000000000", "4.0 KB"]);
-    assert_eq!(rows[3].detail.as_deref(), Some("4,096 bytes"));
-    // Small numbers have no size; ones with units have no other forms.
-    let small = Answer {
-        expression: "0x1F + 1".into(),
-        text: "32".into(),
-        ok: true,
-    };
-    assert_eq!(commands::results(&all, "= 0x1F + 1", Some(&small)).len(), 3);
-    let unit = Answer {
-        expression: "3 ft to cm".into(),
-        text: "91.44 cm".into(),
-        ok: true,
-    };
-    assert_eq!(commands::results(&all, "= 3 ft to cm", Some(&unit)).len(), 1);
-    // Too big for a safe integer, and negative: only the value.
-    for text in ["9007199254740993", "-5", "3.5"] {
-        let answer = Answer {
-            expression: "x".into(),
-            text: text.into(),
-            ok: true,
-        };
-        assert_eq!(commands::calculator_rows("x", Some(&answer)).len(), 1, "{text}");
-    }
+    assert!(commands::results(&all, "dl").iter().all(|c| c.id != "go"));
 }
 
 #[test]
@@ -301,14 +229,6 @@ fn every_icon_the_palette_draws_is_in_the_embedded_assets() {
         tab: Some(crate::explorer::TabId(1)),
         ..inputs()
     });
-    shown.extend(commands::calculator_rows(
-        "x",
-        Some(&Answer {
-            expression: "x".into(),
-            text: "4096".into(),
-            ok: true,
-        }),
-    ));
     shown.push(commands::go_row("C:\\"));
     for command in shown {
         let path = command.icon.path();
@@ -339,7 +259,6 @@ struct World {
     cx: VisualTestContext,
     explorer: Entity<Explorer>,
     got: Rc<RefCell<Vec<&'static str>>>,
-    asked: Arc<Mutex<Vec<String>>>,
 }
 
 fn state_file(name: &str) -> std::path::PathBuf {
@@ -409,14 +328,13 @@ fn world(cx: &mut TestAppContext, name: &str) -> World {
         cx: visual,
         explorer,
         got,
-        asked: Arc::new(Mutex::new(Vec::new())),
     };
     world.settle(|w| w.path() == HOME);
     world
 }
 
 impl World {
-    /// Lets background work (the listing, the calculator on core's runtime) come back until `done`.
+    /// Lets background work (the listing, zoxide's folders on core's runtime) come back until `done`.
     fn settle(&mut self, mut done: impl FnMut(&mut World) -> bool) {
         for _ in 0..400 {
             self.cx.run_until_parked();
@@ -434,26 +352,14 @@ impl World {
         })
     }
 
-    /// Sources that answer a few sums, remember what they were asked, and share these zoxide folders.
+    /// Sources that share these zoxide folders.
     fn sources(&self, zoxide: Vec<(String, f64)>) -> Sources {
-        let asked = self.asked.clone();
         Sources {
-            calc: Arc::new(move |expression| {
-                asked.lock().unwrap().push(expression.clone());
-                Box::pin(async move {
-                    match expression.as_str() {
-                        "3 ft to cm" => Ok("91.44 cm".to_string()),
-                        "1024*4" => Ok("4096".to_string()),
-                        other => Err(format!("unknown: {other}")),
-                    }
-                })
-            }),
             zoxide: Arc::new(move || {
                 let folders = zoxide.clone();
                 Box::pin(async move { Ok(Some(folders)) })
             }),
             tools: Arc::new(|_| Box::pin(async { Tools::default() })),
-            debounce: Duration::ZERO,
         }
     }
 
@@ -621,48 +527,6 @@ fn typed_paths_are_gone_to(cx: &mut TestAppContext) {
     assert_eq!(w.results()[0], format!("Go to {DOCUMENTS}"));
     w.press("enter");
     w.settle(|w| w.path() == DOCUMENTS);
-}
-
-#[gpui_kit::test]
-fn the_calculators_answer_is_worked_out_in_the_background_and_enter_copies_it(cx: &mut TestAppContext) {
-    let _guard = testing::lock();
-    let mut w = world(cx, "calc");
-    w.open();
-    w.type_text("= 1024*4");
-    // Asked once, off the UI thread; the row says so until the answer comes.
-    w.settle(|w| w.results().first().is_some_and(|r| r == "= 4096"));
-    assert_eq!(*w.asked.lock().unwrap(), vec!["1024*4".to_string()]);
-    assert_eq!(w.results(), ["= 4096", "0x1000", "0b1000000000000", "4.0 KB"]);
-    assert!(w.has("= 4096"));
-    // Enter copies the value, closes, and says so.
-    w.press("enter");
-    assert!(!w.is_open());
-    let copied =
-        w.cx.update(|_, cx| cx.read_from_clipboard().and_then(|item| item.text()));
-    assert_eq!(copied.as_deref(), Some("4096"));
-    w.cx.update(|window, cx| window.render_frame(cx));
-
-    // A sum that fails says why and does nothing.
-    w.open();
-    w.type_text("= nonsense");
-    w.settle(|w| w.results().first().is_some_and(|r| r == "unknown: nonsense"));
-    w.press("enter");
-    assert!(!w.is_open());
-    let copied =
-        w.cx.update(|_, cx| cx.read_from_clipboard().and_then(|item| item.text()));
-    assert_eq!(copied.as_deref(), Some("4096"), "nothing new was copied");
-}
-
-#[gpui_kit::test]
-fn an_answer_for_an_older_sum_never_replaces_the_one_in_the_box(cx: &mut TestAppContext) {
-    let _guard = testing::lock();
-    let mut w = world(cx, "stale");
-    w.open();
-    w.type_text("= 3 ft to cm");
-    w.type_text("0");
-    w.settle(|w| w.asked.lock().unwrap().len() == 2);
-    w.settle(|w| w.results().first().is_some_and(|r| r == "unknown: 3 ft to cm0"));
-    assert_eq!(w.results().len(), 1);
 }
 
 #[gpui_kit::test]
