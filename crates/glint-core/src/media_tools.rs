@@ -219,6 +219,7 @@ fn run(command: Command, seconds: f64, part: &(dyn Fn(f32) + Sync)) -> Result<()
         }
     })
     .map(drop)
+    .map_err(|e| e.to_string())
 }
 
 /// The arguments of the H.264 encoder `encoder`, for a copy that is quick to make and looks as it should.

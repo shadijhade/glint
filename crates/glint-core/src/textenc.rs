@@ -161,7 +161,7 @@ pub async fn text_to_utf8(
             &|p| {
                 let _ = on_progress.send(p);
             },
-            |job, _part, work| {
+            |job, _part, work| -> Result<_, String> {
                 let path = &job.inputs[0];
                 let bytes = std::fs::read(path).map_err(|e| crate::fsx::file_error(&e))?;
                 let text = match &encoding {
@@ -195,6 +195,7 @@ pub async fn text_to_utf8(
                 Ok(vec![made])
             },
         )
+        .map_err(|e| e.to_string())
     })
     .await
 }

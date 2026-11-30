@@ -11,13 +11,64 @@
 use crate::fsx;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
+use std::fmt::Display;
 use std::fs;
-use std::io::{BufRead, BufReader, Read};
+use std::io::{self, BufRead, BufReader, Read};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
+
+/// Why an action couldn't start.
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    #[error("“{0}” can't be part of a file name")]
+    BadSuffix(String),
+    #[error("“{0}” can't be a folder's name")]
+    BadFolder(String),
+    #[error("A job has no files")]
+    NoFiles,
+}
+
+/// Why a job made nothing. The report has the text.
+#[derive(Debug, thiserror::Error)]
+enum JobError<E> {
+    /// The work folder couldn't be made.
+    #[error(transparent)]
+    Folder(io::Error),
+    #[error("{0}")]
+    Make(E),
+    #[error("Nothing was made")]
+    Nothing,
+}
+
+/// Why a file that was made couldn't be put in its place.
+#[derive(Debug, thiserror::Error)]
+pub enum PlaceError {
+    #[error("{}: {error}", folder.display())]
+    Folder { folder: PathBuf, error: io::Error },
+    #[error(transparent)]
+    File(#[from] fsx::Error),
+}
+
+/// Why a tool's run failed.
+#[derive(Debug, thiserror::Error)]
+pub enum ToolError {
+    #[error("cancelled")]
+    Cancelled,
+    #[error("Couldn't start {name}: {error}")]
+    Start { name: String, error: io::Error },
+    #[error("{0} has no output")]
+    NoOutput(String),
+    /// The last lines it printed.
+    #[error("{0}")]
+    Said(String),
+    #[error("{name} stopped with exit code {code}")]
+    Exit { name: String, code: i32 },
+    #[error(transparent)]
+    Io(#[from] io::Error),
+}
 
 /// Where what's made goes.
 #[derive(Deserialize, Clone, Debug, PartialEq)]
@@ -91,12 +142,10 @@ pub fn valid_name(name: &str, empty: bool) -> bool {
 }
 
 /// Checks `output`'s names before anything starts.
-pub fn check(output: &Output) -> Result<(), String> {
+pub fn check(output: &Output) -> Result<(), Error> {
     match output {
-        Output::Beside { suffix } if !valid_name(suffix, true) => {
-            Err(format!("“{suffix}” can't be part of a file name"))
-        }
-        Output::Folder { name } if !valid_name(name, false) => Err(format!("“{name}” can't be a folder's name")),
+        Output::Beside { suffix } if !valid_name(suffix, true) => Err(Error::BadSuffix(suffix.clone())),
+        Output::Folder { name } if !valid_name(name, false) => Err(Error::BadFolder(name.clone())),
         _ => Ok(()),
     }
 }
@@ -122,10 +171,13 @@ pub fn destination(first: &Path, made: &Path, output: &Output) -> (PathBuf, Stri
 }
 
 /// Puts `made` at `folder\name`, or at "name (2)" and so on when that's taken: where it went.
-pub fn place(made: &Path, folder: &Path, name: &str) -> Result<String, String> {
-    fs::create_dir_all(folder).map_err(|e| format!("{}: {e}", folder.display()))?;
+pub fn place(made: &Path, folder: &Path, name: &str) -> Result<String, PlaceError> {
+    fs::create_dir_all(folder).map_err(|error| PlaceError::Folder {
+        folder: folder.to_path_buf(),
+        error,
+    })?;
     // A file of the name, made new (so nothing's overwritten), that the rename then replaces.
-    let to = fsx::create_numbered(&folder.to_string_lossy(), name, false).map_err(|e| e.to_string())?;
+    let to = fsx::create_numbered(&folder.to_string_lossy(), name, false)?;
     if let Err(e) = fs::rename(made, &to) {
         let _ = fs::remove_file(&to);
         // Another drive than the work folder's (it never is, but a link may say so): copy instead.
@@ -133,7 +185,7 @@ pub fn place(made: &Path, folder: &Path, name: &str) -> Result<String, String> {
             let _ = fs::remove_file(made);
             return Ok(to);
         }
-        return Err(fsx::file_error(&e));
+        return Err(fsx::Error::File(e).into());
     }
     Ok(to)
 }
@@ -147,7 +199,7 @@ fn work_of(first: &Path, tag: &str) -> PathBuf {
 }
 
 /// What one job made (by its index), or why it didn't.
-type Made = (usize, Result<Vec<PathBuf>, String>);
+type Made<E> = (usize, Result<Vec<PathBuf>, JobError<E>>);
 
 /// Runs `jobs`, `at_once` at a time, each made by `make(job, part, work)` into `work` (a folder of its
 /// own; `part` reports how far the job is), then placed as `output` says. `tag` names the work folders.
@@ -156,7 +208,7 @@ type Made = (usize, Result<Vec<PathBuf>, String>);
     clippy::too_many_arguments,
     reason = "independent inputs of one run: jobs, output directory, stop flag and two callbacks"
 )]
-pub fn run<F>(
+pub fn run<E, F>(
     owner: isize,
     tag: &str,
     jobs: &[Job],
@@ -165,18 +217,19 @@ pub fn run<F>(
     stop: &AtomicBool,
     progress: &(dyn Fn(Progress) + Sync),
     make: F,
-) -> Result<Report, String>
+) -> Result<Report, Error>
 where
-    F: Fn(&Job, &(dyn Fn(f32) + Sync), &Path) -> Result<Vec<PathBuf>, String> + Sync,
+    E: Display + Send,
+    F: Fn(&Job, &(dyn Fn(f32) + Sync), &Path) -> Result<Vec<PathBuf>, E> + Sync,
 {
     let started = Instant::now();
     check(output)?;
     if jobs.iter().any(|j| j.inputs.is_empty()) {
-        return Err("A job has no files".into());
+        return Err(Error::NoFiles);
     }
     let next = AtomicUsize::new(0);
     let done = AtomicUsize::new(0);
-    let results: Mutex<Vec<Made>> = Mutex::new(Vec::new());
+    let results: Mutex<Vec<Made<E>>> = Mutex::new(Vec::new());
     std::thread::scope(|scope| {
         for _ in 0..at_once.max(1).min(jobs.len()) {
             scope.spawn(|| {
@@ -205,18 +258,15 @@ where
                         })
                     };
                     let made = fs::create_dir_all(&own)
-                        .map_err(|e| e.to_string())
-                        .and_then(|()| make(job, &part, &own));
-                    if made.as_ref().err().is_some_and(|e| e == "cancelled") {
-                        break;
-                    }
-                    let made = made.and_then(|files| {
-                        if files.is_empty() {
-                            Err("Nothing was made".to_string())
-                        } else {
-                            Ok(files)
-                        }
-                    });
+                        .map_err(JobError::Folder)
+                        .and_then(|()| make(job, &part, &own).map_err(JobError::Make))
+                        .and_then(|files| {
+                            if files.is_empty() {
+                                Err(JobError::Nothing)
+                            } else {
+                                Ok(files)
+                            }
+                        });
                     results.lock().unwrap_or_else(|e| e.into_inner()).push((i, made));
                     progress(Progress {
                         done: done.fetch_add(1, Ordering::SeqCst) + 1,
@@ -303,10 +353,10 @@ where
                     .sum::<u64>();
                 report.made.extend(placed);
                 if let Some(why) = failure {
-                    report.failed.push((first, why));
+                    report.failed.push((first, why.to_string()));
                 }
             }
-            Err(why) => report.failed.push((first, why)),
+            Err(why) => report.failed.push((first, why.to_string())),
         }
     }
     // Sizes of what was replaced come from the Recycle Bin's copies.
@@ -332,31 +382,35 @@ pub struct Said {
 }
 
 /// Runs `command` without a console window, in a job that ends it with Glint, until it ends or `stop`
-/// is set ("cancelled"). Each line of its standard output goes to `on_line` (and is kept too); its
+/// is set ([`ToolError::Cancelled`]). Each line of its standard output goes to `on_line` (and is kept too); its
 /// error output is kept. A tool that fails says so with its last error lines.
 pub fn run_tool(
     mut command: Command,
     name: &str,
     stop: &AtomicBool,
     mut on_line: impl FnMut(&str),
-) -> Result<Said, String> {
+) -> Result<Said, ToolError> {
     command
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
     crate::proc::no_window(&mut command);
-    let mut child = command.spawn().map_err(|e| format!("Couldn't start {name}: {e}"))?;
+    let mut child = command.spawn().map_err(|error| ToolError::Start {
+        name: name.to_string(),
+        error,
+    })?;
     let job = crate::proc::Job::ending().ok();
     if let Some(job) = &job {
         let _ = job.assign(&child);
     }
-    let mut stderr = child.stderr.take().ok_or_else(|| format!("{name} has no output"))?;
+    let no_output = || ToolError::NoOutput(name.to_string());
+    let mut stderr = child.stderr.take().ok_or_else(no_output)?;
     let errors = std::thread::spawn(move || {
         let mut bytes = Vec::new();
         let _ = stderr.read_to_end(&mut bytes);
         String::from_utf8_lossy(&bytes).into_owned()
     });
-    let stdout = child.stdout.take().ok_or_else(|| format!("{name} has no output"))?;
+    let stdout = child.stdout.take().ok_or_else(no_output)?;
     let (lines_tx, lines_rx) = std::sync::mpsc::channel::<String>();
     let reader = std::thread::spawn(move || {
         for line in BufReader::new(stdout).split(b'\n').map_while(Result::ok) {
@@ -378,7 +432,7 @@ pub fn run_tool(
         if stop.load(Ordering::SeqCst) {
             let _ = child.kill();
             let _ = child.wait();
-            return Err("cancelled".into());
+            return Err(ToolError::Cancelled);
         }
         match child.try_wait() {
             Ok(Some(status)) => break status,
@@ -389,7 +443,7 @@ pub fn run_tool(
                     out.push('\n');
                 }
             }
-            Err(e) => return Err(e.to_string()),
+            Err(e) => return Err(e.into()),
         }
     };
     let _ = reader.join();
@@ -408,9 +462,12 @@ pub fn run_tool(
             .collect();
         let tail = last.iter().rev().take(2).rev().cloned().collect::<Vec<_>>().join(" · ");
         return Err(if tail.is_empty() {
-            format!("{name} stopped with exit code {}", status.code().unwrap_or(-1))
+            ToolError::Exit {
+                name: name.to_string(),
+                code: status.code().unwrap_or(-1),
+            }
         } else {
-            tail
+            ToolError::Said(tail)
         });
     }
     Ok(Said { stdout: out, stderr })
@@ -513,11 +570,11 @@ mod tests {
             2,
             &stop,
             &|_| {},
-            |job, part, work| {
+            |job, part, work| -> io::Result<_> {
                 part(0.5);
-                let text = fs::read_to_string(&job.inputs[0]).map_err(|e| e.to_string())?;
+                let text = fs::read_to_string(&job.inputs[0])?;
                 let made = renamed(work, &job.inputs[0], "out");
-                fs::write(&made, text.to_uppercase()).map_err(|e| e.to_string())?;
+                fs::write(&made, text.to_uppercase())?;
                 Ok(vec![made])
             },
         )
@@ -548,7 +605,18 @@ mod tests {
         let err = run_tool(command, "cmd", &stop, |l| lines.push(l.to_string()))
             .err()
             .unwrap();
-        assert!(err.contains("oops"), "{err}");
+        assert!(matches!(&err, ToolError::Said(said) if said.contains("oops")), "{err}");
         assert_eq!(lines, ["first "]);
+
+        let run = |program: &str, args: &[&str], stop| {
+            let mut command = Command::new(program);
+            command.args(args);
+            run_tool(command, "it", &AtomicBool::new(stop), |_| {}).err().unwrap()
+        };
+        let silent = run("cmd", &["/c", "exit 3"], false);
+        assert_eq!(silent.to_string(), "it stopped with exit code 3");
+        let missing = run("glint-no-such-program", &[], false);
+        assert!(missing.to_string().starts_with("Couldn't start it: "), "{missing}");
+        assert!(matches!(run("cmd", &["/c", "exit"], true), ToolError::Cancelled));
     }
 }
