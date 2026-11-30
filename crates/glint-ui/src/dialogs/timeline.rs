@@ -1423,7 +1423,7 @@ mod tests {
     }
 
     #[test]
-    fn the_time_windows_are_the_typescripts() {
+    fn the_six_time_windows() {
         let _guard = testing::lock();
         let all = windows();
         let shorts: Vec<_> = all.iter().map(|w| w.0).collect();

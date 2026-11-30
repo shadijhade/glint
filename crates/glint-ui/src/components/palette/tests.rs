@@ -149,7 +149,7 @@ fn what_is_offered_follows_the_tab() {
 }
 
 #[test]
-fn keys_are_worded_as_the_typescript_did() {
+fn how_keys_are_worded() {
     assert_eq!(commands::describe_keys("ctrl-shift-n"), "Ctrl+Shift+N");
     assert_eq!(commands::describe_keys("alt-left"), "Alt+Left");
     assert_eq!(commands::describe_keys("ctrl--"), "Ctrl+-");

@@ -987,7 +987,7 @@ mod tests {
     }
 
     #[test]
-    fn languages_follow_the_typescript_table() {
+    fn languages_follow_the_extension_table() {
         for (ext, language) in [
             ("rs", "rust"),
             ("ts", "typescript"),

@@ -215,7 +215,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn shares_read_as_the_typescript_wrote_them() {
+    fn how_shares_read() {
         assert_eq!(share(50., 100.), "50%");
         assert_eq!(share(10., 100.), "10%");
         assert_eq!(share(9.96, 100.), "10.0%");

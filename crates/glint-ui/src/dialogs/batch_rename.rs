@@ -2442,7 +2442,7 @@ mod tests {
     // ---- The pure parts ----
 
     #[test]
-    fn stems_and_extensions_split_as_the_typescript_did() {
+    fn where_stems_and_extensions_split() {
         assert_eq!(split_stem_ext("report.final.pdf", false), ("report.final", "pdf"));
         assert_eq!(split_stem_ext("backup.tar.gz", false), ("backup", "tar.gz"));
         assert_eq!(split_stem_ext("Makefile", false), ("Makefile", ""));
@@ -2454,7 +2454,7 @@ mod tests {
     }
 
     #[test]
-    fn case_modes_follow_the_typescript() {
+    fn each_case_mode_changes_a_name() {
         assert_eq!(transform_case("My File", CaseMode::Lower), "my file");
         assert_eq!(transform_case("My File", CaseMode::Upper), "MY FILE");
         assert_eq!(transform_case("My File", CaseMode::None), "My File");
@@ -2556,7 +2556,7 @@ mod tests {
     }
 
     #[test]
-    fn tokens_are_replaced_in_order_so_a_stem_with_one_is_numbered_as_the_typescript_did() {
+    fn tokens_are_replaced_in_order_so_a_stem_with_one_is_numbered() {
         let sim = run(&[item("C:\\a", "x{n}y.txt")], &rules("{name}"));
         assert_eq!(names(&sim), ["x1y.txt"]);
     }
@@ -2841,7 +2841,7 @@ mod tests {
     }
 
     #[test]
-    fn numbers_typed_into_the_boxes_are_read_like_the_typescript_read_them() {
+    fn how_numbers_typed_into_the_boxes_are_read() {
         assert_eq!(whole_number("12", 0), 12);
         assert_eq!(whole_number(" -3 ", 0), -3);
         assert_eq!(whole_number("", 1), 1);

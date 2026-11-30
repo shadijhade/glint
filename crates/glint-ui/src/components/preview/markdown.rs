@@ -648,7 +648,7 @@ mod tests {
     }
 
     #[test]
-    fn links_go_where_the_typescript_sent_them() {
+    fn where_each_link_goes() {
         let h = headings("# My Title\n");
         let folder = "C:\\docs\\notes";
         let root = "C:\\";

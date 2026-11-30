@@ -568,7 +568,7 @@ fn a_pinned_share_sits_below_the_recycle_bin_and_takes_a_name_from_the_rename_bo
 }
 
 #[gpui_kit::test]
-fn the_tree_opens_and_closes_from_the_keyboard_as_the_typescript_did(cx: &mut TestAppContext) {
+fn the_tree_opens_and_closes_from_the_keyboard(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut w = world(cx, "keys");
     w.focus();

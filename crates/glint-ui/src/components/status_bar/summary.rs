@@ -1019,7 +1019,7 @@ mod tests {
     }
 
     #[test]
-    fn segment_and_chip_titles_read_as_the_typescript_did() {
+    fn how_segment_and_chip_titles_read() {
         let _guard = testing::lock();
         let folders = Category {
             group: FOLDERS,

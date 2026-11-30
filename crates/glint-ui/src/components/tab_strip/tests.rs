@@ -150,7 +150,7 @@ fn clicking_shows_a_tab_the_x_and_a_middle_click_close_it_and_plus_adds_one(cx: 
 }
 
 #[gpui_kit::test]
-fn the_tab_menu_has_the_typescripts_items(cx: &mut TestAppContext) {
+fn the_tab_menus_items(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let (mut cx, _) = open(cx, false);
     act(&mut cx, |e, cx| e.new_tab(Some("C:\\a"), cx));

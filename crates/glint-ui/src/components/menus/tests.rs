@@ -119,7 +119,7 @@ pub(super) fn an_archive() -> glint_model::entries::InArchive {
 }
 
 #[test]
-fn a_file_gets_the_typescripts_items_in_its_order() {
+fn a_file_gets_its_items_in_order() {
     let _guard = english();
     let menu = item_menu(&[text("alpha.txt")], &ctx());
     assert_eq!(

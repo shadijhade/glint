@@ -1170,12 +1170,12 @@ mod tests {
     }
 
     #[test]
-    fn colors_follow_the_typescript() {
+    fn each_tag_gets_its_color() {
         let _guard = testing::lock();
         // A color tag has its own color, in any case; the rest are picked from the name's hash.
         assert_eq!(tag_color("red"), tag_color("RED"));
         assert_eq!(tag_color("Red"), gpui_kit::rgb(0xef4444).into());
-        // JS: hash of "work" = ((119*31+111)*31+114)*31+107 = 3_636_433 -> 3636433 % 8 = 1 -> teal.
+        // The hash of "work" = ((119*31+111)*31+114)*31+107 = 3_636_433 -> 3636433 % 8 = 1 -> teal.
         assert_eq!(tag_color("Work"), gpui_kit::rgb(0x14b8a6).into());
         // Arabic and emoji names get a color without trouble.
         let _ = tag_color("ضريبة 2026");
@@ -1184,7 +1184,7 @@ mod tests {
     }
 
     #[test]
-    fn typed_text_shared_tags_toggles_and_offers_read_as_the_typescript_did() {
+    fn how_typed_text_shared_tags_toggles_and_offers_read() {
         assert_eq!(parse_typed(" Work ,, Taxes 2026 ,Red,"), ["Work", "Taxes 2026", "Red"]);
         assert!(parse_typed("  , ").is_empty());
         // The comma of the keyboard in use: Chinese (and its listing comma), Arabic.

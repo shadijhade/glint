@@ -33,7 +33,7 @@ fn job(id: u64, state: &str) -> JobView {
 // ---- Words -------------------------------------------------------------------------------------------
 
 #[test]
-fn time_left_and_time_taken_round_as_the_typescript_did() {
+fn time_left_and_time_taken_round() {
     let _guard = testing::lock();
     let mut j = job(1, "copying");
     // 600 bytes at 100 B/s: 6 s. Under a second still says 1 s.
@@ -69,7 +69,7 @@ fn time_left_and_time_taken_round_as_the_typescript_did() {
 }
 
 #[test]
-fn titles_and_status_lines_read_as_the_typescript_wrote_them() {
+fn how_titles_and_status_lines_read() {
     let _guard = testing::lock();
     let mut j = job(1, "copying");
     assert_eq!(job_title(&j), "Copying 2 items to “Backup”");
@@ -126,7 +126,7 @@ fn titles_and_status_lines_read_as_the_typescript_wrote_them() {
 }
 
 #[test]
-fn state_words_are_the_typescripts() {
+fn each_state_has_its_words() {
     let _guard = testing::lock();
     for (state, text) in [
         ("waiting", "Waiting its turn"),

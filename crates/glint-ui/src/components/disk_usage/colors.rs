@@ -355,7 +355,7 @@ mod tests {
     }
 
     #[test]
-    fn growth_bands_follow_the_typescript() {
+    fn growth_falls_in_its_bands() {
         let mb = f64::from(1u32 << 20);
         let map = map_with(
             vec![
@@ -393,7 +393,7 @@ mod tests {
     }
 
     #[test]
-    fn the_light_and_dark_palettes_differ_where_the_typescripts_did() {
+    fn where_the_light_and_dark_palettes_differ() {
         let (light, dark) = (MapColors::new(&Tokens::light()), MapColors::new(&Tokens::dark()));
         assert_eq!((light.lightness, dark.lightness), (63., 43.));
         // Frames get further from the background with depth in both themes.

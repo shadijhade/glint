@@ -125,7 +125,7 @@ mod tests {
     }
 
     #[test]
-    fn extension_lists_cover_the_typescript_arrays() {
+    fn browsed_and_on_request_extensions_are_told_apart() {
         assert!(is_browsed_ext("DMG") && is_browsed_ext("tgz"));
         assert!(!is_browsed_ext("docx"));
         assert!(!is_browsed_ext("ncdu"), "ncdu exports open like any unknown file now");

@@ -1044,7 +1044,7 @@ fn the_bar_folds_as_it_narrows_and_unfolds_as_it_widens(cx: &mut TestAppContext)
 }
 
 #[gpui_kit::test]
-fn each_fold_hides_what_the_typescript_hid(cx: &mut TestAppContext) {
+fn what_each_fold_hides(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut rig = open(cx, false, 1400.);
     rig.go("C:\\Work");

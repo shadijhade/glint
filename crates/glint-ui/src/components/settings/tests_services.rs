@@ -118,7 +118,7 @@ fn agents_copy_their_setup_and_undo_what_they_did(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn file_explorer_switches_change_together_the_way_the_typescript_did(cx: &mut TestAppContext) {
+fn file_explorer_switches_change_together(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let fake = Arc::new(Fake::new());
     let (mut visual, view) = open_settings(cx, &fake, None);

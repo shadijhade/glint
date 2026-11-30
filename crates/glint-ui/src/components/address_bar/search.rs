@@ -187,7 +187,7 @@ mod tests {
     }
 
     #[test]
-    fn the_offers_are_the_typescripts() {
+    fn the_filter_offers_and_their_examples_match() {
         assert_eq!(FILTERS.len(), 7);
         assert_eq!(PROP_FILTERS.len(), 5);
         assert!(FILTERS.iter().all(|(start, example, _)| example.starts_with(start)));

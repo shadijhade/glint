@@ -1288,7 +1288,7 @@ mod tests {
     }
 
     #[test]
-    fn describe_reads_as_the_typescript_did() {
+    fn how_each_change_is_described() {
         let _guard = testing::lock();
         testing::set_rtl(false);
         let renamed = HistoryEvent {

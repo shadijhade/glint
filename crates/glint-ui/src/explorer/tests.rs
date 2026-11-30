@@ -1747,7 +1747,7 @@ fn a_real_temporary_folder_lists_through_glint_core(cx: &mut TestAppContext) {
 // ---- Pure helpers ------------------------------------------------------------------------------------------------------------
 
 #[test]
-fn tab_names_follow_the_typescript() {
+fn how_tabs_are_named() {
     let drives = vec![
         Drive {
             path: "C:\\".into(),

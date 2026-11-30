@@ -431,7 +431,7 @@ mod tests {
     }
 
     #[test]
-    fn a_mark_gets_the_badge_the_typescript_gave_it() {
+    fn each_mark_gets_its_badge() {
         let _guard = crate::testing::lock();
         crate::testing::set_rtl(false);
         let b = badge(GitMark::Modified, false).unwrap();

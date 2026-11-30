@@ -205,7 +205,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn times_read_as_the_typescript_wrote_them() {
+    fn how_times_read() {
         assert_eq!(clock_ms(0), "0:00");
         assert_eq!(clock_ms(187_000), "3:07");
         assert_eq!(clock_ms(3_729_000), "1:02:09");

@@ -471,7 +471,7 @@ mod tests {
     }
 
     #[test]
-    fn the_nine_tab_keys_share_one_row_as_the_typescript_wrote_them() {
+    fn the_nine_tab_keys_share_one_row() {
         let tabs = rows_of(None, Group::Tabs);
         let run: Vec<_> = tabs.iter().filter(|row| row.what == "Go to a tab").collect();
         assert_eq!(run.len(), 1, "one row for the nine keys");
@@ -516,7 +516,7 @@ mod tests {
     }
 
     #[test]
-    fn sections_keep_the_typescript_order_and_its_rows() {
+    fn sections_keep_their_order_and_rows() {
         let groups: Vec<_> = sheet(None).into_iter().map(|(group, _)| group).collect();
         assert_eq!(groups, Group::ALL);
         // Files starts with Enter; Text starts with the search box's keys.

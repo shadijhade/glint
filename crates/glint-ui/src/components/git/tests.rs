@@ -505,7 +505,7 @@ fn the_chip_names_the_branch_and_how_far_it_is_from_its_upstream(cx: &mut TestAp
 }
 
 #[gpui_kit::test]
-fn a_detached_head_and_a_new_repository_are_named_as_the_typescript_named_them(cx: &mut TestAppContext) {
+fn how_a_detached_head_and_a_new_repository_are_named(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let fake = Fake::default();
     fake.put(
