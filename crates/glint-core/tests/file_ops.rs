@@ -1,0 +1,435 @@
+//! Glint's file operations on real files, through Windows' copy engine: what each one changes and which items it
+//! reports. Each test has its own folder. When the test ends, even if it fails, that folder and everything the test
+//! put in the Recycle Bin are deleted.
+#![cfg(windows)]
+#![expect(
+    clippy::unwrap_used,
+    reason = "clippy.toml allows it in the tests themselves, but not in the functions they share"
+)]
+
+use glint_core::fsx::{Listing, READ_ONLY};
+use glint_core::host::{AppHandle, Window, async_runtime};
+use glint_core::recycle;
+use glint_core::shell::{Back, FileOp, Performed, file_op};
+use std::fs;
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::sync::mpsc;
+use std::time::{Duration, Instant};
+
+/// Runs an operation as the window does. These tests never need a dialog, and nobody could answer one, so this fails
+/// after a minute instead of waiting for an answer.
+fn run(op: FileOp) -> Result<Performed, String> {
+    let app = AppHandle::new(|_| {}, |task| task(), |_| {});
+    let window = Window::new(app, "test", 0, || true, || true, || 1.0);
+    let (sender, result) = mpsc::channel();
+    std::thread::spawn(move || sender.send(async_runtime::block_on(file_op(window, op))));
+    result
+        .recv_timeout(Duration::from_secs(60))
+        .expect("the operation didn't end within a minute, so Windows is probably showing a dialog")
+}
+
+/// An item's old path and new path, as an operation reports them.
+type Item = (String, Option<String>);
+
+/// Runs an operation that has to succeed. Returns the items it reports, sorted by their old paths.
+fn done(op: FileOp) -> Vec<Item> {
+    let performed = run(op).unwrap();
+    assert!(performed.completed);
+    let mut items: Vec<Item> = performed.items.into_iter().map(|item| (item.from, item.to)).collect();
+    items.sort();
+    items
+}
+
+fn strings(paths: &[&str]) -> Vec<String> {
+    paths.iter().map(|path| path.to_string()).collect()
+}
+
+fn copy(sources: &[&str], dest: &str) -> FileOp {
+    FileOp::Copy {
+        sources: strings(sources),
+        dest: dest.into(),
+    }
+}
+
+fn move_to(sources: &[&str], dest: &str) -> FileOp {
+    FileOp::Move {
+        sources: strings(sources),
+        dest: dest.into(),
+    }
+}
+
+fn rename(path: &str, name: &str) -> FileOp {
+    FileOp::Rename {
+        path: path.into(),
+        name: name.into(),
+    }
+}
+
+/// Moves items to the Recycle Bin without asking.
+fn delete(paths: &[&str]) -> FileOp {
+    FileOp::Delete {
+        paths: strings(paths),
+        permanent: false,
+        confirm: false,
+    }
+}
+
+/// The item at `path`, to be moved or copied to `to`.
+fn back(path: &str, to: &str) -> Back {
+    let (folder, name) = to.rsplit_once('\\').unwrap();
+    Back {
+        path: path.into(),
+        folder: folder.into(),
+        name: name.into(),
+    }
+}
+
+/// What undoes a move or a deletion: each item goes back to its old folder and gets its old name back.
+fn undo(items: &[Item]) -> Vec<Back> {
+    items
+        .iter()
+        .map(|(from, to)| back(to.as_ref().unwrap(), from))
+        .collect()
+}
+
+fn read(path: &str) -> String {
+    fs::read_to_string(path).unwrap()
+}
+
+/// The names in a folder as they are on the disk, sorted.
+fn names(folder: &str) -> Vec<String> {
+    let mut names: Vec<String> = fs::read_dir(folder)
+        .unwrap()
+        .map(|item| item.unwrap().file_name().into_string().unwrap())
+        .collect();
+    names.sort();
+    names
+}
+
+/// A test's own folder.
+struct Folder(PathBuf);
+
+impl Folder {
+    fn new(test: &str) -> Self {
+        let path = std::env::temp_dir().join(format!("glint-file-ops-{}-{test}", std::process::id()));
+        let _ = fs::remove_dir_all(&path);
+        fs::create_dir_all(&path).unwrap();
+        // Windows reports long paths, but the temp folder's path can be a short one, such as C:\Users\RUNNER~1.
+        let long = fs::canonicalize(&path).unwrap();
+        Self(long.to_str().unwrap().trim_start_matches(r"\\?\").into())
+    }
+
+    fn path(&self, name: &str) -> String {
+        self.0.join(name).to_str().unwrap().into()
+    }
+
+    /// Makes a folder and returns its path.
+    fn folder(&self, name: &str) -> String {
+        let path = self.path(name);
+        fs::create_dir_all(&path).unwrap();
+        path
+    }
+
+    /// Writes a file, after making its folder, and returns its path.
+    fn file(&self, name: &str, text: &str) -> String {
+        let path = self.path(name);
+        fs::create_dir_all(Path::new(&path).parent().unwrap()).unwrap();
+        fs::write(&path, text).unwrap();
+        path
+    }
+
+    /// The Recycle Bin's records of items that were in this folder. A record is a `$I` file that contains the item's
+    /// old path as UTF-16. The item itself is the `$R` file or folder whose name ends the same way.
+    fn records(&self) -> Vec<PathBuf> {
+        let path: Vec<u8> = self.path("").encode_utf16().flat_map(u16::to_le_bytes).collect();
+        let bin = self.0.ancestors().last().unwrap().join("$Recycle.Bin");
+        // Each user has a folder in there. The other users' folders can't be read.
+        let users = fs::read_dir(bin).into_iter().flatten().flatten();
+        users
+            .filter_map(|user| fs::read_dir(user.path()).ok())
+            .flat_map(|items| items.flatten())
+            .filter(|item| item.file_name().to_string_lossy().starts_with("$I"))
+            .map(|item| item.path())
+            .filter(|record| fs::read(record).is_ok_and(|bytes| bytes.windows(path.len()).any(|part| part == path)))
+            .collect()
+    }
+}
+
+impl Drop for Folder {
+    fn drop(&mut self) {
+        for record in self.records() {
+            let name = record.file_name().unwrap_or_default().to_string_lossy();
+            let item = record.with_file_name(name.replacen("$I", "$R", 1));
+            let _ = fs::remove_file(&item).or_else(|_| fs::remove_dir_all(&item));
+            let _ = fs::remove_file(&record);
+        }
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+#[test]
+fn copies_files_and_folders() {
+    let folder = Folder::new("copy");
+    let (note, album) = (folder.file("note.txt", "a note"), folder.path("album"));
+    let song = folder.file(r"album\1\song.txt", "a song");
+    let to = folder.folder("to");
+    let items = done(copy(&[&note, &album], &to));
+    // What's inside the folder isn't reported.
+    let copies = [
+        (album, Some(folder.path(r"to\album"))),
+        (note.clone(), Some(folder.path(r"to\note.txt"))),
+    ];
+    assert_eq!(items, copies);
+    assert_eq!(names(&to), ["album", "note.txt"]);
+    assert_eq!(read(&folder.path(r"to\note.txt")), "a note");
+    assert_eq!(read(&folder.path(r"to\album\1\song.txt")), "a song");
+    assert_eq!((read(&note), read(&song)), ("a note".into(), "a song".into()));
+}
+
+#[test]
+fn a_copy_in_the_same_folder_gets_a_new_name() {
+    let folder = Folder::new("duplicate");
+    let (note, album) = (folder.file("note.txt", "a note"), folder.path("album"));
+    let song = folder.file(r"album\song.txt", "a song");
+    let items = done(copy(&[&note, &album], &folder.path("")));
+    // The new names depend on Windows' language.
+    let [(from_album, Some(new_album)), (from_note, Some(new_note))] = &items[..] else {
+        panic!("{items:?}")
+    };
+    assert_eq!((from_album, from_note), (&album, &note));
+    assert_eq!(names(&folder.path("")).len(), 4);
+    assert_eq!(read(new_note), "a note");
+    assert_eq!(read(&format!(r"{new_album}\song.txt")), "a song");
+    assert_eq!((read(&note), read(&song)), ("a note".into(), "a song".into()));
+}
+
+#[test]
+fn copies_items_under_new_names() {
+    let folder = Folder::new("copy-into");
+    let (note, album) = (folder.file("note.txt", "a note"), folder.path("album"));
+    folder.file(r"album\song.txt", "a song");
+    let new_note = format!(r"{}\new.txt", folder.folder("one"));
+    let new_album = format!(r"{}\new", folder.folder("two"));
+    let items = vec![back(&note, &new_note), back(&album, &new_album)];
+    assert_eq!(
+        done(FileOp::CopyInto { items }),
+        [(album, Some(new_album.clone())), (note.clone(), Some(new_note.clone()))]
+    );
+    assert_eq!((read(&note), read(&new_note)), ("a note".into(), "a note".into()));
+    assert_eq!(read(&format!(r"{new_album}\song.txt")), "a song");
+}
+
+#[test]
+fn moves_items_and_moves_them_back() {
+    let folder = Folder::new("move");
+    let (note, album) = (folder.file("note.txt", "a note"), folder.path("album"));
+    let song = folder.file(r"album\song.txt", "a song");
+    let to = folder.folder("to");
+    let (new_note, new_album) = (folder.path(r"to\note.txt"), folder.path(r"to\album"));
+    let items = done(move_to(&[&note, &album], &to));
+    assert_eq!(
+        items,
+        [
+            (album.clone(), Some(new_album.clone())),
+            (note.clone(), Some(new_note.clone()))
+        ]
+    );
+    assert_eq!(names(&folder.path("")), ["to"]);
+    assert_eq!(read(&new_note), "a note");
+    assert_eq!(read(&format!(r"{new_album}\song.txt")), "a song");
+
+    let items = done(FileOp::MoveBack { items: undo(&items) });
+    assert_eq!(items, [(new_album, Some(album)), (new_note, Some(note.clone()))]);
+    assert!(names(&to).is_empty());
+    assert_eq!((read(&note), read(&song)), ("a note".into(), "a song".into()));
+}
+
+#[test]
+fn a_move_into_the_same_folder_does_nothing() {
+    let folder = Folder::new("move-nowhere");
+    let note = folder.file("note.txt", "a note");
+    assert_eq!(done(move_to(&[&note], &folder.path(""))), []);
+    assert_eq!(names(&folder.path("")), ["note.txt"]);
+    assert_eq!(read(&note), "a note");
+}
+
+#[test]
+fn renames_an_item() {
+    let folder = Folder::new("rename");
+    let note = folder.file("note.txt", "a note");
+    let mut path = note.clone();
+    // The second new name differs from the first only in case, and the third is the old one.
+    for name in ["new.txt", "NEW.txt", "note.txt"] {
+        let new = folder.path(name);
+        assert_eq!(done(rename(&path, name)), [(path, Some(new.clone()))]);
+        assert_eq!(names(&folder.path("")), [name]);
+        path = new;
+    }
+    assert_eq!(read(&note), "a note");
+}
+
+#[test]
+fn recycles_items_and_restores_them() {
+    let folder = Folder::new("restore");
+    let (note, album) = (folder.file("note.txt", "a note"), folder.path("album"));
+    let song = folder.file(r"album\song.txt", "a song");
+    let items = done(delete(&[&note, &album]));
+    let [(from_album, Some(in_bin_album)), (from_note, Some(in_bin_note))] = &items[..] else {
+        panic!("{items:?}")
+    };
+    assert_eq!((from_album, from_note), (&album, &note));
+    assert!(names(&folder.path("")).is_empty());
+    assert_eq!(read(in_bin_note), "a note");
+    assert_eq!(read(&format!(r"{in_bin_album}\song.txt")), "a song");
+    assert_eq!(folder.records().len(), 2);
+
+    let restored = done(FileOp::Restore { items: undo(&items) });
+    let mut expected = [
+        (in_bin_album.clone(), Some(album)),
+        (in_bin_note.clone(), Some(note.clone())),
+    ];
+    expected.sort();
+    assert_eq!(restored, expected);
+    assert_eq!((read(&note), read(&song)), ("a note".into(), "a song".into()));
+    assert!(!Path::new(in_bin_album).exists() && !Path::new(in_bin_note).exists());
+    assert!(folder.records().is_empty());
+}
+
+#[test]
+fn restoring_makes_the_folder_again() {
+    let folder = Folder::new("restore-folder");
+    let note = folder.file(r"one\two\note.txt", "a note");
+    let items = done(delete(&[&note]));
+    fs::remove_dir_all(folder.path("one")).unwrap();
+    done(FileOp::Restore { items: undo(&items) });
+    assert_eq!(read(&note), "a note");
+    assert!(folder.records().is_empty());
+}
+
+#[test]
+fn deletes_recycled_items_for_good() {
+    let folder = Folder::new("purge");
+    let (note, album) = (folder.file("note.txt", "a note"), folder.path("album"));
+    folder.file(r"album\song.txt", "a song");
+    let items = done(delete(&[&note, &album]));
+
+    // Glint's Recycle Bin lists each item with its old name, its old folder and the path to delete it by.
+    let Ok(Listing::Items { entries, origins, .. }) = recycle::listing(Instant::now()) else {
+        panic!("the Recycle Bin is a list of items")
+    };
+    let mut listed: Vec<Item> = entries
+        .into_iter()
+        .zip(origins)
+        .filter(|(_, origin)| Path::new(origin) == folder.0)
+        .map(|(entry, origin)| (format!(r"{origin}\{}", entry.name), entry.path))
+        .collect();
+    listed.sort();
+    assert_eq!(listed, items);
+
+    let paths: Vec<String> = listed.into_iter().filter_map(|(_, path)| path).collect();
+    let mut deleted: Vec<Item> = paths.iter().map(|path| (path.clone(), None)).collect();
+    deleted.sort();
+    assert_eq!(done(FileOp::Purge { paths: paths.clone() }), deleted);
+    assert!(paths.iter().all(|path| !Path::new(path).exists()));
+    assert!(folder.records().is_empty());
+}
+
+#[test]
+fn a_missing_item_stops_the_whole_operation() {
+    let folder = Folder::new("missing");
+    let (note, missing) = (folder.file("note.txt", "a note"), folder.path("missing"));
+    let to = folder.folder("to");
+    let both = [note.as_str(), missing.as_str()];
+    let items = || both.map(|path| back(path, &path.replace(&folder.path(""), &folder.path(r"to\"))));
+    for (name, op) in [
+        ("copy", copy(&both, &to)),
+        ("copy to a missing folder", copy(&[&note], &missing)),
+        ("copy under a new name", FileOp::CopyInto { items: items().into() }),
+        ("move", move_to(&both, &to)),
+        ("move to a missing folder", move_to(&[&note], &missing)),
+        ("move back", FileOp::MoveBack { items: items().into() }),
+        ("rename", rename(&missing, "new.txt")),
+        ("delete", delete(&both)),
+        ("restore", FileOp::Restore { items: items().into() }),
+        ("delete for good", FileOp::Purge { paths: strings(&both) }),
+    ] {
+        let error = run(op).unwrap_err();
+        assert!(error.starts_with(&format!("{missing}: ")), "{name}: {error}");
+    }
+    assert_eq!(names(&folder.path("")), ["note.txt", "to"]);
+    assert!(names(&to).is_empty());
+    assert_eq!(read(&note), "a note");
+    assert!(folder.records().is_empty());
+}
+
+/// Every operation that would change the item at `item` or add something to its folder, and a name for each. `file` and
+/// `to` are a normal file and folder.
+fn changes(item: &str, file: &str, to: &str) -> Vec<(&'static str, FileOp)> {
+    let (folder, _) = item.rsplit_once('\\').unwrap();
+    let into = || vec![back(file, &format!(r"{folder}\new.txt"))];
+    let out = || vec![back(item, &format!(r"{to}\new.txt"))];
+    vec![
+        ("copy in", copy(&[file], folder)),
+        ("copy in under a new name", FileOp::CopyInto { items: into() }),
+        ("move in", move_to(&[file], folder)),
+        ("move out", move_to(&[item], to)),
+        ("move back in", FileOp::MoveBack { items: into() }),
+        ("move back out", FileOp::MoveBack { items: out() }),
+        ("rename", rename(item, "new.txt")),
+        ("delete", delete(&[item])),
+        ("restore in", FileOp::Restore { items: into() }),
+        ("restore out", FileOp::Restore { items: out() }),
+        (
+            "delete for good",
+            FileOp::Purge {
+                paths: strings(&[item]),
+            },
+        ),
+    ]
+}
+
+#[test]
+fn archives_cannot_be_changed() {
+    let folder = Folder::new("archive");
+    let (note, archive) = (folder.file("note.txt", "a note"), folder.path("archive.zip"));
+    let to = folder.folder("to");
+    let mut zip = zip::ZipWriter::new(fs::File::create(&archive).unwrap());
+    let options = zip::write::SimpleFileOptions::default();
+    zip.start_file("item.txt", options).unwrap();
+    zip.write_all(b"an item").unwrap();
+    zip.finish().unwrap();
+    let before = fs::read(&archive).unwrap();
+
+    let item = format!(r"{archive}\item.txt");
+    let mut refused = changes(&item, &note, &to);
+    // Glint extracts an item before copying it out, so Windows' copy engine never reads an archive.
+    let items = vec![back(&item, &folder.path(r"to\new.txt"))];
+    refused.push(("copy out", copy(&[&item], &to)));
+    refused.push(("copy out under a new name", FileOp::CopyInto { items }));
+    for (name, op) in refused {
+        assert_eq!(run(op).unwrap_err(), READ_ONLY, "{name}");
+    }
+    assert_eq!(fs::read(&archive).unwrap(), before);
+    assert_eq!(read(&note), "a note");
+    assert!(names(&to).is_empty());
+
+    // The archive itself is a normal file.
+    let new = folder.path(r"to\archive.zip");
+    assert_eq!(done(copy(&[&archive], &to)), [(archive, Some(new.clone()))]);
+    assert_eq!(fs::read(new).unwrap(), before);
+}
+
+#[test]
+fn shadow_copies_cannot_be_changed() {
+    let folder = Folder::new("shadow");
+    let (note, to) = (folder.file("note.txt", "a note"), folder.folder("to"));
+    // Only the path is checked, so this shadow copy doesn't have to exist.
+    let item = r"\\?\GLOBALROOT\Device\HarddiskVolumeShadowCopy999\Users\item.txt";
+    for (name, op) in changes(item, &note, &to) {
+        let error = run(op).unwrap_err();
+        assert!(error.starts_with("Previous versions are read-only"), "{name}: {error}");
+    }
+    assert_eq!(read(&note), "a note");
+    assert!(names(&to).is_empty());
+}
