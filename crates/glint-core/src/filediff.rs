@@ -21,20 +21,6 @@ const DIFFTASTIC_OUTPUT: usize = 8 << 20;
 pub struct TextCompare {
     pub left: Vec<String>,
     pub right: Vec<String>,
-    /// Whether each file uses CRLF line endings on disk.
-    pub left_crlf: bool,
-    pub right_crlf: bool,
-    /// Whether each file ends with a newline on disk.
-    pub left_newline: bool,
-    pub right_newline: bool,
-    /// Whether each side is UTF-8. One that isn't is shown with `�` where it isn't, and isn't saved
-    /// from here: writing it back would turn every such byte into that.
-    pub left_utf8: bool,
-    pub right_utf8: bool,
-    /// Each file as read from disk ([`content_hash`]), so a save can tell it hasn't changed since;
-    /// None for a side compared as edited, or too big to compare as text.
-    pub left_hash: Option<String>,
-    pub right_hash: Option<String>,
     /// The rows side by side, by line (from 0) on each side; None where only the other side has one.
     pub rows: Vec<[Option<u32>; 2]>,
     /// The changed lines on each side, with what changed in them: [start, end) in UTF-16 units of the
@@ -65,11 +51,6 @@ pub struct CompareOptions {
     pub ignore_whitespace: IgnoreWhitespace,
     pub ignore_case: bool,
     pub line_mode: bool,
-}
-
-/// What a file holds, to tell later whether it changed: its BLAKE3, in hex.
-pub fn content_hash(bytes: &[u8]) -> String {
-    blake3::hash(bytes).to_hex().to_string()
 }
 
 /// A file's text, lines evened out (CRLF or LF); None when it's binary.
@@ -461,36 +442,11 @@ fn read_capped(path: &str) -> Result<(Vec<u8>, bool), String> {
     Ok((bytes, false))
 }
 
-fn compare_text(
-    left: &str,
-    right: &str,
-    options: CompareOptions,
-    left_override: Option<String>,
-    right_override: Option<String>,
-) -> Result<TextCompare, String> {
+fn compare_text(left: &str, right: &str, options: CompareOptions) -> Result<TextCompare, String> {
     let started = Instant::now();
     let mut compare = TextCompare::default();
-    let has_override = left_override.is_some() || right_override.is_some();
-    let from_disk = (left_override.is_none(), right_override.is_none());
-    let ((left_bytes, left_big), (right_bytes, right_big)) = (
-        match left_override {
-            Some(text) => (text.into_bytes(), false),
-            None => read_capped(left)?,
-        },
-        match right_override {
-            Some(text) => (text.into_bytes(), false),
-            None => read_capped(right)?,
-        },
-    );
+    let ((left_bytes, left_big), (right_bytes, right_big)) = (read_capped(left)?, read_capped(right)?);
     compare.too_big = left_big || right_big;
-    compare.left_crlf = left_bytes.windows(2).any(|w| w == b"\r\n");
-    compare.right_crlf = right_bytes.windows(2).any(|w| w == b"\r\n");
-    compare.left_newline = left_bytes.ends_with(b"\n");
-    compare.right_newline = right_bytes.ends_with(b"\n");
-    compare.left_utf8 = std::str::from_utf8(&left_bytes).is_ok();
-    compare.right_utf8 = std::str::from_utf8(&right_bytes).is_ok();
-    compare.left_hash = (from_disk.0 && !left_big).then(|| content_hash(&left_bytes));
-    compare.right_hash = (from_disk.1 && !right_big).then(|| content_hash(&right_bytes));
     let (Some(left_text), Some(right_text)) = (text_of(&left_bytes), text_of(&right_bytes)) else {
         compare.binary = !compare.too_big;
         compare.elapsed = ms_since(started);
@@ -502,10 +458,8 @@ fn compare_text(
     }
     compare.left = left_text.lines().map(str::to_string).collect();
     compare.right = right_text.lines().map(str::to_string).collect();
-    let use_difftastic = !has_override
-        && !options.line_mode
-        && options.ignore_whitespace == IgnoreWhitespace::None
-        && !options.ignore_case;
+    let use_difftastic =
+        !options.line_mode && options.ignore_whitespace == IgnoreWhitespace::None && !options.ignore_case;
     if !use_difftastic || !by_difftastic(left, right, &mut compare) {
         (compare.rows, compare.left_changes, compare.right_changes) = Default::default();
         by_lines(&left_text, &right_text, options, &mut compare);
@@ -519,19 +473,8 @@ pub async fn compare_text_files(
     left: String,
     right: String,
     options: Option<CompareOptions>,
-    left_override: Option<String>,
-    right_override: Option<String>,
 ) -> Result<TextCompare, String> {
-    blocking(move || {
-        compare_text(
-            &left,
-            &right,
-            options.unwrap_or_default(),
-            left_override,
-            right_override,
-        )
-    })
-    .await
+    blocking(move || compare_text(&left, &right, options.unwrap_or_default())).await
 }
 
 fn read_at(path: &str, offset: u64, len: usize) -> Result<(u64, Vec<u8>), String> {
@@ -790,14 +733,7 @@ mod tests {
             "fn main() {\n    let name = \"Glint\";\n    for i in 0..3 { println!(\"{i}\"); }\n}\n",
         )
         .unwrap();
-        let compare = compare_text(
-            &a.to_string_lossy(),
-            &b.to_string_lossy(),
-            CompareOptions::default(),
-            None,
-            None,
-        )
-        .unwrap();
+        let compare = compare_text(&a.to_string_lossy(), &b.to_string_lossy(), CompareOptions::default()).unwrap();
         assert_eq!(
             (compare.engine.as_str(), compare.language.as_deref()),
             ("difftastic", Some("Rust"))

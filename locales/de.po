@@ -505,7 +505,6 @@ msgstr "Endgültig löschen"
 #: crates/glint-ui/src/components/settings/labels.rs
 #: crates/glint-ui/src/dialogs/action_run.rs
 #: crates/glint-ui/src/dialogs/batch_rename.rs
-#: crates/glint-ui/src/dialogs/compare_files.rs
 #: crates/glint-ui/src/dialogs/compress_in_place.rs
 #: crates/glint-ui/src/dialogs/marks_import.rs
 #: crates/glint-ui/src/dialogs/tags.rs crates/glint-ui/src/notices.rs
@@ -778,18 +777,6 @@ msgstr "Die vorherige Änderung"
 #: crates/glint-ui/src/actions.rs
 msgid "The next change"
 msgstr "Die nächste Änderung"
-
-#: crates/glint-ui/src/actions.rs
-msgid "Copy the change to the right"
-msgstr "Änderung nach rechts kopieren"
-
-#: crates/glint-ui/src/actions.rs
-msgid "Copy the change to the left"
-msgstr "Änderung nach links kopieren"
-
-#: crates/glint-ui/src/actions.rs
-msgid "Save what's changed"
-msgstr "Änderungen speichern"
 
 #: crates/glint-ui/src/actions.rs
 msgid "Find text in both"
@@ -2118,7 +2105,6 @@ msgstr "Anhalten: eine halb kopierte Datei wartet, wo sie ist"
 #: crates/glint-ui/src/components/sidebar/workspaces.rs
 #: crates/glint-ui/src/dialogs/batch_rename.rs
 #: crates/glint-ui/src/dialogs/comment.rs
-#: crates/glint-ui/src/dialogs/compare_files.rs
 #: crates/glint-ui/src/dialogs/compress_in_place.rs
 #: crates/glint-ui/src/dialogs/marks_export.rs
 #: crates/glint-ui/src/dialogs/marks_import.rs
@@ -3554,7 +3540,6 @@ msgstr "{n} neu"
 #: crates/glint-ui/src/components/git/words.rs
 #: crates/glint-ui/src/components/preview/details.rs
 #: crates/glint-ui/src/components/time_machine/mod.rs
-#: crates/glint-ui/src/dialogs/compare_files.rs
 msgid "Modified"
 msgstr "Geändert"
 
@@ -4735,9 +4720,8 @@ msgstr "Gespeichert"
 
 #: crates/glint-ui/src/components/pane_bars/mod.rs
 #: crates/glint-ui/src/components/sidebar/workspaces.rs
-#: crates/glint-ui/src/dialogs/comment.rs
-#: crates/glint-ui/src/dialogs/compare_files.rs
-#: crates/glint-ui/src/dialogs/remote.rs crates/glint-ui/src/dialogs/tags.rs
+#: crates/glint-ui/src/dialogs/comment.rs crates/glint-ui/src/dialogs/remote.rs
+#: crates/glint-ui/src/dialogs/tags.rs
 msgid "Save"
 msgstr "Speichern"
 
@@ -9122,59 +9106,8 @@ msgid "Find text in either file…"
 msgstr "Text in beiden Dateien suchen…"
 
 #: crates/glint-ui/src/dialogs/compare_files.rs
-msgid "Saved {name}"
-msgstr "{name} gespeichert"
-
-#: crates/glint-ui/src/dialogs/compare_files.rs
-msgid "Couldn't save {name}"
-msgstr "{name} konnte nicht gespeichert werden"
-
-#: crates/glint-ui/src/dialogs/compare_files.rs
-msgid ""
-"{name} was changed or removed since it was compared. Save over it anyway?"
-msgstr ""
-"{name} wurde seit dem Vergleich geändert oder entfernt. Trotzdem "
-"überschreiben?"
-
-#: crates/glint-ui/src/dialogs/compare_files.rs
-msgid "Save anyway"
-msgstr "Trotzdem speichern"
-
-#: crates/glint-ui/src/dialogs/compare_files.rs
-msgid "Couldn't save {name}: {reason}"
-msgstr "{name} konnte nicht gespeichert werden: {reason}"
-
-#: crates/glint-ui/src/dialogs/compare_files.rs
 msgid "{n} unchanged lines — click to expand"
 msgstr "{n} unveränderte Zeilen — zum Aufklappen klicken"
-
-#: crates/glint-ui/src/dialogs/compare_files.rs
-msgid "Copy change to right (Alt+Right)"
-msgstr "Änderung nach rechts kopieren (Alt+Right)"
-
-#: crates/glint-ui/src/dialogs/compare_files.rs
-msgid "Copy change to left (Alt+Left)"
-msgstr "Änderung nach links kopieren (Alt+Left)"
-
-#: crates/glint-ui/src/dialogs/compare_files.rs
-msgid "Line {n}"
-msgstr "Zeile {n}"
-
-#: crates/glint-ui/src/dialogs/compare_files.rs
-msgid "Read-only: not UTF-8"
-msgstr "Schreibgeschützt: nicht UTF-8"
-
-#: crates/glint-ui/src/dialogs/compare_files.rs
-msgid ""
-"Its text isn't UTF-8: it shows � where Glint can't read it, so it isn't "
-"edited or saved here"
-msgstr ""
-"Ihr Text ist nicht UTF-8: Wo Glint ihn nicht lesen kann, steht �, daher wird "
-"er hier nicht bearbeitet oder gespeichert"
-
-#: crates/glint-ui/src/dialogs/compare_files.rs
-msgid "Save changes to disk (Ctrl+S)"
-msgstr "Änderungen auf dem Datenträger speichern (Ctrl+S)"
 
 #. a count of one: {n} is 1
 #: crates/glint-ui/src/dialogs/compare_files.rs
@@ -9290,10 +9223,6 @@ msgstr ""
 msgid "Using Difftastic structural diff (click for line-by-line diff)"
 msgstr ""
 "Struktureller Vergleich mit Difftastic (klicken für zeilenweisen Vergleich)"
-
-#: crates/glint-ui/src/dialogs/compare_files.rs
-msgid "Undo last merge or edit (Ctrl+Z)"
-msgstr "Letztes Zusammenführen oder Bearbeiten rückgängig machen (Ctrl+Z)"
 
 #: crates/glint-ui/src/dialogs/compare_files.rs
 msgid "Find in files (Ctrl+F)"
@@ -9480,23 +9409,6 @@ msgstr "Toleranz der Pixeldifferenz"
 #: crates/glint-ui/src/dialogs/compare_files.rs
 msgid "Reset zoom and pan"
 msgstr "Zoom und Verschiebung zurücksetzen"
-
-#: crates/glint-ui/src/dialogs/compare_files.rs
-msgid "Unsaved edits"
-msgstr "Nicht gespeicherte Änderungen"
-
-#: crates/glint-ui/src/dialogs/compare_files.rs
-msgid "The edits made in Compare aren't saved. Discard them?"
-msgstr ""
-"Die im Vergleich vorgenommenen Änderungen sind nicht gespeichert. Verwerfen?"
-
-#: crates/glint-ui/src/dialogs/compare_files.rs
-msgid "Discard"
-msgstr "Verwerfen"
-
-#: crates/glint-ui/src/dialogs/compare_files.rs
-msgid "Keep editing"
-msgstr "Weiter bearbeiten"
 
 #: crates/glint-ui/src/dialogs/compare_files.rs
 msgid "Compare as"
@@ -10317,14 +10229,6 @@ msgstr "Die aus normalen Wörtern gelesenen Filter übernehmen"
 #: crates/glint-ui/src/dialogs/shortcuts.rs
 msgid "Clear the search: back to the folder"
 msgstr "Suche löschen: zurück zum Ordner"
-
-#: crates/glint-ui/src/dialogs/shortcuts.rs
-msgid "Edit a line (Enter keeps it, Esc doesn't)"
-msgstr "Eine Zeile bearbeiten (Enter behält sie, Esc nicht)"
-
-#: crates/glint-ui/src/dialogs/shortcuts.rs
-msgid "Undo the last copy or edit"
-msgstr "Das letzte Kopieren oder Bearbeiten rückgängig machen"
 
 #: crates/glint-ui/src/dialogs/shortcuts.rs
 msgid "Quick search, from any app"
@@ -11567,6 +11471,78 @@ msgstr ""
 #: crates/glint-ui/src/workspace.rs
 msgid "Properties are for files on disk"
 msgstr "Eigenschaften gibt es für Dateien auf dem Datenträger"
+
+#~ msgid "Copy the change to the right"
+#~ msgstr "Änderung nach rechts kopieren"
+
+#~ msgid "Copy the change to the left"
+#~ msgstr "Änderung nach links kopieren"
+
+#~ msgid "Save what's changed"
+#~ msgstr "Änderungen speichern"
+
+#~ msgid "Saved {name}"
+#~ msgstr "{name} gespeichert"
+
+#~ msgid "Couldn't save {name}"
+#~ msgstr "{name} konnte nicht gespeichert werden"
+
+#~ msgid ""
+#~ "{name} was changed or removed since it was compared. Save over it anyway?"
+#~ msgstr ""
+#~ "{name} wurde seit dem Vergleich geändert oder entfernt. Trotzdem "
+#~ "überschreiben?"
+
+#~ msgid "Save anyway"
+#~ msgstr "Trotzdem speichern"
+
+#~ msgid "Couldn't save {name}: {reason}"
+#~ msgstr "{name} konnte nicht gespeichert werden: {reason}"
+
+#~ msgid "Copy change to right (Alt+Right)"
+#~ msgstr "Änderung nach rechts kopieren (Alt+Right)"
+
+#~ msgid "Copy change to left (Alt+Left)"
+#~ msgstr "Änderung nach links kopieren (Alt+Left)"
+
+#~ msgid "Line {n}"
+#~ msgstr "Zeile {n}"
+
+#~ msgid "Read-only: not UTF-8"
+#~ msgstr "Schreibgeschützt: nicht UTF-8"
+
+#~ msgid ""
+#~ "Its text isn't UTF-8: it shows � where Glint can't read it, so it isn't "
+#~ "edited or saved here"
+#~ msgstr ""
+#~ "Ihr Text ist nicht UTF-8: Wo Glint ihn nicht lesen kann, steht �, daher "
+#~ "wird er hier nicht bearbeitet oder gespeichert"
+
+#~ msgid "Save changes to disk (Ctrl+S)"
+#~ msgstr "Änderungen auf dem Datenträger speichern (Ctrl+S)"
+
+#~ msgid "Undo last merge or edit (Ctrl+Z)"
+#~ msgstr "Letztes Zusammenführen oder Bearbeiten rückgängig machen (Ctrl+Z)"
+
+#~ msgid "Unsaved edits"
+#~ msgstr "Nicht gespeicherte Änderungen"
+
+#~ msgid "The edits made in Compare aren't saved. Discard them?"
+#~ msgstr ""
+#~ "Die im Vergleich vorgenommenen Änderungen sind nicht gespeichert. "
+#~ "Verwerfen?"
+
+#~ msgid "Discard"
+#~ msgstr "Verwerfen"
+
+#~ msgid "Keep editing"
+#~ msgstr "Weiter bearbeiten"
+
+#~ msgid "Edit a line (Enter keeps it, Esc doesn't)"
+#~ msgstr "Eine Zeile bearbeiten (Enter behält sie, Esc nicht)"
+
+#~ msgid "Undo the last copy or edit"
+#~ msgstr "Das letzte Kopieren oder Bearbeiten rückgängig machen"
 
 #~ msgid "Where you usually put {ext} files"
 #~ msgstr "Wo Sie {ext}-Dateien normalerweise ablegen"

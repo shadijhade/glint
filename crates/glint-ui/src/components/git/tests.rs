@@ -1088,10 +1088,10 @@ fn side_by_side_opens_the_last_commit_read_only_against_now_and_cleans_up_after(
     let (left, right, on_close) = recorded.borrow_mut().remove(0);
     assert_eq!(left.path, "C:\\Temp\\Glint\\head\\1\\ملف.txt");
     assert_eq!(left.label.as_deref(), Some("In the last commit"));
-    assert!(left.read_only, "the commit's version is never edited or saved over");
+    assert!(left.temp, "the commit's version is a temp copy");
     assert_eq!(right.path, "C:\\repo\\src\\ملف.txt");
     assert_eq!(right.label.as_deref(), Some("Now"));
-    assert!(!right.read_only);
+    assert!(!right.temp);
     // Closing the comparison removes the temp copy.
     assert!(fake.state().discarded.is_empty());
     let on_close = on_close.expect("something to run when it closes");

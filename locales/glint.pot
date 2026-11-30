@@ -502,7 +502,6 @@ msgstr ""
 #: crates/glint-ui/src/components/settings/labels.rs
 #: crates/glint-ui/src/dialogs/action_run.rs
 #: crates/glint-ui/src/dialogs/batch_rename.rs
-#: crates/glint-ui/src/dialogs/compare_files.rs
 #: crates/glint-ui/src/dialogs/compress_in_place.rs
 #: crates/glint-ui/src/dialogs/marks_import.rs
 #: crates/glint-ui/src/dialogs/tags.rs crates/glint-ui/src/notices.rs
@@ -764,18 +763,6 @@ msgstr ""
 
 #: crates/glint-ui/src/actions.rs
 msgid "The next change"
-msgstr ""
-
-#: crates/glint-ui/src/actions.rs
-msgid "Copy the change to the right"
-msgstr ""
-
-#: crates/glint-ui/src/actions.rs
-msgid "Copy the change to the left"
-msgstr ""
-
-#: crates/glint-ui/src/actions.rs
-msgid "Save what's changed"
 msgstr ""
 
 #: crates/glint-ui/src/actions.rs
@@ -2060,7 +2047,6 @@ msgstr ""
 #: crates/glint-ui/src/components/sidebar/workspaces.rs
 #: crates/glint-ui/src/dialogs/batch_rename.rs
 #: crates/glint-ui/src/dialogs/comment.rs
-#: crates/glint-ui/src/dialogs/compare_files.rs
 #: crates/glint-ui/src/dialogs/compress_in_place.rs
 #: crates/glint-ui/src/dialogs/marks_export.rs
 #: crates/glint-ui/src/dialogs/marks_import.rs
@@ -3412,7 +3398,6 @@ msgstr ""
 #: crates/glint-ui/src/components/git/words.rs
 #: crates/glint-ui/src/components/preview/details.rs
 #: crates/glint-ui/src/components/time_machine/mod.rs
-#: crates/glint-ui/src/dialogs/compare_files.rs
 msgid "Modified"
 msgstr ""
 
@@ -4563,9 +4548,8 @@ msgstr ""
 
 #: crates/glint-ui/src/components/pane_bars/mod.rs
 #: crates/glint-ui/src/components/sidebar/workspaces.rs
-#: crates/glint-ui/src/dialogs/comment.rs
-#: crates/glint-ui/src/dialogs/compare_files.rs
-#: crates/glint-ui/src/dialogs/remote.rs crates/glint-ui/src/dialogs/tags.rs
+#: crates/glint-ui/src/dialogs/comment.rs crates/glint-ui/src/dialogs/remote.rs
+#: crates/glint-ui/src/dialogs/tags.rs
 msgid "Save"
 msgstr ""
 
@@ -8727,54 +8711,7 @@ msgid "Find text in either file…"
 msgstr ""
 
 #: crates/glint-ui/src/dialogs/compare_files.rs
-msgid "Saved {name}"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/compare_files.rs
-msgid "Couldn't save {name}"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/compare_files.rs
-msgid ""
-"{name} was changed or removed since it was compared. Save over it anyway?"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/compare_files.rs
-msgid "Save anyway"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/compare_files.rs
-msgid "Couldn't save {name}: {reason}"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/compare_files.rs
 msgid "{n} unchanged lines — click to expand"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/compare_files.rs
-msgid "Copy change to right (Alt+Right)"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/compare_files.rs
-msgid "Copy change to left (Alt+Left)"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/compare_files.rs
-msgid "Line {n}"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/compare_files.rs
-msgid "Read-only: not UTF-8"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/compare_files.rs
-msgid ""
-"Its text isn't UTF-8: it shows � where Glint can't read it, so it isn't "
-"edited or saved here"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/compare_files.rs
-msgid "Save changes to disk (Ctrl+S)"
 msgstr ""
 
 #. a count of one: {n} is 1
@@ -8876,10 +8813,6 @@ msgstr ""
 
 #: crates/glint-ui/src/dialogs/compare_files.rs
 msgid "Using Difftastic structural diff (click for line-by-line diff)"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/compare_files.rs
-msgid "Undo last merge or edit (Ctrl+Z)"
 msgstr ""
 
 #: crates/glint-ui/src/dialogs/compare_files.rs
@@ -9066,22 +8999,6 @@ msgstr ""
 
 #: crates/glint-ui/src/dialogs/compare_files.rs
 msgid "Reset zoom and pan"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/compare_files.rs
-msgid "Unsaved edits"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/compare_files.rs
-msgid "The edits made in Compare aren't saved. Discard them?"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/compare_files.rs
-msgid "Discard"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/compare_files.rs
-msgid "Keep editing"
 msgstr ""
 
 #: crates/glint-ui/src/dialogs/compare_files.rs
@@ -9859,14 +9776,6 @@ msgstr ""
 
 #: crates/glint-ui/src/dialogs/shortcuts.rs
 msgid "Clear the search: back to the folder"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/shortcuts.rs
-msgid "Edit a line (Enter keeps it, Esc doesn't)"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/shortcuts.rs
-msgid "Undo the last copy or edit"
 msgstr ""
 
 #: crates/glint-ui/src/dialogs/shortcuts.rs

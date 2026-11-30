@@ -21,7 +21,7 @@
 //!   (`ready.json` beside it), so a later start still has it.
 //! - Then it says "Update ready" once, with Restart now. Otherwise it installs **when Glint quits** (silently, no
 //!   restart), or, after a start in the tray (with Windows), **before anyone opens the window** (silently, back in
-//!   the tray). Restart now asks what quitting asks (a copy running, Compare's edits), saves, stops the tools and
+//!   the tray). Restart now asks what quitting asks (a copy running), saves, stops the tools and
 //!   runs the setup program with its progress showing, which starts Glint again (`/P /UPDATE /R`, read by the
 //!   installer: crates/glint/installer).
 //! - Nothing installs by itself while another Glint process is running that this one didn't start (an AI agent's
@@ -1089,7 +1089,7 @@ pub type ConfirmQuit = Rc<dyn Fn(&mut App, Box<dyn FnOnce(&mut App)>)>;
 /// How the model reaches the rest of the app. All run on the UI thread.
 #[derive(Clone)]
 pub struct Hooks {
-    /// Asks what quitting asks (a copy still running, Compare's edits) and runs the callback only on yes; runs it
+    /// Asks what quitting asks (a copy still running) and runs the callback only on yes; runs it
     /// at once when nothing is in the way. startup.rs's `ask_before_quitting` is this, with its final step passed
     /// in instead of `quit_now`.
     pub confirm_quit: ConfirmQuit,

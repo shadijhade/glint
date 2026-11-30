@@ -315,7 +315,7 @@ pub(crate) fn reveal_main() {
 
 /// Closing the main window keeps its place, then hides it in the tray when the tray keeps Glint running, and
 /// otherwise lets it close (the last window closing quits; see `run`). Quitting asks first when it would cut a
-/// copy or move short, or lose Compare's edits; hidden in the tray, nothing stops.
+/// copy or move short; hidden in the tray, nothing stops.
 fn close_to_tray(window: &mut Window, cx: &mut App) {
     window.on_window_should_close(cx, |window, cx| {
         let Some(hwnd) = core_bridge::hwnd_of(window) else {
@@ -324,7 +324,7 @@ fn close_to_tray(window: &mut Window, cx: &mut App) {
         // GetWindowPlacement sends the window nothing, so this is safe inside the callback.
         window_state::save_hwnd(hwnd);
         if !tray::keep_running() {
-            if copying(cx) || crate::dialogs::compare_files::unsaved(cx) {
+            if copying(cx) {
                 ask_before_quitting(window, cx, Rc::new(quit_now));
                 return false;
             }
@@ -352,20 +352,11 @@ fn copying(cx: &App) -> bool {
             .is_some_and(|main| main.0.read(cx).copy_queue_running(cx))
 }
 
-/// The questions before quitting, one after the other: a copy still running, then Compare's edits; the window closes
-/// (and Glint quits) only on yes to each. What runs once every question is answered yes (the window closes, or the
-/// updater quits to install).
+/// The question before quitting while a copy is still running: the window closes (and Glint quits) only on yes. What
+/// runs once it is answered yes (the window closes, or the updater quits to install).
 type AfterYes = Rc<dyn Fn(&mut Window, &mut App)>;
 
 fn ask_before_quitting(window: &mut Window, cx: &mut App, then: AfterYes) {
-    let then_edits = move |window: &mut Window, cx: &mut App| {
-        if crate::dialogs::compare_files::unsaved(cx) {
-            let then = then.clone();
-            crate::dialogs::compare_files::ask_discard(window, cx, move |window, cx| then(window, cx));
-        } else {
-            then(window, cx);
-        }
-    };
     if copying(cx) {
         crate::dialogs::confirm(
             window,
@@ -374,10 +365,10 @@ fn ask_before_quitting(window: &mut Window, cx: &mut App, then: AfterYes) {
             t!("A copy or move is still running, and closing Glint stops it where it is."),
             t!("Close anyway"),
             true,
-            then_edits,
+            move |window, cx| then(window, cx),
         );
     } else {
-        then_edits(window, cx);
+        then(window, cx);
     }
 }
 
@@ -423,7 +414,7 @@ fn confirm_quit_for_update(cx: &mut App, go: Box<dyn FnOnce(&mut App)>) {
     when_operations_done(cx, Box::new(move |cx| ask_quit_for_update(cx, go)));
 }
 
-/// [`confirm_quit_for_update`] once no operation runs: a copy still in the queue, or Compare's edits, ask first.
+/// [`confirm_quit_for_update`] once no operation runs: a copy still in the queue asks first.
 fn ask_quit_for_update(cx: &mut App, go: Box<dyn FnOnce(&mut App)>) {
     let go = Rc::new(std::cell::RefCell::new(Some(go)));
     let run = {
@@ -435,7 +426,7 @@ fn ask_quit_for_update(cx: &mut App, go: Box<dyn FnOnce(&mut App)>) {
         }
     };
     match main_window(cx) {
-        Some(main) if copying(cx) || crate::dialogs::compare_files::unsaved(cx) => {
+        Some(main) if copying(cx) => {
             let _ = main.update(cx, move |_, window, cx| {
                 ask_before_quitting(window, cx, Rc::new(move |_, cx| run(cx)))
             });
@@ -453,7 +444,7 @@ fn start_updater(cx: &mut App, in_tray: bool) {
         confirm_quit: Rc::new(confirm_quit_for_update),
         quit: Rc::new(quit),
         // A restart nobody asked for waits for these.
-        busy: Rc::new(|cx| copying(cx) || crate::dialogs::compare_files::unsaved(cx)),
+        busy: Rc::new(copying),
     };
     let source = crate::updater::http_source(glint_core::tools::install_tls_provider);
     let auto = state::settings(cx).auto_update;

@@ -328,7 +328,7 @@ A tour of what Glint does. **Every feature, in detail: [docs/features.md](docs/f
 | Preview | Preview pane | The same previewers, and Glint's own: Markdown, JSON and YAML trees with jq, tables, every file's bytes; Quick Look on `Space` |
 | Git | Not shown | Each file's and folder's status, the branch in the address bar, and what changed in a file |
 | Compare two folders | Not available | Side by side, down through subfolders and by contents, with Sync |
-| Compare two files | Not available (`fc` in a terminal) | Side by side and edited: code by its structure, pictures with a pixel diff, any file byte by byte |
+| Compare two files | Not available (`fc` in a terminal) | Side by side: code by its structure, pictures with a pixel diff, any file byte by byte |
 | A search from anywhere | Windows Search in the Start menu | `Ctrl+Alt+F`: every drive's names, answered by the index as you type |
 | Tabs and panes | Tabs (Windows 11) | Tabs in each pane, and two panes side by side |
 | A terminal | Open in Terminal, in a window of its own | Under the files, following the folder you're in |

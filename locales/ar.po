@@ -503,7 +503,6 @@ msgstr "حذف نهائي"
 #: crates/glint-ui/src/components/settings/labels.rs
 #: crates/glint-ui/src/dialogs/action_run.rs
 #: crates/glint-ui/src/dialogs/batch_rename.rs
-#: crates/glint-ui/src/dialogs/compare_files.rs
 #: crates/glint-ui/src/dialogs/compress_in_place.rs
 #: crates/glint-ui/src/dialogs/marks_import.rs
 #: crates/glint-ui/src/dialogs/tags.rs crates/glint-ui/src/notices.rs
@@ -772,18 +771,6 @@ msgstr "التغيير السابق"
 #: crates/glint-ui/src/actions.rs
 msgid "The next change"
 msgstr "التغيير التالي"
-
-#: crates/glint-ui/src/actions.rs
-msgid "Copy the change to the right"
-msgstr "نسخ التغيير إلى الجزء الثاني"
-
-#: crates/glint-ui/src/actions.rs
-msgid "Copy the change to the left"
-msgstr "نسخ التغيير إلى الجزء الأول"
-
-#: crates/glint-ui/src/actions.rs
-msgid "Save what's changed"
-msgstr "حفظ التغييرات"
 
 #: crates/glint-ui/src/actions.rs
 msgid "Find text in both"
@@ -2133,7 +2120,6 @@ msgstr "إيقاف مؤقت: ينتظر الملف المنسوخ جزئيًا �
 #: crates/glint-ui/src/components/sidebar/workspaces.rs
 #: crates/glint-ui/src/dialogs/batch_rename.rs
 #: crates/glint-ui/src/dialogs/comment.rs
-#: crates/glint-ui/src/dialogs/compare_files.rs
 #: crates/glint-ui/src/dialogs/compress_in_place.rs
 #: crates/glint-ui/src/dialogs/marks_export.rs
 #: crates/glint-ui/src/dialogs/marks_import.rs
@@ -3541,7 +3527,6 @@ msgstr "جديدة: {n}"
 #: crates/glint-ui/src/components/git/words.rs
 #: crates/glint-ui/src/components/preview/details.rs
 #: crates/glint-ui/src/components/time_machine/mod.rs
-#: crates/glint-ui/src/dialogs/compare_files.rs
 msgid "Modified"
 msgstr "معدّل"
 
@@ -4730,9 +4715,8 @@ msgstr "محفوظ"
 
 #: crates/glint-ui/src/components/pane_bars/mod.rs
 #: crates/glint-ui/src/components/sidebar/workspaces.rs
-#: crates/glint-ui/src/dialogs/comment.rs
-#: crates/glint-ui/src/dialogs/compare_files.rs
-#: crates/glint-ui/src/dialogs/remote.rs crates/glint-ui/src/dialogs/tags.rs
+#: crates/glint-ui/src/dialogs/comment.rs crates/glint-ui/src/dialogs/remote.rs
+#: crates/glint-ui/src/dialogs/tags.rs
 msgid "Save"
 msgstr "حفظ"
 
@@ -9162,57 +9146,8 @@ msgid "Find text in either file…"
 msgstr "البحث عن نص في أي من الملفين…"
 
 #: crates/glint-ui/src/dialogs/compare_files.rs
-msgid "Saved {name}"
-msgstr "تم حفظ {name}"
-
-#: crates/glint-ui/src/dialogs/compare_files.rs
-msgid "Couldn't save {name}"
-msgstr "تعذّر حفظ {name}"
-
-#: crates/glint-ui/src/dialogs/compare_files.rs
-msgid ""
-"{name} was changed or removed since it was compared. Save over it anyway?"
-msgstr "تغيّر {name} أو أُزيل منذ مقارنته. هل تريد الحفظ فوقه على أي حال؟"
-
-#: crates/glint-ui/src/dialogs/compare_files.rs
-msgid "Save anyway"
-msgstr "الحفظ على أي حال"
-
-#: crates/glint-ui/src/dialogs/compare_files.rs
-msgid "Couldn't save {name}: {reason}"
-msgstr "تعذّر حفظ {name}: {reason}"
-
-#: crates/glint-ui/src/dialogs/compare_files.rs
 msgid "{n} unchanged lines — click to expand"
 msgstr "أسطر دون تغيير ({n}) — انقر للتوسيع"
-
-#: crates/glint-ui/src/dialogs/compare_files.rs
-msgid "Copy change to right (Alt+Right)"
-msgstr "نسخ التغيير إلى الجزء الثاني (Alt+Right)"
-
-#: crates/glint-ui/src/dialogs/compare_files.rs
-msgid "Copy change to left (Alt+Left)"
-msgstr "نسخ التغيير إلى الجزء الأول (Alt+Left)"
-
-#: crates/glint-ui/src/dialogs/compare_files.rs
-msgid "Line {n}"
-msgstr "السطر {n}"
-
-#: crates/glint-ui/src/dialogs/compare_files.rs
-msgid "Read-only: not UTF-8"
-msgstr "للقراءة فقط: ليس UTF-8"
-
-#: crates/glint-ui/src/dialogs/compare_files.rs
-msgid ""
-"Its text isn't UTF-8: it shows � where Glint can't read it, so it isn't "
-"edited or saved here"
-msgstr ""
-"نصه ليس بترميز UTF-8: يظهر � حيث يتعذر على Glint قراءته، لذا لا يُحرَّر ولا "
-"يُحفظ هنا"
-
-#: crates/glint-ui/src/dialogs/compare_files.rs
-msgid "Save changes to disk (Ctrl+S)"
-msgstr "حفظ التغييرات على القرص (Ctrl+S)"
 
 #. a count of one: {n} is 1
 #: crates/glint-ui/src/dialogs/compare_files.rs
@@ -9342,10 +9277,6 @@ msgstr "مقارنة سطرًا بسطر (انقر للمقارنة البنيو
 #: crates/glint-ui/src/dialogs/compare_files.rs
 msgid "Using Difftastic structural diff (click for line-by-line diff)"
 msgstr "مقارنة بنيوية في Difftastic (انقر للمقارنة سطرًا بسطر)"
-
-#: crates/glint-ui/src/dialogs/compare_files.rs
-msgid "Undo last merge or edit (Ctrl+Z)"
-msgstr "التراجع عن آخر دمج أو تعديل (Ctrl+Z)"
 
 #: crates/glint-ui/src/dialogs/compare_files.rs
 msgid "Find in files (Ctrl+F)"
@@ -9553,22 +9484,6 @@ msgstr "حد التسامح في اختلاف البكسلات"
 #: crates/glint-ui/src/dialogs/compare_files.rs
 msgid "Reset zoom and pan"
 msgstr "إعادة تعيين التكبير والتحريك"
-
-#: crates/glint-ui/src/dialogs/compare_files.rs
-msgid "Unsaved edits"
-msgstr "تعديلات غير محفوظة"
-
-#: crates/glint-ui/src/dialogs/compare_files.rs
-msgid "The edits made in Compare aren't saved. Discard them?"
-msgstr "التعديلات التي أُجريت في المقارنة غير محفوظة. هل تريد تجاهلها؟"
-
-#: crates/glint-ui/src/dialogs/compare_files.rs
-msgid "Discard"
-msgstr "تجاهل"
-
-#: crates/glint-ui/src/dialogs/compare_files.rs
-msgid "Keep editing"
-msgstr "متابعة التحرير"
 
 #: crates/glint-ui/src/dialogs/compare_files.rs
 msgid "Compare as"
@@ -10462,14 +10377,6 @@ msgstr "اعتماد عوامل التصفية المستخلصة من الكل�
 #: crates/glint-ui/src/dialogs/shortcuts.rs
 msgid "Clear the search: back to the folder"
 msgstr "مسح البحث: العودة إلى المجلد"
-
-#: crates/glint-ui/src/dialogs/shortcuts.rs
-msgid "Edit a line (Enter keeps it, Esc doesn't)"
-msgstr "تحرير سطر (Enter يحفظه، وEsc يلغيه)"
-
-#: crates/glint-ui/src/dialogs/shortcuts.rs
-msgid "Undo the last copy or edit"
-msgstr "التراجع عن آخر نسخ أو تعديل"
 
 #: crates/glint-ui/src/dialogs/shortcuts.rs
 msgid "Quick search, from any app"
@@ -11695,6 +11602,74 @@ msgstr "لعنصر داخل أرشيف، يعرض جزء المعاينة (Alt+P
 #: crates/glint-ui/src/workspace.rs
 msgid "Properties are for files on disk"
 msgstr "الخصائص متاحة للملفات الموجودة على القرص"
+
+#~ msgid "Copy the change to the right"
+#~ msgstr "نسخ التغيير إلى الجزء الثاني"
+
+#~ msgid "Copy the change to the left"
+#~ msgstr "نسخ التغيير إلى الجزء الأول"
+
+#~ msgid "Save what's changed"
+#~ msgstr "حفظ التغييرات"
+
+#~ msgid "Saved {name}"
+#~ msgstr "تم حفظ {name}"
+
+#~ msgid "Couldn't save {name}"
+#~ msgstr "تعذّر حفظ {name}"
+
+#~ msgid ""
+#~ "{name} was changed or removed since it was compared. Save over it anyway?"
+#~ msgstr "تغيّر {name} أو أُزيل منذ مقارنته. هل تريد الحفظ فوقه على أي حال؟"
+
+#~ msgid "Save anyway"
+#~ msgstr "الحفظ على أي حال"
+
+#~ msgid "Couldn't save {name}: {reason}"
+#~ msgstr "تعذّر حفظ {name}: {reason}"
+
+#~ msgid "Copy change to right (Alt+Right)"
+#~ msgstr "نسخ التغيير إلى الجزء الثاني (Alt+Right)"
+
+#~ msgid "Copy change to left (Alt+Left)"
+#~ msgstr "نسخ التغيير إلى الجزء الأول (Alt+Left)"
+
+#~ msgid "Line {n}"
+#~ msgstr "السطر {n}"
+
+#~ msgid "Read-only: not UTF-8"
+#~ msgstr "للقراءة فقط: ليس UTF-8"
+
+#~ msgid ""
+#~ "Its text isn't UTF-8: it shows � where Glint can't read it, so it isn't "
+#~ "edited or saved here"
+#~ msgstr ""
+#~ "نصه ليس بترميز UTF-8: يظهر � حيث يتعذر على Glint قراءته، لذا لا يُحرَّر "
+#~ "ولا يُحفظ هنا"
+
+#~ msgid "Save changes to disk (Ctrl+S)"
+#~ msgstr "حفظ التغييرات على القرص (Ctrl+S)"
+
+#~ msgid "Undo last merge or edit (Ctrl+Z)"
+#~ msgstr "التراجع عن آخر دمج أو تعديل (Ctrl+Z)"
+
+#~ msgid "Unsaved edits"
+#~ msgstr "تعديلات غير محفوظة"
+
+#~ msgid "The edits made in Compare aren't saved. Discard them?"
+#~ msgstr "التعديلات التي أُجريت في المقارنة غير محفوظة. هل تريد تجاهلها؟"
+
+#~ msgid "Discard"
+#~ msgstr "تجاهل"
+
+#~ msgid "Keep editing"
+#~ msgstr "متابعة التحرير"
+
+#~ msgid "Edit a line (Enter keeps it, Esc doesn't)"
+#~ msgstr "تحرير سطر (Enter يحفظه، وEsc يلغيه)"
+
+#~ msgid "Undo the last copy or edit"
+#~ msgstr "التراجع عن آخر نسخ أو تعديل"
 
 #~ msgid "Where you usually put {ext} files"
 #~ msgstr "حيث تضع ملفات {ext} عادةً"

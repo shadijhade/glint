@@ -108,9 +108,6 @@ actions!(
         // Compare two files
         ComparePreviousChange,
         CompareNextChange,
-        CopyChangeRight,
-        CopyChangeLeft,
-        CompareSave,
         CompareFind,
     ]
 );
@@ -420,9 +417,6 @@ pub static BINDINGS: &[Binding] = &[
     // Compare two files
     bind!("alt-up", "Compare", ComparePreviousChange, "The previous change"),
     bind!("alt-down", "Compare", CompareNextChange, "The next change"),
-    bind!("alt-right", "Compare", CopyChangeRight, "Copy the change to the right"),
-    bind!("alt-left", "Compare", CopyChangeLeft, "Copy the change to the left"),
-    bind!("ctrl-s", "Compare", CompareSave, "Save what's changed"),
     bind!("ctrl-f", "Compare", CompareFind, "Find text in both"),
 ];
 

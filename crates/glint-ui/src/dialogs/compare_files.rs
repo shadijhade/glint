@@ -1,21 +1,18 @@
-//! Comparing two files and merging their changes. glint-core's `filediff.rs` does the comparing.
+//! Comparing two files. glint-core's `filediff.rs` does the comparing.
 //!
-//! - [`open`] (two paths) and [`open_sides`] (labels, read-only, on close).
-//! - [`Side`]: a side's path, label and whether it is read-only.
-//! - [`unsaved`] for quitting; closing, Swap and the view buttons ask themselves.
+//! - [`open`] (two paths) and [`open_sides`] (labels, temp copies, on close).
+//! - [`Side`]: a side's path, label and whether it is a temp copy.
 //! - [`CompareDialog`]: Text, Pictures, Bytes, Swap.
-//! - [`TextModel`]: the comparison, the merge, the edits, the saves.
+//! - [`TextModel`]: the comparison.
 //! - [`TextPane`]: the rows, the toolbar and the find bar.
 //! - [`Analysis`], [`visible_items`], [`marks`] (pure, tested): the change blocks, what the list shows, the marked
 //!   runs.
 //! - [`PicturesPane`] and [`BytesPane`]: the other two views.
-//! - [`Backend::write`] saves a side.
 //!
-//! **The five parts of a dialog** (see [`super`]): the comparing, merging and saving live in a model entity
-//! ([`TextModel`]) that asks glint-core through a [`Backend`] (never the UI thread; a fake in tests); the
-//! views draw only with kit controls, theme tokens and `t!`; every row, button and bar has a role and a name;
-//! Escape closes it (or closes the find bar, or cancels a line's edit, first); and the tests at the bottom
-//! open it with a fake backend.
+//! **The five parts of a dialog** (see [`super`]): the comparing lives in a model entity ([`TextModel`]) that
+//! asks glint-core through a [`Backend`] (never the UI thread; a fake in tests); the views draw only with kit
+//! controls, theme tokens and `t!`; every row, button and bar has a role and a name; Escape closes it (or closes
+//! the find bar first); and the tests at the bottom open it with a fake backend.
 //!
 //! **Big files.** The rows are a `uniform_list`, so a file of 100,000 lines draws the dozen rows on screen. A row's
 //! text is shaped only when drawn (and GPUI keeps the shaping from frame to frame), a line longer than
@@ -25,34 +22,26 @@
 //! [`PAGE_ROWS`] rows (GPUI places rows with 32-bit pixels, exact only up to 16 million).
 //!
 //! **Left and right.** The two files are the *left* and the *right* one, in a way that has nothing to do with the
-//! reading direction (they are what the arrows copy between, and what Alt+Left and Alt+Right mean), so, like code and
-//! bytes, the panes keep their order in the Arabic interface: the left file stays on the left. The chrome around them
-//! (toolbar, buttons) mirrors as everywhere.
+//! reading direction, so, like code and bytes, the panes keep their order in the Arabic interface: the left file
+//! stays on the left. The chrome around them (toolbar, buttons) mirrors as everywhere.
 //!
 //! **Opening it.** `MenuEvent::Compare { left, right }` (the menus' "Compare … and …", "Compare with … in the
 //! other pane") and the `CompareFiles` action (Ctrl+M, with the two files selected or one in each pane) call
 //! `dialogs::compare_files::open(window, cx, left, right)`. The Versions dialog's `Request::CompareFiles { then,
 //! now }` calls it with the made copy as `left`; the Changes view's "side by side" calls [`open_sides`] with
-//! [`Side::named`] ("In the last commit", read-only, then "Now") and an `on_close` that discards the temp copy.
-//! Quitting asks [`unsaved`] first.
+//! [`Side::named`] ("In the last commit", a temp copy, then "Now") and an `on_close` that discards the copy.
 //!
 //! **Details:**
-//! - Ctrl+Z is not bound as an action (only the `Compare` bindings of `actions.rs` are, and Ctrl+Z may not be
-//!   bound outside the file list); the dialog's key handler undoes on it when no box has the keyboard, and the
-//!   Undo button does too.
-//! - A copy or an edit asked for while the comparison of the last one is still running is ignored: its blocks would be
-//!   those of text that is no longer there.
 //! - The first Enter in the find box goes to the first match.
-//! - A failed save over a file changed elsewhere asks "Save anyway?" in a dialog.
 //! - The hatching of the empty half of a row is a plain muted fill, and the checks behind a picture are the
 //!   muted ground.
 //! - The pictures' two sliders (swipe place or blend, and tolerance) are minus and plus buttons that step by
 //!   10%; the pixel difference is the same, worked out in the background (GPUI has no slider in the kit).
-//! - The hover texts of a row's halves (the whole line, "Double-click to edit line N") are not drawn: the row's
-//!   name says both lines, and the list would otherwise create a tooltip per row.
+//! - The hover text of a row's halves (the whole line) is not drawn: the row's name says both lines, and the list
+//!   would otherwise create a tooltip per row.
 //! - Not exercised by a test: the Difftastic install button and the AST switch (they read the Settings tools
 //!   model, whose fake is private to that module).
-//! - A line longer than [`MAX_SHOWN_CHARS`] characters is cut when drawn (editing it still has all of it).
+//! - A line longer than [`MAX_SHOWN_CHARS`] characters is cut when drawn.
 
 use crate::actions;
 use crate::components::preview::picture;
@@ -100,8 +89,8 @@ const KEPT_WINDOWS: usize = 24;
 pub struct Side {
     pub path: String,
     pub label: Option<String>,
-    /// Never edited or saved here (a temp copy out of a backup or the last commit).
-    pub read_only: bool,
+    /// A temp copy (out of a backup or the last commit): its folder isn't named.
+    pub temp: bool,
 }
 
 impl Side {
@@ -110,16 +99,16 @@ impl Side {
         Self {
             path: path.into(),
             label: None,
-            read_only: false,
+            temp: false,
         }
     }
 
-    /// A file shown under `label`, possibly read-only.
-    pub fn named(path: impl Into<String>, label: impl Into<String>, read_only: bool) -> Self {
+    /// A file shown under `label`, possibly a temp copy.
+    pub fn named(path: impl Into<String>, label: impl Into<String>, temp: bool) -> Self {
         Self {
             path: path.into(),
             label: Some(label.into()),
-            read_only,
+            temp,
         }
     }
 
@@ -152,18 +141,8 @@ pub use glint_core::filediff::BytesWindow;
 
 /// What the dialog asks of glint-core: glint-core in the app ([`CoreBackend`]), a fake in tests.
 pub trait Backend: Send + Sync + 'static {
-    /// `compare_text_files`: the two files as text, or with the text of a side as edited (`*_override`).
-    fn compare_text(
-        &self,
-        left: &str,
-        right: &str,
-        options: CompareOptions,
-        left_override: Option<String>,
-        right_override: Option<String>,
-    ) -> Fut<TextCompare>;
-    /// `write_file_content`: saves `content` to `path` and answers its hash; with `expected`, only while the
-    /// file still has that hash (an answer saying "since it was compared" if it doesn't).
-    fn write(&self, path: &str, content: String, expected: Option<String>) -> Fut<String>;
+    /// `compare_text_files`: the two files as text.
+    fn compare_text(&self, left: &str, right: &str, options: CompareOptions) -> Fut<TextCompare>;
     /// `compare_bytes`: up to `len` bytes of each file from `offset`.
     fn bytes(&self, left: &str, right: &str, offset: u64, len: u32) -> Fut<BytesWindow>;
     /// `next_byte_difference`.
@@ -176,25 +155,12 @@ pub trait Backend: Send + Sync + 'static {
 pub struct CoreBackend;
 
 impl Backend for CoreBackend {
-    fn compare_text(
-        &self,
-        left: &str,
-        right: &str,
-        options: CompareOptions,
-        left_override: Option<String>,
-        right_override: Option<String>,
-    ) -> Fut<TextCompare> {
+    fn compare_text(&self, left: &str, right: &str, options: CompareOptions) -> Fut<TextCompare> {
         Box::pin(glint_core::filediff::compare_text_files(
             left.to_string(),
             right.to_string(),
             Some(options),
-            left_override,
-            right_override,
         ))
-    }
-
-    fn write(&self, path: &str, content: String, expected: Option<String>) -> Fut<String> {
-        Box::pin(glint_core::write_file_content(path.to_string(), content, expected))
     }
 
     fn bytes(&self, left: &str, right: &str, offset: u64, len: u32) -> Fut<BytesWindow> {
@@ -362,28 +328,16 @@ pub enum RowFilter {
 /// A line of the list: a row, or a fold of unchanged rows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Item {
-    Row {
-        row: usize,
-        block: Option<usize>,
-        is_block_start: bool,
-    },
-    Fold {
-        start: usize,
-        end: usize,
-        count: usize,
-    },
+    Row { row: usize, block: Option<usize> },
+    Fold { start: usize, end: usize, count: usize },
 }
 
 /// The list's lines for `filter`, with the folds in `expanded` (keyed by their first row) opened.
 pub fn visible_items(analysis: &Analysis, filter: RowFilter, expanded: &HashSet<usize>) -> Vec<Item> {
     let total = analysis.compare.rows.len();
-    let row_item = |row: usize| {
-        let block = analysis.block_of(row);
-        Item::Row {
-            row,
-            block,
-            is_block_start: block.is_some_and(|b| analysis.blocks[b].start_row == row),
-        }
+    let row_item = |row: usize| Item::Row {
+        row,
+        block: analysis.block_of(row),
     };
     match filter {
         RowFilter::All => (0..total).map(row_item).collect(),
@@ -414,11 +368,7 @@ pub fn visible_items(analysis: &Analysis, filter: RowFilter, expanded: &HashSet<
                 }
                 let count = row - start;
                 if count <= 1 || expanded.contains(&start) {
-                    out.extend((start..row).map(|k| Item::Row {
-                        row: k,
-                        block: None,
-                        is_block_start: false,
-                    }));
+                    out.extend((start..row).map(|k| Item::Row { row: k, block: None }));
                 } else {
                     out.push(Item::Fold { start, end: row, count });
                 }
@@ -439,27 +389,6 @@ pub fn visible_index_of(items: &[Item], row: usize) -> Option<usize> {
         Some(Item::Row { row: found, .. }) if *found == row => Some(at),
         _ => None,
     }
-}
-
-/// A side's lines as the file holds them.
-pub fn serialize_lines(lines: &[String], crlf: bool, trailing_newline: bool) -> String {
-    let eol = if crlf { "\r\n" } else { "\n" };
-    let mut body = lines.join(eol);
-    if trailing_newline && !lines.is_empty() {
-        body.push_str(eol);
-    }
-    body
-}
-
-/// `lines` with `range` replaced by `replacement`; a range beyond the end is cut to it, as `slice` does.
-pub fn splice_lines(lines: &[String], range: (usize, usize), replacement: &[String]) -> Vec<String> {
-    let start = range.0.min(lines.len());
-    let end = range.1.min(lines.len()).max(start);
-    let mut out = Vec::with_capacity(lines.len() + replacement.len());
-    out.extend_from_slice(&lines[..start]);
-    out.extend_from_slice(replacement);
-    out.extend_from_slice(&lines[end..]);
-    out
 }
 
 /// The rows where either side has `query` in its line, ignoring case.
@@ -697,58 +626,20 @@ pub enum State {
     Ready,
 }
 
-/// How each file ends its lines on disk, so a save writes them back the same way.
-#[derive(Clone, Copy, Debug)]
-struct DiskMeta {
-    crlf: [bool; 2],
-    newline: [bool; 2],
-}
-
-impl Default for DiskMeta {
-    fn default() -> Self {
-        Self {
-            crlf: [false; 2],
-            newline: [true; 2],
-        }
-    }
-}
-
-/// A side's lines as edited here.
-pub type Lines = Arc<Vec<String>>;
-
 /// What the model tells the pane that it can't show by being drawn.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum TextEvent {
     /// A new comparison arrived: the blocks, the rows and the matches of the find box are new.
     Compared,
-    /// A side was saved (its name).
-    Saved(String),
-    /// A save didn't go through. `changed` is "the file changed on disk since it was compared": saving over it
-    /// anyway is a choice.
-    SaveFailed {
-        side: usize,
-        name: String,
-        reason: String,
-        changed: bool,
-    },
 }
 
-/// Two files as text: the comparison, the merge between them, the edits made here and their saving
-/// (`TextView`'s state). The edits are the lines of a side as changed here (`None`: as on disk); every change
-/// to them compares again, with the edited text, in the background.
+/// Two files as text: the comparison (`TextView`'s state), made again in the background when the options change.
 pub struct TextModel {
     backend: Arc<dyn Backend>,
     sides: [Side; 2],
     options: CompareOptions,
     state: State,
     analysis: Option<Arc<Analysis>>,
-    edits: [Option<Lines>; 2],
-    /// What `edits` were before each change, for Undo.
-    history: Vec<[Option<Lines>; 2]>,
-    disk_meta: Option<DiskMeta>,
-    /// Each file as last read from disk (or saved): a save over a file changed elsewhere since is refused.
-    disk_hash: [Option<String>; 2],
-    saving: [bool; 2],
     /// Which comparison is the latest; an older one's answer is dropped.
     generation: u64,
     running: bool,
@@ -767,11 +658,6 @@ impl TextModel {
             options: CompareOptions::default(),
             state: State::Loading,
             analysis: None,
-            edits: [None, None],
-            history: Vec::new(),
-            disk_meta: None,
-            disk_hash: [None, None],
-            saving: [false; 2],
             generation: 0,
             running: false,
             difftastic_retried: false,
@@ -800,40 +686,8 @@ impl TextModel {
         self.running
     }
 
-    /// Whether `side` has edits not saved yet.
-    pub fn dirty_side(&self, side: usize) -> bool {
-        self.edits.get(side).is_some_and(Option::is_some)
-    }
-
-    /// Whether either side has edits not saved yet: closing would lose them.
-    pub fn dirty(&self) -> bool {
-        self.edits.iter().any(Option::is_some)
-    }
-
-    pub fn can_undo(&self) -> bool {
-        !self.history.is_empty()
-    }
-
-    /// Whether a save of `side` is under way.
-    pub fn saving(&self, side: usize) -> bool {
-        self.saving.get(side).copied().unwrap_or(false)
-    }
-
-    /// Whether `side` can be edited and saved here: not read-only, and UTF-8 (a side that isn't shows � where it isn't,
-    /// and every such byte would be one when saved).
-    pub fn can_edit(&self, side: usize) -> bool {
-        let utf8 = self.analysis.as_ref().is_none_or(|a| {
-            if side == 0 {
-                a.compare.left_utf8
-            } else {
-                a.compare.right_utf8
-            }
-        });
-        !self.side(side).read_only && utf8
-    }
-
-    /// Compares the two files (with the edits made here), in the background (`run`). The comparison already
-    /// shown stays until the new one arrives.
+    /// Compares the two files in the background (`run`). The comparison already shown stays until the new one
+    /// arrives.
     pub fn run(&mut self, cx: &mut Context<Self>) {
         self.generation += 1;
         let generation = self.generation;
@@ -845,26 +699,12 @@ impl TextModel {
                 State::Loading
             };
         }
-        let meta = self.disk_meta.unwrap_or_default();
-        let edits = self.edits.clone();
         let backend = self.backend.clone();
         let (left, right) = (self.sides[0].path.clone(), self.sides[1].path.clone());
         let options = self.options;
         cx.notify();
         cx.spawn(async move |this, cx| {
-            // Joining a hundred thousand lines is not for the UI thread either.
-            let overrides = cx
-                .background_executor()
-                .spawn(async move {
-                    let text = |side: usize| {
-                        edits[side]
-                            .as_ref()
-                            .map(|lines| serialize_lines(lines, meta.crlf[side], meta.newline[side]))
-                    };
-                    (text(0), text(1))
-                })
-                .await;
-            let found = core_bridge::run(backend.compare_text(&left, &right, options, overrides.0, overrides.1))
+            let found = core_bridge::run(backend.compare_text(&left, &right, options))
                 .await
                 .and_then(|inner| inner);
             let analysed = match found {
@@ -886,19 +726,6 @@ impl TextModel {
         self.running = false;
         match result {
             Ok(analysis) => {
-                let compare = &analysis.compare;
-                if self.disk_meta.is_none() {
-                    self.disk_meta = Some(DiskMeta {
-                        crlf: [compare.left_crlf, compare.right_crlf],
-                        newline: [compare.left_newline, compare.right_newline],
-                    });
-                }
-                if let Some(hash) = &compare.left_hash {
-                    self.disk_hash[0] = Some(hash.clone());
-                }
-                if let Some(hash) = &compare.right_hash {
-                    self.disk_hash[1] = Some(hash.clone());
-                }
                 self.analysis = Some(analysis);
                 self.state = State::Ready;
                 cx.emit(TextEvent::Compared);
@@ -916,147 +743,15 @@ impl TextModel {
         }
     }
 
-    /// Difftastic is there now: compare again with it, once, unless the options or the edits rule it out.
+    /// Difftastic is there now: compare again with it, once, unless the options rule it out.
     pub fn difftastic_installed(&mut self, cx: &mut Context<Self>) {
         let lines = self.analysis.as_ref().is_some_and(|a| a.compare.engine == "lines");
         let plain = !self.options.line_mode
             && self.options.ignore_whitespace == IgnoreWhitespace::None
-            && !self.options.ignore_case
-            && !self.dirty();
+            && !self.options.ignore_case;
         if lines && plain && !self.difftastic_retried {
             self.difftastic_retried = true;
             self.run(cx);
-        }
-    }
-
-    /// Remembers `edits` for Undo and sets the new ones; compares again.
-    fn edited(&mut self, edits: [Option<Lines>; 2], cx: &mut Context<Self>) {
-        self.history.push(std::mem::replace(&mut self.edits, edits));
-        self.run(cx);
-    }
-
-    /// Copies a block's lines across: from the left file to the right one when `to_right`, else the other way. False
-    /// when it can't be done: no such block, the target can't be edited, or the blocks belong to a comparison that is
-    /// being replaced.
-    pub fn copy_block(&mut self, block: usize, to_right: bool, cx: &mut Context<Self>) -> bool {
-        let Some(analysis) = self.analysis.clone() else {
-            return false;
-        };
-        let (from, to) = if to_right { (0, 1) } else { (1, 0) };
-        if self.running || !self.can_edit(to) {
-            return false;
-        }
-        let Some(block) = analysis.blocks.get(block) else {
-            return false;
-        };
-        let (from_range, to_range) = if to_right {
-            (block.left_range, block.right_range)
-        } else {
-            (block.right_range, block.left_range)
-        };
-        let current = |side: usize| -> Vec<String> {
-            self.edits[side]
-                .as_ref()
-                .map_or_else(|| analysis.lines(side).to_vec(), |lines| lines.to_vec())
-        };
-        let source = current(from);
-        let start = from_range.0.min(source.len());
-        let end = from_range.1.min(source.len()).max(start);
-        let replacement = source[start..end].to_vec();
-        let merged = splice_lines(&current(to), to_range, &replacement);
-        let mut edits = self.edits.clone();
-        edits[to] = Some(Arc::new(merged));
-        self.edited(edits, cx);
-        true
-    }
-
-    /// Sets line `line` of `side` to `value`. Nothing happens if it is that already.
-    pub fn edit_line(&mut self, side: usize, line: usize, value: String, cx: &mut Context<Self>) -> bool {
-        let Some(analysis) = self.analysis.clone() else {
-            return false;
-        };
-        if self.running || side > 1 || !self.can_edit(side) {
-            return false;
-        }
-        let mut lines: Vec<String> = self.edits[side]
-            .as_ref()
-            .map_or_else(|| analysis.lines(side).to_vec(), |lines| lines.to_vec());
-        match lines.get_mut(line) {
-            Some(current) if *current != value => *current = value,
-            _ => return false,
-        }
-        let mut edits = self.edits.clone();
-        edits[side] = Some(Arc::new(lines));
-        self.edited(edits, cx);
-        true
-    }
-
-    /// Takes back the last merge or edit (`undo`).
-    pub fn undo(&mut self, cx: &mut Context<Self>) {
-        if let Some(before) = self.history.pop() {
-            self.edits = before;
-            self.run(cx);
-        }
-    }
-
-    /// Saves `side`'s edits to its file: refused if the file changed on disk since it was read, unless `overwrite`.
-    /// Tells the pane how it went.
-    pub fn save(&mut self, side: usize, overwrite: bool, cx: &mut Context<Self>) {
-        let Some(lines) = self.edits.get(side).cloned().flatten() else {
-            return;
-        };
-        let target = self.sides[side].clone();
-        if target.read_only || self.saving[side] {
-            return;
-        }
-        let meta = self.disk_meta.unwrap_or_default();
-        let expected = if overwrite { None } else { self.disk_hash[side].clone() };
-        self.saving[side] = true;
-        cx.notify();
-        let backend = self.backend.clone();
-        cx.spawn(async move |this, cx| {
-            let saved = lines.clone();
-            let content = cx
-                .background_executor()
-                .spawn(async move { serialize_lines(&saved, meta.crlf[side], meta.newline[side]) })
-                .await;
-            let wrote = core_bridge::run(backend.write(&target.path, content, expected))
-                .await
-                .and_then(|inner| inner);
-            let _ = this.update(cx, |this, cx| {
-                this.saving[side] = false;
-                match wrote {
-                    Ok(hash) => {
-                        this.disk_hash[side] = Some(hash);
-                        // Edits made while it was being saved stay.
-                        if this.edits[side].as_ref().is_some_and(|now| Arc::ptr_eq(now, &lines)) {
-                            this.edits[side] = None;
-                        }
-                        cx.emit(TextEvent::Saved(target.name()));
-                        this.run(cx);
-                    }
-                    Err(reason) => {
-                        let changed = reason.contains("since it was compared");
-                        cx.emit(TextEvent::SaveFailed {
-                            side,
-                            name: target.name(),
-                            reason,
-                            changed,
-                        });
-                    }
-                }
-                cx.notify();
-            });
-        })
-        .detach();
-    }
-
-    /// Saves every side that has edits (Ctrl+S).
-    pub fn save_all(&mut self, cx: &mut Context<Self>) {
-        for side in 0..2 {
-            if self.dirty_side(side) {
-                self.save(side, false, cx);
-            }
         }
     }
 }
@@ -1109,39 +804,6 @@ fn page_list(handle: &UniformListScrollHandle, down: bool) -> bool {
     true
 }
 
-/// A small icon button, a row tall: the copy arrows in a row's middle.
-fn tiny_button(
-    id: impl Into<ElementId>,
-    glyph: IconName,
-    label: SharedString,
-    t: &theme::Tokens,
-    on_click: impl Fn(&mut Window, &mut App) + 'static,
-) -> impl IntoElement {
-    let (hover, ink) = (t.primary.opacity(0.2), t.primary);
-    let tip = label.clone();
-    div()
-        .id(id)
-        .role(Role::Button)
-        .aria_label(label)
-        .test_support()
-        .size(space(4.))
-        .flex_none()
-        .flex()
-        .items_center()
-        .justify_center()
-        .rounded(theme::size::RADIUS_SM)
-        .text_color(t.muted_foreground)
-        .cursor_pointer()
-        .hover(move |style| style.bg(hover).text_color(ink))
-        .tooltip(move |window, cx| tooltip(tip.clone(), window, cx))
-        .on_click(move |_, window, cx| {
-            // The row under it also takes clicks (to make its block the current one).
-            cx.stop_propagation();
-            on_click(window, cx);
-        })
-        .child(icon(glyph).size_3())
-}
-
 /// A pill-shaped group of options in the toolbar (`bg-foreground/[0.05] p-0.5`).
 fn pill(t: &theme::Tokens) -> Div {
     row()
@@ -1158,14 +820,6 @@ fn pill(t: &theme::Tokens) -> Div {
 pub enum PaneEvent {
     /// "Compare their bytes": the files aren't text (or are too big to be).
     ShowBytes,
-}
-
-/// A line being edited here.
-struct Editing {
-    side: usize,
-    line: usize,
-    input: Entity<InputState>,
-    _subscription: Subscription,
 }
 
 /// The find box.
@@ -1187,17 +841,15 @@ struct Frame {
     items: Arc<Vec<Item>>,
     t: theme::Tokens,
     mono: SharedString,
-    can_edit: [bool; 2],
     at: Option<usize>,
     query: SharedString,
-    editing: Option<(usize, usize, Entity<InputState>)>,
 }
 
 /// The side-by-side text of two files with its toolbar, find box and minimap (`TextView`).
 pub struct TextPane {
     model: Entity<TextModel>,
     tools: Option<Entity<Tools>>,
-    /// The dialog's focus: where the keyboard goes when a row or a button is used, so Alt+Down and Ctrl+S work.
+    /// The dialog's focus: where the keyboard goes when a row or a button is used, so Alt+Down works.
     focus: FocusHandle,
     filter: RowFilter,
     expanded: HashSet<usize>,
@@ -1208,7 +860,6 @@ pub struct TextPane {
     at: Option<usize>,
     scroll: UniformListScrollHandle,
     find: Find,
-    editing: Option<Editing>,
     /// Where the minimap was drawn last, for turning a click into a row.
     minimap: Rc<Cell<Bounds<Pixels>>>,
     _subscriptions: Vec<Subscription>,
@@ -1255,7 +906,6 @@ impl TextPane {
                 generation: 0,
                 _typing: typing,
             },
-            editing: None,
             minimap: Rc::new(Cell::new(Bounds::default())),
             _subscriptions: subscriptions,
         };
@@ -1265,11 +915,6 @@ impl TextPane {
 
     pub fn model(&self) -> &Entity<TextModel> {
         &self.model
-    }
-
-    /// Whether there are edits not saved yet.
-    pub fn dirty(&self, cx: &App) -> bool {
-        self.model.read(cx).dirty()
     }
 
     /// The current change, 0-based.
@@ -1285,51 +930,13 @@ impl TextPane {
 
     // ---- The model's news ------------------------------------------------------------------------------
 
-    fn on_model(&mut self, _: &Entity<TextModel>, event: &TextEvent, window: &mut Window, cx: &mut Context<Self>) {
+    fn on_model(&mut self, _: &Entity<TextModel>, event: &TextEvent, _: &mut Window, cx: &mut Context<Self>) {
         match event {
             TextEvent::Compared => {
                 self.analysis = self.model.read(cx).analysis();
                 self.rebuild_items();
                 self.settle_current();
                 self.refresh_matches(cx);
-            }
-            TextEvent::Saved(name) => {
-                window.push_notification(
-                    Notification::success(t!("Saved {name}", name = isolate(name.clone()))),
-                    cx,
-                );
-            }
-            TextEvent::SaveFailed {
-                side,
-                name,
-                reason,
-                changed,
-            } => {
-                if *changed {
-                    let (side, model) = (*side, self.model.clone());
-                    let question = Question {
-                        title: t!("Couldn't save {name}", name = isolate(name.clone())),
-                        message: t!(
-                            "{name} was changed or removed since it was compared. Save over it anyway?",
-                            name = isolate(name.clone())
-                        ),
-                        ok: t!("Save anyway"),
-                        cancel: t!("Cancel"),
-                        danger: true,
-                    };
-                    ask(window, cx, question, move |_, cx| {
-                        model.update(cx, |model, cx| model.save(side, true, cx))
-                    });
-                } else {
-                    window.push_notification(
-                        Notification::error(t!(
-                            "Couldn't save {name}: {reason}",
-                            name = isolate(name.clone()),
-                            reason = reason.clone()
-                        )),
-                        cx,
-                    );
-                }
             }
         }
     }
@@ -1343,8 +950,7 @@ impl TextPane {
         self.items = Arc::new(items);
     }
 
-    /// Keeps the current change within the blocks and in view: after a copy the change that was current is gone and the
-    /// next one has taken its number.
+    /// Keeps the current change within the blocks and in view: comparing again (with other options) can change them.
     fn settle_current(&mut self) {
         let blocks = self.block_count();
         self.at = if blocks == 0 {
@@ -1409,15 +1015,6 @@ impl TextPane {
         self.select_block(from.saturating_add_signed(step), cx);
     }
 
-    /// Copies the current change to the right (or left) file.
-    pub fn copy_current(&mut self, to_right: bool, cx: &mut Context<Self>) {
-        if let Some(at) = self.at {
-            self.model.update(cx, |model, cx| {
-                model.copy_block(at, to_right, cx);
-            });
-        }
-    }
-
     fn set_filter(&mut self, filter: RowFilter, cx: &mut Context<Self>) {
         self.expanded.clear();
         self.filter = filter;
@@ -1432,74 +1029,6 @@ impl TextPane {
         self.expanded.insert(start);
         self.rebuild_items();
         cx.notify();
-    }
-
-    // ---- Editing a line ----------------------------------------------------------------------------------
-
-    fn start_edit(&mut self, side: usize, line: usize, window: &mut Window, cx: &mut Context<Self>) {
-        if !self.model.read(cx).can_edit(side) {
-            return;
-        }
-        self.commit_edit(window, cx);
-        let Some(analysis) = self.model.read(cx).analysis() else {
-            return;
-        };
-        let Some(text) = analysis.lines(side).get(line).cloned() else {
-            return;
-        };
-        let input = cx.new(|cx| InputState::new(window, cx).default_value(text));
-        let subscription = cx.subscribe_in(&input, window, |this, _, event: &InputEvent, window, cx| match event {
-            InputEvent::PressEnter { .. } | InputEvent::Blur => this.commit_edit(window, cx),
-            _ => {}
-        });
-        self.editing = Some(Editing {
-            side,
-            line,
-            input,
-            _subscription: subscription,
-        });
-        cx.defer_in(window, |this, window, cx| {
-            if let Some(editing) = &this.editing {
-                editing.input.update(cx, |input, cx| input.focus(window, cx));
-            }
-        });
-        cx.notify();
-    }
-
-    /// The edit goes in (on Enter, or as the box loses the keyboard).
-    fn commit_edit(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(editing) = self.editing.take() else {
-            return;
-        };
-        let value = editing.input.read(cx).value().to_string();
-        let (side, line) = (editing.side, editing.line);
-        self.model.update(cx, |model, cx| {
-            model.edit_line(side, line, value, cx);
-        });
-        if editing.input.read(cx).focus_handle(cx).is_focused(window) {
-            window.focus(&self.focus, cx);
-        }
-        cx.notify();
-    }
-
-    fn cancel_edit(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
-        if self.editing.take().is_none() {
-            return false;
-        }
-        window.focus(&self.focus, cx);
-        cx.notify();
-        true
-    }
-
-    /// Saves the edits (Ctrl+S): one being typed goes in first.
-    pub fn save(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.commit_edit(window, cx);
-        self.model.update(cx, |model, cx| model.save_all(cx));
-    }
-
-    /// Takes back the last merge or edit.
-    pub fn undo(&mut self, cx: &mut Context<Self>) {
-        self.model.update(cx, |model, cx| model.undo(cx));
     }
 
     // ---- Find -------------------------------------------------------------------------------------------
@@ -1594,25 +1123,11 @@ impl TextPane {
 
     // ---- Clicks -----------------------------------------------------------------------------------------
 
-    /// A click on a half: its change becomes the current one; a double click edits the line.
-    fn pick(
-        &mut self,
-        side: usize,
-        line: usize,
-        block: Option<usize>,
-        clicks: usize,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        if self.editing.as_ref().is_some_and(|e| e.side == side && e.line == line) {
-            return;
-        }
+    /// A click on a half: its change becomes the current one.
+    fn pick(&mut self, block: Option<usize>, window: &mut Window, cx: &mut Context<Self>) {
         window.focus(&self.focus, cx);
         if let Some(block) = block {
             self.at = Some(block);
-        }
-        if clicks >= 2 {
-            self.start_edit(side, line, window, cx);
         }
         cx.notify();
     }
@@ -1672,11 +1187,7 @@ impl TextPane {
                     .child(label)
                     .into_any_element()
             }
-            Some(Item::Row {
-                row: row_ix,
-                block,
-                is_block_start,
-            }) => {
+            Some(Item::Row { row: row_ix, block }) => {
                 let [l, r] = frame.analysis.compare.rows.get(row_ix).copied().unwrap_or([None, None]);
                 let current = block.is_some() && block == frame.at;
                 let left = self.half(vix, 0, l, block, frame, cx);
@@ -1688,7 +1199,7 @@ impl TextPane {
                     }
                 };
                 let label = format!("{} | {}", describe(0, l), describe(1, r));
-                let gutter = self.gutter(vix, block, is_block_start || current, frame, cx);
+                let gutter = Self::gutter(t);
                 row()
                     .id(("compare-row", vix))
                     .role(Role::Row)
@@ -1711,61 +1222,16 @@ impl TextPane {
         }
     }
 
-    /// The middle strip of a row: the arrows that copy its change across.
-    fn gutter(
-        &self,
-        vix: usize,
-        block: Option<usize>,
-        arrows: bool,
-        frame: &Frame,
-        cx: &mut Context<Self>,
-    ) -> impl IntoElement {
-        let t = &frame.t;
-        let model = self.model.clone();
-        let buttons: Vec<AnyElement> = match block.filter(|_| arrows) {
-            None => Vec::new(),
-            Some(block) => {
-                // The files keep their places in the Arabic interface (see the module docs), so the arrows
-                // point where the files are.
-                let mut out = Vec::new();
-                for (to_right, glyph, label) in [
-                    (true, IconName::ArrowRight, t!("Copy change to right (Alt+Right)")),
-                    (false, IconName::ArrowLeft, t!("Copy change to left (Alt+Left)")),
-                ] {
-                    if !frame.can_edit[usize::from(to_right)] {
-                        continue;
-                    }
-                    let model = model.clone();
-                    out.push(
-                        tiny_button(
-                            ("compare-copy", vix * 2 + usize::from(to_right)),
-                            glyph,
-                            label,
-                            t,
-                            move |_, cx| {
-                                model.update(cx, |model, cx| {
-                                    model.copy_block(block, to_right, cx);
-                                });
-                            },
-                        )
-                        .into_any_element(),
-                    );
-                }
-                out
-            }
-        };
-        let _ = cx;
-        row()
-            .w(space(9.))
+    /// The middle strip of a row, between the two files.
+    fn gutter(t: &theme::Tokens) -> impl IntoElement {
+        div()
+            .w(space(2.))
             .h_full()
             .flex_none()
-            .justify_center()
-            .gap(space(0.5))
             .border_l_1()
             .border_r_1()
             .border_color(t.border)
             .bg(t.chrome.opacity(0.4))
-            .children(buttons)
     }
 
     /// One half of a row: the line number and the line, tinted when it changed, with its changed words marked.
@@ -1791,64 +1257,39 @@ impl TextPane {
         let text = frame.analysis.lines(side).get(line).map_or("", String::as_str);
         let changes = frame.analysis.changes(side, line);
         let tone = side_tone(side, t);
-        let editing_here = frame
-            .editing
-            .as_ref()
-            .filter(|(s, l, _)| *s == side && *l == line)
-            .map(|(_, _, input)| input.clone());
-        let content: AnyElement = match editing_here {
-            Some(input) => div()
-                .flex_1()
-                .min_w_0()
-                .h_full()
-                .bg(t.background)
-                .border_1()
-                .border_color(t.primary)
-                .child(
-                    Input::new(&input)
-                        .xsmall()
-                        .appearance(false)
-                        .bordered(false)
-                        .aria_label(t!("Line {n}", n = line + 1)),
-                )
-                .into_any_element(),
-            None => {
-                let shaped = Shaped::new(text);
-                let finds = if frame.query.is_empty() {
-                    Vec::new()
-                } else {
-                    find_spans_in_line(text, &frame.query)
-                };
-                let runs = marks(&shaped, changes.map_or(&[][..], Vec::as_slice), &finds);
-                let (change_color, find_color) = (tone.opacity(0.35), find_tone(t));
-                let highlights: Vec<(Range<usize>, HighlightStyle)> = runs
-                    .into_iter()
-                    .map(|(range, mark)| {
-                        let color = if mark == Mark::Find { find_color } else { change_color };
-                        (
-                            range,
-                            HighlightStyle {
-                                background_color: Some(color),
-                                ..Default::default()
-                            },
-                        )
-                    })
-                    .collect();
-                let shown = if shaped.text.is_empty() {
-                    " ".to_string()
-                } else {
-                    shaped.text
-                };
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .overflow_hidden()
-                    .whitespace_nowrap()
-                    .pr(space(2.))
-                    .child(StyledText::new(shown).with_highlights(highlights))
-                    .into_any_element()
-            }
+        let shaped = Shaped::new(text);
+        let finds = if frame.query.is_empty() {
+            Vec::new()
+        } else {
+            find_spans_in_line(text, &frame.query)
         };
+        let runs = marks(&shaped, changes.map_or(&[][..], Vec::as_slice), &finds);
+        let (change_color, find_color) = (tone.opacity(0.35), find_tone(t));
+        let highlights: Vec<(Range<usize>, HighlightStyle)> = runs
+            .into_iter()
+            .map(|(range, mark)| {
+                let color = if mark == Mark::Find { find_color } else { change_color };
+                (
+                    range,
+                    HighlightStyle {
+                        background_color: Some(color),
+                        ..Default::default()
+                    },
+                )
+            })
+            .collect();
+        let shown = if shaped.text.is_empty() {
+            " ".to_string()
+        } else {
+            shaped.text
+        };
+        let content = div()
+            .flex_1()
+            .min_w_0()
+            .overflow_hidden()
+            .whitespace_nowrap()
+            .pr(space(2.))
+            .child(StyledText::new(shown).with_highlights(highlights));
         row()
             .id(("compare-half", vix * 2 + side))
             .test_support()
@@ -1867,9 +1308,7 @@ impl TextPane {
                     .child((line + 1).to_string()),
             )
             .child(content)
-            .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
-                this.pick(side, line, block, event.click_count(), window, cx);
-            }))
+            .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| this.pick(block, window, cx)))
             .into_any_element()
     }
 }
@@ -1899,30 +1338,14 @@ impl TextPane {
             .text_color(t.muted_foreground)
     }
 
-    /// Both files' names, with the Modified and Read-only badges and the Save buttons.
+    /// Both files' names.
     fn side_headers(&self, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement {
         let model = self.model.read(cx);
         let headers: Vec<AnyElement> = (0..2)
             .map(|n| {
                 let side = model.side(n).clone();
-                let dirty = model.dirty_side(n);
-                let can_edit = model.can_edit(n);
-                let saving = model.saving(n);
                 let name = side.name();
-                let badge = |text: SharedString, tint: Hsla, ink: Hsla| {
-                    div()
-                        .flex_none()
-                        .px(space(1.5))
-                        .py(space(0.5))
-                        .rounded(theme::size::RADIUS_SM)
-                        .bg(tint)
-                        .text_size(theme::size::XXS)
-                        .font_weight(FontWeight::MEDIUM)
-                        .text_color(ink)
-                        .child(text)
-                };
                 let tone = side_tone(n, t);
-                let model_entity = self.model.clone();
                 row()
                     .id(("compare-side", n))
                     .role(Role::Group)
@@ -1955,53 +1378,6 @@ impl TextPane {
                                 .child(isolate(base_name(&side.path).to_string())),
                         )
                     })
-                    .when(dirty, |this| {
-                        let amber = theme::tailwind("amber-500").unwrap_or(t.warning);
-                        let text = t!("Modified");
-                        this.child(
-                            badge(text.clone(), amber.opacity(0.15), t.warning)
-                                .id(("compare-modified", n))
-                                .role(Role::Status)
-                                .aria_label(text)
-                                .test_support(),
-                        )
-                    })
-                    .when(!can_edit && !side.read_only, |this| {
-                        let text = t!("Read-only: not UTF-8");
-                        this.child(
-                            badge(text.clone(), t.foreground.opacity(0.06), t.muted_foreground)
-                                .id(("compare-not-utf8", n))
-                                .role(Role::Status)
-                                .aria_label(text)
-                                .test_support()
-                                .tooltip(move |window, cx| {
-                                    tooltip(
-                                        t!(
-                                            "Its text isn't UTF-8: it shows � where Glint can't read it, so it isn't edited or saved here"
-                                        ),
-                                        window,
-                                        cx,
-                                    )
-                                }),
-                        )
-                    })
-                    .child(div().flex_1())
-                    .when(dirty && can_edit, |this| {
-                        this.child(
-                            Button::new(("compare-save", n))
-                                .primary()
-                                .xsmall()
-                                .icon(IconName::Save)
-                                .label(t!("Save"))
-                                .loading(saving)
-                                .disabled(saving)
-                                .tooltip(t!("Save changes to disk (Ctrl+S)"))
-                                .on_click(cx.listener(move |this, _, window, cx| {
-                                    this.commit_edit(window, cx);
-                                    model_entity.update(cx, |model, cx| model.save(n, false, cx));
-                                })),
-                        )
-                    })
                     .into_any_element()
             })
             .collect();
@@ -2016,13 +1392,11 @@ impl TextPane {
             .children(headers)
     }
 
-    /// The toolbar under the names: what changed, how it was compared, the options, Undo, Find and the
-    /// change list's next and previous.
+    /// The toolbar under the names: what changed, how it was compared, the options, Find and the change list's
+    /// next and previous.
     fn toolbar(&self, analysis: &Analysis, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement {
         let model = self.model.read(cx);
         let options = model.options();
-        let can_undo = model.can_undo();
-        let dirty = model.dirty();
         let blocks = analysis.blocks.len();
         let engine_difftastic = analysis.compare.engine == "difftastic";
 
@@ -2195,7 +1569,7 @@ impl TextPane {
                 });
             });
         let structural =
-            !options.line_mode && options.ignore_whitespace == IgnoreWhitespace::None && !options.ignore_case && !dirty;
+            !options.line_mode && options.ignore_whitespace == IgnoreWhitespace::None && !options.ignore_case;
         let model_entity = self.model.clone();
         let ast = with_difftastic.then(|| {
             let tip = if options.line_mode {
@@ -2224,19 +1598,6 @@ impl TextPane {
                 })
         });
 
-        let undo = can_undo.then(|| {
-            Button::new("compare-undo")
-                .ghost()
-                .xsmall()
-                .icon(IconName::RotateCcw)
-                .label(t!("Undo"))
-                .tooltip(t!("Undo last merge or edit (Ctrl+Z)"))
-                .accessibility_label(t!("Undo last merge or edit (Ctrl+Z)"))
-                .on_click(cx.listener(|this, _, window, cx| {
-                    window.focus(&this.focus, cx);
-                    this.undo(cx);
-                }))
-        });
         let find = Button::new("compare-find")
             .ghost()
             .xsmall()
@@ -2309,7 +1670,6 @@ impl TextPane {
             .child(
                 row_start()
                     .gap(space(1.))
-                    .children(undo)
                     .child(find)
                     .children(counter)
                     .child(previous)
@@ -2494,13 +1854,8 @@ impl Render for TextPane {
                     items: self.items.clone(),
                     t: t.clone(),
                     mono: theme::mono_font(cx),
-                    can_edit: {
-                        let model = self.model.read(cx);
-                        [model.can_edit(0), model.can_edit(1)]
-                    },
                     at: self.at,
                     query: SharedString::from(self.find.query.clone()),
-                    editing: self.editing.as_ref().map(|e| (e.side, e.line, e.input.clone())),
                 });
                 let list_frame = frame.clone();
                 let list = uniform_list(
@@ -2551,11 +1906,8 @@ impl Render for TextPane {
             .id("compare-text")
             .size_full()
             .min_h_0()
-            // Escape cancels a line's edit, or closes the find box it is typed in; otherwise it closes the dialog.
+            // Escape closes the find box it is typed in; otherwise it closes the dialog.
             .on_action(cx.listener(|this, _: &Cancel, window, cx| {
-                if this.cancel_edit(window, cx) {
-                    return;
-                }
                 if this.find.open && this.find.input.read(cx).focus_handle(cx).is_focused(window) {
                     this.close_find(window, cx);
                     return;
@@ -3754,86 +3106,6 @@ impl Render for PicturesPane {
 
 // ---- The dialog ------------------------------------------------------------------------------------------
 
-/// A question with two buttons: a title, the message, and the words on its Cancel and OK buttons.
-struct Question {
-    title: SharedString,
-    message: SharedString,
-    ok: SharedString,
-    cancel: SharedString,
-    /// OK is drawn as a danger button.
-    danger: bool,
-}
-
-/// Asks `question`; `on_ok` runs after it has closed. (Like [`super::confirm`], which has no word of its own for
-/// Cancel.)
-fn ask(window: &mut Window, cx: &mut App, question: Question, on_ok: impl Fn(&mut Window, &mut App) + 'static) {
-    let on_ok = Rc::new(on_ok);
-    let Question {
-        title,
-        message,
-        ok,
-        cancel,
-        danger,
-    } = question;
-    window.open_dialog(cx, move |dialog, _window, _cx| {
-        let on_ok = on_ok.clone();
-        let on_enter = on_ok.clone();
-        let ok_button = Button::new("compare-ask-ok").label(ok.clone());
-        let ok_button = if danger {
-            ok_button.danger()
-        } else {
-            ok_button.primary()
-        };
-        dialog
-            .title(title.clone())
-            .w(px(440.))
-            // Enter is the main button, unless that button destroys something that can't be taken back: then
-            // only a deliberate click does it, and Enter does nothing (Escape still cancels).
-            .on_ok(move |_, window, cx| {
-                if !danger {
-                    window.close_dialog(cx);
-                    on_enter(window, cx);
-                }
-                false
-            })
-            .child(
-                div()
-                    .id("compare-ask")
-                    .role(Role::Group)
-                    .aria_label(title.clone())
-                    .aria_description(message.clone())
-                    .test_support()
-                    .text_start()
-                    .child(message.clone()),
-            )
-            .footer(
-                DialogFooter::new()
-                    .child(
-                        Button::new("compare-ask-cancel")
-                            .label(cancel.clone())
-                            .on_click(|_, window, cx| window.close_dialog(cx)),
-                    )
-                    .child(ok_button.on_click(move |_, window, cx| {
-                        window.close_dialog(cx);
-                        on_ok(window, cx);
-                    })),
-            )
-    });
-}
-
-/// "The edits made in Compare aren't saved. Discard them?": `on_discard` runs after the question has closed, if Discard
-/// was chosen.
-pub fn ask_discard(window: &mut Window, cx: &mut App, on_discard: impl Fn(&mut Window, &mut App) + 'static) {
-    let question = Question {
-        title: t!("Unsaved edits"),
-        message: t!("The edits made in Compare aren't saved. Discard them?"),
-        ok: t!("Discard"),
-        cancel: t!("Keep editing"),
-        danger: true,
-    };
-    ask(window, cx, question, on_discard);
-}
-
 /// Which view of the two files the dialog shows (`View`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum View {
@@ -3847,25 +3119,6 @@ enum Body {
     Text(Entity<TextPane>),
     Pictures(Entity<PicturesPane>),
     Bytes(Entity<BytesPane>),
-}
-
-/// What waits on a question about unsaved edits.
-#[derive(Clone, Copy)]
-enum After {
-    View(View),
-    Swap,
-}
-
-/// The dialog that shows the open comparison, for [`unsaved`].
-struct Live(WeakEntity<CompareDialog>);
-
-impl Global for Live {}
-
-/// Whether the open comparison has edits not saved yet: quitting would lose them. Ask with [`ask_discard`] first.
-pub fn unsaved(cx: &App) -> bool {
-    cx.try_global::<Live>()
-        .and_then(|live| live.0.upgrade())
-        .is_some_and(|dialog| dialog.read(cx).dirty(cx))
 }
 
 /// What runs once the comparison is gone (a temp copy is removed).
@@ -3951,7 +3204,7 @@ impl CompareDialog {
                 let pane = cx.new(|cx| TextPane::new(model, tools, focus, window, cx));
                 let subscription =
                     cx.subscribe_in(&pane, window, |this, _, event: &PaneEvent, window, cx| match event {
-                        PaneEvent::ShowBytes => this.apply(After::View(View::Bytes), window, cx),
+                        PaneEvent::ShowBytes => this.set_view(View::Bytes, window, cx),
                     });
                 (Body::Text(pane), Some(subscription))
             }
@@ -4026,11 +3279,11 @@ impl CompareDialog {
         t!("Compare “{a}” and “{b}”", a = isolate(a.name()), b = isolate(b.name()))
     }
 
-    /// Where the files are: each folder once, leaving out a read-only temp copy.
+    /// Where the files are: each folder once, leaving out a temp copy.
     fn subtitle(&self) -> String {
         let (a, b) = self.sides();
         let mut folders: Vec<String> = Vec::new();
-        for side in [&a, &b].into_iter().filter(|s| !s.read_only) {
+        for side in [&a, &b].into_iter().filter(|s| !s.temp) {
             let folder = parent_path(&side.path);
             if !folders.contains(&folder) {
                 folders.push(folder);
@@ -4040,14 +3293,6 @@ impl CompareDialog {
             folders.push(parent_path(&a.path));
         }
         folders.join("  ·  ")
-    }
-
-    /// Whether there are edits not saved yet.
-    pub fn dirty(&self, cx: &App) -> bool {
-        match &self.body {
-            Body::Text(pane) => pane.read(cx).dirty(cx),
-            _ => false,
-        }
     }
 
     /// Makes the view for the current choice (a new one every time).
@@ -4069,36 +3314,18 @@ impl CompareDialog {
         }
     }
 
-    fn apply(&mut self, after: After, window: &mut Window, cx: &mut Context<Self>) {
-        match after {
-            After::View(view) => self.view = view,
-            After::Swap => self.swapped = !self.swapped,
-        }
-        self.rebuild(window, cx);
-    }
-
-    /// Does `after`, asking first when it would lose edits.
-    fn request(&mut self, after: After, window: &mut Window, cx: &mut Context<Self>) {
-        if !self.dirty(cx) {
-            self.apply(after, window, cx);
-            return;
-        }
-        let this = cx.entity();
-        ask_discard(window, cx, move |window, cx| {
-            this.update(cx, |this, cx| this.apply(after, window, cx));
-        });
-    }
-
-    /// Shows `view` (asking about unsaved edits first), unless it is shown.
+    /// Shows `view`, unless it is shown.
     pub fn set_view(&mut self, view: View, window: &mut Window, cx: &mut Context<Self>) {
         if view != self.view && self.views().contains(&view) {
-            self.request(After::View(view), window, cx);
+            self.view = view;
+            self.rebuild(window, cx);
         }
     }
 
-    /// Swaps the sides (asking about unsaved edits first).
+    /// Swaps the sides.
     pub fn swap(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.request(After::Swap, window, cx);
+        self.swapped = !self.swapped;
+        self.rebuild(window, cx);
     }
 
     // ---- What the keys do --------------------------------------------------------------------------------
@@ -4119,35 +3346,18 @@ impl CompareDialog {
         }
     }
 
-    fn copy_change(&mut self, to_right: bool, cx: &mut Context<Self>) {
-        if let Body::Text(pane) = &self.body {
-            pane.update(cx, |pane, cx| pane.copy_current(to_right, cx));
-        }
-    }
-
-    fn save(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if let Body::Text(pane) = &self.body {
-            pane.update(cx, |pane, cx| pane.save(window, cx));
-        }
-    }
-
     fn find(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if let Body::Text(pane) = &self.body {
             pane.update(cx, |pane, cx| pane.open_find(window, cx));
         }
     }
 
-    /// Ctrl+Z (undo, when no box has the keyboard) and the paging keys.
+    /// The paging keys, when no box has the keyboard.
     fn on_key_down(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         if window.has_focused_input(cx) {
             return;
         }
-        let modifiers = event.keystroke.modifiers;
         let handled = match (event.keystroke.key.as_str(), &self.body) {
-            ("z", Body::Text(pane)) if modifiers.control && !modifiers.alt && !modifiers.shift => {
-                pane.update(cx, |pane, cx| pane.undo(cx));
-                true
-            }
             ("pagedown" | "pageup", Body::Text(pane)) => {
                 let (down, scroll) = (event.keystroke.key == "pagedown", pane.read(cx).scroll.clone());
                 page_list(&scroll, down)
@@ -4272,9 +3482,6 @@ impl Render for CompareDialog {
                 cx.listener(|this, _: &actions::ComparePreviousChange, window, cx| this.previous_change(window, cx)),
             )
             .on_action(cx.listener(|this, _: &actions::CompareNextChange, window, cx| this.next_change(window, cx)))
-            .on_action(cx.listener(|this, _: &actions::CopyChangeRight, _, cx| this.copy_change(true, cx)))
-            .on_action(cx.listener(|this, _: &actions::CopyChangeLeft, _, cx| this.copy_change(false, cx)))
-            .on_action(cx.listener(|this, _: &actions::CompareSave, window, cx| this.save(window, cx)))
             .on_action(cx.listener(|this, _: &actions::CompareFind, window, cx| this.find(window, cx)))
             .on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| this.on_key_down(event, window, cx)))
             .w_full()
@@ -4314,28 +3521,23 @@ impl Render for CompareDialog {
     }
 }
 
-/// What closing the dialog does (its X, Escape): lets go of the pictures and closes, or asks first when
-/// there are edits not saved. True to close now.
+/// What closing the dialog does (its X, Escape): lets go of the pictures and closes.
 fn close_requested(view: &Entity<CompareDialog>, window: &mut Window, cx: &mut App) -> bool {
-    if !view.read(cx).dirty(cx) {
-        view.update(cx, |view, cx| view.release_pictures(window, cx));
-        return true;
-    }
-    ask_discard(window, cx, |window, cx| window.close_dialog(cx));
-    false
+    view.update(cx, |view, cx| view.release_pictures(window, cx));
+    true
 }
 
 // ---- Opening it ------------------------------------------------------------------------------------------
 
-// Wired: `MenuEvent::Compare` and the `CompareFiles` action (Ctrl+M) in workspace.rs, `versions::Request::
-// CompareFiles` there too, and quitting (`mayQuit`, startup.rs) asks [`unsaved`] and then [`ask_discard`].
+// Wired: `MenuEvent::Compare` and the `CompareFiles` action (Ctrl+M) in workspace.rs, and `versions::Request::
+// CompareFiles` there too.
 /// Opens two files side by side (`MenuEvent::Compare { left, right }` and the `CompareFiles` action call this): text,
 /// or pictures when both are, or bytes.
 pub fn open(window: &mut Window, cx: &mut App, left: String, right: String) {
     open_sides(window, cx, Side::new(left), Side::new(right), None);
 }
 
-/// [`open`] with each file's label and whether it is read-only, and what to do once the comparison is gone.
+/// [`open`] with each file's label and whether it is a temp copy, and what to do once the comparison is gone.
 pub fn open_sides(window: &mut Window, cx: &mut App, left: Side, right: Side, on_close: Option<OnClose>) {
     let tools = tools_for(window, cx);
     open_with(window, cx, Arc::new(CoreBackend), tools, left, right, on_close);
@@ -4359,12 +3561,11 @@ pub fn open_with(
     on_close: Option<OnClose>,
 ) -> Entity<CompareDialog> {
     let view = cx.new(|cx| CompareDialog::new(backend, tools, left, right, on_close, window, cx));
-    cx.set_global(Live(view.downgrade()));
     let rem = theme::rem_size(cx);
     // min(96vw, 120rem).
     let width = (window.viewport_size().width * 0.96).min(rem * 120.).max(px(480.));
     let shown = view.clone();
-    // The dialog layer takes the keyboard when it opens; Alt+Down, Ctrl+S and the others need it in the content.
+    // The dialog layer takes the keyboard when it opens; Alt+Down and the others need it in the content.
     let after = view.clone();
     window.open_dialog(cx, move |dialog, _window, cx| {
         let closing = shown.clone();
@@ -4472,8 +3673,7 @@ mod tests {
             diffs[0],
             Item::Row {
                 row: 10,
-                block: Some(0),
-                is_block_start: true
+                block: Some(0)
             }
         ));
         // Three rows either side of each change; the rest folded.
@@ -4510,39 +3710,6 @@ mod tests {
         assert!(matches!(context[at], Item::Row { row: 10, .. }));
         // A folded row isn't there.
         assert_eq!(visible_index_of(&context, 3), None);
-    }
-
-    #[test]
-    fn lines_are_written_back_as_they_were_read() {
-        let text = lines("a\nb");
-        assert_eq!(serialize_lines(&text, false, true), "a\nb\n");
-        assert_eq!(serialize_lines(&text, true, true), "a\r\nb\r\n");
-        assert_eq!(serialize_lines(&text, true, false), "a\r\nb");
-        // An empty file stays empty, whatever it ended with.
-        assert_eq!(serialize_lines(&[], true, true), "");
-    }
-
-    #[test]
-    fn splicing_replaces_a_range_and_clamps_one_beyond_the_end() {
-        let base = lines("a\nb\nc\nd");
-        let with = |range: (usize, usize), new: &[&str]| {
-            let new: Vec<String> = new.iter().map(|s| s.to_string()).collect();
-            splice_lines(&base, range, &new).join(",")
-        };
-        assert_eq!(with((1, 3), &["X"]), "a,X,d");
-        assert_eq!(
-            with((2, 2), &["X", "Y"]),
-            "a,b,X,Y,c,d",
-            "an empty range is an insertion"
-        );
-        assert_eq!(with((1, 3), &[]), "a,d", "nothing to put in is a deletion");
-        assert_eq!(with((3, 99), &["X"]), "a,b,c,X");
-        assert_eq!(with((90, 99), &["X"]), "a,b,c,d,X");
-        assert_eq!(
-            with((3, 1), &["X"]),
-            "a,b,c,X,d",
-            "an end before the start counts as empty"
-        );
     }
 
     #[test]
@@ -4668,8 +3835,6 @@ mod tests {
         for name in [
             IconName::TriangleAlert,
             IconName::ArrowLeftRight,
-            IconName::ArrowLeft,
-            IconName::ArrowRight,
             IconName::Binary,
             IconName::CaseSensitive,
             IconName::CircleCheck,
@@ -4682,8 +3847,6 @@ mod tests {
             IconName::Image,
             IconName::Minus,
             IconName::Plus,
-            IconName::RotateCcw,
-            IconName::Save,
             IconName::Search,
             IconName::Sparkles,
             IconName::UnfoldVertical,
@@ -4724,10 +3887,6 @@ mod tests {
             lock(&self.files).insert(path.to_string(), bytes.to_vec());
         }
 
-        fn text(&self, path: &str) -> String {
-            String::from_utf8_lossy(&lock(&self.files).get(path).cloned().unwrap_or_default()).into_owned()
-        }
-
         fn read(&self, path: &str) -> Result<Vec<u8>, String> {
             lock(&self.files)
                 .get(path)
@@ -4745,38 +3904,14 @@ mod tests {
     }
 
     impl Backend for Fake {
-        fn compare_text(
-            &self,
-            left: &str,
-            right: &str,
-            _: CompareOptions,
-            left_override: Option<String>,
-            right_override: Option<String>,
-        ) -> Fut<TextCompare> {
-            lock(&self.asked).push(format!(
-                "compare {} {} {}{}",
-                left,
-                right,
-                left_override.is_some() as u8,
-                right_override.is_some() as u8
-            ));
-            let sides = [(left, left_override), (right, right_override)].map(|(path, over)| match over {
-                Some(text) => Ok((text.into_bytes(), false)),
-                None => self.read(path).map(|bytes| (bytes, true)),
-            });
+        fn compare_text(&self, left: &str, right: &str, _: CompareOptions) -> Fut<TextCompare> {
+            lock(&self.asked).push(format!("compare {left} {right}"));
+            let sides = [self.read(left), self.read(right)];
             let too_big = self.too_big;
             Box::pin(async move {
                 let [l, r] = sides;
-                let ((lb, ld), (rb, rd)) = (l?, r?);
+                let (lb, rb) = (l?, r?);
                 let mut c = TextCompare {
-                    left_crlf: lb.windows(2).any(|w| w == b"\r\n"),
-                    right_crlf: rb.windows(2).any(|w| w == b"\r\n"),
-                    left_newline: lb.ends_with(b"\n"),
-                    right_newline: rb.ends_with(b"\n"),
-                    left_utf8: std::str::from_utf8(&lb).is_ok(),
-                    right_utf8: std::str::from_utf8(&rb).is_ok(),
-                    left_hash: ld.then(|| glint_core::filediff::content_hash(&lb)),
-                    right_hash: rd.then(|| glint_core::filediff::content_hash(&rb)),
                     engine: "lines".into(),
                     elapsed: 3.0,
                     ..Default::default()
@@ -4814,22 +3949,6 @@ mod tests {
                     }
                 }
                 Ok(c)
-            })
-        }
-
-        fn write(&self, path: &str, content: String, expected: Option<String>) -> Fut<String> {
-            lock(&self.asked).push(format!("write {path}"));
-            let now = self.read(path).ok();
-            let changed = expected.is_some_and(|e| now.as_deref().map(glint_core::filediff::content_hash) != Some(e));
-            if !changed {
-                lock(&self.files).insert(path.to_string(), content.clone().into_bytes());
-            }
-            Box::pin(async move {
-                if changed {
-                    Err("it was changed or removed since it was compared. Compare again first".into())
-                } else {
-                    Ok(glint_core::filediff::content_hash(content.as_bytes()))
-                }
             })
         }
 
@@ -5012,8 +4131,8 @@ mod tests {
         );
         assert!(has(&mut visual, "1 of 2"));
         assert!(has(&mut visual, "Previous change (Alt+Up)") && has(&mut visual, "Next change (Alt+Down)"));
-        // Only the right one asked glint-core (and not with edits).
-        assert_eq!(fake.asked(), ["compare C:\\w\\a.txt C:\\w\\b.txt 00"]);
+        // glint-core was asked once.
+        assert_eq!(fake.asked(), ["compare C:\\w\\a.txt C:\\w\\b.txt"]);
     }
 
     #[gpui_kit::test]
@@ -5057,97 +4176,6 @@ mod tests {
     }
 
     #[gpui_kit::test]
-    fn copying_a_change_across_edits_the_target_and_ctrl_s_saves_it(cx: &mut TestAppContext) {
-        let _guard = testing::lock();
-        let mut visual = window(cx);
-        let fake = pair();
-        let dialog = open_texts(&mut visual, &fake);
-        assert!(!dialog.read_with(&visual, |d, cx| d.dirty(cx)));
-        // Alt+Right copies the current change (line 2) from the left file into the right one.
-        visual.update(|window, cx| window.press("alt-right", cx));
-        settle(&mut visual, "the edit's comparison", |cx| has(cx, "Modified"));
-        assert!(dialog.read_with(&visual, |d, cx| d.dirty(cx)));
-        assert!(unsaved_for_test(&mut visual));
-        // The edited text was compared, not the disk's.
-        assert!(fake.asked().iter().any(|a| a.ends_with(" 01")), "{:?}", fake.asked());
-        // Only the right file is Modified, and it has a Save button; the left has none.
-        visual.update(|window, cx| {
-            window.render_frame(cx);
-            assert!(window.try_find(("compare-save", 1usize)).is_some());
-            assert!(window.try_find(("compare-save", 0usize)).is_none());
-        });
-        assert!(has(&mut visual, "Undo last merge or edit (Ctrl+Z)"));
-        // The file on disk is untouched until it is saved.
-        assert_eq!(fake.text("C:\\w\\b.txt"), "one\n2\nthree\nfour\n");
-        visual.update(|window, cx| window.press("ctrl-s", cx));
-        settle(&mut visual, "the save", |cx| !dialog.read_with(cx, |d, cx| d.dirty(cx)));
-        assert_eq!(fake.text("C:\\w\\b.txt"), "one\ntwo\nthree\nfour\n");
-        // The saved text is compared again from disk, and the first change is gone.
-        settle(&mut visual, "the new comparison", |cx| has(cx, "1 change −0 +1 lines"));
-        assert!(!has(&mut visual, "Modified"));
-    }
-
-    fn unsaved_for_test(cx: &mut VisualTestContext) -> bool {
-        cx.update(|_, cx| unsaved(cx))
-    }
-
-    #[gpui_kit::test]
-    fn copying_to_the_left_and_undo(cx: &mut TestAppContext) {
-        let _guard = testing::lock();
-        let mut visual = window(cx);
-        let fake = pair();
-        let dialog = open_texts(&mut visual, &fake);
-        let model = model_of(&visual, &dialog);
-        visual.update(|window, cx| window.press("alt-left", cx));
-        settle(&mut visual, "the edit", |cx| {
-            model.read_with(cx, |m, _| m.dirty_side(0))
-        });
-        // The left file took the right one's "2" for its "two".
-        settle(&mut visual, "the comparison", |cx| {
-            model.read_with(cx, |m, _| !m.running())
-        });
-        let analysis = model.read_with(&visual, |m, _| m.analysis()).expect("compared");
-        assert_eq!(analysis.compare.left, lines("one\n2\nthree"));
-        // Undo (the button) takes it back.
-        visual.update(|window, cx| {
-            window.render_frame(cx);
-            window.click("compare-undo", cx);
-        });
-        settle(&mut visual, "the undo", |cx| !model.read_with(cx, |m, _| m.dirty()));
-        settle(&mut visual, "the comparison", |cx| {
-            model.read_with(cx, |m, _| !m.running())
-        });
-        assert!(!model.read_with(&visual, |m, _| m.can_undo()));
-        assert_eq!(
-            model
-                .read_with(&visual, |m, _| m.analysis())
-                .map(|a| a.compare.left.clone()),
-            Some(lines("one\ntwo\nthree"))
-        );
-    }
-
-    #[gpui_kit::test]
-    fn ctrl_z_undoes_when_no_box_has_the_keyboard(cx: &mut TestAppContext) {
-        let _guard = testing::lock();
-        let mut visual = window(cx);
-        let fake = pair();
-        let dialog = open_texts(&mut visual, &fake);
-        let model = model_of(&visual, &dialog);
-        visual.update(|window, cx| window.press("alt-right", cx));
-        settle(&mut visual, "the edit", |cx| {
-            model.read_with(cx, |m, _| m.dirty_side(1))
-        });
-        settle(&mut visual, "the comparison", |cx| {
-            model.read_with(cx, |m, _| !m.running())
-        });
-        // Ctrl+Z is not an action of the Compare context (it may not be bound outside the file list): the
-        // dialog's own key handler takes it.
-        visual.update(|window, cx| window.press("ctrl-z", cx));
-        settle(&mut visual, "the undo", |cx| !model.read_with(cx, |m, _| m.dirty()));
-        assert!(!model.read_with(&visual, |m, _| m.can_undo()));
-    }
-
-    #[gpui_kit::test]
     fn a_click_on_the_minimap_goes_to_the_nearest_change(cx: &mut TestAppContext) {
         let _guard = testing::lock();
         let mut visual = window(cx);
@@ -5181,11 +4209,11 @@ mod tests {
     }
 
     #[gpui_kit::test]
-    fn a_read_only_side_is_never_edited_or_offered_the_arrows(cx: &mut TestAppContext) {
+    fn a_side_with_a_label_is_called_by_it(cx: &mut TestAppContext) {
         let _guard = testing::lock();
         let mut visual = window(cx);
         let fake = pair();
-        let dialog = open_fake(
+        let _dialog = open_fake(
             &mut visual,
             &fake,
             Side::new("C:\\w\\a.txt"),
@@ -5193,113 +4221,13 @@ mod tests {
             None,
         );
         settle(&mut visual, "the rows", |cx| has(cx, "Side by side"));
-        let model = model_of(&visual, &dialog);
-        assert!(model.read_with(&visual, |m, _| m.can_edit(0) && !m.can_edit(1)));
-        // Copying into it does nothing.
-        visual.update(|window, cx| window.press("alt-right", cx));
-        visual.run_until_parked();
-        assert!(!model.read_with(&visual, |m, _| m.dirty()));
         // The label is its name; the file name is shown beside it.
         assert!(has(&mut visual, "In the last commit"));
         assert!(has(&mut visual, "Compare a.txt and In the last commit"));
-        // Only the left file's arrow into... the right (read-only) isn't drawn; the left's (to the left) is.
-        visual.update(|window, cx| {
-            window.render_frame(cx);
-            // The first change is on the list's row 1: its arrows are numbered 2 (to the left) and 3 (to the right).
-            assert!(window.try_find(("compare-copy", 2usize)).is_some(), "copy to the left");
-            assert!(
-                window.try_find(("compare-copy", 3usize)).is_none(),
-                "no copy to the read-only right"
-            );
-        });
     }
 
     #[gpui_kit::test]
-    fn a_file_changed_elsewhere_is_not_overwritten_without_asking(cx: &mut TestAppContext) {
-        let _guard = testing::lock();
-        let mut visual = window(cx);
-        let fake = pair();
-        let dialog = open_texts(&mut visual, &fake);
-        visual.update(|window, cx| window.press("alt-right", cx));
-        settle(&mut visual, "the edit", |cx| has(cx, "Modified"));
-        // Someone else writes the file.
-        fake.put_bytes("C:\\w\\b.txt", b"one\nsomething else\nthree\n");
-        visual.update(|window, cx| window.press("ctrl-s", cx));
-        settle(&mut visual, "the question", |cx| has(cx, "Couldn't save b.txt"));
-        // Nothing was written, the edits are still there, and it asks.
-        assert_eq!(fake.text("C:\\w\\b.txt"), "one\nsomething else\nthree\n");
-        assert!(dialog.read_with(&visual, |d, cx| d.dirty(cx)));
-        // Cancel leaves it all as it is.
-        visual.update(|window, cx| window.click("compare-ask-cancel", cx));
-        visual.run_until_parked();
-        assert_eq!(fake.text("C:\\w\\b.txt"), "one\nsomething else\nthree\n");
-        // Asking again and saying "Save anyway" writes it.
-        visual.update(|window, cx| window.press("ctrl-s", cx));
-        settle(&mut visual, "the question", |cx| has(cx, "Couldn't save b.txt"));
-        visual.update(|window, cx| {
-            window.render_frame(cx);
-            window.click("compare-ask-ok", cx);
-        });
-        settle(&mut visual, "the save", |cx| !dialog.read_with(cx, |d, cx| d.dirty(cx)));
-        assert_eq!(fake.text("C:\\w\\b.txt"), "one\ntwo\nthree\nfour\n");
-    }
-
-    #[gpui_kit::test]
-    fn crlf_files_are_written_back_with_crlf(cx: &mut TestAppContext) {
-        let _guard = testing::lock();
-        let mut visual = window(cx);
-        let fake = Fake::with(&[
-            ("C:\\w\\a.txt", "one\r\ntwo\r\nthree"),
-            ("C:\\w\\b.txt", "one\r\n2\r\nthree\r\n"),
-        ]);
-        let dialog = open_texts(&mut visual, &fake);
-        visual.update(|window, cx| window.press("alt-right", cx));
-        settle(&mut visual, "the edit", |cx| has(cx, "Modified"));
-        visual.update(|window, cx| window.press("ctrl-s", cx));
-        settle(&mut visual, "the save", |cx| !dialog.read_with(cx, |d, cx| d.dirty(cx)));
-        assert_eq!(
-            fake.text("C:\\w\\b.txt"),
-            "one\r\ntwo\r\nthree\r\n",
-            "the right file's own endings"
-        );
-    }
-
-    #[gpui_kit::test]
-    fn closing_with_edits_asks_and_keep_editing_stays(cx: &mut TestAppContext) {
-        let _guard = testing::lock();
-        let mut visual = window(cx);
-        let fake = pair();
-        let dialog = open_texts(&mut visual, &fake);
-        visual.update(|window, cx| window.press("alt-right", cx));
-        settle(&mut visual, "the edit", |cx| has(cx, "Modified"));
-        // Escape asks first.
-        visual.update(|window, cx| window.press("escape", cx));
-        visual.run_until_parked();
-        assert!(has(&mut visual, "Unsaved edits"));
-        assert_eq!(role_of(&mut visual, "Unsaved edits"), Some(Role::Group));
-        // Keep editing: the question goes, the comparison stays with its edits.
-        visual.update(|window, cx| {
-            window.render_frame(cx);
-            window.click("compare-ask-cancel", cx);
-        });
-        visual.run_until_parked();
-        assert!(!has(&mut visual, "Unsaved edits"));
-        assert!(dialog.read_with(&visual, |d, cx| d.dirty(cx)));
-        assert!(has(&mut visual, "Side by side"));
-        // Discard closes both.
-        visual.update(|window, cx| window.press("escape", cx));
-        visual.run_until_parked();
-        visual.update(|window, cx| {
-            window.render_frame(cx);
-            window.click("compare-ask-ok", cx);
-        });
-        visual.run_until_parked();
-        visual.update(|window, cx| assert!(!window.has_active_dialog(cx), "Discard closes the comparison too"));
-        assert_eq!(fake.text("C:\\w\\b.txt"), "one\n2\nthree\nfour\n", "nothing was saved");
-    }
-
-    #[gpui_kit::test]
-    fn closing_without_edits_just_closes(cx: &mut TestAppContext) {
+    fn escape_closes_the_comparison(cx: &mut TestAppContext) {
         let _guard = testing::lock();
         let mut visual = window(cx);
         let fake = pair();
@@ -5437,84 +4365,6 @@ mod tests {
         });
         assert!(has(&mut visual, "Side by side"));
         drop(pane);
-    }
-
-    #[gpui_kit::test]
-    fn a_double_click_edits_a_line_and_enter_commits_it(cx: &mut TestAppContext) {
-        let _guard = testing::lock();
-        let mut visual = window(cx);
-        let fake = pair();
-        let dialog = open_texts(&mut visual, &fake);
-        let model = model_of(&visual, &dialog);
-        // Row 2 (index 1), the right half: "2".
-        visual.update(|window, cx| {
-            window.render_frame(cx);
-            window.double_click(("compare-half", 3usize), cx);
-        });
-        visual.run_until_parked();
-        visual.update(|window, cx| {
-            window.render_frame(cx);
-            // The box has the keyboard and the line's text.
-            assert!(window.has_focused_input(cx), "the line's box has the keyboard");
-            window.input("!", cx);
-            window.press("enter", cx);
-        });
-        settle(&mut visual, "the edit", |cx| {
-            model.read_with(cx, |m, _| m.dirty_side(1))
-        });
-        settle(&mut visual, "the comparison", |cx| {
-            model.read_with(cx, |m, _| !m.running())
-        });
-        let edited = model
-            .read_with(&visual, |m, _| m.analysis())
-            .map(|a| a.compare.right[1].clone());
-        assert!(
-            edited.is_some_and(|line| line.chars().count() == 2 && line.contains('!')),
-            "the line took the typing"
-        );
-        assert!(has(&mut visual, "Modified"));
-        // The keyboard is back for Alt+Down.
-        visual.update(|window, cx| assert!(!window.has_focused_input(cx)));
-    }
-
-    #[gpui_kit::test]
-    fn escape_cancels_a_line_edit_without_closing_the_dialog(cx: &mut TestAppContext) {
-        let _guard = testing::lock();
-        let mut visual = window(cx);
-        let fake = pair();
-        let dialog = open_texts(&mut visual, &fake);
-        let model = model_of(&visual, &dialog);
-        visual.update(|window, cx| {
-            window.render_frame(cx);
-            window.double_click(("compare-half", 3usize), cx);
-        });
-        visual.run_until_parked();
-        visual.update(|window, cx| {
-            window.render_frame(cx);
-            window.input("zzz", cx);
-            window.press("escape", cx);
-        });
-        visual.run_until_parked();
-        visual.update(|window, cx| assert!(window.has_active_dialog(cx), "the dialog stays"));
-        assert!(!model.read_with(&visual, |m, _| m.dirty()), "nothing was edited");
-    }
-
-    #[gpui_kit::test]
-    fn a_non_utf8_side_is_read_only_and_says_why(cx: &mut TestAppContext) {
-        let _guard = testing::lock();
-        let mut visual = window(cx);
-        let fake = pair();
-        fake.put_bytes("C:\\w\\b.txt", b"one\n\xff\xfe\nthree\n");
-        let dialog = open_texts(&mut visual, &fake);
-        let model = model_of(&visual, &dialog);
-        assert!(model.read_with(&visual, |m, _| m.can_edit(0) && !m.can_edit(1)));
-        assert_eq!(role_of(&mut visual, "Read-only: not UTF-8"), Some(Role::Status));
-        visual.update(|window, cx| window.press("alt-right", cx));
-        visual.run_until_parked();
-        assert!(
-            !model.read_with(&visual, |m, _| m.dirty()),
-            "copying into a non-UTF-8 file is refused"
-        );
     }
 
     #[gpui_kit::test]
@@ -5677,37 +4527,6 @@ mod tests {
         visual.update(|window, cx| window.click(("compare-view", 0usize), cx));
         visual.run_until_parked();
         assert_eq!(dialog.read_with(&visual, |d, _| d.view()), View::Text);
-    }
-
-    #[gpui_kit::test]
-    fn swapping_with_edits_asks_first(cx: &mut TestAppContext) {
-        let _guard = testing::lock();
-        let mut visual = window(cx);
-        let fake = pair();
-        let dialog = open_texts(&mut visual, &fake);
-        visual.update(|window, cx| window.press("alt-right", cx));
-        settle(&mut visual, "the edit", |cx| has(cx, "Modified"));
-        visual.update(|window, cx| {
-            window.render_frame(cx);
-            window.click("compare-swap", cx);
-        });
-        visual.run_until_parked();
-        assert!(has(&mut visual, "Unsaved edits"));
-        assert!(
-            !dialog.read_with(&visual, |d, _| d.sides().0.path == "C:\\w\\b.txt"),
-            "not swapped yet"
-        );
-        // Discard swaps, and the edits are gone with the old view.
-        visual.update(|window, cx| {
-            window.render_frame(cx);
-            window.click("compare-ask-ok", cx);
-        });
-        visual.run_until_parked();
-        assert_eq!(
-            dialog.read_with(&visual, |d, _| d.sides().0.path.clone()),
-            "C:\\w\\b.txt"
-        );
-        assert!(!dialog.read_with(&visual, |d, cx| d.dirty(cx)));
     }
 
     // ---- Binary and big files, and the bytes -----------------------------------------------------------------------

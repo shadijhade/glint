@@ -503,7 +503,6 @@ msgstr "彻底删除"
 #: crates/glint-ui/src/components/settings/labels.rs
 #: crates/glint-ui/src/dialogs/action_run.rs
 #: crates/glint-ui/src/dialogs/batch_rename.rs
-#: crates/glint-ui/src/dialogs/compare_files.rs
 #: crates/glint-ui/src/dialogs/compress_in_place.rs
 #: crates/glint-ui/src/dialogs/marks_import.rs
 #: crates/glint-ui/src/dialogs/tags.rs crates/glint-ui/src/notices.rs
@@ -766,18 +765,6 @@ msgstr "上一处更改"
 #: crates/glint-ui/src/actions.rs
 msgid "The next change"
 msgstr "下一处更改"
-
-#: crates/glint-ui/src/actions.rs
-msgid "Copy the change to the right"
-msgstr "将更改复制到右侧"
-
-#: crates/glint-ui/src/actions.rs
-msgid "Copy the change to the left"
-msgstr "将更改复制到左侧"
-
-#: crates/glint-ui/src/actions.rs
-msgid "Save what's changed"
-msgstr "保存更改"
 
 #: crates/glint-ui/src/actions.rs
 msgid "Find text in both"
@@ -2063,7 +2050,6 @@ msgstr "暂停：复制到一半的文件在原处等待"
 #: crates/glint-ui/src/components/sidebar/workspaces.rs
 #: crates/glint-ui/src/dialogs/batch_rename.rs
 #: crates/glint-ui/src/dialogs/comment.rs
-#: crates/glint-ui/src/dialogs/compare_files.rs
 #: crates/glint-ui/src/dialogs/compress_in_place.rs
 #: crates/glint-ui/src/dialogs/marks_export.rs
 #: crates/glint-ui/src/dialogs/marks_import.rs
@@ -3424,7 +3410,6 @@ msgstr "{n} 个新增"
 #: crates/glint-ui/src/components/git/words.rs
 #: crates/glint-ui/src/components/preview/details.rs
 #: crates/glint-ui/src/components/time_machine/mod.rs
-#: crates/glint-ui/src/dialogs/compare_files.rs
 msgid "Modified"
 msgstr "已修改"
 
@@ -4577,9 +4562,8 @@ msgstr "已保存"
 
 #: crates/glint-ui/src/components/pane_bars/mod.rs
 #: crates/glint-ui/src/components/sidebar/workspaces.rs
-#: crates/glint-ui/src/dialogs/comment.rs
-#: crates/glint-ui/src/dialogs/compare_files.rs
-#: crates/glint-ui/src/dialogs/remote.rs crates/glint-ui/src/dialogs/tags.rs
+#: crates/glint-ui/src/dialogs/comment.rs crates/glint-ui/src/dialogs/remote.rs
+#: crates/glint-ui/src/dialogs/tags.rs
 msgid "Save"
 msgstr "保存"
 
@@ -8762,55 +8746,8 @@ msgid "Find text in either file…"
 msgstr "在任一文件中查找文本…"
 
 #: crates/glint-ui/src/dialogs/compare_files.rs
-msgid "Saved {name}"
-msgstr "已保存 {name}"
-
-#: crates/glint-ui/src/dialogs/compare_files.rs
-msgid "Couldn't save {name}"
-msgstr "无法保存 {name}"
-
-#: crates/glint-ui/src/dialogs/compare_files.rs
-msgid ""
-"{name} was changed or removed since it was compared. Save over it anyway?"
-msgstr "{name} 自比较以来已被更改或删除。仍要覆盖保存吗？"
-
-#: crates/glint-ui/src/dialogs/compare_files.rs
-msgid "Save anyway"
-msgstr "仍要保存"
-
-#: crates/glint-ui/src/dialogs/compare_files.rs
-msgid "Couldn't save {name}: {reason}"
-msgstr "无法保存 {name}：{reason}"
-
-#: crates/glint-ui/src/dialogs/compare_files.rs
 msgid "{n} unchanged lines — click to expand"
 msgstr "{n} 行未更改——点击展开"
-
-#: crates/glint-ui/src/dialogs/compare_files.rs
-msgid "Copy change to right (Alt+Right)"
-msgstr "将更改复制到右侧（Alt+→）"
-
-#: crates/glint-ui/src/dialogs/compare_files.rs
-msgid "Copy change to left (Alt+Left)"
-msgstr "将更改复制到左侧（Alt+←）"
-
-#: crates/glint-ui/src/dialogs/compare_files.rs
-msgid "Line {n}"
-msgstr "第 {n} 行"
-
-#: crates/glint-ui/src/dialogs/compare_files.rs
-msgid "Read-only: not UTF-8"
-msgstr "只读：非 UTF-8"
-
-#: crates/glint-ui/src/dialogs/compare_files.rs
-msgid ""
-"Its text isn't UTF-8: it shows � where Glint can't read it, so it isn't "
-"edited or saved here"
-msgstr "其文本不是 UTF-8：在 Glint 无法读取处显示为 �，因此不在此编辑或保存"
-
-#: crates/glint-ui/src/dialogs/compare_files.rs
-msgid "Save changes to disk (Ctrl+S)"
-msgstr "将更改保存到磁盘（Ctrl+S）"
 
 #. a count of one: {n} is 1
 #: crates/glint-ui/src/dialogs/compare_files.rs
@@ -8912,10 +8849,6 @@ msgstr "使用逐行差异（点击使用 Difftastic 结构差异）"
 #: crates/glint-ui/src/dialogs/compare_files.rs
 msgid "Using Difftastic structural diff (click for line-by-line diff)"
 msgstr "使用 Difftastic 结构差异（点击使用逐行差异）"
-
-#: crates/glint-ui/src/dialogs/compare_files.rs
-msgid "Undo last merge or edit (Ctrl+Z)"
-msgstr "撤销上次合并或编辑（Ctrl+Z）"
 
 #: crates/glint-ui/src/dialogs/compare_files.rs
 msgid "Find in files (Ctrl+F)"
@@ -9102,22 +9035,6 @@ msgstr "像素差异容差"
 #: crates/glint-ui/src/dialogs/compare_files.rs
 msgid "Reset zoom and pan"
 msgstr "重置缩放和平移"
-
-#: crates/glint-ui/src/dialogs/compare_files.rs
-msgid "Unsaved edits"
-msgstr "未保存的编辑"
-
-#: crates/glint-ui/src/dialogs/compare_files.rs
-msgid "The edits made in Compare aren't saved. Discard them?"
-msgstr "在“比较”中所做的编辑未保存。放弃吗？"
-
-#: crates/glint-ui/src/dialogs/compare_files.rs
-msgid "Discard"
-msgstr "放弃"
-
-#: crates/glint-ui/src/dialogs/compare_files.rs
-msgid "Keep editing"
-msgstr "继续编辑"
 
 #: crates/glint-ui/src/dialogs/compare_files.rs
 msgid "Compare as"
@@ -9898,14 +9815,6 @@ msgstr "采用从普通文字读出的筛选器"
 #: crates/glint-ui/src/dialogs/shortcuts.rs
 msgid "Clear the search: back to the folder"
 msgstr "清除搜索：返回文件夹"
-
-#: crates/glint-ui/src/dialogs/shortcuts.rs
-msgid "Edit a line (Enter keeps it, Esc doesn't)"
-msgstr "编辑一行（Enter 保留，Esc 不保留）"
-
-#: crates/glint-ui/src/dialogs/shortcuts.rs
-msgid "Undo the last copy or edit"
-msgstr "撤销上次复制或编辑"
 
 #: crates/glint-ui/src/dialogs/shortcuts.rs
 msgid "Quick search, from any app"
@@ -11082,6 +10991,72 @@ msgstr "对于压缩包内的内容，预览窗格（Alt+P）显示其详情。"
 #: crates/glint-ui/src/workspace.rs
 msgid "Properties are for files on disk"
 msgstr "属性适用于磁盘上的文件"
+
+#~ msgid "Copy the change to the right"
+#~ msgstr "将更改复制到右侧"
+
+#~ msgid "Copy the change to the left"
+#~ msgstr "将更改复制到左侧"
+
+#~ msgid "Save what's changed"
+#~ msgstr "保存更改"
+
+#~ msgid "Saved {name}"
+#~ msgstr "已保存 {name}"
+
+#~ msgid "Couldn't save {name}"
+#~ msgstr "无法保存 {name}"
+
+#~ msgid ""
+#~ "{name} was changed or removed since it was compared. Save over it anyway?"
+#~ msgstr "{name} 自比较以来已被更改或删除。仍要覆盖保存吗？"
+
+#~ msgid "Save anyway"
+#~ msgstr "仍要保存"
+
+#~ msgid "Couldn't save {name}: {reason}"
+#~ msgstr "无法保存 {name}：{reason}"
+
+#~ msgid "Copy change to right (Alt+Right)"
+#~ msgstr "将更改复制到右侧（Alt+→）"
+
+#~ msgid "Copy change to left (Alt+Left)"
+#~ msgstr "将更改复制到左侧（Alt+←）"
+
+#~ msgid "Line {n}"
+#~ msgstr "第 {n} 行"
+
+#~ msgid "Read-only: not UTF-8"
+#~ msgstr "只读：非 UTF-8"
+
+#~ msgid ""
+#~ "Its text isn't UTF-8: it shows � where Glint can't read it, so it isn't "
+#~ "edited or saved here"
+#~ msgstr "其文本不是 UTF-8：在 Glint 无法读取处显示为 �，因此不在此编辑或保存"
+
+#~ msgid "Save changes to disk (Ctrl+S)"
+#~ msgstr "将更改保存到磁盘（Ctrl+S）"
+
+#~ msgid "Undo last merge or edit (Ctrl+Z)"
+#~ msgstr "撤销上次合并或编辑（Ctrl+Z）"
+
+#~ msgid "Unsaved edits"
+#~ msgstr "未保存的编辑"
+
+#~ msgid "The edits made in Compare aren't saved. Discard them?"
+#~ msgstr "在“比较”中所做的编辑未保存。放弃吗？"
+
+#~ msgid "Discard"
+#~ msgstr "放弃"
+
+#~ msgid "Keep editing"
+#~ msgstr "继续编辑"
+
+#~ msgid "Edit a line (Enter keeps it, Esc doesn't)"
+#~ msgstr "编辑一行（Enter 保留，Esc 不保留）"
+
+#~ msgid "Undo the last copy or edit"
+#~ msgstr "撤销上次复制或编辑"
 
 #~ msgid "Where you usually put {ext} files"
 #~ msgstr "你通常存放 {ext} 文件的位置"

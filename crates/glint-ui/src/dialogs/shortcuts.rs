@@ -142,18 +142,6 @@ const DOCUMENTED: &[(Group, &str, &str, &str)] = &[
         glint_model::english!("Clear the search: back to the folder"),
         "",
     ),
-    (
-        Group::Compare,
-        "Double-click",
-        glint_model::english!("Edit a line (Enter keeps it, Esc doesn't)"),
-        "Save what's changed",
-    ),
-    (
-        Group::Compare,
-        "Ctrl+Z",
-        glint_model::english!("Undo the last copy or edit"),
-        "Save what's changed",
-    ),
 ];
 
 /// One row of the sheet: the keys (one label, or several joined with " / ") and what they do, as the English
@@ -538,11 +526,6 @@ mod tests {
         let text: Vec<_> = rows_of(None, Group::Text).into_iter().map(|row| row.keys).collect();
         assert_eq!(&text[..4], ["Enter", "↓", "Tab", "Alt+C"]);
         assert_eq!(text.last().map(String::as_str), Some("Esc"));
-        // The compare editor's two rows sit before Save.
-        let compare: Vec<_> = rows_of(None, Group::Compare).into_iter().map(|row| row.what).collect();
-        let at = |text: &str| compare.iter().position(|w| *w == text).unwrap_or(usize::MAX);
-        assert!(at("Edit a line (Enter keeps it, Esc doesn't)") < at("Undo the last copy or edit"));
-        assert!(at("Undo the last copy or edit") < at("Save what's changed"));
     }
 
     #[test]

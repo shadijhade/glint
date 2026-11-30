@@ -89,22 +89,6 @@ pub struct AppState {
     pub usage: Lanes,
 }
 
-/// Saves `content` to `path`, answering its hash ([`filediff::content_hash`]). With `expected`, only
-/// while the file still holds what was read then: a change made elsewhere since isn't overwritten.
-pub async fn write_file_content(path: String, content: String, expected: Option<String>) -> Result<String, String> {
-    blocking(move || {
-        let path = std::path::Path::new(&path);
-        if expected
-            .is_some_and(|expected| fs::read(path).map(|now| filediff::content_hash(&now)).ok() != Some(expected))
-        {
-            return Err("it was changed or removed since it was compared. Compare again first".into());
-        }
-        replace_contents(path, content.as_bytes()).map_err(|e| e.to_string())?;
-        Ok(filediff::content_hash(content.as_bytes()))
-    })
-    .await
-}
-
 /// Writes a temp file next to `path` and swaps it in (ReplaceFileW keeps the original's attributes,
 /// permissions and streams), so a write cut short by a full disk or a dropped share leaves the file
 /// as it was. A folder that doesn't allow a new file gets a plain write.
