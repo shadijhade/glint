@@ -40,20 +40,20 @@ struct Session {
     _lock: File,
 }
 
-static SESSION: OnceLock<Result<Session, String>> = OnceLock::new();
+static SESSION: OnceLock<io::Result<Session>> = OnceLock::new();
 static SEQ: AtomicU64 = AtomicU64::new(0);
 
 fn session() -> Result<&'static Path, Failure> {
     let session = SESSION.get_or_init(|| {
         let path = root().join(format!("s{}-{}", std::process::id(), now_ms()));
-        fs::create_dir_all(&path).map_err(|e| e.to_string())?;
-        let lock = lock_file(&path.join("lock")).map_err(|e| e.to_string())?;
+        fs::create_dir_all(&path)?;
+        let lock = lock_file(&path.join("lock"))?;
         Ok(Session { path, _lock: lock })
     });
     session
         .as_ref()
         .map(|s| s.path.as_path())
-        .map_err(|e| Failure::Io(e.clone()))
+        .map_err(|e| Failure::Io(e.to_string()))
 }
 
 #[cfg(not(test))]

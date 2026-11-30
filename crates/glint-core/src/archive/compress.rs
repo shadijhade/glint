@@ -8,7 +8,7 @@ use glint_model::marks::BESIDE_NAME;
 use glint_model::marks::lines::{Beside, Line, write_beside};
 use std::collections::BTreeMap;
 use std::fs::{self, File};
-use std::io::{BufWriter, Read, Write};
+use std::io::{BufWriter, IntoInnerError, Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Instant, SystemTime};
@@ -21,6 +21,29 @@ pub enum Format {
     Zip,
     SevenZ,
     TarZst,
+}
+
+/// Why an archive couldn't be made.
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    #[error("cancelled")]
+    Cancelled,
+    #[error("Nothing could be read")]
+    NothingRead,
+    /// No file could be read. This is the first item that was left out.
+    #[error("{}: {}", .0.path, .0.reason)]
+    NoneRead(Skipped),
+    /// A file went or was locked while it was being read.
+    #[error("{}: {error}", path.display())]
+    Read { path: PathBuf, error: std::io::Error },
+    #[error("the compressor failed")]
+    CompressorPanicked,
+    #[error(transparent)]
+    Zip(#[from] zip::result::ZipError),
+    #[error(transparent)]
+    SevenZ(#[from] sevenz_rust2::Error),
+    #[error(transparent)]
+    Io(#[from] std::io::Error),
 }
 
 /// One thing to put in the zip: where it is, its name in the zip (`/` between folders, a folder's
@@ -162,7 +185,7 @@ pub fn compress(
     dest: &Path,
     cancel: &AtomicBool,
     progress: &mut dyn FnMut(u64, u64),
-) -> Result<(u64, Vec<Skipped>), String> {
+) -> Result<(u64, Vec<Skipped>), Error> {
     compress_as(paths, dest, Format::Zip, None, cancel, progress)
 }
 
@@ -174,7 +197,7 @@ pub fn compress_as(
     password: Option<&str>,
     cancel: &AtomicBool,
     progress: &mut dyn FnMut(u64, u64),
-) -> Result<(u64, Vec<Skipped>), String> {
+) -> Result<(u64, Vec<Skipped>), Error> {
     let mut items = Vec::new();
     let mut skipped = Vec::new();
     for path in paths {
@@ -201,7 +224,7 @@ pub fn compress_as(
         Format::SevenZ => return seven_z(&items, skipped, total, dest, password, cancel, progress),
         Format::TarZst => return tar_zst(&items, skipped, total, dest, cancel, progress),
     }
-    let mut zip = ZipWriter::new(BufWriter::new(File::create(dest).map_err(|e| e.to_string())?));
+    let mut zip = ZipWriter::new(BufWriter::new(File::create(dest)?));
     let (mut done, mut written, mut reported) = (0u64, 0usize, Instant::now());
     let mut buf = vec![0u8; 1 << 20];
     for item in &items {
@@ -219,8 +242,7 @@ pub fn compress_as(
             options = options.last_modified_time(time);
         }
         if item.dir {
-            zip.add_directory(item.name.as_str(), options)
-                .map_err(|e| e.to_string())?;
+            zip.add_directory(item.name.as_str(), options)?;
             continue;
         }
         let mut file = match File::open(&item.path) {
@@ -233,18 +255,21 @@ pub fn compress_as(
                 continue;
             }
         };
-        zip.start_file(item.name.as_str(), options).map_err(|e| e.to_string())?;
+        zip.start_file(item.name.as_str(), options)?;
         loop {
             if cancel.load(Ordering::Relaxed) {
-                return Err("cancelled".into());
+                return Err(Error::Cancelled);
             }
             let n = match file.read(&mut buf) {
                 Ok(0) => break,
                 Ok(n) => n,
                 // Gone or locked halfway: what's in the zip of it is cut short, so the zip fails.
-                Err(e) => return Err(format!("{}: {e}", item.path.display())),
+                Err(error) => {
+                    let path = item.path.clone();
+                    return Err(Error::Read { path, error });
+                }
             };
-            zip.write_all(&buf[..n]).map_err(|e| e.to_string())?;
+            zip.write_all(&buf[..n])?;
             done += n as u64;
             if reported.elapsed().as_millis() >= 100 {
                 progress(done, total);
@@ -253,12 +278,7 @@ pub fn compress_as(
         }
         written += 1;
     }
-    if written == 0 && items.iter().any(|i| !i.dir) {
-        return Err(skipped.first().map_or_else(
-            || "Nothing could be read".into(),
-            |s| format!("{}: {}", s.path, s.reason),
-        ));
-    }
+    check_read(written, &items, &skipped)?;
     for (name, bytes) in marks_entries(&items) {
         let mut options = SimpleFileOptions::default()
             .compression_method(CompressionMethod::Deflated)
@@ -270,17 +290,23 @@ pub fn compress_as(
         if let Some(time) = zip_time(SystemTime::now()) {
             options = options.last_modified_time(time);
         }
-        zip.start_file(name.as_str(), options).map_err(|e| e.to_string())?;
-        zip.write_all(&bytes).map_err(|e| e.to_string())?;
+        zip.start_file(name.as_str(), options)?;
+        zip.write_all(&bytes)?;
     }
-    zip.finish()
-        .map_err(|e| e.to_string())?
+    zip.finish()?
         .into_inner()
-        .map_err(|e| e.to_string())?
-        .sync_all()
-        .map_err(|e| e.to_string())?;
+        .map_err(IntoInnerError::into_error)?
+        .sync_all()?;
     progress(total, total);
     Ok((total, skipped))
+}
+
+/// Fails when there are files to add but none of them was read.
+fn check_read(written: usize, items: &[Item], skipped: &[Skipped]) -> Result<(), Error> {
+    if written > 0 || items.iter().all(|i| i.dir) {
+        return Ok(());
+    }
+    Err(skipped.first().cloned().map_or(Error::NothingRead, Error::NoneRead))
 }
 
 /// Reads a file into an archive, counting what it read for the progress and stopping on Cancel.
@@ -308,11 +334,11 @@ impl<R: Read> Read for Counted<'_, R> {
     }
 }
 
-fn cancelled_or(e: impl std::fmt::Display, cancel: &AtomicBool) -> String {
+fn cancelled_or(e: impl Into<Error>, cancel: &AtomicBool) -> Error {
     if cancel.load(Ordering::Relaxed) {
-        "cancelled".into()
+        Error::Cancelled
     } else {
-        e.to_string()
+        e.into()
     }
 }
 
@@ -325,11 +351,10 @@ fn seven_z(
     password: Option<&str>,
     cancel: &AtomicBool,
     progress: &mut dyn FnMut(u64, u64),
-) -> Result<(u64, Vec<Skipped>), String> {
+) -> Result<(u64, Vec<Skipped>), Error> {
     use sevenz_rust2::encoder_options::AesEncoderOptions;
     use sevenz_rust2::{ArchiveEntry, ArchiveWriter, EncoderMethod};
-    let mut archive = ArchiveWriter::new(BufWriter::new(File::create(dest).map_err(|e| e.to_string())?))
-        .map_err(|e| e.to_string())?;
+    let mut archive = ArchiveWriter::new(BufWriter::new(File::create(dest)?))?;
     if let Some(password) = password {
         archive.set_content_methods(vec![
             AesEncoderOptions::new(password.into()).into(),
@@ -340,12 +365,10 @@ fn seven_z(
     let (mut done, mut reported, mut written) = (0u64, Instant::now(), 0usize);
     for item in items {
         if item.dir {
-            archive
-                .push_archive_entry::<File>(
-                    ArchiveEntry::from_path(&item.path, item.name.trim_end_matches('/').to_string()),
-                    None,
-                )
-                .map_err(|e| e.to_string())?;
+            archive.push_archive_entry::<File>(
+                ArchiveEntry::from_path(&item.path, item.name.trim_end_matches('/').to_string()),
+                None,
+            )?;
             continue;
         }
         let file = match File::open(&item.path) {
@@ -371,26 +394,17 @@ fn seven_z(
             .map_err(|e| cancelled_or(e, cancel))?;
         written += 1;
     }
-    if written == 0 && items.iter().any(|i| !i.dir) {
-        return Err(skipped.first().map_or_else(
-            || "Nothing could be read".into(),
-            |s| format!("{}: {}", s.path, s.reason),
-        ));
-    }
+    check_read(written, items, &skipped)?;
     for (name, bytes) in marks_entries(items) {
         let mut entry = ArchiveEntry::new_file(&name);
         (entry.has_windows_attributes, entry.windows_attributes) = (true, HIDDEN_ENTRY);
-        archive
-            .push_archive_entry(entry, Some(std::io::Cursor::new(bytes)))
-            .map_err(|e| e.to_string())?;
+        archive.push_archive_entry(entry, Some(std::io::Cursor::new(bytes)))?;
     }
     archive
-        .finish()
-        .map_err(|e| e.to_string())?
+        .finish()?
         .into_inner()
-        .map_err(|e| e.to_string())?
-        .sync_all()
-        .map_err(|e| e.to_string())?;
+        .map_err(IntoInnerError::into_error)?
+        .sync_all()?;
     progress(total, total);
     Ok((total, skipped))
 }
@@ -439,11 +453,11 @@ fn tar_zst(
     dest: &Path,
     cancel: &AtomicBool,
     progress: &mut dyn FnMut(u64, u64),
-) -> Result<(u64, Vec<Skipped>), String> {
-    let out = File::create(dest).map_err(|e| e.to_string())?;
+) -> Result<(u64, Vec<Skipped>), Error> {
+    let out = File::create(dest)?;
     let (tx, rx) = std::sync::mpsc::sync_channel::<Vec<u8>>(16);
     let (mut done, mut reported, mut written) = (0u64, Instant::now(), 0usize);
-    let built: Result<(), String> = std::thread::scope(|scope| {
+    std::thread::scope(|scope| -> Result<(), Error> {
         let compressor = scope.spawn(move || {
             let mut out = BufWriter::new(out);
             ruzstd::encoding::compress(
@@ -455,18 +469,15 @@ fn tar_zst(
                 &mut out,
                 ruzstd::encoding::CompressionLevel::Fastest,
             );
-            out.into_inner()
-                .map_err(|e| e.to_string())?
-                .sync_all()
-                .map_err(|e| e.to_string())
+            out.into_inner().map_err(IntoInnerError::into_error)?.sync_all()
         });
         let mut tar = tar::Builder::new(Pipe(tx));
         tar.mode(tar::HeaderMode::Deterministic);
-        let result = (|| {
+        let result = (|| -> Result<(), Error> {
             for item in items {
                 let name = item.name.trim_end_matches('/');
                 if item.dir {
-                    tar.append_dir(name, &item.path).map_err(|e| e.to_string())?;
+                    tar.append_dir(name, &item.path)?;
                     continue;
                 }
                 let file = match File::open(&item.path) {
@@ -479,7 +490,7 @@ fn tar_zst(
                         continue;
                     }
                 };
-                let meta = file.metadata().map_err(|e| e.to_string())?;
+                let meta = file.metadata()?;
                 let mut header = tar::Header::new_gnu();
                 header.set_metadata_in_mode(&meta, tar::HeaderMode::Deterministic);
                 header.set_size(meta.len());
@@ -511,23 +522,17 @@ fn tar_zst(
                         .duration_since(SystemTime::UNIX_EPOCH)
                         .map_or(0, |d| d.as_secs()),
                 );
-                tar.append_data(&mut header, &name, bytes.as_slice())
-                    .map_err(|e| e.to_string())?;
+                tar.append_data(&mut header, &name, bytes.as_slice())?;
             }
-            tar.finish().map_err(|e| e.to_string())
+            Ok(tar.finish()?)
         })();
         // The pipe closes with the tar, so the compressor finishes.
         drop(tar);
-        let compressed = compressor.join().map_err(|_| "the compressor failed".to_string())?;
-        result.and(compressed)
-    });
-    built?;
-    if written == 0 && items.iter().any(|i| !i.dir) {
-        return Err(skipped.first().map_or_else(
-            || "Nothing could be read".into(),
-            |s| format!("{}: {}", s.path, s.reason),
-        ));
-    }
+        let compressed = compressor.join().map_err(|_| Error::CompressorPanicked)?;
+        result?;
+        Ok(compressed?)
+    })?;
+    check_read(written, items, &skipped)?;
     progress(total, total);
     Ok((total, skipped))
 }
@@ -905,10 +910,10 @@ mod tests {
             .read_to_string(&mut text)
             .unwrap();
         assert_eq!(text, "hello hello hello");
-        assert!(
-            compress(&paths, &dest, &AtomicBool::new(true), &mut |_, _| {}).is_err(),
-            "a cancelled one fails"
-        );
+        for format in [Format::Zip, Format::SevenZ] {
+            let stopped = compress_as(&paths, &dest, format, None, &AtomicBool::new(true), &mut |_, _| {});
+            assert!(matches!(stopped, Err(Error::Cancelled)), "{format:?}: {stopped:?}");
+        }
         fs::remove_dir_all(&dir).unwrap();
     }
 }

@@ -167,21 +167,20 @@ impl Worker {
         started.map_err(|e| Failure::Io(format!("Glint couldn't start the process that reads RAR archives: {e}")))
     }
 
-    fn process(mut command: Command, ask: &Ask) -> Result<Worker, String> {
-        let asked = serde_json::to_vec(ask).map_err(|e| e.to_string())?;
+    fn process(mut command: Command, ask: &Ask) -> io::Result<Worker> {
+        let asked = serde_json::to_vec(ask)?;
         crate::proc::no_window(&mut command);
         let mut child = command
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
-            .spawn()
-            .map_err(|e| e.to_string())?;
+            .spawn()?;
         // In its job before it's asked: it does nothing until then.
         let job = match Job::new(MEMORY).and_then(|job| job.assign(&child).map(|()| job)) {
             Ok(job) => job,
             Err(e) => {
                 let _ = child.kill();
-                return Err(e);
+                return Err(io::Error::other(e));
             }
         };
         // Both were asked for as pipes just above, so each is there to take.
@@ -189,7 +188,7 @@ impl Worker {
         let stdout = child.stdout.take().expect("stdout is a pipe");
         let worker = Worker::reading(stdout, Run::Process { child, _job: job });
         // Closing the pipe, as `stdin` drops, ends the ask.
-        stdin.write_all(&asked).map_err(|e| e.to_string())?;
+        stdin.write_all(&asked)?;
         Ok(worker)
     }
 
@@ -233,8 +232,8 @@ impl Drop for Worker {
 }
 
 /// Glint, as the worker.
-fn command() -> Result<Command, String> {
-    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+fn command() -> io::Result<Command> {
+    let exe = std::env::current_exe()?;
     let mut command = Command::new(exe);
     #[cfg(not(test))]
     command.arg(WORKER_ARG);

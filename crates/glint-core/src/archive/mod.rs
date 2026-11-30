@@ -20,7 +20,7 @@
 mod cab;
 mod codec;
 mod compress;
-pub use compress::Format as CompressFormat;
+pub use compress::{Error as CompressError, Format as CompressFormat};
 pub(crate) mod extract;
 mod image;
 mod msi;
@@ -151,9 +151,9 @@ pub enum Error {
     Fsx(#[from] fsx::Error),
     #[error(transparent)]
     Task(#[from] JoinError),
-    /// An error from `compress`, where errors are still text.
-    #[error("{0}")]
-    Compress(String),
+    /// A new archive couldn't be made.
+    #[error(transparent)]
+    Compress(#[from] CompressError),
 }
 
 /// Why [`tar_gz_member`] couldn't read a file from a tool's release.
@@ -1398,7 +1398,7 @@ pub async fn archive_compress(
             }),
             Err(e) => {
                 let _ = std::fs::remove_file(&zip);
-                Err(Error::Compress(e))
+                Err(e.into())
             }
         }
     })
