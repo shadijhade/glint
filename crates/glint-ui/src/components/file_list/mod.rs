@@ -39,8 +39,6 @@ pub(crate) mod asks;
 pub(crate) mod calm;
 mod cells;
 pub mod diff;
-#[cfg(test)]
-pub(crate) mod fake_git;
 mod header;
 mod incoming;
 mod layout;
@@ -62,7 +60,6 @@ pub use rename::{
 
 use crate::actions;
 use crate::components::file_grid::thumbnail::{self, Thumbnails};
-use crate::components::git;
 use crate::components::row_facts::{self, Media, RowFacts, Want};
 use crate::explorer::{
     self, Comparison, Explorer, ExplorerEvent, FindRun, LoadState, NavOptions, NoAccess, OpenHow, Rows, Selection,
@@ -72,7 +69,7 @@ use crate::kit::prelude::*;
 use crate::theme::{self, Tokens};
 use crate::{state, t};
 use glint_model::columns::{ColumnId, FolderKind, GridTrack};
-use glint_model::entries::{FileEntry, GitMarks, Sort, is_archive_file, is_recycled};
+use glint_model::entries::{FileEntry, Sort, is_archive_file, is_recycled};
 use glint_model::grid::grid_move;
 use glint_model::groups::GroupBy;
 use glint_model::paths::{THIS_PC, in_archive_path, is_gallery, is_recent, same_path};
@@ -260,8 +257,6 @@ pub(crate) struct TabView {
     /// running.
     pub sizes: Option<Arc<HashMap<String, u64>>>,
     pub measuring: bool,
-    /// What Git says of the folder's items (none outside a repository, and for search results).
-    pub git: Option<Arc<GitMarks>>,
     /// How the items differ from the other pane's, while the panes are compared (none otherwise).
     pub diffs: Option<Arc<Comparison>>,
     /// "Diff only" is on: the identical items are left out.
@@ -291,8 +286,6 @@ pub(crate) struct Frame {
     pub sizes: Option<Arc<HashMap<String, u64>>>,
     /// The folder's sizes are being measured now: a folder with none yet says "…".
     pub measuring: bool,
-    /// What Git says of the folder's items (lowercase name to mark): a pill after the name, ignored ones dimmed.
-    pub git: Option<Arc<GitMarks>>,
     /// How the items differ from the other pane's (compare panes): a pill after the name, the same ones dimmed.
     pub diffs: Option<Arc<Comparison>>,
     pub flashed: Arc<HashSet<String>>,
@@ -567,10 +560,6 @@ impl FileList {
                 this.explorer.update(cx, |explorer, cx| explorer.focus_pane(pane, cx));
             }),
         ];
-        // Git's marks arrived or changed: the pills after the names, and the faded ignored items, are drawn again.
-        if let Some(model) = git::try_shared(cx) {
-            subscriptions.push(cx.observe(&model, |_, _, cx| cx.notify()));
-        }
         // The thumbnails shown are let go of when the list goes.
         let service = thumbs.clone();
         subscriptions.push(cx.on_release(move |_, cx| {
@@ -598,7 +587,6 @@ impl FileList {
                 max_size: 0,
                 sizes: None,
                 measuring: false,
-                git: None,
                 diffs: None,
                 flashed: Arc::new(HashSet::new()),
                 fresh: Arc::new(HashSet::new()),
@@ -813,7 +801,6 @@ impl FileList {
             own_view,
             sizes: sizes.map(|run| run.sizes.clone()),
             measuring: sizes.is_some_and(|run| run.running),
-            git: marks_in(cx, tab.id, &tab.path).filter(|_| plain),
             diffs: explorer.comparison_of(tab.id).filter(|_| plain),
             diff_only: explorer.diff_only,
         })
@@ -1497,16 +1484,6 @@ impl FileList {
     }
 }
 
-/// What Git says of the items of `tab`'s folder `path`: not the marks it still holds of the folder the tab was in
-/// before, while the new one is being looked at.
-pub(crate) fn marks_in(cx: &App, tab: TabId, path: &str) -> Option<Arc<GitMarks>> {
-    let run = git::try_shared(cx)?.read(cx).run(tab)?;
-    if !same_path(&run.folder, path) {
-        return None;
-    }
-    run.view.as_ref().map(|view| view.marks.clone())
-}
-
 impl Frame {
     /// The item is the same as its namesake in the other pane (compare panes).
     pub(crate) fn same_as_other(&self, entry: &FileEntry) -> bool {
@@ -1586,7 +1563,6 @@ impl Render for FileList {
             max_size: self.shown.max_size,
             sizes: view.sizes.clone(),
             measuring: view.measuring,
-            git: view.git.clone(),
             diffs: view.diffs.clone(),
             flashed,
             fresh,

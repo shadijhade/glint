@@ -91,11 +91,10 @@ msi = "0.10"
 # RAR archives: RARLAB's UnRAR (C++, built with the MSVC compiler), only ever in test mode and in a process of
 # its own, its data handed to a callback (it never writes files). The UnRAR license ships in THIRD_PARTY_LICENSES.md.
 unrar_sys = "0.5.8"
-# Git status in folders: gitoxide, pure Rust, reading the repository only (no network, credentials or
-# worktree changes), so it works without git installed. Its zlib is zlib-rs, already in the build;
-# imara-diff comes with its blob diffs. Status is most of its 3.6 MB in Glint.exe; `parallel` keeps it
-# interruptible (the deadline and Stop).
-gix = { version = "=0.90.0", default-features = false, features = ["sha1", "status", "parallel"] }
+# Git commits in Time Machine and the line diff of Compare two files: gitoxide, pure Rust, reading the
+# repository only (no network, credentials or worktree changes), so it works without git installed. Its
+# zlib is zlib-rs, already in the build; `blob-diff` brings imara-diff, the line diff.
+gix = { version = "=0.90.0", default-features = false, features = ["sha1", "blob-diff"] }
 # Downloading the optional tools winget doesn't have (tools.rs): the HTTP client and TLS the updater
 # already brings (rustls with ring), so they add next to nothing.
 reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider", "system-proxy", "stream", "json"] }

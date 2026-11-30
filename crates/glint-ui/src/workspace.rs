@@ -31,12 +31,12 @@ use crate::components::file_list::DragFromArchive;
 use crate::components::file_list::{FileList, FileListEvent};
 use crate::components::frequent_folders::{self, FrequentFolders, FrequentFoldersEvent};
 use crate::components::gallery_months::GalleryMonths;
-use crate::components::git::{self, GitEvent, ReadmeCard};
 use crate::components::hop::{self, HopOverlay};
 use crate::components::menus::{self, MenuEvent, MenuHost, Node};
 use crate::components::pane_bars::PaneBars;
 use crate::components::pane_head::PaneHead;
 use crate::components::preview::{self, PreviewPane};
+use crate::components::readme::{self, ReadmeCard};
 use crate::components::sidebar::{Sidebar, SidebarEvent, SidebarRequest};
 use crate::components::status_bar::{Insight, StatusBar, StatusBarEvent};
 use crate::components::tab_strip::{PaneDropZone, TabStrip, menu as tab_menu};
@@ -245,14 +245,6 @@ impl Workspace {
         subscriptions.push(cx.subscribe_in(&sidebar, window, Self::on_sidebar_request));
         subscriptions.push(cx.subscribe_in(&menus, window, Self::on_menu_event));
         subscriptions.push(cx.subscribe_in(&queue, window, Self::on_queue_event));
-        // Git read a tab's folder again: its marks go to the explorer's rows (the git: filter, Group by Git).
-        let git = git::shared(cx);
-        subscriptions.push(cx.subscribe(&git, |_, _, event: &GitEvent, cx| match event {
-            GitEvent::Changed(tab) => {
-                let marks = git::marks(cx, *tab);
-                Self::explorer(cx, |e, cx| e.set_git_marks(*tab, marks, cx));
-            }
-        }));
         // The Update button follows the updater (none in tests, which start no updater).
         if let Some(updater) = crate::updater::try_shared(cx) {
             subscriptions.push(cx.observe(&updater, |_, _, cx| cx.notify()));
@@ -526,7 +518,7 @@ impl Workspace {
                     found.clone()
                 }
                 _ => {
-                    let found = git::readme_of(&entries).cloned();
+                    let found = readme::readme_of(&entries).cloned();
                     self.readmes_found[pane] = Some((std::sync::Arc::downgrade(&entries), found.clone()));
                     found
                 }

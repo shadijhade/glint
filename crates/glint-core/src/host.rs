@@ -75,8 +75,6 @@ pub type Result<T> = std::result::Result<T, Error>;
 pub enum Event {
     /// A folder on screen changed on disk (`watch.rs`).
     DirChanged(String),
-    /// A repository on screen changed (`git.rs`): its root.
-    GitChanged(String),
     /// What a search inside files found so far, or how it ended (`search_text`).
     Search(crate::SearchEvent),
     /// The copy queue's jobs as they are now (`queue.rs`).

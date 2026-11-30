@@ -442,7 +442,7 @@ impl MarkdownPreview {
     /// scroll.
     fn document(&self, shown: &Shown) -> TextView {
         let folder = parent_path(&self.path);
-        // The Git view's repository root isn't known here: the drive's root, for links that start with /.
+        // What links that start with / are relative to: the drive's root.
         let root = format!("{}\\", volume_of(&self.path));
         let state: WeakEntity<TextViewState> = shown.state.downgrade();
         let headings = shown.headings.clone();

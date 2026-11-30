@@ -2,10 +2,9 @@
 //! the dimming of the items that are the same (the grid's tiles use the same words and colors, in a corner of the
 //! thumbnail).
 
-use crate::components::git::Tone;
 use crate::kit::prelude::*;
 use crate::t;
-use crate::theme::{self, Tokens};
+use crate::theme::{self, Tokens, Tone};
 use glint_model::entries::DiffStatus;
 
 /// How much an item that is the same in both panes is dimmed (`opacity-60`), unless it is selected.

@@ -923,7 +923,6 @@ impl Explorer {
                 scope: find.scope.clone(),
             };
         }
-        self.refreshed_by_hand.insert(id);
         Refresh::Folder(self.reload(Some(id), cx))
     }
 

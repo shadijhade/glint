@@ -1572,7 +1572,6 @@ fn the_icons_the_sidebar_draws_are_in_the_embedded_assets(_cx: &mut TestAppConte
         IconName::PlugZap,
         IconName::PencilOff,
         IconName::Archive,
-        IconName::GitBranch,
         IconName::DatabaseBackup,
         IconName::RefreshCw,
         IconName::Copy,

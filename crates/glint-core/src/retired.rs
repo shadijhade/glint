@@ -2,8 +2,9 @@
 //! learned, paired devices' key and pairings, and the built-in Typst's previews; 0.13's retired tools; 0.14's book
 //! reader's saved places and the mail viewer's saved attachments; 0.14's content index; the live portals of 0.15 to
 //! 0.18 and the remotes shown in File Explorer until 0.18; the tools and Whisper's model that features removed after
-//! 0.18 downloaded, what the MCP server kept, and the handler of the `glint://` links of 0.15 to 0.18. [`sweep`]
-//! deletes exactly those, once per start, on a background thread (startup.rs in glint-ui), and nothing else.
+//! 0.18 downloaded, what the MCP server kept, the copies that comparing a file with its last commit made until 0.18,
+//! and the handler of the `glint://` links of 0.15 to 0.18. [`sweep`] deletes exactly those, once per start, on a
+//! background thread (startup.rs in glint-ui), and nothing else.
 
 use glint_model::cut::after_prefix;
 use std::ffi::OsString;
@@ -91,9 +92,14 @@ const RETIRED_ROAMING: &[&str] = &[
     "books.json.tmp",
 ];
 
-/// Under the temp folder: where the mail viewer saved an attachment to open it with its app (attachments.rs,
-/// marked as from the internet), one folder a time. Whatever is still open in an app stays until Windows clears it.
-const RETIRED_TEMP: &[&str] = &["Glint attachments"];
+/// Under the temp folder. Whatever is still open in an app stays until Windows clears it.
+const RETIRED_TEMP: &[&str] = &[
+    // Where the mail viewer saved an attachment to open it with its app (attachments.rs, marked as from the
+    // internet), one folder a time.
+    "Glint attachments",
+    // Files as they were in their last commit, copied to compare them with the ones on disk (git.rs).
+    "Glint/head",
+];
 
 /// Deletes what the removed features left in Glint's data folders, if they're there, and the links' handler.
 pub fn sweep() {
@@ -383,9 +389,17 @@ mod tests {
         let _ = fs::remove_dir_all(&temp);
         fs::create_dir_all(temp.join("Glint attachments").join("1a2b")).unwrap();
         fs::write(temp.join("Glint attachments").join("1a2b").join("report.pdf"), "%PDF").unwrap();
+        // A file as it was in its last commit, beside what opening archives still puts there.
+        let (head, archives) = (temp.join("Glint").join("head"), temp.join("Glint").join("archives"));
+        fs::create_dir_all(head.join("4321-0")).unwrap();
+        fs::write(head.join("4321-0").join("notes.txt"), "before").unwrap();
+        fs::create_dir_all(&archives).unwrap();
         fs::write(temp.join("other.txt"), "mine").unwrap();
-        assert_eq!(sweep_in(&temp, RETIRED_TEMP), [temp.join("Glint attachments")]);
-        assert!(temp.join("other.txt").exists(), "nothing else in the temp folder goes");
+        assert_eq!(sweep_in(&temp, RETIRED_TEMP), [temp.join("Glint attachments"), head]);
+        assert!(
+            archives.exists() && temp.join("other.txt").exists(),
+            "nothing else in the temp folder goes"
+        );
         fs::remove_dir_all(&temp).unwrap();
         assert!(roaming.join("state.json").exists(), "the state stays");
         fs::remove_dir_all(&roaming).unwrap();

@@ -21,10 +21,8 @@
 //!
 //! **Keyboard.** The breakdown's segments are tab stops: Enter or Space filters to the kind, as a click does.
 //!
-//! The work line also says how long Git status took in the folder (`git · 12 ms`, from the xl width) and, once
-//! "Folder sizes" has measured the folder, `index sized 1.2 GB in 3 ms`; the popover's "How long it took" has a
-//! "Folder sizes" and a "Git status" stage for them. The bar redraws when the Git model changes (it must exist,
-//! `git::init`, when the bar is made).
+//! Once "Folder sizes" has measured the folder, the work line also says `index sized 1.2 GB in 3 ms` (from the xl
+//! width), and the popover's "How long it took" has a "Folder sizes" stage.
 //!
 //! **Buttons for the selection.** One selected file (in a folder that can be changed) offers File X-Ray; several
 //! offer Rename (the batch rename dialog, as F2 opens it) and Zip (a zip beside the items, after looking for
@@ -47,7 +45,6 @@ mod tests;
 mod tests_aware;
 
 use crate::components::file_grid::thumbnail::{self, Thumbnails};
-use crate::components::git;
 use crate::components::viz;
 use crate::explorer::{self, Explorer};
 use crate::kit::prelude::*;
@@ -58,7 +55,7 @@ use index::{Index, IndexModel, Source, Volume};
 use std::cell::Cell;
 use std::rc::Rc;
 use summary::{
-    Category, Stage, Summary, Thumbs, Work, chip_active, chip_title, drives, items, segment_title, stages, thumbs_line,
+    Category, Summary, Thumbs, Work, chip_active, chip_title, drives, items, segment_title, stages, thumbs_line,
     thumbs_stage, thumbs_title,
 };
 
@@ -206,10 +203,6 @@ impl StatusBar {
             // A thumbnail that arrives changes the thumbnails' line.
             cx.observe(&thumbs, |_: &mut Self, _, cx| cx.notify()),
         ];
-        // Git's status of the folder arrived: the work line and the popover's stages say how long it took.
-        if let Some(model) = git::try_shared(cx) {
-            subscriptions.push(cx.observe(&model, |_: &mut Self, _, cx| cx.notify()));
-        }
         // What Aware found out about the selection, and the folder's changes: the words and the chip follow.
         if let Some(aware) = crate::aware::try_shared(cx) {
             subscriptions.push(cx.observe(&aware, |_: &mut Self, _, cx| cx.notify()));
@@ -449,7 +442,7 @@ struct Wide {
 impl Wide {
     /// What fits at one end of the dock, `side` pixels wide: the counts from 3.5 rem (under it, no words: a cut
     /// word says less than none), how the folder was read in short from 8, X-Ray and the index's progress
-    /// from 13, the whole sentence on one line from 15, how its sizes and Git's status were from 28.
+    /// from 13, the whole sentence on one line from 15, how its sizes were measured from 28.
     fn beside(side: f32, window: &Window) -> Self {
         let rem = f32::from(window.rem_size());
         let at = |rems: f32| side >= rem * rems;
@@ -499,23 +492,6 @@ fn two_lines(head: AnyElement, rest: Option<AnyElement>) -> AnyElement {
         .child(head)
         .children(rest.map(|rest| div().text_size(theme::size::XXS).child(rest)))
         .into_any_element()
-}
-
-/// "· git · 12 ms", with what Git found in the folder on hover, while the tab has a Git view of its folder.
-fn git_piece(cx: &App, tab: crate::explorer::TabId) -> Option<AnyElement> {
-    let line = git::status_line(cx, tab)?;
-    let title = line.title.clone();
-    Some(
-        div()
-            .id("status-git")
-            .role(Role::Status)
-            .aria_label(line.said.clone())
-            .aria_description(line.title)
-            .test_support()
-            .tooltip(move |window, cx| crate::kit::tooltip(title.clone(), window, cx))
-            .child(format!("· {}", line.said))
-            .into_any_element(),
-    )
 }
 
 /// "Indexing C: 45%…", or without a percentage while the total isn't known.
@@ -1099,16 +1075,11 @@ impl StatusBar {
                 sized,
                 title,
             } => {
-                // From the xl width on: how the folder sizes were measured, and how long Git status took.
+                // From the xl width on: how the folder sizes were measured.
                 let sized = sized
                     .as_ref()
                     .filter(|_| wide.extra_large)
                     .map(|sized| self.sized_piece(sized));
-                let git = self
-                    .summary
-                    .tab
-                    .filter(|_| wide.extra_large)
-                    .and_then(|tab| git_piece(cx, tab));
                 (
                     Some(title.clone()),
                     row_start()
@@ -1119,7 +1090,6 @@ impl StatusBar {
                         .children(wide.large.then(|| div().child(crate::kit::rtl_line(lead.clone()))))
                         .children(wide.work.then(|| div().child(crate::kit::rtl_line(shown.clone()))))
                         .children(sized)
-                        .children(git)
                         .into_any_element(),
                 )
             }
@@ -1170,14 +1140,6 @@ impl StatusBar {
             None => trigger,
         };
         trigger.into_any_element()
-    }
-
-    /// The active tab, when Git's view is of the folder the tab is in now (not the one it has just left).
-    fn git_tab(&self, cx: &App) -> Option<crate::explorer::TabId> {
-        let tab = self.summary.tab?;
-        let run = git::try_shared(cx)?.read(cx).run(tab)?;
-        let path = &self.explorer.read(cx).tab(tab)?.path;
-        glint_model::paths::same_path(&run.folder, path).then_some(tab)
     }
 
     /// "· index sized 1.2 GB in 3 ms", after the time to screen, once "Folder sizes" has measured the folder.
@@ -1315,13 +1277,8 @@ impl StatusBar {
                 )
         });
 
-        // Folder read, on screen and folder sizes; then Git status, then the thumbnails.
+        // Folder read, on screen and folder sizes, then the thumbnails.
         let mut stage_rows = stages(s);
-        stage_rows.extend(
-            self.git_tab(cx)
-                .and_then(|tab| git::stage(cx, tab))
-                .map(|(label, detail, ms)| Stage { label, detail, ms }),
-        );
         stage_rows.extend(thumbs.and_then(thumbs_stage));
         let max_ms = stage_rows.iter().map(|stage| stage.ms).fold(1.0_f64, f64::max);
         let timing = (!stage_rows.is_empty()).then(|| {

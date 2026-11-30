@@ -8,7 +8,7 @@ use glint_model::js::is_js_space;
 use glint_model::paths::is_folder_path;
 use glint_model::plain::plain_query_with;
 use glint_model::store::{SavedSearch, SearchOptionKey, SearchOptions};
-use search::{FILTERS, GIT_FILTER, Offer, PROP_FILTERS, has_git_filter, ready_query, starts_with_drive};
+use search::{FILTERS, Offer, PROP_FILTERS, ready_query, starts_with_drive};
 
 /// How many of the last searches the empty box offers.
 const RECENT_SHOWN: usize = 5;
@@ -85,7 +85,7 @@ impl AddressBar {
             // The hint the arrows are on is what Enter takes; with none, it searches.
             InputEvent::PressEnter { .. } => {
                 if !self.take_hint(window, cx) {
-                    self.run_search(window, cx)
+                    self.run_search(cx)
                 }
             }
             InputEvent::Focus => {
@@ -110,7 +110,7 @@ impl AddressBar {
         self.explorer
             .update(cx, |explorer, cx| explorer.set_filter(&value, None, cx));
         let trimmed = value.trim_matches(is_js_space);
-        if trimmed.is_empty() || has_git_filter(trimmed) {
+        if trimmed.is_empty() {
             if self.seen.has_find {
                 cx.emit(AddressBarEvent::LeaveFind);
             }
@@ -146,19 +146,10 @@ impl AddressBar {
     }
 
     /// Enter: searches the folder's subfolders too.
-    fn run_search(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    fn run_search(&mut self, cx: &mut Context<Self>) {
         self.find_timer = None;
         let filter = self.search.read(cx).value().to_string();
         let query = as_meant(&filter, cx);
-        // Git's marks are the folder shown's: a search of its subfolders couldn't ask them.
-        if has_git_filter(&query) {
-            window.push_notification(
-                Notification::info(t!("Git's marks are for the open folder only."))
-                    .title(t!("git: filters this folder, as you type")),
-                cx,
-            );
-            return;
-        }
         // Kept among the recent searches the empty box offers (when Settings keep them).
         if !filter.trim().is_empty() {
             // As it was typed: that is how its writer knows it.
@@ -222,20 +213,9 @@ impl AddressBar {
             .unwrap_or_default()
     }
 
-    /// The filters the hints offer, in the order they are drawn: the filters of any file, then what photos,
-    /// videos and songs say.
-    fn filter_offers(&self) -> (Vec<Offer>, Vec<Offer>) {
-        let mut first: Vec<Offer> = FILTERS.to_vec();
-        if self.in_repository {
-            first.push(GIT_FILTER);
-        }
-        (first, PROP_FILTERS.to_vec())
-    }
-
     /// How many hints there are to step through: the recent searches, then the filters.
     fn hint_count(&self, cx: &App) -> usize {
-        let (first, props) = self.filter_offers();
-        Self::recent_searches(cx).len() + first.len() + props.len()
+        Self::recent_searches(cx).len() + FILTERS.len() + PROP_FILTERS.len()
     }
 
     /// Down in the empty box: to the next hint (the last stays). With no hints showing it goes to the list.
@@ -272,9 +252,8 @@ impl AddressBar {
             self.run_recent(query.clone(), folder.clone(), cx);
             return true;
         }
-        let (first, props) = self.filter_offers();
-        let offers = first.into_iter().chain(props);
-        if let Some((start, _, _)) = offers.into_iter().nth(at - recent.len()) {
+        let mut offers = FILTERS.iter().chain(&PROP_FILTERS);
+        if let Some((start, _, _)) = offers.nth(at - recent.len()) {
             self.set_search_text(start.to_string(), window, cx);
         }
         true
@@ -489,7 +468,7 @@ impl AddressBar {
         let hints = self.hints_open().then(|| {
             // `first_place`: where this group starts among all the hints the arrows step through.
             let offers = |title: Option<SharedString>,
-                          list: Vec<Offer>,
+                          list: &[Offer],
                           base: usize,
                           first_place: usize,
                           cx: &mut Context<Self>| {
@@ -503,7 +482,7 @@ impl AddressBar {
                             .text_color(t.muted_foreground)
                             .child(title)
                     }))
-                    .children(list.into_iter().enumerate().map(|(i, (start, example, meaning))| {
+                    .children(list.iter().enumerate().map(|(i, &(start, example, meaning))| {
                         let current = current_hint == Some(first_place + i);
                         row_start()
                             .id(("address-offer", base + i))
@@ -534,8 +513,7 @@ impl AddressBar {
                             .child(div().text_color(t.muted_foreground).child(i18n::translate(meaning)))
                     }))
             };
-            let (first, props) = self.filter_offers();
-            let base = first.len();
+            let base = FILTERS.len();
             let height = (viewport.height - rem * 3.5).max(px(0.));
             // Where else the words are looked for inside files, beyond their own text.
             let reach = |id: &'static str, glyph: IconName, key: SearchOptionKey, on: bool, label: SharedString, tip: SharedString, off: bool, cx: &mut Context<Self>| {
@@ -676,10 +654,10 @@ impl AddressBar {
                 )))
                 .child(reaches)
                 .children(recents)
-                .child(offers(None, first, 0, recent_count, cx))
+                .child(offers(None, &FILTERS, 0, recent_count, cx))
                 .child(offers(
                     Some(t!("What photos, videos and songs say (read from the files):")),
-                    props,
+                    &PROP_FILTERS,
                     base,
                     recent_count + base,
                     cx,

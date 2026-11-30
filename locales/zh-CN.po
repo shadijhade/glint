@@ -338,10 +338,6 @@ msgstr "无"
 msgid "Kind"
 msgstr "类型"
 
-#: crates/glint-model/src/groups.rs crates/glint-ui/src/components/git/words.rs
-msgid "Git status"
-msgstr "Git 状态"
-
 #: crates/glint-model/src/groups.rs
 msgid "Later"
 msgstr "更晚"
@@ -404,35 +400,6 @@ msgstr "巨大（超过 1 GB）"
 #: crates/glint-ui/src/components/this_pc/mod.rs
 msgid "Folders"
 msgstr "文件夹"
-
-#: crates/glint-model/src/groups.rs crates/glint-ui/src/components/git/words.rs
-msgid "Conflicts"
-msgstr "冲突"
-
-#: crates/glint-model/src/groups.rs crates/glint-ui/src/components/git/words.rs
-#: crates/glint-ui/src/components/menus/mod.rs
-msgid "Changed"
-msgstr "已更改"
-
-#: crates/glint-model/src/groups.rs crates/glint-ui/src/components/git/words.rs
-msgid "Staged"
-msgstr "已暂存"
-
-#: crates/glint-model/src/groups.rs
-#: crates/glint-ui/src/components/command_bar/mod.rs
-#: crates/glint-ui/src/components/git/words.rs
-#: crates/glint-ui/src/components/menus/folder.rs
-#: crates/glint-ui/src/components/menus/mod.rs
-msgid "New"
-msgstr "新建"
-
-#: crates/glint-model/src/groups.rs
-msgid "Ignored"
-msgstr "已忽略"
-
-#: crates/glint-model/src/groups.rs
-msgid "Unchanged"
-msgstr "未更改"
 
 #: crates/glint-ui/src/actions.rs
 #: crates/glint-ui/src/components/menus/folder.rs
@@ -775,14 +742,6 @@ msgid "Search {folder}"
 msgstr "搜索 {folder}"
 
 #: crates/glint-ui/src/components/address_bar/find.rs
-msgid "Git's marks are for the open folder only."
-msgstr "Git 的标记仅针对打开的文件夹。"
-
-#: crates/glint-ui/src/components/address_bar/find.rs
-msgid "git: filters this folder, as you type"
-msgstr "git：边输入边筛选此文件夹"
-
-#: crates/glint-ui/src/components/address_bar/find.rs
 msgid "Clear search"
 msgstr "清除搜索"
 
@@ -1060,10 +1019,6 @@ msgstr "超过 5 分钟（1:30、90s），视频和歌曲"
 #: crates/glint-ui/src/components/address_bar/search.rs
 msgid "songs by (album: too)"
 msgstr "某艺术家的歌曲（也支持 album:）"
-
-#: crates/glint-ui/src/components/address_bar/search.rs
-msgid "changed in Git (git:new, git:staged…), here"
-msgstr "在 Git 中更改（git:new、git:staged…），此处"
 
 #: crates/glint-ui/src/components/basket_drawer.rs
 msgid "Couldn't start drag"
@@ -1432,6 +1387,11 @@ msgstr "清空收集篮"
 #: crates/glint-ui/src/components/palette/mod.rs
 msgid "Couldn't open a terminal"
 msgstr "无法打开终端"
+
+#: crates/glint-ui/src/components/command_bar/mod.rs
+#: crates/glint-ui/src/components/menus/folder.rs
+msgid "New"
+msgstr "新建"
 
 #: crates/glint-ui/src/components/command_bar/mod.rs
 #: crates/glint-ui/src/components/settings/general.rs
@@ -2610,11 +2570,6 @@ msgid "Deleted {date}"
 msgstr "删除于 {date}"
 
 #: crates/glint-ui/src/components/file_grid/tile.rs
-#: crates/glint-ui/src/components/git/words.rs
-msgid "Git: left out by .gitignore"
-msgstr "Git：被 .gitignore 排除"
-
-#: crates/glint-ui/src/components/file_grid/tile.rs
 #: crates/glint-ui/src/components/file_list/cells.rs
 msgid "label {name}"
 msgstr "颜色标签 {name}"
@@ -2673,7 +2628,6 @@ msgid "{n} more matching lines"
 msgstr "还有 {n} 行匹配"
 
 #: crates/glint-ui/src/components/file_list/cells.rs
-#: crates/glint-ui/src/components/git/changes.rs
 msgid "Line {n}: {text}"
 msgstr "第 {n} 行：{text}"
 
@@ -2774,7 +2728,6 @@ msgid "Modified earlier than in the other pane"
 msgstr "比另一窗格修改得更早"
 
 #: crates/glint-ui/src/components/file_list/diff.rs
-#: crates/glint-ui/src/components/git/row.rs
 msgid "{what}: {name}"
 msgstr "{what}：{name}"
 
@@ -3081,384 +3034,6 @@ msgstr "{count} 张照片和视频"
 #: crates/glint-ui/src/components/gallery_months/mod.rs
 msgid "Months"
 msgstr "月份"
-
-#: crates/glint-ui/src/components/git/cards.rs
-msgid "Fold the README"
-msgstr "折叠 README"
-
-#: crates/glint-ui/src/components/git/cards.rs
-msgid "Show the README"
-msgstr "显示 README"
-
-#: crates/glint-ui/src/components/git/cards.rs
-msgid "README: {name}"
-msgstr "README：{name}"
-
-#: crates/glint-ui/src/components/git/cards.rs
-msgid "Don't show READMEs above the list (Settings → Files)"
-msgstr "不要在列表上方显示 README（设置 → 文件）"
-
-#: crates/glint-ui/src/components/git/cards.rs
-msgid "Don't show READMEs"
-msgstr "不要显示 README"
-
-#: crates/glint-ui/src/components/git/cards.rs
-msgid "README"
-msgstr "README"
-
-#: crates/glint-ui/src/components/git/changes.rs
-msgid "In the last commit"
-msgstr "在上次提交中"
-
-#: crates/glint-ui/src/components/git/changes.rs
-msgid "Now"
-msgstr "现在"
-
-#: crates/glint-ui/src/components/git/changes.rs
-msgid "Couldn't read it from the last commit"
-msgstr "无法从上次提交读取"
-
-#: crates/glint-ui/src/components/git/changes.rs
-msgid ""
-"The last commit's version and this one side by side (by the code's "
-"structure, with Difftastic)"
-msgstr "上次提交的版本与此版本并排（按代码结构，用 Difftastic）"
-
-#: crates/glint-ui/src/components/git/changes.rs
-#: crates/glint-ui/src/dialogs/compare_files.rs
-msgid "Side by side"
-msgstr "并排"
-
-#: crates/glint-ui/src/components/git/changes.rs
-msgid "More changed than is shown here: the first {n} lines."
-msgstr "更改内容多于此处显示的：前 {n} 行。"
-
-#: crates/glint-ui/src/components/git/changes.rs
-msgid "Removed line {n}: {text}"
-msgstr "删除了第 {n} 行：{text}"
-
-#: crates/glint-ui/src/components/git/changes.rs
-msgid "Added line {n}: {text}"
-msgstr "添加了第 {n} 行：{text}"
-
-#: crates/glint-ui/src/components/git/changes.rs
-msgid "Couldn't compare it with the last commit: {error}"
-msgstr "无法与上次提交比较：{error}"
-
-#: crates/glint-ui/src/components/git/changes.rs
-#: crates/glint-ui/src/components/preview/states.rs
-#: crates/glint-ui/src/dialogs/marks_import.rs
-msgid "Reading…"
-msgstr "正在读取…"
-
-#: crates/glint-ui/src/components/git/changes.rs
-msgid "It isn't in a Git repository."
-msgstr "它不在 Git 仓库中。"
-
-#: crates/glint-ui/src/components/git/changes.rs
-msgid "A binary file: what changed in it isn't shown as lines."
-msgstr "二进制文件：其更改不以行显示。"
-
-#: crates/glint-ui/src/components/git/changes.rs
-msgid "Too big to compare here (over 1 MB)."
-msgstr "过大，无法在此比较（超过 1 MB）。"
-
-#: crates/glint-ui/src/components/git/changes.rs
-msgid "New: {size}, not in the last commit"
-msgstr "新增：{size}，不在上次提交中"
-
-#: crates/glint-ui/src/components/git/changes.rs
-msgid "{old} in the last commit, {new} now"
-msgstr "上次提交为 {old}，现在为 {new}"
-
-#: crates/glint-ui/src/components/git/changes.rs
-msgid "New: not in the last commit"
-msgstr "新增：不在上次提交中"
-
-#: crates/glint-ui/src/components/git/changes.rs
-msgid "+{added} −{removed} since the last commit"
-msgstr "自上次提交以来 +{added} −{removed}"
-
-#: crates/glint-ui/src/components/git/changes.rs
-msgid "since the last commit"
-msgstr "自上次提交以来"
-
-#: crates/glint-ui/src/components/git/changes.rs
-msgid "{path}, compared in {took}"
-msgstr "{path}，用时 {took} 比较"
-
-#: crates/glint-ui/src/components/git/changes.rs
-msgid ""
-"Nothing changed in its lines since the last commit (its line endings did)."
-msgstr "自上次提交以来其行内容无变化（行尾有变化）。"
-
-#: crates/glint-ui/src/components/git/changes.rs
-msgid "Nothing changed in its lines since the last commit."
-msgstr "自上次提交以来其行内容无变化。"
-
-#: crates/glint-ui/src/components/git/changes.rs
-msgid "Changes in {name}"
-msgstr "{name} 中的更改"
-
-#: crates/glint-ui/src/components/git/chip.rs
-msgid "{title}, pane {n}"
-msgstr "{title}，窗格 {n}"
-
-#: crates/glint-ui/src/components/git/chip.rs
-msgid "Click to copy branch \"{branch}\""
-msgstr "点击复制分支“{branch}”"
-
-#: crates/glint-ui/src/components/git/chip.rs
-msgid "Click to copy commit SHA ({head})"
-msgstr "点击复制提交 SHA（{head}）"
-
-#: crates/glint-ui/src/components/git/chip.rs
-msgid "{label}: {n} — click to filter ({query})"
-msgstr "{label}：{n} —— 点击筛选（{query}）"
-
-#: crates/glint-ui/src/components/git/chip.rs
-msgid "Filter this folder by {query}"
-msgstr "按 {query} 筛选此文件夹"
-
-#: crates/glint-ui/src/components/git/chip.rs
-msgid "{n} {label}"
-msgstr "{n} 个 {label}"
-
-#: crates/glint-ui/src/components/git/chip.rs
-msgid "Git status waits for trust"
-msgstr "Git 状态等待信任"
-
-#: crates/glint-ui/src/components/git/chip.rs
-msgid ""
-"This repository's own settings name programs for Git status to run (filter "
-"drivers, or core.fsmonitor), so Glint doesn't look at what changed in it. "
-"Trust it only if you trust where it came from."
-msgstr ""
-"此仓库自身的设置指定了要运行的程序用于 Git 状态（filter 驱动程序，或 core.fsmonitor），因此 Glint "
-"不查看其更改内容。仅当你信任其来源时才信任它。"
-
-#: crates/glint-ui/src/components/git/chip.rs
-msgid "Trust this repository"
-msgstr "信任此仓库"
-
-#: crates/glint-ui/src/components/git/chip.rs
-msgid "Git status waits to be asked"
-msgstr "Git 状态等待被询问"
-
-#: crates/glint-ui/src/components/git/chip.rs
-msgid ""
-"This repository has too many files (or is on another computer) to look "
-"through on every visit."
-msgstr "此仓库文件过多（或在另一台电脑上），无法每次访问都查看。"
-
-#: crates/glint-ui/src/components/git/chip.rs
-msgid "Show its status (F5)"
-msgstr "显示其状态（F5）"
-
-#: crates/glint-ui/src/components/git/chip.rs
-msgid "Nothing changed in this folder"
-msgstr "此文件夹中无更改"
-
-#: crates/glint-ui/src/components/git/chip.rs
-msgid "{changes} in this folder and below"
-msgstr "此文件夹及其下方有 {changes}"
-
-#: crates/glint-ui/src/components/git/chip.rs
-msgid "What changed"
-msgstr "更改了什么"
-
-#: crates/glint-ui/src/components/git/chip.rs
-msgid "Show changes"
-msgstr "显示更改"
-
-#: crates/glint-ui/src/components/git/chip.rs
-msgid "Filter this folder to what changed (git:changed)"
-msgstr "将此文件夹筛选为已更改（git:changed）"
-
-#: crates/glint-ui/src/components/git/chip.rs
-msgid "Open the repository's folder"
-msgstr "打开仓库的文件夹"
-
-#: crates/glint-ui/src/components/git/chip.rs
-msgid "Git: {repository}"
-msgstr "Git：{repository}"
-
-#: crates/glint-ui/src/components/git/chip.rs
-msgid "In {name}"
-msgstr "在 {name} 中"
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid "Conflict"
-msgstr "冲突"
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid "Git: a merge left conflicts in it"
-msgstr "Git：合并在其中留下冲突"
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid "Git: a merge left conflicts in here"
-msgstr "Git：合并在此处留下冲突"
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid "Git: changed since it was committed"
-msgstr "Git：提交后已更改"
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid "Git: something in here changed since it was committed"
-msgstr "Git：此处内容在提交后已更改"
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid "Git: changed and staged for the next commit"
-msgstr "Git：已更改并暂存以待下次提交"
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid "Git: changes in here are staged for the next commit"
-msgstr "Git：此处的更改已暂存以待下次提交"
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid "Git: new, not added yet"
-msgstr "Git：新增，尚未添加"
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid "Git: new files in here, not added yet"
-msgstr "Git：此处有新增文件，尚未添加"
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid "at {head}"
-msgstr "在 {head}"
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid "no commits yet"
-msgstr "尚无提交"
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid "on {branch}"
-msgstr "在 {branch} 上"
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid "HEAD detached at {head}"
-msgstr "HEAD 分离于 {head}"
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid "a repository with no commits yet"
-msgstr "尚无提交的仓库"
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid ", tracking {upstream}"
-msgstr "，跟踪 {upstream}"
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid "Git: {what}{tracking}"
-msgstr "Git：{what}{tracking}"
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid "{n} commits not on {upstream} yet"
-msgstr "{n} 个提交尚未在 {upstream} 上"
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid "{n} commits on {upstream} not here yet"
-msgstr "{n} 个在 {upstream} 上的提交尚未到达此处"
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid "{n} with conflicts"
-msgstr "{n} 个有冲突"
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid "{n} changed"
-msgstr "{n} 个已更改"
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid "{n} staged"
-msgstr "{n} 个已暂存"
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid "{n} new"
-msgstr "{n} 个新增"
-
-#: crates/glint-ui/src/components/git/words.rs
-#: crates/glint-ui/src/components/preview/details.rs
-#: crates/glint-ui/src/components/time_machine/mod.rs
-msgid "Modified"
-msgstr "已修改"
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid "Untracked"
-msgstr "未跟踪"
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid ", stopped at 4 s: what's shown is what it found by then"
-msgstr "，在 4 秒时停止：显示的是那时找到的内容"
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid "Tracks no upstream branch"
-msgstr "未跟踪任何上游分支"
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid "{n} ahead"
-msgstr "领先 {n} 个"
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid "{n} behind"
-msgstr "落后 {n} 个"
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid ", up to date with it (as last fetched)"
-msgstr "，与它一致（截至上次拉取）"
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid "Tracks"
-msgstr "跟踪"
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid "git · waits for trust"
-msgstr "git · 等待信任"
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid ""
-"This repository's own settings name programs for Git status to run (filter "
-"drivers or core.fsmonitor), so Glint doesn't look at its status until you "
-"trust it, from the branch in the address bar."
-msgstr ""
-"此仓库自身的设置指定了要运行的程序用于 Git 状态（filter 驱动程序或 "
-"core.fsmonitor），因此在你从地址栏的分支信任它之前，Glint 不查看其状态。"
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid "git · F5 for status"
-msgstr "git · 按 F5 查看状态"
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid ""
-"This repository has too many files (or is on another computer) to look "
-"through on every visit: F5 shows its status."
-msgstr "此仓库文件过多（或在另一台电脑上），无法每次访问都查看：按 F5 显示其状态。"
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid "git · {took} · partial"
-msgstr "git · {took} · 部分"
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid "git · {took}"
-msgstr "git · {took}"
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid "nothing changed in here"
-msgstr "此处无更改"
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid "{changes} in here and below"
-msgstr "此处及其下方有 {changes}"
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid ", on {branch}"
-msgstr "，在 {branch} 上"
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid "Git status of this folder in {took}{partial}: {what}{branch}."
-msgstr "此文件夹的 Git 状态，用时 {took}{partial}：{what}{branch}。"
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid "repo"
-msgstr "仓库"
 
 #: crates/glint-ui/src/components/hop/mod.rs
 msgid "tab"
@@ -4711,14 +4286,6 @@ msgid "The file as it is"
 msgstr "文件原貌"
 
 #: crates/glint-ui/src/components/preview/choose.rs
-msgid "Changes"
-msgstr "更改"
-
-#: crates/glint-ui/src/components/preview/choose.rs
-msgid "What changed since the last commit (Git)"
-msgstr "自上次提交以来的更改（Git）"
-
-#: crates/glint-ui/src/components/preview/choose.rs
 msgid "Hex"
 msgstr "十六进制"
 
@@ -4879,6 +4446,11 @@ msgstr "{size}（{count} 字节）"
 #: crates/glint-ui/src/dialogs/history.rs
 msgid "Deleted"
 msgstr "已删除"
+
+#: crates/glint-ui/src/components/preview/details.rs
+#: crates/glint-ui/src/components/time_machine/mod.rs
+msgid "Modified"
+msgstr "已修改"
 
 #: crates/glint-ui/src/components/preview/details.rs
 msgid "Location"
@@ -5431,6 +5003,11 @@ msgid ""
 "Query."
 msgstr "显示 {total} 行中的前 {count} 行。打开以查看其余，或使用查询。"
 
+#: crates/glint-ui/src/components/preview/states.rs
+#: crates/glint-ui/src/dialogs/marks_import.rs
+msgid "Reading…"
+msgstr "正在读取…"
+
 #: crates/glint-ui/src/components/preview/table.rs
 msgid "No rows match."
 msgstr "没有匹配的行。"
@@ -5550,6 +5127,30 @@ msgstr " · 显示最佳的 {n} 个"
 #: crates/glint-ui/src/components/quick_search/search.rs
 msgid "{engine} · {close}{count}{plus} found in {time}{more}"
 msgstr "{engine} · {close}{count}{plus} 用时 {time} 找到{more}"
+
+#: crates/glint-ui/src/components/readme/mod.rs
+msgid "Fold the README"
+msgstr "折叠 README"
+
+#: crates/glint-ui/src/components/readme/mod.rs
+msgid "Show the README"
+msgstr "显示 README"
+
+#: crates/glint-ui/src/components/readme/mod.rs
+msgid "README: {name}"
+msgstr "README：{name}"
+
+#: crates/glint-ui/src/components/readme/mod.rs
+msgid "Don't show READMEs above the list (Settings → Files)"
+msgstr "不要在列表上方显示 README（设置 → 文件）"
+
+#: crates/glint-ui/src/components/readme/mod.rs
+msgid "Don't show READMEs"
+msgstr "不要显示 README"
+
+#: crates/glint-ui/src/components/readme/mod.rs
+msgid "README"
+msgstr "README"
 
 #: crates/glint-ui/src/components/row_facts.rs
 msgid "Taken {date}"
@@ -8694,6 +8295,10 @@ msgid "Compare their bytes"
 msgstr "比较其字节"
 
 #: crates/glint-ui/src/dialogs/compare_files.rs
+msgid "Side by side"
+msgstr "并排"
+
+#: crates/glint-ui/src/dialogs/compare_files.rs
 msgid "Go to 0x…"
 msgstr "转到 0x…"
 
@@ -10595,6 +10200,299 @@ msgstr "对于压缩包内的内容，预览窗格（Alt+P）显示其详情。"
 #: crates/glint-ui/src/workspace.rs
 msgid "Properties are for files on disk"
 msgstr "属性适用于磁盘上的文件"
+
+#~ msgid "Git status"
+#~ msgstr "Git 状态"
+
+#~ msgid "Conflicts"
+#~ msgstr "冲突"
+
+#~ msgid "Changed"
+#~ msgstr "已更改"
+
+#~ msgid "Staged"
+#~ msgstr "已暂存"
+
+#~ msgid "Ignored"
+#~ msgstr "已忽略"
+
+#~ msgid "Unchanged"
+#~ msgstr "未更改"
+
+#~ msgid "Git's marks are for the open folder only."
+#~ msgstr "Git 的标记仅针对打开的文件夹。"
+
+#~ msgid "git: filters this folder, as you type"
+#~ msgstr "git：边输入边筛选此文件夹"
+
+#~ msgid "changed in Git (git:new, git:staged…), here"
+#~ msgstr "在 Git 中更改（git:new、git:staged…），此处"
+
+#~ msgid "Git: left out by .gitignore"
+#~ msgstr "Git：被 .gitignore 排除"
+
+#~ msgid "In the last commit"
+#~ msgstr "在上次提交中"
+
+#~ msgid "Now"
+#~ msgstr "现在"
+
+#~ msgid "Couldn't read it from the last commit"
+#~ msgstr "无法从上次提交读取"
+
+#~ msgid ""
+#~ "The last commit's version and this one side by side (by the code's "
+#~ "structure, with Difftastic)"
+#~ msgstr "上次提交的版本与此版本并排（按代码结构，用 Difftastic）"
+
+#~ msgid "More changed than is shown here: the first {n} lines."
+#~ msgstr "更改内容多于此处显示的：前 {n} 行。"
+
+#~ msgid "Removed line {n}: {text}"
+#~ msgstr "删除了第 {n} 行：{text}"
+
+#~ msgid "Added line {n}: {text}"
+#~ msgstr "添加了第 {n} 行：{text}"
+
+#~ msgid "Couldn't compare it with the last commit: {error}"
+#~ msgstr "无法与上次提交比较：{error}"
+
+#~ msgid "It isn't in a Git repository."
+#~ msgstr "它不在 Git 仓库中。"
+
+#~ msgid "A binary file: what changed in it isn't shown as lines."
+#~ msgstr "二进制文件：其更改不以行显示。"
+
+#~ msgid "Too big to compare here (over 1 MB)."
+#~ msgstr "过大，无法在此比较（超过 1 MB）。"
+
+#~ msgid "New: {size}, not in the last commit"
+#~ msgstr "新增：{size}，不在上次提交中"
+
+#~ msgid "{old} in the last commit, {new} now"
+#~ msgstr "上次提交为 {old}，现在为 {new}"
+
+#~ msgid "New: not in the last commit"
+#~ msgstr "新增：不在上次提交中"
+
+#~ msgid "+{added} −{removed} since the last commit"
+#~ msgstr "自上次提交以来 +{added} −{removed}"
+
+#~ msgid "since the last commit"
+#~ msgstr "自上次提交以来"
+
+#~ msgid "{path}, compared in {took}"
+#~ msgstr "{path}，用时 {took} 比较"
+
+#~ msgid ""
+#~ "Nothing changed in its lines since the last commit (its line endings did)."
+#~ msgstr "自上次提交以来其行内容无变化（行尾有变化）。"
+
+#~ msgid "Nothing changed in its lines since the last commit."
+#~ msgstr "自上次提交以来其行内容无变化。"
+
+#~ msgid "Changes in {name}"
+#~ msgstr "{name} 中的更改"
+
+#~ msgid "{title}, pane {n}"
+#~ msgstr "{title}，窗格 {n}"
+
+#~ msgid "Click to copy branch \"{branch}\""
+#~ msgstr "点击复制分支“{branch}”"
+
+#~ msgid "Click to copy commit SHA ({head})"
+#~ msgstr "点击复制提交 SHA（{head}）"
+
+#~ msgid "{label}: {n} — click to filter ({query})"
+#~ msgstr "{label}：{n} —— 点击筛选（{query}）"
+
+#~ msgid "Filter this folder by {query}"
+#~ msgstr "按 {query} 筛选此文件夹"
+
+#~ msgid "{n} {label}"
+#~ msgstr "{n} 个 {label}"
+
+#~ msgid "Git status waits for trust"
+#~ msgstr "Git 状态等待信任"
+
+#~ msgid ""
+#~ "This repository's own settings name programs for Git status to run "
+#~ "(filter drivers, or core.fsmonitor), so Glint doesn't look at what "
+#~ "changed in it. Trust it only if you trust where it came from."
+#~ msgstr ""
+#~ "此仓库自身的设置指定了要运行的程序用于 Git 状态（filter 驱动程序，或 core.fsmonitor），因此 Glint "
+#~ "不查看其更改内容。仅当你信任其来源时才信任它。"
+
+#~ msgid "Trust this repository"
+#~ msgstr "信任此仓库"
+
+#~ msgid "Git status waits to be asked"
+#~ msgstr "Git 状态等待被询问"
+
+#~ msgid ""
+#~ "This repository has too many files (or is on another computer) to look "
+#~ "through on every visit."
+#~ msgstr "此仓库文件过多（或在另一台电脑上），无法每次访问都查看。"
+
+#~ msgid "Show its status (F5)"
+#~ msgstr "显示其状态（F5）"
+
+#~ msgid "Nothing changed in this folder"
+#~ msgstr "此文件夹中无更改"
+
+#~ msgid "{changes} in this folder and below"
+#~ msgstr "此文件夹及其下方有 {changes}"
+
+#~ msgid "What changed"
+#~ msgstr "更改了什么"
+
+#~ msgid "Show changes"
+#~ msgstr "显示更改"
+
+#~ msgid "Filter this folder to what changed (git:changed)"
+#~ msgstr "将此文件夹筛选为已更改（git:changed）"
+
+#~ msgid "Open the repository's folder"
+#~ msgstr "打开仓库的文件夹"
+
+#~ msgid "Git: {repository}"
+#~ msgstr "Git：{repository}"
+
+#~ msgid "In {name}"
+#~ msgstr "在 {name} 中"
+
+#~ msgid "Conflict"
+#~ msgstr "冲突"
+
+#~ msgid "Git: a merge left conflicts in it"
+#~ msgstr "Git：合并在其中留下冲突"
+
+#~ msgid "Git: a merge left conflicts in here"
+#~ msgstr "Git：合并在此处留下冲突"
+
+#~ msgid "Git: changed since it was committed"
+#~ msgstr "Git：提交后已更改"
+
+#~ msgid "Git: something in here changed since it was committed"
+#~ msgstr "Git：此处内容在提交后已更改"
+
+#~ msgid "Git: changed and staged for the next commit"
+#~ msgstr "Git：已更改并暂存以待下次提交"
+
+#~ msgid "Git: changes in here are staged for the next commit"
+#~ msgstr "Git：此处的更改已暂存以待下次提交"
+
+#~ msgid "Git: new, not added yet"
+#~ msgstr "Git：新增，尚未添加"
+
+#~ msgid "Git: new files in here, not added yet"
+#~ msgstr "Git：此处有新增文件，尚未添加"
+
+#~ msgid "at {head}"
+#~ msgstr "在 {head}"
+
+#~ msgid "no commits yet"
+#~ msgstr "尚无提交"
+
+#~ msgid "on {branch}"
+#~ msgstr "在 {branch} 上"
+
+#~ msgid "HEAD detached at {head}"
+#~ msgstr "HEAD 分离于 {head}"
+
+#~ msgid "a repository with no commits yet"
+#~ msgstr "尚无提交的仓库"
+
+#~ msgid ", tracking {upstream}"
+#~ msgstr "，跟踪 {upstream}"
+
+#~ msgid "Git: {what}{tracking}"
+#~ msgstr "Git：{what}{tracking}"
+
+#~ msgid "{n} commits not on {upstream} yet"
+#~ msgstr "{n} 个提交尚未在 {upstream} 上"
+
+#~ msgid "{n} commits on {upstream} not here yet"
+#~ msgstr "{n} 个在 {upstream} 上的提交尚未到达此处"
+
+#~ msgid "{n} with conflicts"
+#~ msgstr "{n} 个有冲突"
+
+#~ msgid "{n} changed"
+#~ msgstr "{n} 个已更改"
+
+#~ msgid "{n} staged"
+#~ msgstr "{n} 个已暂存"
+
+#~ msgid "{n} new"
+#~ msgstr "{n} 个新增"
+
+#~ msgid "Untracked"
+#~ msgstr "未跟踪"
+
+#~ msgid ", stopped at 4 s: what's shown is what it found by then"
+#~ msgstr "，在 4 秒时停止：显示的是那时找到的内容"
+
+#~ msgid "Tracks no upstream branch"
+#~ msgstr "未跟踪任何上游分支"
+
+#~ msgid "{n} ahead"
+#~ msgstr "领先 {n} 个"
+
+#~ msgid "{n} behind"
+#~ msgstr "落后 {n} 个"
+
+#~ msgid ", up to date with it (as last fetched)"
+#~ msgstr "，与它一致（截至上次拉取）"
+
+#~ msgid "Tracks"
+#~ msgstr "跟踪"
+
+#~ msgid "git · waits for trust"
+#~ msgstr "git · 等待信任"
+
+#~ msgid ""
+#~ "This repository's own settings name programs for Git status to run "
+#~ "(filter drivers or core.fsmonitor), so Glint doesn't look at its status "
+#~ "until you trust it, from the branch in the address bar."
+#~ msgstr ""
+#~ "此仓库自身的设置指定了要运行的程序用于 Git 状态（filter 驱动程序或 "
+#~ "core.fsmonitor），因此在你从地址栏的分支信任它之前，Glint 不查看其状态。"
+
+#~ msgid "git · F5 for status"
+#~ msgstr "git · 按 F5 查看状态"
+
+#~ msgid ""
+#~ "This repository has too many files (or is on another computer) to look "
+#~ "through on every visit: F5 shows its status."
+#~ msgstr "此仓库文件过多（或在另一台电脑上），无法每次访问都查看：按 F5 显示其状态。"
+
+#~ msgid "git · {took} · partial"
+#~ msgstr "git · {took} · 部分"
+
+#~ msgid "git · {took}"
+#~ msgstr "git · {took}"
+
+#~ msgid "nothing changed in here"
+#~ msgstr "此处无更改"
+
+#~ msgid "{changes} in here and below"
+#~ msgstr "此处及其下方有 {changes}"
+
+#~ msgid ", on {branch}"
+#~ msgstr "，在 {branch} 上"
+
+#~ msgid "Git status of this folder in {took}{partial}: {what}{branch}."
+#~ msgstr "此文件夹的 Git 状态，用时 {took}{partial}：{what}{branch}。"
+
+#~ msgid "repo"
+#~ msgstr "仓库"
+
+#~ msgid "Changes"
+#~ msgstr "更改"
+
+#~ msgid "What changed since the last commit (Git)"
+#~ msgstr "自上次提交以来的更改（Git）"
 
 #~ msgid "Clean up & share"
 #~ msgstr "清理与分享"

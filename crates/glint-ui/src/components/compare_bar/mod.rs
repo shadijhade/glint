@@ -37,13 +37,13 @@ mod tests;
 
 use crate::actions;
 use crate::components::command_bar::keyed;
-use crate::components::git::Tone;
 use crate::components::menus::{Entry, MenuView, MenuViewEvent, Node, Run, Task, on_disk};
 use crate::components::pane_bars::end_group;
 use crate::components::preview;
 use crate::explorer::{Comparison, Explorer, explorer};
 use crate::kit::prelude::*;
 use crate::state::UiState;
+use crate::theme::Tone;
 use crate::{i18n, state, t, theme};
 use glint_model::format::format_count;
 use glint_model::paths::{is_folder_path, same_path};
@@ -717,7 +717,7 @@ impl CompareBar {
                     .test_support()
                     .flex_none()
                     .font_weight(FontWeight::MEDIUM)
-                    .text_color(Tone::Emerald.count_text(dark))
+                    .text_color(Tone::Emerald.bar_text(dark))
                     .child(t!("All match")),
             );
         }

@@ -61,7 +61,6 @@ fn a_file_with_no_answers_says_its_type_and_size_and_when_it_changed() {
         None,
         &Extras {
             now: 1_700_100_000_000,
-            git: None,
             checksum: None,
         },
     );
@@ -137,16 +136,12 @@ fn each_badge_alone_has_its_label_tone_and_run() {
     let _guard = english();
     let entry = file("C:\\x", "setup.exe", 10, 0);
     let path = entry.path.clone();
-    let badge_of = |entry: &FileEntry, probed: Probed, git: Option<&str>| -> Vec<Badge> {
-        let extras = Extras {
-            now: 0,
-            git: git.map(|g| g.to_string().into()),
-            checksum: None,
-        };
+    let badge_of = |entry: &FileEntry, probed: Probed| -> Vec<Badge> {
+        let extras = Extras { now: 0, checksum: None };
         head_of(std::slice::from_ref(entry), Some(&probed), &extras).badges
     };
 
-    let b = badge_of(&entry, locked(&["Word", "Excel"]), None);
+    let b = badge_of(&entry, locked(&["Word", "Excel"]));
     assert_eq!(b.len(), 1);
     assert_eq!(
         (b[0].label.as_ref(), b[0].icon, b[0].tone),
@@ -155,7 +150,7 @@ fn each_badge_alone_has_its_label_tone_and_run() {
     assert_eq!(b[0].tip.as_deref(), Some("Word, Excel"));
     assert_eq!(b[0].run, Run::Nothing);
     assert!(
-        badge_of(&entry, locked(&[]), None).is_empty(),
+        badge_of(&entry, locked(&[])).is_empty(),
         "nobody has it open: nothing to say"
     );
 
@@ -166,27 +161,27 @@ fn each_badge_alone_has_its_label_tone_and_run() {
         }),
         ..Probed::default()
     };
-    let b = badge_of(&entry, from("github.com", true), None);
+    let b = badge_of(&entry, from("github.com", true));
     assert_eq!(
         (b[0].label.as_ref(), b[0].icon, b[0].tone),
         ("From github.com", IconName::Download, Tone::Warn)
     );
     assert_eq!(b[0].tip.as_deref(), Some("Windows marked it as downloaded"));
     assert_eq!(b[0].run, Run::Ask(MenuEvent::XRay { path: path.clone() }));
-    assert_eq!(badge_of(&entry, from("", true), None)[0].label, "From the internet");
-    assert!(badge_of(&entry, from("x.com", false), None).is_empty());
+    assert_eq!(badge_of(&entry, from("", true))[0].label, "From the internet");
+    assert!(badge_of(&entry, from("x.com", false)).is_empty());
 
     let signed = |signer: Signer| Probed {
         signer: Some(signer),
         ..Probed::default()
     };
-    let b = badge_of(&entry, signed(Signer::Unsigned), None);
+    let b = badge_of(&entry, signed(Signer::Unsigned));
     assert_eq!(
         (b[0].label.as_ref(), b[0].icon, b[0].tone),
         ("Not signed", IconName::ShieldAlert, Tone::Warn)
     );
     assert_eq!(b[0].run, Run::Ask(MenuEvent::XRay { path: path.clone() }));
-    let b = badge_of(&entry, signed(Signer::Signed("Acme Ltd".into())), None);
+    let b = badge_of(&entry, signed(Signer::Signed("Acme Ltd".into())));
     assert_eq!(
         (b[0].label.as_ref(), b[0].icon, b[0].tone),
         ("Signed by Acme Ltd", IconName::ShieldCheck, Tone::Good)
@@ -196,7 +191,7 @@ fn each_badge_alone_has_its_label_tone_and_run() {
         twins: Some((0..n).map(|i| format!("C:\\copy{i}\\setup.exe")).collect()),
         ..Probed::default()
     };
-    let b = badge_of(&entry, twins(7), None);
+    let b = badge_of(&entry, twins(7));
     assert_eq!(
         (b[0].label.as_ref(), b[0].icon, b[0].tone),
         ("7 identical copies", IconName::Files, Tone::Plain)
@@ -208,20 +203,14 @@ fn each_badge_alone_has_its_label_tone_and_run() {
             path: "C:\\copy0\\setup.exe".into()
         })
     );
-    assert_eq!(badge_of(&entry, twins(1), None)[0].label, "1 identical copy");
-    assert!(badge_of(&entry, twins(0), None).is_empty());
-
-    let b = badge_of(&entry, Probed::default(), Some("Changed"));
-    assert_eq!(
-        (b[0].label.as_ref(), b[0].icon, b[0].run.clone()),
-        ("Changed", IconName::GitBranch, Run::Nothing)
-    );
+    assert_eq!(badge_of(&entry, twins(1))[0].label, "1 identical copy");
+    assert!(badge_of(&entry, twins(0)).is_empty());
 
     let link = Probed {
         target: Some("C:\\Program Files\\App\\app.exe".into()),
         ..Probed::default()
     };
-    let b = badge_of(&entry, link, None);
+    let b = badge_of(&entry, link);
     assert_eq!(
         (b[0].label.as_ref(), b[0].icon),
         ("Points to app.exe", IconName::ExternalLink)
@@ -274,7 +263,7 @@ fn badges_for_what_the_entry_itself_says_are_cloud_read_only_and_hidden() {
         e
     };
     assert_eq!(word(hidden), ["Hidden"]);
-    // A folder gets only cloud, hidden and Git: never read-only.
+    // A folder gets only cloud and hidden: never read-only.
     let mut dir = folder("C:\\x", "docs");
     dir.attrs |= attr::READONLY | attr::HIDDEN;
     assert_eq!(word(dir), ["Hidden"]);
@@ -296,11 +285,7 @@ fn all_the_badges_come_in_the_tables_order() {
         target: Some("C:\\t\\real.txt".into()),
         ..Probed::default()
     };
-    let extras = Extras {
-        now: 0,
-        git: Some("New".into()),
-        checksum: None,
-    };
+    let extras = Extras { now: 0, checksum: None };
     let head = head_of(&[entry], Some(&probed), &extras);
     let got: Vec<&str> = head.badges.iter().map(|b| b.label.as_ref()).collect();
     assert_eq!(
@@ -313,8 +298,7 @@ fn all_the_badges_come_in_the_tables_order() {
             "Always on this PC",
             "Read-only",
             "Hidden",
-            "Points to real.txt",
-            "New"
+            "Points to real.txt"
         ]
     );
 }
@@ -405,7 +389,6 @@ fn a_file_that_matches_the_copied_checksum_says_so_and_one_that_does_not_warns()
     let badges = |verdict: Option<Verdict>| {
         let extras = Extras {
             now: 0,
-            git: None,
             checksum: verdict,
         };
         head_of(std::slice::from_ref(&entry), Some(&Probed::default()), &extras).badges
@@ -449,11 +432,7 @@ fn a_checksum_files_menu_has_check_files_in_this_folder_only_for_the_kinds_that_
 fn an_archive_that_was_extracted_says_so_in_its_head_and_the_badge_opens_the_folder() {
     let _guard = english();
     let zip = file("C:\\x", "pack.zip", 5000, 0);
-    let extras = Extras {
-        now: 0,
-        git: None,
-        checksum: None,
-    };
+    let extras = Extras { now: 0, checksum: None };
     let known = |extracted| Probed {
         extracted: Some(extracted),
         ..Probed::default()
@@ -489,7 +468,7 @@ fn a_folders_own_head_adds_its_whole_size_once_it_is_counted() {
         }),
         ..Probed::default()
     };
-    let head = |probed: Option<&Probed>| folder_head_with("P".into(), Some(25), None, probed);
+    let head = |probed: Option<&Probed>| folder_head_with("P".into(), Some(25), probed);
     assert_eq!(line(&head(None)), "25 items");
     assert_eq!(
         line(&head(Some(&inside(3 * 1024 * 1024, false)))),
@@ -499,27 +478,20 @@ fn a_folders_own_head_adds_its_whole_size_once_it_is_counted() {
     assert_eq!(line(&head(Some(&inside(3 * 1024 * 1024, true)))), "25 items · 3.0 MB");
     assert_eq!(line(&head(Some(&inside(0, true)))), "25 items");
     assert_eq!(
-        line(&folder_head_with("P".into(), None, None, Some(&inside(1024, true)))),
+        line(&folder_head_with("P".into(), None, Some(&inside(1024, true)))),
         "1.0 KB"
     );
 }
 
 #[test]
-fn a_folders_own_head_has_its_name_its_item_count_and_its_branch() {
+fn a_folders_own_head_has_its_name_and_its_item_count() {
     let _guard = english();
-    let head = folder_head("Projects".into(), Some(25), None);
+    let head = folder_head("Projects".into(), Some(25));
     assert_eq!((head.title.as_ref(), line(&head).as_str()), ("Projects", "25 items"));
     assert_eq!(head.picture, HeadPicture::Folder);
     assert!(head.badges.is_empty());
-    assert_eq!(line(&folder_head("P".into(), Some(1), None)), "1 item");
-    assert_eq!(line(&folder_head("P".into(), None, None)), "");
-    let branch = folder_head("P".into(), Some(2), Some("main".into()));
-    assert_eq!(branch.badges.len(), 1);
-    let b = &branch.badges[0];
-    assert_eq!(
-        (b.label.as_ref(), b.icon, b.tone, b.run.clone()),
-        ("main", IconName::GitBranch, Tone::Plain, Run::Nothing)
-    );
+    assert_eq!(line(&folder_head("P".into(), Some(1))), "1 item");
+    assert_eq!(line(&folder_head("P".into(), None)), "");
     let _ = find(&[], "x");
 }
 

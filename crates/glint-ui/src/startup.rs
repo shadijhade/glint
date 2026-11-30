@@ -73,8 +73,6 @@ pub(crate) fn start(cx: &mut App, request: launch::Request) {
     // Early, before the saved state is first written: the updater tells a first start after an update by it. (A
     // secondary window's stays idle; see `Updater::start`.)
     start_updater(cx, request.tray);
-    // Git's status for the folders shown, and File Explorer's on-demand folders the menus offer to hide.
-    crate::components::git::init(cx);
     // The rows' marks, read whole only while a filter, a sort or a group is by a mark.
     explorer::marked::init(cx);
     // XYplorer's tag.dat, followed once it was brought in and the setting says so.

@@ -31,12 +31,12 @@
 #[cfg(test)]
 mod tests;
 
-use crate::components::git::Tone;
 use crate::components::pane_head::pill::pill;
 use crate::explorer::{Explorer, Tab, TabId, Wider, explorer};
 use crate::kit::prelude::*;
 use crate::persistence::{self, Persistence};
 use crate::state::UiState;
+use crate::theme::Tone;
 use crate::{i18n, t, theme};
 use glint_model::format::format_count;
 use glint_model::paths::{THIS_PC, base_name};
@@ -409,7 +409,7 @@ impl PaneBars {
         let limit = info.limited.then(|| {
             let n = usize::try_from(info.max_results).unwrap_or(usize::MAX);
             let said = t!("Stopped at {n}", n = format_count(n));
-            let ink = Tone::Amber.count_text(t.dark);
+            let ink = Tone::Amber.bar_text(t.dark);
             let chosen = info.clone();
             let chip = row_start()
                 .id(("pane-search-limit", pane))
@@ -516,7 +516,7 @@ impl PaneBars {
     fn closed_bar(&self, info: &ClosedInfo, cx: &mut Context<Self>) -> AnyElement {
         let t = theme::tokens(cx).clone();
         let pane = self.pane;
-        let ink = Tone::Amber.count_text(t.dark);
+        let ink = Tone::Amber.bar_text(t.dark);
         let said = if info.refused {
             t!("Windows keeps this folder to itself: shown read-only from instant search.")
         } else {

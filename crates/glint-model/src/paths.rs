@@ -380,8 +380,8 @@ fn has_scheme(path: &str) -> bool {
 }
 
 /// The file a link in a document names (a Markdown link or picture): its URL's path, relative to the
-/// document's `folder`, or to `root` (its repository's, or its drive's) when it starts with / as on
-/// GitHub; or a path like C:\... None for a web address or another scheme.
+/// document's `folder`, or to `root` (its drive's) when it starts with /; or a path like C:\... None for
+/// a web address or another scheme.
 pub fn linked_path(url: &str, folder: &str, root: &str) -> Option<String> {
     let mut path = without_query(url).to_string();
     if path.is_empty() {

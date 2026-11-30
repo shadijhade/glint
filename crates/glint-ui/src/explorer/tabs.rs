@@ -216,7 +216,6 @@ impl Explorer {
         self.stop_find_job(id, find_running);
         self.stop_sizes_of(id);
         cx.emit(ExplorerEvent::TabClosed { tab: id, find_running });
-        self.refreshed_by_hand.remove(&id);
     }
 
     /// Remembers a closed tab for Ctrl+Shift+T (`remember`).

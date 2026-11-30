@@ -338,10 +338,6 @@ msgstr "لا شيء"
 msgid "Kind"
 msgstr "الفئة"
 
-#: crates/glint-model/src/groups.rs crates/glint-ui/src/components/git/words.rs
-msgid "Git status"
-msgstr "حالة Git"
-
 #: crates/glint-model/src/groups.rs
 msgid "Later"
 msgstr "لاحقًا"
@@ -404,35 +400,6 @@ msgstr "ضخم (أكثر من 1 GB)"
 #: crates/glint-ui/src/components/this_pc/mod.rs
 msgid "Folders"
 msgstr "المجلدات"
-
-#: crates/glint-model/src/groups.rs crates/glint-ui/src/components/git/words.rs
-msgid "Conflicts"
-msgstr "التعارضات"
-
-#: crates/glint-model/src/groups.rs crates/glint-ui/src/components/git/words.rs
-#: crates/glint-ui/src/components/menus/mod.rs
-msgid "Changed"
-msgstr "معدّل"
-
-#: crates/glint-model/src/groups.rs crates/glint-ui/src/components/git/words.rs
-msgid "Staged"
-msgstr "مُدرج للإيداع"
-
-#: crates/glint-model/src/groups.rs
-#: crates/glint-ui/src/components/command_bar/mod.rs
-#: crates/glint-ui/src/components/git/words.rs
-#: crates/glint-ui/src/components/menus/folder.rs
-#: crates/glint-ui/src/components/menus/mod.rs
-msgid "New"
-msgstr "جديد"
-
-#: crates/glint-model/src/groups.rs
-msgid "Ignored"
-msgstr "متجاهَل"
-
-#: crates/glint-model/src/groups.rs
-msgid "Unchanged"
-msgstr "غير معدّل"
 
 #: crates/glint-ui/src/actions.rs
 #: crates/glint-ui/src/components/menus/folder.rs
@@ -781,14 +748,6 @@ msgid "Search {folder}"
 msgstr "البحث في {folder}"
 
 #: crates/glint-ui/src/components/address_bar/find.rs
-msgid "Git's marks are for the open folder only."
-msgstr "حالة Git متاحة للمجلد المفتوح فقط."
-
-#: crates/glint-ui/src/components/address_bar/find.rs
-msgid "git: filters this folder, as you type"
-msgstr "git: يصفّي هذا المجلد أثناء الكتابة"
-
-#: crates/glint-ui/src/components/address_bar/find.rs
 msgid "Clear search"
 msgstr "مسح البحث"
 
@@ -1068,10 +1027,6 @@ msgstr "أطول من 5 دقائق (1:30، 90s)، لمقاطع الفيديو و
 #: crates/glint-ui/src/components/address_bar/search.rs
 msgid "songs by (album: too)"
 msgstr "أغانٍ للفنان (album: للألبوم)"
-
-#: crates/glint-ui/src/components/address_bar/search.rs
-msgid "changed in Git (git:new, git:staged…), here"
-msgstr "تغيّرت في Git (git:new، git:staged…)، هنا"
 
 #: crates/glint-ui/src/components/basket_drawer.rs
 msgid "Couldn't start drag"
@@ -1461,6 +1416,11 @@ msgstr "إفراغ السلة"
 #: crates/glint-ui/src/components/palette/mod.rs
 msgid "Couldn't open a terminal"
 msgstr "تعذّر فتح طرفية"
+
+#: crates/glint-ui/src/components/command_bar/mod.rs
+#: crates/glint-ui/src/components/menus/folder.rs
+msgid "New"
+msgstr "جديد"
 
 #: crates/glint-ui/src/components/command_bar/mod.rs
 #: crates/glint-ui/src/components/settings/general.rs
@@ -2697,11 +2657,6 @@ msgid "Deleted {date}"
 msgstr "حُذف {date}"
 
 #: crates/glint-ui/src/components/file_grid/tile.rs
-#: crates/glint-ui/src/components/git/words.rs
-msgid "Git: left out by .gitignore"
-msgstr "Git: مستبعد بواسطة .gitignore"
-
-#: crates/glint-ui/src/components/file_grid/tile.rs
 #: crates/glint-ui/src/components/file_list/cells.rs
 msgid "label {name}"
 msgstr "التصنيف {name}"
@@ -2760,7 +2715,6 @@ msgid "{n} more matching lines"
 msgstr "أسطر مطابقة أخرى ({n})"
 
 #: crates/glint-ui/src/components/file_list/cells.rs
-#: crates/glint-ui/src/components/git/changes.rs
 msgid "Line {n}: {text}"
 msgstr "السطر {n}: {text}"
 
@@ -2863,7 +2817,6 @@ msgid "Modified earlier than in the other pane"
 msgstr "عُدّل في وقت أقدم منه في الجزء الآخر"
 
 #: crates/glint-ui/src/components/file_list/diff.rs
-#: crates/glint-ui/src/components/git/row.rs
 msgid "{what}: {name}"
 msgstr "{what}: {name}"
 
@@ -3191,392 +3144,6 @@ msgstr "صور ومقاطع فيديو ({count})"
 #: crates/glint-ui/src/components/gallery_months/mod.rs
 msgid "Months"
 msgstr "الأشهر"
-
-#: crates/glint-ui/src/components/git/cards.rs
-msgid "Fold the README"
-msgstr "طي ملف README"
-
-#: crates/glint-ui/src/components/git/cards.rs
-msgid "Show the README"
-msgstr "إظهار ملف README"
-
-#: crates/glint-ui/src/components/git/cards.rs
-msgid "README: {name}"
-msgstr "README: {name}"
-
-#: crates/glint-ui/src/components/git/cards.rs
-msgid "Don't show READMEs above the list (Settings → Files)"
-msgstr "عدم إظهار ملفات README أعلى القائمة (الإعدادات → الملفات)"
-
-#: crates/glint-ui/src/components/git/cards.rs
-msgid "Don't show READMEs"
-msgstr "عدم إظهار ملفات README"
-
-#: crates/glint-ui/src/components/git/cards.rs
-msgid "README"
-msgstr "README"
-
-#: crates/glint-ui/src/components/git/changes.rs
-msgid "In the last commit"
-msgstr "في آخر إيداع"
-
-#: crates/glint-ui/src/components/git/changes.rs
-msgid "Now"
-msgstr "الآن"
-
-#: crates/glint-ui/src/components/git/changes.rs
-msgid "Couldn't read it from the last commit"
-msgstr "تعذّرت قراءته من آخر إيداع"
-
-#: crates/glint-ui/src/components/git/changes.rs
-msgid ""
-"The last commit's version and this one side by side (by the code's "
-"structure, with Difftastic)"
-msgstr ""
-"إصدار آخر إيداع والإصدار الحالي جنبًا إلى جنب (حسب بنية الشيفرة، باستخدام "
-"Difftastic)"
-
-#: crates/glint-ui/src/components/git/changes.rs
-#: crates/glint-ui/src/dialogs/compare_files.rs
-msgid "Side by side"
-msgstr "جنبًا إلى جنب"
-
-#: crates/glint-ui/src/components/git/changes.rs
-msgid "More changed than is shown here: the first {n} lines."
-msgstr "تغيّر أكثر مما يظهر هنا: الأسطر الأولى ({n}) فقط."
-
-#: crates/glint-ui/src/components/git/changes.rs
-msgid "Removed line {n}: {text}"
-msgstr "السطر المحذوف {n}: {text}"
-
-#: crates/glint-ui/src/components/git/changes.rs
-msgid "Added line {n}: {text}"
-msgstr "السطر المضاف {n}: {text}"
-
-#: crates/glint-ui/src/components/git/changes.rs
-msgid "Couldn't compare it with the last commit: {error}"
-msgstr "تعذّرت مقارنته بآخر إيداع: {error}"
-
-#: crates/glint-ui/src/components/git/changes.rs
-#: crates/glint-ui/src/components/preview/states.rs
-#: crates/glint-ui/src/dialogs/marks_import.rs
-msgid "Reading…"
-msgstr "جارٍ القراءة…"
-
-#: crates/glint-ui/src/components/git/changes.rs
-msgid "It isn't in a Git repository."
-msgstr "ليس في مستودع Git."
-
-#: crates/glint-ui/src/components/git/changes.rs
-msgid "A binary file: what changed in it isn't shown as lines."
-msgstr "ملف ثنائي: لا تُعرض تغييراته كأسطر."
-
-#: crates/glint-ui/src/components/git/changes.rs
-msgid "Too big to compare here (over 1 MB)."
-msgstr "أكبر من أن تتم مقارنته هنا (أكثر من 1 MB)."
-
-#: crates/glint-ui/src/components/git/changes.rs
-msgid "New: {size}, not in the last commit"
-msgstr "جديد: {size}، غير موجود في آخر إيداع"
-
-#: crates/glint-ui/src/components/git/changes.rs
-msgid "{old} in the last commit, {new} now"
-msgstr "{old} في آخر إيداع، و{new} الآن"
-
-#: crates/glint-ui/src/components/git/changes.rs
-msgid "New: not in the last commit"
-msgstr "جديد: غير موجود في آخر إيداع"
-
-#: crates/glint-ui/src/components/git/changes.rs
-msgid "+{added} −{removed} since the last commit"
-msgstr "+{added} −{removed} منذ آخر إيداع"
-
-#: crates/glint-ui/src/components/git/changes.rs
-msgid "since the last commit"
-msgstr "منذ آخر إيداع"
-
-#: crates/glint-ui/src/components/git/changes.rs
-msgid "{path}, compared in {took}"
-msgstr "{path}، تمت المقارنة خلال {took}"
-
-#: crates/glint-ui/src/components/git/changes.rs
-msgid ""
-"Nothing changed in its lines since the last commit (its line endings did)."
-msgstr "لم يتغير شيء في أسطره منذ آخر إيداع (تغيرت نهايات الأسطر)."
-
-#: crates/glint-ui/src/components/git/changes.rs
-msgid "Nothing changed in its lines since the last commit."
-msgstr "لم يتغير شيء في أسطره منذ آخر إيداع."
-
-#: crates/glint-ui/src/components/git/changes.rs
-msgid "Changes in {name}"
-msgstr "التغييرات في {name}"
-
-#: crates/glint-ui/src/components/git/chip.rs
-msgid "{title}, pane {n}"
-msgstr "{title}، الجزء {n}"
-
-#: crates/glint-ui/src/components/git/chip.rs
-msgid "Click to copy branch \"{branch}\""
-msgstr "انقر لنسخ الفرع «{branch}»"
-
-#: crates/glint-ui/src/components/git/chip.rs
-msgid "Click to copy commit SHA ({head})"
-msgstr "انقر لنسخ معرّف SHA للإيداع ({head})"
-
-#: crates/glint-ui/src/components/git/chip.rs
-msgid "{label}: {n} — click to filter ({query})"
-msgstr "{label}: {n} — انقر للتصفية ({query})"
-
-#: crates/glint-ui/src/components/git/chip.rs
-msgid "Filter this folder by {query}"
-msgstr "تصفية هذا المجلد حسب {query}"
-
-#: crates/glint-ui/src/components/git/chip.rs
-msgid "{n} {label}"
-msgstr "{label}: {n}"
-
-#: crates/glint-ui/src/components/git/chip.rs
-msgid "Git status waits for trust"
-msgstr "حالة Git بانتظار الثقة"
-
-#: crates/glint-ui/src/components/git/chip.rs
-msgid ""
-"This repository's own settings name programs for Git status to run (filter "
-"drivers, or core.fsmonitor), so Glint doesn't look at what changed in it. "
-"Trust it only if you trust where it came from."
-msgstr ""
-"تحدد إعدادات هذا المستودع نفسه برامج يشغّلها Git عند فحص الحالة (مشغّلات "
-"التصفية، أو core.fsmonitor)، لذا لا يفحص Glint ما تغيّر فيه. لا تثق به إلا "
-"إذا كنت تثق بمصدره."
-
-#: crates/glint-ui/src/components/git/chip.rs
-msgid "Trust this repository"
-msgstr "الثقة بهذا المستودع"
-
-#: crates/glint-ui/src/components/git/chip.rs
-msgid "Git status waits to be asked"
-msgstr "حالة Git بانتظار الطلب"
-
-#: crates/glint-ui/src/components/git/chip.rs
-msgid ""
-"This repository has too many files (or is on another computer) to look "
-"through on every visit."
-msgstr ""
-"يحتوي هذا المستودع على ملفات أكثر من أن تُفحص في كل زيارة (أو أنه على "
-"كمبيوتر آخر)."
-
-#: crates/glint-ui/src/components/git/chip.rs
-msgid "Show its status (F5)"
-msgstr "إظهار حالته (F5)"
-
-#: crates/glint-ui/src/components/git/chip.rs
-msgid "Nothing changed in this folder"
-msgstr "لم يتغير شيء في هذا المجلد"
-
-#: crates/glint-ui/src/components/git/chip.rs
-msgid "{changes} in this folder and below"
-msgstr "{changes} في هذا المجلد وما تحته"
-
-#: crates/glint-ui/src/components/git/chip.rs
-msgid "What changed"
-msgstr "ما تغيّر"
-
-#: crates/glint-ui/src/components/git/chip.rs
-msgid "Show changes"
-msgstr "إظهار التغييرات"
-
-#: crates/glint-ui/src/components/git/chip.rs
-msgid "Filter this folder to what changed (git:changed)"
-msgstr "تصفية هذا المجلد لإظهار ما تغيّر (git:changed)"
-
-#: crates/glint-ui/src/components/git/chip.rs
-msgid "Open the repository's folder"
-msgstr "فتح مجلد المستودع"
-
-#: crates/glint-ui/src/components/git/chip.rs
-msgid "Git: {repository}"
-msgstr "Git: {repository}"
-
-#: crates/glint-ui/src/components/git/chip.rs
-msgid "In {name}"
-msgstr "في {name}"
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid "Conflict"
-msgstr "تعارض"
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid "Git: a merge left conflicts in it"
-msgstr "Git: ترك دمج تعارضات فيه"
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid "Git: a merge left conflicts in here"
-msgstr "Git: ترك دمج تعارضات هنا"
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid "Git: changed since it was committed"
-msgstr "Git: تغيّر منذ إيداعه"
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid "Git: something in here changed since it was committed"
-msgstr "Git: تغيّر شيء هنا منذ إيداعه"
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid "Git: changed and staged for the next commit"
-msgstr "Git: تغيّر وأُدرج للإيداع التالي"
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid "Git: changes in here are staged for the next commit"
-msgstr "Git: التغييرات هنا مُدرجة للإيداع التالي"
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid "Git: new, not added yet"
-msgstr "Git: جديد، لم يُضف بعد"
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid "Git: new files in here, not added yet"
-msgstr "Git: ملفات جديدة هنا، لم تُضف بعد"
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid "at {head}"
-msgstr "عند {head}"
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid "no commits yet"
-msgstr "لا إيداعات بعد"
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid "on {branch}"
-msgstr "على {branch}"
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid "HEAD detached at {head}"
-msgstr "HEAD منفصل عند {head}"
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid "a repository with no commits yet"
-msgstr "مستودع بلا إيداعات بعد"
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid ", tracking {upstream}"
-msgstr "، يتتبع {upstream}"
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid "Git: {what}{tracking}"
-msgstr "Git: {what}{tracking}"
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid "{n} commits not on {upstream} yet"
-msgstr "إيداعات لم تصل إلى {upstream} بعد ({n})"
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid "{n} commits on {upstream} not here yet"
-msgstr "إيداعات على {upstream} لم تصل إلى هنا بعد ({n})"
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid "{n} with conflicts"
-msgstr "بها تعارضات: {n}"
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid "{n} changed"
-msgstr "معدّلة: {n}"
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid "{n} staged"
-msgstr "مُدرجة للإيداع: {n}"
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid "{n} new"
-msgstr "جديدة: {n}"
-
-#: crates/glint-ui/src/components/git/words.rs
-#: crates/glint-ui/src/components/preview/details.rs
-#: crates/glint-ui/src/components/time_machine/mod.rs
-msgid "Modified"
-msgstr "معدّل"
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid "Untracked"
-msgstr "غير متتبَّع"
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid ", stopped at 4 s: what's shown is what it found by then"
-msgstr "، توقف عند 4 ثوانٍ: ما يظهر هو ما وُجد حتى حينه"
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid "Tracks no upstream branch"
-msgstr "لا يتتبع فرع منبع"
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid "{n} ahead"
-msgstr "متقدم: {n}"
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid "{n} behind"
-msgstr "متأخر: {n}"
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid ", up to date with it (as last fetched)"
-msgstr "، محدّث معه (حسب آخر جلب)"
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid "Tracks"
-msgstr "يتتبع"
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid "git · waits for trust"
-msgstr "git · بانتظار الثقة"
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid ""
-"This repository's own settings name programs for Git status to run (filter "
-"drivers or core.fsmonitor), so Glint doesn't look at its status until you "
-"trust it, from the branch in the address bar."
-msgstr ""
-"تحدد إعدادات هذا المستودع نفسه برامج يشغّلها Git عند فحص الحالة (مشغّلات "
-"التصفية أو core.fsmonitor)، لذا لا يفحص Glint حالته حتى تثق به، من الفرع في "
-"شريط العناوين."
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid "git · F5 for status"
-msgstr "git · F5 للحالة"
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid ""
-"This repository has too many files (or is on another computer) to look "
-"through on every visit: F5 shows its status."
-msgstr ""
-"يحتوي هذا المستودع على ملفات أكثر من أن تُفحص في كل زيارة (أو أنه على "
-"كمبيوتر آخر): يُظهر F5 حالته."
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid "git · {took} · partial"
-msgstr "git · خلال {took} · جزئي"
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid "git · {took}"
-msgstr "git · خلال {took}"
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid "nothing changed in here"
-msgstr "لم يتغير شيء هنا"
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid "{changes} in here and below"
-msgstr "{changes} هنا وما تحته"
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid ", on {branch}"
-msgstr "، على {branch}"
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid "Git status of this folder in {took}{partial}: {what}{branch}."
-msgstr "حالة Git لهذا المجلد خلال {took}{partial}: {what}{branch}."
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid "repo"
-msgstr "مستودع"
 
 #: crates/glint-ui/src/components/hop/mod.rs
 msgid "tab"
@@ -4890,14 +4457,6 @@ msgid "The file as it is"
 msgstr "الملف كما هو"
 
 #: crates/glint-ui/src/components/preview/choose.rs
-msgid "Changes"
-msgstr "التغييرات"
-
-#: crates/glint-ui/src/components/preview/choose.rs
-msgid "What changed since the last commit (Git)"
-msgstr "ما تغيّر منذ آخر إيداع (Git)"
-
-#: crates/glint-ui/src/components/preview/choose.rs
 msgid "Hex"
 msgstr "ست عشري"
 
@@ -5060,6 +4619,11 @@ msgstr "{size} ({count} بايت)"
 #: crates/glint-ui/src/dialogs/history.rs
 msgid "Deleted"
 msgstr "محذوف"
+
+#: crates/glint-ui/src/components/preview/details.rs
+#: crates/glint-ui/src/components/time_machine/mod.rs
+msgid "Modified"
+msgstr "معدّل"
 
 #: crates/glint-ui/src/components/preview/details.rs
 msgid "Location"
@@ -5618,6 +5182,11 @@ msgstr ""
 "الصفوف المعروضة: أول {count} من {total}. افتحه لرؤية البقية، أو استخدم عرض "
 "الاستعلام."
 
+#: crates/glint-ui/src/components/preview/states.rs
+#: crates/glint-ui/src/dialogs/marks_import.rs
+msgid "Reading…"
+msgstr "جارٍ القراءة…"
+
 #: crates/glint-ui/src/components/preview/table.rs
 msgid "No rows match."
 msgstr "لا صفوف مطابقة."
@@ -5738,6 +5307,30 @@ msgstr " · تُعرض أفضل {n}"
 #: crates/glint-ui/src/components/quick_search/search.rs
 msgid "{engine} · {close}{count}{plus} found in {time}{more}"
 msgstr "{engine} · {close}{count}{plus} خلال {time}{more}"
+
+#: crates/glint-ui/src/components/readme/mod.rs
+msgid "Fold the README"
+msgstr "طي ملف README"
+
+#: crates/glint-ui/src/components/readme/mod.rs
+msgid "Show the README"
+msgstr "إظهار ملف README"
+
+#: crates/glint-ui/src/components/readme/mod.rs
+msgid "README: {name}"
+msgstr "README: {name}"
+
+#: crates/glint-ui/src/components/readme/mod.rs
+msgid "Don't show READMEs above the list (Settings → Files)"
+msgstr "عدم إظهار ملفات README أعلى القائمة (الإعدادات → الملفات)"
+
+#: crates/glint-ui/src/components/readme/mod.rs
+msgid "Don't show READMEs"
+msgstr "عدم إظهار ملفات README"
+
+#: crates/glint-ui/src/components/readme/mod.rs
+msgid "README"
+msgstr "README"
 
 #: crates/glint-ui/src/components/row_facts.rs
 msgid "Taken {date}"
@@ -9129,6 +8722,10 @@ msgid "Compare their bytes"
 msgstr "مقارنة وحدات البايت فيهما"
 
 #: crates/glint-ui/src/dialogs/compare_files.rs
+msgid "Side by side"
+msgstr "جنبًا إلى جنب"
+
+#: crates/glint-ui/src/dialogs/compare_files.rs
 msgid "Go to 0x…"
 msgstr "الانتقال إلى 0x…"
 
@@ -11181,6 +10778,307 @@ msgstr "لعنصر داخل أرشيف، يعرض جزء المعاينة (Alt+P
 #: crates/glint-ui/src/workspace.rs
 msgid "Properties are for files on disk"
 msgstr "الخصائص متاحة للملفات الموجودة على القرص"
+
+#~ msgid "Git status"
+#~ msgstr "حالة Git"
+
+#~ msgid "Conflicts"
+#~ msgstr "التعارضات"
+
+#~ msgid "Changed"
+#~ msgstr "معدّل"
+
+#~ msgid "Staged"
+#~ msgstr "مُدرج للإيداع"
+
+#~ msgid "Ignored"
+#~ msgstr "متجاهَل"
+
+#~ msgid "Unchanged"
+#~ msgstr "غير معدّل"
+
+#~ msgid "Git's marks are for the open folder only."
+#~ msgstr "حالة Git متاحة للمجلد المفتوح فقط."
+
+#~ msgid "git: filters this folder, as you type"
+#~ msgstr "git: يصفّي هذا المجلد أثناء الكتابة"
+
+#~ msgid "changed in Git (git:new, git:staged…), here"
+#~ msgstr "تغيّرت في Git (git:new، git:staged…)، هنا"
+
+#~ msgid "Git: left out by .gitignore"
+#~ msgstr "Git: مستبعد بواسطة .gitignore"
+
+#~ msgid "In the last commit"
+#~ msgstr "في آخر إيداع"
+
+#~ msgid "Now"
+#~ msgstr "الآن"
+
+#~ msgid "Couldn't read it from the last commit"
+#~ msgstr "تعذّرت قراءته من آخر إيداع"
+
+#~ msgid ""
+#~ "The last commit's version and this one side by side (by the code's "
+#~ "structure, with Difftastic)"
+#~ msgstr ""
+#~ "إصدار آخر إيداع والإصدار الحالي جنبًا إلى جنب (حسب بنية الشيفرة، باستخدام "
+#~ "Difftastic)"
+
+#~ msgid "More changed than is shown here: the first {n} lines."
+#~ msgstr "تغيّر أكثر مما يظهر هنا: الأسطر الأولى ({n}) فقط."
+
+#~ msgid "Removed line {n}: {text}"
+#~ msgstr "السطر المحذوف {n}: {text}"
+
+#~ msgid "Added line {n}: {text}"
+#~ msgstr "السطر المضاف {n}: {text}"
+
+#~ msgid "Couldn't compare it with the last commit: {error}"
+#~ msgstr "تعذّرت مقارنته بآخر إيداع: {error}"
+
+#~ msgid "It isn't in a Git repository."
+#~ msgstr "ليس في مستودع Git."
+
+#~ msgid "A binary file: what changed in it isn't shown as lines."
+#~ msgstr "ملف ثنائي: لا تُعرض تغييراته كأسطر."
+
+#~ msgid "Too big to compare here (over 1 MB)."
+#~ msgstr "أكبر من أن تتم مقارنته هنا (أكثر من 1 MB)."
+
+#~ msgid "New: {size}, not in the last commit"
+#~ msgstr "جديد: {size}، غير موجود في آخر إيداع"
+
+#~ msgid "{old} in the last commit, {new} now"
+#~ msgstr "{old} في آخر إيداع، و{new} الآن"
+
+#~ msgid "New: not in the last commit"
+#~ msgstr "جديد: غير موجود في آخر إيداع"
+
+#~ msgid "+{added} −{removed} since the last commit"
+#~ msgstr "+{added} −{removed} منذ آخر إيداع"
+
+#~ msgid "since the last commit"
+#~ msgstr "منذ آخر إيداع"
+
+#~ msgid "{path}, compared in {took}"
+#~ msgstr "{path}، تمت المقارنة خلال {took}"
+
+#~ msgid ""
+#~ "Nothing changed in its lines since the last commit (its line endings did)."
+#~ msgstr "لم يتغير شيء في أسطره منذ آخر إيداع (تغيرت نهايات الأسطر)."
+
+#~ msgid "Nothing changed in its lines since the last commit."
+#~ msgstr "لم يتغير شيء في أسطره منذ آخر إيداع."
+
+#~ msgid "Changes in {name}"
+#~ msgstr "التغييرات في {name}"
+
+#~ msgid "{title}, pane {n}"
+#~ msgstr "{title}، الجزء {n}"
+
+#~ msgid "Click to copy branch \"{branch}\""
+#~ msgstr "انقر لنسخ الفرع «{branch}»"
+
+#~ msgid "Click to copy commit SHA ({head})"
+#~ msgstr "انقر لنسخ معرّف SHA للإيداع ({head})"
+
+#~ msgid "{label}: {n} — click to filter ({query})"
+#~ msgstr "{label}: {n} — انقر للتصفية ({query})"
+
+#~ msgid "Filter this folder by {query}"
+#~ msgstr "تصفية هذا المجلد حسب {query}"
+
+#~ msgid "{n} {label}"
+#~ msgstr "{label}: {n}"
+
+#~ msgid "Git status waits for trust"
+#~ msgstr "حالة Git بانتظار الثقة"
+
+#~ msgid ""
+#~ "This repository's own settings name programs for Git status to run "
+#~ "(filter drivers, or core.fsmonitor), so Glint doesn't look at what "
+#~ "changed in it. Trust it only if you trust where it came from."
+#~ msgstr ""
+#~ "تحدد إعدادات هذا المستودع نفسه برامج يشغّلها Git عند فحص الحالة (مشغّلات "
+#~ "التصفية، أو core.fsmonitor)، لذا لا يفحص Glint ما تغيّر فيه. لا تثق به "
+#~ "إلا إذا كنت تثق بمصدره."
+
+#~ msgid "Trust this repository"
+#~ msgstr "الثقة بهذا المستودع"
+
+#~ msgid "Git status waits to be asked"
+#~ msgstr "حالة Git بانتظار الطلب"
+
+#~ msgid ""
+#~ "This repository has too many files (or is on another computer) to look "
+#~ "through on every visit."
+#~ msgstr ""
+#~ "يحتوي هذا المستودع على ملفات أكثر من أن تُفحص في كل زيارة (أو أنه على "
+#~ "كمبيوتر آخر)."
+
+#~ msgid "Show its status (F5)"
+#~ msgstr "إظهار حالته (F5)"
+
+#~ msgid "Nothing changed in this folder"
+#~ msgstr "لم يتغير شيء في هذا المجلد"
+
+#~ msgid "{changes} in this folder and below"
+#~ msgstr "{changes} في هذا المجلد وما تحته"
+
+#~ msgid "What changed"
+#~ msgstr "ما تغيّر"
+
+#~ msgid "Show changes"
+#~ msgstr "إظهار التغييرات"
+
+#~ msgid "Filter this folder to what changed (git:changed)"
+#~ msgstr "تصفية هذا المجلد لإظهار ما تغيّر (git:changed)"
+
+#~ msgid "Open the repository's folder"
+#~ msgstr "فتح مجلد المستودع"
+
+#~ msgid "Git: {repository}"
+#~ msgstr "Git: {repository}"
+
+#~ msgid "In {name}"
+#~ msgstr "في {name}"
+
+#~ msgid "Conflict"
+#~ msgstr "تعارض"
+
+#~ msgid "Git: a merge left conflicts in it"
+#~ msgstr "Git: ترك دمج تعارضات فيه"
+
+#~ msgid "Git: a merge left conflicts in here"
+#~ msgstr "Git: ترك دمج تعارضات هنا"
+
+#~ msgid "Git: changed since it was committed"
+#~ msgstr "Git: تغيّر منذ إيداعه"
+
+#~ msgid "Git: something in here changed since it was committed"
+#~ msgstr "Git: تغيّر شيء هنا منذ إيداعه"
+
+#~ msgid "Git: changed and staged for the next commit"
+#~ msgstr "Git: تغيّر وأُدرج للإيداع التالي"
+
+#~ msgid "Git: changes in here are staged for the next commit"
+#~ msgstr "Git: التغييرات هنا مُدرجة للإيداع التالي"
+
+#~ msgid "Git: new, not added yet"
+#~ msgstr "Git: جديد، لم يُضف بعد"
+
+#~ msgid "Git: new files in here, not added yet"
+#~ msgstr "Git: ملفات جديدة هنا، لم تُضف بعد"
+
+#~ msgid "at {head}"
+#~ msgstr "عند {head}"
+
+#~ msgid "no commits yet"
+#~ msgstr "لا إيداعات بعد"
+
+#~ msgid "on {branch}"
+#~ msgstr "على {branch}"
+
+#~ msgid "HEAD detached at {head}"
+#~ msgstr "HEAD منفصل عند {head}"
+
+#~ msgid "a repository with no commits yet"
+#~ msgstr "مستودع بلا إيداعات بعد"
+
+#~ msgid ", tracking {upstream}"
+#~ msgstr "، يتتبع {upstream}"
+
+#~ msgid "Git: {what}{tracking}"
+#~ msgstr "Git: {what}{tracking}"
+
+#~ msgid "{n} commits not on {upstream} yet"
+#~ msgstr "إيداعات لم تصل إلى {upstream} بعد ({n})"
+
+#~ msgid "{n} commits on {upstream} not here yet"
+#~ msgstr "إيداعات على {upstream} لم تصل إلى هنا بعد ({n})"
+
+#~ msgid "{n} with conflicts"
+#~ msgstr "بها تعارضات: {n}"
+
+#~ msgid "{n} changed"
+#~ msgstr "معدّلة: {n}"
+
+#~ msgid "{n} staged"
+#~ msgstr "مُدرجة للإيداع: {n}"
+
+#~ msgid "{n} new"
+#~ msgstr "جديدة: {n}"
+
+#~ msgid "Untracked"
+#~ msgstr "غير متتبَّع"
+
+#~ msgid ", stopped at 4 s: what's shown is what it found by then"
+#~ msgstr "، توقف عند 4 ثوانٍ: ما يظهر هو ما وُجد حتى حينه"
+
+#~ msgid "Tracks no upstream branch"
+#~ msgstr "لا يتتبع فرع منبع"
+
+#~ msgid "{n} ahead"
+#~ msgstr "متقدم: {n}"
+
+#~ msgid "{n} behind"
+#~ msgstr "متأخر: {n}"
+
+#~ msgid ", up to date with it (as last fetched)"
+#~ msgstr "، محدّث معه (حسب آخر جلب)"
+
+#~ msgid "Tracks"
+#~ msgstr "يتتبع"
+
+#~ msgid "git · waits for trust"
+#~ msgstr "git · بانتظار الثقة"
+
+#~ msgid ""
+#~ "This repository's own settings name programs for Git status to run "
+#~ "(filter drivers or core.fsmonitor), so Glint doesn't look at its status "
+#~ "until you trust it, from the branch in the address bar."
+#~ msgstr ""
+#~ "تحدد إعدادات هذا المستودع نفسه برامج يشغّلها Git عند فحص الحالة (مشغّلات "
+#~ "التصفية أو core.fsmonitor)، لذا لا يفحص Glint حالته حتى تثق به، من الفرع "
+#~ "في شريط العناوين."
+
+#~ msgid "git · F5 for status"
+#~ msgstr "git · F5 للحالة"
+
+#~ msgid ""
+#~ "This repository has too many files (or is on another computer) to look "
+#~ "through on every visit: F5 shows its status."
+#~ msgstr ""
+#~ "يحتوي هذا المستودع على ملفات أكثر من أن تُفحص في كل زيارة (أو أنه على "
+#~ "كمبيوتر آخر): يُظهر F5 حالته."
+
+#~ msgid "git · {took} · partial"
+#~ msgstr "git · خلال {took} · جزئي"
+
+#~ msgid "git · {took}"
+#~ msgstr "git · خلال {took}"
+
+#~ msgid "nothing changed in here"
+#~ msgstr "لم يتغير شيء هنا"
+
+#~ msgid "{changes} in here and below"
+#~ msgstr "{changes} هنا وما تحته"
+
+#~ msgid ", on {branch}"
+#~ msgstr "، على {branch}"
+
+#~ msgid "Git status of this folder in {took}{partial}: {what}{branch}."
+#~ msgstr "حالة Git لهذا المجلد خلال {took}{partial}: {what}{branch}."
+
+#~ msgid "repo"
+#~ msgstr "مستودع"
+
+#~ msgid "Changes"
+#~ msgstr "التغييرات"
+
+#~ msgid "What changed since the last commit (Git)"
+#~ msgstr "ما تغيّر منذ آخر إيداع (Git)"
 
 #~ msgid "Clean up & share"
 #~ msgstr "تنظيف ومشاركة"

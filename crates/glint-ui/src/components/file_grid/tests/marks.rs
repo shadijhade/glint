@@ -1,25 +1,9 @@
-//! The grid's compare marks and Git marks: the pills over the thumbnails, in both reading directions, and the
-//! empty state of "diff only".
+//! The grid's compare marks: the pills over the thumbnails, in both reading directions, and the empty state of
+//! "diff only".
 
 use super::*;
-use crate::components::file_list::fake_git::{FakeGit, repo_view};
-use glint_model::entries::GitMark;
 
 const ARABIC: &str = "تقرير الربع.pdf";
-
-/// `C:\x` (see [`disk`]) in a repository whose marks are `marks`.
-fn repo_env(cx: &mut TestAppContext, marks: &[(&str, GitMark)]) -> Env {
-    let disk = disk(0);
-    let git = FakeGit::default();
-    git.put("C:\\x", repo_view(marks));
-    let mut env = env_with(cx, &disk, plain(), Some(&git));
-    // Git's answer arrives in the background.
-    env.settle(|env| {
-        env.visual
-            .update(|window, _| !window.find_all_by_role(Role::Group).is_empty())
-    });
-    env
-}
 
 impl Env {
     fn has_label(&mut self, label: &str) -> bool {
@@ -27,59 +11,16 @@ impl Env {
             .update(|window, _| window.try_find_by_label(label).is_some())
     }
 
-    /// Where the pill with this id starts, from the window's left edge.
-    fn left_edge(&mut self, id: (&'static str, usize)) -> f32 {
+    /// Where the middle of the element with this id is, from the window's left edge.
+    fn middle(&mut self, id: (&'static str, usize)) -> f32 {
         self.visual
-            .update(|window, _| f32::from(window.find(id).bounds().origin.x))
+            .update(|window, _| f32::from(window.find(id).bounds().center().x))
     }
-}
-
-#[gpui_kit::test]
-fn tiles_show_a_pill_for_each_git_mark_and_an_ignored_tile_none(cx: &mut TestAppContext) {
-    let _guard = testing::lock();
-    let mut env = repo_env(
-        cx,
-        &[
-            ("docs", GitMark::Modified),
-            ("a.jpg", GitMark::Untracked),
-            ("b.txt", GitMark::Ignored),
-            (ARABIC, GitMark::Staged),
-        ],
-    );
-    env.visual.update(|window, cx| window.render_frame(cx));
-    assert!(env.has_label("Changed: docs"));
-    assert!(env.has_label("New: a.jpg"));
-    assert!(
-        env.has_label(&format!("Staged: {ARABIC}")),
-        "an Arabic name is told apart too"
-    );
-    assert!(
-        !env.has_label("Ignored: b.txt"),
-        "an ignored item shows faded, not as a pill"
-    );
-    env.visual.update(|window, _| {
-        let pill = window.find_by_label("New: a.jpg");
-        assert_eq!(pill.description(), Some("Git: new, not added yet"));
-        assert_eq!(pill.role(), Some(Role::Group));
-    });
-    // The tiles are the same tiles.
-    assert_eq!(env.tile_names().len(), 4);
-}
-
-#[gpui_kit::test]
-fn a_folder_outside_a_repository_has_no_pills(cx: &mut TestAppContext) {
-    let _guard = testing::lock();
-    let mut env = repo_env(cx, &[("a.jpg", GitMark::Untracked)]);
-    env.visual.update(|window, cx| window.render_frame(cx));
-    assert!(env.has_label("New: a.jpg"));
-    env.go("C:\\empty");
-    env.settle(|env| !env.has_label("New: a.jpg"));
-    assert!(!env.has_label("New: a.jpg"));
 }
 
 /// The folder `C:\x` of [`disk`] next to `C:\y`: `a.jpg` is the same, `b.txt` is newer there (so older here), the
 /// Arabic file is only here and `docs` is a folder in both.
-fn side_by_side(cx: &mut TestAppContext, git: Option<&FakeGit>) -> Env {
+fn side_by_side(cx: &mut TestAppContext) -> Env {
     let disk = disk(0);
     disk.folder(
         "C:\\y",
@@ -99,7 +40,7 @@ fn side_by_side(cx: &mut TestAppContext, git: Option<&FakeGit>) -> Env {
             file("C:\\twin", ARABIC, 5_000, 3),
         ],
     );
-    let mut env = env_with(cx, &disk, plain(), git);
+    let mut env = env(cx, &disk, plain());
     env.explorer.update(&mut env.visual, |e, cx| e.toggle_dual(cx));
     env.go("C:\\y");
     env.explorer.update(&mut env.visual, |e, cx| e.toggle_compare_panes(cx));
@@ -111,7 +52,7 @@ fn side_by_side(cx: &mut TestAppContext, git: Option<&FakeGit>) -> Env {
 #[gpui_kit::test]
 fn compare_panes_marks_the_tiles_that_differ_and_dims_the_same_ones(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut env = side_by_side(cx, None);
+    let mut env = side_by_side(cx);
     assert!(env.has_label(&format!("Only here: {ARABIC}")));
     assert!(env.has_label("Older: b.txt"), "newer in the other pane");
     assert!(!env.has_label("Different: b.txt"));
@@ -126,32 +67,20 @@ fn compare_panes_marks_the_tiles_that_differ_and_dims_the_same_ones(cx: &mut Tes
 }
 
 #[gpui_kit::test]
-fn the_diff_pill_is_at_the_end_and_git_s_at_the_start_in_both_directions(cx: &mut TestAppContext) {
+fn the_diff_pill_is_at_the_end_in_both_directions(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     for rtl in [false, true] {
-        let git = FakeGit::default();
-        git.put("C:\\x", repo_view(&[(ARABIC, GitMark::Modified)]));
-        let mut env = side_by_side(cx, Some(&git));
-        env.settle(|env| {
-            env.visual
-                .update(|window, _| window.try_find(("file-grid-git", 3usize)).is_some())
-        });
+        let mut env = side_by_side(cx);
         // The language is set once the app is (starting it resets it).
         testing::set_rtl(rtl);
         env.visual.update(|window, cx| window.render_frame(cx));
         // The Arabic file is the fourth tile.
-        let diff = env.left_edge(("file-grid-diff", 3usize));
-        let mark = env.left_edge(("file-grid-git", 3usize));
+        let pill = env.middle(("file-grid-diff", 3usize));
+        let tile = env.middle(("file-grid-tile", 3usize));
         if rtl {
-            assert!(
-                mark > diff,
-                "Git's mark is at the start, on the right: {mark} against {diff}"
-            );
+            assert!(pill < tile, "the end is on the left: {pill} against {tile}");
         } else {
-            assert!(
-                mark < diff,
-                "Git's mark is at the start, on the left: {mark} against {diff}"
-            );
+            assert!(pill > tile, "the end is on the right: {pill} against {tile}");
         }
         testing::set_rtl(false);
     }
@@ -160,7 +89,7 @@ fn the_diff_pill_is_at_the_end_and_git_s_at_the_start_in_both_directions(cx: &mu
 #[gpui_kit::test]
 fn diff_only_with_nothing_different_says_so_and_a_button_shows_the_identical_items(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut env = side_by_side(cx, None);
+    let mut env = side_by_side(cx);
     env.explorer.update(&mut env.visual, |e, cx| e.toggle_diff_only(cx));
     env.settle(|env| env.tile_names().len() == 2);
     assert_eq!(env.tile_names().len(), 2, "b.txt and the Arabic file");

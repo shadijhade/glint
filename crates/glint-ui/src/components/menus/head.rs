@@ -18,8 +18,6 @@ use glint_model::paths::base_name;
 pub struct Extras {
     /// Now, in Unix milliseconds (for "Changed …").
     pub now: i64,
-    /// Git's word for the one target: "Changed" or "New".
-    pub git: Option<SharedString>,
     /// Whether the one file agrees with the checksum on the clipboard, when it has been checked.
     pub checksum: Option<Verdict>,
 }
@@ -30,25 +28,20 @@ const TWINS_IN_TIP: usize = 5;
 /// The head of the menu for `targets`. `probed` is the one target's answers (used only with exactly one).
 pub fn head_of(targets: &[FileEntry], probed: Option<&Probed>, extras: &Extras) -> Head {
     match targets {
-        [] => folder_head(SharedString::default(), None, None),
+        [] => folder_head(SharedString::default(), None),
         [only] => one(only, probed, extras),
         several => many(several),
     }
 }
 
-/// The head of a folder's own menu: its name, how many items it shows, and its Git branch.
-pub fn folder_head(name: SharedString, items: Option<usize>, branch: Option<SharedString>) -> Head {
-    folder_head_with(name, items, branch, None)
+/// The head of a folder's own menu: its name, and how many items it shows.
+pub fn folder_head(name: SharedString, items: Option<usize>) -> Head {
+    folder_head_with(name, items, None)
 }
 
 /// [`folder_head`] with what Aware found out about the folder: its whole size, once it is counted, after how many
 /// items it shows.
-pub fn folder_head_with(
-    name: SharedString,
-    items: Option<usize>,
-    branch: Option<SharedString>,
-    probed: Option<&Probed>,
-) -> Head {
+pub fn folder_head_with(name: SharedString, items: Option<usize>, probed: Option<&Probed>) -> Head {
     let mut line = match items {
         Some(1) => t!("1 item"),
         Some(n) => t!("{n} items", n = format_count(n)),
@@ -65,21 +58,11 @@ pub fn folder_head_with(
             format!("{line} · {size}").into()
         };
     }
-    let badges = branch
-        .map(|branch| Badge {
-            label: branch,
-            icon: IconName::GitBranch,
-            tone: Tone::Plain,
-            tip: None,
-            run: Run::Nothing,
-        })
-        .into_iter()
-        .collect();
     Head {
         title: name,
         picture: HeadPicture::Folder,
         line,
-        badges,
+        badges: Vec::new(),
         changed: None,
     }
 }
@@ -368,15 +351,6 @@ fn badges(entry: &FileEntry, probed: Option<&Probed>, extras: &Extras) -> Vec<Ba
             Tone::Plain,
             Some(target.clone().into()),
             Run::Ask(MenuEvent::OpenFileLocation { path: target.clone() }),
-        ));
-    }
-    if let Some(word) = &extras.git {
-        all.push(badge(
-            word.clone(),
-            IconName::GitBranch,
-            Tone::Plain,
-            None,
-            Run::Nothing,
         ));
     }
     all

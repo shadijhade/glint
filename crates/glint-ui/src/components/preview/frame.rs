@@ -1,15 +1,12 @@
 //! One item's preview with its name, actions and details; Quick Look shows it large, with a close button.
 //!
-//! The header has the name, the "Show" group (the file as it reads, as written, what Git changed in it, SQL over
-//! it, each column of it, its bytes: [`choose::views`]), and the actions: Compare (two files ready to compare),
-//! File X-Ray, Show in File Explorer, Open, Restore (in the Recycle Bin), and in Quick Look Maximize and Close.
-//! Under it the previewer [`choose::choose`] picks, and under that the details.
+//! The header has the name, the "Show" group (the file as it reads, as written, its bytes: [`choose::views`]), and
+//! the actions: Compare (two files ready to compare), File X-Ray, Show in File Explorer, Open, Restore (in the
+//! Recycle Bin), and in Quick Look Maximize and Close. Under it the previewer [`choose::choose`] picks, and under
+//! that the details.
 //!
 //! The chosen view is shared by the pane and Quick Look and kept from file to file ([`chosen`]). A password that opens
 //! something makes the body be built again.
-//!
-//! **Git's Changes view** is offered while the Git model says the file has a change ([`git::has_changes_view`]);
-//! the frame follows the model, so the button comes and goes as the file's mark does.
 //!
 //! **Compare** works on the pair the explorer would compare (Ctrl+M: [`crate::components::command_bar::Facts`]'s
 //! `pair`): two files selected, or one against the other pane's. It is read when the selection moves.
@@ -29,7 +26,6 @@ use super::sheet::SheetPreview;
 use super::shell::{PANE, QUICK_LOOK, ShellHost};
 use super::sources::{Media, Sources, sources};
 use crate::components::command_bar::{Facts, Pair};
-use crate::components::git::{self, ChangesView};
 use crate::components::menus::Node;
 use crate::dialogs::password::{Unlocks, unlocks};
 use crate::dialogs::{compare_files, xray};
@@ -121,8 +117,6 @@ pub struct EntryView {
     /// What the details read is in (or nothing was asked for): the rows are all there.
     media_done: bool,
     maximized: bool,
-    /// Git has a change for the file, so it has a Changes view.
-    changed: bool,
     /// The two files Compare would open, when there are two.
     pair: Option<Pair>,
     scroll: ScrollHandle,
@@ -143,7 +137,7 @@ impl EntryView {
         let unlocks = unlocks(cx);
         let sources = sources(cx);
         let explorer = explorer::explorer(cx);
-        let mut subscriptions = vec![
+        let subscriptions = vec![
             cx.observe_in(&chosen, window, |this, _, window, cx| this.build(window, cx)),
             cx.observe_in(&unlocks, window, |this, _, window, cx| this.build(window, cx)),
             // The pair Compare opens follows the selection (and the other pane's).
@@ -159,11 +153,6 @@ impl EntryView {
                 }
             }),
         ];
-        // The Changes view comes and goes with the file's Git mark.
-        if let Some(model) = git::try_shared(cx) {
-            subscriptions.push(cx.observe_in(&model, window, |this, _, window, cx| this.read_changed(window, cx)));
-        }
-        let changed = git::has_changes_view(cx, &entry);
         let pair = Self::pair_of(cx);
         // A photo's, video's or song's details are read in the background.
         let media = (!is_archived(&entry) && has_details(&entry)).then(|| {
@@ -191,7 +180,6 @@ impl EntryView {
             media: None,
             media_done: media.is_none(),
             maximized: false,
-            changed,
             pair,
             scroll: ScrollHandle::new(),
             marks,
@@ -216,22 +204,6 @@ impl EntryView {
             self.pair = pair;
             cx.notify();
         }
-    }
-
-    /// Git said something: the file's Changes view may have come or gone.
-    fn read_changed(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let changed = git::has_changes_view(cx, &self.entry);
-        if changed != self.changed {
-            self.changed = changed;
-            self.build(window, cx);
-            cx.notify();
-        }
-    }
-
-    /// Whether the file has a Changes view (Git has a change for it).
-    #[cfg(test)]
-    pub fn has_changes(&self) -> bool {
-        self.changed
     }
 
     /// The labels of the rows of the "…" menu while it is open, for tests.
@@ -347,7 +319,7 @@ impl EntryView {
 
     /// Builds the previewer for the file in the view chosen, unless it is the one already built.
     fn build(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let view = effective_view(&self.entry, self.chosen.read(cx).view, self.changed);
+        let view = effective_view(&self.entry, self.chosen.read(cx).view);
         let kind = choose(&self.entry, view);
         let key = Key {
             body: kind,
@@ -389,7 +361,6 @@ impl EntryView {
             Body::Sheet => cx.new(|cx| SheetPreview::new(path, window, cx)).into(),
             Body::Player(kind) => cx.new(|cx| PlayerView::new(entry.clone(), kind, window, cx)).into(),
             Body::Pdf => cx.new(|cx| PdfView::new(entry.clone(), window, cx)).into(),
-            Body::Changes => cx.new(|cx| ChangesView::new(entry.clone(), cx)).into(),
             Body::Shell(fallback) => {
                 let under: AnyView = match fallback {
                     Fallback::Icon => plain(Plain::Icon, cx),
@@ -487,7 +458,7 @@ impl Render for EntryView {
         let recycled = is_recycled(&entry);
         let current = self.key.map(|k| k.view).unwrap_or_default();
 
-        let choices = views(&entry, self.changed);
+        let choices = views(&entry);
         let show = (choices.len() > 1).then(|| {
             row_start()
                 .id(format!("{prefix}-views"))

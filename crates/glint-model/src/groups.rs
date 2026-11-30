@@ -9,7 +9,7 @@ use std::collections::HashMap;
 
 use chrono::{Datelike, Local, TimeZone};
 
-use crate::entries::{FileEntry, GitMark, MarkReads};
+use crate::entries::{FileEntry, MarkReads};
 use crate::file_types::{TYPE_GROUPS, kind_of, type_label};
 use crate::marks::{Marks, shown};
 
@@ -22,7 +22,6 @@ pub enum GroupBy {
     Date,
     Size,
     Type,
-    Git,
     /// By label, in the labels' order, *No label* last. One nameless group until the rows' marks
     /// are handed in (`group_order_marked`).
     Label,
@@ -36,7 +35,7 @@ pub struct GroupByOption {
 }
 
 /// The Group by menu's choices, in order.
-pub const GROUP_BYS: [GroupByOption; 7] = [
+pub const GROUP_BYS: [GroupByOption; 6] = [
     GroupByOption {
         by: GroupBy::None,
         label: crate::english!("Nothing"),
@@ -56,10 +55,6 @@ pub const GROUP_BYS: [GroupByOption; 7] = [
     GroupByOption {
         by: GroupBy::Type,
         label: crate::english!("Type"),
-    },
-    GroupByOption {
-        by: GroupBy::Git,
-        label: crate::english!("Git status"),
     },
     GroupByOption {
         by: GroupBy::Label,
@@ -115,9 +110,6 @@ fn kind_order() -> [&'static str; 12] {
 
 /// A folder's size for Size grouping: `None` when it isn't known (yet).
 pub type SizeOf<'a> = dyn Fn(&FileEntry) -> Option<u64> + 'a;
-
-/// Git marks by lowercased name.
-pub type GitMarks = HashMap<String, GitMark>;
 
 /// Local midnight of a day, in ms (a midnight that doesn't exist that day, as in a DST gap, becomes 1 am, as
 /// JavaScript's Date does).
@@ -212,7 +204,6 @@ fn group_in(
     by: GroupBy,
     bounds: Option<&DateBounds>,
     size_of: Option<&SizeOf>,
-    git: Option<&GitMarks>,
     marks: Option<MarkReads>,
 ) -> Group {
     match by {
@@ -255,14 +246,6 @@ fn group_in(
             };
             size_group(size)
         }
-        GroupBy::Git => match git.and_then(|g| g.get(&entry.lower)) {
-            Some(GitMark::Conflicted) => group(0, crate::english!("Conflicts")),
-            Some(GitMark::Modified) => group(1, crate::english!("Changed")),
-            Some(GitMark::Staged) => group(2, crate::english!("Staged")),
-            Some(GitMark::Untracked) => group(3, crate::english!("New")),
-            Some(GitMark::Ignored) => group(5, crate::english!("Ignored")),
-            None => group(4, crate::english!("Unchanged")),
-        },
         // Without the marks, a label is one nameless group, as None is.
         GroupBy::Label if marks.is_some() => {
             let Some(m) = marks else { return group(0, "") };
@@ -289,13 +272,13 @@ fn group_in(
 
 /// The group `entry` falls in. `now` is when the grouping is made (Unix ms, for dates), `size_of` a folder's size.
 #[cfg(test)]
-pub fn group_of(entry: &FileEntry, by: GroupBy, now: i64, size_of: Option<&SizeOf>, git: Option<&GitMarks>) -> Group {
+pub fn group_of(entry: &FileEntry, by: GroupBy, now: i64, size_of: Option<&SizeOf>) -> Group {
     let bounds = if by == GroupBy::Date {
         DateBounds::new(now)
     } else {
         None
     };
-    group_in(entry, by, bounds.as_ref(), size_of, git, None)
+    group_in(entry, by, bounds.as_ref(), size_of, None)
 }
 
 /// A header: its label, how many items it has and their size, and where its first row is.
@@ -332,19 +315,13 @@ fn line_number(n: usize) -> i32 {
 /// `rows` (sorted) grouped `by`: group order first, the sort within each.
 ///
 /// The `rows` are copies of the caller's entries. The list itself uses [`group_order`], which copies nothing.
-pub fn group_rows(
-    rows: &[FileEntry],
-    by: GroupBy,
-    now: i64,
-    size_of: Option<&SizeOf>,
-    git: Option<&GitMarks>,
-) -> Grouped {
+pub fn group_rows(rows: &[FileEntry], by: GroupBy, now: i64, size_of: Option<&SizeOf>) -> Grouped {
     let GroupedOrder {
         order,
         headers,
         lines,
         line_of,
-    } = group_order(rows, by, now, size_of, git);
+    } = group_order(rows, by, now, size_of);
     Grouped {
         rows: order.iter().filter_map(|&at| rows.get(at).cloned()).collect(),
         headers,
@@ -370,9 +347,8 @@ pub fn group_order<E: std::borrow::Borrow<FileEntry>>(
     by: GroupBy,
     now: i64,
     size_of: Option<&SizeOf>,
-    git: Option<&GitMarks>,
 ) -> GroupedOrder {
-    group_order_marked(rows, by, now, size_of, git, None)
+    group_order_marked(rows, by, now, size_of, None)
 }
 
 /// [`group_order`], with the rows' marks for `GroupBy::Label`.
@@ -381,7 +357,6 @@ pub fn group_order_marked<E: std::borrow::Borrow<FileEntry>>(
     by: GroupBy,
     now: i64,
     size_of: Option<&SizeOf>,
-    git: Option<&GitMarks>,
     marks: Option<MarkReads>,
 ) -> GroupedOrder {
     // Fast path: ungrouped (or label grouping without marks) keeps all rows in one bucket with no sort.
@@ -508,7 +483,7 @@ pub fn group_order_marked<E: std::borrow::Borrow<FileEntry>>(
                     group(99, crate::english!("Unknown"))
                 }
             }
-            _ => group_in(entry, by, bounds.as_ref(), size_of, git, marks),
+            _ => group_in(entry, by, bounds.as_ref(), size_of, marks),
         };
         let entry_size = if entry.dir {
             match computed_dir_size {
@@ -624,7 +599,7 @@ mod tests {
     }
 
     fn label(e: &FileEntry, by: GroupBy) -> String {
-        group_of(e, by, now(), None, None).label.into_owned()
+        group_of(e, by, now(), None).label.into_owned()
     }
 
     #[test]
@@ -638,8 +613,8 @@ mod tests {
         ];
         let refs: Vec<&FileEntry> = rows.iter().collect();
         for by in [GroupBy::Date, GroupBy::Kind, GroupBy::Type, GroupBy::None] {
-            let copied = group_rows(&rows, by, now, None, None);
-            let ordered = group_order(&refs, by, now, None, None);
+            let copied = group_rows(&rows, by, now, None);
+            let ordered = group_order(&refs, by, now, None);
             let names: Vec<&str> = ordered.order.iter().map(|&at| rows[at].name.as_str()).collect();
             let copied_names: Vec<&str> = copied.rows.iter().map(|r| r.name.as_str()).collect();
             assert_eq!(names, copied_names, "{by:?}");
@@ -662,7 +637,7 @@ mod tests {
             entry("docs/", now - day),
             entry("b.png", now - 2 * HOUR),
         ];
-        let by_date = group_rows(&rows, GroupBy::Date, now, None, None);
+        let by_date = group_rows(&rows, GroupBy::Date, now, None);
         let headers: Vec<(&str, usize)> = by_date.headers.iter().map(|h| (h.label.as_str(), h.count)).collect();
         assert_eq!(headers, vec![("Today", 2), ("Yesterday", 1), ("2025", 1)]);
         let names: Vec<&str> = by_date.rows.iter().map(|r| r.name.as_str()).collect();
@@ -670,7 +645,7 @@ mod tests {
         // Lines: header, row, row, header, row, header, row; each row knows its line.
         assert_eq!(by_date.lines, vec![-1, 0, 1, -2, 2, -3, 3]);
         assert_eq!(by_date.line_of, vec![1, 2, 4, 6]);
-        let by_kind = group_rows(&rows, GroupBy::Kind, now, None, None);
+        let by_kind = group_rows(&rows, GroupBy::Kind, now, None);
         assert_eq!(by_kind.headers[0].label, "Folders");
         assert_eq!(label(&sized("big.iso", 1 << 31), GroupBy::Size), "Huge (over 1 GB)");
     }
@@ -678,7 +653,7 @@ mod tests {
     #[test]
     fn headers_know_their_first_row_count_and_size() {
         let rows = vec![sized("a.png", 100), sized("b.txt", 50), sized("c.png", 7)];
-        let g = group_rows(&rows, GroupBy::Kind, now(), None, None);
+        let g = group_rows(&rows, GroupBy::Kind, now(), None);
         let summary: Vec<(&str, usize, u64, usize)> = g
             .headers
             .iter()
@@ -691,11 +666,11 @@ mod tests {
     #[test]
     fn group_by_none_keeps_one_nameless_group_in_order() {
         let rows = vec![entry("b", 1), entry("a", 1)];
-        let g = group_rows(&rows, GroupBy::None, now(), None, None);
+        let g = group_rows(&rows, GroupBy::None, now(), None);
         assert_eq!(g.headers.len(), 1);
         assert_eq!(g.headers[0].label, "");
         assert_eq!(g.rows[0].name, "b");
-        assert!(group_rows(&[], GroupBy::Date, now(), None, None).lines.is_empty());
+        assert!(group_rows(&[], GroupBy::Date, now(), None).lines.is_empty());
     }
 
     #[test]
@@ -703,42 +678,34 @@ mod tests {
         let labels: Vec<&str> = GROUP_BYS.iter().map(|g| g.label).collect();
         assert_eq!(
             labels,
-            vec![
-                "Nothing",
-                "Kind",
-                "Date modified",
-                "Size",
-                "Type",
-                "Git status",
-                "Label"
-            ]
+            vec!["Nothing", "Kind", "Date modified", "Size", "Type", "Label"]
         );
         assert_eq!(GROUP_BYS[0].by, GroupBy::None);
-        assert_eq!(GROUP_BYS[5].by, GroupBy::Git);
+        assert_eq!(GROUP_BYS[5].by, GroupBy::Label);
     }
 
     #[test]
     fn kind_puts_folders_first_then_the_disk_map_order() {
-        let g = group_of(&entry("docs/", 1), GroupBy::Kind, now(), None, None);
+        let g = group_of(&entry("docs/", 1), GroupBy::Kind, now(), None);
         assert_eq!((g.rank, g.label.as_ref()), (-1, "Folders"));
-        let g = group_of(&entry("a.png", 1), GroupBy::Kind, now(), None, None);
+        let g = group_of(&entry("a.png", 1), GroupBy::Kind, now(), None);
         assert_eq!((g.rank, g.label.as_ref()), (0, "Images"));
-        let g = group_of(&entry("a.mp3", 1), GroupBy::Kind, now(), None, None);
+        let g = group_of(&entry("a.mp3", 1), GroupBy::Kind, now(), None);
         assert_eq!((g.rank, g.label.as_ref()), (2, "Audio"));
-        let g = group_of(&entry("a.zzzz", 1), GroupBy::Kind, now(), None, None);
+        let g = group_of(&entry("a.zzzz", 1), GroupBy::Kind, now(), None);
         assert_eq!((g.rank, g.label.as_ref()), (11, "Other files"));
     }
 
     #[test]
     fn type_groups_by_the_type_column_text() {
-        let g = group_of(&entry("docs/", 1), GroupBy::Type, now(), None, None);
+        let g = group_of(&entry("docs/", 1), GroupBy::Type, now(), None);
         assert_eq!((g.rank, g.label.as_ref()), (-1, "Folders"));
         let e = entry("a.png", 1);
-        let g = group_of(&e, GroupBy::Type, now(), None, None);
+        let g = group_of(&e, GroupBy::Type, now(), None);
         assert_eq!((g.rank, g.label.into_owned()), (0, type_label(&e)));
         // Different types sort by their labels.
         let rows = vec![entry("z.zzzz", 1), entry("a.png", 1), entry("d/", 1)];
-        let sorted = group_rows(&rows, GroupBy::Type, now(), None, None);
+        let sorted = group_rows(&rows, GroupBy::Type, now(), None);
         assert_eq!(sorted.headers[0].label, "Folders");
         assert_eq!(sorted.rows[0].name, "d");
         assert_eq!(sorted.headers.len(), 3);
@@ -748,7 +715,7 @@ mod tests {
     fn date_groups_are_judged_against_today() {
         let at = |y, m, d, h| entry("f", local_ms(y, m, d, h, 0));
         let check = |e: &FileEntry, rank: i64, name: &str| {
-            let g = group_of(e, GroupBy::Date, now(), None, None);
+            let g = group_of(e, GroupBy::Date, now(), None);
             assert_eq!((g.rank, g.label.as_ref()), (rank, name));
         };
         // Wednesday 11 November 2026; the week starts on Monday the 9th.
@@ -769,21 +736,9 @@ mod tests {
     #[test]
     fn date_groups_in_january_look_back_to_december_as_last_month() {
         let now = local_ms(2026, 1, 14, 12, 0); // a Wednesday
-        let g = group_of(
-            &entry("f", local_ms(2025, 12, 20, 9, 0)),
-            GroupBy::Date,
-            now,
-            None,
-            None,
-        );
+        let g = group_of(&entry("f", local_ms(2025, 12, 20, 9, 0)), GroupBy::Date, now, None);
         assert_eq!((g.rank, g.label.as_ref()), (6, "Last month"));
-        let g = group_of(
-            &entry("f", local_ms(2025, 11, 20, 9, 0)),
-            GroupBy::Date,
-            now,
-            None,
-            None,
-        );
+        let g = group_of(&entry("f", local_ms(2025, 11, 20, 9, 0)), GroupBy::Date, now, None);
         assert_eq!((g.rank, g.label.as_ref()), (9, "2025"));
     }
 
@@ -795,7 +750,7 @@ mod tests {
             entry("month", local_ms(2026, 11, 1, 9, 0)),
             entry("today", local_ms(2026, 11, 11, 9, 0)),
         ];
-        let g = group_rows(&rows, GroupBy::Date, now(), None, None);
+        let g = group_rows(&rows, GroupBy::Date, now(), None);
         let labels: Vec<&str> = g.headers.iter().map(|h| h.label.as_str()).collect();
         assert_eq!(labels, vec!["Later", "Today", "Earlier this month", "2024"]);
     }
@@ -813,7 +768,7 @@ mod tests {
         assert_eq!(size(128 << 20), "Large (128 MB to 1 GB)");
         assert_eq!(size((1 << 30) - 1), "Large (128 MB to 1 GB)");
         assert_eq!(size(1 << 30), "Huge (over 1 GB)");
-        let g = group_of(&sized("f", 5 << 20), GroupBy::Size, now(), None, None);
+        let g = group_of(&sized("f", 5 << 20), GroupBy::Size, now(), None);
         assert_eq!(g.rank, 3);
     }
 
@@ -821,53 +776,27 @@ mod tests {
     fn size_groups_use_the_measured_size_of_folders() {
         let folder = entry("docs/", 1);
         // Not measured (no sizes, or none for this folder): the Folders group.
-        let g = group_of(&folder, GroupBy::Size, now(), None, None);
+        let g = group_of(&folder, GroupBy::Size, now(), None);
         assert_eq!((g.rank, g.label.as_ref()), (-1, "Folders"));
         let unknown: &SizeOf = &|_| None;
-        let g = group_of(&folder, GroupBy::Size, now(), Some(unknown), None);
+        let g = group_of(&folder, GroupBy::Size, now(), Some(unknown));
         assert_eq!((g.rank, g.label.as_ref()), (-1, "Folders"));
         // Measured: grouped like a file, an empty one included.
         let big: &SizeOf = &|_| Some(200 << 20);
-        let g = group_of(&folder, GroupBy::Size, now(), Some(big), None);
+        let g = group_of(&folder, GroupBy::Size, now(), Some(big));
         assert_eq!((g.rank, g.label.as_ref()), (4, "Large (128 MB to 1 GB)"));
         let zero: &SizeOf = &|_| Some(0);
-        assert_eq!(group_of(&folder, GroupBy::Size, now(), Some(zero), None).label, "Empty");
+        assert_eq!(group_of(&folder, GroupBy::Size, now(), Some(zero)).label, "Empty");
     }
 
     #[test]
     fn headers_add_up_folder_sizes_and_count_unmeasured_ones_as_nothing() {
         let rows = vec![entry("a/", 1), entry("b/", 1), sized("f.txt", 10)];
         let sizes: &SizeOf = &|e| if e.name == "a" { Some(1000) } else { None };
-        let g = group_rows(&rows, GroupBy::Size, now(), Some(sizes), None);
+        let g = group_rows(&rows, GroupBy::Size, now(), Some(sizes));
         let summary: Vec<(&str, usize, u64)> = g.headers.iter().map(|h| (h.label.as_str(), h.count, h.size)).collect();
         // "b" has no size yet, so it stays under Folders and adds 0; "a" (1000 bytes) is Tiny, like the file.
         assert_eq!(summary, vec![("Folders", 1, 0), ("Tiny (under 16 KB)", 2, 1010)]);
-    }
-
-    #[test]
-    fn git_groups_follow_the_marks_by_lowercased_name() {
-        let mut marks = GitMarks::new();
-        marks.insert("a.rs".into(), GitMark::Conflicted);
-        marks.insert("b.rs".into(), GitMark::Modified);
-        marks.insert("c.rs".into(), GitMark::Staged);
-        marks.insert("d.rs".into(), GitMark::Untracked);
-        marks.insert("e.rs".into(), GitMark::Ignored);
-        let of = |name: &str| {
-            let g = group_of(&entry(name, 1), GroupBy::Git, now(), None, Some(&marks));
-            (g.rank, g.label.into_owned())
-        };
-        assert_eq!(of("A.rs"), (0, "Conflicts".to_string()));
-        assert_eq!(of("b.rs"), (1, "Changed".to_string()));
-        assert_eq!(of("c.rs"), (2, "Staged".to_string()));
-        assert_eq!(of("d.rs"), (3, "New".to_string()));
-        assert_eq!(of("e.rs"), (5, "Ignored".to_string()));
-        assert_eq!(of("f.rs"), (4, "Unchanged".to_string()));
-        // Without marks everything is unchanged.
-        assert_eq!(label(&entry("a.rs", 1), GroupBy::Git), "Unchanged");
-        let rows = vec![entry("f.rs", 1), entry("e.rs", 1), entry("a.rs", 1)];
-        let g = group_rows(&rows, GroupBy::Git, now(), None, Some(&marks));
-        let labels: Vec<&str> = g.headers.iter().map(|h| h.label.as_str()).collect();
-        assert_eq!(labels, vec!["Conflicts", "Unchanged", "Ignored"]);
     }
 
     #[test]
@@ -878,7 +807,7 @@ mod tests {
             entry("b.txt", 1),
             entry("b.png", 1),
         ];
-        let g = group_rows(&rows, GroupBy::Kind, now(), None, None);
+        let g = group_rows(&rows, GroupBy::Kind, now(), None);
         let names: Vec<&str> = g.rows.iter().map(|r| r.name.as_str()).collect();
         assert_eq!(names, vec!["c.png", "a.png", "b.png", "b.txt"]);
     }
@@ -929,7 +858,7 @@ mod tests {
             of: &of,
             labels: &labels,
         };
-        let g = group_order_marked(&rows, GroupBy::Label, now(), None, None, Some(reads));
+        let g = group_order_marked(&rows, GroupBy::Label, now(), None, Some(reads));
         let heads: Vec<(&str, usize)> = g.headers.iter().map(|h| (h.label.as_str(), h.count)).collect();
         assert_eq!(
             heads,
@@ -947,7 +876,7 @@ mod tests {
     #[test]
     fn grouping_by_label_without_marks_is_one_nameless_group() {
         let rows = [entry("a", 1), entry("b", 1)];
-        let g = group_order(&rows, GroupBy::Label, now(), None, None);
+        let g = group_order(&rows, GroupBy::Label, now(), None);
         assert_eq!(g.headers.len(), 1);
         assert_eq!(g.headers[0].label, "");
         for by in [
@@ -956,11 +885,10 @@ mod tests {
             GroupBy::Type,
             GroupBy::Date,
             GroupBy::Size,
-            GroupBy::Git,
             GroupBy::Label,
         ] {
-            let a = group_order(&rows, by, now(), None, None);
-            let b = group_order_marked(&rows, by, now(), None, None, None);
+            let a = group_order(&rows, by, now(), None);
+            let b = group_order_marked(&rows, by, now(), None, None);
             assert_eq!(
                 (a.order, a.lines, a.line_of, a.headers),
                 (b.order, b.lines, b.line_of, b.headers)

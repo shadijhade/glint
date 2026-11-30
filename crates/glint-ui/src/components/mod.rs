@@ -24,8 +24,6 @@ pub mod file_list;
 pub mod frequent_folders;
 /// The gallery's months, to jump through.
 pub mod gallery_months;
-/// Git: the branch chip, the README card, the Changes view, the marks in rows.
-pub mod git;
 /// Hop mode (Alt+J): badges of letters on everything in sight that can be jumped to, typed to go there.
 pub mod hop;
 /// The item, background and folder menus, and Windows' own menu.
@@ -44,6 +42,8 @@ pub mod peek_card;
 pub mod preview;
 /// The Quick Search window: the shortcut's and the tray's search.
 pub mod quick_search;
+/// A folder's README above its list.
+pub mod readme;
 /// Tags and what photos, videos and songs say about themselves, read for the rows shown and kept.
 pub mod row_facts;
 /// Settings.

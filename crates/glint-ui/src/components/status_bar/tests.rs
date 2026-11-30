@@ -5,7 +5,6 @@ use super::index::{Index, Source, State, Volume};
 use super::summary::Thumbs;
 use super::{StatusBar, summary};
 use crate::components::file_grid::thumbnail::{self, Ask, Fut, ThumbSource, Want};
-use crate::components::file_list::fake_git::{FakeGit, repo_view};
 use crate::explorer::fake::{FakeDisk, file, folder, hidden};
 use crate::explorer::{self, Drive, DriveKind, Explorer, NavOptions};
 use crate::kit::prelude::*;
@@ -129,17 +128,6 @@ fn setup_with(
     enable: Result<Index, String>,
     thumbs: Option<Rc<dyn ThumbSource>>,
 ) -> Setup {
-    setup_full(cx, answer, enable, thumbs, None)
-}
-
-/// [`setup_with`], and a fake Git behind the Git model when given (made before the bar, as start-up does).
-fn setup_full(
-    cx: &mut TestAppContext,
-    answer: Index,
-    enable: Result<Index, String>,
-    thumbs: Option<Rc<dyn ThumbSource>>,
-    git: Option<&FakeGit>,
-) -> Setup {
     cx.update(testing::init);
     let disk = FakeDisk::new();
     standard_disk(&disk);
@@ -147,9 +135,6 @@ fn setup_full(
     let (source, answer, enables) = fake_index(answer, enable);
     cx.update(|cx| {
         explorer::init_with(cx, disk.source());
-        if let Some(git) = git {
-            git.install(cx);
-        }
         super::init_with(cx, source);
         if let Some(thumbs) = thumbs {
             thumbnail::init_with(cx, thumbs);
@@ -540,7 +525,7 @@ fn an_arabic_name_and_the_mirrored_bar_render_without_trouble(cx: &mut TestAppCo
     testing::set_rtl(false);
 }
 
-// ---- Git status and folder sizes ------------------------------------------------------------------------------
+// ---- Folder sizes ---------------------------------------------------------------------------------------------
 
 /// A label (a status piece, a stage) that starts with `start`, drawn now.
 fn label_starting(setup: &mut Setup, start: &str) -> Option<String> {
@@ -556,51 +541,10 @@ fn label_starting(setup: &mut Setup, start: &str) -> Option<String> {
 }
 
 #[gpui_kit::test]
-fn the_work_line_says_how_long_git_status_took_in_a_repository_and_nothing_outside_one(cx: &mut TestAppContext) {
+fn the_details_time_the_folder_sizes_after_reading_the_folder(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let git = FakeGit::default();
-    git.put(
-        "C:\\a",
-        repo_view(&[("notes.md", glint_model::entries::GitMark::Modified)]),
-    );
-    let mut setup = setup_full(
-        cx,
-        index(State::Off, vec![]),
-        Ok(index(State::On, vec![])),
-        None,
-        Some(&git),
-    );
+    let mut setup = setup(cx, index(State::Off, vec![]), Ok(index(State::On, vec![])));
     go(&mut setup, "C:\\a");
-    settle(&mut setup.visual, |cx| has(cx, "git · 12 ms"));
-    assert_eq!(role_of(&mut setup.visual, "git · 12 ms"), Some(Role::Status));
-    // The hover text says what Git found.
-    let description = setup
-        .visual
-        .update(|window, _| window.find_by_label("git · 12 ms").description().map(str::to_string));
-    assert_eq!(
-        description.as_deref(),
-        Some("Git status of this folder in 12 ms: 1 changed in here and below, on main.")
-    );
-    // Outside a repository there is no Git line.
-    go(&mut setup, "C:\\b");
-    settle(&mut setup.visual, |cx| !has(cx, "git · 12 ms"));
-    assert!(!has(&mut setup.visual, "git · 12 ms"));
-}
-
-#[gpui_kit::test]
-fn the_details_time_git_status_after_the_folder_sizes_and_before_the_thumbnails(cx: &mut TestAppContext) {
-    let _guard = testing::lock();
-    let git = FakeGit::default();
-    git.put("C:\\a", repo_view(&[]));
-    let mut setup = setup_full(
-        cx,
-        index(State::Off, vec![]),
-        Ok(index(State::On, vec![])),
-        None,
-        Some(&git),
-    );
-    go(&mut setup, "C:\\a");
-    settle(&mut setup.visual, |cx| has(cx, "git · 12 ms"));
     with_explorer(&mut setup, |e, cx| e.calc_sizes(cx));
     click(&mut setup, "status-bar-details");
     let stages: Vec<String> = setup.visual.update(|window, cx| {
@@ -614,14 +558,10 @@ fn the_details_time_git_status_after_the_folder_sizes_and_before_the_thumbnails(
             .collect()
     });
     let at = |what: &str| stages.iter().position(|label| label.starts_with(what));
-    let (read, sizes, status) = (at("Folder read"), at("Folder sizes (pdu)"), at("Git status"));
+    let (read, sizes) = (at("Folder read"), at("Folder sizes (pdu)"));
     assert!(
-        read.is_some() && read < sizes && sizes < status,
-        "folder read, then folder sizes, then Git status: {stages:?}"
-    );
-    assert!(
-        stages.iter().any(|label| label == "Git status · main: 12 ms"),
-        "the branch is the detail: {stages:?}"
+        read.is_some() && read < sizes,
+        "folder read, then folder sizes: {stages:?}"
     );
 }
 

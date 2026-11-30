@@ -363,7 +363,7 @@ pub struct Settings {
     pub restore_tabs: bool,
     pub show_hidden: bool,
     pub folders_first: bool,
-    /// Group by in the list: headers over each kind, date, size, type or Git status.
+    /// Group by in the list: headers over each kind, date, size, type or label.
     pub group_by: GroupBy,
     pub show_preview_pane: bool,
     /// The sidebar's folder tree: drives, Quick access and pinned folders open to show their folders.
@@ -403,8 +403,6 @@ pub struct Settings {
     pub preview_width: Option<f64>,
     /// Dual-pane view: the first pane's share of the width (None: half).
     pub dual_split: Option<f64>,
-    /// Git repositories (their roots) trusted to run the programs their own settings name.
-    pub git_trusted: Vec<String>,
     /// The disk-usage map's Growth colors: what grew in the last this many days (1, 7 or 30).
     pub growth_days: u32,
     /// A folder's README.md above its list, and whether it's open (or folded to its title).
@@ -525,7 +523,6 @@ impl Default for Settings {
             columns: ColumnWidths::default(),
             preview_width: None,
             dual_split: None,
-            git_trusted: Vec::new(),
             growth_days: 7,
             show_readme: true,
             readme_open: false,
@@ -755,7 +752,6 @@ lenient_deserialize!(Settings {
     "columns" => columns,
     "previewWidth" => preview_width,
     "dualSplit" => dual_split,
-    "gitTrusted" => git_trusted,
     "growthDays" => growth_days,
     "showReadme" => show_readme,
     "readmeOpen" => readme_open,
@@ -1121,7 +1117,7 @@ mod tests {
                 r#""findRespectIgnore":false,"findMaxResults":50000,"findExclusions":["node_modules",".git"],"#,
                 r#""quickShortcut":"Ctrl+Alt+F","keepInTray":false,"startWithWindows":false,"#,
                 r#""compareSubfolders":false,"compareContents":false,"columns":{{}},"previewWidth":null,"#,
-                r#""dualSplit":null,"gitTrusted":[],"growthDays":7,"showReadme":true,"readmeOpen":false,"#,
+                r#""dualSplit":null,"growthDays":7,"showReadme":true,"readmeOpen":false,"#,
                 r#""autoUpdate":true,"haptics":true,"#,
                 r#""labels":[{{"name":"Red","color":15680580}},{{"name":"Orange","color":16347926}},"#,
                 r#"{{"name":"Yellow","color":15381256}},{{"name":"Green","color":2278750}},"#,
@@ -1470,7 +1466,7 @@ mod tests {
     #[test]
     fn unknown_enum_values_and_wrong_types_cost_only_their_field() {
         let text = r#"{"state":{"query":"keep","pinned":["C:/a"],
-            "settings":{"tileSize":"gigantic","theme":"dark","language":"fr","maxHistoryItems":"many",
+            "settings":{"tileSize":"gigantic","theme":"dark","language":"fr","groupBy":"git","maxHistoryItems":"many",
                 "listColumns":["modified","bogus"],"showHidden":true,"sort":{"key":"name","desc":true}},
             "mode":"video",
             "visits":{"C:/a":{"count":3},"C:/b":{"last":9},"C:/c":{"count":2,"last":7}}},"version":0}"#;
@@ -1479,6 +1475,8 @@ mod tests {
         assert_eq!(s.query, "keep");
         assert_eq!(s.pinned, vec!["C:/a".to_string()]);
         assert_eq!(s.settings.tile_size, TileSize::Medium);
+        // Group by Git, until 0.18.
+        assert_eq!(s.settings.group_by, GroupBy::None);
         assert_eq!(s.settings.max_history_items, d.max_history_items);
         assert_eq!(s.settings.list_columns, d.list_columns);
         assert_eq!(s.settings.theme, Theme::Dark);

@@ -14,8 +14,8 @@
 use std::borrow::Cow;
 
 /// Every filter key of the search box, in lower case: after one of these and a colon comes syntax, not a name.
-pub const KEYS: [&str; 23] = [
-    "ext", "size", "dm", "file", "files", "folder", "folders", "path", "git", "width", "height", "duration", "taken",
+pub const KEYS: [&str; 22] = [
+    "ext", "size", "dm", "file", "files", "folder", "folders", "path", "width", "height", "duration", "taken",
     "camera", "artist", "album", "label", "lbl", "tag", "tags", "comment", "cmt", "has",
 ];
 

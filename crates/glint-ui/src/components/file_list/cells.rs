@@ -3,7 +3,6 @@
 
 use super::{FileList, Frame, InsideInfo, Track};
 use crate::components::file_grid::thumbnail::thumbnail_square;
-use crate::components::git;
 use crate::components::row_facts::{Media, MediaCells, media_cells};
 use crate::dialogs::tags::{tag_color, tag_dots};
 use crate::explorer::{HitLine, Line};
@@ -369,11 +368,9 @@ impl FileList {
         let size = size_of(entry, frame.located, frame.sizes.as_deref());
         let percent = size_percent(size, frame.max_size);
         let hot = !frame.recycled && entry.modified > 0 && (0..HOT_FOR_MS).contains(&(frame.now - entry.modified));
-        // What Git says of the item: a badge after its name, and the ones .gitignore leaves out are dimmed.
-        let tracked = git::row_git(entry, frame.git.as_deref());
-        // Hidden and cut items are dimmed, and so are the ones .gitignore leaves out; an item being dragged out is
-        // dimmer still (45%); a folder files are dragged over (see `drop_path`) is tinted and outlined.
-        let dim = is_dim(entry, frame.cut.contains(&entry.path), tracked.ignored);
+        // Hidden and cut items are dimmed; an item being dragged out is dimmer still (45%); a folder files are dragged
+        // over (see `drop_path`) is tinted and outlined.
+        let dim = is_dim(entry, frame.cut.contains(&entry.path));
         let dragged = frame.dragging.contains(&entry.path);
         let dropping = frame.drop_row.as_deref() == Some(entry.path.as_str());
         let kind = kind_of(entry);
@@ -431,10 +428,8 @@ impl FileList {
             Some((from, along)) => crate::stage::flown(mark, from, None, along).into_any_element(),
             None => mark,
         };
-        // The name as drawn, which is also its tooltip's text (so one string serves both); the two lines of an
-        // ignored item's tooltip are made when it is shown.
+        // The name as drawn, which is also its tooltip's text (so one string serves both).
         let name_text = isolate(entry.name.clone());
-        let ignored_name = tracked.ignored.then(|| entry.name.clone());
         let name_tip = name_text.clone();
         let mut name_cell = row_start()
             .id(("file-list-name", i))
@@ -442,13 +437,7 @@ impl FileList {
             .flex_1()
             .min_w_0()
             .child(mark)
-            .tooltip(move |window, cx| {
-                let tip = match &ignored_name {
-                    Some(name) => git::name_tooltip(name, true),
-                    None => name_tip.clone(),
-                };
-                tooltip_under(tip, window, cx)
-            });
+            .tooltip(move |window, cx| tooltip_under(name_tip.clone(), window, cx));
         name_cell = match self.rename.as_ref().filter(|_| renaming) {
             Some(rename) => name_cell.child(self.rename_input(rename, cx)),
             None => name_cell.child(div().min_w_0().truncate().child(name_text)),
@@ -457,7 +446,7 @@ impl FileList {
         if let Some(comment) = marked.as_ref().and_then(|marked| marked.comment.clone()) {
             name_cell = name_cell.child(note_mark(i, comment, t));
         }
-        // How the item differs from its namesake in the other pane (compare panes), then Git's pill.
+        // How the item differs from its namesake in the other pane (compare panes).
         let diff = frame.diffs.as_ref().and_then(|diffs| diffs.status(entry));
         if let Some(badge) = diff.and_then(super::diff::diff_badge) {
             name_cell = name_cell.child(super::diff::badge_element(
@@ -466,9 +455,6 @@ impl FileList {
                 &badge,
                 cx,
             ));
-        }
-        if let Some(badge) = &tracked.badge {
-            name_cell = name_cell.child(git::row::badge_element(("file-list-git", i), &entry.name, badge, cx));
         }
         if let Some(dots) = tag_dots {
             name_cell = name_cell.child(dots);
@@ -805,9 +791,9 @@ pub(super) fn flash_strength(delta: f32) -> f32 {
     (1. - along).powi(5)
 }
 
-/// Whether a row is dimmed: hidden items, items cut to the clipboard and the ones `.gitignore` leaves out.
-pub(super) fn is_dim(entry: &FileEntry, cut: bool, ignored: bool) -> bool {
-    is_hidden(entry) || cut || ignored
+/// Whether a row is dimmed: hidden items, and items cut to the clipboard.
+pub(super) fn is_dim(entry: &FileEntry, cut: bool) -> bool {
+    is_hidden(entry) || cut
 }
 
 /// How dim a row is drawn: hidden and cut items to 55%, an item being dragged out to 45% (`opacity-55`,
@@ -1393,14 +1379,13 @@ mod tests {
     }
 
     #[test]
-    fn hidden_cut_and_git_ignored_items_are_dimmed() {
+    fn hidden_and_cut_items_are_dimmed() {
         let plain = file("C:\\x", "a.txt", 1, 0);
-        assert!(!is_dim(&plain, false, false));
-        assert!(is_dim(&plain, true, false), "cut");
-        assert!(is_dim(&plain, false, true), ".gitignore leaves it out");
+        assert!(!is_dim(&plain, false));
+        assert!(is_dim(&plain, true), "cut");
         let mut hidden = file("C:\\x", ".secret", 1, 0);
         hidden.attrs |= attr::HIDDEN;
-        assert!(is_dim(&hidden, false, false));
+        assert!(is_dim(&hidden, false));
     }
 
     #[test]

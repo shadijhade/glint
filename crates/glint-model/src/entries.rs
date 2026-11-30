@@ -50,17 +50,6 @@ pub mod attr {
     pub const CLOSED: u32 = 0x8000_0000;
 }
 
-/// A folder's Git mark for a file.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum GitMark {
-    Ignored,
-    Untracked,
-    Staged,
-    Modified,
-    Conflicted,
-}
-
 /// What the Date taken sort and property filters (width:, taken:, artist:...) read of a photo, video or song.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -595,24 +584,6 @@ fn age_unit(unit: &str) -> Option<f64> {
     })
 }
 
-/// What `git:` takes, and the marks each stands for.
-fn git_marks(name: &str) -> Option<&'static [GitMark]> {
-    Some(match name {
-        "changed" => &[
-            GitMark::Modified,
-            GitMark::Staged,
-            GitMark::Untracked,
-            GitMark::Conflicted,
-        ],
-        "modified" => &[GitMark::Modified],
-        "staged" => &[GitMark::Staged],
-        "new" | "untracked" => &[GitMark::Untracked],
-        "conflict" | "conflicted" => &[GitMark::Conflicted],
-        "ignored" => &[GitMark::Ignored],
-        _ => return None,
-    })
-}
-
 /// At least and at most, both included (query.rs's Range).
 #[derive(Clone, Copy)]
 struct Range {
@@ -873,20 +844,12 @@ pub fn prop_test(key: &str, value: &str, now: i64) -> Option<FactsTest> {
 
 /// A test of one entry.
 pub type EntryTest<'a> = Box<dyn Fn(&FileEntry) -> bool + 'a>;
-/// A folder's Git marks, by lowercase name.
-pub type GitMarks = HashMap<String, GitMark>;
 
 /// A filter term (ext:, size:, dm:, file:, folder:) as the index and fd read it (shadui_index::query::parse), for
 /// what's on screen; `None` for a name term. One that doesn't read right matches nothing here (the search says
-/// what's wrong with it). `git:changed` (modified, staged, new, conflict, ignored) asks the folder's Git marks,
-/// so it filters what's on screen only. A property filter (width:, taken:...) asks what the file says (`facts`,
-/// `None` until it's read): without them it's left to the search.
-fn filter_test<'a, 'f: 'a>(
-    term: &str,
-    git: Option<&'a GitMarks>,
-    facts: Option<&'a FactsOf<'f>>,
-    now: i64,
-) -> Option<EntryTest<'a>> {
+/// what's wrong with it). A property filter (width:, taken:...) asks what the file says (`facts`, `None` until it's
+/// read): without them it's left to the search.
+fn filter_test<'a, 'f: 'a>(term: &str, facts: Option<&'a FactsOf<'f>>, now: i64) -> Option<EntryTest<'a>> {
     if let Some((prop, wanted)) = split_prop(term) {
         let Some(facts) = facts else {
             return Some(Box::new(|_| true));
@@ -898,19 +861,10 @@ fn filter_test<'a, 'f: 'a>(
         }));
     }
     let (key, value) = term.split_once(':')?;
-    if !matches!(
-        key,
-        "ext" | "size" | "dm" | "file" | "files" | "folder" | "folders" | "git"
-    ) || value.chars().any(is_line_break)
+    if !matches!(key, "ext" | "size" | "dm" | "file" | "files" | "folder" | "folders")
+        || value.chars().any(is_line_break)
     {
         return None;
-    }
-    if key == "git" {
-        let wanted = git_marks(value);
-        return Some(Box::new(move |e| match (wanted, git) {
-            (Some(wanted), Some(git)) => git.get(&e.lower).is_some_and(|mark| wanted.contains(mark)),
-            _ => false,
-        }));
     }
     if key == "ext" {
         let exts: Vec<String> = value
@@ -1032,25 +986,15 @@ fn path_pattern(term: &str) -> String {
 
 /// The same matching fd does for a search, applied to what's on screen: every term must match the name,
 /// case-insensitively; terms with * or ? match the whole name, others any part of it. Filters (ext:pdf,
-/// size:>10mb, dm:7d, file:, folder:) narrow it as the index does; git:changed by `git`, the folder's Git marks
-/// by lowercase name; width:, taken: and the like by `facts`, what files say. `None` when the query filters
-/// nothing (empty, or asking the models).
-pub fn matcher<'a, 'f: 'a>(
-    query: &str,
-    git: Option<&'a GitMarks>,
-    facts: Option<&'a FactsOf<'f>>,
-) -> Option<EntryTest<'a>> {
-    matcher_at(query, git, facts, now_ms())
+/// size:>10mb, dm:7d, file:, folder:) narrow it as the index does; width:, taken: and the like by `facts`, what
+/// files say. `None` when the query filters nothing (empty, or asking the models).
+pub fn matcher<'a, 'f: 'a>(query: &str, facts: Option<&'a FactsOf<'f>>) -> Option<EntryTest<'a>> {
+    matcher_at(query, facts, now_ms())
 }
 
 /// `matcher` at a given time (ms since the epoch), for the age filters (`dm:7d`).
-pub fn matcher_at<'a, 'f: 'a>(
-    query: &str,
-    git: Option<&'a GitMarks>,
-    facts: Option<&'a FactsOf<'f>>,
-    now: i64,
-) -> Option<EntryTest<'a>> {
-    matcher_marks(query, git, facts, None, now)
+pub fn matcher_at<'a, 'f: 'a>(query: &str, facts: Option<&'a FactsOf<'f>>, now: i64) -> Option<EntryTest<'a>> {
+    matcher_marks(query, facts, None, now)
 }
 
 /// Whether a search holds a marks filter, which needs every row's marks read to apply (`RowFacts::ask_all`).
@@ -1063,7 +1007,6 @@ pub fn has_marks_filter(query: &str) -> bool {
 /// entry (they are left to the search, as a property filter without `facts` is).
 pub fn matcher_marks<'a, 'f: 'a>(
     query: &str,
-    git: Option<&'a GitMarks>,
     facts: Option<&'a FactsOf<'f>>,
     marks: Option<&'a MarksOf<'f>>,
     now: i64,
@@ -1079,7 +1022,7 @@ pub fn matcher_marks<'a, 'f: 'a>(
         tests.push(Box::new(move |e| wanted.accepts(marks(e).unwrap_or(&none))));
     }
     tests.extend(parts.into_iter().map(|term| -> EntryTest<'a> {
-        if let Some(filter) = filter_test(&term, git, facts, now) {
+        if let Some(filter) = filter_test(&term, facts, now) {
             return filter;
         }
         if term.contains(['\\', '/']) || term.starts_with("path:") {
@@ -1634,7 +1577,7 @@ mod tests {
     // ---- matching ----
 
     fn matches_in(list: &[FileEntry], query: &str) -> String {
-        let hits: Vec<FileEntry> = match matcher(query, None, None) {
+        let hits: Vec<FileEntry> = match matcher(query, None) {
             Some(test) => list.iter().filter(|e| test(e)).cloned().collect(),
             None => list.to_vec(),
         };
@@ -1664,8 +1607,8 @@ mod tests {
         assert_eq!(find("b"), "b,B.txt");
         assert_eq!(find("?.txt"), "a.txt,B.txt");
         assert_eq!(find("*.t"), "");
-        assert!(matcher("   ", None, None).is_none());
-        assert!(matcher("", None, None).is_none());
+        assert!(matcher("   ", None).is_none());
+        assert!(matcher("", None).is_none());
     }
 
     #[test]
@@ -1713,7 +1656,7 @@ mod tests {
             entry_with("old.txt", 1, now - 10 * day),
         ];
         let find = |q: &str| {
-            let test = matcher_at(q, None, None, now).unwrap();
+            let test = matcher_at(q, None, now).unwrap();
             names(&list.iter().filter(|e| test(e)).cloned().collect::<Vec<_>>())
         };
         assert_eq!(find("dm:7d"), "new.txt");
@@ -1722,32 +1665,6 @@ mod tests {
         assert_eq!(find("dm:2w"), "new.txt,old.txt");
         assert_eq!(find("dm:7x"), "");
         assert_eq!(find("dm:d"), "");
-    }
-
-    #[test]
-    fn git_asks_the_folders_marks() {
-        let listing = the_sorted_listing();
-        let marks: GitMarks = [
-            ("a.txt", GitMark::Modified),
-            ("b.txt", GitMark::Untracked),
-            ("b", GitMark::Staged),
-            ("c.md", GitMark::Ignored),
-        ]
-        .into_iter()
-        .map(|(k, v)| (k.to_string(), v))
-        .collect();
-        let git = |q: &str| {
-            let test = matcher(q, Some(&marks), None).unwrap();
-            names(&listing.iter().filter(|e| test(e)).cloned().collect::<Vec<_>>())
-        };
-        assert_eq!(git("git:changed"), "b,a.txt,B.txt");
-        assert_eq!(git("git:new"), "B.txt");
-        assert_eq!(git("git:staged"), "b");
-        assert_eq!(git("git:ignored"), "c.md");
-        assert_eq!(git("git:changed ext:txt"), "a.txt,B.txt");
-        assert_eq!(git("git:nonsense"), "");
-        // Without marks (not a repository) it matches nothing.
-        assert_eq!(matches_in(&listing, "git:changed"), "");
     }
 
     #[test]
@@ -1919,16 +1836,16 @@ mod tests {
         );
         said.insert("notes.txt".into(), None);
         let of = facts_of_map(&said);
-        let test = matcher("width:>1920", None, Some(&of)).unwrap();
+        let test = matcher("width:>1920", Some(&of)).unwrap();
         let hits: Vec<FileEntry> = pictures.iter().filter(|e| test(e)).cloned().collect();
         assert_eq!(names(&hits), "big.png");
         // In search results (no facts) the search checked them: left to the search.
-        let test = matcher("width:>1920 big", None, None).unwrap();
+        let test = matcher("width:>1920 big", None).unwrap();
         let hits: Vec<FileEntry> = pictures.iter().filter(|e| test(e)).cloned().collect();
         assert_eq!(names(&hits), "big.png", "without facts, left to the search");
         // A folder has nothing to read.
         let folder = entry("wide/");
-        assert!(!matcher("width:>1", None, Some(&of)).unwrap()(&folder));
+        assert!(!matcher("width:>1", Some(&of)).unwrap()(&folder));
     }
 
     // ---- attributes ----
@@ -2007,7 +1924,7 @@ mod tests {
 
     fn passing(query: &str, map: Option<&HashMap<String, Marks>>, files: &[&str]) -> Vec<String> {
         let of = map.map(reader);
-        let test = matcher_marks(query, None, None, of.as_deref(), 0);
+        let test = matcher_marks(query, None, of.as_deref(), 0);
         let Some(test) = test else { return vec!["<none>".into()] };
         files
             .iter()
@@ -2045,10 +1962,10 @@ mod tests {
     fn without_a_reader_marks_terms_accept_everything() {
         assert_eq!(passing("tag:work", None, &FILES).len(), 5);
         assert_eq!(passing("c tag:work", None, &FILES), ["c.txt"]);
-        let none = |q: &str| matcher(q, None, None).map(|t| t(&entry("tag.txt")));
+        let none = |q: &str| matcher(q, None).map(|t| t(&entry("tag.txt")));
         assert_eq!(none("tag"), Some(true));
         assert_eq!(none("ext:pdf"), Some(false));
-        assert!(matcher("", None, None).is_none());
+        assert!(matcher("", None).is_none());
     }
 
     #[test]

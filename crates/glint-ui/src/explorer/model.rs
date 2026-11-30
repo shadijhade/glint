@@ -6,7 +6,7 @@
 
 use super::memory::Memory;
 use super::ops_state::OpsState;
-use super::rows::{RowFileMarks, RowMarks, RowSpec, Rows, build_rows, build_rows_while, reads_git};
+use super::rows::{RowFileMarks, RowSpec, Rows, build_rows, build_rows_while};
 use super::source::Source;
 use super::tab::Tab;
 use super::types::*;
@@ -158,8 +158,6 @@ pub struct Explorer {
     /// listing arriving, one taken or let go), so a view can tell that what it drew from them still stands.
     pub(super) prefetch_gen: u64,
     pub(super) hover_task: Option<Task<()>>,
-    /// Tabs refreshed with F5, until what waits for it (Git status in a very big repository) has run.
-    pub refreshed_by_hand: HashSet<TabId>,
     /// `init_explorer` has been called (it runs once).
     pub(super) initialized: bool,
     /// The file operations' state: cut items, Undo, slow work, the copy queue, the New menu.
@@ -223,7 +221,6 @@ impl Explorer {
             prefetched: HashMap::new(),
             prefetch_gen: 0,
             hover_task: None,
-            refreshed_by_hand: HashSet::new(),
             initialized: false,
             ops: OpsState::new(),
             searching: Default::default(),
@@ -707,12 +704,6 @@ impl Explorer {
             presorted: tab.find.is_none(),
             sizes: if held { None } else { self.row_sizes(tab) },
             diffs: self.diff_filter(id),
-            // Search results have no marks.
-            git: tab
-                .git
-                .clone()
-                .filter(|_| tab.find.is_none() && same_path(&tab.git_for, &tab.path) && reads_git(&tab.filter, group))
-                .map(|marks| RowMarks { marks }),
             // What the search found inside files: those files stay among the rows, and in the list each file's
             // lines go under its row.
             inside: tab
@@ -731,41 +722,6 @@ impl Explorer {
                 .clone()
                 .filter(|_| super::rows::reads_marks(&tab.filter, sort, group)),
         })
-    }
-
-    /// Tells the explorer what Git says of the items in `tab`'s folder (`Git` model's marks, by lowercase name; `None`
-    /// outside a repository). The `git:` filter (`git:changed`, `git:new`, `git:staged`, `git:modified`,
-    /// `git:conflicted`, `git:ignored`) and Group by Git read them: the tab's rows are rebuilt when it has either,
-    /// and not otherwise. They are the marks of the folder the tab is in when they are given: once the tab opens
-    /// another folder they are ignored until the window gives it the new ones. Call it whenever Git's view of the tab
-    /// changes (`GitEvent::Changed(tab)`):
-    ///
-    /// ```ignore
-    /// let marks = components::git::marks(cx, tab);
-    /// explorer.update(cx, |explorer, cx| explorer.set_git_marks(tab, marks, cx));
-    /// ```
-    pub fn set_git_marks(
-        &mut self,
-        id: TabId,
-        marks: Option<Arc<glint_model::entries::GitMarks>>,
-        cx: &mut Context<Self>,
-    ) {
-        let Some(tab) = self.tabs.get_mut(&id) else {
-            return;
-        };
-        let same = match (&tab.git, &marks) {
-            (None, None) => true,
-            (Some(a), Some(b)) => Arc::ptr_eq(a, b) || a == b,
-            _ => false,
-        };
-        if same && same_path(&tab.git_for, &tab.path) {
-            return;
-        }
-        tab.git = marks;
-        tab.git_for = tab.path.clone();
-        // Only the rows that read the marks change with them; a rebuild with the same spec is skipped.
-        self.rebuild_rows(id, cx);
-        cx.notify();
     }
 
     /// Whether the tab's filter, sort or grouping reads its entries' marks now (`explorer::marked` reads them for it).
@@ -891,7 +847,6 @@ impl Explorer {
                 }
             }
             CoreEvent::CopyQueue(jobs) => self.on_queue_event(jobs, cx),
-            _ => {}
         }
     }
 }

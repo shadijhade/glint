@@ -1,23 +1,55 @@
-//! A Git folder's README above its list.
+//! A folder's README above its list.
 //!
-//! - [`ReadmeCard`] is the card; [`words::readme_of`] says which file is a folder's README.
+//! - [`ReadmeCard`] is the card; [`readme_of`] says which file is a folder's README.
 //! - The README's Markdown is `components::preview::markdown::MarkdownPreview`.
 //! - `state::settings(cx).readme_open` and `show_readme`: whether the card is open, and whether it shows at all.
+
+#[cfg(test)]
+mod tests;
 
 use crate::components::preview::markdown::MarkdownPreview;
 use crate::components::preview::text::TextSource;
 use crate::kit::prelude::*;
 use crate::{i18n, state, t, theme};
 use glint_core::fsx::TextPreview as TextRead;
-use glint_model::entries::FileEntry;
+use glint_model::entries::{FileEntry, is_locked, is_online_only};
 use glint_model::markdown::markdown_title;
 use gpui_kit::Task;
 use std::sync::Arc;
 
-// ---- The README ---------------------------------------------------------------------------------------------
+/// The names a folder's README goes by, in the order one is picked.
+const README_NAMES: [&str; 5] = [
+    "readme.md",
+    "readme.markdown",
+    "readme.mdown",
+    "readme.mkd",
+    "readme.mkdn",
+];
+
+/// A folder's README, if it has one that can be read without downloading it (an online-only file would be).
+pub fn readme_of(entries: &[FileEntry]) -> Option<&FileEntry> {
+    let mut best: Option<&FileEntry> = None;
+    let mut rank = README_NAMES.len();
+    for entry in entries {
+        let at = if entry.dir {
+            None
+        } else {
+            README_NAMES.iter().position(|name| *name == entry.lower)
+        };
+        if let Some(at) = at
+            && at < rank
+            && !is_online_only(entry)
+            && !is_locked(entry)
+        {
+            best = Some(entry);
+            rank = at;
+        }
+    }
+    best
+}
 
 /// How much of a README is read.
-pub const README_BYTES: usize = 256 * 1024;
+const README_BYTES: usize = 256 * 1024;
 
 /// What a README read gave, kept to hand to the Markdown view when it is opened.
 struct Read {
@@ -71,7 +103,7 @@ pub struct ReadmeCard {
 }
 
 impl ReadmeCard {
-    /// The card of `entry` (a folder's README: see [`words::readme_of`]), read in the background.
+    /// The card of `entry` (a folder's README: see [`readme_of`]), read in the background.
     pub fn new(entry: FileEntry, window: &mut Window, cx: &mut Context<Self>) -> Self {
         Self::with_source(entry, core_source(), window, cx)
     }

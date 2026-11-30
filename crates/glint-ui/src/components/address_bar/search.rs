@@ -67,24 +67,6 @@ pub(super) const PROP_FILTERS: [Offer; 5] = [
     ),
 ];
 
-/// Offered too in a Git repository: it filters what's on screen.
-pub(super) const GIT_FILTER: Offer = (
-    "git:",
-    "git:changed",
-    glint_model::english!("changed in Git (git:new, git:staged…), here"),
-);
-
-/// Whether a search holds a `git:` filter, which works on the folder shown only.
-pub(super) fn has_git_filter(text: &str) -> bool {
-    let lower = text.to_lowercase();
-    lower.match_indices("git:").any(|(at, _)| {
-        lower
-            .get(..at)
-            .and_then(|before| before.chars().next_back())
-            .is_none_or(is_js_space)
-    })
-}
-
 /// A filter prefix whose value hasn't been typed yet ("ext:", "size:>").
 pub(super) fn is_incomplete_filter(term: &str) -> bool {
     let Some((key, value)) = term.split_once(':') else {
@@ -130,15 +112,6 @@ pub(super) fn ready_query(trimmed: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn git_filters_are_found_only_as_words_of_their_own() {
-        assert!(has_git_filter("git:changed"));
-        assert!(has_git_filter("notes GIT:new"));
-        assert!(!has_git_filter("digit:3"));
-        assert!(!has_git_filter("legit"));
-        assert!(has_git_filter("a\u{a0}git:staged"));
-    }
 
     #[test]
     fn a_filter_without_its_value_is_not_finished() {

@@ -1039,11 +1039,7 @@ impl ColumnsView {
         let head = head_of(
             std::slice::from_ref(&entry),
             probed.as_ref(),
-            &Extras {
-                now,
-                git: None,
-                checksum: None,
-            },
+            &Extras { now, checksum: None },
         );
         let badges = head.badges.iter().take(3).enumerate().map(|(ix, badge)| {
             let (fg, bg) = match badge.tone {

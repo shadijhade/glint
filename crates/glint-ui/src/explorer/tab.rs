@@ -8,7 +8,7 @@ use super::history::Visit;
 use super::rows::{RowFileMarks, RowSpec, Rows};
 use super::types::*;
 use glint_model::columns::{ColumnId, FolderKind};
-use glint_model::entries::{FileEntry, GitMarks, Sort, SortKey};
+use glint_model::entries::{FileEntry, Sort, SortKey};
 use glint_model::groups::GroupBy;
 use glint_model::paths::{THIS_PC, is_folder_path};
 use std::collections::HashSet;
@@ -189,11 +189,6 @@ pub struct Tab {
     /// The listing sorted, narrowed and grouped: what the file list draws.
     pub rows: Rows,
 
-    /// What Git says of the folder's items, by lowercase name (`Explorer::set_git_marks`): the `git:` filter and
-    /// Group by Git read it. `None` outside a repository.
-    pub(super) git: Option<Arc<GitMarks>>,
-    /// The folder those marks were given for: once the tab is in another folder they are not its marks.
-    pub(super) git_for: String,
     /// The marks of the entries, handed in by `explorer::marked` while the filter, sort or grouping reads them.
     pub(super) marked: Option<RowFileMarks>,
     pub(super) rows_spec: Option<RowSpec>,
@@ -253,8 +248,6 @@ impl Tab {
             columns: Vec::new(),
             kind: FolderKind::General,
             rows: Rows::empty(),
-            git: None,
-            git_for: String::new(),
             marked: None,
             rows_spec: None,
             rows_for: None,
@@ -266,12 +259,6 @@ impl Tab {
             reload_waiting: false,
             walking: None,
         }
-    }
-
-    /// What Git says of the folder's items (lowercase name to mark), as the window last told the explorer.
-    #[cfg(test)]
-    pub fn git_marks(&self) -> Option<&Arc<GitMarks>> {
-        self.git.as_ref()
     }
 
     /// Whether `rows` were built from exactly these entries.

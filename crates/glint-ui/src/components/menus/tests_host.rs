@@ -5,9 +5,8 @@
 
 use super::tests::*;
 use super::*;
-use crate::components::file_list::fake_git::{FakeGit, repo_view};
 use crate::explorer::fake::{FakeDisk, file};
-use crate::explorer::{Drive, DriveKind, NavOptions};
+use crate::explorer::{Drive, DriveKind};
 use glint_core::aware::{Answer, Ask, Lane};
 use glint_model::aware::{Clip, Origin, Part};
 use glint_model::entries::attr;
@@ -599,32 +598,8 @@ fn the_folders_own_menu_has_a_head_with_how_many_items_it_shows(cx: &mut TestApp
     let head = rig.head();
     assert_eq!(head.line, "5 items");
     assert!(!head.title.is_empty());
-    assert!(head.badges.is_empty(), "no repository, no branch");
+    assert!(head.badges.is_empty());
     assert!(matches!(&rig.ui.nodes()[1], Node::Strip(_)));
-}
-
-#[gpui_kit::test]
-fn the_folders_own_menu_names_its_git_branch(cx: &mut TestAppContext) {
-    let _guard = english();
-    let mut rig = rig(cx, "C:\\x");
-    let git = FakeGit::default();
-    git.put("C:\\x", repo_view(&[]));
-    cx.update(|cx| git.install(cx));
-    // The folder is opened again so Git reads it.
-    for path in ["C:\\x\\docs", "C:\\x"] {
-        let task = rig
-            .ui
-            .explorer
-            .update(cx, |e, cx| e.navigate_task(path, NavOptions::default(), cx));
-        cx.foreground_executor().block_test(task);
-        for _ in 0..8 {
-            rig.ui.frame();
-            std::thread::sleep(std::time::Duration::from_millis(2));
-        }
-    }
-    rig.ui.open_background(at(100., 10.));
-    let head = rig.head();
-    assert!(head.badges.iter().any(|badge| badge.label == "main"), "{head:?}");
 }
 
 #[gpui_kit::test]

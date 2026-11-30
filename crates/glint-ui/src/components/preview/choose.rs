@@ -18,7 +18,7 @@ const SHEETS: [&str; 10] = [
 /// JSON bigger than this isn't a tree (`DATA_MAX`).
 const DATA_MAX: u64 = 64 * 1024 * 1024;
 
-/// A file's other views (`View`): as it is, as written, what Git changed in it, or its bytes.
+/// A file's other views (`View`): as it is, as written, or its bytes.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum View {
     /// The file as it reads (Rendered, Tree) or as it is.
@@ -26,8 +26,6 @@ pub enum View {
     File,
     /// The file as written (Markdown's source, a tree's text, a workbook in Windows' previewer).
     Source,
-    /// What changed since the last commit (Git).
-    Changes,
     /// Its bytes, in hexadecimal.
     Hex,
 }
@@ -73,8 +71,6 @@ pub enum Body {
     Data,
     /// A workbook as a table (`preview::sheet`).
     Sheet,
-    /// What Git changed in the file since the last commit (`git::changes`).
-    Changes,
     /// The bytes (`preview::hex`).
     Hex,
     /// Video or sound played with Media Foundation (`preview::player`; a copy first for one in an archive).
@@ -118,9 +114,9 @@ fn is_workbook(entry: &FileEntry) -> bool {
     is_sheet(entry)
 }
 
-/// The views the header offers (more than one shows the "Show" group): the file as it reads, as written, what
-/// Git changed in it (`changed`: Git has a change for it, see `git::has_changes_view`), its bytes (`views`).
-pub fn views(entry: &FileEntry, changed: bool) -> Vec<ViewChoice> {
+/// The views the header offers (more than one shows the "Show" group): the file as it reads, as written, its bytes
+/// (`views`).
+pub fn views(entry: &FileEntry) -> Vec<ViewChoice> {
     let mut views = Vec::new();
     let sheet = is_sheet(entry);
     let choice = |view, label: SharedString, title: SharedString| ViewChoice { view, label, title };
@@ -151,13 +147,6 @@ pub fn views(entry: &FileEntry, changed: bool) -> Vec<ViewChoice> {
     } else {
         views.push(choice(View::File, t!("File"), t!("The file as it is")));
     }
-    if changed && !entry.dir && !is_archived(entry) {
-        views.push(choice(
-            View::Changes,
-            t!("Changes"),
-            t!("What changed since the last commit (Git)"),
-        ));
-    }
     if readable(entry) {
         views.push(choice(View::Hex, t!("Hex"), t!("Its bytes, in hexadecimal")));
     }
@@ -165,8 +154,8 @@ pub fn views(entry: &FileEntry, changed: bool) -> Vec<ViewChoice> {
 }
 
 /// The view shown: the one chosen when this file has it, else the file as it is (`view`).
-pub fn effective_view(entry: &FileEntry, chosen: View, changed: bool) -> View {
-    if views(entry, changed).iter().any(|v| v.view == chosen) {
+pub fn effective_view(entry: &FileEntry, chosen: View) -> View {
+    if views(entry).iter().any(|v| v.view == chosen) {
         chosen
     } else {
         View::File
@@ -180,11 +169,6 @@ pub fn choose(entry: &FileEntry, view: View) -> Body {
     let source = view == View::Source;
     if view == View::Hex && readable {
         return Body::Hex;
-    }
-    // The views that are the same tool whatever the file is; `effective_view` only passes the ones it has.
-    match view {
-        View::Changes if !entry.dir && !archived => return Body::Changes,
-        _ => {}
     }
     if entry.dir {
         return Body::Folder;
@@ -247,7 +231,7 @@ mod tests {
 
     fn body(name: &str) -> Body {
         let entry = file("C:\\x", name, 10, 1);
-        choose(&entry, effective_view(&entry, View::File, false))
+        choose(&entry, effective_view(&entry, View::File))
     }
 
     fn marked(name: &str, attrs: u32) -> FileEntry {
@@ -298,7 +282,7 @@ mod tests {
             assert_eq!(body_of(book), Body::Shell(Fallback::Icon), "{book}");
             let entry = file("C:\\x", book, 10, 1);
             assert_eq!(
-                labels(&entry, false),
+                labels(&entry),
                 pairs(&[(View::File, "File"), (View::Hex, "Hex")]),
                 "{book}"
             );
@@ -339,10 +323,7 @@ mod tests {
     #[test]
     fn markdown_and_data_have_source_and_hex_views() {
         let md = file("C:\\x", "a.md", 10, 1);
-        let labels: Vec<_> = views(&md, false)
-            .iter()
-            .map(|v| (v.view, v.label.to_string()))
-            .collect();
+        let labels: Vec<_> = views(&md).iter().map(|v| (v.view, v.label.to_string())).collect();
         assert_eq!(
             labels,
             [
@@ -354,18 +335,18 @@ mod tests {
         assert_eq!(choose(&md, View::Source), Body::Text);
         assert_eq!(choose(&md, View::Hex), Body::Hex);
         let json = file("C:\\x", "a.json", 10, 1);
-        assert_eq!(views(&json, false)[0].label, "Tree");
+        assert_eq!(views(&json)[0].label, "Tree");
         assert_eq!(choose(&json, View::Source), Body::Text);
         let csv = file("C:\\x", "a.csv", 10, 1);
-        assert_eq!(views(&csv, false)[0].label, "Table");
+        assert_eq!(views(&csv)[0].label, "Table");
         assert_eq!(choose(&csv, View::Source), Body::Text);
         // A plain file has File and Hex: a chosen Source view isn't one of them, so it is shown as it is.
         let txt = file("C:\\x", "a.txt", 10, 1);
-        assert_eq!(views(&txt, false).len(), 2);
-        assert_eq!(effective_view(&txt, View::Source, false), View::File);
-        assert_eq!(effective_view(&txt, View::Hex, false), View::Hex);
+        assert_eq!(views(&txt).len(), 2);
+        assert_eq!(effective_view(&txt, View::Source), View::File);
+        assert_eq!(effective_view(&txt, View::Hex), View::Hex);
         // A folder has no bytes to show.
-        assert_eq!(effective_view(&folder("C:\\x", "d"), View::Hex, false), View::File);
+        assert_eq!(effective_view(&folder("C:\\x", "d"), View::Hex), View::File);
     }
 
     #[test]
@@ -374,15 +355,12 @@ mod tests {
         big.size = 65 * 1024 * 1024;
         assert_eq!(choose(&big, View::File), Body::Text);
         // No tree: File and Hex.
-        let order: Vec<_> = views(&big, false).into_iter().map(|v| v.view).collect();
+        let order: Vec<_> = views(&big).into_iter().map(|v| v.view).collect();
         assert_eq!(order, [View::File, View::Hex]);
     }
 
-    fn labels(entry: &FileEntry, changed: bool) -> Vec<(View, String)> {
-        views(entry, changed)
-            .iter()
-            .map(|v| (v.view, v.label.to_string()))
-            .collect()
+    fn labels(entry: &FileEntry) -> Vec<(View, String)> {
+        views(entry).iter().map(|v| (v.view, v.label.to_string())).collect()
     }
 
     fn pairs(list: &[(View, &str)]) -> Vec<(View, String)> {
@@ -393,7 +371,7 @@ mod tests {
     fn a_workbook_has_a_table_and_windows_previewer() {
         let book = file("C:\\x", "a.xlsx", 10, 1);
         assert_eq!(
-            labels(&book, false),
+            labels(&book),
             pairs(&[(View::File, "Table"), (View::Source, "Previewer"), (View::Hex, "Hex")])
         );
         assert_eq!(choose(&book, View::File), Body::Sheet);
@@ -405,31 +383,6 @@ mod tests {
         // Glint has no player for asciinema recordings: a .cast file is highlighted text, with the usual views.
         let cast = file("C:\\x", "c.cast", 10, 1);
         assert_eq!(choose(&cast, View::File), Body::Text);
-        assert_eq!(labels(&cast, false), pairs(&[(View::File, "File"), (View::Hex, "Hex")]));
-    }
-
-    #[test]
-    fn a_changed_file_offers_what_changed_and_a_folder_or_archived_file_never_does() {
-        let txt = file("C:\\x", "a.txt", 10, 1);
-        assert_eq!(
-            labels(&txt, true),
-            pairs(&[(View::File, "File"), (View::Changes, "Changes"), (View::Hex, "Hex")])
-        );
-        assert_eq!(views(&txt, true)[1].title, "What changed since the last commit (Git)");
-        assert_eq!(effective_view(&txt, View::Changes, true), View::Changes);
-        assert_eq!(effective_view(&txt, View::Changes, false), View::File);
-        assert_eq!(choose(&txt, View::Changes), Body::Changes);
-        // Changes come before Hex.
-        let csv = file("C:\\x", "a.csv", 10, 1);
-        let order: Vec<_> = labels(&csv, true).into_iter().map(|(view, _)| view).collect();
-        assert_eq!(order, [View::File, View::Source, View::Changes, View::Hex]);
-        assert!(
-            !views(&folder("C:\\x", "d"), true)
-                .iter()
-                .any(|v| v.view == View::Changes)
-        );
-        let inside = marked("a.txt", attr::IN_ARCHIVE);
-        assert!(!views(&inside, true).iter().any(|v| v.view == View::Changes));
-        assert_ne!(choose(&inside, View::Changes), Body::Changes);
+        assert_eq!(labels(&cast), pairs(&[(View::File, "File"), (View::Hex, "Hex")]));
     }
 }

@@ -685,15 +685,7 @@ fn comparing_two_files_has_every_control_named(cx: &mut TestAppContext) {
             compare_files::Side::new(files.join("b.txt")),
         );
         visual.update(|window, cx| {
-            compare_files::open_with(
-                window,
-                cx,
-                Arc::new(compare_files::CoreBackend),
-                None,
-                left,
-                right,
-                None,
-            );
+            compare_files::open_with(window, cx, Arc::new(compare_files::CoreBackend), None, left, right);
         });
         // The comparison is read on core's threads: wait for its rows (labelled "left | right").
         let rows_drawn = |cx: &mut VisualTestContext| {

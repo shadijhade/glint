@@ -335,10 +335,6 @@ impl FileGrid {
                 }
             }),
         ];
-        // Git's marks arrived or changed: the pills on the tiles, and the faded ignored ones, are drawn again.
-        if let Some(model) = crate::components::git::try_shared(cx) {
-            subscriptions.push(cx.observe(&model, |_, _, cx| cx.notify()));
-        }
         let service = thumbs.clone();
         subscriptions.push(cx.on_release(move |_, cx| {
             service.update(cx, |thumbs, cx| thumbs.release(id, cx));
@@ -1513,8 +1509,7 @@ impl Render for FileGrid {
         // The sizes "Folder sizes" measured for this folder (a search's results come from many folders).
         let run = explorer.size_run(&tab.path).filter(|_| !search);
         let (sizes, measuring) = (run.map(|run| run.sizes.clone()), run.is_some_and(|run| run.running));
-        // What Git says of the folder's items, and how they differ from the other pane's (search results have neither).
-        let git = super::file_list::marks_in(cx, tab_id, &tab.path).filter(|_| !search);
+        // How the items differ from the other pane's (search results have none).
         let diffs = explorer.comparison_of(tab_id).filter(|_| !search);
         let diff_same = diffs
             .as_ref()
@@ -1727,7 +1722,6 @@ impl Render for FileGrid {
             located,
             sizes,
             measuring,
-            git,
             diffs,
             recycled,
             gallery,

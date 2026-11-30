@@ -337,10 +337,6 @@ msgstr ""
 msgid "Kind"
 msgstr ""
 
-#: crates/glint-model/src/groups.rs crates/glint-ui/src/components/git/words.rs
-msgid "Git status"
-msgstr ""
-
 #: crates/glint-model/src/groups.rs
 msgid "Later"
 msgstr ""
@@ -402,35 +398,6 @@ msgstr ""
 #: crates/glint-ui/src/components/settings/general.rs
 #: crates/glint-ui/src/components/this_pc/mod.rs
 msgid "Folders"
-msgstr ""
-
-#: crates/glint-model/src/groups.rs crates/glint-ui/src/components/git/words.rs
-msgid "Conflicts"
-msgstr ""
-
-#: crates/glint-model/src/groups.rs crates/glint-ui/src/components/git/words.rs
-#: crates/glint-ui/src/components/menus/mod.rs
-msgid "Changed"
-msgstr ""
-
-#: crates/glint-model/src/groups.rs crates/glint-ui/src/components/git/words.rs
-msgid "Staged"
-msgstr ""
-
-#: crates/glint-model/src/groups.rs
-#: crates/glint-ui/src/components/command_bar/mod.rs
-#: crates/glint-ui/src/components/git/words.rs
-#: crates/glint-ui/src/components/menus/folder.rs
-#: crates/glint-ui/src/components/menus/mod.rs
-msgid "New"
-msgstr ""
-
-#: crates/glint-model/src/groups.rs
-msgid "Ignored"
-msgstr ""
-
-#: crates/glint-model/src/groups.rs
-msgid "Unchanged"
 msgstr ""
 
 #: crates/glint-ui/src/actions.rs
@@ -774,14 +741,6 @@ msgid "Search {folder}"
 msgstr ""
 
 #: crates/glint-ui/src/components/address_bar/find.rs
-msgid "Git's marks are for the open folder only."
-msgstr ""
-
-#: crates/glint-ui/src/components/address_bar/find.rs
-msgid "git: filters this folder, as you type"
-msgstr ""
-
-#: crates/glint-ui/src/components/address_bar/find.rs
 msgid "Clear search"
 msgstr ""
 
@@ -1058,10 +1017,6 @@ msgstr ""
 
 #: crates/glint-ui/src/components/address_bar/search.rs
 msgid "songs by (album: too)"
-msgstr ""
-
-#: crates/glint-ui/src/components/address_bar/search.rs
-msgid "changed in Git (git:new, git:staged…), here"
 msgstr ""
 
 #: crates/glint-ui/src/components/basket_drawer.rs
@@ -1430,6 +1385,11 @@ msgstr ""
 #: crates/glint-ui/src/components/menus/mod.rs
 #: crates/glint-ui/src/components/palette/mod.rs
 msgid "Couldn't open a terminal"
+msgstr ""
+
+#: crates/glint-ui/src/components/command_bar/mod.rs
+#: crates/glint-ui/src/components/menus/folder.rs
+msgid "New"
 msgstr ""
 
 #: crates/glint-ui/src/components/command_bar/mod.rs
@@ -2606,11 +2566,6 @@ msgid "Deleted {date}"
 msgstr ""
 
 #: crates/glint-ui/src/components/file_grid/tile.rs
-#: crates/glint-ui/src/components/git/words.rs
-msgid "Git: left out by .gitignore"
-msgstr ""
-
-#: crates/glint-ui/src/components/file_grid/tile.rs
 #: crates/glint-ui/src/components/file_list/cells.rs
 msgid "label {name}"
 msgstr ""
@@ -2669,7 +2624,6 @@ msgid "{n} more matching lines"
 msgstr ""
 
 #: crates/glint-ui/src/components/file_list/cells.rs
-#: crates/glint-ui/src/components/git/changes.rs
 msgid "Line {n}: {text}"
 msgstr ""
 
@@ -2770,7 +2724,6 @@ msgid "Modified earlier than in the other pane"
 msgstr ""
 
 #: crates/glint-ui/src/components/file_list/diff.rs
-#: crates/glint-ui/src/components/git/row.rs
 msgid "{what}: {name}"
 msgstr ""
 
@@ -3072,380 +3025,6 @@ msgstr ""
 
 #: crates/glint-ui/src/components/gallery_months/mod.rs
 msgid "Months"
-msgstr ""
-
-#: crates/glint-ui/src/components/git/cards.rs
-msgid "Fold the README"
-msgstr ""
-
-#: crates/glint-ui/src/components/git/cards.rs
-msgid "Show the README"
-msgstr ""
-
-#: crates/glint-ui/src/components/git/cards.rs
-msgid "README: {name}"
-msgstr ""
-
-#: crates/glint-ui/src/components/git/cards.rs
-msgid "Don't show READMEs above the list (Settings → Files)"
-msgstr ""
-
-#: crates/glint-ui/src/components/git/cards.rs
-msgid "Don't show READMEs"
-msgstr ""
-
-#: crates/glint-ui/src/components/git/cards.rs
-msgid "README"
-msgstr ""
-
-#: crates/glint-ui/src/components/git/changes.rs
-msgid "In the last commit"
-msgstr ""
-
-#: crates/glint-ui/src/components/git/changes.rs
-msgid "Now"
-msgstr ""
-
-#: crates/glint-ui/src/components/git/changes.rs
-msgid "Couldn't read it from the last commit"
-msgstr ""
-
-#: crates/glint-ui/src/components/git/changes.rs
-msgid ""
-"The last commit's version and this one side by side (by the code's "
-"structure, with Difftastic)"
-msgstr ""
-
-#: crates/glint-ui/src/components/git/changes.rs
-#: crates/glint-ui/src/dialogs/compare_files.rs
-msgid "Side by side"
-msgstr ""
-
-#: crates/glint-ui/src/components/git/changes.rs
-msgid "More changed than is shown here: the first {n} lines."
-msgstr ""
-
-#: crates/glint-ui/src/components/git/changes.rs
-msgid "Removed line {n}: {text}"
-msgstr ""
-
-#: crates/glint-ui/src/components/git/changes.rs
-msgid "Added line {n}: {text}"
-msgstr ""
-
-#: crates/glint-ui/src/components/git/changes.rs
-msgid "Couldn't compare it with the last commit: {error}"
-msgstr ""
-
-#: crates/glint-ui/src/components/git/changes.rs
-#: crates/glint-ui/src/components/preview/states.rs
-#: crates/glint-ui/src/dialogs/marks_import.rs
-msgid "Reading…"
-msgstr ""
-
-#: crates/glint-ui/src/components/git/changes.rs
-msgid "It isn't in a Git repository."
-msgstr ""
-
-#: crates/glint-ui/src/components/git/changes.rs
-msgid "A binary file: what changed in it isn't shown as lines."
-msgstr ""
-
-#: crates/glint-ui/src/components/git/changes.rs
-msgid "Too big to compare here (over 1 MB)."
-msgstr ""
-
-#: crates/glint-ui/src/components/git/changes.rs
-msgid "New: {size}, not in the last commit"
-msgstr ""
-
-#: crates/glint-ui/src/components/git/changes.rs
-msgid "{old} in the last commit, {new} now"
-msgstr ""
-
-#: crates/glint-ui/src/components/git/changes.rs
-msgid "New: not in the last commit"
-msgstr ""
-
-#: crates/glint-ui/src/components/git/changes.rs
-msgid "+{added} −{removed} since the last commit"
-msgstr ""
-
-#: crates/glint-ui/src/components/git/changes.rs
-msgid "since the last commit"
-msgstr ""
-
-#: crates/glint-ui/src/components/git/changes.rs
-msgid "{path}, compared in {took}"
-msgstr ""
-
-#: crates/glint-ui/src/components/git/changes.rs
-msgid ""
-"Nothing changed in its lines since the last commit (its line endings did)."
-msgstr ""
-
-#: crates/glint-ui/src/components/git/changes.rs
-msgid "Nothing changed in its lines since the last commit."
-msgstr ""
-
-#: crates/glint-ui/src/components/git/changes.rs
-msgid "Changes in {name}"
-msgstr ""
-
-#: crates/glint-ui/src/components/git/chip.rs
-msgid "{title}, pane {n}"
-msgstr ""
-
-#: crates/glint-ui/src/components/git/chip.rs
-msgid "Click to copy branch \"{branch}\""
-msgstr ""
-
-#: crates/glint-ui/src/components/git/chip.rs
-msgid "Click to copy commit SHA ({head})"
-msgstr ""
-
-#: crates/glint-ui/src/components/git/chip.rs
-msgid "{label}: {n} — click to filter ({query})"
-msgstr ""
-
-#: crates/glint-ui/src/components/git/chip.rs
-msgid "Filter this folder by {query}"
-msgstr ""
-
-#: crates/glint-ui/src/components/git/chip.rs
-msgid "{n} {label}"
-msgstr ""
-
-#: crates/glint-ui/src/components/git/chip.rs
-msgid "Git status waits for trust"
-msgstr ""
-
-#: crates/glint-ui/src/components/git/chip.rs
-msgid ""
-"This repository's own settings name programs for Git status to run (filter "
-"drivers, or core.fsmonitor), so Glint doesn't look at what changed in it. "
-"Trust it only if you trust where it came from."
-msgstr ""
-
-#: crates/glint-ui/src/components/git/chip.rs
-msgid "Trust this repository"
-msgstr ""
-
-#: crates/glint-ui/src/components/git/chip.rs
-msgid "Git status waits to be asked"
-msgstr ""
-
-#: crates/glint-ui/src/components/git/chip.rs
-msgid ""
-"This repository has too many files (or is on another computer) to look "
-"through on every visit."
-msgstr ""
-
-#: crates/glint-ui/src/components/git/chip.rs
-msgid "Show its status (F5)"
-msgstr ""
-
-#: crates/glint-ui/src/components/git/chip.rs
-msgid "Nothing changed in this folder"
-msgstr ""
-
-#: crates/glint-ui/src/components/git/chip.rs
-msgid "{changes} in this folder and below"
-msgstr ""
-
-#: crates/glint-ui/src/components/git/chip.rs
-msgid "What changed"
-msgstr ""
-
-#: crates/glint-ui/src/components/git/chip.rs
-msgid "Show changes"
-msgstr ""
-
-#: crates/glint-ui/src/components/git/chip.rs
-msgid "Filter this folder to what changed (git:changed)"
-msgstr ""
-
-#: crates/glint-ui/src/components/git/chip.rs
-msgid "Open the repository's folder"
-msgstr ""
-
-#: crates/glint-ui/src/components/git/chip.rs
-msgid "Git: {repository}"
-msgstr ""
-
-#: crates/glint-ui/src/components/git/chip.rs
-msgid "In {name}"
-msgstr ""
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid "Conflict"
-msgstr ""
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid "Git: a merge left conflicts in it"
-msgstr ""
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid "Git: a merge left conflicts in here"
-msgstr ""
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid "Git: changed since it was committed"
-msgstr ""
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid "Git: something in here changed since it was committed"
-msgstr ""
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid "Git: changed and staged for the next commit"
-msgstr ""
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid "Git: changes in here are staged for the next commit"
-msgstr ""
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid "Git: new, not added yet"
-msgstr ""
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid "Git: new files in here, not added yet"
-msgstr ""
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid "at {head}"
-msgstr ""
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid "no commits yet"
-msgstr ""
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid "on {branch}"
-msgstr ""
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid "HEAD detached at {head}"
-msgstr ""
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid "a repository with no commits yet"
-msgstr ""
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid ", tracking {upstream}"
-msgstr ""
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid "Git: {what}{tracking}"
-msgstr ""
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid "{n} commits not on {upstream} yet"
-msgstr ""
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid "{n} commits on {upstream} not here yet"
-msgstr ""
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid "{n} with conflicts"
-msgstr ""
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid "{n} changed"
-msgstr ""
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid "{n} staged"
-msgstr ""
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid "{n} new"
-msgstr ""
-
-#: crates/glint-ui/src/components/git/words.rs
-#: crates/glint-ui/src/components/preview/details.rs
-#: crates/glint-ui/src/components/time_machine/mod.rs
-msgid "Modified"
-msgstr ""
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid "Untracked"
-msgstr ""
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid ", stopped at 4 s: what's shown is what it found by then"
-msgstr ""
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid "Tracks no upstream branch"
-msgstr ""
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid "{n} ahead"
-msgstr ""
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid "{n} behind"
-msgstr ""
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid ", up to date with it (as last fetched)"
-msgstr ""
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid "Tracks"
-msgstr ""
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid "git · waits for trust"
-msgstr ""
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid ""
-"This repository's own settings name programs for Git status to run (filter "
-"drivers or core.fsmonitor), so Glint doesn't look at its status until you "
-"trust it, from the branch in the address bar."
-msgstr ""
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid "git · F5 for status"
-msgstr ""
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid ""
-"This repository has too many files (or is on another computer) to look "
-"through on every visit: F5 shows its status."
-msgstr ""
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid "git · {took} · partial"
-msgstr ""
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid "git · {took}"
-msgstr ""
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid "nothing changed in here"
-msgstr ""
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid "{changes} in here and below"
-msgstr ""
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid ", on {branch}"
-msgstr ""
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid "Git status of this folder in {took}{partial}: {what}{branch}."
-msgstr ""
-
-#: crates/glint-ui/src/components/git/words.rs
-msgid "repo"
 msgstr ""
 
 #: crates/glint-ui/src/components/hop/mod.rs
@@ -4699,14 +4278,6 @@ msgid "The file as it is"
 msgstr ""
 
 #: crates/glint-ui/src/components/preview/choose.rs
-msgid "Changes"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/choose.rs
-msgid "What changed since the last commit (Git)"
-msgstr ""
-
-#: crates/glint-ui/src/components/preview/choose.rs
 msgid "Hex"
 msgstr ""
 
@@ -4866,6 +4437,11 @@ msgstr ""
 #: crates/glint-ui/src/components/time_machine/mod.rs
 #: crates/glint-ui/src/dialogs/history.rs
 msgid "Deleted"
+msgstr ""
+
+#: crates/glint-ui/src/components/preview/details.rs
+#: crates/glint-ui/src/components/time_machine/mod.rs
+msgid "Modified"
 msgstr ""
 
 #: crates/glint-ui/src/components/preview/details.rs
@@ -5419,6 +4995,11 @@ msgid ""
 "Query."
 msgstr ""
 
+#: crates/glint-ui/src/components/preview/states.rs
+#: crates/glint-ui/src/dialogs/marks_import.rs
+msgid "Reading…"
+msgstr ""
+
 #: crates/glint-ui/src/components/preview/table.rs
 msgid "No rows match."
 msgstr ""
@@ -5537,6 +5118,30 @@ msgstr ""
 
 #: crates/glint-ui/src/components/quick_search/search.rs
 msgid "{engine} · {close}{count}{plus} found in {time}{more}"
+msgstr ""
+
+#: crates/glint-ui/src/components/readme/mod.rs
+msgid "Fold the README"
+msgstr ""
+
+#: crates/glint-ui/src/components/readme/mod.rs
+msgid "Show the README"
+msgstr ""
+
+#: crates/glint-ui/src/components/readme/mod.rs
+msgid "README: {name}"
+msgstr ""
+
+#: crates/glint-ui/src/components/readme/mod.rs
+msgid "Don't show READMEs above the list (Settings → Files)"
+msgstr ""
+
+#: crates/glint-ui/src/components/readme/mod.rs
+msgid "Don't show READMEs"
+msgstr ""
+
+#: crates/glint-ui/src/components/readme/mod.rs
+msgid "README"
 msgstr ""
 
 #: crates/glint-ui/src/components/row_facts.rs
@@ -8664,6 +8269,10 @@ msgstr ""
 
 #: crates/glint-ui/src/dialogs/compare_files.rs
 msgid "Compare their bytes"
+msgstr ""
+
+#: crates/glint-ui/src/dialogs/compare_files.rs
+msgid "Side by side"
 msgstr ""
 
 #: crates/glint-ui/src/dialogs/compare_files.rs

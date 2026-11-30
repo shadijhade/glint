@@ -146,12 +146,11 @@ pub(crate) fn init_with(cx: &mut App, housekeeping: bool) {
     cx.set_global(Core { app, events });
 }
 
-/// What src-tauri's `run()` registered with `manage` (lib.rs): the work in flight, the watchers, the
+/// What src-tauri's `run()` registered with `manage` (lib.rs): the work in flight, the folder watcher, the
 /// thumbnail service and the tool installs. Without them core's `State<T>` lookups would panic.
 fn register_states(app: &AppHandle) {
     app.manage(glint_core::AppState::default());
     app.manage(glint_core::watch::FolderWatcher::default());
-    app.manage(glint_core::git::RepoWatcher::default());
     app.manage(glint_core::thumbs::Thumbs::default());
     app.manage(glint_core::tools::Installs::default());
 }

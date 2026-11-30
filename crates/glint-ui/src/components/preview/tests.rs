@@ -13,22 +13,18 @@ use super::sheet::SheetPreview;
 use super::shell::{self, PANE, QUICK_LOOK, ShellHost, State};
 use super::sources::{self, ArchiveFacts, Counts, Media, Native, Probe, Sources};
 use crate::components::file_grid::thumbnail::{self, NoThumbs};
-use crate::components::git::model::{Fut, Source as GitSource, View as GitView};
-use crate::components::git::{self, ChangesView};
 use crate::explorer::fake::{FakeDisk, file, folder};
 use crate::explorer::{self, CompressFormat, Explorer, Measured, NavOptions};
 use crate::kit::prelude::*;
 use crate::platform::preview_host::{Event, PreviewError};
 use crate::testing;
-use glint_model::entries::{FileEntry, GitMark, attr};
-use glint_model::groups::GitMarks;
+use glint_model::entries::{FileEntry, attr};
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
 use gpui_kit::{BackgroundExecutor, Entity, TestAppContext, VisualTestContext};
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::rc::Rc;
-use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 /// A 24-bit BMP of one color: the simplest picture to make by hand, and one GPUI decodes.
@@ -238,51 +234,12 @@ impl Fake {
     }
 }
 
-/// Git's answers for the folder on screen: the marks it says its files have (none: not a repository).
-#[derive(Clone, Default)]
-pub(crate) struct GitFake(Arc<Mutex<Option<GitMarks>>>);
-
-impl GitFake {
-    fn marks(&self) -> Option<GitMarks> {
-        self.0.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).clone()
-    }
-}
-
-impl GitSource for GitFake {
-    fn view(&self, folder: String, _: String, _: Vec<String>, _: bool) -> Fut<Option<GitView>> {
-        let marks = self.marks();
-        Box::pin(async move {
-            Ok(marks.map(|marks| GitView {
-                root: folder,
-                branch: Some("main".into()),
-                marks: Arc::new(marks),
-                ..Default::default()
-            }))
-        })
-    }
-
-    fn cancel(&self, _: &str) {}
-
-    fn watch(&self, _: Vec<String>) {}
-
-    fn diff(&self, _: String) -> Fut<Option<glint_core::git::FileDiff>> {
-        Box::pin(async { Ok(None) })
-    }
-
-    fn head_copy(&self, _: String) -> Fut<Option<String>> {
-        Box::pin(async { Ok(None) })
-    }
-
-    fn head_discard(&self, _: String) {}
-}
-
 /// The pane in a window over a fake disk, with real pictures in a temp folder.
 pub(crate) struct Env {
     pub visual: VisualTestContext,
     pub executor: BackgroundExecutor,
     pub fake: Rc<Fake>,
     pub disk: FakeDisk,
-    pub git: GitFake,
     pub explorer: Entity<Explorer>,
     pub pane: Entity<PreviewPane>,
     pub dir: PathBuf,
@@ -398,25 +355,6 @@ impl Env {
         body.downcast::<T>().ok()
     }
 
-    /// Says Git has these marks (lowercase name, mark) for the folder on screen, and lets the model hear it.
-    pub fn git_marks(&mut self, marks: &[(&str, GitMark)]) {
-        let mut all = GitMarks::new();
-        for (name, mark) in marks {
-            all.insert((*name).to_string(), *mark);
-        }
-        *self.git.0.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(all);
-        let tab = self.explorer.read_with(&self.visual, |e, _| e.active_tab_id());
-        let folder = self.folder.clone();
-        // (A folder that was not a repository has no run to refresh: the model is asked outright.)
-        self.visual
-            .update(|_, cx| git::shared(cx).update(cx, |git, cx| git.refresh(tab, &folder, true, cx)));
-        let probe = self.path("notes.txt");
-        self.until("git has the marks", |env| {
-            env.visual
-                .update(|_, cx| git::mark_of(cx, &probe).is_some() || marks.is_empty())
-        });
-    }
-
     pub fn picture(&mut self) -> Entity<PictureView> {
         self.body_as::<PictureView>().expect("a picture is shown")
     }
@@ -489,13 +427,10 @@ pub(crate) fn setup(cx: &mut TestAppContext) -> Env {
     disk.folder(&folder_path, entries(&folder_path));
     disk.folder(&format!("{folder_path}\\sub"), vec![]);
     let fake = Rc::new(Fake::default());
-    let git = GitFake::default();
-    let git_source = git.clone();
     cx.update(|cx| {
         explorer::init_with(cx, disk.source());
         sources::init_with(cx, fake.sources());
         thumbnail::init_with(cx, Rc::new(NoThumbs));
-        git::init_with(cx, Rc::new(git_source));
     });
     let executor = cx.executor();
     let (mut visual, pane) = testing::open_window(cx, |window, cx| cx.new(|cx| PreviewPane::new(window, cx)));
@@ -510,7 +445,6 @@ pub(crate) fn setup(cx: &mut TestAppContext) -> Env {
         executor,
         fake,
         disk,
-        git,
         explorer,
         pane,
         dir,
@@ -746,32 +680,6 @@ fn a_workbook_shows_a_table_or_windows_previewer(cx: &mut TestAppContext) {
     view.update(&mut env.visual, |c, _| c.view = View::File);
 }
 
-#[gpui_kit::test]
-fn a_file_git_has_a_change_for_has_a_changes_view(cx: &mut TestAppContext) {
-    let _guard = testing::lock();
-    let mut env = setup(cx);
-    env.select("notes.txt");
-    assert!(!env.has("Changes"), "outside a repository there are no changes to show");
-    env.git_marks(&[("notes.txt", GitMark::Modified), ("readme.md", GitMark::Ignored)]);
-    assert!(env.has("Changes"), "the button arrives with the mark");
-    let index = {
-        let frame = env.entry_view().expect("shown");
-        frame.read_with(&env.visual, |v, _| assert!(v.has_changes()));
-        // File, Changes, Hex.
-        1usize
-    };
-    env.click(("preview-view", index));
-    assert_eq!(env.body(), Some(Body::Changes));
-    assert!(env.body_as::<ChangesView>().is_some());
-    // An ignored file has none, and neither has a folder.
-    env.select("readme.md");
-    assert!(!env.has("Changes"));
-    env.select("sub");
-    assert!(!env.has("Changes"));
-    let view = env.visual.update(|_, cx| chosen(cx));
-    view.update(&mut env.visual, |c, _| c.view = View::File);
-}
-
 // ---- Compare, File X-Ray and Zip ----------------------------------------------------------------------------
 
 #[gpui_kit::test]
@@ -855,7 +763,7 @@ fn items_that_cannot_be_changed_are_not_offered_zip_or_compare(cx: &mut TestAppC
     assert!(!env.has_id("preview-zip") && !env.has_id("preview-compare") && !env.has_id("preview-rename"));
 }
 
-// ---- Folder sizes and the repository's card -----------------------------------------------------------------
+// ---- Folder sizes -------------------------------------------------------------------------------------------
 
 #[gpui_kit::test]
 fn a_folder_offers_to_calculate_folder_sizes_and_shows_its_size_once_measured(cx: &mut TestAppContext) {

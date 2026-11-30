@@ -446,8 +446,8 @@ pub struct Stage {
     pub ms: f64,
 }
 
-/// The stages of showing the folder: reading it, getting it on screen, and measuring its folders. The Git status stage
-/// is `git::stage` and the thumbnails' [`thumbs_stage`]; the bar adds them after these.
+/// The stages of showing the folder: reading it, getting it on screen, and measuring its folders. The bar adds the
+/// thumbnails' ([`thumbs_stage`]) after these.
 pub fn stages(s: &Summary) -> Vec<Stage> {
     let mut out = Vec::new();
     if let (Some(ms), Some(engine)) = (s.read_ms, s.engine) {

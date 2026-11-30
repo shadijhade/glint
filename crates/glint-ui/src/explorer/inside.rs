@@ -94,7 +94,6 @@ fn is_word(term: &str) -> bool {
                 | "duration"
                 | "artist"
                 | "album"
-                | "git"
         ),
         None => true,
     }
@@ -445,7 +444,7 @@ impl Explorer {
         };
         // The filters of the search narrow these files as they narrow the names (`ext:pdf budget`).
         let filters = inside_filters(&run.query);
-        let test = matcher(&filters, None, None);
+        let test = matcher(&filters, None);
         let mut refused: HashSet<String> = HashSet::new();
         let mut fresh: Vec<FileEntry> = Vec::new();
         for entry in entries {

@@ -1,7 +1,7 @@
 //! Comparing two files. glint-core's `filediff.rs` does the comparing.
 //!
-//! - [`open`] (two paths) and [`open_sides`] (labels, temp copies, on close).
-//! - [`Side`]: a side's path, label and whether it is a temp copy.
+//! - [`open`]: two files, by their paths.
+//! - [`Side`]: one of them.
 //! - [`CompareDialog`]: Text, Pictures, Bytes, Swap.
 //! - [`TextModel`]: the comparison.
 //! - [`TextPane`]: the rows, the toolbar and the find bar.
@@ -28,8 +28,7 @@
 //! **Opening it.** `MenuEvent::Compare { left, right }` (the menus' "Compare … and …", "Compare with … in the
 //! other pane") and the `CompareFiles` action (Ctrl+M, with the two files selected or one in each pane) call
 //! `dialogs::compare_files::open(window, cx, left, right)`. The Versions dialog's `Request::CompareFiles { then,
-//! now }` calls it with the made copy as `left`; the Changes view's "side by side" calls [`open_sides`] with
-//! [`Side::named`] ("In the last commit", a temp copy, then "Now") and an `on_close` that discards the copy.
+//! now }` calls it with the made copy as `left`.
 //!
 //! **Details:**
 //! - The first Enter in the find box goes to the first match.
@@ -84,37 +83,20 @@ const KEPT_WINDOWS: usize = 24;
 
 // ---- The two files ----------------------------------------------------------------------------------------
 
-/// One of the two files: its path, and what to call it when its name doesn't say ("In the last commit").
+/// One of the two files.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Side {
     pub path: String,
-    pub label: Option<String>,
-    /// A temp copy (out of a backup or the last commit): its folder isn't named.
-    pub temp: bool,
 }
 
 impl Side {
-    /// A plain file.
     pub fn new(path: impl Into<String>) -> Self {
-        Self {
-            path: path.into(),
-            label: None,
-            temp: false,
-        }
+        Self { path: path.into() }
     }
 
-    /// A file shown under `label`, possibly a temp copy.
-    pub fn named(path: impl Into<String>, label: impl Into<String>, temp: bool) -> Self {
-        Self {
-            path: path.into(),
-            label: Some(label.into()),
-            temp,
-        }
-    }
-
-    /// What it is called: its label, else its file name.
+    /// Its file name.
     pub fn name(&self) -> String {
-        self.label.clone().unwrap_or_else(|| base_name(&self.path).to_string())
+        base_name(&self.path).to_string()
     }
 }
 
@@ -1370,14 +1352,6 @@ impl TextPane {
                             })
                             .child(isolate(name)),
                     )
-                    .when(side.label.is_some(), |this| {
-                        this.child(
-                            div()
-                                .truncate()
-                                .text_color(t.muted_foreground)
-                                .child(isolate(base_name(&side.path).to_string())),
-                        )
-                    })
                     .into_any_element()
             })
             .collect();
@@ -3112,9 +3086,6 @@ enum Body {
     Bytes(Entity<BytesPane>),
 }
 
-/// What runs once the comparison is gone (a temp copy is removed).
-pub type OnClose = Box<dyn FnOnce(&mut App)>;
-
 /// What the views are made of, besides the two files.
 #[derive(Clone)]
 struct Wiring {
@@ -3135,19 +3106,15 @@ pub struct CompareDialog {
     pictures: bool,
     body: Body,
     body_subscription: Option<Subscription>,
-    on_close: Option<OnClose>,
-    _release: Subscription,
 }
 
 impl CompareDialog {
-    /// A comparison of `left` and `right`, comparing at once. `on_close` runs when it is gone (a temp copy is
-    /// removed).
+    /// A comparison of `left` and `right`, comparing at once.
     pub fn new(
         backend: Arc<dyn Backend>,
         tools: Option<Entity<Tools>>,
         left: Side,
         right: Side,
-        on_close: Option<OnClose>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
@@ -3157,11 +3124,6 @@ impl CompareDialog {
             tools,
             focus: cx.focus_handle(),
         };
-        let release = cx.on_release(|this, cx| {
-            if let Some(on_close) = this.on_close.take() {
-                on_close(cx);
-            }
-        });
         let view = if pictures { View::Pictures } else { View::Text };
         let (body, body_subscription) = Self::build_body(view, &wiring, left.clone(), right.clone(), window, cx);
         window.focus(&wiring.focus, cx);
@@ -3174,8 +3136,6 @@ impl CompareDialog {
             pictures,
             body,
             body_subscription,
-            on_close,
-            _release: release,
         }
     }
 
@@ -3270,19 +3230,11 @@ impl CompareDialog {
         t!("Compare “{a}” and “{b}”", a = isolate(a.name()), b = isolate(b.name()))
     }
 
-    /// Where the files are: each folder once, leaving out a temp copy.
+    /// Where the files are: each folder once.
     fn subtitle(&self) -> String {
         let (a, b) = self.sides();
-        let mut folders: Vec<String> = Vec::new();
-        for side in [&a, &b].into_iter().filter(|s| !s.temp) {
-            let folder = parent_path(&side.path);
-            if !folders.contains(&folder) {
-                folders.push(folder);
-            }
-        }
-        if folders.is_empty() {
-            folders.push(parent_path(&a.path));
-        }
+        let mut folders = vec![parent_path(&a.path), parent_path(&b.path)];
+        folders.dedup();
         folders.join("  ·  ")
     }
 
@@ -3437,14 +3389,6 @@ impl CompareDialog {
                             .text_color(t.foreground)
                             .child(isolate(side.name())),
                     )
-                    .when(side.label.is_some(), |this| {
-                        this.child(
-                            div()
-                                .truncate()
-                                .text_color(t.muted_foreground)
-                                .child(isolate(base_name(&side.path).to_string())),
-                        )
-                    })
             }))
     }
 }
@@ -3525,16 +3469,18 @@ fn close_requested(view: &Entity<CompareDialog>, window: &mut Window, cx: &mut A
 /// Opens two files side by side (`MenuEvent::Compare { left, right }` and the `CompareFiles` action call this): text,
 /// or pictures when both are, or bytes.
 pub fn open(window: &mut Window, cx: &mut App, left: String, right: String) {
-    open_sides(window, cx, Side::new(left), Side::new(right), None);
-}
-
-/// [`open`] with each file's label and whether it is a temp copy, and what to do once the comparison is gone.
-pub fn open_sides(window: &mut Window, cx: &mut App, left: Side, right: Side, on_close: Option<OnClose>) {
     let tools = super::action_run::tools_model(cx);
-    open_with(window, cx, Arc::new(CoreBackend), tools, left, right, on_close);
+    open_with(
+        window,
+        cx,
+        Arc::new(CoreBackend),
+        tools,
+        Side::new(left),
+        Side::new(right),
+    );
 }
 
-/// [`open_sides`] for a given backend (tests pass a fake).
+/// [`open`] for a given backend (tests pass a fake).
 pub fn open_with(
     window: &mut Window,
     cx: &mut App,
@@ -3542,9 +3488,8 @@ pub fn open_with(
     tools: Option<Entity<Tools>>,
     left: Side,
     right: Side,
-    on_close: Option<OnClose>,
 ) -> Entity<CompareDialog> {
-    let view = cx.new(|cx| CompareDialog::new(backend, tools, left, right, on_close, window, cx));
+    let view = cx.new(|cx| CompareDialog::new(backend, tools, left, right, window, cx));
     let rem = theme::rem_size(cx);
     // min(96vw, 120rem).
     let width = (window.viewport_size().width * 0.96).min(rem * 120.).max(px(480.));
@@ -3574,7 +3519,6 @@ mod tests {
     use crate::testing;
     use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
     use gpui_kit::{TestAppContext, VisualTestContext};
-    use std::cell::RefCell;
     use std::sync::Mutex;
     use std::time::Duration;
 
@@ -3802,12 +3746,8 @@ mod tests {
     }
 
     #[test]
-    fn a_side_is_named_by_its_label_or_its_file() {
+    fn a_side_is_named_by_its_file() {
         assert_eq!(Side::new("C:\\a\\تقرير.txt").name(), "تقرير.txt");
-        assert_eq!(
-            Side::named("C:\\tmp\\x", "In the last commit", true).name(),
-            "In the last commit"
-        );
         assert!(is_picture("C:\\a\\photo.PNG"));
         assert!(!is_picture("C:\\a\\notes.txt"));
     }
@@ -4037,22 +3977,16 @@ mod tests {
         panic!("{what} never happened");
     }
 
-    fn open_fake(
-        cx: &mut VisualTestContext,
-        fake: &Arc<Fake>,
-        left: Side,
-        right: Side,
-        on_close: Option<OnClose>,
-    ) -> Entity<CompareDialog> {
+    fn open_fake(cx: &mut VisualTestContext, fake: &Arc<Fake>, left: Side, right: Side) -> Entity<CompareDialog> {
         let backend: Arc<dyn Backend> = fake.clone();
-        let dialog = cx.update(|window, cx| open_with(window, cx, backend, None, left, right, on_close));
+        let dialog = cx.update(|window, cx| open_with(window, cx, backend, None, left, right));
         cx.run_until_parked();
         dialog
     }
 
     /// Opens `a.txt` and `b.txt` of the fake and waits for their rows.
     fn open_texts(cx: &mut VisualTestContext, fake: &Arc<Fake>) -> Entity<CompareDialog> {
-        let dialog = open_fake(cx, fake, Side::new("C:\\w\\a.txt"), Side::new("C:\\w\\b.txt"), None);
+        let dialog = open_fake(cx, fake, Side::new("C:\\w\\a.txt"), Side::new("C:\\w\\b.txt"));
         settle(cx, "the rows", |cx| has(cx, "Side by side"));
         dialog
     }
@@ -4193,24 +4127,6 @@ mod tests {
     }
 
     #[gpui_kit::test]
-    fn a_side_with_a_label_is_called_by_it(cx: &mut TestAppContext) {
-        let _guard = testing::lock();
-        let mut visual = window(cx);
-        let fake = pair();
-        let _dialog = open_fake(
-            &mut visual,
-            &fake,
-            Side::new("C:\\w\\a.txt"),
-            Side::named("C:\\w\\b.txt", "In the last commit", true),
-            None,
-        );
-        settle(&mut visual, "the rows", |cx| has(cx, "Side by side"));
-        // The label is its name; the file name is shown beside it.
-        assert!(has(&mut visual, "In the last commit"));
-        assert!(has(&mut visual, "Compare a.txt and In the last commit"));
-    }
-
-    #[gpui_kit::test]
     fn escape_closes_the_comparison(cx: &mut TestAppContext) {
         let _guard = testing::lock();
         let mut visual = window(cx);
@@ -4223,36 +4139,6 @@ mod tests {
         });
         visual.run_until_parked();
         visual.update(|window, cx| assert!(!window.has_active_dialog(cx), "Escape closes it"));
-    }
-
-    #[gpui_kit::test]
-    fn on_close_runs_once_when_the_comparison_is_gone(cx: &mut TestAppContext) {
-        let _guard = testing::lock();
-        let mut visual = window(cx);
-        let fake = pair();
-        let closed = Rc::new(RefCell::new(0));
-        let flag = closed.clone();
-        // The dialog layer holds the dialog until its exit has finished; the release hook is the dialog's own.
-        let backend: Arc<dyn Backend> = fake.clone();
-        let dialog = visual.update(|window, cx| {
-            cx.new(|cx| {
-                CompareDialog::new(
-                    backend,
-                    None,
-                    Side::named(r"C:\w\a.txt", "In the last commit", true),
-                    Side::new(r"C:\w\b.txt"),
-                    Some(Box::new(move |_| *flag.borrow_mut() += 1)),
-                    window,
-                    cx,
-                )
-            })
-        });
-        visual.run_until_parked();
-        assert_eq!(*closed.borrow(), 0);
-        drop(dialog);
-        visual.update(|_, _| ());
-        visual.run_until_parked();
-        assert_eq!(*closed.borrow(), 1, "on_close ran once");
     }
 
     #[gpui_kit::test]
@@ -4454,7 +4340,6 @@ mod tests {
             &fake,
             Side::new("C:\\w\\تقرير.txt"),
             Side::new("C:\\w\\نسخة.txt"),
-            None,
         );
         settle(&mut visual, "the rows", |cx| has(cx, "Side by side"));
         // Names appear as the files are called, without the layout-only isolates, in the order given.
@@ -4522,13 +4407,7 @@ mod tests {
         let fake = pair();
         fake.put_bytes("C:\\w\\a.txt", b"MZ\0\0\x01\x02\x03");
         fake.put_bytes("C:\\w\\b.txt", b"MZ\0\0\x01\x09\x03\x04");
-        let dialog = open_fake(
-            &mut visual,
-            &fake,
-            Side::new("C:\\w\\a.txt"),
-            Side::new("C:\\w\\b.txt"),
-            None,
-        );
+        let dialog = open_fake(&mut visual, &fake, Side::new("C:\\w\\a.txt"), Side::new("C:\\w\\b.txt"));
         settle(&mut visual, "the note", |cx| {
             has(cx, "They aren't text: their bytes can be compared.")
         });
@@ -4552,13 +4431,7 @@ mod tests {
         });
         fake.put_bytes("C:\\w\\a.log", b"x");
         fake.put_bytes("C:\\w\\b.log", b"y");
-        let _dialog = open_fake(
-            &mut visual,
-            &fake,
-            Side::new("C:\\w\\a.log"),
-            Side::new("C:\\w\\b.log"),
-            None,
-        );
+        let _dialog = open_fake(&mut visual, &fake, Side::new("C:\\w\\a.log"), Side::new("C:\\w\\b.log"));
         settle(&mut visual, "the note", |cx| {
             has(cx, "Too big to compare as text here (over 8 MB).")
         });
@@ -4575,7 +4448,6 @@ mod tests {
             &fake,
             Side::new("C:\\w\\a.txt"),
             Side::new("C:\\w\\missing.txt"),
-            None,
         );
         settle(&mut visual, "the error", |cx| {
             has(cx, "Couldn't open C:\\w\\missing.txt: not found")
@@ -4587,7 +4459,7 @@ mod tests {
     }
 
     fn open_bytes(cx: &mut VisualTestContext, fake: &Arc<Fake>) -> (Entity<CompareDialog>, Entity<BytesPane>) {
-        let dialog = open_fake(cx, fake, Side::new("C:\\w\\a.bin"), Side::new("C:\\w\\b.bin"), None);
+        let dialog = open_fake(cx, fake, Side::new("C:\\w\\a.bin"), Side::new("C:\\w\\b.bin"));
         cx.update(|window, cx| {
             dialog.update(cx, |d, cx| d.set_view(View::Bytes, window, cx));
         });
@@ -4713,7 +4585,7 @@ mod tests {
         let b = write_bmp("b.bmp", 8, 4, [10, 20, 30, 255]);
         let c = write_bmp("c.bmp", 8, 4, [200, 20, 30, 255]);
         let fake = Fake::with(&[]);
-        let dialog = open_fake(&mut visual, &fake, Side::new(&a), Side::new(&b), None);
+        let dialog = open_fake(&mut visual, &fake, Side::new(&a), Side::new(&b));
         assert_eq!(
             dialog.read_with(&visual, |d, _| d.views()),
             [View::Text, View::Pictures, View::Bytes]

@@ -672,6 +672,43 @@ pub fn label_wash(color: u32, cx: &App) -> Hsla {
     wash
 }
 
+/// The colors of the compare marks, and (amber) of the bars over a closed folder and a search that stopped early.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Tone {
+    Amber,
+    Emerald,
+    Sky,
+}
+
+impl Tone {
+    /// Tailwind's shades 300, 400, 500 and 700 of it, sRGB.
+    fn shades(self) -> [u32; 4] {
+        match self {
+            Tone::Amber => [0xfcd34d, 0xfbbf24, 0xf59e0b, 0xb45309],
+            Tone::Emerald => [0x6ee7b7, 0x34d399, 0x10b981, 0x047857],
+            Tone::Sky => [0x7dd3fc, 0x38bdf8, 0x0ea5e9, 0x0369a1],
+        }
+    }
+
+    /// A tinted fill of it (`bg-amber-500/15`).
+    pub fn tint(self, alpha: f32) -> Hsla {
+        let [_, _, fill, _] = self.shades();
+        Hsla::from(rgb(fill)).opacity(alpha)
+    }
+
+    /// Text on a tint, in a badge (`text-amber-700 dark:text-amber-300`).
+    pub fn badge_text(self, dark: bool) -> Hsla {
+        let [light, _, _, deep] = self.shades();
+        rgb(if dark { light } else { deep }).into()
+    }
+
+    /// Text in a bar over the files (`text-amber-700 dark:text-amber-400`).
+    pub fn bar_text(self, dark: bool) -> Hsla {
+        let [_, light, _, deep] = self.shades();
+        rgb(if dark { light } else { deep }).into()
+    }
+}
+
 /// The material Windows can draw: Mica Alt (as File Explorer has) from Windows 11 22H2, Mica on the first
 /// Windows 11, nothing before.
 fn supported_material() -> Option<WindowBackgroundAppearance> {

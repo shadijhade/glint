@@ -88,13 +88,12 @@ pub use kinds::on_disk;
 pub use spec::{Badge, Command, Entry, Head, HeadPicture, Node, Run, Task, Tone, key_text, visible_items};
 pub use view::{MenuView, MenuViewEvent};
 
-use crate::components::git;
 use crate::core_bridge::{self, main_window};
 use crate::explorer::{NavOptions, try_explorer};
 use crate::kit::prelude::*;
 use crate::{aware, i18n, persistence, state, t};
 use glint_model::aware::Probed;
-use glint_model::entries::{FileEntry, GitMark, is_archived, is_closed, is_recycled};
+use glint_model::entries::{FileEntry, is_archived, is_closed, is_recycled};
 use glint_model::paths::{base_name, is_folder_path};
 use gpui_kit::{Anchor, anchored, deferred};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -169,7 +168,6 @@ struct FolderHead {
     entry: FileEntry,
     title: SharedString,
     items: Option<usize>,
-    branch: Option<SharedString>,
 }
 
 /// A menu asked for that waits its breath ([`LOOK_FIRST`]) for what is being found out about its one item.
@@ -295,16 +293,11 @@ impl MenuHost {
         with_head(nodes, head(), extra)
     }
 
-    /// What the head needs besides the items and the answers: the time, and Git's word for the one item.
+    /// What the head needs besides the items and the answers: the time, and what the one file's checksums say.
     fn extras(one: Option<&FileEntry>, cx: &App) -> head::Extras {
         let now = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map_or(0, |d| d.as_millis());
-        let git_word = one.and_then(|entry| match git::mark_of(cx, &entry.path) {
-            Some(GitMark::Untracked) => Some(t!("New")),
-            _ if git::has_changes_view(cx, entry) => Some(t!("Changed")),
-            _ => None,
-        });
         // What the one file's checksums say about the checksum on the clipboard.
         let checksum = one.and_then(|entry| {
             let aware = aware::try_shared(cx)?;
@@ -313,7 +306,6 @@ impl MenuHost {
         });
         head::Extras {
             now: i64::try_from(now).unwrap_or(i64::MAX),
-            git: git_word,
             checksum,
         }
     }
@@ -341,16 +333,15 @@ impl MenuHost {
         Self::dressed(nodes, head, extra, cx)
     }
 
-    /// The folder's own menu, dressed: its name, how many items it shows and its branch in the head.
+    /// The folder's own menu, dressed: its name and how many items it shows in the head.
     fn folder_nodes(
         nodes: Vec<Node>,
         title: SharedString,
         items: Option<usize>,
-        branch: Option<SharedString>,
         probed: Option<&Probed>,
         cx: &App,
     ) -> Vec<Node> {
-        let head = || head::folder_head_with(title, items, branch, probed);
+        let head = || head::folder_head_with(title, items, probed);
         Self::dressed(nodes, head, Vec::new(), cx)
     }
 
@@ -373,12 +364,7 @@ impl MenuHost {
         let Some(open) = &self.open else { return };
         if let Some(folder) = &open.folder {
             let probed = aware::try_shared(cx).and_then(|aware| aware.read(cx).probed(&folder.entry).cloned());
-            let head = head::folder_head_with(
-                folder.title.clone(),
-                folder.items,
-                folder.branch.clone(),
-                probed.as_ref(),
-            );
+            let head = head::folder_head_with(folder.title.clone(), folder.items, probed.as_ref());
             open.view.update(cx, |view, cx| view.set_head(head, cx));
             return;
         }
@@ -659,7 +645,7 @@ impl MenuHost {
     /// Shows the folder's own menu at `at`, with what is known about the folder now.
     fn show_background(&mut self, pane: usize, at: Point<Pixels>, window: &mut Window, cx: &mut Context<Self>) {
         let Some(explorer) = try_explorer(cx) else { return };
-        let (folder, view, title, rows, tab_id) = {
+        let (folder, view, title, rows) = {
             let ex = explorer.read(cx);
             let settings = state::settings(cx);
             let Some(tab) = ex.pane_tab(pane) else { return };
@@ -695,15 +681,11 @@ impl MenuHost {
                 },
                 Self::folder_title(&tab.path, cx),
                 tab.rows.len(),
-                tab.id,
             )
         };
         let mut ctx = self.folder_ctx(&folder, cx);
         ctx.view = Some(view);
         let nodes = folder_menu(&folder, true, &ctx);
-        let branch = git::view_of(cx, tab_id)
-            .and_then(|view| view.branch.clone())
-            .map(SharedString::from);
         let entry = Self::folder_shown(pane, cx);
         let probed = entry
             .as_ref()
@@ -712,9 +694,8 @@ impl MenuHost {
             entry,
             title: title.clone(),
             items: Some(rows),
-            branch: branch.clone(),
         });
-        let nodes = Self::folder_nodes(nodes, title, Some(rows), branch, probed.as_ref(), cx);
+        let nodes = Self::folder_nodes(nodes, title, Some(rows), probed.as_ref(), cx);
         let label = t!("Folder menu");
         self.show(
             Shown {
@@ -735,7 +716,7 @@ impl MenuHost {
         let pane = try_explorer(cx).map_or(0, |e| e.read(cx).active_pane());
         let ctx = self.folder_ctx(folder, cx);
         let nodes = folder_menu(folder, false, &ctx);
-        let nodes = Self::folder_nodes(nodes, Self::folder_title(folder, cx), None, None, None, cx);
+        let nodes = Self::folder_nodes(nodes, Self::folder_title(folder, cx), None, None, cx);
         let label = t!("Folder menu");
         self.show(
             Shown {
