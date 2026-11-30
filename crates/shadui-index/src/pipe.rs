@@ -8,6 +8,7 @@ use crate::update::{self, UpdateError, Updater};
 use crate::win::{self, Handle, SecurityDescriptor, os_error, wide};
 use std::collections::VecDeque;
 use std::io::{self, Read, Write};
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 use std::thread::{self, JoinHandle};
@@ -390,16 +391,30 @@ impl WorkerPool {
             let Some(pipe) = pipe else {
                 break;
             };
-            answer_connection(
-                pipe,
-                &io_event,
-                &self.stop_event,
-                &self.stopping,
-                &self.active,
-                &self.engine,
-                self.updater.as_deref(),
-            );
+            let answer = || {
+                answer_connection(
+                    pipe,
+                    &io_event,
+                    &self.stop_event,
+                    &self.stopping,
+                    &self.active,
+                    &self.engine,
+                    self.updater.as_deref(),
+                )
+            };
+            // A panic closes its own connection, and this worker continues. If the thread ended, `active` and
+            // `total_workers` would stay too high: the service would run out of connections, and `shutdown` would
+            // never return.
+            let answered = catch_unwind(AssertUnwindSafe(answer));
             self.active.fetch_sub(1, Ordering::SeqCst);
+            if let Err(panic) = answered {
+                let text = panic.downcast_ref::<&str>().copied();
+                let text = text.or_else(|| panic.downcast_ref::<String>().map(String::as_str));
+                self.engine.log.line(&format!(
+                    "answering a request panicked: {}",
+                    text.unwrap_or("no message")
+                ));
+            }
         }
         let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
         state.total_workers = state.total_workers.saturating_sub(1);
@@ -1266,5 +1281,33 @@ mod tests {
             "stop should not wait on keepalive timeout"
         );
         drop(pipe);
+    }
+
+    #[test]
+    fn a_panic_ends_only_its_own_connection() {
+        // This name lies outside the index's names, so listing its folder panics.
+        let mut tree = sample();
+        let link = tree.recs[21].first_link;
+        tree.links[link as usize].name = u32::MAX;
+        let name = test_pipe("panic");
+        let me = win::current_user_sid().unwrap();
+        let dacl = format!("{}(A;;GA;;;{me})", sddl(&[]));
+        let server = serve_on(&name, Engine::with_tree('T', tree), &dacl, None).unwrap();
+        let connect = || client::connect_to(&name, &|_: &str| true).unwrap();
+        // One more than the server answers at once, so a panic that kept its place would show.
+        for _ in 0..=MAX_CLIENTS {
+            let listed = client::list_on(connect(), r"T:\Users\me");
+            assert!(matches!(listed, Err(Error::Io(_))), "{listed:?}");
+        }
+        assert_eq!(client::status_on(connect()).unwrap().volumes.len(), 1);
+
+        let (stopped, stops) = std::sync::mpsc::channel();
+        thread::spawn(move || {
+            server.stop();
+            let _ = stopped.send(());
+        });
+        stops
+            .recv_timeout(Duration::from_secs(10))
+            .expect("the server stops after a panic");
     }
 }
