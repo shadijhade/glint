@@ -654,11 +654,6 @@ fn take_back_in(journal: &str, data: Option<&Path>, w: &World) -> Result<Vec<Out
     Ok(outcomes)
 }
 
-/// Whether `source` (a `tag.dat`) was brought in before, as it is now or as it was.
-pub fn brought_in(source: &str) -> bool {
-    crate::tools::data_dir().is_some_and(|d| load(&d).sources.contains_key(&path_key(source)))
-}
-
 /// The XYplorer file to follow if it changed since it was read (one `stat`), and the options to plan it again
 /// with: the newest source that was brought in, when its date or size isn't what is remembered.
 fn changed_source(data: &Path) -> Option<(String, ImportOptions)> {

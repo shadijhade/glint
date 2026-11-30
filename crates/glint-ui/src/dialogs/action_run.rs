@@ -278,12 +278,12 @@ pub fn offer_undo(report: &Report, what: &str, window: &mut Window, cx: &mut App
 
 // ---- Tools --------------------------------------------------------------------------------------------------
 
-/// The tools model the install cards read, made with a window (`None` without core, which never happens in the
-/// app). It looks for every tool as it is made.
-pub fn tools_model(window: &mut Window, cx: &mut App) -> Option<Entity<Tools>> {
+/// The tools model the install cards read (`None` without core, which never happens in the app). It looks for
+/// every tool as it is made.
+pub fn tools_model(cx: &mut App) -> Option<Entity<Tools>> {
     let core = cx.try_global::<core_bridge::Core>()?;
     let backend: Arc<dyn SettingsBackend> = Arc::new(SettingsCoreBackend::new(core.app.clone()));
-    Some(cx.new(|cx| Tools::new(backend, window, cx)))
+    Some(cx.new(|cx| Tools::new(backend, cx)))
 }
 
 /// The tools a dialog needs and the cards that install them.
@@ -297,12 +297,8 @@ pub struct Tooling {
 
 impl Tooling {
     /// Looks for the tools through `backend`; with none (nothing to wait for) every tool counts as there.
-    pub fn from_backend<V: 'static>(
-        backend: Option<Arc<dyn SettingsBackend>>,
-        window: &mut Window,
-        cx: &mut Context<V>,
-    ) -> Self {
-        let tools = backend.map(|backend| cx.new(|cx| Tools::new(backend, window, cx)));
+    pub fn from_backend<V: 'static>(backend: Option<Arc<dyn SettingsBackend>>, cx: &mut Context<V>) -> Self {
+        let tools = backend.map(|backend| cx.new(|cx| Tools::new(backend, cx)));
         Self {
             tools,
             #[cfg(test)]

@@ -7,11 +7,11 @@ use crate::fsx::{self, blocking};
 use crate::host::Window;
 use glint_model::entries::{FileEntry, RawEntry, with_details};
 use glint_model::paths::join_path;
-use glint_model::time_machine::{Moment, MomentSource, RestoreSource, TimeEntry, diff_entries, merge_moments};
+use glint_model::time_machine::{Moment, MomentSource, RestoreSource, TimeEntry, diff_entries};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex};
 
 static STAGE_SEQ: AtomicU64 = AtomicU64::new(1);
 
@@ -104,8 +104,8 @@ fn usn_moments(folder: &str) -> Vec<Moment> {
 }
 
 /// Receives a batch of moments as soon as one source has them. Batches arrive in whatever order the sources
-/// finish (Git is usually first), possibly from several threads at once; the receiver merges them with
-/// [`merge_moments`], whose order depends only on the moments, so the timeline reads the same whichever came first.
+/// finish (Git is usually first), possibly from several threads at once; the receiver merges them with glint-model's
+/// `merge_moments`, whose order depends only on the moments, so the timeline reads the same whichever came first.
 pub type MomentSink = Arc<dyn Fn(Vec<Moment>) + Send + Sync>;
 
 /// Streams every historical moment available for `folder` to `sink`: Windows shadow copies, Git commits and the
@@ -116,19 +116,6 @@ pub async fn stream_moments(folder: String, sink: MomentSink) -> Result<(), Stri
         Ok(())
     })
     .await
-}
-
-/// Collects all historical moments available for `folder` across VSS shadow copies, Git commits and the NTFS
-/// USN journal, newest first, once every source has answered.
-pub async fn folder_moments(folder: String) -> Result<Vec<Moment>, String> {
-    let all = Arc::new(Mutex::new(Vec::new()));
-    let sink: MomentSink = {
-        let all = all.clone();
-        Arc::new(move |batch| all.lock().unwrap_or_else(|e| e.into_inner()).extend(batch))
-    };
-    stream_moments(folder, sink).await?;
-    let all = std::mem::take(&mut *all.lock().unwrap_or_else(|e| e.into_inner()));
-    Ok(merge_moments(all))
 }
 
 /// Windows shadow copies of the drive that hold `folder` (non-admin via shadui-index or a device probe).
@@ -423,7 +410,9 @@ fn set_readonly(path: &Path) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use glint_model::time_machine::merge_moments;
     use std::process::Command;
+    use std::sync::Mutex;
     use std::time::{Duration, Instant};
 
     /// Every local moment for `folder`, with when the first batch and the last one arrived.

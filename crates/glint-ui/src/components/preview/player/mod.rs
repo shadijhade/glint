@@ -452,7 +452,7 @@ impl PlayerView {
         self.playing = false;
         self.retire_frame();
         if self.kind == Kind::Video && self.local && self.copy.is_none() {
-            let card = media_tools::cant_play(window, cx, self.entry.path.clone(), self.entry.size);
+            let card = media_tools::cant_play(cx, self.entry.path.clone(), self.entry.size);
             self._card = Some(
                 cx.subscribe_in(&card, window, |this, _, event: &CantPlayEvent, window, cx| {
                     let CantPlayEvent::Ready(path) = event;

@@ -33,7 +33,7 @@
 //!
 //! **Mica.** [`window_background`] is the material behind the window (Mica Alt from Windows 11 22H2, Mica
 //! on the first Windows 11, nothing before). While it's on, chrome (title bar, sidebar) is transparent so
-//! the material shows through; files, previews, dialogs and menus keep their own fill ([`chrome_fill`]).
+//! the material shows through; files, previews, dialogs and menus keep their own fill.
 //!
 //! **When things change:** [`apply`] recomputes everything. It runs at start, when the settings change
 //! ([`crate::state::update`]), when Windows switches between light and dark ([`on_appearance_changed`]) and
@@ -620,16 +620,6 @@ pub fn window_background(cx: &App) -> WindowBackgroundAppearance {
 /// Whether the window's material shows through its chrome.
 pub fn backdrop_on(cx: &App) -> bool {
     window_background(cx) != WindowBackgroundAppearance::Opaque
-}
-
-/// The fill for chrome (title bar, toolbar, sidebar): see-through while Mica is on so it shows, else the
-/// chrome gray. The files, previews, dialogs and menus use `background`, `card` and `popover` instead.
-pub fn chrome_fill(cx: &App) -> Hsla {
-    if backdrop_on(cx) {
-        hsla(0., 0., 0., 0.)
-    } else {
-        tokens(cx).chrome
-    }
 }
 
 /// What the window itself is filled with, under everything: the chrome color, or over Mica a veil that takes the

@@ -1187,41 +1187,6 @@ pub fn open_with(window: &mut Window, cx: &mut App, source: Option<String>, back
     }
 }
 
-/// One press brings a `tag.dat` in (the suggestion's button), without the preview: planned with what the
-/// preview starts with (fill what is empty, the extra columns too, Glint's labels as they are now), then applied
-/// exactly as the preview's Import does it: how far it is, the labels, one Undo step, and the notice with Undo and
-/// What happened. `follow` also turns following on. A plan the person has to settle first (XYplorer's folder
-/// couldn't be told), or one that couldn't be made, opens the preview instead, which says so.
-pub fn bring_in(window: &mut Window, cx: &mut App, source: String, follow: bool) {
-    bring_in_with(window, cx, source, follow, Arc::new(CoreBackend));
-}
-
-/// [bring_in] on `backend`, for tests.
-pub fn bring_in_with(window: &mut Window, cx: &mut App, source: String, follow: bool, backend: Arc<dyn Backend>) {
-    let have = state::try_settings(cx)
-        .map(|settings| settings.labels.clone())
-        .unwrap_or_default();
-    let options = ImportOptions {
-        extras: true,
-        have,
-        ..ImportOptions::default()
-    };
-    let planning = backend.plan(source.clone(), options);
-    window.push_notification(working(None), cx);
-    window
-        .spawn(cx, async move |cx| {
-            let planned = planning.await;
-            let _ = cx.update(|window, cx| match planned {
-                Ok(plan) if !plan.needs_base => run(window, cx, backend, plan, follow),
-                _ => {
-                    window.remove_notification1::<ImportToast>(0usize, cx);
-                    show_dialog(window, cx, source, backend);
-                }
-            });
-        })
-        .detach();
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

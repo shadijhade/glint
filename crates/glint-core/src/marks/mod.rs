@@ -5,7 +5,7 @@
 //! - Reading and writing: [`marks_read`], [`marks_set`], [`marks_put`], [`read`]; fd's drives: [`matches`].
 //! - Following an item Glint copies or moves: [`carry`].
 //! - Every label and tag in use: [`marks_all`].
-//! - Out and in: [`marks_export`], [`import_plan`], [`import_apply`], [`xyplorer_found`].
+//! - Out and in: [`marks_export`], [`import_plan`], [`import_apply`].
 
 pub mod apply;
 pub mod beside;
@@ -26,7 +26,6 @@ pub use glint_model::marks::{Change, Home, Marks, Outcome, Wanted};
 pub use import::{
     At, ImportOptions, ImportPlan, ImportReport, LabelPlan, Planned, Progress, import_apply, import_plan,
 };
-pub use xy_find::{Found, xyplorer_found};
 
 use crate::fsx::blocking;
 use glint_model::marks::{COMMENT_CAP, Label, Line, TAGS_CAP, Why, default_labels, settled, tidy};

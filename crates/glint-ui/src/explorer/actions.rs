@@ -61,22 +61,6 @@ impl Explorer {
         })
     }
 
-    /// Opens a folder in File Explorer.
-    /// Failing says `Couldn't open File Explorer`.
-    #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
-    pub fn open_in_file_explorer(&mut self, path: &str, cx: &mut Context<Self>) -> Task<()> {
-        self.shell_open_path(path, ActionFailure::FileExplorer, cx)
-    }
-
-    fn shell_open_path(&mut self, path: &str, failure: ActionFailure, cx: &mut Context<Self>) -> Task<()> {
-        let opening = self.source.shell_open(path);
-        cx.spawn(async move |this, cx| {
-            if let Err(message) = opening.await {
-                this.update(cx, |this, cx| this.failed(failure, message, cx)).ok();
-            }
-        })
-    }
-
     /// The folder a new window opens on for `path`: `path` when it is a folder, else the folder shown when none is
     /// given, and the home folder for a place that isn't one (a file, This PC, the Recycle Bin).
     pub fn new_window_folder(&self, path: Option<&str>) -> String {

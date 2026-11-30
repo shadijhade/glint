@@ -46,8 +46,8 @@
 //!    - `ThisPcEvent::ContextMenu { path, position }` -> `open_folder_menu(&path, position, ..)`.
 //!    - The sidebar has a menu of its own (`components/sidebar/menu.rs`) with the places' items; the shared one is
 //!      `open_folder_menu`, once `SidebarEvent` can ask for it.
-//! 4. Keep `MenuHost::update_data` (tags) current from the parts that own them. What Undo
-//!    would take back is read from the explorer (`next_undo`) each time a folder menu opens.
+//!
+//! What Undo would take back is read from the explorer (`next_undo`) each time a folder menu opens.
 
 mod data;
 mod event;
@@ -406,11 +406,6 @@ impl MenuHost {
     /// What the menus read besides the explorer.
     pub fn data(&self) -> &MenuData {
         &self.data
-    }
-
-    /// Changes what the menus read (tags), for the parts that own them.
-    pub fn update_data(&mut self, change: impl FnOnce(&mut MenuData)) {
-        change(&mut self.data);
     }
 
     /// Closes the menu without choosing anything.

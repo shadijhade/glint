@@ -3530,7 +3530,7 @@ pub fn open(window: &mut Window, cx: &mut App, left: String, right: String) {
 
 /// [`open`] with each file's label and whether it is a temp copy, and what to do once the comparison is gone.
 pub fn open_sides(window: &mut Window, cx: &mut App, left: Side, right: Side, on_close: Option<OnClose>) {
-    let tools = super::action_run::tools_model(window, cx);
+    let tools = super::action_run::tools_model(cx);
     open_with(window, cx, Arc::new(CoreBackend), tools, left, right, on_close);
 }
 

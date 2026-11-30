@@ -430,7 +430,7 @@ impl DataTree {
     /// The tree of the file at `path`, read as `format`.
     pub fn new(path: String, format: DataFormat, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let mut this = Self::with_source(path, format, core_data_source(), window, cx);
-        if let Some(tools) = tools_model(window, cx) {
+        if let Some(tools) = tools_model(cx) {
             this._tools_watch = Some(cx.observe(&tools, |_, _, cx| cx.notify()));
             this.tools = Some(tools);
         }
@@ -494,15 +494,6 @@ impl DataTree {
     /// The file shown.
     pub fn path(&self) -> &str {
         &self.path
-    }
-
-    /// Shows another file: the filter starts over.
-    pub fn set_path(&mut self, path: String, format: DataFormat, window: &mut Window, cx: &mut Context<Self>) {
-        self.path = path;
-        self.format = format;
-        self.filter = ".".to_string();
-        self.typed.update(cx, |typed, cx| typed.set_value("", window, cx));
-        self.query(cx);
     }
 
     /// Reads the file again (it changed on disk).
@@ -1247,16 +1238,6 @@ impl TableViewer {
         &self.path
     }
 
-    /// Shows another file.
-    pub fn set_path(&mut self, path: String, window: &mut Window, cx: &mut Context<Self>) {
-        if self.path != path {
-            self.path = path;
-            self.raw = None;
-            self.showing_raw = false;
-            self.read(window, cx);
-        }
-    }
-
     /// The rows the grid shows now, as text.
     #[cfg(test)]
     pub fn shown_cells(&self, cx: &App) -> Vec<Vec<String>> {
@@ -1539,7 +1520,6 @@ enum Shown {
 /// JSON, YAML and TOML as a tree; CSV and TSV as a table.
 pub struct DataPreview {
     path: String,
-    source: DataSource,
     shown: Shown,
 }
 
@@ -1552,23 +1532,15 @@ impl DataPreview {
 
     /// [`DataPreview::new`] reading through `source` (tests pass fakes).
     pub fn with_source(path: String, source: DataSource, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let shown = Self::make(&path, &source, window, cx);
-        Self { path, source, shown }
-    }
-
-    /// The view for a file: a tree, a table, or neither.
-    fn make(path: &str, source: &DataSource, window: &mut Window, cx: &mut Context<Self>) -> Shown {
-        match data_kind(path) {
+        let file = path.clone();
+        let shown = match data_kind(&path) {
             Some(DataKind::Tree(format)) => {
-                let (path, source) = (path.to_string(), source.clone());
-                Shown::Tree(cx.new(|cx| DataTree::with_source(path, format, source, window, cx)))
+                Shown::Tree(cx.new(|cx| DataTree::with_source(file, format, source, window, cx)))
             }
-            Some(DataKind::Table) => {
-                let (path, source) = (path.to_string(), source.clone());
-                Shown::Table(cx.new(|cx| TableViewer::with_source(path, source, window, cx)))
-            }
+            Some(DataKind::Table) => Shown::Table(cx.new(|cx| TableViewer::with_source(file, source, window, cx))),
             None => Shown::Neither,
-        }
+        };
+        Self { path, shown }
     }
 
     /// The file shown.
@@ -1583,31 +1555,6 @@ impl DataPreview {
             Shown::Table(table) => table.update(cx, |table, cx| table.page(down, cx)),
             Shown::Neither => false,
         }
-    }
-
-    /// How the file is shown.
-    pub fn kind(&self) -> Option<DataKind> {
-        data_kind(&self.path)
-    }
-
-    /// Shows another file: the same kind of preview is told, another kind is made.
-    pub fn set_path(&mut self, path: String, window: &mut Window, cx: &mut Context<Self>) {
-        if self.path == path {
-            return;
-        }
-        match (&self.shown, data_kind(&path)) {
-            (Shown::Tree(tree), Some(DataKind::Tree(format))) => {
-                let path = path.clone();
-                tree.update(cx, |tree, cx| tree.set_path(path, format, window, cx));
-            }
-            (Shown::Table(table), Some(DataKind::Table)) => {
-                let path = path.clone();
-                table.update(cx, |table, cx| table.set_path(path, window, cx));
-            }
-            _ => self.shown = Self::make(&path, &self.source, window, cx),
-        }
-        self.path = path;
-        cx.notify();
     }
 }
 
@@ -2199,23 +2146,24 @@ mod tests {
         testing::set_rtl(false);
         let (source, _, _) = fake(Ok(sample()), Ok(table_of(&[("a", "text")], &[&["1"]])));
         cx.update(testing::init);
-        let (mut visual, view) = {
+        let (mut visual, neither) = {
             let source = source.clone();
             testing::open_window(cx, move |window, cx| {
-                cx.new(|cx| DataPreview::with_source("C:\\data\\a.json".into(), source, window, cx))
+                cx.new(|cx| DataPreview::with_source("C:\\data\\c.txt".into(), source, window, cx))
             })
         };
-        assert!(view.read_with(&visual, |v, _| matches!(v.shown, Shown::Tree(_))));
-        // Another file of the other kind makes the other view; a file that is neither says so.
-        visual.update(|window, cx| view.update(cx, |v, cx| v.set_path("C:\\data\\b.csv".into(), window, cx)));
-        assert!(view.read_with(&visual, |v, _| matches!(v.shown, Shown::Table(_))));
-        assert_eq!(view.read_with(&visual, |v, _| v.kind()), Some(DataKind::Table));
-        visual.update(|window, cx| view.update(cx, |v, cx| v.set_path("C:\\data\\c.txt".into(), window, cx)));
-        assert!(view.read_with(&visual, |v, _| matches!(v.shown, Shown::Neither)));
+        assert!(neither.read_with(&visual, |v, _| matches!(v.shown, Shown::Neither)));
         assert!(has(
             &mut visual,
             "This isn't a data file Glint shows as a tree or a table"
         ));
+        let mut made = |path: &str| {
+            let (path, source) = (path.to_string(), source.clone());
+            visual.update(|window, cx| cx.new(|cx| DataPreview::with_source(path, source, window, cx)))
+        };
+        let (tree, table) = (made("C:\\data\\a.json"), made("C:\\data\\b.csv"));
+        assert!(tree.read_with(&visual, |v, _| matches!(v.shown, Shown::Tree(_))));
+        assert!(table.read_with(&visual, |v, _| matches!(v.shown, Shown::Table(_))));
     }
 
     #[test]

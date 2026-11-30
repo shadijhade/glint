@@ -174,7 +174,7 @@ impl SettingsView {
         };
         let tools = {
             let backend = backend.clone();
-            cx.new(|cx| tools::Tools::new(backend, window, cx))
+            cx.new(|cx| tools::Tools::new(backend, cx))
         };
         let integration = {
             let backend = backend.clone();

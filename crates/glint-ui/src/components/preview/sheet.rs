@@ -4,7 +4,6 @@
 //! - [`SheetSource`] (glint-core's `inspect_sheet`, in the background).
 //! - The header, the filter and the grid below; [`Grid`] is its table.
 //! - The "Sheets" tab list in the header picks the sheet.
-//! - [`is_sheet_candidate`]: which files.
 //!
 //! glint-core reads one sheet at a time: its first 1,000 rows and 200 columns (an .xlsx or .xlsb sheet is
 //! streamed, so a big one isn't read whole). The header counts the rows the sheet has, not the ones read, and a
@@ -32,16 +31,6 @@ use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
 use std::time::Instant;
-
-/// The extensions of workbooks (`SHEET_EXTS`).
-const SHEET_EXTS: [&str; 10] = [
-    "xlsx", "xlsm", "xltx", "xltm", "xlam", "xlsb", "xls", "xla", "xlt", "ods",
-];
-
-/// Whether the file is a workbook the preview reads, by its extension (for a file on disk).
-pub fn is_sheet_candidate(path: &str) -> bool {
-    SHEET_EXTS.contains(&super::text::ext_of(path).as_str())
-}
 
 /// Reads a sheet: the path and which sheet (None: the first one that isn't hidden).
 pub type SheetSource =
@@ -134,15 +123,6 @@ impl SheetPreview {
     /// The file shown.
     pub fn path(&self) -> &str {
         &self.path
-    }
-
-    /// Shows another file, from its first sheet.
-    pub fn set_path(&mut self, path: String, window: &mut Window, cx: &mut Context<Self>) {
-        if self.path != path {
-            self.path = path;
-            self.wanted = None;
-            self.read(window, cx);
-        }
     }
 
     /// Reads the sheet again (the file changed on disk).
@@ -562,23 +542,6 @@ mod tests {
     fn ready(view: &Entity<SheetPreview>, visual: &mut VisualTestContext, sheet: usize) {
         settle(visual, |cx| view.read_with(cx, |v, _| v.sheet_index() == Some(sheet)));
         frames(visual);
-    }
-
-    #[test]
-    fn workbooks_are_told_by_their_extension() {
-        for path in [
-            "C:\\a\\x.xlsx",
-            "C:\\a\\x.XLSM",
-            "C:\\a\\x.xlsb",
-            "C:\\a\\x.xls",
-            "C:\\a\\x.ods",
-            "C:\\a\\x.xlam",
-        ] {
-            assert!(is_sheet_candidate(path), "{path}");
-        }
-        assert!(!is_sheet_candidate("C:\\a\\x.csv"));
-        assert!(!is_sheet_candidate("C:\\a\\x.xlsx.bak"));
-        assert!(!is_sheet_candidate("C:\\a\\x.parquet"));
     }
 
     #[test]

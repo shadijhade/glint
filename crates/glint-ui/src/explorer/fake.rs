@@ -138,7 +138,6 @@ pub struct SizeCall {
 /// What the fake keeps for the menu actions: what it was asked, and what it answers.
 #[derive(Default)]
 struct ActionFake {
-    shell_opened: Vec<String>,
     revealed: Vec<Vec<String>>,
     forgotten: Vec<Vec<String>>,
     wallpapers: Vec<String>,
@@ -687,7 +686,7 @@ impl FakeDisk {
 
     // ---- Menu actions ------------------------------------------------------------------------------------
 
-    /// The next call of this kind fails with `message`: "shell_open", "reveal", "forget_recent",
+    /// The next call of this kind fails with `message`: "reveal", "forget_recent",
     /// "wallpaper", "pin", "sizes", "export", "mount", "unmount".
     pub fn fail_action(&self, kind: &'static str, message: &str) {
         self.state.borrow_mut().act.fail.insert(kind, message.to_string());
@@ -717,11 +716,6 @@ impl FakeDisk {
         let (gate, wait) = async_channel::bounded(1);
         self.state.borrow_mut().act.sizes_gate = Some(wait);
         gate
-    }
-
-    /// Paths opened as the shell's `open` does.
-    pub fn shell_opened(&self) -> Vec<String> {
-        self.state.borrow().act.shell_opened.clone()
     }
 
     /// What was shown in File Explorer.
@@ -1658,18 +1652,6 @@ impl Source for FakeDisk {
                     })
                 })
                 .collect()
-        })
-    }
-
-    fn shell_open(&self, path: &str) -> Fut<Result<(), String>> {
-        let state = self.state.clone();
-        let path = path.to_string();
-        Box::pin(async move {
-            if let Some(message) = failure(&state, "shell_open") {
-                return Err(message);
-            }
-            state.borrow_mut().act.shell_opened.push(path);
-            Ok(())
         })
     }
 

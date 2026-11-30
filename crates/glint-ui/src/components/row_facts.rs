@@ -673,19 +673,6 @@ impl RowFacts {
         found
     }
 
-    /// The tags read for these paths in any folder, by path in lower case (what the menus read as
-    /// `MenuData::tags`). Paths not read are left out.
-    pub fn tags_among<'a>(&self, paths: impl IntoIterator<Item = &'a str>) -> HashMap<String, Vec<String>> {
-        let mut found = HashMap::new();
-        for path in paths {
-            let read = self.stores.values().find_map(|store| store.tags.get(path));
-            if let Some(read) = read {
-                found.insert(path.to_lowercase(), read.marks.tags.clone());
-            }
-        }
-        found
-    }
-
     /// How many folders are kept (tests).
     #[cfg(test)]
     pub(crate) fn folders_kept(&self) -> usize {

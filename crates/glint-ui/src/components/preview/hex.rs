@@ -241,14 +241,6 @@ impl HexPreview {
         &self.path
     }
 
-    /// Shows another file.
-    pub fn set_path(&mut self, path: String, cx: &mut Context<Self>) {
-        if self.path != path {
-            self.path = path;
-            self.start(cx);
-        }
-    }
-
     /// Reads the file again (it changed on disk).
     pub fn reload(&mut self, cx: &mut Context<Self>) {
         self.start(cx);

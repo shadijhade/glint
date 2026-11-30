@@ -371,14 +371,6 @@ impl MarkdownPreview {
         &self.path
     }
 
-    /// Shows another file (the pane's selection moved).
-    pub fn set_path(&mut self, path: String, window: &mut Window, cx: &mut Context<Self>) {
-        if self.path != path {
-            self.path = path;
-            self.read(window, cx);
-        }
-    }
-
     /// Reads the file again (it changed on disk).
     pub fn reload(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.read(window, cx);

@@ -114,21 +114,18 @@ pub struct Tools {
     /// Installs and removals running now, by tool id.
     busy: HashMap<String, Fetch>,
     checking: bool,
-    /// Update all as soon as the tools are known (asked before they were).
-    update_when_known: bool,
 }
 
 impl Tools {
     /// Looks for every tool at once.
-    pub fn new(backend: Arc<dyn Backend>, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    pub fn new(backend: Arc<dyn Backend>, cx: &mut Context<Self>) -> Self {
         let mut this = Self {
             backend,
             tools: Vec::new(),
             busy: HashMap::new(),
             checking: false,
-            update_when_known: false,
         };
-        this.refresh(window, cx);
+        this.refresh(cx);
         this
     }
 
@@ -148,37 +145,25 @@ impl Tools {
     }
 
     /// Asks where each tool is and its version (`check`).
-    pub fn refresh(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub fn refresh(&mut self, cx: &mut Context<Self>) {
         if self.checking {
             return;
         }
         self.checking = true;
         cx.notify();
         let tools = self.backend.tools_status();
-        cx.spawn_in(window, async move |this, cx| {
+        cx.spawn(async move |this, cx| {
             let tools = tools.await;
-            this.update_in(cx, |this, window, cx| {
+            this.update(cx, |this, cx| {
                 this.checking = false;
                 if let Ok(tools) = tools {
                     this.tools = tools;
-                }
-                if std::mem::take(&mut this.update_when_known) {
-                    this.update_all(window, cx);
                 }
                 cx.notify();
             })
             .ok();
         })
         .detach();
-    }
-
-    /// Updates every tool that has an update, now if the tools are known, else as soon as they are.
-    pub fn update_all_once_known(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.loaded() && !self.checking {
-            self.update_all(window, cx);
-        } else {
-            self.update_when_known = true;
-        }
     }
 
     /// Installs a tool, showing how far it has got.
@@ -220,7 +205,7 @@ impl Tools {
                 this.busy.remove(&id);
                 match answer {
                     Ok(()) => {
-                        this.refresh(window, cx);
+                        this.refresh(cx);
                         good(window, cx, t!("{name} is installed", name = name), None);
                     }
                     Err(reason) if reason == "cancelled" => {}
@@ -252,7 +237,7 @@ impl Tools {
                 this.busy.remove(&id);
                 match answer {
                     Ok(()) => {
-                        this.refresh(window, cx);
+                        this.refresh(cx);
                         good(window, cx, t!("{name} is removed", name = name), None);
                     }
                     Err(reason) => bad(window, cx, t!("Couldn't remove {name}", name = name), reason),
@@ -411,7 +396,7 @@ impl Tools {
                 .loading(checking)
                 .disabled(checking)
                 .tooltip(t!("Look for each tool again"))
-                .on_click(cx.listener(|this, _, window, cx| this.refresh(window, cx)))
+                .on_click(cx.listener(|this, _, _, cx| this.refresh(cx)))
                 .into_any_element(),
         );
         row_start()

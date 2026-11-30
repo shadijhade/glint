@@ -3,8 +3,6 @@
 //! no signature of its own may be signed in one of Windows' catalogs (Windows' own files mostly are),
 //! looked up by the file's hash.
 
-use crate::fsx::blocking;
-
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Signature {
     /// "valid", "unsigned", "invalid" (changed since it was signed, or a damaged signature),
@@ -19,10 +17,6 @@ pub struct Signature {
     pub signed_at: Option<i64>,
     /// What Windows said, when it doesn't hold.
     pub detail: Option<String>,
-}
-
-pub async fn verify_signature(path: String) -> Result<Signature, String> {
-    blocking(move || Ok(verify(&path))).await
 }
 
 const TRUST_E_PROVIDER_UNKNOWN: i32 = 0x800B_0001_u32 as i32;

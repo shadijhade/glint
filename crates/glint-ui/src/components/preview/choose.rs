@@ -11,7 +11,7 @@ use gpui_kit::SharedString;
 
 /// Plain tables.
 const TABULAR: [&str; 4] = ["csv", "tsv", "jsonl", "ndjson"];
-/// Workbooks (`SHEET_EXTS`).
+/// Workbooks.
 const SHEETS: [&str; 10] = [
     "xlsx", "xlsm", "xltx", "xltm", "xlam", "xlsb", "xls", "xla", "xlt", "ods",
 ];

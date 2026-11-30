@@ -39,14 +39,6 @@ fn parse(text: &str) -> Vec<String> {
     tags
 }
 
-/// Whether `path` has, for each group of `wanted`, one of its tags (any case): `tag:` filters.
-pub fn matches(path: &str, wanted: &[Vec<String>]) -> bool {
-    let tags = read(path);
-    wanted
-        .iter()
-        .all(|any| tags.iter().any(|t| any.iter().any(|w| t.eq_ignore_ascii_case(w))))
-}
-
 /// Writes `tags` as `path`'s (none: the stream goes), with the file's dates kept as they were.
 #[cfg(test)]
 fn write(path: &str, tags: &[String]) -> Result<(), String> {
@@ -166,12 +158,6 @@ mod tests {
             before,
             "Date modified stays"
         );
-        assert!(matches(&path, &[vec!["red".into()]]));
-        assert!(matches(
-            &path,
-            &[vec!["blue".into(), "work".into()], vec!["RED".into()]]
-        ));
-        assert!(!matches(&path, &[vec!["blue".into()]]));
         // The contents are untouched, and a folder takes tags too.
         assert_eq!(fs::read(&file).unwrap(), b"%PDF");
         let folder = dir.to_string_lossy().into_owned();

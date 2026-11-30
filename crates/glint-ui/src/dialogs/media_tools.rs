@@ -8,7 +8,7 @@
 //! - [`Backend`] (a fake in the tests): the playable copy, and cancel.
 //!
 //! **How the preview pane uses it.** When the player says a local video failed: `let card =
-//! media_tools::cant_play(window, cx, path, size)`, subscribe to [`CantPlayEvent::Ready`] and play the copy at that
+//! media_tools::cant_play(cx, path, size)`, subscribe to [`CantPlayEvent::Ready`] and play the copy at that
 //! path.
 
 use super::action_run::{Fut, Tooling};
@@ -109,14 +109,8 @@ pub struct CantPlay {
 
 impl CantPlay {
     /// The card for the video at `path`, `size` bytes, calling `backend`. It starts when FFmpeg is there.
-    pub fn new(
-        path: String,
-        size: u64,
-        backend: Arc<dyn Backend>,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> Self {
-        let gate = Tooling::from_backend(backend.tools(), window, cx);
+    pub fn new(path: String, size: u64, backend: Arc<dyn Backend>, cx: &mut Context<Self>) -> Self {
+        let gate = Tooling::from_backend(backend.tools(), cx);
         let subscriptions = gate
             .observe(cx, |this, cx| {
                 this.begin(cx);
@@ -306,9 +300,9 @@ impl Render for CantPlay {
 }
 
 /// The card for a video the player can't play, calling core; `size` is the file's size in bytes.
-pub fn cant_play(window: &mut Window, cx: &mut App, path: String, size: u64) -> Entity<CantPlay> {
+pub fn cant_play(cx: &mut App, path: String, size: u64) -> Entity<CantPlay> {
     let backend = backend_of(cx);
-    cx.new(|cx| CantPlay::new(path, size, backend, window, cx))
+    cx.new(|cx| CantPlay::new(path, size, backend, cx))
 }
 
 // ---- Tests ----------------------------------------------------------------------------------------------------
@@ -438,8 +432,8 @@ mod tests {
     fn card(cx: &mut TestAppContext, fake: &Arc<Fake>, size: u64) -> (VisualTestContext, Entity<CantPlay>) {
         cx.update(testing::init);
         let backend: Arc<dyn Backend> = fake.clone();
-        testing::open_window(cx, move |window, cx| {
-            cx.new(|cx| CantPlay::new("C:\\v\\old.avi".into(), size, backend, window, cx))
+        testing::open_window(cx, move |_, cx| {
+            cx.new(|cx| CantPlay::new("C:\\v\\old.avi".into(), size, backend, cx))
         })
     }
 

@@ -207,28 +207,6 @@ fn the_editor_and_the_app_picker_open_a_file_and_say_why_when_they_cannot(cx: &m
 }
 
 #[gpui_kit::test]
-fn a_folder_opens_through_the_shell_and_a_failure_is_told(cx: &mut TestAppContext) {
-    let _guard = testing::lock();
-    let h = harness(cx);
-    h.task(cx, |e, cx| {
-        e.open_in_file_explorer("C:\\Users\\me\\Glint remotes\\مجلد", cx)
-    });
-    assert_eq!(
-        h.disk.shell_opened(),
-        ["C:\\Users\\me\\Glint remotes\\مجلد".to_string()]
-    );
-    h.disk.fail_action("shell_open", "no such folder");
-    h.task(cx, |e, cx| e.open_in_file_explorer("C:\\gone", cx));
-    assert_eq!(
-        h.said(),
-        [ActionNotice::Failed {
-            what: ActionFailure::FileExplorer,
-            message: "no such folder".into()
-        }]
-    );
-}
-
-#[gpui_kit::test]
 fn open_in_new_window_asks_for_a_window_on_a_folder_and_a_place_that_is_not_one_gets_home(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let h = harness(cx);

@@ -29,14 +29,11 @@ use gpui_kit::component::{h_flex, v_flex};
 /// Everything a view imports.
 pub mod prelude {
     pub use super::{
-        Button, ButtonCustomVariant, ButtonVariants, Checkbox, Column, ContextMenuExt, DataTable, Dialog, DialogFooter,
-        Disableable, Icon, IconName, Input, InputEvent, InputState, Kbd, Notification, PopupMenu, PopupMenuItem,
-        ResizableState, ScrollableElement, Scrollbar, Selectable, Sizable, Spinner, Switch, TableDelegate, TableState,
-        TitleBar, WindowExt,
+        Button, ButtonCustomVariant, ButtonVariants, Checkbox, Column, DataTable, Dialog, DialogFooter, Disableable,
+        Icon, IconName, Input, InputEvent, InputState, Kbd, Notification, PopupMenu, PopupMenuItem, ScrollableElement,
+        Scrollbar, Selectable, Sizable, Spinner, Switch, TableDelegate, TableState, TitleBar, WindowExt,
     };
-    pub use super::{
-        Confirm, IndexPath, Select, SelectEvent, SelectState, Slider, SliderEvent, SliderState, SliderValue,
-    };
+    pub use super::{Confirm, IndexPath, Select, SelectEvent, SelectState};
     pub use super::{
         Logical, Z_FLYOUT, Z_HINTS, Z_HOP, Z_PEEK, Z_POPUP, align_row, back_icon, capacity_bar, col, drive_icon,
         forward_icon, free_of, icon, isolate, kind_icon, known_icon, loading_sweep, menu_max_height, row, row_start,
@@ -254,20 +251,18 @@ pub use gpui_kit::component::dialog::{Dialog, DialogFooter};
 pub use gpui_kit::component::input::{Editor, EditorState, Textarea, TextareaState};
 pub use gpui_kit::component::input::{Input, InputEvent, InputState};
 pub use gpui_kit::component::kbd::Kbd;
-pub use gpui_kit::component::menu::{ContextMenuExt, PopupMenu, PopupMenuItem};
+pub use gpui_kit::component::menu::{PopupMenu, PopupMenuItem};
 pub use gpui_kit::component::notification::Notification;
 pub use gpui_kit::component::scroll::ScrollableElement;
 /// A drop-down list (`Select` over a `SelectState<Vec<SharedString>>` entity; it emits `SelectEvent::Confirm`).
 pub use gpui_kit::component::select::{Select, SelectEvent, SelectState};
-/// A slider (`Slider` over a `SliderState` entity; it emits `SliderEvent::Change` while dragged).
-pub use gpui_kit::component::slider::{Slider, SliderEvent, SliderState, SliderValue};
 pub use gpui_kit::component::spinner::Spinner;
 pub use gpui_kit::component::switch::Switch;
 pub use gpui_kit::component::table::{Column, DataTable, TableDelegate, TableState};
 /// Rendered Markdown (CommonMark and GitHub's extensions) and plain rich text: the Markdown preview, notes.
 pub use gpui_kit::component::text::{TextView, TextViewState};
 pub use gpui_kit::component::{Disableable, Icon, Selectable, Sizable, TitleBar, WindowExt};
-pub use gpui_kit::component::{ResizableState, h_resizable, resizable_panel};
+pub use gpui_kit::component::{h_resizable, resizable_panel};
 
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Div, IntoElement, Pixels, Rems, SharedString, Window, div, px, rems};

@@ -4,7 +4,7 @@
 #[cfg(test)]
 use std::cmp::Ordering;
 use std::io::{self, Read};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::time::Instant;
 
 #[derive(Clone, Debug)]
@@ -1537,19 +1537,6 @@ pub(crate) fn numbered(name: &str, dir: bool, n: u32) -> String {
         _ => (name, ""),
     };
     format!("{stem} ({n}){ext}")
-}
-
-/// Moves `from` into `parent` as `name`, or as "name (2)" and on when that's taken: nothing's replaced.
-pub fn move_numbered(from: &Path, parent: &Path, name: &str, dir: bool) -> Result<PathBuf, String> {
-    for n in 1..10_000 {
-        let to = parent.join(numbered(name, dir, n));
-        match crate::batch_rename::move_no_replace(from, &to) {
-            Ok(()) => return Ok(to),
-            Err(e) if e.kind() == io::ErrorKind::AlreadyExists => continue,
-            Err(e) => return Err(file_error(e)),
-        }
-    }
-    Err("Couldn't find a free name".into())
 }
 
 #[cfg(test)]

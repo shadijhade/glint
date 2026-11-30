@@ -1,8 +1,7 @@
-//! What the menu actions ask Windows' shell for directly: open a path as `open` does, and show items in File Explorer
-//! with them selected.
+//! Showing items in File Explorer with them selected.
 //!
-//! Both run on a blocking thread (core's `blocking`), never on the UI thread: the shell may take a moment to
-//! answer, and they set COM up for themselves.
+//! It runs on a blocking thread (core's `blocking`), never on the UI thread: the shell may take a moment to
+//! answer, and it sets COM up for itself.
 
 use glint_model::paths::{parent_path, same_path};
 
@@ -22,40 +21,6 @@ pub(super) fn by_folder(paths: &[String]) -> Vec<(String, Vec<String>)> {
         }
     }
     groups
-}
-
-/// Opens `path` as the shell's `open` does: a folder in File Explorer, a program started, a file in its app.
-#[cfg(windows)]
-pub(super) fn shell_open(path: &str) -> Result<(), String> {
-    use windows::Win32::System::Com::{
-        COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoInitializeEx, CoUninitialize,
-    };
-    use windows::Win32::UI::Shell::ShellExecuteW;
-    use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
-    use windows::core::{HSTRING, PCWSTR};
-
-    let file = HSTRING::from(path);
-    let verb = HSTRING::from("open");
-    // SAFETY: COM is set up for this blocking thread and torn down again if it was set up here; every string
-    // handed to the shell outlives the call. ShellExecuteW's result is an HINSTANCE that is above 32 on success.
-    let opened = unsafe {
-        let initialized = CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE).is_ok();
-        let result = ShellExecuteW(None, &verb, &file, PCWSTR::null(), PCWSTR::null(), SW_SHOWNORMAL);
-        if initialized {
-            CoUninitialize();
-        }
-        result.0 as isize
-    };
-    if opened > 32 {
-        Ok(())
-    } else {
-        Err(format!("Windows couldn't open it (error {opened})"))
-    }
-}
-
-#[cfg(not(windows))]
-pub(super) fn shell_open(_: &str) -> Result<(), String> {
-    Err("Opening is only available on Windows".to_string())
 }
 
 /// Shows the items in File Explorer, selected: one window for each folder they are in.

@@ -175,8 +175,6 @@ pub trait Source {
 
     // ---- Menu actions ---------------------------------------------------------------------------------------
 
-    /// Opens a path as the shell's `open` does: a folder in File Explorer, a program started.
-    fn shell_open(&self, path: &str) -> Fut<Result<(), String>>;
     /// Shows items in File Explorer with them selected, one window for each folder they are in.
     fn reveal(&self, paths: Vec<String>) -> Fut<Result<(), String>>;
     /// Takes items out of Recent; the files stay where they are.
@@ -760,15 +758,6 @@ impl Source for CoreSource {
                     .collect(),
             })
         })
-    }
-
-    fn shell_open(&self, path: &str) -> Fut<Result<(), String>> {
-        let path = path.to_string();
-        let running =
-            core_bridge::run(
-                async move { glint_core::fsx::blocking(move || super::shell_win::shell_open(&path)).await },
-            );
-        Box::pin(async move { running.await? })
     }
 
     fn reveal(&self, paths: Vec<String>) -> Fut<Result<(), String>> {
