@@ -1,6 +1,6 @@
 [package]
 name = "glint-core"
-description = "Glint's engine: file system, search, archives, media, clouds, tools (the window is crates/glint-ui)"
+description = "Glint's engine: file system, search, archives, media, tools (the window is crates/glint-ui)"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -14,7 +14,6 @@ workspace = true
 name = "glint_core"
 
 [dependencies]
-
 serde = { version = "1.0", features = ["derive"] }
 # JSON objects keep their keys' order, as in the app: GPUI turns this on in Glint.exe, so tests see what ships.
 serde_json = { version = "1.0", features = ["preserve_order"] }
@@ -25,8 +24,8 @@ shadui-index = { path = "../shadui-index" }
 glint-model = { path = "../glint-model" }
 memchr = "2"
 # The File X-Ray's checksums: RustCrypto's SHA-256 (with the CPU's SHA instructions where it has them)
-# and crc32fast, both already in the build (flate2 brings the latter), and BLAKE3, which the duplicate
-# finder hashes content with too (several times SHA-256's speed, with SIMD).
+# and crc32fast, both already in the build (flate2 brings the latter), and BLAKE3 (several times SHA-256's
+# speed, with SIMD).
 sha2 = "0.10"
 rayon = "1.12"
 # Folder sizes and the disk-usage map when the index can't answer: pdu's own engine, as a library, in a
@@ -100,6 +99,10 @@ unrar_sys = "0.5.8"
 # imara-diff comes with its blob diffs. Status is most of its 3.6 MB in Glint.exe; `parallel` keeps it
 # interruptible (the deadline and Stop).
 gix = { version = "=0.90.0", default-features = false, features = ["sha1", "status", "parallel"] }
+# Downloading the optional tools winget doesn't have (tools.rs): the HTTP client and TLS the updater
+# already brings (rustls with ring), so they add next to nothing.
+reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider", "system-proxy", "stream", "json"] }
+rustls = { version = "0.23", default-features = false, features = ["ring"] }
 
 [dev-dependencies]
 # Text made up by the tests (proptests.rs).
@@ -112,21 +115,12 @@ sevenz-rust2 = { version = "0.24.0", default-features = false, features = ["bzip
 tar = { version = "0.4", default-features = false }
 lzma-rust2 = { version = "0.25", default-features = false, features = ["std", "xz", "encoder"] }
 
-[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
-# Downloading the optional tools winget doesn't have (tools.rs): the HTTP client and TLS the updater
-# already brings (rustls with ring), so they add next to nothing.
-reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider", "system-proxy", "stream", "json"] }
-rustls = { version = "0.23", default-features = false, features = ["ring"] }
-
 [target.'cfg(windows)'.dependencies]
-
-# Which Windows 11 materials the window can have (appearance.rs).
+# Whether this is Windows 11 24H2 or later, which requires SMB signing (remote/smb.rs).
 windows-version = "0.1"
 # What windows' #[implement] expands to (the file engine's progress sink, for Undo); already in the build.
 windows-core = "0.62"
 windows = { version = "0.62", features = [
-    # The Microsoft Store copy's startup task, for Start with Windows (quick.rs).
-    "ApplicationModel",
     # A PDF's first page as a thumbnail, by Windows' own PDF renderer (thumbs.rs).
     "Data_Pdf",
     "Foundation_Collections",
@@ -134,16 +128,11 @@ windows = { version = "0.62", features = [
     # Text in pictures, by Windows' own OCR (ocr.rs).
     "Media_Ocr",
     "Storage_Streams",
-    # Windows' accent color and its shades (appearance.rs).
-    "UI",
-    "UI_ViewManagement",
     "Win32_Foundation",
     "Win32_Globalization",
     # A video's frames for scrubbing its tile in the grid (scrub.rs).
     "Win32_Media_MediaFoundation",
     "Win32_Graphics_Gdi",
-    # Photo search reads pictures with Windows' own codecs (photos.rs).
-    "Win32_Graphics_Imaging",
     # The sync roots the live portals and the remotes shown in File Explorer left, forgotten (retired.rs).
     "Win32_Storage_CloudFilters",
     "Win32_System_CorrelationVector",
