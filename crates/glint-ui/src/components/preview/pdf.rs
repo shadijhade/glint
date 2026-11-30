@@ -157,7 +157,7 @@ pub struct CoreText;
 
 impl PdfText for CoreText {
     fn pages(&self, path: &str) -> Result<Vec<String>, String> {
-        let lines = glint_core::doctext::read_isolated(std::path::Path::new(path))?;
+        let lines = glint_core::doctext::read_isolated(std::path::Path::new(path)).map_err(|e| e.to_string())?;
         Ok(pages_of(&lines))
     }
 }

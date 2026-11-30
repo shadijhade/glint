@@ -13,13 +13,14 @@ use crate::sheet::extension;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::ffi::OsStr;
-use std::io::{BufRead, BufReader, Read, Write};
+use std::io::{self, BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::mpsc::{self, RecvTimeoutError};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime};
+use zip::result::ZipError;
 
 const WORKER_ARG: &str = "--doc-worker";
 /// What the Documents search reads.
@@ -47,6 +48,29 @@ const ONLINE_ONLY: u32 = 0x0000_1000 | 0x0040_0000;
 /// A document's text: its lines, each with where it is in it.
 pub type Lines = Vec<(String, String)>;
 
+/// Why a document couldn't be read.
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    #[error("over {} MB", MAX_FILE >> 20)]
+    TooBig,
+    #[error("not a document Glint reads: .{0}")]
+    NotADocument(String),
+    #[error("no package file named in META-INF/container.xml")]
+    NoPackage,
+    /// A file inside a zip-based document couldn't be found or opened.
+    #[error("{member}: {error}")]
+    Part { member: String, error: ZipError },
+    #[error(transparent)]
+    Zip(#[from] ZipError),
+    #[error(transparent)]
+    Pdf(#[from] pdf_extract::OutputError),
+    #[error(transparent)]
+    Io(#[from] io::Error),
+    /// From `sheet` and `ocr`, whose errors are still text.
+    #[error("{0}")]
+    Other(String),
+}
+
 // The worker: reads a path a line on its standard input, answers a line of JSON for each.
 
 #[derive(Serialize, Deserialize, Default)]
@@ -70,7 +94,7 @@ pub fn worker() -> Option<i32> {
             Ok(lines) => Answer { lines, error: None },
             Err(e) => Answer {
                 lines: Vec::new(),
-                error: Some(e),
+                error: Some(e.to_string()),
             },
         };
         let mut json = serde_json::to_vec(&answer).unwrap_or_else(|_| b"{}".to_vec());
@@ -83,11 +107,11 @@ pub fn worker() -> Option<i32> {
 }
 
 /// A document's lines, read as its kind is.
-pub fn read(path: &str) -> Result<Lines, String> {
-    match std::fs::metadata(path).map_err(|e| e.to_string())?.len() {
+pub fn read(path: &str) -> Result<Lines, Error> {
+    match std::fs::metadata(path)?.len() {
         // Office's own blank documents (its New menu's) are empty files.
         0 => return Ok(Vec::new()),
-        n if n > MAX_FILE => return Err(format!("over {} MB", MAX_FILE >> 20)),
+        n if n > MAX_FILE => return Err(Error::TooBig),
         _ => {}
     }
     let lines = match extension(path).as_str() {
@@ -101,19 +125,17 @@ pub fn read(path: &str) -> Result<Lines, String> {
         "xlsx" | "xlsm" | "xlsb" | "xls" | "ods" => sheets(path)?,
         "epub" => epub(path)?,
         // Images too (OCR): the text Windows reads in a picture, a line each.
-        ext if crate::ocr::PICTURES.contains(&ext) => crate::ocr::lines(path)?
+        ext if crate::ocr::PICTURES.contains(&ext) => crate::ocr::lines(path)
+            .map_err(Error::Other)?
             .into_iter()
             .enumerate()
             .map(|(i, line)| (format!("line {}", i + 1), line))
             .collect(),
         // Notes: their lines as they are (each with its number in the file).
         ext if NOTES.contains(&ext) => {
-            let mut file = std::fs::File::open(path).map_err(|e| e.to_string())?;
+            let mut file = std::fs::File::open(path)?;
             let mut bytes = Vec::new();
-            (&mut file)
-                .take(MAX_TEXT as u64)
-                .read_to_end(&mut bytes)
-                .map_err(|e| e.to_string())?;
+            (&mut file).take(MAX_TEXT as u64).read_to_end(&mut bytes)?;
             crate::textenc::decode(&bytes, true)
                 .text
                 .lines()
@@ -122,7 +144,7 @@ pub fn read(path: &str) -> Result<Lines, String> {
                 .map(|(i, l)| (format!("line {}", i + 1), l.trim().to_string()))
                 .collect()
         }
-        other => return Err(format!("not a document Glint reads: .{other}")),
+        other => return Err(Error::NotADocument(other.to_string())),
     };
     let mut total = 0;
     Ok(lines
@@ -157,9 +179,9 @@ fn cut(label: String, text: String) -> Vec<(String, String)> {
     parts
 }
 
-fn pdf(path: &str) -> Result<Lines, String> {
-    let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
-    let pages = pdf_extract::extract_text_from_mem_by_pages(&bytes).map_err(|e| e.to_string())?;
+fn pdf(path: &str) -> Result<Lines, Error> {
+    let bytes = std::fs::read(path)?;
+    let pages = pdf_extract::extract_text_from_mem_by_pages(&bytes)?;
     Ok(pages
         .iter()
         .enumerate()
@@ -175,25 +197,24 @@ fn pdf(path: &str) -> Result<Lines, String> {
 /// A zip-based document, opened once for the parts read from it.
 type Zip = zip::ZipArchive<std::fs::File>;
 
-fn open_zip(path: &str) -> Result<Zip, String> {
-    let file = std::fs::File::open(path).map_err(|e| e.to_string())?;
-    zip::ZipArchive::new(file).map_err(|e| e.to_string())
+fn open_zip(path: &str) -> Result<Zip, Error> {
+    Ok(zip::ZipArchive::new(std::fs::File::open(path)?)?)
 }
 
 /// A file inside a zip-based document, as text.
-fn part(path: &str, member: &str) -> Result<String, String> {
+fn part(path: &str, member: &str) -> Result<String, Error> {
     part_in(&mut open_zip(path)?, member)
 }
 
 /// A file inside an open zip-based document, as text: a deck's slides and a book's chapters are read from the one
 /// opening (each opening reads the zip's whole directory again).
-fn part_in(archive: &mut Zip, member: &str) -> Result<String, String> {
-    let mut entry = archive.by_name(member).map_err(|e| format!("{member}: {e}"))?;
+fn part_in(archive: &mut Zip, member: &str) -> Result<String, Error> {
+    let mut entry = archive.by_name(member).map_err(|error| Error::Part {
+        member: member.to_string(),
+        error,
+    })?;
     let mut text = String::new();
-    (&mut entry)
-        .take(MAX_PART)
-        .read_to_string(&mut text)
-        .map_err(|e| e.to_string())?;
+    (&mut entry).take(MAX_PART).read_to_string(&mut text)?;
     Ok(text)
 }
 
@@ -280,7 +301,7 @@ fn numbered(paragraphs: Vec<String>) -> Lines {
         .collect()
 }
 
-fn slides(path: &str) -> Result<Lines, String> {
+fn slides(path: &str) -> Result<Lines, Error> {
     let mut archive = open_zip(path)?;
     let mut numbers: Vec<u32> = archive
         .file_names()
@@ -338,9 +359,9 @@ fn odf_slides(xml: &str) -> Lines {
 }
 
 /// A workbook's rows, a line each: its cells with two spaces between, labelled "Sheet, row 7".
-fn sheets(path: &str) -> Result<Lines, String> {
+fn sheets(path: &str) -> Result<Lines, Error> {
     let mut lines = Vec::new();
-    for table in crate::sheet::load_workbook(path, MAX_SHEET_ROWS)? {
+    for table in crate::sheet::load_workbook(path, MAX_SHEET_ROWS).map_err(Error::Other)? {
         let label = |row: u32| format!("{}, row {row}", table.name);
         if table.header {
             lines.push((label(table.first - 1), table.columns.join("  ")));
@@ -371,7 +392,7 @@ fn attribute(e: &quick_xml::events::BytesStart, name: &str) -> Option<String> {
 
 /// An EPUB's chapters in reading order: the package file META-INF/container.xml names, its manifest
 /// (id → file) and spine (the order).
-fn epub(path: &str) -> Result<Lines, String> {
+fn epub(path: &str) -> Result<Lines, Error> {
     use quick_xml::events::Event;
     let mut archive = open_zip(path)?;
     let container = part_in(&mut archive, "META-INF/container.xml")?;
@@ -387,7 +408,7 @@ fn epub(path: &str) -> Result<Lines, String> {
             _ => {}
         }
     }
-    let package = package.ok_or("no package file named in META-INF/container.xml")?;
+    let package = package.ok_or(Error::NoPackage)?;
     let base = package
         .rsplit_once('/')
         .map(|(dir, _)| format!("{dir}/"))
@@ -492,7 +513,7 @@ const NOTES: &[&str] = &["txt", "md", "markdown", "rst", "org", "adoc"];
 
 /// The pattern as ripgrep would take it: smart case unless case-sensitive, a literal unless a regular
 /// expression, whole words when asked.
-pub fn pattern(search: &DocSearch) -> Result<regex::Regex, String> {
+pub fn pattern(search: &DocSearch) -> Result<regex::Regex, regex::Error> {
     let body = if search.regex {
         search.query.clone()
     } else {
@@ -508,7 +529,6 @@ pub fn pattern(search: &DocSearch) -> Result<regex::Regex, String> {
         .case_insensitive(insensitive)
         .size_limit(16 << 20)
         .build()
-        .map_err(|e| e.to_string())
 }
 
 /// Whether a name matches a pattern with * and ?, ignoring case, as an exclusion does.
@@ -739,23 +759,35 @@ fn walk(folder: &Path, search: &DocSearch, run: u64, paths: mpsc::SyncSender<Pat
     });
 }
 
+/// Why a worker process gave no lines for a document.
+#[derive(Debug, thiserror::Error)]
+pub enum WorkerError {
+    #[error(transparent)]
+    Start(io::Error),
+    /// The worker couldn't read the document. It sends its [`Error`] as text.
+    #[error("{0}")]
+    Unread(String),
+    /// The worker ended, took too long, or its search stopped.
+    #[error("The document reader couldn't read it")]
+    Ended,
+}
+
 /// A document's lines, read by a worker process of its own (kept for the next one), as Documents search
 /// reads them: the way to read a document without risking the app on a hostile one (the PDF preview's too).
-pub fn read_isolated(path: &Path) -> Result<Lines, String> {
+pub fn read_isolated(path: &Path) -> Result<Lines, WorkerError> {
     static READER: Mutex<Option<Reader>> = Mutex::new(None);
     let mut slot = READER.lock().unwrap_or_else(|e| e.into_inner());
     for _ in 0..2 {
         if slot.is_none() {
-            *slot = Some(Reader::start()?);
+            *slot = Some(Reader::start().map_err(WorkerError::Start)?);
         }
         match slot.as_mut().map(|r| r.read(path, None)) {
-            Some(Ok(lines)) => return Ok(lines),
-            Some(Err(Some(why))) => return Err(why),
             // It died on that one, or took too long: a new one for the next.
-            _ => *slot = None,
+            None | Some(Err(WorkerError::Ended)) => *slot = None,
+            Some(read) => return read,
         }
     }
-    Err("The document reader couldn't read it".into())
+    Err(WorkerError::Ended)
 }
 
 /// A worker process and its pipes; dropping it (its job) ends it.
@@ -767,29 +799,28 @@ struct Reader {
 }
 
 impl Reader {
-    fn start() -> Result<Self, String> {
+    fn start() -> io::Result<Self> {
         use std::os::windows::process::CommandExt;
         const CREATE_NO_WINDOW: u32 = 0x0800_0000;
         const BELOW_NORMAL_PRIORITY_CLASS: u32 = 0x0000_4000;
-        let mut child = Command::new(std::env::current_exe().map_err(|e| e.to_string())?)
+        let mut child = Command::new(std::env::current_exe()?)
             .arg(WORKER_ARG)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
             .creation_flags(CREATE_NO_WINDOW | BELOW_NORMAL_PRIORITY_CLASS)
-            .spawn()
-            .map_err(|e| e.to_string())?;
+            .spawn()?;
         // In its job before it's given a document (it reads nothing until then).
         let job = match Job::new(MEMORY).and_then(|job| job.assign(&child).map(|_| job)) {
             Ok(job) => job,
             Err(e) => {
                 let _ = child.kill();
-                return Err(e);
+                return Err(io::Error::other(e));
             }
         };
         let (Some(stdout), Some(stdin)) = (child.stdout.take(), child.stdin.take()) else {
             let _ = child.kill();
-            return Err("Couldn't talk to the document reader.".into());
+            return Err(io::Error::other("Couldn't talk to the document reader."));
         };
         let (tx, answers) = mpsc::channel();
         std::thread::spawn(move || {
@@ -807,15 +838,15 @@ impl Reader {
         })
     }
 
-    /// A document's lines, or why not; Err(None) when the worker died on it, took too long or `run`
+    /// A document's lines, or why not; `Ended` when the worker died on it, took too long or `run`
     /// stopped (then it's ended, and a new one reads the next).
-    fn read(&mut self, path: &Path, run: Option<u64>) -> Result<Lines, Option<String>> {
+    fn read(&mut self, path: &Path, run: Option<u64>) -> Result<Lines, WorkerError> {
         let mut line = path.to_string_lossy().into_owned();
         line.push('\n');
         self.stdin
             .write_all(line.as_bytes())
             .and_then(|_| self.stdin.flush())
-            .map_err(|_| None)?;
+            .map_err(|_| WorkerError::Ended)?;
         let started = Instant::now();
         loop {
             match self.answers.recv_timeout(Duration::from_millis(100)) {
@@ -825,12 +856,12 @@ impl Reader {
                         continue;
                     };
                     return match answer.error {
-                        Some(e) => Err(Some(e)),
+                        Some(e) => Err(WorkerError::Unread(e)),
                         None => Ok(answer.lines),
                     };
                 }
                 Err(RecvTimeoutError::Timeout) if started.elapsed() < FILE_TIMEOUT && run.is_none_or(current) => {}
-                Err(_) => return Err(None),
+                Err(_) => return Err(WorkerError::Ended),
             }
         }
     }
@@ -899,7 +930,7 @@ fn read_all(queue: mpsc::Receiver<PathBuf>, run: u64, found: mpsc::Sender<Docume
                                 failed.fetch_add(1, Ordering::Relaxed);
                             }
                             // The worker is gone, or stuck on it: a new one for the next file.
-                            if why.is_none() {
+                            if matches!(why, WorkerError::Ended) {
                                 reader = None;
                             }
                         }
@@ -1089,9 +1120,9 @@ mod tests {
             ])
         );
 
-        assert!(read("missing.pdf").is_err());
+        assert!(matches!(read("missing.pdf"), Err(Error::Io(_))));
         std::fs::write(dir.join("broken.docx"), b"not a zip").unwrap();
-        assert!(read("broken.docx").is_err());
+        assert!(matches!(read("broken.docx"), Err(Error::Zip(_))));
         std::fs::write(dir.join("blank.docx"), b"").unwrap();
         assert_eq!(
             read("blank.docx").unwrap(),

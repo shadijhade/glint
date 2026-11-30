@@ -508,7 +508,7 @@ pub fn doc_search(
     ticket: u64,
 ) -> Result<String, String> {
     let folder = text_folder(&request.path)?;
-    let pattern = doctext::pattern(&request)?;
+    let pattern = doctext::pattern(&request).map_err(|e| e.to_string())?;
     if !text_current(ticket) {
         return Err("cancelled".into());
     }
