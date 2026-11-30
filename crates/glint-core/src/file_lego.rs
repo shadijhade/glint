@@ -2,8 +2,9 @@
 //! against a sums sidecar file.
 
 use crate::checksums::{self, want_of};
-use crate::fsx::blocking;
+use crate::host::async_runtime::{JoinError, spawn_blocking};
 use glint_model::aware::Algo;
+use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
 
@@ -13,9 +14,31 @@ pub struct SingleCheckResult {
     pub message: String,
 }
 
+/// Why a file couldn't be checked against a checksum file.
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    #[error("Target item is not a file")]
+    NotAFile,
+    #[error("Unsupported checksum file format")]
+    UnknownKind,
+    #[error("Couldn't read checksum file: {0}")]
+    ReadSums(io::Error),
+    #[error("No valid checksum entries found in this file")]
+    NoEntries,
+    #[error("“{name}” is not listed in this {algo} file")]
+    NotListed { name: String, algo: &'static str },
+    #[error("Couldn't read the file to compute its checksum")]
+    ReadFile,
+    /// The checksum's kind.
+    #[error("Couldn't compute {0}")]
+    NoDigest(&'static str),
+    #[error(transparent)]
+    Task(#[from] JoinError),
+}
+
 /// Verifies `file` against its entry in `sums_file` (`.sha256`, `.sha512`, `.sha1`, `.md5`, `.b3sum`).
-pub async fn verify_single_against_sums(file: String, sums_file: String) -> Result<SingleCheckResult, String> {
-    blocking(move || verify_single_sync(Path::new(&file), &sums_file)).await
+pub async fn verify_single_against_sums(file: String, sums_file: String) -> Result<SingleCheckResult, Error> {
+    spawn_blocking(move || verify_single_sync(Path::new(&file), &sums_file)).await?
 }
 
 fn algo_label(algo: Algo) -> &'static str {
@@ -28,16 +51,16 @@ fn algo_label(algo: Algo) -> &'static str {
     }
 }
 
-pub(crate) fn verify_single_sync(file: &Path, sums_file: &str) -> Result<SingleCheckResult, String> {
+pub(crate) fn verify_single_sync(file: &Path, sums_file: &str) -> Result<SingleCheckResult, Error> {
     if !file.is_file() {
-        return Err("Target item is not a file".into());
+        return Err(Error::NotAFile);
     }
-    let algo = checksums::algo_of(sums_file).ok_or_else(|| "Unsupported checksum file format".to_string())?;
-    let bytes = std::fs::read(sums_file).map_err(|e| format!("Couldn't read checksum file: {e}"))?;
+    let algo = checksums::algo_of(sums_file).ok_or(Error::UnknownKind)?;
+    let bytes = std::fs::read(sums_file).map_err(Error::ReadSums)?;
     let text = String::from_utf8_lossy(&bytes);
     let (lines, _) = checksums::parse(&text, algo);
     if lines.is_empty() {
-        return Err("No valid checksum entries found in this file".into());
+        return Err(Error::NoEntries);
     }
     let sums_dir: PathBuf = Path::new(sums_file).parent().map(Path::to_path_buf).unwrap_or_default();
     let file_name = file
@@ -53,19 +76,18 @@ pub(crate) fn verify_single_sync(file: &Path, sums_file: &str) -> Result<SingleC
     });
 
     let Some(entry) = found else {
-        return Err(format!(
-            "“{}” is not listed in this {} file",
-            file.file_name().map(|n| n.to_string_lossy()).unwrap_or_default(),
-            algo_label(algo)
-        ));
+        return Err(Error::NotListed {
+            name: file
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_default(),
+            algo: algo_label(algo),
+        });
     };
 
     let stop = AtomicBool::new(false);
-    let sums = checksums::digest(file, want_of(algo), None, &stop)
-        .ok_or_else(|| "Couldn't read the file to compute its checksum".to_string())?;
-    let actual = sums
-        .get(algo)
-        .ok_or_else(|| format!("Couldn't compute {}", algo_label(algo)))?;
+    let sums = checksums::digest(file, want_of(algo), None, &stop).ok_or(Error::ReadFile)?;
+    let actual = sums.get(algo).ok_or(Error::NoDigest(algo_label(algo)))?;
     let name = file
         .file_name()
         .map(|n| n.to_string_lossy().into_owned())
@@ -109,6 +131,15 @@ mod tests {
         std::fs::write(&target, b"tampered").unwrap();
         let bad = verify_single_sync(&target, &sums.to_string_lossy()).unwrap();
         assert!(!bad.matched, "{}", bad.message);
+
+        // A file the checksum file doesn't list.
+        let other = dir.join("other.bin");
+        std::fs::write(&other, b"other").unwrap();
+        let missing = verify_single_sync(&other, &sums.to_string_lossy());
+        assert!(
+            matches!(&missing, Err(Error::NotListed { name, algo: "SHA-256" }) if name == "other.bin"),
+            "{missing:?}"
+        );
 
         let _ = std::fs::remove_dir_all(&dir);
     }

@@ -1122,7 +1122,7 @@ impl Workspace {
                     .spawn(cx, async move |cx| {
                         let res = core_bridge::run(glint_core::file_lego::verify_single_against_sums(file, sums_file))
                             .await
-                            .and_then(|r| r);
+                            .and_then(|r| r.map_err(|e| e.to_string()));
                         let _ = cx.update(|window, cx| match res {
                             Ok(check) => {
                                 if check.matched {
