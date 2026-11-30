@@ -1,14 +1,11 @@
 //! Glint's settings and saved state: their types, defaults, JSON shape and the pure update rules.
 //!
-//! Versions before 0.10 kept all of this in the web view's localStorage under the key [`STORAGE_KEY`], as one saved
-//! store. The UI layer owns the live state; here is everything that decides what ends up on disk or is read back from
-//! it, so the settings those versions saved can still be read:
+//! The UI layer owns the live state; here is everything that decides what ends up on disk or is read back from it:
 //!
-//! - the types, with the same field names (`camelCase`) and values;
-//! - the defaults ([`Settings::default`] and [`AppState::default`]), the same as theirs;
-//! - the persisted shape: the `{"state": {...}, "version": 0}` wrapper those versions wrote, every data field of the
-//!   state, and the merge that gives fields missing from an older file their defaults ([`load_persisted`],
-//!   [`persisted_json`]);
+//! - the types, with their field names (`camelCase`) and values;
+//! - the defaults ([`Settings::default`] and [`AppState::default`]);
+//! - the persisted shape: the `{"state": {...}, "version": 0}` wrapper, every data field of the state, and the
+//!   merge that gives fields missing from an older file their defaults ([`load_persisted`], [`persisted_json`]);
 //! - the update rules as pure functions on [`AppState`].
 //!
 //! Loading is tolerant: a file from an older or a newer Glint always loads. A value this version does not
@@ -20,9 +17,6 @@ use serde::ser::SerializeMap;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use std::collections::BTreeMap;
 use std::marker::PhantomData;
-
-/// The localStorage key versions before 0.10 saved their state under.
-pub const STORAGE_KEY: &str = "shadui-ripgrep-storage";
 
 /// The saved wrapper's version: always 0, and a file of another version is not read.
 pub const PERSIST_VERSION: i64 = 0;
@@ -634,13 +628,10 @@ pub struct AppState {
     pub visits: OrderedMap<Visit>,
     /// Each folder's own view, by its path in lower case.
     pub folder_views: OrderedMap<FolderView>,
-    /// The tags used lately, most recent first (versions before 0.10 kept them apart, as `glint-recent-tags` in
-    /// localStorage). Not written while empty, so a state without any saves exactly as those versions saved it.
+    /// The tags used lately, most recent first. Not written while empty.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub recent_tags: Vec<String>,
-    /// The notices already shown, by key and the value they were shown for (the keys versions before 0.10 kept in
-    /// localStorage: `offer-instant-search`, `service-update-notice`, `update-notice`, `quick-shortcut-taken`). Not
-    /// written while empty.
+    /// The notices already shown, by key, and the value each was shown for. Not written while empty.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub notices: BTreeMap<String, String>,
 }
@@ -840,7 +831,7 @@ struct PersistedIn {
     version: Option<i64>,
 }
 
-/// The text versions before 0.10 saved for `state`: `{"state":{...},"version":0}`.
+/// The text saved for `state`: `{"state":{...},"version":0}`.
 pub fn persisted_json(state: &AppState) -> Result<String, serde_json::Error> {
     serde_json::to_string(&PersistedOut {
         state,
@@ -848,8 +839,8 @@ pub fn persisted_json(state: &AppState) -> Result<String, serde_json::Error> {
     })
 }
 
-/// The state kept in `text` (what a version before 0.10 saved), with defaults for what it lacks. Text that isn't a
-/// saved state, or one of another version, gives the defaults.
+/// The state kept in `text`, with defaults for what it lacks. Text that isn't a saved state, or one of another
+/// version, gives the defaults.
 pub fn load_persisted(text: &str) -> AppState {
     parse_persisted(text).unwrap_or_default()
 }
@@ -1119,7 +1110,7 @@ mod tests {
         r#""package-lock.json","yarn.lock","pnpm-lock.yaml"]"#
     );
 
-    /// The initial state as versions before 0.10 saved it, written out by hand.
+    /// The initial state as it is saved, written out by hand.
     fn expected_default_json() -> String {
         let settings = format!(
             concat!(
@@ -1179,7 +1170,6 @@ mod tests {
         assert_eq!(s.tile_size, TileSize::Medium);
         assert_eq!(s.find_max_results, Some(50000));
         assert_eq!(s.growth_days, 7);
-        assert_eq!(STORAGE_KEY, "shadui-ripgrep-storage");
     }
 
     #[test]

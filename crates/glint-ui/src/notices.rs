@@ -262,8 +262,7 @@ pub fn ask(question: &Ask, window: &mut Window, cx: &mut App) {
 /// The instant-search offer, kept up for 15 s.
 struct OfferToast;
 
-/// What searching tells the person. The instant-search offer is made once ever, remembered in the saved state (also
-/// from a version before 0.10's).
+/// What searching tells the person. The instant-search offer is made once ever, remembered in the saved state.
 pub fn find(notice: &FindNotice, window: &mut Window, cx: &mut App) {
     match notice {
         FindNotice::NothingBelowRecycleBin => window.push_notification(
@@ -385,7 +384,7 @@ fn updating_service() -> Notification {
 /// the one that ships with the app by itself when it can (from after 0.9, and when the build has the release's
 /// signature for it), with "Updating instant search…" while it does and "Instant search is updated" after. Otherwise it
 /// keeps running the version it had, and a notice offers the update with administrator approval, once per app version
-/// (remembered in the saved state, also from a version before 0.10's). Nothing waits on the UI thread.
+/// (remembered in the saved state). Nothing waits on the UI thread.
 pub fn service_update(window: &mut Window, cx: &mut App) {
     // The main process looks after the service; a secondary window would offer the same update twice.
     if crate::platform::secondary::is_secondary() || cx.has_global::<ServiceChecked>() {

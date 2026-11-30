@@ -261,9 +261,7 @@ pub struct TagsChanged {
 /// The tags shared by the dialog, the menus and the file list: the call into core, the tags used lately and the
 /// event that says tags changed.
 ///
-/// The recent tags are kept in the saved state (`AppState.recent_tags`), so they outlive the session; at the first
-/// start after a version before 0.10 they are that version's (`persistence::init_at` takes them from
-/// `old_settings::imported`).
+/// The recent tags are kept in the saved state (`AppState.recent_tags`), so they outlive the session.
 pub struct Tags {
     backend: Arc<dyn Backend>,
     recent: Vec<String>,

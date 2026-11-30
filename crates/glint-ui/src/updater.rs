@@ -1177,8 +1177,7 @@ impl Config {
     }
 }
 
-/// What is remembered between runs (versions before 0.10 kept it as `last-version` and `update-notice` in
-/// localStorage).
+/// What is remembered between runs.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 struct Marks {
@@ -1378,13 +1377,6 @@ impl Updater {
         let returning = self.config.returning;
         let policy = self.config.policy;
         let (current, key) = (self.current.clone(), self.config.public_key.clone());
-        // The first start after a version before 0.10: its `last-version` and `update-notice` carry over, so the update
-        // from it is greeted with the right version and an update notice already seen isn't shown again.
-        let imported = crate::old_settings::imported().map(|old| Marks {
-            last_version: old.last_version.clone(),
-            noticed: old.notices.get("update-notice").cloned(),
-            ..Marks::default()
-        });
         cx.spawn(async move |this, cx| {
             let (marks, kept, scoop_said) = cx
                 .background_spawn(async move {
@@ -1400,7 +1392,7 @@ impl Updater {
                     let scoop_said = (policy == Policy::Scoop)
                         .then(|| scoop::take_outcome(&work_dir))
                         .flatten();
-                    (saved.or(imported).unwrap_or_default(), kept, scoop_said)
+                    (saved.unwrap_or_default(), kept, scoop_said)
                 })
                 .await;
             let started = this.update(cx, |this, cx| {

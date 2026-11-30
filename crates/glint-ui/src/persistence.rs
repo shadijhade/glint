@@ -1,7 +1,6 @@
 //! Loading and saving Glint's settings and session, and the settings file of Settings → About (Export and Import).
 //!
-//! The state is the JSON versions before 0.10 saved too (`glint_model::store::persisted_json`), kept in one file: `<app
-//! data dir>/state.json`. Rules:
+//! The state is JSON (`glint_model::store::persisted_json`), kept in one file: `<app data dir>/state.json`. Rules:
 //!
 //! - **Loading** happens once at start. A missing or unreadable file gives the defaults; a file that is not a
 //!   saved state is renamed aside (`state.corrupt-<time>.json`), never deleted, and the defaults are used.
@@ -16,10 +15,6 @@
 //! The live settings are held by [`crate::state`]; the rest of the saved state (pinned folders, history, the
 //! session...) lives here, in [`Persistence`]. [`init`] loads and hands the settings to `state`, whose
 //! `update` calls [`sync`] after every change, so changed settings are saved soon.
-//!
-//! **The first start** imports the state of versions before 0.10 from WebView2's `localStorage` (a LevelDB folder under
-//! `EBWebView`): when there is no `state.json` yet, [`init`] first asks [`crate::old_settings`] to write one from it,
-//! read-only, and then loads that file like any other. See that module.
 
 use glint_model::marks::{Label, MAX_LABELS, label_of};
 use glint_model::rank::Visit;
@@ -407,14 +402,10 @@ struct Follow {
 impl Global for Persistence {}
 
 /// Start-up step after `state::init`: loads `state.json`, puts its settings in `state`, starts watching the settings
-/// for changes and saves on quit. Without an app data folder nothing is loaded or saved. At the very first start (no
-/// `state.json` yet) the settings of versions before 0.10 are imported first ([`crate::old_settings`]).
+/// for changes and saves on quit. Without an app data folder nothing is loaded or saved.
 pub fn init(cx: &mut App) {
     match state_path() {
-        Some(path) => {
-            crate::old_settings::import_at_first_start(&path);
-            init_at(cx, path)
-        }
+        Some(path) => init_at(cx, path),
         None => eprintln!("glint: no app data folder; settings won't be saved"),
     }
 }
@@ -455,9 +446,6 @@ pub fn init_at(cx: &mut App, path: PathBuf) {
             path.display()
         );
     }
-    // The first start after a version before 0.10: its notice flags and recent tags (kept outside its saved state) come
-    // along.
-    let took_old = !secondary && crate::old_settings::imported().is_some_and(|old| take_old_extras(&mut app, old));
     let (saver, asks, asked) = match (!loaded.keep_file && !secondary).then(|| Saver::start_asking(path.clone())) {
         Some((saver, asks, asked)) => (Some(saver), Some(asks), Some(asked)),
         None => (None, None, None),
@@ -470,9 +458,6 @@ pub fn init_at(cx: &mut App, path: PathBuf) {
         _follow: follow,
         _asks: asks,
     });
-    if took_old {
-        save_soon(cx);
-    }
     // The saver asks for the state once changes settle: handed over as it is then.
     if let Some(asked) = asked {
         cx.spawn(async move |cx| {
@@ -661,24 +646,6 @@ pub fn set_recent_tags(cx: &mut App, tags: Vec<String>) {
             false
         }
     });
-}
-
-/// What versions before 0.10 kept in localStorage outside their saved state, taken into the saved state at the first
-/// start after one: the first-notice flags (so an updated user isn't offered instant search again) and the recent tags.
-/// What this version already has wins. True if anything was taken.
-fn take_old_extras(app: &mut AppState, old: &crate::old_settings::OldData) -> bool {
-    let mut taken = false;
-    for (key, value) in &old.notices {
-        if !app.notices.contains_key(key) {
-            app.notices.insert(key.clone(), value.clone());
-            taken = true;
-        }
-    }
-    if app.recent_tags.is_empty() && !old.recent_tags.is_empty() {
-        app.recent_tags = old.recent_tags.clone();
-        taken = true;
-    }
-    taken
 }
 
 /// Where the state file that wasn't a saved state was moved to at start, if there was one.
@@ -2084,26 +2051,5 @@ mod tests {
             assert_eq!(recent_tags(cx), ["Work", "Blue"]);
         });
         let _ = std::fs::remove_dir_all(&dir);
-    }
-
-    #[test]
-    fn the_old_apps_flags_and_tags_come_along_but_never_replace_ours() {
-        let mut old = crate::old_settings::OldData::default();
-        old.notices.insert("offer-instant-search".into(), "1".into());
-        old.notices.insert("service-update-notice".into(), "0.8.0".into());
-        old.recent_tags = vec!["Old".into()];
-        let mut app = AppState::default();
-        assert!(take_old_extras(&mut app, &old));
-        assert!(!app.first_notice("offer-instant-search", "1"));
-        assert!(app.first_notice("service-update-notice", "0.9.5"));
-        assert_eq!(app.recent_tags, ["Old"]);
-        // Ours win, and there is nothing more to take.
-        let mut ours = AppState::default();
-        ours.notices.insert("service-update-notice".into(), "0.9.5".into());
-        ours.recent_tags = vec!["Ours".into()];
-        assert!(take_old_extras(&mut ours, &old), "the missing flag is taken");
-        assert!(!ours.first_notice("service-update-notice", "0.9.5"));
-        assert_eq!(ours.recent_tags, ["Ours"]);
-        assert!(!take_old_extras(&mut ours, &old));
     }
 }

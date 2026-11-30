@@ -33,8 +33,6 @@ pub mod marking;
 /// Following XYplorer's `tag.dat` once it was brought in.
 pub mod marks_follow;
 pub mod notices;
-/// The settings versions before 0.10 saved, read from WebView2's localStorage at the first start.
-pub mod old_settings;
 /// Timings for measuring, among the frame log's lines (`GLINT_FRAME_LOG`).
 mod perf;
 pub mod persistence;
