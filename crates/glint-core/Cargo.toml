@@ -91,8 +91,8 @@ msi = "0.10"
 # RAR archives: RARLAB's UnRAR (C++, built with the MSVC compiler), only ever in test mode and in a process of
 # its own, its data handed to a callback (it never writes files). The UnRAR license ships in THIRD_PARTY_LICENSES.md.
 unrar_sys = "0.5.8"
-# The line diff of Compare two files: imara-diff, as gitoxide ships it (`blob-diff`).
-gix = { version = "=0.90.0", default-features = false, features = ["sha1", "blob-diff"] }
+# The line diff of Compare two files: gitoxide's copy of imara-diff, which has no Git code in it.
+gix-imara-diff = "=0.3.3"
 # Downloading the optional tools winget doesn't have (tools.rs): the HTTP client and TLS the updater
 # already brings (rustls with ring), so they add next to nothing.
 reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider", "system-proxy", "stream", "json"] }

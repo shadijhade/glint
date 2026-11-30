@@ -539,12 +539,11 @@ NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
-## Git support (compiled into the app)
+## Line diff (compiled into the app)
 
 | Crate | Version | Used for | License |
 | :--- | :--- | :--- | :--- |
-| [gitoxide](https://github.com/GitoxideLabs/gitoxide) (`gix` and its `gix-*` crates) | 0.90.0 | Ships the line diff below | MIT or Apache-2.0 |
-| [gix-imara-diff](https://github.com/GitoxideLabs/gitoxide) (imara-diff, as gitoxide ships it) | 0.3.3 | Line diffs | Apache-2.0 |
+| [gix-imara-diff](https://github.com/GitoxideLabs/gitoxide) (imara-diff, as gitoxide ships it) | 0.3.3 | Comparing two files line by line | Apache-2.0 |
 
 The Apache License 2.0 is reproduced in full under [pdu](#pdu) above.
 

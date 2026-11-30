@@ -279,7 +279,7 @@ fn line_spans(left: &str, right: &str, options: CompareOptions) -> (Vec<[u32; 2]
 /// The rows and changed lines from a line diff: what's the same pairs up, a change's lines pair up
 /// as far as both sides have them.
 fn by_lines(left: &str, right: &str, options: CompareOptions, compare: &mut TextCompare) {
-    use gix::diff::blob::{Algorithm, Diff, InternedInput};
+    use gix_imara_diff::{Algorithm, Diff, InternedInput};
     if compare.left.is_empty() && !left.is_empty() {
         compare.left = left.lines().map(str::to_string).collect();
     }
