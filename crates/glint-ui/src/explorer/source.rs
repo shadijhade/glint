@@ -175,8 +175,6 @@ pub trait Source {
 
     // ---- Menu actions ---------------------------------------------------------------------------------------
 
-    /// Opens a copy of the file in Windows Sandbox. `Err("notInstalled")` where Windows has none.
-    fn run_in_sandbox(&self, path: &str) -> Fut<Result<(), String>>;
     /// Opens a path as the shell's `open` does: a folder in File Explorer, a program started.
     fn shell_open(&self, path: &str) -> Fut<Result<(), String>>;
     /// Shows items in File Explorer with them selected, one window for each folder they are in.
@@ -771,11 +769,6 @@ impl Source for CoreSource {
                     .collect(),
             })
         })
-    }
-
-    fn run_in_sandbox(&self, path: &str) -> Fut<Result<(), String>> {
-        let running = core_bridge::run(glint_core::sandbox::sandbox_run(path.to_string(), false));
-        Box::pin(async move { running.await? })
     }
 
     fn shell_open(&self, path: &str) -> Fut<Result<(), String>> {

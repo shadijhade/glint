@@ -10,15 +10,6 @@ const PICTURES: &[&str] = &[
     "avif", "bmp", "ff", "hdr", "jpg", "jpeg", "jpe", "jfif", "jxl", "png", "ppm", "pgm", "pbm", "psd", "qoi", "svg",
     "tif", "tiff", "webp",
 ];
-/// What FFmpeg reads as video.
-const VIDEO: &[&str] = &[
-    "mp4", "m4v", "mov", "mkv", "webm", "avi", "wmv", "flv", "ts", "mts", "m2ts", "mpg", "mpeg", "3gp", "ogv", "vob",
-    "asf", "f4v",
-];
-/// What FFmpeg reads as audio.
-const AUDIO: &[&str] = &[
-    "mp3", "m4a", "aac", "wav", "flac", "ogg", "opus", "wma", "amr", "aiff", "aif", "ape", "mka", "ac3", "dts", "caf",
-];
 /// Pictures Windows can set as the desktop background (`WALLPAPER_EXTS`).
 const WALLPAPER: &[&str] = &["jpg", "jpeg", "png", "bmp", "gif", "tif", "tiff", "jfif", "webp", "jxr"];
 /// Pictures Glint turns in place, losslessly (`ROTATE_EXTS`).
@@ -58,16 +49,6 @@ pub fn can_compress_in_place(e: &FileEntry) -> bool {
     readable(e) && !is_remote(e) && !e.path.starts_with("\\\\")
 }
 
-/// A video FFmpeg reads, on disk.
-pub fn is_video_file(e: &FileEntry) -> bool {
-    !e.dir && readable(e) && has(VIDEO, e.ext())
-}
-
-/// A video or a recording FFmpeg reads, on disk.
-pub fn is_media_file(e: &FileEntry) -> bool {
-    is_video_file(e) || (!e.dir && readable(e) && has(AUDIO, e.ext()))
-}
-
 /// A picture Windows can set as the desktop background.
 pub fn can_wallpaper(e: &FileEntry) -> bool {
     !e.dir && on_disk(e) && has(WALLPAPER, e.ext())
@@ -104,10 +85,7 @@ mod tests {
     }
 
     #[test]
-    fn media_is_video_or_audio_and_wallpapers_are_pictures_on_disk() {
-        assert!(is_video_file(&file("C:\\x", "a.mkv", 1, 0)));
-        assert!(!is_video_file(&file("C:\\x", "a.mp3", 1, 0)));
-        assert!(is_media_file(&file("C:\\x", "a.mp3", 1, 0)));
+    fn wallpapers_and_turns_are_for_pictures_on_disk() {
         assert!(can_wallpaper(&file("C:\\x", "a.jpg", 1, 0)));
         assert!(!can_wallpaper(&file("C:\\x", "a.svg", 1, 0)));
         assert!(can_rotate(&file("C:\\x", "a.png", 1, 0)));

@@ -654,7 +654,7 @@ msgstr "网格：常规大小"
 #: crates/glint-ui/src/components/menus/folder.rs
 #: crates/glint-ui/src/components/palette/commands.rs
 #: crates/glint-ui/src/components/settings/tools.rs
-#: crates/glint-ui/src/dialogs/check.rs crates/glint-ui/src/dialogs/cleanup.rs
+#: crates/glint-ui/src/dialogs/cleanup.rs
 #: crates/glint-ui/src/dialogs/history.rs
 #: crates/glint-ui/src/dialogs/timeline.rs
 #: crates/glint-ui/src/dialogs/versions.rs crates/glint-ui/src/dialogs/xray.rs
@@ -976,7 +976,7 @@ msgid "Up (Alt+Up)"
 msgstr "向上（Alt+↑）"
 
 #: crates/glint-ui/src/components/address_bar/mod.rs
-#: crates/glint-ui/src/dialogs/check.rs crates/glint-ui/src/dialogs/cleanup.rs
+#: crates/glint-ui/src/dialogs/cleanup.rs
 #: crates/glint-ui/src/dialogs/history.rs
 #: crates/glint-ui/src/dialogs/timeline.rs
 #: crates/glint-ui/src/dialogs/versions.rs crates/glint-ui/src/dialogs/xray.rs
@@ -1111,7 +1111,7 @@ msgstr "取出“{name}”"
 #: crates/glint-ui/src/components/sidebar/mod.rs
 #: crates/glint-ui/src/components/status_bar/summary.rs
 #: crates/glint-ui/src/dialogs/batch_rename.rs
-#: crates/glint-ui/src/dialogs/check.rs crates/glint-ui/src/dialogs/comment.rs
+#: crates/glint-ui/src/dialogs/comment.rs
 #: crates/glint-ui/src/dialogs/marks_export.rs
 #: crates/glint-ui/src/dialogs/marks_import.rs
 #: crates/glint-ui/src/dialogs/tags.rs crates/glint-ui/src/explorer/ops.rs
@@ -1132,7 +1132,7 @@ msgstr "{n} 个项目"
 #: crates/glint-ui/src/components/sidebar/mod.rs
 #: crates/glint-ui/src/components/status_bar/summary.rs
 #: crates/glint-ui/src/dialogs/batch_rename.rs
-#: crates/glint-ui/src/dialogs/check.rs crates/glint-ui/src/dialogs/comment.rs
+#: crates/glint-ui/src/dialogs/comment.rs
 #: crates/glint-ui/src/dialogs/compress_in_place.rs
 #: crates/glint-ui/src/dialogs/marks_export.rs
 #: crates/glint-ui/src/dialogs/marks_import.rs
@@ -1374,7 +1374,7 @@ msgstr "重命名"
 #: crates/glint-ui/src/components/command_bar/menus.rs
 #: crates/glint-ui/src/components/menus/item.rs
 #: crates/glint-ui/src/components/sidebar/workspaces.rs
-#: crates/glint-ui/src/dialogs/xray.rs crates/glint-ui/src/notices.rs
+#: crates/glint-ui/src/notices.rs
 msgid "Delete"
 msgstr "删除"
 
@@ -1419,11 +1419,12 @@ msgid "Inspect"
 msgstr "检查"
 
 #: crates/glint-ui/src/components/command_bar/menus.rs
+#: crates/glint-ui/src/components/menus/item.rs
 #: crates/glint-ui/src/components/palette/commands.rs
 #: crates/glint-ui/src/components/preview/frame.rs
 #: crates/glint-ui/src/components/status_bar/mod.rs
-msgid "File X-Ray: hashes and hidden streams"
-msgstr "文件 X-Ray：哈希和隐藏流"
+msgid "File X-Ray"
+msgstr "文件 X-Ray"
 
 #: crates/glint-ui/src/components/command_bar/menus.rs
 #: crates/glint-ui/src/components/palette/commands.rs
@@ -1453,20 +1454,6 @@ msgstr "分享"
 #: crates/glint-ui/src/components/palette/commands.rs
 msgid "Share the selection…"
 msgstr "分享选中项…"
-
-#: crates/glint-ui/src/components/command_bar/menus.rs
-msgid "Check"
-msgstr "检查"
-
-#: crates/glint-ui/src/components/command_bar/menus.rs
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Scan this folder with Microsoft Defender"
-msgstr "用 Microsoft Defender 扫描此文件夹"
-
-#: crates/glint-ui/src/components/command_bar/menus.rs
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Scan the selection with Microsoft Defender"
-msgstr "用 Microsoft Defender 扫描选中项"
 
 #: crates/glint-ui/src/components/command_bar/menus.rs
 #: crates/glint-ui/src/dialogs/check_sums.rs
@@ -1686,7 +1673,7 @@ msgstr "磁盘占用：显示是什么填满了此文件夹的地图，即时搜
 #: crates/glint-ui/src/components/pane_bars/mod.rs
 #: crates/glint-ui/src/components/preview/data.rs
 #: crates/glint-ui/src/components/settings/tools.rs
-#: crates/glint-ui/src/dialogs/check.rs crates/glint-ui/src/dialogs/cleanup.rs
+#: crates/glint-ui/src/dialogs/cleanup.rs
 #: crates/glint-ui/src/dialogs/compress_in_place.rs
 #: crates/glint-ui/src/dialogs/marks_export.rs
 #: crates/glint-ui/src/dialogs/media_tools.rs crates/glint-ui/src/notices.rs
@@ -3677,11 +3664,6 @@ msgid "Recent changes"
 msgstr "最近更改"
 
 #: crates/glint-ui/src/components/menus/folder.rs
-#: crates/glint-ui/src/components/menus/item.rs
-msgid "Scan with Microsoft Defender"
-msgstr "用 Microsoft Defender 扫描"
-
-#: crates/glint-ui/src/components/menus/folder.rs
 #: crates/glint-ui/src/components/menus/smart.rs
 msgid "Clean up & share"
 msgstr "清理与分享"
@@ -3787,7 +3769,6 @@ msgid "Windows marked it as downloaded"
 msgstr "Windows 将其标记为已下载"
 
 #: crates/glint-ui/src/components/menus/head.rs
-#: crates/glint-ui/src/dialogs/xray.rs
 msgid "Not signed"
 msgstr "未签名"
 
@@ -3940,11 +3921,6 @@ msgid "Run as administrator"
 msgstr "以管理员身份运行"
 
 #: crates/glint-ui/src/components/menus/item.rs
-msgid "Run in Windows Sandbox"
-msgstr "在 Windows 沙盒中运行"
-
-#: crates/glint-ui/src/components/menus/item.rs
-#: crates/glint-ui/src/dialogs/xray.rs
 msgid "Unblock"
 msgstr "解除阻止"
 
@@ -4025,10 +4001,6 @@ msgstr "早期版本…"
 #: crates/glint-ui/src/components/menus/item.rs
 msgid "Rename items in this folder…"
 msgstr "重命名此文件夹中的项目…"
-
-#: crates/glint-ui/src/components/menus/item.rs
-msgid "File X-Ray"
-msgstr "文件 X-Ray"
 
 #: crates/glint-ui/src/components/menus/item.rs
 msgid "Check files in this folder"
@@ -4762,7 +4734,6 @@ msgstr "将此搜索保留在侧边栏，以便一键重新运行"
 
 #: crates/glint-ui/src/components/pane_bars/mod.rs
 #: crates/glint-ui/src/components/preview/frame.rs
-#: crates/glint-ui/src/dialogs/check.rs
 #: crates/glint-ui/src/dialogs/compress_in_place.rs
 #: crates/glint-ui/src/dialogs/history.rs
 #: crates/glint-ui/src/dialogs/marks_export.rs
@@ -5913,7 +5884,6 @@ msgid "It installs when you quit Glint"
 msgstr "它会在你退出 Glint 时安装"
 
 #: crates/glint-ui/src/components/settings/about.rs
-#: crates/glint-ui/src/dialogs/xray.rs
 msgid "Checking…"
 msgstr "正在检查…"
 
@@ -8884,72 +8854,6 @@ msgstr "重命名项目"
 msgid "New names"
 msgstr "新名称"
 
-#: crates/glint-ui/src/dialogs/check.rs
-msgid "“{name}”"
-msgstr "“{name}”"
-
-#: crates/glint-ui/src/dialogs/check.rs
-msgid "Microsoft Defender in {name}"
-msgstr "{name} 中的 Microsoft Defender"
-
-#: crates/glint-ui/src/dialogs/check.rs
-msgid "Threats"
-msgstr "威胁"
-
-#: crates/glint-ui/src/dialogs/check.rs
-msgid "Microsoft Defender is scanning {name}…"
-msgstr "Microsoft Defender 正在扫描 {name}…"
-
-#: crates/glint-ui/src/dialogs/check.rs
-msgid "Couldn't scan with Microsoft Defender"
-msgstr "无法用 Microsoft Defender 扫描"
-
-#: crates/glint-ui/src/dialogs/check.rs
-msgid "Stopped scanning {name}"
-msgstr "已停止扫描 {name}"
-
-#: crates/glint-ui/src/dialogs/check.rs
-msgid "No threats found in {name}"
-msgstr "{name} 中未发现威胁"
-
-#: crates/glint-ui/src/dialogs/check.rs
-msgid "Microsoft Defender · {took}"
-msgstr "Microsoft Defender · {took}"
-
-#: crates/glint-ui/src/dialogs/check.rs
-msgid "Microsoft Defender found a threat in {name}"
-msgstr "Microsoft Defender 在 {name} 中发现一个威胁"
-
-#: crates/glint-ui/src/dialogs/check.rs
-msgid "Microsoft Defender found {n} threats in {name}"
-msgstr "Microsoft Defender 在 {name} 中发现 {n} 个威胁"
-
-#: crates/glint-ui/src/dialogs/check.rs
-msgid ""
-"Microsoft Defender dealt with {them} as its settings say: Windows Security's "
-"Protection history lists {them}."
-msgstr "Microsoft Defender 按其设置处理了 {them}：Windows 安全中心的“保护历史记录”列出了 {them}。"
-
-#: crates/glint-ui/src/dialogs/check.rs
-msgid "it"
-msgstr "它"
-
-#: crates/glint-ui/src/dialogs/check.rs
-msgid "them"
-msgstr "它们"
-
-#: crates/glint-ui/src/dialogs/check.rs
-msgid "1 threat"
-msgstr "1 个威胁"
-
-#: crates/glint-ui/src/dialogs/check.rs
-msgid "{n} threats"
-msgstr "{n} 个威胁"
-
-#: crates/glint-ui/src/dialogs/check.rs
-msgid "Microsoft Defender is already scanning"
-msgstr "Microsoft Defender 已在扫描"
-
 #: crates/glint-ui/src/dialogs/check_sums.rs
 msgid "Checking the files {name} lists…"
 msgstr "正在检查 {name} 列出的文件…"
@@ -11469,123 +11373,8 @@ msgid ""
 msgstr "标有 ≈ 的时间是副本最后一次更改的时间，接近拍摄时间。开启即时搜索后，Windows 会显示确切时间。"
 
 #: crates/glint-ui/src/dialogs/xray.rs
-msgid " by {signer}"
-msgstr " 由 {signer}"
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "Its certificate was issued by {issuer}"
-msgstr "其证书由 {issuer} 颁发"
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "Signed in a Windows catalog, as Windows' own files are"
-msgstr "在 Windows 目录中签名，如同 Windows 自身的文件"
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "Signed {date}"
-msgstr "签署于 {date}"
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "Checked offline: certificates aren't looked up as revoked"
-msgstr "已离线检查：未查询证书是否被吊销"
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "Signed{by}"
-msgstr "已签名{by}"
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "No digital signature, in the file or in a Windows catalog"
-msgstr "无数字签名，文件内或 Windows 目录中都没有"
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "Signature doesn't hold: changed after it was signed{by}"
-msgstr "签名无效：签名后已被更改{by}"
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "Signed{by}, but not with a certificate Windows trusts"
-msgstr "已签名{by}，但所用证书不受 Windows 信任"
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "Signed{by}, with a certificate that expired (and no timestamp)"
-msgstr "已签名{by}，但证书已过期（且无时间戳）"
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "Signed{by}, with a certificate that was revoked"
-msgstr "已签名{by}，但证书已被吊销"
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "Couldn't check the signature"
-msgstr "无法检查签名"
-
-#: crates/glint-ui/src/dialogs/xray.rs
 msgid "Paste a checksum to compare"
 msgstr "粘贴校验和进行比较"
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "Unblocked “{name}”"
-msgstr "已解除阻止“{name}”"
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "Deleted the stream “:{stream}”"
-msgstr "已删除流“:{stream}”"
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "Couldn't unblock “{name}”"
-msgstr "无法解除阻止“{name}”"
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "Couldn't delete the stream"
-msgstr "无法删除流"
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "Signature"
-msgstr "签名"
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "Signature details"
-msgstr "签名详情"
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "Marked as downloaded · {zone}"
-msgstr "标记为已下载 · {zone}"
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "Source URL: {url}"
-msgstr "来源 URL：{url}"
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "Referrer: {url}"
-msgstr "引用来源：{url}"
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "Unblock file"
-msgstr "解除阻止文件"
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid ""
-"Unblock “{name}”?\n"
-"\n"
-"Windows marked it as downloaded from the internet. Unblocking removes that "
-"mark, so Windows (SmartScreen, Office's Protected View) stops warning you "
-"before it opens. Only unblock files you trust."
-msgstr ""
-"解除阻止“{name}”？\n"
-"\n"
-"Windows 将其标记为来自互联网的下载。解除阻止会移除该标记，使 Windows（SmartScreen、Office "
-"的受保护视图）在打开前不再警告。仅解除阻止你信任的文件。"
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "Delete stream"
-msgstr "删除流"
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid ""
-"Delete the hidden stream “:{stream}” from “{name}”?\n"
-"\n"
-"What another program stored in it is gone for good."
-msgstr ""
-"从“{name}”删除隐藏流“:{stream}”？\n"
-"\n"
-"另一程序存储其中的内容将永久消失。"
 
 #: crates/glint-ui/src/dialogs/xray.rs
 msgid "Checksums"
@@ -11624,50 +11413,6 @@ msgid "A SHA-256, BLAKE3 or CRC32 checksum, as a download page publishes it"
 msgstr "SHA-256、BLAKE3 或 CRC32 校验和，如下载页所发布"
 
 #: crates/glint-ui/src/dialogs/xray.rs
-msgid "Entropy and byte values"
-msgstr "熵和字节值"
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "Byte values"
-msgstr "字节值"
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "{range}: {pct}% of bytes"
-msgstr "{range}：{pct}% 的字节"
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "H = {h} / 8.000 bits/B"
-msgstr "H = {h} / 8.000 位/字节"
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "{n}% of the maximum"
-msgstr "最大值的 {n}%"
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "0x20–0x7E (ASCII: {pct}%)"
-msgstr "0x20–0x7E（ASCII：{pct}%）"
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "0x80–0xFF (High: {pct}%)"
-msgstr "0x80–0xFF（高位：{pct}%）"
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "Hidden streams ({n})"
-msgstr "隐藏流（{n}）"
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "None: the file has only its own content."
-msgstr "无：文件只有其自身内容。"
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "NTFS alternate data streams"
-msgstr "NTFS 备用数据流"
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "Delete the stream :{stream}"
-msgstr "删除流 :{stream}"
-
-#: crates/glint-ui/src/dialogs/xray.rs
 msgid "File X-Ray: {name}"
 msgstr "文件 X-Ray：{name}"
 
@@ -11688,56 +11433,12 @@ msgid "Couldn't X-Ray this item"
 msgstr "无法 X-Ray 此项目"
 
 #: crates/glint-ui/src/dialogs/xray.rs
-msgid "Logical size"
-msgstr "逻辑大小"
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "Allocated on disk"
-msgstr "磁盘上分配"
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "NTFS hardlinks"
-msgstr "NTFS 硬链接"
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "MFT File ID"
-msgstr "MFT 文件 ID"
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "Volume Serial"
-msgstr "卷序列号"
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "Attributes"
-msgstr "属性"
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "Normal"
-msgstr "正常"
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "Size on disk"
-msgstr "磁盘占用大小"
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "File record"
-msgstr "文件记录"
-
-#: crates/glint-ui/src/dialogs/xray.rs
 msgid "SHA-256, BLAKE3 and CRC32 of the whole file"
 msgstr "整个文件的 SHA-256、BLAKE3 和 CRC32"
 
 #: crates/glint-ui/src/dialogs/xray.rs
 msgid "SHA-256, BLAKE3 and CRC32 of the first 256 MB"
 msgstr "前 256 MB 的 SHA-256、BLAKE3 和 CRC32"
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "Scan with Defender"
-msgstr "用 Defender 扫描"
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "A custom scan of this file by Microsoft Defender"
-msgstr "Microsoft Defender 对此文件的自定义扫描"
 
 #: crates/glint-ui/src/explorer/in_comments.rs
 msgid "tags: {list}"
@@ -12096,16 +11797,8 @@ msgid "Couldn't open the file"
 msgstr "无法打开文件"
 
 #: crates/glint-ui/src/notices.rs
-msgid "Couldn't run it in Windows Sandbox"
-msgstr "无法在 Windows 沙盒中运行"
-
-#: crates/glint-ui/src/notices.rs
 msgid "Couldn't open File Explorer"
 msgstr "无法打开文件资源管理器"
-
-#: crates/glint-ui/src/notices.rs
-msgid "Couldn't open Windows' optional features"
-msgstr "无法打开 Windows 的“可选功能”"
 
 #: crates/glint-ui/src/notices.rs
 msgid "Couldn't take it out of Recent"
@@ -12130,31 +11823,6 @@ msgstr "无法在文件资源管理器中显示"
 #: crates/glint-ui/src/notices.rs
 msgid "Couldn't take it out of File Explorer"
 msgstr "无法从文件资源管理器移除"
-
-#: crates/glint-ui/src/notices.rs
-msgid ""
-"A copy, in a Windows of its own without the network: closing the sandbox "
-"throws away everything it did."
-msgstr "一个副本，在无网络的独立 Windows 中：关闭沙盒会丢弃其所做的一切。"
-
-#: crates/glint-ui/src/notices.rs
-msgid "Opening it in Windows Sandbox"
-msgstr "正在 Windows 沙盒中打开"
-
-#: crates/glint-ui/src/notices.rs
-msgid ""
-"It comes with Windows 11 Pro, Enterprise and Education: turn on “Windows "
-"Sandbox” in Windows' optional features (Windows restarts once)."
-msgstr ""
-"它随 Windows 11 专业版、企业版和教育版提供：在 Windows 的“可选功能”中开启“Windows 沙盒”（Windows 重启一次）。"
-
-#: crates/glint-ui/src/notices.rs
-msgid "Windows Sandbox isn't on"
-msgstr "Windows 沙盒未开启"
-
-#: crates/glint-ui/src/notices.rs
-msgid "Optional features"
-msgstr "可选功能"
 
 #: crates/glint-ui/src/notices.rs
 msgid "Couldn't rotate {what}"
@@ -12548,6 +12216,257 @@ msgstr "对于压缩包内的内容，预览窗格（Alt+P）显示其详情。"
 #: crates/glint-ui/src/workspace.rs
 msgid "Properties are for files on disk"
 msgstr "属性适用于磁盘上的文件"
+
+#~ msgid "File X-Ray: hashes and hidden streams"
+#~ msgstr "文件 X-Ray：哈希和隐藏流"
+
+#~ msgid "Check"
+#~ msgstr "检查"
+
+#~ msgid "Scan this folder with Microsoft Defender"
+#~ msgstr "用 Microsoft Defender 扫描此文件夹"
+
+#~ msgid "Scan the selection with Microsoft Defender"
+#~ msgstr "用 Microsoft Defender 扫描选中项"
+
+#~ msgid "Scan with Microsoft Defender"
+#~ msgstr "用 Microsoft Defender 扫描"
+
+#~ msgid "Run in Windows Sandbox"
+#~ msgstr "在 Windows 沙盒中运行"
+
+#~ msgid "“{name}”"
+#~ msgstr "“{name}”"
+
+#~ msgid "Microsoft Defender in {name}"
+#~ msgstr "{name} 中的 Microsoft Defender"
+
+#~ msgid "Threats"
+#~ msgstr "威胁"
+
+#~ msgid "Microsoft Defender is scanning {name}…"
+#~ msgstr "Microsoft Defender 正在扫描 {name}…"
+
+#~ msgid "Couldn't scan with Microsoft Defender"
+#~ msgstr "无法用 Microsoft Defender 扫描"
+
+#~ msgid "Stopped scanning {name}"
+#~ msgstr "已停止扫描 {name}"
+
+#~ msgid "No threats found in {name}"
+#~ msgstr "{name} 中未发现威胁"
+
+#~ msgid "Microsoft Defender · {took}"
+#~ msgstr "Microsoft Defender · {took}"
+
+#~ msgid "Microsoft Defender found a threat in {name}"
+#~ msgstr "Microsoft Defender 在 {name} 中发现一个威胁"
+
+#~ msgid "Microsoft Defender found {n} threats in {name}"
+#~ msgstr "Microsoft Defender 在 {name} 中发现 {n} 个威胁"
+
+#~ msgid ""
+#~ "Microsoft Defender dealt with {them} as its settings say: Windows "
+#~ "Security's Protection history lists {them}."
+#~ msgstr "Microsoft Defender 按其设置处理了 {them}：Windows 安全中心的“保护历史记录”列出了 {them}。"
+
+#~ msgid "it"
+#~ msgstr "它"
+
+#~ msgid "them"
+#~ msgstr "它们"
+
+#~ msgid "1 threat"
+#~ msgstr "1 个威胁"
+
+#~ msgid "{n} threats"
+#~ msgstr "{n} 个威胁"
+
+#~ msgid "Microsoft Defender is already scanning"
+#~ msgstr "Microsoft Defender 已在扫描"
+
+#~ msgid " by {signer}"
+#~ msgstr " 由 {signer}"
+
+#~ msgid "Its certificate was issued by {issuer}"
+#~ msgstr "其证书由 {issuer} 颁发"
+
+#~ msgid "Signed in a Windows catalog, as Windows' own files are"
+#~ msgstr "在 Windows 目录中签名，如同 Windows 自身的文件"
+
+#~ msgid "Signed {date}"
+#~ msgstr "签署于 {date}"
+
+#~ msgid "Checked offline: certificates aren't looked up as revoked"
+#~ msgstr "已离线检查：未查询证书是否被吊销"
+
+#~ msgid "Signed{by}"
+#~ msgstr "已签名{by}"
+
+#~ msgid "No digital signature, in the file or in a Windows catalog"
+#~ msgstr "无数字签名，文件内或 Windows 目录中都没有"
+
+#~ msgid "Signature doesn't hold: changed after it was signed{by}"
+#~ msgstr "签名无效：签名后已被更改{by}"
+
+#~ msgid "Signed{by}, but not with a certificate Windows trusts"
+#~ msgstr "已签名{by}，但所用证书不受 Windows 信任"
+
+#~ msgid "Signed{by}, with a certificate that expired (and no timestamp)"
+#~ msgstr "已签名{by}，但证书已过期（且无时间戳）"
+
+#~ msgid "Signed{by}, with a certificate that was revoked"
+#~ msgstr "已签名{by}，但证书已被吊销"
+
+#~ msgid "Couldn't check the signature"
+#~ msgstr "无法检查签名"
+
+#~ msgid "Unblocked “{name}”"
+#~ msgstr "已解除阻止“{name}”"
+
+#~ msgid "Deleted the stream “:{stream}”"
+#~ msgstr "已删除流“:{stream}”"
+
+#~ msgid "Couldn't unblock “{name}”"
+#~ msgstr "无法解除阻止“{name}”"
+
+#~ msgid "Couldn't delete the stream"
+#~ msgstr "无法删除流"
+
+#~ msgid "Signature"
+#~ msgstr "签名"
+
+#~ msgid "Signature details"
+#~ msgstr "签名详情"
+
+#~ msgid "Marked as downloaded · {zone}"
+#~ msgstr "标记为已下载 · {zone}"
+
+#~ msgid "Source URL: {url}"
+#~ msgstr "来源 URL：{url}"
+
+#~ msgid "Referrer: {url}"
+#~ msgstr "引用来源：{url}"
+
+#~ msgid "Unblock file"
+#~ msgstr "解除阻止文件"
+
+#~ msgid ""
+#~ "Unblock “{name}”?\n"
+#~ "\n"
+#~ "Windows marked it as downloaded from the internet. Unblocking removes "
+#~ "that mark, so Windows (SmartScreen, Office's Protected View) stops "
+#~ "warning you before it opens. Only unblock files you trust."
+#~ msgstr ""
+#~ "解除阻止“{name}”？\n"
+#~ "\n"
+#~ "Windows 将其标记为来自互联网的下载。解除阻止会移除该标记，使 Windows（SmartScreen、Office "
+#~ "的受保护视图）在打开前不再警告。仅解除阻止你信任的文件。"
+
+#~ msgid "Delete stream"
+#~ msgstr "删除流"
+
+#~ msgid ""
+#~ "Delete the hidden stream “:{stream}” from “{name}”?\n"
+#~ "\n"
+#~ "What another program stored in it is gone for good."
+#~ msgstr ""
+#~ "从“{name}”删除隐藏流“:{stream}”？\n"
+#~ "\n"
+#~ "另一程序存储其中的内容将永久消失。"
+
+#~ msgid "Entropy and byte values"
+#~ msgstr "熵和字节值"
+
+#~ msgid "Byte values"
+#~ msgstr "字节值"
+
+#~ msgid "{range}: {pct}% of bytes"
+#~ msgstr "{range}：{pct}% 的字节"
+
+#~ msgid "H = {h} / 8.000 bits/B"
+#~ msgstr "H = {h} / 8.000 位/字节"
+
+#~ msgid "{n}% of the maximum"
+#~ msgstr "最大值的 {n}%"
+
+#~ msgid "0x20–0x7E (ASCII: {pct}%)"
+#~ msgstr "0x20–0x7E（ASCII：{pct}%）"
+
+#~ msgid "0x80–0xFF (High: {pct}%)"
+#~ msgstr "0x80–0xFF（高位：{pct}%）"
+
+#~ msgid "Hidden streams ({n})"
+#~ msgstr "隐藏流（{n}）"
+
+#~ msgid "None: the file has only its own content."
+#~ msgstr "无：文件只有其自身内容。"
+
+#~ msgid "NTFS alternate data streams"
+#~ msgstr "NTFS 备用数据流"
+
+#~ msgid "Delete the stream :{stream}"
+#~ msgstr "删除流 :{stream}"
+
+#~ msgid "Logical size"
+#~ msgstr "逻辑大小"
+
+#~ msgid "Allocated on disk"
+#~ msgstr "磁盘上分配"
+
+#~ msgid "NTFS hardlinks"
+#~ msgstr "NTFS 硬链接"
+
+#~ msgid "MFT File ID"
+#~ msgstr "MFT 文件 ID"
+
+#~ msgid "Volume Serial"
+#~ msgstr "卷序列号"
+
+#~ msgid "Attributes"
+#~ msgstr "属性"
+
+#~ msgid "Normal"
+#~ msgstr "正常"
+
+#~ msgid "Size on disk"
+#~ msgstr "磁盘占用大小"
+
+#~ msgid "File record"
+#~ msgstr "文件记录"
+
+#~ msgid "Scan with Defender"
+#~ msgstr "用 Defender 扫描"
+
+#~ msgid "A custom scan of this file by Microsoft Defender"
+#~ msgstr "Microsoft Defender 对此文件的自定义扫描"
+
+#~ msgid "Couldn't run it in Windows Sandbox"
+#~ msgstr "无法在 Windows 沙盒中运行"
+
+#~ msgid "Couldn't open Windows' optional features"
+#~ msgstr "无法打开 Windows 的“可选功能”"
+
+#~ msgid ""
+#~ "A copy, in a Windows of its own without the network: closing the sandbox "
+#~ "throws away everything it did."
+#~ msgstr "一个副本，在无网络的独立 Windows 中：关闭沙盒会丢弃其所做的一切。"
+
+#~ msgid "Opening it in Windows Sandbox"
+#~ msgstr "正在 Windows 沙盒中打开"
+
+#~ msgid ""
+#~ "It comes with Windows 11 Pro, Enterprise and Education: turn on “Windows "
+#~ "Sandbox” in Windows' optional features (Windows restarts once)."
+#~ msgstr ""
+#~ "它随 Windows 11 专业版、企业版和教育版提供：在 Windows 的“可选功能”中开启“Windows 沙盒”（Windows "
+#~ "重启一次）。"
+
+#~ msgid "Windows Sandbox isn't on"
+#~ msgstr "Windows 沙盒未开启"
+
+#~ msgid "Optional features"
+#~ msgstr "可选功能"
 
 #~ msgid "Notebook"
 #~ msgstr "笔记本"

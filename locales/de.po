@@ -666,7 +666,7 @@ msgstr "Raster: die übliche Größe"
 #: crates/glint-ui/src/components/menus/folder.rs
 #: crates/glint-ui/src/components/palette/commands.rs
 #: crates/glint-ui/src/components/settings/tools.rs
-#: crates/glint-ui/src/dialogs/check.rs crates/glint-ui/src/dialogs/cleanup.rs
+#: crates/glint-ui/src/dialogs/cleanup.rs
 #: crates/glint-ui/src/dialogs/history.rs
 #: crates/glint-ui/src/dialogs/timeline.rs
 #: crates/glint-ui/src/dialogs/versions.rs crates/glint-ui/src/dialogs/xray.rs
@@ -996,7 +996,7 @@ msgid "Up (Alt+Up)"
 msgstr "Nach oben (Alt+Up)"
 
 #: crates/glint-ui/src/components/address_bar/mod.rs
-#: crates/glint-ui/src/dialogs/check.rs crates/glint-ui/src/dialogs/cleanup.rs
+#: crates/glint-ui/src/dialogs/cleanup.rs
 #: crates/glint-ui/src/dialogs/history.rs
 #: crates/glint-ui/src/dialogs/timeline.rs
 #: crates/glint-ui/src/dialogs/versions.rs crates/glint-ui/src/dialogs/xray.rs
@@ -1131,7 +1131,7 @@ msgstr "„{name}“ herausnehmen"
 #: crates/glint-ui/src/components/sidebar/mod.rs
 #: crates/glint-ui/src/components/status_bar/summary.rs
 #: crates/glint-ui/src/dialogs/batch_rename.rs
-#: crates/glint-ui/src/dialogs/check.rs crates/glint-ui/src/dialogs/comment.rs
+#: crates/glint-ui/src/dialogs/comment.rs
 #: crates/glint-ui/src/dialogs/marks_export.rs
 #: crates/glint-ui/src/dialogs/marks_import.rs
 #: crates/glint-ui/src/dialogs/tags.rs crates/glint-ui/src/explorer/ops.rs
@@ -1152,7 +1152,7 @@ msgstr "{n} Element"
 #: crates/glint-ui/src/components/sidebar/mod.rs
 #: crates/glint-ui/src/components/status_bar/summary.rs
 #: crates/glint-ui/src/dialogs/batch_rename.rs
-#: crates/glint-ui/src/dialogs/check.rs crates/glint-ui/src/dialogs/comment.rs
+#: crates/glint-ui/src/dialogs/comment.rs
 #: crates/glint-ui/src/dialogs/compress_in_place.rs
 #: crates/glint-ui/src/dialogs/marks_export.rs
 #: crates/glint-ui/src/dialogs/marks_import.rs
@@ -1394,7 +1394,7 @@ msgstr "Umbenennen"
 #: crates/glint-ui/src/components/command_bar/menus.rs
 #: crates/glint-ui/src/components/menus/item.rs
 #: crates/glint-ui/src/components/sidebar/workspaces.rs
-#: crates/glint-ui/src/dialogs/xray.rs crates/glint-ui/src/notices.rs
+#: crates/glint-ui/src/notices.rs
 msgid "Delete"
 msgstr "Löschen"
 
@@ -1439,11 +1439,12 @@ msgid "Inspect"
 msgstr "Untersuchen"
 
 #: crates/glint-ui/src/components/command_bar/menus.rs
+#: crates/glint-ui/src/components/menus/item.rs
 #: crates/glint-ui/src/components/palette/commands.rs
 #: crates/glint-ui/src/components/preview/frame.rs
 #: crates/glint-ui/src/components/status_bar/mod.rs
-msgid "File X-Ray: hashes and hidden streams"
-msgstr "Datei-X-Ray: Hashes und versteckte Streams"
+msgid "File X-Ray"
+msgstr "Datei-X-Ray"
 
 #: crates/glint-ui/src/components/command_bar/menus.rs
 #: crates/glint-ui/src/components/palette/commands.rs
@@ -1473,20 +1474,6 @@ msgstr "Teilen"
 #: crates/glint-ui/src/components/palette/commands.rs
 msgid "Share the selection…"
 msgstr "Auswahl teilen…"
-
-#: crates/glint-ui/src/components/command_bar/menus.rs
-msgid "Check"
-msgstr "Prüfen"
-
-#: crates/glint-ui/src/components/command_bar/menus.rs
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Scan this folder with Microsoft Defender"
-msgstr "Diesen Ordner mit Microsoft Defender überprüfen"
-
-#: crates/glint-ui/src/components/command_bar/menus.rs
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Scan the selection with Microsoft Defender"
-msgstr "Auswahl mit Microsoft Defender überprüfen"
 
 #: crates/glint-ui/src/components/command_bar/menus.rs
 #: crates/glint-ui/src/dialogs/check_sums.rs
@@ -1725,7 +1712,7 @@ msgstr ""
 #: crates/glint-ui/src/components/pane_bars/mod.rs
 #: crates/glint-ui/src/components/preview/data.rs
 #: crates/glint-ui/src/components/settings/tools.rs
-#: crates/glint-ui/src/dialogs/check.rs crates/glint-ui/src/dialogs/cleanup.rs
+#: crates/glint-ui/src/dialogs/cleanup.rs
 #: crates/glint-ui/src/dialogs/compress_in_place.rs
 #: crates/glint-ui/src/dialogs/marks_export.rs
 #: crates/glint-ui/src/dialogs/media_tools.rs crates/glint-ui/src/notices.rs
@@ -3815,11 +3802,6 @@ msgid "Recent changes"
 msgstr "Letzte Änderungen"
 
 #: crates/glint-ui/src/components/menus/folder.rs
-#: crates/glint-ui/src/components/menus/item.rs
-msgid "Scan with Microsoft Defender"
-msgstr "Mit Microsoft Defender überprüfen"
-
-#: crates/glint-ui/src/components/menus/folder.rs
 #: crates/glint-ui/src/components/menus/smart.rs
 msgid "Clean up & share"
 msgstr "Aufräumen & teilen"
@@ -3925,7 +3907,6 @@ msgid "Windows marked it as downloaded"
 msgstr "Von Windows als heruntergeladen markiert"
 
 #: crates/glint-ui/src/components/menus/head.rs
-#: crates/glint-ui/src/dialogs/xray.rs
 msgid "Not signed"
 msgstr "Nicht signiert"
 
@@ -4080,11 +4061,6 @@ msgid "Run as administrator"
 msgstr "Als Administrator ausführen"
 
 #: crates/glint-ui/src/components/menus/item.rs
-msgid "Run in Windows Sandbox"
-msgstr "In Windows-Sandbox ausführen"
-
-#: crates/glint-ui/src/components/menus/item.rs
-#: crates/glint-ui/src/dialogs/xray.rs
 msgid "Unblock"
 msgstr "Blockierung aufheben"
 
@@ -4165,10 +4141,6 @@ msgstr "Vorgängerversionen…"
 #: crates/glint-ui/src/components/menus/item.rs
 msgid "Rename items in this folder…"
 msgstr "Elemente in diesem Ordner umbenennen…"
-
-#: crates/glint-ui/src/components/menus/item.rs
-msgid "File X-Ray"
-msgstr "Datei-X-Ray"
 
 #: crates/glint-ui/src/components/menus/item.rs
 msgid "Check files in this folder"
@@ -4923,7 +4895,6 @@ msgstr ""
 
 #: crates/glint-ui/src/components/pane_bars/mod.rs
 #: crates/glint-ui/src/components/preview/frame.rs
-#: crates/glint-ui/src/dialogs/check.rs
 #: crates/glint-ui/src/dialogs/compress_in_place.rs
 #: crates/glint-ui/src/dialogs/history.rs
 #: crates/glint-ui/src/dialogs/marks_export.rs
@@ -6110,7 +6081,6 @@ msgid "It installs when you quit Glint"
 msgstr "Sie wird beim Beenden von Glint installiert"
 
 #: crates/glint-ui/src/components/settings/about.rs
-#: crates/glint-ui/src/dialogs/xray.rs
 msgid "Checking…"
 msgstr "Wird geprüft…"
 
@@ -9238,74 +9208,6 @@ msgstr "Elemente umbenennen"
 msgid "New names"
 msgstr "Neue Namen"
 
-#: crates/glint-ui/src/dialogs/check.rs
-msgid "“{name}”"
-msgstr "„{name}“"
-
-#: crates/glint-ui/src/dialogs/check.rs
-msgid "Microsoft Defender in {name}"
-msgstr "Microsoft Defender in {name}"
-
-#: crates/glint-ui/src/dialogs/check.rs
-msgid "Threats"
-msgstr "Bedrohungen"
-
-#: crates/glint-ui/src/dialogs/check.rs
-msgid "Microsoft Defender is scanning {name}…"
-msgstr "Microsoft Defender durchsucht {name}…"
-
-#: crates/glint-ui/src/dialogs/check.rs
-msgid "Couldn't scan with Microsoft Defender"
-msgstr "Die Prüfung mit Microsoft Defender war nicht möglich"
-
-#: crates/glint-ui/src/dialogs/check.rs
-msgid "Stopped scanning {name}"
-msgstr "Prüfung von {name} abgebrochen"
-
-#: crates/glint-ui/src/dialogs/check.rs
-msgid "No threats found in {name}"
-msgstr "Keine Bedrohungen in {name} gefunden"
-
-#: crates/glint-ui/src/dialogs/check.rs
-msgid "Microsoft Defender · {took}"
-msgstr "Microsoft Defender · {took}"
-
-#: crates/glint-ui/src/dialogs/check.rs
-msgid "Microsoft Defender found a threat in {name}"
-msgstr "Microsoft Defender hat eine Bedrohung in {name} gefunden"
-
-#: crates/glint-ui/src/dialogs/check.rs
-msgid "Microsoft Defender found {n} threats in {name}"
-msgstr "Microsoft Defender hat {n} Bedrohungen in {name} gefunden"
-
-#: crates/glint-ui/src/dialogs/check.rs
-msgid ""
-"Microsoft Defender dealt with {them} as its settings say: Windows Security's "
-"Protection history lists {them}."
-msgstr ""
-"Microsoft Defender hat {them} gemäß seinen Einstellungen behandelt: Der "
-"Schutzverlauf der Windows-Sicherheit listet {them} auf."
-
-#: crates/glint-ui/src/dialogs/check.rs
-msgid "it"
-msgstr "sie"
-
-#: crates/glint-ui/src/dialogs/check.rs
-msgid "them"
-msgstr "sie"
-
-#: crates/glint-ui/src/dialogs/check.rs
-msgid "1 threat"
-msgstr "1 Bedrohung"
-
-#: crates/glint-ui/src/dialogs/check.rs
-msgid "{n} threats"
-msgstr "{n} Bedrohungen"
-
-#: crates/glint-ui/src/dialogs/check.rs
-msgid "Microsoft Defender is already scanning"
-msgstr "Microsoft Defender führt bereits eine Prüfung durch"
-
 #: crates/glint-ui/src/dialogs/check_sums.rs
 msgid "Checking the files {name} lists…"
 msgstr "Die von {name} aufgelisteten Dateien werden geprüft…"
@@ -11982,126 +11884,8 @@ msgstr ""
 "nennt Windows ihn genau."
 
 #: crates/glint-ui/src/dialogs/xray.rs
-msgid " by {signer}"
-msgstr " von {signer}"
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "Its certificate was issued by {issuer}"
-msgstr "Das Zertifikat wurde von {issuer} ausgestellt"
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "Signed in a Windows catalog, as Windows' own files are"
-msgstr "In einem Windows-Katalog signiert, wie die eigenen Dateien von Windows"
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "Signed {date}"
-msgstr "Signiert am {date}"
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "Checked offline: certificates aren't looked up as revoked"
-msgstr "Offline geprüft: Zertifikate werden nicht auf Sperrung geprüft"
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "Signed{by}"
-msgstr "Signiert{by}"
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "No digital signature, in the file or in a Windows catalog"
-msgstr ""
-"Keine digitale Signatur, weder in der Datei noch in einem Windows-Katalog"
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "Signature doesn't hold: changed after it was signed{by}"
-msgstr "Signatur ungültig: nach dem Signieren geändert{by}"
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "Signed{by}, but not with a certificate Windows trusts"
-msgstr "Signiert{by}, aber nicht mit einem Zertifikat, dem Windows vertraut"
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "Signed{by}, with a certificate that expired (and no timestamp)"
-msgstr "Signiert{by}, mit einem abgelaufenen Zertifikat (und ohne Zeitstempel)"
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "Signed{by}, with a certificate that was revoked"
-msgstr "Signiert{by}, mit einem widerrufenen Zertifikat"
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "Couldn't check the signature"
-msgstr "Die Signatur konnte nicht geprüft werden"
-
-#: crates/glint-ui/src/dialogs/xray.rs
 msgid "Paste a checksum to compare"
 msgstr "Prüfsumme zum Vergleich einfügen"
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "Unblocked “{name}”"
-msgstr "Blockierung von „{name}“ aufgehoben"
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "Deleted the stream “:{stream}”"
-msgstr "Der Stream „:{stream}“ wurde gelöscht"
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "Couldn't unblock “{name}”"
-msgstr "Die Blockierung von „{name}“ konnte nicht aufgehoben werden"
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "Couldn't delete the stream"
-msgstr "Der Stream konnte nicht gelöscht werden"
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "Signature"
-msgstr "Signatur"
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "Signature details"
-msgstr "Signaturdetails"
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "Marked as downloaded · {zone}"
-msgstr "Als heruntergeladen markiert · {zone}"
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "Source URL: {url}"
-msgstr "Quell-URL: {url}"
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "Referrer: {url}"
-msgstr "Referrer: {url}"
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "Unblock file"
-msgstr "Blockierung aufheben"
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid ""
-"Unblock “{name}”?\n"
-"\n"
-"Windows marked it as downloaded from the internet. Unblocking removes that "
-"mark, so Windows (SmartScreen, Office's Protected View) stops warning you "
-"before it opens. Only unblock files you trust."
-msgstr ""
-"Blockierung von „{name}“ aufheben?\n"
-"\n"
-"Windows hat die Datei als aus dem Internet heruntergeladen markiert. Beim "
-"Aufheben der Blockierung wird diese Markierung entfernt, sodass Windows "
-"(SmartScreen, die geschützte Ansicht von Office) vor dem Öffnen nicht mehr "
-"warnt. Heben Sie die Blockierung nur bei Dateien auf, denen Sie vertrauen."
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "Delete stream"
-msgstr "Stream löschen"
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid ""
-"Delete the hidden stream “:{stream}” from “{name}”?\n"
-"\n"
-"What another program stored in it is gone for good."
-msgstr ""
-"Den verborgenen Stream „:{stream}“ aus „{name}“ löschen?\n"
-"\n"
-"Was ein anderes Programm darin gespeichert hat, ist endgültig weg."
 
 #: crates/glint-ui/src/dialogs/xray.rs
 msgid "Checksums"
@@ -12142,50 +11926,6 @@ msgstr ""
 "veröffentlicht"
 
 #: crates/glint-ui/src/dialogs/xray.rs
-msgid "Entropy and byte values"
-msgstr "Entropie und Bytewerte"
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "Byte values"
-msgstr "Bytewerte"
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "{range}: {pct}% of bytes"
-msgstr "{range}: {pct} % der Bytes"
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "H = {h} / 8.000 bits/B"
-msgstr "H = {h} / 8.000 bits/B"
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "{n}% of the maximum"
-msgstr "{n} % des Maximums"
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "0x20–0x7E (ASCII: {pct}%)"
-msgstr "0x20–0x7E (ASCII: {pct} %)"
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "0x80–0xFF (High: {pct}%)"
-msgstr "0x80–0xFF (Hoch: {pct} %)"
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "Hidden streams ({n})"
-msgstr "Verborgene Streams ({n})"
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "None: the file has only its own content."
-msgstr "Keine: Die Datei hat nur ihren eigenen Inhalt."
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "NTFS alternate data streams"
-msgstr "Alternative NTFS-Datenströme"
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "Delete the stream :{stream}"
-msgstr "Den Stream :{stream} löschen"
-
-#: crates/glint-ui/src/dialogs/xray.rs
 msgid "File X-Ray: {name}"
 msgstr "Datei-X-Ray: {name}"
 
@@ -12206,56 +11946,12 @@ msgid "Couldn't X-Ray this item"
 msgstr "Dieses Element konnte nicht per X-Ray untersucht werden"
 
 #: crates/glint-ui/src/dialogs/xray.rs
-msgid "Logical size"
-msgstr "Logische Größe"
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "Allocated on disk"
-msgstr "Auf dem Datenträger belegt"
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "NTFS hardlinks"
-msgstr "NTFS-Hardlinks"
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "MFT File ID"
-msgstr "MFT-Datei-ID"
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "Volume Serial"
-msgstr "Volumeseriennummer"
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "Attributes"
-msgstr "Attribute"
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "Normal"
-msgstr "Normal"
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "Size on disk"
-msgstr "Größe auf Datenträger"
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "File record"
-msgstr "Dateieintrag"
-
-#: crates/glint-ui/src/dialogs/xray.rs
 msgid "SHA-256, BLAKE3 and CRC32 of the whole file"
 msgstr "SHA-256, BLAKE3 und CRC32 der ganzen Datei"
 
 #: crates/glint-ui/src/dialogs/xray.rs
 msgid "SHA-256, BLAKE3 and CRC32 of the first 256 MB"
 msgstr "SHA-256, BLAKE3 und CRC32 der ersten 256 MB"
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "Scan with Defender"
-msgstr "Mit Defender prüfen"
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "A custom scan of this file by Microsoft Defender"
-msgstr "Eine benutzerdefinierte Prüfung dieser Datei durch Microsoft Defender"
 
 #: crates/glint-ui/src/explorer/in_comments.rs
 msgid "tags: {list}"
@@ -12629,16 +12325,8 @@ msgid "Couldn't open the file"
 msgstr "Die Datei konnte nicht geöffnet werden"
 
 #: crates/glint-ui/src/notices.rs
-msgid "Couldn't run it in Windows Sandbox"
-msgstr "Es konnte nicht in Windows Sandbox ausgeführt werden"
-
-#: crates/glint-ui/src/notices.rs
 msgid "Couldn't open File Explorer"
 msgstr "Der Datei-Explorer konnte nicht geöffnet werden"
-
-#: crates/glint-ui/src/notices.rs
-msgid "Couldn't open Windows' optional features"
-msgstr "Die optionalen Features von Windows konnten nicht geöffnet werden"
 
 #: crates/glint-ui/src/notices.rs
 msgid "Couldn't take it out of Recent"
@@ -12663,35 +12351,6 @@ msgstr "Es konnte nicht im Datei-Explorer angezeigt werden"
 #: crates/glint-ui/src/notices.rs
 msgid "Couldn't take it out of File Explorer"
 msgstr "Es konnte nicht aus dem Datei-Explorer entfernt werden"
-
-#: crates/glint-ui/src/notices.rs
-msgid ""
-"A copy, in a Windows of its own without the network: closing the sandbox "
-"throws away everything it did."
-msgstr ""
-"Eine Kopie, in einem eigenen Windows ohne Netzwerk: Beim Schließen der "
-"Sandbox wird alles verworfen, was darin geschah."
-
-#: crates/glint-ui/src/notices.rs
-msgid "Opening it in Windows Sandbox"
-msgstr "Wird in Windows Sandbox geöffnet"
-
-#: crates/glint-ui/src/notices.rs
-msgid ""
-"It comes with Windows 11 Pro, Enterprise and Education: turn on “Windows "
-"Sandbox” in Windows' optional features (Windows restarts once)."
-msgstr ""
-"Sie ist in Windows 11 Pro, Enterprise und Education enthalten: Schalten Sie "
-"„Windows Sandbox“ in den optionalen Features von Windows ein (Windows "
-"startet einmal neu)."
-
-#: crates/glint-ui/src/notices.rs
-msgid "Windows Sandbox isn't on"
-msgstr "Windows Sandbox ist nicht eingeschaltet"
-
-#: crates/glint-ui/src/notices.rs
-msgid "Optional features"
-msgstr "Optionale Features"
 
 #: crates/glint-ui/src/notices.rs
 msgid "Couldn't rotate {what}"
@@ -13124,6 +12783,269 @@ msgstr ""
 #: crates/glint-ui/src/workspace.rs
 msgid "Properties are for files on disk"
 msgstr "Eigenschaften gibt es für Dateien auf dem Datenträger"
+
+#~ msgid "File X-Ray: hashes and hidden streams"
+#~ msgstr "Datei-X-Ray: Hashes und versteckte Streams"
+
+#~ msgid "Check"
+#~ msgstr "Prüfen"
+
+#~ msgid "Scan this folder with Microsoft Defender"
+#~ msgstr "Diesen Ordner mit Microsoft Defender überprüfen"
+
+#~ msgid "Scan the selection with Microsoft Defender"
+#~ msgstr "Auswahl mit Microsoft Defender überprüfen"
+
+#~ msgid "Scan with Microsoft Defender"
+#~ msgstr "Mit Microsoft Defender überprüfen"
+
+#~ msgid "Run in Windows Sandbox"
+#~ msgstr "In Windows-Sandbox ausführen"
+
+#~ msgid "“{name}”"
+#~ msgstr "„{name}“"
+
+#~ msgid "Microsoft Defender in {name}"
+#~ msgstr "Microsoft Defender in {name}"
+
+#~ msgid "Threats"
+#~ msgstr "Bedrohungen"
+
+#~ msgid "Microsoft Defender is scanning {name}…"
+#~ msgstr "Microsoft Defender durchsucht {name}…"
+
+#~ msgid "Couldn't scan with Microsoft Defender"
+#~ msgstr "Die Prüfung mit Microsoft Defender war nicht möglich"
+
+#~ msgid "Stopped scanning {name}"
+#~ msgstr "Prüfung von {name} abgebrochen"
+
+#~ msgid "No threats found in {name}"
+#~ msgstr "Keine Bedrohungen in {name} gefunden"
+
+#~ msgid "Microsoft Defender · {took}"
+#~ msgstr "Microsoft Defender · {took}"
+
+#~ msgid "Microsoft Defender found a threat in {name}"
+#~ msgstr "Microsoft Defender hat eine Bedrohung in {name} gefunden"
+
+#~ msgid "Microsoft Defender found {n} threats in {name}"
+#~ msgstr "Microsoft Defender hat {n} Bedrohungen in {name} gefunden"
+
+#~ msgid ""
+#~ "Microsoft Defender dealt with {them} as its settings say: Windows "
+#~ "Security's Protection history lists {them}."
+#~ msgstr ""
+#~ "Microsoft Defender hat {them} gemäß seinen Einstellungen behandelt: Der "
+#~ "Schutzverlauf der Windows-Sicherheit listet {them} auf."
+
+#~ msgid "it"
+#~ msgstr "sie"
+
+#~ msgid "them"
+#~ msgstr "sie"
+
+#~ msgid "1 threat"
+#~ msgstr "1 Bedrohung"
+
+#~ msgid "{n} threats"
+#~ msgstr "{n} Bedrohungen"
+
+#~ msgid "Microsoft Defender is already scanning"
+#~ msgstr "Microsoft Defender führt bereits eine Prüfung durch"
+
+#~ msgid " by {signer}"
+#~ msgstr " von {signer}"
+
+#~ msgid "Its certificate was issued by {issuer}"
+#~ msgstr "Das Zertifikat wurde von {issuer} ausgestellt"
+
+#~ msgid "Signed in a Windows catalog, as Windows' own files are"
+#~ msgstr ""
+#~ "In einem Windows-Katalog signiert, wie die eigenen Dateien von Windows"
+
+#~ msgid "Signed {date}"
+#~ msgstr "Signiert am {date}"
+
+#~ msgid "Checked offline: certificates aren't looked up as revoked"
+#~ msgstr "Offline geprüft: Zertifikate werden nicht auf Sperrung geprüft"
+
+#~ msgid "Signed{by}"
+#~ msgstr "Signiert{by}"
+
+#~ msgid "No digital signature, in the file or in a Windows catalog"
+#~ msgstr ""
+#~ "Keine digitale Signatur, weder in der Datei noch in einem Windows-Katalog"
+
+#~ msgid "Signature doesn't hold: changed after it was signed{by}"
+#~ msgstr "Signatur ungültig: nach dem Signieren geändert{by}"
+
+#~ msgid "Signed{by}, but not with a certificate Windows trusts"
+#~ msgstr "Signiert{by}, aber nicht mit einem Zertifikat, dem Windows vertraut"
+
+#~ msgid "Signed{by}, with a certificate that expired (and no timestamp)"
+#~ msgstr ""
+#~ "Signiert{by}, mit einem abgelaufenen Zertifikat (und ohne Zeitstempel)"
+
+#~ msgid "Signed{by}, with a certificate that was revoked"
+#~ msgstr "Signiert{by}, mit einem widerrufenen Zertifikat"
+
+#~ msgid "Couldn't check the signature"
+#~ msgstr "Die Signatur konnte nicht geprüft werden"
+
+#~ msgid "Unblocked “{name}”"
+#~ msgstr "Blockierung von „{name}“ aufgehoben"
+
+#~ msgid "Deleted the stream “:{stream}”"
+#~ msgstr "Der Stream „:{stream}“ wurde gelöscht"
+
+#~ msgid "Couldn't unblock “{name}”"
+#~ msgstr "Die Blockierung von „{name}“ konnte nicht aufgehoben werden"
+
+#~ msgid "Couldn't delete the stream"
+#~ msgstr "Der Stream konnte nicht gelöscht werden"
+
+#~ msgid "Signature"
+#~ msgstr "Signatur"
+
+#~ msgid "Signature details"
+#~ msgstr "Signaturdetails"
+
+#~ msgid "Marked as downloaded · {zone}"
+#~ msgstr "Als heruntergeladen markiert · {zone}"
+
+#~ msgid "Source URL: {url}"
+#~ msgstr "Quell-URL: {url}"
+
+#~ msgid "Referrer: {url}"
+#~ msgstr "Referrer: {url}"
+
+#~ msgid "Unblock file"
+#~ msgstr "Blockierung aufheben"
+
+#~ msgid ""
+#~ "Unblock “{name}”?\n"
+#~ "\n"
+#~ "Windows marked it as downloaded from the internet. Unblocking removes "
+#~ "that mark, so Windows (SmartScreen, Office's Protected View) stops "
+#~ "warning you before it opens. Only unblock files you trust."
+#~ msgstr ""
+#~ "Blockierung von „{name}“ aufheben?\n"
+#~ "\n"
+#~ "Windows hat die Datei als aus dem Internet heruntergeladen markiert. Beim "
+#~ "Aufheben der Blockierung wird diese Markierung entfernt, sodass Windows "
+#~ "(SmartScreen, die geschützte Ansicht von Office) vor dem Öffnen nicht "
+#~ "mehr warnt. Heben Sie die Blockierung nur bei Dateien auf, denen Sie "
+#~ "vertrauen."
+
+#~ msgid "Delete stream"
+#~ msgstr "Stream löschen"
+
+#~ msgid ""
+#~ "Delete the hidden stream “:{stream}” from “{name}”?\n"
+#~ "\n"
+#~ "What another program stored in it is gone for good."
+#~ msgstr ""
+#~ "Den verborgenen Stream „:{stream}“ aus „{name}“ löschen?\n"
+#~ "\n"
+#~ "Was ein anderes Programm darin gespeichert hat, ist endgültig weg."
+
+#~ msgid "Entropy and byte values"
+#~ msgstr "Entropie und Bytewerte"
+
+#~ msgid "Byte values"
+#~ msgstr "Bytewerte"
+
+#~ msgid "{range}: {pct}% of bytes"
+#~ msgstr "{range}: {pct} % der Bytes"
+
+#~ msgid "H = {h} / 8.000 bits/B"
+#~ msgstr "H = {h} / 8.000 bits/B"
+
+#~ msgid "{n}% of the maximum"
+#~ msgstr "{n} % des Maximums"
+
+#~ msgid "0x20–0x7E (ASCII: {pct}%)"
+#~ msgstr "0x20–0x7E (ASCII: {pct} %)"
+
+#~ msgid "0x80–0xFF (High: {pct}%)"
+#~ msgstr "0x80–0xFF (Hoch: {pct} %)"
+
+#~ msgid "Hidden streams ({n})"
+#~ msgstr "Verborgene Streams ({n})"
+
+#~ msgid "None: the file has only its own content."
+#~ msgstr "Keine: Die Datei hat nur ihren eigenen Inhalt."
+
+#~ msgid "NTFS alternate data streams"
+#~ msgstr "Alternative NTFS-Datenströme"
+
+#~ msgid "Delete the stream :{stream}"
+#~ msgstr "Den Stream :{stream} löschen"
+
+#~ msgid "Logical size"
+#~ msgstr "Logische Größe"
+
+#~ msgid "Allocated on disk"
+#~ msgstr "Auf dem Datenträger belegt"
+
+#~ msgid "NTFS hardlinks"
+#~ msgstr "NTFS-Hardlinks"
+
+#~ msgid "MFT File ID"
+#~ msgstr "MFT-Datei-ID"
+
+#~ msgid "Volume Serial"
+#~ msgstr "Volumeseriennummer"
+
+#~ msgid "Attributes"
+#~ msgstr "Attribute"
+
+#~ msgid "Normal"
+#~ msgstr "Normal"
+
+#~ msgid "Size on disk"
+#~ msgstr "Größe auf Datenträger"
+
+#~ msgid "File record"
+#~ msgstr "Dateieintrag"
+
+#~ msgid "Scan with Defender"
+#~ msgstr "Mit Defender prüfen"
+
+#~ msgid "A custom scan of this file by Microsoft Defender"
+#~ msgstr ""
+#~ "Eine benutzerdefinierte Prüfung dieser Datei durch Microsoft Defender"
+
+#~ msgid "Couldn't run it in Windows Sandbox"
+#~ msgstr "Es konnte nicht in Windows Sandbox ausgeführt werden"
+
+#~ msgid "Couldn't open Windows' optional features"
+#~ msgstr "Die optionalen Features von Windows konnten nicht geöffnet werden"
+
+#~ msgid ""
+#~ "A copy, in a Windows of its own without the network: closing the sandbox "
+#~ "throws away everything it did."
+#~ msgstr ""
+#~ "Eine Kopie, in einem eigenen Windows ohne Netzwerk: Beim Schließen der "
+#~ "Sandbox wird alles verworfen, was darin geschah."
+
+#~ msgid "Opening it in Windows Sandbox"
+#~ msgstr "Wird in Windows Sandbox geöffnet"
+
+#~ msgid ""
+#~ "It comes with Windows 11 Pro, Enterprise and Education: turn on “Windows "
+#~ "Sandbox” in Windows' optional features (Windows restarts once)."
+#~ msgstr ""
+#~ "Sie ist in Windows 11 Pro, Enterprise und Education enthalten: Schalten "
+#~ "Sie „Windows Sandbox“ in den optionalen Features von Windows ein (Windows "
+#~ "startet einmal neu)."
+
+#~ msgid "Windows Sandbox isn't on"
+#~ msgstr "Windows Sandbox ist nicht eingeschaltet"
+
+#~ msgid "Optional features"
+#~ msgstr "Optionale Features"
 
 #~ msgid "Notebook"
 #~ msgstr "Notebook"

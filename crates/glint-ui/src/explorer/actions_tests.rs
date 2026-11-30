@@ -1,4 +1,4 @@
-//! Headless tests of the menu actions: opening with an app, Windows Sandbox, a new window, showing items, Recent,
+//! Headless tests of the menu actions: opening with an app, a new window, showing items, Recent,
 //! the wallpaper, rotating, cloud pins, scripts and remotes on demand. They run on the fake disk
 //! behind the same `Source` the app uses for glint-core, with Arabic names where a name is shown.
 
@@ -207,62 +207,24 @@ fn the_editor_and_the_app_picker_open_a_file_and_say_why_when_they_cannot(cx: &m
 }
 
 #[gpui_kit::test]
-fn sandbox_opens_a_copy_and_says_how_to_turn_it_on_where_windows_has_none(cx: &mut TestAppContext) {
+fn a_folder_opens_through_the_shell_and_a_failure_is_told(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let h = harness(cx);
-    h.task(cx, |e, cx| e.run_in_sandbox("C:\\a\\setup.exe", cx));
-    assert_eq!(h.disk.sandboxed(), ["C:\\a\\setup.exe"]);
-    assert_eq!(h.said(), [ActionNotice::SandboxOpening]);
-
-    h.disk.fail_action("sandbox", "notInstalled");
-    h.task(cx, |e, cx| e.run_in_sandbox("C:\\a\\setup.exe", cx));
-    h.disk
-        .fail_action("sandbox", "Couldn't copy it for the sandbox: disk full");
-    h.task(cx, |e, cx| e.run_in_sandbox(REPORT, cx));
-    assert_eq!(
-        h.said()[1..],
-        [
-            ActionNotice::SandboxNotOn,
-            ActionNotice::Failed {
-                what: ActionFailure::Sandbox,
-                message: "Couldn't copy it for the sandbox: disk full".into()
-            },
-        ]
-    );
-    assert_eq!(h.disk.sandboxed().len(), 1, "a refused run is not a run");
-}
-
-#[gpui_kit::test]
-fn optional_features_and_a_folder_open_through_the_shell_and_a_failure_is_told(cx: &mut TestAppContext) {
-    let _guard = testing::lock();
-    let h = harness(cx);
-    h.task(cx, |e, cx| e.open_optional_features(cx));
     h.task(cx, |e, cx| {
         e.open_in_file_explorer("C:\\Users\\me\\Glint remotes\\مجلد", cx)
     });
     assert_eq!(
         h.disk.shell_opened(),
-        [
-            "C:\\Windows\\System32\\OptionalFeatures.exe".to_string(),
-            "C:\\Users\\me\\Glint remotes\\مجلد".to_string()
-        ]
+        ["C:\\Users\\me\\Glint remotes\\مجلد".to_string()]
     );
-    h.disk.fail_action("shell_open", "no such program");
-    h.task(cx, |e, cx| e.open_optional_features(cx));
     h.disk.fail_action("shell_open", "no such folder");
     h.task(cx, |e, cx| e.open_in_file_explorer("C:\\gone", cx));
     assert_eq!(
         h.said(),
-        [
-            ActionNotice::Failed {
-                what: ActionFailure::OptionalFeatures,
-                message: "no such program".into()
-            },
-            ActionNotice::Failed {
-                what: ActionFailure::FileExplorer,
-                message: "no such folder".into()
-            },
-        ]
+        [ActionNotice::Failed {
+            what: ActionFailure::FileExplorer,
+            message: "no such folder".into()
+        }]
     );
 }
 

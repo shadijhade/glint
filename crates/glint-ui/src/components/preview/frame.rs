@@ -439,7 +439,7 @@ impl EntryView {
         if self.reads() {
             rows.push(Node::Item(more::row_of(
                 "xray",
-                t!("File X-Ray: hashes and hidden streams"),
+                t!("File X-Ray"),
                 IconName::FingerprintPattern,
             )));
         }

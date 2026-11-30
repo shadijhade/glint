@@ -422,7 +422,7 @@ pub fn item_menu(targets: &[FileEntry], c: &ItemCtx) -> Vec<Node> {
         }));
     }
 
-    // Programs, scripts and installers: Windows asks for administrator approval, or a throwaway Windows tries it.
+    // Programs, scripts and installers: Windows asks for administrator approval.
     let loose = |e: &&FileEntry| !e.dir && !closed && archived.is_none() && !remote && !is_recycle_bin(&c.folder);
     let program_rows: Vec<Option<Node>> = vec![
         one.filter(|e| loose(e) && is_program(&e.name)).and_then(|e| {
@@ -430,14 +430,6 @@ pub fn item_menu(targets: &[FileEntry], c: &ItemCtx) -> Vec<Node> {
                 t!("Run as administrator"),
                 IconName::ShieldCheck,
                 Task::RunAsAdmin(e.path.clone()),
-            )
-            .node()
-        }),
-        one.filter(|e| loose(e) && runs_in_sandbox(e, blocked)).and_then(|e| {
-            Entry::ask(
-                t!("Run in Windows Sandbox"),
-                IconName::Box,
-                MenuEvent::RunInSandbox { path: e.path.clone() },
             )
             .node()
         }),
@@ -775,14 +767,6 @@ pub fn item_menu(targets: &[FileEntry], c: &ItemCtx) -> Vec<Node> {
                 )
                 .node()
             }),
-            separator(),
-            when(!fixed, || {
-                entry_node(Entry::ask(
-                    t!("Scan with Microsoft Defender"),
-                    IconName::ShieldCheck,
-                    MenuEvent::Defender { paths: paths.clone() },
-                ))
-            }),
         ],
     )));
     let folder_ok = folder_one.filter(|_| !fixed);
@@ -832,25 +816,6 @@ pub fn item_menu(targets: &[FileEntry], c: &ItemCtx) -> Vec<Node> {
         m.push(closed_note());
     }
     visible_items(m.into_iter().flatten().collect())
-}
-
-/// What Windows' Sandbox is offered for: programs, scripts and installers, and what Windows marked as
-/// downloaded from the internet (but never a picture, a recording or a plain text file).
-fn runs_in_sandbox(e: &FileEntry, downloaded: bool) -> bool {
-    const RUNNABLE: &[&str] = &[
-        "exe", "msi", "bat", "cmd", "com", "ps1", "vbs", "js", "jar", "appx", "msix", "msc", "scr", "lnk",
-    ];
-    const PLAIN: &[&str] = &[
-        "txt", "md", "log", "json", "xml", "yml", "yaml", "toml", "ini", "csv", "tsv", "rs", "ts", "py", "html", "css",
-        "cfg", "conf", "sql", "svg",
-    ];
-    if e.dir {
-        return false;
-    }
-    if RUNNABLE.contains(&e.ext()) {
-        return true;
-    }
-    downloaded && !is_picture_file(e) && !can_wallpaper(e) && !is_media_file(e) && !PLAIN.contains(&e.ext())
 }
 
 /// The note that ends a menu in an archive: why what changes things is greyed out.

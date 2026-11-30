@@ -1,22 +1,14 @@
-//! A file's X-Ray: checksums, entropy, size on disk, hidden streams and signature.
+//! A file's X-Ray: its SHA-256, BLAKE3 and CRC32, and a pasted checksum compared with them.
 //!
 //! - [`XRay`], a model entity; [`open`].
-//! - [`Backend::inspect`], [`Backend::cancel`]: the reading.
-//! - [`Backend::signature`], [`describe_signature`]: the signature, and what it says in words.
-//! - [`Backend::remove_stream`], asked first with [`super::confirm`].
-//! - "Scan with Defender" is the check dialog's Defender scan (`check::open`).
+//! - [`Backend::inspect`], [`Backend::cancel`]: the hashing.
 //! - [`XRayDialog`]: the view.
 //!
 //! **How it is wired.** `MenuEvent::XRay { path }` is `dialogs::xray::open(window, cx, path)`.
-//! The "Scan with Defender" button needs the `dialog-check` feature; without it the button is left out.
-//!
-//! Notifications are raised from [`XRayEvent`]s.
 
 use crate::kit::prelude::*;
 use crate::{core_bridge, t, theme};
-use glint_core::sign::Signature;
-use glint_core::xray::{FileXRayReport, NtfsStream};
-use glint_model::format::{format_count, format_full_date, format_size};
+use glint_core::xray::FileXRayReport;
 use glint_model::paths::base_name;
 use std::future::Future;
 use std::pin::Pin;
@@ -31,10 +23,6 @@ pub trait Backend: Send + Sync {
     fn inspect(&self, path: String, full: bool) -> Fut<FileXRayReport>;
     /// `cancel_xray`.
     fn cancel(&self);
-    /// `verify_signature`.
-    fn signature(&self, path: String) -> Fut<Signature>;
-    /// `remove_ntfs_stream`.
-    fn remove_stream(&self, path: String, stream: String) -> Fut<()>;
 }
 
 /// glint-core.
@@ -46,137 +34,6 @@ impl Backend for CoreBackend {
     }
     fn cancel(&self) {
         glint_core::xray::cancel_xray();
-    }
-    fn signature(&self, path: String) -> Fut<Signature> {
-        Box::pin(glint_core::sign::verify_signature(path))
-    }
-    fn remove_stream(&self, path: String, stream: String) -> Fut<()> {
-        Box::pin(glint_core::xray::remove_ntfs_stream(path, stream))
-    }
-}
-
-// ---- What the words mean ----------------------------------------------------------------------------
-
-/// Extensions Windows can check a signature of (`SIGNABLE`).
-const SIGNABLE: &[&str] = &[
-    "exe",
-    "dll",
-    "sys",
-    "ocx",
-    "scr",
-    "cpl",
-    "efi",
-    "drv",
-    "mui",
-    "node",
-    "msi",
-    "msp",
-    "msm",
-    "msix",
-    "msixbundle",
-    "appx",
-    "appxbundle",
-    "cab",
-    "cat",
-    "ps1",
-    "psm1",
-    "psd1",
-    "ps1xml",
-    "vbs",
-    "js",
-    "wsf",
-];
-
-/// The extension after the last dot of the file name (lowercase), if the name has one that isn't its start.
-fn extension(path: &str) -> Option<String> {
-    let name = path.rsplit('\\').next().unwrap_or(path);
-    let dot = name.rfind('.')?;
-    (dot > 0).then(|| name[dot + 1..].to_lowercase())
-}
-
-/// Whether a signature can be checked (`signable`).
-pub fn signable(path: &str) -> bool {
-    extension(path).is_some_and(|e| SIGNABLE.contains(&e.as_str()))
-}
-
-/// How a signature reads: good, bad, a caution or neutral.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Tone {
-    Good,
-    Bad,
-    Warn,
-    Plain,
-}
-
-/// What a signature check found, in words: a short line, and the rest for a list.
-#[derive(Clone, Debug, PartialEq)]
-pub struct Described {
-    pub text: String,
-    pub tone: Tone,
-    pub details: Vec<String>,
-}
-
-/// A signature in words.
-pub fn describe_signature(s: &Signature) -> Described {
-    let by = s
-        .signer
-        .as_ref()
-        .map(|signer| t!(" by {signer}", signer = signer).to_string())
-        .unwrap_or_default();
-    let mut details: Vec<String> = Vec::new();
-    if let Some(issuer) = s.issuer.as_ref().filter(|i| !i.is_empty()) {
-        details.push(t!("Its certificate was issued by {issuer}", issuer = issuer).to_string());
-    }
-    if s.catalog {
-        details.push(t!("Signed in a Windows catalog, as Windows' own files are").to_string());
-    }
-    if let Some(at) = s.signed_at.filter(|&at| at != 0) {
-        details.push(t!("Signed {date}", date = format_full_date(at)).to_string());
-    }
-    if s.state != "valid" {
-        details.extend(s.detail.clone().filter(|d| !d.is_empty()));
-    }
-    details.push(t!("Checked offline: certificates aren't looked up as revoked").to_string());
-    match s.state {
-        "valid" => Described {
-            text: t!("Signed{by}", by = by).to_string(),
-            tone: Tone::Good,
-            details,
-        },
-        "unsigned" => Described {
-            text: t!("Not signed").to_string(),
-            tone: Tone::Plain,
-            details: vec![t!("No digital signature, in the file or in a Windows catalog").to_string()],
-        },
-        "invalid" => Described {
-            text: t!("Signature doesn't hold: changed after it was signed{by}", by = by).to_string(),
-            tone: Tone::Bad,
-            details,
-        },
-        "untrusted" => Described {
-            text: t!("Signed{by}, but not with a certificate Windows trusts", by = by).to_string(),
-            tone: Tone::Warn,
-            details,
-        },
-        "expired" => Described {
-            text: t!(
-                "Signed{by}, with a certificate that expired (and no timestamp)",
-                by = by
-            )
-            .to_string(),
-            tone: Tone::Warn,
-            details,
-        },
-        "revoked" => Described {
-            text: t!("Signed{by}, with a certificate that was revoked", by = by).to_string(),
-            tone: Tone::Bad,
-            details,
-        },
-        _ => Described {
-            text: t!("Couldn't check the signature").to_string(),
-            tone: Tone::Plain,
-            details,
-        },
     }
 }
 
@@ -196,16 +53,6 @@ pub fn matched_algo(report: &FileXRayReport, pasted: &str) -> Option<&'static st
     }
 }
 
-/// "0x10–0x1F" for bucket `ix` of the byte-value histogram.
-pub fn bucket_range(ix: usize) -> String {
-    format!("0x{:02X}–0x{:02X}", ix * 16, ix * 16 + 15)
-}
-
-/// How tall bucket bars are, as a share of the tallest (at least 3 %), in percent.
-pub fn bar_height(pct: f64, tallest: f64) -> f32 {
-    (((pct / tallest.max(1.0)) * 100.0).round() as f32).max(3.0)
-}
-
 // ---- The model --------------------------------------------------------------------------------------
 
 /// Where the X-Ray itself stands.
@@ -216,50 +63,29 @@ pub enum Load {
     Ready,
 }
 
-/// What the model tells the view to say.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum XRayEvent {
-    /// The mark was taken off ("Unblocked “name”").
-    Unblocked(String),
-    /// A hidden stream was deleted.
-    StreamDeleted(String),
-    /// Removing failed; `zone` when it was the download mark.
-    RemoveFailed { zone: bool, name: String, reason: String },
-}
-
 /// The X-Ray of one file.
 pub struct XRay {
     path: String,
     full: bool,
     load: Load,
     report: Option<FileXRayReport>,
-    signature: Option<Signature>,
-    /// The hidden stream being deleted.
-    removing: Option<String>,
     backend: Arc<dyn Backend>,
     /// The number of the inspection whose answer counts.
     run: u64,
-    side_run: u64,
 }
 
-impl EventEmitter<XRayEvent> for XRay {}
-
 impl XRay {
-    /// The X-Ray of `path`, started: the report, and the signature beside it.
+    /// The X-Ray of `path`, started.
     pub fn new(path: String, backend: Arc<dyn Backend>, cx: &mut Context<Self>) -> Self {
         let mut this = Self {
             path,
             full: false,
             load: Load::Loading,
             report: None,
-            signature: None,
-            removing: None,
             backend,
             run: 0,
-            side_run: 0,
         };
         this.inspect(false, cx);
-        this.look_aside(cx);
         this
     }
 
@@ -307,67 +133,6 @@ impl XRay {
         })
         .detach();
     }
-
-    /// Asks for the signature, where the file can be signed.
-    pub fn look_aside(&mut self, cx: &mut Context<Self>) {
-        self.side_run += 1;
-        let run = self.side_run;
-        self.signature = None;
-        cx.notify();
-        let path = self.path.clone();
-        if signable(&path) {
-            let work = self.backend.signature(path.clone());
-            cx.spawn(async move |this, cx| {
-                let result = core_bridge::run(work).await.and_then(|inner| inner);
-                let _ = this.update(cx, |this, cx| {
-                    if this.side_run == run {
-                        // A check that fails is "couldn't check".
-                        this.signature = Some(result.unwrap_or(Signature {
-                            state: "unknown",
-                            ..Default::default()
-                        }));
-                        cx.notify();
-                    }
-                });
-            })
-            .detach();
-        }
-    }
-
-    /// Deletes the hidden stream `name` (the download mark is `Zone.Identifier`), then reads the file again.
-    pub fn remove_stream(&mut self, name: String, cx: &mut Context<Self>) {
-        if self.removing.is_some() {
-            return;
-        }
-        self.removing = Some(name.clone());
-        cx.notify();
-        let zone = name.eq_ignore_ascii_case("zone.identifier");
-        let file = base_name(&self.path).to_string();
-        let work = self.backend.remove_stream(self.path.clone(), name.clone());
-        cx.spawn(async move |this, cx| {
-            let result = core_bridge::run(work).await.and_then(|inner| inner);
-            let _ = this.update(cx, |this, cx| {
-                this.removing = None;
-                match result {
-                    Ok(()) => {
-                        cx.emit(if zone {
-                            XRayEvent::Unblocked(file)
-                        } else {
-                            XRayEvent::StreamDeleted(name)
-                        });
-                        this.inspect(this.full, cx);
-                    }
-                    Err(reason) => cx.emit(XRayEvent::RemoveFailed {
-                        zone,
-                        name: if zone { file } else { name },
-                        reason,
-                    }),
-                }
-                cx.notify();
-            });
-        })
-        .detach();
-    }
 }
 
 impl Drop for XRay {
@@ -381,7 +146,7 @@ impl Drop for XRay {
 
 // ---- The dialog -------------------------------------------------------------------------------------
 
-/// A file's X-Ray in full.
+/// A file's checksums.
 pub struct XRayDialog {
     xray: Entity<XRay>,
     expected: Entity<InputState>,
@@ -402,23 +167,6 @@ impl XRayDialog {
                 if matches!(event, InputEvent::Change) {
                     cx.notify();
                 }
-            }),
-            cx.subscribe_in(&xray, window, |_, _, event: &XRayEvent, window, cx| match event {
-                XRayEvent::Unblocked(name) => {
-                    window.push_notification(Notification::success(t!("Unblocked “{name}”", name = name)), cx)
-                }
-                XRayEvent::StreamDeleted(stream) => window.push_notification(
-                    Notification::success(t!("Deleted the stream “:{stream}”", stream = stream)),
-                    cx,
-                ),
-                XRayEvent::RemoveFailed { zone, name, reason } => window.push_notification(
-                    Notification::error(SharedString::from(reason.clone())).title(if *zone {
-                        t!("Couldn't unblock “{name}”", name = name)
-                    } else {
-                        t!("Couldn't delete the stream")
-                    }),
-                    cx,
-                ),
             }),
         ];
         Self {
@@ -469,177 +217,6 @@ impl XRayDialog {
     }
 
     /// A [`Self::pill`] a screen reader reads as a status.
-    fn status_pill(id: &'static str, text: SharedString, fill: Hsla, ink: Hsla) -> impl IntoElement {
-        Self::pill(text.clone(), fill, ink)
-            .id(id)
-            .role(Role::Status)
-            .aria_label(text)
-            .test_support()
-    }
-
-    fn tone_colors(tone: Tone, t: &theme::Tokens) -> (Hsla, Hsla) {
-        match tone {
-            Tone::Good => (t.success.opacity(0.15), t.success),
-            Tone::Bad => (t.destructive.opacity(0.15), t.destructive),
-            Tone::Warn => (t.warning.opacity(0.15), t.warning),
-            Tone::Plain => (t.muted, t.muted_foreground),
-        }
-    }
-
-    fn signature_section(&self, t: &theme::Tokens, cx: &App) -> impl IntoElement {
-        let xray = self.xray.read(cx);
-        let described = xray.signature.as_ref().map(describe_signature);
-        let label = t!("Signature");
-        let headline: AnyElement = match &described {
-            Some(d) => {
-                let (fill, ink) = Self::tone_colors(d.tone, t);
-                Self::status_pill("xray-signature-state", d.text.clone().into(), fill, ink).into_any_element()
-            }
-            None => align_row(1.)
-                .text_color(t.muted_foreground)
-                .child(Spinner::new().color(t.primary))
-                .child(t!("Checking…"))
-                .into_any_element(),
-        };
-        Self::section("xray-signature", label.clone(), t)
-            .child(
-                row_start()
-                    .flex_wrap()
-                    .items_center()
-                    .gap(space(2.))
-                    .child(Self::card_title(IconName::ShieldCheck, label, t))
-                    .child(headline),
-            )
-            .children(described.filter(|d| !d.details.is_empty()).map(|d| {
-                col()
-                    .id("xray-signature-details")
-                    .role(Role::List)
-                    .aria_label(t!("Signature details"))
-                    .test_support()
-                    .gap(space(0.5))
-                    .ps(5.)
-                    .text_color(t.muted_foreground)
-                    .children(d.details.into_iter().enumerate().map(|(i, line)| {
-                        div()
-                            .id(("xray-signature-detail", i))
-                            .role(Role::ListItem)
-                            .aria_label(line.clone())
-                            .test_support()
-                            .child(format!("• {line}"))
-                    }))
-            }))
-    }
-
-    fn zone_banner(&self, report: &FileXRayReport, t: &theme::Tokens, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let zone = report.zone_info.as_ref()?;
-        let removing = self.xray.read(cx).removing.is_some();
-        let headline = t!("Marked as downloaded · {zone}", zone = zone.zone_label);
-        let url = |id: &'static str, text: SharedString| {
-            div()
-                .id(id)
-                .role(Role::Group)
-                .aria_label(text.clone())
-                .test_support()
-                .max_w(rems(32.))
-                .truncate()
-                .font_family(theme::mono_font(cx))
-                .text_size(theme::size::XXS)
-                .text_color(t.muted_foreground)
-                .child(text)
-        };
-        Some(
-            row_start()
-                .id("xray-zone")
-                .role(Role::Group)
-                .aria_label(headline.clone())
-                .test_support()
-                .flex_wrap()
-                .items_center()
-                .justify_between()
-                .gap(space(3.))
-                .p(space(3.))
-                .rounded(theme::size::RADIUS_LG)
-                .border_1()
-                .border_color(t.warning.opacity(0.3))
-                .bg(t.warning.opacity(0.1))
-                .child(
-                    col()
-                        .gap(space(1.))
-                        .min_w_0()
-                        .child(
-                            align_row(1.5)
-                                .font_weight(FontWeight::SEMIBOLD)
-                                .text_color(t.warning)
-                                .child(icon(IconName::ShieldAlert).size_4().flex_none())
-                                .child(headline),
-                        )
-                        .children(
-                            zone.host_url
-                                .as_ref()
-                                .filter(|u| !u.is_empty())
-                                .map(|u| url("xray-zone-host", t!("Source URL: {url}", url = u))),
-                        )
-                        .children(
-                            zone.referrer_url
-                                .as_ref()
-                                .filter(|u| !u.is_empty())
-                                .map(|u| url("xray-zone-referrer", t!("Referrer: {url}", url = u))),
-                        ),
-                )
-                .child(
-                    Button::new("xray-unblock")
-                        .outline()
-                        .small()
-                        .icon(IconName::ShieldCheck)
-                        .label(t!("Unblock"))
-                        .loading(removing)
-                        .disabled(removing)
-                        .on_click(
-                            cx.listener(|this, _, window, cx| this.ask_remove("Zone.Identifier".into(), window, cx)),
-                        ),
-                )
-                .into_any_element(),
-        )
-    }
-
-    /// Asks before taking a stream off.
-    fn ask_remove(&mut self, stream: String, window: &mut Window, cx: &mut Context<Self>) {
-        let name = {
-            let path = &self.xray.read(cx).path;
-            let name = base_name(path);
-            if name.is_empty() {
-                path.clone()
-            } else {
-                name.to_string()
-            }
-        };
-        let zone = stream.eq_ignore_ascii_case("zone.identifier");
-        let (title, message, ok) = if zone {
-            (
-                t!("Unblock file"),
-                t!(
-                    "Unblock “{name}”?\n\nWindows marked it as downloaded from the internet. Unblocking removes that mark, so Windows (SmartScreen, Office's Protected View) stops warning you before it opens. Only unblock files you trust.",
-                    name = name
-                ),
-                t!("Unblock"),
-            )
-        } else {
-            (
-                t!("Delete stream"),
-                t!(
-                    "Delete the hidden stream “:{stream}” from “{name}”?\n\nWhat another program stored in it is gone for good.",
-                    stream = stream,
-                    name = name
-                ),
-                t!("Delete"),
-            )
-        };
-        let xray = self.xray.clone();
-        super::confirm(window, cx, title, message, ok, !zone, move |_, cx| {
-            xray.update(cx, |xray, cx| xray.remove_stream(stream.clone(), cx));
-        });
-    }
-
     fn checksums(&self, report: &FileXRayReport, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement {
         let complete = report.hashes_complete;
         let pasted = self.expected.read(cx).value().to_string();
@@ -786,274 +363,6 @@ impl XRayDialog {
             )
             .child(table)
     }
-
-    fn entropy(&self, report: &FileXRayReport, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement {
-        let label = t!("Entropy and byte values");
-        let share = (report.entropy / 8.0).clamp(0.0, 1.0);
-        let tallest = report.byte_spectrum.iter().cloned().fold(1.0_f64, f64::max);
-        let mono = theme::mono_font(cx);
-        let bars = row_start()
-            .id("xray-spectrum")
-            .role(Role::List)
-            .aria_label(t!("Byte values"))
-            .test_support()
-            .h(rems(4.))
-            .items_end()
-            .gap(space(1.))
-            .px(space(2.))
-            .pt(space(2.))
-            .pb(space(1.))
-            .rounded(theme::size::RADIUS_SM)
-            .border_1()
-            .border_color(t.border)
-            .bg(t.muted.opacity(0.2))
-            .children(report.byte_spectrum.iter().enumerate().map(|(ix, pct)| {
-                let tip = t!(
-                    "{range}: {pct}% of bytes",
-                    range = bucket_range(ix),
-                    pct = format!("{pct:.1}")
-                );
-                col()
-                    .id(("xray-bar", ix))
-                    .role(Role::ListItem)
-                    .aria_label(tip.clone())
-                    .test_support()
-                    .h_full()
-                    .flex_1()
-                    .justify_end()
-                    .items_center()
-                    .tooltip({
-                        let tip = tip.clone();
-                        move |window, cx| crate::kit::tooltip(tip.clone(), window, cx)
-                    })
-                    .child(
-                        div()
-                            .w_full()
-                            .h(relative(bar_height(*pct, tallest) / 100.0))
-                            .rounded_t(px(2.))
-                            .bg(t.primary.opacity(0.75)),
-                    )
-            }));
-        Self::section("xray-entropy", label.clone(), t)
-            .gap(space(3.))
-            .child(
-                row_start()
-                    .flex_wrap()
-                    .items_center()
-                    .justify_between()
-                    .gap(space(2.))
-                    .child(Self::card_title(IconName::Sigma, label, t))
-                    .child(
-                        div()
-                            .id("xray-entropy-value")
-                            .role(Role::Status)
-                            .aria_label(t!("H = {h} / 8.000 bits/B", h = format!("{:.3}", report.entropy)))
-                            .test_support()
-                            .px(space(2.))
-                            .py(space(0.5))
-                            .rounded(theme::size::RADIUS)
-                            .bg(t.primary.opacity(0.1))
-                            .text_color(t.primary)
-                            .font_family(mono.clone())
-                            .text_size(theme::size::XXS)
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .child(t!("H = {h} / 8.000 bits/B", h = format!("{:.3}", report.entropy))),
-                    ),
-            )
-            .child(
-                col()
-                    .gap(space(1.))
-                    .child(
-                        row_start()
-                            .justify_between()
-                            .text_size(theme::size::XXS)
-                            .child(
-                                div()
-                                    .font_weight(FontWeight::MEDIUM)
-                                    .child(report.entropy_label.clone()),
-                            )
-                            .child(
-                                div()
-                                    .text_color(t.muted_foreground)
-                                    .child(t!("{n}% of the maximum", n = (share * 100.0).round() as i64)),
-                            ),
-                    )
-                    .child(
-                        div()
-                            .h(space(2.))
-                            .w_full()
-                            .rounded_full()
-                            .overflow_hidden()
-                            .bg(t.muted)
-                            .child(div().h_full().w(relative(share as f32)).bg(t.primary.opacity(0.7))),
-                    ),
-            )
-            .child(bars)
-            .child(
-                row_start()
-                    .justify_between()
-                    .px(space(1.))
-                    .font_family(mono)
-                    .text_size(theme::size::XXS)
-                    .text_color(t.muted_foreground)
-                    .child("0x00 (NUL)")
-                    .child(t!(
-                        "0x20–0x7E (ASCII: {pct}%)",
-                        pct = format!("{:.1}", report.ascii_pct)
-                    ))
-                    .child(t!(
-                        "0x80–0xFF (High: {pct}%)",
-                        pct = format!("{:.1}", report.high_byte_pct)
-                    )),
-            )
-    }
-
-    fn facts(
-        id: &'static str,
-        name: IconName,
-        title: SharedString,
-        rows: Vec<(SharedString, String)>,
-        t: &theme::Tokens,
-        mono: &SharedString,
-    ) -> impl IntoElement {
-        Self::section(id, title.clone(), t)
-            .flex_1()
-            .min_w(rems(14.))
-            .child(Self::card_title(name, title, t))
-            .children(rows.into_iter().enumerate().map(|(ix, (label, value))| {
-                row_start()
-                    .id((id, ix))
-                    .role(Role::Group)
-                    .aria_label(format!("{label}: {value}"))
-                    .test_support()
-                    .items_start()
-                    .justify_between()
-                    .gap(space(3.))
-                    .text_size(theme::size::XXS)
-                    .child(div().text_color(t.muted_foreground).child(label))
-                    .child(div().min_w_0().font_family(mono.clone()).text_end().child(value))
-            }))
-    }
-
-    fn streams(&self, report: &FileXRayReport, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let removing = self.xray.read(cx).removing.clone();
-        let busy = removing.is_some();
-        let label = t!("Hidden streams ({n})", n = report.streams.len());
-        let mono = theme::mono_font(cx);
-        let body: AnyElement = if report.streams.is_empty() {
-            div()
-                .py(space(2.))
-                .text_size(theme::size::XXS)
-                .text_color(t.muted_foreground)
-                .child(t!("None: the file has only its own content."))
-                .into_any_element()
-        } else {
-            col()
-                .rounded(theme::size::RADIUS)
-                .border_1()
-                .border_color(t.border)
-                .children(report.streams.iter().enumerate().map(|(ix, stream)| {
-                    self.stream_row(
-                        ix,
-                        stream,
-                        removing.as_deref() == Some(stream.clean_name.as_str()),
-                        busy,
-                        t,
-                        &mono,
-                        cx,
-                    )
-                }))
-                .into_any_element()
-        };
-        Self::section("xray-streams", label.clone(), t)
-            .child(
-                row_start()
-                    .items_center()
-                    .justify_between()
-                    .child(Self::card_title(IconName::FileStack, label, t))
-                    .child(
-                        div()
-                            .text_size(theme::size::XXS)
-                            .text_color(t.muted_foreground)
-                            .child(t!("NTFS alternate data streams")),
-                    ),
-            )
-            .child(body)
-    }
-
-    #[expect(
-        clippy::too_many_arguments,
-        reason = "independent properties of one row: stream, position and two state flags"
-    )]
-    fn stream_row(
-        &self,
-        ix: usize,
-        stream: &NtfsStream,
-        deleting: bool,
-        busy: bool,
-        t: &theme::Tokens,
-        mono: &SharedString,
-        cx: &mut Context<Self>,
-    ) -> impl IntoElement + use<> {
-        let clean = stream.clean_name.clone();
-        col()
-            .id(("xray-stream", ix))
-            .role(Role::Group)
-            .aria_label(format!(":{} · {}", stream.clean_name, format_size(stream.size)))
-            .test_support()
-            .gap(space(1.5))
-            .p(space(2.5))
-            .when(ix > 0, |this| this.border_t_1().border_color(t.border))
-            .child(
-                align_row(2.)
-                    .child(
-                        div()
-                            .font_family(mono.clone())
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .child(format!(":{}", stream.clean_name)),
-                    )
-                    .child(
-                        div()
-                            .px(space(1.5))
-                            .rounded(theme::size::RADIUS_SM)
-                            .bg(t.muted)
-                            .font_family(mono.clone())
-                            .text_size(theme::size::XXS)
-                            .text_color(t.muted_foreground)
-                            .child(format_size(stream.size)),
-                    )
-                    .child(div().flex_1())
-                    .child(
-                        Button::new(("xray-delete-stream", ix))
-                            .ghost()
-                            .danger()
-                            .xsmall()
-                            .icon(IconName::Trash)
-                            .label(t!("Delete"))
-                            .tooltip(t!("Delete the stream :{stream}", stream = stream.clean_name))
-                            .accessibility_label(t!("Delete the stream :{stream}", stream = stream.clean_name))
-                            .loading(deleting)
-                            .disabled(busy)
-                            .on_click(
-                                cx.listener(move |this, _, window, cx| this.ask_remove(clean.clone(), window, cx)),
-                            ),
-                    ),
-            )
-            .children(stream.preview.as_ref().filter(|p| !p.is_empty()).map(|preview| {
-                div()
-                    .max_h(rems(7.))
-                    .overflow_hidden()
-                    .p(space(2.))
-                    .rounded(theme::size::RADIUS_SM)
-                    .border_1()
-                    .border_color(t.border)
-                    .bg(t.background.opacity(0.7))
-                    .font_family(mono.clone())
-                    .text_size(theme::size::XXS)
-                    .text_color(t.muted_foreground)
-                    .child(preview.clone())
-            }))
-    }
 }
 
 impl Render for XRayDialog {
@@ -1076,8 +385,6 @@ impl Render for XRayDialog {
         };
         let title = t!("File X-Ray: {name}", name = name);
 
-        let defender: Option<AnyElement> = defender_button(&path);
-
         let header = row_start()
             .items_center()
             .gap(space(3.))
@@ -1090,7 +397,6 @@ impl Render for XRayDialog {
                     .text_color(t.muted_foreground)
                     .child(isolate(path.clone())),
             )
-            .children(defender)
             .children(report.as_ref().map(|r| {
                 div()
                     .text_size(theme::size::XS)
@@ -1151,69 +457,7 @@ impl Render for XRayDialog {
                         .child(reason.clone()),
                 )
                 .into_any_element(),
-            (Load::Ready, Some(report)) => {
-                let mono = theme::mono_font(cx);
-                let size_rows = vec![
-                    (
-                        t!("Logical size"),
-                        format!(
-                            "{} ({} B)",
-                            format_size(report.logical_size),
-                            format_count_u64(report.logical_size)
-                        ),
-                    ),
-                    (
-                        t!("Allocated on disk"),
-                        format!(
-                            "{} ({} B)",
-                            format_size(report.allocated_size),
-                            format_count_u64(report.allocated_size)
-                        ),
-                    ),
-                    (t!("NTFS hardlinks"), report.hardlink_count.to_string()),
-                ];
-                let record_rows = vec![
-                    (t!("MFT File ID"), report.file_index.clone()),
-                    (t!("Volume Serial"), report.volume_serial.clone()),
-                    (
-                        t!("Attributes"),
-                        if report.attributes.is_empty() {
-                            t!("Normal").to_string()
-                        } else {
-                            report.attributes.join(", ")
-                        },
-                    ),
-                ];
-                col()
-                    .gap(space(4.))
-                    .children(self.zone_banner(report, &t, cx))
-                    .children(signable(&path).then(|| self.signature_section(&t, cx)))
-                    .child(self.checksums(report, &t, cx))
-                    .child(self.entropy(report, &t, cx))
-                    .child(
-                        row_start()
-                            .flex_wrap()
-                            .gap(space(3.))
-                            .child(Self::facts(
-                                "xray-size",
-                                IconName::HardDrive,
-                                t!("Size on disk"),
-                                size_rows,
-                                &t,
-                                &mono,
-                            ))
-                            .child(Self::facts(
-                                "xray-record",
-                                IconName::Binary,
-                                t!("File record"),
-                                record_rows,
-                                &t,
-                                &mono,
-                            )),
-                    )
-                    .child(self.streams(report, &t, cx))
-                    .into_any_element()
-            }
+            (Load::Ready, Some(report)) => self.checksums(report, &t, cx).into_any_element(),
             _ => div().into_any_element(),
         };
 
@@ -1262,26 +506,6 @@ impl Render for XRayDialog {
     }
 }
 
-/// A count of bytes with the user's digit grouping (counts beyond `usize` can't occur on a file here).
-fn format_count_u64(n: u64) -> String {
-    format_count(usize::try_from(n).unwrap_or(usize::MAX))
-}
-
-/// "Scan with Defender": opens the check dialog's Defender scan of the file.
-fn defender_button(path: &str) -> Option<AnyElement> {
-    let path = path.to_string();
-    Some(
-        Button::new("xray-defender")
-            .outline()
-            .xsmall()
-            .icon(IconName::ShieldCheck)
-            .label(t!("Scan with Defender"))
-            .tooltip(t!("A custom scan of this file by Microsoft Defender"))
-            .on_click(move |_, window, cx| super::check::open(window, cx, vec![path.clone()]))
-            .into_any_element(),
-    )
-}
-
 // ---- Opening it -------------------------------------------------------------------------------------
 
 /// Opens the X-Ray of `path` in `window`. Nothing opens for an empty path.
@@ -1326,20 +550,6 @@ mod tests {
     fn report(path: &str) -> FileXRayReport {
         FileXRayReport {
             path: path.into(),
-            logical_size: 1_048_576,
-            allocated_size: 1_052_672,
-            hardlink_count: 1,
-            file_index: "0x0001000000012345".into(),
-            volume_serial: "ABCD-1234".into(),
-            attributes: vec!["Archive".into()],
-            streams: vec![],
-            zone_info: None,
-            entropy: 7.912,
-            entropy_label: "Looks compressed or encrypted".into(),
-            byte_spectrum: [6.0; 16],
-            null_byte_pct: 0.4,
-            ascii_pct: 37.5,
-            high_byte_pct: 50.0,
             sha256: "ab".repeat(32),
             blake3: "cd".repeat(32),
             crc32: "deadbeef".into(),
@@ -1348,37 +558,9 @@ mod tests {
         }
     }
 
-    fn zone_report(path: &str) -> FileXRayReport {
-        FileXRayReport {
-            zone_info: Some(glint_core::xray::ZoneIdentifier {
-                zone_id: 3,
-                zone_label: "Internet".into(),
-                host_url: Some("https://example.com/setup.exe".into()),
-                referrer_url: None,
-            }),
-            streams: vec![
-                NtfsStream {
-                    name: ":Zone.Identifier:$DATA".into(),
-                    clean_name: "Zone.Identifier".into(),
-                    size: 120,
-                    preview: Some("[ZoneTransfer]\nZoneId=3".into()),
-                },
-                NtfsStream {
-                    name: ":notes:$DATA".into(),
-                    clean_name: "notes".into(),
-                    size: 4096,
-                    preview: None,
-                },
-            ],
-            ..report(path)
-        }
-    }
-
     struct Fake {
         report: Mutex<Result<FileXRayReport, String>>,
-        signature: Signature,
         inspected: Mutex<Vec<bool>>,
-        removed: Mutex<Vec<String>>,
         cancelled: AtomicUsize,
         /// The inspection waits for this (the cancel test).
         gate: Mutex<Option<async_channel::Receiver<()>>>,
@@ -1388,14 +570,7 @@ mod tests {
         fn new(report: FileXRayReport) -> Self {
             Self {
                 report: Mutex::new(Ok(report)),
-                signature: Signature {
-                    state: "valid",
-                    signer: Some("Contoso Ltd".into()),
-                    issuer: Some("Contoso CA".into()),
-                    ..Default::default()
-                },
                 inspected: Mutex::new(Vec::new()),
-                removed: Mutex::new(Vec::new()),
                 cancelled: AtomicUsize::new(0),
                 gate: Mutex::new(None),
             }
@@ -1416,14 +591,6 @@ mod tests {
         }
         fn cancel(&self) {
             self.cancelled.fetch_add(1, Ordering::SeqCst);
-        }
-        fn signature(&self, _: String) -> Fut<Signature> {
-            let s = self.signature.clone();
-            Box::pin(async move { Ok(s) })
-        }
-        fn remove_stream(&self, _: String, stream: String) -> Fut<()> {
-            self.removed.lock().unwrap().push(stream);
-            Box::pin(async { Ok(()) })
         }
     }
 
@@ -1472,15 +639,6 @@ mod tests {
     }
 
     #[test]
-    fn extensions_decide_what_is_checked() {
-        assert!(signable("C:\\x\\setup.EXE"));
-        assert!(signable("C:\\x\\run.ps1"));
-        assert!(!signable("C:\\x\\notes.txt"));
-        assert!(!signable("C:\\x.dir\\noext"));
-        assert!(!signable("C:\\x\\.exe"), "a name that is only an extension isn't one");
-    }
-
-    #[test]
     fn a_pasted_checksum_is_compared_without_case_or_spaces() {
         let r = report("C:\\f.bin");
         assert_eq!(matched_algo(&r, &format!("  {}  ", "AB".repeat(32))), Some("SHA-256"));
@@ -1490,79 +648,8 @@ mod tests {
         assert_eq!(matched_algo(&r, "  "), None);
     }
 
-    #[test]
-    fn the_histogram_is_labelled_and_scaled_to_its_tallest_bar() {
-        assert_eq!(bucket_range(0), "0x00–0x0F");
-        assert_eq!(bucket_range(15), "0xF0–0xFF");
-        assert_eq!(bar_height(50.0, 50.0), 100.0);
-        assert_eq!(bar_height(25.0, 50.0), 50.0);
-        assert_eq!(bar_height(0.0, 50.0), 3.0, "an empty bucket still shows");
-        // Under 1 %, the scale doesn't blow tiny readings up.
-        assert_eq!(bar_height(0.5, 0.5), 50.0);
-    }
-
-    #[test]
-    fn signatures_are_described_as_the_typescript_did() {
-        let _guard = testing::lock();
-        let valid = describe_signature(&Signature {
-            state: "valid",
-            signer: Some("Contoso Ltd".into()),
-            issuer: Some("Contoso CA".into()),
-            catalog: true,
-            ..Default::default()
-        });
-        assert_eq!(valid.text, "Signed by Contoso Ltd");
-        assert_eq!(valid.tone, Tone::Good);
-        assert_eq!(
-            valid.details,
-            [
-                "Its certificate was issued by Contoso CA",
-                "Signed in a Windows catalog, as Windows' own files are",
-                "Checked offline: certificates aren't looked up as revoked"
-            ]
-        );
-        let unsigned = describe_signature(&Signature {
-            state: "unsigned",
-            ..Default::default()
-        });
-        assert_eq!(unsigned.text, "Not signed");
-        assert_eq!(unsigned.tone, Tone::Plain);
-        assert_eq!(
-            unsigned.details,
-            ["No digital signature, in the file or in a Windows catalog"]
-        );
-        let invalid = describe_signature(&Signature {
-            state: "invalid",
-            signer: Some("Evil Corp".into()),
-            detail: Some("The digest doesn't match".into()),
-            ..Default::default()
-        });
-        assert_eq!(
-            invalid.text,
-            "Signature doesn't hold: changed after it was signed by Evil Corp"
-        );
-        assert_eq!(invalid.tone, Tone::Bad);
-        assert!(invalid.details.contains(&"The digest doesn't match".to_string()));
-        assert_eq!(
-            describe_signature(&Signature {
-                state: "expired",
-                ..Default::default()
-            })
-            .text,
-            "Signed, with a certificate that expired (and no timestamp)"
-        );
-        assert_eq!(
-            describe_signature(&Signature {
-                state: "unknown",
-                ..Default::default()
-            })
-            .text,
-            "Couldn't check the signature"
-        );
-    }
-
     #[gpui_kit::test]
-    fn the_x_ray_shows_loading_then_every_section_labelled(cx: &mut TestAppContext) {
+    fn the_x_ray_shows_loading_then_the_checksums(cx: &mut TestAppContext) {
         let _guard = testing::lock();
         let mut visual = window(cx);
         let fake = Arc::new(Fake::new(report("C:\\dl\\setup.exe")));
@@ -1578,17 +665,7 @@ mod tests {
             Some(Role::Group)
         );
         assert_eq!(role_of(&mut visual, "CRC32: deadbeef"), Some(Role::Group));
-        assert!(has(&mut visual, "H = 7.912 / 8.000 bits/B"));
-        assert!(has(&mut visual, "0x00–0x0F: 6.0% of bytes"));
-        assert!(has(&mut visual, "Logical size: 1.0 MB (1,048,576 B)"));
-        assert!(has(&mut visual, "NTFS hardlinks: 1"));
-        assert!(has(&mut visual, "MFT File ID: 0x0001000000012345"));
-        assert!(has(&mut visual, "Attributes: Archive"));
-        assert!(has(&mut visual, "Hidden streams (0)"));
         assert!(!has(&mut visual, "Reading the file…"));
-        // The signature came beside it.
-        settle(&mut visual, "the signature", |cx| has(cx, "Signed by Contoso Ltd"));
-        assert!(!has(&mut visual, "Marked as downloaded · Internet"));
         assert_eq!(*fake.inspected.lock().unwrap(), [false]);
     }
 
@@ -1662,63 +739,6 @@ mod tests {
     }
 
     #[gpui_kit::test]
-    fn the_download_mark_is_shown_and_unblock_asks_first(cx: &mut TestAppContext) {
-        let _guard = testing::lock();
-        let mut visual = window(cx);
-        let fake = Arc::new(Fake::new(zone_report("C:\\dl\\setup.exe")));
-        open_fake(&mut visual, &fake, "C:\\dl\\setup.exe");
-        settle(&mut visual, "the banner", |cx| {
-            has(cx, "Marked as downloaded · Internet")
-        });
-        assert_eq!(
-            role_of(&mut visual, "Marked as downloaded · Internet"),
-            Some(Role::Group)
-        );
-        assert!(has(&mut visual, "Source URL: https://example.com/setup.exe"));
-        assert!(has(&mut visual, "Hidden streams (2)"));
-        assert!(has(&mut visual, ":Zone.Identifier · 120 B"));
-        assert!(has(&mut visual, ":notes · 4.0 KB"));
-        visual.update(|window, cx| {
-            window.render_frame(cx);
-            window.click("xray-unblock", cx);
-        });
-        visual.run_until_parked();
-        assert!(fake.removed.lock().unwrap().is_empty(), "asked first");
-        settle(&mut visual, "the question", |cx| has(cx, "Unblock file"));
-        visual.update(|window, cx| {
-            window.render_frame(cx);
-            window.click("confirm-ok", cx);
-        });
-        settle(&mut visual, "the removal", |_| !fake.removed.lock().unwrap().is_empty());
-        assert_eq!(*fake.removed.lock().unwrap(), ["Zone.Identifier"]);
-        // The file is read again after it.
-        settle(&mut visual, "the re-read", |_| {
-            fake.inspected.lock().unwrap().len() == 2
-        });
-    }
-
-    #[gpui_kit::test]
-    fn deleting_a_stream_asks_with_a_danger_button(cx: &mut TestAppContext) {
-        let _guard = testing::lock();
-        let mut visual = window(cx);
-        let fake = Arc::new(Fake::new(zone_report("C:\\dl\\setup.exe")));
-        let view = open_fake(&mut visual, &fake, "C:\\dl\\setup.exe");
-        settle(&mut visual, "the streams", |cx| has(cx, ":notes · 4.0 KB"));
-        assert!(has(&mut visual, "Delete the stream :notes"));
-        // The button sits below the dialog's fold in a 700 px window, so the question is asked as its click does.
-        visual.update(|window, cx| {
-            view.update(cx, |this, cx| this.ask_remove("notes".into(), window, cx));
-        });
-        settle(&mut visual, "the question", |cx| has(cx, "Delete stream"));
-        visual.update(|window, cx| {
-            window.render_frame(cx);
-            window.click("confirm-cancel", cx);
-        });
-        visual.run_until_parked();
-        assert!(fake.removed.lock().unwrap().is_empty(), "Cancel deletes nothing");
-    }
-
-    #[gpui_kit::test]
     fn closing_while_it_hashes_cancels(cx: &mut TestAppContext) {
         let _guard = testing::lock();
         let mut visual = window(cx);
@@ -1757,12 +777,10 @@ mod tests {
         let mut visual = window(cx);
         testing::set_rtl(true);
         let path = "C:\\تنزيلات\\برنامج.exe";
-        let fake = Arc::new(Fake::new(zone_report(path)));
+        let fake = Arc::new(Fake::new(report(path)));
         open_fake(&mut visual, &fake, path);
         settle(&mut visual, "the Arabic report", |cx| has(cx, "File X-Ray: برنامج.exe"));
-        settle(&mut visual, "the banner", |cx| {
-            has(cx, "Marked as downloaded · Internet")
-        });
+        settle(&mut visual, "the checksums", |cx| has(cx, "Checksums"));
         assert_eq!(role_of(&mut visual, "File X-Ray: برنامج.exe"), Some(Role::Group));
         testing::set_rtl(false);
     }

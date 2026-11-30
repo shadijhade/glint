@@ -426,25 +426,13 @@ pub fn folder_menu(folder: &str, current: bool, c: &FolderCtx) -> Vec<Node> {
     more.push(Some(Node::menu(
         t!("Inspect & check"),
         IconName::ScanSearch,
-        vec![
-            when(reads, || {
-                Node::Item(Entry::ask(
-                    t!("Recent changes"),
-                    IconName::FileClock,
-                    MenuEvent::Timeline { folder: owned.clone() },
-                ))
-            }),
-            separator(),
-            when(reads, || {
-                Node::Item(Entry::ask(
-                    t!("Scan with Microsoft Defender"),
-                    IconName::ShieldCheck,
-                    MenuEvent::Defender {
-                        paths: vec![owned.clone()],
-                    },
-                ))
-            }),
-        ],
+        vec![when(reads, || {
+            Node::Item(Entry::ask(
+                t!("Recent changes"),
+                IconName::FileClock,
+                MenuEvent::Timeline { folder: owned.clone() },
+            ))
+        })],
     )));
     more.push(Some(Node::menu(
         t!("Clean up & share"),

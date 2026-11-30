@@ -99,11 +99,6 @@ fn nothing_selected_offers_none_of_the_selection_commands() {
     for id in ["compress", "copy-other"] {
         assert!(find(&commands, id).is_none(), "{id}");
     }
-    // With nothing chosen the folder is the subject.
-    assert_eq!(
-        find(&commands, "defender").unwrap().label.as_ref(),
-        "Scan this folder with Microsoft Defender"
-    );
 }
 
 #[test]
@@ -293,14 +288,7 @@ fn history_comparing_and_undo_use_actions_when_they_have_them() {
 }
 
 #[test]
-fn scans_name_the_selection_and_remote_places_get_none() {
-    let commands = actions(&with_selected(&["a.txt"]));
-    assert_eq!(
-        menu_event(find(&commands, "defender").unwrap()),
-        MenuEvent::Defender {
-            paths: vec![path("a.txt")]
-        }
-    );
+fn remote_places_get_no_file_tools() {
     let remote = Inputs {
         path: glint_model::paths::REMOTE.to_string() + "work",
         ..with_selected(&["a.txt"])

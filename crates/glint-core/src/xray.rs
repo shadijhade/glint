@@ -1,6 +1,5 @@
-//! Deep File X-Ray: NTFS Alternate Data Streams (`:Zone.Identifier` inspector & unblocker),
-//! physical vs. logical disk allocation (`GetCompressedFileSizeW`), MFT identity & hardlink count
-//! (`GetFileInformationByHandle`), Shannon entropy spectrum, and single-pass SHA-256, BLAKE3 and CRC32.
+//! File X-Ray: a file's SHA-256, BLAKE3 and CRC32 in one pass; and the download mark (`:Zone.Identifier`) that
+//! the menus and the preview read and Unblock takes off.
 
 use crate::fsx::blocking;
 use sha2::{Digest, Sha256};
@@ -13,8 +12,6 @@ use std::time::Instant;
 /// Bytes hashed when the X-Ray opens (256 MB), so a multi-GB ISO doesn't keep it waiting; asked for, the
 /// whole file is hashed.
 const MAX_HASH_BYTES: u64 = 256 * 1024 * 1024;
-/// Maximum bytes sampled for the Shannon entropy & byte distribution spectrum (4 MB).
-const MAX_ENTROPY_BYTES: usize = 4 * 1024 * 1024;
 
 #[derive(Clone, Debug)]
 pub struct NtfsStream {
@@ -38,22 +35,6 @@ pub struct ZoneIdentifier {
 #[derive(Clone, Debug)]
 pub struct FileXRayReport {
     pub path: String,
-    pub logical_size: u64,
-    pub allocated_size: u64,
-    pub hardlink_count: u32,
-    pub file_index: String,
-    pub volume_serial: String,
-    pub attributes: Vec<String>,
-    pub streams: Vec<NtfsStream>,
-    pub zone_info: Option<ZoneIdentifier>,
-    /** Shannon entropy in bits per byte (0.00 to 8.00). */
-    pub entropy: f64,
-    pub entropy_label: String,
-    /** 16 buckets (each covering 16 byte values: 0x00..0x0F, ..., 0xF0..0xFF) as percentages 0..100. */
-    pub byte_spectrum: [f64; 16],
-    pub null_byte_pct: f64,
-    pub ascii_pct: f64,
-    pub high_byte_pct: f64,
     pub sha256: String,
     pub blake3: String,
     pub crc32: String,
@@ -101,90 +82,9 @@ fn delete_ads(path: &str, stream_name: &str) -> Result<(), String> {
 }
 
 // ---------------------------------------------------------------------------
-// Windows NTFS metadata, physical allocation & Alternate Data Streams
+// Alternate Data Streams
 // ---------------------------------------------------------------------------
 
-#[cfg(windows)]
-fn inspect_ntfs_metadata(path: &str, logical_size: u64) -> (u64, u32, String, String, Vec<String>, Vec<NtfsStream>) {
-    use std::os::windows::ffi::OsStrExt;
-    use std::os::windows::fs::OpenOptionsExt;
-    use std::os::windows::io::AsRawHandle;
-    use windows::Win32::Foundation::HANDLE;
-    use windows::Win32::Storage::FileSystem::{
-        BY_HANDLE_FILE_INFORMATION, FILE_FLAG_BACKUP_SEMANTICS, FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE,
-        GetCompressedFileSizeW, GetFileInformationByHandle,
-    };
-    use windows::core::PCWSTR;
-
-    let wide: Vec<u16> = std::ffi::OsStr::new(path)
-        .encode_wide()
-        .chain(std::iter::once(0))
-        .collect();
-
-    // 1. Physical allocated size on disk via GetCompressedFileSizeW
-    let mut high: u32 = 0;
-    // SAFETY: `wide` ends in a NUL and outlives the call; `high` is a local the call writes.
-    let low = unsafe { GetCompressedFileSizeW(PCWSTR(wide.as_ptr()), Some(&mut high)) };
-    let allocated_size = if low == u32::MAX {
-        logical_size
-    } else {
-        ((high as u64) << 32) | (low as u64)
-    };
-
-    // 2. MFT File Index, Volume Serial, Hardlink count, and NTFS attributes
-    let mut hardlink_count = 1u32;
-    let mut file_index = String::from("—");
-    let mut volume_serial = String::from("—");
-    let mut attributes = Vec::new();
-
-    if let Ok(file) = fs::OpenOptions::new()
-        .read(true)
-        .share_mode((FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE).0)
-        .custom_flags(FILE_FLAG_BACKUP_SEMANTICS.0)
-        .open(path)
-    {
-        let mut info = BY_HANDLE_FILE_INFORMATION::default();
-        // SAFETY: `file` is open for as long as it is in scope; `info` is a local the call fills.
-        if unsafe { GetFileInformationByHandle(HANDLE(file.as_raw_handle()), &mut info) }.is_ok() {
-            hardlink_count = info.nNumberOfLinks;
-            let idx = ((info.nFileIndexHigh as u64) << 32) | (info.nFileIndexLow as u64);
-            file_index = format!("0x{idx:016X}");
-            let vs = info.dwVolumeSerialNumber;
-            volume_serial = format!("{:04X}-{:04X}", vs >> 16, vs & 0xFFFF);
-
-            let attr = info.dwFileAttributes;
-            const FLAGS: &[(u32, &str)] = &[
-                (0x0000_0001, "Read-Only"),
-                (0x0000_0002, "Hidden"),
-                (0x0000_0004, "System"),
-                (0x0000_0020, "Archive"),
-                (0x0000_0200, "Sparse"),
-                (0x0000_0400, "Reparse Point"),
-                (0x0000_0800, "Compressed"),
-                (0x0000_1000, "Offline"),
-                (0x0000_4000, "Encrypted (EFS)"),
-                (0x0008_0000, "Pinned"),
-                (0x0010_0000, "Unpinned"),
-            ];
-            for &(bit, label) in FLAGS {
-                if (attr & bit) != 0 {
-                    attributes.push(label.to_string());
-                }
-            }
-        }
-    }
-
-    (
-        allocated_size,
-        hardlink_count,
-        file_index,
-        volume_serial,
-        attributes,
-        list_streams(path),
-    )
-}
-
-/// The file's named streams (Alternate Data Streams) via FindFirstStreamW / FindNextStreamW.
 #[cfg(windows)]
 pub(crate) fn list_streams(path: &str) -> Vec<NtfsStream> {
     use std::os::windows::ffi::OsStrExt;
@@ -248,18 +148,6 @@ pub(crate) fn list_streams(path: &str) -> Vec<NtfsStream> {
 }
 
 #[cfg(not(windows))]
-fn inspect_ntfs_metadata(_path: &str, logical_size: u64) -> (u64, u32, String, String, Vec<String>, Vec<NtfsStream>) {
-    (
-        logical_size,
-        1,
-        String::from("—"),
-        String::from("—"),
-        Vec::new(),
-        Vec::new(),
-    )
-}
-
-#[cfg(not(windows))]
 pub(crate) fn list_streams(_path: &str) -> Vec<NtfsStream> {
     Vec::new()
 }
@@ -318,25 +206,11 @@ pub fn analyze_file(path: &str, full: bool, cancel: &AtomicBool) -> Result<FileX
     let started = Instant::now();
     let meta = fs::metadata(path).map_err(|e| e.to_string())?;
     let logical_size = meta.len();
-
-    let (allocated_size, hardlink_count, file_index, volume_serial, attributes, streams) =
-        inspect_ntfs_metadata(path, logical_size);
-
-    let zone_info = streams
-        .iter()
-        .find(|s| s.clean_name.eq_ignore_ascii_case("Zone.Identifier"))
-        .and_then(|s| s.preview.as_deref())
-        .and_then(parse_zone_identifier);
-
-    // Single-pass streaming read for SHA-256, BLAKE3, CRC32, and Shannon Entropy
     let limit = if full { u64::MAX } else { MAX_HASH_BYTES };
     let mut sha256 = Sha256::new();
     let mut blake3 = blake3::Hasher::new();
     let mut crc32 = crc32fast::Hasher::new();
-    let mut counts = [0u64; 256];
-    let mut entropy_sampled = 0usize;
     let mut bytes_hashed = 0u64;
-
     if !meta.is_dir()
         && logical_size > 0
         && let Ok(mut file) = File::open(Path::new(path))
@@ -356,73 +230,10 @@ pub fn analyze_file(path: &str, full: bool, cancel: &AtomicBool) -> Result<FileX
             blake3.update(slice);
             crc32.update(slice);
             bytes_hashed += n as u64;
-
-            if entropy_sampled < MAX_ENTROPY_BYTES {
-                let take = (MAX_ENTROPY_BYTES - entropy_sampled).min(n);
-                for &b in &slice[..take] {
-                    counts[b as usize] += 1;
-                }
-                entropy_sampled += take;
-            }
         }
     }
-
-    let mut entropy = 0.0f64;
-    let mut byte_spectrum = [0.0f64; 16];
-    let mut null_byte_pct = 0.0f64;
-    let mut ascii_pct = 0.0f64;
-    let mut high_byte_pct = 0.0f64;
-
-    if entropy_sampled > 0 {
-        let total = entropy_sampled as f64;
-        for (byte_val, &c) in counts.iter().enumerate() {
-            if c > 0 {
-                let p = (c as f64) / total;
-                entropy -= p * p.log2();
-                byte_spectrum[byte_val / 16] += p * 100.0;
-            }
-        }
-        null_byte_pct = (counts[0] as f64 / total) * 100.0;
-        let ascii_count: u64 = counts[0x20..=0x7E].iter().sum::<u64>()
-            + counts[b'\n' as usize]
-            + counts[b'\r' as usize]
-            + counts[b'\t' as usize];
-        ascii_pct = (ascii_count as f64 / total) * 100.0;
-        let high_count: u64 = counts[0x80..=0xFF].iter().sum();
-        high_byte_pct = (high_count as f64 / total) * 100.0;
-    }
-
-    // What a reading usually means, in so many words: compressed and encrypted data look alike.
-    let entropy_label = if entropy_sampled == 0 {
-        "Empty"
-    } else if entropy < 3.5 {
-        "Low: repetitive or mostly empty"
-    } else if entropy < 5.3 {
-        "Medium: likely text or source code"
-    } else if entropy < 6.8 {
-        "Structured: programs, databases and other binary formats"
-    } else if entropy < 7.85 {
-        "High: likely compressed (pictures, video, archives)"
-    } else {
-        "Very high: compressed or encrypted (they look alike)"
-    };
-
     Ok(FileXRayReport {
         path: path.to_string(),
-        logical_size,
-        allocated_size,
-        hardlink_count,
-        file_index,
-        volume_serial,
-        attributes,
-        streams,
-        zone_info,
-        entropy,
-        entropy_label: entropy_label.to_string(),
-        byte_spectrum,
-        null_byte_pct,
-        ascii_pct,
-        high_byte_pct,
         sha256: hex(&sha256.finalize()),
         blake3: blake3.finalize().to_hex().to_string(),
         crc32: format!("{:08x}", crc32.finalize()),
@@ -481,33 +292,28 @@ mod tests {
     }
 
     #[test]
-    fn analyzes_file_and_detects_ntfs_alternate_data_stream() {
+    fn reads_the_download_mark_and_takes_it_off() {
         let dir = std::env::temp_dir().join(format!("glint_xray_test_{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
-
         let file_path = dir.join("sample.bin");
         fs::write(&file_path, b"Hello from Glint X-Ray!").unwrap();
-
-        // Write a simulated Zone.Identifier NTFS Alternate Data Stream
-        let ads_path = format!("{}:Zone.Identifier", file_path.display());
-        let ads_written = fs::write(
-            &ads_path,
+        let path = file_path.to_string_lossy();
+        assert!(zone_info(&path).is_none(), "made here: no mark");
+        // The mark Windows writes on a download.
+        let marked = fs::write(
+            format!("{path}:Zone.Identifier"),
             "[ZoneTransfer]\r\nZoneId=3\r\nHostUrl=https://example.com/file.zip\r\n",
         )
         .is_ok();
-
-        let report = analyze_file(&file_path.to_string_lossy(), false, &AtomicBool::new(false)).unwrap();
-        assert_eq!(report.logical_size, 23);
-        assert!(report.entropy > 3.0 && report.entropy < 5.0);
-        if ads_written {
-            assert!(report.streams.iter().any(|s| s.clean_name == "Zone.Identifier"));
-            assert_eq!(report.zone_info.as_ref().unwrap().zone_id, 3);
-            delete_ads(&file_path.to_string_lossy(), "Zone.Identifier").unwrap();
-            let after = analyze_file(&file_path.to_string_lossy(), false, &AtomicBool::new(false)).unwrap();
-            assert!(after.zone_info.is_none());
+        if marked {
+            let zone = zone_info(&path).unwrap();
+            assert_eq!(zone.zone_id, 3);
+            assert_eq!(zone.host_url.as_deref(), Some("https://example.com/file.zip"));
+            assert_eq!(zone_of(&path), Some(3));
+            delete_ads(&path, "Zone.Identifier").unwrap();
+            assert!(zone_info(&path).is_none());
         }
-
         let _ = fs::remove_dir_all(&dir);
     }
 }

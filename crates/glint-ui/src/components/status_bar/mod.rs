@@ -693,7 +693,7 @@ impl StatusBar {
                 "status-bar-xray",
                 IconName::FingerprintPattern,
                 t!("X-Ray"),
-                t!("File X-Ray: hashes and hidden streams"),
+                t!("File X-Ray"),
                 true,
                 t,
                 cx,

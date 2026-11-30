@@ -784,10 +784,7 @@ fn x_ray_is_offered_for_files_on_disk_and_opens_its_dialog(cx: &mut TestAppConte
         "one file alone has nothing to compare with"
     );
     // File X-Ray is rare: it is under the header's "…", after Show in File Explorer.
-    assert_eq!(
-        env.more_rows(),
-        ["Show in File Explorer", "File X-Ray: hashes and hidden streams"]
-    );
+    assert_eq!(env.more_rows(), ["Show in File Explorer", "File X-Ray"]);
     env.click("preview-more");
     env.click(("menu-row", 1usize));
     assert!(env.dialog_open());

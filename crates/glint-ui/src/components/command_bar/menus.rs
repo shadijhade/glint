@@ -407,11 +407,6 @@ pub fn tools_menu(f: &Facts, selected: &[FileEntry], fold: usize, sizing: bool) 
     };
     let (in_folder, read_only) = (f.in_folder, f.read_only);
     let folder = f.path.clone();
-    let paths_or_folder = if paths.is_empty() {
-        vec![folder.clone()]
-    } else {
-        paths.clone()
-    };
     // A row that can't apply here is left out, not greyed.
     let ask = |label: SharedString, icon: IconName, event: MenuEvent, applies: bool| {
         applies.then(|| Node::Item(Entry::ask(label, icon, event)))
@@ -467,7 +462,7 @@ pub fn tools_menu(f: &Facts, selected: &[FileEntry], fold: usize, sizing: bool) 
     nodes.push(Node::Heading(t!("Inspect")));
     nodes.extend(compare_row(f.pair.as_ref()));
     nodes.extend(ask(
-        t!("File X-Ray: hashes and hidden streams"),
+        t!("File X-Ray"),
         IconName::FingerprintPattern,
         MenuEvent::XRay {
             path: file.clone().unwrap_or_default(),
@@ -503,17 +498,6 @@ pub fn tools_menu(f: &Facts, selected: &[FileEntry], fold: usize, sizing: bool) 
             MenuEvent::Share { paths: paths.clone() },
         )));
     }
-    nodes.push(Node::Heading(t!("Check")));
-    nodes.extend(ask(
-        if paths.is_empty() {
-            t!("Scan this folder with Microsoft Defender")
-        } else {
-            t!("Scan the selection with Microsoft Defender")
-        },
-        IconName::ShieldCheck,
-        MenuEvent::Defender { paths: paths_or_folder },
-        !read_only && (in_folder || !paths.is_empty()),
-    ));
     // A heading with nothing under it goes.
     let mut kept: Vec<Node> = Vec::with_capacity(nodes.len());
     for (i, node) in nodes.iter().enumerate() {

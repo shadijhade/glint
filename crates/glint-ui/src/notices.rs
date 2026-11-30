@@ -693,8 +693,6 @@ fn remove_after<T: 'static>(after: Duration, window: &mut Window, cx: &mut App) 
     .detach();
 }
 
-/// "Windows Sandbox isn't on" (15 s).
-struct SandboxToast;
 /// "Took … out of Recent" (2.5 s).
 struct RecentToast;
 
@@ -706,9 +704,7 @@ pub fn action(notice: &ActionNotice, window: &mut Window, cx: &mut App) {
             let title = match what {
                 ActionFailure::OpenFile => t!("Couldn't open the file"),
                 ActionFailure::AppPicker => t!("Couldn't open the app picker"),
-                ActionFailure::Sandbox => t!("Couldn't run it in Windows Sandbox"),
                 ActionFailure::FileExplorer => t!("Couldn't open File Explorer"),
-                ActionFailure::OptionalFeatures => t!("Couldn't open Windows' optional features"),
                 ActionFailure::Recent => t!("Couldn't take it out of Recent"),
                 ActionFailure::Wallpaper => t!("Couldn't set the desktop background"),
                 ActionFailure::FreeUpSpace => t!("Couldn't free up space"),
@@ -718,29 +714,6 @@ pub fn action(notice: &ActionNotice, window: &mut Window, cx: &mut App) {
                 ActionFailure::HideOnDemand => t!("Couldn't take it out of File Explorer"),
             };
             Notification::error(message.clone()).title(title)
-        }
-        ActionNotice::SandboxOpening => Notification::success(t!(
-            "A copy, in a Windows of its own without the network: closing the sandbox throws away everything it did."
-        ))
-        .title(t!("Opening it in Windows Sandbox")),
-        ActionNotice::SandboxNotOn => {
-            let note = Notification::info(t!(
-                "It comes with Windows 11 Pro, Enterprise and Education: turn on “Windows Sandbox” in Windows' optional features (Windows restarts once)."
-            ))
-            .title(t!("Windows Sandbox isn't on"))
-            .id::<SandboxToast>()
-            .autohide(false)
-            .action(|_, _, _| {
-                Button::new("optional-features")
-                    .label(t!("Optional features"))
-                    .on_click(|_, window, cx| {
-                        window.remove_notification::<SandboxToast>(cx);
-                        explorer::explorer(cx).update(cx, |e, cx| e.open_optional_features(cx).detach());
-                    })
-            });
-            window.push_notification(note, cx);
-            remove_after::<SandboxToast>(Duration::from_secs(15), window, cx);
-            return;
         }
         ActionNotice::WallpaperSet { path } => {
             Notification::success(t!("“{name}” is now your desktop background", name = name_of(path)))

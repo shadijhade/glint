@@ -138,7 +138,6 @@ pub struct SizeCall {
 /// What the fake keeps for the menu actions: what it was asked, and what it answers.
 #[derive(Default)]
 struct ActionFake {
-    sandboxed: Vec<String>,
     shell_opened: Vec<String>,
     revealed: Vec<Vec<String>>,
     forgotten: Vec<Vec<String>>,
@@ -154,7 +153,7 @@ struct ActionFake {
     /// What a folder measures to when a test says so (lower-case keys).
     measured: HashMap<String, Measured>,
     mounts: Vec<OnDemand>,
-    /// The next call of this kind ("sandbox", "reveal"...) fails with this.
+    /// The next call of this kind ("reveal"...) fails with this.
     fail: HashMap<&'static str, String>,
     /// Pictures that can't be turned (lower-case keys), with the reason.
     fail_rotate: HashMap<String, String>,
@@ -689,7 +688,7 @@ impl FakeDisk {
 
     // ---- Menu actions ------------------------------------------------------------------------------------
 
-    /// The next call of this kind fails with `message`: "sandbox", "shell_open", "reveal", "forget_recent",
+    /// The next call of this kind fails with `message`: "shell_open", "reveal", "forget_recent",
     /// "wallpaper", "pin", "sizes", "export", "mount", "unmount".
     pub fn fail_action(&self, kind: &'static str, message: &str) {
         self.state.borrow_mut().act.fail.insert(kind, message.to_string());
@@ -724,11 +723,6 @@ impl FakeDisk {
     /// The remotes shown in File Explorer on demand.
     pub fn set_mounts(&self, mounts: Vec<OnDemand>) {
         self.state.borrow_mut().act.mounts = mounts;
-    }
-
-    /// Files run in Windows Sandbox.
-    pub fn sandboxed(&self) -> Vec<String> {
-        self.state.borrow().act.sandboxed.clone()
     }
 
     /// Paths opened as the shell's `open` does.
@@ -1671,18 +1665,6 @@ impl Source for FakeDisk {
                     })
                 })
                 .collect()
-        })
-    }
-
-    fn run_in_sandbox(&self, path: &str) -> Fut<Result<(), String>> {
-        let state = self.state.clone();
-        let path = path.to_string();
-        Box::pin(async move {
-            if let Some(message) = failure(&state, "sandbox") {
-                return Err(message);
-            }
-            state.borrow_mut().act.sandboxed.push(path);
-            Ok(())
         })
     }
 

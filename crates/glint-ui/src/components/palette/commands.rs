@@ -1466,7 +1466,7 @@ fn inspect_and_clean(inputs: &Inputs, place: &Place) -> Vec<Command> {
         on_disk_only && !place.closed_items && xray.is_some(),
         menu(
             "file-xray",
-            t!("File X-Ray: hashes and hidden streams"),
+            t!("File X-Ray"),
             I::FingerprintPattern,
             MenuEvent::XRay {
                 path: xray.unwrap_or_default(),
@@ -1509,24 +1509,6 @@ fn inspect_and_clean(inputs: &Inputs, place: &Place) -> Vec<Command> {
             t!("Clean up this folder: build output and package caches"),
             I::BrushCleaning,
             MenuEvent::Cleanup { folder: folder.clone() },
-        ),
-    );
-    let targets = if chosen {
-        inputs.selected.clone()
-    } else {
-        vec![folder.clone()]
-    };
-    add(
-        on_disk_only && !place.closed_items && (place.in_folder || chosen),
-        menu(
-            "defender",
-            if chosen {
-                t!("Scan the selection with Microsoft Defender")
-            } else {
-                t!("Scan this folder with Microsoft Defender")
-            },
-            I::ShieldCheck,
-            MenuEvent::Defender { paths: targets },
         ),
     );
     add(

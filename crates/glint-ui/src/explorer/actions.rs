@@ -16,9 +16,6 @@ use glint_model::paths::{base_name, is_folder_path, parent_path};
 use gpui_kit::{AsyncApp, Context, Task, WeakEntity};
 use std::collections::HashMap;
 
-/// Windows' own program that turns optional features on, which Run in Windows Sandbox points to.
-const OPTIONAL_FEATURES: &str = "C:\\Windows\\System32\\OptionalFeatures.exe";
-
 /// What the menu actions keep in the [`Explorer`](super::Explorer): the folder sizes measured (`sizes.rs`) and
 /// the remotes shown in File Explorer on demand.
 #[derive(Default)]
@@ -65,32 +62,6 @@ impl Explorer {
                 this.update(cx, |this, cx| this.failed(failure, message, cx)).ok();
             }
         })
-    }
-
-    /// "Run in Windows Sandbox": a copy of the file, opened in a throwaway Windows. Says
-    /// [`ActionNotice::SandboxOpening`], or [`ActionNotice::SandboxNotOn`] where Windows has no Sandbox, or why it
-    /// couldn't.
-    #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
-    pub fn run_in_sandbox(&mut self, path: &str, cx: &mut Context<Self>) -> Task<()> {
-        let running = self.source.run_in_sandbox(path);
-        cx.spawn(async move |this, cx| {
-            let notice = match running.await {
-                Ok(()) => ActionNotice::SandboxOpening,
-                Err(message) if message == "notInstalled" => ActionNotice::SandboxNotOn,
-                Err(message) => ActionNotice::Failed {
-                    what: ActionFailure::Sandbox,
-                    message,
-                },
-            };
-            this.update(cx, |this, cx| this.say(notice, cx)).ok();
-        })
-    }
-
-    /// The "Optional features" button of [`ActionNotice::SandboxNotOn`]: Windows' own program for turning
-    /// features on.
-    #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
-    pub fn open_optional_features(&mut self, cx: &mut Context<Self>) -> Task<()> {
-        self.shell_open_path(OPTIONAL_FEATURES, ActionFailure::OptionalFeatures, cx)
     }
 
     /// The "Open" button of [`ActionNotice::OnDemandShown`], and any other that opens a folder in File Explorer.

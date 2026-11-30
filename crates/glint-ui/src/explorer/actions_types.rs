@@ -150,13 +150,9 @@ pub enum ActionFailure {
     OpenFile,
     /// `Couldn't open the app picker` (Open with…).
     AppPicker,
-    /// `Couldn't run it in Windows Sandbox`.
-    Sandbox,
     /// `Couldn't open File Explorer` (Show in File Explorer, Show the archive in File Explorer, and the
     /// notices' Open button).
     FileExplorer,
-    /// `Couldn't open Windows' optional features`.
-    OptionalFeatures,
     /// `Couldn't take it out of Recent`.
     Recent,
     /// `Couldn't set the desktop background`.
@@ -179,13 +175,6 @@ pub enum ActionFailure {
 pub enum ActionNotice {
     /// Error with `message` as the description, the title of the failure.
     Failed { what: ActionFailure, message: String },
-    /// Success: `Opening it in Windows Sandbox`, description `A copy, in a Windows of its own without the
-    /// network: closing the sandbox throws away everything it did.`
-    SandboxOpening,
-    /// Info, 15 s: `Windows Sandbox isn't on`, description `It comes with Windows 11 Pro, Enterprise and
-    /// Education: turn on “Windows Sandbox” in Windows' optional features (Windows restarts once).`, with a
-    /// button `Optional features` that calls [`Explorer::open_optional_features`](super::Explorer).
-    SandboxNotOn,
     /// Success: `“{name}” is now your desktop background`.
     WallpaperSet { path: String },
     /// Error, description `detail` (up to three `{name}: {error}` lines joined by a line break): `Couldn't

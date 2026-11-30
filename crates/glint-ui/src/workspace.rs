@@ -1234,7 +1234,6 @@ impl Workspace {
             MenuEvent::Cleanup { folder } => dialogs::cleanup::open(window, cx, folder),
             MenuEvent::XRay { path } => dialogs::xray::open(window, cx, path.clone()),
             MenuEvent::CheckSums { path } => dialogs::check_sums::open(window, cx, path.clone()),
-            MenuEvent::Defender { paths } => dialogs::check::open(window, cx, paths.clone()),
             MenuEvent::CompressInPlace { paths } => dialogs::compress_in_place::open(window, cx, paths.clone()),
             MenuEvent::Restore { paths } => Self::explorer(cx, |e, cx| {
                 let entries: Vec<_> = e
@@ -1362,7 +1361,6 @@ impl Workspace {
                     Self::explorer(cx, |e, cx| e.open_on_disk(path, explorer::OpenHow::Picker, cx).detach())
                 }
             }
-            MenuEvent::RunInSandbox { path } => Self::explorer(cx, |e, cx| e.run_in_sandbox(path, cx).detach()),
             MenuEvent::OpenInNewWindow { path } => Self::explorer(cx, |e, cx| e.open_in_new_window(Some(path), cx)),
             MenuEvent::OpenFileLocation { path } => Self::explorer(cx, |e, cx| e.reveal_in_app(path, cx).detach()),
             MenuEvent::ForgetRecent { paths } => {

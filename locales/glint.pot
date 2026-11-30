@@ -653,7 +653,7 @@ msgstr ""
 #: crates/glint-ui/src/components/menus/folder.rs
 #: crates/glint-ui/src/components/palette/commands.rs
 #: crates/glint-ui/src/components/settings/tools.rs
-#: crates/glint-ui/src/dialogs/check.rs crates/glint-ui/src/dialogs/cleanup.rs
+#: crates/glint-ui/src/dialogs/cleanup.rs
 #: crates/glint-ui/src/dialogs/history.rs
 #: crates/glint-ui/src/dialogs/timeline.rs
 #: crates/glint-ui/src/dialogs/versions.rs crates/glint-ui/src/dialogs/xray.rs
@@ -975,7 +975,7 @@ msgid "Up (Alt+Up)"
 msgstr ""
 
 #: crates/glint-ui/src/components/address_bar/mod.rs
-#: crates/glint-ui/src/dialogs/check.rs crates/glint-ui/src/dialogs/cleanup.rs
+#: crates/glint-ui/src/dialogs/cleanup.rs
 #: crates/glint-ui/src/dialogs/history.rs
 #: crates/glint-ui/src/dialogs/timeline.rs
 #: crates/glint-ui/src/dialogs/versions.rs crates/glint-ui/src/dialogs/xray.rs
@@ -1110,7 +1110,7 @@ msgstr ""
 #: crates/glint-ui/src/components/sidebar/mod.rs
 #: crates/glint-ui/src/components/status_bar/summary.rs
 #: crates/glint-ui/src/dialogs/batch_rename.rs
-#: crates/glint-ui/src/dialogs/check.rs crates/glint-ui/src/dialogs/comment.rs
+#: crates/glint-ui/src/dialogs/comment.rs
 #: crates/glint-ui/src/dialogs/marks_export.rs
 #: crates/glint-ui/src/dialogs/marks_import.rs
 #: crates/glint-ui/src/dialogs/tags.rs crates/glint-ui/src/explorer/ops.rs
@@ -1131,7 +1131,7 @@ msgstr ""
 #: crates/glint-ui/src/components/sidebar/mod.rs
 #: crates/glint-ui/src/components/status_bar/summary.rs
 #: crates/glint-ui/src/dialogs/batch_rename.rs
-#: crates/glint-ui/src/dialogs/check.rs crates/glint-ui/src/dialogs/comment.rs
+#: crates/glint-ui/src/dialogs/comment.rs
 #: crates/glint-ui/src/dialogs/compress_in_place.rs
 #: crates/glint-ui/src/dialogs/marks_export.rs
 #: crates/glint-ui/src/dialogs/marks_import.rs
@@ -1373,7 +1373,7 @@ msgstr ""
 #: crates/glint-ui/src/components/command_bar/menus.rs
 #: crates/glint-ui/src/components/menus/item.rs
 #: crates/glint-ui/src/components/sidebar/workspaces.rs
-#: crates/glint-ui/src/dialogs/xray.rs crates/glint-ui/src/notices.rs
+#: crates/glint-ui/src/notices.rs
 msgid "Delete"
 msgstr ""
 
@@ -1418,10 +1418,11 @@ msgid "Inspect"
 msgstr ""
 
 #: crates/glint-ui/src/components/command_bar/menus.rs
+#: crates/glint-ui/src/components/menus/item.rs
 #: crates/glint-ui/src/components/palette/commands.rs
 #: crates/glint-ui/src/components/preview/frame.rs
 #: crates/glint-ui/src/components/status_bar/mod.rs
-msgid "File X-Ray: hashes and hidden streams"
+msgid "File X-Ray"
 msgstr ""
 
 #: crates/glint-ui/src/components/command_bar/menus.rs
@@ -1451,20 +1452,6 @@ msgstr ""
 #: crates/glint-ui/src/components/command_bar/menus.rs
 #: crates/glint-ui/src/components/palette/commands.rs
 msgid "Share the selection…"
-msgstr ""
-
-#: crates/glint-ui/src/components/command_bar/menus.rs
-msgid "Check"
-msgstr ""
-
-#: crates/glint-ui/src/components/command_bar/menus.rs
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Scan this folder with Microsoft Defender"
-msgstr ""
-
-#: crates/glint-ui/src/components/command_bar/menus.rs
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Scan the selection with Microsoft Defender"
 msgstr ""
 
 #: crates/glint-ui/src/components/command_bar/menus.rs
@@ -1683,7 +1670,7 @@ msgstr ""
 #: crates/glint-ui/src/components/pane_bars/mod.rs
 #: crates/glint-ui/src/components/preview/data.rs
 #: crates/glint-ui/src/components/settings/tools.rs
-#: crates/glint-ui/src/dialogs/check.rs crates/glint-ui/src/dialogs/cleanup.rs
+#: crates/glint-ui/src/dialogs/cleanup.rs
 #: crates/glint-ui/src/dialogs/compress_in_place.rs
 #: crates/glint-ui/src/dialogs/marks_export.rs
 #: crates/glint-ui/src/dialogs/media_tools.rs crates/glint-ui/src/notices.rs
@@ -3659,11 +3646,6 @@ msgid "Recent changes"
 msgstr ""
 
 #: crates/glint-ui/src/components/menus/folder.rs
-#: crates/glint-ui/src/components/menus/item.rs
-msgid "Scan with Microsoft Defender"
-msgstr ""
-
-#: crates/glint-ui/src/components/menus/folder.rs
 #: crates/glint-ui/src/components/menus/smart.rs
 msgid "Clean up & share"
 msgstr ""
@@ -3769,7 +3751,6 @@ msgid "Windows marked it as downloaded"
 msgstr ""
 
 #: crates/glint-ui/src/components/menus/head.rs
-#: crates/glint-ui/src/dialogs/xray.rs
 msgid "Not signed"
 msgstr ""
 
@@ -3922,11 +3903,6 @@ msgid "Run as administrator"
 msgstr ""
 
 #: crates/glint-ui/src/components/menus/item.rs
-msgid "Run in Windows Sandbox"
-msgstr ""
-
-#: crates/glint-ui/src/components/menus/item.rs
-#: crates/glint-ui/src/dialogs/xray.rs
 msgid "Unblock"
 msgstr ""
 
@@ -4006,10 +3982,6 @@ msgstr ""
 
 #: crates/glint-ui/src/components/menus/item.rs
 msgid "Rename items in this folder…"
-msgstr ""
-
-#: crates/glint-ui/src/components/menus/item.rs
-msgid "File X-Ray"
 msgstr ""
 
 #: crates/glint-ui/src/components/menus/item.rs
@@ -4743,7 +4715,6 @@ msgstr ""
 
 #: crates/glint-ui/src/components/pane_bars/mod.rs
 #: crates/glint-ui/src/components/preview/frame.rs
-#: crates/glint-ui/src/dialogs/check.rs
 #: crates/glint-ui/src/dialogs/compress_in_place.rs
 #: crates/glint-ui/src/dialogs/history.rs
 #: crates/glint-ui/src/dialogs/marks_export.rs
@@ -5894,7 +5865,6 @@ msgid "It installs when you quit Glint"
 msgstr ""
 
 #: crates/glint-ui/src/components/settings/about.rs
-#: crates/glint-ui/src/dialogs/xray.rs
 msgid "Checking…"
 msgstr ""
 
@@ -8835,72 +8805,6 @@ msgstr ""
 msgid "New names"
 msgstr ""
 
-#: crates/glint-ui/src/dialogs/check.rs
-msgid "“{name}”"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/check.rs
-msgid "Microsoft Defender in {name}"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/check.rs
-msgid "Threats"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/check.rs
-msgid "Microsoft Defender is scanning {name}…"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/check.rs
-msgid "Couldn't scan with Microsoft Defender"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/check.rs
-msgid "Stopped scanning {name}"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/check.rs
-msgid "No threats found in {name}"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/check.rs
-msgid "Microsoft Defender · {took}"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/check.rs
-msgid "Microsoft Defender found a threat in {name}"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/check.rs
-msgid "Microsoft Defender found {n} threats in {name}"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/check.rs
-msgid ""
-"Microsoft Defender dealt with {them} as its settings say: Windows Security's "
-"Protection history lists {them}."
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/check.rs
-msgid "it"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/check.rs
-msgid "them"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/check.rs
-msgid "1 threat"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/check.rs
-msgid "{n} threats"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/check.rs
-msgid "Microsoft Defender is already scanning"
-msgstr ""
-
 #: crates/glint-ui/src/dialogs/check_sums.rs
 msgid "Checking the files {name} lists…"
 msgstr ""
@@ -11406,115 +11310,7 @@ msgid ""
 msgstr ""
 
 #: crates/glint-ui/src/dialogs/xray.rs
-msgid " by {signer}"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "Its certificate was issued by {issuer}"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "Signed in a Windows catalog, as Windows' own files are"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "Signed {date}"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "Checked offline: certificates aren't looked up as revoked"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "Signed{by}"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "No digital signature, in the file or in a Windows catalog"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "Signature doesn't hold: changed after it was signed{by}"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "Signed{by}, but not with a certificate Windows trusts"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "Signed{by}, with a certificate that expired (and no timestamp)"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "Signed{by}, with a certificate that was revoked"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "Couldn't check the signature"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/xray.rs
 msgid "Paste a checksum to compare"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "Unblocked “{name}”"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "Deleted the stream “:{stream}”"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "Couldn't unblock “{name}”"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "Couldn't delete the stream"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "Signature"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "Signature details"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "Marked as downloaded · {zone}"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "Source URL: {url}"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "Referrer: {url}"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "Unblock file"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid ""
-"Unblock “{name}”?\n"
-"\n"
-"Windows marked it as downloaded from the internet. Unblocking removes that "
-"mark, so Windows (SmartScreen, Office's Protected View) stops warning you "
-"before it opens. Only unblock files you trust."
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "Delete stream"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid ""
-"Delete the hidden stream “:{stream}” from “{name}”?\n"
-"\n"
-"What another program stored in it is gone for good."
 msgstr ""
 
 #: crates/glint-ui/src/dialogs/xray.rs
@@ -11554,50 +11350,6 @@ msgid "A SHA-256, BLAKE3 or CRC32 checksum, as a download page publishes it"
 msgstr ""
 
 #: crates/glint-ui/src/dialogs/xray.rs
-msgid "Entropy and byte values"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "Byte values"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "{range}: {pct}% of bytes"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "H = {h} / 8.000 bits/B"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "{n}% of the maximum"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "0x20–0x7E (ASCII: {pct}%)"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "0x80–0xFF (High: {pct}%)"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "Hidden streams ({n})"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "None: the file has only its own content."
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "NTFS alternate data streams"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "Delete the stream :{stream}"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/xray.rs
 msgid "File X-Ray: {name}"
 msgstr ""
 
@@ -11618,55 +11370,11 @@ msgid "Couldn't X-Ray this item"
 msgstr ""
 
 #: crates/glint-ui/src/dialogs/xray.rs
-msgid "Logical size"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "Allocated on disk"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "NTFS hardlinks"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "MFT File ID"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "Volume Serial"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "Attributes"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "Normal"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "Size on disk"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "File record"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/xray.rs
 msgid "SHA-256, BLAKE3 and CRC32 of the whole file"
 msgstr ""
 
 #: crates/glint-ui/src/dialogs/xray.rs
 msgid "SHA-256, BLAKE3 and CRC32 of the first 256 MB"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "Scan with Defender"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/xray.rs
-msgid "A custom scan of this file by Microsoft Defender"
 msgstr ""
 
 #: crates/glint-ui/src/explorer/in_comments.rs
@@ -12026,15 +11734,7 @@ msgid "Couldn't open the file"
 msgstr ""
 
 #: crates/glint-ui/src/notices.rs
-msgid "Couldn't run it in Windows Sandbox"
-msgstr ""
-
-#: crates/glint-ui/src/notices.rs
 msgid "Couldn't open File Explorer"
-msgstr ""
-
-#: crates/glint-ui/src/notices.rs
-msgid "Couldn't open Windows' optional features"
 msgstr ""
 
 #: crates/glint-ui/src/notices.rs
@@ -12059,30 +11759,6 @@ msgstr ""
 
 #: crates/glint-ui/src/notices.rs
 msgid "Couldn't take it out of File Explorer"
-msgstr ""
-
-#: crates/glint-ui/src/notices.rs
-msgid ""
-"A copy, in a Windows of its own without the network: closing the sandbox "
-"throws away everything it did."
-msgstr ""
-
-#: crates/glint-ui/src/notices.rs
-msgid "Opening it in Windows Sandbox"
-msgstr ""
-
-#: crates/glint-ui/src/notices.rs
-msgid ""
-"It comes with Windows 11 Pro, Enterprise and Education: turn on “Windows "
-"Sandbox” in Windows' optional features (Windows restarts once)."
-msgstr ""
-
-#: crates/glint-ui/src/notices.rs
-msgid "Windows Sandbox isn't on"
-msgstr ""
-
-#: crates/glint-ui/src/notices.rs
-msgid "Optional features"
 msgstr ""
 
 #: crates/glint-ui/src/notices.rs

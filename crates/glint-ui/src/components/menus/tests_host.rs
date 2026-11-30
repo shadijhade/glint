@@ -550,15 +550,15 @@ fn blocked_ctx() -> ItemCtx {
 }
 
 #[test]
-fn unblock_comes_right_after_the_sandbox_and_only_for_a_blocked_file_that_can_change() {
+fn unblock_comes_right_after_run_as_administrator_and_only_for_a_blocked_file_that_can_change() {
     let _guard = english();
     let menu = item_menu(&[text("setup.exe")], &blocked_ctx());
     let all = labels(&menu);
-    let sandbox = all
+    let admin = all
         .iter()
-        .position(|l| l == "Run in Windows Sandbox")
-        .expect("the sandbox row");
-    assert_eq!(all[sandbox + 1], "Unblock");
+        .position(|l| l == "Run as administrator")
+        .expect("the administrator row");
+    assert_eq!(all[admin + 1], "Unblock");
     assert!(find(&item_menu(&[text("setup.exe")], &ctx()), "Unblock").is_none());
     let mut c = blocked_ctx();
     c.archive = Some(an_archive());
@@ -842,22 +842,7 @@ fn a_menu_waits_a_breath_for_what_is_being_found_out_and_suggests_from_it(cx: &m
     rig.ui.frame();
     assert!(rig.ui.is_open());
     let nodes = rig.ui.nodes();
-    in_order(
-        &labels(&nodes),
-        &[
-            "Open",
-            "# Suggested",
-            "Scan with Microsoft Defender",
-            "Run in Windows Sandbox",
-            "# Program",
-        ],
-    );
-    let reason = |label: &str| find(&nodes, label).and_then(|entry| entry.reason.clone());
-    assert_eq!(
-        reason("Scan with Microsoft Defender").as_deref(),
-        Some("It came from github.com")
-    );
-    assert_eq!(reason("Run in Windows Sandbox").as_deref(), Some("It isn't signed"));
+    in_order(&labels(&nodes), &["Open", "# Program"]);
     assert!(
         find(&nodes, "Unblock").is_some(),
         "a file marked as downloaded can be unblocked"
@@ -938,7 +923,7 @@ fn a_menu_opens_the_moment_everything_it_waits_for_is_known_not_when_the_breath_
     rig.ui.frame();
     assert!(rig.ui.is_open(), "all five were answered");
     let nodes = rig.ui.nodes();
-    assert!(find(&nodes, "Run in Windows Sandbox").is_some(), "{:?}", labels(&nodes));
+    assert!(find(&nodes, "Unblock").is_some(), "{:?}", labels(&nodes));
 }
 
 #[gpui_kit::test]

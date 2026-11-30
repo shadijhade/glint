@@ -750,8 +750,6 @@ fn the_tools_menu_grows_as_the_bar_folds_and_is_greyed_for_what_cant_be_done() {
             "Moved and deleted: where did a file go?",
             "# Clean up",
             "Clean up this folder…",
-            "# Check",
-            "Scan this folder with Microsoft Defender",
         ]
     );
     // At 4 the map and folder sizes come in; at 5 the palette too.
@@ -761,11 +759,7 @@ fn the_tools_menu_grows_as_the_bar_folds_and_is_greyed_for_what_cant_be_done() {
 
     let nodes = menus::tools_menu(&f, &[], 0, false);
     // What can't apply is not there; nothing is greyed with nothing selected.
-    for gone in [
-        "Compare two files",
-        "File X-Ray: hashes and hidden streams",
-        "Convert the selected pictures…",
-    ] {
+    for gone in ["Compare two files", "File X-Ray", "Convert the selected pictures…"] {
         assert!(!plain.iter().any(|row| row == gone), "{gone}");
     }
     assert!(!nodes.iter().any(|node| matches!(node, Node::Item(e) if e.disabled)));
@@ -788,18 +782,12 @@ fn the_tools_menu_speaks_of_the_selection_and_offers_its_tools_on_one_file() {
     let f = folder_facts();
     let one = file("C:\\Work", "photo.jpg", 5, 0);
     let nodes = menus::tools_menu(&f, std::slice::from_ref(&one), 0, false);
-    let x_ray = entry(&nodes, "File X-Ray: hashes and hidden streams");
+    let x_ray = entry(&nodes, "File X-Ray");
     assert!(!x_ray.disabled);
     assert_eq!(x_ray.run, Run::Ask(MenuEvent::XRay { path: one.path.clone() }));
     assert_eq!(
         entry(&nodes, "Share the selection…").run,
         Run::Ask(MenuEvent::Share {
-            paths: vec![one.path.clone()]
-        })
-    );
-    assert_eq!(
-        entry(&nodes, "Scan the selection with Microsoft Defender").run,
-        Run::Ask(MenuEvent::Defender {
             paths: vec![one.path.clone()]
         })
     );
@@ -812,7 +800,6 @@ fn the_tools_menu_speaks_of_the_selection_and_offers_its_tools_on_one_file() {
             paths: vec![one.path.clone(), two[1].path.clone()]
         })
     );
-    assert!(!entry(&nodes, "Scan the selection with Microsoft Defender").disabled);
 }
 
 #[test]
@@ -823,12 +810,10 @@ fn the_tools_are_greyed_in_a_read_only_place_and_a_remote_has_no_clean_up() {
     f.read_only = true;
     let nodes = menus::tools_menu(&f, &[], 0, false);
     let words = labels(&nodes);
-    for off in ["Clean up this folder…", "Scan this folder with Microsoft Defender"] {
-        assert!(
-            !words.iter().any(|row| row == off),
-            "{off} is left out of a read-only place"
-        );
-    }
+    assert!(
+        !words.iter().any(|row| row == "Clean up this folder…"),
+        "Clean up is left out of a read-only place"
+    );
 }
 
 /// The View menu's row for the flat view.

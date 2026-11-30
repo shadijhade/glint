@@ -78,8 +78,6 @@ pub enum MenuEvent {
     },
     /// "Open with…" on a file in an archive or on a remote: extract it, then show Windows' picker.
     OpenWithPicker { path: String },
-    /// "Run in Windows Sandbox".
-    RunInSandbox { path: String },
     /// "Previous versions…" of a file, or "Previous versions of this folder".
     PreviousVersions { path: String },
     /// "Open in new window".
@@ -158,8 +156,6 @@ pub enum MenuEvent {
     OpenTimeMachine { folder: String },
     /// "Moved and deleted here".
     History { folder: String },
-    /// "Scan with Microsoft Defender".
-    Defender { paths: Vec<String> },
 
     // ---- Cleaning up and sharing ----
     /// "Clean up…".

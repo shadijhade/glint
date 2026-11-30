@@ -153,10 +153,7 @@ fn a_file_gets_the_typescripts_items_in_its_order() {
         Some("Shift+right-click")
     );
     assert_eq!(find(&menu, "Delete").map(|e| e.danger), Some(true));
-    assert_eq!(
-        labels(submenu(&menu, "Inspect & check")),
-        ["File X-Ray", "-", "Scan with Microsoft Defender",]
-    );
+    assert_eq!(labels(submenu(&menu, "Inspect & check")), ["File X-Ray"]);
     assert_eq!(
         labels(submenu(&menu, "Compress to")),
         [
@@ -227,7 +224,7 @@ fn a_folder_can_be_pasted_into_pinned_opened_beside_and_in_a_terminal() {
         Some("Ctrl+N")
     );
     // A folder is not run, and a terminal and folder tools are its own.
-    assert!(find(&menu, "Open with…").is_none() && find(&menu, "Run in Windows Sandbox").is_none());
+    assert!(find(&menu, "Open with…").is_none());
     assert!(find(&menu, "File X-Ray").is_none());
     assert!(find(&menu, "Recent changes").is_some());
     // Pinned folders offer to be unpinned, in the accent color.
@@ -800,10 +797,7 @@ fn the_folder_shown_has_paste_undo_new_and_the_folders_tools() {
         labels(submenu(&menu, "Clean up & share")),
         ["Clean up…", "-", "Copy permalink"]
     );
-    assert_eq!(
-        labels(submenu(&menu, "Inspect & check")),
-        ["Recent changes", "-", "Scan with Microsoft Defender",]
-    );
+    assert_eq!(labels(submenu(&menu, "Inspect & check")), ["Recent changes"]);
 }
 
 #[test]

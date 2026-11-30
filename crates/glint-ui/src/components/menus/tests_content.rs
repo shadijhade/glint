@@ -58,7 +58,7 @@ fn suggested_never_repeats_a_row_the_menu_leads_with_and_holds_two_at_most() {
         pick("do:extract-here"),
         pick("do:open-with-its-app"),
         pick("do:compress:zip"),
-        pick("do:defender"),
+        pick("do:x-ray"),
     ];
     let head = Head {
         title: "pack.zip".into(),
@@ -73,10 +73,7 @@ fn suggested_never_repeats_a_row_the_menu_leads_with_and_holds_two_at_most() {
         .iter()
         .position(|l| l == "# Suggested")
         .expect("a Suggested section");
-    assert_eq!(
-        &all[at + 1..at + 3],
-        ["Compress to › Zip file", "Scan with Microsoft Defender"]
-    );
+    assert_eq!(&all[at + 1..at + 3], ["Compress to › Zip file", "File X-Ray"]);
     assert_eq!(all.iter().filter(|l| *l == "Extract here").count(), 1, "{all:?}");
     // It sits under the rows the menu leads with.
     let open = all.iter().position(|l| l == "Open").unwrap();
@@ -169,23 +166,12 @@ fn an_archive_has_extract_here_right_after_open_and_its_app_after_that() {
 }
 
 #[test]
-fn a_program_has_its_own_section_and_only_programs_run_in_the_sandbox() {
+fn a_program_has_its_own_section_and_a_download_can_be_unblocked() {
     let _guard = english();
     let exe = item_menu(&[text("setup.exe")], &ctx());
     assert!(labels(&exe).contains(&"# Program".to_string()));
-    assert!(find(&exe, "Run as administrator").is_some() && find(&exe, "Run in Windows Sandbox").is_some());
-    for name in [
-        "a.msi", "a.ps1", "a.bat", "a.vbs", "a.js", "a.jar", "a.appx", "a.msix", "a.cmd",
-    ] {
-        let menu = item_menu(&[text(name)], &ctx());
-        assert!(find(&menu, "Run in Windows Sandbox").is_some(), "{name}");
-    }
-    for name in ["a.jpg", "a.txt", "a.png", "a.mp4", "a.pdf", "a.csv", "pack.zip"] {
-        let menu = item_menu(&[text(name)], &ctx());
-        assert!(find(&menu, "Run in Windows Sandbox").is_none(), "{name}");
-    }
-    assert!(find(&item_menu(&[folder("C:\\x", "d")], &ctx()), "Run in Windows Sandbox").is_none());
-    // Windows marked a document as downloaded: it may be tried out and unblocked; a picture still may not.
+    assert!(find(&exe, "Run as administrator").is_some());
+    // Windows marked a file as downloaded: it can be unblocked.
     let mut c = ctx();
     c.probed = Some(Probed {
         origin: Some(Origin {
@@ -195,9 +181,9 @@ fn a_program_has_its_own_section_and_only_programs_run_in_the_sandbox() {
         ..Probed::default()
     });
     let doc = item_menu(&[text("report.docx")], &c);
-    assert!(find(&doc, "Run in Windows Sandbox").is_some() && find(&doc, "Unblock").is_some());
+    assert!(find(&doc, "Unblock").is_some());
     let picture = item_menu(&[text("a.jpg")], &c);
-    assert!(find(&picture, "Run in Windows Sandbox").is_none() && find(&picture, "Unblock").is_some());
+    assert!(find(&picture, "Unblock").is_some());
 }
 
 #[test]
@@ -236,7 +222,6 @@ fn nothing_the_old_menus_had_for_these_kinds_is_lost() {
         "do:compress-with-password",
         "do:reveal-in-file-explorer",
         "do:previous-versions",
-        "do:defender",
         "do:batch-rename-folder",
         "task:windows-menu",
         "cmd:properties",
@@ -254,10 +239,7 @@ fn nothing_the_old_menus_had_for_these_kinds_is_lost() {
                 "do:rotate:left",
             ],
         ),
-        (
-            vec![text("setup.exe")],
-            vec!["task:run-as-admin", "do:run-in-sandbox", "do:x-ray"],
-        ),
+        (vec![text("setup.exe")], vec!["task:run-as-admin", "do:x-ray"]),
         (
             vec![text("a.txt")],
             vec!["task:open-with", "do:x-ray", "do:copy-permalink"],
@@ -336,13 +318,7 @@ fn inside_an_archive_rows_that_cant_apply_are_absent_and_read_only_ones_are_grey
     let mut c = ctx();
     c.archive = Some(an_archive());
     let menu = item_menu(&[inside], &c);
-    for gone in [
-        "Rotate right",
-        "Convert picture…",
-        "Share…",
-        "Run in Windows Sandbox",
-        "Move or copy to>",
-    ] {
+    for gone in ["Rotate right", "Convert picture…", "Share…", "Move or copy to>"] {
         assert!(
             !labels(&menu).contains(&gone.to_string()) && find(&menu, gone).is_none(),
             "{gone}"
@@ -439,7 +415,6 @@ fn the_folder_menu_keeps_the_rows_the_old_one_had_somewhere() {
         "do:timeline",
         "do:time-machine",
         "do:history",
-        "do:defender",
         "do:cleanup",
         "task:open-in-file-explorer",
         "task:open-terminal",

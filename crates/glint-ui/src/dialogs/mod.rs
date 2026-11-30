@@ -21,8 +21,6 @@ use crate::kit::prelude::*;
 pub mod action_run;
 /// Renaming several items at once.
 pub mod batch_rename;
-/// Scanning files with Microsoft Defender.
-pub mod check;
 /// Checking the files a checksum file lists (a toast with what doesn't match).
 pub mod check_sums;
 /// Cleaning up a drive or folder.
