@@ -5,7 +5,6 @@
 use crate::service::{allowed_users, parameters_key};
 use crate::store;
 use crate::win::{self, Key, known_folder, os_error, wide};
-use std::fmt;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -31,40 +30,53 @@ use windows::core::{PCWSTR, PWSTR};
 const DESCRIPTION: &str = "Keeps the names and sizes of the files on your NTFS drives in memory so Glint can search them \
                            and size folders instantly. Turn it off in Glint's settings.";
 
-/// The step that failed, reported to the app as the process exit code (step << 16 | Windows error).
-#[derive(Debug, Clone, Copy, PartialEq)]
+/// The step that failed, reported to the app in the process exit code (step << 16 | Windows error).
+#[derive(Debug, Clone, Copy, PartialEq, thiserror::Error)]
 pub enum Step {
+    #[error("Administrator rights are needed")]
     NotElevated = 2,
+    #[error("Couldn't copy the service to Program Files")]
     Copy = 3,
+    #[error("Couldn't register the service")]
     Register = 4,
+    #[error("The service didn't start")]
     Start = 5,
+    #[error("Couldn't remove the service")]
     Remove = 6,
+    /// An exit code that names none of these: the process ended some other way.
+    #[error("Something went wrong")]
+    Unknown = 0,
 }
 
-#[derive(Debug)]
-pub struct Failure(pub Step, pub io::Error);
+/// A step that failed, and why when Windows said.
+#[derive(Debug, thiserror::Error)]
+#[error("{step}{}", why.as_ref().map(|why| format!(": {why}")).unwrap_or_default())]
+pub struct StepError {
+    step: Step,
+    why: Option<io::Error>,
+}
 
-impl Failure {
+impl StepError {
+    pub fn new(step: Step, why: io::Error) -> Self {
+        StepError { step, why: Some(why) }
+    }
+
     pub fn exit_code(&self) -> i32 {
-        ((self.0 as i32) << 16) | (self.1.raw_os_error().unwrap_or(0) & 0xFFFF)
+        let error = self.why.as_ref().and_then(io::Error::raw_os_error).unwrap_or(0);
+        ((self.step as i32) << 16) | (error & 0xFFFF)
     }
-}
 
-impl fmt::Display for Failure {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{}: {}", describe(self.0 as u32), self.1)
-    }
-}
-
-/// What failed, from an exit code's step.
-pub(crate) fn describe(step: u32) -> &'static str {
-    match step {
-        2 => "Administrator rights are needed",
-        3 => "Couldn't copy the service to Program Files",
-        4 => "Couldn't register the service",
-        5 => "The service didn't start",
-        6 => "Couldn't remove the service",
-        _ => "Something went wrong",
+    /// Back from an exit code.
+    pub fn from_exit_code(code: u32) -> Self {
+        let steps = [Step::NotElevated, Step::Copy, Step::Register, Step::Start, Step::Remove];
+        let error = (code & 0xFFFF) as i32;
+        StepError {
+            step: steps
+                .into_iter()
+                .find(|&step| step as u32 == code >> 16)
+                .unwrap_or(Step::Unknown),
+            why: (error != 0).then(|| io::Error::from_raw_os_error(error)),
+        }
     }
 }
 
@@ -163,10 +175,10 @@ fn copy(from: &Path, to: &Path) -> io::Result<()> {
 /// `package` is the Microsoft Store copy's package family, when that's what installs it: the service
 /// then goes once that package does (store.rs). Any other install clears it, as that copy relies on
 /// the service too.
-pub fn install(allow: &[String], package: Option<&str>) -> Result<(), Failure> {
-    let fail = |step| move |e: io::Error| Failure(step, e);
+pub fn install(allow: &[String], package: Option<&str>) -> Result<(), StepError> {
+    let fail = |step| move |e: io::Error| StepError::new(step, e);
     if !win::is_elevated() {
-        return Err(Failure(Step::NotElevated, io::Error::from_raw_os_error(5)));
+        return Err(StepError::new(Step::NotElevated, io::Error::from_raw_os_error(5)));
     }
     let manager = open_manager().map_err(fail(Step::Register))?;
     let existing = open_service(&manager).map_err(fail(Step::Register))?;
@@ -205,7 +217,7 @@ pub fn install(allow: &[String], package: Option<&str>) -> Result<(), Failure> {
                     PCWSTR(display.as_ptr()),
                 )
             }
-            .map_err(|e| Failure(Step::Register, os_error(e)))?;
+            .map_err(|e| StepError::new(Step::Register, os_error(e)))?;
             service
         }
         // SAFETY: `manager` is open; `name`, `display` and `command` end in a NUL and outlive the call.
@@ -226,7 +238,7 @@ pub fn install(allow: &[String], package: Option<&str>) -> Result<(), Failure> {
                 PCWSTR::null(),
             )
         }
-        .map_err(|e| Failure(Step::Register, os_error(e)))?),
+        .map_err(|e| StepError::new(Step::Register, os_error(e)))?),
     };
     configure(&service).map_err(fail(Step::Register))?;
 
@@ -387,10 +399,10 @@ fn configure(service: &Sc) -> io::Result<()> {
 }
 
 /// Stops and removes the service, its snapshots and the installed executable.
-pub fn uninstall() -> Result<(), Failure> {
-    let fail = |e: io::Error| Failure(Step::Remove, e);
+pub fn uninstall() -> Result<(), StepError> {
+    let fail = |e: io::Error| StepError::new(Step::Remove, e);
     if !win::is_elevated() {
-        return Err(Failure(Step::NotElevated, io::Error::from_raw_os_error(5)));
+        return Err(StepError::new(Step::NotElevated, io::Error::from_raw_os_error(5)));
     }
     let manager = open_manager().map_err(fail)?;
     if let Some(service) = open_service(&manager).map_err(fail)? {
@@ -463,13 +475,25 @@ mod tests {
 
     #[test]
     fn exit_codes_carry_the_step_and_the_error() {
-        let failure = Failure(Step::Copy, io::Error::from_raw_os_error(5));
-        assert_eq!(failure.exit_code(), 0x0003_0005);
+        let failed = StepError::new(Step::Copy, io::Error::from_raw_os_error(5));
+        assert_eq!(failed.exit_code(), 0x0003_0005);
         assert!(
-            failure
+            failed
                 .to_string()
-                .starts_with("Couldn't copy the service to Program Files")
+                .starts_with("Couldn't copy the service to Program Files: ")
         );
-        assert_eq!(describe(4), "Couldn't register the service");
+        for failed in [failed, StepError::new(Step::Remove, io::Error::from_raw_os_error(2))] {
+            let back = StepError::from_exit_code(failed.exit_code() as u32);
+            assert_eq!(back.to_string(), failed.to_string());
+        }
+        // Without a Windows error, the step alone; a code of no step (a crash's) says only that.
+        assert_eq!(
+            StepError::from_exit_code(4 << 16).to_string(),
+            "Couldn't register the service"
+        );
+        assert_eq!(
+            StepError::from_exit_code(0xC000_0000).to_string(),
+            "Something went wrong"
+        );
     }
 }

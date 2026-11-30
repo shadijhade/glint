@@ -10,7 +10,7 @@
 
 use crate::le;
 use crate::proto::unix_ms;
-use crate::snapshot::Checksum;
+use crate::snapshot::{Checksum, LoadError};
 use crate::tree::{NONE, ROOT, Tree, make_ref, split_ref};
 use crate::usn::{
     REASON_CLOSE, REASON_FILE_CREATE, REASON_FILE_DELETE, REASON_RENAME_NEW_NAME, REASON_RENAME_OLD_NAME, UsnRecord,
@@ -714,23 +714,23 @@ pub fn save(path: &Path, history: &History) -> io::Result<()> {
     write_encoded(path, &encode(history))
 }
 
-pub fn load(path: &Path) -> Result<History, String> {
-    decode(&fs::read(path).map_err(|e| e.to_string())?)
+pub fn load(path: &Path) -> Result<History, LoadError> {
+    decode(&fs::read(path)?)
 }
 
-pub(crate) fn decode(bytes: &[u8]) -> Result<History, String> {
-    let bad = || "history damaged".to_string();
+pub(crate) fn decode(bytes: &[u8]) -> Result<History, LoadError> {
+    let bad = || LoadError::Damaged("its events don't read");
     if bytes.len() < 40 || &bytes[..8] != MAGIC || bytes[8..12] != FORMAT.to_le_bytes() {
-        return Err("not a history of this format".into());
+        return Err(LoadError::Format);
     }
     let end = bytes.len() - 8;
     let mut sum = Checksum::default();
     sum.update(&bytes[..end]);
     if sum.finish().to_le_bytes() != bytes[end..] {
-        return Err("history checksum mismatch".into());
+        return Err(LoadError::Checksum);
     }
     let mut at = 16;
-    let mut take = |len: usize| -> Result<&[u8], String> {
+    let mut take = |len: usize| -> Result<&[u8], LoadError> {
         let part = bytes[..end].get(at..at + len).ok_or_else(bad)?;
         at += len;
         Ok(part)
@@ -1113,7 +1113,7 @@ mod tests {
         );
         let mut bytes = fs::read(&file).unwrap();
         bytes[60] ^= 1;
-        assert!(decode(&bytes).err().unwrap().contains("checksum"));
+        assert!(matches!(decode(&bytes), Err(LoadError::Checksum)));
         assert!(decode(&bytes[..30]).is_err());
         fs::remove_dir_all(&dir).unwrap();
 

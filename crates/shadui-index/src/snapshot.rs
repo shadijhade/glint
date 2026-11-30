@@ -183,15 +183,31 @@ pub fn write(path: &Path, tree: &Tree, meta: &Meta) -> io::Result<Written> {
     })
 }
 
-pub fn load(path: &Path) -> Result<(Tree, Meta), String> {
-    let file = fs::File::open(path).map_err(|e| e.to_string())?;
-    let len = file.metadata().map_err(|e| e.to_string())?.len();
+/// Why a file the service saved (a snapshot, a drive's history) can't be used.
+#[derive(Debug, thiserror::Error)]
+pub enum LoadError {
+    #[error("it can't be read: {0}")]
+    Io(#[from] io::Error),
+    #[error("it isn't of this format")]
+    Format,
+    #[error("its size doesn't match its header")]
+    Size,
+    #[error("its checksum doesn't match")]
+    Checksum,
+    /// Its checksum holds, but following what it says would go wrong.
+    #[error("{0}")]
+    Damaged(&'static str),
+}
+
+pub fn load(path: &Path) -> Result<(Tree, Meta), LoadError> {
+    let file = fs::File::open(path)?;
+    let len = file.metadata()?.len();
     // Decoded as it's read: the file and the index made from it never take memory at once.
     decode_from(io::BufReader::with_capacity(1 << 20, file), len)
 }
 
 #[cfg(any(test, fuzzing))]
-pub(crate) fn decode(bytes: &[u8]) -> Result<(Tree, Meta), String> {
+pub(crate) fn decode(bytes: &[u8]) -> Result<(Tree, Meta), LoadError> {
     decode_from(bytes, bytes.len() as u64)
 }
 
@@ -202,21 +218,14 @@ struct Input<R> {
 }
 
 impl<R: io::Read> Input<R> {
-    fn fill(&mut self, buf: &mut [u8]) -> Result<(), String> {
-        self.from
-            .read_exact(buf)
-            .map_err(|e| format!("snapshot unreadable: {e}"))?;
+    fn fill(&mut self, buf: &mut [u8]) -> io::Result<()> {
+        self.from.read_exact(buf)?;
         self.sum.update(buf);
         Ok(())
     }
 
     /// `count` items of `size` bytes, each made by `item` from its index and bytes.
-    fn items<T>(
-        &mut self,
-        count: usize,
-        size: usize,
-        mut item: impl FnMut(usize, &[u8]) -> T,
-    ) -> Result<Vec<T>, String> {
+    fn items<T>(&mut self, count: usize, size: usize, mut item: impl FnMut(usize, &[u8]) -> T) -> io::Result<Vec<T>> {
         let mut items = Vec::with_capacity(count);
         let mut chunk = vec![0u8; size * 4096];
         while items.len() < count {
@@ -247,20 +256,20 @@ fn u64_in(bytes: &[u8], at: usize) -> u64 {
 }
 
 /// A snapshot of `len` bytes from `from`.
-fn decode_from(from: impl io::Read, len: u64) -> Result<(Tree, Meta), String> {
+fn decode_from(from: impl io::Read, len: u64) -> Result<(Tree, Meta), LoadError> {
     let mut input = Input {
         from,
         sum: Checksum::default(),
     };
     if len < (HEADER + 8) as u64 {
-        return Err("not a snapshot of this format".into());
+        return Err(LoadError::Format);
     }
     let mut header = [0u8; HEADER];
     input.fill(&mut header)?;
     let h = &header[..];
     let format = u32_in(h, 8);
     if &h[..8] != MAGIC || ![FORMAT, UNSHARED].contains(&format) {
-        return Err("not a snapshot of this format".into());
+        return Err(LoadError::Format);
     }
     let meta = Meta {
         volume_serial: u64_in(h, 16),
@@ -280,7 +289,7 @@ fn decode_from(from: impl io::Read, len: u64) -> Result<(Tree, Meta), String> {
     });
     // (So nothing below makes room for more than the file holds.)
     if body.and_then(|b| b.checked_add(HEADER + 8)).map(|n| n as u64) != Some(len) {
-        return Err("snapshot size doesn't match its header".into());
+        return Err(LoadError::Size);
     }
 
     let rec_list = input.items(recs, REC, |_, b| {
@@ -322,23 +331,21 @@ fn decode_from(from: impl io::Read, len: u64) -> Result<(Tree, Meta), String> {
         before: u64_in(b, 8),
     })?;
     let mut stored = [0u8; 8];
-    input
-        .from
-        .read_exact(&mut stored)
-        .map_err(|e| format!("snapshot unreadable: {e}"))?;
+    input.from.read_exact(&mut stored)?;
     if input.sum.finish() != u64::from_le_bytes(stored) {
-        return Err("snapshot checksum mismatch".into());
+        return Err(LoadError::Checksum);
     }
     // Notes that don't hang together only cost what grew: the index itself is fine.
     let growth = Growth::from_parts(u32_in(h, 12) as u16, mark_list, note_list).unwrap_or_default();
 
     // Everything the index will follow must stay in bounds, whatever the file says.
+    const LINK_OUT_OF_BOUNDS: &str = "a link is out of bounds";
     let valid_link = |id: u32| id == NONE || (id as usize) < link_list.len();
     if !rec_list.iter().all(|r| valid_link(r.first_link)) {
-        return Err("snapshot record points past the links".into());
+        return Err(LoadError::Damaged("a record points past its links"));
     }
     if !next_names.values().all(|&next| valid_link(next)) {
-        return Err("snapshot link out of bounds".into());
+        return Err(LoadError::Damaged(LINK_OUT_OF_BOUNDS));
     }
     for link in link_list.iter().filter(|l| l.flags & LINK_USED != 0) {
         let name_end = link.name as usize + link.len as usize;
@@ -352,7 +359,7 @@ fn decode_from(from: impl io::Read, len: u64) -> Result<(Tree, Meta), String> {
             && std::str::from_utf8(&arena[link.name as usize..name_end]).is_ok()
             && folded_ok;
         if !ok {
-            return Err("snapshot link out of bounds".into());
+            return Err(LoadError::Damaged(LINK_OUT_OF_BOUNDS));
         }
     }
     // Each record's names are a chain of its own links in use, with an end: anything else would
@@ -362,7 +369,7 @@ fn decode_from(from: impl io::Read, len: u64) -> Result<(Tree, Meta), String> {
         while id != NONE {
             let link = &link_list[id as usize];
             if link.flags & LINK_USED == 0 || link.rec as usize != n || steps == link_list.len() {
-                return Err("snapshot names are tangled".into());
+                return Err(LoadError::Damaged("its names are tangled"));
             }
             (id, steps) = (next_names.get(&id).copied().unwrap_or(NONE), steps + 1);
         }
@@ -497,7 +504,7 @@ mod tests {
 
         let mut bytes = fs::read(&path).unwrap();
         bytes[HEADER + 3] ^= 1;
-        assert!(decode(&bytes).err().unwrap().contains("checksum"));
+        assert!(matches!(decode(&bytes), Err(LoadError::Checksum)));
         assert!(decode(&bytes[..bytes.len() - 1]).is_err());
         assert!(decode(b"nothing").is_err());
         // A snapshot from before names were shared still loads, and shares them.
@@ -541,7 +548,7 @@ mod tests {
         let first = looped.recs[21].first_link;
         looped.next_names.insert(first, first);
         save(&path, &looped, &meta).unwrap();
-        assert!(load(&path).err().unwrap().contains("tangled"));
+        assert!(matches!(load(&path), Err(LoadError::Damaged("its names are tangled"))));
         fs::remove_dir_all(&dir).unwrap();
     }
 

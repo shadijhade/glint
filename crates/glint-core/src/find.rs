@@ -146,7 +146,7 @@ impl Finds {
 /// fd arguments for a query: every term must match the file name (like Everything), case-insensitively.
 /// Terms with * or ? are globs over the whole name; the rest match anywhere in it.
 pub(crate) fn fd_args(query: &str, roots: &[String], options: &FindOptions) -> Result<Vec<String>, String> {
-    let (terms, filters) = parse(query)?;
+    let (terms, filters) = parse(query).map_err(|e| e.to_string())?;
     if terms.is_empty() && filters.is_empty() {
         return Err("Type part of a file name to search for".into());
     }
@@ -617,7 +617,7 @@ pub async fn find_files(
     on_event: Channel<FindEvent>,
     lane: String,
 ) -> Result<(), String> {
-    let (terms, filters) = parse(&query)?;
+    let (terms, filters) = parse(&query).map_err(|e| e.to_string())?;
     if terms.is_empty() && filters.is_empty() {
         return Err("Type part of a file name to search for".into());
     }
@@ -642,7 +642,7 @@ pub async fn find_files(
         if filters.exts.is_empty() {
             narrowed = format!("{narrowed} ext:{}", exts.join(";")).trim().to_string();
         }
-        let filters = parse(&narrowed)?.1;
+        let filters = parse(&narrowed).map_err(|e| e.to_string())?.1;
         (narrowed, filters)
     };
     // What the marks terms ask is read here for what fd finds (and for what only this PC knows of): the index

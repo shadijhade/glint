@@ -5,8 +5,8 @@
 //! may not change (System Volume Information, WindowsApps) are left as they are: taking one over can
 //! stop Windows, or the apps it holds, from working.
 
+use crate::client::{ElevatedError, run_elevated};
 use crate::win::{self, os_error, wide};
-use std::fmt;
 use std::io;
 use std::path::PathBuf;
 use windows::Win32::Foundation::{ERROR_ACCESS_DENIED, ERROR_SUCCESS, HLOCAL, LocalFree, WIN32_ERROR};
@@ -30,16 +30,20 @@ const READ_AND_EXECUTE: u32 = FILE_GENERIC_READ.0 | FILE_GENERIC_EXECUTE.0;
 /// GetDriveTypeW's DRIVE_REMOTE.
 const DRIVE_REMOTE: u32 = 4;
 
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum Failure {
     /// Not a folder on this PC: a file, a link (its target is what opens), or a network share.
+    #[error("Only a folder on this PC can be opened up this way")]
     NotAFolder,
     /// Who may open it can't be changed: by this user (an administrator can try next), or, elevated,
     /// by an administrator either.
+    #[error("Even administrators may not change who can open this folder")]
     Refused,
     /// The administrator approval was declined.
+    #[error("cancelled")]
     Cancelled,
-    Other(io::Error),
+    #[error(transparent)]
+    Other(#[from] io::Error),
 }
 
 impl Failure {
@@ -60,17 +64,6 @@ impl Failure {
             3 => Failure::Refused,
             5 => Failure::Cancelled,
             _ => Failure::Other(io::Error::from_raw_os_error((code & 0xFFFF) as i32)),
-        }
-    }
-}
-
-impl fmt::Display for Failure {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Failure::NotAFolder => write!(f, "Only a folder on this PC can be opened up this way"),
-            Failure::Refused => write!(f, "Even administrators may not change who can open this folder"),
-            Failure::Cancelled => write!(f, "cancelled"),
-            Failure::Other(e) => write!(f, "{e}"),
         }
     }
 }
@@ -210,21 +203,18 @@ pub(crate) fn quote(arg: &str) -> String {
 /// Gets the user running the app into the folder: as themselves when they may change its
 /// permissions, else elevated with the `bundled` executable (Windows asks for administrator approval
 /// over `owner`).
-pub fn request(
-    bundled: impl FnOnce() -> Result<PathBuf, String>,
-    path: &str,
-    owner: Option<isize>,
-) -> Result<(), Failure> {
-    let sid = win::current_user_sid().map_err(Failure::Other)?;
+pub fn request(bundled: impl FnOnce() -> io::Result<PathBuf>, path: &str, owner: Option<isize>) -> Result<(), Failure> {
+    let sid = win::current_user_sid()?;
     match grant(path, &sid) {
         Err(Failure::Refused) => {}
         done => return done,
     }
-    let exe = bundled().map_err(|e| Failure::Other(io::Error::other(e)))?;
-    match crate::client::run_elevated(&exe, &format!("grant {sid} {}", quote(path)), owner) {
+    let exe = bundled()?;
+    match run_elevated(&exe, &format!("grant {sid} {}", quote(path)), owner) {
         Ok(0) => Ok(()),
         Ok(code) => Err(Failure::from_exit_code(code)),
-        Err(e) if e == "cancelled" => Err(Failure::Cancelled),
+        Err(ElevatedError::Cancelled) => Err(Failure::Cancelled),
+        Err(ElevatedError::Io(e)) => Err(Failure::Other(e)),
         Err(e) => Err(Failure::Other(io::Error::other(e))),
     }
 }

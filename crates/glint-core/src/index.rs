@@ -260,7 +260,7 @@ pub async fn index_enable(window: Window) -> Result<IndexInfo, String> {
             if update_quietly().is_ok() {
                 return Ok(info());
             }
-            shadui_index::client::enable(&bundled()?, owner, crate::store_package())?;
+            shadui_index::client::enable(&bundled()?, owner, crate::store_package()).map_err(|e| e.to_string())?;
             Ok(info())
         })
         .await
@@ -278,7 +278,7 @@ pub async fn index_disable(window: Window) -> Result<IndexInfo, String> {
     {
         let owner = window.hwnd().ok().map(|h| h.0 as isize);
         blocking(move || {
-            shadui_index::client::disable(&bundled()?, owner)?;
+            shadui_index::client::disable(&bundled()?, owner).map_err(|e| e.to_string())?;
             Ok(info())
         })
         .await

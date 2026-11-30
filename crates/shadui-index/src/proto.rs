@@ -388,9 +388,31 @@ pub fn encode_hit_raw(out: &mut Vec<u8>, path: &str, dir: bool, attrs: u32, size
     out.extend_from_slice(path.as_bytes());
 }
 
-pub fn decode_hits(mut bytes: &[u8]) -> Result<Vec<Hit>, String> {
+impl Message {
+    /// An error, as its text says it.
+    pub fn error(why: impl ToString) -> Self {
+        Message::Error {
+            message: why.to_string(),
+        }
+    }
+}
+
+/// Why a frame's payload doesn't decode. The text says which: "search results", "disk-usage map"…
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum DecodeError {
+    #[error("{0} cut short")]
+    CutShort(&'static str),
+    #[error("a name in the {0} isn't UTF-8")]
+    NotUtf8(&'static str),
+    /// An item before the folder it's in, or in a file.
+    #[error("disk-usage map out of order")]
+    OutOfOrder,
+}
+
+pub fn decode_hits(mut bytes: &[u8]) -> Result<Vec<Hit>, DecodeError> {
+    const WHAT: &str = "search results";
     let mut hits = Vec::with_capacity(bytes.len() / 64);
-    let bad = || "truncated search results".to_string();
+    let bad = || DecodeError::CutShort(WHAT);
     while !bytes.is_empty() {
         if bytes.len() < 23 {
             return Err(bad());
@@ -403,7 +425,7 @@ pub fn decode_hits(mut bytes: &[u8]) -> Result<Vec<Hit>, String> {
             attrs: le::u32_at(bytes, 1).ok_or_else(bad)?,
             size: le::u64_at(bytes, 5).ok_or_else(bad)?,
             modified: le::i64_at(bytes, 13).ok_or_else(bad)?,
-            path: String::from_utf8(path.to_vec()).map_err(|_| "search result path isn't UTF-8".to_string())?,
+            path: String::from_utf8(path.to_vec()).map_err(|_| DecodeError::NotUtf8(WHAT))?,
         });
         bytes = &bytes[23 + len..];
     }
@@ -425,29 +447,30 @@ pub fn encode_usage_node(out: &mut Vec<u8>, node: &UsageNode) {
 
 /// Reads a map back, checking it's a tree: the folder mapped first, every other item after the
 /// folder it's in.
-pub fn decode_usage(mut bytes: &[u8]) -> Result<Vec<UsageNode>, String> {
+pub fn decode_usage(mut bytes: &[u8]) -> Result<Vec<UsageNode>, DecodeError> {
+    const WHAT: &str = "disk-usage map";
     let mut nodes: Vec<UsageNode> = Vec::new();
-    let bad = |what: &str| format!("disk-usage map {what}");
+    let bad = || DecodeError::CutShort(WHAT);
     while !bytes.is_empty() {
         if bytes.len() < 27 {
-            return Err(bad("truncated"));
+            return Err(bad());
         }
         let len = u16::from_le_bytes([bytes[25], bytes[26]]) as usize;
-        let name = bytes.get(27..27 + len).ok_or_else(|| bad("truncated"))?;
+        let name = bytes.get(27..27 + len).ok_or_else(bad)?;
         let node = UsageNode {
-            parent: le::u32_at(bytes, 0).ok_or_else(|| bad("truncated"))?,
+            parent: le::u32_at(bytes, 0).ok_or_else(bad)?,
             dir: bytes[4] & 1 != 0,
-            attrs: le::u32_at(bytes, 5).ok_or_else(|| bad("truncated"))?,
-            size: le::u64_at(bytes, 9).ok_or_else(|| bad("truncated"))?,
-            modified: le::i64_at(bytes, 17).ok_or_else(|| bad("truncated"))?,
-            name: String::from_utf8(name.to_vec()).map_err(|_| bad("name isn't UTF-8"))?,
+            attrs: le::u32_at(bytes, 5).ok_or_else(bad)?,
+            size: le::u64_at(bytes, 9).ok_or_else(bad)?,
+            modified: le::i64_at(bytes, 17).ok_or_else(bad)?,
+            name: String::from_utf8(name.to_vec()).map_err(|_| DecodeError::NotUtf8(WHAT))?,
         };
         let placed = match nodes.get(node.parent as usize) {
             Some(folder) => folder.dir,
             None => nodes.is_empty() && node.parent == NO_PARENT && node.dir,
         };
         if !placed {
-            return Err(bad("out of order"));
+            return Err(DecodeError::OutOfOrder);
         }
         nodes.push(node);
         bytes = &bytes[27 + len..];
@@ -459,10 +482,10 @@ pub fn encode_growth(previous: &[u64]) -> Vec<u8> {
     previous.iter().flat_map(|v| v.to_le_bytes()).collect()
 }
 
-pub fn decode_growth(bytes: &[u8]) -> Result<Vec<u64>, String> {
+pub fn decode_growth(bytes: &[u8]) -> Result<Vec<u64>, DecodeError> {
     let (words, rest) = bytes.as_chunks::<8>();
     if !rest.is_empty() {
-        return Err("growth frame truncated".into());
+        return Err(DecodeError::CutShort("earlier sizes"));
     }
     Ok(words.iter().map(|w| u64::from_le_bytes(*w)).collect())
 }

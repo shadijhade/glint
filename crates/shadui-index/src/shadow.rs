@@ -46,7 +46,7 @@ fn number(root: &str) -> u64 {
 }
 
 #[cfg(windows)]
-pub use imp::{list, probe};
+pub use imp::{ListError, list, probe};
 
 #[cfg(windows)]
 mod imp {
@@ -89,9 +89,18 @@ mod imp {
         }
     }
 
+    /// Why VSS doesn't list the shadow copies.
+    #[derive(Debug, thiserror::Error)]
+    pub enum ListError {
+        #[error("Listing shadow copies takes an administrator")]
+        NotAdministrator,
+        #[error("Windows' shadow copies can't be listed: {}", .0.message())]
+        Vss(#[from] windows::core::Error),
+    }
+
     /// Through VSS: every shadow copy of every volume, with the time VSS took it. Takes an administrator
-    /// (the service): Err when Windows says no.
-    pub fn list() -> Result<Vec<Snapshot>, String> {
+    /// (the service).
+    pub fn list() -> Result<Vec<Snapshot>, ListError> {
         // SAFETY: COM is initialized on this thread before `query` (where the thread has it already in another mode,
         // the call fails and COM is there all the same), and uninitialized after it only if this call succeeded.
         unsafe {
@@ -108,20 +117,19 @@ mod imp {
     ///
     /// # Safety
     /// Must be called on a thread where COM is initialized.
-    unsafe fn query() -> Result<Vec<Snapshot>, String> {
+    unsafe fn query() -> Result<Vec<Snapshot>, ListError> {
         // SAFETY: COM is initialized, by this function's contract. `name` ends in a NUL and outlives the call it is
         // passed to; `props` goes as a slice of one. A copy's strings are Windows' allocations: the device's name is
         // read up to its NUL, and then `free` frees them all, once.
         unsafe {
-            let mgmt: IVssSnapshotMgmt = CoCreateInstance(&VssSnapshotMgmt, None, CLSCTX_ALL)
-                .map_err(|e| format!("Windows' shadow copies can't be listed: {}", e.message()))?;
+            let mgmt: IVssSnapshotMgmt = CoCreateInstance(&VssSnapshotMgmt, None, CLSCTX_ALL)?;
             let mut out = Vec::new();
             for volume in volumes() {
                 let name = wide(&volume);
                 let found = match mgmt.QuerySnapshotsByVolume(name.as_ptr(), SYSTEM_PROVIDER) {
                     Ok(found) => found,
                     Err(e) if e.code() == E_ACCESSDENIED => {
-                        return Err("Listing shadow copies takes an administrator".into());
+                        return Err(ListError::NotAdministrator);
                     }
                     // None, or a volume Windows doesn't copy.
                     Err(_) => continue,

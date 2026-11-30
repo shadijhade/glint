@@ -1,13 +1,13 @@
 //! The app's end of the pipe: whether the service is there (and really is the service), asking it
 //! things, and turning it on or off, which runs the service executable elevated behind the UAC prompt.
 
+use crate::install::StepError;
 use crate::pipe::PipeIo;
 use crate::proto::{
     self, FRAME_GROWTH, FRAME_HITS, FRAME_JSON, FRAME_USAGE, HistoryAnswer, HistoryRequest, Hit, MAX_FRAME, Message,
     Request, SearchRequest, Sizes, Status, UsageMap, UsageRequest,
 };
 use crate::win::{self, Handle, os_error, wide};
-use std::fmt;
 use std::io;
 use std::path::Path;
 use std::sync::Mutex;
@@ -34,31 +34,27 @@ use windows::core::PCWSTR;
 const SYSTEM: &str = "S-1-5-18";
 const ADMINISTRATORS: &str = "S-1-5-32-544";
 
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum Error {
     /// The service isn't running (or isn't installed).
+    #[error("The instant search service isn't running")]
     NotRunning,
     /// It runs, but this user wasn't allowed to use it.
+    #[error("Instant search was turned on for another user")]
     NoAccess,
     /// Something else answers on the pipe's name: never trusted.
+    #[error("The instant search pipe is owned by {0}, not by the system: ignored")]
     Untrusted(String),
     /// The service answered with an error.
+    #[error("{0}")]
     Service(String),
-    Io(io::Error),
+    #[error(transparent)]
+    Io(#[from] io::Error),
 }
 
-impl fmt::Display for Error {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Error::NotRunning => write!(f, "The instant search service isn't running"),
-            Error::NoAccess => write!(f, "Instant search was turned on for another user"),
-            Error::Untrusted(owner) => write!(
-                f,
-                "The instant search pipe is owned by {owner}, not by the system: ignored"
-            ),
-            Error::Service(message) => write!(f, "{message}"),
-            Error::Io(e) => write!(f, "{e}"),
-        }
+impl From<proto::DecodeError> for Error {
+    fn from(e: proto::DecodeError) -> Self {
+        Error::Io(io::Error::new(io::ErrorKind::InvalidData, e))
     }
 }
 
@@ -289,11 +285,10 @@ pub(crate) fn usage_ref(pipe: &Handle, request: &UsageRequest) -> Result<UsageMa
     ask_ref(pipe, &Request::Usage(request.clone()))?;
     let mut io = PipeIo(pipe);
     let (mut nodes, mut previous) = (None, None);
-    let invalid = |e: String| Error::Io(io::Error::new(io::ErrorKind::InvalidData, e));
     while let Some((kind, payload)) = proto::read_frame(&mut io, MAX_FRAME).map_err(Error::Io)? {
         match kind {
-            FRAME_USAGE => nodes = Some(proto::decode_usage(&payload).map_err(invalid)?),
-            FRAME_GROWTH => previous = Some(proto::decode_growth(&payload).map_err(invalid)?),
+            FRAME_USAGE => nodes = Some(proto::decode_usage(&payload)?),
+            FRAME_GROWTH => previous = Some(proto::decode_growth(&payload)?),
             _ => {
                 return match (message(kind, &payload)?, nodes) {
                     (Message::Usage(summary), Some(nodes)) => {
@@ -333,9 +328,7 @@ pub(crate) fn list_ref(pipe: &Handle, path: &str) -> Result<Vec<Hit>, Error> {
     let mut hits = Vec::new();
     while let Some((kind, payload)) = proto::read_frame(&mut io, MAX_FRAME).map_err(Error::Io)? {
         if kind == FRAME_HITS {
-            hits.extend(
-                proto::decode_hits(&payload).map_err(|e| Error::Io(io::Error::new(io::ErrorKind::InvalidData, e)))?,
-            );
+            hits.extend(proto::decode_hits(&payload)?);
             continue;
         }
         return match message(kind, &payload)? {
@@ -622,9 +615,7 @@ pub(crate) fn search_on_until(
             return Ok(());
         }
         let event = if kind == FRAME_HITS {
-            Event::Hits(
-                proto::decode_hits(&payload).map_err(|e| Error::Io(io::Error::new(io::ErrorKind::InvalidData, e)))?,
-            )
+            Event::Hits(proto::decode_hits(&payload)?)
         } else {
             match message(kind, &payload)? {
                 Message::Plan { indexed, skipped } => Event::Plan { indexed, skipped },
@@ -674,9 +665,21 @@ pub fn installed() -> bool {
     }
 }
 
-/// Runs `exe args` elevated (Windows shows the UAC prompt over `owner`) and waits for it to finish.
-/// Err("cancelled") when the prompt was declined.
-pub(crate) fn run_elevated(exe: &Path, args: &str, owner: Option<isize>) -> Result<u32, String> {
+/// Why the service's executable couldn't be run elevated, or what it couldn't do once it was.
+#[derive(Debug, thiserror::Error)]
+pub enum ElevatedError {
+    /// Windows' prompt was declined.
+    #[error("cancelled")]
+    Cancelled,
+    #[error(transparent)]
+    Io(#[from] io::Error),
+    /// It ran, and this failed.
+    #[error(transparent)]
+    Step(#[from] StepError),
+}
+
+/// Runs `exe args` elevated (Windows shows the UAC prompt over `owner`) and waits for it to finish: its exit code.
+pub(crate) fn run_elevated(exe: &Path, args: &str, owner: Option<isize>) -> Result<u32, ElevatedError> {
     let verb = wide("runas");
     let file = wide(exe);
     let params = wide(args);
@@ -694,9 +697,9 @@ pub(crate) fn run_elevated(exe: &Path, args: &str, owner: Option<isize>) -> Resu
     // the call.
     if let Err(e) = unsafe { ShellExecuteExW(&mut info) } {
         return Err(if e.code() == ERROR_CANCELLED.to_hresult() {
-            "cancelled".to_string()
+            ElevatedError::Cancelled
         } else {
-            os_error(e).to_string()
+            os_error(e).into()
         });
     }
     let process = Handle(info.hProcess);
@@ -705,29 +708,18 @@ pub(crate) fn run_elevated(exe: &Path, args: &str, owner: Option<isize>) -> Resu
     // drops, after this; `code` is a local the call writes.
     unsafe {
         WaitForSingleObject(process.0, INFINITE);
-        GetExitCodeProcess(process.0, &mut code).map_err(|e| os_error(e).to_string())?;
+        GetExitCodeProcess(process.0, &mut code).map_err(os_error)?;
     }
     Ok(code)
 }
 
-fn explain(code: u32) -> String {
-    let error = code & 0xFFFF;
-    let what = crate::install::describe(code >> 16);
-    if error == 0 {
-        what.to_string()
-    } else {
-        format!("{what}: {}", io::Error::from_raw_os_error(error as i32))
-    }
-}
-
 /// Installs and starts the service for the current user, from the executable bundled with the app:
 /// `package` is the Microsoft Store copy's package family, when it's that one (store.rs).
-/// Err("cancelled") when the UAC prompt was declined.
-pub fn enable(bundled: &Path, owner: Option<isize>, package: Option<&str>) -> Result<(), String> {
-    let sid = win::current_user_sid().map_err(|e| e.to_string())?;
+pub fn enable(bundled: &Path, owner: Option<isize>, package: Option<&str>) -> Result<(), ElevatedError> {
+    let sid = win::current_user_sid()?;
     match run_elevated(bundled, &install_args(&sid, package), owner)? {
         0 => Ok(()),
-        code => Err(explain(code)),
+        code => Err(StepError::from_exit_code(code).into()),
     }
 }
 
@@ -737,10 +729,10 @@ fn install_args(sid: &str, package: Option<&str>) -> String {
 }
 
 /// Stops and removes the service and its snapshots.
-pub fn disable(bundled: &Path, owner: Option<isize>) -> Result<(), String> {
+pub fn disable(bundled: &Path, owner: Option<isize>) -> Result<(), ElevatedError> {
     match run_elevated(bundled, "uninstall", owner)? {
         0 => Ok(()),
-        code => Err(explain(code)),
+        code => Err(StepError::from_exit_code(code).into()),
     }
 }
 
@@ -809,11 +801,5 @@ mod tests {
     fn marks_against_a_pipe_nobody_serves_is_the_error_connecting_gives() {
         let name = format!(r"\\.\pipe\shadui-index-test-client-nobody-{}", std::process::id());
         assert!(matches!(connect_to(&name, &|_: &str| true), Err(Error::NotRunning)));
-    }
-
-    #[test]
-    fn explains_installer_exit_codes() {
-        assert_eq!(explain(0x0004_0000), "Couldn't register the service");
-        assert!(explain(0x0003_0005).starts_with("Couldn't copy the service to Program Files: "));
     }
 }

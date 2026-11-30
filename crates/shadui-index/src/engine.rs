@@ -418,6 +418,21 @@ impl Log {
 /// A map's frame, what its items held at a mark (when asked), and its summary.
 type MapAnswer = (Vec<u8>, Option<Vec<u8>>, UsageSummary);
 
+/// Why the index can't answer about a folder.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum FolderError {
+    #[error("Not a folder on a local drive")]
+    NotLocal,
+    #[error("This drive isn't indexed")]
+    DriveNotIndexed,
+    #[error("This folder isn't in the index")]
+    NotThere,
+    #[error("Not a folder")]
+    NotAFolder,
+    #[error("Some marks here are still being read")]
+    MarksPending,
+}
+
 /// One drive's index and how it's doing.
 struct Slot {
     letter: char,
@@ -1163,14 +1178,14 @@ impl Engine {
     }
 
     /// The marked items right inside `path`, never with a comment's text.
-    pub fn marks_in(&self, path: &str) -> Result<Vec<crate::proto::MarkedChild>, String> {
+    pub fn marks_in(&self, path: &str) -> Result<Vec<crate::proto::MarkedChild>, FolderError> {
         let _req = self.begin_request();
-        let (letter, rest) = split_drive(path).ok_or("Not a folder on a local drive")?;
-        let slot = self.ready_slot(letter).ok_or("This drive isn't indexed")?;
+        let (letter, rest) = split_drive(path).ok_or(FolderError::NotLocal)?;
+        let slot = self.ready_slot(letter).ok_or(FolderError::DriveNotIndexed)?;
         let guard = slot.tree.read().unwrap_or_else(|e| e.into_inner());
         let tree: &Tree = &guard;
-        let dir = tree.resolve(rest).ok_or("This folder isn't in the index")?;
-        tree.rec(dir).filter(|r| r.dir()).ok_or("Not a folder")?;
+        let dir = tree.resolve(rest).ok_or(FolderError::NotThere)?;
+        tree.rec(dir).filter(|r| r.dir()).ok_or(FolderError::NotAFolder)?;
         // Asked on every folder opened: the marked records (and those still to be read) are a few hundred, the
         // drive's names millions, so it goes through those records' names rather than listing the folder.
         let inside = |rec: u32| {
@@ -1181,7 +1196,7 @@ impl Engine {
         };
         // An item whose marks are still to be read (far.rs) would answer as unmarked: the app reads the files.
         if tree.far.iter().any(|&rec| inside(rec).next().is_some()) {
-            return Err("Some marks here are still being read".into());
+            return Err(FolderError::MarksPending);
         }
         let mut children: Vec<(u32, &Marked)> = tree
             .marks
@@ -1241,15 +1256,10 @@ impl Engine {
         };
         let (names, filters) = match query::parse(&request.query) {
             Ok(parsed) => parsed,
-            Err(message) => return proto::write_message(out, &Message::Error { message }),
+            Err(why) => return proto::write_message(out, &Message::error(why)),
         };
         if names.is_empty() && filters.is_empty() {
-            return proto::write_message(
-                out,
-                &Message::Error {
-                    message: "Type part of a file name to search for".into(),
-                },
-            );
+            return proto::write_message(out, &Message::error("Type part of a file name to search for"));
         }
         let matcher = NameMatcher::from_terms(names.clone());
         let now = now_ms() * 10_000 + 116_444_736_000_000_000;
@@ -1418,14 +1428,14 @@ impl Engine {
 
     /// Folder sizes: the folder's total and the total of each folder in it; with `count`, how many files
     /// and folders are below it too (O(1) lookup).
-    pub fn sizes(&self, path: &str, count: bool) -> Result<Sizes, String> {
+    pub fn sizes(&self, path: &str, count: bool) -> Result<Sizes, FolderError> {
         let _req = self.begin_request();
         let started = Instant::now();
-        let (letter, rest) = split_drive(path).ok_or("Not a folder on a local drive")?;
-        let slot = self.ready_slot(letter).ok_or("This drive isn't indexed")?;
+        let (letter, rest) = split_drive(path).ok_or(FolderError::NotLocal)?;
+        let slot = self.ready_slot(letter).ok_or(FolderError::DriveNotIndexed)?;
         let tree = slot.tree.read().unwrap_or_else(|e| e.into_inner());
-        let dir = tree.resolve(rest).ok_or("This folder isn't in the index")?;
-        let total = tree.rec(dir).filter(|r| r.dir()).ok_or("Not a folder")?.size();
+        let dir = tree.resolve(rest).ok_or(FolderError::NotThere)?;
+        let total = tree.rec(dir).filter(|r| r.dir()).ok_or(FolderError::NotAFolder)?.size();
         let (files, folders) = if count { tree.count_below(dir) } else { (0, 0) };
         let counted = |n| count.then_some(n);
         Ok(Sizes {
@@ -1442,12 +1452,12 @@ impl Engine {
     pub fn list(&self, path: &str, out: &mut dyn Write) -> io::Result<()> {
         let _req = self.begin_request();
         let started = Instant::now();
-        let listed = (|| -> Result<(Vec<Vec<u8>>, usize), &str> {
-            let (letter, rest) = split_drive(path).ok_or("Not a folder on a local drive")?;
-            let slot = self.ready_slot(letter).ok_or("This drive isn't indexed")?;
+        let listed = (|| -> Result<(Vec<Vec<u8>>, usize), FolderError> {
+            let (letter, rest) = split_drive(path).ok_or(FolderError::NotLocal)?;
+            let slot = self.ready_slot(letter).ok_or(FolderError::DriveNotIndexed)?;
             // Encoded under the lock: names are only valid until the next change.
             let tree = slot.tree.read().unwrap_or_else(|e| e.into_inner());
-            let dir = tree.resolve(rest).ok_or("This folder isn't in the index")?;
+            let dir = tree.resolve(rest).ok_or(FolderError::NotThere)?;
             let ids = tree.list(dir);
             let drive = format!("{letter}:\\");
             Ok((
@@ -1472,12 +1482,7 @@ impl Engine {
                     },
                 )
             }
-            Err(message) => proto::write_message(
-                out,
-                &Message::Error {
-                    message: message.into(),
-                },
-            ),
+            Err(why) => proto::write_message(out, &Message::error(why)),
         }
     }
 
@@ -1493,17 +1498,17 @@ impl Engine {
                 }
                 proto::write_message(out, &Message::Usage(summary))
             }
-            Err(message) => proto::write_message(out, &Message::Error { message }),
+            Err(why) => proto::write_message(out, &Message::error(why)),
         }
     }
 
-    fn map(&self, request: &UsageRequest) -> Result<MapAnswer, String> {
+    fn map(&self, request: &UsageRequest) -> Result<MapAnswer, FolderError> {
         let started = Instant::now();
-        let (letter, rest) = split_drive(&request.path).ok_or("Not a folder on a local drive")?;
-        let slot = self.ready_slot(letter).ok_or("This drive isn't indexed")?;
+        let (letter, rest) = split_drive(&request.path).ok_or(FolderError::NotLocal)?;
+        let slot = self.ready_slot(letter).ok_or(FolderError::DriveNotIndexed)?;
         // Encoded under the lock: names are only valid until the next change.
         let tree = slot.tree.read().unwrap_or_else(|e| e.into_inner());
-        let dir = tree.resolve(rest).ok_or("This folder isn't in the index")?;
+        let dir = tree.resolve(rest).ok_or(FolderError::NotThere)?;
         let depth = request.depth.clamp(1, MAX_USAGE_DEPTH);
         let (items, limited) = tree.usage(dir, depth, (request.max_items as usize).min(MAX_USAGE_ITEMS));
         let mark = request.since.and_then(|since| tree.growth.closest(since));
@@ -1545,7 +1550,7 @@ impl Engine {
                 });
             }
         }
-        let total = items.first().ok_or("Not a folder")?.size;
+        let total = items.first().ok_or(FolderError::NotAFolder)?.size;
         let growth = mark.map(|m| GrowthSummary {
             since: m.at,
             oldest: tree.growth.oldest().map_or(m.at, |o| o.at),

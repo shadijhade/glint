@@ -923,7 +923,7 @@ pub fn search(
                     (guarded(|| enter(&spot.archive, spot.node))?.0, ROOT)
                 };
                 // find_files has checked the query: it reads, and asks for something.
-                let (names, filters) = parse(query).map_err(Failure::Unsupported)?;
+                let (names, filters) = parse(query).map_err(|e| Failure::Unsupported(e.to_string()))?;
                 let matcher = NameMatcher::from_terms(names);
                 let now = std::time::SystemTime::now()
                     .duration_since(std::time::UNIX_EPOCH)

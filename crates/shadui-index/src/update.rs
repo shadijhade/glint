@@ -18,6 +18,7 @@
 
 use base64::Engine as _;
 use minisign_verify::{PublicKey, Signature};
+use std::io;
 
 /// The service executable's signature, next to it in the app's folder: a .sig file as `tauri signer
 /// sign` writes it (base64 of minisign's signature).
@@ -35,11 +36,46 @@ pub fn update_key() -> Option<String> {
     (!key.is_empty()).then(|| key.to_string())
 }
 
-fn base64_text(value: &str, what: &str) -> Result<String, String> {
+/// Why the service doesn't take an update.
+#[derive(Debug, thiserror::Error)]
+pub enum UpdateError {
+    #[error("{0} isn't base64")]
+    NotBase64(&'static str),
+    #[error("{0} isn't text")]
+    NotText(&'static str),
+    #[error("the update key can't be read: {0}")]
+    Key(minisign_verify::Error),
+    #[error("the signature can't be read: {0}")]
+    Signature(minisign_verify::Error),
+    #[error("the signature doesn't hold: {0}")]
+    DoesNotHold(minisign_verify::Error),
+    #[error("its signature is for \"{0}\", not {service}", service = crate::SERVICE_EXE)]
+    OtherFile(String),
+    #[error("its signature doesn't say which version it is")]
+    NoVersion,
+    #[error("it's version {version}, not later than {running}")]
+    NotLater { version: String, running: String },
+    #[error("this build of the service has no update key")]
+    NoKey,
+    #[error("this one doesn't update itself (it isn't running as the installed service)")]
+    NotInstalled,
+    #[error("an executable of {0} bytes isn't the service")]
+    TooBig(u64),
+    #[error("another update is arriving")]
+    AnotherArriving,
+    #[error("it didn't all arrive: {0}")]
+    CutShort(io::Error),
+    #[error("an update is already under way")]
+    UnderWay,
+    #[error("couldn't put it in place: {0}")]
+    NotInPlace(io::Error),
+}
+
+fn base64_text(value: &str, what: &'static str) -> Result<String, UpdateError> {
     let bytes = base64::engine::general_purpose::STANDARD
         .decode(value.trim())
-        .map_err(|_| format!("{what} isn't base64"))?;
-    String::from_utf8(bytes).map_err(|_| format!("{what} isn't text"))
+        .map_err(|_| UpdateError::NotBase64(what))?;
+    String::from_utf8(bytes).map_err(|_| UpdateError::NotText(what))
 }
 
 /// What a signature that holds says in its trusted comment: the file it was made for, and the version.
@@ -51,13 +87,10 @@ pub struct Signed {
 
 /// Checks `data` against `signature` with `key` (as a .sig file and update-pubkey.txt hold them); what the signature
 /// says, once it holds.
-pub fn check(data: &[u8], signature: &str, key: &str) -> Result<Signed, String> {
-    let key = PublicKey::decode(&base64_text(key, "the update key")?)
-        .map_err(|e| format!("the update key can't be read: {e}"))?;
-    let signature = Signature::decode(&base64_text(signature, "the signature")?)
-        .map_err(|e| format!("the signature can't be read: {e}"))?;
-    key.verify(data, &signature, false)
-        .map_err(|e| format!("the signature doesn't hold: {e}"))?;
+pub fn check(data: &[u8], signature: &str, key: &str) -> Result<Signed, UpdateError> {
+    let key = PublicKey::decode(&base64_text(key, "the update key")?).map_err(UpdateError::Key)?;
+    let signature = Signature::decode(&base64_text(signature, "the signature")?).map_err(UpdateError::Signature)?;
+    key.verify(data, &signature, false).map_err(UpdateError::DoesNotHold)?;
     let field = |name: &str| {
         signature
             .trusted_comment()
@@ -91,18 +124,15 @@ pub fn newer(version: &str, than: &str) -> bool {
 
 /// Checks a service executable sent to replace the running one, whose version is `running`: signed with
 /// `key`, for the service's executable, from a later version. That version, if so.
-pub fn verify(exe: &[u8], signature: &str, key: &str, running: &str) -> Result<String, String> {
+pub fn verify(exe: &[u8], signature: &str, key: &str, running: &str) -> Result<String, UpdateError> {
     let signed = check(exe, signature, key)?;
     if signed.file != crate::SERVICE_EXE {
-        return Err(format!(
-            "its signature is for \"{}\", not {}",
-            signed.file,
-            crate::SERVICE_EXE
-        ));
+        return Err(UpdateError::OtherFile(signed.file));
     }
-    let version = signed.version.ok_or("its signature doesn't say which version it is")?;
+    let version = signed.version.ok_or(UpdateError::NoVersion)?;
     if !newer(&version, running) {
-        return Err(format!("it's version {version}, not later than {running}"));
+        let running = running.to_string();
+        return Err(UpdateError::NotLater { version, running });
     }
     Ok(version)
 }
@@ -112,6 +142,7 @@ pub use installing::{Updater, finish};
 
 #[cfg(windows)]
 mod installing {
+    use super::UpdateError;
     use crate::engine::{Log, Stop};
     use crate::win::{os_error, wide};
     use std::fs;
@@ -162,18 +193,15 @@ mod installing {
 
         /// Checks `exe` and, when it's a later service signed with the update key, puts it in place of
         /// the running one and starts `finish-update`: this service must stop then. Its version if so.
-        pub fn take(&self, exe: &[u8], signature: &str) -> Result<String, String> {
-            let key = self
-                .key
-                .as_deref()
-                .ok_or("this build of the service has no update key")?;
+        pub fn take(&self, exe: &[u8], signature: &str) -> Result<String, UpdateError> {
+            let key = self.key.as_deref().ok_or(UpdateError::NoKey)?;
             let version = super::verify(exe, signature, key, crate::VERSION)?;
             if self.under_way.swap(true, Ordering::SeqCst) {
-                return Err("an update is already under way".into());
+                return Err(UpdateError::UnderWay);
             }
             install(exe, &self.dir, self.finisher).map_err(|e| {
                 self.under_way.store(false, Ordering::SeqCst);
-                format!("couldn't put it in place: {e}")
+                UpdateError::NotInPlace(e)
             })?;
             Ok(version)
         }
@@ -425,33 +453,38 @@ pub(crate) mod tests {
     #[test]
     fn takes_a_later_service_signed_with_the_key() {
         assert_eq!(
-            check(EXE, SIGNED, KEY),
-            Ok(Signed {
+            check(EXE, SIGNED, KEY).unwrap(),
+            Signed {
                 file: "shadui-index.exe".into(),
                 version: Some("999.0.0".into())
-            })
+            }
         );
-        assert_eq!(verify(EXE, SIGNED, KEY, "0.9.0"), Ok("999.0.0".into()));
-        assert_eq!(verify(EXE, SIGNED, KEY, "998.99.99"), Ok("999.0.0".into()));
+        assert_eq!(verify(EXE, SIGNED, KEY, "0.9.0").unwrap(), "999.0.0");
+        assert_eq!(verify(EXE, SIGNED, KEY, "998.99.99").unwrap(), "999.0.0");
     }
 
     #[test]
     fn refuses_anything_else() {
-        let refused =
-            |exe: &[u8], signature: &str, key: &str, running: &str| verify(exe, signature, key, running).unwrap_err();
-        assert!(refused(EXE, SIGNED, KEY, "999.0.0").contains("not later than 999.0.0"));
-        assert!(refused(EXE, SIGNED, KEY, "1000.0.0").contains("not later than"));
+        use UpdateError::*;
+        let refused = |exe: &[u8], signature: &str, key: &str| verify(exe, signature, key, "0.9.0").unwrap_err();
+        for running in ["999.0.0", "1000.0.0"] {
+            let e = verify(EXE, SIGNED, KEY, running).unwrap_err();
+            assert_eq!(e.to_string(), format!("it's version 999.0.0, not later than {running}"));
+        }
         let mut changed = EXE.to_vec();
         changed[3] ^= 1;
-        assert!(refused(&changed, SIGNED, KEY, "0.9.0").contains("doesn't hold"));
-        assert!(refused(&EXE[1..], SIGNED, KEY, "0.9.0").contains("doesn't hold"));
-        assert!(refused(EXE, INSTALLER, KEY, "0.9.0").contains("Glint_0.99.0_x64-setup.exe"));
-        assert!(refused(EXE, UNVERSIONED, KEY, "0.9.0").contains("which version"));
+        assert!(matches!(refused(&changed, SIGNED, KEY), DoesNotHold(_)));
+        assert!(matches!(refused(&EXE[1..], SIGNED, KEY), DoesNotHold(_)));
+        assert!(matches!(refused(EXE, INSTALLER, KEY), OtherFile(file) if file == "Glint_0.99.0_x64-setup.exe"));
+        assert!(matches!(refused(EXE, UNVERSIONED, KEY), NoVersion));
         // Glint's own key didn't make these.
-        assert!(refused(EXE, SIGNED, &update_key().unwrap(), "0.9.0").contains("doesn't hold"));
-        assert!(refused(EXE, "not a signature", KEY, "0.9.0").contains("signature"));
-        assert!(refused(EXE, "", KEY, "0.9.0").contains("signature"));
-        assert!(refused(EXE, SIGNED, "", "0.9.0").contains("key"));
+        assert!(matches!(refused(EXE, SIGNED, &update_key().unwrap()), DoesNotHold(_)));
+        assert!(matches!(
+            refused(EXE, "not a signature", KEY),
+            NotBase64("the signature")
+        ));
+        assert!(matches!(refused(EXE, "", KEY), Signature(_)));
+        assert!(matches!(refused(EXE, SIGNED, ""), Key(_)));
     }
 
     #[test]

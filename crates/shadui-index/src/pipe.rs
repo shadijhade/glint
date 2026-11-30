@@ -4,7 +4,7 @@
 
 use crate::engine::Engine;
 use crate::proto::{self, Message, Request};
-use crate::update::{self, Updater};
+use crate::update::{self, UpdateError, Updater};
 use crate::win::{self, Handle, SecurityDescriptor, os_error, wide};
 use std::collections::VecDeque;
 use std::io::{self, Read, Write};
@@ -577,24 +577,25 @@ fn request_arrives(pipe: &Handle, limit: Duration) -> bool {
 
 /// Reads the executable that follows an Update request and hands it to the updater: its version, once
 /// it's in place and this service is to stop. Read in full first, so the client hears why if it isn't.
-fn receive_update(io: &mut impl Read, signature: &str, size: u64, updater: Option<&Updater>) -> Result<String, String> {
+fn receive_update(
+    io: &mut impl Read,
+    signature: &str,
+    size: u64,
+    updater: Option<&Updater>,
+) -> Result<String, UpdateError> {
     // One arriving at a time, so connections can't each hold an executable's worth of memory.
     static RECEIVING: AtomicBool = AtomicBool::new(false);
     if size > update::MAX_SIZE {
-        return Err(format!("an executable of {size} bytes isn't the service"));
+        return Err(UpdateError::TooBig(size));
     }
     if RECEIVING.swap(true, Ordering::SeqCst) {
-        return Err("another update is arriving".into());
+        return Err(UpdateError::AnotherArriving);
     }
     let mut exe = vec![0u8; size as usize];
-    let arrived = io
-        .read_exact(&mut exe)
-        .map_err(|e| format!("it didn't all arrive: {e}"));
+    let arrived = io.read_exact(&mut exe).map_err(UpdateError::CutShort);
     RECEIVING.store(false, Ordering::SeqCst);
     arrived?;
-    updater
-        .ok_or("this one doesn't update itself (it isn't running as the installed service)")?
-        .take(&exe, signature)
+    updater.ok_or(UpdateError::NotInstalled)?.take(&exe, signature)
 }
 
 /// Whether the client of a connection has gone (closed its end): an app typing fast closes the connection of
@@ -683,7 +684,7 @@ fn answer_connection(
             Request::Sizes { path, count } => {
                 let answer = match engine.sizes(&path, count) {
                     Ok(sizes) => Message::Sizes(sizes),
-                    Err(message) => Message::Error { message },
+                    Err(why) => Message::error(why),
                 };
                 proto::write_message(&mut io, &answer)
             }
@@ -707,7 +708,7 @@ fn answer_connection(
             Request::MarksIn { path } => {
                 let answer = match engine.marks_in(&path) {
                     Ok(items) => Message::MarksIn { items },
-                    Err(message) => Message::Error { message },
+                    Err(why) => Message::error(why),
                 };
                 proto::write_message(&mut io, &answer)
             }
@@ -715,7 +716,7 @@ fn answer_connection(
                 &mut io,
                 &match crate::shadow::list() {
                     Ok(snapshots) => Message::Snapshots { snapshots },
-                    Err(message) => Message::Error { message },
+                    Err(why) => Message::error(why),
                 },
             ),
             Request::ResolveId { volume_serial, frn } => proto::write_message(
@@ -737,12 +738,12 @@ fn answer_connection(
                         }
                         answered
                     }
-                    Err(message) => {
-                        engine.log.line(&format!("didn't take an update: {message}"));
+                    Err(why) => {
+                        engine.log.line(&format!("didn't take an update: {why}"));
                         proto::write_message(
                             &mut io,
                             &Message::Error {
-                                message: format!("The instant search service didn't take the update: {message}"),
+                                message: format!("The instant search service didn't take the update: {why}"),
                             },
                         )
                     }

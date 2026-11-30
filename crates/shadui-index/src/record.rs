@@ -42,9 +42,20 @@ pub struct Geometry {
     pub total_sectors: u64,
 }
 
-pub fn parse_boot_sector(b: &[u8]) -> Result<Geometry, String> {
+/// Why a boot sector isn't one of a volume this reads.
+#[derive(Debug, Clone, Copy, PartialEq, thiserror::Error)]
+pub enum BootSectorError {
+    #[error("not an NTFS boot sector")]
+    NotNtfs,
+    #[error("an NTFS boot sector cut short")]
+    CutShort,
+    #[error("unexpected NTFS geometry {0:?}")]
+    Geometry(Geometry),
+}
+
+pub fn parse_boot_sector(b: &[u8]) -> Result<Geometry, BootSectorError> {
     if b.get(3..11) != Some(b"NTFS    ".as_slice()) {
-        return Err("not an NTFS boot sector".into());
+        return Err(BootSectorError::NotNtfs);
     }
     let (Some(bytes_per_sector), Some(&spc), Some(total_sectors), Some(mft_lcn), Some(&clusters_per_record)) = (
         u16_at(b, 0x0B),
@@ -53,7 +64,7 @@ pub fn parse_boot_sector(b: &[u8]) -> Result<Geometry, String> {
         u64_at(b, 0x30),
         b.get(0x40),
     ) else {
-        return Err("an NTFS boot sector cut short".into());
+        return Err(BootSectorError::CutShort);
     };
     let (bytes_per_sector, spc) = (bytes_per_sector as u32, spc as u32);
     // Above 0x80 the count is a negative power of two (clusters past 64 KiB).
@@ -86,7 +97,7 @@ pub fn parse_boot_sector(b: &[u8]) -> Result<Geometry, String> {
     if sane {
         Ok(geometry)
     } else {
-        Err(format!("unexpected NTFS geometry {geometry:?}"))
+        Err(BootSectorError::Geometry(geometry))
     }
 }
 
@@ -97,8 +108,23 @@ pub struct Run {
     pub clusters: u64,
 }
 
+/// Why an attribute's mapping pairs don't decode.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum RunsError {
+    #[error("malformed data run")]
+    Malformed,
+    #[error("data run past any volume's end")]
+    PastEnd,
+    #[error("data run before the volume start")]
+    BeforeStart,
+    #[error("empty data run")]
+    Empty,
+    #[error("unterminated data runs")]
+    Unterminated,
+}
+
 /// Decodes a non-resident attribute's mapping pairs.
-pub fn parse_runs(mapping: &[u8]) -> Result<Vec<Run>, String> {
+pub fn parse_runs(mapping: &[u8]) -> Result<Vec<Run>, RunsError> {
     let mut runs = Vec::new();
     let mut lcn: i64 = 0;
     let mut at = 0;
@@ -108,7 +134,7 @@ pub fn parse_runs(mapping: &[u8]) -> Result<Vec<Run>, String> {
         }
         let (len_size, off_size) = ((header & 0xF) as usize, (header >> 4) as usize);
         if !(1..=8).contains(&len_size) || off_size > 8 || at + 1 + len_size + off_size > mapping.len() {
-            return Err("malformed data run".into());
+            return Err(RunsError::Malformed);
         }
         let mut field = |size: usize, signed: bool| -> i64 {
             let bytes = &mapping[at + 1..at + 1 + size];
@@ -129,11 +155,9 @@ pub fn parse_runs(mapping: &[u8]) -> Result<Vec<Run>, String> {
                 clusters: clusters as u64,
             }
         } else {
-            lcn = lcn
-                .checked_add(field(off_size, true))
-                .ok_or("data run past any volume's end")?;
+            lcn = lcn.checked_add(field(off_size, true)).ok_or(RunsError::PastEnd)?;
             if lcn < 0 {
-                return Err("data run before the volume start".into());
+                return Err(RunsError::BeforeStart);
             }
             Run {
                 lcn: Some(lcn as u64),
@@ -141,12 +165,12 @@ pub fn parse_runs(mapping: &[u8]) -> Result<Vec<Run>, String> {
             }
         };
         if clusters <= 0 {
-            return Err("empty data run".into());
+            return Err(RunsError::Empty);
         }
         runs.push(run);
         at += 1;
     }
-    Err("unterminated data runs".into())
+    Err(RunsError::Unterminated)
 }
 
 /// Undoes the update sequence protection (the last two bytes of every 512 were swapped out for a

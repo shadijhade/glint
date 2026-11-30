@@ -981,10 +981,35 @@ impl Filters {
     }
 }
 
+/// A filter that doesn't read right. Its text is for whoever typed it: the term, and how the filter goes.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum QueryError {
+    #[error("“label:”: give a label, like label:important or label:red;orange")]
+    NoLabel,
+    #[error("“tag:”: give a tag, like tag:work or tag:red;blue")]
+    NoTag,
+    #[error("“comment:”: give a word, like comment:invoice or comment:\"second draft\"")]
+    NoComment,
+    #[error("“path:”: give part of a folder or file path, like path:Users\\me")]
+    NoPath,
+    #[error("“{0}”: has: takes label, tag, comment or mark")]
+    Has(String),
+    #[error("“{0}”: a size goes like size:>10mb or size:<=1gb")]
+    Size(String),
+    #[error("“{0}”: a time goes like dm:7d (the last 7 days) or dm:>1y (before that)")]
+    Modified(String),
+    #[error("“{0}”: pixels go like width:>1920 or height:<=1080")]
+    Pixels(String),
+    #[error("“{0}”: a length goes like duration:>5m, duration:<30s or duration:>1:30")]
+    Duration(String),
+    #[error("“{0}”: a date goes like taken:2024, taken:2024-06-15, taken:>2023-06 or taken:7d")]
+    Date(String),
+}
+
 /// A query's name terms and its filters. A `word:` term that isn't a filter stays a name term (which
 /// can't match: names can't hold a colon); a filter that doesn't read right is an error saying how
 /// it goes.
-pub fn parse(query: &str) -> Result<(Vec<String>, Filters), String> {
+pub fn parse(query: &str) -> Result<(Vec<String>, Filters), QueryError> {
     let mut names = Vec::new();
     let mut filters = Filters::default();
     for term in terms(query) {
@@ -1011,7 +1036,7 @@ pub fn parse(query: &str) -> Result<(Vec<String>, Filters), String> {
                         .filter(|l| !l.is_empty())
                         .collect();
                     if any.is_empty() {
-                        return Err("“label:”: give a label, like label:important or label:red;orange".into());
+                        return Err(QueryError::NoLabel);
                     }
                     side.labels.push(any);
                 }
@@ -1022,7 +1047,7 @@ pub fn parse(query: &str) -> Result<(Vec<String>, Filters), String> {
                         .filter(|t| !t.is_empty())
                         .collect();
                     if any.is_empty() {
-                        return Err("“tag:”: give a tag, like tag:work or tag:red;blue".into());
+                        return Err(QueryError::NoTag);
                     }
                     if !not {
                         filters.tags.push(
@@ -1043,7 +1068,7 @@ pub fn parse(query: &str) -> Result<(Vec<String>, Filters), String> {
                 "comment" | "cmt" => {
                     let word = fold(value.trim());
                     if word.is_empty() {
-                        return Err("“comment:”: give a word, like comment:invoice or comment:\"second draft\"".into());
+                        return Err(QueryError::NoComment);
                     }
                     side.words.push(word);
                 }
@@ -1052,7 +1077,7 @@ pub fn parse(query: &str) -> Result<(Vec<String>, Filters), String> {
                     "tag" | "tags" => Has::Tag,
                     "comment" => Has::Comment,
                     "mark" | "marks" => Has::Mark,
-                    _ => return Err(format!("“{term}”: has: takes label, tag, comment or mark")),
+                    _ => return Err(QueryError::Has(term.to_string())),
                 }),
             }
             continue;
@@ -1066,8 +1091,7 @@ pub fn parse(query: &str) -> Result<(Vec<String>, Filters), String> {
             ),
             "size" => {
                 let (op, amount) = split_op(value);
-                let bytes =
-                    size(amount).ok_or_else(|| format!("“{term}”: a size goes like size:>10mb or size:<=1gb"))?;
+                let bytes = size(amount).ok_or_else(|| QueryError::Size(term.to_string()))?;
                 match op {
                     ">" => filters.min_size = Some(bytes.saturating_add(1)),
                     ">=" => filters.min_size = Some(bytes),
@@ -1078,9 +1102,7 @@ pub fn parse(query: &str) -> Result<(Vec<String>, Filters), String> {
             }
             "dm" => {
                 let (op, amount) = split_op(value);
-                let secs = duration(amount).ok_or_else(|| {
-                    format!("“{term}”: a time goes like dm:7d (the last 7 days) or dm:>1y (before that)")
-                })?;
+                let secs = duration(amount).ok_or_else(|| QueryError::Modified(term.to_string()))?;
                 if op.starts_with('>') {
                     filters.older_than = Some(secs);
                 } else {
@@ -1094,7 +1116,7 @@ pub fn parse(query: &str) -> Result<(Vec<String>, Filters), String> {
                     .filter(|t| !t.is_empty())
                     .collect();
                 if any.is_empty() {
-                    return Err("“tag:”: give a tag, like tag:work or tag:red;blue".into());
+                    return Err(QueryError::NoTag);
                 }
                 filters.tags.push(any);
             }
@@ -1103,13 +1125,13 @@ pub fn parse(query: &str) -> Result<(Vec<String>, Filters), String> {
             "path" => {
                 let v = value.trim();
                 if v.is_empty() {
-                    return Err("“path:”: give part of a folder or file path, like path:Users\\me".into());
+                    return Err(QueryError::NoPath);
                 }
                 names.push(format!("path:{v}"));
             }
             key if PROPS.contains(&key) => filters
                 .props
-                .push(prop(key, value).ok_or_else(|| format!("“{term}”: {}", prop_help(key)))?),
+                .push(prop(key, value).ok_or_else(|| prop_error(key, term.to_string()))?),
             _ => names.push(term),
         }
     }
@@ -1119,12 +1141,12 @@ pub fn parse(query: &str) -> Result<(Vec<String>, Filters), String> {
 /// The keys of the marks filter (each also after `!`).
 const MARK_KEYS: &[&str] = &["label", "lbl", "tag", "tags", "comment", "cmt", "has"];
 
-/// How a property filter goes, for one that doesn't read right.
-fn prop_help(key: &str) -> &'static str {
+/// A property filter that doesn't read right.
+fn prop_error(key: &str, term: String) -> QueryError {
     match key {
-        "width" | "height" => "pixels go like width:>1920 or height:<=1080",
-        "duration" => "a length goes like duration:>5m, duration:<30s or duration:>1:30",
-        _ => "a date goes like taken:2024, taken:2024-06-15, taken:>2023-06 or taken:7d",
+        "width" | "height" => QueryError::Pixels(term),
+        "duration" => QueryError::Duration(term),
+        _ => QueryError::Date(term),
     }
 }
 
@@ -1863,7 +1885,7 @@ mod tests {
         assert_eq!(marks("LABEL:Red"), marks("label:red"));
         assert_eq!(marks("LABEL:Red").yes.labels, vec![vec!["red".to_string()]]);
         for bad in ["label:", "!comment:", "has:size"] {
-            let e = parse(bad).unwrap_err();
+            let e = parse(bad).unwrap_err().to_string();
             assert!(e.contains(bad.trim_start_matches('!')), "{e}");
         }
         assert_eq!(parse("tag:work").unwrap().1.tags, vec![vec!["work".to_string()]]);
