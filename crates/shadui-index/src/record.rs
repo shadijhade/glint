@@ -6,6 +6,8 @@
 //! Microsoft's FILE_RECORD_SEGMENT_HEADER / ATTRIBUTE_RECORD_HEADER. Every offset is bounds-checked:
 //! a malformed record is skipped, never trusted.
 
+#![deny(clippy::indexing_slicing)]
+
 use crate::le::{u16_at, u32_at, u64_at};
 
 pub const ATTR_STANDARD_INFORMATION: u32 = 0x10;
@@ -123,39 +125,39 @@ pub enum RunsError {
     Unterminated,
 }
 
+/// Reads a little-endian number of up to 8 bytes. `fill` sets the bits above them. It is 0, or -1 for a negative
+/// number.
+fn le_number(bytes: &[u8], fill: i64) -> i64 {
+    bytes.iter().rev().fold(fill, |value, &b| value << 8 | i64::from(b))
+}
+
 /// Decodes a non-resident attribute's mapping pairs.
 pub fn parse_runs(mapping: &[u8]) -> Result<Vec<Run>, RunsError> {
     let mut runs = Vec::new();
     let mut lcn: i64 = 0;
-    let mut at = 0;
-    while let Some(&header) = mapping.get(at) {
+    let mut rest = mapping;
+    while let Some((&header, fields)) = rest.split_first() {
         if header == 0 {
             return Ok(runs);
         }
         let (len_size, off_size) = ((header & 0xF) as usize, (header >> 4) as usize);
-        if !(1..=8).contains(&len_size) || off_size > 8 || at + 1 + len_size + off_size > mapping.len() {
+        if !(1..=8).contains(&len_size) || off_size > 8 {
             return Err(RunsError::Malformed);
         }
-        let mut field = |size: usize, signed: bool| -> i64 {
-            let bytes = &mapping[at + 1..at + 1 + size];
-            let mut value: i64 = 0;
-            for (i, &b) in bytes.iter().enumerate() {
-                value |= (b as i64) << (8 * i);
-            }
-            if signed && size < 8 && bytes[size - 1] & 0x80 != 0 {
-                value -= 1i64 << (8 * size);
-            }
-            at += size;
-            value
-        };
-        let clusters = field(len_size, false);
-        let run = if off_size == 0 {
+        let (length, fields) = fields.split_at_checked(len_size).ok_or(RunsError::Malformed)?;
+        let (offset, next) = fields.split_at_checked(off_size).ok_or(RunsError::Malformed)?;
+        rest = next;
+        let clusters = le_number(length, 0);
+        let run = if offset.is_empty() {
             Run {
                 lcn: None,
                 clusters: clusters as u64,
             }
         } else {
-            lcn = lcn.checked_add(field(off_size, true)).ok_or(RunsError::PastEnd)?;
+            let negative = offset.last().is_some_and(|&b| b & 0x80 != 0);
+            lcn = lcn
+                .checked_add(le_number(offset, if negative { -1 } else { 0 }))
+                .ok_or(RunsError::PastEnd)?;
             if lcn < 0 {
                 return Err(RunsError::BeforeStart);
             }
@@ -168,7 +170,6 @@ pub fn parse_runs(mapping: &[u8]) -> Result<Vec<Run>, RunsError> {
             return Err(RunsError::Empty);
         }
         runs.push(run);
-        at += 1;
     }
     Err(RunsError::Unterminated)
 }
@@ -185,10 +186,10 @@ pub fn apply_fixups(record: &mut [u8], strict: bool) -> bool {
     if count < 2 || offset + 2 * count > record.len() || (count - 1) * FIXUP_STRIDE > record.len() {
         return false;
     }
-    let check = [record[offset], record[offset + 1]];
+    let check = u16_at(record, offset);
     for i in 1..count {
         let end = i * FIXUP_STRIDE - 2;
-        if record[end..end + 2] == check {
+        if u16_at(record, end) == check {
             let saved = offset + 2 * i;
             record.copy_within(saved..saved + 2, end);
         } else if strict {
@@ -223,11 +224,12 @@ const LABEL_KEPT: usize = 256;
 /// Whether an attribute's name (UTF-16LE bytes) is `stream`, without regard to ASCII case: NTFS opens
 /// `Glint.Tags` as `glint.tags` and keeps the case it was made with.
 fn is_stream(name: &[u8], stream: &str) -> bool {
+    let units = name.as_chunks::<2>().0;
     name.len() == 2 * stream.len()
-        && stream
-            .bytes()
-            .enumerate()
-            .all(|(i, s)| name[2 * i + 1] == 0 && name[2 * i].eq_ignore_ascii_case(&s))
+        && units
+            .iter()
+            .zip(stream.bytes())
+            .all(|(&[low, high], s)| high == 0 && low.eq_ignore_ascii_case(&s))
 }
 
 /// The longest start of `text` that is at most `max` bytes and ends on a character.
@@ -246,11 +248,13 @@ pub fn label_text(value: &[u8]) -> Option<String> {
 /// A file's comment from its comment stream: the first 4 KB (a character the cut breaks is dropped), line ends
 /// as `\n`, trailing white space trimmed.
 pub fn comment_text(value: &[u8]) -> Option<String> {
-    let head = &value[..value.len().min(COMMENT_KEPT)];
+    let head = value.get(..COMMENT_KEPT).unwrap_or(value);
     // A cut inside a character leaves an incomplete one at the end: it is dropped, not made a U+FFFD.
     let text = match std::str::from_utf8(head) {
         Ok(text) => text.to_string(),
-        Err(e) if e.error_len().is_none() => String::from_utf8_lossy(&head[..e.valid_up_to()]).into_owned(),
+        Err(e) if e.error_len().is_none() => {
+            String::from_utf8_lossy(head.get(..e.valid_up_to()).unwrap_or_default()).into_owned()
+        }
         Err(_) => String::from_utf8_lossy(head).into_owned(),
     };
     let text = text.replace("\r\n", "\n");
@@ -321,12 +325,12 @@ pub fn attributes<'a>(record: &'a [u8], header: &Header) -> impl Iterator<Item =
         if kind == ATTR_END || len < 0x18 || at + len > used {
             return None;
         }
-        let attr = &record[at..at + len];
+        let attr = record.get(at..at + len)?;
         at += len;
-        let name_len = attr[9];
+        let (non_resident, name_len) = (*attr.get(8)?, *attr.get(9)?);
         let name_at = u16_at(attr, 10)? as usize;
         let name = attr.get(name_at..name_at + name_len as usize * 2).unwrap_or(&[]);
-        let body = if attr[8] == 0 {
+        let body = if non_resident == 0 {
             let size = u32_at(attr, 0x10)? as usize;
             let offset = u16_at(attr, 0x14)? as usize;
             Body::Resident(attr.get(offset..offset.checked_add(size)?)?)
@@ -365,14 +369,10 @@ pub fn file_name(value: &[u8]) -> Option<FileName> {
     let len = *value.get(0x40)? as usize;
     let namespace = *value.get(0x41)?;
     let raw = value.get(0x42..0x42 + 2 * len)?;
-    // A name is at most 255 UTF-16 units, so a stack buffer always holds it.
-    let mut units = [0u16; 255];
-    for (unit, pair) in units.iter_mut().zip(raw.as_chunks::<2>().0) {
-        *unit = u16::from_le_bytes(*pair);
-    }
+    let units = raw.as_chunks::<2>().0.iter().map(|unit| u16::from_le_bytes(*unit));
     // One allocation, sized for an all-ASCII name (the usual one); unpaired surrogates become U+FFFD.
     let mut name = String::with_capacity(len);
-    name.extend(char::decode_utf16(units[..len].iter().copied()).map(|c| c.unwrap_or(char::REPLACEMENT_CHARACTER)));
+    name.extend(char::decode_utf16(units).map(|c| c.unwrap_or(char::REPLACEMENT_CHARACTER)));
     Some(FileName {
         parent: u64_at(value, 0)?,
         namespace,

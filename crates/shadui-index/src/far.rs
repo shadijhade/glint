@@ -15,6 +15,8 @@
 //! 2. only an item that has one is opened again, for reading, and walked with `BackupRead`: only the three
 //!    `glint.*` streams are read, each to its cap, everything else (the file's own data first) is sought over.
 
+#![deny(clippy::indexing_slicing)]
+
 use crate::record::{COMMENT_KEPT, comment_text, label_text, tags_text};
 use crate::tree::{Marked, Tree, make_ref};
 use crate::win::Handle;
@@ -190,8 +192,8 @@ pub(crate) fn walk_listing(bytes: &[u8]) -> [bool; 3] {
             .checked_add(24)
             .and_then(|start| bytes.get(start..start.checked_add(usize::try_from(len).ok()?)?));
         let Some(name) = name else { break };
-        if let Some(i) = mark_of(&stream_name(name)) {
-            found[i] = true;
+        if let Some(mark) = mark_of(&stream_name(name)).and_then(|i| found.get_mut(i)) {
+            *mark = true;
         }
         // An entry that doesn't move on ends the walk, so a lying offset can't loop it.
         match usize::try_from(next)
@@ -272,15 +274,16 @@ pub(crate) fn collect(src: &mut dyn Backup) -> Marked {
             break;
         }
         let mut left = h.size;
-        if let Some(i) = Some(h.id)
+        let mark = Some(h.id)
             .filter(|&id| id == ALTERNATE_DATA)
             .and_then(|_| mark_of(&stream_name(&name)))
-        {
-            let want = usize::try_from(left.min(MARKS[i].1)).unwrap_or(0);
+            .and_then(|i| Some((MARKS.get(i)?.1, bytes.get_mut(i)?)));
+        if let Some((cap, kept)) = mark {
+            let want = usize::try_from(left.min(cap)).unwrap_or(0);
             let mut data = vec![0u8; want];
             let got = fill(src, &mut data);
             data.truncate(got);
-            bytes[i] = data;
+            *kept = data;
             if got < want {
                 break;
             }

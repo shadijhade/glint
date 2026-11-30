@@ -3,6 +3,8 @@
 //! the MFT can lag a few seconds behind), and the USN change journal. A ReFS volume (a Dev Drive) has
 //! no MFT: refs.rs reads it its own way, behind the same calls.
 
+#![deny(clippy::indexing_slicing)]
+
 use crate::le;
 use crate::record::{self, Geometry, Parsed, Run};
 use crate::refs;
@@ -250,20 +252,25 @@ impl Volume {
         self.geometry.bytes_per_cluster as u64
     }
 
-    /// Reads whole clusters: `bytes` rounded up, at a cluster-aligned `offset`.
-    fn read_clusters(&self, offset: u64, bytes: u64) -> io::Result<AlignedBuf> {
+    /// Reads `buf.len()` bytes at any `offset`. Unbuffered reads must be aligned, so this reads whole units (a
+    /// cluster, or 4 KB if that is larger) and copies the requested bytes out of them.
+    fn read_bytes(&self, offset: u64, buf: &mut [u8]) -> io::Result<()> {
         let unit = self.cluster().max(4096);
-        let len = bytes.div_ceil(unit) * unit;
-        let mut buf = AlignedBuf::new(len as usize);
-        self.read_at(offset, &mut buf[..len as usize])?;
-        Ok(buf)
+        let before = offset % unit;
+        let len = (before + buf.len() as u64).div_ceil(unit) * unit;
+        let mut units = AlignedBuf::new(len as usize);
+        self.read_at(offset - before, &mut units)?;
+        let bytes = units.get(before as usize..before as usize + buf.len());
+        buf.copy_from_slice(bytes.ok_or_else(past_the_buffer)?);
+        Ok(())
     }
 
     /// Where the $MFT's bytes are on disk, and its size.
     fn mft_layout(&self) -> io::Result<(Vec<Extent>, u64)> {
         let record_size = self.geometry.record_size as usize;
         let start = self.geometry.mft_lcn * self.cluster();
-        let mut first = self.read_clusters(start, record_size as u64)?[..record_size].to_vec();
+        let mut first = vec![0; record_size];
+        self.read_bytes(start, &mut first)?;
         if !record::apply_fixups(&mut first, true) {
             if let Ok(Some(mut fs_first)) = self.file_record(0) {
                 if record::apply_fixups(&mut fs_first, false) {
@@ -312,12 +319,10 @@ impl Volume {
                             .map(|&(from, disk, _)| disk + (at - from))
                             .or_else(|| (number < 16).then_some(start + at));
                         let Some(offset) = disk_offset else { return true };
-                        let unit = self.cluster().max(4096);
-                        let aligned = offset - offset % unit;
-                        let Ok(buf) = self.read_clusters(aligned, (offset - aligned) + record_size as u64) else {
+                        let mut ext = vec![0; record_size];
+                        if self.read_bytes(offset, &mut ext).is_err() {
                             return true;
-                        };
-                        let mut ext = buf[(offset - aligned) as usize..][..record_size].to_vec();
+                        }
                         if record::apply_fixups(&mut ext, true) && extends_mft(&ext) {
                             extents.extend(record::data_extents(&ext));
                         }
@@ -368,16 +373,14 @@ impl Volume {
             let (from, to) = (at.max(start), (at + len).min(end));
             if from < to {
                 let offset = disk + (from - at);
-                let dst = &mut buf[(from - start) as usize..(to - start) as usize];
+                let dst = buf.get_mut((from - start) as usize..(to - start) as usize);
+                let dst = dst.ok_or_else(past_the_buffer)?;
                 // Unbuffered reads on 4Kn drives require 4096-byte buffer, offset, and length alignment.
                 if (from - start).is_multiple_of(4096) && dst.len().is_multiple_of(4096) && offset.is_multiple_of(4096)
                 {
                     self.read_at(offset, dst)?;
                 } else {
-                    let unit = self.cluster().max(4096);
-                    let aligned = offset - offset % unit;
-                    let scratch = self.read_clusters(aligned, (offset - aligned) + dst.len() as u64)?;
-                    dst.copy_from_slice(&scratch[(offset - aligned) as usize..][..dst.len()]);
+                    self.read_bytes(offset, dst)?;
                 }
             }
         }
@@ -418,8 +421,10 @@ impl Volume {
                 for (start, len) in pieces {
                     let Ok(mut buf) = free_rx.recv() else { return };
                     let read = len.div_ceil(unit) * unit;
-                    let result = self
-                        .read_mft(layout, start, &mut buf[..read as usize])
+                    let result = buf
+                        .get_mut(..read as usize)
+                        .ok_or_else(past_the_buffer)
+                        .and_then(|piece| self.read_mft(layout, start, piece))
                         .map(|()| (start, buf, len as usize));
                     let failed = result.is_err();
                     if full_tx.send(result).is_err() || failed {
@@ -430,7 +435,9 @@ impl Volume {
             for item in full_rx {
                 let (start, mut buf, len) = item?;
                 let first = start / record_size;
-                let parsed: Vec<Option<Parsed>> = buf[..len]
+                let parsed: Vec<Option<Parsed>> = buf
+                    .get_mut(..len)
+                    .ok_or_else(past_the_buffer)?
                     .par_chunks_mut(record_size as usize)
                     .map(|r| record::parse(r, true))
                     .collect();
@@ -480,7 +487,7 @@ impl Volume {
         if returned != number || len < 12 {
             return Ok(None);
         }
-        Ok(Some(out[12..(12 + size).min(len)].to_vec()))
+        Ok(out.get(12..(12 + size).min(len)).map(<[u8]>::to_vec))
     }
 
     /// What record `number` holds now: None for a deleted file (or one the index doesn't keep).
@@ -555,12 +562,13 @@ impl Volume {
             }
             let len = (run.clusters * self.cluster()) as usize;
             match run.lcn {
-                // Reads come in whole 4 KiB units; only the run's own bytes belong to the attribute.
                 Some(lcn) => {
                     let at = lcn
                         .checked_mul(self.cluster())
                         .ok_or_else(|| io::Error::other("an attribute list lies past any volume's end"))?;
-                    out.extend_from_slice(&self.read_clusters(at, len as u64)?[..len])
+                    let mut bytes = vec![0; len];
+                    self.read_bytes(at, &mut bytes)?;
+                    out.extend(bytes);
                 }
                 None => out.resize(out.len() + len, 0),
             }
@@ -701,6 +709,11 @@ impl Waiter {
     }
 }
 
+/// The error for a range outside a read buffer.
+fn past_the_buffer() -> io::Error {
+    io::Error::other("a read went past its buffer")
+}
+
 /// Where a file's extents lie in bytes, from its runs in clusters of `cluster` bytes (sparse runs take room in
 /// the file and none on the disk). Every extent ends inside what a u64 can say, in the file and on the disk: a
 /// run that would not is damage, and it and the runs after it map nothing (the hole fails the scan, as any hole
@@ -818,6 +831,129 @@ fn ioctl<I>(handle: &Handle, code: u32, input: Option<&I>, output: &mut [u8]) ->
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::record::tests::RecordBuilder;
+    use std::os::windows::fs::OpenOptionsExt;
+    use std::os::windows::io::IntoRawHandle;
+    use windows::Win32::Foundation::HANDLE;
+
+    /// Writes `disk` to a file, opens it with the flags a drive is opened with, and passes it to `work` as a volume
+    /// with 1 KB clusters and records.
+    fn with_volume<T>(tag: &str, disk: &[u8], mft_lcn: u64, work: impl FnOnce(&Volume) -> T) -> T {
+        let path = std::env::temp_dir().join(format!("shadui-index-volume-{tag}-{}", std::process::id()));
+        std::fs::write(&path, disk).unwrap();
+        let file = std::fs::OpenOptions::new()
+            .read(true)
+            .custom_flags(FILE_FLAG_NO_BUFFERING.0)
+            .open(&path)
+            .unwrap();
+        let volume = Volume {
+            handle: Handle(HANDLE(file.into_raw_handle())),
+            letter: 'T',
+            geometry: Geometry {
+                bytes_per_sector: 512,
+                bytes_per_cluster: 1024,
+                record_size: 1024,
+                mft_lcn,
+                total_sectors: 0,
+            },
+            serial: 0,
+            mft_valid: 0,
+            refs: None,
+        };
+        let result = work(&volume);
+        drop(volume);
+        std::fs::remove_file(&path).unwrap();
+        result
+    }
+
+    #[test]
+    fn reads_bytes_at_any_offset() {
+        let disk: Vec<u8> = (0..64 << 10).map(|i| (i % 251) as u8).collect();
+        with_volume("bytes", &disk, 0, |volume| {
+            for (offset, len) in [
+                (0, 1),
+                (0, 4096),
+                (1024, 1024),
+                (4095, 2),
+                (5120, 9000),
+                (60 << 10, 4096),
+            ] {
+                let mut bytes = vec![0; len];
+                volume.read_bytes(offset as u64, &mut bytes).unwrap();
+                assert!(bytes == disk[offset..offset + len], "{len} bytes at {offset}");
+            }
+            // Reading past the end is an error.
+            for offset in [64 << 10, (64 << 10) - 1] {
+                assert!(volume.read_bytes(offset, &mut [0; 1024]).is_err());
+            }
+        });
+    }
+
+    /// Encodes `runs`, given as (first cluster on the disk, number of clusters), as mapping pairs.
+    fn mapping(runs: &[(u64, u64)]) -> Vec<u8> {
+        let mut out = Vec::new();
+        let mut last = 0;
+        for &(lcn, clusters) in runs {
+            out.push(0x32);
+            out.extend_from_slice(&(clusters as u16).to_le_bytes());
+            out.extend_from_slice(&(lcn as i32 - last).to_le_bytes()[..3]);
+            last = lcn as i32;
+        }
+        out.push(0);
+        out
+    }
+
+    #[test]
+    fn scans_a_fragmented_mft() {
+        const ROOT: u64 = 5 | 5 << 48;
+        const RECORDS: u64 = 9_000; // more than one read of `CHUNK`
+        // When the tests run elevated, NTFS might accept `FSCTL_GET_NTFS_FILE_RECORD` on this file and return a
+        // record of the real drive. Records 16 to 23 are normally unused there, so neither of these is found.
+        const EXTENSION: u64 = 20;
+        const TORN: u64 = 22;
+        // Each extent as (first record, first cluster on the disk, number of clusters). Only the third is aligned
+        // to 4 KB. The extension record lists the last two, and is itself in the first.
+        let extents = [(0, 7, 34), (34, 4_103, 4_966), (5_000, 44, 3_192), (8_192, 9_074, 808)];
+        let runs = |from: usize, to: usize| {
+            let runs: Vec<(u64, u64)> = extents[from..to].iter().map(|&(_, lcn, n)| (lcn, n)).collect();
+            mapping(&runs)
+        };
+        let record = |number: u64| match number {
+            0 => RecordBuilder::new(1024, 1, 1, 0)
+                .attribute_list(&[(record::ATTR_DATA, 0), (record::ATTR_DATA, EXTENSION | 1 << 48)])
+                .file_name(ROOT, 3, "$MFT")
+                .data_runs("", 0, RECORDS * 1024, &runs(0, 2))
+                .build(),
+            5 => RecordBuilder::new(1024, 5, 3, 0).file_name(ROOT, 3, ".").build(),
+            EXTENSION => RecordBuilder::new(1024, 1, 1, 1 << 48)
+                .data_runs("", 5_000, 0, &runs(2, 4))
+                .build(),
+            n => RecordBuilder::new(1024, 1, 1, 0)
+                .file_name(ROOT, 1, &format!("{n}.txt"))
+                .data(&[0; 8][..n as usize % 8])
+                .build(),
+        };
+        let mut disk = vec![0xEE; 9_900 * 1024];
+        for (first, lcn, count) in extents {
+            for i in 0..count {
+                let at = (lcn + i) as usize * 1024;
+                disk[at..at + 1024].copy_from_slice(&record(first + i));
+                if first + i == TORN {
+                    disk[at + 1022] ^= 1;
+                }
+            }
+        }
+        let tree = with_volume("scan", &disk, 7, |volume| volume.scan(&|_, _| true)).unwrap();
+        for n in crate::tree::FIRST_USER_RECORD..RECORDS as u32 {
+            let names: Vec<&str> = tree.links_of(n).map(|id| tree.name(id)).collect();
+            if matches!(u64::from(n), EXTENSION | TORN) {
+                assert!(names.is_empty(), "record {n}: {names:?}");
+            } else {
+                assert_eq!(names, [format!("{n}.txt")]);
+                assert_eq!(tree.rec(n).unwrap().size(), u64::from(n) % 8);
+            }
+        }
+    }
 
     #[test]
     fn runs_that_end_past_a_u64_map_nothing() {

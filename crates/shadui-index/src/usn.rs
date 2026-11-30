@@ -2,6 +2,8 @@
 //! of them touched. The index doesn't replay what the records say happened: it rereads each touched
 //! record as it is now, which gives the same result however often or late a change is seen.
 
+#![deny(clippy::indexing_slicing)]
+
 use crate::le::{u16_at, u32_at, u64_at};
 use crate::tree::{FIRST_USER_RECORD, ROOT, split_ref};
 
@@ -63,12 +65,10 @@ pub fn parse_page(page: &[u8]) -> Option<(i64, Vec<UsnRecord>)> {
     let mut at = 8;
     while let Some(len) = u32_at(page, at) {
         let len = len as usize;
-        if len < 8 || at + len > page.len() {
+        let Some(record) = page.get(at..at + len).filter(|_| len >= 8) else {
             break;
-        }
-        if let Some(record) = parse_record(&page[at..at + len]) {
-            records.push(record);
-        }
+        };
+        records.extend(parse_record(record));
         at += len;
     }
     Some((next, records))

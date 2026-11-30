@@ -6,6 +6,10 @@
 //!
 //! The pure parts (record parsing, the index, queries, snapshots, the wire format) build and test on
 //! any OS; reading volumes, the service and the pipe are Windows-only.
+//!
+//! The modules that parse data from a drive or a saved index (`record`, `usn`, `refs`, `volume`, `far` and
+//! `snapshot`) deny `clippy::indexing_slicing`. They read that data with `get` and the helpers in `le`, which
+//! return `None` when an offset or length is out of bounds.
 
 #![cfg_attr(test, allow(clippy::string_slice))]
 

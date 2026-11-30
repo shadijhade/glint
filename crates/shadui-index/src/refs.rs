@@ -8,6 +8,8 @@
 //! A file read since a change gets its size and date from the file itself (opened by its id), and its
 //! name and folder from the journal's latest record of it.
 
+#![deny(clippy::indexing_slicing)]
+
 use crate::le;
 use crate::tree::{Builder, FIRST_USER_RECORD, ROOT, RecordState, Tree, make_ref};
 use crate::win::{Handle, os_error, wide};
@@ -385,7 +387,9 @@ pub fn translate_page(page: &mut [u8], len: usize, ids: &mut Ids) -> usize {
             read += rec_len;
             continue;
         }
-        let r = page[read..read + rec_len].to_vec();
+        let Some(r) = page.get(read..read + rec_len).map(<[u8]>::to_vec) else {
+            break;
+        };
         // A version 3 record is 76 bytes and then its name. One that says otherwise is left out, as one whose
         // name lies outside it is.
         let fields = (
@@ -394,8 +398,9 @@ pub fn translate_page(page: &mut [u8], len: usize, ids: &mut Ids) -> usize {
             le::u32_at(&r, 56),
             le::u16_at(&r, 72),
             le::u16_at(&r, 74),
+            r.get(40..72), // USN, time, reason, source, security id, attributes
         );
-        let (Some(file), Some(parent), Some(reason), Some(name_len), Some(name_off)) = fields else {
+        let (Some(file), Some(parent), Some(reason), Some(name_len), Some(name_off), Some(shared)) = fields else {
             read += rec_len;
             continue;
         };
@@ -421,16 +426,22 @@ pub fn translate_page(page: &mut [u8], len: usize, ids: &mut Ids) -> usize {
             ids.names.insert(n, (parent_n, String::from_utf16_lossy(&units)));
         }
         let out_len = (60 + name_len).div_ceil(8) * 8;
-        let mut v2 = vec![0u8; out_len];
-        v2[0..4].copy_from_slice(&(out_len as u32).to_le_bytes());
-        v2[4..6].copy_from_slice(&2u16.to_le_bytes());
-        v2[8..16].copy_from_slice(&file_ref.to_le_bytes());
-        v2[16..24].copy_from_slice(&parent_ref.to_le_bytes());
-        v2[24..56].copy_from_slice(&r[40..72]); // USN, time, reason, source, security id, attributes
-        v2[56..58].copy_from_slice(&(name_len as u16).to_le_bytes());
-        v2[58..60].copy_from_slice(&60u16.to_le_bytes());
-        v2[60..60 + name_len].copy_from_slice(name_bytes);
-        page[write..write + out_len].copy_from_slice(&v2);
+        // The version 2 record. Its name starts at 60.
+        let mut v2 = Vec::with_capacity(out_len);
+        v2.extend_from_slice(&(out_len as u32).to_le_bytes());
+        v2.extend_from_slice(&2u32.to_le_bytes());
+        v2.extend_from_slice(&file_ref.to_le_bytes());
+        v2.extend_from_slice(&parent_ref.to_le_bytes());
+        v2.extend_from_slice(shared);
+        v2.extend_from_slice(&(name_len as u16).to_le_bytes());
+        v2.extend_from_slice(&60u16.to_le_bytes());
+        v2.extend_from_slice(name_bytes);
+        v2.resize(out_len, 0);
+        // It is shorter than the version 3 record, so it fits.
+        let Some(out) = page.get_mut(write..write + out_len) else {
+            break;
+        };
+        out.copy_from_slice(&v2);
         write += out_len;
         read += rec_len;
     }
@@ -514,7 +525,7 @@ fn name_from_path(file: &Handle, letter: char, ids: &mut Ids) -> Option<(u32, St
     // 4 as an array of `u32`.
     unsafe { GetFileInformationByHandleEx(file.0, FileNameInfo, buf.as_mut_ptr().cast(), (buf.len() * 4) as u32) }
         .ok()?;
-    let len = buf[0] as usize / 2;
+    let len = *buf.first()? as usize / 2;
     // SAFETY: the name starts 4 bytes in, after its length (`FILE_NAME_INFO`), aligned for `u16` there; the length is
     // held to the 4094 units the buffer has after those 4 bytes.
     let units = unsafe { std::slice::from_raw_parts(buf.as_ptr().add(1).cast::<u16>(), len.min(4094)) };

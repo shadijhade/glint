@@ -6,6 +6,8 @@
 //! records (28 bytes each), the links (20 bytes each), the name arena, the growth marks (24 bytes
 //! each) and notes (16 bytes each), and a checksum of everything before it.
 
+#![deny(clippy::indexing_slicing)]
+
 use crate::growth::{Growth, Mark, Note};
 use crate::le;
 use crate::tree::{IdMap, LINK_FOLDED, LINK_USED, Link, NONE, Rec, Tree};
@@ -47,9 +49,9 @@ pub(crate) struct Checksum {
 impl Checksum {
     pub(crate) fn update(&mut self, mut bytes: &[u8]) {
         if !self.pending.is_empty() {
-            let take = (8 - self.pending.len()).min(bytes.len());
-            self.pending.extend_from_slice(&bytes[..take]);
-            bytes = &bytes[take..];
+            let (first, rest) = bytes.split_at((8 - self.pending.len()).min(bytes.len()));
+            self.pending.extend_from_slice(first);
+            bytes = rest;
             if let Some(&word) = self.pending.first_chunk::<8>() {
                 self.mix(u64::from_le_bytes(word));
                 self.pending.clear();
@@ -68,7 +70,9 @@ impl Checksum {
 
     pub(crate) fn finish(mut self) -> u64 {
         let mut last = [0u8; 8];
-        last[..self.pending.len()].copy_from_slice(&self.pending);
+        for (to, from) in last.iter_mut().zip(&self.pending) {
+            *to = *from;
+        }
         self.mix(u64::from_le_bytes(last) ^ self.pending.len() as u64);
         self.hash
     }
@@ -229,9 +233,10 @@ impl<R: io::Read> Input<R> {
         let mut items = Vec::with_capacity(count);
         let mut chunk = vec![0u8; size * 4096];
         while items.len() < count {
-            let bytes = &mut chunk[..(count - items.len()).min(4096) * size];
-            self.fill(bytes)?;
-            for one in bytes.chunks_exact(size) {
+            // Only the last chunk is shorter.
+            chunk.truncate((count - items.len()).min(4096) * size);
+            self.fill(&mut chunk)?;
+            for one in chunk.chunks_exact(size) {
                 items.push(item(items.len(), one));
             }
         }
@@ -268,7 +273,7 @@ fn decode_from(from: impl io::Read, len: u64) -> Result<(Tree, Meta), LoadError>
     input.fill(&mut header)?;
     let h = &header[..];
     let format = u32_in(h, 8);
-    if &h[..8] != MAGIC || ![FORMAT, UNSHARED].contains(&format) {
+    if !h.starts_with(MAGIC) || ![FORMAT, UNSHARED].contains(&format) {
         return Err(LoadError::Format);
     }
     let meta = Meta {
@@ -350,13 +355,12 @@ fn decode_from(from: impl io::Read, len: u64) -> Result<(Tree, Meta), LoadError>
     for link in link_list.iter().filter(|l| l.flags & LINK_USED != 0) {
         let name_end = link.name as usize + link.len as usize;
         let folded_ok = link.flags & LINK_FOLDED == 0
-            || arena
-                .get(name_end..name_end + 2)
-                .is_some_and(|len| name_end + 2 + u16::from_le_bytes([len[0], len[1]]) as usize <= arena.len());
+            || le::u16_at(&arena, name_end).is_some_and(|len| name_end + 2 + len as usize <= arena.len());
         let ok = (link.rec as usize) < rec_list.len()
             && (link.parent == NONE || (link.parent as usize) < rec_list.len())
-            && name_end <= arena.len()
-            && std::str::from_utf8(&arena[link.name as usize..name_end]).is_ok()
+            && arena
+                .get(link.name as usize..name_end)
+                .is_some_and(|name| std::str::from_utf8(name).is_ok())
             && folded_ok;
         if !ok {
             return Err(LoadError::Damaged(LINK_OUT_OF_BOUNDS));
@@ -367,8 +371,10 @@ fn decode_from(from: impl io::Read, len: u64) -> Result<(Tree, Meta), LoadError>
     for (n, rec) in rec_list.iter().enumerate() {
         let (mut id, mut steps) = (rec.first_link, 0);
         while id != NONE {
-            let link = &link_list[id as usize];
-            if link.flags & LINK_USED == 0 || link.rec as usize != n || steps == link_list.len() {
+            let its_own = link_list
+                .get(id as usize)
+                .is_some_and(|link| link.flags & LINK_USED != 0 && link.rec as usize == n);
+            if !its_own || steps == link_list.len() {
                 return Err(LoadError::Damaged("its names are tangled"));
             }
             (id, steps) = (next_names.get(&id).copied().unwrap_or(NONE), steps + 1);
