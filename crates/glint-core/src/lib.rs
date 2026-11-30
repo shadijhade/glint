@@ -41,6 +41,8 @@ pub mod ocr;
 pub mod openers;
 pub mod permalinks;
 pub mod proc;
+#[cfg(test)]
+mod proptests;
 pub mod queue;
 pub mod recent;
 pub mod recycle;

@@ -39,6 +39,8 @@ pub mod paths;
 pub mod plain;
 /// The interface's catalogs as gettext files (`locales/*.po`): what build.rs compiles in, and a translator's file.
 pub mod po;
+#[cfg(test)]
+mod proptests;
 pub mod rank;
 pub mod store;
 pub mod text;

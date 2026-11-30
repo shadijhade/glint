@@ -3517,6 +3517,7 @@ dependencies = [
  "parallel-disk-usage",
  "pdf-extract",
  "png 0.18.1",
+ "proptest",
  "quick-xml 0.42.0",
  "rayon",
  "reflink-copy",
@@ -3544,6 +3545,7 @@ name = "glint-model"
 version = "0.18.2"
 dependencies = [
  "chrono",
+ "proptest",
  "regex",
  "serde",
  "serde_json",

@@ -1,0 +1,184 @@
+//! Properties that hold whatever the text: the functions here cut paths, names and what people type. Issue #12 was a
+//! path cut inside a character.
+
+use crate::chardiff;
+use crate::entries::{natural_compare, terms};
+use crate::flashfill::{Example, synthesize_with_doubt};
+use crate::keyboard::ascii_syntax;
+use crate::paths::*;
+use crate::plain::plain_query;
+use crate::po::placeholders;
+use crate::store::SearchOptions;
+use crate::text::replace_text;
+use proptest::prelude::*;
+use std::cmp::Ordering;
+
+/// Text as paths, names and searches are: Windows' separators and starts of paths, the filters' signs, and letters of
+/// one to four bytes, among them some whose lower case has another length, marks that join the letter before them, and
+/// a Chinese keyboard's punctuation.
+fn any_text() -> impl Strategy<Value = String> {
+    const PIECES: &[&str] = &[
+        r"\",
+        "/",
+        ":",
+        ".",
+        "%",
+        "~",
+        "\"",
+        "*",
+        "?",
+        " ",
+        "!",
+        "$",
+        "{",
+        "}",
+        "-",
+        "_",
+        ",",
+        ";",
+        "<",
+        ">",
+        "\n",
+        "\r\n",
+        "%41",
+        "{name}",
+        "$1",
+        "$&",
+        "公司",
+        "ملف",
+        "é",
+        "İ",
+        "ẞ",
+        "\u{212A}",
+        "ΑΣ",
+        "😀",
+        "e\u{301}",
+        "\u{200D}",
+        "：",
+        "！",
+        "“",
+        "\u{3000}",
+        r"C:\",
+        r"\\",
+        r"\\?\",
+        r"\\192.168.1.6\share\",
+        r"\\nas\",
+        r"\\?\GLOBALROOT\Device\HarddiskVolumeShadowCopy1\",
+        "shell:",
+        "http://",
+        "path:",
+        "size:>1",
+        "label:",
+        "ext:",
+        ".tar.gz",
+        "2026-11-30",
+        "photos from 2024",
+        "bigger than 10 mb",
+    ];
+    let piece = prop_oneof![
+        3 => "[a-zA-Z0-9]{1,3}",
+        5 => prop::sample::select(PIECES).prop_map(str::to_string),
+    ];
+    prop::collection::vec(piece, 0..12).prop_map(|pieces| pieces.concat())
+}
+
+/// A file's name: any text without a separator, and not empty.
+fn any_name() -> impl Strategy<Value = String> {
+    any_text()
+        .prop_map(|text| text.replace(['\\', '/'], ""))
+        .prop_filter("a name isn't empty", |name| !name.is_empty())
+}
+
+proptest! {
+    #[test]
+    fn any_path_can_be_taken_apart(path in any_text(), other in any_text()) {
+        prop_assert_eq!(base_name(&path).is_empty(), path.is_empty());
+        prop_assert!(path.ends_with(base_name(&path).trim_end_matches(['\\', '/'])) || path.ends_with(['\\', '/']));
+        prop_assert!(path.starts_with(volume_of(&path)));
+        prop_assert!(same_path(&path, &path));
+        prop_assert_eq!(path_key(&path_key(&path)), path_key(&path));
+        // These only mustn't panic.
+        parent_path(&path);
+        crumbs(&path);
+        share_root(&path);
+        shadow_root_of(&path);
+        linked_path(&path, r"C:\docs", r"C:\");
+        droppable(&[path, other.clone()], &other);
+    }
+
+    #[test]
+    fn a_path_is_its_folder_and_its_name(folders in prop::collection::vec(any_name(), 0..4), name in any_name()) {
+        let folder = folders.iter().fold(r"C:\".to_string(), |path, name| join_path(&path, name));
+        let path = join_path(&folder, &name);
+        prop_assert_eq!(base_name(&path), &name);
+        prop_assert_eq!(parent_path(&path), folder);
+    }
+
+    #[test]
+    fn a_stem_and_an_extension_are_the_name(name in any_name()) {
+        match (extension_start(&name, false), split_extension(&name, false)) {
+            (Some(dot), (stem, extension)) => {
+                prop_assert_eq!(stem.len(), dot);
+                prop_assert!(!stem.is_empty());
+                prop_assert_eq!(&format!("{stem}.{extension}"), &name);
+            }
+            (None, parts) => prop_assert_eq!(parts, (name.as_str(), "")),
+        }
+        prop_assert_eq!(split_extension(&name, true), (name.as_str(), ""));
+    }
+
+    #[test]
+    fn percent_decoding_undoes_encoding(text in any_text()) {
+        let encoded: String = text.bytes().map(|byte| format!("%{byte:02x}")).collect();
+        prop_assert_eq!(percent_decode(&encoded), text.as_bytes());
+        let plain = text.replace('%', "");
+        prop_assert_eq!(percent_decode(&plain), plain.as_bytes());
+    }
+
+    #[test]
+    fn names_compare_the_same_both_ways(a in any_name(), b in any_name()) {
+        prop_assert_eq!(natural_compare(&a, &b), natural_compare(&b, &a).reverse());
+        prop_assert_eq!(natural_compare(&a, &a), Ordering::Equal);
+    }
+
+    #[test]
+    fn any_search_can_be_read(query in any_text()) {
+        terms(&query);
+        plain_query(&query);
+        let syntax = ascii_syntax(&query);
+        if query.is_ascii() {
+            prop_assert_eq!(&syntax, &query);
+        }
+    }
+
+    #[test]
+    fn a_name_diff_holds_both_names(old in any_name(), new in any_name()) {
+        let diff = chardiff::diff(&old, &new);
+        prop_assert_eq!(diff.old_text(), old.clone());
+        prop_assert_eq!(diff.new_text(), new.clone());
+        prop_assert_eq!(diff.changed(), old != new);
+    }
+
+    #[test]
+    fn a_renaming_rule_gives_its_example_back(from in any_name(), to in any_name(), other in any_name()) {
+        let example = Example { index: 0, from: from.clone(), to: to.clone() };
+        if let Some((rule, doubt)) = synthesize_with_doubt(&[example], &[from.clone(), other.clone()]) {
+            prop_assert_eq!(rule.apply(&from, 0), to);
+            prop_assert_eq!(doubt.len(), 2);
+            rule.apply(&other, 1);
+        }
+    }
+
+    #[test]
+    fn a_literal_replacement_goes_in_as_it_is(text in any_text(), word in "[a-z]{1,2}", with in any_text()) {
+        let options = SearchOptions { case_sensitive: true, ..SearchOptions::default() };
+        prop_assert_eq!(replace_text(&text, &word, &options, &with).unwrap(), text.replace(&word, &with));
+    }
+
+    #[test]
+    fn placeholders_are_parts_of_the_text(text in any_text()) {
+        for placeholder in placeholders(&text) {
+            prop_assert!(text.contains(&placeholder), "{}", placeholder);
+        }
+    }
+}

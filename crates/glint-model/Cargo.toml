@@ -16,3 +16,7 @@ serde_json.workspace = true
 regex.workspace = true
 chrono.workspace = true
 windows.workspace = true
+
+[dev-dependencies]
+# Text made up by the tests (proptests.rs).
+proptest.workspace = true

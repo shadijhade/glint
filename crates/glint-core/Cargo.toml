@@ -102,6 +102,8 @@ unrar_sys = "0.5.8"
 gix = { version = "=0.90.0", default-features = false, features = ["sha1", "status", "parallel"] }
 
 [dev-dependencies]
+# Text made up by the tests (proptests.rs).
+proptest.workspace = true
 # Tests write their own cabinets (stored and MSZIP).
 cab = "0.6"
 # Tests write their own 7z archives (Zstandard ones with the C library, in tests only), tars (long
