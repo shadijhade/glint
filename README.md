@@ -31,7 +31,7 @@ A native Windows app written in Rust. Free, open source, and no account.
 -   **Every folder shows its size.** File Explorer keeps folder sizes in Properties. Glint puts them in the list as the folder opens (all of `C:\Windows` in 0.4 ms from the index), and draws any folder as a map of what fills it, like WizTree.
 -   **Any file on any drive, as you type.** Turn on instant search and a small service reads each NTFS drive's Master File Table once, the way Everything does, then follows every change: every `kernel32.dll` on three drives, among 3 million names, in 7.7 ms. Without it, fd streams results as it finds them.
 -   **One search for names and contents.** ripgrep reads inside the files from the same box, and a file found by what it holds is a row like any other, with the lines that matched under it. PDFs, Office documents and the text in pictures too.
--   **Labels, tags and comments that stay with the file.** A colored label that says a status, tags, and a note on any file or folder, kept in the file itself, so they survive any program's renames, moves and copies. `label:`, `tag:` and `comment:` find them as you type, and XYplorer's come along in one press.
+-   **Labels, tags and comments that stay with the file.** A colored label that says a status, tags, and a note on any file or folder, kept in the file itself, so they survive any program's renames, moves and copies. `label:`, `tag:` and `comment:` find them as you type, and XYplorer's come along.
 -   **A preview for nearly every file.** `Space` shows it full size: code, Markdown, PDFs, spreadsheets, videos, and every file's bytes.
 -   **More to do with files.** Rename hundreds of files at once (by pattern or by example), and take it all back with `Ctrl+Z`.
 -   **Folders with a past.** **Time Machine** (`Ctrl+Shift+H`) lays a folder's history out from Windows' shadow copies and its Git commits, and restores from it. A `glint://` link finds a file wherever it moves on its drive.
@@ -204,7 +204,7 @@ A tour of what Glint does. **Every feature, in detail: [docs/features.md](docs/f
 -   **Seen where you work.** **Label**, **Tags** and **Comment** are columns that sort, **Group by → Label** groups, a labeled row is washed in its color, and a row with a comment has a small note whose tooltip is the comment. The sidebar has the labels as a line of dots and the tags as chips: a press finds everything that has one, on every drive.
 -   **Found at once.** `label:important`, `tag:netplan`, `comment:lacp`, `has:comment` and `!` for not, in the open folder as you type and on every drive; with instant search, a plain word finds comments too. A Chinese keyboard's `：` and `；` work as typed, and `label:红色` finds the label called Red.
 -   **Kept in the file.** On NTFS and ReFS the marks are streams of the file itself: renamed in a terminal, moved by another program or copied to another PC, it keeps them, and PowerShell reads and writes them. Other drives keep them in a hidden `.glint-marks` beside the files.
--   **XYplorer comes along.** Glint finds XYplorer's `tag.dat` and brings its labels, tags and comments in with one press and one Undo (or a preview first), can keep following it while you use both, and exports to its format. XYplorer's files are only read.
+-   **XYplorer comes along.** **Import marks…** brings in the labels, tags and comments of XYplorer's `tag.dat`, with a preview and one Undo. Glint can keep following it while you use both, and exports to its format. XYplorer's files are only read.
 
 [How marks are kept, PowerShell and XYplorer →](docs/marks.md)
 
@@ -251,7 +251,7 @@ A tour of what Glint does. **Every feature, in detail: [docs/features.md](docs/f
 </tr>
 </table>
 
--   **Code and text** with syntax colors, **Markdown** as GitHub shows it (math and Graphviz diagrams included), and **JSON, YAML and TOML** as trees you can filter with jq.
+-   **Code and text** with syntax colors, **Markdown** formatted, and **JSON, YAML and TOML** as trees you can filter with jq.
 -   **Tables.** CSV, Excel and OpenDocument files.
 -   **Photos, songs and videos** with where and when they were taken, covers and waveforms.
 -   **Every file's bytes** in a Hex view, and Windows' own previewers for the rest, as in File Explorer.
@@ -294,7 +294,7 @@ A tour of what Glint does. **Every feature, in detail: [docs/features.md](docs/f
 -   **Time Machine** (`Ctrl+Shift+H`): a folder's past on one timeline, from shadow copies, Git commits and the drive's change journal, with what was deleted, changed or added since, and **Restore**.
 -   **A copy queue** with pause and resume, where each copy is read back and compared with its original.
 
-[More about remotes and sending →](docs/features.md#files-in-other-places)
+[More about files in other places →](docs/features.md#files-in-other-places)
 
 ### For developers
 
@@ -464,7 +464,7 @@ Glint is Rust from end to end. [GPUI](https://www.gpui.rs/), the UI framework of
 -   **Archives**: [zip](https://github.com/zip-rs/zip2) reads a zip's central directory, served from memory in one read of the file's end (13 ms for 50,000 entries, where reading it from the file takes 150 ms), and [sevenz-rust2](https://github.com/hasenbanck/sevenz-rust2) reads a 7z's header, once Glint has checked how big it unpacks to. Tars and cabinets are read by Glint's own readers, and gzip, xz, bzip2, Zstandard, LZ4 and LZX by pure Rust decoders. RAR is read with RARLAB's UnRAR (C++), in a process of its own that can't change your files; everything else is pure Rust. The entries become a tree of folders kept in memory, with safe Windows names and folder totals, and each listing reaches the list the same way as a folder's. A file is extracted only when it's previewed, opened or copied, cut off at its declared size, and copies out go through `IFileOperation` from a staging folder. See [docs/archives.md](docs/archives.md).
 -   **Inside files**: ripgrep's JSON output, streamed in batches, each file it names read once for its size and date so it is a row like any other. Documents are read by worker processes of Glint's own (pdf-extract for PDFs, their XML for the rest), each held to 1 GB and 30 seconds.
 -   **Git**: [gitoxide](https://github.com/GitoxideLabs/gitoxide) reads the repository inside Glint: status for the folder on screen and below it, stopped at 4 s, cached per folder and refreshed by one watcher per repository. Nothing is written to it, and a repository whose settings would run programs for status waits until you trust it.
--   **Previews of its own**: Markdown through [comrak](https://github.com/kivikakk/comrak), with the HTML in it cut down to what GitHub allows and never added to the page as HTML; JSON, YAML and TOML read with [jaq](https://github.com/01mf02/jaq)'s readers by a worker process of Glint's own, and jq filters run in jaq, both held to 1 GB and 10 seconds; workbooks through [calamine](https://github.com/tafia/calamine).
+-   **Previews of its own**: Markdown through [markdown-rs](https://github.com/wooorm/markdown-rs), drawn by the window itself with no HTML made from it; JSON, YAML and TOML read with [jaq](https://github.com/01mf02/jaq)'s readers by a worker process of Glint's own, and jq filters run in jaq, both held to 1 GB and 10 seconds; workbooks through [calamine](https://github.com/tafia/calamine).
 -   **Windows shares**: Windows' own SMB client (`WNetAddConnection2`, with no drive letter), signed in to once a session with the connection's user name and the password Credential Manager keeps. See [docs/remote.md](docs/remote.md).
 -   **Previews from Windows**: the file type's preview handler (`IPreviewHandler`), the one File Explorer uses, created out of process (Office's run in Word, Excel and PowerPoint; others in `prevhost.exe`) and drawing in a window over the preview pane. A thread of Glint's with its own COM apartment owns that window and talks to the handler, so the UI never waits on one, and a watchdog cancels a call that hangs. GPUI's window is a DirectComposition window that a handler's child window can't draw over, so the handler is hosted in an owned pop-up kept over the pane's rectangle, and Glint hides it while a menu, dialog or toast covers the pane.
 -   **Comparing folders**: Rust walks both trees side by side and answers with each top-level item's status and what Sync copies each way; files compare by date and size, or byte for byte when asked, reading both until they differ.
@@ -515,9 +515,9 @@ npm run test:signing
 ## Roadmap
 
 -   [ ] Code-signed installers (the SignPath Foundation invited a new application once Glint is better known)
--   [x] 0.17: a label, tags and a comment on every file and folder, XYplorer's brought along in one press, suggestions at their moment, and a sidebar that is all in sight
--   [x] 0.16: a quieter window, right-click menus by importance, Hop mode, named workspaces, the basket's drawer, and a faster photo map, Color Wheel and Time Machine
--   [x] 0.15: Time Machine, live portals, links that follow a file, rename by example, File Lego, and photos by place and by color
+-   [x] 0.17: a label, tags and a comment on every file and folder, XYplorer's brought along, and a sidebar that is all in sight
+-   [x] 0.16: a quieter window, right-click menus by importance, Hop mode, named workspaces, the basket's drawer, and a faster Time Machine
+-   [x] 0.15: Time Machine, links that follow a file, rename by example, and File Lego
 -   [x] 0.14: quicker, sharper and lighter: Back that remembers searches, Flat view, matched checksums, and 11 MB less
 -   [x] 0.13: a right-click menu and a dock that know what you picked, and Settings reworked
 -   [x] 0.12: smaller and quieter, with what the move to a native window had stopped running again
@@ -542,13 +542,11 @@ npm run test:signing
 -   [x] Git status, the branch and what changed, in every folder of a repository
 -   [x] Previews of Markdown, JSON and YAML trees with jq, workbooks, and every file's bytes
 -   [x] Searching inside PDFs and Office documents
--   [x] Clean up, and duplicates cloned on ReFS and Dev Drives
--   [x] Sending files to another PC, sharing a folder with a phone, and S3, WebDAV and SFTP folders
+-   [x] Clean up
 -   [x] Windows 11's Mica and your accent color, Windows' own context menu, marquee selection
 -   [x] Plain words read as filters, and name searches ranked across every drive
 -   [x] Previous versions, from Windows' shadow copies
--   [x] Remotes in File Explorer, on demand
--   [x] Search inside files from an index, and tags
+-   [x] Tags
 
 </details>
 
