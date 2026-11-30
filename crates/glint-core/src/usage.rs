@@ -3,8 +3,9 @@
 //! milliseconds), otherwise measured with the bundled pdu (parallel-disk-usage).
 
 use crate::AppState;
-use crate::fsx::{blocking, ms_since, stat_sized};
+use crate::fsx::{ms_since, stat_sized};
 use crate::host::State;
+use crate::host::async_runtime::spawn_blocking;
 use crate::sizes::{self, Node};
 pub use shadui_index::proto::{GrowthSummary, NEW, NO_PARENT, UsageNode, WRITTEN};
 use std::collections::VecDeque;
@@ -66,8 +67,8 @@ fn index_usage(path: &str, depth: u32, max_items: u32, since: Option<i64>) -> In
 
 /// Maps `path` down to `depth` levels with at most `max_items` items (the biggest); with `since` (Unix ms), what
 /// each item held at the index's daily mark closest to then comes along. Each tab maps in its own `lane`, so one
-/// pane's pdu run doesn't stop the other's. Rejects with "cancelled" when a newer map in the lane, or Stop, ended
-/// its pdu run.
+/// pane's pdu run doesn't stop the other's. Fails with [`sizes::Error::Cancelled`] when a newer map in the lane, or
+/// Stop, ended its pdu run.
 pub async fn disk_usage(
     state: State<'_, AppState>,
     path: String,
@@ -75,15 +76,15 @@ pub async fn disk_usage(
     max_items: u32,
     lane: String,
     since: Option<f64>,
-) -> Result<Measured, String> {
+) -> Result<Measured, sizes::Error> {
     let started = Instant::now();
     let (depth, max_items) = (depth.clamp(1, 32), max_items.clamp(1, 500_000));
     let since = since.map(|s| s as i64);
     let slot = state.usage.slot(&lane);
     let asked = path.clone();
-    if let Some(found) = blocking(move || Ok(crate::archive::usage(&asked, depth, max_items))).await? {
+    if let Some(found) = spawn_blocking(move || crate::archive::usage(&asked, depth, max_items)).await? {
         slot.kill();
-        let (nodes, limited, format) = found.map_err(|e| e.to_string())?;
+        let (nodes, limited, format) = found?;
         let elapsed = ms_since(started);
         return Ok(Measured {
             path,
@@ -97,7 +98,7 @@ pub async fn disk_usage(
         });
     }
     let asked = path.clone();
-    let too_old = match blocking(move || Ok(index_usage(&asked, depth, max_items, since))).await? {
+    let too_old = match spawn_blocking(move || index_usage(&asked, depth, max_items, since)).await? {
         Indexed::Map(nodes, limited, growth) => {
             // A pdu run still going in this tab is for a map no longer wanted.
             slot.kill();
@@ -124,15 +125,15 @@ pub async fn disk_usage(
     } else {
         1.0 / (max_items as f32 * 5.0)
     };
-    let (child, mut stdout) = sizes::start_worker(depth + 1, ratio, &[&path]).map_err(|e| e.to_string())?;
+    let (child, mut stdout) = sizes::start_worker(depth + 1, ratio, &[&path])?;
     let pid = slot.replace(child);
-    blocking(move || {
+    spawn_blocking(move || {
         let mut json = String::new();
         let _ = stdout.read_to_string(&mut json);
         if slot.finish(pid).is_none() {
-            return Err("cancelled".into());
+            return Err(sizes::Error::Cancelled);
         }
-        let tree = sizes::parse_tree(&json).map_err(|e| e.to_string())?;
+        let tree = sizes::parse_tree(&json)?;
         let mut nodes = biggest(pdu_nodes(tree, &path), max_items as usize);
         let own = fill_in(&mut nodes);
         let (nodes, limited) = without_folder_entries(nodes.into_iter().map(|(node, _)| node).collect(), &own, depth);
@@ -148,7 +149,7 @@ pub async fn disk_usage(
             growth: None,
         })
     })
-    .await
+    .await?
 }
 
 /// Stops the tab's pdu run (Stop, the map closed, or the tab closed).

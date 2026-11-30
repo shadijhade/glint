@@ -128,8 +128,9 @@ impl Source for CoreUsage {
             let state = app
                 .try_state::<glint_core::AppState>()
                 .ok_or_else(|| "Glint's measuring isn't ready yet".to_string())?;
-            let measured =
-                glint_core::usage::disk_usage(state, ask.path, ask.depth, ask.items, ask.lane, ask.since).await?;
+            let measured = glint_core::usage::disk_usage(state, ask.path, ask.depth, ask.items, ask.lane, ask.since)
+                .await
+                .map_err(|e| e.to_string())?;
             map_of(measured)
         });
         // Two layers: the core task may panic (outer Err), the map may not come (inner Err).
