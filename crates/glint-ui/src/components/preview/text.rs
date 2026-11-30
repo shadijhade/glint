@@ -323,13 +323,9 @@ fn converter(cx: &App) -> Convert {
                 Ok(window) => {
                     // The progress is not shown; the receiver goes, and core ignores a send that fails.
                     let (progress, _) = core_bridge::stream();
-                    core_bridge::call(glint_core::textenc::text_to_utf8(
-                        window,
-                        files,
-                        encoding,
-                        Output::Replace,
-                        progress,
-                    ))
+                    let converting =
+                        glint_core::textenc::text_to_utf8(window, files, encoding, Output::Replace, progress);
+                    core_bridge::call(async move { converting.await.map_err(|e| e.to_string()) })
                 }
                 Err(reason) => Box::pin(async move { Err(reason) }),
             })

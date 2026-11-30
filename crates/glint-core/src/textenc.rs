@@ -4,6 +4,8 @@
 //! Windows, Cyrillic on a Russian one), and encoding_rs decodes. Convert to UTF-8 rewrites such files.
 
 use crate::actions::{self, Job, Output, Progress, Report};
+use crate::fsx;
+use crate::host::async_runtime::{JoinError, spawn_blocking};
 use crate::host::ipc::Channel;
 use encoding_rs::Encoding;
 use std::path::Path;
@@ -136,6 +138,30 @@ fn region_hint() -> Option<&'static [u8]> {
     })
 }
 
+/// Why a conversion to UTF-8 couldn't start.
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    #[error(transparent)]
+    Action(#[from] actions::Error),
+    #[error(transparent)]
+    Task(#[from] JoinError),
+}
+
+/// Why a file wasn't converted. The report has the text.
+#[derive(Debug, thiserror::Error)]
+enum FileError {
+    #[error("Glint doesn't know the encoding “{0}”")]
+    UnknownEncoding(String),
+    #[error("It isn't a text file")]
+    NotText,
+    #[error("It's UTF-8 already")]
+    Utf8Already,
+    #[error("No name")]
+    NoName,
+    #[error(transparent)]
+    File(#[from] fsx::Error),
+}
+
 static STOP: AtomicBool = AtomicBool::new(false);
 
 /// Convert to UTF-8: each file read as `encoding` (or as guessed, when None) and written as UTF-8,
@@ -146,12 +172,12 @@ pub async fn text_to_utf8(
     encoding: Option<String>,
     output: Output,
     on_progress: Channel<Progress>,
-) -> Result<Report, String> {
+) -> Result<Report, Error> {
     STOP.store(false, Ordering::SeqCst);
     let owner = crate::shell::owner(&window);
-    crate::fsx::blocking(move || {
+    spawn_blocking(move || {
         let jobs: Vec<Job> = files.iter().map(Job::one).collect();
-        actions::run(
+        let report = actions::run(
             owner,
             "utf8",
             &jobs,
@@ -161,31 +187,29 @@ pub async fn text_to_utf8(
             &|p| {
                 let _ = on_progress.send(p);
             },
-            |job, _part, work| -> Result<_, String> {
+            |job, _part, work| {
                 let path = &job.inputs[0];
-                let bytes = std::fs::read(path).map_err(|e| crate::fsx::file_error(&e))?;
+                let bytes = std::fs::read(path).map_err(fsx::Error::File)?;
                 let text = match &encoding {
-                    Some(label) => {
-                        decode_as(&bytes, label).ok_or_else(|| format!("Glint doesn't know the encoding “{label}”"))?
-                    }
+                    Some(label) => decode_as(&bytes, label).ok_or_else(|| FileError::UnknownEncoding(label.clone()))?,
                     None => {
                         let decoded = decode(&bytes, false);
                         if decoded.binary {
-                            return Err("It isn't a text file".into());
+                            return Err(FileError::NotText);
                         }
                         if decoded.encoding == "UTF-8" {
-                            return Err("It's UTF-8 already".into());
+                            return Err(FileError::Utf8Already);
                         }
                         decoded.text
                     }
                 };
-                let made = work.join(path.file_name().ok_or("No name")?);
+                let made = work.join(path.file_name().ok_or(FileError::NoName)?);
                 let mut out = Vec::with_capacity(text.len() + 3);
                 if bom_wanted(path) {
                     out.extend_from_slice(&[0xEF, 0xBB, 0xBF]);
                 }
                 out.extend_from_slice(text.as_bytes());
-                std::fs::write(&made, out).map_err(|e| crate::fsx::file_error(&e))?;
+                std::fs::write(&made, out).map_err(fsx::Error::File)?;
                 if let Ok(modified) = std::fs::metadata(path).and_then(|m| m.modified()) {
                     let _ = std::fs::File::options()
                         .write(true)
@@ -194,10 +218,10 @@ pub async fn text_to_utf8(
                 }
                 Ok(vec![made])
             },
-        )
-        .map_err(|e| e.to_string())
+        )?;
+        Ok(report)
     })
-    .await
+    .await?
 }
 
 fn bom_wanted(path: &Path) -> bool {
