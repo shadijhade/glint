@@ -2,20 +2,20 @@
 //! Git, an editor, an antivirus…) for what's chosen, drawn by Windows and run by the shell, as there.
 
 use crate::host::Window;
+use crate::shell::{self, Error};
 
 /// Windows' context menu for `paths` (in one folder) at a point in the window, in CSS pixels. The shell runs
 /// what's chosen, except Rename and Delete, which come back ("rename", "delete") for Glint's own, with
 /// Undo; "none" when nothing was chosen, otherwise the item's verb ("open", "7-zip.extract"…) or "other".
-pub async fn shell_menu(window: Window, paths: Vec<String>, x: f64, y: f64) -> Result<String, String> {
-    let owner = crate::shell::owner(&window);
+pub async fn shell_menu(window: Window, paths: Vec<String>, x: f64, y: f64) -> Result<String, Error> {
+    let owner = shell::owner(&window);
     let scale = window.scale_factor().unwrap_or(1.0);
     let (x, y) = ((x * scale).round() as i32, (y * scale).round() as i32);
-    crate::shell::on_main(&window, move || imp::show(owner, &paths, x, y))
-        .await
-        .map_err(|e| e.to_string())?
+    shell::on_main(&window, move || imp::show(owner, &paths, x, y)).await?
 }
 
 mod imp {
+    use super::Error;
     use std::cell::RefCell;
     use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, WPARAM};
     use windows::Win32::Graphics::Gdi::ClientToScreen;
@@ -87,7 +87,7 @@ mod imp {
     }
 
     /// Runs on the UI thread: the window that owns the menu gets its messages there, and COM is set up.
-    pub fn show(owner: isize, paths: &[String], x: i32, y: i32) -> Result<String, String> {
+    pub fn show(owner: isize, paths: &[String], x: i32, y: i32) -> Result<String, Error> {
         let hwnd = HWND(owner as *mut _);
         // SAFETY: this is the UI thread, where COM is initialized and `hwnd`'s messages are handled. Each ID list comes
         // from `ILCreateFromPathW` and is freed once at the end; none that is null is used. The popup is destroyed
@@ -99,15 +99,14 @@ mod imp {
                 .iter()
                 .map(|p| ILCreateFromPathW(&HSTRING::from(p.as_str())))
                 .collect();
-            let shown = (|| -> Result<String, String> {
+            let shown = (|| -> Result<String, Error> {
                 if pidls.is_empty() || pidls.iter().any(|p| p.is_null()) {
-                    return Err("Some of these items no longer exist".into());
+                    return Err(Error::ItemsNotFound);
                 }
                 let list: Vec<*const ITEMIDLIST> = pidls.iter().map(|&p| p as *const _).collect();
                 let menu: IContextMenu = SHCreateShellItemArrayFromIDLists(&list)
-                    .and_then(|items| items.BindToHandler(None::<&IBindCtx>, &BHID_SFUIObject))
-                    .map_err(|e| e.message())?;
-                let popup = CreatePopupMenu().map_err(|e| e.message())?;
+                    .and_then(|items| items.BindToHandler(None::<&IBindCtx>, &BHID_SFUIObject))?;
+                let popup = CreatePopupMenu()?;
                 let (shift, ctrl) = (GetKeyState(VK_SHIFT.0 as i32) < 0, GetKeyState(VK_CONTROL.0 as i32) < 0);
                 // Rename as File Explorer has it (it comes back for Glint's own), and with Shift held, Windows'
                 // extended verbs too (Copy as path, Open in Terminal…).
@@ -115,7 +114,7 @@ mod imp {
                 let chosen = menu
                     .QueryContextMenu(popup, 0, FIRST, LAST, flags)
                     .ok()
-                    .map_err(|e| e.message())
+                    .map_err(Error::from)
                     .map(|_| {
                         let mut at = POINT { x, y };
                         let _ = ClientToScreen(hwnd, &mut at);
@@ -155,8 +154,7 @@ mod imp {
                         ptInvoke: at,
                         ..Default::default()
                     };
-                    menu.InvokeCommand(&info as *const CMINVOKECOMMANDINFOEX as *const CMINVOKECOMMANDINFO)
-                        .map_err(|e| e.message())?;
+                    menu.InvokeCommand(&info as *const CMINVOKECOMMANDINFOEX as *const CMINVOKECOMMANDINFO)?;
                     Ok(verb.unwrap_or_else(|| "other".into()))
                 });
                 let _ = DestroyMenu(popup);
