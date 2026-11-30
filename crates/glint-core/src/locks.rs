@@ -377,7 +377,30 @@ mod imp {
     #[cfg(test)]
     mod tests {
         use super::*;
+        use std::io::{self, BufRead, BufReader, Read, Write};
+        use std::os::windows::fs::OpenOptionsExt;
         use std::process::{Command, Stdio};
+
+        /// The file `holds_a_file_open` opens, set by the test that starts it.
+        const FILE: &str = "GLINT_TEST_HOLD_OPEN";
+        /// What it prints once the file is open. The test runner prints its own text first, on the same line.
+        const OPENED: &str = "the file is open";
+
+        /// A child process that keeps a file open until its stdin closes. Does nothing when run as a test.
+        #[test]
+        #[ignore = "the process another test starts"]
+        fn holds_a_file_open() {
+            let Some(path) = std::env::var_os(FILE) else { return };
+            let _file = fs::OpenOptions::new()
+                .read(true)
+                .write(true)
+                .share_mode(0)
+                .open(path)
+                .unwrap();
+            // Written directly, because the test runner captures `println!`.
+            writeln!(io::stdout(), "{OPENED}").unwrap();
+            let _ = io::stdin().read_to_end(&mut Vec::new());
+        }
 
         #[test]
         fn detects_process_locking_file() {
@@ -390,44 +413,29 @@ mod imp {
                 .map(|p| PathBuf::from(p.to_string_lossy().trim_start_matches(r"\\?\")))
                 .unwrap_or(raw_file);
 
-            // Spawn a child powershell process that holds an open handle to `locked.txt`.
-            let child = Command::new("powershell.exe")
-                .args([
-                    "-NoProfile",
-                    "-NonInteractive",
-                    "-Command",
-                    &format!(
-                        "$f = [System.IO.File]::Open('{}', 'Open', 'ReadWrite', 'None'); Start-Sleep -Seconds 30",
-                        file.display()
-                    ),
-                ])
-                .stdin(Stdio::null())
-                .stdout(Stdio::null())
+            let mut child = Command::new(std::env::current_exe().unwrap())
+                .args(["--exact", "--ignored", "locks::imp::tests::holds_a_file_open"])
+                .env(FILE, &file)
+                .stdin(Stdio::piped())
+                .stdout(Stdio::piped())
                 .stderr(Stdio::null())
-                .spawn();
+                .spawn()
+                .unwrap();
+            // Ends when the child says the file is open, or when the child exits. There is no time limit, because a
+            // slow machine can take many seconds to start a process.
+            let mut output = BufReader::new(child.stdout.take().unwrap()).lines();
+            let opened = output.any(|line| line.is_ok_and(|line| line.contains(OPENED)));
+            let report = who_locks(vec![file.to_string_lossy().into_owned()]);
+            let pid = child.id();
+            // `wait` closes the child's stdin, which ends it.
+            let _ = child.wait();
+            let _ = fs::remove_dir_all(&dir);
 
-            if let Ok(mut child) = child {
-                let child_pid = child.id();
-                // Poll until the child opens the file handle (allow up to 10s for cold CLR startup on CI VMs).
-                let mut found = false;
-                for _ in 0..125 {
-                    let report = who_locks(vec![file.to_string_lossy().into_owned()]).unwrap();
-                    if report.processes.iter().any(|p| p.pid == child_pid) {
-                        found = true;
-                        break;
-                    }
-                    std::thread::sleep(std::time::Duration::from_millis(80));
-                }
-                let _ = child.kill();
-                let _ = child.wait();
-                let _ = fs::remove_dir_all(&dir);
-                assert!(
-                    found,
-                    "Restart Manager should detect child PID {child_pid} holding locked.txt"
-                );
-            } else {
-                let _ = fs::remove_dir_all(&dir);
-            }
+            assert!(opened, "the child process didn't open locked.txt");
+            assert!(
+                report.unwrap().processes.iter().any(|p| p.pid == pid),
+                "Restart Manager should detect child PID {pid} holding locked.txt"
+            );
         }
     }
 }
