@@ -1,9 +1,10 @@
 //! CSV, TSV and JSON-lines files as the preview's tables: a slice of the file read and its columns' kinds
 //! guessed, without external crates.
 
-use crate::fsx::blocking;
+use crate::fsx;
+use crate::host::async_runtime::{JoinError, spawn_blocking};
 use std::fs::File;
-use std::io::Read;
+use std::io::{self, Read};
 use std::time::Instant;
 
 #[derive(Clone, Debug)]
@@ -25,8 +26,24 @@ pub struct TablePreview {
     pub elapsed_ms: f64,
 }
 
-pub async fn inspect_tabular(path: String, max_bytes: usize) -> Result<TablePreview, String> {
-    blocking(move || parse_tabular_file(&path, max_bytes)).await
+/// Why a file can't be shown as a table.
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    #[error("File is empty")]
+    Empty,
+    #[error("No valid JSON objects found")]
+    NoObjects,
+    /// The file couldn't be opened.
+    #[error(transparent)]
+    Open(#[from] fsx::Error),
+    #[error(transparent)]
+    Read(#[from] io::Error),
+    #[error(transparent)]
+    Task(#[from] JoinError),
+}
+
+pub async fn inspect_tabular(path: String, max_bytes: usize) -> Result<TablePreview, Error> {
+    spawn_blocking(move || parse_tabular_file(&path, max_bytes)).await?
 }
 
 fn parse_dsv_line(line: &str, delim: char) -> Vec<String> {
@@ -88,14 +105,12 @@ fn infer_column_kind(rows: &[Vec<String>], col_idx: usize) -> String {
     }
 }
 
-pub fn parse_tabular_file(path: &str, max_bytes: usize) -> Result<TablePreview, String> {
+pub fn parse_tabular_file(path: &str, max_bytes: usize) -> Result<TablePreview, Error> {
     let start = Instant::now();
     let limit = max_bytes.clamp(16 * 1024, 1024 * 1024);
-    let file = File::open(path).map_err(|e| crate::fsx::file_error(&e))?;
+    let file = File::open(path).map_err(fsx::Error::File)?;
     let mut bytes = Vec::new();
-    file.take(limit as u64 + 1)
-        .read_to_end(&mut bytes)
-        .map_err(|e| e.to_string())?;
+    file.take(limit as u64 + 1).read_to_end(&mut bytes)?;
     let truncated = bytes.len() > limit;
     bytes.truncate(limit);
 
@@ -109,7 +124,7 @@ pub fn parse_tabular_file(path: &str, max_bytes: usize) -> Result<TablePreview, 
         .collect();
 
     if lines.is_empty() {
-        return Err("File is empty".into());
+        return Err(Error::Empty);
     }
 
     let is_jsonl = path.to_ascii_lowercase().ends_with(".jsonl")
@@ -130,7 +145,7 @@ pub fn parse_tabular_file(path: &str, max_bytes: usize) -> Result<TablePreview, 
             }
         }
         if col_names.is_empty() {
-            return Err("No valid JSON objects found".into());
+            return Err(Error::NoObjects);
         }
         let rows: Vec<Vec<String>> = parsed_objs
             .into_iter()

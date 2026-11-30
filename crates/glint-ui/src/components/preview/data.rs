@@ -134,7 +134,13 @@ pub fn core_data_source() -> DataSource {
             })
         }),
         stop: Arc::new(glint_core::jq::jq_stop),
-        table: Arc::new(|path| Box::pin(glint_core::data_lens::inspect_tabular(path, TABLE_BYTES))),
+        table: Arc::new(|path| {
+            Box::pin(async {
+                glint_core::data_lens::inspect_tabular(path, TABLE_BYTES)
+                    .await
+                    .map_err(|e| e.to_string())
+            })
+        }),
         copy: core_hex_source().copy,
     }
 }
