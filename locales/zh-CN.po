@@ -1536,10 +1536,8 @@ msgid "Extract all: everything into a folder next to the archive"
 msgstr "全部解压：将全部内容解压到压缩包旁的文件夹"
 
 #: crates/glint-ui/src/components/command_bar/mod.rs
-#, fuzzy
-#| msgid "Tools: Terminal, File X-Ray, recent changes"
 msgid "Tools: File X-Ray, recent changes"
-msgstr "工具：终端、文件 X-Ray、什么在锁定、最近更改、重复文件"
+msgstr "工具：文件 X-Ray、最近更改"
 
 #. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
 #: crates/glint-ui/src/components/command_bar/mod.rs

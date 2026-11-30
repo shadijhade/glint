@@ -16,8 +16,7 @@ name = "glint_core"
 [dependencies]
 
 serde = { version = "1.0", features = ["derive"] }
-# JSON objects keep their keys' order (a package.json's scripts as written, ExifTool's tags as it lists them), as
-# in the app: GPUI turns this on in Glint.exe, so tests see what ships.
+# JSON objects keep their keys' order, as in the app: GPUI turns this on in Glint.exe, so tests see what ships.
 serde_json = { version = "1.0", features = ["preserve_order"] }
 notify = "8"
 shadui-index = { path = "../shadui-index" }

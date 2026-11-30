@@ -754,8 +754,8 @@ pub(crate) const KEPT_RECENT_TAGS: usize = 20;
 /// The longest a label's name or a tag can be in a file taken.
 const LONGEST_NAME: usize = 64;
 
-/// A settings file as written: never a secret (connections' passwords and keys stay in Windows Credential
-/// Manager, clouds' sign-ins in rclone's configuration). Parts not chosen are left out.
+/// A settings file as written: never a secret (a share's password stays in Windows Credential Manager). Parts not
+/// chosen are left out.
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SettingsFileOut<'a> {

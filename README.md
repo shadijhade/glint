@@ -244,7 +244,7 @@ A tour of what Glint does. **Every feature, in detail: [docs/features.md](docs/f
 <table>
 <tr>
 <td width="50%"><img src="screenshots/quick-look.png" alt="Quick Look showing a photo of the northern lights full size, with when, with which camera and where it was taken, and its label, tags and comment to set"></td>
-<td width="50%"><img src="screenshots/command-palette.png" alt="The command palette with photo typed: the Photos folder, then the commands that match, from the photo map to the Color Wheel"></td>
+<td width="50%"><img src="screenshots/command-palette.png" alt="The command palette with photo typed: the Photos folder, then the commands that match"></td>
 </tr>
 <tr>
 <td align="center"><b>Space</b>: Quick Look</td>
@@ -331,10 +331,8 @@ A tour of what Glint does. **Every feature, in detail: [docs/features.md](docs/f
 | Compare two files | Not available (`fc` in a terminal) | Side by side: code by its structure, pictures with a pixel diff, any file byte by byte |
 | A search from anywhere | Windows Search in the Start menu | `Ctrl+Alt+F`: every drive's names, answered by the index as you type |
 | Tabs and panes | Tabs (Windows 11) | Tabs in each pane, and two panes side by side |
-| A terminal | Open in Terminal, in a window of its own | Under the files, following the folder you're in |
-| Duplicate files | Not found | Found by size, then content; recycled, hard-linked or block-cloned |
 | Space to free | Disk Cleanup: Windows' own temporary files and caches | Below any folder: build output and package caches, empty folders, leftovers and big files |
-| A file in use | *The action can't be completed*, sometimes naming the program | The programs holding it open, and **End** to close one |
+| A file in use | *The action can't be completed*, sometimes naming the program | Its menu names the program that has it open |
 | Where did a file go? | Not shown | What was renamed, moved and deleted in the last 30 days, with where it is now |
 | A folder's past | Previous versions, one item at a time | Time Machine: shadow copies, Git commits and the change journal on one timeline, with Restore |
 | A link to a file | A shortcut, which breaks when the file moves | A `glint://` link that follows it through renames and moves on its drive |
@@ -495,7 +493,6 @@ Glint is Rust from end to end. [GPUI](https://www.gpui.rs/), the UI framework of
 -   **Quick search**: `RegisterHotKey` on a thread of its own, and a second, borderless window of the app that searches as Files does.
 -   **File operations**: Windows' `IFileOperation` (the engine Explorer uses), the clipboard formats Explorer reads, and OLE drag and drop.
 -   **Live folders**: [notify](https://github.com/notify-rs/notify) watches the folders on screen (one per pane).
--   **Terminal**: [portable-pty](https://github.com/wezterm/wezterm) runs each shell in a Windows pseudo console (ConPTY), and a thread of its own reads the output into the emulator of [alacritty_terminal](https://github.com/alacritty/alacritty), whose grid the window draws. Each shell is started so its prompt says where it is, as Windows Terminal reads it (OSC 9;9): PowerShell's own prompt is wrapped, and Command Prompt's `PROMPT` and Git Bash's `PROMPT_COMMAND` are set; Nushell says it by itself. Rust picks those (and OSC 7) out of the output, and the pane goes there. The other way, Glint types a `cd` for the shell, only while it sits at its prompt with nothing typed.
 -   **Tabs and panes**: every tab keeps its own state, and its name searches and pdu runs go in a lane of their own in Rust, so tabs and panes never stop each other's work.
 -   **Opening folders from Windows**: per-user shell verbs under `HKEY_CURRENT_USER\Software\Classes` (no administrator rights) run `Glint.exe "%V"`, and a later launch hands its folders to the window that's open (a named mutex decides which copy is first; the later one sends its folders to the first's hidden message window as `WM_COPYDATA` and ends). What Glint can't open goes back to File Explorer before any window shows. See [docs/explorer-integration.md](docs/explorer-integration.md).
 -   **Instant search**: a Windows service in Rust ([`crates/shadui-index`](crates/shadui-index), built as `shadui-index.exe`) that reads each NTFS volume's Master File Table in one sequential pass and follows its USN journal. See [docs/instant-search.md](docs/instant-search.md).

@@ -1568,12 +1568,8 @@ msgid "Extract all: everything into a folder next to the archive"
 msgstr "استخراج الكل: كل المحتوى إلى مجلد بجوار الأرشيف"
 
 #: crates/glint-ui/src/components/command_bar/mod.rs
-#, fuzzy
-#| msgid "Tools: Terminal, File X-Ray, recent changes"
 msgid "Tools: File X-Ray, recent changes"
-msgstr ""
-"الأدوات: الطرفية، X-Ray للملف، ما الذي يقفل، التغييرات الأخيرة، الملفات "
-"المكررة"
+msgstr "الأدوات: X-Ray للملف، التغييرات الأخيرة"
 
 #. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
 #: crates/glint-ui/src/components/command_bar/mod.rs
