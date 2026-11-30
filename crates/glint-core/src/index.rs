@@ -125,6 +125,7 @@ pub async fn index_count(query: String, roots: Vec<String>, max: usize) -> Resul
 /// before it kept history, and "off" when instant search doesn't run.
 /// What instant search's service remembers of renames, moves and deletions.
 pub use shadui_index::proto::{HistoryAnswer, HistoryEvent, Kind as HistoryKind};
+pub use shadui_index::update::newer;
 
 pub async fn index_history(query: String, since: f64, max: u32) -> Result<HistoryAnswer, String> {
     #[cfg(windows)]

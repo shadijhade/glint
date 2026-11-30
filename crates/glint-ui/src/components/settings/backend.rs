@@ -361,48 +361,18 @@ fn known_folder(which: Known) -> Option<String> {
     }
 }
 
-/// `1.10.0` against `1.9.5`: numbers compared as numbers (`localeCompare(.., {numeric: true})`).
-pub fn numeric_cmp(a: &str, b: &str) -> std::cmp::Ordering {
-    let parts = |s: &str| -> Vec<u64> { s.split('.').map(|p| p.parse().unwrap_or(0)).collect() };
-    let (a, b) = (parts(a), parts(b));
-    for i in 0..a.len().max(b.len()) {
-        let (x, y) = (a.get(i).copied().unwrap_or(0), b.get(i).copied().unwrap_or(0));
-        if x != y {
-            return x.cmp(&y);
-        }
-    }
-    std::cmp::Ordering::Equal
-}
-
 impl IndexInfo {
     /// Whether the service runs an older build than the app's: true after the app updated itself. (A newer
     /// one, from another account's Glint, serves this one as it is.)
     pub fn outdated(&self) -> bool {
-        let numbers = !self.app_version.is_empty()
-            && self
-                .app_version
-                .split('.')
-                .all(|p| !p.is_empty() && p.chars().all(|c| c.is_ascii_digit()));
-        self.state == IndexState::On
-            && numbers
-            && self
-                .version
-                .as_deref()
-                .is_some_and(|v| !v.is_empty() && numeric_cmp(&self.app_version, v) == std::cmp::Ordering::Greater)
+        let older = |service: &str| glint_core::index::newer(&self.app_version, service);
+        self.state == IndexState::On && self.version.as_deref().is_some_and(older)
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn versions_compare_as_numbers() {
-        use std::cmp::Ordering::*;
-        assert_eq!(numeric_cmp("0.10.0", "0.9.5"), Greater);
-        assert_eq!(numeric_cmp("1.2", "1.2.0"), Equal);
-        assert_eq!(numeric_cmp("0.9.5", "0.9.6"), Less);
-    }
 
     #[test]
     fn a_service_is_outdated_only_when_it_runs_and_is_older() {

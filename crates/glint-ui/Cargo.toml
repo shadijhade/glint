@@ -33,6 +33,7 @@ markdown = { version = "1.0.0" }
 # Already in the build (the index service's self-update, glint-core's downloads): the updater checks the installer's
 # minisign signature with the key the releases are signed with, and downloads over rustls.
 minisign-verify = "0.3"
+semver = { workspace = true }
 reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider", "system-proxy", "stream"] }
 windows = { workspace = true, features = [
     "Win32_UI_WindowsAndMessaging",

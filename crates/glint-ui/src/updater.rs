@@ -55,8 +55,8 @@ mod scoop;
 use crate::kit::prelude::*;
 use crate::{core_bridge, persistence, t, theme};
 use minisign_verify::{Error as MinisignError, PublicKey, Signature};
+use semver::{BuildMetadata, Version};
 use serde::{Deserialize, Serialize};
-use std::cmp::Ordering;
 use std::collections::HashMap;
 use std::ffi::OsString;
 use std::future::Future;
@@ -123,91 +123,13 @@ const READY_FILE: &str = "ready.json";
 
 // ---- Versions ---------------------------------------------------------------------------------------------
 
-/// A version number as releases write them: dotted numbers, an optional `-pre.release`, an ignored `+build`.
-/// Compared the way semver does, so `0.10.0 > 0.9.5` and `1.0.0-beta < 1.0.0` (the plugin's comparison).
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Version {
-    numbers: Vec<u64>,
-    pre: Vec<String>,
-}
-
-impl Version {
-    /// Reads `1.2.3`, `v1.2.3`, `1.2.3-rc.1`, `1.2.3+build`. `None` for anything else, an empty part included.
-    pub fn parse(text: &str) -> Option<Version> {
-        let text = text.trim();
-        let text = text
-            .strip_prefix('v')
-            .or_else(|| text.strip_prefix('V'))
-            .unwrap_or(text);
-        let text = text.split('+').next().unwrap_or("");
-        let (numbers, pre) = match text.split_once('-') {
-            Some((numbers, pre)) => (numbers, Some(pre)),
-            None => (text, None),
-        };
-        let numbers = numbers
-            .split('.')
-            .map(|part| {
-                (!part.is_empty() && part.bytes().all(|b| b.is_ascii_digit()))
-                    .then(|| part.parse::<u64>().ok())
-                    .flatten()
-            })
-            .collect::<Option<Vec<u64>>>()?;
-        let pre = match pre {
-            Some("") => return None,
-            Some(pre) => pre.split('.').map(str::to_string).collect(),
-            None => Vec::new(),
-        };
-        if pre.iter().any(|part| part.is_empty()) {
-            return None;
-        }
-        Some(Version { numbers, pre })
-    }
-
-    /// Whether this is a release (no `-pre` part), which is all GitHub's fallback accepts.
-    pub fn is_release(&self) -> bool {
-        self.pre.is_empty()
-    }
-}
-
-impl PartialOrd for Version {
-    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
-        Some(self.cmp(other))
-    }
-}
-
-impl Ord for Version {
-    fn cmp(&self, other: &Self) -> Ordering {
-        let length = self.numbers.len().max(other.numbers.len());
-        for i in 0..length {
-            let a = self.numbers.get(i).copied().unwrap_or(0);
-            let b = other.numbers.get(i).copied().unwrap_or(0);
-            match a.cmp(&b) {
-                Ordering::Equal => {}
-                different => return different,
-            }
-        }
-        match (self.pre.is_empty(), other.pre.is_empty()) {
-            (true, true) => Ordering::Equal,
-            // A pre-release comes before its release.
-            (false, true) => Ordering::Less,
-            (true, false) => Ordering::Greater,
-            (false, false) => {
-                for (a, b) in self.pre.iter().zip(&other.pre) {
-                    let order = match (a.parse::<u64>(), b.parse::<u64>()) {
-                        (Ok(a), Ok(b)) => a.cmp(&b),
-                        // Numbers come before words.
-                        (Ok(_), Err(_)) => Ordering::Less,
-                        (Err(_), Ok(_)) => Ordering::Greater,
-                        (Err(_), Err(_)) => a.cmp(b),
-                    };
-                    if order != Ordering::Equal {
-                        return order;
-                    }
-                }
-                self.pre.len().cmp(&other.pre.len())
-            }
-        }
-    }
+/// A version as a release or its tag writes it: semver's, with or without a `v` in front. Its build part (`+…`)
+/// goes, as it doesn't say which of two versions is newer.
+fn parse_version(text: &str) -> Option<Version> {
+    let text = text.trim();
+    let mut version = Version::parse(text.strip_prefix(['v', 'V']).unwrap_or(text)).ok()?;
+    version.build = BuildMetadata::EMPTY;
+    Some(version)
 }
 
 // ---- What the feed says -----------------------------------------------------------------------------------
@@ -275,7 +197,7 @@ pub struct Release {
 pub fn parse_manifest(text: &str) -> Result<Release, String> {
     let manifest: Manifest = serde_json::from_str(text).map_err(|e| format!("latest.json isn't readable: {e}"))?;
     let version = manifest.version.trim().trim_start_matches('v').to_string();
-    if Version::parse(&version).is_none() {
+    if parse_version(&version).is_none() {
         return Err(format!("latest.json has no usable version ({})", manifest.version));
     }
     let platform = manifest.platforms.as_ref().and_then(|platforms| {
@@ -319,7 +241,7 @@ fn from_github(text: &str, current: &Version) -> Result<Option<Available>, Strin
     let latest: Latest = serde_json::from_str(text).map_err(|e| format!("GitHub's answer isn't readable: {e}"))?;
     let tag = latest.tag_name.unwrap_or_default();
     let version = tag.strip_prefix('v').unwrap_or(&tag).to_string();
-    let newer = Version::parse(&version).is_some_and(|v| v.is_release() && !version.contains('+') && v > *current);
+    let newer = parse_version(&version).is_some_and(|v| v.pre.is_empty() && !version.contains('+') && v > *current);
     Ok(newer.then(|| Available {
         url: latest.html_url.unwrap_or_else(|| Available::release_page(&version)),
         version,
@@ -370,7 +292,7 @@ pub async fn find(source: &dyn Source, policy: Policy, current: &Version) -> Res
         Ok(None) => return Ok(None),
         Ok(Some(text)) => {
             if let Ok(release) = parse_manifest(&text) {
-                let newer = Version::parse(&release.version).is_some_and(|v| v > *current);
+                let newer = parse_version(&release.version).is_some_and(|v| v > *current);
                 return Ok(newer.then(|| Available {
                     url: Available::release_page(&release.version),
                     version: release.version,
@@ -646,10 +568,7 @@ fn check_signed_version(trusted_comment: &str, announced: &str) -> Result<(), Re
     else {
         return Err(Refusal::NoSignedVersion);
     };
-    let same = match (
-        Version::parse(signed.trim_start_matches('v')),
-        Version::parse(announced.trim_start_matches('v')),
-    ) {
+    let same = match (parse_version(signed), parse_version(announced)) {
         (Some(signed), Some(announced)) => signed == announced,
         _ => signed == announced,
     };
@@ -1257,10 +1176,7 @@ impl Updater {
     /// A model that has looked at nothing yet. [`Updater::start`] begins the checking.
     pub fn new(source: Arc<dyn Source>, launcher: Arc<dyn Launcher>, hooks: Hooks, config: Config) -> Self {
         // A build whose own version can't be read counts as version 0, so any release is newer.
-        let current = Version::parse(&config.current).unwrap_or(Version {
-            numbers: vec![0],
-            pre: Vec::new(),
-        });
+        let current = parse_version(&config.current).unwrap_or(Version::new(0, 0, 0));
         let status = match config.policy {
             Policy::Store => Status::Store,
             Policy::Off => Status::Off,
@@ -1461,7 +1377,7 @@ impl Updater {
         // An install started last time that left an older version running didn't take (the setup program stopped,
         // or Scoop did): that version waits for Restart now, which shows what goes wrong.
         if let Some(installing) = self.marks.installing.clone() {
-            if Version::parse(&installing).is_some_and(|wanted| wanted > self.current) {
+            if parse_version(&installing).is_some_and(|wanted| wanted > self.current) {
                 self.failed_before = Some(installing);
             } else {
                 self.marks.installing = None;
@@ -1471,7 +1387,7 @@ impl Updater {
         if changed {
             self.save_marks(cx);
         }
-        let went_up = match before.as_deref().map(Version::parse) {
+        let went_up = match before.as_deref().map(parse_version) {
             Some(Some(before)) => before < self.current,
             Some(None) => true,
             None => returning,
@@ -1501,7 +1417,7 @@ impl Updater {
 
     /// At start: how this copy's last update through Scoop went. A failure is said; the update is still offered.
     fn scoop_said(&mut self, outcome: scoop::Outcome, cx: &mut Context<Self>) {
-        let arrived = Version::parse(&outcome.target).is_some_and(|target| self.current >= target);
+        let arrived = parse_version(&outcome.target).is_some_and(|target| self.current >= target);
         if outcome.ok || arrived || self.marks.scoop_told.as_deref() == Some(outcome.target.as_str()) {
             return;
         }
@@ -1518,7 +1434,7 @@ impl Updater {
             None => "Scoop didn't update Glint".to_string(),
         };
         self.install_error = Some(reason.clone());
-        let url = Version::parse(&outcome.target)
+        let url = parse_version(&outcome.target)
             .map(|_| Available::release_page(&outcome.target))
             .unwrap_or_else(|| RELEASES.to_string());
         cx.emit(UpdaterEvent::Failed { reason, url });
@@ -1538,7 +1454,7 @@ impl Updater {
         let behind = sibling
             .version
             .as_deref()
-            .and_then(Version::parse)
+            .and_then(parse_version)
             .is_some_and(|version| version < self.current);
         if !behind {
             return;
@@ -2110,7 +2026,7 @@ impl Updater {
 
 /// Whether version `a` is newer than `b` (both readable).
 fn is_newer(a: &str, b: &str) -> bool {
-    matches!((Version::parse(a), Version::parse(b)), (Some(a), Some(b)) if a > b)
+    matches!((parse_version(a), parse_version(b)), (Some(a), Some(b)) if a > b)
 }
 
 fn unix_seconds(time: SystemTime) -> u64 {
@@ -2271,7 +2187,7 @@ fn keep_or_clear(dir: &Path, current: &Version, key: &str) -> Option<(ReadyRecor
         .ok()
         .and_then(|text| serde_json::from_str(&text).ok());
     let kept = record.and_then(|record| {
-        let newer = Version::parse(&record.version).is_some_and(|version| version > *current);
+        let newer = parse_version(&record.version).is_some_and(|version| version > *current);
         // The file is named by its address; a record naming anything else isn't followed.
         let path = dir.join(file_name(&record.url));
         let named = file_name(&record.url) == record.file;
@@ -2374,7 +2290,7 @@ pub fn dry_run() -> Option<String> {
     }
     std::env::var("GLINT_UPDATE_DRY_RUN")
         .ok()
-        .filter(|version| Version::parse(version).is_some())
+        .filter(|version| parse_version(version).is_some())
 }
 
 /// The dry run's [`Launcher`]: it says what it would start, and starts nothing.
@@ -2927,27 +2843,26 @@ pub(crate) mod tests {
     }
 
     fn version(text: &str) -> Version {
-        Version::parse(text).expect("a version")
+        parse_version(text).expect("a version")
     }
 
     // ---- Versions and the feed
 
     #[test]
-    fn versions_compare_like_semver() {
+    fn versions_compare_as_semver_says() {
         assert!(version("0.10.0") > version("0.9.5"));
         assert!(version("v1.0.0") == version("1.0.0"));
         assert!(version("1.0.0") > version("1.0.0-beta.2"));
         assert!(version("1.0.0-beta.10") > version("1.0.0-beta.2"));
         assert!(version("1.0.0-beta") > version("1.0.0-alpha"));
-        assert!(version("1.0.1") > version("1.0"));
-        assert_eq!(version("1.0.0+build.5").cmp(&version("1.0.0")), Ordering::Equal);
+        assert_eq!(version("1.0.0+build.5"), version("1.0.0"));
         assert!(version("2.0.0") > version("1.99.99"));
     }
 
     #[test]
     fn versions_that_are_not_versions_do_not_parse() {
-        for bad in ["", "v", "1..2", "1.2.x", "latest", "1.0.0-", "1.0.0-a..b", "-1"] {
-            assert!(Version::parse(bad).is_none(), "{bad:?} parsed");
+        for bad in ["", "v", "1.2", "1..2", "1.2.x", "latest", "1.0.0-", "1.0.0-a..b", "-1"] {
+            assert!(parse_version(bad).is_none(), "{bad:?} parsed");
         }
     }
 

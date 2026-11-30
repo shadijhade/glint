@@ -104,22 +104,14 @@ pub fn check(data: &[u8], signature: &str, key: &str) -> Result<Signed, UpdateEr
     })
 }
 
-/// A version's three numbers (`0.10.0`); None for anything else.
-fn numbers(version: &str) -> Option<[u64; 3]> {
-    let mut parts = version.split('.');
-    let mut out = [0; 3];
-    for n in &mut out {
-        let part = parts
-            .next()
-            .filter(|p| !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit()))?;
-        *n = part.parse().ok()?;
-    }
-    parts.next().is_none().then_some(out)
-}
-
-/// Whether `version` is later than `than`, both three numbers; false when either isn't.
+/// Whether `version` is later than `than`, both of them releases (`0.10.0`, no pre-release or build part); false
+/// when either isn't.
 pub fn newer(version: &str, than: &str) -> bool {
-    matches!((numbers(version), numbers(than)), (Some(a), Some(b)) if a > b)
+    let release = |text| {
+        let version = semver::Version::parse(text).ok()?;
+        (version.pre.is_empty() && version.build.is_empty()).then_some(version)
+    };
+    matches!((release(version), release(than)), (Some(a), Some(b)) if a > b)
 }
 
 /// Checks a service executable sent to replace the running one, whose version is `running`: signed with
@@ -504,6 +496,7 @@ pub(crate) mod tests {
             "1..2",
             "-1.0.0",
             "0.10.0-beta",
+            "0.10.0+build",
             " 1.0.0",
         ] {
             assert!(!newer(odd, "0.0.1"), "{odd}");

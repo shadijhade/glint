@@ -133,31 +133,11 @@ impl SearchIndex {
         self.ready.contains(&drive)
     }
 
-    /// Whether the app's version is newer than the service's, comparing their numbers as numbers. A newer service (from
-    /// another account's Glint) serves this app as it is.
+    /// Whether the app's version is newer than the service's. A newer service (from another account's Glint) serves
+    /// this app as it is.
     pub fn outdated_by(on: bool, service: Option<&str>, app: &str) -> bool {
-        let numbers = !app.is_empty()
-            && app
-                .split('.')
-                .all(|p| !p.is_empty() && p.chars().all(|c| c.is_ascii_digit()));
-        let Some(service) = service.filter(|s| !s.is_empty()) else {
-            return false;
-        };
-        on && numbers && numeric_cmp(app, service) == std::cmp::Ordering::Greater
+        on && service.is_some_and(|service| glint_core::index::newer(app, service))
     }
-}
-
-/// `0.10.0` against `0.9.5`: numbers compared as numbers (`localeCompare(.., { numeric: true })`).
-fn numeric_cmp(a: &str, b: &str) -> std::cmp::Ordering {
-    let parts = |s: &str| -> Vec<u64> { s.split('.').map(|p| p.parse().unwrap_or(0)).collect() };
-    let (a, b) = (parts(a), parts(b));
-    for i in 0..a.len().max(b.len()) {
-        let (x, y) = (a.get(i).copied().unwrap_or(0), b.get(i).copied().unwrap_or(0));
-        if x != y {
-            return x.cmp(&y);
-        }
-    }
-    std::cmp::Ordering::Equal
 }
 
 /// What searching has to tell the person that is not about one file. The workspace words them with `t!`.
@@ -204,7 +184,7 @@ mod tests {
         assert!(!SearchIndex::outdated_by(true, None, "0.10.0"));
         assert!(
             !SearchIndex::outdated_by(true, Some("0.9.5"), "0.10.0-beta"),
-            "only plain numbers compare"
+            "only releases compare"
         );
     }
 }
