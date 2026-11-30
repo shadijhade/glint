@@ -43,7 +43,6 @@ windows = { version = "0.62", features = [
     "Win32_Storage_Vss",
     "Win32_System_Com",
     "Win32_System_Console",
-    "Win32_System_Environment",
     "Win32_System_IO",
     "Win32_System_Ioctl",
     "Win32_System_Memory",

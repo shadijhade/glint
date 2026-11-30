@@ -6,18 +6,17 @@
 //! stop Windows, or the apps it holds, from working.
 
 use crate::client::{ElevatedError, run_elevated};
-use crate::win::{self, os_error, wide};
+use crate::win::{self, LocalMemory, Sid, os_error, wide};
 use std::io;
 use std::path::PathBuf;
-use windows::Win32::Foundation::{ERROR_ACCESS_DENIED, ERROR_SUCCESS, HLOCAL, LocalFree, WIN32_ERROR};
+use windows::Win32::Foundation::{ERROR_ACCESS_DENIED, ERROR_SUCCESS, WIN32_ERROR};
 use windows::Win32::Security::Authorization::{
-    ConvertStringSidToSidW, EXPLICIT_ACCESS_W, GRANT_ACCESS, GetNamedSecurityInfoW, NO_MULTIPLE_TRUSTEE,
-    SE_FILE_OBJECT, SetEntriesInAclW, SetNamedSecurityInfoW, TRUSTEE_IS_SID, TRUSTEE_IS_USER, TRUSTEE_W,
+    EXPLICIT_ACCESS_W, GRANT_ACCESS, GetNamedSecurityInfoW, NO_MULTIPLE_TRUSTEE, SE_FILE_OBJECT, SetEntriesInAclW,
+    SetNamedSecurityInfoW, TRUSTEE_IS_SID, TRUSTEE_IS_USER, TRUSTEE_W,
 };
 use windows::Win32::Security::{
     ACL, DACL_SECURITY_INFORMATION, GetSecurityDescriptorControl, PROTECTED_DACL_SECURITY_INFORMATION,
-    PSECURITY_DESCRIPTOR, PSID, SE_DACL_PROTECTED, SUB_CONTAINERS_AND_OBJECTS_INHERIT,
-    UNPROTECTED_DACL_SECURITY_INFORMATION,
+    PSECURITY_DESCRIPTOR, SE_DACL_PROTECTED, SUB_CONTAINERS_AND_OBJECTS_INHERIT, UNPROTECTED_DACL_SECURITY_INFORMATION,
 };
 use windows::Win32::Storage::FileSystem::{
     FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_REPARSE_POINT, FILE_GENERIC_EXECUTE, FILE_GENERIC_READ, GetDriveTypeW,
@@ -76,19 +75,6 @@ fn win32(error: WIN32_ERROR) -> Result<(), Failure> {
     }
 }
 
-/// Memory Windows handed out with LocalAlloc, freed when dropped.
-struct Local(*mut core::ffi::c_void);
-
-impl Drop for Local {
-    fn drop(&mut self) {
-        if !self.0.is_null() {
-            // SAFETY: the pointer is one Windows allocated for this value with `LocalAlloc` (a SID, a security
-            // descriptor or an ACL); it isn't null (checked) and is freed once.
-            unsafe { LocalFree(Some(HLOCAL(self.0))) };
-        }
-    }
-}
-
 /// Whether `path` is a folder on a drive of this PC (not a share, not a link to somewhere else).
 fn local_folder(path: &str) -> Result<(), Failure> {
     let a_root = |root: &&str| root.starts_with(|c: char| c.is_ascii_alphabetic()) && root.ends_with(":\\");
@@ -111,23 +97,14 @@ fn local_folder(path: &str) -> Result<(), Failure> {
 /// Gives the account `sid` read access to the folder `path` and everything in it, keeping whatever
 /// else its permissions say (whether it inherits its parent's too, and every other entry).
 pub fn grant(path: &str, sid: &str) -> Result<(), Failure> {
-    if !win::is_sid(sid) {
-        return Err(Failure::Other(io::Error::new(
-            io::ErrorKind::InvalidInput,
-            "not a user's SID",
-        )));
-    }
+    let user = Sid::parse(sid)?;
     local_folder(path)?;
     let name = wide(path);
-    // SAFETY: each of the three things Windows allocates here (the SID, the security descriptor, the new ACL) goes into
-    // a `Local` as soon as it exists, so it is freed once on every way out, after its last use. `dacl` points into the
-    // descriptor and is used only while that lives, and the trustee's name is the SID, as `TRUSTEE_IS_SID` says. The
-    // strings end in a NUL and outlive their calls.
+    // SAFETY: the security descriptor and the new ACL, which Windows allocates with `LocalAlloc`, each go into a
+    // `LocalMemory` as soon as they exist, so each is freed once, after its last use. `dacl` points into the
+    // descriptor and is only used while that lives. The trustee's name is the SID, as `TRUSTEE_IS_SID` says, and
+    // `user` outlives the calls. `name` ends in a NUL and outlives the calls.
     unsafe {
-        let mut user = PSID::default();
-        ConvertStringSidToSidW(PCWSTR(wide(sid).as_ptr()), &mut user).map_err(|e| Failure::Other(os_error(e)))?;
-        let _user = Local(user.0);
-
         let mut dacl: *mut ACL = std::ptr::null_mut();
         let mut sd = PSECURITY_DESCRIPTOR::default();
         win32(GetNamedSecurityInfoW(
@@ -140,7 +117,7 @@ pub fn grant(path: &str, sid: &str) -> Result<(), Failure> {
             None,
             &mut sd,
         ))?;
-        let _sd = Local(sd.0);
+        let _sd = LocalMemory::new(sd.0);
         let (mut control, mut revision) = (0u16, 0u32);
         GetSecurityDescriptorControl(sd, &mut control, &mut revision).map_err(|e| Failure::Other(os_error(e)))?;
         // Set as it was: a folder that doesn't inherit its parent's permissions mustn't start to.
@@ -159,12 +136,12 @@ pub fn grant(path: &str, sid: &str) -> Result<(), Failure> {
                 MultipleTrusteeOperation: NO_MULTIPLE_TRUSTEE,
                 TrusteeForm: TRUSTEE_IS_SID,
                 TrusteeType: TRUSTEE_IS_USER,
-                ptstrName: PWSTR(user.0 as *mut u16),
+                ptstrName: PWSTR(user.as_psid().0.cast()),
             },
         };
         let mut granted: *mut ACL = std::ptr::null_mut();
         win32(SetEntriesInAclW(Some(&[access]), Some(dacl), &mut granted))?;
-        let _granted = Local(granted.cast());
+        let _granted = LocalMemory::new(granted.cast());
         // Windows passes the new entry on to everything inside that inherits its folder's permissions.
         win32(SetNamedSecurityInfoW(
             PCWSTR(name.as_ptr()),

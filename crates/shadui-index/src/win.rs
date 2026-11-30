@@ -1,6 +1,6 @@
 //! Small safe wrappers over the Win32 calls the service, the installer and the client share.
 
-use std::ffi::OsStr;
+use std::ffi::{OsStr, c_void};
 use std::fs::File;
 use std::io;
 use std::os::windows::ffi::OsStrExt;
@@ -12,14 +12,15 @@ use windows::Win32::Security::Authorization::{
     GetSecurityInfo, SDDL_REVISION_1, SE_KERNEL_OBJECT,
 };
 use windows::Win32::Security::{
-    GetTokenInformation, OWNER_SECURITY_INFORMATION, PSECURITY_DESCRIPTOR, PSID, SECURITY_ATTRIBUTES,
-    SECURITY_MAX_SID_SIZE, TOKEN_ELEVATION, TOKEN_QUERY, TOKEN_USER, TokenElevation, TokenUser,
+    AdjustTokenPrivileges, GetTokenInformation, LookupPrivilegeValueW, OWNER_SECURITY_INFORMATION,
+    PSECURITY_DESCRIPTOR, PSID, SE_PRIVILEGE_ENABLED, SECURITY_ATTRIBUTES, SECURITY_MAX_SID_SIZE, TOKEN_ACCESS_MASK,
+    TOKEN_ADJUST_PRIVILEGES, TOKEN_ELEVATION, TOKEN_PRIVILEGES, TOKEN_QUERY, TOKEN_USER, TokenElevation, TokenUser,
 };
 use windows::Win32::System::Com::CoTaskMemFree;
 use windows::Win32::System::Registry::{
-    HKEY, HKEY_LOCAL_MACHINE, KEY_READ, KEY_WRITE, REG_MULTI_SZ, REG_OPTION_NON_VOLATILE, REG_SZ, REG_VALUE_TYPE,
-    RRF_RT_REG_EXPAND_SZ, RRF_RT_REG_MULTI_SZ, RRF_RT_REG_SZ, RegCloseKey, RegCreateKeyExW, RegDeleteValueW,
-    RegGetValueW, RegSetValueExW,
+    HKEY, HKEY_LOCAL_MACHINE, KEY_READ, KEY_WRITE, REG_MULTI_SZ, REG_OPTION_NON_VOLATILE, REG_ROUTINE_FLAGS, REG_SZ,
+    REG_VALUE_TYPE, RRF_RT_REG_EXPAND_SZ, RRF_RT_REG_MULTI_SZ, RRF_RT_REG_SZ, RegCloseKey, RegCreateKeyExW,
+    RegDeleteValueW, RegGetValueW, RegSetValueExW,
 };
 use windows::Win32::System::Threading::{
     GetCurrentProcess, GetCurrentThread, OpenProcessToken, SetThreadInformation,
@@ -98,16 +99,54 @@ impl From<File> for Handle {
     }
 }
 
-fn process_token() -> io::Result<Handle> {
+/// Memory that Windows allocated with `LocalAlloc`, freed when dropped.
+pub struct LocalMemory(*mut c_void);
+
+impl LocalMemory {
+    /// # Safety
+    /// `memory` must be null or allocated with `LocalAlloc`, and nothing else may free it.
+    pub unsafe fn new(memory: *mut c_void) -> Self {
+        LocalMemory(memory)
+    }
+}
+
+impl Drop for LocalMemory {
+    fn drop(&mut self) {
+        // SAFETY: the memory is null, which is ignored, or allocated with `LocalAlloc` and only freed here.
+        unsafe { LocalFree(Some(HLOCAL(self.0))) };
+    }
+}
+
+/// Opens this process's token.
+fn process_token(access: TOKEN_ACCESS_MASK) -> io::Result<Handle> {
     let mut token = HANDLE::default();
     // SAFETY: the process's own pseudo-handle; `token` is a local the call writes.
-    unsafe { OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &mut token) }.map_err(os_error)?;
+    unsafe { OpenProcessToken(GetCurrentProcess(), access, &mut token) }.map_err(os_error)?;
     Ok(Handle(token))
+}
+
+/// Enables a privilege of this process by name, such as "SeBackupPrivilege". It can only enable one the process
+/// already has.
+pub fn enable_privilege(name: &str) -> io::Result<()> {
+    let token = process_token(TOKEN_ADJUST_PRIVILEGES | TOKEN_QUERY)?;
+    let name = wide(name);
+    let mut privileges = TOKEN_PRIVILEGES {
+        PrivilegeCount: 1,
+        ..Default::default()
+    };
+    let privilege = &mut privileges.Privileges[0];
+    privilege.Attributes = SE_PRIVILEGE_ENABLED;
+    // SAFETY: `name` ends in a NUL and outlives the call, and the LUID is a local.
+    unsafe { LookupPrivilegeValueW(PCWSTR::null(), PCWSTR(name.as_ptr()), &mut privilege.Luid) }.map_err(os_error)?;
+    // SAFETY: `token` is open, and `privileges` is a local that holds the one privilege it counts.
+    unsafe { AdjustTokenPrivileges(token.0, false, Some(&privileges), 0, None, None) }.map_err(os_error)
 }
 
 /// Whether this process runs with an administrator's full token (after the UAC prompt).
 pub fn is_elevated() -> bool {
-    let Ok(token) = process_token() else { return false };
+    let Ok(token) = process_token(TOKEN_QUERY) else {
+        return false;
+    };
     let mut elevation = TOKEN_ELEVATION::default();
     let mut len = 0;
     // SAFETY: `token` is open; `elevation` is a local of the size passed, the structure `TokenElevation` fills, and
@@ -132,11 +171,9 @@ unsafe fn sid_string(sid: PSID) -> io::Result<String> {
     let mut text = PWSTR::null();
     // SAFETY: `sid` is valid by this function's contract, and `text` is a local the call writes.
     unsafe { ConvertSidToStringSidW(sid, &mut text) }.map_err(os_error)?;
-    // SAFETY: the call succeeded, so `text` is a NUL-terminated string Windows allocated for us.
-    let result = unsafe { text.to_string() }.map_err(|_| io::Error::other("unreadable SID"));
-    // SAFETY: that string, copied above, is freed once, with `LocalFree` as the call documents.
-    unsafe { LocalFree(Some(HLOCAL(text.0 as _))) };
-    result
+    let _memory = LocalMemory(text.0.cast());
+    // SAFETY: the call succeeded, so `text` ends in a NUL. `_memory` frees it after this.
+    unsafe { text.to_string() }.map_err(|_| io::Error::other("unreadable SID"))
 }
 
 /// A `TOKEN_USER` followed by room for the longest SID, which its pointer refers to (winnt.h's `SE_TOKEN_USER`).
@@ -148,7 +185,7 @@ struct TokenUserAndSid {
 
 /// The user this process runs as, e.g. "S-1-5-21-…-1001".
 pub fn current_user_sid() -> io::Result<String> {
-    let token = process_token()?;
+    let token = process_token(TOKEN_QUERY)?;
     let mut info = TokenUserAndSid {
         user: TOKEN_USER::default(),
         sid: [0; SECURITY_MAX_SID_SIZE as usize],
@@ -170,24 +207,36 @@ pub fn current_user_sid() -> io::Result<String> {
     unsafe { sid_string(info.user.User.Sid) }
 }
 
-/// Whether `text` is a SID Windows accepts (and nothing that could smuggle other SDDL in).
+/// A SID converted from text.
+pub struct Sid(LocalMemory);
+
+impl Sid {
+    /// Converts `text`, such as "S-1-5-18". Anything but "S-1-", digits and dashes is refused, so `text` can't add
+    /// other SDDL to a security descriptor that includes it.
+    pub fn parse(text: &str) -> io::Result<Sid> {
+        if !text.starts_with("S-1-") || !text.bytes().skip(4).all(|b| b.is_ascii_digit() || b == b'-') {
+            return Err(io::Error::new(io::ErrorKind::InvalidInput, "not a user's SID"));
+        }
+        let text = wide(text);
+        let mut sid = PSID::default();
+        // SAFETY: `text` ends in a NUL and outlives the call, and `sid` is a local the call writes.
+        unsafe { ConvertStringSidToSidW(PCWSTR(text.as_ptr()), &mut sid) }.map_err(os_error)?;
+        Ok(Sid(LocalMemory(sid.0)))
+    }
+
+    /// Valid while `self` lives.
+    pub fn as_psid(&self) -> PSID {
+        PSID(self.0.0)
+    }
+}
+
+/// Whether `text` is a SID that Windows accepts.
 pub fn is_sid(text: &str) -> bool {
-    if !text.starts_with("S-1-") || !text.bytes().skip(4).all(|b| b.is_ascii_digit() || b == b'-') {
-        return false;
-    }
-    let mut sid = PSID::default();
-    // SAFETY: the text ends in a NUL, and the temporary that holds it lives until the call has returned; `sid` is a
-    // local the call writes.
-    let ok = unsafe { ConvertStringSidToSidW(PCWSTR(wide(text).as_ptr()), &mut sid) }.is_ok();
-    if ok {
-        // SAFETY: the call succeeded, so `sid` is memory Windows allocated for us with `LocalAlloc`: freed once, here.
-        unsafe { LocalFree(Some(HLOCAL(sid.0))) };
-    }
-    ok
+    Sid::parse(text).is_ok()
 }
 
 /// A security descriptor built from SDDL, to create an object with.
-pub struct SecurityDescriptor(PSECURITY_DESCRIPTOR);
+pub struct SecurityDescriptor(LocalMemory);
 
 // SAFETY: the descriptor is memory this value alone owns, allocated by Windows and freed once when it drops.
 unsafe impl Send for SecurityDescriptor {}
@@ -196,19 +245,14 @@ unsafe impl Sync for SecurityDescriptor {}
 
 impl SecurityDescriptor {
     pub fn from_sddl(sddl: &str) -> io::Result<Self> {
+        let sddl = wide(sddl);
         let mut sd = PSECURITY_DESCRIPTOR::default();
-        // SAFETY: the text ends in a NUL, and the temporary that holds it lives until the call has returned; `sd` is a
-        // local the call writes.
+        // SAFETY: `sddl` ends in a NUL and outlives the call, and `sd` is a local the call writes.
         unsafe {
-            ConvertStringSecurityDescriptorToSecurityDescriptorW(
-                PCWSTR(wide(sddl).as_ptr()),
-                SDDL_REVISION_1,
-                &mut sd,
-                None,
-            )
+            ConvertStringSecurityDescriptorToSecurityDescriptorW(PCWSTR(sddl.as_ptr()), SDDL_REVISION_1, &mut sd, None)
         }
         .map_err(os_error)?;
-        Ok(SecurityDescriptor(sd))
+        Ok(SecurityDescriptor(LocalMemory(sd.0)))
     }
 
     /// Valid while `self` lives.
@@ -218,14 +262,6 @@ impl SecurityDescriptor {
             lpSecurityDescriptor: self.0.0,
             bInheritHandle: false.into(),
         }
-    }
-}
-
-impl Drop for SecurityDescriptor {
-    fn drop(&mut self) {
-        // SAFETY: the descriptor is memory Windows allocated with `LocalAlloc` for this value alone (`from_sddl` keeps
-        // none that failed): freed once, here.
-        unsafe { LocalFree(Some(HLOCAL(self.0.0))) };
     }
 }
 
@@ -250,12 +286,9 @@ pub fn owner_of(handle: HANDLE) -> io::Result<String> {
     if err != ERROR_SUCCESS {
         return Err(io::Error::from_raw_os_error(err.0 as i32));
     }
-    // SAFETY: the call succeeded, so `owner` points to the owner's SID inside `sd`, which is freed only below.
-    let result = unsafe { sid_string(owner) };
-    // SAFETY: the call succeeded, so `sd` is memory Windows allocated with `LocalAlloc`; `owner` pointed into it and
-    // was read just above. It is freed once.
-    unsafe { LocalFree(Some(HLOCAL(sd.0))) };
-    result
+    let _memory = LocalMemory(sd.0);
+    // SAFETY: the call succeeded, so `owner` points to the owner's SID in `sd`. `_memory` frees `sd` after this.
+    unsafe { sid_string(owner) }
 }
 
 pub fn known_folder(id: &GUID) -> io::Result<PathBuf> {
@@ -314,44 +347,36 @@ impl Key {
         Ok(Key(key))
     }
 
-    fn get(&self, name: &str, flags: windows::Win32::System::Registry::REG_ROUTINE_FLAGS) -> io::Result<Vec<u16>> {
+    /// Reads a value of one of the types in `types`.
+    fn get(&self, name: &str, types: REG_ROUTINE_FLAGS) -> io::Result<Vec<u16>> {
         let name = wide(name);
-        let mut len = 0u32;
-        let mut kind = REG_VALUE_TYPE::default();
-        // SAFETY: the key is open as long as `self`; `name` ends in a NUL and outlives the call; with no buffer the
-        // call only writes the type and the size, into two locals.
-        reg(unsafe {
-            RegGetValueW(
-                self.0,
-                None,
-                PCWSTR(name.as_ptr()),
-                flags,
-                Some(&mut kind),
-                None,
-                Some(&mut len),
-            )
-        })?;
-        let mut buf = vec![0u16; (len as usize).div_ceil(2)];
-        // SAFETY: as above, and `buf` holds at least the `len` bytes the call is told (it is `u16`s, rounded up).
-        reg(unsafe {
-            RegGetValueW(
-                self.0,
-                None,
-                PCWSTR(name.as_ptr()),
-                flags,
-                Some(&mut kind),
-                Some(buf.as_mut_ptr() as *mut _),
-                Some(&mut len),
-            )
-        })?;
-        buf.truncate(len as usize / 2);
+        let read = |buf: Option<&mut [u16]>| {
+            let mut len = buf.as_deref().map_or(0, |buf| size_of_val(buf) as u32);
+            let buf = buf.map(|buf| buf.as_mut_ptr().cast());
+            // SAFETY: the key is open as long as `self`, and `name` ends in a NUL and outlives the call. `len` is the
+            // buffer's size in bytes. Without a buffer, the call only writes the value's size to `len`.
+            reg(unsafe { RegGetValueW(self.0, None, PCWSTR(name.as_ptr()), types, None, buf, Some(&mut len)) })
+                .map(|()| len as usize)
+        };
+        let mut buf = vec![0u16; read(None)?.div_ceil(2)];
+        let len = read(Some(&mut buf))?;
+        buf.truncate(len / 2);
         Ok(buf)
+    }
+
+    fn set(&self, name: &str, kind: REG_VALUE_TYPE, value: &[u16]) -> io::Result<()> {
+        let name = wide(name);
+        let value: Vec<u8> = value.iter().flat_map(|u| u.to_le_bytes()).collect();
+        // SAFETY: the key is open as long as `self`, and `name` ends in a NUL and outlives the call.
+        reg(unsafe { RegSetValueExW(self.0, PCWSTR(name.as_ptr()), None, kind, Some(&value)) })
     }
 
     /// A REG_SZ or REG_EXPAND_SZ value (expanded).
     pub fn string(&self, name: &str) -> io::Result<String> {
         let buf = self.get(name, RRF_RT_REG_SZ | RRF_RT_REG_EXPAND_SZ)?;
-        Ok(String::from_utf16_lossy(&buf).trim_end_matches('\0').to_string())
+        // Windows expands a value in place, which can leave characters of the original after the NUL.
+        let text = buf.split(|&unit| unit == 0).next().unwrap_or_default();
+        Ok(String::from_utf16_lossy(text))
     }
 
     pub fn strings(&self, name: &str) -> io::Result<Vec<String>> {
@@ -364,10 +389,7 @@ impl Key {
     }
 
     pub fn set_string(&self, name: &str, value: &str) -> io::Result<()> {
-        let bytes: Vec<u8> = wide(value).iter().flat_map(|u| u.to_le_bytes()).collect();
-        // SAFETY: the key is open as long as `self`; the name ends in a NUL, and the temporary that holds it lives
-        // until the call has returned; the data goes as a slice.
-        reg(unsafe { RegSetValueExW(self.0, PCWSTR(wide(name).as_ptr()), None, REG_SZ, Some(&bytes)) })
+        self.set(name, REG_SZ, &wide(value))
     }
 
     /// Deletes a value; one that isn't there is fine. True if there was one.
@@ -382,16 +404,10 @@ impl Key {
     }
 
     pub fn set_strings(&self, name: &str, values: &[String]) -> io::Result<()> {
-        let mut data: Vec<u16> = Vec::new();
-        for value in values {
-            data.extend(value.encode_utf16());
-            data.push(0);
-        }
-        data.push(0);
-        let bytes: Vec<u8> = data.iter().flat_map(|u| u.to_le_bytes()).collect();
-        // SAFETY: the key is open as long as `self`; the name ends in a NUL, and the temporary that holds it lives
-        // until the call has returned; the data goes as a slice.
-        reg(unsafe { RegSetValueExW(self.0, PCWSTR(wide(name).as_ptr()), None, REG_MULTI_SZ, Some(&bytes)) })
+        // Each string ends in a NUL, and one more ends the list.
+        let mut list: Vec<u16> = values.iter().flat_map(wide).collect();
+        list.push(0);
+        self.set(name, REG_MULTI_SZ, &list)
     }
 }
 
@@ -402,9 +418,7 @@ pub fn data_dir() -> io::Result<PathBuf> {
         r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList\S-1-5-18",
         false,
     )?;
-    let profile = profiles.string("ProfileImagePath")?;
-    let profile = expand(&profile);
-    Ok(PathBuf::from(profile)
+    Ok(PathBuf::from(profiles.string("ProfileImagePath")?)
         .join("AppData")
         .join("Local")
         .join("ShadUI Ripgrep")
@@ -431,22 +445,10 @@ pub fn windows_version() -> String {
     format!("Windows {release} {edition} {} (build {build})", get("DisplayVersion"))
 }
 
-/// Expands %VARIABLES% the way Windows does.
-fn expand(text: &str) -> String {
-    use windows::Win32::System::Environment::ExpandEnvironmentStringsW;
-    let source = wide(text);
-    let mut buf = vec![0u16; 1024];
-    // SAFETY: `source` ends in a NUL and outlives the call; the buffer goes as a slice, with its length.
-    let len = unsafe { ExpandEnvironmentStringsW(PCWSTR(source.as_ptr()), Some(&mut buf)) } as usize;
-    if len == 0 || len > buf.len() {
-        return text.to_string();
-    }
-    String::from_utf16_lossy(&buf[..len - 1])
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use windows::Win32::System::Registry::{REG_EXPAND_SZ, REG_PROCESS_APPKEY, RegLoadAppKeyW};
 
     #[test]
     fn knows_who_it_runs_as() {
@@ -462,6 +464,53 @@ mod tests {
     fn builds_security_descriptors() {
         assert!(SecurityDescriptor::from_sddl("D:P(A;;GA;;;SY)(A;;GA;;;BA)(A;;0x12019b;;;S-1-5-11)").is_ok());
         assert!(SecurityDescriptor::from_sddl("D:P(A;;GA;;;not-a-sid)").is_err());
+    }
+
+    #[test]
+    fn writes_and_reads_registry_values() {
+        // A hive loaded from a file, so nothing is written to this PC's registry.
+        let dir = std::env::temp_dir().join(format!("shadui-index-registry-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = wide(dir.join("hive"));
+        let mut hive = HKEY::default();
+        // SAFETY: `file` ends in a NUL and outlives the call, and `hive` is a local.
+        reg(unsafe {
+            RegLoadAppKeyW(
+                PCWSTR(file.as_ptr()),
+                &mut hive,
+                (KEY_READ | KEY_WRITE).0,
+                REG_PROCESS_APPKEY,
+                None,
+            )
+        })
+        .unwrap();
+        let key = Key(hive);
+        assert_eq!(key.string("Package").unwrap_err().kind(), io::ErrorKind::NotFound);
+        assert!(!key.delete("Package").unwrap());
+        for text in ["Glint.Tést_4cqh9yg7jc6m4", ""] {
+            key.set_string("Package", text).unwrap();
+            assert_eq!(key.string("Package").unwrap(), text);
+        }
+        for users in [
+            vec![],
+            vec!["S-1-5-18".to_string()],
+            vec!["S-1-5-18".into(), "S-1-5-19".into()],
+        ] {
+            key.set_strings("Users", &users).unwrap();
+            assert_eq!(key.strings("Users").unwrap(), users);
+        }
+        assert!(
+            key.string("Users").is_err() && key.strings("Package").is_err(),
+            "the wrong type"
+        );
+        key.set("Profile", REG_EXPAND_SZ, &wide(r"%SystemRoot%\config"))
+            .unwrap();
+        let expanded = format!(r"{}\config", std::env::var("SystemRoot").unwrap());
+        assert_eq!(key.string("Profile").unwrap(), expanded);
+        assert!(key.delete("Package").unwrap());
+        assert!(key.string("Package").is_err());
+        drop(key);
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

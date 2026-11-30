@@ -12,7 +12,7 @@
 
 use crate::le;
 use crate::tree::{Builder, FIRST_USER_RECORD, ROOT, RecordState, Tree, make_ref};
-use crate::win::{Handle, os_error, wide};
+use crate::win::{self, Handle, os_error};
 use std::collections::{HashMap, VecDeque};
 use std::fs;
 use std::io::{self, Read, Write};
@@ -20,14 +20,13 @@ use std::os::windows::fs::OpenOptionsExt;
 use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Condvar, Mutex, mpsc};
-use windows::Win32::Foundation::{ERROR_NO_MORE_FILES, HANDLE};
+use windows::Win32::Foundation::ERROR_NO_MORE_FILES;
 use windows::Win32::Storage::FileSystem::{
     ExtendedFileIdType, FILE_BASIC_INFO, FILE_FLAG_BACKUP_SEMANTICS, FILE_ID_128, FILE_ID_DESCRIPTOR,
     FILE_ID_DESCRIPTOR_0, FILE_ID_INFO, FILE_LIST_DIRECTORY, FILE_READ_ATTRIBUTES, FILE_SHARE_DELETE, FILE_SHARE_READ,
     FILE_SHARE_WRITE, FILE_STANDARD_INFO, FileBasicInfo, FileIdExtdDirectoryInfo, FileIdExtdDirectoryRestartInfo,
     FileIdInfo, FileNameInfo, FileStandardInfo, GetFileInformationByHandleEx, OpenFileById, SYNCHRONIZE,
 };
-use windows::core::PCWSTR;
 
 const FILE_ATTRIBUTE_DIRECTORY: u32 = 0x10;
 const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x400;
@@ -119,39 +118,6 @@ impl Ids {
 
 fn file_id(id: &FILE_ID_128) -> u128 {
     u128::from_le_bytes(id.Identifier)
-}
-
-/// SeBackupPrivilege, which the service holds, switched on: folders open whoever they belong to.
-fn enable_backup_privilege() {
-    use windows::Win32::Security::{
-        AdjustTokenPrivileges, LookupPrivilegeValueW, SE_PRIVILEGE_ENABLED, TOKEN_ADJUST_PRIVILEGES, TOKEN_PRIVILEGES,
-        TOKEN_QUERY,
-    };
-    use windows::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
-    // SAFETY: the token is opened for this process and owned by `token` until the block ends; `privileges` is a local
-    // with room for the one privilege it says it holds; `name` ends in a NUL and outlives the lookup.
-    unsafe {
-        let mut token = HANDLE::default();
-        if OpenProcessToken(GetCurrentProcess(), TOKEN_ADJUST_PRIVILEGES | TOKEN_QUERY, &mut token).is_err() {
-            return;
-        }
-        let token = Handle(token);
-        let mut privileges = TOKEN_PRIVILEGES {
-            PrivilegeCount: 1,
-            ..Default::default()
-        };
-        let name = wide("SeBackupPrivilege");
-        if LookupPrivilegeValueW(
-            PCWSTR::null(),
-            PCWSTR(name.as_ptr()),
-            &mut privileges.Privileges[0].Luid,
-        )
-        .is_ok()
-        {
-            privileges.Privileges[0].Attributes = SE_PRIVILEGE_ENABLED;
-            let _ = AdjustTokenPrivileges(token.0, false, Some(&privileges), 0, None, None);
-        }
-    }
 }
 
 fn open_dir(path: &str) -> io::Result<Handle> {
@@ -253,7 +219,8 @@ pub(crate) fn entries(
 /// Reads the whole volume `letter:` into an index, with the record numbers it gave each id.
 /// `progress` gets (items found, 0) and returns false to stop.
 pub fn scan(letter: char, progress: &(dyn Fn(u64, u64) -> bool + Sync)) -> io::Result<(Tree, Ids)> {
-    enable_backup_privilege();
+    // The service has this privilege. It lets the walk open folders that belong to other users.
+    let _ = win::enable_privilege("SeBackupPrivilege");
     let root_path = format!(r"\\?\{letter}:\");
     let root = {
         let handle = open_dir(&root_path)?;
