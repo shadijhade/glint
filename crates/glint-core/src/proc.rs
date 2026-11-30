@@ -139,9 +139,14 @@ fn helpers() -> Option<&'static Job> {
     HELPERS.as_ref()
 }
 
+/// A bundled tool that isn't anywhere [`locate`] looks.
+#[derive(Debug, thiserror::Error)]
+#[error("{0}.exe is missing next to the app; reinstall the app")]
+pub struct Missing(&'static str);
+
 /// A bundled CLI tool (`rg`, `fd`), run without a console window. Start it with [`spawn_tool`].
-pub fn tool(name: &str) -> Result<Command, String> {
-    let (exe, _) = locate(name).ok_or_else(|| format!("{name}.exe is missing next to the app; reinstall the app"))?;
+pub fn tool(name: &'static str) -> Result<Command, Missing> {
+    let (exe, _) = locate(name).ok_or(Missing(name))?;
     let mut command = Command::new(exe);
     no_window(&mut command);
     Ok(command)
@@ -287,12 +292,12 @@ unsafe impl Sync for Job {}
 impl Job {
     /// One that also holds its process to `memory` and to no child processes of its own: jq's, the RAR
     /// worker's and Documents search's workers' (doctext.rs).
-    pub(crate) fn new(memory: usize) -> Result<Self, String> {
+    pub(crate) fn new(memory: usize) -> windows::core::Result<Self> {
         use windows::Win32::System::JobObjects::*;
         // SAFETY: the job handle is new and owned by `job` (closed when it drops, also on the error path); `info` is a
         // local, passed with its own size.
         unsafe {
-            let job = Job(CreateJobObjectW(None, windows::core::PCWSTR::null()).map_err(|e| e.to_string())?);
+            let job = Job(CreateJobObjectW(None, windows::core::PCWSTR::null())?);
             let mut info = JOBOBJECT_EXTENDED_LIMIT_INFORMATION::default();
             info.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_PROCESS_MEMORY
                 | JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
@@ -305,19 +310,18 @@ impl Job {
                 JobObjectExtendedLimitInformation,
                 &info as *const _ as *const _,
                 std::mem::size_of_val(&info) as u32,
-            )
-            .map_err(|e| e.to_string())?;
+            )?;
             Ok(job)
         }
     }
 
     /// One that only ends what it holds: programs that mustn't outlive Glint.
-    pub(crate) fn ending() -> Result<Self, String> {
+    pub(crate) fn ending() -> windows::core::Result<Self> {
         use windows::Win32::System::JobObjects::*;
         // SAFETY: the job handle is new and owned by `job` (closed when it drops, also on the error path); `info` is a
         // local, passed with its own size.
         unsafe {
-            let job = Job(CreateJobObjectW(None, windows::core::PCWSTR::null()).map_err(|e| e.to_string())?);
+            let job = Job(CreateJobObjectW(None, windows::core::PCWSTR::null())?);
             let mut info = JOBOBJECT_EXTENDED_LIMIT_INFORMATION::default();
             info.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
             SetInformationJobObject(
@@ -325,13 +329,12 @@ impl Job {
                 JobObjectExtendedLimitInformation,
                 &info as *const _ as *const _,
                 std::mem::size_of_val(&info) as u32,
-            )
-            .map_err(|e| e.to_string())?;
+            )?;
             Ok(job)
         }
     }
 
-    pub(crate) fn assign(&self, child: &Child) -> Result<(), String> {
+    pub(crate) fn assign(&self, child: &Child) -> windows::core::Result<()> {
         use std::os::windows::io::AsRawHandle;
         // SAFETY: the job's handle is open as long as `self`, and the child's as long as the borrowed `Child`.
         unsafe {
@@ -339,7 +342,6 @@ impl Job {
                 self.0,
                 windows::Win32::Foundation::HANDLE(child.as_raw_handle()),
             )
-            .map_err(|e| e.to_string())
         }
     }
 }
@@ -400,6 +402,15 @@ mod tests {
         let _ = child.wait();
         looked.unwrap();
         assert!(inside.as_bool(), "rg isn't in the job that ends it with Glint");
+    }
+
+    #[test]
+    fn names_a_missing_tool() {
+        let missing = tool("glint-no-such-tool").unwrap_err();
+        assert_eq!(
+            missing.to_string(),
+            "glint-no-such-tool.exe is missing next to the app; reinstall the app"
+        );
     }
 
     #[test]

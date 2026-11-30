@@ -14,7 +14,7 @@
 
 use crate::fsx::ms_since;
 use crate::host::async_runtime::{JoinError, spawn_blocking};
-use crate::proc::Slot;
+use crate::proc::{Missing, Slot};
 use serde::Serialize;
 use std::cmp::Reverse;
 use std::collections::{HashMap, HashSet};
@@ -31,6 +31,8 @@ pub enum Error {
     /// Stop, or a newer scan in the same tab.
     #[error("cancelled")]
     Cancelled,
+    #[error(transparent)]
+    FdMissing(#[from] Missing),
     #[error("Failed to start fd: {0}")]
     StartFd(io::Error),
     #[error("Failed to open fd's output")]
@@ -39,7 +41,7 @@ pub enum Error {
     StartMeasuring(io::Error),
     #[error("Couldn't read the sizes")]
     MeasuringOutput,
-    /// From `proc` and `sizes`, whose errors are still text.
+    /// From `sizes`, whose errors are still text.
     #[error("{0}")]
     Other(String),
     #[error(transparent)]
@@ -537,7 +539,7 @@ fn fd_paths(
     skip: &[&str],
     run: &Run,
 ) -> Result<Vec<String>, Error> {
-    let mut command = crate::proc::tool("fd").map_err(Error::Other)?;
+    let mut command = crate::proc::tool("fd")?;
     command
         .args(["--color=never", "--absolute-path", "--no-ignore"])
         .args(flags);

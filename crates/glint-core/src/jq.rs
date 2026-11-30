@@ -274,7 +274,7 @@ fn query(path: String, format: String, filter: String) -> Result<Queried, String
         Ok(job) => job,
         Err(e) => {
             let _ = child.kill();
-            return Err(e);
+            return Err(e.to_string());
         }
     };
     let me = QUERIES.fetch_add(1, Ordering::Relaxed) + 1;

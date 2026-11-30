@@ -538,7 +538,7 @@ fn any_service_reads(terms: &[String], filters: &Filters) -> bool {
 /// Searches `roots` with fd, streaming what it finds. Returns whether it hit `options.max_results`.
 fn search_fd(slot: &Slot, roots: &[String], query: &str, options: &FindOptions, out: &mut Out) -> Result<bool, String> {
     let args = fd_args(query, roots, options)?;
-    let mut command = crate::proc::tool("fd")?;
+    let mut command = crate::proc::tool("fd").map_err(|e| e.to_string())?;
     command
         .args(&args)
         // fd prints "/" separators when it thinks it runs under MSYS (e.g. a dev build started from Git Bash).

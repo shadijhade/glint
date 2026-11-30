@@ -360,7 +360,7 @@ pub async fn run_ripgrep_batched(
     let search = state.search.clone();
     fsx::blocking(move || {
         let folder = text_folder(&request.path)?;
-        let mut command = proc::tool("rg")?;
+        let mut command = proc::tool("rg").map_err(|e| e.to_string())?;
         command
             .args(rg_args(&request, &folder))
             .stdin(Stdio::null())
