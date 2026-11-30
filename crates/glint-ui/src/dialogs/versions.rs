@@ -50,12 +50,28 @@ pub fn core_source(cx: &App) -> Source {
     let need = move || host.clone().ok_or_else(|| "Windows didn't answer".to_string());
     let (h1, h2) = (need.clone(), need);
     Source {
-        previous: Arc::new(|path| Box::pin(glint_core::versions::previous_versions(path))),
+        previous: Arc::new(|path| {
+            Box::pin(async {
+                glint_core::versions::previous_versions(path)
+                    .await
+                    .map_err(|e| e.to_string())
+            })
+        }),
         restore: Arc::new(move |from, to, replace| {
             let window = h1();
-            Box::pin(async move { glint_core::versions::restore_version(window?, from, to, replace).await })
+            Box::pin(async move {
+                glint_core::versions::restore_version(window?, from, to, replace)
+                    .await
+                    .map_err(|e| e.to_string())
+            })
         }),
-        version_copy: Arc::new(|path| Box::pin(glint_core::versions::version_copy(path))),
+        version_copy: Arc::new(|path| {
+            Box::pin(async {
+                glint_core::versions::version_copy(path)
+                    .await
+                    .map_err(|e| e.to_string())
+            })
+        }),
         open_item: Arc::new(move |path| {
             let window = h2();
             Box::pin(async move {

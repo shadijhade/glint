@@ -32,9 +32,8 @@ pub enum Error {
     NotAFile,
     #[error("File content is no longer on disk in the USN journal")]
     NotOnDisk,
-    /// From `versions`, whose errors are still text.
-    #[error("{0}")]
-    Version(String),
+    #[error(transparent)]
+    Version(#[from] crate::versions::Error),
     #[error(transparent)]
     Index(#[from] shadui_index::client::Error),
     #[error(transparent)]
@@ -270,9 +269,7 @@ fn inspect_usn_moment(folder: &str, moment: &Moment, now_entries: &[FileEntry]) 
 pub async fn restore_item(window: Window, folder: String, item: TimeEntry, replace: bool) -> Result<String, Error> {
     let dest = join_path(&folder, &item.name);
     match item.restore {
-        RestoreSource::ShadowPath(from) => crate::versions::restore_version(window, from, dest, replace)
-            .await
-            .map_err(Error::Version),
+        RestoreSource::ShadowPath(from) => Ok(crate::versions::restore_version(window, from, dest, replace).await?),
         RestoreSource::UsnMoved { now_path, was_path } => {
             let owner = shell::owner(&window);
             spawn_blocking(move || {
@@ -306,7 +303,7 @@ pub async fn stage_item(item: TimeEntry) -> Result<String, Error> {
         return Err(Error::NotAFile);
     }
     match item.restore {
-        RestoreSource::ShadowPath(path) => crate::versions::version_copy(path).await.map_err(Error::Version),
+        RestoreSource::ShadowPath(path) => Ok(crate::versions::version_copy(path).await?),
         RestoreSource::UsnMoved { now_path, .. } => now_path.filter(|p| Path::new(p).is_file()).ok_or(Error::NotOnDisk),
     }
 }

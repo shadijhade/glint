@@ -150,9 +150,12 @@ pub enum Error {
     /// Windows couldn't sign in to a share.
     #[error(transparent)]
     Share(#[from] Refusal),
-    /// An error from `versions`, where errors are still text.
-    #[error("{0}")]
-    Other(String),
+    /// An item in a shadow copy has no name to copy it under.
+    #[error("{0} has no name")]
+    NoName(String),
+    /// An item couldn't be copied out of a shadow copy.
+    #[error("Couldn't copy {name}: {error}")]
+    CopyOut { name: String, error: io::Error },
 }
 
 impl From<windows::core::Error> for Error {
@@ -291,12 +294,12 @@ pub async fn file_op(window: Window, op: FileOp) -> Result<Performed, Error> {
         if let FileOp::Copy { sources, dest } = &op
             && sources.iter().any(|s| shadow(s))
         {
-            return crate::versions::copy_out(sources, dest).map_err(Error::Other);
+            return crate::versions::copy_out(sources, dest);
         }
         if let FileOp::CopyInto { items } = &op
             && items.iter().any(|b| shadow(&b.path))
         {
-            return crate::versions::copy_into(items).map_err(Error::Other);
+            return crate::versions::copy_into(items);
         }
         // A preview handler may hold the file open: what's moved, renamed or deleted goes from the preview first.
         let leaving: Vec<String> = match &op {

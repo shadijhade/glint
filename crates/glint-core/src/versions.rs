@@ -4,8 +4,11 @@
 //! itself when Glint runs as an administrator, or else are found by name. A copy is read-only; restoring
 //! copies out of it, and a replaced item goes to the Recycle Bin first.
 
+use crate::host::async_runtime::{JoinError, spawn_blocking};
+use crate::shell;
 use glint_model::cut::after_prefix;
 use shadui_index::shadow::{DEVICES, Snapshot};
+use std::io;
 use std::path::{Path, PathBuf};
 
 #[derive(Clone, Debug)]
@@ -23,6 +26,30 @@ pub struct Version {
     pub modified: i64,
     /// The item is gone now.
     pub gone: bool,
+}
+
+/// Why previous versions couldn't be listed, or one couldn't be restored or copied to open.
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    #[error("Previous versions are for what's on this PC's drives")]
+    NotOnADrive,
+    #[error("That isn't a previous version")]
+    NotAVersion,
+    #[error("No file named")]
+    NoName,
+    #[error("Couldn't restore it: {0}")]
+    Restore(io::Error),
+    #[error("Couldn't copy it out: {0}")]
+    CopyOut(io::Error),
+    #[error(transparent)]
+    Fsx(#[from] crate::fsx::Error),
+    /// The item to replace couldn't go to the Recycle Bin.
+    #[error(transparent)]
+    Recycle(#[from] shell::Error),
+    #[error(transparent)]
+    Io(#[from] io::Error),
+    #[error(transparent)]
+    Task(#[from] JoinError),
 }
 
 /// What follows `DEVICES` (in any case) in `path`; None when it doesn't start so.
@@ -56,13 +83,13 @@ pub fn snapshots() -> Vec<Snapshot> {
 
 /// A file or folder in each shadow copy that has it, newest first: a file only where it differs from
 /// the copy after it (and from now), a folder in every copy.
-pub async fn previous_versions(path: String) -> Result<Vec<Version>, String> {
-    crate::fsx::blocking(move || {
-        let path = crate::fsx::normalize(&path).map_err(|e| e.to_string())?;
+pub async fn previous_versions(path: String) -> Result<Vec<Version>, Error> {
+    spawn_blocking(move || {
+        let path = crate::fsx::normalize(&path)?;
         let (drive, rest) = path
             .split_at_checked(2)
             .filter(|(drive, _)| drive.ends_with(':'))
-            .ok_or("Previous versions are for what's on this PC's drives")?;
+            .ok_or(Error::NotOnADrive)?;
         let (drive, rest) = (drive.to_ascii_uppercase(), rest.trim_start_matches('\\'));
         let now = crate::fsx::stat(&path);
         let mut out: Vec<Version> = Vec::new();
@@ -93,7 +120,7 @@ pub async fn previous_versions(path: String) -> Result<Vec<Version>, String> {
         }
         Ok(out)
     })
-    .await
+    .await?
 }
 
 /// Copies an item out of a shadow copy to `to`: beside what's there under the next free name, or, with
@@ -103,48 +130,48 @@ pub async fn restore_version(
     from: String,
     to: String,
     replace: bool,
-) -> Result<String, String> {
-    let owner = crate::shell::owner(&window);
-    crate::fsx::blocking(move || {
+) -> Result<String, Error> {
+    let owner = shell::owner(&window);
+    spawn_blocking(move || {
         if !is_shadow(&from) {
-            return Err("That isn't a previous version".into());
+            return Err(Error::NotAVersion);
         }
-        let to = crate::fsx::normalize(&to).map_err(|e| e.to_string())?;
+        let to = crate::fsx::normalize(&to)?;
         let mut target = PathBuf::from(&to);
         if std::fs::symlink_metadata(&target).is_ok() {
             if replace {
-                crate::shell::recycle(owner, vec![to.clone()]).map_err(|e| e.to_string())?;
+                shell::recycle(owner, vec![to.clone()])?;
             } else {
                 target = crate::queue::free_name(&target);
             }
         }
-        copy_tree(Path::new(&from), &target).map_err(|e| format!("Couldn't restore it: {e}"))?;
+        copy_tree(Path::new(&from), &target).map_err(Error::Restore)?;
         Ok(target.to_string_lossy().into_owned())
     })
-    .await
+    .await?
 }
 
 /// A file from a shadow copy, copied to a temp folder (read-only) for its app to open: apps can't open
 /// it where it is.
-pub async fn version_copy(path: String) -> Result<String, String> {
-    crate::fsx::blocking(move || {
+pub async fn version_copy(path: String) -> Result<String, Error> {
+    spawn_blocking(move || {
         if !is_shadow(&path) {
-            return Err("That isn't a previous version".into());
+            return Err(Error::NotAVersion);
         }
         let source = Path::new(&path);
-        let name = source.file_name().ok_or("No file named")?;
+        let name = source.file_name().ok_or(Error::NoName)?;
         let copy = std::env::temp_dir()
             .join("Glint")
             .join("Previous versions")
             .join(stamp(&path))
             .join(name);
         if let Some(dir) = copy.parent() {
-            std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+            std::fs::create_dir_all(dir)?;
         }
         if std::fs::symlink_metadata(&copy).is_ok() {
             crate::queue::clear_read_only(&copy);
         }
-        std::fs::copy(source, &copy).map_err(|e| format!("Couldn't copy it out: {e}"))?;
+        std::fs::copy(source, &copy).map_err(Error::CopyOut)?;
         if let Ok(meta) = std::fs::metadata(&copy) {
             let mut permissions = meta.permissions();
             permissions.set_readonly(true);
@@ -152,7 +179,7 @@ pub async fn version_copy(path: String) -> Result<String, String> {
         }
         Ok(copy.to_string_lossy().into_owned())
     })
-    .await
+    .await?
 }
 
 /// The copy's own folder name (HarddiskVolumeShadowCopy3), so versions of one file from two copies
@@ -166,42 +193,48 @@ fn stamp(path: &str) -> String {
 
 /// Copy (paste, drag, the other pane) out of a shadow copy: each item into `dest`, under the next free
 /// name when the name's taken.
-pub fn copy_out(sources: &[String], dest: &str) -> Result<crate::shell::Performed, String> {
+pub fn copy_out(sources: &[String], dest: &str) -> Result<shell::Performed, shell::Error> {
     let mut items = Vec::new();
     for source in sources {
         let name = Path::new(source)
             .file_name()
-            .ok_or_else(|| format!("{source} has no name"))?;
+            .ok_or_else(|| shell::Error::NoName(source.clone()))?;
         let mut target = Path::new(dest).join(name);
         if std::fs::symlink_metadata(&target).is_ok() {
             target = crate::queue::free_name(&target);
         }
-        copy_tree(Path::new(source), &target).map_err(|e| format!("Couldn't copy {}: {e}", name.to_string_lossy()))?;
-        items.push(crate::shell::Done {
+        copy_tree(Path::new(source), &target).map_err(|error| shell::Error::CopyOut {
+            name: name.to_string_lossy().into_owned(),
+            error,
+        })?;
+        items.push(shell::Done {
             from: source.clone(),
             to: Some(target.to_string_lossy().into_owned()),
         });
     }
-    Ok(crate::shell::Performed { completed: true, items })
+    Ok(shell::Performed { completed: true, items })
 }
 
 /// Compare panes' Sync out of a shadow copy: each item into its folder as its name, replacing (what's
 /// replaced goes to the Recycle Bin first).
-pub fn copy_into(items: &[crate::shell::Back]) -> Result<crate::shell::Performed, String> {
+pub fn copy_into(items: &[shell::Back]) -> Result<shell::Performed, shell::Error> {
     let mut done = Vec::new();
     for item in items {
         let target = Path::new(&item.folder).join(&item.name);
         if std::fs::symlink_metadata(&target).is_ok() {
-            crate::shell::recycle(0, vec![target.to_string_lossy().into_owned()]).map_err(|e| e.to_string())?;
+            shell::recycle(0, vec![target.to_string_lossy().into_owned()])?;
         }
-        std::fs::create_dir_all(&item.folder).map_err(|e| e.to_string())?;
-        copy_tree(Path::new(&item.path), &target).map_err(|e| format!("Couldn't copy {}: {e}", item.name))?;
-        done.push(crate::shell::Done {
+        std::fs::create_dir_all(&item.folder)?;
+        copy_tree(Path::new(&item.path), &target).map_err(|error| shell::Error::CopyOut {
+            name: item.name.clone(),
+            error,
+        })?;
+        done.push(shell::Done {
             from: item.path.clone(),
             to: Some(target.to_string_lossy().into_owned()),
         });
     }
-    Ok(crate::shell::Performed {
+    Ok(shell::Performed {
         completed: true,
         items: done,
     })
@@ -263,6 +296,25 @@ mod tests {
             crate::fsx::normalize(r"\\192.168.1.6\share\公司相关\").unwrap(),
             r"\\192.168.1.6\share\公司相关"
         );
+    }
+
+    #[test]
+    fn says_why_an_item_cannot_be_copied() {
+        let open = |path: &str| crate::host::async_runtime::block_on(version_copy(path.into())).unwrap_err();
+        assert!(matches!(open(r"C:\Users\a.txt"), Error::NotAVersion));
+        let no_name = r"\\?\GLOBALROOT\Device\HarddiskVolumeShadowCopy3\..";
+        assert!(matches!(open(no_name), Error::NoName));
+
+        // Neither item can be copied, so the folder isn't made.
+        let dir = std::env::temp_dir().join(format!("glint-versions-none-{}", std::process::id()));
+        let copy = |source: &str| copy_out(&[source.to_string()], &dir.to_string_lossy()).unwrap_err();
+        assert!(matches!(&copy(no_name), shell::Error::NoName(name) if name == no_name));
+        let missing = copy(&dir.join("missing.txt").to_string_lossy());
+        assert!(
+            matches!(&missing, shell::Error::CopyOut { name, .. } if name == "missing.txt"),
+            "{missing}"
+        );
+        assert!(!dir.exists());
     }
 
     #[test]
