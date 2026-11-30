@@ -336,21 +336,6 @@ fn older(have: &str, pinned: &str) -> bool {
     a < b
 }
 
-/// The tools Glint downloaded whose pinned release is newer, by the [`VERSION_FILE`] beside each: nothing is run,
-/// so it's cheap enough for a check a while after start (the suggestion to update them). Copies downloaded before
-/// 0.13 wrote that file are left to Settings → Tools, which asks them.
-pub fn updates_ready() -> Vec<&'static str> {
-    TOOLS
-        .iter()
-        .filter(|tool| {
-            let Some(folder) = folder_of(tool.id) else { return false };
-            let program = folder.join(format!("{}.exe", tool.exe));
-            program.is_file() && recorded_version(&program).is_some_and(|v| older(&v, tool.release.version))
-        })
-        .map(|tool| tool.name)
-        .collect()
-}
-
 /// Every tool, where it runs from and its version (each asked at once, so a slow one doesn't hold the rest).
 pub async fn tools_status() -> Result<Vec<ToolStatus>, String> {
     blocking(|| {

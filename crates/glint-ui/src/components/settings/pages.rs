@@ -1,7 +1,7 @@
 //! Settings' pages: what the list on the left offers, in groups, and which sections each page shows; and the
 //! search that finds a setting by its words.
 //!
-//! Settings opens on the Overview (how Glint is set up, with suggestions); a section asked for
+//! Settings opens on the Overview (how Glint is set up, at a glance); a section asked for
 //! (`open_at("settings-about")`) opens the page that has it. Each page is short enough to read at a glance, so
 //! one page is drawn at a time rather than all ~150 rows in one long column.
 //!

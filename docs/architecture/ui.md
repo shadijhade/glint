@@ -181,16 +181,6 @@ The menus and the dock say true things about what the pointer is on.
 - **The dock folds, it is never cut.** Beside the island each end is told its room (`Wide::beside`): the selection's words go from one line to two short ones (what is selected, then what is known of it), then end in an ellipsis, then go; the chip and the work line go from their words to fewer words to their picture alone. The island keeps Paste's word until its fifth fold. A new piece of the dock says what it does at each of those widths, and a test holds it (`status_bar/tests_aware.rs`).
 - **What a menu opens over builds its tooltip with `kit::tooltip_under`** (the list's cells, the grid's tiles, the columns' rows): GPUI asks for a tooltip half a second after the pointer came to rest, the pointer rests where the right-click was, and the row's name would open over the menu.
 
-## What Glint suggests (`crate::suggestions`)
-
-Most people never open Settings: a setting worth turning on, or a quicker way, is put forward when it would have helped.
-
-- **It comes from a fact or from a moment.** A fact is how the PC is set up (`Facts`, `all`: asked at start and by Settings' Overview). A moment is something the person just did (`moments::Moment`, decided by `moments::after`, a function of what this run has seen, the moment and the settings: every rule is a test). Views don't push suggestion notifications themselves; they say what happened (`moments::noticed`, or an `ExplorerEvent` that `moments::heard` reads).
-- **Its button does the thing** and never just opens Settings, unless the thing is a page of choices (the labels, an AI agent's setup). A setting it turns on is said with **Undo** and where it lives (`turn_on`). What it touches of the person's files goes the way everything does: through the explorer, one Undo step.
-- **It never nags.** `raise` is the only way up: one at a time, `GAP` apart, `MOST_A_RUN` a run, not over a dialog, held while the window is in the background, quiet for `QUIET_FOR` days once shown, settled for good once pressed where pressing settles it (`Kind::teaches`), and gone for good on **Don't suggest this again**. `settings.tips` off: nothing comes up, and the Overview still lists it.
-- **A moment costs a few comparisons.** `heard` runs on every explorer event: nothing there reads a file or walks a list unless a suggestion could come of it. What only the PC can answer is asked off the UI thread, once a run.
-- **A kind's id is never renamed** (`Kind::id`): what was shown, settled and put away is saved under it.
-
 ## Marks: a label, tags and a comment (`glint_model::marks`, `glint_core::marks`)
 
 [docs/marks.md](../marks.md) says what a person and a script can rely on. Code that touches marks keeps to these:

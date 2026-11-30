@@ -312,7 +312,7 @@ A tour of what Glint does. **Every feature, in detail: [docs/features.md](docs/f
 -   **Open in Glint** from File Explorer, `Win+E` and folders that open in Glint by default (installer copy), and `Ctrl+Alt+G` to take any file dialog to Glint's folder.
 -   **Links that follow a file.** **Copy permalink** gives a `glint://` link that still opens the file after it's renamed or moved on the same drive.
 -   **A touchpad that taps back**, on haptic Precision Touchpads: light taps for zoom steps, the end of a list and a matching checksum.
--   **Settings that find themselves.** An Overview of how Glint is set up, with every suggestion for this PC and the switch for them, and a search box for any setting.
+-   **Settings that find themselves.** An Overview of how Glint is set up, and a search box for any setting.
 
 [More about Windows integration →](docs/features.md#at-home-on-windows)
 
