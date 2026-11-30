@@ -286,16 +286,13 @@ impl Backend for CoreBackend {
     }
 
     fn explorer_integration(&self) -> Fut<verbs::Integration> {
-        core_bridge::call(verbs::explorer_integration(self.app.clone()))
+        let reading = verbs::explorer_integration(self.app.clone());
+        core_bridge::call(async move { reading.await.map_err(|e| e.to_string()) })
     }
 
     fn set_explorer_integration(&self, menu: bool, by_default: bool, win_e: Option<bool>) -> Fut<verbs::Integration> {
-        core_bridge::call(verbs::set_explorer_integration(
-            self.app.clone(),
-            menu,
-            by_default,
-            win_e,
-        ))
+        let changing = verbs::set_explorer_integration(self.app.clone(), menu, by_default, win_e);
+        core_bridge::call(async move { changing.await.map_err(|e| e.to_string()) })
     }
 
     fn diagnostics(&self) -> Fut<String> {

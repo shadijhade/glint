@@ -8,8 +8,9 @@
 //! them. File Explorer is never left running a missing program. Turning an option off removes
 //! exactly what turning it on added, and puts back what folders opened with before.
 
-use crate::fsx::blocking;
 use crate::host::AppHandle;
+use crate::host::async_runtime::{JoinError, spawn_blocking};
+use std::io;
 
 #[derive(Default, Debug, PartialEq)]
 pub struct Integration {
@@ -25,11 +26,25 @@ pub struct Integration {
     pub store: bool,
 }
 
-pub async fn explorer_integration(app: AppHandle) -> Result<Integration, String> {
-    blocking(move || {
+/// Why File Explorer's entries couldn't be changed.
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    #[error("Only a copy installed with the setup program or Scoop can do this.")]
+    NotInstalled,
+    #[error("Can't tell where the app is")]
+    NoExe,
+    /// An entry couldn't be read or changed in the registry.
+    #[error(transparent)]
+    Registry(#[from] io::Error),
+    #[error(transparent)]
+    Task(#[from] JoinError),
+}
+
+pub async fn explorer_integration(app: AppHandle) -> Result<Integration, JoinError> {
+    spawn_blocking(move || {
         // As the check at start does (it may still be running): so this tells how things are after it.
         imp::repair(&app);
-        Ok(imp::status(&app))
+        imp::status(&app)
     })
     .await
 }
@@ -41,12 +56,12 @@ pub async fn set_explorer_integration(
     menu: bool,
     by_default: bool,
     win_e: Option<bool>,
-) -> Result<Integration, String> {
-    blocking(move || {
+) -> Result<Integration, Error> {
+    spawn_blocking(move || {
         imp::set(&app, menu, by_default, win_e)?;
         Ok(imp::status(&app))
     })
-    .await
+    .await?
 }
 
 /// At start: entries that run an exe that's gone (a copy deleted without its uninstaller, an install
@@ -68,7 +83,7 @@ pub fn folders_open_here() -> bool {
 }
 
 mod imp {
-    use super::Integration;
+    use super::{Error, Integration};
     use crate::host::AppHandle;
     use std::io;
     use std::path::{Path, PathBuf};
@@ -277,16 +292,16 @@ mod imp {
         }
     }
 
-    pub fn set(app: &AppHandle, menu: bool, by_default: bool, win_e: Option<bool>) -> Result<(), String> {
+    pub fn set(app: &AppHandle, menu: bool, by_default: bool, win_e: Option<bool>) -> Result<(), Error> {
         if installed_exe().is_none() {
-            return Err("Only a copy installed with the setup program or Scoop can do this.".into());
+            return Err(Error::NotInstalled);
         }
-        let verbs = Verbs::for_app(app).ok_or("Can't tell where the app is")?;
-        verbs.set(menu, by_default).map_err(|e| e.to_string())?;
+        let verbs = Verbs::for_app(app).ok_or(Error::NoExe)?;
+        verbs.set(menu, by_default)?;
         if let Some(we) = win_e {
-            verbs.set_win_e(we && menu).map_err(|e| e.to_string())?;
+            verbs.set_win_e(we && menu)?;
         } else if !menu && verbs.is_win_e() {
-            verbs.set_win_e(false).map_err(|e| e.to_string())?;
+            verbs.set_win_e(false)?;
         }
         Ok(())
     }
