@@ -398,7 +398,7 @@ impl Source for CoreSource {
             dest,
             verify,
         ));
-        Box::pin(async move { running.await? })
+        Box::pin(async move { running.await?.map_err(|e| e.to_string()) })
     }
 
     fn clipboard_set_files(&self, paths: Vec<String>, cut: bool) -> Fut<Result<(), String>> {

@@ -6,13 +6,49 @@
 //! copied (and checked). Glint's own engine (CopyFileEx), for what Windows' copy dialog doesn't do;
 //! Windows' own stays for every other copy.
 
+use crate::host::async_runtime::{JoinError, spawn_blocking};
 use crate::host::{AppHandle, Event};
 use glint_model::format::now_ms;
 use std::collections::VecDeque;
+use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, LazyLock, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
+
+/// Why a job couldn't be added or changed. The window shows the text.
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    #[error("The queue doesn't know “{0}”")]
+    UnknownKind(String),
+    #[error("“{0}” isn't a folder")]
+    NotAFolder(String),
+    #[error("“{0}” can't go into itself")]
+    IntoItself(String),
+    #[error("That job isn't in the queue any more")]
+    NoJob,
+    #[error(transparent)]
+    Task(#[from] JoinError),
+    /// An error from `remote::smb`, where errors are still text.
+    #[error("{0}")]
+    Other(String),
+}
+
+/// Why a file wasn't copied or checked.
+#[derive(Debug, thiserror::Error)]
+enum FileError {
+    /// The job was cancelled.
+    #[error("cancelled")]
+    Cancelled,
+    /// Windows couldn't copy the file.
+    #[error("{}", crate::fsx::file_error(.0))]
+    Copy(#[source] io::Error),
+    /// The file or its copy couldn't be read for the check.
+    #[error(transparent)]
+    Check(#[from] io::Error),
+    #[error("Out of memory")]
+    OutOfMemory,
+}
 
 /// What went wrong with one file.
 #[derive(Clone, Debug, PartialEq)]
@@ -178,13 +214,13 @@ fn told(job: &Job) -> JobView {
     }
 }
 
-fn job(id: u64) -> Result<Arc<Job>, String> {
+fn job(id: u64) -> Result<Arc<Job>, Error> {
     queue()
         .jobs
         .iter()
         .find(|j| j.view().id == id)
         .cloned()
-        .ok_or_else(|| "That job isn't in the queue any more".to_string())
+        .ok_or(Error::NoJob)
 }
 
 /// Adds a copy or a move of `sources` into `dest`: its id. It starts when the ones before it are done.
@@ -195,23 +231,23 @@ pub async fn queue_add(
     sources: Vec<String>,
     dest: String,
     verify: bool,
-) -> Result<u64, String> {
-    crate::fsx::blocking(move || add(app, kind, sources, dest, verify)).await
+) -> Result<u64, Error> {
+    spawn_blocking(move || add(app, kind, sources, dest, verify)).await?
 }
 
-fn add(app: AppHandle, kind: String, sources: Vec<String>, dest: String, verify: bool) -> Result<u64, String> {
+fn add(app: AppHandle, kind: String, sources: Vec<String>, dest: String, verify: bool) -> Result<u64, Error> {
     if kind != "copy" && kind != "move" {
-        return Err(format!("The queue doesn't know “{kind}”"));
+        return Err(Error::UnknownKind(kind));
     }
     // A Windows share Glint has a connection for is signed in to first (remote/smb.rs).
-    crate::remote::smb::ensure_all(sources.iter().map(String::as_str).chain([dest.as_str()]))?;
+    crate::remote::smb::ensure_all(sources.iter().map(String::as_str).chain([dest.as_str()])).map_err(Error::Other)?;
     if !Path::new(&dest).is_dir() {
-        return Err(format!("“{dest}” isn't a folder"));
+        return Err(Error::NotAFolder(dest));
     }
     for source in &sources {
         let inside = Path::new(&dest).starts_with(source);
         if inside {
-            return Err(format!("“{source}” can't go into itself"));
+            return Err(Error::IntoItself(source.clone()));
         }
     }
     let start = {
@@ -250,7 +286,7 @@ fn add(app: AppHandle, kind: String, sources: Vec<String>, dest: String, verify:
     Ok(start.1)
 }
 
-pub fn queue_pause(id: u64) -> Result<(), String> {
+pub fn queue_pause(id: u64) -> Result<(), Error> {
     let job = job(id)?;
     job.paused.store(true, Ordering::SeqCst);
     job.set(|v| {
@@ -262,7 +298,7 @@ pub fn queue_pause(id: u64) -> Result<(), String> {
     Ok(())
 }
 
-pub fn queue_resume(id: u64) -> Result<(), String> {
+pub fn queue_resume(id: u64) -> Result<(), Error> {
     let job = job(id)?;
     job.paused.store(false, Ordering::SeqCst);
     job.set(|v| {
@@ -279,7 +315,7 @@ pub fn queue_resume(id: u64) -> Result<(), String> {
     Ok(())
 }
 
-pub fn queue_cancel(id: u64) -> Result<(), String> {
+pub fn queue_cancel(id: u64) -> Result<(), Error> {
     let job = job(id)?;
     job.cancelled.store(true, Ordering::SeqCst);
     job.wake.notify_all();
@@ -300,7 +336,7 @@ pub fn queue_cancel(id: u64) -> Result<(), String> {
 }
 
 /// Answers a job asking about a name that's taken: "replace", "skip" or "both", for the rest too if `all`.
-pub fn queue_answer(id: u64, answer: String, all: bool) -> Result<(), String> {
+pub fn queue_answer(id: u64, answer: String, all: bool) -> Result<(), Error> {
     let job = job(id)?;
     let answer = match answer.as_str() {
         "replace" => Answer::Replace,
@@ -595,7 +631,7 @@ fn run(job: &Job) {
                                     job.set(|v| v.errors.push(Failure { path: to.to_string_lossy().into_owned(), error: "It differs from its original after copying: the copy is kept, to look at".into() }));
                                     false
                                 }
-                                Err(e) if e == "cancelled" => {
+                                Err(FileError::Cancelled) => {
                                     stopped.store(true, Ordering::SeqCst);
                                     break;
                                 }
@@ -606,7 +642,7 @@ fn run(job: &Job) {
                             };
                             mine.push((at, good));
                         }
-                        Err(e) => job.set(|v| v.errors.push(Failure { path: step.from.to_string_lossy().into_owned(), error: e })),
+                        Err(e) => job.set(|v| v.errors.push(Failure { path: step.from.to_string_lossy().into_owned(), error: crate::fsx::file_error(&e) })),
                     }
                     done.fetch_add(step.size, Ordering::Relaxed);
                     small_done.fetch_add(1, Ordering::Relaxed);
@@ -673,7 +709,7 @@ fn run(job: &Job) {
                             });
                             false
                         }
-                        Err(e) if e == "cancelled" => return finish(job, "cancelled"),
+                        Err(FileError::Cancelled) => return finish(job, "cancelled"),
                         Err(e) => {
                             job.set(|v| {
                                 v.errors.push(Failure {
@@ -692,13 +728,13 @@ fn run(job: &Job) {
                 }
                 done.store(base + step.size, Ordering::Relaxed);
             }
-            Err(e) if e == "cancelled" => return finish(job, "cancelled"),
+            Err(FileError::Cancelled) => return finish(job, "cancelled"),
             Err(e) => {
                 done.store(base + step.size, Ordering::Relaxed);
                 job.set(|v| {
                     v.errors.push(Failure {
                         path: step.from.to_string_lossy().into_owned(),
-                        error: e,
+                        error: e.to_string(),
                     })
                 });
             }
@@ -920,7 +956,7 @@ fn ask(job: &Job, path: &Path) -> Option<Answer> {
     }
 }
 
-fn rename(from: &Path, to: &Path) -> std::io::Result<()> {
+fn rename(from: &Path, to: &Path) -> io::Result<()> {
     use windows::Win32::Storage::FileSystem::{MOVE_FILE_FLAGS, MoveFileExW};
     use windows::core::PCWSTR;
     let (a, b) = (crate::fsx::wide(from), crate::fsx::wide(to));
@@ -941,7 +977,7 @@ static FORCE_WORKERS: std::sync::atomic::AtomicUsize = std::sync::atomic::Atomic
 
 /// Copies one small file with Windows' CopyFileEx, without progress (its streams, attributes and dates
 /// go too; a link is copied as the link).
-fn copy_plain(from: &Path, to: &Path) -> Result<(), String> {
+fn copy_plain(from: &Path, to: &Path) -> io::Result<()> {
     use windows::Win32::Foundation::ERROR_PATH_NOT_FOUND;
     use windows::Win32::Storage::FileSystem::{COPY_FILE_COPY_SYMLINK, CopyFileExW};
     use windows::core::PCWSTR;
@@ -977,7 +1013,7 @@ fn copy_plain(from: &Path, to: &Path) -> Result<(), String> {
             )
         };
     }
-    res.map_err(|e| crate::fsx::file_error(&crate::fsx::io_error(e)))
+    res.map_err(crate::fsx::io_error)
 }
 
 /// What a copy's progress routine is given: the job, and the bytes done before this file.
@@ -1026,8 +1062,8 @@ unsafe extern "system" fn progress(
 }
 
 /// Copies one file with Windows' CopyFileEx (its streams, attributes and dates go too; a link is copied
-/// as the link). "cancelled" when the job is.
-fn copy_file(from: &Path, to: &Path, job: &Job, done: &AtomicU64, base: u64) -> Result<(), String> {
+/// as the link).
+fn copy_file(from: &Path, to: &Path, job: &Job, done: &AtomicU64, base: u64) -> Result<(), FileError> {
     use windows::Win32::Foundation::ERROR_PATH_NOT_FOUND;
     use windows::Win32::Storage::FileSystem::{COPY_FILE_COPY_SYMLINK, CopyFileExW};
     use windows::core::PCWSTR;
@@ -1067,20 +1103,20 @@ fn copy_file(from: &Path, to: &Path, job: &Job, done: &AtomicU64, base: u64) -> 
     }
     match result {
         Ok(()) => Ok(()),
-        Err(_) if job.stop() => Err("cancelled".into()),
-        Err(e) => Err(crate::fsx::file_error(&crate::fsx::io_error(e))),
+        Err(_) if job.stop() => Err(FileError::Cancelled),
+        Err(e) => Err(FileError::Copy(crate::fsx::io_error(e))),
     }
 }
 
 /// Whether a copy reads the same as its original: the copy read from the disk itself (past Windows'
 /// cache, which would answer with what was written), both by BLAKE3.
-fn same(original: &Path, copy: &Path, job: &Job) -> Result<bool, String> {
+fn same(original: &Path, copy: &Path, job: &Job) -> Result<bool, FileError> {
     let a = hash(original, false, job)?;
     let b = hash(copy, true, job)?;
     Ok(a == b)
 }
 
-fn hash(path: &Path, from_disk: bool, job: &Job) -> Result<blake3::Hash, String> {
+fn hash(path: &Path, from_disk: bool, job: &Job) -> Result<blake3::Hash, FileError> {
     use std::cell::RefCell;
     use std::io::Read;
     const CHUNK: usize = 1 << 20;
@@ -1090,12 +1126,13 @@ fn hash(path: &Path, from_disk: bool, job: &Job) -> Result<blake3::Hash, String>
         layout: std::alloc::Layout,
     }
     impl AlignedBuf {
-        fn new() -> Result<Self, String> {
-            let layout = std::alloc::Layout::from_size_align(CHUNK, 4096).map_err(|e| e.to_string())?;
+        fn new() -> Result<Self, FileError> {
+            let layout =
+                std::alloc::Layout::from_size_align(CHUNK, 4096).expect("4096 is a power of two and CHUNK is small");
             // SAFETY: the layout's size is `CHUNK`, which isn't zero.
             let ptr = unsafe { std::alloc::alloc_zeroed(layout) };
             if ptr.is_null() {
-                return Err("Out of memory".into());
+                return Err(FileError::OutOfMemory);
             }
             Ok(Self { ptr, layout })
         }
@@ -1123,7 +1160,7 @@ fn hash(path: &Path, from_disk: bool, job: &Job) -> Result<blake3::Hash, String>
         use std::os::windows::fs::OpenOptionsExt;
         options.custom_flags(0x2000_0000);
     }
-    let mut file = options.open(path).map_err(|e| e.to_string())?;
+    let mut file = options.open(path)?;
     BUF.with(|slot| {
         let mut guard = slot.borrow_mut();
         let buffer = match &mut *guard {
@@ -1134,15 +1171,12 @@ fn hash(path: &Path, from_disk: bool, job: &Job) -> Result<blake3::Hash, String>
         let mut hasher = blake3::Hasher::new();
         loop {
             if job.stop() {
-                return Err("cancelled".to_string());
+                return Err(FileError::Cancelled);
             }
-            match file.read(buffer) {
-                Ok(0) => return Ok(hasher.finalize()),
-                Ok(n) => {
-                    hasher.update(&buffer[..n]);
-                }
-                Err(e) => return Err(e.to_string()),
-            }
+            match file.read(buffer)? {
+                0 => return Ok(hasher.finalize()),
+                n => hasher.update(&buffer[..n]),
+            };
         }
     })
 }
@@ -1219,6 +1253,65 @@ mod tests {
             free_name(&dir.join("to").join("one.txt")),
             dir.join("to").join("one (2).txt")
         );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_cancelled_job_stops_a_copy_and_its_check() {
+        let dir = std::env::temp_dir().join(format!("glint-queue-cancelled-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let (from, to) = (dir.join("from.bin"), dir.join("to.bin"));
+        std::fs::write(&from, vec![7; 300_000]).unwrap();
+        let job = quiet();
+        job.cancelled.store(true, Ordering::SeqCst);
+        let copied = copy_file(&from, &to, &job, &AtomicU64::new(0), 0);
+        assert!(matches!(copied, Err(FileError::Cancelled)), "{copied:?}");
+        assert!(!to.exists());
+        let checked = same(&from, &from, &job);
+        assert!(matches!(checked, Err(FileError::Cancelled)), "{checked:?}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_file_in_use_is_reported_and_the_others_are_copied() {
+        use std::io::Write;
+        use std::os::windows::fs::OpenOptionsExt;
+        let dir = std::env::temp_dir().join(format!("glint-queue-in-use-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let (from, to) = (dir.join("from"), dir.join("to"));
+        std::fs::create_dir_all(&from).unwrap();
+        std::fs::create_dir_all(&to).unwrap();
+        // The queue copies small files and big files in different ways.
+        let [small, big, free] = ["small.bin", "big.bin", "free.bin"].map(|name| from.join(name));
+        std::fs::write(&free, "free").unwrap();
+        let open_alone = |path: &Path, size: u64| {
+            let mut options = std::fs::File::options();
+            let mut file = options.write(true).create_new(true).share_mode(0).open(path).unwrap();
+            file.write_all(&vec![7; size as usize]).unwrap();
+            file
+        };
+        let in_use = [open_alone(&small, 5), open_alone(&big, SMALL_FILE)];
+
+        let text = |path: &Path| path.to_string_lossy().into_owned();
+        let job = quiet();
+        job.set(|v| {
+            v.kind = "copy".into();
+            v.sources = vec![text(&small), text(&big), text(&free)];
+            v.dest = text(&to);
+        });
+        run(&job);
+        drop(in_use);
+
+        let view = job.view().clone();
+        assert_eq!((view.files, view.bytes), (3, 5 + SMALL_FILE + 4));
+        let failure = |path: &Path| Failure {
+            path: text(path),
+            error: "Another app is using this file, so it can't be read right now.".into(),
+        };
+        assert_eq!(view.errors, [failure(&small), failure(&big)]);
+        assert_eq!(walk_count(&to), 1);
+        assert_eq!(std::fs::read_to_string(to.join("free.bin")).unwrap(), "free");
         let _ = std::fs::remove_dir_all(&dir);
     }
 

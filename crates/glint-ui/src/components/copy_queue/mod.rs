@@ -105,7 +105,7 @@ impl Service for CoreService {
         use glint_core::queue as q;
         let app = self.app.clone();
         Box::pin(async move {
-            match command {
+            let sent = match command {
                 Command::Add {
                     kind,
                     sources,
@@ -122,7 +122,8 @@ impl Service for CoreService {
                     q::queue_clear();
                     Ok(())
                 }
-            }
+            };
+            sent.map_err(|e| e.to_string())
         })
     }
 }
