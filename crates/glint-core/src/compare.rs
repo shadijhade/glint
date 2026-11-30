@@ -2,10 +2,11 @@
 //! other, counting what's inside subfolders, and by contents if asked; and what Sync copies each
 //! way (what's missing over there, and files newer here), into the folder each goes in.
 
-use crate::fsx::{self, blocking};
+use crate::fsx;
+use crate::host::async_runtime::{JoinError, spawn_blocking};
 use std::collections::HashMap;
 use std::fs::File;
-use std::io::Read;
+use std::io::{self, Read};
 use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Instant;
@@ -35,6 +36,20 @@ pub struct FolderDiff {
     pub elapsed_ms: f64,
 }
 
+/// Why two folders couldn't be compared.
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    #[error("cancelled")]
+    Cancelled,
+    #[error("stopped after {} files", MAX_FILES)]
+    TooManyFiles,
+    /// A folder couldn't be listed.
+    #[error("{folder}: {error}")]
+    Folder { folder: String, error: io::Error },
+    #[error(transparent)]
+    Task(#[from] JoinError),
+}
+
 /// Each comparison's number: a newer one, or closing compare panes, stops the one running.
 static LATEST: AtomicU64 = AtomicU64::new(0);
 
@@ -49,9 +64,9 @@ pub async fn compare_folders(
     contents: bool,
     hidden: bool,
     exclude: Vec<String>,
-) -> Result<FolderDiff, String> {
+) -> Result<FolderDiff, Error> {
     let mine = LATEST.fetch_add(1, Ordering::Relaxed) + 1;
-    blocking(move || {
+    spawn_blocking(move || {
         let stop = move || LATEST.load(Ordering::Relaxed) != mine;
         let options = Options {
             subfolders,
@@ -62,7 +77,7 @@ pub async fn compare_folders(
         };
         compare(&left, &right, &options)
     })
-    .await
+    .await?
 }
 
 pub struct Options<'a> {
@@ -75,7 +90,7 @@ pub struct Options<'a> {
     pub stop: &'a (dyn Fn() -> bool + Sync),
 }
 
-pub fn compare(left: &str, right: &str, options: &Options) -> Result<FolderDiff, String> {
+pub fn compare(left: &str, right: &str, options: &Options) -> Result<FolderDiff, Error> {
     let started = Instant::now();
     let mut diff = FolderDiff::default();
     let mut top = Top::default();
@@ -99,9 +114,12 @@ fn compare_dirs(
     options: &Options,
     diff: &mut FolderDiff,
     mut top: Option<&mut Top>,
-) -> Result<bool, String> {
-    let list = |dir: &str| -> Result<HashMap<String, fsx::Entry>, String> {
-        let entries = fsx::read_dir(dir).map_err(|e| format!("{dir}: {e}"))?;
+) -> Result<bool, Error> {
+    let list = |dir: &str| -> Result<HashMap<String, fsx::Entry>, Error> {
+        let entries = fsx::read_dir(dir).map_err(|error| Error::Folder {
+            folder: dir.into(),
+            error,
+        })?;
         Ok(entries
             .into_iter()
             .filter(|e| options.hidden || e.attrs & HIDDEN == 0)
@@ -114,7 +132,7 @@ fn compare_dirs(
     let mut same = true;
     for (key, a) in &ours {
         if (options.stop)() {
-            return Err("cancelled".into());
+            return Err(Error::Cancelled);
         }
         let Some(b) = theirs.get(key) else {
             same = false;
@@ -144,7 +162,7 @@ fn compare_dirs(
         } else {
             diff.files += 1;
             if diff.files > MAX_FILES {
-                return Err(format!("stopped after {MAX_FILES} files"));
+                return Err(Error::TooManyFiles);
             }
             compare_files(&join(left, &a.name), a, &join(right, &b.name), b, options.contents)
         };
@@ -207,7 +225,7 @@ fn compare_files(
 }
 
 /// Reads both until they differ.
-fn same_contents(left: &str, right: &str) -> std::io::Result<bool> {
+fn same_contents(left: &str, right: &str) -> io::Result<bool> {
     let (mut a, mut b) = (File::open(left)?, File::open(right)?);
     let (mut x, mut y) = (vec![0u8; 1 << 20], vec![0u8; 1 << 20]);
     loop {
@@ -222,7 +240,7 @@ fn same_contents(left: &str, right: &str) -> std::io::Result<bool> {
     }
 }
 
-fn read_full(file: &mut File, buf: &mut [u8]) -> std::io::Result<usize> {
+fn read_full(file: &mut File, buf: &mut [u8]) -> io::Result<usize> {
     let mut filled = 0;
     while filled < buf.len() {
         match file.read(&mut buf[filled..])? {
@@ -300,6 +318,15 @@ mod tests {
         )
         .unwrap();
         assert!(!shallow.left.contains_key("sub") && shallow.to_right.len() == 1);
+        let stopped = compare(
+            &l,
+            &r,
+            &Options {
+                stop: &|| true,
+                ..options(false)
+            },
+        );
+        assert!(matches!(stopped, Err(Error::Cancelled)), "{stopped:?}");
         let _ = std::fs::remove_dir_all(&root);
     }
 }

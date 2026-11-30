@@ -632,7 +632,7 @@ fn core_compare(request: DeepRequest) -> Fut<Result<DeepAnswer, String>> {
             left, right, subfolders, contents, hidden, exclude,
         ))
         .await
-        .and_then(|answer| answer)
+        .and_then(|answer| answer.map_err(|e| e.to_string()))
         .map(DeepAnswer::from)
     })
 }
