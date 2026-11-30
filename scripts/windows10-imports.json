@@ -538,6 +538,7 @@
             "RevokeDragDrop"
         ],
         "oleaut32.dll": [
+            "#2",
             "GetErrorInfo",
             "SafeArrayCreateVector",
             "SafeArrayPutElement",
