@@ -73,12 +73,7 @@ impl Request {
     /// This process's command line.
     pub fn from_env() -> Request {
         let cwd = std::env::current_dir().unwrap_or_default();
-        Request::parse(
-            std::env::args_os()
-                .skip(1)
-                .map(|arg| arg.to_string_lossy().into_owned()),
-            &cwd,
-        )
+        Request::parse(glint_core::proc::args(), &cwd)
     }
 
     /// Sorts the arguments (without the program's own path) out. Relative paths are relative to
@@ -428,11 +423,7 @@ const FORWARD_PATIENCE: Duration = Duration::from_secs(3);
 /// folders to an installed Glint.
 pub fn begin() -> Startup {
     // A second window of Glint (`--window <folder>`): its own process, no single instance, nothing handed on.
-    let args: Vec<String> = std::env::args_os()
-        .skip(1)
-        .map(|arg| arg.to_string_lossy().into_owned())
-        .collect();
-    match secondary_startup(args) {
+    match secondary_startup(glint_core::proc::args().collect()) {
         Ok(Some((window, startup))) => {
             crate::platform::secondary::enter(window);
             return startup;

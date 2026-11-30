@@ -1,2 +1,5 @@
 allow-unwrap-in-tests = true
 check-private-items = true
+disallowed-methods = [
+    { path = "std::env::args", reason = "it panics on an argument that isn't valid Unicode, as a path can be: use args_os" },
+]

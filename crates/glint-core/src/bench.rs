@@ -43,7 +43,7 @@ struct Options {
 
 /// `Glint.exe bench [--runs N] [--out file.json] [--copy N] [folder…]`: None when that isn't what was asked.
 pub fn cli() -> Option<i32> {
-    let mut args = std::env::args().skip(1);
+    let mut args = crate::proc::args();
     if args.next().as_deref() != Some("bench") {
         return None;
     }

@@ -353,6 +353,14 @@ impl Drop for Job {
     }
 }
 
+/// This process's arguments, without its own path. Half of a surrogate pair, which Windows allows in a name, becomes
+/// U+FFFD (`std::env::args` panics on it).
+pub fn args() -> impl Iterator<Item = String> {
+    std::env::args_os()
+        .skip(1)
+        .map(|arg| arg.to_string_lossy().into_owned())
+}
+
 pub(crate) fn no_window(command: &mut Command) {
     #[cfg(windows)]
     {
