@@ -769,7 +769,7 @@ impl Source for CoreSource {
 
     fn forget_recent(&self, paths: Vec<String>) -> Fut<Result<(), String>> {
         let running = core_bridge::run(glint_core::recent::recent_forget(paths));
-        Box::pin(async move { running.await? })
+        Box::pin(async move { running.await?.map_err(|e| e.to_string()) })
     }
 
     fn set_wallpaper(&self, path: &str) -> Fut<Result<(), String>> {

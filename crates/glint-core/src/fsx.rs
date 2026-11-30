@@ -158,10 +158,10 @@ fn read_listing(path: String) -> Result<Listing, ListError> {
         return crate::recycle::listing(started).map_err(|e| ListError::other(crate::recycle::PLACE, e));
     }
     if crate::recent::is_place(path.trim()) {
-        return crate::recent::listing(started).map_err(|e| ListError::other(crate::recent::PLACE, e));
+        return crate::recent::listing(started).map_err(|e| ListError::other(crate::recent::PLACE, e.to_string()));
     }
     if crate::gallery::is_place(path.trim()) {
-        return crate::gallery::listing(started).map_err(|e| ListError::other(crate::gallery::PLACE, e));
+        return Ok(crate::gallery::listing(started));
     }
     let path = normalize(&path).map_err(|e| ListError::other(&path, e.to_string()))?;
     if let Some(listing) = crate::archive::list(&path, started) {

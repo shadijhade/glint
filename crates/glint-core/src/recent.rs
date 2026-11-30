@@ -6,6 +6,8 @@
 //! from Recent does.
 
 use crate::fsx::{self, Entry, expand_vars};
+use crate::host::async_runtime::spawn_blocking;
+use crate::shell;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
@@ -60,13 +62,13 @@ pub fn link_target(shortcut: &std::path::Path) -> Option<String> {
         return imp::target(shortcut);
     }
     let shortcut = shortcut.to_path_buf();
-    crate::shell::in_sta(move || imp::target(&shortcut)).ok().flatten()
+    shell::in_sta(move || imp::target(&shortcut)).ok().flatten()
 }
 
 /// Recent as a listing: each item at its own path, newest first.
-pub fn listing(started: Instant) -> Result<fsx::Listing, String> {
+pub fn listing(started: Instant) -> Result<fsx::Listing, shell::Error> {
     let entries = if kept() {
-        crate::shell::in_sta(|| imp::items(&shortcuts())).map_err(|e| e.to_string())?
+        shell::in_sta(|| imp::items(&shortcuts()))?
     } else {
         Vec::new()
     };
@@ -80,15 +82,14 @@ pub fn listing(started: Instant) -> Result<fsx::Listing, String> {
 
 /// Takes items out of Recent (their shortcuts deleted, as File Explorer's Remove from Recent does): the
 /// files themselves stay where they are.
-pub async fn recent_forget(paths: Vec<String>) -> Result<(), String> {
-    fsx::blocking(move || {
-        crate::shell::in_sta(move || {
+pub async fn recent_forget(paths: Vec<String>) -> Result<(), shell::Error> {
+    spawn_blocking(move || {
+        shell::in_sta(move || {
             let wanted: std::collections::HashSet<String> = paths.iter().map(|p| p.to_lowercase()).collect();
             imp::forget(&shortcuts(), &wanted);
         })
-        .map_err(|e| e.to_string())
     })
-    .await
+    .await?
 }
 
 mod imp {

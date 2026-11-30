@@ -166,7 +166,7 @@ fn walk_capped(folders: &[String], limit: usize) -> Vec<Entry> {
 
 /// Gallery as a listing: each photo and video at its own path, its date when it was taken where it says
 /// (else when it was modified), newest first. Files not dated yet are read in the background.
-pub fn listing(started: Instant) -> Result<fsx::Listing, String> {
+pub fn listing(started: Instant) -> fsx::Listing {
     let mut folders = state().folders.clone();
     folders.retain(|f| Path::new(f).is_dir());
     let mut entries = files(&folders);
@@ -192,12 +192,12 @@ pub fn listing(started: Instant) -> Result<fsx::Listing, String> {
     if !unread.is_empty() && !DATING.swap(true, Ordering::SeqCst) {
         std::thread::spawn(move || date(unread));
     }
-    Ok(fsx::Listing::Items {
+    fsx::Listing::Items {
         location: PLACE.into(),
         entries,
         origins: Vec::new(),
         elapsed: fsx::ms_since(started),
-    })
+    }
 }
 
 /// Keeps what a scan read of `jobs` (rows are indices into them, and their records).
