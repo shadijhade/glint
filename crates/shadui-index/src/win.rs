@@ -10,8 +10,8 @@ use windows::Win32::Security::Authorization::{
     GetSecurityInfo, SDDL_REVISION_1, SE_KERNEL_OBJECT,
 };
 use windows::Win32::Security::{
-    GetTokenInformation, OWNER_SECURITY_INFORMATION, PSECURITY_DESCRIPTOR, PSID, SECURITY_ATTRIBUTES, TOKEN_ELEVATION,
-    TOKEN_QUERY, TOKEN_USER, TokenElevation, TokenUser,
+    GetTokenInformation, OWNER_SECURITY_INFORMATION, PSECURITY_DESCRIPTOR, PSID, SECURITY_ATTRIBUTES,
+    SECURITY_MAX_SID_SIZE, TOKEN_ELEVATION, TOKEN_QUERY, TOKEN_USER, TokenElevation, TokenUser,
 };
 use windows::Win32::System::Com::CoTaskMemFree;
 use windows::Win32::System::Registry::{
@@ -131,21 +131,35 @@ unsafe fn sid_string(sid: PSID) -> io::Result<String> {
     result
 }
 
+/// A `TOKEN_USER` followed by room for the longest SID, which its pointer refers to (winnt.h's `SE_TOKEN_USER`).
+#[repr(C)]
+struct TokenUserAndSid {
+    user: TOKEN_USER,
+    sid: [u8; SECURITY_MAX_SID_SIZE as usize],
+}
+
 /// The user this process runs as, e.g. "S-1-5-21-…-1001".
 pub fn current_user_sid() -> io::Result<String> {
     let token = process_token()?;
+    let mut info = TokenUserAndSid {
+        user: TOKEN_USER::default(),
+        sid: [0; SECURITY_MAX_SID_SIZE as usize],
+    };
     let mut len = 0;
-    // SAFETY: `token` is open; with no buffer the call only writes the size it needs to `len`.
-    let _ = unsafe { GetTokenInformation(token.0, TokenUser, None, 0, &mut len) };
-    let mut buf = vec![0u64; (len as usize).div_ceil(8)];
-    // SAFETY: `token` is open, and the buffer holds at least the `len` bytes the call is told (it is `u64`s, rounded
-    // up).
-    unsafe { GetTokenInformation(token.0, TokenUser, Some(buf.as_mut_ptr() as *mut _), len, &mut len) }
-        .map_err(os_error)?;
-    // SAFETY: the call succeeded, so the buffer starts with a `TOKEN_USER`; as an array of `u64` it is aligned for one.
-    let user = unsafe { &*(buf.as_ptr() as *const TOKEN_USER) };
-    // SAFETY: the SID is the one the `TOKEN_USER` points to, inside `buf`, which is alive.
-    unsafe { sid_string(user.User.Sid) }
+    // SAFETY: `token` is open. `info` is a local of the size passed and starts with the `TOKEN_USER` that the call
+    // fills, and `len` is a local.
+    unsafe {
+        GetTokenInformation(
+            token.0,
+            TokenUser,
+            Some((&raw mut info).cast()),
+            size_of::<TokenUserAndSid>() as u32,
+            &mut len,
+        )
+    }
+    .map_err(os_error)?;
+    // SAFETY: the call succeeded, so the pointer refers to a valid SID inside `info`, which is still alive.
+    unsafe { sid_string(info.user.User.Sid) }
 }
 
 /// Whether `text` is a SID Windows accepts (and nothing that could smuggle other SDDL in).
