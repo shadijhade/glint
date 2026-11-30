@@ -22,13 +22,24 @@ pub struct LockReport {
     pub elapsed_ms: f64,
 }
 
+/// Why Windows' Restart Manager didn't say who has the files open, with its error code.
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    #[error("Couldn't start Windows Restart Manager session (error {0})")]
+    Start(u32),
+    #[error("Couldn't register resources with Restart Manager (error {0})")]
+    Register(u32),
+    #[error("Couldn't query locking processes (error {0})")]
+    List(u32),
+}
+
 /// Who has `paths` open, on the calling thread: the aware probes run on threads of their own.
-pub fn who_locks_now(paths: Vec<String>) -> Result<LockReport, String> {
+pub fn who_locks_now(paths: Vec<String>) -> Result<LockReport, Error> {
     imp::who_locks(paths)
 }
 
 mod imp {
-    use super::{LockReport, LockingProcess};
+    use super::{Error, LockReport, LockingProcess};
     use std::collections::{HashMap, VecDeque};
     use std::ffi::OsStr;
     use std::fs;
@@ -116,14 +127,14 @@ mod imp {
     struct RmSession(u32);
 
     impl RmSession {
-        fn start() -> Result<Self, String> {
+        fn start() -> Result<Self, Error> {
             let mut handle = 0u32;
             let mut key = [0u16; CCH_RM_SESSION_KEY + 1];
             // SAFETY: `handle` is a local the call writes, and `key` has the `CCH_RM_SESSION_KEY + 1` units the call
             // asks for.
             let rc = unsafe { RmStartSession(&mut handle, 0, key.as_mut_ptr()) };
             if rc != ERROR_SUCCESS.0 {
-                return Err(format!("Couldn't start Windows Restart Manager session (error {rc})"));
+                return Err(Error::Start(rc));
             }
             Ok(Self(handle))
         }
@@ -242,7 +253,7 @@ mod imp {
         }
     }
 
-    pub fn who_locks(paths: Vec<String>) -> Result<LockReport, String> {
+    pub fn who_locks(paths: Vec<String>) -> Result<LockReport, Error> {
         let start = Instant::now();
         if paths.is_empty() {
             return Ok(LockReport {
@@ -283,7 +294,7 @@ mod imp {
                 )
             };
             if rc != ERROR_SUCCESS.0 {
-                return Err(format!("Couldn't register resources with Restart Manager (error {rc})"));
+                return Err(Error::Register(rc));
             }
         }
 
@@ -315,7 +326,7 @@ mod imp {
                 count = needed.max(1);
                 infos.resize(count as usize, RmProcessInfo::default());
             } else {
-                return Err(format!("Couldn't query locking processes (error {rc})"));
+                return Err(Error::List(rc));
             }
         }
 
