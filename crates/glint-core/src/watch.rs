@@ -1,7 +1,7 @@
 //! Watches the folders on screen (one per visible pane) so their lists refresh when files change
 //! elsewhere, like Explorer.
 
-use crate::fsx::blocking;
+use crate::host::async_runtime::{JoinError, spawn_blocking};
 use crate::host::{State, Window};
 use glint_model::paths::path_key;
 use notify::{RecommendedWatcher, RecursiveMode, Watcher};
@@ -15,11 +15,20 @@ use std::time::Duration;
 #[derive(Default)]
 pub struct FolderWatcher(Arc<Mutex<HashMap<String, RecommendedWatcher>>>);
 
+/// Why a folder can't be watched.
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    #[error(transparent)]
+    Watch(#[from] notify::Error),
+    #[error(transparent)]
+    Task(#[from] JoinError),
+}
+
 /// Watches exactly `paths`: folders no longer listed stop being watched, the rest keep their
 /// watcher. Each emits "dir-changed" with its path, at most every 200 ms.
-pub async fn watch_dirs(window: Window, state: State<'_, FolderWatcher>, paths: Vec<String>) -> Result<(), String> {
+pub async fn watch_dirs(window: Window, state: State<'_, FolderWatcher>, paths: Vec<String>) -> Result<(), Error> {
     let watchers = state.0.clone();
-    blocking(move || {
+    spawn_blocking(move || {
         let mut watchers = watchers.lock().unwrap_or_else(|e| e.into_inner());
         let wanted: HashSet<String> = paths.iter().map(|p| path_key(p)).collect();
         watchers.retain(|k, _| wanted.contains(k));
@@ -32,12 +41,12 @@ pub async fn watch_dirs(window: Window, state: State<'_, FolderWatcher>, paths: 
                 Ok(watcher) => {
                     watchers.insert(path_key(&path), watcher);
                 }
-                Err(e) => failed = Err(e),
+                Err(e) => failed = Err(e.into()),
             }
         }
         failed
     })
-    .await
+    .await?
 }
 
 /// A folder on a USB stick or memory card isn't watched: the open handle would keep Windows from
@@ -55,7 +64,7 @@ fn removable(path: &str) -> bool {
     false
 }
 
-fn watch(window: &Window, path: &str) -> Result<RecommendedWatcher, String> {
+fn watch(window: &Window, path: &str) -> notify::Result<RecommendedWatcher> {
     let pending = Arc::new(AtomicBool::new(false));
     let (window, changed) = (window.clone(), path.to_string());
     let mut watcher = notify::recommended_watcher(move |event: notify::Result<notify::Event>| {
@@ -72,10 +81,7 @@ fn watch(window: &Window, path: &str) -> Result<RecommendedWatcher, String> {
                 });
             }
         }
-    })
-    .map_err(|e| e.to_string())?;
-    watcher
-        .watch(Path::new(path), RecursiveMode::NonRecursive)
-        .map_err(|e| e.to_string())?;
+    })?;
+    watcher.watch(Path::new(path), RecursiveMode::NonRecursive)?;
     Ok(watcher)
 }
