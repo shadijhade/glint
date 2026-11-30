@@ -165,7 +165,9 @@ impl Source for CoreSource {
                 rank: true,
                 marks: false,
             };
-            glint_core::find::find_files(state, roots, query, options, channel, LANE.to_string()).await
+            glint_core::find::find_files(state, roots, query, options, channel, LANE.to_string())
+                .await
+                .map_err(|e| e.to_string())
         });
         Box::pin(async move { running.await.and_then(|started| started).map(|()| receiver) })
     }

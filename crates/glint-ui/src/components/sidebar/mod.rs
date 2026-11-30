@@ -218,7 +218,9 @@ impl Sources {
                     marks: false,
                 };
                 let query = tag_search(&tag).query;
-                find_files(state, roots, query, options, channel, "sidebar-tag".to_string()).await
+                find_files(state, roots, query, options, channel, "sidebar-tag".to_string())
+                    .await
+                    .map_err(|e| e.to_string())
             });
             Box::pin(async move {
                 running.await.and_then(|started| started)?;

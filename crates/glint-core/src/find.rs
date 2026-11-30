@@ -7,18 +7,42 @@ use crate::AppState;
 use crate::fsx::{Entry, entry_for_path, ms_since};
 use crate::host::State;
 use crate::host::ipc::Channel;
-use crate::proc::Slot;
+use crate::proc::{self, Slot};
 use glint_model::marks::{Beside, Line, Marks, Wanted, tidy};
 use glint_model::paths::path_key;
-use shadui_index::query::{Filters, Kind, NameMatcher, parse, without_marks, without_props};
+use shadui_index::query::{Filters, Kind, NameMatcher, QueryError, parse, without_marks, without_props};
 use std::collections::{HashMap, HashSet};
-use std::io::{BufRead, BufReader, Read};
+use std::io::{self, BufRead, BufReader, Read};
 use std::path::Path;
 use std::process::Stdio;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, mpsc};
 use std::thread;
 use std::time::{Duration, Instant};
+
+/// Why a search couldn't run. A failure after it starts is sent as [`FindEvent::Error`].
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    #[error("Type part of a file name to search for")]
+    NoQuery,
+    #[error(
+        "No file is all of that: width:, height:, taken: and camera: go with photos and videos, artist: and album: with songs, duration: with videos and songs."
+    )]
+    NoSuchFiles,
+    #[error(transparent)]
+    Query(#[from] QueryError),
+    #[error(transparent)]
+    NoFd(#[from] proc::Missing),
+    #[error("Failed to start fd: {0}")]
+    StartFd(io::Error),
+    #[error("Failed to open fd's output")]
+    NoOutput,
+    #[error("Failed to open fd's errors")]
+    NoErrors,
+    /// What fd printed.
+    #[error("{0}")]
+    Fd(String),
+}
 
 #[derive(Clone)]
 pub struct FindOptions {
@@ -140,10 +164,10 @@ impl Finds {
 
 /// fd arguments for a query: every term must match the file name (like Everything), case-insensitively.
 /// Terms with * or ? are globs over the whole name; the rest match anywhere in it.
-pub(crate) fn fd_args(query: &str, roots: &[String], options: &FindOptions) -> Result<Vec<String>, String> {
-    let (terms, filters) = parse(query).map_err(|e| e.to_string())?;
+pub(crate) fn fd_args(query: &str, roots: &[String], options: &FindOptions) -> Result<Vec<String>, Error> {
+    let (terms, filters) = parse(query)?;
     if terms.is_empty() && filters.is_empty() {
-        return Err("Type part of a file name to search for".into());
+        return Err(Error::NoQuery);
     }
     let full_path = terms.iter().any(|t| shadui_index::query::is_path_term(t));
     // Filters alone search every name.
@@ -536,9 +560,9 @@ fn any_service_reads(terms: &[String], filters: &Filters) -> bool {
 }
 
 /// Searches `roots` with fd, streaming what it finds. Returns whether it hit `options.max_results`.
-fn search_fd(slot: &Slot, roots: &[String], query: &str, options: &FindOptions, out: &mut Out) -> Result<bool, String> {
+fn search_fd(slot: &Slot, roots: &[String], query: &str, options: &FindOptions, out: &mut Out) -> Result<bool, Error> {
     let args = fd_args(query, roots, options)?;
-    let mut command = crate::proc::tool("fd").map_err(|e| e.to_string())?;
+    let mut command = proc::tool("fd")?;
     command
         .args(&args)
         // fd prints "/" separators when it thinks it runs under MSYS (e.g. a dev build started from Git Bash).
@@ -546,9 +570,9 @@ fn search_fd(slot: &Slot, roots: &[String], query: &str, options: &FindOptions, 
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
-    let mut child = crate::proc::spawn_tool(&mut command).map_err(|e| format!("Failed to start fd: {e}"))?;
-    let stdout = child.stdout.take().ok_or("Failed to open fd's output")?;
-    let mut stderr = child.stderr.take().ok_or("Failed to open fd's errors")?;
+    let mut child = proc::spawn_tool(&mut command).map_err(Error::StartFd)?;
+    let stdout = child.stdout.take().ok_or(Error::NoOutput)?;
+    let mut stderr = child.stderr.take().ok_or(Error::NoErrors)?;
     let pid = slot.replace(child);
 
     let stderr_reader = thread::spawn(move || {
@@ -571,7 +595,7 @@ fn search_fd(slot: &Slot, roots: &[String], query: &str, options: &FindOptions, 
     // A stopped search ends quietly, and so do warnings about folders fd can't open (it still exits
     // 0); only a run that failed (a missing folder, a bad pattern) reports what fd said.
     if slot.finish(pid).is_some_and(|status| !status.success()) && found == 0 && !errors.trim().is_empty() {
-        return Err(errors.trim().to_string());
+        return Err(Error::Fd(errors.trim().to_string()));
     }
     Ok(options.max_results.is_some_and(|max| max > 0 && found >= max))
 }
@@ -585,10 +609,10 @@ pub async fn find_files(
     options: FindOptions,
     on_event: Channel<FindEvent>,
     lane: String,
-) -> Result<(), String> {
-    let (terms, filters) = parse(&query).map_err(|e| e.to_string())?;
+) -> Result<(), Error> {
+    let (terms, filters) = parse(&query)?;
     if terms.is_empty() && filters.is_empty() {
-        return Err("Type part of a file name to search for".into());
+        return Err(Error::NoQuery);
     }
     // What photos, videos and songs say of themselves (width:, taken:, artist:…) is read here: the
     // index and fd get the query without it, narrowed to the files that can say it.
@@ -605,13 +629,13 @@ pub async fn find_files(
     } else {
         let exts = crate::media::exts_for(&props);
         if exts.is_empty() {
-            return Err("No file is all of that: width:, height:, taken: and camera: go with photos and videos, artist: and album: with songs, duration: with videos and songs.".into());
+            return Err(Error::NoSuchFiles);
         }
         let mut narrowed = without_props(&query);
         if filters.exts.is_empty() {
             narrowed = format!("{narrowed} ext:{}", exts.join(";")).trim().to_string();
         }
-        let filters = parse(&narrowed).map_err(|e| e.to_string())?.1;
+        let filters = parse(&narrowed)?.1;
         (narrowed, filters)
     };
     // What the marks terms ask is read here for what fd finds (and for what only this PC knows of): the index
@@ -743,9 +767,9 @@ pub async fn find_files(
                 };
                 match search_fd(slot, &fd_roots, &fd_query, &options, &mut out) {
                     Ok(hit_limit) => limited |= hit_limit,
-                    Err(message) => {
+                    Err(e) => {
                         out.flush();
-                        tell(&on_event, FindEvent::Error { message });
+                        tell(&on_event, FindEvent::Error { message: e.to_string() });
                     }
                 }
             } else if !fd_roots.is_empty() {
@@ -830,7 +854,7 @@ mod tests {
         let args = fd_args("*.pdf -draft", &roots, &options()).unwrap();
         assert!(args.contains(&"--glob".into()));
         assert!(args.ends_with(&["--and=*-draft*".into(), "--".into(), "*.pdf".into(), r"C:\Users".into()]));
-        assert!(fd_args("  ", &roots, &options()).is_err());
+        assert!(matches!(fd_args("  ", &roots, &options()), Err(Error::NoQuery)));
 
         let args = fd_args("ext:pdf size:>1kb dm:7d", &roots, &options()).unwrap();
         for flag in [
@@ -848,7 +872,10 @@ mod tests {
                 .unwrap()
                 .contains(&"--type=directory".into())
         );
-        assert!(fd_args("size:huge", &roots, &options()).is_err());
+        assert!(matches!(
+            fd_args("size:huge", &roots, &options()),
+            Err(Error::Query(QueryError::Size(_)))
+        ));
 
         // A path term matches the full path, and the names in its last part, by regular expressions.
         let args = fd_args("src/lib util *.ts", &roots, &options()).unwrap();
