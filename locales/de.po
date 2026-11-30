@@ -505,7 +505,6 @@ msgstr "Endgültig löschen"
 #: crates/glint-ui/src/components/settings/labels.rs
 #: crates/glint-ui/src/dialogs/action_run.rs
 #: crates/glint-ui/src/dialogs/batch_rename.rs
-#: crates/glint-ui/src/dialogs/cleanup.rs
 #: crates/glint-ui/src/dialogs/compare_files.rs
 #: crates/glint-ui/src/dialogs/compress_in_place.rs
 #: crates/glint-ui/src/dialogs/marks_import.rs
@@ -1203,7 +1202,6 @@ msgstr "Stapelumbenennung"
 #: crates/glint-ui/src/components/basket_drawer.rs
 #: crates/glint-ui/src/components/preview/pane.rs
 #: crates/glint-ui/src/components/time_machine/mod.rs
-#: crates/glint-ui/src/dialogs/cleanup.rs
 #: crates/glint-ui/src/dialogs/versions.rs
 msgid "Compare"
 msgstr "Vergleichen"
@@ -7749,17 +7747,17 @@ msgid "Comes with Glint"
 msgstr "Bei Glint dabei"
 
 #: crates/glint-ui/src/components/settings/tools.rs
-#: crates/glint-ui/src/dialogs/cleanup.rs crates/glint-ui/src/startup.rs
+#: crates/glint-ui/src/startup.rs
 msgid "Starting"
 msgstr "Wird gestartet"
 
 #: crates/glint-ui/src/components/settings/tools.rs
-#: crates/glint-ui/src/dialogs/cleanup.rs crates/glint-ui/src/startup.rs
+#: crates/glint-ui/src/startup.rs
 msgid "{name} is installed"
 msgstr "{name} ist installiert"
 
 #: crates/glint-ui/src/components/settings/tools.rs
-#: crates/glint-ui/src/dialogs/cleanup.rs crates/glint-ui/src/startup.rs
+#: crates/glint-ui/src/startup.rs
 msgid "Couldn't install {name}"
 msgstr "{name} konnte nicht installiert werden"
 
@@ -7830,7 +7828,6 @@ msgstr ""
 "versucht, wenn dieser Download nicht möglich ist."
 
 #: crates/glint-ui/src/components/settings/tools.rs
-#: crates/glint-ui/src/dialogs/cleanup.rs
 msgid "Install {name}"
 msgstr "{name} installieren"
 
@@ -9281,23 +9278,6 @@ msgid "Checksums don't all match"
 msgstr "Prüfsummen stimmen nicht alle überein"
 
 #: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "{stage} {done} of {total}…"
-msgstr "{stage} {done} von {total}…"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "Downloads {name} {version} from its GitHub release and checks it"
-msgstr ""
-"Lädt {name} {version} aus der GitHub-Veröffentlichung herunter und prüft es"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "Installs {name} with winget"
-msgstr "Installiert {name} mit winget"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "With Czkawka"
-msgstr "Mit Czkawka"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
 msgid "Developer junk"
 msgstr "Entwicklerreste"
 
@@ -9312,26 +9292,6 @@ msgstr "Temporäre Dateien"
 #: crates/glint-ui/src/dialogs/cleanup.rs
 msgid "Big files"
 msgstr "Große Dateien"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "Look-alike pictures"
-msgstr "Ähnliche Bilder"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "Look-alike videos"
-msgstr "Ähnliche Videos"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "Same music"
-msgstr "Gleiche Musik"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "Broken files"
-msgstr "Defekte Dateien"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "Wrong extensions"
-msgstr "Falsche Erweiterungen"
 
 #: crates/glint-ui/src/dialogs/cleanup.rs
 msgid ""
@@ -9366,49 +9326,6 @@ msgstr ""
 "Programme ihre ablegen). Verschieben Sie nur in den Papierkorb, was Sie "
 "kennen."
 
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid ""
-"Pictures that look the same though their files differ: resized, converted or "
-"re-saved copies. The biggest of each group comes first."
-msgstr ""
-"Bilder, die gleich aussehen, obwohl ihre Dateien sich unterscheiden: "
-"verkleinerte, konvertierte oder neu gespeicherte Kopien. Die größte jeder "
-"Gruppe steht zuerst."
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid ""
-"Videos with the same scenes, whatever their size or format. FFmpeg reads "
-"them, so a big folder takes a while."
-msgstr ""
-"Videos mit denselben Szenen, egal welche Größe oder welches Format. FFmpeg "
-"liest sie, daher dauert ein großer Ordner eine Weile."
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid ""
-"Songs that are the same: by their tags (title and artist), or by how they "
-"sound."
-msgstr ""
-"Songs, die gleich sind: nach ihren Tags (Titel und Interpret) oder nach "
-"ihrem Klang."
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid ""
-"Pictures, sound, PDFs and archives that don't open, with why. A file with "
-"the wrong extension can show here too: see Wrong extensions."
-msgstr ""
-"Bilder, Ton, PDFs und Archive, die sich nicht öffnen lassen, mit dem Grund. "
-"Eine Datei mit falscher Erweiterung kann auch hier erscheinen: siehe "
-"„Falsche Erweiterungen“."
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid ""
-"Files whose extension says another type than what's in them, such as a PNG "
-"named .jpg. Chosen ones get their real extension."
-msgstr ""
-"Dateien, deren Erweiterung einen anderen Typ nennt als den, der in ihnen "
-"steckt, etwa ein PNG namens .jpg. Ausgewählte bekommen ihre echte "
-"Erweiterung."
-
 #. a count of one: {n} is 1
 #: crates/glint-ui/src/dialogs/cleanup.rs
 msgid "{n} empty folder"
@@ -9418,36 +9335,6 @@ msgstr "{n} leerer Ordner"
 #: crates/glint-ui/src/dialogs/cleanup.rs
 msgid "{n} empty folders"
 msgstr "{n} leere Ordner"
-
-#. a count of one: {n} is 1
-#: crates/glint-ui/src/dialogs/cleanup.rs crates/glint-ui/src/notices.rs
-msgid "{n} picture"
-msgstr "{n} Bild"
-
-#. a count other than one: {n} is the number
-#: crates/glint-ui/src/dialogs/cleanup.rs crates/glint-ui/src/notices.rs
-msgid "{n} pictures"
-msgstr "{n} Bilder"
-
-#. a count of one: {n} is 1
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "{n} video"
-msgstr "{n} Video"
-
-#. a count other than one: {n} is the number
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "{n} videos"
-msgstr "{n} Videos"
-
-#. a count of one: {n} is 1
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "{n} song"
-msgstr "{n} Song"
-
-#. a count other than one: {n} is the number
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "{n} songs"
-msgstr "{n} Songs"
 
 #: crates/glint-ui/src/dialogs/cleanup.rs
 msgid "When its project last changed, leaving out its build output and caches"
@@ -9460,22 +9347,6 @@ msgid "Last changed"
 msgstr "Zuletzt geändert"
 
 #: crates/glint-ui/src/dialogs/cleanup.rs
-msgid ""
-"Czkawka finds look-alike pictures, videos and music, broken files and wrong "
-"extensions. It installs for your account with winget."
-msgstr ""
-"Czkawka findet ähnliche Bilder, Videos und Musik, defekte Dateien und "
-"falsche Erweiterungen. Es wird für Ihr Konto mit winget installiert."
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid ""
-"FFmpeg reads the videos for Czkawka. It installs for your account with "
-"winget."
-msgstr ""
-"FFmpeg liest die Videos für Czkawka. Es wird für Ihr Konto mit winget "
-"installiert."
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
 msgid "{size} of developer junk"
 msgstr "{size} Entwicklerreste"
 
@@ -9486,26 +9357,6 @@ msgstr "{size} zurückgelassen"
 #: crates/glint-ui/src/dialogs/cleanup.rs
 msgid "{size} in big files"
 msgstr "{size} in großen Dateien"
-
-#. a count of one: {n} is 1
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "{n} broken file"
-msgstr "{n} defekte Datei"
-
-#. a count other than one: {n} is the number
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "{n} broken files"
-msgstr "{n} defekte Dateien"
-
-#. a count of one: {n} is 1
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "{n} misnamed file"
-msgstr "{n} falsch benannte Datei"
-
-#. a count other than one: {n} is the number
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "{n} misnamed files"
-msgstr "{n} falsch benannte Dateien"
 
 #: crates/glint-ui/src/dialogs/cleanup.rs
 msgid "No developer junk here"
@@ -9524,40 +9375,6 @@ msgid "No files of {size} or more here"
 msgstr "Hier keine Dateien ab {size}"
 
 #: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "No look-alike pictures here"
-msgstr "Hier keine ähnlichen Bilder"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "No look-alike videos here"
-msgstr "Hier keine ähnlichen Videos"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "No songs found twice here"
-msgstr "Hier keine doppelt vorhandenen Songs"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "Nothing broken here"
-msgstr "Hier ist nichts defekt"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "Every file here has the right extension"
-msgstr "Jede Datei hier hat die richtige Erweiterung"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "{groups} · {spare} in extra copies"
-msgstr "{groups} · {spare} in zusätzlichen Kopien"
-
-#. a count of one: {n} is 1
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "{n} group"
-msgstr "{n} Gruppe"
-
-#. a count other than one: {n} is the number
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "{n} groups"
-msgstr "{n} Gruppen"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
 msgid "Projects untouched for 30 days"
 msgstr "Projekte seit 30 Tagen unberührt"
 
@@ -9568,14 +9385,6 @@ msgstr "Älter als eine Woche"
 #: crates/glint-ui/src/dialogs/cleanup.rs
 msgid "Unchanged for a year"
 msgstr "Ein Jahr unverändert"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "Keep the biggest"
-msgstr "Größte behalten"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "Keep the newest"
-msgstr "Neueste behalten"
 
 #: crates/glint-ui/src/dialogs/cleanup.rs
 msgid "Choose everything listed"
@@ -9598,38 +9407,6 @@ msgid "Only files that haven't changed in a year"
 msgstr "Nur Dateien, die sich seit einem Jahr nicht geändert haben"
 
 #: crates/glint-ui/src/dialogs/cleanup.rs
-msgid ""
-"Choose all but the biggest of each group of look-alikes (the most pixels, "
-"for pictures)"
-msgstr ""
-"Alle außer der größten jeder Gruppe ähnlicher auswählen (bei Bildern die mit "
-"den meisten Pixeln)"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "Choose all but the newest of each group of look-alikes"
-msgstr "Alle außer der neuesten jeder Gruppe ähnlicher auswählen"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "Nearly identical"
-msgstr "Nahezu identisch"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "Very similar"
-msgstr "Sehr ähnlich"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "Similar"
-msgstr "Ähnlich"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "Tags: title and artist"
-msgstr "Tags: Titel und Interpret"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "How they sound (slower)"
-msgstr "Nach Klang (langsamer)"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
 msgid "{list} and {last}"
 msgstr "{list} und {last}"
 
@@ -9650,42 +9427,12 @@ msgid "{files} in use left out"
 msgstr "{files} in Verwendung ausgelassen"
 
 #: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "“{name}” and {others}"
-msgstr "„{name}“ und {others}"
-
-#. a count of one: {n} is 1
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "{n} look-alike"
-msgstr "{n} ähnliches Element"
-
-#. a count other than one: {n} is the number
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "{n} look-alikes"
-msgstr "{n} ähnliche Elemente"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "extensions of {what}"
-msgstr "Erweiterungen von {what}"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "Gave {what} its real extension"
-msgstr "Richtige Erweiterung für {what} gesetzt"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "Gave {what} their real extension"
-msgstr "Richtige Erweiterung für {what} gesetzt"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
 msgid "Couldn't recycle the folders"
 msgstr "Die Ordner konnten nicht in den Papierkorb verschoben werden"
 
 #: crates/glint-ui/src/dialogs/cleanup.rs
 msgid "Couldn't recycle the files"
 msgstr "Die Dateien konnten nicht in den Papierkorb verschoben werden"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "Couldn't rename them"
-msgstr "Sie konnten nicht umbenannt werden"
 
 #: crates/glint-ui/src/dialogs/cleanup.rs
 msgid "What to look for"
@@ -9696,20 +9443,8 @@ msgid "At least"
 msgstr "Mindestens"
 
 #: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "Match"
-msgstr "Übereinstimmung"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
 msgid "Show it in its folder"
 msgstr "In seinem Ordner anzeigen"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "Couldn't look for the tools: {reason}"
-msgstr "Die Tools konnten nicht gesucht werden: {reason}"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "Looking for the tools…"
-msgstr "Tools werden gesucht…"
 
 #: crates/glint-ui/src/dialogs/cleanup.rs
 msgid "Looking below “{folder}”…"
@@ -9748,25 +9483,6 @@ msgstr "wurden"
 #: crates/glint-ui/src/dialogs/cleanup.rs
 msgid "Looked through in {time}."
 msgstr "In {time} durchsucht."
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "Give the real extension"
-msgstr "Richtige Erweiterung setzen"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "Give {what} its real extension"
-msgstr "Richtige Erweiterung für {what} setzen"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "Give {what} their real extension"
-msgstr "Richtige Erweiterung für {what} setzen"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid ""
-"Rename them to the extension that says what's in them: Ctrl+Z takes it back"
-msgstr ""
-"Auf die Erweiterung umbenennen, die sagt, was in ihnen steckt: Ctrl+Z macht "
-"es rückgängig"
 
 #: crates/glint-ui/src/dialogs/cleanup.rs
 msgid "Recycle"
@@ -12356,6 +12072,16 @@ msgstr "Es konnte nicht aus dem Datei-Explorer entfernt werden"
 msgid "Couldn't rotate {what}"
 msgstr "{what} konnte nicht gedreht werden"
 
+#. a count of one: {n} is 1
+#: crates/glint-ui/src/notices.rs
+msgid "{n} picture"
+msgstr "{n} Bild"
+
+#. a count other than one: {n} is the number
+#: crates/glint-ui/src/notices.rs
+msgid "{n} pictures"
+msgstr "{n} Bilder"
+
 #: crates/glint-ui/src/notices.rs
 msgid "Took “{name}” out of Recent"
 msgstr "„{name}“ aus „Zuletzt verwendet“ entfernt"
@@ -12783,6 +12509,212 @@ msgstr ""
 #: crates/glint-ui/src/workspace.rs
 msgid "Properties are for files on disk"
 msgstr "Eigenschaften gibt es für Dateien auf dem Datenträger"
+
+#~ msgid "{stage} {done} of {total}…"
+#~ msgstr "{stage} {done} von {total}…"
+
+#~ msgid "Downloads {name} {version} from its GitHub release and checks it"
+#~ msgstr ""
+#~ "Lädt {name} {version} aus der GitHub-Veröffentlichung herunter und prüft "
+#~ "es"
+
+#~ msgid "Installs {name} with winget"
+#~ msgstr "Installiert {name} mit winget"
+
+#~ msgid "With Czkawka"
+#~ msgstr "Mit Czkawka"
+
+#~ msgid "Look-alike pictures"
+#~ msgstr "Ähnliche Bilder"
+
+#~ msgid "Look-alike videos"
+#~ msgstr "Ähnliche Videos"
+
+#~ msgid "Same music"
+#~ msgstr "Gleiche Musik"
+
+#~ msgid "Broken files"
+#~ msgstr "Defekte Dateien"
+
+#~ msgid "Wrong extensions"
+#~ msgstr "Falsche Erweiterungen"
+
+#~ msgid ""
+#~ "Pictures that look the same though their files differ: resized, converted "
+#~ "or re-saved copies. The biggest of each group comes first."
+#~ msgstr ""
+#~ "Bilder, die gleich aussehen, obwohl ihre Dateien sich unterscheiden: "
+#~ "verkleinerte, konvertierte oder neu gespeicherte Kopien. Die größte jeder "
+#~ "Gruppe steht zuerst."
+
+#~ msgid ""
+#~ "Videos with the same scenes, whatever their size or format. FFmpeg reads "
+#~ "them, so a big folder takes a while."
+#~ msgstr ""
+#~ "Videos mit denselben Szenen, egal welche Größe oder welches Format. "
+#~ "FFmpeg liest sie, daher dauert ein großer Ordner eine Weile."
+
+#~ msgid ""
+#~ "Songs that are the same: by their tags (title and artist), or by how they "
+#~ "sound."
+#~ msgstr ""
+#~ "Songs, die gleich sind: nach ihren Tags (Titel und Interpret) oder nach "
+#~ "ihrem Klang."
+
+#~ msgid ""
+#~ "Pictures, sound, PDFs and archives that don't open, with why. A file with "
+#~ "the wrong extension can show here too: see Wrong extensions."
+#~ msgstr ""
+#~ "Bilder, Ton, PDFs und Archive, die sich nicht öffnen lassen, mit dem "
+#~ "Grund. Eine Datei mit falscher Erweiterung kann auch hier erscheinen: "
+#~ "siehe „Falsche Erweiterungen“."
+
+#~ msgid ""
+#~ "Files whose extension says another type than what's in them, such as a "
+#~ "PNG named .jpg. Chosen ones get their real extension."
+#~ msgstr ""
+#~ "Dateien, deren Erweiterung einen anderen Typ nennt als den, der in ihnen "
+#~ "steckt, etwa ein PNG namens .jpg. Ausgewählte bekommen ihre echte "
+#~ "Erweiterung."
+
+#~ msgid "{n} video"
+#~ msgstr "{n} Video"
+
+#~ msgid "{n} videos"
+#~ msgstr "{n} Videos"
+
+#~ msgid "{n} song"
+#~ msgstr "{n} Song"
+
+#~ msgid "{n} songs"
+#~ msgstr "{n} Songs"
+
+#~ msgid ""
+#~ "Czkawka finds look-alike pictures, videos and music, broken files and "
+#~ "wrong extensions. It installs for your account with winget."
+#~ msgstr ""
+#~ "Czkawka findet ähnliche Bilder, Videos und Musik, defekte Dateien und "
+#~ "falsche Erweiterungen. Es wird für Ihr Konto mit winget installiert."
+
+#~ msgid ""
+#~ "FFmpeg reads the videos for Czkawka. It installs for your account with "
+#~ "winget."
+#~ msgstr ""
+#~ "FFmpeg liest die Videos für Czkawka. Es wird für Ihr Konto mit winget "
+#~ "installiert."
+
+#~ msgid "{n} broken file"
+#~ msgstr "{n} defekte Datei"
+
+#~ msgid "{n} broken files"
+#~ msgstr "{n} defekte Dateien"
+
+#~ msgid "{n} misnamed file"
+#~ msgstr "{n} falsch benannte Datei"
+
+#~ msgid "{n} misnamed files"
+#~ msgstr "{n} falsch benannte Dateien"
+
+#~ msgid "No look-alike pictures here"
+#~ msgstr "Hier keine ähnlichen Bilder"
+
+#~ msgid "No look-alike videos here"
+#~ msgstr "Hier keine ähnlichen Videos"
+
+#~ msgid "No songs found twice here"
+#~ msgstr "Hier keine doppelt vorhandenen Songs"
+
+#~ msgid "Nothing broken here"
+#~ msgstr "Hier ist nichts defekt"
+
+#~ msgid "Every file here has the right extension"
+#~ msgstr "Jede Datei hier hat die richtige Erweiterung"
+
+#~ msgid "{groups} · {spare} in extra copies"
+#~ msgstr "{groups} · {spare} in zusätzlichen Kopien"
+
+#~ msgid "{n} group"
+#~ msgstr "{n} Gruppe"
+
+#~ msgid "{n} groups"
+#~ msgstr "{n} Gruppen"
+
+#~ msgid "Keep the biggest"
+#~ msgstr "Größte behalten"
+
+#~ msgid "Keep the newest"
+#~ msgstr "Neueste behalten"
+
+#~ msgid ""
+#~ "Choose all but the biggest of each group of look-alikes (the most pixels, "
+#~ "for pictures)"
+#~ msgstr ""
+#~ "Alle außer der größten jeder Gruppe ähnlicher auswählen (bei Bildern die "
+#~ "mit den meisten Pixeln)"
+
+#~ msgid "Choose all but the newest of each group of look-alikes"
+#~ msgstr "Alle außer der neuesten jeder Gruppe ähnlicher auswählen"
+
+#~ msgid "Nearly identical"
+#~ msgstr "Nahezu identisch"
+
+#~ msgid "Very similar"
+#~ msgstr "Sehr ähnlich"
+
+#~ msgid "Similar"
+#~ msgstr "Ähnlich"
+
+#~ msgid "Tags: title and artist"
+#~ msgstr "Tags: Titel und Interpret"
+
+#~ msgid "How they sound (slower)"
+#~ msgstr "Nach Klang (langsamer)"
+
+#~ msgid "“{name}” and {others}"
+#~ msgstr "„{name}“ und {others}"
+
+#~ msgid "{n} look-alike"
+#~ msgstr "{n} ähnliches Element"
+
+#~ msgid "{n} look-alikes"
+#~ msgstr "{n} ähnliche Elemente"
+
+#~ msgid "extensions of {what}"
+#~ msgstr "Erweiterungen von {what}"
+
+#~ msgid "Gave {what} its real extension"
+#~ msgstr "Richtige Erweiterung für {what} gesetzt"
+
+#~ msgid "Gave {what} their real extension"
+#~ msgstr "Richtige Erweiterung für {what} gesetzt"
+
+#~ msgid "Couldn't rename them"
+#~ msgstr "Sie konnten nicht umbenannt werden"
+
+#~ msgid "Match"
+#~ msgstr "Übereinstimmung"
+
+#~ msgid "Couldn't look for the tools: {reason}"
+#~ msgstr "Die Tools konnten nicht gesucht werden: {reason}"
+
+#~ msgid "Looking for the tools…"
+#~ msgstr "Tools werden gesucht…"
+
+#~ msgid "Give the real extension"
+#~ msgstr "Richtige Erweiterung setzen"
+
+#~ msgid "Give {what} its real extension"
+#~ msgstr "Richtige Erweiterung für {what} setzen"
+
+#~ msgid "Give {what} their real extension"
+#~ msgstr "Richtige Erweiterung für {what} setzen"
+
+#~ msgid ""
+#~ "Rename them to the extension that says what's in them: Ctrl+Z takes it "
+#~ "back"
+#~ msgstr ""
+#~ "Auf die Erweiterung umbenennen, die sagt, was in ihnen steckt: Ctrl+Z "
+#~ "macht es rückgängig"
 
 #~ msgid "File X-Ray: hashes and hidden streams"
 #~ msgstr "Datei-X-Ray: Hashes und versteckte Streams"

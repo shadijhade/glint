@@ -1,48 +1,40 @@
-//! Clean up: what can go to free space below a folder, or be tidied. glint-core's `cleanup.rs` does the finding.
+//! Clean up: what can go to free space below a folder. glint-core's `cleanup.rs` does the finding.
 //!
 //! - [`open`], [`open_kind`]; the kind last picked is kept in [`LastKind`].
-//! - [`Kind`] and its methods: the kinds of look and their groups.
+//! - [`Kind`] and its methods: the kinds of look.
 //! - [`Helper`] and [`Helper::pick`]: the footer's quick choices.
-//! - [`Options`], [`request_for`], [`SIZES`], [`alike_label`]: a look's options.
-//! - [`engine_text`], [`with_extension`], [`in_root`]: words and paths.
+//! - [`Options`], [`request_for`], [`SIZES`]: a look's options.
+//! - [`engine_text`], [`in_root`]: words and paths.
 //! - [`Source`] (glint-core in the app, a fake in tests).
-//! - [`Cleanup`], a model entity (`scan`, `drop_items`, `recycle`, `give_extensions`).
+//! - [`Cleanup`], a model entity (`scan`, `drop_items`, `recycle`).
 //! - [`groups_of`], [`Ready`]: the results in groups.
-//! - The model has its own tool list and install (see below).
 //! - Recycling is `Explorer::file_op`, so Undo and the Recycle Bin notice are the explorer's.
 //! - Notifications are raised by the view from [`CleanupEvent`].
 //! - [`CleanupDialog`]: the view.
 //!
-//! **What it does.** Nine kinds of look, in two groups in a list at the start edge. Each kind is looked for
+//! **What it does.** Four kinds of look, in a list at the start edge. Each kind is looked for
 //! the first time it is picked, in glint-core on its runtime (never the UI thread), and its answer is kept
 //! while the dialog is open. Nothing is chosen until you look: a project's own build may be wanted. The
 //! footer's helpers choose quickly; the big button moves what is chosen to the Recycle Bin (Windows asks
-//! first about one too big for it, and Undo offers it back), or, for wrong extensions, gives each file its
-//! real extension, all or none.
+//! first about one too big for it, and Undo offers it back).
 //!
 //! **Details.**
 //! - Rows are one height, so the list can be virtualized (it can hold 5,000).
-//! - The tools Czkawka and FFmpeg are looked for the first time a kind that needs them is picked, not when the dialog
-//!   opens. Installing them is [`Source::install`]; the card is drawn here because Settings' own can't be reached from
-//!   a dialog (its backend's types aren't exported).
 //! - The dialog layer draws the title, so the header holds the folder's path, the badge and Refresh.
 //!
 //! **Keyboard.** The results are one tab stop: Up and Down move, Page Up/Down and Home/End jump, Space or
 //! Enter chooses the row (or a whole group when on its heading).
 
 use crate::components::file_grid::thumbnail::{self, Look, Thumbnails, Want};
-use crate::explorer::{self, BatchPair, FileOp, LaunchTarget, UndoAction, UndoId};
+use crate::explorer::{self, FileOp, LaunchTarget};
 use crate::kit::prelude::*;
 use crate::{core_bridge, i18n, t, theme};
-use glint_core::batch_rename::{BatchRenameResult, RenamePair};
 use glint_core::cleanup::{Found, Mode, Report};
-use glint_core::host::{self, Manager as _};
 use glint_model::entries::{FileEntry, RawEntry, with_details};
 use glint_model::file_types::{is_picture_or_video, kind_of};
 use glint_model::format::{format_count, format_date, format_duration, format_size, plural};
 use glint_model::paths::{base_name, parent_path};
 use gpui_kit::UniformListScrollHandle;
-use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
 use std::future::Future;
 use std::hash::{Hash, Hasher};
@@ -50,9 +42,9 @@ use std::ops::Range;
 use std::pin::Pin;
 use std::rc::Rc;
 use std::sync::Arc;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{SystemTime, UNIX_EPOCH};
 
-/// What Clean up finds: glint-core's `Found` (path, size, date, kind, group, note, fix, pixels).
+/// What Clean up finds: glint-core's `Found` (path, size, date, kind).
 pub type Item = Found;
 
 /// The lane Clean up scans in, and asks for thumbnails in: one at a time, whichever tab opened it.
@@ -96,27 +88,6 @@ impl From<Report> for Scan {
     }
 }
 
-/// One of the optional programs a kind runs, cut to what Clean up reads.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct ToolState {
-    pub id: String,
-    pub name: String,
-    /// It is on this PC (bundled, downloaded or installed).
-    pub installed: bool,
-    /// What Install tries first: "winget" or "release".
-    pub source: String,
-    /// The version its release download gets.
-    pub pinned: String,
-}
-
-/// How an install is going: what it is doing, and bytes when it knows them.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Progress {
-    pub stage: String,
-    pub done: u64,
-    pub total: u64,
-}
-
 /// Where the answers come from: glint-core in the app, a fake in tests.
 #[derive(Clone)]
 pub struct Source {
@@ -124,22 +95,12 @@ pub struct Source {
     pub scan: Arc<dyn Fn(String, Mode, String) -> Fut<Scan> + Send + Sync>,
     /// Stops the scan running in a lane. Never waits.
     pub cancel: Arc<dyn Fn(String) + Send + Sync>,
-    /// Renames every pair or none, answering with the pairs that undo it.
-    pub rename: Arc<dyn Fn(Vec<RenamePair>) -> Fut<BatchRenameResult> + Send + Sync>,
     /// Which of these paths are gone now.
     pub missing: Arc<dyn Fn(Vec<String>) -> Fut<Vec<String>> + Send + Sync>,
-    /// Every tool and whether it is there.
-    pub tools: Arc<dyn Fn() -> Fut<Vec<ToolState>> + Send + Sync>,
-    /// Installs a tool, telling the sender how it goes.
-    pub install: Arc<dyn Fn(String, async_channel::Sender<Progress>) -> Fut<()> + Send + Sync>,
-    /// Stops an install. Never waits.
-    pub cancel_install: Arc<dyn Fn(String) + Send + Sync>,
 }
 
 /// glint-core, as a [`Source`].
-pub fn core_source(app: host::AppHandle) -> Source {
-    let install_app = app.clone();
-    let cancel_app = app;
+pub fn core_source() -> Source {
     Source {
         scan: Arc::new(|root, mode, lane| {
             Box::pin(async move {
@@ -149,7 +110,6 @@ pub fn core_source(app: host::AppHandle) -> Source {
             })
         }),
         cancel: Arc::new(glint_core::cleanup::cancel_cleanup),
-        rename: Arc::new(|pairs| Box::pin(glint_core::batch_rename::batch_rename(pairs))),
         missing: Arc::new(|paths| {
             Box::pin(async move {
                 let mut gone = Vec::new();
@@ -161,82 +121,6 @@ pub fn core_source(app: host::AppHandle) -> Source {
                 Ok(gone)
             })
         }),
-        tools: Arc::new(|| {
-            Box::pin(async {
-                let tools = glint_core::tools::tools_status().await?;
-                Ok(tools.iter().map(tool_state).collect())
-            })
-        }),
-        install: Arc::new(move |id, progress| {
-            let app = install_app.clone();
-            Box::pin(async move {
-                let installs = app.state::<glint_core::tools::Installs>();
-                glint_core::tools::tool_install(id, progress_channel(progress), installs)
-                    .await
-                    .map(drop)
-            })
-        }),
-        cancel_install: Arc::new(move |id| {
-            let installs = cancel_app.state::<glint_core::tools::Installs>();
-            glint_core::tools::tool_cancel_install(id, installs);
-        }),
-    }
-}
-
-/// A tool as Clean up shows it.
-fn tool_state(tool: &glint_core::tools::ToolStatus) -> ToolState {
-    ToolState {
-        id: tool.id.to_string(),
-        name: tool.name.to_string(),
-        installed: tool.origin.is_some(),
-        source: tool.source.to_string(),
-        pinned: tool.pinned.unwrap_or_default().to_string(),
-    }
-}
-
-/// A channel for core that tells `progress` how an install goes.
-fn progress_channel(progress: async_channel::Sender<Progress>) -> host::ipc::Channel<glint_core::tools::Progress> {
-    host::ipc::Channel::new(move |p: glint_core::tools::Progress| {
-        let fetch = Progress {
-            stage: p.stage,
-            done: p.done,
-            total: p.total,
-        };
-        progress
-            .try_send(fetch)
-            .map_err(|_| host::Error::from("the window that asked for this has gone"))
-    })
-}
-
-/// "Downloading 2.1 MB of 7.4 MB…", or what winget is doing.
-pub fn describe_progress(progress: &Progress) -> SharedString {
-    if progress.total == 0 {
-        return if progress.stage.ends_with('…') {
-            progress.stage.clone().into()
-        } else {
-            format!("{}…", progress.stage.trim_end_matches('.')).into()
-        };
-    }
-    t!(
-        "{stage} {done} of {total}…",
-        stage = progress.stage,
-        done = format_size(progress.done),
-        total = format_size(progress.total)
-    )
-}
-
-/// What Install will do, for its tooltip.
-fn install_hint(tool: &ToolState) -> SharedString {
-    if tool.source == "release" {
-        t!(
-            "Downloads {name} {version} from its GitHub release and checks it",
-            name = tool.name,
-            version = tool.pinned
-        )
-        .replace("  ", " ")
-        .into()
-    } else {
-        t!("Installs {name} with winget", name = tool.name)
     }
 }
 
@@ -253,51 +137,15 @@ pub enum Kind {
     Temporary,
     /// The biggest files.
     Big,
-    /// Pictures that look the same (Czkawka).
-    Images,
-    /// Videos with the same scenes (Czkawka and FFmpeg).
-    Videos,
-    /// Songs that are the same (Czkawka).
-    Music,
-    /// Files that don't open (Czkawka).
-    Broken,
-    /// Files whose extension says another type than what is in them (Czkawka).
-    Misnamed,
-}
-
-/// An optional program a kind runs, and why (`needs`).
-#[derive(Clone, Debug)]
-pub struct Need {
-    pub id: &'static str,
-    pub why: SharedString,
 }
 
 impl Kind {
     /// Every kind, in the list's order.
-    pub const ALL: [Kind; 9] = [
-        Kind::Junk,
-        Kind::Empty,
-        Kind::Temporary,
-        Kind::Big,
-        Kind::Images,
-        Kind::Videos,
-        Kind::Music,
-        Kind::Broken,
-        Kind::Misnamed,
-    ];
+    pub const ALL: [Kind; 4] = [Kind::Junk, Kind::Empty, Kind::Temporary, Kind::Big];
 
-    /// The list's two sections (`SECTIONS`): "Free up space" and "With Czkawka".
+    /// The list's section (`SECTIONS`): "Free up space".
     pub fn section_list() -> Vec<(SharedString, Vec<Kind>)> {
-        vec![
-            (
-                t!("Free up space"),
-                vec![Kind::Junk, Kind::Empty, Kind::Temporary, Kind::Big],
-            ),
-            (
-                t!("With Czkawka"),
-                vec![Kind::Images, Kind::Videos, Kind::Music, Kind::Broken, Kind::Misnamed],
-            ),
-        ]
+        vec![(t!("Free up space"), Kind::ALL.to_vec())]
     }
 
     /// The list's word for it.
@@ -307,11 +155,6 @@ impl Kind {
             Kind::Empty => t!("Empty folders"),
             Kind::Temporary => t!("Temporary files"),
             Kind::Big => t!("Big files"),
-            Kind::Images => t!("Look-alike pictures"),
-            Kind::Videos => t!("Look-alike videos"),
-            Kind::Music => t!("Same music"),
-            Kind::Broken => t!("Broken files"),
-            Kind::Misnamed => t!("Wrong extensions"),
         }
     }
 
@@ -322,11 +165,6 @@ impl Kind {
             Kind::Empty => IconName::FolderX,
             Kind::Temporary => IconName::Hourglass,
             Kind::Big => IconName::FileBox,
-            Kind::Images => IconName::Images,
-            Kind::Videos => IconName::Video,
-            Kind::Music => IconName::Music,
-            Kind::Broken => IconName::FileX,
-            Kind::Misnamed => IconName::FileExclamationPoint,
         }
     }
 
@@ -345,19 +183,6 @@ impl Kind {
             Kind::Big => t!(
                 "The biggest files, outside hidden folders and AppData (where programs keep theirs). Recycle only what you know."
             ),
-            Kind::Images => t!(
-                "Pictures that look the same though their files differ: resized, converted or re-saved copies. The biggest of each group comes first."
-            ),
-            Kind::Videos => t!(
-                "Videos with the same scenes, whatever their size or format. FFmpeg reads them, so a big folder takes a while."
-            ),
-            Kind::Music => t!("Songs that are the same: by their tags (title and artist), or by how they sound."),
-            Kind::Broken => t!(
-                "Pictures, sound, PDFs and archives that don't open, with why. A file with the wrong extension can show here too: see Wrong extensions."
-            ),
-            Kind::Misnamed => t!(
-                "Files whose extension says another type than what's in them, such as a PNG named .jpg. Chosen ones get their real extension."
-            ),
         }
     }
 
@@ -369,10 +194,7 @@ impl Kind {
             match self {
                 Kind::Junk => "folder",
                 Kind::Empty => "empty folder",
-                Kind::Temporary | Kind::Big | Kind::Broken | Kind::Misnamed => "file",
-                Kind::Images => "picture",
-                Kind::Videos => "video",
-                Kind::Music => "song",
+                Kind::Temporary | Kind::Big => "file",
             },
         )
     }
@@ -390,45 +212,13 @@ impl Kind {
         matches!(self, Kind::Junk | Kind::Empty)
     }
 
-    /// Look-alikes, shown in their groups.
-    pub fn grouped(self) -> bool {
-        matches!(self, Kind::Images | Kind::Videos | Kind::Music)
-    }
-
-    /// What is chosen gets its real extension rather than going to the Recycle Bin.
-    pub fn renames(self) -> bool {
-        self == Kind::Misnamed
-    }
-
-    /// The optional tools it runs (the tools shelf installs them).
-    pub fn needs(self) -> Vec<Need> {
-        let czkawka = Need {
-            id: "czkawka",
-            why: t!(
-                "Czkawka finds look-alike pictures, videos and music, broken files and wrong extensions. It installs for your account with winget."
-            ),
-        };
-        match self {
-            Kind::Images | Kind::Music | Kind::Broken | Kind::Misnamed => vec![czkawka],
-            Kind::Videos => vec![
-                czkawka,
-                Need {
-                    id: "ffmpeg",
-                    why: t!("FFmpeg reads the videos for Czkawka. It installs for your account with winget."),
-                },
-            ],
-            Kind::Junk | Kind::Empty | Kind::Temporary | Kind::Big => Vec::new(),
-        }
-    }
-
     /// The quick ways to choose that it offers (`helpers`).
     pub fn helpers(self) -> &'static [Helper] {
         match self {
             Kind::Junk => &[Helper::All, Helper::ProjectsUntouched30],
-            Kind::Empty | Kind::Broken | Kind::Misnamed => &[Helper::All],
+            Kind::Empty => &[Helper::All],
             Kind::Temporary => &[Helper::All, Helper::OlderThanWeek],
             Kind::Big => &[Helper::UnchangedForAYear],
-            Kind::Images | Kind::Videos | Kind::Music => &[Helper::KeepBiggest, Helper::KeepNewest],
         }
     }
 
@@ -439,9 +229,6 @@ impl Kind {
             Kind::Empty => plural(scan.items.len(), "empty folder").into(),
             Kind::Temporary => t!("{size} left behind", size = format_size(scan.total)),
             Kind::Big => t!("{size} in big files", size = format_size(scan.total)),
-            Kind::Images | Kind::Videos | Kind::Music => look_alikes(scan),
-            Kind::Broken => plural(scan.items.len(), "broken file").into(),
-            Kind::Misnamed => plural(scan.items.len(), "misnamed file").into(),
         }
     }
 
@@ -452,40 +239,13 @@ impl Kind {
             Kind::Empty => t!("No empty folders here"),
             Kind::Temporary => t!("Nothing left behind here"),
             Kind::Big => t!("No files of {size} or more here", size = format_size(options.at_least)),
-            Kind::Images => t!("No look-alike pictures here"),
-            Kind::Videos => t!("No look-alike videos here"),
-            Kind::Music => t!("No songs found twice here"),
-            Kind::Broken => t!("Nothing broken here"),
-            Kind::Misnamed => t!("Every file here has the right extension"),
         }
     }
 }
 
-/// How many groups of look-alikes, and what all but the biggest of each take up.
-pub fn spare_of(scan: &Scan) -> (usize, u64) {
-    let mut biggest: HashMap<u32, u64> = HashMap::new();
-    for item in &scan.items {
-        let slot = biggest.entry(item.group).or_insert(0);
-        *slot = (*slot).max(item.size);
-    }
-    let kept: u64 = biggest.values().sum();
-    (biggest.len(), scan.total.saturating_sub(kept))
-}
-
-/// "2 groups · 4.0 MB in extra copies".
-fn look_alikes(scan: &Scan) -> SharedString {
-    let (groups, spare) = spare_of(scan);
-    t!(
-        "{groups} · {spare} in extra copies",
-        groups = plural(groups, "group"),
-        spare = format_size(spare)
-    )
-}
-
 // ---- Choosing quickly ----------------------------------------------------------------------------------------
 
-/// A quick way to choose: everything, what has been left alone a while, or all but the best of each
-/// look-alike group (`Helper`).
+/// A quick way to choose: everything, or what has been left alone a while (`Helper`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Helper {
     /// Everything listed.
@@ -496,10 +256,6 @@ pub enum Helper {
     OlderThanWeek,
     /// Only files that have not changed in a year.
     UnchangedForAYear,
-    /// All but the biggest of each group (the most pixels, for pictures).
-    KeepBiggest,
-    /// All but the newest of each group.
-    KeepNewest,
 }
 
 impl Helper {
@@ -510,8 +266,6 @@ impl Helper {
             Helper::ProjectsUntouched30 => t!("Projects untouched for 30 days"),
             Helper::OlderThanWeek => t!("Older than a week"),
             Helper::UnchangedForAYear => t!("Unchanged for a year"),
-            Helper::KeepBiggest => t!("Keep the biggest"),
-            Helper::KeepNewest => t!("Keep the newest"),
         }
     }
 
@@ -524,10 +278,6 @@ impl Helper {
             }
             Helper::OlderThanWeek => t!("Only what hasn't changed in a week"),
             Helper::UnchangedForAYear => t!("Only files that haven't changed in a year"),
-            Helper::KeepBiggest => {
-                t!("Choose all but the biggest of each group of look-alikes (the most pixels, for pictures)")
-            }
-            Helper::KeepNewest => t!("Choose all but the newest of each group of look-alikes"),
         }
     }
 
@@ -538,8 +288,6 @@ impl Helper {
             Helper::ProjectsUntouched30 => unchanged_for(items, now, 30),
             Helper::OlderThanWeek => unchanged_for(items, now, 7),
             Helper::UnchangedForAYear => unchanged_for(items, now, 365),
-            Helper::KeepBiggest => keep_one(items, |a, b| b.pixels.cmp(&a.pixels).then(b.size.cmp(&a.size))),
-            Helper::KeepNewest => keep_one(items, |a, b| b.date.cmp(&a.date)),
         }
     }
 }
@@ -554,32 +302,6 @@ fn unchanged_for(items: &[Item], now: i64, days: i64) -> Vec<usize> {
         .collect()
 }
 
-/// Everything but the one `better` puts first in each group of look-alikes; the first of equals stays (the sort is
-/// stable).
-fn keep_one(items: &[Item], better: impl Fn(&Item, &Item) -> Ordering) -> Vec<usize> {
-    let mut order: Vec<u32> = Vec::new();
-    let mut groups: HashMap<u32, Vec<usize>> = HashMap::new();
-    for (ix, item) in items.iter().enumerate() {
-        groups
-            .entry(item.group)
-            .or_insert_with(|| {
-                order.push(item.group);
-                Vec::new()
-            })
-            .push(ix);
-    }
-    let mut picked = Vec::new();
-    for group in order {
-        let Some(members) = groups.get(&group) else {
-            continue;
-        };
-        // The indices come from enumerating `items` just above.
-        let kept = members.iter().copied().min_by(|&a, &b| better(&items[a], &items[b]));
-        picked.extend(members.iter().copied().filter(|&ix| Some(ix) != kept));
-    }
-    picked
-}
-
 // ---- Options and requests -----------------------------------------------------------------------------------
 
 /// Big files' sizes to pick from: 100 MB to 10 GB (`SIZES`).
@@ -591,31 +313,9 @@ pub const SIZES: [u64; 5] = [
     10240 * 1024 * 1024,
 ];
 
-/// How different look-alikes may be: pictures' perceptual hash distance and videos' frame tolerance (`ALIKE`).
-const ALIKE: [(u8, u8); 3] = [(2, 4), (6, 10), (12, 16)];
-
-/// The three levels of "Match" (`ALIKE[n].label`).
-pub fn alike_label(level: usize) -> SharedString {
-    match level {
-        0 => t!("Nearly identical"),
-        1 => t!("Very similar"),
-        _ => t!("Similar"),
-    }
-}
-
 /// The titles of the "At least" box, in [`SIZES`] order.
 fn size_titles() -> Vec<SharedString> {
     SIZES.iter().map(|&size| format_size(size).into()).collect()
-}
-
-/// The titles of the "Match" box, in [`ALIKE`] order.
-fn alike_titles() -> Vec<SharedString> {
-    (0..ALIKE.len()).map(alike_label).collect()
-}
-
-/// The titles of the "Compare" box: tags, then sound.
-fn compare_titles() -> Vec<SharedString> {
-    vec![t!("Tags: title and artist"), t!("How they sound (slower)")]
 }
 
 /// Where `size` is in the "At least" box (none for a size the box doesn't offer).
@@ -628,25 +328,16 @@ fn size_at(size: u64) -> Option<IndexPath> {
 pub struct Options {
     /// Big files: the smallest size listed.
     pub at_least: u64,
-    /// An index into the three levels of "Match".
-    pub alike: usize,
-    /// Music: compare by sound rather than by tags.
-    pub by_sound: bool,
 }
 
 impl Default for Options {
     fn default() -> Self {
-        Options {
-            at_least: SIZES[2],
-            alike: 1,
-            by_sound: false,
-        }
+        Options { at_least: SIZES[2] }
     }
 }
 
 /// What to ask glint-core for `kind` with these options.
 pub fn request_for(kind: Kind, options: &Options) -> Mode {
-    let (images, videos) = ALIKE.get(options.alike).copied().unwrap_or(ALIKE[1]);
     match kind {
         Kind::Junk => Mode::Junk,
         Kind::Empty => Mode::Empty,
@@ -654,13 +345,6 @@ pub fn request_for(kind: Kind, options: &Options) -> Mode {
         Kind::Big => Mode::Big {
             at_least: options.at_least,
         },
-        Kind::Images => Mode::Images { alike: images },
-        Kind::Videos => Mode::Videos { alike: videos },
-        Kind::Music => Mode::Music {
-            by_sound: options.by_sound,
-        },
-        Kind::Broken => Mode::Broken,
-        Kind::Misnamed => Mode::Misnamed,
     }
 }
 
@@ -672,7 +356,6 @@ pub fn engine_text(engine: &str) -> String {
             "index" => "the index",
             "fd" => "fd",
             "pdu" => "pdu",
-            "czkawka" => "Czkawka",
             other => other,
         })
         .collect();
@@ -683,16 +366,6 @@ pub fn engine_text(engine: &str) -> String {
         Some((only, _)) => (*only).to_string(),
         None => String::new(),
     }
-}
-
-/// "photo.JPG" with the extension `fix` instead: "photo.png".
-pub fn with_extension(path: &str, fix: &str) -> String {
-    let stem = path
-        .rfind('.')
-        .filter(|&dot| !path.get(dot..).unwrap_or("").contains(['\\', '/']))
-        .and_then(|dot| path.get(..dot))
-        .unwrap_or(path);
-    format!("{stem}.{fix}")
 }
 
 /// A path from the folder scanned (`web\node_modules`), so the project's name isn't what gets cut
@@ -757,7 +430,7 @@ fn entry_of(kind: Kind, item: &Item) -> FileEntry {
 /// A heading and what is under it.
 #[derive(Clone, Debug)]
 pub struct Group {
-    /// "Rust builds", "Pictures", or "“a.jpg” and 2 look-alikes".
+    /// "Rust builds" or "Pictures".
     pub title: SharedString,
     /// Indices into the scan's items.
     pub items: Vec<usize>,
@@ -765,16 +438,14 @@ pub struct Group {
     pub size: u64,
 }
 
-/// Grouped by what it is (big files by type, look-alikes by group), biggest group first (empty folders in one).
+/// Grouped by what it is (big files by type), biggest group first (empty folders in one).
 pub fn groups_of(kind: Kind, items: &[Item]) -> Vec<Group> {
     // Groups in the order they first appear. A group's heading is core's own word for it (`kind`), or one of ours
-    // (translated), or a look-alike group's first file.
+    // (translated).
     let mut order: Vec<(String, Option<&'static str>, Vec<usize>)> = Vec::new();
     let mut at: HashMap<String, usize> = HashMap::new();
     for (ix, item) in items.iter().enumerate() {
-        let (key, ours): (String, Option<&'static str>) = if kind.grouped() {
-            (format!("#{}", item.group), None)
-        } else if !item.kind.is_empty() {
+        let (key, ours): (String, Option<&'static str>) = if !item.kind.is_empty() {
             (item.kind.clone(), None)
         } else if kind.folders() {
             let empty = glint_model::english!("Empty folders");
@@ -794,16 +465,9 @@ pub fn groups_of(kind: Kind, items: &[Item]) -> Vec<Group> {
     let mut groups: Vec<Group> = order
         .into_iter()
         .map(|(key, ours, members)| {
-            let first = members.first().and_then(|&ix| items.get(ix));
-            let title = match (first, ours) {
-                // A group of look-alikes is called by its first (biggest) one.
-                (Some(first), _) if kind.grouped() => t!(
-                    "“{name}” and {others}",
-                    name = base_name(&first.path),
-                    others = plural(members.len().saturating_sub(1), "look-alike")
-                ),
-                (_, Some(ours)) => i18n::translate(ours),
-                _ => SharedString::from(key),
+            let title = match ours {
+                Some(ours) => i18n::translate(ours),
+                None => SharedString::from(key),
             };
             let size = members
                 .iter()
@@ -869,16 +533,6 @@ pub enum Outcome {
 pub enum CleanupEvent {
     /// `Couldn't recycle the files` (or folders), with the reason.
     RecycleFailed { folders: bool, reason: SharedString },
-    /// Files got their real extension: `Gave 2 files their real extension`, with an Undo that is the explorer's
-    /// step `step` (which renames the pairs back: Ctrl+Z runs it too). `None` when the batch changed nothing or
-    /// there is no explorer to keep a step in: nothing to offer.
-    GaveExtensions { renamed: usize, step: Option<UndoId> },
-    /// `Couldn't rename them`, with the reason.
-    RenameFailed { reason: SharedString },
-    /// A tool is installed.
-    Installed { name: SharedString },
-    /// `Couldn't install {name}`, with the reason.
-    InstallFailed { name: SharedString, reason: SharedString },
 }
 
 /// The kind last picked, while the app runs.
@@ -903,17 +557,11 @@ pub struct Cleanup {
     options: Options,
     outcomes: HashMap<Kind, Outcome>,
     chosen: HashMap<Kind, Rc<HashSet<String>>>,
-    /// Recycling or renaming is under way.
+    /// Recycling is under way.
     busy: bool,
     /// The number of the scan asked for last: one stopped for it (another kind, Refresh) mustn't say it stopped.
     run: u64,
     source: Source,
-    tools: Vec<ToolState>,
-    tools_known: bool,
-    tools_loading: bool,
-    tools_error: Option<SharedString>,
-    /// Installs under way, with what each says.
-    installing: HashMap<String, SharedString>,
     _release: Subscription,
 }
 
@@ -933,11 +581,6 @@ impl Cleanup {
             busy: false,
             run: 0,
             source,
-            tools: Vec::new(),
-            tools_known: false,
-            tools_loading: false,
-            tools_error: None,
-            installing: HashMap::new(),
             _release: release,
         };
         this.ensure_scan(cx);
@@ -959,7 +602,7 @@ impl Cleanup {
         self.options
     }
 
-    /// Recycling or renaming is under way.
+    /// Recycling is under way.
     pub fn busy(&self) -> bool {
         self.busy
     }
@@ -997,48 +640,12 @@ impl Cleanup {
             .collect()
     }
 
-    /// The tools the current kind needs that are missing and known to be (`missing`).
-    pub fn missing(&self, kind: Kind) -> Vec<Need> {
-        kind.needs()
-            .into_iter()
-            .filter(|need| !self.tools.iter().any(|tool| tool.id == need.id && tool.installed))
-            .collect()
-    }
-
-    /// Whether `kind` can be looked for now: what it runs is installed (`ready`).
-    pub fn ready(&self, kind: Kind) -> bool {
-        kind.needs().is_empty() || (self.tools_known && self.missing(kind).is_empty())
-    }
-
-    /// The tools are known.
-    pub fn tools_known(&self) -> bool {
-        self.tools_known
-    }
-
-    /// Why the tools couldn't be read, if they couldn't.
-    pub fn tools_error(&self) -> Option<&SharedString> {
-        self.tools_error.as_ref()
-    }
-
-    /// A tool by id.
-    pub fn tool(&self, id: &str) -> Option<&ToolState> {
-        self.tools.iter().find(|tool| tool.id == id)
-    }
-
-    /// What the install of `id` says, while one runs.
-    pub fn installing(&self, id: &str) -> Option<&SharedString> {
-        self.installing.get(id)
-    }
-
     // ---- Looking ---------------------------------------------------------------------------------------
 
-    /// Looks for the current kind the first time it is shown, once what it runs is installed.
+    /// Looks for the current kind the first time it is shown.
     fn ensure_scan(&mut self, cx: &mut Context<Self>) {
         let kind = self.kind;
-        if !kind.needs().is_empty() && !self.tools_known && !self.tools_loading && self.tools_error.is_none() {
-            self.refresh_tools(cx);
-        }
-        if !self.outcomes.contains_key(&kind) && self.ready(kind) {
+        if !self.outcomes.contains_key(&kind) {
             let options = self.options;
             self.scan(kind, options, cx);
         }
@@ -1074,13 +681,8 @@ impl Cleanup {
 
     /// Looks again at the current kind (Refresh, Look again).
     pub fn refresh(&mut self, cx: &mut Context<Self>) {
-        if self.ready(self.kind) {
-            let (kind, options) = (self.kind, self.options);
-            self.scan(kind, options, cx);
-        } else if self.tools_error.is_some() {
-            self.tools_error = None;
-            self.ensure_scan(cx);
-        }
+        let (kind, options) = (self.kind, self.options);
+        self.scan(kind, options, cx);
     }
 
     /// Stops the scan that is running.
@@ -1099,16 +701,14 @@ impl Cleanup {
         self.ensure_scan(cx);
     }
 
-    /// Changes the options and looks again at the current kind if it can be looked for.
+    /// Changes the options and looks again at the current kind.
     pub fn change_options(&mut self, change: impl FnOnce(&mut Options), cx: &mut Context<Self>) {
         let mut next = self.options;
         change(&mut next);
         self.options = next;
         cx.notify();
-        if self.ready(self.kind) {
-            let kind = self.kind;
-            self.scan(kind, next, cx);
-        }
+        let kind = self.kind;
+        self.scan(kind, next, cx);
     }
 
     // ---- Choosing ----------------------------------------------------------------------------------------
@@ -1182,8 +782,8 @@ impl Cleanup {
 
     // ---- Doing -------------------------------------------------------------------------------------------
 
-    /// What's gone (or renamed) leaves the list; the rest stays as it was found, and the folder on screen is
-    /// read again (`drop`).
+    /// What's gone leaves the list; the rest stays as it was found, and the folder on screen is read again
+    /// (`drop`).
     fn drop_items(&mut self, at: Kind, gone: &HashSet<String>, cx: &mut Context<Self>) {
         if gone.is_empty() {
             return;
@@ -1196,18 +796,9 @@ impl Cleanup {
                 .filter(|item| !gone.contains(&item.path))
                 .cloned()
                 .collect();
-            // A look-alike left on its own is no longer one.
-            let mut counts: HashMap<u32, usize> = HashMap::new();
-            for item in &left {
-                *counts.entry(item.group).or_insert(0) += 1;
-            }
-            let kept: Vec<Item> = left
-                .into_iter()
-                .filter(|item| item.group == 0 || counts.get(&item.group).copied().unwrap_or(0) > 1)
-                .collect();
             let scan = Scan {
-                total: kept.iter().map(|item| item.size).sum(),
-                items: kept,
+                total: left.iter().map(|item| item.size).sum(),
+                items: left,
                 ..was.scan.clone()
             };
             self.outcomes.insert(at, Outcome::Ready(Rc::new(Ready::new(at, scan))));
@@ -1265,203 +856,6 @@ impl Cleanup {
         })
         .detach();
     }
-
-    /// Gives each chosen misnamed file its real extension, all or none, with Undo: the explorer keeps "extensions of 3
-    /// files" as a step, so Ctrl+Z takes it back, and the notification's Undo runs that same step.
-    pub fn give_extensions(&mut self, cx: &mut Context<Self>) {
-        let going: Vec<Item> = self
-            .chosen_items()
-            .into_iter()
-            .filter(|item| !item.fix.is_empty())
-            .collect();
-        let at = self.kind;
-        if going.is_empty() || self.busy {
-            return;
-        }
-        self.busy = true;
-        cx.notify();
-        let pairs: Vec<RenamePair> = going
-            .iter()
-            .map(|item| RenamePair {
-                from: item.path.clone(),
-                to: with_extension(&item.path, &item.fix),
-            })
-            .collect();
-        let asked = (self.source.rename)(pairs);
-        cx.spawn(async move |this, cx| {
-            let answer = core_bridge::run(asked).await.and_then(|inner| inner);
-            let _ = this.update(cx, |this, cx| {
-                match answer {
-                    Ok(done) => {
-                        let step = remember_extensions(done.renamed, &done.undo_ops, cx);
-                        cx.emit(CleanupEvent::GaveExtensions {
-                            renamed: done.renamed,
-                            step,
-                        });
-                        let gone: HashSet<String> = going.iter().map(|item| item.path.clone()).collect();
-                        this.drop_items(at, &gone, cx);
-                    }
-                    Err(reason) => cx.emit(CleanupEvent::RenameFailed { reason: reason.into() }),
-                }
-                this.busy = false;
-                cx.notify();
-            });
-        })
-        .detach();
-    }
-
-    // ---- Tools -------------------------------------------------------------------------------------------
-
-    /// Looks for every tool.
-    pub fn refresh_tools(&mut self, cx: &mut Context<Self>) {
-        if self.tools_loading {
-            return;
-        }
-        self.tools_loading = true;
-        self.tools_error = None;
-        cx.notify();
-        let asked = (self.source.tools)();
-        cx.spawn(async move |this, cx| {
-            let answer = core_bridge::run(asked).await.and_then(|inner| inner);
-            let _ = this.update(cx, |this, cx| {
-                this.tools_loading = false;
-                match answer {
-                    Ok(tools) => {
-                        this.tools = tools;
-                        this.tools_known = true;
-                    }
-                    Err(reason) => this.tools_error = Some(reason.into()),
-                }
-                cx.notify();
-                this.ensure_scan(cx);
-            });
-        })
-        .detach();
-    }
-
-    /// Installs a tool, showing how far it has got. Once it is there, what waited for it looks.
-    pub fn install_tool(&mut self, id: &str, cx: &mut Context<Self>) {
-        if self.installing.contains_key(id) {
-            return;
-        }
-        let name: SharedString = self
-            .tool(id)
-            .map_or_else(|| id.to_string(), |tool| tool.name.clone())
-            .into();
-        self.installing.insert(
-            id.to_string(),
-            describe_progress(&Progress {
-                stage: t!("Starting").to_string(),
-                ..Default::default()
-            }),
-        );
-        cx.notify();
-        let (progress, heard) = async_channel::unbounded();
-        let asked = (self.source.install)(id.to_string(), progress);
-        let watching = id.to_string();
-        cx.spawn(async move |this, cx| {
-            while let Ok(step) = heard.recv().await {
-                let watching = watching.clone();
-                let shown = this.update(cx, |this, cx| {
-                    this.installing.insert(watching, describe_progress(&step));
-                    cx.notify();
-                });
-                if shown.is_err() {
-                    return;
-                }
-            }
-        })
-        .detach();
-        let id = id.to_string();
-        cx.spawn(async move |this, cx| {
-            let answer = core_bridge::run(asked).await.and_then(|inner| inner);
-            let _ = this.update(cx, |this, cx| {
-                this.installing.remove(&id);
-                match answer {
-                    Ok(()) => {
-                        this.tools_loading = false;
-                        this.refresh_tools(cx);
-                        cx.emit(CleanupEvent::Installed { name });
-                    }
-                    Err(reason) if reason == "cancelled" => {}
-                    Err(reason) => cx.emit(CleanupEvent::InstallFailed {
-                        name,
-                        reason: reason.into(),
-                    }),
-                }
-                cx.notify();
-            });
-        })
-        .detach();
-    }
-
-    /// Stops the install of `id`.
-    pub fn cancel_install(&self, id: &str) {
-        (self.source.cancel_install)(id.to_string());
-    }
-}
-
-// ---- Telling the person ----------------------------------------------------------------------------------
-
-/// The notification that offers Undo for extensions given.
-struct GaveExtensionsToast;
-
-/// How long the Undo offer stays.
-const UNDO_FOR: Duration = Duration::from_secs(8);
-
-/// Keeps how to put the names back, for Ctrl+Z: the explorer's step holds the pairs of core's `undo_ops` and runs them
-/// through the all-or-nothing renamer. `None` when nothing was renamed (no way back) or there is no explorer.
-fn remember_extensions(renamed: usize, undo_ops: &[RenamePair], cx: &mut App) -> Option<UndoId> {
-    if undo_ops.is_empty() {
-        return None;
-    }
-    let explorer = explorer::try_explorer(cx)?;
-    let pairs = undo_ops
-        .iter()
-        .map(|pair| BatchPair {
-            from: pair.from.clone(),
-            to: pair.to.clone(),
-        })
-        .collect();
-    let label = t!("extensions of {what}", what = plural(renamed, "file")).to_string();
-    Some(explorer.update(cx, |explorer, cx| {
-        explorer.remember_undo(label, UndoAction::RenameBatch(pairs), cx)
-    }))
-}
-
-/// Says extensions were given, with an Undo button that is the explorer's step (it renames the files back,
-/// says how it went and reads their folders again).
-fn gave_extensions(renamed: usize, step: Option<UndoId>, window: &mut Window, cx: &mut App) {
-    let what = plural(renamed, "file");
-    let title = if renamed == 1 {
-        t!("Gave {what} its real extension", what = what)
-    } else {
-        t!("Gave {what} their real extension", what = what)
-    };
-    let mut note = Notification::success(title).id::<GaveExtensionsToast>();
-    let Some(step) = step else {
-        window.push_notification(note, cx);
-        return;
-    };
-    note = note.action(move |_, _, _| {
-        Button::new("cleanup-undo")
-            .label(t!("Undo"))
-            .on_click(move |_, window, cx| {
-                window.remove_notification::<GaveExtensionsToast>(cx);
-                if let Some(explorer) = explorer::try_explorer(cx) {
-                    explorer.update(cx, |explorer, cx| explorer.undo(Some(step), cx).detach());
-                }
-            })
-    });
-    window.push_notification(note, cx);
-    let handle = window.window_handle();
-    cx.spawn(async move |cx| {
-        cx.background_executor().timer(UNDO_FOR).await;
-        let _ = handle.update(cx, |_, window, cx| {
-            window.remove_notification::<GaveExtensionsToast>(cx)
-        });
-    })
-    .detach();
 }
 
 // ---- The dialog ------------------------------------------------------------------------------------------------
@@ -1513,10 +907,6 @@ struct Snap {
     busy: bool,
     outcome: Option<Outcome>,
     chosen: Rc<HashSet<String>>,
-    ready: bool,
-    missing: Vec<Need>,
-    tools_known: bool,
-    tools_error: Option<SharedString>,
 }
 
 /// What picking an item does: its place in the group.
@@ -1632,10 +1022,8 @@ pub struct CleanupDialog {
     root_focus: FocusHandle,
     /// One for each kind in the list, in `Kind::ALL` order (the arrow keys move between them).
     tab_focus: Rc<Vec<FocusHandle>>,
-    /// The option boxes: "At least" (Big files), "Match" (look-alikes), "Compare" (music).
+    /// The "At least" box (Big files).
     at_least: Entity<SelectState<Vec<SharedString>>>,
-    alike: Entity<SelectState<Vec<SharedString>>>,
-    compare: Entity<SelectState<Vec<SharedString>>>,
     scroll: UniformListScrollHandle,
     /// The line the keyboard is on.
     cursor: usize,
@@ -1659,29 +1047,10 @@ impl CleanupDialog {
         let service = thumbs.clone();
         let options = model.read(cx).options();
         let at_least = cx.new(|cx| SelectState::new(size_titles(), size_at(options.at_least), window, cx));
-        let alike = cx.new(|cx| SelectState::new(alike_titles(), Some(IndexPath::new(options.alike)), window, cx));
-        let compare = cx.new(|cx| {
-            SelectState::new(
-                compare_titles(),
-                Some(IndexPath::new(usize::from(options.by_sound))),
-                window,
-                cx,
-            )
-        });
         let subscriptions = vec![
             cx.subscribe(&at_least, |this, _, event: &SelectEvent<Vec<SharedString>>, cx| {
                 if let SelectEvent::Confirm(Some(title)) = event {
                     this.pick_size(title, cx);
-                }
-            }),
-            cx.subscribe(&alike, |this, _, event: &SelectEvent<Vec<SharedString>>, cx| {
-                if let SelectEvent::Confirm(Some(title)) = event {
-                    this.pick_alike(title, cx);
-                }
-            }),
-            cx.subscribe(&compare, |this, _, event: &SelectEvent<Vec<SharedString>>, cx| {
-                if let SelectEvent::Confirm(Some(title)) = event {
-                    this.pick_compare(title, cx);
                 }
             }),
             cx.observe(&model, |_, _, cx| cx.notify()),
@@ -1705,8 +1074,6 @@ impl CleanupDialog {
             root_focus: cx.focus_handle(),
             tab_focus: Rc::new(Kind::ALL.iter().map(|_| cx.focus_handle()).collect()),
             at_least,
-            alike,
-            compare,
             scroll: UniformListScrollHandle::new(),
             cursor: 0,
             shown: 0,
@@ -1740,19 +1107,6 @@ impl CleanupDialog {
                 }),
                 cx,
             ),
-            CleanupEvent::GaveExtensions { renamed, step } => gave_extensions(*renamed, *step, window, cx),
-            CleanupEvent::RenameFailed { reason } => window.push_notification(
-                Notification::error(reason.clone()).title(t!("Couldn't rename them")),
-                cx,
-            ),
-            CleanupEvent::Installed { name } => window.push_notification(
-                Notification::success("").title(t!("{name} is installed", name = name)),
-                cx,
-            ),
-            CleanupEvent::InstallFailed { name, reason } => window.push_notification(
-                Notification::error(reason.clone()).title(t!("Couldn't install {name}", name = name)),
-                cx,
-            ),
         }
     }
 
@@ -1766,10 +1120,6 @@ impl CleanupDialog {
             busy: model.busy(),
             outcome: model.outcome(kind).cloned(),
             chosen: model.chosen(),
-            ready: model.ready(kind),
-            missing: model.missing(kind),
-            tools_known: model.tools_known(),
-            tools_error: model.tools_error().cloned(),
         }
     }
 
@@ -1897,8 +1247,7 @@ impl CleanupDialog {
     fn header(&self, snap: &Snap, t: &theme::Tokens, mono: &SharedString, cx: &mut Context<Self>) -> Div {
         let badge = match &snap.outcome {
             Some(Outcome::Ready(ready))
-                if !ready.scan.items.is_empty()
-                    && (snap.kind == Kind::Empty || ready.scan.total > 0 || !snap.kind.needs().is_empty()) =>
+                if !ready.scan.items.is_empty() && (snap.kind == Kind::Empty || ready.scan.total > 0) =>
             {
                 Some(snap.kind.badge(&ready.scan))
             }
@@ -1949,7 +1298,6 @@ impl CleanupDialog {
                     .accessibility_label(t!("Refresh"))
                     .tooltip(t!("Refresh (F5)"))
                     .loading(refreshing)
-                    .disabled(!snap.ready)
                     .on_click(cx.listener(|this, _, window, cx| {
                         this.park_focus(window, cx);
                         this.model.update(cx, |model, cx| model.refresh(cx));
@@ -1957,7 +1305,7 @@ impl CleanupDialog {
             )
     }
 
-    /// The kinds, in their two sections.
+    /// The kinds, under their section's title.
     fn nav(&self, snap: &Snap, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let model = self.model.read(cx);
         let mut nav = col()
@@ -2064,29 +1412,7 @@ impl CleanupDialog {
         }
     }
 
-    /// "Match" was picked.
-    fn pick_alike(&mut self, title: &SharedString, cx: &mut Context<Self>) {
-        let Some(level) = alike_titles().iter().position(|t| t == title) else {
-            return;
-        };
-        if self.model.read(cx).options().alike != level {
-            self.model
-                .update(cx, |model, cx| model.change_options(|o| o.alike = level, cx));
-        }
-    }
-
-    /// "Compare" was picked: tags, or how the songs sound.
-    fn pick_compare(&mut self, title: &SharedString, cx: &mut Context<Self>) {
-        let Some(sound) = compare_titles().iter().position(|t| t == title).map(|i| i == 1) else {
-            return;
-        };
-        if self.model.read(cx).options().by_sound != sound {
-            self.model
-                .update(cx, |model, cx| model.change_options(|o| o.by_sound = sound, cx));
-        }
-    }
-
-    /// Shows the boxes' choices as the options in force are (the model is the truth; a language change also
+    /// Shows the box's choice as the options in force are (the model is the truth; a language change also
     /// re-words the titles).
     fn sync_selects(&mut self, options: &Options, window: &mut Window, cx: &mut Context<Self>) {
         fn show(
@@ -2111,36 +1437,12 @@ impl CleanupDialog {
             }
         }
         show(&self.at_least, size_titles(), size_at(options.at_least), window, cx);
-        show(
-            &self.alike,
-            alike_titles(),
-            Some(IndexPath::new(options.alike)),
-            window,
-            cx,
-        );
-        show(
-            &self.compare,
-            compare_titles(),
-            Some(IndexPath::new(usize::from(options.by_sound))),
-            window,
-            cx,
-        );
     }
 
     /// What the kind looks for, and the options that shape it.
     fn options_bar(&self, snap: &Snap, t: &theme::Tokens) -> impl IntoElement + use<> {
-        let picker = match snap.kind {
-            Kind::Big => {
-                Some(Self::select_row("cleanup-at-least", t!("At least"), &self.at_least, t).into_any_element())
-            }
-            Kind::Images | Kind::Videos => {
-                Some(Self::select_row("cleanup-match", t!("Match"), &self.alike, t).into_any_element())
-            }
-            Kind::Music => {
-                Some(Self::select_row("cleanup-compare", t!("Compare"), &self.compare, t).into_any_element())
-            }
-            _ => None,
-        };
+        let picker = (snap.kind == Kind::Big)
+            .then(|| Self::select_row("cleanup-at-least", t!("At least"), &self.at_least, t).into_any_element());
         row_start()
             .gap(space(3.))
             .px(space(3.5))
@@ -2173,84 +1475,6 @@ impl CleanupDialog {
             .py(space(12.))
             .text_center()
             .text_size(theme::size::SM)
-    }
-
-    /// The card that says a kind needs a tool and installs it with one click, with its progress and Stop.
-    fn tool_card(
-        &self,
-        n: usize,
-        need: &Need,
-        kind: Kind,
-        t: &theme::Tokens,
-        cx: &mut Context<Self>,
-    ) -> Option<AnyElement> {
-        let model = self.model.read(cx);
-        let tool = model.tool(need.id)?;
-        if tool.installed {
-            return None;
-        }
-        let id = need.id;
-        let controls: AnyElement = match model.installing(id) {
-            Some(step) => {
-                let step = step.clone();
-                row_start()
-                    .gap(space(3.))
-                    .child(
-                        div()
-                            .truncate()
-                            .text_size(theme::size::XS)
-                            .text_color(t.muted_foreground)
-                            .child(step),
-                    )
-                    .child(
-                        Button::new(("cleanup-install-stop", n))
-                            .outline()
-                            .small()
-                            .label(t!("Stop"))
-                            .on_click(cx.listener(move |this, _, window, cx| {
-                                this.park_focus(window, cx);
-                                this.model.read(cx).cancel_install(id);
-                            })),
-                    )
-                    .into_any_element()
-            }
-            None => Button::new(("cleanup-install", n))
-                .primary()
-                .small()
-                .icon(IconName::Download)
-                .label(t!("Install {name}", name = tool.name))
-                .tooltip(install_hint(tool))
-                .on_click(cx.listener(move |this, _, window, cx| {
-                    this.park_focus(window, cx);
-                    this.model.update(cx, |model, cx| model.install_tool(id, cx));
-                }))
-                .into_any_element(),
-        };
-        Some(
-            row_start()
-                .id(("cleanup-needed", n))
-                .role(Role::Group)
-                .aria_label(need.why.clone())
-                .test_support()
-                .gap(space(3.))
-                .px(space(4.))
-                .py(space(3.))
-                .rounded(theme::size::RADIUS_LG)
-                .border_1()
-                .border_color(t.border)
-                .bg(t.primary.opacity(0.05))
-                .child(icon(kind.icon()).size_4().flex_none().text_color(t.primary))
-                .child(
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .text_start()
-                        .text_size(theme::size::SM)
-                        .child(need.why.clone()),
-                )
-                .child(controls)
-                .into_any_element(),
-        )
     }
 
     /// One line of the results.
@@ -2308,12 +1532,10 @@ impl CleanupDialog {
                             .font_weight(FontWeight::SEMIBOLD)
                             .child(isolate(title)),
                     )
-                    .when(!frame.kind.grouped(), |line| {
-                        line.child(div().flex_none().text_color(t.muted_foreground).child(format!(
-                            "· {}",
-                            plural(group.items.len(), if frame.kind.folders() { "folder" } else { "file" })
-                        )))
-                    })
+                    .child(div().flex_none().text_color(t.muted_foreground).child(format!(
+                        "· {}",
+                        plural(group.items.len(), if frame.kind.folders() { "folder" } else { "file" })
+                    )))
                     .when(group.size > 0, |line| {
                         line.child(
                             div()
@@ -2366,16 +1588,6 @@ impl CleanupDialog {
                         .child(format_date(found.date, None, i18n::language()))
                 });
                 let full_path = SharedString::from(found.path.clone());
-                let note = (!found.note.is_empty()).then(|| {
-                    let full_note = SharedString::from(found.note.clone());
-                    div()
-                        .id(("cleanup-note", ix))
-                        .truncate()
-                        .text_size(theme::size::XXS)
-                        .text_color(t.muted_foreground)
-                        .tooltip(move |window, cx| tooltip(full_note.clone(), window, cx))
-                        .child(isolate(found.note.clone()))
-                });
                 row_start()
                     .id(("cleanup-line", ix))
                     .role(Role::CheckBox)
@@ -2405,20 +1617,15 @@ impl CleanupDialog {
                     .child(box_mark(if on { Mark::All } else { Mark::Off }, t))
                     .child(mark)
                     .child(
-                        col()
-                            .flex_1()
-                            .min_w_0()
-                            .align_start()
-                            .child(
-                                div()
-                                    .id(("cleanup-path", ix))
-                                    .max_w_full()
-                                    .truncate()
-                                    .font_family(mono.clone())
-                                    .tooltip(move |window, cx| tooltip(full_path.clone(), window, cx))
-                                    .child(isolate(shown_path)),
-                            )
-                            .children(note),
+                        col().flex_1().min_w_0().align_start().child(
+                            div()
+                                .id(("cleanup-path", ix))
+                                .max_w_full()
+                                .truncate()
+                                .font_family(mono.clone())
+                                .tooltip(move |window, cx| tooltip(full_path.clone(), window, cx))
+                                .child(isolate(shown_path)),
+                        ),
                     )
                     .children(date)
                     .when(found.size > 0 || !frame.kind.folders(), |line| {
@@ -2453,136 +1660,98 @@ impl CleanupDialog {
         let folder = base_name(&snap.root).to_string();
         let folder = if folder.is_empty() { snap.root.clone() } else { folder };
         let shown_folder = isolate(folder.clone());
-        let body = if !snap.ready {
-            if let Some(reason) = &snap.tools_error {
-                Self::notice(
-                    "cleanup-tools-error",
-                    Role::Alert,
-                    t!("Couldn't look for the tools: {reason}", reason = reason),
-                )
-                .child(icon(IconName::TriangleAlert).size_6().text_color(t.destructive))
-                .child(
-                    div()
-                        .max_w(rems(28.))
-                        .text_size(theme::size::XS)
-                        .text_color(t.muted_foreground)
-                        .child(reason.clone()),
-                )
-                .into_any_element()
-            } else if snap.tools_known {
-                col()
-                    .id("cleanup-tools")
-                    .w_full()
-                    .gap(space(2.))
-                    .p(space(3.))
-                    .children(
-                        snap.missing
-                            .iter()
-                            .enumerate()
-                            .filter_map(|(n, need)| self.tool_card(n, need, snap.kind, t, cx)),
-                    )
-                    .into_any_element()
-            } else {
-                Self::notice("cleanup-tools-loading", Role::Status, t!("Looking for the tools…"))
-                    .child(Spinner::new())
-                    .into_any_element()
-            }
-        } else {
-            match &snap.outcome {
-                None | Some(Outcome::Loading) => Self::notice(
-                    "cleanup-loading",
-                    Role::Status,
-                    t!("Looking below “{folder}”…", folder = folder),
-                )
+        let body = match &snap.outcome {
+            None | Some(Outcome::Loading) => Self::notice(
+                "cleanup-loading",
+                Role::Status,
+                t!("Looking below “{folder}”…", folder = folder),
+            )
+            .text_color(t.muted_foreground)
+            .child(Spinner::new())
+            .child(t!("Looking below “{folder}”…", folder = shown_folder))
+            .child(
+                Button::new("cleanup-stop")
+                    .outline()
+                    .small()
+                    .icon(IconName::Square)
+                    .label(t!("Stop"))
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        this.park_focus(window, cx);
+                        this.model.read(cx).stop();
+                    })),
+            )
+            .into_any_element(),
+            Some(Outcome::Stopped) => Self::notice("cleanup-stopped", Role::Status, t!("Stopped before it finished"))
                 .text_color(t.muted_foreground)
-                .child(Spinner::new())
-                .child(t!("Looking below “{folder}”…", folder = shown_folder))
-                .child(
-                    Button::new("cleanup-stop")
-                        .outline()
-                        .small()
-                        .icon(IconName::Square)
-                        .label(t!("Stop"))
-                        .on_click(cx.listener(|this, _, window, cx| {
-                            this.park_focus(window, cx);
-                            this.model.read(cx).stop();
-                        })),
-                )
-                .into_any_element(),
-                Some(Outcome::Stopped) => {
-                    Self::notice("cleanup-stopped", Role::Status, t!("Stopped before it finished"))
-                        .text_color(t.muted_foreground)
-                        .child(
-                            div()
-                                .font_weight(FontWeight::MEDIUM)
-                                .text_color(t.foreground)
-                                .child(t!("Stopped before it finished")),
-                        )
-                        .child(
-                            Button::new("cleanup-look-again")
-                                .outline()
-                                .small()
-                                .icon(IconName::RotateCw)
-                                .label(t!("Look again"))
-                                .on_click(cx.listener(|this, _, window, cx| {
-                                    this.park_focus(window, cx);
-                                    this.model.update(cx, |model, cx| model.refresh(cx));
-                                })),
-                        )
-                        .into_any_element()
-                }
-                Some(Outcome::Failed(reason)) => Self::notice(
-                    "cleanup-error",
-                    Role::Alert,
-                    t!(
-                        "Couldn't look below “{folder}”: {reason}",
-                        folder = folder,
-                        reason = reason
-                    ),
-                )
-                .child(icon(IconName::TriangleAlert).size_6().text_color(t.destructive))
                 .child(
                     div()
                         .font_weight(FontWeight::MEDIUM)
                         .text_color(t.foreground)
-                        .child(t!("Couldn't look below “{folder}”", folder = shown_folder)),
+                        .child(t!("Stopped before it finished")),
                 )
                 .child(
-                    div()
-                        .max_w(rems(28.))
-                        .text_size(theme::size::XS)
-                        .text_color(t.muted_foreground)
-                        .child(reason.clone()),
+                    Button::new("cleanup-look-again")
+                        .outline()
+                        .small()
+                        .icon(IconName::RotateCw)
+                        .label(t!("Look again"))
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            this.park_focus(window, cx);
+                            this.model.update(cx, |model, cx| model.refresh(cx));
+                        })),
                 )
                 .into_any_element(),
-                Some(Outcome::Ready(ready)) if ready.scan.items.is_empty() => {
-                    let what = snap.kind.nothing_found(&snap.options);
-                    let time = format_duration(ready.scan.elapsed);
-                    let held = ready.scan.held;
-                    let detail = if held > 0 {
-                        t!(
-                            "Looked through in {time}; {files} a program has open {was} left out.",
-                            time = time,
-                            files = plural(held, "file"),
-                            was = if held == 1 { t!("was") } else { t!("were") }
-                        )
-                    } else {
-                        t!("Looked through in {time}.", time = time)
-                    };
-                    Self::notice("cleanup-nothing", Role::Status, what.clone())
-                        .text_color(t.muted_foreground)
-                        .child(icon(IconName::CircleCheck).size_8().text_color(t.success))
-                        .child(
-                            div()
-                                .font_weight(FontWeight::MEDIUM)
-                                .text_color(t.foreground)
-                                .child(what),
-                        )
-                        .child(div().max_w(rems(24.)).text_size(theme::size::XS).child(detail))
-                        .into_any_element()
-                }
-                Some(Outcome::Ready(ready)) => self.list(ready.clone(), snap, t, window, cx),
+            Some(Outcome::Failed(reason)) => Self::notice(
+                "cleanup-error",
+                Role::Alert,
+                t!(
+                    "Couldn't look below “{folder}”: {reason}",
+                    folder = folder,
+                    reason = reason
+                ),
+            )
+            .child(icon(IconName::TriangleAlert).size_6().text_color(t.destructive))
+            .child(
+                div()
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_color(t.foreground)
+                    .child(t!("Couldn't look below “{folder}”", folder = shown_folder)),
+            )
+            .child(
+                div()
+                    .max_w(rems(28.))
+                    .text_size(theme::size::XS)
+                    .text_color(t.muted_foreground)
+                    .child(reason.clone()),
+            )
+            .into_any_element(),
+            Some(Outcome::Ready(ready)) if ready.scan.items.is_empty() => {
+                let what = snap.kind.nothing_found(&snap.options);
+                let time = format_duration(ready.scan.elapsed);
+                let held = ready.scan.held;
+                let detail = if held > 0 {
+                    t!(
+                        "Looked through in {time}; {files} a program has open {was} left out.",
+                        time = time,
+                        files = plural(held, "file"),
+                        was = if held == 1 { t!("was") } else { t!("were") }
+                    )
+                } else {
+                    t!("Looked through in {time}.", time = time)
+                };
+                Self::notice("cleanup-nothing", Role::Status, what.clone())
+                    .text_color(t.muted_foreground)
+                    .child(icon(IconName::CircleCheck).size_8().text_color(t.success))
+                    .child(
+                        div()
+                            .font_weight(FontWeight::MEDIUM)
+                            .text_color(t.foreground)
+                            .child(what),
+                    )
+                    .child(div().max_w(rems(24.)).text_size(theme::size::XS).child(detail))
+                    .into_any_element()
             }
+            Some(Outcome::Ready(ready)) => self.list(ready.clone(), snap, t, window, cx),
         };
         div()
             .id("cleanup-results")
@@ -2649,7 +1818,7 @@ impl CleanupDialog {
     /// The summary, the quick ways to choose, None, and the big button.
     fn footer(&self, snap: &Snap, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let ready = match &snap.outcome {
-            Some(Outcome::Ready(ready)) if snap.ready && !ready.scan.items.is_empty() => Some(ready.clone()),
+            Some(Outcome::Ready(ready)) if !ready.scan.items.is_empty() => Some(ready.clone()),
             _ => None,
         };
         let summary_text = ready
@@ -2669,7 +1838,6 @@ impl CleanupDialog {
             .unwrap_or_default();
         let chosen_count = chosen.len();
         let chosen_bytes: u64 = chosen.iter().map(|item| item.size).sum();
-        let can_rename = chosen.iter().any(|item| !item.fix.is_empty());
         let actions = ready.is_some().then(|| {
             let helpers = snap.kind.helpers().iter().enumerate().map(|(i, &helper)| {
                 Button::new(("cleanup-helper", i))
@@ -2682,32 +1850,6 @@ impl CleanupDialog {
                             .update(cx, |model, cx| model.apply_helper(helper, now_ms(), cx))
                     }))
             });
-            let main = if snap.kind.renames() {
-                let label = if chosen_count == 0 {
-                    t!("Give the real extension")
-                } else if chosen_count == 1 {
-                    t!(
-                        "Give {what} its real extension",
-                        what = plural(chosen_count, "file")
-                    )
-                } else {
-                    t!(
-                        "Give {what} their real extension",
-                        what = plural(chosen_count, "file")
-                    )
-                };
-                Button::new("cleanup-give")
-                    .primary()
-                    .small()
-                    .icon(IconName::PenLine)
-                    .label(label)
-                    .tooltip(t!(
-                        "Rename them to the extension that says what's in them: Ctrl+Z takes it back"
-                    ))
-                    .loading(snap.busy)
-                    .disabled(snap.busy || !can_rename)
-                    .on_click(cx.listener(|this, _, window, cx| { this.park_focus(window, cx); this.model.update(cx, |model, cx| model.give_extensions(cx)); }))
-            } else {
                 let label = if chosen_count == 0 {
                     t!("Recycle")
                 } else if chosen_bytes > 0 {
@@ -2719,7 +1861,7 @@ impl CleanupDialog {
                 } else {
                     t!("Recycle {what}", what = snap.kind.count(chosen_count))
                 };
-                Button::new("cleanup-recycle")
+                let main = Button::new("cleanup-recycle")
                     .danger()
                     .small()
                     .icon(IconName::Trash)
@@ -2729,8 +1871,7 @@ impl CleanupDialog {
                     ))
                     .loading(snap.busy)
                     .disabled(snap.busy || chosen_count == 0)
-                    .on_click(cx.listener(|this, _, window, cx| { this.park_focus(window, cx); this.model.update(cx, |model, cx| model.recycle(cx)); }))
-            };
+                    .on_click(cx.listener(|this, _, window, cx| { this.park_focus(window, cx); this.model.update(cx, |model, cx| model.recycle(cx)); }));
             align_row(1.5)
                 .flex_none()
                 .children(helpers)
@@ -2837,8 +1978,7 @@ pub fn open(window: &mut Window, cx: &mut App, root: &str) {
 
 /// [`open`] on `kind`, or the one picked last.
 pub fn open_kind(window: &mut Window, cx: &mut App, root: &str, kind: Option<Kind>) {
-    let app = cx.global::<core_bridge::Core>().app.clone();
-    open_with(window, cx, root, kind, core_source(app));
+    open_with(window, cx, root, kind, core_source());
 }
 
 /// [`open_kind`] with a [`Source`] of your own (tests pass fakes). Returns the dialog's view.
@@ -2885,6 +2025,7 @@ mod tests {
     use gpui_kit::{TestAppContext, VisualTestContext};
     use std::sync::atomic::{AtomicUsize, Ordering};
     use std::sync::{Mutex, MutexGuard};
+    use std::time::Duration;
 
     fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
         mutex.lock().unwrap_or_else(|e| e.into_inner())
@@ -2899,7 +2040,6 @@ mod tests {
             size,
             date,
             kind: kind.into(),
-            ..Default::default()
         }
     }
 
@@ -2922,17 +2062,6 @@ mod tests {
         ])
     }
 
-    /// A look-alike picture of group `group`.
-    fn like(path: &str, group: u32, size: u64) -> Item {
-        Item {
-            path: path.into(),
-            group,
-            size,
-            pixels: size,
-            ..Default::default()
-        }
-    }
-
     // ---- The fake source ---------------------------------------------------------------------------
 
     #[derive(Clone)]
@@ -2949,11 +2078,6 @@ mod tests {
             Mode::Empty => Kind::Empty,
             Mode::Temporary => Kind::Temporary,
             Mode::Big { .. } => Kind::Big,
-            Mode::Images { .. } => Kind::Images,
-            Mode::Videos { .. } => Kind::Videos,
-            Mode::Music { .. } => Kind::Music,
-            Mode::Broken => Kind::Broken,
-            Mode::Misnamed => Kind::Misnamed,
         }
     }
 
@@ -2963,27 +2087,12 @@ mod tests {
         scans: Mutex<Vec<(String, Mode, String)>>,
         held: Mutex<Option<async_channel::Sender<Result<Scan, String>>>>,
         cancels: AtomicUsize,
-        renames: Mutex<Vec<Vec<RenamePair>>>,
         gone: Mutex<Vec<String>>,
-        tools: Mutex<Vec<ToolState>>,
-        installs: Mutex<Vec<String>>,
-    }
-
-    fn tool(id: &str, name: &str, installed: bool) -> ToolState {
-        ToolState {
-            id: id.into(),
-            name: name.into(),
-            installed,
-            source: "winget".into(),
-            pinned: "1.0".into(),
-        }
     }
 
     impl Fake {
         fn new() -> Arc<Fake> {
-            let fake = Fake::default();
-            *lock(&fake.tools) = vec![tool("czkawka", "Czkawka", true), tool("ffmpeg", "FFmpeg", true)];
-            Arc::new(fake)
+            Arc::new(Fake::default())
         }
 
         fn answer(&self, kind: Kind, answer: Answer) {
@@ -2996,14 +2105,7 @@ mod tests {
     }
 
     fn source(fake: &Arc<Fake>) -> Source {
-        let (scan, cancel, rename, missing, tools, install) = (
-            fake.clone(),
-            fake.clone(),
-            fake.clone(),
-            fake.clone(),
-            fake.clone(),
-            fake.clone(),
-        );
+        let (scan, cancel, missing) = (fake.clone(), fake.clone(), fake.clone());
         Source {
             scan: Arc::new(move |root, mode, lane| {
                 lock(&scan.scans).push((root, mode, lane));
@@ -3024,49 +2126,10 @@ mod tests {
                     let _ = held.try_send(Err("cancelled".into()));
                 }
             }),
-            rename: Arc::new(move |pairs| {
-                lock(&rename.renames).push(pairs.clone());
-                let undo_ops = pairs
-                    .iter()
-                    .map(|p| RenamePair {
-                        from: p.to.clone(),
-                        to: p.from.clone(),
-                    })
-                    .collect();
-                Box::pin(async move {
-                    Ok(BatchRenameResult {
-                        renamed: pairs.len(),
-                        undo_ops,
-                        elapsed_ms: 1.0,
-                    })
-                })
-            }),
             missing: Arc::new(move |paths| {
                 let gone = lock(&missing.gone).clone();
                 Box::pin(async move { Ok(paths.into_iter().filter(|p| gone.contains(p)).collect()) })
             }),
-            tools: Arc::new(move || {
-                let list = lock(&tools.tools).clone();
-                Box::pin(async move { Ok(list) })
-            }),
-            install: Arc::new(move |id, progress| {
-                lock(&install.installs).push(id.clone());
-                let install = install.clone();
-                Box::pin(async move {
-                    let _ = progress
-                        .send(Progress {
-                            stage: "Downloading".into(),
-                            done: 1024,
-                            total: 2048,
-                        })
-                        .await;
-                    for tool in lock(&install.tools).iter_mut().filter(|t| t.id == id) {
-                        tool.installed = true;
-                    }
-                    Ok(())
-                })
-            }),
-            cancel_install: Arc::new(|_| {}),
         }
     }
 
@@ -3173,38 +2236,19 @@ mod tests {
         let listed: Vec<Kind> = Kind::section_list().into_iter().flat_map(|(_, kinds)| kinds).collect();
         assert_eq!(listed, Kind::ALL);
         let titles: Vec<String> = Kind::section_list().into_iter().map(|(t, _)| t.to_string()).collect();
-        assert_eq!(titles, ["Free up space", "With Czkawka"]);
+        assert_eq!(titles, ["Free up space"]);
         let labels: Vec<String> = Kind::ALL.iter().map(|k| k.label().to_string()).collect();
         assert_eq!(
             labels,
-            [
-                "Developer junk",
-                "Empty folders",
-                "Temporary files",
-                "Big files",
-                "Look-alike pictures",
-                "Look-alike videos",
-                "Same music",
-                "Broken files",
-                "Wrong extensions"
-            ]
+            ["Developer junk", "Empty folders", "Temporary files", "Big files"]
         );
     }
 
     #[test]
-    fn kinds_know_what_they_need_and_what_they_find() {
+    fn kinds_know_what_they_find() {
         let _guard = testing::lock();
-        for kind in [Kind::Junk, Kind::Empty, Kind::Temporary, Kind::Big] {
-            assert!(kind.needs().is_empty(), "{kind:?}");
-        }
-        let needs = |kind: Kind| kind.needs().iter().map(|n| n.id).collect::<Vec<_>>();
-        assert_eq!(needs(Kind::Images), ["czkawka"]);
-        assert_eq!(needs(Kind::Videos), ["czkawka", "ffmpeg"]);
-        assert_eq!(needs(Kind::Misnamed), ["czkawka"]);
         assert!(Kind::Junk.folders() && Kind::Empty.folders() && !Kind::Big.folders());
-        assert!(Kind::Images.grouped() && Kind::Music.grouped() && !Kind::Broken.grouped());
-        assert!(Kind::Misnamed.renames() && !Kind::Broken.renames());
-        assert_eq!(Kind::Videos.count(1), "1 video");
+        assert_eq!(Kind::Big.count(1), "1 file");
         assert_eq!(Kind::Empty.count(2), "2 empty folders");
         assert_eq!(
             Kind::Junk.helpers(),
@@ -3218,30 +2262,12 @@ mod tests {
         let o = Options::default();
         assert_eq!(o.at_least, GB);
         assert_eq!(request_for(Kind::Big, &o), Mode::Big { at_least: GB });
-        assert_eq!(request_for(Kind::Images, &o), Mode::Images { alike: 6 });
-        assert_eq!(request_for(Kind::Videos, &o), Mode::Videos { alike: 10 });
-        assert_eq!(request_for(Kind::Music, &o), Mode::Music { by_sound: false });
-        let sharp = Options {
-            alike: 0,
-            by_sound: true,
-            at_least: SIZES[4],
-        };
-        assert_eq!(request_for(Kind::Images, &sharp), Mode::Images { alike: 2 });
-        assert_eq!(request_for(Kind::Videos, &sharp), Mode::Videos { alike: 4 });
-        assert_eq!(request_for(Kind::Music, &sharp), Mode::Music { by_sound: true });
-        assert_eq!(request_for(Kind::Big, &sharp), Mode::Big { at_least: 10 * GB });
-        let loose = Options { alike: 2, ..o };
-        assert_eq!(request_for(Kind::Images, &loose), Mode::Images { alike: 12 });
-        assert_eq!(request_for(Kind::Videos, &loose), Mode::Videos { alike: 16 });
-        // A level out of range falls back to the middle one rather than panicking.
-        let odd = Options { alike: 9, ..o };
-        assert_eq!(request_for(Kind::Images, &odd), Mode::Images { alike: 6 });
+        let bigger = Options { at_least: SIZES[4] };
+        assert_eq!(request_for(Kind::Big, &bigger), Mode::Big { at_least: 10 * GB });
         for (kind, mode) in [
             (Kind::Junk, Mode::Junk),
             (Kind::Empty, Mode::Empty),
             (Kind::Temporary, Mode::Temporary),
-            (Kind::Broken, Mode::Broken),
-            (Kind::Misnamed, Mode::Misnamed),
         ] {
             assert_eq!(request_for(kind, &o), mode);
         }
@@ -3253,18 +2279,8 @@ mod tests {
         assert_eq!(engine_text("index + fd + pdu"), "the index, fd and pdu");
         assert_eq!(engine_text("index + fd"), "the index and fd");
         assert_eq!(engine_text("fd"), "fd");
-        assert_eq!(engine_text("czkawka"), "Czkawka");
         assert_eq!(engine_text("something new"), "something new");
         assert_eq!(engine_text(""), "");
-    }
-
-    #[test]
-    fn a_real_extension_replaces_only_the_last_one() {
-        assert_eq!(with_extension("C:\\p\\photo.JPG", "png"), "C:\\p\\photo.png");
-        assert_eq!(with_extension("C:\\p.d\\photo", "png"), "C:\\p.d\\photo.png");
-        assert_eq!(with_extension("C:\\p\\a.tar.gz", "zip"), "C:\\p\\a.tar.zip");
-        assert_eq!(with_extension("C:\\صور\\صورة.JPG", "png"), "C:\\صور\\صورة.png");
-        assert_eq!(with_extension("noext", "png"), "noext.png");
     }
 
     #[test]
@@ -3296,54 +2312,10 @@ mod tests {
         assert_eq!(Helper::ProjectsUntouched30.pick(&items, now), [1, 4]);
         assert_eq!(Helper::OlderThanWeek.pick(&items, now), [1, 2, 4]);
         assert_eq!(Helper::UnchangedForAYear.pick(&items, now), [4]);
-
-        let pictures = vec![
-            Item {
-                size: 900,
-                pixels: 100,
-                date: 5,
-                ..like("g1-small", 1, 0)
-            },
-            Item {
-                size: 100,
-                pixels: 400,
-                date: 1,
-                ..like("g1-big", 1, 0)
-            },
-            Item {
-                size: 50,
-                pixels: 10,
-                date: 7,
-                ..like("g2-a", 2, 0)
-            },
-            Item {
-                size: 50,
-                pixels: 10,
-                date: 9,
-                ..like("g2-b", 2, 0)
-            },
-        ];
-        // The most pixels stays, then the biggest file; the first of equals stays.
-        assert_eq!(Helper::KeepBiggest.pick(&pictures, now), [0, 3]);
-        assert_eq!(Helper::KeepNewest.pick(&pictures, now), [1, 2]);
-        assert!(Helper::KeepBiggest.pick(&[], now).is_empty());
     }
 
     #[test]
-    fn extra_copies_are_all_but_the_biggest_of_each_group() {
-        let scan = scan_of(vec![
-            like("a", 1, 500),
-            like("b", 1, 300),
-            like("c", 2, 70),
-            like("d", 2, 70),
-            like("e", 3, 5),
-        ]);
-        // Groups 1, 2 and 3; all but the biggest of each is 300 + 70 + 0.
-        assert_eq!(spare_of(&scan), (3, 370));
-    }
-
-    #[test]
-    fn groups_are_biggest_first_and_look_alikes_are_called_by_their_first() {
+    fn groups_are_biggest_first() {
         let _guard = testing::lock();
         let items = vec![
             item("C:\\a\\build", 10, 0, "Rust builds"),
@@ -3368,16 +2340,6 @@ mod tests {
         let expect = |name: &str| kind_of(&entry_of(Kind::Big, &item(name, 0, 0, ""))).group.name;
         assert_eq!(groups[0].title, expect("movie.mp4"));
         assert_eq!(groups[1].title, expect("song.mp3"));
-
-        let pictures = vec![
-            like("C:\\p\\small.jpg", 1, 10),
-            like("C:\\p\\big.jpg", 2, 900),
-            like("C:\\p\\mid.jpg", 2, 800),
-            like("C:\\p\\big-copy.jpg", 2, 700),
-        ];
-        let groups = groups_of(Kind::Images, &pictures);
-        assert_eq!(groups[0].title, "“big.jpg” and 2 look-alikes");
-        assert_eq!(groups[1].title, "“small.jpg” and 0 look-alikes");
     }
 
     #[test]
@@ -3437,29 +2399,9 @@ mod tests {
             format!("{} left behind", format_size(3 * MB))
         );
         assert_eq!(Kind::Big.badge(&scan), format!("{} in big files", format_size(3 * MB)));
-        assert_eq!(Kind::Broken.badge(&scan), "1 broken file");
-        assert_eq!(Kind::Misnamed.badge(&scan), "1 misnamed file");
-        // One item is one group with no spare copy.
-        assert_eq!(Kind::Images.badge(&scan), "1 group · 0 B in extra copies");
         assert_eq!(
             Kind::Big.nothing_found(&Options::default()),
             format!("No files of {} or more here", format_size(GB))
-        );
-    }
-
-    #[test]
-    fn progress_is_worded_as_settings_words_it() {
-        let _guard = testing::lock();
-        let step = |stage: &str, done, total| Progress {
-            stage: stage.into(),
-            done,
-            total,
-        };
-        assert_eq!(describe_progress(&step("Starting", 0, 0)), "Starting…");
-        assert_eq!(describe_progress(&step("Working…", 0, 0)), "Working…");
-        assert_eq!(
-            describe_progress(&step("Downloading", 2 * MB, 4 * MB)),
-            format!("Downloading {} of {}…", format_size(2 * MB), format_size(4 * MB))
         );
     }
 
@@ -3487,13 +2429,8 @@ mod tests {
             [("C:\\Repos".to_string(), Mode::Junk, "cleanup".to_string())]
         );
 
-        // The kinds are tabs in two lists.
-        for label in [
-            "Developer junk",
-            "Empty folders",
-            "Look-alike videos",
-            "Wrong extensions",
-        ] {
+        // The kinds are tabs in one list.
+        for label in ["Developer junk", "Empty folders", "Temporary files", "Big files"] {
             assert_eq!(role_of(&mut visual, label), Some(Role::Tab), "{label}");
         }
         // The one picked is selected, the others are not.
@@ -3502,7 +2439,6 @@ mod tests {
             assert_eq!(window.find_by_label("Empty folders").selected(), Some(false));
         });
         assert_eq!(role_of(&mut visual, "Free up space"), Some(Role::TabList));
-        assert_eq!(role_of(&mut visual, "With Czkawka"), Some(Role::TabList));
         // Each group has a heading and each item a row, all checkboxes, none chosen yet.
         assert_eq!(role_of(&mut visual, "Found"), Some(Role::Group));
         for label in [
@@ -3630,54 +2566,6 @@ mod tests {
     }
 
     #[gpui_kit::test]
-    fn a_kind_that_needs_a_tool_offers_to_install_it_and_looks_once_it_is_there(cx: &mut TestAppContext) {
-        let _guard = testing::lock();
-        let mut visual = window(cx);
-        let fake = Fake::new();
-        *lock(&fake.tools) = vec![tool("czkawka", "Czkawka", false), tool("ffmpeg", "FFmpeg", true)];
-        fake.answer(
-            Kind::Images,
-            Answer::Found(scan_of(vec![
-                like("C:\\Pics\\a.jpg", 1, 900),
-                like("C:\\Pics\\a-small.jpg", 1, 100),
-            ])),
-        );
-        let _view = open_dialog(&mut visual, "C:\\Pics", Kind::Images, &fake);
-        let why = "Czkawka finds look-alike pictures, videos and music, broken files and wrong extensions. It installs for your account with winget.";
-        settle(&mut visual, |cx| has(cx, why));
-        assert_eq!(role_of(&mut visual, why), Some(Role::Group));
-        // Nothing is looked for until it is there, and the kind's own options are shown meanwhile.
-        assert!(fake.scans().is_empty());
-        assert!(has(&mut visual, "Install Czkawka"));
-        assert_eq!(role_of(&mut visual, "Match"), Some(Role::ComboBox));
-
-        click(&mut visual, ("cleanup-install", 0_usize));
-        settle(&mut visual, |cx| has(cx, "a-small.jpg"));
-        assert_eq!(*lock(&fake.installs), ["czkawka"]);
-        assert_eq!(fake.scans(), [Mode::Images { alike: 6 }]);
-        assert!(!has(&mut visual, why));
-        assert_eq!(role_of(&mut visual, "“a.jpg” and 1 look-alike"), Some(Role::CheckBox));
-        // Look-alike kinds offer to keep the best of each.
-        assert!(has(&mut visual, "Keep the biggest") && has(&mut visual, "Keep the newest"));
-        click(&mut visual, ("cleanup-helper", 0_usize));
-        assert_eq!(checked(&mut visual, "a-small.jpg"), Some(true));
-        assert_eq!(checked(&mut visual, "a.jpg"), Some(false));
-    }
-
-    #[gpui_kit::test]
-    fn videos_need_two_tools_and_each_has_its_own_card(cx: &mut TestAppContext) {
-        let _guard = testing::lock();
-        let mut visual = window(cx);
-        let fake = Fake::new();
-        *lock(&fake.tools) = vec![tool("czkawka", "Czkawka", false), tool("ffmpeg", "FFmpeg", false)];
-        let _view = open_dialog(&mut visual, "C:\\Videos", Kind::Videos, &fake);
-        let ffmpeg = "FFmpeg reads the videos for Czkawka. It installs for your account with winget.";
-        settle(&mut visual, |cx| has(cx, ffmpeg));
-        assert!(has(&mut visual, "Install Czkawka") && has(&mut visual, "Install FFmpeg"));
-        assert!(fake.scans().is_empty());
-    }
-
-    #[gpui_kit::test]
     fn a_scan_can_be_stopped_and_looked_for_again(cx: &mut TestAppContext) {
         let _guard = testing::lock();
         let mut visual = window(cx);
@@ -3770,135 +2658,6 @@ mod tests {
     }
 
     #[gpui_kit::test]
-    fn wrong_extensions_are_renamed_all_or_none_with_an_undo(cx: &mut TestAppContext) {
-        let _guard = testing::lock();
-        let mut visual = window(cx);
-        let disk = FakeDisk::new();
-        disk.folder("C:\\Pics", Vec::new());
-        with_explorer(&mut visual, &disk);
-        let runner = visual.update(|_, cx| explorer::FakeUndoRunner::install(cx));
-        let fake = Fake::new();
-        let wrong = |path: &str, fix: &str| Item {
-            path: path.into(),
-            size: 10,
-            date: 5,
-            fix: fix.into(),
-            note: format!("It is really a {fix}"),
-            ..Default::default()
-        };
-        fake.answer(
-            Kind::Misnamed,
-            Answer::Found(scan_of(vec![
-                wrong("C:\\Pics\\a.JPG", "png"),
-                wrong("C:\\Pics\\b.png", "jpg"),
-                wrong("C:\\Pics\\c.gif", "webp"),
-            ])),
-        );
-        let _view = open_dialog(&mut visual, "C:\\Pics", Kind::Misnamed, &fake);
-        settle(&mut visual, |cx| has(cx, "a.JPG"));
-        // Files are renamed here, not recycled.
-        assert!(!has(&mut visual, "Recycle"));
-        assert_eq!(disabled(&mut visual, "Give the real extension"), Some(true));
-        click(&mut visual, ("cleanup-line", 1_usize));
-        assert!(enabled(&mut visual, "Give 1 file its real extension"));
-        click(&mut visual, ("cleanup-helper", 0_usize));
-        assert!(has(&mut visual, "Give 3 files their real extension"));
-        click(&mut visual, "cleanup-give");
-        settle(&mut visual, |cx| !has(cx, "a.JPG"));
-        let pair = |from: &str, to: &str| (from.to_string(), to.to_string());
-        let asked = |n: usize| -> Vec<(String, String)> {
-            lock(&fake.renames)[n]
-                .iter()
-                .map(|p| (p.from.clone(), p.to.clone()))
-                .collect()
-        };
-        assert_eq!(lock(&fake.renames).len(), 1);
-        assert_eq!(
-            asked(0),
-            [
-                pair("C:\\Pics\\a.JPG", "C:\\Pics\\a.png"),
-                pair("C:\\Pics\\b.png", "C:\\Pics\\b.jpg"),
-                pair("C:\\Pics\\c.gif", "C:\\Pics\\c.webp"),
-            ]
-        );
-        settle(&mut visual, |cx| has(cx, "Every file here has the right extension"));
-        // Ctrl+Z has it too.
-        let explorer = visual.update(|_, cx| explorer::explorer(cx));
-        assert_eq!(
-            explorer.read_with(&visual, |e, _| e.next_undo().map(|(_, label)| label.to_string())),
-            Some("extensions of 3 files".to_string())
-        );
-        // The toast offers Undo, which is that same step: it renames them back.
-        settle(&mut visual, |cx| has(cx, "Undo"));
-        assert_eq!(role_of(&mut visual, "Undo"), Some(Role::Button));
-        // The dialog is modal: the person closes it, and the toast's Undo is under the pointer.
-        visual.update(|window, cx| window.press("escape", cx));
-        visual.run_until_parked();
-        click(&mut visual, "cleanup-undo");
-        settle(&mut visual, |_| runner.renamed().len() == 1);
-        // The explorer's step (core's renamer), not the dialog's source, took the names back, all in one call.
-        assert_eq!(lock(&fake.renames).len(), 1);
-        let back = runner.renamed();
-        assert_eq!(back[0].len(), 3);
-        assert_eq!(
-            (back[0][0].from.as_str(), back[0][0].to.as_str()),
-            ("C:\\Pics\\a.png", "C:\\Pics\\a.JPG")
-        );
-        assert!(explorer.read_with(&visual, |e, _| e.next_undo().is_none()));
-    }
-
-    #[gpui_kit::test]
-    fn ctrl_z_takes_the_extensions_back_under_an_older_step(cx: &mut TestAppContext) {
-        let _guard = testing::lock();
-        let mut visual = window(cx);
-        let disk = FakeDisk::new();
-        disk.folder("C:\\Pics", Vec::new());
-        with_explorer(&mut visual, &disk);
-        let runner = visual.update(|_, cx| explorer::FakeUndoRunner::install(cx));
-        let explorer = visual.update(|_, cx| explorer::explorer(cx));
-        // A step from before: the extensions are the newer one.
-        explorer.update(&mut visual, |e, cx| {
-            e.remember_undo(
-                "copy of 1 item",
-                explorer::UndoAction::Recycle(vec!["C:\\Pics\\x".into()]),
-                cx,
-            );
-        });
-        let fake = Fake::new();
-        fake.answer(
-            Kind::Misnamed,
-            Answer::Found(scan_of(vec![Item {
-                path: "C:\\Pics\\تقرير.JPG".into(),
-                size: 10,
-                date: 5,
-                fix: "png".into(),
-                note: "It is really a png".into(),
-                ..Default::default()
-            }])),
-        );
-        let _view = open_dialog(&mut visual, "C:\\Pics", Kind::Misnamed, &fake);
-        settle(&mut visual, |cx| has(cx, "تقرير.JPG"));
-        click(&mut visual, ("cleanup-helper", 0_usize));
-        click(&mut visual, "cleanup-give");
-        settle(&mut visual, |_| lock(&fake.renames).len() == 1);
-        let next = |cx: &mut VisualTestContext| {
-            explorer.read_with(cx, |e, _| e.next_undo().map(|(_, label)| label.to_string()))
-        };
-        settle(&mut visual, |cx| next(cx).as_deref() == Some("extensions of 1 file"));
-        // Ctrl+Z: the names go back through the explorer's step, the older step stays.
-        let task = explorer.update(&mut visual, |e, cx| e.undo(None, cx));
-        visual.foreground_executor().block_test(task);
-        visual.run_until_parked();
-        let back = runner.renamed();
-        assert_eq!(back.len(), 1);
-        assert_eq!(
-            (back[0][0].from.as_str(), back[0][0].to.as_str()),
-            ("C:\\Pics\\تقرير.png", "C:\\Pics\\تقرير.JPG")
-        );
-        assert_eq!(next(&mut visual).as_deref(), Some("copy of 1 item"));
-    }
-
-    #[gpui_kit::test]
     fn the_options_look_again_with_the_new_choice(cx: &mut TestAppContext) {
         let _guard = testing::lock();
         let mut visual = window(cx);
@@ -3907,7 +2666,6 @@ mod tests {
             Kind::Big,
             Answer::Found(scan_of(vec![item("C:\\Repos\\a.iso", 5 * GB, 7, "")])),
         );
-        fake.answer(Kind::Music, Answer::Found(Scan::default()));
         let _view = open_dialog(&mut visual, "C:\\Repos", Kind::Big, &fake);
         settle(&mut visual, |cx| has(cx, "a.iso"));
         // The box shows the size in force; picking another from its list looks again.
@@ -3927,13 +2685,6 @@ mod tests {
         });
         settle(&mut visual, |_| fake.scans().len() == 2);
         assert_eq!(fake.scans()[1], Mode::Big { at_least: 4 * GB });
-        // Another kind's own option.
-        click(&mut visual, ("cleanup-kind", 6_usize));
-        settle(&mut visual, |_| fake.scans().len() == 3);
-        let compare = _view.read_with(&visual, |v, _| v.compare.clone());
-        confirm(&mut visual, &compare, "How they sound (slower)");
-        settle(&mut visual, |_| fake.scans().len() == 4);
-        assert_eq!(fake.scans()[3], Mode::Music { by_sound: true });
     }
 
     #[gpui_kit::test]
@@ -4071,23 +2822,24 @@ mod tests {
         let mut visual = window(cx);
         let fake = Fake::new();
         fake.answer(
+            Kind::Temporary,
+            Answer::Found(scan_of(vec![item(
+                "C:\\Repos\\~$report.docx",
+                1,
+                7,
+                "Office owner files",
+            )])),
+        );
+        fake.answer(
             Kind::Big,
             Answer::Found(scan_of(vec![item("C:\\Repos\\a.iso", 5 * GB, 7, "")])),
         );
-        fake.answer(
-            Kind::Images,
-            Answer::Found(scan_of(vec![
-                like("C:\\Repos\\a.jpg", 1, 9),
-                like("C:\\Repos\\b.jpg", 1, 5),
-            ])),
-        );
-        let view = open_dialog(&mut visual, "C:\\Repos", Kind::Big, &fake);
-        settle(&mut visual, |cx| has(cx, "a.iso"));
-        // The picked kind and the size in force are the selected ones.
+        let view = open_dialog(&mut visual, "C:\\Repos", Kind::Temporary, &fake);
+        settle(&mut visual, |cx| has(cx, "~$report.docx"));
+        // The picked kind is the selected one.
         visual.update(|window, _| {
-            assert_eq!(window.find_by_label("Big files").selected(), Some(true));
-            assert_eq!(window.find_by_label("Temporary files").selected(), Some(false));
-            assert_eq!(window.find_by_label("At least").value(), Some("1.0 GB"));
+            assert_eq!(window.find_by_label("Temporary files").selected(), Some(true));
+            assert_eq!(window.find_by_label("Big files").selected(), Some(false));
         });
         let tabs = view.read_with(&visual, |view, _| view.tab_focus.clone());
         let focus = |cx: &mut VisualTestContext, handle: &FocusHandle| {
@@ -4098,21 +2850,22 @@ mod tests {
             });
         };
 
-        // Down on a kind moves to the next one and picks it (looking for it the first time).
-        focus(&mut visual, &tabs[3]);
+        // Down on a kind moves to the next one and picks it (looking for it the first time); its box shows the
+        // size in force.
+        focus(&mut visual, &tabs[2]);
         visual.update(|window, cx| window.press("down", cx));
-        settle(&mut visual, |cx| has(cx, "a.jpg"));
-        assert_eq!(fake.scans()[1], Mode::Images { alike: 6 });
-        visual.update(|window, _| assert_eq!(window.find_by_label("Match").value(), Some("Very similar")));
+        settle(&mut visual, |cx| has(cx, "a.iso"));
+        assert_eq!(fake.scans()[1], Mode::Big { at_least: GB });
         visual.update(|window, _| {
-            assert_eq!(window.find_by_label("Look-alike pictures").selected(), Some(true));
-            assert_eq!(window.find_by_label("Big files").selected(), Some(false));
+            assert_eq!(window.find_by_label("Big files").selected(), Some(true));
+            assert_eq!(window.find_by_label("Temporary files").selected(), Some(false));
+            assert_eq!(window.find_by_label("At least").value(), Some("1.0 GB"));
         });
         // Only the picked tab is a tab stop; Up goes back to the kind before.
         visual.update(|window, cx| window.press("up", cx));
         visual.run_until_parked();
         visual.update(|window, _| {
-            assert_eq!(window.find_by_label("Big files").selected(), Some(true));
+            assert_eq!(window.find_by_label("Temporary files").selected(), Some(true));
         });
     }
 
@@ -4142,16 +2895,16 @@ mod tests {
         let mut visual = testing::open_window(cx, |_, cx| cx.new(|_| Host)).0;
         let fake = Fake::new();
         fake.answer(
-            Kind::Images,
+            Kind::Big,
             Answer::Found(scan_of(vec![
-                like("C:\\Pics\\a.jpg", 1, 900),
-                like("C:\\Pics\\b.png", 1, 100),
-                like("C:\\Pics\\c.mp4", 2, 50),
-                like("C:\\Pics\\d.mp4", 2, 40),
+                item("C:\\Pics\\a.jpg", 900 * MB, 7, ""),
+                item("C:\\Pics\\b.png", 100 * MB, 7, ""),
+                item("C:\\Pics\\c.mp4", 5 * GB, 7, ""),
+                item("C:\\Pics\\d.mp4", 4 * GB, 7, ""),
             ])),
         );
         fake.answer(Kind::Junk, Answer::Found(junk_scan()));
-        let _view = open_dialog(&mut visual, "C:\\Pics", Kind::Images, &fake);
+        let _view = open_dialog(&mut visual, "C:\\Pics", Kind::Big, &fake);
         settle(&mut visual, |cx| has(cx, "a.jpg"));
         settle(&mut visual, |_| asked.borrow().len() == 4);
         let mut paths: Vec<String> = asked.borrow().iter().map(|ask| ask.path.clone()).collect();
@@ -4189,8 +2942,6 @@ mod tests {
             IconName::CircleCheck,
             IconName::FolderInput,
             IconName::Trash,
-            IconName::PenLine,
-            IconName::Download,
             IconName::Check,
             IconName::Minus,
         ]);

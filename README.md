@@ -281,7 +281,7 @@ A tour of what Glint does. **Every feature, in detail: [docs/features.md](docs/f
 </tr>
 </table>
 
--   **Clean up** the build output and package caches of projects you've left alone, empty folders, programs' leftovers, big files, and with Czkawka, look-alike pictures and videos.
+-   **Clean up** the build output and package caches of projects you've left alone, empty folders, programs' leftovers and big files.
 -   **Where did a file go?** 30 days of renames, moves and deletes, read from each drive's change journal.
 -   **File X-Ray.** Checksums, compared with one you paste.
 

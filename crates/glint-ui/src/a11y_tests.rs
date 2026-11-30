@@ -637,7 +637,7 @@ fn the_history_dialog_has_every_control_named(cx: &mut TestAppContext) {
 
 #[gpui_kit::test]
 fn the_cleanup_dialog_has_every_control_named(cx: &mut TestAppContext) {
-    use cleanup::{Kind, Progress, Scan, Source, ToolState};
+    use cleanup::{Kind, Scan, Source};
     let _guard = testing::lock();
     for rtl in [false, true] {
         let mut visual = dialog_window(cx, rtl);
@@ -646,7 +646,6 @@ fn the_cleanup_dialog_has_every_control_named(cx: &mut TestAppContext) {
             size,
             date: 1_700_000_000_000,
             kind: kind.to_string(),
-            ..Default::default()
         };
         let scan = Scan {
             items: vec![
@@ -666,21 +665,7 @@ fn the_cleanup_dialog_has_every_control_named(cx: &mut TestAppContext) {
                 Box::pin(async move { Ok(scan) })
             }),
             cancel: Arc::new(|_| {}),
-            rename: Arc::new(|_| Box::pin(async { Err("no renaming in a test".to_string()) })),
             missing: Arc::new(|_| Box::pin(async { Ok(Vec::new()) })),
-            tools: Arc::new(|| {
-                Box::pin(async {
-                    Ok(vec![ToolState {
-                        id: "czkawka".into(),
-                        name: "Czkawka".into(),
-                        installed: false,
-                        source: "winget".into(),
-                        pinned: "1.0".into(),
-                    }])
-                })
-            }),
-            install: Arc::new(|_, _: async_channel::Sender<Progress>| Box::pin(async { Ok(()) })),
-            cancel_install: Arc::new(|_| {}),
         };
         visual.update(|window, cx| {
             cleanup::open_with(window, cx, "C:\\Work", Some(Kind::Junk), source);

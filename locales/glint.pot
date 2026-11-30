@@ -502,7 +502,6 @@ msgstr ""
 #: crates/glint-ui/src/components/settings/labels.rs
 #: crates/glint-ui/src/dialogs/action_run.rs
 #: crates/glint-ui/src/dialogs/batch_rename.rs
-#: crates/glint-ui/src/dialogs/cleanup.rs
 #: crates/glint-ui/src/dialogs/compare_files.rs
 #: crates/glint-ui/src/dialogs/compress_in_place.rs
 #: crates/glint-ui/src/dialogs/marks_import.rs
@@ -1182,7 +1181,6 @@ msgstr ""
 #: crates/glint-ui/src/components/basket_drawer.rs
 #: crates/glint-ui/src/components/preview/pane.rs
 #: crates/glint-ui/src/components/time_machine/mod.rs
-#: crates/glint-ui/src/dialogs/cleanup.rs
 #: crates/glint-ui/src/dialogs/versions.rs
 msgid "Compare"
 msgstr ""
@@ -7402,17 +7400,17 @@ msgid "Comes with Glint"
 msgstr ""
 
 #: crates/glint-ui/src/components/settings/tools.rs
-#: crates/glint-ui/src/dialogs/cleanup.rs crates/glint-ui/src/startup.rs
+#: crates/glint-ui/src/startup.rs
 msgid "Starting"
 msgstr ""
 
 #: crates/glint-ui/src/components/settings/tools.rs
-#: crates/glint-ui/src/dialogs/cleanup.rs crates/glint-ui/src/startup.rs
+#: crates/glint-ui/src/startup.rs
 msgid "{name} is installed"
 msgstr ""
 
 #: crates/glint-ui/src/components/settings/tools.rs
-#: crates/glint-ui/src/dialogs/cleanup.rs crates/glint-ui/src/startup.rs
+#: crates/glint-ui/src/startup.rs
 msgid "Couldn't install {name}"
 msgstr ""
 
@@ -7478,7 +7476,6 @@ msgid ""
 msgstr ""
 
 #: crates/glint-ui/src/components/settings/tools.rs
-#: crates/glint-ui/src/dialogs/cleanup.rs
 msgid "Install {name}"
 msgstr ""
 
@@ -8878,22 +8875,6 @@ msgid "Checksums don't all match"
 msgstr ""
 
 #: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "{stage} {done} of {total}…"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "Downloads {name} {version} from its GitHub release and checks it"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "Installs {name} with winget"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "With Czkawka"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
 msgid "Developer junk"
 msgstr ""
 
@@ -8907,26 +8888,6 @@ msgstr ""
 
 #: crates/glint-ui/src/dialogs/cleanup.rs
 msgid "Big files"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "Look-alike pictures"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "Look-alike videos"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "Same music"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "Broken files"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "Wrong extensions"
 msgstr ""
 
 #: crates/glint-ui/src/dialogs/cleanup.rs
@@ -8953,36 +8914,6 @@ msgid ""
 "theirs). Recycle only what you know."
 msgstr ""
 
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid ""
-"Pictures that look the same though their files differ: resized, converted or "
-"re-saved copies. The biggest of each group comes first."
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid ""
-"Videos with the same scenes, whatever their size or format. FFmpeg reads "
-"them, so a big folder takes a while."
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid ""
-"Songs that are the same: by their tags (title and artist), or by how they "
-"sound."
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid ""
-"Pictures, sound, PDFs and archives that don't open, with why. A file with "
-"the wrong extension can show here too: see Wrong extensions."
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid ""
-"Files whose extension says another type than what's in them, such as a PNG "
-"named .jpg. Chosen ones get their real extension."
-msgstr ""
-
 #. a count of one: {n} is 1
 #: crates/glint-ui/src/dialogs/cleanup.rs
 msgid "{n} empty folder"
@@ -8993,54 +8924,12 @@ msgstr ""
 msgid "{n} empty folders"
 msgstr ""
 
-#. a count of one: {n} is 1
-#: crates/glint-ui/src/dialogs/cleanup.rs crates/glint-ui/src/notices.rs
-msgid "{n} picture"
-msgstr ""
-
-#. a count other than one: {n} is the number
-#: crates/glint-ui/src/dialogs/cleanup.rs crates/glint-ui/src/notices.rs
-msgid "{n} pictures"
-msgstr ""
-
-#. a count of one: {n} is 1
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "{n} video"
-msgstr ""
-
-#. a count other than one: {n} is the number
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "{n} videos"
-msgstr ""
-
-#. a count of one: {n} is 1
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "{n} song"
-msgstr ""
-
-#. a count other than one: {n} is the number
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "{n} songs"
-msgstr ""
-
 #: crates/glint-ui/src/dialogs/cleanup.rs
 msgid "When its project last changed, leaving out its build output and caches"
 msgstr ""
 
 #: crates/glint-ui/src/dialogs/cleanup.rs
 msgid "Last changed"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid ""
-"Czkawka finds look-alike pictures, videos and music, broken files and wrong "
-"extensions. It installs for your account with winget."
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid ""
-"FFmpeg reads the videos for Czkawka. It installs for your account with "
-"winget."
 msgstr ""
 
 #: crates/glint-ui/src/dialogs/cleanup.rs
@@ -9053,26 +8942,6 @@ msgstr ""
 
 #: crates/glint-ui/src/dialogs/cleanup.rs
 msgid "{size} in big files"
-msgstr ""
-
-#. a count of one: {n} is 1
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "{n} broken file"
-msgstr ""
-
-#. a count other than one: {n} is the number
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "{n} broken files"
-msgstr ""
-
-#. a count of one: {n} is 1
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "{n} misnamed file"
-msgstr ""
-
-#. a count other than one: {n} is the number
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "{n} misnamed files"
 msgstr ""
 
 #: crates/glint-ui/src/dialogs/cleanup.rs
@@ -9092,40 +8961,6 @@ msgid "No files of {size} or more here"
 msgstr ""
 
 #: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "No look-alike pictures here"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "No look-alike videos here"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "No songs found twice here"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "Nothing broken here"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "Every file here has the right extension"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "{groups} · {spare} in extra copies"
-msgstr ""
-
-#. a count of one: {n} is 1
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "{n} group"
-msgstr ""
-
-#. a count other than one: {n} is the number
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "{n} groups"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
 msgid "Projects untouched for 30 days"
 msgstr ""
 
@@ -9135,14 +8970,6 @@ msgstr ""
 
 #: crates/glint-ui/src/dialogs/cleanup.rs
 msgid "Unchanged for a year"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "Keep the biggest"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "Keep the newest"
 msgstr ""
 
 #: crates/glint-ui/src/dialogs/cleanup.rs
@@ -9161,36 +8988,6 @@ msgstr ""
 
 #: crates/glint-ui/src/dialogs/cleanup.rs
 msgid "Only files that haven't changed in a year"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid ""
-"Choose all but the biggest of each group of look-alikes (the most pixels, "
-"for pictures)"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "Choose all but the newest of each group of look-alikes"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "Nearly identical"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "Very similar"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "Similar"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "Tags: title and artist"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "How they sound (slower)"
 msgstr ""
 
 #: crates/glint-ui/src/dialogs/cleanup.rs
@@ -9214,41 +9011,11 @@ msgid "{files} in use left out"
 msgstr ""
 
 #: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "“{name}” and {others}"
-msgstr ""
-
-#. a count of one: {n} is 1
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "{n} look-alike"
-msgstr ""
-
-#. a count other than one: {n} is the number
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "{n} look-alikes"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "extensions of {what}"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "Gave {what} its real extension"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "Gave {what} their real extension"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
 msgid "Couldn't recycle the folders"
 msgstr ""
 
 #: crates/glint-ui/src/dialogs/cleanup.rs
 msgid "Couldn't recycle the files"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "Couldn't rename them"
 msgstr ""
 
 #: crates/glint-ui/src/dialogs/cleanup.rs
@@ -9260,19 +9027,7 @@ msgid "At least"
 msgstr ""
 
 #: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "Match"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
 msgid "Show it in its folder"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "Couldn't look for the tools: {reason}"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "Looking for the tools…"
 msgstr ""
 
 #: crates/glint-ui/src/dialogs/cleanup.rs
@@ -9309,23 +9064,6 @@ msgstr ""
 
 #: crates/glint-ui/src/dialogs/cleanup.rs
 msgid "Looked through in {time}."
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "Give the real extension"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "Give {what} its real extension"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "Give {what} their real extension"
-msgstr ""
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid ""
-"Rename them to the extension that says what's in them: Ctrl+Z takes it back"
 msgstr ""
 
 #: crates/glint-ui/src/dialogs/cleanup.rs
@@ -11763,6 +11501,16 @@ msgstr ""
 
 #: crates/glint-ui/src/notices.rs
 msgid "Couldn't rotate {what}"
+msgstr ""
+
+#. a count of one: {n} is 1
+#: crates/glint-ui/src/notices.rs
+msgid "{n} picture"
+msgstr ""
+
+#. a count other than one: {n} is the number
+#: crates/glint-ui/src/notices.rs
+msgid "{n} pictures"
 msgstr ""
 
 #: crates/glint-ui/src/notices.rs

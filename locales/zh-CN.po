@@ -503,7 +503,6 @@ msgstr "彻底删除"
 #: crates/glint-ui/src/components/settings/labels.rs
 #: crates/glint-ui/src/dialogs/action_run.rs
 #: crates/glint-ui/src/dialogs/batch_rename.rs
-#: crates/glint-ui/src/dialogs/cleanup.rs
 #: crates/glint-ui/src/dialogs/compare_files.rs
 #: crates/glint-ui/src/dialogs/compress_in_place.rs
 #: crates/glint-ui/src/dialogs/marks_import.rs
@@ -1183,7 +1182,6 @@ msgstr "批量重命名"
 #: crates/glint-ui/src/components/basket_drawer.rs
 #: crates/glint-ui/src/components/preview/pane.rs
 #: crates/glint-ui/src/components/time_machine/mod.rs
-#: crates/glint-ui/src/dialogs/cleanup.rs
 #: crates/glint-ui/src/dialogs/versions.rs
 msgid "Compare"
 msgstr "比较"
@@ -7440,17 +7438,17 @@ msgid "Comes with Glint"
 msgstr "随 Glint 提供"
 
 #: crates/glint-ui/src/components/settings/tools.rs
-#: crates/glint-ui/src/dialogs/cleanup.rs crates/glint-ui/src/startup.rs
+#: crates/glint-ui/src/startup.rs
 msgid "Starting"
 msgstr "正在启动"
 
 #: crates/glint-ui/src/components/settings/tools.rs
-#: crates/glint-ui/src/dialogs/cleanup.rs crates/glint-ui/src/startup.rs
+#: crates/glint-ui/src/startup.rs
 msgid "{name} is installed"
 msgstr "{name} 已安装"
 
 #: crates/glint-ui/src/components/settings/tools.rs
-#: crates/glint-ui/src/dialogs/cleanup.rs crates/glint-ui/src/startup.rs
+#: crates/glint-ui/src/startup.rs
 msgid "Couldn't install {name}"
 msgstr "无法安装 {name}"
 
@@ -7518,7 +7516,6 @@ msgstr ""
 "在解压任何内容前会用它所知的校验和核对。只有在无法获取该下载时才会尝试 winget。"
 
 #: crates/glint-ui/src/components/settings/tools.rs
-#: crates/glint-ui/src/dialogs/cleanup.rs
 msgid "Install {name}"
 msgstr "安装 {name}"
 
@@ -8927,22 +8924,6 @@ msgid "Checksums don't all match"
 msgstr "校验和不全匹配"
 
 #: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "{stage} {done} of {total}…"
-msgstr "{stage} {total} 中的 {done}…"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "Downloads {name} {version} from its GitHub release and checks it"
-msgstr "从其 GitHub 发布下载 {name} {version} 并校验"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "Installs {name} with winget"
-msgstr "用 winget 安装 {name}"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "With Czkawka"
-msgstr "使用 Czkawka"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
 msgid "Developer junk"
 msgstr "开发者垃圾"
 
@@ -8957,26 +8938,6 @@ msgstr "临时文件"
 #: crates/glint-ui/src/dialogs/cleanup.rs
 msgid "Big files"
 msgstr "大文件"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "Look-alike pictures"
-msgstr "相似的图片"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "Look-alike videos"
-msgstr "相似的视频"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "Same music"
-msgstr "相同的音乐"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "Broken files"
-msgstr "损坏的文件"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "Wrong extensions"
-msgstr "错误的扩展名"
 
 #: crates/glint-ui/src/dialogs/cleanup.rs
 msgid ""
@@ -9002,36 +8963,6 @@ msgid ""
 "theirs). Recycle only what you know."
 msgstr "最大的文件，隐藏文件夹和 AppData（程序存放自身文件之处）除外。只回收你了解的。"
 
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid ""
-"Pictures that look the same though their files differ: resized, converted or "
-"re-saved copies. The biggest of each group comes first."
-msgstr "看起来相同但文件不同的图片：缩放、转换或重新保存的副本。每组中最大的排在最前。"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid ""
-"Videos with the same scenes, whatever their size or format. FFmpeg reads "
-"them, so a big folder takes a while."
-msgstr "场景相同的视频，无论大小或格式。FFmpeg 读取它们，因此大文件夹需要一些时间。"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid ""
-"Songs that are the same: by their tags (title and artist), or by how they "
-"sound."
-msgstr "相同的歌曲：按标签（标题和艺术家），或按声音。"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid ""
-"Pictures, sound, PDFs and archives that don't open, with why. A file with "
-"the wrong extension can show here too: see Wrong extensions."
-msgstr "无法打开的图片、声音、PDF 和压缩包，附原因。扩展名错误的文件也会在此显示：见“错误的扩展名”。"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid ""
-"Files whose extension says another type than what's in them, such as a PNG "
-"named .jpg. Chosen ones get their real extension."
-msgstr "扩展名与内容类型不符的文件，例如名为 .jpg 的 PNG。选中的会获得其真实扩展名。"
-
 #. a count of one: {n} is 1
 #: crates/glint-ui/src/dialogs/cleanup.rs
 msgid "{n} empty folder"
@@ -9042,36 +8973,6 @@ msgstr "{n} 个空文件夹"
 msgid "{n} empty folders"
 msgstr "{n} 个空文件夹"
 
-#. a count of one: {n} is 1
-#: crates/glint-ui/src/dialogs/cleanup.rs crates/glint-ui/src/notices.rs
-msgid "{n} picture"
-msgstr "{n} 张图片"
-
-#. a count other than one: {n} is the number
-#: crates/glint-ui/src/dialogs/cleanup.rs crates/glint-ui/src/notices.rs
-msgid "{n} pictures"
-msgstr "{n} 张图片"
-
-#. a count of one: {n} is 1
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "{n} video"
-msgstr "{n} 个视频"
-
-#. a count other than one: {n} is the number
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "{n} videos"
-msgstr "{n} 个视频"
-
-#. a count of one: {n} is 1
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "{n} song"
-msgstr "{n} 首歌曲"
-
-#. a count other than one: {n} is the number
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "{n} songs"
-msgstr "{n} 首歌曲"
-
 #: crates/glint-ui/src/dialogs/cleanup.rs
 msgid "When its project last changed, leaving out its build output and caches"
 msgstr "其项目上次更改时间，排除其构建输出和缓存"
@@ -9079,18 +8980,6 @@ msgstr "其项目上次更改时间，排除其构建输出和缓存"
 #: crates/glint-ui/src/dialogs/cleanup.rs
 msgid "Last changed"
 msgstr "上次更改"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid ""
-"Czkawka finds look-alike pictures, videos and music, broken files and wrong "
-"extensions. It installs for your account with winget."
-msgstr "Czkawka 查找相似的图片、视频和音乐、损坏的文件和错误的扩展名。它通过 winget 为你的账户安装。"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid ""
-"FFmpeg reads the videos for Czkawka. It installs for your account with "
-"winget."
-msgstr "FFmpeg 为 Czkawka 读取视频。它通过 winget 为你的账户安装。"
 
 #: crates/glint-ui/src/dialogs/cleanup.rs
 msgid "{size} of developer junk"
@@ -9103,26 +8992,6 @@ msgstr "遗留的 {size}"
 #: crates/glint-ui/src/dialogs/cleanup.rs
 msgid "{size} in big files"
 msgstr "大文件中的 {size}"
-
-#. a count of one: {n} is 1
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "{n} broken file"
-msgstr "{n} 个损坏文件"
-
-#. a count other than one: {n} is the number
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "{n} broken files"
-msgstr "{n} 个损坏文件"
-
-#. a count of one: {n} is 1
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "{n} misnamed file"
-msgstr "{n} 个命名错误的文件"
-
-#. a count other than one: {n} is the number
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "{n} misnamed files"
-msgstr "{n} 个命名错误的文件"
 
 #: crates/glint-ui/src/dialogs/cleanup.rs
 msgid "No developer junk here"
@@ -9141,40 +9010,6 @@ msgid "No files of {size} or more here"
 msgstr "此处无大小为 {size} 或更大的文件"
 
 #: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "No look-alike pictures here"
-msgstr "此处无相似图片"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "No look-alike videos here"
-msgstr "此处无相似视频"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "No songs found twice here"
-msgstr "此处无重复歌曲"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "Nothing broken here"
-msgstr "此处无损坏内容"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "Every file here has the right extension"
-msgstr "此处每个文件扩展名都正确"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "{groups} · {spare} in extra copies"
-msgstr "{groups} · 额外副本中有 {spare}"
-
-#. a count of one: {n} is 1
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "{n} group"
-msgstr "{n} 组"
-
-#. a count other than one: {n} is the number
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "{n} groups"
-msgstr "{n} 组"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
 msgid "Projects untouched for 30 days"
 msgstr "30 天未改动的项目"
 
@@ -9185,14 +9020,6 @@ msgstr "超过一周"
 #: crates/glint-ui/src/dialogs/cleanup.rs
 msgid "Unchanged for a year"
 msgstr "一年未改动"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "Keep the biggest"
-msgstr "保留最大的"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "Keep the newest"
-msgstr "保留最新的"
 
 #: crates/glint-ui/src/dialogs/cleanup.rs
 msgid "Choose everything listed"
@@ -9211,36 +9038,6 @@ msgstr "仅选择一周内未改动的内容"
 #: crates/glint-ui/src/dialogs/cleanup.rs
 msgid "Only files that haven't changed in a year"
 msgstr "仅选择一年内未改动的文件"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid ""
-"Choose all but the biggest of each group of look-alikes (the most pixels, "
-"for pictures)"
-msgstr "选择每组相似文件中除最大之外的全部（对图片为像素最多者）"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "Choose all but the newest of each group of look-alikes"
-msgstr "选择每组相似文件中除最新之外的全部"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "Nearly identical"
-msgstr "几乎相同"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "Very similar"
-msgstr "非常相似"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "Similar"
-msgstr "相似"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "Tags: title and artist"
-msgstr "标签：标题和艺术家"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "How they sound (slower)"
-msgstr "声音（较慢）"
 
 #: crates/glint-ui/src/dialogs/cleanup.rs
 msgid "{list} and {last}"
@@ -9263,42 +9060,12 @@ msgid "{files} in use left out"
 msgstr "排除使用中的 {files}"
 
 #: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "“{name}” and {others}"
-msgstr "“{name}”和 {others}"
-
-#. a count of one: {n} is 1
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "{n} look-alike"
-msgstr "{n} 个相似的"
-
-#. a count other than one: {n} is the number
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "{n} look-alikes"
-msgstr "{n} 个相似的"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "extensions of {what}"
-msgstr "{what} 的扩展名"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "Gave {what} its real extension"
-msgstr "已给 {what} 真实扩展名"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "Gave {what} their real extension"
-msgstr "已给 {what} 真实扩展名"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
 msgid "Couldn't recycle the folders"
 msgstr "无法回收文件夹"
 
 #: crates/glint-ui/src/dialogs/cleanup.rs
 msgid "Couldn't recycle the files"
 msgstr "无法回收文件"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "Couldn't rename them"
-msgstr "无法重命名它们"
 
 #: crates/glint-ui/src/dialogs/cleanup.rs
 msgid "What to look for"
@@ -9309,20 +9076,8 @@ msgid "At least"
 msgstr "至少"
 
 #: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "Match"
-msgstr "匹配"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
 msgid "Show it in its folder"
 msgstr "在其文件夹中显示"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "Couldn't look for the tools: {reason}"
-msgstr "无法查找工具：{reason}"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "Looking for the tools…"
-msgstr "正在查找工具…"
 
 #: crates/glint-ui/src/dialogs/cleanup.rs
 msgid "Looking below “{folder}”…"
@@ -9359,23 +9114,6 @@ msgstr "已"
 #: crates/glint-ui/src/dialogs/cleanup.rs
 msgid "Looked through in {time}."
 msgstr "用时 {time} 查看完毕。"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "Give the real extension"
-msgstr "给真实扩展名"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "Give {what} its real extension"
-msgstr "给 {what} 真实扩展名"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "Give {what} their real extension"
-msgstr "给 {what} 真实扩展名"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid ""
-"Rename them to the extension that says what's in them: Ctrl+Z takes it back"
-msgstr "重命名为表明其内容的扩展名：Ctrl+Z 可恢复"
 
 #: crates/glint-ui/src/dialogs/cleanup.rs
 msgid "Recycle"
@@ -11828,6 +11566,16 @@ msgstr "无法从文件资源管理器移除"
 msgid "Couldn't rotate {what}"
 msgstr "无法旋转 {what}"
 
+#. a count of one: {n} is 1
+#: crates/glint-ui/src/notices.rs
+msgid "{n} picture"
+msgstr "{n} 张图片"
+
+#. a count other than one: {n} is the number
+#: crates/glint-ui/src/notices.rs
+msgid "{n} pictures"
+msgstr "{n} 张图片"
+
 #: crates/glint-ui/src/notices.rs
 msgid "Took “{name}” out of Recent"
 msgstr "已将“{name}”从“最近”移除"
@@ -12216,6 +11964,189 @@ msgstr "对于压缩包内的内容，预览窗格（Alt+P）显示其详情。"
 #: crates/glint-ui/src/workspace.rs
 msgid "Properties are for files on disk"
 msgstr "属性适用于磁盘上的文件"
+
+#~ msgid "{stage} {done} of {total}…"
+#~ msgstr "{stage} {total} 中的 {done}…"
+
+#~ msgid "Downloads {name} {version} from its GitHub release and checks it"
+#~ msgstr "从其 GitHub 发布下载 {name} {version} 并校验"
+
+#~ msgid "Installs {name} with winget"
+#~ msgstr "用 winget 安装 {name}"
+
+#~ msgid "With Czkawka"
+#~ msgstr "使用 Czkawka"
+
+#~ msgid "Look-alike pictures"
+#~ msgstr "相似的图片"
+
+#~ msgid "Look-alike videos"
+#~ msgstr "相似的视频"
+
+#~ msgid "Same music"
+#~ msgstr "相同的音乐"
+
+#~ msgid "Broken files"
+#~ msgstr "损坏的文件"
+
+#~ msgid "Wrong extensions"
+#~ msgstr "错误的扩展名"
+
+#~ msgid ""
+#~ "Pictures that look the same though their files differ: resized, converted "
+#~ "or re-saved copies. The biggest of each group comes first."
+#~ msgstr "看起来相同但文件不同的图片：缩放、转换或重新保存的副本。每组中最大的排在最前。"
+
+#~ msgid ""
+#~ "Videos with the same scenes, whatever their size or format. FFmpeg reads "
+#~ "them, so a big folder takes a while."
+#~ msgstr "场景相同的视频，无论大小或格式。FFmpeg 读取它们，因此大文件夹需要一些时间。"
+
+#~ msgid ""
+#~ "Songs that are the same: by their tags (title and artist), or by how they "
+#~ "sound."
+#~ msgstr "相同的歌曲：按标签（标题和艺术家），或按声音。"
+
+#~ msgid ""
+#~ "Pictures, sound, PDFs and archives that don't open, with why. A file with "
+#~ "the wrong extension can show here too: see Wrong extensions."
+#~ msgstr "无法打开的图片、声音、PDF 和压缩包，附原因。扩展名错误的文件也会在此显示：见“错误的扩展名”。"
+
+#~ msgid ""
+#~ "Files whose extension says another type than what's in them, such as a "
+#~ "PNG named .jpg. Chosen ones get their real extension."
+#~ msgstr "扩展名与内容类型不符的文件，例如名为 .jpg 的 PNG。选中的会获得其真实扩展名。"
+
+#~ msgid "{n} video"
+#~ msgstr "{n} 个视频"
+
+#~ msgid "{n} videos"
+#~ msgstr "{n} 个视频"
+
+#~ msgid "{n} song"
+#~ msgstr "{n} 首歌曲"
+
+#~ msgid "{n} songs"
+#~ msgstr "{n} 首歌曲"
+
+#~ msgid ""
+#~ "Czkawka finds look-alike pictures, videos and music, broken files and "
+#~ "wrong extensions. It installs for your account with winget."
+#~ msgstr "Czkawka 查找相似的图片、视频和音乐、损坏的文件和错误的扩展名。它通过 winget 为你的账户安装。"
+
+#~ msgid ""
+#~ "FFmpeg reads the videos for Czkawka. It installs for your account with "
+#~ "winget."
+#~ msgstr "FFmpeg 为 Czkawka 读取视频。它通过 winget 为你的账户安装。"
+
+#~ msgid "{n} broken file"
+#~ msgstr "{n} 个损坏文件"
+
+#~ msgid "{n} broken files"
+#~ msgstr "{n} 个损坏文件"
+
+#~ msgid "{n} misnamed file"
+#~ msgstr "{n} 个命名错误的文件"
+
+#~ msgid "{n} misnamed files"
+#~ msgstr "{n} 个命名错误的文件"
+
+#~ msgid "No look-alike pictures here"
+#~ msgstr "此处无相似图片"
+
+#~ msgid "No look-alike videos here"
+#~ msgstr "此处无相似视频"
+
+#~ msgid "No songs found twice here"
+#~ msgstr "此处无重复歌曲"
+
+#~ msgid "Nothing broken here"
+#~ msgstr "此处无损坏内容"
+
+#~ msgid "Every file here has the right extension"
+#~ msgstr "此处每个文件扩展名都正确"
+
+#~ msgid "{groups} · {spare} in extra copies"
+#~ msgstr "{groups} · 额外副本中有 {spare}"
+
+#~ msgid "{n} group"
+#~ msgstr "{n} 组"
+
+#~ msgid "{n} groups"
+#~ msgstr "{n} 组"
+
+#~ msgid "Keep the biggest"
+#~ msgstr "保留最大的"
+
+#~ msgid "Keep the newest"
+#~ msgstr "保留最新的"
+
+#~ msgid ""
+#~ "Choose all but the biggest of each group of look-alikes (the most pixels, "
+#~ "for pictures)"
+#~ msgstr "选择每组相似文件中除最大之外的全部（对图片为像素最多者）"
+
+#~ msgid "Choose all but the newest of each group of look-alikes"
+#~ msgstr "选择每组相似文件中除最新之外的全部"
+
+#~ msgid "Nearly identical"
+#~ msgstr "几乎相同"
+
+#~ msgid "Very similar"
+#~ msgstr "非常相似"
+
+#~ msgid "Similar"
+#~ msgstr "相似"
+
+#~ msgid "Tags: title and artist"
+#~ msgstr "标签：标题和艺术家"
+
+#~ msgid "How they sound (slower)"
+#~ msgstr "声音（较慢）"
+
+#~ msgid "“{name}” and {others}"
+#~ msgstr "“{name}”和 {others}"
+
+#~ msgid "{n} look-alike"
+#~ msgstr "{n} 个相似的"
+
+#~ msgid "{n} look-alikes"
+#~ msgstr "{n} 个相似的"
+
+#~ msgid "extensions of {what}"
+#~ msgstr "{what} 的扩展名"
+
+#~ msgid "Gave {what} its real extension"
+#~ msgstr "已给 {what} 真实扩展名"
+
+#~ msgid "Gave {what} their real extension"
+#~ msgstr "已给 {what} 真实扩展名"
+
+#~ msgid "Couldn't rename them"
+#~ msgstr "无法重命名它们"
+
+#~ msgid "Match"
+#~ msgstr "匹配"
+
+#~ msgid "Couldn't look for the tools: {reason}"
+#~ msgstr "无法查找工具：{reason}"
+
+#~ msgid "Looking for the tools…"
+#~ msgstr "正在查找工具…"
+
+#~ msgid "Give the real extension"
+#~ msgstr "给真实扩展名"
+
+#~ msgid "Give {what} its real extension"
+#~ msgstr "给 {what} 真实扩展名"
+
+#~ msgid "Give {what} their real extension"
+#~ msgstr "给 {what} 真实扩展名"
+
+#~ msgid ""
+#~ "Rename them to the extension that says what's in them: Ctrl+Z takes it "
+#~ "back"
+#~ msgstr "重命名为表明其内容的扩展名：Ctrl+Z 可恢复"
 
 #~ msgid "File X-Ray: hashes and hidden streams"
 #~ msgstr "文件 X-Ray：哈希和隐藏流"
