@@ -4,7 +4,8 @@
 //! the file's own MFT record, so `tag:work` searches every drive in milliseconds. Tagging leaves a
 //! file's dates as they were. FAT and exFAT drives have no streams, so nothing there can be tagged.
 
-use crate::fsx::blocking;
+use crate::host::async_runtime::{JoinError, spawn_blocking};
+use shadui_index::client;
 use std::fs;
 use std::io::Read;
 
@@ -12,6 +13,15 @@ use std::io::Read;
 const STREAM: &str = "glint.tags";
 /// More is never read from a stream that says it holds tags.
 const MAX_BYTES: u64 = 4096;
+
+/// Why the tags in use couldn't be listed.
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    #[error(transparent)]
+    Index(#[from] client::Error),
+    #[error(transparent)]
+    Task(#[from] JoinError),
+}
 
 fn stream_of(path: &str) -> String {
     format!("{}:{STREAM}", path.trim_end_matches(['\\', '/']))
@@ -41,18 +51,16 @@ fn parse(text: &str) -> Vec<String> {
 
 /// Writes `tags` as `path`'s (none: the stream goes), with the file's dates kept as they were.
 #[cfg(test)]
-fn write(path: &str, tags: &[String]) -> Result<(), String> {
+fn write(path: &str, tags: &[String]) -> std::io::Result<()> {
     use std::io::Write;
     let times = keep_times(path);
     let result = if tags.is_empty() {
         match fs::remove_file(stream_of(path)) {
-            Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e.to_string()),
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e),
             _ => Ok(()),
         }
     } else {
-        fs::File::create(stream_of(path))
-            .and_then(|mut f| f.write_all(format!("{}\n", tags.join("\n")).as_bytes()))
-            .map_err(|e| e.to_string())
+        fs::File::create(stream_of(path)).and_then(|mut f| f.write_all(format!("{}\n", tags.join("\n")).as_bytes()))
     };
     if let Some(restore) = times {
         restore();
@@ -99,10 +107,9 @@ pub(crate) fn keep_times(path: &str) -> Option<impl FnOnce()> {
 }
 
 /// Each path's tags, for the rows on screen.
-pub async fn tags_read(paths: Vec<String>) -> Result<Vec<Vec<String>>, String> {
+pub async fn tags_read(paths: Vec<String>) -> Result<Vec<Vec<String>>, JoinError> {
     Ok(crate::marks::marks_read(paths)
-        .await
-        .map_err(|e| e.to_string())?
+        .await?
         .into_iter()
         .map(|m| m.tags)
         .collect())
@@ -114,10 +121,8 @@ pub async fn tags_set(
     paths: Vec<String>,
     add: Vec<String>,
     remove: Vec<String>,
-) -> Result<Vec<(String, String)>, String> {
-    let outcomes = crate::marks::marks_set(paths, crate::marks::Change::Tags { add, remove })
-        .await
-        .map_err(|e| e.to_string())?;
+) -> Result<Vec<(String, String)>, JoinError> {
+    let outcomes = crate::marks::marks_set(paths, crate::marks::Change::Tags { add, remove }).await?;
     Ok(outcomes
         .into_iter()
         .filter_map(|o| o.after.err().map(|why| (o.path, why)))
@@ -126,8 +131,8 @@ pub async fn tags_set(
 
 /// Every tag on the drives instant search covers, with how many items have it, most used first; Err
 /// when instant search is off (or from before tags).
-pub async fn tags_all() -> Result<Vec<(String, u64)>, String> {
-    blocking(|| shadui_index::client::tags().map_err(|e| e.to_string())).await
+pub async fn tags_all() -> Result<Vec<(String, u64)>, Error> {
+    Ok(spawn_blocking(client::tags).await??)
 }
 
 #[cfg(test)]

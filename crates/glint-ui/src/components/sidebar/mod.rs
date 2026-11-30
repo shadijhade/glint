@@ -169,7 +169,7 @@ impl Sources {
                     }))
                 })
             }),
-            tags: Arc::new(|| Box::pin(glint_core::tags::tags_all())),
+            tags: Arc::new(|| Box::pin(async { glint_core::tags::tags_all().await.map_err(|e| e.to_string()) })),
             marks: Arc::new(|| {
                 Box::pin(async {
                     glint_core::marks::marks_all()

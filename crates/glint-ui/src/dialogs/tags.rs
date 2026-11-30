@@ -224,11 +224,15 @@ pub struct CoreBackend;
 
 impl Backend for CoreBackend {
     fn read(&self, paths: Vec<String>) -> Fut<Vec<Vec<String>>> {
-        Box::pin(glint_core::tags::tags_read(paths))
+        Box::pin(async { glint_core::tags::tags_read(paths).await.map_err(|e| e.to_string()) })
     }
 
     fn set(&self, paths: Vec<String>, add: Vec<String>, remove: Vec<String>) -> Fut<Vec<(String, String)>> {
-        Box::pin(glint_core::tags::tags_set(paths, add, remove))
+        Box::pin(async {
+            glint_core::tags::tags_set(paths, add, remove)
+                .await
+                .map_err(|e| e.to_string())
+        })
     }
 
     fn read_marks(&self, paths: Vec<String>) -> Fut<Vec<Marks>> {
