@@ -9,7 +9,7 @@
 //! they're stopped after 10 seconds, and a newer query (or Stop) stops the one before.
 
 use std::ffi::OsStr;
-use std::io::{BufRead, BufReader, Read, Write};
+use std::io::{self, BufRead, BufReader, Read, Write};
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, mpsc};
@@ -17,6 +17,7 @@ use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 
+use crate::host::async_runtime::{JoinError, spawn_blocking};
 use crate::proc::Job;
 
 const WORKER_ARG: &str = "--data-worker";
@@ -27,6 +28,41 @@ const MAX_VALUES: usize = 100_000;
 const MAX_OUTPUT: usize = 64 << 20;
 const DEADLINE: Duration = Duration::from_secs(10);
 const MEMORY: usize = 1 << 30;
+
+/// Why a file or a filter over it gave no values. The worker writes its error's text to its standard error.
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    /// Stop, or a newer query.
+    #[error("stopped")]
+    Stopped,
+    #[error("Not a format a tree is shown for: {0}")]
+    UnknownFormat(String),
+    #[error("This file is over {} MB, too big for the tree.", MAX_INPUT >> 20)]
+    TooBig,
+    #[error("This file isn't valid UTF-8 text.")]
+    NotUtf8,
+    #[error("This file isn't valid UTF-16 text.")]
+    NotUtf16,
+    /// The error is jaq's, which has a type for each format.
+    #[error("This file can't be read as {format}: {error}")]
+    Unreadable { format: String, error: String },
+    #[error("This file needs more memory than a preview has (1 GB), or is nested too deep.")]
+    FileMemory,
+    #[error("The filter needed more memory than a preview has (1 GB), or went too deep.")]
+    FilterMemory,
+    #[error("The filter was stopped after {} seconds.", DEADLINE.as_secs())]
+    TooSlow,
+    #[error(transparent)]
+    Jaq(#[from] crate::tools::Error),
+    #[error(transparent)]
+    Job(#[from] windows::core::Error),
+    #[error(transparent)]
+    Json(#[from] serde_json::Error),
+    #[error(transparent)]
+    Io(#[from] io::Error),
+    #[error(transparent)]
+    Task(#[from] JoinError),
+}
 
 /// What the worker is asked: a file and its format.
 #[derive(Serialize, Deserialize)]
@@ -59,22 +95,22 @@ pub fn worker() -> Option<i32> {
     let ask = std::io::stdin()
         .lock()
         .read_line(&mut line)
-        .map_err(|e| e.to_string())
-        .and_then(|_| serde_json::from_str::<Ask>(&line).map_err(|e| e.to_string()));
+        .map_err(Error::Io)
+        .and_then(|_| serde_json::from_str::<Ask>(&line).map_err(Error::Json));
     let mut out = std::io::BufWriter::new(std::io::stdout().lock());
     let read = ask.and_then(|ask| read_values(&ask, &mut out));
     let _ = out.flush();
     Some(match read {
         Ok(()) => 0,
         Err(e) => {
-            eprint!("{}", e.chars().take(4000).collect::<String>());
+            eprint!("{}", e.to_string().chars().take(4000).collect::<String>());
             2
         }
     })
 }
 
 /// A file's text: UTF-8 without its byte order mark, or UTF-16 by its mark.
-fn decode(bytes: Vec<u8>) -> Result<String, String> {
+fn decode(bytes: Vec<u8>) -> Result<String, Error> {
     let utf16 = |bytes: &[u8], le: bool| {
         let units: Vec<u16> = bytes
             .as_chunks::<2>()
@@ -88,45 +124,39 @@ fn decode(bytes: Vec<u8>) -> Result<String, String> {
                 }
             })
             .collect();
-        String::from_utf16(&units).map_err(|_| "This file isn't valid UTF-16 text.".to_string())
+        String::from_utf16(&units).map_err(|_| Error::NotUtf16)
     };
     match bytes.as_slice() {
-        [0xEF, 0xBB, 0xBF, rest @ ..] => {
-            String::from_utf8(rest.to_vec()).map_err(|_| "This file isn't valid UTF-8 text.".into())
-        }
+        [0xEF, 0xBB, 0xBF, rest @ ..] => String::from_utf8(rest.to_vec()).map_err(|_| Error::NotUtf8),
         [0xFF, 0xFE, rest @ ..] => utf16(rest, true),
         [0xFE, 0xFF, rest @ ..] => utf16(rest, false),
-        _ => String::from_utf8(bytes).map_err(|_| "This file isn't valid UTF-8 text.".into()),
+        _ => String::from_utf8(bytes).map_err(|_| Error::NotUtf8),
     }
 }
 
-fn read_text(path: &str) -> Result<String, String> {
-    let file = std::fs::File::open(path).map_err(|e| e.to_string())?;
+fn read_text(path: &str) -> Result<String, Error> {
+    let file = std::fs::File::open(path)?;
     let mut bytes = Vec::new();
-    file.take(MAX_INPUT + 1)
-        .read_to_end(&mut bytes)
-        .map_err(|e| e.to_string())?;
+    file.take(MAX_INPUT + 1).read_to_end(&mut bytes)?;
     if bytes.len() as u64 > MAX_INPUT {
-        return Err(format!(
-            "This file is over {} MB, too big for the tree.",
-            MAX_INPUT >> 20
-        ));
+        return Err(Error::TooBig);
     }
     decode(bytes)
 }
 
 /// Reads the file as its format and writes each document in it as a line of JSON to `out`; the
 /// documents before one that can't be read are written.
-fn read_values(ask: &Ask, out: &mut impl Write) -> Result<(), String> {
+fn read_values(ask: &Ask, out: &mut impl Write) -> Result<(), Error> {
     use jaq_json::Val;
     let text = read_text(&ask.path)?;
     let pp = jaq_json::write::Pp::default();
-    let unreadable =
-        |e: &dyn std::fmt::Display| format!("This file can't be read as {}: {e}", ask.format.to_uppercase());
-    let mut write = |value: Val| -> Result<(), String> {
-        jaq_json::write::write(out, &pp, 0, &value)
-            .and_then(|_| out.write_all(b"\n"))
-            .map_err(|e| e.to_string())
+    let unreadable = |e: &dyn std::fmt::Display| Error::Unreadable {
+        format: ask.format.to_uppercase(),
+        error: e.to_string(),
+    };
+    let mut write = |value: Val| -> Result<(), Error> {
+        jaq_json::write::write(out, &pp, 0, &value)?;
+        Ok(out.write_all(b"\n")?)
     };
     match ask.format.as_str() {
         "json" => {
@@ -136,7 +166,7 @@ fn read_values(ask: &Ask, out: &mut impl Write) -> Result<(), String> {
             jaq_fmts::read::yaml::parse_many(&text).try_for_each(|value| write(value.map_err(|e| unreadable(&e))?))
         }
         "toml" => write(jaq_fmts::read::toml::parse(&text).map_err(|e| unreadable(&e))?),
-        other => Err(format!("Not a format a tree is shown for: {other}")),
+        other => Err(Error::UnknownFormat(other.to_string())),
     }
 }
 
@@ -228,31 +258,27 @@ fn text_of(mut pipe: impl Read + Send + 'static, cap: usize) -> mpsc::Receiver<S
     rx
 }
 
-fn query(path: String, format: String, filter: String) -> Result<Queried, String> {
+fn query(path: String, format: String, filter: String) -> Result<Queried, Error> {
     use std::os::windows::process::CommandExt;
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
     const BELOW_NORMAL_PRIORITY_CLASS: u32 = 0x0000_4000;
     let started = Instant::now();
     if !matches!(format.as_str(), "json" | "yaml" | "toml") {
-        return Err(format!("Not a format a tree is shown for: {format}"));
+        return Err(Error::UnknownFormat(format));
     }
-    let size = std::fs::metadata(&path).map_err(|e| e.to_string())?.len();
-    if size > MAX_INPUT {
-        return Err(format!(
-            "This file is over {} MB, too big for the tree.",
-            MAX_INPUT >> 20
-        ));
+    if std::fs::metadata(&path)?.len() > MAX_INPUT {
+        return Err(Error::TooBig);
     }
     // The file as it is: Glint's worker reads it. A filter: jaq runs it over the file, given on its
     // standard input, so neither starts on anything before it's in its job.
     let filter = filter.trim();
     let as_is = filter.is_empty() || filter == ".";
     let mut command = if as_is {
-        let mut worker = Command::new(std::env::current_exe().map_err(|e| e.to_string())?);
+        let mut worker = Command::new(std::env::current_exe()?);
         worker.arg(WORKER_ARG);
         worker
     } else {
-        let mut jaq = crate::tools::command("jaq").map_err(|e| e.to_string())?;
+        let mut jaq = crate::tools::command("jaq")?;
         jaq.args([
             "--from",
             &format,
@@ -268,13 +294,12 @@ fn query(path: String, format: String, filter: String) -> Result<Queried, String
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .creation_flags(CREATE_NO_WINDOW | BELOW_NORMAL_PRIORITY_CLASS)
-        .spawn()
-        .map_err(|e| e.to_string())?;
+        .spawn()?;
     let job = match Job::new(MEMORY).and_then(|job| job.assign(&child).map(|_| job)) {
         Ok(job) => job,
         Err(e) => {
             let _ = child.kill();
-            return Err(e.to_string());
+            return Err(e.into());
         }
     };
     let me = QUERIES.fetch_add(1, Ordering::Relaxed) + 1;
@@ -307,13 +332,13 @@ fn query(path: String, format: String, filter: String) -> Result<Queried, String
         }
         !still
     };
-    let status = child.wait().map_err(|e| e.to_string())?;
+    let status = child.wait()?;
     let message = message.recv().unwrap_or_default();
     if stopped {
-        return Err("stopped".into());
+        return Err(Error::Stopped);
     }
     let Ok(printed) = printed else {
-        return Err(format!("The filter was stopped after {} seconds.", DEADLINE.as_secs()));
+        return Err(Error::TooSlow);
     };
     let error = match status.code() {
         _ if printed.truncated => None,
@@ -321,10 +346,8 @@ fn query(path: String, format: String, filter: String) -> Result<Queried, String
         // An exit code of its own, with why on its standard error ("Error: cannot index…").
         Some(code) if (1..256).contains(&code) => Some(message.strip_prefix("Error: ").unwrap_or(&message).to_string()),
         // Ended by its job (out of memory), or a stack overflow.
-        _ if as_is => {
-            return Err("This file needs more memory than a preview has (1 GB), or is nested too deep.".into());
-        }
-        _ => return Err("The filter needed more memory than a preview has (1 GB), or went too deep.".into()),
+        _ if as_is => return Err(Error::FileMemory),
+        _ => return Err(Error::FilterMemory),
     };
     Ok(Queried {
         truncated: printed.truncated,
@@ -335,10 +358,8 @@ fn query(path: String, format: String, filter: String) -> Result<Queried, String
 }
 
 /// A JSON, YAML or TOML file's documents through a jq filter ("." for the file as it is).
-pub async fn jq_query(path: String, format: String, filter: String) -> Result<Queried, String> {
-    crate::host::async_runtime::spawn_blocking(move || query(path, format, filter))
-        .await
-        .map_err(|e| e.to_string())?
+pub async fn jq_query(path: String, format: String, filter: String) -> Result<Queried, Error> {
+    spawn_blocking(move || query(path, format, filter)).await?
 }
 
 /// Stops the query running, if any (its answer is "stopped").
@@ -369,7 +390,7 @@ mod tests {
         );
         let _ = std::fs::remove_dir_all(&dir);
         let out = String::from_utf8(out).unwrap();
-        read.map(|_| out.clone()).map_err(|e| (out, e))
+        read.map(|_| out.clone()).map_err(|e| (out, e.to_string()))
     }
 
     #[test]
