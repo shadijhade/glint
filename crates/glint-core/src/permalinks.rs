@@ -11,6 +11,7 @@
 //! looked at: merely checking whether a `\\server\share` path exists makes Windows sign in to that
 //! server with the user's account. Links are made for files on those drives only.
 
+use glint_model::paths::percent_decode;
 use std::fmt::Write as _;
 
 /// Parsed components of a `glint://open?...` permalink URI.
@@ -58,7 +59,7 @@ pub fn parse_uri(uri: &str) -> Option<Permalink> {
         match k {
             "vol" => volume_serial = u32::from_str_radix(v, 16).ok(),
             "id" => frn = u64::from_str_radix(v, 16).ok(),
-            "hint" => hint = percent_decode(v),
+            "hint" => hint = String::from_utf8_lossy(&percent_decode(&v.replace('+', " "))).into_owned(),
             // 32 hex digits, one byte each: ASCII, so the two-digit slices below fall between characters.
             "oid" if v.len() == 32 && v.is_ascii() => {
                 let mut bytes = [0u8; 16];
@@ -99,26 +100,6 @@ fn percent_encode(input: &str) -> String {
         }
     }
     out
-}
-
-fn percent_decode(input: &str) -> String {
-    let bytes = input.as_bytes();
-    let mut out = Vec::with_capacity(bytes.len());
-    let mut i = 0usize;
-    while let Some(&b) = bytes.get(i) {
-        if b == b'%'
-            && i + 2 < bytes.len()
-            && let Ok(hex) = std::str::from_utf8(&bytes[i + 1..i + 3])
-            && let Ok(v) = u8::from_str_radix(hex, 16)
-        {
-            out.push(v);
-            i += 3;
-            continue;
-        }
-        out.push(if b == b'+' { b' ' } else { b });
-        i += 1;
-    }
-    String::from_utf8_lossy(&out).into_owned()
 }
 
 /// Creates an unbreakable `glint://` permalink URI for `path`.

@@ -44,12 +44,6 @@ pub trait Backend: Send + Sync {
     fn secret_delete(&self, id: String) -> Fut<()>;
 }
 
-/// Waits for a core call and flattens the two layers of failure (the task panicking, the call failing).
-fn flat<T: Send + 'static>(call: impl Future<Output = Result<T, String>> + Send + 'static) -> Fut<T> {
-    let joined = core_bridge::run(call);
-    Box::pin(async move { joined.await.and_then(|inner| inner) })
-}
-
 /// core's connection for a saved one.
 fn to_core(connection: &RemoteConnection) -> glint_core::remote::Connection {
     glint_core::remote::Connection {
@@ -64,19 +58,19 @@ pub struct CoreBackend;
 
 impl Backend for CoreBackend {
     fn test(&self, connection: RemoteConnection, secret: Option<String>) -> Fut<String> {
-        flat(glint_core::remote::remote_test(to_core(&connection), secret))
+        core_bridge::call(glint_core::remote::remote_test(to_core(&connection), secret))
     }
 
     fn secret_saved(&self, id: String) -> Fut<bool> {
-        flat(async move { Ok(glint_core::remote::remote_secret_saved(id)) })
+        core_bridge::call(async move { Ok(glint_core::remote::remote_secret_saved(id)) })
     }
 
     fn secret_set(&self, id: String, secret: String) -> Fut<()> {
-        flat(async move { glint_core::remote::remote_secret_set(id, secret) })
+        core_bridge::call(async move { glint_core::remote::remote_secret_set(id, secret) })
     }
 
     fn secret_delete(&self, id: String) -> Fut<()> {
-        flat(async move {
+        core_bridge::call(async move {
             glint_core::remote::remote_secret_delete(id);
             Ok(())
         })

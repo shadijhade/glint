@@ -15,9 +15,11 @@ use super::import::{At, ImportOptions, ImportPlan, ImportReport, LabelPlan, Plan
 use super::{World, read_all, real, work};
 use crate::fsx::blocking;
 use crate::host::ipc::Channel;
+use glint_model::format::now_ms;
 use glint_model::marks::{
     Change, Label, Line, MAX_LABELS, Marks, Meet, Outcome, Why, label_of, meet, read_ledger, tidy, write_ledger,
 };
+use glint_model::paths::path_key;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashSet};
 use std::io::{Read, Write};
@@ -103,10 +105,6 @@ struct Item {
     at: String,
 }
 
-fn lower(path: &str) -> String {
-    path.trim_end_matches(['\\', '/']).to_lowercase()
-}
-
 /// Blake3 of the marks (tidied), cut to 128 bits: enough to tell two sets of marks apart.
 fn hash_of(marks: &Marks) -> String {
     let m = tidy(marks);
@@ -120,14 +118,6 @@ fn hash_of(marks: &Marks) -> String {
     h.update(&[1]);
     h.update(m.comment.as_deref().unwrap_or("").as_bytes());
     h.finalize().to_hex().as_str().chars().take(32).collect()
-}
-
-fn now_ms() -> i64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .ok()
-        .and_then(|d| i64::try_from(d.as_millis()).ok())
-        .unwrap_or(0)
 }
 
 /// A file's modified time in Unix ms.
@@ -166,7 +156,7 @@ fn save(data: &Path, memory: &Memory) {
 /// What the plan ran as, written into the memory: the source's state now, its options, and the items applied.
 fn remember(memory: &mut Memory, plan: &ImportPlan, applied: BTreeMap<String, Item>, forget: &[String]) {
     let meta = std::fs::metadata(&plan.source).ok();
-    let s = memory.sources.entry(lower(&plan.source)).or_default();
+    let s = memory.sources.entry(path_key(&plan.source)).or_default();
     s.path = plan.source.clone();
     s.modified = meta.as_ref().map_or(plan.changed, stamp);
     s.size = meta.as_ref().map_or(0, |m| m.len());
@@ -464,9 +454,9 @@ fn batch(
     for (&(i, path), has) in targets.iter().zip(has) {
         let it = &items[i];
         let hash = hash_of(&it.gets);
-        let same = known.get(&lower(&it.path)).is_some_and(|k| k.hash == hash);
+        let same = known.get(&path_key(&it.path)).is_some_and(|k| k.hash == hash);
         done.applied.insert(
-            lower(&it.path),
+            path_key(&it.path),
             Item {
                 hash,
                 at: path.to_string(),
@@ -503,7 +493,7 @@ fn batch(
             }
             Ok(_) => ALREADY.into(),
             Err(e) => {
-                done.applied.remove(&lower(&it.path));
+                done.applied.remove(&path_key(&it.path));
                 format!("Couldn't mark: {e}")
             }
         };
@@ -516,9 +506,9 @@ fn batch(
             let it = &items[i];
             let has = ledger.get(&it.path).map(|l| tidy(&l.marks)).unwrap_or_default();
             let hash = hash_of(&it.gets);
-            let same = known.get(&lower(&it.path)).is_some_and(|k| k.hash == hash);
+            let same = known.get(&path_key(&it.path)).is_some_and(|k| k.hash == hash);
             done.applied.insert(
-                lower(&it.path),
+                path_key(&it.path),
                 Item {
                     hash,
                     at: it.path.clone(),
@@ -569,7 +559,7 @@ fn import_in(
     let mut memory = data.map(load).unwrap_or_default();
     let known = memory
         .sources
-        .get(&lower(&plan.source))
+        .get(&path_key(&plan.source))
         .map(|s| s.items.clone())
         .unwrap_or_default();
     let done = apply_in(plan, progress, data, w, &known, &[])?;
@@ -648,12 +638,12 @@ fn take_back_in(journal: &str, data: Option<&Path>, w: &World) -> Result<Vec<Out
         w,
     );
 
-    let back: HashSet<String> = lines.iter().map(|l| lower(&l.name)).collect();
+    let back: HashSet<String> = lines.iter().map(|l| path_key(&l.name)).collect();
     let mut memory = load(data);
     for s in memory.sources.values_mut() {
         let before = s.items.len();
         s.items
-            .retain(|k, it| !back.contains(k) && !back.contains(&lower(&it.at)));
+            .retain(|k, it| !back.contains(k) && !back.contains(&path_key(&it.at)));
         if s.items.len() < before && s.items.is_empty() {
             s.path.clear();
         }
@@ -666,7 +656,7 @@ fn take_back_in(journal: &str, data: Option<&Path>, w: &World) -> Result<Vec<Out
 
 /// Whether `source` (a `tag.dat`) was brought in before, as it is now or as it was.
 pub fn brought_in(source: &str) -> bool {
-    crate::tools::data_dir().is_some_and(|d| load(&d).sources.contains_key(&lower(source)))
+    crate::tools::data_dir().is_some_and(|d| load(&d).sources.contains_key(&path_key(source)))
 }
 
 /// The XYplorer file to follow if it changed since it was read (one `stat`), and the options to plan it again
@@ -723,15 +713,19 @@ fn follow_plan(plan: &ImportPlan, data: &Path, w: &World) -> Result<Option<Follo
     let mut memory = load(data);
     let known = memory
         .sources
-        .get(&lower(&plan.source))
+        .get(&path_key(&plan.source))
         .map(|s| s.items.clone())
         .unwrap_or_default();
-    let present: HashSet<String> = plan.items.iter().map(|it| lower(&it.path)).collect();
+    let present: HashSet<String> = plan.items.iter().map(|it| path_key(&it.path)).collect();
     let fresh = ImportPlan {
         items: plan
             .items
             .iter()
-            .filter(|it| known.get(&lower(&it.path)).is_none_or(|k| k.hash != hash_of(&it.gets)))
+            .filter(|it| {
+                known
+                    .get(&path_key(&it.path))
+                    .is_none_or(|k| k.hash != hash_of(&it.gets))
+            })
             .cloned()
             .collect(),
         ..plan.clone()
@@ -1118,7 +1112,7 @@ mod tests {
         let last = last_import_in(&r.data).expect("a last import");
         assert_eq!((last.source.as_str(), last.items), ("C:\\xy\\tag.dat", 3));
         assert_eq!(Some(last.journal.clone()), report.journal);
-        assert!(load(&r.data).sources.contains_key(&lower("C:\\xy\\tag.dat")));
+        assert!(load(&r.data).sources.contains_key(&path_key("C:\\xy\\tag.dat")));
 
         // A journal from anywhere else is refused.
         let other = r.root.join("other.jsonl");
@@ -1132,7 +1126,7 @@ mod tests {
         assert!(r.ledger.lock().unwrap().get(&away).is_none());
         assert!(!Path::new(&last.journal).exists());
         assert_eq!(last_import_in(&r.data), None);
-        assert!(!load(&r.data).sources.contains_key(&lower("C:\\xy\\tag.dat")));
+        assert!(!load(&r.data).sources.contains_key(&path_key("C:\\xy\\tag.dat")));
     }
 
     #[test]
@@ -1252,7 +1246,7 @@ mod tests {
             !load(&r.data)
                 .sources
                 .values()
-                .any(|s| s.items.contains_key(&lower(&c)) || s.items.contains_key(&lower(&d)))
+                .any(|s| s.items.contains_key(&path_key(&c)) || s.items.contains_key(&path_key(&d)))
         );
         // It wrote a journal of its own, so the last import can be taken back.
         assert!(last_import_in(&r.data).is_some());
@@ -1372,8 +1366,8 @@ mod tests {
         std::fs::write(r.data.join("xyplorer.json"), b"{{ not json").unwrap();
         assert!(load(&r.data).sources.is_empty());
         r.import(&plan("C:\\xy\\tag.dat", vec![]));
-        assert!(load(&r.data).sources.contains_key(&lower("c:\\XY\\tag.dat")));
-        assert!(!load(&r.data).sources.contains_key(&lower("C:\\xy\\other.dat")));
+        assert!(load(&r.data).sources.contains_key(&path_key("c:\\XY\\tag.dat")));
+        assert!(!load(&r.data).sources.contains_key(&path_key("C:\\xy\\other.dat")));
     }
 
     #[test]

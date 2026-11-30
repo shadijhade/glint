@@ -1,6 +1,7 @@
 //! File X-Ray: a file's SHA-256, BLAKE3 and CRC32 in one pass; and the download mark (`:Zone.Identifier`) that
 //! the menus and the preview read and Unblock takes off.
 
+use crate::checksums::hex;
 use crate::fsx::blocking;
 use sha2::{Digest, Sha256};
 use std::fs::{self, File};
@@ -196,10 +197,6 @@ fn parse_zone_identifier(text: &str) -> Option<ZoneIdentifier> {
         host_url,
         referrer_url,
     })
-}
-
-fn hex(bytes: &[u8]) -> String {
-    bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
 pub fn analyze_file(path: &str, full: bool, cancel: &AtomicBool) -> Result<FileXRayReport, String> {

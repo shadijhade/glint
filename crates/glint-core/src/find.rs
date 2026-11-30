@@ -9,6 +9,7 @@ use crate::host::State;
 use crate::host::ipc::Channel;
 use crate::proc::Slot;
 use glint_model::marks::{Beside, Line, Marks, Wanted, tidy};
+use glint_model::paths::path_key;
 use shadui_index::query::{Filters, Kind, NameMatcher, parse, without_marks, without_props};
 use std::collections::{HashMap, HashSet};
 use std::io::{BufRead, BufReader, Read};
@@ -224,11 +225,6 @@ fn full_path_regex(term: &str) -> String {
     }
 }
 
-/// A path as the searches key it: without its end separator, in lower case.
-fn key_of(path: &str) -> String {
-    path.trim_end_matches(['\\', '/']).to_lowercase()
-}
-
 /// What a query asks of fd, and of the marks: the query without its marks terms (fd reads names; "*" when
 /// nothing else is left), and the filter its marks terms make (glint-model's, which agrees with the index's).
 fn fd_side(query: &str) -> (String, Wanted) {
@@ -263,7 +259,7 @@ impl MarkedBy {
     }
 
     fn with(wanted: Wanted, lines: Vec<Line>) -> Self {
-        let ledger = lines.into_iter().map(|line| (key_of(&line.name), line)).collect();
+        let ledger = lines.into_iter().map(|line| (path_key(&line.name), line)).collect();
         MarkedBy {
             wanted,
             folders: Mutex::new(HashMap::new()),
@@ -310,7 +306,7 @@ impl MarkedBy {
             }
         }
         self.ledger
-            .get(&key_of(path))
+            .get(&path_key(path))
             .filter(|l| !l.marks.is_empty())
             .map(|l| tidy(&l.marks))
             .unwrap_or_default()
@@ -324,7 +320,7 @@ impl MarkedBy {
     /// `seen` (keyed by `key_of`) doesn't have yet: what fd can't see.
     fn ledger_adds(&self, roots: &[String], names: &[String], seen: &HashSet<String>) -> Vec<Entry> {
         let matcher = NameMatcher::from_terms(names.to_vec());
-        let roots: Vec<String> = roots.iter().map(|r| key_of(r)).collect();
+        let roots: Vec<String> = roots.iter().map(|r| path_key(r)).collect();
         let mut found: Vec<Entry> = Vec::new();
         for (key, line) in &self.ledger {
             let under = roots
@@ -700,7 +696,7 @@ pub async fn find_files(
                                 continue;
                             }
                             if marks_only && let Some(path) = path {
-                                seen.lock().unwrap_or_else(|e| e.into_inner()).insert(key_of(path));
+                                seen.lock().unwrap_or_else(|e| e.into_inner()).insert(path_key(path));
                             }
                         }
                         if wanted.is_some_and(|w| held.fetch_add(1, Ordering::SeqCst) >= w) {
@@ -1082,7 +1078,7 @@ mod tests {
         ];
         let marked = MarkedBy::with(wanted, lines);
         let roots = vec![r"Z:\gone".to_string()];
-        let seen: HashSet<String> = [key_of(r"Z:\gone\seen.txt")].into();
+        let seen: HashSet<String> = [path_key(r"Z:\gone\seen.txt")].into();
         let paths = |found: Vec<Entry>| found.into_iter().filter_map(|e| e.path).collect::<Vec<_>>();
         assert_eq!(
             paths(marked.ledger_adds(&roots, &[], &seen)),

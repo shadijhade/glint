@@ -18,6 +18,7 @@ use crate::core_bridge;
 use crate::explorer::{ExplorerEvent, NavOptions, TabId, explorer};
 use crate::state;
 use glint_model::entries::FileEntry;
+use glint_model::format::now_ms;
 use glint_model::paths::{is_folder_path, parent_path, same_path};
 use glint_model::usage::{
     UsageEngine, UsageGrowth, UsageItem, UsageMap, WAS_NOT_THERE, WRITTEN_SINCE, prune_usage, sub_usage, usage_entries,
@@ -441,7 +442,7 @@ impl Usage {
             depth: DEPTH,
             items: ITEMS,
             lane: tab.to_string(),
-            since: Some(now_ms() - growth_days * 86_400_000.0),
+            since: Some(now_ms() as f64 - growth_days * 86_400_000.0),
         };
         let measuring = self.source.measure(ask);
         cx.spawn(async move |this, cx| {
@@ -737,13 +738,6 @@ impl Usage {
         })
         .detach();
     }
-}
-
-/// Now, in Unix milliseconds.
-fn now_ms() -> f64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0.0, |d| d.as_secs_f64() * 1000.0)
 }
 
 // ---- The shared model -----------------------------------------------------------------------------------

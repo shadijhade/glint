@@ -26,6 +26,7 @@
 
 use crate::platform::shell_window;
 use glint_core::{archive, fsx};
+use glint_model::paths::percent_decode;
 use gpui_kit::{App, AppContext as _, Context, Entity, EventEmitter, Global, Window};
 use serde::{Deserialize, Serialize};
 use std::path::Path;
@@ -237,7 +238,8 @@ fn file_url_to_path(url: &str) -> Option<String> {
         Some(slash) => (rest.get(..slash)?, rest.get(slash..)?),
         None => (rest, ""),
     };
-    let decoded = percent_decode(path);
+    // Bytes that aren't UTF-8 become U+FFFD.
+    let decoded = String::from_utf8_lossy(&percent_decode(path)).into_owned();
     let local = host.is_empty() || host.eq_ignore_ascii_case("localhost");
     let slashes = decoded.replace('/', "\\");
     if local {
@@ -249,31 +251,6 @@ fn file_url_to_path(url: &str) -> Option<String> {
     } else {
         Some(format!("\\\\{host}{slashes}"))
     }
-}
-
-/// `%XX` escapes decoded; a bad escape stays as it was, and bytes that aren't UTF-8 become U+FFFD.
-fn percent_decode(text: &str) -> String {
-    let bytes = text.as_bytes();
-    let mut out = Vec::with_capacity(bytes.len());
-    let mut i = 0;
-    while let Some(&byte) = bytes.get(i) {
-        let escaped = (byte == b'%')
-            .then(|| bytes.get(i + 1..i + 3))
-            .flatten()
-            .and_then(|hex| std::str::from_utf8(hex).ok())
-            .and_then(|hex| u8::from_str_radix(hex, 16).ok());
-        match escaped {
-            Some(value) => {
-                out.push(value);
-                i += 3;
-            }
-            None => {
-                out.push(byte);
-                i += 1;
-            }
-        }
-    }
-    String::from_utf8_lossy(&out).into_owned()
 }
 
 /// Resolves Windows virtual shell locations (`This PC`, `Recycle Bin`, and `shell:<KnownFolder>`) directly into Glint targets.
@@ -1211,7 +1188,6 @@ mod tests {
         assert_eq!(file_url_to_path("file:///C:/a?x=1#top").as_deref(), Some(r"C:\a"));
         // Not a drive path, and a bad escape stays as written.
         assert_eq!(file_url_to_path("file:///etc/passwd"), None);
-        assert_eq!(percent_decode("100%zz%C3%A9"), "100%zz\u{e9}");
     }
 
     #[test]

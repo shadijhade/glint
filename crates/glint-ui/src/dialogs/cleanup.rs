@@ -32,7 +32,7 @@ use crate::{core_bridge, i18n, t, theme};
 use glint_core::cleanup::{Found, Mode, Report};
 use glint_model::entries::{FileEntry, RawEntry, with_details};
 use glint_model::file_types::{is_picture_or_video, kind_of};
-use glint_model::format::{format_count, format_date, format_duration, format_size, plural};
+use glint_model::format::{format_count, format_date, format_duration, format_size, now_ms, plural};
 use glint_model::paths::{base_name, parent_path};
 use gpui_kit::UniformListScrollHandle;
 use std::collections::{HashMap, HashSet};
@@ -42,7 +42,6 @@ use std::ops::Range;
 use std::pin::Pin;
 use std::rc::Rc;
 use std::sync::Arc;
-use std::time::{SystemTime, UNIX_EPOCH};
 
 /// What Clean up finds: glint-core's `Found` (path, size, date, kind).
 pub type Item = Found;
@@ -540,15 +539,6 @@ pub enum CleanupEvent {
 pub struct LastKind(pub Kind);
 
 impl Global for LastKind {}
-
-/// The time now, Unix milliseconds.
-fn now_ms() -> i64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .ok()
-        .and_then(|elapsed| i64::try_from(elapsed.as_millis()).ok())
-        .unwrap_or(0)
-}
 
 /// Clean up's state: the folder, the kind shown, what each kind found and what is chosen of it.
 pub struct Cleanup {

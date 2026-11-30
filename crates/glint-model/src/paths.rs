@@ -4,6 +4,7 @@
 //! The patterns are written out by hand, with their details exact: a digit is ASCII only, case is
 //! folded for ASCII only, and "any character" does not match a line break.
 
+use crate::js::is_line_break;
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
 
@@ -254,9 +255,14 @@ pub fn parent_path(path: &str) -> String {
     }
 }
 
+/// What a path is filed under: without the separators at its end, in lower case.
+pub fn path_key(path: &str) -> String {
+    trim_separators(path).to_lowercase()
+}
+
 /// Same location, ignoring case and a trailing separator (Windows paths are case-insensitive).
 pub fn same_path(a: &str, b: &str) -> bool {
-    trim_separators(a).to_lowercase() == trim_separators(b).to_lowercase()
+    path_key(a) == path_key(b)
 }
 
 /// The drive ("C:") or share ("\\server\share") a path is on ("" for any other path).
@@ -280,9 +286,23 @@ pub fn volume_of(path: &str) -> &str {
     ""
 }
 
-/// Line breaks, which JavaScript's `.` does not match.
-fn is_line_break(c: char) -> bool {
-    matches!(c, '\n' | '\r' | '\u{2028}' | '\u{2029}')
+/// The bytes of `text` with its `%XX` escapes decoded. A `%` that isn't followed by two hexadecimal digits stays.
+pub fn percent_decode(text: &str) -> Vec<u8> {
+    let digit = |byte: &u8| (*byte as char).to_digit(16);
+    let mut out = Vec::with_capacity(text.len());
+    let mut rest = text.as_bytes();
+    while let [first, after @ ..] = rest {
+        if let (b'%', [high, low, after @ ..]) = (first, after)
+            && let (Some(high), Some(low)) = (digit(high), digit(low))
+        {
+            out.push((high * 16 + low) as u8);
+            rest = after;
+        } else {
+            out.push(*first);
+            rest = after;
+        }
+    }
+    out
 }
 
 /// A URL without its query or fragment: the cut is at the first `?` or `#` after the last line break.
@@ -553,6 +573,19 @@ mod tests {
 
     fn strings(items: &[&str]) -> Vec<String> {
         items.iter().map(|s| s.to_string()).collect()
+    }
+
+    #[test]
+    fn percent_escapes_decode_and_what_is_not_one_stays() {
+        let decoded = |text: &str| String::from_utf8_lossy(&percent_decode(text)).into_owned();
+        assert_eq!(decoded("%D8%B9%D9%86%D9%88%D8%A7%D9%86"), "عنوان");
+        assert_eq!(decoded("a%20b%2fc"), "a b/c");
+        assert_eq!(decoded("100%zz%C3%A9"), "100%zz\u{e9}");
+        for same in ["", "100%", "%4", "%+1", "%-1", "%%", "%é", "a+b"] {
+            assert_eq!(decoded(same), same);
+        }
+        assert_eq!(percent_decode("%FF"), [0xFF], "bytes, not text");
+        assert_eq!(percent_decode("%%41"), b"%A");
     }
 
     #[test]

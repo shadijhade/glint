@@ -1,6 +1,8 @@
 //! File entries: their attributes, sort orders (natural order), matching and filters, and the decoder for
 //! the binary listing format the core writes (`encode_listing` and `encode_items` in fsx.rs).
 
+use crate::format::now_ms;
+use crate::js::is_line_break;
 use std::cell::RefCell;
 use std::cmp::Ordering;
 use std::collections::HashMap;
@@ -551,11 +553,6 @@ pub fn terms(query: &str) -> Vec<String> {
     found
 }
 
-/// What JavaScript's `.` does not match.
-fn is_line_end(c: char) -> bool {
-    matches!(c, '\n' | '\r' | '\u{2028}' | '\u{2029}')
-}
-
 /// A glob (`*` any run, `?` any one character) as an anchored regular expression over the whole text.
 ///
 /// `?` matches one character, an emoji too, as a person typing it means.
@@ -631,7 +628,7 @@ impl Range {
 
 /// Splits `>=1080` into its leading run of `<`, `>` and `=` and the rest. `None` for text with a line break.
 fn split_op(value: &str) -> Option<(&str, &str)> {
-    if value.chars().any(is_line_end) {
+    if value.chars().any(is_line_break) {
         return None;
     }
     let cut = value.find(|c| !matches!(c, '<' | '>' | '=')).unwrap_or(value.len());
@@ -775,7 +772,7 @@ fn split_prop(term: &str) -> Option<(&str, &str)> {
     if !matches!(
         key,
         "width" | "height" | "duration" | "taken" | "camera" | "artist" | "album"
-    ) || value.chars().any(is_line_end)
+    ) || value.chars().any(is_line_break)
     {
         return None;
     }
@@ -803,12 +800,6 @@ pub fn has_filter_or_path(query: &str) -> bool {
 
 /// A test of what a file says.
 pub type FactsTest = Box<dyn Fn(&MediaFacts) -> bool>;
-
-fn now_ms() -> i64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX))
-}
 
 /// `prop_test` at the time of the call.
 #[cfg(test)]
@@ -910,7 +901,7 @@ fn filter_test<'a, 'f: 'a>(
     if !matches!(
         key,
         "ext" | "size" | "dm" | "file" | "files" | "folder" | "folders" | "git"
-    ) || value.chars().any(is_line_end)
+    ) || value.chars().any(is_line_break)
     {
         return None;
     }
@@ -1020,7 +1011,7 @@ fn path_pattern(term: &str) -> String {
             .map_or(0, |rest| rest.iter().take_while(|&&c| c == '\\').count());
         // A run squeezes to one, but a run's first backslash can't be squeezed into the start of the text (or a line
         // break): there has to be a character before it.
-        let protected = i == 0 || chars.get(i - 1).is_some_and(|&p| is_line_end(p));
+        let protected = i == 0 || chars.get(i - 1).is_some_and(|&p| is_line_break(p));
         raw.push('\\');
         if protected && run > 1 {
             raw.push('\\');

@@ -9,6 +9,7 @@
 use crate::fsx::{blocking, ms_since};
 use crate::host::{State, Window};
 use gix::bstr::{BStr, BString, ByteSlice};
+use glint_model::paths::path_key;
 use notify::{RecommendedWatcher, RecursiveMode, Watcher};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -114,11 +115,9 @@ static NEXT_GENERATION: AtomicU64 = AtomicU64::new(1);
 /// The watched repository's count of changes now; None for one that isn't watched.
 fn generation_of(root: &str) -> Option<u64> {
     let generations = GENERATIONS.lock().unwrap_or_else(|e| e.into_inner());
-    generations.get(&key(root)).map(|count| count.load(Ordering::Relaxed))
-}
-
-fn key(path: &str) -> String {
-    path.trim_end_matches(['\\', '/']).to_lowercase()
+    generations
+        .get(&path_key(root))
+        .map(|count| count.load(Ordering::Relaxed))
 }
 
 /// A path on another computer (`\\server\share`): status there runs on F5 only.
@@ -272,7 +271,7 @@ fn view_in(
         }
     }
 
-    let trusted = trusted.iter().any(|t| key(t) == key(&root));
+    let trusted = trusted.iter().any(|t| path_key(t) == path_key(&root));
     if runs_programs(&repo) && !trusted {
         view.limited = true;
         view.elapsed = ms_since(started);
@@ -428,7 +427,7 @@ pub async fn git_view(
             let generation = generation_of(root)?;
             let cache = CACHE.lock().unwrap_or_else(|e| e.into_inner());
             cache
-                .get(&(key(root), key(&folder)))
+                .get(&(path_key(root), path_key(&folder)))
                 .filter(|(g, _)| *g == generation)
                 .map(|(_, v)| v.clone())
         };
@@ -455,7 +454,7 @@ pub async fn git_view(
             if cache.len() > 256 {
                 cache.clear();
             }
-            cache.insert((key(&view.root), key(&folder)), (generation, view.clone()));
+            cache.insert((path_key(&view.root), path_key(&folder)), (generation, view.clone()));
         }
         found
     })
@@ -1011,12 +1010,12 @@ pub async fn git_watch(window: Window, state: State<'_, RepoWatcher>, roots: Vec
     let watchers = state.0.clone();
     blocking(move || {
         let mut watchers = watchers.lock().unwrap_or_else(|e| e.into_inner());
-        let wanted: HashSet<String> = roots.iter().map(|r| key(r)).collect();
+        let wanted: HashSet<String> = roots.iter().map(|r| path_key(r)).collect();
         let mut generations = GENERATIONS.lock().unwrap_or_else(|e| e.into_inner());
         watchers.retain(|k, _| wanted.contains(k));
         generations.retain(|k, _| wanted.contains(k));
         for root in roots {
-            if watchers.contains_key(&key(&root)) || on_network(&root) {
+            if watchers.contains_key(&path_key(&root)) || on_network(&root) {
                 continue;
             }
             let pending = Arc::new(AtomicBool::new(false));
@@ -1042,8 +1041,8 @@ pub async fn git_watch(window: Window, state: State<'_, RepoWatcher>, roots: Vec
             });
             let Ok(mut watcher) = watcher else { continue };
             if watcher.watch(&PathBuf::from(&root), RecursiveMode::Recursive).is_ok() {
-                generations.insert(key(&root), count);
-                watchers.insert(key(&root), watcher);
+                generations.insert(path_key(&root), count);
+                watchers.insert(path_key(&root), watcher);
             }
         }
         Ok(())

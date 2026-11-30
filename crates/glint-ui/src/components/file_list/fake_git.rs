@@ -7,6 +7,7 @@ use crate::components::git::{self, Counts};
 use glint_core::git::FileDiff;
 use glint_model::entries::GitMark;
 use glint_model::groups::GitMarks;
+use glint_model::paths::path_key;
 use gpui_kit::App;
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -16,17 +17,13 @@ use std::sync::{Arc, Mutex};
 #[derive(Clone, Default)]
 pub(crate) struct FakeGit(Arc<Mutex<HashMap<String, View>>>);
 
-fn key(path: &str) -> String {
-    path.trim_end_matches(['\\', '/']).to_lowercase()
-}
-
 impl FakeGit {
     /// Says `folder` is in a repository with this view.
     pub(crate) fn put(&self, folder: &str, view: View) {
         self.0
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner())
-            .insert(key(folder), view);
+            .insert(path_key(folder), view);
     }
 
     /// Makes the shared Git model read through this source. After `explorer::init_with`, before the views.
@@ -58,7 +55,7 @@ impl Source for FakeGit {
             .0
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner())
-            .get(&key(&folder))
+            .get(&path_key(&folder))
             .cloned();
         Box::pin(async move { Ok(view) })
     }

@@ -5,6 +5,7 @@
 //! are left out, and so are folders and text documents, which Glint makes itself.
 
 use crate::fsx::blocking;
+use crate::fsx::expand_vars;
 
 /// A kind of file the New menu makes.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -48,26 +49,9 @@ fn without_access_key(text: &str) -> String {
     out
 }
 
-/// `%NAME%` in `text` as this account has it (left as it is when it isn't set).
-fn expand(text: &str) -> String {
-    let mut out = String::new();
-    let mut rest = text;
-    while let Some(start) = rest.find('%') {
-        let Some(len) = rest[start + 1..].find('%') else { break };
-        let name = &rest[start + 1..start + 1 + len];
-        out.push_str(&rest[..start]);
-        match std::env::var(name) {
-            Ok(value) if !name.is_empty() => out.push_str(&value),
-            _ => out.push_str(&rest[start..start + len + 2]),
-        }
-        rest = &rest[start + len + 2..];
-    }
-    out + rest
-}
-
 /// A command with `%1` (or `%L`) as the new file's path, as File Explorer runs it.
 fn with_path(command: &str, path: &str) -> String {
-    let command = expand(command);
+    let command = expand_vars(command);
     if command.contains("%1") || command.contains("%L") || command.contains("%l") {
         command.replace("%1", path).replace("%L", path).replace("%l", path)
     } else {
@@ -592,7 +576,7 @@ mod tests {
         // test on another thread may read it meanwhile.
         unsafe { std::env::set_var("GLINT_NEWMENU_TEST", r"C:\Apps") };
         assert_eq!(
-            expand(r"%GLINT_NEWMENU_TEST%\app.exe %1 %NOT_SET_HERE%"),
+            expand_vars(r"%GLINT_NEWMENU_TEST%\app.exe %1 %NOT_SET_HERE%"),
             r"C:\Apps\app.exe %1 %NOT_SET_HERE%"
         );
         assert_eq!(

@@ -5,7 +5,7 @@
 //! recently opened items, there are none. Forgetting one deletes its shortcut, as File Explorer's Remove
 //! from Recent does.
 
-use crate::fsx::{self, Entry};
+use crate::fsx::{self, Entry, expand_vars};
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
@@ -115,7 +115,7 @@ mod imp {
                 .ok()?;
             let len = path.iter().position(|&c| c == 0).unwrap_or(0);
             let text = String::from_utf16_lossy(&path[..len]);
-            let expanded = super::expand(&text);
+            let expanded = super::expand_vars(&text);
             (expanded.len() > 3 && (expanded.as_bytes().get(1) == Some(&b':') || expanded.starts_with(r"\\")))
                 .then_some(expanded)
         }
@@ -228,23 +228,6 @@ mod imp {
     }
 }
 
-/// `%NAME%` in a shortcut's path, as this account has it.
-fn expand(text: &str) -> String {
-    let mut out = String::new();
-    let mut rest = text;
-    while let Some(start) = rest.find('%') {
-        let Some(len) = rest[start + 1..].find('%') else { break };
-        let name = &rest[start + 1..start + 1 + len];
-        out.push_str(&rest[..start]);
-        match std::env::var(name) {
-            Ok(value) if !name.is_empty() => out.push_str(&value),
-            _ => out.push_str(&rest[start..start + len + 2]),
-        }
-        rest = &rest[start + len + 2..];
-    }
-    out + rest
-}
-
 /// Whether a path's drive is one that answers now: a local drive that's there; a share is taken as
 /// reachable only while its computer answers File Explorer's own check (fsx::on_other_computer's
 /// shares are left out, as asking one that's gone can take half a minute).
@@ -265,7 +248,7 @@ mod tests {
         // SAFETY: sound on Windows, the one system this builds for: it keeps the environment behind its own lock, so a
         // test on another thread may read it meanwhile.
         unsafe { std::env::set_var("GLINT_RECENT_TEST", r"D:\Data") };
-        assert_eq!(expand(r"%GLINT_RECENT_TEST%\a.txt"), r"D:\Data\a.txt");
+        assert_eq!(expand_vars(r"%GLINT_RECENT_TEST%\a.txt"), r"D:\Data\a.txt");
         assert!(!reachable(r"\\server\share\a.txt"));
         assert!(reachable(r"C:\Windows"));
     }

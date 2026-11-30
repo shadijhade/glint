@@ -205,16 +205,7 @@ impl Header {
     }
 }
 
-use crate::core_bridge::picture;
-
-/// A decoded picture's size in pixels.
-fn pixels_of(image: &RenderImage) -> (u32, u32) {
-    let size = image.size(0);
-    (
-        u32::try_from(size.width.0).unwrap_or(0),
-        u32::try_from(size.height.0).unwrap_or(0),
-    )
-}
+use crate::core_bridge::{picture, pixels_of};
 
 // ---- Keys, wants, looks -------------------------------------------------------------------------------
 

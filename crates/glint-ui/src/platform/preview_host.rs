@@ -24,13 +24,14 @@
 
 use crate::core_bridge;
 use crate::t;
+use glint_model::format::now_ms;
 use gpui_kit::{Bounds, Pixels, Window};
 use std::cell::{Cell, RefCell};
 use std::collections::{HashSet, VecDeque};
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 use std::sync::mpsc::channel;
 use std::sync::{Mutex, Once};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::Duration;
 use windows::Win32::Foundation::{
     COLORREF, HWND, LPARAM, LRESULT, POINT, RECT, RPC_E_CALL_CANCELED, RPC_E_DISCONNECTED, S_FALSE, WPARAM,
 };
@@ -363,12 +364,6 @@ fn current_thread() -> u32 {
     unsafe { GetCurrentThreadId() }
 }
 
-fn now_ms() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |d| u64::try_from(d.as_millis()).unwrap_or(u64::MAX))
-}
-
 /// Runs `job` now, or after the job running now if that one is inside a handler call: those pump messages,
 /// and a second job starting in the middle of the first would see a half-made preview.
 fn serialized(job: impl FnOnce() + 'static) {
@@ -425,7 +420,9 @@ fn watchdog(thread: u32) {
     loop {
         std::thread::sleep(Duration::from_secs(1));
         let since = BUSY.load(Ordering::Relaxed);
-        if since != 0 && now_ms().saturating_sub(since) > u64::try_from(HUNG.as_millis()).unwrap_or(u64::MAX) {
+        if since != 0
+            && now_ms().cast_unsigned().saturating_sub(since) > u64::try_from(HUNG.as_millis()).unwrap_or(u64::MAX)
+        {
             BUSY.store(0, Ordering::Relaxed);
             // SAFETY: cancelling is allowed from any thread; the target enabled cancellation in `ui_ready`.
             unsafe {
@@ -437,7 +434,7 @@ fn watchdog(thread: u32) {
 
 /// A call into the handler, watched by the watchdog.
 fn watched<T>(call: impl FnOnce() -> WinResult<T>) -> WinResult<T> {
-    BUSY.store(now_ms(), Ordering::Relaxed);
+    BUSY.store(now_ms().cast_unsigned(), Ordering::Relaxed);
     let result = call();
     BUSY.store(0, Ordering::Relaxed);
     result

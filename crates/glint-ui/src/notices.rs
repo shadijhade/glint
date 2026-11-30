@@ -31,7 +31,8 @@ struct BusyToast;
 /// How long the Undo offer stays: 8 s.
 const UNDO_FOR: Duration = Duration::from_secs(8);
 
-fn name_of(path: &str) -> String {
+/// A folder's or file's name for a notice: its last part, or the whole path when it has none (a drive).
+pub(crate) fn name_of(path: &str) -> String {
     match base_name(path) {
         "" => path.to_string(),
         name => name.to_string(),

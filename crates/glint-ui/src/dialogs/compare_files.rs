@@ -47,8 +47,9 @@ use crate::actions;
 use crate::components::preview::picture;
 use crate::components::settings::tools::Tools;
 use crate::components::settings::{Backend as SettingsBackend, CoreBackend as SettingsCoreBackend};
+use crate::core_bridge::{self, pixels_of};
 use crate::kit::prelude::*;
-use crate::{core_bridge, t, theme};
+use crate::{t, theme};
 use glint_core::filediff::{CompareOptions, IgnoreWhitespace, TextCompare};
 use glint_model::file_types::{PreviewKind, kind_of};
 use glint_model::format::{format_count, format_duration, format_size, plural};
@@ -2476,15 +2477,6 @@ struct PixelDiff {
     image: Arc<RenderImage>,
     changed: u64,
     total: u64,
-}
-
-/// A picture's size in pixels.
-fn pixels_of(image: &RenderImage) -> (u32, u32) {
-    let size = image.size(0);
-    (
-        u32::try_from(size.width.0).unwrap_or(0),
-        u32::try_from(size.height.0).unwrap_or(0),
-    )
 }
 
 /// The biggest side the pixel difference is worked out at (`2048`).

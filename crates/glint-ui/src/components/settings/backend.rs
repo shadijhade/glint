@@ -212,12 +212,6 @@ impl CoreBackend {
     }
 }
 
-/// Runs `future` on core's runtime and flattens the join error into the call's own.
-fn on_core<T: Send + 'static>(future: impl Future<Output = Result<T, String>> + Send + 'static) -> Fut<T> {
-    let joined = core_bridge::run(future);
-    Box::pin(async move { joined.await.and_then(|inner| inner) })
-}
-
 /// A channel for core that tells `progress` how an install goes.
 pub(crate) fn fetch_channel(progress: async_channel::Sender<Fetch>) -> host::ipc::Channel<glint_core::tools::Progress> {
     host::ipc::Channel::new(move |p: glint_core::tools::Progress| {
@@ -234,16 +228,16 @@ pub(crate) fn fetch_channel(progress: async_channel::Sender<Fetch>) -> host::ipc
 
 impl Backend for CoreBackend {
     fn index_status(&self) -> Fut<IndexInfo> {
-        on_core(async { glint_core::index::index_status().await.map(IndexInfo::from) })
+        core_bridge::call(async { glint_core::index::index_status().await.map(IndexInfo::from) })
     }
 
     fn index_update(&self) -> Fut<IndexInfo> {
-        on_core(async { glint_core::index::index_update().await.map(IndexInfo::from) })
+        core_bridge::call(async { glint_core::index::index_update().await.map(IndexInfo::from) })
     }
 
     fn index_enable(&self) -> Fut<IndexInfo> {
         let app = self.app.clone();
-        on_core(async move {
+        core_bridge::call(async move {
             let window = Self::window(&app)?;
             glint_core::index::index_enable(window).await.map(IndexInfo::from)
         })
@@ -251,14 +245,14 @@ impl Backend for CoreBackend {
 
     fn index_disable(&self) -> Fut<IndexInfo> {
         let app = self.app.clone();
-        on_core(async move {
+        core_bridge::call(async move {
             let window = Self::window(&app)?;
             glint_core::index::index_disable(window).await.map(IndexInfo::from)
         })
     }
 
     fn tools_status(&self) -> Fut<Vec<ToolInfo>> {
-        on_core(async {
+        core_bridge::call(async {
             let tools = glint_core::tools::tools_status().await?;
             Ok(tools.iter().map(ToolInfo::of).collect())
         })
@@ -266,7 +260,7 @@ impl Backend for CoreBackend {
 
     fn tool_install(&self, id: String, progress: async_channel::Sender<Fetch>) -> Fut<()> {
         let app = self.app.clone();
-        on_core(async move {
+        core_bridge::call(async move {
             let installs = app.state::<glint_core::tools::Installs>();
             glint_core::tools::tool_install(id, fetch_channel(progress), installs)
                 .await
@@ -275,7 +269,7 @@ impl Backend for CoreBackend {
     }
 
     fn tool_remove(&self, id: String) -> Fut<()> {
-        on_core(async move { glint_core::tools::tool_remove(id).await.map(drop) })
+        core_bridge::call(async move { glint_core::tools::tool_remove(id).await.map(drop) })
     }
 
     fn cancel_install(&self, id: String) {
@@ -284,19 +278,19 @@ impl Backend for CoreBackend {
     }
 
     fn openers(&self) -> Fut<Vec<openers::Opener>> {
-        on_core(openers::openers())
+        core_bridge::call(openers::openers())
     }
 
     fn zoxide_installed(&self) -> Fut<bool> {
-        on_core(async { Ok(glint_core::zoxide::zoxide_installed().await) })
+        core_bridge::call(async { Ok(glint_core::zoxide::zoxide_installed().await) })
     }
 
     fn explorer_integration(&self) -> Fut<verbs::Integration> {
-        on_core(verbs::explorer_integration(self.app.clone()))
+        core_bridge::call(verbs::explorer_integration(self.app.clone()))
     }
 
     fn set_explorer_integration(&self, menu: bool, by_default: bool, win_e: Option<bool>) -> Fut<verbs::Integration> {
-        on_core(verbs::set_explorer_integration(
+        core_bridge::call(verbs::set_explorer_integration(
             self.app.clone(),
             menu,
             by_default,
@@ -305,7 +299,7 @@ impl Backend for CoreBackend {
     }
 
     fn diagnostics(&self) -> Fut<String> {
-        on_core(glint_core::diagnostics(self.app.clone()))
+        core_bridge::call(glint_core::diagnostics(self.app.clone()))
     }
 
     fn pick_folder(&self, title: String, start: Option<String>, owner: isize) -> Fut<Option<String>> {

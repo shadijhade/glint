@@ -21,10 +21,11 @@ use crate::components::quick_search;
 use crate::components::settings::tools::describe_progress;
 use crate::components::settings::{Backend as _, CoreBackend, Fetch, Fut as SettingsFut};
 use crate::kit::prelude::*;
+use crate::notices::name_of;
 use crate::platform::window_state::ProgressState;
 use crate::platform::{launch, preview_host, secondary, tray, window_state};
 use crate::{core_bridge, explorer, persistence, state, t, workspace};
-use glint_model::paths::{THIS_PC, base_name};
+use glint_model::paths::THIS_PC;
 use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicIsize, Ordering};
@@ -735,14 +736,6 @@ fn start_explorer(cx: &mut App) {
         _ => {}
     })
     .detach();
-}
-
-/// A folder's or file's name for a notice: its last part, or the whole path when it has none (a drive).
-fn name_of(path: &str) -> String {
-    match base_name(path) {
-        "" => path.to_string(),
-        name => name.to_string(),
-    }
 }
 
 /// Says what the explorer has to say in the main window: a notification, or for an archive whose list of files

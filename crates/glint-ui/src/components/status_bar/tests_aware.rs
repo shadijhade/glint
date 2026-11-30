@@ -399,7 +399,7 @@ fn window(cx: &mut TestAppContext) -> Win {
     );
     disk.folder("C:\\a\\sub", vec![file("C:\\a\\sub", "deep.txt", 1, 1)]);
     // A folder with files written just now (`old.txt` a minute ago) and one written a moment ago.
-    let now = super::activity::now_ms();
+    let now = glint_model::format::now_ms();
     disk.folder(
         "C:\\busy",
         vec![
@@ -771,7 +771,7 @@ fn the_popover_looks_again_while_it_is_open_and_shows_what_windows_says_of_a_gro
     go(&mut win, "C:\\busy");
     change(&mut win, "C:\\busy");
     // Windows says the log has grown since the folder was read.
-    let now = super::activity::now_ms();
+    let now = glint_model::format::now_ms();
     win.bar.update(&mut win.visual, |bar, _| {
         bar.stat_with(Arc::new(move |path| path.ends_with("log.txt").then_some((8_000, now))))
     });

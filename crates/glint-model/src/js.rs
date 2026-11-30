@@ -132,6 +132,11 @@ pub fn to_fixed(x: f64, digits: usize) -> String {
     out
 }
 
+/// Whether JavaScript's `.` doesn't match `c`: a line break.
+pub fn is_line_break(c: char) -> bool {
+    matches!(c, '\n' | '\r' | '\u{2028}' | '\u{2029}')
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

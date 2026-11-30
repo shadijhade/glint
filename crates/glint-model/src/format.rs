@@ -147,7 +147,7 @@ fn format_date_in(ms: i64, now: Option<i64>, locale: Option<&str>, language: Lan
         return String::new();
     }
     match now {
-        None => cached_date(ms, now_millis(), locale, language).to_string(),
+        None => cached_date(ms, now_ms(), locale, language).to_string(),
         Some(now) => format_date_with_today(ms, local_midnight(now), locale, language),
     }
 }
@@ -355,7 +355,8 @@ fn local_start_of(date: NaiveDate, hour: u32) -> Option<i64> {
         .map(|t| t.timestamp_millis())
 }
 
-fn now_millis() -> i64 {
+/// The time now, in Unix milliseconds.
+pub fn now_ms() -> i64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .ok()
@@ -1017,7 +1018,7 @@ mod tests {
         let dates: Vec<i64> = (0..ROWS).map(|i| base + i * 7_919_000).collect();
         let language = Language::En;
         // The list's per-frame clock: read once a frame, not once a row.
-        let now = now_millis();
+        let now = now_ms();
         let measure = |per_row: &dyn Fn(i64) -> usize| {
             for &ms in &dates {
                 per_row(ms);
@@ -1048,7 +1049,7 @@ mod tests {
 
     #[test]
     fn shared_dates_say_what_the_plain_ones_say() {
-        let now = now_millis();
+        let now = now_ms();
         for ms in [
             now,
             now - 3_600_000,

@@ -28,13 +28,13 @@ use crate::explorer::{self, NavOptions};
 use crate::kit::prelude::*;
 use crate::{t, theme};
 use glint_core::host::{AppHandle, Manager};
-use glint_model::format::{format_count, format_duration, format_full_date};
+use glint_model::format::{format_count, format_duration, format_full_date, now_ms};
 use glint_model::paths::{base_name, parent_path};
 use std::future::Future;
 use std::pin::Pin;
 use std::rc::Rc;
 use std::sync::Arc;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::Duration;
 
 /// One day in milliseconds.
 const DAY: i64 = 86_400_000;
@@ -347,15 +347,6 @@ impl History {
             result
         })
     }
-}
-
-/// The time in Unix milliseconds.
-fn now_ms() -> i64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .ok()
-        .and_then(|elapsed| i64::try_from(elapsed.as_millis()).ok())
-        .unwrap_or(0)
 }
 
 // ---- What the rows say ----------------------------------------------------------------------------------

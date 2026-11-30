@@ -132,16 +132,9 @@ impl CoreGit {
     }
 }
 
-/// Runs a core future, flattening the join error into the call's own (two layers: the task may panic, the call
-/// may fail).
-fn on_core<T: Send + 'static>(future: impl Future<Output = Result<T, String>> + Send + 'static) -> Fut<T> {
-    let joined = core_bridge::run(future);
-    Box::pin(async move { joined.await.and_then(|inner| inner) })
-}
-
 impl Source for CoreGit {
     fn view(&self, folder: String, lane: String, trusted: Vec<String>, force: bool) -> Fut<Option<View>> {
-        on_core(async move {
+        core_bridge::call(async move {
             let view = glint_core::git::git_view(folder, lane, trusted, force).await?;
             // The marks are converted on core's runtime, not on the UI thread: a big folder has many.
             Ok(view.map(View::from))
@@ -167,11 +160,11 @@ impl Source for CoreGit {
     }
 
     fn diff(&self, path: String) -> Fut<Option<FileDiff>> {
-        on_core(glint_core::git::git_diff(path))
+        core_bridge::call(glint_core::git::git_diff(path))
     }
 
     fn head_copy(&self, path: String) -> Fut<Option<String>> {
-        on_core(glint_core::git::git_head_copy(path))
+        core_bridge::call(glint_core::git::git_head_copy(path))
     }
 
     fn head_discard(&self, path: String) {

@@ -20,12 +20,6 @@ use std::sync::Arc;
 /// A boxed core call.
 pub type Fut<T> = Pin<Box<dyn Future<Output = Result<T, String>> + Send>>;
 
-/// Runs `future` on core's runtime and flattens the join error into the call's own.
-pub fn on_core<T: Send + 'static>(future: impl Future<Output = Result<T, String>> + Send + 'static) -> Fut<T> {
-    let joined = core_bridge::run(future);
-    Box::pin(async move { joined.await.and_then(|inner| inner) })
-}
-
 /// The main window core's calls take as their owner, or why there is none.
 pub fn main_window(app: &glint_core::host::AppHandle) -> Result<glint_core::host::Window, String> {
     app.window(crate::workspace::MAIN)

@@ -3,6 +3,7 @@
 
 use crate::fsx::blocking;
 use crate::host::{State, Window};
+use glint_model::paths::path_key;
 use notify::{RecommendedWatcher, RecursiveMode, Watcher};
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
@@ -14,26 +15,22 @@ use std::time::Duration;
 #[derive(Default)]
 pub struct FolderWatcher(Arc<Mutex<HashMap<String, RecommendedWatcher>>>);
 
-fn key(path: &str) -> String {
-    path.trim_end_matches(['\\', '/']).to_lowercase()
-}
-
 /// Watches exactly `paths`: folders no longer listed stop being watched, the rest keep their
 /// watcher. Each emits "dir-changed" with its path, at most every 200 ms.
 pub async fn watch_dirs(window: Window, state: State<'_, FolderWatcher>, paths: Vec<String>) -> Result<(), String> {
     let watchers = state.0.clone();
     blocking(move || {
         let mut watchers = watchers.lock().unwrap_or_else(|e| e.into_inner());
-        let wanted: HashSet<String> = paths.iter().map(|p| key(p)).collect();
+        let wanted: HashSet<String> = paths.iter().map(|p| path_key(p)).collect();
         watchers.retain(|k, _| wanted.contains(k));
         let mut failed = Ok(());
         for path in paths {
-            if watchers.contains_key(&key(&path)) || removable(&path) {
+            if watchers.contains_key(&path_key(&path)) || removable(&path) {
                 continue;
             }
             match watch(&window, &path) {
                 Ok(watcher) => {
-                    watchers.insert(key(&path), watcher);
+                    watchers.insert(path_key(&path), watcher);
                 }
                 Err(e) => failed = Err(e),
             }

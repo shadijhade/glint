@@ -49,27 +49,21 @@ pub trait Backend: Send + Sync {
 /// glint-core's WOF.
 pub struct CoreBackend;
 
-/// Waits for a core call and flattens the two layers of failure (the task panicking, the call failing).
-fn flat<T: Send + 'static>(call: impl Future<Output = Result<T, String>> + Send + 'static) -> Fut<T> {
-    let joined = core_bridge::run(call);
-    Box::pin(async move { joined.await.and_then(|inner| inner) })
-}
-
 impl Backend for CoreBackend {
     fn measure(&self, paths: Vec<String>) -> Fut<Measure> {
-        flat(glint_core::wof::wof_measure(paths))
+        core_bridge::call(glint_core::wof::wof_measure(paths))
     }
 
     fn compress(&self, paths: Vec<String>, algorithm: Algorithm, progress: Channel<Progress>) -> Fut<Report> {
-        flat(glint_core::wof::wof_compress(paths, algorithm, progress))
+        core_bridge::call(glint_core::wof::wof_compress(paths, algorithm, progress))
     }
 
     fn decompress(&self, paths: Vec<String>, progress: Channel<Progress>) -> Fut<Report> {
-        flat(glint_core::wof::wof_decompress(paths, progress))
+        core_bridge::call(glint_core::wof::wof_decompress(paths, progress))
     }
 
     fn undo(&self, id: u64, progress: Channel<Progress>) -> Fut<Report> {
-        flat(glint_core::wof::wof_undo(id, progress))
+        core_bridge::call(glint_core::wof::wof_undo(id, progress))
     }
 
     fn cancel(&self) {

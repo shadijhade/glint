@@ -62,12 +62,6 @@ pub trait Backend: Send + Sync {
     fn apply(&self, plan: ImportPlan, progress: Channel<Progress>) -> Fut<ImportReport>;
 }
 
-/// Waits for a core call and flattens the two layers of failure (the task panicking, the call failing).
-fn flat<T: Send + 'static>(call: impl Future<Output = Result<T, String>> + Send + 'static) -> Fut<T> {
-    let joined = core_bridge::run(call);
-    Box::pin(async move { joined.await.and_then(|inner| inner) })
-}
-
 /// glint-core's import, and Windows' pickers.
 pub struct CoreBackend;
 
@@ -87,11 +81,11 @@ impl Backend for CoreBackend {
     }
 
     fn plan(&self, source: String, options: ImportOptions) -> Fut<ImportPlan> {
-        flat(glint_core::marks::import_plan(source, options))
+        core_bridge::call(glint_core::marks::import_plan(source, options))
     }
 
     fn apply(&self, plan: ImportPlan, progress: Channel<Progress>) -> Fut<ImportReport> {
-        flat(glint_core::marks::import_apply(plan, progress))
+        core_bridge::call(glint_core::marks::import_apply(plan, progress))
     }
 }
 

@@ -15,7 +15,7 @@ use crate::explorer::TabId;
 use crate::kit::prelude::*;
 use crate::{i18n, t, theme};
 use glint_model::entries::FileEntry;
-use glint_model::format::format_size;
+use glint_model::format::{format_size, now_ms};
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
@@ -52,13 +52,6 @@ pub struct Written {
     pub modified: i64,
     /// The size is bigger than it was at the last look.
     pub growing: bool,
-}
-
-/// Now, ms since the epoch.
-pub fn now_ms() -> i64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX))
 }
 
 /// The paths of the files of `entries` written within [`WRITTEN_WITHIN`] of `now`, newest first, and how many

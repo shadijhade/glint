@@ -1,10 +1,11 @@
 //! What the views ask of the explorer besides opening and selecting one item: the keyboard's focus on its own, the
 //! marquee's selection, the list's columns, a folder's own view, the address bar's editing flag, and ejecting a drive.
 
-use super::model::{Explorer, Prefs, now_ms};
+use super::model::{Explorer, Prefs};
 use super::tab::{PathSet, Selection};
 use super::types::*;
 use glint_model::columns::ColumnId;
+use glint_model::format::now_ms;
 use glint_model::paths::THIS_PC;
 use glint_model::store::FolderViewPatch;
 use gpui_kit::{Context, Task};

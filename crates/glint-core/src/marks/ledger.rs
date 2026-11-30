@@ -4,6 +4,7 @@
 
 use glint_model::marks::lines::LEDGER_MAX_BYTES;
 use glint_model::marks::{Line, Marks, Why, read_ledger, write_ledger};
+use glint_model::paths::path_key;
 use std::collections::HashMap;
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -75,10 +76,6 @@ fn parent_key(path: &str) -> String {
         .unwrap_or_default()
 }
 
-fn key(path: &str) -> String {
-    path.trim_end_matches(['\\', '/']).to_lowercase()
-}
-
 impl Ledger {
     /// Reads the file (at most `LEDGER_MAX_BYTES`, `read_ledger`). No file, or one that doesn't read: empty.
     pub fn open(path: Option<PathBuf>) -> Ledger {
@@ -107,7 +104,7 @@ impl Ledger {
         self.reads += 1;
         let Some(read) = read_file(&path) else { return };
         self.stamp = stamp;
-        self.lines = read.into_iter().map(|l| (key(&l.name), l)).collect();
+        self.lines = read.into_iter().map(|l| (path_key(&l.name), l)).collect();
         for (k, line) in &self.touched {
             match line {
                 Some(l) => {
@@ -195,12 +192,12 @@ impl Ledger {
 
     /// The line for `path`, in any case.
     pub fn get(&self, path: &str) -> Option<&Line> {
-        self.lines.get(&key(path))
+        self.lines.get(&path_key(path))
     }
 
     /// Gives `path` these marks (`at` in Unix seconds); empty marks take its line away.
     pub fn put(&mut self, path: &str, marks: &Marks, why: Why, at: i64) {
-        let k = key(path);
+        let k = path_key(path);
         if marks.is_empty() {
             self.take(path);
             return;
@@ -218,7 +215,7 @@ impl Ledger {
 
     /// Keeps `line` as it is (its `rest` too) under its own name, if that isn't what is held already.
     fn set(&mut self, line: Line) {
-        let k = key(&line.name);
+        let k = path_key(&line.name);
         if self.lines.get(&k) != Some(&line) {
             let (was, now) = (self.lines.get(&k).is_some_and(is_away), is_away(&line));
             if was != now {
@@ -235,9 +232,9 @@ impl Ledger {
     /// same place under `to`: moved when `moved`, copied when not. Each keeps its marks, `why`, `at` and `rest`.
     /// The caller saves once.
     pub fn carry_under(&mut self, from: &str, to: &str, moved: bool) {
-        let prefix = key(from);
+        let prefix = path_key(from);
         let to = to.trim_end_matches(['\\', '/']);
-        if prefix.is_empty() || prefix == key(to) {
+        if prefix.is_empty() || prefix == path_key(to) {
             return;
         }
         let under: Vec<Line> = self
@@ -271,12 +268,12 @@ impl Ledger {
 
     /// Takes `path`'s line out, and gives it back.
     pub fn take(&mut self, path: &str) -> Option<Line> {
-        let line = self.lines.remove(&key(path));
+        let line = self.lines.remove(&path_key(path));
         if let Some(l) = &line {
             if is_away(l) {
                 self.tally(path, false);
             }
-            self.touched.insert(key(path), None);
+            self.touched.insert(path_key(path), None);
             self.changed = true;
             self.sync();
         }

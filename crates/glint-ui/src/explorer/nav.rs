@@ -626,7 +626,7 @@ impl Explorer {
             }
             self.sync_watches();
             if is_folder_path(&path) {
-                self.memory.record_visit(&path, super::model::now_ms());
+                self.memory.record_visit(&path, glint_model::format::now_ms());
                 remembered = true;
             }
             if remembered {

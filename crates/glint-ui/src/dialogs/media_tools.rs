@@ -11,8 +11,7 @@
 //! media_tools::cant_play(window, cx, path, size)`, subscribe to [`CantPlayEvent::Ready`] and play the copy at that
 //! path.
 
-use super::action_run::Fut;
-use super::action_run::{self, Tooling};
+use super::action_run::{Fut, Tooling};
 use crate::kit::prelude::*;
 use crate::{core_bridge, t, theme};
 use std::sync::Arc;
@@ -46,7 +45,7 @@ impl CoreBackend {
 
 impl Backend for CoreBackend {
     fn playable(&self, path: String, progress: glint_core::host::ipc::Channel<f32>) -> Fut<String> {
-        action_run::on_core(glint_core::media_tools::media_playable(path, progress))
+        core_bridge::call(glint_core::media_tools::media_playable(path, progress))
     }
 
     fn cancel(&self) {

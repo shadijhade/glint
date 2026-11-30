@@ -23,7 +23,7 @@ use super::tab::Tab;
 use super::types::*;
 use glint_model::entries::SortKey;
 use glint_model::groups::GroupBy;
-use glint_model::paths::{is_folder_path, same_path};
+use glint_model::paths::{is_folder_path, path_key, same_path};
 use gpui_kit::Context;
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -41,15 +41,10 @@ struct Began {
     auto: bool,
 }
 
-/// What a folder's sizes are filed under: its path in lower case, without the separators at its end.
-fn key_of(path: &str) -> String {
-    path.trim_end_matches(['\\', '/']).to_lowercase()
-}
-
 impl Explorer {
     /// The sizes measured for the folder at `path`, being measured or done (`sizes[path]`).
     pub fn size_run(&self, path: &str) -> Option<&SizeRun> {
-        self.actions.sizes.get(&key_of(path))
+        self.actions.sizes.get(&path_key(path))
     }
 
     /// One subfolder's size, if it has been measured: `folder` is the folder shown and `name` the subfolder's name
@@ -267,7 +262,7 @@ impl Explorer {
 
     /// Files (or takes away) the folder's run, tells everyone, and orders the rows again where they depend on it.
     fn save_sizes(&mut self, path: &str, run: Option<SizeRun>, cx: &mut Context<Self>) {
-        let key = key_of(path);
+        let key = path_key(path);
         match run {
             Some(run) => {
                 self.actions.sizes.insert(key, run);

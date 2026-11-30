@@ -4,6 +4,7 @@
 //! on GitHub, pinned by its SHA-256 and checked before anything is unpacked. Their arguments are built in
 //! Rust from typed options, like rg's and fd's. (pdu's engine is built in: sizes.rs.)
 
+use crate::checksums::hex;
 use crate::fsx::blocking;
 use crate::host::State;
 use crate::host::ipc::Channel;
@@ -882,10 +883,6 @@ impl reqwest::dns::Resolve for Ipv4Only {
 /// Glint's data folder (the tools folder's parent), for what Glint downloads besides tools.
 pub(crate) fn data_dir() -> Option<PathBuf> {
     DIR.get().and_then(|d| d.parent()).map(Path::to_path_buf)
-}
-
-fn hex(bytes: &[u8]) -> String {
-    bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
 /// Takes only the files named, `(member, name)`, out of a checked release zip, into a fresh folder that

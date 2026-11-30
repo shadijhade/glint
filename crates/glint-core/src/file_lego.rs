@@ -1,9 +1,9 @@
 //! Engine actions for contextual file-on-file drops ("File Lego"): single-file checksum verification
 //! against a sums sidecar file.
 
-use crate::checksums;
+use crate::checksums::{self, want_of};
 use crate::fsx::blocking;
-use glint_model::aware::{Algo, SumsWant};
+use glint_model::aware::Algo;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
 
@@ -16,16 +16,6 @@ pub struct SingleCheckResult {
 /// Verifies `file` against its entry in `sums_file` (`.sha256`, `.sha512`, `.sha1`, `.md5`, `.b3sum`).
 pub async fn verify_single_against_sums(file: String, sums_file: String) -> Result<SingleCheckResult, String> {
     blocking(move || verify_single_sync(Path::new(&file), &sums_file)).await
-}
-
-fn want_of(algo: Algo) -> SumsWant {
-    SumsWant {
-        md5: algo == Algo::Md5,
-        sha1: algo == Algo::Sha1,
-        sha256: algo == Algo::Sha256,
-        sha512: algo == Algo::Sha512,
-        blake3: algo == Algo::Blake3,
-    }
 }
 
 fn algo_label(algo: Algo) -> &'static str {

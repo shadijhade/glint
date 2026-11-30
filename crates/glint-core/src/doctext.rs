@@ -9,6 +9,7 @@
 //! none, and nothing of it is written to disk.
 
 use crate::proc::Job;
+use crate::sheet::extension;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::ffi::OsStr;
@@ -79,14 +80,6 @@ pub fn worker() -> Option<i32> {
         }
     }
     Some(0)
-}
-
-fn extension(path: &str) -> String {
-    Path::new(path)
-        .extension()
-        .and_then(|e| e.to_str())
-        .unwrap_or("")
-        .to_ascii_lowercase()
 }
 
 /// A document's lines, read as its kind is.

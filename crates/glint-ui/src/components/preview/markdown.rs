@@ -23,7 +23,7 @@ use crate::kit::{TextView, TextViewState};
 use crate::{actions, core_bridge, t, theme};
 use glint_core::fsx::TextPreview as TextRead;
 use glint_model::markdown::safe_href;
-use glint_model::paths::{linked_path, parent_path, volume_of};
+use glint_model::paths::{linked_path, parent_path, percent_decode, volume_of};
 use gpui_kit::{Image, ImageFormat, ImageSource, Resource, SharedUri, Task, WeakEntity};
 use std::collections::HashMap;
 use std::ops::Range;
@@ -180,26 +180,6 @@ pub enum LinkAction {
     Path(String),
 }
 
-/// `decodeURIComponent`, or the text as written when it isn't valid.
-fn percent_decode(text: &str) -> String {
-    let bytes = text.as_bytes();
-    let mut out = Vec::with_capacity(bytes.len());
-    let mut i = 0;
-    while i < bytes.len() {
-        if bytes[i] == b'%' {
-            let hex = text.get(i + 1..i + 3).and_then(|h| u8::from_str_radix(h, 16).ok());
-            if let Some(byte) = hex {
-                out.push(byte);
-                i += 3;
-                continue;
-            }
-        }
-        out.push(bytes[i]);
-        i += 1;
-    }
-    String::from_utf8(out).unwrap_or_else(|_| text.to_string())
-}
-
 /// What a click on `href` does: links within the file scroll to their heading, the web's and mail's open outside, and
 /// paths open here, relative to the file's folder (or the root, for `/`).
 pub fn link_action(href: &str, folder: &str, root: &str, headings: &[Heading]) -> LinkAction {
@@ -207,7 +187,7 @@ pub fn link_action(href: &str, folder: &str, root: &str, headings: &[Heading]) -
         return LinkAction::None;
     };
     if let Some(id) = href.strip_prefix('#') {
-        let id = percent_decode(id);
+        let id = String::from_utf8(percent_decode(id)).unwrap_or_else(|_| id.to_string());
         // GitHub's own links to a heading carry its "user-content-" prefix.
         let wanted = [
             id.clone(),
@@ -688,8 +668,6 @@ mod tests {
             link_action("/top.md", folder, root, &h),
             LinkAction::Path("C:\\top.md".into())
         );
-        assert_eq!(percent_decode("%D8%B9%D9%86%D9%88%D8%A7%D9%86"), "عنوان");
-        assert_eq!(percent_decode("100%"), "100%");
     }
 
     #[test]

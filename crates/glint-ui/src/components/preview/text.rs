@@ -317,7 +317,7 @@ fn converter(cx: &App) -> Convert {
                 Ok(window) => {
                     // The progress is not shown; the receiver goes, and core ignores a send that fails.
                     let (progress, _) = core_bridge::stream();
-                    action_run::on_core(glint_core::textenc::text_to_utf8(
+                    core_bridge::call(glint_core::textenc::text_to_utf8(
                         window,
                         files,
                         encoding,

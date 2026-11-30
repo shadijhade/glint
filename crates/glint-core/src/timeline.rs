@@ -7,11 +7,12 @@
 //!    every file touched in chronological order.
 
 use crate::fsx::{self, blocking};
+use glint_model::format::now_ms;
 use std::collections::{HashMap, VecDeque};
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{LazyLock, Mutex};
-use std::time::{Instant, SystemTime, UNIX_EPOCH};
+use std::time::Instant;
 
 const MAX_LIVE_EVENTS: usize = 500;
 const MAX_SCAN_FILES: usize = 150_000;
@@ -62,13 +63,6 @@ pub struct TimelineReport {
 
 static FLIGHT_RECORDER: LazyLock<Mutex<VecDeque<LiveFsEvent>>> =
     LazyLock::new(|| Mutex::new(VecDeque::with_capacity(MAX_LIVE_EVENTS)));
-
-fn now_ms() -> i64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_millis() as i64)
-        .unwrap_or(0)
-}
 
 /// Called by `watch.rs` when `notify` delivers a filesystem event on a watched directory.
 pub fn record_notify_event(event: &notify::Event) {

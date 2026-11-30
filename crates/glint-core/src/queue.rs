@@ -7,11 +7,12 @@
 //! Windows' own stays for every other copy.
 
 use crate::host::{AppHandle, Event};
+use glint_model::format::now_ms;
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, LazyLock, Mutex, MutexGuard};
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant};
 
 /// What went wrong with one file.
 #[derive(Clone, Debug, PartialEq)]
@@ -124,12 +125,6 @@ static TOLD: Mutex<Option<Instant>> = Mutex::new(None);
 
 fn queue() -> MutexGuard<'static, Queue> {
     QUEUE.lock().unwrap_or_else(|e| e.into_inner())
-}
-
-fn now_ms() -> i64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |d| d.as_millis() as i64)
 }
 
 /// Tells the app how the jobs are (every 150 ms at most while bytes flow; at once when `now`).

@@ -34,6 +34,7 @@ use gpui_kit::{App, AppContext as _, AsyncApp, Context, Entity, EventEmitter, Gl
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use std::cell::RefCell;
 use std::future::Future;
+use std::pin::Pin;
 use std::sync::atomic::{AtomicI32, AtomicIsize, Ordering};
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
@@ -348,6 +349,24 @@ pub fn run<T: Send + 'static>(
 ) -> impl Future<Output = Result<T, String>> + 'static {
     let handle = host::async_runtime::spawn(future);
     async move { handle.await.map_err(|error| error.to_string()) }
+}
+
+/// A core call under way: its answer, or why it failed.
+pub type Call<T> = Pin<Box<dyn Future<Output = Result<T, String>> + Send>>;
+
+/// Runs a core call with [`run`]. A call that panicked fails as one that returned an error does.
+pub fn call<T: Send + 'static>(future: impl Future<Output = Result<T, String>> + Send + 'static) -> Call<T> {
+    let joined = run(future);
+    Box::pin(async move { joined.await.and_then(|inner| inner) })
+}
+
+/// A decoded picture's size in pixels.
+pub fn pixels_of(image: &gpui_kit::RenderImage) -> (u32, u32) {
+    let size = image.size(0);
+    (
+        u32::try_from(size.width.0).unwrap_or(0),
+        u32::try_from(size.height.0).unwrap_or(0),
+    )
 }
 
 /// A channel for core jobs that stream (progress, results as they come): hand the `Channel` to the core

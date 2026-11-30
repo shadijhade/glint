@@ -11,6 +11,7 @@
 //!   they were made, when the next one is.
 
 use super::Failure;
+use glint_model::format::now_ms;
 use std::fs::{self, File};
 use std::io::{self, Read, Write};
 use std::path::{Component, Path, PathBuf};
@@ -70,12 +71,6 @@ fn lock_file(path: &Path) -> io::Result<File> {
 #[cfg(any(not(windows), test))]
 fn lock_file(path: &Path) -> io::Result<File> {
     File::create(path)
-}
-
-fn now_ms() -> u128 {
-    SystemTime::now()
-        .duration_since(SystemTime::UNIX_EPOCH)
-        .map_or(0, |d| d.as_millis())
 }
 
 /// A new empty folder for one extraction: in this run's folder under `kind` (see the module's

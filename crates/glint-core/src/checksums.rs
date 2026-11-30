@@ -177,12 +177,13 @@ pub fn digest(path: &Path, want: SumsWant, most: Option<u64>, stop: &AtomicBool)
     })
 }
 
-fn hex(bytes: &[u8]) -> String {
+/// Bytes as lower-case hexadecimal text.
+pub(crate) fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
 /// The checksum of the one kind `algo` is, for `want`'s pick.
-fn want_of(algo: Algo) -> SumsWant {
+pub(crate) fn want_of(algo: Algo) -> SumsWant {
     SumsWant {
         md5: algo == Algo::Md5,
         sha1: algo == Algo::Sha1,

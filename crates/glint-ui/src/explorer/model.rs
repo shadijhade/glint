@@ -14,6 +14,7 @@ use crate::core_bridge::{self, CoreEvent};
 use crate::state::UiState;
 use glint_model::columns::{ColumnId, FolderKind, FolderPlace, folder_kind_of, in_order};
 use glint_model::entries::{FileEntry, Sort};
+use glint_model::format::now_ms;
 use glint_model::grid::zoom_tiles;
 use glint_model::groups::GroupBy;
 use glint_model::paths::{THIS_PC, base_name, is_gallery, is_recent, is_recycle_bin, same_path};
@@ -938,11 +939,4 @@ pub(crate) fn let_go_any<T: Send + 'static>(value: T, cx: &App) {
         drop(value);
     })
     .detach();
-}
-
-/// Now, in milliseconds since the Unix epoch.
-pub(super) fn now_ms() -> i64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX))
 }
