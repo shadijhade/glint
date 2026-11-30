@@ -4,8 +4,27 @@
 //! the bytes the app gave, or the app's own command. Kinds a COM handler makes (shortcuts, libraries)
 //! are left out, and so are folders and text documents, which Glint makes itself.
 
-use crate::fsx::blocking;
-use crate::fsx::expand_vars;
+use crate::fsx::{self, expand_vars};
+use crate::host::async_runtime::{JoinError, spawn_blocking};
+use crate::shell::{self, WindowsError};
+use std::io;
+
+/// Why the kinds couldn't be listed, or a new file couldn't be made.
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    #[error("Windows doesn't make this kind of file any more")]
+    NoSuchKind,
+    #[error("Its app didn't start: {0}")]
+    StartApp(WindowsError),
+    #[error(transparent)]
+    File(#[from] fsx::Error),
+    #[error(transparent)]
+    Shell(#[from] shell::Error),
+    #[error(transparent)]
+    Io(#[from] io::Error),
+    #[error(transparent)]
+    Task(#[from] JoinError),
+}
 
 /// A kind of file the New menu makes.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -21,15 +40,15 @@ pub struct NewKind {
 }
 
 /// The kinds File Explorer's New menu has on this PC, in its order.
-pub async fn new_kinds() -> Result<Vec<NewKind>, String> {
-    blocking(|| crate::shell::in_sta(imp::kinds).map_err(|e| e.to_string())).await
+pub async fn new_kinds() -> Result<Vec<NewKind>, Error> {
+    Ok(spawn_blocking(|| shell::in_sta(imp::kinds)).await??)
 }
 
 /// Makes a file of the kind with extension `ext` in `folder`, named as File Explorer names it ("New
 /// Microsoft Word Document.docx", numbered when that's taken): its path. One its app makes is waited
 /// for a few seconds: None when it hasn't appeared by then.
-pub async fn new_file(folder: String, ext: String) -> Result<Option<String>, String> {
-    blocking(move || imp::make(&folder, &ext)).await
+pub async fn new_file(folder: String, ext: String) -> Result<Option<String>, Error> {
+    spawn_blocking(move || imp::make(&folder, &ext)).await?
 }
 
 /// "&Shortcut" → "Shortcut": a menu's text without its access key.
@@ -60,7 +79,8 @@ fn with_path(command: &str, path: &str) -> String {
 }
 
 mod imp {
-    use super::{NewKind, with_path, without_access_key};
+    use super::{Error, NewKind, with_path, without_access_key};
+    use crate::fsx;
     use crate::thumbs::Pixels;
     use std::collections::HashSet;
     use std::io::Write;
@@ -452,28 +472,26 @@ mod imp {
             .collect()
     }
 
-    pub fn make(folder: &str, ext: &str) -> Result<Option<String>, String> {
-        let entry = entry(ext).ok_or("Windows doesn't make this kind of file any more")?;
+    pub fn make(folder: &str, ext: &str) -> Result<Option<String>, Error> {
+        let entry = entry(ext).ok_or(Error::NoSuchKind)?;
         if crate::archive::is_read_only(folder) {
-            return Err(crate::fsx::READ_ONLY.into());
+            return Err(fsx::Error::ReadOnlyArchive.into());
         }
         let name = format!("{}{ext}", entry.item.trim());
         if name.contains(['\\', '/', ':']) {
-            return Err("That name isn't allowed".into());
+            return Err(fsx::Error::BadName.into());
         }
         match entry.how {
-            How::Empty => crate::fsx::create_numbered(folder, &name, false)
-                .map(Some)
-                .map_err(|e| e.to_string()),
+            How::Empty => Ok(Some(fsx::create_numbered(folder, &name, false)?)),
             How::Copy(template) => written(folder, &name, |file| {
                 std::io::copy(&mut std::fs::File::open(&template)?, file).map(|_| ())
             }),
             How::Bytes(bytes) => written(folder, &name, |file| file.write_all(&bytes)),
             How::Run(command) => {
                 let path = (1..10_000)
-                    .map(|n| Path::new(folder).join(crate::fsx::numbered(&name, false, n)))
+                    .map(|n| Path::new(folder).join(fsx::numbered(&name, false, n)))
                     .find(|p| !p.exists())
-                    .ok_or("Couldn't find a free name")?;
+                    .ok_or(fsx::Error::NoFreeName)?;
                 let path = path.to_string_lossy().into_owned();
                 run(&with_path(&command, &path), folder)?;
                 // Its app makes it, in its own time.
@@ -495,9 +513,9 @@ mod imp {
         folder: &str,
         name: &str,
         fill: impl Fn(&mut std::fs::File) -> std::io::Result<()>,
-    ) -> Result<Option<String>, String> {
+    ) -> Result<Option<String>, Error> {
         for n in 1..10_000 {
-            let path = Path::new(folder).join(crate::fsx::numbered(name, false, n));
+            let path = Path::new(folder).join(fsx::numbered(name, false, n));
             match std::fs::OpenOptions::new().write(true).create_new(true).open(&path) {
                 Ok(mut file) => {
                     let filled = fill(&mut file);
@@ -506,19 +524,19 @@ mod imp {
                         Ok(()) => Ok(Some(path.to_string_lossy().into_owned())),
                         Err(e) => {
                             let _ = std::fs::remove_file(&path);
-                            Err(e.to_string())
+                            Err(e.into())
                         }
                     };
                 }
                 Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
-                Err(e) => return Err(e.to_string()),
+                Err(e) => return Err(e.into()),
             }
         }
-        Err("Couldn't find a free name".into())
+        Err(fsx::Error::NoFreeName.into())
     }
 
     /// Runs a command line as File Explorer would, in `folder`, without waiting for it.
-    fn run(command: &str, folder: &str) -> Result<(), String> {
+    fn run(command: &str, folder: &str) -> Result<(), Error> {
         let mut line: Vec<u16> = command.encode_utf16().chain(Some(0)).collect();
         let startup = STARTUPINFOW {
             cb: size_of::<STARTUPINFOW>() as u32,
@@ -542,7 +560,7 @@ mod imp {
                 &mut process,
             )
         }
-        .map_err(|e| format!("Its app didn't start: {}", e.message()))?;
+        .map_err(|e| Error::StartApp(e.into()))?;
         // SAFETY: `CreateProcessW` just gave this caller both handles; each is closed once.
         unsafe {
             let _ = CloseHandle(process.hThread);

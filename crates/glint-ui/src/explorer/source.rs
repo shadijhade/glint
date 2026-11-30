@@ -459,12 +459,12 @@ impl Source for CoreSource {
 
     fn new_kinds(&self) -> Fut<Result<Vec<NewKind>, String>> {
         let running = core_bridge::run(glint_core::newmenu::new_kinds());
-        Box::pin(async move { running.await? })
+        Box::pin(async move { running.await?.map_err(|e| e.to_string()) })
     }
 
     fn new_file(&self, folder: &str, ext: &str) -> Fut<Result<Option<String>, String>> {
         let running = core_bridge::run(glint_core::newmenu::new_file(folder.to_string(), ext.to_string()));
-        Box::pin(async move { running.await? })
+        Box::pin(async move { running.await?.map_err(|e| e.to_string()) })
     }
 
     fn eject(&self, path: &str) -> Fut<Result<(), String>> {
