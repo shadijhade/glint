@@ -59,6 +59,7 @@
             "SetFileSecurityW",
             "SetNamedSecurityInfoW",
             "SetServiceStatus",
+            "SetTokenInformation",
             "StartServiceCtrlDispatcherW",
             "StartServiceW",
             "SystemFunction036"

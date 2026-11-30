@@ -24,7 +24,7 @@ pub use compress::Format as CompressFormat;
 pub(crate) mod extract;
 mod image;
 mod msi;
-mod rar;
+pub(crate) mod rar;
 mod read;
 mod stream;
 mod tar;
