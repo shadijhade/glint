@@ -347,7 +347,7 @@ impl Source for CoreSource {
         };
         let running = core_bridge::run(glint_core::access::grant_access(window, path.to_string()));
         Box::pin(async move {
-            Ok(match running.await?? {
+            Ok(match running.await?.map_err(|e| e.to_string())? {
                 "granted" => Access::Granted,
                 "refused" => Access::Refused,
                 _ => Access::StillDenied,

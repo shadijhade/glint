@@ -3,17 +3,29 @@
 //! what's in it, for good (see shadui_index::access); Windows asks for administrator approval unless
 //! the folder is theirs to change.
 
-use crate::fsx::{self, blocking};
+use crate::fsx;
 use crate::host::Window;
+use crate::host::async_runtime::{JoinError, spawn_blocking};
+use shadui_index::access::{self, Failure};
+
+/// Why access couldn't be given.
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    #[error(transparent)]
+    Fsx(#[from] fsx::Error),
+    #[error(transparent)]
+    Failed(#[from] Failure),
+    #[error(transparent)]
+    Task(#[from] JoinError),
+}
 
 /// "granted": the folder opens now. "refused": even administrators may not change who opens it
 /// (System Volume Information, WindowsApps). "stillDenied": the account may open it now, yet a rule in
-/// its permissions denies it. Rejects with "cancelled" when the approval was declined.
-pub async fn grant_access(window: Window, path: String) -> Result<&'static str, String> {
-    use shadui_index::access::{self, Failure};
+/// its permissions denies it. Fails with [`Failure::Cancelled`] when the approval was declined.
+pub async fn grant_access(window: Window, path: String) -> Result<&'static str, Error> {
     let owner = window.hwnd().ok().map(|h| h.0 as isize);
-    blocking(move || {
-        let path = fsx::normalize(&path).map_err(|e| e.to_string())?;
+    spawn_blocking(move || {
+        let path = fsx::normalize(&path)?;
         let bundled = || crate::index::bundled().map_err(std::io::Error::other);
         match access::request(bundled, &path, owner) {
             Ok(()) => Ok(if fsx::probe(&path).is_ok() {
@@ -22,11 +34,11 @@ pub async fn grant_access(window: Window, path: String) -> Result<&'static str, 
                 "stillDenied"
             }),
             Err(Failure::Refused) => Ok("refused"),
-            Err(Failure::Cancelled) => Err("cancelled".into()),
+            Err(Failure::Cancelled) => Err(Failure::Cancelled.into()),
             // Something inside couldn't be changed: the folder opens, and that item says so when opened.
             Err(_) if fsx::probe(&path).is_ok() => Ok("granted"),
-            Err(failure) => Err(failure.to_string()),
+            Err(failure) => Err(failure.into()),
         }
     })
-    .await
+    .await?
 }
