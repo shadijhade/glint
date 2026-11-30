@@ -555,14 +555,4 @@ pub enum ExplorerEvent {
     /// A folder's sizes were measured, started, stopped or came with an archive's listing
     /// ([`Explorer::size_run`](super::Explorer::size_run)). The list, grid, status bar and preview redraw.
     SizesChanged { path: String },
-    /// A file was opened with its app (its path): the suggestions count a look through a folder.
-    Opened(String),
-    /// Items were copied or moved from the folder `from` into `dest`: their kinds (extensions in lower case, "" for
-    /// a folder or none) and whether they were moved. For the suggestions (two panes, a folder rule).
-    Placed {
-        from: String,
-        dest: String,
-        exts: Vec<String>,
-        moved: bool,
-    },
 }

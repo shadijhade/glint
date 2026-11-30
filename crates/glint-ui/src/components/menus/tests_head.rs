@@ -1,20 +1,12 @@
-//! Tests of the head and Suggested as data.
+//! Tests of the head as data, and of a marks file's own row.
 
 use super::head::{Extras, folder_head, folder_head_with, head_of};
-use super::smart::{dress, keys, reason, row_for, zone};
 use super::tests::{ctx, english, find, labels, text};
+use super::tests_keys::keys;
 use super::*;
 use crate::explorer::fake::{file, folder};
-use glint_model::aware::{Algo, Inside, Media, Origin, Pick, Probed, Shape, Signer, Text, Verdict, Why};
+use glint_model::aware::{Algo, Inside, Media, Origin, Probed, Signer, Text, Verdict};
 use glint_model::entries::attr;
-
-fn pick(key: &str, why: Why) -> Pick {
-    Pick {
-        key: key.into(),
-        why,
-        score: 1.0,
-    }
-}
 
 fn plain_item(label: &str, run: Run) -> Node {
     Node::Item(Entry::new(label.to_string().into(), IconName::File, run))
@@ -26,300 +18,32 @@ fn extract() -> Run {
     })
 }
 
-/// Every row of a menu that can be chosen: strip buttons, items, and the rows of submenus that aren't disabled.
-fn chosen_rows(nodes: &[Node], out: &mut Vec<Entry>) {
-    for node in nodes {
-        match node {
-            Node::Item(e) if !e.disabled => out.push(e.clone()),
-            Node::Strip(entries) => out.extend(entries.iter().filter(|e| !e.disabled).cloned()),
-            Node::Menu {
-                items, disabled: false, ..
-            } => chosen_rows(items, out),
-            _ => {}
-        }
-    }
-}
-
-// ---- Run::key and keys ----------------------------------------------------------------------------------
+// ---- The head and the rows after it --------------------------------------------------------------------
 
 #[test]
-fn a_rows_key_is_its_command_task_or_event_in_kebab_case() {
-    assert_eq!(Run::Command(Command::Copy).key().as_deref(), Some("cmd:copy"));
-    let open_in = Run::Do(Task::OpenIn {
-        opener: "code".into(),
-        name: "VS Code".into(),
-        path: "C:\\x".into(),
-    });
-    assert_eq!(open_in.key().as_deref(), Some("task:open-in:code"));
-    let compress = Run::Ask(MenuEvent::Compress {
-        paths: vec![],
-        format: CompressFormat::SevenZ,
-    });
-    assert_eq!(compress.key().as_deref(), Some("do:compress:7z"));
-    let move_other = Run::Ask(MenuEvent::CopyToOtherPane {
-        paths: vec![],
-        moving: true,
-    });
-    assert_eq!(move_other.key().as_deref(), Some("do:move-other"));
-    assert_eq!(Run::Nothing.key(), None);
-    assert_eq!(Run::Ask(MenuEvent::Shown).key(), None);
-    assert_eq!(Run::Ask(MenuEvent::Closed).key(), None);
-    let new_of = Run::Ask(MenuEvent::NewOfKind { ext: ".DOCX".into() });
-    assert_eq!(new_of.key().as_deref(), Some("do:new:.docx"));
-}
-
-#[test]
-fn every_row_that_can_be_chosen_has_a_key_and_two_rows_share_one_only_when_they_are_the_same_action() {
-    let _guard = english();
-    let menus = [
-        item_menu(&[text("alpha.txt")], &ctx()),
-        item_menu(&[text("pack.zip")], &ctx()),
-        item_menu(&[folder("C:\\x", "docs")], &ctx()),
-        item_menu(&[text("a.txt"), text("b.txt")], &ctx()),
-    ];
-    for menu in &menus {
-        let mut rows = Vec::new();
-        chosen_rows(menu, &mut rows);
-        let mut seen: Vec<(String, Run)> = Vec::new();
-        for row in &rows {
-            let key = row.run.key().unwrap_or_else(|| panic!("{:?} has no key", row.label));
-            if let Some((_, other)) = seen.iter().find(|(k, _)| *k == key) {
-                // The same key twice is the same action (a row in the strip and in the list, say), or one kind of
-                // action on different things: every tag colour has `do:tags`.
-                if key != "do:tags" && key != "do:open-with-editor" {
-                    assert_eq!(*other, row.run, "{key} is two different actions");
-                }
-            } else {
-                seen.push((key, row.run.clone()));
-            }
-        }
-        assert_eq!(keys(menu).len(), seen.len());
-    }
-}
-
-#[test]
-fn keys_skip_disabled_rows_and_disabled_submenus_and_list_a_submenus_rows() {
-    let mut off = Entry::task("Off".into(), IconName::File, Task::RefreshDrives);
-    off.disabled = true;
-    let nodes = vec![
-        plain_item("Refresh", Run::Do(Task::RefreshDrives)),
-        Node::Item(off),
-        Node::Menu {
-            label: "Open in".into(),
-            icon: None,
-            disabled: false,
-            items: vec![plain_item("Code", Run::Do(Task::OpenTerminal("C:\\x".into())))],
-        },
-        Node::Menu {
-            label: "Closed".into(),
-            icon: None,
-            disabled: true,
-            items: vec![plain_item("Mount", Run::Ask(MenuEvent::Mount { path: "C:\\x".into() }))],
-        },
-        Node::Heading("H".into()),
-        Node::Separator,
-        plain_item("Again", Run::Do(Task::RefreshDrives)),
-        plain_item("Note", Run::Nothing),
-    ];
-    assert_eq!(keys(&nodes), ["task:refresh-drives", "task:open-terminal"]);
-}
-
-#[test]
-fn a_row_for_a_key_stands_alone_and_says_which_menu_it_is_from() {
-    let _guard = english();
-    let menu = item_menu(&[text("pack.zip")], &ctx());
-    let extract = row_for(&menu, "do:extract-here").expect("extract here");
-    assert_eq!(extract.label, "Extract here");
-    assert!(extract.smart);
-    assert_eq!(extract.check, None);
-    let zip = row_for(&menu, "do:compress:zip").expect("zip");
-    assert_eq!(zip.label, "Compress to › Zip file");
-    assert!(zip.smart && zip.reason.is_none());
-    assert!(row_for(&menu, "do:not-a-row").is_none());
-    // A row nested two deep says both menus.
-    let deep = vec![Node::menu(
-        "A".into(),
-        IconName::File,
-        vec![
-            Node::menu(
-                "B".into(),
-                IconName::File,
-                vec![plain_item("C", Run::Do(Task::RefreshDrives)).into()],
-            )
-            .into(),
-        ],
-    )];
-    assert_eq!(
-        row_for(&deep, "task:refresh-drives")
-            .map(|r| r.label.to_string())
-            .as_deref(),
-        Some("A › B › C")
-    );
-    // Its check mark is dropped, its warning color and key text are kept.
-    let mut checked = Entry::task("On".into(), IconName::File, Task::RefreshDrives)
-        .checked(true)
-        .danger(true);
-    checked.hint = Some("Ctrl+K".into());
-    let row = row_for(&[Node::Item(checked)], "task:refresh-drives").expect("row");
-    assert_eq!(
-        (row.check, row.danger, row.hint.as_deref()),
-        (None, true, Some("Ctrl+K"))
-    );
-}
-
-// ---- reason and zone ------------------------------------------------------------------------------------
-
-#[test]
-fn a_reason_is_said_in_the_words_of_the_table() {
-    let _guard = english();
-    let say = |why: Why, shape: Shape| reason(&why, shape).map(|s| s.to_string());
-    assert_eq!(say(Why::Plain, Shape::File), None);
-    assert_eq!(say(Why::UsualPlace, Shape::File), None);
-    assert_eq!(
-        say(Why::InUse("Word".into()), Shape::File).as_deref(),
-        Some("In use by Word")
-    );
-    assert_eq!(
-        say(Why::FromInternet("github.com".into()), Shape::File).as_deref(),
-        Some("It came from github.com")
-    );
-    assert_eq!(
-        say(Why::FromInternet(String::new()), Shape::File).as_deref(),
-        Some("It came from the internet")
-    );
-    assert_eq!(say(Why::Unsigned, Shape::Program).as_deref(), Some("It isn't signed"));
-    assert_eq!(
-        say(Why::BuildOutput(1_932_735_283), Shape::Folder).as_deref(),
-        Some("1.8 GB of build output inside")
-    );
-    assert_eq!(
-        say(Why::Usual, Shape::Pictures).as_deref(),
-        Some("You often do this with pictures")
-    );
-    assert_eq!(
-        say(Why::Usual, Shape::Nothing).as_deref(),
-        Some("You often do this here")
-    );
-    assert_eq!(
-        say(Why::Usual, Shape::Pdf).as_deref(),
-        Some("You often do this with PDFs")
-    );
-    assert_eq!(
-        say(Why::Usual, Shape::Mixed).as_deref(),
-        Some("You often do this with files like these")
-    );
-}
-
-fn menu_with_rows() -> Vec<Node> {
-    vec![
-        plain_item("Open", Run::Command(Command::Open)),
-        Node::Separator,
-        plain_item("Extract here", extract()),
-        plain_item("Mount", Run::Ask(MenuEvent::Mount { path: "C:\\x".into() })),
-        plain_item("Refresh", Run::Do(Task::RefreshDrives)),
-        plain_item("Terminal", Run::Do(Task::OpenTerminal("C:\\x".into()))),
-    ]
-}
-
-fn row_labels(section: &[Node]) -> Vec<String> {
-    labels(section)
-}
-
-#[test]
-fn a_zone_is_a_heading_and_the_picks_rows_with_their_reasons_and_skips_a_pick_with_no_row() {
-    let _guard = english();
-    let nodes = menu_with_rows();
-    let picks = [
-        pick("do:extract-here", Why::InUse("Word".into())),
-        pick("do:nope", Why::Plain),
-        pick("do:mount", Why::Plain),
-    ];
-    let section = zone(&nodes, &picks, Shape::Archive, Vec::new());
-    assert_eq!(row_labels(&section), ["# Suggested", "Extract here", "Mount"]);
-    match (&section[1], &section[2]) {
-        (Node::Item(a), Node::Item(b)) => {
-            assert_eq!(a.reason.as_deref(), Some("In use by Word"));
-            assert!(a.smart && b.smart);
-            assert_eq!(b.reason, None);
-        }
-        other => panic!("{other:?}"),
-    }
-    assert!(zone(&nodes, &[], Shape::Archive, Vec::new()).is_empty());
-    assert!(zone(&nodes, &[pick("do:nope", Why::Plain)], Shape::Archive, Vec::new()).is_empty());
-}
-
-#[test]
-fn a_zone_holds_two_rows_at_most_and_the_extra_row_takes_a_place() {
-    let _guard = english();
-    let nodes = menu_with_rows();
-    let four: Vec<Pick> = [
-        "do:extract-here",
-        "do:mount",
-        "task:refresh-drives",
-        "task:open-terminal",
-    ]
-    .iter()
-    .map(|key| pick(key, Why::Plain))
-    .collect();
-    assert_eq!(
-        zone(&nodes, &four, Shape::File, Vec::new()).len(),
-        3,
-        "a heading and two rows"
-    );
-    let extra = vec![plain_item("Move to Invoices", Run::Do(Task::RefreshDrives))];
-    let section = zone(&nodes, &four[..3], Shape::File, extra);
-    assert_eq!(
-        row_labels(&section),
-        ["# Suggested", "Extract here", "Move to Invoices"]
-    );
-    // A row the menu leads with is not suggested again: the next best takes its place.
-    let open = [pick("cmd:open", Why::Plain), pick("do:mount", Why::Plain)];
-    assert_eq!(
-        row_labels(&zone(&nodes, &open, Shape::File, Vec::new())),
-        ["# Suggested", "Mount"]
-    );
-}
-
-// ---- dress ----------------------------------------------------------------------------------------------
-
-#[test]
-fn a_dressed_menu_has_its_head_then_its_strip_then_suggested_and_keeps_its_own_rows_in_order() {
-    let _guard = english();
-    let menu = item_menu(&[text("pack.zip")], &ctx());
-    let head = head_of(&[text("pack.zip")], None, &Extras::default());
-    let picks = [pick("do:extract-here", Why::Plain), pick("do:compress:zip", Why::Usual)];
-    let dressed = dress(menu.clone(), head, &picks, Shape::Archive, Vec::new());
-    let shown = labels(&dressed);
-    assert_eq!(shown[0], "<pack.zip>");
-    assert!(shown[1].starts_with('['), "{shown:?}");
-    // The rows the menu leads with come first; Suggested is under them, and Extract here isn't in it twice.
-    let at = shown.iter().position(|l| l == "# Suggested").expect("Suggested");
-    assert_eq!(shown[2], "Open");
-    assert_eq!(shown[3], "Extract here");
-    assert_eq!(&shown[at..at + 2], ["# Suggested", "Compress to › Zip file"]);
-    let Node::Item(zip) = &dressed[at + 1] else {
-        panic!("a row")
-    };
-    assert_eq!(zip.reason.as_deref(), Some("You often do this with archives"));
-    let mut without = shown.clone();
-    without.drain(at..at + 2);
-    assert_eq!(
-        without[1..],
-        labels(&menu)[..],
-        "the menu's own rows follow, none moved"
-    );
-}
-
-#[test]
-fn with_no_picks_a_dressed_menu_has_a_head_and_nothing_else_added() {
+fn a_dressed_menu_has_its_head_then_its_strip_and_keeps_its_own_rows_in_order() {
     let _guard = english();
     let menu = item_menu(&[text("alpha.txt")], &ctx());
     let head = head_of(&[text("alpha.txt")], None, &Extras::default());
-    let dressed = dress(menu.clone(), head, &[], Shape::File, Vec::new());
-    let shown = labels(&dressed);
+    let shown = labels(&with_head(menu.clone(), head, Vec::new()));
     assert_eq!(shown[0], "<alpha.txt>");
     assert_eq!(shown[1..], labels(&menu)[..]);
-    assert!(!shown.iter().any(|l| l == "# Suggested"));
+}
+
+#[test]
+fn an_extra_row_comes_after_the_rows_the_menu_leads_with() {
+    let _guard = english();
+    let menu = vec![
+        plain_item("Open", Run::Command(Command::Open)),
+        Node::Separator,
+        plain_item("Extract here", extract()),
+    ];
+    let head = head_of(&[text("tag.dat")], None, &Extras::default());
+    let row = item::import_marks_row("C:\\x\\tag.dat", "tag.dat").expect("a marks file");
+    assert_eq!(
+        labels(&with_head(menu, head, vec![row])),
+        ["<tag.dat>", "Open", "Import marks…", "-", "Extract here"]
+    );
 }
 
 // ---- head_of --------------------------------------------------------------------------------------------
@@ -799,87 +523,24 @@ fn a_folders_own_head_has_its_name_its_item_count_and_its_branch() {
     let _ = find(&[], "x");
 }
 
-// ---- The labels' dots and the Marks rows ------------------------------------------------------------------
-
-#[test]
-fn suggested_never_copies_a_dot_and_the_marks_events_keep_their_keys() {
-    let _guard = english();
-    let mut c = ctx();
-    c.data.labels = glint_model::marks::default_labels();
-    let menu = item_menu(&[text("alpha.txt")], &c);
-    assert!(menu.iter().any(|node| matches!(node, Node::Swatches(_))));
-    let all = keys(&menu);
-    assert!(!all.contains(&"do:label".to_string()), "{all:?}");
-    assert!(row_for(&menu, "do:label").is_none());
-    // The rows of Marks are rows like any other (Copy and Clear are greyed out: nothing is marked).
-    for key in ["do:edit-tags", "do:comment", "do:paste-marks"] {
-        assert!(all.contains(&key.to_string()), "{key}");
-    }
-    let paths = vec!["C:\\x\\a.txt".to_string()];
-    for (event, key) in [
-        (
-            MenuEvent::SetLabel {
-                paths: paths.clone(),
-                label: None,
-            },
-            "do:label",
-        ),
-        (MenuEvent::EditComment { paths: paths.clone() }, "do:comment"),
-        (MenuEvent::CopyMarks { path: paths[0].clone() }, "do:copy-marks"),
-        (MenuEvent::PasteMarks { paths: paths.clone() }, "do:paste-marks"),
-        (MenuEvent::ClearMarks { paths: paths.clone() }, "do:clear-marks"),
-        (
-            MenuEvent::SetTags {
-                paths: paths.clone(),
-                add: vec![],
-                remove: vec![],
-            },
-            "do:tags",
-        ),
-        (MenuEvent::EditTags { paths }, "do:edit-tags"),
-    ] {
-        assert_eq!(Run::Ask(event).key().as_deref(), Some(key));
-    }
-}
-
 // ---- A marks file's own row ------------------------------------------------------------------------------
 
 #[test]
 fn a_marks_file_is_known_by_its_name_alone() {
     for yes in ["tag.dat", "TAG.DAT", "XYplorerTag.dat", "Ops.glint-marks.jsonl"] {
-        assert!(smart::is_marks_file(yes), "{yes}");
+        assert!(kinds::is_marks_file(yes), "{yes}");
     }
     for no in ["tag.data", "notes.jsonl", ".glint-marks", "تقرير.dat"] {
-        assert!(!smart::is_marks_file(no), "{no}");
+        assert!(!kinds::is_marks_file(no), "{no}");
     }
 }
 
 #[test]
-fn import_marks_leads_suggested_for_a_marks_file_and_has_its_key_and_a_name() {
+fn import_marks_is_a_marks_files_own_row() {
     let _guard = english();
-    let row = smart::import_marks_row("C:\\x\\tag.dat", "tag.dat").expect("a marks file");
-    assert!(smart::import_marks_row("C:\\x\\notes.txt", "notes.txt").is_none());
+    let row = item::import_marks_row("C:\\x\\tag.dat", "tag.dat").expect("a marks file");
+    assert!(item::import_marks_row("C:\\x\\notes.txt", "notes.txt").is_none());
     let Node::Item(entry) = &row else { panic!("an item") };
     assert_eq!(entry.label, "Import marks…");
     assert!(matches!(&entry.run, Run::Ask(MenuEvent::ImportMarks { source: Some(p) }) if p == "C:\\x\\tag.dat"));
-    assert_eq!(entry.run.key().as_deref(), Some("do:import-marks"));
-    // Ahead of what Aware picked, which the menu's rows hold.
-    let menu = vec![
-        plain_item("Open", Run::Command(Command::Copy)),
-        Node::Separator,
-        plain_item("Extract here", extract()),
-    ];
-    let picks = [pick("do:extract-here", Why::Plain)];
-    let zone = zone(&menu, &picks, Shape::Data, vec![row]);
-    assert!(matches!(&zone[0], Node::Heading(h) if h == "Suggested"));
-    assert!(
-        matches!(&zone[1], Node::Item(e) if e.label == "Import marks…"),
-        "{:?}",
-        labels(&zone)
-    );
-    assert!(
-        matches!(&zone[2], Node::Item(e) if e.label == "Extract here"),
-        "{:?}",
-        labels(&zone)
-    );
 }

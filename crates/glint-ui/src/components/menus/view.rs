@@ -20,10 +20,9 @@
 //! **Height.** No column is taller than `kit::menu_max_height`. The head and the strip stay put and the rows
 //! scroll under them, with a thin scroll bar, and the bottom edge fades while more is below.
 //!
-//! **What Glint knows** (`crate::aware`) adds four things. A menu may start with a *head* (the item's
-//! picture, name, facts and badges: [`Node::Head`]); a row may carry a small *reason* line, be drawn as a
-//! *suggestion*, or say why it is greyed out; and typing in an open menu *filters* every row, flyouts included
-//! (`filter::matches`).
+//! **What Glint knows** (`crate::aware`) adds two things: a menu may start with a *head* (the item's picture, name,
+//! facts and badges: [`Node::Head`]), and a row may say why it is greyed out. Typing in an open menu *filters* every
+//! row, flyouts included (`filter::matches`).
 
 use super::filter::{self, Found};
 use super::spec::{Badge, Entry, Head, HeadPicture, Node, Run, Tone};
@@ -845,9 +844,7 @@ impl MenuView {
             Some(_) => Role::MenuItemCheckBox,
             None => Role::MenuItem,
         };
-        let tint = if entry.smart {
-            t.primary
-        } else if entry.danger {
+        let tint = if entry.danger {
             t.destructive
         } else {
             t.muted_foreground
@@ -857,13 +854,8 @@ impl MenuView {
             Some(path) => format!("{path} › {}", entry.label).into(),
             None => entry.label.clone(),
         };
-        // Why it is put forward, or why it can't be chosen.
-        let note = if entry.disabled {
-            entry.why_not.clone()
-        } else {
-            entry.reason.clone()
-        };
-        let two_lines = entry.reason.is_some() && !entry.disabled;
+        // Why it can't be chosen.
+        let note = entry.why_not.clone().filter(|_| entry.disabled);
         let accent = t.accent;
         let mut row = row_start()
             .id(id)
@@ -878,7 +870,6 @@ impl MenuView {
             .text_size(theme::size::SM)
             .text_start()
             .cursor_pointer()
-            .when(two_lines, |d| d.items_start())
             .when(selected, |d| d.bg(accent))
             .when(!entry.disabled && !selected, |d| d.hover(move |style| style.bg(accent)))
             .when(entry.danger, |d| d.text_color(t.destructive))
@@ -910,38 +901,15 @@ impl MenuView {
                     }
                 }));
         }
-        // The icon sits at the top of a two-line row, a pixel or two down so it lines up with the label.
-        let mark = Self::icon_of(entry, Some(tint)).map(|mark| {
-            if two_lines {
-                div().flex_none().mt(px(2.)).child(mark).into_any_element()
-            } else {
-                mark
-            }
-        });
+        let mark = Self::icon_of(entry, Some(tint));
         let label = div()
             .flex_1()
             .min_w_0()
             .truncate()
             .text_start()
             .child(isolate(entry.label.clone()));
-        let body = match (path, &entry.reason) {
-            (_, Some(reason)) if two_lines => col()
-                .flex_1()
-                .min_w_0()
-                .items_start()
-                .child(label.w_full())
-                .child(
-                    div()
-                        .w_full()
-                        .min_w_0()
-                        .truncate()
-                        .text_start()
-                        .text_size(theme::size::XXS)
-                        .text_color(t.muted_foreground)
-                        .child(isolate(reason.clone())),
-                )
-                .into_any_element(),
-            (Some(path), _) => row_start()
+        let body = match path {
+            Some(path) => row_start()
                 .flex_1()
                 .min_w_0()
                 .child(

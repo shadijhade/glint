@@ -2,9 +2,8 @@
 //!
 //! One [`Aware`] entity for the app: it keeps what the engine found out about files ([`Aware::probed`]), asks for
 //! what isn't known yet on the quiet lane ([`Aware::look_ahead`]) or at once ([`Aware::look_now`]), watches the
-//! clipboard ([`Aware::clip`]) and the folder's changes ([`Aware::pulse`]). The free functions are the only door
-//! to what the person did before ([`note_action`], [`suggest`], [`places_for`]). Views observe the entity and
-//! redraw when it changes; it draws nothing.
+//! clipboard ([`Aware::clip`]) and the folder's changes ([`Aware::pulse`]). Views observe the entity and redraw when
+//! it changes; it draws nothing.
 //!
 //! Nothing here waits: every wait is a task, and what arrives from the engine is
 //! applied at most once a frame.
@@ -18,19 +17,15 @@ mod tests;
 use crate::core_bridge::{self, CoreEvent};
 use crate::explorer::{self, DriveKind, ExplorerEvent};
 use crate::kit::prelude::*;
-use crate::{persistence, state};
 use glint_core::aware::{Answer, Ask, Lane};
-use glint_model::aware::habits::day_of;
-use glint_model::aware::{
-    Clip, CopiedHash, Facts, HASH_CAP, Habits, Pick, Place, Probed, Shape, SumsWant, Want, rank, shared_ext,
-};
-use glint_model::entries::{FileEntry, is_archived, is_closed, is_recycled};
+use glint_model::aware::{Clip, CopiedHash, HASH_CAP, Probed, SumsWant, Want};
+use glint_model::entries::FileEntry;
 use model::{Cache, Roots};
 use pulse::Pulses;
 use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant};
 
 /// The most entries one look asks about: a bigger selection costs the dock nothing.
 pub const MOST_TO_LOOK_AT: usize = 200;
@@ -60,8 +55,6 @@ pub struct Sources {
     pub clip_seq: Rc<dyn Fn() -> u32>,
     /// What is on the clipboard now.
     pub clip: ReadClip,
-    /// Today, in days since 1970-01-01.
-    pub today: Rc<dyn Fn() -> u32>,
 }
 
 impl Sources {
@@ -78,22 +71,15 @@ impl Sources {
                 unsafe { windows::Win32::System::DataExchange::GetClipboardSequenceNumber() }
             }),
             clip: Rc::new(clip::read),
-            today: Rc::new(|| {
-                let now = SystemTime::now()
-                    .duration_since(UNIX_EPOCH)
-                    .map_or(0, |d| d.as_millis());
-                day_of(i64::try_from(now).unwrap_or(i64::MAX))
-            }),
         }
     }
 
-    /// Nothing ever answers, the clipboard is empty and never changes, and it is always day 20000 (tests).
+    /// Nothing ever answers, and the clipboard is empty and never changes (tests).
     pub fn still() -> Sources {
         Sources {
             probe: Rc::new(|_, _, _| async_channel::unbounded().1),
             clip_seq: Rc::new(|| 0),
             clip: Rc::new(|_| Task::ready(Clip::Empty)),
-            today: Rc::new(|| 20_000),
         }
     }
 }
@@ -159,19 +145,6 @@ pub fn shared(cx: &App) -> Entity<Aware> {
 /// The app's entity, if there is one (tests of a single view often have none).
 pub fn try_shared(cx: &App) -> Option<Entity<Aware>> {
     cx.try_global::<Shared>().map(|shared| shared.0.clone())
-}
-
-/// Today, from the entity's sources, or from the clock when there is no entity.
-fn today(cx: &App) -> u32 {
-    match try_shared(cx) {
-        Some(aware) => aware.read(cx).today(),
-        None => {
-            let now = SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .map_or(0, |d| d.as_millis());
-            day_of(i64::try_from(now).unwrap_or(i64::MAX))
-        }
-    }
 }
 
 impl Aware {
@@ -279,11 +252,6 @@ impl Aware {
     /// Whether the folder is changing now: three or more changes in the last ten seconds.
     pub fn changing(&self, folder: &str) -> bool {
         self.pulses.changing(folder, Instant::now())
-    }
-
-    /// Today, as the sources have it.
-    pub fn today(&self) -> u32 {
-        (self.sources.today)()
     }
 
     /// Ends the run on `lane`. What it hadn't answered may be asked again, unless it had finished by itself
@@ -582,84 +550,6 @@ impl Aware {
             }));
         }
     }
-}
-
-/// What is known at once about `targets` (no I/O): what they are, and what is on the clipboard.
-pub fn facts(cx: &App, targets: &[FileEntry]) -> Facts {
-    let files = targets.iter().filter(|entry| !entry.dir).count();
-    Facts {
-        shape: Shape::of(targets),
-        count: targets.len(),
-        files,
-        folders: targets.len() - files,
-        bytes: targets
-            .iter()
-            .filter(|entry| !entry.dir)
-            .fold(0u64, |sum, entry| sum.saturating_add(entry.size)),
-        ext: shared_ext(targets),
-        first_name: targets.first().map(|entry| entry.lower.clone()).unwrap_or_default(),
-        fixed: targets
-            .iter()
-            .any(|entry| is_archived(entry) || is_closed(entry) || is_recycled(entry)),
-        clip: try_shared(cx)
-            .map(|aware| aware.read(cx).clip().clone())
-            .unwrap_or_default(),
-    }
-}
-
-/// The rows to put forward for `facts`, best first, at most `most`: `rank::suggest` with the saved habits and
-/// today's date. Empty when the person turned suggestions off.
-pub fn suggest(cx: &App, facts: &Facts, probed: Option<&Probed>, available: &[&str], most: usize) -> Vec<Pick> {
-    let settings = state::settings(cx);
-    if !settings.suggest {
-        return Vec::new();
-    }
-    let none = Habits::default();
-    let habits = if settings.learn {
-        persistence::app(cx).map_or(&none, |app| &app.habits)
-    } else {
-        &none
-    };
-    rank::suggest(facts, probed, available, habits, today(cx), most)
-}
-
-/// Counts `key`, chosen for something of `shape`. Nothing when the person turned learning off.
-pub fn note_action(cx: &mut App, shape: Shape, key: &str) {
-    if !state::settings(cx).learn || key.is_empty() || rank::is_basic(key) {
-        return;
-    }
-    let day = today(cx);
-    persistence::update_app(cx, |app| app.habits.note_action(shape, key, day));
-}
-
-/// Counts `folder` as where files with these extensions went. Nothing when the person turned learning off.
-pub fn note_place(cx: &mut App, exts: &[String], folder: &str) {
-    if !state::settings(cx).learn {
-        return;
-    }
-    let day = today(cx);
-    persistence::update_app(cx, |app| {
-        if exts.is_empty() {
-            app.habits.note_place("", folder, day);
-        }
-        for ext in exts.iter().take(8) {
-            app.habits.note_place(ext, folder, day);
-        }
-    });
-}
-
-/// The folders files with extension `ext` have gone to, heaviest first. Empty when learning or suggestions are off.
-pub fn places_for(cx: &App, ext: &str) -> Vec<Place> {
-    let settings = state::settings(cx);
-    if !settings.learn || !settings.suggest {
-        return Vec::new();
-    }
-    persistence::app(cx).map_or_else(Vec::new, |app| app.habits.places_for(ext, today(cx)))
-}
-
-/// Forgets what was learned.
-pub fn forget_habits(cx: &mut App) {
-    persistence::update_app(cx, |app| app.habits.forget());
 }
 
 /// The pointer came to rest on `entry` (a row of the list, a tile of the grid): once it has stayed

@@ -1,4 +1,4 @@
-//! Tests of the menu's view: the head, reasons, typing, the slide.
+//! Tests of the menu's view: the head, typing, the slide.
 //!
 //! The menus here are built by hand and shown alone in a window, so what is checked is the view and nothing
 //! about what the menus hold (`tests.rs` does that).
@@ -257,34 +257,6 @@ fn a_badge_with_something_behind_it_is_a_button_and_the_others_are_text(cx: &mut
     assert_eq!(rig.events(), vec![]);
     rig.click(("menu-badge", 0usize));
     assert_eq!(rig.events(), vec![MenuViewEvent::Chose(run)]);
-}
-
-#[gpui_kit::test]
-fn a_suggested_row_with_a_reason_is_found_by_its_label_and_says_why(cx: &mut TestAppContext) {
-    let _guard = testing::lock();
-    let mut why = entry("Scan with Defender");
-    why.smart = true;
-    why.reason = Some("It came from github.com".into());
-    let mut plain = entry("Extract here");
-    plain.smart = true;
-    let mut rig = rig(
-        cx,
-        vec![
-            Node::Heading("Suggested".into()),
-            Node::Item(why),
-            Node::Item(plain),
-            item("Open"),
-        ],
-    );
-    assert_eq!(
-        rig.description("Scan with Defender").as_deref(),
-        Some("It came from github.com")
-    );
-    assert_eq!(rig.description("Extract here"), None);
-    assert!(rig.drawn("Open"));
-    // It is a row like any: chosen with Enter.
-    rig.press("enter");
-    assert_eq!(rig.events(), vec![chose("Scan with Defender")]);
 }
 
 #[gpui_kit::test]

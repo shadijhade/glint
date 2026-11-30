@@ -15,7 +15,6 @@
 //! understand (an unknown enum value, a field of the wrong type) costs only that field, which gets its
 //! default; every other field is kept.
 
-use crate::aware::Habits;
 use serde::de::{MapAccess, Visitor};
 use serde::ser::SerializeMap;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
@@ -419,10 +418,6 @@ pub struct Settings {
     pub readme_open: bool,
     /// Folder history shared with zoxide, when it's installed.
     pub zoxide: bool,
-    /// Menus and the dock put forward the step that fits what is selected.
-    pub suggest: bool,
-    /// What the person chooses is counted, on this PC only, to offer the likely step first.
-    pub learn: bool,
     /// Updates download in the background and install on quitting Glint or after a start with Windows (Settings →
     /// About); off, Glint only says a new version is out.
     pub auto_update: bool,
@@ -543,8 +538,6 @@ impl Default for Settings {
             show_readme: true,
             readme_open: false,
             zoxide: false,
-            suggest: true,
-            learn: true,
             auto_update: true,
             haptics: true,
             labels: default_labels(),
@@ -650,10 +643,6 @@ pub struct AppState {
     /// written while empty.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub notices: BTreeMap<String, String>,
-    /// What the person did before: the actions chosen for each kind of thing and where each kind of file went.
-    /// Not written while empty.
-    #[serde(skip_serializing_if = "Habits::is_empty")]
-    pub habits: Habits,
 }
 
 impl Default for AppState {
@@ -676,7 +665,6 @@ impl Default for AppState {
             folder_views: OrderedMap::new(),
             recent_tags: Vec::new(),
             notices: BTreeMap::new(),
-            habits: Habits::default(),
         }
     }
 }
@@ -784,8 +772,6 @@ lenient_deserialize!(Settings {
     "showReadme" => show_readme,
     "readmeOpen" => readme_open,
     "zoxide" => zoxide,
-    "suggest" => suggest,
-    "learn" => learn,
     "autoUpdate" => auto_update,
     "haptics" => haptics,
     "labels" => labels,
@@ -836,7 +822,6 @@ lenient_deserialize!(AppState {
     "folderViews" => folder_views,
     "recentTags" => recent_tags,
     "notices" => notices,
-    "habits" => habits,
 });
 
 /// The saved wrapper around the state.
@@ -1150,7 +1135,7 @@ mod tests {
                 r#""quickShortcut":"Ctrl+Alt+F","keepInTray":false,"startWithWindows":false,"#,
                 r#""compareSubfolders":false,"compareContents":false,"columns":{{}},"previewWidth":null,"#,
                 r#""dualSplit":null,"gitTrusted":[],"growthDays":7,"showReadme":true,"readmeOpen":false,"#,
-                r#""zoxide":false,"suggest":true,"learn":true,"autoUpdate":true,"haptics":true,"#,
+                r#""zoxide":false,"autoUpdate":true,"haptics":true,"#,
                 r#""labels":[{{"name":"Red","color":15680580}},{{"name":"Orange","color":16347926}},"#,
                 r#"{{"name":"Yellow","color":15381256}},{{"name":"Green","color":2278750}},"#,
                 r#"{{"name":"Blue","color":3900150}},{{"name":"Purple","color":11032055}},"#,

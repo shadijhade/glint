@@ -27,16 +27,10 @@ pub fn matches(nodes: &[Node], query: &str) -> Vec<Found> {
     }
     let mut rows: Vec<(&Entry, Option<String>)> = Vec::new();
     collect(nodes, &mut Vec::new(), &mut rows);
-    // The Suggested section holds copies: the real row, with its place in a submenu, is the one shown. A copy
-    // is passed over when the same thing comes again later; of two plain rows the first one wins.
-    let wanted: Vec<bool> = rows
-        .iter()
-        .enumerate()
-        .map(|(i, (entry, _))| !(entry.smart && rows[i + 1..].iter().any(|(later, _)| later.run == entry.run)))
-        .collect();
+    // Of two rows that do the same thing, the first one wins.
     let mut kept: Vec<(&Entry, &Option<String>)> = Vec::new();
-    for ((entry, path), wanted) in rows.iter().zip(wanted) {
-        if wanted && !kept.iter().any(|(taken, _)| taken.run == entry.run) {
+    for (entry, path) in &rows {
+        if !kept.iter().any(|(taken, _)| taken.run == entry.run) {
             kept.push((entry, path));
         }
     }
@@ -53,11 +47,8 @@ pub fn matches(nodes: &[Node], query: &str) -> Vec<Found> {
                 (Some(a), Some(b)) => a.max(b),
                 (a, b) => a.or(b)?,
             };
-            let mut entry = entry.clone();
-            entry.reason = None;
-            entry.smart = false;
             Some(Found {
-                entry,
+                entry: entry.clone(),
                 path: path.as_ref().map(|path| SharedString::from(path.clone())),
                 score,
             })
@@ -209,22 +200,6 @@ mod tests {
     }
 
     #[test]
-    fn a_suggested_copy_is_found_once_as_the_row_further_down() {
-        let mut copy = row("Zip file", "z");
-        copy.smart = true;
-        copy.reason = Some("Where you usually put zip files".into());
-        let nodes = vec![
-            Node::Heading("Suggested".into()),
-            Node::Item(copy),
-            Node::Separator,
-            submenu("Compress to", false, vec![item("Zip file", "z")]),
-        ];
-        let found = matches(&nodes, "zip");
-        assert_eq!(found.len(), 1);
-        assert_eq!(found[0].path.as_deref(), Some("Compress to"));
-    }
-
-    #[test]
     fn of_two_plain_rows_with_the_same_run_the_first_is_kept() {
         let nodes = vec![item("Zip first", "z"), item("Zip second", "z")];
         assert_eq!(labels(&matches(&nodes, "zip")), ["Zip first"]);
@@ -246,17 +221,6 @@ mod tests {
         let found = matches(&nodes, "item");
         assert_eq!(found.len(), MOST);
         assert!(found.windows(2).all(|pair| pair[0].score >= pair[1].score));
-    }
-
-    #[test]
-    fn a_found_row_has_no_reason_and_is_not_smart() {
-        let mut entry = row("Zip file", "z");
-        entry.smart = true;
-        entry.reason = Some("You often do this".into());
-        let found = matches(&[Node::Item(entry)], "zip");
-        assert_eq!(found.len(), 1);
-        assert_eq!(found[0].entry.reason, None);
-        assert!(!found[0].entry.smart);
     }
 
     #[test]

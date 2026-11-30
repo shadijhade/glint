@@ -1,10 +1,7 @@
-//! The island's next step, and what Paste would paste, in words.
+//! What Paste would paste, in words.
 //!
 //! The words are plain functions of what is on the clipboard, so the bar and its tests read them the same way.
-//! The next step is the first row the menus would put forward for the selection (the same ranking as the menu's
-//! Suggested section), asked of the menu host, which keeps nothing of its own for it.
 
-use crate::components::menus::{self, Suggested};
 use crate::kit::prelude::*;
 use crate::t;
 use glint_model::aware::Clip;
@@ -73,9 +70,4 @@ pub fn paste_tip(clip: &Clip, keys: &str) -> SharedString {
         ),
         (true, None) => t!("Move here ({keys}): {names}", keys = keys, names = listed),
     }
-}
-
-/// The first suggestion for what is selected in `pane`, if the menus have one.
-pub fn next_step(cx: &App, pane: usize) -> Option<Suggested> {
-    menus::host(cx)?.read(cx).suggestions(pane, 1, cx).into_iter().next()
 }

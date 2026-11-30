@@ -329,21 +329,6 @@ pub const SEARCH: &[Entry] = &[
         glint_model::english!("Share folder history with zoxide"),
         "zoxide terminal cd jump",
     ),
-    entry(
-        Page::History,
-        glint_model::english!("Suggest the next step"),
-        "smart suggestions suggested menu dock",
-    ),
-    entry(
-        Page::History,
-        glint_model::english!("Learn from what I do"),
-        "habits learning usual",
-    ),
-    entry(
-        Page::History,
-        glint_model::english!("Forget what Glint learned"),
-        "habits clear reset privacy",
-    ),
     // Find files
     entry(
         Page::Find,

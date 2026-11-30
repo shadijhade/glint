@@ -58,6 +58,13 @@ pub fn can_rotate(e: &FileEntry) -> bool {
     !e.dir && on_disk(e) && has(ROTATE, e.ext())
 }
 
+/// Whether a file is one marks come in from, by its name alone (a menu reads nothing): XYplorer's `tag.dat` or
+/// `XYplorerTag.dat`, or what Export marks… names its file (`*.glint-marks.jsonl`).
+pub fn is_marks_file(name: &str) -> bool {
+    let name = name.to_lowercase();
+    name == "tag.dat" || name == "xyplorertag.dat" || name.ends_with(".glint-marks.jsonl")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -56,12 +56,12 @@
 
 mod facts;
 mod menus;
-/// The island's next step, and Paste's words.
-pub mod smart;
+/// What Paste would paste, in words.
+pub mod paste;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
-mod tests_smart;
+mod tests_paste;
 
 pub use facts::{Facts, Folding, MOST, Pair};
 pub use menus::{Pick, keyed, keyed_with, keys_of};
@@ -69,9 +69,7 @@ pub use menus::{Pick, keyed, keyed_with, keys_of};
 use crate::actions;
 use crate::components::basket_drawer::{BasketDrawer, BasketDrawerEvent};
 use crate::components::disk_usage;
-use crate::components::menus::{
-    MenuEvent, MenuView, MenuViewEvent, Node, Run, Suggested, Task as MenuTask, visible_items,
-};
+use crate::components::menus::{MenuEvent, MenuView, MenuViewEvent, Node, Run, Task as MenuTask, visible_items};
 use crate::components::preview;
 use crate::components::viz;
 use crate::core_bridge;
@@ -105,8 +103,6 @@ const ISLAND_FIRST: f32 = 30.;
 const ISLAND_OWN: f32 = 1.25;
 /// The island's border, in pixels (one at each side, one px wide, and the divider's own line).
 const ISLAND_BORDER: f32 = 3.;
-/// The most items a selection may have for the island to offer a next step (the menus' own limit).
-const MOST_FOR_STEP: usize = 200;
 /// A press that closed a menu is the press of the button that opened it if it comes this soon after.
 const SAME_PRESS: Duration = Duration::from_millis(300);
 
@@ -201,10 +197,6 @@ pub struct CommandBar {
     /// Folder sizes are being measured (the window says so).
     sizing: bool,
     menu: Option<OpenMenu>,
-    /// The next step the menus would put forward for the selection (the island's slot), if there is one.
-    step: Option<Suggested>,
-    /// Counts the steps that arrived, so the ring turns once for each new one.
-    step_turn: u64,
     /// What is on the clipboard, as the Aware entity last said.
     clip: Clip,
     /// Counts the times files arrived on the clipboard, so Paste's ring turns once for each.
@@ -249,7 +241,7 @@ impl CommandBar {
             this.dirty = true;
             cx.notify();
         }));
-        // The clipboard changing, or an answer arriving that may change the next step.
+        // The clipboard changing.
         if let Some(aware) = aware::try_shared(cx) {
             subscriptions.push(cx.observe(&aware, |this: &mut Self, _, cx| {
                 this.dirty = true;
@@ -274,8 +266,6 @@ impl CommandBar {
             anchors: Rc::new(RefCell::new(HashMap::new())),
             sizing: false,
             menu: None,
-            step: None,
-            step_turn: 0,
             clip: Clip::Empty,
             clip_turn: 0,
             basket: 0,
@@ -358,15 +348,6 @@ impl CommandBar {
         self.basket = self.explorer.read(cx).basket().len();
         let here = facts.in_folder && !facts.find && !facts.read_only;
         self.drawer.update(cx, |drawer, cx| drawer.set_here(here, cx));
-        let step = if (1..=MOST_FOR_STEP).contains(&facts.selected) {
-            smart::next_step(cx, self.explorer.read(cx).active_pane())
-        } else {
-            None
-        };
-        if step.as_ref().map(|s| &s.key) != self.step.as_ref().map(|s| &s.key) {
-            self.step_turn += 1;
-        }
-        self.step = step;
         self.facts = facts;
     }
 
@@ -401,13 +382,8 @@ impl CommandBar {
             f.can_view(),
         )
             .hash(&mut hasher);
-        // The next step and Paste's words change how much room the island needs.
-        (
-            self.step.as_ref().map(|step| step.entry.label.clone()),
-            smart::paste_words(&self.clip),
-            self.basket,
-        )
-            .hash(&mut hasher);
+        // Paste's words change how much room the island needs.
+        (paste::paste_words(&self.clip), self.basket).hash(&mut hasher);
         hasher.finish()
     }
 
@@ -1230,19 +1206,12 @@ impl CommandBar {
             .on_click(cx.listener(|this, _, window, cx| this.dispatch(Box::new(actions::Delete), window, cx)))
             .into_any_element(),
         );
-        let mut cluster = vec![fade(
+        let cluster = vec![fade(
             "selection-in",
             0,
             row_start().flex_none().gap(space(0.5)).children(parts),
             cx,
         )];
-        // The next step is what the island is for while something is selected: it keeps its word while
-        // every other button has lost its own, is a picture alone at the fifth fold, and goes only when
-        // the edits themselves go into their menu.
-        if let Some(step) = &self.step {
-            cluster.push(divider(t).into_any_element());
-            cluster.push(fade("step-in", 0, self.step_button(step, fold, t, cx), cx));
-        }
         cluster
     }
 
@@ -1295,7 +1264,7 @@ impl CommandBar {
         let off = !f.in_folder || f.find || f.read_only;
         let name = keyed("Paste ({0})", &[&actions::Paste]);
         let on_click = cx.listener(|this, _, window, cx| this.dispatch(Box::new(actions::Paste), window, cx));
-        match smart::paste_words(&self.clip) {
+        match paste::paste_words(&self.clip) {
             Some(words) if !off && fold < 5 => {
                 let keys = keys_of(&actions::Paste).unwrap_or_default();
                 let button = word(
@@ -1305,7 +1274,7 @@ impl CommandBar {
                     IconName::ClipboardPaste,
                     words,
                     true,
-                    smart::paste_tip(&self.clip, &keys),
+                    paste::paste_tip(&self.clip, &keys),
                     None,
                 )
                 .accessibility_label(name)
@@ -1329,54 +1298,7 @@ impl CommandBar {
         }
     }
 
-    /// The island's slot for the next step: the first thing the menus would suggest for the selection, with a
-    /// ring of the glint's light that turns once when the step changes.
-    fn step_button(&self, step: &Suggested, fold: usize, t: &Tokens, cx: &mut Context<Self>) -> Div {
-        let entry = &step.entry;
-        let tip = match &entry.reason {
-            Some(reason) => SharedString::from(format!("{} · {reason}", entry.label)),
-            None => entry.label.clone(),
-        };
-        let icon_name = entry.icon.unwrap_or(IconName::Sparkles);
-        let (run, key, shape) = (entry.run.clone(), step.key.clone(), step.shape);
-        let button = ghost(cx, t, "step", false, true)
-            .icon(icon(icon_name).text_color(t.primary))
-            .accessibility_label(entry.label.clone())
-            .tooltip(tip)
-            .when(fold < 5, |button| button.label(entry.label.clone()))
-            .on_click(cx.listener(move |this, _, window, cx| {
-                aware::note_action(cx, shape, &key);
-                match run.clone() {
-                    Run::Command(command) => this.dispatch(command.action(), window, cx),
-                    run => {
-                        if let Some(host) = crate::components::menus::host(cx) {
-                            let at = this
-                                .anchors
-                                .borrow()
-                                .get("step")
-                                .map(|bounds| bounds.origin)
-                                .unwrap_or_default();
-                            let pane = this.explorer.read(cx).active_pane();
-                            host.update(cx, |host, cx| host.run(run, pane, at, window, cx));
-                        }
-                    }
-                }
-            }));
-        div()
-            .relative()
-            .flex_none()
-            .child(button)
-            .child(anchor_probe(&self.anchors, "step"))
-            .child(viz::glint_ring(
-                "command-bar-step",
-                self.step_turn,
-                theme::size::RADIUS,
-                cx,
-            ))
-    }
-
     /// "Read-only archive" or "No access": why the rest is greyed out.
-    // A remote connection's folder says "Read-only archive" too, though its tooltip speaks of archives.
     fn read_only_note(&self, labels: bool, t: &Tokens, _cx: &mut Context<Self>) -> impl IntoElement {
         let closed = self.facts.closed;
         let (icon_name, words, tip) = if closed {

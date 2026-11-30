@@ -149,13 +149,12 @@ A tour of what Glint does. **Every feature, in detail: [docs/features.md](docs/f
 
 ### A menu and a dock that pay attention
 
-<p align="center"><img src="screenshots/smart-menu.png" alt="The right-click menu of a downloaded program: where it came from and who signed it, the commands used most in a strip, and Scan with Microsoft Defender suggested because it came from the web" width="76%"></p>
+<p align="center"><img src="screenshots/smart-menu.png" alt="The right-click menu of a downloaded program: where it came from and who signed it, and the commands used most in a strip" width="76%"></p>
 
 -   **Sorted by importance.** Under the item's head, a strip of what's done most (Cut, Copy, Rename, Copy path, Share, Delete), what opens it, a short section for its kind, and everything rare under **More**. Submenus open beside the menu, and no menu is taller than three quarters of the window.
 -   **The menu starts with the item.** Its picture, name and what is true about it: a download's site, a program's signer (or that it has none), identical copies, the program that has it open, a video's length, a folder's weight.
--   **Suggested, with the reason.** Up to three rows put first for this kind of thing, and for what you did with it before: *Extract here*, *Scan with Microsoft Defender · It came from github.com*, *Run in Windows Sandbox · It isn't signed*. The menu's own rows never move.
 -   **Type to find a row**, in submenus too, and `Enter` runs the first. A greyed row says why.
--   **The dock knows the selection.** A next step with one press, **Paste** that says what it holds (*Paste 3 files*), and what the selection weighs: *2 selected · 68 B · 4 lines*, *1 selected · 600 MB · 3 files inside*. It says **Changing now** while the folder is being written to (press it for a live list of the files, and **Freeze order**, `Alt+F`, to keep the rows where they are meanwhile), and when its drive is nearly full.
+-   **The dock knows the selection.** **Paste** that says what it holds (*Paste 3 files*), and what the selection weighs: *2 selected · 68 B · 4 lines*, *1 selected · 600 MB · 3 files inside*. It says **Changing now** while the folder is being written to (press it for a live list of the files, and **Freeze order**, `Alt+F`, to keep the rows where they are meanwhile), and when its drive is nearly full.
 -   **The basket's drawer.** Gather files from any folder (`Ctrl+Shift+B`), then `Alt+B` shows what the basket holds, with thumbnails: batch rename, compare, zip, move or copy here, or drag it all out.
 -   **Nothing leaves the PC, and nothing waits.** Glint looks while the pointer rests, on threads Windows runs in efficiency mode; what isn't known yet isn't said.
 

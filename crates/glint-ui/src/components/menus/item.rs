@@ -54,8 +54,6 @@ pub struct ItemCtx {
     pub data: MenuData,
     /// What was found out about the one target: decides the rows that depend on it.
     pub probed: Option<glint_model::aware::Probed>,
-    /// The folders this kind of thing has gone to before, heaviest first, for "Move or copy to".
-    pub places: Vec<glint_model::aware::Place>,
 }
 
 /// The menu for `targets` (never empty).
@@ -482,7 +480,7 @@ pub fn item_menu(targets: &[FileEntry], c: &ItemCtx) -> Vec<Node> {
     // ---- Organize -------------------------------------------------------------------------------------------------
     // Not in the Recycle Bin's menu (it has its own), and not for what can't be moved or copied from here.
     if !fixed {
-        m.push(Some(send_to::menu(&paths, &c.places, &c.folder)));
+        m.push(Some(send_to::menu(&paths)));
     }
     if c.dual {
         let name = c.other_folder.clone();
@@ -806,6 +804,21 @@ pub fn item_menu(targets: &[FileEntry], c: &ItemCtx) -> Vec<Node> {
         m.push(closed_note());
     }
     visible_items(m.into_iter().flatten().collect())
+}
+
+/// The row a marks file's menu is given after the rows it leads with: Import marks… from that file.
+pub fn import_marks_row(path: &str, name: &str) -> Option<Node> {
+    if !super::kinds::is_marks_file(name) {
+        return None;
+    }
+    let entry = Entry::ask(
+        t!("Import marks…"),
+        IconName::FileUp,
+        MenuEvent::ImportMarks {
+            source: Some(path.to_string()),
+        },
+    );
+    Some(Node::Item(entry))
 }
 
 /// The note that ends a menu in an archive: why what changes things is greyed out.

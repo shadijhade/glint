@@ -1432,7 +1432,6 @@ msgstr "已移动和已删除：文件去了哪里？"
 
 #: crates/glint-ui/src/components/command_bar/menus.rs
 #: crates/glint-ui/src/components/menus/item.rs
-#: crates/glint-ui/src/components/menus/smart.rs
 msgid "Clean up"
 msgstr "清理"
 
@@ -1734,55 +1733,55 @@ msgstr "命令"
 msgid "Add to the basket"
 msgstr "加入收集篮"
 
-#: crates/glint-ui/src/components/command_bar/smart.rs
+#: crates/glint-ui/src/components/command_bar/paste.rs
 msgid "Paste picture"
 msgstr "粘贴图片"
 
-#: crates/glint-ui/src/components/command_bar/smart.rs
+#: crates/glint-ui/src/components/command_bar/paste.rs
 msgid "Paste 1 file"
 msgstr "粘贴 1 个文件"
 
-#: crates/glint-ui/src/components/command_bar/smart.rs
+#: crates/glint-ui/src/components/command_bar/paste.rs
 msgid "Paste {n} files"
 msgstr "粘贴 {n} 个文件"
 
-#: crates/glint-ui/src/components/command_bar/smart.rs
+#: crates/glint-ui/src/components/command_bar/paste.rs
 msgid "Move 1 file here"
 msgstr "将 1 个文件移到这里"
 
-#: crates/glint-ui/src/components/command_bar/smart.rs
+#: crates/glint-ui/src/components/command_bar/paste.rs
 msgid "Move {n} files here"
 msgstr "将 {n} 个文件移到这里"
 
-#: crates/glint-ui/src/components/command_bar/smart.rs
+#: crates/glint-ui/src/components/command_bar/paste.rs
 msgid "Paste picture as a new PNG file ({keys})"
 msgstr "将图片粘贴为新 PNG 文件（{keys}）"
 
-#: crates/glint-ui/src/components/command_bar/smart.rs
+#: crates/glint-ui/src/components/command_bar/paste.rs
 msgid "Paste text as a new .txt file ({keys})"
 msgstr "将文本粘贴为新 .txt 文件（{keys}）"
 
-#: crates/glint-ui/src/components/command_bar/smart.rs
+#: crates/glint-ui/src/components/command_bar/paste.rs
 msgid "Paste ({keys})"
 msgstr "粘贴（{keys}）"
 
-#: crates/glint-ui/src/components/command_bar/smart.rs
+#: crates/glint-ui/src/components/command_bar/paste.rs
 msgid "{names} and {n} more"
 msgstr "{names} 以及另外 {n} 个"
 
-#: crates/glint-ui/src/components/command_bar/smart.rs
+#: crates/glint-ui/src/components/command_bar/paste.rs
 msgid "Paste ({keys}): {names}, from {folder}"
 msgstr "粘贴（{keys}）：{names}，来自 {folder}"
 
-#: crates/glint-ui/src/components/command_bar/smart.rs
+#: crates/glint-ui/src/components/command_bar/paste.rs
 msgid "Paste ({keys}): {names}"
 msgstr "粘贴（{keys}）：{names}"
 
-#: crates/glint-ui/src/components/command_bar/smart.rs
+#: crates/glint-ui/src/components/command_bar/paste.rs
 msgid "Move here ({keys}): {names}, from {folder}"
 msgstr "移到这里（{keys}）：{names}，来自 {folder}"
 
-#: crates/glint-ui/src/components/command_bar/smart.rs
+#: crates/glint-ui/src/components/command_bar/paste.rs
 msgid "Move here ({keys}): {names}"
 msgstr "移到这里（{keys}）：{names}"
 
@@ -3624,7 +3623,6 @@ msgstr "此文件夹的早期版本"
 
 #: crates/glint-ui/src/components/menus/folder.rs
 #: crates/glint-ui/src/components/menus/item.rs
-#: crates/glint-ui/src/components/menus/smart.rs
 msgid "Inspect & check"
 msgstr "检查与核对"
 
@@ -3637,7 +3635,6 @@ msgid "Recent changes"
 msgstr "最近更改"
 
 #: crates/glint-ui/src/components/menus/folder.rs
-#: crates/glint-ui/src/components/menus/smart.rs
 msgid "Clean up & share"
 msgstr "清理与分享"
 
@@ -3653,7 +3650,6 @@ msgstr "复制永久链接"
 
 #: crates/glint-ui/src/components/menus/folder.rs
 #: crates/glint-ui/src/components/menus/item.rs
-#: crates/glint-ui/src/components/menus/smart.rs
 msgid "More"
 msgstr "更多"
 
@@ -3725,7 +3721,6 @@ msgid "{n} pages"
 msgstr "{n} 页"
 
 #: crates/glint-ui/src/components/menus/head.rs
-#: crates/glint-ui/src/components/menus/smart.rs
 msgid "In use by {app}"
 msgstr "被 {app} 使用"
 
@@ -3980,6 +3975,11 @@ msgid "Show more options"
 msgstr "显示更多选项"
 
 #: crates/glint-ui/src/components/menus/item.rs
+#: crates/glint-ui/src/components/palette/commands.rs
+msgid "Import marks…"
+msgstr "导入标记…"
+
+#: crates/glint-ui/src/components/menus/item.rs
 msgid "Read-only: inside an archive"
 msgstr "只读：在压缩包内"
 
@@ -4112,115 +4112,6 @@ msgstr "复制到"
 #: crates/glint-ui/src/components/menus/send_to.rs
 msgid "Move or copy to"
 msgstr "移动或复制到"
-
-#: crates/glint-ui/src/components/menus/send_to.rs
-msgid "Where you usually put {ext} files"
-msgstr "你通常存放 {ext} 文件的位置"
-
-#: crates/glint-ui/src/components/menus/send_to.rs
-msgid "Where you usually put folders"
-msgstr "你通常存放文件夹的位置"
-
-#: crates/glint-ui/src/components/menus/send_to.rs
-msgid "Where you usually put files like these"
-msgstr "你通常存放此类文件的位置"
-
-#: crates/glint-ui/src/components/menus/send_to.rs
-msgid "Move to “{name}”"
-msgstr "移动到“{name}”"
-
-#: crates/glint-ui/src/components/menus/smart.rs
-msgid "It came from the internet"
-msgstr "它来自互联网"
-
-#: crates/glint-ui/src/components/menus/smart.rs
-msgid "It came from {host}"
-msgstr "它来自 {host}"
-
-#: crates/glint-ui/src/components/menus/smart.rs
-msgid "It isn't signed"
-msgstr "它未签名"
-
-#: crates/glint-ui/src/components/menus/smart.rs
-msgid "{size} of build output inside"
-msgstr "其中含 {size} 的构建输出"
-
-#: crates/glint-ui/src/components/menus/smart.rs
-msgid "You often do this here"
-msgstr "你经常在此处这样做"
-
-#: crates/glint-ui/src/components/menus/smart.rs
-msgid "You often do this with folders"
-msgstr "你经常对文件夹这样做"
-
-#: crates/glint-ui/src/components/menus/smart.rs
-msgid "You often do this with archives"
-msgstr "你经常对压缩包这样做"
-
-#: crates/glint-ui/src/components/menus/smart.rs
-msgid "You often do this with disk images"
-msgstr "你经常对磁盘映像这样做"
-
-#: crates/glint-ui/src/components/menus/smart.rs
-msgid "You often do this with programs"
-msgstr "你经常对程序这样做"
-
-#: crates/glint-ui/src/components/menus/smart.rs
-msgid "You often do this with installers"
-msgstr "你经常对安装程序这样做"
-
-#: crates/glint-ui/src/components/menus/smart.rs
-msgid "You often do this with scripts"
-msgstr "你经常对脚本这样做"
-
-#: crates/glint-ui/src/components/menus/smart.rs
-msgid "You often do this with shortcuts"
-msgstr "你经常对快捷方式这样做"
-
-#: crates/glint-ui/src/components/menus/smart.rs
-msgid "You often do this with pictures"
-msgstr "你经常对图片这样做"
-
-#: crates/glint-ui/src/components/menus/smart.rs
-msgid "You often do this with videos"
-msgstr "你经常对视频这样做"
-
-#: crates/glint-ui/src/components/menus/smart.rs
-msgid "You often do this with songs"
-msgstr "你经常对歌曲这样做"
-
-#: crates/glint-ui/src/components/menus/smart.rs
-msgid "You often do this with PDFs"
-msgstr "你经常对 PDF 这样做"
-
-#: crates/glint-ui/src/components/menus/smart.rs
-msgid "You often do this with documents"
-msgstr "你经常对文档这样做"
-
-#: crates/glint-ui/src/components/menus/smart.rs
-msgid "You often do this with data files"
-msgstr "你经常对数据文件这样做"
-
-#: crates/glint-ui/src/components/menus/smart.rs
-msgid "You often do this with code"
-msgstr "你经常对代码这样做"
-
-#: crates/glint-ui/src/components/menus/smart.rs
-msgid "You often do this with fonts"
-msgstr "你经常对字体这样做"
-
-#: crates/glint-ui/src/components/menus/smart.rs
-msgid "You often do this with files like these"
-msgstr "你经常对此类文件这样做"
-
-#: crates/glint-ui/src/components/menus/smart.rs
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Import marks…"
-msgstr "导入标记…"
-
-#: crates/glint-ui/src/components/menus/smart.rs
-msgid "Suggested"
-msgstr "建议"
 
 #: crates/glint-ui/src/components/menus/view.rs
 msgid "Filter: {query}"
@@ -6541,49 +6432,6 @@ msgid ""
 "your PATH (winget install ajeetdsouza.zoxide)"
 msgstr ""
 "zoxide（更智能的终端 cd）未安装：Glint 使用你 PATH 上的（winget install ajeetdsouza.zoxide）"
-
-#: crates/glint-ui/src/components/settings/general.rs
-#: crates/glint-ui/src/components/settings/pages.rs
-msgid "Suggest the next step"
-msgstr "建议下一步"
-
-#: crates/glint-ui/src/components/settings/general.rs
-msgid ""
-"Menus and the dock put forward what fits the selection: Extract here for an "
-"archive, Compare for two files"
-msgstr "菜单和停靠栏会提供适合选中项的操作：压缩包解压到此，两个文件比较"
-
-#: crates/glint-ui/src/components/settings/general.rs
-#: crates/glint-ui/src/components/settings/pages.rs
-msgid "Learn from what I do"
-msgstr "从我的操作中学习"
-
-#: crates/glint-ui/src/components/settings/general.rs
-msgid ""
-"Glint counts the actions you choose and where you move things, on this PC "
-"only, to offer the likely one first"
-msgstr "Glint 仅在本电脑上统计你选择的操作和移动内容的位置，以优先提供最可能的操作"
-
-#: crates/glint-ui/src/components/settings/general.rs
-msgid "Nothing learned yet"
-msgstr "尚未学到任何内容"
-
-#: crates/glint-ui/src/components/settings/general.rs
-msgid "1 habit learned"
-msgstr "已学到 1 个习惯"
-
-#: crates/glint-ui/src/components/settings/general.rs
-msgid "{n} habits learned"
-msgstr "已学到 {n} 个习惯"
-
-#: crates/glint-ui/src/components/settings/general.rs
-#: crates/glint-ui/src/components/settings/pages.rs
-msgid "Forget what Glint learned"
-msgstr "忘记 Glint 学到的内容"
-
-#: crates/glint-ui/src/components/settings/general.rs
-msgid "Forgotten"
-msgstr "已忘记"
 
 #: crates/glint-ui/src/components/settings/instant.rs
 #: crates/glint-ui/src/notices.rs
@@ -11234,6 +11082,115 @@ msgstr "对于压缩包内的内容，预览窗格（Alt+P）显示其详情。"
 #: crates/glint-ui/src/workspace.rs
 msgid "Properties are for files on disk"
 msgstr "属性适用于磁盘上的文件"
+
+#~ msgid "Where you usually put {ext} files"
+#~ msgstr "你通常存放 {ext} 文件的位置"
+
+#~ msgid "Where you usually put folders"
+#~ msgstr "你通常存放文件夹的位置"
+
+#~ msgid "Where you usually put files like these"
+#~ msgstr "你通常存放此类文件的位置"
+
+#~ msgid "Move to “{name}”"
+#~ msgstr "移动到“{name}”"
+
+#~ msgid "It came from the internet"
+#~ msgstr "它来自互联网"
+
+#~ msgid "It came from {host}"
+#~ msgstr "它来自 {host}"
+
+#~ msgid "It isn't signed"
+#~ msgstr "它未签名"
+
+#~ msgid "{size} of build output inside"
+#~ msgstr "其中含 {size} 的构建输出"
+
+#~ msgid "You often do this here"
+#~ msgstr "你经常在此处这样做"
+
+#~ msgid "You often do this with folders"
+#~ msgstr "你经常对文件夹这样做"
+
+#~ msgid "You often do this with archives"
+#~ msgstr "你经常对压缩包这样做"
+
+#~ msgid "You often do this with disk images"
+#~ msgstr "你经常对磁盘映像这样做"
+
+#~ msgid "You often do this with programs"
+#~ msgstr "你经常对程序这样做"
+
+#~ msgid "You often do this with installers"
+#~ msgstr "你经常对安装程序这样做"
+
+#~ msgid "You often do this with scripts"
+#~ msgstr "你经常对脚本这样做"
+
+#~ msgid "You often do this with shortcuts"
+#~ msgstr "你经常对快捷方式这样做"
+
+#~ msgid "You often do this with pictures"
+#~ msgstr "你经常对图片这样做"
+
+#~ msgid "You often do this with videos"
+#~ msgstr "你经常对视频这样做"
+
+#~ msgid "You often do this with songs"
+#~ msgstr "你经常对歌曲这样做"
+
+#~ msgid "You often do this with PDFs"
+#~ msgstr "你经常对 PDF 这样做"
+
+#~ msgid "You often do this with documents"
+#~ msgstr "你经常对文档这样做"
+
+#~ msgid "You often do this with data files"
+#~ msgstr "你经常对数据文件这样做"
+
+#~ msgid "You often do this with code"
+#~ msgstr "你经常对代码这样做"
+
+#~ msgid "You often do this with fonts"
+#~ msgstr "你经常对字体这样做"
+
+#~ msgid "You often do this with files like these"
+#~ msgstr "你经常对此类文件这样做"
+
+#~ msgid "Suggested"
+#~ msgstr "建议"
+
+#~ msgid "Suggest the next step"
+#~ msgstr "建议下一步"
+
+#~ msgid ""
+#~ "Menus and the dock put forward what fits the selection: Extract here for "
+#~ "an archive, Compare for two files"
+#~ msgstr "菜单和停靠栏会提供适合选中项的操作：压缩包解压到此，两个文件比较"
+
+#~ msgid "Learn from what I do"
+#~ msgstr "从我的操作中学习"
+
+#~ msgid ""
+#~ "Glint counts the actions you choose and where you move things, on this PC "
+#~ "only, to offer the likely one first"
+#~ msgstr "Glint 仅在本电脑上统计你选择的操作和移动内容的位置，以优先提供最可能的操作"
+
+#~ msgid "Nothing learned yet"
+#~ msgstr "尚未学到任何内容"
+
+#~ msgid "1 habit learned"
+#~ msgstr "已学到 1 个习惯"
+
+#~ msgid "{n} habits learned"
+#~ msgstr "已学到 {n} 个习惯"
+
+#~ msgid "Forget what Glint learned"
+#~ msgstr "忘记 Glint 学到的内容"
+
+#~ msgid "Forgotten"
+#~ msgstr "已忘记"
 
 #~ msgid "A remote connection, opened read-only"
 #~ msgstr "远程连接，以只读方式打开"

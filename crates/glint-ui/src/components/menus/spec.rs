@@ -136,12 +136,8 @@ pub struct Entry {
     pub check: Option<bool>,
     /// What choosing it does.
     pub run: Run,
-    /// The small second line of a suggested row: why it is put forward.
-    pub reason: Option<SharedString>,
     /// Why it is greyed out, for its tooltip and for screen readers.
     pub why_not: Option<SharedString>,
-    /// A suggested row: its icon is drawn in the accent color.
-    pub smart: bool,
     /// A label's own color (`0xRRGGBB`) for its dot in [`Node::Swatches`]; none draws the hollow ring of "No label".
     pub tone: Option<u32>,
 }
@@ -159,9 +155,7 @@ impl Entry {
             active: false,
             check: None,
             run,
-            reason: None,
             why_not: None,
-            smart: false,
             tone: None,
         }
     }

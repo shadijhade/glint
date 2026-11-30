@@ -62,10 +62,7 @@ impl Explorer {
                     Err(_) => false,
                 }
             }
-            Ok(None) => {
-                this.update(cx, |_, cx| cx.emit(ExplorerEvent::Opened(path))).ok();
-                true
-            }
+            Ok(None) => true,
             Err(message) => {
                 this.update(cx, |_, cx| {
                     cx.emit(ExplorerEvent::Notice(Notice::CouldNotOpenFile { path, message }));

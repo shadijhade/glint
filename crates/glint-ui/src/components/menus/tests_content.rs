@@ -1,8 +1,8 @@
 //! Tests of what the right-click menus hold and in which order (0.16: the most important first, a short section
 //! for each kind of file, the rest under More, nothing that can't apply).
 
-use super::smart::{keys, top_rows};
 use super::tests::{an_archive, ctx, english, find, labels, submenu, text, with_attrs};
+use super::tests_keys::{keys, top_rows};
 use super::*;
 use crate::explorer::fake::folder;
 use glint_model::aware::{Origin, Probed};
@@ -42,42 +42,6 @@ fn a_single_items_top_level_has_at_most_twelve_rows() {
         assert_eq!(top_rows(&menu), rows.len());
         assert!(rows.len() <= 12, "{}: {} rows {rows:?}", entry.name, rows.len());
     }
-}
-
-#[test]
-fn suggested_never_repeats_a_row_the_menu_leads_with_and_holds_two_at_most() {
-    let _guard = english();
-    let menu = item_menu(&[text("pack.zip")], &ctx());
-    let pick = |key: &str| glint_model::aware::Pick {
-        key: key.into(),
-        why: glint_model::aware::Why::Plain,
-        score: 1.0,
-    };
-    // Extract here and Open with its app are already at the top: the next best are taken instead.
-    let picks = [
-        pick("do:extract-here"),
-        pick("do:open-with-its-app"),
-        pick("do:compress:zip"),
-        pick("do:x-ray"),
-    ];
-    let head = Head {
-        title: "pack.zip".into(),
-        picture: HeadPicture::Several,
-        line: "".into(),
-        badges: Vec::new(),
-        changed: None,
-    };
-    let dressed = smart::dress(menu, head, &picks, glint_model::aware::Shape::Archive, Vec::new());
-    let all = labels(&dressed);
-    let at = all
-        .iter()
-        .position(|l| l == "# Suggested")
-        .expect("a Suggested section");
-    assert_eq!(&all[at + 1..at + 3], ["Compress to › Zip file", "File X-Ray"]);
-    assert_eq!(all.iter().filter(|l| *l == "Extract here").count(), 1, "{all:?}");
-    // It sits under the rows the menu leads with.
-    let open = all.iter().position(|l| l == "Open").unwrap();
-    assert!(open < at);
 }
 
 #[test]

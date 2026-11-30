@@ -59,10 +59,8 @@ pub mod head;
 mod item;
 /// What kind of item each command is offered for (also the Ctrl+K palette's conditions).
 pub(crate) mod kinds;
-/// "Move or copy to": the folders this kind of thing usually goes to.
+/// "Move or copy to": choosing a folder.
 pub mod send_to;
-/// The Suggested section, and every row's key.
-pub mod smart;
 mod spec;
 #[cfg(test)]
 mod tests;
@@ -71,11 +69,13 @@ mod tests_content;
 #[cfg(test)]
 mod tests_flyout;
 #[cfg(test)]
+mod tests_head;
+#[cfg(test)]
 mod tests_host;
 #[cfg(test)]
-mod tests_send_to;
+mod tests_keys;
 #[cfg(test)]
-mod tests_smart;
+mod tests_send_to;
 #[cfg(test)]
 mod tests_view;
 mod view;
@@ -93,7 +93,7 @@ use crate::core_bridge::{self, main_window};
 use crate::explorer::{NavOptions, try_explorer};
 use crate::kit::prelude::*;
 use crate::{aware, i18n, persistence, state, t};
-use glint_model::aware::{Facts, Pick, Probed, Shape};
+use glint_model::aware::Probed;
 use glint_model::entries::{FileEntry, GitMark, is_archived, is_closed, is_recycled};
 use glint_model::paths::{base_name, is_folder_path};
 use gpui_kit::{Anchor, anchored, deferred};
@@ -122,8 +122,6 @@ struct Open {
     pane: usize,
     /// What had the keyboard: the file list, so a chosen command is dispatched to it and the keys return to it.
     focus: Option<FocusHandle>,
-    /// What the items are (what choosing is counted under).
-    shape: Shape,
     /// The items it is for (none for a folder's menu): the head follows what is found out about the one.
     targets: Vec<FileEntry>,
     /// The open folder's head, for the folder's own menu of the folder shown: it follows what is found out about
@@ -140,7 +138,6 @@ struct Shown {
     at: Point<Pixels>,
     pane: usize,
     label: SharedString,
-    shape: Shape,
     targets: Vec<FileEntry>,
     folder: Option<FolderHead>,
 }
@@ -201,15 +198,29 @@ pub fn host(cx: &App) -> Option<Entity<MenuHost>> {
     cx.try_global::<SharedHost>().and_then(|shared| shared.0.upgrade())
 }
 
-/// A row put forward for what is selected in a pane (the island's next step).
-#[derive(Clone, Debug, PartialEq)]
-pub struct Suggested {
-    /// The row, made to stand alone, with its reason.
-    pub entry: Entry,
-    /// Its key (`Run::key`).
-    pub key: String,
-    /// What the selection is: what choosing it is counted under.
-    pub shape: glint_model::aware::Shape,
+/// The menu with its head first, and `extra` (Import marks… for a marks file) after the rows it leads with. The menu's
+/// own rows are never moved or changed.
+fn with_head(nodes: Vec<Node>, head: Head, extra: Vec<Node>) -> Vec<Node> {
+    let mut dressed = Vec::with_capacity(nodes.len() + extra.len() + 2);
+    dressed.push(Node::Head(head));
+    let mut rest = nodes.into_iter().peekable();
+    if matches!(rest.peek(), Some(Node::Strip(_))) {
+        dressed.extend(rest.next());
+    }
+    // The rows the menu leads with come first; `extra` is under them.
+    while rest
+        .peek()
+        .is_some_and(|node| !matches!(node, Node::Separator | Node::Heading(_)))
+    {
+        dressed.extend(rest.next());
+    }
+    let has_extra = !extra.is_empty();
+    dressed.extend(extra);
+    if has_extra && !matches!(rest.peek(), None | Some(Node::Heading(_)) | Some(Node::Separator)) {
+        dressed.push(Node::Separator);
+    }
+    dressed.extend(rest);
+    dressed
 }
 
 /// Shows the menus of the explorer window and runs what is chosen. One per window, drawn last in its root.
@@ -269,71 +280,19 @@ impl MenuHost {
         host
     }
 
-    /// The rows Suggested would hold for the selection of `pane`, best first, at most `most`. None for no
-    /// selection, or one of more than 200 items.
-    pub fn suggestions(&self, pane: usize, most: usize, cx: &App) -> Vec<Suggested> {
-        // Asked on every change of the selection: a big one isn't copied out to find that it is too big.
-        let selected = try_explorer(cx)
-            .and_then(|explorer| explorer.read(cx).pane_tab(pane).map(|tab| tab.selection.len()))
-            .unwrap_or(0);
-        if selected > aware::MOST_TO_LOOK_AT {
-            return Vec::new();
-        }
-        let chosen = self.chosen(pane, None, cx);
-        if chosen.is_empty() || chosen.len() > aware::MOST_TO_LOOK_AT {
-            return Vec::new();
-        }
-        let probed = Self::probed_of(&chosen, cx);
-        let mut ctx = self.item_ctx(pane, cx);
-        ctx.probed = probed.clone();
-        let nodes = item_menu(&chosen, &ctx);
-        let facts = aware::facts(cx, &chosen);
-        Self::picks(&nodes, &facts, probed.as_ref(), most, cx)
-            .into_iter()
-            .filter_map(|pick| {
-                let mut entry = smart::row_for(&nodes, &pick.key)?;
-                entry.reason = smart::reason(&pick.why, facts.shape);
-                Some(Suggested {
-                    entry,
-                    key: pick.key,
-                    shape: facts.shape,
-                })
-            })
-            .collect()
-    }
-
     /// What is known about the one item, if there is one and Aware has it.
     fn probed_of(chosen: &[FileEntry], cx: &App) -> Option<Probed> {
         let [entry] = chosen else { return None };
         aware::try_shared(cx)?.read(cx).probed(entry).cloned()
     }
 
-    /// The rows to put forward for `facts`: copies of rows `nodes` holds.
-    fn picks(nodes: &[Node], facts: &Facts, probed: Option<&Probed>, most: usize, cx: &App) -> Vec<Pick> {
-        let keys = smart::keys(nodes);
-        let available: Vec<&str> = keys.iter().map(String::as_str).collect();
-        aware::suggest(cx, facts, probed, &available, most)
-    }
-
-    /// `nodes` with their head and Suggested, when the app has its Aware entity and the menu is more than a row or
-    /// two; as they were otherwise.
-    fn dressed(
-        nodes: Vec<Node>,
-        head: impl FnOnce() -> Head,
-        facts: &Facts,
-        probed: Option<&Probed>,
-        extra: Vec<Node>,
-        cx: &App,
-    ) -> Vec<Node> {
+    /// `nodes` with their head first, when the app has its Aware entity and the menu is more than a row or two; as
+    /// they were otherwise.
+    fn dressed(nodes: Vec<Node>, head: impl FnOnce() -> Head, extra: Vec<Node>, cx: &App) -> Vec<Node> {
         if aware::try_shared(cx).is_none() || nodes.len() < 4 {
             return nodes;
         }
-        // Suggested fills what the top level leaves of 14 rows, at most two.
-        let room = 14usize.saturating_sub(smart::top_rows(&nodes)).min(smart::MOST);
-        let picks = Self::picks(&nodes, facts, probed, smart::MOST + 4, cx);
-        let picks = &picks[..];
-        // `extra` is what isn't a copy of a row but is worth putting forward: the usual place.
-        smart::dress_with(nodes, head(), picks, facts.shape, extra, room)
+        with_head(nodes, head(), extra)
     }
 
     /// What the head needs besides the items and the answers: the time, and Git's word for the one item.
@@ -360,41 +319,26 @@ impl MenuHost {
     }
 
     /// The item menu for `chosen`, dressed, and what they are.
-    fn item_nodes(chosen: &[FileEntry], ctx: &mut ItemCtx, cx: &mut Context<Self>) -> (Vec<Node>, Shape) {
+    fn item_nodes(chosen: &[FileEntry], ctx: &mut ItemCtx, cx: &mut Context<Self>) -> Vec<Node> {
         // With one item on screen, what isn't known about it is asked for at once; what is, is used now.
         let probed = Self::probed_of(chosen, cx);
         if let (Some(aware), [entry]) = (aware::try_shared(cx), chosen) {
             aware.update(cx, |aware, cx| aware.look_now(std::slice::from_ref(entry), cx));
         }
         ctx.probed = probed.clone();
-        // Where this kind of thing has gone before: one extension, or folders only; a mix has no one place.
-        let paths: Vec<String> = chosen.iter().map(|e| e.path.clone()).collect();
-        let ext = glint_model::aware::shared_ext(chosen);
-        let folders_only = chosen.iter().all(|e| e.dir);
+        // A marks file on this PC's disks offers to bring its marks in.
         let movable = !chosen.iter().any(|e| is_archived(e) || is_closed(e) || is_recycled(e));
-        ctx.places = match (&ext, folders_only && movable) {
-            (Some(ext), _) if movable => aware::places_for(cx, ext),
-            (None, true) => aware::places_for(cx, ""),
+        let extra: Vec<Node> = match (chosen, movable) {
+            ([only], true) if !only.dir => item::import_marks_row(&only.path, &only.name).into_iter().collect(),
             _ => Vec::new(),
         };
-        let mut usual: Vec<Node> = send_to::usual_row(&paths, &ctx.places, ext.as_deref(), folders_only, &ctx.folder)
-            .into_iter()
-            .collect();
-        // A marks file on this PC's disks offers to bring its marks in.
-        if let ([only], true) = (chosen, movable) {
-            usual.extend(smart::import_marks_row(&only.path, &only.name).filter(|_| !only.dir));
-        }
         let nodes = item_menu(chosen, ctx);
-        let facts = aware::facts(cx, chosen);
         let one = match chosen {
             [only] => Some(only),
             _ => None,
         };
         let head = || head::head_of(chosen, probed.as_ref(), &Self::extras(one, cx));
-        (
-            Self::dressed(nodes, head, &facts, probed.as_ref(), usual, cx),
-            facts.shape,
-        )
+        Self::dressed(nodes, head, extra, cx)
     }
 
     /// The folder's own menu, dressed: its name, how many items it shows and its branch in the head.
@@ -405,10 +349,9 @@ impl MenuHost {
         branch: Option<SharedString>,
         probed: Option<&Probed>,
         cx: &App,
-    ) -> (Vec<Node>, Shape) {
-        let facts = aware::facts(cx, &[]);
+    ) -> Vec<Node> {
         let head = || head::folder_head_with(title, items, branch, probed);
-        (Self::dressed(nodes, head, &facts, probed, Vec::new(), cx), facts.shape)
+        Self::dressed(nodes, head, Vec::new(), cx)
     }
 
     /// A folder's name as the tabs say it, in the language shown.
@@ -619,7 +562,7 @@ impl MenuHost {
     ) {
         let mut ctx = self.item_ctx(pane, cx);
         ctx.data.read_tags(cx, chosen.iter().map(|e| e.path.as_str()));
-        let (nodes, shape) = Self::item_nodes(&chosen, &mut ctx, cx);
+        let nodes = Self::item_nodes(&chosen, &mut ctx, cx);
         let label = t!("Item menu");
         self.show(
             Shown {
@@ -627,7 +570,6 @@ impl MenuHost {
                 at,
                 pane,
                 label,
-                shape,
                 targets: chosen,
                 folder: None,
             },
@@ -651,7 +593,7 @@ impl MenuHost {
         }
         let mut ctx = self.item_ctx(pane, cx);
         ctx.data.read_tags(cx, entries.iter().map(|e| e.path.as_str()));
-        let (nodes, shape) = Self::item_nodes(&entries, &mut ctx, cx);
+        let nodes = Self::item_nodes(&entries, &mut ctx, cx);
         let label = t!("Item menu");
         self.show(
             Shown {
@@ -659,7 +601,6 @@ impl MenuHost {
                 at,
                 pane,
                 label,
-                shape,
                 targets: entries,
                 folder: None,
             },
@@ -778,7 +719,7 @@ impl MenuHost {
             items: Some(rows),
             branch: branch.clone(),
         });
-        let (nodes, shape) = Self::folder_nodes(nodes, title, Some(rows), branch, probed.as_ref(), cx);
+        let nodes = Self::folder_nodes(nodes, title, Some(rows), branch, probed.as_ref(), cx);
         let label = t!("Folder menu");
         self.show(
             Shown {
@@ -786,7 +727,6 @@ impl MenuHost {
                 at,
                 pane,
                 label,
-                shape,
                 targets: Vec::new(),
                 folder: follow,
             },
@@ -800,7 +740,7 @@ impl MenuHost {
         let pane = try_explorer(cx).map_or(0, |e| e.read(cx).active_pane());
         let ctx = self.folder_ctx(folder, cx);
         let nodes = folder_menu(folder, false, &ctx);
-        let (nodes, shape) = Self::folder_nodes(nodes, Self::folder_title(folder, cx), None, None, None, cx);
+        let nodes = Self::folder_nodes(nodes, Self::folder_title(folder, cx), None, None, None, cx);
         let label = t!("Folder menu");
         self.show(
             Shown {
@@ -808,7 +748,6 @@ impl MenuHost {
                 at,
                 pane,
                 label,
-                shape,
                 targets: Vec::new(),
                 folder: None,
             },
@@ -987,7 +926,6 @@ impl MenuHost {
             at,
             pane,
             label,
-            shape,
             targets,
             folder,
         } = shown;
@@ -1012,7 +950,6 @@ impl MenuHost {
             at,
             pane,
             focus,
-            shape,
             targets,
             folder,
             _subscription: subscription,
@@ -1029,9 +966,6 @@ impl MenuHost {
         cx.notify();
         match event {
             MenuViewEvent::Chose(run) => {
-                if let Some(key) = run.key() {
-                    aware::note_action(cx, open.shape, &key);
-                }
                 if let Some(focus) = &open.focus {
                     focus.focus(window, cx);
                 }

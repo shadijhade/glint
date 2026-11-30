@@ -1452,7 +1452,6 @@ msgstr "Verschoben und gelöscht: wohin ist eine Datei verschwunden?"
 
 #: crates/glint-ui/src/components/command_bar/menus.rs
 #: crates/glint-ui/src/components/menus/item.rs
-#: crates/glint-ui/src/components/menus/smart.rs
 msgid "Clean up"
 msgstr "Aufräumen"
 
@@ -1782,55 +1781,55 @@ msgstr "Befehle"
 msgid "Add to the basket"
 msgstr "Zum Korb hinzufügen"
 
-#: crates/glint-ui/src/components/command_bar/smart.rs
+#: crates/glint-ui/src/components/command_bar/paste.rs
 msgid "Paste picture"
 msgstr "Bild einfügen"
 
-#: crates/glint-ui/src/components/command_bar/smart.rs
+#: crates/glint-ui/src/components/command_bar/paste.rs
 msgid "Paste 1 file"
 msgstr "1 Datei einfügen"
 
-#: crates/glint-ui/src/components/command_bar/smart.rs
+#: crates/glint-ui/src/components/command_bar/paste.rs
 msgid "Paste {n} files"
 msgstr "{n} Dateien einfügen"
 
-#: crates/glint-ui/src/components/command_bar/smart.rs
+#: crates/glint-ui/src/components/command_bar/paste.rs
 msgid "Move 1 file here"
 msgstr "1 Datei hierher verschieben"
 
-#: crates/glint-ui/src/components/command_bar/smart.rs
+#: crates/glint-ui/src/components/command_bar/paste.rs
 msgid "Move {n} files here"
 msgstr "{n} Dateien hierher verschieben"
 
-#: crates/glint-ui/src/components/command_bar/smart.rs
+#: crates/glint-ui/src/components/command_bar/paste.rs
 msgid "Paste picture as a new PNG file ({keys})"
 msgstr "Bild als neue PNG-Datei einfügen ({keys})"
 
-#: crates/glint-ui/src/components/command_bar/smart.rs
+#: crates/glint-ui/src/components/command_bar/paste.rs
 msgid "Paste text as a new .txt file ({keys})"
 msgstr "Text als neue .txt-Datei einfügen ({keys})"
 
-#: crates/glint-ui/src/components/command_bar/smart.rs
+#: crates/glint-ui/src/components/command_bar/paste.rs
 msgid "Paste ({keys})"
 msgstr "Einfügen ({keys})"
 
-#: crates/glint-ui/src/components/command_bar/smart.rs
+#: crates/glint-ui/src/components/command_bar/paste.rs
 msgid "{names} and {n} more"
 msgstr "{names} und {n} weitere"
 
-#: crates/glint-ui/src/components/command_bar/smart.rs
+#: crates/glint-ui/src/components/command_bar/paste.rs
 msgid "Paste ({keys}): {names}, from {folder}"
 msgstr "Einfügen ({keys}): {names}, aus {folder}"
 
-#: crates/glint-ui/src/components/command_bar/smart.rs
+#: crates/glint-ui/src/components/command_bar/paste.rs
 msgid "Paste ({keys}): {names}"
 msgstr "Einfügen ({keys}): {names}"
 
-#: crates/glint-ui/src/components/command_bar/smart.rs
+#: crates/glint-ui/src/components/command_bar/paste.rs
 msgid "Move here ({keys}): {names}, from {folder}"
 msgstr "Hierher verschieben ({keys}): {names}, aus {folder}"
 
-#: crates/glint-ui/src/components/command_bar/smart.rs
+#: crates/glint-ui/src/components/command_bar/paste.rs
 msgid "Move here ({keys}): {names}"
 msgstr "Hierher verschieben ({keys}): {names}"
 
@@ -3762,7 +3761,6 @@ msgstr "Vorgängerversionen dieses Ordners"
 
 #: crates/glint-ui/src/components/menus/folder.rs
 #: crates/glint-ui/src/components/menus/item.rs
-#: crates/glint-ui/src/components/menus/smart.rs
 msgid "Inspect & check"
 msgstr "Untersuchen & prüfen"
 
@@ -3775,7 +3773,6 @@ msgid "Recent changes"
 msgstr "Letzte Änderungen"
 
 #: crates/glint-ui/src/components/menus/folder.rs
-#: crates/glint-ui/src/components/menus/smart.rs
 msgid "Clean up & share"
 msgstr "Aufräumen & teilen"
 
@@ -3791,7 +3788,6 @@ msgstr "Permalink kopieren"
 
 #: crates/glint-ui/src/components/menus/folder.rs
 #: crates/glint-ui/src/components/menus/item.rs
-#: crates/glint-ui/src/components/menus/smart.rs
 msgid "More"
 msgstr "Mehr"
 
@@ -3863,7 +3859,6 @@ msgid "{n} pages"
 msgstr "{n} Seiten"
 
 #: crates/glint-ui/src/components/menus/head.rs
-#: crates/glint-ui/src/components/menus/smart.rs
 msgid "In use by {app}"
 msgstr "In Verwendung durch {app}"
 
@@ -4120,6 +4115,11 @@ msgid "Show more options"
 msgstr "Weitere Optionen anzeigen"
 
 #: crates/glint-ui/src/components/menus/item.rs
+#: crates/glint-ui/src/components/palette/commands.rs
+msgid "Import marks…"
+msgstr "Markierungen importieren…"
+
+#: crates/glint-ui/src/components/menus/item.rs
 msgid "Read-only: inside an archive"
 msgstr "Schreibgeschützt: in einem Archiv"
 
@@ -4252,115 +4252,6 @@ msgstr "Kopieren nach"
 #: crates/glint-ui/src/components/menus/send_to.rs
 msgid "Move or copy to"
 msgstr "Verschieben oder kopieren nach"
-
-#: crates/glint-ui/src/components/menus/send_to.rs
-msgid "Where you usually put {ext} files"
-msgstr "Wo Sie {ext}-Dateien normalerweise ablegen"
-
-#: crates/glint-ui/src/components/menus/send_to.rs
-msgid "Where you usually put folders"
-msgstr "Wo Sie Ordner normalerweise ablegen"
-
-#: crates/glint-ui/src/components/menus/send_to.rs
-msgid "Where you usually put files like these"
-msgstr "Wo Sie solche Dateien normalerweise ablegen"
-
-#: crates/glint-ui/src/components/menus/send_to.rs
-msgid "Move to “{name}”"
-msgstr "Nach „{name}“ verschieben"
-
-#: crates/glint-ui/src/components/menus/smart.rs
-msgid "It came from the internet"
-msgstr "Stammt aus dem Internet"
-
-#: crates/glint-ui/src/components/menus/smart.rs
-msgid "It came from {host}"
-msgstr "Stammt von {host}"
-
-#: crates/glint-ui/src/components/menus/smart.rs
-msgid "It isn't signed"
-msgstr "Ist nicht signiert"
-
-#: crates/glint-ui/src/components/menus/smart.rs
-msgid "{size} of build output inside"
-msgstr "{size} Build-Ausgabe darin"
-
-#: crates/glint-ui/src/components/menus/smart.rs
-msgid "You often do this here"
-msgstr "Das tun Sie hier oft"
-
-#: crates/glint-ui/src/components/menus/smart.rs
-msgid "You often do this with folders"
-msgstr "Das tun Sie oft mit Ordnern"
-
-#: crates/glint-ui/src/components/menus/smart.rs
-msgid "You often do this with archives"
-msgstr "Das tun Sie oft mit Archiven"
-
-#: crates/glint-ui/src/components/menus/smart.rs
-msgid "You often do this with disk images"
-msgstr "Das tun Sie oft mit Datenträgerabbildern"
-
-#: crates/glint-ui/src/components/menus/smart.rs
-msgid "You often do this with programs"
-msgstr "Das tun Sie oft mit Programmen"
-
-#: crates/glint-ui/src/components/menus/smart.rs
-msgid "You often do this with installers"
-msgstr "Das tun Sie oft mit Installationsprogrammen"
-
-#: crates/glint-ui/src/components/menus/smart.rs
-msgid "You often do this with scripts"
-msgstr "Das tun Sie oft mit Skripten"
-
-#: crates/glint-ui/src/components/menus/smart.rs
-msgid "You often do this with shortcuts"
-msgstr "Das tun Sie oft mit Verknüpfungen"
-
-#: crates/glint-ui/src/components/menus/smart.rs
-msgid "You often do this with pictures"
-msgstr "Das tun Sie oft mit Bildern"
-
-#: crates/glint-ui/src/components/menus/smart.rs
-msgid "You often do this with videos"
-msgstr "Das tun Sie oft mit Videos"
-
-#: crates/glint-ui/src/components/menus/smart.rs
-msgid "You often do this with songs"
-msgstr "Das tun Sie oft mit Songs"
-
-#: crates/glint-ui/src/components/menus/smart.rs
-msgid "You often do this with PDFs"
-msgstr "Das tun Sie oft mit PDFs"
-
-#: crates/glint-ui/src/components/menus/smart.rs
-msgid "You often do this with documents"
-msgstr "Das tun Sie oft mit Dokumenten"
-
-#: crates/glint-ui/src/components/menus/smart.rs
-msgid "You often do this with data files"
-msgstr "Das tun Sie oft mit Datendateien"
-
-#: crates/glint-ui/src/components/menus/smart.rs
-msgid "You often do this with code"
-msgstr "Das tun Sie oft mit Code"
-
-#: crates/glint-ui/src/components/menus/smart.rs
-msgid "You often do this with fonts"
-msgstr "Das tun Sie oft mit Schriftarten"
-
-#: crates/glint-ui/src/components/menus/smart.rs
-msgid "You often do this with files like these"
-msgstr "Das tun Sie oft mit solchen Dateien"
-
-#: crates/glint-ui/src/components/menus/smart.rs
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Import marks…"
-msgstr "Markierungen importieren…"
-
-#: crates/glint-ui/src/components/menus/smart.rs
-msgid "Suggested"
-msgstr "Vorgeschlagen"
 
 #: crates/glint-ui/src/components/menus/view.rs
 msgid "Filter: {query}"
@@ -6802,53 +6693,6 @@ msgid ""
 msgstr ""
 "zoxide, das klügere cd für Terminals, ist nicht installiert: Glint verwendet "
 "das in Ihrem PATH (winget install ajeetdsouza.zoxide)"
-
-#: crates/glint-ui/src/components/settings/general.rs
-#: crates/glint-ui/src/components/settings/pages.rs
-msgid "Suggest the next step"
-msgstr "Nächsten Schritt vorschlagen"
-
-#: crates/glint-ui/src/components/settings/general.rs
-msgid ""
-"Menus and the dock put forward what fits the selection: Extract here for an "
-"archive, Compare for two files"
-msgstr ""
-"Menüs und das Dock rücken in den Vordergrund, was zur Auswahl passt: „Hier "
-"entpacken“ für ein Archiv, „Vergleichen“ für zwei Dateien"
-
-#: crates/glint-ui/src/components/settings/general.rs
-#: crates/glint-ui/src/components/settings/pages.rs
-msgid "Learn from what I do"
-msgstr "Aus meinem Verhalten lernen"
-
-#: crates/glint-ui/src/components/settings/general.rs
-msgid ""
-"Glint counts the actions you choose and where you move things, on this PC "
-"only, to offer the likely one first"
-msgstr ""
-"Glint zählt die Aktionen, die Sie wählen, und wohin Sie Dinge verschieben, "
-"nur auf diesem PC, um die wahrscheinlichste zuerst anzubieten"
-
-#: crates/glint-ui/src/components/settings/general.rs
-msgid "Nothing learned yet"
-msgstr "Noch nichts gelernt"
-
-#: crates/glint-ui/src/components/settings/general.rs
-msgid "1 habit learned"
-msgstr "1 Gewohnheit gelernt"
-
-#: crates/glint-ui/src/components/settings/general.rs
-msgid "{n} habits learned"
-msgstr "{n} Gewohnheiten gelernt"
-
-#: crates/glint-ui/src/components/settings/general.rs
-#: crates/glint-ui/src/components/settings/pages.rs
-msgid "Forget what Glint learned"
-msgstr "Von Glint Gelerntes vergessen"
-
-#: crates/glint-ui/src/components/settings/general.rs
-msgid "Forgotten"
-msgstr "Vergessen"
 
 #: crates/glint-ui/src/components/settings/instant.rs
 #: crates/glint-ui/src/notices.rs
@@ -11723,6 +11567,119 @@ msgstr ""
 #: crates/glint-ui/src/workspace.rs
 msgid "Properties are for files on disk"
 msgstr "Eigenschaften gibt es für Dateien auf dem Datenträger"
+
+#~ msgid "Where you usually put {ext} files"
+#~ msgstr "Wo Sie {ext}-Dateien normalerweise ablegen"
+
+#~ msgid "Where you usually put folders"
+#~ msgstr "Wo Sie Ordner normalerweise ablegen"
+
+#~ msgid "Where you usually put files like these"
+#~ msgstr "Wo Sie solche Dateien normalerweise ablegen"
+
+#~ msgid "Move to “{name}”"
+#~ msgstr "Nach „{name}“ verschieben"
+
+#~ msgid "It came from the internet"
+#~ msgstr "Stammt aus dem Internet"
+
+#~ msgid "It came from {host}"
+#~ msgstr "Stammt von {host}"
+
+#~ msgid "It isn't signed"
+#~ msgstr "Ist nicht signiert"
+
+#~ msgid "{size} of build output inside"
+#~ msgstr "{size} Build-Ausgabe darin"
+
+#~ msgid "You often do this here"
+#~ msgstr "Das tun Sie hier oft"
+
+#~ msgid "You often do this with folders"
+#~ msgstr "Das tun Sie oft mit Ordnern"
+
+#~ msgid "You often do this with archives"
+#~ msgstr "Das tun Sie oft mit Archiven"
+
+#~ msgid "You often do this with disk images"
+#~ msgstr "Das tun Sie oft mit Datenträgerabbildern"
+
+#~ msgid "You often do this with programs"
+#~ msgstr "Das tun Sie oft mit Programmen"
+
+#~ msgid "You often do this with installers"
+#~ msgstr "Das tun Sie oft mit Installationsprogrammen"
+
+#~ msgid "You often do this with scripts"
+#~ msgstr "Das tun Sie oft mit Skripten"
+
+#~ msgid "You often do this with shortcuts"
+#~ msgstr "Das tun Sie oft mit Verknüpfungen"
+
+#~ msgid "You often do this with pictures"
+#~ msgstr "Das tun Sie oft mit Bildern"
+
+#~ msgid "You often do this with videos"
+#~ msgstr "Das tun Sie oft mit Videos"
+
+#~ msgid "You often do this with songs"
+#~ msgstr "Das tun Sie oft mit Songs"
+
+#~ msgid "You often do this with PDFs"
+#~ msgstr "Das tun Sie oft mit PDFs"
+
+#~ msgid "You often do this with documents"
+#~ msgstr "Das tun Sie oft mit Dokumenten"
+
+#~ msgid "You often do this with data files"
+#~ msgstr "Das tun Sie oft mit Datendateien"
+
+#~ msgid "You often do this with code"
+#~ msgstr "Das tun Sie oft mit Code"
+
+#~ msgid "You often do this with fonts"
+#~ msgstr "Das tun Sie oft mit Schriftarten"
+
+#~ msgid "You often do this with files like these"
+#~ msgstr "Das tun Sie oft mit solchen Dateien"
+
+#~ msgid "Suggested"
+#~ msgstr "Vorgeschlagen"
+
+#~ msgid "Suggest the next step"
+#~ msgstr "Nächsten Schritt vorschlagen"
+
+#~ msgid ""
+#~ "Menus and the dock put forward what fits the selection: Extract here for "
+#~ "an archive, Compare for two files"
+#~ msgstr ""
+#~ "Menüs und das Dock rücken in den Vordergrund, was zur Auswahl passt: "
+#~ "„Hier entpacken“ für ein Archiv, „Vergleichen“ für zwei Dateien"
+
+#~ msgid "Learn from what I do"
+#~ msgstr "Aus meinem Verhalten lernen"
+
+#~ msgid ""
+#~ "Glint counts the actions you choose and where you move things, on this PC "
+#~ "only, to offer the likely one first"
+#~ msgstr ""
+#~ "Glint zählt die Aktionen, die Sie wählen, und wohin Sie Dinge "
+#~ "verschieben, nur auf diesem PC, um die wahrscheinlichste zuerst anzubieten"
+
+#~ msgid "Nothing learned yet"
+#~ msgstr "Noch nichts gelernt"
+
+#~ msgid "1 habit learned"
+#~ msgstr "1 Gewohnheit gelernt"
+
+#~ msgid "{n} habits learned"
+#~ msgstr "{n} Gewohnheiten gelernt"
+
+#~ msgid "Forget what Glint learned"
+#~ msgstr "Von Glint Gelerntes vergessen"
+
+#~ msgid "Forgotten"
+#~ msgstr "Vergessen"
 
 #~ msgid "A remote connection, opened read-only"
 #~ msgstr "Eine Remoteverbindung, schreibgeschützt geöffnet"

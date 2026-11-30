@@ -9,7 +9,7 @@ use crate::components::file_list::fake_git::{FakeGit, repo_view};
 use crate::explorer::fake::{FakeDisk, file};
 use crate::explorer::{Drive, DriveKind, NavOptions};
 use glint_core::aware::{Answer, Ask, Lane};
-use glint_model::aware::{Clip, Origin, Part, Why};
+use glint_model::aware::{Clip, Origin, Part};
 use glint_model::entries::attr;
 use gpui_kit::TestAppContext;
 use gpui_kit::test::TestQueryExt as _;
@@ -55,7 +55,6 @@ impl Fake {
             }),
             clip_seq: Rc::new(move || seq.get()),
             clip: Rc::new(move |_| gpui_kit::Task::ready(clip.borrow().clone())),
-            today: Rc::new(|| 20_000),
         }
     }
 
@@ -144,26 +143,6 @@ fn rig_on(cx: &mut TestAppContext, disk: FakeDisk, path: &str) -> Rig {
 }
 
 impl Rig {
-    /// Chooses the row with this label, as the view says it was chosen.
-    fn choose(&mut self, label: &str) {
-        let nodes = self.ui.nodes();
-        let run = find(&nodes, label)
-            .unwrap_or_else(|| panic!("no {label:?}"))
-            .run
-            .clone();
-        let view = self.ui.view();
-        self.ui.visual.update(|_, cx| {
-            view.update(cx, |_, cx| cx.emit(MenuViewEvent::Chose(run)));
-        });
-        self.ui.frame();
-    }
-
-    fn habits(&mut self) -> glint_model::aware::Habits {
-        self.ui
-            .visual
-            .update(|_, cx| persistence::app(cx).map(|app| app.habits.clone()).unwrap_or_default())
-    }
-
     fn opened_on(&mut self, path: &str) {
         self.ui.select(&[path]);
         self.ui.open_menu(Some(path), Some(at(100., 10.)), false);
@@ -179,12 +158,6 @@ impl Rig {
 
 const PACK: &str = "C:\\x\\pack.zip";
 const BETA: &str = "C:\\x\\beta.md";
-
-fn heading(nodes: &[Node]) -> Option<usize> {
-    nodes
-        .iter()
-        .position(|node| matches!(node, Node::Heading(h) if h == "Suggested"))
-}
 
 // ---- The host dresses the menus ------------------------------------------------------------------------------
 
@@ -220,11 +193,10 @@ fn a_menu_is_not_dressed_while_the_app_has_no_aware_entity(cx: &mut TestAppConte
     ui.open_menu(Some(ALPHA), Some(at(100., 10.)), false);
     let nodes = ui.nodes();
     assert!(matches!(&nodes[0], Node::Strip(_)), "{:?}", labels(&nodes));
-    assert!(heading(&nodes).is_none());
 }
 
 #[gpui_kit::test]
-fn an_archive_that_was_extracted_suggests_its_folder_first_and_says_so_in_its_head(cx: &mut TestAppContext) {
+fn an_archive_that_was_extracted_leads_with_its_folder_and_says_so_in_its_head(cx: &mut TestAppContext) {
     let _guard = english();
     let mut rig = rig(cx, "C:\\x");
     rig.ui.select(&[PACK]);
@@ -242,8 +214,6 @@ fn an_archive_that_was_extracted_suggests_its_folder_first_and_says_so_in_its_he
         rig.head()
     );
     let nodes = rig.ui.nodes();
-    // Its folder and Extract here lead the menu, so they are not suggested a second time.
-    assert!(heading(&nodes).is_none(), "{:?}", labels(&nodes));
     let rows: Vec<&str> = nodes
         .iter()
         .filter_map(|n| match n {
@@ -323,7 +293,7 @@ fn a_file_is_said_to_match_or_not_match_the_checksum_copied_and_the_head_follows
 }
 
 #[gpui_kit::test]
-fn a_checksum_file_suggests_checking_the_files_it_lists_and_choosing_it_asks_for_the_check(cx: &mut TestAppContext) {
+fn a_checksum_files_menu_can_check_the_files_it_lists_and_choosing_that_asks_for_the_check(cx: &mut TestAppContext) {
     let _guard = english();
     let disk = host_disk();
     disk.folder(
@@ -337,12 +307,6 @@ fn a_checksum_file_suggests_checking_the_files_it_lists_and_choosing_it_asks_for
     let mut rig = rig_on(cx, disk, "C:\\sums");
     rig.opened_on("C:\\sums\\pack.sha256");
     let nodes = rig.ui.nodes();
-    let at_top = heading(&nodes).expect("a Suggested section");
-    assert!(
-        matches!(&nodes[at_top + 1], Node::Item(e) if e.label == "Check files in this folder" && e.smart),
-        "{:?}",
-        labels(&nodes)
-    );
     let run = find(&nodes, "Check files in this folder").expect("the row").run.clone();
     assert_eq!(
         run,
@@ -374,13 +338,8 @@ fn a_zips_menu_leads_with_extract_here_and_leaves_its_own_rows_as_they_were(cx: 
         labels(&nodes)
     );
     assert!(
-        matches!(&nodes[4], Node::Item(e) if e.label == "Extract here" && !e.smart),
+        matches!(&nodes[4], Node::Item(e) if e.label == "Extract here"),
         "{:?}",
-        labels(&nodes)
-    );
-    assert!(
-        heading(&nodes).is_none(),
-        "Extract here is not suggested again: {:?}",
         labels(&nodes)
     );
     // What follows the head is the menu as `item_menu` makes it.
@@ -396,19 +355,6 @@ fn a_zips_menu_leads_with_extract_here_and_leaves_its_own_rows_as_they_were(cx: 
     let mut led: Vec<Node> = nodes[1..].to_vec();
     led.retain(|node| !matches!(node, Node::Swatches(_)));
     assert_eq!(led, plain);
-}
-
-#[gpui_kit::test]
-fn with_suggestions_off_there_is_no_suggested_but_the_head_stays(cx: &mut TestAppContext) {
-    let _guard = english();
-    let mut rig = rig(cx, "C:\\x");
-    rig.ui
-        .visual
-        .update(|_, cx| state::update(cx, |settings| settings.suggest = false));
-    rig.opened_on(PACK);
-    let nodes = rig.ui.nodes();
-    assert!(heading(&nodes).is_none(), "{:?}", labels(&nodes));
-    assert!(matches!(&nodes[0], Node::Head(head) if head.title == "pack.zip"));
 }
 
 #[gpui_kit::test]
@@ -445,63 +391,6 @@ fn opening_a_menu_for_one_file_asks_at_once_and_closing_it_stops_asking(cx: &mut
         rig.fake.calls.borrow()[call].stop.load(Ordering::SeqCst),
         "the run was ended"
     );
-}
-
-// ---- What choosing counts ------------------------------------------------------------------------------------
-
-#[gpui_kit::test]
-fn choosing_extract_here_is_counted_under_archives_and_copy_is_not_counted(cx: &mut TestAppContext) {
-    let _guard = english();
-    let mut rig = rig(cx, "C:\\x");
-    rig.opened_on(PACK);
-    rig.choose("Extract here");
-    assert!(!rig.ui.is_open());
-    assert_eq!(rig.habits().action_uses(Shape::Archive, "do:extract-here"), 1);
-    rig.opened_on(PACK);
-    rig.choose("Copy");
-    assert_eq!(rig.habits().action_uses(Shape::Archive, "cmd:copy"), 0);
-    assert_eq!(
-        rig.habits()
-            .actions
-            .values()
-            .map(|actions| actions.len())
-            .sum::<usize>(),
-        1
-    );
-}
-
-#[gpui_kit::test]
-fn with_learning_off_nothing_is_counted(cx: &mut TestAppContext) {
-    let _guard = english();
-    let mut rig = rig(cx, "C:\\x");
-    rig.ui
-        .visual
-        .update(|_, cx| state::update(cx, |settings| settings.learn = false));
-    rig.opened_on(PACK);
-    rig.choose("Extract here");
-    assert!(rig.habits().is_empty());
-}
-
-#[gpui_kit::test]
-fn what_the_person_often_does_with_a_kind_of_file_is_suggested_with_its_reason(cx: &mut TestAppContext) {
-    let _guard = english();
-    let mut rig = rig(cx, "C:\\x");
-    let shape = Shape::of(&[file("C:\\x", "alpha.txt", 100, 0)]);
-    rig.ui.visual.update(|_, cx| {
-        for _ in 0..3 {
-            aware::note_action(cx, shape, "do:compress:zip");
-        }
-    });
-    rig.opened_on(ALPHA);
-    let nodes = rig.ui.nodes();
-    let at_the_top = nodes.iter().find_map(|node| match node {
-        Node::Item(e) if e.smart && e.run.key().as_deref() == Some("do:compress:zip") => Some(e),
-        _ => None,
-    });
-    let row = at_the_top.unwrap_or_else(|| panic!("zip isn't suggested: {:?}", labels(&nodes)));
-    assert_eq!(row.label, "Compress to › Zip file");
-    assert_eq!(row.reason, smart::reason(&Why::Usual, shape));
-    assert!(row.reason.is_some());
 }
 
 // ---- The new rows --------------------------------------------------------------------------------------------
@@ -700,48 +589,6 @@ fn a_folder_menu_in_a_search_or_an_archive_says_why_its_changes_are_off() {
     );
 }
 
-// ---- For the island ------------------------------------------------------------------------------------------
-
-#[gpui_kit::test]
-fn suggestions_for_one_zip_are_extract_here_and_for_nothing_or_too_many_are_none(cx: &mut TestAppContext) {
-    let _guard = english();
-    let mut rig = rig(cx, "C:\\x");
-    let menus = rig.ui.menus.clone();
-    rig.ui.select(&[PACK]);
-    let got = rig.ui.visual.update(|_, cx| menus.read(cx).suggestions(0, 1, cx));
-    assert_eq!(got.len(), 1, "{got:?}");
-    assert_eq!(got[0].key, "do:extract-here");
-    assert_eq!(got[0].shape, Shape::Archive);
-    assert_eq!(got[0].entry.label, "Extract here");
-    let explorer = rig.ui.explorer.clone();
-    rig.ui
-        .visual
-        .update(|_, cx| explorer.update(cx, |e, cx| e.select_only(None, cx)));
-    let got = rig.ui.visual.update(|_, cx| menus.read(cx).suggestions(0, 3, cx));
-    assert!(got.is_empty(), "nothing is selected");
-}
-
-#[gpui_kit::test]
-fn more_than_two_hundred_selected_suggest_nothing(cx: &mut TestAppContext) {
-    let _guard = english();
-    let mut rig = rig(cx, "C:\\many");
-    let menus = rig.ui.menus.clone();
-    let paths: Vec<String> = (0..201).map(|i| format!("C:\\many\\f{i}.txt")).collect();
-    let explorer = rig.ui.explorer.clone();
-    rig.ui.visual.update(|_, cx| {
-        explorer.update(cx, |e, cx| e.set_selection(paths.iter(), None, None, cx));
-    });
-    let got = rig.ui.visual.update(|_, cx| menus.read(cx).suggestions(0, 3, cx));
-    assert!(got.is_empty());
-    // Two hundred is still looked at.
-    let two_hundred = &paths[..200];
-    rig.ui.visual.update(|_, cx| {
-        explorer.update(cx, |e, cx| e.set_selection(two_hundred.iter(), None, None, cx));
-    });
-    let got = rig.ui.visual.update(|_, cx| menus.read(cx).suggestions(0, 3, cx));
-    assert!(got.len() <= 3);
-}
-
 // ---- The folder's own menu -----------------------------------------------------------------------------------
 
 #[gpui_kit::test]
@@ -795,7 +642,7 @@ fn a_tiles_menu_has_a_head_with_no_count(cx: &mut TestAppContext) {
 const SETUP: &str = "C:\\apps\\setup.exe";
 
 #[gpui_kit::test]
-fn a_menu_waits_a_breath_for_what_is_being_found_out_and_suggests_from_it(cx: &mut TestAppContext) {
+fn a_menu_waits_a_breath_for_what_is_being_found_out_and_opens_with_it(cx: &mut TestAppContext) {
     let _guard = english();
     let mut rig = rig(cx, "C:\\apps");
     rig.ui.select(&[SETUP]);
@@ -818,7 +665,7 @@ fn a_menu_waits_a_breath_for_what_is_being_found_out_and_suggests_from_it(cx: &m
     let call = rig.fake.call_of(SETUP);
     assert_eq!(rig.fake.calls.borrow()[call].lane, Lane::Now);
 
-    // The answers arrive within the breath, and what the menu suggests is said from them.
+    // The answers arrive within the breath, and the menu opens with what they say.
     rig.fake.send(
         call,
         SETUP,
@@ -959,7 +806,7 @@ fn a_menu_whose_answers_never_come_opens_when_the_breath_is_over_and_not_before(
 }
 
 #[gpui_kit::test]
-fn the_open_project_folders_menu_waits_for_its_size_and_suggests_cleaning_up_its_build_output(cx: &mut TestAppContext) {
+fn the_open_folders_menu_waits_for_its_size_and_says_it_in_its_head(cx: &mut TestAppContext) {
     let _guard = english();
     let mut rig = rig(cx, "C:\\x");
     let menus = rig.ui.menus.clone();
@@ -995,14 +842,6 @@ fn the_open_project_folders_menu_waits_for_its_size_and_suggests_cleaning_up_its
         "the folder's size is in its head: {:?}",
         head.line
     );
-    let nodes = rig.ui.nodes();
-    let at_top = heading(&nodes).expect("a Suggested section");
-    let row = match &nodes[at_top + 1] {
-        Node::Item(entry) => entry.clone(),
-        other => panic!("{other:?}"),
-    };
-    assert_eq!(row.label.as_ref(), "Clean up…");
-    assert_eq!(row.reason.as_deref(), Some("2.0 GB of build output inside"));
 }
 
 #[gpui_kit::test]
@@ -1032,10 +871,6 @@ fn what_comes_in_after_the_folders_menu_is_open_goes_into_its_head(cx: &mut Test
     rig.fake.send(call, "C:\\x", Part::Inside(inside));
     rig.ui.frame();
     assert!(rig.head().line.contains("5.0 MB"), "{:?}", rig.head().line);
-    assert!(
-        heading(&rig.ui.nodes()).is_none(),
-        "the rows don't move once the menu is open"
-    );
 }
 
 #[gpui_kit::test]

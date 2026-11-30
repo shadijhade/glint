@@ -1431,7 +1431,6 @@ msgstr ""
 
 #: crates/glint-ui/src/components/command_bar/menus.rs
 #: crates/glint-ui/src/components/menus/item.rs
-#: crates/glint-ui/src/components/menus/smart.rs
 msgid "Clean up"
 msgstr ""
 
@@ -1731,55 +1730,55 @@ msgstr ""
 msgid "Add to the basket"
 msgstr ""
 
-#: crates/glint-ui/src/components/command_bar/smart.rs
+#: crates/glint-ui/src/components/command_bar/paste.rs
 msgid "Paste picture"
 msgstr ""
 
-#: crates/glint-ui/src/components/command_bar/smart.rs
+#: crates/glint-ui/src/components/command_bar/paste.rs
 msgid "Paste 1 file"
 msgstr ""
 
-#: crates/glint-ui/src/components/command_bar/smart.rs
+#: crates/glint-ui/src/components/command_bar/paste.rs
 msgid "Paste {n} files"
 msgstr ""
 
-#: crates/glint-ui/src/components/command_bar/smart.rs
+#: crates/glint-ui/src/components/command_bar/paste.rs
 msgid "Move 1 file here"
 msgstr ""
 
-#: crates/glint-ui/src/components/command_bar/smart.rs
+#: crates/glint-ui/src/components/command_bar/paste.rs
 msgid "Move {n} files here"
 msgstr ""
 
-#: crates/glint-ui/src/components/command_bar/smart.rs
+#: crates/glint-ui/src/components/command_bar/paste.rs
 msgid "Paste picture as a new PNG file ({keys})"
 msgstr ""
 
-#: crates/glint-ui/src/components/command_bar/smart.rs
+#: crates/glint-ui/src/components/command_bar/paste.rs
 msgid "Paste text as a new .txt file ({keys})"
 msgstr ""
 
-#: crates/glint-ui/src/components/command_bar/smart.rs
+#: crates/glint-ui/src/components/command_bar/paste.rs
 msgid "Paste ({keys})"
 msgstr ""
 
-#: crates/glint-ui/src/components/command_bar/smart.rs
+#: crates/glint-ui/src/components/command_bar/paste.rs
 msgid "{names} and {n} more"
 msgstr ""
 
-#: crates/glint-ui/src/components/command_bar/smart.rs
+#: crates/glint-ui/src/components/command_bar/paste.rs
 msgid "Paste ({keys}): {names}, from {folder}"
 msgstr ""
 
-#: crates/glint-ui/src/components/command_bar/smart.rs
+#: crates/glint-ui/src/components/command_bar/paste.rs
 msgid "Paste ({keys}): {names}"
 msgstr ""
 
-#: crates/glint-ui/src/components/command_bar/smart.rs
+#: crates/glint-ui/src/components/command_bar/paste.rs
 msgid "Move here ({keys}): {names}, from {folder}"
 msgstr ""
 
-#: crates/glint-ui/src/components/command_bar/smart.rs
+#: crates/glint-ui/src/components/command_bar/paste.rs
 msgid "Move here ({keys}): {names}"
 msgstr ""
 
@@ -3610,7 +3609,6 @@ msgstr ""
 
 #: crates/glint-ui/src/components/menus/folder.rs
 #: crates/glint-ui/src/components/menus/item.rs
-#: crates/glint-ui/src/components/menus/smart.rs
 msgid "Inspect & check"
 msgstr ""
 
@@ -3623,7 +3621,6 @@ msgid "Recent changes"
 msgstr ""
 
 #: crates/glint-ui/src/components/menus/folder.rs
-#: crates/glint-ui/src/components/menus/smart.rs
 msgid "Clean up & share"
 msgstr ""
 
@@ -3639,7 +3636,6 @@ msgstr ""
 
 #: crates/glint-ui/src/components/menus/folder.rs
 #: crates/glint-ui/src/components/menus/item.rs
-#: crates/glint-ui/src/components/menus/smart.rs
 msgid "More"
 msgstr ""
 
@@ -3711,7 +3707,6 @@ msgid "{n} pages"
 msgstr ""
 
 #: crates/glint-ui/src/components/menus/head.rs
-#: crates/glint-ui/src/components/menus/smart.rs
 msgid "In use by {app}"
 msgstr ""
 
@@ -3966,6 +3961,11 @@ msgid "Show more options"
 msgstr ""
 
 #: crates/glint-ui/src/components/menus/item.rs
+#: crates/glint-ui/src/components/palette/commands.rs
+msgid "Import marks…"
+msgstr ""
+
+#: crates/glint-ui/src/components/menus/item.rs
 msgid "Read-only: inside an archive"
 msgstr ""
 
@@ -4097,115 +4097,6 @@ msgstr ""
 
 #: crates/glint-ui/src/components/menus/send_to.rs
 msgid "Move or copy to"
-msgstr ""
-
-#: crates/glint-ui/src/components/menus/send_to.rs
-msgid "Where you usually put {ext} files"
-msgstr ""
-
-#: crates/glint-ui/src/components/menus/send_to.rs
-msgid "Where you usually put folders"
-msgstr ""
-
-#: crates/glint-ui/src/components/menus/send_to.rs
-msgid "Where you usually put files like these"
-msgstr ""
-
-#: crates/glint-ui/src/components/menus/send_to.rs
-msgid "Move to “{name}”"
-msgstr ""
-
-#: crates/glint-ui/src/components/menus/smart.rs
-msgid "It came from the internet"
-msgstr ""
-
-#: crates/glint-ui/src/components/menus/smart.rs
-msgid "It came from {host}"
-msgstr ""
-
-#: crates/glint-ui/src/components/menus/smart.rs
-msgid "It isn't signed"
-msgstr ""
-
-#: crates/glint-ui/src/components/menus/smart.rs
-msgid "{size} of build output inside"
-msgstr ""
-
-#: crates/glint-ui/src/components/menus/smart.rs
-msgid "You often do this here"
-msgstr ""
-
-#: crates/glint-ui/src/components/menus/smart.rs
-msgid "You often do this with folders"
-msgstr ""
-
-#: crates/glint-ui/src/components/menus/smart.rs
-msgid "You often do this with archives"
-msgstr ""
-
-#: crates/glint-ui/src/components/menus/smart.rs
-msgid "You often do this with disk images"
-msgstr ""
-
-#: crates/glint-ui/src/components/menus/smart.rs
-msgid "You often do this with programs"
-msgstr ""
-
-#: crates/glint-ui/src/components/menus/smart.rs
-msgid "You often do this with installers"
-msgstr ""
-
-#: crates/glint-ui/src/components/menus/smart.rs
-msgid "You often do this with scripts"
-msgstr ""
-
-#: crates/glint-ui/src/components/menus/smart.rs
-msgid "You often do this with shortcuts"
-msgstr ""
-
-#: crates/glint-ui/src/components/menus/smart.rs
-msgid "You often do this with pictures"
-msgstr ""
-
-#: crates/glint-ui/src/components/menus/smart.rs
-msgid "You often do this with videos"
-msgstr ""
-
-#: crates/glint-ui/src/components/menus/smart.rs
-msgid "You often do this with songs"
-msgstr ""
-
-#: crates/glint-ui/src/components/menus/smart.rs
-msgid "You often do this with PDFs"
-msgstr ""
-
-#: crates/glint-ui/src/components/menus/smart.rs
-msgid "You often do this with documents"
-msgstr ""
-
-#: crates/glint-ui/src/components/menus/smart.rs
-msgid "You often do this with data files"
-msgstr ""
-
-#: crates/glint-ui/src/components/menus/smart.rs
-msgid "You often do this with code"
-msgstr ""
-
-#: crates/glint-ui/src/components/menus/smart.rs
-msgid "You often do this with fonts"
-msgstr ""
-
-#: crates/glint-ui/src/components/menus/smart.rs
-msgid "You often do this with files like these"
-msgstr ""
-
-#: crates/glint-ui/src/components/menus/smart.rs
-#: crates/glint-ui/src/components/palette/commands.rs
-msgid "Import marks…"
-msgstr ""
-
-#: crates/glint-ui/src/components/menus/smart.rs
-msgid "Suggested"
 msgstr ""
 
 #: crates/glint-ui/src/components/menus/view.rs
@@ -6518,49 +6409,6 @@ msgstr ""
 msgid ""
 "zoxide, the smarter cd for terminals, isn't installed: Glint uses the one on "
 "your PATH (winget install ajeetdsouza.zoxide)"
-msgstr ""
-
-#: crates/glint-ui/src/components/settings/general.rs
-#: crates/glint-ui/src/components/settings/pages.rs
-msgid "Suggest the next step"
-msgstr ""
-
-#: crates/glint-ui/src/components/settings/general.rs
-msgid ""
-"Menus and the dock put forward what fits the selection: Extract here for an "
-"archive, Compare for two files"
-msgstr ""
-
-#: crates/glint-ui/src/components/settings/general.rs
-#: crates/glint-ui/src/components/settings/pages.rs
-msgid "Learn from what I do"
-msgstr ""
-
-#: crates/glint-ui/src/components/settings/general.rs
-msgid ""
-"Glint counts the actions you choose and where you move things, on this PC "
-"only, to offer the likely one first"
-msgstr ""
-
-#: crates/glint-ui/src/components/settings/general.rs
-msgid "Nothing learned yet"
-msgstr ""
-
-#: crates/glint-ui/src/components/settings/general.rs
-msgid "1 habit learned"
-msgstr ""
-
-#: crates/glint-ui/src/components/settings/general.rs
-msgid "{n} habits learned"
-msgstr ""
-
-#: crates/glint-ui/src/components/settings/general.rs
-#: crates/glint-ui/src/components/settings/pages.rs
-msgid "Forget what Glint learned"
-msgstr ""
-
-#: crates/glint-ui/src/components/settings/general.rs
-msgid "Forgotten"
 msgstr ""
 
 #: crates/glint-ui/src/components/settings/instant.rs
