@@ -1,7 +1,7 @@
 //! Live Folder Time-Machine Scrubber engine.
 //!
-//! Unifies Windows shadow copies (`versions.rs`), Git commits (`git.rs`) and the NTFS USN journal
-//! (`shadui-index`) into a single timeline per folder.
+//! Unifies Windows shadow copies (`versions.rs`) and the NTFS USN journal (`shadui-index`) into a single
+//! timeline per folder.
 
 use crate::fsx::{self, blocking};
 use crate::host::Window;
@@ -11,9 +11,6 @@ use glint_model::time_machine::{Moment, MomentSource, RestoreSource, TimeEntry, 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU64, Ordering};
-
-static STAGE_SEQ: AtomicU64 = AtomicU64::new(1);
 
 fn to_model_entries(folder: &str, raw: Vec<fsx::Entry>) -> Vec<FileEntry> {
     raw.into_iter()
@@ -96,20 +93,18 @@ fn usn_moments(folder: &str) -> Vec<Moment> {
                 detail: format!("{count} change(s)"),
                 source: MomentSource::UsnActivity,
                 shadow_path: None,
-                commit_oid: None,
-                repo_root: None,
             })
             .collect()
     }
 }
 
 /// Receives a batch of moments as soon as one source has them. Batches arrive in whatever order the sources
-/// finish (Git is usually first), possibly from several threads at once; the receiver merges them with glint-model's
+/// finish, possibly from several threads at once; the receiver merges them with glint-model's
 /// `merge_moments`, whose order depends only on the moments, so the timeline reads the same whichever came first.
 pub type MomentSink = Arc<dyn Fn(Vec<Moment>) + Send + Sync>;
 
-/// Streams every historical moment available for `folder` to `sink`: Windows shadow copies, Git commits and the
-/// NTFS USN journal, each reported the moment it is known. Returns when every source has answered.
+/// Streams every historical moment available for `folder` to `sink`: Windows shadow copies and the NTFS USN
+/// journal, each reported the moment it is known. Returns when both have answered.
 pub async fn stream_moments(folder: String, sink: MomentSink) -> Result<(), String> {
     blocking(move || {
         stream_local_moments(&folder, &*sink);
@@ -142,8 +137,6 @@ fn vss_moments(folder: &str) -> Vec<Moment> {
                     detail: snap.drive,
                     source: MomentSource::VssShadow,
                     shadow_path: Some(at),
-                    commit_oid: None,
-                    repo_root: None,
                 });
             }
         }
@@ -151,32 +144,8 @@ fn vss_moments(folder: &str) -> Vec<Moment> {
     moments
 }
 
-/// Git commits that touched `folder` (pure read-only via gitoxide).
-fn git_moments(folder: &str) -> Vec<Moment> {
-    crate::git::folder_commits(folder, 25)
-        .into_iter()
-        .map(|(oid, time_ms, summary, repo_root)| {
-            let short: String = oid.chars().take(7).collect();
-            Moment {
-                id: format!("git-{oid}"),
-                timestamp_ms: time_ms,
-                label: if summary.is_empty() {
-                    format!("Commit {short}")
-                } else {
-                    summary
-                },
-                detail: short,
-                source: MomentSource::GitCommit,
-                shadow_path: None,
-                commit_oid: Some(oid),
-                repo_root: Some(repo_root),
-            }
-        })
-        .collect()
-}
-
-/// Asks the three local sources (shadow copies, Git, the USN journal) at once, each on a thread of its own,
-/// and hands `sink` each one's moments as it finishes. Returns when all three have.
+/// Asks shadow copies and the USN journal at the same time, and hands `sink` each one's moments as it finishes.
+/// Returns when both have.
 fn stream_local_moments(folder: &str, sink: &(dyn Fn(Vec<Moment>) + Sync)) {
     let report = |moments: Vec<Moment>| {
         if !moments.is_empty() {
@@ -185,8 +154,7 @@ fn stream_local_moments(folder: &str, sink: &(dyn Fn(Vec<Moment>) + Sync)) {
     };
     std::thread::scope(|scope| {
         scope.spawn(|| report(vss_moments(folder)));
-        scope.spawn(|| report(usn_moments(folder)));
-        report(git_moments(folder));
+        report(usn_moments(folder));
     });
 }
 
@@ -209,31 +177,6 @@ pub(crate) fn inspect_moment_sync(folder: &str, moment: &Moment) -> Result<Vec<T
             let then_entries = to_model_entries(shadow_path, then_raw);
             Ok(diff_entries(&then_entries, &now_entries, |entry| {
                 RestoreSource::ShadowPath(entry.path.clone())
-            }))
-        }
-        MomentSource::GitCommit => {
-            let repo_root = moment
-                .repo_root
-                .as_deref()
-                .ok_or_else(|| "Missing Git repository root".to_string())?;
-            let oid = moment
-                .commit_oid
-                .as_deref()
-                .ok_or_else(|| "Missing commit hash".to_string())?;
-            let then_raw = crate::git::list_tree_at(repo_root, oid, folder)?;
-            let then_entries = to_model_entries(folder, then_raw);
-            let prefix = crate::git::rel_path_in(repo_root, folder).unwrap_or_default();
-            Ok(diff_entries(&then_entries, &now_entries, |entry| {
-                let rel_path = if prefix.is_empty() {
-                    entry.name.clone()
-                } else {
-                    format!("{prefix}/{}", entry.name)
-                };
-                RestoreSource::GitBlob {
-                    repo: repo_root.to_string(),
-                    oid: oid.to_string(),
-                    rel_path,
-                }
             }))
         }
         MomentSource::UsnActivity => inspect_usn_moment(folder, moment, &now_entries),
@@ -321,22 +264,6 @@ pub async fn restore_item(window: Window, folder: String, item: TimeEntry, repla
     let dest = join_path(&folder, &item.name);
     match item.restore {
         RestoreSource::ShadowPath(from) => crate::versions::restore_version(window, from, dest, replace).await,
-        RestoreSource::GitBlob { repo, oid, rel_path } => {
-            let owner = crate::shell::owner(&window);
-            blocking(move || {
-                let mut target = PathBuf::from(&dest);
-                if target.exists() {
-                    if replace {
-                        crate::shell::recycle(owner, vec![dest.clone()]).map(drop)?;
-                    } else {
-                        target = crate::queue::free_name(&target);
-                    }
-                }
-                crate::git::extract_blob_at(&repo, &oid, &rel_path, &target)?;
-                Ok(target.to_string_lossy().into_owned())
-            })
-            .await
-        }
         RestoreSource::UsnMoved { now_path, was_path } => {
             let owner = crate::shell::owner(&window);
             blocking(move || {
@@ -368,28 +295,14 @@ pub async fn restore_item(window: Window, folder: String, item: TimeEntry, repla
     }
 }
 
-/// Materializes `item` to a read-only temporary file for Compare with today, Quick Look, or Drag-out.
+/// A file to read `item` from for Compare with today, Quick Look, or Drag-out: a read-only copy out of a shadow
+/// copy, or the file itself where the journal says it is now.
 pub async fn stage_item(item: TimeEntry) -> Result<String, String> {
     if item.dir {
         return Err("Only files can be staged for preview or comparison".into());
     }
     match item.restore {
         RestoreSource::ShadowPath(path) => crate::versions::version_copy(path).await,
-        RestoreSource::GitBlob { repo, oid, rel_path } => {
-            let name = item.name.clone();
-            blocking(move || {
-                let seq = STAGE_SEQ.fetch_add(1, Ordering::Relaxed);
-                let dir = std::env::temp_dir()
-                    .join("Glint")
-                    .join("TimeMachine")
-                    .join(format!("{}-{seq}", std::process::id()));
-                let dest = dir.join(&name);
-                crate::git::extract_blob_at(&repo, &oid, &rel_path, &dest)?;
-                set_readonly(&dest);
-                Ok(dest.to_string_lossy().into_owned())
-            })
-            .await
-        }
         RestoreSource::UsnMoved { now_path, .. } => {
             let Some(cur) = now_path.filter(|p| Path::new(p).is_file()) else {
                 return Err("File content is no longer on disk in the USN journal".into());
@@ -399,159 +312,48 @@ pub async fn stage_item(item: TimeEntry) -> Result<String, String> {
     }
 }
 
-fn set_readonly(path: &Path) {
-    if let Ok(meta) = std::fs::metadata(path) {
-        let mut perms = meta.permissions();
-        perms.set_readonly(true);
-        let _ = std::fs::set_permissions(path, perms);
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use glint_model::time_machine::merge_moments;
-    use std::process::Command;
-    use std::sync::Mutex;
-    use std::time::{Duration, Instant};
-
-    /// Every local moment for `folder`, with when the first batch and the last one arrived.
-    fn collect_local(folder: &str) -> (Vec<Moment>, Duration, Duration) {
-        let start = Instant::now();
-        let seen = Mutex::new((Vec::new(), None::<Duration>));
-        stream_local_moments(folder, &|batch| {
-            let mut seen = seen.lock().unwrap();
-            seen.1.get_or_insert_with(|| start.elapsed());
-            seen.0.extend(batch);
-        });
-        let all = start.elapsed();
-        let (moments, first) = seen.into_inner().unwrap();
-        (merge_moments(moments), first.unwrap_or(all), all)
-    }
+    use glint_model::time_machine::EntryDelta;
 
     #[test]
-    fn collects_git_moments_inspects_deleted_and_modified_and_restores() {
-        let dir = std::env::temp_dir().join(format!("glint-tm-git-{}", std::process::id()));
+    fn a_shadow_copys_folder_is_compared_with_the_folder_now() {
+        let dir = std::env::temp_dir().join(format!("glint-tm-shadow-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
+        // A plain folder stands in for the one in a shadow copy: both are listed by their path.
+        let (then, now) = (dir.join("then"), dir.join("now"));
+        std::fs::create_dir_all(&then).unwrap();
+        std::fs::create_dir_all(&now).unwrap();
+        std::fs::write(then.join("notes.txt"), "v1 notes\n").unwrap();
+        std::fs::write(then.join("deleted_later.txt"), "precious data\n").unwrap();
+        std::fs::write(now.join("notes.txt"), "v2 edited notes much longer\n").unwrap();
 
-        let git = |args: &[&str]| -> bool {
-            Command::new("git")
-                .args(args)
-                .current_dir(&dir)
-                .status()
-                .map(|s| s.success())
-                .unwrap_or(false)
+        let then = then.to_string_lossy().into_owned();
+        let moment = Moment {
+            id: "vss-test".into(),
+            timestamp_ms: 0,
+            label: "Restore point".into(),
+            detail: "C:".into(),
+            source: MomentSource::VssShadow,
+            shadow_path: Some(then.clone()),
         };
-        if !git(&["init", "-q"]) {
-            // Skip cleanly if git CLI isn't installed in a minimal test environment.
-            let _ = std::fs::remove_dir_all(&dir);
-            return;
-        }
-        git(&["config", "user.email", "test@glint.local"]);
-        git(&["config", "user.name", "Glint Test"]);
+        let diff = inspect_moment_sync(&now.to_string_lossy(), &moment).unwrap();
+        let of = |name: &str| diff.iter().find(|e| e.name == name).unwrap();
+        assert_eq!(diff.len(), 2);
+        assert_eq!(of("deleted_later.txt").delta, EntryDelta::Deleted);
+        assert_eq!(
+            of("deleted_later.txt").restore,
+            RestoreSource::ShadowPath(join_path(&then, "deleted_later.txt"))
+        );
+        assert!(matches!(of("notes.txt").delta, EntryDelta::Modified { .. }));
 
-        std::fs::write(dir.join("notes.txt"), "v1 notes\n").unwrap();
-        std::fs::write(dir.join("deleted_later.txt"), "precious data\n").unwrap();
-        assert!(git(&["add", "."]));
-        assert!(git(&["commit", "-q", "-m", "initial snapshot"]));
-
-        // Mutate working tree: modify notes.txt, delete deleted_later.txt.
-        std::fs::write(dir.join("notes.txt"), "v2 edited notes much longer\n").unwrap();
-        std::fs::remove_file(dir.join("deleted_later.txt")).unwrap();
-
-        let dir_str = dir.to_string_lossy().into_owned();
-        let moments = collect_local(&dir_str).0;
-        let git_moment = moments
-            .into_iter()
-            .find(|m| m.source == MomentSource::GitCommit)
-            .expect("should find git commit moment");
-        assert_eq!(git_moment.label, "initial snapshot");
-
-        let diff = inspect_moment_sync(&dir_str, &git_moment).expect("should diff commit against workdir");
-        let deleted = diff
-            .iter()
-            .find(|e| e.name == "deleted_later.txt")
-            .expect("deleted_later.txt should appear");
-        assert_eq!(deleted.delta, glint_model::time_machine::EntryDelta::Deleted);
-
-        let modified = diff
-            .iter()
-            .find(|e| e.name == "notes.txt")
-            .expect("notes.txt should appear");
-        assert!(matches!(
-            modified.delta,
-            glint_model::time_machine::EntryDelta::Modified { .. }
-        ));
-
-        // Stage and extract the deleted file directly via git::extract_blob_at.
-        if let RestoreSource::GitBlob { repo, oid, rel_path } = &deleted.restore {
-            let restored = dir.join("deleted_later.txt");
-            crate::git::extract_blob_at(repo, oid, rel_path, &restored).unwrap();
-            assert_eq!(std::fs::read_to_string(&restored).unwrap(), "precious data\n");
-        } else {
-            panic!("expected GitBlob restore source");
-        }
-
-        let _ = std::fs::remove_dir_all(&dir);
-    }
-
-    #[test]
-    fn moments_stream_git_first_while_the_other_sources_are_still_asked() {
-        let dir = std::env::temp_dir().join(format!("glint-tm-stream-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
-        let git = |args: &[&str]| -> bool {
-            Command::new("git")
-                .args(args)
-                .current_dir(&dir)
-                .status()
-                .map(|s| s.success())
-                .unwrap_or(false)
+        // Without its path there is nothing to compare with.
+        let lost = Moment {
+            shadow_path: None,
+            ..moment
         };
-        if !git(&["init", "-q"]) {
-            let _ = std::fs::remove_dir_all(&dir);
-            return;
-        }
-        git(&["config", "user.email", "test@glint.local"]);
-        git(&["config", "user.name", "Glint Test"]);
-        for n in 0..20 {
-            std::fs::write(
-                dir.join(format!("f{n}.txt")),
-                format!(
-                    "v{n}
-"
-                ),
-            )
-            .unwrap();
-            assert!(git(&["add", "."]));
-            assert!(git(&["commit", "-q", "-m", &format!("commit {n}")]));
-        }
-        let folder = dir.to_string_lossy().into_owned();
-
-        // One after another, as 0.15 asked.
-        let start = Instant::now();
-        let mut sequential = vss_moments(&folder);
-        let vss_done = start.elapsed();
-        sequential.extend(git_moments(&folder));
-        let git_done = start.elapsed();
-        sequential.extend(usn_moments(&folder));
-        let sequential_all = start.elapsed();
-
-        let (streamed, first, all) = collect_local(&folder);
-        println!(
-            "moments: sequential vss {vss_done:?}, +git {git_done:?} (first Git stops), +usn {sequential_all:?} (all) |              streamed first batch {first:?}, all {all:?}"
-        );
-        assert_eq!(
-            streamed.iter().filter(|m| m.source == MomentSource::GitCommit).count(),
-            20
-        );
-        assert_eq!(
-            merge_moments(sequential),
-            streamed,
-            "the same moments, in the same order"
-        );
-        assert!(first <= all);
-        let _ = std::fs::remove_dir_all(&dir);
+        assert!(inspect_moment_sync(&now.to_string_lossy(), &lost).is_err());
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }

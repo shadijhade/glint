@@ -1,5 +1,5 @@
 //! The head's smart button: History appears at the end of a folder's head only when Time Machine would have something
-//! to scrub (`glint_core::lens::has_history`: a Git repository, a shadow copy), asked once per folder in the
+//! to scrub (`glint_core::lens::has_history`: a shadow copy), asked once per folder in the
 //! background and kept a minute; never as an always-on icon that opens an empty panel.
 //!
 //! While its panel is open the button stays, lit, so it can be closed where it was opened. Until the answer is known

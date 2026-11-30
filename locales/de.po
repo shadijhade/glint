@@ -582,11 +582,9 @@ msgstr ""
 "tun kann"
 
 #: crates/glint-ui/src/actions.rs
-msgid ""
-"Time Machine: scrub this folder back through shadow copies, Git, and backups"
+msgid "Time Machine: scrub this folder back through shadow copies and backups"
 msgstr ""
-"Zeitmaschine: diesen Ordner durch Schattenkopien, Git und Sicherungen "
-"zurückspulen"
+"Zeitmaschine: diesen Ordner durch Schattenkopien und Sicherungen zurückspulen"
 
 #: crates/glint-ui/src/actions.rs
 msgid ""
@@ -7657,10 +7655,6 @@ msgid "Windows Restore"
 msgstr "Windows-Wiederherstellung"
 
 #: crates/glint-ui/src/components/time_machine/mod.rs
-msgid "Git"
-msgstr "Git"
-
-#: crates/glint-ui/src/components/time_machine/mod.rs
 msgid "Journal"
 msgstr "Journal"
 
@@ -7689,8 +7683,8 @@ msgid "Newer snapshot (Right arrow)"
 msgstr "Neuerer Snapshot (Pfeil rechts)"
 
 #: crates/glint-ui/src/components/time_machine/mod.rs
-msgid "Scanning snapshots, Git commits, and backups…"
-msgstr "Snapshots, Git-Commits und Sicherungen werden durchsucht…"
+msgid "Scanning snapshots and backups…"
+msgstr "Snapshots und Sicherungen werden durchsucht…"
 
 #: crates/glint-ui/src/components/time_machine/mod.rs
 #: crates/glint-ui/src/dialogs/cleanup.rs
@@ -7728,11 +7722,10 @@ msgstr "Noch keine früheren Versionen"
 
 #: crates/glint-ui/src/components/time_machine/mod.rs
 msgid ""
-"Turn on File History, use Git or set up backups to browse how this folder "
-"looked."
+"Turn on File History or set up backups to browse how this folder looked."
 msgstr ""
-"Schalten Sie den Dateiversionsverlauf ein, verwenden Sie Git oder richten "
-"Sie Sicherungen ein, um zu sehen, wie dieser Ordner aussah."
+"Schalten Sie den Dateiversionsverlauf ein oder richten Sie Sicherungen ein, "
+"um zu sehen, wie dieser Ordner aussah."
 
 #: crates/glint-ui/src/components/time_machine/mod.rs
 msgid "No matching items in this snapshot"
@@ -7799,10 +7792,6 @@ msgstr "vor 1 Jahr"
 #: crates/glint-ui/src/components/time_machine/rail.rs
 msgid "{n} years ago"
 msgstr "vor {n} Jahren"
-
-#: crates/glint-ui/src/components/time_machine/rail.rs
-msgid "Git commit {id}"
-msgstr "Git-Commit {id}"
 
 #: crates/glint-ui/src/components/time_machine/rail.rs
 msgid "Windows {kind} of {drive}"
@@ -10631,6 +10620,29 @@ msgstr ""
 #: crates/glint-ui/src/workspace.rs
 msgid "Properties are for files on disk"
 msgstr "Eigenschaften gibt es für Dateien auf dem Datenträger"
+
+#~ msgid ""
+#~ "Time Machine: scrub this folder back through shadow copies, Git, and "
+#~ "backups"
+#~ msgstr ""
+#~ "Zeitmaschine: diesen Ordner durch Schattenkopien, Git und Sicherungen "
+#~ "zurückspulen"
+
+#~ msgid "Git"
+#~ msgstr "Git"
+
+#~ msgid "Scanning snapshots, Git commits, and backups…"
+#~ msgstr "Snapshots, Git-Commits und Sicherungen werden durchsucht…"
+
+#~ msgid ""
+#~ "Turn on File History, use Git or set up backups to browse how this folder "
+#~ "looked."
+#~ msgstr ""
+#~ "Schalten Sie den Dateiversionsverlauf ein, verwenden Sie Git oder richten "
+#~ "Sie Sicherungen ein, um zu sehen, wie dieser Ordner aussah."
+
+#~ msgid "Git commit {id}"
+#~ msgstr "Git-Commit {id}"
 
 #~ msgid "Git status"
 #~ msgstr "Git-Status"

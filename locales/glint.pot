@@ -574,8 +574,7 @@ msgid ""
 msgstr ""
 
 #: crates/glint-ui/src/actions.rs
-msgid ""
-"Time Machine: scrub this folder back through shadow copies, Git, and backups"
+msgid "Time Machine: scrub this folder back through shadow copies and backups"
 msgstr ""
 
 #: crates/glint-ui/src/actions.rs
@@ -7339,10 +7338,6 @@ msgid "Windows Restore"
 msgstr ""
 
 #: crates/glint-ui/src/components/time_machine/mod.rs
-msgid "Git"
-msgstr ""
-
-#: crates/glint-ui/src/components/time_machine/mod.rs
 msgid "Journal"
 msgstr ""
 
@@ -7371,7 +7366,7 @@ msgid "Newer snapshot (Right arrow)"
 msgstr ""
 
 #: crates/glint-ui/src/components/time_machine/mod.rs
-msgid "Scanning snapshots, Git commits, and backups…"
+msgid "Scanning snapshots and backups…"
 msgstr ""
 
 #: crates/glint-ui/src/components/time_machine/mod.rs
@@ -7410,8 +7405,7 @@ msgstr ""
 
 #: crates/glint-ui/src/components/time_machine/mod.rs
 msgid ""
-"Turn on File History, use Git or set up backups to browse how this folder "
-"looked."
+"Turn on File History or set up backups to browse how this folder looked."
 msgstr ""
 
 #: crates/glint-ui/src/components/time_machine/mod.rs
@@ -7476,10 +7470,6 @@ msgstr ""
 
 #: crates/glint-ui/src/components/time_machine/rail.rs
 msgid "{n} years ago"
-msgstr ""
-
-#: crates/glint-ui/src/components/time_machine/rail.rs
-msgid "Git commit {id}"
 msgstr ""
 
 #: crates/glint-ui/src/components/time_machine/rail.rs

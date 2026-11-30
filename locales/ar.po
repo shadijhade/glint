@@ -579,9 +579,8 @@ msgid ""
 msgstr "فتح درج السلة أو إغلاقه: ما فيها وما يمكن فعله به"
 
 #: crates/glint-ui/src/actions.rs
-msgid ""
-"Time Machine: scrub this folder back through shadow copies, Git, and backups"
-msgstr "آلة الزمن: تصفّح ماضي هذا المجلد عبر نُسخ الظل وGit والنسخ الاحتياطية"
+msgid "Time Machine: scrub this folder back through shadow copies and backups"
+msgstr "آلة الزمن: تصفّح ماضي هذا المجلد عبر نُسخ الظل والنسخ الاحتياطية"
 
 #: crates/glint-ui/src/actions.rs
 msgid ""
@@ -7683,10 +7682,6 @@ msgid "Windows Restore"
 msgstr "استعادة Windows"
 
 #: crates/glint-ui/src/components/time_machine/mod.rs
-msgid "Git"
-msgstr "Git"
-
-#: crates/glint-ui/src/components/time_machine/mod.rs
 msgid "Journal"
 msgstr "سجل التغييرات"
 
@@ -7715,8 +7710,8 @@ msgid "Newer snapshot (Right arrow)"
 msgstr "لقطة أحدث (السهم الأيسر)"
 
 #: crates/glint-ui/src/components/time_machine/mod.rs
-msgid "Scanning snapshots, Git commits, and backups…"
-msgstr "جارٍ فحص اللقطات وإيداعات Git والنسخ الاحتياطية…"
+msgid "Scanning snapshots and backups…"
+msgstr "جارٍ فحص اللقطات والنسخ الاحتياطية…"
 
 #: crates/glint-ui/src/components/time_machine/mod.rs
 #: crates/glint-ui/src/dialogs/cleanup.rs
@@ -7754,11 +7749,9 @@ msgstr "لا توجد إصدارات سابقة بعد"
 
 #: crates/glint-ui/src/components/time_machine/mod.rs
 msgid ""
-"Turn on File History, use Git or set up backups to browse how this folder "
-"looked."
+"Turn on File History or set up backups to browse how this folder looked."
 msgstr ""
-"شغّل «محفوظات الملفات»، أو استخدم Git، أو أعدّ نسخًا احتياطية لتصفح ما كان "
-"عليه هذا المجلد."
+"شغّل «محفوظات الملفات»، أو أعدّ نسخًا احتياطية لتصفح ما كان عليه هذا المجلد."
 
 #: crates/glint-ui/src/components/time_machine/mod.rs
 msgid "No matching items in this snapshot"
@@ -7823,10 +7816,6 @@ msgstr "منذ سنة"
 #: crates/glint-ui/src/components/time_machine/rail.rs
 msgid "{n} years ago"
 msgstr "منذ {n} سنة"
-
-#: crates/glint-ui/src/components/time_machine/rail.rs
-msgid "Git commit {id}"
-msgstr "إيداع Git {id}"
 
 #: crates/glint-ui/src/components/time_machine/rail.rs
 msgid "Windows {kind} of {drive}"
@@ -10778,6 +10767,28 @@ msgstr "لعنصر داخل أرشيف، يعرض جزء المعاينة (Alt+P
 #: crates/glint-ui/src/workspace.rs
 msgid "Properties are for files on disk"
 msgstr "الخصائص متاحة للملفات الموجودة على القرص"
+
+#~ msgid ""
+#~ "Time Machine: scrub this folder back through shadow copies, Git, and "
+#~ "backups"
+#~ msgstr ""
+#~ "آلة الزمن: تصفّح ماضي هذا المجلد عبر نُسخ الظل وGit والنسخ الاحتياطية"
+
+#~ msgid "Git"
+#~ msgstr "Git"
+
+#~ msgid "Scanning snapshots, Git commits, and backups…"
+#~ msgstr "جارٍ فحص اللقطات وإيداعات Git والنسخ الاحتياطية…"
+
+#~ msgid ""
+#~ "Turn on File History, use Git or set up backups to browse how this folder "
+#~ "looked."
+#~ msgstr ""
+#~ "شغّل «محفوظات الملفات»، أو استخدم Git، أو أعدّ نسخًا احتياطية لتصفح ما "
+#~ "كان عليه هذا المجلد."
+
+#~ msgid "Git commit {id}"
+#~ msgstr "إيداع Git {id}"
 
 #~ msgid "Git status"
 #~ msgstr "حالة Git"

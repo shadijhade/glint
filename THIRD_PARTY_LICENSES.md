@@ -543,7 +543,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 | Crate | Version | Used for | License |
 | :--- | :--- | :--- | :--- |
-| [gitoxide](https://github.com/GitoxideLabs/gitoxide) (`gix` and its `gix-*` crates) | 0.90.0 | Reading Git repositories: a folder's commits, and files out of them | MIT or Apache-2.0 |
+| [gitoxide](https://github.com/GitoxideLabs/gitoxide) (`gix` and its `gix-*` crates) | 0.90.0 | Ships the line diff below | MIT or Apache-2.0 |
 | [gix-imara-diff](https://github.com/GitoxideLabs/gitoxide) (imara-diff, as gitoxide ships it) | 0.3.2 | Line diffs | Apache-2.0 |
 
 The Apache License 2.0 is reproduced in full under [pdu](#pdu) above.

@@ -1,7 +1,7 @@
 //! Space on a historical row: Quick Look over Time Machine, showing that version of the file.
 //!
-//! The version is staged first (`glint_core::time_machine::stage_item` copies it from the Git object, the shadow
-//! copy or the backup into a read-only temporary file, off the UI thread) and then shown by the same previewer
+//! The version is staged first (`glint_core::time_machine::stage_item` copies it out of the shadow copy into a
+//! read-only temporary file, off the UI thread) and then shown by the same previewer
 //! Quick Look uses ([`EntryView`] in [`Place::QuickLook`]), in a dialog of its own, so Time Machine stays
 //! where it is underneath. Quick Look proper follows the explorer's selection, which has nothing to do with a
 //! file that only exists in the past; this host takes the same keys (context `QuickLook`): Escape and Space close it

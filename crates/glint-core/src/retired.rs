@@ -2,8 +2,8 @@
 //! learned, paired devices' key and pairings, and the built-in Typst's previews; 0.13's retired tools; 0.14's book
 //! reader's saved places and the mail viewer's saved attachments; 0.14's content index; the live portals of 0.15 to
 //! 0.18 and the remotes shown in File Explorer until 0.18; the tools and Whisper's model that features removed after
-//! 0.18 downloaded, what the MCP server kept, the copies that comparing a file with its last commit made until 0.18,
-//! and the handler of the `glint://` links of 0.15 to 0.18. [`sweep`] deletes exactly those, once per start, on a
+//! 0.18 downloaded, what the MCP server kept, the copies of committed files that comparing and Time Machine made until
+//! 0.18, and the handler of the `glint://` links of 0.15 to 0.18. [`sweep`] deletes exactly those, once per start, on a
 //! background thread (startup.rs in glint-ui), and nothing else.
 
 use glint_model::cut::after_prefix;
@@ -97,8 +97,10 @@ const RETIRED_TEMP: &[&str] = &[
     // Where the mail viewer saved an attachment to open it with its app (attachments.rs, marked as from the
     // internet), one folder a time.
     "Glint attachments",
-    // Files as they were in their last commit, copied to compare them with the ones on disk (git.rs).
+    // Files as they were in a Git commit: copied to compare them with the ones on disk (git.rs), and by Time
+    // Machine, read-only.
     "Glint/head",
+    "Glint/TimeMachine",
 ];
 
 /// Deletes what the removed features left in Glint's data folders, if they're there, and the links' handler.
@@ -393,9 +395,19 @@ mod tests {
         let (head, archives) = (temp.join("Glint").join("head"), temp.join("Glint").join("archives"));
         fs::create_dir_all(head.join("4321-0")).unwrap();
         fs::write(head.join("4321-0").join("notes.txt"), "before").unwrap();
+        let staged = temp.join("Glint").join("TimeMachine");
+        let version = staged.join("4321-1").join("notes.txt");
+        fs::create_dir_all(staged.join("4321-1")).unwrap();
+        fs::write(&version, "older").unwrap();
+        let mut permissions = fs::metadata(&version).unwrap().permissions();
+        permissions.set_readonly(true);
+        fs::set_permissions(&version, permissions).unwrap();
         fs::create_dir_all(&archives).unwrap();
         fs::write(temp.join("other.txt"), "mine").unwrap();
-        assert_eq!(sweep_in(&temp, RETIRED_TEMP), [temp.join("Glint attachments"), head]);
+        assert_eq!(
+            sweep_in(&temp, RETIRED_TEMP),
+            [temp.join("Glint attachments"), head, staged]
+        );
         assert!(
             archives.exists() && temp.join("other.txt").exists(),
             "nothing else in the temp folder goes"

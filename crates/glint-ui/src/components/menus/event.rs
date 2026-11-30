@@ -150,7 +150,7 @@ pub enum MenuEvent {
     CheckSums { path: String },
     /// "Recent changes" in a folder.
     Timeline { folder: String },
-    /// "Time Machine scrubber" in a folder (shadow copies, Git commits, backups, journal).
+    /// "Time Machine scrubber" in a folder (shadow copies, journal).
     OpenTimeMachine { folder: String },
     /// "Moved and deleted here".
     History { folder: String },

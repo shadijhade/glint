@@ -9,8 +9,9 @@ use std::sync::{LazyLock, Mutex};
 /// moment (the service, or VSS itself), and a new one a minute ago isn't worth asking again for.
 static SHADOWS: LazyLock<Mutex<HashMap<String, Vec<String>>>> = LazyLock::new(Default::default);
 
-/// Whether a shadow copy of `folder`'s drive holds the folder.
-fn in_a_shadow_copy(folder: &str) -> bool {
+/// Whether `folder` has something for Time Machine to scrub: a shadow copy that has it. (The change journal isn't
+/// asked: it is the slowest source.)
+pub fn has_history(folder: &str) -> bool {
     let Ok(norm) = crate::fsx::normalize(folder) else {
         return false;
     };
@@ -35,11 +36,4 @@ fn in_a_shadow_copy(folder: &str) -> bool {
     roots
         .iter()
         .any(|root| crate::fsx::stat(&format!("{root}{rest}")).is_some_and(|s| s.dir))
-}
-
-/// Whether `folder` has something for Time Machine to scrub: a Git repository with a commit that holds it, or a
-/// shadow copy that has it. (The change journal isn't asked: it is the slowest
-/// source and rarely the only one.)
-pub fn has_history(folder: &str) -> bool {
-    crate::git::folder_has_commits(folder) || in_a_shadow_copy(folder)
 }

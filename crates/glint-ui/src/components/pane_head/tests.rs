@@ -180,7 +180,7 @@ fn the_band_is_the_whole_width_and_no_part_is_too_thin_to_see() {
 use super::lenses::Lens;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-/// Folders for the buttons: no pictures, three, twenty, five, and a repository.
+/// Folders for the buttons: no pictures, three, twenty, five, and one with a history.
 fn photo_disk() -> FakeDisk {
     let disk = FakeDisk::new();
     disk.folder("C:\\Empty", Vec::new());
@@ -287,7 +287,7 @@ fn a_folder_with_a_history_offers_it_once_known_and_not_before(cx: &mut TestAppC
     assert_eq!(
         asked.history.load(Ordering::SeqCst),
         3,
-        "the repository (twice: its answer was dropped by the test), the other folder once; coming back asks nothing"
+        "C:\\Repo (twice: its answer was dropped by the test), the other folder once; coming back asks nothing"
     );
     assert_eq!(lenses_of(&head, &mut visual), [Lens::History]);
 }

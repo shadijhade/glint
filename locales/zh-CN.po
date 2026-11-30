@@ -575,9 +575,8 @@ msgid ""
 msgstr "打开或关闭收集篮抽屉：里面装了什么，以及如何处置"
 
 #: crates/glint-ui/src/actions.rs
-msgid ""
-"Time Machine: scrub this folder back through shadow copies, Git, and backups"
-msgstr "时光机：通过卷影副本、Git 和备份回溯此文件夹"
+msgid "Time Machine: scrub this folder back through shadow copies and backups"
+msgstr "时光机：通过卷影副本和备份回溯此文件夹"
 
 #: crates/glint-ui/src/actions.rs
 msgid ""
@@ -7362,10 +7361,6 @@ msgid "Windows Restore"
 msgstr "Windows 还原"
 
 #: crates/glint-ui/src/components/time_machine/mod.rs
-msgid "Git"
-msgstr "Git"
-
-#: crates/glint-ui/src/components/time_machine/mod.rs
 msgid "Journal"
 msgstr "日志"
 
@@ -7394,8 +7389,8 @@ msgid "Newer snapshot (Right arrow)"
 msgstr "更新的快照（右箭头）"
 
 #: crates/glint-ui/src/components/time_machine/mod.rs
-msgid "Scanning snapshots, Git commits, and backups…"
-msgstr "正在扫描快照、Git 提交和备份…"
+msgid "Scanning snapshots and backups…"
+msgstr "正在扫描快照和备份…"
 
 #: crates/glint-ui/src/components/time_machine/mod.rs
 #: crates/glint-ui/src/dialogs/cleanup.rs
@@ -7433,9 +7428,8 @@ msgstr "还没有早期版本"
 
 #: crates/glint-ui/src/components/time_machine/mod.rs
 msgid ""
-"Turn on File History, use Git or set up backups to browse how this folder "
-"looked."
-msgstr "开启文件历史记录、使用 Git 或设置备份，以浏览此文件夹过去的样子。"
+"Turn on File History or set up backups to browse how this folder looked."
+msgstr "开启文件历史记录或设置备份，以浏览此文件夹过去的样子。"
 
 #: crates/glint-ui/src/components/time_machine/mod.rs
 msgid "No matching items in this snapshot"
@@ -7500,10 +7494,6 @@ msgstr "1 年前"
 #: crates/glint-ui/src/components/time_machine/rail.rs
 msgid "{n} years ago"
 msgstr "{n} 年前"
-
-#: crates/glint-ui/src/components/time_machine/rail.rs
-msgid "Git commit {id}"
-msgstr "Git 提交 {id}"
 
 #: crates/glint-ui/src/components/time_machine/rail.rs
 msgid "Windows {kind} of {drive}"
@@ -10200,6 +10190,25 @@ msgstr "对于压缩包内的内容，预览窗格（Alt+P）显示其详情。"
 #: crates/glint-ui/src/workspace.rs
 msgid "Properties are for files on disk"
 msgstr "属性适用于磁盘上的文件"
+
+#~ msgid ""
+#~ "Time Machine: scrub this folder back through shadow copies, Git, and "
+#~ "backups"
+#~ msgstr "时光机：通过卷影副本、Git 和备份回溯此文件夹"
+
+#~ msgid "Git"
+#~ msgstr "Git"
+
+#~ msgid "Scanning snapshots, Git commits, and backups…"
+#~ msgstr "正在扫描快照、Git 提交和备份…"
+
+#~ msgid ""
+#~ "Turn on File History, use Git or set up backups to browse how this folder "
+#~ "looked."
+#~ msgstr "开启文件历史记录、使用 Git 或设置备份，以浏览此文件夹过去的样子。"
+
+#~ msgid "Git commit {id}"
+#~ msgstr "Git 提交 {id}"
 
 #~ msgid "Git status"
 #~ msgstr "Git 状态"

@@ -1,6 +1,7 @@
 //! Pure data model and diff logic for the Live Folder Time-Machine Scrubber.
 //!
-//! Unifies snapshots from Windows Shadow Copies (VSS), Git commits and the NTFS USN journal into a single timeline of [`Moment`]s and [`TimeEntry`] diffs.
+//! Unifies Windows' shadow copies (VSS) and the NTFS USN journal into a single timeline of [`Moment`]s and
+//! [`TimeEntry`] diffs.
 
 use crate::entries::{FileEntry, natural_compare};
 use std::collections::{HashMap, HashSet};
@@ -9,7 +10,6 @@ use std::collections::{HashMap, HashSet};
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum MomentSource {
     VssShadow,
-    GitCommit,
     UsnActivity,
 }
 
@@ -18,7 +18,6 @@ impl MomentSource {
     pub fn label(self) -> &'static str {
         match self {
             MomentSource::VssShadow => "Windows Restore",
-            MomentSource::GitCommit => "Git",
             MomentSource::UsnActivity => "Journal",
         }
     }
@@ -28,14 +27,12 @@ impl MomentSource {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Moment {
     pub id: String,
-    /// Unix milliseconds when this snapshot or commit was recorded.
+    /// Unix milliseconds: when the snapshot was taken, or the journal's last change of its day.
     pub timestamp_ms: i64,
     pub label: String,
     pub detail: String,
     pub source: MomentSource,
     pub shadow_path: Option<String>,
-    pub commit_oid: Option<String>,
-    pub repo_root: Option<String>,
 }
 
 /// How an entry at a past [`Moment`] compares to the live folder today.
@@ -51,15 +48,7 @@ pub enum EntryDelta {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum RestoreSource {
     ShadowPath(String),
-    GitBlob {
-        repo: String,
-        oid: String,
-        rel_path: String,
-    },
-    UsnMoved {
-        now_path: Option<String>,
-        was_path: String,
-    },
+    UsnMoved { now_path: Option<String>, was_path: String },
 }
 
 /// One file or folder as it appeared at a past [`Moment`], paired with its delta vs today.
@@ -214,13 +203,11 @@ mod tests {
             detail: String::new(),
             source,
             shadow_path: None,
-            commit_oid: None,
-            repo_root: None,
         };
         let merged = merge_moments(vec![
-            m("c1", 100, MomentSource::GitCommit),
+            m("c1", 100, MomentSource::VssShadow),
             m("c2", 300, MomentSource::VssShadow),
-            m("c1", 100, MomentSource::GitCommit),
+            m("c1", 100, MomentSource::VssShadow),
             m("c3", 200, MomentSource::UsnActivity),
         ]);
         let ids: Vec<&str> = merged.iter().map(|x| x.id.as_str()).collect();

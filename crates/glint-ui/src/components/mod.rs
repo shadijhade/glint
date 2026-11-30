@@ -56,7 +56,7 @@ pub mod status_bar;
 pub mod tab_strip;
 /// This PC: drives and their space.
 pub mod this_pc;
-/// Live Folder Time-Machine Scrubber: shadow copies, Git commits, backups, and USN activity on a timeline.
+/// Live Folder Time-Machine Scrubber: shadow copies and USN activity on a timeline.
 pub mod time_machine;
 /// What a drag of pictures or videos out of a pane delivers, chosen mid-drag (Tab, or the pointer over a chip).
 /// Small things drawn for the dock: a rolling number, a spark line, the glint's ring.

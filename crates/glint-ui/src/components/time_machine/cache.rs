@@ -1,7 +1,7 @@
 //! The scrubbing cache: what each stop of a folder's timeline showed the last time it was read.
 //!
-//! Reading a stop means walking a Git tree, a shadow copy's folder or a backup's listing, and diffing it against
-//! the live folder. Stepping back and forth with the arrow keys would do that again at every step, so the model
+//! Reading a stop means listing a shadow copy's folder or asking the change journal, and diffing it against the
+//! live folder. Stepping back and forth with the arrow keys would do that again at every step, so the model
 //! keeps the last few results for each tab (this is one tab's) and reads the stops either side of the one shown
 //! ahead of time. Bounded in stops and in rows, least recently used out first, and every result is only trusted
 //! for a minute: it was diffed against the folder as it was then.
@@ -137,10 +137,8 @@ mod tests {
             timestamp_ms: 1,
             label: String::new(),
             detail: String::new(),
-            source: MomentSource::GitCommit,
+            source: MomentSource::VssShadow,
             shadow_path: None,
-            commit_oid: None,
-            repo_root: None,
         }
     }
 

@@ -17,12 +17,10 @@ fn moment(id: &str, ts: i64, source: MomentSource) -> Moment {
     Moment {
         id: id.into(),
         timestamp_ms: ts,
-        label: format!("label {id}"),
+        label: "Restore point".into(),
         detail: id.chars().take(7).collect(),
         source,
         shadow_path: matches!(source, MomentSource::VssShadow).then(|| format!("\\\\?\\shadow\\{id}")),
-        commit_oid: matches!(source, MomentSource::GitCommit).then(|| id.to_string()),
-        repo_root: matches!(source, MomentSource::GitCommit).then(|| "C:\\Work".to_string()),
     }
 }
 
@@ -167,7 +165,7 @@ fn selected_id(visual: &mut VisualTestContext, tab: TabId) -> String {
 fn scrubber_loads_moments_switches_filters_and_emits_restore_and_compare(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut fake = Fake::new(vec![
-        moment("m-new", 2_000_000_000_000, MomentSource::GitCommit),
+        moment("m-new", 2_000_000_000_000, MomentSource::UsnActivity),
         moment("m-old", 1_000_000_000_000, MomentSource::VssShadow),
     ]);
     let restored = fake.restored.clone();
@@ -226,13 +224,13 @@ fn the_first_stops_show_while_slower_sources_are_still_asked_and_the_selection_s
     let _guard = testing::lock();
     let (open_gate, gate) = async_channel::bounded::<()>(1);
     let mut fake = Fake::new(vec![
-        moment("git-b", 2_000_000_000_000, MomentSource::GitCommit),
-        moment("git-a", 1_800_000_000_000, MomentSource::GitCommit),
+        moment("vss-b", 2_000_000_000_000, MomentSource::VssShadow),
+        moment("vss-a", 1_800_000_000_000, MomentSource::VssShadow),
     ]);
-    // The slower source brings a stop newer than anything Git had, and one older.
+    // The slower source brings a stop newer than anything the first had, and one older.
     fake.later = vec![
-        moment("vss-new", 2_100_000_000_000, MomentSource::VssShadow),
-        moment("vss-old", 1_000_000_000_000, MomentSource::VssShadow),
+        moment("usn-new", 2_100_000_000_000, MomentSource::UsnActivity),
+        moment("usn-old", 1_000_000_000_000, MomentSource::UsnActivity),
     ];
     fake.gate = Some(gate);
     let (_view, mut visual, tab, _) = open(cx, fake.source());
@@ -241,24 +239,28 @@ fn the_first_stops_show_while_slower_sources_are_still_asked_and_the_selection_s
     let state = tab_state(&mut visual, tab);
     assert!(state.moments_loading, "a source has not answered yet");
     assert_eq!(state.moments.len(), 2);
-    assert_eq!(state.selected_moment().map(|m| m.id.as_str()), Some("git-b"));
+    assert_eq!(state.selected_moment().map(|m| m.id.as_str()), Some("vss-b"));
     assert_eq!(
         state.entries.len(),
         2,
         "the first stop was read while the others are asked"
     );
     visual.update(|window, cx| window.render_frame(cx));
-    assert!(visual.update(|window, _| window.try_find_by_label("Git commit git-b, just now").is_some()));
+    assert!(visual.update(|window, _| {
+        window
+            .try_find_by_label("Windows restore point of vss-b, just now")
+            .is_some()
+    }));
 
     open_gate.send_blocking(()).unwrap();
     visual.run_until_parked();
     let state = tab_state(&mut visual, tab);
     assert!(!state.moments_loading);
     let ids: Vec<_> = state.moments.iter().map(|m| m.id.as_str()).collect();
-    assert_eq!(ids, ["vss-old", "git-a", "git-b", "vss-new"], "merged, oldest first");
+    assert_eq!(ids, ["usn-old", "vss-a", "vss-b", "usn-new"], "merged, oldest first");
     assert_eq!(
         selected_id(&mut visual, tab),
-        "git-b",
+        "vss-b",
         "the stop on screen stays selected"
     );
 }
@@ -270,9 +272,9 @@ fn stepping_back_and_forth_shows_kept_stops_at_once_and_reads_each_stop_once(cx:
         .rev()
         .map(|i| {
             moment(
-                &format!("git-{i}"),
+                &format!("vss-{i}"),
                 1_000_000_000_000 + i * 1_000_000,
-                MomentSource::GitCommit,
+                MomentSource::VssShadow,
             )
         })
         .collect();
@@ -330,9 +332,9 @@ fn the_rail_has_a_named_tick_per_stop_and_the_keys_move_the_playhead(cx: &mut Te
     let (_view, mut visual, tab, _) = open(
         cx,
         Fake::new(vec![
-            moment("3f2a1c9", now - 2 * hour, MomentSource::GitCommit),
-            moment("aaaaaaa", now - 30 * hour, MomentSource::GitCommit),
-            moment("vss-1", now - 100 * hour, MomentSource::VssShadow),
+            moment("vss-2", now - 2 * hour, MomentSource::VssShadow),
+            moment("vss-1", now - 30 * hour, MomentSource::VssShadow),
+            moment("usn-1", now - 100 * hour, MomentSource::UsnActivity),
         ])
         .source(),
     );
@@ -340,8 +342,9 @@ fn the_rail_has_a_named_tick_per_stop_and_the_keys_move_the_playhead(cx: &mut Te
     let named = |visual: &mut VisualTestContext, label: &str| {
         visual.update(|window, _| window.try_find_by_label(label).is_some())
     };
-    assert!(named(&mut visual, "Git commit 3f2a1c9, 2 hours ago"));
-    assert!(named(&mut visual, "Git commit aaaaaaa, 1 day ago"));
+    assert!(named(&mut visual, "Windows restore point of vss-2, 2 hours ago"));
+    assert!(named(&mut visual, "Windows restore point of vss-1, 1 day ago"));
+    assert!(named(&mut visual, "Journal activity, usn-1, 4 days ago"));
     assert!(named(&mut visual, "Time Machine position"));
     assert_eq!(
         visual.update(|window, _| window
@@ -349,7 +352,7 @@ fn the_rail_has_a_named_tick_per_stop_and_the_keys_move_the_playhead(cx: &mut Te
             .iter()
             .filter(|e| e
                 .label()
-                .is_some_and(|l| l.starts_with("Git commit") || (l.starts_with("Windows") && l != "Windows Restore")))
+                .is_some_and(|l| l.starts_with("Windows restore point") || l.starts_with("Journal activity")))
             .count()),
         3
     );
@@ -376,11 +379,11 @@ fn dragging_the_playhead_snaps_to_stops_ticks_a_detent_for_each_and_reads_where_
     let day = 86_400_000;
     let base = 1_700_000_000_000;
     let fake = Fake::new(vec![
-        moment("m4", base + 40 * day, MomentSource::GitCommit),
-        moment("m3", base + 30 * day, MomentSource::GitCommit),
-        moment("m2", base + 20 * day, MomentSource::GitCommit),
-        moment("m1", base + 10 * day, MomentSource::GitCommit),
-        moment("m0", base, MomentSource::GitCommit),
+        moment("m4", base + 40 * day, MomentSource::VssShadow),
+        moment("m3", base + 30 * day, MomentSource::VssShadow),
+        moment("m2", base + 20 * day, MomentSource::VssShadow),
+        moment("m1", base + 10 * day, MomentSource::VssShadow),
+        moment("m0", base, MomentSource::VssShadow),
     ]);
     let reads = fake.reads.clone();
     let (view, mut visual, tab, _) = open(cx, fake.source());
@@ -388,16 +391,14 @@ fn dragging_the_playhead_snaps_to_stops_ticks_a_detent_for_each_and_reads_where_
     assert_eq!(tab_state(&mut visual, tab).selected, 4);
 
     let at = |visual: &mut VisualTestContext, ix: usize| {
-        let name = rail::stop_name(
-            &moment(&format!("m{ix}"), base + ix as i64 * 10 * day, MomentSource::GitCommit),
-            0,
-        );
-        let _ = name;
         visual.update(|window, _| {
             window
                 .elements()
                 .into_iter()
-                .find(|e| e.label().is_some_and(|l| l.starts_with(&format!("Git commit m{ix}"))))
+                .find(|e| {
+                    e.label()
+                        .is_some_and(|l| l.starts_with(&format!("Windows restore point of m{ix}")))
+                })
                 .map(|e| e.bounds().center())
                 .unwrap()
         })
@@ -444,15 +445,15 @@ fn dragging_the_playhead_snaps_to_stops_ticks_a_detent_for_each_and_reads_where_
 }
 
 #[gpui_kit::test]
-fn source_chips_filter_the_rail_and_the_steps_and_only_show_for_sources_present(cx: &mut TestAppContext) {
+fn source_chips_filter_the_rail_and_the_steps(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let base = 1_700_000_000_000;
     let (_view, mut visual, tab, _) = open(
         cx,
         Fake::new(vec![
-            moment("g2", base + 25, MomentSource::GitCommit),
-            moment("v1", base + 20, MomentSource::VssShadow),
-            moment("g1", base + 10, MomentSource::GitCommit),
+            moment("v2", base + 25, MomentSource::VssShadow),
+            moment("j1", base + 20, MomentSource::UsnActivity),
+            moment("v1", base + 10, MomentSource::VssShadow),
         ])
         .source(),
     );
@@ -460,9 +461,9 @@ fn source_chips_filter_the_rail_and_the_steps_and_only_show_for_sources_present(
     let state = tab_state(&mut visual, tab);
     assert_eq!(
         state.sources_present(),
-        [MomentSource::GitCommit, MomentSource::VssShadow]
+        [MomentSource::VssShadow, MomentSource::UsnActivity]
     );
-    for label in ["All", "Git", "Windows Restore"] {
+    for label in ["All", "Windows Restore", "Journal"] {
         assert!(
             visual.update(|window, _| window
                 .find_all_by_label(label)
@@ -471,27 +472,27 @@ fn source_chips_filter_the_rail_and_the_steps_and_only_show_for_sources_present(
             "chip {label}"
         );
     }
-    assert!(
-        visual.update(|window, _| window.try_find_by_label("Journal").is_none()),
-        "no journal stops, no chip"
-    );
 
-    // Windows Restore: the rail keeps one stop, and the selection moves to it.
+    // Journal: the rail keeps one stop, and the selection moves to it.
     visual.update(|window, cx| window.click(("tm-source", 1usize), cx));
     visual.run_until_parked();
     let state = tab_state(&mut visual, tab);
-    assert_eq!(state.source_filter, Some(MomentSource::VssShadow));
+    assert_eq!(state.source_filter, Some(MomentSource::UsnActivity));
     assert_eq!(state.visible().len(), 1);
-    assert_eq!(selected_id(&mut visual, tab), "v1");
+    assert_eq!(selected_id(&mut visual, tab), "j1");
     visual.update(|window, cx| window.render_frame(cx));
-    assert!(visual.update(|window, _| window.try_find_by_label("Git commit g2, just now").is_none()));
+    assert!(visual.update(|window, _| {
+        window
+            .try_find_by_label("Windows restore point of v2, just now")
+            .is_none()
+    }));
 
-    // Git: stepping goes between the commits only, skipping the restore point between them.
+    // Windows Restore: stepping goes between the restore points only, skipping the journal's stop between them.
     visual.update(|window, cx| window.click(("tm-source", 0usize), cx));
     visual.run_until_parked();
-    assert_eq!(selected_id(&mut visual, tab), "g2", "the nearest Git stop in time");
+    assert_eq!(selected_id(&mut visual, tab), "v2", "the nearest restore point in time");
     visual.update(|window, cx| window.press("left", cx));
-    assert_eq!(selected_id(&mut visual, tab), "g1");
+    assert_eq!(selected_id(&mut visual, tab), "v1");
 
     // All again; the filter is the tab's, and survives the folder changing under it.
     visual.update(|window, cx| window.click("tm-source-all", cx));
@@ -500,7 +501,7 @@ fn source_chips_filter_the_rail_and_the_steps_and_only_show_for_sources_present(
     let model = model(&mut visual);
     visual.update(|_, cx| model.update(cx, |m, cx| m.load_folder(tab, "C:\\Work".into(), cx)));
     visual.run_until_parked();
-    assert_eq!(tab_state(&mut visual, tab).source_filter, Some(MomentSource::GitCommit));
+    assert_eq!(tab_state(&mut visual, tab).source_filter, Some(MomentSource::VssShadow));
 }
 
 #[gpui_kit::test]
@@ -508,11 +509,11 @@ fn a_single_source_has_no_chips(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let (_view, mut visual, _tab, _) = open(
         cx,
-        Fake::new(vec![moment("g1", 1_700_000_000_000, MomentSource::GitCommit)]).source(),
+        Fake::new(vec![moment("v1", 1_700_000_000_000, MomentSource::VssShadow)]).source(),
     );
     visual.update(|window, cx| window.render_frame(cx));
     assert!(visual.update(|window, _| window.try_find_by_label("Windows Restore").is_none()));
-    assert!(visual.update(|window, _| window.try_find_by_label("Git").is_none()));
+    assert!(visual.update(|window, _| window.try_find_by_label("Journal").is_none()));
 }
 
 #[gpui_kit::test]
@@ -520,7 +521,7 @@ fn space_stages_the_row_and_opens_quick_look_over_time_machine_and_escape_comes_
     let _guard = testing::lock();
     let file_path = std::env::temp_dir().join(format!("glint-tm-look-{}.txt", std::process::id()));
     std::fs::write(&file_path, "the old version\n").unwrap();
-    let mut fake = Fake::new(vec![moment("g1", 1_700_000_000_000, MomentSource::GitCommit)]);
+    let mut fake = Fake::new(vec![moment("v1", 1_700_000_000_000, MomentSource::VssShadow)]);
     fake.stage_to = Some(file_path.to_string_lossy().into_owned());
     let staged = fake.staged.clone();
     let (_view, mut visual, tab, events) = open(cx, fake.source());

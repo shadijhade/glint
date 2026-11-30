@@ -1,13 +1,12 @@
-//! Live Folder Time-Machine Scrubber: unifies Windows shadow copies (VSS), Git commits and NTFS USN journal
-//! activity into a single chronological scrubber inside any pane.
+//! Live Folder Time-Machine Scrubber: unifies Windows shadow copies (VSS) and NTFS USN journal activity into a
+//! single chronological scrubber inside any pane.
 //!
 //! State is per tab in [`TimeMachineModel`] (mirroring `disk_usage`), initialized lazily and doing zero
 //! background work while hidden. Closing the view clears cached moments and diff entries immediately.
 //!
-//! **Moments stream.** The sources are asked at the same time and each one's stops arrive as soon as it has them
-//! (Git is usually first: a folder in a repository shows its commits in a few milliseconds while the shadow
-//! copies and backups are still being asked). The rail grows as they come; the merged order depends only on the
-//! stops, so it never reshuffles, and the stop the person is on stays selected.
+//! **Moments stream.** The sources are asked at the same time and each one's stops arrive as soon as it has them.
+//! The rail grows as they come; the merged order depends only on the stops, so it never reshuffles, and the stop
+//! the person is on stays selected.
 //!
 //! **Scrubbing is cached.** Each tab keeps the last stops it read ([`cache::ScrubCache`]) and reads the stops
 //! either side of the one shown ahead of time, so stepping with the arrows shows a kept result in the same frame.
@@ -978,7 +977,6 @@ impl TimeMachineView {
 fn source_label(source: MomentSource) -> SharedString {
     match source {
         MomentSource::VssShadow => t!("Windows Restore"),
-        MomentSource::GitCommit => t!("Git"),
         MomentSource::UsnActivity => t!("Journal"),
     }
 }
@@ -1089,7 +1087,7 @@ impl Render for TimeMachineView {
                 .child(
                     div()
                         .text_size(theme::size::XS)
-                        .child(t!("Scanning snapshots, Git commits, and backups…")),
+                        .child(t!("Scanning snapshots and backups…")),
                 )
                 .into_any_element()
         } else if state.moments.is_empty() {
@@ -1445,7 +1443,7 @@ impl Render for TimeMachineView {
                         .text_size(theme::size::XS)
                         .text_color(t.muted_foreground)
                         .child(t!(
-                            "Turn on File History, use Git or set up backups to browse how this folder looked."
+                            "Turn on File History or set up backups to browse how this folder looked."
                         )),
                 )
                 .into_any_element()

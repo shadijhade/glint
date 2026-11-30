@@ -8,7 +8,7 @@ use crate::{t, theme};
 use glint_model::time_machine::{Moment, MomentSource};
 
 /// The closest two neighbouring stops are drawn, as a fraction of the rail's width, when time alone would put
-/// them on top of each other (twenty commits in one afternoon). The rail knows its real width only after it
+/// them on top of each other (many snapshots in one afternoon). The rail knows its real width only after it
 /// has been drawn, so the first frame uses this and later ones use ten pixels' worth.
 pub const MIN_GAP: f32 = 0.012;
 
@@ -88,22 +88,17 @@ pub fn density(times: &[i64]) -> [f32; BARS] {
     smooth
 }
 
-/// A stop's color on the rail: Git blue, Windows Restore purple, the journal the muted gray.
-/// The two hues are among the ones Glint's places use (`theme::place_tone`), which read on both themes.
+/// A stop's color on the rail: Windows Restore purple, the journal the muted gray. The purple is one of the
+/// hues Glint's places use (`theme::place_tone`), which read on both themes.
 pub fn source_color(source: MomentSource, t: &theme::Tokens) -> Hsla {
     match source {
-        MomentSource::GitCommit => rgb(0x3b82f6).into(),
         MomentSource::VssShadow => rgb(0x8b5cf6).into(),
         MomentSource::UsnActivity => t.muted_foreground,
     }
 }
 
 /// The order the sources are listed in (chips and the like): the ones with the most to say first.
-pub const SOURCES: [MomentSource; 3] = [
-    MomentSource::GitCommit,
-    MomentSource::VssShadow,
-    MomentSource::UsnActivity,
-];
+pub const SOURCES: [MomentSource; 2] = [MomentSource::VssShadow, MomentSource::UsnActivity];
 
 /// "just now", "2 hours ago", "3 days ago"…, for something that happened `ms_ago` milliseconds back.
 pub fn age_phrase(ms_ago: i64) -> SharedString {
@@ -141,7 +136,7 @@ pub fn age_phrase(ms_ago: i64) -> SharedString {
     }
 }
 
-/// What a screen reader says of a stop: "Git commit 3f2a1c, 2 hours ago".
+/// What a screen reader says of a stop: "Windows restore point of C:, 2 hours ago".
 pub fn stop_name(m: &Moment, now_ms: i64) -> SharedString {
     let age = if m.timestamp_ms > 0 {
         age_phrase(now_ms.saturating_sub(m.timestamp_ms))
@@ -149,7 +144,6 @@ pub fn stop_name(m: &Moment, now_ms: i64) -> SharedString {
         SharedString::default()
     };
     let mut name = match m.source {
-        MomentSource::GitCommit => t!("Git commit {id}", id = m.detail.clone()),
         MomentSource::VssShadow => t!(
             "Windows {kind} of {drive}",
             kind = m.label.to_lowercase(),
@@ -176,7 +170,7 @@ mod tests {
         let at = positions(&times, 0.05);
         assert_eq!(at.len(), 5);
         assert!((at[0] - 0.0).abs() < 1e-6 && (at[4] - 1.0).abs() < 1e-6);
-        // The three commits of one afternoon are pushed apart, in order, around where the day puts them.
+        // The three stops of one afternoon are pushed apart, in order, around where the day puts them.
         assert!(at.windows(2).all(|w| w[1] - w[0] >= 0.05 - 1e-6), "{at:?}");
         assert!((at[2] - 0.47).abs() < 0.1, "{at:?}");
         // A lone stop is in the middle; stops at one time, or too many for the gap, are even.
@@ -217,21 +211,19 @@ mod tests {
     }
 
     #[test]
-    fn a_stop_is_named_by_its_kind_its_id_and_its_age() {
+    fn a_stop_is_named_by_its_kind_its_drive_and_its_age() {
         let _guard = crate::testing::lock();
         let m = Moment {
-            id: "git-3f2a1c9".into(),
+            id: "vss-1".into(),
             timestamp_ms: 1_000_000_000_000,
-            label: "fix".into(),
-            detail: "3f2a1c9".into(),
-            source: MomentSource::GitCommit,
+            label: "Restore point".into(),
+            detail: "C:".into(),
+            source: MomentSource::VssShadow,
             shadow_path: None,
-            commit_oid: None,
-            repo_root: None,
         };
         assert_eq!(
             stop_name(&m, m.timestamp_ms + 2 * 3_600_000),
-            "Git commit 3f2a1c9, 2 hours ago"
+            "Windows restore point of C:, 2 hours ago"
         );
         assert_eq!(age_phrase(30_000), "just now");
         assert_eq!(age_phrase(86_400_000), "1 day ago");
