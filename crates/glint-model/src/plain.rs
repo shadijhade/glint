@@ -270,297 +270,23 @@ pub fn plain_query_with(text: &str, labels: &[&str]) -> Option<Plain> {
     if text.trim_matches(is_js_space).is_empty() || text.contains([':', '"', '*', '?']) {
         return None;
     }
-    let words: Vec<&str> = text.split(is_js_space).filter(|w| !w.is_empty()).collect();
-    let lower: Vec<String> = words
-        .iter()
-        .map(|w| {
-            let l = w.to_lowercase();
-            match l.strip_suffix([',', ';', '.', '!']) {
-                Some(word) => word.to_string(),
-                None => l,
-            }
-        })
-        .collect();
-    let at = |i: usize| lower.get(i).map(String::as_str);
-    // The labels this PC has, as words; one the filter couldn't carry is left out.
-    let known: Vec<(Vec<String>, &str)> = labels
-        .iter()
-        .filter(|l| !l.contains(['"', ';', ':']))
-        .map(|l| {
-            (
-                l.to_lowercase()
-                    .split(is_js_space)
-                    .filter(|w| !w.is_empty())
-                    .map(String::from)
-                    .collect(),
-                *l,
-            )
-        })
-        .filter(|(w, _): &(Vec<String>, &str)| !w.is_empty())
-        .collect();
-    // The longest known label whose words are the ones at `from`: how many, and its name.
-    let known_at = |from: usize| {
-        known
-            .iter()
-            .filter(|(w, _)| lower.get(from..from + w.len()).is_some_and(|run| run == w.as_slice()))
-            .max_by_key(|(w, _)| w.len())
-            .map(|(w, name)| (w.len(), name.trim()))
+    let src = Words::new(text, labels);
+    let mut state = State {
+        names: Vec::new(),
+        found: Found {
+            filters: Vec::new(),
+            chips: Vec::new(),
+        },
+        media: None,
     };
-    let label_filter = |name: &str| {
-        let n = name.to_lowercase();
-        if n.contains(is_js_space) {
-            format!("label:\"{n}\"")
-        } else {
-            format!("label:{n}")
-        }
-    };
-    let mut names: Vec<&str> = Vec::new();
-    let mut found = Found {
-        filters: Vec::new(),
-        chips: Vec::new(),
-    };
-    let mut media: Option<Media> = None;
 
     let mut i = 0;
-    while i < lower.len() {
-        let w = lower[i].as_str();
-        let next = at(i + 1);
-        let after = at(i + 2);
-        let prev = i.checked_sub(1).and_then(at);
+    while i < src.lower.len() {
         // How many more words this step used up, beyond the one at `i`.
-        let skip: usize = 'step: {
-            if let Some(p) = PHRASES
-                .iter()
-                .find(|p| p.0 == w && (next == Some(p.1) || p.1.strip_suffix('s').is_some_and(|s| next == Some(s))))
-            {
-                found.add(&format!("ext:{}", p.2), p.3);
-                break 'step 1;
-            }
-            if let Some(kind) = KINDS.iter().find(|k| k.forms.contains(&w)) {
-                found.add(&format!("ext:{}", kind.exts), kind.chip);
-                media = kind.media.or(media);
-                break 'step 0;
-            }
-            // "pngs", "mp3s", "png files".
-            let ext = match w.strip_suffix('s') {
-                Some(stem) if is_known_ext(stem) => Some(stem),
-                _ if is_known_ext(w) && matches!(next, Some("files" | "file")) => Some(w),
-                _ => None,
-            };
-            if let Some(ext) = ext {
-                found.add(&format!("ext:{ext}"), &format!("{} files", ext.to_uppercase()));
-                break 'step 0;
-            }
-            if w == "folders" || w == "folder" {
-                found.add("folder:", "folders");
-                break 'step 0;
-            }
-            // When it changed: today, yesterday, recently, this week, the last 3 days; older than 2 years.
-            match w {
-                "today" => {
-                    found.add("dm:1d", "changed in the last day");
-                    break 'step 0;
-                }
-                "yesterday" => {
-                    found.add("dm:2d", "changed since yesterday");
-                    break 'step 0;
-                }
-                "recent" | "recently" | "lately" => {
-                    found.add("dm:7d", "changed in the last 7 days");
-                    break 'step 0;
-                }
-                _ => {}
-            }
-            if matches!(w, "this" | "last" | "past") && matches!(next, Some("week" | "month" | "year")) {
-                let (age, span) = match next {
-                    Some("week") => ("7d", "7 days"),
-                    Some("month") => ("30d", "30 days"),
-                    _ => ("1y", "year"),
-                };
-                if taken(media) && matches!(prev, Some("taken" | "shot")) {
-                    found.add(&format!("taken:{age}"), &format!("taken in the last {span}"));
-                } else {
-                    found.add(&format!("dm:{age}"), &format!("changed in the last {span}"));
-                }
-                break 'step 1;
-            }
-            let count = number_at(next);
-            if matches!(w, "last" | "past")
-                && let (Some((num, "")), Some((unit, times, span))) = (count, after.and_then(age_unit))
-            {
-                let n = js_round(num.parse::<f64>().unwrap_or(0.0) * times);
-                found.add(
-                    &format!("dm:{}{unit}", number_to_string(n)),
-                    &format!("changed in the last {num} {span}"),
-                );
-                break 'step 2;
-            }
-            if w == "older" && next == Some("than") {
-                let n = number_at(after);
-                // The unit is stuck to the number ("2y" style words) or the word after it.
-                let unit_word = match n {
-                    Some((_, u)) if !u.is_empty() => Some(u),
-                    _ => at(i + 3),
-                };
-                if let (Some((num, stuck)), Some((unit, times, span))) = (n, unit_word.and_then(age_unit)) {
-                    let v = js_round(num.parse::<f64>().unwrap_or(0.0) * times);
-                    found.add(
-                        &format!("dm:>{}{unit}", number_to_string(v)),
-                        &format!("older than {num} {span}"),
-                    );
-                    break 'step if stuck.is_empty() { 3 } else { 2 };
-                }
-            }
-            if w == "old" {
-                found.add("dm:>1y", "older than a year");
-                break 'step 0;
-            }
-            // When a photo or video was taken: taken in 2024, from 2024.
-            if w == "taken" || w == "shot" || ((w == "from" || w == "in") && taken(media)) {
-                let year = match (next, after) {
-                    (Some(n), _) if is_year(n) => Some((n, 1)),
-                    (Some("in"), Some(a)) if is_year(a) => Some((a, 2)),
-                    _ => None,
-                };
-                if let Some((year, used)) = year {
-                    found.add(&format!("taken:{year}"), &format!("taken in {year}"));
-                    break 'step used;
-                }
-            }
-            // Sizes, lengths and pixels: bigger than 5 mb, over 1.5gb, at least 10kb, longer than 5 minutes, wider than 1920.
-            let more = more_word(w);
-            if let Some(said) = more.or_else(|| less_word(w)) {
-                let pos = if next == Some("than") { i + 2 } else { i + 1 };
-                if let Some((num, stuck)) = number_at(at(pos)) {
-                    let op = match w {
-                        "least" => ">=",
-                        "most" => "<=",
-                        _ if more.is_some() => ">",
-                        _ => "<",
-                    };
-                    let unit_word = if stuck.is_empty() { at(pos + 1) } else { Some(stuck) };
-                    let used = if stuck.is_empty() { pos + 1 - i } else { pos - i };
-                    if matches!(w, "wider" | "taller" | "narrower") && stuck.is_empty() {
-                        let dim = if w == "taller" { "height" } else { "width" };
-                        found.add(&format!("{dim}:{op}{num}"), &format!("{said} {num} pixels"));
-                        break 'step pos - i;
-                    }
-                    if let Some(uw) = unit_word {
-                        let is_length =
-                            matches!(w, "longer" | "shorter") || matches!(media, Some(Media::Video | Media::Music));
-                        if let (Some((unit, name)), true) = (duration_unit(uw), is_length) {
-                            found.add(&format!("duration:{op}{num}{unit}"), &format!("{said} {num} {name}"));
-                            break 'step used;
-                        }
-                        if let Some((mut unit, name)) = size_unit(uw) {
-                            let mut value = num.parse::<f64>().unwrap_or(0.0);
-                            while !(value.is_finite() && value.fract() == 0.0) {
-                                match smaller_unit(unit) {
-                                    Some(down) => {
-                                        value *= 1024.0;
-                                        unit = down;
-                                    }
-                                    None => break,
-                                }
-                            }
-                            found.add(
-                                &format!("size:{op}{}{unit}", number_to_string(js_round(value))),
-                                &format!("{said} {num} {name}"),
-                            );
-                            break 'step used;
-                        }
-                    }
-                }
-            }
-            match w {
-                "huge" => {
-                    found.add("size:>1gb", "over 1 GB");
-                    break 'step 0;
-                }
-                "small" | "tiny" => {
-                    found.add("size:<100kb", "under 100 KB");
-                    break 'step 0;
-                }
-                "big" | "large" => {
-                    found.add("size:>100mb", "over 100 MB");
-                    break 'step 0;
-                }
-                _ => {}
-            }
-            // Who made it: songs by an artist, photos taken with (or shot on) a camera.
-            if w == "by"
-                && media == Some(Media::Music)
-                && let Some(next_word) = next
-            {
-                let who = if next_word == "the" && after.is_some() {
-                    i + 2
-                } else {
-                    i + 1
-                };
-                if let (Some(name), Some(shown)) = (at(who), words.get(who)) {
-                    found.add(&format!("artist:{name}"), &format!("by {shown}"));
-                    break 'step who - i;
-                }
-            }
-            // Marks: tagged work, labeled red, with a comment.
-            if matches!(w, "tagged" | "labeled" | "labelled") && next.is_some() {
-                if w == "tagged" {
-                    found.add(&format!("tag:{}", lower[i + 1]), &format!("tagged {}", words[i + 1]));
-                    break 'step 1;
-                }
-                if let Some((n, name)) = known_at(i + 1) {
-                    found.add(&label_filter(name), &format!("labeled {name}"));
-                    break 'step n;
-                }
-                found.add(&format!("label:{}", lower[i + 1]), &format!("labeled {}", words[i + 1]));
-                break 'step 1;
-            }
-            if w == "commented" {
-                found.add("has:comment", "with a comment");
-                break 'step 0;
-            }
-            if w == "with" {
-                let (what, used) = match (next, after) {
-                    (Some("a"), Some(x)) => (x, 2),
-                    (Some(x), _) => (x, 1),
-                    _ => ("", 0),
-                };
-                let said = match what {
-                    "comments" | "comment" => Some(("has:comment", "with a comment")),
-                    "tags" | "tag" => Some(("has:tag", "with tags")),
-                    "labels" | "label" => Some(("has:label", "with a label")),
-                    _ => None,
-                };
-                if let Some((filter, chip)) = said {
-                    found.add(filter, chip);
-                    break 'step used;
-                }
-            }
-            if (w == "with" || w == "on")
-                && let Some(next_word) = next
-                && !is_filler(next_word)
-                && (matches!(prev, Some("taken" | "shot")) || media == Some(Media::Photo))
-            {
-                found.add(&format!("camera:{next_word}"), &format!("taken with {}", words[i + 1]));
-                break 'step 1;
-            }
-            // "named budget", "called budget": what follows is the name.
-            if (w == "named" || w == "called") && next.is_some() {
-                names.push(words[i + 1]);
-                break 'step 1;
-            }
-            if let Some((n, name)) = known_at(i) {
-                found.add(&label_filter(name), &format!("labeled {name}"));
-                break 'step n - 1;
-            }
-            if is_filler(w) || w == "taken" || w == "shot" || w == "than" {
-                break 'step 0;
-            }
-            names.push(words[i]);
-            0
-        };
+        let skip = state.step(&src, i);
         i += 1 + skip;
     }
+    let State { names, mut found, .. } = state;
     if found.filters.is_empty() {
         return None;
     }
@@ -577,6 +303,394 @@ pub fn plain_query_with(text: &str, labels: &[&str]) -> Option<Plain> {
         query,
         chips: found.chips,
     })
+}
+
+/// The words of the text, as written and lowercased, and the labels this PC has.
+struct Words<'a> {
+    words: Vec<&'a str>,
+    lower: Vec<String>,
+    known: Vec<(Vec<String>, &'a str)>,
+}
+
+impl<'a> Words<'a> {
+    fn new(text: &'a str, labels: &[&'a str]) -> Self {
+        let words: Vec<&str> = text.split(is_js_space).filter(|w| !w.is_empty()).collect();
+        let lower: Vec<String> = words
+            .iter()
+            .map(|w| {
+                let l = w.to_lowercase();
+                match l.strip_suffix([',', ';', '.', '!']) {
+                    Some(word) => word.to_string(),
+                    None => l,
+                }
+            })
+            .collect();
+        // The labels this PC has, as words; one the filter couldn't carry is left out.
+        let known: Vec<(Vec<String>, &str)> = labels
+            .iter()
+            .filter(|l| !l.contains(['"', ';', ':']))
+            .map(|l| {
+                (
+                    l.to_lowercase()
+                        .split(is_js_space)
+                        .filter(|w| !w.is_empty())
+                        .map(String::from)
+                        .collect(),
+                    *l,
+                )
+            })
+            .filter(|(w, _): &(Vec<String>, &str)| !w.is_empty())
+            .collect();
+        Words { words, lower, known }
+    }
+
+    fn at(&self, i: usize) -> Option<&str> {
+        self.lower.get(i).map(String::as_str)
+    }
+
+    /// The longest known label whose words are the ones at `from`: how many, and its name.
+    fn known_at(&self, from: usize) -> Option<(usize, &str)> {
+        self.known
+            .iter()
+            .filter(|(w, _)| {
+                self.lower
+                    .get(from..from + w.len())
+                    .is_some_and(|run| run == w.as_slice())
+            })
+            .max_by_key(|(w, _)| w.len())
+            .map(|(w, name)| (w.len(), name.trim()))
+    }
+}
+
+fn label_filter(name: &str) -> String {
+    let n = name.to_lowercase();
+    if n.contains(is_js_space) {
+        format!("label:\"{n}\"")
+    } else {
+        format!("label:{n}")
+    }
+}
+
+/// The word being read and the ones around it.
+struct Around<'w> {
+    i: usize,
+    w: &'w str,
+    next: Option<&'w str>,
+    after: Option<&'w str>,
+    prev: Option<&'w str>,
+}
+
+/// What reading has found so far: the leftover names, the filters and the kind of media named.
+struct State<'a> {
+    names: Vec<&'a str>,
+    found: Found,
+    media: Option<Media>,
+}
+
+impl<'a> State<'a> {
+    /// Reads the word at `i`: how many more words it used up.
+    fn step(&mut self, src: &Words<'a>, i: usize) -> usize {
+        let a = Around {
+            i,
+            w: src.lower[i].as_str(),
+            next: src.at(i + 1),
+            after: src.at(i + 2),
+            prev: i.checked_sub(1).and_then(|p| src.at(p)),
+        };
+        self.kind(&a)
+            .or_else(|| self.changed(src, &a))
+            .or_else(|| self.taken_year(&a))
+            .or_else(|| self.size_or_length(src, &a))
+            .or_else(|| self.made_by_or_marked(src, &a))
+            .unwrap_or_else(|| self.name_or_skip(src, &a))
+    }
+
+    /// Kinds of files: two-word kinds, kinds, extensions like "pngs" and folders.
+    fn kind(&mut self, a: &Around) -> Option<usize> {
+        let Around { w, next, .. } = *a;
+        if let Some(p) = PHRASES
+            .iter()
+            .find(|p| p.0 == w && (next == Some(p.1) || p.1.strip_suffix('s').is_some_and(|s| next == Some(s))))
+        {
+            self.found.add(&format!("ext:{}", p.2), p.3);
+            return Some(1);
+        }
+        if let Some(kind) = KINDS.iter().find(|k| k.forms.contains(&w)) {
+            self.found.add(&format!("ext:{}", kind.exts), kind.chip);
+            self.media = kind.media.or(self.media);
+            return Some(0);
+        }
+        // "pngs", "mp3s", "png files".
+        let ext = match w.strip_suffix('s') {
+            Some(stem) if is_known_ext(stem) => Some(stem),
+            _ if is_known_ext(w) && matches!(next, Some("files" | "file")) => Some(w),
+            _ => None,
+        };
+        if let Some(ext) = ext {
+            self.found
+                .add(&format!("ext:{ext}"), &format!("{} files", ext.to_uppercase()));
+            return Some(0);
+        }
+        if w == "folders" || w == "folder" {
+            self.found.add("folder:", "folders");
+            return Some(0);
+        }
+        None
+    }
+
+    /// When it changed: today, yesterday, recently, this week, the last 3 days; older than 2 years.
+    fn changed(&mut self, src: &Words, a: &Around) -> Option<usize> {
+        let Around {
+            i,
+            w,
+            next,
+            after,
+            prev,
+        } = *a;
+        match w {
+            "today" => {
+                self.found.add("dm:1d", "changed in the last day");
+                return Some(0);
+            }
+            "yesterday" => {
+                self.found.add("dm:2d", "changed since yesterday");
+                return Some(0);
+            }
+            "recent" | "recently" | "lately" => {
+                self.found.add("dm:7d", "changed in the last 7 days");
+                return Some(0);
+            }
+            _ => {}
+        }
+        if matches!(w, "this" | "last" | "past") && matches!(next, Some("week" | "month" | "year")) {
+            let (age, span) = match next {
+                Some("week") => ("7d", "7 days"),
+                Some("month") => ("30d", "30 days"),
+                _ => ("1y", "year"),
+            };
+            if taken(self.media) && matches!(prev, Some("taken" | "shot")) {
+                self.found
+                    .add(&format!("taken:{age}"), &format!("taken in the last {span}"));
+            } else {
+                self.found
+                    .add(&format!("dm:{age}"), &format!("changed in the last {span}"));
+            }
+            return Some(1);
+        }
+        let count = number_at(next);
+        if matches!(w, "last" | "past")
+            && let (Some((num, "")), Some((unit, times, span))) = (count, after.and_then(age_unit))
+        {
+            let n = js_round(num.parse::<f64>().unwrap_or(0.0) * times);
+            self.found.add(
+                &format!("dm:{}{unit}", number_to_string(n)),
+                &format!("changed in the last {num} {span}"),
+            );
+            return Some(2);
+        }
+        if w == "older" && next == Some("than") {
+            let n = number_at(after);
+            // The unit is stuck to the number ("2y" style words) or the word after it.
+            let unit_word = match n {
+                Some((_, u)) if !u.is_empty() => Some(u),
+                _ => src.at(i + 3),
+            };
+            if let (Some((num, stuck)), Some((unit, times, span))) = (n, unit_word.and_then(age_unit)) {
+                let v = js_round(num.parse::<f64>().unwrap_or(0.0) * times);
+                self.found.add(
+                    &format!("dm:>{}{unit}", number_to_string(v)),
+                    &format!("older than {num} {span}"),
+                );
+                return Some(if stuck.is_empty() { 3 } else { 2 });
+            }
+        }
+        if w == "old" {
+            self.found.add("dm:>1y", "older than a year");
+            return Some(0);
+        }
+        None
+    }
+
+    /// When a photo or video was taken: taken in 2024, from 2024.
+    fn taken_year(&mut self, a: &Around) -> Option<usize> {
+        let Around { w, next, after, .. } = *a;
+        if w == "taken" || w == "shot" || ((w == "from" || w == "in") && taken(self.media)) {
+            let year = match (next, after) {
+                (Some(n), _) if is_year(n) => Some((n, 1)),
+                (Some("in"), Some(a)) if is_year(a) => Some((a, 2)),
+                _ => None,
+            };
+            if let Some((year, used)) = year {
+                self.found.add(&format!("taken:{year}"), &format!("taken in {year}"));
+                return Some(used);
+            }
+        }
+        None
+    }
+
+    /// Sizes, lengths and pixels: bigger than 5 mb, over 1.5gb, at least 10kb, longer than 5 minutes, wider than 1920.
+    fn size_or_length(&mut self, src: &Words, a: &Around) -> Option<usize> {
+        let Around { i, w, next, .. } = *a;
+        let more = more_word(w);
+        if let Some(said) = more.or_else(|| less_word(w)) {
+            let pos = if next == Some("than") { i + 2 } else { i + 1 };
+            if let Some((num, stuck)) = number_at(src.at(pos)) {
+                let op = match w {
+                    "least" => ">=",
+                    "most" => "<=",
+                    _ if more.is_some() => ">",
+                    _ => "<",
+                };
+                let unit_word = if stuck.is_empty() { src.at(pos + 1) } else { Some(stuck) };
+                let used = if stuck.is_empty() { pos + 1 - i } else { pos - i };
+                if matches!(w, "wider" | "taller" | "narrower") && stuck.is_empty() {
+                    let dim = if w == "taller" { "height" } else { "width" };
+                    self.found
+                        .add(&format!("{dim}:{op}{num}"), &format!("{said} {num} pixels"));
+                    return Some(pos - i);
+                }
+                if let Some(uw) = unit_word {
+                    let is_length =
+                        matches!(w, "longer" | "shorter") || matches!(self.media, Some(Media::Video | Media::Music));
+                    if let (Some((unit, name)), true) = (duration_unit(uw), is_length) {
+                        self.found
+                            .add(&format!("duration:{op}{num}{unit}"), &format!("{said} {num} {name}"));
+                        return Some(used);
+                    }
+                    if let Some((mut unit, name)) = size_unit(uw) {
+                        let mut value = num.parse::<f64>().unwrap_or(0.0);
+                        while !(value.is_finite() && value.fract() == 0.0) {
+                            match smaller_unit(unit) {
+                                Some(down) => {
+                                    value *= 1024.0;
+                                    unit = down;
+                                }
+                                None => break,
+                            }
+                        }
+                        self.found.add(
+                            &format!("size:{op}{}{unit}", number_to_string(js_round(value))),
+                            &format!("{said} {num} {name}"),
+                        );
+                        return Some(used);
+                    }
+                }
+            }
+        }
+        match w {
+            "huge" => {
+                self.found.add("size:>1gb", "over 1 GB");
+                Some(0)
+            }
+            "small" | "tiny" => {
+                self.found.add("size:<100kb", "under 100 KB");
+                Some(0)
+            }
+            "big" | "large" => {
+                self.found.add("size:>100mb", "over 100 MB");
+                Some(0)
+            }
+            _ => None,
+        }
+    }
+
+    /// Who made it, how it was marked and what it has: songs by an artist, photos taken with a camera, tags,
+    /// labels, comments, and "named" words.
+    fn made_by_or_marked(&mut self, src: &Words<'a>, a: &Around) -> Option<usize> {
+        let Around {
+            i,
+            w,
+            next,
+            after,
+            prev,
+        } = *a;
+        // Who made it: songs by an artist, photos taken with (or shot on) a camera.
+        if w == "by"
+            && self.media == Some(Media::Music)
+            && let Some(next_word) = next
+        {
+            let who = if next_word == "the" && after.is_some() {
+                i + 2
+            } else {
+                i + 1
+            };
+            if let (Some(name), Some(shown)) = (src.at(who), src.words.get(who)) {
+                self.found.add(&format!("artist:{name}"), &format!("by {shown}"));
+                return Some(who - i);
+            }
+        }
+        // Marks: tagged work, labeled red, with a comment.
+        if matches!(w, "tagged" | "labeled" | "labelled") && next.is_some() {
+            if w == "tagged" {
+                self.found.add(
+                    &format!("tag:{}", src.lower[i + 1]),
+                    &format!("tagged {}", src.words[i + 1]),
+                );
+                return Some(1);
+            }
+            if let Some((n, name)) = src.known_at(i + 1) {
+                self.found.add(&label_filter(name), &format!("labeled {name}"));
+                return Some(n);
+            }
+            self.found.add(
+                &format!("label:{}", src.lower[i + 1]),
+                &format!("labeled {}", src.words[i + 1]),
+            );
+            return Some(1);
+        }
+        if w == "commented" {
+            self.found.add("has:comment", "with a comment");
+            return Some(0);
+        }
+        if w == "with" {
+            let (what, used) = match (next, after) {
+                (Some("a"), Some(x)) => (x, 2),
+                (Some(x), _) => (x, 1),
+                _ => ("", 0),
+            };
+            let said = match what {
+                "comments" | "comment" => Some(("has:comment", "with a comment")),
+                "tags" | "tag" => Some(("has:tag", "with tags")),
+                "labels" | "label" => Some(("has:label", "with a label")),
+                _ => None,
+            };
+            if let Some((filter, chip)) = said {
+                self.found.add(filter, chip);
+                return Some(used);
+            }
+        }
+        if (w == "with" || w == "on")
+            && let Some(next_word) = next
+            && !is_filler(next_word)
+            && (matches!(prev, Some("taken" | "shot")) || self.media == Some(Media::Photo))
+        {
+            self.found.add(
+                &format!("camera:{next_word}"),
+                &format!("taken with {}", src.words[i + 1]),
+            );
+            return Some(1);
+        }
+        // "named budget", "called budget": what follows is the name.
+        if (w == "named" || w == "called") && next.is_some() {
+            self.names.push(src.words[i + 1]);
+            return Some(1);
+        }
+        None
+    }
+
+    /// A known label, a word to leave out, or a word of the name.
+    fn name_or_skip(&mut self, src: &Words<'a>, a: &Around) -> usize {
+        let Around { i, w, .. } = *a;
+        if let Some((n, name)) = src.known_at(i) {
+            self.found.add(&label_filter(name), &format!("labeled {name}"));
+            return n - 1;
+        }
+        if is_filler(w) || w == "taken" || w == "shot" || w == "than" {
+            return 0;
+        }
+        self.names.push(src.words[i]);
+        0
+    }
 }
 
 #[cfg(test)]
