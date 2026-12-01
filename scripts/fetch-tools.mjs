@@ -17,6 +17,7 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 import { root } from "./lib/project.mjs";
 
 const dir = join(root, "crates", "glint", "binaries");
@@ -33,15 +34,40 @@ const pin = options.includes("--pin");
 const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
 const tar = process.platform === "win32" ? join(process.env.SystemRoot ?? "C:\\Windows", "System32", "tar.exe") : "tar";
 
+/** How many times a download is tried. The waits between tries are 2, 4, 8 and 16 seconds. */
+const TRIES = 5;
+
+/**
+ * Downloads `url`. A network error or a temporary status is tried again. GitHub's download server sometimes answers
+ * 618 ("jwt:expired") for a link that github.com has just made. Each try asks github.com for a new link.
+ */
+async function get(name, url) {
+    for (let attempt = 1; ; attempt++) {
+        let problem;
+        let temporary = true;
+        try {
+            const response = await fetch(url, { redirect: "follow" });
+            if (response.ok) return Buffer.from(await response.arrayBuffer());
+            problem = `returned HTTP ${response.status} ${response.statusText}`.trimEnd();
+            temporary = response.status === 408 || response.status === 429 || response.status >= 500;
+        } catch (error) {
+            // fetch's own message doesn't say why. The cause does.
+            problem = `couldn't be downloaded: ${error.cause?.message || error.message}`;
+        }
+        if (!temporary || attempt === TRIES) throw new Error(`${name}: ${url} ${problem}`);
+        const seconds = 2 ** attempt;
+        console.log(`${name}: ${url} ${problem}, trying again in ${seconds} seconds`);
+        await sleep(seconds * 1000);
+    }
+}
+
 /** Downloads `tool`'s archive, verifies it, and returns the program's bytes. */
 async function download(name, tool) {
     const url = new URL(tool.url);
     if (url.protocol !== "https:" || url.hostname !== "github.com") {
         throw new Error(`${name}: ${tool.url} is not an https://github.com address`);
     }
-    const response = await fetch(url, { redirect: "follow" });
-    if (!response.ok) throw new Error(`${name}: ${tool.url} returned HTTP ${response.status}`);
-    const archive = Buffer.from(await response.arrayBuffer());
+    const archive = await get(name, tool.url);
     const digest = sha256(archive);
     if (digest !== tool.archiveSha256) {
         throw new Error(`${name}: the archive's SHA-256 is ${digest}, pinned.json has ${tool.archiveSha256}`);
