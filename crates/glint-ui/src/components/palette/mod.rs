@@ -500,7 +500,7 @@ fn carry_out(run: Run, window: &mut Window, cx: &mut App) {
         }
         Run::OpenIn { opener, name, path } => report(
             t!("Couldn't open it in {name}", name = name),
-            glint_core::openers::open_in(opener, path),
+            glint_core::openers::open_in(opener, path.into()),
             window,
             cx,
         ),

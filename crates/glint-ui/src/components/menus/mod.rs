@@ -1043,7 +1043,7 @@ impl MenuHost {
                 None => Self::unanswered(t!("Couldn't show the properties"), window, cx),
             },
             Task::OpenIn { opener, name, path } => {
-                let work = glint_core::openers::open_in(opener, path);
+                let work = glint_core::openers::open_in(opener, path.into());
                 Self::report(t!("Couldn't open it in {name}", name = name), work, window, cx);
             }
             Task::SortBy(key) => {

@@ -147,13 +147,13 @@ pub async fn openers() -> Result<Vec<Opener>, JoinError> {
 
 /// How `opener` (at `exe`) opens `path` (a folder when `dir`): the program and its arguments. A
 /// terminal opens a file's folder; yazi runs in Windows Terminal when there is one.
-fn command_for(id: &str, exe: &Path, path: &str, dir: bool, terminal_at: Option<&Path>) -> (PathBuf, Vec<String>) {
+fn command_for(id: &str, exe: &Path, path: &Path, dir: bool, terminal_at: Option<&Path>) -> (PathBuf, Vec<String>) {
+    let text = path.to_string_lossy();
     let folder = if dir {
-        path.to_string()
+        text.to_string()
     } else {
-        Path::new(path)
-            .parent()
-            .map_or_else(|| path.to_string(), |p| p.to_string_lossy().into_owned())
+        path.parent()
+            .map_or_else(|| text.to_string(), |p| p.to_string_lossy().into_owned())
     };
     match id {
         "wt" => (exe.into(), vec!["-d".into(), folder]),
@@ -165,12 +165,12 @@ fn command_for(id: &str, exe: &Path, path: &str, dir: bool, terminal_at: Option<
                     "-d".into(),
                     folder,
                     exe.to_string_lossy().into_owned(),
-                    path.to_string(),
+                    text.to_string(),
                 ],
             ),
-            None => (exe.into(), vec![path.to_string()]),
+            None => (exe.into(), vec![text.to_string()]),
         },
-        _ => (exe.into(), vec![path.to_string()]),
+        _ => (exe.into(), vec![text.to_string()]),
     }
 }
 
@@ -188,11 +188,11 @@ pub enum Error {
 }
 
 /// Opens `path` (a folder or a file) in the editor or terminal `id`.
-pub async fn open_in(id: String, path: String) -> Result<(), Error> {
+pub async fn open_in(id: String, path: PathBuf) -> Result<(), Error> {
     spawn_blocking(move || {
         let &(_, name, _, places, exe) = KNOWN.iter().find(|k| k.0 == id).ok_or(Error::Unknown)?;
         let at = find(places, exe).ok_or(Error::NotInstalled(name))?;
-        let dir = Path::new(&path).is_dir();
+        let dir = path.is_dir();
         let wt = if id == "yazi" {
             KNOWN
                 .iter()
@@ -226,7 +226,7 @@ mod tests {
             Path::new(r"C:\Code.exe"),
         );
         let args = |id: &str, exe: &Path, path: &str, dir: bool, terminal: Option<&Path>| {
-            command_for(id, exe, path, dir, terminal).1
+            command_for(id, exe, Path::new(path), dir, terminal).1
         };
         assert_eq!(
             args("vscode", code, r"C:\Projects\app", true, None),
@@ -247,7 +247,7 @@ mod tests {
         );
         // yazi in Windows Terminal when there is one, with the item it opens on.
         assert_eq!(
-            command_for("yazi", yazi, r"C:\Projects\a.txt", false, Some(wt)),
+            command_for("yazi", yazi, Path::new(r"C:\Projects\a.txt"), false, Some(wt)),
             (
                 PathBuf::from(r"C:\wt.exe"),
                 vec![
@@ -259,7 +259,7 @@ mod tests {
             )
         );
         assert_eq!(
-            command_for("yazi", yazi, r"C:\Projects", true, None).0,
+            command_for("yazi", yazi, Path::new(r"C:\Projects"), true, None).0,
             PathBuf::from(r"C:\yazi.exe")
         );
     }
