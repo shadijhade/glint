@@ -5,6 +5,7 @@ use glint_core::filediff::{self, CompareOptions, TextCompare};
 use glint_model::file_types::{PreviewKind, kind_of};
 use glint_model::paths::base_name;
 use std::future::Future;
+use std::path::PathBuf;
 use std::pin::Pin;
 
 // ---- The two files ----------------------------------------------------------------------------------------
@@ -69,22 +70,22 @@ pub(super) fn answer<T: 'static>(answer: impl Future<Output = Result<T, filediff
 
 impl Backend for CoreBackend {
     fn compare_text(&self, left: &str, right: &str, options: CompareOptions) -> Fut<TextCompare> {
-        let (left, right) = (left.to_string(), right.to_string());
+        let (left, right) = (PathBuf::from(left), PathBuf::from(right));
         answer(filediff::compare_text_files(left, right, Some(options)))
     }
 
     fn bytes(&self, left: &str, right: &str, offset: u64, len: u32) -> Fut<BytesWindow> {
-        let (left, right) = (left.to_string(), right.to_string());
+        let (left, right) = (PathBuf::from(left), PathBuf::from(right));
         answer(filediff::compare_bytes(left, right, offset, len))
     }
 
     fn next_difference(&self, left: &str, right: &str, from: u64) -> Fut<Option<u64>> {
-        let (left, right) = (left.to_string(), right.to_string());
+        let (left, right) = (PathBuf::from(left), PathBuf::from(right));
         answer(filediff::next_byte_difference(left, right, from))
     }
 
     fn prev_difference(&self, left: &str, right: &str, before: u64) -> Fut<Option<u64>> {
-        let (left, right) = (left.to_string(), right.to_string());
+        let (left, right) = (PathBuf::from(left), PathBuf::from(right));
         answer(filediff::prev_byte_difference(left, right, before))
     }
 }

@@ -65,7 +65,7 @@ pub fn core_hex_source() -> HexSource {
     HexSource {
         bytes: Arc::new(|path, offset, len| {
             Box::pin(async move {
-                glint_core::filediff::file_bytes(path, offset, len)
+                glint_core::filediff::file_bytes(path.into(), offset, len)
                     .await
                     .map_err(|e| e.to_string())
             })
