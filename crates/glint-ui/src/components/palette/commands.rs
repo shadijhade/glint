@@ -435,7 +435,6 @@ pub fn actions(inputs: &Inputs) -> Vec<Command> {
 /// see the module notes of [`super`] for what waits for its part). `labels` has the names of the labels in Settings →
 /// Files → Labels, in their order (`Label: Red`…).
 pub fn actions_with(inputs: &Inputs, labels: &[String]) -> Vec<Command> {
-    use IconName as I;
     let path = inputs.path.as_str();
     // The Recycle Bin is a place, not a folder: what's done to folders isn't done to it.
     let bin = is_recycle_bin(path) && !inputs.finding;
@@ -451,6 +450,29 @@ pub fn actions_with(inputs: &Inputs, labels: &[String]) -> Vec<Command> {
         }
     };
 
+    find_and_view(inputs, bin, in_folder, can_grid, grid, &mut push);
+    tile_commands(inputs, can_grid, grid, &mut push);
+    toggles_and_navigation(inputs, in_folder, &mut push);
+    places_and_windows(inputs, path, bin, &mut push);
+    tab_commands(inputs, &mut push);
+    pane_commands(inputs, in_folder, &place, &mut push);
+    file_commands(inputs, in_folder, &place, labels, &mut push);
+    edit_commands(inputs, path, in_folder, writable, &mut push);
+    basket_and_properties(inputs, writable, &place, &mut push);
+    app_commands(inputs, &mut push);
+    out
+}
+
+/// Get access, Find, the Recycle Bin's selection, folder sizes, the list or grid, disk usage and Time Machine.
+fn find_and_view(
+    inputs: &Inputs,
+    bin: bool,
+    in_folder: bool,
+    can_grid: bool,
+    grid: bool,
+    push: &mut impl FnMut(bool, Command),
+) {
+    use IconName as I;
     if let Some(tab) = inputs.tab {
         push(
             inputs.can_get_access,
@@ -535,6 +557,11 @@ pub fn actions_with(inputs: &Inputs, labels: &[String]) -> Vec<Command> {
             Box::new(actions::ToggleTimeMachine)
         }),
     );
+}
+
+/// Zoom, and each tile size (found once something is typed).
+fn tile_commands(inputs: &Inputs, can_grid: bool, grid: bool, push: &mut impl FnMut(bool, Command)) {
+    use IconName as I;
     let tile = inputs.tile_size.unwrap_or(TileSize::Medium);
     push(
         grid && zoom_tiles(tile.as_str(), 1) != tile,
@@ -561,14 +588,14 @@ pub fn actions_with(inputs: &Inputs, labels: &[String]) -> Vec<Command> {
             if grid && spec.size == TileSize::Medium {
                 command.shortcut = Some("Ctrl+0".into());
             }
-            out.push(command);
+            push(true, command);
         }
     }
-    let mut push = |condition: bool, command: Command| {
-        if condition {
-            out.push(command);
-        }
-    };
+}
+
+/// Quick Look, hidden items, the frozen order, the flat view, the preview pane and moving around.
+fn toggles_and_navigation(inputs: &Inputs, in_folder: bool, push: &mut impl FnMut(bool, Command)) {
+    use IconName as I;
     push(
         inputs.focused,
         Command::action("quick-look", t!("Quick Look"), I::Eye, || Box::new(actions::QuickLook)),
@@ -639,6 +666,11 @@ pub fn actions_with(inputs: &Inputs, labels: &[String]) -> Vec<Command> {
         in_folder,
         Command::action("up", t!("Up one folder"), I::ArrowUp, || Box::new(actions::Up)),
     );
+}
+
+/// The places to go to, then a new tab and a new window.
+fn places_and_windows(inputs: &Inputs, path: &str, bin: bool, push: &mut impl FnMut(bool, Command)) {
+    use IconName as I;
     push(true, Command::go("this-pc", t!("This PC"), I::Monitor, THIS_PC));
     push(
         !is_recent(path),
@@ -683,6 +715,11 @@ pub fn actions_with(inputs: &Inputs, labels: &[String]) -> Vec<Command> {
         command.shortcut = shortcut_of(|| Box::new(actions::NewWindow));
         command
     });
+}
+
+/// Closing, moving and switching tabs.
+fn tab_commands(inputs: &Inputs, push: &mut impl FnMut(bool, Command)) {
+    use IconName as I;
     push(
         inputs.tabs > 1 || inputs.dual,
         Command::action("close-tab", t!("Close tab"), I::X, || Box::new(actions::CloseTab)),
@@ -731,6 +768,11 @@ pub fn actions_with(inputs: &Inputs, labels: &[String]) -> Vec<Command> {
             Box::new(actions::PreviousTab)
         }),
     );
+}
+
+/// The second pane: opening it, grouping, comparing, switching, swapping and sizing.
+fn pane_commands(inputs: &Inputs, in_folder: bool, place: &Place, push: &mut impl FnMut(bool, Command)) {
+    use IconName as I;
     push(
         true,
         Command::action(
@@ -811,7 +853,18 @@ pub fn actions_with(inputs: &Inputs, labels: &[String]) -> Vec<Command> {
         inputs.dual && inputs.uneven,
         Command::change("even-panes", t!("Even out the panes"), I::Columns2, Change::EvenPanes),
     );
-    for command in share_and_files(inputs, &place) {
+}
+
+/// What is done to the files: share, extract, copy to the other pane, marks, tools.
+fn file_commands(
+    inputs: &Inputs,
+    in_folder: bool,
+    place: &Place,
+    labels: &[String],
+    push: &mut impl FnMut(bool, Command),
+) {
+    use IconName as I;
+    for command in share_and_files(inputs, place) {
         push(true, command);
     }
     if let Some(top) = &inputs.archive_top {
@@ -831,13 +884,13 @@ pub fn actions_with(inputs: &Inputs, labels: &[String]) -> Vec<Command> {
             ),
         );
     }
-    for command in to_the_other_pane(inputs, &place) {
+    for command in to_the_other_pane(inputs, place) {
         push(true, command);
     }
-    for command in marks(inputs, &place, labels) {
+    for command in marks(inputs, place, labels) {
         push(true, command);
     }
-    for command in marks_files(inputs, &place) {
+    for command in marks_files(inputs, place) {
         push(true, command);
     }
     push(
@@ -846,9 +899,14 @@ pub fn actions_with(inputs: &Inputs, labels: &[String]) -> Vec<Command> {
             Box::new(actions::CopyPath)
         }),
     );
-    for command in tools(inputs, &place) {
+    for command in tools(inputs, place) {
         push(true, command);
     }
+}
+
+/// Pin, select, rename and what New makes.
+fn edit_commands(inputs: &Inputs, path: &str, in_folder: bool, writable: bool, push: &mut impl FnMut(bool, Command)) {
+    use IconName as I;
     let pinned = inputs.pinned.iter().any(|p| p == path);
     push(
         in_folder,
@@ -923,6 +981,11 @@ pub fn actions_with(inputs: &Inputs, labels: &[String]) -> Vec<Command> {
             }),
         ),
     );
+}
+
+/// The basket, Paste as link, inspecting and cleaning, then Properties and the theme.
+fn basket_and_properties(inputs: &Inputs, writable: bool, place: &Place, push: &mut impl FnMut(bool, Command)) {
+    use IconName as I;
     push(
         true,
         Command::action(
@@ -956,7 +1019,7 @@ pub fn actions_with(inputs: &Inputs, labels: &[String]) -> Vec<Command> {
             }),
         ),
     );
-    for command in inspect_and_clean(inputs, &place) {
+    for command in inspect_and_clean(inputs, place) {
         push(true, command);
     }
     if let Some(outer) = &inputs.archive_outer {
@@ -991,6 +1054,11 @@ pub fn actions_with(inputs: &Inputs, labels: &[String]) -> Vec<Command> {
             Command::change("theme", t!("Switch to dark theme"), I::Moon, Change::Theme(Theme::Dark))
         },
     );
+}
+
+/// Undo, Settings, shortcuts, remote connections and workspaces.
+fn app_commands(inputs: &Inputs, push: &mut impl FnMut(bool, Command)) {
+    use IconName as I;
     push(
         inputs.undo.is_some(),
         Command::action(
@@ -1067,7 +1135,6 @@ pub fn actions_with(inputs: &Inputs, labels: &[String]) -> Vec<Command> {
             push(true, command);
         }
     }
-    out
 }
 
 // ---- The commands that do things to files, and the tools ----------------------------------------------

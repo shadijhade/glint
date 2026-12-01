@@ -101,6 +101,67 @@ fn typed_letters_find_a_folder_or_a_command_best_first() {
 }
 
 #[test]
+fn the_commands_of_a_normal_folder_keep_their_order() {
+    let _guard = testing::lock();
+    let all = commands::actions(&inputs());
+    // Ctrl+K lists the commands in this order.
+    let wanted = [
+        "find",
+        "sizes",
+        "view-grid",
+        "disk-usage",
+        "time-machine",
+        "tiles-small",
+        "tiles-medium",
+        "tiles-large",
+        "tiles-xlarge",
+        "tiles-huge",
+        "hidden",
+        "preview",
+        "refresh",
+        "up",
+        "this-pc",
+        "recent",
+        "gallery",
+        "recycle-bin",
+        "empty-bin",
+        "new-tab",
+        "new-window",
+        "dual",
+        "group-none",
+        "group-kind",
+        "group-date",
+        "group-size",
+        "group-type",
+        "group-label",
+        "compare-panes",
+        "open-other",
+        "import-marks",
+        "export-marks",
+        "copy-path",
+        "terminal",
+        "explorer",
+        "pin",
+        "invert-selection",
+        "batch-rename",
+        "new-folder",
+        "new-file",
+        "paste-queued",
+        "basket-drawer",
+        "timeline",
+        "history",
+        "cleanup",
+        "properties",
+        "theme",
+        "settings",
+        "shortcuts",
+        "add-remote",
+        "workspace-save",
+    ];
+    assert_eq!(ids(&all), wanted);
+}
+
+#[test]
 fn what_is_offered_follows_the_tab() {
     let _guard = testing::lock();
     let one_tab = commands::actions(&inputs());
