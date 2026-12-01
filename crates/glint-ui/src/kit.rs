@@ -1,6 +1,6 @@
 //! The kit: the one place views get their controls and layout helpers from.
 //!
-//! **Views import `glint_ui::kit::prelude::*` and nothing from gpui-component.** The kit re-exports the
+//! **Views import `crate::kit::prelude::*` and nothing from gpui-component.** The kit re-exports the
 //! gpui-component pieces Glint uses (Button, Input, Select, tables…) under Glint's names, and adds
 //! Glint's own helpers below. When gpui-component's API changes (it does), only this file changes.
 //! If a view needs a control the kit lacks, add it here, don't reach around it.

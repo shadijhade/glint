@@ -474,13 +474,13 @@ impl Shaped {
     }
 
     /// The drawn byte of the first character boundary at or after UTF-16 offset `at`.
-    pub fn from_utf16(&self, at: u32) -> usize {
+    pub fn offset_from_utf16(&self, at: u32) -> usize {
         let i = self.bounds.partition_point(|b| b.0 < at);
         self.bounds.get(i).map_or(self.limit, |b| b.2.min(self.limit))
     }
 
     /// The drawn byte of the first character boundary at or after byte `at` of the original.
-    pub fn from_byte(&self, at: usize) -> usize {
+    pub fn offset_from_byte(&self, at: usize) -> usize {
         let i = self.bounds.partition_point(|b| b.1 < at);
         self.bounds.get(i).map_or(self.limit, |b| b.2.min(self.limit))
     }
@@ -501,12 +501,12 @@ pub enum Mark {
 pub fn marks(shaped: &Shaped, changes: &[[u32; 2]], finds: &[Range<usize>]) -> Vec<(Range<usize>, Mark)> {
     let change_ranges: Vec<Range<usize>> = changes
         .iter()
-        .map(|[s, e]| shaped.from_utf16(*s)..shaped.from_utf16(*e))
+        .map(|[s, e]| shaped.offset_from_utf16(*s)..shaped.offset_from_utf16(*e))
         .filter(|r| r.start < r.end)
         .collect();
     let find_ranges: Vec<Range<usize>> = finds
         .iter()
-        .map(|r| shaped.from_byte(r.start)..shaped.from_byte(r.end))
+        .map(|r| shaped.offset_from_byte(r.start)..shaped.offset_from_byte(r.end))
         .filter(|r| r.start < r.end)
         .collect();
     let mut edges: Vec<usize> = change_ranges
@@ -3678,24 +3678,24 @@ mod tests {
     fn shaping_spreads_tabs_and_maps_utf16_and_byte_positions_to_drawn_bytes() {
         let shaped = Shaped::new("a\tb");
         assert_eq!(shaped.text, "a   b", "the tab reaches the next stop of four");
-        assert_eq!(shaped.from_utf16(0), 0);
-        assert_eq!(shaped.from_utf16(1), 1, "before the tab");
-        assert_eq!(shaped.from_utf16(2), 4, "after it");
-        assert_eq!(shaped.from_utf16(3), 5);
-        assert_eq!(shaped.from_utf16(99), 5, "past the end is the end");
+        assert_eq!(shaped.offset_from_utf16(0), 0);
+        assert_eq!(shaped.offset_from_utf16(1), 1, "before the tab");
+        assert_eq!(shaped.offset_from_utf16(2), 4, "after it");
+        assert_eq!(shaped.offset_from_utf16(3), 5);
+        assert_eq!(shaped.offset_from_utf16(99), 5, "past the end is the end");
         // UTF-16: U+1F600 is two units and four bytes; é one unit and two bytes.
         let shaped = Shaped::new("é\u{1F600}x");
-        assert_eq!(shaped.from_utf16(1), 2);
-        assert_eq!(shaped.from_utf16(3), 6);
-        assert_eq!(shaped.from_byte(6), 6);
-        assert_eq!(shaped.from_byte(2), 2);
+        assert_eq!(shaped.offset_from_utf16(1), 2);
+        assert_eq!(shaped.offset_from_utf16(3), 6);
+        assert_eq!(shaped.offset_from_byte(6), 6);
+        assert_eq!(shaped.offset_from_byte(2), 2);
         // A long line is cut, and a position past the cut is the cut.
         let long = "x".repeat(MAX_SHOWN_CHARS + 500);
         let shaped = Shaped::new(&long);
         assert_eq!(shaped.text.chars().count(), MAX_SHOWN_CHARS + 1);
         assert!(shaped.text.ends_with('…'));
         assert_eq!(
-            shaped.from_utf16(u32::try_from(MAX_SHOWN_CHARS + 100).unwrap()),
+            shaped.offset_from_utf16(u32::try_from(MAX_SHOWN_CHARS + 100).unwrap()),
             MAX_SHOWN_CHARS
         );
         assert_eq!(Shaped::new("").text, "");

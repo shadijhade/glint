@@ -436,6 +436,10 @@ pub struct DataTree {
 
 impl DataTree {
     /// The tree of the file at `path`, read as `format`.
+    #[expect(
+        dead_code,
+        reason = "only this shows the card that offers to install jaq, and nothing calls it"
+    )]
     pub fn new(path: String, format: DataFormat, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let mut this = Self::with_source(path, format, core_data_source(), window, cx);
         if let Some(tools) = tools_model(cx) {

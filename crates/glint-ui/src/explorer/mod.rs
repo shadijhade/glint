@@ -13,7 +13,7 @@
 //! # Using it from a view
 //!
 //! ```ignore
-//! let explorer = glint_ui::explorer::explorer(cx);          // Entity<Explorer>, from the global
+//! let explorer = crate::explorer::explorer(cx);             // Entity<Explorer>, from the global
 //! // Redraw whenever anything changes, or only for the kinds of change you care about:
 //! cx.observe(&explorer, |this, _, cx| cx.notify()).detach();
 //! cx.subscribe(&explorer, |this, _, event: &ExplorerEvent, cx| match event { ... }).detach();

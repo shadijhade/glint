@@ -465,6 +465,7 @@ impl Layout {
     }
 
     /// No pages.
+    #[cfg(test)]
     pub fn is_empty(&self) -> bool {
         self.sizes.is_empty()
     }

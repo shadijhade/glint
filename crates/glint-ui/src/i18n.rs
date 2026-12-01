@@ -18,7 +18,7 @@
 //!
 //! **Usage:**
 //! ```ignore
-//! use glint_ui::t;
+//! use crate::t;
 //! let title = t!("Settings");                           // SharedString
 //! let ask = t!("Delete {name}?", name = file.name);     // placeholders are filled after the lookup
 //! ```

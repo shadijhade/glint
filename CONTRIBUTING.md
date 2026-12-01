@@ -96,7 +96,7 @@ Five crates make a workspace (`Cargo.toml`): `crates/glint` is `Glint.exe` (a th
 
 [docs/architecture/ui.md](docs/architecture/ui.md) is the full guide: the window's parts, depth, states, motion, and what the menus and the marks keep to. The rules that matter most:
 
--   **Use the kit.** Views build from `glint_ui::kit` and never import `gpui_component`; colors and sizes come from `glint_ui::theme`, never literals.
+-   **Use the kit.** Views build from `crate::kit` and never import `gpui_component`; colors and sizes come from `crate::theme`, never literals.
 -   **Every string goes through `t!`**, with English as the key ([docs/translating.md](docs/translating.md)).
 -   **Accessibility is required.** Every control has a role and a name, and everything works from the keyboard.
 -   **Right to left works.** Use the kit's start/end helpers, never left and right, and try a new view with `GLINT_LANGUAGE=ar` and an Arabic file name.

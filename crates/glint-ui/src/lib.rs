@@ -2,12 +2,12 @@
 //!
 //! **Read in this order** before writing a component:
 //!
-//! 1. [`kit`]: the controls and layout helpers every view uses (and the only place gpui-component is touched).
-//! 2. [`theme`] and [`i18n`]: colors/sizes as tokens, and `t!` for every string; right to left.
-//! 3. [`core_bridge`]: how a view calls glint-core without waiting, and hears its events.
-//! 4. [`actions`]: commands and their keys.
-//! 5. [`dialogs::timeline`]: the exemplar, a whole dialog with model, view, states, accessibility and test.
-//! 6. [`workspace`]: the main window the components plug into.
+//! 1. `kit`: the controls and layout helpers every view uses (and the only place gpui-component is touched).
+//! 2. `theme` and `i18n`: colors/sizes as tokens, and `t!` for every string; right to left.
+//! 3. `core_bridge`: how a view calls glint-core without waiting, and hears its events.
+//! 4. `actions`: commands and their keys.
+//! 5. `dialogs::timeline`: the exemplar, a whole dialog with model, view, states, accessibility and test.
+//! 6. `workspace`: the main window the components plug into.
 //!
 //! **Start-up order** (in [`run`]): one copy per session (`platform::launch::begin`), the language
 //! (`i18n::init`), then `gpui_kit::init`, `state::init`, `persistence::init`, `theme::init`, `actions::init`,
@@ -18,36 +18,36 @@
 
 #![cfg_attr(test, allow(clippy::string_slice))]
 
-pub mod actions;
+mod actions;
 /// Glint's own pictures: folders, pages, chips, and the light behind the window.
-pub mod art;
+mod art;
 /// What Glint knows about what the pointer rests on and what is selected, kept ready.
-pub mod aware;
-pub mod components;
-pub mod core_bridge;
-pub mod dialogs;
-pub mod drops;
-pub mod explorer;
-pub mod i18n;
-pub mod kit;
+mod aware;
+mod components;
+mod core_bridge;
+mod dialogs;
+mod drops;
+mod explorer;
+mod i18n;
+mod kit;
 /// Marking what is selected, from the keys, the menus and the palette.
-pub mod marking;
+mod marking;
 /// Following XYplorer's `tag.dat` once it was brought in.
-pub mod marks_follow;
-pub mod notices;
+mod marks_follow;
+mod notices;
 /// Timings for measuring, among the frame log's lines (`GLINT_FRAME_LOG`).
 mod perf;
-pub mod persistence;
-pub mod platform;
+mod persistence;
+mod platform;
 mod selftest;
 /// A pane's view, flown into and out of: opening a folder zooms into it.
-pub mod stage;
+mod stage;
 mod startup;
-pub mod state;
-pub mod theme;
+mod state;
+mod theme;
 /// Glint keeping itself up to date: latest.json, the signed installer, the Update button.
 pub mod updater;
-pub mod workspace;
+mod workspace;
 
 /// Every reachable control named, and the bars mirrored in Arabic, across the main views.
 #[cfg(test)]
