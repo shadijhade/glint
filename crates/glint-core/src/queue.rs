@@ -464,33 +464,11 @@ fn run(job: &Job) {
         v.started = Some(now_ms());
     });
     // A move within a drive: each item renamed into place, at once.
-    let mut sources = sources;
-    if kind == "move" {
-        let mut left = Vec::new();
-        for source in sources {
-            let Some(name) = Path::new(&source).file_name() else {
-                continue;
-            };
-            let to = dest.join(name);
-            if to.exists() {
-                left.push(source);
-                continue;
-            }
-            match rename(Path::new(&source), &to) {
-                Ok(()) => {
-                    crate::marks::carry::carry_one(&source, &to.to_string_lossy(), true);
-                    job.set(|v| {
-                        v.made.push(Made {
-                            from: source.clone(),
-                            to: to.to_string_lossy().into_owned(),
-                        })
-                    })
-                }
-                Err(_) => left.push(source),
-            }
-        }
-        sources = left;
-    }
+    let sources = if kind == "move" {
+        move_within_drive(job, sources, &dest)
+    } else {
+        sources
+    };
     let mut failures = Vec::new();
     let (steps, folders) = plan(&sources, &dest, &mut failures);
     let total: u64 = steps.iter().map(|s| s.size).sum();
@@ -500,22 +478,8 @@ fn run(job: &Job) {
         v.errors.append(&mut failures);
         v.state = "copying".into();
     });
-    if let Some(free) = crate::archive::extract::free_space(&dest) {
-        // Where Windows clones blocks (ReFS, a Dev Drive) a copy within the volume takes no room: it isn't
-        // refused for the room it would take, and what truly can't be made fails file by file.
-        if free < total && !clones_blocks(&sources, &dest) {
-            job.set(|v| {
-                v.errors.push(Failure {
-                    path: dest.to_string_lossy().into_owned(),
-                    error: format!(
-                        "Not enough space there: it needs {}, and has {}",
-                        size_text(total),
-                        size_text(free)
-                    ),
-                })
-            });
-            return finish(job, "failed");
-        }
+    if !enough_room(job, &sources, &dest, total) {
+        return finish(job, "failed");
     }
     // What each item made there: a folder that wasn't there is Undo's to take back whole; a file, or
     // what went into a folder that was there already, is taken back file by file (never what was there).
@@ -530,287 +494,403 @@ fn run(job: &Job) {
     let created: Vec<Vec<(PathBuf, PathBuf)>> = vec![Vec::new(); sources.len()];
     // The originals copied (and checked) whole, with their copies: a move's to delete.
     let copied_from: Vec<Vec<(PathBuf, PathBuf)>> = vec![Vec::new(); sources.len()];
-    let copies = Copies::default();
-    for (_, folder) in &folders {
+    let mut work = Work {
+        job,
+        kind: &kind,
+        verify,
+        dest,
+        sources,
+        steps,
+        folders,
+        fresh,
+        distinct_roots,
+        created,
+        copied_from,
+        copies: Copies::default(),
+        done: Arc::new(AtomicU64::new(0)),
+    };
+    for (_, folder) in &work.folders {
         let _ = std::fs::create_dir_all(folder);
     }
-    let done = Arc::new(AtomicU64::new(0));
-    // Names that are taken are asked about first, in order (Replace, Skip, Keep both; for the rest too),
-    // so the copying after can go several files at a time.
-    let mut todo: Vec<(usize, PathBuf)> = Vec::with_capacity(steps.len());
-    for (index, step) in steps.iter().enumerate() {
-        if !job.hold() {
-            return finish(job, "cancelled");
-        }
-        let mut to = step.to.clone();
-        if !(distinct_roots && fresh[step.item]) && to.exists() {
-            match ask(job, &to) {
-                None => return finish(job, "cancelled"),
-                Some(Answer::Skip) => {
-                    done.fetch_add(step.size, Ordering::Relaxed);
-                    job.set(|v| {
-                        v.files_done += 1;
-                        v.bytes_done = done.load(Ordering::Relaxed);
-                    });
-                    continue;
-                }
-                Some(Answer::Both) => to = free_name(&to),
-                Some(Answer::Replace) => clear_read_only(&to),
-            }
-        }
-        todo.push((index, to));
-    }
+    let Some(todo) = work.ask_names() else {
+        return finish(job, "cancelled");
+    };
     // Small files go several at a time (where Windows' own copy goes one by one, a folder of thousands of
     // small files is mostly waiting on each file's opening and closing); big ones one at a time after, at
     // the drive's full speed, with progress inside each.
     type Todo = Vec<(usize, PathBuf)>;
-    let (small, large): (Todo, Todo) = todo.into_iter().partition(|(i, _)| steps[*i].size < SMALL_FILE);
-    let stopped = AtomicBool::new(false);
-    let started = Instant::now();
-    let next = std::sync::atomic::AtomicUsize::new(0);
-    let workers = if small.len() >= 16 {
-        std::thread::available_parallelism()
-            .map_or(4, |n| n.get())
-            .clamp(2, SMALL_WORKERS)
-    } else {
-        1
-    };
-    #[cfg(test)]
-    let workers = match FORCE_WORKERS.load(Ordering::Relaxed) {
-        0 => workers,
-        n => n,
-    };
-    // The workers count what they do with atomics and keep what they made in a list of their own; the job's view is
-    // brought up to date every `TELL_EVERY_MS` milliseconds by whichever worker comes by then, not by every file.
-    let (small_done, small_checked) = (AtomicU64::new(0), AtomicU64::new(0));
-    let reported = Mutex::new((0u64, 0u64));
-    let last_tell = AtomicU64::new(0);
-    let tell_view = |current: Option<&Path>| {
-        let mut reported = reported.lock().unwrap_or_else(|e| e.into_inner());
-        let (files, checked) = (
-            small_done.load(Ordering::Relaxed),
-            small_checked.load(Ordering::Relaxed),
-        );
-        let (new_files, new_checked) = (files - reported.0, checked - reported.1);
-        *reported = (files, checked);
-        let bytes = done.load(Ordering::Relaxed);
-        let speed = bytes as f64 / started.elapsed().as_secs_f64().max(0.001);
-        job.set(|v| {
-            v.files_done += new_files;
-            v.verified += new_checked;
-            v.bytes_done = bytes;
-            v.speed = speed;
-            if let Some(current) = current {
-                v.current = Some(current.to_string_lossy().into_owned());
-            }
-        });
-    };
-    // Per worker: which small files it copied (their place in `small`), and whether each is good to take the
-    // original of (copied, and checked when asked).
-    let made: Vec<Vec<(usize, bool)>> = std::thread::scope(|scope| {
-        let mut handles = Vec::new();
-        for _ in 0..workers {
-            handles.push(scope.spawn(|| {
-                let mut mine: Vec<(usize, bool)> = Vec::new();
-                loop {
-                    let at = next.fetch_add(1, Ordering::Relaxed);
-                    let Some((index, to)) = small.get(at) else { break };
-                    if stopped.load(Ordering::SeqCst) || !job.hold() {
-                        stopped.store(true, Ordering::SeqCst);
-                        break;
-                    }
-                    let step = &steps[*index];
-                    match copy_plain(&step.from, to) {
-                        Ok(()) => {
-                            copies.add(&step.from, to);
-                            let good = !verify || match same(&step.from, to, job) {
-                                Ok(true) => {
-                                    small_checked.fetch_add(1, Ordering::Relaxed);
-                                    true
-                                }
-                                Ok(false) => {
-                                    job.set(|v| v.errors.push(Failure { path: to.to_string_lossy().into_owned(), error: "It differs from its original after copying: the copy is kept, to look at".into() }));
-                                    false
-                                }
-                                Err(FileError::Cancelled) => {
-                                    stopped.store(true, Ordering::SeqCst);
-                                    break;
-                                }
-                                Err(e) => {
-                                    job.set(|v| v.errors.push(Failure { path: to.to_string_lossy().into_owned(), error: format!("Couldn't check it: {e}") }));
-                                    false
-                                }
-                            };
-                            mine.push((at, good));
-                        }
-                        Err(e) => job.set(|v| v.errors.push(Failure { path: step.from.to_string_lossy().into_owned(), error: crate::fsx::file_error(&e) })),
-                    }
-                    done.fetch_add(step.size, Ordering::Relaxed);
-                    small_done.fetch_add(1, Ordering::Relaxed);
-                    let at_ms = started.elapsed().as_millis() as u64;
-                    let last = last_tell.load(Ordering::Relaxed);
-                    if at_ms >= last + TELL_EVERY_MS && last_tell.compare_exchange(last, at_ms, Ordering::Relaxed, Ordering::Relaxed).is_ok() {
-                        tell_view(Some(&step.from));
-                    }
-                }
-                mine
-            }));
-        }
-        handles.into_iter().filter_map(|h| h.join().ok()).collect()
-    });
-    tell_view(None);
-    if stopped.load(Ordering::SeqCst) {
+    let (small, large): (Todo, Todo) = todo.into_iter().partition(|(i, _)| work.steps[*i].size < SMALL_FILE);
+    if !work.copy_small(&small) || !work.copy_large(&large) {
         return finish(job, "cancelled");
     }
-    let (mut created, mut copied_from) = (created, copied_from);
-    let mut copied: Vec<(usize, bool)> = made.into_iter().flatten().collect();
-    copied.sort_unstable_by_key(|(at, _)| *at);
-    for (at, good) in copied {
-        let (index, to) = &small[at];
-        let step = &steps[*index];
-        created[step.item].push((step.from.clone(), to.clone()));
-        if good {
-            copied_from[step.item].push((step.from.clone(), to.clone()));
-        }
-    }
-    let mut window = (Instant::now(), done.load(Ordering::Relaxed));
-    for (index, to) in &large {
-        let step = &steps[*index];
-        let to = to.clone();
-        if !job.hold() {
-            return finish(job, "cancelled");
-        }
-        job.set(|v| v.current = Some(step.from.to_string_lossy().into_owned()));
-        let base = done.load(Ordering::Relaxed);
-        let copied = copy_file(&step.from, &to, job, &done, base);
-        match copied {
-            Ok(()) => {
-                copies.add(&step.from, &to);
-                created[step.item].push((step.from.clone(), to.clone()));
-                let good = if verify {
-                    job.set(|v| v.state = "checking".into());
-                    let checked = same(&step.from, &to, job);
-                    job.set(|v| {
-                        if v.state == "checking" {
-                            v.state = "copying".into();
-                        }
-                    });
-                    match checked {
-                        Ok(true) => {
-                            job.set(|v| v.verified += 1);
-                            true
-                        }
-                        Ok(false) => {
-                            job.set(|v| {
-                                v.errors.push(Failure {
-                                    path: to.to_string_lossy().into_owned(),
-                                    error: "It differs from its original after copying: the copy is kept, to look at"
-                                        .into(),
-                                })
-                            });
-                            false
-                        }
-                        Err(FileError::Cancelled) => return finish(job, "cancelled"),
-                        Err(e) => {
-                            job.set(|v| {
-                                v.errors.push(Failure {
-                                    path: to.to_string_lossy().into_owned(),
-                                    error: format!("Couldn't check it: {e}"),
-                                })
-                            });
-                            false
-                        }
-                    }
-                } else {
-                    true
-                };
-                if good {
-                    copied_from[step.item].push((step.from.clone(), to.clone()));
-                }
-                done.store(base + step.size, Ordering::Relaxed);
-            }
-            Err(FileError::Cancelled) => return finish(job, "cancelled"),
-            Err(e) => {
-                done.store(base + step.size, Ordering::Relaxed);
-                job.set(|v| {
-                    v.errors.push(Failure {
-                        path: step.from.to_string_lossy().into_owned(),
-                        error: e.to_string(),
-                    })
-                });
-            }
-        }
-        // Speed over the last few seconds.
-        let now = done.load(Ordering::Relaxed);
-        let elapsed = window.0.elapsed().as_secs_f64();
-        if elapsed >= 1.0 {
-            let speed = (now - window.1) as f64 / elapsed;
-            window = (Instant::now(), now);
-            job.set(|v| v.speed = speed);
-        }
-        job.set(|v| {
-            v.files_done += 1;
-            v.bytes_done = now;
-        });
-    }
-    // A folder's own marks: no copy takes a folder's streams, so they are read and written (marks::carry), before
-    // a move takes the originals away.
-    let made_folders: Vec<(String, String)> = folders
-        .iter()
-        .map(|(from, to)| (from.to_string_lossy().into_owned(), to.to_string_lossy().into_owned()))
-        .collect();
-    crate::marks::carry::carry(&made_folders, false);
-    // Undo's list: a new folder whole, else each file made (with where it came from).
-    for (i, source) in sources.iter().enumerate() {
-        let root = item_root(&dest, source);
-        let made: Vec<Made> = if fresh[i] && Path::new(source).is_dir() && root.exists() {
-            vec![Made {
-                from: source.clone(),
-                to: root.to_string_lossy().into_owned(),
-            }]
-        } else {
-            created[i]
-                .iter()
-                .map(|(from, to)| Made {
-                    from: from.to_string_lossy().into_owned(),
-                    to: to.to_string_lossy().into_owned(),
-                })
-                .collect()
-        };
-        job.set(|v| v.made.extend(made));
-        // A move: the originals that were copied (and checked) go, file by file, then the folders left
-        // empty; what was skipped or failed stays where it was.
-        if kind == "move" {
-            // The copies have their marks before an original goes; then the line an original had beside it or on
-            // this PC goes with it. Never sooner: a move that is stopped, or a copy that fails its check, leaves
-            // the original as it was, marks and all.
-            copies.carry();
-            let mut gone = Vec::new();
-            for (from, to) in &copied_from[i] {
-                match std::fs::remove_file(from) {
-                    Ok(()) => gone.push((from.to_string_lossy().into_owned(), to.to_string_lossy().into_owned())),
-                    Err(e) => job.set(|v| {
-                        v.errors.push(Failure {
-                            path: from.to_string_lossy().into_owned(),
-                            error: format!("Copied, but the original couldn't go: {e}"),
-                        })
-                    }),
-                }
-            }
-            crate::marks::carry::carry_files(&gone, true);
-            if Path::new(source).is_dir() {
-                remove_empty(Path::new(source));
-            }
-        }
-    }
+    work.list_made_and_remove_originals();
     // Before the job says it is done, so what shows the copies next shows their marks.
-    copies.carry();
+    work.copies.carry();
     let state = if job.view().errors.is_empty() || job.view().files_done > 0 {
         "done"
     } else {
         "failed"
     };
     finish(job, state);
+}
+
+/// Renames each item into `dest`, at once; the ones that can't be (or whose name is taken) are what's left to copy.
+fn move_within_drive(job: &Job, sources: Vec<String>, dest: &Path) -> Vec<String> {
+    let mut left = Vec::new();
+    for source in sources {
+        let Some(name) = Path::new(&source).file_name() else {
+            continue;
+        };
+        let to = dest.join(name);
+        if to.exists() {
+            left.push(source);
+            continue;
+        }
+        match rename(Path::new(&source), &to) {
+            Ok(()) => {
+                crate::marks::carry::carry_one(&source, &to.to_string_lossy(), true);
+                job.set(|v| {
+                    v.made.push(Made {
+                        from: source.clone(),
+                        to: to.to_string_lossy().into_owned(),
+                    })
+                })
+            }
+            Err(_) => left.push(source),
+        }
+    }
+    left
+}
+
+/// Whether `dest` has the room `total` bytes need; when it hasn't, the job says so.
+fn enough_room(job: &Job, sources: &[String], dest: &Path, total: u64) -> bool {
+    if let Some(free) = crate::archive::extract::free_space(dest) {
+        // Where Windows clones blocks (ReFS, a Dev Drive) a copy within the volume takes no room: it isn't
+        // refused for the room it would take, and what truly can't be made fails file by file.
+        if free < total && !clones_blocks(sources, dest) {
+            job.set(|v| {
+                v.errors.push(Failure {
+                    path: dest.to_string_lossy().into_owned(),
+                    error: format!(
+                        "Not enough space there: it needs {}, and has {}",
+                        size_text(total),
+                        size_text(free)
+                    ),
+                })
+            });
+            return false;
+        }
+    }
+    true
+}
+
+/// A job being copied: what it copies and what has been made so far.
+struct Work<'a> {
+    job: &'a Job,
+    kind: &'a str,
+    verify: bool,
+    dest: PathBuf,
+    sources: Vec<String>,
+    steps: Vec<Step>,
+    folders: Vec<(PathBuf, PathBuf)>,
+    fresh: Vec<bool>,
+    distinct_roots: bool,
+    created: Vec<Vec<(PathBuf, PathBuf)>>,
+    copied_from: Vec<Vec<(PathBuf, PathBuf)>>,
+    copies: Copies,
+    done: Arc<AtomicU64>,
+}
+
+impl Work<'_> {
+    /// Asks about the names that are taken: the files left to copy, each with where it goes. None when the job
+    /// was cancelled.
+    fn ask_names(&self) -> Option<Vec<(usize, PathBuf)>> {
+        let (job, steps, done) = (self.job, &self.steps, &self.done);
+        // Names that are taken are asked about first, in order (Replace, Skip, Keep both; for the rest too),
+        // so the copying after can go several files at a time.
+        let mut todo: Vec<(usize, PathBuf)> = Vec::with_capacity(steps.len());
+        for (index, step) in steps.iter().enumerate() {
+            if !job.hold() {
+                return None;
+            }
+            let mut to = step.to.clone();
+            if !(self.distinct_roots && self.fresh[step.item]) && to.exists() {
+                match ask(job, &to) {
+                    None => return None,
+                    Some(Answer::Skip) => {
+                        done.fetch_add(step.size, Ordering::Relaxed);
+                        job.set(|v| {
+                            v.files_done += 1;
+                            v.bytes_done = done.load(Ordering::Relaxed);
+                        });
+                        continue;
+                    }
+                    Some(Answer::Both) => to = free_name(&to),
+                    Some(Answer::Replace) => clear_read_only(&to),
+                }
+            }
+            todo.push((index, to));
+        }
+        Some(todo)
+    }
+
+    /// Copies the small files, several at a time. False when the job was stopped.
+    fn copy_small(&mut self, small: &[(usize, PathBuf)]) -> bool {
+        let (job, verify) = (self.job, self.verify);
+        let (steps, copies, done) = (&self.steps, &self.copies, &self.done);
+        let stopped = AtomicBool::new(false);
+        let started = Instant::now();
+        let next = std::sync::atomic::AtomicUsize::new(0);
+        let workers = if small.len() >= 16 {
+            std::thread::available_parallelism()
+                .map_or(4, |n| n.get())
+                .clamp(2, SMALL_WORKERS)
+        } else {
+            1
+        };
+        #[cfg(test)]
+        let workers = match FORCE_WORKERS.load(Ordering::Relaxed) {
+            0 => workers,
+            n => n,
+        };
+        // The workers count what they do with atomics and keep what they made in a list of their own; the job's view is
+        // brought up to date every `TELL_EVERY_MS` milliseconds by whichever worker comes by then, not by every file.
+        let (small_done, small_checked) = (AtomicU64::new(0), AtomicU64::new(0));
+        let reported = Mutex::new((0u64, 0u64));
+        let last_tell = AtomicU64::new(0);
+        let tell_view = |current: Option<&Path>| {
+            let mut reported = reported.lock().unwrap_or_else(|e| e.into_inner());
+            let (files, checked) = (
+                small_done.load(Ordering::Relaxed),
+                small_checked.load(Ordering::Relaxed),
+            );
+            let (new_files, new_checked) = (files - reported.0, checked - reported.1);
+            *reported = (files, checked);
+            let bytes = done.load(Ordering::Relaxed);
+            let speed = bytes as f64 / started.elapsed().as_secs_f64().max(0.001);
+            job.set(|v| {
+                v.files_done += new_files;
+                v.verified += new_checked;
+                v.bytes_done = bytes;
+                v.speed = speed;
+                if let Some(current) = current {
+                    v.current = Some(current.to_string_lossy().into_owned());
+                }
+            });
+        };
+        // Per worker: which small files it copied (their place in `small`), and whether each is good to take the
+        // original of (copied, and checked when asked).
+        let made: Vec<Vec<(usize, bool)>> = std::thread::scope(|scope| {
+            let mut handles = Vec::new();
+            for _ in 0..workers {
+                handles.push(scope.spawn(|| {
+                    let mut mine: Vec<(usize, bool)> = Vec::new();
+                    loop {
+                        let at = next.fetch_add(1, Ordering::Relaxed);
+                        let Some((index, to)) = small.get(at) else { break };
+                        if stopped.load(Ordering::SeqCst) || !job.hold() {
+                            stopped.store(true, Ordering::SeqCst);
+                            break;
+                        }
+                        let step = &steps[*index];
+                        match copy_plain(&step.from, to) {
+                            Ok(()) => {
+                                copies.add(&step.from, to);
+                                let good = !verify || match same(&step.from, to, job) {
+                                    Ok(true) => {
+                                        small_checked.fetch_add(1, Ordering::Relaxed);
+                                        true
+                                    }
+                                    Ok(false) => {
+                                        job.set(|v| v.errors.push(Failure { path: to.to_string_lossy().into_owned(), error: "It differs from its original after copying: the copy is kept, to look at".into() }));
+                                        false
+                                    }
+                                    Err(FileError::Cancelled) => {
+                                        stopped.store(true, Ordering::SeqCst);
+                                        break;
+                                    }
+                                    Err(e) => {
+                                        job.set(|v| v.errors.push(Failure { path: to.to_string_lossy().into_owned(), error: format!("Couldn't check it: {e}") }));
+                                        false
+                                    }
+                                };
+                                mine.push((at, good));
+                            }
+                            Err(e) => job.set(|v| v.errors.push(Failure { path: step.from.to_string_lossy().into_owned(), error: crate::fsx::file_error(&e) })),
+                        }
+                        done.fetch_add(step.size, Ordering::Relaxed);
+                        small_done.fetch_add(1, Ordering::Relaxed);
+                        let at_ms = started.elapsed().as_millis() as u64;
+                        let last = last_tell.load(Ordering::Relaxed);
+                        if at_ms >= last + TELL_EVERY_MS && last_tell.compare_exchange(last, at_ms, Ordering::Relaxed, Ordering::Relaxed).is_ok() {
+                            tell_view(Some(&step.from));
+                        }
+                    }
+                    mine
+                }));
+            }
+            handles.into_iter().filter_map(|h| h.join().ok()).collect()
+        });
+        tell_view(None);
+        if stopped.load(Ordering::SeqCst) {
+            return false;
+        }
+        let mut copied: Vec<(usize, bool)> = made.into_iter().flatten().collect();
+        copied.sort_unstable_by_key(|(at, _)| *at);
+        for (at, good) in copied {
+            let (index, to) = &small[at];
+            let step = &steps[*index];
+            self.created[step.item].push((step.from.clone(), to.clone()));
+            if good {
+                self.copied_from[step.item].push((step.from.clone(), to.clone()));
+            }
+        }
+        true
+    }
+
+    /// Copies the big files, one at a time. False when the job was stopped.
+    fn copy_large(&mut self, large: &[(usize, PathBuf)]) -> bool {
+        let (job, verify) = (self.job, self.verify);
+        let (steps, copies, done) = (&self.steps, &self.copies, &self.done);
+        let mut window = (Instant::now(), done.load(Ordering::Relaxed));
+        for (index, to) in large {
+            let step = &steps[*index];
+            let to = to.clone();
+            if !job.hold() {
+                return false;
+            }
+            job.set(|v| v.current = Some(step.from.to_string_lossy().into_owned()));
+            let base = done.load(Ordering::Relaxed);
+            let copied = copy_file(&step.from, &to, job, done, base);
+            match copied {
+                Ok(()) => {
+                    copies.add(&step.from, &to);
+                    self.created[step.item].push((step.from.clone(), to.clone()));
+                    let good = if verify {
+                        job.set(|v| v.state = "checking".into());
+                        let checked = same(&step.from, &to, job);
+                        job.set(|v| {
+                            if v.state == "checking" {
+                                v.state = "copying".into();
+                            }
+                        });
+                        match checked {
+                            Ok(true) => {
+                                job.set(|v| v.verified += 1);
+                                true
+                            }
+                            Ok(false) => {
+                                job.set(|v| {
+                                    v.errors.push(Failure {
+                                        path: to.to_string_lossy().into_owned(),
+                                        error:
+                                            "It differs from its original after copying: the copy is kept, to look at"
+                                                .into(),
+                                    })
+                                });
+                                false
+                            }
+                            Err(FileError::Cancelled) => return false,
+                            Err(e) => {
+                                job.set(|v| {
+                                    v.errors.push(Failure {
+                                        path: to.to_string_lossy().into_owned(),
+                                        error: format!("Couldn't check it: {e}"),
+                                    })
+                                });
+                                false
+                            }
+                        }
+                    } else {
+                        true
+                    };
+                    if good {
+                        self.copied_from[step.item].push((step.from.clone(), to.clone()));
+                    }
+                    done.store(base + step.size, Ordering::Relaxed);
+                }
+                Err(FileError::Cancelled) => return false,
+                Err(e) => {
+                    done.store(base + step.size, Ordering::Relaxed);
+                    job.set(|v| {
+                        v.errors.push(Failure {
+                            path: step.from.to_string_lossy().into_owned(),
+                            error: e.to_string(),
+                        })
+                    });
+                }
+            }
+            // Speed over the last few seconds.
+            let now = done.load(Ordering::Relaxed);
+            let elapsed = window.0.elapsed().as_secs_f64();
+            if elapsed >= 1.0 {
+                let speed = (now - window.1) as f64 / elapsed;
+                window = (Instant::now(), now);
+                job.set(|v| v.speed = speed);
+            }
+            job.set(|v| {
+                v.files_done += 1;
+                v.bytes_done = now;
+            });
+        }
+        true
+    }
+
+    /// Carries the folders' marks, lists what was made for Undo, and for a move takes the originals away.
+    fn list_made_and_remove_originals(&self) {
+        let (job, copies, dest) = (self.job, &self.copies, &self.dest);
+        // A folder's own marks: no copy takes a folder's streams, so they are read and written (marks::carry), before
+        // a move takes the originals away.
+        let made_folders: Vec<(String, String)> = self
+            .folders
+            .iter()
+            .map(|(from, to)| (from.to_string_lossy().into_owned(), to.to_string_lossy().into_owned()))
+            .collect();
+        crate::marks::carry::carry(&made_folders, false);
+        // Undo's list: a new folder whole, else each file made (with where it came from).
+        for (i, source) in self.sources.iter().enumerate() {
+            let root = item_root(dest, source);
+            let made: Vec<Made> = if self.fresh[i] && Path::new(source).is_dir() && root.exists() {
+                vec![Made {
+                    from: source.clone(),
+                    to: root.to_string_lossy().into_owned(),
+                }]
+            } else {
+                self.created[i]
+                    .iter()
+                    .map(|(from, to)| Made {
+                        from: from.to_string_lossy().into_owned(),
+                        to: to.to_string_lossy().into_owned(),
+                    })
+                    .collect()
+            };
+            job.set(|v| v.made.extend(made));
+            // A move: the originals that were copied (and checked) go, file by file, then the folders left
+            // empty; what was skipped or failed stays where it was.
+            if self.kind == "move" {
+                // The copies have their marks before an original goes; then the line an original had beside it or on
+                // this PC goes with it. Never sooner: a move that is stopped, or a copy that fails its check, leaves
+                // the original as it was, marks and all.
+                copies.carry();
+                let mut gone = Vec::new();
+                for (from, to) in &self.copied_from[i] {
+                    match std::fs::remove_file(from) {
+                        Ok(()) => gone.push((from.to_string_lossy().into_owned(), to.to_string_lossy().into_owned())),
+                        Err(e) => job.set(|v| {
+                            v.errors.push(Failure {
+                                path: from.to_string_lossy().into_owned(),
+                                error: format!("Copied, but the original couldn't go: {e}"),
+                            })
+                        }),
+                    }
+                }
+                crate::marks::carry::carry_files(&gone, true);
+                if Path::new(source).is_dir() {
+                    remove_empty(Path::new(source));
+                }
+            }
+        }
+    }
 }
 
 /// The copies a job made, whose marks follow them where they are kept beside the files or on this PC and not in
