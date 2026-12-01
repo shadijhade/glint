@@ -3,8 +3,12 @@
 //! record as it is now, which gives the same result however often or late a change is seen.
 
 #![deny(clippy::indexing_slicing)]
+#![cfg_attr(
+    not(test),
+    deny(clippy::cast_possible_truncation, clippy::cast_possible_wrap, clippy::cast_sign_loss)
+)]
 
-use crate::le::{u16_at, u32_at, u64_at};
+use crate::le::{i64_at, u16_at, u32_at, u64_at};
 use crate::tree::{FIRST_USER_RECORD, ROOT, split_ref};
 
 pub const REASON_FILE_CREATE: u32 = 0x0000_0100;
@@ -39,7 +43,7 @@ fn parse_record(r: &[u8]) -> Option<UsnRecord> {
         3 => (u64_at(r, 8)?, u64_at(r, 24)?, 40),
         _ => return None,
     };
-    let (len, offset) = (u16_at(r, rest + 32)? as usize, u16_at(r, rest + 34)? as usize);
+    let (len, offset) = (usize::from(u16_at(r, rest + 32)?), usize::from(u16_at(r, rest + 34)?));
     let units: Vec<u16> = r
         .get(offset..offset + len)?
         .as_chunks::<2>()
@@ -48,8 +52,8 @@ fn parse_record(r: &[u8]) -> Option<UsnRecord> {
         .map(|c| u16::from_le_bytes(*c))
         .collect();
     Some(UsnRecord {
-        usn: u64_at(r, rest)? as i64,
-        time: u64_at(r, rest + 8)? as i64,
+        usn: i64_at(r, rest)?,
+        time: i64_at(r, rest + 8)?,
         reason: u32_at(r, rest + 16)?,
         attrs: u32_at(r, rest + 28)?,
         file,
@@ -60,7 +64,7 @@ fn parse_record(r: &[u8]) -> Option<UsnRecord> {
 
 /// A page of journal output: the USN to continue from, then the records.
 pub fn parse_page(page: &[u8]) -> Option<(i64, Vec<UsnRecord>)> {
-    let next = u64_at(page, 0)? as i64;
+    let next = i64_at(page, 0)?;
     let mut records = Vec::new();
     let mut at = 8;
     while let Some(len) = u32_at(page, at) {
@@ -83,11 +87,12 @@ pub fn touched(records: &[UsnRecord], since: Option<i64>) -> Vec<u32> {
     let mut touched = Vec::new();
     let mut touch = |reference: u64| {
         let (number, _) = split_ref(reference);
-        if number < u32::MAX as u64 {
-            let number = number as u32;
-            if (number >= FIRST_USER_RECORD || number == ROOT) && seen.insert(number) {
-                touched.push(number);
-            }
+        if let Ok(number) = u32::try_from(number)
+            && number != u32::MAX
+            && (number >= FIRST_USER_RECORD || number == ROOT)
+            && seen.insert(number)
+        {
+            touched.push(number);
         }
     };
     for record in records.iter().filter(|r| since.is_none_or(|t| r.time >= t)) {

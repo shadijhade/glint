@@ -8,6 +8,11 @@
 //! AppData, caches and tool folders. Past the first 50 of a burst of deletes in one folder, the rest
 //! are counted, so a build or a cleanup doesn't push a month of history out.
 
+#![cfg_attr(
+    not(test),
+    deny(clippy::cast_possible_truncation, clippy::cast_possible_wrap, clippy::cast_sign_loss)
+)]
+
 use crate::le;
 use crate::proto::unix_ms;
 use crate::snapshot::{Checksum, LoadError};
@@ -161,7 +166,7 @@ impl<'a> Paths<'a> {
         let mut at = folder;
         loop {
             let (number, seq) = split_ref(at);
-            if number == ROOT as u64 {
+            if number == u64::from(ROOT) {
                 break;
             }
             if number == EXTEND {
@@ -674,17 +679,22 @@ pub fn encode(history: &History) -> Vec<u8> {
     for e in &history.events {
         out.extend_from_slice(&e.time.to_le_bytes());
         out.extend_from_slice(&[
-            KINDS.iter().position(|k| *k == e.kind).unwrap_or(0) as u8,
-            e.dir as u8,
-            e.burst as u8,
+            KINDS
+                .iter()
+                .position(|k| *k == e.kind)
+                .and_then(|at| u8::try_from(at).ok())
+                .unwrap_or(0),
+            u8::from(e.dir),
+            u8::from(e.burst),
             0,
         ]);
         out.extend_from_slice(&e.items.to_le_bytes());
         out.extend_from_slice(&e.file.to_le_bytes());
         for text in [Some(&e.path), e.to.as_ref(), e.was.as_ref()] {
-            match text {
-                Some(text) => {
-                    out.extend_from_slice(&(text.len() as u32).to_le_bytes());
+            // A text whose length doesn't fit is left out. No path is that long.
+            match text.and_then(|text| Some((u32::try_from(text.len()).ok()?, text))) {
+                Some((len, text)) => {
+                    out.extend_from_slice(&len.to_le_bytes());
                     out.extend_from_slice(text.as_bytes());
                 }
                 None => out.extend_from_slice(&u32::MAX.to_le_bytes()),
@@ -740,7 +750,7 @@ pub(crate) fn decode(bytes: &[u8]) -> Result<History, LoadError> {
     let u64_of = |b: &[u8]| le::u64_at(b, 0).ok_or_else(bad);
     let mut history = History {
         journal: u64_of(take(8)?)?,
-        next_usn: u64_of(take(8)?)? as i64,
+        next_usn: u64_of(take(8)?)?.cast_signed(),
         ..Default::default()
     };
     let count = u64_of(take(8)?)?;
@@ -748,7 +758,7 @@ pub(crate) fn decode(bytes: &[u8]) -> Result<History, LoadError> {
         return Err(bad());
     }
     for _ in 0..count {
-        let time = u64_of(take(8)?)? as i64;
+        let time = u64_of(take(8)?)?.cast_signed();
         let flags = take(4)?.to_vec();
         let items = u32_of(take(4)?)?;
         let file = u64_of(take(8)?)?;
@@ -761,7 +771,7 @@ pub(crate) fn decode(bytes: &[u8]) -> Result<History, LoadError> {
                 Some(String::from_utf8(take(len as usize)?.to_vec()).map_err(|_| bad())?)
             });
         }
-        let kind = *KINDS.get(flags[0] as usize).ok_or_else(bad)?;
+        let kind = *KINDS.get(usize::from(flags[0])).ok_or_else(bad)?;
         let path = texts[0].take().ok_or_else(bad)?;
         let event = Event {
             time,

@@ -7,6 +7,10 @@
 //! each) and notes (16 bytes each), and a checksum of everything before it.
 
 #![deny(clippy::indexing_slicing)]
+#![cfg_attr(
+    not(test),
+    deny(clippy::cast_possible_truncation, clippy::cast_possible_wrap, clippy::cast_sign_loss)
+)]
 
 use crate::growth::{Growth, Mark, Note};
 use crate::le;
@@ -115,12 +119,12 @@ pub fn write(path: &Path, tree: &Tree, meta: &Meta) -> io::Result<Written> {
     let mut header = Vec::with_capacity(HEADER);
     header.extend_from_slice(MAGIC);
     header.extend_from_slice(&FORMAT.to_le_bytes());
-    header.extend_from_slice(&(horizon as u32).to_le_bytes());
+    header.extend_from_slice(&u32::from(horizon).to_le_bytes());
     for value in [
         meta.volume_serial,
         meta.journal_id,
-        meta.next_usn as u64,
-        meta.saved_at as u64,
+        meta.next_usn.cast_unsigned(),
+        meta.saved_at.cast_unsigned(),
     ] {
         header.extend_from_slice(&value.to_le_bytes());
     }
@@ -156,14 +160,15 @@ pub fn write(path: &Path, tree: &Tree, meta: &Meta) -> io::Result<Written> {
             buf.extend_from_slice(&l.name.to_le_bytes());
             buf.extend_from_slice(&l.len.to_le_bytes());
             buf.extend_from_slice(&l.flags.to_le_bytes());
-            buf.extend_from_slice(&tree.next_name((i * 4096 + j) as u32).to_le_bytes());
+            let next = u32::try_from(i * 4096 + j).map_or(NONE, |id| tree.next_name(id));
+            buf.extend_from_slice(&next.to_le_bytes());
         }
         put(&mut file, &buf)?;
     }
     put(&mut file, &tree.names)?;
     buf.clear();
     for m in marks {
-        buf.extend_from_slice(&(m.epoch as u64).to_le_bytes());
+        buf.extend_from_slice(&u64::from(m.epoch).to_le_bytes());
         buf.extend_from_slice(&m.at.to_le_bytes());
         buf.extend_from_slice(&m.total.to_le_bytes());
     }
@@ -279,11 +284,12 @@ fn decode_from(from: impl io::Read, len: u64) -> Result<(Tree, Meta), LoadError>
     let meta = Meta {
         volume_serial: u64_in(h, 16),
         journal_id: u64_in(h, 24),
-        next_usn: u64_in(h, 32) as i64,
-        saved_at: u64_in(h, 40) as i64,
+        next_usn: u64_in(h, 32).cast_signed(),
+        saved_at: u64_in(h, 40).cast_signed(),
     };
-    let (recs, links, names) = (u64_in(h, 48) as usize, u64_in(h, 56) as usize, u64_in(h, 64) as usize);
-    let (marks, notes) = (u64_in(h, 72) as usize, u64_in(h, 80) as usize);
+    let count = |at| usize::try_from(u64_in(h, at)).map_err(|_| LoadError::Size);
+    let (recs, links, names) = (count(48)?, count(56)?, count(64)?);
+    let (marks, notes) = (count(72)?, count(80)?);
     let body = recs.checked_mul(REC).and_then(|r| {
         let growth = marks.checked_mul(MARK)?.checked_add(notes.checked_mul(NOTE)?)?;
         links
@@ -300,7 +306,7 @@ fn decode_from(from: impl io::Read, len: u64) -> Result<(Tree, Meta), LoadError>
     let rec_list = input.items(recs, REC, |_, b| {
         Rec::new(
             u64_in(b, 0),
-            u64_in(b, 8) as i64,
+            u64_in(b, 8).cast_signed(),
             u32_in(b, 16),
             u32_in(b, 20),
             u16_in(b, 24),
@@ -317,16 +323,19 @@ fn decode_from(from: impl io::Read, len: u64) -> Result<(Tree, Meta), LoadError>
             flags: u16_in(b, 14),
         };
         let next = u32_in(b, 16);
-        if next != NONE && link.flags & LINK_USED != 0 {
-            next_names.insert(id as u32, next);
+        if next != NONE
+            && link.flags & LINK_USED != 0
+            && let Ok(id) = u32::try_from(id)
+        {
+            next_names.insert(id, next);
         }
         link
     })?;
     let mut arena = vec![0u8; names];
     input.fill(&mut arena)?;
     let mark_list = input.items(marks, MARK, |_, b| Mark {
-        epoch: u64_in(b, 0) as u16,
-        at: u64_in(b, 8) as i64,
+        epoch: u16_in(b, 0),
+        at: u64_in(b, 8).cast_signed(),
         total: u64_in(b, 16),
     })?;
     let note_list = input.items(notes, NOTE, |_, b| Note {
@@ -341,7 +350,10 @@ fn decode_from(from: impl io::Read, len: u64) -> Result<(Tree, Meta), LoadError>
         return Err(LoadError::Checksum);
     }
     // Notes that don't hang together only cost what grew: the index itself is fine.
-    let growth = Growth::from_parts(u32_in(h, 12) as u16, mark_list, note_list).unwrap_or_default();
+    let growth = u16::try_from(u32_in(h, 12))
+        .ok()
+        .and_then(|horizon| Growth::from_parts(horizon, mark_list, note_list))
+        .unwrap_or_default();
 
     // Everything the index will follow must stay in bounds, whatever the file says.
     const LINK_OUT_OF_BOUNDS: &str = "a link is out of bounds";
@@ -353,9 +365,9 @@ fn decode_from(from: impl io::Read, len: u64) -> Result<(Tree, Meta), LoadError>
         return Err(LoadError::Damaged(LINK_OUT_OF_BOUNDS));
     }
     for link in link_list.iter().filter(|l| l.flags & LINK_USED != 0) {
-        let name_end = link.name as usize + link.len as usize;
+        let name_end = link.name as usize + usize::from(link.len);
         let folded_ok = link.flags & LINK_FOLDED == 0
-            || le::u16_at(&arena, name_end).is_some_and(|len| name_end + 2 + len as usize <= arena.len());
+            || le::u16_at(&arena, name_end).is_some_and(|len| name_end + 2 + usize::from(len) <= arena.len());
         let ok = (link.rec as usize) < rec_list.len()
             && (link.parent == NONE || (link.parent as usize) < rec_list.len())
             && arena

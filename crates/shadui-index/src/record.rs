@@ -7,8 +7,12 @@
 //! a malformed record is skipped, never trusted.
 
 #![deny(clippy::indexing_slicing)]
+#![cfg_attr(
+    not(test),
+    deny(clippy::cast_possible_truncation, clippy::cast_possible_wrap, clippy::cast_sign_loss)
+)]
 
-use crate::le::{u16_at, u32_at, u64_at};
+use crate::le::{i64_at, u16_at, u32_at, u64_at};
 
 pub const ATTR_STANDARD_INFORMATION: u32 = 0x10;
 pub const ATTR_ATTRIBUTE_LIST: u32 = 0x20;
@@ -68,7 +72,7 @@ pub fn parse_boot_sector(b: &[u8]) -> Result<Geometry, BootSectorError> {
     ) else {
         return Err(BootSectorError::CutShort);
     };
-    let (bytes_per_sector, spc) = (bytes_per_sector as u32, spc as u32);
+    let (bytes_per_sector, spc) = (u32::from(bytes_per_sector), u32::from(spc));
     // Above 0x80 the count is a negative power of two (clusters past 64 KiB).
     let sectors_per_cluster = if spc <= 0x80 {
         spc
@@ -77,11 +81,13 @@ pub fn parse_boot_sector(b: &[u8]) -> Result<Geometry, BootSectorError> {
     };
     // A size too big for a u32 is 0, which the checks below refuse.
     let bytes_per_cluster = bytes_per_sector.checked_mul(sectors_per_cluster).unwrap_or(0);
-    let clusters_per_record = clusters_per_record as i8;
+    // A negative value means the record is 2 to the power of its absolute value, in bytes.
+    let clusters_per_record = clusters_per_record.cast_signed();
+    let size = u32::from(clusters_per_record.unsigned_abs());
     let record_size = if clusters_per_record > 0 {
-        bytes_per_cluster.checked_mul(clusters_per_record as u32).unwrap_or(0)
+        bytes_per_cluster.checked_mul(size).unwrap_or(0)
     } else {
-        1u32.checked_shl(clusters_per_record.unsigned_abs() as u32).unwrap_or(0)
+        1u32.checked_shl(size).unwrap_or(0)
     };
     let geometry = Geometry {
         bytes_per_sector,
@@ -140,7 +146,7 @@ pub fn parse_runs(mapping: &[u8]) -> Result<Vec<Run>, RunsError> {
         if header == 0 {
             return Ok(runs);
         }
-        let (len_size, off_size) = ((header & 0xF) as usize, (header >> 4) as usize);
+        let (len_size, off_size) = (usize::from(header & 0xF), usize::from(header >> 4));
         if !(1..=8).contains(&len_size) || off_size > 8 {
             return Err(RunsError::Malformed);
         }
@@ -151,7 +157,7 @@ pub fn parse_runs(mapping: &[u8]) -> Result<Vec<Run>, RunsError> {
         let run = if offset.is_empty() {
             Run {
                 lcn: None,
-                clusters: clusters as u64,
+                clusters: clusters.cast_unsigned(),
             }
         } else {
             let negative = offset.last().is_some_and(|&b| b & 0x80 != 0);
@@ -162,8 +168,8 @@ pub fn parse_runs(mapping: &[u8]) -> Result<Vec<Run>, RunsError> {
                 return Err(RunsError::BeforeStart);
             }
             Run {
-                lcn: Some(lcn as u64),
-                clusters: clusters as u64,
+                lcn: Some(lcn.cast_unsigned()),
+                clusters: clusters.cast_unsigned(),
             }
         };
         if clusters <= 0 {
@@ -182,7 +188,7 @@ pub fn apply_fixups(record: &mut [u8], strict: bool) -> bool {
     let (Some(offset), Some(count)) = (u16_at(record, 4), u16_at(record, 6)) else {
         return false;
     };
-    let (offset, count) = (offset as usize, count as usize);
+    let (offset, count) = (usize::from(offset), usize::from(count));
     if count < 2 || offset + 2 * count > record.len() || (count - 1) * FIXUP_STRIDE > record.len() {
         return false;
     }
@@ -309,7 +315,7 @@ pub fn header(record: &[u8]) -> Option<Header> {
         seq: u16_at(record, 0x10)?,
         flags: u16_at(record, 0x16)?,
         base: u64_at(record, 0x20)?,
-        attrs_offset: u16_at(record, 0x14)? as usize,
+        attrs_offset: usize::from(u16_at(record, 0x14)?),
         used: (u32_at(record, 0x18)? as usize).min(record.len()),
     };
     (header.attrs_offset >= 0x30 && header.attrs_offset < header.used).then_some(header)
@@ -328,14 +334,14 @@ pub fn attributes<'a>(record: &'a [u8], header: &Header) -> impl Iterator<Item =
         let attr = record.get(at..at + len)?;
         at += len;
         let (non_resident, name_len) = (*attr.get(8)?, *attr.get(9)?);
-        let name_at = u16_at(attr, 10)? as usize;
-        let name = attr.get(name_at..name_at + name_len as usize * 2).unwrap_or(&[]);
+        let name_at = usize::from(u16_at(attr, 10)?);
+        let name = attr.get(name_at..name_at + usize::from(name_len) * 2).unwrap_or(&[]);
         let body = if non_resident == 0 {
             let size = u32_at(attr, 0x10)? as usize;
-            let offset = u16_at(attr, 0x14)? as usize;
+            let offset = usize::from(u16_at(attr, 0x14)?);
             Body::Resident(attr.get(offset..offset.checked_add(size)?)?)
         } else {
-            let runs = u16_at(attr, 0x20)? as usize;
+            let runs = usize::from(u16_at(attr, 0x20)?);
             Body::NonResident {
                 lowest_vcn: u64_at(attr, 0x10)?,
                 data_size: u64_at(attr, 0x30)?,
@@ -366,7 +372,7 @@ pub fn file_name(value: &[u8]) -> Option<FileName> {
     if value.get(0x41) == Some(&NAMESPACE_DOS) {
         return None;
     }
-    let len = *value.get(0x40)? as usize;
+    let len = usize::from(*value.get(0x40)?);
     let namespace = *value.get(0x41)?;
     let raw = value.get(0x42..0x42 + 2 * len)?;
     let units = raw.as_chunks::<2>().0.iter().map(|unit| u16::from_le_bytes(*unit));
@@ -433,7 +439,7 @@ pub fn parse(record: &mut [u8], strict: bool) -> Option<Parsed> {
     for attr in attributes(record, &header) {
         match (attr.kind, attr.body) {
             (ATTR_STANDARD_INFORMATION, Body::Resident(value)) => {
-                parsed.modified = u64_at(value, 0x08).map(|t| t as i64);
+                parsed.modified = i64_at(value, 0x08);
                 parsed.attrs = u32_at(value, 0x20).unwrap_or(0) & !INTERNAL_ATTRIBUTES;
             }
             (ATTR_FILE_NAME, Body::Resident(value)) => {
@@ -493,7 +499,7 @@ pub fn extension_records(list: &[u8], base: u64) -> Vec<u64> {
                 records.push(number);
             }
         }
-        at += len as usize;
+        at += usize::from(len);
     }
     records
 }
