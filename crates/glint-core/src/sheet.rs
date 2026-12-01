@@ -12,7 +12,7 @@ use calamine::{
 use glint_model::cut::Cut;
 use std::fs::File;
 use std::io::{self, BufReader};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 pub(crate) const MAX_ROWS: usize = 1000;
@@ -56,7 +56,7 @@ pub struct SheetPreview {
 }
 
 /// A spreadsheet's sheet (the first one not hidden, unless `sheet` says which), as a table.
-pub async fn inspect_sheet(path: String, sheet: Option<usize>) -> Result<SheetPreview, Error> {
+pub async fn inspect_sheet(path: PathBuf, sheet: Option<usize>) -> Result<SheetPreview, Error> {
     spawn_blocking(move || {
         let started = Instant::now();
         let ext = extension(&path);
@@ -67,9 +67,8 @@ pub async fn inspect_sheet(path: String, sheet: Option<usize>) -> Result<SheetPr
     .await?
 }
 
-pub(crate) fn extension(path: &str) -> String {
-    Path::new(path)
-        .extension()
+pub(crate) fn extension(path: &Path) -> String {
+    path.extension()
         .and_then(|e| e.to_str())
         .unwrap_or("")
         .to_ascii_lowercase()
@@ -370,7 +369,7 @@ enum Book {
 }
 
 impl Book {
-    fn open(path: &str, ext: &str) -> Result<Book, Error> {
+    fn open(path: &Path, ext: &str) -> Result<Book, Error> {
         let file = || File::open(path).map(BufReader::new);
         // .xls and .ods are read whole.
         let small = || match std::fs::metadata(path) {
@@ -459,7 +458,7 @@ impl Book {
     }
 }
 
-fn workbook_preview(path: &str, ext: &str, sheet: Option<usize>) -> Result<SheetPreview, Error> {
+fn workbook_preview(path: &Path, ext: &str, sheet: Option<usize>) -> Result<SheetPreview, Error> {
     let mut book = Book::open(path, ext)?;
     let sheets = book.sheets();
     let at = sheet.unwrap_or(0).min(sheets.len().saturating_sub(1));
@@ -476,7 +475,7 @@ fn workbook_preview(path: &str, ext: &str, sheet: Option<usize>) -> Result<Sheet
 }
 
 /// Every sheet one can see, whole (up to `limit` rows each), for SQL.
-pub(crate) fn load_workbook(path: &str, limit: usize) -> Result<Vec<Loaded>, Error> {
+pub(crate) fn load_workbook(path: &Path, limit: usize) -> Result<Vec<Loaded>, Error> {
     let mut book = Book::open(path, &extension(path))?;
     let mut tables = Vec::new();
     for name in book.sheets() {
@@ -533,7 +532,7 @@ mod tests {
     fn says_why_a_workbook_cannot_be_read() {
         let dir = std::env::temp_dir().join(format!("glint-sheet-errors-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        let open = |name: &str| workbook_preview(&dir.join(name).to_string_lossy(), &extension(name), None);
+        let open = |name: &str| workbook_preview(&dir.join(name), &extension(Path::new(name)), None);
         for name in ["bad.xlsx", "bad.xlsb", "bad.xls", "bad.ods"] {
             std::fs::write(dir.join(name), "not a workbook").unwrap();
             let error = open(name).err().unwrap().to_string();

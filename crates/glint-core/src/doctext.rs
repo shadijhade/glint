@@ -115,7 +115,7 @@ pub fn read(path: &str) -> Result<Lines, Error> {
         n if n > MAX_FILE => return Err(Error::TooBig),
         _ => {}
     }
-    let lines = match extension(path).as_str() {
+    let lines = match extension(Path::new(path)).as_str() {
         "pdf" => pdf(path)?,
         "docx" | "docm" | "dotx" | "dotm" => {
             numbered(paragraphs(&part(path, "word/document.xml")?, &["p"], Some(&["t"])))
@@ -361,7 +361,7 @@ fn odf_slides(xml: &str) -> Lines {
 /// A workbook's rows, a line each: its cells with two spaces between, labelled "Sheet, row 7".
 fn sheets(path: &str) -> Result<Lines, Error> {
     let mut lines = Vec::new();
-    for table in crate::sheet::load_workbook(path, MAX_SHEET_ROWS)? {
+    for table in crate::sheet::load_workbook(Path::new(path), MAX_SHEET_ROWS)? {
         let label = |row: u32| format!("{}, row {row}", table.name);
         if table.header {
             lines.push((label(table.first - 1), table.columns.join("  ")));

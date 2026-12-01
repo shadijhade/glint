@@ -40,7 +40,7 @@ pub type SheetSource =
 pub fn core_sheet_source() -> SheetSource {
     Arc::new(|path, sheet| {
         Box::pin(async move {
-            glint_core::sheet::inspect_sheet(path, sheet)
+            glint_core::sheet::inspect_sheet(path.into(), sheet)
                 .await
                 .map_err(|e| e.to_string())
         })
