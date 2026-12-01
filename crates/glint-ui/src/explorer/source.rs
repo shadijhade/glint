@@ -531,7 +531,7 @@ impl Source for CoreSource {
     }
 
     fn unstage(&self, folder: &str) -> Fut<Result<(), String>> {
-        let running = core_bridge::run(glint_core::archive::archive_unstage(folder.to_string()));
+        let running = core_bridge::run(glint_core::archive::archive_unstage(folder.into()));
         Box::pin(async move { running.await?.map_err(|e| e.to_string()) })
     }
 

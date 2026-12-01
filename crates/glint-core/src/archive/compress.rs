@@ -181,7 +181,7 @@ const HIDDEN_ENTRY: u32 = 0x22;
 /// no permission) are left out and reported; fails when nothing could be read.
 #[cfg(test)]
 pub fn compress(
-    paths: &[String],
+    paths: &[PathBuf],
     dest: &Path,
     cancel: &AtomicBool,
     progress: &mut dyn FnMut(u64, u64),
@@ -191,7 +191,7 @@ pub fn compress(
 
 /// `compress`, into `format`, encrypted with `password` (a zip or a 7z) when one is given.
 pub fn compress_as(
-    paths: &[String],
+    paths: &[PathBuf],
     dest: &Path,
     format: Format,
     password: Option<&str>,
@@ -201,7 +201,6 @@ pub fn compress_as(
     let mut items = Vec::new();
     let mut skipped = Vec::new();
     for path in paths {
-        let path = Path::new(path);
         let name = path.file_name().map_or_else(
             || path.to_string_lossy().into_owned(),
             |n| n.to_string_lossy().into_owned(),
@@ -585,7 +584,7 @@ mod tests {
     }
 
     fn zip_of(paths: &[&Path], dest: &Path) -> (u64, usize) {
-        let paths: Vec<String> = paths.iter().map(|p| p.to_string_lossy().into_owned()).collect();
+        let paths: Vec<PathBuf> = paths.iter().map(|p| p.to_path_buf()).collect();
         let (bytes, skipped) = compress(&paths, dest, &AtomicBool::new(false), &mut |_, _| {}).unwrap();
         (bytes, skipped.len())
     }
@@ -737,7 +736,7 @@ mod tests {
         fs::write(dir.join("a.txt"), "a").unwrap();
         mark(&dir.join("a.txt"), Some("Red"), &[], None);
         let dest = dir.join("out.zip");
-        let paths = [dir.join("a.txt").to_string_lossy().into_owned()];
+        let paths = [dir.join("a.txt")];
         compress_as(
             &paths,
             &dest,
@@ -766,7 +765,7 @@ mod tests {
         fs::write(folder.join("a.txt"), "a").unwrap();
         fs::write(folder.join("bare.txt"), "b").unwrap();
         mark(&folder.join("a.txt"), Some("Red"), &["t"], None);
-        let paths = [folder.to_string_lossy().into_owned()];
+        let paths = [folder.clone()];
         for (format, name) in [(Format::SevenZ, "o.7z"), (Format::TarZst, "o.tar.zst")] {
             let (bytes, skipped) = compress_as(
                 &paths,
@@ -816,7 +815,7 @@ mod tests {
         for i in 0..10_000 {
             fs::write(folder.join(format!("f{i:05}.bin")), [i as u8; 64]).unwrap();
         }
-        let paths = [folder.to_string_lossy().into_owned()];
+        let paths = [folder.clone()];
         let run = |skip: bool| {
             SKIP_MARKS.store(skip, Ordering::Relaxed);
             let t = Instant::now();
@@ -846,7 +845,7 @@ mod tests {
         fs::create_dir_all(dir.join("photos/2024")).unwrap();
         fs::write(dir.join("photos/a.txt"), b"hello").unwrap();
         fs::write(dir.join("photos/2024/b.bin"), vec![7u8; 100_000]).unwrap();
-        let paths = vec![dir.join("photos").to_string_lossy().into_owned()];
+        let paths = vec![dir.join("photos")];
         let cancel = AtomicBool::new(false);
         for (format, password, name) in [
             (Format::SevenZ, None, "plain.7z"),
@@ -897,7 +896,7 @@ mod tests {
         fs::write(dir.join("photos").join("2026").join("a.txt"), "hello hello hello").unwrap();
         fs::write(dir.join("notes é.txt"), "note").unwrap();
         let dest = dir.join("out.zip");
-        let paths = [dir.join("photos"), dir.join("notes é.txt")].map(|p| p.to_string_lossy().into_owned());
+        let paths = [dir.join("photos"), dir.join("notes é.txt")];
         let (bytes, skipped) = compress(&paths, &dest, &AtomicBool::new(false), &mut |_, _| {}).unwrap();
         assert_eq!((bytes, skipped.len()), (21, 0));
         let mut zip = zip::ZipArchive::new(File::open(&dest).unwrap()).unwrap();
@@ -918,7 +917,7 @@ mod tests {
         let dir = scratch("cancel");
         fs::write(dir.join("a.txt"), "a").unwrap();
         for format in [Format::Zip, Format::SevenZ, Format::TarZst] {
-            let paths = [dir.join("a.txt").to_string_lossy().into_owned()];
+            let paths = [dir.join("a.txt")];
             let dest = dir.join("out");
             let (sender, result) = std::sync::mpsc::channel();
             std::thread::spawn(move || {

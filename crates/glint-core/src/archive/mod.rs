@@ -1382,6 +1382,7 @@ pub async fn archive_compress(
     }
     in_lane(lane, move |cancel| {
         let zip = fsx::create_numbered(&folder, &name, false)?;
+        let paths: Vec<PathBuf> = paths.into_iter().map(PathBuf::from).collect();
         match compress::compress_as(
             &paths,
             Path::new(&zip),
@@ -1707,13 +1708,12 @@ pub fn cancel_archive_stage(lane: String) {
 }
 
 /// Deletes a staging folder once Windows' file engine has copied what's in it.
-pub async fn archive_unstage(folder: String) -> Result<(), Error> {
+pub async fn archive_unstage(folder: PathBuf) -> Result<(), Error> {
     spawn_blocking(move || {
-        let path = PathBuf::from(&folder);
-        if !extract::is_ours(&path) {
+        if !extract::is_ours(&folder) {
             return Err(Error::NotExtracted);
         }
-        extract::remove_tree(&path);
+        extract::remove_tree(&folder);
         Ok(())
     })
     .await?
