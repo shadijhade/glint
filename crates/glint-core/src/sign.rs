@@ -3,6 +3,8 @@
 //! no signature of its own may be signed in one of Windows' catalogs (Windows' own files mostly are),
 //! looked up by the file's hash.
 
+use std::path::Path;
+
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Signature {
     /// "valid", "unsigned", "invalid" (changed since it was signed, or a damaged signature),
@@ -49,13 +51,16 @@ fn state_of(status: i32) -> &'static str {
     }
 }
 
-pub fn verify(path: &str) -> Signature {
+pub fn verify(path: &Path) -> Signature {
     imp::verify(path)
 }
 
 mod imp {
     use super::{Signature, state_of};
+    use std::ffi::OsStr;
+    use std::os::windows::ffi::OsStrExt;
     use std::os::windows::io::AsRawHandle;
+    use std::path::Path;
     use windows::Win32::Foundation::{FILETIME, HANDLE, HWND, INVALID_HANDLE_VALUE};
     use windows::Win32::Security::Cryptography::Catalog::{
         CATALOG_INFO, CryptCATAdminAcquireContext2, CryptCATAdminCalcHashFromFileHandle2,
@@ -73,8 +78,8 @@ mod imp {
     };
     use windows::core::{HRESULT, PCWSTR, w};
 
-    fn wide(text: &str) -> Vec<u16> {
-        text.encode_utf16().chain(Some(0)).collect()
+    fn wide(text: impl AsRef<OsStr>) -> Vec<u16> {
+        text.as_ref().encode_wide().chain(Some(0)).collect()
     }
 
     fn ms_of(time: FILETIME) -> i64 {
@@ -150,7 +155,7 @@ mod imp {
         signature
     }
 
-    pub fn verify(path: &str) -> Signature {
+    pub fn verify(path: &Path) -> Signature {
         let path_w = wide(path);
         let mut file = WINTRUST_FILE_INFO {
             cbStruct: size_of::<WINTRUST_FILE_INFO>() as u32,
@@ -179,7 +184,7 @@ mod imp {
     const CATALOG_LIMIT: u64 = 100 << 20;
 
     /// The Windows catalog that signs the file, found by its hash (SHA-256 catalogs, then SHA-1 ones).
-    fn in_catalog(path: &str, path_w: &[u16]) -> Option<Signature> {
+    fn in_catalog(path: &Path, path_w: &[u16]) -> Option<Signature> {
         let file = std::fs::File::open(path).ok()?;
         let handle = HANDLE(file.as_raw_handle());
         for algorithm in [w!("SHA256"), w!("SHA1")] {
@@ -212,7 +217,7 @@ mod imp {
                     // its size set.
                     if unsafe { CryptCATCatalogInfoFromContext(catalog, &mut info, 0) }.is_ok() {
                         // The catalog lists its members by their hash, in upper-case hex.
-                        let tag = wide(&hash.iter().map(|b| format!("{b:02X}")).collect::<String>());
+                        let tag = wide(hash.iter().map(|b| format!("{b:02X}")).collect::<String>());
                         let mut member = WINTRUST_CATALOG_INFO {
                             cbStruct: size_of::<WINTRUST_CATALOG_INFO>() as u32,
                             pcwszCatalogFilePath: PCWSTR(info.wszCatalogFile.as_ptr()),
@@ -256,7 +261,7 @@ mod tests {
     fn tells_what_windows_signs_from_what_it_doesnt() {
         // Windows' own: signed, by Microsoft (in a catalog or in the file).
         let windows = std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".into());
-        let kernel32 = verify(&format!(r"{windows}\System32\kernel32.dll"));
+        let kernel32 = verify(Path::new(&format!(r"{windows}\System32\kernel32.dll")));
         assert_eq!(kernel32.state, "valid", "{kernel32:?}");
         assert!(
             kernel32.signer.as_deref().is_some_and(|s| s.contains("Microsoft")),
@@ -268,14 +273,14 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let plain = dir.join("plain.exe");
         std::fs::write(&plain, b"MZ not really a program").unwrap();
-        assert_eq!(verify(&plain.to_string_lossy()).state, "unsigned");
+        assert_eq!(verify(&plain).state, "unsigned");
 
         // A program signed in itself (Edge, as Windows ships it; Windows' own are in catalogs), changed
         // after it was signed: the signature no longer holds.
         let x86 = std::env::var("ProgramFiles(x86)").unwrap_or_else(|_| r"C:\Program Files (x86)".into());
         let signed = format!(r"{x86}\Microsoft\Edge\Application\msedge.exe");
         if std::path::Path::new(&signed).exists() {
-            let original = verify(&signed);
+            let original = verify(Path::new(&signed));
             assert!(
                 original.state == "valid" && !original.catalog && original.signed_at.is_some(),
                 "{original:?}"
@@ -285,7 +290,7 @@ mod tests {
             bytes[middle] ^= 0xFF;
             let changed = dir.join("changed.exe");
             std::fs::write(&changed, bytes).unwrap();
-            let after = verify(&changed.to_string_lossy());
+            let after = verify(&changed);
             assert_eq!(after.state, "invalid", "{signed}: {after:?}");
             assert!(after.signer.is_some() && after.detail.is_some(), "{after:?}");
         }

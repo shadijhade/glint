@@ -1,6 +1,8 @@
 //! Which processes hold a file, or files inside a folder, open: Windows' Restart Manager (`rstrtmgr.dll`) and
 //! Win32 process inspection, in a few milliseconds. The menu's facts use it ("In use by Word").
 
+use std::path::PathBuf;
+
 #[derive(Clone, Debug)]
 pub struct LockingProcess {
     pub pid: u32,
@@ -16,7 +18,6 @@ pub struct LockingProcess {
 
 #[derive(Clone, Debug)]
 pub struct LockReport {
-    pub paths: Vec<String>,
     pub processes: Vec<LockingProcess>,
     pub files_checked: usize,
     pub elapsed_ms: f64,
@@ -34,7 +35,7 @@ pub enum Error {
 }
 
 /// Who has `paths` open, on the calling thread: the aware probes run on threads of their own.
-pub fn who_locks_now(paths: Vec<String>) -> Result<LockReport, Error> {
+pub fn who_locks_now(paths: &[PathBuf]) -> Result<LockReport, Error> {
     imp::who_locks(paths)
 }
 
@@ -192,12 +193,12 @@ mod imp {
 
     /// Expands target paths into concrete file paths for `RmRegisterResources`.
     /// For directories, performs a bounded breadth-first walk so open files inside the folder are detected.
-    fn collect_candidate_files(targets: &[String]) -> Vec<PathBuf> {
+    fn collect_candidate_files(targets: &[PathBuf]) -> Vec<PathBuf> {
         let mut files = Vec::new();
         let mut queue = VecDeque::new();
 
         for raw in targets {
-            let p = PathBuf::from(raw);
+            let p = raw.clone();
             if p.is_dir() {
                 queue.push_back((p, 0usize));
             } else if p.exists() {
@@ -253,22 +254,20 @@ mod imp {
         }
     }
 
-    pub fn who_locks(paths: Vec<String>) -> Result<LockReport, Error> {
+    pub fn who_locks(paths: &[PathBuf]) -> Result<LockReport, Error> {
         let start = Instant::now();
         if paths.is_empty() {
             return Ok(LockReport {
-                paths,
                 processes: Vec::new(),
                 files_checked: 0,
                 elapsed_ms: 0.0,
             });
         }
 
-        let candidates = collect_candidate_files(&paths);
+        let candidates = collect_candidate_files(paths);
         let files_checked = candidates.len();
         if candidates.is_empty() {
             return Ok(LockReport {
-                paths,
                 processes: Vec::new(),
                 files_checked: 0,
                 elapsed_ms: start.elapsed().as_secs_f64() * 1000.0,
@@ -377,7 +376,6 @@ mod imp {
         });
 
         Ok(LockReport {
-            paths,
             processes,
             files_checked,
             elapsed_ms: start.elapsed().as_secs_f64() * 1000.0,
@@ -435,7 +433,7 @@ mod imp {
             // slow machine can take many seconds to start a process.
             let mut output = BufReader::new(child.stdout.take().unwrap()).lines();
             let opened = output.any(|line| line.is_ok_and(|line| line.contains(OPENED)));
-            let report = who_locks(vec![file.to_string_lossy().into_owned()]);
+            let report = who_locks(std::slice::from_ref(&file));
             let pid = child.id();
             // `wait` closes the child's stdin, which ends it.
             let _ = child.wait();

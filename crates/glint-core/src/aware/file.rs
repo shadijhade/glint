@@ -8,14 +8,14 @@ use super::{Media, Origin, Signer, Text};
 use glint_model::aware::{Sums, SumsWant};
 use std::collections::HashMap;
 use std::io::Read;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{LazyLock, Mutex};
 
 /// The names of the apps that have the file open, each once, in the order Windows lists them. `Some(empty)`
 /// means nobody has it open; `None` that Windows couldn't be asked.
 pub fn locked_by(path: &str) -> Option<Vec<String>> {
-    let report = crate::locks::who_locks_now(vec![path.to_string()]).ok()?;
+    let report = crate::locks::who_locks_now(&[PathBuf::from(path)]).ok()?;
     let mut names: Vec<String> = Vec::new();
     for process in report.processes {
         if !process.name.is_empty() && !names.contains(&process.name) {
@@ -27,7 +27,12 @@ pub fn locked_by(path: &str) -> Option<Vec<String>> {
 
 /// Whether any app has any of these files open, in one question. `None` when Windows couldn't be asked.
 pub fn any_locked(paths: &[String]) -> Option<bool> {
-    Some(!crate::locks::who_locks_now(paths.to_vec()).ok()?.processes.is_empty())
+    Some(
+        !crate::locks::who_locks_now(&paths.iter().map(PathBuf::from).collect::<Vec<_>>())
+            .ok()?
+            .processes
+            .is_empty(),
+    )
 }
 
 /// Where the file came from, from its Mark of the Web. `None` when it has no mark.
@@ -56,7 +61,7 @@ fn host_of(address: &str) -> Option<String> {
 /// Who signed it: `Signed(name)` when Windows says the signature holds, `Unsigned` when there is none. Anything
 /// else (expired, untrusted, not sure) is `None`: Glint doesn't say what it isn't sure of.
 pub fn signer(path: &str) -> Option<Signer> {
-    let signature = crate::sign::verify(path);
+    let signature = crate::sign::verify(Path::new(path));
     match signature.state {
         "valid" => signature.signer.filter(|name| !name.is_empty()).map(Signer::Signed),
         "unsigned" => Some(Signer::Unsigned),
