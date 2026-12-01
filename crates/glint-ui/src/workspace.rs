@@ -1155,7 +1155,7 @@ impl Workspace {
                 .update(cx, |menus, cx| menus.open_folder_menu(path, *position, window, cx)),
             ThisPcEvent::RecentChanges { path } => dialogs::timeline::open(window, cx, path.clone()),
             // The drive's tile: This PC already opened the drive in the tab; its map comes up.
-            ThisPcEvent::DiskUsage { tab, .. } => {
+            ThisPcEvent::DiskUsage { tab } => {
                 if !disk_usage::shows(cx, *tab) {
                     disk_usage::toggle(cx, *tab)
                 }
@@ -1472,13 +1472,7 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) {
         match event {
-            // The explorer hears the queue's events itself: it offers Undo, words what didn't go, reads folders again.
-            CopyQueueEvent::Finished(_) => {}
             CopyQueueEvent::Hidden => self.focus_files(window, cx),
-            CopyQueueEvent::NotQueued { reason, .. } => window.push_notification(
-                Notification::error(reason.clone()).title(t!("Couldn't queue the copy")),
-                cx,
-            ),
         }
     }
 

@@ -64,8 +64,6 @@ pub enum Media {
     /// None: no media column is shown.
     #[default]
     None,
-    /// Photos and videos, the files that can say when they were taken.
-    Taken,
     /// Photos, videos and songs.
     All,
 }
@@ -75,7 +73,6 @@ impl Media {
     pub fn reads(self, entry: &FileEntry) -> bool {
         match self {
             Media::None => false,
-            Media::Taken => can_be_taken(entry),
             Media::All => has_details(entry),
         }
     }
@@ -1136,8 +1133,7 @@ mod tests {
             !has_details(&folder("C:\\p", "a.jpg")),
             "a folder named like a picture is not one"
         );
-        assert!(Media::Taken.reads(&video) && !Media::Taken.reads(&song) && Media::All.reads(&song));
-        assert!(!Media::None.reads(&picture));
+        assert!(Media::All.reads(&song) && !Media::None.reads(&picture));
     }
 
     #[test]

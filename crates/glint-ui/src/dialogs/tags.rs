@@ -204,12 +204,6 @@ pub trait Backend: Send + Sync {
                 .collect())
         })
     }
-    /// Puts these marks on these paths, whatever they have now (`marks_put`: Undo, paste). Nothing for a backend
-    /// that only knows tags.
-    fn put_marks(&self, items: Vec<(String, Marks)>) -> Fut<Vec<Outcome>> {
-        let _ = items;
-        Box::pin(async { Ok(Vec::new()) })
-    }
     /// The marked items right inside `folder`, from the index's memory (`marks::marks_in`): None where it can't
     /// say (not covered, no service, a service older than marks), and so for a backend that has no index.
     fn marks_in(&self, folder: String) -> Fut<Option<Vec<glint_core::marks::MarkedIn>>> {
@@ -244,10 +238,6 @@ impl Backend for CoreBackend {
                 .await
                 .map_err(|e| e.to_string())
         })
-    }
-
-    fn put_marks(&self, items: Vec<(String, Marks)>) -> Fut<Vec<Outcome>> {
-        Box::pin(async { glint_core::marks::marks_put(items).await.map_err(|e| e.to_string()) })
     }
 
     fn marks_in(&self, folder: String) -> Fut<Option<Vec<glint_core::marks::MarkedIn>>> {
@@ -2063,10 +2053,6 @@ mod tests {
         assert_eq!(read, Ok(vec![marked(None, &["Work"], None), Marks::default()]));
         assert_eq!(
             wait(cx, backend.set_marks(strings(&[A]), Change::Label(Some("Red".into())))),
-            Ok(Vec::new())
-        );
-        assert_eq!(
-            wait(cx, backend.put_marks(vec![(A.to_string(), Marks::default())])),
             Ok(Vec::new())
         );
         // A tags change is done through `set`, and the answer has nothing before and nothing after.

@@ -1050,8 +1050,7 @@ msgstr "取出“{name}”"
 #: crates/glint-ui/src/dialogs/marks_export.rs
 #: crates/glint-ui/src/dialogs/marks_import.rs
 #: crates/glint-ui/src/dialogs/tags.rs crates/glint-ui/src/explorer/ops.rs
-#: crates/glint-ui/src/explorer/queue.rs
-#: crates/glint-ui/src/explorer/recycle.rs crates/glint-ui/src/notices.rs
+#: crates/glint-ui/src/explorer/queue.rs crates/glint-ui/src/notices.rs
 #: crates/glint-ui/src/workspace.rs
 msgid "{n} item"
 msgstr "{n} 个项目"
@@ -1071,8 +1070,7 @@ msgstr "{n} 个项目"
 #: crates/glint-ui/src/dialogs/marks_export.rs
 #: crates/glint-ui/src/dialogs/marks_import.rs
 #: crates/glint-ui/src/dialogs/tags.rs crates/glint-ui/src/explorer/ops.rs
-#: crates/glint-ui/src/explorer/queue.rs
-#: crates/glint-ui/src/explorer/recycle.rs crates/glint-ui/src/notices.rs
+#: crates/glint-ui/src/explorer/queue.rs crates/glint-ui/src/notices.rs
 #: crates/glint-ui/src/workspace.rs
 msgid "{n} items"
 msgstr "{n} 个项目"
@@ -9628,7 +9626,7 @@ msgstr "无法清空回收站"
 msgid "Couldn't queue the move"
 msgstr "无法将移动排队"
 
-#: crates/glint-ui/src/notices.rs crates/glint-ui/src/workspace.rs
+#: crates/glint-ui/src/notices.rs
 msgid "Couldn't queue the copy"
 msgstr "无法将复制排队"
 

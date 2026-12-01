@@ -1,4 +1,4 @@
-//! What Settings asks of the PC: glint-core's services, the file pickers and the folders Windows knows.
+//! What Settings asks of the PC: glint-core's services and the file pickers.
 //!
 //! The views never call glint-core themselves. They hold a [`Backend`], so their tests give them a fake with
 //! canned answers (the way a dialog takes a `Source`), and nothing in a test touches the real
@@ -149,16 +149,6 @@ impl ToolInfo {
     }
 }
 
-/// Where Windows keeps a folder Settings suggests.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Known {
-    Documents,
-    Desktop,
-    Pictures,
-    Music,
-    Videos,
-}
-
 /// Everything Settings asks of the PC. See the module notes.
 pub trait Backend: Send + Sync + 'static {
     // Instant search (the NTFS index service).
@@ -188,8 +178,6 @@ pub trait Backend: Send + Sync + 'static {
     fn pick_settings_file(&self, owner: isize) -> Fut<Option<String>>;
     /// Where to write a settings file, suggesting `file_name`.
     fn save_settings_file(&self, file_name: String, owner: isize) -> Fut<Option<String>>;
-    /// A folder Windows knows, without a trailing backslash.
-    fn known_folder(&self, which: Known) -> Option<String>;
 }
 
 /// The real thing: glint-core through the app's handle.
@@ -322,34 +310,6 @@ impl Backend for CoreBackend {
             .filter(Filter::new("Glint settings", &["json"]))
             .owner(owner);
         from_picker(pickers::save_file(options, &file_name))
-    }
-
-    fn known_folder(&self, which: Known) -> Option<String> {
-        known_folder(which)
-    }
-}
-
-/// Windows' folder for `which`, without a trailing backslash.
-fn known_folder(which: Known) -> Option<String> {
-    use windows::Win32::System::Com::CoTaskMemFree;
-    use windows::Win32::UI::Shell::{
-        FOLDERID_Desktop, FOLDERID_Documents, FOLDERID_Music, FOLDERID_Pictures, FOLDERID_Videos, KF_FLAG_DEFAULT,
-        SHGetKnownFolderPath,
-    };
-    let id = match which {
-        Known::Documents => &FOLDERID_Documents,
-        Known::Desktop => &FOLDERID_Desktop,
-        Known::Pictures => &FOLDERID_Pictures,
-        Known::Music => &FOLDERID_Music,
-        Known::Videos => &FOLDERID_Videos,
-    };
-    // SAFETY: SHGetKnownFolderPath allocates the returned string with CoTaskMemAlloc; it is read once and freed
-    // once, and the id is a static GUID.
-    unsafe {
-        let path = SHGetKnownFolderPath(id, KF_FLAG_DEFAULT, None).ok()?;
-        let text = path.to_string().ok();
-        CoTaskMemFree(Some(path.0 as *const _));
-        text.map(|p| p.trim_end_matches(['\\', '/']).to_string())
     }
 }
 

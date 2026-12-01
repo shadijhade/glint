@@ -1068,8 +1068,7 @@ msgstr "„{name}“ herausnehmen"
 #: crates/glint-ui/src/dialogs/marks_export.rs
 #: crates/glint-ui/src/dialogs/marks_import.rs
 #: crates/glint-ui/src/dialogs/tags.rs crates/glint-ui/src/explorer/ops.rs
-#: crates/glint-ui/src/explorer/queue.rs
-#: crates/glint-ui/src/explorer/recycle.rs crates/glint-ui/src/notices.rs
+#: crates/glint-ui/src/explorer/queue.rs crates/glint-ui/src/notices.rs
 #: crates/glint-ui/src/workspace.rs
 msgid "{n} item"
 msgstr "{n} Element"
@@ -1089,8 +1088,7 @@ msgstr "{n} Element"
 #: crates/glint-ui/src/dialogs/marks_export.rs
 #: crates/glint-ui/src/dialogs/marks_import.rs
 #: crates/glint-ui/src/dialogs/tags.rs crates/glint-ui/src/explorer/ops.rs
-#: crates/glint-ui/src/explorer/queue.rs
-#: crates/glint-ui/src/explorer/recycle.rs crates/glint-ui/src/notices.rs
+#: crates/glint-ui/src/explorer/queue.rs crates/glint-ui/src/notices.rs
 #: crates/glint-ui/src/workspace.rs
 msgid "{n} items"
 msgstr "{n} Elemente"
@@ -10018,7 +10016,7 @@ msgstr "Papierkorb konnte nicht geleert werden"
 msgid "Couldn't queue the move"
 msgstr "Das Verschieben konnte nicht in die Warteschlange gestellt werden"
 
-#: crates/glint-ui/src/notices.rs crates/glint-ui/src/workspace.rs
+#: crates/glint-ui/src/notices.rs
 msgid "Couldn't queue the copy"
 msgstr "Das Kopieren konnte nicht in die Warteschlange gestellt werden"
 

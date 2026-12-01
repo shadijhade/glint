@@ -444,17 +444,6 @@ pub fn open_main_settings(window: &mut Window, cx: &mut App, section: Option<&st
 /// A running [`watch_file`]; dropping it ends the watching.
 pub struct FileWatch {
     stop: Arc<AtomicBool>,
-    thread: Option<std::thread::JoinHandle<()>>,
-}
-
-impl FileWatch {
-    /// Ends the watching and waits for its thread (a fraction of a second).
-    pub fn stop(mut self) {
-        self.stop.store(true, Ordering::SeqCst);
-        if let Some(thread) = self.thread.take() {
-            let _ = thread.join();
-        }
-    }
 }
 
 impl Drop for FileWatch {
@@ -483,15 +472,12 @@ pub fn watch_file(file: &Path, changed: impl Fn() + Send + 'static) -> Option<Fi
     let stop = Arc::new(AtomicBool::new(false));
     let (ready_in, ready) = std::sync::mpsc::channel();
     let flag = stop.clone();
-    let thread = std::thread::Builder::new()
+    std::thread::Builder::new()
         .name("glint-follow".into())
         .spawn(move || watch_folder(&folder, &file, &flag, &changed, ready_in))
         .ok()?;
     match ready.recv_timeout(Duration::from_secs(5)) {
-        Ok(true) => Some(FileWatch {
-            stop,
-            thread: Some(thread),
-        }),
+        Ok(true) => Some(FileWatch { stop }),
         _ => {
             stop.store(true, Ordering::SeqCst);
             None
@@ -851,11 +837,11 @@ mod tests {
             heard.recv_timeout(Duration::from_secs(5)).is_ok(),
             "the replacement is noticed"
         );
-        watch.stop();
-        std::fs::write(&file, "three").expect("writes");
-        assert!(
-            heard.recv_timeout(Duration::from_millis(600)).is_err(),
-            "a stopped watch says nothing"
+        // Dropping the watch ends its thread, which closes this channel.
+        drop(watch);
+        assert_eq!(
+            heard.recv_timeout(Duration::from_secs(5)),
+            Err(std::sync::mpsc::RecvTimeoutError::Disconnected)
         );
         let _ = std::fs::remove_dir_all(&dir);
     }

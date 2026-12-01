@@ -9,7 +9,6 @@ use super::ops::{notify_failed, run_op_busy};
 use super::ops_types::*;
 use super::types::*;
 use glint_model::entries::{FileEntry, is_recycled};
-use glint_model::format::plural;
 use gpui_kit::{Context, Task};
 
 impl Explorer {
@@ -116,31 +115,5 @@ impl Explorer {
             })
             .ok();
         })
-    }
-}
-
-/// The words that name what `purge_recycled` asks about: `“{name}”` for one item, else `{count} items`. English; the
-/// workspace's dialog translates the sentence around it.
-pub fn purge_what(ask: &PurgeAsk) -> String {
-    match ask.names.as_slice() {
-        [only] => format!("“{only}”"),
-        names => plural(names.len(), "item"),
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_purge_question_names_one_item_and_counts_several() {
-        let ask = |names: &[&str]| PurgeAsk {
-            tab: TabId(1),
-            paths: names.iter().map(|n| format!("C:\\$Recycle.Bin\\{n}")).collect(),
-            names: names.iter().map(|n| n.to_string()).collect(),
-            next: None,
-        };
-        assert_eq!(purge_what(&ask(&["old.txt"])), "“old.txt”");
-        assert_eq!(purge_what(&ask(&["a", "b", "c"])), "3 items");
     }
 }

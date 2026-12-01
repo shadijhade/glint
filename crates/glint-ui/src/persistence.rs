@@ -216,8 +216,6 @@ pub fn save_to(path: &Path, state: &AppState) -> Result<(), String> {
 // ---- The saver ------------------------------------------------------------------------------------
 
 enum Message {
-    /// A newer state to write once things settle.
-    Save(Box<AppState>),
     /// The app's state changed: once things settle the worker asks for it (`Saver::start_asking`).
     Changed,
     /// The state the worker asked for: written now.
@@ -236,25 +234,20 @@ pub struct Saver {
 }
 
 impl Saver {
-    /// Starts the worker for `path`. It ends when every `Saver` is dropped.
-    pub fn start(path: PathBuf) -> Saver {
-        Self::start_with(path, None)
-    }
-
-    /// [`Saver::start`] for an app that says only that its state changed ([`Saver::changed`]): once things settle,
-    /// the worker asks for the state on the returned channel, and the app hands it over ([`Saver::write`]). The
-    /// state is copied once per save, not once per change: a folder opened changed it (and copied all of it, the
-    /// visits, the folders' views, the session) every time.
+    /// Starts the worker for `path`. The app says only that its state changed ([`Saver::changed`]): once things
+    /// settle, the worker asks for the state on the returned channel, and the app hands it over ([`Saver::write`]).
+    /// The state is copied once per save, not once per change: a folder opened changed it (and copied all of it,
+    /// the visits, the folders' views, the session) every time. The worker ends when every `Saver` is dropped.
     ///
     /// The worker holds only a weak end of the channel: the strong one (returned) is the app's to keep and drop
     /// on its own thread, so the channel is never closed by the worker as it ends (which would wake the task
     /// waiting on it from the wrong thread).
     pub fn start_asking(path: PathBuf) -> (Saver, async_channel::Sender<()>, async_channel::Receiver<()>) {
         let (asks, asked) = async_channel::bounded(1);
-        (Self::start_with(path, Some(asks.downgrade())), asks, asked)
+        (Self::start_with(path, asks.downgrade()), asks, asked)
     }
 
-    fn start_with(path: PathBuf, asks: Option<async_channel::WeakSender<()>>) -> Saver {
+    fn start_with(path: PathBuf, asks: async_channel::WeakSender<()>) -> Saver {
         let (to_worker, inbox) = mpsc::channel::<Message>();
         let spawned = std::thread::Builder::new().name("glint-persist".into()).spawn(move || {
             let write = |state: &AppState| {
@@ -262,25 +255,21 @@ impl Saver {
                     eprintln!("glint: couldn't save the state: {e}");
                 }
             };
-            // A state to write once things settle; changes the app hasn't handed over yet; when the app was asked
-            // for its state (and not answered yet); and when the wait for things to settle began.
-            let mut pending: Option<Box<AppState>> = None;
+            // Changes the app hasn't handed over yet; when the app was asked for its state (and not answered yet);
+            // and when the wait for things to settle began.
             let mut changed = false;
             let mut asked: Option<Instant> = None;
             let mut first_pending_at = Instant::now();
             // Asks the app for its state: the changes are its to hand over now. Without anyone to ask, forgotten.
             let ask = |changed: &mut bool, asked: &mut Option<Instant>| {
-                let sent = asks
-                    .as_ref()
-                    .and_then(async_channel::WeakSender::upgrade)
-                    .is_some_and(|asks| {
-                        matches!(asks.try_send(()), Ok(()) | Err(async_channel::TrySendError::Full(_)))
-                    });
+                let sent = asks.upgrade().is_some_and(|asks| {
+                    matches!(asks.try_send(()), Ok(()) | Err(async_channel::TrySendError::Full(_)))
+                });
                 *asked = sent.then(Instant::now);
                 *changed = false;
             };
             loop {
-                let settling = pending.is_some() || (changed && asked.is_none());
+                let settling = changed && asked.is_none();
                 let received = if settling {
                     let wait = DEBOUNCE.min(MAX_WAIT.saturating_sub(first_pending_at.elapsed()));
                     inbox.recv_timeout(wait)
@@ -291,9 +280,6 @@ impl Saver {
                 };
                 match received {
                     Err(RecvTimeoutError::Timeout) => {
-                        if let Some(state) = pending.take() {
-                            write(&state);
-                        }
                         if changed && asked.is_none() {
                             ask(&mut changed, &mut asked);
                         } else if asked.is_some_and(|at| at.elapsed() >= ASK_AGAIN) {
@@ -301,24 +287,7 @@ impl Saver {
                             ask(&mut changed, &mut asked);
                         }
                     }
-                    Err(RecvTimeoutError::Disconnected) => {
-                        if let Some(state) = pending.take() {
-                            write(&state);
-                        }
-                        return;
-                    }
-                    Ok(Message::Save(state)) => {
-                        if !settling {
-                            first_pending_at = Instant::now();
-                        }
-                        pending = Some(state);
-                        // Past the longest wait: write now rather than keep waiting for quiet.
-                        if first_pending_at.elapsed() >= MAX_WAIT
-                            && let Some(state) = pending.take()
-                        {
-                            write(&state);
-                        }
-                    }
+                    Err(RecvTimeoutError::Disconnected) => return,
                     Ok(Message::Changed) => {
                         if !settling && asked.is_none() {
                             first_pending_at = Instant::now();
@@ -329,7 +298,6 @@ impl Saver {
                         }
                     }
                     Ok(Message::Write(state)) => {
-                        pending = None;
                         write(&state);
                         asked = None;
                         // Changes since the app was asked: their own wait for quiet.
@@ -338,7 +306,6 @@ impl Saver {
                         }
                     }
                     Ok(Message::Flush(state, done)) => {
-                        pending = None;
                         changed = false;
                         write(&state);
                         let _ = done.send(());
@@ -350,11 +317,6 @@ impl Saver {
             eprintln!("glint: couldn't start the saving thread: {e}");
         }
         Saver { to_worker }
-    }
-
-    /// Asks for `state` to be written soon (about 500 ms after the last ask).
-    pub fn save_soon(&self, state: AppState) {
-        let _ = self.to_worker.send(Message::Save(Box::new(state)));
     }
 
     /// The app's state changed: it's asked for once things settle (see [`Saver::start_asking`]).
@@ -698,22 +660,6 @@ pub const ALL_PARTS: [Part; 8] = [
     Part::Visits,
     Part::FolderViews,
     Part::Labels,
-];
-
-/// What a part is called in the dialog and what is to know about it (`PARTS`): `(part, label, note)`.
-pub const PARTS: [(Part, &str, Option<&str>); 8] = [
-    (Part::Settings, "Settings", Some("every option here")),
-    (Part::Pinned, "Pinned folders", None),
-    (Part::SavedSearches, "Saved searches", None),
-    (Part::Remotes, "Remote connections", Some("without their passwords")),
-    (Part::History, "Search history", None),
-    (Part::Visits, "Folders Ctrl+K ranks", None),
-    (
-        Part::FolderViews,
-        "Folders' own views",
-        Some("their columns, sort and list or grid"),
-    ),
-    (Part::Labels, "Labels", Some("with the tags used lately")),
 ];
 
 /// How many tags used lately a PC keeps (the tags dialog remembers as many).
@@ -1368,27 +1314,6 @@ mod tests {
     }
 
     #[test]
-    fn the_saver_waits_then_writes_the_last_state_and_flush_is_immediate() {
-        let dir = temp_dir("saver");
-        let path = dir.join(STATE_FILE);
-        let saver = Saver::start(path.clone());
-        let mut state = sample();
-        saver.save_soon(state.clone());
-        assert!(!path.exists(), "debounced: nothing yet");
-        state.pinned.push("E:\\".into());
-        saver.save_soon(state.clone());
-        let deadline = Instant::now() + Duration::from_secs(5);
-        while !path.exists() && Instant::now() < deadline {
-            std::thread::sleep(Duration::from_millis(20));
-        }
-        assert_eq!(load_from(&path).state, state, "the last change is what was written");
-        state.pinned.push("F:\\".into());
-        saver.flush(state.clone());
-        assert_eq!(load_from(&path).state, state, "flush has written when it returns");
-        let _ = std::fs::remove_dir_all(&dir);
-    }
-
-    #[test]
     fn an_app_that_says_its_state_changed_is_asked_for_it_once_things_settle() {
         let dir = temp_dir("asked");
         let path = dir.join(STATE_FILE);
@@ -1461,7 +1386,6 @@ mod tests {
         let without = export_settings(&state, &[Part::Settings, Part::Pinned], 0).expect("exports");
         let without: Value = serde_json::from_str(&without).expect("json");
         assert!(without.get("labels").is_none() && without["settings"].get("labels").is_none());
-        assert_eq!(ALL_PARTS.len(), PARTS.len());
         assert_eq!(file_of(&text).count_of(Part::Labels), 2);
         assert_eq!(file_of(&without.to_string()).count_of(Part::Labels), 0);
     }

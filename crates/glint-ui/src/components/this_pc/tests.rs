@@ -272,7 +272,7 @@ fn map_disk_usage_opens_the_drive_and_asks_for_the_map(cx: &mut TestAppContext) 
     let tab = explorer.read_with(&visual, |e, _| e.pane_tab_id(0));
     let raised = events.borrow();
     assert!(
-        matches!(raised.as_slice(), [ThisPcEvent::DiskUsage { tab: shown, path }] if *shown == tab && path == "C:\\"),
+        matches!(raised.as_slice(), [ThisPcEvent::DiskUsage { tab: shown }] if *shown == tab),
         "the usage map was asked for on the drive's tab"
     );
 }

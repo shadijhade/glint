@@ -22,7 +22,7 @@
 //! - [`shows`]`(cx, tab)`, for the buttons' pressed state and for the workspace: a pane shows its [`DiskUsage`] instead
 //!   of the list or the grid when the tab [`shows`] and its folder is a real folder ([`visible`] says both; This PC,
 //!   the Recycle Bin and search results keep their own views).
-//! - [`ThisPcEvent::DiskUsage { tab, path }`](crate::components::this_pc::ThisPcEvent::DiskUsage) (the "Map disk usage"
+//! - [`ThisPcEvent::DiskUsage { tab }`](crate::components::this_pc::ThisPcEvent::DiskUsage) (the "Map disk usage"
 //!   button on a drive tile; This PC already opened the drive in `tab`): `if !shows(cx, tab) { toggle(cx, tab) }`.
 //! - **`MenuEvent::FolderSizes` is not this.** The folder menu's "Folder sizes" measures the subfolders for the list's
 //!   Size column, which is the explorer's sizes part. The disk usage map has no entry in the folder menu; its triggers

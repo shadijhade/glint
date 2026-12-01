@@ -13,7 +13,7 @@ use std::collections::HashSet;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-/// A part's name, as the choice lists it (`PARTS`' labels).
+/// A part's name, as the choice lists it.
 pub fn part_label(part: Part) -> SharedString {
     match part {
         Part::Settings => t!("Settings"),
@@ -27,7 +27,7 @@ pub fn part_label(part: Part) -> SharedString {
     }
 }
 
-/// What is to know about a part (`PARTS`' notes).
+/// What is to know about a part.
 pub fn part_note(part: Part) -> Option<SharedString> {
     match part {
         Part::Settings => Some(t!("every option here")),

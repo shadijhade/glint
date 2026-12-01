@@ -1,7 +1,7 @@
 //! Tests of the sections that talk to the PC through the backend: instant search, photos and
 //! recordings, devices, tools, agents, the settings file, File Explorer's switches and About.
 
-use super::backend::{IndexState, Known};
+use super::backend::IndexState;
 use super::tests::*;
 use super::*;
 use crate::testing;
@@ -249,9 +249,6 @@ fn the_icons_settings_draws_are_in_the_embedded_assets(_cx: &mut TestAppContext)
         let path = name.path();
         assert!(matches!(AllAssets.load(&path), Ok(Some(_))), "{path} is not embedded");
     }
-    // The known folders the sections suggest are asked of the backend by name.
-    let fake = Fake::new();
-    assert!(Backend::known_folder(&fake, Known::Pictures).is_some());
 }
 
 // ---- About: updates ----------------------------------------------------------------------------------

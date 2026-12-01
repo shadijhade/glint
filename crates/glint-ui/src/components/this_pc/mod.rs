@@ -57,7 +57,7 @@ pub enum ThisPcEvent {
     /// "Recent changes" on a drive: its timeline.
     RecentChanges { path: String },
     /// "Map disk usage" on a drive: the drive was opened in `tab`; show that tab's usage map, unless it's on.
-    DiskUsage { tab: TabId, path: String },
+    DiskUsage { tab: TabId },
 }
 
 impl EventEmitter<ThisPcEvent> for ThisPc {}
@@ -303,10 +303,10 @@ impl ThisPc {
         let tab = explorer.update(cx, |explorer, cx| {
             explorer.focus_pane(pane, cx);
             let tab = explorer.pane_tab_id(pane);
-            explorer.navigate(path.clone(), NavOptions::in_tab(tab), cx);
+            explorer.navigate(path, NavOptions::in_tab(tab), cx);
             tab
         });
-        cx.emit(ThisPcEvent::DiskUsage { tab, path });
+        cx.emit(ThisPcEvent::DiskUsage { tab });
     }
 
     /// "Safely eject": Windows ejects the drive through the explorer (`Explorer::eject`). On success the drives are

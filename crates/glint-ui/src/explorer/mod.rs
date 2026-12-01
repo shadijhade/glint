@@ -169,7 +169,6 @@ pub(crate) use model::let_go;
 pub use nav::Refresh;
 pub use open::is_disk_image;
 pub use ops_types::*;
-pub use recycle::purge_what;
 pub use rows::{HitLine, Line, Rows};
 #[cfg(test)]
 pub use rows::{RowSpec, build_rows};

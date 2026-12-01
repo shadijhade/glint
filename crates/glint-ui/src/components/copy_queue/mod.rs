@@ -1,9 +1,8 @@
 //! The copy queue: jobs, progress, pause, cancel, questions.
 //!
-//! - [`CopyQueue`] holds the jobs and whether the panel is open ([`CopyQueue::jobs`], [`CopyQueue::is_open`]).
+//! - [`CopyQueue`] holds the jobs and whether the panel is open.
 //! - It hears core's "copy-queue" event through [`core_bridge::subscribe`], in [`CopyQueue::new`].
-//! - [`CopyQueueEvent::Finished`] says a job has ended.
-//! - [`CopyQueue::queue_files`] adds files to the queue, then opens the panel.
+//! - The explorer adds the jobs, and hears by itself when one ends (`explorer/queue.rs`).
 //! - The panel's buttons (pause, resume, cancel, answer, clear) go through [`Service`].
 //! - `impl Render for CopyQueue` draws the panel and its closed pill.
 //! - [`CopyQueue`] sets the taskbar's progress when the running jobs change.
@@ -38,13 +37,6 @@ pub use job::{finished, job_from, job_title, status_line, taskbar};
 /// What the panel asks of the queue: core's `queue_*` functions, one for each button.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Command {
-    /// A copy or a move of `sources` into `dest` (`queue_add`).
-    Add {
-        kind: JobKind,
-        sources: Vec<String>,
-        dest: String,
-        verify: bool,
-    },
     Pause(u64),
     Resume(u64),
     Cancel(u64),
@@ -58,22 +50,6 @@ pub enum Command {
     Clear,
 }
 
-/// A copy or a move.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum JobKind {
-    Copy,
-    Move,
-}
-
-impl JobKind {
-    fn name(self) -> &'static str {
-        match self {
-            Self::Copy => "copy",
-            Self::Move => "move",
-        }
-    }
-}
-
 type Answer<T> = Pin<Box<dyn Future<Output = T> + Send>>;
 
 /// Where the queue is read and told what to do: glint-core in the app ([`CoreService`]), a fake in tests.
@@ -85,16 +61,7 @@ pub trait Service: Send + Sync + 'static {
 }
 
 /// glint-core's queue.
-pub struct CoreService {
-    app: glint_core::host::AppHandle,
-}
-
-impl CoreService {
-    /// The queue as the app has it (needs the app handle `queue_add` keeps to tell the jobs by).
-    pub fn new(app: glint_core::host::AppHandle) -> Arc<Self> {
-        Arc::new(Self { app })
-    }
-}
+pub struct CoreService;
 
 impl Service for CoreService {
     fn jobs(&self) -> Answer<Vec<JobView>> {
@@ -103,17 +70,8 @@ impl Service for CoreService {
 
     fn send(&self, command: Command) -> Answer<Result<(), String>> {
         use glint_core::queue as q;
-        let app = self.app.clone();
         Box::pin(async move {
             let sent = match command {
-                Command::Add {
-                    kind,
-                    sources,
-                    dest,
-                    verify,
-                } => q::queue_add(app, kind.name().to_string(), sources, dest, verify)
-                    .await
-                    .map(|_| ()),
                 Command::Pause(id) => q::queue_pause(id),
                 Command::Resume(id) => q::queue_resume(id),
                 Command::Cancel(id) => q::queue_cancel(id),
@@ -131,11 +89,6 @@ impl Service for CoreService {
 /// What the queue tells the rest of the app.
 #[derive(Clone, Debug)]
 pub enum CopyQueueEvent {
-    /// A job that was running has ended (done, cancelled or failed). The app offers Undo for
-    /// `made`, words what didn't go, and reads the folders again.
-    Finished(Box<JobView>),
-    /// `queue_files` could not queue it ("Couldn't queue the copy"): the app shows `reason` in a notice.
-    NotQueued { kind: JobKind, reason: String },
     /// Escape hid the panel: the keyboard goes back to the files.
     Hidden,
 }
@@ -167,9 +120,10 @@ impl CopyQueue {
     /// The queue of the running app, in `window`: hears core's "copy-queue" events, reads the jobs once
     /// now, and shows the progress on `window`'s taskbar button.
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let service: Arc<dyn Service> = match cx.try_global::<core_bridge::Core>() {
-            Some(core) => CoreService::new(core.app.clone()),
-            None => Arc::new(NoService),
+        let service: Arc<dyn Service> = if cx.has_global::<core_bridge::Core>() {
+            Arc::new(CoreService)
+        } else {
+            Arc::new(NoService)
         };
         Self::with_service(service, Some(window.window_handle()), cx)
     }
@@ -241,15 +195,8 @@ impl CopyQueue {
         }
     }
 
-    /// Takes core's list of jobs: notes the ones that just ended, moves the taskbar bar, redraws. Public so
-    /// whoever queued a job can show it at once; core's events call it all the time.
-    pub fn apply(&mut self, jobs: Vec<JobView>, cx: &mut Context<Self>) {
-        let before: HashMap<u64, bool> = self.jobs.iter().map(|j| (j.id, finished(j))).collect();
-        let ended: Vec<JobView> = jobs
-            .iter()
-            .filter(|j| finished(j) && before.get(&j.id) == Some(&false))
-            .cloned()
-            .collect();
+    /// Takes core's list of jobs: moves the taskbar bar, redraws.
+    fn apply(&mut self, jobs: Vec<JobView>, cx: &mut Context<Self>) {
         // Choices about a job that is gone are forgotten with it.
         self.all.retain(|id| jobs.iter().any(|j| j.id == *id));
         self.errors_open.retain(|id| jobs.iter().any(|j| j.id == *id));
@@ -264,9 +211,6 @@ impl CopyQueue {
         self.jobs = jobs;
         self.sync_taskbar(cx);
         cx.notify();
-        for job in ended {
-            cx.emit(CopyQueueEvent::Finished(Box::new(job)));
-        }
     }
 
     /// Sets the taskbar button's bar when the running jobs' progress changed enough to see.
@@ -282,33 +226,6 @@ impl CopyQueue {
         cx.spawn(async move |_, cx| {
             let _ = cx.update_window(handle, |_, window, _| {
                 taskbar_progress(window, state, Some(done), Some(total));
-            });
-        })
-        .detach();
-    }
-
-    /// Queues a copy or a move of `sources` into `dest` and shows the panel. If core refuses ("can't go into itself",
-    /// not a folder) the answer is [`CopyQueueEvent::NotQueued`].
-    #[cfg(test)]
-    pub fn queue_files(
-        &mut self,
-        kind: JobKind,
-        sources: Vec<String>,
-        dest: String,
-        verify: bool,
-        cx: &mut Context<Self>,
-    ) {
-        let work = self.service.send(Command::Add {
-            kind,
-            sources,
-            dest,
-            verify,
-        });
-        cx.spawn(async move |this, cx| {
-            let result = core_bridge::run(work).await.and_then(|inner| inner);
-            let _ = this.update(cx, |this, cx| match result {
-                Ok(()) => this.show(cx),
-                Err(reason) => cx.emit(CopyQueueEvent::NotQueued { kind, reason }),
             });
         })
         .detach();

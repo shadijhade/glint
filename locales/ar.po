@@ -1058,8 +1058,7 @@ msgstr "إخراج «{name}»"
 #: crates/glint-ui/src/dialogs/marks_export.rs
 #: crates/glint-ui/src/dialogs/marks_import.rs
 #: crates/glint-ui/src/dialogs/tags.rs crates/glint-ui/src/explorer/ops.rs
-#: crates/glint-ui/src/explorer/queue.rs
-#: crates/glint-ui/src/explorer/recycle.rs crates/glint-ui/src/notices.rs
+#: crates/glint-ui/src/explorer/queue.rs crates/glint-ui/src/notices.rs
 #: crates/glint-ui/src/workspace.rs
 msgid "{n} item"
 msgstr "عنصر واحد"
@@ -1080,8 +1079,7 @@ msgstr "عنصر واحد"
 #: crates/glint-ui/src/dialogs/marks_export.rs
 #: crates/glint-ui/src/dialogs/marks_import.rs
 #: crates/glint-ui/src/dialogs/tags.rs crates/glint-ui/src/explorer/ops.rs
-#: crates/glint-ui/src/explorer/queue.rs
-#: crates/glint-ui/src/explorer/recycle.rs crates/glint-ui/src/notices.rs
+#: crates/glint-ui/src/explorer/queue.rs crates/glint-ui/src/notices.rs
 #: crates/glint-ui/src/workspace.rs
 msgid "{n} items"
 msgstr "{n} عنصر"
@@ -10169,7 +10167,7 @@ msgstr "تعذر إفراغ سلة المحذوفات"
 msgid "Couldn't queue the move"
 msgstr "تعذرت إضافة النقل إلى قائمة الانتظار"
 
-#: crates/glint-ui/src/notices.rs crates/glint-ui/src/workspace.rs
+#: crates/glint-ui/src/notices.rs
 msgid "Couldn't queue the copy"
 msgstr "تعذرت إضافة النسخ إلى قائمة الانتظار"
 

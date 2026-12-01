@@ -5,7 +5,7 @@ use super::job::{left, state_text, took};
 use super::*;
 use crate::platform::window_state::ProgressState;
 use crate::testing;
-use glint_core::queue::{Failure, Made};
+use glint_core::queue::Failure;
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
 use gpui_kit::{TestAppContext, VisualTestContext};
 use std::cell::RefCell;
@@ -177,7 +177,6 @@ fn the_taskbar_follows_the_running_jobs() {
 #[derive(Default)]
 struct Fake {
     sent: Arc<Mutex<Vec<Command>>>,
-    refuse: Option<String>,
     jobs: Vec<JobView>,
 }
 
@@ -189,8 +188,7 @@ impl Service for Fake {
 
     fn send(&self, command: Command) -> Answer<Result<(), String>> {
         self.sent.lock().unwrap_or_else(|e| e.into_inner()).push(command);
-        let answer = self.refuse.clone().map_or(Ok(()), Err);
-        Box::pin(async move { answer })
+        Box::pin(async { Ok(()) })
     }
 }
 
@@ -453,89 +451,6 @@ fn a_finished_job_shows_how_it_went_and_clear_finished_asks_core(cx: &mut TestAp
     click(&mut visual, "copy-queue-clear");
     settle(&mut visual, |_| !sent(&log).is_empty());
     assert_eq!(sent(&log), vec![Command::Clear]);
-}
-
-#[gpui_kit::test]
-fn a_job_that_ends_is_announced_once_with_what_it_made(cx: &mut TestAppContext) {
-    let _guard = testing::lock();
-    let (mut visual, queue, _) = open(cx, Fake::default());
-    let heard = Rc::new(RefCell::new(Vec::<JobView>::new()));
-    let log = heard.clone();
-    let _sub = visual.update(|_, cx| {
-        cx.subscribe(&queue, move |_, event: &CopyQueueEvent, _| {
-            if let CopyQueueEvent::Finished(job) = event {
-                log.borrow_mut().push((**job).clone());
-            }
-        })
-    });
-    // A job that first shows up already finished was never seen running: no word of it.
-    tell(&mut visual, &[job(9, "done")]);
-    settle(&mut visual, |cx| queue.read_with(cx, |q, _| q.jobs().len() == 1));
-    assert!(heard.borrow().is_empty());
-
-    tell(&mut visual, &[job(1, "copying"), job(9, "done")]);
-    settle(&mut visual, |cx| queue.read_with(cx, |q, _| q.jobs().len() == 2));
-    let mut over = job(1, "done");
-    over.made = vec![Made {
-        from: "C:\\Photos\\trip.jpg".into(),
-        to: "D:\\Backup\\trip.jpg".into(),
-    }];
-    tell(&mut visual, &[over.clone(), job(9, "done")]);
-    settle(&mut visual, |_| !heard.borrow().is_empty());
-    // Telling it again changes nothing.
-    tell(&mut visual, &[over, job(9, "done")]);
-    visual.run_until_parked();
-    std::thread::sleep(Duration::from_millis(20));
-    visual.run_until_parked();
-    assert_eq!(heard.borrow().len(), 1);
-    assert_eq!(heard.borrow()[0].id, 1);
-    assert_eq!(heard.borrow()[0].made[0].to, "D:\\Backup\\trip.jpg");
-}
-
-#[gpui_kit::test]
-fn queueing_opens_the_panel_and_a_refusal_comes_back_as_an_event(cx: &mut TestAppContext) {
-    let _guard = testing::lock();
-    let (mut visual, queue, log) = open(cx, Fake::default());
-    visual.update(|_, cx| {
-        queue.update(cx, |q, cx| {
-            q.queue_files(JobKind::Move, vec!["C:\\a".into()], "D:\\".into(), true, cx)
-        })
-    });
-    settle(&mut visual, |cx| queue.read_with(cx, |q, _| q.is_open()));
-    assert_eq!(
-        sent(&log),
-        vec![Command::Add {
-            kind: JobKind::Move,
-            sources: vec!["C:\\a".into()],
-            dest: "D:\\".into(),
-            verify: true
-        }]
-    );
-
-    let (mut visual, queue, _) = open(
-        cx,
-        Fake {
-            refuse: Some("“C:\\a” can't go into itself".into()),
-            ..Default::default()
-        },
-    );
-    let refused = Rc::new(RefCell::new(Vec::<String>::new()));
-    let log = refused.clone();
-    let _sub = visual.update(|_, cx| {
-        cx.subscribe(&queue, move |_, event: &CopyQueueEvent, _| {
-            if let CopyQueueEvent::NotQueued { reason, .. } = event {
-                log.borrow_mut().push(reason.clone());
-            }
-        })
-    });
-    visual.update(|_, cx| {
-        queue.update(cx, |q, cx| {
-            q.queue_files(JobKind::Copy, vec!["C:\\a".into()], "C:\\a\\b".into(), false, cx)
-        })
-    });
-    settle(&mut visual, |_| !refused.borrow().is_empty());
-    assert!(!queue.read_with(&visual, |q, _| q.is_open()));
-    assert_eq!(refused.borrow()[0], "“C:\\a” can't go into itself");
 }
 
 #[gpui_kit::test]

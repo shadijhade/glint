@@ -710,6 +710,13 @@ fn a_finished_queue_job_offers_undo_reports_errors_and_reads_the_folder_again(cx
             ..JobView::default()
         }]
     };
+    // A job that's done when it's first told was never seen running: nothing is said about it.
+    let first_told_done = JobView {
+        id: 9,
+        ..job("done").remove(0)
+    };
+    h.queue_says(cx, vec![first_told_done]);
+    assert!(h.said().is_empty());
     // Running: nothing yet.
     h.queue_says(cx, job("copying"));
     assert!(h.said().is_empty());
@@ -1481,7 +1488,6 @@ fn deleting_for_good_in_the_recycle_bin_asks_first_then_selects_the_next_item(cx
         })
         .expect("the question was asked");
     assert_eq!(ask.names, ["one.txt"]);
-    assert_eq!(purge_what(&ask), "“one.txt”");
     assert_eq!(ask.next.as_deref(), Some(second.path.as_str()));
     h.task(cx, |e, cx| e.confirm_purge(ask, cx));
     assert_eq!(h.disk.bin_names(), ["two.txt"]);

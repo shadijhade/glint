@@ -384,22 +384,9 @@ pub enum ProgressState {
     Normal,
     /// Yellow.
     Paused,
-    /// Red.
-    Error,
 }
 
 impl ProgressState {
-    /// "indeterminate", "normal", "paused" and "error"; anything else is no bar.
-    pub fn parse(name: &str) -> Self {
-        match name {
-            "indeterminate" => Self::Indeterminate,
-            "normal" => Self::Normal,
-            "paused" => Self::Paused,
-            "error" => Self::Error,
-            _ => Self::None,
-        }
-    }
-
     /// Whether a completed/total value is shown in this state.
     fn shows_value(self) -> bool {
         !matches!(self, Self::None | Self::Indeterminate)
@@ -424,17 +411,6 @@ pub enum ThumbButton {
     Forward,
     /// To the parent folder.
     Up,
-}
-
-impl ThumbButton {
-    /// The button's name.
-    pub fn name(self) -> &'static str {
-        match self {
-            Self::Back => "back",
-            Self::Forward => "forward",
-            Self::Up => "up",
-        }
-    }
 }
 
 /// The preview's buttons in order: the button, its glyph in Segoe Fluent Icons (and Segoe MDL2 Assets, Windows
@@ -538,9 +514,9 @@ mod imp {
     use windows::Win32::UI::Shell::PropertiesSystem::IPropertyStore;
     use windows::Win32::UI::Shell::{
         DefSubclassProc, DestinationList, EnumerableObjectCollection, ICustomDestinationList, IShellLinkW,
-        ITaskbarList3, RemoveWindowSubclass, SetWindowSubclass, ShellLink, TBPF_ERROR, TBPF_INDETERMINATE,
-        TBPF_NOPROGRESS, TBPF_NORMAL, TBPF_PAUSED, THB_FLAGS, THB_ICON, THB_TOOLTIP, THBF_DISABLED, THBF_ENABLED,
-        THUMBBUTTON, TaskbarList,
+        ITaskbarList3, RemoveWindowSubclass, SetWindowSubclass, ShellLink, TBPF_INDETERMINATE, TBPF_NOPROGRESS,
+        TBPF_NORMAL, TBPF_PAUSED, THB_FLAGS, THB_ICON, THB_TOOLTIP, THBF_DISABLED, THBF_ENABLED, THUMBBUTTON,
+        TaskbarList,
     };
     use windows::Win32::UI::WindowsAndMessaging::{
         CreateIconIndirect, DestroyIcon, GetWindowPlacement, GetWindowRect, HICON, ICONINFO, IsWindowVisible,
@@ -898,7 +874,6 @@ mod imp {
                 ProgressState::Indeterminate => TBPF_INDETERMINATE,
                 ProgressState::Normal => TBPF_NORMAL,
                 ProgressState::Paused => TBPF_PAUSED,
-                ProgressState::Error => TBPF_ERROR,
                 ProgressState::None => TBPF_NOPROGRESS,
             };
             let _ = bar.SetProgressState(hwnd, flag);
@@ -1446,16 +1421,13 @@ mod tests {
     }
 
     #[test]
-    fn progress_states_and_values() {
-        assert_eq!(ProgressState::parse("normal"), ProgressState::Normal);
-        assert_eq!(ProgressState::parse("indeterminate"), ProgressState::Indeterminate);
-        assert_eq!(ProgressState::parse("paused"), ProgressState::Paused);
-        assert_eq!(ProgressState::parse("error"), ProgressState::Error);
-        assert_eq!(ProgressState::parse(""), ProgressState::None);
-        assert_eq!(ProgressState::parse("surprise"), ProgressState::None);
+    fn progress_values() {
         assert_eq!(progress_value(ProgressState::Normal, Some(5), Some(10)), Some((5, 10)));
         // More done than total is capped; a zero total or a missing number shows nothing.
-        assert_eq!(progress_value(ProgressState::Error, Some(15), Some(10)), Some((10, 10)));
+        assert_eq!(
+            progress_value(ProgressState::Paused, Some(15), Some(10)),
+            Some((10, 10))
+        );
         assert_eq!(progress_value(ProgressState::Normal, Some(1), Some(0)), None);
         assert_eq!(progress_value(ProgressState::Normal, None, Some(10)), None);
         assert_eq!(progress_value(ProgressState::Indeterminate, Some(1), Some(10)), None);
@@ -1473,9 +1445,6 @@ mod tests {
         // Another notification code, or a menu command, is not a click.
         assert_eq!(clicked_button(FIRST_ID as usize), None);
         assert_eq!(clicked_button((0x1801 << 16) | FIRST_ID as usize), None);
-        assert_eq!(ThumbButton::Up.name(), "up");
-        assert_eq!(ThumbButton::Back.name(), "back");
-        assert_eq!(ThumbButton::Forward.name(), "forward");
     }
 
     #[test]

@@ -1,7 +1,7 @@
 //! Settings' tests: headless windows, a fake backend (so nothing touches the real service, registry or
 //! dialogs), what is drawn, what clicks and keys do to `state::settings`, and the Arabic interface.
 
-use super::backend::{Backend, Fut, IndexInfo, IndexState, Known, ToolInfo, Volume};
+use super::backend::{Backend, Fut, IndexInfo, IndexState, ToolInfo, Volume};
 use super::*;
 use crate::testing;
 use glint_core::{openers, verbs};
@@ -196,10 +196,6 @@ impl Backend for Fake {
 
     fn save_settings_file(&self, file_name: String, _owner: isize) -> Fut<Option<String>> {
         self.pick(&format!("save_settings_file {file_name}"))
-    }
-
-    fn known_folder(&self, which: Known) -> Option<String> {
-        Some(format!("C:\\Users\\me\\{which:?}"))
     }
 }
 
