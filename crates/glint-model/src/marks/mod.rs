@@ -15,7 +15,7 @@ pub mod xyplorer;
 pub(crate) use labels::shown_label;
 pub use labels::{Label, Shown, default_labels, label_of, settled, shown};
 pub use lines::{
-    Beside, Export, Line, Why, clip_marks, clip_text, read_beside, read_export, read_ledger, write_beside,
+    Beside, Export, Line, NotAnExport, Why, clip_marks, clip_text, read_beside, read_export, read_ledger, write_beside,
     write_export, write_ledger,
 };
 pub use wanted::{Has, KEYS, Terms, Wanted};

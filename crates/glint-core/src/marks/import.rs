@@ -6,8 +6,8 @@
 use super::xy_find;
 use crate::host::async_runtime::{JoinError, spawn_blocking};
 use crate::host::ipc::Channel;
-use glint_model::marks::lines::read_export;
-use glint_model::marks::xyplorer::{self, XY_MAX_BYTES};
+use glint_model::marks::lines::{NotAnExport, read_export};
+use glint_model::marks::xyplorer::{self, XY_MAX_BYTES, XyError};
 use glint_model::marks::{Label, MAX_LABELS, Marks, Meet, XyExtra, default_labels, label_of, tidy};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -21,9 +21,10 @@ pub enum PlanError {
     Unreadable(std::io::Error),
     #[error("This file is too big to be a tag database (64 MB at most)")]
     TooBig,
-    /// It isn't a file Glint can import. The text is from glint-model, where errors are still text.
-    #[error("{0}")]
-    Format(String),
+    #[error(transparent)]
+    Export(#[from] NotAnExport),
+    #[error(transparent)]
+    Xyplorer(#[from] XyError),
     #[error(transparent)]
     Task(#[from] JoinError),
 }
@@ -532,7 +533,7 @@ fn plan(source: &str, options: ImportOptions, env: &Env) -> Result<ImportPlan, P
     // 1. Read: the source's labels, its items as written, how its paths are written.
     let (labels, items, storage): (Vec<SrcLabel>, Vec<Src>, u32) = if is_glint_export(&bytes) {
         let text = String::from_utf8_lossy(bytes.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(&bytes)).into_owned();
-        let export = read_export(&text).map_err(PlanError::Format)?;
+        let export = read_export(&text)?;
         let labels = export
             .labels
             .iter()
@@ -554,7 +555,7 @@ fn plan(source: &str, options: ImportOptions, env: &Env) -> Result<ImportPlan, P
             .collect();
         (labels, items, 3)
     } else {
-        let file = xyplorer::read(&bytes).map_err(PlanError::Format)?;
+        let file = xyplorer::read(&bytes)?;
         plan.version = file.version;
         plan.extras = file.extras.clone();
         let labels = file

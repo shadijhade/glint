@@ -11,6 +11,7 @@ use super::{Label, MAX_LABELS, Marks};
 use crate::cut::Cut;
 use serde_json::Value;
 use std::collections::HashMap;
+use std::fmt;
 
 /// More is never read of a `.glint-marks`.
 pub const BESIDE_MAX_BYTES: usize = 4 << 20;
@@ -273,19 +274,30 @@ pub fn write_ledger(lines: &[Line]) -> String {
     format!("{{\"glint-ledger\":1}}\n{body}")
 }
 
-/// A Glint export's text; Err when it isn't one.
-pub fn read_export(text: &str) -> Result<Export, String> {
+/// The text isn't a Glint export.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct NotAnExport;
+
+impl fmt::Display for NotAnExport {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("Not a Glint export")
+    }
+}
+
+impl std::error::Error for NotAnExport {}
+
+/// Reads a Glint export's text.
+pub fn read_export(text: &str) -> Result<Export, NotAnExport> {
     let (text, mut refused) = capped(text, LEDGER_MAX_BYTES);
     let mut it = nonempty(text);
-    let not = || "Not a Glint export".to_string();
-    let first = it.next().ok_or_else(not)?;
+    let first = it.next().ok_or(NotAnExport)?;
     let Ok(Value::Object(o)) = serde_json::from_str::<Value>(first) else {
-        return Err(not());
+        return Err(NotAnExport);
     };
     o.get("glint-export")
         .and_then(Value::as_u64)
         .filter(|n| *n >= 1)
-        .ok_or_else(not)?;
+        .ok_or(NotAnExport)?;
     let labels = match o.get("labels") {
         Some(Value::Array(a)) => a
             .iter()
@@ -504,11 +516,9 @@ mod tests {
         };
         let out = write_export(&e);
         assert_eq!(read_export(&out), Ok(e));
-        assert_eq!(
-            read_export(&fixture("later-version.glint-marks")),
-            Err("Not a Glint export".into())
-        );
-        assert_eq!(read_export(""), Err("Not a Glint export".into()));
+        assert_eq!(read_export(&fixture("later-version.glint-marks")), Err(NotAnExport));
+        assert_eq!(read_export(""), Err(NotAnExport));
+        assert_eq!(NotAnExport.to_string(), "Not a Glint export");
         let none = write_export(&Export::default());
         assert_eq!(none, "{\"glint-export\":1,\"labels\":[]}\n");
         let mut text = none;

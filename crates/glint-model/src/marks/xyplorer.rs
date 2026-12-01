@@ -6,6 +6,7 @@
 //! Only read from XYplorer's own files; what is written is an export the person takes there.
 
 use super::{Label, Marks};
+use std::fmt;
 
 /// Version 5 has sixteen extra fields; a file is written with that many.
 const XY_EXTRAS: usize = 16;
@@ -159,18 +160,38 @@ fn item_of(line: &str, extras: usize) -> Option<XyItem> {
     })
 }
 
-/// A `tag.dat` from its bytes: with or without a byte-order mark, `\r\n` or `\n`. Err when it isn't one.
-pub fn read(bytes: &[u8]) -> Result<XyFile, String> {
+/// Why a file isn't read as XYplorer's `tag.dat`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum XyError {
+    TooBig,
+    NotTags,
+}
+
+impl fmt::Display for XyError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::TooBig => "This file is too big to be a tag database",
+            Self::NotTags => "Not an XYplorer tag database",
+        })
+    }
+}
+
+impl std::error::Error for XyError {}
+
+/// Reads a `tag.dat` from its bytes: with or without a byte-order mark, `\r\n` or `\n`.
+pub fn read(bytes: &[u8]) -> Result<XyFile, XyError> {
     if bytes.len() > XY_MAX_BYTES {
-        return Err("This file is too big to be a tag database".into());
+        return Err(XyError::TooBig);
     }
     let text = decode(bytes);
     let mut lines = text.split('\n').map(|l| l.strip_suffix('\r').unwrap_or(l));
-    const NOT: &str = "Not an XYplorer tag database";
-    let first = lines.by_ref().find(|l| !l.is_empty()).ok_or(NOT)?;
-    let rest = first.strip_prefix("XYplorer File Tags v").ok_or(NOT)?;
+    let first = lines.by_ref().find(|l| !l.is_empty()).ok_or(XyError::NotTags)?;
+    let rest = first.strip_prefix("XYplorer File Tags v").ok_or(XyError::NotTags)?;
     let digits = rest.bytes().take_while(u8::is_ascii_digit).count();
-    let version = rest.get(..digits).and_then(|d| d.parse().ok()).ok_or(NOT)?;
+    let version = rest
+        .get(..digits)
+        .and_then(|d| d.parse().ok())
+        .ok_or(XyError::NotTags)?;
     let mut file = XyFile {
         version,
         ..XyFile::default()
@@ -601,12 +622,14 @@ mod tests {
 
     #[test]
     fn what_is_not_a_database_is_an_error() {
-        assert!(read(b"").is_err());
+        let error = read(b"").unwrap_err();
+        assert_eq!(error, XyError::NotTags);
+        assert_eq!(error.to_string(), "Not an XYplorer tag database");
         assert!(read(b"hello").is_err());
         assert!(read(b"{\"version\":1}\nkey=value\n").is_err());
         assert!(read(b"XYplorer File Tags v\nData:\na|1\n").is_err());
         assert_eq!(
-            read(&vec![0; XY_MAX_BYTES + 1]).unwrap_err(),
+            read(&vec![0; XY_MAX_BYTES + 1]).unwrap_err().to_string(),
             "This file is too big to be a tag database"
         );
     }
