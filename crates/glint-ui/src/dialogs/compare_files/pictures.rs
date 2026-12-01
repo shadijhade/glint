@@ -1,0 +1,657 @@
+//! The pictures view.
+
+use super::backend::Side;
+use super::text::{TextPane, pill};
+use crate::components::preview::picture;
+use crate::core_bridge::pixels_of;
+use crate::kit::prelude::*;
+use crate::{t, theme};
+use glint_model::format::format_count;
+use glint_model::paths::base_name;
+use gpui_kit::{Image, ImageFormat, MouseButton, MouseDownEvent, ObjectFit, RenderImage, canvas, img, point};
+use std::cell::Cell;
+use std::rc::Rc;
+use std::sync::Arc;
+
+// ---- The pictures view ------------------------------------------------------------------------------------
+
+/// How two pictures are shown (`PictureMode`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PictureMode {
+    Side,
+    Swipe,
+    Onion,
+    Diff,
+}
+
+/// A picture being read and decoded, or here.
+enum Loaded {
+    Loading,
+    Failed(SharedString),
+    Ready(Arc<RenderImage>),
+}
+
+/// The pixel difference of two pictures: a picture of it, and how many pixels differ.
+struct PixelDiff {
+    image: Arc<RenderImage>,
+    changed: u64,
+    total: u64,
+}
+
+/// The biggest side the pixel difference is worked out at (`2048`).
+const DIFF_SIDE: f64 = 2048.;
+
+/// A 32-bit top-down BMP of BGRA `pixels`, which GPUI's own BMP decoder turns into a picture (`image` is not a
+/// dependency of glint-ui; the thumbnails come the same way).
+// glint_core::thumbs::encode_bmp does the same for its own pixel type.
+pub(super) fn bmp_of(width: u32, height: u32, bgra: &[u8]) -> Vec<u8> {
+    const HEADERS: u32 = 14 + 108;
+    let image = u32::try_from(bgra.len()).unwrap_or(u32::MAX);
+    let mut out = Vec::with_capacity(HEADERS as usize + bgra.len());
+    out.extend(b"BM");
+    out.extend((HEADERS + image).to_le_bytes());
+    out.extend([0u8; 4]);
+    out.extend(HEADERS.to_le_bytes());
+    out.extend(108u32.to_le_bytes());
+    out.extend(i32::try_from(width).unwrap_or(i32::MAX).to_le_bytes());
+    // Negative: the rows run top to bottom.
+    out.extend((-i32::try_from(height).unwrap_or(i32::MAX)).to_le_bytes());
+    out.extend(1u16.to_le_bytes());
+    out.extend(32u16.to_le_bytes());
+    // BI_BITFIELDS, so the masks below (alpha included) are what counts.
+    out.extend(3u32.to_le_bytes());
+    out.extend(image.to_le_bytes());
+    out.extend(2835i32.to_le_bytes());
+    out.extend(2835i32.to_le_bytes());
+    out.extend([0u8; 8]);
+    for mask in [0x00FF_0000u32, 0x0000_FF00, 0x0000_00FF, 0xFF00_0000] {
+        out.extend(mask.to_le_bytes());
+    }
+    out.extend(0x7352_4742u32.to_le_bytes());
+    out.extend([0u8; 48]);
+    out.extend(bgra);
+    out
+}
+
+/// Compares two pictures' pixels: pixels that differ by more than `tolerance` percent in any channel are red, the rest
+/// a faint gray of the first picture. Works at most [`DIFF_SIDE`] pixels on a side. Returns the BMP of it with its
+/// size, and how many pixels differ of how many.
+pub fn pixel_diff(a: &RenderImage, b: &RenderImage, tolerance: u32) -> Option<(Vec<u8>, u32, u32, u64, u64)> {
+    let ((aw, ah), (bw, bh)) = (pixels_of(a), pixels_of(b));
+    if aw == 0 || ah == 0 || bw == 0 || bh == 0 {
+        return None;
+    }
+    let (w, h) = (aw.max(bw), ah.max(bh));
+    let scale = (DIFF_SIDE / f64::from(w.max(h))).min(1.);
+    let cw = ((f64::from(w) * scale).round() as u32).max(1);
+    let ch = ((f64::from(h) * scale).round() as u32).max(1);
+    let (da, db) = (a.as_bytes(0)?, b.as_bytes(0)?);
+    let threshold = ((f64::from(tolerance) / 100. * 255.).round()) as i16;
+    // The pixel of `bytes` (a picture `iw` wide and `ih` tall, drawn at the corner) at canvas position x, y.
+    let sample = |bytes: &[u8], iw: u32, ih: u32, x: u32, y: u32| -> [u8; 4] {
+        let sx = (u64::from(x) * u64::from(w) / u64::from(cw)) as u32;
+        let sy = (u64::from(y) * u64::from(h) / u64::from(ch)) as u32;
+        if sx >= iw || sy >= ih {
+            return [0; 4];
+        }
+        let at = (sy as usize * iw as usize + sx as usize) * 4;
+        bytes
+            .get(at..at + 4)
+            .and_then(|p| <[u8; 4]>::try_from(p).ok())
+            .unwrap_or([0; 4])
+    };
+    let mut out = Vec::with_capacity(cw as usize * ch as usize * 4);
+    let mut changed = 0u64;
+    for y in 0..ch {
+        for x in 0..cw {
+            let (pa, pb) = (sample(da, aw, ah, x, y), sample(db, bw, bh, x, y));
+            let differs = pa
+                .iter()
+                .zip(&pb)
+                .any(|(p, q)| (i16::from(*p) - i16::from(*q)).abs() > threshold);
+            if differs {
+                changed += 1;
+                // BGRA of rgb(255, 45, 85) at 240.
+                out.extend([85, 45, 255, 240]);
+            } else {
+                // Pixels are BGRA: the luminance of the first picture, faint.
+                let lum =
+                    (0.299 * f64::from(pa[2]) + 0.587 * f64::from(pa[1]) + 0.114 * f64::from(pa[0])).round() as u8;
+                out.extend([lum, lum, lum, (f64::from(pa[3]) * 0.28).round() as u8]);
+            }
+        }
+    }
+    Some((bmp_of(cw, ch, &out), cw, ch, changed, u64::from(cw) * u64::from(ch)))
+}
+
+/// Two pictures side by side, swiped, blended or compared pixel by pixel.
+pub struct PicturesPane {
+    sides: [Side; 2],
+    pictures: [Loaded; 2],
+    mode: PictureMode,
+    /// The swipe's place or the second picture's opacity, in percent (`amount`).
+    amount: u32,
+    /// How much a pixel may differ and still be the same, in percent (`tolerance`).
+    tolerance: u32,
+    pub(super) zoom: f32,
+    pan: Point<Pixels>,
+    /// Where the pointer went down and where the pan was then.
+    drag: Option<(Point<Pixels>, Point<Pixels>)>,
+    diff: Option<PixelDiff>,
+    diff_generation: u64,
+    /// The space the pictures may take, measured while drawing (a frame later it is used).
+    area: Rc<Cell<Size<Pixels>>>,
+    focus: FocusHandle,
+}
+
+impl PicturesPane {
+    /// The two pictures; both are read and decoded in the background at once.
+    pub fn new(left: &Side, right: &Side, focus: FocusHandle, cx: &mut Context<Self>) -> Self {
+        let pane = Self {
+            sides: [left.clone(), right.clone()],
+            pictures: [Loaded::Loading, Loaded::Loading],
+            mode: PictureMode::Side,
+            amount: 50,
+            tolerance: 5,
+            zoom: 1.,
+            pan: Point::default(),
+            drag: None,
+            diff: None,
+            diff_generation: 0,
+            area: Rc::new(Cell::new(Size::default())),
+            focus,
+        };
+        for n in 0..2 {
+            let path = pane.sides[n].path.clone();
+            let renderer = cx.svg_renderer();
+            cx.spawn(async move |this, cx| {
+                let decoded = cx
+                    .background_executor()
+                    .spawn(async move { decode(&path, renderer) })
+                    .await;
+                let _ = this.update(cx, |this, cx| {
+                    this.pictures[n] = match decoded {
+                        Ok(image) => Loaded::Ready(image),
+                        Err(reason) => Loaded::Failed(reason.into()),
+                    };
+                    this.refresh_diff(cx);
+                    cx.notify();
+                });
+            })
+            .detach();
+        }
+        pane
+    }
+
+    /// The mode shown.
+    #[cfg(test)]
+    pub fn mode(&self) -> PictureMode {
+        self.mode
+    }
+
+    /// The two pictures' sizes once decoded.
+    pub fn dimensions(&self) -> [Option<(u32, u32)>; 2] {
+        [0, 1].map(|n| match &self.pictures[n] {
+            Loaded::Ready(image) => Some(pixels_of(image)),
+            _ => None,
+        })
+    }
+
+    /// How many pixels differ of how many, once worked out.
+    #[cfg(test)]
+    pub fn difference(&self) -> Option<(u64, u64)> {
+        self.diff.as_ref().map(|d| (d.changed, d.total))
+    }
+
+    /// Lets the pictures go of the GPU's atlas; call before the pane is dropped.
+    pub fn release(&mut self, window: &mut Window) {
+        for picture in &mut self.pictures {
+            if let Loaded::Ready(image) = std::mem::replace(picture, Loaded::Loading) {
+                window.drop_image(image).ok();
+            }
+        }
+        if let Some(diff) = self.diff.take() {
+            window.drop_image(diff.image).ok();
+        }
+    }
+
+    /// Works the pixel difference out again in the background (when it is the mode shown).
+    fn refresh_diff(&mut self, cx: &mut Context<Self>) {
+        if self.mode != PictureMode::Diff {
+            return;
+        }
+        let (Loaded::Ready(a), Loaded::Ready(b)) = (&self.pictures[0], &self.pictures[1]) else {
+            return;
+        };
+        self.diff_generation += 1;
+        let generation = self.diff_generation;
+        let (a, b, tolerance) = (a.clone(), b.clone(), self.tolerance);
+        let renderer = cx.svg_renderer();
+        cx.spawn(async move |this, cx| {
+            let worked = cx
+                .background_executor()
+                .spawn(async move {
+                    let (bmp, _, _, changed, total) = pixel_diff(&a, &b, tolerance)?;
+                    let image = Image::from_bytes(ImageFormat::Bmp, bmp).to_image_data(renderer).ok()?;
+                    Some(PixelDiff { image, changed, total })
+                })
+                .await;
+            let _ = this.update(cx, |this, cx| {
+                if this.diff_generation == generation {
+                    this.diff = worked;
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
+    }
+
+    fn set_mode(&mut self, mode: PictureMode, cx: &mut Context<Self>) {
+        self.mode = mode;
+        self.refresh_diff(cx);
+        cx.notify();
+    }
+
+    fn set_zoom(&mut self, zoom: f32, cx: &mut Context<Self>) {
+        self.zoom = ((zoom * 100.).round() / 100.).clamp(0.25, 8.);
+        cx.notify();
+    }
+
+    fn reset_view(&mut self, cx: &mut Context<Self>) {
+        self.zoom = 1.;
+        self.pan = Point::default();
+        cx.notify();
+    }
+
+    /// One picture, fitted and zoomed about the middle of `frame` and panned.
+    fn picture(&self, image: &Arc<RenderImage>) -> impl IntoElement {
+        div()
+            .absolute()
+            .size_full()
+            .left(self.pan.x)
+            .top(self.pan.y)
+            .flex()
+            .items_center()
+            .justify_center()
+            .child(
+                img(image.clone())
+                    .object_fit(ObjectFit::Contain)
+                    .w(gpui_kit::relative(self.zoom))
+                    .h(gpui_kit::relative(self.zoom)),
+            )
+    }
+
+    /// A frame the pictures are drawn in, on a muted ground.
+    fn frame(&self, t: &theme::Tokens) -> Div {
+        div()
+            .relative()
+            .flex_1()
+            .min_w_0()
+            .h_full()
+            .overflow_hidden()
+            .bg(t.muted.opacity(0.5))
+    }
+
+    /// A picture that isn't there (yet): a spinner, or why not.
+    fn missing(&self, n: usize, t: &theme::Tokens) -> AnyElement {
+        match &self.pictures[n] {
+            Loaded::Failed(reason) => TextPane::centered("compare-picture-failed", Role::Alert, reason.clone(), t)
+                .child(icon(IconName::TriangleAlert).size_6().text_color(t.destructive))
+                .child(reason.clone())
+                .into_any_element(),
+            _ => TextPane::centered("compare-picture-loading", Role::Status, t!("Loading…"), t)
+                .child(Spinner::new().color(t.primary))
+                .into_any_element(),
+        }
+    }
+
+    /// A step button for a percentage.
+    fn stepper(
+        id: &'static str,
+        label: SharedString,
+        value: u32,
+        max: u32,
+        cx: &mut Context<Self>,
+        set: fn(&mut Self, u32, &mut Context<Self>),
+    ) -> impl IntoElement {
+        row()
+            .id(id)
+            .role(Role::Group)
+            .aria_label(format!("{label}: {value}%"))
+            .test_support()
+            .gap(space(1.))
+            .child(
+                Button::new((id, 0usize))
+                    .ghost()
+                    .xsmall()
+                    .icon(IconName::Minus)
+                    .disabled(value == 0)
+                    .tooltip(label.clone())
+                    .accessibility_label(t!("Less: {what}", what = label.clone()))
+                    .on_click(cx.listener(move |this, _, _, cx| set(this, value.saturating_sub(10), cx))),
+            )
+            .child(div().w(space(9.)).text_center().child(format!("{value}%")))
+            .child(
+                Button::new((id, 1usize))
+                    .ghost()
+                    .xsmall()
+                    .icon(IconName::Plus)
+                    .disabled(value >= max)
+                    .tooltip(label.clone())
+                    .accessibility_label(t!("More: {what}", what = label))
+                    .on_click(cx.listener(move |this, _, _, cx| set(this, (value + 10).min(max), cx))),
+            )
+    }
+}
+
+/// Reads and decodes a picture (on a background thread), with GPUI's own decoders.
+pub(super) fn decode(path: &str, renderer: gpui_kit::SvgRenderer) -> Result<Arc<RenderImage>, String> {
+    let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
+    let ext = base_name(path).rsplit('.').next().unwrap_or("").to_lowercase();
+    let format = picture::sniff(&bytes, &ext).ok_or_else(|| t!("This image can't be shown here").to_string())?;
+    Image::from_bytes(format, bytes)
+        .to_image_data(renderer)
+        .map_err(|_| t!("This image can't be shown here").to_string())
+}
+
+impl Render for PicturesPane {
+    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let t = theme::tokens(cx).clone();
+        let modes = [
+            (PictureMode::Side, t!("Side by side")),
+            (PictureMode::Swipe, t!("Swipe")),
+            (PictureMode::Onion, t!("Onion skin")),
+            (PictureMode::Diff, t!("Pixel diff")),
+        ];
+        let mode_buttons = pill(&t)
+            .id("compare-picture-modes")
+            .role(Role::Group)
+            .aria_label(t!("Show them"))
+            .test_support()
+            .children(modes.into_iter().enumerate().map(|(n, (mode, label))| {
+                Button::new(("compare-picture-mode", n))
+                    .ghost()
+                    .xsmall()
+                    .selected(self.mode == mode)
+                    .label(label.clone())
+                    .accessibility_label(label)
+                    .on_click(cx.listener(move |this, _, _, cx| this.set_mode(mode, cx)))
+            }));
+
+        let stepper_for_mode: Option<AnyElement> = match self.mode {
+            PictureMode::Swipe => Some(
+                Self::stepper(
+                    "compare-swipe",
+                    t!("Where the swipe is"),
+                    self.amount,
+                    100,
+                    cx,
+                    |this, v, cx| {
+                        this.amount = v;
+                        cx.notify();
+                    },
+                )
+                .into_any_element(),
+            ),
+            PictureMode::Onion => Some(
+                Self::stepper(
+                    "compare-onion",
+                    t!("How much of the second shows"),
+                    self.amount,
+                    100,
+                    cx,
+                    |this, v, cx| {
+                        this.amount = v;
+                        cx.notify();
+                    },
+                )
+                .into_any_element(),
+            ),
+            _ => None,
+        };
+        let diff_controls: Option<AnyElement> = (self.mode == PictureMode::Diff).then(|| {
+            let stats = self.diff.as_ref().map(|d| {
+                let text = if d.changed == 0 {
+                    t!("Identical pixels")
+                } else {
+                    t!(
+                        "{percent}% ({count} px) differ",
+                        percent = format!("{:.2}", d.changed as f64 / d.total.max(1) as f64 * 100.),
+                        count = format_count(usize::try_from(d.changed).unwrap_or(usize::MAX))
+                    )
+                };
+                let tone = if d.changed == 0 { t.success } else { t.destructive };
+                div()
+                    .id("compare-picture-stats")
+                    .role(Role::Status)
+                    .aria_label(text.clone())
+                    .test_support()
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_color(tone)
+                    .child(text)
+            });
+            row_start()
+                .gap(space(2.))
+                .child(Self::stepper(
+                    "compare-tolerance",
+                    t!("Pixel difference tolerance"),
+                    self.tolerance,
+                    50,
+                    cx,
+                    |this, v, cx| {
+                        this.tolerance = v;
+                        this.refresh_diff(cx);
+                        cx.notify();
+                    },
+                ))
+                .children(stats)
+                .into_any_element()
+        });
+
+        let dims = {
+            let [a, b] = self.dimensions();
+            let show = |d: Option<(u32, u32)>| d.map_or_else(|| "…".to_string(), |(w, h)| format!("{w} × {h}"));
+            format!("{} · {}", show(a), show(b))
+        };
+        let toolbar = row_start()
+            .id("compare-pictures-toolbar")
+            .role(Role::Toolbar)
+            .aria_label(t!("Comparison"))
+            .test_support()
+            .w_full()
+            .h(space(9.))
+            .flex_none()
+            .gap(space(3.))
+            .px(space(3.5))
+            .border_b_1()
+            .border_color(t.border)
+            .text_size(theme::size::XS)
+            .text_color(t.muted_foreground)
+            .child(mode_buttons)
+            .children(stepper_for_mode)
+            .children(diff_controls)
+            .child(div().flex_1())
+            .child(
+                Button::new("compare-zoom-out")
+                    .ghost()
+                    .xsmall()
+                    .icon(IconName::ZoomOut)
+                    .tooltip(t!("Zoom out"))
+                    .accessibility_label(t!("Zoom out"))
+                    .on_click(cx.listener(|this, _, _, cx| this.set_zoom(this.zoom - 0.25, cx))),
+            )
+            .child(
+                Button::new("compare-zoom-reset")
+                    .ghost()
+                    .xsmall()
+                    .label(format!("{}%", (self.zoom * 100.).round()))
+                    .tooltip(t!("Reset zoom and pan"))
+                    .accessibility_label(t!("Reset zoom and pan"))
+                    .on_click(cx.listener(|this, _, _, cx| this.reset_view(cx))),
+            )
+            .child(
+                Button::new("compare-zoom-in")
+                    .ghost()
+                    .xsmall()
+                    .icon(IconName::ZoomIn)
+                    .tooltip(t!("Zoom in"))
+                    .accessibility_label(t!("Zoom in"))
+                    .on_click(cx.listener(|this, _, _, cx| this.set_zoom(this.zoom + 0.25, cx))),
+            )
+            .child(
+                div()
+                    .id("compare-picture-sizes")
+                    .role(Role::Status)
+                    .aria_label(dims.clone())
+                    .test_support()
+                    .child(dims),
+            );
+
+        // What measures the space, so the swipe knows how wide the whole picture is.
+        let area_cell = self.area.clone();
+        let id = cx.entity().entity_id();
+        let measure = canvas(
+            move |bounds, window, _| {
+                if area_cell.get() != bounds.size {
+                    area_cell.set(bounds.size);
+                    // Not `cx.notify` here: GPUI drops a redraw asked for during a draw.
+                    window.on_next_frame(move |_, cx| cx.notify(id));
+                }
+            },
+            |_, _, _, _| {},
+        )
+        .absolute()
+        .size_full();
+
+        let ready = |n: usize| match &self.pictures[n] {
+            Loaded::Ready(image) => Some(image.clone()),
+            _ => None,
+        };
+        let stage: AnyElement = match (self.mode, ready(0), ready(1)) {
+            (PictureMode::Side, a, b) => row()
+                .size_full()
+                .children([(0, a), (1, b)].map(|(n, image)| {
+                    let frame = self
+                        .frame(&t)
+                        .when(n == 1, |this| this.border_l_1().border_color(t.border));
+                    match image {
+                        Some(image) => frame
+                            .id(("compare-picture", n))
+                            .role(Role::Image)
+                            .aria_label(base_name(&self.sides[n].path).to_string())
+                            .test_support()
+                            .child(self.picture(&image))
+                            .into_any_element(),
+                        None => frame.child(self.missing(n, &t)).into_any_element(),
+                    }
+                }))
+                .into_any_element(),
+            (PictureMode::Diff, _, _) => {
+                let frame = self.frame(&t);
+                match &self.diff {
+                    Some(diff) => frame
+                        .id("compare-picture-diff")
+                        .role(Role::Image)
+                        .aria_label(t!("Pixel diff"))
+                        .test_support()
+                        .child(self.picture(&diff.image))
+                        .into_any_element(),
+                    None => frame
+                        .child(
+                            TextPane::centered("compare-picture-working", Role::Status, t!("Loading…"), &t)
+                                .child(Spinner::new().color(t.primary)),
+                        )
+                        .into_any_element(),
+                }
+            }
+            (mode, Some(a), Some(b)) => {
+                let area = self.area.get();
+                let fraction = self.amount as f32 / 100.;
+                let second: AnyElement = if mode == PictureMode::Swipe {
+                    // Only the part of the second picture right of the line shows; it stays where it would be whole.
+                    let (full_w, full_h) = (area.width, area.height);
+                    let from = full_w * fraction;
+                    div()
+                        .absolute()
+                        .top_0()
+                        .bottom_0()
+                        .right_0()
+                        .w(full_w - from)
+                        .overflow_hidden()
+                        .child(
+                            div()
+                                .absolute()
+                                .top_0()
+                                .right_0()
+                                .w(full_w)
+                                .h(full_h)
+                                .child(self.picture(&b)),
+                        )
+                        .child(div().absolute().top_0().bottom_0().left_0().w(px(2.)).bg(t.primary))
+                        .into_any_element()
+                } else {
+                    div()
+                        .absolute()
+                        .size_full()
+                        .opacity(fraction)
+                        .child(self.picture(&b))
+                        .into_any_element()
+                };
+                self.frame(&t)
+                    .id("compare-picture-blend")
+                    .role(Role::Image)
+                    .aria_label(if mode == PictureMode::Swipe {
+                        t!("Swipe")
+                    } else {
+                        t!("Onion skin")
+                    })
+                    .test_support()
+                    .child(self.picture(&a))
+                    .child(second)
+                    .into_any_element()
+            }
+            (_, a, _) => {
+                let n = usize::from(a.is_some());
+                self.frame(&t).child(self.missing(n, &t)).into_any_element()
+            }
+        };
+
+        col().id("compare-pictures").size_full().min_h_0().child(toolbar).child(
+            div().relative().flex_1().min_h_0().w_full().child(measure).child(
+                div()
+                    .size_full()
+                    .on_scroll(cx.listener(|this, event: &gpui_kit::ScrollEvent, _, cx| {
+                        // Ctrl and the wheel zoom; so does the wheel once zoomed in.
+                        if event.modifiers.control || this.zoom > 1. {
+                            let up = event.delta.pixel_delta(px(16.)).y > px(0.);
+                            let factor = if up { 1.15 } else { 1. / 1.15 };
+                            this.set_zoom(this.zoom * factor, cx);
+                        }
+                    }))
+                    .on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(|this, event: &MouseDownEvent, window, cx| {
+                            window.focus(&this.focus, cx);
+                            this.drag = Some((event.position, this.pan));
+                        }),
+                    )
+                    .on_mouse_move(cx.listener(|this, event: &gpui_kit::MouseMoveEvent, _, cx| {
+                        if let (Some((start, pan)), true) = (this.drag, event.dragging()) {
+                            this.pan = point(
+                                pan.x + (event.position.x - start.x),
+                                pan.y + (event.position.y - start.y),
+                            );
+                            cx.notify();
+                        }
+                    }))
+                    .on_mouse_up(
+                        MouseButton::Left,
+                        cx.listener(|this, _, _, _| {
+                            this.drag = None;
+                        }),
+                    )
+                    .child(stage),
+            ),
+        )
+    }
+}

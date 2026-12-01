@@ -52,7 +52,7 @@ Five crates make a workspace (`Cargo.toml`): `crates/glint` is `Glint.exe` (a th
 | `crates/glint-ui/src/platform/window_state.rs` | The window's place, kept and put back; the taskbar button's Jump List (tasks, pinned and most-used folders), its progress bar, and Back, Forward and Up under its preview |
 | `crates/glint-core/src/recycle.rs` | The Recycle Bin as a place: its items from the shell and their `$I` records, and emptying it ([docs/recycle-bin.md](docs/recycle-bin.md)) |
 | `crates/glint-core/src/compare.rs`, `crates/glint-ui/src/components/compare_bar/` | Compare panes down through subfolders and by contents, and what Sync copies |
-| `crates/glint-core/src/filediff.rs`, `crates/glint-ui/src/dialogs/compare_files.rs` | Compare two files: text side by side (Difftastic's structural diff, or line by line), pictures, and bytes |
+| `crates/glint-core/src/filediff.rs`, `crates/glint-ui/src/dialogs/compare_files/` | Compare two files: text side by side (Difftastic's structural diff, or line by line), pictures, and bytes |
 | `crates/glint-core/src/jq.rs`, `crates/glint-core/src/sheet.rs`, `crates/glint-core/src/data_lens.rs`, `crates/glint-core/src/media.rs` | Glint's own previews' engines: JSON, YAML and TOML as a tree with jq filters (jaq, in a process of its own), Excel and OpenDocument tables, CSV, TSV and JSON lines, and photo, video and music details |
 | `crates/glint-core/src/doctext.rs`, `crates/glint-core/src/ocr.rs` | The search inside files: documents (PDF, Office, OpenDocument, EPUB, read in worker processes) and text in pictures (Windows' OCR) |
 | `crates/glint-core/src/cleanup.rs`, `crates/glint-core/src/batch_rename.rs` | Clean up and batch rename |

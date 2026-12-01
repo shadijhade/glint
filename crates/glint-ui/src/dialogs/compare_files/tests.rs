@@ -1,0 +1,1172 @@
+//! Tests of Compare files.
+
+use super::MAX_SHOWN_CHARS;
+use super::analysis::{
+    Analysis, ChangeBlock, Item, Mark, RowFilter, Shaped, byte_row, change_blocks, differing, find_spans_in_line,
+    marks, matching_rows, visible_index_of, visible_items,
+};
+use super::backend::{Backend, BytesWindow, Fut, Side, is_picture};
+use super::bytes::BytesPane;
+use super::dialog::{CompareDialog, View, open_with};
+use super::pictures::{PictureMode, bmp_of, decode, pixel_diff};
+use super::text::{TextModel, TextPane};
+use crate::kit::prelude::*;
+use crate::testing;
+use glint_core::filediff::{CompareOptions, IgnoreWhitespace, TextCompare};
+use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
+use gpui_kit::{TestAppContext, VisualTestContext, point};
+use std::collections::{HashMap, HashSet};
+use std::ops::Range;
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+fn lines(text: &str) -> Vec<String> {
+    text.lines().map(str::to_string).collect()
+}
+
+/// `start..end` (written out: clippy takes a one-range array for a mistake).
+fn span(start: usize, end: usize) -> Range<usize> {
+    Range { start, end }
+}
+
+// ---- The pure parts ----------------------------------------------------------------------------------
+
+/// A comparison by hand: `rows` by line on each side, and the changed lines.
+fn compare_of(rows: &[[Option<u32>; 2]], left: &[u32], right: &[u32]) -> TextCompare {
+    TextCompare {
+        rows: rows.to_vec(),
+        left_changes: left.iter().map(|&l| (l, Vec::new())).collect(),
+        right_changes: right.iter().map(|&r| (r, Vec::new())).collect(),
+        ..Default::default()
+    }
+}
+
+fn paired(n: u32) -> Vec<[Option<u32>; 2]> {
+    (0..n).map(|i| [Some(i), Some(i)]).collect()
+}
+
+#[test]
+fn blocks_group_changed_rows_and_keep_each_sides_lines() {
+    // Rows 1-2 changed on both sides; row 5 only on the right, which has a line the left doesn't.
+    let mut rows = paired(5);
+    rows.push([None, Some(5)]);
+    rows.push([Some(5), Some(6)]);
+    let compare = compare_of(&rows, &[1, 2], &[1, 2, 5]);
+    let blocks = change_blocks(&compare);
+    assert_eq!(
+        blocks,
+        [
+            ChangeBlock {
+                start_row: 1,
+                end_row: 3,
+                left_range: (1, 3),
+                right_range: (1, 3)
+            },
+            // Only the right has lines here: the left's range is where they would go in, after its line 4.
+            ChangeBlock {
+                start_row: 5,
+                end_row: 6,
+                left_range: (5, 5),
+                right_range: (5, 6)
+            },
+        ]
+    );
+    let analysis = Analysis::of(compare);
+    assert_eq!((analysis.removed, analysis.added), (2, 3));
+    assert_eq!(analysis.block_of(0), None);
+    assert_eq!(analysis.block_of(2), Some(0));
+    assert_eq!(analysis.block_of(5), Some(1));
+    assert_eq!(analysis.block_of(99), None);
+}
+
+#[test]
+fn a_block_at_the_start_with_nothing_before_it_goes_in_at_line_zero() {
+    let rows = vec![[None, Some(0)], [Some(0), Some(1)]];
+    let blocks = change_blocks(&compare_of(&rows, &[], &[0]));
+    assert_eq!(blocks[0].left_range, (0, 0));
+    assert_eq!(blocks[0].right_range, (0, 1));
+}
+
+#[test]
+fn rows_filter_to_all_context_or_diffs_with_folds_keyed_by_their_first_row() {
+    // 30 rows, changes at 10 and 25.
+    let analysis = Analysis::of(compare_of(&paired(30), &[10, 25], &[10, 25]));
+    let none = HashSet::new();
+    assert_eq!(visible_items(&analysis, RowFilter::All, &none).len(), 30);
+    let diffs = visible_items(&analysis, RowFilter::Diffs, &none);
+    assert_eq!(diffs.len(), 2);
+    assert!(matches!(
+        diffs[0],
+        Item::Row {
+            row: 10,
+            block: Some(0)
+        }
+    ));
+    // Three rows either side of each change; the rest folded.
+    let context = visible_items(&analysis, RowFilter::Context, &none);
+    let folds: Vec<_> = context
+        .iter()
+        .filter_map(|item| match item {
+            Item::Fold { start, end, count } => Some((*start, *end, *count)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(folds, [(0, 7, 7), (14, 22, 8)], "{context:?}");
+    // Two folds, the seven rows kept around each change, and the one row after the last that isn't worth a fold.
+    assert_eq!(context.len(), 2 + 7 + 7 + 1);
+    // Opening a fold shows its rows.
+    let open: HashSet<usize> = [14].into();
+    let opened = visible_items(&analysis, RowFilter::Context, &open);
+    assert_eq!(opened.len(), context.len() - 1 + 8);
+    assert!(!opened.iter().any(|item| matches!(item, Item::Fold { start: 14, .. })));
+    // A single unchanged row between kept ones isn't folded: there is no point.
+    let analysis = Analysis::of(compare_of(&paired(12), &[0, 8], &[0, 8]));
+    let items = visible_items(&analysis, RowFilter::Context, &none);
+    assert!(!items.iter().any(|item| matches!(item, Item::Fold { .. })));
+}
+
+#[test]
+fn a_row_is_found_in_the_list_whatever_the_filter() {
+    let analysis = Analysis::of(compare_of(&paired(30), &[10, 25], &[10, 25]));
+    let items = visible_items(&analysis, RowFilter::Diffs, &HashSet::new());
+    assert_eq!(visible_index_of(&items, 25), Some(1));
+    assert_eq!(visible_index_of(&items, 11), None);
+    let context = visible_items(&analysis, RowFilter::Context, &HashSet::new());
+    let at = visible_index_of(&context, 10).expect("row 10 is kept");
+    assert!(matches!(context[at], Item::Row { row: 10, .. }));
+    // A folded row isn't there.
+    assert_eq!(visible_index_of(&context, 3), None);
+}
+
+#[test]
+fn find_spans_ignore_case_and_count_bytes_of_the_original() {
+    assert_eq!(find_spans_in_line("Hello hello HELLO", "hello"), [0..5, 6..11, 12..17]);
+    assert_eq!(find_spans_in_line("aaaa", "aa"), [0..2, 2..4], "hits don't overlap");
+    assert!(find_spans_in_line("abc", "").is_empty());
+    assert!(find_spans_in_line("abc", "x").is_empty());
+    // Bytes, not UTF-16 units or characters: the é is two bytes, the U+1F600 four.
+    assert_eq!(find_spans_in_line("é\u{1F600}x", "x"), [span(6, 7)]);
+    assert_eq!(find_spans_in_line("é\u{1F600}x", "É"), [span(0, 2)]);
+    // Arabic: the letters are two bytes each, the space one.
+    assert_eq!(find_spans_in_line("تقرير الربع", "الربع"), [span(11, 21)]);
+    // A capital that lowercases to two characters still maps back to its own bytes.
+    assert_eq!(find_spans_in_line("İx", "x"), [span(2, 3)]);
+}
+
+#[test]
+fn matching_rows_look_at_both_sides_ignoring_case() {
+    let compare = TextCompare {
+        left: lines("Alpha\nBeta\nGamma"),
+        right: lines("alpha\ndelta"),
+        rows: vec![[Some(0), Some(0)], [Some(1), Some(1)], [Some(2), None]],
+        ..Default::default()
+    };
+    assert_eq!(matching_rows(&compare, "ALPHA"), [0]);
+    assert_eq!(
+        matching_rows(&compare, "ta"),
+        [1],
+        "beta on the left, delta on the right: one row"
+    );
+    assert_eq!(matching_rows(&compare, "gam"), [2]);
+    assert!(matching_rows(&compare, "").is_empty());
+}
+
+#[test]
+fn shaping_spreads_tabs_and_maps_utf16_and_byte_positions_to_drawn_bytes() {
+    let shaped = Shaped::new("a\tb");
+    assert_eq!(shaped.text, "a   b", "the tab reaches the next stop of four");
+    assert_eq!(shaped.offset_from_utf16(0), 0);
+    assert_eq!(shaped.offset_from_utf16(1), 1, "before the tab");
+    assert_eq!(shaped.offset_from_utf16(2), 4, "after it");
+    assert_eq!(shaped.offset_from_utf16(3), 5);
+    assert_eq!(shaped.offset_from_utf16(99), 5, "past the end is the end");
+    // UTF-16: U+1F600 is two units and four bytes; é one unit and two bytes.
+    let shaped = Shaped::new("é\u{1F600}x");
+    assert_eq!(shaped.offset_from_utf16(1), 2);
+    assert_eq!(shaped.offset_from_utf16(3), 6);
+    assert_eq!(shaped.offset_from_byte(6), 6);
+    assert_eq!(shaped.offset_from_byte(2), 2);
+    // A long line is cut, and a position past the cut is the cut.
+    let long = "x".repeat(MAX_SHOWN_CHARS + 500);
+    let shaped = Shaped::new(&long);
+    assert_eq!(shaped.text.chars().count(), MAX_SHOWN_CHARS + 1);
+    assert!(shaped.text.ends_with('…'));
+    assert_eq!(
+        shaped.offset_from_utf16(u32::try_from(MAX_SHOWN_CHARS + 100).unwrap()),
+        MAX_SHOWN_CHARS
+    );
+    assert_eq!(Shaped::new("").text, "");
+}
+
+#[test]
+fn marks_put_finds_over_changes_and_never_overlap() {
+    let shaped = Shaped::new("let name = world;");
+    // The change is "name = world" (units 4 to 16); the find is "= wo" (units 9 to 13), inside it.
+    let runs = marks(&shaped, &[[4, 16]], &[span(9, 13)]);
+    assert_eq!(
+        runs,
+        [(4..9, Mark::Change), (9..13, Mark::Find), (13..16, Mark::Change)]
+    );
+    // Two touching changes are one run; a find alone is a find; nothing is nothing.
+    assert_eq!(marks(&shaped, &[[0, 3], [3, 6]], &[]), [(0..6, Mark::Change)]);
+    assert_eq!(marks(&shaped, &[], &[span(0, 3)]), [(0..3, Mark::Find)]);
+    assert!(marks(&shaped, &[], &[]).is_empty());
+    // An empty or backwards range, or one past the end, draws nothing wrong.
+    assert!(marks(&shaped, &[[5, 5], [9, 3]], &[]).is_empty());
+    assert_eq!(marks(&shaped, &[[10, 999]], &[]), [(10..17, Mark::Change)]);
+    // Arabic: the second word sits at UTF-16 units 6 to 11, which are bytes 11 to 21.
+    let shaped = Shaped::new("تقرير الربع");
+    assert_eq!(marks(&shaped, &[[6, 11]], &[]), [(11..21, Mark::Change)]);
+}
+
+#[test]
+fn a_row_of_bytes_is_hex_and_characters_with_each_bytes_place() {
+    let row = byte_row(&[0x48, 0x69, 0x00, 0xFF]);
+    assert!(row.cells.starts_with("48 69 00 FF "));
+    assert_eq!(row.cell_ranges[1], 3..5);
+    assert_eq!(
+        row.cells.len(),
+        16 * 3 - 1 + 1,
+        "16 cells, the gaps, and one more after the eighth"
+    );
+    assert_eq!(&row.chars[..2], "Hi");
+    assert_eq!(row.char_ranges.len(), 4);
+    assert_eq!(row.chars.chars().count(), 16);
+    // A full row has a wider gap after its eighth byte.
+    let full = byte_row(&[0u8; 16]);
+    assert_eq!(&full.cells[23..26], "  0", "the gap between the two halves");
+    assert_eq!(
+        differing(&[1, 2, 3], &[1, 9]),
+        [false, true, true],
+        "no byte on the other side differs"
+    );
+    assert!(differing(&[], &[1]).is_empty());
+}
+
+#[test]
+fn a_side_is_named_by_its_file() {
+    assert_eq!(Side::new("C:\\a\\تقرير.txt").name(), "تقرير.txt");
+    assert!(is_picture("C:\\a\\photo.PNG"));
+    assert!(!is_picture("C:\\a\\notes.txt"));
+}
+
+#[test]
+fn every_icon_the_dialog_draws_is_in_the_embedded_assets() {
+    use gpui_kit::AssetSource as _;
+    use gpui_kit::assets::AllAssets;
+    for name in [
+        IconName::TriangleAlert,
+        IconName::ArrowLeftRight,
+        IconName::Binary,
+        IconName::CaseSensitive,
+        IconName::CircleCheck,
+        IconName::ChevronDown,
+        IconName::ChevronUp,
+        IconName::ChevronLeft,
+        IconName::ChevronRight,
+        IconName::Download,
+        IconName::FileText,
+        IconName::Image,
+        IconName::Minus,
+        IconName::Plus,
+        IconName::Search,
+        IconName::Sparkles,
+        IconName::UnfoldVertical,
+        IconName::X,
+        IconName::ZoomIn,
+        IconName::ZoomOut,
+    ] {
+        let path = name.path();
+        assert!(matches!(AllAssets.load(&path), Ok(Some(_))), "{path} is not embedded");
+    }
+}
+
+// ---- A pretend disk -------------------------------------------------------------------------------------
+
+/// Text files in memory, compared by row (the real comparing is glint-core's, tested there), with a note of
+/// what the dialog asked.
+#[derive(Default)]
+struct Fake {
+    files: Mutex<HashMap<String, Vec<u8>>>,
+    asked: Mutex<Vec<String>>,
+    too_big: bool,
+}
+
+fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+impl Fake {
+    fn with(files: &[(&str, &str)]) -> Arc<Self> {
+        let fake = Fake::default();
+        for (path, text) in files {
+            lock(&fake.files).insert(path.to_string(), text.as_bytes().to_vec());
+        }
+        Arc::new(fake)
+    }
+
+    fn put_bytes(&self, path: &str, bytes: &[u8]) {
+        lock(&self.files).insert(path.to_string(), bytes.to_vec());
+    }
+
+    fn read(&self, path: &str) -> Result<Vec<u8>, String> {
+        lock(&self.files)
+            .get(path)
+            .cloned()
+            .ok_or_else(|| format!("Couldn't open {path}: not found"))
+    }
+
+    fn asked(&self) -> Vec<String> {
+        lock(&self.asked).clone()
+    }
+}
+
+fn utf16_len(text: &str) -> u32 {
+    u32::try_from(text.encode_utf16().count()).unwrap_or(0)
+}
+
+impl Backend for Fake {
+    fn compare_text(&self, left: &str, right: &str, _: CompareOptions) -> Fut<TextCompare> {
+        lock(&self.asked).push(format!("compare {left} {right}"));
+        let sides = [self.read(left), self.read(right)];
+        let too_big = self.too_big;
+        Box::pin(async move {
+            let [l, r] = sides;
+            let (lb, rb) = (l?, r?);
+            let mut c = TextCompare {
+                engine: "lines".into(),
+                elapsed: 3.0,
+                ..Default::default()
+            };
+            if too_big {
+                c.too_big = true;
+                return Ok(c);
+            }
+            if lb.contains(&0) || rb.contains(&0) {
+                c.binary = true;
+                return Ok(c);
+            }
+            let text = |b: &[u8]| String::from_utf8_lossy(b).replace("\r\n", "\n");
+            c.left = text(&lb).lines().map(str::to_string).collect();
+            c.right = text(&rb).lines().map(str::to_string).collect();
+            for i in 0..c.left.len().max(c.right.len()) {
+                let at = |n: usize, len: usize| u32::try_from(i).ok().filter(|_| i < len).map(|_| n as u32);
+                c.rows.push([at(i, c.left.len()), at(i, c.right.len())]);
+                let i32_ = i as u32;
+                match (c.left.get(i), c.right.get(i)) {
+                    (Some(a), Some(b)) if a != b => {
+                        let common = a.chars().zip(b.chars()).take_while(|(x, y)| x == y).count();
+                        let start = utf16_len(&a.chars().take(common).collect::<String>());
+                        let start_b = utf16_len(&b.chars().take(common).collect::<String>());
+                        c.left_changes.insert(i32_, vec![[start, utf16_len(a)]]);
+                        c.right_changes.insert(i32_, vec![[start_b, utf16_len(b)]]);
+                    }
+                    (Some(_), None) => {
+                        c.left_changes.insert(i32_, Vec::new());
+                    }
+                    (None, Some(_)) => {
+                        c.right_changes.insert(i32_, Vec::new());
+                    }
+                    _ => {}
+                }
+            }
+            Ok(c)
+        })
+    }
+
+    fn bytes(&self, left: &str, right: &str, offset: u64, len: u32) -> Fut<BytesWindow> {
+        let both = (self.read(left), self.read(right));
+        Box::pin(async move {
+            let (l, r) = (both.0?, both.1?);
+            let cut = |b: &[u8]| {
+                let from = usize::try_from(offset).unwrap_or(usize::MAX).min(b.len());
+                b[from..(from + len as usize).min(b.len())].to_vec()
+            };
+            Ok(BytesWindow {
+                left_size: l.len() as u64,
+                right_size: r.len() as u64,
+                left: cut(&l),
+                right: cut(&r),
+            })
+        })
+    }
+
+    fn next_difference(&self, left: &str, right: &str, from: u64) -> Fut<Option<u64>> {
+        let both = (self.read(left), self.read(right));
+        Box::pin(async move {
+            let (l, r) = (both.0?, both.1?);
+            let end = l.len().max(r.len());
+            Ok((usize::try_from(from).unwrap_or(usize::MAX)..end)
+                .find(|&i| l.get(i) != r.get(i))
+                .map(|i| i as u64))
+        })
+    }
+
+    fn prev_difference(&self, left: &str, right: &str, before: u64) -> Fut<Option<u64>> {
+        let both = (self.read(left), self.read(right));
+        Box::pin(async move {
+            let (l, r) = (both.0?, both.1?);
+            let end = usize::try_from(before).unwrap_or(usize::MAX).min(l.len().max(r.len()));
+            // The first differing byte of the last row (of 16) that has one.
+            Ok((0..end).rev().find(|&i| l.get(i) != r.get(i)).map(|i| {
+                let row = i & !15;
+                (row..=i).find(|&k| l.get(k) != r.get(k)).unwrap_or(i) as u64
+            }))
+        })
+    }
+}
+
+// ---- Driving the window ------------------------------------------------------------------------------------
+
+struct Host;
+
+impl Render for Host {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div().size_full()
+    }
+}
+
+fn window(cx: &mut TestAppContext) -> VisualTestContext {
+    cx.update(testing::init);
+    testing::open_window(cx, |_, cx| cx.new(|_| Host)).0
+}
+
+fn role_of(cx: &mut VisualTestContext, label: &str) -> Option<Role> {
+    cx.update(|window, cx| {
+        window.render_frame(cx);
+        window.try_find_by_label(label).and_then(|element| element.role())
+    })
+}
+
+fn has(cx: &mut VisualTestContext, label: &str) -> bool {
+    cx.update(|window, cx| {
+        window.render_frame(cx);
+        window.try_find_by_label(label).is_some()
+    })
+}
+
+fn has_id(cx: &mut VisualTestContext, id: impl Into<ElementId> + Clone) -> bool {
+    cx.update(|window, cx| {
+        window.render_frame(cx);
+        window.try_find(id).is_some()
+    })
+}
+
+fn rows_drawn(cx: &mut VisualTestContext) -> usize {
+    cx.update(|window, cx| {
+        window.render_frame(cx);
+        window
+            .find_all_by_role(Role::Row)
+            .iter()
+            .filter(|row| row.label().is_some_and(|l| l.contains('|')))
+            .count()
+    })
+}
+
+/// Lets the work on core's runtime and the background come back to the foreground until `done`.
+fn settle(cx: &mut VisualTestContext, what: &str, mut done: impl FnMut(&mut VisualTestContext) -> bool) {
+    for _ in 0..1000 {
+        cx.run_until_parked();
+        if done(cx) {
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    panic!("{what} never happened");
+}
+
+fn open_fake(cx: &mut VisualTestContext, fake: &Arc<Fake>, left: Side, right: Side) -> Entity<CompareDialog> {
+    let backend: Arc<dyn Backend> = fake.clone();
+    let dialog = cx.update(|window, cx| open_with(window, cx, backend, None, left, right));
+    cx.run_until_parked();
+    dialog
+}
+
+/// Opens `a.txt` and `b.txt` of the fake and waits for their rows.
+fn open_texts(cx: &mut VisualTestContext, fake: &Arc<Fake>) -> Entity<CompareDialog> {
+    let dialog = open_fake(cx, fake, Side::new("C:\\w\\a.txt"), Side::new("C:\\w\\b.txt"));
+    settle(cx, "the rows", |cx| has(cx, "Side by side"));
+    dialog
+}
+
+fn text_pane(cx: &VisualTestContext, dialog: &Entity<CompareDialog>) -> Entity<TextPane> {
+    dialog
+        .read_with(cx, |d, _| d.text_pane().cloned())
+        .expect("the text view")
+}
+
+fn model_of(cx: &VisualTestContext, dialog: &Entity<CompareDialog>) -> Entity<TextModel> {
+    text_pane(cx, dialog).read_with(cx, |p, _| p.model().clone())
+}
+
+fn pair() -> Arc<Fake> {
+    Fake::with(&[
+        ("C:\\w\\a.txt", "one\ntwo\nthree\n"),
+        ("C:\\w\\b.txt", "one\n2\nthree\nfour\n"),
+    ])
+}
+
+// ---- The text view -----------------------------------------------------------------------------------------
+
+#[gpui_kit::test]
+fn rows_are_labelled_and_the_changes_counted(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = window(cx);
+    let fake = pair();
+    let dialog = open_texts(&mut visual, &fake);
+    settle(&mut visual, "the rows", |cx| has(cx, "2 changes −1 +2 lines"));
+    // The dialog, its title and the table have names and roles.
+    assert!(has(&mut visual, "Compare a.txt and b.txt"));
+    assert_eq!(role_of(&mut visual, "Side by side"), Some(Role::Table));
+    assert_eq!(role_of(&mut visual, "2 changes −1 +2 lines"), Some(Role::Status));
+    visual.update(|window, _| {
+        assert!(!window.find_all_by_role(Role::Dialog).is_empty());
+        // Every row says its lines on both sides.
+        assert_eq!(
+            window.try_find_by_label("1: one | 1: one").and_then(|e| e.role()),
+            Some(Role::Row)
+        );
+        assert_eq!(
+            window.try_find_by_label("2: two | 2: 2").and_then(|e| e.role()),
+            Some(Role::Row)
+        );
+        assert_eq!(
+            window.try_find_by_label(" | 4: four").and_then(|e| e.role()),
+            Some(Role::Row)
+        );
+        // The files' names are groups, and the engine is told.
+        assert_eq!(
+            window.try_find_by_label("a.txt").and_then(|e| e.role()),
+            Some(Role::Group)
+        );
+    });
+    // The first change is the current one.
+    assert_eq!(
+        text_pane(&visual, &dialog).read_with(&visual, |p, _| p.current_change()),
+        Some(0)
+    );
+    assert!(has(&mut visual, "1 of 2"));
+    assert!(has(&mut visual, "Previous change (Alt+Up)") && has(&mut visual, "Next change (Alt+Down)"));
+    // glint-core was asked once.
+    assert_eq!(fake.asked(), ["compare C:\\w\\a.txt C:\\w\\b.txt"]);
+}
+
+#[gpui_kit::test]
+fn the_same_text_says_so(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = window(cx);
+    let fake = Fake::with(&[("C:\\w\\a.txt", "same\n"), ("C:\\w\\b.txt", "same\n")]);
+    let _dialog = open_texts(&mut visual, &fake);
+    settle(&mut visual, "the verdict", |cx| has(cx, "The same text"));
+    assert_eq!(role_of(&mut visual, "The same text"), Some(Role::Status));
+    // Nothing to go to: the arrows are off.
+    visual.update(|window, _| {
+        let next = window.find("compare-next");
+        assert_eq!(next.disabled(), Some(true), "no next change in the same text");
+    });
+}
+
+#[gpui_kit::test]
+fn alt_down_and_alt_up_walk_the_changes(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = window(cx);
+    let fake = pair();
+    let dialog = open_texts(&mut visual, &fake);
+    let pane = text_pane(&visual, &dialog);
+    let at = |cx: &VisualTestContext| pane.read_with(cx, |p, _| p.current_change());
+    assert_eq!(at(&visual), Some(0));
+    visual.update(|window, cx| window.press("alt-down", cx));
+    assert_eq!(at(&visual), Some(1));
+    assert!(has(&mut visual, "2 of 2"));
+    // The last change: Next stops there.
+    visual.update(|window, cx| window.press("alt-down", cx));
+    assert_eq!(at(&visual), Some(1));
+    visual.update(|window, cx| window.press("alt-up", cx));
+    assert_eq!(at(&visual), Some(0));
+    // The buttons do the same.
+    visual.update(|window, cx| {
+        window.render_frame(cx);
+        window.click("compare-next", cx);
+    });
+    assert_eq!(at(&visual), Some(1));
+}
+
+#[gpui_kit::test]
+fn a_click_on_the_minimap_goes_to_the_nearest_change(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = window(cx);
+    let a: String = (0..40).map(|i| format!("line {i}\n")).collect();
+    let b = a.replace("line 5\n", "LINE 5\n").replace("line 30\n", "LINE 30\n");
+    let fake = Fake::with(&[("C:\\w\\a.txt", &a), ("C:\\w\\b.txt", &b)]);
+    let dialog = open_texts(&mut visual, &fake);
+    let pane = text_pane(&visual, &dialog);
+    assert_eq!(pane.read_with(&visual, |p, _| p.current_change()), Some(0));
+    // The strip's bounds are measured as it is drawn; the next frame knows them.
+    visual.update(|window, cx| window.render_frame(cx));
+    visual.update(|window, cx| window.render_frame(cx));
+    let bounds = visual.update(|window, _| window.find("compare-minimap").bounds());
+    // Near the bottom of the strip: the change at line 30 (row 30 of 40).
+    visual.update(|window, cx| {
+        window.click_at(
+            "compare-minimap",
+            point(bounds.size.width / 2., bounds.size.height * 0.8),
+            cx,
+        )
+    });
+    assert_eq!(pane.read_with(&visual, |p, _| p.current_change()), Some(1));
+    visual.update(|window, cx| {
+        window.click_at(
+            "compare-minimap",
+            point(bounds.size.width / 2., bounds.size.height * 0.1),
+            cx,
+        )
+    });
+    assert_eq!(pane.read_with(&visual, |p, _| p.current_change()), Some(0));
+}
+
+#[gpui_kit::test]
+fn escape_closes_the_comparison(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = window(cx);
+    let fake = pair();
+    let _dialog = open_texts(&mut visual, &fake);
+    visual.update(|window, cx| {
+        // The keyboard starts inside the dialog.
+        assert!(window.focused(cx).is_some(), "the keyboard is in the dialog");
+        window.press("escape", cx)
+    });
+    visual.run_until_parked();
+    visual.update(|window, cx| assert!(!window.has_active_dialog(cx), "Escape closes it"));
+}
+
+#[gpui_kit::test]
+fn the_context_view_folds_what_is_the_same_and_a_click_unfolds_it(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = window(cx);
+    let a: String = (0..40).map(|i| format!("line {i}\n")).collect();
+    let b = a.replace("line 5\n", "LINE 5\n").replace("line 30\n", "LINE 30\n");
+    let fake = Fake::with(&[("C:\\w\\a.txt", &a), ("C:\\w\\b.txt", &b)]);
+    let dialog = open_texts(&mut visual, &fake);
+    let pane = text_pane(&visual, &dialog);
+    assert_eq!(pane.read_with(&visual, |p, _| p.shown().len()), 40);
+    // Context: three rows around each change, the rest folded.
+    visual.update(|window, cx| {
+        window.render_frame(cx);
+        window.click(("compare-filter", 1usize), cx);
+    });
+    visual.update(|window, cx| window.render_frame(cx));
+    let shown = pane.read_with(&visual, |p, _| p.shown().to_vec());
+    let folds: Vec<usize> = shown
+        .iter()
+        .filter_map(|i| match i {
+            Item::Fold { count, .. } => Some(*count),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(folds, [2, 18, 6], "{shown:?}");
+    assert!(has(&mut visual, "18 unchanged lines — click to expand"));
+    assert_eq!(
+        role_of(&mut visual, "18 unchanged lines — click to expand"),
+        Some(Role::Button)
+    );
+    // Clicking a fold opens it.
+    let at = shown
+        .iter()
+        .position(|i| matches!(i, Item::Fold { count: 18, .. }))
+        .expect("the fold");
+    visual.update(|window, cx| {
+        window.render_frame(cx);
+        window.click(("compare-fold", at), cx);
+    });
+    visual.update(|window, cx| window.render_frame(cx));
+    assert_eq!(pane.read_with(&visual, |p, _| p.shown().len()), shown.len() - 1 + 18);
+    // Diffs: the changed rows alone; All: back to every row.
+    visual.update(|window, cx| window.click(("compare-filter", 2usize), cx));
+    visual.update(|window, cx| window.render_frame(cx));
+    assert_eq!(pane.read_with(&visual, |p, _| p.shown().len()), 2);
+    visual.update(|window, cx| window.click(("compare-filter", 0usize), cx));
+    visual.update(|window, cx| window.render_frame(cx));
+    assert_eq!(pane.read_with(&visual, |p, _| p.shown().len()), 40);
+}
+
+#[gpui_kit::test]
+fn ctrl_f_finds_in_both_files_and_enter_steps_through_the_matches(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = window(cx);
+    let a: String = (0..30).map(|i| format!("row {i} alpha\n")).collect();
+    let b = a.replace("row 20 alpha", "row 20 beta alpha");
+    let fake = Fake::with(&[("C:\\w\\a.txt", &a), ("C:\\w\\b.txt", &b)]);
+    let dialog = open_texts(&mut visual, &fake);
+    let pane = text_pane(&visual, &dialog);
+    assert!(!has(&mut visual, "Find in files"));
+    visual.update(|window, cx| window.press("ctrl-f", cx));
+    visual.run_until_parked();
+    assert_eq!(role_of(&mut visual, "Find in files"), Some(Role::Search));
+    // The box has the keyboard: typing goes into it.
+    visual.update(|window, cx| {
+        window.render_frame(cx);
+        window.input("row 2", cx)
+    });
+    settle(&mut visual, "the matches", |cx| has(cx, "1 of 11 matching rows"));
+    // Enter goes to the first match, then the next; Shift+Enter back.
+    visual.update(|window, cx| window.press("enter", cx));
+    visual.run_until_parked();
+    assert!(has(&mut visual, "1 of 11 matching rows"));
+    visual.update(|window, cx| window.press("enter", cx));
+    visual.run_until_parked();
+    assert!(has(&mut visual, "2 of 11 matching rows"));
+    visual.update(|window, cx| window.press("shift-enter", cx));
+    visual.run_until_parked();
+    assert!(has(&mut visual, "1 of 11 matching rows"));
+    // No hit says so.
+    visual.update(|window, cx| window.input("zzz", cx));
+    settle(&mut visual, "no matches", |cx| has(cx, "No matches"));
+    // Escape closes only the bar, and the dialog stays.
+    visual.update(|window, cx| window.press("escape", cx));
+    visual.run_until_parked();
+    assert!(!has(&mut visual, "Find in files"));
+    visual.update(|window, cx| {
+        assert!(
+            window.has_active_dialog(cx),
+            "Escape closed the find bar, not the dialog"
+        )
+    });
+    assert!(has(&mut visual, "Side by side"));
+    drop(pane);
+}
+
+#[gpui_kit::test]
+fn whitespace_and_case_options_compare_again(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = window(cx);
+    let fake = pair();
+    let dialog = open_texts(&mut visual, &fake);
+    let model = model_of(&visual, &dialog);
+    // WS: Exact -> Trim -> Ignore -> Exact (the button is named by what a click does).
+    const EXACT: &str = "Whitespace: comparing all whitespace (click to ignore trailing)";
+    const TRIM: &str = "Whitespace: ignoring trailing whitespace (click to ignore all whitespace)";
+    const IGNORE: &str = "Whitespace: ignoring all whitespace (click to compare all)";
+    assert!(has(&mut visual, EXACT));
+    visual.update(|window, cx| window.click("compare-whitespace", cx));
+    settle(&mut visual, "WS: Trim", |cx| has(cx, TRIM));
+    assert_eq!(
+        model.read_with(&visual, |m, _| m.options().ignore_whitespace),
+        IgnoreWhitespace::Trailing
+    );
+    visual.update(|window, cx| window.click("compare-whitespace", cx));
+    settle(&mut visual, "WS: Ignore", |cx| has(cx, IGNORE));
+    visual.update(|window, cx| window.click("compare-whitespace", cx));
+    settle(&mut visual, "WS: Exact", |cx| has(cx, EXACT));
+    visual.update(|window, cx| window.click("compare-case", cx));
+    settle(&mut visual, "ignoring case", |cx| {
+        model.read_with(cx, |m, _| m.options().ignore_case)
+    });
+    settle(&mut visual, "the comparison", |cx| {
+        model.read_with(cx, |m, _| !m.running())
+    });
+    // The Difftastic switch isn't there without the tool.
+    assert!(!has_id(&mut visual, "compare-ast"));
+}
+
+#[gpui_kit::test]
+fn a_hundred_thousand_lines_draw_only_the_rows_on_screen(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = window(cx);
+    let a: String = (0..100_000)
+        .map(|i| format!("{i} the quick brown fox jumps over the lazy dog\n"))
+        .collect();
+    // A change every thousand lines.
+    let mut b = String::with_capacity(a.len());
+    for (i, line) in a.lines().enumerate() {
+        if i % 1000 == 500 {
+            b.push_str(&format!("{i} changed: the quick brown cat\n"));
+        } else {
+            b.push_str(line);
+            b.push('\n');
+        }
+    }
+    let fake = Fake::with(&[("C:\\w\\a.txt", &a), ("C:\\w\\b.txt", &b)]);
+    let started = std::time::Instant::now();
+    let dialog = open_texts(&mut visual, &fake);
+    settle(&mut visual, "the changes", |cx| has(cx, "100 changes −100 +100 lines"));
+    let first_frame = started.elapsed();
+    let pane = text_pane(&visual, &dialog);
+    assert_eq!(pane.read_with(&visual, |p, _| p.shown().len()), 100_000);
+    // A screenful is drawn, not a hundred thousand.
+    let drawn = rows_drawn(&mut visual);
+    assert!(drawn > 5 && drawn < 120, "{drawn} rows drawn");
+    // Next change a hundred times: each is a jump that draws a screenful again.
+    let walked = std::time::Instant::now();
+    for _ in 0..50 {
+        visual.update(|window, cx| window.press("alt-down", cx));
+        visual.update(|window, cx| window.render_frame(cx));
+    }
+    assert_eq!(pane.read_with(&visual, |p, _| p.current_change()), Some(50));
+    let drawn = rows_drawn(&mut visual);
+    assert!(drawn > 5 && drawn < 120, "{drawn} rows drawn after walking");
+    // The row of the current change (line 50,500, which is the 51st change) is on screen.
+    assert!(has(
+        &mut visual,
+        "50501: 50500 the quick brown fox jumps over the lazy dog | 50501: 50500 changed: the quick brown cat"
+    ));
+    let jumps = walked.elapsed();
+    // A frame with nothing new (scrolling redraws the list the same way).
+    let still = std::time::Instant::now();
+    for _ in 0..20 {
+        visual.update(|window, cx| {
+            cx.notify(pane.entity_id());
+            window.render_frame(cx)
+        });
+    }
+    eprintln!(
+        "100,000 lines: first frame {first_frame:?}, 50 jumps {jumps:?}, a redraw {:?}",
+        still.elapsed() / 20
+    );
+}
+
+#[gpui_kit::test]
+fn arabic_names_and_lines_and_the_mirrored_chrome_keep_the_files_in_place(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = window(cx);
+    testing::set_rtl(true);
+    let fake = Fake::with(&[
+        ("C:\\w\\تقرير.txt", "السطر الأول\nالسطر الثاني\n"),
+        ("C:\\w\\نسخة.txt", "السطر الأول\nسطر آخر\nثالث\n"),
+    ]);
+    let dialog = open_fake(
+        &mut visual,
+        &fake,
+        Side::new("C:\\w\\تقرير.txt"),
+        Side::new("C:\\w\\نسخة.txt"),
+    );
+    settle(&mut visual, "the rows", |cx| has(cx, "Side by side"));
+    // Names appear as the files are called, without the layout-only isolates, in the order given.
+    assert_eq!(role_of(&mut visual, "تقرير.txt"), Some(Role::Group));
+    assert_eq!(role_of(&mut visual, "نسخة.txt"), Some(Role::Group));
+    assert!(has(&mut visual, "Compare تقرير.txt and نسخة.txt"));
+    assert!(has(&mut visual, "2: السطر الثاني | 2: سطر آخر"));
+    assert_eq!(dialog.read_with(&visual, |d, _| d.sides().0.name()), "تقرير.txt");
+    // Find in Arabic.
+    visual.update(|window, cx| window.press("ctrl-f", cx));
+    visual.run_until_parked();
+    visual.update(|window, cx| {
+        window.render_frame(cx);
+        window.input("سطر", cx)
+    });
+    settle(&mut visual, "the matches", |cx| has(cx, "1 of 2 matching rows"));
+    // Swap puts the Arabic names the other way round.
+    visual.update(|window, cx| {
+        window.render_frame(cx);
+        window.click("compare-swap", cx);
+    });
+    visual.run_until_parked();
+    assert_eq!(dialog.read_with(&visual, |d, _| d.sides().0.name()), "نسخة.txt");
+    assert!(has(&mut visual, "Compare نسخة.txt and تقرير.txt"));
+    testing::set_rtl(false);
+}
+
+#[gpui_kit::test]
+fn swap_exchanges_the_sides_and_the_view_buttons_switch_views(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = window(cx);
+    let fake = pair();
+    let dialog = open_texts(&mut visual, &fake);
+    assert_eq!(dialog.read_with(&visual, |d, _| d.views()), [View::Text, View::Bytes]);
+    visual.update(|window, cx| {
+        window.render_frame(cx);
+        window.click("compare-swap", cx);
+    });
+    visual.run_until_parked();
+    settle(&mut visual, "the swapped rows", |cx| has(cx, "Compare b.txt and a.txt"));
+    assert_eq!(
+        dialog.read_with(&visual, |d, _| d.sides().0.path.clone()),
+        "C:\\w\\b.txt"
+    );
+    settle(&mut visual, "the rows", |cx| has(cx, "2: 2 | 2: two"));
+    // Bytes, then back to text.
+    visual.update(|window, cx| {
+        window.render_frame(cx);
+        window.click(("compare-view", 1usize), cx);
+    });
+    visual.run_until_parked();
+    assert_eq!(dialog.read_with(&visual, |d, _| d.view()), View::Bytes);
+    settle(&mut visual, "the bytes", |cx| has(cx, "Bytes side by side"));
+    visual.update(|window, cx| window.click(("compare-view", 0usize), cx));
+    visual.run_until_parked();
+    assert_eq!(dialog.read_with(&visual, |d, _| d.view()), View::Text);
+}
+
+// ---- Binary and big files, and the bytes -----------------------------------------------------------------------
+
+#[gpui_kit::test]
+fn files_that_are_not_text_say_so_and_offer_their_bytes(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = window(cx);
+    let fake = pair();
+    fake.put_bytes("C:\\w\\a.txt", b"MZ\0\0\x01\x02\x03");
+    fake.put_bytes("C:\\w\\b.txt", b"MZ\0\0\x01\x09\x03\x04");
+    let dialog = open_fake(&mut visual, &fake, Side::new("C:\\w\\a.txt"), Side::new("C:\\w\\b.txt"));
+    settle(&mut visual, "the note", |cx| {
+        has(cx, "They aren't text: their bytes can be compared.")
+    });
+    assert_eq!(
+        role_of(&mut visual, "They aren't text: their bytes can be compared."),
+        Some(Role::Status)
+    );
+    assert_eq!(role_of(&mut visual, "Compare their bytes"), Some(Role::Button));
+    visual.update(|window, cx| window.click("compare-their-bytes", cx));
+    settle(&mut visual, "the bytes", |cx| has(cx, "Bytes side by side"));
+    assert_eq!(dialog.read_with(&visual, |d, _| d.view()), View::Bytes);
+}
+
+#[gpui_kit::test]
+fn files_over_eight_megabytes_say_so(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = window(cx);
+    let fake = Arc::new(Fake {
+        too_big: true,
+        ..Default::default()
+    });
+    fake.put_bytes("C:\\w\\a.log", b"x");
+    fake.put_bytes("C:\\w\\b.log", b"y");
+    let _dialog = open_fake(&mut visual, &fake, Side::new("C:\\w\\a.log"), Side::new("C:\\w\\b.log"));
+    settle(&mut visual, "the note", |cx| {
+        has(cx, "Too big to compare as text here (over 8 MB).")
+    });
+    assert_eq!(role_of(&mut visual, "Compare their bytes"), Some(Role::Button));
+}
+
+#[gpui_kit::test]
+fn a_comparison_that_fails_says_why(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = window(cx);
+    let fake = Fake::with(&[("C:\\w\\a.txt", "x")]);
+    let _dialog = open_fake(
+        &mut visual,
+        &fake,
+        Side::new("C:\\w\\a.txt"),
+        Side::new("C:\\w\\missing.txt"),
+    );
+    settle(&mut visual, "the error", |cx| {
+        has(cx, "Couldn't open C:\\w\\missing.txt: not found")
+    });
+    assert_eq!(
+        role_of(&mut visual, "Couldn't open C:\\w\\missing.txt: not found"),
+        Some(Role::Alert)
+    );
+}
+
+fn open_bytes(cx: &mut VisualTestContext, fake: &Arc<Fake>) -> (Entity<CompareDialog>, Entity<BytesPane>) {
+    let dialog = open_fake(cx, fake, Side::new("C:\\w\\a.bin"), Side::new("C:\\w\\b.bin"));
+    cx.update(|window, cx| {
+        dialog.update(cx, |d, cx| d.set_view(View::Bytes, window, cx));
+    });
+    settle(cx, "the bytes", |cx| has(cx, "Bytes side by side"));
+    let pane = dialog
+        .read_with(cx, |d, _| d.bytes_pane().cloned())
+        .expect("the bytes view");
+    (dialog, pane)
+}
+
+#[gpui_kit::test]
+fn the_bytes_view_goes_to_each_difference_in_turn(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = window(cx);
+    let mut a = vec![7u8; 5000];
+    let mut b = a.clone();
+    b[0x20] = 1;
+    b[0x25] = 2;
+    b[0x1000] = 3;
+    a.push(9);
+    let fake = Fake::with(&[]);
+    fake.put_bytes("C:\\w\\a.bin", &a);
+    fake.put_bytes("C:\\w\\b.bin", &b);
+    let (dialog, pane) = open_bytes(&mut visual, &fake);
+    settle(&mut visual, "the first difference", |cx| {
+        pane.read_with(cx, |p, _| p.shown_offset().is_some())
+    });
+    assert_eq!(pane.read_with(&visual, |p, _| p.first_difference()), Some(Some(0x20)));
+    assert_eq!(pane.read_with(&visual, |p, _| p.shown_offset()), Some(0x20));
+    assert!(has(&mut visual, "At 0x00000020"));
+    // The row of it is drawn, labelled with its offset and both sides' bytes.
+    visual.update(|window, cx| {
+        window.render_frame(cx);
+        let row = window
+            .find_all_by_role(Role::Row)
+            .into_iter()
+            .find(|r| r.label().is_some_and(|l| l.starts_with("00000020:")));
+        assert!(row.is_some(), "the row at 0x20 is drawn");
+    });
+    // Next: the same row has another (0x25), which is not a new row: the next after the row is 0x1000.
+    visual.update(|window, cx| window.press("alt-down", cx));
+    settle(&mut visual, "the next difference", |cx| {
+        pane.read_with(cx, |p, _| p.shown_offset() == Some(0x1000))
+    });
+    assert!(has(&mut visual, "At 0x00001000"));
+    // Past the last difference in the bytes both have: 0x1388 is where a is longer.
+    visual.update(|window, cx| window.press("alt-down", cx));
+    settle(&mut visual, "the end", |cx| {
+        pane.read_with(cx, |p, _| p.shown_offset() == Some(5000))
+    });
+    // Previous goes back.
+    visual.update(|window, cx| window.press("alt-up", cx));
+    settle(&mut visual, "back", |cx| {
+        pane.read_with(cx, |p, _| p.shown_offset() == Some(0x1000))
+    });
+    visual.update(|window, cx| window.press("alt-up", cx));
+    settle(&mut visual, "back again", |cx| {
+        pane.read_with(cx, |p, _| p.shown_offset() == Some(0x20))
+    });
+    // The first one: Previous is off.
+    visual.update(|window, cx| {
+        window.render_frame(cx);
+        assert_eq!(window.find("compare-bytes-previous").disabled(), Some(true));
+    });
+    drop(dialog);
+}
+
+#[gpui_kit::test]
+fn the_bytes_view_says_when_they_are_the_same_and_goes_to_an_offset(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = window(cx);
+    let fake = Fake::with(&[]);
+    fake.put_bytes("C:\\w\\a.bin", &[1u8; 300]);
+    fake.put_bytes("C:\\w\\b.bin", &[1u8; 300]);
+    let (_dialog, pane) = open_bytes(&mut visual, &fake);
+    settle(&mut visual, "the verdict", |cx| has(cx, "The same, byte for byte"));
+    assert_eq!(role_of(&mut visual, "The same, byte for byte"), Some(Role::Status));
+    assert_eq!(pane.read_with(&visual, |p, _| p.first_difference()), Some(None));
+    visual.update(|window, cx| {
+        window.render_frame(cx);
+        assert_eq!(window.find("compare-bytes-next").disabled(), Some(true));
+    });
+    // "Go to": hex with 0x, and a number beyond the end is ignored.
+    pane.update_in(&mut visual, |p, window, cx| {
+        p.offset.update(cx, |input, cx| input.set_value("0x40", window, cx));
+    });
+    visual.update(|window, cx| {
+        window.render_frame(cx);
+        pane.update(cx, |p, cx| p.offset.update(cx, |input, cx| input.focus(window, cx)));
+    });
+    visual.update(|window, cx| window.press("enter", cx));
+    visual.run_until_parked();
+    assert_eq!(pane.read_with(&visual, |p, _| p.shown_offset()), Some(0x40));
+    pane.update_in(&mut visual, |p, window, cx| {
+        p.offset.update(cx, |input, cx| input.set_value("0x9999", window, cx));
+    });
+    visual.update(|window, cx| window.press("enter", cx));
+    visual.run_until_parked();
+    assert_eq!(
+        pane.read_with(&visual, |p, _| p.shown_offset()),
+        Some(0x40),
+        "past the end: ignored"
+    );
+}
+
+// ---- Pictures -------------------------------------------------------------------------------------------------
+
+/// A BMP of `w` x `h` pixels, every one `bgra`, written to a temp file named `name`.
+fn write_bmp(name: &str, w: u32, h: u32, bgra: [u8; 4]) -> String {
+    let dir = std::env::temp_dir().join(format!("glint-compare-pictures-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).expect("a temp folder");
+    let path = dir.join(name);
+    let pixels: Vec<u8> = (0..w * h).flat_map(|_| bgra).collect();
+    std::fs::write(&path, bmp_of(w, h, &pixels)).expect("the picture is written");
+    path.to_string_lossy().into_owned()
+}
+
+#[gpui_kit::test]
+fn two_pictures_open_in_the_pictures_view_and_the_pixel_diff_counts_what_differs(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = window(cx);
+    let a = write_bmp("a.bmp", 8, 4, [10, 20, 30, 255]);
+    let b = write_bmp("b.bmp", 8, 4, [10, 20, 30, 255]);
+    let c = write_bmp("c.bmp", 8, 4, [200, 20, 30, 255]);
+    let fake = Fake::with(&[]);
+    let dialog = open_fake(&mut visual, &fake, Side::new(&a), Side::new(&b));
+    assert_eq!(
+        dialog.read_with(&visual, |d, _| d.views()),
+        [View::Text, View::Pictures, View::Bytes]
+    );
+    assert_eq!(
+        dialog.read_with(&visual, |d, _| d.view()),
+        View::Pictures,
+        "pictures open as pictures"
+    );
+    let pane = dialog
+        .read_with(&visual, |d, _| d.pictures_pane().cloned())
+        .expect("the pictures view");
+    settle(&mut visual, "both pictures", |cx| {
+        pane.read_with(cx, |p, _| p.dimensions() == [Some((8, 4)); 2])
+    });
+    assert!(has(&mut visual, "8 × 4 · 8 × 4"));
+    assert_eq!(role_of(&mut visual, "Show them"), Some(Role::Group));
+    visual.update(|window, cx| {
+        window.render_frame(cx);
+        assert!(
+            window
+                .find_all_by_label("a.bmp")
+                .iter()
+                .any(|e| e.role() == Some(Role::Image))
+        );
+    });
+    // The modes.
+    for (n, mode) in [
+        (1usize, PictureMode::Swipe),
+        (2, PictureMode::Onion),
+        (0, PictureMode::Side),
+    ] {
+        visual.update(|window, cx| {
+            window.render_frame(cx);
+            window.click(("compare-picture-mode", n), cx);
+        });
+        visual.run_until_parked();
+        assert_eq!(pane.read_with(&visual, |p, _| p.mode()), mode);
+        visual.update(|window, cx| window.render_frame(cx));
+    }
+    // The same pixels: nothing differs.
+    visual.update(|window, cx| window.click(("compare-picture-mode", 3usize), cx));
+    settle(&mut visual, "the diff", |cx| {
+        pane.read_with(cx, |p, _| p.difference().is_some())
+    });
+    assert_eq!(pane.read_with(&visual, |p, _| p.difference()), Some((0, 32)));
+    assert!(has(&mut visual, "Identical pixels"));
+    // Zoom.
+    visual.update(|window, cx| window.click("compare-zoom-in", cx));
+    assert_eq!(pane.read_with(&visual, |p, _| p.zoom), 1.25);
+    visual.update(|window, cx| window.click("compare-zoom-reset", cx));
+    assert_eq!(pane.read_with(&visual, |p, _| p.zoom), 1.);
+    // Pictures that do differ: every pixel of the third is another blue.
+    let renderer = visual.update(|_, cx| cx.svg_renderer());
+    let (first, third) = (
+        decode(&a, renderer.clone()).expect("a"),
+        decode(&c, renderer).expect("c"),
+    );
+    let (bmp, w, h, changed, total) = pixel_diff(&first, &third, 5).expect("a difference");
+    assert_eq!((w, h, changed, total), (8, 4, 32, 32));
+    assert_eq!(&bmp[..2], b"BM");
+    let (_, _, _, same_changed, same_total) = pixel_diff(&first, &first, 0).expect("a result");
+    assert_eq!((same_changed, same_total), (0, 32));
+    // Pictures of other sizes compare over the bigger: what only one has differs.
+    let small = decode(
+        &write_bmp("small.bmp", 4, 4, [10, 20, 30, 255]),
+        visual.update(|_, cx| cx.svg_renderer()),
+    )
+    .expect("small");
+    let (_, w, h, changed, total) = pixel_diff(&first, &small, 5).expect("a difference");
+    assert_eq!((w, h, total), (8, 4, 32));
+    assert_eq!(
+        changed, 16,
+        "the right half of the first picture has nothing across from it"
+    );
+}
+
+#[test]
+fn the_pixel_diff_picture_is_a_bmp_gpui_can_read() {
+    let bmp = bmp_of(2, 1, &[1, 2, 3, 255, 4, 5, 6, 255]);
+    assert_eq!(&bmp[..2], b"BM");
+    assert_eq!(bmp.len(), 14 + 108 + 8);
+    // Height is stored negative: the rows run top to bottom.
+    assert_eq!(i32::from_le_bytes(bmp[22..26].try_into().unwrap()), -1);
+    assert_eq!(&bmp[bmp.len() - 8..], &[1, 2, 3, 255, 4, 5, 6, 255]);
+}

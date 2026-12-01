@@ -84,7 +84,7 @@ msgstr "أي مجلد"
 #: crates/glint-ui/src/components/address_bar/find.rs
 #: crates/glint-ui/src/components/menus/item.rs
 #: crates/glint-ui/src/components/this_pc/mod.rs
-#: crates/glint-ui/src/dialogs/compare_files.rs
+#: crates/glint-ui/src/dialogs/compare_files/dialog.rs
 #: crates/glint-ui/src/explorer/types.rs
 msgid "Pictures"
 msgstr "الصور"
@@ -1284,7 +1284,7 @@ msgstr "مقارنة الجزأين"
 #: crates/glint-ui/src/components/command_bar/menus.rs
 #: crates/glint-ui/src/components/menus/item.rs
 #: crates/glint-ui/src/components/preview/frame.rs
-#: crates/glint-ui/src/dialogs/compare_files.rs
+#: crates/glint-ui/src/dialogs/compare_files/dialog.rs
 msgid "Compare “{a}” and “{b}”"
 msgstr "مقارنة «{a}» و«{b}»"
 
@@ -2862,7 +2862,7 @@ msgstr "جارٍ التحضير للدمج"
 #: crates/glint-ui/src/components/file_list/mod.rs
 #: crates/glint-ui/src/components/file_list/states.rs
 #: crates/glint-ui/src/components/preview/text.rs
-#: crates/glint-ui/src/dialogs/compare_files.rs
+#: crates/glint-ui/src/dialogs/compare_files/pictures.rs
 msgid "Loading…"
 msgstr "جارٍ التحميل…"
 
@@ -4437,7 +4437,7 @@ msgid "Its rows, read by Glint"
 msgstr "صفوفه، كما يقرؤها Glint"
 
 #: crates/glint-ui/src/components/preview/choose.rs
-#: crates/glint-ui/src/dialogs/compare_files.rs
+#: crates/glint-ui/src/dialogs/compare_files/dialog.rs
 msgid "Text"
 msgstr "النص"
 
@@ -4711,12 +4711,12 @@ msgid "Click a byte, or go to an offset"
 msgstr "انقر على بايت، أو انتقل إلى إزاحة"
 
 #: crates/glint-ui/src/components/preview/hex.rs
-#: crates/glint-ui/src/dialogs/compare_files.rs
+#: crates/glint-ui/src/dialogs/compare_files/bytes.rs
 msgid "The part before"
 msgstr "المقطع السابق"
 
 #: crates/glint-ui/src/components/preview/hex.rs
-#: crates/glint-ui/src/dialogs/compare_files.rs
+#: crates/glint-ui/src/dialogs/compare_files/bytes.rs
 msgid "The part after"
 msgstr "المقطع التالي"
 
@@ -4736,7 +4736,7 @@ msgid "Extracting from the archive…"
 msgstr "جارٍ الاستخراج من الأرشيف…"
 
 #: crates/glint-ui/src/components/preview/hex.rs
-#: crates/glint-ui/src/dialogs/compare_files.rs
+#: crates/glint-ui/src/dialogs/compare_files/dialog.rs
 msgid "Bytes"
 msgstr "البايتات"
 
@@ -4912,7 +4912,7 @@ msgid "Page {n} of {count}"
 msgstr "الصفحة {n} من {count}"
 
 #: crates/glint-ui/src/components/preview/pdf.rs
-#: crates/glint-ui/src/dialogs/compare_files.rs
+#: crates/glint-ui/src/dialogs/compare_files/pictures.rs
 msgid "Zoom out"
 msgstr "تصغير العرض"
 
@@ -4921,7 +4921,7 @@ msgid "Zoom out (-)"
 msgstr "تصغير العرض (-)"
 
 #: crates/glint-ui/src/components/preview/pdf.rs
-#: crates/glint-ui/src/dialogs/compare_files.rs
+#: crates/glint-ui/src/dialogs/compare_files/pictures.rs
 msgid "Zoom in"
 msgstr "تكبير العرض"
 
@@ -4989,7 +4989,7 @@ msgid "Light"
 msgstr "فاتح"
 
 #: crates/glint-ui/src/components/preview/picture.rs
-#: crates/glint-ui/src/dialogs/compare_files.rs
+#: crates/glint-ui/src/dialogs/compare_files/pictures.rs
 msgid "This image can't be shown here"
 msgstr "لا يمكن عرض هذه الصورة هنا"
 
@@ -7719,7 +7719,7 @@ msgstr "جارٍ فحص اللقطات والنسخ الاحتياطية…"
 
 #: crates/glint-ui/src/components/time_machine/mod.rs
 #: crates/glint-ui/src/dialogs/cleanup/rules.rs
-#: crates/glint-ui/src/dialogs/compare_files.rs
+#: crates/glint-ui/src/dialogs/compare_files/text.rs
 msgid "All"
 msgstr "الكل"
 
@@ -8482,23 +8482,162 @@ msgstr "تعليق «{name}»"
 msgid "Comment of {n}"
 msgstr "تعليق ({n})"
 
-#: crates/glint-ui/src/dialogs/compare_files.rs
+#: crates/glint-ui/src/dialogs/compare_files/bytes.rs
+msgid "Go to 0x…"
+msgstr "الانتقال إلى 0x…"
+
+#: crates/glint-ui/src/dialogs/compare_files/bytes.rs
+msgid "No more differences after this one"
+msgstr "لا توجد اختلافات أخرى بعد هذا"
+
+#: crates/glint-ui/src/dialogs/compare_files/bytes.rs
+msgid "No earlier differences before this one"
+msgstr "لا توجد اختلافات قبل هذا"
+
+#: crates/glint-ui/src/dialogs/compare_files/bytes.rs
+msgid "Reading the files…"
+msgstr "جارٍ قراءة الملفين…"
+
+#: crates/glint-ui/src/dialogs/compare_files/bytes.rs
+msgid "Looking for where they differ…"
+msgstr "جارٍ البحث عن مواضع الاختلاف…"
+
+#: crates/glint-ui/src/dialogs/compare_files/bytes.rs
+msgid "The same, byte for byte"
+msgstr "متطابقان، بايتًا ببايت"
+
+#: crates/glint-ui/src/dialogs/compare_files/bytes.rs
+msgid "At 0x{offset}"
+msgstr "عند 0x{offset}"
+
+#: crates/glint-ui/src/dialogs/compare_files/bytes.rs
+msgid "First difference at 0x{offset}"
+msgstr "أول اختلاف عند 0x{offset}"
+
+#: crates/glint-ui/src/dialogs/compare_files/bytes.rs
+msgid " ({n} bytes apart)"
+msgstr " (الفرق {n} بايت)"
+
+#: crates/glint-ui/src/dialogs/compare_files/bytes.rs
+msgid "· {left} and {right}"
+msgstr "· {left} و{right}"
+
+#: crates/glint-ui/src/dialogs/compare_files/bytes.rs
+#: crates/glint-ui/src/dialogs/compare_files/pictures.rs
+#: crates/glint-ui/src/dialogs/compare_files/text.rs
+msgid "Comparison"
+msgstr "المقارنة"
+
+#: crates/glint-ui/src/dialogs/compare_files/bytes.rs
+msgid "Go to byte offset"
+msgstr "الانتقال إلى موضع بايت"
+
+#: crates/glint-ui/src/dialogs/compare_files/bytes.rs
+msgid "Prev"
+msgstr "السابق"
+
+#: crates/glint-ui/src/dialogs/compare_files/bytes.rs
+msgid "Previous difference (Alt+Up)"
+msgstr "الاختلاف السابق (Alt+Up)"
+
+#: crates/glint-ui/src/dialogs/compare_files/bytes.rs
+msgid "Next"
+msgstr "التالي"
+
+#: crates/glint-ui/src/dialogs/compare_files/bytes.rs
+msgid "Next difference (Alt+Down)"
+msgstr "الاختلاف التالي (Alt+Down)"
+
+#: crates/glint-ui/src/dialogs/compare_files/bytes.rs
+msgid "Bytes side by side"
+msgstr "وحدات البايت جنبًا إلى جنب"
+
+#: crates/glint-ui/src/dialogs/compare_files/dialog.rs
+msgid "Compare as"
+msgstr "طريقة المقارنة"
+
+#: crates/glint-ui/src/dialogs/compare_files/dialog.rs
+msgid "Swap"
+msgstr "تبديل"
+
+#: crates/glint-ui/src/dialogs/compare_files/dialog.rs
+msgid "Swap the sides"
+msgstr "تبديل الجانبين"
+
+#: crates/glint-ui/src/dialogs/compare_files/dialog.rs
+msgid "Compare {a} and {b}"
+msgstr "مقارنة {a} و{b}"
+
+#: crates/glint-ui/src/dialogs/compare_files/pictures.rs
+msgid "Less: {what}"
+msgstr "تقليل: {what}"
+
+#: crates/glint-ui/src/dialogs/compare_files/pictures.rs
+msgid "More: {what}"
+msgstr "زيادة: {what}"
+
+#: crates/glint-ui/src/dialogs/compare_files/pictures.rs
+#: crates/glint-ui/src/dialogs/compare_files/text.rs
+msgid "Side by side"
+msgstr "جنبًا إلى جنب"
+
+#: crates/glint-ui/src/dialogs/compare_files/pictures.rs
+msgid "Swipe"
+msgstr "السحب"
+
+#: crates/glint-ui/src/dialogs/compare_files/pictures.rs
+msgid "Onion skin"
+msgstr "تراكب شفاف"
+
+#: crates/glint-ui/src/dialogs/compare_files/pictures.rs
+msgid "Pixel diff"
+msgstr "اختلاف البكسلات"
+
+#: crates/glint-ui/src/dialogs/compare_files/pictures.rs
+msgid "Show them"
+msgstr "إظهارهما"
+
+#: crates/glint-ui/src/dialogs/compare_files/pictures.rs
+msgid "Where the swipe is"
+msgstr "موضع السحب"
+
+#: crates/glint-ui/src/dialogs/compare_files/pictures.rs
+msgid "How much of the second shows"
+msgstr "مدى ظهور الصورة الثانية"
+
+#: crates/glint-ui/src/dialogs/compare_files/pictures.rs
+msgid "Identical pixels"
+msgstr "بكسلات متطابقة"
+
+#: crates/glint-ui/src/dialogs/compare_files/pictures.rs
+msgid "{percent}% ({count} px) differ"
+msgstr "{percent}% ({count} px) مختلفة"
+
+#: crates/glint-ui/src/dialogs/compare_files/pictures.rs
+msgid "Pixel difference tolerance"
+msgstr "حد التسامح في اختلاف البكسلات"
+
+#: crates/glint-ui/src/dialogs/compare_files/pictures.rs
+msgid "Reset zoom and pan"
+msgstr "إعادة تعيين التكبير والتحريك"
+
+#: crates/glint-ui/src/dialogs/compare_files/text.rs
 msgid "Find text in either file…"
 msgstr "البحث عن نص في أي من الملفين…"
 
-#: crates/glint-ui/src/dialogs/compare_files.rs
+#: crates/glint-ui/src/dialogs/compare_files/text.rs
 msgid "{n} unchanged lines — click to expand"
 msgstr "أسطر دون تغيير ({n}) — انقر للتوسيع"
 
 #. a count of one: {n} is 1
-#: crates/glint-ui/src/dialogs/compare_files.rs
+#: crates/glint-ui/src/dialogs/compare_files/text.rs
 #: crates/glint-ui/src/dialogs/timeline.rs
 msgid "{n} change"
 msgstr "تغيير واحد"
 
 #. a count other than one: {n} is the number
 #. and in this language 100 to 102, 200 to 202…, and any of the next 4 forms left empty
-#: crates/glint-ui/src/dialogs/compare_files.rs
+#: crates/glint-ui/src/dialogs/compare_files/text.rs
 #: crates/glint-ui/src/dialogs/timeline.rs
 msgid "{n} changes"
 msgstr "{n} تغيير"
@@ -8523,42 +8662,42 @@ msgctxt "many"
 msgid "{n} changes"
 msgstr "{n} تغييرًا"
 
-#: crates/glint-ui/src/dialogs/compare_files.rs
+#: crates/glint-ui/src/dialogs/compare_files/text.rs
 msgid "lines"
 msgstr "أسطر"
 
-#: crates/glint-ui/src/dialogs/compare_files.rs
+#: crates/glint-ui/src/dialogs/compare_files/text.rs
 msgid "The same code"
 msgstr "الشيفرة نفسها"
 
-#: crates/glint-ui/src/dialogs/compare_files.rs
+#: crates/glint-ui/src/dialogs/compare_files/text.rs
 msgid "The same text"
 msgstr "النص نفسه"
 
-#: crates/glint-ui/src/dialogs/compare_files.rs
+#: crates/glint-ui/src/dialogs/compare_files/text.rs
 msgid "Difftastic, as {language}"
 msgstr "Difftastic، بلغة {language}"
 
-#: crates/glint-ui/src/dialogs/compare_files.rs
+#: crates/glint-ui/src/dialogs/compare_files/text.rs
 msgid "line by line"
 msgstr "سطرًا بسطر"
 
-#: crates/glint-ui/src/dialogs/compare_files.rs
+#: crates/glint-ui/src/dialogs/compare_files/text.rs
 msgid ""
 "Difftastic compared them by the code's structure: a change of layout alone "
 "isn't one"
 msgstr ""
 "قارنهما Difftastic حسب بنية الشيفرة: تغيير التنسيق وحده لا يُعد تغييرًا"
 
-#: crates/glint-ui/src/dialogs/compare_files.rs
+#: crates/glint-ui/src/dialogs/compare_files/text.rs
 msgid "Compared line by line with intra-line word & character highlighting"
 msgstr "قورنا سطرًا بسطر مع تمييز الكلمات والأحرف داخل السطر"
 
-#: crates/glint-ui/src/dialogs/compare_files.rs
+#: crates/glint-ui/src/dialogs/compare_files/text.rs
 msgid "· {engine} in {time}"
 msgstr "· {engine} خلال {time}"
 
-#: crates/glint-ui/src/dialogs/compare_files.rs
+#: crates/glint-ui/src/dialogs/compare_files/text.rs
 msgid ""
 "Difftastic compares code by its structure: what changed in it, not its "
 "layout. It installs with winget."
@@ -8566,91 +8705,87 @@ msgstr ""
 "يقارن Difftastic الشيفرة حسب بنيتها: ما تغيّر فيها، لا تنسيقها. ويُثبَّت "
 "باستخدام winget."
 
-#: crates/glint-ui/src/dialogs/compare_files.rs
+#: crates/glint-ui/src/dialogs/compare_files/text.rs
 msgid "Rows to show"
 msgstr "الصفوف المعروضة"
 
-#: crates/glint-ui/src/dialogs/compare_files.rs
+#: crates/glint-ui/src/dialogs/compare_files/text.rs
 msgid "Context"
 msgstr "السياق"
 
-#: crates/glint-ui/src/dialogs/compare_files.rs
+#: crates/glint-ui/src/dialogs/compare_files/text.rs
 msgid "Diffs"
 msgstr "الاختلافات"
 
-#: crates/glint-ui/src/dialogs/compare_files.rs
+#: crates/glint-ui/src/dialogs/compare_files/text.rs
 msgid "WS: Exact"
 msgstr "المسافات: مطابقة تامة"
 
-#: crates/glint-ui/src/dialogs/compare_files.rs
+#: crates/glint-ui/src/dialogs/compare_files/text.rs
 msgid "Whitespace: comparing all whitespace (click to ignore trailing)"
 msgstr ""
 "المسافات البيضاء: مقارنة كل المسافات البيضاء (انقر لتجاهل المسافات في نهاية "
 "الأسطر)"
 
-#: crates/glint-ui/src/dialogs/compare_files.rs
+#: crates/glint-ui/src/dialogs/compare_files/text.rs
 msgid "WS: Trim"
 msgstr "المسافات: تجاهل النهايات"
 
-#: crates/glint-ui/src/dialogs/compare_files.rs
+#: crates/glint-ui/src/dialogs/compare_files/text.rs
 msgid ""
 "Whitespace: ignoring trailing whitespace (click to ignore all whitespace)"
 msgstr ""
 "المسافات البيضاء: تجاهل المسافات في نهاية الأسطر (انقر لتجاهل كل المسافات "
 "البيضاء)"
 
-#: crates/glint-ui/src/dialogs/compare_files.rs
+#: crates/glint-ui/src/dialogs/compare_files/text.rs
 msgid "WS: Ignore"
 msgstr "المسافات: تجاهل"
 
-#: crates/glint-ui/src/dialogs/compare_files.rs
+#: crates/glint-ui/src/dialogs/compare_files/text.rs
 msgid "Whitespace: ignoring all whitespace (click to compare all)"
 msgstr "المسافات البيضاء: تجاهل كل المسافات البيضاء (انقر لمقارنة الكل)"
 
-#: crates/glint-ui/src/dialogs/compare_files.rs
+#: crates/glint-ui/src/dialogs/compare_files/text.rs
 msgid "Ignore case differences"
 msgstr "تجاهل اختلافات حالة الأحرف"
 
-#: crates/glint-ui/src/dialogs/compare_files.rs
+#: crates/glint-ui/src/dialogs/compare_files/text.rs
 msgid "Using line-by-line diff (click for Difftastic structural diff)"
 msgstr "مقارنة سطرًا بسطر (انقر للمقارنة البنيوية في Difftastic)"
 
-#: crates/glint-ui/src/dialogs/compare_files.rs
+#: crates/glint-ui/src/dialogs/compare_files/text.rs
 msgid "Using Difftastic structural diff (click for line-by-line diff)"
 msgstr "مقارنة بنيوية في Difftastic (انقر للمقارنة سطرًا بسطر)"
 
-#: crates/glint-ui/src/dialogs/compare_files.rs
+#: crates/glint-ui/src/dialogs/compare_files/text.rs
 msgid "Find in files (Ctrl+F)"
 msgstr "البحث في الملفين (Ctrl+F)"
 
-#: crates/glint-ui/src/dialogs/compare_files.rs
+#: crates/glint-ui/src/dialogs/compare_files/text.rs
 msgid "{n} of {total}"
 msgstr "{n} من {total}"
 
-#: crates/glint-ui/src/dialogs/compare_files.rs
+#: crates/glint-ui/src/dialogs/compare_files/text.rs
 msgid "Previous change (Alt+Up)"
 msgstr "التغيير السابق (Alt+Up)"
 
-#: crates/glint-ui/src/dialogs/compare_files.rs
+#: crates/glint-ui/src/dialogs/compare_files/text.rs
 msgid "Next change (Alt+Down)"
 msgstr "التغيير التالي (Alt+Down)"
 
-#: crates/glint-ui/src/dialogs/compare_files.rs
-msgid "Comparison"
-msgstr "المقارنة"
-
-#: crates/glint-ui/src/dialogs/compare_files.rs
+#: crates/glint-ui/src/dialogs/compare_files/text.rs
 msgid "{n} of {matches}"
 msgstr "{n} من {matches}"
 
 #. a count of one: {n} is 1
-#: crates/glint-ui/src/dialogs/compare_files.rs
+#: crates/glint-ui/src/dialogs/compare_files/text.rs
 msgid "{n} matching row"
 msgstr "صف مطابق واحد"
 
 #. a count other than one: {n} is the number
 #. and in this language 100 to 102, 200 to 202…, and any of the next 4 forms left empty
-#: crates/glint-ui/src/dialogs/compare_files.rs
+#: crates/glint-ui/src/dialogs/compare_files/text.rs
 msgid "{n} matching rows"
 msgstr "{n} صف مطابق"
 
@@ -8674,177 +8809,45 @@ msgctxt "many"
 msgid "{n} matching rows"
 msgstr "{n} صفًا مطابقًا"
 
-#: crates/glint-ui/src/dialogs/compare_files.rs
+#: crates/glint-ui/src/dialogs/compare_files/text.rs
 msgid "No matches"
 msgstr "لا توجد نتائج مطابقة"
 
-#: crates/glint-ui/src/dialogs/compare_files.rs
+#: crates/glint-ui/src/dialogs/compare_files/text.rs
 msgid "Find in files"
 msgstr "البحث في الملفين"
 
-#: crates/glint-ui/src/dialogs/compare_files.rs
+#: crates/glint-ui/src/dialogs/compare_files/text.rs
 msgid "Previous match (Shift+Enter)"
 msgstr "النتيجة السابقة (Shift+Enter)"
 
-#: crates/glint-ui/src/dialogs/compare_files.rs
+#: crates/glint-ui/src/dialogs/compare_files/text.rs
 msgid "Next match (Enter)"
 msgstr "النتيجة التالية (Enter)"
 
-#: crates/glint-ui/src/dialogs/compare_files.rs
+#: crates/glint-ui/src/dialogs/compare_files/text.rs
 msgid "Close find bar (Esc)"
 msgstr "إغلاق شريط البحث (Esc)"
 
-#: crates/glint-ui/src/dialogs/compare_files.rs
+#: crates/glint-ui/src/dialogs/compare_files/text.rs
 msgid "Diff minimap — click to jump to change"
 msgstr "خريطة مصغرة للاختلافات — انقر للانتقال إلى تغيير"
 
-#: crates/glint-ui/src/dialogs/compare_files.rs
+#: crates/glint-ui/src/dialogs/compare_files/text.rs
 msgid "Comparing the files…"
 msgstr "جارٍ مقارنة الملفين…"
 
-#: crates/glint-ui/src/dialogs/compare_files.rs
+#: crates/glint-ui/src/dialogs/compare_files/text.rs
 msgid "They aren't text: their bytes can be compared."
 msgstr "ليسا نصيين: يمكن مقارنة وحدات البايت فيهما."
 
-#: crates/glint-ui/src/dialogs/compare_files.rs
+#: crates/glint-ui/src/dialogs/compare_files/text.rs
 msgid "Too big to compare as text here (over 8 MB)."
 msgstr "أكبر من أن يُقارنا كنص هنا (أكثر من 8 MB)."
 
-#: crates/glint-ui/src/dialogs/compare_files.rs
+#: crates/glint-ui/src/dialogs/compare_files/text.rs
 msgid "Compare their bytes"
 msgstr "مقارنة وحدات البايت فيهما"
-
-#: crates/glint-ui/src/dialogs/compare_files.rs
-msgid "Side by side"
-msgstr "جنبًا إلى جنب"
-
-#: crates/glint-ui/src/dialogs/compare_files.rs
-msgid "Go to 0x…"
-msgstr "الانتقال إلى 0x…"
-
-#: crates/glint-ui/src/dialogs/compare_files.rs
-msgid "No more differences after this one"
-msgstr "لا توجد اختلافات أخرى بعد هذا"
-
-#: crates/glint-ui/src/dialogs/compare_files.rs
-msgid "No earlier differences before this one"
-msgstr "لا توجد اختلافات قبل هذا"
-
-#: crates/glint-ui/src/dialogs/compare_files.rs
-msgid "Reading the files…"
-msgstr "جارٍ قراءة الملفين…"
-
-#: crates/glint-ui/src/dialogs/compare_files.rs
-msgid "Looking for where they differ…"
-msgstr "جارٍ البحث عن مواضع الاختلاف…"
-
-#: crates/glint-ui/src/dialogs/compare_files.rs
-msgid "The same, byte for byte"
-msgstr "متطابقان، بايتًا ببايت"
-
-#: crates/glint-ui/src/dialogs/compare_files.rs
-msgid "At 0x{offset}"
-msgstr "عند 0x{offset}"
-
-#: crates/glint-ui/src/dialogs/compare_files.rs
-msgid "First difference at 0x{offset}"
-msgstr "أول اختلاف عند 0x{offset}"
-
-#: crates/glint-ui/src/dialogs/compare_files.rs
-msgid " ({n} bytes apart)"
-msgstr " (الفرق {n} بايت)"
-
-#: crates/glint-ui/src/dialogs/compare_files.rs
-msgid "· {left} and {right}"
-msgstr "· {left} و{right}"
-
-#: crates/glint-ui/src/dialogs/compare_files.rs
-msgid "Go to byte offset"
-msgstr "الانتقال إلى موضع بايت"
-
-#: crates/glint-ui/src/dialogs/compare_files.rs
-msgid "Prev"
-msgstr "السابق"
-
-#: crates/glint-ui/src/dialogs/compare_files.rs
-msgid "Previous difference (Alt+Up)"
-msgstr "الاختلاف السابق (Alt+Up)"
-
-#: crates/glint-ui/src/dialogs/compare_files.rs
-msgid "Next"
-msgstr "التالي"
-
-#: crates/glint-ui/src/dialogs/compare_files.rs
-msgid "Next difference (Alt+Down)"
-msgstr "الاختلاف التالي (Alt+Down)"
-
-#: crates/glint-ui/src/dialogs/compare_files.rs
-msgid "Bytes side by side"
-msgstr "وحدات البايت جنبًا إلى جنب"
-
-#: crates/glint-ui/src/dialogs/compare_files.rs
-msgid "Less: {what}"
-msgstr "تقليل: {what}"
-
-#: crates/glint-ui/src/dialogs/compare_files.rs
-msgid "More: {what}"
-msgstr "زيادة: {what}"
-
-#: crates/glint-ui/src/dialogs/compare_files.rs
-msgid "Swipe"
-msgstr "السحب"
-
-#: crates/glint-ui/src/dialogs/compare_files.rs
-msgid "Onion skin"
-msgstr "تراكب شفاف"
-
-#: crates/glint-ui/src/dialogs/compare_files.rs
-msgid "Pixel diff"
-msgstr "اختلاف البكسلات"
-
-#: crates/glint-ui/src/dialogs/compare_files.rs
-msgid "Show them"
-msgstr "إظهارهما"
-
-#: crates/glint-ui/src/dialogs/compare_files.rs
-msgid "Where the swipe is"
-msgstr "موضع السحب"
-
-#: crates/glint-ui/src/dialogs/compare_files.rs
-msgid "How much of the second shows"
-msgstr "مدى ظهور الصورة الثانية"
-
-#: crates/glint-ui/src/dialogs/compare_files.rs
-msgid "Identical pixels"
-msgstr "بكسلات متطابقة"
-
-#: crates/glint-ui/src/dialogs/compare_files.rs
-msgid "{percent}% ({count} px) differ"
-msgstr "{percent}% ({count} px) مختلفة"
-
-#: crates/glint-ui/src/dialogs/compare_files.rs
-msgid "Pixel difference tolerance"
-msgstr "حد التسامح في اختلاف البكسلات"
-
-#: crates/glint-ui/src/dialogs/compare_files.rs
-msgid "Reset zoom and pan"
-msgstr "إعادة تعيين التكبير والتحريك"
-
-#: crates/glint-ui/src/dialogs/compare_files.rs
-msgid "Compare as"
-msgstr "طريقة المقارنة"
-
-#: crates/glint-ui/src/dialogs/compare_files.rs
-msgid "Swap"
-msgstr "تبديل"
-
-#: crates/glint-ui/src/dialogs/compare_files.rs
-msgid "Swap the sides"
-msgstr "تبديل الجانبين"
-
-#: crates/glint-ui/src/dialogs/compare_files.rs
-msgid "Compare {a} and {b}"
-msgstr "مقارنة {a} و{b}"
 
 #: crates/glint-ui/src/dialogs/history.rs
 msgid "Renamed"
