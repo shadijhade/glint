@@ -124,7 +124,7 @@ pub fn core_data_source() -> DataSource {
     DataSource {
         query: Arc::new(|path, format, filter| {
             Box::pin(async move {
-                let answer = glint_core::jq::jq_query(path, format_word(format).to_string(), filter)
+                let answer = glint_core::jq::jq_query(path.into(), format_word(format).to_string(), filter)
                     .await
                     .map_err(|e| e.to_string())?;
                 // The values can be many megabytes of JSON: read off the thread that runs core's tasks.

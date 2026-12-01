@@ -10,6 +10,7 @@
 
 use std::ffi::OsStr;
 use std::io::{self, BufRead, BufReader, Read, Write};
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, mpsc};
@@ -67,7 +68,7 @@ pub enum Error {
 /// What the worker is asked: a file and its format.
 #[derive(Serialize, Deserialize)]
 struct Ask {
-    path: String,
+    path: PathBuf,
     /// "json", "yaml" or "toml".
     format: String,
 }
@@ -134,7 +135,7 @@ fn decode(bytes: Vec<u8>) -> Result<String, Error> {
     }
 }
 
-fn read_text(path: &str) -> Result<String, Error> {
+fn read_text(path: &Path) -> Result<String, Error> {
     let file = std::fs::File::open(path)?;
     let mut bytes = Vec::new();
     file.take(MAX_INPUT + 1).read_to_end(&mut bytes)?;
@@ -258,7 +259,7 @@ fn text_of(mut pipe: impl Read + Send + 'static, cap: usize) -> mpsc::Receiver<S
     rx
 }
 
-fn query(path: String, format: String, filter: String) -> Result<Queried, Error> {
+fn query(path: PathBuf, format: String, filter: String) -> Result<Queried, Error> {
     use std::os::windows::process::CommandExt;
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
     const BELOW_NORMAL_PRIORITY_CLASS: u32 = 0x0000_4000;
@@ -358,7 +359,7 @@ fn query(path: String, format: String, filter: String) -> Result<Queried, Error>
 }
 
 /// A JSON, YAML or TOML file's documents through a jq filter ("." for the file as it is).
-pub async fn jq_query(path: String, format: String, filter: String) -> Result<Queried, Error> {
+pub async fn jq_query(path: PathBuf, format: String, filter: String) -> Result<Queried, Error> {
     spawn_blocking(move || query(path, format, filter)).await?
 }
 
@@ -383,7 +384,7 @@ mod tests {
         let mut out = Vec::new();
         let read = read_values(
             &Ask {
-                path: path.to_string_lossy().into(),
+                path,
                 format: format.into(),
             },
             &mut out,
