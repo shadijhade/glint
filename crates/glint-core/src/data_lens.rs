@@ -5,6 +5,7 @@ use crate::fsx;
 use crate::host::async_runtime::{JoinError, spawn_blocking};
 use std::fs::File;
 use std::io::{self, Read};
+use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 #[derive(Clone, Debug)]
@@ -42,7 +43,7 @@ pub enum Error {
     Task(#[from] JoinError),
 }
 
-pub async fn inspect_tabular(path: String, max_bytes: usize) -> Result<TablePreview, Error> {
+pub async fn inspect_tabular(path: PathBuf, max_bytes: usize) -> Result<TablePreview, Error> {
     spawn_blocking(move || parse_tabular_file(&path, max_bytes)).await?
 }
 
@@ -105,7 +106,7 @@ fn infer_column_kind(rows: &[Vec<String>], col_idx: usize) -> String {
     }
 }
 
-pub fn parse_tabular_file(path: &str, max_bytes: usize) -> Result<TablePreview, Error> {
+pub fn parse_tabular_file(path: &Path, max_bytes: usize) -> Result<TablePreview, Error> {
     let start = Instant::now();
     let limit = max_bytes.clamp(16 * 1024, 1024 * 1024);
     let file = File::open(path).map_err(fsx::Error::File)?;
@@ -127,8 +128,9 @@ pub fn parse_tabular_file(path: &str, max_bytes: usize) -> Result<TablePreview, 
         return Err(Error::Empty);
     }
 
-    let is_jsonl = path.to_ascii_lowercase().ends_with(".jsonl")
-        || path.to_ascii_lowercase().ends_with(".ndjson")
+    let name = path.to_string_lossy().to_ascii_lowercase();
+    let is_jsonl = name.ends_with(".jsonl")
+        || name.ends_with(".ndjson")
         || (lines[0].trim_start().starts_with('{') && lines[0].trim_end().ends_with('}'));
 
     if is_jsonl {
@@ -182,7 +184,7 @@ pub fn parse_tabular_file(path: &str, max_bytes: usize) -> Result<TablePreview, 
 
     // Auto-detect delimiter from the first line (preferring \t for .tsv, otherwise most frequent of `,`, `\t`, `;`, `|`).
     let first = lines[0];
-    let delim = if path.to_ascii_lowercase().ends_with(".tsv") || first.contains('\t') {
+    let delim = if name.ends_with(".tsv") || first.contains('\t') {
         '\t'
     } else {
         [',', ';', '|']
@@ -246,7 +248,7 @@ mod tests {
         let csv = dir.join("metrics.csv");
         std::fs::write(&csv, "service,latency_ms,healthy\nindex,4.8,true\nrg,12.1,false\n").unwrap();
 
-        let preview = parse_tabular_file(&csv.to_string_lossy(), 65536).unwrap();
+        let preview = parse_tabular_file(&csv, 65536).unwrap();
         assert_eq!(preview.format, "CSV");
         assert_eq!(preview.columns.len(), 3);
         assert_eq!(preview.columns[0].kind, "text");
