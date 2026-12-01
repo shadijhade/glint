@@ -53,7 +53,7 @@ fn item(recycled: &str) -> Option<(Entry, String)> {
     let path = Path::new(recycled);
     let info = path.with_file_name(format!("$I{}", path.file_name()?.to_str()?.strip_prefix("$R")?));
     let (size, deleted, original) = read_info(&std::fs::read(info).ok()?)?;
-    let found = fsx::stat(recycled)?;
+    let found = fsx::stat(path)?;
     let original = Path::new(&original);
     let entry = Entry {
         name: original.file_name()?.to_string_lossy().into_owned(),

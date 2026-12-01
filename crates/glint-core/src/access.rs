@@ -7,6 +7,7 @@ use crate::fsx;
 use crate::host::Window;
 use crate::host::async_runtime::{JoinError, spawn_blocking};
 use shadui_index::access::{self, Failure};
+use std::path::Path;
 
 /// Why access couldn't be given.
 #[derive(Debug, thiserror::Error)]
@@ -28,7 +29,7 @@ pub async fn grant_access(window: Window, path: String) -> Result<&'static str, 
         let path = fsx::normalize(&path)?;
         let bundled = || crate::index::bundled().map_err(std::io::Error::other);
         match access::request(bundled, &path, owner) {
-            Ok(()) => Ok(if fsx::probe(&path).is_ok() {
+            Ok(()) => Ok(if fsx::probe(Path::new(&path)).is_ok() {
                 "granted"
             } else {
                 "stillDenied"
@@ -36,7 +37,7 @@ pub async fn grant_access(window: Window, path: String) -> Result<&'static str, 
             Err(Failure::Refused) => Ok("refused"),
             Err(Failure::Cancelled) => Err(Failure::Cancelled.into()),
             // Something inside couldn't be changed: the folder opens, and that item says so when opened.
-            Err(_) if fsx::probe(&path).is_ok() => Ok("granted"),
+            Err(_) if fsx::probe(Path::new(&path)).is_ok() => Ok("granted"),
             Err(failure) => Err(failure.into()),
         }
     })

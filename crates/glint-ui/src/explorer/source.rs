@@ -722,7 +722,7 @@ impl Source for CoreSource {
                 Ok(paths
                     .iter()
                     .map(|path| {
-                        let entry = glint_core::fsx::entry_for_path(path, false);
+                        let entry = glint_core::fsx::entry_for_path(std::path::Path::new(path), false);
                         glint_model::entries::with_details(
                             glint_model::entries::RawEntry {
                                 name: entry.name,

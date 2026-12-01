@@ -356,7 +356,7 @@ impl MarkedBy {
             let lower = name.to_lowercase();
             let folded = (!name.is_ascii()).then_some(lower.as_bytes());
             if matcher.matches_in(name.as_bytes(), folded, key.as_bytes()) {
-                found.push(entry_for_path(path, false));
+                found.push(entry_for_path(Path::new(path), false));
             }
         }
         found.sort_by(|a, b| a.path.cmp(&b.path));
@@ -587,7 +587,7 @@ fn search_fd(slot: &Slot, roots: &[String], query: &str, options: &FindOptions, 
         let dir = line.ends_with(['\\', '/']);
         let path = line.trim_end_matches(['\\', '/']);
         if !path.is_empty() {
-            out.push(entry_for_path(path, dir));
+            out.push(entry_for_path(Path::new(path), dir));
         }
     }
     let found = out.count - before;

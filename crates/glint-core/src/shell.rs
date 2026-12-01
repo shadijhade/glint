@@ -1746,7 +1746,7 @@ mod imp {
             let mut target = vec![0u16; 32_768];
             link.GetPath(&mut target, std::ptr::null_mut(), 0).ok()?;
             let target = String::from_utf16_lossy(&target[..target.iter().position(|&c| c == 0)?]);
-            (!target.is_empty() && crate::fsx::stat(&target).is_some_and(|e| e.dir)).then_some(target)
+            (!target.is_empty() && crate::fsx::stat(Path::new(&target)).is_some_and(|e| e.dir)).then_some(target)
         }
     }
 

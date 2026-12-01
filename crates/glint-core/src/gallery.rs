@@ -144,7 +144,7 @@ fn walk_capped(folders: &[String], limit: usize) -> Vec<Entry> {
     let mut found = Vec::new();
     let mut stack: Vec<PathBuf> = folders.iter().map(PathBuf::from).collect();
     while let Some(dir) = stack.pop() {
-        for entry in fsx::read_dir(&dir.to_string_lossy()).unwrap_or_default() {
+        for entry in fsx::read_dir(&dir).unwrap_or_default() {
             let path = dir.join(&entry.name);
             if entry.dir {
                 if entry.attrs & 0x406 == 0 {

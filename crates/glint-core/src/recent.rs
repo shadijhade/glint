@@ -38,7 +38,7 @@ fn folder() -> Option<PathBuf> {
 /// The shortcuts there, newest first: each with when it was last written (when its file was last opened).
 fn shortcuts() -> Vec<(PathBuf, i64)> {
     let Some(folder) = folder() else { return Vec::new() };
-    let mut found: Vec<(PathBuf, i64)> = fsx::read_dir(&folder.to_string_lossy())
+    let mut found: Vec<(PathBuf, i64)> = fsx::read_dir(&folder)
         .unwrap_or_default()
         .into_iter()
         .filter(|e| !e.dir && e.name.to_ascii_lowercase().ends_with(".lnk"))
@@ -194,7 +194,9 @@ mod imp {
             if !is_reachable {
                 continue;
             }
-            let Some(found) = crate::fsx::stat(&path) else { continue };
+            let Some(found) = crate::fsx::stat(Path::new(&path)) else {
+                continue;
+            };
             let name = Path::new(&path)
                 .file_name()
                 .map_or_else(|| path.clone(), |n| n.to_string_lossy().into_owned());

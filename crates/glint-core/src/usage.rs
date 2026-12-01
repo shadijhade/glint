@@ -271,7 +271,7 @@ fn fill_in(nodes: &mut [(UsageNode, String)]) -> Vec<u64> {
         for (part, own) in nodes.chunks_mut(chunk).zip(own.chunks_mut(chunk)) {
             scope.spawn(move || {
                 for ((node, path), own) in part.iter_mut().zip(own) {
-                    if let Some((found, size)) = stat_sized(path) {
+                    if let Some((found, size)) = stat_sized(Path::new(path)) {
                         node.dir |= found.dir;
                         node.attrs = found.attrs;
                         node.modified = found.modified;

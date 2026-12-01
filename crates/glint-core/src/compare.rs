@@ -116,7 +116,7 @@ fn compare_dirs(
     mut top: Option<&mut Top>,
 ) -> Result<bool, Error> {
     let list = |dir: &str| -> Result<HashMap<String, fsx::Entry>, Error> {
-        let entries = fsx::read_dir(dir).map_err(|error| Error::Folder {
+        let entries = fsx::read_dir(Path::new(dir)).map_err(|error| Error::Folder {
             folder: dir.into(),
             error,
         })?;

@@ -122,14 +122,15 @@ fn run(options: &Options) -> Report {
     };
     for folder in &options.folders {
         let label = short(folder);
-        let Ok(entries) = crate::fsx::read_dir(folder) else {
+        let path = Path::new(folder);
+        let Ok(entries) = crate::fsx::read_dir(path) else {
             say(&format!("Couldn't list {folder}"));
             continue;
         };
         add(
             format!("list {label}: enumerate"),
             time(options.runs, || {
-                crate::fsx::read_dir(folder).map_or(0, |e| e.len() as u64)
+                crate::fsx::read_dir(path).map_or(0, |e| e.len() as u64)
             }),
         );
         add(
@@ -143,7 +144,7 @@ fn run(options: &Options) -> Report {
         add(
             format!("list {label}: all"),
             time(options.runs, || {
-                let Ok(mut entries) = crate::fsx::read_dir(folder) else {
+                let Ok(mut entries) = crate::fsx::read_dir(path) else {
                     return 0;
                 };
                 crate::fsx::sort_entries(&mut entries);

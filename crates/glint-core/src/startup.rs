@@ -6,7 +6,7 @@
 //! folder painted, and Glint writes the time since it started there and quits.
 
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{LazyLock, Mutex, OnceLock};
 use std::time::Instant;
 
@@ -54,7 +54,7 @@ fn read(path: &str) -> Option<Warm> {
     }
     let stamp = crate::fsx::folder_stamp(path.to_string()).ok()?;
     let started = Instant::now();
-    let mut entries = crate::fsx::read_dir(path).ok()?;
+    let mut entries = crate::fsx::read_dir(Path::new(path)).ok()?;
     crate::fsx::sort_entries(&mut entries);
     let elapsed = crate::fsx::ms_since(started);
     Some((

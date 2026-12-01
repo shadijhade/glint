@@ -401,12 +401,12 @@ fn plan(sources: &[String], dest: &Path, failures: &mut Vec<Failure>) -> (Vec<St
         let from = PathBuf::from(source);
         let Some(name) = from.file_name() else { continue };
         let to = dest.join(name);
-        match crate::fsx::stat(source) {
+        match crate::fsx::stat(&from) {
             Some(e) if e.dir => {
                 folders.push((from.clone(), to.clone()));
                 let mut stack = vec![(from, to)];
                 while let Some((dir, into)) = stack.pop() {
-                    match crate::fsx::read_dir(&dir.to_string_lossy()) {
+                    match crate::fsx::read_dir(&dir) {
                         Ok(entries) => {
                             for e in entries {
                                 let (a, b) = (dir.join(&e.name), into.join(&e.name));

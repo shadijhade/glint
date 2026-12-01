@@ -231,7 +231,9 @@ pub fn locate(path: &str) -> Option<Located> {
         let end = path.cut(start..).find(['\\', '/']).map_or(path.len(), |i| start + i);
         let claimed = Format::claimed(path.cut(start..end)).map(|(format, _)| format);
         let format = match claimed {
-            Some(format) => fsx::stat(path.cut(..end)).is_some_and(|e| !e.dir).then_some(format),
+            Some(format) => fsx::stat(Path::new(path.cut(..end)))
+                .is_some_and(|e| !e.dir)
+                .then_some(format),
             None if any_sniffed => sniffed(path.cut(..end)),
             None => None,
         };
@@ -283,7 +285,7 @@ pub fn sniff(path: &str) -> bool {
     let mut end = path.trim_end_matches(['\\', '/']).len();
     loop {
         let prefix = path.cut(..end);
-        if let Some(found) = fsx::stat(prefix) {
+        if let Some(found) = fsx::stat(Path::new(prefix)) {
             if found.dir || Format::claimed(prefix).is_some() {
                 return false;
             }
@@ -487,7 +489,7 @@ fn opened(
 
 /// The size and date of the archive file on disk: a change means reading it again.
 fn stamp_of(outer: &str) -> Result<(u64, i64), Failure> {
-    fsx::stat(outer)
+    fsx::stat(Path::new(outer))
         .filter(|e| !e.dir)
         .map(|e| (e.size, e.modified))
         .ok_or(Failure::NotFound)
@@ -1259,7 +1261,7 @@ pub async fn archive_peek(path: String) -> Result<Peek, Error> {
         let stream = matches!(found.format, Format::Tar(c) | Format::Single(c) if c != codec::Codec::Plain);
         let in_memory = state().opened.iter().any(|o| o.path.eq_ignore_ascii_case(&path));
         if stream && found.inner.is_empty() && !in_memory {
-            let packed = fsx::stat(&found.outer).map_or(0, |e| e.size);
+            let packed = fsx::stat(Path::new(&found.outer)).map_or(0, |e| e.size);
             if packed > PEEK_LIMIT {
                 return Ok(Peek {
                     format: found.format.label(),
@@ -1276,7 +1278,7 @@ pub async fn archive_peek(path: String) -> Result<Peek, Error> {
             (guarded(|| enter(&spot.archive, spot.node))?.0, ROOT)
         };
         let packed = if found.inner.is_empty() {
-            fsx::stat(&found.outer).map_or(0, |e| e.size)
+            fsx::stat(Path::new(&found.outer)).map_or(0, |e| e.size)
         } else {
             spot.node().size
         };

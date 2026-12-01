@@ -190,7 +190,9 @@ fn target_with_mode(arg: &str, cwd: &Path, force_select: bool) -> Result<Target,
     let Ok(path) = fsx::normalize(&text) else {
         return Err(arg.to_string());
     };
-    let Some(info) = fsx::stat(&path) else { return Err(path) };
+    let Some(info) = fsx::stat(Path::new(&path)) else {
+        return Err(path);
+    };
     if info.dir && !force_select {
         return if opens_here(&path) {
             Ok(Target { path, select: None })
@@ -305,7 +307,7 @@ fn resolve_virtual_location(arg: &str) -> Option<Target> {
 /// out of, which its tab says, offering to get access. A share that keeps them out is File Explorer's,
 /// which can ask for another user name and password.
 fn opens_here(dir: &str) -> bool {
-    match fsx::probe(dir) {
+    match fsx::probe(Path::new(dir)) {
         Ok(()) => true,
         Err(e) => e.kind() == std::io::ErrorKind::PermissionDenied && !fsx::on_other_computer(dir),
     }

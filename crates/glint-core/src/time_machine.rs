@@ -143,7 +143,7 @@ fn vss_moments(folder: &str) -> Vec<Moment> {
             .filter(|s| s.drive.eq_ignore_ascii_case(drive))
         {
             let at = format!("{}{rest}", snap.root);
-            if fsx::stat(&at).is_some_and(|s| s.dir) {
+            if fsx::stat(Path::new(&at)).is_some_and(|s| s.dir) {
                 moments.push(Moment {
                     id: format!("vss-{}", snap.root),
                     timestamp_ms: snap.created,
@@ -182,13 +182,13 @@ pub async fn inspect_moment(folder: String, moment: Moment) -> Result<Vec<TimeEn
 }
 
 pub(crate) fn inspect_moment_sync(folder: &str, moment: &Moment) -> Result<Vec<TimeEntry>, Error> {
-    let now_raw = fsx::read_dir(folder).unwrap_or_default();
+    let now_raw = fsx::read_dir(Path::new(folder)).unwrap_or_default();
     let now_entries = to_model_entries(folder, now_raw);
 
     match moment.source {
         MomentSource::VssShadow => {
             let shadow_path = moment.shadow_path.as_deref().ok_or(Error::NoShadowPath)?;
-            let then_raw = fsx::read_dir(shadow_path).map_err(Error::ReadShadow)?;
+            let then_raw = fsx::read_dir(Path::new(shadow_path)).map_err(Error::ReadShadow)?;
             let then_entries = to_model_entries(shadow_path, then_raw);
             Ok(diff_entries(&then_entries, &now_entries, |entry| {
                 RestoreSource::ShadowPath(entry.path.clone())

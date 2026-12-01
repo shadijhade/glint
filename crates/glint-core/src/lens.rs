@@ -3,6 +3,7 @@
 //! for the UI thread.
 
 use std::collections::HashMap;
+use std::path::Path;
 use std::sync::{LazyLock, Mutex};
 
 /// The shadow copies of each drive (by its letter, upper case), asked once per session: listing them can take a
@@ -35,5 +36,5 @@ pub fn has_history(folder: &str) -> bool {
     });
     roots
         .iter()
-        .any(|root| crate::fsx::stat(&format!("{root}{rest}")).is_some_and(|s| s.dir))
+        .any(|root| crate::fsx::stat(Path::new(&format!("{root}{rest}"))).is_some_and(|s| s.dir))
 }

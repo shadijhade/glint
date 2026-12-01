@@ -91,11 +91,13 @@ pub async fn previous_versions(path: String) -> Result<Vec<Version>, Error> {
             .filter(|(drive, _)| drive.ends_with(':'))
             .ok_or(Error::NotOnADrive)?;
         let (drive, rest) = (drive.to_ascii_uppercase(), rest.trim_start_matches('\\'));
-        let now = crate::fsx::stat(&path);
+        let now = crate::fsx::stat(Path::new(&path));
         let mut out: Vec<Version> = Vec::new();
         for snapshot in snapshots().into_iter().filter(|s| s.drive.eq_ignore_ascii_case(&drive)) {
             let at = format!("{}{rest}", snapshot.root);
-            let Some(then) = crate::fsx::stat(&at) else { continue };
+            let Some(then) = crate::fsx::stat(Path::new(&at)) else {
+                continue;
+            };
             if !then.dir {
                 let same_as_now = now
                     .as_ref()

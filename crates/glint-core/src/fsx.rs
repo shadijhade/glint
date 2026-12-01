@@ -7,7 +7,7 @@ use crate::remote::smb::Refusal;
 #[cfg(test)]
 use std::cmp::Ordering;
 use std::io::{self, Read};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 #[derive(Clone, Debug)]
@@ -199,12 +199,12 @@ fn read_listing(path: String) -> Result<Listing, ListError> {
         });
     }
     let mut from_index = false;
-    let (path, mut entries) = match read_dir(&path) {
+    let (path, mut entries) = match read_dir(Path::new(&path)) {
         Ok(entries) => (path, entries),
         Err(e) if e.kind() == io::ErrorKind::PermissionDenied => {
             let remote = on_other_computer(&path);
             if let Some((entries, target)) =
-                link_target(&path).and_then(|target| Some((read_dir(&target).ok()?, target)))
+                link_target(Path::new(&path)).and_then(|target| Some((read_dir(Path::new(&target)).ok()?, target)))
             {
                 (target, entries)
             } else if let Some(entries) = (!remote).then(|| crate::index::listing(&path)).flatten() {
@@ -300,7 +300,7 @@ impl DirCounts {
 pub async fn count_dir(path: String) -> Result<Option<DirCounts>, JoinError> {
     spawn_blocking(move || {
         let dir = normalize(path.trim()).ok()?;
-        win::count_dir_raw(&dir).ok()
+        win::count_dir_raw(Path::new(&dir)).ok()
     })
     .await
 }
@@ -319,7 +319,7 @@ pub async fn list_subfolders(path: String, hidden: bool) -> Result<Vec<Subfolder
     spawn_blocking(move || {
         let path = normalize(&path)?;
         // On a share reached by another name of its server, its folders are read there (the names are the same).
-        let path = crate::remote::smb::ensure(&path)?.unwrap_or(path);
+        let path = PathBuf::from(crate::remote::smb::ensure(&path)?.unwrap_or(path));
         let mut entries = win::read_subdirs(&path, hidden).map_err(Error::Folder)?;
         sort_entries(&mut entries);
         let until = Instant::now() + std::time::Duration::from_millis(200);
@@ -327,7 +327,7 @@ pub async fn list_subfolders(path: String, hidden: bool) -> Result<Vec<Subfolder
             .into_iter()
             .map(|e| {
                 let children = (Instant::now() < until)
-                    .then(|| has_subfolder(&Path::new(&path).join(&e.name).to_string_lossy(), hidden))
+                    .then(|| has_subfolder(&path.join(&e.name), hidden))
                     .flatten();
                 Subfolder { name: e.name, children }
             })
@@ -337,13 +337,13 @@ pub async fn list_subfolders(path: String, hidden: bool) -> Result<Vec<Subfolder
 }
 
 /// Where a junction or symbolic link to a folder points, made absolute; None for anything else.
-fn link_target(path: &str) -> Option<String> {
+fn link_target(path: &Path) -> Option<String> {
     if stat(path)?.attrs & 0x400 == 0 {
         return None;
     }
     let target = std::fs::read_link(path).ok()?;
     // A relative link is relative to the folder it's in.
-    let target = match Path::new(path).parent() {
+    let target = match path.parent() {
         Some(parent) => parent.join(target),
         None => target,
     };
@@ -487,7 +487,7 @@ pub async fn resolve_path(path: String) -> Result<Resolved, Error> {
             Err(_) if crate::archive::sniff(&path) => crate::archive::resolve(&path)
                 .unwrap_or_else(|| Err(archive::Failure::Io(format!("Can't find “{path}”."))))
                 .map_err(archive_error),
-            Err(e) => match stat(&path) {
+            Err(e) => match stat(Path::new(&path)) {
                 // Seen from its folder, but its own permissions keep this user out (C:\PerfLogs): it
                 // opens, and says so.
                 Some(entry) => Ok(Resolved { dir: entry.dir, path }),
@@ -704,10 +704,11 @@ fn trim_zeros(digits: &[u8]) -> &[u8] {
 }
 
 /// Builds a search result from a path, with metadata when it can still be read.
-pub fn entry_for_path(path: &str, dir_hint: bool) -> Entry {
-    let name = Path::new(path)
+pub fn entry_for_path(path: &Path, dir_hint: bool) -> Entry {
+    let text = path.to_string_lossy();
+    let name = path
         .file_name()
-        .map_or_else(|| path.to_string(), |n| n.to_string_lossy().into_owned());
+        .map_or_else(|| text.to_string(), |n| n.to_string_lossy().into_owned());
     let mut entry = stat(path).unwrap_or(Entry {
         name: String::new(),
         path: None,
@@ -717,7 +718,7 @@ pub fn entry_for_path(path: &str, dir_hint: bool) -> Entry {
         attrs: 0,
     });
     entry.name = name;
-    entry.path = Some(path.to_string());
+    entry.path = Some(text.into_owned());
     entry
 }
 
@@ -913,8 +914,8 @@ mod win {
 
     /// FindFirstFileExW with FindExInfoBasic (no 8.3 names) and LARGE_FETCH: 20–35% faster than std::fs::read_dir.
     /// Cloud files come with their states (`shown`).
-    pub fn read_dir(dir: &str) -> io::Result<Vec<Entry>> {
-        let pattern = wide(&Path::new(dir).join("*"));
+    pub fn read_dir(dir: &Path) -> io::Result<Vec<Entry>> {
+        let pattern = wide(&dir.join("*"));
         let mut data = WIN32_FIND_DATAW::default();
         let exposed = Exposed::new();
         // SAFETY: `pattern` is NUL-terminated (`wide`) and outlives the call; `data` is a `WIN32_FIND_DATAW`, the
@@ -932,7 +933,7 @@ mod win {
         let handle = match found {
             Ok(handle) => handle,
             // Drive roots have no "." and ".." entries, so an empty one finds nothing at all.
-            Err(e) if e.code() == ERROR_FILE_NOT_FOUND.to_hresult() && Path::new(dir).is_dir() => return Ok(Vec::new()),
+            Err(e) if e.code() == ERROR_FILE_NOT_FOUND.to_hresult() && dir.is_dir() => return Ok(Vec::new()),
             Err(e) => return Err(io_error(e)),
         };
         let mut entries = Vec::new();
@@ -971,8 +972,8 @@ mod win {
     }
 
     /// Counts folders, files, and total bytes in `dir` without allocating filenames or cloud-state queries.
-    pub fn count_dir_raw(dir: &str) -> io::Result<super::DirCounts> {
-        let pattern = wide(&Path::new(dir).join("*"));
+    pub fn count_dir_raw(dir: &Path) -> io::Result<super::DirCounts> {
+        let pattern = wide(&dir.join("*"));
         let mut data = WIN32_FIND_DATAW::default();
         // SAFETY: `pattern` is NUL-terminated (`wide`) and outlives the call; `data` is a `WIN32_FIND_DATAW`, the
         // structure `FindExInfoBasic` fills.
@@ -988,7 +989,7 @@ mod win {
         };
         let handle = match found {
             Ok(handle) => handle,
-            Err(e) if e.code() == ERROR_FILE_NOT_FOUND.to_hresult() && Path::new(dir).is_dir() => {
+            Err(e) if e.code() == ERROR_FILE_NOT_FOUND.to_hresult() && dir.is_dir() => {
                 return Ok(super::DirCounts::default());
             }
             Err(e) => return Err(io_error(e)),
@@ -1024,9 +1025,9 @@ mod win {
     }
 
     /// Lists only subdirectories of `dir`, skipping UTF-16 filename allocation for all files and hidden entries.
-    pub fn read_subdirs(dir: &str, hidden: bool) -> io::Result<Vec<Entry>> {
+    pub fn read_subdirs(dir: &Path, hidden: bool) -> io::Result<Vec<Entry>> {
         use windows::Win32::Storage::FileSystem::FindExSearchLimitToDirectories;
-        let pattern = wide(&Path::new(dir).join("*"));
+        let pattern = wide(&dir.join("*"));
         let mut data = WIN32_FIND_DATAW::default();
         // SAFETY: `pattern` is NUL-terminated (`wide`) and outlives the call; `data` is a `WIN32_FIND_DATAW`, the
         // structure `FindExInfoBasic` fills.
@@ -1042,7 +1043,7 @@ mod win {
         };
         let handle = match found {
             Ok(handle) => handle,
-            Err(e) if e.code() == ERROR_FILE_NOT_FOUND.to_hresult() && Path::new(dir).is_dir() => return Ok(Vec::new()),
+            Err(e) if e.code() == ERROR_FILE_NOT_FOUND.to_hresult() && dir.is_dir() => return Ok(Vec::new()),
             Err(e) => return Err(io_error(e)),
         };
         let mut entries = Vec::new();
@@ -1080,9 +1081,9 @@ mod win {
 
     /// Whether `dir` has a folder in it (a hidden or system one only when `hidden`), from its first 512
     /// entries: None when those are all files, or it can't be listed.
-    pub fn has_subfolder(dir: &str, hidden: bool) -> Option<bool> {
+    pub fn has_subfolder(dir: &Path, hidden: bool) -> Option<bool> {
         use windows::Win32::Storage::FileSystem::FindExSearchLimitToDirectories;
-        let pattern = wide(&Path::new(dir).join("*"));
+        let pattern = wide(&dir.join("*"));
         let mut data = WIN32_FIND_DATAW::default();
         // SAFETY: `pattern` is NUL-terminated (`wide`) and outlives the call; `data` is a `WIN32_FIND_DATAW`, the
         // structure `FindExInfoBasic` fills.
@@ -1131,8 +1132,8 @@ mod win {
     }
 
     /// Whether `read_dir` can list `dir`, from its first entry only, and why not.
-    pub fn probe(dir: &str) -> io::Result<()> {
-        let pattern = wide(&Path::new(dir).join("*"));
+    pub fn probe(dir: &Path) -> io::Result<()> {
+        let pattern = wide(&dir.join("*"));
         let mut data = WIN32_FIND_DATAW::default();
         // SAFETY: `pattern` is NUL-terminated (`wide`) and outlives the call; `data` is a `WIN32_FIND_DATAW`, the
         // structure `FindExInfoBasic` fills.
@@ -1154,21 +1155,21 @@ mod win {
                 }
                 Ok(())
             }
-            Err(e) if e.code() == ERROR_FILE_NOT_FOUND.to_hresult() && Path::new(dir).is_dir() => Ok(()),
+            Err(e) if e.code() == ERROR_FILE_NOT_FOUND.to_hresult() && dir.is_dir() => Ok(()),
             Err(e) => Err(io_error(e)),
         }
     }
 
     /// Metadata without opening the file (GetFileAttributesExW), so it's cheap and never triggers a cloud download.
-    pub fn stat(path: &str) -> Option<Entry> {
+    pub fn stat(path: &Path) -> Option<Entry> {
         stat_sized(path).map(|(entry, _)| entry)
     }
 
     /// `stat`, and the size Windows gives the item itself: for a folder, which `stat` sizes as 0, its own
     /// entry (its index of names: none for the smallest on NTFS, 4 KB and up for the rest).
-    pub fn stat_sized(path: &str) -> Option<(Entry, u64)> {
+    pub fn stat_sized(path: &Path) -> Option<(Entry, u64)> {
         let mut data = WIN32_FILE_ATTRIBUTE_DATA::default();
-        let wide = wide(Path::new(path));
+        let wide = wide(path);
         // SAFETY: `wide` is NUL-terminated and outlives the call; `data` is a `WIN32_FILE_ATTRIBUTE_DATA`, the
         // structure `GetFileExInfoStandard` fills.
         unsafe {
@@ -1547,7 +1548,7 @@ mod tests {
             let mut count = 0;
             for run in 0..9 {
                 let started = Instant::now();
-                count = read_dir(folder).unwrap().len();
+                count = read_dir(Path::new(folder)).unwrap().len();
                 let took = ms_since(started);
                 if run == 0 {
                     println!("{folder}: first read {took:.1} ms");
@@ -1672,7 +1673,7 @@ mod tests {
     #[ignore]
     fn sort_speed_on_real_folders() {
         for folder in std::env::var("FOLDERS").expect("FOLDERS").split(';') {
-            let entries = read_dir(folder).unwrap();
+            let entries = read_dir(Path::new(folder)).unwrap();
             let time = |sort: &dyn Fn(&mut Vec<Entry>)| {
                 let mut best = f64::MAX;
                 for _ in 0..7 {
@@ -1810,7 +1811,7 @@ mod tests {
                 ("b", Some(true))
             ]
         );
-        assert_eq!(has_subfolder(&dir.join("missing").to_string_lossy(), false), None);
+        assert_eq!(has_subfolder(&dir.join("missing"), false), None);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -1819,7 +1820,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("shadui-fsx-test-{}", std::process::id()));
         std::fs::create_dir_all(dir.join("sub")).unwrap();
         std::fs::write(dir.join("a.txt"), b"hello").unwrap();
-        let mut entries = read_dir(dir.to_str().unwrap()).unwrap();
+        let mut entries = read_dir(&dir).unwrap();
         sort_entries(&mut entries);
         assert_eq!(
             entries
@@ -1829,7 +1830,7 @@ mod tests {
             [("sub", true, 0), ("a.txt", false, 5)]
         );
         assert!(entries[1].modified > 1_600_000_000_000);
-        let file = entry_for_path(dir.join("a.txt").to_str().unwrap(), false);
+        let file = entry_for_path(&dir.join("a.txt"), false);
         assert_eq!((file.name.as_str(), file.size, file.dir), ("a.txt", 5, false));
         std::fs::remove_dir_all(&dir).unwrap();
     }

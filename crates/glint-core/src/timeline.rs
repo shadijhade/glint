@@ -157,7 +157,7 @@ pub fn build_timeline(root: &str, window_ms: i64, cancel: &AtomicBool) -> Result
         if files_scanned >= MAX_SCAN_FILES {
             break;
         }
-        let Ok(list) = fsx::read_dir(&dir) else {
+        let Ok(list) = fsx::read_dir(Path::new(&dir)) else {
             continue;
         };
         let sep = if dir.ends_with(['\\', '/']) { "" } else { "\\" };
@@ -238,7 +238,7 @@ pub fn build_timeline(root: &str, window_ms: i64, cancel: &AtomicBool) -> Result
         .collect();
     // Sized now, outside the lock: what's there now (what was deleted, nothing).
     for ev in live_events.iter_mut().filter(|ev| ev.kind != "deleted") {
-        if let Some(found) = fsx::stat(&ev.path) {
+        if let Some(found) = fsx::stat(Path::new(&ev.path)) {
             (ev.size, ev.dir) = ((!found.dir).then_some(found.size), found.dir);
         }
     }
