@@ -470,7 +470,7 @@ msgstr "حذف نهائي"
 #: crates/glint-ui/src/components/settings/general.rs
 #: crates/glint-ui/src/components/settings/labels.rs
 #: crates/glint-ui/src/dialogs/action_run.rs
-#: crates/glint-ui/src/dialogs/batch_rename.rs
+#: crates/glint-ui/src/dialogs/batch_rename/model.rs
 #: crates/glint-ui/src/dialogs/marks_import.rs
 #: crates/glint-ui/src/dialogs/tags.rs crates/glint-ui/src/notices.rs
 msgid "Undo"
@@ -1053,7 +1053,8 @@ msgstr "إخراج «{name}»"
 #: crates/glint-ui/src/components/preview/cards.rs
 #: crates/glint-ui/src/components/sidebar/mod.rs
 #: crates/glint-ui/src/components/status_bar/summary.rs
-#: crates/glint-ui/src/dialogs/batch_rename.rs
+#: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
+#: crates/glint-ui/src/dialogs/batch_rename/model.rs
 #: crates/glint-ui/src/dialogs/comment.rs
 #: crates/glint-ui/src/dialogs/marks_export.rs
 #: crates/glint-ui/src/dialogs/marks_import.rs
@@ -1074,7 +1075,8 @@ msgstr "عنصر واحد"
 #: crates/glint-ui/src/components/preview/cards.rs
 #: crates/glint-ui/src/components/sidebar/mod.rs
 #: crates/glint-ui/src/components/status_bar/summary.rs
-#: crates/glint-ui/src/dialogs/batch_rename.rs
+#: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
+#: crates/glint-ui/src/dialogs/batch_rename/model.rs
 #: crates/glint-ui/src/dialogs/comment.rs
 #: crates/glint-ui/src/dialogs/marks_export.rs
 #: crates/glint-ui/src/dialogs/marks_import.rs
@@ -2045,7 +2047,7 @@ msgstr "إيقاف مؤقت: ينتظر الملف المنسوخ جزئيًا �
 #: crates/glint-ui/src/components/sidebar/mod.rs
 #: crates/glint-ui/src/components/sidebar/pins.rs
 #: crates/glint-ui/src/components/sidebar/workspaces.rs
-#: crates/glint-ui/src/dialogs/batch_rename.rs
+#: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
 #: crates/glint-ui/src/dialogs/comment.rs
 #: crates/glint-ui/src/dialogs/marks_export.rs
 #: crates/glint-ui/src/dialogs/marks_import.rs
@@ -2642,7 +2644,7 @@ msgstr "لا يمكن أن يحتوي الاسم على أي من هذه الأ�
 #: crates/glint-ui/src/components/file_grid/rename.rs
 #: crates/glint-ui/src/components/file_list/rename.rs
 #: crates/glint-ui/src/components/sidebar/mod.rs
-#: crates/glint-ui/src/dialogs/batch_rename.rs
+#: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
 msgid "New name"
 msgstr "الاسم الجديد"
 
@@ -4018,7 +4020,7 @@ msgid "Switch to dark theme"
 msgstr "التبديل إلى السمة الداكنة"
 
 #: crates/glint-ui/src/components/palette/commands.rs
-#: crates/glint-ui/src/dialogs/batch_rename.rs
+#: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
 msgid "Undo the {label}"
 msgstr "تراجع عن {label}"
 
@@ -5555,7 +5557,7 @@ msgid "Restore every option above to its default"
 msgstr "إرجاع كل الخيارات أعلاه إلى قيمها الافتراضية"
 
 #: crates/glint-ui/src/components/settings/about.rs
-#: crates/glint-ui/src/dialogs/batch_rename.rs
+#: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
 msgid "Reset"
 msgstr "إعادة تعيين"
 
@@ -7827,226 +7829,110 @@ msgstr "{kind} من Windows لمحرك الأقراص {drive}"
 msgid "Journal activity, {changes}"
 msgstr "نشاط سجل التغييرات، {changes}"
 
-#: crates/glint-ui/src/dialogs/batch_rename.rs
-msgid "Same case"
-msgstr "حالة الأحرف كما هي"
-
-#: crates/glint-ui/src/dialogs/batch_rename.rs
-msgid "lowercase"
-msgstr "أحرف صغيرة"
-
-#: crates/glint-ui/src/dialogs/batch_rename.rs
-msgid "UPPERCASE"
-msgstr "أحرف كبيرة"
-
-#: crates/glint-ui/src/dialogs/batch_rename.rs
-msgid "Title Case"
-msgstr "أول حرف كبير في كل كلمة"
-
-#: crates/glint-ui/src/dialogs/batch_rename.rs
-msgid "snake_case"
-msgstr "snake_case"
-
-#: crates/glint-ui/src/dialogs/batch_rename.rs
-msgid "kebab-case"
-msgstr "kebab-case"
-
-#: crates/glint-ui/src/dialogs/batch_rename.rs
-msgid "Original stem"
-msgstr "الاسم الأصلي (دون امتداد)"
-
-#: crates/glint-ui/src/dialogs/batch_rename.rs
-msgid "Extension"
-msgstr "الامتداد"
-
-#: crates/glint-ui/src/dialogs/batch_rename.rs
-msgid "1, 2, 3…"
-msgstr "1، 2، 3…"
-
-#: crates/glint-ui/src/dialogs/batch_rename.rs
-msgid "01, 02, 03…"
-msgstr "01، 02، 03…"
-
-#: crates/glint-ui/src/dialogs/batch_rename.rs
-msgid "001, 002…"
-msgstr "001، 002…"
-
-#: crates/glint-ui/src/dialogs/batch_rename.rs
-msgid "YYYY-MM-DD"
-msgstr "YYYY-MM-DD"
-
-#: crates/glint-ui/src/dialogs/batch_rename.rs
-msgid "Folder name"
-msgstr "اسم المجلد"
-
-#: crates/glint-ui/src/dialogs/batch_rename.rs
-msgid "The item's label"
-msgstr "تصنيف العنصر"
-
-#: crates/glint-ui/src/dialogs/batch_rename.rs
-msgid "The item's tags, with a space between"
-msgstr "وسوم العنصر، تفصل بينها مسافة"
-
-#: crates/glint-ui/src/dialogs/batch_rename.rs
-msgid "Date a photo or video was taken (YYYY-MM-DD), else its date"
-msgstr "تاريخ التقاط الصورة أو الفيديو (YYYY-MM-DD)، وإلا فتاريخه"
-
-#: crates/glint-ui/src/dialogs/batch_rename.rs
-msgid "The camera a photo was taken with"
-msgstr "الكاميرا التي التُقطت بها الصورة"
-
-#: crates/glint-ui/src/dialogs/batch_rename.rs
-msgid "A song's artist"
-msgstr "فنان الأغنية"
-
-#: crates/glint-ui/src/dialogs/batch_rename.rs
-msgid "A song's album"
-msgstr "ألبوم الأغنية"
-
-#: crates/glint-ui/src/dialogs/batch_rename.rs
-msgid "A song's title"
-msgstr "عنوان الأغنية"
-
-#: crates/glint-ui/src/dialogs/batch_rename.rs
-msgid "A song's track number: 01, 02…"
-msgstr "رقم مقطع الأغنية: 01، 02…"
-
-#: crates/glint-ui/src/dialogs/batch_rename.rs
-msgid "Name cannot be empty"
-msgstr "لا يمكن أن يكون الاسم فارغًا"
-
-#: crates/glint-ui/src/dialogs/batch_rename.rs
-msgid "Cannot end with space or period"
-msgstr "لا يمكن أن ينتهي بمسافة أو نقطة"
-
-#: crates/glint-ui/src/dialogs/batch_rename.rs
-msgid "Contains invalid Windows characters"
-msgstr "يحتوي على أحرف غير صالحة في Windows"
-
-#: crates/glint-ui/src/dialogs/batch_rename.rs
-msgid "Reserved Windows device name"
-msgstr "اسم جهاز محجوز في Windows"
-
-#: crates/glint-ui/src/dialogs/batch_rename.rs
-msgid "Duplicate target name in batch"
-msgstr "اسم هدف مكرر في الدفعة"
-
-#: crates/glint-ui/src/dialogs/batch_rename.rs
-msgid "Already exists in folder"
-msgstr "موجود بالفعل في المجلد"
-
-#: crates/glint-ui/src/dialogs/batch_rename.rs
-msgid "Renamed {what} in {ms} ms"
-msgstr "تمت إعادة التسمية: {what} خلال {ms} ms"
-
-#: crates/glint-ui/src/dialogs/batch_rename.rs
-msgid "rename of {what}"
-msgstr "إعادة التسمية ({what})"
-
-#: crates/glint-ui/src/dialogs/batch_rename.rs
+#: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
 msgid "Couldn't rename the items"
 msgstr "تعذّرت إعادة تسمية العناصر"
 
-#: crates/glint-ui/src/dialogs/batch_rename.rs
+#: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
 msgid "1. Find and replace"
 msgstr "1. البحث والاستبدال"
 
-#: crates/glint-ui/src/dialogs/batch_rename.rs
+#: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
 msgid "Regex"
 msgstr "تعبير عادي"
 
-#: crates/glint-ui/src/dialogs/batch_rename.rs
+#: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
 msgid "Use regular expressions (supports $1, $2 capture groups)"
 msgstr "استخدام التعبيرات العادية (يدعم مجموعات الالتقاط $1 و$2)"
 
-#: crates/glint-ui/src/dialogs/batch_rename.rs
+#: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
 msgid "Match case"
 msgstr "مطابقة حالة الأحرف"
 
-#: crates/glint-ui/src/dialogs/batch_rename.rs
+#: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
 msgid "Find text"
 msgstr "نص البحث"
 
-#: crates/glint-ui/src/dialogs/batch_rename.rs
+#: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
 msgid "Replace with"
 msgstr "النص البديل"
 
-#: crates/glint-ui/src/dialogs/batch_rename.rs
+#: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
 msgid "2. Pattern and case"
 msgstr "2. النمط وحالة الأحرف"
 
-#: crates/glint-ui/src/dialogs/batch_rename.rs
+#: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
 msgid "Start #"
 msgstr "رقم البداية"
 
-#: crates/glint-ui/src/dialogs/batch_rename.rs
+#: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
 msgid "Step"
 msgstr "الخطوة"
 
-#: crates/glint-ui/src/dialogs/batch_rename.rs
+#: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
 msgid "Pattern"
 msgstr "النمط"
 
-#: crates/glint-ui/src/dialogs/batch_rename.rs
+#: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
 msgid "Letter case"
 msgstr "حالة الأحرف"
 
-#: crates/glint-ui/src/dialogs/batch_rename.rs
+#: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
 msgid "Reading the files' details…"
 msgstr "جارٍ قراءة تفاصيل الملفات…"
 
-#: crates/glint-ui/src/dialogs/batch_rename.rs
+#: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
 msgid "Current name"
 msgstr "الاسم الحالي"
 
-#: crates/glint-ui/src/dialogs/batch_rename.rs
+#: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
 msgid "Edit this row to disambiguate"
 msgstr "عدّل هذا الصف لإزالة الالتباس"
 
-#: crates/glint-ui/src/dialogs/batch_rename.rs
+#: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
 msgid "Rename by example (FlashFill)"
 msgstr "إعادة التسمية بالمثال (FlashFill)"
 
-#: crates/glint-ui/src/dialogs/batch_rename.rs
+#: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
 msgid "Inferred rule: {rule}"
 msgstr "القاعدة المستنتجة: {rule}"
 
-#: crates/glint-ui/src/dialogs/batch_rename.rs
+#: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
 msgid "Example 1"
 msgstr "المثال 1"
 
-#: crates/glint-ui/src/dialogs/batch_rename.rs
+#: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
 msgid "Example 1 new name"
 msgstr "الاسم الجديد للمثال 1"
 
-#: crates/glint-ui/src/dialogs/batch_rename.rs
+#: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
 msgid "Example 2"
 msgstr "المثال 2"
 
-#: crates/glint-ui/src/dialogs/batch_rename.rs
+#: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
 msgid "Example 2 new name"
 msgstr "الاسم الجديد للمثال 2"
 
-#: crates/glint-ui/src/dialogs/batch_rename.rs
+#: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
 msgid "Refine with 2nd example"
 msgstr "التحسين بمثال ثانٍ"
 
-#: crates/glint-ui/src/dialogs/batch_rename.rs
+#: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
 msgid "No shared pattern yet — adjust or add a 2nd example"
 msgstr "لا يوجد نمط مشترك بعد — عدّل أو أضف مثالًا ثانيًا"
 
-#: crates/glint-ui/src/dialogs/batch_rename.rs
+#: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
 msgid "{what} detected — resolve before renaming"
 msgstr "اكتُشف {what} — يجب حل ذلك قبل إعادة التسمية"
 
 #. a count of one: {n} is 1
-#: crates/glint-ui/src/dialogs/batch_rename.rs
+#: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
 msgid "{n} conflict"
 msgstr "تعارض واحد"
 
 #. a count other than one: {n} is the number
 #. and in this language 100 to 102, 200 to 202…, and any of the next 4 forms left empty
-#: crates/glint-ui/src/dialogs/batch_rename.rs
+#: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
 msgid "{n} conflicts"
 msgstr "{n} تعارض"
 
@@ -8070,7 +7956,7 @@ msgctxt "many"
 msgid "{n} conflicts"
 msgstr "{n} تعارضًا"
 
-#: crates/glint-ui/src/dialogs/batch_rename.rs
+#: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
 msgid ""
 "Ready to rename {changed} of {total} items: all of them, or none if one "
 "can't be"
@@ -8078,65 +7964,181 @@ msgstr ""
 "جاهز لإعادة تسمية {changed} من العناصر من أصل {total}: كلها، أو لا شيء إن "
 "تعذّرت إعادة تسمية أحدها"
 
-#: crates/glint-ui/src/dialogs/batch_rename.rs
+#: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
 msgid "Modify Find/Replace, Pattern, or Case above to preview changes"
 msgstr "عدّل البحث/الاستبدال أو النمط أو حالة الأحرف أعلاه لمعاينة التغييرات"
 
-#: crates/glint-ui/src/dialogs/batch_rename.rs
+#: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
 msgid "Edit an example name above to infer the rename pattern automatically"
 msgstr "عدّل اسم مثال أعلاه لاستنتاج نمط إعادة التسمية تلقائيًا"
 
-#: crates/glint-ui/src/dialogs/batch_rename.rs
+#: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
 msgid "Regex (e.g. ^IMG_(\\d+))"
 msgstr "تعبير عادي (مثل ^IMG_(\\d+))"
 
-#: crates/glint-ui/src/dialogs/batch_rename.rs
+#: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
 msgid "Find text…"
 msgstr "نص البحث…"
 
-#: crates/glint-ui/src/dialogs/batch_rename.rs
+#: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
 msgid "Replace (e.g. Photo_$1)"
 msgstr "الاستبدال (مثل Photo_$1)"
 
-#: crates/glint-ui/src/dialogs/batch_rename.rs
+#: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
 msgid "Replace with…"
 msgstr "النص البديل…"
 
-#: crates/glint-ui/src/dialogs/batch_rename.rs
+#: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
 msgid "Rename mode"
 msgstr "وضع إعادة التسمية"
 
-#: crates/glint-ui/src/dialogs/batch_rename.rs
+#: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
 msgid "Rules"
 msgstr "القواعد"
 
-#: crates/glint-ui/src/dialogs/batch_rename.rs
+#: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
 msgid "By example"
 msgstr "بالمثال"
 
-#: crates/glint-ui/src/dialogs/batch_rename.rs
+#: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
 msgid "Every item is renamed, or none is, and Undo puts the names back"
 msgstr "تُعاد تسمية كل العناصر أو لا شيء منها، ويعيد التراجع الأسماء كما كانت"
 
-#: crates/glint-ui/src/dialogs/batch_rename.rs
+#: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
 msgid "Undo last batch"
 msgstr "التراجع عن آخر دفعة"
 
-#: crates/glint-ui/src/dialogs/batch_rename.rs
+#: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
 msgid "Undo last batch: {what}"
 msgstr "التراجع عن آخر دفعة: {what}"
 
-#: crates/glint-ui/src/dialogs/batch_rename.rs
+#: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
 msgid "Rename {what}"
 msgstr "إعادة التسمية ({what})"
 
-#: crates/glint-ui/src/dialogs/batch_rename.rs
+#: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
 msgid "Rename items"
 msgstr "إعادة تسمية العناصر"
 
-#: crates/glint-ui/src/dialogs/batch_rename.rs
+#: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
 msgid "New names"
 msgstr "الأسماء الجديدة"
+
+#: crates/glint-ui/src/dialogs/batch_rename/engine.rs
+msgid "Same case"
+msgstr "حالة الأحرف كما هي"
+
+#: crates/glint-ui/src/dialogs/batch_rename/engine.rs
+msgid "lowercase"
+msgstr "أحرف صغيرة"
+
+#: crates/glint-ui/src/dialogs/batch_rename/engine.rs
+msgid "UPPERCASE"
+msgstr "أحرف كبيرة"
+
+#: crates/glint-ui/src/dialogs/batch_rename/engine.rs
+msgid "Title Case"
+msgstr "أول حرف كبير في كل كلمة"
+
+#: crates/glint-ui/src/dialogs/batch_rename/engine.rs
+msgid "snake_case"
+msgstr "snake_case"
+
+#: crates/glint-ui/src/dialogs/batch_rename/engine.rs
+msgid "kebab-case"
+msgstr "kebab-case"
+
+#: crates/glint-ui/src/dialogs/batch_rename/engine.rs
+msgid "Original stem"
+msgstr "الاسم الأصلي (دون امتداد)"
+
+#: crates/glint-ui/src/dialogs/batch_rename/engine.rs
+msgid "Extension"
+msgstr "الامتداد"
+
+#: crates/glint-ui/src/dialogs/batch_rename/engine.rs
+msgid "1, 2, 3…"
+msgstr "1، 2، 3…"
+
+#: crates/glint-ui/src/dialogs/batch_rename/engine.rs
+msgid "01, 02, 03…"
+msgstr "01، 02، 03…"
+
+#: crates/glint-ui/src/dialogs/batch_rename/engine.rs
+msgid "001, 002…"
+msgstr "001، 002…"
+
+#: crates/glint-ui/src/dialogs/batch_rename/engine.rs
+msgid "YYYY-MM-DD"
+msgstr "YYYY-MM-DD"
+
+#: crates/glint-ui/src/dialogs/batch_rename/engine.rs
+msgid "Folder name"
+msgstr "اسم المجلد"
+
+#: crates/glint-ui/src/dialogs/batch_rename/engine.rs
+msgid "The item's label"
+msgstr "تصنيف العنصر"
+
+#: crates/glint-ui/src/dialogs/batch_rename/engine.rs
+msgid "The item's tags, with a space between"
+msgstr "وسوم العنصر، تفصل بينها مسافة"
+
+#: crates/glint-ui/src/dialogs/batch_rename/engine.rs
+msgid "Date a photo or video was taken (YYYY-MM-DD), else its date"
+msgstr "تاريخ التقاط الصورة أو الفيديو (YYYY-MM-DD)، وإلا فتاريخه"
+
+#: crates/glint-ui/src/dialogs/batch_rename/engine.rs
+msgid "The camera a photo was taken with"
+msgstr "الكاميرا التي التُقطت بها الصورة"
+
+#: crates/glint-ui/src/dialogs/batch_rename/engine.rs
+msgid "A song's artist"
+msgstr "فنان الأغنية"
+
+#: crates/glint-ui/src/dialogs/batch_rename/engine.rs
+msgid "A song's album"
+msgstr "ألبوم الأغنية"
+
+#: crates/glint-ui/src/dialogs/batch_rename/engine.rs
+msgid "A song's title"
+msgstr "عنوان الأغنية"
+
+#: crates/glint-ui/src/dialogs/batch_rename/engine.rs
+msgid "A song's track number: 01, 02…"
+msgstr "رقم مقطع الأغنية: 01، 02…"
+
+#: crates/glint-ui/src/dialogs/batch_rename/engine.rs
+msgid "Name cannot be empty"
+msgstr "لا يمكن أن يكون الاسم فارغًا"
+
+#: crates/glint-ui/src/dialogs/batch_rename/engine.rs
+msgid "Cannot end with space or period"
+msgstr "لا يمكن أن ينتهي بمسافة أو نقطة"
+
+#: crates/glint-ui/src/dialogs/batch_rename/engine.rs
+msgid "Contains invalid Windows characters"
+msgstr "يحتوي على أحرف غير صالحة في Windows"
+
+#: crates/glint-ui/src/dialogs/batch_rename/engine.rs
+msgid "Reserved Windows device name"
+msgstr "اسم جهاز محجوز في Windows"
+
+#: crates/glint-ui/src/dialogs/batch_rename/engine.rs
+msgid "Duplicate target name in batch"
+msgstr "اسم هدف مكرر في الدفعة"
+
+#: crates/glint-ui/src/dialogs/batch_rename/engine.rs
+msgid "Already exists in folder"
+msgstr "موجود بالفعل في المجلد"
+
+#: crates/glint-ui/src/dialogs/batch_rename/model.rs
+msgid "Renamed {what} in {ms} ms"
+msgstr "تمت إعادة التسمية: {what} خلال {ms} ms"
+
+#: crates/glint-ui/src/dialogs/batch_rename/model.rs
+msgid "rename of {what}"
+msgstr "إعادة التسمية ({what})"
 
 #: crates/glint-ui/src/dialogs/check_sums.rs
 msgid "Checking the files {name} lists…"

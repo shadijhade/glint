@@ -470,7 +470,7 @@ msgstr "彻底删除"
 #: crates/glint-ui/src/components/settings/general.rs
 #: crates/glint-ui/src/components/settings/labels.rs
 #: crates/glint-ui/src/dialogs/action_run.rs
-#: crates/glint-ui/src/dialogs/batch_rename.rs
+#: crates/glint-ui/src/dialogs/batch_rename/model.rs
 #: crates/glint-ui/src/dialogs/marks_import.rs
 #: crates/glint-ui/src/dialogs/tags.rs crates/glint-ui/src/notices.rs
 msgid "Undo"
@@ -1045,7 +1045,8 @@ msgstr "取出“{name}”"
 #: crates/glint-ui/src/components/preview/cards.rs
 #: crates/glint-ui/src/components/sidebar/mod.rs
 #: crates/glint-ui/src/components/status_bar/summary.rs
-#: crates/glint-ui/src/dialogs/batch_rename.rs
+#: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
+#: crates/glint-ui/src/dialogs/batch_rename/model.rs
 #: crates/glint-ui/src/dialogs/comment.rs
 #: crates/glint-ui/src/dialogs/marks_export.rs
 #: crates/glint-ui/src/dialogs/marks_import.rs
@@ -1065,7 +1066,8 @@ msgstr "{n} 个项目"
 #: crates/glint-ui/src/components/preview/cards.rs
 #: crates/glint-ui/src/components/sidebar/mod.rs
 #: crates/glint-ui/src/components/status_bar/summary.rs
-#: crates/glint-ui/src/dialogs/batch_rename.rs
+#: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
+#: crates/glint-ui/src/dialogs/batch_rename/model.rs
 #: crates/glint-ui/src/dialogs/comment.rs
 #: crates/glint-ui/src/dialogs/marks_export.rs
 #: crates/glint-ui/src/dialogs/marks_import.rs
@@ -1977,7 +1979,7 @@ msgstr "暂停：复制到一半的文件在原处等待"
 #: crates/glint-ui/src/components/sidebar/mod.rs
 #: crates/glint-ui/src/components/sidebar/pins.rs
 #: crates/glint-ui/src/components/sidebar/workspaces.rs
-#: crates/glint-ui/src/dialogs/batch_rename.rs
+#: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
 #: crates/glint-ui/src/dialogs/comment.rs
 #: crates/glint-ui/src/dialogs/marks_export.rs
 #: crates/glint-ui/src/dialogs/marks_import.rs
@@ -2555,7 +2557,7 @@ msgstr "名称不能包含以下任何字符：\\ / : * ? \" < > |"
 #: crates/glint-ui/src/components/file_grid/rename.rs
 #: crates/glint-ui/src/components/file_list/rename.rs
 #: crates/glint-ui/src/components/sidebar/mod.rs
-#: crates/glint-ui/src/dialogs/batch_rename.rs
+#: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
 msgid "New name"
 msgstr "新名称"
 
@@ -3879,7 +3881,7 @@ msgid "Switch to dark theme"
 msgstr "切换到深色主题"
 
 #: crates/glint-ui/src/components/palette/commands.rs
-#: crates/glint-ui/src/dialogs/batch_rename.rs
+#: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
 msgid "Undo the {label}"
 msgstr "撤销 {label}"
 
@@ -5373,7 +5375,7 @@ msgid "Restore every option above to its default"
 msgstr "将上方每个选项恢复为默认值"
 
 #: crates/glint-ui/src/components/settings/about.rs
-#: crates/glint-ui/src/dialogs/batch_rename.rs
+#: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
 msgid "Reset"
 msgstr "重置"
 
@@ -7505,293 +7507,293 @@ msgstr "{drive} 的 Windows {kind}"
 msgid "Journal activity, {changes}"
 msgstr "日志活动，{changes}"
 
-#: crates/glint-ui/src/dialogs/batch_rename.rs
-msgid "Same case"
-msgstr "保持原样"
-
-#: crates/glint-ui/src/dialogs/batch_rename.rs
-msgid "lowercase"
-msgstr "小写"
-
-#: crates/glint-ui/src/dialogs/batch_rename.rs
-msgid "UPPERCASE"
-msgstr "大写"
-
-#: crates/glint-ui/src/dialogs/batch_rename.rs
-msgid "Title Case"
-msgstr "首字母大写"
-
-#: crates/glint-ui/src/dialogs/batch_rename.rs
-msgid "snake_case"
-msgstr "snake_case"
-
-#: crates/glint-ui/src/dialogs/batch_rename.rs
-msgid "kebab-case"
-msgstr "kebab-case"
-
-#: crates/glint-ui/src/dialogs/batch_rename.rs
-msgid "Original stem"
-msgstr "原始词干"
-
-#: crates/glint-ui/src/dialogs/batch_rename.rs
-msgid "Extension"
-msgstr "扩展名"
-
-#: crates/glint-ui/src/dialogs/batch_rename.rs
-msgid "1, 2, 3…"
-msgstr "1, 2, 3…"
-
-#: crates/glint-ui/src/dialogs/batch_rename.rs
-msgid "01, 02, 03…"
-msgstr "01, 02, 03…"
-
-#: crates/glint-ui/src/dialogs/batch_rename.rs
-msgid "001, 002…"
-msgstr "001, 002…"
-
-#: crates/glint-ui/src/dialogs/batch_rename.rs
-msgid "YYYY-MM-DD"
-msgstr "YYYY-MM-DD"
-
-#: crates/glint-ui/src/dialogs/batch_rename.rs
-msgid "Folder name"
-msgstr "文件夹名称"
-
-#: crates/glint-ui/src/dialogs/batch_rename.rs
-msgid "The item's label"
-msgstr "项目的颜色标签"
-
-#: crates/glint-ui/src/dialogs/batch_rename.rs
-msgid "The item's tags, with a space between"
-msgstr "项目的标签，以空格分隔"
-
-#: crates/glint-ui/src/dialogs/batch_rename.rs
-msgid "Date a photo or video was taken (YYYY-MM-DD), else its date"
-msgstr "照片或视频的拍摄日期（YYYY-MM-DD），否则为其日期"
-
-#: crates/glint-ui/src/dialogs/batch_rename.rs
-msgid "The camera a photo was taken with"
-msgstr "拍摄照片所用的相机"
-
-#: crates/glint-ui/src/dialogs/batch_rename.rs
-msgid "A song's artist"
-msgstr "歌曲的艺术家"
-
-#: crates/glint-ui/src/dialogs/batch_rename.rs
-msgid "A song's album"
-msgstr "歌曲的专辑"
-
-#: crates/glint-ui/src/dialogs/batch_rename.rs
-msgid "A song's title"
-msgstr "歌曲的标题"
-
-#: crates/glint-ui/src/dialogs/batch_rename.rs
-msgid "A song's track number: 01, 02…"
-msgstr "歌曲的音轨号：01、02…"
-
-#: crates/glint-ui/src/dialogs/batch_rename.rs
-msgid "Name cannot be empty"
-msgstr "名称不能为空"
-
-#: crates/glint-ui/src/dialogs/batch_rename.rs
-msgid "Cannot end with space or period"
-msgstr "不能以空格或句点结尾"
-
-#: crates/glint-ui/src/dialogs/batch_rename.rs
-msgid "Contains invalid Windows characters"
-msgstr "包含无效的 Windows 字符"
-
-#: crates/glint-ui/src/dialogs/batch_rename.rs
-msgid "Reserved Windows device name"
-msgstr "保留的 Windows 设备名"
-
-#: crates/glint-ui/src/dialogs/batch_rename.rs
-msgid "Duplicate target name in batch"
-msgstr "批量中目标名称重复"
-
-#: crates/glint-ui/src/dialogs/batch_rename.rs
-msgid "Already exists in folder"
-msgstr "文件夹中已存在"
-
-#: crates/glint-ui/src/dialogs/batch_rename.rs
-msgid "Renamed {what} in {ms} ms"
-msgstr "用时 {ms} 毫秒重命名了 {what}"
-
-#: crates/glint-ui/src/dialogs/batch_rename.rs
-msgid "rename of {what}"
-msgstr "{what} 的重命名"
-
-#: crates/glint-ui/src/dialogs/batch_rename.rs
+#: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
 msgid "Couldn't rename the items"
 msgstr "无法重命名项目"
 
-#: crates/glint-ui/src/dialogs/batch_rename.rs
+#: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
 msgid "1. Find and replace"
 msgstr "1. 查找和替换"
 
-#: crates/glint-ui/src/dialogs/batch_rename.rs
+#: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
 msgid "Regex"
 msgstr "正则表达式"
 
-#: crates/glint-ui/src/dialogs/batch_rename.rs
+#: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
 msgid "Use regular expressions (supports $1, $2 capture groups)"
 msgstr "使用正则表达式（支持 $1、$2 捕获组）"
 
-#: crates/glint-ui/src/dialogs/batch_rename.rs
+#: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
 msgid "Match case"
 msgstr "区分大小写"
 
-#: crates/glint-ui/src/dialogs/batch_rename.rs
+#: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
 msgid "Find text"
 msgstr "查找文本"
 
-#: crates/glint-ui/src/dialogs/batch_rename.rs
+#: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
 msgid "Replace with"
 msgstr "替换为"
 
-#: crates/glint-ui/src/dialogs/batch_rename.rs
+#: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
 msgid "2. Pattern and case"
 msgstr "2. 模式和大小写"
 
-#: crates/glint-ui/src/dialogs/batch_rename.rs
+#: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
 msgid "Start #"
 msgstr "起始序号"
 
-#: crates/glint-ui/src/dialogs/batch_rename.rs
+#: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
 msgid "Step"
 msgstr "步长"
 
-#: crates/glint-ui/src/dialogs/batch_rename.rs
+#: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
 msgid "Pattern"
 msgstr "模式"
 
-#: crates/glint-ui/src/dialogs/batch_rename.rs
+#: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
 msgid "Letter case"
 msgstr "字母大小写"
 
-#: crates/glint-ui/src/dialogs/batch_rename.rs
+#: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
 msgid "Reading the files' details…"
 msgstr "正在读取文件的详情…"
 
-#: crates/glint-ui/src/dialogs/batch_rename.rs
+#: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
 msgid "Current name"
 msgstr "当前名称"
 
-#: crates/glint-ui/src/dialogs/batch_rename.rs
+#: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
 msgid "Edit this row to disambiguate"
 msgstr "编辑此行以消除歧义"
 
-#: crates/glint-ui/src/dialogs/batch_rename.rs
+#: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
 msgid "Rename by example (FlashFill)"
 msgstr "按示例重命名（FlashFill）"
 
-#: crates/glint-ui/src/dialogs/batch_rename.rs
+#: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
 msgid "Inferred rule: {rule}"
 msgstr "推断的规则：{rule}"
 
-#: crates/glint-ui/src/dialogs/batch_rename.rs
+#: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
 msgid "Example 1"
 msgstr "示例 1"
 
-#: crates/glint-ui/src/dialogs/batch_rename.rs
+#: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
 msgid "Example 1 new name"
 msgstr "示例 1 新名称"
 
-#: crates/glint-ui/src/dialogs/batch_rename.rs
+#: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
 msgid "Example 2"
 msgstr "示例 2"
 
-#: crates/glint-ui/src/dialogs/batch_rename.rs
+#: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
 msgid "Example 2 new name"
 msgstr "示例 2 新名称"
 
-#: crates/glint-ui/src/dialogs/batch_rename.rs
+#: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
 msgid "Refine with 2nd example"
 msgstr "用第 2 个示例细化"
 
-#: crates/glint-ui/src/dialogs/batch_rename.rs
+#: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
 msgid "No shared pattern yet — adjust or add a 2nd example"
 msgstr "尚无共同模式——调整或添加第 2 个示例"
 
-#: crates/glint-ui/src/dialogs/batch_rename.rs
+#: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
 msgid "{what} detected — resolve before renaming"
 msgstr "检测到 {what}——重命名前解决"
 
 #. a count of one: {n} is 1
-#: crates/glint-ui/src/dialogs/batch_rename.rs
+#: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
 msgid "{n} conflict"
 msgstr "{n} 个冲突"
 
 #. a count other than one: {n} is the number
-#: crates/glint-ui/src/dialogs/batch_rename.rs
+#: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
 msgid "{n} conflicts"
 msgstr "{n} 个冲突"
 
-#: crates/glint-ui/src/dialogs/batch_rename.rs
+#: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
 msgid ""
 "Ready to rename {changed} of {total} items: all of them, or none if one "
 "can't be"
 msgstr "准备重命名 {total} 个项目中的 {changed} 个：全部重命名，或一个无法重命名则一个都不重命名"
 
-#: crates/glint-ui/src/dialogs/batch_rename.rs
+#: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
 msgid "Modify Find/Replace, Pattern, or Case above to preview changes"
 msgstr "修改上方的查找/替换、模式或大小写以预览更改"
 
-#: crates/glint-ui/src/dialogs/batch_rename.rs
+#: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
 msgid "Edit an example name above to infer the rename pattern automatically"
 msgstr "编辑上方的示例名称以自动推断重命名模式"
 
-#: crates/glint-ui/src/dialogs/batch_rename.rs
+#: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
 msgid "Regex (e.g. ^IMG_(\\d+))"
 msgstr "正则表达式（例如 ^IMG_(\\d+)）"
 
-#: crates/glint-ui/src/dialogs/batch_rename.rs
+#: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
 msgid "Find text…"
 msgstr "查找文本…"
 
-#: crates/glint-ui/src/dialogs/batch_rename.rs
+#: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
 msgid "Replace (e.g. Photo_$1)"
 msgstr "替换（例如 Photo_$1）"
 
-#: crates/glint-ui/src/dialogs/batch_rename.rs
+#: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
 msgid "Replace with…"
 msgstr "替换为…"
 
-#: crates/glint-ui/src/dialogs/batch_rename.rs
+#: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
 msgid "Rename mode"
 msgstr "重命名模式"
 
-#: crates/glint-ui/src/dialogs/batch_rename.rs
+#: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
 msgid "Rules"
 msgstr "规则"
 
-#: crates/glint-ui/src/dialogs/batch_rename.rs
+#: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
 msgid "By example"
 msgstr "按示例"
 
-#: crates/glint-ui/src/dialogs/batch_rename.rs
+#: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
 msgid "Every item is renamed, or none is, and Undo puts the names back"
 msgstr "每个项目都重命名，或都不重命名，撤销可恢复名称"
 
-#: crates/glint-ui/src/dialogs/batch_rename.rs
+#: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
 msgid "Undo last batch"
 msgstr "撤销上次批量"
 
-#: crates/glint-ui/src/dialogs/batch_rename.rs
+#: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
 msgid "Undo last batch: {what}"
 msgstr "撤销上次批量：{what}"
 
-#: crates/glint-ui/src/dialogs/batch_rename.rs
+#: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
 msgid "Rename {what}"
 msgstr "重命名 {what}"
 
-#: crates/glint-ui/src/dialogs/batch_rename.rs
+#: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
 msgid "Rename items"
 msgstr "重命名项目"
 
-#: crates/glint-ui/src/dialogs/batch_rename.rs
+#: crates/glint-ui/src/dialogs/batch_rename/dialog.rs
 msgid "New names"
 msgstr "新名称"
+
+#: crates/glint-ui/src/dialogs/batch_rename/engine.rs
+msgid "Same case"
+msgstr "保持原样"
+
+#: crates/glint-ui/src/dialogs/batch_rename/engine.rs
+msgid "lowercase"
+msgstr "小写"
+
+#: crates/glint-ui/src/dialogs/batch_rename/engine.rs
+msgid "UPPERCASE"
+msgstr "大写"
+
+#: crates/glint-ui/src/dialogs/batch_rename/engine.rs
+msgid "Title Case"
+msgstr "首字母大写"
+
+#: crates/glint-ui/src/dialogs/batch_rename/engine.rs
+msgid "snake_case"
+msgstr "snake_case"
+
+#: crates/glint-ui/src/dialogs/batch_rename/engine.rs
+msgid "kebab-case"
+msgstr "kebab-case"
+
+#: crates/glint-ui/src/dialogs/batch_rename/engine.rs
+msgid "Original stem"
+msgstr "原始词干"
+
+#: crates/glint-ui/src/dialogs/batch_rename/engine.rs
+msgid "Extension"
+msgstr "扩展名"
+
+#: crates/glint-ui/src/dialogs/batch_rename/engine.rs
+msgid "1, 2, 3…"
+msgstr "1, 2, 3…"
+
+#: crates/glint-ui/src/dialogs/batch_rename/engine.rs
+msgid "01, 02, 03…"
+msgstr "01, 02, 03…"
+
+#: crates/glint-ui/src/dialogs/batch_rename/engine.rs
+msgid "001, 002…"
+msgstr "001, 002…"
+
+#: crates/glint-ui/src/dialogs/batch_rename/engine.rs
+msgid "YYYY-MM-DD"
+msgstr "YYYY-MM-DD"
+
+#: crates/glint-ui/src/dialogs/batch_rename/engine.rs
+msgid "Folder name"
+msgstr "文件夹名称"
+
+#: crates/glint-ui/src/dialogs/batch_rename/engine.rs
+msgid "The item's label"
+msgstr "项目的颜色标签"
+
+#: crates/glint-ui/src/dialogs/batch_rename/engine.rs
+msgid "The item's tags, with a space between"
+msgstr "项目的标签，以空格分隔"
+
+#: crates/glint-ui/src/dialogs/batch_rename/engine.rs
+msgid "Date a photo or video was taken (YYYY-MM-DD), else its date"
+msgstr "照片或视频的拍摄日期（YYYY-MM-DD），否则为其日期"
+
+#: crates/glint-ui/src/dialogs/batch_rename/engine.rs
+msgid "The camera a photo was taken with"
+msgstr "拍摄照片所用的相机"
+
+#: crates/glint-ui/src/dialogs/batch_rename/engine.rs
+msgid "A song's artist"
+msgstr "歌曲的艺术家"
+
+#: crates/glint-ui/src/dialogs/batch_rename/engine.rs
+msgid "A song's album"
+msgstr "歌曲的专辑"
+
+#: crates/glint-ui/src/dialogs/batch_rename/engine.rs
+msgid "A song's title"
+msgstr "歌曲的标题"
+
+#: crates/glint-ui/src/dialogs/batch_rename/engine.rs
+msgid "A song's track number: 01, 02…"
+msgstr "歌曲的音轨号：01、02…"
+
+#: crates/glint-ui/src/dialogs/batch_rename/engine.rs
+msgid "Name cannot be empty"
+msgstr "名称不能为空"
+
+#: crates/glint-ui/src/dialogs/batch_rename/engine.rs
+msgid "Cannot end with space or period"
+msgstr "不能以空格或句点结尾"
+
+#: crates/glint-ui/src/dialogs/batch_rename/engine.rs
+msgid "Contains invalid Windows characters"
+msgstr "包含无效的 Windows 字符"
+
+#: crates/glint-ui/src/dialogs/batch_rename/engine.rs
+msgid "Reserved Windows device name"
+msgstr "保留的 Windows 设备名"
+
+#: crates/glint-ui/src/dialogs/batch_rename/engine.rs
+msgid "Duplicate target name in batch"
+msgstr "批量中目标名称重复"
+
+#: crates/glint-ui/src/dialogs/batch_rename/engine.rs
+msgid "Already exists in folder"
+msgstr "文件夹中已存在"
+
+#: crates/glint-ui/src/dialogs/batch_rename/model.rs
+msgid "Renamed {what} in {ms} ms"
+msgstr "用时 {ms} 毫秒重命名了 {what}"
+
+#: crates/glint-ui/src/dialogs/batch_rename/model.rs
+msgid "rename of {what}"
+msgstr "{what} 的重命名"
 
 #: crates/glint-ui/src/dialogs/check_sums.rs
 msgid "Checking the files {name} lists…"
