@@ -209,11 +209,13 @@ impl ListFailure {
 }
 
 /// "denied": Windows doesn't let this account open the folder; a share's trouble the folder view helps with (signing in,
-/// waking its server: glint-core's remote/smb.rs); anything else is said in the message.
+/// waking its server: glint-core's remote/smb.rs); "cancelled": reading the archive it's in was stopped, which says
+/// nothing; anything else is said in the message.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FailureKind {
     Denied,
     Share(glint_core::remote::smb::Trouble),
+    Cancelled,
     Other,
 }
 
@@ -446,7 +448,7 @@ pub enum Notice {
     ReadOnly,
     /// `Couldn't open “{name}”` for a file that wouldn't open.
     CouldNotOpenFile { path: String, message: String },
-    /// `Couldn't get access to “{name}”` (not shown for "cancelled").
+    /// `Couldn't get access to “{name}”` (not shown when it was cancelled).
     CouldNotGetAccess { path: String, message: String },
     /// A path typed in the address bar didn't resolve: the message is shown as it is.
     Message(String),

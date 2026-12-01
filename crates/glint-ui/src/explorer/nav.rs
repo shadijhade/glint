@@ -152,14 +152,20 @@ pub(super) enum Landed {
     /// The folder opened.
     Opened,
     /// It couldn't be listed: the message says why.
-    Failed(String),
+    Failed(FailureKind, String),
     /// A newer navigation in the tab won, or the tab was closed meanwhile.
     Superseded,
 }
 
-/// What happens next to a failed navigation, decided by its message (see `navigate`).
-pub(super) fn failure_notice(message: &str, target: &str, tab: TabId, select: &Option<Vec<String>>) -> Option<Notice> {
-    if message == "cancelled" {
+/// What happens next to a failed navigation, decided by its kind and message (see `navigate`).
+pub(super) fn failure_notice(
+    kind: FailureKind,
+    message: &str,
+    target: &str,
+    tab: TabId,
+    select: &Option<Vec<String>>,
+) -> Option<Notice> {
+    if kind == FailureKind::Cancelled {
         // Stopped reading an archive: nothing to report.
         return None;
     }
@@ -403,7 +409,7 @@ impl Explorer {
     }
 
     /// Stop on the archive-reading notice: the first read of the archive `target` is in is cancelled (its
-    /// listing then fails with "cancelled", which says nothing), and the notice isn't shown again meanwhile. The
+    /// listing then fails as cancelled, which says nothing), and the notice isn't shown again meanwhile. The
     /// caller takes the notice down ([`crate::startup`] does) once this has returned.
     pub fn stop_archive_reading(&mut self, target: &str, cx: &mut Context<Self>) {
         cx.default_global::<ReadingStops>().0.insert(stop_key(target));
@@ -450,14 +456,15 @@ impl Explorer {
                         }
                     });
                     if !options.silent
-                        && let Some(notice) = failure_notice(&failure.message, &target, id, &options.select)
+                        && let Some(notice) =
+                            failure_notice(failure.kind, &failure.message, &target, id, &options.select)
                     {
                         cx.emit(ExplorerEvent::Notice(notice));
                     }
                     self.tab_changed(id, cx);
                     // The tab stays where it was: what changed there meanwhile is read now.
                     self.reload_if_waiting(id, true, cx);
-                    return Landed::Failed(failure.message);
+                    return Landed::Failed(failure.kind, failure.message);
                 }
                 return Landed::Superseded;
             }
@@ -1224,19 +1231,23 @@ mod tests {
     }
 
     #[test]
-    fn failures_are_told_by_their_message() {
+    fn failures_are_told_by_their_kind_and_message() {
         let select = None;
-        assert_eq!(failure_notice("cancelled", "C:\\a.zip", TabId(1), &select), None);
+        let other = FailureKind::Other;
+        assert_eq!(
+            failure_notice(FailureKind::Cancelled, "cancelled", "C:\\a.zip", TabId(1), &select),
+            None
+        );
         assert!(matches!(
-            failure_notice("It is password-protected", "C:\\a.zip", TabId(1), &select),
+            failure_notice(other, "It is password-protected", "C:\\a.zip", TabId(1), &select),
             Some(Notice::ArchivePassword { .. })
         ));
         assert!(matches!(
-            failure_notice("7-Zip isn't installed", "C:\\a.iso", TabId(1), &select),
+            failure_notice(other, "7-Zip isn't installed", "C:\\a.iso", TabId(1), &select),
             Some(Notice::NeedsSevenZip { .. })
         ));
         assert!(matches!(
-            failure_notice("Access is denied", "C:\\x", TabId(1), &select),
+            failure_notice(other, "Access is denied", "C:\\x", TabId(1), &select),
             Some(Notice::CannotOpen { .. })
         ));
     }
@@ -1381,7 +1392,7 @@ mod reading_tests {
         rig.reading(20, 100);
         rig.wait(cx, 1000);
         assert_eq!(rig.notes.borrow().len(), 1);
-        // Its listing then fails with "cancelled", which says nothing, and the next time starts clean.
+        // Its listing then fails as cancelled, which says nothing, and the next time starts clean.
         rig.gate.close();
         let _ = cx.foreground_executor().block_test(opening);
         assert_eq!(rig.notes.borrow().len(), 1, "the notice was taken down by Stop itself");

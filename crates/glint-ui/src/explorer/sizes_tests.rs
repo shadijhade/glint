@@ -298,7 +298,7 @@ fn a_run_that_was_replaced_by_a_newer_one_does_not_undo_it(cx: &mut TestAppConte
     assert!(h.go(cx, "C:\\a"));
     let gate = h.disk.hold_sizes();
     h.run(cx, |e, cx| e.calc_sizes(cx));
-    // Core ends the first run when a second starts in the same tab: the first comes back "cancelled".
+    // Core ends the first run when a second starts in the same tab: the first comes back cancelled.
     h.run(cx, |e, cx| e.calc_sizes(cx));
     h.run(cx, |e, _| e.stop_sizes());
     gate.close();

@@ -289,6 +289,7 @@ impl Source for CoreSource {
                 .map_err(|e| ListFailure {
                     kind: match e.kind {
                         "denied" => FailureKind::Denied,
+                        "cancelled" => FailureKind::Cancelled,
                         other => glint_core::remote::smb::Trouble::from_kind(other)
                             .map_or(FailureKind::Other, FailureKind::Share),
                     },

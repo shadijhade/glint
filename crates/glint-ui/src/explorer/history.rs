@@ -326,10 +326,10 @@ impl Explorer {
             let (mut visit, mut path, mut landing) = (visit, path, landing);
             let mut skipped = 0;
             loop {
-                let message = match landing.await {
+                let (kind, message) = match landing.await {
                     Landed::Opened => return true,
                     Landed::Superseded => return false,
-                    Landed::Failed(message) => message,
+                    Landed::Failed(kind, message) => (kind, message),
                 };
                 // A folder that is gone is skipped, saying so: on to the place before it (after it, going forward).
                 let asking = this
@@ -345,7 +345,7 @@ impl Explorer {
                 let next = this
                     .update(cx, |this, cx| {
                         if !gone {
-                            if let Some(notice) = failure_notice(&message, &path, id, &None) {
+                            if let Some(notice) = failure_notice(kind, &message, &path, id, &None) {
                                 cx.emit(ExplorerEvent::Notice(notice));
                             }
                             return None;
