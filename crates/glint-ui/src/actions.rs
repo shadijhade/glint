@@ -337,7 +337,7 @@ pub static BINDINGS: &[Binding] = &[
         "ctrl-shift-h",
         "Workspace",
         ToggleTimeMachine,
-        "Time Machine: scrub this folder back through shadow copies and backups"
+        "Time Machine: scrub this folder back through shadow copies and the change journal"
     ),
     // Not Ctrl+Alt+F: that is Quick search's shortcut, taken from every app, so it never reached the window.
     bind!(

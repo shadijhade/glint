@@ -574,7 +574,9 @@ msgid ""
 msgstr ""
 
 #: crates/glint-ui/src/actions.rs
-msgid "Time Machine: scrub this folder back through shadow copies and backups"
+msgid ""
+"Time Machine: scrub this folder back through shadow copies and the change "
+"journal"
 msgstr ""
 
 #: crates/glint-ui/src/actions.rs
@@ -7372,7 +7374,7 @@ msgid "Newer snapshot (Right arrow)"
 msgstr ""
 
 #: crates/glint-ui/src/components/time_machine/mod.rs
-msgid "Scanning snapshots and backups…"
+msgid "Scanning snapshots…"
 msgstr ""
 
 #: crates/glint-ui/src/components/time_machine/mod.rs

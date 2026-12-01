@@ -1087,7 +1087,7 @@ impl Render for TimeMachineView {
                 .child(
                     div()
                         .text_size(theme::size::XS)
-                        .child(t!("Scanning snapshots and backups…")),
+                        .child(t!("Scanning snapshots…")),
                 )
                 .into_any_element()
         } else if state.moments.is_empty() {

@@ -240,7 +240,7 @@ struct Services {
     selftest: bool,
     /// The instant search service following the app's update.
     service_update: bool,
-    /// The engine's background work: remotes in File Explorer, scheduled backups, Ctrl+Alt+G.
+    /// The engine's background work: cleaning up after removed features and old tools, and Ctrl+Alt+G.
     background: bool,
 }
 

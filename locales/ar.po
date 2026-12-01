@@ -579,8 +579,10 @@ msgid ""
 msgstr "فتح درج السلة أو إغلاقه: ما فيها وما يمكن فعله به"
 
 #: crates/glint-ui/src/actions.rs
-msgid "Time Machine: scrub this folder back through shadow copies and backups"
-msgstr "آلة الزمن: تصفّح ماضي هذا المجلد عبر نُسخ الظل والنسخ الاحتياطية"
+msgid ""
+"Time Machine: scrub this folder back through shadow copies and the change "
+"journal"
+msgstr "آلة الزمن: تصفّح ماضي هذا المجلد عبر نُسخ الظل ودفتر يومية التغييرات"
 
 #: crates/glint-ui/src/actions.rs
 msgid ""
@@ -7716,8 +7718,8 @@ msgid "Newer snapshot (Right arrow)"
 msgstr "لقطة أحدث (السهم الأيسر)"
 
 #: crates/glint-ui/src/components/time_machine/mod.rs
-msgid "Scanning snapshots and backups…"
-msgstr "جارٍ فحص اللقطات والنسخ الاحتياطية…"
+msgid "Scanning snapshots…"
+msgstr "جارٍ فحص اللقطات…"
 
 #: crates/glint-ui/src/components/time_machine/mod.rs
 #: crates/glint-ui/src/dialogs/cleanup/rules.rs
@@ -10776,6 +10778,13 @@ msgstr "هل تريد فتح الملفات ({count})؟"
 #: crates/glint-ui/src/workspace/commands.rs
 msgid "Open {count}"
 msgstr "فتح {count}"
+
+#~ msgid ""
+#~ "Time Machine: scrub this folder back through shadow copies and backups"
+#~ msgstr "آلة الزمن: تصفّح ماضي هذا المجلد عبر نُسخ الظل والنسخ الاحتياطية"
+
+#~ msgid "Scanning snapshots and backups…"
+#~ msgstr "جارٍ فحص اللقطات والنسخ الاحتياطية…"
 
 #~ msgid ""
 #~ "Time Machine: scrub this folder back through shadow copies, Git, and "

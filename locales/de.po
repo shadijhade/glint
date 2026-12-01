@@ -582,9 +582,12 @@ msgstr ""
 "tun kann"
 
 #: crates/glint-ui/src/actions.rs
-msgid "Time Machine: scrub this folder back through shadow copies and backups"
+msgid ""
+"Time Machine: scrub this folder back through shadow copies and the change "
+"journal"
 msgstr ""
-"Zeitmaschine: diesen Ordner durch Schattenkopien und Sicherungen zurückspulen"
+"Zeitmaschine: diesen Ordner durch Schattenkopien und das Änderungsjournal "
+"zurückspulen"
 
 #: crates/glint-ui/src/actions.rs
 msgid ""
@@ -7689,8 +7692,8 @@ msgid "Newer snapshot (Right arrow)"
 msgstr "Neuerer Snapshot (Pfeil rechts)"
 
 #: crates/glint-ui/src/components/time_machine/mod.rs
-msgid "Scanning snapshots and backups…"
-msgstr "Snapshots und Sicherungen werden durchsucht…"
+msgid "Scanning snapshots…"
+msgstr "Snapshots werden durchsucht…"
 
 #: crates/glint-ui/src/components/time_machine/mod.rs
 #: crates/glint-ui/src/dialogs/cleanup/rules.rs
@@ -10629,6 +10632,15 @@ msgstr "{count} Dateien öffnen?"
 #: crates/glint-ui/src/workspace/commands.rs
 msgid "Open {count}"
 msgstr "{count} öffnen"
+
+#~ msgid ""
+#~ "Time Machine: scrub this folder back through shadow copies and backups"
+#~ msgstr ""
+#~ "Zeitmaschine: diesen Ordner durch Schattenkopien und Sicherungen "
+#~ "zurückspulen"
+
+#~ msgid "Scanning snapshots and backups…"
+#~ msgstr "Snapshots und Sicherungen werden durchsucht…"
 
 #~ msgid ""
 #~ "Time Machine: scrub this folder back through shadow copies, Git, and "
