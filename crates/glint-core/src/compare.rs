@@ -7,7 +7,7 @@ use crate::host::async_runtime::{JoinError, spawn_blocking};
 use std::collections::HashMap;
 use std::fs::File;
 use std::io::{self, Read};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Instant;
 
@@ -44,8 +44,8 @@ pub enum Error {
     #[error("stopped after {} files", MAX_FILES)]
     TooManyFiles,
     /// A folder couldn't be listed.
-    #[error("{folder}: {error}")]
-    Folder { folder: String, error: io::Error },
+    #[error("{}: {error}", .folder.display())]
+    Folder { folder: PathBuf, error: io::Error },
     #[error(transparent)]
     Task(#[from] JoinError),
 }
@@ -58,8 +58,8 @@ pub fn cancel_compare() {
 }
 
 pub async fn compare_folders(
-    left: String,
-    right: String,
+    left: PathBuf,
+    right: PathBuf,
     subfolders: bool,
     contents: bool,
     hidden: bool,
@@ -90,7 +90,7 @@ pub struct Options<'a> {
     pub stop: &'a (dyn Fn() -> bool + Sync),
 }
 
-pub fn compare(left: &str, right: &str, options: &Options) -> Result<FolderDiff, Error> {
+pub fn compare(left: &Path, right: &Path, options: &Options) -> Result<FolderDiff, Error> {
     let started = Instant::now();
     let mut diff = FolderDiff::default();
     let mut top = Top::default();
@@ -109,15 +109,15 @@ struct Top {
 /// Compares two folders' items; true when they hold the same things. At the top (`top`), it says how
 /// each item compares, for the panes' rows.
 fn compare_dirs(
-    left: &str,
-    right: &str,
+    left: &Path,
+    right: &Path,
     options: &Options,
     diff: &mut FolderDiff,
     mut top: Option<&mut Top>,
 ) -> Result<bool, Error> {
-    let list = |dir: &str| -> Result<HashMap<String, fsx::Entry>, Error> {
-        let entries = fsx::read_dir(Path::new(dir)).map_err(|error| Error::Folder {
-            folder: dir.into(),
+    let list = |dir: &Path| -> Result<HashMap<String, fsx::Entry>, Error> {
+        let entries = fsx::read_dir(dir).map_err(|error| Error::Folder {
+            folder: dir.to_path_buf(),
             error,
         })?;
         Ok(entries
@@ -128,7 +128,10 @@ fn compare_dirs(
             .collect())
     };
     let (ours, theirs) = (list(left)?, list(right)?);
-    let join = |dir: &str, name: &str| Path::new(dir).join(name).to_string_lossy().into_owned();
+    let copy = |name: &str, from: &Path, to: &Path| Copy {
+        path: from.join(name).to_string_lossy().into_owned(),
+        folder: to.to_string_lossy().into_owned(),
+    };
     let mut same = true;
     for (key, a) in &ours {
         if (options.stop)() {
@@ -136,10 +139,7 @@ fn compare_dirs(
         }
         let Some(b) = theirs.get(key) else {
             same = false;
-            diff.to_right.push(Copy {
-                path: join(left, &a.name),
-                folder: right.into(),
-            });
+            diff.to_right.push(copy(&a.name, left, right));
             if let Some(top) = top.as_deref_mut() {
                 top.left.insert(key.clone(), "unique");
             }
@@ -154,7 +154,7 @@ fn compare_dirs(
             if !options.subfolders || linked {
                 continue;
             }
-            if compare_dirs(&join(left, &a.name), &join(right, &b.name), options, diff, None)? {
+            if compare_dirs(&left.join(&a.name), &right.join(&b.name), options, diff, None)? {
                 ("same", "same")
             } else {
                 ("differ", "differ")
@@ -164,18 +164,12 @@ fn compare_dirs(
             if diff.files > MAX_FILES {
                 return Err(Error::TooManyFiles);
             }
-            compare_files(&join(left, &a.name), a, &join(right, &b.name), b, options.contents)
+            compare_files(&left.join(&a.name), a, &right.join(&b.name), b, options.contents)
         };
         if status == "newer" {
-            diff.to_right.push(Copy {
-                path: join(left, &a.name),
-                folder: right.into(),
-            });
+            diff.to_right.push(copy(&a.name, left, right));
         } else if status == "older" {
-            diff.to_left.push(Copy {
-                path: join(right, &b.name),
-                folder: left.into(),
-            });
+            diff.to_left.push(copy(&b.name, right, left));
         }
         same &= status == "same";
         if let Some(top) = top.as_deref_mut() {
@@ -186,10 +180,7 @@ fn compare_dirs(
     for (key, b) in &theirs {
         if !ours.contains_key(key) {
             same = false;
-            diff.to_left.push(Copy {
-                path: join(right, &b.name),
-                folder: left.into(),
-            });
+            diff.to_left.push(copy(&b.name, right, left));
             if let Some(top) = top.as_deref_mut() {
                 top.right.insert(key.clone(), "unique");
             }
@@ -201,9 +192,9 @@ fn compare_dirs(
 /// How the left file compares with the right one, and the right with the left: by date first (the
 /// newer one is synced), unless the contents are the same.
 fn compare_files(
-    left: &str,
+    left: &Path,
     a: &fsx::Entry,
-    right: &str,
+    right: &Path,
     b: &fsx::Entry,
     contents: bool,
 ) -> (&'static str, &'static str) {
@@ -225,7 +216,7 @@ fn compare_files(
 }
 
 /// Reads both until they differ.
-fn same_contents(left: &str, right: &str) -> io::Result<bool> {
+fn same_contents(left: &Path, right: &Path) -> io::Result<bool> {
     let (mut a, mut b) = (File::open(left)?, File::open(right)?);
     let (mut x, mut y) = (vec![0u8; 1 << 20], vec![0u8; 1 << 20]);
     loop {
@@ -282,7 +273,6 @@ mod tests {
             .set_modified(when)
             .unwrap();
 
-        let (l, r) = (l.to_string_lossy().into_owned(), r.to_string_lossy().into_owned());
         let options = |contents| Options {
             subfolders: true,
             contents,

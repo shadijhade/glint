@@ -629,7 +629,12 @@ fn core_compare(request: DeepRequest) -> Fut<Result<DeepAnswer, String>> {
             exclude,
         } = request;
         core_bridge::run(glint_core::compare::compare_folders(
-            left, right, subfolders, contents, hidden, exclude,
+            left.into(),
+            right.into(),
+            subfolders,
+            contents,
+            hidden,
+            exclude,
         ))
         .await
         .and_then(|answer| answer.map_err(|e| e.to_string()))
