@@ -93,7 +93,7 @@ pub fn extracted(path: &str) -> Option<Option<String>> {
 /// A picture's or video's size and a video's or song's length, as the media reader has them (zero for what it
 /// doesn't say). `None` when it says none of the three.
 pub fn media(path: &str) -> Option<Media> {
-    let details = crate::media::details_now(path)?;
+    let details = crate::media::details_now(Path::new(path))?;
     if details.width.is_none() && details.height.is_none() && details.duration.is_none() {
         return None;
     }

@@ -10,7 +10,7 @@ use lofty::prelude::*;
 use nom_exif::{EntryValue, ExifDateTime, ExifTag, MediaKind, MediaParser, MediaSource, TrackInfoTag};
 use shadui_index::query::{Prop, Taken};
 use std::collections::HashMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 const PICTURES: &[&str] = &[
@@ -58,15 +58,15 @@ const RAW: &[&str] = &[
 ];
 
 /// Returns `(taken_ms, gps_lat_lon)` from a photo or video's EXIF/container metadata.
-pub fn taken_and_place(path: &str) -> (Option<i64>, Option<[f64; 2]>) {
+pub fn taken_and_place(path: &Path) -> (Option<i64>, Option<[f64; 2]>) {
     match picture_or_video(path) {
         Some(d) => (d.taken.map(|ms| ms as i64), d.place),
         None => (None, None),
     }
 }
 
-fn kind_of(path: &str) -> Option<&'static str> {
-    let ext = Path::new(path).extension()?.to_str()?.to_ascii_lowercase();
+fn kind_of(path: &Path) -> Option<&'static str> {
+    let ext = path.extension()?.to_str()?.to_ascii_lowercase();
     if PICTURES.contains(&ext.as_str()) {
         Some("picture")
     } else if VIDEOS.contains(&ext.as_str()) {
@@ -79,7 +79,7 @@ fn kind_of(path: &str) -> Option<&'static str> {
 }
 
 /// A photo's, video's or song's details; None for other files, or when it says nothing.
-pub async fn media_details(path: String) -> Result<Option<MediaDetails>, JoinError> {
+pub async fn media_details(path: PathBuf) -> Result<Option<MediaDetails>, JoinError> {
     spawn_blocking(move || details_kept(&path)).await
 }
 
@@ -91,13 +91,13 @@ static RECENT_SONGS: Mutex<Vec<(SongKey, Option<MediaDetails>)>> = Mutex::new(Ve
 /// A song file as it is now: its path (lowercase), size and date.
 type SongKey = (String, u64, Option<std::time::SystemTime>);
 
-fn details_kept(path: &str) -> Option<MediaDetails> {
+fn details_kept(path: &Path) -> Option<MediaDetails> {
     if kind_of(path) != Some("song") {
         return details(path, true);
     }
     let meta = std::fs::metadata(path).ok();
     let key = (
-        path.to_lowercase(),
+        path.to_string_lossy().to_lowercase(),
         meta.as_ref().map_or(0, |m| m.len()),
         meta.and_then(|m| m.modified().ok()),
     );
@@ -120,14 +120,13 @@ fn details_kept(path: &str) -> Option<MediaDetails> {
 }
 
 /// Many files' details at once, without covers (batch rename, the Date taken sort), four at a time.
-pub async fn media_details_many(paths: Vec<String>) -> Result<Vec<Option<MediaDetails>>, JoinError> {
+pub async fn media_details_many(paths: Vec<PathBuf>) -> Result<Vec<Option<MediaDetails>>, JoinError> {
     spawn_blocking(move || {
         // JPEGs keep what's asked of them in their first bytes: with many, those are read all at once
         // through an I/O ring (ioring.rs) and parsed from memory; a header longer than that, and every
         // other kind, is read from its file.
-        let jpeg = |p: &String| {
-            Path::new(p)
-                .extension()
+        let jpeg = |p: &Path| {
+            p.extension()
                 .and_then(|e| e.to_str())
                 .is_some_and(|e| e.eq_ignore_ascii_case("jpg") || e.eq_ignore_ascii_case("jpeg"))
         };
@@ -195,11 +194,11 @@ fn jpeg_details(bytes: Vec<u8>) -> Option<MediaDetails> {
 
 /// [`media_details`] on the calling thread, without a song's cover: for the aware probes, which run on threads
 /// of their own.
-pub fn details_now(path: &str) -> Option<MediaDetails> {
+pub fn details_now(path: &Path) -> Option<MediaDetails> {
     details(path, false)
 }
 
-fn details(path: &str, cover: bool) -> Option<MediaDetails> {
+fn details(path: &Path, cover: bool) -> Option<MediaDetails> {
     let kind = kind_of(path)?;
     let mut found = match kind {
         "song" => song(path, cover),
@@ -219,7 +218,7 @@ fn details(path: &str, cover: bool) -> Option<MediaDetails> {
             .and_then(picture_or_video_from);
         // A picture's size from its header (EXIF sizes go stale when a photo is resized), but a RAW file's
         // from its EXIF; turned as the photo shows.
-        let raw = Path::new(path)
+        let raw = path
             .extension()
             .and_then(|e| e.to_str())
             .is_some_and(|e| RAW.contains(&e.to_ascii_lowercase().as_str()));
@@ -291,7 +290,7 @@ fn exposure(seconds: f64) -> String {
     }
 }
 
-fn picture_or_video(path: &str) -> Option<MediaDetails> {
+fn picture_or_video(path: &Path) -> Option<MediaDetails> {
     picture_or_video_from(MediaSource::open(path).ok()?)
 }
 
@@ -434,7 +433,7 @@ fn duration(seconds: f64) -> String {
     }
 }
 
-fn song(path: &str, cover: bool) -> Option<MediaDetails> {
+fn song(path: &Path, cover: bool) -> Option<MediaDetails> {
     let file = lofty::read_from_path(path).ok()?;
     let mut out = MediaDetails::default();
     let tag = file.primary_tag().or_else(|| file.first_tag());
@@ -555,7 +554,7 @@ fn facts(path: &str, size: u64, modified: i64) -> Option<Arc<Facts>> {
         return known.clone();
     }
     let lower = |s: Option<String>| s.map(|s| s.to_lowercase());
-    let found = details(path, false).map(|d| {
+    let found = details(Path::new(path), false).map(|d| {
         Arc::new(Facts {
             width: d.width,
             height: d.height,
@@ -652,9 +651,9 @@ mod tests {
                 Some(t.timestamp_millis() as f64)
             )
         );
-        assert_eq!(kind_of("C:\\a\\IMG_1.HEIC"), Some("picture"));
-        assert_eq!(kind_of("C:\\a\\song.flac"), Some("song"));
-        assert_eq!(kind_of("C:\\a\\notes.txt"), None);
+        assert_eq!(kind_of(Path::new("C:\\a\\IMG_1.HEIC")), Some("picture"));
+        assert_eq!(kind_of(Path::new("C:\\a\\song.flac")), Some("song"));
+        assert_eq!(kind_of(Path::new("C:\\a\\notes.txt")), None);
     }
 
     /// A PNG of `w` × `h` with nothing in it but its header: what a picture's size is read from.
@@ -680,12 +679,12 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("wide.png");
         std::fs::write(&path, png(640, 480)).unwrap();
-        let found = details(&path.to_string_lossy(), false).expect("a size to say");
+        let found = details(&path, false).expect("a size to say");
         assert_eq!((found.width, found.height), (Some(640), Some(480)));
         // Not a picture after all, or gone: nothing to say.
         std::fs::write(&path, b"not a picture").unwrap();
-        assert_eq!(details(&path.to_string_lossy(), false), None);
-        assert_eq!(details(&dir.join("gone.png").to_string_lossy(), false), None);
+        assert_eq!(details(&path, false), None);
+        assert_eq!(details(&dir.join("gone.png"), false), None);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -745,7 +744,7 @@ mod tests {
         bytes.extend([0, 0, 0, 3, 0, 0, 0, 2, 8, 2, 0, 0, 0]);
         bytes.extend([0; 4]);
         std::fs::write(&png, &bytes).unwrap();
-        let found = details(png.to_str().unwrap(), false).unwrap();
+        let found = details(&png, false).unwrap();
         assert_eq!((found.width, found.height), (Some(3), Some(2)));
         assert!(matches(
             png.to_str().unwrap(),
@@ -767,7 +766,7 @@ mod tests {
         ] {
             let path = dir.join(name);
             std::fs::write(&path, bytes).unwrap();
-            assert_eq!(details(path.to_str().unwrap(), true), None, "{name}");
+            assert_eq!(details(&path, true), None, "{name}");
         }
         let _ = std::fs::remove_dir_all(&dir);
     }

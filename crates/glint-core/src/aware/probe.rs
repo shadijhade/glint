@@ -7,6 +7,7 @@
 use super::{Answer, Ask, Lane, Media, Part, file, inside, pool, twins};
 use crate::host::ipc::Channel;
 use crate::ioring;
+use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -178,7 +179,7 @@ fn picture_sizes(paths: Vec<String>, stop: &AtomicBool, out: &Channel<Answer>) {
             let asks: Vec<ioring::Ask> = chunk
                 .iter()
                 .map(|path| ioring::Ask {
-                    path,
+                    path: Path::new(path),
                     slices: vec![(0, HEADER)],
                 })
                 .collect();

@@ -45,6 +45,7 @@ use glint_model::entries::{FileEntry, MediaFacts, is_archived, is_recycled};
 use glint_model::format::{format_date, format_full_date};
 use glint_model::marks::Marks;
 use std::collections::{HashMap, HashSet};
+use std::path::PathBuf;
 use std::sync::Arc;
 
 /// How many paths one `tags_read` call is given.
@@ -167,7 +168,7 @@ pub struct CoreMedia;
 impl MediaSource for CoreMedia {
     fn read(&self, paths: Vec<String>) -> Fut<Vec<Option<MediaFacts>>> {
         Box::pin(async move {
-            let found = glint_core::media::media_details_many(paths)
+            let found = glint_core::media::media_details_many(paths.into_iter().map(PathBuf::from).collect())
                 .await
                 .map_err(|e| e.to_string())?;
             Ok(found.iter().map(|details| details.as_ref().map(facts_of)).collect())

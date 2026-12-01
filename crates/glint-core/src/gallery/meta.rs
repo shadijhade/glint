@@ -415,7 +415,7 @@ fn read_one(job: &Job, header: Option<Vec<u8>>) -> Meta {
     });
     let parsed = match from_header {
         Some(p) => Some(p),
-        None => crate::media::details_now(&job.path).map(|d| Parsed {
+        None => crate::media::details_now(Path::new(&job.path)).map(|d| Parsed {
             taken: d.taken.map(|ms| ms as i64),
             place: d.place,
             width: d.width,
@@ -465,7 +465,7 @@ pub fn scan(jobs: &[Job], flush: &(dyn Fn(Vec<(usize, Meta)>) + Sync)) {
                         let asks: Vec<crate::ioring::Ask> = jpegs
                             .iter()
                             .map(|&k| crate::ioring::Ask {
-                                path: &chunk[k].path,
+                                path: Path::new(&chunk[k].path),
                                 slices: vec![(0, HEADER)],
                             })
                             .collect();
@@ -667,7 +667,7 @@ pub(crate) mod tests {
         let bytes = test_jpeg("2021:06:15 12:30:45", Some((35.6762, 139.6503)), (4000, 3000), 5_000);
         let path = dir.join("a.jpg");
         std::fs::write(&path, &bytes).unwrap();
-        let whole = crate::media::details_now(&path.to_string_lossy()).expect("details");
+        let whole = crate::media::details_now(&path).expect("details");
         let parsed = parse_header(bytes.clone(), true).expect("the header holds it");
         assert_eq!(parsed.taken, whole.taken.map(|ms| ms as i64));
         assert!(parsed.taken.is_some_and(|t| t > 0));
@@ -847,7 +847,7 @@ pub(crate) mod tests {
                 for _ in 0..4 {
                     scope.spawn(|| {
                         while let Some(job) = jobs.get(next.fetch_add(1, Ordering::Relaxed)) {
-                            let _ = crate::media::taken_and_place(&job.path);
+                            let _ = crate::media::taken_and_place(Path::new(&job.path));
                         }
                     });
                 }
@@ -875,7 +875,7 @@ pub(crate) mod tests {
         let asks: Vec<crate::ioring::Ask> = jobs
             .iter()
             .map(|j| crate::ioring::Ask {
-                path: &j.path,
+                path: Path::new(&j.path),
                 slices: vec![(0, HEADER)],
             })
             .collect();
@@ -902,7 +902,7 @@ pub(crate) mod tests {
         let t = Instant::now();
         let whole = jobs
             .iter()
-            .filter(|j| crate::media::details_now(&j.path).is_some())
+            .filter(|j| crate::media::details_now(Path::new(&j.path)).is_some())
             .count();
         let parse_file = t.elapsed();
         println!(

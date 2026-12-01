@@ -195,7 +195,7 @@ impl Sources {
                 })
             }),
             media: Rc::new(|path| {
-                let running = core_bridge::run(glint_core::media::media_details(path.to_string()));
+                let running = core_bridge::run(glint_core::media::media_details(path.into()));
                 Box::pin(async move {
                     let details = flat(running.await).ok().flatten()?;
                     Some(Media {

@@ -12,7 +12,7 @@ use std::path::Path;
 
 /// One file's slices: (offset, length) each.
 pub struct Ask<'a> {
-    pub path: &'a str,
+    pub path: &'a Path,
     pub slices: Vec<(u64, u32)>,
 }
 
@@ -88,7 +88,7 @@ pub fn read_many_opts(asks: &[Ask], want_id: bool) -> Option<Vec<Option<Got>>> {
         let handles: Vec<Option<HANDLE>> = batch
             .iter()
             .map(|ask| {
-                let wide: Vec<u16> = Path::new(ask.path).as_os_str().encode_wide_null();
+                let wide: Vec<u16> = ask.path.as_os_str().encode_wide_null();
                 // SAFETY: `wide` ends in a NUL and outlives the call; no security attributes and no template are
                 // passed.
                 unsafe {
@@ -294,7 +294,7 @@ mod tests {
             let path = dir.join(format!("{i}.bin"));
             let bytes: Vec<u8> = (0..10_000u32).map(|b| (b.wrapping_mul(7) ^ i) as u8).collect();
             std::fs::write(&path, &bytes).unwrap();
-            paths.push((path.to_string_lossy().into_owned(), bytes));
+            paths.push((path, bytes));
         }
         let asks: Vec<Ask> = paths
             .iter()
@@ -311,7 +311,7 @@ mod tests {
             })
             .collect::<Vec<_>>();
         missing.push(Ask {
-            path: r"C:\nowhere\at\all.bin",
+            path: Path::new(r"C:\nowhere\at\all.bin"),
             slices: vec![(0, 16)],
         });
         // Windows 11 (build 22000) brought I/O rings: there, finding none means the lookup is broken.

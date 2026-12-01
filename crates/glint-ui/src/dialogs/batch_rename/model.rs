@@ -15,6 +15,7 @@ use glint_model::paths::{base_name, join_path, parent_path};
 use gpui_kit::Task;
 use std::collections::{HashMap, HashSet};
 use std::future::Future;
+use std::path::PathBuf;
 use std::pin::Pin;
 use std::sync::Arc;
 use std::time::Duration;
@@ -50,7 +51,7 @@ pub fn core_source() -> Source {
         }),
         details: Arc::new(|paths| {
             Box::pin(async move {
-                let found = glint_core::media::media_details_many(paths)
+                let found = glint_core::media::media_details_many(paths.into_iter().map(PathBuf::from).collect())
                     .await
                     .map_err(|e| e.to_string())?;
                 Ok(found.into_iter().map(|d| d.map(Media::from)).collect())

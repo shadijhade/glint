@@ -63,7 +63,7 @@ impl PlayerSources {
                 Box::pin(async move { running.await.flatten() })
             }),
             cover: Rc::new(move |path| {
-                let running = core_bridge::run(glint_core::media::media_details(path.to_string()));
+                let running = core_bridge::run(glint_core::media::media_details(path.into()));
                 let renderer = renderer.clone();
                 Box::pin(async move {
                     let cover = running.await.ok()?.ok()??.cover?;
