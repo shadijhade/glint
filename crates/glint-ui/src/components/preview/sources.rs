@@ -244,7 +244,7 @@ impl Sources {
                 Box::pin(async move { flat(running.await) })
             }),
             ocr: Rc::new(|path| {
-                let running = core_bridge::run(glint_core::ocr::ocr_text(path.to_string()));
+                let running = core_bridge::run(glint_core::ocr::ocr_text(path.into()));
                 Box::pin(async move { flat(running.await) })
             }),
             reveal: Rc::new(reveal_in_file_explorer),

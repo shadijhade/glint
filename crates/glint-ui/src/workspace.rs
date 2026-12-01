@@ -1436,7 +1436,7 @@ impl Workspace {
     /// "Copy the text in it": what Windows reads in the picture, on the clipboard.
     fn copy_text_in(path: String, window: &mut Window, cx: &mut Context<Self>) {
         cx.spawn_in(window, async move |_, cx| {
-            let lines = core_bridge::run(glint_core::ocr::ocr_text(path))
+            let lines = core_bridge::run(glint_core::ocr::ocr_text(path.into()))
                 .await
                 .and_then(|inner| inner.map_err(|e| e.to_string()));
             let _ = cx.update(|window, cx| {

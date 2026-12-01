@@ -126,7 +126,7 @@ pub fn read(path: &str) -> Result<Lines, Error> {
         "xlsx" | "xlsm" | "xlsb" | "xls" | "ods" => sheets(path)?,
         "epub" => epub(path)?,
         // Images too (OCR): the text Windows reads in a picture, a line each.
-        ext if crate::ocr::PICTURES.contains(&ext) => crate::ocr::lines(path)?
+        ext if crate::ocr::PICTURES.contains(&ext) => crate::ocr::lines(Path::new(path))?
             .into_iter()
             .enumerate()
             .map(|(i, line)| (format!("line {}", i + 1), line))

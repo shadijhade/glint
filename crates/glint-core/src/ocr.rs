@@ -5,6 +5,7 @@
 
 use crate::host::async_runtime::{JoinError, spawn_blocking};
 use crate::shell::WindowsError;
+use std::path::{Path, PathBuf};
 use windows::Win32::Foundation::E_FAIL;
 use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx};
 use windows::core::HSTRING;
@@ -27,7 +28,7 @@ pub const PICTURES: &[&str] = &[
 
 /// The lines of text in a picture, as Windows reads them (turned as its EXIF says, made smaller first if
 /// it's bigger than OCR takes).
-pub fn lines(path: &str) -> Result<Vec<String>, Error> {
+pub fn lines(path: &Path) -> Result<Vec<String>, Error> {
     use windows::Graphics::Imaging::{
         BitmapAlphaMode, BitmapDecoder, BitmapPixelFormat, BitmapTransform, ColorManagementMode, ExifOrientationMode,
     };
@@ -87,7 +88,7 @@ pub fn lines(path: &str) -> Result<Vec<String>, Error> {
 }
 
 /// A picture's text, a line each, for Copy text.
-pub async fn ocr_text(path: String) -> Result<Vec<String>, Error> {
+pub async fn ocr_text(path: PathBuf) -> Result<Vec<String>, Error> {
     spawn_blocking(move || lines(&path)).await?
 }
 
@@ -114,12 +115,12 @@ mod tests {
         if !made.is_ok_and(|s| s.success()) {
             return;
         }
-        match lines(png.to_str().unwrap()) {
+        match lines(&png) {
             Ok(lines) => assert_eq!(lines, ["Glint reads pictures", "Invoice 2026-10-24"]),
             Err(e @ Error::NoLanguage) => eprintln!("skipped: {e}"),
             Err(e) => panic!("{e}"),
         }
-        assert!(lines(dir.join("missing.png").to_str().unwrap()).is_err());
+        assert!(lines(&dir.join("missing.png")).is_err());
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
