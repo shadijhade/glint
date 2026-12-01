@@ -10,7 +10,7 @@ fn a_catalog_file_stands_in_for_the_built_in_one() {
 
     let unnamed = folder.join("chinese.po");
     std::fs::write(&unnamed, "").unwrap();
-    let error = i18n::use_catalog_file(&unnamed).unwrap_err();
+    let error = i18n::use_catalog_file(&unnamed).unwrap_err().to_string();
     assert!(
         error.ends_with("the file's name says no language Glint speaks"),
         "{error}"
@@ -47,7 +47,21 @@ fn a_catalog_file_stands_in_for_the_built_in_one() {
         i18n::translate(Language::En, "A text only this file has"),
         "A text only this file has"
     );
-    assert!(i18n::use_catalog_file(&file).unwrap_err().contains("already read"));
+    let error = i18n::use_catalog_file(&file).unwrap_err().to_string();
+    assert_eq!(error, "a catalog file was already read");
+
+    let broken = folder.join("de.po");
+    let error = i18n::use_catalog_file(&broken).unwrap_err().to_string();
+    assert!(error.starts_with(&format!("{}: ", broken.display())), "{error}");
+    std::fs::write(&broken, "msgid \"a\"\n").unwrap();
+    let error = i18n::use_catalog_file(&broken).unwrap_err().to_string();
+    assert_eq!(
+        error,
+        format!(
+            "{}, line 1: msgid without a msgstr at the end of the file",
+            broken.display()
+        )
+    );
 
     std::fs::remove_dir_all(&folder).ok();
 }

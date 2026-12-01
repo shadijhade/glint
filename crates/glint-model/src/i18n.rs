@@ -22,9 +22,12 @@
 //! so the extractor finds them; [`crate::format::plural`]'s nouns it finds by themselves.
 
 use crate::cut::Cut;
+use crate::po::ParseError;
 use std::borrow::Cow;
 use std::collections::HashMap;
-use std::path::Path;
+use std::fmt;
+use std::io;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU8, Ordering};
 use std::sync::{LazyLock, Mutex, OnceLock};
 
@@ -204,19 +207,43 @@ pub struct CatalogFile {
     pub left_out: Vec<String>,
 }
 
+/// Why [`use_catalog_file`] couldn't use a file.
+#[derive(Debug)]
+pub enum CatalogError {
+    /// Its name isn't a language Glint has ("zh-CN.po").
+    Name(PathBuf),
+    Read(PathBuf, io::Error),
+    Parse(PathBuf, ParseError),
+    /// Another catalog file was read before it.
+    AlreadyRead,
+}
+
+impl fmt::Display for CatalogError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Name(path) => write!(f, "{}: the file's name says no language Glint speaks", path.display()),
+            Self::Read(path, error) => write!(f, "{}: {error}", path.display()),
+            Self::Parse(path, error) => write!(f, "{}, {error}", path.display()),
+            Self::AlreadyRead => f.write_str("a catalog file was already read"),
+        }
+    }
+}
+
+impl std::error::Error for CatalogError {}
+
 /// Reads a catalog file (`GLINT_LANGUAGE=D:\work\zh-CN.po`) for its language, named by the file ("zh-CN.po"),
 /// to read instead of the one built in: a translator's latest work in Glint as installed. Its entries are kept
 /// as build.rs keeps them ([`crate::po::usable`]). Once per run, at start, before [`set_current`].
-pub fn use_catalog_file(path: &Path) -> Result<CatalogFile, String> {
+pub fn use_catalog_file(path: &Path) -> Result<CatalogFile, CatalogError> {
     let stem = path
         .file_stem()
         .map(|stem| stem.to_string_lossy().into_owned())
         .unwrap_or_default();
     let language = Language::from_code(&stem)
         .filter(|language| !matches!(language, Language::En | Language::Pseudo))
-        .ok_or_else(|| format!("{}: the file's name says no language Glint speaks", path.display()))?;
-    let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
-    let catalog = crate::po::parse(&text).map_err(|e| format!("{}, {e}", path.display()))?;
+        .ok_or_else(|| CatalogError::Name(path.into()))?;
+    let text = std::fs::read_to_string(path).map_err(|e| CatalogError::Read(path.into(), e))?;
+    let catalog = crate::po::parse(&text).map_err(|e| CatalogError::Parse(path.into(), e))?;
     let (kept, rejected) = crate::po::usable(catalog);
     let table: Vec<(&'static str, &'static str)> = kept
         .into_iter()
@@ -230,7 +257,7 @@ pub fn use_catalog_file(path: &Path) -> Result<CatalogFile, String> {
     let translated = table.len();
     FROM_FILE
         .set((language, Box::leak(table.into_boxed_slice())))
-        .map_err(|_| "a catalog file was already read".to_string())?;
+        .map_err(|_| CatalogError::AlreadyRead)?;
     let left_out = rejected
         .into_iter()
         .map(|r| format!("line {}: {:?}: {}", r.line, r.english, r.why))

@@ -8,6 +8,8 @@
 //! text with the form as its `msgctxt` ([`COUNT_FORMS`]). Any other `msgctxt`, and gettext's own plural forms,
 //! are read so they can be reported, not used.
 
+use std::fmt;
+
 /// The forms a count takes besides "one" and "other", by CLDR's names: a catalog gives them as entries of the
 /// "other" text ("{n} files") with the form as the `msgctxt`. Glint asks for one when its language's rules say
 /// so (`i18n::count_form`), and a form the catalog lacks shows the "other" text.
@@ -42,6 +44,65 @@ pub struct Catalog {
     pub entries: Vec<Entry>,
 }
 
+/// Why a catalog can't be read, and on which line.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ParseError {
+    /// The line, counted from 1.
+    pub line: usize,
+    /// What is wrong with it.
+    pub problem: Problem,
+}
+
+impl fmt::Display for ParseError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "line {}: {}", self.line, self.problem)
+    }
+}
+
+impl std::error::Error for ParseError {}
+
+/// What is wrong with a line of a catalog.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Problem {
+    PluralBeforeId,
+    SecondId,
+    /// `msgstr[` without its `]`.
+    OpenForm,
+    StrBeforeId,
+    /// A quoted line with no string before it to go on from.
+    StrayString,
+    /// Another entry starts before this one's `msgstr`.
+    NoStr,
+    NoStrAtEnd,
+    /// The whole line isn't something a catalog has.
+    Unknown(String),
+    NotQuoted(String),
+    /// A `\` before a character that isn't escaped in a catalog.
+    Escape(char),
+    LoneBackslash,
+    /// A quote inside this string has no `\` before it.
+    BareQuote(String),
+}
+
+impl fmt::Display for Problem {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::PluralBeforeId => f.write_str("msgid_plural before msgid"),
+            Self::SecondId => f.write_str("a second msgid before this entry's msgstr"),
+            Self::OpenForm => f.write_str("msgstr[ without its ]"),
+            Self::StrBeforeId => f.write_str("msgstr before msgid"),
+            Self::StrayString => f.write_str("a string that goes on from nothing"),
+            Self::NoStr => f.write_str("msgid without a msgstr"),
+            Self::NoStrAtEnd => f.write_str("msgid without a msgstr at the end of the file"),
+            Self::Unknown(line) => write!(f, "can't read {line:?}"),
+            Self::NotQuoted(text) => write!(f, "expected a string in quotes, found {text:?}"),
+            Self::Escape(c) => write!(f, "\\{c} isn't an escape Glint's catalogs use"),
+            Self::LoneBackslash => f.write_str("the string ends in a lone \\"),
+            Self::BareQuote(text) => write!(f, "a \" inside {text:?} needs a \\ before it"),
+        }
+    }
+}
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Field {
     Context,
@@ -63,7 +124,7 @@ struct Partial {
 }
 
 /// Reads a catalog. An error says where: "line 12: …".
-pub fn parse(text: &str) -> Result<Catalog, String> {
+pub fn parse(text: &str) -> Result<Catalog, ParseError> {
     let mut catalog = Catalog::default();
     let mut entry = Partial::default();
     let mut field: Option<Field> = None;
@@ -94,32 +155,32 @@ pub fn parse(text: &str) -> Result<Catalog, String> {
             // Comments, references, earlier English (`#|`), and obsolete entries (`#~`), which are left out.
             continue;
         }
-        let at = |message: &str| format!("line {number}: {message}");
+        let at = |problem| ParseError { line: number, problem };
         if let Some(rest) = line.strip_prefix("msgctxt") {
-            entry.context = Some(unquote(rest.trim()).map_err(|e| at(&e))?);
+            entry.context = Some(unquote(rest.trim()).map_err(at)?);
             field = Some(Field::Context);
         } else if let Some(rest) = line.strip_prefix("msgid_plural") {
             if entry.english.is_none() {
-                return Err(at("msgid_plural before msgid"));
+                return Err(at(Problem::PluralBeforeId));
             }
             entry.plural = true;
-            plural = unquote(rest.trim()).map_err(|e| at(&e))?;
+            plural = unquote(rest.trim()).map_err(at)?;
             field = Some(Field::Plural);
         } else if let Some(rest) = line.strip_prefix("msgid") {
             if entry.english.is_some() {
-                return Err(at("a second msgid before this entry's msgstr"));
+                return Err(at(Problem::SecondId));
             }
-            entry.english = Some(unquote(rest.trim()).map_err(|e| at(&e))?);
+            entry.english = Some(unquote(rest.trim()).map_err(at)?);
             entry.line = number;
             field = Some(Field::Id);
         } else if let Some(rest) = line.strip_prefix("msgstr[") {
             let Some((form, value)) = rest.split_once(']') else {
-                return Err(at("msgstr[ without its ]"));
+                return Err(at(Problem::OpenForm));
             };
             if entry.english.is_none() {
-                return Err(at("msgstr before msgid"));
+                return Err(at(Problem::StrBeforeId));
             }
-            let value = unquote(value.trim()).map_err(|e| at(&e))?;
+            let value = unquote(value.trim()).map_err(at)?;
             if form.trim() == "0" {
                 entry.translation = Some(value);
                 field = Some(Field::Str);
@@ -129,43 +190,46 @@ pub fn parse(text: &str) -> Result<Catalog, String> {
             }
         } else if let Some(rest) = line.strip_prefix("msgstr") {
             if entry.english.is_none() {
-                return Err(at("msgstr before msgid"));
+                return Err(at(Problem::StrBeforeId));
             }
-            entry.translation = Some(unquote(rest.trim()).map_err(|e| at(&e))?);
+            entry.translation = Some(unquote(rest.trim()).map_err(at)?);
             field = Some(Field::Str);
         } else if line.starts_with('"') {
-            let more = unquote(line).map_err(|e| at(&e))?;
+            let more = unquote(line).map_err(at)?;
             let target = match field {
                 Some(Field::Context) => entry.context.get_or_insert_with(String::new),
                 Some(Field::Id) => entry.english.get_or_insert_with(String::new),
                 Some(Field::Plural) => &mut plural,
                 Some(Field::Str) => entry.translation.get_or_insert_with(String::new),
                 Some(Field::OtherForm) => &mut other,
-                None => return Err(at("a string that goes on from nothing")),
+                None => return Err(at(Problem::StrayString)),
             };
             target.push_str(&more);
         } else {
-            return Err(at(&format!("can't read {line:?}")));
+            return Err(at(Problem::Unknown(line.to_string())));
         }
     }
     if entry.english.is_some() {
         if entry.translation.is_none() {
-            return Err(format!(
-                "line {}: msgid without a msgstr at the end of the file",
-                entry.line
-            ));
+            return Err(ParseError {
+                line: entry.line,
+                problem: Problem::NoStrAtEnd,
+            });
         }
         finish(&mut catalog, entry)?;
     }
     Ok(catalog)
 }
 
-fn finish(catalog: &mut Catalog, entry: Partial) -> Result<(), String> {
+fn finish(catalog: &mut Catalog, entry: Partial) -> Result<(), ParseError> {
     let Some(english) = entry.english else {
         return Ok(());
     };
     let Some(translation) = entry.translation else {
-        return Err(format!("line {}: msgid without a msgstr", entry.line));
+        return Err(ParseError {
+            line: entry.line,
+            problem: Problem::NoStr,
+        });
     };
     // The header: the catalog's language and the tools that wrote it, which Glint doesn't need.
     if english.is_empty() && entry.context.is_none() {
@@ -183,11 +247,11 @@ fn finish(catalog: &mut Catalog, entry: Partial) -> Result<(), String> {
 }
 
 /// A quoted PO string's text: `"a \"b\"\n"` is `a "b"` and a line break.
-fn unquote(quoted: &str) -> Result<String, String> {
+fn unquote(quoted: &str) -> Result<String, Problem> {
     let inner = quoted
         .strip_prefix('"')
         .and_then(|rest| rest.strip_suffix('"'))
-        .ok_or_else(|| format!("expected a string in quotes, found {quoted:?}"))?;
+        .ok_or_else(|| Problem::NotQuoted(quoted.to_string()))?;
     let mut out = String::with_capacity(inner.len());
     let mut chars = inner.chars();
     while let Some(c) = chars.next() {
@@ -198,10 +262,10 @@ fn unquote(quoted: &str) -> Result<String, String> {
                 Some('r') => out.push('\r'),
                 Some('"') => out.push('"'),
                 Some('\\') => out.push('\\'),
-                Some(other) => return Err(format!("\\{other} isn't an escape Glint's catalogs use")),
-                None => return Err("the string ends in a lone \\".to_string()),
+                Some(other) => return Err(Problem::Escape(other)),
+                None => return Err(Problem::LoneBackslash),
             },
-            '"' => return Err(format!("a \" inside {quoted:?} needs a \\ before it")),
+            '"' => return Err(Problem::BareQuote(quoted.to_string())),
             c => out.push(c),
         }
     }
@@ -432,26 +496,35 @@ msgstr[0] "{n} 个文件"
 
     #[test]
     fn says_where_a_catalog_is_broken() {
+        let broken = |text: &str| parse(text).unwrap_err().to_string();
         assert_eq!(
-            parse("msgid \"a\"\nmsgstr \"b").unwrap_err(),
+            broken("msgid \"a\"\nmsgstr \"b"),
             "line 2: expected a string in quotes, found \"\\\"b\""
         );
         assert_eq!(
-            parse("msgid \"a\"\n").unwrap_err(),
+            broken("msgid \"a\"\n"),
             "line 1: msgid without a msgstr at the end of the file"
         );
-        assert_eq!(parse("msgstr \"b\"\n").unwrap_err(), "line 1: msgstr before msgid");
+        assert_eq!(broken("msgstr \"b\"\n"), "line 1: msgstr before msgid");
         assert_eq!(
-            parse("msgid \"a\\q\"\nmsgstr \"\"\n").unwrap_err(),
+            broken("msgid \"a\\q\"\nmsgstr \"\"\n"),
             "line 1: \\q isn't an escape Glint's catalogs use"
         );
         assert_eq!(
-            parse("msgid \"a\"\nmsgstr \"\"\nnonsense\n").unwrap_err(),
+            broken("msgid \"a\"\nmsgstr \"\"\nnonsense\n"),
             "line 3: can't read \"nonsense\""
         );
+        assert_eq!(broken("\"stray\"\n"), "line 1: a string that goes on from nothing");
         assert_eq!(
-            parse("\"stray\"\n").unwrap_err(),
-            "line 1: a string that goes on from nothing"
+            broken("msgid \"a\"\nmsgid_plural \"b\"\nmsgid \"c\"\n"),
+            "line 3: a second msgid before this entry's msgstr"
+        );
+        assert_eq!(broken("msgid_plural \"b\"\n"), "line 1: msgid_plural before msgid");
+        assert_eq!(broken("msgid \"a\"\nmsgstr[0 \"b\"\n"), "line 2: msgstr[ without its ]");
+        assert_eq!(broken("msgid \"a\\\"\n"), "line 1: the string ends in a lone \\");
+        assert_eq!(
+            broken("msgid \"a\"b\"\n"),
+            "line 1: a \" inside \"\\\"a\\\"b\\\"\" needs a \\ before it"
         );
         assert!(parse("").unwrap().entries.is_empty());
         // Windows line ends are fine.
