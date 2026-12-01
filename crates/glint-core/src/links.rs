@@ -48,9 +48,9 @@ pub enum Error {
 
 impl Error {
     /// Says which item an error is about.
-    fn item(path: &str) -> impl FnOnce(io::Error) -> Error {
+    fn item(path: &Path) -> impl FnOnce(io::Error) -> Error {
         move |error| Error::Item {
-            path: path.to_string(),
+            path: path.to_string_lossy().into_owned(),
             error,
         }
     }
@@ -90,22 +90,24 @@ pub struct Report {
 }
 
 /// Links every source into `dest`, on a thread of its own. Nothing is replaced.
-pub async fn paste_as_links(sources: Vec<String>, dest: String) -> Result<Report, JoinError> {
+pub async fn paste_as_links(sources: Vec<PathBuf>, dest: PathBuf) -> Result<Report, JoinError> {
     spawn_blocking(move || make_links(&sources, &dest)).await
 }
 
 /// Takes links made by [`paste_as_links`] away again, each by its own kind of removal (see the module's note).
-pub async fn undo_links(paths: Vec<String>) -> Result<(), Error> {
+pub async fn undo_links(paths: Vec<PathBuf>) -> Result<(), Error> {
     spawn_blocking(move || remove_links(&paths)).await?
 }
 
 /// The synchronous work of [`paste_as_links`].
-pub fn make_links(sources: &[String], dest: &str) -> Report {
+pub fn make_links(sources: &[PathBuf], dest: &Path) -> Report {
     let mut report = Report::default();
     for source in sources {
         match make_link(source, dest) {
             Ok(made) => report.made.push(made),
-            Err(why) => report.failed.push((source.clone(), why.to_string())),
+            Err(why) => report
+                .failed
+                .push((source.to_string_lossy().into_owned(), why.to_string())),
         }
     }
     report
@@ -130,31 +132,32 @@ fn free_in(dest: &Path, name: &str, dir: bool) -> Result<PathBuf, fsx::Error> {
         .ok_or(fsx::Error::NoFreeName)
 }
 
-fn make_link(source: &str, dest: &str) -> Result<Made, Error> {
+fn make_link(source: &Path, dest: &Path) -> Result<Made, Error> {
     let meta = std::fs::metadata(source).map_err(Error::item(source))?;
-    let name = Path::new(source)
+    let name = source
         .file_name()
         .map(|n| n.to_string_lossy().into_owned())
         .ok_or(Error::Drive)?;
-    let dest_path = Path::new(dest);
+    let source_text = source.to_string_lossy();
+    let dest_text = dest.to_string_lossy();
     let made = |link: &Path, kind| Made {
         path: link.to_string_lossy().into_owned(),
-        target: source.to_string(),
+        target: source_text.to_string(),
         kind,
     };
     if meta.is_dir() {
         // A junction points at a local folder; a folder on a share can only be reached by a shortcut.
-        if !local(source) {
-            let link = free_in(dest_path, &format!("{name}.lnk"), false)?;
+        if !local(&source_text) {
+            let link = free_in(dest, &format!("{name}.lnk"), false)?;
             shortcut(source, &link)?;
             return Ok(made(&link, Kind::Shortcut));
         }
-        let link = free_in(dest_path, &name, true)?;
+        let link = free_in(dest, &name, true)?;
         junction(source, &link)?;
         return Ok(made(&link, Kind::Junction));
     }
-    if same_drive(source, dest) {
-        let link = free_in(dest_path, &name, false)?;
+    if same_drive(&source_text, &dest_text) {
+        let link = free_in(dest, &name, false)?;
         match std::fs::hard_link(source, &link) {
             Ok(()) => return Ok(made(&link, Kind::Hardlink)),
             // A drive that keeps no hardlinks clones the file where it can, else takes a shortcut (FAT, exFAT);
@@ -168,7 +171,7 @@ fn make_link(source: &str, dest: &str) -> Result<Made, Error> {
             Err(e) => return Err(Error::item(source)(e)),
         }
     }
-    let link = free_in(dest_path, &format!("{name}.lnk"), false)?;
+    let link = free_in(dest, &format!("{name}.lnk"), false)?;
     shortcut(source, &link)?;
     Ok(made(&link, Kind::Shortcut))
 }
@@ -185,7 +188,7 @@ fn unsupported(e: &io::Error) -> bool {
 }
 
 /// `mklink /J link target`. A drive that can't hold a junction (FAT, exFAT, a share) is told in plain words.
-fn junction(target: &str, link: &Path) -> Result<(), Error> {
+fn junction(target: &Path, link: &Path) -> Result<(), Error> {
     use std::os::windows::process::CommandExt;
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
     let output = std::process::Command::new("cmd")
@@ -210,23 +213,23 @@ fn junction(target: &str, link: &Path) -> Result<(), Error> {
 }
 
 /// Writes a `.lnk` at `link` that points at `target`.
-fn shortcut(target: &str, link: &Path) -> Result<(), Error> {
+fn shortcut(target: &Path, link: &Path) -> Result<(), Error> {
     use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance, IPersistFile};
     use windows::Win32::UI::Shell::{IShellLinkW, ShellLink};
     use windows::core::{HSTRING, Interface};
-    let (target, link) = (target.to_string(), link.to_path_buf());
+    let (target, link) = (target.to_path_buf(), link.to_path_buf());
     // SAFETY: this runs on `in_sta`'s thread, where COM is initialized; the interfaces are the live ones just made, and
     // every string is a NUL-terminated `HSTRING` that lives until its call returns.
     shell::in_sta(move || unsafe {
         let shell_link: IShellLinkW =
             CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER).map_err(|e| Error::NoShortcut(e.into()))?;
         shell_link
-            .SetPath(&HSTRING::from(target.as_str()))
+            .SetPath(&HSTRING::from(target.as_path()))
             .map_err(|e| Error::Shortcut {
-                path: target.clone(),
+                path: target.to_string_lossy().into_owned(),
                 error: e.into(),
             })?;
-        if let Some(folder) = Path::new(&target).parent().filter(|_| Path::new(&target).is_file()) {
+        if let Some(folder) = target.parent().filter(|_| target.is_file()) {
             let _ = shell_link.SetWorkingDirectory(&HSTRING::from(folder));
         }
         shell_link
@@ -241,9 +244,9 @@ fn shortcut(target: &str, link: &Path) -> Result<(), Error> {
 
 /// Removes the links at `paths`, and only the links (see the module's note). The first that can't be removed
 /// stops the rest and is told.
-pub fn remove_links(paths: &[String]) -> Result<(), Error> {
+pub fn remove_links(paths: &[PathBuf]) -> Result<(), Error> {
     for path in paths {
-        remove_link(Path::new(path)).map_err(Error::item(path))?;
+        remove_link(path).map_err(Error::item(path))?;
     }
     Ok(())
 }
@@ -274,7 +277,7 @@ fn remove_link(path: &Path) -> io::Result<()> {
 
 /// Whether `path`'s volume clones blocks (ReFS, a Dev Drive): a file's clone shares its space until
 /// either changes.
-fn clones_supported(path: &str) -> bool {
+fn clones_supported(path: &Path) -> bool {
     reflink_copy::check_reflink_support(path, path)
         .is_ok_and(|support| support == reflink_copy::ReflinkSupport::Supported)
 }
@@ -290,10 +293,6 @@ mod tests {
         dir
     }
 
-    fn text(path: &Path) -> String {
-        path.to_string_lossy().into_owned()
-    }
-
     #[test]
     fn a_folder_becomes_a_junction_and_undoing_it_keeps_every_file_in_the_target() {
         let dir = scratch("junction");
@@ -304,7 +303,7 @@ mod tests {
         let dest = dir.join("dest");
         std::fs::create_dir(&dest).unwrap();
 
-        let report = make_links(&[text(&target)], &text(&dest));
+        let report = make_links(std::slice::from_ref(&target), &dest);
         assert!(report.failed.is_empty(), "{:?}", report.failed);
         assert_eq!(report.made.len(), 1);
         assert_eq!(report.made[0].kind, Kind::Junction);
@@ -313,7 +312,7 @@ mod tests {
         assert_eq!(std::fs::read_to_string(link.join("one.txt")).unwrap(), "1");
         assert_eq!(std::fs::read_to_string(link.join("sub").join("two.txt")).unwrap(), "2");
 
-        remove_links(&[text(&link)]).unwrap();
+        remove_links(std::slice::from_ref(&link)).unwrap();
         assert!(std::fs::symlink_metadata(&link).is_err(), "the link is gone");
         // The folder it pointed to, and everything in it, is untouched.
         assert_eq!(std::fs::read_to_string(target.join("one.txt")).unwrap(), "1");
@@ -330,7 +329,7 @@ mod tests {
         let folder = dir.join("real");
         std::fs::create_dir(&folder).unwrap();
         std::fs::write(folder.join("keep.txt"), "k").unwrap();
-        assert!(remove_links(&[text(&folder)]).is_err());
+        assert!(remove_links(std::slice::from_ref(&folder)).is_err());
         assert!(folder.join("keep.txt").exists());
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -341,16 +340,16 @@ mod tests {
         let source = dir.join("a.txt");
         std::fs::write(&source, "same").unwrap();
         // Into its own folder: the name is taken, so it is numbered.
-        let first = make_links(&[text(&source)], &text(&dir));
+        let first = make_links(std::slice::from_ref(&source), &dir);
         assert_eq!(first.made[0].kind, Kind::Hardlink);
         assert!(first.made[0].path.ends_with("a (2).txt"));
-        let second = make_links(&[text(&source)], &text(&dir));
+        let second = make_links(std::slice::from_ref(&source), &dir);
         assert!(second.made[0].path.ends_with("a (3).txt"));
         // One file with several names: a write through one shows in the others.
         std::fs::write(&source, "changed").unwrap();
         assert_eq!(std::fs::read_to_string(&first.made[0].path).unwrap(), "changed");
         // Taking a hardlink back leaves the original.
-        remove_links(&[first.made[0].path.clone()]).unwrap();
+        remove_links(&[PathBuf::from(&first.made[0].path)]).unwrap();
         assert_eq!(std::fs::read_to_string(&source).unwrap(), "changed");
         assert!(std::fs::symlink_metadata(&first.made[0].path).is_err());
         let _ = std::fs::remove_dir_all(&dir);
@@ -362,7 +361,7 @@ mod tests {
         let source = dir.join("b.txt");
         std::fs::write(&source, "b").unwrap();
         let link = dir.join("b.txt.lnk");
-        shortcut(&text(&source), &link).unwrap();
+        shortcut(&source, &link).unwrap();
         assert!(link.is_file());
         // The same file, not the same spelling: %TEMP% can be an 8.3 path (GitHub's runner has C:\Users\RUNNER~1)
         // and a shortcut keeps the long one.
@@ -377,7 +376,7 @@ mod tests {
             crate::recent::link_target(&link)
         });
         assert_eq!(on_lane, Some(target));
-        remove_links(&[text(&link)]).unwrap();
+        remove_links(std::slice::from_ref(&link)).unwrap();
         assert!(!link.exists());
         assert_eq!(std::fs::read_to_string(&source).unwrap(), "b");
         let _ = std::fs::remove_dir_all(&dir);
@@ -390,7 +389,7 @@ mod tests {
         std::fs::write(&source, "c").unwrap();
         let dest = dir.join("dest");
         std::fs::create_dir(&dest).unwrap();
-        let report = make_links(&[text(&dir.join("gone.txt")), text(&source)], &text(&dest));
+        let report = make_links(&[dir.join("gone.txt"), source.clone()], &dest);
         assert_eq!(report.failed.len(), 1);
         assert_eq!(report.made.len(), 1);
         let _ = std::fs::remove_dir_all(&dir);
@@ -399,7 +398,7 @@ mod tests {
     #[test]
     fn taking_back_a_link_that_is_already_gone_is_fine() {
         let dir = scratch("gone");
-        assert!(remove_links(&[text(&dir.join("nothing"))]).is_ok());
+        assert!(remove_links(&[dir.join("nothing")]).is_ok());
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -412,7 +411,7 @@ mod tests {
         std::fs::write(dir.join("one.txt"), "1").unwrap();
         let dest = dir.join("dest");
         std::fs::create_dir(&dest).unwrap();
-        let report = make_links(&[text(&dir.join("one.txt"))], &text(&dest));
+        let report = make_links(&[dir.join("one.txt")], &dest);
         assert_eq!(report.made[0].kind, Kind::Hardlink);
         let _ = std::fs::remove_dir_all(&dir);
     }

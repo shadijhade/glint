@@ -15,6 +15,7 @@ use glint_model::paths::base_name;
 #[cfg(test)]
 use gpui_kit::App;
 use gpui_kit::{Context, Global, Task};
+use std::path::PathBuf;
 use std::sync::Arc;
 
 /// glint-core, running the steps that are not Windows' file engine.
@@ -34,7 +35,9 @@ impl UndoRunner for CoreRunner {
     }
 
     fn remove_links(&self, paths: Vec<String>) -> UndoFut<Result<(), String>> {
-        let call = core_bridge::run(glint_core::links::undo_links(paths));
+        let call = core_bridge::run(glint_core::links::undo_links(
+            paths.into_iter().map(PathBuf::from).collect(),
+        ));
         Box::pin(async move { call.await?.map_err(|e| e.to_string()) })
     }
 
