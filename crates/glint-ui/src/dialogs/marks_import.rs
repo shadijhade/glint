@@ -81,7 +81,7 @@ impl Backend for CoreBackend {
     }
 
     fn plan(&self, source: String, options: ImportOptions) -> Fut<ImportPlan> {
-        let planning = glint_core::marks::import_plan(source, options);
+        let planning = glint_core::marks::import_plan(source.into(), options);
         core_bridge::call(async move { planning.await.map_err(|e| e.to_string()) })
     }
 

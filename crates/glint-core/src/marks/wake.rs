@@ -6,6 +6,7 @@ use super::ledger::{self, Ledger};
 use super::{World, caps, read_all, work};
 use glint_model::marks::{Change, Marks, Meet, meet};
 use std::collections::HashSet;
+use std::path::Path;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Mutex, MutexGuard};
 
@@ -41,7 +42,7 @@ fn listed_with(
     folder: &str,
     ledger: &'static Mutex<Ledger>,
     away: &'static AtomicUsize,
-    streams: fn(&str) -> bool,
+    streams: fn(&Path) -> bool,
 ) -> bool {
     if away.load(Ordering::Relaxed) == 0 {
         return false;
@@ -66,7 +67,7 @@ fn busy() -> MutexGuard<'static, Vec<String>> {
 
 /// Gives the waiting marks of `folder` whose item is there now to the item, and takes their lines out of the
 /// ledger; how many woke. A folder that another thread is waking is left to it.
-fn wake_in(folder: &str, ledger: &Mutex<Ledger>, streams: fn(&str) -> bool) -> usize {
+fn wake_in(folder: &str, ledger: &Mutex<Ledger>, streams: fn(&Path) -> bool) -> usize {
     let key = folder.trim_end_matches(['\\', '/']).to_lowercase();
     {
         let mut busy = busy();
@@ -146,7 +147,7 @@ mod tests {
     use glint_model::marks::Why;
     use std::path::PathBuf;
 
-    fn none(_: &str) -> bool {
+    fn none(_: &Path) -> bool {
         false
     }
 

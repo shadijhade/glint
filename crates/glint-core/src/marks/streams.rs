@@ -4,6 +4,7 @@
 //! file's dates kept. `glint.tags` keeps 0.16's name and format.
 
 use glint_model::marks::Marks;
+use std::path::{Path, PathBuf};
 
 /// Why marks couldn't be written into a file's streams.
 #[derive(Debug, thiserror::Error)]
@@ -21,13 +22,14 @@ pub enum Error {
 }
 
 /// The marks in `path`'s streams; None when it has no `glint.*` stream, or they can't be read.
-pub fn read(path: &str) -> Option<Marks> {
+pub fn read(path: &Path) -> Option<Marks> {
     use glint_model::marks::{COMMENT_CAP, LABEL_CAP};
-    if is_root(path) {
+    let text = path.to_string_lossy();
+    if is_root(&text) {
         return None;
     }
     let found = listing(path)?;
-    let tags = if found[0] { crate::tags::read(path) } else { Vec::new() };
+    let tags = if found[0] { crate::tags::read(&text) } else { Vec::new() };
     let label = if found[1] {
         read_stream(path, STREAM_LABEL, LABEL_CAP).and_then(|b| label_of(&b))
     } else {
@@ -43,7 +45,7 @@ pub fn read(path: &str) -> Option<Marks> {
 }
 
 /// Writes `marks` into `path`'s streams, each alone (an empty one's stream goes), with the file's dates kept.
-pub fn write(path: &str, marks: &Marks) -> Result<(), Error> {
+pub fn write(path: &Path, marks: &Marks) -> Result<(), Error> {
     use glint_model::marks::{COMMENT_CAP, LABEL_CAP, TAGS_CAP};
     use std::io::Write;
     if marks.label.as_ref().is_some_and(|l| l.len() > LABEL_CAP) {
@@ -66,7 +68,7 @@ pub fn write(path: &str, marks: &Marks) -> Result<(), Error> {
     if marks.comment.as_ref().is_some_and(|c| c.len() > COMMENT_CAP) {
         return Err(Error::LongComment);
     }
-    if is_root(path) {
+    if is_root(&path.to_string_lossy()) {
         return Err(Error::Drive);
     }
     // What is written always reads back: a label is one line, a comment has plain line ends.
@@ -124,8 +126,11 @@ pub fn write(path: &str, marks: &Marks) -> Result<(), Error> {
 use glint_model::marks::{STREAM_COMMENT, STREAM_LABEL, STREAM_TAGS};
 
 /// The path of one of the item's streams, as `tags::stream_of` makes it.
-fn stream_of(path: &str, stream: &str) -> String {
-    format!("{}:{stream}", path.trim_end_matches(['\\', '/']))
+fn stream_of(path: &Path, stream: &str) -> PathBuf {
+    PathBuf::from(format!(
+        "{}:{stream}",
+        path.to_string_lossy().trim_end_matches(['\\', '/'])
+    ))
 }
 
 /// A drive's root (`C:\`, `\\server\share\`): it takes no marks.
@@ -157,7 +162,7 @@ fn comment_of(bytes: &[u8]) -> Option<String> {
 }
 
 /// At most `cap` bytes of one of the item's streams.
-fn read_stream(path: &str, stream: &str, cap: usize) -> Option<Vec<u8>> {
+fn read_stream(path: &Path, stream: &str, cap: usize) -> Option<Vec<u8>> {
     use std::io::Read;
     let mut bytes = Vec::new();
     std::fs::File::open(stream_of(path, stream))
@@ -169,7 +174,7 @@ fn read_stream(path: &str, stream: &str, cap: usize) -> Option<Vec<u8>> {
 }
 
 /// Which of [tags, label, comment] the item has a stream for: one query of its stream listing.
-fn listing(path: &str) -> Option<[bool; 3]> {
+fn listing(path: &Path) -> Option<[bool; 3]> {
     use std::os::windows::fs::OpenOptionsExt;
     use std::os::windows::io::AsRawHandle;
     use windows::Win32::Foundation::{ERROR_MORE_DATA, HANDLE};
@@ -311,7 +316,7 @@ mod tests {
         ));
         fs::create_dir_all(&dir).ok()?;
         let s = Scratch(dir);
-        caps::has_streams(&s.0.to_string_lossy()).then_some(s)
+        caps::has_streams(&s.0).then_some(s)
     }
 
     fn make(s: &Scratch, name: &str) -> String {
@@ -338,8 +343,8 @@ mod tests {
         let path = make(&s, "a.txt");
         let before = fs::metadata(&path).unwrap().modified().unwrap();
         std::thread::sleep(std::time::Duration::from_millis(20));
-        write(&path, &all()).unwrap();
-        assert_eq!(read(&path), Some(all()));
+        write(Path::new(&path), &all()).unwrap();
+        assert_eq!(read(Path::new(&path)), Some(all()));
         assert_eq!(
             fs::metadata(&path).unwrap().modified().unwrap(),
             before,
@@ -355,47 +360,47 @@ mod tests {
     fn a_file_with_no_marks_and_a_missing_path_read_as_none() {
         let Some(s) = scratch() else { return };
         let path = make(&s, "a.txt");
-        assert_eq!(read(&path), None);
-        assert_eq!(read(&s.0.join("nope.txt").to_string_lossy()), None);
+        assert_eq!(read(Path::new(&path)), None);
+        assert_eq!(read(&s.0.join("nope.txt")), None);
     }
 
     #[test]
     fn writing_nothing_takes_all_three_streams_away() {
         let Some(s) = scratch() else { return };
         let path = make(&s, "a.txt");
-        write(&path, &all()).unwrap();
-        write(&path, &Marks::default()).unwrap();
+        write(Path::new(&path), &all()).unwrap();
+        write(Path::new(&path), &Marks::default()).unwrap();
         for name in ["glint.tags", "glint.label", "glint.comment"] {
             let e = fs::File::open(format!("{path}:{name}")).unwrap_err();
             assert_eq!(e.kind(), std::io::ErrorKind::NotFound, "{name}");
         }
-        assert_eq!(read(&path), None);
+        assert_eq!(read(Path::new(&path)), None);
     }
 
     #[test]
     fn only_what_differs_is_written() {
         let Some(s) = scratch() else { return };
         let path = make(&s, "a.txt");
-        write(&path, &all()).unwrap();
+        write(Path::new(&path), &all()).unwrap();
         let mut perms = fs::metadata(&path).unwrap().permissions();
         perms.set_readonly(true);
         fs::set_permissions(&path, perms).unwrap();
-        assert!(write(&path, &all()).is_ok());
+        assert!(write(Path::new(&path), &all()).is_ok());
         let other = Marks {
             label: Some("Pending".into()),
             ..all()
         };
-        assert!(write(&path, &other).is_err());
+        assert!(write(Path::new(&path), &other).is_err());
     }
 
     #[test]
     fn changing_the_label_leaves_the_comments_stream_as_it_was() {
         let Some(s) = scratch() else { return };
         let path = make(&s, "a.txt");
-        write(&path, &all()).unwrap();
+        write(Path::new(&path), &all()).unwrap();
         let before = fs::read(format!("{path}:glint.comment")).unwrap();
         write(
-            &path,
+            Path::new(&path),
             &Marks {
                 label: Some("Pending".into()),
                 ..all()
@@ -403,7 +408,7 @@ mod tests {
         )
         .unwrap();
         assert_eq!(fs::read(format!("{path}:glint.comment")).unwrap(), before);
-        assert_eq!(read(&path).unwrap().label.as_deref(), Some("Pending"));
+        assert_eq!(read(Path::new(&path)).unwrap().label.as_deref(), Some("Pending"));
     }
 
     #[test]
@@ -412,9 +417,9 @@ mod tests {
         let folder = s.0.join("sub");
         fs::create_dir_all(&folder).unwrap();
         let path = folder.to_string_lossy().into_owned();
-        write(&path, &all()).unwrap();
-        assert_eq!(read(&path), Some(all()));
-        assert_eq!(read(&format!("{path}\\")), Some(all()));
+        write(Path::new(&path), &all()).unwrap();
+        assert_eq!(read(Path::new(&path)), Some(all()));
+        assert_eq!(read(Path::new(&format!("{path}\\"))), Some(all()));
     }
 
     #[test]
@@ -423,7 +428,7 @@ mod tests {
         let path = make(&s, "a.txt");
         fs::write(format!("{path}:glint.comment"), "one\r\ntwo").unwrap();
         fs::write(format!("{path}:glint.label"), "  Pending  \r\nmore\r\n").unwrap();
-        let m = read(&path).unwrap();
+        let m = read(Path::new(&path)).unwrap();
         assert_eq!(m.comment.as_deref(), Some("one\ntwo"));
         assert_eq!(m.label.as_deref(), Some("Pending"));
     }
@@ -433,7 +438,7 @@ mod tests {
         let Some(s) = scratch() else { return };
         let path = make(&s, "a.txt");
         write(
-            &path,
+            Path::new(&path),
             &Marks {
                 tags: vec!["a".into(), "b".into()],
                 ..Marks::default()
@@ -442,7 +447,7 @@ mod tests {
         .unwrap();
         assert_eq!(crate::tags::read(&path), ["a", "b"]);
         fs::write(format!("{path}:glint.tags"), "x\ny\n").unwrap();
-        assert_eq!(read(&path).unwrap().tags, ["x", "y"]);
+        assert_eq!(read(Path::new(&path)).unwrap().tags, ["x", "y"]);
     }
 
     #[test]
@@ -450,7 +455,7 @@ mod tests {
         let Some(s) = scratch() else { return };
         let path = make(&s, "a.txt");
         let e = write(
-            &path,
+            Path::new(&path),
             &Marks {
                 comment: Some("x".repeat(COMMENT_CAP + 1)),
                 ..Marks::default()
@@ -460,7 +465,7 @@ mod tests {
         assert_eq!(e.to_string(), "A comment can be 64 KB at most");
         assert!(fs::File::open(format!("{path}:glint.comment")).is_err());
         let e = write(
-            &path,
+            Path::new(&path),
             &Marks {
                 label: Some("x".repeat(LABEL_CAP + 1)),
                 ..Marks::default()
@@ -469,7 +474,7 @@ mod tests {
         .unwrap_err();
         assert_eq!(e.to_string(), "A label's name can be 256 bytes at most");
         let e = write(
-            &path,
+            Path::new(&path),
             &Marks {
                 tags: vec!["t".repeat(5000)],
                 ..Marks::default()
@@ -487,7 +492,7 @@ mod tests {
         bytes.extend("\u{e9}".as_bytes()); // two bytes across the cap
         bytes.resize(70_000, b'b');
         fs::write(format!("{path}:glint.comment"), &bytes).unwrap();
-        let c = read(&path).unwrap().comment.unwrap();
+        let c = read(Path::new(&path)).unwrap().comment.unwrap();
         assert!(c.len() <= COMMENT_CAP);
         assert!(c.ends_with('a') && !c.contains('\u{fffd}'));
     }
@@ -497,15 +502,15 @@ mod tests {
         let Some(s) = scratch() else { return };
         let path = make(&s, "a.txt");
         fs::write(format!("{path}:Glint.Label"), "Red\n").unwrap();
-        assert_eq!(read(&path).unwrap().label.as_deref(), Some("Red"));
+        assert_eq!(read(Path::new(&path)).unwrap().label.as_deref(), Some("Red"));
     }
 
     #[test]
     fn an_arabic_name_and_a_long_path_work() {
         let Some(s) = scratch() else { return };
         let arabic = make(&s, "\u{645}\u{644}\u{641}.txt");
-        write(&arabic, &all()).unwrap();
-        assert_eq!(read(&arabic), Some(all()));
+        write(Path::new(&arabic), &all()).unwrap();
+        assert_eq!(read(Path::new(&arabic)), Some(all()));
         let mut deep = s.0.clone();
         while deep.to_string_lossy().len() < 300 {
             deep.push("d".repeat(40));
@@ -518,8 +523,8 @@ mod tests {
             return;
         }
         let path = file.to_string_lossy().into_owned();
-        write(&path, &all()).unwrap();
-        assert_eq!(read(&path), Some(all()));
+        write(Path::new(&path), &all()).unwrap();
+        assert_eq!(read(Path::new(&path)), Some(all()));
     }
 
     #[test]
@@ -529,14 +534,14 @@ mod tests {
         for i in 0..80 {
             fs::write(format!("{path}:{i:0>60}"), b"x").unwrap();
         }
-        write(&path, &all()).unwrap();
-        assert_eq!(read(&path), Some(all()));
+        write(Path::new(&path), &all()).unwrap();
+        assert_eq!(read(Path::new(&path)), Some(all()));
     }
 
     #[test]
     fn a_drive_itself_is_not_marked() {
-        assert_eq!(read("C:\\"), None);
-        assert!(write("C:\\", &all()).is_err());
-        assert!(write(r"\\server\share\", &all()).is_err());
+        assert_eq!(read(Path::new("C:\\")), None);
+        assert!(write(Path::new("C:\\"), &all()).is_err());
+        assert!(write(Path::new(r"\\server\share\"), &all()).is_err());
     }
 }

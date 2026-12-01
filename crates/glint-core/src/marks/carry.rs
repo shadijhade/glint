@@ -17,9 +17,9 @@ use std::time::{Duration, Instant};
 /// Whether the volume of `path` keeps streams, as `caps::has_streams` says, remembered by folder for a few seconds:
 /// the queue asks it of two paths for every file it copies, and a folder's files are all on one volume
 /// (`has_streams` alone costs a Windows call each).
-fn streams_here(path: &str) -> bool {
+fn streams_here(path: &Path) -> bool {
     static KNOWN: Mutex<Option<HashMap<String, (bool, Instant)>>> = Mutex::new(None);
-    let Some(folder) = Path::new(path).parent().filter(|f| !f.as_os_str().is_empty()) else {
+    let Some(folder) = path.parent().filter(|f| !f.as_os_str().is_empty()) else {
         return caps::has_streams(path);
     };
     let key = folder.to_string_lossy().to_lowercase();
@@ -105,7 +105,7 @@ fn carry_in(pairs: &[(String, String)], moved: bool, folders: bool, w: &World) {
             dirs.push((source, dest));
         }
         // Both ends keep streams: Windows took a file's along, and nothing is read. Never a folder's own.
-        let came_along = (w.streams)(source) && (w.streams)(dest) && !dest_dir;
+        let came_along = (w.streams)(Path::new(source)) && (w.streams)(Path::new(dest)) && !dest_dir;
         if came_along || !seen.insert(dest.as_str()) || source.to_lowercase() == dest.to_lowercase() {
             continue;
         }
@@ -117,7 +117,7 @@ fn carry_in(pairs: &[(String, String)], moved: bool, folders: bool, w: &World) {
             continue;
         }
         // Marks the destination's streams already hold came with the file: they stay.
-        let written = streams::read(dest).is_some();
+        let written = streams::read(Path::new(dest)).is_some();
         if !written {
             puts.push((dest.clone(), Change::Put(marks)));
         }
@@ -204,7 +204,7 @@ mod tests {
         Mutex::new(Ledger::open(Some(dir.join("marks.jsonl"))))
     }
 
-    fn world<'a>(ledger: &'a Mutex<Ledger>, streams: &'a (dyn Fn(&str) -> bool + Sync)) -> World<'a> {
+    fn world<'a>(ledger: &'a Mutex<Ledger>, streams: &'a (dyn Fn(&Path) -> bool + Sync)) -> World<'a> {
         World {
             streams,
             ledger,
@@ -239,7 +239,7 @@ mod tests {
         beside::line(&side, name).and_then(|l| l.marks.label.clone())
     }
 
-    fn no(_: &str) -> bool {
+    fn no(_: &Path) -> bool {
         false
     }
 
@@ -262,7 +262,7 @@ mod tests {
     #[test]
     fn a_folder_copied_between_two_drives_with_streams_keeps_its_own_marks_and_a_file_is_not_read() {
         let (src, dst) = (folder(), folder());
-        if !caps::has_streams(&dst.to_string_lossy()) {
+        if !caps::has_streams(&dst) {
             return;
         }
         let l = ledger_in(&src);
@@ -270,18 +270,18 @@ mod tests {
         std::fs::create_dir(&from).unwrap();
         std::fs::create_dir(&to).unwrap();
         let (from, to) = (from.to_string_lossy().into_owned(), to.to_string_lossy().into_owned());
-        streams::write(&from, &marked("Red")).unwrap();
+        streams::write(Path::new(&from), &marked("Red")).unwrap();
         // A file whose copy lost its streams some other way: between two such drives it is not Glint's to mend.
         let (a, copy) = (file(&src, "a.txt"), file(&dst, "a.txt"));
-        streams::write(&a, &marked("Blue")).unwrap();
+        streams::write(Path::new(&a), &marked("Blue")).unwrap();
         carry_in(&[pair(&from, &to), pair(&a, &copy)], false, true, &world(&l, &|_| true));
-        assert_eq!(streams::read(&to), Some(marked("Red")));
+        assert_eq!(streams::read(Path::new(&to)), Some(marked("Red")));
         assert_eq!(
-            streams::read(&from),
+            streams::read(Path::new(&from)),
             Some(marked("Red")),
             "a copy leaves the original its marks"
         );
-        assert_eq!(streams::read(&copy), None);
+        assert_eq!(streams::read(Path::new(&copy)), None);
         // The queue's files are not looked at.
         let to2 = dst.join("album2");
         std::fs::create_dir(&to2).unwrap();
@@ -291,7 +291,7 @@ mod tests {
             false,
             &world(&l, &|_| true),
         );
-        assert_eq!(streams::read(&to2.to_string_lossy()), None);
+        assert_eq!(streams::read(&to2), None);
         let _ = std::fs::remove_dir_all(&src);
         let _ = std::fs::remove_dir_all(&dst);
     }
@@ -299,7 +299,7 @@ mod tests {
     #[test]
     fn a_copy_from_marks_beside_the_files_to_a_folder_with_streams_has_them_in_its_streams() {
         let (src, dst) = (folder(), folder());
-        if !caps::has_streams(&dst.to_string_lossy()) {
+        if !caps::has_streams(&dst) {
             return;
         }
         let l = ledger_in(&src);
@@ -308,7 +308,7 @@ mod tests {
         let copy = file(&dst, "a.txt");
         let from = format!("{}{}", src.display(), std::path::MAIN_SEPARATOR);
         carry_in(&[pair(&a, &copy)], false, true, &world(&l, &|p| !p.starts_with(&from)));
-        assert_eq!(streams::read(&copy), Some(marked("Red")));
+        assert_eq!(streams::read(Path::new(&copy)), Some(marked("Red")));
         assert_eq!(
             beside_label(&src, "a.txt").as_deref(),
             Some("Red"),
@@ -321,7 +321,7 @@ mod tests {
     #[test]
     fn a_move_from_marks_beside_the_files_to_streams_takes_the_line_and_an_empty_sidecar_goes() {
         let (src, dst) = (folder(), folder());
-        if !caps::has_streams(&dst.to_string_lossy()) {
+        if !caps::has_streams(&dst) {
             return;
         }
         let l = ledger_in(&src);
@@ -330,7 +330,7 @@ mod tests {
         let copy = file(&dst, "a.txt");
         let from = format!("{}{}", src.display(), std::path::MAIN_SEPARATOR);
         carry_in(&[pair(&a, &copy)], true, true, &world(&l, &|p| !p.starts_with(&from)));
-        assert_eq!(streams::read(&copy), Some(marked("Red")));
+        assert_eq!(streams::read(Path::new(&copy)), Some(marked("Red")));
         assert!(!src.join(".glint-marks").exists(), "{}", sidecar_text(&src));
         let _ = std::fs::remove_dir_all(&src);
         let _ = std::fs::remove_dir_all(&dst);
@@ -339,17 +339,17 @@ mod tests {
     #[test]
     fn a_move_from_streams_to_a_folder_without_leaves_the_line_beside_the_destination() {
         let (src, dst) = (folder(), folder());
-        if !caps::has_streams(&src.to_string_lossy()) {
+        if !caps::has_streams(&src) {
             return;
         }
         let l = ledger_in(&src);
         let a = file(&src, "a.txt");
-        streams::write(&a, &marked("Red")).unwrap();
+        streams::write(Path::new(&a), &marked("Red")).unwrap();
         let copy = file(&dst, "a.txt");
         let to = format!("{}{}", dst.display(), std::path::MAIN_SEPARATOR);
         carry_in(&[pair(&a, &copy)], true, true, &world(&l, &|p| !p.starts_with(&to)));
         assert_eq!(beside_label(&dst, "a.txt").as_deref(), Some("Red"));
-        assert!(streams::read(&copy).is_none());
+        assert!(streams::read(Path::new(&copy)).is_none());
         let _ = std::fs::remove_dir_all(&src);
         let _ = std::fs::remove_dir_all(&dst);
     }

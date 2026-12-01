@@ -365,7 +365,7 @@ mod tests {
         assert_eq!(std::fs::metadata(&paths[0]).unwrap().modified().unwrap(), modified);
         assert_eq!(std::fs::read(&paths[0]).unwrap(), b"hello");
         assert_eq!(read_all(&paths, &w), vec![marks(Some("Red"), &["work"])]);
-        if caps::has_streams(&paths[0]) {
+        if caps::has_streams(Path::new(&paths[0])) {
             let tags = std::fs::read_to_string(format!("{}:glint.tags", paths[0])).unwrap();
             assert_eq!(tags.lines().collect::<Vec<_>>(), ["work"]);
         }

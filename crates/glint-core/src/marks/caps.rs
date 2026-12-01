@@ -2,7 +2,7 @@
 //! named streams (`GetVolumeInformationByHandleW`'s `FILE_NAMED_STREAMS`).
 
 /// Whether the volume `path` is on keeps named streams; false when it can't be asked.
-pub fn has_streams(path: &str) -> bool {
+pub fn has_streams(path: &std::path::Path) -> bool {
     use std::os::windows::fs::OpenOptionsExt;
     use std::os::windows::io::AsRawHandle;
     use windows::Win32::Foundation::HANDLE;
@@ -11,7 +11,6 @@ pub fn has_streams(path: &str) -> bool {
     const FILE_READ_ATTRIBUTES: u32 = 0x80;
     const FILE_FLAG_BACKUP_SEMANTICS: u32 = 0x0200_0000;
 
-    let path = std::path::Path::new(path);
     if !path.is_absolute() {
         return false;
     }
@@ -39,6 +38,7 @@ pub fn has_streams(path: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::path::Path;
 
     #[test]
     fn the_temp_folder_is_what_trying_says_and_odd_paths_are_false() {
@@ -47,17 +47,16 @@ mod tests {
         let probe = dir.join("probe.txt");
         std::fs::write(&probe, b"x").unwrap();
         let tried = std::fs::write(format!("{}:glint.probe", probe.display()), b"x").is_ok();
-        let path = dir.to_string_lossy().into_owned();
-        assert_eq!(has_streams(&path), tried);
-        assert_eq!(has_streams(&path), tried, "asked twice");
+        assert_eq!(has_streams(&dir), tried);
+        assert_eq!(has_streams(&dir), tried, "asked twice");
         let _ = std::fs::remove_dir_all(&dir);
-        assert!(!has_streams(""));
-        assert!(!has_streams("notes\\a.txt"));
+        assert!(!has_streams(Path::new("")));
+        assert!(!has_streams(Path::new("notes\\a.txt")));
         if let Some(letter) = ('D'..='Z')
             .rev()
             .find(|l| !std::path::Path::new(&format!("{l}:\\")).exists())
         {
-            assert!(!has_streams(&format!("{letter}:\\")));
+            assert!(!has_streams(Path::new(&format!("{letter}:\\"))));
         }
     }
 }

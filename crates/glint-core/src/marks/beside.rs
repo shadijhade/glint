@@ -177,15 +177,15 @@ pub fn change(folder: &Path, changes: &[(String, Marks)], at: i64) -> Result<(),
 
 /// How many items of `folder` have their marks in its `.glint-marks` though the drive keeps streams: what
 /// the pane's head offers to move into the files. 0 where there is no such file or the drive keeps none.
-pub fn waiting_in(folder: &str) -> u64 {
-    waiting(Path::new(folder)).len() as u64
+pub fn waiting_in(folder: &Path) -> u64 {
+    waiting(folder).len() as u64
 }
 
 /// The lines of `folder`'s `.glint-marks` that wait to move: an item that is there, holds marks, and whose own
 /// streams hold none (a stream wins over a line: that line is stale, not waiting). Empty where the drive keeps no
 /// streams. Names were refused by `read` when they leave the folder; the path is only `folder` and a name.
 fn waiting(folder: &Path) -> Vec<(String, Marks)> {
-    if !super::caps::has_streams(&folder.to_string_lossy()) {
+    if !super::caps::has_streams(folder) {
         return Vec::new();
     }
     let Some(side) = read(folder) else { return Vec::new() };
@@ -194,7 +194,7 @@ fn waiting(folder: &Path) -> Vec<(String, Marks)> {
         .filter(|l| !l.marks.is_empty())
         .filter(|l| {
             let path = folder.join(&l.name);
-            std::fs::symlink_metadata(&path).is_ok() && super::streams::read(&path.to_string_lossy()).is_none()
+            std::fs::symlink_metadata(&path).is_ok() && super::streams::read(&path).is_none()
         })
         .map(|l| (l.name, l.marks))
         .collect()
@@ -204,11 +204,10 @@ fn waiting(folder: &Path) -> Vec<(String, Marks)> {
 ///
 /// An item that can't be written (read-only, in use) keeps its line and isn't counted. A line also holds keys a
 /// later version wrote (`Line::rest`): they leave with the line, since the streams have no place for them.
-pub fn move_in(folder: &str) -> Result<u64, Error> {
-    let folder = Path::new(folder);
+pub fn move_in(folder: &Path) -> Result<u64, Error> {
     let mut moved: Vec<(String, Marks)> = Vec::new();
     for (name, marks) in waiting(folder) {
-        if super::streams::write(&folder.join(&name).to_string_lossy(), &marks).is_ok() {
+        if super::streams::write(&folder.join(&name), &marks).is_ok() {
             moved.push((name, Marks::default()));
         }
     }
@@ -246,8 +245,8 @@ mod tests {
         }
     }
 
-    fn path(dir: &Path, name: &str) -> String {
-        dir.join(name).to_string_lossy().into_owned()
+    fn path(dir: &Path, name: &str) -> std::path::PathBuf {
+        dir.join(name)
     }
 
     /// `a.txt` waits, `b.txt` has marks in its streams already (its line is stale), `gone.txt` is gone.
@@ -273,24 +272,24 @@ mod tests {
     #[test]
     fn a_line_waits_only_when_its_item_is_there_and_its_streams_hold_nothing() {
         let dir = folder();
-        if !caps::has_streams(&dir.to_string_lossy()) {
+        if !caps::has_streams(&dir) {
             return;
         }
         three_lines(&dir);
-        assert_eq!(waiting_in(&dir.to_string_lossy()), 1);
+        assert_eq!(waiting_in(&dir), 1);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
     fn moving_in_writes_the_streams_keeps_dates_and_contents_and_takes_only_that_line_out() {
         let dir = folder();
-        if !caps::has_streams(&dir.to_string_lossy()) {
+        if !caps::has_streams(&dir) {
             return;
         }
         three_lines(&dir);
         let a = path(&dir, "a.txt");
         let before = std::fs::metadata(&a).unwrap().modified().unwrap();
-        assert_eq!(move_in(&dir.to_string_lossy()).unwrap(), 1);
+        assert_eq!(move_in(&dir).unwrap(), 1);
         assert_eq!(streams::read(&a), Some(marks("a.txt")));
         assert_eq!(std::fs::metadata(&a).unwrap().modified().unwrap(), before);
         assert_eq!(std::fs::read(&a).unwrap(), b"hello");
@@ -300,20 +299,20 @@ mod tests {
             vec!["b.txt".to_string()],
             "the stale line stays, the gone one goes with change"
         );
-        assert_eq!(waiting_in(&dir.to_string_lossy()), 0);
+        assert_eq!(waiting_in(&dir), 0);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
     fn when_every_line_moved_the_sidecar_is_gone() {
         let dir = folder();
-        if !caps::has_streams(&dir.to_string_lossy()) {
+        if !caps::has_streams(&dir) {
             return;
         }
         std::fs::write(dir.join("a.txt"), b"x").unwrap();
         change(&dir, &[("a.txt".into(), marks("A"))], 5).unwrap();
         assert!(dir.join(BESIDE_NAME).exists());
-        assert_eq!(move_in(&dir.to_string_lossy()).unwrap(), 1);
+        assert_eq!(move_in(&dir).unwrap(), 1);
         assert!(!dir.join(BESIDE_NAME).exists());
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -321,7 +320,7 @@ mod tests {
     #[test]
     fn a_read_only_file_keeps_its_line_and_is_not_counted_and_the_others_still_move() {
         let dir = folder();
-        if !caps::has_streams(&dir.to_string_lossy()) {
+        if !caps::has_streams(&dir) {
             return;
         }
         for n in ["a.txt", "b.txt"] {
@@ -332,7 +331,7 @@ mod tests {
         let mut perms = std::fs::metadata(&b).unwrap().permissions();
         perms.set_readonly(true);
         std::fs::set_permissions(&b, perms.clone()).unwrap();
-        let answer = move_in(&dir.to_string_lossy());
+        let answer = move_in(&dir);
         #[expect(
             clippy::permissions_set_readonly_false,
             reason = "a test's own file, so it can be removed; on Windows only the read-only attribute goes"
@@ -350,8 +349,8 @@ mod tests {
     fn a_folder_with_no_sidecar_has_nothing_waiting_and_move_in_writes_nothing() {
         let dir = folder();
         std::fs::write(dir.join("a.txt"), b"x").unwrap();
-        assert_eq!(waiting_in(&dir.to_string_lossy()), 0);
-        assert_eq!(move_in(&dir.to_string_lossy()).unwrap(), 0);
+        assert_eq!(waiting_in(&dir), 0);
+        assert_eq!(move_in(&dir).unwrap(), 0);
         assert!(!dir.join(BESIDE_NAME).exists());
         assert_eq!(streams::read(&path(&dir, "a.txt")), None);
         let _ = std::fs::remove_dir_all(&dir);

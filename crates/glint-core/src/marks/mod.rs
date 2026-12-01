@@ -68,7 +68,7 @@ const PARALLEL_OVER: usize = 512;
 /// What the homes ask about the world, so a test can say a drive has no streams and use a ledger of its own.
 struct World<'a> {
     /// Whether the volume of a path keeps named streams.
-    streams: &'a (dyn Fn(&str) -> bool + Sync),
+    streams: &'a (dyn Fn(&Path) -> bool + Sync),
     ledger: &'a Mutex<Ledger>,
     /// For the shared ledger: true while it holds nothing, so reading never locks it then.
     empty: Option<&'static AtomicBool>,
@@ -128,7 +128,7 @@ fn split(path: &str) -> Option<(PathBuf, String)> {
 
 /// An item's marks and the home that gave them: the first with anything.
 fn find(path: &str, w: &World, sidecars: &Sidecars) -> (Marks, Option<Home>) {
-    if let Some(marks) = streams::read(path) {
+    if let Some(marks) = streams::read(Path::new(path)) {
         return (tidy(&marks), Some(Home::Stream));
     }
     if let Some((folder, name)) = split(path) {
@@ -161,8 +161,8 @@ fn read_all(paths: &[String], w: &World) -> Vec<Marks> {
 }
 
 /// Where an item's marks would go: its streams when its volume has them, else beside it, else the ledger.
-fn home_in(path: &str, streams: &dyn Fn(&str) -> bool) -> Home {
-    if std::fs::symlink_metadata(path).is_ok() && streams(path) {
+fn home_in(path: &str, streams: &dyn Fn(&Path) -> bool) -> Home {
+    if std::fs::symlink_metadata(path).is_ok() && streams(Path::new(path)) {
         Home::Stream
     } else if split(path).is_some_and(|(folder, _)| folder.is_dir()) {
         Home::Beside
@@ -243,8 +243,8 @@ fn work_with(items: Vec<(String, Change)>, w: &World, labels: &[Label]) -> Vec<O
                 groups.len() - 1
             })
         };
-        if (w.streams)(&path) {
-            match streams::write(&path, &after) {
+        if (w.streams)(Path::new(&path)) {
+            match streams::write(Path::new(&path), &after) {
                 Ok(()) => {
                     // The stream has it now: no line beside it or on this PC may say otherwise.
                     let side = sidecar(&sidecars, &folder);
@@ -262,7 +262,7 @@ fn work_with(items: Vec<(String, Change)>, w: &World, labels: &[Label]) -> Vec<O
                     continue;
                 }
                 // A later home would be hidden behind the marks the streams hold.
-                Err(e) if streams::read(&path).is_some() => {
+                Err(e) if streams::read(Path::new(&path)).is_some() => {
                     out[i].after = Err(e.to_string());
                     continue;
                 }
@@ -455,12 +455,12 @@ fn kept_elsewhere(folder: &str, items: &mut Vec<MarkedIn>, w: &World) {
 
 /// How many items of `folder` have their marks beside them though the drive keeps streams.
 pub async fn marks_beside(folder: String) -> Result<u64, JoinError> {
-    spawn_blocking(move || beside::waiting_in(&folder)).await
+    spawn_blocking(move || beside::waiting_in(Path::new(&folder))).await
 }
 
 /// Moves the marks beside the files of `folder` into the files; how many moved.
 pub async fn marks_move_in(folder: String) -> Result<u64, beside::Error> {
-    spawn_blocking(move || beside::move_in(&folder)).await?
+    spawn_blocking(move || beside::move_in(Path::new(&folder))).await?
 }
 
 /// Every label and tag in use, and how many items have a comment.
@@ -493,7 +493,7 @@ mod tests {
     use super::*;
     use std::sync::atomic::AtomicUsize;
 
-    fn none(_: &str) -> bool {
+    fn none(_: &Path) -> bool {
         false
     }
 
@@ -514,7 +514,7 @@ mod tests {
         Mutex::new(Ledger::open(Some(dir.join("marks.jsonl"))))
     }
 
-    fn world<'a>(ledger: &'a Mutex<Ledger>, streams: &'a (dyn Fn(&str) -> bool + Sync)) -> World<'a> {
+    fn world<'a>(ledger: &'a Mutex<Ledger>, streams: &'a (dyn Fn(&Path) -> bool + Sync)) -> World<'a> {
         World {
             streams,
             ledger,
@@ -588,7 +588,7 @@ mod tests {
         assert_eq!(out[0].after.as_ref().map(|(m, _)| m), Ok(&want));
         assert_eq!(read_all(std::slice::from_ref(&a), &w), vec![want]);
         assert_eq!(std::fs::metadata(&a).unwrap().modified().unwrap(), modified);
-        if caps::has_streams(&a) {
+        if caps::has_streams(Path::new(&a)) {
             // What a 0.16 copy reads: one tag a line, and no color.
             let tags = std::fs::read_to_string(format!("{a}:glint.tags")).unwrap();
             assert_eq!(tags.lines().collect::<Vec<_>>(), ["work", "x"]);
@@ -720,7 +720,7 @@ mod tests {
     #[test]
     fn a_label_on_a_file_where_streams_work_goes_in_its_stream_and_leaves_its_dates() {
         let dir = folder();
-        if !caps::has_streams(&dir.to_string_lossy()) {
+        if !caps::has_streams(&dir) {
             return;
         }
         let l = ledger_in(&dir);
@@ -731,7 +731,7 @@ mod tests {
         let out = set(&[&path], label("Red"), &w);
         assert_eq!(out[0].before, Marks::default());
         assert_eq!(out[0].after, Ok((marked("Red"), Home::Stream)));
-        assert_eq!(streams::read(&path), Some(marked("Red")));
+        assert_eq!(streams::read(Path::new(&path)), Some(marked("Red")));
         assert_eq!(read_all(std::slice::from_ref(&path), &w), vec![marked("Red")]);
         assert!(!dir.join(".glint-marks").exists());
         assert_eq!(std::fs::metadata(&path).unwrap().modified().unwrap(), modified);
@@ -766,7 +766,7 @@ mod tests {
             "hidden"
         );
         assert_eq!(read_all(std::slice::from_ref(&path), &w), vec![marked("Red")]);
-        assert!(streams::read(&path).is_none());
+        assert!(streams::read(Path::new(&path)).is_none());
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -881,7 +881,7 @@ mod tests {
     #[test]
     fn a_mark_is_in_one_place_and_the_stream_wins_over_a_line_that_says_otherwise() {
         let dir = folder();
-        if !caps::has_streams(&dir.to_string_lossy()) {
+        if !caps::has_streams(&dir) {
             return;
         }
         let l = ledger_in(&dir);
@@ -903,7 +903,7 @@ mod tests {
     #[test]
     fn marks_in_streams_that_cannot_be_written_are_an_error_and_nothing_goes_beside() {
         let dir = folder();
-        if !caps::has_streams(&dir.to_string_lossy()) {
+        if !caps::has_streams(&dir) {
             return;
         }
         let l = ledger_in(&dir);
@@ -928,7 +928,7 @@ mod tests {
     #[test]
     fn tags_set_and_tags_read_work_as_they_did_through_the_homes() {
         let dir = folder();
-        if !caps::has_streams(&dir.to_string_lossy()) {
+        if !caps::has_streams(&dir) {
             return;
         }
         let a = file(&dir, "a.txt");
@@ -1016,7 +1016,7 @@ mod tests {
     #[test]
     fn a_change_that_changes_nothing_writes_nothing() {
         let dir = folder();
-        if !caps::has_streams(&dir.to_string_lossy()) {
+        if !caps::has_streams(&dir) {
             return;
         }
         let l = ledger_in(&dir);
@@ -1058,7 +1058,7 @@ mod tests {
             &Wanted::default()
         ));
         let a = file(&dir, "a.txt");
-        if caps::has_streams(&a) {
+        if caps::has_streams(Path::new(&a)) {
             assert_eq!(home_of(&a), Home::Stream);
         }
         assert_eq!(home_of(&dir.join("nope").join("x.txt").to_string_lossy()), Home::Ledger);
@@ -1144,7 +1144,7 @@ mod tests {
             comment: Some("mode 4\nLACP".into()),
         };
         for p in &paths {
-            streams::write(p, &all).unwrap();
+            streams::write(Path::new(p), &all).unwrap();
         }
         println!("10,000, all three marks each: {:.1} ms", time(&paths));
         let _ = std::fs::remove_dir_all(&dir);

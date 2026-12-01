@@ -53,7 +53,7 @@ fn parse(text: &str) -> Vec<String> {
 #[cfg(test)]
 fn write(path: &str, tags: &[String]) -> std::io::Result<()> {
     use std::io::Write;
-    let times = keep_times(path);
+    let times = keep_times(std::path::Path::new(path));
     let result = if tags.is_empty() {
         match fs::remove_file(stream_of(path)) {
             Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e),
@@ -70,7 +70,7 @@ fn write(path: &str, tags: &[String]) -> std::io::Result<()> {
 
 /// The file's dates now, and a way to put them back (writing a stream moves "Date modified"). The marks'
 /// streams are written under it too (`marks::streams`).
-pub(crate) fn keep_times(path: &str) -> Option<impl FnOnce()> {
+pub(crate) fn keep_times(path: &std::path::Path) -> Option<impl FnOnce()> {
     use std::os::windows::fs::OpenOptionsExt;
     use std::os::windows::io::AsRawHandle;
     use windows::Win32::Foundation::{FILETIME, HANDLE};

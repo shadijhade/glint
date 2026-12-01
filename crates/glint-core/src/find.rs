@@ -307,7 +307,7 @@ impl MarkedBy {
 
     /// An item's marks, from the first home that has any (as `marks::read` does).
     fn marks(&self, path: &str) -> Marks {
-        if let Some(marks) = crate::marks::streams::read(path) {
+        if let Some(marks) = crate::marks::streams::read(Path::new(path)) {
             return tidy(&marks);
         }
         let item = Path::new(path.trim_end_matches(['\\', '/']));

@@ -41,15 +41,15 @@ pub enum Error {
 const XY_GRAY: u32 = 0xB5_B5B5;
 
 /// Writes the marks of everything below `root` to `to`; how many items were written.
-pub async fn marks_export(root: String, to: String, format: Format) -> Result<u64, Error> {
+pub async fn marks_export(root: PathBuf, to: PathBuf, format: Format) -> Result<u64, Error> {
     marks_export_with(root, to, format, default_labels(), Arc::new(AtomicBool::new(false))).await
 }
 
 /// [`marks_export`] with the labels of the PC (the interface hands them in: core has no settings) and a flag
 /// that ends it with [`Error::Stopped`] when set, leaving nothing behind.
 pub async fn marks_export_with(
-    root: String,
-    to: String,
+    root: PathBuf,
+    to: PathBuf,
     format: Format,
     labels: Vec<Label>,
     stop: Arc<AtomicBool>,
@@ -114,18 +114,19 @@ fn walk(root: &Path, stop: &AtomicBool) -> Result<Vec<PathBuf>, Error> {
 }
 
 fn export_in(
-    root: &str,
-    to: &str,
+    root: &Path,
+    to: &Path,
     format: Format,
     labels: &[Label],
     stop: &AtomicBool,
     w: &World,
 ) -> Result<u64, Error> {
-    let name = Path::new(to).file_name().map(|n| n.to_string_lossy().to_lowercase());
+    let name = to.file_name().map(|n| n.to_string_lossy().to_lowercase());
     if name.as_deref() == Some("tag.dat") {
         return Err(Error::TagDat);
     }
     // A drive's root keeps its separator: `C:` alone is the drive's current folder.
+    let root = root.to_string_lossy();
     let trimmed = root.trim_end_matches(['\\', '/']);
     let root = if trimmed.ends_with(':') {
         format!("{trimmed}\\")
@@ -134,7 +135,7 @@ fn export_in(
     };
     // The paths are written from the folder the file is in (as XYplorer's storage 3 is, and as Import marks… reads
     // them back): the file goes in the folder exported, or in one above it.
-    let lead = Path::new(to)
+    let lead = to
         .parent()
         .filter(|base| !base.as_os_str().is_empty())
         .and_then(|base| rest_under(&base.to_string_lossy(), &root));
@@ -242,8 +243,7 @@ fn export_in(
 }
 
 /// Writes `bytes` whole or not at all: to a temporary file beside `to` that then takes its name.
-fn put(to: &str, bytes: &[u8], stop: &AtomicBool) -> Result<(), Error> {
-    let to = Path::new(to);
+fn put(to: &Path, bytes: &[u8], stop: &AtomicBool) -> Result<(), Error> {
     let tmp = to.with_file_name(format!(
         "{}.glint-tmp",
         to.file_name().unwrap_or_default().to_string_lossy()
@@ -282,7 +282,7 @@ mod tests {
         d
     }
 
-    fn none(_: &str) -> bool {
+    fn none(_: &Path) -> bool {
         false
     }
 
@@ -326,15 +326,7 @@ mod tests {
     }
 
     fn run(root: &Path, to: &Path, format: Format, labels: &[Label], w: &World) -> Result<u64, String> {
-        export_in(
-            &root.to_string_lossy(),
-            &to.to_string_lossy(),
-            format,
-            labels,
-            &AtomicBool::new(false),
-            w,
-        )
-        .map_err(|e| e.to_string())
+        export_in(root, to, format, labels, &AtomicBool::new(false), w).map_err(|e| e.to_string())
     }
 
     fn two_labels() -> Vec<Label> {
@@ -386,8 +378,8 @@ mod tests {
         let gone = root.join("gone.txt").to_string_lossy().into_owned();
         l.lock().unwrap().put(&gone, &marks("Blue", &[], None), Why::Away, 1);
         let mut want = vec!["beside.txt", "gone.txt"];
-        if caps::has_streams(&root.to_string_lossy()) {
-            streams::write(&file(&root, "streamed.txt"), &marks("Red", &["s"], None)).unwrap();
+        if caps::has_streams(&root) {
+            streams::write(Path::new(&file(&root, "streamed.txt")), &marks("Red", &["s"], None)).unwrap();
             want = vec!["beside.txt", "gone.txt", "streamed.txt"];
         }
         assert!(root.join(BESIDE_NAME).exists());
@@ -463,14 +455,7 @@ mod tests {
         mark(&w, &file(&root, "a.txt"), marks("Red", &[], None));
         let stop = AtomicBool::new(true);
         let to = root.join("e.jsonl");
-        let got = export_in(
-            &root.to_string_lossy(),
-            &to.to_string_lossy(),
-            Format::Glint,
-            &[],
-            &stop,
-            &w,
-        );
+        let got = export_in(&root, &to, Format::Glint, &[], &stop, &w);
         assert!(matches!(got, Err(Error::Stopped)), "{got:?}");
         assert!(!to.exists() && !root.join("e.jsonl.glint-tmp").exists());
         assert_eq!(std::fs::read_dir(&out).unwrap().flatten().count(), 0);

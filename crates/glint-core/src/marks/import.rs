@@ -129,7 +129,7 @@ pub struct ImportReport {
 }
 
 /// Reads `source` and plans the import, finding each item (reading only: nothing is written, anywhere).
-pub async fn import_plan(source: String, options: ImportOptions) -> Result<ImportPlan, PlanError> {
+pub async fn import_plan(source: PathBuf, options: ImportOptions) -> Result<ImportPlan, PlanError> {
     spawn_blocking(move || {
         let history = real_history();
         let env = Env {
@@ -518,15 +518,14 @@ fn is_glint_export(bytes: &[u8]) -> bool {
 }
 
 /// Reads `source` and plans what importing it would do. Reads only.
-fn plan(source: &str, options: ImportOptions, env: &Env) -> Result<ImportPlan, PlanError> {
-    let path = Path::new(source);
-    let bytes = xy_find::read_shared(path, env.cap).map_err(PlanError::Unreadable)?;
+fn plan(source: &Path, options: ImportOptions, env: &Env) -> Result<ImportPlan, PlanError> {
+    let bytes = xy_find::read_shared(source, env.cap).map_err(PlanError::Unreadable)?;
     if bytes.len() > env.cap {
         return Err(PlanError::TooBig);
     }
     let mut plan = ImportPlan {
-        source: source.to_string(),
-        changed: xy_find::modified_ms(path),
+        source: source.to_string_lossy().into_owned(),
+        changed: xy_find::modified_ms(source),
         ..ImportPlan::default()
     };
 
@@ -587,12 +586,12 @@ fn plan(source: &str, options: ImportOptions, env: &Env) -> Result<ImportPlan, P
                 .map(str::trim)
                 .filter(|b| !b.is_empty())
                 .map(PathBuf::from);
-            given.or_else(|| (env.base_of)(path))
+            given.or_else(|| (env.base_of)(source))
         })
         .flatten();
     let ctx = Ctx {
         storage,
-        folder: path.parent().map(Path::to_path_buf),
+        folder: source.parent().map(Path::to_path_buf),
         base,
         drives: local_drives(),
         env,
@@ -679,7 +678,7 @@ pub(super) fn plan_here(source: &Path, options: ImportOptions) -> Result<ImportP
         serial_root: &|_| None,
         history: &|_| None,
     };
-    plan(&source.to_string_lossy(), options, &env)
+    plan(source, options, &env)
 }
 
 /// Applies `plan` in batches on background threads, saying how far it is.
@@ -743,7 +742,7 @@ mod tests {
             serial_root: &|_| None,
             history,
         };
-        plan(&text(source), options, &env)
+        plan(source, options, &env)
     }
 
     fn plan_of(source: &Path, options: ImportOptions) -> Result<ImportPlan, PlanError> {
@@ -831,7 +830,7 @@ mod tests {
             serial_root: &|s| (s == 0xB2D60DFE).then(|| root.clone()),
             history: &no_history,
         };
-        let p = plan(&text(&file), defaults(), &env).unwrap();
+        let p = plan(&file, defaults(), &env).unwrap();
         assert_eq!(p.items[0].path, format!("{drive}:\\ops\\bond0.conf"));
         assert_eq!(p.items[1].at, At::Away);
         let _ = std::fs::remove_dir_all(&dir);

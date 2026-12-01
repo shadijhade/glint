@@ -30,7 +30,7 @@ impl Backend for CoreBackend {
     }
 
     fn export(&self, root: String, to: String, format: Format, labels: Vec<Label>, stop: Arc<AtomicBool>) -> Fut<u64> {
-        let exporting = glint_core::marks::export::marks_export_with(root, to, format, labels, stop);
+        let exporting = glint_core::marks::export::marks_export_with(root.into(), to.into(), format, labels, stop);
         crate::core_bridge::call(async move { exporting.await.map_err(|e| e.to_string()) })
     }
 }

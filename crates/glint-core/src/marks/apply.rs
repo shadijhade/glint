@@ -696,7 +696,7 @@ async fn follow_in(have: Option<Vec<Label>>) -> Result<Option<Followed>, PlanErr
     if let Some(have) = have {
         options.have = have;
     }
-    let plan = super::import::import_plan(source, options).await?;
+    let plan = super::import::import_plan(source.into(), options).await?;
     Ok(spawn_blocking(move || real(|w| follow_plan(&plan, &data, w))).await?)
 }
 
@@ -753,7 +753,7 @@ mod tests {
     use super::*;
     use std::sync::{Arc, Mutex};
 
-    fn none(_: &str) -> bool {
+    fn none(_: &Path) -> bool {
         false
     }
 
@@ -1155,7 +1155,7 @@ mod tests {
         assert_eq!(std::fs::metadata(&a).unwrap().modified().unwrap(), modified);
         assert_eq!(std::fs::read(&a).unwrap(), b"hello");
         // And where the drive keeps streams, which is where the marks go then.
-        if caps::has_streams(&r.files.to_string_lossy()) {
+        if caps::has_streams(&r.files) {
             let b = r.file("b.txt");
             let modified = std::fs::metadata(&b).unwrap().modified().unwrap();
             std::thread::sleep(std::time::Duration::from_millis(30));
@@ -1172,7 +1172,7 @@ mod tests {
                 &w,
             );
             assert_eq!(report.marked, 1);
-            assert_eq!(streams::read(&b), Some(label("Blue")));
+            assert_eq!(streams::read(Path::new(&b)), Some(label("Blue")));
             assert_eq!(std::fs::metadata(&b).unwrap().modified().unwrap(), modified);
             assert_eq!(std::fs::read(&b).unwrap(), b"hello");
         }
