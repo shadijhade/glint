@@ -1,43 +1,9 @@
-//! Colors: the theme's HSL form and readable text on a color.
+//! Colors: readable text on a color.
 //!
-//! Both functions take "#rrggbb" and read the channels by position. The positions are UTF-16 code units, so a name with
-//! odd characters cannot make the slices panic. Malformed input gives NaN parts (and so "NaN" text) rather than a
-//! panic.
+//! A color is "#rrggbb", and its channels are read by position. The positions are UTF-16 code units, so a name with
+//! odd characters cannot make the slices panic. Malformed input gives NaN channels rather than a panic.
 
 use crate::js::is_js_space;
-#[cfg(test)]
-use crate::js::{js_max, js_min, js_round, number_to_string};
-
-/// "333 71% 51%" for #rrggbb: hue, saturation and lightness, as CSS color tokens are written.
-#[cfg(test)]
-pub fn hsl_of(hex: &str) -> String {
-    let units: Vec<u16> = hex.encode_utf16().collect();
-    let [r, g, b] = [1, 3, 5].map(|i| channel(&units, i));
-    let max = js_max(js_max(r, g), b);
-    let min = js_min(js_min(r, g), b);
-    let l = (max + min) / 2.0;
-    let d = max - min;
-    let s = if d == 0.0 {
-        0.0
-    } else {
-        d / (1.0 - (2.0 * l - 1.0).abs())
-    };
-    let h = if d == 0.0 {
-        0.0
-    } else if max == r {
-        ((g - b) / d + 6.0) % 6.0
-    } else if max == g {
-        (b - r) / d + 2.0
-    } else {
-        (r - g) / d + 4.0
-    };
-    format!(
-        "{} {}% {}%",
-        number_to_string(js_round(h * 60.0)),
-        number_to_string(js_round(s * 100.0)),
-        number_to_string(js_round(l * 100.0))
-    )
-}
 
 /// White or near-black text on #rrggbb, whichever reads better (WCAG contrast), as a color token.
 pub fn text_on(hex: &str) -> &'static str {
@@ -98,19 +64,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn hsl_of_writes_the_accent_as_the_theme_tokens_are_written() {
-        assert_eq!(hsl_of("#db2777"), "333 71% 51%");
-        assert_eq!(hsl_of("#0078d4"), "206 100% 42%");
-        assert_eq!(hsl_of("#808080"), "0 0% 50%");
-    }
-
-    #[test]
-    fn hsl_of_gives_no_hue_for_grey() {
-        assert_eq!(hsl_of("#000000"), "0 0% 0%");
-        assert_eq!(hsl_of("#ffffff"), "0 0% 100%");
-    }
-
-    #[test]
     fn text_on_picks_white_on_dark_blue() {
         assert_eq!(
             text_on("#005a9e"),
@@ -134,10 +87,9 @@ mod tests {
     }
 
     #[test]
-    fn a_short_or_odd_color_gives_nan_parts_and_does_not_panic() {
-        // Fewer than seven characters, or non-ASCII, read as NaN parts.
-        assert_eq!(hsl_of(""), "NaN NaN% NaN%");
+    fn a_short_or_odd_color_gives_near_black_and_does_not_panic() {
+        // Fewer than seven characters, or non-ASCII, read as NaN channels.
         assert_eq!(text_on(""), "0 0% 7%");
-        assert_eq!(hsl_of("#é"), "NaN NaN% NaN%");
+        assert_eq!(text_on("#é"), "0 0% 7%");
     }
 }
