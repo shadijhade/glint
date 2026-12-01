@@ -1,0 +1,476 @@
+//! What is looked for and how: the kinds of look, their options and requests, the sources, and the grouped results.
+
+use super::{DAY, Item};
+use crate::kit::prelude::*;
+use crate::{i18n, t};
+use glint_core::cleanup::{Mode, Report};
+use glint_model::entries::{FileEntry, RawEntry, with_details};
+use glint_model::file_types::kind_of;
+use glint_model::format::{format_count, format_duration, format_size, plural};
+use glint_model::paths::base_name;
+use std::collections::HashMap;
+use std::future::Future;
+use std::hash::Hash;
+use std::pin::Pin;
+use std::sync::Arc;
+
+// ---- Where the work is done ----------------------------------------------------------------------------
+
+/// A question to the PC, answered later.
+pub type Fut<T> = Pin<Box<dyn Future<Output = Result<T, String>> + Send>>;
+
+/// What a scan found (glint-core's `Report`, which isn't `Clone`).
+#[derive(Clone, Debug, Default)]
+pub struct Scan {
+    /// Biggest first (empty folders by path); at most 5,000.
+    pub items: Vec<Item>,
+    /// Bytes the items take up.
+    pub total: u64,
+    /// Who found them: "index", "fd + pdu", "index + fd"…
+    pub engine: String,
+    /// Milliseconds the looking took.
+    pub elapsed: f64,
+    /// How many more were found than are listed.
+    pub more: usize,
+    /// Temporary files left out because a program has them open.
+    pub held: usize,
+}
+
+impl From<Report> for Scan {
+    fn from(report: Report) -> Self {
+        Scan {
+            items: report.items,
+            total: report.total,
+            engine: report.engine,
+            elapsed: report.elapsed,
+            more: report.more,
+            held: report.held,
+        }
+    }
+}
+
+/// Where the answers come from: glint-core in the app, a fake in tests.
+#[derive(Clone)]
+pub struct Source {
+    /// What `mode` finds below `root` for `lane` (a newer scan there ends this one with `"cancelled"`).
+    pub scan: Arc<dyn Fn(String, Mode, String) -> Fut<Scan> + Send + Sync>,
+    /// Stops the scan running in a lane. Never waits.
+    pub cancel: Arc<dyn Fn(String) + Send + Sync>,
+    /// Which of these paths are gone now.
+    pub missing: Arc<dyn Fn(Vec<String>) -> Fut<Vec<String>> + Send + Sync>,
+}
+
+/// glint-core, as a [`Source`].
+pub fn core_source() -> Source {
+    Source {
+        scan: Arc::new(|root, mode, lane| {
+            Box::pin(async move {
+                glint_core::cleanup::cleanup_scan(root, mode, lane)
+                    .await
+                    .map(Scan::from)
+                    .map_err(|e| e.to_string())
+            })
+        }),
+        cancel: Arc::new(glint_core::cleanup::cancel_cleanup),
+        missing: Arc::new(|paths| {
+            Box::pin(async move {
+                let mut gone = Vec::new();
+                for path in paths {
+                    if glint_core::fsx::resolve_path(path.clone()).await.is_err() {
+                        gone.push(path);
+                    }
+                }
+                Ok(gone)
+            })
+        }),
+    }
+}
+
+// ---- The kinds of look ------------------------------------------------------------------------------------
+
+/// What Clean up can look for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Kind {
+    /// Build output and package caches beside their projects.
+    Junk,
+    /// Folders with nothing in them.
+    Empty,
+    /// What programs leave behind: .tmp files, Office's owner files, Thumbs.db.
+    Temporary,
+    /// The biggest files.
+    Big,
+}
+
+impl Kind {
+    /// Every kind, in the list's order.
+    pub const ALL: [Kind; 4] = [Kind::Junk, Kind::Empty, Kind::Temporary, Kind::Big];
+
+    /// The list's section (`SECTIONS`): "Free up space".
+    pub fn section_list() -> Vec<(SharedString, Vec<Kind>)> {
+        vec![(t!("Free up space"), Kind::ALL.to_vec())]
+    }
+
+    /// The list's word for it.
+    pub fn label(self) -> SharedString {
+        match self {
+            Kind::Junk => t!("Developer junk"),
+            Kind::Empty => t!("Empty folders"),
+            Kind::Temporary => t!("Temporary files"),
+            Kind::Big => t!("Big files"),
+        }
+    }
+
+    /// Its icon.
+    pub fn icon(self) -> IconName {
+        match self {
+            Kind::Junk => IconName::Package,
+            Kind::Empty => IconName::FolderX,
+            Kind::Temporary => IconName::Hourglass,
+            Kind::Big => IconName::FileBox,
+        }
+    }
+
+    /// Above the results: what it looks for.
+    pub fn about(self) -> SharedString {
+        match self {
+            Kind::Junk => t!(
+                "Build output and package caches that a project's own tools make again, each beside its project's file."
+            ),
+            Kind::Empty => {
+                t!("Folders with nothing in them, down through their subfolders. Hidden folders aren't looked in.")
+            }
+            Kind::Temporary => t!(
+                "What programs leave behind: .tmp files, Office's ~$ owner files, Thumbs.db, .DS_Store. What a program still has open is left out."
+            ),
+            Kind::Big => t!(
+                "The biggest files, outside hidden folders and AppData (where programs keep theirs). Recycle only what you know."
+            ),
+        }
+    }
+
+    /// How many of what it finds: "3 files", "1 empty folder" (counted with `plural`, which is where the extractor
+    /// finds the nouns).
+    pub fn count(self, n: usize) -> String {
+        plural(
+            n,
+            match self {
+                Kind::Junk => "folder",
+                Kind::Empty => "empty folder",
+                Kind::Temporary | Kind::Big => "file",
+            },
+        )
+    }
+
+    /// The date's tooltip.
+    pub fn dated(self) -> SharedString {
+        match self {
+            Kind::Junk => t!("When its project last changed, leaving out its build output and caches"),
+            _ => t!("Last changed"),
+        }
+    }
+
+    /// It finds folders (with no size to show, for empty ones).
+    pub fn folders(self) -> bool {
+        matches!(self, Kind::Junk | Kind::Empty)
+    }
+
+    /// The quick ways to choose that it offers (`helpers`).
+    pub fn helpers(self) -> &'static [Helper] {
+        match self {
+            Kind::Junk => &[Helper::All, Helper::ProjectsUntouched30],
+            Kind::Empty => &[Helper::All],
+            Kind::Temporary => &[Helper::All, Helper::OlderThanWeek],
+            Kind::Big => &[Helper::UnchangedForAYear],
+        }
+    }
+
+    /// In the header, for what was found (`badge`).
+    pub fn badge(self, scan: &Scan) -> SharedString {
+        match self {
+            Kind::Junk => t!("{size} of developer junk", size = format_size(scan.total)),
+            Kind::Empty => plural(scan.items.len(), "empty folder").into(),
+            Kind::Temporary => t!("{size} left behind", size = format_size(scan.total)),
+            Kind::Big => t!("{size} in big files", size = format_size(scan.total)),
+        }
+    }
+
+    /// What the empty result says.
+    pub fn nothing_found(self, options: &Options) -> SharedString {
+        match self {
+            Kind::Junk => t!("No developer junk here"),
+            Kind::Empty => t!("No empty folders here"),
+            Kind::Temporary => t!("Nothing left behind here"),
+            Kind::Big => t!("No files of {size} or more here", size = format_size(options.at_least)),
+        }
+    }
+}
+
+// ---- Choosing quickly ----------------------------------------------------------------------------------------
+
+/// A quick way to choose: everything, or what has been left alone a while (`Helper`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Helper {
+    /// Everything listed.
+    All,
+    /// Only junk of projects nothing has changed in for 30 days.
+    ProjectsUntouched30,
+    /// Only what has not changed in a week.
+    OlderThanWeek,
+    /// Only files that have not changed in a year.
+    UnchangedForAYear,
+}
+
+impl Helper {
+    /// The button's word.
+    pub fn label(self) -> SharedString {
+        match self {
+            Helper::All => t!("All"),
+            Helper::ProjectsUntouched30 => t!("Projects untouched for 30 days"),
+            Helper::OlderThanWeek => t!("Older than a week"),
+            Helper::UnchangedForAYear => t!("Unchanged for a year"),
+        }
+    }
+
+    /// Its tooltip.
+    pub fn title(self) -> SharedString {
+        match self {
+            Helper::All => t!("Choose everything listed"),
+            Helper::ProjectsUntouched30 => {
+                t!("Only junk of projects nothing has changed in for 30 days (their build output and caches aside)")
+            }
+            Helper::OlderThanWeek => t!("Only what hasn't changed in a week"),
+            Helper::UnchangedForAYear => t!("Only files that haven't changed in a year"),
+        }
+    }
+
+    /// The indices of the items it chooses, `now` being Unix milliseconds (`pick`).
+    pub fn pick(self, items: &[Item], now: i64) -> Vec<usize> {
+        match self {
+            Helper::All => (0..items.len()).collect(),
+            Helper::ProjectsUntouched30 => unchanged_for(items, now, 30),
+            Helper::OlderThanWeek => unchanged_for(items, now, 7),
+            Helper::UnchangedForAYear => unchanged_for(items, now, 365),
+        }
+    }
+}
+
+/// Items that have a date and haven't changed in `days`.
+fn unchanged_for(items: &[Item], now: i64, days: i64) -> Vec<usize> {
+    items
+        .iter()
+        .enumerate()
+        .filter(|(_, item)| item.date > 0 && item.date < now - days * DAY)
+        .map(|(ix, _)| ix)
+        .collect()
+}
+
+// ---- Options and requests -----------------------------------------------------------------------------------
+
+/// Big files' sizes to pick from: 100 MB to 10 GB (`SIZES`).
+pub const SIZES: [u64; 5] = [
+    100 * 1024 * 1024,
+    500 * 1024 * 1024,
+    1024 * 1024 * 1024,
+    4096 * 1024 * 1024,
+    10240 * 1024 * 1024,
+];
+
+/// The titles of the "At least" box, in [`SIZES`] order.
+pub(super) fn size_titles() -> Vec<SharedString> {
+    SIZES.iter().map(|&size| format_size(size).into()).collect()
+}
+
+/// Where `size` is in the "At least" box (none for a size the box doesn't offer).
+pub(super) fn size_at(size: u64) -> Option<IndexPath> {
+    SIZES.iter().position(|&s| s == size).map(IndexPath::new)
+}
+
+/// The choices that shape a scan (`Options`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Options {
+    /// Big files: the smallest size listed.
+    pub at_least: u64,
+}
+
+impl Default for Options {
+    fn default() -> Self {
+        Options { at_least: SIZES[2] }
+    }
+}
+
+/// What to ask glint-core for `kind` with these options.
+pub fn request_for(kind: Kind, options: &Options) -> Mode {
+    match kind {
+        Kind::Junk => Mode::Junk,
+        Kind::Empty => Mode::Empty,
+        Kind::Temporary => Mode::Temporary,
+        Kind::Big => Mode::Big {
+            at_least: options.at_least,
+        },
+    }
+}
+
+/// "index + fd + pdu" as "the index, fd and pdu".
+pub fn engine_text(engine: &str) -> String {
+    let parts: Vec<&str> = engine
+        .split(" + ")
+        .map(|part| match part {
+            "index" => "the index",
+            "fd" => "fd",
+            "pdu" => "pdu",
+            other => other,
+        })
+        .collect();
+    match parts.split_last() {
+        Some((last, rest)) if !rest.is_empty() => {
+            t!("{list} and {last}", list = rest.join(", "), last = last).to_string()
+        }
+        Some((only, _)) => (*only).to_string(),
+        None => String::new(),
+    }
+}
+
+/// A path from the folder scanned (`web\node_modules`), so the project's name isn't what gets cut
+/// off.
+pub fn in_root(root: &str, path: &str) -> String {
+    let base = root.trim_end_matches(['\\', '/']);
+    let inside = path
+        .get(..base.len())
+        .zip(path.get(base.len()..))
+        .filter(|(prefix, _)| prefix.to_lowercase() == base.to_lowercase())
+        .and_then(|(_, rest)| rest.strip_prefix('\\'));
+    inside.unwrap_or(path).to_string()
+}
+
+/// The summary line under the results (`summary`), for the kind's own report.
+pub fn summary(kind: Kind, scan: &Scan) -> String {
+    let mut parts = vec![kind.count(scan.items.len() + scan.more)];
+    if !kind.folders() || kind == Kind::Junk {
+        parts.push(format_size(scan.total));
+    }
+    parts.push(
+        t!(
+            "found by {engine} in {time}",
+            engine = engine_text(&scan.engine),
+            time = format_duration(scan.elapsed)
+        )
+        .to_string(),
+    );
+    if scan.more > 0 {
+        let listed = format_count(scan.items.len());
+        parts.push(if kind == Kind::Empty {
+            t!("the first {n} listed", n = listed).to_string()
+        } else {
+            t!("the {n} biggest listed", n = listed).to_string()
+        });
+    }
+    if scan.held > 0 {
+        parts.push(t!("{files} in use left out", files = plural(scan.held, "file")).to_string());
+    }
+    parts.retain(|part| !part.is_empty());
+    parts.join(" · ")
+}
+
+// ---- Grouping what was found --------------------------------------------------------------------------------
+
+/// A file entry for an item, to ask what kind of file it is.
+pub(super) fn entry_of(kind: Kind, item: &Item) -> FileEntry {
+    with_details(
+        RawEntry {
+            name: base_name(&item.path).to_string(),
+            path: Some(item.path.clone()),
+            dir: kind.folders(),
+            size: item.size,
+            modified: item.date,
+            attrs: 0,
+            ..Default::default()
+        },
+        "",
+    )
+}
+
+/// A heading and what is under it.
+#[derive(Clone, Debug)]
+pub struct Group {
+    /// "Rust builds" or "Pictures".
+    pub title: SharedString,
+    /// Indices into the scan's items.
+    pub items: Vec<usize>,
+    /// What they take up.
+    pub size: u64,
+}
+
+/// Grouped by what it is (big files by type), biggest group first (empty folders in one).
+pub fn groups_of(kind: Kind, items: &[Item]) -> Vec<Group> {
+    // Groups in the order they first appear. A group's heading is core's own word for it (`kind`), or one of ours
+    // (translated).
+    let mut order: Vec<(String, Option<&'static str>, Vec<usize>)> = Vec::new();
+    let mut at: HashMap<String, usize> = HashMap::new();
+    for (ix, item) in items.iter().enumerate() {
+        let (key, ours): (String, Option<&'static str>) = if !item.kind.is_empty() {
+            (item.kind.clone(), None)
+        } else if kind.folders() {
+            let empty = glint_model::english!("Empty folders");
+            (empty.to_string(), Some(empty))
+        } else {
+            let name = kind_of(&entry_of(kind, item)).group.name;
+            (name.to_string(), Some(name))
+        };
+        let slot = *at.entry(key.clone()).or_insert_with(|| {
+            order.push((key, ours, Vec::new()));
+            order.len() - 1
+        });
+        if let Some((_, _, members)) = order.get_mut(slot) {
+            members.push(ix);
+        }
+    }
+    let mut groups: Vec<Group> = order
+        .into_iter()
+        .map(|(key, ours, members)| {
+            let title = match ours {
+                Some(ours) => i18n::translate(ours),
+                None => SharedString::from(key),
+            };
+            let size = members
+                .iter()
+                .filter_map(|&ix| items.get(ix))
+                .map(|item| item.size)
+                .sum();
+            Group {
+                title,
+                items: members,
+                size,
+            }
+        })
+        .collect();
+    groups.sort_by_key(|group| std::cmp::Reverse(group.size));
+    groups
+}
+
+/// A line of the results: a group's heading, or one of its items.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Line {
+    Group(usize),
+    Row { group: usize, item: usize },
+}
+
+/// What a finished scan holds, ready to draw.
+#[derive(Debug)]
+pub struct Ready {
+    pub scan: Scan,
+    pub groups: Vec<Group>,
+    /// Headings and rows, flattened for a virtualized list.
+    pub lines: Vec<Line>,
+}
+
+impl Ready {
+    pub(super) fn new(kind: Kind, scan: Scan) -> Self {
+        let groups = groups_of(kind, &scan.items);
+        let mut lines = Vec::with_capacity(scan.items.len() + groups.len());
+        for (g, group) in groups.iter().enumerate() {
+            lines.push(Line::Group(g));
+            lines.extend(group.items.iter().map(|&item| Line::Row { group: g, item }));
+        }
+        Ready { scan, groups, lines }
+    }
+}

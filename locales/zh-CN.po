@@ -617,7 +617,7 @@ msgstr "网格：常规大小"
 #: crates/glint-ui/src/components/menus/folder.rs
 #: crates/glint-ui/src/components/palette/commands.rs
 #: crates/glint-ui/src/components/settings/tools.rs
-#: crates/glint-ui/src/dialogs/cleanup.rs
+#: crates/glint-ui/src/dialogs/cleanup/dialog.rs
 #: crates/glint-ui/src/dialogs/history.rs
 #: crates/glint-ui/src/dialogs/timeline.rs
 #: crates/glint-ui/src/dialogs/versions.rs crates/glint-ui/src/dialogs/xray.rs
@@ -919,7 +919,7 @@ msgid "Up (Alt+Up)"
 msgstr "向上（Alt+↑）"
 
 #: crates/glint-ui/src/components/address_bar/mod.rs
-#: crates/glint-ui/src/dialogs/cleanup.rs
+#: crates/glint-ui/src/dialogs/cleanup/dialog.rs
 #: crates/glint-ui/src/dialogs/history.rs
 #: crates/glint-ui/src/dialogs/timeline.rs
 #: crates/glint-ui/src/dialogs/versions.rs crates/glint-ui/src/dialogs/xray.rs
@@ -1586,7 +1586,7 @@ msgstr "磁盘占用：显示是什么填满了此文件夹的地图，即时搜
 #: crates/glint-ui/src/components/pane_bars/mod.rs
 #: crates/glint-ui/src/components/preview/data.rs
 #: crates/glint-ui/src/components/settings/tools.rs
-#: crates/glint-ui/src/dialogs/cleanup.rs
+#: crates/glint-ui/src/dialogs/cleanup/dialog.rs
 #: crates/glint-ui/src/dialogs/marks_export.rs
 #: crates/glint-ui/src/dialogs/media_tools.rs crates/glint-ui/src/notices.rs
 #: crates/glint-ui/src/startup.rs
@@ -1898,7 +1898,8 @@ msgstr "{state}：{files}（{size}）"
 #: crates/glint-ui/src/components/pane_head/mod.rs
 #: crates/glint-ui/src/components/preview/cards.rs
 #: crates/glint-ui/src/components/preview/pane.rs
-#: crates/glint-ui/src/dialogs/cleanup.rs
+#: crates/glint-ui/src/dialogs/cleanup/dialog.rs
+#: crates/glint-ui/src/dialogs/cleanup/rules.rs
 #: crates/glint-ui/src/dialogs/timeline.rs crates/glint-ui/src/notices.rs
 msgid "{n} file"
 msgstr "{n} 个文件"
@@ -1910,7 +1911,8 @@ msgstr "{n} 个文件"
 #: crates/glint-ui/src/components/pane_head/mod.rs
 #: crates/glint-ui/src/components/preview/cards.rs
 #: crates/glint-ui/src/components/preview/pane.rs
-#: crates/glint-ui/src/dialogs/cleanup.rs
+#: crates/glint-ui/src/dialogs/cleanup/dialog.rs
+#: crates/glint-ui/src/dialogs/cleanup/rules.rs
 #: crates/glint-ui/src/dialogs/timeline.rs crates/glint-ui/src/notices.rs
 msgid "{n} files"
 msgstr "{n} 个文件"
@@ -2251,7 +2253,7 @@ msgstr "此文件夹为空。"
 
 #: crates/glint-ui/src/components/disk_usage/view.rs
 #: crates/glint-ui/src/components/menus/item.rs
-#: crates/glint-ui/src/dialogs/cleanup.rs
+#: crates/glint-ui/src/dialogs/cleanup/rules.rs
 msgid "Free up space"
 msgstr "释放空间"
 
@@ -3218,7 +3220,8 @@ msgstr "1 个文件夹"
 #: crates/glint-ui/src/components/pane_head/mod.rs
 #: crates/glint-ui/src/components/preview/cards.rs
 #: crates/glint-ui/src/components/preview/pane.rs
-#: crates/glint-ui/src/dialogs/cleanup.rs
+#: crates/glint-ui/src/dialogs/cleanup/dialog.rs
+#: crates/glint-ui/src/dialogs/cleanup/rules.rs
 msgid "{n} folders"
 msgstr "{n} 个文件夹"
 
@@ -4120,7 +4123,8 @@ msgstr "已显示 {count} 个中的 {shown} 个"
 #: crates/glint-ui/src/components/pane_head/mod.rs
 #: crates/glint-ui/src/components/preview/cards.rs
 #: crates/glint-ui/src/components/preview/pane.rs
-#: crates/glint-ui/src/dialogs/cleanup.rs
+#: crates/glint-ui/src/dialogs/cleanup/dialog.rs
+#: crates/glint-ui/src/dialogs/cleanup/rules.rs
 msgid "{n} folder"
 msgstr "{n} 个文件夹"
 
@@ -5666,7 +5670,7 @@ msgid "Stops after this many files and folders"
 msgstr "达到这么多文件和文件夹后停止"
 
 #: crates/glint-ui/src/components/settings/general.rs
-#: crates/glint-ui/src/dialogs/cleanup.rs
+#: crates/glint-ui/src/dialogs/cleanup/dialog.rs
 msgid "None"
 msgstr "无"
 
@@ -6192,7 +6196,7 @@ msgid "No setting matches “{words}”"
 msgstr "没有匹配“{words}”的设置"
 
 #: crates/glint-ui/src/components/settings/mod.rs
-#: crates/glint-ui/src/dialogs/cleanup.rs
+#: crates/glint-ui/src/dialogs/cleanup/dialog.rs
 msgid "Found"
 msgstr "找到"
 
@@ -7391,7 +7395,7 @@ msgid "Scanning snapshots and backups…"
 msgstr "正在扫描快照和备份…"
 
 #: crates/glint-ui/src/components/time_machine/mod.rs
-#: crates/glint-ui/src/dialogs/cleanup.rs
+#: crates/glint-ui/src/dialogs/cleanup/rules.rs
 #: crates/glint-ui/src/dialogs/compare_files.rs
 msgid "All"
 msgstr "全部"
@@ -7861,223 +7865,223 @@ msgstr "{n} 个文件匹配"
 msgid "Checksums don't all match"
 msgstr "校验和不全匹配"
 
-#: crates/glint-ui/src/dialogs/cleanup.rs
+#: crates/glint-ui/src/dialogs/cleanup/dialog.rs
+msgid "Couldn't recycle the folders"
+msgstr "无法回收文件夹"
+
+#: crates/glint-ui/src/dialogs/cleanup/dialog.rs
+msgid "Couldn't recycle the files"
+msgstr "无法回收文件"
+
+#: crates/glint-ui/src/dialogs/cleanup/dialog.rs
+msgid "What to look for"
+msgstr "查找什么"
+
+#: crates/glint-ui/src/dialogs/cleanup/dialog.rs
+msgid "At least"
+msgstr "至少"
+
+#: crates/glint-ui/src/dialogs/cleanup/dialog.rs
+msgid "Show it in its folder"
+msgstr "在其文件夹中显示"
+
+#: crates/glint-ui/src/dialogs/cleanup/dialog.rs
+msgid "Looking below “{folder}”…"
+msgstr "正在查看“{folder}”下方…"
+
+#: crates/glint-ui/src/dialogs/cleanup/dialog.rs
+msgid "Stopped before it finished"
+msgstr "在完成前停止"
+
+#: crates/glint-ui/src/dialogs/cleanup/dialog.rs
+msgid "Look again"
+msgstr "再次查看"
+
+#: crates/glint-ui/src/dialogs/cleanup/dialog.rs
+msgid "Couldn't look below “{folder}”: {reason}"
+msgstr "无法查看“{folder}”下方：{reason}"
+
+#: crates/glint-ui/src/dialogs/cleanup/dialog.rs
+msgid "Couldn't look below “{folder}”"
+msgstr "无法查看“{folder}”下方"
+
+#: crates/glint-ui/src/dialogs/cleanup/dialog.rs
+msgid "Looked through in {time}; {files} a program has open {was} left out."
+msgstr "用时 {time} 查看完毕；应用打开着的 {files} {was} 被排除。"
+
+#: crates/glint-ui/src/dialogs/cleanup/dialog.rs
+msgid "was"
+msgstr "已"
+
+#: crates/glint-ui/src/dialogs/cleanup/dialog.rs
+msgid "were"
+msgstr "已"
+
+#: crates/glint-ui/src/dialogs/cleanup/dialog.rs
+msgid "Looked through in {time}."
+msgstr "用时 {time} 查看完毕。"
+
+#: crates/glint-ui/src/dialogs/cleanup/dialog.rs
+msgid "Recycle"
+msgstr "回收"
+
+#: crates/glint-ui/src/dialogs/cleanup/dialog.rs
+msgid "Recycle {count} · {size}"
+msgstr "回收 {count} · {size}"
+
+#: crates/glint-ui/src/dialogs/cleanup/dialog.rs
+msgid "Recycle {what}"
+msgstr "回收 {what}"
+
+#: crates/glint-ui/src/dialogs/cleanup/dialog.rs
+msgid ""
+"Move them to the Recycle Bin: Ctrl+Z takes it back. Windows asks first about "
+"one too big for the Recycle Bin."
+msgstr "移到回收站：Ctrl+Z 可恢复。对回收站容纳不下的，Windows 会先询问。"
+
+#: crates/glint-ui/src/dialogs/cleanup/dialog.rs
+msgid "Clean up {folder}"
+msgstr "清理 {folder}"
+
+#: crates/glint-ui/src/dialogs/cleanup/dialog.rs
+msgid "Clean up “{folder}”"
+msgstr "清理“{folder}”"
+
+#: crates/glint-ui/src/dialogs/cleanup/rules.rs
 msgid "Developer junk"
 msgstr "开发者垃圾"
 
-#: crates/glint-ui/src/dialogs/cleanup.rs
+#: crates/glint-ui/src/dialogs/cleanup/rules.rs
 msgid "Empty folders"
 msgstr "空文件夹"
 
-#: crates/glint-ui/src/dialogs/cleanup.rs
+#: crates/glint-ui/src/dialogs/cleanup/rules.rs
 msgid "Temporary files"
 msgstr "临时文件"
 
-#: crates/glint-ui/src/dialogs/cleanup.rs
+#: crates/glint-ui/src/dialogs/cleanup/rules.rs
 msgid "Big files"
 msgstr "大文件"
 
-#: crates/glint-ui/src/dialogs/cleanup.rs
+#: crates/glint-ui/src/dialogs/cleanup/rules.rs
 msgid ""
 "Build output and package caches that a project's own tools make again, each "
 "beside its project's file."
 msgstr "项目自身工具可重新生成的构建输出和包缓存，各自位于其项目文件旁。"
 
-#: crates/glint-ui/src/dialogs/cleanup.rs
+#: crates/glint-ui/src/dialogs/cleanup/rules.rs
 msgid ""
 "Folders with nothing in them, down through their subfolders. Hidden folders "
 "aren't looked in."
 msgstr "空文件夹，含其所有子文件夹。不查看隐藏文件夹。"
 
-#: crates/glint-ui/src/dialogs/cleanup.rs
+#: crates/glint-ui/src/dialogs/cleanup/rules.rs
 msgid ""
 "What programs leave behind: .tmp files, Office's ~$ owner files, Thumbs.db, "
 ".DS_Store. What a program still has open is left out."
 msgstr "程序遗留的内容：.tmp 文件、Office 的 ~$ 所有者文件、Thumbs.db、.DS_Store。程序仍打开的内容会被排除。"
 
-#: crates/glint-ui/src/dialogs/cleanup.rs
+#: crates/glint-ui/src/dialogs/cleanup/rules.rs
 msgid ""
 "The biggest files, outside hidden folders and AppData (where programs keep "
 "theirs). Recycle only what you know."
 msgstr "最大的文件，隐藏文件夹和 AppData（程序存放自身文件之处）除外。只回收你了解的。"
 
 #. a count of one: {n} is 1
-#: crates/glint-ui/src/dialogs/cleanup.rs
+#: crates/glint-ui/src/dialogs/cleanup/rules.rs
 msgid "{n} empty folder"
 msgstr "{n} 个空文件夹"
 
 #. a count other than one: {n} is the number
-#: crates/glint-ui/src/dialogs/cleanup.rs
+#: crates/glint-ui/src/dialogs/cleanup/rules.rs
 msgid "{n} empty folders"
 msgstr "{n} 个空文件夹"
 
-#: crates/glint-ui/src/dialogs/cleanup.rs
+#: crates/glint-ui/src/dialogs/cleanup/rules.rs
 msgid "When its project last changed, leaving out its build output and caches"
 msgstr "其项目上次更改时间，排除其构建输出和缓存"
 
-#: crates/glint-ui/src/dialogs/cleanup.rs
+#: crates/glint-ui/src/dialogs/cleanup/rules.rs
 msgid "Last changed"
 msgstr "上次更改"
 
-#: crates/glint-ui/src/dialogs/cleanup.rs
+#: crates/glint-ui/src/dialogs/cleanup/rules.rs
 msgid "{size} of developer junk"
 msgstr "{size} 的开发者垃圾"
 
-#: crates/glint-ui/src/dialogs/cleanup.rs
+#: crates/glint-ui/src/dialogs/cleanup/rules.rs
 msgid "{size} left behind"
 msgstr "遗留的 {size}"
 
-#: crates/glint-ui/src/dialogs/cleanup.rs
+#: crates/glint-ui/src/dialogs/cleanup/rules.rs
 msgid "{size} in big files"
 msgstr "大文件中的 {size}"
 
-#: crates/glint-ui/src/dialogs/cleanup.rs
+#: crates/glint-ui/src/dialogs/cleanup/rules.rs
 msgid "No developer junk here"
 msgstr "此处无开发者垃圾"
 
-#: crates/glint-ui/src/dialogs/cleanup.rs
+#: crates/glint-ui/src/dialogs/cleanup/rules.rs
 msgid "No empty folders here"
 msgstr "此处无空文件夹"
 
-#: crates/glint-ui/src/dialogs/cleanup.rs
+#: crates/glint-ui/src/dialogs/cleanup/rules.rs
 msgid "Nothing left behind here"
 msgstr "此处无遗留内容"
 
-#: crates/glint-ui/src/dialogs/cleanup.rs
+#: crates/glint-ui/src/dialogs/cleanup/rules.rs
 msgid "No files of {size} or more here"
 msgstr "此处无大小为 {size} 或更大的文件"
 
-#: crates/glint-ui/src/dialogs/cleanup.rs
+#: crates/glint-ui/src/dialogs/cleanup/rules.rs
 msgid "Projects untouched for 30 days"
 msgstr "30 天未改动的项目"
 
-#: crates/glint-ui/src/dialogs/cleanup.rs
+#: crates/glint-ui/src/dialogs/cleanup/rules.rs
 msgid "Older than a week"
 msgstr "超过一周"
 
-#: crates/glint-ui/src/dialogs/cleanup.rs
+#: crates/glint-ui/src/dialogs/cleanup/rules.rs
 msgid "Unchanged for a year"
 msgstr "一年未改动"
 
-#: crates/glint-ui/src/dialogs/cleanup.rs
+#: crates/glint-ui/src/dialogs/cleanup/rules.rs
 msgid "Choose everything listed"
 msgstr "选择列出的全部"
 
-#: crates/glint-ui/src/dialogs/cleanup.rs
+#: crates/glint-ui/src/dialogs/cleanup/rules.rs
 msgid ""
 "Only junk of projects nothing has changed in for 30 days (their build output "
 "and caches aside)"
 msgstr "仅选择 30 天内无任何改动的项目的垃圾（其构建输出和缓存除外）"
 
-#: crates/glint-ui/src/dialogs/cleanup.rs
+#: crates/glint-ui/src/dialogs/cleanup/rules.rs
 msgid "Only what hasn't changed in a week"
 msgstr "仅选择一周内未改动的内容"
 
-#: crates/glint-ui/src/dialogs/cleanup.rs
+#: crates/glint-ui/src/dialogs/cleanup/rules.rs
 msgid "Only files that haven't changed in a year"
 msgstr "仅选择一年内未改动的文件"
 
-#: crates/glint-ui/src/dialogs/cleanup.rs
+#: crates/glint-ui/src/dialogs/cleanup/rules.rs
 msgid "{list} and {last}"
 msgstr "{list} 和 {last}"
 
-#: crates/glint-ui/src/dialogs/cleanup.rs
+#: crates/glint-ui/src/dialogs/cleanup/rules.rs
 msgid "found by {engine} in {time}"
 msgstr "用时 {time} 由 {engine} 找到"
 
-#: crates/glint-ui/src/dialogs/cleanup.rs
+#: crates/glint-ui/src/dialogs/cleanup/rules.rs
 msgid "the first {n} listed"
 msgstr "列出的前 {n} 个"
 
-#: crates/glint-ui/src/dialogs/cleanup.rs
+#: crates/glint-ui/src/dialogs/cleanup/rules.rs
 msgid "the {n} biggest listed"
 msgstr "列出的 {n} 个最大的"
 
-#: crates/glint-ui/src/dialogs/cleanup.rs
+#: crates/glint-ui/src/dialogs/cleanup/rules.rs
 msgid "{files} in use left out"
 msgstr "排除使用中的 {files}"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "Couldn't recycle the folders"
-msgstr "无法回收文件夹"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "Couldn't recycle the files"
-msgstr "无法回收文件"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "What to look for"
-msgstr "查找什么"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "At least"
-msgstr "至少"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "Show it in its folder"
-msgstr "在其文件夹中显示"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "Looking below “{folder}”…"
-msgstr "正在查看“{folder}”下方…"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "Stopped before it finished"
-msgstr "在完成前停止"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "Look again"
-msgstr "再次查看"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "Couldn't look below “{folder}”: {reason}"
-msgstr "无法查看“{folder}”下方：{reason}"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "Couldn't look below “{folder}”"
-msgstr "无法查看“{folder}”下方"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "Looked through in {time}; {files} a program has open {was} left out."
-msgstr "用时 {time} 查看完毕；应用打开着的 {files} {was} 被排除。"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "was"
-msgstr "已"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "were"
-msgstr "已"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "Looked through in {time}."
-msgstr "用时 {time} 查看完毕。"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "Recycle"
-msgstr "回收"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "Recycle {count} · {size}"
-msgstr "回收 {count} · {size}"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "Recycle {what}"
-msgstr "回收 {what}"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid ""
-"Move them to the Recycle Bin: Ctrl+Z takes it back. Windows asks first about "
-"one too big for the Recycle Bin."
-msgstr "移到回收站：Ctrl+Z 可恢复。对回收站容纳不下的，Windows 会先询问。"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "Clean up {folder}"
-msgstr "清理 {folder}"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "Clean up “{folder}”"
-msgstr "清理“{folder}”"
 
 #: crates/glint-ui/src/dialogs/comment.rs
 msgid "{used} of 64 KB"

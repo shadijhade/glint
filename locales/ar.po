@@ -623,7 +623,7 @@ msgstr "الشبكة: الحجم المعتاد"
 #: crates/glint-ui/src/components/menus/folder.rs
 #: crates/glint-ui/src/components/palette/commands.rs
 #: crates/glint-ui/src/components/settings/tools.rs
-#: crates/glint-ui/src/dialogs/cleanup.rs
+#: crates/glint-ui/src/dialogs/cleanup/dialog.rs
 #: crates/glint-ui/src/dialogs/history.rs
 #: crates/glint-ui/src/dialogs/timeline.rs
 #: crates/glint-ui/src/dialogs/versions.rs crates/glint-ui/src/dialogs/xray.rs
@@ -927,7 +927,7 @@ msgid "Up (Alt+Up)"
 msgstr "لأعلى (Alt+Up)"
 
 #: crates/glint-ui/src/components/address_bar/mod.rs
-#: crates/glint-ui/src/dialogs/cleanup.rs
+#: crates/glint-ui/src/dialogs/cleanup/dialog.rs
 #: crates/glint-ui/src/dialogs/history.rs
 #: crates/glint-ui/src/dialogs/timeline.rs
 #: crates/glint-ui/src/dialogs/versions.rs crates/glint-ui/src/dialogs/xray.rs
@@ -1626,7 +1626,7 @@ msgstr ""
 #: crates/glint-ui/src/components/pane_bars/mod.rs
 #: crates/glint-ui/src/components/preview/data.rs
 #: crates/glint-ui/src/components/settings/tools.rs
-#: crates/glint-ui/src/dialogs/cleanup.rs
+#: crates/glint-ui/src/dialogs/cleanup/dialog.rs
 #: crates/glint-ui/src/dialogs/marks_export.rs
 #: crates/glint-ui/src/dialogs/media_tools.rs crates/glint-ui/src/notices.rs
 #: crates/glint-ui/src/startup.rs
@@ -1945,7 +1945,8 @@ msgstr "{state}: {files}، {size}"
 #: crates/glint-ui/src/components/pane_head/mod.rs
 #: crates/glint-ui/src/components/preview/cards.rs
 #: crates/glint-ui/src/components/preview/pane.rs
-#: crates/glint-ui/src/dialogs/cleanup.rs
+#: crates/glint-ui/src/dialogs/cleanup/dialog.rs
+#: crates/glint-ui/src/dialogs/cleanup/rules.rs
 #: crates/glint-ui/src/dialogs/timeline.rs crates/glint-ui/src/notices.rs
 msgid "{n} file"
 msgstr "ملف واحد"
@@ -1958,7 +1959,8 @@ msgstr "ملف واحد"
 #: crates/glint-ui/src/components/pane_head/mod.rs
 #: crates/glint-ui/src/components/preview/cards.rs
 #: crates/glint-ui/src/components/preview/pane.rs
-#: crates/glint-ui/src/dialogs/cleanup.rs
+#: crates/glint-ui/src/dialogs/cleanup/dialog.rs
+#: crates/glint-ui/src/dialogs/cleanup/rules.rs
 #: crates/glint-ui/src/dialogs/timeline.rs crates/glint-ui/src/notices.rs
 msgid "{n} files"
 msgstr "{n} ملف"
@@ -2330,7 +2332,7 @@ msgstr "هذا المجلد فارغ."
 
 #: crates/glint-ui/src/components/disk_usage/view.rs
 #: crates/glint-ui/src/components/menus/item.rs
-#: crates/glint-ui/src/dialogs/cleanup.rs
+#: crates/glint-ui/src/dialogs/cleanup/rules.rs
 msgid "Free up space"
 msgstr "تحرير مساحة"
 
@@ -3332,7 +3334,8 @@ msgstr "مجلد واحد"
 #: crates/glint-ui/src/components/pane_head/mod.rs
 #: crates/glint-ui/src/components/preview/cards.rs
 #: crates/glint-ui/src/components/preview/pane.rs
-#: crates/glint-ui/src/dialogs/cleanup.rs
+#: crates/glint-ui/src/dialogs/cleanup/dialog.rs
+#: crates/glint-ui/src/dialogs/cleanup/rules.rs
 msgid "{n} folders"
 msgstr "{n} مجلد"
 
@@ -4266,7 +4269,8 @@ msgstr "يُعرض {shown} من {count}"
 #: crates/glint-ui/src/components/pane_head/mod.rs
 #: crates/glint-ui/src/components/preview/cards.rs
 #: crates/glint-ui/src/components/preview/pane.rs
-#: crates/glint-ui/src/dialogs/cleanup.rs
+#: crates/glint-ui/src/dialogs/cleanup/dialog.rs
+#: crates/glint-ui/src/dialogs/cleanup/rules.rs
 msgid "{n} folder"
 msgstr "مجلد واحد"
 
@@ -5872,7 +5876,7 @@ msgid "Stops after this many files and folders"
 msgstr "يتوقف بعد هذا العدد من الملفات والمجلدات"
 
 #: crates/glint-ui/src/components/settings/general.rs
-#: crates/glint-ui/src/dialogs/cleanup.rs
+#: crates/glint-ui/src/dialogs/cleanup/dialog.rs
 msgid "None"
 msgstr "لا شيء"
 
@@ -6426,7 +6430,7 @@ msgid "No setting matches “{words}”"
 msgstr "لا يوجد إعداد يطابق «{words}»"
 
 #: crates/glint-ui/src/components/settings/mod.rs
-#: crates/glint-ui/src/dialogs/cleanup.rs
+#: crates/glint-ui/src/dialogs/cleanup/dialog.rs
 msgid "Found"
 msgstr "النتائج"
 
@@ -7712,7 +7716,7 @@ msgid "Scanning snapshots and backups…"
 msgstr "جارٍ فحص اللقطات والنسخ الاحتياطية…"
 
 #: crates/glint-ui/src/components/time_machine/mod.rs
-#: crates/glint-ui/src/dialogs/cleanup.rs
+#: crates/glint-ui/src/dialogs/cleanup/rules.rs
 #: crates/glint-ui/src/dialogs/compare_files.rs
 msgid "All"
 msgstr "الكل"
@@ -8206,23 +8210,107 @@ msgstr "ملفات مطابقة ({n})"
 msgid "Checksums don't all match"
 msgstr "المجاميع الاختبارية ليست كلها متطابقة"
 
-#: crates/glint-ui/src/dialogs/cleanup.rs
+#: crates/glint-ui/src/dialogs/cleanup/dialog.rs
+msgid "Couldn't recycle the folders"
+msgstr "تعذّر نقل المجلدات إلى سلة المحذوفات"
+
+#: crates/glint-ui/src/dialogs/cleanup/dialog.rs
+msgid "Couldn't recycle the files"
+msgstr "تعذّر نقل الملفات إلى سلة المحذوفات"
+
+#: crates/glint-ui/src/dialogs/cleanup/dialog.rs
+msgid "What to look for"
+msgstr "ما يُبحث عنه"
+
+#: crates/glint-ui/src/dialogs/cleanup/dialog.rs
+msgid "At least"
+msgstr "الحد الأدنى"
+
+#: crates/glint-ui/src/dialogs/cleanup/dialog.rs
+msgid "Show it in its folder"
+msgstr "إظهاره في مجلده"
+
+#: crates/glint-ui/src/dialogs/cleanup/dialog.rs
+msgid "Looking below “{folder}”…"
+msgstr "جارٍ البحث داخل «{folder}»…"
+
+#: crates/glint-ui/src/dialogs/cleanup/dialog.rs
+msgid "Stopped before it finished"
+msgstr "توقف قبل أن ينتهي"
+
+#: crates/glint-ui/src/dialogs/cleanup/dialog.rs
+msgid "Look again"
+msgstr "البحث مجددًا"
+
+#: crates/glint-ui/src/dialogs/cleanup/dialog.rs
+msgid "Couldn't look below “{folder}”: {reason}"
+msgstr "تعذّر البحث داخل «{folder}»: {reason}"
+
+#: crates/glint-ui/src/dialogs/cleanup/dialog.rs
+msgid "Couldn't look below “{folder}”"
+msgstr "تعذّر البحث داخل «{folder}»"
+
+#: crates/glint-ui/src/dialogs/cleanup/dialog.rs
+msgid "Looked through in {time}; {files} a program has open {was} left out."
+msgstr "اكتمل البحث خلال {time}؛ و{was} ما يبقيه برنامج مفتوحًا ({files})."
+
+#: crates/glint-ui/src/dialogs/cleanup/dialog.rs
+msgid "was"
+msgstr "استُبعد"
+
+#: crates/glint-ui/src/dialogs/cleanup/dialog.rs
+msgid "were"
+msgstr "استُبعد"
+
+#: crates/glint-ui/src/dialogs/cleanup/dialog.rs
+msgid "Looked through in {time}."
+msgstr "اكتمل البحث خلال {time}."
+
+#: crates/glint-ui/src/dialogs/cleanup/dialog.rs
+msgid "Recycle"
+msgstr "نقل إلى سلة المحذوفات"
+
+#: crates/glint-ui/src/dialogs/cleanup/dialog.rs
+msgid "Recycle {count} · {size}"
+msgstr "نقل {count} إلى سلة المحذوفات · {size}"
+
+#: crates/glint-ui/src/dialogs/cleanup/dialog.rs
+msgid "Recycle {what}"
+msgstr "نقل إلى سلة المحذوفات ({what})"
+
+#: crates/glint-ui/src/dialogs/cleanup/dialog.rs
+msgid ""
+"Move them to the Recycle Bin: Ctrl+Z takes it back. Windows asks first about "
+"one too big for the Recycle Bin."
+msgstr ""
+"نقلها إلى سلة المحذوفات: يتراجع Ctrl+Z عن ذلك. ويسأل Windows أولًا عن أي "
+"عنصر أكبر من أن يتسع في سلة المحذوفات."
+
+#: crates/glint-ui/src/dialogs/cleanup/dialog.rs
+msgid "Clean up {folder}"
+msgstr "تنظيف {folder}"
+
+#: crates/glint-ui/src/dialogs/cleanup/dialog.rs
+msgid "Clean up “{folder}”"
+msgstr "تنظيف «{folder}»"
+
+#: crates/glint-ui/src/dialogs/cleanup/rules.rs
 msgid "Developer junk"
 msgstr "مخلفات التطوير"
 
-#: crates/glint-ui/src/dialogs/cleanup.rs
+#: crates/glint-ui/src/dialogs/cleanup/rules.rs
 msgid "Empty folders"
 msgstr "المجلدات الفارغة"
 
-#: crates/glint-ui/src/dialogs/cleanup.rs
+#: crates/glint-ui/src/dialogs/cleanup/rules.rs
 msgid "Temporary files"
 msgstr "الملفات المؤقتة"
 
-#: crates/glint-ui/src/dialogs/cleanup.rs
+#: crates/glint-ui/src/dialogs/cleanup/rules.rs
 msgid "Big files"
 msgstr "الملفات الكبيرة"
 
-#: crates/glint-ui/src/dialogs/cleanup.rs
+#: crates/glint-ui/src/dialogs/cleanup/rules.rs
 msgid ""
 "Build output and package caches that a project's own tools make again, each "
 "beside its project's file."
@@ -8230,14 +8318,14 @@ msgstr ""
 "مخرجات البناء وذاكرات التخزين المؤقت للحزم التي تعيد أدوات المشروع نفسها "
 "إنشاءها، كلٌّ بجانب ملف مشروعه."
 
-#: crates/glint-ui/src/dialogs/cleanup.rs
+#: crates/glint-ui/src/dialogs/cleanup/rules.rs
 msgid ""
 "Folders with nothing in them, down through their subfolders. Hidden folders "
 "aren't looked in."
 msgstr ""
 "مجلدات لا شيء فيها، حتى مجلداتها الفرعية. لا يُبحث في المجلدات المخفية."
 
-#: crates/glint-ui/src/dialogs/cleanup.rs
+#: crates/glint-ui/src/dialogs/cleanup/rules.rs
 msgid ""
 "What programs leave behind: .tmp files, Office's ~$ owner files, Thumbs.db, "
 ".DS_Store. What a program still has open is left out."
@@ -8245,7 +8333,7 @@ msgstr ""
 "ما تتركه البرامج وراءها: ملفات .tmp، وملفات المالك ~$ في Office، وThumbs.db، "
 "و.DS_Store. ويُستبعد ما لا يزال برنامج يبقيه مفتوحًا."
 
-#: crates/glint-ui/src/dialogs/cleanup.rs
+#: crates/glint-ui/src/dialogs/cleanup/rules.rs
 msgid ""
 "The biggest files, outside hidden folders and AppData (where programs keep "
 "theirs). Recycle only what you know."
@@ -8254,13 +8342,13 @@ msgstr ""
 "تنقل إلى سلة المحذوفات إلا ما تعرفه."
 
 #. a count of one: {n} is 1
-#: crates/glint-ui/src/dialogs/cleanup.rs
+#: crates/glint-ui/src/dialogs/cleanup/rules.rs
 msgid "{n} empty folder"
 msgstr "مجلد فارغ واحد"
 
 #. a count other than one: {n} is the number
 #. and in this language 100 to 102, 200 to 202…, and any of the next 4 forms left empty
-#: crates/glint-ui/src/dialogs/cleanup.rs
+#: crates/glint-ui/src/dialogs/cleanup/rules.rs
 msgid "{n} empty folders"
 msgstr "{n} مجلد فارغ"
 
@@ -8284,59 +8372,59 @@ msgctxt "many"
 msgid "{n} empty folders"
 msgstr "{n} مجلدًا فارغًا"
 
-#: crates/glint-ui/src/dialogs/cleanup.rs
+#: crates/glint-ui/src/dialogs/cleanup/rules.rs
 msgid "When its project last changed, leaving out its build output and caches"
 msgstr "آخر تغيير في مشروعه، دون احتساب مخرجات البناء وذاكرات التخزين المؤقت"
 
-#: crates/glint-ui/src/dialogs/cleanup.rs
+#: crates/glint-ui/src/dialogs/cleanup/rules.rs
 msgid "Last changed"
 msgstr "آخر تغيير"
 
-#: crates/glint-ui/src/dialogs/cleanup.rs
+#: crates/glint-ui/src/dialogs/cleanup/rules.rs
 msgid "{size} of developer junk"
 msgstr "{size} من مخلفات التطوير"
 
-#: crates/glint-ui/src/dialogs/cleanup.rs
+#: crates/glint-ui/src/dialogs/cleanup/rules.rs
 msgid "{size} left behind"
 msgstr "{size} من المخلفات"
 
-#: crates/glint-ui/src/dialogs/cleanup.rs
+#: crates/glint-ui/src/dialogs/cleanup/rules.rs
 msgid "{size} in big files"
 msgstr "{size} في ملفات كبيرة"
 
-#: crates/glint-ui/src/dialogs/cleanup.rs
+#: crates/glint-ui/src/dialogs/cleanup/rules.rs
 msgid "No developer junk here"
 msgstr "لا توجد مخلفات تطوير هنا"
 
-#: crates/glint-ui/src/dialogs/cleanup.rs
+#: crates/glint-ui/src/dialogs/cleanup/rules.rs
 msgid "No empty folders here"
 msgstr "لا توجد مجلدات فارغة هنا"
 
-#: crates/glint-ui/src/dialogs/cleanup.rs
+#: crates/glint-ui/src/dialogs/cleanup/rules.rs
 msgid "Nothing left behind here"
 msgstr "لا توجد مخلفات هنا"
 
-#: crates/glint-ui/src/dialogs/cleanup.rs
+#: crates/glint-ui/src/dialogs/cleanup/rules.rs
 msgid "No files of {size} or more here"
 msgstr "لا توجد ملفات بحجم {size} أو أكبر هنا"
 
-#: crates/glint-ui/src/dialogs/cleanup.rs
+#: crates/glint-ui/src/dialogs/cleanup/rules.rs
 msgid "Projects untouched for 30 days"
 msgstr "مشاريع لم تُلمس منذ 30 يومًا"
 
-#: crates/glint-ui/src/dialogs/cleanup.rs
+#: crates/glint-ui/src/dialogs/cleanup/rules.rs
 msgid "Older than a week"
 msgstr "أقدم من أسبوع"
 
-#: crates/glint-ui/src/dialogs/cleanup.rs
+#: crates/glint-ui/src/dialogs/cleanup/rules.rs
 msgid "Unchanged for a year"
 msgstr "دون تغيير منذ عام"
 
-#: crates/glint-ui/src/dialogs/cleanup.rs
+#: crates/glint-ui/src/dialogs/cleanup/rules.rs
 msgid "Choose everything listed"
 msgstr "اختيار كل ما هو مدرج"
 
-#: crates/glint-ui/src/dialogs/cleanup.rs
+#: crates/glint-ui/src/dialogs/cleanup/rules.rs
 msgid ""
 "Only junk of projects nothing has changed in for 30 days (their build output "
 "and caches aside)"
@@ -8344,117 +8432,33 @@ msgstr ""
 "مخلفات المشاريع التي لم يتغير فيها شيء منذ 30 يومًا فقط (باستثناء مخرجات "
 "البناء وذاكرات التخزين المؤقت)"
 
-#: crates/glint-ui/src/dialogs/cleanup.rs
+#: crates/glint-ui/src/dialogs/cleanup/rules.rs
 msgid "Only what hasn't changed in a week"
 msgstr "ما لم يتغير منذ أسبوع فقط"
 
-#: crates/glint-ui/src/dialogs/cleanup.rs
+#: crates/glint-ui/src/dialogs/cleanup/rules.rs
 msgid "Only files that haven't changed in a year"
 msgstr "الملفات التي لم تتغير منذ عام فقط"
 
-#: crates/glint-ui/src/dialogs/cleanup.rs
+#: crates/glint-ui/src/dialogs/cleanup/rules.rs
 msgid "{list} and {last}"
 msgstr "{list} و{last}"
 
-#: crates/glint-ui/src/dialogs/cleanup.rs
+#: crates/glint-ui/src/dialogs/cleanup/rules.rs
 msgid "found by {engine} in {time}"
 msgstr "عثر عليها {engine} خلال {time}"
 
-#: crates/glint-ui/src/dialogs/cleanup.rs
+#: crates/glint-ui/src/dialogs/cleanup/rules.rs
 msgid "the first {n} listed"
 msgstr "عُرض أول {n}"
 
-#: crates/glint-ui/src/dialogs/cleanup.rs
+#: crates/glint-ui/src/dialogs/cleanup/rules.rs
 msgid "the {n} biggest listed"
 msgstr "عُرض أكبر {n}"
 
-#: crates/glint-ui/src/dialogs/cleanup.rs
+#: crates/glint-ui/src/dialogs/cleanup/rules.rs
 msgid "{files} in use left out"
 msgstr "استُبعد ما هو قيد الاستخدام: {files}"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "Couldn't recycle the folders"
-msgstr "تعذّر نقل المجلدات إلى سلة المحذوفات"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "Couldn't recycle the files"
-msgstr "تعذّر نقل الملفات إلى سلة المحذوفات"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "What to look for"
-msgstr "ما يُبحث عنه"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "At least"
-msgstr "الحد الأدنى"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "Show it in its folder"
-msgstr "إظهاره في مجلده"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "Looking below “{folder}”…"
-msgstr "جارٍ البحث داخل «{folder}»…"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "Stopped before it finished"
-msgstr "توقف قبل أن ينتهي"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "Look again"
-msgstr "البحث مجددًا"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "Couldn't look below “{folder}”: {reason}"
-msgstr "تعذّر البحث داخل «{folder}»: {reason}"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "Couldn't look below “{folder}”"
-msgstr "تعذّر البحث داخل «{folder}»"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "Looked through in {time}; {files} a program has open {was} left out."
-msgstr "اكتمل البحث خلال {time}؛ و{was} ما يبقيه برنامج مفتوحًا ({files})."
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "was"
-msgstr "استُبعد"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "were"
-msgstr "استُبعد"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "Looked through in {time}."
-msgstr "اكتمل البحث خلال {time}."
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "Recycle"
-msgstr "نقل إلى سلة المحذوفات"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "Recycle {count} · {size}"
-msgstr "نقل {count} إلى سلة المحذوفات · {size}"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "Recycle {what}"
-msgstr "نقل إلى سلة المحذوفات ({what})"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid ""
-"Move them to the Recycle Bin: Ctrl+Z takes it back. Windows asks first about "
-"one too big for the Recycle Bin."
-msgstr ""
-"نقلها إلى سلة المحذوفات: يتراجع Ctrl+Z عن ذلك. ويسأل Windows أولًا عن أي "
-"عنصر أكبر من أن يتسع في سلة المحذوفات."
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "Clean up {folder}"
-msgstr "تنظيف {folder}"
-
-#: crates/glint-ui/src/dialogs/cleanup.rs
-msgid "Clean up “{folder}”"
-msgstr "تنظيف «{folder}»"
 
 #: crates/glint-ui/src/dialogs/comment.rs
 msgid "{used} of 64 KB"
