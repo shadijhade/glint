@@ -254,6 +254,7 @@ impl PlayerView {
     }
 
     /// Its length in seconds, 0 until the engine knows.
+    #[cfg(test)]
     pub fn duration(&self) -> f64 {
         self.facts.duration
     }
@@ -277,6 +278,7 @@ impl PlayerView {
     }
 
     /// The speed.
+    #[cfg(test)]
     pub fn rate(&self) -> f64 {
         self.rate
     }
@@ -294,6 +296,7 @@ impl PlayerView {
     }
 
     /// Why it can't be played, once the engine said so and no copy was offered.
+    #[cfg(test)]
     pub fn failure(&self) -> Option<&str> {
         match &self.phase {
             Phase::Failed(note) => Some(note),
@@ -302,6 +305,7 @@ impl PlayerView {
     }
 
     /// The card that offers a copy that plays, when Windows couldn't play the video as it is.
+    #[cfg(test)]
     pub fn cant_play(&self) -> Option<&Entity<CantPlay>> {
         match &self.phase {
             Phase::Cant(card) => Some(card),

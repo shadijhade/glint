@@ -660,6 +660,7 @@ impl TextModel {
     }
 
     /// Whether a comparison is under way (what is shown is the one before).
+    #[cfg(test)]
     pub fn running(&self) -> bool {
         self.running
     }
@@ -891,6 +892,7 @@ impl TextPane {
         pane
     }
 
+    #[cfg(test)]
     pub fn model(&self) -> &Entity<TextModel> {
         &self.model
     }
@@ -902,6 +904,7 @@ impl TextPane {
     }
 
     /// The rows the list shows (a fold is one).
+    #[cfg(test)]
     pub fn shown(&self) -> &[Item] {
         &self.items
     }
@@ -2594,6 +2597,7 @@ impl PicturesPane {
     }
 
     /// The mode shown.
+    #[cfg(test)]
     pub fn mode(&self) -> PictureMode {
         self.mode
     }
@@ -3180,6 +3184,7 @@ impl CompareDialog {
     }
 
     /// The view shown.
+    #[cfg(test)]
     pub fn view(&self) -> View {
         self.view
     }

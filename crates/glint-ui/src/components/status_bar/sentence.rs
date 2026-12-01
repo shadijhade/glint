@@ -28,13 +28,15 @@ pub struct Deep {
 /// The most selected items looked into.
 pub const MOST: usize = 64;
 
-/// What is known about `selected`, given what was found out about each.
+/// [`deep_with`] without a copied checksum.
+#[cfg(test)]
 pub fn deep(selected: &[FileEntry], probed: &dyn Fn(&FileEntry) -> Option<Probed>) -> Deep {
     deep_with(selected, probed, None)
 }
 
-/// [`deep`], and for one selected file whether it agrees with the checksum `copied` from the clipboard, once that
-/// has been checked: "Matches copied SHA-256" after what else is known (a mismatch is not said here).
+/// What is known about `selected`, given what was found out about each, and for one selected file whether it agrees
+/// with the checksum `copied` from the clipboard, once that has been checked: "Matches copied SHA-256" after what
+/// else is known (a mismatch is not said here).
 pub fn deep_with(
     selected: &[FileEntry],
     probed: &dyn Fn(&FileEntry) -> Option<Probed>,

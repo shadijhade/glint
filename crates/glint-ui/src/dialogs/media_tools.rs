@@ -134,11 +134,13 @@ impl CantPlay {
     }
 
     /// How far the copy is, 0 to 1, while it is made.
+    #[cfg(test)]
     pub fn part(&self) -> Option<f32> {
         self.part
     }
 
     /// Why the last try failed, if it did.
+    #[cfg(test)]
     pub fn error(&self) -> Option<&SharedString> {
         self.error.as_ref()
     }

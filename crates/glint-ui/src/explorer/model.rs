@@ -318,6 +318,7 @@ impl Explorer {
     }
 
     /// What a tab shows: a folder, or a search's results.
+    #[cfg(test)]
     pub fn view_key(&self, tab: Option<TabId>) -> String {
         self.tab_or_active(tab).map(Tab::view_key).unwrap_or_default()
     }

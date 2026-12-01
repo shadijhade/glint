@@ -330,6 +330,7 @@ impl TimelineDialog {
         }
     }
 
+    #[cfg(test)]
     pub fn tab(&self) -> Tab {
         self.tab
     }

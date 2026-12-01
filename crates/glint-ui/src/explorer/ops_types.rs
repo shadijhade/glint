@@ -188,6 +188,7 @@ impl UndoAction {
 
     /// The file operations among [`UndoAction::runs`], in the order they run (a `Sequence` runs its last action
     /// first). A batch rename is not one: it has none.
+    #[cfg(test)]
     pub fn ops(&self) -> Vec<FileOp> {
         self.runs()
             .into_iter()
@@ -199,7 +200,7 @@ impl UndoAction {
     }
 
     /// The file operation that does a single action: `None` for a batch rename, for example, and for a `Sequence`
-    /// (which has several: use [`UndoAction::ops`]).
+    /// (which has several).
     pub fn op(&self) -> Option<FileOp> {
         match self {
             UndoAction::Sequence(_)

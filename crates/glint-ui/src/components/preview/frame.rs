@@ -223,6 +223,7 @@ impl EntryView {
     }
 
     /// The two files the Compare button opens, if it shows.
+    #[cfg(test)]
     pub fn compare_pair(&self) -> Option<&Pair> {
         self.pair.as_ref()
     }

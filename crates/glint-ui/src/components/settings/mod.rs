@@ -309,6 +309,7 @@ impl SettingsView {
     }
 
     /// The shortcut another app holds, when told.
+    #[cfg(test)]
     pub fn quick_taken(&self) -> Option<&str> {
         self.quick_taken.as_deref()
     }
@@ -332,16 +333,19 @@ impl SettingsView {
     }
 
     /// The page shown.
+    #[cfg(test)]
     pub fn page(&self) -> Page {
         self.page
     }
 
     /// The sections the page shows now, in order.
+    #[cfg(test)]
     pub fn sections(&self) -> &[&'static str] {
         &self.order
     }
 
     /// Every section of every page, in the side list's order.
+    #[cfg(test)]
     pub fn all_sections() -> Vec<&'static str> {
         Page::ALL
             .iter()
@@ -433,6 +437,7 @@ impl SettingsView {
     }
 
     /// How far the page is scrolled (zero or negative).
+    #[cfg(test)]
     pub fn scroll_offset(&self) -> Point<Pixels> {
         self.scroll.offset()
     }

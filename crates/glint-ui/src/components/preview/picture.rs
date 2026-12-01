@@ -220,6 +220,7 @@ impl PictureView {
     }
 
     /// The picture's size in pixels once it has been decoded.
+    #[cfg(test)]
     pub fn dimensions(&self) -> Option<(u32, u32)> {
         match &self.load {
             Load::Ready(ready) => Some((ready.width, ready.height)),
@@ -228,6 +229,7 @@ impl PictureView {
     }
 
     /// Whether it failed (or is too big), and the reason.
+    #[cfg(test)]
     pub fn failure(&self) -> Option<&str> {
         match &self.load {
             Load::Failed(note) => Some(note),
@@ -236,6 +238,7 @@ impl PictureView {
     }
 
     /// The zoom, 1 to 8.
+    #[cfg(test)]
     pub fn zoom(&self) -> f32 {
         self.zoom
     }
@@ -278,6 +281,7 @@ impl PictureView {
     }
 
     /// What shows through it.
+    #[cfg(test)]
     pub fn backdrop(&self) -> Backdrop {
         self.backdrop
     }

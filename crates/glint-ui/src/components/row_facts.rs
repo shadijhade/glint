@@ -576,6 +576,7 @@ impl RowFacts {
     // ---- Reading what is kept ---------------------------------------------------------------------------
 
     /// The tags read for `path` in `folder`, or None while they are unread. Empty for an item with none.
+    #[cfg(test)]
     pub fn tags_of(&self, folder: &str, path: &str) -> Option<&[String]> {
         self.stores
             .get(folder)?
@@ -794,6 +795,7 @@ impl Global for ChosenSource {}
 
 /// Makes the media reads go through `source` (the app uses core's; tests a fake), for the model made later and
 /// the one made already.
+#[cfg(test)]
 pub fn init_with(cx: &mut App, source: Arc<dyn MediaSource>) {
     cx.set_global(ChosenSource(source.clone()));
     if let Some(shared) = cx.try_global::<SharedFacts>().map(|shared| shared.0.clone()) {

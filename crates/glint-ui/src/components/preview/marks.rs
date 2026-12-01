@@ -49,6 +49,7 @@ struct ChosenHome(HomeSource);
 impl Global for ChosenHome {}
 
 /// Makes the blocks ask [source] where marks are kept (the app asks core; tests a fake).
+#[cfg(test)]
 pub fn init_home(cx: &mut App, source: HomeSource) {
     cx.set_global(ChosenHome(source));
 }

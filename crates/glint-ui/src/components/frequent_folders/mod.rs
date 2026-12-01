@@ -116,6 +116,7 @@ impl FrequentFolders {
     }
 
     /// There are no folders to show (the view then draws nothing).
+    #[cfg(test)]
     pub fn is_empty(&self) -> bool {
         self.tiles.is_empty()
     }

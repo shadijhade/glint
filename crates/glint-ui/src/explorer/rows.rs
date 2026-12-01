@@ -233,6 +233,7 @@ impl Rows {
     }
 
     /// How many lines the list has: its rows, its headers and the lines under rows.
+    #[cfg(test)]
     pub fn line_count(&self) -> usize {
         self.groups.as_ref().map_or(self.len(), |groups| groups.lines.len())
     }

@@ -1073,16 +1073,19 @@ impl CleanupDialog {
     }
 
     /// The model.
+    #[cfg(test)]
     pub fn model(&self) -> &Entity<Cleanup> {
         &self.model
     }
 
     /// The results' focus handle (the keyboard's one tab stop).
+    #[cfg(test)]
     pub fn focus_handle(&self) -> &FocusHandle {
         &self.focus
     }
 
     /// The line the keyboard is on.
+    #[cfg(test)]
     pub fn cursor(&self) -> usize {
         self.cursor
     }

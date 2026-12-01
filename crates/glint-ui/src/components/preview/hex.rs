@@ -246,6 +246,7 @@ impl HexPreview {
     }
 
     /// The file shown.
+    #[cfg(test)]
     pub fn path(&self) -> &str {
         &self.path
     }
@@ -260,11 +261,13 @@ impl HexPreview {
     }
 
     /// The selected byte's offset.
+    #[cfg(test)]
     pub fn selected(&self) -> Option<u64> {
         self.at
     }
 
     /// The file's size, once the first window has been read.
+    #[cfg(test)]
     pub fn size(&self) -> Option<u64> {
         self.size
     }

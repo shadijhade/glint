@@ -268,6 +268,7 @@ impl EventEmitter<TagsChanged> for Tags {}
 
 impl Tags {
     /// A model calling `backend`, with no recent tags.
+    #[cfg(test)]
     pub fn new(backend: Arc<dyn Backend>) -> Self {
         Self::with_recent(backend, Vec::new())
     }
@@ -605,6 +606,7 @@ pub struct TagsEdit {
 
 impl TagsEdit {
     /// Reads the tags of `paths` through `backend`, on core's runtime. It suggests the recent tags.
+    #[cfg(test)]
     pub fn new(paths: Vec<String>, backend: Arc<dyn Backend>, cx: &mut Context<Self>) -> Self {
         Self::start(paths, backend, None, Default::default(), cx)
     }

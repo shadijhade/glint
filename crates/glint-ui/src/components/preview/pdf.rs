@@ -872,6 +872,7 @@ impl PdfView {
     }
 
     /// What the view is doing: opening, asking for a password, failed, or showing pages.
+    #[cfg(test)]
     pub fn state(&self) -> &State {
         &self.state
     }
@@ -924,6 +925,7 @@ impl PdfView {
     }
 
     /// Where the scroll is: pixels from the top of the first page's margin.
+    #[cfg(test)]
     pub fn scrolled(&self) -> f32 {
         self.scroll.get().y
     }

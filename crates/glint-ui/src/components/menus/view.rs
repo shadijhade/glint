@@ -299,16 +299,19 @@ impl MenuView {
     }
 
     /// The nodes of the column the keyboard is in (the menu's, or a flyout's).
+    #[cfg(test)]
     pub fn nodes(&self) -> &[Node] {
         self.levels.get(self.active).map_or(&[], |l| &l.nodes)
     }
 
     /// How many columns are open (1 for the menu alone, 2 with a flyout).
+    #[cfg(test)]
     pub fn depth(&self) -> usize {
         self.levels.len()
     }
 
     /// Which column the keyboard is in (0 is the menu).
+    #[cfg(test)]
     pub fn active_level(&self) -> usize {
         self.active
     }

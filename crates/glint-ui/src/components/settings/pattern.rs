@@ -79,6 +79,7 @@ impl PatternEditor {
     }
 
     /// The text box, for a test to type into.
+    #[cfg(test)]
     pub fn input(&self) -> &Entity<InputState> {
         &self.input
     }

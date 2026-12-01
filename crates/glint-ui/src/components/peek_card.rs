@@ -267,6 +267,7 @@ impl PeekHost {
     }
 
     /// Whether a card is on screen.
+    #[cfg(test)]
     pub fn is_open(&self) -> bool {
         self.shown.is_some()
     }

@@ -202,6 +202,7 @@ impl GalleryMonths {
     }
 
     /// The months shown, newest first.
+    #[cfg(test)]
     pub fn months(&self) -> &[Month] {
         &self.months
     }

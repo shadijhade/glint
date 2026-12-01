@@ -375,6 +375,7 @@ impl MenuHost {
     }
 
     /// Whether a menu is on screen.
+    #[cfg(test)]
     pub fn is_open(&self) -> bool {
         self.open.is_some()
     }
@@ -385,6 +386,7 @@ impl MenuHost {
     }
 
     /// The menu on screen, for tests and screen-reader checks.
+    #[cfg(test)]
     pub fn view(&self) -> Option<&Entity<MenuView>> {
         self.open.as_ref().map(|o| &o.view)
     }

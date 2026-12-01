@@ -51,7 +51,7 @@ use crate::kit::prelude::*;
 use crate::{i18n, t, theme};
 use glint_model::entries::FileEntry;
 use glint_model::format::format_size;
-use index::{Index, IndexModel, Source, Volume};
+use index::{Index, IndexModel, Volume};
 use std::cell::Cell;
 use std::rc::Rc;
 use summary::{
@@ -166,7 +166,8 @@ pub fn init(cx: &mut App) {
 }
 
 /// [`init`] with an index source of your own (tests, tools).
-pub fn init_with(cx: &mut App, source: Source) {
+#[cfg(test)]
+pub fn init_with(cx: &mut App, source: index::Source) {
     index::init_with(cx, source);
 }
 

@@ -3,7 +3,7 @@
 //! - [`TextPreview::read`], through a [`TextSource`]: the file's text, in an encoding.
 //! - [`TEXT_BYTES`], [`TEXT_LINES`], the note under the text: how much is read and shown.
 //! - The kit's Editor, read-only, highlighted by syntect.
-//! - [`language_for`], [`LANGUAGE_NAMES`]: the language by the file's extension.
+//! - [`language_for`]: the language by the file's extension.
 //! - The toolbar at the top corner: the wrap, encoding and copy buttons.
 //! - [`ENCODINGS`], [`encoding_name`], the encoding menu.
 //! - A binary file gets a [`HexPreview`] in its place (Windows' own previewer is the frame's).
@@ -47,7 +47,8 @@ pub(super) const SPINNER_DELAY: Duration = Duration::ZERO;
 // ---- Languages --------------------------------------------------------------------------------------------
 
 /// The languages Glint highlights, by Prism's names: anything else previews as plain text.
-pub const LANGUAGE_NAMES: [&str; 20] = [
+#[cfg(test)]
+const LANGUAGE_NAMES: [&str; 20] = [
     "bash",
     "c",
     "cpp",

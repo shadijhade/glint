@@ -79,6 +79,7 @@ impl Sources {
     }
 
     /// Nothing found anywhere (a PC with no editors and no New kinds).
+    #[cfg(test)]
     pub fn empty() -> Sources {
         Sources {
             openers: Arc::new(|| Box::pin(async { Ok(Vec::new()) })),

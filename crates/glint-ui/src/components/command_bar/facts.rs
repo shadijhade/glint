@@ -282,6 +282,7 @@ impl Folding {
     }
 
     /// What the bar needed at each fold, in pixels (0 for a fold not drawn yet).
+    #[cfg(test)]
     pub fn needs(&self) -> [f32; MOST] {
         self.needs
     }

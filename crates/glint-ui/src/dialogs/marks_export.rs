@@ -106,11 +106,13 @@ impl ExportDialog {
     }
 
     /// The file's path.
+    #[cfg(test)]
     pub fn to(&self) -> &str {
         &self.to
     }
 
     /// Where the dialog stands.
+    #[cfg(test)]
     pub fn run(&self) -> &Run {
         &self.run
     }

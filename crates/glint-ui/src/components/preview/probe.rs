@@ -68,6 +68,7 @@ impl TextProbe {
     }
 
     /// How it read.
+    #[cfg(test)]
     pub fn state(&self) -> &Probed {
         &self.state
     }

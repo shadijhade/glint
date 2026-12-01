@@ -381,6 +381,7 @@ impl MarkdownPreview {
     }
 
     /// The text as the view draws it, once it has been parsed.
+    #[cfg(test)]
     pub fn rendered_text(&self, cx: &App) -> Option<String> {
         match &self.load {
             Load::Shown(shown) => Some(shown.state.read(cx).rendered_text().as_str().to_string()),

@@ -179,6 +179,7 @@ impl BasketDrawer {
     }
 
     /// The item the keyboard is on.
+    #[cfg(test)]
     pub fn cursor(&self) -> usize {
         self.cursor
     }

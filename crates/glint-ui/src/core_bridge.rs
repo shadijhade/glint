@@ -411,6 +411,7 @@ pub fn picture(pixels: &glint_core::thumbs::Pixels) -> Option<std::sync::Arc<gpu
 }
 
 /// Lets a view emit a core event to itself in tests and tools: same path as core's own `emit`.
+#[cfg(test)]
 pub fn emit(cx: &App, event: CoreEvent) {
     if let Some(core) = cx.try_global::<Core>() {
         core.app.emit(event);

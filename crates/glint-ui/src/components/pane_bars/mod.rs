@@ -249,6 +249,7 @@ impl PaneBars {
     }
 
     /// Get access is waiting for Windows.
+    #[cfg(test)]
     pub fn working(&self) -> bool {
         self.working
     }

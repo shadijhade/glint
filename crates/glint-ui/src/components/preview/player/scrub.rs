@@ -163,11 +163,13 @@ impl Scrub {
     }
 
     /// Where the pointer is across the tile, if it is on it.
+    #[cfg(test)]
     pub fn at(&self) -> Option<f32> {
         self.at
     }
 
     /// The frames, once they are in.
+    #[cfg(test)]
     pub fn frames(&self) -> Option<&Arc<Frames>> {
         self.frames.as_ref()
     }

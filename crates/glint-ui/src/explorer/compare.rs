@@ -82,6 +82,7 @@ impl Comparison {
     }
 
     /// How many items are not the same.
+    #[cfg(test)]
     pub fn differences(&self) -> usize {
         self.unique + self.newer + self.differ + self.older
     }

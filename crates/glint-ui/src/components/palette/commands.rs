@@ -425,13 +425,15 @@ pub fn folders(inputs: &Inputs) -> Vec<Command> {
     out
 }
 
-/// Every command that applies to what the active tab shows (the commands that have an action or a plain change here;
-/// see the module notes of [`super`] for what waits for its part).
+/// [`actions_with`] without labels.
+#[cfg(test)]
 pub fn actions(inputs: &Inputs) -> Vec<Command> {
     actions_with(inputs, &[])
 }
 
-/// [`actions`], knowing the names of the labels in Settings → Files → Labels, in their order (`Label: Red`…).
+/// Every command that applies to what the active tab shows (the commands that have an action or a plain change here;
+/// see the module notes of [`super`] for what waits for its part). `labels` has the names of the labels in Settings →
+/// Files → Labels, in their order (`Label: Red`…).
 pub fn actions_with(inputs: &Inputs, labels: &[String]) -> Vec<Command> {
     use IconName as I;
     let path = inputs.path.as_str();
@@ -1450,12 +1452,14 @@ fn inspect_and_clean(inputs: &Inputs, place: &Place) -> Vec<Command> {
     out
 }
 
-/// Everything the palette offers: the folders, then the commands.
+/// [`all_with`] without labels.
+#[cfg(test)]
 pub fn all(inputs: &Inputs) -> Vec<Command> {
     all_with(inputs, &[])
 }
 
-/// [`all`], knowing the labels' names (see [`actions_with`]).
+/// Everything the palette offers: the folders, then the commands. `labels` has the labels' names (see
+/// [`actions_with`]).
 pub fn all_with(inputs: &Inputs, labels: &[String]) -> Vec<Command> {
     let mut commands = folders(inputs);
     commands.extend(actions_with(inputs, labels));

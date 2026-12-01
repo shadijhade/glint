@@ -117,16 +117,19 @@ impl ShellHost {
     }
 
     /// How the host stands.
+    #[cfg(test)]
     pub fn state(&self) -> &State {
         &self.state
     }
 
     /// Whether the handler was asked for and not unloaded.
+    #[cfg(test)]
     pub fn is_shown(&self) -> bool {
         self.shown
     }
 
     /// Where the box was drawn last, in the window.
+    #[cfg(test)]
     pub fn bounds(&self) -> Option<Bounds<Pixels>> {
         self.bounds.get()
     }

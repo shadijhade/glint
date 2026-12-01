@@ -1177,6 +1177,7 @@ impl Thumbnails {
     }
 
     /// The decoded bytes held, against the budget.
+    #[cfg(test)]
     pub fn held_bytes(&self) -> usize {
         self.held_bytes
     }

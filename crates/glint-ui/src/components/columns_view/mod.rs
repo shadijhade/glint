@@ -197,6 +197,7 @@ impl ColumnsView {
     }
 
     /// The columns listing folders from `source` (tests, tools).
+    #[cfg(test)]
     pub fn with_source(pane: usize, source: Rc<dyn Source>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         Self::with_lister(pane, Rc::new(move |path: &str| source.list(path)), window, cx)
     }
@@ -237,6 +238,7 @@ impl ColumnsView {
     }
 
     /// The folder the first column lists, if any.
+    #[cfg(test)]
     pub fn parent_path(&self) -> Option<&str> {
         self.parent.path.as_deref()
     }

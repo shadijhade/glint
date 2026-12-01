@@ -164,6 +164,7 @@ impl CopyQueue {
     }
 
     /// The jobs as core last told them.
+    #[cfg(test)]
     pub fn jobs(&self) -> &[JobView] {
         &self.jobs
     }
@@ -174,6 +175,7 @@ impl CopyQueue {
     }
 
     /// Whether the panel is open (the pill shows while it is not and jobs run).
+    #[cfg(test)]
     pub fn is_open(&self) -> bool {
         self.open
     }

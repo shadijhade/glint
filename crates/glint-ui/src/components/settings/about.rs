@@ -62,6 +62,7 @@ impl About {
     }
 
     /// The settings file's row, for tests to drive.
+    #[cfg(test)]
     pub fn transfer(&self) -> &Entity<Transfer> {
         &self.transfer
     }

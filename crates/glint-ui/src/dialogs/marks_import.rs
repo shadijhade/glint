@@ -314,6 +314,7 @@ impl ImportDialog {
     }
 
     /// Whether a plan is being asked for.
+    #[cfg(test)]
     pub fn is_busy(&self) -> bool {
         self.pending || matches!(self.phase, Phase::Reading)
     }

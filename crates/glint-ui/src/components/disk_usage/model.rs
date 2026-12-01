@@ -317,6 +317,7 @@ impl Usage {
     }
 
     /// The pdu maps kept to show again, oldest first.
+    #[cfg(test)]
     pub fn measured(&self) -> &[Arc<Shown>] {
         &self.measured
     }

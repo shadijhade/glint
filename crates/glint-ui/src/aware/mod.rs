@@ -75,6 +75,7 @@ impl Sources {
     }
 
     /// Nothing ever answers, and the clipboard is empty and never changes (tests).
+    #[cfg(test)]
     pub fn still() -> Sources {
         Sources {
             probe: Rc::new(|_, _, _| async_channel::unbounded().1),
@@ -138,6 +139,7 @@ pub fn init_with(cx: &mut App, sources: Sources) {
 }
 
 /// The app's entity. Panics before [`init`]: views made at start-up may rely on it.
+#[cfg(test)]
 pub fn shared(cx: &App) -> Entity<Aware> {
     cx.global::<Shared>().0.clone()
 }

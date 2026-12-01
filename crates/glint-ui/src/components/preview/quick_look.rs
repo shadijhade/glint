@@ -106,11 +106,13 @@ impl QuickLook {
     }
 
     /// The item shown.
+    #[cfg(test)]
     pub fn entry(&self, cx: &App) -> FileEntry {
         self.view.read(cx).entry().clone()
     }
 
     /// The preview in the dialog.
+    #[cfg(test)]
     pub fn view(&self) -> &Entity<EntryView> {
         &self.view
     }

@@ -148,6 +148,7 @@ impl Sources {
     }
 
     /// No terminal opens (tests).
+    #[cfg(test)]
     pub fn empty() -> Sources {
         Sources {
             terminal: Rc::new(|_| Box::pin(async { Ok(()) })),
@@ -283,16 +284,19 @@ impl CommandBar {
     }
 
     /// What the bar's buttons depend on, as of the last draw (tests).
+    #[cfg(test)]
     pub fn facts(&self) -> &Facts {
         &self.facts
     }
 
     /// How far the bar is folded now: 0 shows every label, 6 is the narrowest.
+    #[cfg(test)]
     pub fn fold(&self) -> usize {
         self.folding.fold()
     }
 
     /// Whether a menu of the bar is open.
+    #[cfg(test)]
     pub fn menu_open(&self) -> bool {
         self.menu.is_some()
     }
