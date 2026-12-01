@@ -130,6 +130,18 @@ pub async fn scan_timeline(root: PathBuf, window_ms: i64) -> Result<TimelineRepo
     spawn_blocking(move || build_timeline(&root, window_ms, &CANCEL)).await?
 }
 
+/// The folder to start from, without a separator at its end. A drive's root keeps its own: `C:` alone is the drive's
+/// current folder.
+fn first_folder(root: &Path) -> String {
+    let root = root.to_string_lossy();
+    let trimmed = root.trim_end_matches(['\\', '/']);
+    if trimmed.ends_with(':') {
+        format!("{trimmed}\\")
+    } else {
+        trimmed.to_string()
+    }
+}
+
 pub fn build_timeline(root: &Path, window_ms: i64, cancel: &AtomicBool) -> Result<TimelineReport, Error> {
     let start = Instant::now();
     if !root.exists() {
@@ -138,11 +150,10 @@ pub fn build_timeline(root: &Path, window_ms: i64, cancel: &AtomicBool) -> Resul
 
     let now = now_ms();
     let cutoff = now.saturating_sub(window_ms.max(60_000));
-    let clean_root = root.to_string_lossy().trim_end_matches(['\\', '/']).to_string();
-    let root_lower = clean_root.to_lowercase();
+    let first = first_folder(root);
+    let root_lower = first.trim_end_matches('\\').to_lowercase();
 
-    let mut queue = VecDeque::new();
-    queue.push_back(clean_root.clone());
+    let mut queue = VecDeque::from([first]);
 
     let mut files_scanned = 0usize;
     let mut total_bytes_changed = 0u64;
@@ -260,6 +271,20 @@ pub fn build_timeline(root: &Path, window_ms: i64, cancel: &AtomicBool) -> Resul
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_a_drive_keeps_the_separator_at_its_end() {
+        for (root, first) in [
+            (r"C:\", r"C:\"),
+            ("C:/", r"C:\"),
+            (r"\\?\C:\", r"\\?\C:\"),
+            (r"C:\Users\", r"C:\Users"),
+            (r"C:\Users", r"C:\Users"),
+            (r"\\server\share\", r"\\server\share"),
+        ] {
+            assert_eq!(first_folder(Path::new(root)), first);
+        }
+    }
 
     #[test]
     fn scans_recent_modifications_and_hot_folders() {
