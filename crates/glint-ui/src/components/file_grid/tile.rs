@@ -288,52 +288,168 @@ fn show_thumbnails(frame: &Frame, items: Range<usize>, cx: &mut App) {
         .update(cx, |thumbs, cx| thumbs.show(viewer, &lane, wants, cx));
 }
 
+/// How a tile is painted: the fills and the outline its state calls for.
+struct Paint {
+    selected: bool,
+    shown_focus: bool,
+    dropping: bool,
+    easing: bool,
+    background: Hsla,
+    border: Hsla,
+    over: Hsla,
+}
+
+impl Paint {
+    fn of(frame: &Frame, entry: &FileEntry) -> Paint {
+        let t = &frame.tokens;
+        let selected = frame.selection.contains(&entry.path);
+        let focused = frame.focus.as_deref() == Some(entry.path.as_str());
+        let shown_focus = focused && !frame.inactive;
+
+        let dropping = frame.drop_tile.as_deref() == Some(entry.path.as_str());
+        // Selected just now: the fill fades in (drawn first, under the tile's contents) instead of switching on.
+        let easing =
+            !frame.fresh.is_empty() && selected && !dropping && !frame.inactive && frame.fresh.contains(&entry.path);
+        let background = if easing {
+            hsla(0., 0., 0., 0.)
+        } else if dropping {
+            // `bg-primary/20 outline-primary`: the folder the files would go into.
+            t.primary.opacity(0.20)
+        } else if selected {
+            // Tinted with the accent; a quiet gray in the pane the keyboard isn't in.
+            if frame.inactive {
+                t.selected_inactive
+            } else {
+                t.selected
+            }
+        } else if frame.flashed.contains(&entry.path) {
+            // `glint-flash`: just arrived (created, pasted, dropped, renamed).
+            t.primary.opacity(0.25)
+        } else {
+            hsla(0., 0., 0., 0.)
+        };
+        // The outline: strong on the folder files would go into and where the keyboard is when the selection doesn't
+        // say (an item that isn't selected, or one of several); soft round everything selected.
+        let border = if dropping || (shown_focus && (!selected || frame.selection.len() > 1)) {
+            t.primary.opacity(0.85)
+        } else if selected && !frame.inactive {
+            t.primary.opacity(0.38)
+        } else {
+            hsla(0., 0., 0., 0.)
+        };
+        // What the pointer adds: a step up from wherever the tile is.
+        let over = if selected && !frame.inactive {
+            t.selected_hover
+        } else {
+            t.accent
+        };
+        Paint {
+            selected,
+            shown_focus,
+            dropping,
+            easing,
+            background,
+            border,
+            over,
+        }
+    }
+}
+
 /// One tile.
 fn tile(frame: &Rc<Frame>, i: usize, entry: &FileEntry, cx: &App) -> AnyElement {
     let t = &frame.tokens;
-    let selected = frame.selection.contains(&entry.path);
-    let focused = frame.focus.as_deref() == Some(entry.path.as_str());
-    let shown_focus = focused && !frame.inactive;
+    let paint = Paint::of(frame, entry);
+    let (selected, shown_focus) = (paint.selected, paint.shown_focus);
     let thumb = frame.tile.thumb;
 
-    let dropping = frame.drop_tile.as_deref() == Some(entry.path.as_str());
-    // Selected just now: the fill fades in (drawn first, under the tile's contents) instead of switching on.
-    let easing =
-        !frame.fresh.is_empty() && selected && !dropping && !frame.inactive && frame.fresh.contains(&entry.path);
-    let background = if easing {
-        hsla(0., 0., 0., 0.)
-    } else if dropping {
-        // `bg-primary/20 outline-primary`: the folder the files would go into.
-        t.primary.opacity(0.20)
-    } else if selected {
-        // Tinted with the accent; a quiet gray in the pane the keyboard isn't in.
-        if frame.inactive {
-            t.selected_inactive
-        } else {
-            t.selected
-        }
-    } else if frame.flashed.contains(&entry.path) {
-        // `glint-flash`: just arrived (created, pasted, dropped, renamed).
-        t.primary.opacity(0.25)
-    } else {
-        hsla(0., 0., 0., 0.)
-    };
-    // The outline: strong on the folder files would go into and where the keyboard is when the selection doesn't
-    // say (an item that isn't selected, or one of several); soft round everything selected.
-    let border = if dropping || (shown_focus && (!selected || frame.selection.len() > 1)) {
-        t.primary.opacity(0.85)
-    } else if selected && !frame.inactive {
-        t.primary.opacity(0.38)
-    } else {
-        hsla(0., 0., 0., 0.)
-    };
-    // What the pointer adds: a step up from wherever the tile is.
-    let over = if selected && !frame.inactive {
-        t.selected_hover
-    } else {
-        t.accent
-    };
+    let (square, status) = picture_square(frame, i, entry, thumb, cx);
+    let (square, seen, comment) = marks_corner(frame, i, entry, square, cx);
+    let square = scrub_and_lego(frame, i, entry, square, cx);
 
+    let location = if frame.located && !frame.gallery {
+        where_of(&frame.scope, entry)
+    } else {
+        String::new()
+    };
+    let size = size_text(entry, frame.located, frame.sizes.as_deref(), frame.measuring);
+    let line = if location.is_empty() { size } else { location };
+    // A folder read ahead says what it holds on the line where a file says its size: while the pointer is on its
+    // tile, and on the tile the keyboard is on. One whose size was measured keeps saying that.
+    let peek = (entry.dir && line.is_empty())
+        .then(|| frame.peeks.iter().find(|peek| peek.path == entry.path))
+        .flatten()
+        .map(|peek| peek.words.clone());
+
+    let faded = faded(entry, &frame.cut, frame.dragging.as_deref());
+    // The same in both panes: dimmer (`opacity-60`, which wins over the other dimming), unless selected.
+    let faded = if !selected && status == Some(DiffStatus::Same) {
+        Some(diff::SAME_OPACITY)
+    } else {
+        faded
+    };
+    let name = entry.name.clone();
+    let aria = marked_name(&name, seen.as_ref(), comment);
+    let wash = seen.as_ref().and_then(|seen| pill_wash(seen, cx));
+    let renaming = frame.rename.as_ref().filter(|rename| rename.path == entry.path);
+    let label = name_label(i, &name, renaming, wash, t);
+    let renaming = renaming.is_some();
+
+    let cell = div()
+        // A cell of the row's grid; the tile inside is inset by 2 px (`m-0.5`).
+        .w(px(frame.col_w))
+        .h_full()
+        .flex_none()
+        .p(space(0.5))
+        .child(
+            pointer_handlers(tile_box(frame, i, &paint, faded, aria, &line), frame, i, renaming)
+                // The picture comes toward the eye under the pointer, and gives under a press (not with Windows'
+                // animation effects off: it would jump).
+                .child(
+                    square
+                        .id(("file-grid-picture", i))
+                        .test_support()
+                        .when(!cx.reduce_motion(), |picture| {
+                            picture
+                                .group_hover(TILE_GROUP, |style| style.paint_scale(theme::motion::LIFT))
+                                .group_active(TILE_GROUP, |style| style.paint_scale(theme::motion::PRESS))
+                        }),
+                )
+                .child(label)
+                .child(peek_line(i, shown_focus, peek, line, t)),
+        );
+    // Hop mode (Alt+J): the tile is a target, and a hint on it acts as a click on it.
+    let cell = crate::components::hop::mark(cell, || {
+        let (on_down, path) = (frame.on_down.clone(), entry.path.clone());
+        crate::components::hop::Mark::new(
+            crate::components::hop::Kind::Tile,
+            frame.viewer.as_u64(),
+            entry.name.clone(),
+            move |window, cx| {
+                on_down(&(i, crate::components::hop::click(Point::default())), window, cx);
+                // The pane is the keyboard's now; the item is the selection even if it was one of several.
+                crate::explorer::explorer(cx).update(cx, |e, cx| e.select_only(Some(&path), cx));
+            },
+        )
+    });
+    // The list has just given way to the grid: the tile is on its way from its row, its picture out of the
+    // row's.
+    let flying = frame
+        .morph
+        .as_ref()
+        .and_then(|(morph, along)| Some((morph.from(&entry.path, cx)?, *along)));
+    match flying {
+        Some((from, along)) => {
+            let picture = (px(picture_top(frame.rem)), px(thumb));
+            crate::stage::flown(cell, from, Some(picture), along).into_any_element()
+        }
+        None => cell.into_any_element(),
+    }
+}
+
+/// The picture of a tile: Glint's own for a known folder or the thumbnail, with the badges that say how it differs, and
+/// its cloud and lock marks. Also says how the item differs from the other pane's.
+fn picture_square(frame: &Frame, i: usize, entry: &FileEntry, thumb: f32, cx: &App) -> (Div, Option<DiffStatus>) {
+    let t = &frame.tokens;
     let look = frame.thumbs.read(cx).look_arriving(entry, thumb, frame.scale);
     if look.arriving() {
         frame.arriving.set(true);
@@ -369,6 +485,19 @@ fn tile(frame: &Rc<Frame>, i: usize, entry: &FileEntry, cx: &App) -> AnyElement 
     if is_locked(entry) {
         square = square.child(corner_mark(i, "lock", lock_mark(entry, t), cx));
     }
+    (square, status)
+}
+
+/// The item's tags, label and comment: the dots and the note on the picture's corner. Also gives the marks the name
+/// is drawn and spoken with.
+fn marks_corner<'a>(
+    frame: &'a Frame,
+    i: usize,
+    entry: &FileEntry,
+    mut square: Div,
+    cx: &'a App,
+) -> (Div, Option<Shown>, Option<&'a str>) {
+    let t = &frame.tokens;
     // The item's tags, as the list's rows show them: small colored dots, on the thumbnail's bottom corner at the
     // reading direction's start (the cloud and lock marks are at its end).
     // Marks not read yet draw nothing; a label is the pill under the name, a comment the note beside the dots.
@@ -377,26 +506,34 @@ fn tile(frame: &Rc<Frame>, i: usize, entry: &FileEntry, cx: &App) -> AnyElement 
     let comment = marks
         .and_then(|marks| marks.comment.as_deref())
         .filter(|c| !c.trim().is_empty());
-    let dots = seen
-        .as_ref()
-        .and_then(|seen| tag_dots(("file-grid-tags", i), &seen.tags, cx));
-    let note = comment.map(|comment| note_mark(i, comment, t));
-    if dots.is_some() || note.is_some() {
-        let corner = div()
-            .absolute()
-            .bottom(space(0.5))
-            .flex()
-            .items_center()
-            .gap(space(0.5))
-            .children(dots)
-            .children(note);
-        square = square.child(if i18n::is_rtl() {
-            corner.right(space(0.5))
-        } else {
-            corner.left(space(0.5))
-        });
+    // In a block, because `dots` borrows from `seen`, which is returned.
+    {
+        let dots = seen
+            .as_ref()
+            .and_then(|seen| tag_dots(("file-grid-tags", i), &seen.tags, cx));
+        let note = comment.map(|comment| note_mark(i, comment, t));
+        if dots.is_some() || note.is_some() {
+            let corner = div()
+                .absolute()
+                .bottom(space(0.5))
+                .flex()
+                .items_center()
+                .gap(space(0.5))
+                .children(dots)
+                .children(note);
+            square = square.child(if i18n::is_rtl() {
+                corner.right(space(0.5))
+            } else {
+                corner.left(space(0.5))
+            });
+        }
     }
+    (square, seen, comment)
+}
 
+/// The video's scrub overlay and File Lego's badge, over the picture.
+fn scrub_and_lego(frame: &Frame, i: usize, entry: &FileEntry, mut square: Div, cx: &App) -> Div {
+    let t = &frame.tokens;
     if let Some((_, over)) = frame.scrub.as_ref().filter(|(path, _)| *path == entry.path) {
         square = square.child(over.clone());
     }
@@ -431,40 +568,18 @@ fn tile(frame: &Rc<Frame>, i: usize, entry: &FileEntry, cx: &App) -> AnyElement 
                 .child(badge),
         );
     }
+    square
+}
 
-    let location = if frame.located && !frame.gallery {
-        where_of(&frame.scope, entry)
-    } else {
-        String::new()
-    };
-    let size = size_text(entry, frame.located, frame.sizes.as_deref(), frame.measuring);
-    let line = if location.is_empty() { size } else { location };
-    // A folder read ahead says what it holds on the line where a file says its size: while the pointer is on its
-    // tile, and on the tile the keyboard is on. One whose size was measured keeps saying that.
-    let peek = (entry.dir && line.is_empty())
-        .then(|| frame.peeks.iter().find(|peek| peek.path == entry.path))
-        .flatten()
-        .map(|peek| peek.words.clone());
-
-    let on_down = frame.on_down.clone();
-    let on_down_right = frame.on_down.clone();
-    let on_down_middle = frame.on_down.clone();
-    let on_up = frame.on_right_up.clone();
-    let on_hover = frame.on_hover.clone();
-    let tip_frame = frame.clone();
-    let faded = faded(entry, &frame.cut, frame.dragging.as_deref());
-    // The same in both panes: dimmer (`opacity-60`, which wins over the other dimming), unless selected.
-    let faded = if !selected && status == Some(DiffStatus::Same) {
-        Some(diff::SAME_OPACITY)
-    } else {
-        faded
-    };
-    let name = entry.name.clone();
-    let aria = marked_name(&name, seen.as_ref(), comment);
-    let wash = seen.as_ref().and_then(|seen| pill_wash(seen, cx));
-    let renaming = frame.rename.as_ref().filter(|rename| rename.path == entry.path);
-    // The name under the thumbnail, or the box that renames it.
-    let label = match renaming {
+/// The name under the thumbnail, or the box that renames it.
+fn name_label(
+    i: usize,
+    name: &str,
+    renaming: Option<&super::rename::RenameView>,
+    wash: Option<Hsla>,
+    t: &theme::Tokens,
+) -> AnyElement {
+    match renaming {
         Some(rename) => super::rename::box_element(rename, t),
         // A label is the name's ground: a pill hugging its lines, under the tile's own fill.
         None => match wash {
@@ -486,7 +601,7 @@ fn tile(frame: &Rc<Frame>, i: usize, entry: &FileEntry, cx: &App) -> AnyElement 
                         .line_height(rems(1.))
                         .line_clamp(2)
                         .overflow_hidden()
-                        .child(isolate(name.clone())),
+                        .child(isolate(name.to_string())),
                 )
                 .into_any_element(),
             None => div()
@@ -496,151 +611,139 @@ fn tile(frame: &Rc<Frame>, i: usize, entry: &FileEntry, cx: &App) -> AnyElement 
                 .line_height(rems(1.))
                 .line_clamp(2)
                 .overflow_hidden()
-                .child(isolate(name.clone()))
+                .child(isolate(name.to_string()))
                 .into_any_element(),
         },
-    };
-    let renaming = renaming.is_some();
+    }
+}
 
-    let cell = div()
-        // A cell of the row's grid; the tile inside is inset by 2 px (`m-0.5`).
-        .w(px(frame.col_w))
-        .h_full()
+/// The tile's box: its look for the state it is in, and what a screen reader says of it.
+fn tile_box(
+    frame: &Frame,
+    i: usize,
+    paint: &Paint,
+    faded: Option<f32>,
+    aria: String,
+    line: &str,
+) -> impl Styled + StatefulInteractiveElement + ParentElement + IntoElement + use<> {
+    let t = &frame.tokens;
+    let Paint {
+        selected,
+        shown_focus,
+        dropping,
+        easing,
+        background,
+        border,
+        over,
+    } = *paint;
+    div()
+        .id(("file-grid-tile", i))
+        .role(Role::ListBoxOption)
+        .aria_label(aria)
+        .aria_description(line.to_string())
+        .aria_selected(selected)
+        .aria_position_in_set(i + 1)
+        .aria_size_of_set(frame.rows.len())
+        .when(shown_focus, |tile| tile.aria_active_descendant())
+        .test_support()
+        .group(TILE_GROUP)
+        .size_full()
+        .min_w_0()
+        .flex()
+        .flex_col()
+        .items_center()
+        .px(space(1.5))
+        .pt(space(2.))
+        .rounded(theme::size::RADIUS_LG)
+        .border_1()
+        .border_color(border)
+        .bg(background)
+        .when(easing, |tile| {
+            tile.relative().child(crate::components::file_list::calm::easing_fill(
+                ("file-grid-select", (frame.fresh_turn << 24) | i),
+                t.selected,
+                theme::size::RADIUS_LG,
+            ))
+        })
+        .text_center()
+        .when(!dropping && !(selected && frame.inactive), |tile| {
+            tile.hover(move |hover| hover.bg(over))
+        })
+        .when_some(faded, |tile, opacity| tile.opacity(opacity))
+}
+
+/// What the pointer does on a tile: presses, hover and the tooltip.
+fn pointer_handlers<T: StatefulInteractiveElement + FluentBuilder>(
+    tile: T,
+    frame: &Rc<Frame>,
+    i: usize,
+    renaming: bool,
+) -> T {
+    let on_down = frame.on_down.clone();
+    let on_down_right = frame.on_down.clone();
+    let on_down_middle = frame.on_down.clone();
+    let on_up = frame.on_right_up.clone();
+    let on_hover = frame.on_hover.clone();
+    let tip_frame = frame.clone();
+    tile.on_mouse_down(MouseButton::Left, move |event, window, cx| {
+        cx.stop_propagation();
+        on_down(&(i, event.clone()), window, cx)
+    })
+    .on_mouse_down(MouseButton::Right, move |event, window, cx| {
+        cx.stop_propagation();
+        on_down_right(&(i, event.clone()), window, cx)
+    })
+    .on_mouse_down(MouseButton::Middle, move |event, window, cx| {
+        cx.stop_propagation();
+        on_down_middle(&(i, event.clone()), window, cx)
+    })
+    .on_mouse_up(MouseButton::Right, move |event, window, cx| {
+        cx.stop_propagation();
+        on_up(&(i, event.clone()), window, cx)
+    })
+    // Resting on any tile finds out about its item for the menu; hovering a folder also reads it ahead, and
+    // a video gets its scrub overlay.
+    .on_hover(move |hovered, window, cx| on_hover(&(i, *hovered), window, cx))
+    // Not over the box being typed in.
+    .when(!renaming, |tile| {
+        tile.tooltip(move |window, cx| {
+            let text = tip_frame
+                .rows
+                .get(i)
+                .map(|entry| tooltip_text(&tip_frame, entry))
+                .unwrap_or_default();
+            crate::kit::tooltip_under(text, window, cx)
+        })
+    })
+}
+
+/// The line under the name: what a folder read ahead holds, or the size or place.
+fn peek_line(i: usize, shown_focus: bool, peek: Option<SharedString>, line: String, t: &theme::Tokens) -> AnyElement {
+    let under = div()
+        .h(space(4.))
+        .w_full()
         .flex_none()
-        .p(space(0.5))
-        .child(
-            div()
-                .id(("file-grid-tile", i))
-                .role(Role::ListBoxOption)
-                .aria_label(aria)
-                .aria_description(line.clone())
-                .aria_selected(selected)
-                .aria_position_in_set(i + 1)
-                .aria_size_of_set(frame.rows.len())
-                .when(shown_focus, |tile| tile.aria_active_descendant())
+        .overflow_hidden()
+        .whitespace_nowrap()
+        .text_ellipsis()
+        .text_size(theme::size::XXS)
+        .text_color(t.muted_foreground);
+    match peek {
+        Some(words) => {
+            let under = under
+                .id(("file-grid-peek", i))
+                .role(Role::Note)
+                .aria_label(words.clone())
                 .test_support()
-                .group(TILE_GROUP)
-                .size_full()
-                .min_w_0()
-                .flex()
-                .flex_col()
-                .items_center()
-                .px(space(1.5))
-                .pt(space(2.))
-                .rounded(theme::size::RADIUS_LG)
-                .border_1()
-                .border_color(border)
-                .bg(background)
-                .when(easing, |tile| {
-                    tile.relative().child(crate::components::file_list::calm::easing_fill(
-                        ("file-grid-select", (frame.fresh_turn << 24) | i),
-                        t.selected,
-                        theme::size::RADIUS_LG,
-                    ))
-                })
-                .text_center()
-                .when(!dropping && !(selected && frame.inactive), |tile| {
-                    tile.hover(move |hover| hover.bg(over))
-                })
-                .when_some(faded, |tile, opacity| tile.opacity(opacity))
-                .on_mouse_down(MouseButton::Left, move |event, window, cx| {
-                    cx.stop_propagation();
-                    on_down(&(i, event.clone()), window, cx)
-                })
-                .on_mouse_down(MouseButton::Right, move |event, window, cx| {
-                    cx.stop_propagation();
-                    on_down_right(&(i, event.clone()), window, cx)
-                })
-                .on_mouse_down(MouseButton::Middle, move |event, window, cx| {
-                    cx.stop_propagation();
-                    on_down_middle(&(i, event.clone()), window, cx)
-                })
-                .on_mouse_up(MouseButton::Right, move |event, window, cx| {
-                    cx.stop_propagation();
-                    on_up(&(i, event.clone()), window, cx)
-                })
-                // Resting on any tile finds out about its item for the menu; hovering a folder also reads it ahead, and
-                // a video gets its scrub overlay.
-                .on_hover(move |hovered, window, cx| on_hover(&(i, *hovered), window, cx))
-                // Not over the box being typed in.
-                .when(!renaming, |tile| {
-                    tile.tooltip(move |window, cx| {
-                        let text = tip_frame
-                            .rows
-                            .get(i)
-                            .map(|entry| tooltip_text(&tip_frame, entry))
-                            .unwrap_or_default();
-                        crate::kit::tooltip_under(text, window, cx)
-                    })
-                })
-                // The picture comes toward the eye under the pointer, and gives under a press (not with Windows'
-                // animation effects off: it would jump).
-                .child(
-                    square
-                        .id(("file-grid-picture", i))
-                        .test_support()
-                        .when(!cx.reduce_motion(), |picture| {
-                            picture
-                                .group_hover(TILE_GROUP, |style| style.paint_scale(theme::motion::LIFT))
-                                .group_active(TILE_GROUP, |style| style.paint_scale(theme::motion::PRESS))
-                        }),
-                )
-                .child(label)
-                .child({
-                    let under = div()
-                        .h(space(4.))
-                        .w_full()
-                        .flex_none()
-                        .overflow_hidden()
-                        .whitespace_nowrap()
-                        .text_ellipsis()
-                        .text_size(theme::size::XXS)
-                        .text_color(t.muted_foreground);
-                    match peek {
-                        Some(words) => {
-                            let under = under
-                                .id(("file-grid-peek", i))
-                                .role(Role::Note)
-                                .aria_label(words.clone())
-                                .test_support()
-                                .child(crate::kit::rtl_line(words));
-                            if shown_focus {
-                                under
-                            } else {
-                                under.opacity(0.).group_hover(TILE_GROUP, |style| style.opacity(1.))
-                            }
-                            .into_any_element()
-                        }
-                        None => under.child(line).into_any_element(),
-                    }
-                }),
-        );
-    // Hop mode (Alt+J): the tile is a target, and a hint on it acts as a click on it.
-    let cell = crate::components::hop::mark(cell, || {
-        let (on_down, path) = (frame.on_down.clone(), entry.path.clone());
-        crate::components::hop::Mark::new(
-            crate::components::hop::Kind::Tile,
-            frame.viewer.as_u64(),
-            entry.name.clone(),
-            move |window, cx| {
-                on_down(&(i, crate::components::hop::click(Point::default())), window, cx);
-                // The pane is the keyboard's now; the item is the selection even if it was one of several.
-                crate::explorer::explorer(cx).update(cx, |e, cx| e.select_only(Some(&path), cx));
-            },
-        )
-    });
-    // The list has just given way to the grid: the tile is on its way from its row, its picture out of the
-    // row's.
-    let flying = frame
-        .morph
-        .as_ref()
-        .and_then(|(morph, along)| Some((morph.from(&entry.path, cx)?, *along)));
-    match flying {
-        Some((from, along)) => {
-            let picture = (px(picture_top(frame.rem)), px(thumb));
-            crate::stage::flown(cell, from, Some(picture), along).into_any_element()
+                .child(crate::kit::rtl_line(words));
+            if shown_focus {
+                under
+            } else {
+                under.opacity(0.).group_hover(TILE_GROUP, |style| style.opacity(1.))
+            }
+            .into_any_element()
         }
-        None => cell.into_any_element(),
+        None => under.child(line).into_any_element(),
     }
 }
 
