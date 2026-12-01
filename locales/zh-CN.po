@@ -369,7 +369,7 @@ msgstr "未知"
 #: crates/glint-model/src/groups.rs
 #: crates/glint-ui/src/components/pane_head/mod.rs
 #: crates/glint-ui/src/components/preview/cards.rs
-#: crates/glint-ui/src/workspace.rs
+#: crates/glint-ui/src/workspace/commands.rs
 msgid "Empty"
 msgstr "空"
 
@@ -695,7 +695,7 @@ msgstr "正则表达式，文件内容内"
 #: crates/glint-ui/src/components/palette/commands.rs
 #: crates/glint-ui/src/components/settings/mod.rs
 #: crates/glint-ui/src/components/settings/transfer.rs
-#: crates/glint-ui/src/workspace.rs
+#: crates/glint-ui/src/workspace/chrome.rs
 msgid "Settings"
 msgstr "设置"
 
@@ -1052,7 +1052,7 @@ msgstr "取出“{name}”"
 #: crates/glint-ui/src/dialogs/marks_import.rs
 #: crates/glint-ui/src/dialogs/tags.rs crates/glint-ui/src/explorer/ops.rs
 #: crates/glint-ui/src/explorer/queue.rs crates/glint-ui/src/notices.rs
-#: crates/glint-ui/src/workspace.rs
+#: crates/glint-ui/src/workspace/commands.rs
 msgid "{n} item"
 msgstr "{n} 个项目"
 
@@ -1073,7 +1073,7 @@ msgstr "{n} 个项目"
 #: crates/glint-ui/src/dialogs/marks_import.rs
 #: crates/glint-ui/src/dialogs/tags.rs crates/glint-ui/src/explorer/ops.rs
 #: crates/glint-ui/src/explorer/queue.rs crates/glint-ui/src/notices.rs
-#: crates/glint-ui/src/workspace.rs
+#: crates/glint-ui/src/workspace/commands.rs
 msgid "{n} items"
 msgstr "{n} 个项目"
 
@@ -1295,7 +1295,7 @@ msgstr "删除"
 
 #: crates/glint-ui/src/components/command_bar/menus.rs
 #: crates/glint-ui/src/components/palette/mod.rs
-#: crates/glint-ui/src/workspace.rs
+#: crates/glint-ui/src/workspace/chrome.rs
 msgid "Command palette"
 msgstr "命令面板"
 
@@ -1441,7 +1441,7 @@ msgstr "彻底删除（{0}）"
 #: crates/glint-ui/src/components/command_bar/mod.rs
 #: crates/glint-ui/src/components/menus/folder.rs
 #: crates/glint-ui/src/components/palette/commands.rs
-#: crates/glint-ui/src/workspace.rs
+#: crates/glint-ui/src/workspace/commands.rs
 msgid "Empty the Recycle Bin"
 msgstr "清空回收站"
 
@@ -3578,7 +3578,8 @@ msgstr "恢复显示的 {n} 个项目"
 msgid "Folder menu"
 msgstr "文件夹菜单"
 
-#: crates/glint-ui/src/components/menus/mod.rs crates/glint-ui/src/workspace.rs
+#: crates/glint-ui/src/components/menus/mod.rs
+#: crates/glint-ui/src/workspace/commands.rs
 msgid "Windows didn't answer"
 msgstr "Windows 无响应"
 
@@ -3617,12 +3618,12 @@ msgid "Choose a folder…"
 msgstr "选择文件夹…"
 
 #: crates/glint-ui/src/components/menus/send_to.rs
-#: crates/glint-ui/src/workspace.rs
+#: crates/glint-ui/src/workspace/commands.rs
 msgid "Move to"
 msgstr "移动到"
 
 #: crates/glint-ui/src/components/menus/send_to.rs
-#: crates/glint-ui/src/workspace.rs
+#: crates/glint-ui/src/workspace/commands.rs
 msgid "Copy to"
 msgstr "复制到"
 
@@ -3740,7 +3741,7 @@ msgid "Gallery: your photos and videos, by month"
 msgstr "图库：你的照片和视频，按月"
 
 #: crates/glint-ui/src/components/palette/commands.rs
-#: crates/glint-ui/src/workspace.rs
+#: crates/glint-ui/src/workspace/chrome.rs
 msgid "New window"
 msgstr "新建窗口"
 
@@ -3887,7 +3888,8 @@ msgstr "撤销 {label}"
 
 #: crates/glint-ui/src/components/palette/commands.rs
 #: crates/glint-ui/src/components/settings/about.rs
-#: crates/glint-ui/src/dialogs/shortcuts.rs crates/glint-ui/src/workspace.rs
+#: crates/glint-ui/src/dialogs/shortcuts.rs
+#: crates/glint-ui/src/workspace/chrome.rs
 msgid "Keyboard shortcuts"
 msgstr "键盘快捷键"
 
@@ -10107,96 +10109,96 @@ msgstr "重启以更新"
 msgid "Version {version} is ready: Glint restarts into it"
 msgstr "版本 {version} 已就绪：Glint 将重启进入它"
 
-#: crates/glint-ui/src/workspace.rs
+#: crates/glint-ui/src/workspace/chrome.rs
+msgid "Glint: settings and more"
+msgstr "Glint：设置及更多"
+
+#: crates/glint-ui/src/workspace/chrome.rs
+msgid "Resize sidebar"
+msgstr "调整侧边栏大小"
+
+#: crates/glint-ui/src/workspace/chrome.rs
+msgid "Drag to resize · Double-click to reset"
+msgstr "拖动调整大小 · 双击重置"
+
+#: crates/glint-ui/src/workspace/chrome.rs
+msgid ""
+"For something inside an archive, the preview pane (Alt+P) shows its details."
+msgstr "对于压缩包内的内容，预览窗格（Alt+P）显示其详情。"
+
+#: crates/glint-ui/src/workspace/chrome.rs
+msgid "Properties are for files on disk"
+msgstr "属性适用于磁盘上的文件"
+
+#: crates/glint-ui/src/workspace/commands.rs
 msgid "Or one in each pane, side by side (Ctrl+Shift+D)."
 msgstr "或每个窗格各一个，并排（Ctrl+Shift+D）。"
 
-#: crates/glint-ui/src/workspace.rs
+#: crates/glint-ui/src/workspace/commands.rs
 msgid "Select two files to compare"
 msgstr "选择两个文件进行比较"
 
-#: crates/glint-ui/src/workspace.rs
+#: crates/glint-ui/src/workspace/commands.rs
 msgid "Restored {name}"
 msgstr "已恢复 {name}"
 
-#: crates/glint-ui/src/workspace.rs
+#: crates/glint-ui/src/workspace/commands.rs
 msgid "Couldn't wake it"
 msgstr "无法唤醒它"
 
-#: crates/glint-ui/src/workspace.rs
+#: crates/glint-ui/src/workspace/commands.rs
 msgid "Couldn't verify checksum"
 msgstr "无法校验校验和"
 
-#: crates/glint-ui/src/workspace.rs
+#: crates/glint-ui/src/workspace/commands.rs
 msgid ""
 "Delete everything in the Recycle Bin for good? It can't be restored "
 "afterwards."
 msgstr "彻底删除回收站中的所有内容？此后无法恢复。"
 
-#: crates/glint-ui/src/workspace.rs
+#: crates/glint-ui/src/workspace/commands.rs
 msgid "Couldn't unblock it"
 msgstr "无法解除阻止"
 
-#: crates/glint-ui/src/workspace.rs
+#: crates/glint-ui/src/workspace/commands.rs
 msgid "Unblocked"
 msgstr "已解除阻止"
 
-#: crates/glint-ui/src/workspace.rs
+#: crates/glint-ui/src/workspace/commands.rs
 msgid "Couldn't open Windows' Share"
 msgstr "无法打开 Windows 的“共享”"
 
-#: crates/glint-ui/src/workspace.rs
+#: crates/glint-ui/src/workspace/commands.rs
 msgid "Copied the text in the picture"
 msgstr "已复制图片中的文本"
 
-#: crates/glint-ui/src/workspace.rs
+#: crates/glint-ui/src/workspace/commands.rs
 msgid "Windows found no text in the picture"
 msgstr "Windows 在图片中未找到文本"
 
-#: crates/glint-ui/src/workspace.rs
+#: crates/glint-ui/src/workspace/commands.rs
 msgid "Couldn't read the picture"
 msgstr "无法读取图片"
 
-#: crates/glint-ui/src/workspace.rs
+#: crates/glint-ui/src/workspace/commands.rs
 msgid "Copied the path"
 msgstr "已复制路径"
 
-#: crates/glint-ui/src/workspace.rs
+#: crates/glint-ui/src/workspace/commands.rs
 msgid "Copied {n} paths"
 msgstr "已复制 {n} 个路径"
 
-#: crates/glint-ui/src/workspace.rs
+#: crates/glint-ui/src/workspace/commands.rs
 msgid "Open files"
 msgstr "打开文件"
 
-#: crates/glint-ui/src/workspace.rs
+#: crates/glint-ui/src/workspace/commands.rs
 msgid "Open {count} files?"
 msgstr "打开 {count} 个文件？"
 
-#: crates/glint-ui/src/workspace.rs
+#: crates/glint-ui/src/workspace/commands.rs
 msgid "Open {count}"
 msgstr "打开 {count}"
-
-#: crates/glint-ui/src/workspace.rs
-msgid "Glint: settings and more"
-msgstr "Glint：设置及更多"
-
-#: crates/glint-ui/src/workspace.rs
-msgid "Resize sidebar"
-msgstr "调整侧边栏大小"
-
-#: crates/glint-ui/src/workspace.rs
-msgid "Drag to resize · Double-click to reset"
-msgstr "拖动调整大小 · 双击重置"
-
-#: crates/glint-ui/src/workspace.rs
-msgid ""
-"For something inside an archive, the preview pane (Alt+P) shows its details."
-msgstr "对于压缩包内的内容，预览窗格（Alt+P）显示其详情。"
-
-#: crates/glint-ui/src/workspace.rs
-msgid "Properties are for files on disk"
-msgstr "属性适用于磁盘上的文件"
 
 #~ msgid ""
 #~ "Time Machine: scrub this folder back through shadow copies, Git, and "

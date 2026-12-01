@@ -369,7 +369,7 @@ msgstr "Unbekannt"
 #: crates/glint-model/src/groups.rs
 #: crates/glint-ui/src/components/pane_head/mod.rs
 #: crates/glint-ui/src/components/preview/cards.rs
-#: crates/glint-ui/src/workspace.rs
+#: crates/glint-ui/src/workspace/commands.rs
 msgid "Empty"
 msgstr "Leer"
 
@@ -705,7 +705,7 @@ msgstr "Regulärer Ausdruck, in Dateien"
 #: crates/glint-ui/src/components/palette/commands.rs
 #: crates/glint-ui/src/components/settings/mod.rs
 #: crates/glint-ui/src/components/settings/transfer.rs
-#: crates/glint-ui/src/workspace.rs
+#: crates/glint-ui/src/workspace/chrome.rs
 msgid "Settings"
 msgstr "Einstellungen"
 
@@ -1070,7 +1070,7 @@ msgstr "„{name}“ herausnehmen"
 #: crates/glint-ui/src/dialogs/marks_import.rs
 #: crates/glint-ui/src/dialogs/tags.rs crates/glint-ui/src/explorer/ops.rs
 #: crates/glint-ui/src/explorer/queue.rs crates/glint-ui/src/notices.rs
-#: crates/glint-ui/src/workspace.rs
+#: crates/glint-ui/src/workspace/commands.rs
 msgid "{n} item"
 msgstr "{n} Element"
 
@@ -1091,7 +1091,7 @@ msgstr "{n} Element"
 #: crates/glint-ui/src/dialogs/marks_import.rs
 #: crates/glint-ui/src/dialogs/tags.rs crates/glint-ui/src/explorer/ops.rs
 #: crates/glint-ui/src/explorer/queue.rs crates/glint-ui/src/notices.rs
-#: crates/glint-ui/src/workspace.rs
+#: crates/glint-ui/src/workspace/commands.rs
 msgid "{n} items"
 msgstr "{n} Elemente"
 
@@ -1313,7 +1313,7 @@ msgstr "Löschen"
 
 #: crates/glint-ui/src/components/command_bar/menus.rs
 #: crates/glint-ui/src/components/palette/mod.rs
-#: crates/glint-ui/src/workspace.rs
+#: crates/glint-ui/src/workspace/chrome.rs
 msgid "Command palette"
 msgstr "Befehlspalette"
 
@@ -1461,7 +1461,7 @@ msgstr "Endgültig löschen ({0})"
 #: crates/glint-ui/src/components/command_bar/mod.rs
 #: crates/glint-ui/src/components/menus/folder.rs
 #: crates/glint-ui/src/components/palette/commands.rs
-#: crates/glint-ui/src/workspace.rs
+#: crates/glint-ui/src/workspace/commands.rs
 msgid "Empty the Recycle Bin"
 msgstr "Papierkorb leeren"
 
@@ -3702,7 +3702,8 @@ msgstr "Die {n} angezeigten Elemente wiederherstellen"
 msgid "Folder menu"
 msgstr "Ordnermenü"
 
-#: crates/glint-ui/src/components/menus/mod.rs crates/glint-ui/src/workspace.rs
+#: crates/glint-ui/src/components/menus/mod.rs
+#: crates/glint-ui/src/workspace/commands.rs
 msgid "Windows didn't answer"
 msgstr "Windows hat nicht geantwortet"
 
@@ -3741,12 +3742,12 @@ msgid "Choose a folder…"
 msgstr "Ordner auswählen…"
 
 #: crates/glint-ui/src/components/menus/send_to.rs
-#: crates/glint-ui/src/workspace.rs
+#: crates/glint-ui/src/workspace/commands.rs
 msgid "Move to"
 msgstr "Verschieben nach"
 
 #: crates/glint-ui/src/components/menus/send_to.rs
-#: crates/glint-ui/src/workspace.rs
+#: crates/glint-ui/src/workspace/commands.rs
 msgid "Copy to"
 msgstr "Kopieren nach"
 
@@ -3868,7 +3869,7 @@ msgid "Gallery: your photos and videos, by month"
 msgstr "Katalog: Ihre Fotos und Videos nach Monat"
 
 #: crates/glint-ui/src/components/palette/commands.rs
-#: crates/glint-ui/src/workspace.rs
+#: crates/glint-ui/src/workspace/chrome.rs
 msgid "New window"
 msgstr "Neues Fenster"
 
@@ -4021,7 +4022,8 @@ msgstr "{label} rückgängig machen"
 
 #: crates/glint-ui/src/components/palette/commands.rs
 #: crates/glint-ui/src/components/settings/about.rs
-#: crates/glint-ui/src/dialogs/shortcuts.rs crates/glint-ui/src/workspace.rs
+#: crates/glint-ui/src/dialogs/shortcuts.rs
+#: crates/glint-ui/src/workspace/chrome.rs
 msgid "Keyboard shortcuts"
 msgstr "Tastenkombinationen"
 
@@ -10534,27 +10536,49 @@ msgstr "Zum Aktualisieren neu starten"
 msgid "Version {version} is ready: Glint restarts into it"
 msgstr "Version {version} ist bereit: Glint startet damit neu"
 
-#: crates/glint-ui/src/workspace.rs
+#: crates/glint-ui/src/workspace/chrome.rs
+msgid "Glint: settings and more"
+msgstr "Glint: Einstellungen und mehr"
+
+#: crates/glint-ui/src/workspace/chrome.rs
+msgid "Resize sidebar"
+msgstr "Seitenleiste in der Größe ändern"
+
+#: crates/glint-ui/src/workspace/chrome.rs
+msgid "Drag to resize · Double-click to reset"
+msgstr "Zum Ändern der Größe ziehen · Zum Zurücksetzen doppelklicken"
+
+#: crates/glint-ui/src/workspace/chrome.rs
+msgid ""
+"For something inside an archive, the preview pane (Alt+P) shows its details."
+msgstr ""
+"Für etwas in einem Archiv zeigt das Vorschaufenster (Alt+P) die Details."
+
+#: crates/glint-ui/src/workspace/chrome.rs
+msgid "Properties are for files on disk"
+msgstr "Eigenschaften gibt es für Dateien auf dem Datenträger"
+
+#: crates/glint-ui/src/workspace/commands.rs
 msgid "Or one in each pane, side by side (Ctrl+Shift+D)."
 msgstr "Oder je eine in jedem Bereich, nebeneinander (Ctrl+Shift+D)."
 
-#: crates/glint-ui/src/workspace.rs
+#: crates/glint-ui/src/workspace/commands.rs
 msgid "Select two files to compare"
 msgstr "Zwei Dateien zum Vergleichen auswählen"
 
-#: crates/glint-ui/src/workspace.rs
+#: crates/glint-ui/src/workspace/commands.rs
 msgid "Restored {name}"
 msgstr "{name} wiederhergestellt"
 
-#: crates/glint-ui/src/workspace.rs
+#: crates/glint-ui/src/workspace/commands.rs
 msgid "Couldn't wake it"
 msgstr "Aufwecken nicht möglich"
 
-#: crates/glint-ui/src/workspace.rs
+#: crates/glint-ui/src/workspace/commands.rs
 msgid "Couldn't verify checksum"
 msgstr "Die Prüfsumme konnte nicht überprüft werden"
 
-#: crates/glint-ui/src/workspace.rs
+#: crates/glint-ui/src/workspace/commands.rs
 msgid ""
 "Delete everything in the Recycle Bin for good? It can't be restored "
 "afterwards."
@@ -10562,71 +10586,49 @@ msgstr ""
 "Alles im Papierkorb endgültig löschen? Danach lässt es sich nicht "
 "wiederherstellen."
 
-#: crates/glint-ui/src/workspace.rs
+#: crates/glint-ui/src/workspace/commands.rs
 msgid "Couldn't unblock it"
 msgstr "Die Blockierung konnte nicht aufgehoben werden"
 
-#: crates/glint-ui/src/workspace.rs
+#: crates/glint-ui/src/workspace/commands.rs
 msgid "Unblocked"
 msgstr "Blockierung aufgehoben"
 
-#: crates/glint-ui/src/workspace.rs
+#: crates/glint-ui/src/workspace/commands.rs
 msgid "Couldn't open Windows' Share"
 msgstr "Das Teilen von Windows konnte nicht geöffnet werden"
 
-#: crates/glint-ui/src/workspace.rs
+#: crates/glint-ui/src/workspace/commands.rs
 msgid "Copied the text in the picture"
 msgstr "Der Text im Bild wurde kopiert"
 
-#: crates/glint-ui/src/workspace.rs
+#: crates/glint-ui/src/workspace/commands.rs
 msgid "Windows found no text in the picture"
 msgstr "Windows hat im Bild keinen Text gefunden"
 
-#: crates/glint-ui/src/workspace.rs
+#: crates/glint-ui/src/workspace/commands.rs
 msgid "Couldn't read the picture"
 msgstr "Das Bild konnte nicht gelesen werden"
 
-#: crates/glint-ui/src/workspace.rs
+#: crates/glint-ui/src/workspace/commands.rs
 msgid "Copied the path"
 msgstr "Pfad kopiert"
 
-#: crates/glint-ui/src/workspace.rs
+#: crates/glint-ui/src/workspace/commands.rs
 msgid "Copied {n} paths"
 msgstr "{n} Pfade kopiert"
 
-#: crates/glint-ui/src/workspace.rs
+#: crates/glint-ui/src/workspace/commands.rs
 msgid "Open files"
 msgstr "Dateien öffnen"
 
-#: crates/glint-ui/src/workspace.rs
+#: crates/glint-ui/src/workspace/commands.rs
 msgid "Open {count} files?"
 msgstr "{count} Dateien öffnen?"
 
-#: crates/glint-ui/src/workspace.rs
+#: crates/glint-ui/src/workspace/commands.rs
 msgid "Open {count}"
 msgstr "{count} öffnen"
-
-#: crates/glint-ui/src/workspace.rs
-msgid "Glint: settings and more"
-msgstr "Glint: Einstellungen und mehr"
-
-#: crates/glint-ui/src/workspace.rs
-msgid "Resize sidebar"
-msgstr "Seitenleiste in der Größe ändern"
-
-#: crates/glint-ui/src/workspace.rs
-msgid "Drag to resize · Double-click to reset"
-msgstr "Zum Ändern der Größe ziehen · Zum Zurücksetzen doppelklicken"
-
-#: crates/glint-ui/src/workspace.rs
-msgid ""
-"For something inside an archive, the preview pane (Alt+P) shows its details."
-msgstr ""
-"Für etwas in einem Archiv zeigt das Vorschaufenster (Alt+P) die Details."
-
-#: crates/glint-ui/src/workspace.rs
-msgid "Properties are for files on disk"
-msgstr "Eigenschaften gibt es für Dateien auf dem Datenträger"
 
 #~ msgid ""
 #~ "Time Machine: scrub this folder back through shadow copies, Git, and "

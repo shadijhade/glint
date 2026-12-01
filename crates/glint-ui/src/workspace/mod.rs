@@ -1,0 +1,690 @@
+//! The main window: the title bar with the tab strip, the address bar, the resizable sidebar, one or two file
+//! panes, the status bar. The views in `components` fill it; this file places them and wires what they hand out (their
+//! events, and the window's actions) to the explorer model and to the parts that own the rest.
+//!
+//! The window is one bar, a rail, and a sheet with a dock at its foot:
+//!
+//! | Area                    | View                                                                 |
+//! |-------------------------|----------------------------------------------------------------------|
+//! | The bar (the title bar) | gpui-component's `TitleBar` (snap layouts), holding Glint's mark (the app's menu: Settings, the palette, the shortcut sheet), the [`AddressBar`] (Back, Forward, Up, and one field: where you are, and the search of names and of what the files hold), Update |
+//! | The rail                | the open tabs ([`TabStrip`], a list), then the [`Sidebar`]: places and the folder tree |
+//! | The sheet               | each pane: [`ThisPc`], the [`DiskUsage`] map, the [`FileGrid`], the [`FileList`] or the [`ColumnsView`]; [`FrequentFolders`] above Recent, [`GalleryMonths`] beside the Gallery; the preview pane at the end edge; the terminal under the panes |
+//! | The dock                | the [`StatusBar`] at its two ends and the [`CommandBar`]'s island in its middle (New, Cut, Copy, Paste, views, tools) |
+//! | Over everything         | the [`CopyQueue`] panel and the [`MenuHost`]'s menus                 |
+//!
+//! **Patterns here:**
+//! - The root has `key_context("Workspace")` and tracks focus, so the key bindings in [`crate::actions`] are
+//!   live; handlers are `.on_action(cx.listener(...))` on the root. The views handle their own contexts
+//!   (FileList, AddressBar...) and let the rest bubble up to here.
+//! - Each view reads the explorer itself; the workspace only decides which view a pane shows and forwards
+//!   what the views can't do alone. What belongs to a later part says so with [`Workspace::not_yet`].
+//! - The window's background material (Mica) follows the theme: while it is on, chrome is see-through.
+
+mod chrome;
+mod commands;
+#[cfg(test)]
+mod tests;
+
+use crate::components::address_bar::AddressBar;
+use crate::components::columns_view::ColumnsView;
+use crate::components::command_bar::CommandBar;
+use crate::components::compare_bar::CompareBar;
+use crate::components::copy_queue::CopyQueue;
+use crate::components::disk_usage::{self, DiskUsage};
+use crate::components::file_grid::FileGrid;
+use crate::components::file_list::DragFromArchive;
+use crate::components::file_list::FileList;
+use crate::components::frequent_folders::{FrequentFolders, FrequentFoldersEvent};
+use crate::components::gallery_months::GalleryMonths;
+use crate::components::hop::HopOverlay;
+use crate::components::menus::{MenuEvent, MenuHost};
+use crate::components::pane_bars::PaneBars;
+use crate::components::pane_head::PaneHead;
+use crate::components::preview::{self, PreviewPane};
+use crate::components::readme::{self, ReadmeCard};
+use crate::components::sidebar::Sidebar;
+use crate::components::status_bar::StatusBar;
+use crate::components::tab_strip::{TabStrip, menu as tab_menu};
+use crate::components::this_pc::ThisPc;
+use crate::components::time_machine::{self, TimeMachineView};
+use crate::explorer::{self, ExplorerEvent};
+use crate::kit::prelude::*;
+use crate::platform::dragdrop;
+use crate::{core_bridge, dialogs, notices, stage, state, theme};
+use glint_model::entries::FileEntry;
+use glint_model::store::ViewMode;
+use std::cell::Cell;
+use std::ops::Range;
+use std::rc::Rc;
+use std::time::Instant;
+
+/// The label glint-core knows the main window by.
+pub const MAIN: &str = "main";
+
+/// The sidebar's width: what it starts at, and how far it can be dragged.
+const SIDEBAR: Range<Pixels> = px(160.)..px(420.);
+const SIDEBAR_START: Pixels = px(240.);
+/// The bar's height: room for the address field with air above and below.
+const TITLE_BAR_HEIGHT: Pixels = px(48.);
+/// The dock's height, at the foot of the sheet: the status bar's, with the commands' island over its middle.
+const DOCK_HEIGHT: Pixels = crate::components::status_bar::HEIGHT;
+/// The room, in rems, the dock keeps at each side of the commands' island for the status bar's words.
+const DOCK_SIDE_ROOM: f32 = 10.;
+/// The hairline where the sheet meets the bar and the rail (it runs to the window's other two edges).
+const SHEET_EDGE: Pixels = px(1.);
+/// The air under the rail's last row, above the window's bottom edge.
+const RAIL_FOOT: Pixels = px(8.);
+/// How long the window's light takes to turn to another place's color.
+const LIGHT_TURNS_IN: std::time::Duration = std::time::Duration::from_millis(700);
+
+/// The light behind the window (see [`crate::art::aurora`]): the hue of the place shown, and while it turns, the
+/// hue it is leaving.
+#[derive(Clone, Copy, Debug, Default)]
+struct Light {
+    /// None until the first frame.
+    hue: Option<f32>,
+    from: Option<f32>,
+    /// Counts the turns, so each one's fade is its own animation.
+    turn: usize,
+    turned_at: Option<Instant>,
+    was_active: Option<bool>,
+    active_turn: usize,
+}
+
+/// What a pane showed at the last frame: when it changes, the pane's stage flies from the one to the other.
+#[derive(Clone, Debug, PartialEq)]
+struct Showing {
+    tab: explorer::TabId,
+    /// The folder or the search (`Tab::view_key`), and the folder's path.
+    key: String,
+    path: String,
+    find: bool,
+    shown: Option<Shown>,
+    /// Whether the tab had anything to show yet (a tab still opening its first folder has not).
+    ready: bool,
+}
+
+/// A pane's stage (`crate::stage`): what the pane showed last, and the cue for where it went from there.
+#[derive(Default)]
+struct Staged {
+    /// What the stage itself keeps between frames.
+    hand: stage::Stagehand,
+    showing: Option<Showing>,
+    cue: Option<stage::Cue>,
+    cues: u64,
+}
+
+/// What a pane can show: one of each, kept for the window's life so each keeps its scroll and its state.
+struct PaneViews {
+    list: Entity<FileList>,
+    grid: Entity<FileGrid>,
+    this_pc: Entity<ThisPc>,
+    /// The map of what fills the tab's folder, while the tab shows it (`disk_usage::visible`).
+    usage: Entity<DiskUsage>,
+    /// Live Folder Time-Machine Scrubber, while the tab shows it (`time_machine::visible`).
+    time_machine: Entity<TimeMachineView>,
+    /// The folder above and the focused folder on each side of the list, in the Columns view.
+    columns: Entity<ColumnsView>,
+    /// The Gallery's months, at the end edge of its list or grid.
+    months: Entity<GalleryMonths>,
+    /// The folders used most, above Recent.
+    frequent: Entity<FrequentFolders>,
+    /// The compare bar above the pane while the panes are compared (and the bar for two files selected across them).
+    compare: Entity<CompareBar>,
+    /// The search bar and the closed-folder bar above the pane (above the compare bar).
+    bars: Entity<PaneBars>,
+    /// The folder's name, large, with what is in it and a chip for each kind, at the top of the pane.
+    head: Entity<PaneHead>,
+}
+
+/// Which of a pane's views is on screen.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Shown {
+    ThisPc,
+    DiskUsage,
+    TimeMachine,
+    Grid,
+    List,
+    /// The list between the folder above and the focused folder.
+    Columns,
+}
+
+/// The main window's content.
+/// A pane's README as last looked for, with the listing it was looked for in (Weak so `let_go` frees it off-thread).
+type ReadmeFound = Option<(std::sync::Weak<[FileEntry]>, Option<FileEntry>)>;
+
+pub struct Workspace {
+    focus: FocusHandle,
+    tabs: Entity<TabStrip>,
+    address: Entity<AddressBar>,
+    sidebar: Entity<Sidebar>,
+    status: Entity<StatusBar>,
+    /// The copy queue's panel (or its pill), over the bottom end of the window.
+    queue: Entity<CopyQueue>,
+    /// The item, background and folder menus, drawn over everything when one is open.
+    menus: Entity<MenuHost>,
+    /// Hop mode's layer (Alt+J), drawn over everything.
+    hop: Entity<HopOverlay>,
+    /// The preview pane at the end edge, while the setting shows it: dropped while hidden, since Windows'
+    /// previewers are windows of their own that go only with it.
+    preview: Option<Entity<PreviewPane>>,
+    /// The first pane and, once dual-pane view first opens, the second: its ten views are made then, not at
+    /// start (each observes the explorer, and so worked on every key press with one pane shown).
+    panes: [Option<PaneViews>; 2],
+    /// The command bar above the panes.
+    command_bar: Entity<CommandBar>,
+    /// The sidebar's width, as dragged (within [`SIDEBAR`]); it starts at [`SIDEBAR_START`].
+    sidebar_width: Pixels,
+    /// While the sidebar's edge is held: where the pointer was pressed and the width then.
+    sidebar_drag: Option<(Pixels, Pixels)>,
+    /// The light behind the window: the hue it has, and the one it is leaving.
+    light: Light,
+    /// Whether the bar was last told folder sizes are being measured.
+    sizing: bool,
+    /// Each pane's README card above its files, with the README's path, while the folder has one.
+    readmes: [Option<(String, Entity<ReadmeCard>)>; 2],
+    /// Each pane's README as last looked for, with the listing it was looked for in: the explorer changes on every
+    /// key press, its listings far less often.
+    readmes_found: [ReadmeFound; 2],
+    /// What each pane showed at the last look, so a grid going out of sight lets its thumbnails go.
+    shown: [Option<Shown>; 2],
+    /// Each pane's stage: what it showed at the last frame and the flight from there.
+    stages: [Staged; 2],
+    /// Where the zoom asked each pane's next view to be (the item it was over), until the frame that brings it.
+    anchors: [Option<stage::Anchor>; 2],
+    /// The app's own menu opened from Glint's logo mark.
+    mark_menu: Option<tab_menu::Popup>,
+    /// When the mark menu last dismissed, so clicking its trigger closes it cleanly instead of reopening.
+    mark_dismissed: Option<Instant>,
+    /// Where the mark sits, for anchoring its menu under it.
+    mark_bounds: Rc<Cell<Bounds<Pixels>>>,
+    /// Last seen `dual_split` setting so external clears/changes reset the resizable state cleanly.
+    dual_split_seen: Rc<Cell<Option<f64>>>,
+    /// Generation counter for `h_resizable("panes", ...)` when `dual_split` changes externally.
+    dual_split_gen: u64,
+    /// Files dragged over the window from File Explorer and other apps arrive here, as long as it lives
+    /// (dropping it takes the window's drop target away). None in tests, which have no Windows window.
+    _drop_target: Option<dragdrop::DropTarget>,
+    _subscriptions: Vec<Subscription>,
+}
+
+impl Workspace {
+    /// Builds the window's views, their wiring, and the window's place in core's window list.
+    pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let mut subscriptions = Vec::new();
+        // Windows switched between light and dark: the "System" theme follows it.
+        subscriptions.push(window.observe_window_appearance(|_, cx| theme::on_appearance_changed(cx)));
+        // The theme changed (the setting, Windows' accent, Mica): the window's material follows, and it redraws.
+        subscriptions.push(cx.observe_global_in::<theme::GlintTheme>(window, |_, window, cx| {
+            window.set_background_appearance(theme::window_background(cx));
+            cx.notify();
+        }));
+
+        core_bridge::register_window(cx, MAIN, window);
+        // Leaving core's window list when this view goes away with its window.
+        subscriptions.push(cx.on_release(|_, cx| core_bridge::unregister_window(cx, MAIN)));
+
+        let tabs = cx.new(|cx| TabStrip::new(window, cx));
+        let address = cx.new(|cx| AddressBar::new(window, cx));
+        let sidebar = cx.new(|cx| Sidebar::new(window, cx));
+        let status = cx.new(|cx| StatusBar::new(window, cx));
+        let queue = cx.new(|cx| CopyQueue::new(window, cx));
+        let menus = cx.new(MenuHost::new);
+        let hop = cx.new(|cx| HopOverlay::new(window, cx));
+        let (first, first_subscriptions) = Self::build_pane(0, window, cx);
+        subscriptions.extend(first_subscriptions);
+        let command_bar = cx.new(|cx| CommandBar::new(window, cx));
+        // In the dock the status bar's words are at the island's two sides: it leaves them room.
+        command_bar.update(cx, |bar, cx| bar.set_side_room(DOCK_SIDE_ROOM, cx));
+        subscriptions.push(cx.subscribe_in(&command_bar, window, Self::on_command_bar_event));
+        subscriptions.push(cx.subscribe_in(&status, window, Self::on_status_bar_event));
+
+        subscriptions.push(cx.subscribe_in(&address, window, Self::on_address_event));
+        subscriptions.push(cx.subscribe_in(&sidebar, window, Self::on_sidebar_event));
+        subscriptions.push(cx.subscribe_in(&sidebar, window, Self::on_sidebar_request));
+        subscriptions.push(cx.subscribe_in(&menus, window, Self::on_menu_event));
+        subscriptions.push(cx.subscribe_in(&queue, window, Self::on_queue_event));
+        // The Update button follows the updater (none in tests, which start no updater).
+        if let Some(updater) = crate::updater::try_shared(cx) {
+            subscriptions.push(cx.observe(&updater, |_, _, cx| cx.notify()));
+        }
+        // A tab's map or Time Machine turned on or off changes what its pane shows.
+        let usage = disk_usage::shared(cx);
+        subscriptions.push(cx.observe_in(&usage, window, |this, _, window, cx| this.follow_panes(window, cx)));
+        let tm = time_machine::shared(cx);
+        subscriptions.push(cx.observe_in(&tm, window, |this, _, window, cx| this.follow_panes(window, cx)));
+        // Back in front: Windows' "Animation effects" switch is read again (someone who turns it off in Settings
+        // comes back to a Glint that has stopped moving).
+        subscriptions.push(cx.observe_window_activation(window, |_, window, cx| {
+            if window.is_window_active() {
+                theme::motion::sync_with_windows(cx);
+            }
+            // Someone is looking: the updater hears it, and notices that waited while the window was hidden show.
+            crate::updater::window_active(window, cx);
+            // The light behind the window dims while another window is in front.
+            cx.notify();
+        }));
+        // The explorer decides what each pane shows; the keyboard follows the active pane when it moves.
+        let explorer = explorer::explorer(cx);
+        subscriptions.push(cx.observe_in(&explorer, window, |this, _, window, cx| this.follow_panes(window, cx)));
+        // The preview pane comes and goes with its setting (Alt+P) and the folder shown; dual split follows settings.
+        subscriptions.push(cx.observe_global_in::<state::UiState>(window, |this, window, cx| {
+            this.sync_preview(window, cx);
+            this.sync_dual_split(cx);
+        }));
+        subscriptions.push(
+            cx.subscribe_in(&explorer, window, |this, _, event, window, cx| match event {
+                ExplorerEvent::PaneFocused => this.focus_files(window, cx),
+                // A folder read ahead: the window draws again (its row, its tile, a tab's or a crumb's card), and
+                // nothing else is worked out again.
+                ExplorerEvent::PrefetchReady => cx.notify(),
+                // What the file operations tell the person, and ask first.
+                ExplorerEvent::Operation(notice) => notices::show(notice, window, cx),
+                ExplorerEvent::Busy(busy) => notices::busy(busy, window, cx),
+                ExplorerEvent::Ask(question) => notices::ask(question, window, cx),
+                ExplorerEvent::QueueOpened => this.queue.update(cx, |queue, cx| queue.show(cx)),
+                ExplorerEvent::BatchRename(paths) => dialogs::batch_rename::open(window, cx, paths.clone()),
+                ExplorerEvent::Find(notice) => notices::find(notice, window, cx),
+                // Out of an archive to the other pane or the clipboard: extracted first, then copied.
+                ExplorerEvent::FromArchive(job) => {
+                    let job = job.clone();
+                    Self::explorer(cx, |e, cx| e.run_archive_job(job, cx).detach())
+                }
+                ExplorerEvent::Archive(notice) => notices::archive(notice, window, cx),
+                // The menus' other actions say how they went; a few ask the window for something.
+                ExplorerEvent::Action(notice) => notices::action(notice, window, cx),
+                ExplorerEvent::Request(request) => this.on_request(request.clone(), window, cx),
+                // Opening an item in the Recycle Bin asks for Quick Look through the explorer's flag.
+                ExplorerEvent::TabChanged(_) | ExplorerEvent::SelectionChanged(_) | ExplorerEvent::TabsChanged => {
+                    preview::quick_look::sync(window, cx)
+                }
+                _ => {}
+            }),
+        );
+        // The file view has the keyboard from the start, so the arrows work at once.
+        cx.defer_in(window, |this, window, cx| this.focus_files(window, cx));
+
+        let mut this = Self {
+            focus: cx.focus_handle(),
+            tabs,
+            address,
+            sidebar,
+            status,
+            queue,
+            menus,
+            hop,
+            preview: None,
+            panes: [Some(first), None],
+            command_bar,
+            sidebar_width: SIDEBAR_START,
+            sidebar_drag: None,
+            light: Light::default(),
+            sizing: false,
+            readmes: [None, None],
+            readmes_found: [None, None],
+            shown: [None, None],
+            stages: Default::default(),
+            anchors: [None, None],
+            mark_menu: None,
+            mark_dismissed: None,
+            mark_bounds: Rc::default(),
+            dual_split_seen: Rc::new(Cell::new(state::settings(cx).dual_split)),
+            dual_split_gen: 0,
+            _drop_target: Self::take_drops(window, cx),
+            _subscriptions: subscriptions,
+        };
+        // A session restored in dual-pane view shows the second pane from the first frame.
+        if explorer::explorer(cx).read(cx).shown_panes().len() > 1 {
+            this.ensure_pane(1, window, cx);
+        }
+        this
+    }
+
+    /// Pane `pane`'s views, and what the window hears from them.
+    fn build_pane(pane: usize, window: &mut Window, cx: &mut Context<Self>) -> (PaneViews, Vec<Subscription>) {
+        let list = cx.new(|cx| FileList::new(pane, window, cx));
+        let columns = cx.new(|cx| ColumnsView::new(pane, window, cx));
+        // The Columns view draws the pane's own list between its two side columns.
+        columns.update(cx, |columns, cx| columns.set_center(list.clone().into(), cx));
+        let views = PaneViews {
+            list,
+            grid: cx.new(|cx| FileGrid::new(pane, window, cx)),
+            this_pc: cx.new(|cx| ThisPc::new(pane, window, cx)),
+            usage: cx.new(|cx| DiskUsage::new(pane, window, cx)),
+            time_machine: cx.new(|cx| TimeMachineView::new(pane, window, cx)),
+            columns,
+            months: cx.new(|cx| GalleryMonths::new(pane, window, cx)),
+            frequent: cx.new(|cx| FrequentFolders::new(pane, window, cx)),
+            compare: cx.new(|cx| CompareBar::new(pane, window, cx)),
+            bars: cx.new(|cx| PaneBars::new(pane, window, cx)),
+            head: cx.new(|cx| PaneHead::new(pane, window, cx)),
+        };
+        // Where the pane draws an item, for what opens out of one (Quick Look).
+        let (list, grid, page) = (views.list.clone(), views.grid.clone(), views.this_pc.clone());
+        stage::set_spotter(
+            cx,
+            pane,
+            Rc::new(move |path, window, cx| match Self::shown_in(pane, cx) {
+                Some(Shown::List | Shown::Columns) => list.read(cx).spot_of(path, window),
+                Some(Shown::Grid) => grid.read(cx).spot_of(path),
+                Some(Shown::ThisPc) => page.read(cx).spot_of(path),
+                _ => None,
+            }),
+        );
+        let mut subscriptions = Vec::new();
+        subscriptions.push(cx.subscribe_in(&views.list, window, move |this, _, event, window, cx| {
+            this.on_list_event(pane, event, window, cx)
+        }));
+        // Items inside an archive are extracted first, then dragged as copies.
+        subscriptions.push(
+            cx.subscribe_in(&views.list, window, |_, _, event: &DragFromArchive, _, cx| {
+                Self::drag_from_archive(event.paths.clone(), None, cx)
+            }),
+        );
+        subscriptions.push(cx.subscribe_in(&views.grid, window, move |this, _, event, window, cx| {
+            this.on_grid_event(pane, event, window, cx)
+        }));
+        subscriptions.push(
+            cx.subscribe_in(&views.this_pc, window, move |this, _, event, window, cx| {
+                this.on_this_pc_event(event, window, cx)
+            }),
+        );
+        subscriptions.push(
+            cx.subscribe_in(&views.usage, window, move |this, _, event, window, cx| {
+                this.on_usage_event(pane, event, window, cx)
+            }),
+        );
+        subscriptions.push(
+            cx.subscribe_in(&views.time_machine, window, move |_, _, event, window, cx| {
+                Self::on_time_machine_event(event, window, cx)
+            }),
+        );
+        // A right-click on a frequent folder: the shared folder menu, as on This PC's tiles.
+        subscriptions.push(cx.subscribe_in(
+            &views.frequent,
+            window,
+            |this, _, event: &FrequentFoldersEvent, window, cx| {
+                match event {
+                    FrequentFoldersEvent::ContextMenu { path, position } => this
+                        .menus
+                        .update(cx, |menus, cx| menus.open_folder_menu(path, *position, window, cx)),
+                }
+            },
+        ));
+        (views, subscriptions)
+    }
+
+    /// Makes pane `pane`'s views if they aren't made yet (the second pane's, the first time it is shown).
+    fn ensure_pane(&mut self, pane: usize, window: &mut Window, cx: &mut Context<Self>) {
+        if self.panes[pane].is_none() {
+            let (views, subscriptions) = Self::build_pane(pane, window, cx);
+            self.panes[pane] = Some(views);
+            self._subscriptions.extend(subscriptions);
+        }
+    }
+
+    /// Whether the copy queue still has a copy or move going (quitting asks first).
+    pub fn copy_queue_running(&self, cx: &App) -> bool {
+        self.queue.read(cx).running()
+    }
+
+    /// What pane `pane` shows now, or None when it isn't on screen.
+    fn shown_in(pane: usize, cx: &App) -> Option<Shown> {
+        let explorer = explorer::explorer(cx);
+        let explorer = explorer.read(cx);
+        if pane >= explorer.shown_panes().len() {
+            return None;
+        }
+        let tab = explorer.pane_tab(pane)?;
+        // A search of every drive is run from This PC: its results are rows, not the This PC page.
+        Some(if tab.shows_this_pc() {
+            Shown::ThisPc
+        } else if disk_usage::visible(cx, tab.id) {
+            Shown::DiskUsage
+        } else if time_machine::visible(cx, tab.id) {
+            Shown::TimeMachine
+        } else if tab.view == ViewMode::Grid {
+            Shown::Grid
+        } else if tab.view == ViewMode::Columns {
+            Shown::Columns
+        } else {
+            Shown::List
+        })
+    }
+
+    /// The explorer changed: a grid that went out of sight lets its thumbnails go, and the window redraws.
+    fn follow_panes(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if explorer::explorer(cx).read(cx).shown_panes().len() > 1 {
+            self.ensure_pane(1, window, cx);
+        }
+        let active = explorer::explorer(cx).read(cx).active_pane().min(1);
+        for pane in 0..2 {
+            let now = Self::shown_in(pane, cx);
+            // The view with the keyboard gave way to another (the list to its map, This PC to a folder): the new
+            // one takes it, or the keys would go nowhere until a click.
+            if pane == active && now != self.shown[pane] && self.view_focused(pane, self.shown[pane], window, cx) {
+                cx.defer_in(window, |this, window, cx| this.focus_files(window, cx));
+            }
+            if let Some(views) = &self.panes[pane] {
+                if self.shown[pane] == Some(Shown::Grid) && now != Some(Shown::Grid) {
+                    views.grid.update(cx, |grid, cx| grid.pause(cx));
+                }
+                // The Columns view draws the list too: going between the two keeps it.
+                let lists = |shown: Option<Shown>| matches!(shown, Some(Shown::List) | Some(Shown::Columns));
+                if lists(self.shown[pane]) && !lists(now) {
+                    views.list.update(cx, |list, cx| list.pause(cx));
+                }
+            }
+            self.shown[pane] = now;
+        }
+        self.sync_readmes(window, cx);
+        // The command bar's Folder sizes says Stop while they are measured.
+        let sizing = explorer::explorer(cx).read(cx).is_sizing();
+        if sizing != self.sizing {
+            self.sizing = sizing;
+            self.command_bar
+                .update(cx, |bar, cx| bar.set_folder_sizes_running(sizing, cx));
+        }
+        self.sync_preview(window, cx);
+        cx.notify();
+    }
+
+    /// Each pane's README card, above the files: the setting on, a folder on a drive read from disk (not from the
+    /// index), no search, no map, and a README in it.
+    fn sync_readmes(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let show = state::settings(cx).show_readme;
+        for pane in 0..2 {
+            let listing = {
+                let explorer = explorer::explorer(cx);
+                let explorer = explorer.read(cx);
+                explorer
+                    .pane_tab(pane)
+                    .filter(|tab| {
+                        show && pane < explorer.shown_panes().len()
+                            && tab.find.is_none()
+                            && glint_model::paths::is_folder_path(&tab.path)
+                            && !disk_usage::shows(cx, tab.id)
+                    })
+                    .and_then(|tab| tab.listing.as_ref())
+                    .filter(|listing| !listing.from_index)
+                    .map(|listing| listing.entries.clone())
+            };
+            let wanted: Option<FileEntry> = listing.and_then(|entries| match &self.readmes_found[pane] {
+                Some((seen, found))
+                    if seen.strong_count() > 0
+                        && std::ptr::addr_eq(std::sync::Weak::as_ptr(seen), std::sync::Arc::as_ptr(&entries)) =>
+                {
+                    found.clone()
+                }
+                _ => {
+                    let found = readme::readme_of(&entries).cloned();
+                    self.readmes_found[pane] = Some((std::sync::Arc::downgrade(&entries), found.clone()));
+                    found
+                }
+            });
+            match (wanted, &self.readmes[pane]) {
+                (Some(entry), Some((path, card))) => {
+                    if *path != entry.path {
+                        let path = entry.path.clone();
+                        card.update(cx, |card, cx| card.set_entry(entry, window, cx));
+                        if let Some(kept) = self.readmes[pane].as_mut() {
+                            kept.0 = path;
+                        }
+                    }
+                }
+                (Some(entry), None) => {
+                    let path = entry.path.clone();
+                    self.readmes[pane] = Some((path, cx.new(|cx| ReadmeCard::new(entry, window, cx))));
+                }
+                (None, Some(_)) => self.readmes[pane] = None,
+                (None, None) => {}
+            }
+        }
+    }
+
+    /// Whether pane `pane`'s view `shown` has the keyboard (This PC's: the window keeps it, see `focus_files`).
+    fn view_focused(&self, pane: usize, shown: Option<Shown>, window: &Window, cx: &App) -> bool {
+        let Some(views) = &self.panes[pane] else {
+            return false;
+        };
+        match shown {
+            Some(Shown::List) | Some(Shown::Columns) => views.list.focus_handle(cx).contains_focused(window, cx),
+            Some(Shown::Grid) => views.grid.read(cx).focus_handle().contains_focused(window, cx),
+            Some(Shown::DiskUsage) => views.usage.read(cx).focus_handle().contains_focused(window, cx),
+            Some(Shown::TimeMachine) => views.time_machine.read(cx).focus_handle().contains_focused(window, cx),
+            Some(Shown::ThisPc) => self.focus.is_focused(window) || views.this_pc.read(cx).has_focus(window),
+            None => false,
+        }
+    }
+
+    /// Makes or drops the preview pane as its setting and the folder shown say (`preview::should_show`).
+    fn sync_preview(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        match (preview::should_show(cx), self.preview.is_some()) {
+            (true, false) => {
+                self.preview = Some(cx.new(|cx| PreviewPane::new(window, cx)));
+                cx.notify();
+            }
+            (false, true) => {
+                self.preview = None;
+                cx.notify();
+            }
+            _ => {}
+        }
+    }
+
+    /// Re-keys the dual-pane split group whenever `settings.dual_split` is cleared or changed externally.
+    fn sync_dual_split(&mut self, cx: &mut Context<Self>) {
+        let now = state::settings(cx).dual_split;
+        let seen = self.dual_split_seen.get();
+        let changed = match (now, seen) {
+            (Some(a), Some(b)) => (a - b).abs() > 1e-4,
+            (None, None) => false,
+            _ => true,
+        };
+        if changed {
+            self.dual_split_seen.set(now);
+            self.dual_split_gen = self.dual_split_gen.wrapping_add(1);
+            cx.notify();
+        }
+    }
+
+    /// Gives the keyboard to the active pane's file view (the list, the grid, the map, or This PC's first tile).
+    fn focus_files(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let pane = explorer::explorer(cx).read(cx).active_pane().min(1);
+        let Some(views) = &self.panes[pane] else {
+            window.focus(&self.focus, cx);
+            return;
+        };
+        match Self::shown_in(pane, cx) {
+            Some(Shown::DiskUsage) => {
+                let handle = views.usage.read(cx).focus_handle().clone();
+                window.focus(&handle, cx);
+            }
+            Some(Shown::TimeMachine) => {
+                let handle = views.time_machine.read(cx).focus_handle().clone();
+                window.focus(&handle, cx);
+            }
+            Some(Shown::Grid) => {
+                let handle = views.grid.read(cx).focus_handle().clone();
+                window.focus(&handle, cx);
+            }
+            Some(Shown::List) | Some(Shown::Columns) => views.list.update(cx, |list, cx| list.focus(window, cx)),
+            // This PC's tiles take the keyboard when clicked or tabbed to; the window keeps it meanwhile.
+            Some(Shown::ThisPc) | None => window.focus(&self.focus, cx),
+        }
+    }
+
+    /// Makes the window a drop target; what is dragged over it goes to the views as GPUI's file drops (drops.rs).
+    fn take_drops(window: &mut Window, cx: &mut Context<Self>) -> Option<dragdrop::DropTarget> {
+        let hwnd = core_bridge::hwnd_of(window)?;
+        let target = match dragdrop::register(hwnd) {
+            Ok(target) => target,
+            Err(error) => {
+                eprintln!("glint: the window won't take dropped files: {error}");
+                return None;
+            }
+        };
+        let events = target.events.clone();
+        let answers = target.answers.clone();
+        // Handed to GPUI as its own file drops, outside any entity update: the views take them (drops.rs).
+        cx.spawn_in(window, async move |_, cx| {
+            while let Ok(event) = events.recv().await {
+                if cx
+                    .update(|window, cx| crate::drops::dispatch(event, &answers, window, cx))
+                    .is_err()
+                {
+                    break;
+                }
+            }
+        })
+        .detach();
+        Some(target)
+    }
+
+    /// Runs `act` on the explorer model.
+    fn explorer(cx: &mut App, act: impl FnOnce(&mut explorer::Explorer, &mut Context<explorer::Explorer>)) {
+        explorer::explorer(cx).update(cx, act);
+    }
+
+    /// The mouse's side buttons (Mouse 4 Back, Mouse 5 Forward) walk the folder history of the pane under the
+    /// pointer, or the active pane's when the pointer is elsewhere.
+    fn side_button(pane: Option<usize>, back: bool, cx: &mut App) {
+        Self::explorer(cx, |e, cx| {
+            if let Some(pane) = pane {
+                e.focus_pane(pane, cx);
+            }
+            if back {
+                e.go_back(cx).detach()
+            } else {
+                e.go_forward(cx).detach()
+            }
+        });
+    }
+}
+
+/// Runs one of the menus' commands in the main window, as if it were chosen from a menu (the Ctrl+K palette offers
+/// them). Does nothing before the main window exists.
+pub fn run_menu_command(event: MenuEvent, window: &mut Window, cx: &mut App) {
+    if let Some(main) = crate::startup::main_workspace(cx) {
+        main.update(cx, |workspace, cx| workspace.menu_command(&event, window, cx));
+    }
+}
+
+/// Opens the main window, hidden: start-up puts it where it was last time and then shows it (or leaves it in
+/// the tray), so it never flashes up somewhere else first. Mica material, minimum size, the title bar the kit
+/// draws. Returns the window and its workspace.
+pub fn open_main_window(cx: &mut App) -> gpui_kit::Result<(AnyWindowHandle, Entity<Workspace>)> {
+    let bounds = Bounds::centered(None, size(px(1240.), px(780.)), cx);
+    let options = WindowOptions {
+        window_bounds: Some(WindowBounds::Windowed(bounds)),
+        titlebar: Some(TitlebarOptions {
+            title: Some("Glint".into()),
+            ..TitleBar::title_bar_options()
+        }),
+        window_background: theme::window_background(cx),
+        window_min_size: Some(size(px(520.), px(360.))),
+        show: false,
+        ..TitleBar::window_options()
+    };
+    gpui_kit::open_window(options, cx, |window, cx| cx.new(|cx| Workspace::new(window, cx)))
+}

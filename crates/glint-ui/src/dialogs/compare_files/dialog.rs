@@ -408,7 +408,7 @@ fn close_requested(view: &Entity<CompareDialog>, window: &mut Window, cx: &mut A
 
 // ---- Opening it ------------------------------------------------------------------------------------------
 
-// Wired: `MenuEvent::Compare` and the `CompareFiles` action (Ctrl+M) in workspace.rs, and `versions::Request::
+// Wired: `MenuEvent::Compare` and the `CompareFiles` action (Ctrl+M) in workspace/, and `versions::Request::
 // CompareFiles` there too.
 /// Opens two files side by side (`MenuEvent::Compare { left, right }` and the `CompareFiles` action call this): text,
 /// or pictures when both are, or bytes.

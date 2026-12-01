@@ -27,7 +27,7 @@ Five crates make a workspace (`Cargo.toml`): `crates/glint` is `Glint.exe` (a th
 
 | Path | What it is |
 | :--- | :--- |
-| `crates/glint-ui/src/workspace.rs`, `startup.rs`, `state.rs`, `persistence.rs` | The main window and what it holds; start-up, where the services meet; shared state; settings and the session saved to disk |
+| `crates/glint-ui/src/workspace/`, `startup.rs`, `state.rs`, `persistence.rs` | The main window and what it holds; start-up, where the services meet; shared state; settings and the session saved to disk |
 | `crates/glint-ui/src/explorer/` | The Files mode's state and actions: tabs and panes (`tabs.rs`, `tab.rs`), navigation (`nav.rs`), selection (`select.rs`), search (`find.rs`), file operations and their undo (`ops.rs`, `undo.rs`, `clipboard.rs`, `rename.rs`), archives and the Recycle Bin as places (`archive.rs`, `recycle.rs`), comparing panes (`compare.rs`) |
 | `crates/glint-ui/src/components/file_list/`, `crates/glint-ui/src/components/file_grid/`, `crates/glint-ui/src/components/columns_view/` | The list (details), the grid of tiles and thumbnails, and Miller columns |
 | `crates/glint-ui/src/components/` (`tab_strip`, `sidebar`, `address_bar`, `command_bar`, `status_bar`, `pane_bars`, `compare_bar`, `palette`, `menus`, `copy_queue`, `this_pc`, `frequent_folders`, `gallery_months`, `readme`) | The chrome around the files: tabs, the sidebar and its folder tree, the address bar, the command bar, the status bar, the compare bar, `Ctrl+K`, context menus, the copy queue, This PC, and a folder's README card |

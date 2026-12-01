@@ -369,7 +369,7 @@ msgstr "غير معروف"
 #: crates/glint-model/src/groups.rs
 #: crates/glint-ui/src/components/pane_head/mod.rs
 #: crates/glint-ui/src/components/preview/cards.rs
-#: crates/glint-ui/src/workspace.rs
+#: crates/glint-ui/src/workspace/commands.rs
 msgid "Empty"
 msgstr "فارغ"
 
@@ -701,7 +701,7 @@ msgstr "تعبير نمطي، داخل الملفات"
 #: crates/glint-ui/src/components/palette/commands.rs
 #: crates/glint-ui/src/components/settings/mod.rs
 #: crates/glint-ui/src/components/settings/transfer.rs
-#: crates/glint-ui/src/workspace.rs
+#: crates/glint-ui/src/workspace/chrome.rs
 msgid "Settings"
 msgstr "الإعدادات"
 
@@ -1060,7 +1060,7 @@ msgstr "إخراج «{name}»"
 #: crates/glint-ui/src/dialogs/marks_import.rs
 #: crates/glint-ui/src/dialogs/tags.rs crates/glint-ui/src/explorer/ops.rs
 #: crates/glint-ui/src/explorer/queue.rs crates/glint-ui/src/notices.rs
-#: crates/glint-ui/src/workspace.rs
+#: crates/glint-ui/src/workspace/commands.rs
 msgid "{n} item"
 msgstr "عنصر واحد"
 
@@ -1082,7 +1082,7 @@ msgstr "عنصر واحد"
 #: crates/glint-ui/src/dialogs/marks_import.rs
 #: crates/glint-ui/src/dialogs/tags.rs crates/glint-ui/src/explorer/ops.rs
 #: crates/glint-ui/src/explorer/queue.rs crates/glint-ui/src/notices.rs
-#: crates/glint-ui/src/workspace.rs
+#: crates/glint-ui/src/workspace/commands.rs
 msgid "{n} items"
 msgstr "{n} عنصر"
 
@@ -1324,7 +1324,7 @@ msgstr "حذف"
 
 #: crates/glint-ui/src/components/command_bar/menus.rs
 #: crates/glint-ui/src/components/palette/mod.rs
-#: crates/glint-ui/src/workspace.rs
+#: crates/glint-ui/src/workspace/chrome.rs
 msgid "Command palette"
 msgstr "لوحة الأوامر"
 
@@ -1470,7 +1470,7 @@ msgstr "حذف نهائي ({0})"
 #: crates/glint-ui/src/components/command_bar/mod.rs
 #: crates/glint-ui/src/components/menus/folder.rs
 #: crates/glint-ui/src/components/palette/commands.rs
-#: crates/glint-ui/src/workspace.rs
+#: crates/glint-ui/src/workspace/commands.rs
 msgid "Empty the Recycle Bin"
 msgstr "إفراغ سلة المحذوفات"
 
@@ -3714,7 +3714,8 @@ msgstr "استعادة العناصر المعروضة ({n})"
 msgid "Folder menu"
 msgstr "قائمة المجلد"
 
-#: crates/glint-ui/src/components/menus/mod.rs crates/glint-ui/src/workspace.rs
+#: crates/glint-ui/src/components/menus/mod.rs
+#: crates/glint-ui/src/workspace/commands.rs
 msgid "Windows didn't answer"
 msgstr "لم يستجب Windows"
 
@@ -3753,12 +3754,12 @@ msgid "Choose a folder…"
 msgstr "اختيار مجلد…"
 
 #: crates/glint-ui/src/components/menus/send_to.rs
-#: crates/glint-ui/src/workspace.rs
+#: crates/glint-ui/src/workspace/commands.rs
 msgid "Move to"
 msgstr "نقل إلى"
 
 #: crates/glint-ui/src/components/menus/send_to.rs
-#: crates/glint-ui/src/workspace.rs
+#: crates/glint-ui/src/workspace/commands.rs
 msgid "Copy to"
 msgstr "نسخ إلى"
 
@@ -3878,7 +3879,7 @@ msgid "Gallery: your photos and videos, by month"
 msgstr "المعرض: صورك ومقاطع الفيديو الخاصة بك، حسب الشهر"
 
 #: crates/glint-ui/src/components/palette/commands.rs
-#: crates/glint-ui/src/workspace.rs
+#: crates/glint-ui/src/workspace/chrome.rs
 msgid "New window"
 msgstr "نافذة جديدة"
 
@@ -4026,7 +4027,8 @@ msgstr "تراجع عن {label}"
 
 #: crates/glint-ui/src/components/palette/commands.rs
 #: crates/glint-ui/src/components/settings/about.rs
-#: crates/glint-ui/src/dialogs/shortcuts.rs crates/glint-ui/src/workspace.rs
+#: crates/glint-ui/src/dialogs/shortcuts.rs
+#: crates/glint-ui/src/workspace/chrome.rs
 msgid "Keyboard shortcuts"
 msgstr "اختصارات لوحة المفاتيح"
 
@@ -10684,96 +10686,96 @@ msgstr "إعادة التشغيل للتحديث"
 msgid "Version {version} is ready: Glint restarts into it"
 msgstr "الإصدار {version} جاهز: يُعاد تشغيل Glint عليه"
 
-#: crates/glint-ui/src/workspace.rs
+#: crates/glint-ui/src/workspace/chrome.rs
+msgid "Glint: settings and more"
+msgstr "Glint: الإعدادات والمزيد"
+
+#: crates/glint-ui/src/workspace/chrome.rs
+msgid "Resize sidebar"
+msgstr "تغيير حجم الشريط الجانبي"
+
+#: crates/glint-ui/src/workspace/chrome.rs
+msgid "Drag to resize · Double-click to reset"
+msgstr "اسحب لتغيير الحجم · انقر نقرًا مزدوجًا لإعادة التعيين"
+
+#: crates/glint-ui/src/workspace/chrome.rs
+msgid ""
+"For something inside an archive, the preview pane (Alt+P) shows its details."
+msgstr "لعنصر داخل أرشيف، يعرض جزء المعاينة (Alt+P) تفاصيله."
+
+#: crates/glint-ui/src/workspace/chrome.rs
+msgid "Properties are for files on disk"
+msgstr "الخصائص متاحة للملفات الموجودة على القرص"
+
+#: crates/glint-ui/src/workspace/commands.rs
 msgid "Or one in each pane, side by side (Ctrl+Shift+D)."
 msgstr "أو ملفًا في كل جزء، جنبًا إلى جنب (Ctrl+Shift+D)."
 
-#: crates/glint-ui/src/workspace.rs
+#: crates/glint-ui/src/workspace/commands.rs
 msgid "Select two files to compare"
 msgstr "حدد ملفين للمقارنة"
 
-#: crates/glint-ui/src/workspace.rs
+#: crates/glint-ui/src/workspace/commands.rs
 msgid "Restored {name}"
 msgstr "تمت استعادة {name}"
 
-#: crates/glint-ui/src/workspace.rs
+#: crates/glint-ui/src/workspace/commands.rs
 msgid "Couldn't wake it"
 msgstr "تعذّر إيقاظه"
 
-#: crates/glint-ui/src/workspace.rs
+#: crates/glint-ui/src/workspace/commands.rs
 msgid "Couldn't verify checksum"
 msgstr "تعذر التحقق من المجموع الاختباري"
 
-#: crates/glint-ui/src/workspace.rs
+#: crates/glint-ui/src/workspace/commands.rs
 msgid ""
 "Delete everything in the Recycle Bin for good? It can't be restored "
 "afterwards."
 msgstr "هل تريد حذف كل ما في سلة المحذوفات نهائيًا؟ لا يمكن استعادته بعد ذلك."
 
-#: crates/glint-ui/src/workspace.rs
+#: crates/glint-ui/src/workspace/commands.rs
 msgid "Couldn't unblock it"
 msgstr "تعذر إلغاء حظره"
 
-#: crates/glint-ui/src/workspace.rs
+#: crates/glint-ui/src/workspace/commands.rs
 msgid "Unblocked"
 msgstr "تم إلغاء الحظر"
 
-#: crates/glint-ui/src/workspace.rs
+#: crates/glint-ui/src/workspace/commands.rs
 msgid "Couldn't open Windows' Share"
 msgstr "تعذر فتح «مشاركة» في Windows"
 
-#: crates/glint-ui/src/workspace.rs
+#: crates/glint-ui/src/workspace/commands.rs
 msgid "Copied the text in the picture"
 msgstr "تم نسخ النص الموجود في الصورة"
 
-#: crates/glint-ui/src/workspace.rs
+#: crates/glint-ui/src/workspace/commands.rs
 msgid "Windows found no text in the picture"
 msgstr "لم يعثر Windows على نص في الصورة"
 
-#: crates/glint-ui/src/workspace.rs
+#: crates/glint-ui/src/workspace/commands.rs
 msgid "Couldn't read the picture"
 msgstr "تعذرت قراءة الصورة"
 
-#: crates/glint-ui/src/workspace.rs
+#: crates/glint-ui/src/workspace/commands.rs
 msgid "Copied the path"
 msgstr "تم نسخ المسار"
 
-#: crates/glint-ui/src/workspace.rs
+#: crates/glint-ui/src/workspace/commands.rs
 msgid "Copied {n} paths"
 msgstr "تم نسخ المسارات ({n})"
 
-#: crates/glint-ui/src/workspace.rs
+#: crates/glint-ui/src/workspace/commands.rs
 msgid "Open files"
 msgstr "فتح الملفات"
 
-#: crates/glint-ui/src/workspace.rs
+#: crates/glint-ui/src/workspace/commands.rs
 msgid "Open {count} files?"
 msgstr "هل تريد فتح الملفات ({count})؟"
 
-#: crates/glint-ui/src/workspace.rs
+#: crates/glint-ui/src/workspace/commands.rs
 msgid "Open {count}"
 msgstr "فتح {count}"
-
-#: crates/glint-ui/src/workspace.rs
-msgid "Glint: settings and more"
-msgstr "Glint: الإعدادات والمزيد"
-
-#: crates/glint-ui/src/workspace.rs
-msgid "Resize sidebar"
-msgstr "تغيير حجم الشريط الجانبي"
-
-#: crates/glint-ui/src/workspace.rs
-msgid "Drag to resize · Double-click to reset"
-msgstr "اسحب لتغيير الحجم · انقر نقرًا مزدوجًا لإعادة التعيين"
-
-#: crates/glint-ui/src/workspace.rs
-msgid ""
-"For something inside an archive, the preview pane (Alt+P) shows its details."
-msgstr "لعنصر داخل أرشيف، يعرض جزء المعاينة (Alt+P) تفاصيله."
-
-#: crates/glint-ui/src/workspace.rs
-msgid "Properties are for files on disk"
-msgstr "الخصائص متاحة للملفات الموجودة على القرص"
 
 #~ msgid ""
 #~ "Time Machine: scrub this folder back through shadow copies, Git, and "

@@ -1,0 +1,1191 @@
+//! Tests of the main window.
+
+use super::chrome::dragged_preview_width;
+use super::{SIDEBAR, SIDEBAR_START, Shown, Workspace};
+use crate::components::disk_usage;
+use crate::components::hop;
+use crate::components::menus::Node;
+use crate::components::preview;
+use crate::components::sidebar::SidebarEvent;
+use crate::components::time_machine;
+use crate::explorer::{self, ExplorerEvent};
+use crate::kit::prelude::*;
+use crate::platform::secondary;
+use crate::{actions, state, t, theme};
+use glint_model::store::ViewMode;
+
+use crate::explorer::fake::{FakeDisk, file, folder};
+use crate::testing;
+use gpui_kit::test::{TestEventExt as _, TestQueryExt as _, TestWindowExt as _};
+use gpui_kit::{Bounds, TestAppContext, VisualTestContext};
+
+fn open(cx: &mut TestAppContext, rtl: bool) -> VisualTestContext {
+    open_workspace(cx, rtl).0
+}
+
+/// A folder name long enough that two of them, one in the other, don't fit the address field.
+const DEEP: &str = "a folder with a name that goes on for quite a while, 2026 edition";
+
+fn open_workspace(cx: &mut TestAppContext, rtl: bool) -> (VisualTestContext, Entity<Workspace>) {
+    open_workspace_on(cx, rtl, |_| ())
+}
+
+/// [`open_workspace`], with the disk prepared further before the explorer reads it.
+fn open_workspace_on(
+    cx: &mut TestAppContext,
+    rtl: bool,
+    prepare: impl FnOnce(&FakeDisk),
+) -> (VisualTestContext, Entity<Workspace>) {
+    let disk = FakeDisk::new();
+    prepare(&disk);
+    disk.folder(
+        "C:\\Work",
+        vec![
+            folder("C:\\Work", "src"),
+            file("C:\\Work", "notes.txt", 120, 0),
+            file("C:\\Work", "todo.txt", 80, 0),
+        ],
+    );
+    disk.folder(
+        "C:\\Work\\src",
+        vec![folder("C:\\Work\\src", DEEP), file("C:\\Work\\src", "main.rs", 10, 0)],
+    );
+    // Folders with long names, one in the other: a path longer than the bar.
+    let deep = format!("C:\\Work\\src\\{DEEP}");
+    disk.folder(&deep, vec![folder(&deep, DEEP)]);
+    disk.folder(&format!("{deep}\\{DEEP}"), Vec::new());
+    disk.archive_folder(
+        "C:\\Work\\pack.zip",
+        "C:\\Work\\pack.zip",
+        vec![file("C:\\Work\\pack.zip", "inner.txt", 5, 0)],
+    );
+    cx.update(|cx| {
+        testing::init(cx);
+        explorer::init_with(cx, disk.source());
+    });
+    // After init, which starts every test in English.
+    testing::set_rtl(rtl);
+    let (mut visual, workspace) = testing::open_window(cx, |window, cx| cx.new(|cx| Workspace::new(window, cx)));
+    visual.update(|_, cx| {
+        explorer::explorer(cx).update(cx, |e, cx| {
+            e.init_explorer(
+                vec![explorer::LaunchTarget {
+                    path: "C:\\Work".into(),
+                    select: None,
+                }],
+                cx,
+            )
+            .detach()
+        })
+    });
+    visual.run_until_parked();
+    (visual, workspace)
+}
+
+/// The bounds of an element by its id (labels change with the language), from a freshly completed frame.
+fn bounds_of(cx: &mut VisualTestContext, id: &'static str) -> Bounds<Pixels> {
+    cx.update(|window, cx| {
+        window.render_frame(cx);
+        window.find(id).bounds()
+    })
+}
+
+fn role_of(cx: &mut VisualTestContext, label: &str) -> Option<Role> {
+    cx.update(|window, cx| {
+        window.render_frame(cx);
+        window.try_find_by_label(label).and_then(|element| element.role())
+    })
+}
+
+#[gpui_kit::test]
+fn the_window_holds_the_views_and_the_marks_menu_opens_the_shortcuts(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = open(cx, false);
+    assert_eq!(role_of(&mut visual, "Address bar"), Some(Role::Group));
+    assert_eq!(role_of(&mut visual, "Commands"), Some(Role::Toolbar));
+    assert_eq!(role_of(&mut visual, "Places"), Some(Role::Navigation));
+    assert_eq!(role_of(&mut visual, "Files"), Some(Role::ListBox));
+    assert_eq!(role_of(&mut visual, "Status bar"), Some(Role::Status));
+    for icon_only in [
+        "Back (Alt+Left)",
+        "Forward (Alt+Right)",
+        "Up (Alt+Up)",
+        "New tab",
+        "Glint: settings and more",
+    ] {
+        assert_eq!(role_of(&mut visual, icon_only), Some(Role::Button), "{icon_only}");
+    }
+    // The folder opened at start is in the list.
+    visual.update(|window, cx| {
+        window.render_frame(cx);
+        assert!(
+            window.try_find_by_label("notes.txt").is_some(),
+            "the list shows the folder's files"
+        );
+    });
+    // English reads left to right: the sidebar before the files.
+    assert!(bounds_of(&mut visual, "sidebar").origin.x < bounds_of(&mut visual, "content").origin.x);
+
+    // The rail holds the tabs over the places, and the dock is the foot of the sheet, under the files.
+    let (tabs, places) = (bounds_of(&mut visual, "tablist-0"), bounds_of(&mut visual, "places"));
+    assert!(tabs.origin.y + tabs.size.height <= places.origin.y + px(1.));
+    let (dock, sheet) = (bounds_of(&mut visual, "dock"), bounds_of(&mut visual, "content"));
+    assert!(dock.origin.y > sheet.origin.y && dock.origin.x >= sheet.origin.x);
+    let island = bounds_of(&mut visual, "command-bar");
+    assert!(island.origin.y >= dock.origin.y && island.origin.x > dock.origin.x);
+
+    // The mark opens the app's menu; the shortcut sheet is in it.
+    visual.update(|window, cx| {
+        window.render_frame(cx);
+        window.click("glint-mark", cx);
+    });
+    visual.run_until_parked();
+    for item in ["Settings", "Command palette", "Keyboard shortcuts", "New window"] {
+        assert_eq!(
+            role_of(&mut visual, item),
+            Some(Role::MenuItem),
+            "{item} is in the mark's menu"
+        );
+    }
+    let item = visual.update(|window, cx| {
+        window.render_frame(cx);
+        window.find_by_label("Keyboard shortcuts").bounds().center()
+    });
+    visual.simulate_click(item, gpui_kit::Modifiers::default());
+    visual.run_until_parked();
+    visual.update(|window, cx| assert!(window.has_active_dialog(cx)));
+}
+
+#[gpui_kit::test]
+fn a_long_path_gives_way_to_the_window_and_never_pushes_its_buttons_out(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    for rtl in [false, true] {
+        let (mut visual, _) = open_workspace(cx, rtl);
+        let deep = format!("C:\\Work\\src\\{DEEP}\\{DEEP}");
+        visual.update(|_, cx| {
+            explorer::explorer(cx).update(cx, |e, cx| e.navigate(deep, explorer::NavOptions::default(), cx))
+        });
+        visual.simulate_resize(size(px(900.), px(640.)));
+        for _ in 0..6 {
+            visual.update(|window, cx| window.render_frame(cx));
+            visual.run_until_parked();
+        }
+        let width = visual.update(|window, _| window.viewport_size().width);
+        let (bar, mark) = (
+            bounds_of(&mut visual, "address-bar"),
+            bounds_of(&mut visual, "glint-mark"),
+        );
+        // The bar and the mark are inside the window, with room left for the window's own three buttons.
+        assert!(
+            bar.origin.x >= px(0.) && bar.right() <= width - px(100.),
+            "rtl {rtl}: {bar:?} in {width:?}"
+        );
+        assert!(
+            mark.origin.x >= px(0.) && mark.right() <= width,
+            "rtl {rtl}: {mark:?} in {width:?}"
+        );
+        // And the field still has room to show where you are.
+        let field = bounds_of(&mut visual, "address-omni");
+        assert!(field.size.width > px(300.), "rtl {rtl}: {field:?}");
+        testing::set_rtl(false);
+    }
+}
+
+#[gpui_kit::test]
+fn the_windows_light_is_the_color_of_the_place_shown_and_turns_when_the_place_changes(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    // C:\Work is this PC's Documents.
+    let (mut visual, workspace) = open_workspace_on(cx, false, |disk| {
+        disk.set_known(vec![explorer::KnownFolder {
+            id: explorer::KnownId::Documents,
+            name: "Documents",
+            path: "C:\\Work".into(),
+        }]);
+    });
+    let go = |visual: &mut VisualTestContext, path: &str| {
+        let path = path.to_string();
+        visual.update(|_, cx| {
+            explorer::explorer(cx).update(cx, |e, cx| e.navigate(path, explorer::NavOptions::default(), cx))
+        });
+        for _ in 0..3 {
+            visual.update(|window, cx| window.render_frame(cx));
+            visual.run_until_parked();
+        }
+    };
+    let (documents, accent) = visual.update(|_, cx| {
+        (
+            theme::place_tone(theme::Place::Known(explorer::KnownId::Documents), cx),
+            theme::tokens(cx).primary,
+        )
+    });
+    go(&mut visual, "C:\\Work");
+    assert_eq!(visual.update(|_, cx| Workspace::place_tone(cx)), documents);
+    let light = workspace.read_with(&visual, |workspace, _| workspace.light);
+    assert_eq!(light.hue, Some(documents.h));
+    let turns = light.turn;
+    // A folder in Documents is lit as Documents is.
+    go(&mut visual, "C:\\Work\\src");
+    assert_eq!(visual.update(|_, cx| Workspace::place_tone(cx)), documents);
+    assert_eq!(workspace.read_with(&visual, |workspace, _| workspace.light.turn), turns);
+    // This PC has the accent: the light turns to it from Documents' blue.
+    go(&mut visual, glint_model::paths::THIS_PC);
+    assert_eq!(visual.update(|_, cx| Workspace::place_tone(cx)), accent);
+    let light = workspace.read_with(&visual, |workspace, _| workspace.light);
+    assert_eq!(
+        (light.hue, light.from, light.turn),
+        (Some(accent.h), Some(documents.h), turns + 1)
+    );
+}
+
+#[gpui_kit::test]
+fn the_sheet_is_headed_by_the_folder_and_not_by_this_pc(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, _) = open_workspace(cx, false);
+    let head = bounds_of(&mut visual, "pane-head-title");
+    let (sheet, dock) = (bounds_of(&mut visual, "content"), bounds_of(&mut visual, "dock"));
+    // The name is at the top of the sheet, over the files, clear of the dock.
+    assert!(
+        head.top() >= sheet.top() && head.bottom() < dock.top(),
+        "{head:?} in {sheet:?}"
+    );
+    assert!(head.top() - sheet.top() < px(40.), "{head:?} in {sheet:?}");
+    visual.update(|_, cx| {
+        explorer::explorer(cx).update(cx, |e, cx| {
+            e.navigate(
+                glint_model::paths::THIS_PC.to_string(),
+                explorer::NavOptions::default(),
+                cx,
+            )
+        })
+    });
+    visual.run_until_parked();
+    let found = visual.update(|window, cx| {
+        window.render_frame(cx);
+        window.try_find("pane-head-title").is_some()
+    });
+    assert!(!found, "This PC has its own headings");
+}
+
+#[gpui_kit::test]
+fn a_tag_label_or_saved_search_of_every_drive_shows_its_results_and_not_the_this_pc_page(cx: &mut TestAppContext) {
+    use crate::components::sidebar::{label_search, tag_search};
+    use glint_model::paths::THIS_PC;
+    use glint_model::store::SavedSearch;
+    let _guard = testing::lock();
+    // Two photos tagged "city" on C:, answered by the index as they would be; the rest are searched on the disk.
+    let mut tagged = None;
+    let mut labelled = None;
+    let (mut visual, workspace) = open_workspace_on(cx, false, |disk| {
+        disk.set_drives(vec![explorer::Drive {
+            path: "C:\\".into(),
+            label: String::new(),
+            kind: explorer::DriveKind::Fixed,
+            fs: "NTFS".into(),
+            total: 1000,
+            free: 400,
+        }]);
+        disk.folder(
+            "C:\\Photos",
+            vec![
+                file("C:\\Photos", "city-hall.jpg", 10, 0),
+                file("C:\\Photos", "city-night.png", 20, 0),
+                file("C:\\Photos", "park.jpg", 30, 0),
+            ],
+        );
+        tagged = Some(disk.live_find(&tag_search("city").query));
+        labelled = Some(disk.live_find(&label_search("Red").query));
+    });
+    let (tagged, labelled) = (tagged.expect("a live search"), labelled.expect("a live search"));
+    let draw = |visual: &mut VisualTestContext| {
+        for _ in 0..3 {
+            visual.update(|window, cx| window.render_frame(cx));
+            visual.run_until_parked();
+        }
+    };
+    let answer = |live: &async_channel::Sender<explorer::Found>, names: &[&str]| {
+        let entries = names.iter().map(|name| file("C:\\Photos", name, 10, 0)).collect();
+        live.try_send(explorer::Found::Started { engine: "index".into() })
+            .expect("open");
+        live.try_send(explorer::Found::Entries(entries)).expect("open");
+        live.try_send(explorer::Found::Finished {
+            count: names.len(),
+            elapsed: 18.,
+            limited: false,
+            fuzzy: false,
+        })
+        .expect("open");
+    };
+    let press = |visual: &mut VisualTestContext, search: SavedSearch| {
+        let sidebar = workspace.read_with(visual, |workspace, _| workspace.sidebar.clone());
+        sidebar.update(visual, |_, cx| cx.emit(SidebarEvent::RunSavedSearch(search)));
+    };
+    // What the pane shows: which view, whether the This PC page is drawn, and which of `names` have a row.
+    let shows = |visual: &mut VisualTestContext, names: &[&str]| {
+        visual.update(|window, cx| {
+            window.render_frame(cx);
+            let rows: Vec<String> = names
+                .iter()
+                .filter(|name| window.try_find_by_label(name).is_some())
+                .map(|name| (*name).to_string())
+                .collect();
+            (Workspace::shown_in(0, cx), window.try_find("this-pc").is_some(), rows)
+        })
+    };
+    let on_this_pc_searching = |visual: &mut VisualTestContext| {
+        visual.update(|_, cx| {
+            let explorer = explorer::explorer(cx);
+            let tab = explorer.read(cx).active_tab().expect("a tab");
+            (tab.is_this_pc(), tab.find.as_ref().map(|find| find.query.clone()))
+        })
+    };
+
+    // A press on a tag's chip searches every drive from This PC, and the pane lists what has the tag.
+    press(&mut visual, tag_search("city"));
+    visual.run_until_parked();
+    answer(&tagged, &["city-hall.jpg", "city-night.png"]);
+    draw(&mut visual);
+    assert_eq!(on_this_pc_searching(&mut visual), (true, Some("tag:\"city\"".into())));
+    assert_eq!(
+        shows(&mut visual, &["city-hall.jpg", "city-night.png", "park.jpg"]),
+        (
+            Some(Shown::List),
+            false,
+            vec!["city-hall.jpg".into(), "city-night.png".into()]
+        )
+    );
+    let list = visual.update(|window, cx| {
+        window.render_frame(cx);
+        window.try_find("file-list-box").and_then(|list| list.role())
+    });
+    assert_eq!(list, Some(Role::ListBox));
+
+    // Leaving the search shows the This PC page again.
+    visual.update(|_, cx| Workspace::explorer(cx, |e, cx| e.clear_find(cx)));
+    draw(&mut visual);
+    assert_eq!(on_this_pc_searching(&mut visual), (true, None));
+    assert_eq!(
+        shows(&mut visual, &["city-hall.jpg"]),
+        (Some(Shown::ThisPc), true, Vec::new())
+    );
+
+    // A label's dot does the same.
+    press(&mut visual, label_search("Red"));
+    visual.run_until_parked();
+    answer(&labelled, &["park.jpg"]);
+    draw(&mut visual);
+    assert_eq!(
+        shows(&mut visual, &["city-hall.jpg", "park.jpg"]),
+        (Some(Shown::List), false, vec!["park.jpg".into()])
+    );
+
+    // So does a saved search of every drive, and a search typed at This PC.
+    press(
+        &mut visual,
+        SavedSearch {
+            query: "todo".into(),
+            folder: THIS_PC.into(),
+        },
+    );
+    draw(&mut visual);
+    assert_eq!(on_this_pc_searching(&mut visual), (true, Some("todo".into())));
+    assert_eq!(
+        shows(&mut visual, &["todo.txt", "notes.txt"]),
+        (Some(Shown::List), false, vec!["todo.txt".into()])
+    );
+    // As the address bar does: it filters as it's typed, and Enter searches.
+    visual.update(|_, cx| {
+        Workspace::explorer(cx, |e, cx| {
+            e.set_filter("notes", None, cx);
+            e.run_find("notes", explorer::Wider::default(), cx).detach()
+        })
+    });
+    draw(&mut visual);
+    assert_eq!(on_this_pc_searching(&mut visual), (true, Some("notes".into())));
+    assert_eq!(
+        shows(&mut visual, &["todo.txt", "notes.txt"]),
+        (Some(Shown::List), false, vec!["notes.txt".into()])
+    );
+}
+
+#[gpui_kit::test]
+fn a_pane_is_cued_into_a_folder_out_of_it_and_over_to_somewhere_else(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, workspace) = open_workspace_on(cx, false, |disk| {
+        disk.folder("D:\\Else", Vec::new());
+    });
+    // The pane's last cue, once a frame has been drawn of what the explorer holds now.
+    let cue = |visual: &mut VisualTestContext| {
+        visual.run_until_parked();
+        visual.update(|window, cx| {
+            window.render_frame(cx);
+            let cue = workspace.read(cx).stages[0].cue.as_ref();
+            cue.map_or((0, "none"), |cue| (cue.serial, cue.plan.name()))
+        })
+    };
+    let go = |visual: &mut VisualTestContext, path: &str| {
+        let path = path.to_string();
+        visual.update(|_, cx| Workspace::explorer(cx, |e, cx| e.navigate(path, Default::default(), cx)));
+    };
+    let (start, _) = cue(&mut visual);
+    // Into a folder whose row the list drew: from the row.
+    go(&mut visual, "C:\\Work\\src");
+    assert_eq!(cue(&mut visual), (start + 1, "dive"));
+    // The same frame again cues nothing more.
+    assert_eq!(cue(&mut visual), (start + 1, "dive"));
+    // Up: out, onto the row of the folder left.
+    visual.update(|_, cx| Workspace::explorer(cx, |e, cx| e.go_up(cx).detach()));
+    assert_eq!(cue(&mut visual), (start + 2, "rise"));
+    // Somewhere that is neither in the folder nor above it: over to it.
+    go(&mut visual, "D:\\Else");
+    assert_eq!(cue(&mut visual), (start + 3, "swap"));
+    // Into a folder two steps down, whose own row was never on screen: from the row of the step toward it.
+    go(&mut visual, "C:\\Work");
+    assert_eq!(cue(&mut visual), (start + 4, "swap"));
+    go(&mut visual, &format!("C:\\Work\\src\\{DEEP}"));
+    assert_eq!(cue(&mut visual), (start + 5, "dive"));
+    // The same place laid out another way: its items go from the list's rows to the grid's tiles.
+    visual.update(|_, cx| Workspace::choose_view(ViewMode::Grid, cx));
+    assert_eq!(cue(&mut visual), (start + 6, "morph"));
+    // The zoom with nowhere to go: the view gives.
+    visual.update(|window, cx| workspace.update(cx, |workspace, cx| workspace.bump(0, true, window, cx)));
+    assert_eq!(cue(&mut visual), (start + 7, "bump"));
+}
+
+#[gpui_kit::test]
+fn the_zoom_goes_from_the_list_to_the_grids_tiles_and_back_and_the_folder_stays(cx: &mut TestAppContext) {
+    use glint_model::grid::TileSize;
+    use gpui_kit::InputEvent as _;
+    let _guard = testing::lock();
+    let (mut visual, workspace) = open_workspace(cx, false);
+    // What the pane shows, the tiles' size and the folder, once a frame has been drawn.
+    let state = |visual: &mut VisualTestContext| {
+        visual.run_until_parked();
+        visual.update(|window, cx| {
+            window.render_frame(cx);
+            let path = explorer::explorer(cx).read(cx).current_path().to_string();
+            (Workspace::shown_in(0, cx), state::settings(cx).tile_size, path)
+        })
+    };
+    // The wheel turned with Ctrl held over the middle of what `id` names: three lines is a notch.
+    let zoom = |visual: &mut VisualTestContext, over: (&'static str, usize), lines: f32| {
+        visual.run_until_parked();
+        visual.update(|window, cx| {
+            window.render_frame(cx);
+            let position = window.find(over).bounds().center();
+            let turn = ScrollEvent {
+                position,
+                delta: ScrollDelta::Lines(point(0., lines)),
+                modifiers: Modifiers::control(),
+                ..Default::default()
+            };
+            window.dispatch_event(turn.to_platform_input(), cx);
+        });
+    };
+    visual.update(|_, cx| state::update(cx, |settings| settings.tile_size = TileSize::Large));
+    let (shown, _, folder) = state(&mut visual);
+    assert_eq!(shown, Some(Shown::List));
+    // A notch in over a folder's row: the same folder as tiles, at their smallest (not the folder's inside).
+    zoom(&mut visual, ("file-row", 0), 3.);
+    assert_eq!(state(&mut visual), (Some(Shown::Grid), TileSize::Small, folder.clone()));
+    let cue = visual.update(|_, cx| workspace.read(cx).stages[0].cue.as_ref().map(|cue| cue.plan.name()));
+    assert_eq!(cue, Some("morph"));
+    // On in: bigger tiles.
+    zoom(&mut visual, ("file-grid-tile", 0), 3.);
+    assert_eq!(
+        state(&mut visual),
+        (Some(Shown::Grid), TileSize::Medium, folder.clone())
+    );
+    // Back out: smaller tiles, then the list again, in the folder it began in.
+    zoom(&mut visual, ("file-grid-tile", 0), -3.);
+    assert_eq!(state(&mut visual), (Some(Shown::Grid), TileSize::Small, folder.clone()));
+    zoom(&mut visual, ("file-grid-tile", 0), -3.);
+    assert_eq!(state(&mut visual), (Some(Shown::List), TileSize::Small, folder.clone()));
+    // The list is as far out as it goes.
+    zoom(&mut visual, ("file-row", 0), -3.);
+    assert_eq!(state(&mut visual), (Some(Shown::List), TileSize::Small, folder));
+}
+
+#[test]
+fn a_dragged_preview_width_is_saved_but_never_under_the_least() {
+    assert_eq!(dragged_preview_width(480.), 480.);
+    assert_eq!(dragged_preview_width(100.), f64::from(preview::MIN_WIDTH));
+}
+
+#[gpui_kit::test]
+fn opening_many_files_asks_first_and_opens_them_on_yes(cx: &mut TestAppContext) {
+    use crate::explorer::Notice;
+    let _guard = testing::lock();
+    let (mut visual, workspace) = open_workspace(cx, false);
+    // No app is set up to open anything, so each file opened shows up as a notice naming it.
+    let opened = std::rc::Rc::new(std::cell::RefCell::new(Vec::<String>::new()));
+    let log = opened.clone();
+    let _watch = visual.update(|_, cx| {
+        cx.subscribe(&explorer::explorer(cx), move |_, event: &ExplorerEvent, _| {
+            if let ExplorerEvent::Notice(Notice::CouldNotOpenFile { path, .. }) = event {
+                log.borrow_mut().push(path.clone());
+            }
+        })
+    });
+    let paths: Vec<String> = (0..12).map(|i| format!("C:\\Work\\f{i}.txt")).collect();
+    visual.update(|window, cx| workspace.update(cx, |_, cx| Workspace::open_many(paths.clone(), window, cx)));
+    visual.run_until_parked();
+    // Asked, nothing opened yet.
+    visual.update(|window, cx| {
+        window.render_frame(cx);
+        assert!(window.has_active_dialog(cx));
+        assert!(window.try_find_by_label("Open 12").is_some());
+        assert!(window.try_find_by_label("Open files").is_some());
+    });
+    assert!(opened.borrow().is_empty());
+    visual.update(|window, cx| {
+        window.render_frame(cx);
+        window.click("confirm-ok", cx);
+    });
+    visual.run_until_parked();
+    assert_eq!(*opened.borrow(), paths);
+}
+
+#[gpui_kit::test]
+fn the_window_actions_reach_the_explorer(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = open(cx, false);
+    let tabs =
+        |visual: &mut VisualTestContext| visual.update(|_, cx| explorer::explorer(cx).read(cx).panes()[0].tabs.len());
+    assert_eq!(tabs(&mut visual), 1);
+    visual.dispatch_action(actions::NewTab);
+    visual.run_until_parked();
+    assert_eq!(tabs(&mut visual), 2, "Ctrl+T opens a tab");
+    visual.dispatch_action(actions::GridView);
+    visual.run_until_parked();
+    let view = visual.update(|_, cx| explorer::explorer(cx).read(cx).active_tab().map(|t| t.view));
+    assert_eq!(
+        view,
+        Some(ViewMode::Grid),
+        "the grid view action switches the tab's view"
+    );
+}
+
+#[gpui_kit::test]
+fn disk_usage_shows_the_map_in_the_pane_and_the_list_again(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = open(cx, false);
+    let shown = |visual: &mut VisualTestContext| visual.update(|_, cx| Workspace::shown_in(0, cx));
+    assert_eq!(shown(&mut visual), Some(Shown::List));
+    visual.dispatch_action(actions::DiskUsage);
+    visual.run_until_parked();
+    assert_eq!(shown(&mut visual), Some(Shown::DiskUsage), "the pane draws the map");
+    // The list view action goes back to the list.
+    visual.dispatch_action(actions::ListView);
+    visual.run_until_parked();
+    assert_eq!(shown(&mut visual), Some(Shown::List));
+    let tab = visual.update(|_, cx| explorer::explorer(cx).read(cx).active_tab_id());
+    assert!(!visual.update(|_, cx| disk_usage::shows(cx, tab)));
+}
+
+#[gpui_kit::test]
+fn toggle_time_machine_shows_scrubber_and_list_view_returns_to_files(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = open(cx, false);
+    let shown = |visual: &mut VisualTestContext| visual.update(|_, cx| Workspace::shown_in(0, cx));
+    assert_eq!(shown(&mut visual), Some(Shown::List));
+    visual.dispatch_action(actions::ToggleTimeMachine);
+    visual.run_until_parked();
+    assert_eq!(shown(&mut visual), Some(Shown::TimeMachine));
+    visual.dispatch_action(actions::ListView);
+    visual.run_until_parked();
+    assert_eq!(shown(&mut visual), Some(Shown::List));
+    let tab = visual.update(|_, cx| explorer::explorer(cx).read(cx).active_tab_id());
+    assert!(!visual.update(|_, cx| time_machine::shows(cx, tab)));
+}
+
+#[gpui_kit::test]
+fn ctrl_m_pairs_the_two_files_selected(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = open(cx, false);
+    let pair = |visual: &mut VisualTestContext| visual.update(|_, cx| Workspace::compare_pair(cx));
+    assert_eq!(pair(&mut visual), None, "nothing selected");
+    visual.update(|_, cx| explorer::explorer(cx).update(cx, |e, cx| e.select_only(Some("C:\\Work\\notes.txt"), cx)));
+    assert_eq!(pair(&mut visual), None, "one file and one pane");
+    visual.update(|_, cx| {
+        explorer::explorer(cx).update(cx, |e, cx| {
+            if let Some(rows) = e.active_tab().map(|t| t.rows.clone()) {
+                e.select_all(&rows, cx);
+            }
+        })
+    });
+    // A folder and two files: three chosen, not a pair.
+    assert_eq!(pair(&mut visual), None, "three items aren't a pair");
+    visual.update(|_, cx| {
+        explorer::explorer(cx).update(cx, |e, cx| {
+            e.select_only(Some("C:\\Work\\notes.txt"), cx);
+            e.toggle_selected("C:\\Work\\todo.txt", cx);
+        })
+    });
+    assert_eq!(
+        pair(&mut visual),
+        Some(("C:\\Work\\notes.txt".to_string(), "C:\\Work\\todo.txt".to_string())),
+        "the two files, in the rows' order"
+    );
+}
+
+/// The keys bound to `action` where the keyboard is in the window, written as GPUI parses them ("ctrl-l").
+fn keys_for(visual: &mut VisualTestContext, workspace: &Entity<Workspace>, action: &dyn Action) -> Vec<String> {
+    visual.update(|window, cx| {
+        let focus = workspace.read(cx).focus.clone();
+        window
+            .bindings_for_action_in(action, &focus)
+            .iter()
+            .map(|binding| {
+                binding
+                    .keystrokes()
+                    .iter()
+                    .map(|keystroke| keystroke.unparse(gpui_kit::OperatingSystem::Windows))
+                    .collect::<Vec<_>>()
+                    .join(" ")
+            })
+            .collect()
+    })
+}
+
+/// Puts the keyboard in the window, as a click on it would.
+fn focus_window(visual: &mut VisualTestContext, workspace: &Entity<Workspace>) {
+    visual.update(|window, cx| {
+        window.render_frame(cx);
+        workspace.update(cx, |workspace, cx| window.focus(&workspace.focus, cx));
+        window.render_frame(cx);
+    });
+}
+
+#[gpui_kit::test]
+fn explorer_tsx_keys_beyond_the_shortcut_sheet_are_bound_in_the_window(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, workspace) = open_workspace(cx, false);
+    focus_window(&mut visual, &workspace);
+    let has = |keys: &[String], wanted: &[&str]| wanted.iter().all(|key| keys.iter().any(|k| k == key));
+    // Ctrl+E and F3 find, Alt+D and F4 type a path, Ctrl+R refreshes: next to Ctrl+F, Ctrl+L and F5.
+    assert!(has(
+        &keys_for(&mut visual, &workspace, &actions::SearchHere),
+        &["ctrl-f", "ctrl-e", "f3"]
+    ));
+    assert!(has(
+        &keys_for(&mut visual, &workspace, &actions::FocusAddress),
+        &["ctrl-l", "alt-d", "f4"]
+    ));
+    assert!(has(
+        &keys_for(&mut visual, &workspace, &actions::Refresh),
+        &["f5", "ctrl-r"]
+    ));
+    // Ctrl+Shift+9 for columns; the grid zooms on Ctrl++ and Ctrl+_ as well as Ctrl+= and Ctrl+-.
+    assert!(has(
+        &keys_for(&mut visual, &workspace, &actions::ColumnsView),
+        &["ctrl-shift-9"]
+    ));
+    assert!(has(
+        &keys_for(&mut visual, &workspace, &actions::GridLarger),
+        &["ctrl-=", "ctrl-shift-=", "ctrl-+"]
+    ));
+    assert!(has(
+        &keys_for(&mut visual, &workspace, &actions::GridSmaller),
+        &["ctrl--", "ctrl-shift--"]
+    ));
+}
+
+#[gpui_kit::test]
+fn the_keys_do_what_they_are_bound_to(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, workspace) = open_workspace(cx, false);
+    focus_window(&mut visual, &workspace);
+    // Ctrl+Shift+9: the columns view.
+    visual.update(|window, cx| window.press("ctrl-shift-9", cx));
+    visual.run_until_parked();
+    let view = visual.update(|_, cx| explorer::explorer(cx).read(cx).active_tab().map(|t| t.view));
+    assert_eq!(view, Some(ViewMode::Columns));
+    // F4 opens the address for typing.
+    let editing = |visual: &mut VisualTestContext, workspace: &Entity<Workspace>| {
+        visual.update(|_, cx| workspace.read(cx).address.read(cx).is_editing())
+    };
+    assert!(!editing(&mut visual, &workspace));
+    visual.update(|window, cx| window.press("f4", cx));
+    visual.run_until_parked();
+    assert!(editing(&mut visual, &workspace), "F4 types a path");
+}
+
+#[gpui_kit::test]
+fn the_mouses_side_buttons_walk_the_history(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, _workspace) = open_workspace(cx, false);
+    let path = |visual: &mut VisualTestContext| {
+        visual.update(|_, cx| explorer::explorer(cx).read(cx).current_path().to_string())
+    };
+    visual
+        .update(|_, cx| explorer::explorer(cx).update(cx, |e, cx| e.navigate("C:\\Work\\src", Default::default(), cx)));
+    settle(&mut visual);
+    assert_eq!(path(&mut visual), "C:\\Work\\src");
+    let over_the_files = bounds_of(&mut visual, "content").center();
+    // Mouse 4 goes back, Mouse 5 forward.
+    visual.update(|window, cx| window.pointer_up(over_the_files, MouseButton::Navigate(NavigationDirection::Back), cx));
+    settle(&mut visual);
+    assert_eq!(path(&mut visual), "C:\\Work");
+    visual.update(|window, cx| {
+        window.pointer_up(over_the_files, MouseButton::Navigate(NavigationDirection::Forward), cx)
+    });
+    settle(&mut visual);
+    assert_eq!(path(&mut visual), "C:\\Work\\src");
+}
+
+#[gpui_kit::test]
+fn backspace_and_the_side_buttons_bring_back_the_search_a_folder_was_opened_from(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, workspace) = open_workspace(cx, false);
+    let shown = |visual: &mut VisualTestContext| {
+        visual.update(|_, cx| {
+            let explorer = explorer::explorer(cx);
+            let tab = explorer.read(cx).active_tab().expect("a tab");
+            (tab.path.clone(), tab.find.as_ref().map(|find| find.query.clone()))
+        })
+    };
+    // A search in C:\Work, and a folder opened from its results.
+    visual.update(|_, cx| {
+        explorer::explorer(cx).update(cx, |e, cx| {
+            e.set_filter("src", None, cx);
+            e.run_find("src", explorer::Wider::default(), cx).detach()
+        })
+    });
+    settle(&mut visual);
+    assert_eq!(shown(&mut visual), ("C:\\Work".into(), Some("src".into())));
+    visual
+        .update(|_, cx| explorer::explorer(cx).update(cx, |e, cx| e.navigate("C:\\Work\\src", Default::default(), cx)));
+    settle(&mut visual);
+    assert_eq!(shown(&mut visual), ("C:\\Work\\src".into(), None));
+    // Backspace in the list: the results again, the folder opened from them selected.
+    visual.update(|window, cx| {
+        window.render_frame(cx);
+        workspace.update(cx, |workspace, cx| workspace.focus_files(window, cx));
+        window.render_frame(cx);
+        window.press("backspace", cx);
+    });
+    settle(&mut visual);
+    assert_eq!(shown(&mut visual), ("C:\\Work".into(), Some("src".into())));
+    let focused = visual.update(|_, cx| {
+        let explorer = explorer::explorer(cx);
+
+        explorer
+            .read(cx)
+            .active_tab()
+            .and_then(|t| t.selection.focus().map(str::to_string))
+    });
+    assert_eq!(focused.as_deref(), Some("C:\\Work\\src"));
+    assert_eq!(role_of(&mut visual, "Back to Work (Alt+Left)"), Some(Role::Button));
+    assert_eq!(role_of(&mut visual, "Forward to src (Alt+Right)"), Some(Role::Button));
+    // Mouse 4: the folder the search began in. Mouse 5: the results once more.
+    let over_the_files = bounds_of(&mut visual, "content").center();
+    // A real side button presses before it lets go (the press is what wakes the pointer after typing).
+    let side = |visual: &mut VisualTestContext, button: NavigationDirection| {
+        visual.update(|window, cx| {
+            window.pointer_down(over_the_files, MouseButton::Navigate(button), cx);
+            window.pointer_up(over_the_files, MouseButton::Navigate(button), cx);
+        })
+    };
+    side(&mut visual, NavigationDirection::Back);
+    settle(&mut visual);
+    assert_eq!(shown(&mut visual), ("C:\\Work".into(), None));
+    assert_eq!(
+        role_of(&mut visual, "Forward to the results for “src” (Alt+Right)"),
+        Some(Role::Button)
+    );
+    side(&mut visual, NavigationDirection::Forward);
+    settle(&mut visual);
+    assert_eq!(shown(&mut visual), ("C:\\Work".into(), Some("src".into())));
+    // Backspace in the list with nothing to go back to: up.
+    visual.update(|_, cx| explorer::explorer(cx).update(cx, |e, cx| e.new_tab(Some("C:\\Work\\src"), cx)));
+    settle(&mut visual);
+    visual.update(|window, cx| {
+        window.render_frame(cx);
+        workspace.update(cx, |workspace, cx| workspace.focus_files(window, cx));
+        window.render_frame(cx);
+        window.press("backspace", cx);
+    });
+    settle(&mut visual);
+    assert_eq!(shown(&mut visual).0, "C:\\Work");
+}
+
+#[gpui_kit::test]
+fn properties_say_nothing_on_disk_and_point_at_the_preview_pane_inside_an_archive(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, _workspace) = open_workspace(cx, false);
+    let said = |visual: &mut VisualTestContext| visual.update(|window, cx| !window.notifications(cx).is_empty());
+    // On disk Windows' own dialog opens; nothing is said here.
+    visual.dispatch_action(actions::Properties);
+    settle(&mut visual);
+    assert!(!said(&mut visual));
+    // Inside an archive: File Explorer has none, the preview pane has the details.
+    visual.update(|_, cx| {
+        explorer::explorer(cx).update(cx, |e, cx| e.navigate("C:\\Work\\pack.zip", Default::default(), cx))
+    });
+    settle(&mut visual);
+    visual.dispatch_action(actions::Properties);
+    settle(&mut visual);
+    assert!(said(&mut visual), "a notice points at the preview pane");
+}
+
+#[gpui_kit::test]
+fn copy_path_with_nothing_selected_copies_the_folders_own_path(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, _workspace) = open_workspace(cx, false);
+    visual.dispatch_action(actions::CopyPath);
+    settle(&mut visual);
+    let copied = visual.read_from_clipboard().and_then(|item| item.text());
+    assert_eq!(copied.as_deref(), Some("C:\\Work"));
+    // With items selected, theirs.
+    visual.update(|_, cx| explorer::explorer(cx).update(cx, |e, cx| e.select_only(Some("C:\\Work\\notes.txt"), cx)));
+    visual.dispatch_action(actions::CopyPath);
+    settle(&mut visual);
+    let copied = visual.read_from_clipboard().and_then(|item| item.text());
+    assert_eq!(copied.as_deref(), Some("C:\\Work\\notes.txt"));
+}
+
+#[gpui_kit::test]
+fn arabic_mirrors_the_window_and_still_names_everything(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = open(cx, true);
+    // The sidebar goes to the other side.
+    assert!(bounds_of(&mut visual, "sidebar").origin.x > bounds_of(&mut visual, "content").origin.x);
+    // Named in the interface's language.
+    assert_eq!(role_of(&mut visual, &t!("Files")), Some(Role::ListBox));
+    assert_eq!(role_of(&mut visual, &t!("Places")), Some(Role::Navigation));
+    testing::set_rtl(false);
+}
+
+#[gpui_kit::test]
+fn the_sidebars_edge_drags_its_width_within_its_limits_and_the_sheet_takes_the_rest(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = open(cx, false);
+    let sidebar = bounds_of(&mut visual, "sidebar");
+    assert_eq!(sidebar.size.width, SIDEBAR_START);
+    // The sheet starts where the sidebar ends: nothing between them.
+    assert_eq!(bounds_of(&mut visual, "content").left(), sidebar.right());
+    let edge = point(sidebar.right(), sidebar.center().y);
+    visual.update(|window, cx| {
+        window.pointer_down(edge, MouseButton::Left, cx);
+        window.pointer_move(point(edge.x + px(60.), edge.y), Some(MouseButton::Left), cx);
+    });
+    let dragged = bounds_of(&mut visual, "sidebar");
+    assert_eq!(dragged.size.width, SIDEBAR_START + px(60.));
+    assert_eq!(bounds_of(&mut visual, "content").left(), dragged.right());
+    // Never past its limits, however far the pointer goes (to the far side of the files here); letting go ends
+    // the drag.
+    let far = point(bounds_of(&mut visual, "content").right() - px(10.), edge.y);
+    assert!(
+        far.x - edge.x > SIDEBAR.end - SIDEBAR_START,
+        "the test window is too narrow to tell"
+    );
+    visual.update(|window, cx| {
+        window.pointer_move(far, Some(MouseButton::Left), cx);
+        window.pointer_up(far, MouseButton::Left, cx);
+        window.pointer_move(point(px(20.), edge.y), None, cx);
+    });
+    assert_eq!(bounds_of(&mut visual, "sidebar").size.width, SIDEBAR.end);
+}
+
+#[gpui_kit::test]
+fn in_arabic_the_sidebars_edge_is_its_left_one(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = open(cx, true);
+    let sidebar = bounds_of(&mut visual, "sidebar");
+    // The sheet ends where the sidebar starts, and begins at the window's own edge.
+    assert_eq!(bounds_of(&mut visual, "content").right(), sidebar.left());
+    assert_eq!(bounds_of(&mut visual, "content").left(), px(0.));
+    let edge = point(sidebar.left(), sidebar.center().y);
+    visual.update(|window, cx| {
+        window.pointer_down(edge, MouseButton::Left, cx);
+        window.pointer_move(point(edge.x - px(40.), edge.y), Some(MouseButton::Left), cx);
+        window.pointer_up(point(edge.x - px(40.), edge.y), MouseButton::Left, cx);
+    });
+    assert_eq!(bounds_of(&mut visual, "sidebar").size.width, SIDEBAR_START + px(40.));
+    testing::set_rtl(false);
+}
+
+#[gpui_kit::test]
+fn the_sheet_is_part_of_the_window_and_runs_to_its_end_and_bottom_edges(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = open(cx, false);
+    let window = visual.update(|window, _| window.viewport_size());
+    let (sheet, sidebar) = (bounds_of(&mut visual, "content"), bounds_of(&mut visual, "sidebar"));
+    // No gap round it (a card standing off the frame showed the window's light as strips cut by the frame):
+    // it starts under the bar beside the rail, and ends where the window does.
+    assert_eq!(sheet.top(), sidebar.top());
+    assert_eq!(sheet.left(), sidebar.right());
+    assert_eq!((sheet.right(), sheet.bottom()), (window.width, window.height));
+    // The dock is its last strip, at the window's bottom edge; the rail keeps a little air under its last row.
+    let dock = bounds_of(&mut visual, "dock");
+    assert_eq!((dock.bottom(), dock.right()), (window.height, window.width));
+    assert_eq!(sidebar.bottom(), window.height);
+}
+
+/// The windows the app's spawner was asked for, parsed.
+fn record_windows(visual: &mut VisualTestContext) -> std::sync::Arc<std::sync::Mutex<Vec<secondary::Spawn>>> {
+    let spawned = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    let seen = spawned.clone();
+    visual.update(|_, cx| {
+        secondary::use_spawner(
+            cx,
+            std::sync::Arc::new(move |spawn: &secondary::Spawn| {
+                seen.lock().unwrap_or_else(|e| e.into_inner()).push(spawn.clone());
+                Ok(())
+            }),
+        )
+    });
+    spawned
+}
+
+fn settle(visual: &mut VisualTestContext) {
+    for _ in 0..40 {
+        visual.run_until_parked();
+        std::thread::sleep(std::time::Duration::from_millis(2));
+    }
+}
+
+#[gpui_kit::test]
+fn new_window_starts_another_glint_on_the_folder_shown_or_the_one_asked_for(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = open(cx, false);
+    let spawned = record_windows(&mut visual);
+    // Ctrl+N: the folder shown.
+    visual.dispatch_action(actions::NewWindow);
+    settle(&mut visual);
+    // "Open in new window" on a folder, from the menus and the palette.
+    visual.update(|_, cx| explorer::explorer(cx).update(cx, |e, cx| e.open_in_new_window(Some("C:\\Work\\src"), cx)));
+    settle(&mut visual);
+    let windows: Vec<_> = spawned
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .iter()
+        .map(|spawn| (spawn.exe.clone(), secondary::parse(spawn.args.clone())))
+        .collect();
+    assert_eq!(windows.len(), 2);
+    for (exe, _) in &windows {
+        assert_eq!(*exe, std::env::current_exe().expect("this program"));
+    }
+    let folders: Vec<_> = windows
+        .iter()
+        .filter_map(|(_, parsed)| parsed.clone().ok().flatten())
+        .map(|w| w.folder)
+        .collect();
+    assert_eq!(folders, ["C:\\Work", "C:\\Work\\src"]);
+    // The key is Ctrl+N.
+    assert!(
+        actions::BINDINGS
+            .iter()
+            .any(|b| b.keys == "ctrl-n" && b.context == "Workspace" && (b.action)().name() == "glint::NewWindow")
+    );
+}
+
+#[gpui_kit::test]
+fn settings_in_a_secondary_window_go_to_the_main_window(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, workspace) = open_workspace(cx, false);
+    let asked = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    let seen = asked.clone();
+    visual.update(|_, cx| {
+        secondary::use_main_ask(
+            cx,
+            std::sync::Arc::new(move |section: Option<String>| {
+                seen.lock().unwrap_or_else(|e| e.into_inner()).push(section);
+                true
+            }),
+        )
+    });
+    let _secondary = secondary::as_secondary(secondary::window_on("C:\\Work"));
+    // Ctrl+, in the secondary window: asked of the main one, and no Settings dialog here.
+    visual.dispatch_action(actions::OpenSettings);
+    settle(&mut visual);
+    assert_eq!(asked.lock().unwrap_or_else(|e| e.into_inner()).as_slice(), [None]);
+    visual.update(|window, cx| assert!(!window.has_active_dialog(cx)));
+    // The main window opens a section it was asked for.
+    drop(_secondary);
+    visual.update(|window, cx| {
+        workspace.update(cx, |workspace, cx| {
+            workspace.open_settings_at(Some("about"), window, cx)
+        });
+    });
+    settle(&mut visual);
+    visual.update(|window, cx| assert!(window.has_active_dialog(cx), "Settings opened here"));
+    assert_eq!(
+        asked.lock().unwrap_or_else(|e| e.into_inner()).len(),
+        1,
+        "and nothing was asked"
+    );
+}
+
+/// What the status bar was told each of its ends has, and what the island's last drawing leaves them.
+fn told_and_left(visual: &mut VisualTestContext, workspace: &Entity<Workspace>) -> (f32, f32, f32) {
+    for _ in 0..8 {
+        visual.update(|window, cx| window.render_frame(cx));
+        visual.run_until_parked();
+    }
+    workspace.read_with(visual, |workspace, cx| {
+        let rem = f32::from(theme::rem_size(cx));
+        let (dock, island) = workspace.command_bar.read(cx).widths(rem);
+        let left = ((dock - island) / 2. - rem * 1.5).max(1.);
+        (workspace.status.read(cx).beside().get(), left, island)
+    })
+}
+
+#[gpui_kit::test]
+fn the_docks_ends_are_told_again_when_the_island_alone_changes_width(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, workspace) = open_workspace(cx, false);
+    let (told, left, island) = told_and_left(&mut visual, &workspace);
+    assert!(island > 0., "the island was drawn");
+    assert_eq!(told, left, "each end has what the island leaves");
+    // Only the island changes (it may take the whole dock, and unfolds): nothing else asks the window to draw.
+    let bar = workspace.read_with(&visual, |workspace, _| workspace.command_bar.clone());
+    visual.update(|_, cx| bar.update(cx, |bar, cx| bar.set_side_room(0., cx)));
+    let (told, left, now) = told_and_left(&mut visual, &workspace);
+    assert_ne!(now, island, "the island is another width");
+    assert_eq!(told, left, "the ends were told the new room");
+}
+
+#[gpui_kit::test]
+fn hop_mode_jumps_to_a_row_of_the_second_pane_a_place_and_a_tab_with_their_hints(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, workspace) = open_workspace(cx, false);
+    focus_window(&mut visual, &workspace);
+    // Two panes: the keyboard's on the first, which shows C:\Work; the second shows C:\Work\src.
+    visual.update(|_, cx| {
+        explorer::explorer(cx).update(cx, |e, cx| {
+            e.toggle_dual(cx);
+            e.focus_pane(1, cx);
+            e.navigate("C:\\Work\\src", Default::default(), cx);
+        })
+    });
+    settle(&mut visual);
+    visual.update(|_, cx| explorer::explorer(cx).update(cx, |e, cx| e.focus_pane(0, cx)));
+    settle(&mut visual);
+    focus_window(&mut visual, &workspace);
+    let shown = |visual: &mut VisualTestContext| {
+        visual.update(|_, cx| {
+            let e = explorer::explorer(cx).read(cx);
+            (
+                e.active_pane(),
+                e.pane_tab(1).map(|tab| tab.selection.to_vec()).unwrap_or_default(),
+                e.pane_tab(0).map(|tab| tab.selection.to_vec()).unwrap_or_default(),
+            )
+        })
+    };
+    assert_eq!(shown(&mut visual).0, 0);
+
+    // Alt+J; the frame after the first has the targets frozen (the app's next-frame step, done by hand).
+    visual.update(|window, cx| window.press("alt-j", cx));
+    visual.update(|window, cx| {
+        window.render_frame(cx);
+        let hop = workspace.read(cx).hop.clone();
+        hop.update(cx, |hop, cx| hop.freeze(window, cx));
+        window.render_frame(cx);
+    });
+    let offered = hop::offered(&mut visual);
+    let hint_of = |kind: hop::Kind, name: &str| {
+        offered
+            .iter()
+            .find(|(_, k, n)| *k == kind && n == name)
+            .map(|(hint, _, _)| hint.clone())
+            .unwrap_or_else(|| panic!("{name} is offered: {offered:?}"))
+    };
+    assert!(
+        offered.iter().any(|(_, kind, _)| *kind == hop::Kind::Tab),
+        "the tab is offered: {offered:?}"
+    );
+    assert!(
+        offered.iter().any(|(_, kind, _)| *kind == hop::Kind::Crumb),
+        "the breadcrumbs are offered"
+    );
+    assert!(
+        offered.iter().any(|(_, kind, _)| *kind == hop::Kind::Place),
+        "the places are offered"
+    );
+    let main = hint_of(hop::Kind::Row, "main.rs");
+    // The hint's letters, then the keyboard is in the second pane with the file selected.
+    for key in main.chars() {
+        visual.update(|window, cx| window.press(&key.to_string(), cx));
+    }
+    visual.run_until_parked();
+    let (active, second, first) = shown(&mut visual);
+    assert_eq!(active, 1, "the second pane has the keyboard");
+    assert_eq!(
+        second,
+        vec!["C:\\Work\\src\\main.rs".to_string()],
+        "the file is selected there"
+    );
+    assert!(first.is_empty(), "the first pane's selection is as it was");
+    assert!(!hop::active(), "the mode ended");
+}
+
+#[gpui_kit::test]
+fn dual_split_setting_wires_pane_proportions_and_mark_menu_lists_shortcuts(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, workspace) = open_workspace(cx, false);
+    visual.update(|_, cx| {
+        explorer::explorer(cx).update(cx, |e, cx| e.toggle_dual(cx));
+    });
+    settle(&mut visual);
+    let gen0 = workspace.read_with(&visual, |w, _| w.dual_split_gen);
+    visual.update(|_, cx| state::update(cx, |s| s.dual_split = Some(0.3)));
+    settle(&mut visual);
+    let gen1 = workspace.read_with(&visual, |w, _| w.dual_split_gen);
+    assert!(gen1 > gen0, "changing dual_split externally re-keys split layout");
+    let (left, right) = visual.update(|window, cx| {
+        window.render_frame(cx);
+        (
+            window.find(("pane", 0usize)).bounds(),
+            window.find(("pane", 1usize)).bounds(),
+        )
+    });
+    assert!(
+        left.size.width + px(40.) < right.size.width,
+        "left pane respects 0.3 split: left={:?}, right={:?}",
+        left.size.width,
+        right.size.width
+    );
+    visual.update(|_, cx| state::update(cx, |s| s.dual_split = None));
+    settle(&mut visual);
+    let gen2 = workspace.read_with(&visual, |w, _| w.dual_split_gen);
+    assert!(gen2 > gen1, "clearing dual_split externally re-keys split layout");
+    let (left_eq, right_eq) = visual.update(|window, cx| {
+        window.render_frame(cx);
+        (
+            window.find(("pane", 0usize)).bounds(),
+            window.find(("pane", 1usize)).bounds(),
+        )
+    });
+    assert!(
+        (f32::from(left_eq.size.width) - f32::from(right_eq.size.width)).abs() < 24.,
+        "clearing dual_split restores even panes: left={:?}, right={:?}",
+        left_eq.size.width,
+        right_eq.size.width
+    );
+
+    let nodes = Workspace::mark_nodes();
+    let hints: Vec<(&str, Option<String>)> = nodes
+        .iter()
+        .filter_map(|node| match node {
+            Node::Item(entry) => Some((entry.label.as_ref(), entry.hint.as_ref().map(|h| h.to_string()))),
+            _ => None,
+        })
+        .collect();
+    assert!(
+        hints.iter().any(|(label, hint)| *label == "Settings" && hint.is_some()),
+        "Settings row carries shortcut hint: {hints:?}"
+    );
+    assert!(
+        hints
+            .iter()
+            .any(|(label, hint)| *label == "Command palette" && hint.is_some()),
+        "Command palette row carries shortcut hint: {hints:?}"
+    );
+    assert!(
+        hints
+            .iter()
+            .any(|(label, hint)| *label == "New window" && hint.is_some()),
+        "New window row carries shortcut hint: {hints:?}"
+    );
+}

@@ -94,7 +94,7 @@ Glint's window is drawn in-process by Rust on [GPUI](https://www.gpui.rs/). Ther
 
 ## The window: one bar, a rail, a sheet with a dock
 
-`workspace.rs` places them; a new view goes into one of them, never beside them.
+`workspace/` places them; a new view goes into one of them, never beside them.
 
 - **The bar** is the title bar. It holds the address: Back, Forward, Up, and one field with where you are at its start and the search at its end. There is no toolbar row under it. Whatever sits in the bar `occlude`s, so pressing it never drags the window.
 - **The rail** (start edge, on the chrome): the open tabs as a list, then the places. Tabs are rows, like places: every name whole. It is compact, and in the order things are reached for: Quick access as tiles, two to a line (a list with the tree's arrows from the switch at its title, or Settings → Files); the pinned folders; This PC's drives; then what finds things: the labels as one line of dots after their title, the tags as chips after theirs, the saved searches a line each; then connections. A section folds to its title (`settings.sidebar_folded`), and one with nothing in it has no title at all (Remote without a connection is the one row that adds one). On a PC as it comes, all of it is in sight without a scroll: a new section earns its lines, or folds.
