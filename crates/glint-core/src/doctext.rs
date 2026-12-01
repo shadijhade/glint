@@ -91,7 +91,7 @@ pub fn worker() -> Option<i32> {
     let stdin = std::io::stdin();
     let mut out = std::io::stdout().lock();
     for path in stdin.lock().lines().map_while(Result::ok) {
-        let answer = match read(path.trim()) {
+        let answer = match read(Path::new(path.trim())) {
             Ok(lines) => Answer { lines, error: None },
             Err(e) => Answer {
                 lines: Vec::new(),
@@ -108,14 +108,14 @@ pub fn worker() -> Option<i32> {
 }
 
 /// A document's lines, read as its kind is.
-pub fn read(path: &str) -> Result<Lines, Error> {
+pub fn read(path: &Path) -> Result<Lines, Error> {
     match std::fs::metadata(path)?.len() {
         // Office's own blank documents (its New menu's) are empty files.
         0 => return Ok(Vec::new()),
         n if n > MAX_FILE => return Err(Error::TooBig),
         _ => {}
     }
-    let lines = match extension(Path::new(path)).as_str() {
+    let lines = match extension(path).as_str() {
         "pdf" => pdf(path)?,
         "docx" | "docm" | "dotx" | "dotm" => {
             numbered(paragraphs(&part(path, "word/document.xml")?, &["p"], Some(&["t"])))
@@ -126,7 +126,7 @@ pub fn read(path: &str) -> Result<Lines, Error> {
         "xlsx" | "xlsm" | "xlsb" | "xls" | "ods" => sheets(path)?,
         "epub" => epub(path)?,
         // Images too (OCR): the text Windows reads in a picture, a line each.
-        ext if crate::ocr::PICTURES.contains(&ext) => crate::ocr::lines(Path::new(path))?
+        ext if crate::ocr::PICTURES.contains(&ext) => crate::ocr::lines(path)?
             .into_iter()
             .enumerate()
             .map(|(i, line)| (format!("line {}", i + 1), line))
@@ -179,7 +179,7 @@ fn cut(label: String, text: String) -> Vec<(String, String)> {
     parts
 }
 
-fn pdf(path: &str) -> Result<Lines, Error> {
+fn pdf(path: &Path) -> Result<Lines, Error> {
     let bytes = std::fs::read(path)?;
     let pages = pdf_extract::extract_text_from_mem_by_pages(&bytes)?;
     Ok(pages
@@ -197,12 +197,12 @@ fn pdf(path: &str) -> Result<Lines, Error> {
 /// A zip-based document, opened once for the parts read from it.
 type Zip = zip::ZipArchive<std::fs::File>;
 
-fn open_zip(path: &str) -> Result<Zip, Error> {
+fn open_zip(path: &Path) -> Result<Zip, Error> {
     Ok(zip::ZipArchive::new(std::fs::File::open(path)?)?)
 }
 
 /// A file inside a zip-based document, as text.
-fn part(path: &str, member: &str) -> Result<String, Error> {
+fn part(path: &Path, member: &str) -> Result<String, Error> {
     part_in(&mut open_zip(path)?, member)
 }
 
@@ -301,7 +301,7 @@ fn numbered(paragraphs: Vec<String>) -> Lines {
         .collect()
 }
 
-fn slides(path: &str) -> Result<Lines, Error> {
+fn slides(path: &Path) -> Result<Lines, Error> {
     let mut archive = open_zip(path)?;
     let mut numbers: Vec<u32> = archive
         .file_names()
@@ -359,9 +359,9 @@ fn odf_slides(xml: &str) -> Lines {
 }
 
 /// A workbook's rows, a line each: its cells with two spaces between, labelled "Sheet, row 7".
-fn sheets(path: &str) -> Result<Lines, Error> {
+fn sheets(path: &Path) -> Result<Lines, Error> {
     let mut lines = Vec::new();
-    for table in crate::sheet::load_workbook(Path::new(path), MAX_SHEET_ROWS)? {
+    for table in crate::sheet::load_workbook(path, MAX_SHEET_ROWS)? {
         let label = |row: u32| format!("{}, row {row}", table.name);
         if table.header {
             lines.push((label(table.first - 1), table.columns.join("  ")));
@@ -392,7 +392,7 @@ fn attribute(e: &quick_xml::events::BytesStart, name: &str) -> Option<String> {
 
 /// An EPUB's chapters in reading order: the package file META-INF/container.xml names, its manifest
 /// (id → file) and spine (the order).
-fn epub(path: &str) -> Result<Lines, Error> {
+fn epub(path: &Path) -> Result<Lines, Error> {
     use quick_xml::events::Event;
     let mut archive = open_zip(path)?;
     let container = part_in(&mut archive, "META-INF/container.xml")?;
@@ -1036,7 +1036,7 @@ mod tests {
     fn reads_word_powerpoint_opendocument_and_epub() {
         let dir = std::env::temp_dir().join(format!("glint-doctext-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        let read = |name: &str| read(dir.join(name).to_str().unwrap());
+        let read = |name: &str| read(&dir.join(name));
 
         zip(
             &dir.join("a.docx"),
