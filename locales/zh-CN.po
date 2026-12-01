@@ -741,6 +741,10 @@ msgid "Search {folder}"
 msgstr "搜索 {folder}"
 
 #: crates/glint-ui/src/components/address_bar/find.rs
+msgid "Filter this folder, or press Enter to search subfolders (Ctrl+F)"
+msgstr "筛选此文件夹，或按 Enter 搜索子文件夹（Ctrl+F）"
+
+#: crates/glint-ui/src/components/address_bar/find.rs
 msgid "Clear search"
 msgstr "清除搜索"
 
@@ -763,6 +767,21 @@ msgstr "正则表达式，文件内容内（Alt+R）"
 #: crates/glint-ui/src/components/address_bar/find.rs
 msgid "Search {folder} and its subfolders."
 msgstr "搜索 {folder} 及其子文件夹。"
+
+#: crates/glint-ui/src/components/address_bar/find.rs
+msgid "Search filters"
+msgstr "搜索筛选器"
+
+#: crates/glint-ui/src/components/address_bar/find.rs
+msgid ""
+"Typing filters this folder. Enter searches its subfolders too: names, and "
+"inside the files. Names are found as you type where instant search covers "
+"them."
+msgstr "输入即筛选此文件夹。按 Enter 也搜索其子文件夹：名称，以及文件内容。在即时搜索覆盖的范围内，名称会边输入边找到。"
+
+#: crates/glint-ui/src/components/address_bar/find.rs
+msgid "What photos, videos and songs say (read from the files):"
+msgstr "照片、视频和歌曲所记录的信息（从文件中读取）："
 
 #: crates/glint-ui/src/components/address_bar/find.rs
 msgid "Also look inside"
@@ -791,25 +810,6 @@ msgstr "{folder} 中的 {query}"
 #: crates/glint-ui/src/components/address_bar/find.rs
 msgid "Remove from the recent searches (Del)"
 msgstr "从最近搜索中移除（Del）"
-
-#: crates/glint-ui/src/components/address_bar/find.rs
-msgid "Search filters"
-msgstr "搜索筛选器"
-
-#: crates/glint-ui/src/components/address_bar/find.rs
-msgid ""
-"Typing filters this folder. Enter searches its subfolders too: names, and "
-"inside the files. Names are found as you type where instant search covers "
-"them."
-msgstr "输入即筛选此文件夹。按 Enter 也搜索其子文件夹：名称，以及文件内容。在即时搜索覆盖的范围内，名称会边输入边找到。"
-
-#: crates/glint-ui/src/components/address_bar/find.rs
-msgid "What photos, videos and songs say (read from the files):"
-msgstr "照片、视频和歌曲所记录的信息（从文件中读取）："
-
-#: crates/glint-ui/src/components/address_bar/find.rs
-msgid "Filter this folder, or press Enter to search subfolders (Ctrl+F)"
-msgstr "筛选此文件夹，或按 Enter 搜索子文件夹（Ctrl+F）"
 
 #: crates/glint-ui/src/components/address_bar/flyout.rs
 #: crates/glint-ui/src/components/address_bar/mod.rs

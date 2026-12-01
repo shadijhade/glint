@@ -354,315 +354,14 @@ impl AddressBar {
         let name = SharedString::from(seen.folder_name.clone());
         let options = Self::options(cx);
 
-        let clear = has_text.then(|| {
-            Button::new("address-search-clear")
-                .ghost()
-                .xsmall()
-                .icon(IconName::X)
-                .accessibility_label(t!("Clear search"))
-                .tooltip(t!("Clear (Esc)"))
-                .on_click(cx.listener(|this, _, window, cx| this.clear_search(window, cx)))
-        });
-        // How the words are matched inside files: shown while the box is in use, lit while on.
-        let switch = |id: &'static str, glyph: IconName, key: SearchOptionKey, on: bool, tip: SharedString| {
-            Button::new(id)
-                .ghost()
-                .xsmall()
-                .icon(glyph)
-                .selected(on)
-                .accessibility_label(tip.clone())
-                .tooltip(tip)
-                // The box keeps the keyboard.
-                .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
-                .on_click(cx.listener(move |this, _, _, cx| this.toggle_option(key, cx)))
-        };
-        let switches = open.then(|| {
-            row_start()
-                .id("address-search-switches")
-                .gap(px(1.))
-                .child(switch(
-                    "address-search-case",
-                    IconName::CaseSensitive,
-                    SearchOptionKey::CaseSensitive,
-                    options.case_sensitive,
-                    t!("Match case, inside files (Alt+C)"),
-                ))
-                .child(switch(
-                    "address-search-word",
-                    IconName::WholeWord,
-                    SearchOptionKey::WholeWord,
-                    options.whole_word,
-                    t!("Whole words, inside files (Alt+W)"),
-                ))
-                .child(switch(
-                    "address-search-regex",
-                    IconName::Regex,
-                    SearchOptionKey::Regex,
-                    options.regex,
-                    t!("Regular expression, inside files (Alt+R)"),
-                ))
-        });
-        let input = Input::new(&self.search)
-            .appearance(false)
-            .h_full()
-            .aria_label(t!("Search {folder} and its subfolders.", folder = name))
-            .prefix(icon(IconName::Search).size_4().text_color(t.muted_foreground))
-            .suffix(row_start().gap(px(1.)).children(switches).children(clear));
+        let input = self.search_input(t, name, has_text, open, &options, cx);
 
-        let plain = self.plain.clone().map(|plain| {
-            let query = plain.query.clone();
-            col()
-                .id("address-plain")
-                .role(Role::Button)
-                .aria_label(plain.query.clone())
-                .test_support()
-                .occlude()
-                .gap(space(1.5))
-                .p(space(1.5))
-                .rounded(theme::size::RADIUS_XL)
-                .border_1()
-                .border_color(t.stroke)
-                .bg(t.popover)
-                .text_color(t.popover_foreground)
-                .text_size(theme::size::XS)
-                .shadow(theme::elevation::floating(cx))
-                .cursor_pointer()
-                .hover(|s| s.bg(t.accent))
-                .active(|s| s.bg(t.pressed))
-                // Mouse down keeps the focus in the box; a click takes the filters, as Tab does.
-                .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
-                .on_click(cx.listener(move |this, _, window, cx| this.set_search_text(query.clone(), window, cx)))
-                .child(
-                    row_start()
-                        .flex_wrap()
-                        .gap(space(1.))
-                        .children(plain.chips.iter().map(|chip| {
-                            div()
-                                .px(space(1.5))
-                                .py(space(0.5))
-                                .rounded(theme::size::RADIUS_SM)
-                                .bg(t.primary.opacity(0.12))
-                                .font_weight(FontWeight::MEDIUM)
-                                .text_color(t.primary)
-                                .child(chip.clone())
-                        })),
-                )
-                .child(
-                    row_start()
-                        .gap(space(1.5))
-                        .min_w_0()
-                        .text_color(t.muted_foreground)
-                        .children(Keystroke::parse("tab").ok().map(Kbd::new))
-                        .child(
-                            div()
-                                .min_w_0()
-                                .truncate()
-                                .font_family(theme::mono_font(cx))
-                                .text_size(theme::size::XXS)
-                                .child(plain.query.clone()),
-                        ),
-                )
-        });
+        let plain = self.plain_hint(t, cx);
 
         let current_hint = self.hint_at;
-        let hints = self.hints_open().then(|| {
-            // `first_place`: where this group starts among all the hints the arrows step through.
-            let offers = |title: Option<SharedString>,
-                          list: &[Offer],
-                          base: usize,
-                          first_place: usize,
-                          cx: &mut Context<Self>| {
-                col()
-                    .mt(space(1.5))
-                    .children(title.map(|title| {
-                        div()
-                            .px(space(1.5))
-                            .pb(space(0.5))
-                            .pt(space(1.))
-                            .text_color(t.muted_foreground)
-                            .child(title)
-                    }))
-                    .children(list.iter().enumerate().map(|(i, &(start, example, meaning))| {
-                        let current = current_hint == Some(first_place + i);
-                        row_start()
-                            .id(("address-offer", base + i))
-                            .role(Role::Button)
-                            .aria_label(example)
-                            .aria_selected(current)
-                            .test_support()
-                            .items_baseline()
-                            .gap(space(2.))
-                            .px(space(1.5))
-                            .py(space(1.))
-                            .rounded(theme::size::RADIUS_SM)
-                            .cursor_pointer()
-                            .when(current, |s| s.bg(t.accent))
-                            .hover(|s| s.bg(t.accent))
-                            .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
-                            .on_click(cx.listener(move |this, _, window, cx| {
-                                this.set_search_text(start.to_string(), window, cx)
-                            }))
-                            .child(
-                                div()
-                                    .flex_none()
-                                    .font_family(theme::mono_font(cx))
-                                    .text_size(theme::size::XXS)
-                                    .text_color(t.primary)
-                                    .child(example),
-                            )
-                            .child(div().text_color(t.muted_foreground).child(i18n::translate(meaning)))
-                    }))
-            };
-            let base = FILTERS.len();
-            let height = (viewport.height - rem * 3.5).max(px(0.));
-            // Where else the words are looked for inside files, beyond their own text.
-            let reach = |id: &'static str, glyph: IconName, key: SearchOptionKey, on: bool, label: SharedString, tip: SharedString, off: bool, cx: &mut Context<Self>| {
-                Button::new(id)
-                    .outline()
-                    .xsmall()
-                    .icon(glyph)
-                    .label(label)
-                    .selected(on)
-                    .disabled(off)
-                    .tooltip(tip)
-                    .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
-                    .on_click(cx.listener(move |this, _, _, cx| this.toggle_option(key, cx)))
-            };
-            let reaches = row_start()
-                .id("address-search-reach")
-                .role(Role::Group)
-                .aria_label(t!("Also look inside"))
-                .test_support()
-                .flex_wrap()
-                .gap(space(1.5))
-                .mt(space(2.))
-                .child(div().text_color(t.muted_foreground).child(t!("Also look inside")))
-                .child(reach(
-                    "address-search-documents",
-                    IconName::FileText,
-                    SearchOptionKey::Documents,
-                    options.documents,
-                    t!("Documents"),
-                    t!("The text in PDF, Word, Excel, PowerPoint, OpenDocument and EPUB files"),
-                    false,
-                    cx,
-                ))
-                .child(reach(
-                    "address-search-pictures",
-                    IconName::ScanText,
-                    SearchOptionKey::Ocr,
-                    options.ocr,
-                    t!("Pictures"),
-                    t!("With Documents: the text in pictures, read by Windows' OCR"),
-                    !options.documents,
-                    cx,
-                ));
-            // The last searches: one click opens its folder and runs it again.
-            let recent = Self::recent_searches(cx);
-            let recent_count = recent.len();
-            let recents = (!recent.is_empty()).then(|| {
-                col()
-                    .id("address-search-recent")
-                    .role(Role::Group)
-                    .aria_label(t!("Recent searches"))
-                    .test_support()
-                    .mt(space(2.))
-                    .child(
-                        div()
-                            .px(space(1.5))
-                            .pb(space(0.5))
-                            .text_color(t.muted_foreground)
-                            .child(t!("Recent searches")),
-                    )
-                    .children(recent.into_iter().enumerate().map(|(i, (query, folder))| {
-                        let place = glint_model::paths::base_name(&folder).to_string();
-                        let (run_query, run_folder) = (query.clone(), folder.clone());
-                        let (forget_query, forget_folder) = (query.clone(), folder.clone());
-                        let forget_label = t!("Remove {query} from the recent searches", query = query);
-                        let current = current_hint == Some(i);
-                        let recent_group = SharedString::from(format!("address-recent-group-{i}"));
-                        row_start()
-                            .id(("address-recent", i))
-                            .group(recent_group.clone())
-                            .role(Role::Button)
-                            .aria_label(t!("{query} in {folder}", query = query, folder = place))
-                            .aria_selected(current)
-                            .test_support()
-                            .gap(space(2.))
-                            .px(space(1.5))
-                            .py(space(1.))
-                            .rounded(theme::size::RADIUS_SM)
-                            .cursor_pointer()
-                            .when(current, |s| s.bg(t.accent))
-                            .hover(|s| s.bg(t.accent))
-                            .active(|s| s.bg(t.pressed))
-                            .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                this.run_recent(run_query.clone(), run_folder.clone(), cx)
-                            }))
-                            .child(icon(IconName::Clock).size_3p5().text_color(t.muted_foreground))
-                            .child(div().min_w_0().flex_1().truncate().child(isolate(query)))
-                            .child(
-                                div()
-                                    .flex_none()
-                                    .max_w(space(32.))
-                                    .truncate()
-                                    .text_color(t.muted_foreground)
-                                    .child(isolate(place)),
-                            )
-                            .child(
-                                div()
-                                    .flex_none()
-                                    .opacity(if current { 1. } else { 0. })
-                                    .group_hover(recent_group, |s| s.opacity(1.))
-                                    .child(
-                                        Button::new(("address-recent-forget", i))
-                                            .ghost()
-                                            .xsmall()
-                                            .icon(IconName::X)
-                                            .accessibility_label(forget_label)
-                                            .tooltip(t!("Remove from the recent searches (Del)"))
-                                            .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
-                                            .on_click(cx.listener(move |this, _, _, cx| {
-                                                // The row under the button would run the search.
-                                                cx.stop_propagation();
-                                                this.forget_recent(&forget_query, &forget_folder, cx)
-                                            })),
-                                    ),
-                            )
-                    }))
-            });
-            col()
-                .id("address-hints")
-                .role(Role::Group)
-                .aria_label(t!("Search filters"))
-                .test_support()
-                .occlude()
-                .max_h(height)
-                .overflow_y_scroll()
-                .p(space(2.5))
-                .rounded(theme::size::RADIUS_SHEET)
-                .border_1()
-                .border_color(t.stroke)
-                .bg(t.popover)
-                .text_color(t.popover_foreground)
-                .text_size(theme::size::XS)
-                .shadow(theme::elevation::floating(cx))
-                .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
-                .child(div().text_color(t.muted_foreground).child(t!(
-                    "Typing filters this folder. Enter searches its subfolders too: names, and inside the files. Names are found as you type where instant search covers them."
-                )))
-                .child(reaches)
-                .children(recents)
-                .child(offers(None, &FILTERS, 0, recent_count, cx))
-                .child(offers(
-                    Some(t!("What photos, videos and songs say (read from the files):")),
-                    &PROP_FILTERS,
-                    base,
-                    recent_count + base,
-                    cx,
-                ))
-        });
+        let hints = self
+            .hints_open()
+            .then(|| Self::hints_panel(t, current_hint, viewport, rem, &options, cx));
 
         let reduce_motion = cx.reduce_motion();
         let overlay = |id: &'static str, content: AnyElement| {
@@ -737,6 +436,361 @@ impl AddressBar {
         } else {
             search_div.w(width).into_any_element()
         }
+    }
+
+    /// The box itself: the magnifier, the field, and the clear button and switches at its end.
+    fn search_input(
+        &self,
+        t: &theme::Tokens,
+        name: SharedString,
+        has_text: bool,
+        open: bool,
+        options: &SearchOptions,
+        cx: &mut Context<Self>,
+    ) -> Input {
+        let clear = has_text.then(|| {
+            Button::new("address-search-clear")
+                .ghost()
+                .xsmall()
+                .icon(IconName::X)
+                .accessibility_label(t!("Clear search"))
+                .tooltip(t!("Clear (Esc)"))
+                .on_click(cx.listener(|this, _, window, cx| this.clear_search(window, cx)))
+        });
+        // How the words are matched inside files: shown while the box is in use, lit while on.
+        let switch = |id: &'static str, glyph: IconName, key: SearchOptionKey, on: bool, tip: SharedString| {
+            Button::new(id)
+                .ghost()
+                .xsmall()
+                .icon(glyph)
+                .selected(on)
+                .accessibility_label(tip.clone())
+                .tooltip(tip)
+                // The box keeps the keyboard.
+                .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
+                .on_click(cx.listener(move |this, _, _, cx| this.toggle_option(key, cx)))
+        };
+        let switches = open.then(|| {
+            row_start()
+                .id("address-search-switches")
+                .gap(px(1.))
+                .child(switch(
+                    "address-search-case",
+                    IconName::CaseSensitive,
+                    SearchOptionKey::CaseSensitive,
+                    options.case_sensitive,
+                    t!("Match case, inside files (Alt+C)"),
+                ))
+                .child(switch(
+                    "address-search-word",
+                    IconName::WholeWord,
+                    SearchOptionKey::WholeWord,
+                    options.whole_word,
+                    t!("Whole words, inside files (Alt+W)"),
+                ))
+                .child(switch(
+                    "address-search-regex",
+                    IconName::Regex,
+                    SearchOptionKey::Regex,
+                    options.regex,
+                    t!("Regular expression, inside files (Alt+R)"),
+                ))
+        });
+        Input::new(&self.search)
+            .appearance(false)
+            .h_full()
+            .aria_label(t!("Search {folder} and its subfolders.", folder = name))
+            .prefix(icon(IconName::Search).size_4().text_color(t.muted_foreground))
+            .suffix(row_start().gap(px(1.)).children(switches).children(clear))
+    }
+
+    /// What plain words in the box mean, as a card under it: the filters Tab takes.
+    fn plain_hint(&self, t: &theme::Tokens, cx: &mut Context<Self>) -> Option<impl IntoElement + use<>> {
+        self.plain.clone().map(|plain| {
+            let query = plain.query.clone();
+            col()
+                .id("address-plain")
+                .role(Role::Button)
+                .aria_label(plain.query.clone())
+                .test_support()
+                .occlude()
+                .gap(space(1.5))
+                .p(space(1.5))
+                .rounded(theme::size::RADIUS_XL)
+                .border_1()
+                .border_color(t.stroke)
+                .bg(t.popover)
+                .text_color(t.popover_foreground)
+                .text_size(theme::size::XS)
+                .shadow(theme::elevation::floating(cx))
+                .cursor_pointer()
+                .hover(|s| s.bg(t.accent))
+                .active(|s| s.bg(t.pressed))
+                // Mouse down keeps the focus in the box; a click takes the filters, as Tab does.
+                .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
+                .on_click(cx.listener(move |this, _, window, cx| this.set_search_text(query.clone(), window, cx)))
+                .child(
+                    row_start()
+                        .flex_wrap()
+                        .gap(space(1.))
+                        .children(plain.chips.iter().map(|chip| {
+                            div()
+                                .px(space(1.5))
+                                .py(space(0.5))
+                                .rounded(theme::size::RADIUS_SM)
+                                .bg(t.primary.opacity(0.12))
+                                .font_weight(FontWeight::MEDIUM)
+                                .text_color(t.primary)
+                                .child(chip.clone())
+                        })),
+                )
+                .child(
+                    row_start()
+                        .gap(space(1.5))
+                        .min_w_0()
+                        .text_color(t.muted_foreground)
+                        .children(Keystroke::parse("tab").ok().map(Kbd::new))
+                        .child(
+                            div()
+                                .min_w_0()
+                                .truncate()
+                                .font_family(theme::mono_font(cx))
+                                .text_size(theme::size::XXS)
+                                .child(plain.query.clone()),
+                        ),
+                )
+        })
+    }
+
+    /// The hints under the empty box: where else to look, the last searches and the filters.
+    fn hints_panel(
+        t: &theme::Tokens,
+        current_hint: Option<usize>,
+        viewport: Size<Pixels>,
+        rem: Pixels,
+        options: &SearchOptions,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement + use<> {
+        // `first_place`: where this group starts among all the hints the arrows step through.
+        let offers =
+            |title: Option<SharedString>, list: &[Offer], base: usize, first_place: usize, cx: &mut Context<Self>| {
+                col()
+                    .mt(space(1.5))
+                    .children(title.map(|title| {
+                        div()
+                            .px(space(1.5))
+                            .pb(space(0.5))
+                            .pt(space(1.))
+                            .text_color(t.muted_foreground)
+                            .child(title)
+                    }))
+                    .children(list.iter().enumerate().map(|(i, &(start, example, meaning))| {
+                        let current = current_hint == Some(first_place + i);
+                        row_start()
+                            .id(("address-offer", base + i))
+                            .role(Role::Button)
+                            .aria_label(example)
+                            .aria_selected(current)
+                            .test_support()
+                            .items_baseline()
+                            .gap(space(2.))
+                            .px(space(1.5))
+                            .py(space(1.))
+                            .rounded(theme::size::RADIUS_SM)
+                            .cursor_pointer()
+                            .when(current, |s| s.bg(t.accent))
+                            .hover(|s| s.bg(t.accent))
+                            .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
+                            .on_click(cx.listener(move |this, _, window, cx| {
+                                this.set_search_text(start.to_string(), window, cx)
+                            }))
+                            .child(
+                                div()
+                                    .flex_none()
+                                    .font_family(theme::mono_font(cx))
+                                    .text_size(theme::size::XXS)
+                                    .text_color(t.primary)
+                                    .child(example),
+                            )
+                            .child(div().text_color(t.muted_foreground).child(i18n::translate(meaning)))
+                    }))
+            };
+        let base = FILTERS.len();
+        let height = (viewport.height - rem * 3.5).max(px(0.));
+        let reaches = Self::also_look_inside(t, options, cx);
+        let (recents, recent_count) = Self::recent_group(t, current_hint, cx);
+        col()
+            .id("address-hints")
+            .role(Role::Group)
+            .aria_label(t!("Search filters"))
+            .test_support()
+            .occlude()
+            .max_h(height)
+            .overflow_y_scroll()
+            .p(space(2.5))
+            .rounded(theme::size::RADIUS_SHEET)
+            .border_1()
+            .border_color(t.stroke)
+            .bg(t.popover)
+            .text_color(t.popover_foreground)
+            .text_size(theme::size::XS)
+            .shadow(theme::elevation::floating(cx))
+            .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
+            .child(div().text_color(t.muted_foreground).child(t!(
+                "Typing filters this folder. Enter searches its subfolders too: names, and inside the files. Names are found as you type where instant search covers them."
+            )))
+            .child(reaches)
+            .children(recents)
+            .child(offers(None, &FILTERS, 0, recent_count, cx))
+            .child(offers(
+                Some(t!("What photos, videos and songs say (read from the files):")),
+                &PROP_FILTERS,
+                base,
+                recent_count + base,
+                cx,
+            ))
+    }
+
+    /// The switches for the other places the words are looked for inside files.
+    fn also_look_inside(
+        t: &theme::Tokens,
+        options: &SearchOptions,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement + use<> {
+        // Where else the words are looked for inside files, beyond their own text.
+        let reach = |id: &'static str,
+                     glyph: IconName,
+                     key: SearchOptionKey,
+                     on: bool,
+                     label: SharedString,
+                     tip: SharedString,
+                     off: bool,
+                     cx: &mut Context<Self>| {
+            Button::new(id)
+                .outline()
+                .xsmall()
+                .icon(glyph)
+                .label(label)
+                .selected(on)
+                .disabled(off)
+                .tooltip(tip)
+                .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
+                .on_click(cx.listener(move |this, _, _, cx| this.toggle_option(key, cx)))
+        };
+        row_start()
+            .id("address-search-reach")
+            .role(Role::Group)
+            .aria_label(t!("Also look inside"))
+            .test_support()
+            .flex_wrap()
+            .gap(space(1.5))
+            .mt(space(2.))
+            .child(div().text_color(t.muted_foreground).child(t!("Also look inside")))
+            .child(reach(
+                "address-search-documents",
+                IconName::FileText,
+                SearchOptionKey::Documents,
+                options.documents,
+                t!("Documents"),
+                t!("The text in PDF, Word, Excel, PowerPoint, OpenDocument and EPUB files"),
+                false,
+                cx,
+            ))
+            .child(reach(
+                "address-search-pictures",
+                IconName::ScanText,
+                SearchOptionKey::Ocr,
+                options.ocr,
+                t!("Pictures"),
+                t!("With Documents: the text in pictures, read by Windows' OCR"),
+                !options.documents,
+                cx,
+            ))
+    }
+
+    /// The last searches, and how many there are: one click opens a folder and runs its search again.
+    fn recent_group(
+        t: &theme::Tokens,
+        current_hint: Option<usize>,
+        cx: &mut Context<Self>,
+    ) -> (Option<impl IntoElement + use<>>, usize) {
+        // The last searches: one click opens its folder and runs it again.
+        let recent = Self::recent_searches(cx);
+        let recent_count = recent.len();
+        let recents =
+            (!recent.is_empty()).then(|| {
+                col()
+                    .id("address-search-recent")
+                    .role(Role::Group)
+                    .aria_label(t!("Recent searches"))
+                    .test_support()
+                    .mt(space(2.))
+                    .child(
+                        div()
+                            .px(space(1.5))
+                            .pb(space(0.5))
+                            .text_color(t.muted_foreground)
+                            .child(t!("Recent searches")),
+                    )
+                    .children(recent.into_iter().enumerate().map(|(i, (query, folder))| {
+                        let place = glint_model::paths::base_name(&folder).to_string();
+                        let (run_query, run_folder) = (query.clone(), folder.clone());
+                        let (forget_query, forget_folder) = (query.clone(), folder.clone());
+                        let forget_label = t!("Remove {query} from the recent searches", query = query);
+                        let current = current_hint == Some(i);
+                        let recent_group = SharedString::from(format!("address-recent-group-{i}"));
+                        row_start()
+                            .id(("address-recent", i))
+                            .group(recent_group.clone())
+                            .role(Role::Button)
+                            .aria_label(t!("{query} in {folder}", query = query, folder = place))
+                            .aria_selected(current)
+                            .test_support()
+                            .gap(space(2.))
+                            .px(space(1.5))
+                            .py(space(1.))
+                            .rounded(theme::size::RADIUS_SM)
+                            .cursor_pointer()
+                            .when(current, |s| s.bg(t.accent))
+                            .hover(|s| s.bg(t.accent))
+                            .active(|s| s.bg(t.pressed))
+                            .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                this.run_recent(run_query.clone(), run_folder.clone(), cx)
+                            }))
+                            .child(icon(IconName::Clock).size_3p5().text_color(t.muted_foreground))
+                            .child(div().min_w_0().flex_1().truncate().child(isolate(query)))
+                            .child(
+                                div()
+                                    .flex_none()
+                                    .max_w(space(32.))
+                                    .truncate()
+                                    .text_color(t.muted_foreground)
+                                    .child(isolate(place)),
+                            )
+                            .child(
+                                div()
+                                    .flex_none()
+                                    .opacity(if current { 1. } else { 0. })
+                                    .group_hover(recent_group, |s| s.opacity(1.))
+                                    .child(
+                                        Button::new(("address-recent-forget", i))
+                                            .ghost()
+                                            .xsmall()
+                                            .icon(IconName::X)
+                                            .accessibility_label(forget_label)
+                                            .tooltip(t!("Remove from the recent searches (Del)"))
+                                            .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
+                                            .on_click(cx.listener(move |this, _, _, cx| {
+                                                // The row under the button would run the search.
+                                                cx.stop_propagation();
+                                                this.forget_recent(&forget_query, &forget_folder, cx)
+                                            })),
+                                    ),
+                            )
+                    }))
+            });
+        (recents, recent_count)
     }
 }
 

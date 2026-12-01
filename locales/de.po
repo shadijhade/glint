@@ -751,6 +751,12 @@ msgid "Search {folder}"
 msgstr "{folder} durchsuchen"
 
 #: crates/glint-ui/src/components/address_bar/find.rs
+msgid "Filter this folder, or press Enter to search subfolders (Ctrl+F)"
+msgstr ""
+"Diesen Ordner filtern oder Enter drücken, um Unterordner zu durchsuchen "
+"(Ctrl+F)"
+
+#: crates/glint-ui/src/components/address_bar/find.rs
 msgid "Clear search"
 msgstr "Suche löschen"
 
@@ -773,6 +779,24 @@ msgstr "Regulärer Ausdruck, in Dateien (Alt+R)"
 #: crates/glint-ui/src/components/address_bar/find.rs
 msgid "Search {folder} and its subfolders."
 msgstr "{folder} und seine Unterordner durchsuchen."
+
+#: crates/glint-ui/src/components/address_bar/find.rs
+msgid "Search filters"
+msgstr "Suchfilter"
+
+#: crates/glint-ui/src/components/address_bar/find.rs
+msgid ""
+"Typing filters this folder. Enter searches its subfolders too: names, and "
+"inside the files. Names are found as you type where instant search covers "
+"them."
+msgstr ""
+"Tippen filtert diesen Ordner. Mit Enter werden auch seine Unterordner "
+"durchsucht: Namen und Dateiinhalte. Namen werden beim Tippen gefunden, wo "
+"die Sofortsuche sie abdeckt."
+
+#: crates/glint-ui/src/components/address_bar/find.rs
+msgid "What photos, videos and songs say (read from the files):"
+msgstr "Was Fotos, Videos und Songs verraten (aus den Dateien gelesen):"
 
 #: crates/glint-ui/src/components/address_bar/find.rs
 msgid "Also look inside"
@@ -804,30 +828,6 @@ msgstr "{query} in {folder}"
 #: crates/glint-ui/src/components/address_bar/find.rs
 msgid "Remove from the recent searches (Del)"
 msgstr "Aus den letzten Suchen entfernen (Entf)"
-
-#: crates/glint-ui/src/components/address_bar/find.rs
-msgid "Search filters"
-msgstr "Suchfilter"
-
-#: crates/glint-ui/src/components/address_bar/find.rs
-msgid ""
-"Typing filters this folder. Enter searches its subfolders too: names, and "
-"inside the files. Names are found as you type where instant search covers "
-"them."
-msgstr ""
-"Tippen filtert diesen Ordner. Mit Enter werden auch seine Unterordner "
-"durchsucht: Namen und Dateiinhalte. Namen werden beim Tippen gefunden, wo "
-"die Sofortsuche sie abdeckt."
-
-#: crates/glint-ui/src/components/address_bar/find.rs
-msgid "What photos, videos and songs say (read from the files):"
-msgstr "Was Fotos, Videos und Songs verraten (aus den Dateien gelesen):"
-
-#: crates/glint-ui/src/components/address_bar/find.rs
-msgid "Filter this folder, or press Enter to search subfolders (Ctrl+F)"
-msgstr ""
-"Diesen Ordner filtern oder Enter drücken, um Unterordner zu durchsuchen "
-"(Ctrl+F)"
 
 #: crates/glint-ui/src/components/address_bar/flyout.rs
 #: crates/glint-ui/src/components/address_bar/mod.rs

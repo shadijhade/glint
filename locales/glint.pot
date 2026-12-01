@@ -740,6 +740,10 @@ msgid "Search {folder}"
 msgstr ""
 
 #: crates/glint-ui/src/components/address_bar/find.rs
+msgid "Filter this folder, or press Enter to search subfolders (Ctrl+F)"
+msgstr ""
+
+#: crates/glint-ui/src/components/address_bar/find.rs
 msgid "Clear search"
 msgstr ""
 
@@ -761,6 +765,21 @@ msgstr ""
 
 #: crates/glint-ui/src/components/address_bar/find.rs
 msgid "Search {folder} and its subfolders."
+msgstr ""
+
+#: crates/glint-ui/src/components/address_bar/find.rs
+msgid "Search filters"
+msgstr ""
+
+#: crates/glint-ui/src/components/address_bar/find.rs
+msgid ""
+"Typing filters this folder. Enter searches its subfolders too: names, and "
+"inside the files. Names are found as you type where instant search covers "
+"them."
+msgstr ""
+
+#: crates/glint-ui/src/components/address_bar/find.rs
+msgid "What photos, videos and songs say (read from the files):"
 msgstr ""
 
 #: crates/glint-ui/src/components/address_bar/find.rs
@@ -789,25 +808,6 @@ msgstr ""
 
 #: crates/glint-ui/src/components/address_bar/find.rs
 msgid "Remove from the recent searches (Del)"
-msgstr ""
-
-#: crates/glint-ui/src/components/address_bar/find.rs
-msgid "Search filters"
-msgstr ""
-
-#: crates/glint-ui/src/components/address_bar/find.rs
-msgid ""
-"Typing filters this folder. Enter searches its subfolders too: names, and "
-"inside the files. Names are found as you type where instant search covers "
-"them."
-msgstr ""
-
-#: crates/glint-ui/src/components/address_bar/find.rs
-msgid "What photos, videos and songs say (read from the files):"
-msgstr ""
-
-#: crates/glint-ui/src/components/address_bar/find.rs
-msgid "Filter this folder, or press Enter to search subfolders (Ctrl+F)"
 msgstr ""
 
 #: crates/glint-ui/src/components/address_bar/flyout.rs

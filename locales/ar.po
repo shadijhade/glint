@@ -747,6 +747,10 @@ msgid "Search {folder}"
 msgstr "البحث في {folder}"
 
 #: crates/glint-ui/src/components/address_bar/find.rs
+msgid "Filter this folder, or press Enter to search subfolders (Ctrl+F)"
+msgstr "تصفية هذا المجلد، أو اضغط Enter للبحث في المجلدات الفرعية (Ctrl+F)"
+
+#: crates/glint-ui/src/components/address_bar/find.rs
 msgid "Clear search"
 msgstr "مسح البحث"
 
@@ -769,6 +773,23 @@ msgstr "تعبير نمطي، داخل الملفات (Alt+R)"
 #: crates/glint-ui/src/components/address_bar/find.rs
 msgid "Search {folder} and its subfolders."
 msgstr "البحث في {folder} ومجلداته الفرعية."
+
+#: crates/glint-ui/src/components/address_bar/find.rs
+msgid "Search filters"
+msgstr "عوامل تصفية البحث"
+
+#: crates/glint-ui/src/components/address_bar/find.rs
+msgid ""
+"Typing filters this folder. Enter searches its subfolders too: names, and "
+"inside the files. Names are found as you type where instant search covers "
+"them."
+msgstr ""
+"تصفّي الكتابة هذا المجلد، ويبحث Enter في مجلداته الفرعية أيضًا: في الأسماء "
+"وداخل الملفات. وتظهر الأسماء أثناء الكتابة حيث يغطيها البحث الفوري."
+
+#: crates/glint-ui/src/components/address_bar/find.rs
+msgid "What photos, videos and songs say (read from the files):"
+msgstr "بيانات الصور ومقاطع الفيديو والأغاني (تُقرأ من الملفات):"
 
 #: crates/glint-ui/src/components/address_bar/find.rs
 msgid "Also look inside"
@@ -797,27 +818,6 @@ msgstr "{query} في {folder}"
 #: crates/glint-ui/src/components/address_bar/find.rs
 msgid "Remove from the recent searches (Del)"
 msgstr "إزالة من عمليات البحث الأخيرة (Del)"
-
-#: crates/glint-ui/src/components/address_bar/find.rs
-msgid "Search filters"
-msgstr "عوامل تصفية البحث"
-
-#: crates/glint-ui/src/components/address_bar/find.rs
-msgid ""
-"Typing filters this folder. Enter searches its subfolders too: names, and "
-"inside the files. Names are found as you type where instant search covers "
-"them."
-msgstr ""
-"تصفّي الكتابة هذا المجلد، ويبحث Enter في مجلداته الفرعية أيضًا: في الأسماء "
-"وداخل الملفات. وتظهر الأسماء أثناء الكتابة حيث يغطيها البحث الفوري."
-
-#: crates/glint-ui/src/components/address_bar/find.rs
-msgid "What photos, videos and songs say (read from the files):"
-msgstr "بيانات الصور ومقاطع الفيديو والأغاني (تُقرأ من الملفات):"
-
-#: crates/glint-ui/src/components/address_bar/find.rs
-msgid "Filter this folder, or press Enter to search subfolders (Ctrl+F)"
-msgstr "تصفية هذا المجلد، أو اضغط Enter للبحث في المجلدات الفرعية (Ctrl+F)"
 
 #: crates/glint-ui/src/components/address_bar/flyout.rs
 #: crates/glint-ui/src/components/address_bar/mod.rs
