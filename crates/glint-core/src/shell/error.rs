@@ -1,0 +1,97 @@
+//! The errors of this module's operations.
+
+use crate::host::async_runtime::JoinError;
+use crate::remote::smb::Refusal;
+use crate::{fsx, host};
+use std::io;
+use windows::core::HRESULT;
+
+/// The code and the message of an error from Windows. A `windows::core::Error` can also hold a COM object, which must
+/// not outlive the COM apartment it comes from. [`in_sta`](super::in_sta) returns errors after it has closed its
+/// apartment.
+#[derive(Debug, thiserror::Error)]
+#[error("{message}")]
+pub struct WindowsError {
+    pub code: HRESULT,
+    pub message: String,
+}
+
+impl From<windows::core::Error> for WindowsError {
+    fn from(e: windows::core::Error) -> Self {
+        Self {
+            code: e.code(),
+            message: e.message(),
+        }
+    }
+}
+
+/// Why an operation in this module failed. The window shows the text.
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    #[error("Previous versions are read-only: copy what you need out of them")]
+    ReadOnlyShadowCopy,
+    /// Windows couldn't find an item or the folder it goes to.
+    #[error("{path}: {error}")]
+    Item { path: String, error: WindowsError },
+    /// The folder of an item to restore couldn't be made again.
+    #[error("{path}: {error}")]
+    Folder { path: String, error: io::Error },
+    /// Another app has the clipboard open.
+    #[error("Another app is using the clipboard. Try again.")]
+    ClipboardBusy,
+    #[error("Out of memory")]
+    OutOfMemory,
+    #[error("Windows couldn't show the properties")]
+    NoProperties,
+    #[error("Windows doesn't let your account open it.")]
+    AccessDenied,
+    #[error("It isn't there anymore.")]
+    NotFound,
+    #[error("Some of these items no longer exist")]
+    ItemsNotFound,
+    #[error("Couldn't open a terminal: {0}")]
+    Terminal(io::Error),
+    #[error("Only a drive with a letter can be ejected")]
+    NotADrive,
+    #[error("Windows didn't eject it: something on it may still be open")]
+    NotEjected,
+    #[error("Can't find “{0}”")]
+    CloudFileNotFound(String),
+    /// Whether a cloud file stays on this PC couldn't be changed.
+    #[error("“{path}”: {error}")]
+    CloudPin { path: String, error: WindowsError },
+    #[error("Image rotation failed")]
+    RotationPanicked,
+    /// What [`in_sta`](super::in_sta) ran panicked.
+    #[error("The operation failed unexpectedly")]
+    Panicked,
+    #[error(transparent)]
+    Windows(WindowsError),
+    #[error(transparent)]
+    Fsx(#[from] fsx::Error),
+    #[error(transparent)]
+    Io(#[from] io::Error),
+    #[error(transparent)]
+    Task(#[from] JoinError),
+    /// The UI thread can't be reached.
+    #[error(transparent)]
+    Host(#[from] host::Error),
+    /// The UI thread didn't run what it was given.
+    #[error(transparent)]
+    NoAnswer(#[from] tokio::sync::oneshot::error::RecvError),
+    /// Windows couldn't sign in to a share.
+    #[error(transparent)]
+    Share(#[from] Refusal),
+    /// An item in a shadow copy has no name to copy it under.
+    #[error("{0} has no name")]
+    NoName(String),
+    /// An item couldn't be copied out of a shadow copy.
+    #[error("Couldn't copy {name}: {error}")]
+    CopyOut { name: String, error: io::Error },
+}
+
+impl From<windows::core::Error> for Error {
+    fn from(e: windows::core::Error) -> Self {
+        Self::Windows(e.into())
+    }
+}

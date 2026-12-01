@@ -1,0 +1,125 @@
+//! Windows shell integration: copy, move, delete and rename through IFileOperation (Explorer's own
+//! engine, so progress, conflicts, Recycle Bin and permission prompts behave exactly like Explorer),
+//! opening files as a double-click there does, the file clipboard shared with Explorer, Properties,
+//! Open with and the terminal.
+
+use crate::host::Window;
+use crate::host::async_runtime::{JoinError, spawn_blocking};
+use file_op::inner;
+
+mod clipboard;
+mod error;
+mod file_op;
+mod imp;
+#[cfg(test)]
+mod tests;
+
+pub use clipboard::{
+    Clip, ClipboardFiles, clipboard_clear, clipboard_get_files, clipboard_paste_file, clipboard_paths,
+    clipboard_set_files,
+};
+pub use error::{Error, WindowsError};
+pub(crate) use file_op::recycle;
+pub use file_op::{Back, Done, FileOp, Performed, file_op};
+pub use imp::in_sta;
+
+pub(crate) fn owner(window: &Window) -> isize {
+    window.hwnd().map_or(0, |h| h.0 as isize)
+}
+
+/// Runs `f` on the UI thread, which owns the window and has COM set up.
+pub(crate) async fn on_main<T, F>(window: &Window, f: F) -> Result<T, Error>
+where
+    T: Send + 'static,
+    F: FnOnce() -> T + Send + 'static,
+{
+    // Awaited, not waited for on a pool thread: a dialog on the UI thread (a drag, Windows' menu) can stay up long.
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    window.run_on_main_thread(move || {
+        let _ = tx.send(f());
+    })?;
+    Ok(rx.await?)
+}
+
+/// Explorer's Properties dialog.
+pub async fn show_properties(window: Window, path: String) -> Result<(), Error> {
+    let owner = owner(&window);
+    on_main(&window, move || imp::show_properties(owner, &path)).await?
+}
+
+/// Opens a file as a double-click in File Explorer does: the shell's own default action, from a
+/// thread with COM set up and the window as owner, so app-store apps, programs that ask for
+/// administrator approval and shortcuts all open as they do there, and a type no app opens yet gets
+/// Windows' app picker. A shortcut to a folder comes back as that folder, for the tab to open.
+pub async fn open_item(window: Window, path: String) -> Result<Option<String>, Error> {
+    let owner = owner(&window);
+    spawn_blocking(move || imp::open_item(owner, path)).await?
+}
+
+/// Windows' "Open with" app picker.
+pub async fn open_with(window: Window, path: String) -> Result<(), Error> {
+    let owner = owner(&window);
+    spawn_blocking(move || imp::open_with(owner, path)).await?
+}
+
+/// Runs a program or script as administrator, as File Explorer's "Run as administrator" does: Windows
+/// asks for approval, and declining it is no error. It starts in the folder it's in.
+pub async fn run_as_admin(window: Window, path: String) -> Result<(), Error> {
+    let owner = owner(&window);
+    spawn_blocking(move || imp::run_as_admin(owner, path)).await?
+}
+
+/// Drags files out of the window (into Explorer, a mail, a chat…) with the shell's own drag data,
+/// as Explorer does. Must start while the mouse button is down; resolves once the drop or cancel
+/// happens with "copy", "move", "link" or "none", or with "released" when the button was already up.
+/// `copy_only` offers only a copy (files extracted from an archive, which are copies anyway).
+pub async fn start_drag(window: Window, paths: Vec<String>, copy_only: Option<bool>) -> Result<String, Error> {
+    let owner = owner(&window);
+    let copy_only = copy_only.unwrap_or(false);
+    on_main(&window, move || imp::start_drag(owner, &paths, copy_only)).await?
+}
+
+/// Opens Windows Terminal in `path`, or a Command Prompt where Terminal isn't installed.
+pub async fn open_terminal(path: String) -> Result<(), Error> {
+    spawn_blocking(move || imp::open_terminal(&path)).await?
+}
+
+/// Opens the native Windows 11 Share flyout (Nearby Sharing, Phone Link, Outlook, Teams…) for `paths`.
+pub async fn windows_share(window: Window, paths: Vec<String>) -> Result<(), Error> {
+    let owner = owner(&window);
+    on_main(&window, move || imp::windows_share(owner, &paths)).await?
+}
+
+/// Ejects a drive: a USB drive made safe to remove, a mounted disc image, a disc.
+pub async fn eject_drive(window: Window, path: String) -> Result<(), Error> {
+    let owner = owner(&window);
+    spawn_blocking(move || imp::eject_drive(owner, &path)).await?
+}
+
+/// Mounts a `.iso`, `.img`, `.vhd` or `.vhdx` image as a drive: the drive (`"F:\\"`), if one shows up.
+pub async fn mount_disk_image(window: Window, path: String) -> Result<Option<String>, Error> {
+    let owner = owner(&window);
+    spawn_blocking(move || imp::mount_disk_image(owner, &path)).await?
+}
+
+/// Whether opening a disc or disk image mounts it (Windows' own Mount is its default app).
+pub async fn mounts_by_default(path: String) -> Result<bool, JoinError> {
+    spawn_blocking(move || imp::mounts_by_default(&path)).await
+}
+
+/// Cloud files (OneDrive's, iCloud's, Dropbox's): `state` "keep" keeps them on this device (Always keep
+/// on this device), "free" frees up their space (online only), and "auto" leaves them on this device
+/// until Windows frees up space. Their app does it, told by their attributes.
+pub async fn set_cloud_pin(paths: Vec<String>, state: String) -> Result<(), Error> {
+    spawn_blocking(move || imp::set_cloud_pin(&paths, &state)).await?
+}
+
+/// Sets `path` as the Windows desktop wallpaper (`SPI_SETDESKWALLPAPER`).
+pub async fn set_desktop_wallpaper(path: String) -> Result<(), Error> {
+    spawn_blocking(move || imp::set_desktop_wallpaper(&path)).await?
+}
+
+/// Turns a picture a quarter clockwise, or back, in place (a JPEG by its EXIF orientation, losslessly).
+pub async fn rotate_image(path: String, clockwise: bool) -> Result<(), Error> {
+    spawn_blocking(move || imp::rotate_image(&path, clockwise)).await?
+}

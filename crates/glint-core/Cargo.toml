@@ -144,7 +144,7 @@ windows = { version = "0.62", features = [
     "Win32_Storage_FileSystem",
     # Whether this copy runs from an MSIX package, the Microsoft Store's (lib.rs).
     "Win32_Storage_Packaging_Appx",
-    # Mounting a disc image without File Explorer's window (shell.rs).
+    # Mounting a disc image without File Explorer's window (shell/imp.rs).
     "Win32_Storage_Vhd",
     "Win32_System_Com",
     "Win32_System_Com_StructuredStorage",

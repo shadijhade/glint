@@ -1,0 +1,460 @@
+//! Copy, move, delete and rename through IFileOperation, and what became of each item.
+
+use super::{Error, Window, imp, owner};
+use crate::host::async_runtime::spawn_blocking;
+use crate::{archive, fsx};
+use serde::Serialize;
+
+pub enum FileOp {
+    Copy {
+        sources: Vec<String>,
+        dest: String,
+    },
+    Move {
+        sources: Vec<String>,
+        dest: String,
+    },
+    Delete {
+        paths: Vec<String>,
+        permanent: bool,
+        confirm: bool,
+    },
+    Rename {
+        path: String,
+        name: String,
+    },
+    /// Undoing a move: each item back into `folder` as `name`.
+    MoveBack {
+        items: Vec<Back>,
+    },
+    /// Undoing a delete, or Restore in the Recycle Bin: its items (as [`Done::to`] names them) back
+    /// where they came from, into their folder made again if it's gone.
+    Restore {
+        items: Vec<Back>,
+    },
+    /// Delete for good in the Recycle Bin: its items, by their `$R` paths, with their `$I` records
+    /// (the app has asked first, naming them as they were).
+    Purge {
+        paths: Vec<String>,
+    },
+    /// Sync in compare panes: each item copied into `folder` as `name`, each to a folder of its own.
+    CopyInto {
+        items: Vec<Back>,
+    },
+}
+
+pub struct Back {
+    pub path: String,
+    pub folder: String,
+    pub name: String,
+}
+
+/// What became of one of the items asked for: where it is now (the copy, the item moved or renamed,
+/// or its Recycle Bin entry); None when it's gone for good or was skipped.
+#[derive(Serialize, Debug)]
+pub struct Done {
+    pub from: String,
+    pub to: Option<String>,
+}
+
+#[derive(Debug)]
+pub struct Performed {
+    /// False when the person cancelled in one of Windows' dialogs; what was done before stays done.
+    pub completed: bool,
+    pub items: Vec<Done>,
+}
+
+/// Says what became of each item, for undoing it. Nothing is written into a zip or 7z archive, or
+/// taken out of one this way (Windows' own zip folders would): archives open read-only, and what's
+/// copied out of them is extracted first (`archive::archive_stage`).
+pub async fn file_op(window: Window, op: FileOp) -> Result<Performed, Error> {
+    let owner = owner(&window);
+    spawn_blocking(move || {
+        // A Windows share Glint has a connection for is signed in to first (remote/smb.rs).
+        let touched: Vec<&str> = match &op {
+            FileOp::Copy { sources, dest } | FileOp::Move { sources, dest } => {
+                sources.iter().map(String::as_str).chain([dest.as_str()]).collect()
+            }
+            FileOp::Delete { paths, .. } | FileOp::Purge { paths } => paths.iter().map(String::as_str).collect(),
+            FileOp::Rename { path, .. } => vec![path.as_str()],
+            FileOp::MoveBack { items } | FileOp::Restore { items } | FileOp::CopyInto { items } => items
+                .iter()
+                .flat_map(|b| [b.path.as_str(), b.folder.as_str()])
+                .collect(),
+        };
+        crate::remote::smb::ensure_all(touched)?;
+        let touches_archive = match &op {
+            FileOp::Copy { sources, dest } | FileOp::Move { sources, dest } => {
+                archive::is_read_only(dest) || sources.iter().any(|s| archive::is_inside(s))
+            }
+            FileOp::Delete { paths, .. } | FileOp::Purge { paths } => paths.iter().any(|p| archive::is_inside(p)),
+            FileOp::Rename { path, .. } => archive::is_inside(path),
+            FileOp::MoveBack { items } | FileOp::Restore { items } | FileOp::CopyInto { items } => items
+                .iter()
+                .any(|b| archive::is_inside(&b.path) || archive::is_read_only(&b.folder)),
+        };
+        if touches_archive {
+            return Err(fsx::Error::ReadOnlyArchive.into());
+        }
+        // A shadow copy (previous versions: versions.rs) can't change, and Windows' file engine can't
+        // read from one: what's copied out of it is copied here.
+        let shadow = crate::versions::is_shadow;
+        let changes_shadow = match &op {
+            FileOp::Copy { dest, .. } => shadow(dest),
+            FileOp::Move { sources, dest } => shadow(dest) || sources.iter().any(|s| shadow(s)),
+            FileOp::Delete { paths, .. } | FileOp::Purge { paths } => paths.iter().any(|p| shadow(p)),
+            FileOp::Rename { path, .. } => shadow(path),
+            FileOp::MoveBack { items } | FileOp::Restore { items } | FileOp::CopyInto { items } => items
+                .iter()
+                .any(|b| shadow(&b.folder) || (!matches!(op, FileOp::CopyInto { .. }) && shadow(&b.path))),
+        };
+        if changes_shadow {
+            return Err(Error::ReadOnlyShadowCopy);
+        }
+        if let FileOp::Copy { sources, dest } = &op
+            && sources.iter().any(|s| shadow(s))
+        {
+            return crate::versions::copy_out(sources, dest);
+        }
+        if let FileOp::CopyInto { items } = &op
+            && items.iter().any(|b| shadow(&b.path))
+        {
+            return crate::versions::copy_into(items);
+        }
+        // A preview handler may hold the file open: what's moved, renamed or deleted goes from the preview first.
+        let leaving: Vec<String> = match &op {
+            FileOp::Move { sources, .. } => sources.clone(),
+            FileOp::Delete { paths, .. } | FileOp::Purge { paths } => paths.clone(),
+            FileOp::Rename { path, .. } => vec![path.clone()],
+            FileOp::MoveBack { items } => items.iter().map(|b| b.path.clone()).collect(),
+            FileOp::Copy { .. } | FileOp::Restore { .. } | FileOp::CopyInto { .. } => Vec::new(),
+        };
+        if !leaving.is_empty() {
+            crate::host::previews::release(&leaving);
+        }
+        imp::file_op(owner, op)
+    })
+    .await?
+}
+
+/// Moves `paths` to the Recycle Bin without asking first (pictures Convert replaced): where each went.
+pub(crate) fn recycle(owner: isize, paths: Vec<String>) -> Result<Performed, Error> {
+    imp::file_op(
+        owner,
+        FileOp::Delete {
+            paths,
+            permanent: false,
+            confirm: false,
+        },
+    )
+}
+
+/// The folders inside a folder that Windows copied or moved to another drive: its engine takes a
+/// file's streams along and never a folder's, so the marks of the folders inside are read and given here.
+pub(super) mod inner {
+    use glint_model::marks::Marks;
+    use std::path::{Path, PathBuf};
+
+    /// A source's folders that hold marks of their own, by path under the source.
+    pub type Inside = Vec<(String, Vec<(PathBuf, Marks)>)>;
+
+    /// The walk stops at this many folders a source.
+    // Known limit: past 50,000 folders a source, the rest keep nothing. A background pass would reach them, if that
+    // ever falls short.
+    const WALK_MAX: usize = 50_000;
+
+    /// Another computer's path (`\\\\server\\share`, `\\\\?\\UNC\\...`): a walk there is a slow round trip a folder,
+    /// so it is not started.
+    fn is_remote(path: &Path) -> bool {
+        let s = path.to_string_lossy();
+        let local_prefix = s.starts_with("\\\\?\\") && !s.to_ascii_uppercase().starts_with("\\\\?\\UNC\\");
+        s.starts_with("\\\\") && !local_prefix && !s.starts_with("\\\\.\\")
+    }
+
+    /// Whether the entry is a real folder: never a symlink, a junction or any other reparse point.
+    fn plain_dir(entry: &std::fs::DirEntry) -> bool {
+        let Ok(kind) = entry.file_type() else { return false };
+        if !kind.is_dir() || kind.is_symlink() {
+            return false;
+        }
+        !reparse_point(entry)
+    }
+
+    fn reparse_point(entry: &std::fs::DirEntry) -> bool {
+        use std::os::windows::fs::MetadataExt;
+        const REPARSE_POINT: u32 = 0x400;
+        entry
+            .metadata()
+            .map_or(true, |m| m.file_attributes() & REPARSE_POINT != 0)
+    }
+
+    /// The folders under `root` (not `root` itself) with marks of their own, as `read` says.
+    fn walk(root: &Path, read: &dyn Fn(&str) -> Marks) -> Vec<(PathBuf, Marks)> {
+        let mut found = Vec::new();
+        if is_remote(root) {
+            return found;
+        }
+        let (mut stack, mut seen) = (vec![PathBuf::new()], 0usize);
+        while let Some(under) = stack.pop() {
+            let Ok(entries) = std::fs::read_dir(root.join(&under)) else {
+                continue;
+            };
+            for entry in entries.flatten().filter(plain_dir) {
+                seen += 1;
+                if seen > WALK_MAX {
+                    return found;
+                }
+                let rel = under.join(entry.file_name());
+                let marks = read(&root.join(&rel).to_string_lossy());
+                if !marks.is_empty() {
+                    found.push((rel.clone(), marks));
+                }
+                stack.push(rel);
+            }
+        }
+        found
+    }
+
+    /// The marks of the folders inside each of `roots` that is a folder (the roots' own are carried elsewhere).
+    pub fn read_inside(roots: &[&str], read: &dyn Fn(&str) -> Marks) -> Inside {
+        roots
+            .iter()
+            .filter(|r| Path::new(r).is_dir())
+            .map(|r| (r.to_string(), walk(Path::new(r), read)))
+            .filter(|(_, folders)| !folders.is_empty())
+            .collect()
+    }
+
+    /// A move's reading, before the engine runs: only the `(source, destination folder)` pairs on different
+    /// volumes (on one a move is a rename and nothing is lost: it costs nothing there).
+    pub fn read_before_move(
+        moves: &[(&str, &str)],
+        same_volume: &dyn Fn(&str, &str) -> bool,
+        read: &dyn Fn(&str) -> Marks,
+    ) -> Inside {
+        let far: Vec<&str> = moves
+            .iter()
+            .filter(|(from, to)| !same_volume(from, to))
+            .map(|(from, _)| *from)
+            .collect();
+        read_inside(&far, read)
+    }
+
+    /// Gives each folder under a pair's destination, at the place it had under the source, the marks it had, where
+    /// that folder is there and `read` finds it none (a folder merged into, or one that kept its streams).
+    pub fn give_inside(
+        pairs: &[(String, String)],
+        inside: &Inside,
+        read: &dyn Fn(&str) -> Marks,
+        give: &dyn Fn(&str, &Marks),
+    ) {
+        let same = |a: &str, b: &str| a.trim_end_matches('\\').eq_ignore_ascii_case(b.trim_end_matches('\\'));
+        for (from, to) in pairs {
+            let Some((_, folders)) = inside.iter().find(|(root, _)| same(root, from)) else {
+                continue;
+            };
+            for (rel, marks) in folders {
+                let target = Path::new(to).join(rel);
+                if target.is_dir() {
+                    let target = target.to_string_lossy();
+                    if read(&target).is_empty() {
+                        give(&target, marks);
+                    }
+                }
+            }
+        }
+    }
+
+    /// Whether two paths are on one volume, by the volume serial number of a handle on each (or on its folder when
+    /// it isn't there yet). A handle is on the volume the path really leads to, so a mounted folder is on the
+    /// volume mounted there; two shares are told apart by their serials (one share is one volume). When either
+    /// can't be asked the answer is no: the folders are read, which costs a walk and loses nothing.
+    pub fn same_volume(a: &str, b: &str) -> bool {
+        use std::os::windows::fs::OpenOptionsExt;
+        use std::os::windows::io::AsRawHandle;
+        use windows::Win32::Foundation::HANDLE;
+        use windows::Win32::Storage::FileSystem::{BY_HANDLE_FILE_INFORMATION, GetFileInformationByHandle};
+        const FILE_READ_ATTRIBUTES: u32 = 0x80;
+        const FILE_FLAG_BACKUP_SEMANTICS: u32 = 0x0200_0000;
+        let serial = |path: &str| -> Option<u32> {
+            let path = Path::new(path);
+            let open = |p: &Path| {
+                std::fs::OpenOptions::new()
+                    .access_mode(FILE_READ_ATTRIBUTES)
+                    .custom_flags(FILE_FLAG_BACKUP_SEMANTICS)
+                    .open(p)
+                    .ok()
+            };
+            let file = path.ancestors().take(2).find_map(open)?;
+            let mut info = BY_HANDLE_FILE_INFORMATION::default();
+            // SAFETY: the handle is open for the call and `info` is a live local.
+            unsafe { GetFileInformationByHandle(HANDLE(file.as_raw_handle()), &mut info) }.ok()?;
+            Some(info.dwVolumeSerialNumber)
+        };
+        matches!((serial(a), serial(b)), (Some(x), Some(y)) if x == y)
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+        use std::cell::RefCell;
+        use std::collections::HashMap;
+        use std::sync::atomic::{AtomicUsize, Ordering};
+
+        fn folder() -> PathBuf {
+            static N: AtomicUsize = AtomicUsize::new(0);
+            let d = std::env::temp_dir().join(format!(
+                "glint-inner-{}-{}",
+                std::process::id(),
+                N.fetch_add(1, Ordering::Relaxed)
+            ));
+            let _ = std::fs::remove_dir_all(&d);
+            let _ = std::fs::create_dir_all(&d);
+            d
+        }
+
+        fn marked(label: &str) -> Marks {
+            Marks {
+                label: Some(label.into()),
+                ..Marks::default()
+            }
+        }
+
+        /// Marks by lowercase path, standing for the real homes.
+        #[derive(Default)]
+        struct Fake(RefCell<HashMap<String, Marks>>);
+
+        impl Fake {
+            fn put(&self, path: &Path, marks: Marks) {
+                self.0.borrow_mut().insert(path.to_string_lossy().to_lowercase(), marks);
+            }
+            fn read(&self, path: &str) -> Marks {
+                self.0.borrow().get(&path.to_lowercase()).cloned().unwrap_or_default()
+            }
+            fn give(&self, path: &str, marks: &Marks) {
+                self.0.borrow_mut().insert(path.to_lowercase(), marks.clone());
+            }
+        }
+
+        fn pair(a: &Path, b: &Path) -> (String, String) {
+            (a.to_string_lossy().into_owned(), b.to_string_lossy().into_owned())
+        }
+
+        /// `src\a\b\c` with a label on `b` and a comment on `c`.
+        fn tree(fake: &Fake) -> PathBuf {
+            let src = folder();
+            std::fs::create_dir_all(src.join("a").join("b").join("c")).unwrap();
+            fake.put(&src.join("a").join("b"), marked("Red"));
+            fake.put(
+                &src.join("a").join("b").join("c"),
+                Marks {
+                    comment: Some("note".into()),
+                    ..Marks::default()
+                },
+            );
+            src
+        }
+
+        #[test]
+        fn the_folders_inside_a_copy_get_their_marks_and_one_that_has_its_own_keeps_them() {
+            let fake = Fake::default();
+            let (src, dst) = (tree(&fake), folder());
+            let (from, to) = (src.join("a"), dst.join("a"));
+            std::fs::create_dir_all(to.join("b").join("c")).unwrap();
+            fake.put(&to.join("b").join("c"), marked("Theirs"));
+            let inside = read_inside(&[&from.to_string_lossy()], &|p| fake.read(p));
+            give_inside(&[pair(&from, &to)], &inside, &|p| fake.read(p), &|p, m| fake.give(p, m));
+            assert_eq!(fake.read(&to.join("b").to_string_lossy()), marked("Red"));
+            assert_eq!(fake.read(&to.join("b").join("c").to_string_lossy()), marked("Theirs"));
+            assert_eq!(
+                fake.read(&from.join("b").to_string_lossy()),
+                marked("Red"),
+                "a copy leaves the original"
+            );
+            let _ = std::fs::remove_dir_all(&src);
+            let _ = std::fs::remove_dir_all(&dst);
+        }
+
+        #[test]
+        fn a_move_reads_before_the_source_goes_and_gives_under_where_it_went() {
+            let fake = Fake::default();
+            let (src, dst) = (tree(&fake), folder());
+            let (from, to) = (src.join("a"), dst.join("a"));
+            let far = |_: &str, _: &str| false;
+            let inside = read_before_move(&[(&from.to_string_lossy(), &dst.to_string_lossy())], &far, &|p| {
+                fake.read(p)
+            });
+            std::fs::rename(&from, &to).unwrap();
+            fake.0.borrow_mut().clear();
+            give_inside(&[pair(&from, &to)], &inside, &|p| fake.read(p), &|p, m| fake.give(p, m));
+            assert_eq!(fake.read(&to.join("b").to_string_lossy()), marked("Red"));
+            assert_eq!(
+                fake.read(&to.join("b").join("c").to_string_lossy()).comment.as_deref(),
+                Some("note")
+            );
+            let _ = std::fs::remove_dir_all(&src);
+            let _ = std::fs::remove_dir_all(&dst);
+        }
+
+        #[test]
+        fn two_paths_on_one_volume_are_told_so_and_for_them_a_move_reads_nothing() {
+            let fake = Fake::default();
+            let (src, dst) = (tree(&fake), folder());
+            let (from, there) = (
+                src.join("a").to_string_lossy().into_owned(),
+                dst.join("not-yet").to_string_lossy().into_owned(),
+            );
+            if !same_volume(&from, &there) {
+                // Not an answer this run can give (the volume can't be asked): nothing to assert.
+                return;
+            }
+            let reads = RefCell::new(0);
+            let counted = |p: &str| {
+                *reads.borrow_mut() += 1;
+                fake.read(p)
+            };
+            let inside = read_before_move(&[(&from, &dst.to_string_lossy())], &same_volume, &counted);
+            assert!(inside.is_empty());
+            assert_eq!(*reads.borrow(), 0);
+            let _ = std::fs::remove_dir_all(&src);
+            let _ = std::fs::remove_dir_all(&dst);
+        }
+
+        #[test]
+        fn another_computers_paths_are_not_walked() {
+            assert!(is_remote(Path::new("\\\\server\\share\\a")));
+            assert!(is_remote(Path::new("\\\\?\\UNC\\server\\share\\a")));
+            assert!(!is_remote(Path::new("\\\\?\\C:\\a")));
+            assert!(!is_remote(Path::new("C:\\a")));
+        }
+
+        #[test]
+        fn a_junction_inside_the_source_is_not_walked_into() {
+            let fake = Fake::default();
+            let src = tree(&fake);
+            let outside = folder();
+            std::fs::create_dir(outside.join("deep")).unwrap();
+            fake.put(&outside.join("deep"), marked("Elsewhere"));
+            let link = src.join("a").join("link");
+            let made = std::process::Command::new("cmd")
+                .args([
+                    "/C",
+                    "mklink",
+                    "/J",
+                    &link.to_string_lossy(),
+                    &outside.to_string_lossy(),
+                ])
+                .output()
+                .is_ok_and(|o| o.status.success());
+            if made {
+                let found = walk(&src.join("a"), &|p| fake.read(p));
+                let names: Vec<String> = found.iter().map(|(r, _)| r.to_string_lossy().into_owned()).collect();
+                assert_eq!(names.len(), 2, "{names:?}");
+                assert!(names.iter().all(|n| !n.contains("link")), "{names:?}");
+                let _ = std::fs::remove_dir(&link);
+            } // else a junction can't be made here (no right): nothing to assert
+            let _ = std::fs::remove_dir_all(&src);
+            let _ = std::fs::remove_dir_all(&outside);
+        }
+    }
+}

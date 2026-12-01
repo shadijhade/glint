@@ -1,0 +1,228 @@
+//! The file clipboard shared with Explorer: copy, cut and paste, with a wait while another app holds it.
+
+use super::{Error, Window, imp, on_main, owner};
+use crate::fsx;
+use crate::host::async_runtime::spawn_blocking;
+
+pub struct ClipboardFiles {
+    pub paths: Vec<String>,
+    pub cut: bool,
+}
+
+/// How long a clipboard call keeps trying while another app holds the clipboard. Clipboard managers, Windows' own
+/// clipboard history and editors all open it the moment something is copied, one after another, so Paste right
+/// after Copy can find it held for longer than one try waits.
+pub(super) const CLIPBOARD_PATIENCE: std::time::Duration = std::time::Duration::from_millis(1200);
+
+/// The wait before the next try of a clipboard call, after `waited` so far and a last wait of `last` (none at the
+/// first): 5 ms (a clipboard manager is usually done by then), doubling to at most 200 ms; None once
+/// [`CLIPBOARD_PATIENCE`] is spent.
+pub(super) fn clipboard_pause(
+    waited: std::time::Duration,
+    last: Option<std::time::Duration>,
+) -> Option<std::time::Duration> {
+    use std::time::Duration;
+    if waited >= CLIPBOARD_PATIENCE {
+        return None;
+    }
+    let pause = last.map_or(Duration::from_millis(5), |last| {
+        (last * 2).min(Duration::from_millis(200))
+    });
+    Some(pause.min(CLIPBOARD_PATIENCE - waited))
+}
+
+/// Tries `attempt` until it is done with something other than a busy clipboard or [`CLIPBOARD_PATIENCE`] is spent,
+/// waiting with `pause` between tries.
+pub(super) async fn patiently<T, A, AF, P, PF>(mut attempt: A, mut pause: P) -> Result<T, Error>
+where
+    A: FnMut() -> AF,
+    AF: std::future::Future<Output = Result<T, Error>>,
+    P: FnMut(std::time::Duration) -> PF,
+    PF: std::future::Future<Output = ()>,
+{
+    let (mut waited, mut last) = (std::time::Duration::ZERO, None);
+    loop {
+        match attempt().await {
+            Err(Error::ClipboardBusy) => match clipboard_pause(waited, last) {
+                Some(wait) => {
+                    pause(wait).await;
+                    waited += wait;
+                    last = Some(wait);
+                }
+                None => return Err(Error::ClipboardBusy),
+            },
+            done => return done,
+        }
+    }
+}
+
+/// A clipboard call on the UI thread (see [`on_main`]), tried again while another app holds the clipboard. A try
+/// never waits on the UI thread; the waits between tries are spent off it.
+async fn on_main_clipboard<T, F>(window: &Window, f: F) -> Result<T, Error>
+where
+    T: Send + 'static,
+    F: Fn() -> Result<T, Error> + Clone + Send + 'static,
+{
+    patiently(
+        || async { on_main(window, f.clone()).await? },
+        |wait| async move {
+            let _ = spawn_blocking(move || std::thread::sleep(wait)).await;
+        },
+    )
+    .await
+}
+
+/// The files on the clipboard (copied or cut), if any; what extracted copies may not be deleted for. Asked off the
+/// UI thread, so while another app holds the clipboard it is tried again a few times with a moment between: a
+/// clipboard that is busy isn't one with nothing on it.
+pub fn clipboard_paths() -> Vec<String> {
+    let mut tries = 0;
+    loop {
+        match imp::clipboard_files(0) {
+            Err(Error::ClipboardBusy) if tries < 3 => {
+                tries += 1;
+                std::thread::sleep(std::time::Duration::from_millis(5));
+            }
+            read => return read.ok().flatten().map(|files| files.paths).unwrap_or_default(),
+        }
+    }
+}
+
+/// Puts files on the clipboard the way Explorer does, so they can be pasted there too.
+pub async fn clipboard_set_files(window: Window, paths: Vec<String>, cut: bool) -> Result<(), Error> {
+    let owner = owner(&window);
+    on_main_clipboard(&window, move || imp::set_clipboard_files(owner, &paths, cut)).await
+}
+
+/// Files copied or cut here or in Explorer, if the clipboard holds any.
+pub async fn clipboard_get_files(window: Window) -> Result<Option<ClipboardFiles>, Error> {
+    let owner = owner(&window);
+    on_main_clipboard(&window, move || imp::clipboard_files(owner)).await
+}
+
+/// What can be pasted as a file when the clipboard holds no files.
+pub enum Clip {
+    /// A PNG as browsers and the Snipping Tool put one there.
+    Png(Vec<u8>),
+    /// A device-independent bitmap (CF_DIBV5 or CF_DIB): a screenshot, Paint's.
+    Bitmap(Vec<u8>),
+    Text(String),
+}
+
+/// Paste when the clipboard holds no files: its picture or its text as a new file in `folder`,
+/// "Pasted image <date and time>.png" (a bitmap Glint can't make a PNG of, .bmp) or "Pasted text
+/// <date and time>.txt" (UTF-8), with " (2)" and so on when that's taken. The file made, or None when
+/// there's nothing to paste.
+pub async fn clipboard_paste_file(window: Window, folder: String) -> Result<Option<String>, Error> {
+    let owner = owner(&window);
+    let Some(clip) = on_main_clipboard(&window, move || imp::clipboard_content(owner)).await? else {
+        return Ok(None);
+    };
+    spawn_blocking(move || {
+        let stamp = chrono::Local::now().format("%Y-%m-%d %H%M%S");
+        let (name, bytes) = match clip {
+            Clip::Png(png) => (format!("Pasted image {stamp}.png"), png),
+            Clip::Bitmap(dib) => match dib_to_png(&dib) {
+                Some(png) => (format!("Pasted image {stamp}.png"), png),
+                None => (format!("Pasted image {stamp}.bmp"), dib_to_bmp(&dib)),
+            },
+            Clip::Text(text) => (format!("Pasted text {stamp}.txt"), text.into_bytes()),
+        };
+        let path = fsx::create_numbered(&folder, &name, false)?;
+        if let Err(e) = std::fs::write(&path, &bytes) {
+            let _ = std::fs::remove_file(&path);
+            return Err(fsx::Error::File(e).into());
+        }
+        Ok(Some(path))
+    })
+    .await?
+}
+
+/// A DIB (a BITMAPINFOHEADER, or its V4 or V5 form, then the pixels) as a .bmp file: the file header
+/// before it, which says where the pixels start.
+pub(super) fn dib_to_bmp(dib: &[u8]) -> Vec<u8> {
+    let pixels = 14 + dib_pixels_at(dib).unwrap_or(dib.len().min(40));
+    let mut bmp = Vec::with_capacity(14 + dib.len());
+    bmp.extend(b"BM");
+    bmp.extend(((14 + dib.len()) as u32).to_le_bytes());
+    bmp.extend([0; 4]);
+    bmp.extend((pixels as u32).to_le_bytes());
+    bmp.extend(dib);
+    bmp
+}
+
+/// Where a DIB's pixels start: after its header, the three colour masks a 40-byte header with
+/// BI_BITFIELDS has after it, and its palette. A V4 or V5 header has the masks in it, but the CF_DIBV5
+/// Windows makes of a bitmap repeats them after it too, when there's room for them.
+pub(super) fn dib_pixels_at(dib: &[u8]) -> Option<usize> {
+    let u16_at = |at: usize| Some(u16::from_le_bytes(dib.get(at..at + 2)?.try_into().ok()?));
+    let u32_at = |at: usize| Some(u32::from_le_bytes(dib.get(at..at + 4)?.try_into().ok()?));
+    let header = u32_at(0)? as usize;
+    let (width, height) = (u32_at(4)? as i32, u32_at(8)? as i32);
+    let (bits, compression, used) = (u16_at(14)?, u32_at(16)?, u32_at(32)? as usize);
+    let image = (width.unsigned_abs() as usize * bits as usize).div_ceil(32) * 4 * height.unsigned_abs() as usize;
+    let repeated = header >= 108 && dib.get(header..header + 12) == dib.get(40..52) && dib.len() >= header + 12 + image;
+    let masks = if compression == 3 && (header == 40 || repeated) {
+        12
+    } else {
+        0
+    };
+    let palette = if used > 0 {
+        used
+    } else if bits <= 8 {
+        1 << bits
+    } else {
+        0
+    };
+    Some(header + masks + 4 * palette)
+}
+
+/// A 24- or 32-bit DIB as a PNG; None for any other kind (paletted, 16-bit, compressed) or one that
+/// doesn't hold what its header says. 32-bit pixels keep their alpha when a V4 or V5 header says
+/// they have one and some pixel isn't fully transparent (plain 32-bit DIBs leave it 0).
+pub(super) fn dib_to_png(dib: &[u8]) -> Option<Vec<u8>> {
+    let u16_at = |at: usize| Some(u16::from_le_bytes(dib.get(at..at + 2)?.try_into().ok()?));
+    let u32_at = |at: usize| Some(u32::from_le_bytes(dib.get(at..at + 4)?.try_into().ok()?));
+    let header = u32_at(0)? as usize;
+    let (width, height) = (u32_at(4)? as i32, u32_at(8)? as i32);
+    let (bits, compression) = (u16_at(14)?, u32_at(16)?);
+    let bitfields = compression == 3;
+    if header < 40 || !(compression == 0 || (bitfields && bits == 32)) || !(bits == 24 || bits == 32) {
+        return None;
+    }
+    // A standard 32-bit layout only: blue, green, red (and alpha) bytes.
+    if bitfields && (u32_at(40)?, u32_at(44)?, u32_at(48)?) != (0x00ff_0000, 0x0000_ff00, 0x0000_00ff) {
+        return None;
+    }
+    let (w, h) = (width.unsigned_abs() as usize, height.unsigned_abs() as usize);
+    if w == 0 || h == 0 || w > 32_768 || h > 32_768 {
+        return None;
+    }
+    let step = bits as usize / 8;
+    let stride = (w * bits as usize).div_ceil(32) * 4;
+    let start = dib_pixels_at(dib)?;
+    let pixels = dib.get(start..start.checked_add(stride.checked_mul(h)?)?)?;
+    let alpha_mask = if header >= 108 { u32_at(52)? } else { 0 };
+    let mut rgba = Vec::with_capacity(w * h * 4);
+    // Bottom-up unless the height is negative.
+    for row in 0..h {
+        let line = if height > 0 { h - 1 - row } else { row };
+        for px in pixels[line * stride..][..w * step].chunks_exact(step) {
+            rgba.extend([px[2], px[1], px[0], if step == 4 { px[3] } else { 255 }]);
+        }
+    }
+    if step == 4 && (alpha_mask != 0xff00_0000 || rgba.iter().skip(3).step_by(4).all(|&a| a == 0)) {
+        rgba.iter_mut().skip(3).step_by(4).for_each(|a| *a = 255);
+    }
+    let mut png = Vec::new();
+    let mut encoder = png::Encoder::new(&mut png, w as u32, h as u32);
+    encoder.set_color(png::ColorType::Rgba);
+    encoder.set_depth(png::BitDepth::Eight);
+    encoder.write_header().ok()?.write_image_data(&rgba).ok()?;
+    Some(png)
+}
+
+pub async fn clipboard_clear(window: Window) -> Result<(), Error> {
+    let owner = owner(&window);
+    on_main_clipboard(&window, move || imp::clear_clipboard(owner)).await
+}
