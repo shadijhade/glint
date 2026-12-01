@@ -37,8 +37,8 @@ pub enum Error {
 }
 
 /// Verifies `file` against its entry in `sums_file` (`.sha256`, `.sha512`, `.sha1`, `.md5`, `.b3sum`).
-pub async fn verify_single_against_sums(file: String, sums_file: String) -> Result<SingleCheckResult, Error> {
-    spawn_blocking(move || verify_single_sync(Path::new(&file), &sums_file)).await?
+pub async fn verify_single_against_sums(file: PathBuf, sums_file: PathBuf) -> Result<SingleCheckResult, Error> {
+    spawn_blocking(move || verify_single_sync(&file, &sums_file)).await?
 }
 
 fn algo_label(algo: Algo) -> &'static str {
@@ -51,18 +51,18 @@ fn algo_label(algo: Algo) -> &'static str {
     }
 }
 
-pub(crate) fn verify_single_sync(file: &Path, sums_file: &str) -> Result<SingleCheckResult, Error> {
+pub(crate) fn verify_single_sync(file: &Path, sums_file: &Path) -> Result<SingleCheckResult, Error> {
     if !file.is_file() {
         return Err(Error::NotAFile);
     }
-    let algo = checksums::algo_of(Path::new(sums_file)).ok_or(Error::UnknownKind)?;
+    let algo = checksums::algo_of(sums_file).ok_or(Error::UnknownKind)?;
     let bytes = std::fs::read(sums_file).map_err(Error::ReadSums)?;
     let text = String::from_utf8_lossy(&bytes);
     let (lines, _) = checksums::parse(&text, algo);
     if lines.is_empty() {
         return Err(Error::NoEntries);
     }
-    let sums_dir: PathBuf = Path::new(sums_file).parent().map(Path::to_path_buf).unwrap_or_default();
+    let sums_dir: PathBuf = sums_file.parent().map(Path::to_path_buf).unwrap_or_default();
     let file_name = file
         .file_name()
         .map(|n| n.to_string_lossy().to_lowercase())
@@ -124,18 +124,18 @@ mod tests {
         let sums = dir.join("SHA256SUMS.sha256");
         std::fs::write(&sums, format!("{hex}  hello.bin\n")).unwrap();
 
-        let ok = verify_single_sync(&target, &sums.to_string_lossy()).unwrap();
+        let ok = verify_single_sync(&target, &sums).unwrap();
         assert!(ok.matched, "{}", ok.message);
 
         // Mutate payload -> mismatch
         std::fs::write(&target, b"tampered").unwrap();
-        let bad = verify_single_sync(&target, &sums.to_string_lossy()).unwrap();
+        let bad = verify_single_sync(&target, &sums).unwrap();
         assert!(!bad.matched, "{}", bad.message);
 
         // A file the checksum file doesn't list.
         let other = dir.join("other.bin");
         std::fs::write(&other, b"other").unwrap();
-        let missing = verify_single_sync(&other, &sums.to_string_lossy());
+        let missing = verify_single_sync(&other, &sums);
         assert!(
             matches!(&missing, Err(Error::NotListed { name, algo: "SHA-256" }) if name == "other.bin"),
             "{missing:?}"
