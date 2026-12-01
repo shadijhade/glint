@@ -155,7 +155,9 @@ impl Sources {
             subfolders: core_subfolders(),
             saved_count: Arc::new(|query, roots| {
                 Box::pin(async move {
-                    let found = glint_core::index::index_count(query, roots, 1000).await?;
+                    let found = glint_core::index::index_count(query, roots, 1000)
+                        .await
+                        .map_err(|e| e.to_string())?;
                     Ok(found.map(|(n, more)| {
                         let n = glint_model::format::format_count(usize::try_from(n).unwrap_or(usize::MAX));
                         if more { format!("{n}+") } else { n }

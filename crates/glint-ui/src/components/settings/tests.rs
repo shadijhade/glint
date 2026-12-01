@@ -13,7 +13,7 @@ use std::collections::VecDeque;
 use std::sync::Mutex;
 use std::time::Duration;
 
-pub(super) fn ready<T: Send + 'static>(value: Result<T, String>) -> Fut<T> {
+pub(super) fn ready<T: Send + 'static, E: Send + 'static>(value: Result<T, E>) -> Fut<T, E> {
     Box::pin(async move { value })
 }
 
@@ -30,6 +30,8 @@ pub struct Fake {
     pub picks: Mutex<VecDeque<Option<String>>>,
     pub integration_available: bool,
     pub fail_next: Mutex<Option<String>>,
+    /// How turning instant search off fails next.
+    pub fail_disable: Mutex<Option<CallError>>,
 }
 
 impl Fake {
@@ -51,6 +53,7 @@ impl Fake {
             picks: Mutex::new(VecDeque::new()),
             integration_available: true,
             fail_next: Mutex::new(None),
+            fail_disable: Mutex::new(None),
         }
     }
 
@@ -113,8 +116,11 @@ impl Backend for Fake {
         ready(Ok(index.clone()))
     }
 
-    fn index_disable(&self) -> Fut<IndexInfo> {
+    fn index_disable(&self) -> Fut<IndexInfo, CallError> {
         self.said("index_disable");
+        if let Some(error) = lock(&self.fail_disable).take() {
+            return ready(Err(error));
+        }
         let mut index = lock(&self.index);
         index.state = IndexState::Off;
         index.volumes.clear();
@@ -136,7 +142,7 @@ impl Backend for Fake {
             tool.origin = Some("downloaded".into());
             tool.removable = true;
         }
-        Box::pin(async { Ok(()) })
+        ready(Ok(()))
     }
 
     fn tool_remove(&self, id: String) -> Fut<()> {

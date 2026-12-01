@@ -153,7 +153,12 @@ impl Source {
         let for_enable = app;
         Source {
             status: Arc::new(|| {
-                Box::pin(async { glint_core::index::index_status().await.map(|info| Index::from(&info)) })
+                Box::pin(async {
+                    glint_core::index::index_status()
+                        .await
+                        .map(|info| Index::from(&info))
+                        .map_err(|e| e.to_string())
+                })
             }),
             enable: Arc::new(move || {
                 let app = for_enable.clone();

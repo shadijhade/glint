@@ -4,6 +4,7 @@
 use super::backend::IndexState;
 use super::tests::*;
 use super::*;
+use crate::core_bridge::CallError;
 use crate::testing;
 use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{ClipboardItem, TestAppContext, VisualTestContext};
@@ -77,6 +78,31 @@ fn instant_search_failing_to_start_keeps_offering_it(cx: &mut TestAppContext) {
         fake.calls().iter().filter(|c| *c == "index_enable").count() == 2
     });
     settle(&mut visual, |cx| !cx.update(|_, cx| instant.read(cx).working()));
+}
+
+#[gpui_kit::test]
+fn instant_search_that_stays_on_says_why_unless_the_prompt_was_declined(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let fake = Arc::new(Fake::new());
+    lock(&fake.index).state = IndexState::On;
+    let (mut visual, view) = open_settings(cx, &fake, None);
+    go_to(&mut visual, "instant-search");
+    let instant = visual.update(|_, cx| view.read(cx).instant.clone());
+    for (error, notices) in [
+        (CallError::Cancelled, 0),
+        (CallError::Failed("access denied".into()), 1),
+    ] {
+        *lock(&fake.fail_disable) = Some(error);
+        click(&mut visual, "settings-button-instant-off");
+        settle(&mut visual, |cx| {
+            lock(&fake.fail_disable).is_none() && !cx.update(|_, cx| instant.read(cx).working())
+        });
+        assert_eq!(visual.update(|window, cx| window.notifications(cx).len()), notices);
+        assert_eq!(
+            visual.update(|_, cx| instant.read(cx).info().map(|i| i.state)),
+            Some(IndexState::On)
+        );
+    }
 }
 
 #[gpui_kit::test]

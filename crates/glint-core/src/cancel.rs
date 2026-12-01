@@ -1,6 +1,7 @@
 //! Which errors mean that work was stopped, and not that it failed.
 
-use crate::{SearchError, access, actions, archive, cleanup, compare, fsx, media_tools, sizes, thumbs, tools};
+use crate::{SearchError, access, actions, archive, cleanup, compare, fsx, index, media_tools, sizes, thumbs, tools};
+use shadui_index::client::ElevatedError;
 
 /// An error that can mean the work was stopped, newer work replaced it, or Windows' prompt was declined. The window
 /// shows nothing then.
@@ -70,6 +71,12 @@ impl Cancellable for fsx::Error {
             Self::InArchive(failure) => failure.is_cancelled(),
             _ => false,
         }
+    }
+}
+
+impl Cancellable for index::DisableError {
+    fn is_cancelled(&self) -> bool {
+        matches!(self, Self::Elevated(ElevatedError::Cancelled))
     }
 }
 
@@ -152,6 +159,7 @@ mod tests {
         check(access::Error::Fsx(fsx::Error::Cancelled), true);
         // Windows' prompt was declined.
         check(access::Error::Failed(shadui_index::access::Failure::Cancelled), true);
+        check(index::DisableError::Elevated(ElevatedError::Cancelled), true);
     }
 
     #[test]
@@ -176,5 +184,10 @@ mod tests {
         check(media_tools::Error::Tool(tools::Error::NoDataFolder), false);
         check(access::Error::Fsx(fsx::Error::NoFolder), false);
         check(access::Error::Failed(shadui_index::access::Failure::Refused), false);
+        check(index::DisableError::NoProgram("it's missing".into()), false);
+        check(
+            index::DisableError::Elevated(std::io::Error::other("it failed").into()),
+            false,
+        );
     }
 }

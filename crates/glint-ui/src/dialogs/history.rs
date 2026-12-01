@@ -28,6 +28,7 @@ use crate::explorer::{self, NavOptions};
 use crate::kit::prelude::*;
 use crate::{t, theme};
 use glint_core::host::{AppHandle, Manager};
+use glint_core::index::HistoryError;
 use glint_model::format::{format_count, format_duration, format_full_date, now_ms};
 use glint_model::paths::{base_name, parent_path};
 use std::future::Future;
@@ -163,38 +164,43 @@ impl Filter {
     }
 }
 
-/// Why the service gave no answer. "tooOld" and "off" are the two told apart; anything else is shown as it came.
+/// Why the service gave no answer.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Problem {
     /// The instant search service running is from before this history (update it).
     TooOld,
     /// Instant search isn't on (turn it on).
     Off,
-    /// Anything else, with the reason.
+    /// Anything else, with the reason, which is shown as it came.
     Other(SharedString),
 }
 
-impl Problem {
-    fn from_reason(reason: String) -> Self {
-        if reason == "tooOld" {
-            Self::TooOld
-        } else if reason == "off" {
-            Self::Off
-        } else {
-            Self::Other(reason.into())
+impl From<HistoryError> for Problem {
+    fn from(error: HistoryError) -> Self {
+        match error {
+            HistoryError::TooOld => Self::TooOld,
+            HistoryError::Off => Self::Off,
+            error => Self::Other(error.to_string().into()),
         }
+    }
+}
+
+/// A call that couldn't be made, or that panicked.
+impl From<String> for Problem {
+    fn from(reason: String) -> Self {
+        Self::Other(reason.into())
     }
 }
 
 // ---- Where the answers come from ----------------------------------------------------------------------
 
-type Fut<T> = Pin<Box<dyn Future<Output = Result<T, String>> + Send>>;
+type Fut<T, E = String> = Pin<Box<dyn Future<Output = Result<T, E>> + Send>>;
 
 /// Where the dialog gets its answers: glint-core in the app, fakes in tests.
 #[derive(Clone)]
 pub struct Source {
     /// Changes whose path has `query` in it, since `since` (Unix ms), at most `max` (`index_history`).
-    pub answer: Arc<dyn Fn(String, i64, u32) -> Fut<HistoryAnswer> + Send + Sync>,
+    pub answer: Arc<dyn Fn(String, i64, u32) -> Fut<HistoryAnswer, Problem> + Send + Sync>,
     /// Installs and starts instant search, after the administrator prompt (`index_enable`).
     pub enable: Arc<dyn Fn() -> Fut<()> + Send + Sync>,
 }
@@ -205,7 +211,11 @@ pub fn core_source(app: AppHandle) -> Source {
     let enable_app = app.clone();
     Source {
         answer: Arc::new(|query: String, since: i64, max: u32| {
-            Box::pin(async move { glint_core::index::index_history(query, since as f64, max).await })
+            Box::pin(async move {
+                glint_core::index::index_history(query, since as f64, max)
+                    .await
+                    .map_err(Problem::from)
+            })
         }),
         enable: Arc::new(move || {
             let app = enable_app.clone();
@@ -293,15 +303,18 @@ impl History {
         let since = now_ms() - self.span.millis();
         let read = (self.source.answer)(self.query.clone(), since, MAX);
         self.load_task = Some(cx.spawn(async move |this, cx| {
-            let result = core_bridge::run(read).await.and_then(|inner| inner);
+            let result = core_bridge::run(read)
+                .await
+                .map_err(Problem::from)
+                .and_then(|inner| inner);
             let _ = this.update(cx, |this, cx| {
                 this.loading = false;
                 this.generation = this.generation.wrapping_add(1);
                 match result {
                     Ok(answer) => this.answer = Some(Rc::new(answer)),
-                    Err(reason) => {
+                    Err(problem) => {
                         this.answer = None;
-                        this.problem = Some(Problem::from_reason(reason));
+                        this.problem = Some(problem);
                     }
                 }
                 cx.notify();
@@ -1170,13 +1183,13 @@ mod tests {
     /// A source whose answer the test can change, which records what it was asked and counts enables.
     #[derive(Clone)]
     struct Fake {
-        answer: Arc<Mutex<Result<HistoryAnswer, String>>>,
+        answer: Arc<Mutex<Result<HistoryAnswer, Problem>>>,
         asked: Arc<Mutex<Vec<(String, i64, u32)>>>,
         enables: Arc<AtomicUsize>,
     }
 
     impl Fake {
-        fn new(answer: Result<HistoryAnswer, String>) -> Self {
+        fn new(answer: Result<HistoryAnswer, Problem>) -> Self {
             Self {
                 answer: Arc::new(Mutex::new(answer)),
                 asked: Arc::new(Mutex::new(Vec::new())),
@@ -1184,7 +1197,7 @@ mod tests {
             }
         }
 
-        fn set_answer(&self, answer: Result<HistoryAnswer, String>) {
+        fn set_answer(&self, answer: Result<HistoryAnswer, Problem>) {
             *self.answer.lock().unwrap() = answer;
         }
 
@@ -1568,7 +1581,7 @@ mod tests {
         let _guard = testing::lock();
         testing::set_rtl(false);
         let mut visual = window(cx);
-        let fake = Fake::new(Err("off".into()));
+        let fake = Fake::new(Err(Problem::Off));
         visual.update(|window, cx| open_with(window, cx, fake.source(), ""));
         settle(&mut visual, |cx| {
             has(cx, "This comes from instant search, which isn't on")

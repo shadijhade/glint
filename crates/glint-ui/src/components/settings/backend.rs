@@ -159,7 +159,7 @@ pub trait Backend: Send + Sync + 'static {
     fn index_update(&self) -> Fut<IndexInfo> {
         Box::pin(async { Err(crate::t!("Instant search isn't available here").to_string()) })
     }
-    fn index_disable(&self) -> Fut<IndexInfo>;
+    fn index_disable(&self) -> Fut<IndexInfo, CallError>;
     // Tools.
     fn tools_status(&self) -> Fut<Vec<ToolInfo>>;
     fn tool_install(&self, id: String, progress: async_channel::Sender<Fetch>) -> Fut<(), CallError>;
@@ -214,7 +214,12 @@ pub(crate) fn fetch_channel(progress: async_channel::Sender<Fetch>) -> host::ipc
 
 impl Backend for CoreBackend {
     fn index_status(&self) -> Fut<IndexInfo> {
-        core_bridge::call(async { glint_core::index::index_status().await.map(IndexInfo::from) })
+        core_bridge::call(async {
+            glint_core::index::index_status()
+                .await
+                .map(IndexInfo::from)
+                .map_err(|e| e.to_string())
+        })
     }
 
     fn index_update(&self) -> Fut<IndexInfo> {
@@ -229,11 +234,14 @@ impl Backend for CoreBackend {
         })
     }
 
-    fn index_disable(&self) -> Fut<IndexInfo> {
+    fn index_disable(&self) -> Fut<IndexInfo, CallError> {
         let app = self.app.clone();
         core_bridge::call(async move {
             let window = Self::window(&app)?;
-            glint_core::index::index_disable(window).await.map(IndexInfo::from)
+            glint_core::index::index_disable(window)
+                .await
+                .map(IndexInfo::from)
+                .map_err(CallError::new)
         })
     }
 

@@ -4,6 +4,8 @@
 
 use crate::fsx::blocking;
 use crate::host::Window;
+use crate::host::async_runtime::{JoinError, spawn_blocking};
+use shadui_index::client::ElevatedError;
 
 #[derive(Default)]
 pub struct IndexInfo {
@@ -64,14 +66,14 @@ pub(crate) fn info() -> IndexInfo {
     info
 }
 
-pub async fn index_status() -> Result<IndexInfo, String> {
-    blocking(|| Ok(info())).await
+pub async fn index_status() -> Result<IndexInfo, JoinError> {
+    spawn_blocking(info).await
 }
 
 /// How many items a saved search finds below `roots`, from the index (the sidebar's counts): up to
 /// `max`, and whether there are more. None when the index doesn't cover them or doesn't run.
-pub async fn index_count(query: String, roots: Vec<String>, max: usize) -> Result<Option<(u64, bool)>, String> {
-    blocking(move || {
+pub async fn index_count(query: String, roots: Vec<String>, max: usize) -> Result<Option<(u64, bool)>, JoinError> {
+    spawn_blocking(move || {
         use shadui_index::client::{self, Event};
         let request = shadui_index::proto::SearchRequest {
             query,
@@ -97,34 +99,47 @@ pub async fn index_count(query: String, roots: Vec<String>, max: usize) -> Resul
             }
             true
         });
-        Ok(answer.filter(|_| covered))
+        answer.filter(|_| covered)
     })
     .await
 }
 
-/// What was renamed, moved and deleted on the drives instant search covers, newest first: since
-/// `since` (ms), with `query` in a path, at most `max`. Rejects with "tooOld" for a service from
-/// before it kept history, and "off" when instant search doesn't run.
 /// What instant search's service remembers of renames, moves and deletions.
 pub use shadui_index::proto::{HistoryAnswer, HistoryEvent, Kind as HistoryKind};
 pub use shadui_index::update::newer;
 
-pub async fn index_history(query: String, since: f64, max: u32) -> Result<HistoryAnswer, String> {
+/// Why the service's history couldn't be read.
+#[derive(Debug, thiserror::Error)]
+pub enum HistoryError {
+    /// The service is from before it kept history, and closes the connection.
+    #[error("The instant search service is too old to keep history")]
+    TooOld,
+    #[error("Instant search isn't running")]
+    Off,
+    #[error(transparent)]
+    Service(shadui_index::client::Error),
+    #[error(transparent)]
+    Task(#[from] JoinError),
+}
+
+/// What was renamed, moved and deleted on the drives instant search covers, newest first: since
+/// `since` (ms), with `query` in a path, at most `max`.
+pub async fn index_history(query: String, since: f64, max: u32) -> Result<HistoryAnswer, HistoryError> {
     use shadui_index::client::{Error, history};
     use shadui_index::proto::HistoryRequest;
-    blocking(move || {
+    spawn_blocking(move || {
         match history(&HistoryRequest {
             query,
             since: since as i64,
             max,
         }) {
             Ok(answer) => Ok(answer),
-            Err(Error::Io(e)) if e.kind() == std::io::ErrorKind::UnexpectedEof => Err("tooOld".into()),
-            Err(Error::NotRunning) => Err("off".into()),
-            Err(e) => Err(e.to_string()),
+            Err(Error::Io(e)) if e.kind() == std::io::ErrorKind::UnexpectedEof => Err(HistoryError::TooOld),
+            Err(Error::NotRunning) => Err(HistoryError::Off),
+            Err(e) => Err(HistoryError::Service(e)),
         }
     })
-    .await
+    .await?
 }
 
 /// Every entry listed from the index, in a folder Windows keeps closed to this user: read-only, and
@@ -240,12 +255,25 @@ pub async fn index_enable(window: Window) -> Result<IndexInfo, String> {
     }
 }
 
+/// Why instant search couldn't be turned off.
+#[derive(Debug, thiserror::Error)]
+pub enum DisableError {
+    /// The service's program wasn't found.
+    #[error("{0}")]
+    NoProgram(String),
+    #[error(transparent)]
+    Elevated(#[from] ElevatedError),
+    #[error(transparent)]
+    Task(#[from] JoinError),
+}
+
 /// Stops and removes the service and its index files, after the UAC prompt.
-pub async fn index_disable(window: Window) -> Result<IndexInfo, String> {
+pub async fn index_disable(window: Window) -> Result<IndexInfo, DisableError> {
     let owner = window.hwnd().ok().map(|h| h.0 as isize);
-    blocking(move || {
-        shadui_index::client::disable(&bundled()?, owner).map_err(|e| e.to_string())?;
+    spawn_blocking(move || {
+        let service = bundled().map_err(DisableError::NoProgram)?;
+        shadui_index::client::disable(&service, owner)?;
         Ok(info())
     })
-    .await
+    .await?
 }
