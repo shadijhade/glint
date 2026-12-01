@@ -927,6 +927,17 @@ fn a_file_that_will_not_extract_or_open_says_it_could_not_be_opened(cx: &mut Tes
     assert!(matches!(&h.notices()[1], Notice::CouldNotOpenFile { message, .. } if message == "No app is associated"));
 }
 
+#[gpui_kit::test]
+fn stopping_the_read_of_an_archive_while_a_file_opens_says_nothing(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    let entry = archived(&h, cx, "ملف.txt");
+    h.disk.fail_archive_next(CallError::Cancelled);
+    h.task(cx, |e, cx| e.open_archived(&entry, cx));
+    assert!(h.notices().is_empty(), "{:?}", h.notices());
+    assert!(h.disk.opened().is_empty());
+}
+
 // ---- Disk images ----------------------------------------------------------------------------------------------------
 
 #[gpui_kit::test]

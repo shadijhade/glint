@@ -209,14 +209,6 @@ async fn busy_work<T>(
     result
 }
 
-/// What a failed small job tells: these notices say "cancelled" for a stopped one too.
-fn said(error: CallError) -> String {
-    match error {
-        CallError::Cancelled => "cancelled".to_string(),
-        CallError::Failed(message) => message,
-    }
-}
-
 /// The warning for files core left out: the first three by name, how many more, and the first one's reason.
 fn skipped_notice(skipped: &[Skipped], verb: SkippedVerb) -> ArchiveNotice {
     ArchiveNotice::Skipped {
@@ -566,7 +558,9 @@ impl Explorer {
             .await;
             let opened = match copy {
                 Ok(copy) => open_copy(&this, cx, &copy, &how).await,
-                Err(error) => Err(said(error)),
+                // Reading the archive was stopped: nothing to report.
+                Err(CallError::Cancelled) => Ok(()),
+                Err(CallError::Failed(message)) => Err(message),
             };
             if let Err(message) = opened {
                 this.update(cx, |_, cx| {
@@ -590,7 +584,8 @@ impl Explorer {
             .await;
             let opened = match copy {
                 Ok(copy) => open_copy(&this, cx, &copy, &OpenHow::Default).await,
-                Err(error) => Err(said(error)),
+                Err(CallError::Cancelled) => Ok(()),
+                Err(CallError::Failed(message)) => Err(message),
             };
             if let Err(message) = opened {
                 this.update(cx, |_, cx| {
@@ -631,11 +626,12 @@ impl Explorer {
                         navigation.await;
                     }
                 }
-                Err(error) => {
+                Err(CallError::Cancelled) => {}
+                Err(CallError::Failed(message)) => {
                     this.update(cx, |_, cx| {
                         cx.emit(ExplorerEvent::Archive(ArchiveNotice::Failed {
                             what: ArchiveFailure::Mount(name),
-                            message: said(error),
+                            message,
                         }));
                     })
                     .ok();
