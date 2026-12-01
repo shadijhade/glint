@@ -3,11 +3,12 @@
 
 use crate::host::Window;
 use crate::shell::{self, Error};
+use std::path::PathBuf;
 
 /// Windows' context menu for `paths` (in one folder) at a point in the window, in CSS pixels. The shell runs
 /// what's chosen, except Rename and Delete, which come back ("rename", "delete") for Glint's own, with
 /// Undo; "none" when nothing was chosen, otherwise the item's verb ("open", "7-zip.extract"…) or "other".
-pub async fn shell_menu(window: Window, paths: Vec<String>, x: f64, y: f64) -> Result<String, Error> {
+pub async fn shell_menu(window: Window, paths: Vec<PathBuf>, x: f64, y: f64) -> Result<String, Error> {
     let owner = shell::owner(&window);
     let scale = window.scale_factor().unwrap_or(1.0);
     let (x, y) = ((x * scale).round() as i32, (y * scale).round() as i32);
@@ -17,6 +18,7 @@ pub async fn shell_menu(window: Window, paths: Vec<String>, x: f64, y: f64) -> R
 mod imp {
     use super::Error;
     use std::cell::RefCell;
+    use std::path::PathBuf;
     use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, WPARAM};
     use windows::Win32::Graphics::Gdi::ClientToScreen;
     use windows::Win32::System::Com::IBindCtx;
@@ -87,7 +89,7 @@ mod imp {
     }
 
     /// Runs on the UI thread: the window that owns the menu gets its messages there, and COM is set up.
-    pub fn show(owner: isize, paths: &[String], x: i32, y: i32) -> Result<String, Error> {
+    pub fn show(owner: isize, paths: &[PathBuf], x: i32, y: i32) -> Result<String, Error> {
         let hwnd = HWND(owner as *mut _);
         // SAFETY: this is the UI thread, where COM is initialized and `hwnd`'s messages are handled. Each ID list comes
         // from `ILCreateFromPathW` and is freed once at the end; none that is null is used. The popup is destroyed
@@ -97,7 +99,7 @@ mod imp {
         unsafe {
             let pidls: Vec<*mut ITEMIDLIST> = paths
                 .iter()
-                .map(|p| ILCreateFromPathW(&HSTRING::from(p.as_str())))
+                .map(|p| ILCreateFromPathW(&HSTRING::from(p.as_os_str())))
                 .collect();
             let shown = (|| -> Result<String, Error> {
                 if pidls.is_empty() || pidls.iter().any(|p| p.is_null()) {

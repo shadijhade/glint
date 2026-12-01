@@ -757,9 +757,14 @@ impl MenuHost {
         let (x, y) = (f64::from(f32::from(at.x)), f64::from(f32::from(at.y)));
         let many = paths.len() > 1;
         cx.spawn_in(window, async move |_, cx| {
-            let verb = core_bridge::run(glint_core::shellmenu::shell_menu(main, paths, x, y))
-                .await
-                .and_then(|inner| inner.map_err(|e| e.to_string()));
+            let verb = core_bridge::run(glint_core::shellmenu::shell_menu(
+                main,
+                paths.into_iter().map(std::path::PathBuf::from).collect(),
+                x,
+                y,
+            ))
+            .await
+            .and_then(|inner| inner.map_err(|e| e.to_string()));
             let _ = cx.update(|window, cx| match verb {
                 // Rename and Delete are Glint's own, with Undo.
                 Ok(verb) if verb == "rename" || verb == "delete" => {
