@@ -413,7 +413,7 @@ impl PreviewPane {
                     let fresh = cx.new(|cx| EntryView::new(entry, Place::Pane, window, cx));
                     // A preview that is all there at once, or one Windows draws in a window of its own (it can't
                     // wait behind another), takes its place now; so does the first, with nothing to hold.
-                    let native = matches!(fresh.read(cx).body(), Some(Body::Shell(_)));
+                    let native = matches!(fresh.read(cx).body(), Some(Body::Shell));
                     if self.view.is_none() || native || fresh.read(cx).ready(cx) {
                         self.drop_incoming();
                         self.view = Some(fresh);

@@ -924,8 +924,10 @@ pub struct LaunchEvents;
 
 impl EventEmitter<LaunchEvent> for LaunchEvents {}
 
-/// The [`LaunchEvents`] entity, in a GPUI `Global`: `cx.global::<LaunchHub>().0`.
-pub struct LaunchHub(pub Entity<LaunchEvents>);
+/// Keeps the [`LaunchEvents`] entity alive for as long as the app runs.
+struct LaunchHub {
+    _events: Entity<LaunchEvents>,
+}
 
 impl Global for LaunchHub {}
 
@@ -937,11 +939,13 @@ impl Global for LaunchHub {}
 /// cx.subscribe(&hub, |workspace, _, event: &launch::LaunchEvent, cx| match event { ... }).detach();
 /// ```
 ///
-/// Returns the entity (also kept as [`LaunchHub`]). Without a running listener (this copy didn't win the
+/// Returns the entity, which lives as long as the app. Without a running listener (this copy didn't win the
 /// name, or [`begin`] wasn't called) the entity exists but never emits.
 pub fn init(cx: &mut App) -> Entity<LaunchEvents> {
     let events = cx.new(|_| LaunchEvents);
-    cx.set_global(LaunchHub(events.clone()));
+    cx.set_global(LaunchHub {
+        _events: events.clone(),
+    });
     let incoming = lock(&INSTANCE).as_ref().map(|endpoint| endpoint.incoming.clone());
     if let Some(incoming) = incoming {
         let sink = events.clone();

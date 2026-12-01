@@ -13,8 +13,6 @@ use crate::components::copy_queue::finished;
 use glint_core::queue::JobView;
 use glint_model::format::plural;
 use glint_model::paths::{base_name, parent_path, same_path};
-#[cfg(test)]
-use gpui_kit::Task;
 use gpui_kit::{AsyncApp, Context, WeakEntity};
 
 /// Adds a copy or move to the queue and says the panel should show.
@@ -39,20 +37,6 @@ pub(super) async fn queue_in(
 }
 
 impl Explorer {
-    /// Queues a copy or a move of `sources` into `dest`, and shows the queue. The queue runs it when the ones before it
-    /// are done, with Pause and Resume, checking the copies afterwards where Settings say.
-    #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
-    #[cfg(test)]
-    pub fn queue_files(
-        &mut self,
-        kind: QueueKind,
-        sources: Vec<String>,
-        dest: String,
-        cx: &mut Context<Self>,
-    ) -> Task<()> {
-        cx.spawn(async move |this, cx| queue_in(&this, cx, kind, sources, dest).await)
-    }
-
     /// Core's copy-queue event: every job as it is now. A job that went from running to finished is handled.
     pub(super) fn on_queue_event(&mut self, jobs: &[JobView], cx: &mut Context<Self>) {
         // The jobs as last told: only a job seen running before counts as newly finished (one first told as

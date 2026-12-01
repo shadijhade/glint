@@ -871,11 +871,6 @@ impl PdfView {
         view
     }
 
-    /// The file shown.
-    pub fn entry(&self) -> &FileEntry {
-        &self.entry
-    }
-
     /// What the view is doing: opening, asking for a password, failed, or showing pages.
     pub fn state(&self) -> &State {
         &self.state

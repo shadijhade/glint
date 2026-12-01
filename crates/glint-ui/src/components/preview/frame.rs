@@ -12,7 +12,7 @@
 //! `pair`): two files selected, or one against the other pane's. It is read when the selection moves.
 
 use super::cards::{ArchiveCard, FolderCard, LockedCard, Plain, PlainCard};
-use super::choose::{Body, Fallback, View, choose, effective_view, views};
+use super::choose::{Body, View, choose, effective_view, views};
 use super::data::DataPreview;
 use super::details::{has_details, map_link, rows};
 use super::hex::HexPreview;
@@ -259,11 +259,6 @@ impl EntryView {
         self.key.map(|key| key.body)
     }
 
-    /// The view shown.
-    pub fn view(&self) -> Option<View> {
-        self.key.map(|key| key.view)
-    }
-
     /// The previewer's view, once built.
     #[cfg(test)]
     pub fn body_view(&self) -> Option<&AnyView> {
@@ -361,11 +356,8 @@ impl EntryView {
             Body::Sheet => cx.new(|cx| SheetPreview::new(path, window, cx)).into(),
             Body::Player(kind) => cx.new(|cx| PlayerView::new(entry.clone(), kind, window, cx)).into(),
             Body::Pdf => cx.new(|cx| PdfView::new(entry.clone(), window, cx)).into(),
-            Body::Shell(fallback) => {
-                let under: AnyView = match fallback {
-                    Fallback::Icon => plain(Plain::Icon, cx),
-                    Fallback::Hex => cx.new(|cx| HexPreview::new(path, window, cx)).into(),
-                };
+            Body::Shell => {
+                let under = plain(Plain::Icon, cx);
                 let host = cx.new(|cx| ShellHost::new(&entry, claimant, false, under, cx));
                 host.into()
             }

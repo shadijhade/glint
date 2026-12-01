@@ -297,8 +297,6 @@ fn tab_data(explorer: &Explorer, id: TabId) -> TabData {
 #[derive(Clone, Debug)]
 pub struct DraggedTab {
     pub id: TabId,
-    /// The pane it came from.
-    pub from_pane: usize,
     name: SharedString,
     glyph: Glyph,
 }
@@ -913,7 +911,6 @@ impl TabStrip {
         });
         let drag = DraggedTab {
             id,
-            from_pane: pane,
             name: d.name.clone(),
             glyph: d.glyph,
         };

@@ -670,7 +670,7 @@ fn a_workbook_shows_a_table_or_windows_previewer(cx: &mut TestAppContext) {
     assert!(env.has("Table") && env.has("Previewer") && env.has("Hex"));
     // Previewer is the second button: Windows' own, over the icon.
     env.click(("preview-view", 1usize));
-    assert_eq!(env.body(), Some(Body::Shell(super::choose::Fallback::Icon)));
+    assert_eq!(env.body(), Some(Body::Shell));
     assert!(
         env.fake
             .logged()
@@ -861,7 +861,7 @@ fn the_host_follows_the_box_hides_for_dialogs_and_menus_and_lets_go_when_the_ite
     let _guard = testing::lock();
     let mut env = setup(cx);
     env.select("report.doc");
-    assert_eq!(env.body(), Some(Body::Shell(super::choose::Fallback::Icon)));
+    assert_eq!(env.body(), Some(Body::Shell));
     let path = env.path("report.doc");
     assert_eq!(env.fake.count(&format!("show {PANE} {path}")), 1);
     let first = env.fake.rect.get().expect("shown over a rectangle");
@@ -969,7 +969,7 @@ fn an_e_book_is_left_to_windows_previewer(cx: &mut TestAppContext) {
     let mut env = setup(cx);
     // Glint has no book reader: Windows' previewer is asked, over the file's icon.
     env.select("book.mobi");
-    assert_eq!(env.body(), Some(Body::Shell(super::choose::Fallback::Icon)));
+    assert_eq!(env.body(), Some(Body::Shell));
     assert!(
         env.fake
             .logged()

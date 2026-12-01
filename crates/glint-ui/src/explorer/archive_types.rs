@@ -46,12 +46,11 @@ impl CompressFormat {
 
 /// Why files are extracted (`purpose` of `archive_stage`): `Copy` for a copy made here (deleted after, with
 /// [`Source::unstage`](super::Source::unstage)), `Out` for the clipboard or a drag (Glint deletes those once
-/// they are off the clipboard, itself), `Open` for a remote's file downloaded to be opened.
+/// they are off the clipboard, itself).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum StagePurpose {
     Copy,
     Out,
-    Open,
 }
 
 impl StagePurpose {
@@ -60,7 +59,6 @@ impl StagePurpose {
         match self {
             StagePurpose::Copy => "copy",
             StagePurpose::Out => "out",
-            StagePurpose::Open => "open",
         }
     }
 }

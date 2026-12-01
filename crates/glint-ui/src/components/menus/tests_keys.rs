@@ -29,7 +29,6 @@ fn command_key(command: Command) -> &'static str {
         Command::Paste => "cmd:paste",
         Command::CopyPath => "cmd:copy-path",
         Command::Delete => "cmd:delete",
-        Command::DeletePermanently => "cmd:delete-permanently",
         Command::Undo => "cmd:undo",
         Command::SelectAll => "cmd:select-all",
         Command::Refresh => "cmd:refresh",
@@ -114,7 +113,6 @@ fn event_key(event: &MenuEvent) -> Option<String> {
             }
         }
         MenuEvent::Compare { .. } => "do:compare",
-        MenuEvent::SetTags { .. } => "do:tags",
         MenuEvent::EditTags { .. } => "do:edit-tags",
         MenuEvent::SetLabel { .. } => "do:label",
         MenuEvent::EditComment { .. } => "do:comment",
@@ -157,13 +155,6 @@ fn event_key(event: &MenuEvent) -> Option<String> {
         MenuEvent::RemoveConnection { .. } => "do:remove-connection",
         MenuEvent::Unblock { .. } => "do:unblock",
         MenuEvent::CopyTextIn { .. } => "do:copy-text-in",
-        MenuEvent::SendTo { moving, .. } => {
-            if *moving {
-                "do:move-to"
-            } else {
-                "do:copy-to"
-            }
-        }
         MenuEvent::ChooseSendTo { moving, .. } => {
             if *moving {
                 "do:move-to-choose"

@@ -499,16 +499,6 @@ impl DataTree {
         this
     }
 
-    /// The file shown.
-    pub fn path(&self) -> &str {
-        &self.path
-    }
-
-    /// Reads the file again (it changed on disk).
-    pub fn reload(&mut self, cx: &mut Context<Self>) {
-        self.query(cx);
-    }
-
     /// The values the filter gave.
     fn values(&self) -> &[JsonValue] {
         match &self.answer {
@@ -1212,12 +1202,7 @@ pub struct TableViewer {
 }
 
 impl TableViewer {
-    /// The table of the delimited file at `path`.
-    pub fn new(path: String, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        Self::with_source(path, core_data_source(), window, cx)
-    }
-
-    /// [`TableViewer::new`] reading through `source` (tests pass fakes).
+    /// The table of the delimited file at `path`, read through `source` (tests pass fakes).
     pub fn with_source(path: String, source: DataSource, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let filter = cx.new(|cx| InputState::new(window, cx).placeholder(t!("Filter rows…")));
         let events = cx.subscribe(&filter, |this, _, event: &InputEvent, cx| {
@@ -1239,11 +1224,6 @@ impl TableViewer {
         };
         this.read(window, cx);
         this
-    }
-
-    /// The file shown.
-    pub fn path(&self) -> &str {
-        &self.path
     }
 
     /// The rows the grid shows now, as text.
@@ -1549,11 +1529,6 @@ impl DataPreview {
             None => Shown::Neither,
         };
         Self { path, shown }
-    }
-
-    /// The file shown.
-    pub fn path(&self) -> &str {
-        &self.path
     }
 
     /// Scrolls the preview a page (Page Down and Page Up in Quick Look). Returns whether it moved.

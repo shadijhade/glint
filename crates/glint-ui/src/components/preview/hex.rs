@@ -250,11 +250,6 @@ impl HexPreview {
         &self.path
     }
 
-    /// Reads the file again (it changed on disk).
-    pub fn reload(&mut self, cx: &mut Context<Self>) {
-        self.start(cx);
-    }
-
     /// Scrolls the rows a page (Page Down and Page Up in Quick Look). Returns whether it moved.
     pub fn page(&mut self, down: bool, cx: &mut Context<Self>) -> bool {
         let moved = page_list(&self.scroll, down);

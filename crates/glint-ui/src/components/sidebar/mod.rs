@@ -94,13 +94,6 @@ pub enum SidebarEvent {
     RunSavedSearch(SavedSearch),
     /// "Add a connection" was clicked; the window opens the connection dialog.
     AddConnection,
-    /// No longer emitted: "Edit the connection…" is the shared menu's `MenuEvent::EditConnection` now. Kept only
-    /// until the window's match on this enum drops it.
-    EditRemote(String),
-    /// No longer emitted: "Remove the connection…" is the shared menu's `MenuEvent::RemoveConnection` now.
-    RemoveRemote(String),
-    /// No longer emitted: "Search text" is the shared menu's `MenuEvent::SearchText` now.
-    SearchText(String),
 }
 
 /// What else the sidebar asks its owner for. A second type, so adding to it never breaks the window's exhaustive

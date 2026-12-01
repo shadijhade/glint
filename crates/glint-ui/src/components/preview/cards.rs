@@ -240,11 +240,6 @@ impl ArchiveCard {
             _task: task,
         }
     }
-
-    /// What it holds, once read.
-    pub fn facts(&self) -> Option<&Result<ArchiveFacts, String>> {
-        self.facts.as_ref()
-    }
 }
 
 impl Render for ArchiveCard {

@@ -178,16 +178,6 @@ impl BasketDrawer {
         self.open
     }
 
-    /// Where the keyboard goes while the drawer is open.
-    pub fn focus_handle(&self) -> &FocusHandle {
-        &self.focus
-    }
-
-    /// What the basket holds, as the drawer shows it.
-    pub fn items(&self) -> &[String] {
-        &self.paths
-    }
-
     /// The item the keyboard is on.
     pub fn cursor(&self) -> usize {
         self.cursor
@@ -229,15 +219,6 @@ impl BasketDrawer {
         };
         let file = |path: &String| self.entries.get(path).is_some_and(|entry| !entry.dir);
         (file(left) && file(right)).then(|| (left.clone(), right.clone()))
-    }
-
-    /// Opens the drawer (it keeps the keyboard) or closes it. With nothing in the basket it stays shut.
-    pub fn toggle(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.open {
-            self.close(window, cx);
-        } else {
-            self.open(window, cx);
-        }
     }
 
     /// Opens the drawer.

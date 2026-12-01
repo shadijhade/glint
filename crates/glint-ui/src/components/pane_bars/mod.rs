@@ -235,11 +235,6 @@ impl PaneBars {
         }
     }
 
-    /// The pane these bars are over.
-    pub fn pane(&self) -> usize {
-        self.pane
-    }
-
     /// Which bar the pane shows now.
     pub fn bar(&self, cx: &App) -> Bar {
         #[cfg(test)]

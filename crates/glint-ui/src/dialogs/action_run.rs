@@ -289,28 +289,13 @@ pub fn tools_model(cx: &mut App) -> Option<Entity<Tools>> {
 /// The tools a dialog needs and the cards that install them.
 pub struct Tooling {
     tools: Option<Entity<Tools>>,
-    /// Tests say which tools are there instead (the settings' `Backend` can't be faked from outside it:
-    /// a fake `Fetch` can be written now that settings/mod.rs exports it, but nothing does yet).
-    #[cfg(test)]
-    forced: Option<Vec<&'static str>>,
 }
 
 impl Tooling {
     /// Looks for the tools through `backend`; with none (nothing to wait for) every tool counts as there.
     pub fn from_backend<V: 'static>(backend: Option<Arc<dyn SettingsBackend>>, cx: &mut Context<V>) -> Self {
         let tools = backend.map(|backend| cx.new(|cx| Tools::new(backend, cx)));
-        Self {
-            tools,
-            #[cfg(test)]
-            forced: None,
-        }
-    }
-
-    /// A tooling whose tools are never found, so [`Tooling::ready`] stays false (the state before the first look
-    /// for the tools, or with one missing).
-    #[cfg(test)]
-    pub fn never() -> Self {
-        Self::with(&[])
+        Self { tools }
     }
 
     /// Runs `on_change` whenever the tools are looked for again or one is installed. Keep the subscription.
@@ -323,21 +308,8 @@ impl Tooling {
         Some(cx.observe(tools, move |this, _, cx| on_change(this, cx)))
     }
 
-    /// A tooling in which exactly the tools `ids` are installed (tests).
-    #[cfg(test)]
-    pub fn with(ids: &[&'static str]) -> Self {
-        Self {
-            tools: None,
-            forced: Some(ids.to_vec()),
-        }
-    }
-
     /// Whether the tool `id` is there (`!!tool?.origin`); false until the tools are known.
     pub fn ready(&self, id: &str, cx: &App) -> bool {
-        #[cfg(test)]
-        if let Some(forced) = &self.forced {
-            return forced.contains(&id);
-        }
         match &self.tools {
             // With no tools model at all, every tool counts as there (a dialog started without core's tools, as in
             // the tests that don't care).

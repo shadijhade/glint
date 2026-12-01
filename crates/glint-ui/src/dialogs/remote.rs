@@ -13,8 +13,8 @@
 //!
 //! **How it is wired.**
 //! - Sidebar `SidebarEvent::AddConnection` (and Ctrl+K's "Add a remote connection"): `open_add(window, cx)`.
-//! - `MenuEvent::EditConnection { id }` (and `SidebarEvent::EditRemote(id)`, no longer emitted): `open_edit(window, cx, id)`.
-//! - `MenuEvent::RemoveConnection { id }` (and `SidebarEvent::RemoveRemote(id)`): `remove_remote(window, cx, id)`.
+//! - `MenuEvent::EditConnection { id }`: `open_edit(window, cx, id)`.
+//! - `MenuEvent::RemoveConnection { id }`: `remove_remote(window, cx, id)`.
 //! - `FileListEvent::SignInToShare { path }`: `sign_in_to_share(window, cx, path)`.
 //! - At start, and whenever `AppState.remotes` changes elsewhere: `remote::push_to_core(cx)`. (This file calls it after
 //!   each change it makes itself.)

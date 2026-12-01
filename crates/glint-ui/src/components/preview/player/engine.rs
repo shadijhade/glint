@@ -31,8 +31,6 @@ pub enum Command {
     Muted(bool),
     /// How fast it plays (1 is normal speed).
     Rate(f64),
-    /// Pause by itself on reaching this time (the Trim bar's end), or stop doing so.
-    StopAt(Option<f64>),
     /// The biggest box, in device pixels, a picture is wanted in: the engine scales to it on the GPU, so what is
     /// copied out grows with the preview, not with the video.
     Frame {

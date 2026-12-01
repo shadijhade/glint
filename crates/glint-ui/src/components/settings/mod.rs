@@ -3,8 +3,9 @@
 //! **How it shows.** A dialog of the window's dialog layer (54 rem wide, at most 85% of the window high): a side
 //! list on the left, with a search box over its pages in groups (Look, Browse, Search, Connect, Glint), and one page
 //! at a time on the right, under a header that says what the page is for. It opens on the Overview ([`overview`]):
-//! how Glint is set up (instant search, tools, updates, theme). [`open`] shows it and [`open_at`] opens the page with a section (`"settings-about"`,
-//! where an update installs). Escape or a click outside closes it. Wire it to `actions::OpenSettings`.
+//! how Glint is set up (instant search, tools, updates, theme). [`open_at`] shows it, or opens the page with a
+//! section (`"settings-about"`, where an update installs). Escape or a click outside closes it. Wire it to
+//! `actions::OpenSettings`.
 //!
 //! **Search.** Typing in the box lists the settings whose names or other words match (`pages::find`); choosing one
 //! opens its page with the row marked for a moment and scrolled into view. Ctrl+F goes to the box.
@@ -801,13 +802,7 @@ pub fn handed_to_main(window: &mut Window, cx: &mut App, section: Option<&str>) 
     true
 }
 
-/// Opens Settings at the top (the `OpenSettings` action, Ctrl+, and the toolbar's gear). If it is already open,
-/// that one is returned.
-pub fn open(window: &mut Window, cx: &mut App) -> Entity<SettingsView> {
-    open_at(window, cx, None)
-}
-
-/// Opens Settings scrolled to `section` ("settings-about"; [`ABOUT`]). The returned view takes
+/// Opens Settings at the top, or scrolled to `section` ("settings-about"; [`ABOUT`]). The returned view takes
 /// [`SettingsView::set_quick_taken`].
 pub fn open_at(window: &mut Window, cx: &mut App, section: Option<&str>) -> Entity<SettingsView> {
     let backend = app_backend(cx);

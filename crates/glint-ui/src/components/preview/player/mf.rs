@@ -329,7 +329,6 @@ struct Session<'a> {
     /// The box a picture is wanted in, in device pixels.
     want: (u32, u32),
     playing: bool,
-    stop_at: Option<f64>,
     last_time: Instant,
     /// Until when fresh pictures are looked for even though nothing plays.
     settle_until: Option<Instant>,
@@ -400,7 +399,6 @@ impl<'a> Session<'a> {
                 native: (0, 0),
                 want: (0, 0),
                 playing: false,
-                stop_at: None,
                 last_time: Instant::now(),
                 settle_until: None,
                 closing: false,
@@ -480,7 +478,6 @@ impl<'a> Session<'a> {
                     let _ = self.engine.SetDefaultPlaybackRate(rate);
                     let _ = self.engine.SetPlaybackRate(rate);
                 }
-                Command::StopAt(at) => self.stop_at = at,
                 Command::Frame { width, height } => {
                     if self.want != (width, height) {
                         self.want = (width, height);
@@ -570,20 +567,10 @@ impl<'a> Session<'a> {
             .emit(Event::Time(if now.is_finite() { now.max(0.) } else { 0. }));
     }
 
-    /// Once a poll: the time, the Trim bar's stop, the next picture.
+    /// Once a poll: the time, the next picture.
     fn tick(&mut self) {
-        if self.playing {
-            if let Some(end) = self.stop_at {
-                // SAFETY: as above.
-                let now = unsafe { self.engine.GetCurrentTime() };
-                if now >= end {
-                    // SAFETY: as above.
-                    let _ = unsafe { self.engine.Pause() };
-                }
-            }
-            if self.last_time.elapsed() >= TIME_EVERY {
-                self.tell_time();
-            }
+        if self.playing && self.last_time.elapsed() >= TIME_EVERY {
+            self.tell_time();
         }
         if self.video && (self.playing || self.settling()) {
             self.show(false);
@@ -703,19 +690,14 @@ pub fn bgra_image(width: u32, height: u32, bytes: Vec<u8>) -> Option<Arc<RenderI
 }
 
 /// A batch of messages with what a later message makes pointless dropped: of several seeks only the last matters
-/// (a drag on the seek bar sends many), likewise the box, the volume, the speed and the stop. The order of the
-/// rest is kept.
+/// (a drag on the seek bar sends many), likewise the box, the volume and the speed. The order of the rest is kept.
 fn coalesce(batch: Vec<Msg>) -> Vec<Msg> {
     let same = |a: &Msg, b: &Msg| match (a, b) {
         (Msg::Command(a), Msg::Command(b)) => {
             std::mem::discriminant(a) == std::mem::discriminant(b)
                 && matches!(
                     a,
-                    Command::Seek(_)
-                        | Command::Frame { .. }
-                        | Command::Volume(_)
-                        | Command::Rate(_)
-                        | Command::StopAt(_)
+                    Command::Seek(_) | Command::Frame { .. } | Command::Volume(_) | Command::Rate(_)
                 )
         }
         _ => false,

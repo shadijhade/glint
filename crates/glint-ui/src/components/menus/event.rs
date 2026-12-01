@@ -100,12 +100,6 @@ pub enum MenuEvent {
     Compare { left: String, right: String },
 
     // ---- Tags ----
-    /// A color tag toggled.
-    SetTags {
-        paths: Vec<String>,
-        add: Vec<String>,
-        remove: Vec<String>,
-    },
     /// "Edit tags…".
     EditTags { paths: Vec<String> },
     /// One of the labels' dots pressed, or none.
@@ -172,12 +166,6 @@ pub enum MenuEvent {
     Unblock { paths: Vec<String> },
     /// "Copy the text in it": the text Windows reads in a picture, to the clipboard.
     CopyTextIn { path: String },
-    /// "Move or copy to" a folder used before: these items go to `folder`.
-    SendTo {
-        paths: Vec<String>,
-        folder: String,
-        moving: bool,
-    },
-    /// "Choose a folder…" under "Move or copy to": asks where, then as [`MenuEvent::SendTo`].
+    /// "Choose a folder…" under "Move or copy to": asks where these items go.
     ChooseSendTo { paths: Vec<String>, moving: bool },
 }

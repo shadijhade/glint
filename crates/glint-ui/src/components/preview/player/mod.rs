@@ -244,11 +244,6 @@ impl PlayerView {
 
     // ---- What the tests and the pane ask -------------------------------------------------------------
 
-    /// The file.
-    pub fn entry(&self) -> &FileEntry {
-        &self.entry
-    }
-
     /// Where it is, in seconds.
     pub fn position(&self) -> f64 {
         if self.drag == Some(Drag::Seek) {
@@ -273,11 +268,6 @@ impl PlayerView {
     #[cfg(test)]
     pub fn is_ended(&self) -> bool {
         self.ended
-    }
-
-    /// The volume, 0 to 1.
-    pub fn volume(&self) -> f64 {
-        self.volume
     }
 
     /// Whether it is muted.

@@ -38,15 +38,6 @@ pub struct ViewChoice {
     pub title: SharedString,
 }
 
-/// The Windows previewer's stand-in while it loads, and when there is none.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Fallback {
-    /// The kind's icon, large.
-    Icon,
-    /// The file's bytes.
-    Hex,
-}
-
 /// What is drawn for a file.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Body {
@@ -77,8 +68,8 @@ pub enum Body {
     Player(PlayerKind),
     /// PDF pages drawn with Windows.Data.Pdf (`preview::pdf`; a copy first for one in an archive).
     Pdf,
-    /// Windows' own previewer for the type, over `fallback`.
-    Shell(Fallback),
+    /// Windows' own previewer for the type, over the kind's icon.
+    Shell,
     /// The kind's icon and nothing else.
     Icon,
 }
@@ -201,7 +192,7 @@ pub fn choose(entry: &FileEntry, view: View) -> Body {
     if is_sheet(entry) {
         // A workbook's Previewer view is Windows' own, over its icon.
         return if source && is_workbook(entry) {
-            Body::Shell(Fallback::Icon)
+            Body::Shell
         } else {
             Body::Sheet
         };
@@ -218,7 +209,7 @@ pub fn choose(entry: &FileEntry, view: View) -> Body {
     }
     // Word, Excel, PowerPoint, fonts…: Windows' own previewer, where there's one.
     if !archived {
-        return Body::Shell(Fallback::Icon);
+        return Body::Shell;
     }
     Body::Icon
 }
@@ -263,14 +254,14 @@ mod tests {
         assert_eq!(body("graph.dot"), Body::Text);
         assert_eq!(body("graph.gv"), Body::Text);
         assert_eq!(body("flow.mmd"), Body::Text);
-        assert_eq!(body("letter.doc"), Body::Shell(Fallback::Icon));
-        assert_eq!(body("letter.docx"), Body::Shell(Fallback::Icon));
-        assert_eq!(body("tool.exe"), Body::Shell(Fallback::Icon));
+        assert_eq!(body("letter.doc"), Body::Shell);
+        assert_eq!(body("letter.docx"), Body::Shell);
+        assert_eq!(body("tool.exe"), Body::Shell);
         // Notebooks, contacts and calendars are text.
         assert_eq!(body("lab.ipynb"), Body::Text);
         assert_eq!(body("card.vcf"), Body::Text);
         assert_eq!(body("invite.ics"), Body::Text);
-        assert_eq!(body("font.ttf"), Body::Shell(Fallback::Icon));
+        assert_eq!(body("font.ttf"), Body::Shell);
     }
 
     #[test]
@@ -279,7 +270,7 @@ mod tests {
         // Glint has no book reader: the kinds it knows are Windows' previewer over the icon, with no view of
         // their own beyond the file as it is.
         for book in ["book.epub", "book.mobi", "book.azw3", "comic.cbz"] {
-            assert_eq!(body_of(book), Body::Shell(Fallback::Icon), "{book}");
+            assert_eq!(body_of(book), Body::Shell, "{book}");
             let entry = file("C:\\x", book, 10, 1);
             assert_eq!(
                 labels(&entry),
@@ -375,7 +366,7 @@ mod tests {
             pairs(&[(View::File, "Table"), (View::Source, "Previewer"), (View::Hex, "Hex")])
         );
         assert_eq!(choose(&book, View::File), Body::Sheet);
-        assert_eq!(choose(&book, View::Source), Body::Shell(Fallback::Icon));
+        assert_eq!(choose(&book, View::Source), Body::Shell);
     }
 
     #[test]

@@ -93,23 +93,6 @@ impl XRay {
         this
     }
 
-    pub fn path(&self) -> &str {
-        &self.path
-    }
-
-    pub fn load(&self) -> &Load {
-        &self.load
-    }
-
-    /// Whether the whole file is (being) hashed.
-    pub fn full(&self) -> bool {
-        self.full
-    }
-
-    pub fn report(&self) -> Option<&FileXRayReport> {
-        self.report.as_ref()
-    }
-
     /// Reads the file again; `full` hashes all of it.
     pub fn inspect(&mut self, full: bool, cx: &mut Context<Self>) {
         self.run += 1;

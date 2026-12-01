@@ -133,8 +133,6 @@ pub enum FileListEvent {
     SignInToShare { path: String },
     /// "Wake …" on a share whose server doesn't answer: a Wake-on-LAN packet to it.
     WakeServer { path: String },
-    /// "Search subfolders too" under a filter that matched nothing.
-    SearchSubfolders { query: String },
     /// The zoom (Ctrl+wheel, a pinch) went in: the folder is shown as the grid, at its smallest tiles, with the
     /// item the pointer was over (`anchor`) where it was.
     ZoomIn { anchor: Option<crate::stage::Anchor> },
@@ -643,11 +641,6 @@ impl FileList {
             pretend_renaming: None,
             _subscriptions: subscriptions,
         }
-    }
-
-    /// Which pane this list shows.
-    pub fn pane(&self) -> usize {
-        self.pane
     }
 
     /// Where the row of `path` is drawn, among the rows drawn last: its picture and the start of its name, which

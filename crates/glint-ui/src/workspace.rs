@@ -988,9 +988,6 @@ impl Workspace {
                 Self::explorer(cx, |e, cx| e.run_saved_search(saved, cx).detach())
             }
             SidebarEvent::AddConnection => dialogs::remote::open_add(window, cx),
-            SidebarEvent::EditRemote(id) => dialogs::remote::open_edit(window, cx, id.clone()),
-            SidebarEvent::RemoveRemote(id) => dialogs::remote::remove_remote(window, cx, id.clone()),
-            SidebarEvent::SearchText(folder) => self.search_in(folder, window, cx),
         }
     }
 
@@ -1031,9 +1028,6 @@ impl Workspace {
                 let path = e.tab(tab).map(|t| t.path.clone()).unwrap_or_default();
                 e.reset_folder_view(&path, cx)
             }),
-            FileListEvent::SearchSubfolders { query } => {
-                Self::explorer(cx, |e, cx| e.run_find(query, explorer::Wider::default(), cx).detach())
-            }
             FileListEvent::ZoomIn { anchor } => self.zoom_view(pane, true, anchor.clone(), cx),
             FileListEvent::Limit { inward } => self.bump(pane, *inward, window, cx),
             FileListEvent::FileLego(recipe) => Self::run_file_lego(recipe.clone(), window, cx),
@@ -1278,9 +1272,6 @@ impl Workspace {
             MenuEvent::PreviousVersions { path } => Self::previous_versions(path.clone(), window, cx),
             MenuEvent::History { folder } => dialogs::history::open(window, cx, folder),
             MenuEvent::EditTags { paths } => dialogs::tags::open(window, cx, paths.clone()),
-            MenuEvent::SetTags { paths, add, remove } => {
-                dialogs::tags::set_tags(window, cx, paths.clone(), add.clone(), remove.clone())
-            }
             // Marks.
             MenuEvent::SetLabel { paths, label } => crate::marking::set_label(paths.clone(), label.clone(), window, cx),
             MenuEvent::EditComment { paths } => dialogs::comment::open(window, cx, paths.clone()),
@@ -1374,7 +1365,6 @@ impl Workspace {
             // What Glint knows.
             MenuEvent::Unblock { paths } => Self::unblock(paths.clone(), window, cx),
             MenuEvent::CopyTextIn { path } => Self::copy_text_in(path.clone(), window, cx),
-            MenuEvent::SendTo { paths, folder, moving } => Self::send_to(paths.clone(), folder.clone(), *moving, cx),
             MenuEvent::ChooseSendTo { paths, moving } => Self::choose_send_to(paths.clone(), *moving, window, cx),
         }
     }

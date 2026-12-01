@@ -343,11 +343,6 @@ impl CompareBar {
         }
     }
 
-    /// The pane this bar is over.
-    pub fn pane(&self) -> usize {
-        self.pane
-    }
-
     /// Which bar the pane shows now.
     pub fn bar(&self, cx: &App) -> Bar {
         bar_of(self.explorer.read(cx), self.pane)

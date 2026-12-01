@@ -54,8 +54,6 @@ pub mod size {
     pub const XS: Rems = rems(0.75);
     /// `text-sm`: 14 px.
     pub const SM: Rems = rems(0.875);
-    /// `text-base`: 16 px.
-    pub const BASE: Rems = rems(1.);
     /// `rounded-sm`.
     pub const RADIUS_SM: Pixels = px(4.);
     /// `rounded-md`: buttons and fields.
@@ -370,16 +368,14 @@ pub struct Tokens {
     pub border: Hsla,
     pub input: Hsla,
     pub ring: Hsla,
-    /// Text fields: their fill, the fill while typing, and the darker bottom edge Fluent gives them.
+    /// Text fields: their fill, and the fill while typing.
     pub field: Hsla,
     pub field_focus: Hsla,
-    pub field_edge: Hsla,
     /// Good news (emerald-600 / emerald-400 in dark): "Healthy".
     pub success: Hsla,
     /// Attention (amber-600 / amber-400 in dark): "Needs a look".
     pub warning: Hsla,
     /// Preview syntax colors (GitHub's light and dark).
-    pub tk_comment: Hsla,
     pub tk_keyword: Hsla,
     pub tk_string: Hsla,
     pub tk_number: Hsla,
@@ -423,10 +419,8 @@ impl Tokens {
             ring: primary,
             field: hsl(0., 0., 100.),
             field_focus: hsl(0., 0., 100.),
-            field_edge: hsl(240., 4., 58.),
             success: hex(0x059669),
             warning: hex(0xd97706),
-            tk_comment: hex(0x6a737d),
             tk_keyword: hex(0xd73a49),
             tk_string: hex(0x032f62),
             tk_number: hex(0x005cc5),
@@ -471,10 +465,8 @@ impl Tokens {
             input: hsl(240., 5., 26.),
             field: hsl(240., 6., 14.5),
             field_focus: hsl(240., 7., 8.5),
-            field_edge: hsl(240., 4., 44.),
             success: hex(0x34d399),
             warning: hex(0xfbbf24),
-            tk_comment: hex(0x8b949e),
             tk_keyword: hex(0xff7b72),
             tk_string: hex(0xa5d6ff),
             tk_number: hex(0x79c0ff),

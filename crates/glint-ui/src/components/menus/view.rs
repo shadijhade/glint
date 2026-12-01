@@ -350,12 +350,6 @@ impl MenuView {
         }
     }
 
-    /// The name of the flyout the keyboard is in, for tests.
-    #[cfg(test)]
-    pub fn flyout_title(&self) -> Option<SharedString> {
-        self.levels.get(self.active).and_then(|l| l.title.clone())
-    }
-
     // ---- Moving -----------------------------------------------------------------------------------------
 
     /// Where the child of the column's scroll list for `stop` is; none for what stays put above it.

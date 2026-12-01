@@ -413,7 +413,7 @@ fn a_song_with_no_cover_shows_its_icon_and_a_huge_recording_has_no_waveform(cx: 
     assert!(env.read(|v| v.waveform().is_none()), "no bars is no waveform");
 }
 
-// ---- Trim -------------------------------------------------------------------------------------------------
+// ---- Files in an archive ----------------------------------------------------------------------------------
 
 #[gpui_kit::test]
 fn a_file_in_an_archive_has_no_waveform(cx: &mut TestAppContext) {

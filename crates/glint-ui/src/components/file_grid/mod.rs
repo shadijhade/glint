@@ -384,11 +384,6 @@ impl FileGrid {
         }
     }
 
-    /// The pane this grid shows.
-    pub fn pane(&self) -> usize {
-        self.pane
-    }
-
     /// Where the tile of `path` is drawn, among the tiles drawn last: where a flight into a folder begins and one
     /// out of it ends ([`crate::stage`]). None when it is not among them or is scrolled out of sight.
     pub fn spot_of(&self, path: &str) -> Option<Bounds<Pixels>> {

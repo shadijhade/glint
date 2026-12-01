@@ -114,12 +114,6 @@ pub fn toggle(cx: &mut App, tab: TabId) {
     usage.update(cx, |usage, cx| usage.toggle(tab, cx));
 }
 
-/// Maps the tab's folder again, reading it again first (F5).
-pub fn refresh(cx: &mut App, tab: TabId) {
-    let usage = shared(cx);
-    usage.update(cx, |usage, cx| usage.refresh(tab, cx));
-}
-
 // ---- The status bar -------------------------------------------------------------------------------------
 
 /// What the status bar's right side says while a tab shows its map.
@@ -345,11 +339,6 @@ impl DiskUsage {
     /// The handle the window gives the keyboard to.
     pub fn focus_handle(&self) -> &FocusHandle {
         &self.focus
-    }
-
-    /// The pane this shows.
-    pub fn pane(&self) -> usize {
-        self.pane
     }
 
     /// The color mode in use (T goes round them).

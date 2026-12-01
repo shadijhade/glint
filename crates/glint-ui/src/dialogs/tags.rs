@@ -10,10 +10,9 @@
 //! so tests inject a fake.
 //!
 //! **How it is wired.** The menus emit `MenuEvent::EditTags { paths }`: call
-//! `dialogs::tags::open(window, cx, paths)`. They emit `MenuEvent::SetTags { paths, add, remove }` for a color
-//! tag toggled: call `dialogs::tags::set_tags(window, cx, paths, add, remove)`. Whoever draws tag dots in the
-//! file list reads the tags itself (`glint_core::tags::tags_read`, a batch of the rows on screen) and
-//! subscribes to the [`TagsChanged`] event of [`hub`] to read the changed paths again.
+//! `dialogs::tags::open(window, cx, paths)`. Whoever draws tag dots in the file list reads the tags itself
+//! (`glint_core::tags::tags_read`, a batch of the rows on screen) and subscribes to the [`TagsChanged`] event of
+//! [`hub`] to read the changed paths again.
 
 use crate::explorer::{self, UndoAction, UndoId};
 use crate::kit::prelude::*;

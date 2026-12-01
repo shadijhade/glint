@@ -126,30 +126,11 @@ impl SheetPreview {
         this
     }
 
-    /// The file shown.
-    pub fn path(&self) -> &str {
-        &self.path
-    }
-
-    /// Reads the sheet again (the file changed on disk).
-    pub fn reload(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.read(window, cx);
-    }
-
     /// The sheet showing (its position among the sheets that aren't hidden), once read.
     pub fn sheet_index(&self) -> Option<usize> {
         match &self.load {
             Load::Ready { sheet, .. } => Some(sheet.sheet),
             _ => None,
-        }
-    }
-
-    /// The names of the sheets there are to pick from.
-    #[cfg(test)]
-    pub fn sheet_names(&self) -> Vec<String> {
-        match &self.load {
-            Load::Ready { sheet, .. } => sheet.sheets.clone(),
-            _ => Vec::new(),
         }
     }
 

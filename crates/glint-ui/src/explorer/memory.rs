@@ -73,11 +73,6 @@ impl Memory {
         self.app.folder_views.get(&path.to_lowercase())
     }
 
-    /// Every folder's own view.
-    pub fn folder_views(&self) -> &OrderedMap<FolderView> {
-        &self.app.folder_views
-    }
-
     pub(super) fn set_last_folder(&mut self, path: &str) -> bool {
         if self.app.last_folder.as_deref() == Some(path) {
             return false;

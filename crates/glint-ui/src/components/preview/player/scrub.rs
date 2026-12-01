@@ -151,11 +151,6 @@ impl Scrub {
         }
     }
 
-    /// Video file path this scrub overlay belongs to.
-    pub fn path(&self) -> &str {
-        &self.path
-    }
-
     /// Normalized `[0..0.999]` cursor fraction across the tile, accounting for RTL mirroring.
     fn fraction(&self, x: Pixels) -> Option<f32> {
         let area = self.area.get();

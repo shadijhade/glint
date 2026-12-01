@@ -186,12 +186,6 @@ struct Heard {
 }
 
 impl Explorer {
-    /// The words the active tab's search looks for inside files, when it does or could.
-    #[cfg(test)]
-    pub fn inside_of(&self, tab: TabId) -> Option<&Inside> {
-        self.tabs.get(&tab)?.find.as_ref().map(|find| &find.inside)
-    }
-
     /// Starts looking inside the files for the words of `tab`'s search, replacing any content search that runs.
     /// Nothing when the tab shows no search, the search has no words, or the place can't be searched.
     /// `wider` carries the same "without the limit" and "skipping nothing" the name search was given.

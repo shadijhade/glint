@@ -265,11 +265,6 @@ impl History {
         self.span
     }
 
-    /// The last answer, if the service gave one.
-    pub fn answer(&self) -> Option<&HistoryAnswer> {
-        self.answer.as_deref()
-    }
-
     /// The last answer, shared (a clone of the pointer, not of the events).
     pub fn answer_shared(&self) -> Option<Rc<HistoryAnswer>> {
         self.answer.clone()

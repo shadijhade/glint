@@ -389,11 +389,6 @@ impl MenuHost {
         self.open.as_ref().map(|o| &o.view)
     }
 
-    /// What the menus read besides the explorer.
-    pub fn data(&self) -> &MenuData {
-        &self.data
-    }
-
     /// Closes the menu without choosing anything.
     pub fn close(&mut self, cx: &mut Context<Self>) {
         self.opening = self.opening.wrapping_add(1);

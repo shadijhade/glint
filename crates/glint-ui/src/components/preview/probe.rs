@@ -85,14 +85,6 @@ impl TextProbe {
         }
     }
 
-    /// The text view once built.
-    pub fn view(&self) -> Option<&AnyView> {
-        match &self.state {
-            Probed::Text(view) => Some(view),
-            _ => None,
-        }
-    }
-
     fn probed(
         &mut self,
         kind: As,

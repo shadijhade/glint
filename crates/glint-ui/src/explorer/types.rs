@@ -54,17 +54,6 @@ pub enum KnownId {
 }
 
 impl KnownId {
-    /// Every known folder, in the sidebar's order.
-    pub const ALL: [KnownId; 7] = [
-        KnownId::Home,
-        KnownId::Desktop,
-        KnownId::Documents,
-        KnownId::Downloads,
-        KnownId::Pictures,
-        KnownId::Music,
-        KnownId::Videos,
-    ];
-
     /// The name the sidebar shows, in English (the view translates it).
     pub fn name(self) -> &'static str {
         match self {

@@ -313,11 +313,6 @@ impl ImportDialog {
         }
     }
 
-    /// What was chosen so far.
-    pub fn options(&self) -> &ImportOptions {
-        &self.options
-    }
-
     /// Whether a plan is being asked for.
     pub fn is_busy(&self) -> bool {
         self.pending || matches!(self.phase, Phase::Reading)

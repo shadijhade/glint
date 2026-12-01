@@ -366,16 +366,6 @@ impl MarkdownPreview {
         this
     }
 
-    /// The file shown.
-    pub fn path(&self) -> &str {
-        &self.path
-    }
-
-    /// Reads the file again (it changed on disk).
-    pub fn reload(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.read(window, cx);
-    }
-
     /// Scrolls the document a page (Page Down and Page Up in Quick Look). Returns whether it moved.
     pub fn page(&mut self, down: bool, cx: &mut Context<Self>) -> bool {
         match &self.load {

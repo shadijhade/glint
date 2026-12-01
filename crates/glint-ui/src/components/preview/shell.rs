@@ -12,7 +12,7 @@
 //! - **unloads** the handler when the view goes (the item changed, the pane closed).
 //!
 //! Until the handler is up, and where there is none (or it is blocked: files from the internet, Glint running
-//! as administrator), `fallback` stays: the file's icon, or its bytes. Underneath the pop-up it is just covered.
+//! as administrator), `fallback` stays: the file's icon. Underneath the pop-up it is just covered.
 //! The host's reason for not previewing is shown under it unless `quiet`.
 
 use super::sources::{Native, sources};
@@ -124,11 +124,6 @@ impl ShellHost {
     /// Whether the handler was asked for and not unloaded.
     pub fn is_shown(&self) -> bool {
         self.shown
-    }
-
-    /// Whether the pop-up is hidden now.
-    pub fn is_hidden(&self) -> bool {
-        self.hidden
     }
 
     /// Where the box was drawn last, in the window.

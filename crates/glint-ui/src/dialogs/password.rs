@@ -238,13 +238,6 @@ pub struct PasswordDialog {
     form: Entity<PasswordForm>,
 }
 
-impl PasswordDialog {
-    /// The form, for focusing.
-    pub fn form(&self) -> &Entity<PasswordForm> {
-        &self.form
-    }
-}
-
 impl Render for PasswordDialog {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = theme::tokens(cx).clone();
@@ -339,14 +332,6 @@ pub enum Format {
 }
 
 impl Format {
-    /// core's name for it (`"zip"`, `"7z"`).
-    pub fn code(self) -> &'static str {
-        match self {
-            Format::Zip => "zip",
-            Format::SevenZ => "7z",
-        }
-    }
-
     fn label(self) -> SharedString {
         match self {
             Format::SevenZ => t!("7z (names hidden too)"),
@@ -409,11 +394,6 @@ impl CompressPasswordDialog {
     #[cfg(test)]
     pub fn again_input(&self) -> &Entity<InputState> {
         &self.again
-    }
-
-    /// The chosen format.
-    pub fn format(&self) -> Format {
-        self.format
     }
 
     /// Both boxes hold the same, non-empty password.
