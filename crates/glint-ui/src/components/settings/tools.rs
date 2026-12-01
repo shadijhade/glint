@@ -3,7 +3,7 @@
 //! rg and fd come with Glint (and pdu's engine is built in); the others install when a feature needs them, from the
 //! tool's own pinned release (winget only when that can't be had). The page sorts them by what they're for, says
 //! how many are ready and how many have an update, updates them all with one button, and shows an install's
-//! progress as a bar under its row. [`needed`] draws the card that offers to install a missing tool, for the dialogs
+//! progress as a bar under its row. [`needed`] draws the card that offers to install a missing tool, for the previews
 //! that run one.
 
 use super::backend::{Backend, Fetch, ToolInfo};
@@ -613,6 +613,8 @@ pub fn needed(tools: &Entity<Tools>, id: &str, why: SharedString, icon_name: Ico
             .child(
                 row_start()
                     .w_full()
+                    .flex_wrap()
+                    .justify_end()
                     .gap(space(3.))
                     .child(icon(icon_name).size_4().flex_none().text_color(t.primary))
                     .child(
@@ -623,7 +625,8 @@ pub fn needed(tools: &Entity<Tools>, id: &str, why: SharedString, icon_name: Ico
                             .text_start()
                             .child(why),
                     )
-                    .child(row_start().flex_none().gap(space(1.5)).children(controls)),
+                    // Under the text when the preview pane is too narrow for both.
+                    .child(row_start().min_w_0().gap(space(1.5)).children(controls)),
             )
             .children(
                 busy.as_ref()
@@ -631,4 +634,78 @@ pub fn needed(tools: &Entity<Tools>, id: &str, why: SharedString, icon_name: Ico
             )
             .into_any_element(),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::tests::Fake;
+    use super::*;
+    use crate::components::preview::MIN_WIDTH;
+    use crate::testing;
+    use gpui_kit::TestAppContext;
+    use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
+
+    const WHY: &str =
+        "Filters run in jaq, jq rewritten in Rust: a 5 MB program from its GitHub release, checked before it's used.";
+
+    /// The card in a box this wide, as a preview pane has it.
+    struct Boxed {
+        tools: Entity<Tools>,
+        width: f32,
+    }
+
+    impl Render for Boxed {
+        fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+            col()
+                .w(px(self.width))
+                .children(needed(&self.tools, "jaq", WHY.into(), IconName::Braces, cx))
+        }
+    }
+
+    /// Where the card and its button are drawn in a box this wide, before or during an install.
+    fn drawn(cx: &mut TestAppContext, width: f32, installing: bool) -> [(&'static str, Bounds<Pixels>); 2] {
+        let (mut visual, view) = testing::open_window(cx, move |_, cx| {
+            let tools = cx.new(|cx| Tools::new(Arc::new(Fake::new()), cx));
+            cx.new(|_| Boxed { tools, width })
+        });
+        visual.run_until_parked();
+        if installing {
+            let fetch = Fetch {
+                stage: "Downloading".into(),
+                done: 1_300_000,
+                total: 4_872_704,
+            };
+            view.update(&mut visual, |view, cx| {
+                view.tools.update(cx, |tools, _| tools.busy.insert("jaq".into(), fetch));
+                cx.notify();
+            });
+            visual.run_until_parked();
+        }
+        let button = if installing { "Stop" } else { "Install jaq" };
+        visual.update(|window, cx| {
+            window.render_frame(cx);
+            [("the card", WHY), (button, button)].map(|(what, label)| (what, window.find_by_label(label).bounds()))
+        })
+    }
+
+    #[gpui_kit::test]
+    fn the_card_and_its_buttons_fit_a_preview_pane(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        cx.update(testing::init);
+        for rtl in [false, true] {
+            testing::set_rtl(rtl);
+            for width in [MIN_WIDTH, 290., 448.] {
+                for installing in [false, true] {
+                    for (what, bounds) in drawn(cx, width, installing) {
+                        let (left, right) = (f32::from(bounds.left()), f32::from(bounds.right()));
+                        assert!(
+                            left >= 0. && right <= width,
+                            "{what} at {width} px, installing: {installing}, right to left: {rtl}: {left} to {right}"
+                        );
+                    }
+                }
+            }
+        }
+        testing::set_rtl(false);
+    }
 }

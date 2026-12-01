@@ -11,17 +11,17 @@
 //!
 //! Tree: the file is read in a process of its own (so a file or filter that never ends or eats memory is stopped
 //! there, not here), up to 64 MB and 100,000 values; big objects and arrays show 500 items at a time and Alt+click
-//! opens everything under one. The jq filter is run by jaq, an optional tool: when it isn't installed the error
-//! says so (Settings, Tools installs it).
+//! opens everything under one. The jq filter is run by jaq, an optional tool: when it isn't installed, the error
+//! says so and a card offers to install it. Once jaq is installed, the filter runs again.
 //!
 //! Table: the first 256 KB of the file, sampled by glint-core. The kit's `DataTable` draws only the rows on screen.
 //!
 //! Notes:
 //! - The tree has no horizontal scroll: a row longer than the pane is cut at its end (strings are cut at 400
 //!   characters anyway), and its full value is what Copy gives.
-//! - The "jaq needed" card with Install shows over the filter while a filter other than `.` is in force and jaq isn't
-//!   installed (the app's tools model, from `dialogs::action_run::tools_model`); tests that read through a fake source
-//!   have no tools model, so no card.
+//! - The jaq card shows under the error while a filter other than `.` is in force and jaq isn't installed. The
+//!   tools are first looked for when such a filter runs, not for every file: the first look can run some of
+//!   them to ask their versions.
 //! - The kit's `DataTable` cycles a column's sort descending, ascending, off.
 
 use super::hex::{CopySource, core_hex_source};
@@ -81,6 +81,9 @@ pub type QuerySource = Arc<
 pub type TableSource =
     Arc<dyn Fn(String) -> Pin<Box<dyn Future<Output = Result<TablePreview, String>> + Send>> + Send + Sync>;
 
+/// Makes the tools model (none without core).
+pub type ToolsSource = Arc<dyn Fn(&mut App) -> Option<Entity<Tools>> + Send + Sync>;
+
 /// What the data previewers read from: glint-core in the app, fakes in tests.
 #[derive(Clone)]
 pub struct DataSource {
@@ -92,6 +95,8 @@ pub struct DataSource {
     pub table: TableSource,
     /// A copy on disk of a file in an archive (`archive_extract`).
     pub copy: CopySource,
+    /// Makes what looks for jaq and installs it.
+    pub tools: ToolsSource,
 }
 
 /// The words glint-core's jq worker is told a format by.
@@ -119,7 +124,7 @@ pub fn parse_answer(queried: glint_core::jq::Queried) -> Result<JqAnswer, String
     })
 }
 
-/// glint-core's jq worker, `inspect_tabular`, and the archive copy.
+/// glint-core's jq worker, `inspect_tabular`, the archive copy and the tools.
 pub fn core_data_source() -> DataSource {
     DataSource {
         query: Arc::new(|path, format, filter| {
@@ -142,6 +147,7 @@ pub fn core_data_source() -> DataSource {
             })
         }),
         copy: core_hex_source().copy,
+        tools: Arc::new(tools_model),
     }
 }
 
@@ -429,24 +435,31 @@ pub struct DataTree {
     generation: u64,
     _task: Task<()>,
     _typed_events: Subscription,
-    /// The tools model the jaq card reads (none without core), and the subscription that redraws with it.
+    /// What looks for jaq and installs it: none before a filter needs jaq, or without core.
     tools: Option<Entity<Tools>>,
+    /// Whether jaq was missing when the tools were last looked for.
+    jaq_missing: bool,
     _tools_watch: Option<Subscription>,
 }
 
 impl DataTree {
-    /// The tree of the file at `path`, read as `format`.
-    #[expect(
-        dead_code,
-        reason = "only this shows the card that offers to install jaq, and nothing calls it"
-    )]
-    pub fn new(path: String, format: DataFormat, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let mut this = Self::with_source(path, format, core_data_source(), window, cx);
-        if let Some(tools) = tools_model(cx) {
-            this._tools_watch = Some(cx.observe(&tools, |_, _, cx| cx.notify()));
-            this.tools = Some(tools);
+    /// Looks for jaq, if that hasn't been done yet.
+    fn look_for_jaq(&mut self, cx: &mut Context<Self>) {
+        if self.tools.is_none() {
+            self.tools = (self.source.tools)(cx);
+            self._tools_watch = self.tools.as_ref().map(|tools| cx.observe(tools, Self::on_tools));
         }
-        this
+    }
+
+    /// The tools were looked for, or jaq is being installed. Once it's installed, the filter that needed it runs
+    /// again.
+    fn on_tools(&mut self, tools: Entity<Tools>, cx: &mut Context<Self>) {
+        let missing = tools.read(cx).tool("jaq").is_some_and(|jaq| jaq.origin.is_none());
+        if self.jaq_missing && !missing && self.filter != "." {
+            self.query(cx);
+        }
+        self.jaq_missing = missing;
+        cx.notify();
     }
 
     /// The card that offers to install jaq: while a filter is in force and jaq isn't there.
@@ -463,7 +476,7 @@ impl DataTree {
         )
     }
 
-    /// [`DataTree::new`] reading through `source` (tests pass fakes).
+    /// The tree of the file at `path`, read as `format` through `source` (tests pass fakes).
     pub fn with_source(
         path: String,
         format: DataFormat,
@@ -497,6 +510,7 @@ impl DataTree {
             _task: Task::ready(()),
             _typed_events: events,
             tools: None,
+            jaq_missing: false,
             _tools_watch: None,
         };
         this.query(cx);
@@ -600,6 +614,9 @@ impl DataTree {
         } else {
             trimmed.to_string()
         };
+        if self.filter != "." {
+            self.look_for_jaq(cx);
+        }
         self.query(cx);
     }
 
@@ -1165,8 +1182,8 @@ impl Render for DataTree {
         };
         let card = self.jaq_card(cx);
         root.child(bar)
-            .children(card)
             .children(error)
+            .children(card)
             .child(body)
             .child(self.footer(&t, cx))
     }
@@ -1563,6 +1580,7 @@ impl Render for DataPreview {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::components::settings::{Backend, tests::Fake};
     use crate::testing;
     use glint_core::data_lens::TableColumn;
     use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
@@ -1627,6 +1645,7 @@ mod tests {
             copy: Arc::new(|path| {
                 Box::pin(async move { Ok(format!("C:\\temp\\copy-of-{}", glint_model::paths::base_name(&path))) })
             }),
+            tools: Arc::new(|_| None),
         };
         (source, asked, stopped)
     }
@@ -2053,6 +2072,61 @@ mod tests {
     }
 
     #[gpui_kit::test]
+    fn a_filter_without_jaq_offers_to_install_it_and_runs_again_once_it_is_there(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        testing::set_rtl(false);
+        cx.update(testing::init);
+        let (mut source, asked, _) = fake(Err("jaq isn't installed".into()), no_table());
+        let (backend, made) = (Arc::new(Fake::new()), Arc::new(AtomicUsize::new(0)));
+        let (tools, count) = (backend.clone(), made.clone());
+        source.tools = Arc::new(move |cx| {
+            count.fetch_add(1, Ordering::SeqCst);
+            let tools: Arc<dyn Backend> = tools.clone();
+            Some(cx.new(|cx| Tools::new(tools, cx)))
+        });
+        // The previewer makes the tree, as it does in the app.
+        let (mut visual, preview) = testing::open_window(cx, move |window, cx| {
+            cx.new(|cx| DataPreview::with_source("C:\\data\\a.json".into(), source, window, cx))
+        });
+        let view = preview.read_with(&visual, |preview, _| match &preview.shown {
+            Shown::Tree(tree) => tree.clone(),
+            _ => panic!("a JSON file gets a tree"),
+        });
+        let run = |visual: &mut VisualTestContext, filter: &str| {
+            visual.update(|window, cx| view.update(cx, |v, cx| v.run(filter, window, cx)));
+        };
+        let filters = || -> Vec<String> {
+            let asked = asked.lock().unwrap_or_else(|e| e.into_inner());
+            asked.iter().map(|(_, filter)| filter.clone()).collect()
+        };
+        ready_tree(&view, &mut visual);
+        // The file as it is doesn't need jaq, so nothing looks for it.
+        assert_eq!(
+            (made.load(Ordering::SeqCst), has(&mut visual, "Install jaq")),
+            (0, false)
+        );
+        // A filter needs it. The card goes without one and comes back with one, after a single look for the tools.
+        run(&mut visual, ".name");
+        settle(&mut visual, |cx| has(cx, "Install jaq"));
+        run(&mut visual, "");
+        settle(&mut visual, |cx| !has(cx, "Install jaq"));
+        run(&mut visual, ".name");
+        settle(&mut visual, |cx| has(cx, "Install jaq"));
+        assert_eq!(made.load(Ordering::SeqCst), 1);
+        let [error, card] = visual.update(|window, cx| {
+            window.render_frame(cx);
+            ["json-error", "settings-needed-jaq"].map(|id| window.find(id).bounds())
+        });
+        assert!(error.bottom() <= card.top(), "the error, then the card that fixes it");
+        settle(&mut visual, |_| filters() == [".", ".name", ".", ".name"]);
+        // Installing it takes the card away and runs the filter again.
+        visual.update(|window, cx| window.click("settings-button-needed-jaq-install", cx));
+        settle(&mut visual, |cx| !has(cx, "Install jaq"));
+        settle(&mut visual, |_| filters() == [".", ".name", ".", ".name", ".name"]);
+        assert_eq!(backend.calls(), ["tool_install jaq"]);
+    }
+
+    #[gpui_kit::test]
     fn the_table_shows_its_rows_and_filters_them(cx: &mut TestAppContext) {
         let _guard = testing::lock();
         testing::set_rtl(false);
@@ -2169,6 +2243,8 @@ mod tests {
             IconName::Hash,
             IconName::ToggleLeft,
             IconName::Type,
+            IconName::Braces,
+            IconName::Download,
         ] {
             let path = name.path();
             assert!(matches!(AllAssets.load(&path), Ok(Some(_))), "{path} is not embedded");
