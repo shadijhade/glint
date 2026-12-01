@@ -56,6 +56,129 @@ pub struct ItemCtx {
     pub probed: Option<glint_model::aware::Probed>,
 }
 
+/// What the menu's parts share: the items and what was worked out about them.
+struct Facts<'a> {
+    targets: &'a [FileEntry],
+    c: &'a ItemCtx,
+    one: Option<&'a FileEntry>,
+    paths: Vec<String>,
+    folders: Vec<&'a FileEntry>,
+    other: bool,
+    archived: Option<InArchive>,
+    closed: bool,
+    fixed: bool,
+    why_fixed: Option<SharedString>,
+    why_no_other: Option<SharedString>,
+    browses: bool,
+    rotatable: Vec<&'a FileEntry>,
+    cloud: bool,
+    kept: bool,
+    freed: bool,
+    pair: Option<(&'a FileEntry, &'a FileEntry)>,
+    other_chosen: Option<&'a FileEntry>,
+    namesake: Option<&'a FileEntry>,
+    pinned: bool,
+    n: usize,
+    blocked: bool,
+    archive_file: Option<&'a FileEntry>,
+    folder_one: Option<&'a FileEntry>,
+}
+
+impl<'a> Facts<'a> {
+    /// Works out what the menu's parts share from the items and the pane they are in.
+    fn new(targets: &'a [FileEntry], c: &'a ItemCtx) -> Self {
+        let one: Option<&FileEntry> = match targets {
+            [only] => Some(only),
+            _ => None,
+        };
+        let paths: Vec<String> = targets.iter().map(|e| e.path.clone()).collect();
+        // Archives open like folders: in a new tab too.
+        let folders: Vec<&FileEntry> = targets.iter().filter(|e| e.dir || is_archive_file(e)).collect();
+        let other = c.other_folder.is_some();
+        // Inside an archive nothing changes: what would is greyed out, and opening a file extracts it.
+        let archived = targets.iter().any(is_archived).then(|| c.archive.clone()).flatten();
+        // Listed from the index (Windows keeps their folder closed): nothing changes, and only folders open.
+        let closed = targets.iter().any(is_closed);
+        let fixed = archived.is_some() || closed;
+        // Why what changes things is greyed out: the first cause that holds.
+        let why_fixed: Option<SharedString> = if archived.is_some() {
+            Some(t!("Nothing changes inside an archive"))
+        } else if closed {
+            Some(t!("Windows keeps this folder closed"))
+        } else {
+            None
+        };
+        let why_no_other = Some(t!("The other pane shows nothing that can take items"));
+        let browses = one.is_some_and(|e| e.dir || is_archive_file(e));
+        let rotatable: Vec<&FileEntry> = if fixed {
+            Vec::new()
+        } else {
+            targets.iter().filter(|e| can_rotate(e)).collect()
+        };
+        // OneDrive and other cloud-synced items: always kept on this device (or not), or freed up.
+        let cloud = !fixed && targets.iter().all(|e| on_disk(e) && is_cloud_file(e));
+        let kept = cloud && targets.iter().all(|e| e.attrs & attr::PINNED != 0);
+        let freed = cloud
+            && targets
+                .iter()
+                .all(|e| !e.dir && cloud_state(e) == Some(CloudState::Online));
+        // Two files side by side: the two chosen in this pane, the one chosen here against the one chosen in the
+        // other pane, or its namesake in the other pane.
+        let pair = match targets {
+            [a, b] if !fixed && !a.dir && !b.dir => Some((a, b)),
+            _ => None,
+        };
+        let other_chosen = match (one, c.other_selected.as_slice()) {
+            (Some(e), [chosen]) if c.dual && !e.dir && !fixed && !same_path(&e.path, &chosen.path) => Some(chosen),
+            _ => None,
+        };
+        let namesake_entry = one.filter(|e| !e.dir && !fixed && c.dual).and_then(|e| {
+            let (other_path, entries) = c.other_listing.as_ref()?;
+            if same_path(&c.folder, other_path) {
+                return None;
+            }
+            entries.iter().find(|o| !o.dir && o.lower == e.lower && on_disk(o))
+        });
+        let namesake = namesake_entry.filter(|n| !other_chosen.is_some_and(|chosen| same_path(&chosen.path, &n.path)));
+
+        let pinned = one.is_some_and(|e| c.pinned.iter().any(|p| p == &e.path));
+        let n = targets.len();
+        let blocked = c
+            .probed
+            .as_ref()
+            .and_then(|p| p.origin.as_ref())
+            .is_some_and(|o| o.blocked);
+        let archive_file = one.filter(|e| is_archive_file(e));
+        let folder_one = one.filter(|e| e.dir);
+        Facts {
+            targets,
+            c,
+            one,
+            paths,
+            folders,
+            other,
+            archived,
+            closed,
+            fixed,
+            why_fixed,
+            why_no_other,
+            browses,
+            rotatable,
+            cloud,
+            kept,
+            freed,
+            pair,
+            other_chosen,
+            namesake,
+            pinned,
+            n,
+            blocked,
+            archive_file,
+            folder_one,
+        }
+    }
+}
+
 /// The menu for `targets` (never empty).
 pub fn item_menu(targets: &[FileEntry], c: &ItemCtx) -> Vec<Node> {
     if targets.is_empty() {
@@ -64,560 +187,276 @@ pub fn item_menu(targets: &[FileEntry], c: &ItemCtx) -> Vec<Node> {
     if targets.iter().any(is_recycled) {
         return visible_items(recycled_menu(targets).into_iter().flatten().collect());
     }
-    let one: Option<&FileEntry> = match targets {
-        [only] => Some(only),
-        _ => None,
-    };
-    let paths: Vec<String> = targets.iter().map(|e| e.path.clone()).collect();
-    // Archives open like folders: in a new tab too.
-    let folders: Vec<&FileEntry> = targets.iter().filter(|e| e.dir || is_archive_file(e)).collect();
-    let other = c.other_folder.is_some();
-    // Inside an archive nothing changes: what would is greyed out, and opening a file extracts it.
-    let archived = targets.iter().any(is_archived).then(|| c.archive.clone()).flatten();
-    // Listed from the index (Windows keeps their folder closed): nothing changes, and only folders open.
-    let closed = targets.iter().any(is_closed);
-    let fixed = archived.is_some() || closed;
-    // Why what changes things is greyed out: the first cause that holds.
-    let why_fixed: Option<SharedString> = if archived.is_some() {
-        Some(t!("Nothing changes inside an archive"))
-    } else if closed {
-        Some(t!("Windows keeps this folder closed"))
-    } else {
-        None
-    };
-    let why_no_other = Some(t!("The other pane shows nothing that can take items"));
-    let browses = one.is_some_and(|e| e.dir || is_archive_file(e));
-    let rotatable: Vec<&FileEntry> = if fixed {
-        Vec::new()
-    } else {
-        targets.iter().filter(|e| can_rotate(e)).collect()
-    };
-    // OneDrive and other cloud-synced items: always kept on this device (or not), or freed up.
-    let cloud = !fixed && targets.iter().all(|e| on_disk(e) && is_cloud_file(e));
-    let kept = cloud && targets.iter().all(|e| e.attrs & attr::PINNED != 0);
-    let freed = cloud
-        && targets
-            .iter()
-            .all(|e| !e.dir && cloud_state(e) == Some(CloudState::Online));
-    // Two files side by side: the two chosen in this pane, the one chosen here against the one chosen in the
-    // other pane, or its namesake in the other pane.
-    let pair = match targets {
-        [a, b] if !fixed && !a.dir && !b.dir => Some((a, b)),
-        _ => None,
-    };
-    let other_chosen = match (one, c.other_selected.as_slice()) {
-        (Some(e), [chosen]) if c.dual && !e.dir && !fixed && !same_path(&e.path, &chosen.path) => Some(chosen),
-        _ => None,
-    };
-    let namesake_entry = one.filter(|e| !e.dir && !fixed && c.dual).and_then(|e| {
-        let (other_path, entries) = c.other_listing.as_ref()?;
-        if same_path(&c.folder, other_path) {
-            return None;
-        }
-        entries.iter().find(|o| !o.dir && o.lower == e.lower && on_disk(o))
-    });
-    let namesake = namesake_entry.filter(|n| !other_chosen.is_some_and(|chosen| same_path(&chosen.path, &n.path)));
-
-    let pinned = one.is_some_and(|e| c.pinned.iter().any(|p| p == &e.path));
-    let n = targets.len();
-    let blocked = c
-        .probed
-        .as_ref()
-        .and_then(|p| p.origin.as_ref())
-        .is_some_and(|o| o.blocked);
+    let f = Facts::new(targets, c);
 
     // Quick-action icon bar at the top, in Windows 11's order.
-    let mut strip: Vec<Entry> = vec![
-        Entry::command(t!("Cut"), IconName::Scissors, Command::Cut).disabled_because(fixed, &why_fixed),
-        Entry::command(t!("Copy"), IconName::Copy, Command::Copy),
-    ];
-    if let Some(e) = one.filter(|e| e.dir) {
-        strip.push(
-            Entry::ask(
-                t!("Paste into folder"),
-                IconName::ClipboardPaste,
-                MenuEvent::PasteInto { folder: e.path.clone() },
-            )
-            .disabled_because(fixed, &why_fixed),
-        );
-    }
-    strip.push(
-        if one.is_some() {
-            Entry::command(t!("Rename"), IconName::PenLine, Command::Rename)
-        } else {
-            Entry::command(t!("Rename {n} items…", n = n), IconName::PenLine, Command::BatchRename).hinted("F2")
-        }
-        .disabled_because(fixed, &why_fixed),
-    );
-    strip.push(Entry::command(
-        if n == 1 { t!("Copy path") } else { t!("Copy paths") },
-        IconName::ClipboardCopy,
-        Command::CopyPath,
-    ));
-    // Windows' Share takes files, not folders.
-    if !fixed && targets.iter().all(|e| !e.dir) {
-        strip.push(Entry::ask(
-            t!("Share…"),
-            IconName::Share2,
-            MenuEvent::Share { paths: paths.clone() },
-        ));
-    }
-    if let Some(e) = one.filter(|e| e.dir) {
-        strip.push(
-            Entry::task(
-                if pinned {
-                    t!("Unpin from sidebar")
-                } else {
-                    t!("Pin to sidebar")
-                },
-                if pinned { IconName::PinOff } else { IconName::Pin },
-                Task::TogglePin(e.path.clone()),
-            )
-            .active(pinned),
-        );
-    }
-    strip.push(
-        Entry::command(t!("Delete"), IconName::Trash, Command::Delete)
-            .danger(!fixed)
-            .disabled_because(fixed, &why_fixed),
-    );
-
-    let archive_file = one.filter(|e| is_archive_file(e));
-    let folder_one = one.filter(|e| e.dir);
+    let strip = f.quick_strip();
     let mut m: Vec<Option<Node>> = Vec::new();
     m.push(Some(Node::Strip(strip)));
     // The labels' dots, right under the strip; an item that can't be marked has none, nor has a PC with no labels.
-    if !fixed && !c.data.labels.is_empty() {
-        m.push(Some(swatches(&paths, &c.data)));
+    if !f.fixed && !c.data.labels.is_empty() {
+        m.push(Some(swatches(&f.paths, &c.data)));
     }
 
-    // ---- The rows the menu leads with ----------------------------------------------------------------------
-    m.push(
-        Entry::command(
-            if browses || n == 1 {
-                t!("Open")
-            } else {
-                t!("Open {n} items", n = n)
-            },
-            if browses {
-                if one.is_some_and(|e| e.dir) {
-                    IconName::FolderOpen
-                } else {
-                    IconName::FileArchive
-                }
-            } else {
-                IconName::ExternalLink
-            },
-            Command::Open,
-        )
-        .node(),
-    );
-    // Search results, Recent and the Gallery show files from everywhere: the way to the folder is next to Open.
-    if let Some(e) = one.filter(|_| c.find || is_recent(&c.folder) || is_gallery(&c.folder)) {
-        m.push(
-            Entry::ask(
-                t!("Open file location"),
-                IconName::FolderInput,
-                MenuEvent::OpenFileLocation { path: e.path.clone() },
-            )
-            .node(),
-        );
-    }
-    if is_recent(&c.folder) && !c.find {
-        m.push(
-            Entry::ask(
-                t!("Remove from Recent"),
-                IconName::ClockArrowLeft,
-                MenuEvent::ForgetRecent { paths: paths.clone() },
-            )
-            .node(),
-        );
-    }
-    // An archive that was extracted before: its folder is a click away, ahead of extracting it again.
-    if let Some(folder) = archive_file
-        .filter(|_| !fixed)
-        .and(c.probed.as_ref())
-        .and_then(|probed| probed.extracted.clone().flatten())
-    {
-        m.push(
-            Entry::task(
-                t!("Open extracted folder"),
-                IconName::FolderOpen,
-                Task::OpenExtracted(folder),
-            )
-            .node(),
-        );
-    }
-    if let Some(e) = archive_file.filter(|_| !fixed) {
-        m.push(
-            Entry::ask(
-                t!("Extract here"),
-                IconName::ArchiveRestore,
-                MenuEvent::ExtractHere { path: e.path.clone() },
-            )
-            .node(),
-        );
-    }
-    if let Some(e) = archive_file.filter(|_| !closed) {
-        m.push(
-            Entry::ask(
-                t!("Open with its app"),
-                IconName::AppWindow,
-                MenuEvent::OpenWithItsApp {
-                    path: e.path.clone(),
-                    extract_first: archived.is_some(),
-                },
-            )
-            .node(),
-        );
-    }
-    // Several folders open in tabs; one folder in a tab, beside this pane, or in a terminal.
-    if one.is_none() && !folders.is_empty() {
-        m.push(
-            Entry::task(
-                if folders.len() > 1 {
-                    t!("Open {n} folders in new tabs", n = folders.len())
-                } else {
-                    t!("Open in new tab")
-                },
-                IconName::SquarePlus,
-                Task::OpenInNewTabs(folders.iter().map(|f| f.path.clone()).collect()),
-            )
-            .hint_of(Command::OpenInNewTab)
-            .node(),
-        );
-    }
-    if let Some(e) = folder_one {
-        m.push(
-            Entry::task(
-                t!("Open in new tab"),
-                IconName::SquarePlus,
-                Task::OpenInNewTabs(vec![e.path.clone()]),
-            )
-            .hint_of(Command::OpenInNewTab)
-            .node(),
-        );
-    }
-    if let Some(e) = folder_one.filter(|e| !closed && !is_recycled(e)) {
-        m.push(
-            Entry::task(
-                if c.dual {
-                    t!("Open in the other pane")
-                } else {
-                    t!("Open side by side")
-                },
-                IconName::Columns2,
-                Task::OpenInOtherPane {
-                    path: e.path.clone(),
-                    from: c.pane,
-                },
-            )
-            .node(),
-        );
-    }
-    if let Some(e) = folder_one.filter(|_| !fixed) {
-        m.push(
-            Entry::task(
-                t!("Open in Terminal"),
-                IconName::SquareTerminal,
-                Task::OpenTerminal(e.path.clone()),
-            )
-            .node(),
-        );
-    }
-    // A file: choose the app, or the editor Settings names, then a look at it.
-    if let Some(e) = one.filter(|e| !e.dir && !closed && !is_archive_file(e)) {
-        let run = if archived.is_some() {
-            Entry::ask(
-                t!("Open with…"),
-                IconName::AppWindow,
-                MenuEvent::OpenWithPicker { path: e.path.clone() },
-            )
-        } else {
-            Entry::task(t!("Open with…"), IconName::AppWindow, Task::OpenWith(e.path.clone()))
-        };
-        m.push(run.node());
-    }
-    if let Some(e) = one.filter(|e| !e.dir && !closed && !c.editor_name.is_empty()) {
-        m.push(
-            Entry::ask(
-                t!("Open with {editor}", editor = c.editor_name),
-                IconName::Code,
-                MenuEvent::OpenWithEditor {
-                    path: e.path.clone(),
-                    editor: c.editor_path.trim().to_string(),
-                    extract_first: archived.is_some(),
-                },
-            )
-            .node(),
-        );
-    }
-    if one.is_some_and(|e| !e.dir) {
-        m.push(Entry::command(t!("Quick Look"), IconName::Eye, Command::QuickLook).node());
-    }
+    f.lead_open_rows(&mut m);
+    f.lead_app_rows(&mut m);
 
     // ---- What kind of thing it is -----------------------------------------------------------------------------
     // A section is a heading, the kind's most used rows, and "More … tools" with the rest. A mixed selection
     // gets each kind's section; what can't apply to anything chosen isn't there.
-    let readable_picture =
-        |e: &&FileEntry| !e.dir && on_disk(e) && !is_online_only(e) && TEXT_PICTURES.contains(&e.ext());
-    let pic_count = targets
-        .iter()
-        .filter(|e| is_picture_file(e) || can_rotate(e) || can_wallpaper(e) || readable_picture(e))
-        .count();
-    let any_picture = pic_count > 0;
-    let mut sections: Vec<Option<Node>> = Vec::new();
+    m.extend(f.kind_sections());
+    m.push(separator());
 
-    if any_picture {
-        sections.push(Some(Node::Heading(if pic_count > 1 {
-            t!("Pictures")
-        } else {
-            t!("Picture")
-        })));
-        let rotate_paths: Vec<String> = rotatable.iter().map(|e| e.path.clone()).collect();
-        sections.push(when(!rotatable.is_empty(), || {
-            entry_node(Entry::ask(
-                t!("Rotate right"),
-                IconName::RotateCwSquare,
-                MenuEvent::Rotate {
-                    paths: rotate_paths.clone(),
-                    clockwise: true,
-                },
-            ))
-        }));
-        sections.push(when(!rotatable.is_empty(), || {
-            entry_node(Entry::ask(
-                t!("Rotate left"),
-                IconName::RotateCcwSquare,
-                MenuEvent::Rotate {
-                    paths: rotate_paths.clone(),
-                    clockwise: false,
-                },
-            ))
-        }));
-        if let Some(e) = one.filter(|e| can_wallpaper(e)) {
-            sections.push(
+    // ---- Organize -------------------------------------------------------------------------------------------------
+    f.organize_rows(&mut m);
+    f.compress_and_compare_rows(&mut m);
+
+    // ---- More -----------------------------------------------------------------------------------------------------
+    let mut more: Vec<Option<Node>> = Vec::new();
+    f.more_file_rows(&mut more);
+    f.more_tool_rows(&mut more);
+    m.push(Some(Node::menu(t!("More"), IconName::Ellipsis, more)));
+    m.push(separator());
+
+    // ---- The end ------------------------------------------------------------------------------------------------
+    f.end_rows(&mut m);
+    visible_items(m.into_iter().flatten().collect())
+}
+
+impl Facts<'_> {
+    /// The quick-action strip: Cut, Copy, Rename, Copy path, Share, Pin and Delete.
+    fn quick_strip(&self) -> Vec<Entry> {
+        let Facts {
+            targets,
+            one,
+            ref paths,
+            n,
+            fixed,
+            ref why_fixed,
+            pinned,
+            ..
+        } = *self;
+        let mut strip: Vec<Entry> = vec![
+            Entry::command(t!("Cut"), IconName::Scissors, Command::Cut).disabled_because(fixed, why_fixed),
+            Entry::command(t!("Copy"), IconName::Copy, Command::Copy),
+        ];
+        if let Some(e) = one.filter(|e| e.dir) {
+            strip.push(
                 Entry::ask(
-                    t!("Set as desktop background"),
-                    IconName::Wallpaper,
-                    MenuEvent::SetWallpaper { path: e.path.clone() },
+                    t!("Paste into folder"),
+                    IconName::ClipboardPaste,
+                    MenuEvent::PasteInto { folder: e.path.clone() },
+                )
+                .disabled_because(fixed, why_fixed),
+            );
+        }
+        strip.push(
+            if one.is_some() {
+                Entry::command(t!("Rename"), IconName::PenLine, Command::Rename)
+            } else {
+                Entry::command(t!("Rename {n} items…", n = n), IconName::PenLine, Command::BatchRename).hinted("F2")
+            }
+            .disabled_because(fixed, why_fixed),
+        );
+        strip.push(Entry::command(
+            if n == 1 { t!("Copy path") } else { t!("Copy paths") },
+            IconName::ClipboardCopy,
+            Command::CopyPath,
+        ));
+        // Windows' Share takes files, not folders.
+        if !fixed && targets.iter().all(|e| !e.dir) {
+            strip.push(Entry::ask(
+                t!("Share…"),
+                IconName::Share2,
+                MenuEvent::Share { paths: paths.clone() },
+            ));
+        }
+        if let Some(e) = one.filter(|e| e.dir) {
+            strip.push(
+                Entry::task(
+                    if pinned {
+                        t!("Unpin from sidebar")
+                    } else {
+                        t!("Pin to sidebar")
+                    },
+                    if pinned { IconName::PinOff } else { IconName::Pin },
+                    Task::TogglePin(e.path.clone()),
+                )
+                .active(pinned),
+            );
+        }
+        strip.push(
+            Entry::command(t!("Delete"), IconName::Trash, Command::Delete)
+                .danger(!fixed)
+                .disabled_because(fixed, why_fixed),
+        );
+        strip
+    }
+
+    /// The rows the menu leads with: Open, where the item is, archives and folders in tabs.
+    fn lead_open_rows(&self, m: &mut Vec<Option<Node>>) {
+        let Facts {
+            c,
+            one,
+            ref paths,
+            n,
+            fixed,
+            closed,
+            ref archived,
+            archive_file,
+            browses,
+            ref folders,
+            ..
+        } = *self;
+        m.push(
+            Entry::command(
+                if browses || n == 1 {
+                    t!("Open")
+                } else {
+                    t!("Open {n} items", n = n)
+                },
+                if browses {
+                    if one.is_some_and(|e| e.dir) {
+                        IconName::FolderOpen
+                    } else {
+                        IconName::FileArchive
+                    }
+                } else {
+                    IconName::ExternalLink
+                },
+                Command::Open,
+            )
+            .node(),
+        );
+        // Search results, Recent and the Gallery show files from everywhere: the way to the folder is next to Open.
+        if let Some(e) = one.filter(|_| c.find || is_recent(&c.folder) || is_gallery(&c.folder)) {
+            m.push(
+                Entry::ask(
+                    t!("Open file location"),
+                    IconName::FolderInput,
+                    MenuEvent::OpenFileLocation { path: e.path.clone() },
                 )
                 .node(),
             );
         }
-        sections.push(one.filter(readable_picture).and_then(|e| {
-            Entry::ask(
-                t!("Copy the text in it"),
-                IconName::ScanText,
-                MenuEvent::CopyTextIn { path: e.path.clone() },
-            )
-            .node()
-        }));
-    }
-
-    // Programs, scripts and installers: Windows asks for administrator approval.
-    let loose = |e: &&FileEntry| !e.dir && !closed && archived.is_none() && !is_recycle_bin(&c.folder);
-    let program_rows: Vec<Option<Node>> = vec![
-        one.filter(|e| loose(e) && is_program(&e.name)).and_then(|e| {
-            Entry::task(
-                t!("Run as administrator"),
-                IconName::ShieldCheck,
-                Task::RunAsAdmin(e.path.clone()),
-            )
-            .node()
-        }),
-        // Windows marked it as downloaded from the internet: one press takes the mark off.
-        one.filter(|e| blocked && !e.dir && !fixed).and_then(|e| {
-            Entry::ask(
-                t!("Unblock"),
-                IconName::LockOpen,
-                MenuEvent::Unblock {
-                    paths: vec![e.path.clone()],
-                },
-            )
-            .node()
-        }),
-    ];
-    if program_rows.iter().any(Option::is_some) {
-        sections.push(Some(Node::Heading(t!("Program"))));
-        sections.extend(program_rows);
-    }
-
-    if let Some(e) = one.filter(|e| is_disk_image(e) && !fixed) {
-        sections.push(Some(Node::Heading(t!("Disk image"))));
-        sections.push(Entry::ask(t!("Mount"), IconName::Disc3, MenuEvent::Mount { path: e.path.clone() }).node());
-    }
-    if cloud {
-        sections.push(Some(Node::Heading(t!("Cloud file"))));
-        sections.push(
-            Entry::ask(
-                t!("Always keep on this device"),
-                IconName::CloudDownload,
-                MenuEvent::CloudPin {
-                    paths: paths.clone(),
-                    state: if kept { CloudPin::Auto } else { CloudPin::Keep },
-                },
-            )
-            .checked(kept)
-            .node(),
-        );
-        sections.push(
-            Entry::ask(
-                t!("Free up space"),
-                IconName::CloudOff,
-                MenuEvent::CloudPin {
-                    paths: paths.clone(),
-                    state: CloudPin::Free,
-                },
-            )
-            .disabled_because(freed, &Some(t!("It is online only already")))
-            .node(),
-        );
-    }
-    m.extend(sections);
-    m.push(separator());
-
-    // ---- Organize -------------------------------------------------------------------------------------------------
-    // Not in the Recycle Bin's menu (it has its own), and not for what can't be moved or copied from here.
-    if !fixed {
-        m.push(Some(send_to::menu(&paths)));
-    }
-    if c.dual {
-        let name = c.other_folder.clone();
-        m.push(
-            Entry::ask(
-                match &name {
-                    Some(name) => t!("Copy to “{name}” in the other pane", name = name),
-                    None => t!("Copy to the other pane"),
-                },
-                IconName::CopyPlus,
-                MenuEvent::CopyToOtherPane {
-                    paths: paths.clone(),
-                    moving: false,
-                },
-            )
-            .disabled_because(!other, &why_no_other)
-            .node(),
-        );
-        m.push(
-            Entry::ask(
-                match &name {
-                    Some(name) => t!("Move to “{name}” in the other pane", name = name),
-                    None => t!("Move to the other pane"),
-                },
-                IconName::FolderOutput,
-                MenuEvent::CopyToOtherPane {
-                    paths: paths.clone(),
-                    moving: true,
-                },
-            )
-            .disabled_because(!other || fixed, if !other { &why_no_other } else { &why_fixed })
-            .node(),
-        );
-    }
-    if !fixed {
-        let compress = |label: SharedString, format| {
-            Entry::ask(
-                label,
-                IconName::FileArchive,
-                MenuEvent::Compress {
-                    paths: paths.clone(),
-                    format,
-                },
-            )
-            .node()
-        };
-        m.push(Some(Node::menu(
-            t!("Compress to"),
-            IconName::FileArchive,
-            vec![
-                compress(t!("Zip file"), CompressFormat::Zip),
-                compress(t!("7z file"), CompressFormat::SevenZ),
-                compress(t!("tar.zst file"), CompressFormat::TarZst),
-                separator(),
+        if is_recent(&c.folder) && !c.find {
+            m.push(
                 Entry::ask(
-                    t!("With a password…"),
-                    IconName::KeyRound,
-                    MenuEvent::CompressWithPassword { paths: paths.clone() },
+                    t!("Remove from Recent"),
+                    IconName::ClockArrowLeft,
+                    MenuEvent::ForgetRecent { paths: paths.clone() },
                 )
                 .node(),
-            ],
-        )));
-    }
-    if let Some((a, b)) = pair {
-        m.push(
-            Entry::ask(
-                t!("Compare “{a}” and “{b}”", a = a.name, b = b.name),
-                IconName::GitCompareArrows,
-                MenuEvent::Compare {
-                    left: a.path.clone(),
-                    right: b.path.clone(),
-                },
-            )
-            .hint_of(Command::CompareFiles)
-            .node(),
-        );
-    }
-    if let (Some(e), Some(chosen)) = (one, other_chosen) {
-        let (left, right) = if c.pane == 0 {
-            (e.path.clone(), chosen.path.clone())
-        } else {
-            (chosen.path.clone(), e.path.clone())
-        };
-        m.push(
-            Entry::ask(
-                t!("Compare with “{name}” in the other pane", name = chosen.name),
-                IconName::GitCompareArrows,
-                MenuEvent::Compare { left, right },
-            )
-            .hint_of(Command::CompareFiles)
-            .node(),
-        );
-    }
-    if let (Some(e), Some(other)) = (one, namesake) {
-        let (left, right) = if c.pane == 0 {
-            (e.path.clone(), other.path.clone())
-        } else {
-            (other.path.clone(), e.path.clone())
-        };
-        let entry = Entry::ask(
-            t!("Compare with “{name}” in the other pane", name = e.name),
-            IconName::GitCompareArrows,
-            MenuEvent::Compare { left, right },
-        );
-        // Ctrl+M compares the pair it can tell; with two ways to compare it is the other one's.
-        m.push(
-            if other_chosen.is_some() {
-                entry
-            } else {
-                entry.hint_of(Command::CompareFiles)
-            }
-            .node(),
-        );
-    }
-    if one.is_none() && !fixed {
-        m.push(
-            Entry::command(t!("Rename {n} items…", n = n), IconName::PenLine, Command::BatchRename)
-                .hinted("F2")
+            );
+        }
+        // An archive that was extracted before: its folder is a click away, ahead of extracting it again.
+        if let Some(folder) = archive_file
+            .filter(|_| !fixed)
+            .and(c.probed.as_ref())
+            .and_then(|probed| probed.extracted.clone().flatten())
+        {
+            m.push(
+                Entry::task(
+                    t!("Open extracted folder"),
+                    IconName::FolderOpen,
+                    Task::OpenExtracted(folder),
+                )
                 .node(),
-        );
+            );
+        }
+        if let Some(e) = archive_file.filter(|_| !fixed) {
+            m.push(
+                Entry::ask(
+                    t!("Extract here"),
+                    IconName::ArchiveRestore,
+                    MenuEvent::ExtractHere { path: e.path.clone() },
+                )
+                .node(),
+            );
+        }
+        if let Some(e) = archive_file.filter(|_| !closed) {
+            m.push(
+                Entry::ask(
+                    t!("Open with its app"),
+                    IconName::AppWindow,
+                    MenuEvent::OpenWithItsApp {
+                        path: e.path.clone(),
+                        extract_first: archived.is_some(),
+                    },
+                )
+                .node(),
+            );
+        }
+        // Several folders open in tabs; one folder in a tab, beside this pane, or in a terminal.
+        if one.is_none() && !folders.is_empty() {
+            m.push(
+                Entry::task(
+                    if folders.len() > 1 {
+                        t!("Open {n} folders in new tabs", n = folders.len())
+                    } else {
+                        t!("Open in new tab")
+                    },
+                    IconName::SquarePlus,
+                    Task::OpenInNewTabs(folders.iter().map(|f| f.path.clone()).collect()),
+                )
+                .hint_of(Command::OpenInNewTab)
+                .node(),
+            );
+        }
     }
 
-    // ---- More -----------------------------------------------------------------------------------------------------
-    let mut more: Vec<Option<Node>> = Vec::new();
-    // What isn't one of the first rows for this kind of item, but is still its own.
-    if let Some(e) = archive_file.filter(|_| !closed) {
-        more.push(
-            Entry::task(
-                t!("Open in new tab"),
-                IconName::SquarePlus,
-                Task::OpenInNewTabs(vec![e.path.clone()]),
-            )
-            .hint_of(Command::OpenInNewTab)
-            .node(),
-        );
-        more.push(
-            if archived.is_some() {
+    /// The rows that follow: a folder in a pane or a terminal, a file in an app or the editor, Quick Look.
+    fn lead_app_rows(&self, m: &mut Vec<Option<Node>>) {
+        let Facts {
+            c,
+            one,
+            closed,
+            fixed,
+            ref archived,
+            folder_one,
+            ..
+        } = *self;
+        if let Some(e) = folder_one {
+            m.push(
+                Entry::task(
+                    t!("Open in new tab"),
+                    IconName::SquarePlus,
+                    Task::OpenInNewTabs(vec![e.path.clone()]),
+                )
+                .hint_of(Command::OpenInNewTab)
+                .node(),
+            );
+        }
+        if let Some(e) = folder_one.filter(|e| !closed && !is_recycled(e)) {
+            m.push(
+                Entry::task(
+                    if c.dual {
+                        t!("Open in the other pane")
+                    } else {
+                        t!("Open side by side")
+                    },
+                    IconName::Columns2,
+                    Task::OpenInOtherPane {
+                        path: e.path.clone(),
+                        from: c.pane,
+                    },
+                )
+                .node(),
+            );
+        }
+        if let Some(e) = folder_one.filter(|_| !fixed) {
+            m.push(
+                Entry::task(
+                    t!("Open in Terminal"),
+                    IconName::SquareTerminal,
+                    Task::OpenTerminal(e.path.clone()),
+                )
+                .node(),
+            );
+        }
+        // A file: choose the app, or the editor Settings names, then a look at it.
+        if let Some(e) = one.filter(|e| !e.dir && !closed && !is_archive_file(e)) {
+            let run = if archived.is_some() {
                 Entry::ask(
                     t!("Open with…"),
                     IconName::AppWindow,
@@ -625,167 +464,537 @@ pub fn item_menu(targets: &[FileEntry], c: &ItemCtx) -> Vec<Node> {
                 )
             } else {
                 Entry::task(t!("Open with…"), IconName::AppWindow, Task::OpenWith(e.path.clone()))
+            };
+            m.push(run.node());
+        }
+        if let Some(e) = one.filter(|e| !e.dir && !closed && !c.editor_name.is_empty()) {
+            m.push(
+                Entry::ask(
+                    t!("Open with {editor}", editor = c.editor_name),
+                    IconName::Code,
+                    MenuEvent::OpenWithEditor {
+                        path: e.path.clone(),
+                        editor: c.editor_path.trim().to_string(),
+                        extract_first: archived.is_some(),
+                    },
+                )
+                .node(),
+            );
+        }
+        if one.is_some_and(|e| !e.dir) {
+            m.push(Entry::command(t!("Quick Look"), IconName::Eye, Command::QuickLook).node());
+        }
+    }
+
+    /// What kind of thing it is: a heading and the rows of each kind that applies to the items.
+    fn kind_sections(&self) -> Vec<Option<Node>> {
+        let Facts {
+            targets,
+            one,
+            ref rotatable,
+            ..
+        } = *self;
+        let readable_picture =
+            |e: &&FileEntry| !e.dir && on_disk(e) && !is_online_only(e) && TEXT_PICTURES.contains(&e.ext());
+        let pic_count = targets
+            .iter()
+            .filter(|e| is_picture_file(e) || can_rotate(e) || can_wallpaper(e) || readable_picture(e))
+            .count();
+        let any_picture = pic_count > 0;
+        let mut sections: Vec<Option<Node>> = Vec::new();
+
+        if any_picture {
+            sections.push(Some(Node::Heading(if pic_count > 1 {
+                t!("Pictures")
+            } else {
+                t!("Picture")
+            })));
+            let rotate_paths: Vec<String> = rotatable.iter().map(|e| e.path.clone()).collect();
+            sections.push(when(!rotatable.is_empty(), || {
+                entry_node(Entry::ask(
+                    t!("Rotate right"),
+                    IconName::RotateCwSquare,
+                    MenuEvent::Rotate {
+                        paths: rotate_paths.clone(),
+                        clockwise: true,
+                    },
+                ))
+            }));
+            sections.push(when(!rotatable.is_empty(), || {
+                entry_node(Entry::ask(
+                    t!("Rotate left"),
+                    IconName::RotateCcwSquare,
+                    MenuEvent::Rotate {
+                        paths: rotate_paths.clone(),
+                        clockwise: false,
+                    },
+                ))
+            }));
+            if let Some(e) = one.filter(|e| can_wallpaper(e)) {
+                sections.push(
+                    Entry::ask(
+                        t!("Set as desktop background"),
+                        IconName::Wallpaper,
+                        MenuEvent::SetWallpaper { path: e.path.clone() },
+                    )
+                    .node(),
+                );
+            }
+            sections.push(one.filter(readable_picture).and_then(|e| {
+                Entry::ask(
+                    t!("Copy the text in it"),
+                    IconName::ScanText,
+                    MenuEvent::CopyTextIn { path: e.path.clone() },
+                )
+                .node()
+            }));
+        }
+
+        self.program_and_cloud_rows(&mut sections);
+        sections
+    }
+
+    /// Programs, disk images and cloud files.
+    fn program_and_cloud_rows(&self, sections: &mut Vec<Option<Node>>) {
+        let Facts {
+            c,
+            one,
+            ref paths,
+            fixed,
+            closed,
+            ref archived,
+            blocked,
+            cloud,
+            kept,
+            freed,
+            ..
+        } = *self;
+        // Programs, scripts and installers: Windows asks for administrator approval.
+        let loose = |e: &&FileEntry| !e.dir && !closed && archived.is_none() && !is_recycle_bin(&c.folder);
+        let program_rows: Vec<Option<Node>> = vec![
+            one.filter(|e| loose(e) && is_program(&e.name)).and_then(|e| {
+                Entry::task(
+                    t!("Run as administrator"),
+                    IconName::ShieldCheck,
+                    Task::RunAsAdmin(e.path.clone()),
+                )
+                .node()
+            }),
+            // Windows marked it as downloaded from the internet: one press takes the mark off.
+            one.filter(|e| blocked && !e.dir && !fixed).and_then(|e| {
+                Entry::ask(
+                    t!("Unblock"),
+                    IconName::LockOpen,
+                    MenuEvent::Unblock {
+                        paths: vec![e.path.clone()],
+                    },
+                )
+                .node()
+            }),
+        ];
+        if program_rows.iter().any(Option::is_some) {
+            sections.push(Some(Node::Heading(t!("Program"))));
+            sections.extend(program_rows);
+        }
+
+        if let Some(e) = one.filter(|e| is_disk_image(e) && !fixed) {
+            sections.push(Some(Node::Heading(t!("Disk image"))));
+            sections.push(Entry::ask(t!("Mount"), IconName::Disc3, MenuEvent::Mount { path: e.path.clone() }).node());
+        }
+        if cloud {
+            sections.push(Some(Node::Heading(t!("Cloud file"))));
+            sections.push(
+                Entry::ask(
+                    t!("Always keep on this device"),
+                    IconName::CloudDownload,
+                    MenuEvent::CloudPin {
+                        paths: paths.clone(),
+                        state: if kept { CloudPin::Auto } else { CloudPin::Keep },
+                    },
+                )
+                .checked(kept)
+                .node(),
+            );
+            sections.push(
+                Entry::ask(
+                    t!("Free up space"),
+                    IconName::CloudOff,
+                    MenuEvent::CloudPin {
+                        paths: paths.clone(),
+                        state: CloudPin::Free,
+                    },
+                )
+                .disabled_because(freed, &Some(t!("It is online only already")))
+                .node(),
+            );
+        }
+    }
+
+    /// Organize: send to, copy and move to the other pane, compress, compare and rename.
+    fn organize_rows(&self, m: &mut Vec<Option<Node>>) {
+        let Facts {
+            c,
+            ref paths,
+            other,
+            fixed,
+            ref why_fixed,
+            ref why_no_other,
+            ..
+        } = *self;
+        // Not in the Recycle Bin's menu (it has its own), and not for what can't be moved or copied from here.
+        if !fixed {
+            m.push(Some(send_to::menu(paths)));
+        }
+        if c.dual {
+            let name = c.other_folder.clone();
+            m.push(
+                Entry::ask(
+                    match &name {
+                        Some(name) => t!("Copy to “{name}” in the other pane", name = name),
+                        None => t!("Copy to the other pane"),
+                    },
+                    IconName::CopyPlus,
+                    MenuEvent::CopyToOtherPane {
+                        paths: paths.clone(),
+                        moving: false,
+                    },
+                )
+                .disabled_because(!other, why_no_other)
+                .node(),
+            );
+            m.push(
+                Entry::ask(
+                    match &name {
+                        Some(name) => t!("Move to “{name}” in the other pane", name = name),
+                        None => t!("Move to the other pane"),
+                    },
+                    IconName::FolderOutput,
+                    MenuEvent::CopyToOtherPane {
+                        paths: paths.clone(),
+                        moving: true,
+                    },
+                )
+                .disabled_because(!other || fixed, if !other { why_no_other } else { why_fixed })
+                .node(),
+            );
+        }
+    }
+
+    /// Compress, compare and batch rename.
+    fn compress_and_compare_rows(&self, m: &mut Vec<Option<Node>>) {
+        let Facts {
+            c,
+            one,
+            ref paths,
+            n,
+            fixed,
+            pair,
+            other_chosen,
+            namesake,
+            ..
+        } = *self;
+        if !fixed {
+            let compress = |label: SharedString, format| {
+                Entry::ask(
+                    label,
+                    IconName::FileArchive,
+                    MenuEvent::Compress {
+                        paths: paths.clone(),
+                        format,
+                    },
+                )
+                .node()
+            };
+            m.push(Some(Node::menu(
+                t!("Compress to"),
+                IconName::FileArchive,
+                vec![
+                    compress(t!("Zip file"), CompressFormat::Zip),
+                    compress(t!("7z file"), CompressFormat::SevenZ),
+                    compress(t!("tar.zst file"), CompressFormat::TarZst),
+                    separator(),
+                    Entry::ask(
+                        t!("With a password…"),
+                        IconName::KeyRound,
+                        MenuEvent::CompressWithPassword { paths: paths.clone() },
+                    )
+                    .node(),
+                ],
+            )));
+        }
+        if let Some((a, b)) = pair {
+            m.push(
+                Entry::ask(
+                    t!("Compare “{a}” and “{b}”", a = a.name, b = b.name),
+                    IconName::GitCompareArrows,
+                    MenuEvent::Compare {
+                        left: a.path.clone(),
+                        right: b.path.clone(),
+                    },
+                )
+                .hint_of(Command::CompareFiles)
+                .node(),
+            );
+        }
+        if let (Some(e), Some(chosen)) = (one, other_chosen) {
+            let (left, right) = if c.pane == 0 {
+                (e.path.clone(), chosen.path.clone())
+            } else {
+                (chosen.path.clone(), e.path.clone())
+            };
+            m.push(
+                Entry::ask(
+                    t!("Compare with “{name}” in the other pane", name = chosen.name),
+                    IconName::GitCompareArrows,
+                    MenuEvent::Compare { left, right },
+                )
+                .hint_of(Command::CompareFiles)
+                .node(),
+            );
+        }
+        if let (Some(e), Some(other)) = (one, namesake) {
+            let (left, right) = if c.pane == 0 {
+                (e.path.clone(), other.path.clone())
+            } else {
+                (other.path.clone(), e.path.clone())
+            };
+            let entry = Entry::ask(
+                t!("Compare with “{name}” in the other pane", name = e.name),
+                IconName::GitCompareArrows,
+                MenuEvent::Compare { left, right },
+            );
+            // Ctrl+M compares the pair it can tell; with two ways to compare it is the other one's.
+            m.push(
+                if other_chosen.is_some() {
+                    entry
+                } else {
+                    entry.hint_of(Command::CompareFiles)
+                }
+                .node(),
+            );
+        }
+        if one.is_none() && !fixed {
+            m.push(
+                Entry::command(t!("Rename {n} items…", n = n), IconName::PenLine, Command::BatchRename)
+                    .hinted("F2")
+                    .node(),
+            );
+        }
+    }
+
+    /// The first rows of More: what belongs to this kind of item, and where to see it.
+    fn more_file_rows(&self, more: &mut Vec<Option<Node>>) {
+        let Facts {
+            one,
+            ref paths,
+            closed,
+            fixed,
+            ref archived,
+            archive_file,
+            folder_one,
+            ..
+        } = *self;
+        // What isn't one of the first rows for this kind of item, but is still its own.
+        if let Some(e) = archive_file.filter(|_| !closed) {
+            more.push(
+                Entry::task(
+                    t!("Open in new tab"),
+                    IconName::SquarePlus,
+                    Task::OpenInNewTabs(vec![e.path.clone()]),
+                )
+                .hint_of(Command::OpenInNewTab)
+                .node(),
+            );
+            more.push(
+                if archived.is_some() {
+                    Entry::ask(
+                        t!("Open with…"),
+                        IconName::AppWindow,
+                        MenuEvent::OpenWithPicker { path: e.path.clone() },
+                    )
+                } else {
+                    Entry::task(t!("Open with…"), IconName::AppWindow, Task::OpenWith(e.path.clone()))
+                }
+                .node(),
+            );
+        }
+        // A .docx or .jar is a zip too: Enter opens it in its app, this looks inside.
+        if let Some(e) = one.filter(|e| is_browsable(e) && !closed) {
+            more.push(
+                Entry::task(
+                    t!("Open as archive"),
+                    IconName::FileArchive,
+                    Task::Navigate(e.path.clone()),
+                )
+                .node(),
+            );
+        }
+        if let Some(e) = one.filter(|e| is_browsable(e) && !is_archive_file(e) && !fixed) {
+            more.push(
+                Entry::ask(
+                    t!("Extract here"),
+                    IconName::ArchiveRestore,
+                    MenuEvent::ExtractHere { path: e.path.clone() },
+                )
+                .node(),
+            );
+        }
+        if folder_one.is_some() {
+            more.push(Entry::command(t!("Quick Look"), IconName::Eye, Command::QuickLook).node());
+        }
+        if let Some(e) = folder_one.filter(|e| archived.is_none() && !closed && !is_recycled(e)) {
+            more.push(
+                Entry::ask(
+                    t!("Open in new window"),
+                    IconName::AppWindow,
+                    MenuEvent::OpenInNewWindow { path: e.path.clone() },
+                )
+                .hinted("Ctrl+N")
+                .node(),
+            );
+        }
+        more.push(
+            match &archived {
+                Some(archive) => Entry::ask(
+                    t!("Show the archive in File Explorer"),
+                    IconName::FolderSearch,
+                    MenuEvent::RevealArchive {
+                        archive: archive.outer.clone(),
+                    },
+                ),
+                None => Entry::ask(
+                    t!("Show in File Explorer"),
+                    IconName::FolderSearch,
+                    MenuEvent::RevealInFileExplorer { paths: paths.clone() },
+                ),
             }
             .node(),
         );
-    }
-    // A .docx or .jar is a zip too: Enter opens it in its app, this looks inside.
-    if let Some(e) = one.filter(|e| is_browsable(e) && !closed) {
-        more.push(
-            Entry::task(
-                t!("Open as archive"),
-                IconName::FileArchive,
-                Task::Navigate(e.path.clone()),
-            )
-            .node(),
-        );
-    }
-    if let Some(e) = one.filter(|e| is_browsable(e) && !is_archive_file(e) && !fixed) {
-        more.push(
-            Entry::ask(
-                t!("Extract here"),
-                IconName::ArchiveRestore,
-                MenuEvent::ExtractHere { path: e.path.clone() },
-            )
-            .node(),
-        );
-    }
-    if folder_one.is_some() {
-        more.push(Entry::command(t!("Quick Look"), IconName::Eye, Command::QuickLook).node());
-    }
-    if let Some(e) = folder_one.filter(|e| archived.is_none() && !closed && !is_recycled(e)) {
-        more.push(
-            Entry::ask(
-                t!("Open in new window"),
-                IconName::AppWindow,
-                MenuEvent::OpenInNewWindow { path: e.path.clone() },
-            )
-            .hinted("Ctrl+N")
-            .node(),
-        );
-    }
-    more.push(
-        match &archived {
-            Some(archive) => Entry::ask(
-                t!("Show the archive in File Explorer"),
-                IconName::FolderSearch,
-                MenuEvent::RevealArchive {
-                    archive: archive.outer.clone(),
-                },
-            ),
-            None => Entry::ask(
-                t!("Show in File Explorer"),
-                IconName::FolderSearch,
-                MenuEvent::RevealInFileExplorer { paths: paths.clone() },
-            ),
-        }
-        .node(),
-    );
-    // As File Explorer's Previous Versions: what Windows' restore points and backups kept of it.
-    if let Some(e) = one.filter(|e| !closed && archived.is_none() && on_a_drive(&e.path)) {
-        more.push(
-            Entry::ask(
-                t!("Previous versions…"),
-                IconName::ArchiveRestore,
-                MenuEvent::PreviousVersions { path: e.path.clone() },
-            )
-            .node(),
-        );
-    }
-    more.push(separator());
-    if let Some(e) = one.filter(|_| !fixed && !c.data.openers.is_empty()) {
-        more.push(Some(open_in_menu(&e.path, &c.data)));
-    }
-    if !fixed {
-        more.push(Some(marks_menu(&paths, &c.data)));
-    }
-    if one.is_some() && !c.find && !fixed {
-        more.push(
-            Entry::ask(
-                t!("Rename items in this folder…"),
-                IconName::PenLine,
-                MenuEvent::BatchRenameFolder,
-            )
-            .hinted("Ctrl+Shift+R")
-            .node(),
-        );
-    }
-    if let Some(e) = folder_one.filter(|_| !fixed) {
-        more.push(
-            Entry::ask(
-                t!("Search here"),
-                IconName::Search,
-                MenuEvent::SearchText { folder: e.path.clone() },
-            )
-            .node(),
-        );
-    }
-    more.push(separator());
-    more.push(Some(Node::menu(
-        t!("Inspect & check"),
-        IconName::ScanSearch,
-        vec![
-            one.filter(|e| !e.dir && !fixed).and_then(|e| {
+        // As File Explorer's Previous Versions: what Windows' restore points and backups kept of it.
+        if let Some(e) = one.filter(|e| !closed && archived.is_none() && on_a_drive(&e.path)) {
+            more.push(
                 Entry::ask(
-                    t!("File X-Ray"),
-                    IconName::FingerprintPattern,
-                    MenuEvent::XRay { path: e.path.clone() },
+                    t!("Previous versions…"),
+                    IconName::ArchiveRestore,
+                    MenuEvent::PreviousVersions { path: e.path.clone() },
                 )
-                .node()
-            }),
-            // A checksum file (`.sha256`, `.sha512`, `.b3sum`): the files it lists are checked against it.
-            one.filter(|e| !e.dir && !fixed && glint_core::checksums::is_sums_file(&e.name))
-                .and_then(|e| {
+                .node(),
+            );
+        }
+        more.push(separator());
+    }
+
+    /// The rest of More: open in, marks, rename, search and the inspect tools.
+    fn more_tool_rows(&self, more: &mut Vec<Option<Node>>) {
+        let Facts {
+            c,
+            one,
+            ref paths,
+            fixed,
+            folder_one,
+            ..
+        } = *self;
+        if let Some(e) = one.filter(|_| !fixed && !c.data.openers.is_empty()) {
+            more.push(Some(open_in_menu(&e.path, &c.data)));
+        }
+        if !fixed {
+            more.push(Some(marks_menu(paths, &c.data)));
+        }
+        if one.is_some() && !c.find && !fixed {
+            more.push(
+                Entry::ask(
+                    t!("Rename items in this folder…"),
+                    IconName::PenLine,
+                    MenuEvent::BatchRenameFolder,
+                )
+                .hinted("Ctrl+Shift+R")
+                .node(),
+            );
+        }
+        if let Some(e) = folder_one.filter(|_| !fixed) {
+            more.push(
+                Entry::ask(
+                    t!("Search here"),
+                    IconName::Search,
+                    MenuEvent::SearchText { folder: e.path.clone() },
+                )
+                .node(),
+            );
+        }
+        more.push(separator());
+        more.push(Some(Node::menu(
+            t!("Inspect & check"),
+            IconName::ScanSearch,
+            vec![
+                one.filter(|e| !e.dir && !fixed).and_then(|e| {
                     Entry::ask(
-                        t!("Check files in this folder"),
-                        IconName::FileCheck,
-                        MenuEvent::CheckSums { path: e.path.clone() },
+                        t!("File X-Ray"),
+                        IconName::FingerprintPattern,
+                        MenuEvent::XRay { path: e.path.clone() },
                     )
                     .node()
                 }),
-            folder_one.filter(|_| !fixed).and_then(|e| {
-                Entry::ask(
-                    t!("Recent changes"),
-                    IconName::FileClock,
-                    MenuEvent::Timeline { folder: e.path.clone() },
-                )
-                .node()
-            }),
-        ],
-    )));
-    more.push(folder_one.filter(|_| !fixed).and_then(|e| {
-        Entry::ask(
-            t!("Clean up…"),
-            IconName::BrushCleaning,
-            MenuEvent::Cleanup { folder: e.path.clone() },
-        )
-        .node()
-    }));
-    m.push(Some(Node::menu(t!("More"), IconName::Ellipsis, more)));
-    m.push(separator());
-
-    // ---- The end ------------------------------------------------------------------------------------------------
-    if one.is_some() && archived.is_none() {
-        m.push(Entry::command(t!("Properties"), IconName::Info, Command::Properties).node());
-    }
-    if shell_menu_fits(targets) {
-        m.push(
-            Entry::task(
-                t!("Show more options"),
-                IconName::Ellipsis,
-                Task::WindowsMenu { paths: paths.clone() },
+                // A checksum file (`.sha256`, `.sha512`, `.b3sum`): the files it lists are checked against it.
+                one.filter(|e| !e.dir && !fixed && glint_core::checksums::is_sums_file(&e.name))
+                    .and_then(|e| {
+                        Entry::ask(
+                            t!("Check files in this folder"),
+                            IconName::FileCheck,
+                            MenuEvent::CheckSums { path: e.path.clone() },
+                        )
+                        .node()
+                    }),
+                folder_one.filter(|_| !fixed).and_then(|e| {
+                    Entry::ask(
+                        t!("Recent changes"),
+                        IconName::FileClock,
+                        MenuEvent::Timeline { folder: e.path.clone() },
+                    )
+                    .node()
+                }),
+            ],
+        )));
+        more.push(folder_one.filter(|_| !fixed).and_then(|e| {
+            Entry::ask(
+                t!("Clean up…"),
+                IconName::BrushCleaning,
+                MenuEvent::Cleanup { folder: e.path.clone() },
             )
-            .hinted("Shift+right-click")
-            .node(),
-        );
+            .node()
+        }));
     }
-    if archived.is_some() {
-        m.push(read_only_note());
+
+    /// The end of the menu: Properties, Windows' own menu and the note on why things are greyed out.
+    fn end_rows(&self, m: &mut Vec<Option<Node>>) {
+        let Facts {
+            targets,
+            one,
+            ref paths,
+            ref archived,
+            closed,
+            ..
+        } = *self;
+        if one.is_some() && archived.is_none() {
+            m.push(Entry::command(t!("Properties"), IconName::Info, Command::Properties).node());
+        }
+        if shell_menu_fits(targets) {
+            m.push(
+                Entry::task(
+                    t!("Show more options"),
+                    IconName::Ellipsis,
+                    Task::WindowsMenu { paths: paths.clone() },
+                )
+                .hinted("Shift+right-click")
+                .node(),
+            );
+        }
+        if archived.is_some() {
+            m.push(read_only_note());
+        }
+        if closed {
+            m.push(closed_note());
+        }
     }
-    if closed {
-        m.push(closed_note());
-    }
-    visible_items(m.into_iter().flatten().collect())
 }
 
 /// The row a marks file's menu is given after the rows it leads with: Import marks… from that file.
