@@ -93,7 +93,7 @@ impl Fake {
                     ])
                 })
             }),
-            restore: Arc::new(move |folder, item, _| {
+            restore: Arc::new(move |folder, item| {
                 let path = join_path(&folder, &item.name);
                 restored.lock().unwrap().push(path.clone());
                 Box::pin(async move { Ok(path) })

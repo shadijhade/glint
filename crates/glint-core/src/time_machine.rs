@@ -6,7 +6,6 @@
 use crate::fsx;
 use crate::host::Window;
 use crate::host::async_runtime::{JoinError, spawn_blocking};
-use crate::shell;
 use glint_model::entries::{FileEntry, RawEntry, with_details};
 use glint_model::paths::join_path;
 use glint_model::time_machine::{Moment, MomentSource, RestoreSource, TimeEntry, diff_entries};
@@ -36,8 +35,6 @@ pub enum Error {
     Version(#[from] crate::versions::Error),
     #[error(transparent)]
     Index(#[from] shadui_index::client::Error),
-    #[error(transparent)]
-    Recycle(#[from] shell::Error),
     #[error(transparent)]
     Task(#[from] JoinError),
 }
@@ -266,28 +263,23 @@ fn inspect_usn_moment(folder: &str, moment: &Moment, now_entries: &[FileEntry]) 
     }))
 }
 
-/// Restores `item` back into `folder` (either beside existing items or replacing via Recycle Bin).
-pub async fn restore_item(window: Window, folder: String, item: TimeEntry, replace: bool) -> Result<String, Error> {
+/// Restores `item` into `folder`, under the next free name when its own is taken.
+pub async fn restore_item(window: Window, folder: String, item: TimeEntry) -> Result<String, Error> {
     let dest = join_path(&folder, &item.name);
     match item.restore {
-        RestoreSource::ShadowPath(from) => Ok(crate::versions::restore_version(window, from, dest, replace).await?),
+        RestoreSource::ShadowPath(from) => Ok(crate::versions::restore_version(window, from, dest, false).await?),
         RestoreSource::UsnMoved { now_path, was_path } => {
-            let owner = shell::owner(&window);
             spawn_blocking(move || {
                 let Some(cur) = now_path.filter(|p| Path::new(p).exists()) else {
                     let name = Path::new(&was_path).file_name().unwrap_or_default();
                     return Err(Error::Gone(name.to_string_lossy().into_owned()));
                 };
-                let mut target = PathBuf::from(&dest);
-                if target.exists() {
-                    if replace {
-                        shell::recycle(owner, vec![dest.clone()])?;
-                    } else {
-                        target = crate::queue::free_name(&target);
-                    }
-                }
                 if Path::new(&cur).is_dir() {
                     return Err(Error::MovedFolder);
+                }
+                let mut target = PathBuf::from(&dest);
+                if target.exists() {
+                    target = crate::queue::free_name(&target);
                 }
                 std::fs::copy(&cur, &target).map_err(Error::Copy)?;
                 Ok(target.to_string_lossy().into_owned())

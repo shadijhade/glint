@@ -54,7 +54,7 @@ pub type MomentsSink = Arc<dyn Fn(Vec<Moment>) + Send + Sync>;
 /// Asks every source for the stops of a folder, giving each batch to the sink; done when all have answered.
 pub type MomentsFn = Arc<dyn Fn(String, MomentsSink) -> Fut<Result<(), String>> + Send + Sync>;
 pub type InspectFn = Arc<dyn Fn(String, Moment) -> Fut<Result<Vec<TimeEntry>, String>> + Send + Sync>;
-pub type RestoreFn = Arc<dyn Fn(String, TimeEntry, bool) -> Fut<Result<String, String>> + Send + Sync>;
+pub type RestoreFn = Arc<dyn Fn(String, TimeEntry) -> Fut<Result<String, String>> + Send + Sync>;
 pub type StageFn = Arc<dyn Fn(TimeEntry) -> Fut<Result<String, String>> + Send + Sync>;
 
 /// How long a drag of the playhead waits, after the last stop it crossed, before reading that stop. Crossing
@@ -97,11 +97,11 @@ impl Source {
                         .and_then(|r| r.map_err(|e| e.to_string()))
                 })
             }),
-            restore: Arc::new(move |folder, item, replace| {
+            restore: Arc::new(move |folder, item| {
                 let win = win.clone();
                 Box::pin(async move {
                     let window = win.ok_or_else(|| "Main window handle unavailable".to_string())?;
-                    core_bridge::run(glint_core::time_machine::restore_item(window, folder, item, replace))
+                    core_bridge::run(glint_core::time_machine::restore_item(window, folder, item))
                         .await
                         .and_then(|r| r.map_err(|e| e.to_string()))
                 })
@@ -910,7 +910,7 @@ impl TimeMachineView {
     fn restore_entry(&self, folder: String, entry: TimeEntry, cx: &mut Context<Self>) {
         let source = shared(cx).read(cx).source();
         cx.spawn(async move |this, cx| {
-            let res = (source.restore)(folder.clone(), entry, false).await;
+            let res = (source.restore)(folder.clone(), entry).await;
             this.update(cx, |_, cx| match res {
                 Ok(path) => cx.emit(TimeMachineEvent::Restored { folder, path }),
                 Err(message) => cx.emit(TimeMachineEvent::Error {

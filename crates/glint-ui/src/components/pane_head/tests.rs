@@ -307,7 +307,7 @@ fn a_panel_that_is_open_keeps_its_pill_lit(cx: &mut TestAppContext) {
             Source {
                 moments: Arc::new(|_, _| Box::pin(async { Ok(()) })),
                 inspect: Arc::new(|_, _| Box::pin(async { Ok(Vec::new()) })),
-                restore: Arc::new(|_, _, _| Box::pin(async { Err(String::new()) })),
+                restore: Arc::new(|_, _| Box::pin(async { Err(String::new()) })),
                 stage: Arc::new(|_| Box::pin(async { Err(String::new()) })),
             },
         );
