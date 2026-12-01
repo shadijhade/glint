@@ -55,7 +55,7 @@ pub(crate) fn verify_single_sync(file: &Path, sums_file: &str) -> Result<SingleC
     if !file.is_file() {
         return Err(Error::NotAFile);
     }
-    let algo = checksums::algo_of(sums_file).ok_or(Error::UnknownKind)?;
+    let algo = checksums::algo_of(Path::new(sums_file)).ok_or(Error::UnknownKind)?;
     let bytes = std::fs::read(sums_file).map_err(Error::ReadSums)?;
     let text = String::from_utf8_lossy(&bytes);
     let (lines, _) = checksums::parse(&text, algo);

@@ -35,7 +35,7 @@ pub fn open(window: &mut Window, cx: &mut App, path: String) {
             .autohide(false),
         cx,
     );
-    let checking = core_bridge::run(glint_core::checksums::check_sums(path));
+    let checking = core_bridge::run(glint_core::checksums::check_sums(path.into()));
     let handle = window.window_handle();
     cx.spawn(async move |cx| {
         let result = checking.await.and_then(|inner| inner.map_err(|e| e.to_string()));

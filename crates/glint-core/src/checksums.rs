@@ -176,8 +176,8 @@ pub(crate) fn want_of(algo: Algo) -> SumsWant {
 }
 
 /// The way a sums file's name says its checksums were made: by its extension. None for what can't be checked here.
-pub fn algo_of(sums_file: &str) -> Option<Algo> {
-    let ext = Path::new(sums_file).extension()?.to_string_lossy().to_lowercase();
+pub fn algo_of(sums_file: &Path) -> Option<Algo> {
+    let ext = sums_file.extension()?.to_string_lossy().to_lowercase();
     match ext.as_str() {
         "md5" | "md5sum" => Some(Algo::Md5),
         "sha1" | "sha1sum" => Some(Algo::Sha1),
@@ -190,7 +190,7 @@ pub fn algo_of(sums_file: &str) -> Option<Algo> {
 
 /// Whether Glint offers to check the files of a sums file with this name: one whose checksums it can make.
 pub fn is_sums_file(name: &str) -> bool {
-    algo_of(name).is_some()
+    algo_of(Path::new(name)).is_some()
 }
 
 /// One line of a sums file: a checksum, and the file it is for (relative to the sums file's folder).
@@ -324,13 +324,13 @@ pub enum Error {
 }
 
 /// Checks every file the sums file at `sums_file` lists, in its folder.
-pub fn check(sums_file: &str, stop: &AtomicBool) -> Result<Report, Error> {
+pub fn check(sums_file: &Path, stop: &AtomicBool) -> Result<Report, Error> {
     let algo = algo_of(sums_file).ok_or(Error::UnknownKind)?;
     let bytes = std::fs::read(sums_file).map_err(Error::Read)?;
     // A real sums file is a few kilobytes; one of megabytes lists a very large folder, and that is fine too.
     let text = String::from_utf8_lossy(&bytes);
     let (lines, skipped) = parse(&text, algo);
-    let folder: PathBuf = Path::new(sums_file).parent().map(Path::to_path_buf).unwrap_or_default();
+    let folder: PathBuf = sums_file.parent().map(Path::to_path_buf).unwrap_or_default();
     let want = want_of(algo);
     let outcomes: Vec<Outcome> = lines
         .par_iter()
@@ -375,7 +375,7 @@ pub fn check(sums_file: &str, stop: &AtomicBool) -> Result<Report, Error> {
 
 /// [`check`] on a thread of the engine's, for a window to wait for (nothing here is slow enough to hold the UI
 /// thread, and nothing here is asked to be stopped: closing the window just stops waiting).
-pub async fn check_sums(sums_file: String) -> Result<Report, Error> {
+pub async fn check_sums(sums_file: PathBuf) -> Result<Report, Error> {
     spawn_blocking(move || check(&sums_file, &AtomicBool::new(false))).await?
 }
 
@@ -398,13 +398,13 @@ mod tests {
             Scratch(dir)
         }
 
-        fn write(&self, name: &str, bytes: &[u8]) -> String {
+        fn write(&self, name: &str, bytes: &[u8]) -> PathBuf {
             let path = self.0.join(name);
             if let Some(parent) = path.parent() {
                 let _ = std::fs::create_dir_all(parent);
             }
             let _ = std::fs::write(&path, bytes);
-            path.to_string_lossy().into_owned()
+            path
         }
     }
 
@@ -435,14 +435,14 @@ mod tests {
             sha512: true,
             blake3: true,
         };
-        let made = digest(Path::new(&file), all, None, &never()).expect("readable");
+        let made = digest(&file, all, None, &never()).expect("readable");
         assert_eq!(made.md5.as_deref(), Some(MD5_ABC), "one pass makes CNG's too");
         assert_eq!(made.sha1.as_deref(), Some(SHA1_ABC));
         assert_eq!(made.sha256.as_deref(), Some(SHA256_ABC));
         assert_eq!(made.sha512.as_deref(), Some(SHA512_ABC));
         assert_eq!(made.blake3.as_deref(), Some(BLAKE3_ABC));
         let one = digest(
-            Path::new(&file),
+            &file,
             SumsWant {
                 blake3: true,
                 ..SumsWant::default()
@@ -458,7 +458,7 @@ mod tests {
             })
         );
         assert_eq!(
-            digest(Path::new(&file), SumsWant::default(), None, &never()),
+            digest(&file, SumsWant::default(), None, &never()),
             None,
             "nothing asked"
         );
@@ -473,12 +473,12 @@ mod tests {
             ..SumsWant::default()
         };
         assert!(
-            digest(Path::new(&file), want, Some(3), &never()).is_some(),
+            digest(&file, want, Some(3), &never()).is_some(),
             "exactly the most is allowed"
         );
-        assert_eq!(digest(Path::new(&file), want, Some(2), &never()), None);
+        assert_eq!(digest(&file, want, Some(2), &never()), None);
         assert_eq!(digest(&dir.0.join("gone.txt"), want, None, &never()), None);
-        assert_eq!(digest(Path::new(&file), want, None, &AtomicBool::new(true)), None);
+        assert_eq!(digest(&file, want, None, &AtomicBool::new(true)), None);
     }
 
     #[test]
@@ -487,7 +487,7 @@ mod tests {
         let bytes: Vec<u8> = (0..(PIECE * 2 + 17)).map(|i| (i % 251) as u8).collect();
         let file = dir.write("big.bin", &bytes);
         let made = digest(
-            Path::new(&file),
+            &file,
             SumsWant {
                 sha256: true,
                 blake3: true,
@@ -505,7 +505,7 @@ mod tests {
             sha1: true,
             ..SumsWant::default()
         };
-        let cng = digest(Path::new(&file), both, None, &never()).expect("readable");
+        let cng = digest(&file, both, None, &never()).expect("readable");
         let mut whole = cng::Hasher::new(true).expect("CNG");
         assert!(whole.update(&bytes));
         assert_eq!(cng.md5, whole.finish().map(|h| hex(&h)));
@@ -514,13 +514,14 @@ mod tests {
 
     #[test]
     fn sums_files_are_told_by_their_extension() {
-        assert_eq!(algo_of("C:\\d\\a.SHA256"), Some(Algo::Sha256));
-        assert_eq!(algo_of("a.sha512"), Some(Algo::Sha512));
-        assert_eq!(algo_of("a.b3sum"), Some(Algo::Blake3));
-        assert_eq!(algo_of("a.md5"), Some(Algo::Md5));
-        assert_eq!(algo_of("a.SHA1SUM"), Some(Algo::Sha1));
+        let algo = |name: &str| algo_of(Path::new(name));
+        assert_eq!(algo("C:\\d\\a.SHA256"), Some(Algo::Sha256));
+        assert_eq!(algo("a.sha512"), Some(Algo::Sha512));
+        assert_eq!(algo("a.b3sum"), Some(Algo::Blake3));
+        assert_eq!(algo("a.md5"), Some(Algo::Md5));
+        assert_eq!(algo("a.SHA1SUM"), Some(Algo::Sha1));
         for no in ["a.txt", "SHA256SUMS", ""] {
-            assert_eq!(algo_of(no), None, "{no}");
+            assert_eq!(algo(no), None, "{no}");
             assert!(!is_sums_file(no));
         }
     }
@@ -600,7 +601,7 @@ mod tests {
         assert_eq!(check(&bad, &never()).expect("a sums file").mismatched, ["abc.txt"]);
         let txt = dir.write("x.txt", b"x");
         assert!(matches!(check(&txt, &never()), Err(Error::UnknownKind)));
-        let gone = check(&dir.0.join("gone.sha256").to_string_lossy(), &never());
+        let gone = check(&dir.0.join("gone.sha256"), &never());
         assert!(matches!(gone, Err(Error::Read(_))), "{gone:?}");
         let sums = dir.write("s.sha256", format!("{SHA256_ABC}  abc.txt\n").as_bytes());
         assert!(matches!(check(&sums, &AtomicBool::new(true)), Err(Error::Stopped)));
