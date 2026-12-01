@@ -7,6 +7,7 @@ use super::find_types::{FindOptions, Found, SearchIndex};
 use super::ops_types::*;
 use super::source::{Access, CompressRequest, Effect, Fut, Resolved, Source};
 use super::types::*;
+use crate::core_bridge::CallError;
 use glint_model::entries::{FileEntry, InArchive, RawEntry, Sort, SortKey, attr, sort_entries, with_details};
 use glint_model::paths::{RECYCLE_BIN, parent_path, same_path};
 use std::cell::RefCell;
@@ -117,7 +118,7 @@ struct State {
     /// How many times the search inside files was told to stop.
     inside_cancels: usize,
     /// A search inside files that can't start, once.
-    inside_error: Option<String>,
+    inside_error: Option<CallError>,
     /// A test drives the searches inside files by hand (`Explorer::inside_heard`); otherwise each one ends as it
     /// starts, having found nothing.
     inside_live: bool,
@@ -179,7 +180,7 @@ struct ArchiveFake {
     version_copies: Vec<String>,
     opened: Vec<(String, OpenHow)>,
     /// The next archive call fails with this.
-    fail: Option<String>,
+    fail: Option<CallError>,
     /// The next open fails with this.
     fail_open: Option<String>,
     /// Items that can't be extracted (lower-case path to reason).
@@ -527,8 +528,8 @@ impl FakeDisk {
     }
 
     /// Makes the next search inside files fail to start.
-    pub fn refuse_next_inside(&self, message: &str) {
-        self.state.borrow_mut().inside_error = Some(message.to_string());
+    pub fn refuse_next_inside(&self, error: CallError) {
+        self.state.borrow_mut().inside_error = Some(error);
     }
 
     /// Searches inside files stay running until the test says what they found (`Explorer::inside_heard` with the
@@ -596,8 +597,8 @@ impl FakeDisk {
     }
 
     /// The next archive call (staging, compressing, extracting, mounting, a version's copy) fails with this.
-    pub fn fail_archive_next(&self, message: &str) {
-        self.state.borrow_mut().arch.fail = Some(message.to_string());
+    pub fn fail_archive_next(&self, error: CallError) {
+        self.state.borrow_mut().arch.fail = Some(error);
     }
 
     /// The next opening of a file fails with this.
@@ -1026,7 +1027,7 @@ fn apply(state: &mut State, op: &FileOp) -> Result<Performed, String> {
 }
 
 /// Waits while staging is held, then stops if the lane was asked to (the ask is used up).
-async fn wait_stage(state: &Rc<RefCell<State>>, lane: &str) -> Result<(), String> {
+async fn wait_stage(state: &Rc<RefCell<State>>, lane: &str) -> Result<(), CallError> {
     let gate = state.borrow().arch.gate.clone();
     if let Some(gate) = gate {
         let _ = gate.recv().await;
@@ -1034,10 +1035,10 @@ async fn wait_stage(state: &Rc<RefCell<State>>, lane: &str) -> Result<(), String
     let mut state = state.borrow_mut();
     if let Some(at) = state.arch.stopped.iter().position(|l| l == lane) {
         state.arch.stopped.remove(at);
-        return Err("cancelled".to_string());
+        return Err(CallError::Cancelled);
     }
-    if let Some(message) = state.arch.fail.take() {
-        return Err(message);
+    if let Some(error) = state.arch.fail.take() {
+        return Err(error);
     }
     Ok(())
 }
@@ -1142,10 +1143,10 @@ impl Source for FakeDisk {
         Box::pin(async move { known })
     }
 
-    fn resolve(&self, text: &str) -> Fut<Result<Resolved, String>> {
+    fn resolve(&self, text: &str) -> Fut<Result<Resolved, CallError>> {
         let found = self.state.borrow().resolves.get(text).cloned();
         let text = text.to_string();
-        Box::pin(async move { found.ok_or_else(|| format!("Can't find “{text}”.")) })
+        Box::pin(async move { found.ok_or_else(|| CallError::Failed(format!("Can't find “{text}”."))) })
     }
 
     fn open_item(&self, path: &str) -> Fut<Result<Option<String>, String>> {
@@ -1153,7 +1154,7 @@ impl Source for FakeDisk {
         Box::pin(async move { found.ok_or_else(|| "no app opens it".to_string()) })
     }
 
-    fn grant_access(&self, path: &str) -> Fut<Result<Access, String>> {
+    fn grant_access(&self, path: &str) -> Fut<Result<Access, CallError>> {
         let state = self.state.clone();
         let path = path.to_string();
         Box::pin(async move {
@@ -1343,7 +1344,7 @@ impl Source for FakeDisk {
         purpose: StagePurpose,
         lane: &str,
         progress: ProgressSink,
-    ) -> Fut<Result<Staged, String>> {
+    ) -> Fut<Result<Staged, CallError>> {
         let state = self.state.clone();
         let lane = lane.to_string();
         state.borrow_mut().arch.stages.push(StageCall {
@@ -1379,7 +1380,7 @@ impl Source for FakeDisk {
                 }
             }
             if made.is_empty() {
-                return Err("Nothing could be extracted".to_string());
+                return Err(CallError::Failed("Nothing could be extracted".to_string()));
             }
             Ok(Staged {
                 folder,
@@ -1390,7 +1391,7 @@ impl Source for FakeDisk {
         })
     }
 
-    fn compress(&self, request: CompressRequest, lane: &str, progress: ProgressSink) -> Fut<Result<Staged, String>> {
+    fn compress(&self, request: CompressRequest, lane: &str, progress: ProgressSink) -> Fut<Result<Staged, CallError>> {
         let state = self.state.clone();
         let lane = lane.to_string();
         Box::pin(async move {
@@ -1406,7 +1407,7 @@ impl Source for FakeDisk {
                         reason: reason.clone(),
                     });
                 } else if entry_of(&state, path).is_none() {
-                    return Err(format!("Can't find “{path}”"));
+                    return Err(CallError::Failed(format!("Can't find “{path}”")));
                 }
             }
             let archive = make_numbered(&mut state, &request.folder, &request.name, false)?;
@@ -1419,7 +1420,7 @@ impl Source for FakeDisk {
         })
     }
 
-    fn extract_here(&self, path: &str, lane: &str, progress: ProgressSink) -> Fut<Result<Staged, String>> {
+    fn extract_here(&self, path: &str, lane: &str, progress: ProgressSink) -> Fut<Result<Staged, CallError>> {
         let state = self.state.clone();
         let (path, lane) = (path.to_string(), lane.to_string());
         Box::pin(async move {
@@ -1428,7 +1429,7 @@ impl Source for FakeDisk {
             let mut state = state.borrow_mut();
             state.arch.extractions.push((path.clone(), lane));
             if entry_of(&state, &path).is_none() {
-                return Err(format!("Can't find “{path}”"));
+                return Err(CallError::Failed(format!("Can't find “{path}”")));
             }
             let parent = parent_path(&path);
             if let Some(inner) = state.arch.single.get(&key(&path)).cloned() {
@@ -1485,13 +1486,13 @@ impl Source for FakeDisk {
         })
     }
 
-    fn extract_file(&self, path: &str) -> Fut<Result<String, String>> {
+    fn extract_file(&self, path: &str) -> Fut<Result<String, CallError>> {
         let state = self.state.clone();
         let path = path.to_string();
         Box::pin(async move {
             let mut state = state.borrow_mut();
-            if let Some(message) = state.arch.fail.take() {
-                return Err(message);
+            if let Some(error) = state.arch.fail.take() {
+                return Err(error);
             }
             let entry = entry_of(&state, &path).ok_or_else(|| "That isn't in an archive".to_string())?;
             state.arch.extracted_files.push(path);
@@ -1503,13 +1504,13 @@ impl Source for FakeDisk {
         })
     }
 
-    fn mount_image(&self, path: &str) -> Fut<Result<Option<String>, String>> {
+    fn mount_image(&self, path: &str) -> Fut<Result<Option<String>, CallError>> {
         let state = self.state.clone();
         let path = path.to_string();
         Box::pin(async move {
             let mut state = state.borrow_mut();
-            if let Some(message) = state.arch.fail.take() {
-                return Err(message);
+            if let Some(error) = state.arch.fail.take() {
+                return Err(error);
             }
             state.arch.mounted.push(path);
             let drive = state.arch.mount_drive.clone();
@@ -1532,13 +1533,13 @@ impl Source for FakeDisk {
         Box::pin(async move { yes })
     }
 
-    fn version_copy(&self, path: &str) -> Fut<Result<String, String>> {
+    fn version_copy(&self, path: &str) -> Fut<Result<String, CallError>> {
         let state = self.state.clone();
         let path = path.to_string();
         Box::pin(async move {
             let mut state = state.borrow_mut();
-            if let Some(message) = state.arch.fail.take() {
-                return Err(message);
+            if let Some(error) = state.arch.fail.take() {
+                return Err(error);
             }
             let name = path.rsplit('\\').next().unwrap_or(&path).to_string();
             state.arch.version_copies.push(path);
@@ -1614,16 +1615,16 @@ impl Source for FakeDisk {
         &self,
         engine: super::inside::InsideEngine,
         request: super::inside::InsideRequest,
-    ) -> Fut<Result<(), String>> {
+    ) -> Fut<Result<(), CallError>> {
         let state = self.state.clone();
         Box::pin(async move {
             let mut state = state.borrow_mut();
             state.inside.push((engine, request));
             match state.inside_error.take() {
-                Some(message) => Err(message),
+                Some(error) => Err(error),
                 None if state.inside_live => Ok(()),
                 // Nobody sends this search's events: it ends at once, quietly, as a stopped one does.
-                None => Err("cancelled".to_string()),
+                None => Err(CallError::Cancelled),
             }
         })
     }
@@ -1713,7 +1714,7 @@ impl Source for FakeDisk {
         })
     }
 
-    fn folder_sizes(&self, path: &str, lane: &str, index_only: bool) -> Fut<Result<Measured, String>> {
+    fn folder_sizes(&self, path: &str, lane: &str, index_only: bool) -> Fut<Result<Measured, CallError>> {
         let state = self.state.clone();
         let (path, lane) = (path.to_string(), lane.to_string());
         let gate = {
@@ -1727,15 +1728,15 @@ impl Source for FakeDisk {
         };
         Box::pin(async move {
             if held_and_stopped(&state, gate, &lane, |st| &mut st.act.sizes_stopped).await {
-                return Err("cancelled".to_string());
+                return Err(CallError::Cancelled);
             }
             if let Some(message) = failure(&state, "sizes") {
-                return Err(message);
+                return Err(CallError::Failed(message));
             }
             let state = state.borrow();
             let indexed = state.act.indexed.contains(&key(&path));
             if index_only && !indexed {
-                return Err("not indexed".to_string());
+                return Err(CallError::Failed("not indexed".to_string()));
             }
             if let Some(forced) = state.act.measured.get(&key(&path)) {
                 return Ok(forced.clone());

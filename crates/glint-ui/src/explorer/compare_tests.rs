@@ -5,6 +5,7 @@ use super::actions_tests::{Harness, harness};
 use super::compare::{DeepAnswer, DeepCore, DeepRequest, compare_listings};
 use super::fake::*;
 use super::*;
+use crate::core_bridge::CallError;
 use crate::testing;
 use glint_model::entries::DiffStatus;
 use gpui_kit::TestAppContext;
@@ -340,7 +341,7 @@ fn comparing_with_a_previous_version_puts_it_on_the_right_and_compares(cx: &mut 
 // ---- Compared deeper -----------------------------------------------------------------------------------------------
 
 /// Where the test answers an ask.
-type Reply = async_channel::Sender<Result<DeepAnswer, String>>;
+type Reply = async_channel::Sender<Result<DeepAnswer, CallError>>;
 
 /// Core, as the deeper comparison sees it: every ask is written down and waits for the test to answer it; stops
 /// are counted.
@@ -359,14 +360,14 @@ impl FakeDeep {
                 asked.borrow_mut().push(request);
                 let (sender, receiver) = async_channel::bounded(1);
                 waiting.borrow_mut().push(Some(sender));
-                Box::pin(async move { receiver.recv().await.unwrap_or_else(|_| Err("cancelled".to_string())) })
+                Box::pin(async move { receiver.recv().await.unwrap_or(Err(CallError::Cancelled)) })
             }),
             cancel: Rc::new(move || cancels.set(cancels.get() + 1)),
         }
     }
 
     /// Answers the `index`th ask (from 0); an ask nobody waits for any more is no one's to answer.
-    fn answer(&self, index: usize, answer: Result<DeepAnswer, String>) {
+    fn answer(&self, index: usize, answer: Result<DeepAnswer, CallError>) {
         if let Some(sender) = self.waiting.borrow_mut().get_mut(index).and_then(Option::take) {
             sender.try_send(answer).ok();
         }
@@ -630,7 +631,7 @@ fn an_error_is_kept_to_be_said_but_cancelled_never_is(cx: &mut TestAppContext) {
     let h = harness(cx);
     let fake = compared(&h, cx);
     options(cx, true, false);
-    fake.answer(0, Err("cancelled".to_string()));
+    fake.answer(0, Err(CallError::Cancelled));
     cx.run_until_parked();
     assert_eq!(
         h.read(cx, |e| (e.deep_error().to_string(), e.deep_running())),
@@ -638,7 +639,7 @@ fn an_error_is_kept_to_be_said_but_cancelled_never_is(cx: &mut TestAppContext) {
     );
 
     options(cx, false, true);
-    fake.answer(1, Err("C:\\left: Access is denied".to_string()));
+    fake.answer(1, Err(CallError::Failed("C:\\left: Access is denied".to_string())));
     cx.run_until_parked();
     assert_eq!(h.read(cx, |e| e.deep_error().to_string()), "C:\\left: Access is denied");
     assert!(h.read(cx, |e| !e.deep_running() && e.deep_sync_items(0).is_none()));

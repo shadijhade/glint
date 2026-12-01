@@ -11,7 +11,7 @@ use super::find_types::{FindOptions, Found, SearchIndex};
 use super::inside::{InsideEngine, InsideRequest};
 use super::ops_types::*;
 use super::types::*;
-use crate::core_bridge;
+use crate::core_bridge::{self, CallError};
 use glint_core::host::ipc::Channel;
 use glint_core::host::{AppHandle, Manager as _, Window};
 use std::future::Future;
@@ -63,11 +63,11 @@ pub trait Source {
     /// Home, Desktop, Documents… with their paths (the ones this PC has).
     fn known_folders(&self) -> Fut<Vec<KnownFolder>>;
     /// Checks a typed location.
-    fn resolve(&self, text: &str) -> Fut<Result<Resolved, String>>;
+    fn resolve(&self, text: &str) -> Fut<Result<Resolved, CallError>>;
     /// Opens a file as a double-click in File Explorer does; a shortcut to a folder comes back as that folder.
     fn open_item(&self, path: &str) -> Fut<Result<Option<String>, String>>;
-    /// Get access to a folder Windows keeps closed. `Err("cancelled")` when the approval was declined.
-    fn grant_access(&self, path: &str) -> Fut<Result<Access, String>>;
+    /// Get access to a folder Windows keeps closed. `Err(CallError::Cancelled)` when the approval was declined.
+    fn grant_access(&self, path: &str) -> Fut<Result<Access, CallError>>;
     /// Watches exactly these folders; each change raises core's "dir-changed". Returns whether it took (false when
     /// there is no window yet to watch for: the model asks again at its next change).
     fn watch(&self, folders: Vec<String>) -> bool;
@@ -109,34 +109,34 @@ pub trait Source {
 
     /// Extracts files and folders from archives (or downloads them from a remote connection) into a new staging folder,
     /// keeping their folders. Each tab works in its own `lane`; `progress` hears how far it has come, from any thread.
-    /// Files that can't be had are in [`Staged::skipped`]; it is an `Err` when nothing could be, and `Err("cancelled")`
-    /// when [`Source::cancel_stage`] stopped it.
+    /// Files that can't be had are in [`Staged::skipped`]; it is an `Err` when nothing could be, and
+    /// `Err(CallError::Cancelled)` when [`Source::cancel_stage`] stopped it.
     fn stage(
         &self,
         paths: Vec<String>,
         purpose: StagePurpose,
         lane: &str,
         progress: ProgressSink,
-    ) -> Fut<Result<Staged, String>>;
+    ) -> Fut<Result<Staged, CallError>>;
     /// Compress to: files and folders on disk into a new archive next to them. The archive is `paths[0]` of the answer,
     /// numbered like Explorer's if its name is taken.
-    fn compress(&self, request: CompressRequest, lane: &str, progress: ProgressSink) -> Fut<Result<Staged, String>>;
+    fn compress(&self, request: CompressRequest, lane: &str, progress: ProgressSink) -> Fut<Result<Staged, CallError>>;
     /// Extract here: the archive on disk into a new folder next to it, named after it; a single compressed file
     /// (.gz...) comes out as the file itself. The folder (or file) is [`Staged::folder`].
-    fn extract_here(&self, path: &str, lane: &str, progress: ProgressSink) -> Fut<Result<Staged, String>>;
+    fn extract_here(&self, path: &str, lane: &str, progress: ProgressSink) -> Fut<Result<Staged, CallError>>;
     /// Stops the lane's running staging, compression or extraction. Not waited for.
     fn cancel_stage(&self, lane: &str);
     /// Deletes a staging folder once its contents are copied.
     fn unstage(&self, folder: &str) -> Fut<Result<(), String>>;
     /// One file in an archive extracted to a read-only temporary copy, made once and reused: its
     /// path.
-    fn extract_file(&self, path: &str) -> Fut<Result<String, String>>;
+    fn extract_file(&self, path: &str) -> Fut<Result<String, CallError>>;
     /// Mounts a disc or disk image as a drive: the drive (`F:\`) if one showed up.
-    fn mount_image(&self, path: &str) -> Fut<Result<Option<String>, String>>;
+    fn mount_image(&self, path: &str) -> Fut<Result<Option<String>, CallError>>;
     /// Whether opening this image mounts it: Windows' own Mount is its default app.
     fn mounts_by_default(&self, path: &str) -> Fut<bool>;
     /// A file in a shadow copy copied to a temporary folder, read-only, for its app to open.
-    fn version_copy(&self, path: &str) -> Fut<Result<String, String>>;
+    fn version_copy(&self, path: &str) -> Fut<Result<String, CallError>>;
     /// Opens a file on disk the way `how` says.
     fn open_with(&self, path: &str, how: &OpenHow) -> Fut<Result<(), String>>;
     /// Whether every one of these is still on disk (a drag's extracted copies may be gone by the next drag).
@@ -164,8 +164,8 @@ pub trait Source {
     fn search_index(&self) -> Fut<Option<SearchIndex>>;
     /// Starts a search inside files; what it finds arrives as core's `search-event`s
     /// ([`Explorer::inside_heard`](super::Explorer::inside_heard)). A search replaced by a newer one, or stopped
-    /// while it starts, resolves to `Err("cancelled")`.
-    fn inside_start(&self, engine: InsideEngine, request: InsideRequest) -> Fut<Result<(), String>>;
+    /// while it starts, resolves to `Err(CallError::Cancelled)`.
+    fn inside_start(&self, engine: InsideEngine, request: InsideRequest) -> Fut<Result<(), CallError>>;
     /// Stops the search inside files that runs. Never waits on the UI thread.
     fn inside_cancel(&self);
     /// These files as rows: each with its size and date as they are on disk now (a search inside files names
@@ -186,8 +186,8 @@ pub trait Source {
     fn set_cloud_pin(&self, paths: Vec<String>, state: PinState) -> Fut<Result<(), String>>;
     /// The sizes of a folder's subfolders: from the index when it has the folder, else with pdu (an archive's folders
     /// are in its list). With `index_only` it is an `Err` instead of running pdu when the index can't answer. Each tab
-    /// measures in its own `lane`; `Err("cancelled")` when [`Source::cancel_folder_sizes`] stopped it.
-    fn folder_sizes(&self, path: &str, lane: &str, index_only: bool) -> Fut<Result<Measured, String>>;
+    /// measures in its own `lane`; `Err(CallError::Cancelled)` when [`Source::cancel_folder_sizes`] stopped it.
+    fn folder_sizes(&self, path: &str, lane: &str, index_only: bool) -> Fut<Result<Measured, CallError>>;
     /// Stops the lane's measuring. Not waited for.
     fn cancel_folder_sizes(&self, lane: &str);
 }
@@ -323,10 +323,10 @@ impl Source for CoreSource {
         Box::pin(async move { running.await.ok().and_then(Result::ok).unwrap_or_default() })
     }
 
-    fn resolve(&self, text: &str) -> Fut<Result<Resolved, String>> {
+    fn resolve(&self, text: &str) -> Fut<Result<Resolved, CallError>> {
         let running = core_bridge::run(glint_core::fsx::resolve_path(text.to_string()));
         Box::pin(async move {
-            let found = running.await?.map_err(|e| e.to_string())?;
+            let found = running.await?.map_err(CallError::new)?;
             Ok(Resolved {
                 path: found.path,
                 dir: found.dir,
@@ -342,13 +342,13 @@ impl Source for CoreSource {
         Box::pin(async move { running.await?.map_err(|e| e.to_string()) })
     }
 
-    fn grant_access(&self, path: &str) -> Fut<Result<Access, String>> {
+    fn grant_access(&self, path: &str) -> Fut<Result<Access, CallError>> {
         let Some(window) = self.window() else {
-            return Box::pin(async { Err("Glint has no window to ask from".to_string()) });
+            return Box::pin(async { Err(CallError::Failed("Glint has no window to ask from".to_string())) });
         };
         let running = core_bridge::run(glint_core::access::grant_access(window, path.to_string()));
         Box::pin(async move {
-            Ok(match running.await?.map_err(|e| e.to_string())? {
+            Ok(match running.await?.map_err(CallError::new)? {
                 "granted" => Access::Granted,
                 "refused" => Access::Refused,
                 _ => Access::StillDenied,
@@ -489,17 +489,17 @@ impl Source for CoreSource {
         purpose: StagePurpose,
         lane: &str,
         progress: ProgressSink,
-    ) -> Fut<Result<Staged, String>> {
+    ) -> Fut<Result<Staged, CallError>> {
         let running = core_bridge::run(glint_core::archive::archive_stage(
             paths,
             purpose.as_str().to_string(),
             lane.to_string(),
             progress_channel(progress),
         ));
-        Box::pin(async move { running.await?.map_err(|e| e.to_string()) })
+        Box::pin(async move { running.await?.map_err(CallError::new) })
     }
 
-    fn compress(&self, request: CompressRequest, lane: &str, progress: ProgressSink) -> Fut<Result<Staged, String>> {
+    fn compress(&self, request: CompressRequest, lane: &str, progress: ProgressSink) -> Fut<Result<Staged, CallError>> {
         let format = match request.format {
             CompressFormat::Zip => glint_core::archive::CompressFormat::Zip,
             CompressFormat::SevenZ => glint_core::archive::CompressFormat::SevenZ,
@@ -514,16 +514,16 @@ impl Source for CoreSource {
             request.password,
             progress_channel(progress),
         ));
-        Box::pin(async move { running.await?.map_err(|e| e.to_string()) })
+        Box::pin(async move { running.await?.map_err(CallError::new) })
     }
 
-    fn extract_here(&self, path: &str, lane: &str, progress: ProgressSink) -> Fut<Result<Staged, String>> {
+    fn extract_here(&self, path: &str, lane: &str, progress: ProgressSink) -> Fut<Result<Staged, CallError>> {
         let running = core_bridge::run(glint_core::archive::archive_extract_here(
             path.to_string(),
             lane.to_string(),
             progress_channel(progress),
         ));
-        Box::pin(async move { running.await?.map_err(|e| e.to_string()) })
+        Box::pin(async move { running.await?.map_err(CallError::new) })
     }
 
     fn cancel_stage(&self, lane: &str) {
@@ -535,20 +535,20 @@ impl Source for CoreSource {
         Box::pin(async move { running.await?.map_err(|e| e.to_string()) })
     }
 
-    fn extract_file(&self, path: &str) -> Fut<Result<String, String>> {
+    fn extract_file(&self, path: &str) -> Fut<Result<String, CallError>> {
         let running = core_bridge::run(glint_core::archive::archive_extract(
             path.to_string(),
             "open".to_string(),
         ));
-        Box::pin(async move { running.await?.map_err(|e| e.to_string()) })
+        Box::pin(async move { running.await?.map_err(CallError::new) })
     }
 
-    fn mount_image(&self, path: &str) -> Fut<Result<Option<String>, String>> {
+    fn mount_image(&self, path: &str) -> Fut<Result<Option<String>, CallError>> {
         let Some(window) = self.window() else {
-            return Box::pin(async { Err("Glint has no window to mount from".to_string()) });
+            return Box::pin(async { Err(CallError::Failed("Glint has no window to mount from".to_string())) });
         };
         let running = core_bridge::run(glint_core::shell::mount_disk_image(window, path.into()));
-        Box::pin(async move { running.await?.map_err(|e| e.to_string()) })
+        Box::pin(async move { running.await?.map_err(|e| CallError::Failed(e.to_string())) })
     }
 
     fn mounts_by_default(&self, path: &str) -> Fut<bool> {
@@ -556,9 +556,9 @@ impl Source for CoreSource {
         Box::pin(async move { running.await.ok().and_then(Result::ok).unwrap_or(false) })
     }
 
-    fn version_copy(&self, path: &str) -> Fut<Result<String, String>> {
+    fn version_copy(&self, path: &str) -> Fut<Result<String, CallError>> {
         let running = core_bridge::run(glint_core::versions::version_copy(path.into()));
-        Box::pin(async move { running.await?.map_err(|e| e.to_string()) })
+        Box::pin(async move { running.await?.map_err(|e| CallError::Failed(e.to_string())) })
     }
 
     fn all_exist(&self, paths: Vec<String>) -> Fut<bool> {
@@ -674,13 +674,13 @@ impl Source for CoreSource {
         });
     }
 
-    fn inside_start(&self, engine: InsideEngine, request: InsideRequest) -> Fut<Result<(), String>> {
+    fn inside_start(&self, engine: InsideEngine, request: InsideRequest) -> Fut<Result<(), CallError>> {
         let (app, window) = (self.app.clone(), self.window());
         let running = core_bridge::run(async move {
-            let window = window.ok_or_else(|| crate::t!("Glint's window isn't open").to_string())?;
+            let window = window.ok_or_else(|| CallError::Failed(crate::t!("Glint's window isn't open").to_string()))?;
             let state = app
                 .try_state::<glint_core::AppState>()
-                .ok_or_else(|| "Glint's search isn't ready yet".to_string())?;
+                .ok_or_else(|| CallError::Failed("Glint's search isn't ready yet".to_string()))?;
             match engine {
                 InsideEngine::Ripgrep => {
                     let text = glint_core::TextSearch {
@@ -709,9 +709,9 @@ impl Source for CoreSource {
                 }
             }
             .map(drop)
-            .map_err(|e| e.to_string())
+            .map_err(CallError::new)
         });
-        Box::pin(async move { running.await.and_then(|started| started) })
+        Box::pin(async move { running.await.map_err(CallError::from).and_then(|started| started) })
     }
 
     fn inside_cancel(&self) {
@@ -799,15 +799,15 @@ impl Source for CoreSource {
         Box::pin(async move { running.await?.map_err(|e| e.to_string()) })
     }
 
-    fn folder_sizes(&self, path: &str, lane: &str, index_only: bool) -> Fut<Result<Measured, String>> {
+    fn folder_sizes(&self, path: &str, lane: &str, index_only: bool) -> Fut<Result<Measured, CallError>> {
         let (app, path, lane) = (self.app.clone(), path.to_string(), lane.to_string());
         let running = core_bridge::run(async move {
             let state = app
                 .try_state::<glint_core::AppState>()
-                .ok_or_else(|| "Glint's folder sizes aren't ready yet".to_string())?;
+                .ok_or_else(|| CallError::Failed("Glint's folder sizes aren't ready yet".to_string()))?;
             glint_core::sizes::folder_sizes(state, path, Some(index_only), lane)
                 .await
-                .map_err(|e| e.to_string())
+                .map_err(CallError::new)
         });
         Box::pin(async move {
             let found = running.await??;

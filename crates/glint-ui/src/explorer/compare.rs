@@ -37,7 +37,7 @@
 //!   core (`cancel_compare`), and so does turning it off or leaving compare panes.
 //! - **The last answer stays** while it is worked out again for the same folders and options, so the marks don't
 //!   flicker; another pair of folders or other options clears it at once.
-//! - An error is kept for the bar to say ("Couldn't compare deeper: ..."), but `"cancelled"` is not one.
+//! - An error is kept for the bar to say ("Couldn't compare deeper: ..."), but a cancel is not one.
 //! - Core is reached through [`DeepCore`], which tests replace.
 
 use super::model::{Explorer, Prefs};
@@ -46,7 +46,7 @@ use super::ops_types::{Failing, FileOp, MoveItem, Working};
 use super::source::Fut;
 use super::tab::{PathSet, Selection};
 use super::types::TabId;
-use crate::core_bridge;
+use crate::core_bridge::{self, CallError};
 use glint_model::entries::{DiffStatus, FileEntry, compare_entries, is_hidden};
 use glint_model::paths::{base_name, is_folder_path, same_path};
 use gpui_kit::{AppContext as _, Context, Task};
@@ -604,8 +604,8 @@ impl From<glint_core::compare::FolderDiff> for DeepAnswer {
 /// How the deeper comparison reaches glint-core: the real one in the app, a fake in tests.
 #[derive(Clone)]
 pub struct DeepCore {
-    /// Compares the folders. `Err("cancelled")` when a newer ask or a stop overtook it.
-    pub compare: Rc<dyn Fn(DeepRequest) -> Fut<Result<DeepAnswer, String>>>,
+    /// Compares the folders. `Err(CallError::Cancelled)` when a newer ask or a stop overtook it.
+    pub compare: Rc<dyn Fn(DeepRequest) -> Fut<Result<DeepAnswer, CallError>>>,
     /// Stops the comparison running, if any.
     pub cancel: Rc<dyn Fn()>,
 }
@@ -620,7 +620,7 @@ impl Default for DeepCore {
 }
 
 /// `compare_folders` on core's runtime, so the UI thread never waits for the disk.
-fn core_compare(request: DeepRequest) -> Fut<Result<DeepAnswer, String>> {
+fn core_compare(request: DeepRequest) -> Fut<Result<DeepAnswer, CallError>> {
     Box::pin(async move {
         let DeepRequest {
             left,
@@ -639,7 +639,8 @@ fn core_compare(request: DeepRequest) -> Fut<Result<DeepAnswer, String>> {
             exclude,
         ))
         .await
-        .and_then(|answer| answer.map_err(|e| e.to_string()))
+        .map_err(CallError::from)
+        .and_then(|answer| answer.map_err(CallError::new))
         .map(DeepAnswer::from)
     })
 }
@@ -867,8 +868,8 @@ impl Explorer {
         }));
     }
 
-    /// The answer came. One to an older ask is dropped; an error is kept to be said, unless it is "cancelled".
-    fn deep_arrived(&mut self, id: u64, answer: Result<DeepAnswer, String>, cx: &mut Context<Self>) {
+    /// The answer came. One to an older ask is dropped; an error is kept to be said, unless it is a cancel.
+    fn deep_arrived(&mut self, id: u64, answer: Result<DeepAnswer, CallError>, cx: &mut Context<Self>) {
         let deep = &mut self.compare.deep;
         if deep.seq != id {
             return;
@@ -876,9 +877,12 @@ impl Explorer {
         deep.running = false;
         match answer {
             Ok(answer) => deep.result = Some(Arc::new(answer)),
-            Err(message) => {
+            Err(error) => {
                 deep.result = None;
-                deep.error = if message == "cancelled" { String::new() } else { message };
+                deep.error = match error {
+                    CallError::Cancelled => String::new(),
+                    CallError::Failed(message) => message,
+                };
             }
         }
         deep.version += 1;

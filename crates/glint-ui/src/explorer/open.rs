@@ -6,6 +6,7 @@
 
 use super::model::Explorer;
 use super::types::*;
+use crate::core_bridge::CallError;
 use glint_model::entries::{FileEntry, is_archive_file, is_archived, is_closed, is_recycled};
 use glint_model::paths::{
     GALLERY, RECENT, RECYCLE_BIN, THIS_PC, is_gallery, is_recent, is_recycle_bin, is_shadow_path, parent_path,
@@ -151,11 +152,10 @@ impl Explorer {
                     Err(_) => false,
                 }
             }
-            Err(message) => {
-                if message != "cancelled" {
-                    this.update(cx, |_, cx| cx.emit(ExplorerEvent::Notice(Notice::Message(message))))
-                        .ok();
-                }
+            Err(CallError::Cancelled) => false,
+            Err(CallError::Failed(message)) => {
+                this.update(cx, |_, cx| cx.emit(ExplorerEvent::Notice(Notice::Message(message))))
+                    .ok();
                 false
             }
         })
@@ -208,13 +208,12 @@ impl Explorer {
                     })
                     .ok();
                 }
-                Err(message) => {
-                    if message != "cancelled" {
-                        this.update(cx, |_, cx| {
-                            cx.emit(ExplorerEvent::Notice(Notice::CouldNotGetAccess { path, message }));
-                        })
-                        .ok();
-                    }
+                Err(CallError::Cancelled) => {}
+                Err(CallError::Failed(message)) => {
+                    this.update(cx, |_, cx| {
+                        cx.emit(ExplorerEvent::Notice(Notice::CouldNotGetAccess { path, message }));
+                    })
+                    .ok();
                 }
             }
         })

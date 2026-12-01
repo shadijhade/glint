@@ -21,6 +21,7 @@ use super::model::Explorer;
 use super::rows::RowSizes;
 use super::tab::Tab;
 use super::types::*;
+use crate::core_bridge::CallError;
 use glint_model::entries::SortKey;
 use glint_model::groups::GroupBy;
 use glint_model::paths::{is_folder_path, path_key, same_path};
@@ -212,7 +213,7 @@ impl Explorer {
     }
 
     /// The answer came.
-    fn sizes_measured(&mut self, began: Began, result: Result<Measured, String>, cx: &mut Context<Self>) {
+    fn sizes_measured(&mut self, began: Began, result: Result<Measured, CallError>, cx: &mut Context<Self>) {
         let Began {
             tab,
             path,
@@ -240,7 +241,7 @@ impl Explorer {
                 );
             }
             Err(_) if auto => {}
-            Err(message) => {
+            Err(error) => {
                 // Only the newest run puts back what was there before it (an older, stopped run must not undo a
                 // newer one's "running").
                 if self.size_run(&path).is_some_and(|current| current.run == run) {
@@ -250,7 +251,7 @@ impl Explorer {
                     });
                     self.save_sizes(&path, restored, cx);
                 }
-                if message != "cancelled" {
+                if let CallError::Failed(message) = error {
                     cx.emit(ExplorerEvent::Action(ActionNotice::Failed {
                         what: ActionFailure::FolderSizes,
                         message,

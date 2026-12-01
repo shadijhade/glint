@@ -27,6 +27,7 @@
 use super::find_types::*;
 use super::model::{Explorer, Prefs};
 use super::types::*;
+use crate::core_bridge::CallError;
 use glint_model::entries::{FileEntry, matcher, terms};
 use glint_model::paths::{THIS_PC, in_archive_path, is_folder_path, is_recycle_bin, is_root};
 use glint_model::store::SearchOptions;
@@ -245,8 +246,8 @@ impl Explorer {
             this.update(cx, |this, cx| match started {
                 Ok(()) => {}
                 // Stopped, or replaced, as it started: not a failure.
-                Err(reason) if reason == "cancelled" => this.inside_ended(&run_id, None, cx),
-                Err(reason) => this.inside_ended(&run_id, Some(reason), cx),
+                Err(CallError::Cancelled) => this.inside_ended(&run_id, None, cx),
+                Err(CallError::Failed(reason)) => this.inside_ended(&run_id, Some(reason), cx),
             })
             .ok();
         });

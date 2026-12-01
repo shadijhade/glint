@@ -17,6 +17,7 @@ use super::model::Explorer;
 use super::ops_types::*;
 use super::source::{CompressRequest, Fut, Source};
 use super::types::*;
+use crate::core_bridge::CallError;
 use glint_model::entries::{FileEntry, is_archived, is_closed};
 use glint_model::paths::{base_name, parent_path, same_path};
 use gpui_kit::{AsyncApp, Context, Task, WeakEntity};
@@ -153,22 +154,22 @@ impl Explorer {
 }
 
 /// Runs `work` as a job with a notice, progress and Stop (`staging`): afterwards says which files had to be left
-/// out and, on failure, why. Resolves the result: `Err("cancelled")` when stopped (said by nothing), the reason
-/// when it failed (said as `failure`).
+/// out and, on failure, why. Resolves the result: `Err(CallError::Cancelled)` when stopped (said by nothing), the
+/// reason when it failed (said as `failure`).
 async fn staging(
     this: &WeakEntity<Explorer>,
     cx: &mut AsyncApp,
     doing: Doing,
     verb: SkippedVerb,
     failure: ArchiveFailure,
-    work: impl FnOnce(&dyn Source, &str, ProgressSink) -> Fut<Result<Staged, String>>,
-) -> Result<Staged, String> {
+    work: impl FnOnce(&dyn Source, &str, ProgressSink) -> Fut<Result<Staged, CallError>>,
+) -> Result<Staged, CallError> {
     let begun = this.update(cx, |this, cx| {
         let (id, lane, sink) = this.begin_archive_work(doing, cx);
         (this.source.clone(), id, lane, sink)
     });
     let Ok((source, id, lane, sink)) = begun else {
-        return Err("cancelled".to_string());
+        return Err(CallError::Cancelled);
     };
     let result = work(&*source, &lane, sink).await;
     this.update(cx, |this, cx| {
@@ -177,7 +178,7 @@ async fn staging(
             Ok(staged) if !staged.skipped.is_empty() => {
                 cx.emit(ExplorerEvent::Archive(skipped_notice(&staged.skipped, verb)))
             }
-            Err(message) if message != "cancelled" => cx.emit(ExplorerEvent::Archive(ArchiveNotice::Failed {
+            Err(CallError::Failed(message)) => cx.emit(ExplorerEvent::Archive(ArchiveNotice::Failed {
                 what: failure,
                 message: message.clone(),
             })),
@@ -194,18 +195,26 @@ async fn busy_work<T>(
     this: &WeakEntity<Explorer>,
     cx: &mut AsyncApp,
     doing: Doing,
-    work: impl FnOnce(&dyn Source) -> Fut<Result<T, String>>,
-) -> Result<T, String> {
+    work: impl FnOnce(&dyn Source) -> Fut<Result<T, CallError>>,
+) -> Result<T, CallError> {
     let begun = this.update(cx, |this, cx| {
         let (id, _, _) = this.begin_archive_work(doing, cx);
         (this.source.clone(), id)
     });
     let Ok((source, id)) = begun else {
-        return Err("cancelled".to_string());
+        return Err(CallError::Cancelled);
     };
     let result = work(&*source).await;
     this.update(cx, |this, cx| this.end_archive_work(id, cx)).ok();
     result
+}
+
+/// What a failed small job tells: these notices say "cancelled" for a stopped one too.
+fn said(error: CallError) -> String {
+    match error {
+        CallError::Cancelled => "cancelled".to_string(),
+        CallError::Failed(message) => message,
+    }
 }
 
 /// The warning for files core left out: the first three by name, how many more, and the first one's reason.
@@ -226,7 +235,7 @@ async fn extracting(
     cx: &mut AsyncApp,
     paths: Vec<String>,
     purpose: StagePurpose,
-) -> Result<Staged, String> {
+) -> Result<Staged, CallError> {
     let subject = Subject::of(&paths);
     let (doing, verb, failure) = (
         Doing::ExtractingFromArchive(subject.clone()),
@@ -491,13 +500,13 @@ impl Explorer {
     /// came up while they were being made), call [`Explorer::drag_released`], and if it fails
     /// [`Explorer::drag_failed`]. A big selection can take longer to extract than the button is held: then the next
     /// drag of the same items finds them ready and resolves at once (unless they are gone meanwhile, when they are
-    /// extracted again). `Err` is the reason (already told, except "cancelled").
+    /// extracted again). `Err` is the reason (already told, except a cancel).
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
     pub fn drag_from_archive(
         &mut self,
         paths: Vec<String>,
         cx: &mut Context<Self>,
-    ) -> Task<Result<Vec<String>, String>> {
+    ) -> Task<Result<Vec<String>, CallError>> {
         let key = drag_key(&paths);
         let ready = self
             .archives
@@ -557,7 +566,7 @@ impl Explorer {
             .await;
             let opened = match copy {
                 Ok(copy) => open_copy(&this, cx, &copy, &how).await,
-                Err(message) => Err(message),
+                Err(error) => Err(said(error)),
             };
             if let Err(message) = opened {
                 this.update(cx, |_, cx| {
@@ -581,7 +590,7 @@ impl Explorer {
             .await;
             let opened = match copy {
                 Ok(copy) => open_copy(&this, cx, &copy, &OpenHow::Default).await,
-                Err(message) => Err(message),
+                Err(error) => Err(said(error)),
             };
             if let Err(message) = opened {
                 this.update(cx, |_, cx| {
@@ -622,11 +631,11 @@ impl Explorer {
                         navigation.await;
                     }
                 }
-                Err(message) => {
+                Err(error) => {
                     this.update(cx, |_, cx| {
                         cx.emit(ExplorerEvent::Archive(ArchiveNotice::Failed {
                             what: ArchiveFailure::Mount(name),
-                            message,
+                            message: said(error),
                         }));
                     })
                     .ok();
