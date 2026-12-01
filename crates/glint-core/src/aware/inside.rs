@@ -41,7 +41,7 @@ const MOST_FILES_FROM_INDEX: usize = 20_000;
 /// What is in the folder at `path`, all the way down. From the instant search index when it covers the folder
 /// (one report, `done`); else a walk on the lane's threads that reports about every 150 ms (`done: false`) and
 /// once at the end. `stop` makes it give up without a last report.
-pub fn inside(path: &str, lane: Lane, stop: &AtomicBool, on: &mut dyn FnMut(Inside)) {
+pub fn inside(path: &Path, lane: Lane, stop: &AtomicBool, on: &mut dyn FnMut(Inside)) {
     if stop.load(Ordering::Relaxed) {
         return;
     }
@@ -83,12 +83,12 @@ fn is_junk(folder: &Path, name: &str) -> bool {
 
 /// The index's answer for `path`, when it covers it: the sizes, with the files and folders below counted in
 /// the service (one pass over its names, nothing sent but the counts).
-fn from_index(path: &str) -> Option<Inside> {
-    let sizes = shadui_index::client::sizes_counted(path).ok()?;
+fn from_index(path: &Path) -> Option<Inside> {
+    let sizes = shadui_index::client::sizes_counted(&path.to_string_lossy()).ok()?;
     let junk = sizes
         .sizes
         .iter()
-        .filter(|(name, _)| is_junk(Path::new(path), name))
+        .filter(|(name, _)| is_junk(path, name))
         .map(|(_, bytes)| *bytes)
         .sum();
     let (files, folders) = match (sizes.files, sizes.folders) {
@@ -108,12 +108,12 @@ fn from_index(path: &str) -> Option<Inside> {
 
 /// The files below `path` by a search of the index, for a service from before `Sizes` counted them: None when
 /// the index doesn't cover the folder, 0 when there are more than `MOST_FILES_FROM_INDEX`.
-fn files_by_search(path: &str) -> Option<u64> {
+fn files_by_search(path: &Path) -> Option<u64> {
     use shadui_index::client::{self, Event};
     use shadui_index::proto::SearchRequest;
     let request = SearchRequest {
         query: "file:".into(),
-        roots: vec![path.into()],
+        roots: vec![path.to_string_lossy().into_owned()],
         hidden: true,
         exclude: Vec::new(),
         max_results: Some(MOST_FILES_FROM_INDEX),
@@ -251,8 +251,7 @@ fn visit<'s, 'a: 's>(scope: &rayon::Scope<'s>, dir: std::path::PathBuf, walk: &'
 }
 
 /// Counts the folder on the lane's threads. `on` is called from this thread only.
-fn walk(path: &str, lane: Lane, stop: &AtomicBool, on: &mut dyn FnMut(Inside)) {
-    let root = Path::new(path);
+fn walk(root: &Path, lane: Lane, stop: &AtomicBool, on: &mut dyn FnMut(Inside)) {
     if stop.load(Ordering::Relaxed) || !root.is_dir() {
         return;
     }
@@ -340,9 +339,7 @@ mod tests {
 
     fn walked(path: &Path, stop: &AtomicBool) -> Vec<Inside> {
         let mut reports = Vec::new();
-        walk(&path.to_string_lossy(), Lane::Now, stop, &mut |inside| {
-            reports.push(inside)
-        });
+        walk(path, Lane::Now, stop, &mut |inside| reports.push(inside));
         reports
     }
 

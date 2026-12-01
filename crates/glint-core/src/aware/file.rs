@@ -14,8 +14,8 @@ use std::sync::{LazyLock, Mutex};
 
 /// The names of the apps that have the file open, each once, in the order Windows lists them. `Some(empty)`
 /// means nobody has it open; `None` that Windows couldn't be asked.
-pub fn locked_by(path: &str) -> Option<Vec<String>> {
-    let report = crate::locks::who_locks_now(&[PathBuf::from(path)]).ok()?;
+pub fn locked_by(path: &Path) -> Option<Vec<String>> {
+    let report = crate::locks::who_locks_now(&[path.to_path_buf()]).ok()?;
     let mut names: Vec<String> = Vec::new();
     for process in report.processes {
         if !process.name.is_empty() && !names.contains(&process.name) {
@@ -26,18 +26,13 @@ pub fn locked_by(path: &str) -> Option<Vec<String>> {
 }
 
 /// Whether any app has any of these files open, in one question. `None` when Windows couldn't be asked.
-pub fn any_locked(paths: &[String]) -> Option<bool> {
-    Some(
-        !crate::locks::who_locks_now(&paths.iter().map(PathBuf::from).collect::<Vec<_>>())
-            .ok()?
-            .processes
-            .is_empty(),
-    )
+pub fn any_locked(paths: &[PathBuf]) -> Option<bool> {
+    Some(!crate::locks::who_locks_now(paths).ok()?.processes.is_empty())
 }
 
 /// Where the file came from, from its Mark of the Web. `None` when it has no mark.
-pub fn origin(path: &str) -> Option<Origin> {
-    let zone = crate::xray::zone_info(Path::new(path))?;
+pub fn origin(path: &Path) -> Option<Origin> {
+    let zone = crate::xray::zone_info(path)?;
     let host = zone
         .host_url
         .as_deref()
@@ -60,8 +55,8 @@ fn host_of(address: &str) -> Option<String> {
 
 /// Who signed it: `Signed(name)` when Windows says the signature holds, `Unsigned` when there is none. Anything
 /// else (expired, untrusted, not sure) is `None`: Glint doesn't say what it isn't sure of.
-pub fn signer(path: &str) -> Option<Signer> {
-    let signature = crate::sign::verify(Path::new(path));
+pub fn signer(path: &Path) -> Option<Signer> {
+    let signature = crate::sign::verify(path);
     match signature.state {
         "valid" => signature.signer.filter(|name| !name.is_empty()).map(Signer::Signed),
         "unsigned" => Some(Signer::Unsigned),
@@ -71,16 +66,15 @@ pub fn signer(path: &str) -> Option<Signer> {
 
 /// The checksums `want` asks for, made of the file at `path` in one pass; `most` is the biggest file read. None
 /// when it can't be read, is bigger, or `stop` was set while it was read.
-pub fn sums(path: &str, want: SumsWant, most: u64, stop: &AtomicBool) -> Option<Sums> {
-    crate::checksums::digest(Path::new(path), want, Some(most), stop)
+pub fn sums(path: &Path, want: SumsWant, most: u64, stop: &AtomicBool) -> Option<Sums> {
+    crate::checksums::digest(path, want, Some(most), stop)
 }
 
 /// The folder an archive at `path` was extracted to: the one beside it that has its name (`foo.zip` and `foo`; for
 /// `foo.tar.gz` too, `foo`), as Extract here makes it. `Some(None)` when there is no such folder; `None` for a
 /// path with no name or no folder to look in.
-pub fn extracted(path: &str) -> Option<Option<String>> {
-    let archive = Path::new(path);
-    let (parent, stem) = (archive.parent()?, archive.file_stem()?.to_string_lossy());
+pub fn extracted(path: &Path) -> Option<Option<String>> {
+    let (parent, stem) = (path.parent()?, path.file_stem()?.to_string_lossy());
     let stem = match stem
         .len()
         .checked_sub(4)
@@ -97,8 +91,8 @@ pub fn extracted(path: &str) -> Option<Option<String>> {
 
 /// A picture's or video's size and a video's or song's length, as the media reader has them (zero for what it
 /// doesn't say). `None` when it says none of the three.
-pub fn media(path: &str) -> Option<Media> {
-    let details = crate::media::details_now(Path::new(path))?;
+pub fn media(path: &Path) -> Option<Media> {
+    let details = crate::media::details_now(path)?;
     if details.width.is_none() && details.height.is_none() && details.duration.is_none() {
         return None;
     }
@@ -131,7 +125,7 @@ fn fill(file: &mut std::fs::File, buf: &mut [u8]) -> std::io::Result<usize> {
 
 /// A file's lines, counted with SIMD in 1 MB pieces, or `binary` when a zero byte is in its first 8 KB. `None`
 /// when it can't be read or `stop` was set.
-pub fn text(path: &str, stop: &AtomicBool) -> Option<Text> {
+pub fn text(path: &Path, stop: &AtomicBool) -> Option<Text> {
     let mut file = std::fs::File::open(path).ok()?;
     let cap = file
         .metadata()
@@ -174,7 +168,7 @@ pub fn text(path: &str, stop: &AtomicBool) -> Option<Text> {
 /// The reader's calls are waited on, which Windows allows only in the multithreaded apartment. The probe lanes'
 /// threads are in it already (`pool::begin_thread`), so there the work runs where it is; any other thread (a
 /// lane that couldn't be made, a test) gets a scoped thread of its own, as ocr.rs does.
-pub fn pages(path: &str) -> Option<u32> {
+pub fn pages(path: &Path) -> Option<u32> {
     use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx};
     use windows::core::HSTRING;
 
@@ -212,16 +206,16 @@ fn count_pages(path: &windows::core::HSTRING) -> windows::core::Result<Option<u3
 }
 
 /// Where a shortcut points.
-pub fn target(path: &str) -> Option<String> {
-    crate::recent::link_target(Path::new(path)).filter(|t| !t.is_empty())
+pub fn target(path: &Path) -> Option<String> {
+    crate::recent::link_target(path).filter(|t| !t.is_empty())
 }
 
 /// What each extension was asked about already.
 static OPENS_WITH: LazyLock<Mutex<HashMap<String, Option<String>>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
 
 /// The name of the app that opens this kind of file ("Photos"), asked of Windows once per extension.
-pub fn opens_with(path: &str) -> Option<String> {
-    let ext = Path::new(path).extension()?.to_string_lossy().to_lowercase();
+pub fn opens_with(path: &Path) -> Option<String> {
+    let ext = path.extension()?.to_string_lossy().to_lowercase();
     if ext.is_empty() {
         return None;
     }
@@ -283,10 +277,10 @@ mod tests {
             Scratch(dir)
         }
 
-        fn write(&self, name: &str, bytes: &[u8]) -> String {
+        fn write(&self, name: &str, bytes: &[u8]) -> PathBuf {
             let path = self.0.join(name);
             let _ = std::fs::write(&path, bytes);
-            path.to_string_lossy().into_owned()
+            path
         }
     }
 
@@ -354,10 +348,7 @@ mod tests {
         let dir = Scratch::new();
         let path = dir.write("t.txt", b"a\nb\n");
         assert_eq!(text(&path, &AtomicBool::new(true)), None);
-        assert_eq!(
-            text(&dir.0.join("missing.txt").to_string_lossy(), &AtomicBool::new(false)),
-            None
-        );
+        assert_eq!(text(&dir.0.join("missing.txt"), &AtomicBool::new(false)), None);
     }
 
     /// A one-page PDF Windows' reader accepts (its cross-reference table is written out properly).
@@ -417,16 +408,18 @@ startxref
         assert!(!super::super::pool::in_mta());
         let elsewhere = pages(&path);
         assert_eq!(pages(&not_pdf), None);
-        assert_eq!(pages(&dir.0.join("missing.pdf").to_string_lossy()), None);
+        assert_eq!(pages(&dir.0.join("missing.pdf")), None);
         // On a lane's thread: straight on it.
         let on_lane = super::super::pool::install(super::super::Lane::Now, || (pages(&path), pages(&not_pdf)));
         assert_eq!(on_lane, (elsewhere, None));
         assert_eq!(elsewhere, Some(1));
     }
 
-    fn mark(dir: &Scratch, name: &str, zone: &str) -> Option<String> {
+    fn mark(dir: &Scratch, name: &str, zone: &str) -> Option<PathBuf> {
         let path = dir.write(name, b"data");
-        std::fs::write(format!("{path}:Zone.Identifier"), zone).ok()?;
+        let mut stream = path.as_os_str().to_owned();
+        stream.push(":Zone.Identifier");
+        std::fs::write(stream, zone).ok()?;
         Some(path)
     }
 
@@ -482,7 +475,7 @@ startxref
         if let Some(names) = locked_by(&path) {
             assert!(names.is_empty(), "{names:?}");
         }
-        let _ = locked_by(&dir.0.join("missing.txt").to_string_lossy());
+        let _ = locked_by(&dir.0.join("missing.txt"));
     }
 
     #[test]
@@ -491,14 +484,14 @@ startxref
         let path = dir.write("t.txt", b"hello");
         assert_eq!(signer(&path), Some(Signer::Unsigned));
         let notepad = r"C:\Windows\System32\notepad.exe";
-        assert_ne!(signer(notepad), Some(Signer::Unsigned));
+        assert_ne!(signer(Path::new(notepad)), Some(Signer::Unsigned));
     }
 
     #[test]
     fn a_name_with_no_extension_opens_with_nothing_and_asking_twice_agrees() {
-        assert_eq!(opens_with("README"), None);
-        assert_eq!(opens_with("C:\\x\\"), None);
-        assert_eq!(opens_with("a.txt"), opens_with("b.TXT"));
+        assert_eq!(opens_with(Path::new("README")), None);
+        assert_eq!(opens_with(Path::new("C:\\x\\")), None);
+        assert_eq!(opens_with(Path::new("a.txt")), opens_with(Path::new("b.TXT")));
     }
 
     #[test]
@@ -533,7 +526,7 @@ startxref
             Some(None),
             "a name that is only an extension has no stem to strip"
         );
-        assert_eq!(extracted(""), None);
+        assert_eq!(extracted(Path::new("")), None);
     }
 
     #[test]

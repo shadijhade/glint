@@ -7,7 +7,7 @@
 use super::{Answer, Ask, Lane, Media, Part, file, inside, pool, twins};
 use crate::host::ipc::Channel;
 use crate::ioring;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -78,7 +78,7 @@ pub fn probe(asks: Vec<Ask>, lane: Lane, stop: Arc<AtomicBool>, out: Channel<Ans
                     return;
                 }
                 let mut send = |found| send(&out, &path, Part::Inside(found));
-                inside::inside(&path, lane, &stop, &mut send);
+                inside::inside(Path::new(&path), lane, &stop, &mut send);
             });
         }
         if want.twins {
@@ -116,7 +116,7 @@ pub fn probe(asks: Vec<Ask>, lane: Lane, stop: Arc<AtomicBool>, out: Channel<Ans
 /// about together first: nobody having any of them open, the usual answer, is one question. Only when somebody has
 /// one open is each asked about alone, to say whose it is.
 fn locked_by(paths: Vec<String>, lane: Lane, stop: &Arc<AtomicBool>, out: &Channel<Answer>) {
-    if paths.len() > 1 && file::any_locked(&paths) == Some(false) {
+    if paths.len() > 1 && file::any_locked(&paths.iter().map(PathBuf::from).collect::<Vec<_>>()) == Some(false) {
         for path in &paths {
             send(out, path, Part::LockedBy(Vec::new()));
         }
@@ -152,7 +152,7 @@ fn job<T: Send + 'static>(
     stop: &Arc<AtomicBool>,
     out: &Channel<Answer>,
     path: &str,
-    find: impl FnOnce(&str) -> Option<T> + Send + 'static,
+    find: impl FnOnce(&Path) -> Option<T> + Send + 'static,
     part: impl FnOnce(T) -> Part + Send + 'static,
 ) {
     let (stop, out, path) = (stop.clone(), out.clone(), path.to_string());
@@ -160,7 +160,7 @@ fn job<T: Send + 'static>(
         if stop.load(Ordering::Relaxed) {
             return;
         }
-        if let Some(found) = find(&path) {
+        if let Some(found) = find(Path::new(&path)) {
             send(&out, &path, part(found));
         }
     });

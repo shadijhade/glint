@@ -18,7 +18,7 @@ const MOST_CANDIDATES: usize = 64;
 /// The files on this PC whose bytes are exactly those of the file at `path` (`size` bytes long): found by size
 /// in the instant search index, proved by BLAKE3. `Some(empty)` when there is none; None when it can't be said
 /// (no index, a size too common or out of range, stopped).
-pub fn twins(path: &str, size: u64, stop: &AtomicBool) -> Option<Vec<String>> {
+pub fn twins(path: &Path, size: u64, stop: &AtomicBool) -> Option<Vec<String>> {
     if !(LEAST..=MOST).contains(&size) || stop.load(Ordering::Relaxed) {
         return None;
     }
@@ -29,7 +29,7 @@ pub fn twins(path: &str, size: u64, stop: &AtomicBool) -> Option<Vec<String>> {
     // For files larger than 16 KB, compare the first and last 4 KB before reading whole files for BLAKE3:
     // eliminates non-duplicate same-sized candidates in two small seeks.
     let candidates = if size > 16 * 1024 {
-        let Sampled::Sample(mine_edges) = sample_edges(Path::new(path), size, stop) else {
+        let Sampled::Sample(mine_edges) = sample_edges(path, size, stop) else {
             return None;
         };
         let checked: Vec<Sampled> = candidates
@@ -52,7 +52,7 @@ pub fn twins(path: &str, size: u64, stop: &AtomicBool) -> Option<Vec<String>> {
     } else {
         candidates
     };
-    let Hashed::Hash(mine) = hash_file(Path::new(path), size, stop) else {
+    let Hashed::Hash(mine) = hash_file(path, size, stop) else {
         return None;
     };
     let theirs: Vec<Hashed> = candidates
@@ -117,10 +117,11 @@ fn ready_roots() -> Option<Vec<String>> {
 }
 
 /// The index's files of exactly `size` bytes other than `path`, in its order; None when it can't say.
-fn same_size(path: &str, size: u64) -> Option<Vec<String>> {
+fn same_size(path: &Path, size: u64) -> Option<Vec<String>> {
     use shadui_index::client::{self, Event};
     use shadui_index::proto::SearchRequest;
     static KNOWN: KnownRoots = std::sync::Mutex::new(None);
+    let text = path.to_string_lossy();
     let roots = roots_cached(&KNOWN, std::time::Instant::now(), ready_roots)?;
     let request = SearchRequest {
         query: format!("file: size:{size}"),
@@ -140,7 +141,7 @@ fn same_size(path: &str, size: u64) -> Option<Vec<String>> {
         match event {
             Event::Hits(hits) => found.extend(
                 hits.into_iter()
-                    .filter(|hit| !hit.dir && !hit.path.eq_ignore_ascii_case(path))
+                    .filter(|hit| !hit.dir && !hit.path.eq_ignore_ascii_case(&text))
                     .map(|hit| hit.path),
             ),
             Event::Done { limited: more, .. } => {
@@ -271,7 +272,7 @@ mod tests {
     #[test]
     fn sizes_out_of_range_say_nothing_without_touching_the_disk() {
         let stop = AtomicBool::new(false);
-        let nowhere = "Z:\\there-is-no-such-folder\\file.bin";
+        let nowhere = Path::new("Z:\\there-is-no-such-folder\\file.bin");
         assert_eq!(twins(nowhere, 0, &stop), None);
         assert_eq!(twins(nowhere, 1023, &stop), None);
         assert_eq!(twins(nowhere, 256 * 1024 * 1024 + 1, &stop), None);
